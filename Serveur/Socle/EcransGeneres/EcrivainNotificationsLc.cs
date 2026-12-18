@@ -614,8 +614,9 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
     }
 
     /// <summary>RigInsertAdresseBaseEx (RigDatabase\dbo\Stored Procedures\RigInsertAdresseBaseEx.sql) dans rec.Adresse : null pour une adresse
-    /// incomplète (ni voie ni ville, sans code postal en France, sans ville, un numéro sans voie) ; une adresse identique est reprise.</summary>
-    private static async Task<int?> AdresseBaseAsync(GesteEnCours geste, string? numVoie, string? complement, string? typeVoie, string? nomVoie, string? cp,
+    /// incomplète (ni voie ni ville, sans code postal en France, sans ville, un numéro sans voie) ; une adresse identique est reprise.
+    /// Aussi celle du non-inscrit créé depuis une commande web (CreationNonInscritCommandesWeb.cs, AdresseBaseProcedure de NéoRIG).</summary>
+    internal static async Task<int?> AdresseBaseAsync(GesteEnCours geste, string? numVoie, string? complement, string? typeVoie, string? nomVoie, string? cp,
         string? ville, string? suite, string? bp, CancellationToken ct)
     {
         static string? V(string? s) => string.IsNullOrEmpty(s) ? null : s;

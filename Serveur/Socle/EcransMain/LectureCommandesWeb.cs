@@ -286,7 +286,7 @@ public static class LectureCommandesWeb
                 Livraison: [.. flux.Livraison], ReferenceClient: flux.ReferenceClient ?? "", NumeroGestion: flux.NumeroGestion ?? "",
                 NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible, Email: flux.EmailLivraison ?? "",
                 ValideePar: T("ValideePar"), NomDossier: T("NomNonInscrit") is { Length: > 0 } nonInscrit ? nonInscrit : T("NomDossier"),
-                DossierNonInscrit: T("NomNonInscrit").Length > 0),
+                DossierNonInscrit: T("NomNonInscrit").Length > 0, AdresseEntreprise: flux.AdresseEntreprise),
                 flux, r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture)));
         }
         return (lues, total);
@@ -523,6 +523,11 @@ internal sealed record FluxCommandeWeb
     public string? NomRequerant { get; init; }
     public string? EmailLivraison { get; init; }
 
+    /// <summary>L'adresse de l'ENTREPRISE visée (adresseRequisition : adresse, codePostal, bureauDistributeur), lue comme
+    /// CommandeWebRepository.cs:284 et :315-317 de NéoRIG, jamais la livraison : celle du non-inscrit que l'agent crée
+    /// (CreationNonInscritCommandesWeb.cs). Null quand le flux n'a pas d'élément adresseRequisition.</summary>
+    public AdresseEntreprise? AdresseEntreprise { get; init; }
+
     public bool Illisible { get; init; }
 
     public static FluxCommandeWeb Lire(byte[]? flux)
@@ -548,6 +553,8 @@ internal sealed record FluxCommandeWeb
             .. new[] { Texte(livraison, "adresseLigne1"), Texte(livraison, "adresseLigne2"), Texte(livraison, "adresseLigne3"),
                        Texte(livraison, "adresseLigne4") }.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l!),
         ];
+        var requisition = Premier(document, "adresseRequisition");
+        var entreprise = new AdresseEntreprise(Texte(requisition, "adresse"), Texte(requisition, "codePostal"), Texte(requisition, "bureauDistributeur"));
         return new FluxCommandeWeb
         {
             ReferenceClient = Texte(document.Root, "referenceClient"),
@@ -563,6 +570,7 @@ internal sealed record FluxCommandeWeb
             CodeGreffe = Texte(identifiant, "codeGreffe"),
             NomRequerant = Texte(livraison, "adresseLigne1"),
             EmailLivraison = Texte(livraison, "adresseEmail"),
+            AdresseEntreprise = entreprise.EstVide ? null : entreprise,
             TypesPrivilege =
             [
                 .. document.Descendants().Where(e => e.Name.LocalName == "typePrivilege").Select(e => e.Value.Trim())

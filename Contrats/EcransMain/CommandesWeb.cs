@@ -8,7 +8,7 @@ namespace RigV3.Contrats.EcransMain;
 // fix-ok: pas un correctif -- lot 1 du plan-d8defb72 ajoute la route Rejeter en trois retouches (route, en-tete, resume) ; cause de
 // depart mesuree : Pont/EcranCommandesWebBase.cs refusait « Decider Rejeter » en base (SansEcriture), aucune route ne l'ecrivait.
 
-/// <summary>Les adresses des gestes « Mettre en attente », « Valider » et « Rejeter ».</summary>
+/// <summary>Les adresses des gestes « Mettre en attente », « Valider », « Rejeter » et « Créer le non-inscrit ».</summary>
 public static class RoutesTraitementCommandesWeb
 {
     /// <summary>
@@ -87,4 +87,36 @@ public static class RoutesTraitementCommandesWeb
 
     /// <summary>Certificat de non-faillite : « 1 » quand l'agent délivre le certificat de faillite à la place.</summary>
     public const string ChampCertificatDeFaillite = "CertificatDeFaillite";
+
+    /// <summary>
+    /// POST un geste (<c>GesteEcran</c>, Type = Creer, Ids = [l'identifiant de la commande]) : « Créer le non-inscrit » d'une commande sans
+    /// débiteur, comme CreerNonInscritService.CreerAsync de NéoRIG -- son SIREN, sa dénomination et l'adresse de l'entreprise de son flux
+    /// (<c>CommandeWebLue.AdresseEntreprise</c>, jamais la livraison). Un non-inscrit qui porte déjà ce SIREN est REPRIS, rien n'est écrit ;
+    /// sinon il est créé (Serveur/Socle/EcransMain/CreationNonInscritCommandesWeb.cs). Déclenché par l'agent, après confirmation : l'automate
+    /// ne crée rien. Rend un <c>ResultatGeste</c> dont les Ids se lisent par <see cref="NonInscritCree.Lire"/> ; 422 et le message de NéoRIG :
+    /// le refus, rien n'est écrit. Lot 2 du plan « Commandes web : encart « Que faire ? » épuré et création du non-inscrit » (18/12/2026).
+    /// </summary>
+    public const string CreerNonInscrit = "/ecrans-main/{greffe}/commandes-web/creer-non-inscrit";
+}
+
+/// <summary>
+/// Ce que « Créer le non-inscrit » rend (NonInscritCree de NéoRIG, src\RIG.Application\Rcs\CommandesWeb\Contracts) : l'identifiant du
+/// non-inscrit (NON_INSCRIT.NINSC_ID_NINSC, la clé que « Valider » attend dans <see cref="RoutesTraitementCommandesWeb.ChampNonInscrit"/>), son
+/// numéro (NINSC_NUM_NON_INSCRIT), <paramref name="Repris"/> : il portait déjà ce SIREN, rien n'a été écrit ; <paramref name="PersonneMoraleSupposee"/> :
+/// créé sans SIREN, il est enregistré comme personne morale, à vérifier. Porté par les Ids du <c>ResultatGeste</c> (<see cref="EnIds"/>).
+/// </summary>
+public sealed record NonInscritCree(int Id, string Numero, bool Repris, bool PersonneMoraleSupposee)
+{
+    private const string MotRepris = "repris", MotCree = "cree", MotPersonneMorale = "personne-morale-supposee";
+
+    /// <summary>Les Ids du résultat : [identifiant, numéro, « repris » ou « cree », « personne-morale-supposee » ou vide].</summary>
+    public string[] EnIds() => [Id.ToString(System.Globalization.CultureInfo.InvariantCulture), Numero, Repris ? MotRepris : MotCree,
+                                PersonneMoraleSupposee ? MotPersonneMorale : ""];
+
+    /// <summary>Le non-inscrit que les Ids d'un geste fait portent (<see cref="EnIds"/>) ; null pour un refus ou d'autres Ids.</summary>
+    public static NonInscritCree? Lire(IReadOnlyList<string>? ids)
+        => ids is [var id, var numero, var sorte, var pm] && sorte is MotRepris or MotCree
+           && int.TryParse(id, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            ? new NonInscritCree(n, numero, sorte == MotRepris, pm == MotPersonneMorale)
+            : null;
 }

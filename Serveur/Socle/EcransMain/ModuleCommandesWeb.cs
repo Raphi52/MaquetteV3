@@ -8,8 +8,8 @@ using RigV3.Serveur.Socle.Identite;
 namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
-/// « Commandes web » (PROC_COMMANDES_WEB) : les routes des gestes « Mettre en attente » et « Valider » (EcritureCommandesWeb.cs), et
-/// « Rejeter » (RejetCommandesWeb.cs). L'écran lit RoutesCommandesWeb.Tableau (ici, lot 4 du plan « Commandes web : automate de
+/// « Commandes web » (PROC_COMMANDES_WEB) : les routes des gestes « Mettre en attente » et « Valider » (EcritureCommandesWeb.cs),
+/// « Rejeter » (RejetCommandesWeb.cs) et « Créer le non-inscrit » (CreationNonInscritCommandesWeb.cs). L'écran lit RoutesCommandesWeb.Tableau (ici, lot 4 du plan « Commandes web : automate de
 /// traitement ») ; la liste brute RoutesCommandesWeb.Commandes reste dans ModuleEcransMain, la recherche du débiteur
 /// RoutesRequisitions.Entreprises. Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026.
 /// </summary>
@@ -43,6 +43,10 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         // Rejeter (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour ») : le courriel à Infogreffe part APRÈS le rejet validé.
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Rejeter, EcritureCommandesWeb.Ecran, nameof(RejetCommandesWeb),
                               EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, RejetCommandesWeb.NotifierAsync);
+        // « Créer le non-inscrit » d'une commande sans débiteur, déclenché par l'agent après confirmation (lot 2 du plan-0bad6f9f) : repris s'il
+        // porte déjà ce SIREN, sinon créé comme NéoRIG (CreationNonInscritCommandesWeb.cs).
+        GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.CreerNonInscrit, EcritureCommandesWeb.Ecran, nameof(CreationNonInscritCommandesWeb),
+                              CreationNonInscritCommandesWeb.Gestes, CreationNonInscritCommandesWeb.JouerAsync);
         // Les documents de la validation (lot 2 du même plan) : les réglages d'envoi lus, et « Garder par défaut » (EnvoisCommandesWeb.cs).
         routes.MapGet(RoutesEnvoisCommandesWeb.Reglages, (string greffe, CatalogueGreffes c, OptionsCourriels courriels, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await EnvoisCommandesWeb.LireAsync(cn, courriels.Production, ct))))

@@ -874,6 +874,9 @@ await BancAutomate.JouerAsync(Exiger, racine);
 await BancGuichet.JouerAsync(Exiger, racine);
 await BancVolume.JouerAsync(Exiger, racine); // 10. plus de commandes que le plafond de la liste (BaseVolume.cs, lot 4 du plan-e1519f1d)
 
+// ============================================================ 11. CRÉER LE NON-INSCRIT D'UNE COMMANDE EN BASE (BaseCreationNonInscrit.cs, lot 2 du plan-0bad6f9f)
+await BancCreationNonInscrit.JouerAsync(Exiger, racine);
+
 Console.WriteLine();
 if (echecs.Count == 0)
 {

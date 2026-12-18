@@ -75,6 +75,9 @@ public sealed record CompteCommandesWebLu(string Tableau, int Famille, string Et
 /// <paramref name="DossierNonInscrit"/> : la validation a retenu un non-inscrit, <paramref name="DossierDemande"/> est son numéro.
 /// <paramref name="AutreGreffe"/> : le greffe à qui la commande est ADRESSÉE (codeGreffe du flux) quand ce n'est pas celui-ci --
 /// « Toulon (8305) » ; vide quand elle relève de ce greffe, ou quand le flux ou le référentiel ne permet pas de l'affirmer.
+/// <paramref name="AdresseEntreprise"/> : l'adresse de l'ENTREPRISE visée, lue dans le flux (adresseRequisition), jamais la livraison --
+/// celle que « Créer le non-inscrit » écrit et que sa confirmation montre (RoutesTraitementCommandesWeb.CreerNonInscrit) ; null quand le
+/// flux n'en porte pas (la création est alors refusée).
 /// </summary>
 public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi, DateTime? DateCommande, int Famille, string TypeProduit,
                                     string Origine, string Siren, string Denomination, string Requerant, string Etat, string Motif,
@@ -82,7 +85,25 @@ public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi
                                     TypeInscriptionLu[]? Types = null, string[]? Livraison = null, string ReferenceClient = "",
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
                                     EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "",
-                                    string NomDossier = "", bool DossierNonInscrit = false, string AutreGreffe = "");
+                                    string NomDossier = "", bool DossierNonInscrit = false, string AutreGreffe = "",
+                                    AdresseEntreprise? AdresseEntreprise = null);
+
+/// <summary>
+/// L'adresse de l'entreprise visée par une commande, telle que son flux la porte (adresseRequisition : adresse, codePostal,
+/// bureauDistributeur) : AdresseEntreprise.cs de NéoRIG (src\RIG.Domain\Rcs\CommandesWeb\CreationNonInscrit\AdresseEntreprise.cs:1-19), lue
+/// là où NéoRIG la lit (CommandeWebRepository.cs:284 et :315-317, DetailCommandeWebNode.cs:363-366). JAMAIS l'adresse de livraison du
+/// requérant (CMDWB_ID_ADRBS, coordonneesLivraison) : une correction de la livraison ne déplace pas le non-inscrit. Les trois parties
+/// peuvent manquer ; <see cref="EstVide"/> dit qu'il n'y a rien à écrire.
+/// </summary>
+public sealed record AdresseEntreprise(string? Voie, string? CodePostal, string? Ville)
+{
+    /// <summary>Vrai quand aucune des trois parties n'est renseignée.</summary>
+    public bool EstVide => string.IsNullOrWhiteSpace(Voie) && string.IsNullOrWhiteSpace(CodePostal) && string.IsNullOrWhiteSpace(Ville);
+
+    /// <summary>L'adresse en une ligne (voie, code postal, ville), telle que la confirmation la montre.</summary>
+    public string EnUneLigne =>
+        string.Join(" ", new[] { Voie, CodePostal, Ville }.Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m!.Trim()));
+}
 
 /// <summary>
 /// Un type d'inscription commandé : le code reçu dans le flux (typePrivilege, « 01 »), les codes RIG qu'il couvre
