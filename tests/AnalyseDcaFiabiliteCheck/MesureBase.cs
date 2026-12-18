@@ -98,6 +98,18 @@ internal static class MesureBase
                 depots.Add((r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r.IsDBNull(3) ? null : r.GetString(3)));
         Console.WriteLine($"{depots.Count} dépôts DCADEMAT tranchés lus dans {o.Serveur} / {o.Base} (tables {schema}.*).");
 
+        // 1 bis. TOUTES les reponses de l'IA de RIG v2 en base, tranchees ou non : un controle que RIG v2 ne rend que sur un depot pas encore traite
+        //        (DMTDCA_DATE_TRAITEMENT_RIG vide) n'a aucune verite a mesurer, mais il existe : le rapport le liste parmi les absents du moteur V3.
+        var tranchesFlux = depots.Select(d => d.Flux).ToHashSet();
+        var toutes = new List<ReponseV2>();
+        await using (var r = await LectureV2.LireAsync(cn, $"""
+            SELECT m.DMTDCA_ID_DMTDCA, CONVERT(nvarchar(max), m.DMTDCA_JSON_IA) FROM {schema}.DEMAT_DCA AS m
+            WHERE m.DMTDCA_JSON_IA IS NOT NULL AND LEN(CONVERT(nvarchar(max), m.DMTDCA_JSON_IA)) > 0 ORDER BY m.DMTDCA_ID_DMTDCA
+            """, ct))
+            while (await r.ReadAsync(ct))
+                if (AnalyseV2.Lire(r.GetString(1), table) is { } a) toutes.Add(new ReponseV2(r.GetInt32(0), tranchesFlux.Contains(r.GetInt32(0)), a));
+        Console.WriteLine($"{toutes.Count} réponses de l'IA de RIG v2 lues en base (tranchées ou non).");
+
         // 2. Leurs motifs (un meme motif recopie sur deux evenements ne compte qu'une fois).
         var motifs = new Dictionary<int, List<Motif>>();
         await using (var r = await LectureV2.LireAsync(cn, $"""
@@ -274,7 +286,7 @@ internal static class MesureBase
             depots.Count(d => d.Etat == "V"), depots.Count(d => d.Etat == "N"), depots.Count(d => d.Etat == "O"), depots.Count(d => d.JsonIa is not null),
             analyses.Values.Count(a => a.Analyse is not null), analyses.Values.Count(a => a.Analyse is { } x && AnalyseV3.PiecesLues(x)),
             analyses.Values.Count(a => a.Analyse is null), depots.Count(d => joignables.Contains(d.Flux)), avis.Values.Sum(l => l.Count), remarques,
-            copieComparee);
+            copieComparee, toutes);
         return new Resultat(mesures, contexte);
     }
 

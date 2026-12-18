@@ -46,7 +46,7 @@ internal static class Programme
     /// verification_date_piece en sont sortis en dca-1.3.0 (lot 10) : ce sont des controles du moteur V3.</summary>
     private static readonly HashSet<string> ControlesRigV2SansEquivalent = new(StringComparer.Ordinal)
     {
-        "coherence_titre_intitule", "piece_multiple_fusionnee",
+        "coherence_titre_intitule", "piece_multiple_fusionnee", "presence_grand_livre", "fichier_trop_volumineux",
     };
 
     private sealed record Arguments(bool Mesure, string Serveur, string Base, string? BaseV3, bool SansV3, string? Pieces, DateTime Du, DateTime Au,
@@ -419,6 +419,40 @@ internal static class Programme
                "contrôles ajoutés : deux dépôts réclamés pour frais, un repéré (non conforme), l'autre laissé passer");
         Exiger(mda.Contains("| Frais à régler `verification_frais_dca` | `dca-1.3.0` | conforme 2 · non conforme 1 | 3 | 66,7 % (2/3) | 0 | 1 | 0 | 2 | 100 % (2/2) | 50 % (1/2) | 1 |", StringComparison.Ordinal),
                $"contrôles ajoutés : jugements, accord, laissé passer, et RIG v2 sur les mêmes dépôts (bloque le validé) :\n{mda.Split('\n').FirstOrDefault(l => l.StartsWith("| Frais à régler `", StringComparison.Ordinal))}");
+        // Pas de pourcentage sans jugement reel : un controle que le moteur V3 ne rend que « sans objet » (rien lu) n'a pas de taux d'accord.
+        const string Identite = "verification_identite_signataire";
+        var sansObjet = Enumerable.Range(21, 3).Select(f => new DossierMesure(new DecisionGreffier(f, "V", [], []), null,
+            A(f, EtatAnalyse.Finie, null, R(Identite, Verdict.SansObjet, "aucune déclaration de confidentialité"), R(ReglesDca.Frais, Verdict.Conforme, "aucune relance")))).ToList();
+        var es = Evaluation.Evaluer(sansObjet, table);
+        var cs = es.V3Tous.ParControle[Identite];
+        Exiger(cs.Juges == 3 && cs.Accords == 3 && cs.SansObjet == 3 && cs.TauxAccord is null && cs.RaisonSansTaux == "3 sans objet, rien lu",
+               $"3 « sans objet » d'accord avec le dépôt validé : aucun taux, la raison est dite ({cs})");
+        Exiger(es.V3Tous.ParControle[ReglesDca.Frais].TauxAccord == 1.0, "jumeau : un contrôle qui rend « conforme » garde son taux (100 %)");
+        var mds = Rapport.Ecrire(x, es, table, [], 0.05, false);
+        var ligneIdentite = mds.Split('\n').Where(l => l.Contains($"`{Identite}`", StringComparison.Ordinal) && l.StartsWith("|", StringComparison.Ordinal)).ToList();
+        Exiger(ligneIdentite.Count > 0 && ligneIdentite.All(l => !l.Contains("100 %", StringComparison.Ordinal) && !l.Contains("3/3", StringComparison.Ordinal)),
+               $"rapport : aucune table ne montre un pourcentage pour le contrôle rendu seulement « sans objet » ({ligneIdentite.Count} lignes)");
+        Exiger(ligneIdentite.Any(l => l.Contains("— (3 sans objet, rien lu)", StringComparison.Ordinal)), "rapport : « — » et la raison (3 sans objet, rien lu) à la place du taux");
+        var unReel = Compte.Vide.Plus(Verite.Conforme, Rendu.Passe, sansObjet: true).Plus(Verite.Conforme, Rendu.Passe, sansObjet: true).Plus(Verite.Conforme, Rendu.Passe);
+        Exiger(unReel.TauxAccord is { } tr && Math.Abs(tr - 1.0) < 1e-9, "jumeau : 2 sans objet et 1 conforme réel = un jugement réel, le taux s'affiche");
+        Exiger(Compte.Vide.Plus(Verite.Conforme, Rendu.NeSaitPas).TauxAccord is null, "un contrôle qui ne rend que « je ne sais pas » n'a pas de taux non plus");
+        var baisse = Garde.Regressions(es.V3Tous, ScoreSection.De(new Mesure("V3") { }, "t", null, null, null), 0.05);
+        Exiger(baisse.Count == 0, "garde : une référence vide ne refuse rien");
+        var refTaux = new Mesure("V3"); refTaux.ParControle[Identite] = new Compte(3, 0, 3, 0, 0, 0);
+        Exiger(Garde.Regressions(es.V3Tous, ScoreSection.De(refTaux, "t", null, null, null), 0.05).Any(g => g.Contains("plus aucun jugement réel", StringComparison.Ordinal)),
+               "garde : un contrôle qui avait un accord et ne rend plus que « sans objet » est refusé");
+
+        // Les contrôles de RIG v2 absents : toutes les réponses en base, y compris celles de dépôts pas encore traités (non mesurables).
+        ReponseV2 Rep(int flux, bool tranche, string id) => new(flux, tranche, AnalyseV2.Lire($$"""{"filesProcessed":[{"codePj":"PJ_233","validations":[{"id":"{{id}}","resultat":"PAS DE CORRESPONDANCE","libelle":"Présence grand livre","explication":"écritures détaillées","valeurAttendue":"NON","valeurTrouvee":"OUI"}]}]}""", table)!);
+        var tt = new System.Text.StringBuilder();
+        Rapport.AbsentsDuMoteur(tt, ea, table, [Rep(31, false, "presence_grand_livre"), Rep(32, false, "presence_grand_livre"), Rep(33, true, "coherence_titre_intitule")]);
+        var abs = tt.ToString().Split('\n');
+        var lg = abs.FirstOrDefault(l => l.Contains("| `presence_grand_livre` |", StringComparison.Ordinal)) ?? "";
+        Exiger(lg.Contains("2 sur 2 dépôts", StringComparison.Ordinal) && lg.Contains("non mesurable : aucun dépôt tranché", StringComparison.Ordinal),
+               $"absents : presence_grand_livre (2 dépôts pas traités) est listé, non mesurable ({lg})");
+        var lt = abs.FirstOrDefault(l => l.Contains("| `coherence_titre_intitule` |", StringComparison.Ordinal)) ?? "";
+        Exiger(lt.Length > 0 && !lt.Contains("non mesurable", StringComparison.Ordinal) && lt.Contains("1 tranché(s)", StringComparison.Ordinal),
+               $"jumeau : un absent rendu sur un dépôt tranché n'est pas « non mesurable » ({lt})");
     }
 
     /// <summary>La table : chaque controle nomme existe ; des motifs reels de RIG_DEV (18/12/2026) visent ce qu'il faut, et pas plus.</summary>
