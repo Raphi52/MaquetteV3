@@ -158,13 +158,15 @@ public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, s
 /// <c>Statistiques</c> : celles de l'automate, dans « À traiter » seulement. <c>AutomateEnCours</c> : l'ecran suit la passe de
 /// l'automate qu'il a lancee (« passe en cours ») et relit son etat par le geste « SuivreAutomate » jusqu'a sa fin.
 /// <c>AutomateAllume</c> : l'interrupteur « Automate : éteint / allumé » a cote de « Lancer l'automate », le reglage du greffe que le
-/// geste « BasculerAutomate » ecrit ; null sans base ou illisible (pas d'interrupteur).
+/// geste « BasculerAutomate » ecrit ; null sans base ou illisible (pas d'interrupteur). <c>CriteresAppliques</c> : les criteres
+/// appliques entiers (<see cref="TraitementCommandes.Cle"/>), ou l'ecran distingue un filtre d'une commande qui change de tableau.
 /// </summary>
 public sealed record VueCommandesWeb(string Session, TuileCw[] Tuiles, string Rapide, bool RechercheOuverte,
                                      bool RechercheAffinee, string ResumeCriteres, RechercheCw Recherche, MessageCw? Message,
                                      string Tableau, EtiquetteCw[] Etiquettes, StatistiquesCw? Statistiques, LigneCw[] Lignes,
                                      PanneauCw? Panneau, CoordonneesCw? Coordonnees, string Mode = "demo", string? Provenance = null,
-                                     bool AutomateEnCours = false, string? Plafond = null, bool? AutomateAllume = null);
+                                     bool AutomateEnCours = false, string? Plafond = null, bool? AutomateAllume = null,
+                                     string CriteresAppliques = "");
 
 /// <summary>
 /// Pont de l'ecran PROC_COMMANDES_WEB (web/src/ecrans/EcranCommandesWeb.tsx) :
@@ -1028,7 +1030,7 @@ public sealed partial class SessionCommandesWeb
             Ordre.Select(VueLigne).ToArray(),
             Selection is { } c ? VuePanneau(c) : null,
             CoordonneesOuvertes && Selection is not null ? VueCoordonnees(Selection) : null,
-            Mode, Provenance, SuitAutomate, VuePlafond(), AutomateAllume);
+            Mode, Provenance, SuitAutomate, VuePlafond(), AutomateAllume, TraitementCommandes.Cle(Appliques));
     }
 
     /// <summary>

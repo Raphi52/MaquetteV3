@@ -66,6 +66,14 @@ Exiger(TraitementCommandes.Filtrer(jeu, tous with { Du = new DateTime(2026, 9, 7
     "filtre par periode, bornes comprises");
 Exiger(TraitementCommandes.Resumer(TraitementCommandes.CriteresParDefaut()) == "Toutes · À traiter",
     "la loupe resume les criteres : « Toutes · À traiter »");
+// La cle des criteres : la meme periode un an plus tot a le meme resume (jour/mois), pas la meme cle -- l'ecran y lit un filtre, et
+// aucune pastille ne luit (web/src/ecrans/EcranCommandesWeb.test.tsx, « un an plus tot »).
+var decembre = TraitementCommandes.CriteresParDefaut() with { Du = new DateTime(2026, 12, 1), Au = new DateTime(2026, 12, 31) };
+var decembreAvant = decembre with { Du = new DateTime(2025, 12, 1), Au = new DateTime(2025, 12, 31) };
+Exiger(TraitementCommandes.Resumer(decembre) == TraitementCommandes.Resumer(decembreAvant)
+       && TraitementCommandes.Cle(decembre) != TraitementCommandes.Cle(decembreAvant)
+       && TraitementCommandes.Cle(decembre) == TraitementCommandes.Cle(decembre with { }),
+    "la cle des criteres garde l'annee que le resume perd ; memes criteres, meme cle");
 
 // --- Les tuiles choisissent un TABLEAU (maquette validee le 03/12/2026) : toujours les quatre.
 var onglets = TraitementCommandes.Onglets(jeu, TraitementCommandes.CriteresParDefaut());
@@ -599,6 +607,7 @@ Geste("Texte", new { champ = "SirenCherche", valeur = "812 445" });
 Geste("Rechercher");
 var critSiren = defaut with { Siren = "812 445" };
 Exiger(vue.RechercheOuverte && vue.RechercheAffinee && vue.ResumeCriteres == TraitementCommandes.Resumer(critSiren)
+       && vue.CriteresAppliques == TraitementCommandes.Cle(critSiren)
        && IdsLus().SequenceEqual(Ids(critSiren)) && LignesLues().Length > 0,
     $"joue : la saisie d'un SIREN puis « Rechercher » filtre comme Filtrer (lu : {LignesLues().Length} ligne(s), « {vue.ResumeCriteres} »)");
 Geste("Texte", new { champ = "SirenCherche", valeur = "" });

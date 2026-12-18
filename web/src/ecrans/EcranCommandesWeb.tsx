@@ -264,6 +264,8 @@ export interface VueCommandesWeb {
   automateEnCours?: boolean
   /** Le tableau coupe au plafond de la lecture, dit en clair (« 500 premières sur 3 322… ») ; absent quand il est entier. */
   plafond?: string | null
+  /** Les criteres appliques entiers, en une cle (TraitementCommandes.Cle) : elle change avec un filtre, pas avec une decision. */
+  criteresAppliques: string
   /** L'interrupteur « Automate : éteint / allumé » : le reglage du greffe ; null ou absent sans base -- pas d'interrupteur. */
   automateAllume?: boolean | null
 }
@@ -901,19 +903,18 @@ const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
 export const DureeRoulement = 900
 
 // fix-ok: cause mesuree -- le total seul ne distingue pas un filtre d'un deplacement : passer de « État d'endettement » (2/1/2/0) a
-// « Non-opposition » (3/0/1/1), meme total de 5, allumait « À traiter » (test « un filtre qui GARDE le total », rouge avant correction).
+// « Non-opposition » (3/0/1/1), meme total de 5, allumait « À traiter » (test « un filtre qui GARDE le total », rouge avant correction) ;
+// le resume des criteres ecrit la periode en jour/mois : la meme periode un an plus tot allumait « Validée » (test « un an plus tot »).
 /** Vrai quand le dernier changement des nombres des pastilles est un DEPLACEMENT : des commandes ont change de tableau (une decision,
  *  une passe de l'automate), a total egal et sous les memes criteres APPLIQUES que la vue d'avant ; faux apres un filtre, et avant tout
- *  changement. Les criteres appliques sont ceux que le pont a joues, pas ceux en cours de saisie dans « Filtres » : le texte de la
- *  pilule, le resume (famille, tableau, periode, SIREN, n° de commande) et « affinee » (« Validées en attente d'envoi », absent du
- *  resume). Limite : le resume ecrit la periode en jour/mois (TraitementCommandes.Resumer) ; decaler ses DEUX bornes d'un an a total
- *  egal passe pour un deplacement. Tenu jusqu'au changement suivant des nombres, sans delai : une decision prise pendant que les
- *  nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu, comme la bascule (useBascule) : les pastilles
- *  le lisent dans le rendu meme ou leur nombre change. */
+ *  changement. Les criteres appliques sont ceux que le pont a joues (criteresAppliques, TraitementCommandes.Cle : tous, dates a
+ *  l'annee), pas ceux en cours de saisie dans « Filtres ». Tenu jusqu'au changement suivant des nombres, sans delai : une decision
+ *  prise pendant que les nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu, comme la bascule
+ *  (useBascule) : les pastilles le lisent dans le rendu meme ou leur nombre change. */
 function useDeplacement(vue: VueCommandesWeb | null): boolean {
   const nombres = vue?.tuiles.map((t) => t.nombre).join(' ') ?? null
   const total = vue?.tuiles.reduce((somme, t) => somme + t.nombre, 0) ?? null
-  const criteres = vue === null ? null : JSON.stringify([vue.rapide, vue.resumeCriteres, vue.rechercheAffinee])
+  const criteres = vue?.criteresAppliques ?? null
   const [vu, poserVu] = useState({ nombres, total, criteres, deplacement: false })
   if (nombres !== vu.nombres || criteres !== vu.criteres) {
     // Un changement de criteres seul (une autre tuile choisie) ne touche pas aux nombres : le dernier verdict tient.

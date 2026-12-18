@@ -370,16 +370,16 @@ export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, face
   )
 }
 
-/** Une puce : un filtre, son point de couleur, son compte. */
-function Puce({ libelle, compte, teinte, actif, ecrite = false, choisir }: {
-  libelle: string; compte?: number | undefined; teinte?: Teinte | undefined; actif: boolean; choisir: () => void
+/** Une puce : un filtre, son point de couleur ou son icone, son compte. */
+function Puce({ libelle, compte, teinte, icone, actif, ecrite = false, choisir }: {
+  libelle: string; compte?: number | undefined; teinte?: Teinte | undefined; icone?: ReactNode; actif: boolean; choisir: () => void
   /** Le champ est en train de l'ecrire : Tab la pose. */
   ecrite?: boolean | undefined
 }) {
   return (
     <button type="button" aria-pressed={actif} title={libelle} onClick={choisir}
             className={`rig-lm-vue${actif ? ' rig-lm-vue--active' : ''}${ecrite ? ' rig-lm-vue--ecrite' : ''}${teinte ? ` rig-lm-t-${teinte}` : ''}`}>
-      {teinte && <i />}<span className="rig-lm-vue__nom">{libelle}</span>
+      {teinte && <i />}{icone && <span className="rig-lm-vue__icone">{icone}</span>}<span className="rig-lm-vue__nom">{libelle}</span>
       {compte !== undefined && <>{' '}<span className="rig-lm-vue__compte">{compte}</span></>}
     </button>
   )
@@ -500,6 +500,8 @@ export interface VueListe {
   libelle: string
   /** Combien de lignes la vue montre ; absent tant qu'on ne le sait pas. */
   compte?: number | undefined
+  /** Une icone devant son nom (les familles du bas de Commandes web) ; absente, la puce n'a que son texte. */
+  icone?: ReactNode
 }
 
 export interface ProprietesVuesListe {
@@ -537,7 +539,7 @@ export function VuesListe({ etiquette = 'Vues', vues, active, choisir, enregistr
   return (
     <SousLaBarre><div className="rig-lm-barre">
       <div className="rig-lm-vues" role="group" aria-label={etiquette}>
-        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
+        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} icone={v.icone} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
         {enregistrer && !nommer && (
           <button type="button" className="rig-lm-vue rig-lm-vue--plus" onClick={() => setNommer(true)}>+ Nouvelle vue</button>
         )}

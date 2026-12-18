@@ -328,6 +328,13 @@ public static class TraitementCommandes
         return string.Join(" · ", pastilles);
     }
 
+    /// <summary>
+    /// Les criteres entiers, en une cle : deux cles egales, memes criteres appliques -- dates a l'annee, que <see cref="Resumer"/> ne
+    /// garde pas. L'ecran y distingue un filtre (la cle change avec les nombres) d'une commande qui change de tableau (elle reste) :
+    /// seule la pastille qui la gagne luit (web/src/ecrans/EcranCommandesWeb.tsx, useDeplacement).
+    /// </summary>
+    public static string Cle(CriteresCommandes c) => System.Text.Json.JsonSerializer.Serialize(c);
+
     /// <summary>Les variantes d'endettement se rangent sous l'etat d'endettement (FamilleCommandeWebRegle.Groupe).</summary>
     public static FamilleCommande Groupe(FamilleCommande f) =>
         f is FamilleCommande.EtatEndettementNonInscrit or FamilleCommande.EtatEndettementRequisition

@@ -42,7 +42,7 @@ function vueDeBase(): VueCommandesWeb {
       { etat: 'Manuelles', libelle: 'Commandes manuelles', nombre: 1, actif: false, part: 11, detail: 'saisies au guichet' },
     ],
     rapide: '',
-    rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: 'Tous les types',
+    rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: 'Tous les types', criteresAppliques: '',
     recherche: { famille: '', familles: [{ valeur: 'Faillite', libelle: 'Faillite' }], du: '', au: '', siren: '',
                  reference: '', enAttenteEnvoi: false, dateTravail: '18/11/2026' },
     message: null, tableau: 'ATraiter',
@@ -215,6 +215,11 @@ describe('EcranCommandesWeb', () => {
     const puces = [...container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')]
     expect(puces.map((p) => p.textContent)).toEqual(['Toutes 2', 'État d\'endettement 1', 'Non-opposition 1'])
     expect(puces.map((p) => p.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    // Le menu du bas (demande du 18/12/2026) : chaque famille a son icone dans une pastille ronde, au trait des icones du dock de
+    // l'accueil (accueil/IconeMenu.tsx), muette pour un lecteur d'ecran ; trois familles, trois dessins.
+    const icones = puces.map((p) => p.querySelector(':scope > .rig-lm-vue__icone > svg.rig-tcw__famille-icone'))
+    expect(icones.map((i) => i?.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
+    expect(new Set(icones.map((i) => i!.innerHTML)).size).toBe(3)
     fireEvent.click(puces[2]!)
     fireEvent.click(puces[0]!)
     fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
@@ -274,11 +279,12 @@ describe('EcranCommandesWeb', () => {
   it('un filtre qui GARDE le total (deux familles de meme compte) fait rouler les nombres sans rien allumer ; une decision ensuite luit', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      // Comme le pont : une famille posee change les criteres appliques (resume, etiquette active) dans la meme vue que les nombres ;
-      // une tuile choisie change le resume (« famille · tableau ») sans toucher aux nombres.
+      // Comme le pont : une famille posee change les criteres appliques (resume, cle, etiquette active) dans la meme vue que les
+      // nombres ; une tuile choisie change les criteres (« famille · tableau ») sans toucher aux nombres.
       const comptes: Record<string, number[]> = { EtatEndettement: [2, 1, 2, 0], NonOpposition: [3, 0, 1, 1] }
       const resumer = (v: VueCommandesWeb) => {
         v.resumeCriteres = `${v.etiquettes.find((e) => e.active)!.libelle} · ${v.tuiles.find((t) => t.actif)!.libelle}`
+        v.criteresAppliques = v.resumeCriteres
       }
       session(vueDeBase(), (v, geste, valeur) => {
         if (geste === 'ChoisirFamille') {
@@ -315,6 +321,50 @@ describe('EcranCommandesWeb', () => {
       await waitFor(() => expect(nombre('EnAttente')).toBe('1'))
       expect(pastille('EnAttente').className)
         .toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--active rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // fix-ok: cause mesuree -- le resume des criteres ecrit la periode en jour/mois (TraitementCommandes.Resumer) : chercher la meme
+  // periode un an plus tot, a total egal, gardait le meme resume et allumait « Validée » (0 -> 2). Ce test echouait avant que l'ecran
+  // compare les criteres appliques entiers, dates a l'annee (criteresAppliques, TraitementCommandes.Cle).
+  it('la meme periode un an plus tot (meme resume, meme total) fait rouler les nombres sans rien allumer ; une decision ensuite luit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      // Comme le pont : les dates saisies restent dans la carte ; « Rechercher » les applique. Le resume ne garde que jour et mois.
+      const cle = (annee: number) => `|ATraiter|${annee}-12-01|${annee}-12-31||||`
+      const depart: VueCommandesWeb = {
+        ...vueDeBase(), rechercheOuverte: true, rechercheAffinee: true, resumeCriteres: 'Toutes · À traiter · 01/12 → 31/12',
+        criteresAppliques: cle(2026),
+      }
+      depart.recherche = { ...depart.recherche, du: '2026-12-01', au: '2026-12-31' }
+      session(depart, (v, geste, valeur) => {
+        if (geste === 'Du') v.recherche.du = String(valeur)
+        if (geste === 'Au') v.recherche.au = String(valeur)
+        if (geste === 'Rechercher') {
+          [5, 1, 2, 1].forEach((n, i) => { v.tuiles[i]!.nombre = n })
+          v.criteresAppliques = cle(Number(v.recherche.du.slice(0, 4)))
+        }
+        // Une decision sous ces criteres : une commande a traiter passe en attente (meme total).
+        if (geste === 'LancerAutomate') { v.tuiles[0]!.nombre -= 1; v.tuiles[1]!.nombre += 1 }
+        return v
+      })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const pastille = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat}`)!
+      const nombre = (etat: string) => pastille(etat).querySelector('.rig-tcw__tuile-valeur')!.textContent
+      fireEvent.change(screen.getByLabelText('Période du'), { target: { value: '2025-12-01' } })
+      fireEvent.change(screen.getByLabelText('au'), { target: { value: '2025-12-31' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
+      // Meme total (9), meme resume : les nombres roulent, rien ne luit, ni « Validée » (0 -> 2) qui monte.
+      await waitFor(() => expect(nombre('Validee')).toBe('2'))
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
+      expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
+      // Sous ces criteres, une commande change de tableau : celle qui la gagne luit (1 -> 2).
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(nombre('EnAttente')).toBe('2'))
+      expect(pastille('EnAttente').className).toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
     } finally {
       vi.useRealTimers()
     }

@@ -18,6 +18,7 @@ import {
   BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../../composants/ListeModerne'
+import { IconeMenu, type NomIcone } from '../../accueil/IconeMenu'
 import type { Geste } from '../../session'
 
 export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
@@ -121,14 +122,27 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
 }
 
-/** Les etiquettes de famille, en bas de l'ecran (maquette 6) : une pastille ronde par famille, son nombre au-dessus de son nom ; un clic
- *  filtre le tableau (« Toutes » : la famille vide). */
+/** L'icone de chaque famille (FamilleCommande du pont), tiree des icones du dock de l'accueil ; une famille nouvelle prend la feuille. */
+const IconeFamille: Readonly<Record<string, NomIcone>> = {
+  '': 'calques',
+  EtatEndettement: 'pieces',
+  EtatEndettementNonInscrit: 'personne-loupe',
+  EtatEndettementRequisition: 'marteau',
+  Faillite: 'bouclier-coche',
+  NonOpposition: 'feuille-signee',
+}
+
+/** Les etiquettes de famille, en bas de l'ecran (maquette 6), comme le dock de l'accueil (demande du 18/12/2026) : par famille, son
+ *  icone dans une pastille ronde, son nombre en badge, son nom dessous ; un clic filtre le tableau (« Toutes » : la famille vide). */
 export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
     <div className="rig-tcw__etiquettes">
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
-                 vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))} />
+                 vues={etiquettes.map((e) => ({
+                   cle: e.famille, libelle: e.libelle, compte: e.nombre,
+                   icone: <IconeMenu dessin={IconeFamille[e.famille] ?? 'feuille'} classe="rig-tcw__famille-icone" />,
+                 }))} />
     </div>
   )
 }

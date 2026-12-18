@@ -3880,31 +3880,46 @@
    traitement + écrans réussies / ratées / manuelles », lot 2 ; web/src/ecrans/commandesWeb/Tableaux.tsx). Les
    briques sont celles des listes modernes (rig-listes.css : puces, cartes chiffrees, pastilles, points d'etat,
    mini-barres, .rig-table) ; ici, leur place dans l'ecran. Couleurs par jetons seulement. --- */
-/* Les familles, tout en bas (maquette 6) : un dock de verre, une pastille ronde par famille, son nombre au-dessus de son nom ; la
-   famille choisie sur le degrade violet, rose. */
+/* Les familles, tout en bas (maquette 6), comme le dock de l'accueil (demande du 18/12/2026 ; rig-nouvel-accueil.css, .na-touche__rond) :
+   un dock de verre ; par famille, son icone dans une pastille ronde nacree, son nombre en badge, son nom dessous ; la famille choisie
+   sur le degrade violet, rose. */
 .rig-tcw__etiquettes {
-  flex: none; padding: 8px 12px 7px; border-radius: 26px;
+  flex: none; padding: 10px 12px 7px; border-radius: 26px;
   background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
 }
 .rig-tcw__etiquettes .rig-lm-barre { padding: 0; border-bottom: 0; }
 .rig-tcw__etiquettes .rig-lm-vues { display: flex; justify-content: space-around; align-items: flex-start; gap: 6px; flex-wrap: nowrap; width: 100%; }
 /* Specificite : .rig-tcw en tete passe devant les puces de rig-listes.css (chargees apres), dont l'active et le survol posent un aplat
-   sombre et un texte clair, illisible ici. Le survol cerne la pastille ronde de l'accent. */
+   sombre et un texte clair, illisible ici. Le survol leve la pastille ronde et la cerne de l'accent, comme la loupe du dock. */
 .rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue, .rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:not(:disabled):hover {
-  flex: 1 1 0; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0;
-  border: 0; background: transparent; box-shadow: none; text-align: center; font-size: 11px; line-height: 1.2; color: var(--rig-texte);
+  position: relative; flex: 1 1 0; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 0; border: 0; background: transparent; box-shadow: none; text-align: center; font-size: 11.5px; line-height: 1.2;
+  color: var(--rig-texte);
 }
-.rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:not(.rig-lm-vue--active):hover .rig-lm-vue__compte { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:not(.rig-lm-vue--active):hover .rig-lm-vue__icone {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: inset 0 0 0 1.5px var(--rig-accent), 0 7px 14px -6px color-mix(in srgb, var(--rig-texte) 45%, transparent);
+}
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue .rig-lm-vue__nom { white-space: normal; overflow-wrap: anywhere; }
+.rig-tcw__etiquettes .rig-lm-vue__icone {
+  order: -1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--tcw-vi);
+  background: radial-gradient(circle at 34% 24%, var(--rig-surface), color-mix(in srgb, var(--tcw-vi) 14%, var(--rig-surface)) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tcw-vi) 28%, transparent),
+              0 4px 10px -5px color-mix(in srgb, var(--rig-texte) 45%, transparent);
+  transition: transform .14s cubic-bezier(.2, .8, .3, 1);
+}
+.rig-tcw__famille-icone { display: block; width: 22px; height: 22px; }
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue .rig-lm-vue__compte {
-  order: -1; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin: 0; padding: 0;
-  border-radius: 50%; font-size: 11.5px; font-weight: 700; color: var(--rig-accent);
-  background: color-mix(in srgb, var(--rig-surface) 85%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tcw-vi) 35%, transparent);
+  position: absolute; top: -5px; left: calc(50% + 10px); display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 17px; margin: 0; padding: 0 5px; border-radius: 9px;
+  font-size: 10.5px; font-weight: 700; line-height: 1; color: var(--rig-surface); background: var(--rig-texte);
+  box-shadow: 0 0 0 2px var(--rig-surface);
 }
-.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__compte {
-  color: var(--tcw-sur-degrade); background: linear-gradient(130deg, var(--tcw-vi), var(--tcw-ro)); box-shadow: 0 0 16px -2px var(--tcw-halo);
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__icone {
+  color: var(--tcw-sur-degrade); background: linear-gradient(150deg, var(--tcw-vi), var(--tcw-ro)); box-shadow: 0 0 16px -2px var(--tcw-halo);
 }
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__compte { color: var(--tcw-sur-degrade); background: var(--tcw-vi); }
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__nom { font-weight: 650; }
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; border-radius: 10px; }
 .rig-tcw__statistiques { flex: none; padding-top: var(--rig-esp-3); border-bottom: 1px solid var(--rig-bord-faible); }
 .rig-tcw__raisons { display: grid; gap: 4px; padding: 0 14px 12px; }
