@@ -3,7 +3,11 @@
 // - trente images par seconde au plus, aucune quand la fenetre est cachee ou qu'un ecran couvre l'accueil ;
 // - sans carte graphique (une session RDS, un poste nu), UNE image fixe : calculer une animation au processeur
 //   chargerait le serveur partage du greffe ;
-// - une carte trop lente rend d'abord moins de points, puis moins d'images par seconde.
+// - une carte trop lente rend d'abord moins de points, puis moins d'images par seconde ;
+// - changer de theme ne fige jamais la page. Mesure du 18/12/2026 (conv-2763, Intel UHD 730, WebGL par Direct3D 11) :
+//   la page restait bloquee jusqu'a 2,2 s le temps que la carte compile le dessin (0,1 a 0,3 s pour un tableau), puis
+//   0,3 a 0,9 s de plus pendant que chaque image de mesure attendait la carte (readPixels). Le dessin se compile donc
+//   en arriere-plan (compileAsync) et la carte est chronometree sans l'attendre (EXT_disjoint_timer_query_webgl2).
 // Ce fichier et three.js ne se chargent qu'apres l'affichage de l'accueil (import() de FondTheme.tsx).
 
 import { LinearSRGBColorSpace, Mesh, Points, Texture, WebGLRenderer, type Material } from 'three'
@@ -31,7 +35,10 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
   const fond = fondDe(theme), decor = fond.matiere === 'tableau' ? await creerTableau(theme, fond.vie) : creerDecor(fond)
   const zone = toile.parentElement!, rendu = new WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'low-power' })
   rendu.outputColorSpace = LinearSRGBColorSpace
-  const u = decor.uniformes, gl = rendu.getContext()
+  // La carte compile le dessin pendant que la page vit : le premier rendu ne l'attend plus. La couleur unie du theme
+  // reste a l'ecran d'ici la (FondTheme.tsx). Sans KHR_parallel_shader_compile, three.js revient au rendu qui attend.
+  await rendu.compileAsync(decor.scene, decor.camera)
+  const u = decor.uniformes, gl = rendu.getContext() as WebGL2RenderingContext
   const infos = gl.getExtension('WEBGL_debug_renderer_info')
   let fixe = sansCarte(String(gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
   let actif = true, finesse = 1, demande = 0, precedente = 0, t = 6, depart = -ELAN, largeur = 0, hauteur = 0, mesures: number[] = []
@@ -56,15 +63,29 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
     dessiner()
   }
   /** Les premières images déterminent la définition puis la cadence du fond. */
-  let intervalle = IMAGE, juge = false
+  let intervalle = IMAGE, juge = false, definition = 0
   function juger(ms: number) {
     mesures.push(ms)
     if (mesures.length < 8) return
     const milieu = mesures.slice(2).sort((a, b) => a - b)[3]!
     mesures = []
-    if (milieu > LENT && finesse > .3) { finesse *= .5; mesurer(); return }
+    if (milieu > LENT && finesse > .3) { finesse *= .5; definition++; mesurer(); return }
     intervalle = intervalleFond(milieu)
     juge = true
+  }
+  // Le chronometre de la carte : le temps d'une image se lit quelques images plus tard, sans l'attendre. Une mesure
+  // prise a l'ancienne definition, ou pendant que la carte changeait de regime (disjoint), ne compte pas.
+  const chrono = gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number, GPU_DISJOINT_EXT: number } | null
+  let enCours: { requete: WebGLQuery, definition: number }[] = []
+  function relever() {
+    if (!chrono) return
+    const perturbee = gl.getParameter(chrono.GPU_DISJOINT_EXT) as boolean
+    while (enCours[0] && gl.getQueryParameter(enCours[0].requete, gl.QUERY_RESULT_AVAILABLE)) {
+      const mesure = enCours.shift()!
+      const ns = gl.getQueryParameter(mesure.requete, gl.QUERY_RESULT) as number
+      gl.deleteQuery(mesure.requete)
+      if (!juge && !perturbee && mesure.definition === definition) juger(ns / 1e6)
+    }
   }
   const temoin = new Uint8Array(4)
   function tourner(instant: number) {
@@ -78,13 +99,21 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
     t += dt
     const suivre = 1 - Math.exp(-dt * 4), s = u.s.value
     s.set(s.x + (but.x - s.x) * suivre, s.y + (but.y - s.y) * suivre)
+    if (juge) { dessiner(); return }
+    if (chrono) {
+      relever()
+      const requete = gl.createQuery()!
+      gl.beginQuery(chrono.TIME_ELAPSED_EXT, requete)
+      dessiner()
+      gl.endQuery(chrono.TIME_ELAPSED_EXT)
+      enCours.push({ requete, definition })
+      return
+    }
+    // Sans chronometre, lire un point attend que la carte ait fini : sans cela, on ne chronometre que l'envoi du travail.
     const debut = performance.now()
     dessiner()
-    if (!juge) {
-      // Lire un point attend que la carte ait fini : sans cela, on ne chronometre que l'envoi du travail.
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, temoin)
-      juger(performance.now() - debut)
-    }
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, temoin)
+    juger(performance.now() - debut)
   }
   const reveiller = () => { if (!demande && !fixe && actif && !document.hidden) demande = requestAnimationFrame(tourner) }
   const suivreSouris = (e: PointerEvent) => {
@@ -120,6 +149,8 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
       zone.removeEventListener('pointerdown', elancer)
       document.removeEventListener('visibilitychange', reveiller)
       toile.removeEventListener('webglcontextlost', perdre)
+      for (const { requete } of enCours) gl.deleteQuery(requete)
+      enCours = []
       decor.scene.traverse((objet) => {
         if (!(objet instanceof Mesh || objet instanceof Points)) return
         objet.geometry.dispose()
