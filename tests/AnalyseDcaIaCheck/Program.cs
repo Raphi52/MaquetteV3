@@ -110,15 +110,17 @@ internal static class Programme
     }
 
     /// <summary>Le proces-verbal d'essai : cesure en fin de ligne (« affec-↵ter »), espaces fines dans le montant, apostrophes typographiques.</summary>
-    private static PieceFlux ProcesVerbal(string signataire = "Jean DUPONT", string montant = "12\u202f345,67") => new("PV AGO 2025.pdf",
+    /// <summary>Le proces-verbal d'essai. <paramref name="vote"/> faux : sans la phrase du vote, que le CODE lit avant toute question (lot 16,
+    /// LecturesParLeCode) -- la question fermee de presence_resolution_approuvee est alors posee a la lecture IA.</summary>
+    private static PieceFlux ProcesVerbal(string signataire = "Jean DUPONT", string montant = "12\u202f345,67", bool vote = true) => new("PV AGO 2025.pdf",
     [
         new PagePiece(1, "PROCÈS-VERBAL DE L’ASSEMBLÉE GÉNÉRALE ORDINAIRE\nL’an deux mille vingt-cinq, le 15 mars 2025, à Grenoble, au siège social, " +
                          "les associés de la société BOULANGERIE DES ESSAIS se sont réunis en assemblée générale ordinaire.\nPREMIÈRE RÉSOLUTION\n" +
                          "L’assemblée générale approuve les comptes de l’exercice clos le 31 décembre 2024 tels qu’ils lui ont été présentés."),
         new PagePiece(2, $"DEUXIÈME RÉSOLUTION\nL’assemblée générale décide d’affec-\nter le bénéfice de l’exercice, soit {montant} euros, en totalité au compte " +
-                         "« report à nouveau ». Cette résolution est adoptée à l’unanimité.\nDe tout ce que dessus, il a été dressé le présent procès-verbal.\n" +
+                         $"« report à nouveau ».{(vote ? " Cette résolution est adoptée à l’unanimité." : "")}\nDe tout ce que dessus, il a été dressé le présent procès-verbal.\n" +
                          $"Le Président, {signataire} (signé)"),
-    ], [new Reperage(NaturePiece.AffectationResultat, 2, "Cette résolution est adoptée à l’unanimité.")]);
+    ], [new Reperage(NaturePiece.AffectationResultat, 2, vote ? "Cette résolution est adoptée à l’unanimité." : "DEUXIÈME RÉSOLUTION")]);
 
     private static PieceFlux Bilan() => new("Bilan 2024.pdf",
     [
@@ -179,6 +181,10 @@ internal static class Programme
             // Niveau de confidentialite 0 : la declaration n'est pas exigee, le controle est sans objet sans rien lire.
             if (c.Id is QuestionsDca.SignatureDeclaration or QuestionsDca.IdentiteSignataireDeclaration)
                 Exiger(res.Verdict == Verdict.SansObjet, $"porte fermée / {c.Id} : Sans objet, d'après la base seule (rendu : {res.Verdict} -- {res.Raison})");
+            // Le vote de la resolution d'affectation est lu par le CODE avant toute question (lot 16) : tranche a l'etage 1, sans appel.
+            else if (c.Id == QuestionsDca.ResolutionApprouvee)
+                Exiger(res is { Verdict: Verdict.Conforme, Etage: 1 } && res.Preuve?.DeTrouve.Phrase?.Contains("Cette résolution est adoptée", StringComparison.Ordinal) == true,
+                       $"porte fermée / {c.Id} : Conforme par le code (« Cette résolution est adoptée à l'unanimité »), étage 1 (rendu : {res.Verdict} e{res.Etage} -- {res.Raison})");
             else
                 Exiger(res.Verdict == Verdict.JeNeSaisPas && res.Raison.Contains(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal),
                        $"porte fermée / {c.Id} : Je ne sais pas « lecture IA non branchée » (rendu : {res.Verdict} -- {res.Raison})");
@@ -287,9 +293,10 @@ internal static class Programme
             // La phrase n'existe nulle part dans le proces-verbal : la lecture l'a inventee.
             [QuestionsDca.ResolutionApprouvee] = """{"reponse": "oui", "page": 2, "citation": "L'assemblée approuve à l'unanimité l'affectation du résultat proposée", "valeur": null}""",
         });
-        var a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), Dossier(), ProcesVerbal(), Bilan());
+        // Sans la phrase du vote, le code ne tranche pas (lot 16) : la question est posee, et sa citation inventee est ecartee.
+        var a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), Dossier(), ProcesVerbal(vote: false), Bilan());
         var r = Controle(a, QuestionsDca.ResolutionApprouvee);
-        Exiger(r.Verdict == Verdict.JeNeSaisPas && r.Raison.StartsWith("citation introuvable page 2", StringComparison.Ordinal),
+        Exiger(r.Verdict == Verdict.JeNeSaisPas && r.Raison.Contains("citation introuvable page 2", StringComparison.Ordinal),
                $"CITATION INVENTÉE : « Je ne sais pas : citation introuvable page 2 », jamais Conforme (rendu : {r.Verdict} -- {r.Raison})");
 
         // Une vraie phrase, mais citee a la mauvaise page : ecartee, et le greffier sait ou elle est.
@@ -347,8 +354,8 @@ internal static class Programme
         // L'analyse entiere : une reponse cassee ne devient jamais un verdict.
         var service = new FauxService();
         service.ParQuestion(new(ReponsesJustes()) { [QuestionsDca.ResolutionApprouvee] = "Oui." });
-        var a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), Dossier(), ProcesVerbal(), Bilan());
-        Exiger(Controle(a, QuestionsDca.ResolutionApprouvee) is { Verdict: Verdict.JeNeSaisPas } j && j.Raison.StartsWith("réponse IA illisible", StringComparison.Ordinal),
+        var a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), Dossier(), ProcesVerbal(vote: false), Bilan());
+        Exiger(Controle(a, QuestionsDca.ResolutionApprouvee) is { Verdict: Verdict.JeNeSaisPas } j && j.Raison.Contains("réponse IA illisible", StringComparison.Ordinal),
                $"analyse : JSON cassé = Je ne sais pas « réponse IA illisible » (rendu : {Controle(a, QuestionsDca.ResolutionApprouvee).Raison})");
     }
 
@@ -363,8 +370,13 @@ internal static class Programme
         service.ParQuestion(ReponsesJustes());
         var a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), Dossier(), ProcesVerbal(), Bilan());
         var r = Controle(a, ReglesDca.ResultatBilanPv);
+        // Au centime (lot 16, dca-1.6.0) : un bilan arrondi a l'euro ne prouve pas les centimes du PV -- avant, un euro d'ecart passait Conforme.
+        Exiger(r.Verdict == Verdict.JeNeSaisPas && r.Raison.Contains("au centime, ils ne concordent pas", StringComparison.Ordinal),
+               $"bilan 12 346 et PV 12 345,67 : écart d'arrondi, Je ne sais pas, jamais Conforme (rendu : {r.Verdict} -- {r.Raison} -- {r.Preuve})");
+        a = await AnalyserAsync(new LecteurIa(Ouvertes(), transport: service), Dossier(), ProcesVerbal(montant: "12 346"), Bilan());
+        r = Controle(a, ReglesDca.ResultatBilanPv);
         Exiger(r.Verdict == Verdict.Conforme && r.Preuve is { DeTrouve.Page: 2, DAttendu.Piece: "Bilan 2024.pdf" },
-               $"bilan 12 346 et PV 12 345,67 : Conforme par le code, preuves PV et bilan (rendu : {r.Verdict} -- {r.Raison} -- {r.Preuve})");
+               $"jumeau : bilan 12 346 et PV 12 346 : Conforme par le code, preuves PV et bilan (rendu : {r.Verdict} -- {r.Raison} -- {r.Preuve})");
 
         // Le PV affecte un autre montant : le code le voit.
         service.ParQuestion(new(ReponsesJustes()) { [ReglesDca.ValeurResultatAffectation] = """{"reponse": "13 000", "page": 2, "citation": "décide d'affecter le bénéfice de l'exercice, soit 13 000 euros", "valeur": "13000"}""" });

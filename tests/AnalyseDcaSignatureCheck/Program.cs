@@ -394,7 +394,8 @@ internal static class Programme
         var lecteur = new LecturePdf(Path.Combine(racine, Greffe), new OptionsPieces { Racine = racine, OrigineRacine = "banc" });
         var a = await new MoteurAnalyse(lecteur, ia, QuestionsDca.Controles, () => new DateTime(2026, 12, 18, 12, 0, 0), detecteur)
                     .AnalyserAsync(Dossier(flux), CancellationToken.None);
-        Exiger(a.VersionMoteur == "dca-1.5.0", $"version du moteur dca-1.5.0 ({a.VersionMoteur})");
+        // dca-1.5.0 au moins (la signature y entre) : chaque lot suivant monte la version (dca-1.6.0 : le proces-verbal lu par le code, lot 16).
+        Exiger(Version.TryParse(a.VersionMoteur.Replace("dca-", ""), out var version) && version >= new Version(1, 5, 0), $"version du moteur dca-1.5.0 ou suivante ({a.VersionMoteur})");
         return a.Resultats.Single(r => r.Id == id);
     }
 

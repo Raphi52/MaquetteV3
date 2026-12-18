@@ -158,8 +158,12 @@
       "raison": "lecture IA non branchée"
     },
     "valeur_bilan_vs_pvag": {
-      "verdict": "JeNeSaisPas",
-      "raison": "lecture IA non branchée"
+      "verdict": "Conforme",
+      "trouve": "45 230 €",
+      "source": "PJ_236-500000004-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf, page 1",
+      "attendu": "45 230 €",
+      "sourceAttendue": "PJ_233-500000001-bilan_et_annexes.pdf, page 2 : « Résultat de l'exercice (bénéfice ou perte) 45 230 »",
+      "raison": "est celui du bilan, au centime"
     },
     "verification_greffe": {
       "verdict": "Conforme",
