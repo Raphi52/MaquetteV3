@@ -1813,7 +1813,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-fond: #151719;
   --rig-fond-2: rgba(255, 242, 205, .05);
   --rig-zebre: rgba(255, 242, 205, .03);
-  --rig-survol-ligne: rgba(239, 208, 146, .1);
+  --rig-survol-ligne: rgba(228, 189, 115, .1);
   --rig-surface: #1B1D20;
   --rig-champ: #101113;
   --rig-bord: rgba(255, 242, 205, .13);
@@ -1825,8 +1825,8 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-ombre-saisie: 0 2px 6px rgba(0, 0, 0, .60), 0 22px 48px rgba(0, 0, 0, .50);
   --rig-alerte: #F5B912;
   --rig-erreur: #F04438;
-  --rig-focus: #EFD092;
-  --rig-accent: #EFD092;
+  --rig-focus: #E4BD73;
+  --rig-accent: #E4BD73;
   --rig-grad-action: linear-gradient(90deg, #1D4ED8, #3B82F6);
   --rig-grad-attente: linear-gradient(90deg, #475569, #8494A8);
   --rig-grad-alerte: linear-gradient(90deg, #C2410C, #F5A609);
@@ -1849,7 +1849,7 @@ html:has([data-rig-theme="paravent"]) { color-scheme: light; }
   --rig-rail-ombre: inset 0 0 0 1px rgba(255, 242, 205, .12), 0 8px 22px rgba(0, 0, 0, .45);
   --rig-rail-marge: 12px;
   --rig-rail-rayon: 14px;
-  --rig-verbe-ouvrir: #EFD092;
+  --rig-verbe-ouvrir: #E4BD73;
   --rig-verbe-trouver: #A9C08A;
   --rig-verbe-modifier: #BDB24A;
   --rig-verbe-surveiller: #F08A9A;

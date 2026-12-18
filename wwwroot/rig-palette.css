@@ -638,7 +638,8 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   .rig-palette__apercu > .rig-palette__titre:first-child { padding-top: 0; }
   .rig-palette__picto { color: var(--pv-accent); width: 18px; height: 18px; }
   .rig-palette__an .rig-palette__picto {
-    box-sizing: content-box;
+    width: 34px;
+    height: 34px;
     padding: 8px;
     border-radius: 11px;
     background: var(--pv-accent);
