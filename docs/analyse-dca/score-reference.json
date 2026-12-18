@@ -282,9 +282,9 @@
     }
   },
   "rigDev": {
-    "versionMoteur": "dca-1.2.0",
+    "versionMoteur": "dca-1.3.0",
     "versionCorrespondances": "motifs-1",
-    "le": "2026-12-18 09:13",
+    "le": "2026-12-18 11:07",
     "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
     "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
     "depots": 167,
@@ -555,11 +555,11 @@
       },
       "verification_date_piece": {
         "verites": 151,
-        "nonJuges": 151,
-        "accords": 0,
+        "nonJuges": 28,
+        "accords": 117,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0
+        "neSaitPas": 6
       },
       "verification_denomination": {
         "verites": 150,
@@ -579,16 +579,16 @@
       },
       "verification_frais_dca": {
         "verites": 158,
-        "nonJuges": 158,
-        "accords": 0,
+        "nonJuges": 0,
+        "accords": 149,
         "passesATort": 0,
-        "bloquesATort": 0,
-        "neSaitPas": 0
+        "bloquesATort": 4,
+        "neSaitPas": 5
       },
       "verification_greffe": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 0,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
@@ -644,11 +644,11 @@
     },
     "total": {
       "verites": 6613,
-      "nonJuges": 3460,
-      "accords": 3095,
+      "nonJuges": 3029,
+      "accords": 3511,
       "passesATort": 2,
-      "bloquesATort": 0,
-      "neSaitPas": 56
+      "bloquesATort": 4,
+      "neSaitPas": 67
     }
   }
 }

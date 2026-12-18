@@ -34,8 +34,11 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// tort mesures sur 167 depots de RIG_DEV sont corriges dans ReglesDca.cs -- niveau de confidentialite en mode expert de l'INPI,
     /// « annule et remplace » d'un exercice deja depose, date statutaire changee apres la cloture, ancienne denomination, abreviations et
     /// sigle, nom inconnu a SIREN identique (« Je ne sais pas »), debut d'exercice declare qui contredit le registre (« Je ne sais pas ») --,
-    /// et un depot fait apres l'arrivee du flux ne compte plus comme depot anterieur (DossierDca).</summary>
-    public const string Version = "dca-1.2.0";
+    /// et un depot fait apres l'arrivee du flux ne compte plus comme depot anterieur (DossierDca). dca-1.3.0 (lot 10) : trois controles de
+    /// RIG v2 decides sans IA -- verification_frais_dca (relances et injonction de l'exercice dues a l'arrivee du flux, hors du paiement du
+    /// guichet unique), verification_greffe (le dossier rattache au greffe qui recoit le flux) et verification_date_piece (la date de
+    /// cloture imprimee sur le bilan et le compte de resultat, lue par le code).</summary>
+    public const string Version = "dca-1.3.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";

@@ -2,8 +2,8 @@
   "flux": {
     "idFlux": 910007,
     "idDemande": 700003,
-    "origine": "DEMAT_DCA",
-    "emetteur": "NetDécla",
+    "origine": "INPI_DCA",
+    "emetteur": "INPI",
     "siren": "111222333",
     "numeroGestion": "2001B00103",
     "raisonSociale": "GARAGE DE LA GARE",
@@ -31,7 +31,14 @@
     "idDossier": 5003,
     "nom": "GARAGE DE LA GARE (31/12/2024)"
   },
+  "greffe": {
+    "code": "3801",
+    "ville": "GRENOBLE"
+  },
   "dossier": {
+    "siegeType": "SPM",
+    "siegeGreffe": "3801",
+    "siegeVille": "GRENOBLE",
     "id": 5003,
     "numeroGestion": "2001B00103",
     "siren": "111222333",
@@ -78,7 +85,31 @@
       "depose": false,
       "type": "2",
       "dureeMois": 12,
-      "autreDepot": null
+      "autreDepot": null,
+      "diligence": {
+        "id": 71,
+        "nature": "SDCA",
+        "etat": "1",
+        "etatRelance": "4",
+        "dateRegularisation": null,
+        "relances": [
+          {
+            "numOrdre": 1,
+            "date": "2025-01-15",
+            "type": "S",
+            "facturee": true
+          },
+          {
+            "numOrdre": 2,
+            "date": "2025-03-10",
+            "type": "IDCA",
+            "facturee": false,
+            "idInstance": 7001,
+            "numeroRole": "2025/00042"
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "facturerRelances": "1"
 }

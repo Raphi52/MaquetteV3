@@ -7,7 +7,9 @@
     "fichiers": [ { "colonne": "DMTDCA_NOM_FICHIER", "nom": "BILAN.pdf" } ]
   },
   "demande": { "id": 700003, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": 5003, "nom": "GARAGE DE LA GARE (31/12/2024)" },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
   "dossier": {
+    "siegeType": "SPM", "siegeGreffe": "3801", "siegeVille": "GRENOBLE",
     "id": 5003, "numeroGestion": "2001B00103", "siren": "111222333", "typeRcs": "B1", "denomination": "GARAGE DE LA GARE",
     "denominationUsage": "", "codeForme": "RL", "forme": "Société à responsabilité limitée", "dateImmatriculation": "2001-02-12",
     "dateRadiation": "2025-03-01", "dateFinSociete": null, "sansDuree": true, "clotureStatutaire": "3112", "capital": 7622.45,

@@ -51,7 +51,10 @@ internal static class Programme
         foreach (var nom in new[] { "1-conforme", "2-a-reclamer", "3-sans-pieces", "4-piece-sans-texte",
                                     // Les defauts corriges en dca-1.2.0 (lot 8), un dossier chacun : ils ne doivent pas disparaitre en silence.
                                     "5-niveau-mode-expert", "6-annule-et-remplace", "7-date-statutaire-changee", "8-denomination-ancienne",
-                                    "9-denomination-inconnue-meme-siren", "10-debut-inpi-contredit-registre" })
+                                    "9-denomination-inconnue-meme-siren", "10-debut-inpi-contredit-registre",
+                                    // Les controles du lot 10 (dca-1.3.0) : frais, greffe competent, date imprimee -- avec 1-conforme, chacun a son
+                                    // Conforme, son Non conforme et son « Je ne sais pas ».
+                                    "11-frais-dus-siege-ailleurs-date-fausse", "12-societe-absente-du-registre" })
             Exiger(dossiers.Any(d => Path.GetFileName(d) == nom), $"le dossier d'essai « {nom} » existe");
         foreach (var d in dossiers) await JouerCasAsync(d);
         await PannesAsync(racine);
@@ -59,6 +62,9 @@ internal static class Programme
         JsonInpi();
         await DenominationsAsync(racine);
         Montants();
+        await FraisAsync(racine);
+        await GreffeAsync(racine);
+        await DatesImprimeesAsync(racine);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0
@@ -344,6 +350,14 @@ internal static class Programme
                $"XMLT en mode expert : cases de modeExpert et nouveau dépôt lus ({JsonSerializer.Serialize(i, Json)})");
         Exiger(FluxInpi.Lire(AvecJsonComplet) is { ModeExpert: null, ExpertBilanConfidentiel: null, NouveauDepot: null },
                "jumeau : hors mode expert, les cases du mode expert restent vides");
+        // Le panier paye au guichet unique (lot 10) : montants en centimes, destinataire. Extrait du JSON du flux 88681 de RIG_DEV.
+        const string Panier = """
+            <DcaInpi><JsonComplet>{"annualAccount":{"siren":"792842577","companyName":"W","content":{"comptesAnnuels":{"dateCloture":"2023-03-31"}},"carts":[{"cartRates":[{"amount":2500,"recipientCode":"G3801","rate":{"code":"BO025","label":"BODACC(25)"}},{"amount":1276,"recipientCode":"G3801","rate":{"code":"AC102","label":"Dépôt des comptes annuels"}}],"total":4477,"paymentDate":"2026-03-23T09:13:56+01:00","status":"PAID"}]}}</JsonComplet></DcaInpi>
+            """;
+        i = FluxInpi.Lire(Panier);
+        Exiger(i.Paiements is [{ Statut: "PAID", Total: 44.77m, Lignes: [{ Code: "BO025", Montant: 25m, Destinataire: "G3801" }, { Code: "AC102", Montant: 12.76m }] } p]
+               && p.Le == new DateTime(2026, 3, 23), $"panier payé du JSON INPI lu, en euros ({JsonSerializer.Serialize(i.Paiements, Json)})");
+        Exiger(FluxInpi.Lire(AvecJsonComplet).Paiements.Count == 0, "jumeau : sans panier, aucun paiement");
         Exiger(FluxInpi.Lire(null) is { Lu: false, Raison: { } r1 } && r1.Contains("DMTDCA_XMLT vide"), "XMLT vide : pas lu, et pourquoi");
         Exiger(FluxInpi.Lire("<DcaInpi><annualAccount>") is { Lu: false, Raison: { } r2 } && r2.Contains("illisible"), "XMLT tronqué : pas lu, « illisible »");
         Exiger(FluxInpi.Lire("<DcaInpi><id>1</id></DcaInpi>") is { Lu: false, Raison: { } r3 } && r3.Contains("annualAccount"), "XMLT sans annualAccount : pas lu, et pourquoi");
@@ -390,6 +404,149 @@ internal static class Programme
                      ("abc", null), ("", null), ("12-34", null),
                  })
             Exiger(ReglesDca.LireMontant(texte) == attendu, $"montant « {texte} » = {attendu?.ToString(CultureInfo.InvariantCulture) ?? "illisible"} (lu : {ReglesDca.LireMontant(texte)})");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LOT 10 : FRAIS A REGLER, GREFFE COMPETENT, DATE IMPRIMEE (dca-1.3.0)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    private static DossierDca DossierEssai(string racine, string cas)
+        => JsonSerializer.Deserialize<DossierDca>(File.ReadAllText(Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers", cas, "dossier.json")), Json)!;
+
+    private static PiecesDuFlux PiecesEssai(string racine, string cas)
+        => JsonSerializer.Deserialize<PiecesDuFlux>(File.ReadAllText(Path.Combine(racine, "tests", "AnalyseDcaCheck", "Dossiers", cas, "pieces.json")), Json)!;
+
+    private static async Task<ResultatControle> ControleAsync(DossierDca d, string id, PiecesDuFlux? pieces = null)
+        => (await new MoteurAnalyse(pieces is null ? null : new LecteurPiecesEssai(pieces), null).AnalyserAsync(d, CancellationToken.None)).Resultats.Single(r => r.Id == id);
+
+    /// <summary>verification_frais_dca : la base lue A L'ARRIVEE du flux. Les variantes du dossier 11 (une relance S et une injonction IDCA non
+    /// facturees, le greffe facture les relances) : chaque refus a son jumeau accepte.</summary>
+    private static async Task FraisAsync(string racine)
+    {
+        Console.WriteLine("=== frais à régler (verification_frais_dca)");
+        var d = DossierEssai(racine, "11-frais-dus-siege-ailleurs-date-fausse");
+        var ex = d.Exercices.Single(e => e.Id == 12);
+        var dil = ex.Diligence!;
+        DossierDca Avec(DiligenceDca g, string? facturer = "1") => d with
+        {
+            FacturerRelances = facturer,
+            Exercices = [.. d.Exercices.Select(e => e.Id == 12 ? e with { Diligence = g } : e)],
+        };
+        var relance = dil.Relances[0];
+        var injonction = dil.Relances[1];
+        var arrivee = d.Flux.DateCreation!.Value;
+
+        var r = await ControleAsync(d, ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.NonConforme, MotifReclamation: { } m } && m.Contains("relance n° 1 du 10/02/2025") && m.Contains("injonction de déposer les comptes n° 2025/00123"),
+               $"relance et injonction non facturées : non conforme, le motif nomme les deux frais (rendu : {r.Verdict}, {r.MotifReclamation})");
+        // La relance facturee par la demande de ce flux (article RCSDCA1 de son numero) etait due a son arrivee.
+        r = await ControleAsync(Avec(dil with { Relances = [relance with { Facturee = true, FactureeParLaDemande = true }] }), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.NonConforme, MotifReclamation: { } m2 } && m2.Contains("facturés depuis par la demande de ce flux"),
+               $"relance facturée depuis par la demande du flux : due à son arrivée, non conforme (rendu : {r.Verdict}, {r.Raison})");
+        // Facturee hors de cette demande, diligence close APRES l'arrivee : la base ne dit plus si elle l'etait deja.
+        var close = dil with { Etat = "9", DateRegularisation = arrivee.AddDays(20), Relances = [relance with { Facturee = true }] };
+        r = await ControleAsync(Avec(close), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("l'étaient-ils déjà"), $"relance facturée hors de la demande, diligence close après l'arrivée : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Jumeau : la meme, diligence close AVANT l'arrivee : deja facturee, conforme.
+        r = await ControleAsync(Avec(close with { DateRegularisation = arrivee.AddDays(-20) }), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.Conforme } && r.Raison.Contains("déjà facturée avant l'arrivée du flux"), $"jumeau : facturée avant l'arrivée, conforme (rendu : {r.Verdict}, {r.Raison})");
+        // L'injonction facturee par la cloture de la diligence, apres l'arrivee (DiligenceRcs.cs:503) : due a l'arrivee.
+        r = await ControleAsync(Avec(close with { Relances = [injonction with { Facturee = true }] }), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.NonConforme } && r.MotifReclamation!.Contains("retrait du rôle"), $"injonction facturée à la clôture de la diligence, après l'arrivée : due (rendu : {r.Verdict}, {r.Raison})");
+        // Une relance posterieure a l'arrivee n'est pas due par ce depot.
+        r = await ControleAsync(Avec(dil with { Relances = [relance with { Date = arrivee.AddDays(3) }] }), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.Conforme }, $"relance faite après l'arrivée du flux : pas due, conforme (rendu : {r.Verdict}, {r.Raison})");
+        // Le greffe ne facture pas les relances (SDCA_FACTURER_RELANCE) : seule l'injonction reste due ; sans elle, conforme.
+        r = await ControleAsync(Avec(dil, facturer: "0"), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.NonConforme, MotifReclamation: { } m3 } && !m3.Contains("relance n° 1") && m3.Contains("retrait du rôle"),
+               $"le greffe ne facture pas les relances : l'injonction seule est réclamée (rendu : {r.MotifReclamation})");
+        r = await ControleAsync(Avec(dil with { Relances = [relance] }, facturer: null), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.Conforme } && r.Raison.Contains("le greffe ne facture pas les relances"), $"jumeau : réglage absent, relance non facturée par le greffe : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(Avec(dil with { Relances = [relance] }) with { ReglageIllisible = "réglage SDCA_FACTURER_RELANCE illisible : objet inconnu" }, ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("illisible"), $"réglage illisible : je ne sais pas, jamais conforme (rendu : {r.Verdict}, {r.Raison})");
+        // Seules les relances 1 et 2 se facturent (RCSDCA1, RCSDCA2) : une 3e relance non facturee n'est pas due.
+        var s = relance with { Facturee = true };
+        r = await ControleAsync(Avec(dil with { Relances = [s, s with { NumOrdre = 2 }, relance with { NumOrdre = 3 }] }), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.Conforme } && r.Raison.Contains("seules les relances 1 et 2"), $"3e relance non facturée : pas un article RCSDCA, conforme (rendu : {r.Verdict}, {r.Raison})");
+        // La diligence dit une relance faite, mais la base n'en garde aucune (copie de dev tronquee) : je ne sais pas.
+        r = await ControleAsync(Avec(dil with { Relances = [] }), ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("n'en garde aucune"), $"relances absentes de la base, état de relance 4 : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Le panier paye porte une ligne de relance : a rapprocher, jamais une reclamation.
+        var paye = d with { Inpi = d.Inpi with { Paiements = [.. d.Inpi.Paiements, new PaiementInpi { Statut = "PAID", Lignes = [new LignePaiement { Code = "RL001", Libelle = "Frais de relance", Montant = 2.80m }] }] } };
+        r = await ControleAsync(paye, ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("à rapprocher"), $"une ligne de relance payée au guichet unique : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Un flux hors guichet unique (CREFO) : sans objet.
+        r = await ControleAsync(d with { Flux = d.Flux with { Emetteur = "CREFO", Origine = "CREFO_DCA" } }, ReglesDca.Frais);
+        Exiger(r is { Verdict: Verdict.SansObjet, Preuve: not null }, $"flux hors guichet unique : sans objet (rendu : {r.Verdict}, {r.Raison})");
+    }
+
+    /// <summary>verification_greffe : le siege a l'etranger, le siege inscrit apres l'arrivee, l'etablissement principal d'un dossier sans
+    /// siege, le guichet unique qui paie un autre greffe.</summary>
+    private static async Task GreffeAsync(string racine)
+    {
+        Console.WriteLine("=== greffe compétent (verification_greffe)");
+        var d = DossierEssai(racine, "1-conforme");
+        var dossier = d.Dossier!;
+        var r = await ControleAsync(d with { Dossier = dossier with { SiegeGreffe = "9999", SiegeVille = "" } }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.Conforme } && r.Raison.Contains("étranger"), $"siège à l'étranger (9999) : conforme (rendu : {r.Verdict}, {r.Raison})");
+        var secondaire = dossier with { SiegeType = "HRM", SiegeGreffe = "7501", SiegeVille = "PARIS", TypeRcs = "B2" };
+        r = await ControleAsync(d with { Dossier = secondaire }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas, Preuve: not null } && r.Raison.Contains("greffe 7501 (PARIS)"), $"siège dans un autre ressort : je ne sais pas, jamais non conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d with { Dossier = secondaire with { SiegeDebut = d.Flux.DateCreation!.Value.AddDays(30) } }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("après l'arrivée du flux"), $"siège inscrit après l'arrivée du flux : je ne sais pas (rendu : {r.Raison})");
+        var sansSiege = dossier with { SiegeType = "", SiegeGreffe = "", SiegeVille = "", TypeRcs = "A1", PrincipalType = "EPP", PrincipalGreffe = "3801" };
+        r = await ControleAsync(d with { Dossier = sansSiege }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.Conforme } && r.Raison.Contains("établissement principal"), $"personne physique, établissement principal dans le ressort : conforme (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d with { Dossier = sansSiege with { PrincipalGreffe = "7401" } }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas }, $"jumeau : établissement principal hors du ressort : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d with { Dossier = sansSiege with { PrincipalType = "", PrincipalGreffe = "" } }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("ni siège ni établissement principal"), $"ni siège ni établissement : je ne sais pas (rendu : {r.Raison})");
+        var ailleurs = d.Inpi with { Paiements = [new PaiementInpi { Statut = "PAID", Lignes = [new LignePaiement { Code = "AC102", Montant = 12.76m, Destinataire = "G6901" }] }] };
+        r = await ControleAsync(d with { Inpi = ailleurs }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("adresse ce dépôt au greffe 6901"), $"le guichet unique paie un autre greffe : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        r = await ControleAsync(d with { Greffe = null }, ReglesDca.GreffeCompetent);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas }, $"greffe de la base non lu : je ne sais pas, jamais conforme (rendu : {r.Verdict})");
+    }
+
+    /// <summary>verification_date_piece : les tournures lues (et celles qui ne sont pas une cloture), la colonne de l'exercice precedent, la
+    /// page lue par reconnaissance de texte.</summary>
+    private static async Task DatesImprimeesAsync(string racine)
+    {
+        Console.WriteLine("=== date de clôture imprimée (verification_date_piece)");
+        foreach (var (ligne, attendue) in new (string, string?)[]
+                 {
+                     ("BILAN ACTIF - Exercice clos le 31/12/2024", "31/12/2024"),
+                     ("Période du 01/01/2024 au 31/12/2024 - Edité le 15/03/2025", "31/12/2024"),
+                     ("Bilan au 31 décembre 2024", "31/12/2024"),
+                     ("Comptes annuels arrêtés au 30.06.24", "30/06/2024"),
+                     ("Date de clôture : 31-12-2024", "31/12/2024"),
+                     ("Exercice N 31/12/2024   Exercice N-1 31/12/2023", "31/12/2024"),
+                     ("Exercice du 1er janvier 2024 au 31 décembre 2024", "31/12/2024"),
+                     ("Edité le 15/03/2025", null),
+                     ("Echéance de l'emprunt au 31/12/2027", null),
+                     ("Exercice clos le 31/12/223", null),
+                     ("Exercice clos le 31/02/2024", null),
+                 })
+        {
+            var lues = ReglesDca.DatesDeCloture(ligne).Select(x => x.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)).ToList();
+            Exiger(attendue is null ? lues.Count == 0 : lues.FirstOrDefault() == attendue && ligne.Contains(ReglesDca.DatesDeCloture(ligne).First().Phrase, StringComparison.Ordinal),
+                   $"« {ligne} » : {attendue ?? "aucune date de clôture"} (lu : {string.Join(", ", lues)})");
+        }
+        var d = DossierEssai(racine, "11-frais-dus-siege-ailleurs-date-fausse");
+        var pieces = PiecesEssai(racine, "11-frais-dus-siege-ailleurs-date-fausse");
+        PiecesDuFlux Pages(Func<PagePiece, PagePiece> f) => pieces with { Pieces = [.. pieces.Pieces.Select(p => p with { Pages = [.. p.Pages.Select(f)] })] };
+        // La meme date fausse, lue par reconnaissance de texte : un chiffre mal lu se verifie, je ne sais pas.
+        var r = await ControleAsync(d, ReglesDca.DatePiece, Pages(p => p with { Reconnaissance = "lue par reconnaissance de texte (confiance 71 %)" }));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"date fausse lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Seule la colonne de l'exercice precedent (31/12/2023, l'exercice 11 du registre) : je ne sais pas.
+        r = await ControleAsync(d, ReglesDca.DatePiece, Pages(p => p with { Texte = p.Texte.Replace("30/06/2024", "31/12/2023").Replace("01/07/2023", "01/01/2023") }));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("autre exercice"), $"seule la clôture de l'exercice précédent : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Jumeau accepte : la cloture deposee imprimee a cote de la colonne precedente : conforme, la page citee.
+        r = await ControleAsync(d, ReglesDca.DatePiece, Pages(p => p with { Texte = p.Texte.Replace("Exercice clos le 30/06/2024", "Exercice N 31/12/2024 Exercice N-1 31/12/2023") }));
+        Exiger(r is { Verdict: Verdict.Conforme, Preuve.DeTrouve.Page: 1 }, $"jumeau : la clôture déposée lue (colonne N) : conforme (rendu : {r.Verdict}, {r.Raison})");
+        // Les pages illisibles seules : je ne sais pas.
+        r = await ControleAsync(d, ReglesDca.DatePiece, Pages(p => p with { Texte = "", Illisible = "page sans texte (scan ?)" }));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune date de clôture lue"), $"pages sans texte : je ne sais pas, jamais conforme (rendu : {r.Verdict}, {r.Raison})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------

@@ -57,7 +57,9 @@
     "idDossier": 5001,
     "nom": "BOULANGERIE DES ESSAIS (31/12/2024)"
   },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
   "dossier": {
+    "siegeType": "SPM", "siegeGreffe": "3801", "siegeVille": "GRENOBLE",
     "id": 5001,
     "numeroGestion": "2015B00042",
     "siren": "123456789",

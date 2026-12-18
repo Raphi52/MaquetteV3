@@ -1,0 +1,26 @@
+{
+  "flux": {
+    "idFlux": 900012, "idDemande": 700012, "origine": "INPI_DCA", "emetteur": "INPI", "siren": "987654321", "numeroGestion": "",
+    "raisonSociale": "NOUVELLE SOCIETE DU LAC", "formeJuridique": "", "typeCompte": "", "millesime": "2024", "dureeMois": null,
+    "dateCloture": null, "dateCreation": "2025-05-15T11:00:00", "confidentialite": false, "resultatConfidentiel": false,
+    "presentationSimplifiee": false, "dispenseAnnexes": true,
+    "fichiers": [ { "colonne": "DMTDCA_NOM_FICHIER", "nom": "1-Bilan et compte de résultat.pdf" } ]
+  },
+  "inpi": {
+    "lu": true, "siren": "987654321", "denomination": "NOUVELLE SOCIETE DU LAC", "dateCloture": "2024-12-31", "dateDebut": "2024-01-01",
+    "dateFin": "2024-12-31", "niveauConfidentialite": 0, "bilanConfidentiel": false, "resultatConfidentiel": false, "depotSimplifie": false,
+    "nbSalaries": 1, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": true, "depotRectificatif": false,
+    "paiements": [
+      { "statut": "PAID", "total": 44.77, "le": "2025-04-10", "lignes": [
+        { "code": "BO025", "libelle": "BODACC(25)", "montant": 25.00, "destinataire": "G3801" },
+        { "code": "IN545", "libelle": "INPI (5,45)", "montant": 5.45, "destinataire": "J0001" },
+        { "code": "FP001", "libelle": "Frais postaux - Lettre simple < 20g (1 à 3 feuilles)", "montant": 1.56, "destinataire": "G3801" },
+        { "code": "AC102", "libelle": "Dépôt des comptes annuels", "montant": 12.76, "destinataire": "G3801" } ] }
+    ]
+  },
+  "demande": { "id": 700012, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": null, "nom": "NOUVELLE SOCIETE DU LAC (31/12/2024)", "numero": "D2510000012" },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
+  "dossier": null,
+  "dirigeants": [],
+  "exercices": []
+}

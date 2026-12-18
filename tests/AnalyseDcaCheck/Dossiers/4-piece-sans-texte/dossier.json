@@ -12,7 +12,9 @@
     "nbSalaries": 25, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": false, "depotRectificatif": false
   },
   "demande": { "id": 700004, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": 5004, "nom": "SCIERIE DU PLATEAU (31/12/2024)" },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
   "dossier": {
+    "siegeType": "SPM", "siegeGreffe": "3801", "siegeVille": "GRENOBLE",
     "id": 5004, "numeroGestion": "1995B00012", "siren": "444555666", "typeRcs": "B1", "denomination": "SCIERIE DU PLATEAU",
     "denominationUsage": "", "codeForme": "RL", "forme": "Société à responsabilité limitée", "dateImmatriculation": "1995-06-30",
     "dateRadiation": null, "dateFinSociete": "2024-06-30", "sansDuree": false, "clotureStatutaire": "3112", "capital": 15000,

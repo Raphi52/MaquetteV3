@@ -42,10 +42,11 @@ internal static class Programme
     }
 
     /// <summary>Les controles de RIG v2 sans equivalent dans le moteur V3 que la table peut viser (ids lus dans DMTDCA_JSON_IA sur RIG_DEV le
-    /// 18/12/2026) : une faute de frappe dans correspondances.json ne passe pas.</summary>
+    /// 18/12/2026) : une faute de frappe dans correspondances.json ne passe pas. verification_frais_dca, verification_greffe et
+    /// verification_date_piece en sont sortis en dca-1.3.0 (lot 10) : ce sont des controles du moteur V3.</summary>
     private static readonly HashSet<string> ControlesRigV2SansEquivalent = new(StringComparer.Ordinal)
     {
-        "verification_frais_dca", "coherence_titre_intitule", "piece_multiple_fusionnee", "verification_date_piece", "verification_greffe",
+        "coherence_titre_intitule", "piece_multiple_fusionnee",
     };
 
     private sealed record Arguments(bool Mesure, string Serveur, string Base, string? BaseV3, bool SansV3, string? Pieces, DateTime Du, DateTime Au,
@@ -370,7 +371,7 @@ internal static class Programme
         Exiger(memes.Count == 2 && memes.All(j => j.Controle == "presence_compte_de_resultat"),
                $"mêmes jugements : le compte de résultat des deux dépôts communs, pas la signature que le moteur V3 ne juge pas ({memes.Count})");
         Exiger(Rapport.CauseNonJugeV3(depots[0].V3!, "presence_signature") == "lecture IA fermée"
-               && Rapport.CauseNonJugeV3(depots[0].V3!, "verification_frais_dca") == "contrôle absent du moteur V3"
+               && Rapport.CauseNonJugeV3(depots[0].V3!, "coherence_titre_intitule") == "contrôle absent du moteur V3"
                && Rapport.CauseNonJugeV3(depots[2].V3!, "presence_compte_de_resultat") == "pièces non lues (introuvables)",
                "cause d'un jugement que le moteur V3 ne fait pas : lecture IA fermée, contrôle absent, pièces introuvables");
         var copie = new CopieComparee(3, [new ManqueCopie(2, 13105, ["aucune fiche société (INSCRIT_PM : x)"], []), new ManqueCopie(1, 142455, [], ["aucun capital inscrit"])],
@@ -400,6 +401,24 @@ internal static class Programme
         Exiger(md.Contains("| dont cause « copie de dev incomplète » |", StringComparison.Ordinal), "« je ne sais pas » lus dans une copie incomplète : colonne de cause");
         Exiger(md.Contains("**« Aucun capital inscrit au registre » (1 dépôts), par cause lue dans le dossier qu'a lu le moteur :** capital variable inscrit sans montant ×1 (flux 3)", StringComparison.Ordinal),
                "« aucun capital inscrit » : la cause lue dans le dossier (capital variable sans montant) est nommée");
+
+        // Les controles ajoutes en dca-1.3.0 (lot 10) : un depot reclame pour des frais que le moteur V3 reclame aussi (repere), un autre qu'il
+        // laisse passer (non repere) ; un valide ou il passe. Le rapport compte les reperes et met RIG v2 en face sur les memes depots.
+        var frais = new Motif("9PAYINPI", "Un règlement de : 9,19 euros pour les frais de retrait du rôle");
+        var v2Frais = new AnalyseV2(new Dictionary<string, Rendu> { [ReglesDca.Frais] = Rendu.Bloque }, new Dictionary<string, string>(), null);
+        var ajouts = new List<DossierMesure>
+        {
+            new(new DecisionGreffier(11, "N", [frais], []), v2Frais,
+                A(11, EtatAnalyse.Finie, null, R(ReglesDca.Frais, Verdict.NonConforme, "1 frais dus", "Un règlement reste à faire"))),
+            new(new DecisionGreffier(12, "O", [frais], []), null, A(12, EtatAnalyse.Finie, null, R(ReglesDca.Frais, Verdict.Conforme, "aucune relance"))),
+            new(new DecisionGreffier(13, "V", [], []), v2Frais, A(13, EtatAnalyse.Finie, null, R(ReglesDca.Frais, Verdict.Conforme, "aucune relance"))),
+        };
+        var ea = Evaluation.Evaluer(ajouts, table);
+        var mda = Rapport.Ecrire(x, ea, table, [], 0.05, false);
+        Exiger(mda.Contains("**Dépôts réclamés ou refusés pour des frais** (parmi ceux qu'a analysés le moteur V3) : 2 — **repérés par le moteur V3 : 1** (", StringComparison.Ordinal),
+               "contrôles ajoutés : deux dépôts réclamés pour frais, un repéré (non conforme), l'autre laissé passer");
+        Exiger(mda.Contains("| Frais à régler `verification_frais_dca` | conforme 2 · non conforme 1 | 3 | 66,7 % (2/3) | 0 | 1 | 0 | 2 | 100 % (2/2) | 50 % (1/2) | 1 |", StringComparison.Ordinal),
+               $"contrôles ajoutés : jugements, accord, laissé passer, et RIG v2 sur les mêmes dépôts (bloque le validé) :\n{mda.Split('\n').FirstOrDefault(l => l.StartsWith("| Frais à régler `", StringComparison.Ordinal))}");
     }
 
     /// <summary>La table : chaque controle nomme existe ; des motifs reels de RIG_DEV (18/12/2026) visent ce qu'il faut, et pas plus.</summary>

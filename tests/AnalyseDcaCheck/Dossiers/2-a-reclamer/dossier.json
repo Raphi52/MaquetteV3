@@ -15,7 +15,9 @@
     "nbSalaries": 0, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": true, "depotRectificatif": false
   },
   "demande": { "id": 700002, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": 5002, "nom": "FINANCIERE DU TEST (30/06/2024)" },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
   "dossier": {
+    "siegeType": "SPM", "siegeGreffe": "3801", "siegeVille": "GRENOBLE",
     "id": 5002, "numeroGestion": "2010B00777", "siren": "987654321", "typeRcs": "B1", "denomination": "FINANCIERE DU TEST",
     "denominationUsage": "FINANCIERE DU TEST", "codeForme": "AS", "forme": "Société par actions simplifiée", "dateImmatriculation": "2010-09-01",
     "dateRadiation": null, "dateFinSociete": null, "sansDuree": false, "clotureStatutaire": "3112", "capital": 50000,

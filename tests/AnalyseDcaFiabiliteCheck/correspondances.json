@@ -2,7 +2,7 @@
   "version": "motifs-1",
   "lisezMoi": [
     "LA TABLE DE CORRESPONDANCE du banc de fiabilité de l'analyse des DCA (lot 6 du plan-d1e0a60a). Elle est versionnée : changer une règle = changer « version » (le rapport et le score de référence la gardent).",
-    "1. aliasV2 : un contrôle de l'IA de RIG v2 (id lu dans DMTDCA_JSON_IA) -> le contrôle V3 qui vérifie la même chose (ids de Serveur/Socle/AnalyseDepots/ReglesDca.cs et QuestionsDca.cs). Un id V2 absent de cette liste garde son nom : il n'a pas d'équivalent V3.",
+    "1. aliasV2 : un contrôle de l'IA de RIG v2 (id lu dans DMTDCA_JSON_IA) -> le contrôle V3 qui vérifie la même chose (ids de Serveur/Socle/AnalyseDepots/ReglesDca.cs et QuestionsDca.cs). Un id V2 absent de cette liste garde son nom : il n'a pas d'équivalent V3. Un id V2 qui mène à lui-même nomme un contrôle de RIG v2 que le moteur V3 fait sous le même id (verification_frais_dca, verification_greffe, verification_date_piece : dca-1.3.0, lot 10).",
     "2. regles : rattachent le MOTIF d'une réclamation ou d'un refus (v2.MOTIF_EVENEMENT : code MTFEV_CODE_MOTIF, texte MTFEV_TEXTE_MOTIF, écrits par le greffier) aux contrôles qu'il vise. Le texte est comparé en minuscules, sans accents, la ponctuation changée en espaces.",
     "   - si : une liste de CAS ; un cas est une liste de morceaux qui doivent TOUS être dans le texte. Un morceau entouré d'espaces est un mot entier (« cac » ne prend pas « cache »).",
     "   - codes : la règle prend aussi tout motif de ce code, quel que soit son texte.",
@@ -25,7 +25,10 @@
     "validite_juridique_signature": "presence_signature",
     "verification_fonction_signataire_kbis": "verification_qualite_signataire",
     "presence_annexes_si_holding": "presence_annexes",
-    "coherence_cac_kbis_pj235": "presence_rapport_cac"
+    "coherence_cac_kbis_pj235": "presence_rapport_cac",
+    "verification_frais_dca": "verification_frais_dca",
+    "verification_greffe": "verification_greffe",
+    "verification_date_piece": "verification_date_piece"
   },
   "avisEcartes": [
     { "idAnalyse": 70, "controle": "presence_affectation_resultat", "agent": "arthur.lepley",

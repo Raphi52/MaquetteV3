@@ -24,6 +24,10 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     presence_declaration_confidentialite, presence_bilan_simplifie (presence_bilan_actif_simplifie / _passif_simplifie),
 ///     presence_rapport_cac, presence_affectation_resultat : la piece est reconnue par le classement (Reperage : piece, page, phrase) ;
 ///     fichiers_declares (les DMTDCA_NOM_FICHIER* sont dans le dossier) ; bilan_lisible (chaque page a son texte) ;
+///   - lot 10 : verification_frais_dca (les relances et l'injonction de deposer de l'exercice, dues a l'arrivee du flux, que le panier paye
+///     au guichet unique ne porte pas -- motif 9PAYINPI de RIG v2), verification_greffe (le dossier RCS est rattache au greffe qui recoit le
+///     flux : son siege, sinon son etablissement principal, dans le ressort -- motif INITG) et verification_date_piece (la date de cloture
+///     IMPRIMEE sur le bilan et le compte de resultat, lue par expressions regulieres dans le texte des pieces, reconnaissance de texte comprise) ;
 ///   - REGLES DE CODE SUR VALEURS LUES (<see cref="SurValeurs"/>) : taille_entreprise (coherence_taille_entreprise : la confidentialite
 ///     ou la presentation simplifiee demandee contre les seuils de taille), capital_social_bilan_vs_kbis, valeur_bilan_vs_pvag. Les
 ///     montants sont CITES par la lecture IA (<see cref="LecturesValeurs"/>) ; la comparaison est faite ICI, jamais par l'IA (cadrage).
@@ -31,8 +35,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// RELEVENT DE LA LECTURE IA (lot 3, QuestionsDca.cs), parce qu'il faut COMPRENDRE le contenu d'une page, ce que ni la base ni le
 /// classement ne disent : presence_signature, verification_date_lieu_signature, verification_signataire_kbis, verification_qualite_signataire,
 /// verification_identite_signataire, validite_juridique_signature (qui signe, ou, quand, en quelle qualite -- le code compare ensuite le nom
-/// lu aux dirigeants de DossierDca) ; verification_date_piece, verification_identifiant_entreprise (la date et le SIREN IMPRIMES sur la
-/// piece) ; presence_resolution_approuvee / absence_resolution_approuvee (la resolution est-elle VOTEE), mention_associe_unique ;
+/// lu aux dirigeants de DossierDca) ; verification_identifiant_entreprise (le SIREN IMPRIME sur la piece) ; presence_resolution_approuvee / absence_resolution_approuvee (la resolution est-elle VOTEE), mention_associe_unique ;
 /// coherence_type_entreprise, coherence_type_document, coherence_titre_intitule, presence_forme_juridique, presence_articles_legaux,
 /// presence_texte_legal ; presence_extrait_seul / absence_extrait_seul, presence_document_complet, presence_mot_inventaire,
 /// presence_liste_inventaire, presence_tableau_5_exercices ; verification_case_rapport_cac, presence_signature_cac,
@@ -58,7 +61,8 @@ public static partial class ReglesDca
                         PresenceBilanActif = "presence_bilan_actif", PresenceBilanPassif = "presence_bilan_passif",
                         PresenceCompteResultat = "presence_compte_de_resultat", PresenceAnnexes = "presence_annexes",
                         PresenceDeclaration = "presence_declaration_confidentialite", PresenceBilanSimplifie = "presence_bilan_simplifie",
-                        PresenceRapportCac = "presence_rapport_cac", PresenceAffectation = "presence_affectation_resultat";
+                        PresenceRapportCac = "presence_rapport_cac", PresenceAffectation = "presence_affectation_resultat",
+                        Frais = "verification_frais_dca", GreffeCompetent = "verification_greffe", DatePiece = "verification_date_piece";
 
     // Les id stables des regles de code sur valeurs lues (etage 2).
     public const string Taille = "taille_entreprise", CapitalSocial = "capital_social_bilan_vs_kbis", ResultatBilanPv = "valeur_bilan_vs_pvag";
@@ -72,6 +76,7 @@ public static partial class ReglesDca
     [
         (Siren, "SIREN", ThemeDossier), (Denomination, "Dénomination", ThemeDossier), (DateCloture, "Date de clôture", ThemeDossier),
         (ClotureStatutaire, "Clôture à la date statutaire", ThemeDossier), (FinSociete, "Date de fin de la société", ThemeDossier),
+        (GreffeCompetent, "Greffe compétent", ThemeDossier), (Frais, "Frais de relance et d'injonction à régler", ThemeDossier),
         (ContinuiteExercices, "Continuité des exercices", ThemeExercices), (ExerciceDejaDepose, "Exercice déjà déposé", ThemeExercices),
         (NiveauConfidentialite, "Niveau de confidentialité (flux / INPI)", ThemeConfidentialite),
         (Holding, "Holding et confidentialité", ThemeConfidentialite),
@@ -81,6 +86,7 @@ public static partial class ReglesDca
         (PresenceDeclaration, "Présence de la déclaration de confidentialité", ThemePieces),
         (PresenceBilanSimplifie, "Présence du bilan simplifié", ThemePieces), (PresenceRapportCac, "Présence du rapport du commissaire aux comptes", ThemePieces),
         (PresenceAffectation, "Présence de l'affectation du résultat", ThemePieces),
+        (DatePiece, "Date de clôture imprimée sur les comptes", ThemePieces),
     ];
 
     /// <summary>Les regles de code sur valeurs lues : (id, libelle, theme).</summary>
@@ -133,6 +139,7 @@ public static partial class ReglesDca
             [PresenceBilanSimplifie] = () => Presence(d, p, NaturePiece.BilanSimplifie, "le bilan simplifié", AttenduBilanSimplifie(d)),
             [PresenceRapportCac] = () => Presence(d, p, NaturePiece.RapportCommissaireComptes, "le rapport du commissaire aux comptes", AttenduRapportCac(d)),
             [PresenceAffectation] = () => Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", Toujours(d)),
+            [GreffeCompetent] = () => RegleGreffe(d), [Frais] = () => RegleFrais(d), [DatePiece] = () => RegleDatePiece(d, p),
         };
         return [.. ControlesEtage1.Select(c => Jouer(c, regles[c.Id], 1))];
     }
@@ -249,7 +256,8 @@ public static partial class ReglesDca
     /// La date de cloture declaree, confrontee aux autres sources. La ligne du flux (DMTDCA_DATE_CLOTURE) et le JSON INPI, s'ils la portent
     /// tous deux, doivent dire la meme date (motif de reclamation sinon). Une seule source (le cas de tout flux INPI : RIG v2 ne pose la
     /// colonne que pour les flux XBRL, DossierDca.Cloture) : elle est confrontee a l'exercice du dossier de cette date, sinon a la fin
-    /// d'exercice du JSON INPI. La date imprimee sur les pieces est l'affaire de la lecture IA (verification_date_piece, lot 3).
+    /// d'exercice du JSON INPI. La date IMPRIMEE sur le bilan et le compte de resultat est lue par le code dans le texte des pieces, et
+    /// comparee a cette cloture : verification_date_piece (<see cref="RegleDatePiece"/>, lot 10).
     /// </summary>
     private static Regle RegleDateCloture(DossierDca d)
     {
@@ -327,6 +335,136 @@ public static partial class ReglesDca
         return Ok(new Preuve(Jour(cloture), srcCloture, attendu, Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_EXPIRATION_PM / rec.DossierRcs.DateRadiation"))),
                   dossier.DateRadiation is { } r ? $"radiée le {Jour(r)}, après la clôture : les derniers comptes restent à déposer" : "la société existe à la date de clôture");
     }
+
+    /// <summary>
+    /// Le greffe qui recoit le flux est-il competent (motif INITG de RIG v2, « Incompétence territoriale du greffe ») ? La base seule, jamais
+    /// la piece : le dossier RCS du depot et le ressort du greffe de la base (v2.INFO_GREFFE). Le dossier se rattache au greffe par son siege
+    /// (SPM dans le ressort, HRM hors ressort : TablesExtrait.Siege), sinon, sans siege (personne physique, agent commercial), par son
+    /// etablissement principal.
+    ///   - Aucun dossier de la base ne porte ce SIREN ni n'est rattache a la demande : la societe n'est pas immatriculee a ce greffe -- Non
+    ///     conforme, avec motif (RIG_DEV, demandes DCADEMAT tranchees depuis 2025 : aucune validee sans dossier ; 3 refusees pour incompetence).
+    ///   - Siege dans le ressort, ou a l'etranger (« 9999 » : la societe depose au greffe de son etablissement en France) : Conforme.
+    ///   - Siege inscrit dans le ressort d'un AUTRE greffe (inscription secondaire, HRM) : « Je ne sais pas ». Les comptes se deposent au
+    ///     greffe du siege, mais les greffiers de RIG_DEV en ont refuse pour incompetence ET valide (lot 10, mesure du 18/12/2026 : 12 refus
+    ///     INITG et 15 validations de depots d'inscriptions secondaires depuis 2025) : la base ne tranche pas, le greffier le fait.
+    /// Le greffe que le guichet unique paie pour ce depot (destinataire « G&lt;code&gt; » du panier du JSON INPI) est confronte au ressort.
+    /// </summary>
+    private static Regle RegleGreffe(DossierDca d)
+    {
+        if (d.Greffe is not { Code.Length: > 0 } greffe) return NeSaitPas("le greffe de la base (v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE) n'est pas lu : rien à comparer");
+        var ici = $"greffe {greffe.Code}{(greffe.Ville.Length > 0 ? $" ({greffe.Ville})" : "")}";
+        var srcIci = Source.DeChamp("v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE (le greffe de la base qui reçoit le flux)");
+        // Le guichet unique adresse-t-il ce depot a ce greffe ?
+        var payes = d.Inpi.Paiements.SelectMany(x => x.Lignes).Select(l => l.Destinataire.Trim())
+                     .Where(x => x.Length > 1 && x[0] == 'G').Select(x => x[1..]).Distinct(StringComparer.Ordinal).ToList();
+        if (payes.Count > 0 && !payes.Contains(greffe.Code, StringComparer.Ordinal))
+            return NeSaitPas($"le guichet unique adresse ce dépôt au greffe {string.Join(", ", payes)}, pas au {ici} qui le reçoit",
+                             new Preuve($"payé au greffe {string.Join(", ", payes)}", Source.DeChamp(d.ChampInpi("annualAccount.carts[].cartRates[].recipientCode")), ici, srcIci));
+        var siren = Chiffres(d.Flux.Siren) is { Length: > 0 } s ? s : Chiffres(d.Inpi.Siren);
+        if (d.Dossier is not { } dossier)
+            return Non(new Preuve($"aucun dossier RCS{(siren.Length > 0 ? $" du SIREN {siren}" : "")}", Source.DeChamp(d.ChampFlux("DMTDCA_CODE_IDENTIFIANT / DMTDCA_NUM_GESTION, v2.DEMANDE.DMND_ID_DSRCS")),
+                                 $"une société immatriculée au {ici}", srcIci),
+                       "aucun dossier RCS de la base ne porte ce SIREN ou ce numéro, ni n'est rattaché à la demande : la société n'est pas immatriculée à ce greffe",
+                       $"Incompétence territoriale du greffe : la société{(siren.Length > 0 ? $" (SIREN {siren})" : "")} n'est pas immatriculée au registre du commerce et des sociétés du greffe de {(greffe.Ville.Length > 0 ? greffe.Ville : greffe.Code)} ; ses comptes annuels sont à déposer au greffe de son siège.");
+        bool DansLeRessort(string code) => code.Length == 0 || code == greffe.Code;
+        if (dossier.SiegeType.Length > 0)
+        {
+            var ou = dossier.SiegeGreffe.Length == 0 ? "sans greffe" : $"au greffe {dossier.SiegeGreffe}{(dossier.SiegeVille.Length > 0 ? $" ({dossier.SiegeVille})" : "")}";
+            var preuve = new Preuve($"siège {dossier.SiegeType} {ou}, dossier {dossier.NumeroGestion} de type {Texte(dossier.TypeRcs)}",
+                                    Source.DeChamp(d.ChampDossier($"v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège {dossier.SiegeType}), rec.DossierRcs.TypeRcs")), $"siège dans le ressort du {ici}", srcIci);
+            if (DansLeRessort(dossier.SiegeGreffe)) return Ok(preuve, "le siège de la société est dans le ressort du greffe qui reçoit le dépôt");
+            if (dossier.SiegeGreffe == "9999") return Ok(preuve, "siège à l'étranger : la société dépose ses comptes au greffe de son établissement en France");
+            if (dossier.SiegeDebut is { } debut && d.Flux.DateCreation is { } arrivee && debut > arrivee)
+                return NeSaitPas($"siège inscrit {ou} le {Jour(debut)}, après l'arrivée du flux : le greffe compétent à l'arrivée ne se lit plus dans la base", preuve);
+            return NeSaitPas($"siège inscrit {ou} (inscription secondaire dans ce greffe) : les comptes se déposent au greffe du siège (incompétence territoriale, motif INITG), mais les greffiers en valident aussi -- à trancher par le greffier", preuve);
+        }
+        if (dossier.PrincipalType.Length > 0)
+        {
+            var preuve = new Preuve($"établissement principal {dossier.PrincipalType} au greffe {Texte(dossier.PrincipalGreffe)}, dossier {dossier.NumeroGestion} de type {Texte(dossier.TypeRcs)} (aucun siège inscrit)",
+                                    Source.DeChamp(d.ChampDossier($"v2.ETABLISSEMENT.ETBLS_CODE_GREFFE ({dossier.PrincipalType})")), $"établissement principal dans le ressort du {ici}", srcIci);
+            return DansLeRessort(dossier.PrincipalGreffe)
+                ? Ok(preuve, "sans siège inscrit, l'établissement principal est dans le ressort du greffe qui reçoit le dépôt")
+                : NeSaitPas($"sans siège inscrit, l'établissement principal est au greffe {dossier.PrincipalGreffe} : à trancher par le greffier", preuve);
+        }
+        return NeSaitPas($"le dossier {dossier.NumeroGestion} n'a ni siège ni établissement principal inscrit : son rattachement au greffe ne se lit pas");
+    }
+
+    /// <summary>
+    /// Les FRAIS A REGLER en plus du depot (motif 9PAYINPI de RIG v2, « Un règlement de : 2,80 € au titre des frais de relance »). Le deposant
+    /// paie au guichet unique le depot, les frais postaux, le BODACC et l'INPI (panier du JSON INPI, annualAccount.carts) ; jamais les frais de
+    /// la procedure de non-depot de l'exercice, que le greffe reclame : (1) les relances 1 et 2 non facturees, si le greffe facture les
+    /// relances (articles RCSDCA1 / RCSDCA2 : Exercice.GetArticlesFacturationSDCA, RigMetier\Depot\Exercice.cs:334-347, reglage
+    /// SDCA_FACTURER_RELANCE) ; (2) l'injonction de deposer (relance IDCA portant une instance) non facturee : son retrait du role est facture
+    /// a la cloture de la diligence (DiligenceRcs.CloreDiligence, RigMetier\Surveillances\DiligenceRcs.cs:448-519).
+    /// LA BASE EST LUE A L'ARRIVEE DU FLUX : une relance posterieure n'est pas due ; une relance facturee DEPUIS -- par la demande de ce flux
+    /// (article RCSDCA de son numero), ou l'injonction facturee par la cloture de la diligence apres l'arrivee -- etait due a l'arrivee ; une
+    /// relance facturee hors de cette demande alors que la diligence est cloturee apres l'arrivee : la base ne dit plus si elle l'etait deja
+    /// (« Je ne sais pas »). LE MONTANT n'est pas dans la base : RIG v2 le calcule au tarif du jour par sa facturation (RIG_CliSerD_FactExterne ;
+    /// l'article RCSDCA1 est facture 0 € et ses composants a part, ARTICLE_UTILISE de RIG_DEV) -- le motif nomme les frais, le greffier en
+    /// porte le montant.
+    /// </summary>
+    private static Regle RegleFrais(DossierDca d)
+    {
+        var srcEmetteur = Source.DeChamp(d.ChampFlux("DMTDCA_DEPOT_EMETTEUR"));
+        if (!d.Flux.Inpi)
+            return SansObjet(new Preuve($"flux {Texte(d.Flux.Origine)}, émetteur {Texte(d.Flux.Emetteur)}", srcEmetteur, "un dépôt du guichet unique (INPI)", srcEmetteur),
+                             "dépôt hors guichet unique : les frais de relance sont facturés par le greffe à la validation (ULT_7MNTREFUDC.cs), rien n'est à réclamer en plus d'un paiement INPI");
+        var srcPaye = Source.DeChamp(d.ChampInpi("annualAccount.carts (paniers payés au guichet unique)"));
+        var payes = d.Inpi.Paiements.Where(x => x.Lignes.Count > 0).ToList();
+        var paye = payes.Count == 0
+            ? $"aucun paiement lu dans le JSON INPI ({(d.Inpi.Lu ? "pas de panier" : d.Inpi.Raison)})"
+            : string.Join(" ; ", payes.Select(x => $"{(x.Total is { } t ? Euros(t) : "montant inconnu")} "
+                                                   + $"{(x.Statut.Equals("PAID", StringComparison.OrdinalIgnoreCase) ? "payés au guichet unique" : $"au statut « {Texte(x.Statut)} »")}"
+                                                   + $"{(x.Le is { } le ? $" le {Jour(le)}" : "")} : {string.Join(", ", x.Lignes.Select(l => $"{l.Code} {Euros(l.Montant)}"))}"));
+        if (d.Cloture() is not ({ } cloture, _)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture : l'exercice relancé est inconnu");
+        if (d.Dossier is null) return NeSaitPas("aucun dossier RCS rattaché : les relances pour non-dépôt de l'exercice ne se lisent pas");
+        const string Rien = "aucun frais de relance ni d'injonction en plus du dépôt";
+        var exercice = d.Exercices.FirstOrDefault(e => e.DateCloture == cloture.Date);
+        if (exercice?.Diligence is not { } dil)
+            return Ok(new Preuve(paye, srcPaye, Rien, Source.DeChamp(d.ChampDossier("v2.EXERCICE.EXRCC_ID_DLGRC"))),
+                      exercice is null ? $"aucun exercice clos le {Jour(cloture)} au registre : aucune relance pour non-dépôt ne le vise"
+                                       : $"l'exercice {exercice.Id} n'a jamais été relancé pour non-dépôt (aucune diligence)");
+        var srcDil = Source.DeChamp(d.ChampDossier($"v2.RELANCE_RCS de la diligence {dil.Id} (exercice {exercice.Id}, clos le {Jour(cloture)})"));
+        var arrivee = d.Flux.DateCreation;
+        var relances = dil.Relances.Select((r, rang) => (r, rang)).Where(x => arrivee is null || x.r.Date is null || x.r.Date <= arrivee).ToList();
+        if (relances.Count == 0)
+            return dil.Relances.Count == 0 && dil.EtatRelance is "2" or "4" or "6" or "8"
+                ? NeSaitPas($"la diligence {dil.Id} dit une relance faite (état de relance {dil.EtatRelance}) mais la base n'en garde aucune (v2.RELANCE_RCS)")
+                : Ok(new Preuve(paye, srcPaye, Rien, srcDil), $"aucune relance de la diligence {dil.Id} avant l'arrivée du flux");
+        var cloturee = dil.DateRegularisation is { } reg && arrivee is { } a && reg >= a ? dil.DateRegularisation : null;
+        var dues = new List<string>();
+        var doutes = new List<string>();
+        var ignorees = new List<string>();
+        foreach (var (r, rang) in relances)
+        {
+            var quoi = r.Injonction
+                ? $"frais de retrait du rôle de l'injonction de déposer les comptes{(r.NumeroRole.Length > 0 ? $" n° {r.NumeroRole}" : "")} du {Jour(r.Date)}"
+                : $"frais de la relance n° {rang + 1} du {Jour(r.Date)} pour non-dépôt des comptes";
+            if (!r.Injonction)
+            {
+                if (rang >= 2) { ignorees.Add($"relance n° {rang + 1} : seules les relances 1 et 2 se facturent (RCSDCA1, RCSDCA2)"); continue; }
+                if (d.ReglageIllisible is { } illisible) { doutes.Add($"{quoi} : {illisible}"); continue; }
+                if (d.FacturerRelances?.Trim() != "1") { ignorees.Add($"relance n° {rang + 1} : le greffe ne facture pas les relances ({DossierDca.ReglageFacturerRelances} = {d.FacturerRelances ?? "absent"})"); continue; }
+            }
+            if (!r.Facturee) dues.Add(quoi);
+            else if (r.FactureeParLaDemande) dues.Add($"{quoi} (facturés depuis par la demande de ce flux)");
+            else if (cloturee is { } c && r.Injonction) dues.Add($"{quoi} (facturés depuis, à la clôture de la diligence le {Jour(c)})");
+            else if (cloturee is { } c2) doutes.Add($"{quoi} : facturés, mais pas par la demande de ce flux, et la diligence est close le {Jour(c2)}, après son arrivée -- l'étaient-ils déjà ?");
+            else ignorees.Add($"{(r.Injonction ? "injonction" : $"relance n° {rang + 1}")} du {Jour(r.Date)} : déjà facturée avant l'arrivée du flux");
+        }
+        var payeEnLigne = payes.SelectMany(x => x.Lignes).Any(l => FraisRelance().IsMatch(SansAccents(l.Libelle).ToLowerInvariant()));
+        if (dues.Count > 0 && !payeEnLigne)
+            return Non(new Preuve(paye, srcPaye, $"en plus : {string.Join(" ; ", dues)}", srcDil),
+                       $"{dues.Count} frais de la procédure de non-dépôt dus à l'arrivée du flux, absents du paiement du guichet unique ; leur montant est au tarif du greffe (RIG v2 le calcule par sa facturation, la base ne le porte pas)",
+                       $"Un règlement reste à faire pour les frais suivants, qui ne sont pas compris dans le paiement fait sur le guichet unique : {string.Join(" ; ", dues)}.");
+        if (dues.Count > 0)
+            return NeSaitPas($"frais dus ({string.Join(" ; ", dues)}), mais le panier payé porte une ligne de relance ou d'injonction : à rapprocher", new Preuve(paye, srcPaye, string.Join(" ; ", dues), srcDil));
+        if (doutes.Count > 0) return NeSaitPas(string.Join(" ; ", doutes), new Preuve(paye, srcPaye, Rien, srcDil));
+        return Ok(new Preuve(paye, srcPaye, Rien, srcDil), ignorees.Count > 0 ? string.Join(" ; ", ignorees) : "aucun frais de la procédure de non-dépôt n'est dû");
+    }
+
+    [GeneratedRegex(@"relance|injonction|retrait du role")]
+    private static partial Regex FraisRelance();
 
     // --------------------------------------------------------------------------------------------------------------------------------
     // EXERCICES
@@ -619,6 +757,119 @@ public static partial class ReglesDca
         return Ok(new Preuve($"{quoi}, {pages} page(s), toutes avec leur texte{(reconnues > 0 ? $", dont {reconnues} lue(s) par reconnaissance de texte" : "")}",
                              p.Dossier, "chaque page du bilan lisible", p.Dossier),
                   comptes.Count > 0 ? "toutes les pages des comptes ont un texte" : "toutes les pages ont un texte");
+    }
+
+    /// <summary>Les natures qui portent la date de cloture imprimee que lit verification_date_piece : le bilan et le compte de resultat.</summary>
+    private static readonly HashSet<NaturePiece> NaturesDatees = [NaturePiece.BilanActif, NaturePiece.BilanPassif, NaturePiece.CompteResultat,
+                                                                  NaturePiece.BilanSimplifie, NaturePiece.CompteResultatSimplifie];
+
+    /// <summary>
+    /// La date de cloture IMPRIMEE sur le bilan et le compte de resultat (motif 9LIB « Veuillez corriger la date indiquée... » de RIG v2) contre
+    /// la cloture de l'exercice depose (DossierDca.Cloture). Lue PAR LE CODE (<see cref="DatesDeCloture"/>) dans le texte des pages des pieces
+    /// classees bilan ou compte de resultat -- couche texte ou reconnaissance de texte (OcrPages.cs) --, la preuve est la piece, la page et la
+    /// phrase.
+    ///   - La cloture deposee est lue sur une page : Conforme.
+    ///   - Aucune date lue : « Je ne sais pas », jamais Conforme.
+    ///   - Seule la cloture d'un AUTRE exercice est lue (un exercice du registre, ou l'annee d'avant : la colonne « exercice precedent ») :
+    ///     « Je ne sais pas ».
+    ///   - Une autre date, que la reconnaissance de texte a lue (un chiffre mal lu sur un scan) : « Je ne sais pas ».
+    ///   - Une autre date dans la couche texte, et la cloture deposee nulle part : Non conforme, avec motif.
+    /// </summary>
+    private static Regle RegleDatePiece(DossierDca d, Pieces p)
+    {
+        if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
+        if (!p.Disponibles) return NeSaitPas(p.Raison);
+        var comptes = p.Lues!.Pieces.Where(x => x.Reperages.Any(r => NaturesDatees.Contains(r.Nature))).ToList();
+        if (comptes.Count == 0) return NeSaitPas("aucune pièce n'est reconnue comme le bilan ou le compte de résultat : pas de date imprimée à lire");
+        var lues = comptes.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte)
+                                                 .SelectMany(pg => DatesDeCloture(pg.Texte).Select(t => new DateLue(t.Date, t.Phrase, x, pg)))).ToList();
+        Preuve De(DateLue l) => new(Jour(l.Date), Source.DePiece(l.Piece, l.Page.Numero, l.Phrase), Jour(cloture), srcCloture);
+        if (lues.FirstOrDefault(l => l.Date == cloture.Date) is { } bonne)
+            return Ok(De(bonne), $"la date de clôture imprimée sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle de l'exercice déposé");
+        var illisibles = comptes.SelectMany(x => x.PagesIllisibles()).ToList();
+        if (lues.Count == 0)
+            return NeSaitPas("aucune date de clôture lue sur le bilan ni le compte de résultat (« exercice clos le … », « du … au … », « bilan au … »)"
+                             + (illisibles.Count > 0 ? $" ; pièce illisible ({string.Join(" ; ", illisibles)})" : ""));
+        var autresExercices = d.Exercices.Where(e => e.DateCloture is { } c && c != cloture.Date).Select(e => e.DateCloture!.Value).Append(cloture.Date.AddYears(-1)).ToHashSet();
+        var etrangeres = lues.Where(l => !autresExercices.Contains(l.Date)).ToList();
+        if (etrangeres.Count == 0)
+            return NeSaitPas($"seule la clôture d'un autre exercice est lue ({string.Join(", ", lues.Select(l => Jour(l.Date)).Distinct())}, la colonne de l'exercice précédent ?), pas celle de l'exercice déposé", De(lues[0]));
+        if (etrangeres.FirstOrDefault(l => l.Page.Reconnaissance is null) is not { } fausse)
+            return NeSaitPas($"date lue {Jour(etrangeres[0].Date)} au lieu du {Jour(cloture)}, par reconnaissance de texte d'une page scannée : un chiffre mal lu se vérifie sur la pièce", De(etrangeres[0]));
+        return Non(De(fausse), $"la date de clôture imprimée sur « {fausse.Piece.Fichier} » n'est pas celle de l'exercice déposé, et celle-ci n'est lue sur aucune page du bilan ni du compte de résultat",
+                   $"La date de clôture imprimée sur les comptes ({Jour(fausse.Date)}) n'est pas celle de l'exercice déposé ({Jour(cloture)}) : veuillez corriger la date ou joindre les comptes de cet exercice.");
+    }
+
+    /// <summary>Une date de cloture lue sur une page : la date, la phrase citee, la piece et la page.</summary>
+    private sealed record DateLue(DateTime Date, string Phrase, PieceFlux Piece, PagePiece Page);
+
+    // Une date : « 31/12/2024 », « 31.12.24 », « 31-12-2024 », « 31 décembre 2024 », « 1er janvier 2024 » (texte deja sans accents, en minuscules).
+    private const string DateTexte = @"(?:[0-3]?\d\s?[/.\-]\s?[01]?\d\s?[/.\-]\s?(?:(?:19|20)\d{2}|\d{2})(?!\d)|(?:[0-3]?\d|1er)\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+(?:19|20)\d{2})";
+
+    /// <summary>Une date de cloture annoncee : « clos le », « clôturé le », « arrêtés au », « date de clôture : » ; une periode « du ... au ... »
+    /// (sa fin) ; « Exercice N » (sa colonne) ; « au ... » sur une ligne de titre (bilan, actif, passif, compte de résultat, exercice, période,
+    /// situation, comptes annuels).</summary>
+    [GeneratedRegex(@"\b(?:clos|close|closes|clotur\w*|arrete\w*)\s*(?:le|au|a)?\s*:?\s*(?<d>" + DateTexte + ")")]
+    private static partial Regex DateClos();
+
+    [GeneratedRegex(@"\bdu\s+" + DateTexte + @"\s*(?:au|-|a)\s+(?<d>" + DateTexte + ")")]
+    private static partial Regex DatePeriode();
+
+    [GeneratedRegex(@"\bexercice\s+n\b(?!\s*-)\s*:?\s*(?:clos le\s*)?(?<d>" + DateTexte + ")")]
+    private static partial Regex DateColonne();
+
+    [GeneratedRegex(@"\b(?:bilan|actif|passif|compte de resultat|comptes annuels|exercice|periode|situation)\b.*?\bau\s+(?<d>" + DateTexte + ")")]
+    private static partial Regex DateTitre();
+
+    [GeneratedRegex(@"^(?<j>[0-3]?\d)\s?[/.\-]\s?(?<m>[01]?\d)\s?[/.\-]\s?(?<a>\d{2,4})$|^(?<j>[0-3]?\d|1er)\s+(?<mois>[a-z]+)\s+(?<a>\d{4})$")]
+    private static partial Regex DateParties();
+
+    private static readonly string[] Mois = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+
+    /// <summary>Le jour qu'ecrit <paramref name="s"/> (une date de <see cref="DateTexte"/>), ou null s'il n'existe pas (« 31/02/2024 », « 31/12/223 »).</summary>
+    public static DateTime? LireDate(string s)
+    {
+        var m = DateParties().Match(s.Trim());
+        if (!m.Success) return null;
+        var j = m.Groups["j"].Value == "1er" ? 1 : int.Parse(m.Groups["j"].Value, CultureInfo.InvariantCulture);
+        var mois = m.Groups["mois"].Success ? Array.IndexOf(Mois, m.Groups["mois"].Value) + 1 : int.Parse(m.Groups["m"].Value, CultureInfo.InvariantCulture);
+        var a = int.Parse(m.Groups["a"].Value, CultureInfo.InvariantCulture);
+        if (m.Groups["a"].Value.Length == 2) a += 2000;
+        else if (m.Groups["a"].Value.Length != 4) return null;
+        return mois is >= 1 and <= 12 && a is >= 1990 and <= 2100 && j >= 1 && j <= DateTime.DaysInMonth(a, mois) ? new DateTime(a, mois, j) : null;
+    }
+
+    /// <summary>
+    /// Les dates de cloture imprimees sur une page (<paramref name="texte"/>), ligne par ligne : la date et la phrase citee -- un morceau de la
+    /// ligne d'origine autour de la date, tel quel sur la page. Les tournures : <see cref="DateClos"/>, <see cref="DatePeriode"/>,
+    /// <see cref="DateColonne"/>, <see cref="DateTitre"/>. Une date de creation, d'edition ou d'echeance (« édité le », « échéance au ») n'en est
+    /// pas une : aucune de ces tournures ne la prend.
+    /// </summary>
+    public static IEnumerable<(DateTime Date, string Phrase)> DatesDeCloture(string texte)
+    {
+        foreach (var brute in texte.Split('\n'))
+        {
+            var ligne = brute.TrimEnd('\r');
+            var norme = SansAccents(ligne).ToLowerInvariant();
+            var vues = new HashSet<DateTime>();
+            foreach (var regex in new[] { DateClos(), DatePeriode(), DateColonne(), DateTitre() })
+                foreach (Match m in regex.Matches(norme))
+                {
+                    if (LireDate(m.Groups["d"].Value) is not { } date || !vues.Add(date)) continue;
+                    yield return (date, Citer(ligne, norme, m.Index, m.Index + m.Length));
+                }
+        }
+    }
+
+    /// <summary>La phrase citee : la ligne d'origine, ou, si elle est longue, le morceau autour de la tournure trouvee (les positions de la ligne
+    /// normalisee valent dans l'originale quand les deux ont la meme longueur ; sinon le debut de la ligne).</summary>
+    private static string Citer(string ligne, string norme, int debut, int fin)
+    {
+        var t = ligne.Trim();
+        if (t.Length <= 200) return t;
+        if (norme.Length != ligne.Length) return t[..200].Trim();
+        var a = Math.Max(0, debut - 60);
+        return ligne[a..Math.Min(ligne.Length, Math.Max(fin, a) + 40)].Trim();
     }
 
     // --------------------------------------------------------------------------------------------------------------------------------

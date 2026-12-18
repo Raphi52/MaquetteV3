@@ -13,10 +13,13 @@
   "inpi": {
     "lu": true, "siren": "123456789", "denomination": "Boulangerie des Essais SAS", "dateCloture": "2024-12-31", "dateDebut": "2024-01-01",
     "dateFin": "2024-12-31", "niveauConfidentialite": 2, "bilanConfidentiel": false, "resultatConfidentiel": true, "depotSimplifie": false,
-    "nbSalaries": 12, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": false, "depotRectificatif": false
+    "nbSalaries": 12, "interventionCac": false, "comptesConsolides": false, "dispenseAnnexes": false, "depotRectificatif": false,
+    "paiements": [ { "statut": "PAID", "total": 44.77, "le": "2025-04-10", "lignes": [ { "code": "AC102", "libelle": "Dépôt des comptes annuels", "montant": 12.76, "destinataire": "G3801" }, { "code": "BO025", "libelle": "BODACC(25)", "montant": 25.00, "destinataire": "G3801" }, { "code": "FP001", "libelle": "Frais postaux", "montant": 1.56, "destinataire": "G3801" }, { "code": "IN545", "libelle": "INPI (5,45)", "montant": 5.45, "destinataire": "J0001" } ] } ]
   },
   "demande": { "id": 700001, "codeProcessus": "DCADEMAT", "etat": "Q", "idDossier": 5001, "nom": "BOULANGERIE DES ESSAIS (31/12/2024)" },
+  "greffe": { "code": "3801", "ville": "GRENOBLE" },
   "dossier": {
+    "siegeType": "SPM", "siegeGreffe": "3801", "siegeVille": "GRENOBLE",
     "id": 5001, "numeroGestion": "2015B00042", "siren": "123456789", "typeRcs": "B1", "denomination": "BOULANGERIE DES ESSAIS",
     "denominationUsage": "BOULANGERIE DES ESSAIS", "codeForme": "AS", "forme": "Société par actions simplifiée", "dateImmatriculation": "2015-03-02",
     "dateRadiation": null, "dateFinSociete": "2114-03-01", "sansDuree": false, "clotureStatutaire": "3112", "capital": 10000,

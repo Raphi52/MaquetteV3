@@ -530,6 +530,7 @@ public static class Rapport
         var jugements = Jugements(e, table);
         EnTout(t, e, jugements);
         DefautsTrouves(t, e, jugements);
+        ControlesAjoutes(t, e, jugements);
 
         if (avant is not null) AvantApres(t, e, avant, table, avantNote);
 
@@ -591,7 +592,7 @@ public static class Rapport
 
         t.AppendLine("## La décision du greffier se lit-elle par motif ? (hypothèse du cadrage, tranchée ici)");
         t.AppendLine();
-        t.AppendLine($"**Tranchée : oui pour l'état, en partie pour le motif.** L'état de la demande (`DMND_ETAT_DEMANDE` V / N / O) dit toujours si le dépôt est passé. Le motif de l'événement attendu se lit, mais c'est un texte libre (code `9LIB`) dans {Garde.Pourcent(P(libres))} des cas : la table de mots-clés en rattache **{Garde.Pourcent(P(contenu))} à un contrôle de contenu**, {Garde.Pourcent(P(frais))} à des frais à régler (contrôle `verification_frais_dca` de RIG v2, hors du moteur V3), {Garde.Pourcent(P(hors))} sont une demande du déposant ou un motif général (aucun contrôle), et **{Garde.Pourcent(P(non))} restent non rattachés**. La référence prend donc l'état pour tout dépôt et le motif seulement quand il vise un contrôle ; les avis contrôle par contrôle de l'écran la remplacent dès qu'ils existent.");
+        t.AppendLine($"**Tranchée : oui pour l'état, en partie pour le motif.** L'état de la demande (`DMND_ETAT_DEMANDE` V / N / O) dit toujours si le dépôt est passé. Le motif de l'événement attendu se lit, mais c'est un texte libre (code `9LIB`) dans {Garde.Pourcent(P(libres))} des cas : la table de mots-clés en rattache **{Garde.Pourcent(P(contenu))} à un contrôle de contenu**, {Garde.Pourcent(P(frais))} à des frais à régler (contrôle `verification_frais_dca`, dans le moteur V3 depuis `dca-1.3.0`), {Garde.Pourcent(P(hors))} sont une demande du déposant ou un motif général (aucun contrôle), et **{Garde.Pourcent(P(non))} restent non rattachés**. La référence prend donc l'état pour tout dépôt et le motif seulement quand il vise un contrôle ; les avis contrôle par contrôle de l'écran la remplacent dès qu'ils existent.");
         t.AppendLine();
         t.AppendLine($"- Motifs lus : {N(r.Count)} (sur {N(e.Depots.Count(d => d.Decision.Motifs.Count > 0))} dépôts) ; texte libre `9LIB` : {N(libres)}.");
         t.AppendLine($"- Rattachés à un contrôle de contenu : {N(contenu)} ; frais seulement : {N(frais)} ; demande du déposant ou motif général : {N(hors)} ; non rattachés : {N(non)}.");
@@ -977,8 +978,88 @@ public static class Rapport
         t.AppendLine();
         var defautsValides = js.Where(j => j.Depot.Decision.Etat == "V" && j.Verite == Verite.NonConforme).ToList();
         var deuxJugent = defautsValides.Count(j => j.V2 is { } a && a != Rendu.NonJuge && j.V3 is { } b && b != Rendu.NonJuge);
-        t.AppendLine($"Les dépôts validés après une réclamation ({N(defautsValides.Select(j => j.Depot).Distinct().Count())} parmi les dépôts mesurés, {N(defautsValides.Count)} défauts) n'entrent pas ici : le greffier a fini par les valider. Leurs défauts entrent dans « Défauts bloqués » du tableau de tête quand les deux analyses les jugent ({N(deuxJugent)} ici). Un défaut que le moteur V3 « ne juge pas » est un contrôle qu'il n'a pas (frais à régler) ou qu'il ne lit pas porte IA fermée, ou un dépôt aux pièces introuvables ; le détail par motif est sous la synthèse par dépôt.");
+        t.AppendLine($"Les dépôts validés après une réclamation ({N(defautsValides.Select(j => j.Depot).Distinct().Count())} parmi les dépôts mesurés, {N(defautsValides.Count)} défauts) n'entrent pas ici : le greffier a fini par les valider. Leurs défauts entrent dans « Défauts bloqués » du tableau de tête quand les deux analyses les jugent ({N(deuxJugent)} ici). Un défaut que le moteur V3 « ne juge pas » est un contrôle qu'il n'a pas ou qu'il ne lit pas porte IA fermée, ou un dépôt aux pièces introuvables ; le détail par motif est sous la synthèse par dépôt.");
         t.AppendLine();
+    }
+
+    /// <summary>Les controles de RIG v2 ajoutes au moteur V3 en dca-1.3.0 (lot 10 du plan-d1e0a60a), decides par le code : leur id et ce que
+    /// leur rapport dit de la source.</summary>
+    internal static readonly (string Id, string Nom, string Source)[] AjoutsDca130 =
+    [
+        ("verification_frais_dca", "Frais à régler",
+         "relances et injonction de déposer de l'exercice (`v2.EXERCICE` → `DILIGENCE_RCS` → `RELANCE_RCS`, `INSTANCE`), non facturées à l'arrivée du flux, contre le panier payé au guichet unique (JSON INPI, `annualAccount.carts`). **Le montant n'est pas dans la base** : RIG v2 le calcule au tarif du jour par sa facturation (l'article `RCSDCA1` est facturé 0 € et ses composants à part, `ARTICLE_UTILISE` de RIG_DEV) — le motif nomme les frais et leur date, le greffier en porte le montant."),
+        ("verification_greffe", "Greffe compétent",
+         "le dossier RCS du dépôt et le ressort du greffe de la base (`v2.INFO_GREFFE`) : son siège (`ETABLISSEMENT` SPM / HRM), sinon son établissement principal. Non conforme seulement sans aucun dossier ; un siège dans un autre ressort (inscription secondaire) reste « je ne sais pas » : RIG_DEV en a refusé 12 pour incompétence et validé 15 depuis 2025."),
+        ("verification_date_piece", "Date de clôture imprimée",
+         "le texte des pages classées bilan ou compte de résultat (couche texte ou reconnaissance de texte), lu par expressions régulières (« exercice clos le … », « du … au … », « bilan au … », « Exercice N … ») contre la clôture déposée ; une date lue par reconnaissance de texte, ou celle d'un autre exercice seule, rend « je ne sais pas »."),
+    ];
+
+    /// <summary>
+    /// LES CONTROLES AJOUTES EN dca-1.3.0, un par un : ce que rend le moteur V3, ses jugements (verite connue), son accord avec le greffier,
+    /// ses blocages a tort ; sur les MEMES depots (ceux que les deux analyses jugent pour ce controle), l'accord de RIG v2 ; et, pour les frais,
+    /// combien des depots reclames ou refuses pour des frais le moteur V3 repere (non conforme ou je ne sais pas).
+    /// </summary>
+    private static void ControlesAjoutes(StringBuilder t, Evaluation e, IReadOnlyList<Jugement> js)
+    {
+        var ajouts = AjoutsDca130.Where(a => AnalyseV3.Catalogue.Any(c => c.Id == a.Id)).ToList();
+        if (ajouts.Count == 0) return;
+        bool Accord(Jugement j, Rendu? r) => (r == Rendu.Passe && j.Verite == Verite.Conforme) || (r == Rendu.Bloque && j.Verite == Verite.NonConforme);
+        t.AppendLine($"## Les contrôles ajoutés en `dca-1.3.0` : {string.Join(", ", ajouts.Select(a => a.Nom.ToLowerInvariant()))}");
+        t.AppendLine();
+        t.AppendLine("Trois contrôles de l'IA de RIG v2 que le moteur V3 n'avait pas, décidés par le code, sans IA. **Rendus** : ce que le moteur V3 dit sur tous les dépôts qu'il a analysés. **Jugements** : ceux dont le greffier a tranché le contrôle (référence en bas de page). **Mêmes dépôts** : les jugements que les DEUX analyses rendent (conforme, non conforme ou je ne sais pas) — seul endroit où l'accord de RIG v2 et celui du moteur V3 se comparent.");
+        t.AppendLine();
+        t.AppendLine("| Contrôle | Rendus par le moteur V3 | Jugements V3 | Accord avec le greffier | Bloqués à tort | Laissés passer à tort | Je ne sais pas | Mêmes dépôts | Accord V3 | Accord RIG v2 | RIG v2 : bloqués à tort |");
+        t.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var (id, nom, _) in ajouts)
+        {
+            var rendus = e.Depots.Where(d => d.V3 is not null).Select(d => d.V3!.Resultats.FirstOrDefault(r => r.Id == id)).OfType<ResultatControle>().ToList();
+            var parVerdict = string.Join(" · ", new[] { (Verdict.Conforme, "conforme"), (Verdict.NonConforme, "non conforme"), (Verdict.JeNeSaisPas, "je ne sais pas"), (Verdict.SansObjet, "sans objet") }
+                .Select(v => (Nom: v.Item2, n: rendus.Count(r => r.Verdict == v.Item1 && AnalyseV3.Rendre(r) != Rendu.NonJuge))).Where(x => x.n > 0).Select(x => $"{x.Nom} {N(x.n)}"));
+            var nonJoues = rendus.Count(r => AnalyseV3.Rendre(r) == Rendu.NonJuge);
+            var c = e.V3Tous.ParControle.GetValueOrDefault(id, Compte.Vide);
+            var memes = js.Where(j => j.Controle == id && j.V3 is { } a && a != Rendu.NonJuge && j.V2 is { } b && b != Rendu.NonJuge).ToList();
+            string Taux(int n, int sur) => sur == 0 ? "—" : $"{Garde.Pourcent((double)n / sur)} ({N(n)}/{N(sur)})";
+            t.AppendLine($"| {nom} `{id}` | {(parVerdict.Length == 0 ? "—" : parVerdict)}{(nonJoues > 0 ? $" · non joué {N(nonJoues)} (pièces introuvables)" : "")} | {N(c.Juges)} | {Taux(c.Accords, c.Juges)} | {N(c.BloquesATort)} | {N(c.PassesATort)} | {N(c.NeSaitPas)} | {N(memes.Count)} | {Taux(memes.Count(j => Accord(j, j.V3)), memes.Count)} | {Taux(memes.Count(j => Accord(j, j.V2)), memes.Count)} | {N(memes.Count(j => j.V2 == Rendu.Bloque && j.Verite == Verite.Conforme))} |");
+        }
+        t.AppendLine();
+        foreach (var (id, nom, source) in ajouts)
+        {
+            t.AppendLine($"- **{nom}** (`{id}`) — source : {source}");
+            var doutes = e.Depots.Where(d => d.V3 is not null).Select(d => d.V3!.Resultats.FirstOrDefault(r => r.Id == id))
+                .OfType<ResultatControle>().Where(r => AnalyseV3.Rendre(r) == Rendu.NeSaitPas).GroupBy(r => Generique(r.Raison)).OrderByDescending(g => g.Count()).Take(4).ToList();
+            if (doutes.Count > 0)
+                t.AppendLine($"  « Je ne sais pas » : {string.Join(" ; ", doutes.Select(g => $"{Cellule(g.Key)} ×{N(g.Count())}"))}.");
+        }
+        t.AppendLine();
+
+        // Les depots reclames ou refuses pour des frais : ce que le moteur V3 en repere.
+        const string Frais = "verification_frais_dca";
+        if (!ajouts.Any(a => a.Id == Frais)) return;
+        bool PourFrais(DossierMesure d) => d.Decision.Motifs.Any(m => e.ParMotif.TryGetValue(m, out var r) && r.Controles.Contains(Frais));
+        string Rendu3(DossierMesure d) => d.V3!.Resultats.FirstOrDefault(r => r.Id == Frais) is not { } r ? "contrôle absent"
+            : AnalyseV3.Rendre(r) switch { Rendu.Bloque => "non conforme (frais réclamés)", Rendu.NeSaitPas => "je ne sais pas (signalé)", Rendu.Passe => "laissé passer", _ => "non joué" };
+        foreach (var (titre, depots) in new[]
+                 {
+                     ("réclamés ou refusés pour des frais", e.Depots.Where(d => d.V3 is not null && d.Decision.Etat is "N" or "O" && PourFrais(d)).ToList()),
+                     ("validés après une réclamation de frais", e.Depots.Where(d => d.V3 is not null && d.Decision.Etat == "V" && PourFrais(d)).ToList()),
+                 })
+        {
+            if (depots.Count == 0) { t.AppendLine($"**Dépôts {titre}** (parmi ceux qu'a analysés le moteur V3) : aucun."); t.AppendLine(); continue; }
+            var reperes = depots.Count(d => Rendu3(d) is "non conforme (frais réclamés)" or "je ne sais pas (signalé)");
+            t.AppendLine($"**Dépôts {titre}** (parmi ceux qu'a analysés le moteur V3) : {N(depots.Count)} — **repérés par le moteur V3 : {N(reperes)}** ("
+                         + string.Join(" ; ", depots.GroupBy(Rendu3).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} ×{N(g.Count())}"))
+                         + $") ; flux : {string.Join(", ", depots.Select(d => d.Decision.IdFlux).Order())}.");
+            t.AppendLine();
+            t.AppendLine("| Flux | Décision | Motif du greffier | Moteur V3 | Ce qu'il dit |");
+            t.AppendLine("|---:|---|---|---|---|");
+            foreach (var d in depots.OrderBy(d => d.Decision.IdFlux))
+            {
+                var r = d.V3!.Resultats.FirstOrDefault(x => x.Id == Frais);
+                var motif = d.Decision.Motifs.FirstOrDefault(m => e.ParMotif.TryGetValue(m, out var a) && a.Controles.Contains(Frais));
+                t.AppendLine($"| {d.Decision.IdFlux} | {d.Decision.EtatLisible} | {Cellule(Texte.Court(motif?.Texte ?? "", 90))} | {Rendu3(d)} | {Cellule(Texte.Court(r?.Verdict == Verdict.NonConforme ? r.Preuve?.Attendu ?? r.Raison : r?.Raison ?? "", 160))} |");
+            }
+            t.AppendLine();
+        }
     }
 
     /// <summary>

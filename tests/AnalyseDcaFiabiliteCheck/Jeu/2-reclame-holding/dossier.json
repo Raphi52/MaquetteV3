@@ -52,7 +52,14 @@
     "idDossier": 5002,
     "nom": "FINANCIERE DU TEST (30/06/2024)"
   },
+  "greffe": {
+    "code": "3801",
+    "ville": "GRENOBLE"
+  },
   "dossier": {
+    "siegeType": "SPM",
+    "siegeGreffe": "3801",
+    "siegeVille": "GRENOBLE",
     "id": 5002,
     "numeroGestion": "2010B00777",
     "siren": "987654321",

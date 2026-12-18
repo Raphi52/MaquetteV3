@@ -1,0 +1,22 @@
+{
+  "emplacement": "\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900011",
+  "pieces": [
+    {
+      "fichier": "1-Comptes annuels.pdf",
+      "pages": [
+        { "numero": 1, "texte": "TRANSPORTS DU VERCORS - SIREN 555 666 777\nBILAN ACTIF - Exercice clos le 30/06/2024\nImmobilisations corporelles 80 000\nTOTAL GENERAL 210 000\nEdité le 15/03/2025" },
+        { "numero": 2, "texte": "BILAN PASSIF - Exercice clos le 30/06/2024\nCapital social ou individuel 20 000\nRésultat de l'exercice (bénéfice ou perte) 12 400\nTOTAL GENERAL 210 000" },
+        { "numero": 3, "texte": "COMPTE DE RÉSULTAT DE L'EXERCICE\nPériode du 01/07/2023 au 30/06/2024\nChiffre d'affaires net 640 000\nRésultat de l'exercice 12 400" },
+        { "numero": 4, "texte": "ANNEXE AUX COMPTES ANNUELS\nRègles et méthodes comptables : les comptes sont établis selon le plan comptable général." },
+        { "numero": 5, "texte": "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 20/03/2025\nDeuxième résolution : l'assemblée décide d'affecter le bénéfice de l'exercice, soit 12 400 euros, au compte report à nouveau. Cette résolution est adoptée." }
+      ],
+      "reperages": [
+        { "nature": "BilanActif", "page": 1, "phrase": "BILAN ACTIF - Exercice clos le 30/06/2024" },
+        { "nature": "BilanPassif", "page": 2, "phrase": "BILAN PASSIF - Exercice clos le 30/06/2024" },
+        { "nature": "CompteResultat", "page": 3, "phrase": "COMPTE DE RÉSULTAT DE L'EXERCICE" },
+        { "nature": "Annexe", "page": 4, "phrase": "ANNEXE AUX COMPTES ANNUELS" },
+        { "nature": "AffectationResultat", "page": 5, "phrase": "l'assemblée décide d'affecter le bénéfice de l'exercice" }
+      ]
+    }
+  ]
+}

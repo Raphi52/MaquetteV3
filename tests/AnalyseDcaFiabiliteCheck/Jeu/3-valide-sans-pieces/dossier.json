@@ -31,7 +31,14 @@
     "idDossier": 5003,
     "nom": "GARAGE DE LA GARE (31/12/2024)"
   },
+  "greffe": {
+    "code": "3801",
+    "ville": "GRENOBLE"
+  },
   "dossier": {
+    "siegeType": "SPM",
+    "siegeGreffe": "3801",
+    "siegeVille": "GRENOBLE",
     "id": 5003,
     "numeroGestion": "2001B00103",
     "siren": "111222333",

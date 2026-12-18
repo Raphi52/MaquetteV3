@@ -1,0 +1,20 @@
+{
+  "emplacement": "\\\\essai\\INTEGRATION_BILANS_DEMAT$\\0000900012",
+  "pieces": [
+    {
+      "fichier": "1-Bilan et compte de résultat.pdf",
+      "pages": [
+        { "numero": 1, "texte": "NOUVELLE SOCIETE DU LAC\nBILAN ACTIF\nTOTAL GENERAL 120 000\nEdité le 02/05/2025" },
+        { "numero": 2, "texte": "BILAN PASSIF\nCapital social ou individuel 5 000\nTOTAL GENERAL 120 000" },
+        { "numero": 3, "texte": "COMPTE DE RÉSULTAT\nChiffre d'affaires net 300 000\nRésultat de l'exercice 8 000\nÉchéance de l'emprunt au 31/12/2027" },
+        { "numero": 4, "texte": "DÉCISION DE L'ASSOCIÉ UNIQUE DU 30/04/2025\nL'associé unique décide d'affecter le bénéfice de l'exercice, soit 8 000 euros, en réserves." }
+      ],
+      "reperages": [
+        { "nature": "BilanActif", "page": 1, "phrase": "BILAN ACTIF" },
+        { "nature": "BilanPassif", "page": 2, "phrase": "BILAN PASSIF" },
+        { "nature": "CompteResultat", "page": 3, "phrase": "COMPTE DE RÉSULTAT" },
+        { "nature": "AffectationResultat", "page": 4, "phrase": "L'associé unique décide d'affecter le bénéfice de l'exercice" }
+      ]
+    }
+  ]
+}

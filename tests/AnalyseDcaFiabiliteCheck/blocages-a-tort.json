@@ -89,6 +89,22 @@
       "cause": "règle",
       "explication": "Dépôt public (niveau 0) qui joint quand même une déclaration de confidentialité : le greffier demande de la retirer. Le contrôle ne cherche la déclaration que si une confidentialité est demandée et rend « sans objet » sinon ; il ne signale pas une déclaration en trop. Non corrigé dans ce lot (il porte sur les blocages à tort) : règle à ajouter — déclaration reconnue alors qu'aucune confidentialité n'est demandée — et à mesurer avant de l'activer.",
       "preuve": "RIG_DEV, motif 9LIB de l'événement 243813 : « Merci de supprimer le document \"déclaration de confidentialité\", vous avez opté pour un dépôt entièrement public. » ; JSON INPI : niveauConfidentialite 0 ; dépôt validé après régularisation."
+    },
+    {
+      "flux": [88784, 88806],
+      "controle": "verification_frais_dca",
+      "constateEn": "dca-1.3.0",
+      "cause": "greffier",
+      "explication": "Une relance pour non-dépôt de l'exercice déposé (et, pour 88806, l'injonction de déposer n° 2025OP08158) n'était pas facturée à l'arrivée du flux, et RIG v2 l'a facturée ensuite SUR LA FACTURE DE CE DÉPÔT (article RCSDCA1 de sa demande, Exercice.GetArticlesFacturationSDCA, Exercice.cs:334-347) : le frais était dû et ne figurait pas dans le paiement du guichet unique. Le greffier a validé sans la réclamation 9PAYINPI qu'il fait dans 99 % de ces cas. La règle a raison ; elle n'est pas touchée.",
+      "preuve": "RIG_DEV, lu par le moteur (DossierDca, lecture seule) : ARTICLE_UTILISE de la demande du flux porte l'article RCSDCA1 (relance du 16/01/2026 pour 88784, du 04/10/2024 pour 88806) ; injonction 2025OP08158 du 12/12/2025 facturée à la clôture de la diligence le 28/04/2026, après l'arrivée du flux (88806) ; aucun motif 9PAYINPI. RIG_DEV, demandes DCADEMAT validées depuis 2025 dont la demande a facturé une relance, diligence close après l'arrivée du flux : 3 431 réclamées pour frais (9PAYINPI), 31 non (mesure du 18/12/2026, lot 10)."
+    },
+    {
+      "flux": [89050, 89066],
+      "controle": "verification_frais_dca",
+      "constateEn": "dca-1.3.0",
+      "cause": "greffier",
+      "explication": "Relances pour non-dépôt de l'exercice déposé faites avant l'arrivée du flux et toujours non facturées dans RIG_DEV (89050 : relance du 10/06/2024 et injonction de déposer n° 2025OP08085 du 09/12/2025 ; 89066 : relance du 16/01/2026) : les frais étaient dus et absents du paiement du guichet unique ; le dépôt a été validé sans réclamation 9PAYINPI. La règle lit juste et n'est pas touchée. Non élucidé : pourquoi la validation n'a pas clos la diligence de cet exercice (DiligenceRcs.CloreDiligence facture alors ces relances) — la lecture SQL directe de RIG_DEV était refusée au terminal au moment de l'examen.",
+      "preuve": "RIG_DEV, lu par le moteur (DossierDca, schéma RigV2 ; ces flux ne sont pas dans la copie V3 de dev : « AnalyseDcaCheck.exe --exemple 89050 » y rend « flux introuvable ») : RELANCE_RCS.RLCRC_FACTURE = 0 sur ces relances, diligence de l'exercice de même clôture ; dépôts validés (DMND_ETAT_DEMANDE V) sans motif 9PAYINPI."
     }
   ]
 }

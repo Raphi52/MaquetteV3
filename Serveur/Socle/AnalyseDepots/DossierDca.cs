@@ -23,7 +23,13 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     (EcrivainComptesAnnuels.DernierDepotAsync), HORS le depot fait par ce flux lui-meme (DPTRC_ID_DMTDCA) : un flux deja valide ne se
 ///     compte pas comme un depot anterieur de son propre exercice ; et HORS les depots dates APRES l'arrivee du flux (DMTDCA_DATE_CREATION,
 ///     lot 8) : un depot posterieur n'en fait pas un doublon -- c'est l'autre qui le serait. Mesure : flux 89201 de RIG_DEV, bloque a tort
-///     en dca-1.1.0 par un depot du 03/12/2026 que seule la copie V3 de dev porte, un mois apres l'arrivee du flux.
+///     en dca-1.1.0 par un depot du 03/12/2026 que seule la copie V3 de dev porte, un mois apres l'arrivee du flux ;
+///   - le greffe de la base (lot 10, verification_greffe) : la requete de LectureExtraitKbis.RequeteGreffe (v2.INFO_GREFFE, le ressort) ; le
+///     siege du dossier, l'etablissement SPM ou HRM vivant de TablesExtrait.Siege (DossierRCS.cs:909) ;
+///   - les relances pour non-depot de chaque exercice (lot 10, verification_frais_dca) : sa diligence (EXRCC_ID_DLGRC, v2.DILIGENCE_RCS) et
+///     ses relances (v2.RELANCE_RCS, l'injonction IDCA porte son instance, v2.INSTANCE), comme Exercice.DiligenceRcs de RIG v2
+///     (RigMetier\Depot\Exercice.cs:219-231) ; les articles RCSDCA* factures par la demande du flux (v2.ARTICLE_UTILISE, ARTUT_NUM_DEMANDE) ;
+///     le reglage SDCA_FACTURER_RELANCE du greffe (Exercice.cs:339 ; soc.Reglage en V3, PARAMETRAGE dans RIG v2).
 /// Toutes passent par LectureV2 (ExigerLecture refuse tout ordre qui ecrit) ; <see cref="Requetes"/> les expose au banc, qui le verifie.
 ///
 /// Le meme enregistrement se lit d'un JSON (dossiers d'essai du banc tests/AnalyseDcaCheck/Dossiers) : proprietes init, sans constructeur.
@@ -36,6 +42,12 @@ public sealed record DossierDca
     public DossierRcsDca? Dossier { get; init; }
     public IReadOnlyList<DirigeantDca> Dirigeants { get; init; } = [];
     public IReadOnlyList<ExerciceDca> Exercices { get; init; } = [];
+    /// <summary>Le greffe de la base qui recoit le flux : son ressort (v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE) et sa ville. Null : non lu.</summary>
+    public GreffeDca? Greffe { get; init; }
+    /// <summary>Le reglage SDCA_FACTURER_RELANCE du greffe (« 1 » : les relances pour non-depot sont facturees au depot, Exercice.cs:339-340) :
+    /// sa valeur, ou null s'il n'existe pas. <see cref="ReglageIllisible"/> non nul : il n'a pas pu etre lu, et pourquoi.</summary>
+    public string? FacturerRelances { get; init; }
+    public string? ReglageIllisible { get; init; }
 
     /// <summary>
     /// La date de cloture du depot et d'ou elle vient : DMTDCA_DATE_CLOTURE si la ligne du flux la porte -- RIG v2 ne la pose que pour les
@@ -66,10 +78,44 @@ public sealed record DossierDca
     // ------------------------------------------------------------------------------------------------------------------------------
 
     private const string RequeteFlux = """
-        SELECT m.*, d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_NOM
+        SELECT m.*, d.DMND_ID_DMND, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_ID_DSRCS, d.DMND_NOM, d.DMND_NUM_DEMANDE
         FROM v2.DEMAT_DCA AS m LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = m.DMTDCA_ID_DMND
         WHERE m.DMTDCA_ID_DMTDCA = @flux
         """;
+
+    /// <summary>Le greffe de la base : son ressort et sa ville (LectureExtraitKbis.RequeteGreffe).</summary>
+    private const string RequeteGreffe = """
+        SELECT TOP (1) i.CODE_GREFFE_POURADRESSE AS Ressort, g.R_CODEGREFFE_VILLE AS Ville
+        FROM v2.INFO_GREFFE AS i LEFT JOIN v2.CODE_GREFFE AS g ON g.R_CODEGREFFE_VALEUR = i.CODE_GREFFE_POURADRESSE
+        """;
+
+    /// <summary>La diligence pour non-depot de chaque exercice du dossier (EXRCC_ID_DLGRC) et ses relances, dans leur ordre (RLCRC_NUM_ORDRE) ;
+    /// l'injonction de deposer (IDCA) porte son instance et son numero de role.</summary>
+    private const string RequeteRelances = """
+        SELECT x.EXRCC_ID_EXRCC, g.DLGRC_ID_DLGRC, g.DLGRC_NATURE_DILIGENCE, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_ETAT_RELANCE, g.DLGRC_DATE_REGULARISATION,
+               r.RLCRC_ID_RLCRC, r.RLCRC_NUM_ORDRE, r.RLCRC_DATE_RELANCE, r.RLCRC_TYPE_RELANCE, CONVERT(bit, ISNULL(r.RLCRC_FACTURE, 0)) AS Facturee,
+               r.RLCRC_ID_INSTN, i.INSTN_NUM_ROLE
+        FROM v2.EXERCICE AS x
+        JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = x.EXRCC_ID_DLGRC
+        LEFT JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
+        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.RLCRC_ID_INSTN
+        WHERE x.EXRCC_ID_DSRCS = @dossier
+        ORDER BY x.EXRCC_ID_EXRCC, r.RLCRC_NUM_ORDRE, r.RLCRC_ID_RLCRC
+        """;
+
+    /// <summary>Les articles de relance (RCSDCA1, 26-RCSDCA2...) factures par la demande du flux : facturees a sa validation, ces relances
+    /// etaient dues a son arrivee (ULT_DCARLCFACT.cs:50-57 marque facturee la relance de l'article RCSDCA facture).</summary>
+    private const string RequeteArticlesRelance = """
+        SELECT u.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUM_DEMANDE = @demande AND u.ARTUT_CODE_ARTICLE LIKE '%RCSDCA%'
+        """;
+
+    /// <summary>Le reglage SDCA_FACTURER_RELANCE : soc.Reglage dans une base V3 (le PARAMETRAGE de RIG v2 y est repris, RepriseReglages.cs:63),
+    /// PARAMETRAGE dans une base RIG v2.</summary>
+    private static string RequeteReglage(SchemaDca schema) => schema == SchemaDca.V3
+        ? "SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @code"
+        : Sql("SELECT TOP (1) PARAM_VALEUR AS Valeur FROM v2.PARAMETRAGE WHERE PARAM_CODE = @code", schema);
+
+    public const string ReglageFacturerRelances = "SDCA_FACTURER_RELANCE";
 
     private static readonly string RequeteDossier = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.DateRadiation,
@@ -77,12 +123,21 @@ public sealed record DossierDca
                COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.R_FORMEJURID_LIBELLE_ECRAN AS Forme,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
                pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
-               ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF
+               ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
+        OUTER APPLY (SELECT TOP (1) et.ETBLS_TYPE_ADRESSE AS SiegeType, et.ETBLS_CODE_GREFFE AS SiegeGreffe, gs.R_CODEGREFFE_VILLE AS SiegeVille,
+                            et.ETBLS_DATE_DEBUT AS SiegeDebut
+                     FROM v2.ETABLISSEMENT AS et LEFT JOIN v2.CODE_GREFFE AS gs ON gs.R_CODEGREFFE_VALEUR = et.ETBLS_CODE_GREFFE
+                     WHERE et.ETBLS_ID_DSRCS = s.Id AND ISNULL(et.ETBLS_SUPPRIME, 0) = 0 AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM')
+                     ORDER BY et.ETBLS_ID_ETBLS) AS sg
+        OUTER APPLY (SELECT TOP (1) ep.ETBLS_TYPE_ADRESSE AS PrincipalType, ep.ETBLS_CODE_GREFFE AS PrincipalGreffe
+                     FROM v2.ETABLISSEMENT AS ep
+                     WHERE ep.ETBLS_ID_DSRCS = s.Id AND ISNULL(ep.ETBLS_SUPPRIME, 0) = 0 AND ep.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC')
+                     ORDER BY CASE ep.ETBLS_TYPE_ADRESSE WHEN 'EC' THEN 2 ELSE 1 END, ep.ETBLS_NUM_ORDRE, ep.ETBLS_ID_ETBLS) AS pr
         LEFT JOIN v2.MONNAIE AS mo ON mo.R_MONNAIE_VALEUR = cp.CPTL_MONNAIE
         LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
         WHERE /*critere*/
@@ -146,11 +201,13 @@ public sealed record DossierDca
     }
 
     private static IEnumerable<string> RequetesV3 =>
-        [RequeteFlux, .. new[] { ParId, ParNumero, ParSiren }.Select(c => RequeteDossier.Replace("/*critere*/", c)), RequeteDirigeants, RequeteExercices];
+        [RequeteFlux, .. new[] { ParId, ParNumero, ParSiren }.Select(c => RequeteDossier.Replace("/*critere*/", c)), RequeteDirigeants, RequeteExercices,
+         RequeteGreffe, RequeteRelances, RequeteArticlesRelance];
 
     /// <summary>Toutes les requetes de la lecture, telles qu'elles partent dans les deux schemas : le banc verifie que chacune est une
     /// lecture pure.</summary>
-    public static IReadOnlyList<string> Requetes { get; } = [.. RequetesV3, .. RequetesV3.Select(q => Sql(q, SchemaDca.RigV2))];
+    public static IReadOnlyList<string> Requetes { get; } =
+        [.. RequetesV3, RequeteReglage(SchemaDca.V3), .. RequetesV3.Select(q => Sql(q, SchemaDca.RigV2)), RequeteReglage(SchemaDca.RigV2)];
 
     /// <summary>
     /// Le flux <paramref name="idFlux"/> de la base du greffe <paramref name="baseGreffe"/> -- une base V3 (rec.* et les tables v2.*), ou,
@@ -164,8 +221,20 @@ public sealed record DossierDca
         if ((await Lire(RequeteFlux, new SqlParameter("@flux", idFlux))).FirstOrDefault() is not { } f) return null;
         var flux = FluxDca.De(f);
         var demande = f.N("DMND_ID_DMND") is { } idDemande
-            ? new DemandeDca { Id = idDemande, CodeProcessus = f.T("DMND_CODE_PROSS"), Etat = f.T("DMND_ETAT_DEMANDE"), IdDossier = f.N("DMND_ID_DSRCS"), Nom = f.T("DMND_NOM") }
+            ? new DemandeDca { Id = idDemande, CodeProcessus = f.T("DMND_CODE_PROSS"), Etat = f.T("DMND_ETAT_DEMANDE"), IdDossier = f.N("DMND_ID_DSRCS"), Nom = f.T("DMND_NOM"),
+                               Numero = f.T("DMND_NUM_DEMANDE") }
             : null;
+        var greffe = (await Lire(RequeteGreffe)).FirstOrDefault() is { } g && g.T("Ressort").Length > 0 ? new GreffeDca { Code = g.T("Ressort"), Ville = g.T("Ville") } : null;
+        // Le reglage : une base sans soc.Reglage (ni PARAMETRAGE) le rend illisible, pas l'analyse impossible (erreur SQL 208, objet inconnu).
+        string? facturer = null, reglageIllisible = null;
+        try
+        {
+            facturer = (await Rangee.ToutesAsync(baseGreffe, RequeteReglage(schema), ct, new SqlParameter("@code", ReglageFacturerRelances))).FirstOrDefault()?.T("Valeur");
+        }
+        catch (SqlException ex) when (ex.Number == 208)
+        {
+            reglageIllisible = $"réglage {ReglageFacturerRelances} illisible : {ex.Message}";
+        }
 
         // Le dossier : celui de la demande, sinon le numero du flux, sinon le dernier de son SIREN.
         Rangee? d = null;
@@ -186,6 +255,13 @@ public sealed record DossierDca
                     Nom = r.T("Denomination") is { Length: > 0 } pm ? pm : $"{(r.T("NomUsage") is { Length: > 0 } u ? u : r.T("Patronyme"))} {r.T("Prenoms")}".Trim(),
                     Fonction = r.T("Fonction"),
                 });
+            // Les relances de chaque exercice, et celles que la demande du flux a facturees (article RCSDCA<rang>).
+            var factures = demande?.Numero is { Length: > 0 } numero
+                ? (await Lire(RequeteArticlesRelance, new SqlParameter("@demande", numero))).Select(r => r.T("ARTUT_CODE_ARTICLE")).ToList()
+                : [];
+            var diligences = (await Lire(RequeteRelances, new SqlParameter("@dossier", dossier.Id)))
+                .GroupBy(r => r.N("EXRCC_ID_EXRCC") ?? 0)
+                .ToDictionary(x => x.Key, x => DiligenceDca.De([.. x], factures));
             var arrivee = new SqlParameter("@arrivee", System.Data.SqlDbType.DateTime) { Value = (object?)flux.DateCreation ?? DBNull.Value };
             foreach (var r in await Lire(RequeteExercices, new SqlParameter("@dossier", dossier.Id), new SqlParameter("@flux", idFlux), arrivee))
                 exercices.Add(new ExerciceDca
@@ -195,9 +271,14 @@ public sealed record DossierDca
                     AutreDepot = r.T("DPTRC_NUM_DEPOT") is { Length: > 0 } num
                         ? new DepotExercice { Numero = num, Date = r.D("DPTRC_DATE"), Confidentiel = r.B("Confidentiel"), ResultatConfidentiel = r.B("Resultat"), Evenement = r.T("Evenement") }
                         : null,
+                    Diligence = diligences.GetValueOrDefault(r.N("EXRCC_ID_EXRCC") ?? 0),
                 });
         }
-        return new DossierDca { Flux = flux, Inpi = FluxInpi.Lire(f.T("DMTDCA_XMLT")), Demande = demande, Dossier = dossier, Dirigeants = dirigeants, Exercices = exercices };
+        return new DossierDca
+        {
+            Flux = flux, Inpi = FluxInpi.Lire(f.T("DMTDCA_XMLT")), Demande = demande, Dossier = dossier, Dirigeants = dirigeants, Exercices = exercices,
+            Greffe = greffe, FacturerRelances = facturer, ReglageIllisible = reglageIllisible,
+        };
     }
 
     private static string? Vide(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Replace(" ", "", StringComparison.Ordinal);
@@ -297,6 +378,10 @@ public sealed record FluxInpi
     public bool? ExpertBilanConfidentiel { get; init; }
     public bool? ExpertResultatConfidentiel { get; init; }
     public bool? ExpertDepotSimplifie { get; init; }
+    /// <summary>Les paniers payes au guichet unique (annualAccount.carts : statut, total, date du paiement et lignes -- code du tarif, libelle,
+    /// montant TTC, destinataire « G3801 » pour un greffe, « J0001 » pour l'INPI). Ce que le deposant a regle : le depot (AC102), les frais
+    /// postaux (FP001), le BODACC (BO025), l'INPI (IN545) ; jamais une relance ni une injonction (flux 87942, 87967, 88054, 88681 de RIG_DEV).</summary>
+    public IReadOnlyList<PaiementInpi> Paiements { get; init; } = [];
 
     public static FluxInpi Absent(string raison) => new() { Lu = false, Raison = raison };
 
@@ -312,7 +397,8 @@ public sealed record FluxInpi
                 var xml = XDocument.Parse(texte);
                 var complet = xml.Descendants().FirstOrDefault(e => e.Name.LocalName == "JsonComplet")?.Value;
                 if (!string.IsNullOrWhiteSpace(complet) && JsonNode.Parse(complet) is JsonObject j) return DeJson(j);
-                return De(chemin => Element(xml.Root, chemin));
+                var lu = De(chemin => Element(xml.Root, chemin));
+                return lu.Lu ? lu with { Paiements = PaiementsXml(xml.Root) } : lu;
             }
             return JsonNode.Parse(texte) is JsonObject json ? DeJson(json) : Absent("DMTDCA_XMLT n'est ni du XML ni un objet JSON");
         }
@@ -336,12 +422,46 @@ public sealed record FluxInpi
             return null;
         }
         var porteur = Chercher(racine) ?? racine;
-        return De(chemin =>
+        var lu = De(chemin =>
         {
             JsonNode? n = porteur;
             foreach (var p in chemin.Split('.')) n = n is JsonObject o ? o[p] : null;
             return n is JsonValue v ? (v.TryGetValue<string>(out var s) ? s : v.ToJsonString()) : null;
         });
+        return lu.Lu ? lu with { Paiements = PaiementsJson((porteur["annualAccount"] as JsonObject)?["carts"] as JsonArray) } : lu;
+    }
+
+    private static string? Valeur(JsonNode? n) => n is JsonValue v ? (v.TryGetValue<string>(out var s) ? s : v.ToJsonString()) : null;
+
+    /// <summary>Un montant du guichet unique, en centimes (« 4477 ») : en euros.</summary>
+    private static decimal? Centimes(string? s)
+        => decimal.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var c) ? c / 100m : null;
+
+    private static List<PaiementInpi> PaiementsJson(JsonArray? carts)
+        => carts is null ? [] : [.. carts.OfType<JsonObject>().Select(c => new PaiementInpi
+        {
+            Statut = Valeur(c["status"]) ?? "", Total = Centimes(Valeur(c["total"])), Le = Date(Valeur(c["paymentDate"])),
+            Lignes = [.. (c["cartRates"] as JsonArray ?? []).OfType<JsonObject>().Select(r => new LignePaiement
+            {
+                Code = Valeur(r["rate"]?["code"]) ?? "", Libelle = Valeur(r["rate"]?["label"]) ?? "", Montant = Centimes(Valeur(r["amount"])) ?? 0m,
+                Destinataire = Valeur(r["recipientCode"]) ?? "",
+            })],
+        })];
+
+    private static List<PaiementInpi> PaiementsXml(XElement? racine)
+    {
+        static string? Fils(XElement? e, string nom) => e?.Elements().FirstOrDefault(x => x.Name.LocalName == nom) is { HasElements: false } f ? f.Value : null;
+        static XElement? Sous(XElement? e, string nom) => e?.Elements().FirstOrDefault(x => x.Name.LocalName == nom);
+        var carts = Sous(Sous(racine, "annualAccount"), "carts");
+        return carts is null ? [] : [.. carts.Elements().Select(c => new PaiementInpi
+        {
+            Statut = Fils(c, "status") ?? "", Total = Centimes(Fils(c, "total")), Le = Date(Fils(c, "paymentDate")),
+            Lignes = [.. (Sous(c, "cartRates")?.Elements() ?? []).Select(r => new LignePaiement
+            {
+                Code = Fils(Sous(r, "rate"), "code") ?? "", Libelle = Fils(Sous(r, "rate"), "label") ?? "", Montant = Centimes(Fils(r, "amount")) ?? 0m,
+                Destinataire = Fils(r, "recipientCode") ?? "",
+            })],
+        })];
     }
 
     private static string? Element(XElement? racine, string chemin)
@@ -384,6 +504,25 @@ public sealed record FluxInpi
     }
 }
 
+/// <summary>Un panier paye au guichet unique (annualAccount.carts du JSON INPI) : statut (« PAID »), total et date du paiement, lignes.</summary>
+public sealed record PaiementInpi
+{
+    public string Statut { get; init; } = "";
+    public decimal? Total { get; init; }
+    public DateTime? Le { get; init; }
+    public IReadOnlyList<LignePaiement> Lignes { get; init; } = [];
+}
+
+/// <summary>Une ligne d'un panier du guichet unique : le code du tarif (AC102, FP001...), son libelle, le montant TTC en euros, le destinataire
+/// (« G3801 » le greffe 3801, « J0001 » l'INPI).</summary>
+public sealed record LignePaiement
+{
+    public string Code { get; init; } = "";
+    public string Libelle { get; init; } = "";
+    public decimal Montant { get; init; }
+    public string Destinataire { get; init; } = "";
+}
+
 /// <summary>La demande du flux (v2.DEMANDE) : son code processus (DCADEMAT), son etat (Q qualifiee, I interrompue, N reclamee, V validee...).</summary>
 public sealed record DemandeDca
 {
@@ -392,6 +531,15 @@ public sealed record DemandeDca
     public string Etat { get; init; } = "";
     public int? IdDossier { get; init; }
     public string Nom { get; init; } = "";
+    /// <summary>DMND_NUM_DEMANDE : le numero sous lequel la demande est facturee (ARTICLE_UTILISE.ARTUT_NUM_DEMANDE).</summary>
+    public string Numero { get; init; } = "";
+}
+
+/// <summary>Le greffe de la base qui recoit le flux : son code de ressort (v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE) et sa ville.</summary>
+public sealed record GreffeDca
+{
+    public string Code { get; init; } = "";
+    public string Ville { get; init; } = "";
 }
 
 /// <summary>Le dossier RCS du flux : identite, forme, duree, cloture statutaire, capital, activite.</summary>
@@ -431,6 +579,17 @@ public sealed record DossierRcsDca
     public string Activite { get; init; } = "";
     /// <summary>ACTVT_CODE_NAF, sinon rec.Entreprise.CodeNaf.</summary>
     public string CodeNaf { get; init; } = "";
+    /// <summary>Le siege inscrit : l'etablissement SPM (siege dans le ressort) ou HRM (siege hors ressort) vivant, comme TablesExtrait.Siege
+    /// (DossierRCS.cs:909) : son type, le greffe de son ressort (ETBLS_CODE_GREFFE, « 9999 » = l'etranger) et la date de son inscription.
+    /// <see cref="SiegeType"/> vide : aucun siege inscrit (personne physique).</summary>
+    public string SiegeType { get; init; } = "";
+    public string SiegeGreffe { get; init; } = "";
+    public string SiegeVille { get; init; } = "";
+    public DateTime? SiegeDebut { get; init; }
+    /// <summary>Le premier etablissement principal vivant (EPP, EPM, ESM, APA, puis EC) et le greffe de son ressort : pour un dossier sans
+    /// siege (personne physique, agent commercial), c'est lui qui rattache le dossier au greffe.</summary>
+    public string PrincipalType { get; init; } = "";
+    public string PrincipalGreffe { get; init; } = "";
 
     internal static DossierRcsDca De(Rangee d) => new()
     {
@@ -443,6 +602,8 @@ public sealed record DossierRcsDca
         Capital = d.M("CPTL_MONTANT"),
         CapitalVariable = d.B("CPTL_VARIABLE"), Monnaie = d.T("Monnaie"), Activite = d.T("ACTVT_ACTIVITE_DECLAREE"),
         CodeNaf = d.T("ACTVT_CODE_NAF") is { Length: > 0 } naf ? naf : d.T("NafEntreprise"),
+        SiegeType = d.T("SiegeType"), SiegeGreffe = d.T("SiegeGreffe"), SiegeVille = d.T("SiegeVille"), SiegeDebut = d.D("SiegeDebut")?.Date,
+        PrincipalType = d.T("PrincipalType"), PrincipalGreffe = d.T("PrincipalGreffe"),
     };
 }
 
@@ -464,6 +625,57 @@ public sealed record ExerciceDca
     public string Type { get; init; } = "";
     public int? DureeMois { get; init; }
     public DepotExercice? AutreDepot { get; init; }
+    /// <summary>La diligence pour non-depot de l'exercice (EXRCC_ID_DLGRC) et ses relances ; null : l'exercice n'a jamais ete relance.</summary>
+    public DiligenceDca? Diligence { get; init; }
+}
+
+/// <summary>
+/// La diligence d'un exercice non depose (v2.DILIGENCE_RCS, nature SDCA) : son etat (« 1 » en cours, « 9 » regularisee), son etat de relance
+/// (« 2 » 1re relance faite, « 4 » 2e... : ETAT_RELANCE), la date de sa regularisation (DiligenceRcs.CloreDiligence, a la validation du
+/// depot : RigMetier\Surveillances\DiligenceRcs.cs:448-512), et ses relances dans leur ordre.
+/// </summary>
+public sealed record DiligenceDca
+{
+    public int Id { get; init; }
+    public string Nature { get; init; } = "";
+    public string Etat { get; init; } = "";
+    public string EtatRelance { get; init; } = "";
+    public DateTime? DateRegularisation { get; init; }
+    public IReadOnlyList<RelanceDca> Relances { get; init; } = [];
+
+    /// <summary>La diligence des lignes de DossierDca.RequeteRelances d'un exercice ; <paramref name="articlesFactures"/> : les articles RCSDCA*
+    /// factures par la demande du flux (la relance de rang n est celle de l'article RCSDCA<n>, ULT_DCARLCFACT.cs:54-57).</summary>
+    internal static DiligenceDca De(IReadOnlyList<Rangee> lignes, IReadOnlyList<string> articlesFactures)
+    {
+        var d = lignes[0];
+        var relances = lignes.Where(r => r.N("RLCRC_ID_RLCRC") is not null).Select((r, i) => new RelanceDca
+        {
+            NumOrdre = r.N("RLCRC_NUM_ORDRE") ?? 0, Date = r.D("RLCRC_DATE_RELANCE"), Type = r.T("RLCRC_TYPE_RELANCE"), Facturee = r.B("Facturee"),
+            IdInstance = r.N("RLCRC_ID_INSTN"), NumeroRole = r.T("INSTN_NUM_ROLE"),
+            FactureeParLaDemande = articlesFactures.Any(a => a.EndsWith($"RCSDCA{i + 1}", StringComparison.OrdinalIgnoreCase)),
+        }).ToList();
+        return new DiligenceDca
+        {
+            Id = d.N("DLGRC_ID_DLGRC") ?? 0, Nature = d.T("DLGRC_NATURE_DILIGENCE"), Etat = d.T("DLGRC_ETAT_DILIGENCE"), EtatRelance = d.T("DLGRC_ETAT_RELANCE"),
+            DateRegularisation = d.D("DLGRC_DATE_REGULARISATION"), Relances = relances,
+        };
+    }
+}
+
+/// <summary>Une relance pour non-depot (v2.RELANCE_RCS) : son rang, sa date, son type (S lettre simple, IDCA injonction de deposer...), si
+/// elle est facturee (RLCRC_FACTURE), l'instance de l'injonction (RLCRC_ID_INSTN) et son numero de role ; <see cref="FactureeParLaDemande"/> :
+/// la demande du flux l'a facturee (elle etait donc due a son arrivee).</summary>
+public sealed record RelanceDca
+{
+    public int NumOrdre { get; init; }
+    public DateTime? Date { get; init; }
+    public string Type { get; init; } = "";
+    public bool Facturee { get; init; }
+    public int? IdInstance { get; init; }
+    public string NumeroRole { get; init; } = "";
+    public bool FactureeParLaDemande { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Injonction => IdInstance is not null;
 }
 
 /// <summary>Un depot des comptes d'un exercice (v2.DEPOT_RCS) : son numero, sa date, ses confidentialites, son evenement (DCA ou DCACO).</summary>
