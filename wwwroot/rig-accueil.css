@@ -3896,19 +3896,47 @@
   padding: 0; border: 0; background: transparent; box-shadow: none; text-align: center; font-size: 11.5px; line-height: 1.2;
   color: var(--rig-texte);
 }
+/* Chaque famille a SA teinte, comme chaque pastille du dock de l'accueil a celle de son domaine (demande du 18/12/2026) : le verbe du
+   menu de son groupe, une nuance voisine par famille d'endettement (Tableaux.tsx, TeinteFamille). Le trait de l'icone prend son ENCRE :
+   melangee au texte du theme, au plus fort dosage qui tient 4,5:1 sur la surface et la page de chaque theme (CharteCheck la mesure ;
+   l'or et l'olive, pales, en demandent plus). Le fond et l'anneau de la pastille prennent la teinte VIVE, comme au dock. La famille
+   choisie se remplit de son encre, comme la pastille visee du dock. Une famille nouvelle garde la teinte de la vue ; « Toutes », plus bas. */
+.rig-tcw__etiquettes .rig-lm-vue {
+  --tcw-famille-vive: var(--tcw-vi); --tcw-famille: var(--tcw-vi);
+  --tcw-famille-plein: linear-gradient(150deg, var(--tcw-vi), var(--tcw-ro)); --tcw-famille-halo: var(--tcw-halo);
+}
+.rig-tcw__etiquettes .rig-lm-vue:has(.rig-tcw__famille--ouvrir) { --tcw-famille-vive: var(--rig-verbe-ouvrir); --tcw-famille: color-mix(in srgb, var(--rig-verbe-ouvrir) 45%, var(--rig-texte)); }
+.rig-tcw__etiquettes .rig-lm-vue:has(.rig-tcw__famille--modifier) { --tcw-famille-vive: var(--rig-verbe-modifier); --tcw-famille: color-mix(in srgb, var(--rig-verbe-modifier) 40%, var(--rig-texte)); }
+.rig-tcw__etiquettes .rig-lm-vue:has(.rig-tcw__famille--facturer) { --tcw-famille-vive: var(--rig-verbe-facturer); --tcw-famille: color-mix(in srgb, var(--rig-verbe-facturer) 55%, var(--rig-texte)); }
+.rig-tcw__etiquettes .rig-lm-vue:has(.rig-tcw__famille--trouver) { --tcw-famille-vive: var(--rig-verbe-trouver); --tcw-famille: color-mix(in srgb, var(--rig-verbe-trouver) 55%, var(--rig-texte)); }
+.rig-tcw__etiquettes .rig-lm-vue:has(.rig-tcw__famille--surveiller) { --tcw-famille-vive: var(--rig-verbe-surveiller); --tcw-famille: color-mix(in srgb, var(--rig-verbe-surveiller) 70%, var(--rig-texte)); }
+.rig-tcw__etiquettes .rig-lm-vue:has([class*="rig-tcw__famille--"]) {
+  --tcw-famille-plein: linear-gradient(150deg, color-mix(in srgb, var(--tcw-famille) 75%, var(--rig-surface)), var(--tcw-famille) 62%);
+  --tcw-famille-halo: color-mix(in srgb, var(--tcw-famille-vive) 55%, transparent);
+}
 .rig-tcw .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:not(.rig-lm-vue--active):hover .rig-lm-vue__icone {
   transform: translateY(-2px) scale(1.06);
-  box-shadow: inset 0 0 0 1.5px var(--rig-accent), 0 7px 14px -6px color-mix(in srgb, var(--rig-texte) 45%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--tcw-famille), 0 7px 14px -6px color-mix(in srgb, var(--rig-texte) 45%, transparent);
 }
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue .rig-lm-vue__nom { white-space: normal; overflow-wrap: anywhere; }
 .rig-tcw__etiquettes .rig-lm-vue__icone {
-  order: -1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--tcw-vi);
-  background: radial-gradient(circle at 34% 24%, var(--rig-surface), color-mix(in srgb, var(--tcw-vi) 14%, var(--rig-surface)) 72%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tcw-vi) 28%, transparent),
+  order: -1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--tcw-famille);
+  background: radial-gradient(circle at 34% 24%, var(--rig-surface), color-mix(in srgb, var(--tcw-famille-vive) 20%, var(--rig-surface)) 72%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tcw-famille-vive) 45%, transparent),
               0 4px 10px -5px color-mix(in srgb, var(--rig-texte) 45%, transparent);
   transition: transform .14s cubic-bezier(.2, .8, .3, 1);
 }
 .rig-tcw__famille-icone { display: block; width: 22px; height: 22px; }
+/* « Toutes » n'est aucune famille : au repos, son icone prend le texte et sa pastille les cinq teintes en couronne, comme l'anneau
+   colore d'une pastille du dock (la teinte de la vue, celle de son accent, se confondait avec l'or de l'endettement dans les themes a
+   accent dore). Choisie, elle garde le degrade de la vue. */
+.rig-tcw__etiquettes .rig-lm-vue:not(.rig-lm-vue--active) > .rig-lm-vue__icone:has(> .rig-tcw__toutes) {
+  color: var(--rig-texte); border: 2px solid transparent; box-shadow: 0 4px 10px -5px color-mix(in srgb, var(--rig-texte) 45%, transparent);
+  background:
+    radial-gradient(circle at 34% 24%, var(--rig-surface), color-mix(in srgb, var(--rig-texte) 6%, var(--rig-surface)) 72%) padding-box,
+    conic-gradient(from -90deg, var(--rig-verbe-ouvrir), var(--rig-verbe-modifier), var(--rig-verbe-facturer), var(--rig-verbe-trouver),
+                   var(--rig-verbe-surveiller), var(--rig-verbe-ouvrir)) border-box;
+}
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue .rig-lm-vue__compte {
   position: absolute; top: -5px; left: calc(50% + 10px); display: inline-flex; align-items: center; justify-content: center;
   min-width: 20px; height: 17px; margin: 0; padding: 0 5px; border-radius: 9px;
@@ -3916,9 +3944,9 @@
   box-shadow: 0 0 0 2px var(--rig-surface);
 }
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__icone {
-  color: var(--tcw-sur-degrade); background: linear-gradient(150deg, var(--tcw-vi), var(--tcw-ro)); box-shadow: 0 0 16px -2px var(--tcw-halo);
+  color: var(--tcw-sur-degrade); background: var(--tcw-famille-plein); box-shadow: 0 0 16px -2px var(--tcw-famille-halo);
 }
-.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__compte { color: var(--tcw-sur-degrade); background: var(--tcw-vi); }
+.rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__compte { color: var(--tcw-sur-degrade); background: var(--tcw-famille); }
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue--active .rig-lm-vue__nom { font-weight: 650; }
 .rig-tcw__etiquettes .rig-lm-vues > .rig-lm-vue:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; border-radius: 10px; }
 .rig-tcw__statistiques { flex: none; padding-top: var(--rig-esp-3); border-bottom: 1px solid var(--rig-bord-faible); }

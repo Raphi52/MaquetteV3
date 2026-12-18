@@ -226,6 +226,54 @@ describe('EcranCommandesWeb', () => {
     expect(gestes).toEqual([['ChoisirFamille', 'NonOpposition'], ['ChoisirFamille', ''], ['LancerAutomate', null]])
   })
 
+  it('menu du bas : chaque famille a SA teinte, celle de son groupe, comme chaque pastille du dock de l\'accueil a celle de son domaine', async () => {
+    // Demande du 18/12/2026 (« des belles icones comme l'accueil ») : au dock, chaque pastille a sa couleur ; les familles du bas etaient
+    // toutes dans le violet de la vue. Les regles du menu du bas sont lues dans rig-accueil.css et jouees sur le vrai DOM (:has compris).
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-tcw__etiquettes[^{}\n]*)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+    // La valeur que la derniere regle qui s'applique donne a une propriete (les regles de teinte suivent la regle generale).
+    const valeur = (e: Element, propriete: string) => regles.filter((r) => e.matches(r.selecteur))
+      .map((r) => new RegExp(`(?:^|[;\\s])${propriete}:\\s*([^;]+);`).exec(r.declarations)?.[1]?.trim()).filter(Boolean).at(-1)
+
+    const familles = ['', 'EtatEndettement', 'EtatEndettementNonInscrit', 'EtatEndettementRequisition', 'Faillite', 'NonOpposition']
+    session({ ...vueDeBase(), etiquettes: familles.map((famille, i) => ({ famille, libelle: famille || 'Toutes', nombre: i + 1, active: famille === 'Faillite' })) })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const puces = [...container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')]
+    expect(puces).toHaveLength(6)
+
+    // L'encre de chaque famille : le verbe du menu de son groupe (.rig-tcw__rang-N, TraitementCommandes.RangGroupe : or de « ouvrir »
+    // pour l'endettement, bleu de « trouver » pour la non-faillite, brique de « surveiller » pour la non-opposition), une nuance voisine
+    // par famille d'endettement ; melangee au texte du theme, que CharteCheck mesure. « Toutes » garde le violet de la vue.
+    const verbe = (p: Element) => {
+      const encre = valeur(p, '--tcw-famille') ?? ''
+      return /^color-mix\(in srgb, var\(--rig-verbe-([a-z]+)\) \d+%, var\(--rig-texte\)\)$/.exec(encre)?.[1] ?? encre
+    }
+    expect(puces.map(verbe)).toEqual(['var(--tcw-vi)', 'ouvrir', 'modifier', 'facturer', 'trouver', 'surveiller'])
+
+    // La pastille et son nombre la lisent : aucune regle du menu ne peint plus dans le violet de la vue en dehors de « Toutes ».
+    expect(regles.filter((r) => r.declarations.includes('var(--tcw-vi)')).map((r) => r.selecteur)).toEqual(['.rig-tcw__etiquettes .rig-lm-vue'])
+    const pastille = (i: number) => puces[i]!.querySelector(':scope > .rig-lm-vue__icone')!
+    expect(valeur(pastille(1), 'color')).toBe('var(--tcw-famille)')
+    // Le fond et l'anneau de la pastille prennent la teinte VIVE du meme verbe, comme le fond des pastilles du dock.
+    expect(puces.slice(1).map((p) => valeur(p, '--tcw-famille-vive')))
+      .toEqual(['ouvrir', 'modifier', 'facturer', 'trouver', 'surveiller'].map((v) => `var(--rig-verbe-${v})`))
+    expect(valeur(pastille(1), 'background')).toMatch(/color-mix\(in srgb, var\(--tcw-famille-vive\) \d+%, var\(--rig-surface\)\)/)
+    // « Toutes » n'est aucune famille : au repos, icone a la couleur du texte dans la couronne des cinq teintes (son violet se confondait
+    // avec l'or de l'endettement en theme sombre, capture du 18/12/2026).
+    expect(puces[0]!.getAttribute('aria-pressed')).toBe('false')
+    expect(valeur(pastille(0), 'color')).toBe('var(--rig-texte)')
+    const couronne = valeur(pastille(0), 'background') ?? ''
+    expect(['ouvrir', 'modifier', 'facturer', 'trouver', 'surveiller'].filter((v) => couronne.includes(`var(--rig-verbe-${v})`))).toHaveLength(5)
+    // La famille choisie se remplit de SA teinte, l'icone a la couleur de la surface, comme la pastille visee du dock ; son nombre aussi.
+    expect(puces[4]!.getAttribute('aria-pressed')).toBe('true')
+    expect(valeur(pastille(4), 'background')).toBe('var(--tcw-famille-plein)')
+    expect(valeur(puces[4]!, '--tcw-famille-plein')).toMatch(/var\(--tcw-famille\)/)
+    expect(valeur(puces[0]!, '--tcw-famille-plein')).toBe('linear-gradient(150deg, var(--tcw-vi), var(--tcw-ro))')
+    expect(valeur(puces[4]!.querySelector('.rig-lm-vue__compte')!, 'background')).toBe('var(--tcw-famille)')
+  })
+
   it('un nombre de pastille qui change ROULE (6 -> 5, 0 -> 1) ; celle qui gagne une commande luit, le temps du roulement', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
@@ -648,8 +696,9 @@ describe('EcranCommandesWeb', () => {
   })
 
   it('fenetre etroite : la scene defile entre le bandeau et les familles, aucune regle ne vise l\'ecran qui porte le container', async () => {
-    // Une regle @container ne s'applique jamais a l'element qui porte ce container (Chrome 159, mesure du 18/12/2026 : overflow-y
-    // reste hidden). « .rig-tcw { overflow-y: auto } » y etait sans effet : a moins de 640 px, l'ecran restait coupe en bas et le menu
+    // Le bloc @container tcw interroge un container ANCETRE nomme tcw : .rig-tcw porte ce container et n'a aucun ancetre de ce nom, la
+    // regle ne le vise donc pas (Chrome 159, mesure du 18/12/2026 : overflow-y reste hidden). « .rig-tcw { overflow-y: auto } » y etait
+    // sans effet : a moins de 640 px, l'ecran restait coupe en bas et le menu
     // des familles hors d'atteinte. Chaque regle du bloc est jouee sur le vrai DOM de l'ecran, commande ouverte.
     const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
     const debut = feuille.indexOf('@container tcw (max-width: 640px) {')

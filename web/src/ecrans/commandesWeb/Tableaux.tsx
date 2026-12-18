@@ -132,8 +132,30 @@ const IconeFamille: Readonly<Record<string, NomIcone>> = {
   NonOpposition: 'feuille-signee',
 }
 
+/** Le verbe du menu dont chaque famille prend la teinte (rig-accueil.css, .rig-tcw__famille--<verbe>), comme chaque pastille du dock de
+ *  l'accueil prend celle de son domaine : le verbe de son groupe (.rig-tcw__rang-N, TraitementCommandes.RangGroupe : or pour
+ *  l'endettement, bleu pour la non-faillite, brique pour la non-opposition), une nuance voisine par famille d'endettement. Une famille
+ *  nouvelle garde le violet de la vue. */
+const TeinteFamille: Readonly<Record<string, 'ouvrir' | 'modifier' | 'facturer' | 'trouver' | 'surveiller'>> = {
+  EtatEndettement: 'ouvrir',
+  EtatEndettementNonInscrit: 'modifier',
+  EtatEndettementRequisition: 'facturer',
+  Faillite: 'trouver',
+  NonOpposition: 'surveiller',
+}
+
+/** La classe de teinte de l'icone : « Toutes » (la famille vide) n'est aucune famille, sa pastille porte leurs cinq teintes en couronne
+ *  (.rig-tcw__toutes) ; sans ce cas, la teinte de la vue (celle de son accent) se confondait avec l'or de l'endettement dans les themes
+ *  a accent dore. */
+function classeTeinte(famille: string): string {
+  if (famille === '') return ' rig-tcw__toutes'
+  const verbe = TeinteFamille[famille]
+  return verbe ? ` rig-tcw__famille--${verbe}` : ''
+}
+
 /** Les etiquettes de famille, en bas de l'ecran (maquette 6), comme le dock de l'accueil (demande du 18/12/2026) : par famille, son
- *  icone dans une pastille ronde, son nombre en badge, son nom dessous ; un clic filtre le tableau (« Toutes » : la famille vide). */
+ *  icone dans une pastille ronde a sa teinte, son nombre en badge, son nom dessous ; un clic filtre le tableau (« Toutes » : la famille
+ *  vide). */
 export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
@@ -141,7 +163,7 @@ export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; g
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
                  vues={etiquettes.map((e) => ({
                    cle: e.famille, libelle: e.libelle, compte: e.nombre,
-                   icone: <IconeMenu dessin={IconeFamille[e.famille] ?? 'feuille'} classe="rig-tcw__famille-icone" />,
+                   icone: <IconeMenu dessin={IconeFamille[e.famille] ?? 'feuille'} classe={'rig-tcw__famille-icone' + classeTeinte(e.famille)} />,
                  }))} />
     </div>
   )
