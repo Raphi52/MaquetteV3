@@ -903,7 +903,9 @@ describe('EcranCommandesWeb', () => {
     const rapprochement: RapprochementCw = {
       debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
       rechSiren: '419999999', rechRaison: 'PERSONNE INCONNUE', tousDebiteurs: false, tousEtablissements: false,
-      message: null, resumeRapprochement: '', commandeSiren: '419 999 999', commandeRaison: 'PERSONNE INCONNUE',
+      // Le message que la recherche rend vraiment quand rien ne repond (Pont/EcranCommandesWebBase.cs, RechercherAsync).
+      message: 'Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.', resumeRapprochement: '',
+      commandeSiren: '419 999 999', commandeRaison: 'PERSONNE INCONNUE',
       commandeGestion: '—', rechercheOuverte: false, entites: [], face: null, propositions: [], texteDossier: '',
       pourquoi: 'L\'automate n\'a pas validé : le SIREN 419 999 999 n\'est dans aucun dossier ni non-inscrit du greffe.', rienNeCorrespond: true,
     }
@@ -913,6 +915,11 @@ describe('EcranCommandesWeb', () => {
     const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, pied } })
     const { container } = render(<EcranCommandesWeb />)
     const encart = await screen.findByRole('region', { name: 'Que faire ?' })
+    // L'encart dit deja que la personne n'est pas au greffe et ou creer le non-inscrit : la ligne bleue de la recherche se tait (doublon,
+    // conv-2765) ; une phrase discrete dit ce que fait « Suivant ».
+    expect(container.querySelector('.rig-tcw__ligne-statut--info')).toBeNull()
+    expect(container.textContent).not.toContain('Aucun dossier RCS ni non-inscrit ne correspond')
+    expect(within(encart).getByText('Suivant passe à la commande d\'après sans rien décider.').className).toBe('rig-tcw__discret')
     expect(within(encart).getAllByRole('button').map((b) => b.textContent))
       .toEqual(['Chercher autrement', 'Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau', 'Rejeter…', 'Mettre en attente…'])
     fireEvent.click(within(encart).getByText('Chercher autrement'))
@@ -936,6 +943,9 @@ describe('EcranCommandesWeb', () => {
     await screen.findByText('Débiteur — rapprochement')
     expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull()
     expect(trouve.querySelector('.rig-tcw__blocage')!.textContent).toBe(consigne)
+    // Sans encart, la ligne bleue de la recherche reste (une recherche lancee a la main qui ne trouve rien, un dossier deja retenu).
+    expect(trouve.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe(rapprochement.message)
+    expect(screen.queryByText('Suivant passe à la commande d\'après sans rien décider.')).toBeNull()
   })
 
   it('un message se ferme par sa croix ; sa severite donne sa classe', async () => {

@@ -330,6 +330,7 @@ function QueFaire({ r, attenteRefusee, geste }: { r: RapprochementCw; attenteRef
         <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter" onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
         <button className="rig-bouton rig-tcw__bouton" disabled={attenteRefusee} onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
       </div>
+      <span className="rig-tcw__discret">Suivant passe à la commande d'après sans rien décider.</span>
       {copie !== null && (
         <span role="status" className="rig-tcw__discret">{copie
           ? `Copié : ${valeurs.join(' puis ')}, un par ligne. Collez-les dans la création du non-inscrit de RIG V2.`
@@ -346,6 +347,9 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
   // La recherche par criteres (SIREN, elements du nom, tous les debiteurs) se replie derriere ce lien : le champ du dossier cherche deja.
   const lienRecherche = !resume
   const lienDossier = r.aRetenue && !r.traitee
+  // L'encart « Que faire ? » dit deja que rien ne correspond et ou creer le non-inscrit : la ligne de la recherche, qui le redit, se tait
+  // tant qu'il est la (doublon, conv-2765). Le message reste dans le resultat (tests/CommandesWebCheck le lit) et s'affiche sans encart.
+  const queFaire = r.rienNeCorrespond === true && !r.traitee
   return (
     <section className="rig-tcw__zone">
       <div className="rig-tcw__zone-tete">
@@ -401,10 +405,10 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
             )}
           </div>}
           {r.pourquoi !== null && !dite && <p className="rig-tcw__face-pourquoi">{r.pourquoi}</p>}
-          {r.rienNeCorrespond === true && !r.traitee && (
+          {queFaire && (
             <QueFaire key={`${r.commandeSiren}|${r.commandeRaison}`} r={r} attenteRefusee={attenteRefusee} geste={geste} />
           )}
-          {r.message !== null && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
+          {r.message !== null && !queFaire && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
             <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info">{r.message}</div>
           )}
           <FaceAFace r={r} geste={geste} />
