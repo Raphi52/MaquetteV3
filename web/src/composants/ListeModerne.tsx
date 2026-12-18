@@ -57,7 +57,8 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { normaliser } from '../format'
-import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type Jeton, type Offert } from './BarreListe'
+import { appeler } from '../pont'
+import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type IssueExport, type Jeton, type Offert } from './BarreListe'
 import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
 import { champsDuPanneau, criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
 
@@ -303,16 +304,18 @@ export interface ProprietesEnteteListe {
   facettes?: readonly Facette[] | undefined
   /** A droite de la barre : « Un dossier | Par lot ». */
   mode?: ReactNode
+  /** « Exporter » dans la barre (TRA-026) : les colonnes et les lignes AFFICHEES, mises en classeur .xlsx ; absent, pas de bouton. */
+  exporter?: OptionsExportListe | undefined
 }
 
-const motsUtiles = (texte: string) => normaliser(texte).split(/[^a-z0-9]+/).filter((m) => m.length > 2)
+const motsUtiles =(texte: string) => normaliser(texte).split(/[^a-z0-9]+/).filter((m) => m.length > 2)
 
 /**
  * La tete de liste : la barre (BarreListe.tsx), puis la ligne de puces ou se posent les cartes chiffrees, les vues et les facettes.
  * Les criteres du panneau et les filtres poses par une puce y sont des jetons ; un meme critere tenu par les deux (la carte « En cours »
  * et la bascule « En cours uniquement ») n'en fait qu'un. Les filtres non poses s'offrent a la frappe, avec les choix du panneau.
  */
-export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, facettes = [], mode }: ProprietesEnteteListe) {
+export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, facettes = [], mode, exporter }: ProprietesEnteteListe) {
   const panneau = useContext(ContexteCriteres)
   const liste = useContext(ContexteListe)
   const toutes = [...facettes, ...(liste ? [...liste.filtres.values()].flat() : [])]
@@ -341,7 +344,8 @@ export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, face
   return (
     <>
       <BarreListe titre={titre} titreMontre={titreMontre} synthese={synthese} detail={detail} filtre={filtre} jetons={jetons} offerts={offerts}
-                  montrerTout={panneau?.replie ? panneau.basculer : undefined}>
+                  montrerTout={panneau?.replie ? panneau.basculer : undefined}
+                  exporter={exporter && (() => exporterClasseur(exporter.titre ?? titre, exporter.entetes, exporter.lignes()))}>
         {panneau && (
           <button type="button" className={`rig-lm-outil rig-lm-criteres${panneau.replie ? '' : ' rig-lm-criteres--ouvert'}`}
                   aria-expanded={!panneau.replie} title={`${panneau.replie ? 'Afficher' : 'Replier'} ${panneau.formulaire ? 'la saisie' : 'les filtres'}`}
@@ -647,6 +651,34 @@ export function texteCsv(entetes: readonly string[], lignes: ReadonlyArray<reado
 /** Telecharge la liste en CSV (BOM UTF-8 : Excel lit les accents). */
 export function exporterCsv(nomFichier: string, entetes: readonly string[], lignes: ReadonlyArray<readonly string[]>): void {
   telechargerTexte(nomFichier, '﻿' + texteCsv(entetes, lignes), 'text/csv;charset=utf-8')
+}
+
+/** La liste qu'« Exporter » met en classeur (la barre, EnteteListe) : ses entetes et ses lignes AFFICHEES, lues au clic. */
+export interface OptionsExportListe {
+  /** Le titre du classeur (A1) et le nom du fichier ; par defaut, celui de la liste. */
+  titre?: string | undefined
+  entetes: readonly string[]
+  lignes: () => ReadonlyArray<readonly (string | null | undefined)[]>
+}
+
+/** Ce que rend Liste.ExporterClasseur (Pont/ExportListe.cs) : le fichier et ses octets en base64, ou le motif d'un refus. */
+interface ClasseurListe { fichier: string | null; contenu: string | null; motif: string | null }
+
+/** Le type d'un classeur .xlsx (ECMA-376 Part 1, SpreadsheetML). */
+const TypeClasseur = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/**
+ * TRA-026 : la liste en VRAI classeur .xlsx, enregistre sur le poste (lot 11 du plan « Reconstruction de RIG — phase 3 », 18/12/2026).
+ * Le serveur du greffe l'ecrit (Serveur/Socle/Exports/ModuleExports.cs : le classeur de l'Export Excel, chaque cellule retypee -- nombre,
+ * montant, date) ; sans serveur ni greffe, ou sur un refus (liste vide : « Il n'y a aucune donnée à exporter. »), rien n'est enregistre et
+ * le motif est rendu, que la barre affiche.
+ */
+export async function exporterClasseur(titre: string, entetes: readonly string[],
+                                       lignes: ReadonlyArray<readonly (string | null | undefined)[]>): Promise<IssueExport> {
+  const r = await appeler<ClasseurListe>('Liste.ExporterClasseur', titre, entetes, lignes.map((l) => l.map((c) => c ?? null)))
+  if (!r.fichier || !r.contenu) return { ok: false, message: r.motif ?? "Le classeur n'a pas été produit." }
+  telechargerTexte(r.fichier, Uint8Array.from(atob(r.contenu), (c) => c.charCodeAt(0)), TypeClasseur)
+  return { ok: true, message: `« ${r.fichier} » enregistré : ${lignes.length} ligne${lignes.length > 1 ? 's' : ''}.` }
 }
 
 /** Le texte tabule (TSV) d'une liste, collable tel quel dans Excel : cellules separees par \t, lignes par \r\n. */

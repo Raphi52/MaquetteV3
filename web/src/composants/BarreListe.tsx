@@ -7,8 +7,11 @@
 //
 // Elle ne sait rien des ecrans : EnteteListe (ListeModerne.tsx) lui donne les jetons poses et les criteres offerts, qu'elle prend aux
 // cartes chiffrees, aux vues, au panneau de filtres et aux lignes. Styles : wwwroot/rig-listes.css, classes rig-lm-tete et suivantes.
+//
+// « Exporter » (TRA-026, lot 11 du plan « Reconstruction de RIG — phase 3 », 18/12/2026) : la liste que l'agent voit, en classeur .xlsx
+// enregistre sur le poste (exporterClasseur, ListeModerne.tsx). Le bouton dit ce qu'il a fait, ou pourquoi rien n'est exporte.
 
-import { useContext, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { normaliser } from '../format'
 import { EcranVisible } from '../plan/visibilite'
 
@@ -57,6 +60,41 @@ const SUITE_DE_NUMERO = /^\s*[a-z]{1,2}\s?\d/i
 /** Trois traits de plus en plus courts : filtrer. */
 export const Filtrer = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M7.5 12h9M10.5 17.5h3" /></svg>
 const Croix = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
+/** Une fleche vers un plateau : celle de l'export de la barre de selection (ListeModerne.tsx), dessinee a l'identique. */
+const VersLePoste = (
+  <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" />
+  </svg>
+)
+
+/** Ce que l'export a fait : le classeur enregistre, ou pourquoi rien ne l'est. */
+export interface IssueExport { ok: boolean; message: string }
+
+/** « Exporter » : le bouton, et ce qu'il a dit au dernier clic. Un second clic pendant l'export n'en lance pas un autre. */
+function BoutonExporter({ exporter }: { exporter: () => Promise<IssueExport> }) {
+  const [enCours, poserEnCours] = useState(false)
+  const [issue, poserIssue] = useState<IssueExport | null>(null)
+  async function lancer() {
+    poserEnCours(true)
+    poserIssue(null)
+    try {
+      poserIssue(await exporter())
+    } catch (e) {
+      poserIssue({ ok: false, message: `La liste n'a pas été exportée : ${e instanceof Error ? e.message : String(e)}` })
+    } finally {
+      poserEnCours(false)
+    }
+  }
+  return (
+    <>
+      <button type="button" className="rig-lm-outil" disabled={enCours} onClick={() => { void lancer() }}
+              title="Exporter la liste dans un classeur (.xlsx), telle qu'elle est affichée">
+        {VersLePoste}{enCours ? 'Export…' : 'Exporter'}
+      </button>
+      {issue && <span className="rig-lm-synthese" role="status" data-ok={issue.ok} title={issue.message}>{issue.message}</span>}
+    </>
+  )
+}
 
 /**
  * Ctrl K pose le curseur dans le champ : ecoute a la CAPTURE avec preventDefault, comme Commandes web, pour passer avant la palette de
@@ -65,7 +103,7 @@ const Croix = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 
  * du champ et cet effet n'etait pas prise (rouge intermittent d'EcranSupervision.test.tsx sous charge, reproduit par le test « des que le
  * champ est affiche »).
  */
-export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons: recus = [], offerts = [], montrerTout, dessous, children }: {
+export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons: recus = [], offerts = [], montrerTout, dessous, exporter, children }: {
   titre: string
   /** Montre a cote du champ ; sinon, avec un champ, il n'est que lu par un lecteur d'ecran. */
   titreMontre?: boolean | undefined
@@ -78,6 +116,8 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   montrerTout?: (() => void) | undefined
   /** Sous le champ, dans la barre : les filtres d'un ecran qui n'a pas de panneau (Commandes web). */
   dessous?: ReactNode
+  /** « Exporter » : la liste affichee en classeur (exporterClasseur, ListeModerne.tsx) ; absent, pas de bouton. */
+  exporter?: (() => Promise<IssueExport>) | undefined
   /** A droite du compte : le bouton « Filtres », le choix « Un dossier | Par lot ». */
   children?: ReactNode
 }) {
@@ -203,6 +243,7 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
         {synthese !== undefined && <div className="rig-lm-synthese" title={detail}>{synthese}</div>}
       </div>
       {children}
+      {exporter && <BoutonExporter exporter={exporter} />}
       {dessous && <div className="rig-lm-tete__dessous">{dessous}</div>}
     </div>
   )
