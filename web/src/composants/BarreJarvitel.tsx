@@ -15,15 +15,20 @@
 // boutons deplace la fenetre, comme sur la barre des onglets (BarreRig.tsx).
 // Juste avant « Carnet », « Conversations » (demande du 16/12/2026, conv-2655) deplie, au meme endroit que l'echange,
 // la liste de tous les echanges passes avec Jarvitel (HistoriqueJarvitel.tsx) : un clic en rouvre un, que la barre continue.
+// LES CONFIRMATIONS (plan « Jarvitel agit dans RIG », lot 3, 18/12/2026) : quand Jarvitel veut ecrire dans RIG, la porte
+// de l'application (Pont/PorteJarvitel.cs) le dit a la page (evenement « jarvitel-demandes ») ; la barre s'ouvre si elle
+// est repliee et l'echange montre la carte Confirmer / Refuser (ConfirmationJarvitel.tsx). La barre garde chaque demande
+// et sa decision : la carte reste dans l'echange comme trace, et une demande qui attend encore revient dans le suivant.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { arreter, type GesteIle } from '../accueil/types'
-import { appeler } from '../pont'
+import { appeler, ecouter } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
 import type { GestePlan } from '../plan/types'
 import { BoutonsFenetre } from './BoutonsFenetre'
 import { ChatJarvitel, type DemandeJarvitel, type RepriseJarvitel } from './ChatJarvitel'
+import type { ConfirmationJarvitel, DecisionJarvitel, DemandeEcriture } from './ConfirmationJarvitel'
 import { HistoriqueJarvitel, type EchangeJarvitel } from './HistoriqueJarvitel'
 import { PHRASE_AU_PLUS, type EcranOuvert } from './SignalementDefaut'
 
@@ -46,6 +51,19 @@ interface Echange {
   reprise?: RepriseJarvitel
 }
 
+/**
+ * Les demandes d'ecriture apres une lecture de la porte : chaque nouvelle entre, en attente. Une liste COMPLETE (l'evenement
+ * de la porte) dit aussi qu'une demande absente n'attend plus : sans decision d'ici, elle est passee (delai, fermeture).
+ */
+function fusionnerDemandes(courantes: ConfirmationJarvitel[], enAttente: DemandeEcriture[], complete: boolean): ConfirmationJarvitel[] {
+  const attendent = new Set(enAttente.map(d => d.id))
+  const connues = new Set(courantes.map(c => c.demande.id))
+  const suivies = courantes.map(c => complete && c.decision.etat === 'attente' && !attendent.has(c.demande.id)
+    ? { ...c, decision: { etat: 'expire' } as const } : c)
+  const neuves = enAttente.filter(d => !connues.has(d.id)).map(demande => ({ demande, decision: { etat: 'attente' } as const }))
+  return neuves.length || suivies.some((c, i) => c !== courantes[i]) ? [...suivies, ...neuves] : courantes
+}
+
 /** Capture l'ecran avant que l'echange ne le couvre ; sans capture, le message part quand meme. */
 async function capturer(): Promise<string | null> {
   try { return await appeler<string | null>('ChatJarvitel.Capturer') }
@@ -58,8 +76,12 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
   const [historique, setHistorique] = useState(false)
   const [carnet, setCarnet] = useState(false)
+  const [confirmations, setConfirmations] = useState<ConfirmationJarvitel[]>([])
+  /** Monte a chaque demande d'ecriture neuve : la barre s'ouvre pour la montrer. */
+  const [appel, setAppel] = useState(0)
   const numero = useRef(0)
   const ouverture = useRef(false)
+  const demandesVues = useRef(new Set<string>())
 
   // Le carnet et les conversations n'existent que sur un poste d'Amitel : la ou Autowin est installe.
   useEffect(() => {
@@ -67,6 +89,37 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
     appeler<boolean>('CarnetJarvitel.Disponible').then(oui => { if (vivant) setCarnet(oui === true) }, () => {})
     return () => { vivant = false }
   }, [])
+
+  // Les demandes d'ecriture de Jarvitel : celles qui attendent deja, puis chaque changement que la porte annonce.
+  useEffect(() => {
+    let vivant = true
+    const recevoir = (valeur: unknown, complete: boolean) => {
+      if (!vivant || !Array.isArray(valeur)) return
+      const liste = valeur as DemandeEcriture[]
+      const neuves = liste.filter(d => !demandesVues.current.has(d.id))
+      neuves.forEach(d => demandesVues.current.add(d.id))
+      setConfirmations(c => fusionnerDemandes(c, liste, complete))
+      if (neuves.length) setAppel(n => n + 1)
+    }
+    let cesser = () => {}
+    try { cesser = ecouter('jarvitel-demandes', v => recevoir(v, true)) }
+    catch { /* page hors d'une fenetre RIG : aucune porte a ecouter */ }
+    appeler<DemandeEcriture[]>('PorteJarvitel.EnAttente').then(l => recevoir(l, false), () => {})
+    return () => { vivant = false; cesser() }
+  }, [])
+
+  // Une demande neuve ouvre l'echange s'il est replie (la liste des conversations laisse la place).
+  useEffect(() => {
+    if (appel === 0) return
+    setHistorique(false)
+    if (!echange) setEchange({ ecran, capture: null, numero: ++numero.current })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appel])
+
+  const decidee = useCallback((id: string, decision: DecisionJarvitel) => {
+    setConfirmations(liste => liste.map(c => c.demande.id === id ? { ...c, decision } : c))
+  }, [])
+
   const ouvrir = async (premier: string) => {
     if (ouverture.current) return
     ouverture.current = true
@@ -129,7 +182,7 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
         {echange && (
           <section className="rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
             <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande}
-                          reprise={echange.reprise} fermer={fermer} />
+                          reprise={echange.reprise} confirmations={confirmations} decidee={decidee} fermer={fermer} />
           </section>
         )}
         {historique && !echange && (

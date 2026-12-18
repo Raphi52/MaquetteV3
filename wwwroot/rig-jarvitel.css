@@ -344,6 +344,65 @@ html:has([data-rig-theme="paravent"]):has(.rig-jarvitel) {
   border-radius: 50%;
 }
 
+/* La carte Confirmer / Refuser (ConfirmationJarvitel.tsx, plan « Jarvitel agit dans RIG », lot 3) : une reponse de
+   Jarvitel dans l'echange, bordee d'or comme le panneau. Les lignes defilent dans la carte (une commande par ligne,
+   parfois 150) ; les boutons restent visibles dessous. Decidee, elle reste comme trace, attenuee. */
+.rig-chat__msg--confirmation { max-width: 100%; white-space: normal; }
+.rig-confirmation {
+  display: grid; gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1; min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--rig-or) 32%, var(--rig-bord));
+  border-radius: 12px;
+  background: var(--rig-surface);
+}
+.rig-confirmation--attente {
+  border-color: color-mix(in srgb, var(--rig-or) 62%, var(--rig-bord));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 14%, transparent);
+}
+.rig-confirmation__resume { margin: 0; font-weight: 600; white-space: pre-wrap; }
+.rig-confirmation__lignes {
+  margin: 0; padding: 0 0 0 18px;
+  max-height: 168px; overflow-y: auto; overscroll-behavior: contain;
+  font-size: var(--rig-fs-dense); line-height: 1.45;
+}
+.rig-confirmation__lignes li + li { margin-top: 3px; }
+.rig-confirmation__lignes--avoir { color: var(--rig-texte-2); }
+.rig-confirmation__groupe { margin: 2px 0 0; font-weight: 600; color: var(--rig-or-texte); }
+.rig-confirmation__boutons {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-top: 4px;
+}
+.rig-confirmation__confirmer,
+.rig-confirmation__refuser {
+  padding: 6px 16px;
+  border: 1px solid var(--rig-bord);
+  border-radius: 24px;
+  background: var(--rig-surface);
+  color: var(--rig-texte-2);
+  font: 500 var(--rig-fs-corps) / 1.35 var(--rig-font);
+  cursor: pointer;
+}
+.rig-confirmation__confirmer { border-color: var(--rig-accent); background: var(--rig-accent); color: var(--rig-surface); }
+.rig-confirmation__confirmer:hover { background: color-mix(in srgb, var(--rig-accent) 86%, var(--rig-texte)); }
+.rig-confirmation__refuser:hover {
+  color: var(--rig-erreur);
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 8%, var(--rig-surface));
+}
+.rig-confirmation__confirmer:focus-visible,
+.rig-confirmation__refuser:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
+.rig-confirmation__confirmer:disabled,
+.rig-confirmation__refuser:disabled { opacity: .55; cursor: default; }
+.rig-confirmation__echeance { font-size: var(--rig-fs-dense); color: var(--rig-texte-3); }
+.rig-confirmation__panne { margin: 0; font-size: var(--rig-fs-dense); color: var(--rig-erreur); }
+.rig-confirmation__issue { margin: 2px 0 0; font-weight: 600; color: var(--rig-texte-2); }
+.rig-confirmation--confirme .rig-confirmation__issue { color: var(--rig-accent); }
+.rig-confirmation--confirme,
+.rig-confirmation--refuse,
+.rig-confirmation--expire { background: transparent; }
+
 /* La liste des conversations (HistoriqueJarvitel.tsx) : meme colonne que l'echange,
    une ligne par echange, la phrase de l'agent puis l'ecran, la date et le nombre de messages. */
 .rig-conversations {

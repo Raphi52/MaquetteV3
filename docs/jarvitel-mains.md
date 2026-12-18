@@ -166,6 +166,22 @@ private static async Task<object?> ValiderCommande(PlanEcriture plan) { /* écri
 - `appeler('PorteJarvitel.Decider', id, true | false)` : vrai si la demande attendait encore. Le résultat de
   l'exécution part à Autowin ; la liste qui suit ne contient plus la demande.
 
+La carte (lot 3) : `web/src/composants/ConfirmationJarvitel.tsx`, dans l'échange de la barre (`ChatJarvitel.tsx`),
+tenue par `BarreJarvitel.tsx`. Une demande neuve ouvre la barre si elle est repliée. La carte montre `resume`, puis les
+lignes ; les lignes qui commencent par `À voir ` sont rangées à part, sous « À voir : N » (rien n'y est écrit). Après
+la décision, la carte reste dans l'échange : « Confirmé à 10:42 », « Refusé : rien n'a été écrit. », ou « Sans
+réponse à temps » quand la porte la retire sans décision (délai, fermeture). Une demande encore en attente revient
+dans l'échange suivant. Vitest : `ConfirmationJarvitel.test.tsx`, `BarreJarvitel.test.tsx`.
+
+## Le chat : une tâche
+
+`Pont/ChatJarvitel.cs` (lot 3). Autowin classe chaque message en question, bug, envie ou **tache**
+(`JARVITEL_NATURE`). Pour une tâche, le message lui donne une seule commande, `node "<dépôt>\Outils\Jarvitel\rig.mjs"
+--app <pid de l'application>` : `outils` d'abord, `lire` ce qu'il faut, chaque écriture par `agir` ; il n'édite aucun
+fichier et ne lance ni orchestrate ni plan. Le jeton n'est jamais dans le message. Sans porte ouverte ou sans
+`rig.mjs` dans le dépôt, la tâche est seulement expliquée à l'agent. Une tâche n'entre pas au carnet Jarvitel. La barre
+attend la réponse tant que le tour tourne (« Jarvitel travaille… »), sans délai maximal. Banc : `tests/ChatJarvitelCheck`.
+
 ## Essayer à la main
 
 ```

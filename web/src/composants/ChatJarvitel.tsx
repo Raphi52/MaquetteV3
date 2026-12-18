@@ -9,9 +9,14 @@
 // (demande du 14/12/2026, conv-2544). Un echange rouvert depuis « Conversations » (HistoriqueJarvitel.tsx) reprend
 // ses messages et son fil : la barre le continue la ou il s'etait arrete (conv-2655). L'agent ne connait pas Autowin :
 // la fenetre n'en ecrit jamais le nom, et montre le numero de SA conversation, pas celui du fil (conv-2674).
+// Jarvitel FAIT aussi le travail du greffe (plan « Jarvitel agit dans RIG », lot 3, 18/12/2026) : chaque ecriture qu'il
+// demande arrive ici comme une carte Confirmer / Refuser (ConfirmationJarvitel.tsx), a sa place dans l'echange, et y
+// reste comme trace. Une tache peut durer bien plus qu'un appel (170 s) : la page attend tant que le tour tourne, sans
+// message d'erreur, et dit « Jarvitel travaille… ».
 
 import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
+import { ConfirmationJarvitel, type ConfirmationJarvitel as Confirmation, type DecisionJarvitel } from './ConfirmationJarvitel'
 import type { EcranOuvert } from './SignalementDefaut'
 
 /** La reponse du pont (Pont/ChatJarvitel.cs, ReponseChat). */
@@ -45,16 +50,18 @@ export interface ProprietesChatJarvitel {
   demande: DemandeJarvitel | null
   /** L'echange passe a continuer, ou rien pour un echange neuf. */
   reprise?: RepriseJarvitel | undefined
+  /** Les demandes d'ecriture de Jarvitel (BarreJarvitel.tsx) : celles qui attendent a l'ouverture, puis chaque nouvelle. */
+  confirmations?: Confirmation[]
+  decidee?: (id: string, decision: DecisionJarvitel) => void
   fermer: () => void
 }
 
-interface Message {
-  de: 'agent' | 'jarvitel' | 'erreur'
-  texte: string
-}
+/** Un message de l'echange, ou la place d'une carte Confirmer / Refuser (son contenu vient des confirmations). */
+type Message =
+  | { de: 'agent' | 'jarvitel' | 'erreur', texte: string }
+  | { de: 'confirmation', id: string }
 
-/** Jarvitel peut travailler plus longtemps que l'attente d'un appel (170 s) : la page relance, au plus autant de fois. */
-const RELANCES_AU_PLUS = 3
+const AUCUNE: Confirmation[] = []
 
 export function MarqueJarvitel() {
   return (
@@ -92,9 +99,10 @@ function ReponseJarvitel({ de, texte }: { de: 'jarvitel' | 'erreur' | 'attente';
   )
 }
 
-export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: ProprietesChatJarvitel) {
+export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations = AUCUNE, decidee, fermer }: ProprietesChatJarvitel) {
   const [messages, setMessages] = useState<Message[]>(() => reprise?.messages ?? [])
   const [attente, setAttente] = useState(false)
+  const [travaille, setTravaille] = useState(false)
   const [numero, setNumero] = useState<number | null>(reprise?.numero ?? null)
   const filCourant = useRef<string | null>(reprise?.fil ?? null)
   const aEnvoyer = useRef<string[]>([])
@@ -102,6 +110,8 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: Propr
   const monte = useRef(true)
   const derniere = useRef(0)
   const liste = useRef<HTMLDivElement>(null)
+  /** Les cartes deja placees ; null avant la premiere lecture : seules les demandes qui ATTENDENT entrent alors. */
+  const placees = useRef<Set<string> | null>(null)
 
   useEffect(() => {
     monte.current = true
@@ -119,7 +129,10 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: Propr
     let r = await appeler<ReponseChat>('ChatJarvitel.Envoyer',
       { fil: filCourant.current, texte, ecran: ecran.nom, codeEcran: ecran.code, capture })
     suivre(r)
-    for (let i = 0; r.enCours && r.fil && i < RELANCES_AU_PLUS && monte.current; i++) {
+    // Une tache (des commandes a traiter, des confirmations a attendre) depasse l'attente d'un appel : la page reprend
+    // l'attente tant que le tour tourne. Seule une reponse, une erreur ou la fermeture de l'echange l'arrete.
+    while (r.enCours && r.fil && monte.current) {
+      setTravaille(true)
       r = await appeler<ReponseChat>('ChatJarvitel.Attendre', r.fil)
       suivre(r)
     }
@@ -139,7 +152,7 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: Propr
       }
     } finally {
       occupe.current = false
-      if (monte.current) setAttente(false)
+      if (monte.current) { setAttente(false); setTravaille(false) }
     }
   }
 
@@ -159,6 +172,14 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: Propr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demande])
 
+  // Chaque demande d'ecriture prend sa place dans l'echange a son arrivee, et la garde apres la decision.
+  useEffect(() => {
+    const deja = placees.current
+    const neuves = confirmations.filter(c => deja ? !deja.has(c.demande.id) : c.decision.etat === 'attente')
+    placees.current = new Set([...(deja ?? []), ...confirmations.map(c => c.demande.id)])
+    if (neuves.length) setMessages(l => [...l, ...neuves.map(c => ({ de: 'confirmation' as const, id: c.demande.id }))])
+  }, [confirmations])
+
   useEffect(() => {
     const l = liste.current
     if (l) l.scrollTop = l.scrollHeight
@@ -172,13 +193,24 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, fermer }: Propr
         <button type="button" className="rig-chat__fermer" onClick={fermer}>Fermer</button>
       </div>
       <div ref={liste} className="rig-chat__liste" role="log" aria-label="Échange avec Jarvitel">
-        {messages.map((m, i) => m.de === 'agent' ? (
-          <div className="rig-chat__msg--agent" key={i}>
-            <span>{m.texte}</span>
-            {capture && i === 0 && <CaptureJointe />}
-          </div>
-        ) : <ReponseJarvitel key={i} de={m.de} texte={m.texte} />)}
-        {attente && <ReponseJarvitel de="attente" texte="Jarvitel réfléchit… (une à deux minutes)" />}
+        {messages.map((m, i) => {
+          if (m.de === 'confirmation') {
+            const c = confirmations.find(x => x.demande.id === m.id)
+            return c && (
+              <div className="rig-chat__reponse rig-chat__msg--confirmation" key={'c-' + m.id}>
+                <MarqueJarvitel />
+                <ConfirmationJarvitel confirmation={c} decidee={decidee ?? (() => {})} />
+              </div>
+            )
+          }
+          return m.de === 'agent' ? (
+            <div className="rig-chat__msg--agent" key={i}>
+              <span>{m.texte}</span>
+              {capture && i === 0 && <CaptureJointe />}
+            </div>
+          ) : <ReponseJarvitel key={i} de={m.de} texte={m.texte} />
+        })}
+        {attente && <ReponseJarvitel de="attente" texte={travaille ? 'Jarvitel travaille…' : 'Jarvitel réfléchit… (une à deux minutes)'} />}
       </div>
     </>
   )

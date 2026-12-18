@@ -25,13 +25,23 @@ public sealed record DemandeChat(string? Fil, string Texte, string Ecran, string
 public sealed record ReponseChat(string? Fil, string? Texte, bool EnCours, string? Erreur, int? Numero = null);
 
 /// <summary>
+/// Ce qu'Autowin reconnait dans le message de l'agent (ligne JARVITEL_NATURE de <see cref="ChatJarvitel.Composer"/>).
+/// Seuls un bug et une envie entrent au carnet Jarvitel ; une question recoit sa reponse ; une TACHE est un travail de
+/// greffe que Jarvitel fait lui-meme dans l'application de l'agent, par ses mains (docs/jarvitel-mains.md).
+/// </summary>
+public enum NatureMessage { Question, Bug, Envie, Tache }
+
+/// <summary>
 /// LE CHATBOT JARVITEL (demande du 14/12/2026, conv-2487) : la barre Jarvitel (web/src/composants/BarreJarvitel.tsx)
 /// est un vrai chat. C'est AUTOWIN qui repond (choix de l'utilisateur : il lit le code de RIG et le Brain, une a deux minutes
 /// et environ 1 $ par message). Une question recoit sa reponse, sans rapport ni formulaire : une capture de l'ecran,
 /// prise au debut de l'echange, part avec le message. Un BUG ou une ENVIE n'est jamais corrige dans ce premier tour :
 /// Autowin le classe (lignes JARVITEL_), RIG l'inscrit au carnet Jarvitel, qui lance la correction d'un bug et fait
 /// attendre une envie l'accord d'Amitel ; le carnet montre ensuite ce qui a change, pourquoi, et sait l'annuler
-/// (Pont/CarnetJarvitel.cs, demande du 14/12/2026).
+/// (Pont/CarnetJarvitel.cs, demande du 14/12/2026). Une TACHE (« traite les commandes web du jour », plan « Jarvitel
+/// agit dans RIG », 18/12/2026) se fait dans le tour meme, par les mains de Jarvitel : Outils/Jarvitel/rig.mjs et la
+/// porte de cette application (Pont/PorteJarvitel.cs), chaque ecriture confirmee par l'agent sur une carte de la barre ;
+/// elle n'entre pas au carnet (docs/jarvitel-mains.md).
 ///
 /// Le chemin vers Autowin est sa PORTE LOCALE (Autowin src/main/app/point-entree-local.ts : create_conversation,
 /// chat_send, conversation_read), par son client officiel scripts/autowin-client.mjs. RIG ne reimplemente ni le
@@ -65,7 +75,7 @@ public static class ChatJarvitel
     private static readonly Regex Reponse = new(@"^[ \t]*\[RIG\][ \t]*\r?\n(?<texte>.*?)\r?\n[ \t]*\[/RIG\][ \t]*$",
                                                 RegexOptions.Singleline | RegexOptions.Multiline | RegexOptions.CultureInvariant);
 
-    private static readonly Regex LigneNature = new(@"^[ \t]*JARVITEL_NATURE[ \t]*:[ \t]*(question|bug|envie)\b",
+    private static readonly Regex LigneNature = new(@"^[ \t]*JARVITEL_NATURE[ \t]*:[ \t]*(question|bug|envie|t[aâ]che)\b",
                                                     RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex LignePourquoi = new(@"^[ \t]*JARVITEL_POURQUOI[ \t]*:[ \t]*(.+?)[ \t]*\r?$",
                                                       RegexOptions.Multiline | RegexOptions.CultureInvariant);
@@ -108,7 +118,8 @@ public static class ChatJarvitel
 
         var contexte = EcranSignalement.Preparer(demande.Ecran, demande.CodeEcran);
         var capture = CheminDeCapture(demande.Capture);
-        var message = Composer(texte, contexte, capture, Depot());
+        var depot = Depot();
+        var message = Composer(texte, contexte, capture, depot, AvecSesMains(depot));
         var arguments = demande.Fil is null
             ? new List<string> { "--nouveau", "--titre", Titre(demande.Ecran, texte), "--message", message }
             : new List<string> { "--fil", demande.Fil, "--message", message };
@@ -159,8 +170,8 @@ public static class ChatJarvitel
     private static void Consigner(ReponseChat reponse, string sortie)
     {
         if (reponse.EnCours || reponse.Texte is null || reponse.Fil is not { } fil) return;
-        if (Classer(sortie) is not { } classe || !Derniers.TryRemove(fil, out var message)) return;
-        try { CarnetJarvitel.Inscrire(message, classe.Nature, classe.Pourquoi); }
+        if (Classer(sortie) is not { } classe || AuCarnet(classe.Nature) is not { } nature || !Derniers.TryRemove(fil, out var message)) return;
+        try { CarnetJarvitel.Inscrire(message, nature, classe.Pourquoi); }
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException)
         { /* Carnet occupe ou illisible : l'echange continue, Autowin garde la trace dans son fil. */ }
     }
@@ -255,20 +266,32 @@ public static class ChatJarvitel
 
     /// <summary>
     /// Ce qu'Autowin a reconnu dans le message (lignes JARVITEL_NATURE et JARVITEL_POURQUOI de <see cref="Composer"/>) :
-    /// un bug ou une envie, et pourquoi. Null pour une question, ou quand Autowin n'a pas classe : rien n'entre au carnet.
+    /// une question, un bug, une envie ou une tache, et pourquoi. Null quand Autowin n'a pas classe. Seuls un bug et une
+    /// envie entrent ensuite au carnet (<see cref="AuCarnet"/>).
     /// </summary>
-    public static (NatureDemande Nature, string Pourquoi)? Classer(string sortie)
+    public static (NatureMessage Nature, string Pourquoi)? Classer(string sortie)
     {
         var texte = sortie ?? string.Empty;
         var nature = LigneNature.Matches(texte) is { Count: > 0 } n ? n[^1].Groups[1].Value.ToLowerInvariant() : null;
         var pourquoi = LignePourquoi.Matches(texte) is { Count: > 0 } p ? p[^1].Groups[1].Value.Trim() : string.Empty;
         return nature switch
         {
-            "bug" => (NatureDemande.Bug, pourquoi),
-            "envie" => (NatureDemande.Envie, pourquoi),
+            "question" => (NatureMessage.Question, pourquoi),
+            "bug" => (NatureMessage.Bug, pourquoi),
+            "envie" => (NatureMessage.Envie, pourquoi),
+            "tache" or "tâche" => (NatureMessage.Tache, pourquoi),
             _ => null,
         };
     }
+
+    /// <summary>La nature d'une demande du carnet Jarvitel : un bug ou une envie ; null pour une question ou une tache,
+    /// qui n'y entrent pas (une tache est faite dans le tour meme, avec l'accord de l'agent sur chaque ecriture).</summary>
+    public static NatureDemande? AuCarnet(NatureMessage nature) => nature switch
+    {
+        NatureMessage.Bug => NatureDemande.Bug,
+        NatureMessage.Envie => NatureDemande.Envie,
+        _ => null,
+    };
 
     /// <summary>
     /// La reponse pour l'agent : le texte entre les lignes [RIG] et [/RIG] (le dernier bloc). Le reste du tour
@@ -289,8 +312,11 @@ public static class ChatJarvitel
     /// <summary>
     /// Le message envoye a Autowin. Le cadre vient d'ici ; la phrase de l'agent y est une DONNEE, entre deux bornes
     /// qu'elle ne peut pas refermer (une borne recopiee par l'agent est retiree).
+    /// <paramref name="app"/> : le pid de CETTE application quand Jarvitel y a ses mains (<see cref="AvecSesMains"/>) ;
+    /// une tache s'y fait alors par Outils/Jarvitel/rig.mjs. Null : une tache est seulement expliquee a l'agent. Le
+    /// jeton de la porte n'est jamais dans le message : rig.mjs le lit lui-meme dans le fichier de porte de ce pid.
     /// </summary>
-    public static string Composer(string texte, ContexteSignalement contexte, string? capture, string? depot)
+    public static string Composer(string texte, ContexteSignalement contexte, string? capture, string? depot, int? app = null)
     {
         var phrase = texte.Replace(DebutMessage, string.Empty).Replace(FinMessage, string.Empty).Trim();
         var b = new StringBuilder();
@@ -313,13 +339,23 @@ public static class ChatJarvitel
         b.AppendLine("- une QUESTION (où trouver, quel écran remplace un ancien, comment faire) : réponds-lui directement ;");
         b.AppendLine("- un BUG : RIG ne fait pas ce qu'il doit (erreur, résultat faux, écran cassé). Dis-lui en une phrase que c'est pris en charge et que l'équipe Amitel suit la correction ;");
         b.AppendLine("- une ENVIE : un changement souhaité (apparence, police, nouvelle fonction, préférence). Dis-lui en une phrase que c'est transmis à l'équipe Amitel, qui décidera.");
-        b.Append("Dans ce tour, ne modifie AUCUN fichier et ne lance rien (ni orchestrate, ni plan de lots) : RIG inscrit un bug ou une envie au carnet Jarvitel, puis te dit quand corriger");
+        b.AppendLine("- une TÂCHE : un travail de greffe à faire dans RIG (traiter, valider, rejeter, chercher, ouvrir…).");
+        if (depot is not null && app is not null)
+        {
+            b.Append("  Fais-le toi-même dans l'application de l'agent, avec SEULEMENT cette commande : node \"").Append(CheminRig(depot))
+             .Append("\" --app ").Append(app.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).AppendLine(" <commande>.");
+            b.AppendLine("  Lis d'abord `outils` (le catalogue), puis `lire <outil> '<json>'` ce qu'il te faut ; demande chaque écriture par `agir <outil> '<json>'` : l'agent la confirme ou la refuse dans l'application, et la commande attend sa décision. Une écriture refusée ne se redemande pas.");
+            b.Append("  Mode d'emploi : ").Append(Path.Combine(depot, "docs", "jarvitel-mains.md")).AppendLine(".");
+            b.AppendLine("  Pour une tâche, n'édite AUCUN fichier, ne lance ni orchestrate ni plan de lots, et aucune autre commande que celle-ci.");
+        }
+        else b.AppendLine("  Tu ne peux pas agir dans l'application de cet agent : dis-lui en une phrase comment le faire à l'écran.");
+        b.Append("Pour une question, un bug ou une envie, ne modifie AUCUN fichier et ne lance rien (ni orchestrate, ni plan de lots) : RIG inscrit un bug ou une envie au carnet Jarvitel, puis te dit quand corriger");
         if (depot is not null) b.Append(". Range seulement ce fil dans ").Append(depot).Append(" (classer_conversation)");
         b.AppendLine(".");
         b.AppendLine("Ne pose une question à l'agent que si rien n'est faisable sans sa réponse.");
-        b.AppendLine("L'agent ne lit QUE le texte entre une ligne [RIG] et une ligne [/RIG] : français simple, trois phrases au plus, sans titre, tableau, code ni jargon technique.");
+        b.AppendLine("L'agent ne lit QUE le texte entre une ligne [RIG] et une ligne [/RIG] : français simple, trois phrases au plus, sans titre, tableau, code ni jargon technique. Pour une tâche, dis-y ce qui est fait et ce qui reste.");
         b.AppendLine("Termine ta réponse par ces deux lignes, pour le carnet de l'équipe Amitel :");
-        b.AppendLine("JARVITEL_NATURE: question, bug ou envie (un seul mot)");
+        b.AppendLine("JARVITEL_NATURE: question, bug, envie ou tache (un seul mot)");
         b.AppendLine("JARVITEL_POURQUOI: une phrase qui dit ce que l'agent demande et pourquoi c'est ce type");
         return b.ToString();
     }
@@ -343,6 +379,16 @@ public static class ChatJarvitel
         var chemin = Path.Combine(DossierCaptures, nom);
         return File.Exists(chemin) ? chemin : null;
     }
+
+    /// <summary>Le client des mains de Jarvitel dans un depot de RIG (docs/jarvitel-mains.md).</summary>
+    public static string CheminRig(string depot) => Path.Combine(depot, "Outils", "Jarvitel", "rig.mjs");
+
+    /// <summary>
+    /// Le pid de cette application quand Jarvitel peut y agir : sa porte est ouverte (Pont/PorteJarvitel.cs) et
+    /// rig.mjs est dans le depot qui la fait tourner. Null sinon (ecran de choix du greffe, poste sans le depot).
+    /// </summary>
+    public static int? AvecSesMains(string? depot)
+        => PorteJarvitel.Ouverte is not null && depot is not null && File.Exists(CheminRig(depot)) ? Environment.ProcessId : null;
 
     /// <summary>Le depot de RIG qui fait tourner cette application (le dossier de RigV3Desktop.csproj), ou null.</summary>
     public static string? Depot()

@@ -63,15 +63,43 @@ internal static class Programme
         Exiger(message.Contains(@"Range seulement ce fil dans D:\RigV3Desktop") && message.Contains("ne modifie AUCUN fichier") &&
                message.Contains("ne lance rien") && !message.Contains("lance la correction (orchestrate)"),
                "au premier tour, Autowin classe sans rien modifier : la correction passe par le carnet");
-        Exiger(message.Contains("JARVITEL_NATURE: question, bug ou envie") && message.Contains("JARVITEL_POURQUOI:"),
-               "Autowin dit au carnet si c'est une question, un bug ou une envie, et pourquoi");
+        Exiger(message.Contains("JARVITEL_NATURE: question, bug, envie ou tache") && message.Contains("JARVITEL_POURQUOI:"),
+               "Autowin dit au carnet si c'est une question, un bug, une envie ou une tâche, et pourquoi");
         Exiger(message.Contains("[RIG]") && message.Contains("[/RIG]"), "Autowin sait quel texte l'agent lira");
+
+        // 3 ter. Une TACHE (plan « Jarvitel agit dans RIG », lot 3) : faite par les mains de Jarvitel, rig.mjs sur CETTE
+        // application (son pid), jamais un fichier edite ni un travail lance ; sans mains, elle est seulement expliquee.
+        var tache = ChatJarvitel.Composer("traite les commandes web du jour", contexte, null, @"D:\RigV3Desktop", 4242);
+        Exiger(tache.Contains(@"node ""D:\RigV3Desktop\Outils\Jarvitel\rig.mjs"" --app 4242") && tache.Contains("SEULEMENT cette commande"),
+               "une tâche se fait par rig.mjs, sur l'application de l'agent (--app et son pid)");
+        Exiger(tache.Contains("Lis d'abord `outils`") && tache.Contains("`lire <outil>") && tache.Contains("`agir <outil>") &&
+               tache.Contains("l'agent la confirme ou la refuse") && tache.Contains(@"D:\RigV3Desktop\docs\jarvitel-mains.md"),
+               "le catalogue d'abord, les lectures, puis chaque écriture par « agir », que l'agent confirme");
+        Exiger(tache.Contains("Pour une tâche, n'édite AUCUN fichier, ne lance ni orchestrate ni plan de lots, et aucune autre commande"),
+               "une tâche n'édite aucun fichier et ne lance ni orchestrate ni plan");
+        Exiger(tache.Contains("Pour une tâche, dis-y ce qui est fait et ce qui reste") && tache.Contains("trois phrases au plus"),
+               "pour une tâche, l'agent lit ce qui est fait et ce qui reste, en trois phrases au plus");
+        Exiger(tache.Contains("ne modifie AUCUN fichier et ne lance rien (ni orchestrate, ni plan de lots)") &&
+               tache.Contains("- une QUESTION") && tache.Contains("- un BUG") && tache.Contains("- une ENVIE"),
+               "les questions, bugs et envies gardent leur règle : rien modifié, rien lancé");
+        foreach (var (sans, pourquoi) in new[] { (ChatJarvitel.Composer("traite les commandes web", contexte, null, @"D:\RigV3Desktop"), "porte fermée"),
+                                               (ChatJarvitel.Composer("traite les commandes web", contexte, null, null, 4242), "sans dépôt") })
+            Exiger(!sans.Contains("rig.mjs") && !sans.Contains("--app") && sans.Contains("Tu ne peux pas agir dans l'application de cet agent"),
+                   "sans mains (" + pourquoi + "), une tâche est seulement expliquée, aucune commande n'est donnée");
 
         // 3 bis. Ce qu'Autowin a reconnu : seuls un bug et une envie entrent au carnet ; ces lignes ne vont pas a l'agent.
         Exiger(ChatJarvitel.Classer("[RIG]\nPris en charge.\n[/RIG]\nJARVITEL_NATURE: Bug\nJARVITEL_POURQUOI: l'export plante.\r\n")
-               == (NatureDemande.Bug, "l'export plante."), "un bug et son pourquoi sont lus");
-        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: envie") == (NatureDemande.Envie, ""), "une envie sans pourquoi entre quand même");
-        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: question\nJARVITEL_POURQUOI: il demande un écran.") is null, "une question n'entre pas au carnet");
+               == (NatureMessage.Bug, "l'export plante."), "un bug et son pourquoi sont lus");
+        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: envie") == (NatureMessage.Envie, ""), "une envie sans pourquoi entre quand même");
+        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: question\nJARVITEL_POURQUOI: il demande un écran.") == (NatureMessage.Question, "il demande un écran.") &&
+               ChatJarvitel.AuCarnet(NatureMessage.Question) is null, "une question n'entre pas au carnet");
+        Exiger(ChatJarvitel.Classer("[RIG]\n8 validées, 2 à voir.\n[/RIG]\nJARVITEL_NATURE: tache\nJARVITEL_POURQUOI: il demande de traiter les commandes web.")
+               == (NatureMessage.Tache, "il demande de traiter les commandes web.") && ChatJarvitel.Classer("JARVITEL_NATURE: Tâche")?.Nature == NatureMessage.Tache &&
+               ChatJarvitel.AuCarnet(NatureMessage.Tache) is null, "une tâche est reconnue (avec ou sans accent) et n'entre pas au carnet");
+        Exiger(ChatJarvitel.Classer("JARVITEL_NATURE: bug\nJARVITEL_NATURE: tache")?.Nature == NatureMessage.Tache,
+               "la dernière nature dite l'emporte, tâche comprise");
+        Exiger(ChatJarvitel.AuCarnet(NatureMessage.Bug) == NatureDemande.Bug && ChatJarvitel.AuCarnet(NatureMessage.Envie) == NatureDemande.Envie,
+               "un bug et une envie entrent au carnet");
         Exiger(ChatJarvitel.Classer("Réponse sans classement.") is null, "sans classement, rien n'entre au carnet");
         Exiger(ChatJarvitel.Extraire("Bonjour.\nJARVITEL_NATURE: envie\nJARVITEL_POURQUOI: x") == "Bonjour.",
                "sans bloc [RIG], les lignes JARVITEL_ ne sont pas montrées à l'agent");
@@ -115,6 +143,7 @@ internal static class Programme
             Exiger(texteEnvoye.Contains(Environment.NewLine + "C'est quoi le XAFF ?" + Environment.NewLine) && texteEnvoye.Contains(Path.Combine(ChatJarvitel.DossierCaptures, nom)),
                    "la phrase et la capture partent dans le message");
             Exiger(!args.Contains("--image"), "un Autowin d'avant le 16/12/2026, qui refuserait --image, reçoit quand même le message");
+            Exiger(!texteEnvoye.Contains("rig.mjs") && !texteEnvoye.Contains("--app"), "porte de Jarvitel fermée : le message ne donne aucune commande");
             Exiger(args.Skip(Array.IndexOf(args, "--attendre")).SequenceEqual(["--attendre", "--delai", "170"]), "le client attend la réponse 170 s");
 
             var suite = await ChatJarvitel.Envoyer(new DemandeChat("conv-77", "Et le MJUD ?", "Accueil", null, null));
@@ -141,6 +170,26 @@ internal static class Programme
             await ChatJarvitel.Envoyer(new DemandeChat("conv-77", "Et là ?", "Accueil", null, nom));
             args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
             Exiger(!args.Contains("--image"), "le message suivant ne répète pas la même capture, déjà dans le fil");
+
+            // Les mains ouvertes (Pont/PorteJarvitel.cs, une vraie porte) : le message donne rig.mjs et le pid de CETTE
+            // application ; le jeton, lui, reste dans le fichier de porte, que rig.mjs lit.
+            var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel { Dossier = Path.Combine(banc, "portes"), Agent = "banc" });
+            try
+            {
+                string jeton;
+                using (var fichier = System.Text.Json.JsonDocument.Parse(File.ReadAllText(porte.Fichier)))
+                    jeton = fichier.RootElement.GetProperty("jeton").GetString()!;
+                await ChatJarvitel.Envoyer(new DemandeChat(null, "traite les commandes web du jour", "Commandes web", null, null));
+                args = System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(notes))!;
+                var avecMains = args[Array.IndexOf(args, "--message") + 1];
+                var depot = ChatJarvitel.Depot();
+                Exiger(depot is not null && avecMains.Contains($"node \"{ChatJarvitel.CheminRig(depot)}\" --app {Environment.ProcessId} <commande>"),
+                       "porte ouverte : la tâche se fait par rig.mjs, avec le pid de cette application");
+                Exiger(jeton.Length == 64 && !string.Join("\n", args).Contains(jeton, StringComparison.OrdinalIgnoreCase),
+                       "le jeton de la porte n'est jamais envoyé à Autowin");
+            }
+            finally { await porte.DisposeAsync(); }
+            Exiger(ChatJarvitel.AvecSesMains(ChatJarvitel.Depot()) is null, "porte refermée : plus de mains");
 
             var refus = false;
             try { await ChatJarvitel.Attendre("conv-1 --nouveau"); } catch (ArgumentException) { refus = true; }
@@ -345,6 +394,15 @@ internal static class Programme
                    inscrite is { Demande: { Nature: NatureDemande.Envie, Etat: EtatDemande.AAccorder, Pourquoi: "Une préférence d'apparence." } } &&
                    inscrite.Demande.Message.Texte == "la police des onglets est moche",
                    "une envie dite dans le chat entre au carnet, l'agent lit seulement la réponse");
+
+            // j. Une tache dite dans le chat est faite dans le tour (plan « Jarvitel agit dans RIG ») : rien au carnet.
+            Environment.SetEnvironmentVariable("FAUX_SORTIE",
+                "[RIG]\n8 commandes validées ; 2 restent à voir.\n[/RIG]\nJARVITEL_NATURE: tache\nJARVITEL_POURQUOI: Il demande de traiter les commandes web.\n");
+            var avantTache = CarnetJarvitel.Vue(null, depot).Demandes.Length;
+            var faite = await ChatJarvitel.Envoyer(new DemandeChat("conv-990009", "traite les commandes web du jour", "Commandes web", null, null));
+            exiger(faite is { Fil: "conv-990009", Texte: "8 commandes validées ; 2 restent à voir.", Erreur: null } && Lire("conv-990009") is null &&
+                   CarnetJarvitel.Vue(null, depot).Demandes.Length == avantTache,
+                   "une tâche dite dans le chat n'entre pas au carnet, l'agent lit ce qui est fait et ce qui reste");
 
             // i. La capture d'une demande revient reduite, par son fil ; jamais un fichier hors du dossier des captures.
             Directory.CreateDirectory(ChatJarvitel.DossierCaptures);

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { BarreJarvitel } from './BarreJarvitel'
 import type { ReponseChat } from './ChatJarvitel'
+import type { DemandeEcriture } from './ConfirmationJarvitel'
 import type { GesteIle } from '../accueil/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
@@ -26,8 +27,19 @@ function rendre() {
 
 const repondu = (texte: string, fil = 'conv-42', numero = 3): ReponseChat => ({ fil, texte, enCours: false, erreur: null, numero })
 
-/** Les appels du chat, sans la question « le carnet est-il sur ce poste ? » posee au montage de la barre. */
-const duChat = (appels: unknown[][]) => appels.filter(([nom]) => nom !== 'CarnetJarvitel.Disponible')
+/** Les appels du chat, sans les questions posees au montage de la barre : « le carnet est-il sur ce poste ? » et
+ *  « des écritures de Jarvitel attendent-elles l'agent ? ». */
+const duChat = (appels: unknown[][]) => appels.filter(([nom]) => nom !== 'CarnetJarvitel.Disponible' && nom !== 'PorteJarvitel.EnAttente')
+
+/** Une demande d'ecriture de la porte (Pont/PorteJarvitel.cs, DemandeJarvitelVue), comme commandes-web-traiter la prepare. */
+const TRAITER: DemandeEcriture = {
+  id: '9f3a1c07d2e4b685', outil: 'commandes-web-traiter', description: 'Traite des commandes web comme l’automate.',
+  resume: 'Valider 2 commande(s) web au nom de Jeanne Dupont ; 1 à voir, rien n’y est écrit.',
+  lignes: ['Je valide 2026-0010 (SARL Exemple, commande 3195400) sur le dossier 2026B00490 SARL Exemple : Kbis ; envoi courrier.',
+           'Je valide 2026-0011 (SAS Autre, commande 3195401) sur le dossier 2026B00491 SAS Autre : Kbis ; envoi courrier.',
+           'À voir 2026-0042 (SARL Durand, commande 3195403) : Aucun débiteur trouvé'],
+  depuis: new Date(2026, 11, 18, 10, 32).toISOString(), expire: new Date(2026, 11, 18, 10, 42).toISOString(),
+}
 
 /** Une promesse tenue a la main : Jarvitel « reflechit » tant qu'on ne la tient pas. */
 function enAttente<T>() {
@@ -144,19 +156,112 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre')).toEqual([['ChatJarvitel.Attendre', 'conv-7']])
   })
 
-  it('une reponse qui n\'arrive toujours pas : la fenetre invite a reecrire, sans nommer Autowin', async () => {
+  // Une TACHE (plan « Jarvitel agit dans RIG », lot 3) dure bien plus qu'un appel : la page attend tant que le tour
+  // tourne, sans message d'erreur, et dit « Jarvitel travaille… ».
+  it('une tache longue : la page reprend l\'attente tant que le tour tourne, sans erreur, et dit « Jarvitel travaille… »', async () => {
     const enCours: ReponseChat = { fil: 'conv-7', texte: null, enCours: true, erreur: null, numero: 5 }
+    const sixieme = enAttente<ReponseChat>()
+    let attentes = 0
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => enCours,
-      'ChatJarvitel.Attendre': () => ({ ...enCours, numero: null }),
+      'ChatJarvitel.Attendre': () => (++attentes < 6 ? { ...enCours, numero: null } : sixieme.promesse),
+    })
+    const { ecrire } = rendre()
+    ecrire('traite les commandes web du jour')
+    await act(async () => { for (let i = 0; i < 40 && attentes < 6; i++) await new Promise(r => setTimeout(r, 0)) })
+    expect(attentes).toBe(6)
+    expect(screen.getByRole('status').textContent).toBe('Jarvitel travaille…')
+    expect(screen.queryByRole('alert')).toBeNull()
+    // Le numero connu reste affiche quand une reprise de l'attente n'en rend pas.
+    expect(screen.getByRole('dialog').querySelector('.rig-chat__fil')!.textContent).toBe('Conversation n° 5')
+    await act(async () => { sixieme.tenir(repondu('8 commandes validées ; 2 restent à voir.', 'conv-7', 5)) })
+    await screen.findByText('8 commandes validées ; 2 restent à voir.')
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre').every(([, fil]) => fil === 'conv-7')).toBe(true)
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/autowin/i)
+  })
+
+  it('une attente sans fil connu (le client n\'a pas pu le dire) : la fenetre invite a reecrire, sans nommer Autowin', async () => {
+    installerFauxPont({
+      'ChatJarvitel.Capturer': () => null,
+      'ChatJarvitel.Envoyer': (): ReponseChat => ({ fil: null, texte: null, enCours: true, erreur: null, numero: null }),
     })
     const { ecrire } = rendre()
     ecrire('L’export plante')
     expect((await screen.findByRole('alert')).textContent).toBe('Jarvitel travaille encore. Réécrivez-lui dans quelques minutes.')
-    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre')).toHaveLength(3)
-    // Le numero connu reste affiche quand une reprise de l'attente n'en rend pas.
-    expect(screen.getByRole('dialog').querySelector('.rig-chat__fil')!.textContent).toBe('Conversation n° 5')
     expect(screen.getByRole('dialog').textContent).not.toMatch(/autowin/i)
+  })
+
+  // LES CONFIRMATIONS (lot 3) : une ecriture demandee par Jarvitel arrive de la porte de l'application.
+  it('une demande d\'ecriture ouvre la barre repliee et montre la carte ; « Confirmer » decide, la carte reste comme trace', async () => {
+    const pont = installerFauxPont({ 'PorteJarvitel.EnAttente': () => [], 'PorteJarvitel.Decider': () => true })
+    const { geste } = rendre()
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    act(() => pont.pousser('jarvitel-demandes', [TRAITER]))
+    const carte = await screen.findByRole('region', { name: 'Jarvitel demande votre accord' })
+    expect(screen.getByRole('dialog', { name: 'Jarvitel' }).contains(carte)).toBe(true)
+    expect(screen.getByRole('log', { name: 'Échange avec Jarvitel' }).contains(carte)).toBe(true)
+    expect(carte.textContent).toContain(TRAITER.resume)
+    expect(carte.textContent).toContain('À voir : 1')
+    fireEvent.mouseDown(carte)
+    expect(geste).not.toHaveBeenCalled()
+    fireEvent.click(within(carte).getByRole('button', { name: 'Confirmer' }))
+    // La porte annonce aussitot la liste sans la demande decidee : la decision d'ici l'emporte.
+    act(() => pont.pousser('jarvitel-demandes', []))
+    expect((await within(carte).findByRole('status')).textContent).toMatch(/^Confirmé à \d\d:\d\d$/)
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'PorteJarvitel.Decider')).toEqual([['PorteJarvitel.Decider', TRAITER.id, true]])
+    expect(within(carte).queryByRole('button')).toBeNull()
+  })
+
+  it('« Refuser » sur une carte de l\'echange en cours : Decider(id, false), la carte dit « Refusé », Jarvitel continue', async () => {
+    const reponse = enAttente<ReponseChat>()
+    const pont = installerFauxPont({
+      'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => reponse.promesse,
+      'PorteJarvitel.EnAttente': () => [], 'PorteJarvitel.Decider': () => true,
+    })
+    const { ecrire } = rendre()
+    ecrire('traite les commandes web du jour')
+    await screen.findByRole('status')
+    act(() => pont.pousser('jarvitel-demandes', [TRAITER]))
+    const carte = await screen.findByRole('region', { name: 'Jarvitel demande votre accord' })
+    // La carte prend sa place dans l'echange, apres la phrase de l'agent ; l'attente reste dessous.
+    expect(screen.getByRole('log').textContent).toMatch(/traite les commandes web du jour.*Valider 2 commande.*Jarvitel réfléchit/s)
+    fireEvent.click(within(carte).getByRole('button', { name: 'Refuser' }))
+    expect((await within(carte).findByText('Refusé : rien n’a été écrit.'))).toBeTruthy()
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'PorteJarvitel.Decider')).toEqual([['PorteJarvitel.Decider', TRAITER.id, false]])
+    await act(async () => { reponse.tenir(repondu('Rien n’a été validé : vous avez refusé.')) })
+    expect(screen.getByRole('log').textContent).toMatch(/Refusé : rien n’a été écrit\..*Rien n’a été validé : vous avez refusé\./s)
+  })
+
+  it('une demande qui attend deja au montage ouvre la barre ; sans reponse, la porte la retire et la carte le dit', async () => {
+    const pont = installerFauxPont({ 'PorteJarvitel.EnAttente': () => [TRAITER] })
+    rendre()
+    const carte = await screen.findByRole('region', { name: 'Jarvitel demande votre accord' })
+    act(() => pont.pousser('jarvitel-demandes', []))
+    expect((await within(carte).findByRole('status')).textContent).toBe('Sans réponse à temps : rien n’a été écrit.')
+  })
+
+  it('une carte en attente revient dans l\'echange suivant ; une carte decidee reste dans le sien', async () => {
+    const autre: DemandeEcriture = { ...TRAITER, id: '0123456789abcdef', resume: 'Rejeter la commande 3195404' }
+    const pont = installerFauxPont({
+      'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => repondu('Oui.'),
+      'PorteJarvitel.EnAttente': () => [], 'PorteJarvitel.Decider': () => true,
+    })
+    const { ecrire } = rendre()
+    act(() => pont.pousser('jarvitel-demandes', [TRAITER, autre]))
+    const avant = await screen.findAllByRole('region', { name: 'Jarvitel demande votre accord' })
+    expect(avant).toHaveLength(2)
+    const premiere = avant[0]!
+    fireEvent.click(within(premiere).getByRole('button', { name: 'Confirmer' }))
+    await within(premiere).findByRole('status')
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    ecrire('Bonjour')
+    await screen.findByText('Oui.')
+    const cartes = screen.getAllByRole('region', { name: 'Jarvitel demande votre accord' })
+    expect(cartes.map(c => c.querySelector('.rig-confirmation__resume')!.textContent)).toEqual(['Rejeter la commande 3195404'])
   })
 
   it('Jarvitel absent du poste : la barre le dit, sans perdre le message', async () => {
