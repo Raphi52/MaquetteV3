@@ -253,6 +253,8 @@
 /* ---------- Le dock du bas et ses deux volets (Dock.tsx) ----------
    Une pastille par operation sur un socle nacre. Les volets s'ouvrent au-dessus de leur pastille, la page s'efface un peu derriere. */
 .na-barre { position: relative; z-index: 7; flex: none; height: calc(var(--na-u) * 5.75); }
+/* Nature morte : les opérations judiciaires et leurs volets reprennent l'or du liseré. */
+[data-rig-theme="bouquet"] .na-barre { --na-domaine-jud-texte: var(--na-metal-3); }
 .na-teinte--rcs { --na-d: var(--na-domaine-rcs-texte); }
 .na-teinte--jud { --na-d: var(--na-domaine-jud-texte); }
 .na-teinte--surv { --na-d: var(--na-domaine-surv-texte); }
@@ -394,6 +396,35 @@
 .rig-na--nuit .na-w {
   background: radial-gradient(90% 100% at 25% 20%, color-mix(in srgb, var(--na-metal-2) 7%, transparent), transparent 80%), var(--na-surface);
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 34%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
+}
+/* Nature morte : le verre laisse passer les fleurs. Seule la peinture sous le
+   verre est assombrie, les textes et les couleurs d'alerte restent nets. */
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-vide, .na-dock, .na-menu__liste),
+[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--na-metal-2) 9%, transparent), transparent 38%, transparent 76%, color-mix(in srgb, var(--na-texte) 4%, transparent)),
+    color-mix(in srgb, var(--na-surface) 42%, transparent);
+  backdrop-filter: blur(calc(var(--na-u) * .72)) saturate(.65) brightness(.56);
+}
+/* Le flou du champ reste sous la saisie. Sur le parent, il empêcherait la
+   liste déroulante de flouter elle-même les widgets qui se trouvent dessous. */
+[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe {
+  background: none;
+  backdrop-filter: none;
+}
+[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-rig-theme="bouquet"] .rig-na :is(.na-w, .na-menu__liste) {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--na-metal-2) 38%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--na-metal-3) 42%, transparent),
+    0 calc(var(--na-u) * .55) calc(var(--na-u) * 1.4) rgba(var(--na-ombre), .32);
 }
 .na-w--deplace, .na-w--tire { z-index: 3; transition: box-shadow .2s; box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent), 0 calc(var(--na-u) * 1.4) calc(var(--na-u) * 2.8) rgba(var(--na-ombre), .36) !important; }
 .na-w--deplace { cursor: grabbing; opacity: .94; }

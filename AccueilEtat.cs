@@ -49,7 +49,7 @@ public static class ThemesRig
         new("kintsugi",  "Kintsugi",        "#F2F8F2"),
         new("paravent",  "Paravent d'or",   "#FDF5DF"),
         new("laque",     "Laque et nacre",  "#15110E"),
-        new("bouquet",   "Nature morte",    "#211411"),
+        new("bouquet",   "Nature morte",    "#151719"),
         new("paon",      "Plumes de paon",  "#0B1C1E"),
         new("amethyste", "Améthyste",       "#1D112C"),
         new("automne",   "Érables",         "#210F0C"),
