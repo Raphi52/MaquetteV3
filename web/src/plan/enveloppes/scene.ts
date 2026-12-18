@@ -66,12 +66,15 @@ const ETIQUETTE = { large: 31.4, haut: 10.2, unite: LARGE / 33.6, y: -.452, z: .
 const ACCENT = '#ffcf87', BRAISE = '#ff5a12', GOUTTE = '#c01a12'
 
 /** Une enveloppe dans sa liste : a droite (`d`) ou a gauche, son centre et sa largeur en unites, la hauteur qu'on en voit (`vu`, 0 :
- *  toute), son rang de profondeur, et comment son adresse s'ecrit ; `moyen`, recouverte sur la pile. */
-export interface Place { d: 0 | 1, x: number, y: number, w: number, vu: number, ordre: number, ecrit: 'plein' | 'bas', dos: boolean, moyen: boolean }
+ *  toute), son rang de profondeur, et comment son adresse s'ecrit ; `moyen`, recouverte sur la pile. Dans l'escalier, `pan` : la hauteur
+ *  de papier qu'elle peut montrer au-dessus de son bas (sa bande, et la place de son bandeau pour la premiere d'un envoi ; toute
+ *  l'enveloppe pour la premiere de la colonne) ; `cachee` : son nom ne se lirait pas en entier dans la fenetre, elle ne s'y montre pas. */
+export interface Place { d: 0 | 1, x: number, y: number, w: number, vu: number, ordre: number, ecrit: 'plein' | 'bas', dos: boolean, moyen: boolean, pan: number, cachee: boolean }
 /** L'escalier dans sa fenetre : de combien il a defile, de combien il peut defiler, et combien d'enveloppes sont cachees plus haut et
- *  plus bas (leur nom ne se lit plus). */
+ *  plus bas (ni leur papier ni leur nom ne se voient). */
 export interface Colonne { defile: number, max: number, haut: number, bas: number }
-interface Bande { x: number, y: number, w: number, h: number }
+/** Un bandeau de la colonne ; `cachee`, il ne tient pas en entier dans la fenetre : il ne s'y montre pas. */
+interface Bande { x: number, y: number, w: number, h: number, cachee: boolean }
 interface Pose { p: Vector3, q: Quaternion, s: number }
 interface Env extends ReturnType<typeof creerEnveloppe>, Pose {
   cle: string, dessin: string
@@ -86,7 +89,13 @@ interface Env extends ReturnType<typeof creerEnveloppe>, Pose {
   depart: Pose | null, trace: Vector3 | null
   /** Son recto en image (`url(...)`), fait au premier glisser et refait quand le recto change : le papier de son adresse tiree. */
   fond: string | null
+  /** De 0 a 1 : elle se montre (cachee dans l'escalier, elle s'efface). Ses matieres (`matieres`, copies de celles des moules) portent
+   *  ce qu'elle seule montre (`propres`) : son voile, papier et nom ensemble, et son toit, la ou son papier s'arrete (avancerEnveloppe). */
+  voile: number
+  propres: Propres
+  matieres: Material[]
 }
+interface Propres { voile: { value: number }, toit: { value: number } }
 interface Feuille extends ReturnType<typeof creerFeuille> {
   cle: string, env: string, dessin: string
   /** La page entiere ; la meme au haut efface, ou le titre s'ecrit en texte. */
@@ -103,13 +112,17 @@ const ARC = 9
 /** La largeur des enveloppes de la colonne de gauche : 17,8 unites, plus large quand le panneau l'est (`marge`). */
 const colonne = (marge: number) => 17.8 + Math.min(4.4, marge * .5)
 /** L'enveloppe qu'on glisse, ecrite en entier (t8/moteur.js, branche `tire` de cible) : 15 unites de large quand la colonne en a 17,8. */
-export const TIREE: Place = { d: 0, x: 0, y: 0, w: 15, vu: 0, ordre: 300, ecrit: 'plein', dos: false, moyen: false }
+export const TIREE: Place = { d: 0, x: 0, y: 0, w: 15, vu: 0, ordre: 300, ecrit: 'plein', dos: false, moyen: false, pan: 0, cachee: false }
 /** Sa largeur : la proportion de la maquette, celle de la colonne quand le panneau l'elargit. Son adresse se compose a la largeur de la
  *  colonne puis se pose sur elle, plus petite : elle tient, comme dans la colonne (composee a 15 unites, sa derniere ligne etait coupee). */
 const tiree = (marge: number) => TIREE.w / 17.8 * colonne(marge)
 /** Le rang (z-index) de la tiree : devant tout le panneau (bandeaux, etiquettes, zone ou la lacher : Enveloppes.css), sous le seul mot
  *  de la scene (2000), qui dit ce que le geste a fait. */
 const DEVANT = 1900
+/** Une marche de l'escalier de gauche (ni la pile, ni la tiree). */
+const marche = (L: Place | null): L is Place => L !== null && L.d === 0 && L !== TIREE
+/** Le toit d'une enveloppe hors de l'escalier : son papier se dessine en entier. */
+const SANS_TOIT = 1e6
 
 /** Le rang (z-index) de la zone d'une enveloppe des listes ; son adresse est deux crans au-dessus. La plus proche devant, la pile devant
  *  la gauche, celle qu'on survole un peu plus ; la tiree devant tout (t8/moteur.js : ordre 300, devant tout ce que la maquette pose).
@@ -159,9 +172,10 @@ export function voir(y: number, { defile, max }: Pick<Colonne, 'defile' | 'max'>
   const haut = Math.max(.01, Math.min(FENETRE.fondu, defile)), bas = Math.max(.01, Math.min(FENETRE.fondu, max - defile))
   return lisse(FENETRE.haut, FENETRE.haut + haut, y) * lisse(FENETRE.bas, FENETRE.bas - bas, y)
 }
-/** Ou s'ecrit le nom d'une enveloppe de l'escalier, du haut de `haut` au bas de `bas` (en unites du cadre) : dans sa bande, ou sous
- *  l'en-tete pour la prochaine, ecrite en entier (Enveloppes.css : a 41 % de sa hauteur). */
-const nomDans = (L: Place, haut: number, bas: number): [number, number] => L.vu ? [bas - L.vu + .35, bas - .5] : [haut + (bas - haut) * .41, bas - .6]
+/** Ou s'ecrit le nom d'une enveloppe de l'escalier, du haut de `haut` au bas de `bas` (en unites du cadre) : par son bas, dans sa bande
+ *  (BANDE pour la premiere, en partie sortie de la fenetre), ou en entier sous l'en-tete (Enveloppes.css : a 41 % de sa hauteur). */
+const nomDans = (L: Place, haut: number, bas: number): [number, number] =>
+  L.ecrit === 'bas' ? [bas - (L.vu || BANDE) + .35, bas - .5] : [haut + (bas - haut) * .41, bas - .6]
 
 /** Les deux listes, en unites du cadre : l'escalier de gauche par envoi (listes.js, escalier), ses bandeaux, l'astuce et les reperes de ce
  *  qui est cache ; la pile de droite (place) ; `marge`, ce qu'un panneau large laisse de chaque cote ; `defile`, de combien l'escalier est
@@ -174,30 +188,44 @@ export function placer(gauche: VueScene['gauche'], pile: readonly string[], marg
   // Elle ne defile que si ses bandes, a leur plus petit, ne tiennent plus : la derniere s'arrete alors un peu au-dessus du bas du cadre.
   const fin = y0 + tete * gauche.length + (n > 0 ? h + (n - 1) * pas : 0), trop = fin - FENETRE.bas, max = trop > .001 ? trop + .3 : 0
   const c: Colonne = { defile: borner(defile, 0, max), max, haut: 0, bas: 0 }
-  bandes.set('astuce', { x, y: COLONNE.haut - c.defile, w, h: 1.7 })
+  // Aucun papier sans son nom (juge final du plan, lot 9) : une enveloppe ou un bandeau se montre si son texte se lit en entier dans la
+  // fenetre, hors de ses fondus ; sinon il s'efface en entier, texte compris, et le repere de son cote le compte.
+  // fix-ok: cause mesuree (placer, demo 004151, marge 13) — le lot 8 comptait une enveloppe cachee des que son nom, ecrit a 41 % de sa
+  // hauteur, entrait dans le fondu, mais ne cachait que son texte : son papier, efface sur 1,8 unite seulement, restait vide. A 3 crans
+  // l'URSSAF etait comptee « 1 de plus plus haut » avec 9 unites de papier encore dans la fenetre (2,9..11,9) ; au repos, s2 montrait
+  // son papier dans le fondu du bas sans nom lisible. Test « en défilant » de Enveloppes.test.tsx : rouge avant, vert apres.
+  const net = [FENETRE.haut + Math.min(FENETRE.fondu, c.defile), FENETRE.bas - Math.min(FENETRE.fondu, c.max - c.defile)]
+  const lu = ([a, b]: readonly [number, number]) => a >= net[0]! - .01 && b <= net[1]! + .01
+  const bande = (y: number, h: number): Bande => ({ x, y, w, h, cachee: !lu([y, y + h]) })
+  bandes.set('astuce', bande(COLONNE.haut - c.defile, 1.7))
   let y = y0 - c.defile, f = 0
   for (const g of gauche) {
-    bandes.set(g.categorie, { x, y, w, h: 1.95 })
+    bandes.set(g.categorie, bande(y, 1.95))
     y += tete
-    for (const cle of g.cles) {
+    g.cles.forEach((cle, i) => {
       y += f ? pas : h
-      const L: Place = { d: 0, x, y: y - h / 2, w, vu: f ? pas : 0, ordre: -f, ecrit: f ? 'bas' : 'plein', dos: false, moyen: false }
+      const L: Place = {
+        d: 0, x, y: y - h / 2, w, vu: f ? pas : 0, ordre: -f, ecrit: f ? 'bas' : 'plein', dos: false, moyen: false, pan: f ? pas + (i ? 0 : tete) : h, cachee: false,
+      }
+      // La premiere, en partie sortie, ecrit son nom par son bas, dans ce qu'on en voit encore, comme les autres bandes.
+      if (!lu(nomDans(L, y - h, y))) L.ecrit = 'bas'
+      const nom = nomDans(L, y - h, y)
+      if (!lu(nom)) { L.cachee = true; c[nom[0] + nom[1] < FENETRE.haut + FENETRE.bas ? 'haut' : 'bas']++ }
       places.set(cle, L)
-      // Cachee des que son nom entre dans un fondu : le repere s'y pose, il ne couvre jamais un nom compte comme lisible.
-      const [a, b] = nomDans(L, y - h, y)
-      if (Math.min(voir(a, c), voir(b, c)) < .98) c[a + b < FENETRE.haut + FENETRE.bas ? 'haut' : 'bas']++
       f++
-    }
+    })
   }
   // Les reperes, sur papier, dans les fondus du haut et du bas de la fenetre (1,8 unite) : ils ne defilent pas.
   const r = Math.min(w, 12.5)
-  bandes.set('plus-haut', { x, y: FENETRE.haut + .1, w: r, h: 1.7 })
-  bandes.set('plus-bas', { x, y: FENETRE.bas - 1.8, w: r, h: 1.7 })
+  bandes.set('plus-haut', { x, y: FENETRE.haut + .1, w: r, h: 1.7, cachee: false })
+  bandes.set('plus-bas', { x, y: FENETRE.bas - 1.8, w: r, h: 1.7, cachee: false })
   const nombre = pile.length, wp = 12.8 + Math.min(2.6, marge * .3), pp = Math.min(4.6, 30 / Math.max(1, nombre - 1))
   pile.forEach((cle, s) => {
     const rs = nombre - 1 - s
     // Recouverte (rs > 0), son nom n'a que la bande sous la cire que la precedente laisse voir : `moyen`, deux lignes au plus (Enveloppes.css).
-    places.set(cle, { d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, moyen: rs > 0 })
+    places.set(cle, {
+      d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, moyen: rs > 0, pan: 0, cachee: false,
+    })
   })
   return { places, bandes, colonne: c }
 }
@@ -292,22 +320,23 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   // Toutes les matieres des enveloppes portent l'effacement ; il ne vaut qu'a gauche de la colonne (`fenetre.x`) et au loin, la ou est
   // l'escalier (LISTE et au-dela) : ni la tiree ni la cachetee de l'instant (a 60), ni l'ouverte (a 72, au centre). En pixels de la toile
   // (origine en bas) : le bord droit de la colonne, le haut et le bas de la fenetre, et la longueur des deux fondus.
+  // Chaque enveloppe ajoute ce qu'elle seule montre (Propres) : son voile, et son toit (en pixels de la toile, origine en bas), au-dessus
+  // duquel son papier ne se dessine pas.
   const fenetre = { value: new Vector4(-1, 0, 0, 0) }, fondus = { value: new Vector2(1, 1) }
-  const effacer = (m: Material) => {
+  const effacer = (m: Material, propres: Propres) => {
     m.transparent = true
     m.onBeforeCompile = (s) => {
-      s.uniforms.fenetre = fenetre
-      s.uniforms.fondus = fondus
-      s.fragmentShader = 'uniform vec4 fenetre;uniform vec2 fondus;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n'
+      Object.assign(s.uniforms, { fenetre, fondus, ...propres })
+      s.fragmentShader = 'uniform vec4 fenetre;uniform vec2 fondus;uniform float voile;uniform float toit;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n'
+        + 'if(gl_FragCoord.y>toit)discard;gl_FragColor.a*=voile;\n'
         + 'if(gl_FragCoord.x<fenetre.x&&vViewPosition.z>66.)gl_FragColor.a*=(1.-smoothstep(fenetre.z-fondus.x,fenetre.z,gl_FragCoord.y))*smoothstep(fenetre.w,fenetre.w+fondus.y,gl_FragCoord.y);')
     }
   }
-  for (const m of Object.values(moules.matieres)) effacer(m)
   // Transparentes, les enveloppes passent avec les eclats, triees du plus loin au plus proche par la place de leur objet ; celui des
   // eclats est a l'origine, au-dela d'elles : dessines avant, ils disparaissaient sous la cachetee. Ils passent donc apres elles.
   for (const o of poussiere.objets) o.renderOrder = 1
 
-  const envs = new Map<string, Env>(), feuilles: Feuille[] = [], bandesVues = new Map<string, Bande & { style: string }>()
+  const envs = new Map<string, Env>(), feuilles: Feuille[] = [], bandesVues = new Map<string, Bande & { style: string, voile: number }>()
   let places = new Map<string, Place>(), bandes = new Map<string, Bande>()
   /** L'escalier dans sa fenetre ; `defile`, ce que la molette demande (borne par placer) ; ce que le panneau sait de ce qui est cache. */
   let fen: Colonne = { defile: 0, max: 0, haut: 0, bas: 0 }, defile = 0, dit = '0|0'
@@ -325,12 +354,13 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
 
   /** Le bord droit de la colonne de gauche, en unites du cadre (survol compris : l'enveloppe survolee avance de 1,2). */
   const droite = () => COLONNE.bord + colonne(marge) - marge + 1.8
-  /** Une ordonnee du panneau (en pixels) en unites du cadre. */
+  /** Une ordonnee du panneau (en pixels) en unites du cadre ; une ordonnee du cadre en pixels de la toile, origine en bas (gl_FragCoord). */
   const cadreY = (py: number) => (py - haut / 2) / u + CADRE.haut / 2
+  const gl = (y: number) => (haut / 2 - (y - CADRE.haut / 2) * u) * rendu.getPixelRatio()
   function disposer() {
     ({ places, bandes, colonne: fen } = placer(vue.gauche, vue.pile, marge, defile))
     defile = fen.defile
-    const pr = rendu.getPixelRatio(), gl = (y: number) => (haut / 2 - (y - CADRE.haut / 2) * u) * pr
+    const pr = rendu.getPixelRatio()
     fenetre.value.set((large / 2 + (droite() - CADRE.large / 2) * u) * pr, 0, gl(FENETRE.haut), gl(FENETRE.bas))
     fondus.value.set(Math.max(1, Math.min(FENETRE.fondu, fen.defile) * u * pr), Math.max(1, Math.min(FENETRE.fondu, fen.max - fen.defile) * u * pr))
     const cache = `${fen.haut}|${fen.bas}`
@@ -381,7 +411,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   function retirer(x: Env) {
     x.groupe.removeFromParent()
     x.face.map?.dispose()
-    for (const m of [x.face, x.cire.material]) m.dispose()
+    for (const m of [x.face, x.cire.material, ...x.matieres]) m.dispose()
     if (x.goutte) { x.goutte.removeFromParent(); x.goutte.geometry.dispose(); x.goutte.material.dispose() }
     envs.delete(x.cle)
     for (const nom of ['env', 'nom']) { const el = trouver(nom, x.cle); if (el) el.hidden = true }
@@ -390,8 +420,14 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     const x: Env = {
       ...creerEnveloppe(moules, dessinerRecto(recto, { avecAdresse: false })), cle, dessin,
       p: V(), q: new Quaternion(), s: 0, t: 0, tourne: 0, survol: 0, chaleur: 0, sceau: null, goutte: null, depart: null, trace: null, fond: null,
+      voile: 1, propres: { voile: { value: 1 }, toit: { value: SANS_TOIT } }, matieres: [],
     }
-    effacer(x.face)
+    // Ses pieces de papier, sur des copies des matieres des moules (memes images) : elle s'efface et se coupe seule, toutes ensemble.
+    x.groupe.traverse((o) => {
+      if (!(o instanceof Mesh) || o === x.cire) return
+      if (o.material !== x.face) x.matieres.push(o.material = (o.material as Material).clone())
+      effacer(o.material as Material, x.propres)
+    })
     scene.add(x.groupe)
     envs.set(cle, x)
     const c = cible(x)
@@ -399,6 +435,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     x.q.copy(c.q)
     x.s = c.s
     x.tourne = c.tourne ?? 1
+    x.voile = marche(c.place) && c.place.cachee ? 0 : 1
     // La premiere ouverte l'est deja : pas d'ouverture a l'arrivee du mode.
     if (premiere && cle === vue.choisie) x.t = 3
     return x
@@ -567,10 +604,12 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     x.s += (b.s - x.s) * k
     x.tourne = b.tourne === null ? lisse(0, .6, x.t) : x.tourne + (b.tourne - x.tourne) * (1 - Math.exp(-dt * 9))
     x.survol += ((L && survole('env', x.cle) ? 1 : 0) - x.survol) * (1 - Math.exp(-dt * 12))
-    // Une marche de l'escalier tout entiere hors de la fenetre ne se dessine pas (ni son ombre sur la suivante).
-    const escalier = L !== null && L.d === 0 && L !== TIREE, centre = escalier ? cadreY((1 - v1.copy(x.p).project(camera).y) / 2 * haut) : 0
+    // Une marche de l'escalier tout entiere hors de la fenetre ne se dessine pas (ni son ombre sur la suivante) ; une marche cachee
+    // (placer : son nom ne s'y lirait pas en entier) s'efface, papier et nom ensemble, et revient de meme. Envolee, elle se montre.
+    const escalier = marche(L), centre = escalier ? cadreY((1 - v1.copy(x.p).project(camera).y) / 2 * haut) : 0
     const hors = escalier && (centre + L.w * C5 / 2 < FENETRE.haut || centre - L.w * C5 / 2 > FENETRE.bas)
-    x.groupe.visible = x.s > .05 && vol < 1 && !hors
+    x.voile += (escalier && L.cachee && vol <= 0 ? -x.voile : 1 - x.voile) * (1 - Math.exp(-dt * 10))
+    x.groupe.visible = x.s > .05 && vol < 1 && !hors && x.voile > .01
     x.groupe.position.copy(x.p)
     x.groupe.quaternion.copy(x.q).multiply(demi.setFromAxisAngle(DEMI_TOUR, Math.PI * (1 - x.tourne)))
     x.groupe.scale.setScalar(Math.max(.0001, x.s))
@@ -613,18 +652,26 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     const zone = trouver('env', x.cle), nom = trouver('nom', x.cle)
     const range = L !== null && x.groupe.visible && !vue.partie && x.p.distanceTo(b.p) < 9 && Math.abs(x.s - b.s) < 3
     const dos = x.tourne > .5, plein = range ? coins(x.corps.matrixWorld, dos ? LARGE : -LARGE, HAUT) : null
-    // Dans l'escalier, ce que la fenetre en laisse voir : sa bande (toute l'enveloppe pour la prochaine), coupee a mi-fondu, ou on la
-    // touche ; et son nom, qui s'efface comme elle.
-    let bande: [number, number] | null = null, lisible = 1
+    // Dans l'escalier, ou elle est a l'ecran (en unites du cadre) et ce que la fenetre en laisse voir : son nom, qui s'efface avec son
+    // papier ; son papier, qui ne monte pas au-dessus de sa bande et de son bandeau (`pan`) : une marche cachee devant elle ne laisse rien
+    // voir d'elle hors de sa place, ni au-dessus de son bandeau. Le toit ne la coupe pas en route vers une autre liste ou depuis.
+    let dessus = 0, dessous = 0, o = x.voile
+    if (escalier && x.groupe.visible) {
+      const ys = coins(x.corps.matrixWorld, LARGE, HAUT).map((p) => cadreY(p[1])), [a, z] = nomDans(L, dessus = Math.min(...ys), dessous = Math.max(...ys))
+      o *= Math.min(voir(a, fen), voir(z, fen))
+    }
+    x.propres.voile.value = o
+    x.propres.toit.value = escalier && x.groupe.visible && !vue.partie && Math.abs(x.s - b.s) < .05 * b.s
+      ? gl(dessous - (dessous - dessus) * Math.min(1, L.pan / (L.w * C5))) : SANS_TOIT
+    // Sa bande (toute l'enveloppe pour la prochaine), coupee a mi-fondu : la ou on la touche.
+    let bande: [number, number] | null = null
     if (plein && escalier) {
-      const ys = plein.map((p) => cadreY(p[1])), dessus = Math.min(...ys), dessous = Math.max(...ys), [a, z] = nomDans(L, dessus, dessous)
-      lisible = Math.min(voir(a, fen), voir(z, fen))
       const de = Math.max(L.vu ? dessous - L.vu : dessus, FENETRE.haut + Math.min(FENETRE.fondu, fen.defile) / 2)
       const jusque = Math.min(dessous, FENETRE.bas - Math.min(FENETRE.fondu, fen.max - fen.defile) / 2), local = (y: number) => HAUT / 2 - (y - dessus) / (dessous - dessus) * HAUT
       if (jusque - de > .6) bande = [local(de), local(jusque)]
     }
-    if (zone) zone.hidden = !range || (escalier && bande === null)
-    if (nom) nom.hidden = !range || Math.abs(x.tourne - (b.tourne ?? x.tourne)) > .06 || lisible < .02
+    if (zone) zone.hidden = !range || (escalier && (bande === null || L.cachee))
+    if (nom) nom.hidden = !range || Math.abs(x.tourne - (b.tourne ?? x.tourne)) > .06 || o < .02
     if (!plein || !L) return
     const part = L.vu ? Math.min(1, L.vu / (L.w * C5)) : 1
     if (zone && !zone.hidden) {
@@ -636,7 +683,7 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     ecrireNom(nom, L, x.survol, dos, () => fond(x))
     const l = L === TIREE ? colonne(marge) : L.w
     poser(nom, l, l * C5, plein)
-    nom.style.opacity = lisible < .999 ? lisible.toFixed(3) : ''
+    nom.style.opacity = o < .999 ? o.toFixed(3) : ''
     if (escalier && L.ecrit === 'bas') tenir(nom)
   }
 
@@ -736,16 +783,18 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   }
 
   /** Les bandeaux de la colonne de gauche suivent leurs enveloppes, a la meme vitesse qu'elles, et s'effacent comme elles au bord de la
-   *  fenetre ; a moitie effaces, on ne les touche plus. Les reperes de ce qui est cache restent, eux. */
+   *  fenetre, en entier, texte compris (placer : cachee) ; a moitie effaces, on ne les touche plus. Les reperes de ce qui est cache
+   *  restent, eux. */
   function avancerBandes(dt: number) {
-    const k = 1 - Math.exp(-dt * 6)
+    const k = 1 - Math.exp(-dt * 6), kv = 1 - Math.exp(-dt * 10)
     for (const el of racine.querySelectorAll<HTMLElement>('[data-bandeau]')) {
       const cle = el.dataset.bandeau!, but = bandes.get(cle)
       if (!but) continue
       let b = bandesVues.get(cle)
-      if (!b) bandesVues.set(cle, b = { ...but, style: '' })
+      if (!b) bandesVues.set(cle, b = { ...but, style: '', voile: but.cachee ? 0 : 1 })
       for (const n of ['x', 'y', 'w', 'h'] as const) { b[n] += (but[n] - b[n]) * k; if (Math.abs(but[n] - b[n]) < .02) b[n] = but[n] }
-      const o = cle.startsWith('plus-') ? 1 : Math.min(voir(b.y, fen), voir(b.y + b.h, fen))
+      b.voile += ((but.cachee ? 0 : 1) - b.voile) * kv
+      const o = cle.startsWith('plus-') ? 1 : b.voile * Math.min(voir(b.y, fen), voir(b.y + b.h, fen))
       const style = `--x:${b.x.toFixed(3)};--y:${b.y.toFixed(3)};--w:${b.w.toFixed(3)};--h:${b.h.toFixed(3)}`
         + (o < .999 ? `;opacity:${o.toFixed(3)}` : '') + (o < .5 ? ';pointer-events:none' : '') + (o < .02 ? ';visibility:hidden' : '')
       if (el.getAttribute('style') !== style) el.setAttribute('style', style)

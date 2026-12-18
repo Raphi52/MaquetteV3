@@ -474,6 +474,39 @@ describe("L'escalier de gauche, quand il ne tient plus : il défile", () => {
     }
   })
 
+  it("en défilant, aucune enveloppe ne montre son papier sans son nom, en haut comme en bas, ni un bandeau sans son texte ; le repère compte celles qu'on ne voit plus", () => {
+    // La demonstration 004151 completee en session (lot 8) : l'URSSAF en LRAR, entiere en haut de la colonne, puis 2 LR, 8 Simple et un
+    // courriel. Apres trois crans, l'URSSAF restait un grand papier vide sous « 1 de plus plus haut » (juge final, B-defile-final.png).
+    const demo = [{ categorie: 'lrar', cles: ['urssaf'] }, { categorie: 'lr', cles: cles(2, 'l') }, { categorie: 'simple', cles: cles(8) }, { categorie: 'courriel', cles: ['c0'] }]
+    /** Ou s'ecrit son nom (Enveloppes.css) : en entier, de 41 % de sa hauteur a 0,6 unite du bas ; par son bas, deux lignes de 1,26 x 1,13
+     *  unites, 0,5 au-dessus du bas. Le papier qu'on en voit : sa bande sous la precedente, ou toute l'enveloppe pour la premiere. */
+    const nomDe = (L: Place): [number, number] => { const [h, b] = bords(L); return L.ecrit === 'bas' ? [b - .5 - 2 * 1.26 * 1.13, b - .5] : [h + .41 * (b - h), b - .6] }
+    const papier = (L: Place): [number, number] => { const [h, b] = bords(L); return [L.vu ? b - L.vu : h, b] }
+    for (const [nom, g] of [['004151', demo], ['beaucoup', beaucoup]] as const) {
+      const bout = placer(g, [], 13, 999).colonne.max
+      for (const [d, defile] of [0, 1, 2, 3].flatMap((n) => [[`${n} cran(s)`, n * BANDE], [`${n} cran(s) avant le bout`, bout - n * BANDE]] as const)) {
+        const { places, bandes, colonne } = placer(g, [], 13, defile), ou = `${nom}, ${d}`
+        // Ce qui se lit en entier : sous le fondu du haut, au-dessus de celui du bas.
+        const net = [FENETRE.haut + Math.min(FENETRE.fondu, colonne.defile), FENETRE.bas - Math.min(FENETRE.fondu, colonne.max - colonne.defile)] as const
+        const lu = ([a, b]: [number, number]) => a >= net[0] - .01 && b <= net[1] + .01
+        const cachees = { haut: 0, bas: 0 }
+        for (const [cle, L] of [...places].filter(([, L]) => L.d === 0)) {
+          const [a, b] = papier(L), montre = !L.cachee && Math.min(b, FENETRE.bas) - Math.max(a, FENETRE.haut) > .05
+          if (montre) expect(lu(nomDe(L)), `${ou} : ${cle} montre son papier, son nom ne s'y lit pas en entier`).toBe(true)
+          else cachees[a + b < FENETRE.haut + FENETRE.bas ? 'haut' : 'bas']++
+        }
+        expect([colonne.haut, colonne.bas], `${ou} : le repère compte celles qu'on ne voit plus`).toEqual([cachees.haut, cachees.bas])
+        for (const c of ['astuce', ...g.map((r) => r.categorie)]) {
+          const b = bandes.get(c)!, dedans = Math.min(b.y + b.h, FENETRE.bas) - Math.max(b.y, FENETRE.haut) > .05
+          if (dedans && !b.cachee) expect(lu([b.y, b.y + b.h]), `${ou} : le bandeau ${c} se montre sans se lire en entier`).toBe(true)
+        }
+      }
+    }
+    // La premiere, en partie sortie par le haut, garde son nom dans ce qu'on en voit, ecrit par son bas comme les autres bandes.
+    const urssaf = (n: number) => placer(demo, [], 13, n * BANDE).places.get('urssaf')!, un = urssaf(1), trois = urssaf(3)
+    expect([un.ecrit, un.cachee, trois.ecrit, trois.cachee]).toEqual(['plein', false, 'bas', false])
+  })
+
   it("après un cachet, la prochaine reste en vue : la première de la colonne après « Cacheter », la voisine après un glisser", () => {
     const vue = (g: VueScene['gauche'], pile: string[], choisie: string | null): VueScene => ({ enveloppes: [], feuilles: [], choisie, gauche: g, pile, lue: null, partie: false, part: 0 })
     const simples = (exclues: string[]) => [{ categorie: 'simple', cles: cles(20).filter((c) => !exclues.includes(c)) }]
