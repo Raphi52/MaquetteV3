@@ -114,7 +114,14 @@ internal sealed class TablesExtrait
 /// (<see cref="Adressables"/>), donc rien en aval ne peut la montrer. Le conjoint d'un dirigeant occulté l'est avec lui : il a son domicile,
 /// que RIG v2 tait quand il est le même.
 ///
-/// Une table jointe par un autre identifiant que sa clé primaire est parcourue en entier tant que le lot 8 n'a pas posé les index.
+/// INDEX : chaque colonne jointe hors clé primaire a le sien (Serveur/Recopie/IndexDesLectures.cs). PLUSIEURS LISTES : une ligne nommée par
+/// l'une OU l'autre (« x IN liste1 OR y IN liste2 ») ne se cherche pas ainsi ; SQL Server parcourt alors toute la table et redécoupe chaque
+/// liste pour chacune de ses lignes : 1,5 à 3,9 s à froid pour v2.ENTOURAGE (87 127 lignes), 0,6 à 0,8 s pour v2.MUTATION_FONDS, au
+/// volume de RIG_DEV (plan-000b8029, lot 10, 18/12/2026). Chaque liste y cherche donc par son index, et UNION réunit les identifiants :
+/// les mêmes lignes, une fois chacune. « IS NOT NULL » devant une liste n'écarte rien (IN ne retient jamais NULL), mais il le dit à SQL
+/// Server : sans lui, une colonne presque toujours vide (ENTRG_ID_ANACT, MTFND_ID_ANACT) lui faisait compter 12 000 lignes par branche,
+/// et il parcourait toute la table au lieu d'y chercher (2 592 pages lues contre 80). v2.LOI_1956 et v2.ACTIVITE_CONDITIONS_EXERCICE
+/// (moins de 6 000 lignes, sans index) gardent le OR, comme v2.SITUATION_MATRIMO, dont la seconde condition (= @inscrit) se cherche.
 /// </summary>
 internal static class LectureExtraitKbis
 {
@@ -246,14 +253,16 @@ internal static class LectureExtraitKbis
         ORDER BY b.BRACT_NUM_ORDRE, b.BRACT_ID_ANACT
         """;
 
-    // La parution d'une mutation de fonds et celle d'une location-gerance, aux memes noms.
+    // La parution d'une mutation de fonds et celle d'une location-gerance, aux memes noms. Les mutations nommees par un etablissement
+    // ou par une branche : chaque liste cherche par son index, puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteMutations = $"""
         SELECT m.MTFND_ID_MTFND AS Id, m.MTFND_ID_ANACT AS IdBranche, m.MTFND_ID_ENTRG AS IdEntourage, m.MTFND_TEXTE_ACTE AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
                m.MTFND_DATE_JAL_1 AS Parution, m.MTFND_LIEN_DATES_JAL AS LienParution, m.MTFND_DATE_JAL_2 AS Parution2
-        FROM v2.MUTATION_FONDS AS m
+        FROM (SELECT i.Id FROM {Dans("@ids")} AS i (Id)
+              UNION SELECT b.MTFND_ID_MTFND FROM v2.MUTATION_FONDS AS b WHERE b.MTFND_ID_ANACT IS NOT NULL AND b.MTFND_ID_ANACT IN {Dans("@branches")}) AS k
+        INNER JOIN v2.MUTATION_FONDS AS m ON m.MTFND_ID_MTFND = k.Id
         LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = m.MTFND_JOURNAL_ANNONCES
-        WHERE m.MTFND_MONTANT <> -1 AND (m.MTFND_ID_MTFND IN {Dans("@ids")}
-                                         OR m.MTFND_ID_ANACT IN {Dans("@branches")})
+        WHERE m.MTFND_MONTANT <> -1
         ORDER BY m.MTFND_ID_MTFND
         """;
 
@@ -269,6 +278,7 @@ internal static class LectureExtraitKbis
         """;
 
     // Propre : l'entourage est celui d'un etablissement ou d'une branche (vivant, et nomme) ; sinon celui que nomme une mutation ou une location.
+    // Les trois listes cherchent chacune par son index (IX_ENTOURAGE_ENTRG_ID_ETBLS, _ID_ANACT, la cle), puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteEntourages = $"""
         SELECT e.ENTRG_ID_ENTRG AS Id, e.ENTRG_ID_ETBLS AS IdEtablissement, e.ENTRG_ID_ANACT AS IdBranche, e.ENTRG_ROLE_ENTOURAGE AS Role,
                ro.R_ROLEENTOUR_INFOGREFFE AS CodeRole, ro.R_ROLEENTOUR_DEVELOPPE_EDIT AS LibelleRole, e.ENTRG_TEXTE_ENTOURAGE AS Complement,
@@ -279,14 +289,14 @@ internal static class LectureExtraitKbis
                          "ENTRG_ARROND_NAISSANCE", "e.ENTRG_ID_ADRBS")},
                e.ENTRG_DENOMINATION AS Denomination, e.ENTRG_SIGLE AS Sigle, e.ENTRG_NUM_SIREN AS Siren, e.ENTRG_NUM_ETRANGER AS NumeroEtranger,
                e.ENTRG_LIEU_ETRANGER AS LieuEtranger, e.ENTRG_CODE_REGISTRE_BRIS AS RegistreEtranger, {Morale}
-        FROM v2.ENTOURAGE AS e
+        FROM (SELECT x.ENTRG_ID_ENTRG AS Id FROM v2.ENTOURAGE AS x WHERE x.ENTRG_ID_ETBLS IS NOT NULL AND x.ENTRG_ID_ETBLS IN {Dans("@etablissements")}
+              UNION SELECT x.ENTRG_ID_ENTRG FROM v2.ENTOURAGE AS x WHERE x.ENTRG_ID_ANACT IS NOT NULL AND x.ENTRG_ID_ANACT IN {Dans("@branches")}
+              UNION SELECT i.Id FROM {Dans("@ids")} AS i (Id)) AS k
+        INNER JOIN v2.ENTOURAGE AS e ON e.ENTRG_ID_ENTRG = k.Id
         LEFT JOIN v2.ROLE_ENTOURAGE AS ro ON ro.R_ROLEENTOUR_VALEUR = e.ENTRG_ROLE_ENTOURAGE
         LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = e.ENTRG_CIVILITE
         {JointuresPersonne("e", "ENTRG_DEPARTEMENT_NAISS", "ENTRG_PAYS", "ENTRG_NATIONALITE")}
         {JointuresMorale("e", "ENTRG_FORME_JURIDIQUE_UTI", "ENTRG_CODE_GREFFE")}
-        WHERE e.ENTRG_ID_ETBLS IN {Dans("@etablissements")}
-              OR e.ENTRG_ID_ANACT IN {Dans("@branches")}
-              OR e.ENTRG_ID_ENTRG IN {Dans("@ids")}
         ORDER BY e.ENTRG_NUM_ORDRE, e.ENTRG_ID_ENTRG
         """;
 

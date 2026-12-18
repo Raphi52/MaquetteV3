@@ -1182,6 +1182,37 @@ volume, ni les grandes valeurs que les lectures ne citent pas. Les alertes des g
 243, 245) et de 9999 (210) ne sont pas lues pour 3801 : leurs index (`DEMAT_CREFO_PJ`) sont posés, non mesurés. La durée sur le
 serveur de production n'est pas mesurée.
 
+**Le Kbis des vrais témoins (lot 10, 18/12/2026).** La ligne « Bandeau et Kbis » ci-dessus lisait des copies des témoins (le banc
+gardait leur numéro dans chaque copie). Sur les vrais, au volume de RIG_DEV et avec les 64 index, « bandeau et Kbis » prenait
+**0,72 à 2,47 s** à froid, au-delà de 2 s pour 2014B01417 et 2021B01590 (2004B00503, hors banc : 4,26 s). Chaque requête de
+`LectureDossier` et `LectureExtraitKbis` rejouée seule à froid : une seule pesait, celle des **entourages** (1,5 à 3,9 s, 0 à 34
+lignes), puis celle des **mutations de fonds** (0,6 à 0,8 s) ; toutes les autres, moins de 0,15 s. Les index étaient là. La cause
+était dans la requête : une ligne nommée par l'une OU l'autre de trois listes (`ENTRG_ID_ETBLS IN … OR ENTRG_ID_ANACT IN … OR
+ENTRG_ID_ENTRG IN …`) ne se cherche par aucun index ; SQL Server parcourait les 87 127 lignes de `v2.ENTOURAGE` et redécoupait les
+listes pour chacune (17 millions de valeurs découpées pour 2021B01590). Corrigé dans `LectureExtraitKbis.cs` : chaque liste cherche
+par son index, `UNION` réunit les identifiants, et `IS NOT NULL` devant chaque liste dit à SQL Server qu'une branche vide n'en fait
+pas partie (sans lui, `ENTRG_ID_ANACT`, presque toujours vide, lui faisait compter 12 000 lignes par branche et il parcourait encore
+la table : 2 592 pages lues contre 80). De même pour `v2.MUTATION_FONDS`. Et `LectureDossier` passe le numéro de gestion en
+`varchar`, le type de la colonne : en `nvarchar`, chaque numéro de `rec.DossierRcs` était converti et tout
+`IX_DossierRcs_NumeroGestion` parcouru (956 pages lues contre 42). Aucun index ajouté.
+
+| Bandeau et Kbis, à froid, même base | Avant | Après |
+|---|---:|---:|
+| 2021B01590 Revera | 2 466 ms | 345 ms |
+| 2014B01417 GRENOBLE FOOT 38 | 2 168 ms | 434 ms |
+| 1990B00687 ALPINS PRIMEURS | 1 840 ms | 338 ms |
+| 2022B00004 ZEIT · 2022B00003 PRE RUFFIER · 2026A00932 | 1 407 · 1 276 · 715 ms | 345 · 208 · 132 ms |
+| 2004B00503 APPIMMO (mutation et entourage ; outil de mesure du lot) | 4 259 ms | 411 ms |
+
+Ce que l'extrait montre n'a pas changé : `LectureDossier.LireAsync` rend, octet pour octet, le même résultat qu'avant pour les
+10 520 dossiers de la base de dev et 253 de la base au volume ; `kbis-v2` : 469 extraits sur 469, 5 dossiers sans écart ;
+`dossier-copie` : aucun écart. Aucune base n'a d'entourage ni de mutation rattachés à une branche : ancienne et nouvelle requête
+ont été jouées sur des branches posées dans une transaction annulée, listes qui se recouvrent comprises (11 cas, aucun écart).
+Restent sur le OR : `v2.LOI_1956` et `v2.ACTIVITE_CONDITIONS_EXERCICE`, moins de 6 000 lignes et sans index (10 à 20 ms), et
+`v2.SITUATION_MATRIMO`, dont la seconde condition (`= @inscrit`) se cherche déjà (23 pages lues). `v2.COMMUNE` (39 817 lignes,
+nombre fixe) se parcourt toujours, 25 ms : le nom y est en `varchar`, et le comparer en `varchar` changerait l'égalité de certains
+noms (« ŒUILLY » vaut « OEUILLY » en `nvarchar`, pas en `varchar`, essayé le 18/12/2026), ce que 25 ms ne justifient pas.
+
 | Fichier | Rôle |
 |---|---|
 | `Serveur\Recopie\IndexDesLectures.cs` | la liste des index, leur pose rejouable, l'étape de fin du transfert |
@@ -1189,4 +1220,6 @@ serveur de production n'est pas mesurée.
 | `Outils\Repetition\DonneesDev.cs` | les bases de dev en place reçoivent les index (`MettreAJourAsync`) ; le dossier du débiteur de l'inscription témoin (2021B01590) entre dans la copie |
 | `tests\RecopieTransfertCheck\` | index posés à la fin du transfert, second passage sans écriture, base transférée sans eux rattrapée |
 | `tests\EcransMainBaseCheck\VolumeLectures.cs` | la mesure au volume de RIG_DEV : `volume [--garder] [--sans-avant] [--base <nom>]` |
+| `Serveur\Socle\EcransMain\LectureExtraitKbis.cs` | (lot 10) entourages et mutations de fonds cherchés liste par liste, réunis par `UNION` |
+| `Serveur\Socle\EcransMain\LectureDossier.cs` | (lot 10) le numéro de gestion cherché en `varchar`, le type de sa colonne |
 

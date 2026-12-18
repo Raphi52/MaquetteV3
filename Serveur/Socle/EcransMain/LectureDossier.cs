@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
@@ -69,10 +70,13 @@ public static class LectureDossier
         """;
 
     /// <summary>Le dossier RCS <paramref name="numero"/> (blancs retirés) de la base du greffe <paramref name="greffe"/> ; null si aucun ne
-    /// le porte.</summary>
+    /// le porte. Le numéro part en varchar, le type de rec.DossierRcs.NumeroGestion : en nvarchar (le défaut d'une chaîne), SQL Server
+    /// convertissait chaque numéro de la table et parcourait tout IX_DossierRcs_NumeroGestion (210 873 lignes au volume de RIG_DEV) au lieu
+    /// d'y chercher le sien (plan-000b8029, lot 10).</summary>
     public static async Task<DossierLu?> LireAsync(SqlConnection baseGreffe, string greffe, string numero, CancellationToken ct)
     {
-        if ((await Rangee.ToutesAsync(baseGreffe, Requete, ct, new SqlParameter("@numero", CriteresConsultation.Numero(numero)))).FirstOrDefault() is not { } r) return null;
+        var parNumero = new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) };
+        if ((await Rangee.ToutesAsync(baseGreffe, Requete, ct, parNumero)).FirstOrDefault() is not { } r) return null;
         var t = await LectureExtraitKbis.LireAsync(baseGreffe, greffe, r, ct);
         string Premier(string a, string b) => r.T(a) is { Length: > 0 } v ? v : r.T(b);
         var nom = t.Morale ? r.T("INSPM_DENOMINATION_USAGE") : $"{Premier("NomUsage", "Patronyme")} {Premier("INSPP_PRENOM_USAGE", "Prenoms")}".Trim();
