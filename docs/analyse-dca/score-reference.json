@@ -8,7 +8,7 @@
   ],
   "marge": 0.05,
   "jeu": {
-    "versionMoteur": "dca-1.0.0",
+    "versionMoteur": "dca-1.2.0",
     "versionCorrespondances": "motifs-1",
     "le": null,
     "source": "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu",
@@ -282,373 +282,373 @@
     }
   },
   "rigDev": {
-    "versionMoteur": "dca-1.0.0",
+    "versionMoteur": "dca-1.2.0",
     "versionCorrespondances": "motifs-1",
-    "le": "2026-12-18 04:15",
+    "le": "2026-12-18 07:22",
     "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
     "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
-    "depots": 29,
+    "depots": 167,
     "controles": {
       "bilan_lisible": {
-        "verites": 29,
-        "nonJuges": 20,
-        "accords": 0,
+        "verites": 150,
+        "nonJuges": 27,
+        "accords": 103,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 9
+        "neSaitPas": 20
       },
       "capital_social_bilan_vs_kbis": {
-        "verites": 29,
-        "nonJuges": 16,
+        "verites": 150,
+        "nonJuges": 137,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 13
       },
       "cloture_statutaire": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 28,
+        "accords": 150,
         "passesATort": 0,
-        "bloquesATort": 1,
+        "bloquesATort": 0,
         "neSaitPas": 0
       },
       "coherence_forme_juridique": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "coherence_holding": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 28,
+        "accords": 145,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 1
+        "neSaitPas": 5
       },
       "coherence_niveau_confidentialite": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 16,
-        "passesATort": 0,
-        "bloquesATort": 13,
+        "accords": 149,
+        "passesATort": 1,
+        "bloquesATort": 0,
         "neSaitPas": 0
       },
       "coherence_titre_intitule": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "coherence_type_document": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "coherence_type_entreprise": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "fichiers_declares": {
-        "verites": 29,
-        "nonJuges": 20,
-        "accords": 9,
+        "verites": 150,
+        "nonJuges": 27,
+        "accords": 123,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "mention_associe_unique": {
-        "verites": 29,
-        "nonJuges": 4,
-        "accords": 25,
+        "verites": 150,
+        "nonJuges": 71,
+        "accords": 79,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "piece_multiple_fusionnee": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_affectation_resultat": {
-        "verites": 29,
-        "nonJuges": 20,
-        "accords": 7,
+        "verites": 151,
+        "nonJuges": 28,
+        "accords": 115,
+        "passesATort": 0,
+        "bloquesATort": 0,
+        "neSaitPas": 8
+      },
+      "presence_annexes": {
+        "verites": 150,
+        "nonJuges": 13,
+        "accords": 135,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 2
       },
-      "presence_annexes": {
-        "verites": 29,
-        "nonJuges": 10,
-        "accords": 16,
-        "passesATort": 0,
-        "bloquesATort": 0,
-        "neSaitPas": 3
-      },
       "presence_articles_legaux": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_bilan_actif": {
-        "verites": 29,
-        "nonJuges": 20,
-        "accords": 2,
+        "verites": 150,
+        "nonJuges": 27,
+        "accords": 112,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 7
+        "neSaitPas": 11
       },
       "presence_bilan_passif": {
-        "verites": 29,
-        "nonJuges": 20,
-        "accords": 2,
+        "verites": 150,
+        "nonJuges": 27,
+        "accords": 122,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 7
+        "neSaitPas": 1
       },
       "presence_bilan_simplifie": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_compte_de_resultat": {
-        "verites": 29,
-        "nonJuges": 20,
-        "accords": 2,
+        "verites": 150,
+        "nonJuges": 27,
+        "accords": 121,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 7
+        "neSaitPas": 2
       },
       "presence_declaration_confidentialite": {
-        "verites": 29,
-        "nonJuges": 12,
-        "accords": 15,
+        "verites": 151,
+        "nonJuges": 19,
+        "accords": 131,
         "passesATort": 1,
         "bloquesATort": 0,
-        "neSaitPas": 1
+        "neSaitPas": 0
       },
       "presence_donnees_chiffrees_compte_resultat": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_rapport_cac": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_resolution_approuvee": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_signature": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 152,
+        "nonJuges": 152,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_signature_cac": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "presence_texte_legal": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "signature_declaration_confidentialite": {
-        "verites": 29,
-        "nonJuges": 14,
-        "accords": 15,
+        "verites": 150,
+        "nonJuges": 90,
+        "accords": 60,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "taille_entreprise": {
-        "verites": 29,
-        "nonJuges": 14,
-        "accords": 15,
+        "verites": 150,
+        "nonJuges": 90,
+        "accords": 60,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "valeur_bilan_vs_pvag": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_continuite_exercices": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 148,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0
+        "neSaitPas": 2
       },
       "verification_date_cloture": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_date_fin_societe": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_date_lieu_signature": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_date_piece": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 151,
+        "nonJuges": 151,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_denomination": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 24,
+        "accords": 149,
         "passesATort": 0,
-        "bloquesATort": 5,
-        "neSaitPas": 0
+        "bloquesATort": 0,
+        "neSaitPas": 1
       },
       "verification_exercice_deja_depose": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 28,
+        "accords": 150,
         "passesATort": 0,
-        "bloquesATort": 1,
+        "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_frais_dca": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 158,
+        "nonJuges": 158,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_greffe": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_identite_signataire": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_qualite_signataire": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_rapport_complet": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_signataire_kbis": {
-        "verites": 29,
-        "nonJuges": 29,
+        "verites": 150,
+        "nonJuges": 150,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_siren": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       },
       "verification_type_rapport": {
-        "verites": 29,
+        "verites": 150,
         "nonJuges": 0,
-        "accords": 29,
+        "accords": 150,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0
       }
     },
     "total": {
-      "verites": 1276,
-      "nonJuges": 741,
-      "accords": 464,
-      "passesATort": 1,
-      "bloquesATort": 20,
-      "neSaitPas": 50
+      "verites": 6613,
+      "nonJuges": 3444,
+      "accords": 3102,
+      "passesATort": 2,
+      "bloquesATort": 0,
+      "neSaitPas": 65
     }
   }
 }

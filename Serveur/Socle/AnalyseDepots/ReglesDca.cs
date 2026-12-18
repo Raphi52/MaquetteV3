@@ -209,6 +209,14 @@ public static partial class ReglesDca
         return Ok(preuve, d.Inpi.Lu ? "le SIREN est le même dans le flux, le JSON INPI et le dossier RCS" : "le SIREN du flux est celui du dossier RCS (pas de JSON INPI)");
     }
 
+    /// <summary>
+    /// La denomination declaree (JSON INPI, sinon la ligne du flux) contre les noms du registre : denomination sociale et d'usage, ANCIENNE
+    /// denomination (INSPM_DENOMINATION_USAGE_ANC), sigle et nom commercial. Meme nom au sens de <see cref="MemeNom"/> : Conforme. Sinon, avec
+    /// le MEME SIREN que le dossier, la societe est identifiee et c'est son nom qui est a verifier (changement non inscrit, nom tenu par
+    /// l'INPI) : « Je ne sais pas », sans reclamation -- RIG v2 ne controle pas la denomination, et aucun des 11 015 motifs de reclamation
+    /// de RIG_DEV depuis 2025 ne la vise. SIREN different : Non conforme, avec motif. Lot 8 : en dca-1.1.0, 8 blocages a tort sur 167 depots
+    /// de RIG_DEV valides par le greffier (ancienne denomination 4 fois, forme abregee, sigle, coop en toutes lettres, nom inconnu meme SIREN).
+    /// </summary>
     private static Regle RegleDenomination(DossierDca d)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : rien à comparer");
@@ -216,15 +224,25 @@ public static partial class ReglesDca
             ? (d.Inpi.Denomination, Source.DeChamp(d.ChampInpi("annualAccount.companyName")), false)
             : (d.Flux.RaisonSociale, Source.DeChamp(d.ChampFlux("DMTDCA_RAISON_SOCIALE")), d.Flux.RaisonSociale.Length >= 50);
         if (string.IsNullOrWhiteSpace(trouve)) return NeSaitPas("ni le JSON INPI ni le flux ne déclarent de dénomination");
-        var attendus = new[] { dossier.Denomination, dossier.DenominationUsage }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
-        var preuve = new Preuve(trouve.Trim(), src, attendus.Count > 0 ? string.Join(" / ", attendus) : "(vide)",
+        var noms = new (string Nom, string Champ, string Quoi)[]
+        {
+            (dossier.Denomination, "v2.INSCRIT_PM.INSPM_DENOMINATION_STATUT", "dénomination"), (dossier.DenominationUsage, "v2.INSCRIT_PM.INSPM_DENOMINATION_USAGE", "dénomination d'usage"),
+            (dossier.DenominationAncienne, "v2.INSCRIT_PM.INSPM_DENOMINATION_USAGE_ANC", "ancienne dénomination"),
+            (dossier.Sigle, "v2.INSCRIT_PM.INSPM_SIGLE", "sigle"), (dossier.NomCommercial, "v2.INSCRIT_PM.INSPM_NOM_COMMERCIAL", "nom commercial"),
+        }.Where(x => !string.IsNullOrWhiteSpace(x.Nom)).ToList();
+        var actuels = new[] { dossier.Denomination, dossier.DenominationUsage }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
+        var preuve = new Preuve(trouve.Trim(), src, actuels.Count > 0 ? string.Join(" / ", actuels) : "(vide)",
                                 Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_DENOMINATION_STATUT / INSPM_DENOMINATION_USAGE")));
-        if (attendus.Count == 0) return NeSaitPas("le dossier RCS n'a pas de dénomination", preuve);
-        var n = NomCompare(trouve);
-        if (attendus.Any(a => NomCompare(a) == n || (tronquee && NomCompare(a).StartsWith(n, StringComparison.Ordinal))))
-            return Ok(preuve, "même dénomination, aux accents, à la casse, à la ponctuation et à la forme juridique près");
-        return Non(preuve, "la dénomination déclarée n'est pas celle du registre",
-                   $"La dénomination déclarée « {trouve.Trim()} » n'est pas celle inscrite au registre (« {attendus[0]} »).");
+        if (noms.Count == 0) return NeSaitPas("le dossier RCS n'a pas de dénomination", preuve);
+        if (noms.FirstOrDefault(x => MemeNom(trouve, x.Nom, tronquee)) is { Nom.Length: > 0 } meme)
+            return Ok(new Preuve(trouve.Trim(), src, meme.Nom.Trim(), Source.DeChamp(d.ChampDossier(meme.Champ))),
+                      meme.Quoi == "dénomination" || meme.Quoi == "dénomination d'usage"
+                          ? "même dénomination, aux accents, à la casse, à la ponctuation, à la forme juridique et aux abréviations près"
+                          : $"c'est {(meme.Quoi == "ancienne dénomination" ? "l'ancienne dénomination" : $"le {meme.Quoi}")} inscrit au registre : même société");
+        if (Chiffres(d.Flux.Siren) is { Length: > 0 } siren && siren == Chiffres(dossier.Siren))
+            return NeSaitPas($"la dénomination déclarée n'est ni la dénomination, ni l'ancienne, ni le sigle, ni le nom commercial du registre, mais même SIREN que le dossier ({siren}) : la société est identifiée, son nom est à vérifier (changement non inscrit ?)", preuve);
+        return Non(preuve, "la dénomination déclarée n'est pas celle du registre, et le SIREN du flux n'est pas celui du dossier",
+                   $"La dénomination déclarée « {trouve.Trim()} » n'est pas celle inscrite au registre (« {(actuels.Count > 0 ? actuels[0] : noms[0].Nom)} »).");
     }
 
     /// <summary>
@@ -265,7 +283,10 @@ public static partial class ReglesDca
         => d.Exercices.FirstOrDefault(e => e.DateCloture == cloture.Date) is { } e ? $" ; l'exercice {e.Id} du dossier a cette clôture" : "";
 
     /// <summary>La cloture statutaire (Exercice.ErreurDateCloture, RigMetier Depot\Exercice.cs:481-509) : hors date, RIG v2 envoie une lettre
-    /// d'avertissement, il ne reclame pas -- Non conforme SANS motif de reclamation (synthese « A revoir »).</summary>
+    /// d'avertissement, il ne reclame pas -- Non conforme SANS motif de reclamation (synthese « A revoir »). La date statutaire inscrite est
+    /// celle d'AUJOURD'HUI : si l'exercice precedent du registre est clos au meme jour et mois que celui-ci et qu'un exercice SUIVANT l'est a
+    /// la date statutaire, elle a change apres cette cloture, qui suit la date en vigueur alors -- Conforme (lot 8 : flux 72849 de RIG_DEV,
+    /// clos le 31/12/2024 et depose le 16/06/2025, date statutaire passee au 31/10 par une modification « EXER » du 30/10/2025).</summary>
     private static Regle RegleClotureStatutaire(DossierDca d)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de clôture statutaire à comparer");
@@ -279,9 +300,15 @@ public static partial class ReglesDca
         if (!d.Exercices.Any(e => e.DateCloture < cloture.Date))
             return SansObjet(preuve, "premier exercice connu du dossier : sa clôture peut différer de la date statutaire");
         var finFevrier = (jjmm is "2802" or "2902") && (statutaire is "2802" or "2902");
-        return jjmm == statutaire || finFevrier
-            ? Ok(preuve, "l'exercice est clos à la date statutaire")
-            : Non(preuve, "exercice clos hors de la date statutaire : RIG v2 envoie une lettre d'avertissement (Exercice.ErreurDateCloture), il ne réclame pas", null);
+        if (jjmm == statutaire || finFevrier) return Ok(preuve, "l'exercice est clos à la date statutaire");
+        static string JjMm(DateTime? x) => x?.ToString("ddMM", CultureInfo.InvariantCulture) ?? "";
+        var precedent = d.Exercices.Where(e => e.DateCloture < cloture.Date).OrderBy(e => e.DateCloture).Last();
+        if (JjMm(precedent.DateCloture) == jjmm
+            && d.Exercices.Where(e => e.DateCloture > cloture.Date).OrderBy(e => e.DateCloture).FirstOrDefault(e => JjMm(e.DateCloture) == statutaire) is { } suivant)
+            return Ok(new Preuve(preuve.Trouve, srcCloture, cloture.ToString("dd/MM", CultureInfo.InvariantCulture),
+                                 Source.DeChamp(d.ChampDossier($"v2.EXERCICE.EXRCC_DATE_CLOTURE (exercice {suivant.Id}, clos le {Jour(suivant.DateCloture)} à la date statutaire d'aujourd'hui ; exercice {precedent.Id}, clos le {Jour(precedent.DateCloture)} comme celui-ci)"))),
+                      $"date statutaire changée après cette clôture : le registre clôt les exercices le {cloture.ToString("dd/MM", CultureInfo.InvariantCulture)} jusqu'à celui-ci, puis le {preuve.Attendu} à partir du {Jour(suivant.DateCloture)}");
+        return Non(preuve, "exercice clos hors de la date statutaire : RIG v2 envoie une lettre d'avertissement (Exercice.ErreurDateCloture), il ne réclame pas", null);
     }
 
     /// <summary>La fin de la societe : son terme statutaire (INSPM_EXPIRATION_PM) ou sa radiation avant la cloture -- a revoir (prorogation,
@@ -305,7 +332,10 @@ public static partial class ReglesDca
     // EXERCICES
     // --------------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>L'exercice commence le lendemain de la cloture de l'exercice precedent du dossier.</summary>
+    /// <summary>L'exercice commence le lendemain de la cloture de l'exercice precedent du dossier. Le debut n'est connu que par une DECLARATION
+    /// (formulaire INPI, ou duree du flux) : s'il contredit la cloture precedente du registre, la base seule ne dit pas lequel se trompe, et
+    /// la periode imprimee sur le bilan tranche -- « Je ne sais pas », comme l'IA de RIG v2 qui rend « PROCHE » (lot 8 : flux 88925 et 89050
+    /// de RIG_DEV, valides par le greffier, ou dca-1.1.0 proposait une reclamation).</summary>
     private static Regle RegleContinuite(DossierDca d)
     {
         if (d.Cloture() is not ({ } cloture, var srcCloture)) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
@@ -332,14 +362,17 @@ public static partial class ReglesDca
         var sansDepot = precedent.Depose ? "" : $" (l'exercice précédent, clos le {Jour(precedent.DateCloture)}, n'est pas déposé)";
         return debut.Value.Date == attendu
             ? Ok(preuve, "l'exercice commence le lendemain de la clôture précédente" + sansDepot)
-            : Non(preuve, $"l'exercice commence le {Jour(debut)} au lieu du {Jour(attendu)}{sansDepot}",
-                  $"La date de début de l'exercice ({Jour(debut)}) ne suit pas la clôture de l'exercice précédent ({Jour(precedent.DateCloture)}).");
+            : NeSaitPas($"l'exercice commence le {Jour(debut)} au lieu du {Jour(attendu)}{sansDepot} : le début déclaré contredit la clôture précédente du registre, la période imprimée sur le bilan tranche (lecture IA)", preuve);
     }
 
     /// <summary>
-    /// Un exercice deja depose a la meme date de cloture, par un AUTRE depot (pas celui de ce flux) : refuse, sauf si le dernier depot etait
-    /// confidentiel et que le nouveau ne l'est pas, ou avait le resultat confidentiel et que le nouveau n'a ni bilan ni resultat confidentiel
-    /// (ETP_EXERCICES.cs:161-180, la regle du geste « Valider le dépôt », EcrivainComptesAnnuels.cs controle 4).
+    /// Un exercice deja depose a la meme date de cloture, par un AUTRE depot (pas celui de ce flux, et fait avant son arrivee : DossierDca) :
+    /// refuse, sauf si l'INPI declare un depot « annule et remplace » (comptesAnnuels.nouveauDepot, le « redepose » de RIG v2 :
+    /// FluxGeneriqueDca.cs:989-990 ; RIG v2 selectionne alors l'exercice deja depose sans alerte, PROC_DCA.cs:1690-1707 -- ou
+    /// modeExpert.depotRectificatif, la « rectification du dossier déposé » qu'attend son IA, OPE_CONTROLE_EXERCICES.cs:33), ou si le dernier
+    /// depot etait confidentiel et que le nouveau ne l'est pas, ou avait le resultat confidentiel et que le nouveau n'a ni bilan ni resultat
+    /// confidentiel (ETP_EXERCICES.cs:161-180, la regle du geste « Valider le dépôt », EcrivainComptesAnnuels.cs controle 4). Lot 8 : flux
+    /// 88867 de RIG_DEV, « annule et remplace » valide par le greffier, bloque a tort en dca-1.1.0.
     /// </summary>
     private static Regle RegleDejaDepose(DossierDca d)
     {
@@ -355,6 +388,11 @@ public static partial class ReglesDca
         var (bilan, resultat) = Confidentialites(d);
         var preuve = new Preuve($"dépôt {dernier.Numero} du {Jour(dernier.Date)}{(dernier.Confidentiel ? ", confidentiel" : dernier.ResultatConfidentiel ? ", résultat confidentiel" : "")}",
                                 Source.DeChamp(d.ChampDossier($"v2.DEPOT_RCS de l'exercice {exercice.Id}")), "aucun dépôt antérieur, ou levée de confidentialité", srcFlux);
+        if (d.Inpi.Lu && (d.Inpi.NouveauDepot == true || d.Inpi.DepotRectificatif == true))
+            return Ok(new Preuve(preuve.Trouve, preuve.DeTrouve, "« annule et remplace » déclaré à l'INPI",
+                                 Source.DeChamp(d.ChampInpi(d.Inpi.NouveauDepot == true ? "annualAccount.content.comptesAnnuels.nouveauDepot"
+                                                                                         : "annualAccount.content.comptesAnnuels.modeExpert.depotRectificatif"))),
+                      $"l'INPI déclare un dépôt « annule et remplace » : il remplace le dépôt {dernier.Numero} (PROC_DCA.cs:1690-1707)");
         if ((dernier.Confidentiel && !bilan) || (dernier.ResultatConfidentiel && !bilan && !resultat))
             return Ok(preuve, $"le dépôt {dernier.Numero} était confidentiel, celui-ci ne l'est pas : il le remplace (ETP_EXERCICES.cs:161-180)");
         return Non(preuve, $"les comptes de l'exercice clos le {Jour(cloture)} sont déjà déposés{(d.Inpi.DepotRectificatif == true ? " (l'INPI le déclare rectificatif)" : "")}",
@@ -387,30 +425,49 @@ public static partial class ReglesDca
         3 => "présentation simplifiée (moyenne entreprise)", 4 => "résultat et rapport du commissaire confidentiels", _ => $"niveau {n} inconnu",
     };
 
-    /// <summary>Ce que la ligne du flux declare contre le JSON INPI : RIG v2 recopie compteBilan.confidentiel, compteResultat.confidentiel et
-    /// depotSimplifie (FluxGeneriqueDca.cs:707-718), et le niveau doit dire la meme chose (FluxGeneriqueDca.cs:1368-1460).</summary>
+    /// <summary>
+    /// Le niveau de confidentialite du JSON INPI contre ses propres cases, et la ligne du flux contre ce que RIG v2 y recopie.
+    ///   1. Les cases du JSON : compteBilan.confidentiel, compteResultat.confidentiel et depotSimplifie -- ou, en MODE EXPERT, ou l'INPI
+    ///      n'envoie ni compteBilan ni compteResultat (22 588 des 22 724 depots DCADEMAT tranches de RIG_DEV depuis 2025),
+    ///      modeExpert.confidentialityStatement, confidentialityIncomeStatement et depotSimplifie. Le niveau doit dire la meme chose
+    ///      (FluxGeneriqueDca.cs:1368-1460).
+    ///   2. La ligne du flux : RIG v2 n'y recopie QUE compteBilan.confidentiel, compteResultat.confidentiel et depotSimplifie, « non » s'ils
+    ///      sont absents (FluxGeneriqueDca.cs:700-710) ; elle ne se compare qu'a eux. Jusqu'a dca-1.1.0 elle etait comparee au niveau : en
+    ///      mode expert, ses « non » par construction bloquaient (lot 8 : 87 blocages a tort sur 167 depots mesures ; 17 217 des 22 724
+    ///      depots tranches de RIG_DEV depuis 2025, aux niveaux 1, 2 et 4, l'auraient ete).
+    /// </summary>
     private static Regle RegleNiveau(DossierDca d)
     {
         var f = d.Flux;
         string Flux(bool b, bool r, bool s) => $"bilan confidentiel {(b ? "oui" : "non")}, résultat confidentiel {(r ? "oui" : "non")}, présentation simplifiée {(s ? "oui" : "non")}";
         var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_CONFIDENTIALITE / DMTDCA_RESULTAT_CONFI / DMTDCA_PRESENTATION_SIMPLIFIEE"));
         var trouve = Flux(f.Confidentialite, f.ResultatConfidentiel, f.PresentationSimplifiee);
-        if (!d.Inpi.Lu || d.Inpi.NiveauConfidentialite is not { } n)
+        var i = d.Inpi;
+        if (!i.Lu || i.NiveauConfidentialite is not { } n)
             return SansObjet(new Preuve(trouve, srcFlux, "pas de JSON INPI à comparer", Source.DeChamp(d.ChampFlux("DMTDCA_XMLT"))),
-                             $"flux sans niveau INPI ({d.Inpi.Raison ?? "niveauConfidentialite absent"}) : les confidentialités sont celles de la ligne du flux");
-        var (b, r, s) = (d.Inpi.BilanConfidentiel ?? n == 1, d.Inpi.ResultatConfidentiel ?? n is 2 or 4, d.Inpi.DepotSimplifie ?? n == 3);
-        var preuve = new Preuve(trouve, srcFlux, $"niveau {n} « {LibelleNiveau(n)} » : {Flux(b, r, s)}",
-                                Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.niveauConfidentialite, compteBilan, compteResultat, depotSimplifie")));
-        var ecarts = new List<string>();
-        if (f.Confidentialite != b) ecarts.Add("bilan confidentiel");
-        if (f.ResultatConfidentiel != r) ecarts.Add("résultat confidentiel");
-        if (f.PresentationSimplifiee != s) ecarts.Add("présentation simplifiée");
+                             $"flux sans niveau INPI ({i.Raison ?? "niveauConfidentialite absent"}) : les confidentialités sont celles de la ligne du flux");
+        // 1. Une case du JSON : la case classique, sinon celle du mode expert ; absente des deux, celle qu'implique le niveau (rien a opposer).
+        static (bool Oui, string? Champ) Case(bool? classique, string champClassique, bool? expert, string champExpert, bool implique)
+            => classique is { } x ? (x, champClassique) : expert is { } y ? (y, champExpert) : (implique, null);
+        var b = Case(i.BilanConfidentiel, "compteBilan.confidentiel", i.ExpertBilanConfidentiel, "modeExpert.confidentialityStatement", n == 1);
+        var r = Case(i.ResultatConfidentiel, "compteResultat.confidentiel", i.ExpertResultatConfidentiel, "modeExpert.confidentialityIncomeStatement", n is 2 or 4);
+        var s = Case(i.DepotSimplifie, "depotSimplifie", i.ExpertDepotSimplifie, "modeExpert.depotSimplifie", n == 3);
+        static string Dit(string nom, (bool Oui, string? Champ) c) => $"{nom} {(c.Oui ? "oui" : "non")}{(c.Champ is { } ch ? $" ({ch})" : "")}";
+        var preuve = new Preuve(trouve, srcFlux, $"niveau {n} « {LibelleNiveau(n)} » : {Dit("bilan confidentiel", b)}, {Dit("résultat confidentiel", r)}, {Dit("présentation simplifiée", s)}",
+                                Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.niveauConfidentialite, compteBilan, compteResultat, depotSimplifie, modeExpert")));
         if (n is < 0 or > 4) return NeSaitPas($"niveau de confidentialité INPI {n} inconnu (0 à 4)", preuve);
-        var incoherent = (n == 1 && !b) || (n is 2 or 4 && !r) || (n == 3 && !s) || (n == 0 && (b || r || s));
-        if (incoherent) ecarts.Add($"le niveau {n} ne correspond pas aux cases du JSON INPI");
+        var ecarts = new List<string>();
+        if ((n == 1 && !b.Oui) || (n is 2 or 4 && !r.Oui) || (n == 3 && !s.Oui) || (n == 0 && (b.Oui || r.Oui || s.Oui)))
+            ecarts.Add($"le niveau {n} ne correspond pas aux cases du JSON INPI");
+        // 2. La ligne du flux contre ce que RIG v2 y recopie (FluxGeneriqueDca.cs:700-710).
+        if (f.Confidentialite != (i.BilanConfidentiel ?? false)) ecarts.Add("bilan confidentiel de la ligne du flux");
+        if (f.ResultatConfidentiel != (i.ResultatConfidentiel ?? false)) ecarts.Add("résultat confidentiel de la ligne du flux");
+        if (f.PresentationSimplifiee != (i.DepotSimplifie ?? false)) ecarts.Add("présentation simplifiée de la ligne du flux");
+        var expert = new[] { b.Champ, r.Champ, s.Champ }.Any(c => c?.StartsWith("modeExpert", StringComparison.Ordinal) == true);
         return ecarts.Count == 0
-            ? Ok(preuve, "le flux déclare les confidentialités du JSON INPI")
-            : Non(preuve, $"écart entre la ligne du flux et le JSON INPI : {string.Join(", ", ecarts)} -- à revoir, RIG v2 coche d'office celles du flux (PROC_DCA.cs:1722-1730)", null);
+            ? Ok(preuve, expert ? "le niveau concorde avec les cases du mode expert ; la ligne du flux porte ce que RIG v2 recopie de compteBilan et compteResultat (absents en mode expert : « non »)"
+                                : "le flux déclare les confidentialités du JSON INPI")
+            : Non(preuve, $"écart : {string.Join(", ", ecarts)} -- à revoir, RIG v2 coche d'office celles du flux (PROC_DCA.cs:1722-1730)", null);
     }
 
     /// <summary>
@@ -674,6 +731,44 @@ public static partial class ReglesDca
         var mots = Regex.Replace(SansAccents(s).ToUpperInvariant().Replace("&", " ET "), "[^A-Z0-9]+", " ")
                         .Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => !Formes.Contains(m));
         return string.Join(' ', mots);
+    }
+
+    /// <summary>Les mots qui ne nomment pas : articles, « SOCIETE », formes juridiques ecrites en toutes lettres.</summary>
+    private static readonly HashSet<string> MotsGeneriques =
+        ["SOCIETE", "STE", "LA", "LE", "LES", "L", "DE", "DU", "DES", "D", "ET", "EN", "A", "AU", "AUX", "ANONYME", "SIMPLIFIEE", "RESPONSABILITE",
+         "LIMITEE", "UNIPERSONNELLE", "PAR", "ACTIONS", "CIVILE", "COOPERATIVE", "AGRICOLE"];
+
+    private static List<string> MotsDuNom(string s) => [.. NomCompare(s).Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(m => !MotsGeneriques.Contains(m))];
+
+    /// <summary>
+    /// Deux denominations nomment-elles la meme societe ? Mot a mot apres <see cref="NomCompare"/> (accents, casse, ponctuation, formes
+    /// juridiques) et sans les mots qui ne nomment pas (« SOCIETE », articles, formes en toutes lettres) : les memes mots ; ou, quand l'une
+    /// en a au moins deux, ses mots sont DANS L'ORDRE des mots de l'autre ou leurs debuts d'au moins trois lettres -- une denomination abregee
+    /// (« SEMINAIRE REUSSITE RECEP RESTAUR » pour « 2S3R Service, Séminaire, Réussite, Réception, Restauration »), un nom sans son sigle
+    /// (« GRENOBLE RODAGE INDUSTRIE » pour « GRENOBLE RODAGE INDUSTRIE - G.R.I. »). <paramref name="tronquee"/> : la declaree est coupee
+    /// (DMTDCA_RAISON_SOCIALE, 50 caracteres) et peut s'arreter au milieu d'un mot. Lot 8 : flux 67473, 89171 et 89172 de RIG_DEV.
+    /// </summary>
+    public static bool MemeNom(string declaree, string registre, bool tronquee = false)
+    {
+        var (a, b) = (MotsDuNom(declaree), MotsDuNom(registre));
+        if (a.Count == 0 || b.Count == 0) return false;
+        if (a.SequenceEqual(b)) return true;
+        if (tronquee && string.Join(' ', b).StartsWith(string.Join(' ', a), StringComparison.Ordinal)) return true;
+        return Inclus(a, b) || Inclus(b, a);
+    }
+
+    /// <summary>Les mots de <paramref name="court"/> (deux au moins) sont, dans l'ordre, des mots de <paramref name="autre"/> ou leurs debuts
+    /// d'au moins trois lettres.</summary>
+    private static bool Inclus(List<string> court, List<string> autre)
+    {
+        if (court.Count < 2) return false;
+        var j = 0;
+        foreach (var m in court)
+        {
+            while (j < autre.Count && autre[j] != m && !(m.Length >= 3 && autre[j].StartsWith(m, StringComparison.Ordinal))) j++;
+            if (j++ >= autre.Count) return false;
+        }
+        return true;
     }
 
     /// <summary>Un montant cite : « 1 234 567,89 », « 1.234.567,89 », « 1234567.89 », « -12 345 », « (12 345) », « 12 345 € ».</summary>

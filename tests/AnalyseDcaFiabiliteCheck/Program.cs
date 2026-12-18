@@ -18,8 +18,12 @@ namespace AnalyseDcaFiabiliteCheck;
 // MESURE SUR RIG_DEV (lecture seule) :
 //   AnalyseDcaFiabiliteCheck.exe --mesure [--serveur SQL-DEV\DEV] [--base RIG_DEV] [--base-v3 <base V3 du serveur local>] [--sans-v3]
 //       [--pieces <dossier des flux du greffe>] [--du 2025-01-01] [--au <date incluse>] [--max-v3 <n>] [--paralleles 6]
+//       [--dossiers auto|v3|source] [--avant <score-reference.json d'une autre version>] [--avant-note <d'ou vient cet avant>]
 //       [--rapport docs/analyse-dca/fiabilite.md] [--marge 0.05] [--ecrire-reference]
-// ecrit le rapport lisible et compare a la section « rigDev » du score de reference (1 si un controle fait moins bien).
+// ecrit le rapport lisible et compare a la section « rigDev » du score de reference (1 si un controle fait moins bien). --dossiers : ou le
+// moteur lit les dossiers (auto : la copie V3 quand elle a le flux, sinon la base source, tables dbo.* de RIG_DEV ; MesureBase.cs). Le
+// tableau « avant / apres » du rapport met la section « rigDev » d'avant la mesure (ou celle du fichier --avant) en face de la mesure ; les
+// blocages a tort examines a la main sont dans blocages-a-tort.json, chacun en face du verdict d'aujourd'hui.
 // --ecrire-reference (les deux modes) remplace la section mesuree du score de reference : c'est le geste qui ACCEPTE un nouveau niveau.
 
 internal static class Programme
@@ -45,7 +49,8 @@ internal static class Programme
     };
 
     private sealed record Arguments(bool Mesure, string Serveur, string Base, string? BaseV3, bool SansV3, string? Pieces, DateTime Du, DateTime Au,
-                                    int? MaxV3, int Paralleles, string? Rapport, double? Marge, bool EcrireReference, string? Jeu)
+                                    int? MaxV3, int Paralleles, string? Rapport, double? Marge, bool EcrireReference, string? Jeu,
+                                    MesureBase.SourceDossiers Dossiers = MesureBase.SourceDossiers.Auto, string? Avant = null, string? AvantNote = null)
     {
         public static Arguments Lire(string[] args)
         {
@@ -70,6 +75,13 @@ internal static class Programme
                     "--marge" => a with { Marge = double.Parse(Valeur(ref i), CultureInfo.InvariantCulture) },
                     "--ecrire-reference" => a with { EcrireReference = true },
                     "--jeu" => a with { Jeu = Valeur(ref i) },
+                    "--dossiers" => a with { Dossiers = Valeur(ref i) switch
+                    {
+                        "auto" => MesureBase.SourceDossiers.Auto, "v3" => MesureBase.SourceDossiers.V3, "source" => MesureBase.SourceDossiers.Source,
+                        var v => throw new ArgumentException($"--dossiers : auto, v3 ou source (pas « {v} »)"),
+                    } },
+                    "--avant" => a with { Avant = Valeur(ref i) },
+                    "--avant-note" => a with { AvantNote = Valeur(ref i) },
                     _ => throw new ArgumentException($"option inconnue : {args[i]}"),
                 };
             if (a.Marge is < 0 or > 1) throw new ArgumentException("--marge : une fraction entre 0 et 1 (0.05 = 5 points)");
@@ -114,17 +126,24 @@ internal static class Programme
             pieces = Path.Combine(serveur, OptionsPieces.Partage, "9995"); // RIG_DEV = greffe 9995 sur le partage (lot 2, appsettings.Development.json)
         Console.WriteLine($"Mesure de fiabilité : {a.Serveur} / {a.Base}, du {a.Du:dd/MM/yyyy} au {a.Au.AddDays(-1):dd/MM/yyyy}, pièces : {pieces ?? "aucune"}.");
 
-        var r = await MesureBase.MesurerAsync(new MesureBase.Options(a.Serveur, a.Base, a.BaseV3, pieces, a.Du, a.Au, a.MaxV3, a.SansV3, a.Paralleles),
-                                              table, CancellationToken.None);
+        var r = await MesureBase.MesurerAsync(new MesureBase.Options(a.Serveur, a.Base, a.BaseV3, pieces, a.Du, a.Au, a.MaxV3, a.SansV3, a.Paralleles,
+                                                                     a.Dossiers), table, CancellationToken.None);
         var e = Evaluation.Evaluer(r.Depots, table);
         var score = ScoreReference.Lire(cheminScore);
         var marge = a.Marge ?? score.Marge;
         var regressions = score.RigDev is { } reference ? Garde.Regressions(e.V3Tous, reference, marge) : [];
+        // L'« avant » du rapport : la section rigDev d'un autre fichier (--avant), sinon celle que cette mesure compare (et remplace).
+        var avant = a.Avant is { } f ? ScoreReference.Lire(Path.GetFullPath(f)).RigDev
+                                     ?? throw new InvalidDataException($"--avant {f} : pas de section « rigDev »")
+                                     : score.RigDev;
+        var expliques = BlocageExplique.Lire(Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "blocages-a-tort.json"));
         var rapport = Path.GetFullPath(a.Rapport ?? Path.Combine(racine, "docs", "analyse-dca", "fiabilite.md"));
         Directory.CreateDirectory(Path.GetDirectoryName(rapport)!);
-        await File.WriteAllTextAsync(rapport, Rapport.Ecrire(r.Contexte, e, table, regressions, marge, score.RigDev is not null), new UTF8Encoding(false));
+        await File.WriteAllTextAsync(rapport, Rapport.Ecrire(r.Contexte, e, table, regressions, marge, score.RigDev is not null, avant, expliques, a.AvantNote),
+                                     new UTF8Encoding(false));
         Console.WriteLine($"Rapport écrit : {rapport}");
         Resume(e);
+        BloquesATort(e, table);
         if (a.EcrireReference)
         {
             score = score with { RigDev = ScoreSection.De(e.V3Tous, table.Version, r.Contexte.Le.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
@@ -137,6 +156,23 @@ internal static class Programme
         Console.WriteLine(regressions.Count == 0 ? "AnalyseDcaFiabiliteCheck --mesure : aucun contrôle ne fait moins bien que la référence."
                                                  : $"AnalyseDcaFiabiliteCheck --mesure : {regressions.Count} régression(s).");
         return regressions.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Chaque blocage a tort et chaque laisse passer a tort du moteur V3, en clair, sur la console (pas dans le rapport) : de quoi les
+    /// retrouver en base.</summary>
+    private static void BloquesATort(Evaluation e, Correspondances table)
+    {
+        foreach (var d in e.Depots.Where(d => d.V3 is not null))
+            foreach (var (c, v) in Reference.Verites(d.Decision, table, d.V3!.Resultats.Select(x => x.Id)))
+            {
+                var x = d.V3.Resultats.First(r => r.Id == c);
+                var tort = (v.Verite, AnalyseV3.Rendre(x)) switch
+                {
+                    (Verite.Conforme, Rendu.Bloque) => "BLOQUÉ À TORT", (Verite.NonConforme, Rendu.Passe) => "LAISSÉ PASSER À TORT", _ => null,
+                };
+                if (tort is not null)
+                    Console.WriteLine($"  {tort} : flux {d.Decision.IdFlux} ({d.Decision.EtatLisible}, {v.Origine}), {c} : {x.Raison} | trouvé : {x.Preuve?.Trouve} | attendu : {x.Preuve?.Attendu}");
+            }
     }
 
     private static void Resume(Evaluation e)
@@ -185,10 +221,22 @@ internal static class Programme
             depots.Count(d => d.Decision.Etat == "V"), depots.Count(d => d.Decision.Etat == "N"), depots.Count(d => d.Decision.Etat == "O"),
             depots.Count(d => d.V2 is not null), depots.Count(d => d.V3 is not null), depots.Count(d => d.V3 is { } x && AnalyseV3.PiecesLues(x)),
             depots.Count(d => d.V3 is null), depots.Count(d => d.V3 is { } x && AnalyseV3.PiecesLues(x)), depots.Sum(d => d.Decision.Avis.Count), []);
-        var md = Rapport.Ecrire(contexte, e, table, regressions, marge, score.Jeu is not null);
+        // Le tableau avant / apres (contre la reference du jeu) et les blocages a tort un par un : un blocage explique qui ne bloque plus, et
+        // ceux d'aujourd'hui que rien n'explique (« non examiné ») -- les deux sections du lot 8, jouees ici sans base.
+        var explique = new BlocageExplique([depots[0].Decision.IdFlux], ReglesDca.Siren, "dca-0.0.0", "règle", "essai du banc", "jeu figé");
+        var md = Rapport.Ecrire(contexte, e, table, regressions, marge, score.Jeu is not null, score.Jeu, [explique]);
         foreach (var morceau in new[] { "| Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord", "## Pourquoi le moteur V3 ne sait pas", "## La décision du greffier se lit-elle par motif ?", "## En tout",
-                                        $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`" })
+                                        $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`",
+                                        "## Avant / après", "| **Tous les contrôles** |", "## Les blocages à tort du moteur V3, un par un", "| essai du banc | jeu figé |" })
             Exiger(md.Contains(morceau, StringComparison.Ordinal), $"le rapport contient « {morceau} »");
+        Exiger(md.Contains("| `verification_siren` | " + depots[0].Decision.IdFlux + " | `dca-0.0.0` | conforme ×1", StringComparison.Ordinal),
+               "un blocage expliqué est mis en face du verdict d'aujourd'hui (mesuré : conforme)");
+        if (e.V3Tous.Total.BloquesATort > 0)
+            Exiger(md.Contains("| non examiné |", StringComparison.Ordinal), "un blocage à tort d'aujourd'hui que rien n'explique est nommé « non examiné »");
+        if (e.V3Tous.Total.PassesATort > 0)
+            Exiger(md.Contains("### Et les laissés passer à tort", StringComparison.Ordinal), "les laissés passer à tort d'aujourd'hui ont leur tableau");
+        Exiger(md.Contains("**lecture IA fermée**", StringComparison.Ordinal) || md.Contains("**règle**", StringComparison.Ordinal) || md.Contains("**pièce**", StringComparison.Ordinal),
+               "le tableau avant / après dit pourquoi le moteur V3 reste sous RIG v2 là où il l'est");
         if (a.Rapport is { } chemin)
         {
             await File.WriteAllTextAsync(chemin, md, new UTF8Encoding(false));

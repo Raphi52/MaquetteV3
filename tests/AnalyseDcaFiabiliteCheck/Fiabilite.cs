@@ -450,6 +450,22 @@ public static class Garde
 // LE RAPPORT LISIBLE (docs/analyse-dca/fiabilite.md)
 // ------------------------------------------------------------------------------------------------------------------------------------
 
+/// <summary>
+/// Des BLOCAGES A TORT du moteur V3 examines a la main (blocages-a-tort.json, lot 8), de meme cause : les depots (flux), le controle, la
+/// version ou ils ont ete constates, la cause (« règle » corrigee dans ReglesDca.cs, « greffier » : la regle avait raison, « donnée » : la
+/// base lue est fausse ou incomplete), l'explication et sa preuve (requete, fichier:ligne de RIG v2, dossier d'essai). Le rapport les met en
+/// face du verdict que rend le moteur d'aujourd'hui sur les memes depots : un blocage dit corrige qui bloque encore se voit.
+/// </summary>
+public sealed record BlocageExplique(IReadOnlyList<int> Flux, string Controle, string ConstateEn, string Cause, string Explication, string Preuve,
+                                     string? Sens = null)
+{
+    private sealed record Fichier(List<string>? LisezMoi, List<BlocageExplique>? Blocages);
+
+    /// <summary>Les blocages examines ; fichier absent = aucun.</summary>
+    public static IReadOnlyList<BlocageExplique> Lire(string chemin)
+        => File.Exists(chemin) ? JsonSerializer.Deserialize<Fichier>(File.ReadAllText(chemin), Json.Options)?.Blocages ?? [] : [];
+}
+
 /// <summary>Ce qui decrit la mesure en tete du rapport.</summary>
 public sealed record Contexte(DateTime Le, string Mode, string Source, string Periode, string BaseV3, string Pieces, string Lecture,
                               int TranchesV, int TranchesN, int TranchesO, int AvecV2, int V3Joues, int V3AvecPieces, int V3Absents,
@@ -461,7 +477,8 @@ public static class Rapport
     private static string N(int n) => n.ToString("#,0", Fr).Replace('\u202f', ' ').Replace('\u00a0', ' ');
     private static string Cellule(string s) => s.Replace("|", "\\|", StringComparison.Ordinal);
 
-    public static string Ecrire(Contexte x, Evaluation e, Correspondances table, IReadOnlyList<string> regressions, double marge, bool referenceLue)
+    public static string Ecrire(Contexte x, Evaluation e, Correspondances table, IReadOnlyList<string> regressions, double marge, bool referenceLue,
+                                ScoreSection? avant = null, IReadOnlyList<BlocageExplique>? expliques = null, string? avantNote = null)
     {
         var t = new StringBuilder();
         t.AppendLine("# Fiabilité de l'analyse des DCA dématérialisés — contrôle par contrôle");
@@ -485,7 +502,7 @@ public static class Rapport
         var impossiblesV2 = e.Depots.Count(d => d.V2?.Impossible is not null);
         int V2(string etat) => e.Depots.Count(d => d.V2 is not null && d.Decision.Etat == etat);
         t.AppendLine($"- **Analysés par l'IA de RIG v2** (`DMTDCA_JSON_IA`) : {N(x.AvecV2)} ({N(V2("V"))} validés, {N(V2("N"))} réclamés, {N(V2("O"))} refusés), dont {N(impossiblesV2)} où le service n'a rendu qu'un message d'échec.");
-        t.AppendLine($"- **Analysés par le moteur V3** : {N(x.V3Joues)} — pièces lues pour {N(x.V3AvecPieces)} ; **étage 1 seul** (règles sur la base, pièces introuvables) pour {N(x.V3Joues - x.V3AvecPieces)} ; non analysés (absents de la base V3 lue) : {N(x.V3Absents)}.");
+        t.AppendLine($"- **Analysés par le moteur V3** : {N(x.V3Joues)} — pièces lues pour {N(x.V3AvecPieces)} ; **étage 1 seul** (règles sur la base, pièces introuvables) pour {N(x.V3Joues - x.V3AvecPieces)} ; non analysés dans ce périmètre (absents des bases lues, ou en erreur) : {N(x.V3Absents)}.");
         t.AppendLine($"- **Pièces joignables** (dossier du flux présent) : {N(x.PiecesJoignables)} dépôts.");
         t.AppendLine($"- **Dépôts communs** aux deux analyses (base du tableau V2 contre V3) : {N(e.V3Communs.Depots)}.");
         t.AppendLine($"- **Avis du greffier contrôle par contrôle** (`soc.AvisAnalyseDepot`, ils priment sur le motif) : {N(x.Avis)}.");
@@ -513,9 +530,12 @@ public static class Rapport
         t.AppendLine($"Un **laissé passer à tort** ne se mesure que sur un dépôt où le greffier a relevé un défaut rattaché à un contrôle (réclamé, refusé, ou validé après une réclamation) : {N(e.V2Tous.DepotsAvecDefaut)} parmi les {N(e.V2Tous.Depots)} de RIG v2, {N(e.V3Tous.DepotsAvecDefaut)} parmi les {N(e.V3Tous.Depots)} du moteur V3. Peu de tels dépôts = un taux de laissés passer peu sûr.");
         t.AppendLine();
 
+        if (avant is not null) AvantApres(t, e, avant, table, avantNote);
+
         TableauControles(t, e, "## Par contrôle — IA de RIG v2 contre moteur V3, sur les dépôts communs", e.V2Communs, e.V3Communs);
         TableauControles(t, e, "## Par contrôle — tous les dépôts de chaque analyse", e.V2Tous, e.V3Tous);
 
+        Blocages(t, e, table, expliques ?? []);
         RaisonsV3(t, e);
 
         t.AppendLine("## Synthèse par dépôt contre la décision du greffier");
@@ -595,6 +615,141 @@ public static class Rapport
             t.AppendLine("|---|---:|");
             foreach (var g in frequents) t.AppendLine($"| {Cellule(g.Key)} | {N(g.Count())} |");
             t.AppendLine();
+        }
+    }
+
+    private static string Case(Compte c) => c.Juges == 0 ? "—" : $"{Garde.Pourcent(c.TauxAccord)} ({N(c.Juges)}) · B {N(c.BloquesATort)} · P {N(c.PassesATort)}";
+
+    /// <summary>
+    /// Le tableau AVANT / APRES (lot 8) : la version mesuree auparavant (<paramref name="avant"/> : la reference que cette mesure remplace, ou
+    /// l'option --avant), celle d'aujourd'hui sur tous ses depots et sur les depots communs, et l'IA de RIG v2 sur ces memes depots communs --
+    /// en tout et par controle. Pour chaque controle ou le moteur reste sous RIG v2, la derniere colonne dit pourquoi (<see cref="Pourquoi"/>).
+    /// </summary>
+    private static void AvantApres(StringBuilder t, Evaluation e, ScoreSection avant, Correspondances table, string? note)
+    {
+        var apres = MoteurAnalyse.Version;
+        t.AppendLine($"## Avant / après : `{avant.VersionMoteur}`, `{apres}` et l'IA de RIG v2");
+        t.AppendLine();
+        t.AppendLine($"`{avant.VersionMoteur}` : mesure du {avant.Le ?? "(date inconnue)"} sur {N(avant.Depots)} dépôts ({Cellule(avant.Source ?? "source inconnue")}){(note is null ? "" : $" — {note}")}. `{apres}` : cette mesure, sur tous ses dépôts ({N(e.V3Tous.Depots)}) et sur les {N(e.V3Communs.Depots)} dépôts que l'IA de RIG v2 a aussi analysés, où elle se compare à RIG v2. Chaque case : accord (jugements) · **B** bloqués à tort · **P** laissés passer à tort ; « — » : pas jugé. La dernière colonne dit, pour chaque contrôle où le moteur V3 reste sous RIG v2 sur les dépôts communs, pourquoi : **lecture IA fermée** (la porte de lecture des pièces par une IA attend le choix du service par l'utilisateur), **pièce** (introuvable, illisible ou classée sans certitude) ou **règle**.");
+        t.AppendLine();
+        t.AppendLine($"| Contrôle | `{avant.VersionMoteur}` | `{apres}` — tous | `{apres}` — communs | IA de RIG v2 — communs | Pourquoi le moteur V3 reste sous RIG v2 |");
+        t.AppendLine("|---|---:|---:|---:|---:|---|");
+        t.AppendLine($"| **Tous les contrôles** | {Case(avant.Total)} | {Case(e.V3Tous.Total)} | {Case(e.V3Communs.Total)} | {Case(e.V2Communs.Total)} | |");
+        foreach (var id in e.Ordre)
+        {
+            var (a, b, c, v2) = (avant.Controles.GetValueOrDefault(id, Compte.Vide), e.V3Tous.ParControle.GetValueOrDefault(id, Compte.Vide),
+                                 e.V3Communs.ParControle.GetValueOrDefault(id, Compte.Vide), e.V2Communs.ParControle.GetValueOrDefault(id, Compte.Vide));
+            if (a.Juges + b.Juges + c.Juges + v2.Juges == 0) continue;
+            t.AppendLine($"| {Cellule(e.Libelles.GetValueOrDefault(id, id))} `{id}` | {Case(a)} | {Case(b)} | {Case(c)} | {Case(v2)} | {Cellule(Pourquoi(e, table, id, c, v2) ?? "")} |");
+        }
+        t.AppendLine();
+    }
+
+    /// <summary>
+    /// Pourquoi le moteur V3 reste sous l'IA de RIG v2 sur le controle <paramref name="id"/> (null s'il ne l'est pas) : ce qu'il rend la ou il
+    /// n'est pas d'accord avec le greffier, sur les depots communs. Non juge faute de lecture IA = « lecture IA fermée » ; pieces introuvables,
+    /// page illisible, classement incertain = « pièce » ; bloque ou laisse passer a tort, ou un « je ne sais pas » d'une regle sur la base =
+    /// « règle » ; controle de RIG v2 que le moteur n'a pas = « règle » aussi (absente). La cause la plus frequente, et sa raison type.
+    /// </summary>
+    internal static string? Pourquoi(Evaluation e, Correspondances table, string id, Compte v3, Compte v2)
+    {
+        if (v2.Juges == 0 || (v3.Juges > 0 && v3.TauxAccord >= v2.TauxAccord - 1e-9)) return null;
+        var enV3 = AnalyseV3.Catalogue.Any(c => c.Id == id);
+        if (!enV3) return "**règle** — contrôle de RIG v2 sans équivalent dans le moteur V3";
+        var causes = new List<(string Cause, string Raison)>();
+        foreach (var d in e.Depots.Where(d => d is { V2: not null, V3: not null }))
+        {
+            if (!Reference.Verites(d.Decision, table, [id]).TryGetValue(id, out var v)) continue;
+            if (d.V3!.Resultats.FirstOrDefault(r => r.Id == id) is not { } r) continue;
+            var rendu = AnalyseV3.Rendre(r);
+            if ((rendu == Rendu.Passe && v.Verite == Verite.Conforme) || (rendu == Rendu.Bloque && v.Verite == Verite.NonConforme)) continue;
+            var raison = r.Raison ?? "";
+            var cause = raison.Contains(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal) ? "lecture IA fermée"
+                      : Piece(raison) ? "pièce"
+                      : "règle";
+            causes.Add((cause, rendu is Rendu.Passe or Rendu.Bloque ? $"{(rendu == Rendu.Bloque ? "bloqué" : "laissé passer")} à tort : {Generique(raison)}" : Generique(raison)));
+        }
+        if (causes.Count == 0) return null;
+        var g = causes.GroupBy(c => c.Cause).OrderByDescending(x => x.Count()).First();
+        var type = g.GroupBy(c => c.Raison).OrderByDescending(x => x.Count()).First();
+        var autres = causes.Count - g.Count();
+        return $"**{g.Key}** — {N(g.Count())} sur {N(causes.Count)} écart(s) : {Texte.Court(type.Key, 110)}{(autres > 0 ? $" (autres causes : {N(autres)})" : "")}";
+    }
+
+    private static bool Piece(string raison)
+        => new[] { "pièces introuvables", "pièce illisible", "classement incertain", "aucune pièce", "n'est reconnu", "lecture des pièces", "page" }
+               .Any(m => raison.Contains(m, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// LES VERDICTS FAUX, UN PAR UN (lot 8) : chaque controle que le moteur V3 d'aujourd'hui dit Non conforme alors que le greffier l'a laisse
+    /// passer (bloque a tort), puis chaque controle qu'il laisse passer alors que le greffier l'a reclame (laisse passer a tort), et chaque cas
+    /// examine a la main (<paramref name="expliques"/>, « sens » : bloqué par defaut, ou « laissé passer »), en face de ce que rend le moteur
+    /// aujourd'hui sur les memes depots. Un verdict faux d'aujourd'hui que le fichier n'explique pas est nomme « non examiné ».
+    /// </summary>
+    private static void Blocages(StringBuilder t, Evaluation e, Correspondances table, IReadOnlyList<BlocageExplique> expliques)
+    {
+        var parFlux = e.Depots.Where(d => d.V3 is not null).GroupBy(d => d.Decision.IdFlux).ToDictionary(g => g.Key, g => g.First());
+        var faux = new List<(int Flux, string Controle, bool Bloque)>();
+        foreach (var d in parFlux.Values)
+            foreach (var (c, v) in Reference.Verites(d.Decision, table, d.V3!.Resultats.Select(r => r.Id)))
+                switch (v.Verite, AnalyseV3.Rendre(d.V3.Resultats.First(r => r.Id == c)))
+                {
+                    case (Verite.Conforme, Rendu.Bloque): faux.Add((d.Decision.IdFlux, c, true)); break;
+                    case (Verite.NonConforme, Rendu.Passe): faux.Add((d.Decision.IdFlux, c, false)); break;
+                }
+        static bool Bloque(BlocageExplique x) => x.Sens is null || x.Sens.StartsWith("bloq", StringComparison.OrdinalIgnoreCase);
+        if (faux.Count == 0 && expliques.Count == 0) return;
+
+        // Ce que rend le moteur d'aujourd'hui pour un depot : un etat court, et sa raison.
+        (string Etat, string Raison) Etat(int flux, string controle)
+        {
+            if (!parFlux.TryGetValue(flux, out var d)) return ("dépôt non mesuré", "");
+            if (d.V3!.Resultats.FirstOrDefault(r => r.Id == controle) is not { } r) return ("contrôle absent", "");
+            var verite = Reference.Verites(d.Decision, table, [controle]).TryGetValue(controle, out var v) ? v.Verite : (Verite?)null;
+            var etat = r.Verdict switch
+            {
+                Verdict.Conforme or Verdict.SansObjet when verite == Verite.NonConforme => "**passe encore à tort**",
+                Verdict.Conforme => "conforme", Verdict.SansObjet => "sans objet", Verdict.JeNeSaisPas => "je ne sais pas",
+                _ => verite == Verite.Conforme ? "**bloque encore à tort**" : "non conforme",
+            };
+            return (etat, Generique(r.Raison));
+        }
+        string Aujourdhui(IReadOnlyList<int> flux, string controle)
+        {
+            var etats = flux.Select(f => (Flux: f, E: Etat(f, controle))).ToList();
+            return string.Join(" ; ", etats.GroupBy(x => x.E.Etat).OrderByDescending(g => g.Count()).Select(g =>
+                $"{g.Key} ×{g.Count()}{(g.Key.Contains("encore", StringComparison.Ordinal) && flux.Count > 1 ? $" (flux {string.Join(", ", g.Select(x => x.Flux))})" : "")}"
+                + (flux.Count == 1 && g.First().E.Raison.Length > 0 ? $" : {Texte.Court(g.First().E.Raison, 140)}" : "")));
+        }
+        static string Depots(IReadOnlyList<int> flux)
+            => flux.Count <= 8 ? string.Join(", ", flux) : $"{flux.Count} dépôts : {string.Join(", ", flux.Take(5))}… (liste complète dans blocages-a-tort.json)";
+        void Tableau(bool bloque)
+        {
+            t.AppendLine($"| Contrôle | Dépôts (flux) | Constaté en | Aujourd'hui (`{MoteurAnalyse.Version}`) | Cause | Explication | Preuve |");
+            t.AppendLine("|---|---|---|---|---|---|---|");
+            var vus = new HashSet<(int, string)>();
+            foreach (var x in expliques.Where(x => Bloque(x) == bloque).OrderBy(x => x.Controle, StringComparer.Ordinal).ThenBy(x => x.Flux.FirstOrDefault()))
+            {
+                foreach (var f in x.Flux) vus.Add((f, x.Controle));
+                t.AppendLine($"| `{x.Controle}` | {Depots(x.Flux)} | `{Cellule(x.ConstateEn)}` | {Cellule(Aujourdhui(x.Flux, x.Controle))} | {Cellule(x.Cause)} | {Cellule(x.Explication)} | {Cellule(x.Preuve)} |");
+            }
+            foreach (var (flux, controle, _) in faux.Where(a => a.Bloque == bloque && !vus.Contains((a.Flux, a.Controle))).OrderBy(a => a.Controle, StringComparer.Ordinal).ThenBy(a => a.Flux))
+                t.AppendLine($"| `{controle}` | {flux} | `{MoteurAnalyse.Version}` | {Cellule(Aujourdhui([flux], controle))} | non examiné | — | — |");
+            t.AppendLine();
+        }
+
+        t.AppendLine("## Les blocages à tort du moteur V3, un par un");
+        t.AppendLine();
+        t.AppendLine($"Chaque contrôle que le moteur V3 d'aujourd'hui (`{MoteurAnalyse.Version}`) dit **non conforme** alors que le greffier l'a laissé passer, et chaque blocage à tort examiné dans une version précédente (`tests\\AnalyseDcaFiabiliteCheck\\blocages-a-tort.json`). **Cause** : « règle » = la règle avait tort, elle est corrigée ; « greffier » = la règle a raison, le greffier a laissé passer un défaut (la règle n'est pas touchée) ; « donnée » = la base lue est fausse ou incomplète ; « pièce » = le défaut est dans une pièce que ce contrôle ne lit pas. La colonne « aujourd'hui » est mesurée, pas déclarée.");
+        t.AppendLine();
+        Tableau(bloque: true);
+        if (faux.Any(a => !a.Bloque) || expliques.Any(x => !Bloque(x)))
+        {
+            t.AppendLine("### Et les laissés passer à tort");
+            t.AppendLine();
+            t.AppendLine("Chaque contrôle que le moteur V3 d'aujourd'hui laisse passer (conforme ou sans objet) alors que le greffier l'a réclamé, avec la même lecture.");
+            t.AppendLine();
+            Tableau(bloque: false);
         }
     }
 

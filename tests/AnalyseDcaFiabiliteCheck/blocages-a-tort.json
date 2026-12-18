@@ -1,0 +1,94 @@
+{
+  "lisezMoi": [
+    "LES BLOCAGES A TORT DU MOTEUR V3 EXAMINES A LA MAIN (lot 8 du plan-d1e0a60a) : un controle dit Non conforme alors que le greffier a laisse passer le depot.",
+    "Chaque entree groupe les depots (flux de RIG_DEV) d'une meme cause : controle, version ou le blocage a ete constate, cause, explication, preuve.",
+    "cause : « règle » = la regle avait tort, corrigee dans Serveur/Socle/AnalyseDepots ; « greffier » = la regle a raison, le greffier a laisse passer un defaut (regle non touchee) ; « donnée » = la base lue est fausse ou incomplete.",
+    "Le rapport docs/analyse-dca/fiabilite.md met chaque entree en face du verdict que rend le moteur d'aujourd'hui sur les memes depots (mesure, pas declare) ; un blocage a tort d'aujourd'hui absent d'ici y est nomme « non examiné ».",
+    "Constates le 18/12/2026 sur 167 depots tranches de RIG_DEV : dca-1.1.0 (mesure) et dca-1.0.0 (memes regles rejouees sur les memes depots) bloquent a tort les memes 100 controles.",
+    "sens : absent = bloque a tort ; « laissé passer » = le moteur laisse passer ce que le greffier a reclame (cause « pièce » : le defaut est dans une piece que ce controle ne lit pas)."
+  ],
+  "blocages": [
+    {
+      "flux": [66279, 68808, 68940, 70142, 72849, 82563, 83882, 84424, 86362, 87749, 88784, 88790, 88795, 88805, 88821, 88831, 88837, 88866, 88867, 88868, 88871, 88877, 88878, 88895, 88919, 88923, 88937, 88938, 88946, 88957, 88960, 88970, 88972, 88977, 88980, 88990, 88998, 88999, 89000, 89003, 89009, 89010, 89018, 89019, 89023, 89025, 89030, 89031, 89043, 89044, 89052, 89059, 89061, 89066, 89068, 89074, 89075, 89076, 89079, 89081, 89082, 89084, 89087, 89097, 89104, 89122, 89125, 89129, 89132, 89133, 89146, 89155, 89158, 89166, 89169, 89170, 89171, 89173, 84969, 88800, 88804, 88934, 89035, 89050, 89172, 89207, 89216],
+      "controle": "coherence_niveau_confidentialite",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "Dépôt INPI en mode expert : le niveau (1 : comptes confidentiels, 78 dépôts ; 2 : compte de résultat confidentiel, 9 dépôts) est déclaré par modeExpert.confidentialityStatement / confidentialityIncomeStatement, et l'INPI n'envoie ni compteBilan ni compteResultat. RIG v2 ne recopie que ces deux-là dans la ligne du flux, donc « non ». La règle comparait ces « non » au niveau. Corrigée : le niveau est comparé aux cases du JSON INPI, mode expert compris, et la ligne du flux à ce que RIG v2 y recopie.",
+      "preuve": "FluxGeneriqueDca.cs:700-710 (DMTDCA_CONFIDENTIALITE = compteBilan.confidentiel, « non » s'il est absent). RIG_DEV, 22 724 dépôts DCADEMAT tranchés depuis 2025 : 22 588 sans compteBilan ni compteResultat ; la règle de dca-1.1.0 en aurait bloqué 17 217 (niveaux 1, 2 et 4). Dossier d'essai tests/AnalyseDcaCheck/Dossiers/5-niveau-mode-expert : rouge en dca-1.1.0, vert en dca-1.2.0."
+    },
+    {
+      "flux": [66279, 68058, 70142, 71466],
+      "controle": "verification_denomination",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "L'INPI déclare l'ancienne dénomination de la société, inscrite au registre (INSPM_DENOMINATION_USAGE_ANC) ; la règle ne lisait que la dénomination actuelle. Corrigée : l'ancienne dénomination, le sigle et le nom commercial du registre sont acceptés.",
+      "preuve": "RIG_DEV, dbo.INSCRIT_PM.INSPM_DENOMINATION_USAGE_ANC = la dénomination déclarée à l'INPI, dossiers 125181 (flux 66279, 68058, 70142) et 178876 (flux 71466). Dossier d'essai 8-denomination-ancienne : rouge en dca-1.1.0, vert en dca-1.2.0."
+    },
+    {
+      "flux": [67473, 89171, 89172],
+      "controle": "verification_denomination",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "Même nom écrit autrement : « société coopérative » en toutes lettres (67473), forme abrégée aux mots tronqués (89171), nom sans son sigle (89172). La règle exigeait les mêmes mots. Corrigée (ReglesDca.MemeNom) : sans les mots qui ne nomment pas (« société », articles, formes en toutes lettres), les mots de l'un sont, dans l'ordre, ceux de l'autre ou leurs débuts d'au moins trois lettres.",
+      "preuve": "RIG_DEV : annualAccount.companyName du JSON INPI contre INSPM_DENOMINATION_USAGE / ENTRP_DESIGNATION des dossiers 80050, 191127 et 60757. ReglesDca.MemeNom vérifiée sur ces trois noms, et ses jumeaux refusés (un seul mot, autre nom, début de moins de trois lettres) : tests/AnalyseDcaCheck/Program.cs, Denominations."
+    },
+    {
+      "flux": [89133],
+      "controle": "verification_denomination",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "Nom inconnu du registre (ni la dénomination, ni l'ancienne, ni le sigle, ni le nom commercial), mais même SIREN que le dossier : la société est identifiée, c'est son nom qui est à vérifier. La règle proposait une réclamation que RIG v2 ne fait pas (il ne contrôle pas la dénomination) et qu'aucun greffier n'a faite. Corrigée : « Je ne sais pas » (à revoir) ; un SIREN différent reste non conforme.",
+      "preuve": "RIG_DEV : SIREN identique dans le flux et le dossier 141234 ; aucun des 11 015 motifs lus ne vise la dénomination (section « La décision du greffier se lit-elle par motif ? »). Dossier d'essai 9-denomination-inconnue-meme-siren ; jumeau refusé (SIREN différent, non conforme avec motif) dans tests/AnalyseDcaCheck/Program.cs."
+    },
+    {
+      "flux": [88867],
+      "controle": "verification_exercice_deja_depose",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "Second dépôt de l'exercice clos le 31/08/2025, déclaré « annule et remplace » à l'INPI (comptesAnnuels.nouveauDepot et modeExpert.depotRectificatif) : RIG v2 sélectionne alors l'exercice déjà déposé sans alerte, et le greffier l'a validé. La règle ne lisait pas nouveauDepot. Corrigée : un « annule et remplace » déclaré rend conforme.",
+      "preuve": "RIG_DEV, exercice 626690 du dossier 96138 : dépôt B2025/024270 du 18/11/2025 (flux 82806), puis B2026/004566 du 26/11/2026 (ce flux, arrivé le 12/10/2026). FluxGeneriqueDca.cs:989-990 (redepose = nouveauDepot), PROC_DCA.cs:1690-1707. Dossier d'essai 6-annule-et-remplace : rouge en dca-1.1.0, vert en dca-1.2.0 ; jumeau refusé : 2-a-reclamer."
+    },
+    {
+      "flux": [89201],
+      "controle": "verification_exercice_deja_depose",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "donnée",
+      "explication": "La copie V3 de dev porte, sur cet exercice, un dépôt B2026/004593 du 03/12/2026 absent de RIG_DEV : écrit dans la copie après sa préparation (01/12/2026), un mois après l'arrivée du flux (04/11/2026). Le propre dépôt du flux était déjà écarté. Corrigé à la lecture : un dépôt daté après l'arrivée du flux n'en fait plus un doublon (DossierDca, requête des exercices).",
+      "preuve": "RIG_DEV : dernier dépôt B2026/004592 du 02/12/2026, aucun B2026/004593 ; B2026/004517 du 04/11/2026 porte DPTRC_ID_DMTDCA = 89201 (le dépôt du flux). Le rejeu dca-1.0.0, qui lit ce dossier dans la copie V3 sans ce filtre, le bloque ; dca-1.2.0, même lecture, non."
+    },
+    {
+      "flux": [72849],
+      "controle": "cloture_statutaire",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "La date statutaire inscrite aujourd'hui (31/10) vient d'une modification du 30/10/2025, postérieure au dépôt du 16/06/2025 de cet exercice clos le 31/12/2024 : la clôture était à la date statutaire alors en vigueur. La règle comparait à la date d'aujourd'hui. Corrigée : exercice précédent clos au même jour et mois, exercice suivant à la date statutaire = changement postérieur, conforme.",
+      "preuve": "RIG_DEV, dossier 158331 : exercices clos le 31/12 jusqu'au 31/12/2024, puis le 31/10/2025 ; action MB1, événement EXER, du 30/10/2025. Exercice.ErreurDateCloture de RIG v2 (Outils/DLL/RigMetier/Depot/Exercice.cs) lit la date statutaire du jour du contrôle. Dossier d'essai 7-date-statutaire-changee : rouge en dca-1.1.0, vert en dca-1.2.0."
+    },
+    {
+      "flux": [88925, 89050],
+      "controle": "verification_continuite_exercices",
+      "constateEn": "dca-1.0.0, dca-1.1.0",
+      "cause": "règle",
+      "explication": "Le début d'exercice du formulaire INPI contredit la clôture précédente du registre (88925 : début au 01/04/2024 pour une clôture au 31/03/2026, alors que l'exercice clos le 31/03/2025 est déposé ; 89050 : début au 01/07/2022, clôture précédente au 30/04/2022). La base seule ne dit pas qui se trompe, et l'IA de RIG v2 rend « PROCHE ». La règle proposait une réclamation. Corrigée : « Je ne sais pas », la période imprimée sur le bilan tranche.",
+      "preuve": "RIG_DEV : dateDebutExerciceComptable du JSON INPI, dbo.EXERCICE des dossiers 97994 et 101461 ; DMTDCA_JSON_IA, verification_continuite_exercices_kbis = « PROCHE » sur les deux flux. Dossier d'essai 10-debut-inpi-contredit-registre : rouge en dca-1.1.0, vert en dca-1.2.0."
+    },
+    {
+      "flux": [71466],
+      "controle": "coherence_niveau_confidentialite",
+      "sens": "laissé passer",
+      "constateEn": "dca-1.2.0",
+      "cause": "pièce",
+      "explication": "Le JSON INPI est cohérent (niveau 2, compte de résultat confidentiel, déclaré en mode expert), mais la déclaration jointe est une déclaration de confidentialité TOTALE : le défaut est dans la pièce, que ce contrôle de la base ne lit pas (RIG v2 le voit par la lecture des pièces de son IA, coherenceNiveauxConfi). dca-1.0.0 et dca-1.1.0 « bloquaient » ce dépôt par l'erreur du mode expert : un accord de hasard, perdu avec la correction. À trancher par la lecture des pièces (étage 2, porte IA fermée) ou par une règle sur le classement de la déclaration.",
+      "preuve": "RIG_DEV, motif 9LIB de l'événement 249855 : « Vous avez indiqué opter pour une confidentialité du compte de résultat, or vous avez joint une déclaration de confidentialité totale… » ; JSON INPI : niveauConfidentialite 2, modeExpert.confidentialityIncomeStatement true ; dépôt validé après régularisation."
+    },
+    {
+      "flux": [67473],
+      "controle": "presence_declaration_confidentialite",
+      "sens": "laissé passer",
+      "constateEn": "dca-1.0.0, dca-1.1.0, dca-1.2.0",
+      "cause": "règle",
+      "explication": "Dépôt public (niveau 0) qui joint quand même une déclaration de confidentialité : le greffier demande de la retirer. Le contrôle ne cherche la déclaration que si une confidentialité est demandée et rend « sans objet » sinon ; il ne signale pas une déclaration en trop. Non corrigé dans ce lot (il porte sur les blocages à tort) : règle à ajouter — déclaration reconnue alors qu'aucune confidentialité n'est demandée — et à mesurer avant de l'activer.",
+      "preuve": "RIG_DEV, motif 9LIB de l'événement 243813 : « Merci de supprimer le document \"déclaration de confidentialité\", vous avez opté pour un dépôt entièrement public. » ; JSON INPI : niveauConfidentialite 0 ; dépôt validé après régularisation."
+    }
+  ]
+}
