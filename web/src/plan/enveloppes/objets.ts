@@ -1,5 +1,5 @@
-// LES OBJETS DE LA SCENE DES ENVELOPPES (/draft conv-2687, « Le coup de sceau ») : l'enveloppe et son rabat, la cire, une feuille
-// pliee en deux, le sceau de laiton, le faisceau, les eclats et le fond. Formes et textures sont dessinees ici, sans fichier.
+// LES OBJETS DE LA SCENE DES ENVELOPPES (/draft conv-2687, puis la maquette 4 de conv-2693) : l'enveloppe et son rabat, la cire,
+// une feuille, et les eclats du cachet. Formes et textures sont dessinees ici, sans fichier ; le fond est la Terre (terre.ts).
 //
 // LE PAPIER (/draft conv-2693, maquette 4, « Glisser pour cacheter ») : du vrai papier blanc satine, pour une lettre comme pour un
 // courriel. La lettre porte l'empreinte rouge d'une machine a affranchir, le courriel un cachet bleu « @ » ; la doublure est grise et
@@ -9,10 +9,9 @@
 // page. Cette scene eclaire de vraies matieres, qui en ont besoin : `lin` la fait elle-meme, que le reglage soit coupe ou non.
 
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, ColorManagement, ConeGeometry,
-  DoubleSide, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
-  MeshStandardMaterial, NoColorSpace, OrthographicCamera, PlaneGeometry, PMREMGenerator, Points, RepeatWrapping, RingGeometry, Scene, ShaderMaterial,
-  Shape, ShapeGeometry, SRGBColorSpace, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderTarget, type Quaternion, type Texture, type WebGLRenderer,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, ColorManagement, DoubleSide, ExtrudeGeometry, Group, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, PlaneGeometry, Points, RepeatWrapping, RingGeometry, ShaderMaterial, Shape, ShapeGeometry,
+  SRGBColorSpace, type Quaternion, type Texture, type Vector3,
 } from 'three'
 import type { ModeEnvoi } from '../types'
 
@@ -24,8 +23,6 @@ export function lin(hex: string): Color {
   const c = new Color(hex)
   return ColorManagement.enabled ? c : c.convertSRGBToLinear()
 }
-/** La meme, telle qu'a l'ecran, pour les dessins ecrits a la main (ils ne sont pas convertis). */
-export const brut = (hex: string) => lin(hex).convertLinearToSRGB()
 
 const TOUR = Math.PI * 2
 export const borner = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
@@ -35,17 +32,11 @@ export const meler = (a: number, b: number, v: number) => a + (b - a) * v
 const hasard = (graine: number) => () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647 }
 
 const ajoutee = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const
-const plan = new PlaneGeometry(1, 1)
 const POLICE = '"Segoe UI",system-ui,sans-serif', SERIF = 'Cambria,Georgia,serif'
 /** Le papier des enveloppes : un blanc satine, aux fibres fines et rares. */
 const SATINE = '#fbfaf6', FINES = 1200
 /** Les marques de la maquette (empreinte, cachet) sont dessinees pour une toile de 1024 de large : `w / MAQUETTE` les met a l'echelle. */
 const MAQUETTE = 1024
-const BRUIT = `
-float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`
-
 type Dessin = CanvasRenderingContext2D
 function texte(large: number, haut: number, dessiner: (g: Dessin, w: number, h: number) => void): CanvasTexture {
   const toile = document.createElement('canvas')
@@ -246,8 +237,8 @@ export function creerMoules(): Moules {
 
 const CIRE = { corps: '#a3161f', ombre: '#3a0305' }
 /** Une enveloppe vue du dos ; son recto est derriere. `pivot` porte le rabat et la cire. Lettre ou courriel, c'est le meme papier et
- *  la meme cire : le troisieme argument (le courriel, autrefois de verre bleu) n'y change plus rien. */
-export function creerEnveloppe(moules: Moules, recto: Texture, _courriel?: boolean) {
+ *  la meme cire. */
+export function creerEnveloppe(moules: Moules, recto: Texture) {
   const { matieres: m } = moules, groupe = new Group(), corps = new Group(), pivot = new Group()
   const piece = (forme: Forme, matiere: MeshStandardMaterial, z: number) => {
     const o = new Mesh(forme, matiere)
@@ -301,71 +292,9 @@ export function creerFeuille(carte: Texture) {
   return { groupe, charniere, courbe, face, dos }
 }
 
-/* ---------- le sceau du greffe : semelle et virole de laiton, manche de bois verni ---------- */
+/* ---------- les eclats ---------- */
 
-/** Des reflets pour le laiton : une petite piece eclairee, photographiee une fois. */
-function reflets(rendu: WebGLRenderer): Texture {
-  const s = new Scene()
-  s.background = lin('#0d0b10')
-  for (const [x, y, z, l, h, c, k] of [[-6, 5, 4, 3, 7, '#ffe2b0', 9], [6, 6, 2, 2, 8, '#fff6e4', 12], [0, 9, 0, 8, 3, '#ffd9a0', 7], [0, -7, 3, 12, 3, '#5a3414', 2], [-7, 0, -5, 2, 9, '#4a6cb0', 3]] as const) {
-    const m = new Mesh(plan, new MeshBasicMaterial({ color: lin(c).multiplyScalar(k), side: DoubleSide }))
-    m.position.set(x, y, z)
-    m.scale.set(l, h, 1)
-    m.lookAt(0, 0, 0)
-    s.add(m)
-  }
-  const p = new PMREMGenerator(rendu), t = p.fromScene(s, .015).texture
-  p.dispose()
-  return t
-}
-export function creerSceau() {
-  const groupe = new Group()
-  const laiton = new MeshStandardMaterial({ color: lin('#e2a94e'), metalness: 1, roughness: .22, envMapIntensity: 1.25 })
-  const bois = new MeshPhysicalMaterial({ color: lin('#4a160d'), roughness: .42, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .9 })
-  const tourner = (matiere: MeshStandardMaterial, profil: [number, number][]) => {
-    const points = new CatmullRomCurve3(profil.map(([a, b]) => new Vector3(a, b, 0)), false, 'catmullrom', .12).getPoints(60).map((v) => new Vector2(Math.max(0, v.x), v.y))
-    const o = new Mesh(new LatheGeometry(points, 72), matiere)
-    o.castShadow = true
-    groupe.add(o)
-  }
-  tourner(laiton, [[0, 0], [.205, 0], [.24, .025], [.24, .085], [.2, .11], [.135, .15], [.095, .22], [.095, .3], [.135, .33], [.14, .36], [.135, .39], [.1, .41]])
-  tourner(bois, [[.1, .41], [.1, .46], [.135, .55], [.175, .68], [.19, .8], [.18, .93], [.14, 1.06], [.105, 1.14], [.1, 1.17]])
-  tourner(laiton, [[.1, 1.17], [.135, 1.19], [.135, 1.23], [.095, 1.26], [.13, 1.33], [.125, 1.4], [.07, 1.46], [0, 1.475]])
-  return Object.assign(groupe, {
-    /** Au depart, puis quand la carte graphique a redemarre et tout oublie. */
-    refleter(rendu: WebGLRenderer) {
-      laiton.envMap?.dispose()
-      laiton.envMap = bois.envMap = reflets(rendu)
-      laiton.needsUpdate = bois.needsUpdate = true
-    },
-  })
-}
-
-/* ---------- la lumiere et la poussiere ---------- */
-
-export function creerHalo(couleur: string, durete = 2.2): Sprite {
-  const toile = document.createElement('canvas')
-  toile.width = toile.height = 128
-  const g = toile.getContext('2d')!, image = g.createImageData(128, 128)
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
-    const i = (y * 128 + x) * 4
-    image.data.fill(255, i, i + 3)
-    image.data[i + 3] = 255 * Math.max(0, 1 - Math.hypot(x - 63.5, y - 63.5) / 63.5) ** durete
-  }
-  g.putImageData(image, 0, 0)
-  const s = new Sprite(new SpriteMaterial({ map: new CanvasTexture(toile), color: lin(couleur), opacity: 0, ...ajoutee }))
-  s.renderOrder = -2
-  return s
-}
-export function creerFaisceau() {
-  const matiere = new ShaderMaterial({
-    uniforms: { t: { value: 0 } }, side: DoubleSide, ...ajoutee,
-    vertexShader: 'varying vec2 p;varying vec3 n,v;void main(){p=uv;n=normalize(normalMatrix*normal);vec4 w=modelViewMatrix*vec4(position,1.);v=normalize(-w.xyz);gl_Position=projectionMatrix*w;}',
-    fragmentShader: `uniform float t;varying vec2 p;varying vec3 n,v;${BRUIT}void main(){float a=pow(abs(dot(n,v)),2.2)*pow(p.y,1.5)*.26*(.75+.5*fbm(vec3(p*vec2(9.,3.),t*.12)));gl_FragColor=vec4(1.,.82,.5,a);}`,
-  })
-  return Object.assign(new Mesh(new ConeGeometry(21, 62, 64, 1, true), matiere), { avancer(t: number) { matiere.uniforms.t!.value = t } })
-}
-/** La poussiere d'or du faisceau, eclats et trainees : des points qui vivent une seconde, et l'onde du coup de sceau. */
+/** Les eclats et les trainees : des points qui vivent une seconde, et l'onde du cachet. */
 export function creerPoussiere() {
   const N = 420, g = new BufferGeometry(), places = new Float32Array(N * 3).fill(9999), vies = new Float32Array(N), tons = new Float32Array(N * 3), tailles = new Float32Array(N), elans = new Float32Array(N * 3)
   for (const [nom, tableau, pas] of [['position', places, 3], ['vie', vies, 1], ['ton', tons, 3], ['taille', tailles, 1]] as const) g.setAttribute(nom, new BufferAttribute(tableau, pas))
@@ -405,55 +334,4 @@ export function creerPoussiere() {
       onde.scale.setScalar(portee * (1 + 1.6 * (1 - (1 - e) ** 3)))
     },
   }
-}
-/** La poussiere d'or immobile, qui scintille dans la piece. */
-export function creerEtincelles(nombre: number) {
-  const g = new BufferGeometry(), places: number[] = [], tons: number[] = [], tailles: number[] = [], tirer = hasard(41), teintes = [brut('#ffe2b0'), brut('#ffcf87')]
-  for (let i = 0; i < nombre; i++) {
-    places.push((tirer() - .5) * 120, (tirer() - .5) * 66, -10 - tirer() * 60)
-    tons.push(...teintes[i % 2]!.toArray())
-    tailles.push(tirer() ** 5 * 3 + .9)
-  }
-  for (const [nom, valeurs, pas] of [['position', places, 3], ['ton', tons, 3], ['taille', tailles, 1]] as const) g.setAttribute(nom, new Float32BufferAttribute(valeurs, pas))
-  const matiere = new ShaderMaterial({
-    uniforms: { t: { value: 0 }, e: { value: 1 } }, ...ajoutee,
-    vertexShader: 'attribute vec3 ton;attribute float taille;uniform float t,e;varying vec4 c;void main(){vec4 w=modelViewMatrix*vec4(position,1.);c=vec4(ton,.6+.4*sin(t*(.6+taille*.3)+position.x*9.));gl_PointSize=taille*e;gl_Position=projectionMatrix*w;}',
-    fragmentShader: 'varying vec4 c;void main(){gl_FragColor=vec4(c.rgb,c.a*smoothstep(1.,.15,length(gl_PointCoord-.5)*2.));}',
-  })
-  const points = Object.assign(new Points(g, matiere), {
-    avancer(t: number) { matiere.uniforms.t!.value = t },
-    ajuster(e: number) { matiere.uniforms.e!.value = e },
-  })
-  points.frustumCulled = false
-  return points
-}
-/** Le fond, peint une fois par taille de panneau : la lumiere tombe sur `x`. `taille` en unites, l'origine au coin du cadre. */
-export function creerFond() {
-  const cible = new WebGLRenderTarget(2, 2, { depthBuffer: false })
-  const peint = new ShaderMaterial({
-    uniforms: { taille: { value: new Vector2(1, 1) }, x: { value: 0 } }, depthTest: false,
-    vertexShader: 'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy*2.,0.,1.);}',
-    fragmentShader: `varying vec2 p;uniform vec2 taille;uniform float x;${BRUIT}
-void main(){vec2 q=(vec2(p.x,1.-p.y)-.5)*taille+vec2(${(CADRE.large / 2).toFixed(1)},${(CADRE.haut / 2).toFixed(1)});float r=length((q-vec2(x,3.))/vec2(34.,44.));vec3 c=mix(vec3(.235,.17,.105),vec3(.026,.024,.034),smoothstep(0.,.9,r));
-float n=fbm(vec3(q*.05,7.));c+=vec3(.42,.25,.09)*pow(n,3.)*smoothstep(1.2,.1,r)*1.2;c*=1.-.35*smoothstep(34.,45.,q.y);gl_FragColor=vec4(c+(h3(vec3(p*913.7,1.))-.5)/190.,1.);}`,
-  })
-  const pose = new ShaderMaterial({
-    uniforms: { c: { value: cible.texture } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 p;void main(){p=uv;gl_Position=vec4(position.xy*2.,1.,1.);}', fragmentShader: 'uniform sampler2D c;varying vec2 p;void main(){gl_FragColor=texture2D(c,p);}',
-  })
-  const toile = new Mesh(plan, pose)
-  toile.frustumCulled = false
-  toile.renderOrder = -10
-  return Object.assign(toile, {
-    peindre(rendu: WebGLRenderer, large: number, haut: number, taille: [number, number], x: number) {
-      const e = Math.min(1, 1600 / large)
-      cible.setSize(Math.round(large * e), Math.round(haut * e))
-      peint.uniforms.taille!.value.set(...taille)
-      peint.uniforms.x!.value = x
-      rendu.setRenderTarget(cible)
-      rendu.render(new Scene().add(new Mesh(plan, peint)), new OrthographicCamera(-.5, .5, .5, -.5, 0, 1))
-      rendu.setRenderTarget(null)
-    },
-    liberer() { cible.dispose(); peint.dispose(); pose.dispose() },
-  })
 }

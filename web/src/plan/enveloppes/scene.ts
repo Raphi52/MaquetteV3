@@ -1,92 +1,196 @@
-// LE COUP DE SCEAU (/draft conv-2687, proposition 1 du second tour) : une grande enveloppe dans la lumiere, ses documents en eventail,
-// celles qui attendent a droite, la pile cachetee dessous, et le sceau de laiton qui frappe quand on reste appuye.
-// React pose les boutons, les textes et l'etat (Enveloppes.tsx) ; ce module dessine derriere, glisse chaque bouton sur son objet, et
-// dit une seule chose : telle enveloppe vient d'etre cachetee. Ce fichier et three.js ne se chargent qu'a l'ouverture du mode.
+// LA SCENE DES ENVELOPPES, « 4 · Glisser pour cacheter » (/draft conv-2693, maquette t8/moteur.js) : sur la Terre de la ligne du jour,
+// l'enveloppe ouverte au centre et ses documents en arc au-dessus ; a gauche celles a traiter, en escalier par envoi ; a droite la pile
+// des cachetees, vues de dos, cire rouge. Un clic sur un document l'ouvre en page entiere. Une enveloppe se glisse de gauche sur la pile,
+// ou de la pile vers la gauche.
+//
+// React (Enveloppes.tsx) pose les textes, les boutons, les bandeaux et l'etat ; ce module dessine derriere, et pose chaque bouton et
+// chaque texte sur son objet : le cadre d'un bouton decoupe a sa forme (cadrer), un texte en perspective sur ses quatre coins (poser,
+// surCoins.ts) -- il reste du vrai texte, net. Il ne dit qu'une chose a React : la ville que l'aube atteint. Ce fichier, three.js et la
+// Terre ne se chargent qu'a l'ouverture du mode.
 
 import {
-  DirectionalLight, HemisphereLight, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion,
-  Euler, Scene, SphereGeometry, Vector3, WebGLRenderer, type Material, type Object3D, type Sprite, type Texture,
+  CanvasTexture, DirectionalLight, Euler, HemisphereLight, Material, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Quaternion,
+  Scene, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer, type Matrix4,
 } from 'three'
-import {
-  borner, brut, CADRE, creerEnveloppe, creerEtincelles, creerFaisceau, creerFeuille, creerFond, creerHalo, creerMoules, creerPoussiere, creerSceau,
-  dessinerPage, dessinerRecto, DISTANCE, FEUILLE, HAUT, LARGE, lin, lisse, meler, type Page, type Recto,
-} from './objets'
+import { borner, CADRE, creerEnveloppe, creerFeuille, creerMoules, creerPoussiere, dessinerPage, dessinerRecto, DISTANCE, FEUILLE, HAUT, LARGE, lin, lisse, meler, type Page, type Recto } from './objets'
+import { surCoins, type Coin } from './surCoins'
+import { creerTerre, IMAGES_TERRE } from './terre'
 
 export interface VueScene {
-  enveloppes: { cle: string, recto: Recto, erreur: boolean }[]
-  /** Les documents de l'enveloppe choisie, dans l'ordre. */
+  /** Les enveloppes qui ont un document. */
+  enveloppes: { cle: string, recto: Recto }[]
+  /** Les documents de l'enveloppe ouverte, dans l'ordre. */
   feuilles: { cle: string, page: Page }[]
   choisie: string | null
-  /** Celles qui attendent, la prochaine d'abord ; puis les cachetees, la derniere posee a la fin. */
-  file: string[]
+  /** La colonne de gauche (modele.rangees) : chaque envoi et ses enveloppes, la prochaine d'abord. */
+  gauche: { categorie: string, cles: string[] }[]
+  /** Les cachetees, la derniere posee a la fin. */
   pile: string[]
-  /** Le document qu'on lit en grand. */
+  /** Le document lu en page entiere. */
   lue: string | null
   /** L'envoi a reussi : elles s'envolent. */
   partie: boolean
+  /** Les cachetees sur le total, de 0 a 1 : la ligne du jour. */
+  part: number
 }
 export interface SceneEnveloppes {
   montrer(vue: VueScene): void
-  /** Appuyer, puis relacher : le sceau ne frappe que si on reste appuye jusqu'au bout. */
-  tenir(appuye: boolean): void
+  /** Le glisser : l'enveloppe suit le pointeur (en pixels du panneau) ; `null`, elle retourne a sa place. */
+  tirer(cle: string | null, x?: number, y?: number): void
   detruire(): void
 }
-export interface Suites { cachetee(cle: string): void, relachee(): void }
+export interface Suites { ville(nom: string): void }
 
-/** Au-dela, les enveloppes de la file et de la pile se cachent derriere les autres : elles n'existent pas dans la scene. */
-const FILE = 7, PILE = 8
-/** Le temps de la cire qui coule avant la frappe, puis celui de la regarder. */
-const COULEE = .5, POSE = .8, CADENCE = 1.15
-/** Le centre de la scene, dans le cadre de 72 x 45. */
-const CENTRE = 41.5
+/** Le cadre de la maquette (listes.js) : une enveloppe C5 (hauteur sur largeur), une page A4 de 21 x 29,7 unites. */
+const C5 = HAUT / LARGE, PAGE = { large: 21, haut: 29.7 }, A4 = PAGE.haut / PAGE.large
+/** L'enveloppe ouverte (centre x, y, largeur) ; descendue hors du cadre pendant une lecture (68 : son rabat ouvert n'en depasse plus,
+ *  la maquette disait 66) ; la page lue ; ou une cachetee prend sa cire. */
+const PLACE = { env: [38.7, 30.9, 26], lu: [38.7, 68, 26], page: [38.7, 21.9, 27.4], depart: [52, 24, 20] } as const
+/** L'ouverture (par seconde) ; la fermeture, pendant que la suivante arrive deja ; la cire qui coule, puis le temps de la voir. */
+const OUVRE = 2.1, FERME = 4.6, COULEE = .16, VUE = .34
+/** La distance des deux listes ; la colonne de gauche, son haut, son bas et son bord. */
+const LISTE = 74, COLONNE = { haut: 3.1, bas: 44.2, bord: 1.4 }
+/** L'etiquette collee sur l'enveloppe ouverte : 31,4 x 10,2 unites quand l'enveloppe en vaut 33,6 ; sa place sur la poche. */
+const ETIQUETTE = { large: 31.4, haut: 10.2, unite: LARGE / 33.6, y: -.452, z: .0362 }
+/** Ou une cachetee frappee de cire rebondit, et la teinte de ses eclats. */
+const ACCENT = '#ffcf87', BRAISE = '#ff5a12', GOUTTE = '#c01a12'
 
+/** Une enveloppe dans sa liste : a droite (`d`) ou a gauche, son centre et sa largeur en unites, la hauteur qu'on en voit (`vu`, 0 :
+ *  toute), son rang de profondeur, et comment son adresse s'ecrit. */
+interface Place { d: 0 | 1, x: number, y: number, w: number, vu: number, ordre: number, ecrit: 'plein' | 'bas', dos: boolean, serre: boolean, moyen: boolean }
+interface Bande { x: number, y: number, w: number, h: number }
 interface Pose { p: Vector3, q: Quaternion, s: number }
-interface Feuille extends ReturnType<typeof creerFeuille> { cle: string, dessin: string, carte: Texture, pose: Pose, neuve: boolean, survol: number }
-interface Enveloppe extends ReturnType<typeof creerEnveloppe>, Pose {
-  cle: string, dessin: string, numerique: boolean, halo: Sprite, feuilles: Feuille[]
-  /** L'ouverture, en secondes : retournee, cire brisee, rabat leve, documents sortis. */
+interface Env extends ReturnType<typeof creerEnveloppe>, Pose {
+  cle: string, dessin: string
+  /** L'ouverture, en secondes : retournee, rabat leve, documents sortis. */
   t: number
+  /** 0 : le recto (adresse), 1 : le dos (rabat et cire). */
+  tourne: number
   survol: number, chaleur: number
+  /** Cachetee a l'instant : elle se ferme, la cire tombe et prend, puis elle rejoint la pile. */
+  sceau: { t: number, pose: boolean } | null
+  goutte: Mesh<SphereGeometry, MeshStandardMaterial> | null
   depart: Pose | null, trace: Vector3 | null
+}
+interface Feuille extends ReturnType<typeof creerFeuille> {
+  cle: string, env: string, dessin: string
+  /** La page entiere ; la meme au haut efface, ou le titre s'ecrit en texte. */
+  pleine: CanvasTexture, titree: CanvasTexture
+  /** `o` : de l'arc (0) a la page entiere (1) ; `e` : sortie de l'enveloppe. */
+  o: number, e: number, survol: number, neuve: boolean
+  fan: { x: number, y: number, a: number, w: number, pu: number } | null
 }
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new Quaternion().setFromEuler(new Euler(x, y, z, 'YXZ'))
-const DEMI_TOUR = V(0, 1, 0)
+const DEMI_TOUR = V(0, 1, 0), AXE = V(0, 0, 1)
+/** Au-dela, les documents de l'arc passent sur deux rangs. */
+const ARC = 9
+const TIREE: Place = { d: 0, x: 0, y: 0, w: 15, vu: 0, ordre: 300, ecrit: 'plein', dos: false, serre: false, moyen: false }
 
-/** Leve si la fenetre n'a pas de WebGL : Enveloppes.tsx montre alors les memes boutons a plat. */
+/** Les documents en arc au-dessus de l'enveloppe ; pendant la lecture, en colonne a droite de la page (listes.js, arc). `c` : la taille
+ *  du titre, pour qu'il se lise a la meme taille sur une feuille etroite ; `bref` : sans sa suite. */
+export function arc(j: number, n: number, lit: boolean, marge: number) {
+  if (lit) {
+    const w = Math.min(5.7, (39 / n - .6) / A4)
+    return { x: 55.4 + marge * .25, y: 2.6 + w * A4 / 2 + j * (w * A4 + .6), a: 0, w, c: (w < 4.6 ? .74 : .86) * PAGE.large / w, bref: true }
+  }
+  // Au-dela de neuf, deux rangs (la maquette n'en montrait que sept ; la base en a 17 pour un destinataire, 2026A00932) : le second,
+  // devant, couvre le bas du premier, dont le titre reste lisible.
+  const rangs = n > ARC ? 2 : 1, premier = Math.ceil(n / rangs), r2 = rangs > 1 && j >= premier ? 1 : 0, k = r2 ? j - premier : j, m = r2 ? n - premier : premier
+  const large = 34.4 + marge * 1.3, w = Math.min(11.6, large / premier - .6), r = 74, a = (k - (m - 1) / 2) * (w + .6) / r
+  const y = rangs > 1 ? (r2 ? 15.4 : 8.6) : 11.8
+  return { x: 38.7 + r * Math.sin(a), y: y + r * (1 - Math.cos(a)), a, w, c: (w < 6 ? .7 : w < 8.6 ? .96 : 1.14) * PAGE.large / w, bref: w < 8.6 }
+}
+
+/** Le liseré brun du bord d'une page, comme sur la maquette (t8/feuilles.js, habiller) : il la detache des autres et du papier de l'enveloppe. */
+function liserer(page: CanvasTexture): CanvasTexture {
+  const toile = page.image, g = toile.getContext('2d')!, k = toile.width / 1092
+  g.save()
+  g.strokeStyle = g.shadowColor = 'rgba(96,64,20,.5)'
+  g.lineWidth = 10 * k
+  g.shadowBlur = 22 * k
+  g.strokeRect(4 * k, 4 * k, toile.width - 8 * k, toile.height - 8 * k)
+  g.restore()
+  page.needsUpdate = true
+  return page
+}
+
+/** La page dont le haut est efface : dans l'arc, son titre s'ecrit en texte par-dessus. */
+function titree(pleine: CanvasTexture): CanvasTexture {
+  const source = pleine.image, toile = document.createElement('canvas')
+  toile.width = source.width
+  toile.height = source.height
+  const g = toile.getContext('2d')!, k = toile.height / PAGE.haut, bas = 14.5 * k, fondu = g.createLinearGradient(0, bas - 2 * k, 0, bas + 1.5 * k)
+  g.drawImage(source, 0, 0)
+  fondu.addColorStop(0, '#fbf8f1')
+  fondu.addColorStop(1, 'rgba(251,248,241,0)')
+  // Le bord (le liseré) reste : seul l'interieur s'efface.
+  const b = toile.width * .012
+  g.fillStyle = '#fbf8f1'
+  g.fillRect(b, b, toile.width - 2 * b, bas - 2 * k - b)
+  g.fillStyle = fondu
+  g.fillRect(b, bas - 2 * k - 1, toile.width - 2 * b, 3.5 * k)
+  const t = new CanvasTexture(toile)
+  t.colorSpace = SRGBColorSpace
+  t.anisotropy = 8
+  return t
+}
+
+/** Leve si la fenetre n'a pas de WebGL : Enveloppes.tsx montre alors les memes listes et boutons a plat. */
 export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes {
   const toile = racine.querySelector('canvas')!, rendu = new WebGLRenderer({ canvas: toile, antialias: true, powerPreference: 'high-performance' })
   rendu.shadowMap.enabled = true
   rendu.shadowMap.type = PCFShadowMap
-  const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 4, 700), moules = creerMoules()
-  const fond = creerFond(), faisceau = creerFaisceau(), etincelles = creerEtincelles(260), poussiere = creerPoussiere(), sceau = creerSceau()
-  const soleil = new DirectionalLight(lin('#fff1d8'), 2.5)
-  soleil.position.set(14, 58, 70)
+  rendu.autoClear = false
+  const scene = new Scene(), camera = new PerspectiveCamera(30, 1, 4, 700), moules = creerMoules(), poussiere = creerPoussiere(), terre = creerTerre(IMAGES_TERRE)
+  const { lumiere } = terre, soleil = new DirectionalLight(lin(lumiere.soleil), lumiere.force), ciel = new HemisphereLight(lin(lumiere.ciel), lin(lumiere.sol), lumiere.diffus)
+  soleil.position.set(16, 38, 70)
   soleil.castShadow = true
   soleil.shadow.mapSize.set(2048, 2048)
-  Object.assign(soleil.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 320 })
-  Object.assign(soleil.shadow, { bias: -.0005, normalBias: .06, radius: 5 })
-  const voile = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ color: lin('#05060a'), transparent: true, opacity: 0, depthWrite: false }))
-  voile.renderOrder = 20
-  const goutte = new Mesh(new SphereGeometry(1, 32, 24), new MeshStandardMaterial({ color: lin('#c01a12'), emissive: lin('#ff4a10'), emissiveIntensity: .8, roughness: .25 }))
-  goutte.visible = false
-  scene.add(fond, soleil, soleil.target, new HemisphereLight(lin('#fff3df'), lin('#3a3f5c'), 1.2), faisceau, etincelles, ...poussiere.objets, sceau, goutte, voile)
-  sceau.refleter(rendu)
+  Object.assign(soleil.shadow.camera, { left: -52, right: 52, top: 40, bottom: -40, near: 1, far: 200 })
+  Object.assign(soleil.shadow, { bias: -.0005, normalBias: .06, radius: 7 })
+  scene.add(soleil, soleil.target, ciel, ...poussiere.objets)
+  const accent = lin(ACCENT), braise = lin(BRAISE), rouge = lin('#ff6a4a')
 
-  const braise = lin('#ff5a12'), or = brut('#ffcf87'), rouge = brut('#ff6a4a'), feu = brut('#ff8a3c')
-  const envs = new Map<string, Enveloppe>()
-  let vue: VueScene = { enveloppes: [], feuilles: [], choisie: null, file: [], pile: [], lue: null, partie: false }
-  let large = 0, haut = 0, u = 10, marge = 0, t = 0, secousse = 0, leve = 0, envol = 0, premiere = true
-  /** Le coup de sceau en cours ; `fini` : annonce, il attend que React montre la suite. */
-  let coup: { cle: string, t: number, frappe: boolean, fini: boolean } | null = null
+  const envs = new Map<string, Env>(), feuilles: Feuille[] = [], places = new Map<string, Place>(), bandes = new Map<string, Bande>(), bandesVues = new Map<string, Bande & { style: string }>()
+  let vue: VueScene = { enveloppes: [], feuilles: [], choisie: null, gauche: [], pile: [], lue: null, partie: false, part: 0 }
+  let large = 0, haut = 0, u = 10, marge = 0, t = 0, envol = 0, premiere = true, ville = ''
+  let tire: { cle: string, x: number, y: number } | null = null
   const souris = { x: 0, y: 0, vx: 0, vy: 0 }
   let dessus: Element | null = null
+  /** L'etiquette : ce qu'elle disait a sa derniere mesure, et la taille de son texte pour tenir dans son cadre. */
+  const etiquette = { mesuree: '', taille: 1 }
 
-  // --- La place des choses : (x, y) dans le cadre, a la distance d. Ce qui est au bord suit le bord d'un panneau plus large. ---
+  // --- La place des choses : (x, y) dans le cadre de 72 x 45, a la distance d ; une largeur du cadre, a la distance d. ---
   const ecran = (x: number, y: number, d: number, vers = V()) => camera.localToWorld(vers.set((x - CADRE.large / 2) * d / DISTANCE, (CADRE.haut / 2 - y) * d / DISTANCE, -d))
   const echelle = (largeur: number, d: number) => largeur / LARGE * d / DISTANCE
 
-  let qualite = 1.5
+  /** Les deux listes : l'escalier de gauche (listes.js, escalier) et la pile de droite (place), en unites du cadre. */
+  function disposer() {
+    places.clear()
+    bandes.clear()
+    const w = 17.8 + Math.min(4.4, marge * .5), x = COLONNE.bord + w / 2, h = w * C5, tete = 2.15, y0 = COLONNE.haut + 2.2
+    bandes.set('astuce', { x, y: COLONNE.haut, w, h: 1.7 })
+    const n = vue.gauche.reduce((s, g) => s + g.cles.length, 0)
+    const pas = Math.max(.6, Math.min(4.5, (COLONNE.bas - y0 - tete * vue.gauche.length - h) / Math.max(1, n - 1)))
+    let y = y0, f = 0
+    for (const g of vue.gauche) {
+      bandes.set(g.categorie, { x, y, w, h: 1.95 })
+      y += tete
+      for (const cle of g.cles) {
+        y += f ? pas : h
+        places.set(cle, { d: 0, x, y: y - h / 2, w, vu: f ? pas : 0, ordre: -f, ecrit: f ? 'bas' : 'plein', dos: false, serre: f > 0 && pas < 2.9, moyen: f > 0 && pas < 4.2 })
+        f++
+      }
+    }
+    const nombre = vue.pile.length, wp = 12.8 + Math.min(2.6, marge * .3), pp = Math.min(4.6, 30 / Math.max(1, nombre - 1))
+    vue.pile.forEach((cle, s) => {
+      const rs = nombre - 1 - s
+      places.set(cle, { d: 1, x: 64.9 - (wp - 12.8) / 2, y: 3.4 + wp * C5 / 2 + rs * pp, w: wp, vu: rs ? pp : 0, ordre: s, ecrit: 'bas', dos: true, serre: false, moyen: false })
+    })
+  }
+
+  let qualite = 1.25
   function mesurer() {
     const r = racine.getBoundingClientRect()
     if (r.width < 40 || r.height < 40) return
@@ -95,327 +199,435 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     u = Math.min(large / CADRE.large, haut / CADRE.haut)
     // Les memes mesures que la feuille de style (Enveloppes.css, --u et --bord).
     marge = Math.min(13, (large / u - CADRE.large) / 2)
-    rendu.setPixelRatio(Math.min(qualite, Math.max(1, Math.sqrt(4.5e6 / (large * haut)))))
+    rendu.setPixelRatio(Math.min(qualite, Math.max(1, Math.sqrt(3.2e6 / (large * haut)))))
     rendu.setSize(Math.round(large), Math.round(haut), false)
     camera.fov = 2 * Math.atan(haut / u / 2 / DISTANCE) * 180 / Math.PI
     camera.aspect = large / haut
     camera.updateProjectionMatrix()
-    const grain = rendu.getPixelRatio() * u
-    etincelles.ajuster(grain / 9)
-    poussiere.ajuster(grain)
-    faisceau.position.set(CENTRE - CADRE.large / 2, 18, -14)
-    fond.peindre(rendu, large, haut, [large / u, haut / u], CENTRE)
+    poussiere.ajuster(rendu.getPixelRatio() * u)
+    terre.mesurer(large / haut)
+    etiquette.mesuree = ''
+    disposer()
     reveiller()
   }
 
   // --- Les objets suivent la vue : ceux qui arrivent naissent, ceux qui partent se liberent. ---
 
-  function jeter(f: Feuille) {
+  function jeterFeuille(f: Feuille) {
     f.groupe.removeFromParent()
     for (const m of [f.face, f.dos]) m.dispose()
-    f.carte.dispose()
+    f.pleine.dispose()
+    f.titree.dispose()
   }
-  function retirer(x: Enveloppe) {
-    for (const f of x.feuilles) jeter(f)
+  function retirer(x: Env) {
     x.groupe.removeFromParent()
-    x.halo.removeFromParent()
-    for (const m of [x.face, x.cire.material, x.halo.material] as Material[]) m.dispose()
     x.face.map?.dispose()
-    x.halo.material.map?.dispose()
+    for (const m of [x.face, x.cire.material]) m.dispose()
+    if (x.goutte) { x.goutte.removeFromParent(); x.goutte.geometry.dispose(); x.goutte.material.dispose() }
     envs.delete(x.cle)
-    const bouton = trouver('env', x.cle)
-    if (bouton) bouton.hidden = true
+    for (const nom of ['env', 'nom']) { const el = trouver(nom, x.cle); if (el) el.hidden = true }
   }
-  function naitre(cle: string, recto: Recto, dessin: string): Enveloppe {
-    const x: Enveloppe = {
-      ...creerEnveloppe(moules, dessinerRecto(recto), recto.numerique), cle, dessin, numerique: recto.numerique, halo: creerHalo('#ffc56e'), feuilles: [],
-      p: V(), q: new Quaternion(), s: 0, t: 0, survol: 0, chaleur: 0, depart: null, trace: null,
+  function naitre(cle: string, recto: Recto, dessin: string): Env {
+    const x: Env = {
+      ...creerEnveloppe(moules, dessinerRecto(recto, { avecAdresse: false })), cle, dessin,
+      p: V(), q: new Quaternion(), s: 0, t: 0, tourne: 0, survol: 0, chaleur: 0, sceau: null, goutte: null, depart: null, trace: null,
     }
-    scene.add(x.groupe, x.halo)
+    scene.add(x.groupe)
+    envs.set(cle, x)
     const c = cible(x)
     x.p.copy(c.p)
     x.q.copy(c.q)
-    x.s = premiere ? c.s : .01
+    x.s = c.s
+    x.tourne = c.tourne ?? 1
+    // La premiere ouverte l'est deja : pas d'ouverture a l'arrivee du mode.
+    if (premiere && cle === vue.choisie) x.t = 3
     return x
   }
+  function naitreFeuille(env: string, cle: string, page: Page, dessin: string): Feuille {
+    const pleine = liserer(dessinerPage(page)), o = creerFeuille(pleine)
+    o.courbe.value = 0
+    o.charniere.position.z = 0
+    const f: Feuille = { ...o, cle, env, dessin, pleine, titree: titree(pleine), o: 0, e: 0, survol: 0, neuve: true, fan: null }
+    habiller(f, f.titree)
+    scene.add(f.groupe)
+    return f
+  }
+  function habiller(f: Feuille, carte: CanvasTexture) {
+    if (f.face.map === carte) return
+    f.face.map = f.face.emissiveMap = carte
+    f.face.needsUpdate = true
+  }
+
   function montrer(suivante: VueScene) {
     const avant = vue
     vue = suivante
-    if (coup?.fini || (coup && coup.cle !== vue.choisie)) coup = null
     if (vue.partie && !avant.partie) envol = 0
-    if (!vue.partie && avant.partie) for (const x of envs.values()) x.depart = null
-    const presentes = new Set([...(vue.choisie === null ? [] : [vue.choisie]), ...vue.file.slice(0, FILE), ...vue.pile.slice(-PILE)])
+    if (!vue.partie && avant.partie) for (const x of envs.values()) { x.depart = null; x.trace = null }
+    disposer()
+    const presentes = new Set(vue.enveloppes.map((e) => e.cle))
     for (const x of [...envs.values()]) if (!presentes.has(x.cle)) retirer(x)
     for (const { cle, recto } of vue.enveloppes) {
-      if (!presentes.has(cle)) continue
       const dessin = JSON.stringify(recto), x = envs.get(cle)
-      if (!x) { envs.set(cle, naitre(cle, recto, dessin)); continue }
+      if (!x) { naitre(cle, recto, dessin); continue }
       if (x.dessin === dessin) continue
-      // Le papier devient du verre (ou l'inverse) : l'enveloppe est refaite, a la meme place. Sinon, son recto seul est redessine.
-      if (x.numerique !== recto.numerique) {
-        const neuve = { ...naitre(cle, recto, dessin), p: x.p, q: x.q, s: x.s, t: x.t, feuilles: x.feuilles }
-        x.feuilles = []
-        retirer(x)
-        envs.set(cle, neuve)
-        continue
-      }
       x.face.map?.dispose()
-      x.face.map = dessinerRecto(recto)
+      x.face.map = dessinerRecto(recto, { avecAdresse: false })
       x.dessin = dessin
     }
-    const choisie = vue.choisie === null ? undefined : envs.get(vue.choisie)
-    if (choisie) {
-      if (avant.pile.includes(choisie.cle)) poussiere.eclater(choisie.cire.getWorldPosition(V()), rouge, 54, 3 * choisie.s)
-      for (const f of choisie.feuilles) if (!vue.feuilles.some((x) => x.cle === f.cle)) { poussiere.eclater(f.groupe.position, brut('#ffc56e'), 60, 9); jeter(f) }
-      choisie.feuilles = vue.feuilles.map(({ cle, page }) => {
-        const dessin = JSON.stringify(page), f = choisie.feuilles.find((x) => x.cle === cle)
-        if (f && f.dessin === dessin) return f
-        const carte = dessinerPage(page)
-        if (f) { f.carte.dispose(); f.face.map = f.face.emissiveMap = f.carte = carte; f.dessin = dessin; return f }
-        const neuve = { ...creerFeuille(carte), cle, dessin, carte, pose: { p: V(), q: new Quaternion(), s: 1 }, neuve: true, survol: 0 }
-        scene.add(neuve.groupe)
-        return neuve
+    // Les cachetees de l'instant prennent leur cire, l'une apres l'autre ; une rouverte casse la sienne.
+    if (!vue.partie && !premiere) {
+      vue.pile.filter((cle) => !avant.pile.includes(cle)).forEach((cle, i) => {
+        const x = envs.get(cle)
+        if (x) { x.sceau = { t: -.21 * i, pose: false }; x.survol = 0 }
       })
+      for (const cle of avant.pile) {
+        const x = envs.get(cle)
+        if (!x || vue.pile.includes(cle)) continue
+        if (x.cire.visible) poussiere.eclater(x.cire.getWorldPosition(V()), rouge, 70, Math.max(7, 2.6 * x.s))
+        x.sceau = null
+      }
     }
+    // Les documents de l'ouverte : un retire s'eparpille ; ceux d'une autre restent le temps qu'elle se referme.
+    const choisie = vue.choisie
+    if (choisie !== null) {
+      for (let i = feuilles.length - 1; i >= 0; i--) {
+        const f = feuilles[i]!
+        if (f.env !== choisie || vue.feuilles.some((x) => x.cle === f.cle)) continue
+        poussiere.eclater(f.groupe.position.clone(), accent, 60, 9)
+        jeterFeuille(f)
+        feuilles.splice(i, 1)
+      }
+      for (const { cle, page } of vue.feuilles) {
+        const dessin = JSON.stringify(page), f = feuilles.find((x) => x.cle === cle && x.env === choisie)
+        if (f && f.dessin === dessin) continue
+        if (f) { f.pleine.dispose(); f.titree.dispose(); f.pleine = liserer(dessinerPage(page)); f.titree = titree(f.pleine); f.dessin = dessin; f.face.map = null; continue }
+        feuilles.push(naitreFeuille(choisie, cle, page, dessin))
+      }
+      // Dans l'ordre de la vue : c'est leur rang dans l'arc.
+      const autres = feuilles.filter((f) => f.env !== choisie), siennes = vue.feuilles.flatMap(({ cle }) => feuilles.filter((f) => f.env === choisie && f.cle === cle))
+      feuilles.splice(0, feuilles.length, ...autres, ...siennes)
+    }
+    terre.part(vue.part, premiere)
+    if (terre.ville() !== ville) { ville = terre.ville(); suites.ville(ville) }
+    etiquette.mesuree = ''
     premiere = false
-    reveiller(4500)
+    reveiller(3500)
   }
 
   // --- Ou chacun doit etre. ---
 
-  const c: Pose & { vite: number, tourne: number | null } = { p: V(), q: new Quaternion(), s: 1, vite: 3.6, tourne: null }
-  function cible(x: Enveloppe): typeof c {
-    const rang = vue.pile.indexOf(x.cle), sous = Math.max(0, vue.pile.length - PILE)
+  const c: Pose & { vite: number, tourne: number | null, place: Place | null } = { p: V(), q: new Quaternion(), s: 1, vite: 5, tourne: null, place: null }
+  function cible(x: Env): typeof c {
+    c.vite = 5
     c.tourne = null
-    c.vite = 3.6
-    if (rang >= 0) {
-      const toutes = vue.choisie === null, r = rang - sous
-      ecran((toutes ? CENTRE : 64.6 + marge) + (r % 2) * .5, toutes ? 35 - r * 1.15 : 39 - r * .5, 90, c.p)
-      c.q.copy(Q(-1.12, .1 * Math.sin(rang * 5), .12 * Math.sin(rang * 3)))
-      c.s = echelle(toutes ? 20 : 9.4, 90)
+    c.place = null
+    if (x.sceau) {
+      const [a, b, w] = PLACE.depart
+      c.vite = 6.5
+      ecran(a + marge * .4, b, 60, c.p)
+      c.q.copy(Q(-.62, -.12, 0))
+      c.s = echelle(w, 60)
       c.tourne = 1
-      c.vite = 3.2
-    } else if (coup?.cle === x.cle) {
-      ecran(CENTRE, 30.5, 70, c.p)
-      c.q.copy(Q(-.98, 0, 0))
-      c.s = echelle(25, 70)
-      c.tourne = 1
+    } else if (tire?.cle === x.cle) {
+      c.vite = 20
+      ecran(tire.x, tire.y, 60, c.p)
+      c.q.copy(Q(0, 0, -.05))
+      c.s = echelle(TIREE.w, 60)
+      c.tourne = 0
+      c.place = TIREE
     } else if (x.cle === vue.choisie) {
-      ecran(CENTRE, 33.2, 72, c.p)
-      c.q.copy(Q(-.1 + souris.y * .05, souris.x * .12, 0))
-      c.s = echelle(20.5, 72)
+      const [a, b, w] = vue.lue === null ? PLACE.env : PLACE.lu
+      c.vite = 7
+      ecran(a, b, 72, c.p)
+      c.q.copy(Q(souris.y * .03, souris.x * .04, 0))
+      c.s = echelle(w, 72)
     } else {
-      const n = Math.max(0, vue.file.indexOf(x.cle))
-      ecran(64.4 + marge + n * .4, 31 - n * .75, 92 + n * 5, c.p)
-      c.q.copy(Q(-.06, -.4, .02 * Math.sin(t * .7 + n)))
-      c.s = echelle(9.6, 92)
+      const b = places.get(x.cle)
+      if (!b) { ecran(36, 60, LISTE, c.p); c.q.identity(); c.s = .01; c.tourne = 1; return c }
+      const d = LISTE - (b.d ? .72 : .36) * b.ordre
+      ecran(b.x + (b.d ? marge : -marge) + (b.d ? 0 : 1.2 * x.survol), b.y, d, c.p)
+      c.q.identity()
+      c.s = echelle(b.w, d)
+      c.tourne = b.dos ? 1 : 0
+      c.place = b
     }
     return c
-  }
-  const o: Pose = { p: V(), q: new Quaternion(), s: 1 }
-  function placeFeuille(f: Feuille, j: number, n: number): Pose {
-    if (f.cle === vue.lue) { ecran(29, 22.4, 46, o.p); o.q.copy(camera.quaternion); o.s = 36 / FEUILLE.haut * 46 / DISTANCE; return o }
-    const a = (j - (n - 1) / 2) * (n > 1 ? Math.min(.29, .88 / (n - 1)) : 0), r = 31.5 + 1.6 * f.survol, d = 66 - j * 1.1 - 3 * f.survol
-    ecran(CENTRE + r * Math.sin(a), 49.5 - r * Math.cos(a) + .2 * Math.sin(t * .9 + j), d, o.p)
-    o.q.copy(Q(-.05 + souris.y * .04, souris.x * .1, -a))
-    o.s = 16.2 / FEUILLE.haut * 66 / DISTANCE
-    return o
   }
 
   // --- Une image. ---
 
-  const v1 = V(), v2 = V(), v3 = V(), demi = new Quaternion()
-  /** Pose un bouton sur son objet : le rectangle qui l'entoure, decoupe a sa forme. */
-  function cadrer(el: HTMLElement, m: Matrix4, l: number, h: number) {
-    const points = ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const).map(([a, b]) => {
-      v1.set(a * l / 2, b * h / 2, 0).applyMatrix4(m).project(camera)
-      return [(v1.x + 1) / 2 * large, (1 - v1.y) / 2 * haut] as const
-    })
-    const x0 = Math.min(...points.map((p) => p[0])), y0 = Math.min(...points.map((p) => p[1])), x1 = Math.max(...points.map((p) => p[0])), y1 = Math.max(...points.map((p) => p[1]))
+  const v1 = V(), v2 = V(), v4 = V(), droit = V(), qa = new Quaternion(), qb = new Quaternion(), demi = new Quaternion()
+  /** Un point (a, b, z) d'un objet, en pixels du panneau. */
+  const coin = (m: Matrix4, a: number, b: number, z: number): Coin => { v4.set(a, b, z).applyMatrix4(m).project(camera); return [(v4.x + 1) / 2 * large, (1 - v4.y) / 2 * haut] }
+  /** Les quatre coins d'un rectangle `l` x `h` de l'objet, centre en (0, y, z) : haut gauche, haut droit, bas droit, bas gauche. */
+  const coins = (m: Matrix4, l: number, h: number, y = 0, z = 0): [Coin, Coin, Coin, Coin] =>
+    [coin(m, -l / 2, y + h / 2, z), coin(m, l / 2, y + h / 2, z), coin(m, l / 2, y - h / 2, z), coin(m, -l / 2, y - h / 2, z)]
+  /** Un bouton sur son objet : le rectangle qui l'entoure, decoupe a sa forme. */
+  function cadrer(el: HTMLElement, p: readonly Coin[]) {
+    const xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys)
     el.style.transform = `translate(${x0.toFixed(1)}px,${y0.toFixed(1)}px)`
-    el.style.width = `${(x1 - x0).toFixed(1)}px`
-    el.style.height = `${(y1 - y0).toFixed(1)}px`
-    el.style.clipPath = `polygon(${points.map(([x, y]) => `${(x - x0).toFixed(1)}px ${(y - y0).toFixed(1)}px`).join(',')})`
+    el.style.width = `${(Math.max(...xs) - x0).toFixed(1)}px`
+    el.style.height = `${(Math.max(...ys) - y0).toFixed(1)}px`
+    el.style.clipPath = `polygon(${p.map(([x, y]) => `${(x - x0).toFixed(1)}px ${(y - y0).toFixed(1)}px`).join(',')})`
   }
-  const devant = (p: Vector3) => String(Math.max(1, Math.round(900 - camera.position.distanceTo(p) * 3)))
+  /** Un texte de `l` x `h` unites sur les quatre coins de son objet ; `k` reduit son texte, `net` le compose a sa taille a l'ecran. */
+  function poser(el: HTMLElement, l: number, h: number, p: [Coin, Coin, Coin, Coin], k = 1, net = 1) {
+    const s = el.style, v = u * net
+    s.width = `${l * v}px`
+    s.height = `${h * v}px`
+    s.setProperty('--u', `${v * k}px`)
+    s.transform = surCoins(l * v, h * v, p)
+  }
   const trouver = (nom: string, cle: string) => racine.querySelector<HTMLElement>(`[data-${nom}="${CSS.escape(cle)}"]`)
-  const survole = (nom: string, cle: string) => dessus?.getAttribute(`data-${nom}`) === cle || dessus?.getAttribute(`data-${nom}-liste`) === cle ? 1 : 0
+  const marquer = (el: HTMLElement, nom: string, oui: boolean) => { if (el.hasAttribute(nom) !== oui) el.toggleAttribute(nom, oui) }
 
-  function avancerFeuille(x: Enveloppe, f: Feuille, j: number, dt: number, ouverture: number) {
-    const n = x.feuilles.length, pas = Math.min(.13, .9 / n), e = lisse(.98 + pas * j, 1.95 + pas * j, x.t), lue = f.cle === vue.lue, b = placeFeuille(f, j, n)
-    f.survol += (survole('feuille', f.cle) - f.survol) * (1 - Math.exp(-dt * 10))
-    const k = f.neuve || vue.partie || e < .02 ? 1 : 1 - Math.exp(-dt * 7)
-    f.neuve = false
-    f.pose.p.lerp(b.p, k)
-    f.pose.q.slerp(b.q, k)
-    f.pose.s += (b.s - f.pose.s) * k
-    f.groupe.visible = e > 0 || ouverture > .02
-    if (e >= 1) {
-      f.groupe.position.copy(f.pose.p)
-      f.groupe.quaternion.copy(f.pose.q)
-      f.groupe.scale.setScalar(f.pose.s * (lue ? 1 : 1 + .07 * f.survol))
-      f.charniere.rotation.x = 0
-    } else {
-      // De l'enveloppe a sa place : elle glisse vers le haut, puis se deplie en s'ecartant.
-      const s = x.groupe.scale.x
-      v1.set(0, .74, .002 + .0032 * j).applyMatrix4(x.corps.matrixWorld)
-      v2.copy(v1).addScaledVector(v3.set(0, 1, 0).applyQuaternion(x.groupe.quaternion), HAUT * 1.7 * s)
-      f.groupe.position.set(0, 0, 0).addScaledVector(v1, (1 - e) ** 2).addScaledVector(v2, 2 * e * (1 - e)).addScaledVector(f.pose.p, e * e)
-      f.groupe.quaternion.copy(x.groupe.quaternion).slerp(f.pose.q, lisse(.35, 1, e))
-      f.groupe.scale.setScalar(s + (f.pose.s - s) * lisse(.25, 1, e))
-      f.charniere.rotation.x = Math.PI * (1 - lisse(.4, .95, e))
-    }
-    f.charniere.position.z = .004 * (1 - lisse(.85, 1, e))
-    f.courbe.value = lue ? .015 : .05 * lisse(.6, 1, e) + .16 * Math.sin(Math.PI * lisse(.45, 1, e))
-    f.face.emissiveIntensity = lue ? .06 : .16 + .16 * f.survol
-    const el = trouver('feuille', f.cle)
-    if (!el) return
-    el.hidden = !(f.groupe.visible && e > .97 && x.cle === vue.choisie && (vue.lue === null || lue))
-    if (el.hidden) return
-    f.groupe.updateMatrixWorld()
-    cadrer(el, f.groupe.matrixWorld, FEUILLE.large, FEUILLE.haut)
-    el.style.zIndex = devant(f.groupe.position)
-  }
-
-  function avancerEnveloppe(x: Enveloppe, i: number, dt: number) {
-    const ouverte = x.cle === vue.choisie && !coup && !vue.partie, n = x.feuilles.length
-    x.t = borner(x.t + (ouverte ? dt : -dt * (vue.partie ? 2.8 : 2)) * CADENCE, 0, 1.95 + Math.min(.13, .9 / Math.max(1, n)) * n)
-    if (x.t <= 0 && x.cle !== vue.choisie && n > 0) { for (const f of x.feuilles) jeter(f); x.feuilles = [] }
-    const b = cible(x)
-    let k = 1 - Math.exp(-dt * b.vite), tourne = b.tourne ?? lisse(0, .6, x.t), vol = 0
+  function avancerEnveloppe(x: Env, i: number, dt: number) {
+    const ouvre = x.cle === vue.choisie && !x.sceau && !vue.partie, n = Math.max(1, feuilles.filter((f) => f.env === x.cle).length)
+    x.t = borner(x.t + dt * (ouvre ? OUVRE : -FERME), 0, 1.76 + Math.min(.1, .5 / n) * n)
+    const b = cible(x), L = b.place
+    let k = 1 - Math.exp(-dt * b.vite), vol = 0
     if (vue.partie) {
       vol = (envol - .9 - i * .17) / 1.5
       if (vol > 0) {
         const d = x.depart ??= { p: x.p.clone(), q: x.q.clone(), s: x.s }, e = borner(vol, 0, 1)
-        b.p.copy(d.p).lerp(ecran(CENTRE, 25, 70, v1), lisse(0, .5, e))
+        b.p.copy(d.p).lerp(ecran(38.7, 25, 70, v1), lisse(0, .5, e))
         b.p.y += 78 * e ** 3
         b.q.copy(d.q).slerp(Q(-.5, 0, 0), lisse(0, .4, e))
         b.s = d.s * (1 - .2 * e)
-        tourne = k = 1
-        if (e > .06 && e < 1 && (!x.trace || x.trace.distanceTo(b.p) > x.s * .22)) { poussiere.trainer(b.p, x.numerique ? brut('#72afff') : or, x.s * .62); x.trace = b.p.clone() }
+        k = 1
+        if (e > .06 && e < 1 && (!x.trace || x.trace.distanceTo(b.p) > x.s * .22)) { poussiere.trainer(b.p, accent, x.s * .62); x.trace = b.p.clone() }
       }
     }
     x.p.lerp(b.p, k)
     x.q.slerp(b.q, k)
     x.s += (b.s - x.s) * k
-    const liee = survole('env', x.cle)
-    x.survol += (liee - x.survol) * (1 - Math.exp(-dt * 10))
-    x.groupe.visible = x.s > .02 && vol < 1
+    x.tourne = b.tourne === null ? lisse(0, .6, x.t) : x.tourne + (b.tourne - x.tourne) * (1 - Math.exp(-dt * 9))
+    x.survol += ((L && survole('env', x.cle) ? 1 : 0) - x.survol) * (1 - Math.exp(-dt * 12))
+    x.groupe.visible = x.s > .05 && vol < 1
     x.groupe.position.copy(x.p)
-    x.groupe.quaternion.copy(x.q).multiply(demi.setFromAxisAngle(DEMI_TOUR, Math.PI * (1 - tourne)))
-    x.groupe.scale.setScalar(Math.max(.0001, x.s * (1 + .07 * x.survol * (x.cle === vue.choisie ? 0 : 1))))
+    x.groupe.quaternion.copy(x.q).multiply(demi.setFromAxisAngle(DEMI_TOUR, Math.PI * (1 - x.tourne)))
+    x.groupe.scale.setScalar(Math.max(.0001, x.s))
     const rabat = lisse(.62, 1.15, x.t)
-    x.pivot.rotation.x = -.035 * (1 - rabat) - Math.PI * .985 * rabat
+    x.pivot.rotation.x = -.035 * (1 - rabat) - Math.PI * 1.012 * rabat
     x.pivot.position.z = .041 * (1 - rabat) - .0078 * rabat
 
-    // La cire n'existe qu'une fois l'enveloppe cachetee ; elle rougeoie, puis refroidit.
-    const coule = coup?.cle === x.cle && x.t <= 0, g = coule && !coup!.frappe ? lisse(0, COULEE, coup!.t) : 1, g1 = Math.max(g, .001)
-    x.cire.visible = coule || vue.pile.includes(x.cle)
-    x.cire.scale.set(g1, g1, g1 * (coule && !coup!.frappe ? .5 : 1))
-    x.chaleur = Math.max(0, x.chaleur - dt / 2.8)
-    x.cire.material.emissive.copy(x.froide).lerp(braise, coule && !coup!.frappe ? .9 : x.chaleur ** 1.5)
+    // Le cachet : la cire tombe, prend, la Terre s'eclaire, et l'enveloppe rejoint la pile. Rien n'attend apres elle.
+    let g = 1
+    if (x.sceau) {
+      if (x.t <= 0) x.sceau.t += dt
+      const c0 = x.sceau.t
+      g = x.t > 0 || c0 < 0 ? 0 : lisse(0, COULEE, c0)
+      const goutte = x.goutte ??= nouvelleGoutte()
+      goutte.visible = x.t < .5 && c0 >= 0 && c0 < COULEE * .7
+      if (goutte.visible) {
+        const h = 1 - borner((.5 - x.t) / .5 * .6 + c0 / COULEE, 0, 1)
+        goutte.position.copy(x.cire.getWorldPosition(v1)).addScaledVector(v2.set(0, 0, 1).applyQuaternion(x.groupe.quaternion), h * x.s)
+        goutte.scale.set(.05 * x.s, .07 * x.s, .05 * x.s)
+      }
+      if (c0 > COULEE && !x.sceau.pose) {
+        x.sceau.pose = true
+        x.chaleur = 1
+        x.cire.getWorldPosition(v1)
+        poussiere.onduler(v1, x.groupe.quaternion, accent, x.s * .42)
+        poussiere.eclater(v1, accent, 40, 2.2 * x.s)
+        v2.copy(v1).project(camera)
+        terre.frapper((v2.x + 1) / 2, (1 - v2.y) / 2, t)
+        reveiller(6000)
+      }
+      if (c0 > COULEE + VUE) x.sceau = null
+    } else if (x.goutte) x.goutte.visible = false
+    x.cire.visible = vue.pile.includes(x.cle) && x.t <= .4 && g > 0
+    x.cire.scale.setScalar(Math.max(.001, g))
+    x.chaleur = Math.max(0, x.chaleur - dt / 2.2)
+    x.cire.material.emissive.copy(x.froide).lerp(braise, x.chaleur ** 1.5)
     x.groupe.updateMatrixWorld()
 
-    const faute = vue.enveloppes.find((e) => e.cle === x.cle)?.erreur ?? false
-    x.halo.position.copy(x.p).addScaledVector(v1.copy(x.p).sub(camera.position).normalize(), 3)
-    x.halo.scale.set(x.s * 5.2, x.s * 4.4, 1)
-    x.halo.material.color.copy(lin(faute ? '#ff5a3c' : x.numerique ? '#5c9dff' : '#e8a545'))
-    x.halo.material.opacity = !x.groupe.visible ? 0 : .16 * (x.cle === vue.choisie ? 1.2 : faute ? 1 + .6 * Math.sin(t * 4) : .5) + .4 * x.survol
-    x.feuilles.forEach((f, j) => avancerFeuille(x, f, j, dt, rabat))
-    const el = trouver('env', x.cle)
-    if (!el) return
-    el.hidden = !x.groupe.visible || vue.lue !== null || vue.partie
-    if (el.hidden) return
-    cadrer(el, x.corps.matrixWorld, LARGE, HAUT)
-    el.style.zIndex = devant(x.p)
+    // Dans sa liste : on la touche, et son adresse s'ecrit dessus.
+    const zone = trouver('env', x.cle), nom = trouver('nom', x.cle)
+    const range = L !== null && x.groupe.visible && !vue.partie && x.p.distanceTo(b.p) < 9 && Math.abs(x.s - b.s) < 3
+    if (zone) zone.hidden = !range
+    if (nom) nom.hidden = !range || Math.abs(x.tourne - (b.tourne ?? x.tourne)) > .06
+    if (!range || !L) return
+    const dos = x.tourne > .5, plein = coins(x.corps.matrixWorld, dos ? LARGE : -LARGE, HAUT), ordre = Math.round(100 + L.ordre * 4 + (L.d ? 60 : 0) + 3 * x.survol)
+    const part = L.vu ? Math.min(1, L.vu / (L.w * C5)) : 1
+    if (zone) {
+      zone.style.zIndex = String(ordre)
+      cadrer(zone, part < 1 ? coins(x.corps.matrixWorld, LARGE, HAUT * part, -HAUT * (1 - part) / 2) : plein)
+    }
+    if (!nom || nom.hidden) return
+    nom.dataset.ecrit = L.ecrit
+    marquer(nom, 'data-dos', dos)
+    marquer(nom, 'data-serre', L.serre)
+    marquer(nom, 'data-moyen', !L.serre && L.moyen)
+    nom.style.zIndex = String(ordre + 2)
+    nom.style.setProperty('--vu', L.vu.toFixed(2))
+    poser(nom, L.w, L.w * C5, plein)
   }
 
-  const repos = V(), frappe = V(), debout = Q(Math.PI / 2, 0, 0), auRepos = new Quaternion(), enMain = new Quaternion()
-  function avancerSceau(dt: number) {
-    const x = coup && envs.get(coup.cle), bouton = racine.querySelector<HTMLElement>('[data-sceau]')
-    if (coup && x && !coup.fini && x.t <= 0) {
-      coup.t += dt * CADENCE
-      if (!coup.frappe && coup.t > COULEE) {
-        coup.frappe = true
-        secousse = x.chaleur = 1
-        x.cire.getWorldPosition(v1)
-        poussiere.onduler(v1, x.groupe.quaternion, or, x.s * .42)
-        poussiere.eclater(v1, feu, 64, 2.4 * x.s)
+  function avancerFeuilles(dt: number) {
+    for (let i = feuilles.length - 1; i >= 0; i--) {
+      const f = feuilles[i]!, x = envs.get(f.env)
+      if (!x || (f.env !== vue.choisie && f.o <= .01 && x.t <= 0)) { jeterFeuille(f); feuilles.splice(i, 1) }
+    }
+    const suivre = (k: number) => 1 - Math.exp(-dt * k), lit = vue.lue !== null
+    for (const f of feuilles) {
+      const x = envs.get(f.env)!, siennes = feuilles.filter((y) => y.env === f.env), j = siennes.indexOf(f), n = siennes.length
+      const la = f.env === vue.choisie && !vue.partie, grand = la && f.cle === vue.lue
+      const [ex, ey, ew] = la && lit ? PLACE.lu : PLACE.env, pu = LARGE / ew, b = arc(j, n, la && lit, marge)
+      f.survol += ((la && !grand && survole('feuille', f.cle) ? 1 : 0) - f.survol) * suivre(12)
+      const k1 = f.neuve ? 1 : suivre(9), F = f.fan ??= { x: b.x - ex, y: ey - b.y, a: b.a, w: b.w, pu }
+      F.x += (b.x - ex - F.x) * k1
+      F.y += (ey - b.y - F.y) * k1
+      F.a += (b.a - F.a) * k1
+      F.w += (b.w - F.w) * k1
+      F.pu += (pu - F.pu) * k1
+      f.neuve = false
+      const pas = Math.min(.1, .5 / n), e = f.e = lisse(.9 + pas * j, 1.75 + pas * j, x.t), monte = 1 - (1 - e) ** 2, ecarte = lisse(.3, 1, e), S = x.groupe.scale.x
+      const a = F.a * ecarte, saut = f.survol * (lit ? .4 : 1)
+      f.o = borner(f.o + (grand ? dt * 2.2 : -dt * (la ? 2.4 : 5)), 0, 1)
+      const g = lisse(0, 1, f.o), s0 = S * F.w * F.pu / FEUILLE.large * meler(.9, 1, e)
+      qa.copy(x.groupe.quaternion).multiply(qb.setFromAxisAngle(AXE, -a))
+      v1.set((F.x * ecarte + Math.sin(a) * saut) * F.pu, (F.y * monte + Math.cos(a) * saut) * F.pu, .05 * lisse(.45, .6, e) + .008 + .002 * j).applyMatrix4(x.corps.matrixWorld)
+      f.groupe.visible = x.t > .62 && x.groupe.visible
+      if (f.o <= 0) {
+        f.groupe.position.copy(v1)
+        f.groupe.quaternion.copy(qa)
+        f.groupe.scale.setScalar(s0)
+      } else {
+        // De l'arc a la page entiere : elle monte vers le regard, puis se pose au milieu.
+        const [gx, gy, gw] = PLACE.page, d = 50
+        ecran(gx, gy, d, v2)
+        droit.copy(v1).lerp(v2, .5)
+        droit.z = Math.max(v1.z, meler(v1.z, v2.z, .2))
+        droit.y += 4
+        f.groupe.position.set(0, 0, 0).addScaledVector(v1, (1 - g) ** 2).addScaledVector(droit, 2 * g * (1 - g)).addScaledVector(v2, g * g)
+        f.groupe.quaternion.copy(qa).slerp(qb.copy(camera.quaternion).multiply(Q(souris.y * .012, souris.x * .02, 0)), g)
+        f.groupe.scale.setScalar(meler(s0, gw / FEUILLE.large * d / DISTANCE, g))
       }
-      if (coup.t > COULEE + POSE) { coup.fini = true; suites.cachetee(coup.cle) }
+      const posee = f.o >= 1
+      habiller(f, f.o > 0 ? f.pleine : f.titree)
+      f.face.emissiveIntensity = posee ? .2 : .16 + .05 * f.survol
+      f.groupe.updateMatrixWorld(true)
+      const touchable = la && e >= .9 && f.o === 0, stable = touchable && e >= 1 && Math.abs(F.x - b.x + ex) < .5 && Math.abs(F.w - b.w) < .3
+      const zone = trouver('feuille', f.cle), cap = trouver('cap', f.cle), cadre = coins(f.groupe.matrixWorld, FEUILLE.large, FEUILLE.haut)
+      if (zone) {
+        // La page posee se touche aussi : elle se repose.
+        zone.hidden = !(touchable || (grand && posee))
+        if (!zone.hidden) { zone.style.zIndex = String(posee ? 950 : 400 + j); cadrer(zone, cadre) }
+      }
+      if (!cap) continue
+      cap.hidden = !touchable
+      if (!touchable) continue
+      marquer(cap, 'data-ecrit', stable)
+      marquer(cap, 'data-vise', f.survol > .4)
+      marquer(cap, 'data-etroit', b.bref)
+      cap.style.zIndex = String(400 + j)
+      cap.style.setProperty('--c', b.c.toFixed(3))
+      // Les lignes que le titre peut prendre dans le haut de la feuille (16 unites), sans toucher la corbeille.
+      cap.style.setProperty('--lignes', String(Math.max(1, Math.floor((16 - .7 - 2.2) / (b.c * 1.15)))))
+      const ligne = 16 * FEUILLE.large / PAGE.large
+      poser(cap, PAGE.large, 16, coins(f.groupe.matrixWorld, FEUILLE.large, ligne, FEUILLE.haut / 2 - ligne / 2))
     }
-    ecran(64.8 + marge * .94, 19.6, 62, repos)
-    auRepos.copy(camera.quaternion).multiply(new Quaternion().setFromEuler(new Euler(.32, t * .3, -.2, 'XZY')))
-    goutte.visible = false
-    if (coup && x) {
-      const normale = v2.set(0, 0, 1).applyQuaternion(x.groupe.quaternion), c0 = x.cire.getWorldPosition(v1)
-      const h = coup.frappe ? .05 + 1.1 * lisse(.16, .7, coup.t - COULEE) : x.t > 0 ? 1.05 : 1.05 * (1 - lisse(COULEE - .14, COULEE, coup.t) * .985)
-      frappe.copy(c0).addScaledVector(normale, h * x.s)
-      enMain.copy(x.groupe.quaternion).multiply(debout)
-      const chute = coup.t / (COULEE * .55)
-      if (x.t <= 0 && chute < 1) { goutte.visible = true; goutte.position.copy(c0).addScaledVector(normale, 1.02 * x.s * (1 - chute * chute)); goutte.scale.set(.05 * x.s, .05 * x.s * (1 + chute), .05 * x.s) }
-    }
-    leve = borner(leve + (coup && x ? dt * 2.1 : -dt * 1.6), 0, 1)
-    const e = lisse(0, 1, leve)
-    sceau.position.copy(repos).lerp(frappe, e)
-    sceau.quaternion.copy(auRepos).slerp(enMain, e)
-    sceau.scale.setScalar(meler(7.4, x ? x.s : sceau.scale.x, e))
-    sceau.visible = !vue.partie && vue.lue === null && (vue.choisie !== null || e > 0)
-    if (bouton) {
-      v1.copy(sceau.position).project(camera)
-      bouton.hidden = !sceau.visible || vue.choisie === null
-      bouton.style.transform = `translate(${((v1.x + 1) / 2 * large).toFixed(1)}px,${((1 - v1.y) / 2 * haut).toFixed(1)}px)`
-    }
-    const pas = !coup || !x ? 0 : x.t > 0 ? .62 * (1 - x.t / (1.95 + Math.min(.13, .9 / Math.max(1, x.feuilles.length)) * x.feuilles.length)) : .62 + .38 * Math.min(1, coup.t / COULEE)
-    racine.style.setProperty('--appui', pas.toFixed(3))
-    racine.toggleAttribute('data-appui', coup !== null)
   }
+
+  /** L'etiquette de l'ouverte, collee sur sa poche une fois l'enveloppe ouverte ; son texte se reduit pour tenir dans son cadre. */
+  function avancerEtiquette() {
+    const el = racine.querySelector<HTMLElement>('[data-etiquette]'), x = el && envs.get(el.dataset.etiquette ?? '')
+    if (!el || !x) return
+    const vu = x.cle === vue.choisie && x.t > 1.2 && vue.lue === null && !vue.partie
+    el.hidden = !vu
+    if (!vu) return
+    const texte = `${el.textContent}|${u}`
+    if (etiquette.mesuree !== texte) {
+      etiquette.mesuree = texte
+      const s = el.style
+      s.visibility = 'hidden'
+      s.transform = 'none'
+      s.width = `${ETIQUETTE.large * u}px`
+      s.height = `${ETIQUETTE.haut * u}px`
+      for (etiquette.taille = 1; ; etiquette.taille -= .03) {
+        s.setProperty('--u', `${u * etiquette.taille}px`)
+        if (etiquette.taille < .7 || ![el, ...el.children].some((y) => y.scrollHeight > y.clientHeight + 1)) break
+      }
+      s.visibility = ''
+    }
+    x.corps.updateMatrixWorld()
+    const k = ETIQUETTE.unite
+    poser(el, ETIQUETTE.large, ETIQUETTE.haut, coins(x.corps.matrixWorld, ETIQUETTE.large * k, ETIQUETTE.haut * k, ETIQUETTE.y, ETIQUETTE.z), etiquette.taille)
+  }
+
+  /** Les bandeaux de la colonne de gauche suivent leurs enveloppes, a la meme vitesse qu'elles. */
+  function avancerBandes(dt: number) {
+    const k = 1 - Math.exp(-dt * 6)
+    for (const el of racine.querySelectorAll<HTMLElement>('[data-bandeau]')) {
+      const cle = el.dataset.bandeau!, but = bandes.get(cle)
+      if (!but) continue
+      let b = bandesVues.get(cle)
+      if (!b) bandesVues.set(cle, b = { ...but, style: '' })
+      for (const n of ['x', 'y', 'w', 'h'] as const) { b[n] += (but[n] - b[n]) * k; if (Math.abs(but[n] - b[n]) < .02) b[n] = but[n] }
+      const style = `--x:${b.x.toFixed(3)};--y:${b.y.toFixed(3)};--w:${b.w.toFixed(3)};--h:${b.h.toFixed(3)}`
+      if (el.getAttribute('style') !== style) el.setAttribute('style', style)
+    }
+  }
+
+  const nouvelleGoutte = () => {
+    const o = new Mesh(new SphereGeometry(1, 24, 16), new MeshStandardMaterial({ color: lin(GOUTTE), emissive: lin(GOUTTE), emissiveIntensity: .8, roughness: .25 }))
+    o.visible = false
+    scene.add(o)
+    return o
+  }
+  const survole = (nom: string, cle: string) => dessus?.getAttribute(`data-${nom}`) === cle || (nom === 'feuille' && dessus?.getAttribute('data-cap') === cle)
 
   function avancer(dt: number) {
     t += dt
     if (vue.partie) envol += dt
     souris.x += (souris.vx - souris.x) * Math.min(1, dt * 4)
     souris.y += (souris.vy - souris.y) * Math.min(1, dt * 4)
-    secousse = Math.max(0, secousse - dt * 2.4)
-    camera.position.set(souris.x * 2.4, souris.y * 1.5, DISTANCE)
+    camera.position.set(souris.x * .9, souris.y * .6, DISTANCE)
     camera.lookAt(0, 0, 0)
-    camera.position.x += secousse ** 2 * .55 * Math.sin(t * 71)
-    camera.position.y += secousse ** 2 * .55 * Math.sin(t * 89 + 1)
     camera.updateMatrixWorld()
-    avancerSceau(dt)
     Array.from(envs.values()).forEach((x, i) => avancerEnveloppe(x, i, dt))
-    voile.material.opacity += ((vue.lue === null ? 0 : .8) - voile.material.opacity) * (1 - Math.exp(-dt * 7))
-    voile.visible = voile.material.opacity > .01
-    ecran(CADRE.large / 2, CADRE.haut / 2, 52, voile.position)
-    voile.quaternion.copy(camera.quaternion)
-    voile.scale.set(large / u, haut / u, 1)
-    faisceau.avancer(t)
-    etincelles.avancer(t)
+    avancerFeuilles(dt)
+    avancerEtiquette()
+    avancerBandes(dt)
     poussiere.avancer(dt)
+    terre.avancer(t, dt, souris.x, souris.y)
+    const eclat = terre.eclat()
+    soleil.position.x += (10 + 12 * lumiere.cote - soleil.position.x) * Math.min(1, dt * 2)
+    soleil.intensity = lumiere.force * (1 + 1.5 * eclat)
+    ciel.intensity = lumiere.diffus * (1 + .9 * eclat)
+  }
+  /** La Terre d'abord, les enveloppes par-dessus. */
+  function dessiner() {
+    rendu.clear()
+    rendu.render(terre.scene, terre.camera)
+    rendu.clearDepth()
+    rendu.render(scene, camera)
   }
 
   // --- La boucle : pleine vitesse pendant un geste, 30 images/s ensuite, arretee quand on travaille ailleurs (comme le carnet). ---
 
   let image = 0, dernier = 0, jusque = 0, detruite = false, lentes = 0
+  const anime = () => tire !== null || vue.partie || [...envs.values()].some((x) => x.sceau !== null)
   function reveiller(duree = 900) {
     jusque = Math.max(jusque, performance.now() + duree)
     if (!image && !detruite) { dernier = performance.now(); image = requestAnimationFrame(boucle) }
   }
   function boucle(maintenant: number) {
     image = 0
-    const actif = maintenant < jusque || coup !== null || vue.partie, ecoule = maintenant - dernier
+    const actif = maintenant < jusque || anime(), ecoule = maintenant - dernier
     if (large && (actif || ecoule >= 30)) {
       dernier = maintenant
       avancer(borner(ecoule / 1000, 0, actif ? .05 : .12))
-      rendu.render(scene, camera)
+      dessiner()
       // Une carte qui ne suit pas (session a distance, machine chargee) : moins de points, plutot qu'une animation hachee.
       lentes = actif && ecoule > 45 && ecoule < 400 ? lentes + 1 : Math.max(0, lentes - 1)
       if (lentes > 24 && qualite > .6) { lentes = 0; qualite = qualite > 1 ? 1 : .6; mesurer() }
     }
-    if (maintenant < jusque || coup !== null || vue.partie || document.hasFocus()) image = requestAnimationFrame(boucle)
+    if (actif || document.hasFocus() || !terre.prete()) image = requestAnimationFrame(boucle)
   }
 
-  // --- La souris incline la scene, et dit ce qu'elle survole. ---
+  // --- La souris incline un peu la scene, et dit ce qu'elle survole. ---
 
   const bouger = (e: PointerEvent) => {
     const r = racine.getBoundingClientRect()
@@ -423,27 +635,26 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     souris.vy = borner(1 - (e.clientY - r.top) / r.height * 2, -1, 1)
     reveiller()
   }
-  const entrer = (e: PointerEvent) => { dessus = (e.target as Element).closest('[data-env],[data-env-liste],[data-feuille],[data-feuille-liste]') }
+  const entrer = (e: PointerEvent) => { dessus = e.target instanceof Element ? e.target.closest('[data-env],[data-feuille],[data-cap]') : null }
   const sortir = () => { dessus = null; souris.vx = souris.vy = 0; reveiller() }
   const revenir = () => reveiller()
   const perdre = (e: Event) => e.preventDefault()
-  const retrouver = () => { sceau.refleter(rendu); mesurer() }
   const taille = new ResizeObserver(mesurer)
   racine.addEventListener('pointermove', bouger)
   racine.addEventListener('pointerover', entrer)
   racine.addEventListener('pointerleave', sortir)
   addEventListener('focus', revenir)
   toile.addEventListener('webglcontextlost', perdre)
-  toile.addEventListener('webglcontextrestored', retrouver)
+  toile.addEventListener('webglcontextrestored', mesurer)
   taille.observe(racine)
   mesurer()
   avancer(0)
 
   return {
     montrer,
-    tenir(appuye) {
-      if (appuye) { if (!coup && vue.choisie !== null && vue.lue === null && !vue.partie) { coup = { cle: vue.choisie, t: 0, frappe: false, fini: false }; reveiller() } }
-      else if (coup && !coup.frappe) { coup = null; suites.relachee(); reveiller(3000) }
+    tirer(cle, x = 0, y = 0) {
+      tire = cle === null || !u ? null : { cle, x: x / u - (large / u - CADRE.large) / 2, y: y / u - (haut / u - CADRE.haut) / 2 }
+      reveiller(cle === null ? 2500 : 900)
     },
     detruire() {
       detruite = true
@@ -454,12 +665,15 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
       racine.removeEventListener('pointerover', entrer)
       racine.removeEventListener('pointerleave', sortir)
       toile.removeEventListener('webglcontextlost', perdre)
-      toile.removeEventListener('webglcontextrestored', retrouver)
+      toile.removeEventListener('webglcontextrestored', mesurer)
+      for (const f of feuilles.splice(0)) jeterFeuille(f)
       for (const x of [...envs.values()]) retirer(x)
-      fond.liberer()
-      scene.traverse((x: Object3D) => { if (x instanceof Mesh) for (const m of [x.material].flat() as Material[]) m.dispose() })
+      terre.detruire()
+      // Les maillages, mais aussi les points de la poussiere : tout ce qui porte une matiere.
+      scene.traverse((x) => { if ('material' in x) for (const y of [x.material].flat()) if (y instanceof Material) y.dispose() })
       for (const m of Object.values(moules.matieres)) { m.map?.dispose(); m.dispose() }
-      for (const g of [moules.poche, moules.rabat, moules.dos, moules.cire, moules.creux]) g.dispose()
+      for (const g of [moules.poche, moules.rabat, moules.dos, moules.cire]) g.dispose()
+      moules.creux.dispose()
       rendu.dispose()
     },
   }

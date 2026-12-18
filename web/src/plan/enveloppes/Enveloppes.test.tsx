@@ -1,9 +1,14 @@
-// Le mode « Enveloppes », par le panneau qui le porte. jsdom n'a pas de WebGL : on joue le chemin a plat, ou les memes textes et boutons
-// se montrent sans scene et ou un clic cachette. La scene, elle, se joue par web/outils/planche-enveloppes.mjs.
+// fix-ok: reecrit pour la maquette 4 (clic sur Cacheter, Entree, Ctrl+Z, « Cacheter les N », glisser vers la pile et retour), puis corrige : le clic qui suivait le lacher arrivait dans la meme tache, sans appui, une suite qu'aucune souris ne produit ; le clic simple joue maintenant un vrai toucher (appui, lacher, puis clic).
+// Le mode « Enveloppes », par le panneau qui le porte. jsdom n'a pas de WebGL : on joue le chemin a plat, ou les memes listes et boutons
+// se montrent sans scene, ou un clic cachette, et ou le glisser se joue avec les memes evenements de pointeur que dans la scene.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EditionsDossier, type ProprietesEditions } from '../Editions'
 import type { DetailEdition, GestePlan, LigneEdition } from '../types'
+import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { arc } from './scene'
 
 const detail = (autres: Partial<DetailEdition>): DetailEdition => ({
   designation: '', attentionDe: '', adressePostale: '', typePapier: '', telephone: '', siren: '', natureCoffreFort: '', coffreFort: '', natureTribunalDigital: '',
@@ -22,6 +27,12 @@ const editions = [
   ligne('Registre du Commerce', RCS),
   ligne('TRANSNORD SA', 'Facture : TRANSNORD SA', { imprimer: false, envoiParMail: true, detail: detail({ courriel: 'compta@amitel.fr' }) }),
 ]
+/** Trois lettres simples a gauche, dont une en erreur : « Cacheter les 2 ». */
+const simples = [
+  ...editions,
+  ligne('OFFICE SPECIAL DE PUBLICITE (Bodacc)', 'Duplicata BODACC'),
+  ligne('Monsieur le Procureur', 'Publicite Procureur', { imprimante: '' }),
+]
 const SANS_MODELE = { ligne: 4, canal: 'mel', message: 'Choisissez son modèle.' }
 const suggestions = { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] }, modeles: [{ valeur: 'Facture', detail: 'Facture du greffe' }] }
 
@@ -33,10 +44,25 @@ function rendre(props: Partial<ProprietesEditions> = {}) {
 const bouton = (nom: string | RegExp) => screen.getByRole('button', { name: nom })
 const enveloppe = () => screen.getByRole('heading', { level: 3 }).textContent
 const fiche = () => screen.getByRole('complementary', { name: 'Enveloppe ouverte' })
+const panneau = () => document.querySelector<HTMLElement>('.rig-env')!
+/** « À traiter 2 · Traitées 1 » : ce que disent les deux etiquettes du haut. */
+const comptes = () => [...document.querySelectorAll('.rig-env__tete')].map((x) => x.textContent).join(' · ')
+const touche = (key: string, autres: object = {}) => fireEvent.keyDown(panneau(), { key, ...autres })
+/** Appuyer sur une enveloppe des listes, l'emmener loin, et la lacher sur `ou` (l'element sous le pointeur). Comme le navigateur, le clic
+ *  qui suit part a l'ancetre commun de l'appui et du lacher. */
+function glisser(depuis: HTMLElement, ou: () => Element) {
+  fireEvent.pointerDown(depuis, { button: 0, clientX: 20, clientY: 20 })
+  fireEvent.pointerMove(document.body, { clientX: 220, clientY: 40 })
+  const cible = ou()
+  fireEvent.pointerUp(cible, { clientX: 220, clientY: 40 })
+  let commun: Element | null = depuis
+  while (commun && !commun.contains(cible)) commun = commun.parentElement
+  fireEvent.click(commun ?? document.body)
+}
 
 describe('Le mode « Enveloppes »', () => {
   beforeEach(() => sessionStorage.setItem('rig-editions-enveloppes', 'oui'))
-  afterEach(() => { cleanup(); sessionStorage.clear() })
+  afterEach(() => { cleanup(); sessionStorage.clear(); retirerFauxPont() })
 
   it('se choisit à côté de Documents et Destinataires, remplace le tableau, et le tableau revient tel quel', () => {
     sessionStorage.clear()
@@ -64,23 +90,89 @@ describe('Le mode « Enveloppes »', () => {
     expect([container.querySelector('.rig-env'), screen.queryByRole('radio', { name: /Enveloppes/ })]).toEqual([null, null])
   })
 
-  it('cacheter passe à la suivante sans rien demander au C# ; toucher un cachet rouvre', () => {
+  it("à gauche, l'escalier par envoi (LRAR, LR, Simple, Courriel) sans l'ouverte ; à droite, la pile", () => {
+    rendre({ editions: simples })
+    const gauche = screen.getByRole('group', { name: 'À traiter' })
+    expect(within(gauche).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Simple', 'Courriel'])
+    expect(within(within(gauche).getByRole('group', { name: 'Simple' })).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['Cacheter les 3', 'Registre du Commerce1 document', 'OFFICE SPECIAL DE PUBLICITE1 document', 'Monsieur le Procureur1 document'])
+    expect([comptes(), screen.queryByRole('list', { name: 'Traitées' })]).toEqual(['À traiter 5 · Traitées 0', null])
+  })
+
+  it('un clic sur Cacheter cachette et ouvre la suivante, sans rien demander au C# ; un clic sur la pile rouvre', () => {
     const { plan } = rendre()
     fireEvent.click(bouton('Cacheter'))
-    expect([enveloppe(), screen.getByText('1 sur 3 cachetée') !== null]).toEqual(['Registre du Commerce', true])
+    expect([enveloppe(), comptes(), screen.getByText('Me SERRANO Philippe : cachetée') !== null]).toEqual(['Registre du Commerce', 'À traiter 2 · Traitées 1', true])
     fireEvent.click(bouton('Cacheter'))
     fireEvent.click(bouton('Cacheter'))
     expect([enveloppe(), plan.mock.calls]).toEqual(['Tout est cacheté', []])
-    fireEvent.click(bouton('Rouvrir Me SERRANO Philippe (Liquidateur judiciaire)'.replace(' (Liquidateur judiciaire)', '')))
-    expect([enveloppe(), screen.getByText('2 sur 3 cachetées') !== null]).toEqual(['Me SERRANO Philippe', true])
+    expect(within(screen.getByRole('list', { name: 'Traitées' })).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Rouvrir TRANSNORD SA', 'Rouvrir Registre du Commerce', 'Rouvrir Me SERRANO Philippe'])
+    fireEvent.click(bouton('Rouvrir Me SERRANO Philippe'))
+    expect([enveloppe(), comptes()]).toEqual(['Me SERRANO Philippe', 'À traiter 1 · Traitées 2'])
   })
 
-  it('les flèches du clavier passent d\'une enveloppe à l\'autre', () => {
-    const { container } = rendre()
-    fireEvent.keyDown(container.querySelector('.rig-env')!, { key: 'ArrowRight' })
-    expect(enveloppe()).toBe('Registre du Commerce')
-    fireEvent.keyDown(container.querySelector('.rig-env')!, { key: 'ArrowLeft' })
-    expect(enveloppe()).toBe('Me SERRANO Philippe')
+  it('Entrée cachette ; Ctrl+Z rouvre la dernière, puis la précédente ; sans cachet, Ctrl+Z ne prend rien', () => {
+    rendre()
+    touche('Enter')
+    touche('Enter')
+    expect([enveloppe(), comptes()]).toEqual(['TRANSNORD SA', 'À traiter 1 · Traitées 2'])
+    touche('z', { ctrlKey: true })
+    expect([enveloppe(), comptes(), screen.getByText('Registre du Commerce : rouverte') !== null]).toEqual(['Registre du Commerce', 'À traiter 2 · Traitées 1', true])
+    touche('Z', { ctrlKey: true, shiftKey: true })
+    expect([enveloppe(), comptes()]).toEqual(['Me SERRANO Philippe', 'À traiter 3 · Traitées 0'])
+    const ailleurs = vi.fn()
+    window.addEventListener('keydown', ailleurs)
+    touche('z', { ctrlKey: true })
+    window.removeEventListener('keydown', ailleurs)
+    expect([ailleurs.mock.calls.length, comptes()]).toEqual([1, 'À traiter 3 · Traitées 0'])
+  })
+
+  it("le focus rendu à la page (un bouton touché puis caché par la scène), Entrée et Ctrl+Z valent encore ; venues d'ailleurs dans l'application, non", () => {
+    rendre()
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+    expect(comptes()).toBe('À traiter 2 · Traitées 1')
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+    expect([enveloppe(), comptes()]).toEqual(['Me SERRANO Philippe', 'À traiter 3 · Traitées 0'])
+    // La barre du bas, sous le panneau : son bouton garde Entrée pour lui.
+    const barre = document.querySelector<HTMLElement>('.rig-editions__barre button')!
+    fireEvent.keyDown(barre, { key: 'Enter' })
+    expect([panneau().contains(barre), comptes()]).toEqual([false, 'À traiter 3 · Traitées 0'])
+  })
+
+  it('« Cacheter les N » cachette les prêtes de cet envoi, sans ouvrir ; celle à régler reste à gauche', () => {
+    const { plan } = rendre({ editions: simples, erreurs: [{ ligne: 6, canal: 'imp', message: 'Imprimante incorrecte.' }] })
+    const rang = within(screen.getByRole('group', { name: 'À traiter' })).getByRole('group', { name: 'Simple' })
+    fireEvent.click(within(rang).getByRole('button', { name: 'Cacheter les 2' }))
+    expect([enveloppe(), comptes(), plan.mock.calls]).toEqual(['Me SERRANO Philippe', 'À traiter 3 · Traitées 2', []])
+    expect(within(rang).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Monsieur le Procureur, à régler'])
+    expect(screen.getByText('2 enveloppes cachetées')).toBeTruthy()
+  })
+
+  it("glisser une enveloppe de gauche sur la pile la cachette sans l'ouvrir ; pendant le glisser, la zone où la lâcher se montre", () => {
+    rendre()
+    fireEvent.pointerDown(bouton('Registre du Commerce'), { button: 0, clientX: 20, clientY: 20 })
+    expect(screen.queryByText('Lâchez ici pour cacheter')).toBeNull()
+    fireEvent.pointerMove(document.body, { clientX: 220, clientY: 40 })
+    expect([panneau().dataset.tire, screen.queryByText('Lâchez ici pour rouvrir')]).toEqual(['gauche', null])
+    fireEvent.pointerUp(screen.getByText('Lâchez ici pour cacheter'), { clientX: 220, clientY: 40 })
+    expect([enveloppe(), comptes(), screen.getByText('Registre du Commerce : cachetée') !== null]).toEqual(['Me SERRANO Philippe', 'À traiter 2 · Traitées 1', true])
+    expect([screen.queryByText('Lâchez ici pour cacheter'), panneau().dataset.tire, bouton('Rouvrir Registre du Commerce') !== null]).toEqual([null, undefined, true])
+  })
+
+  it("tirer une enveloppe de la pile vers la gauche la rouvre ; lâchée ailleurs, rien ne change ; un clic simple garde son effet", () => {
+    rendre()
+    fireEvent.click(bouton('Cacheter'))
+    glisser(bouton('Rouvrir Me SERRANO Philippe'), () => document.body)
+    expect([enveloppe(), comptes()]).toEqual(['Registre du Commerce', 'À traiter 2 · Traitées 1'])
+    glisser(bouton('Rouvrir Me SERRANO Philippe'), () => screen.getByText('Lâchez ici pour rouvrir'))
+    expect([enveloppe(), comptes(), screen.queryByText('Lâchez ici pour rouvrir')]).toEqual(['Me SERRANO Philippe', 'À traiter 3 · Traitées 0', null])
+    // Sans mouvement, l'appui reste un clic : l'enveloppe s'ouvre, elle ne change pas de cote.
+    const transnord = bouton('TRANSNORD SA')
+    fireEvent.pointerDown(transnord, { button: 0, clientX: 20, clientY: 20 })
+    fireEvent.pointerUp(transnord, { clientX: 21, clientY: 20 })
+    fireEvent.click(transnord)
+    expect([enveloppe(), comptes()]).toEqual(['TRANSNORD SA', 'À traiter 3 · Traitées 0'])
   })
 
   it("changer l'envoi vaut pour tous les documents de l'enveloppe, sur leurs lignes du tableau", () => {
@@ -89,10 +181,49 @@ describe('Le mode « Enveloppes »', () => {
     expect(plan.mock.calls).toEqual([['editionModifier', { ligne: 1, canal: 'imp', mode: 'lr' }], ['editionModifier', { ligne: 2, canal: 'imp', mode: 'lr' }]])
   })
 
+  it("l'ouverte reste ouverte quand son envoi change, même si une autre passe alors devant elle", () => {
+    const procureur = ligne('Monsieur le Procureur', 'Publicite Procureur', { modeEnvoi: 'lr' }), avant = [...editions, procureur]
+    const { redonner } = rendre({ editions: avant })
+    fireEvent.click(within(fiche()).getByRole('radio', { name: 'Simple' }))
+    redonner({ editions: avant.map((e) => e.destinataire === SERRANO ? { ...e, modeEnvoi: 'simple' as const } : e) })
+    expect([enveloppe(), within(fiche()).getByRole('radio', { name: 'Simple' }).getAttribute('aria-checked')]).toEqual(['Me SERRANO Philippe', 'true'])
+  })
+
+  it("une ligne sans destinataire (la base en a) s'écrit « Sans destinataire » ; l'adresse ne redit pas le nom", () => {
+    rendre({ editions: [...editions, ligne('', 'KBis'), ligne('Non Affecté', 'Etat', { detail: detail({ designation: 'Non affecté', attentionDe: 'Non Affecté', adressePostale: '69100 VILLEURBANNE' }) })] })
+    expect(bouton('Sans destinataire')).toBeTruthy()
+    fireEvent.click(bouton('Non Affecté'))
+    expect(fiche().querySelector('.rig-env__adresse')!.textContent).toBe('69100 VILLEURBANNE')
+  })
+
+  it("les étiquettes gardent leurs marges : la remise à zéro des titres et paragraphes du panneau ne passe pas devant elles", () => {
+    // Vitest ne charge pas les feuilles (l'import `?inline` de la vue est vide) : on pose la sienne, jsdom en applique la priorite.
+    const feuille = document.head.appendChild(document.createElement('style'))
+    feuille.textContent = readFileSync(join(import.meta.dirname, 'Enveloppes.css'), 'utf8')
+    try {
+      rendre({ editions: [...editions, ligne('Non Affecté', 'Etat', { detail: detail({ adressePostale: '69100 VILLEURBANNE' }) })] })
+      fireEvent.click(bouton('Non Affecté'))
+      const style = (selecteur: string) => getComputedStyle(document.querySelector(selecteur)!)
+      const marges = [style('.rig-env__tete').paddingLeft, style('.rig-env__adresse').marginTop]
+      expect(marges.map((v) => parseFloat(v) > 0), marges.join(' · ')).toEqual([true, true])
+    } finally {
+      feuille.remove()
+    }
+  })
+
   it("un mode figé par la base reste montré, avec son motif", () => {
     rendre({ figees: [{ ligne: 1, canal: 'mode', cibleSeule: false, motif: 'Posé à la création.' }] })
     const lrar = within(fiche()).getByRole('radio', { name: 'LRAR' }) as HTMLButtonElement
     expect([lrar.disabled, lrar.getAttribute('aria-checked'), lrar.title]).toEqual([true, 'true', 'Lettre recommandée avec accusé de réception\nPosé à la création.'])
+  })
+
+  it("l'étiquette dit à qui, par où, et mène au tableau", () => {
+    const { container } = rendre({ editions: [...editions, ligne('Mme SIVERA Brigitte (Juge commissaire)', 'Information du JC', { imprimer: false, coffreFort: true, envoiParMail: true, detail: detail({ coffreFort: '3801_JC', courriel: 'b.sivera@greffe.fr', adressePostale: 'Tribunal de commerce' }) })] })
+    fireEvent.click(bouton('Mme SIVERA Brigitte'))
+    expect(fiche().textContent).toBe('Mme SIVERA BrigitteJuge commissaireTribunal de commerce3801_JCb.sivera@greffe.frModifier dans le tableau')
+    expect(within(fiche()).queryAllByRole('radio')).toEqual([])
+    fireEvent.click(within(fiche()).getByRole('button', { name: 'Modifier dans le tableau' }))
+    expect([container.querySelector('.rig-env'), container.querySelector('.rig-editions__doc')!.textContent]).toEqual([null, 'Mme SIVERA Brigitte'])
   })
 
   it('un document se retire et se rétablit ; celui que RIG v2 garde a son cadenas', () => {
@@ -104,11 +235,14 @@ describe('Le mode « Enveloppes »', () => {
     expect(plan.mock.calls).toEqual([['editionSupprimer', { ligne: 1 }], ['editionRetablir', { ligne: 1 }]])
   })
 
-  it("une erreur empêche de cacheter ; un courriel sans modèle se règle sur place", () => {
+  it("une erreur empêche de cacheter, au clic comme au glisser ; un courriel sans modèle se règle sur place", () => {
     const { plan } = rendre({ erreurs: [SANS_MODELE] })
+    glisser(bouton('TRANSNORD SA, à régler'), () => screen.getByText('Lâchez ici pour cacheter'))
+    expect([comptes(), screen.getByText('À régler avant de cacheter') !== null]).toEqual(['À traiter 3 · Traitées 0', true])
+    fireEvent.pointerDown(bouton('TRANSNORD SA, à régler'), { button: 0 })
     fireEvent.click(bouton('TRANSNORD SA, à régler'))
     fireEvent.click(bouton('Cacheter'))
-    expect([enveloppe(), screen.getByText('À régler avant de cacheter') !== null]).toEqual(['TRANSNORD SA', true])
+    expect([enveloppe(), comptes(), bouton('Cacheter').getAttribute('aria-disabled')]).toEqual(['TRANSNORD SA', 'À traiter 3 · Traitées 0', 'true'])
     fireEvent.change(screen.getByRole('combobox', { name: 'Modèle du courriel' }), { target: { value: 'Facture' } })
     expect(plan.mock.calls).toEqual([['editionModifier', { ligne: 4, canal: 'mel', modele: 'Facture' }]])
   })
@@ -119,22 +253,42 @@ describe('Le mode « Enveloppes »', () => {
     fireEvent.click(bouton('Corriger dans le tableau'))
     expect([container.querySelector('.rig-env'), container.querySelector('.rig-editions__doc')!.textContent]).toEqual([null, 'Registre du Commerce'])
     fireEvent.click(screen.getByRole('radio', { name: 'Enveloppes 3' }))
-    expect(screen.getByText('1 sur 3 cachetée')).toBeTruthy()
+    expect(comptes()).toBe('À traiter 2 · Traitées 1')
   })
 
-  it("un document se lit en grand : son envoi, qui d'autre le reçoit, et que son texte n'est pas là ; Échap le repose", () => {
-    const { container } = rendre()
+  it("un document s'ouvre en page entière : ← → et la molette passent au voisin, Échap le repose", () => {
+    const { container, plan } = rendre()
     fireEvent.click(bouton('Publicite RCS (ouverture)'))
     const page = screen.getByRole('complementary', { name: 'Publicite RCS (ouverture)' })
     expect(page.textContent).toContain('Impression×1, LRAR · GREFFE-01')
     expect(page.textContent).toContain('Page schématique')
     expect(within(page).getByRole('button', { name: 'Registre du Commerce' })).toBeTruthy()
+    // En bas : Reposer, le document (sans identifiant, le tableau), Retirer, et toujours Cacheter.
+    expect([...container.querySelector('.rig-env__bas')!.children].map((b) => b.textContent)).toEqual(['Reposer', 'Modifier dans le tableau', 'Retirer', 'CacheterEntrée'])
+    touche('ArrowRight')
+    expect(screen.getByRole('complementary', { name: 'Duplicata BODACC' })).toBeTruthy()
+    // Le document que RIG v2 garde ne se retire pas, en page entiere non plus.
+    expect(container.querySelector('.rig-env__bas [aria-disabled]')!.getAttribute('title')).toBe('Déjà émise.')
+    fireEvent.wheel(panneau(), { deltaY: 120 })
+    expect(screen.getByRole('complementary', { name: 'Publicite RCS (ouverture)' })).toBeTruthy()
+    fireEvent.click(bouton('Retirer'))
+    expect([plan.mock.calls, container.querySelector('.rig-env__lecture'), enveloppe()]).toEqual([[['editionSupprimer', { ligne: 1 }]], null, 'Me SERRANO Philippe'])
+    fireEvent.click(bouton('Publicite RCS (ouverture)'))
     const ailleurs = vi.fn()
     window.addEventListener('keydown', ailleurs)
     fireEvent.keyDown(bouton('Reposer'), { key: 'Escape' })
     window.removeEventListener('keydown', ailleurs)
     // L'Echap du panneau ne ferme pas aussi l'affaire.
     expect([ailleurs.mock.calls.length, enveloppe(), container.querySelector('.rig-env__lecture')]).toEqual([0, 'Me SERRANO Philippe', null])
+  })
+
+  it('« Ouvrir » montre le document produit quand la ligne en a un', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.OuvrirEdition': () => ({ mode: 'word', message: 'Word ouvre le document.', document: null }) })
+    rendre({ editions: [editions[0]!, Object.assign(ligne(SERRANO, RCS, { modeEnvoi: 'lrar' }), { idEdition: 77 })] })
+    fireEvent.click(bouton('Publicite RCS (ouverture)'))
+    fireEvent.click(bouton('Ouvrir'))
+    await waitFor(() => expect(screen.getByText('Word ouvre le document.')).toBeTruthy())
+    expect(pont.appels.mock.calls).toEqual([['EcranGenere.OuvrirEdition', 77]])
   })
 
   it("elles ne partent que sur un envoi réussi : ni un refus, ni la démonstration", () => {
@@ -144,6 +298,17 @@ describe('Le mode « Enveloppes »', () => {
     redonner({ envois: 3, avis: '2 éditions enregistrées.' })
     expect(screen.getAllByText('2 éditions enregistrées.')).toHaveLength(2)
     fireEvent.click(bouton('Revoir les enveloppes'))
-    expect([enveloppe(), screen.getByText('0 sur 3 cachetée') !== null]).toEqual(['Me SERRANO Philippe', true])
+    expect([enveloppe(), comptes()]).toEqual(['Me SERRANO Philippe', 'À traiter 3 · Traitées 0'])
+  })
+})
+
+describe("L'arc des documents", () => {
+  const feuilles = (n: number, marge = 13) => Array.from({ length: n }, (_, j) => arc(j, n, false, marge))
+  it('jusqu’à neuf, un seul arc, comme la maquette ; au-delà, deux rangs où chaque feuille garde de la place pour son titre', () => {
+    expect(new Set(feuilles(9).map((f) => Math.round(f.y - 74 * (1 - Math.cos(f.a))))).size).toBe(1)
+    const dixSept = feuilles(17)
+    expect(dixSept.every((f) => f.w > 4.5 && f.x - f.w / 2 > 2 && f.x + f.w / 2 < 70 && f.y - f.w * 29.7 / 21 / 2 > 2)).toBe(true)
+    // Sur un meme rang, deux voisines ne se chevauchent pas.
+    for (const rang of [dixSept.slice(0, 9), dixSept.slice(9)]) for (let j = 1; j < rang.length; j++) expect(rang[j]!.x - rang[j - 1]!.x).toBeGreaterThan(rang[j]!.w * .95)
   })
 })
