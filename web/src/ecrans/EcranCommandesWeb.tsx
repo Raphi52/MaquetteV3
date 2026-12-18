@@ -900,16 +900,26 @@ const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
  *  commande (rig-accueil.css, rig-tcw-luire, .9s) ; le roulement lui-meme (rig-tcw-sortir-haut, rig-tcw-entrer-bas) dure .45s. */
 export const DureeRoulement = 900
 
-/** Vrai quand le dernier changement des nombres des pastilles a garde leur total : des commandes ont change de tableau (une decision,
- *  une passe de l'automate) ; faux apres un filtre qui change le total, et avant tout changement. Un filtre qui GARDE le total (deux
- *  familles de meme compte) passe pour un deplacement : la pastille qui monte luit a tort. Tenu jusqu'au changement suivant,
- *  sans delai : une decision prise pendant que les nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu,
- *  comme la bascule (useBascule) : les pastilles le lisent dans le rendu meme ou leur nombre change. */
-function useDeplacement(tuiles: TuileCw[] | null): boolean {
-  const nombres = tuiles?.map((t) => t.nombre).join(' ') ?? null
-  const total = tuiles?.reduce((somme, t) => somme + t.nombre, 0) ?? null
-  const [vu, poserVu] = useState({ nombres, total, deplacement: false })
-  if (nombres !== vu.nombres) poserVu({ nombres, total, deplacement: vu.total !== null && total === vu.total })
+// fix-ok: cause mesuree -- le total seul ne distingue pas un filtre d'un deplacement : passer de « État d'endettement » (2/1/2/0) a
+// « Non-opposition » (3/0/1/1), meme total de 5, allumait « À traiter » (test « un filtre qui GARDE le total », rouge avant correction).
+/** Vrai quand le dernier changement des nombres des pastilles est un DEPLACEMENT : des commandes ont change de tableau (une decision,
+ *  une passe de l'automate), a total egal et sous les memes criteres APPLIQUES que la vue d'avant ; faux apres un filtre, et avant tout
+ *  changement. Les criteres appliques sont ceux que le pont a joues, pas ceux en cours de saisie dans « Filtres » : le texte de la
+ *  pilule, le resume (famille, tableau, periode, SIREN, n° de commande) et « affinee » (« Validées en attente d'envoi », absent du
+ *  resume). Tenu jusqu'au changement suivant des nombres, sans delai : une decision prise pendant que les nombres d'un filtre roulent
+ *  encore est bien un deplacement. Pose PENDANT le rendu, comme la bascule (useBascule) : les pastilles le lisent dans le rendu meme ou
+ *  leur nombre change. */
+function useDeplacement(vue: VueCommandesWeb | null): boolean {
+  const nombres = vue?.tuiles.map((t) => t.nombre).join(' ') ?? null
+  const total = vue?.tuiles.reduce((somme, t) => somme + t.nombre, 0) ?? null
+  const criteres = vue === null ? null : JSON.stringify([vue.rapide, vue.resumeCriteres, vue.rechercheAffinee])
+  const [vu, poserVu] = useState({ nombres, total, criteres, deplacement: false })
+  if (nombres !== vu.nombres || criteres !== vu.criteres) {
+    // Un changement de criteres seul (une autre tuile choisie) ne touche pas aux nombres : le dernier verdict tient.
+    const deplacement = nombres === vu.nombres ? vu.deplacement
+      : vu.total !== null && total === vu.total && criteres === vu.criteres
+    poserVu({ nombres, total, criteres, deplacement })
+  }
   return vu.deplacement
 }
 
@@ -933,7 +943,7 @@ function useRoulement(nombre: number, deplacement: boolean): { avant: number; lu
 
 /** Une pastille du bandeau (maquette 6) : le nombre sur le degrade de son tableau, puis son libelle ; un clic montre son tableau. Quand
  *  le nombre change, l'ancien monte et sort, le nouveau entre par le bas ; quand une commande PASSE d'un tableau a l'autre (une
- *  decision, une passe de l'automate : le total des pastilles ne bouge pas, <c>deplacement</c>), celle qui la gagne luit -- un filtre
+ *  decision, une passe de l'automate : memes criteres, meme total, <c>deplacement</c>), celle qui la gagne luit -- un filtre
  *  fait rouler les nombres sans rien allumer. Le detail du pont (« dont 28 par l'automate ») est dans l'infobulle ; le nom accessible
  *  dit le libelle entier, puis le nombre et le detail. */
 function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; geste: Geste }) {
@@ -997,7 +1007,7 @@ export interface ProprietesEcranCommandesWeb {
 export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWeb) {
   const [vue, geste] = useSession(pont)
   const { bascule, sortant } = useBascule(vue?.panneau ?? null)
-  const deplacement = useDeplacement(vue?.tuiles ?? null)
+  const deplacement = useDeplacement(vue)
   // Largeur de la liste choisie a la poignee (px), null = celle d'origine (26 %).
   // Reglage d'affichage : il tient tant que l'ecran est ouvert, d'une commande a
   // l'autre, sans passer par la session.

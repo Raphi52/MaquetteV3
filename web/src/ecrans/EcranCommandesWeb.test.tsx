@@ -268,6 +268,58 @@ describe('EcranCommandesWeb', () => {
     }
   })
 
+  // fix-ok: cause mesuree -- passer de « État d'endettement » (2/1/2/0) a « Non-opposition » (3/0/1/1), meme total de 5, allumait
+  // « À traiter » : useDeplacement prenait « total inchange » pour « une commande a change de tableau ». Ce test echouait avant la
+  // correction (les criteres appliques compares d'une vue a l'autre).
+  it('un filtre qui GARDE le total (deux familles de meme compte) fait rouler les nombres sans rien allumer ; une decision ensuite luit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      // Comme le pont : une famille posee change les criteres appliques (resume, etiquette active) dans la meme vue que les nombres ;
+      // une tuile choisie change le resume (« famille · tableau ») sans toucher aux nombres.
+      const comptes: Record<string, number[]> = { EtatEndettement: [2, 1, 2, 0], NonOpposition: [3, 0, 1, 1] }
+      const resumer = (v: VueCommandesWeb) => {
+        v.resumeCriteres = `${v.etiquettes.find((e) => e.active)!.libelle} · ${v.tuiles.find((t) => t.actif)!.libelle}`
+      }
+      session(vueDeBase(), (v, geste, valeur) => {
+        if (geste === 'ChoisirFamille') {
+          comptes[valeur as string]!.forEach((n, i) => { v.tuiles[i]!.nombre = n })
+          v.etiquettes = v.etiquettes.map((e) => ({ ...e, active: e.famille === valeur }))
+          v.rechercheAffinee = true
+          resumer(v)
+        }
+        if (geste === 'ChoisirOnglet') { v.tuiles.forEach((t) => { t.actif = t.etat === valeur }); resumer(v) }
+        // Une decision sous ces criteres : une commande a traiter passe en attente (meme total).
+        if (geste === 'LancerAutomate') { v.tuiles[0]!.nombre -= 1; v.tuiles[1]!.nombre += 1 }
+        return v
+      })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const pastille = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat}`)!
+      const nombre = (etat: string) => pastille(etat).querySelector('.rig-tcw__tuile-valeur')!.textContent
+      const famille = (rang: number) => fireEvent.click(container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')[rang]!)
+      famille(1)
+      await waitFor(() => expect(nombre('Validee')).toBe('2'))
+      await vi.advanceTimersByTimeAsync(DureeRoulement)
+      await waitFor(() => expect(container.querySelector('.rig-tcw__tuile--roule')).toBeNull())
+      // Une autre famille, de meme total (5) : les nombres roulent, rien ne luit, ni « À traiter » (2 -> 3) ni « Manuelles » (0 -> 1).
+      famille(2)
+      await waitFor(() => expect(nombre('ATraiter')).toBe('3'))
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--active rig-tcw__tuile--roule')
+      expect(pastille('Manuelles').className).toBe('rig-tcw__tuile rig-tcw__tuile--Manuelles rig-tcw__tuile--roule')
+      expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
+      // Une autre tuile choisie change le resume sans changer les nombres ; puis, sous ces criteres, une commande change de tableau :
+      // celle qui la gagne luit (0 -> 1).
+      fireEvent.click(pastille('EnAttente'))
+      await waitFor(() => expect(pastille('EnAttente').getAttribute('aria-pressed')).toBe('true'))
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(nombre('EnAttente')).toBe('1'))
+      expect(pastille('EnAttente').className)
+        .toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--active rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('l\'interrupteur « Automate » dit son etat, remonte la valeur voulue, et n\'existe pas sans base', async () => {
     const { gestes } = session({ ...vueDeBase(), automateAllume: false }, (v, geste, valeur) => {
       if (geste === 'BasculerAutomate') v.automateAllume = valeur as boolean
