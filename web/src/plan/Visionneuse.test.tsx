@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { styleDepuisTexte, Visionneuse } from './Visionneuse'
+import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
+import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
 import { morceaux } from '../test/morceaux'
-import { apercu, dossier, etapes, historique, ligneArbre, tache } from '../test/plan'
+import { actionsRcs, apercu, dossier, etapes, historique, ligneArbre, tache } from '../test/plan'
 import type { DossierVue, GestePlan, RecapVue } from './types'
 
 afterEach(cleanup)
@@ -223,15 +227,15 @@ describe('Visionneuse : les colonnes', () => {
   it('arbre, poignee, DOCUMENT au centre, poignee, donnees, poignee, fil et historique : dans cet ordre', () => {
     const { container } = rendre()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
-      'rig-vged__arbre', 'rig-vged__poignee', 'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee',
-      'rig-vged__milieu', 'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
+      'rig-vged__arbre rig-panneau', 'rig-vged__poignee', 'rig-vged__guide rig-vged__apercu rig-panneau', 'rig-vged__poignee',
+      'rig-vged__milieu rig-panneau', 'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
   })
 
   it('le panneau des editions court SOUS les zones, replie en barre ; deplie, a la hauteur du C#', () => {
     const { container } = rendre()
     expect([...container.querySelector('.rig-vged')!.children].map((e) => e.className)).toEqual([
-      'rig-vged__entete', 'rig-vged__corps', 'rig-vged__editions rig-vged__editions--replie',
+      'rig-vged__entete rig-panneau', 'rig-vged__corps', 'rig-vged__editions rig-vged__editions--replie',
     ])
     cleanup()
     const deplie = rendre(dossier({ editionsReplie: false, editionsHauteur: 340 })).container
@@ -634,5 +638,119 @@ describe('Visionneuse : le document et le mode tache', () => {
     fireEvent.click(inpi!.querySelector('input')!)
     fireEvent.click(inpi!.querySelector('.rig-tache__effet-libelle')!)
     expect(gestes()).toEqual([['basculerEffet', 1], ['viserEffet', 1]])
+  })
+})
+
+// L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 2) : le dossier ouvert suit Commandes web et l'accueil -- la peinture du
+// theme derriere tout l'ecran, chaque zone en PANNEAU pose dessus. La portee .rig-panneau (wwwroot/rig-panneaux.css, chargee la
+// derniere) peint chaque panneau de la matiere choisie dans les reglages (selon le theme, Clair, Sombre, Verre) ; une regle de
+// rig-accueil.css plus precise qu'une classe seule qui poserait un fond ou une ombre passerait devant elle, et ce panneau ne
+// suivrait plus le reglage. Les regles sont lues dans la feuille et jouees sur le vrai DOM.
+describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', () => {
+  const lire = (fichier: string) => readFileSync(join(import.meta.dirname, '../../..', fichier), 'utf8').replace(/\r\n/g, '\n')
+  const feuille = lire('wwwroot/rig-accueil.css')
+  /** Une liste de selecteurs, coupee a ses virgules hors parentheses (:is, :not). */
+  const decouper = (liste: string) => {
+    const morceaux: string[] = []
+    let profondeur = 0, debut = 0
+    for (let i = 0; i < liste.length; i++) {
+      if (liste[i] === '(') profondeur++
+      else if (liste[i] === ')') profondeur--
+      else if (liste[i] === ',' && profondeur === 0) { morceaux.push(liste.slice(debut, i)); debut = i + 1 }
+    }
+    return [...morceaux, liste.slice(debut)].map((m) => m.trim()).filter(Boolean)
+  }
+  // Toutes les regles, un selecteur a la fois ; celles des @media aussi (le test en est plus strict).
+  const regles = [...feuille.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .flatMap(([, liste, declarations]) => decouper(liste!).map((selecteur) => ({ selecteur, declarations: declarations! })))
+  /** Les regles qui s'appliquent AU REPOS (ni survol ni focus) a l'element lui-meme (pas a ses pseudo-elements). */
+  const appliquees = (e: Element, liste = regles) => liste.filter(({ selecteur }) => {
+    if (/:hover|:focus|:active|::/.test(selecteur)) return false
+    try { return e.matches(selecteur) } catch { return false }
+  })
+  const PEINT = /(?:^|[;\s])(background(?:-color|-image)?|box-shadow|backdrop-filter):/
+  /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant .rig-panneau. */
+  const devant = (p: Element, liste = regles) =>
+    appliquees(p, liste).filter((r) => PEINT.test(r.declarations) && !/^\.[\w-]+$/.test(r.selecteur)).map((r) => r.selecteur)
+
+  it('l\'entete, l\'arbre, le document, les donnees, le fil, l\'historique et la barre des editions sont des panneaux ; replies, les deux rails aussi', () => {
+    const { container } = rendre()
+    const nom = (e: Element) => e.className.replace(' rig-panneau', '')
+    expect([...container.querySelectorAll('.rig-panneau')].map(nom)).toEqual([
+      'rig-vged__entete', 'rig-vged__arbre', 'rig-vged__guide rig-vged__apercu', 'rig-vged__milieu', 'rig-fil', 'rig-chrono', 'rig-editions__barre',
+    ])
+    cleanup()
+    const replies = rendre(dossier({ arbreReplie: true, suiviReplie: true })).container
+    expect([...replies.querySelectorAll('.rig-vged__rail-arbre > .rig-panneau, .rig-vged__suivi--replie > .rig-panneau')].map((e) => e.getAttribute('aria-label')))
+      .toEqual(['Rouvrir l\'arbre du dossier', 'Rouvrir le fil et l\'historique'])
+  })
+
+  it('seule une regle d\'une classe seule (meme poids que .rig-panneau, chargee avant) peut poser le fond ou l\'ombre d\'un panneau', () => {
+    for (const d of [dossier(), dossier({ arbreReplie: true, suiviReplie: true })]) {
+      const { container } = rendre(d)
+      const panneaux = [...container.querySelectorAll('.rig-panneau')]
+      expect(panneaux.length).toBeGreaterThan(3)
+      for (const p of panneaux) expect(devant(p), p.className).toEqual([])
+      cleanup()
+    }
+    // Jumeau : la carte d'avant (le fond de la surface, sur deux classes) remise dans la feuille serait vue, et la carte d'une
+    // classe seule, elle, laissee a la portee.
+    const { container } = rendre()
+    const historique = container.querySelector('.rig-chrono')!
+    const avant = [...regles, { selecteur: '.rig-vged__suivi .rig-chrono', declarations: 'background: var(--rig-surface);' },
+      { selecteur: '.rig-chrono', declarations: 'background: var(--rig-surface);' }]
+    expect(devant(historique, avant)).toEqual(['.rig-vged__suivi .rig-chrono'])
+  })
+
+  it('la peinture du theme est celle de Commandes web, et rien ne la couvre entre les panneaux : ni la vue, ni le corps, ni la colonne de suivi, ni le pied', () => {
+    const peinture = regles.find((r) => r.selecteur === '.rig-vged::before')!
+    expect(peinture.declarations).toContain('background: var(--rig-peinture)')
+    expect(regles.find((r) => r.selecteur === '.rig-tcw::before')!.declarations).toBe(peinture.declarations)
+    expect(regles.find((r) => r.selecteur === '.rig-vged::after')!.declarations).toBe(regles.find((r) => r.selecteur === '.rig-tcw::after')!.declarations)
+    const { container } = rendre()
+    for (const zone of ['.rig-vged__corps', '.rig-vged__suivi', '.rig-vged > .rig-vged__editions']) {
+      const e = container.querySelector(zone)!
+      expect(appliquees(e).filter((r) => PEINT.test(r.declarations)).map((r) => r.selecteur), zone).toEqual([])
+    }
+    // Jumeau : la vue garde le fond du theme SOUS la peinture (un theme sans peinture n'est pas transparent).
+    expect(appliquees(container.querySelector('.rig-vged')!).some((r) => r.declarations.includes('background: var(--rig-fond)'))).toBe(true)
+  })
+
+  it('l\'entete ne garde aucune couleur de l\'ancienne proue sombre : ses textes sont ceux du panneau', () => {
+    const { container } = rendre(dossier({ actions: actionsRcs() }))
+    const entete = container.querySelector('.rig-vged__entete')!
+    expect(entete.querySelector('.rig-vged__agir')).not.toBeNull()
+    expect(entete.querySelector('.rig-vged__defauts-pastille')).not.toBeNull()
+    // Les regles qui portent une couleur de la proue (le rail de la charte, l'or clair), puis celles qui touchent l'entete.
+    const sombres = regles.filter((r) => /--rig-rail|--rig-or-clair/.test(r.declarations))
+    expect(sombres.length).toBeGreaterThan(0)
+    const proue = [entete, ...entete.querySelectorAll('*')].flatMap((e) => appliquees(e, sombres)).map((r) => r.selecteur)
+    expect([...new Set(proue)]).toEqual([])
+    // Jumeau : la regle lue est bien celle qui colore le numero, dans l'accent du panneau.
+    expect(appliquees(entete.querySelector('.rig-vged__numero')!).map((r) => r.declarations).join(';')).toContain('color: var(--rig-accent)')
+  })
+
+  it('la pastille laiton « N valides » de l\'entete se lit dans chaque theme, en panneaux selon le theme, clairs et sombres (4,5:1)', () => {
+    const compteur = regles.find((r) => r.selecteur === '.rig-sceau-compteur')!.declarations
+    expect(compteur).toContain('color: color-mix(in srgb, var(--rig-or) 45%, var(--rig-texte))')
+    expect(compteur).toContain('color-mix(in srgb, var(--rig-or) 22%, transparent)')
+    const charte = lire('wwwroot/rig-charte.css')
+    const jeton = (theme: string, nom: string) =>
+      [...charte.matchAll(new RegExp(`\\[data-rig-theme="${theme}"\\] \\{([^}]*)\\}`, 'g'))]
+        .map((m) => new RegExp(`--rig-${nom}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(m[1]!)?.[1]).find(Boolean)!
+    const illisibles = Object.keys(PALETTES).flatMap((theme) => {
+      const or = jeton(theme, 'or')
+      const panneaux: [string, string, string][] = [
+        ['theme', jeton(theme, 'surface'), jeton(theme, 'texte')],
+        ...PLEINES.map((m): [string, string, string] => { const j = jetonsDuPanneau(PALETTES[theme]!, m); return [m, j.surface!, j.texte!] }),
+      ]
+      return panneaux.flatMap(([matiere, surface, texte]) => {
+        // L'encre : l'or a 45 % dans le texte ; le fond : l'or a 22 % (le plus fort du degrade) sur la surface du panneau.
+        const encre = meler(texte, or, .45), fond = meler(surface, or, .22), rapport = contraste(encre, fond)
+        return rapport < 4.5 ? [`${theme} ${matiere} : ${encre} sur ${fond} = ${rapport.toFixed(2)}`] : []
+      })
+    })
+    expect(illisibles).toEqual([])
+    expect(Object.keys(PALETTES).length).toBeGreaterThan(20)
   })
 })

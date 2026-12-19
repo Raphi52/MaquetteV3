@@ -48,7 +48,7 @@ function point(p: PieceHistoriqueVue): { className: string, style?: CSSPropertie
 export function HistoriqueDossier({ pieces, plan, avis }: ProprietesHistorique) {
   if (pieces.length === 0 && !avis) return null
   return (
-    <section className="rig-chrono" aria-label="Historique des pièces">
+    <section className="rig-chrono rig-panneau" aria-label="Historique des pièces">
       <div className="rig-chrono__entete">
         <span className="rig-chrono__titre">Historique des pièces · {pieces.length}</span>
       </div>
