@@ -383,6 +383,77 @@ fichier et ne lance ni orchestrate ni plan. Le jeton n'est jamais dans le messag
 `rig.mjs` dans le dépôt, la tâche est seulement expliquée à l'agent. Une tâche n'entre pas au carnet Jarvitel. La barre
 attend la réponse tant que le tour tourne (« Jarvitel travaille… »), sans délai maximal. Banc : `tests/ChatJarvitelCheck`.
 
+## Le serveur, point de rencontre
+
+Plan « Jarvitel chez les greffiers » (plan-9741df71, lot 1, 19/12/2026). Les greffiers n'ont que RigV3Desktop, sur les
+serveurs RDS ; Autowin reste chez Amitel, sur une machine qui change. **Personne n'appelle Autowin** : l'application dépose
+le message de l'agent sur le serveur RIG V3 (adresse stable, agent reconnu par sa session Windows) ; un **relais** posé à
+côté d'Autowin (`Outils/Jarvitel/relais.mjs`, lot 2) se connecte AU serveur, prend le message, le porte dans un fil Autowin
+et poste la réponse ; l'application la lit. Déplacer Autowin = relancer Autowin et le relais ailleurs, avec l'adresse du
+serveur et la clé ; rien ne change sur les RDS ni dans l'application.
+
+Code : `Serveur/Socle/Jarvitel/ModuleJarvitel.cs` (les routes), `BoiteJarvitel.cs` (la base), `CleRelaisJarvitel.cs` (la
+clé) ; adresses et échanges : `Contrats/Jarvitel/BoiteJarvitel.cs` (`RoutesBoiteJarvitel`). Banc :
+`tests/JarvitelServeurCheck` (`.\tests.ps1 JarvitelServeur`).
+
+**Les routes de l'agent** — politique `AgentAdmis`, comme les autres (401 sans session, 403 compte refusé dans ce greffe,
+404 greffe hors catalogue, 503 base du greffe muette) :
+
+| Route | Rôle |
+|---|---|
+| `POST /socle/{greffe}/boite-jarvitel/messages` | dépose `{echange?, session, texte, capture?}` ; sans `echange`, ouvre un échange. Rend `{echange, message, joignable}` |
+| `GET /socle/{greffe}/boite-jarvitel/messages/{message}/reponse?attente=s` | la réponse, attendue jusqu'à 25 s (défaut) ; sinon `pasEncore: true` avec `etat` (`Attente`, `Pris`). Rend aussi `fil` dès que le relais l'a posé |
+| `GET /socle/{greffe}/boite-jarvitel/joignable` | `{joignable, vuLe}` : le relais s'est montré à ce serveur il y a moins de 60 s |
+
+- Un agent ne lit et ne vise que **ses** échanges : ceux de son compte, dans le greffe de l'adresse. Le message ou l'échange
+  d'un autre agent, ou le sien vu depuis un autre greffe, n'existe pas pour lui : **404**, comme un numéro inconnu.
+- Un échange appartient à la **session de l'application** qui l'a ouvert (`session` : 1 à 64 lettres, chiffres, `. _ : -`) ;
+  une autre session n'y dépose pas (**409** : ouvrir un nouvel échange). C'est à cette application qu'iront les appels d'outils.
+- `texte` : le message composé par l'application (`ChatJarvitel.Composer`), 20 000 signes au plus. `capture` : un PNG
+  (signature vérifiée, sinon 400), **2 Mo au plus** (sinon 413). `attente` hors de 0 à 25 : 400.
+- `joignable: false` au dépôt : le message attend quand même, la barre dit « Jarvitel n'est pas joignable ».
+
+**Les routes du relais** — sans session d'agent, la **clé de service** dans l'en-tête `X-RigV3-Jarvitel-Cle` :
+
+| Route | Rôle |
+|---|---|
+| `GET /jarvitel/relais/messages?attente=s` | prend les messages en attente (5 au plus, capture comprise : `message, echange, fil, agent, greffe, session, texte, capture, deposeLe, prises`), attente jusqu'à 25 s, sinon `[]` |
+| `PUT /jarvitel/relais/echanges/{echange}/fil` | `{fil}` : le fil Autowin (`conv-N`) de l'échange, quand `fil` était vide. 409 s'il en a déjà un autre, ou si ce fil est celui d'un autre échange |
+| `POST /jarvitel/relais/messages/{message}/reponse` | `{texte}` : la réponse (200 000 signes au plus : la sortie d'Autowin, lignes `JARVITEL_*` comprises). 409 si le message a déjà la sienne |
+| `POST /jarvitel/relais/vie` | signe de vie (204) |
+
+- **Un seul message en cours par échange** : le relais ne reçoit que le plus ancien message non répondu de chaque échange ;
+  le suivant vient après la réponse. Deux relais ne prennent jamais le même message.
+- **Relais mort** : un message pris, resté **15 min** sans réponse, redevient à prendre (`prises` le compte). Le délai se juge
+  sur l'horloge de la base, à chaque prise ; aucune tâche de fond.
+- **Signe de vie** : tout appel admis du relais en vaut un. Le relais en pose un toutes les 20 s au plus, **même pendant
+  qu'Autowin travaille** sur un message : sinon la barre dit « pas joignable » au bout de 60 s. Il est gardé en mémoire du
+  serveur : un serveur qui redémarre dit « pas joignable » jusqu'au prochain appel du relais (25 s au plus, son attente longue).
+
+**La clé** (décision 3). Le serveur la lit dans sa configuration, comme ses autres réglages : `Jarvitel:CleRelais`
+(variable `Jarvitel__CleRelais` du service, ou `appsettings.json` à côté du serveur) ; le relais et `rig.mjs` la lisent dans
+`RIGV3_JARVITEL_CLE`. **Jamais** dans l'application, un message, un journal ni un commit. La tirer une fois, au hasard :
+
+```
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))   # 44 signes
+```
+
+- Absente, blanche ou de moins de 32 signes : les routes du relais sont **fermées (503)**, jamais ouvertes faute de clé.
+- Absente de la requête, ou une autre : **401**, avant toute autre règle (le corps n'est pas lu). Les deux clés sont comparées
+  par leurs empreintes SHA-256, à temps constant. La configuration est relue à chaque requête.
+- La clé n'ouvre que les routes du relais ; les routes de l'agent restent à la session Windows.
+- Mains de Jarvitel (lot 4) : `.ExigerCleRelaisJarvitel()` sur un groupe de routes (filtre de `CleRelaisJarvitel.cs`) ; une
+  route qui reçoit un corps le lit elle-même (`HttpContext`), après le filtre. `BoiteJarvitel.EchangeDuFilAsync(fil)` dit à
+  quel agent, greffe et session d'application appartient un fil.
+
+**La base commune** (décision 6) : migration `Base/migrations/SOC-027_boite-jarvitel.sql`. `soc.EchangeJarvitel` (agent,
+greffe, session de l'application, fil Autowin unique, ouvert le, dernier message le) et `soc.MessageJarvitel` (sens `agent`
+ou `jarvitel`, texte, capture, état `attente` → `pris` → `repondu` pour l'agent, `nouveau` → `lu` pour la réponse, dates en
+heure universelle). Messages et réponses survivent au redémarrage du serveur comme du relais : un serveur neuf sur la même
+base relit l'échange et rend le message en attente au relais (banc, section 8).
+
+Limite connue : rien ne purge encore les vieux échanges ni leurs captures (2 Mo au plus chacune).
+
 ## Essayer à la main
 
 ```
