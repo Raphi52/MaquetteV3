@@ -40,14 +40,17 @@ public static class MaquettesV3
 
     /// <summary>Le document d'une demande d'edition que RIG v2 n'a pas produit (DMNED_NUM_DOCUMENT_EDITION vide), quand la V3 le fabrique elle-meme ;
     /// null sinon (EditionsV2.DocumentAsync dit alors « pas encore produit »). Lot 1 du plan-e9308773 : les modeles « RIG .html »
-    /// (<see cref="MoteurModelesHtml"/>) dont la V3 extrait les donnees (<see cref="FluxModelesHtml"/>).</summary>
+    /// (<see cref="MoteurModelesHtml"/>) dont la V3 extrait les donnees (<see cref="FluxModelesHtml"/>).
+    /// Lot 2 du meme plan : la facture FACT_3_IMP (<see cref="Facture"/>).</summary>
     public static async Task<DocumentEdition?> DocumentEditionAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
-        => await MoteurModelesHtml.DocumentAsync(baseGreffe, idEdition, ct);
+        => await MoteurModelesHtml.DocumentAsync(baseGreffe, idEdition, ct)
+           ?? await Facture.DocumentAsync(baseGreffe, idEdition, ct);
 
     /// <summary>Parmi <paramref name="ids"/>, les editions non produites dont la V3 fabrique le document : « Visualiser » s'y offre
     /// (EditionsV2.VisualisablesAsync).</summary>
     public static async Task<IReadOnlyCollection<int>> FabricablesAsync(SqlConnection baseGreffe, IReadOnlyCollection<int> ids, CancellationToken ct)
-        => await MoteurModelesHtml.FabricablesAsync(baseGreffe, ids, ct);
+        => [.. await MoteurModelesHtml.FabricablesAsync(baseGreffe, ids, ct),
+            .. await Facture.FabricablesAsync(baseGreffe, ids, ct)];
 
     private static string Fichier(string titre)
     {

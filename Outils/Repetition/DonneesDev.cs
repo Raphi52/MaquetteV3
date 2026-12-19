@@ -587,6 +587,36 @@ public static class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"modeles RIG .html de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>
+    /// LES FACTURES DE REFERENCE du banc tests\EditionsCheck (Factures.cs ; lot 2 du plan-e9308773, 19/12/2026) : la V3 y refait la facture
+    /// FACT_3_IMP de treize editions de RIG_DEV dont RIG v2 a range le PDF, nees avant la copie du 01/12/2026 (une ligne nee apres n'entre pas) et
+    /// dont l'affaire n'a pas bouge apres l'edition (mesure sur RIG_DEV, lecture seule). La facture imprime le resume de son AFFAIRE : les
+    /// demandes de l'affaire, ses factures (leurs articles suivent par l'enfant d'une facture), ses ventilations (l'encaissement en parent, ses
+    /// autres ventilations en enfants, l'affaire en parent) et leurs reversements INPI ; le client et l'adresse de la facture n'ont pas de cle
+    /// etrangere dans RIG_DEV : cas a part (les adresses du client suivent par l'enfant d'un client). Et le tarif (ARTICLE : 467 des 6 090
+    /// articles de RIG_DEV dans la copie du 01/12) de leurs codes d'article : le type d'un article (titre, prestation) et sa nomenclature.
+    /// </summary>
+    private static CasCopie[] FacturesDeReference()
+    {
+        const string factures = "'26-020384', '26-019471', '26-022319', '26-019489', '26-021602', '26-019473', '26-019474', '26-019423', '26-019412', " +
+                                 "'26-019378', '26-019355', '26-011385', '25-090336'";
+        const string affaires = "SELECT d.DMND_ID_AFFRE FROM dbo.DEMANDE AS d JOIN dbo.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE " +
+                                $"WHERE f.FACTU_NUMERO_FACTURE IN ({factures})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_AFFRE IN ({affaires})", 200),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT d.DMND_NUM_DEMANDE FROM dbo.DEMANDE AS d WHERE d.DMND_ID_AFFRE IN ({affaires}))", 100),
+            ("VENTILATION", $"VENTI_ID_AFFRE IN ({affaires})", 200),
+            ("INPI_REVERSEMENTS", $"INPIRV_ID_ENCMT IN (SELECT v.VENTI_ID_ENCMT FROM dbo.VENTILATION AS v WHERE v.VENTI_ID_AFFRE IN ({affaires}))", 50),
+            ("CLIENT", $"CLIEN_ID_CLIEN IN (SELECT FACTU_ID_CLIEN FROM dbo.FACTURE WHERE FACTU_NUMERO_FACTURE IN ({factures}))", 20),
+            ("ADRESSE_BASE", $"ADRBS_ID_ADRBS IN (SELECT FACTU_ID_ADRBS FROM dbo.FACTURE WHERE FACTU_NUMERO_FACTURE IN ({factures}))", 20),
+            ("ARTICLE", "ARTCL_CODE_ARTICLE_RIG = 'LIBRE' OR ARTCL_CODE_ARTICLE_RIG IN (SELECT a.ARTUT_CODE_ARTICLE FROM dbo.ARTICLE_UTILISE AS a " +
+                        $"JOIN dbo.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN dbo.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE " +
+                        $"WHERE d.DMND_ID_AFFRE IN ({affaires}))", 2000),
+        ];
+        return [.. tables.Select(t => new CasCopie($"factures de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -765,6 +795,7 @@ public static class PreparationDonneesDev
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             .. EditionsDeReference(),
             .. ModelesHtmlDeReference(),
+            .. FacturesDeReference(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],
