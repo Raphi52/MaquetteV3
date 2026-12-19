@@ -484,7 +484,7 @@
 /* Nature morte : le verre laisse passer les fleurs. Seule la peinture sous le
    verre est assombrie, les textes et les couleurs d'alerte restent nets. */
 [data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-vide, .na-dock, .na-menu__liste),
-[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--na-metal-2) 9%, transparent), transparent 38%, transparent 76%, color-mix(in srgb, var(--na-texte) 4%, transparent)),
     color-mix(in srgb, var(--na-surface) 42%, transparent);
@@ -492,16 +492,17 @@
 }
 /* Le flou du champ reste sous la saisie. Sur le parent, il empêcherait la
    liste déroulante de flouter elle-même les widgets qui se trouvent dessous. */
-[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe {
+:is([data-rig-theme="bouquet"] .rig-na--tableau, .rig-na--verre) .na-tete .rig-recherche--fixe {
   background: none;
   backdrop-filter: none;
 }
-[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+:is([data-rig-theme="bouquet"] .rig-na--tableau, .rig-na--verre) .na-tete .rig-recherche--fixe::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
+  background: var(--na-surface);
   pointer-events: none;
 }
 [data-rig-theme="bouquet"] .rig-na :is(.na-w, .na-menu__liste) {
@@ -625,14 +626,16 @@
    La surface ne garde qu'un voile de sa couleur : le fond se devine dessous, floute. Les textes et les couleurs d'alerte
    restent ceux du theme. En fin de feuille, et `:root` en tete, pour passer devant les reglages propres a un theme
    (bouquet, tableaux). */
-:root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste) {
+:root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 46%, rgba(255, 255, 255, .16)),
     color-mix(in srgb, var(--na-surface) 52%, transparent);
   backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.45);
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .5), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 2) rgba(var(--na-ombre), .18);
 }
-:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste) {
+:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 46%, rgba(255, 255, 255, .06)),
     color-mix(in srgb, var(--na-surface) 46%, transparent);

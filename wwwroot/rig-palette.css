@@ -52,6 +52,20 @@
   --pv-lumiere-3: var(--na-metal-3, var(--rig-focus));
 }
 
+/* Le choix « Panneaux » peut inverser la luminosité du thème. La saisie et
+   ses résultats partagent les couleurs de l'accueil. La palette flottante
+   garde la charte de l'écran qui l'a ouverte. */
+.rig-na .rig-recherche--palette {
+  --rig-surface: var(--na-surface);
+  --rig-texte: var(--na-texte);
+  --rig-texte-2: color-mix(in srgb, var(--na-second) 70%, var(--na-texte));
+  --rig-texte-3: var(--na-second);
+  --rig-focus: var(--na-accent-texte);
+  --rig-bord: var(--na-filet);
+  --rig-fond-2: var(--na-survol);
+  --rig-survol-ligne: var(--na-survol);
+}
+
 .rig-palette {
   --rig-palette-choisi: color-mix(in srgb, var(--rig-or) 16%, transparent);
   position: relative;
@@ -620,6 +634,7 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
    teintée d'or. Les filets des dossiers et la jauge gardent la couleur de l'urgence. */
 [data-rig-theme="bouquet"] .rig-palette--ancree {
   --pv-lumiere-2: var(--rig-or);
+  --pv-accent-texte: var(--na-accent-texte, var(--pv-accent));
   background: color-mix(in srgb, var(--pv-surface) 86%, transparent);
   backdrop-filter: blur(18px);
   box-shadow: inset 0 0 0 2px var(--pv-accent), 0 16px 38px rgba(var(--pv-ombre), .32);
@@ -634,9 +649,9 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
     border-radius: 16px;
     box-shadow: none;
   }
-  .rig-palette__titre { color: var(--pv-accent); font: 650 14px/1.35 var(--rig-font); letter-spacing: normal; text-transform: none; }
+  .rig-palette__titre { color: var(--pv-accent-texte); font: 650 14px/1.35 var(--rig-font); letter-spacing: normal; text-transform: none; }
   .rig-palette__apercu > .rig-palette__titre:first-child { padding-top: 0; }
-  .rig-palette__picto { color: var(--pv-accent); width: 18px; height: 18px; }
+  .rig-palette__picto { color: var(--pv-accent-texte); width: 18px; height: 18px; }
   .rig-palette__an .rig-palette__picto {
     width: 34px;
     height: 34px;
@@ -647,13 +662,13 @@ button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--
   }
   .rig-palette__aq b { background: none; color: var(--rig-texte); }
   .rig-palette__source { font-size: 14px; }
-  .rig-palette__source--active { color: var(--pv-accent); }
+  .rig-palette__source--active { color: var(--pv-accent-texte); }
   .rig-palette__pastille { background: var(--rig-survol-ligne); box-shadow: inset 0 0 0 1px var(--pv-accent); }
   .rig-palette__plaque { background: none; box-shadow: inset 0 0 0 2px var(--pv-accent); border-radius: 14px; }
   .rig-palette__ligne { padding: 6px 10px; }
   .rig-palette__t2, .rig-palette__ad, .rig-palette__activite { font-size: 13px; }
   .rig-palette__avatar:not(.rig-palette__avatar--vide, .rig-palette__avatar--moi) {
-    color: var(--pv-accent);
+    color: var(--pv-accent-texte);
     background: var(--pv-surface);
     box-shadow: inset 0 0 0 1px var(--pv-accent);
   }
