@@ -337,11 +337,12 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(gestes()).toEqual([])
   })
 
-  it('Jarvitel, depuis une affaire : la phrase de la barre part à Autowin avec l’écran de l’affaire et sa capture, la réponse s’affiche', async () => {
+  it('Jarvitel, depuis une affaire : la phrase de la barre part (par le serveur) avec l’écran de l’affaire et sa capture, la réponse s’affiche', async () => {
     const pont = installerFauxPont({
       'EcranAide.AOuvrirAuDemarrage': () => null,
       'ChatJarvitel.Capturer': () => 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
-      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null, numero: 1 }),
+      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null, numero: 1,
+                                       echange: 3, message: 5, joignable: true }),
     })
     const affaire = dossier()
     const { geste } = rendre(vueApplication({ barre: true, dossier: affaire }))
@@ -352,7 +353,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(await screen.findByText('Le XAFF, c’est « Correction d’instance », dans le menu Affaires.')).toBeTruthy()
     expect(geste).not.toHaveBeenCalled()
     expect(pont.appels).toHaveBeenCalledWith('ChatJarvitel.Envoyer', {
-      fil: null, texte: 'c’est quoi l’équivalent du XAFF ici ?', ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER',
+      fil: null, echange: null, texte: 'c’est quoi l’équivalent du XAFF ici ?', ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER',
       capture: 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
     })
     expect(pont.appels.mock.calls.map(([nom]) => nom)).not.toContain('EcranSignalement.Preparer')
