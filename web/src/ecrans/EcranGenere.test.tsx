@@ -4,6 +4,7 @@ import { EcranGenere, type VueLignesEcran } from './EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue, FormeEcranVue, LigneEcranVue, TypeChampVue } from '../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { cellulesDonnees, premiereDonnee } from '../test/cellules'
+import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -1274,5 +1275,85 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       await waitFor(() => expect(container.querySelector('[aria-label="Extrait Kbis"]')?.textContent).toContain('La base du greffe 3801 ne répond pas.'))
       expect(container.querySelector('.rig-kbis')).toBeNull()
     })
+  })
+})
+// L'HABIT DES REFERENCES (plan-72560f4a, lot 9, 19/12/2026 ; regle « Habit des ecrans » de web/README.md) : chaque forme suit Commandes web
+// et le nouvel accueil -- la peinture du theme derriere la racine (.rig-eg::before et ::after, rig-accueil.css), et chaque zone posee sous
+// elle en PANNEAU (.rig-panneau) que la portee de rig-panneaux.css, chargee la derniere, peint de la matiere choisie dans les reglages
+// (selon le theme, Clair, Sombre, Verre). Le juge final du plan l'a vu manquer aux quatre ecrans neufs ; leurs formes sont jouees ici.
+// Les regles sont lues dans les feuilles et jouees sur le vrai DOM (src/test/feuille.ts), comme pour le dossier (Visionneuse.test.tsx).
+describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en panneaux (habit des references)', () => {
+  const regles = ['wwwroot/rig-accueil.css', 'wwwroot/rig-listes.css', 'wwwroot/rig-ecrans-generes.css'].flatMap((f) => lireRegles(lireDepot(f)))
+  const PEINT = /(?:^|[;\s])(background(?:-color|-image)?|box-shadow|backdrop-filter):/
+  /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant la portee .rig-panneau. */
+  const devant = (p: Element, liste = regles) =>
+    auRepos(p, liste).filter((r) => PEINT.test(r.declarations) && !/^\.[\w-]+$/.test(r.selecteur)).map((r) => r.selecteur)
+  // Les formes des quatre ecrans neufs (Pont/EcransGeneres : Surveiller.cs, ModifierAffaire.cs, ModifierEnvois.cs), et leurs zones.
+  const quatre: [string, DescripteurEcranVue, string[]][] = [
+    ['File (Publicités en attente)', descripteur({ parametres: [champ('Date de publication', 'Date')] }), ['rig-criteres', 'rig-lm']],
+    ['Operation (Changer le juge-commissaire)', descripteur({ forme: 'Operation', valider: 'Changer le juge-commissaire' }), ['rig-criteres', 'rig-lm']],
+    ['Referentiel (Documents à transmettre)', descripteur({ forme: 'Referentiel', colonnes: [champ('Document'), champ('Reçu le', 'Date')] }), ['rig-lm']],
+    ['Audience (Impression légale)', descripteur({ forme: 'Audience', gestes: ['Imprimer'], parametres: [champ('Date d’audience', 'Date'), champ('Chambre')] }),
+      ['rig-criteres', 'rig-lm']],
+  ]
+  const zone = (e: Element) => [...e.classList].find((c) => c === 'rig-criteres' || c === 'rig-lm') ?? e.className
+
+  it.each(quatre)('%s : sous la racine, chaque zone est un panneau ; rien d\'autre ne tombe sur la peinture', async (_, d, zones) => {
+    const { container } = await monter(d)
+    const racine = container.querySelector('.rig-proc__corps.rig-eg')!
+    expect([...racine.children].map(zone)).toEqual(zones)
+    for (const e of racine.children) expect(e.classList.contains('rig-panneau'), e.className).toBe(true)
+    // Une liste dans la liste (fiche lue, tableau d'un geste) n'est pas un second panneau.
+    expect(racine.querySelectorAll('.rig-panneau .rig-panneau')).toHaveLength(0)
+  })
+
+  it.each(quatre)('%s : seule une regle d\'une classe seule peut poser le fond, l\'ombre ou le flou d\'un panneau', async (_, d) => {
+    const { container } = await monter(d)
+    const panneaux = [...container.querySelectorAll('.rig-eg > .rig-panneau')]
+    expect(panneaux.length).toBeGreaterThan(0)
+    for (const p of panneaux) expect(devant(p), p.className).toEqual([])
+  })
+
+  it('jumeau : la regle de la barre qui laissait la liste transparente (rig-listes.css), remise telle quelle, serait vue', async () => {
+    const { container } = await monter(descripteur())
+    const liste = container.querySelector('.rig-eg > .rig-lm')!
+    expect(liste.querySelector(':scope > .rig-lm-tete')).not.toBeNull()
+    const ancienne = { selecteur: '.rig-lm:has(> .rig-lm-tete)', declarations: '--rig-lm-fond: var(--rig-fond); background: transparent; box-shadow: none;' }
+    expect(devant(liste, [...regles, ancienne])).toEqual(['.rig-lm:has(> .rig-lm-tete)'])
+    // Celle d'aujourd'hui laisse transparentes, sur le fond de l'ecran, les listes des autres ecrans (sans panneau).
+    expect(regles.find((r) => r.selecteur === '.rig-lm:not(.rig-panneau):has(> .rig-lm-tete)')!.declarations).toContain('background: transparent')
+  })
+
+  it('la peinture est celle de Commandes web et du dossier ; sous elle, le fond du theme (un theme sans peinture n\'est pas transparent)', async () => {
+    for (const p of ['::before', '::after']) {
+      expect(regles.find((r) => r.selecteur === `.rig-eg${p}`)!.declarations).toBe(regles.find((r) => r.selecteur === `.rig-tcw${p}`)!.declarations)
+    }
+    expect(regles.find((r) => r.selecteur === '.rig-eg::before')!.declarations).toContain('background: var(--rig-peinture)')
+    const { container } = await monter(quatre[3]![1])
+    const racine = auRepos(container.querySelector('.rig-eg')!, regles).map((r) => r.declarations).join(';')
+    expect(racine).toContain('position: relative; isolation: isolate; background: var(--rig-fond)')
+  })
+
+  it.each(quatre)('%s : les couleurs que l\'habit pose dans les panneaux sont des jetons que le panneau re-declare', async (_, d) => {
+    const { container } = await monter(d)
+    const feuille = lireDepot('wwwroot/rig-ecrans-generes.css')
+    const debut = feuille.indexOf('L\'HABIT DES REFERENCES')
+    const habit = lireRegles('/*' + feuille.slice(debut, feuille.indexOf('/* Une note discrete', debut)))
+    expect(habit.length).toBeGreaterThan(5)
+    const permis = jetonsDuPanneauCss()
+    for (const p of container.querySelectorAll('.rig-eg > .rig-panneau')) expect(horsDuPanneau(p, habit, permis), p.className).toEqual([])
+    // Jumeau : l'or du theme (que le panneau ne re-declare pas) pose par l'habit serait vu.
+    const liste = container.querySelector('.rig-eg > .rig-lm')!
+    expect(horsDuPanneau(liste, [{ selecteur: '.rig-eg .rig-lm-tete', declarations: 'box-shadow: inset 0 0 0 1px var(--rig-or);' }], permis)).toHaveLength(1)
+  })
+
+  it('les formes des references : panneaux a 18 px, recherche en pilule, geste premier cerclé d\'accent', async () => {
+    const { container } = await monter(quatre[2]![1])
+    const posees = (e: Element) => auRepos(e, regles).map((r) => r.declarations).join(';')
+    expect(posees(container.querySelector('.rig-eg > .rig-lm')!)).toContain('border-radius: 18px')
+    expect(posees(container.querySelector('.rig-eg .rig-lm-tete')!)).toContain('border-radius: 999px')
+    const ajouter = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Ajouter')!
+    expect(ajouter.className).toBe('rig-lm-outil rig-lm-outil--fort')
+    expect(posees(ajouter)).toContain('box-shadow: inset 0 0 0 1.5px var(--rig-accent)')
   })
 })

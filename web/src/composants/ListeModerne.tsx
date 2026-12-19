@@ -60,6 +60,7 @@ import { normaliser } from '../format'
 import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type Jeton, type Offert } from './BarreListe'
 import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
 import { champsDuPanneau, criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
+import { repereFixe } from './placeListe'
 
 export { normaliser }
 
@@ -173,12 +174,20 @@ function SousLaBarre({ children }: { children: ReactNode }) {
 }
 
 /**
+ * La classe de plus que prennent les listes posees a la racine d'un ecran : « rig-panneau » les peint en panneau, de la matiere
+ * choisie dans les reglages (rig-panneaux.css). L'ecran generique la donne a toutes les listes de ses formes (EcranGenere.tsx,
+ * plan-72560f4a, lot 9) ; une liste posee DANS une liste ne la reprend pas : un panneau n'en contient pas un autre.
+ */
+export const HabitDesListes = createContext<string | undefined>(undefined)
+
+/**
  * Le cadre d'une liste moderne : la colonne des resultats (.rig-lm), a cote du panneau de criteres. C'est aussi le composant
  * qui donne son nom au fichier (regle de web/src : registre iles.ts).
  * Il trouve le panneau de filtres de son ecran (son frere aside.rig-criteres) et le replie : la feuille (rig-listes.css) le cache ; le
  * bouton de la barre l'y range en colonnes, la liste garde toute la largeur (un panneau de saisie s'ouvre a gauche, il n'est pas un filtre).
  */
 export function ListeModerne({ etiquette, children }: { etiquette?: string | undefined; children?: ReactNode }) {
+  const habit = useContext(HabitDesListes)
   const cadre = useRef<HTMLElement>(null)
   const [panneau, setPanneau] = useState<HTMLElement | null>(null)
   const [formulaire, setFormulaire] = useState(false)
@@ -219,11 +228,13 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   const partage = useMemo<PartageListe>(() => ({ suggestions, poserSuggestions, pied, poserPied, filtres, signaler }),
                                         [suggestions, pied, filtres, signaler, tour])
   return (
-    <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}${etat?.enColonnes ? ' rig-lm--filtres' : ''}`}
+    <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}${etat?.enColonnes ? ' rig-lm--filtres' : ''}${habit ? ` ${habit}` : ''}`}
              aria-label={etiquette}>
-      <ContexteListe.Provider value={partage}>
-        <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
-      </ContexteListe.Provider>
+      <HabitDesListes.Provider value={undefined}>
+        <ContexteListe.Provider value={partage}>
+          <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
+        </ContexteListe.Provider>
+      </HabitDesListes.Provider>
     </section>
   )
 }
@@ -1130,6 +1141,8 @@ export function LigneDetail({ colonnes, champs, children, ...fiche }: Proprietes
  * calculee sur le bouton : la cellule coupe ce qui deborde (overflow:hidden de .rig-table), elle
  * l'aurait coupee. Echap ou un clic dehors la ferme ; Echap ne va pas plus loin (l'ecran reste ouvert).
  * L'ecran pose le bouton dans <td className="rig-lm-cellule-menu">.
+ * Son bord droit sur celui du bouton, en coordonnees de SON repere (repereFixe, placeListe.ts) : dans une liste en panneau flou
+ * (ecrans generes, plan-72560f4a, lot 9), le repere est le panneau, et la place calculee sur la fenetre le decalait d'autant.
  */
 export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { actions: ActionLigne[]; libelle?: string }) {
   const [ouvert, setOuvert] = useState(false)
@@ -1138,9 +1151,11 @@ export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { action
   const liste = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (!ouvert || !bouton.current) return
+    if (!ouvert || !bouton.current || !liste.current) return
     const r = bouton.current.getBoundingClientRect()
-    setPlace({ top: r.bottom + 2, right: Math.max(4, window.innerWidth - r.right) })
+    const o = repereFixe(liste.current)
+    const droite = Math.min(r.right, window.innerWidth - 4)
+    setPlace({ top: r.bottom + 2 - o.y, left: Math.max(4, droite - liste.current.getBoundingClientRect().width) - o.x })
     liste.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
   }, [ouvert])
 

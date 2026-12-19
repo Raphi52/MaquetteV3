@@ -7,8 +7,8 @@
  * fin, [envoi6] le délai dépassé juste après l'envoi, [absent:N] « Autowin pas lancé » les N premières fois).
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -431,4 +431,25 @@ test('la commande des mains : le rig.mjs de ce relais, par son chemin entier ; l
   assert.equal(premier.argv[premier.argv.indexOf('--message') + 1], attendu, 'premier message : le chemin de ce rig.mjs')
   assert.equal(second.argv[second.argv.indexOf('--message') + 1], attendu.replace('[id:M]', '[id:N]'), 'message suivant : de même')
   assert.equal(serveur.reponse(m)[0].texte, reponseDuFaux('M'))
+})
+
+test('lancé par une jonction, le relais démarre quand même (jamais un code 0 muet)', { skip: process.platform !== 'win32' && 'Windows seulement' }, (t) => {
+  const dossier = mkdtempSync(join(tmpdir(), 'relais-banc-'))
+  const jonction = join(dossier, 'Jarvitel')
+  symlinkSync(ICI, jonction, 'junction')
+  t.after(() => {
+    // La jonction seule (rmdir ne suit pas le lien), puis le dossier du banc, une fois la jonction partie.
+    rmdirSync(jonction)
+    let encore = true
+    try { lstatSync(jonction) } catch { encore = false }
+    if (!encore) rmSync(dossier, { recursive: true, force: true })
+  })
+  // Une adresse refusée : le relais lit sa config et s'arrête aussitôt (code 2), sans jamais appeler un serveur.
+  const env = { ...process.env, RIGV3_SERVEUR: 'pas-une-adresse', RIGV3_JARVITEL_CLE: CLE }
+  const lancer = (relais) => spawnSync(process.execPath, [relais], { env, encoding: 'utf8', timeout: 20000, windowsHide: true })
+  const direct = lancer(join(ICI, 'relais.mjs'))
+  const parJonction = lancer(join(jonction, 'relais.mjs'))
+  assert.equal(direct.status, 2, 'par le vrai chemin : le refus de la config')
+  assert.equal(parJonction.status, 2, 'par la jonction : le même refus que par le vrai chemin')
+  assert.match(parJonction.stdout + parJonction.stderr, /RIGV3_SERVEUR n'est pas une adresse/)
 })

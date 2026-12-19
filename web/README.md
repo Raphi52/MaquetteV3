@@ -33,8 +33,11 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
    de plus. Un composant commun l'accepte en propriété (`BarreListe` et `ProvenanceEcran` : `classe="rig-panneau"`).
 3. **Les règles de l'écran ne peignent pas ses panneaux.** Un sélecteur plus précis qu'une classe seule qui pose
    `background`, `box-shadow` ou `backdrop-filter` passe devant la portée : le panneau ne suit plus le réglage
-   (`Visionneuse.test.tsx` le refuse pour le dossier). Une ombre propre se compose AVEC la portée :
-   `.rig-tcw .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--tcw-halo); }`. Une teinte d'écran
+   (`Visionneuse.test.tsx` le refuse pour le dossier). Une ombre propre se compose AVEC la portée, en COMMENÇANT par
+   elle : c'est l'ombre à halo des références, une seule règle pour Commandes web et le dossier,
+   `.rig-tcw .rig-panneau, .rig-vged .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--rig-panneau-halo); }`,
+   le halo (`--rig-panneau-halo`, l'accent pâli) déclaré sur ces mêmes panneaux ; un écran neuf ajoute son sélecteur
+   aux deux règles. Une teinte d'écran
    qui lit `--rig-texte` ou `--rig-surface` se déclare sur `.ecran, .ecran .rig-panneau` pour être recalculée dans le
    panneau. Les jetons Clair et Sombre ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
    `charte.test.ts` mesure chaque texte à 4,5:1).

@@ -230,12 +230,17 @@ describe('EcranCommandesWeb', () => {
     const valeur = (bloc: string, nom: string) => new RegExp(`${nom}:\\s*([^;]+);`).exec(bloc)?.[1]?.trim()
     const racine = /\n:root \{([^}]*)\}/.exec(panneaux)![1]!, portee = /\n\.rig-panneau \{([^}]*)\}/.exec(panneaux)![1]!
     // Les var() de la portee remplacees par leur valeur « Selon le theme » (:root), jusqu'au bout.
-    const deplier = (texte: string): string => texte.replace(/var\((--rig-panneau-[a-z]+)\)/g, (_, nom: string) => deplier(valeur(portee, nom) ?? valeur(racine, nom)!))
+    // Le halo (--rig-panneau-halo) n'est pas un jeton de la portee : il est declare par l'ecran, et reste tel quel.
+    const deplier = (texte: string): string => texte.replace(/var\((--rig-panneau-[a-z]+)\)/g, (tout, nom: string) => {
+      const v = valeur(portee, nom) ?? valeur(racine, nom)
+      return v === undefined ? tout : deplier(v)
+    })
     expect(deplier(valeur(portee, 'background')!)).toBe('color-mix(in srgb, var(--rig-surface) 70%, transparent)')
     expect(deplier(valeur(portee, 'backdrop-filter')!)).toBe('blur(12px) saturate(1.35)')
-    const ombre = valeur(/\n\.rig-tcw \.rig-panneau \{([^}]*)\}/.exec(accueil)![1]!, 'box-shadow')!
+    // L'ombre a halo, partagee avec le dossier ouvert (.rig-vged .rig-panneau, plan-206476cf, lot 5).
+    const ombre = valeur(/\n\.rig-tcw \.rig-panneau, \.rig-vged \.rig-panneau \{([^}]*)\}/.exec(accueil)![1]!, 'box-shadow')!
     expect(deplier(ombre)).toBe('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), '
-      + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--tcw-halo)')
+      + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--rig-panneau-halo)')
     // Plus aucun verre propre a l'ecran : une seule source pour la matiere des panneaux.
     expect(accueil).not.toMatch(/--tcw-verre/)
   })

@@ -659,9 +659,16 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
   /** Les regles qui s'appliquent AU REPOS (ni survol ni focus) a l'element lui-meme (pas a ses pseudo-elements). */
   const appliquees = (e: Element, liste = regles) => auRepos(e, liste)
   const PEINT = /(?:^|[;\s])(background(?:-color|-image)?|box-shadow|backdrop-filter):/
-  /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant .rig-panneau. */
+  /** Repeint le panneau a la place de la portee : un fond, un flou, une ombre -- sauf l'ombre qui PROLONGE la sienne (elle commence
+   *  par var(--rig-panneau-ombre) et suit donc le reglage : l'ombre a halo des ecrans de reference, plus bas). */
+  const repeint = (declarations: string) => declarations.split(';').some((d) => {
+    const propriete = d.slice(0, d.indexOf(':')).trim(), valeur = d.slice(d.indexOf(':') + 1).trim()
+    return /^(background(-color|-image)?|box-shadow|backdrop-filter)$/.test(propriete)
+      && !(propriete === 'box-shadow' && valeur.startsWith('var(--rig-panneau-ombre)'))
+  })
+  /** Les regles plus precises qu'une classe seule qui repeindraient le panneau : elles passeraient devant .rig-panneau. */
   const devant = (p: Element, liste = regles) =>
-    appliquees(p, liste).filter((r) => PEINT.test(r.declarations) && !/^\.[\w-]+$/.test(r.selecteur)).map((r) => r.selecteur)
+    appliquees(p, liste).filter((r) => repeint(r.declarations) && !/^\.[\w-]+$/.test(r.selecteur)).map((r) => r.selecteur)
 
   it('l\'entete, l\'arbre, le document, les donnees, le fil, l\'historique et la barre des editions sont des panneaux ; replies, les deux rails aussi', () => {
     const { container } = rendre()
@@ -690,6 +697,30 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
     const avant = [...regles, { selecteur: '.rig-vged__suivi .rig-chrono', declarations: 'background: var(--rig-surface);' },
       { selecteur: '.rig-chrono', declarations: 'background: var(--rig-surface);' }]
     expect(devant(historique, avant)).toEqual(['.rig-vged__suivi .rig-chrono'])
+    // Jumeau de l'ombre : celle qui REMPLACE l'ombre de la portee est vue ; celle qui la prolonge (le halo) lui est laissee.
+    const ombres = [...regles, { selecteur: '.rig-vged__suivi .rig-chrono', declarations: 'box-shadow: 0 0 26px -6px var(--rig-accent);' },
+      { selecteur: '.rig-vged .rig-chrono', declarations: 'box-shadow: var(--rig-panneau-ombre), 0 0 4px var(--rig-accent);' }]
+    expect(devant(historique, ombres)).toEqual(['.rig-vged__suivi .rig-chrono'])
+  })
+
+  it('chaque panneau du dossier porte l\'ombre a halo de Commandes web : la meme regle, le halo recalcule dans le panneau', () => {
+    // Une seule regle pour les deux ecrans de reference : lue un selecteur a la fois, elle donne deux entrees aux memes declarations.
+    const ombre = (selecteur: string) => regles.filter((r) => r.selecteur === selecteur && r.declarations.includes('box-shadow'))
+    const dossierHalo = ombre('.rig-vged .rig-panneau'), commandes = ombre('.rig-tcw .rig-panneau')
+    expect(dossierHalo).toHaveLength(1)
+    expect(dossierHalo[0]!.declarations).toBe(commandes[0]!.declarations)
+    expect(dossierHalo[0]!.declarations).toMatch(/box-shadow:\s*var\(--rig-panneau-ombre\), 0 0 26px -6px var\(--rig-panneau-halo\)/)
+    // Le halo est declare SUR chaque panneau : en Clair ou Sombre, il y suit l'accent et la surface que la portee re-declare.
+    const halo = regles.filter((r) => /--rig-panneau-halo\s*:/.test(r.declarations)).map((r) => r.selecteur)
+    expect(halo).toEqual(expect.arrayContaining(['.rig-tcw .rig-panneau', '.rig-vged .rig-panneau']))
+    // Joue sur le vrai DOM, zones ouvertes puis repliees : chaque panneau du dossier recoit l'ombre a halo.
+    for (const d of [dossier(), dossier({ arbreReplie: true, suiviReplie: true })]) {
+      const { container } = rendre(d)
+      const panneaux = [...container.querySelectorAll('.rig-panneau')]
+      expect(panneaux.length).toBeGreaterThan(3)
+      for (const p of panneaux) expect(appliquees(p, dossierHalo), p.className).toHaveLength(1)
+      cleanup()
+    }
   })
 
   it('la peinture du theme est celle de Commandes web, et rien ne la couvre entre les panneaux : ni la vue, ni le corps, ni la colonne de suivi, ni le pied', () => {

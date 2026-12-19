@@ -106,7 +106,9 @@
    dans un seul objet, pose sur le fond de l'ecran. Dessous, une ligne de puces, puis des lignes sur UN seul etage.
    web/src/composants/BarreListe.tsx et ListeModerne.tsx. Maquette : .autowin-tmp/conv-2696/t2 du depot Autowin.
    ============================================================ */
-.rig-lm:has(> .rig-lm-tete) { --rig-lm-fond: var(--rig-fond); background: transparent; box-shadow: none; }
+/* Sauf une liste en PANNEAU (celles des ecrans generes, plan-72560f4a, lot 9) : plus precise que la portee .rig-panneau
+   (rig-panneaux.css), cette regle la rendait transparente sur la peinture du theme. */
+.rig-lm:not(.rig-panneau):has(> .rig-lm-tete) { --rig-lm-fond: var(--rig-fond); background: transparent; box-shadow: none; }
 .rig-lm-tete {
   position: relative; isolation: isolate; flex: none;
   display: flex; align-items: center; gap: 10px;
@@ -246,7 +248,8 @@
   position-anchor: --rig-barre; left: anchor(left); right: anchor(right); top: auto; bottom: anchor(bottom);
   max-height: max(170px, 100% - 380px); margin: 0; padding: 8px calc(24px + var(--rig-filtres-gestes, 60px)) 12px 18px; border-radius: 0 0 16px 16px;
   background: linear-gradient(90deg, var(--rig-bord), color-mix(in srgb, var(--rig-accent) 45%, transparent), var(--rig-bord)) 18px 0 / calc(100% - 36px) 1px no-repeat;
-  box-shadow: none; overflow: hidden auto;
+  /* Range dans la barre, il n'est plus une zone : ni fond, ni ombre, ni le flou d'un panneau (.rig-panneau des ecrans generes). */
+  box-shadow: none; backdrop-filter: none; overflow: hidden auto;
   display: grid; grid-auto-flow: column dense; justify-content: start; align-content: start;
   grid-template-rows: repeat(var(--rig-filtres-rangees, 5), var(--rig-rangee)); gap: 0 22px;
   animation: rig-filtres-arrive .24s .04s backwards;

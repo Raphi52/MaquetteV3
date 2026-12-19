@@ -27,6 +27,41 @@
 .rig-proc__corps.rig-eg[data-forme="Saisie"] { display: flex; flex-direction: column; overflow-y: auto; }
 .rig-proc__corps.rig-eg[data-forme="Saisie"] > .rig-lm { flex: none; }
 
+/* ============================================================
+   L'HABIT DES REFERENCES (19/12/2026, plan-72560f4a, lot 9 ; regle « Habit des ecrans » de web/README.md) : chaque forme suit
+   Commandes web et le nouvel accueil. La PEINTURE du theme derriere (.rig-eg::before et ::after, rig-accueil.css : les regles memes
+   de Commandes web et du dossier), et les deux zones posees sous la racine -- le panneau de criteres et la liste -- en PANNEAUX
+   (.rig-panneau : HabitDesListes d'EcranGenere.tsx, la classe des aside.rig-criteres) ; la portee de rig-panneaux.css les peint de la
+   matiere choisie dans les reglages (selon le theme, Clair, Sombre, Verre). Ces regles ne peignent pas les panneaux -- ni fond, ni
+   ombre, ni flou : une regle plus precise passerait devant la portee (EcranGenere.test.tsx le refuse) --, elles posent les formes des
+   references dans les jetons du panneau : coins de 18 px, recherche, champs et gestes en pilule, geste premier cerclé d'accent.
+   ============================================================ */
+/* Le fond du theme SOUS la peinture : un theme sans peinture (fond calcule) n'est pas transparent. */
+.rig-proc__corps.rig-eg { position: relative; isolation: isolate; background: var(--rig-fond); }
+.rig-eg > .rig-panneau { border-radius: 18px; }
+/* L'en-tete du tableau colle au haut de la liste : le voile de la surface du panneau, celui de la liste de Commandes web. */
+.rig-eg > .rig-lm.rig-panneau { --rig-lm-fond: color-mix(in srgb, var(--rig-surface) 80%, transparent); }
+/* La recherche en pilule, comme celle de Commandes web (.rig-tcw > .rig-lm-tete). */
+.rig-eg .rig-lm-tete { border-radius: 999px; }
+/* Les gestes et les champs d'une ligne en pilule ; le geste premier (« Ajouter », « Suivant », celui de la fiche, « Rechercher »)
+   cerclé d'accent et rempli d'accent au survol, comme au pied des editions (.rig-impression.rig-panneau) ; les autres dans le texte. */
+.rig-eg .rig-lm-outil, .rig-eg .rig-criteres .rig-bouton { border-radius: 999px; }
+.rig-eg .rig-criteres :is(input, select).rig-saisie-champ__saisie { border-radius: 999px; padding-left: 12px; padding-right: 12px; }
+.rig-eg .rig-lm-outil--fort, .rig-eg .rig-criteres .rig-bouton--fort {
+  border-color: transparent; background: transparent; color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px var(--rig-accent);
+}
+.rig-eg .rig-lm-outil--fort:hover:not(:disabled), .rig-eg .rig-criteres .rig-bouton--fort:hover:not(:disabled) {
+  border-color: transparent; background: var(--rig-accent); color: var(--rig-surface);
+}
+.rig-eg .rig-lm-outil--fort:disabled, .rig-eg .rig-criteres .rig-bouton--fort:disabled {
+  color: var(--rig-texte-3); box-shadow: inset 0 0 0 1px var(--rig-bord);
+}
+/* Fenetre etroite : la fiche a droite d'une ligne se cale sur la FENETRE (position fixe, rig-listes.css), mais le flou d'un panneau fait
+   de lui son repere -- elle prendrait la hauteur de toute la liste. Le temps qu'elle est ouverte, la liste garde sa matiere sans flou. */
+@media (max-width: 1100px) {
+  .rig-eg > .rig-lm.rig-panneau:has(.rig-lm-fiche) { backdrop-filter: none; }
+}
+
 /* Une note discrete (provenance, groupes vides, fiche figee) et le compte rendu d'un geste. */
 .rig-eg-note { margin: 0 14px 8px; font-size: 12px; color: var(--rig-texte-3); }
 .rig-eg-annonce {
