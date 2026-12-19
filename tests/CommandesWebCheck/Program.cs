@@ -896,24 +896,26 @@ Exiger(fermee, "une session fermee ne repond plus");
     Exiger(offerte.Panneau?.Rapprochement?.Creation is { Denomination: "ZEPHYR ATELIER", Siren: "527 700 001", Adresse: "8 rue de l'Atelier 80000 AMIENS", Motif: null, Ouverte: false }
            && sansConfirmation.Panneau?.Rapprochement is { ARetenue: false } && confirmee.Panneau?.Rapprochement?.Creation?.Ouverte == true
            && annulee.Panneau?.Rapprochement is { ARetenue: false, Creation.Ouverte: false }
-           && creeeDemo.Message?.Texte == $"Non-inscrit {numero} créé : il est retenu comme débiteur."
+           && creeeDemo.Message?.Texte == "Non-inscrit créé. Le non-inscrit créé est la cible du rattachement."
            && creeeDemo.Panneau?.Rapprochement is { ARetenue: true, RienNeCorrespond: false, Creation: null, Retenue: { Code: var code, Designation: "ZEPHYR ATELIER" } }
            && code == numero,
-        $"joue sans base : « Créer le non-inscrit… » s'ouvre sur ce qu'il cree, Annuler ne retient rien, « Créer » cree {numero} en memoire et le retient "
-        + $"(message « {creeeDemo.Message?.Texte} », retenu « {creeeDemo.Panneau?.Rapprochement?.Retenue?.Code} »)");
+        $"joue sans base : « Créer le non-inscrit… » s'ouvre sur ce qu'il cree, Annuler ne retient rien, « Créer » cree {numero} en memoire et le retient, "
+        + $"son numero dans la ligne retenue, pas dans le message de NéoRIG (message « {creeeDemo.Message?.Texte} », "
+        + $"retenu « {creeeDemo.Panneau?.Rapprochement?.Retenue?.Code} »)");
     var sansAdresseDemo = Joue("Choisir", 902);
     var essaiDemo = Joue("OuvrirCreationNonInscrit");
     var forceDemo = Joue("CreerNonInscrit");
     Exiger(sansAdresseDemo.Panneau?.Rapprochement?.Creation is { Motif: RigV3.Contrats.EcransMain.NonInscritCree.AdresseRequise, Adresse: "—" }
            && essaiDemo.Message?.Texte == RigV3.Contrats.EcransMain.NonInscritCree.AdresseRequise && forceDemo.Panneau?.Rapprochement?.ARetenue == false,
         $"joue sans base : sans adresse de l'entreprise, le refus de NéoRIG en bulle, rien ne se cree (« {essaiDemo.Message?.Texte} »)");
-    // Le message de la reprise (la route ne l'ecrit pas : un non-inscrit portait deja ce SIREN), et celui d'un dossier concerne sans SIREN.
-    Exiger(SessionCommandesWeb.MessageCreation(new(1, "2020NI00002", Repris: true, PersonneMoraleSupposee: false), debiteur: true)
-               == "Non-inscrit 2020NI00002 repris : il existait déjà pour ce SIREN, rien n'a été créé ; il est retenu comme débiteur."
-           && SessionCommandesWeb.MessageCreation(new(2, "2025NI00264", Repris: false, PersonneMoraleSupposee: true), debiteur: false)
-               == "Non-inscrit 2025NI00264 créé : il est retenu comme dossier concerné. "
+    // Le message de la reprise (la route n'ecrit rien : un non-inscrit portait deja ce SIREN), et celui d'une creation sans SIREN : les
+    // phrases de NéoRIG au mot pres (Libelles.resx:581-592, MessageDeCreation de ActionsNonInscritRapprochement.cs:182-187), sans numero.
+    Exiger(SessionCommandesWeb.MessageCreation(new(1, "2020NI00002", Repris: true, PersonneMoraleSupposee: false))
+               == "Non-inscrit déjà connu pour ce SIREN : il est repris, rien n'a été créé."
+           && SessionCommandesWeb.MessageCreation(new(2, "2025NI00264", Repris: false, PersonneMoraleSupposee: true))
+               == "Non-inscrit créé. Le non-inscrit créé est la cible du rattachement. "
                   + "Sans SIREN, le non-inscrit est enregistré comme personne morale : vérifiez ce point.",
-        "le message dit le numero, cree ou repris, et qu'il est retenu ; sans SIREN, la phrase de NéoRIG sur la personne morale");
+        "les messages de NéoRIG : repris, ou cree et cible du rattachement ; sans SIREN, la phrase sur la personne morale");
     EcranCommandesWeb.Fermer(session);
 }
 

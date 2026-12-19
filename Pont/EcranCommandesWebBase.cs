@@ -611,7 +611,9 @@ public sealed partial class SessionCommandesWeb
     /// <summary>
     /// Apres « Créer » en base : refuse, le message de NéoRIG reste dans l'encart, rien n'est retenu ; cree ou repris, le non-inscrit relu par
     /// sa cle dans <paramref name="relus"/> est retenu -- absent de la relecture, celui que la commande decrit (sa denomination, son SIREN,
-    /// l'adresse de l'entreprise de son flux : ce que la route a ecrit).
+    /// l'adresse de l'entreprise de son flux : ce que la route a ecrit) --, et l'agent lit les phrases de NéoRIG, les constantes que la route
+    /// rend elle aussi (NonInscritCree, le contrat commun : le pont ne voit pas Serveur/), la creation suivie de celle qui la retient
+    /// (EcranCommandesWebPropositions.cs, MessageCreation).
     /// </summary>
     internal void ApresCreation(ResultatGeste r, NonInscritCree? cree, EntiteRapprochee[] relus)
     {
@@ -627,7 +629,7 @@ public sealed partial class SessionCommandesWeb
         var nonInscrit = relus.FirstOrDefault(e => e.Cle == cle)
             ?? new EntiteRapprochee(cle, cree.Numero, c.Denomination.Trim(), TraitementCommandes.Chiffres(c.Siren), "PM", NonInscrit: true, Radie: false,
                                     ProcedureCollective: false, [new LigneEntite(TraitementCommandes.NatureSiege, c.AdresseEntreprise?.EnUneLigne ?? "", 0)]);
-        RetenirCree(c, nonInscrit, cree);
+        RetenirCree(nonInscrit, cree);
     }
 
     /// <summary>

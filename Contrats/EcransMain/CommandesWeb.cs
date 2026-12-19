@@ -149,7 +149,21 @@ public sealed record NonInscritCree(int Id, string Numero, bool Repris, bool Per
     /// bulle sur « Créer le non-inscrit… », qu'il désactive (lot 3 du plan-0bad6f9f, Pont/EcranCommandesWebPropositions.cs).</summary>
     public const string AdresseRequise = "La commande ne porte pas d'adresse d'entreprise : le non-inscrit ne peut pas être créé.";
 
-    /// <summary>Ce que NéoRIG ajoute quand le non-inscrit est créé sans SIREN (Libelles.resx:585) : le serveur et l'écran le disent.</summary>
+    // Les messages de NéoRIG après « Créer NI », au mot près (Libelles.resx:581-592, ActionsNonInscritRapprochement.MessageDeCreation
+    // :182-187) : le serveur les rend (Serveur/Socle/EcransMain/CreationNonInscritCommandesWeb.cs), l'écran les dit
+    // (Pont/EcranCommandesWebPropositions.cs, MessageCreation). Sans numéro : il se lit dans la ligne du dossier retenu.
+
+    /// <summary>Rapprochement_NonInscritCree, sa première phrase : la seconde nomme « Sélectionner le NI », un bouton que la V3 n'a pas.</summary>
+    public const string MessageCree = "Non-inscrit créé.";
+
+    /// <summary>Rapprochement_NonInscritSelectionne : ce que NéoRIG dit quand le non-inscrit créé est retenu ; l'écran de la V3 le retient
+    /// seul après « Créer ».</summary>
+    public const string MessageCible = "Le non-inscrit créé est la cible du rattachement.";
+
+    /// <summary>Rapprochement_NonInscritRepris, sa première phrase : un non-inscrit portait déjà ce SIREN.</summary>
+    public const string MessageRepris = "Non-inscrit déjà connu pour ce SIREN : il est repris, rien n'a été créé.";
+
+    /// <summary>Rapprochement_NonInscritCreePmSupposee : ce que NéoRIG ajoute quand le non-inscrit est créé sans SIREN (Libelles.resx:585).</summary>
     public const string PersonneMoraleSupposeeAVerifier = "Sans SIREN, le non-inscrit est enregistré comme personne morale : vérifiez ce point.";
 
     /// <summary>Les Ids du résultat : [identifiant, numéro, « repris » ou « cree », « personne-morale-supposee » ou vide].</summary>

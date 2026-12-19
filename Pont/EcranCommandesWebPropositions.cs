@@ -232,20 +232,16 @@ public sealed partial class SessionCommandesWeb
         && RienNeCorrespond(c) && !Proches.Any(e => TraitementCommandes.VraisemblanceDe(c, e).Probable);
 
     /// <summary>
-    /// Ce que le pied dit A LA PLACE de la consigne quand Valider est ferme par la marche du dossier et que rien ne correspond : la SORTIE
-    /// (« Créer le non-inscrit… » d'abord, RIG V2 a defaut, ou rejeter), au lieu de « Retenez le débiteur… » qu'aucun dossier ne permet de
-    /// suivre ; sans adresse de l'entreprise, la creation ne s'offre pas et la phrase le dit. Pour l'ecran seul : Valider garde en bulle la
-    /// regle de l'escalier, celle que l'automate note (tests/CommandesWebCheck, BaseAutomate.cs, E). Nulle sinon.
+    /// Ce que le pied dit A LA PLACE de la consigne quand Valider est ferme par la marche du dossier et que rien ne correspond : la SORTIE, en
+    /// une phrase courte (creer le non-inscrit, ou rejeter : l'encart « Que faire ? » dit comment), au lieu de « Retenez le débiteur… »
+    /// qu'aucun dossier ne permet de suivre ; sans adresse de l'entreprise, la creation ne s'offre pas ici : « dans RIG V2 ». Pour l'ecran
+    /// seul : Valider garde en bulle la regle de l'escalier, celle que l'automate note (tests/CommandesWebCheck, BaseAutomate.cs, E). Nulle sinon.
     /// </summary>
     private string? SortieDe(CommandeRecue c, string? blocage, Marche dossier, bool debiteur)
     {
         if (blocage is null || blocage != dossier.Manque || !SansDossierConnu(c)) return null;
         var qui = debiteur ? "Ce débiteur" : "Ce dossier";
-        return MotifCreation(c) is null
-            ? $"{qui} n'est pas connu du greffe : « Créer le non-inscrit… » le crée et le retient (refusé, créez-le dans RIG V2 puis « Je l'ai "
-              + "créé : chercher à nouveau »), ou rejetez la commande."
-            : $"{qui} n'est pas connu du greffe et la commande ne porte pas d'adresse d'entreprise : créez le non-inscrit dans RIG V2 puis "
-              + "« Je l'ai créé : chercher à nouveau », ou rejetez la commande.";
+        return $"{qui} n'est pas connu du greffe : créez le non-inscrit{(MotifCreation(c) is null ? "" : " dans RIG V2")}, ou rejetez la commande.";
     }
 
     /// <summary>
@@ -327,7 +323,7 @@ public sealed partial class SessionCommandesWeb
         if (siren.Length > 0 && TraitementCommandes.Entites.Concat(CreesEnMemoire)
                 .FirstOrDefault(e => e.NonInscrit && TraitementCommandes.Chiffres(e.Siren) == siren) is { } existant)
         {
-            RetenirCree(c, existant, new NonInscritCree(0, existant.Gestion, Repris: true, PersonneMoraleSupposee: false));
+            RetenirCree(existant, new NonInscritCree(0, existant.Gestion, Repris: true, PersonneMoraleSupposee: false));
             return;
         }
         var rang = CreesEnMemoire.Count + 1;
@@ -335,26 +331,27 @@ public sealed partial class SessionCommandesWeb
         var cree = new EntiteRapprochee($"NI-cree-{rang}", numero, c.Denomination.Trim(), siren, "PM", NonInscrit: true, Radie: false,
                                         ProcedureCollective: false, [new LigneEntite(TraitementCommandes.NatureSiege, c.AdresseEntreprise!.EnUneLigne, 0)]);
         CreesEnMemoire.Add(cree);
-        RetenirCree(c, cree, new NonInscritCree(0, numero, Repris: false, PersonneMoraleSupposee: siren.Length == 0));
+        RetenirCree(cree, new NonInscritCree(0, numero, Repris: false, PersonneMoraleSupposee: siren.Length == 0));
     }
 
     /// <summary>Le non-inscrit cree ou repris est retenu, comme par « Retenir », et le message le dit.</summary>
-    private void RetenirCree(CommandeRecue c, EntiteRapprochee nonInscrit, NonInscritCree cree)
+    private void RetenirCree(EntiteRapprochee nonInscrit, NonInscritCree cree)
     {
         Retenir(nonInscrit);
         RefusCreation = null;
-        Message = (MessageCreation(cree, TraitementCommandes.Groupe(c.Famille) == FamilleCommande.EtatEndettement), "succes");
+        Message = (MessageCreation(cree), "succes");
     }
 
-    /// <summary>Ce que l'agent lit apres « Créer » : le numero du non-inscrit, cree ou repris, et qu'il est retenu ; sans SIREN, la phrase
-    /// de NéoRIG qui fait verifier la personne morale (MessageDeCreation, ActionsNonInscritRapprochement.cs).</summary>
-    internal static string MessageCreation(NonInscritCree cree, bool debiteur)
-    {
-        var retenu = $"il est retenu comme {(debiteur ? "débiteur" : "dossier concerné")}.";
-        return cree.Repris
-            ? $"Non-inscrit {cree.Numero} repris : il existait déjà pour ce SIREN, rien n'a été créé ; {retenu}"
-            : $"Non-inscrit {cree.Numero} créé : {retenu}" + (cree.PersonneMoraleSupposee ? " " + NonInscritCree.PersonneMoraleSupposeeAVerifier : "");
-    }
+    /// <summary>
+    /// Ce que l'agent lit apres « Créer » : les messages de NéoRIG au mot pres (MessageDeCreation, ActionsNonInscritRapprochement.cs:182-187),
+    /// ceux que le serveur rend (NonInscritCree, le contrat commun). Repris : sa premiere phrase. Cree : la sienne, puis celle que NéoRIG dit quand
+    /// « Sélectionner le NI » le retient (Rapprochement_NonInscritSelectionne) -- ici il est retenu seul ; sans SIREN, la personne morale a
+    /// verifier. Sans numero : il se lit dans la ligne du dossier retenu.
+    /// </summary>
+    internal static string MessageCreation(NonInscritCree cree)
+        => cree.Repris
+            ? NonInscritCree.MessageRepris
+            : $"{NonInscritCree.MessageCree} {NonInscritCree.MessageCible}" + (cree.PersonneMoraleSupposee ? " " + NonInscritCree.PersonneMoraleSupposeeAVerifier : "");
 
     /// <summary>Rien au SIREN ni au nom recus ; « ni non-inscrit » seulement quand la recherche qui les lit a repondu.</summary>
     private string Introuvable(CommandeRecue c)
