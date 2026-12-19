@@ -49,6 +49,18 @@ describe('Application : la racine de la page', () => {
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('sombre')
   })
 
+  it('pose la matiere des panneaux sur <html>, a cote du theme, et la change avec la vue (reglages de l\'accueil, onglet sorti)', () => {
+    // Le reglage « Panneaux » de l'accueil vaut pour tous les ecrans (plan-206476cf) : wwwroot/rig-panneaux.css lit data-rig-panneaux
+    // sur <html>. La vue de l'application le porte (VueApplication.Panneaux), dans la fenetre principale comme dans un onglet sorti.
+    const { rerender } = rendre(vueApplication({ theme: 'abysses', panneaux: 'clair' }))
+    expect(document.documentElement.getAttribute('data-rig-panneaux')).toBe('clair')
+    expect(document.documentElement.getAttribute('data-rig-theme')).toBe('abysses')
+    for (const panneaux of ['verre', 'sombre', 'theme'] as const) {
+      rerender(<Application vue={vueApplication({ theme: 'abysses', panneaux, barre: false })} geste={vi.fn()} plan={vi.fn(() => Promise.resolve(null))} />)
+      expect(document.documentElement.getAttribute('data-rig-panneaux')).toBe(panneaux)
+    }
+  })
+
   it('la barre de Jarvitel, la barre (ses onglets DEDANS, « comme Brave »), puis l\'accueil, l\'ecran et l\'affaire', () => {
     const vue = vueApplication({
       barre: true, accueil: vuePlan(),

@@ -6,6 +6,8 @@ import { DureeBascule, DureeRoulement, EcranCommandesWeb, SuiviAutomate, type Cr
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 import type { LigneEdition } from '../plan/types'
+import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
+import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -117,7 +119,7 @@ describe('EcranCommandesWeb', () => {
     // L'ordre de la maquette 6 (conv-2786) : pilule, bandeau des pastilles et de l'automate, tableau et detail, puis les familles en
     // bas. L'en-tete date + compte a ete retire (conv-2010) : il prenait de la place, les pastilles donnent ces chiffres.
     expect([...container.querySelector('.rig-tcw')!.children].map((e) => e.className.trim()))
-      .toEqual(['rig-lm-tete', 'rig-tcw__bandeau', 'rig-tcw__scene', 'rig-tcw__etiquettes'])
+      .toEqual(['rig-lm-tete rig-panneau', 'rig-tcw__bandeau rig-panneau', 'rig-tcw__scene', 'rig-tcw__etiquettes rig-panneau'])
     expect([...container.querySelector('.rig-tcw__bandeau')!.children].map((e) => e.className))
       .toEqual(['rig-tcw__tuiles', 'rig-tcw__espace', 'rig-tcw__automate'])
     // « Ctrl K » au bout de la pilule, comme la maquette ; la barre pose deja le curseur a ce raccourci.
@@ -191,8 +193,9 @@ describe('EcranCommandesWeb', () => {
 
   it('la provenance (demonstration, panne de la base) se pose sur le verre du bandeau, jamais a nu sur la peinture du theme', async () => {
     // Maquette 6 : la peinture du theme est derriere l'ecran. La ligne de provenance (provenance.tsx) est hors de la liste : sans son
-    // propre verre, elle tombait sur la peinture et ne se lisait plus (capture de la demonstration, 18/12/2026). Les regles qui la
-    // visent sont lues dans rig-accueil.css et jouees sur le vrai DOM.
+    // propre verre, elle tombait sur la peinture et ne se lisait plus (capture de la demonstration, 18/12/2026). Elle est un PANNEAU
+    // (portee .rig-panneau, rig-panneaux.css, qui la peint) ; les regles de l'ecran qui la visent, lues dans rig-accueil.css et jouees
+    // sur le vrai DOM, ne repeignent pas son fond.
     const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
     const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-eg-note[^{}\n]*)\{([^{}]*)\}/g)]
       .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
@@ -202,13 +205,60 @@ describe('EcranCommandesWeb', () => {
       await screen.findByText('TRANSNORD SA')
       const note = container.querySelector('.rig-tcw > .rig-eg-note')
       expect(note?.textContent).toContain(texte)
-      const verre = regles.filter((r) => note!.matches(r.selecteur)).map((r) => r.declarations).join(';')
-      expect(verre, mode).toMatch(/(?:^|[;\s])background:\s*var\(--tcw-verre\);/)
-      expect(verre, mode).toMatch(/(?:^|[;\s])backdrop-filter:\s*blur\(/)
+      expect(note!.classList.contains('rig-panneau'), mode).toBe(true)
+      const propres = regles.filter((r) => note!.matches(r.selecteur)).map((r) => r.declarations).join(';')
+      expect(propres, mode).not.toMatch(/(?:^|[;\s])(background|backdrop-filter):/)
       unmount()
       cleanup()
       retirerFauxPont()
     }
+  })
+
+  it('chaque panneau porte la portee .rig-panneau ; « Selon le theme », sa matiere est le verre d\'avant, a l\'identique', async () => {
+    // Le reglage « Panneaux » de l'accueil vaut pour Commandes web (plan-206476cf, 19/12/2026) : la recherche, le bandeau, la liste,
+    // la commande ouverte et les familles sont peints par la portee partagee (wwwroot/rig-panneaux.css), plus par un verre propre a
+    // l'ecran. En « Selon le theme », la matiere composee doit rester celle de la maquette 6 : la surface du theme a 70 %, le flou de
+    // 12 px, le filet, l'ombre et le halo d'avant (texte de --tcw-verre, --tcw-verre-filet et --tcw-verre-ombre au commit c89ecb37).
+    session({ ...vueDeBase(), panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByRole('button', { name: 'Fermer' })
+    for (const selecteur of ['.rig-tcw > .rig-lm-tete', '.rig-tcw__bandeau', '.rig-tcw__liste', '.rig-tcw__panneau', '.rig-tcw__etiquettes']) {
+      expect(container.querySelector(selecteur)?.classList.contains('rig-panneau'), selecteur).toBe(true)
+    }
+    const lire = (f: string) => readFileSync(join(import.meta.dirname, '../../../wwwroot', f), 'utf8').replace(/\r\n/g, '\n')
+    const panneaux = lire('rig-panneaux.css'), accueil = lire('rig-accueil.css')
+    const valeur = (bloc: string, nom: string) => new RegExp(`${nom}:\\s*([^;]+);`).exec(bloc)?.[1]?.trim()
+    const racine = /\n:root \{([^}]*)\}/.exec(panneaux)![1]!, portee = /\n\.rig-panneau \{([^}]*)\}/.exec(panneaux)![1]!
+    // Les var() de la portee remplacees par leur valeur « Selon le theme » (:root), jusqu'au bout.
+    const deplier = (texte: string): string => texte.replace(/var\((--rig-panneau-[a-z]+)\)/g, (_, nom: string) => deplier(valeur(portee, nom) ?? valeur(racine, nom)!))
+    expect(deplier(valeur(portee, 'background')!)).toBe('color-mix(in srgb, var(--rig-surface) 70%, transparent)')
+    expect(deplier(valeur(portee, 'backdrop-filter')!)).toBe('blur(12px) saturate(1.35)')
+    const ombre = valeur(/\n\.rig-tcw \.rig-panneau \{([^}]*)\}/.exec(accueil)![1]!, 'box-shadow')!
+    expect(deplier(ombre)).toBe('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), '
+      + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--tcw-halo)')
+    // Plus aucun verre propre a l'ecran : une seule source pour la matiere des panneaux.
+    expect(accueil).not.toMatch(/--tcw-verre/)
+  })
+
+  it('en panneaux clairs et sombres, les dates, les alertes et les marques ecrites dans une teinte se lisent sur le panneau (4,5:1)', async () => {
+    // Les textes « encres » de l'ecran melangent une teinte au texte : color-mix(in srgb, var(--x) N%, var(--rig-texte)) dans
+    // rig-accueil.css (CharteCheck les mesure deja sur chaque theme, en « Selon le theme »). Dans un panneau clair ou sombre, la teinte
+    // et le texte sont ceux que le panneau re-declare (jetonsDuPanneau) : chaque melange y est mesure, theme par theme.
+    const accueil = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...accueil.matchAll(/[^{}]*rig-tcw[^{}]*\{([^{}]*)\}/g)].map((m) => m[1]!).join('\n')
+    const alias = Object.fromEntries([...regles.matchAll(/(--tcw-[a-z]+):\s*var\(--rig-([a-z0-9-]+)\);/g)].map((m) => [m[1]!, m[2]!]))
+    const encres = [...new Set([...regles.matchAll(/color-mix\(in srgb, var\((--(?:rig|tcw)-[a-z0-9-]+)\) (\d+)%, var\(--rig-texte\)\)/g)]
+      .filter((m) => m[1] !== '--tcw-teinte').map((m) => `${m[1]}|${m[2]}`))].map((e) => e.split('|') as [string, string])
+    expect(encres.map(([j]) => j)).toEqual(expect.arrayContaining(['--tcw-r', '--tcw-o', '--rig-palier-vide']))
+    const illisibles = Object.keys(PALETTES).flatMap((theme) => PLEINES.flatMap((matiere) => {
+      const j = jetonsDuPanneau(PALETTES[theme]!, matiere)
+      return encres.map(([jeton, part]) => {
+        const nom = jeton.startsWith('--tcw-') ? alias[jeton]! : jeton.slice('--rig-'.length)
+        const encre = meler(j.texte!, j[nom]!, Number(part) / 100), ratio = contraste(encre, j.surface!)
+        return ratio < 4.5 ? `${theme} ${matiere} ${jeton} ${part} % : ${ratio.toFixed(2)}` : ''
+      }).filter(Boolean)
+    }))
+    expect(illisibles).toEqual([])
   })
 
   it('les colonnes suivent la tuile : « Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
@@ -625,7 +675,7 @@ describe('EcranCommandesWeb', () => {
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('SCI DU PARC', { selector: '.rig-tcw__cmd-nom' })
     const scene = container.querySelector('.rig-tcw__scene') as HTMLElement
-    expect([...scene.children].map((e) => e.className)).toEqual(['rig-tcw__liste', 'rig-tcw__poignee', 'rig-tcw__panneau'])
+    expect([...scene.children].map((e) => e.className)).toEqual(['rig-tcw__liste rig-panneau', 'rig-tcw__poignee', 'rig-tcw__panneau rig-panneau'])
     // jsdom ne mesure rien : la scene fait 1200 px, la liste 300, la poignee 8.
     const mesure = (el: Element, width: number) => { el.getBoundingClientRect = () => ({ width }) as DOMRect }
     mesure(scene, 1200)
@@ -781,7 +831,7 @@ describe('EcranCommandesWeb', () => {
     expect(defile.map((r) => r.selecteur), 'la scene est ce qui defile').toHaveLength(1)
     expect(defile[0]!.declarations).not.toMatch(/flex:\s*none/)
     // Les familles, soeur de la scene sous elle : hors de ce qui defile, elles restent en bas comme le dock de l'accueil.
-    expect(scene.nextElementSibling?.className).toBe('rig-tcw__etiquettes')
+    expect(scene.nextElementSibling?.className).toBe('rig-tcw__etiquettes rig-panneau')
   })
 
   it('la ligne de la commande ouverte reste visible dans la liste quand « Suivant » avance', async () => {

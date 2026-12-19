@@ -159,7 +159,7 @@ function classeTeinte(famille: string): string {
 export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
-    <div className="rig-tcw__etiquettes">
+    <div className="rig-tcw__etiquettes rig-panneau">
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
                  vues={etiquettes.map((e) => ({
                    cle: e.famille, libelle: e.libelle, compte: e.nombre,

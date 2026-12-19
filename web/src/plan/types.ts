@@ -2,7 +2,7 @@
 // (records C#, proprietes en camelCase). Un type par record, memes noms de
 // champs : un champ renomme d'un cote casse le typecheck de l'autre a la relecture.
 
-import type { VuePlanAccueil } from '../accueil/types'
+import type { MatierePanneaux, VuePlanAccueil } from '../accueil/types'
 import type { LigneArbreVue, TriClasseur } from '../composants/ClasseurArbre'
 import type { VueKbis } from '../composants/ApercuKbis'
 import type { EntreeCatalogue } from '../composants/ChampSuggere'
@@ -12,6 +12,8 @@ export type GestePlan = (nom: string, valeur?: unknown) => void
 
 export interface VueApplication {
   theme: string
+  /** La matiere des panneaux choisie a cote du theme (AccueilEtat.Panneaux) : posee sur <html> par ThemeRig. */
+  panneaux: MatierePanneaux
   /** Le numero du dernier geste du plan de travail joue par le C# (voir Application.tsx). */
   geste: number
   /** Faux dans la fenetre d'un onglet sorti : ni barre, ni accueil. */
