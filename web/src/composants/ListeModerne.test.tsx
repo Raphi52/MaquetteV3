@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AuPied, BarreChoixMultiples, BarreSelection, BoutonOuvrir, CartesChiffrees, CelluleCase, CelluleChevron, CelluleDouble, CelluleIdentite, ChoixTri,
-  EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, MontantBarre,
+  EnteteCase, EnteteListe, HabitDesListes, LigneDetail, ListeModerne, MenuLigne, MontantBarre,
   Pastille, PiedListe, PointEtat, TeintesAvatar, VuesListe, actionsExportCopie, copierSelection, initiales, montant, normaliser, oublierVuesDeSession, rangAvatar,
   oublierRepliCriteres, teinteStatut, texteCsv, texteTsv, useSelectionListe, useVuesDeSession, type ActionLigne, type VuesDeSession,
 } from './ListeModerne'
@@ -603,6 +603,51 @@ describe('cellules du tableau', () => {
     fireEvent.click(bouton)
     fireEvent.mouseDown(document.body)
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  // Dans une liste en PANNEAU flou (ecrans generes, plan-72560f4a, lot 9), le panneau devient le repere des boites en position fixe
+  // (backdrop-filter) : placee aux coordonnees de la fenetre, la liste du menu tombait decalee de la place du panneau. jsdom n'a pas
+  // de mise en page : les cadres sont simules, le repere pose en (200, 50) -- la boite suit ses left/top, decalee d'autant.
+  it('MenuLigne : la liste se cale sous le bouton, bord droit sur le sien, en coordonnees de SON repere (un panneau flou)', () => {
+    const repere = { x: 200, y: 50 }
+    const avant = HTMLElement.prototype.getBoundingClientRect
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this.classList.contains('rig-lm-menu')) return { left: 860, right: 884, top: 300, bottom: 322, width: 24, height: 22, x: 860, y: 300 } as DOMRect
+      if (this.classList.contains('rig-lm-menu__liste')) {
+        const left = (parseFloat(this.style.left) || 0) + repere.x, top = (parseFloat(this.style.top) || 0) + repere.y
+        return { left, top, right: left + 190, bottom: top + 60, width: 190, height: 60, x: left, y: top } as DOMRect
+      }
+      return avant.call(this)
+    }
+    try {
+      dansUneLigne(<td><MenuLigne libelle="Actions de 004176" actions={[{ libelle: 'Ouvrir', agir: vi.fn() }]} /></td>)
+      fireEvent.click(screen.getByRole('button', { name: 'Actions de 004176' }))
+      const liste = screen.getByRole('menu')
+      // Sous le bouton (322 + 2) et son bord droit sur le sien (884 - 190), rapportes au repere.
+      expect([liste.style.left, liste.style.top, liste.style.right]).toEqual([`${884 - 190 - repere.x}px`, `${322 + 2 - repere.y}px`, ''])
+      cleanup()
+      // Jumeau : sans repere (la fenetre), les memes coordonnees que la fenetre.
+      repere.x = 0; repere.y = 0
+      dansUneLigne(<td><MenuLigne libelle="Actions de 004176" actions={[{ libelle: 'Ouvrir', agir: vi.fn() }]} /></td>)
+      fireEvent.click(screen.getByRole('button', { name: 'Actions de 004176' }))
+      expect([screen.getByRole('menu').style.left, screen.getByRole('menu').style.top]).toEqual(['694px', '324px'])
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = avant
+    }
+  })
+
+  it('HabitDesListes : la classe va aux listes posees a la racine de l\'ecran, jamais a une liste dans une liste ; sans elle, rien', () => {
+    const { container } = render(
+      <HabitDesListes.Provider value="rig-panneau">
+        <ListeModerne etiquette="Dehors"><ListeModerne etiquette="Dedans"><p>ligne</p></ListeModerne></ListeModerne>
+        <ListeModerne etiquette="Voisine" />
+      </HabitDesListes.Provider>)
+    const classes = Object.fromEntries([...container.querySelectorAll('section.rig-lm')].map((s) => [s.getAttribute('aria-label'), s.classList.contains('rig-panneau')]))
+    expect(classes).toEqual({ Dehors: true, Dedans: false, Voisine: true })
+    cleanup()
+    // Jumeau : les autres ecrans (aucun habit donne) gardent leur liste d'avant.
+    render(<ListeModerne etiquette="Seule" />)
+    expect(screen.getByRole('region', { name: 'Seule' }).className).toBe('rig-resultats-proc rig-lm')
   })
 
   it('PiedListe : les totaux, l\'aide, puis d\'ou viennent les lignes', () => {

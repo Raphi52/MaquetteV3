@@ -20,7 +20,12 @@
 // fix-ok: cause mesuree le 04/12/2026 (serveur du lot 19 sur la copie de dev) -- l'ouverture par RECHERCHE rendait 500 apres 120 s, la fiche
 // « D-100 » se lit en 0,09 s : l'ouverture porte la fiche, plus de recherche ni de drapeau « consommee » a tenir ici.
 // LE REPLI DE « À LIRE » (formes/commun.tsx, RepliLireEcran) vaut pour l'ecran, onglet par onglet : pose ici, il ne touche pas les autres.
+// L'HABIT DES REFERENCES (plan-72560f4a, lot 9, 19/12/2026 ; regle « Habit des ecrans » de web/README.md) : la peinture du theme derriere
+// chaque forme (.rig-eg::before, rig-accueil.css, celle de Commandes web) et chaque zone en PANNEAU -- les listes par HabitDesListes, ici,
+// les panneaux de criteres par leur classe (formes/commun.tsx, FormeFile, FormeAudience, FormeEtat). Sous la racine d'une forme il n'y a
+// que ces deux zones : rien d'autre ne tombe sur la peinture.
 
+import { HabitDesListes } from '../composants/ListeModerne'
 import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
 import { OuvertureEcran, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
@@ -46,7 +51,9 @@ export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: Propri
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
       <OuvertureEcran.Provider value={ouverture}>
-        <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+        <HabitDesListes.Provider value="rig-panneau">
+          <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+        </HabitDesListes.Provider>
       </OuvertureEcran.Provider>
     </OuvrirEcran.Provider>
   )

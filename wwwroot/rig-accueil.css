@@ -3737,13 +3737,14 @@
    un fond calcule). Elle reste FIXE, contrairement a la maquette ou elle derivait : sous le verre, chaque image de la derive refaisait
    le flou de tous les panneaux (captures du bureau cache incompletes, une sur deux), et le mouvement de l'ecran est deja le bord irise
    du panneau -- une idee de mouvement a la fois (decision « listes futuristes » du 17/12/2026).
-   La MEME derriere le dossier ouvert (.rig-vged, 19/12/2026, plan-206476cf) : elle se voit dans les ecarts entre ses panneaux. */
-.rig-tcw::before, .rig-vged::before {
+   La MEME derriere le dossier ouvert (.rig-vged, 19/12/2026, plan-206476cf) : elle se voit dans les ecarts entre ses panneaux ; et
+   derriere chaque forme des ecrans generes (.rig-eg, plan-72560f4a, lot 9 : rig-ecrans-generes.css, « L'habit des references »). */
+.rig-tcw::before, .rig-vged::before, .rig-eg::before {
   content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
   background: var(--rig-peinture) 50% 50% / cover no-repeat;
 }
 /* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
-.rig-tcw::after, .rig-vged::after {
+.rig-tcw::after, .rig-vged::after, .rig-eg::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(118deg, color-mix(in srgb, var(--rig-surface) 22%, transparent), transparent 38%),

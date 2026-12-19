@@ -153,7 +153,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
 
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Audience" ref={rouges.racine}>
-      <aside className="rig-criteres" aria-label={`Audience — ${d.titre}`}>
+      <aside className="rig-criteres rig-panneau" aria-label={`Audience — ${d.titre}`}>
         <div className="rig-kicker">Audience</div>
         {d.parametres.map((p) => (
           <ChampSaisie key={p.libelle} champ={p} valeur={audience[p.libelle] ?? ''} erreur={rouges.erreurs[p.libelle]}
