@@ -317,14 +317,17 @@ Exiger(replayV2 > 100 && replayDiff == 0 && ecritureReplay?.Number == AnciensNum
 // ====================================================================================================
 // B. REC-010 -- l'historique des affaires des deux logiciels
 // ====================================================================================================
-// Une entreprise de l'extrait qui a des affaires dans la V2, et une affaire nouvelle de la V3 sur son dossier.
-var (siren, dossierSiren) = (await Lire(v3.Connexion, """
+// Une entreprise de l'extrait qui a des affaires dans la V2, et une affaire nouvelle de la V3 sur son dossier. Les affaires comptees sont celles
+// que le banc a tirees (idsAffaires, chacune avec son client) : depuis le lot 5 du plan-72560f4a, la fermeture de l'extrait sur les liens de plus de
+// 400 tables amene d'autres affaires, sans client, qui faisaient choisir un autre dossier (CA05 : « Id = » vide).
+var (siren, dossierSiren) = (await Lire(v3.Connexion, $"""
     SELECT TOP (1) e.Siren, s.Id FROM rec.Entreprise AS e JOIN rec.DossierRcs AS s ON s.IdEntreprise = e.Id
-    JOIN v2.DEMANDE AS d ON d.DMND_ID_DSRCS = s.Id
+    JOIN v2.DEMANDE AS d ON d.DMND_ID_DSRCS = s.Id AND d.DMND_ID_AFFRE IN ({idsAffaires})
     WHERE e.Siren IS NOT NULL AND e.Siren IN (SELECT Siren FROM rec.Entreprise GROUP BY Siren HAVING COUNT(*) = 1)
     GROUP BY e.Siren, s.Id ORDER BY COUNT(DISTINCT d.DMND_ID_AFFRE) DESC, s.Id
     """)).Rows.Cast<DataRow>().Select(r => (Convert.ToString(r[0], CultureInfo.InvariantCulture)!, Convert.ToInt64(r[1]))).First();
-var modeleAffaire = (await Texte(v3.Connexion, $"SELECT TOP (1) CONVERT(varchar(20), d.DMND_ID_AFFRE) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = {dossierSiren} ORDER BY d.DMND_ID_AFFRE"))!;
+var modeleAffaire = (await Texte(v3.Connexion, $"SELECT TOP (1) CONVERT(varchar(20), d.DMND_ID_AFFRE) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = {dossierSiren} " +
+                                               $"AND d.DMND_ID_AFFRE IN ({idsAffaires}) ORDER BY d.DMND_ID_AFFRE"))!;
 var modeleDemande = (await Texte(v3.Connexion, $"SELECT TOP (1) CONVERT(varchar(20), DMND_ID_DMND) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = {dossierSiren} ORDER BY DMND_ID_DMND"))!;
 // Une demande de la V3 porte les identifiants de la V3 (type, agent : RegleRecopie.NumerosV2), lus par la correspondance de son modele.
 string TypeV3(string colonne) => $"(SELECT TOP (1) TRY_CONVERT(int, IdV3) FROM rec.Correspondance WHERE TableV2 = 'CATEGORIE' AND IdV2 = CONVERT(nvarchar(200), [{colonne}]))";
@@ -382,7 +385,10 @@ await using (var cn = new SqlConnection(v3.Connexion))
 }
 
 // CA03 : modifier une ancienne affaire, ou y ajouter une demande, depuis la V3 : refuse, rien n'est ecrit.
-var ancienneAffaire = (await Texte(v3.Connexion, $"SELECT TOP (1) CONVERT(varchar(20), DMND_ID_AFFRE) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = {dossierSiren} AND DMND_ID_AFFRE <> {affaireNeuve} ORDER BY 1"))!;
+// Une des affaires que le banc a tirees (idsAffaires : avec un client, que CA05 relit) : depuis le lot 5 du plan-72560f4a, la fermeture de l'extrait
+// sur les liens de plus de 400 tables amene aussi des affaires sans client, que « la premiere par numero » prenait (CA05 : « Id = » vide).
+var ancienneAffaire = (await Texte(v3.Connexion, $"SELECT TOP (1) CONVERT(varchar(20), DMND_ID_AFFRE) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = {dossierSiren} " +
+                                                 $"AND DMND_ID_AFFRE <> {affaireNeuve} AND DMND_ID_AFFRE IN ({idsAffaires}) ORDER BY 1"))!;
 var libelleAvant = await Texte(v3.Connexion, $"SELECT AFFRE_LIBELLE FROM v2.AFFAIRE WHERE AFFRE_ID_AFFRE = {ancienneAffaire}");
 var demandesAvant = await Nombre(v3.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE");
 var modifier = await Refus(v3.Connexion, $"UPDATE v2.AFFAIRE SET AFFRE_LIBELLE = 'MODIFIEE DANS LA V3' WHERE AFFRE_ID_AFFRE = {ancienneAffaire}");
@@ -586,10 +592,9 @@ await Executer(v2.Connexion, $"""
                (N'RESTITUER_NUMERO', N'CREATE PROCEDURE ...', 0, 1, SYSDATETIME());
     """);
 // La facturation de la V3 (CA04) : une facture signee dans les chaines de la V3 (SOC-018), et une ligne d'article utilise rattachee a une
-// affaire de la V3 -- la table ARTICLE_UTILISE n'est pas encore reprise par la V3 (story Facturation) : le banc la pose, reduite a sa cle et
-// a son lien vers l'affaire (ARTUT_ID_AFFRE, sys.foreign_keys de RIG_DEV lu le 2026-11-21), des deux cotes.
-await Executer(v2.Connexion, "CREATE TABLE dbo.ARTICLE_UTILISE (ARTUT_ID_ARTUT int IDENTITY PRIMARY KEY, ARTUT_ID_AFFRE int NULL CONSTRAINT FK_ARTICLE_UTILISE_AFFAIRE REFERENCES dbo.AFFAIRE (AFFRE_ID_AFFRE));");
-await Executer(v3.Connexion, "CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int IDENTITY PRIMARY KEY, ARTUT_ID_AFFRE int NULL);");
+// affaire de la V3. ARTICLE_UTILISE a depuis le lot 5 du plan-72560f4a sa regle de transfert definitive (ReglesLuesParLaV3.cs) : elle est dans
+// l'extrait (dbo) et transferee (v2), entiere ; le banc n'a plus a la poser. Ses lignes de la V2, comptees ici, ne doivent pas bouger au retour.
+var articlesV2Avant = await Nombre(v2.Connexion, "SELECT COUNT(*) FROM dbo.ARTICLE_UTILISE");
 var chaines = new ServiceChaines(new CoffreMemoireBanc());
 await using (var cn = new SqlConnection(v3.Connexion))
 {
@@ -623,7 +628,10 @@ for (var i = 0; i < 120; i++)
 var filleAvant = await DemandeV3(modeles[0].Item2, mois[0].Affaire, "Q", null);
 var mereApres = await DemandeV3(modeles[0].Item2, mois[0].Affaire, "Q", null);
 await Executer(v3.Connexion, $"UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = {mereApres} WHERE DMND_ID_DMND = {filleAvant}");
-await Executer(v3.Connexion, $"INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_AFFRE) VALUES ({mois[1].Affaire});");
+// Une ligne complete de la table transferee (lot 5), copie d'une ligne de l'extrait, rattachee a l'affaire de la V3.
+var modeleArticle = (await Texte(v3.Connexion, "SELECT TOP (1) CONVERT(varchar(20), ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE ORDER BY ARTUT_ID_ARTUT"))!;
+await Dupliquer(v3.Connexion, "v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", modeleArticle,
+                new() { ["ARTUT_ID_AFFRE"] = Convert.ToString(mois[1].Affaire, CultureInfo.InvariantCulture)! });
 
 // REC-007 CA07, pendant la beta (jumeau du controle d'apres le retour) : le controle de nuit d'un greffe qui cree ses affaires dans la V3 n'alerte
 // pas pour elles. Une affaire ou une demande de la V3 n'a pas de correspondance (REC-010 T02) et ses liens portent des identifiants de la V3
@@ -808,7 +816,7 @@ var renvoi = await Lire(v2.Connexion, "SELECT IdAffaireV2, TableV3, IdV3, BaseV3
 Exiger(changees.Count == 0 && chainesV3Apres.All(kv => kv.Key == "soc.EvenementTechnique" || chainesV3Avant[kv.Key] == kv.Value) && integre
        && await Nombre(v3.Connexion, "SELECT COUNT(*) FROM soc.FactureSignee WHERE Numero = 'FACV3-2026-000001'") == 1
        && renvoi.Rows.Count == 1 && Convert.ToString(renvoi.Rows[0][0], CultureInfo.InvariantCulture) == await V2De("v2.AFFAIRE", mois[1].Affaire) && (string)renvoi.Rows[0][1] == "v2.ARTICLE_UTILISE"
-       && await Nombre(v2.Connexion, "SELECT COUNT(*) FROM dbo.ARTICLE_UTILISE") == 0,
+       && await Nombre(v2.Connexion, "SELECT COUNT(*) FROM dbo.ARTICLE_UTILISE") == articlesV2Avant,
     $"REC-007 CA04 (T08) : aucune table de la V2 n'a change hors affaires, demandes et renvois ({tablesV2.Count} comparees{(changees.Count > 0 ? ", CHANGEES : " + string.Join(", ", changees) : "")}) -- " +
     $"rien n'entre dans ses chaines signees ; la facture FACV3-2026-000001 de la V3 reste lisible, chaines de la V3 integres ({integre}) ; l'article utilise de la V3 reste dans la V3, " +
     $"la V2 a son renvoi (affaire {(renvoi.Rows.Count > 0 ? renvoi.Rows[0][0] : "?")} -> {(renvoi.Rows.Count > 0 ? renvoi.Rows[0][1] : "?")} {(renvoi.Rows.Count > 0 ? renvoi.Rows[0][2] : "")})");

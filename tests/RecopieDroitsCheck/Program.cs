@@ -90,16 +90,16 @@ catch (SqlException e)
 }
 
 // Les tables des droits (SOC-002) et des types de demande (CATEGORIE, que l'ancien systeme lit) : les deux reprises du serveur
-// qui les portent, et elles seules. UTILISATEUR_ROLE (les roles de l'ancien systeme) n'a pas encore de regle de transfert :
-// le banc lui en donne une telle quelle -- la recopie ecrit dans la table de la V2, pas dans sa copie.
+// qui les portent, et elles seules. UTILISATEUR_ROLE (les roles de l'ancien systeme) a depuis le lot 5 du plan-72560f4a sa regle de
+// transfert definitive, telle quelle (ReglesLuesParLaV3.cs : DroitsRecopies.cs la lit) -- la recopie ecrit dans la table de la V2, pas dans sa copie.
 var serveur = ReglesTransfert.Decouvrir();
 var tablesDroits = new[] { "UTILISATEUR", "SERVICE", "HABILIT_ROLE_USER", "PROCESSUS_ET_FONCTIONALITE", "HABILIT_ROLE_USER_PROCESSUS",
                            "HABILIT_UTILISATEUR_ROLE_USER", "UTILISATEUR_ROLE", "UTILISATEUR_A_POUR_ROLE", "COMPOSER_HABILITATION",
                            "EXPRESSO_MENU", "EXPRESSO_DROITS", "CATEGORIE" };
 var reprises = serveur.Reprises.Where(r => r.Regles.Any() && r.Regles.All(t => tablesDroits.Contains(t.Table, StringComparer.OrdinalIgnoreCase))).ToList();
-var regles = serveur.Regles.Where(r => tablesDroits.Contains(r.Table, StringComparer.OrdinalIgnoreCase))
-    .Append(RegleTable.TelleQuelle("UTILISATEUR_ROLE", "SOC-002", "UTROL_LIBELLE", "UTROL_CODE_DIRECTION", "UTROL_ID_UTROL")).ToList();
-Exiger(reprises.Select(r => r.Story).Order(StringComparer.Ordinal).SequenceEqual(["REC-019", "SOC-002"]) && regles.Count == tablesDroits.Length,
+var regles = serveur.Regles.Where(r => tablesDroits.Contains(r.Table, StringComparer.OrdinalIgnoreCase)).ToList();
+Exiger(reprises.Select(r => r.Story).Order(StringComparer.Ordinal).SequenceEqual(["REC-019", "SOC-002"]) && regles.Count == tablesDroits.Length
+       && regles.Single(r => r.Table == "UTILISATEUR_ROLE") is { Sorte: SorteRegle.TelleQuelle, Cible: null },
     $"le banc transfere les tables des droits par les reprises du serveur ({string.Join(", ", reprises.Select(r => $"{r.Story} « {r.Nom} »"))}) : {regles.Count} regles");
 
 await using var v2 = await BaseJetable.CreerAsync("RecopieDroitsV2");

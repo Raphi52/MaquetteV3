@@ -62,7 +62,8 @@ public sealed record OptionsTransfert(string ConnexionV2, string ConnexionV3)
 ///     colonnes absentes ou en plus sont imprimees ; une table attendue absente, une table sans regle, une table
 ///     « telle quelle » sans cle primaire ou d'un type non porte : REFUS, avant toute ecriture de donnees. En
 ///     repetition seulement (REC-008), une table sans regle recoit une regle PROVISOIRE, marquee et comptee.
-///  4. Les reprises de la phase 1 placees avant les tables (reglages, comptes et droits) : appelees, pas refaites.
+///  4. Les tables mortes (regle « non reprise ») : une ligne au rapport, rien d'ecrit. Les reprises de la phase 1 placees
+///     avant les tables (reglages, comptes et droits) : appelees, pas refaites.
 ///  5. Chaque table « telle quelle », dans l'ordre deduit des cles etrangeres (CopieTelleQuelle : une transaction par
 ///     lot et son point de reprise, puis la transaction de fin de table et son controle).
 ///  6. Les reprises placees apres les tables (compteurs : num.Reprendre lit la V2 vivante, au dernier moment).
@@ -189,6 +190,7 @@ public static class MoteurTransfert
                     if (!r.Facultative) refus.Add($"table attendue absente : {r.Table}");
                     continue;
                 }
+                if (r.Sorte == SorteRegle.NonReprise) continue;   // ni copiee ni lue : ses colonnes ne comptent pas
                 foreach (var c in r.Colonnes.Where(c => !t.Colonnes.Any(x => string.Equals(x.Nom, c, StringComparison.OrdinalIgnoreCase))))
                     schema.Add($"colonne attendue absente : {r.Table}.{c}");
                 foreach (var c in t.Colonnes.Where(x => !r.Colonnes.Contains(x.Nom, StringComparer.OrdinalIgnoreCase)))
@@ -244,6 +246,18 @@ public static class MoteurTransfert
             if (reprise)
                 await journal.EcrireAsync("reprise", $"{nomsFinis.Count} table(s) deja finie(s), non refaite(s) : {string.Join(", ", nomsFinis.Order(StringComparer.Ordinal))}" +
                                                      (entamees.Count > 0 ? $" ; entamee(s), reprise(s) au lot suivant : {string.Join(", ", entamees.Order(StringComparer.Ordinal))}" : ""), ct);
+
+            // Les tables MORTES (regle « non reprise ») : rien n'est ecrit ; leur ligne de rapport dit ce qui reste dans la V2, et pourquoi.
+            foreach (var r in regles.Where(r => r.Sorte == SorteRegle.NonReprise && catalogue.Tables.ContainsKey(r.Table) && !nomsFinis.Contains(r.Table))
+                                    .OrderBy(r => r.Table, StringComparer.Ordinal))
+            {
+                var t = catalogue.Tables[r.Table];
+                var l = new LigneRapport(t.Nom, 0, "non reprise", r.Story, null, t.Lignes, null, null, null, null, null, 0,
+                                         $"{t.Lignes} lignes laissees dans la V2 : {r.Preuve}");
+                await journal.TableAsync(l, DateTime.Now, ct);
+                lignes.Add(l);
+                await journal.EcrireAsync("table", $"{t.Nom} : NON REPRISE, {t.Lignes} lignes laissees dans la V2 ({r.Story})", ct);
+            }
 
             var contexte = new ContexteReprise(instantane.Connexion, o.ConnexionV3, baseV2, journal.Id);
             var reglesReprise = regles.Where(r => r.Sorte == SorteRegle.Reprise).ToList();
@@ -510,21 +524,44 @@ public static class MoteurTransfert
         var attend = tables.ToDictionary(t => t.Nom,
             t => new HashSet<string>(t.Cles.Select(k => k.TableVisee).Where(v => noms.ContainsKey(v) && !string.Equals(v, t.Nom, StringComparison.OrdinalIgnoreCase)),
                                      StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+        // Les cycles de cles d'abord (composantes fortement connexes, Tarjan) : seules les tables d'un MEME cycle s'ecrivent dans un ordre qui
+        // ne suit pas toutes leurs cles (par nom) ; une table qui vise un cycle sans en etre s'ecrit apres lui. Sans cycle : l'ordre d'avant,
+        // tour par tour, par nom.
+        // fix-ok: avec les 437 tables telles quelles du lot 5 (plan-72560f4a), l'ordre se bloque sur des cycles ; l'ancien choix « la premiere
+        // table par nom parmi TOUTES celles qui restent » pouvait prendre une table qui depend d'un cycle sans en etre, et l'ecrire avant celles
+        // qu'elle vise (RecopieTransfertCheck T02 rouge le 19/12/2026 : ACTION_RCS -> DEPOT_RCS, BRANCHE_ACTIVITE -> ETABLISSEMENT...).
+        var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var bas = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var pile = new Stack<string>();
+        var composantes = new List<List<string>>();
+        void Visiter(string v)
+        {
+            index[v] = bas[v] = index.Count;
+            pile.Push(v);
+            foreach (var w in attend[v].Order(StringComparer.Ordinal))
+                if (!index.ContainsKey(w)) { Visiter(w); bas[v] = Math.Min(bas[v], bas[w]); }
+                else if (pile.Contains(w)) bas[v] = Math.Min(bas[v], index[w]);
+            if (bas[v] != index[v]) return;
+            var c = new List<string>();
+            string x;
+            do { x = pile.Pop(); c.Add(x); } while (!string.Equals(x, v, StringComparison.OrdinalIgnoreCase));
+            composantes.Add([.. c.Order(StringComparer.Ordinal)]);
+        }
+        foreach (var v in attend.Keys.Order(StringComparer.Ordinal))
+            if (!index.ContainsKey(v)) Visiter(v);
+        var de = composantes.SelectMany(c => c.Select(n => (n, c))).ToDictionary(x => x.n, x => x.c, StringComparer.OrdinalIgnoreCase);
+        var attendC = composantes.ToDictionary(c => c, c => c.SelectMany(n => attend[n]).Select(w => de[w]).Where(d => d != c).ToHashSet());
+
         var ordre = new List<TableV2>();
         var cycles = new List<string>();
-        while (attend.Count > 0)
+        while (attendC.Count > 0)
         {
-            var pretes = attend.Where(a => a.Value.Count == 0).Select(a => a.Key).OrderBy(n => n, StringComparer.Ordinal).ToList();
-            if (pretes.Count == 0)
+            foreach (var c in attendC.Where(a => a.Value.Count == 0).Select(a => a.Key).OrderBy(c => c[0], StringComparer.Ordinal).ToList())
             {
-                pretes = attend.Keys.OrderBy(n => n, StringComparer.Ordinal).Take(1).ToList();
-                cycles.AddRange(pretes);
-            }
-            foreach (var n in pretes)
-            {
-                ordre.Add(noms[n]);
-                attend.Remove(n);
-                foreach (var a in attend.Values) a.Remove(n);
+                if (c.Count > 1) cycles.AddRange(c);
+                ordre.AddRange(c.Select(n => noms[n]));
+                attendC.Remove(c);
+                foreach (var a in attendC.Values) a.Remove(c);
             }
         }
         return (ordre, cycles);

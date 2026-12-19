@@ -110,10 +110,13 @@ public static class ExtraitRigDev
             var ajoutees = 0;
             foreach (var k in simples.Where(k => extraits.ContainsKey(k.Parent)))
             {
+                // Une cle peut etre un code en texte (LOT.LOT_NOM_IMPRIMANTE -> IMPRIMANTE_EDITION : 77 colonnes varchar parmi les cles entre
+                // les tables lues par la V3, relevees dans RIG_DEV le 19/12/2026, lot 5 du plan-72560f4a) : sans guillemets, un code se lirait
+                // comme un nom de colonne. Chaque valeur est donc citee ; un nombre cite se compare a une colonne entiere sans perte.
                 var manquants = await LireAsync(v2,
-                    $"SELECT DISTINCT CONVERT(varchar(40), c.[{k.Colonne}]) FROM dbo.[{k.Enfant}] c WHERE c.[{k.Colonne}] IS NOT NULL " +
+                    $"SELECT DISTINCT CONVERT(nvarchar(450), c.[{k.Colonne}]) FROM dbo.[{k.Enfant}] c WHERE c.[{k.Colonne}] IS NOT NULL " +
                     $"AND NOT EXISTS (SELECT 1 FROM dbo.[{k.Parent}] p WHERE p.[{k.Visee}] = c.[{k.Colonne}])");
-                var ids = manquants.Rows.Cast<DataRow>().Select(r => (string)r[0]).ToList();
+                var ids = manquants.Rows.Cast<DataRow>().Select(r => "N'" + ((string)r[0]).Replace("'", "''") + "'").ToList();
                 foreach (var paquet in ids.Chunk(500))
                     ajoutees += await CopierAsync(rigDev, v2, k.Parent, $"SELECT * FROM dbo.[{k.Parent}] WHERE [{k.Visee}] IN ({string.Join(", ", paquet)})");
             }
@@ -161,6 +164,23 @@ public static class ExtraitRigDev
         foreach (var t in tables) lignes[t] = Convert.ToInt64((await LireAsync(v2, $"SELECT COUNT_BIG(*) FROM dbo.[{t}]")).Rows[0][0]);
         return new Bilan(lignes, simples.Count + multiples.Count, recrees, echoues);
     }
+
+    /// <summary>
+    /// Les colonnes d'une table de la base <paramref name="chaine"/>, a mettre a la place de « * » dans un EXCEPT qui compare ses lignes
+    /// a leur copie : text, ntext, image et xml ne se comparent pas (« not comparable », EXCEPT refuse la requete), elles sont comparees
+    /// converties en varchar(max), nvarchar(max) ou varbinary(max), sans perte. Depuis le lot 5 du plan-72560f4a, les tables lues par la V3
+    /// en ont (definitives, donc dans tout extrait complete par les regles du serveur). <paramref name="nommees"/> : chaque colonne convertie
+    /// garde son nom (« AS [col] »), qu'exige une sous-requete ; jamais dans les arguments d'une fonction (CHECKSUM).
+    /// </summary>
+    public static async Task<string> ColonnesComparablesAsync(string chaine, string table, bool nommees = true)
+        => string.Join(", ", (await LireAsync(chaine, $"SELECT name, TYPE_NAME(system_type_id) FROM sys.columns WHERE object_id = OBJECT_ID('dbo.[{table}]') ORDER BY column_id"))
+            .Rows.Cast<DataRow>().Select(r => (string)r[1] switch
+            {
+                "text" => $"CONVERT(varchar(max), [{r[0]}])",
+                "ntext" or "xml" => $"CONVERT(nvarchar(max), [{r[0]}])",
+                "image" => $"CONVERT(varbinary(max), [{r[0]}])",
+                _ => null,
+            } is { } convertie ? convertie + (nommees ? $" AS [{r[0]}]" : "") : $"[{r[0]}]"));
 
     /// <summary>Une lecture de RIG_DEV : la porte de la V2 la refuse si ce n'est pas un SELECT seul.</summary>
     private static async Task<DataTable> LireAsync(string chaine, string sql)
