@@ -299,24 +299,26 @@ const acte = (
   </svg>
 )
 
-/** La largeur réservée au dessin suit les proportions de son cadre SVG. */
-function surLaTranche(largeur: number, hauteur: number, motif: ReactElement, feuillet?: ReactElement) {
+/** Les bords haut et bas sont ceux du motif au repos, sans le blanc du cadre.
+ * La même marge de 10 % de chaque côté laisse notamment sortir la plume au survol. */
+function surLaTranche(largeur: number, haut: number, bas: number, motif: ReactElement, feuillet?: ReactElement) {
+  const marge = (bas - haut) * .1, hauteur = bas - haut + 2 * marge
   return {
     rapport: largeur / hauteur, feuillet,
-    dessin: <svg className="na-w__dessin na-w__tranche" viewBox={`0 0 ${largeur} ${hauteur}`} aria-hidden="true">{motif}</svg>,
+    dessin: <svg className="na-w__dessin na-w__tranche" viewBox={`0 ${haut - marge} ${largeur} ${hauteur}`} aria-hidden="true">{motif}</svg>,
   }
 }
 
 export const TRANCHES: Readonly<Record<string, ReturnType<typeof surLaTranche>>> = {
-  taches: surLaTranche(66, 116, planchette),
-  delais: surLaTranche(58, 176, horloge, calendrier),
-  audiences: surLaTranche(82, 160, balance),
-  ordonnances: surLaTranche(36, 176, <g transform="translate(-11 0)">{stylo}</g>, acte),
-  collegues: surLaTranche(60, 120, cadenas),
-  arrivees: surLaTranche(66, 120, courrier),
-  actualites: surLaTranche(64, 120, gazette),
-  note: surLaTranche(58, 152, encrier),
-  performance: surLaTranche(70, 120, compteur),
-  favoris: surLaTranche(58, 136, signet),
-  equipe: surLaTranche(64, 136, equipe),
+  taches: surLaTranche(66, 1, 108, planchette),
+  delais: surLaTranche(58, 4, 167, horloge, calendrier),
+  audiences: surLaTranche(82, 3, 154, balance),
+  ordonnances: surLaTranche(36, 6, 156, <g transform="translate(-11 0)">{stylo}</g>, acte),
+  collegues: surLaTranche(60, 9, 112, cadenas),
+  arrivees: surLaTranche(66, 6.4, 113, courrier),
+  actualites: surLaTranche(64, 6, 117, gazette),
+  note: surLaTranche(58, 6, 146, encrier),
+  performance: surLaTranche(70, 5, 114, compteur),
+  favoris: surLaTranche(58, 8, 129, signet),
+  equipe: surLaTranche(64, 5, 130, equipe),
 }

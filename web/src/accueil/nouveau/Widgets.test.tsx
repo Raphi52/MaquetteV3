@@ -118,6 +118,31 @@ describe('la grille de widgets', () => {
     }
   })
 
+  it('donne la même hauteur aux onze dessins, même quand les cartes ont des formats différents', () => {
+    const grille: Place[] = [
+      { id: 'favoris', x: 0, y: 0, l: 3, h: 2 },
+      { id: 'ordonnances', x: 3, y: 0, l: 3, h: 2 },
+      { id: 'note', x: 6, y: 0, l: 2, h: 2 },
+      { id: 'actualites', x: 8, y: 0, l: 2, h: 2 },
+      { id: 'performance', x: 10, y: 0, l: 2, h: 2 },
+      { id: 'audiences', x: 0, y: 2, l: 2, h: 4 },
+      { id: 'delais', x: 2, y: 2, l: 4, h: 4 },
+      { id: 'taches', x: 6, y: 2, l: 2, h: 2 },
+      { id: 'collegues', x: 8, y: 2, l: 2, h: 2 },
+      { id: 'arrivees', x: 10, y: 2, l: 2, h: 2 },
+      { id: 'equipe', x: 6, y: 4, l: 6, h: 2 },
+    ]
+    const { w, poses } = rendre(avec({ grille }))
+    expect(poses()).toEqual(Object.keys(WIDGETS).sort())
+    const hauteurs = grille.map(({ id }) => {
+      const carte = w(id), svg = carte.querySelector('.na-w__tranche')!
+      const [, , largeur, hauteur] = svg.getAttribute('viewBox')!.split(' ').map(Number)
+      return Number(carte.style.getPropertyValue('--na-gauche')) * hauteur! / largeur!
+    })
+    expect(Math.min(...hauteurs)).toBeGreaterThan(0)
+    expect(Math.max(...hauteurs)).toBeCloseTo(Math.min(...hauteurs))
+  })
+
   it('le dessin grandit avec la carte et laisse la place de lire les lignes', () => {
     const { w, redessiner } = rendre()
     for (const id of Object.keys(WIDGETS)) {

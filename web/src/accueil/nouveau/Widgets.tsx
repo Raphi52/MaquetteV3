@@ -166,12 +166,24 @@ export function Sonnerie({ note: { note, noter }, maintenant, style }: { note: G
 const POIGNEES: Poignee[] = ['n', 's', 'e', 'o', 'ne', 'no', 'so', 'se']
 const place = (p: Place) => ({ '--na-px': p.x, '--na-py': p.y, '--na-pl': p.l, '--na-ph': p.h }) as CSSProperties
 
+const MARGE = 1.05
+
+/** Place disponible sans faire disparaître les dossiers ou l'article d'actualité.
+ * La plus petite hauteur admissible servira à tous les dessins de la grille. */
+function mesurerCadre(ou: Place, caseL: number, caseH: number) {
+  const large = Math.round((ou.l * caseL - 1) * 10) / 10, haut = Math.round((ou.h * caseH - 1) * 10) / 10
+  const hautUtile = haut - 3.35, minimum = WIDGETS[ou.id]!.largeurLecture?.(hautUtile) ?? ETROIT
+  // Le dessin prend au plus un cinquième de l'espace partagé avec le texte, hors marge droite.
+  const disponible = large - MARGE
+  const largeurMax = Math.min(disponible / 5, disponible - (large - 2 * MARGE < minimum ? 0 : minimum))
+  return { ou, large, hautUtile, largeurMax, hauteurMax: Math.min(haut * .6, largeurMax / TRANCHES[ou.id]!.rapport) }
+}
+
 interface ProprietesCadre {
-  id: string
   ou: Place
-  /** Sa taille en unites de la page, bords compris. */
   large: number
-  haut: number
+  hautUtile: number
+  gauche: number
   vue: NouvelAccueilVue
   heure: number
   /** Ce qu'on lui fait : on le deplace, on tire son bord, on vient de le lacher (il rebondit sur sa case), ou rien. */
@@ -184,15 +196,9 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ id, ou, large, haut, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  // Réduire le dessin avant de perdre la liste des dossiers. En mode compteur,
-  // il peut reprendre toute sa place, jusqu'à un cinquième de la largeur.
-  const w = WIDGETS[id]!, tranche = TRANCHES[id]!, place9 = haut - 3.35
-  const marge = 1.05, sansDessin = large - 2 * marge, etroit = sansDessin < ETROIT
-  const minimum = w.largeurLecture?.(place9) ?? ETROIT
-  const disponible = large - marge - (sansDessin < minimum ? 0 : minimum)
-  const gauche = Math.min(large * .2, haut * 1.08 * tranche.rapport, disponible)
-  const utile = large - (gauche + marge), nombre = etroit ? null : w.nombre?.(vue) ?? null
+const Cadre = memo(function Cadre({ ou, large, hautUtile, gauche, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+  const { id } = ou, w = WIDGETS[id]!, tranche = TRANCHES[id]!, etroit = large - 2 * MARGE < ETROIT
+  const utile = large - MARGE - gauche, nombre = etroit ? null : w.nombre?.(vue) ?? null
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
   const nom = w.nom.length * .56 > utile - (nombre === null ? 2.4 : 4.6) - (w.exemple?.(vue) && !etroit ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
   return (
@@ -207,7 +213,7 @@ const Cadre = memo(function Cadre({ id, ou, large, haut, vue, heure, prise, agir
         {!etroit && w.exemple?.(vue) && <small title="Des données d'exemple, pas celles du greffe">exemple</small>}
         {!etroit && enTete}
       </header>
-      <div className="na-w__corps">{children ?? <w.Corps vue={vue} large={utile} haut={place9} heure={heure} agir={agir} />}</div>
+      <div className="na-w__corps">{children ?? <w.Corps vue={vue} large={utile} haut={hautUtile} heure={heure} agir={agir} />}</div>
       <button type="button" className="na-w__oter" title="Retirer ce widget" aria-label={`Retirer : ${w.nom}`} onClick={() => oter(id)}>✕</button>
       {POIGNEES.map((c) => <i key={c} className={`na-w__poignee na-w__poignee--${c}`} data-poignee={c} aria-hidden="true" />)}
     </section>
@@ -348,14 +354,18 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir
   const heure = maintenant.getHours() + maintenant.getMinutes() / 60
   // L'ordre de lecture, du haut a gauche au bas a droite : celui de la touche Tab.
   const lecture = [...places].sort((a, b) => a.y - b.y || a.x - b.x)
+  const cadres = lecture.map(({ id }) => mesurerCadre(prise?.id === id ? prise.flottante : vues.find((p) => p.id === id)!, caseL, caseH))
+  const hauteurDessin = Math.min(...cadres.map((c) => c.hauteurMax))
   return (
     <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '')} onPointerDown={appuyer}>
       {visee && <s className="na-grille__place" style={place(visee)} aria-hidden="true" />}
       <Rangement ordre={lecture.map((p) => p.id).join()} zone={zone} pose={pose}>
-      {lecture.map(({ id }) => {
-        const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
+      {cadres.map(({ ou, large, hautUtile, largeurMax }) => {
+        const { id } = ou, tenu = prise?.id === id
+        // Conserver la borne exacte au seuil de lecture, même après division puis multiplication.
+        const gauche = Math.min(largeurMax, hauteurDessin * TRANCHES[id]!.rapport)
         return (
-          <Cadre key={id} id={id} ou={ou} large={Math.round((ou.l * caseL - 1) * 10) / 10} haut={Math.round((ou.h * caseH - 1) * 10) / 10} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={large} hautUtile={hautUtile} gauche={gauche} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,
