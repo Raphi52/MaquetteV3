@@ -59,6 +59,7 @@ internal static partial class Programme
         Console.WriteLine($"Base V3 : {dev.Serveur} / {dev.BaseV3} (greffe {dev.Greffe}) ; documents V2 : RIG_DEV (SQL-DEV\\DEV), lecture seule.");
         if (SerieModelesHtml) return await SerieAsync(v3, v2, sortie);
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
+        if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
 
         await AvisAdmissionAsync(v3, v2, sortie);
         await BordereauLrarAsync(v3, v2, dev.Greffe, sortie);
@@ -66,6 +67,7 @@ internal static partial class Programme
         await ModelesHtmlAsync(v3, v2, sortie);
         await FacturesAsync(v3, v2, sortie);
         await DocumentsWordAsync(v3, v2, sortie);
+        await ModelesHtmlProcessusAsync(v3, v2, sortie);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0 ? $"VERT : {_controles} controles, 0 echec." : $"ROUGE : {Echecs.Count} echec(s) sur {_controles} controles.");
