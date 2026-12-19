@@ -131,8 +131,9 @@ async Task<List<string>> Differences(BaseJetable v3, IEnumerable<string> tables)
     var diff = new List<string>();
     foreach (var t in tables)
     {
-        var a = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT * FROM [{v2.Nom}].dbo.[{t}] EXCEPT SELECT * FROM v2.[{t}]) x");
-        var b = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT * FROM v2.[{t}] EXCEPT SELECT * FROM [{v2.Nom}].dbo.[{t}]) x");
+        var cols = await ExtraitRigDev.ColonnesComparablesAsync(v2.Connexion, t);   // text, ntext, image, xml : converties (EXCEPT les refuse)
+        var a = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT {cols} FROM [{v2.Nom}].dbo.[{t}] EXCEPT SELECT {cols} FROM v2.[{t}]) x");
+        var b = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT {cols} FROM v2.[{t}] EXCEPT SELECT {cols} FROM [{v2.Nom}].dbo.[{t}]) x");
         if (a + b > 0) diff.Add($"{t} : {a} lignes V2 sans leur pareille en V3, {b} lignes V3 sans leur pareille en V2");
     }
     return diff;

@@ -23,6 +23,9 @@ using RigV3.Transfert;
 //     changements donne exactement ce que la recopie continue (REC-003) devra rejouer.
 //  E. Un ecart pendant l'ecriture (une colonne convertie en silence dans la V3) : ARRET PROPRE.
 //  C. Schema different (CA01, T03) : table en plus sans regle, puis table attendue absente -> refus avant toute ecriture.
+//  Lot 5 du plan-72560f4a (19/12/2026) : les regles definitives des tables lues par la V3 (ReglesLuesParLaV3.cs) passent dans A comme
+//     toute table telle quelle ; les tables mortes (ReglesNonReprises.cs) ne sont pas copiees, leur ligne « non reprise » compte leurs
+//     lignes laissees dans la V2, aucun code de la V3 ne les nomme, et absentes d'une base elles ne la font pas refuser (C).
 // Il lui faut « docker compose up -d » et l'acces en lecture a RIG_DEV (autre serveur : RIGV3_RIG_DEV).
 // Doc : docs/reconstruction/recopie.md.
 
@@ -146,12 +149,12 @@ Info($"base V2 jetable {v2.Nom} : {extrait.Lignes.Values.Sum()} lignes dans {ext
      $"{extrait.Declencheurs} declencheurs recrees (desactives) en {chronoExtrait.Elapsed.TotalSeconds:0} s ; " +
      string.Join(", ", extrait.Lignes.Where(l => extraits.ContainsKey(l.Key)).Select(l => $"{l.Key} {l.Value}")));
 foreach (var d in extrait.DeclencheursNonRecrees) Info("declencheur non recree : " + d);
-Exiger(extrait.Lignes.Count == reglesServeur.Regles.Select(r => r.Table).Concat(entieres).Distinct(StringComparer.OrdinalIgnoreCase).Count()
-       // Les tables des anciennes reprises (REC-009, lot 11) sont vides sur RIG_DEV, qui n'est pas un greffe repris (lu le 2026-11-20).
-       && extrait.Lignes.All(l => l.Value > 0 || l.Key is "NUMERO_METIER_SAVE_CDU" or "MAIL_TEMPLATE" or "CLIENT_CONTACT" or "BATEAU"
-                                                   or "CORRESP_MIGRATION_RIG" or "CORRESP_ORACLE_RIG" or "CORRESP_GAGI_RIG" or "MIGRATION_REFERENCE"
-                                                   or "MIGRATION_TABLE" or "MIGRATION_CHAMP" or "MIGRATION_ID"),
-    $"base V2 jetable tiree de RIG_DEV : {extrait.Lignes.Count} tables, fermee sur ses {extrait.Cles} cles etrangeres (reposees avec verification)");
+// Une table de l'extrait n'est vide que si elle l'est dans RIG_DEV : les anciennes reprises (REC-009, lot 11 : RIG_DEV n'est pas un greffe
+// repris), et des tables lues par la V3 que RIG_DEV n'a jamais remplies (lot 5 du plan-72560f4a).
+var videsAToit = extrait.Lignes.Where(l => l.Value == 0 && !(catalogueRigDev.Tables.TryGetValue(l.Key, out var tv) && tv.Lignes == 0)).Select(l => l.Key).ToList();
+Exiger(extrait.Lignes.Count == reglesServeur.Regles.Select(r => r.Table).Concat(entieres).Distinct(StringComparer.OrdinalIgnoreCase).Count() && videsAToit.Count == 0,
+    $"base V2 jetable tiree de RIG_DEV : {extrait.Lignes.Count} tables, fermee sur ses {extrait.Cles} cles etrangeres (reposees avec verification) ; " +
+    $"vides seulement celles que RIG_DEV a vides ({extrait.Lignes.Count(l => l.Value == 0)}) {string.Join(", ", videsAToit)}");
 
 // La colonne en plus (CA01, jumeau accepte) et les deux liens casses herites (CA04), cle desactivee comme dans une base reprise.
 await Executer(v2.Connexion, "ALTER TABLE dbo.ARRIVEE ADD COLONNE_EN_PLUS_REC001 varchar(30) NULL;");
@@ -176,7 +179,11 @@ async Task<string> Empreinte()
     foreach (DataRow r in (await Lire(v2.Connexion, "SELECT name FROM sys.tables WHERE is_ms_shipped = 0 ORDER BY name")).Rows)
     {
         var t = (string)r[0];
-        var e = await Lire(v2.Connexion, $"SELECT COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), CHECKSUM_AGG(CHECKSUM(*)) FROM dbo.[{t}]");
+        // CHECKSUM(*) refuse une table qui a une colonne xml, text, ntext ou image (BINARY_CHECKSUM(*) l'ignore) : elle y entre convertie.
+        // fix-ok: erreur 8116 « Argument data type xml is invalid for argument 7 of checksum function », mesuree le 19/12/2026 quand les
+        // tables lues par la V3 (lot 5 plan-72560f4a) sont entrees dans l'extrait.
+        var e = await Lire(v2.Connexion, $"SELECT COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)), " +
+                                         $"CHECKSUM_AGG(CHECKSUM({await ExtraitRigDev.ColonnesComparablesAsync(v2.Connexion, t, nommees: false)})) FROM dbo.[{t}]");
         parts.Add($"{t}:{e.Rows[0][0]}:{e.Rows[0][1]}:{e.Rows[0][2]}");
     }
     return string.Join("|", parts);
@@ -229,10 +236,19 @@ foreach (var t in tellesQuelles)
 {
     var r = parTableA[t];
     var lues = Convert.ToInt64(r["Lues"]); var ecrites = Convert.ToInt64(r["Ecrites"]); var rejetees = Convert.ToInt64(r["Rejetees"]);
-    var pk = (string)(await Valeur(v2.Connexion, $"SELECT c.name FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id " +
-                                                 $"JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id WHERE i.is_primary_key = 1 AND i.object_id = OBJECT_ID('dbo.{t}')"))!;
-    var justes = await Nombre(v3A.Connexion, $"SELECT COUNT(*) FROM rec.Correspondance c JOIN v2.[{t}] x ON CONVERT(nvarchar(200), x.[{pk}]) = c.IdV2 AND c.IdV3 = c.IdV2 " +
-                                            $"WHERE c.IdTransfert = {idA} AND c.TableV2 = '{t}' AND c.TableV3 = 'v2.{t}'");
+    // L'identifiant attendu, ecrit ici et non pris au moteur : les colonnes de la cle dans leur ordre, jointes par « | » (recopie.md :
+    // date en ISO 8601, binaire en hexadecimal) ; depuis le lot 5 du plan-72560f4a, des cles a plusieurs colonnes et de type texte.
+    var pk = (await Lire(v2.Connexion, $"SELECT c.name, TYPE_NAME(c.system_type_id) FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id " +
+                                       $"AND i.index_id = ic.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
+                                       $"WHERE i.is_primary_key = 1 AND i.object_id = OBJECT_ID('dbo.{t}') ORDER BY ic.key_ordinal")).Rows.Cast<DataRow>()
+        .Select(r => (string)r[1] switch
+        {
+            "date" or "datetime" or "datetime2" or "smalldatetime" => $"CONVERT(nvarchar(200), x.[{r[0]}], 126)",
+            "binary" or "varbinary" => $"CONVERT(nvarchar(200), CONVERT(varbinary(100), x.[{r[0]}]), 1)",
+            _ => $"CONVERT(nvarchar(200), x.[{r[0]}])",
+        }).ToList();
+    var justes = await Nombre(v3A.Connexion, $"SELECT COUNT(*) FROM rec.Correspondance c JOIN v2.[{t}] x ON {string.Join(" + N'|' + ", pk)} = c.IdV2 AND c.IdV3 = c.IdV2 " +
+                                            $"WHERE c.IdTransfert = {idA} AND c.TableV2 = N'{t}' AND c.TableV3 = N'v2.{t}'");
     if (lues != extrait.Lignes[t] || lues != ecrites + rejetees || justes != ecrites || Convert.ToInt64(r["Correspondances"]) != ecrites)
         ca03.Add($"{t} (lues {lues}, ecrites {ecrites}, rejetees {rejetees}, correspondances justes {justes})");
 }
@@ -249,6 +265,39 @@ Exiger(ca03.Count == 0 && comptesRelies == extrait.Lignes["UTILISATEUR"],
     $"({tellesQuelles.Sum(t => Convert.ToInt64(parTableA[t]["Ecrites"]))} lignes telles quelles ; UTILISATEUR -> soc.Compte : {comptesRelies} comptes relies) " +
     $"{string.Join(" ; ", ca03)}");
 
+// Lot 5 du plan-72560f4a : les tables MORTES (regle « non reprise », ReglesNonReprises.cs) ne sont ni copiees ni correspondues ; leur ligne de
+// rapport « non reprise » compte les lignes laissees dans la V2 et en dit la preuve. Jumeau : toutes les autres tables de l'extrait sont ecrites.
+var mortes = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.NonReprise).ToList();
+var detailsA = (await Lire(v3A.Connexion, $"SELECT TableV2, Detail FROM rec.TransfertTable WHERE IdTransfert = {idA}")).Rows.Cast<DataRow>()
+    .ToDictionary(r => (string)r[0], r => r[1] as string ?? "", StringComparer.OrdinalIgnoreCase);
+var mortesKo = new List<string>();
+foreach (var r in mortes)
+{
+    if (!parTableA.TryGetValue(r.Table, out var l)) { mortesKo.Add($"{r.Table} : pas de ligne au rapport"); continue; }
+    var copiee = await Valeur(v3A.Connexion, $"SELECT OBJECT_ID(N'v2.[{r.Table}]')");
+    var correspondances = await Nombre(v3A.Connexion, $"SELECT COUNT(*) FROM rec.Correspondance WHERE IdTransfert = {idA} AND TableV2 = N'{r.Table}'");
+    if ((string)l["Regle"] != "non reprise" || Convert.ToInt64(l["Lues"]) != extrait.Lignes[r.Table] || l["Ecrites"] is not DBNull || copiee is not null
+        || correspondances != 0 || string.IsNullOrWhiteSpace(r.Preuve) || !detailsA[r.Table].Contains(r.Preuve!) || !r.Facultative)
+        mortesKo.Add($"{r.Table} ({l["Regle"]}, lues {l["Lues"]} pour {extrait.Lignes[r.Table]}, ecrites {l["Ecrites"]}, table v2 {(copiee is null ? "absente" : "presente")}, {correspondances} correspondances)");
+}
+var ecritesA = tablesA.Rows.Cast<DataRow>().Where(r => (string)r["Regle"] != "non reprise" && r["Ecrites"] is not DBNull).Select(r => (string)r["TableV2"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+var nonEcrites = reglesServeur.Regles.Where(r => r.Sorte == SorteRegle.TelleQuelle && !ecritesA.Contains(r.Table)).Select(r => r.Table).ToList();
+Exiger(mortes.Count > 0 && mortesKo.Count == 0 && nonEcrites.Count == 0,
+    $"lot 5 : les {mortes.Count} tables mortes ne sont pas copiees (aucune table v2, aucune correspondance) et leur ligne « non reprise » compte les " +
+    $"{mortes.Sum(r => extrait.Lignes[r.Table])} lignes laissees dans la V2, avec leur preuve ; les {ecritesA.Count} autres tables copiees sont ecrites " +
+    $"{string.Join(" ; ", mortesKo.Concat(nonEcrites.Select(t => t + " non ecrite")))}");
+
+// Une table « non reprise » est MORTE : aucun code de la V3 ne la nomme (au mot entier, sans casse). Le jour ou un ecran ou un traitement s'en
+// sert, ce controle rougit : sa regle doit devenir « telle quelle » ou colonne par colonne (ReglesNonReprises.cs le dit).
+var sourcesV3 = new[] { "Serveur", "Pont", "Metier", "Contrats", "Outils", "Base", Path.Combine("web", "src") }.Select(d => Path.Combine(racine, d)).Where(Directory.Exists)
+    .SelectMany(d => Directory.EnumerateFiles(d, "*", SearchOption.AllDirectories))
+    .Where(f => Path.GetExtension(f) is ".cs" or ".ts" or ".tsx" or ".sql" or ".json" or ".xaml" && !Regex.IsMatch(f, @"[\\/](bin|obj|node_modules)[\\/]")
+                && !f.EndsWith("ReglesNonReprises.cs", StringComparison.OrdinalIgnoreCase)).ToList();
+var motifMortes = new Regex(@"\b(" + string.Join("|", mortes.Select(r => Regex.Escape(r.Table))) + @")\b", RegexOptions.IgnoreCase);
+var mortesLues = sourcesV3.SelectMany(f => motifMortes.Matches(File.ReadAllText(f)).Select(m => $"{m.Value} dans {Path.GetRelativePath(racine, f)}")).Distinct().ToList();
+Exiger(sourcesV3.Count > 100 && mortesLues.Count == 0,
+    $"lot 5 : aucune des {mortes.Count} tables « non reprise » n'est nommee par le code de la V3 ({sourcesV3.Count} fichiers lus) {string.Join(", ", mortesLues.Take(10))}");
+
 // Valeurs identiques (oracle independant du moteur : EXCEPT dans les deux sens, ligne a ligne, colonne a colonne).
 async Task<List<string>> Differences(BaseJetable v3, IEnumerable<string> tables, IReadOnlyDictionary<string, long>? sauf = null)
 {
@@ -256,8 +305,9 @@ async Task<List<string>> Differences(BaseJetable v3, IEnumerable<string> tables,
     foreach (var t in tables)
     {
         var filtre = sauf is not null && sauf.TryGetValue(t, out var id) ? $" WHERE DMND_ID_DMND <> {id}" : "";
-        var a = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT * FROM [{v2.Nom}].dbo.[{t}]{filtre} EXCEPT SELECT * FROM v2.[{t}]) x");
-        var b = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT * FROM v2.[{t}] EXCEPT SELECT * FROM [{v2.Nom}].dbo.[{t}]) x");
+        var cols = await ExtraitRigDev.ColonnesComparablesAsync(v2.Connexion, t);
+        var a = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT {cols} FROM [{v2.Nom}].dbo.[{t}]{filtre} EXCEPT SELECT {cols} FROM v2.[{t}]) x");
+        var b = await Nombre(v3.Connexion, $"SELECT COUNT(*) FROM (SELECT {cols} FROM v2.[{t}] EXCEPT SELECT {cols} FROM [{v2.Nom}].dbo.[{t}]) x");
         if (a + b > 0) diff.Add($"{t} : {a} lignes V2 sans leur pareille en V3, {b} lignes V3 sans leur pareille en V2");
     }
     return diff;
@@ -336,11 +386,28 @@ Exiger(sansIndex.Count == 0 && rattrapage.Crees.Count == attendusA.Count && (awa
 // Toutes les tables copiees par lots, telles quelles ou colonne par colonne (lot 10) : un seul ordre d'ecriture.
 var ordreTables = tablesA.Rows.Cast<DataRow>().Where(r => (string)r["Regle"] is "telle quelle" or "colonne par colonne").ToDictionary(r => (string)r["TableV2"], r => (int)r["Ordre"]);
 var liensTQ = await Lire(v2.Connexion, "SELECT OBJECT_NAME(parent_object_id), OBJECT_NAME(referenced_object_id) FROM sys.foreign_keys WHERE parent_object_id <> referenced_object_id");
-var inverses = liensTQ.Rows.Cast<DataRow>().Where(r => ordreTables.ContainsKey((string)r[0]) && ordreTables.ContainsKey((string)r[1]) && ordreTables[(string)r[0]] <= ordreTables[(string)r[1]])
-    .Select(r => $"{r[0]} -> {r[1]}").ToList();
+var liensOrdre = liensTQ.Rows.Cast<DataRow>().Select(r => (Enfant: (string)r[0], Parent: (string)r[1]))
+    .Where(l => ordreTables.ContainsKey(l.Enfant) && ordreTables.ContainsKey(l.Parent)).ToList();
+// Une table d'un CYCLE de cles (la table visee mene, de cle en cle, a celle qui la vise) ne peut pas suivre toutes ses cles : c'est la seule
+// exception, et le banc la calcule lui-meme sur les cles de la base V2 (lot 5 : les tables lues par la V3 en ont).
+bool Atteint(string depart, string but)
+{
+    var vus = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { depart };
+    var file = new Queue<string>([depart]);
+    while (file.TryDequeue(out var t))
+        foreach (var p in liensOrdre.Where(l => string.Equals(l.Enfant, t, StringComparison.OrdinalIgnoreCase)).Select(l => l.Parent))
+        {
+            if (string.Equals(p, but, StringComparison.OrdinalIgnoreCase)) return true;
+            if (vus.Add(p)) file.Enqueue(p);
+        }
+    return false;
+}
+var avantLeurCible = liensOrdre.Where(l => ordreTables[l.Enfant] <= ordreTables[l.Parent]).ToList();
+var inverses = avantLeurCible.Where(l => !Atteint(l.Parent, l.Enfant)).Select(l => $"{l.Enfant} -> {l.Parent}").ToList();
+var dansUnCycle = avantLeurCible.Count - inverses.Count;
 Exiger(inverses.Count == 0 && ordreTables.Count == reglesServeur.Regles.Count(r => r.Sorte == SorteRegle.TelleQuelle),
-    $"REC-001 T02 : ordre d'ecriture deduit des cles etrangeres, chaque table apres celles qu'elle vise : " +
-    $"{string.Join(", ", ordreTables.OrderBy(o => o.Value).Select(o => o.Key))} {string.Join(", ", inverses)}");
+    $"REC-001 T02 : ordre d'ecriture deduit des cles etrangeres, chaque table apres celles qu'elle vise, sauf dans un cycle de cles " +
+    $"({dansUnCycle} cle(s) dans un cycle) : {string.Join(", ", ordreTables.OrderBy(o => o.Value).Select(o => o.Key).Take(40))}... {string.Join(", ", inverses)}");
 
 // Catalogue relu : cles et declencheurs de la base elle-meme.
 var clesV2 = await Nombre(v2.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys");
@@ -373,7 +440,9 @@ Exiger(empreinteTemoin != avant && await EcrituresPhysiques() > ecrituresApres,
 
 // CA02 : duree mesuree, et extrapolee a la plus grosse base connue de ce poste (RIG_DEV : les 40 bases ne se lisent pas d'ici).
 var dureeA = Convert.ToInt64(transfertA["DureeMs"]);
-var tq = tablesA.Rows.Cast<DataRow>().Where(r => (string)r["Regle"] == "telle quelle").ToList();
+// Le debit se mesure sur les tables qui portent du volume (1 000 lignes ou plus) : depuis le lot 5 du plan-72560f4a, l'extrait a aussi plus de
+// 400 tables de 20 lignes, dont le temps est le cout fixe d'une table (il reste dans « fixe » ci-dessous, comme pour les 863 de RIG_DEV).
+var tq = tablesA.Rows.Cast<DataRow>().Where(r => (string)r["Regle"] == "telle quelle" && Convert.ToInt64(r["Ecrites"]) >= 1000).ToList();
 var msTables = tq.Sum(r => Convert.ToInt64(r["DureeMs"]));
 var octetsTables = tq.Sum(r => Convert.ToInt64(r["Octets"]));
 var lignesTables = tq.Sum(r => Convert.ToInt64(r["Ecrites"]));
@@ -572,6 +641,9 @@ await Executer(v2.Connexion, """
     IF @defaut IS NOT NULL EXEC (N'ALTER TABLE dbo.ADRESSE_BASE DROP CONSTRAINT [' + @defaut + N']');
     ALTER TABLE dbo.ADRESSE_BASE DROP COLUMN ADRBS_COMPLEMENT_NO;
     """);
+// Jumeau du lot 5 : une table « non reprise » absente de la base n'est PAS un refus (elle est facultative), dans le meme passage qui refuse INSCRIPTION.
+var morteAbsente = mortes[0].Table;
+await Executer(v2.Connexion, $"DROP TABLE dbo.[{morteAbsente}];");
 var sortieC2 = new StringWriter();
 var codeC2 = await LigneDeCommande.ExecuterAsync(["transferer", "--v2", v2.Connexion, "--v3", v3C.Connexion], sortieC2);
 var rapportC2 = (await Lire(v3C.Connexion, "SELECT TOP 1 Etat, Motif FROM rec.Transfert ORDER BY Id DESC")).Rows[0];
@@ -579,10 +651,12 @@ var ecritC2 = await Ecrit(v3C);
 var texteC2 = sortieC2.ToString();
 Exiger(codeC2 == 2 && (string)rapportC2[0] == "refuse" && ((string)rapportC2[1]).Contains("table attendue absente : INSCRIPTION") && ecritC2 == RienEcrit
        && texteC2.Contains("table attendue absente : INSCRIPTION") && texteC2.Contains("colonne en plus : UTILISATEUR.COLONNE_EN_PLUS_UTILISATEUR")
-       && texteC2.Contains("colonne attendue absente : ADRESSE_BASE.ADRBS_COMPLEMENT_NO") && texteC2.Contains("table facultative absente") == false
-       && await InstantanesRestes() == 0,
+       && texteC2.Contains("colonne attendue absente : ADRESSE_BASE.ADRBS_COMPLEMENT_NO")
+       && Regex.Matches(texteC2, "table facultative absente : ").Count == 1 && texteC2.Contains($"table facultative absente : {morteAbsente} (non reprise")
+       && !((string)rapportC2[1]).Contains(morteAbsente) && await InstantanesRestes() == 0,
     $"REC-001 CA01 : une base au schema different est lue dans son catalogue ; l'outil imprime la table attendue absente (INSCRIPTION), la colonne en plus " +
-    $"(UTILISATEUR) et la colonne absente (ADRESSE_BASE), puis s'arrete AVANT toute ecriture (code 2 ; {ecritC2})");
+    $"(UTILISATEUR) et la colonne absente (ADRESSE_BASE), puis s'arrete AVANT toute ecriture (code 2 ; {ecritC2}) ; jumeau du lot 5 : la table « non reprise » " +
+    $"{morteAbsente}, absente elle aussi, est seulement imprimee (facultative), le refus ne la cite pas");
 
 // L'outil refuse un serveur qui n'est pas ce poste, sans s'y connecter ; le meme sur ce poste est accepte (transfert A).
 var sortieGarde = new StringWriter();

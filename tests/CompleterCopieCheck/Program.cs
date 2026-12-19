@@ -191,9 +191,13 @@ try
     var rejets = await Lignes(v3, "SELECT TableV2, IdV2 FROM rec.Rejet");
     var liensVides = await Lignes(v3, $"SELECT IdV2, Colonnes, Valeur, Cause FROM rec.LienCasse WHERE TableV2 = 'DEMANDE' AND Colonnes = 'DMND_ID_DMND_MERE'");
     Exiger(demandesCopie.SequenceEqual([$"{prise}|0|RIG_DEV", $"{fille}|{prise}|RIG_DEV", $"{libre}|0|RIG_DEV"]) && demandesV3.SequenceEqual([$"{prise}|0|application", $"{fille}|0|RIG_DEV", $"{libre}|0|RIG_DEV"])
-           && rejets.SequenceEqual([$"DEMANDE|{prise}"]) && liensVides.SequenceEqual([$"{fille}|DMND_ID_DMND_MERE|{prise}|sans equivalent dans la V3"]) && bilan.Tables.Single(t => t.Table == "DEMANDE") is { Copie: 3, V3: 2, Refusees: 1 },
+           && rejets.SequenceEqual([$"DEMANDE|{prise}"]) && liensVides.SequenceEqual([$"{fille}|DMND_ID_DMND_MERE|{prise}|sans equivalent dans la V3"])
+           // Les trois demandes choisies, et les demandes parentes qu'exigent les actions completees : depuis le lot 5 du plan-72560f4a, la source a
+           // plus de 400 tables et en tient davantage (29 le 19/12/2026, contre 3 avant) ; une seule est refusee, celle dont l'application a pris l'identifiant.
+           && bilan.Tables.Single(t => t.Table == "DEMANDE") is { Refusees: 1 } dem && dem.Copie == dem.V3 + 1 && dem.Copie >= 3,
         $"la demande {prise}, dont l'application a pris l'identifiant, entre dans la copie ; la base V3 garde celle de l'application et la note rejetee ({string.Join(", ", rejets)}) ; " +
-        $"la {fille}, qui la visait, y entre avec ce lien vide et note ({string.Join(", ", liensVides)})");
+        $"la {fille}, qui la visait, y entre avec ce lien vide et note ({string.Join(", ", liensVides)}) ; copie {string.Join(", ", demandesCopie)} ; " +
+        $"V3 {string.Join(", ", demandesV3)} ; DEMANDE au bilan {bilan.Tables.SingleOrDefault(t => t.Table == "DEMANDE")}");
     var correspondances = await Nombre(v3, $"SELECT COUNT(*) FROM rec.Correspondance k JOIN rec.ActionRegistre a ON k.TableV3 = 'rec.ActionRegistre' AND k.IdV3 = CONVERT(nvarchar(200), a.Id) WHERE a.IdDossier = {attendu}");
     Exiger(correspondances == avantPhoto && bilan.Copie == bilan.V3 + 1 && bilan.V3 > 0,
         $"chaque action a sa correspondance ({correspondances} sur {avantPhoto}) ; {bilan.Copie} lignes ajoutees a la copie, {bilan.V3} a la base V3");
