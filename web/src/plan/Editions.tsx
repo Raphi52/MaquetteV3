@@ -395,7 +395,10 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
            onPointerUp={() => { glisse.current = null }}
            onLostPointerCapture={() => { glisse.current = null }}></div>}
       <div className="rig-editions__panneau">
-        <div className="rig-editions__carte rig-editions__corps">
+        {/* Dans la vue du dossier, la carte depliee est un panneau (19/12/2026, plan-206476cf, lot 4) : la portee .rig-panneau
+            la peint de la matiere choisie et y re-declare les jetons du texte ; montee dans une commande web, celui de la
+            commande la porte deja. */}
+        <div className={'rig-editions__carte rig-editions__corps' + (integre ? '' : ' rig-panneau')}>
           {affiche !== undefined && (
             <nav className="rig-editions__docs" aria-label={mots.nom}>
               {rangements}

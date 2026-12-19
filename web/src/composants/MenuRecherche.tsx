@@ -14,6 +14,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
+import { repereFixe } from './placeListe'
 
 /** Le texte compare sans casse ni accents : « tresor » trouve « Trésor ». */
 export const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr')
@@ -125,12 +126,13 @@ export function MenuRecherche<T extends EntreeMenu>({ ancre, dessous, largeur = 
       const enDessus = r.top - 8
       const [memeCote, autreCote] = dessous ? [enDessous, enDessus] : [enDessus, enDessous]
       const enBas = (memeCote >= HAUTEUR_MENU_MIN || memeCote >= autreCote) === dessous
-      // Plus large qu'une case etroite, il reste dans la fenetre.
+      // Plus large qu'une case etroite, il reste dans la fenetre ; ses coordonnees, rapportees a son repere reel (placeListe.ts).
       const large = Math.min(Math.max(r.width, largeur), window.innerWidth - 16)
+      const o = racine.current ? repereFixe(racine.current) : { x: 0, y: 0, bas: window.innerHeight }
       poserPlace({
-        left: Math.max(8, Math.min(r.left, window.innerWidth - large - 8)), width: large,
-        ...(enBas ? { top: r.bottom + 4, maxHeight: Math.min(HAUTEUR_MENU, enDessous) }
-                  : { bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(HAUTEUR_MENU, enDessus) }),
+        left: Math.max(8, Math.min(r.left, window.innerWidth - large - 8)) - o.x, width: large,
+        ...(enBas ? { top: r.bottom + 4 - o.y, maxHeight: Math.min(HAUTEUR_MENU, enDessous) }
+                  : { bottom: o.bas - r.top + 4, maxHeight: Math.min(HAUTEUR_MENU, enDessus) }),
       })
     }
     caler()

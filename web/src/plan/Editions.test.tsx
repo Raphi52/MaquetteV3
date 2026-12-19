@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EditionsDossier } from './Editions'
 import type { ProprietesEditions } from './Editions'
+import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import type { DestinataireEdition, DetailEdition, DocumentAjoutable, GestePlan, LigneEdition, SuggestionsEditions } from './types'
 
 afterEach(cleanup)
@@ -1405,5 +1406,64 @@ describe('Panneau des editions : filtre et sélection de plusieurs lignes', () =
     expect(container.querySelector('section')!.className).toContain('rig-vged__editions--scene')
     expect(filtre(container)).toBeNull()
     expect(container.querySelector('[aria-label="Tout cocher"]')).toBeNull()
+  })
+})
+
+// L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 4) : deplie dans la vue du dossier, le tableau des editions est pose dans
+// SA carte, un panneau qui suit le reglage Panneaux ; en Clair et en Sombre, la portee y re-declare les jetons de la charte. L'or du
+// theme (le document choisi, la ligne ou l'on saisit, Envoyer, le cran choisi) ne les suivait pas. Les lignes sont celles de la liste
+// de Commandes web : ni filet ni fond au repos. Les regles de rig-accueil.css sont lues et jouees sur le vrai DOM.
+describe('Panneau des editions deplie : l\'habit des references, dans les jetons du panneau', () => {
+  const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
+  const permis = jetonsDuPanneauCss()
+  const suggestions: SuggestionsEditions = { imp: ['IMP-GREFFE-02'], cof: [], mel: ['b.sivera@greffe.fr'], trib: [], catalogue: { imp: [], cof: [] } }
+  // Une ligne retiree, une ajoutee, un courriel en erreur, une case figee : tous les etats d'une ligne et d'un champ.
+  const lignes = editions.map((e, i) => i === 2 ? { ...e, retiree: true } : i === 5 ? { ...e, nouvelle: true } : e)
+  function dansLeDossier(barre: Partial<ProprietesEditions> = {}) {
+    const { container } = render(<div className="rig-vged"><EditionsDossier editions={lignes} replie={false} hauteur={360} plan={vi.fn<GestePlan>()}
+      erreurs={[{ ligne: 3, canal: 'mel', message: 'Le courriel coche n\'a pas d\'adresse.' }]}
+      figees={[{ ligne: 5, canal: 'imp', cibleSeule: false, motif: 'Non modifiable.' }]} suggestions={suggestions} {...barre} /></div>)
+    return container.querySelector('section')!
+  }
+
+  it('dans la vue du dossier, la carte depliee est un panneau ; montee dans une commande web, celui de la commande la porte', () => {
+    expect(dansLeDossier().querySelector('.rig-editions__panneau > .rig-editions__carte')!.className).toBe('rig-editions__carte rig-editions__corps rig-panneau')
+    cleanup()
+    expect(dansLeDossier({ integre: true }).querySelector('.rig-editions__carte')!.className).toBe('rig-editions__carte rig-editions__corps')
+  })
+
+  it('documents, rangement, tableau, champs allumes, eteints, vides, en erreur et figes, liste des suggestions : chaque couleur est un jeton du panneau', () => {
+    const section = dansLeDossier()
+    // Le test ne passe pas a vide : tous les etats sont rendus, la liste des suggestions ouverte dans la carte.
+    for (const etat of ['allume', 'eteint', 'vide', 'erreur', 'fige'])
+      expect(section.querySelector('.rig-editions__champ--' + etat), etat).not.toBeNull()
+    for (const e of ['rang--retiree', 'rang--nouvelle', 'document--choisi', 'par-choix--actif', 'mode--actif', 'nouvelle'])
+      expect(section.querySelector('.rig-editions__' + e), e).not.toBeNull()
+    fireEvent.click(section.querySelector('.rig-editions__rang:not(.rig-editions__rang--retiree) .rig-editions__champ--allume:not(.rig-editions__champ--fige) .rig-editions__saisie')!)
+    expect(section.querySelector('.rig-editions__carte .rig-suggestions[role="listbox"] [aria-selected]')).not.toBeNull()
+    expect(horsDuPanneau(section, regles, permis)).toEqual([])
+  })
+
+  it('jumeau : l\'or du theme d\'avant serait vu sur le document choisi et Envoyer ; leurs jetons passent', () => {
+    const section = dansLeDossier()
+    const essai = (selecteur: string, declarations: string) => horsDuPanneau(section, [{ selecteur, declarations }], permis)
+    expect(essai('.rig-editions__document--choisi', 'background: linear-gradient(90deg, var(--rig-or) 0 3px, transparent 3px)')).toHaveLength(1)
+    expect(essai('.rig-editions__valider', 'background: var(--rig-or); color: var(--rig-or-texte)')).toHaveLength(2)
+    expect(essai('.rig-editions__valider', 'background: var(--rig-accent); color: var(--rig-surface)')).toEqual([])
+  })
+
+  it('les lignes du tableau et des documents sont douces : ni filet ni fond au repos, la ligne choisie en carte teintee d\'accent', () => {
+    const section = dansLeDossier()
+    const de = (e: Element) => auRepos(e, regles).map((r) => r.declarations).join(';')
+    const rang = section.querySelector('.rig-editions__rang:not(.rig-editions__rang--tete):not(.rig-editions__rang--nouvelle)')!
+    expect(de(rang)).toContain('border-radius: 12px')
+    expect(de(rang)).not.toMatch(/border(?:-top)?: 1px/)
+    expect(de(rang)).not.toMatch(/background/)
+    expect(regles.find((r) => r.selecteur === '.rig-editions__rang:not(.rig-editions__rang--tete):focus-within')!.declarations)
+      .toContain('color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent))')
+    expect(de(section.querySelector('.rig-editions__document--choisi')!)).toContain('color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent))')
+    // Les en-tetes colles (le tableau, le rangement des documents) prennent la matiere du panneau et son flou, pas une surface pleine.
+    for (const tete of ['.rig-editions__rang--tete', '.rig-editions__par'])
+      expect(de(section.querySelector(tete)!), tete).toContain('color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent)')
   })
 })
