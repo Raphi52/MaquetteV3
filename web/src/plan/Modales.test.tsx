@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EnvoiMail, Impression, MenuNoeud, Nouveau } from './Modales'
 import { morceaux } from '../test/morceaux'
+import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import type { GestePlan } from './types'
 
 afterEach(cleanup)
@@ -138,5 +139,76 @@ describe('Modales du plan de travail', () => {
     fireEvent.click(copier())
     await waitFor(() => expect(copier().textContent).toBe('Copie impossible'))
     expect(gestes()).toEqual([['fermerMenu', null]])
+  })
+})
+
+// L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 4) : les fenetres ouvertes depuis le dossier (imprimer, envoyer par mail,
+// « Nouveau ») et le menu du clic droit sont des PANNEAUX, comme ceux de Commandes web et du dossier : la portee .rig-panneau les
+// peint de la matiere choisie dans les reglages de l'accueil et, en Clair et en Sombre, re-declare dedans les jetons de la charte.
+// Une couleur ecrite en dur, la couleur de la page en fond ou un jeton qu'elle ne re-declare pas ne suivraient pas. Les regles de
+// rig-accueil.css sont lues et jouees sur le vrai DOM.
+describe('Modales du plan de travail : des panneaux, dans les jetons du panneau', () => {
+  const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
+  const permis = jetonsDuPanneauCss()
+  // L'interrupteur commun (Recto-verso ; rig-accueil.css, « L'interrupteur lui-meme ») garde le degrade vif de son theme et son
+  // palet blanc dans chaque matiere : ce n'est pas un texte, et il appartient aux reglages de l'accueil, hors de cette fenetre.
+  const sansInterrupteur = (fautes: string[]) => fautes.filter((f) => !f.startsWith('.rig-bascule--actif .rig-bascule__temoin')
+    && !f.startsWith('.rig-bascule__temoin'))
+  const fenetres = () => {
+    const { plan } = geste()
+    return [
+      render(<Impression plan={plan} vue={{ libelle: 'Kbis a jour', imprimantes: ['FILE1'], files: ['Aucune'], papiers: ['NORMAL'],
+        imprimante: 'FILE1', file: 'Aucune', papier: 'NORMAL', exemplaires: 1, rectoVerso: true }} />).container,
+      render(<EnvoiMail plan={plan} vue={{ libelle: 'Kbis a jour', destinataires: [], messages: ['Transmission de piece'], message: 0,
+        corps: 'Madame, Monsieur', destinataire: '', peutEnvoyer: false }} />).container,
+      render(<Nouveau plan={plan} vue={{ cible: 'Dossier RCS', natures: [{ code: 'pdf', titre: 'Document PDF', extension: 'PDF' }] }} />).container,
+      render(<MenuNoeud plan={plan} vue={{ titre: 'Kbis a jour', x: 1, y: 1, estPiece: true, pieces: 0, copie: 'Kbis a jour', copieNumero: false }} />).container,
+    ]
+  }
+
+  it('imprimer, envoyer par mail, « Nouveau » et le menu du clic droit sont des panneaux, poses hors du dossier (au-dessus de la page)', () => {
+    expect(fenetres().map((c) => c.querySelector('.rig-panneau')!.className)).toEqual([
+      'rig-impression rig-panneau', 'rig-impression rig-panneau', 'rig-impression rig-impression--large rig-panneau', 'rig-ctx rig-panneau',
+    ])
+  })
+
+  it('chaque couleur des quatre cadres et de ce qu\'ils portent est un jeton du panneau ; la couleur de la page n\'y est plus', () => {
+    for (const c of fenetres()) {
+      const cadre = c.querySelector('.rig-panneau')!
+      expect(sansInterrupteur(horsDuPanneau(cadre, regles, permis)), cadre.className).toEqual([])
+    }
+  })
+
+  it('jumeau : une fenetre qui n\'est pas un panneau (l\'aide des raccourcis) garde le fond opaque de la page ; dans un panneau, il serait vu', () => {
+    const { container } = render(<div className="rig-voile rig-voile--haut"><div className="rig-impression rig-vged__aide"></div></div>)
+    const boite = container.querySelector('.rig-impression')!
+    expect(auRepos(boite, regles).map((r) => r.declarations).join(';')).toContain('background: var(--rig-fond)')
+    const cadre = fenetres()[0]!.querySelector('.rig-impression')!
+    expect(auRepos(cadre, regles).map((r) => r.declarations).join(';')).not.toContain('var(--rig-fond)')
+    expect(horsDuPanneau(cadre, [{ selecteur: '.rig-impression', declarations: 'background: var(--rig-fond)' }], permis)).toHaveLength(1)
+    expect(horsDuPanneau(cadre, [{ selecteur: '.rig-ctx__item--danger', declarations: 'color: #F04438' }], permis)).toEqual([])
+    const menu = fenetres()[3]!.querySelector('.rig-ctx')!
+    expect(horsDuPanneau(menu, [{ selecteur: '.rig-ctx__item--danger:hover', declarations: 'color: #F04438' }], permis)).toHaveLength(1)
+  })
+
+  it('une fenetre flotte sur le dossier, pas sur la peinture : sa part de surface va a mi-chemin du plein (Verre 75 %), tiree des jetons', () => {
+    // En Verre (50 %), le blanc du Kbis passait sous les libelles de l'impression (abysses, capture du 19/12/2026).
+    for (const c of fenetres()) {
+      const cadre = c.querySelector('.rig-panneau')!
+      expect(auRepos(cadre, regles).map((r) => r.declarations).join(';'), cadre.className)
+        .toContain('--rig-panneau-fond: color-mix(in srgb, var(--rig-surface) calc((var(--rig-panneau-part) + 100%) / 2), transparent)')
+    }
+  })
+
+  it('les champs de l\'impression et du mail sont des pilules ; les gestes du pied aussi, au bout', () => {
+    for (const c of fenetres().slice(0, 2)) {
+      const cadre = c.querySelector('.rig-impression')!
+      const saisies = [...cadre.querySelectorAll('.rig-saisie-champ__saisie')]
+      expect(saisies.length).toBeGreaterThan(1)
+      for (const s of saisies) expect(auRepos(s, regles).map((r) => r.declarations).join(';'), s.tagName).toContain('border-radius: 999px')
+      for (const b of cadre.querySelectorAll('.rig-impression__pied .rig-bouton'))
+        expect(auRepos(b, regles).map((r) => r.declarations).join(';')).toContain('border-radius: 999px')
+      expect(auRepos(cadre.querySelector('.rig-impression__pied')!, regles).map((r) => r.declarations).join(';')).toContain('justify-content: flex-end')
+    }
   })
 })
