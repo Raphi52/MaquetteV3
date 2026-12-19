@@ -16,6 +16,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EnvoiAvisRcsBanqueDeFrance>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiAvisRcsBanqueDeFrance>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiAvisRcsBanqueDeFrance>());
+        // Les depots dematerialises recus : comptes annuels de l'INPI et controle des pieces (lot 8 du plan-e9308773, DematReception.cs).
+        services.AddSingleton<DematReception>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<DematReception>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<DematReception>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }
