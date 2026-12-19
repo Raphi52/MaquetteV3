@@ -105,7 +105,8 @@ public sealed record EnteteVue(string Date, string Utilisateur, string? Greffe, 
 public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int? Arrivees, string? Traites);
 /// <param name="Theme">Le theme choisi ; <paramref name="Themes"/> ceux de ThemesRig. Le choix vit ICI
 /// depuis que la barre du haut ne porte plus que les onglets (19/11/2026).</param>
-public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
+/// <param name="Panneaux">La matiere des panneaux (AccueilEtat.Panneaux), choisie a cote du theme.</param>
+public sealed record PanneauTuilesVue(string Theme, string Panneaux, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
 public sealed record DispositionVue(string Id, string Titre, string Aide, bool Actif);
 
 
@@ -1227,6 +1228,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "agrandir": return new(DemandeAccueil.Agrandir);
             case "fermer": return new(DemandeAccueil.Fermer);
             case "theme": ChoisirTheme(Texte(valeur)); return new(DemandeAccueil.ThemeChange, Theme);
+            case "panneaux": Etat.Panneaux = Texte(valeur) ?? "theme"; Etat.Enregistrer(); return null;
             // --- Rond de profil
             case "profil": PanneauProfilOuvert = !PanneauProfilOuvert; return null;
             case "fermerProfil": PanneauProfilOuvert = false; return null;
@@ -1370,7 +1372,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             PanneauTuilesOuvert,
             PanneauTuilesOuvert
                 ? new PanneauTuilesVue(
-                    Theme, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
+                    Theme, Etat.Panneaux, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
                     Dispositions.Select(d => new DispositionVue(d.Id, d.Titre, d.Aide, Etat.Disposition == d.Id)).ToArray(),
                     Definitions.Where(TuileAutorisee)
                                .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray())
@@ -1434,7 +1436,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible) };
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), Panneaux = Etat.Panneaux };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

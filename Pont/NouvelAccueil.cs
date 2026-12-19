@@ -35,6 +35,9 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
 {
     /// <summary>La grille de l'agent et ce que lisent ses widgets (WidgetsAccueil.cs) ; null hors de SessionAccueil.</summary>
     public WidgetsVue? Widgets { get; init; }
+
+    /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
+    public string Panneaux { get; init; } = "theme";
 }
 
 public static class NouvelAccueil

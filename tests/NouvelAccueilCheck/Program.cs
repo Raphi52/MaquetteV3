@@ -257,6 +257,14 @@ try
     Agir("ancienAccueil");
     Exiger(Vue().Nouveau is not null && !AccueilEtat.Charger().AncienAccueil, "le meme geste ramene le nouveau");
 
+    // --- Les panneaux, choisis a cote du theme (conv-2845)
+    Exiger(Vue().Nouveau!.Panneaux == "theme", "par defaut, les panneaux sont ceux du theme");
+    Agir("panneaux", "verre");
+    Exiger(Vue().Nouveau!.Panneaux == "verre" && AccueilEtat.Charger().Panneaux == "verre"
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.Panneaux)), "« Verre » est montre, retenu, et suit l'agent d'un poste a l'autre");
+    Agir("panneaux", "plomb");
+    Exiger(AccueilEtat.Charger().Panneaux == "theme", "un code inconnu revient aux panneaux du theme");
+
     if (args is ["--vue", var fichier])
     {
         Agir("favori", "PROC_COMMANDES_WEB");

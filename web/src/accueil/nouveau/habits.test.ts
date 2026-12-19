@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { jetons } from './charte'
-import { contraste, couleurs, habitDe, lisible, meler, PALETTES } from './habits'
+import { contraste, couleurs, habitDe, lisible, meler, palettePanneaux, PALETTES } from './habits'
 
 const codes = Array.from(readFileSync(join(import.meta.dirname, '../../../../AccueilEtat.cs'), 'utf8')
   .matchAll(/new\("([a-z]+)",\s*"[^"]+",\s*"#[0-9A-Fa-f]{6}"\)/g), (m) => m[1]!)
@@ -49,6 +49,27 @@ describe('les habits du nouvel accueil', () => {
       }),
     ]
     expect(couples.filter(([, a, b, seuil]) => contraste(a, b) < seuil).map(([nom, a, b]) => `${nom} ${a} sur ${b} : ${contraste(a, b).toFixed(2)}`)).toEqual([])
+  })
+
+  // Les panneaux choisis a cote du theme (conv-2845) : chaque theme, en panneaux clairs comme sombres, se lit encore.
+  it.each(Object.keys(PALETTES).flatMap((t) => (['clair', 'sombre'] as const).map((m): [string, 'clair' | 'sombre'] => [t, m])))('%s en panneaux %s : chaque texte se lit sur le panneau', (theme, matiere) => {
+    const p = palettePanneaux(PALETTES[theme]!, matiere), c = couleurs(p)
+    expect(Boolean(p.nuit)).toBe(matiere === 'sombre')
+    const couples: [string, string, number][] = [
+      ['texte', c.texte!, 7], ['second', c.second!, 4.5], ['accent', c['accent-texte']!, 4.5],
+      ...['relancer', 'reprendre', 'traiter'].map((e): [string, string, number] => [e, c[`${e}-texte`]!, 4.5]),
+      ...['rcs', 'jud', 'surv', 'compta'].map((d): [string, string, number] => [d, c[`domaine-${d}-texte`]!, 4.5]),
+    ]
+    expect(couples.filter(([, a, seuil]) => contraste(a, c.surface!) < seuil).map(([nom, a]) => `${nom} ${a} sur ${c.surface} : ${contraste(a, c.surface!).toFixed(2)}`)).toEqual([])
+    // Le fond du theme ne change pas : le texte pose dessus non plus.
+    expect([c['sur-fond'], c.voile]).toEqual([couleurs(PALETTES[theme]!)['sur-fond'], couleurs(PALETTES[theme]!).voile])
+  })
+
+  it('« selon le theme » et « verre » gardent les couleurs du theme ; le verre seul allume rig-na--verre', () => {
+    expect(habitDe('foret', 'theme').style).toEqual(habitDe('foret').style)
+    expect(habitDe('foret', 'verre')).toMatchObject({ verre: true, nuit: true, style: habitDe('foret').style })
+    expect(habitDe('clair', 'sombre')).toMatchObject({ verre: false, nuit: true })
+    expect(habitDe('sombre', 'clair').nuit).toBe(false)
   })
 
   it('un code inconnu prend l\'habit du clair ; le meme theme rend toujours le meme habit', () => {

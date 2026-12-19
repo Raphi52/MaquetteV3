@@ -4,7 +4,7 @@
 
 import { Liste } from '../Liste'
 import { FONDS } from '../fond/themes'
-import { arreter, type GesteAccueil, type PanneauTuilesVue } from '../types'
+import { arreter, type GesteAccueil, type MatierePanneaux, type PanneauTuilesVue } from '../types'
 
 // Une seule image pour toutes les vignettes, dans l'ordre de FONDS : « npm run fonds -- --vignettes » la refait depuis les
 // vrais fonds. Seul le fond choisi occupe la carte graphique.
@@ -49,6 +49,27 @@ export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, gest
   )
 }
 
+const MATIERES: [MatierePanneaux, string, string][] = [
+  ['theme', 'Selon le thème', 'Les panneaux du thème choisi'],
+  ['clair', 'Clair', 'Panneaux clairs, quel que soit le thème'],
+  ['sombre', 'Sombre', 'Panneaux sombres, quel que soit le thème'],
+  ['verre', 'Verre', 'Panneaux translucides : le fond se devine dessous'],
+]
+
+/** La matiere des panneaux de l'accueil, choisie a cote du theme (conv-2845). */
+export function ChoixPanneaux({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
+  return (
+    <div className="na-panneaux">
+      <span className="rig-saisie-champ__libelle" id="rig-panneaux-titre">Panneaux</span>
+      <div role="group" aria-labelledby="rig-panneaux-titre">
+        {MATIERES.map(([code, libelle, aide]) => (
+          <button type="button" key={code} title={aide} aria-pressed={panneau.panneaux === code} onClick={() => geste('panneaux', code)}>{libelle}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Allume : l'ancien accueil, son menu de gauche et ses tuiles. Eteint : la grille de widgets. */
 export function BasculeAccueil({ ancien, geste }: { ancien: boolean, geste: GesteAccueil }) {
   return (
@@ -70,6 +91,7 @@ export function Reglages({ panneau, ancien, geste }: { panneau: PanneauTuilesVue
         <ApercusThemes panneau={panneau} geste={geste} />
         <div className="na-options">
           <ChoixTheme panneau={panneau} geste={geste} />
+          <ChoixPanneaux panneau={panneau} geste={geste} />
           <BasculeAccueil ancien={ancien} geste={geste} />
         </div>
       </div>
