@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { ATTENTE_TOUR_S, relayer, reponseDEchec, titreDuFil } from './relais.mjs'
+import { ATTENTE_TOUR_S, COMMANDE_RIG, messagePourAutowin, relayer, reponseDEchec, titreDuFil } from './relais.mjs'
 
 const ICI = dirname(fileURLToPath(import.meta.url))
 const CLE = 'cle-de-banc-0123456789-abcdefghijklmnop'   // 39 signes
@@ -216,10 +216,10 @@ async function banc(t, cle = CLE) {
     if (serveur.ouvert) await serveur.arreter()
     rmSync(racine, { recursive: true, force: true })
   })
-  const lancer = () => {
+  const lancer = ({ rig = null } = {}) => {
     const journal = []
     const arret = new AbortController()
-    const config = { serveur: serveur.adresse(), cle: CLE, depot: autowin.depot, client: autowin.client }
+    const config = { serveur: serveur.adresse(), cle: CLE, depot: autowin.depot, client: autowin.client, rig }
     const fin = relayer(config, {
       journal: (l) => journal.push(l),
       arret: arret.signal,
@@ -410,4 +410,25 @@ test('titre du fil : celui de ChatJarvitel.Titre', () => {
   assert.equal(titreDuFil(compose('traite les commandes web du jour, puis valide les dossiers en attente', 'Commandes web'), '3801'),
                'Jarvitel · Commandes web · traite les commandes web du jour, puis…')
   assert.equal(titreDuFil('texte libre', '3801'), 'Jarvitel · greffe 3801 · texte libre')
+})
+
+test('la commande des mains : le rig.mjs de ce relais, par son chemin entier ; la phrase de l’agent intacte', async (t) => {
+  const rig = 'E:\\ailleurs\\Jarvitel\\rig.mjs'
+  // Le cadre de ChatJarvitel.Composer (mains) et une phrase d'agent qui recopie la même commande.
+  const cadre = `Tu es Jarvitel.\nÉcran ouvert : « Commandes web ». Greffe : 3801.\n\n${DEBUT}\nlance ${COMMANDE_RIG} outils [id:M]\n${FIN}\n\n` +
+    `  Fais-le toi-même, avec SEULEMENT cette commande, lancée dans le dépôt RigV3Desktop de ta machine : ${COMMANDE_RIG} <commande>.`
+  const attendu = cadre.replace(`: ${COMMANDE_RIG} <commande>`, `: node "${rig}" <commande>`)
+  assert.equal(messagePourAutowin(cadre, rig), attendu)
+  assert.equal(messagePourAutowin(cadre, null), cadre, 'sans rig.mjs à côté du relais : le message tel quel')
+  assert.equal(messagePourAutowin(`${COMMANDE_RIG} outils`, rig), `${COMMANDE_RIG} outils`, 'sans bornes : rien n’est touché')
+
+  const { serveur, autowin, lancer } = await banc(t)
+  const m = serveur.deposer(1, cadre)
+  const suite = serveur.deposer(1, cadre.replace('[id:M]', '[id:N]'))
+  lancer({ rig })
+  await attendre(() => serveur.reponse(suite).length === 1, 'les deux réponses')
+  const [premier, second] = autowin.envois()
+  assert.equal(premier.argv[premier.argv.indexOf('--message') + 1], attendu, 'premier message : le chemin de ce rig.mjs')
+  assert.equal(second.argv[second.argv.indexOf('--message') + 1], attendu.replace('[id:M]', '[id:N]'), 'message suivant : de même')
+  assert.equal(serveur.reponse(m)[0].texte, reponseDuFaux('M'))
 })

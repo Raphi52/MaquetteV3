@@ -11,7 +11,8 @@
 //     run, sinon AUTOWIN_FIL_DU_CHAT d'un tour de chat, voir filDuTour). Sans echange lisible, rien ne part (code 1).
 //
 // LE CHEMIN : rig.mjs tourne sur la machine d'Autowin ; il n'atteint jamais le poste de l'agent. Il appelle le serveur RIG V3
-// (RIGV3_SERVEUR) avec la cle du relais (RIGV3_JARVITEL_CLE, en-tete X-RigV3-Jarvitel-Cle) ; le serveur remet l'appel a
+// (RIGV3_SERVEUR) avec la cle du relais (RIGV3_JARVITEL_CLE, en-tete X-RigV3-Jarvitel-Cle), lus dans l'environnement, sinon dans
+// les variables de l'utilisateur Windows (voir reglages) ; le serveur remet l'appel a
 // l'application qui a ouvert CET echange -- son agent, son greffe, sa session -- et a elle seule
 // (Serveur/Socle/Jarvitel/ModuleMainsJarvitel.cs). Chaque geste ecrit au journal de RIG dit alors « par Jarvitel », et chaque
 // ecriture confirmee se relit dans la conversation de l'agent. La cle ne sort jamais d'ici : ni sur stdout, ni sur stderr.
@@ -23,6 +24,7 @@
 //   3 cle absente ou refusee (ou serveur sans cle)   4 outil inconnu   5 refuse par l'agent (ou sans reponse)
 //   6 erreur de l'outil
 
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 
 const CODES = { fait: 0, usage: 1, applicationAbsente: 2, cle: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 }
@@ -56,15 +58,39 @@ class Fin extends Error {
   }
 }
 
-/** Le serveur et la cle, lus dans l'environnement de la machine d'Autowin (les memes que le relais). */
+const REGLAGES = ['RIGV3_SERVEUR', 'RIGV3_JARVITEL_CLE']
+
+/**
+ * Une variable de l'utilisateur Windows (HKCU\Environment), relue a chaque appel ; null sans elle, ou hors de Windows.
+ * Pourquoi : Autowin lance rig.mjs dans SON environnement, celui de son demarrage. Les reglages du relais poses ensuite
+ * (docs/jarvitel-mains.md, « Déplacer Autowin » : variables de l'utilisateur, comme lancer-relais.ps1 les relit) n'y
+ * etaient pas : au parcours du lot 5 (plan-9741df71, 19/12/2026), le tour de Jarvitel n'avait ni RIGV3_SERVEUR ni
+ * RIGV3_JARVITEL_CLE, et toute tache s'arretait la.
+ */
+function variableDeLUtilisateur (nom) {
+  if (process.platform !== 'win32') return null
+  const lu = spawnSync('reg.exe', ['query', 'HKCU\\Environment', '/v', nom], { encoding: 'utf8', windowsHide: true })
+  if (lu.status !== 0) return null
+  const ligne = new RegExp(`^\\s*${nom}\\s+REG_(EXPAND_)?SZ\\s+(.*)$`, 'im').exec(lu.stdout ?? '')
+  if (!ligne) return null
+  const valeur = ligne[2].trim()
+  return ligne[1] ? valeur.replace(/%([^%]+)%/g, (tout, v) => process.env[v] ?? tout) : valeur
+}
+
+/**
+ * Le serveur et la cle de la machine d'Autowin (les memes que le relais) : ceux de l'environnement du tour s'il en porte un,
+ * sinon les deux variables de l'utilisateur Windows. Jamais l'un de chaque : une cle n'ouvre que le serveur qui va avec.
+ */
 function reglages (env) {
-  const serveur = String(env.RIGV3_SERVEUR ?? '').trim().replace(/\/+$/, '')
+  const duTour = REGLAGES.some((nom) => String(env[nom] ?? '').trim())
+  const source = duTour ? env : Object.fromEntries(REGLAGES.map((nom) => [nom, variableDeLUtilisateur(nom)]))
+  const serveur = String(source.RIGV3_SERVEUR ?? '').trim().replace(/\/+$/, '')
   let url
   try { url = new URL(serveur) } catch { url = null }
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
-    throw new Fin(CODES.usage, `RIGV3_SERVEUR ${serveur ? `n'est pas une adresse http(s) : « ${serveur} »` : 'manque'} : l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080).`, 'usage')
+    throw new Fin(CODES.usage, `RIGV3_SERVEUR ${serveur ? `n'est pas une adresse http(s) : « ${serveur} »` : `manque${duTour ? '' : ' (ni dans l\'environnement, ni dans les variables de l\'utilisateur Windows)'}`} : l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080).`, 'usage')
   }
-  const cle = String(env.RIGV3_JARVITEL_CLE ?? '').trim()
+  const cle = String(source.RIGV3_JARVITEL_CLE ?? '').trim()
   if (!cle) throw new Fin(CODES.cle, 'RIGV3_JARVITEL_CLE manque : la clé de relais du serveur RIG (son réglage Jarvitel:CleRelais).', 'cle')
   return { serveur, cle }
 }
