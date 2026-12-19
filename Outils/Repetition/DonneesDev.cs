@@ -550,6 +550,43 @@ public static class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"editions V2 de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>
+    /// LES AFFAIRES DES MODELES « RIG .html » DE REFERENCE du banc tests\EditionsCheck (ModelesHtml.cs ; lot 1 du plan-e9308773, 19/12/2026) : la V3
+    /// y extrait les donnees de quatre editions de RIG_DEV dont RIG v2 a produit le document. Mesure sur RIG_DEV et la copie du 01/12 (lecture seule) :
+    ///   - la lettre d'envoi 4450383 et le certificat de depot des comptes 4450385 de la demande 7062753 (DCA dematerialise d'AATLANTIDE, dossier
+    ///     21246, 27/11/2026) : la demande, ses quatre editions (les pieces jointes de la lettre), son action 1550681, son depot 1029899, son
+    ///     exercice 633865, l'inscrit PM et les etablissements du dossier (le siege du certificat), la facture de la demande. Une demande plus
+    ///     recente (7080016, 02/12/2026) ne convient pas : ses editions sont nees apres la copie du 01/12, que le complement ne prend pas ;
+    ///   - la feuille code-barre 4435248 (demande 7036610, evenement 1718564) : manquaient la demande et son DOSSIER_DEMANDE ;
+    ///   - le certificat de depot PC 4433365 (demande 7033704, depot 130022) : manquaient le depot, son evenement 1718186, sa PC 28513 (entreprise
+    ///     212818, dossier 186418, instance 498158) et le premier etablissement de la PC. Les parents (adresses, codes) suivent.
+    /// </summary>
+    private static CasCopie[] ModelesHtmlDeReference()
+    {
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", "DMND_ID_DMND IN (7062753, 7036610, 7033704)", 3),
+            ("DOSSIER_DEMANDE", "DSSDM_ID_DMND IN (7036610, 7033704)", 20),
+            ("DEMANDE_EDITION", "DMNED_ID_DMND = 7062753", 20),
+            ("ACTION_RCS", "ACTRC_ID_ACTRC = 1550681", 1),
+            ("DOSSIER_RCS", "DSSRC_ID_DSRCS = 21246", 1),
+            ("INSCRIT_PM", "INSPM_ID_DSRCS = 21246", 2),
+            ("ETABLISSEMENT", "ETBLS_ID_DSRCS = 21246", 20),
+            ("DEPOT_RCS", "DPTRC_ID_DPTRC = 1029899", 1),
+            ("EXERCICE", "EXRCC_ID_EXRCC = 633865", 1),
+            ("FACTURE", "FACTU_NUM_DEMANDE = 'D2631000251'", 5),
+            ("DEPOT_PC", "DPTPC_ID_DPTPC = 130022", 1),
+            ("EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR IN (1718186, 1718564)", 2),
+            ("ENTREPRISE", "ENTRP_ID_RPRTR = 212818", 1),
+            ("DOSSIER_RCS", "DSSRC_ID_DSRCS = 186418", 1),
+            ("INSCRIT_PP", "INSPP_ID_DSRCS = 186418", 2),
+            ("PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL = 28513", 1),
+            ("INSTANCE", "INSTN_ID_INSTN = 498158", 1),
+            ("ETABLISSEMENT_PC", "ETBPC_ID_PRCLL = 28513", 20),
+        ];
+        return [.. tables.Select(t => new CasCopie($"modeles RIG .html de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -727,6 +764,7 @@ public static class PreparationDonneesDev
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             .. EditionsDeReference(),
+            .. ModelesHtmlDeReference(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],
