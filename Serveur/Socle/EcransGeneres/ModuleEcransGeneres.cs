@@ -31,6 +31,8 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        // Ce qu'un geste deja valide ne peut plus faire echouer va au journal technique (EcrivainsEcrans.VisualisablesApresValidationAsync).
+        EcrivainsEcrans.Journal = routes.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(EcrivainsEcrans).FullName!);
         routes.MapGet(RoutesEcransGeneres.Lignes, async (string greffe, string procedure, string? texte, string[]? critere, HttpContext http,
                                                          CatalogueGreffes c, LecteursEcrans lecteurs, ServiceDroits droits, BaseRig commune,
                                                          CancellationToken ct) =>
