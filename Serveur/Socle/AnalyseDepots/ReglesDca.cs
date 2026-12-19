@@ -38,6 +38,8 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///   - lot 16 (dca-1.6.0) : presence_affectation_resultat n'est Conforme que si le CODE lit, dans le proces-verbal reconnu, la phrase qui
 ///     affecte le resultat a une destination (LecturesParLeCode.PresenceAffectation) ; valeur_bilan_vs_pvag est d'abord tranche par le code
 ///     sur les deux montants qu'il lit (LecturesParLeCode.ResultatBilanPv), et <see cref="RegleResultat"/> passe au centime ;
+///   - lot 17 (dca-1.7.0) : capital_social_bilan_vs_kbis et taille_entreprise sont d'abord tranches par le code sur les lignes du bilan et du
+///     compte de resultat qu'il lit (LecturesParLeCode.CapitalDuBilan, TailleSurLesChiffres), et <see cref="RegleCapital"/> passe au centime ;
 ///   - REGLES DE CODE SUR VALEURS LUES (<see cref="SurValeurs"/>) : taille_entreprise (coherence_taille_entreprise : la confidentialite
 ///     ou la presentation simplifiee demandee contre les seuils de taille), capital_social_bilan_vs_kbis, valeur_bilan_vs_pvag. Les
 ///     montants sont CITES par la lecture IA (<see cref="LecturesValeurs"/>) ; la comparaison est faite ICI, jamais par l'IA (cadrage).
@@ -1321,7 +1323,9 @@ public static partial class ReglesDca
         return NeSaitPas($"trop peu de critères connus pour trancher ({trouve})", preuve);
     }
 
-    /// <summary>Le capital social du passif du bilan contre celui du registre (v2.CAPITAL) ; un capital variable peut differer.</summary>
+    /// <summary>Le capital social du passif du bilan contre celui du registre (v2.CAPITAL) ; un capital variable peut differer. Regle du cote
+    /// sur (lot 17, dca-1.7.0) : Conforme seulement AU CENTIME ; un ecart d'un euro au plus (bilan arrondi a l'euro) rend « Je ne sais pas »
+    /// -- avant, un euro d'ecart passait Conforme. Le moteur fait d'abord trancher ce controle par le code (LecturesParLeCode.CapitalDuBilan).</summary>
     private static Regle RegleCapital(DossierDca d, Valeurs v)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de capital inscrit");
@@ -1331,9 +1335,10 @@ public static partial class ReglesDca
         var bilan = lu.Montant;
         var preuve = new Preuve(Euros(bilan), lu.Lue.Source, Euros(inscrit), srcBase);
         if (dossier.CapitalVariable) return SansObjet(preuve, "capital variable : le montant du bilan peut différer du capital inscrit");
-        return Math.Abs(bilan - inscrit) <= 1m
-            ? Ok(preuve, "le capital du bilan est celui du registre")
-            : Non(preuve, "le capital du bilan n'est pas celui du registre : une modification du capital n'a peut-être pas été inscrite -- à revoir", null);
+        var ecart = Math.Abs(Math.Round(bilan, 2) - Math.Round(inscrit, 2));
+        if (ecart == 0m) return Ok(preuve, "le capital du bilan est celui du registre, au centime");
+        if (ecart <= 1m) return NeSaitPas($"écart de {Euros(ecart)} entre le capital du bilan et celui du registre (bilan arrondi à l'euro ?) : au centime, ils ne concordent pas", preuve);
+        return Non(preuve, "le capital du bilan n'est pas celui du registre : une modification du capital n'a peut-être pas été inscrite -- à revoir", null);
     }
 
     /// <summary>
@@ -1369,7 +1374,8 @@ public static partial class ReglesDca
         return new string(d.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).Normalize(NormalizationForm.FormC);
     }
 
-    private static readonly HashSet<string> Formes =
+    /// <summary>Les formes juridiques en sigle : <see cref="NomCompare"/> les retire ; un nom de personne qui en suit une est une denomination.</summary>
+    internal static readonly HashSet<string> Formes =
         ["SA", "SAS", "SASU", "SARL", "EURL", "SNC", "SCS", "SCA", "SCI", "SCP", "SELARL", "SELAS", "SELAFA", "SELCA", "SCM", "SCEA", "GAEC", "EARL", "GIE", "SC"];
 
     /// <summary>Une denomination comparable : sans accents, en majuscules, sans ponctuation, sans les formes juridiques (SAS, SARL...).</summary>

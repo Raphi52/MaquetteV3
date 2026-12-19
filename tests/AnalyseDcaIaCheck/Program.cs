@@ -185,6 +185,11 @@ internal static class Programme
             else if (c.Id == QuestionsDca.ResolutionApprouvee)
                 Exiger(res is { Verdict: Verdict.Conforme, Etage: 1 } && res.Preuve?.DeTrouve.Phrase?.Contains("Cette résolution est adoptée", StringComparison.Ordinal) == true,
                        $"porte fermée / {c.Id} : Conforme par le code (« Cette résolution est adoptée à l'unanimité »), étage 1 (rendu : {res.Verdict} e{res.Etage} -- {res.Raison})");
+            // Le signataire et sa qualite sont lus par le CODE (lot 17) : « Le Président, Jean DUPONT » sous le proces-verbal, DUPONT Jean
+            // president au registre -- tranches a l'etage 1, sans appel.
+            else if (c.Id is QuestionsDca.Signataire or QuestionsDca.QualiteSignataire)
+                Exiger(res is { Verdict: Verdict.Conforme, Etage: 1 } && res.Preuve?.DeTrouve.Phrase?.Contains("Jean DUPONT", StringComparison.Ordinal) == true,
+                       $"porte fermée / {c.Id} : Conforme par le code (« Le Président, Jean DUPONT »), étage 1 (rendu : {res.Verdict} e{res.Etage} -- {res.Raison})");
             else
                 Exiger(res.Verdict == Verdict.JeNeSaisPas && res.Raison.Contains(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal),
                        $"porte fermée / {c.Id} : Je ne sais pas « lecture IA non branchée » (rendu : {res.Verdict} -- {res.Raison})");

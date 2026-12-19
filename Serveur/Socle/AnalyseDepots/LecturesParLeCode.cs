@@ -27,6 +27,23 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     PAS un signe moins ici), « s'élevant à -11 808 euros », « Perte de l'exercice : 11 808 euros », un « € » mal code en « ¬ » ;
 ///   - « Fait à Grenoble, le 30 juin 2026 » (9 proces-verbaux sur 126 seulement : la date est le plus souvent dans l'en-tete, « Assemblée
 ///     générale ordinaire du 26 juin 2026 », sans lieu de reunion -- « Je ne sais pas »).
+///
+/// LOT 17 (dca-1.7.0) -- les autres controles de lecture, memes regles du cote sur ; formulations relevees sur les 147 depots du banc dont
+/// les pieces sont sur le partage (RIG_DEV, 2026-12-19) :
+///   - le SIGNATAIRE du proces-verbal (verification_signataire_kbis) et de la declaration de confidentialite (verification_identite_signataire) :
+///     un dirigeant inscrit dont le nom est ecrit MOT A MOT (sans accents ni casse : son nom de famille entier et au moins un de ses prenoms,
+///     aucun autre mot, pas d'initiale ; une personne morale : sa denomination entiere) dans le bloc de signature du proces-verbal (« Certifié
+///     conforme / Le Président / Monsieur Jérémy RENARD ») ou la ligne du signataire de la declaration (« Identité et qualité du représentant
+///     légal signataire : M. AMIOT Nicolas, Gérant », « Représentée par Monsieur Hugo TRANCHAND, gérant ») ;
+///   - la QUALITE du signataire (verification_qualite_signataire) : la fonction ecrite a cote de ce nom (« , gérant », « Le Président »,
+///     « La Gérance ») est celle du registre ;
+///   - la DECISION DE L'ASSOCIE UNIQUE (mention_associe_unique) : « l'associé unique » ou « l'actionnaire unique » ecrit dans le proces-verbal ;
+///   - le CAPITAL du passif du bilan (capital_social_bilan_vs_kbis) : chaque montant de la ligne « Capital social ou individuel » est le
+///     capital inscrit, au centime ;
+///   - la TAILLE (taille_entreprise) : le total du bilan et le chiffre d'affaires, dont TOUS les montants des lignes lues (couche texte) sont
+///     sous les seuils de la categorie demandee -- deux criteres sur trois, comme RIG v2.
+/// Un nom absent du registre, une autre fonction ou un autre capital ne sont « Non conforme » que sur une contradiction nette de la couche
+/// texte (voir chaque lecture) ; ce sont des alertes a revoir, sans motif de reclamation, comme les questions fermees (QuestionsDca).
 /// </summary>
 public static partial class LecturesParLeCode
 {
@@ -41,18 +58,26 @@ public static partial class LecturesParLeCode
     }
 
     /// <summary>Les controles de lecture du catalogue (QuestionsDca) que le code lit AVANT la question fermee.</summary>
-    public static bool Lit(string idControle) => idControle is QuestionsDca.ResolutionApprouvee or QuestionsDca.DateLieuSignature;
+    public static bool Lit(string idControle) => idControle is QuestionsDca.ResolutionApprouvee or QuestionsDca.DateLieuSignature
+        or QuestionsDca.Signataire or QuestionsDca.QualiteSignataire or QuestionsDca.IdentiteSignataireDeclaration or QuestionsDca.AssocieUnique;
 
-    /// <summary>Les regles sur valeurs (ReglesDca.SurValeurs) que le code tranche lui-meme : il lit les DEUX montants.</summary>
-    public static bool TrancheSurValeurs(string idControle) => idControle is ReglesDca.ResultatBilanPv;
+    /// <summary>Les regles sur valeurs (ReglesDca.SurValeurs) que le code tranche lui-meme : il lit les montants sur les pieces.</summary>
+    public static bool TrancheSurValeurs(string idControle) => idControle is ReglesDca.ResultatBilanPv or ReglesDca.CapitalSocial or ReglesDca.Taille;
 
     /// <summary>La lecture par le code du controle <paramref name="idControle"/> (<see cref="Lit"/> ou <see cref="TrancheSurValeurs"/>).
-    /// Ne leve pas pour un texte imprevu : il rend « Je ne sais pas ».</summary>
-    public static Lecture Trancher(string idControle, DossierDca d, PiecesDuFlux lues) => idControle switch
+    /// Ne leve pas pour un texte imprevu : il rend « Je ne sais pas ». Null : rien a lire, la base seule decide (aucun capital inscrit,
+    /// capital variable, aucune confidentialite demandee) -- le resultat de la regle reste tel quel.</summary>
+    public static Lecture? Trancher(string idControle, DossierDca d, PiecesDuFlux lues) => idControle switch
     {
         QuestionsDca.ResolutionApprouvee => ResolutionVotee(d, lues),
         QuestionsDca.DateLieuSignature => DateEtLieu(d, lues),
+        QuestionsDca.Signataire => SignataireDuPv(d, lues),
+        QuestionsDca.QualiteSignataire => QualiteDuSignataire(d, lues),
+        QuestionsDca.IdentiteSignataireDeclaration => SignataireDeLaDeclaration(d, lues),
+        QuestionsDca.AssocieUnique => MentionAssocieUnique(d, lues),
         ReglesDca.ResultatBilanPv => ResultatBilanPv(d, lues),
+        ReglesDca.CapitalSocial => CapitalDuBilan(d, lues),
+        ReglesDca.Taille => TailleSurLesChiffres(d, lues),
         _ => throw new ArgumentOutOfRangeException(nameof(idControle), idControle, "aucune lecture par le code pour ce contrôle"),
     };
 
@@ -644,5 +669,669 @@ public static partial class LecturesParLeCode
                                   $"le résultat affecté ({ReglesDca.Euros(montant)}) n'est pas celui du bilan ({lu}, « {deuxColonnes.Texte.Piece.Fichier} », page {deuxColonnes.Texte.Page.Numero})",
                                   $"Le résultat affecté par l'assemblée ({ReglesDca.Euros(montant)}) n'est pas le résultat de l'exercice inscrit au bilan ({lu})."),
                       (srcPv, a.Texte.Piece), (deuxColonnes.Source, deuxColonnes.Texte.Piece));
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // LOT 17 : LES PAGES ET LES LIGNES LUES
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    private static Lecture NeSaitPas(string raison, Preuve? preuve = null) => new(Verdict.JeNeSaisPas, preuve, Prefixe + raison);
+
+    /// <summary>Les pages du proces-verbal, piece par piece, dans l'ordre : toutes celles d'une piece qui n'est que lui (PJ_236), la seule page
+    /// reconnue d'un recueil (« 1-Bilan Complet.pdf » : les pages qui la suivent sont des comptes, souvent tamponnes « certifié conforme »).</summary>
+    private static List<List<TextePage>> PagesDuPv(PiecesDuFlux lues)
+        => [.. Pages(lues, NaturePiece.AffectationResultat).GroupBy(t => t.Piece)
+                .Select(g => g.Where(t => g.Key.Reperages.All(r => r.Nature == NaturePiece.AffectationResultat)
+                                          || g.Key.Reperages.Any(r => r.Nature == NaturePiece.AffectationResultat && r.Page == t.Page.Numero))
+                              .OrderBy(t => t.Page.Numero).ToList())
+                .Where(l => l.Count > 0)];
+
+    /// <summary>Les pages que le classement reconnait comme <paramref name="nature"/>, elles seules (pas les pages suivantes : celles d'une
+    /// declaration de confidentialite sont le pouvoir du mandataire, une piece d'identite), sans doublon.</summary>
+    private static List<TextePage> PagesReconnues(PiecesDuFlux lues, NaturePiece nature)
+    {
+        var vues = new HashSet<string>(StringComparer.Ordinal);
+        var pages = new List<TextePage>();
+        foreach (var piece in lues.Pieces.Where(p => p.Illisible is null && p.Reperages.Any(r => r.Nature == nature))
+                                         .OrderBy(p => Path.GetFileName(p.Fichier).Contains("Bilan Complet", StringComparison.OrdinalIgnoreCase)))
+            foreach (var page in piece.Pages.Where(p => !p.SansTexte && piece.Reperages.Any(r => r.Nature == nature && r.Page == p.Numero)))
+            {
+                var t = TextePage.De(piece, page);
+                if (vues.Add(t.Plat)) pages.Add(t);
+            }
+        return pages;
+    }
+
+    /// <summary>Une ligne d'une page des comptes reconnue par son intitule : la page, la ligne telle quelle (blancs ramenes a un espace : la
+    /// phrase citee), sa forme comparable et l'intitule trouve (groupe « reste » : ce qui le suit).</summary>
+    private sealed record LigneDesComptes(TextePage Texte, string Ligne, string Norme, Match Intitule)
+    {
+        public Source Source => AnalyseDepots.Source.DePiece(Texte.Piece, Texte.Page.Numero, Ligne);
+        public string Reste => Intitule.Groups["reste"].Value;
+    }
+
+    /// <summary>Les lignes des pages de nature <paramref name="natures"/> dont l'intitule est <paramref name="intitule"/>, sans doublon.</summary>
+    private static List<LigneDesComptes> LignesDesComptes(PiecesDuFlux lues, Regex intitule, params NaturePiece[] natures)
+    {
+        var lignes = new List<LigneDesComptes>();
+        var vues = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var piece in lues.Pieces.Where(p => p.Illisible is null)
+                                         .OrderBy(p => Path.GetFileName(p.Fichier).Contains("Bilan Complet", StringComparison.OrdinalIgnoreCase)))
+        {
+            var pages = piece.Reperages.Where(r => natures.Contains(r.Nature)).Select(r => r.Page).ToHashSet();
+            foreach (var page in piece.Pages.Where(p => !p.SansTexte && pages.Contains(p.Numero)))
+            {
+                var t = TextePage.De(piece, page);
+                foreach (var brute in page.Texte.Normalize(NormalizationForm.FormC).Split('\n'))
+                {
+                    var ligne = Blancs().Replace(brute, " ").Trim();
+                    var norme = Normer(ligne);
+                    if (ligne.Length > 0 && intitule.Match(norme) is { Success: true } m && vues.Add(ligne)) lignes.Add(new LigneDesComptes(t, ligne, norme, m));
+                }
+            }
+        }
+        return lignes;
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // LE CAPITAL DU PASSIF CONTRE LE CAPITAL INSCRIT (capital_social_bilan_vs_kbis)
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// La ligne du capital au passif du bilan, formes relevees sur le banc : « Capital social ou individuel (1) * (Dont versé : …) DA 173 100
+    /// 173 100 », « Capital (dont versé) 80 000 80 000 80 000 », 2033-A « Capital social ou individuel * 120 10 000 10 000 », bilan detaille
+    /// « (dont versé : 5 000 ) 4,46Capital 5 000 3,43 5 000 ». Pas « Capital souscrit non appelé », « Écart de réévaluation incorporé au
+    /// capital », « Capital social = … » (une phrase d'annexe), « Capital social et effectifs », « Composition du capital ».
+    /// </summary>
+    [GeneratedRegex(@"^(?:[^a-z0-9(]*|.*?\(\s*dont\s+verse[^)]*\)\s*(?:\d{1,3},\d{1,2})?\s*)(?>capital(?:\s*social(?:\s*ou\s*individuel)?\b|\b))(?!\s*(?:souscrit|=|et\b|appele|non\b|variable|propre))(?<reste>.*)$")]
+    private static partial Regex LigneCapital();
+
+    /// <summary>Ce qui n'est pas un montant des colonnes : le « dont versé » (entre parentheses ou non, et son montant), l'appel de note
+    /// « (1) », l'asterisque.</summary>
+    [GeneratedRegex(@"\(\s*dont\s+verse[^)]*\)?|dont\s+verse\s*:?\s*(?:\d{1,3}(?:[ .]\d{3})*(?:,\d{1,2})?)?|[({]\s*[1il]\s*[)}]|\*")]
+    private static partial Regex HorsDesColonnes();
+
+    /// <summary>Le code de ligne imprime avant les montants, en tete de ce qui suit l'intitule : DA (2050), 120 (2033-A).</summary>
+    [GeneratedRegex(@"^[^\d]*?[1il|]?(?<code>da|120)\b")]
+    private static partial Regex CodeDuCapital();
+
+    /// <summary>Un pourcentage d'une colonne de bilan detaille (« 4,46 », « 0,37 ») : pas un montant du capital.</summary>
+    [GeneratedRegex(@"^\d{1,2},\d{1,2}$")]
+    private static partial Regex Pourcentage();
+
+    /// <summary>Un bilan presente en milliers d'euros : ses montants ne se comparent pas au capital inscrit.</summary>
+    [GeneratedRegex(@"\ben\s+milliers\b|\bk\s?€|\bkeur\b|\ben\s+k\s?euros\b")]
+    private static partial Regex EnMilliers();
+
+    /// <summary>Les lectures des montants d'une ligne du capital : apres le code de ligne s'il y en a un ; « 120 » suivi d'un montant pouvant
+    /// aussi le commencer (« 120 000 »), la ligne lue telle quelle est une seconde lecture. « 120 » seul est le code d'une ligne non chiffree.</summary>
+    private static List<List<decimal>> LecturesDuCapital(string reste, decimal inscrit)
+    {
+        var t = HorsDesColonnes().Replace(reste, " ");
+        List<decimal> Montants(string s) => [.. Nombres(s).Where(n => !(inscrit >= 100m && Pourcentage().IsMatch(n.Brut))).Select(n => n.Valeur)];
+        if (CodeDuCapital().Match(t) is not { Success: true } code) return [Montants(t)];
+        var apres = Montants(t[(code.Index + code.Length)..]);
+        return code.Groups["code"].Value == "120" && apres.Count > 0 ? [apres, Montants(t)] : [apres];
+    }
+
+    /// <summary>
+    /// Le capital du passif du bilan contre le capital inscrit (v2.CAPITAL), LU PAR LE CODE sur les pages du passif (et du bilan simplifie).
+    ///   - Une ligne du capital dont CHAQUE montant (exercice, exercice precedent, « dont versé » ecrit hors parentheses) est le capital
+    ///     inscrit, au centime -- Conforme, la ligne citee ; quelle que soit la colonne de l'exercice, elle porte ce montant. Une autre ligne
+    ///     du capital, lue dans la couche texte, qui dit un autre montant : « Je ne sais pas ».
+    ///   - Des montants a un euro pres (un bilan arrondi a l'euro : 7 622 pour 7 622,45 €) : « Je ne sais pas ».
+    ///   - Non conforme (sans motif : a revoir, comme ReglesDca.RegleCapital) seulement sur une contradiction nette de la couche texte : une
+    ///     ligne sans code ambigu, aux deux colonnes au moins egales entre elles (le capital n'a pas change dans l'annee), toutes differentes
+    ///     du capital inscrit de plus d'un euro, sur un bilan qui n'est pas en milliers, et aucune autre ligne qui dise autre chose.
+    ///   - Le reste (intitule et montants sur des lignes separees, montants differents d'une colonne a l'autre, page scannee) : « Je ne sais pas ».
+    /// Null (la regle sur la base decide seule) : aucun dossier, aucun capital inscrit, capital variable.
+    /// </summary>
+    public static Lecture? CapitalDuBilan(DossierDca d, PiecesDuFlux lues)
+    {
+        if (d.Dossier is not { Capital: { } inscrit } dossier || dossier.CapitalVariable) return null;
+        inscrit = Math.Round(inscrit, 2);
+        var srcBase = Source.DeChamp(d.ChampDossier("v2.CAPITAL.CPTL_MONTANT"));
+        var lignes = LignesDesComptes(lues, LigneCapital(), NaturePiece.BilanPassif, NaturePiece.BilanSimplifie)
+            .Select(l => (Ligne: l, Lectures: LecturesDuCapital(l.Reste, inscrit))).Where(x => x.Lectures.Any(r => r.Count > 0)).ToList();
+        if (lignes.Count == 0)
+            return NeSaitPas($"aucune ligne « Capital social ou individuel » chiffrée lue au passif du bilan (intitulé et montants sur des lignes séparées, ou page mal lue) : le capital inscrit ({ReglesDca.Euros(inscrit)}) n'est pas comparé");
+        Preuve P(decimal lu, LigneDesComptes l) => new(ReglesDca.Euros(lu), l.Source, ReglesDca.Euros(inscrit), srcBase);
+        static bool Tous(List<decimal> r, Func<decimal, bool> f) => r.Count > 0 && r.All(f);
+
+        var egales = lignes.Where(x => x.Lectures.Any(r => Tous(r, v => v == inscrit))).ToList();
+        if (egales.Count > 0)
+        {
+            var e = egales.OrderBy(x => x.Ligne.Texte.Reconnue).First().Ligne;
+            if (lignes.FirstOrDefault(x => !x.Ligne.Texte.Reconnue && !egales.Contains(x) && x.Lectures.All(r => r.Any(v => Math.Abs(v - inscrit) > 1m))) is { Ligne: not null } autre)
+                return NeSaitPas($"le passif porte le capital inscrit ({ReglesDca.Euros(inscrit)}, « {e.Ligne} »), mais une autre ligne du capital dit « {autre.Ligne.Ligne} » (« {autre.Ligne.Texte.Piece.Fichier} », page {autre.Ligne.Texte.Page.Numero}) : à vérifier sur les pièces", P(inscrit, e));
+            return Garder(new Lecture(Verdict.Conforme, P(inscrit, e),
+                                      $"le capital du passif est celui du registre, au centime : chaque montant de la ligne « {e.Ligne} » vaut {ReglesDca.Euros(inscrit)} (« {e.Texte.Piece.Fichier} », page {e.Texte.Page.Numero})"),
+                          (e.Source, e.Texte.Piece));
+        }
+        if (lignes.FirstOrDefault(x => x.Lectures.Any(r => Tous(r, v => Math.Abs(v - inscrit) <= 1m))) is { Ligne: not null } arrondi)
+            return NeSaitPas($"le passif porte « {arrondi.Ligne.Ligne} », le registre {ReglesDca.Euros(inscrit)} : écart d'un euro au plus (bilan arrondi à l'euro ?) -- au centime, ils ne concordent pas", P(arrondi.Lectures.First(r => r.Count > 0)[0], arrondi.Ligne));
+        var nette = lignes.FirstOrDefault(x => !x.Ligne.Texte.Reconnue && x.Lectures is [{ Count: >= 2 } r] && r.Distinct().Count() == 1);
+        if (nette.Ligne is { } n && !EnMilliers().IsMatch(n.Texte.Norme)
+            && lignes.All(x => x.Ligne.Texte.Reconnue || x.Lectures.Any(r => Tous(r, v => v == nette.Lectures[0][0]))))
+        {
+            var lu = nette.Lectures[0][0];
+            return Garder(new Lecture(Verdict.NonConforme, P(lu, n),
+                                      $"le capital du passif ({ReglesDca.Euros(lu)}, à l'exercice et à l'exercice précédent : « {n.Ligne} ») n'est pas celui du registre ({ReglesDca.Euros(inscrit)}) : une modification du capital n'a peut-être pas été inscrite -- à revoir"),
+                          (n.Source, n.Texte.Piece));
+        }
+        return NeSaitPas($"ligne du capital « {lignes[0].Ligne.Ligne} » (« {lignes[0].Ligne.Texte.Piece.Fichier} », page {lignes[0].Ligne.Texte.Page.Numero}) : ses montants ne sont pas tous le capital inscrit ({ReglesDca.Euros(inscrit)}), et la colonne de l'exercice n'est pas sûre (capital versé, pourcentage, autre exercice, page scannée)");
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // LA TAILLE SUR LES CHIFFRES DES COMPTES (taille_entreprise)
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Le total du bilan : « TOTAL GÉNÉRAL (I à V) », « TOTAL GÉNÉRAL DU PASSIF (I + II + III + IV) », « TOTAL PASSIF », 2033-A
+    /// « Total général (I + II + III) 180 … » ; au passif comme a l'actif (dont le premier montant, le brut, n'est pas plus petit que le net).</summary>
+    [GeneratedRegex(@"^[^a-z0-9]*total\s*(?:general\b(?:\s*(?:de\s+l'|du\s+)?(?:passif|actif|bilan))?|(?:du\s+)?(?:passif|actif|bilan)\b)(?<reste>.*)$")]
+    private static partial Regex LigneTotalBilan();
+
+    /// <summary>Le chiffre d'affaires : « Montant net du chiffre d'affaires », « Chiffre(s) d'affaires net(s) » (2052 : « FJ … FK … FL … »).</summary>
+    [GeneratedRegex(@"(?:montant\s+net\s+du\s+chiffres?\s+d\s*'?\s*affaires|chiffres?\s+d\s*'?\s*affaires\s+nets?)\b(?<reste>.*)$")]
+    private static partial Regex LigneChiffreAffaires();
+
+    /// <summary>Une ligne de la liasse 2052 dont le total (code FL) n'est pas chiffre : son premier montant est celui de la France seule.</summary>
+    [GeneratedRegex(@"\bfj\b(?!.*\bfl\s*\d)")]
+    private static partial Regex SansTotal2052();
+
+    /// <summary>Un critere de taille : respecte ou non (non = « on ne sait pas », jamais « depasse »), ce qui le dit et d'ou.</summary>
+    private sealed record CritereLu(string Nom, bool Respecte, string Valeur, Source? Source, PieceFlux? Piece);
+
+    /// <summary>
+    /// Un critere lu sur les comptes : respecte seulement si des lignes de son intitule sont lues dans la COUCHE TEXTE (une page scannee
+    /// peut perdre un chiffre), qu'une d'elles porte deux colonnes au moins, et que CHAQUE montant de ces lignes -- lu tel quel, sans
+    /// decouper « 218 519 100 » en colonnes : la lecture la plus grande -- est sous le seuil. Quelle que soit la colonne de l'exercice, elle
+    /// est alors sous le seuil. Un montant au-dessus ne dit pas que le seuil est depasse (colonnes collees, brut de l'actif) : « on ne sait pas ».
+    /// </summary>
+    private static CritereLu Critere(string nom, List<LigneDesComptes> lignes, decimal seuil)
+    {
+        CritereLu Inconnu(string raison) => new(nom, false, $"{nom} : {raison}", null, null);
+        var chiffrees = lignes.Select(l => (Ligne: l, Montants: Nombres(l.Reste).Select(n => n.Valeur).ToList())).Where(x => x.Montants.Count > 0).ToList();
+        if (chiffrees.Count == 0) return Inconnu("aucune ligne chiffrée lue (intitulé et montants sur des lignes séparées)");
+        var texte = chiffrees.Where(x => !x.Ligne.Texte.Reconnue).ToList();
+        if (texte.Count == 0) return Inconnu("lu seulement par reconnaissance de texte d'une page scannée (un chiffre perdu changerait la taille)");
+        if (texte.FirstOrDefault(x => SansTotal2052().IsMatch(x.Ligne.Norme)) is { Ligne: not null } france)
+            return Inconnu($"« {france.Ligne.Ligne} » : le total (FL) n'est pas chiffré sur la ligne");
+        var max = texte.SelectMany(x => x.Montants).Max();
+        if (max > seuil)
+            return Inconnu($"un montant lu dépasse le seuil ({ReglesDca.Euros(max)} > {ReglesDca.Euros(seuil)} : « {texte.First(x => x.Montants.Contains(max)).Ligne.Ligne} ») -- colonnes collées ou brut de l'actif, à vérifier");
+        if (texte.FirstOrDefault(x => x.Montants.Count >= 2) is not { Ligne: not null } deux)
+            return Inconnu($"« {texte[0].Ligne.Ligne} » : une seule colonne lue, celle de l'exercice n'est pas sûre");
+        return new(nom, true, $"{nom} : {ReglesDca.Euros(max)} au plus (« {deux.Ligne.Ligne} »)", deux.Ligne.Source, deux.Ligne.Texte.Piece);
+    }
+
+    /// <summary>
+    /// La taille de l'entreprise contre la confidentialite ou la presentation simplifiee demandee (taille_entreprise), sur les chiffres que le
+    /// CODE lit : le total du bilan et le chiffre d'affaires (<see cref="Critere"/>), et les salaries declares au JSON INPI (comme
+    /// ReglesDca.RegleTaille, seuils ReglesDca.Seuils). Deux criteres respectes sur trois : Conforme, les lignes citees. Jamais Non conforme :
+    /// un depassement lu ne dit pas la colonne de l'exercice, et il ne compte qu'apres deux exercices consecutifs (C. com. L.123-16) -- « Je ne
+    /// sais pas », la question des valeurs reste a la lecture IA. Null : aucune confidentialite demandee (la regle rend « sans objet »).
+    /// </summary>
+    public static Lecture? TailleSurLesChiffres(DossierDca d, PiecesDuFlux lues)
+    {
+        var (niveau, srcNiveau) = ReglesDca.NiveauDemande(d);
+        if (niveau == 0) return null;
+        if ((d.Inpi.DateDebut ?? d.Cloture().Date?.AddDays(1).AddYears(-1)) is not { } debut)
+            return NeSaitPas("début de l'exercice inconnu : les seuils de taille applicables ne se choisissent pas");
+        var seuils = ReglesDca.Seuils(niveau, debut);
+        var criteres = new List<CritereLu>
+        {
+            Critere("total du bilan", LignesDesComptes(lues, LigneTotalBilan(), NaturePiece.BilanActif, NaturePiece.BilanPassif, NaturePiece.BilanSimplifie), seuils.Bilan),
+            Critere("chiffre d'affaires", LignesDesComptes(lues, LigneChiffreAffaires(), NaturePiece.CompteResultat, NaturePiece.CompteResultatSimplifie), seuils.Ca),
+            d.Inpi.Lu && d.Inpi.NbSalaries is { } sal
+                ? new CritereLu("salariés", sal <= seuils.Salaries, $"{sal} salarié(s){(sal <= seuils.Salaries ? "" : $" : plus de {seuils.Salaries}")}",
+                                Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.nbSalarie")), null)
+                : new CritereLu("salariés", false, "salariés : non déclarés dans le JSON INPI", null, null),
+        };
+        var respectes = criteres.Where(c => c.Respecte).ToList();
+        if (respectes.Count < 2)
+            return NeSaitPas($"taille pour « {ReglesDca.LibelleNiveau(niveau)} » ({seuils.Texte}) : {string.Join(" ; ", criteres.Select(c => c.Respecte ? $"{c.Nom} sous le seuil" : c.Valeur))} -- deux critères sûrs sur trois sont nécessaires");
+        var trouve = string.Join(" ; ", respectes.Select(c => c.Valeur));
+        return Garder(new Lecture(Verdict.Conforme, new Preuve(trouve, respectes[0].Source!, seuils.Texte, srcNiveau),
+                                  $"{respectes.Count} seuils sur 3 respectés pour « {ReglesDca.LibelleNiveau(niveau)} », chaque montant des lignes lues compris"),
+                      [.. respectes.Where(c => c.Piece is not null).Select(c => (c.Source, c.Piece))]);
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // LE SIGNATAIRE ET SA QUALITE (verification_signataire_kbis, verification_qualite_signataire, verification_identite_signataire)
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Un mot d'une page : sa forme comparable (sans accents, en majuscules), sa place dans <see cref="TextePage.Plat"/>, s'il
+    /// commence par une majuscule, et si un retour a la ligne le separe du mot d'avant (Plat les a ramenes a un espace).</summary>
+    private readonly record struct Mot(string Forme, int Debut, int Fin, bool Majuscule, bool ALaLigne = false);
+
+    /// <summary>Un passage d'une page ou se lit un signataire : [Debut, Fin[ de <see cref="TextePage.Plat"/>.</summary>
+    private sealed record Zone(TextePage Texte, int Debut, int Fin);
+
+    /// <summary>Une qualite lue a cote d'un nom : sa famille (« président », « gérant », « directeur général »…) et sa place.</summary>
+    private sealed record QualiteLue(string Famille, int Debut, int Fin);
+
+    /// <summary>Un dirigeant inscrit nomme mot a mot dans une zone : la place du nom (civilite comprise) et la qualite ecrite a cote.</summary>
+    private sealed record NomLu(Zone Zone, DirigeantDca Dirigeant, int Debut, int Fin, QualiteLue? Qualite)
+    {
+        public string Ecrit => Zone.Texte.Plat[Debut..Fin];
+    }
+
+    /// <summary>Un nom qui n'est pas celui d'un dirigeant inscrit, avec la qualite de dirigeant ecrite a cote (<see cref="Etranger"/>).</summary>
+    private sealed record NomEtranger(Zone Zone, int Debut, int Fin, QualiteLue Qualite)
+    {
+        public string Ecrit => Zone.Texte.Plat[Debut..Fin];
+    }
+
+    [GeneratedRegex(@"\p{L}+")]
+    private static partial Regex SuiteDeLettres();
+
+    private static readonly HashSet<string> Civilites = ["M", "MR", "MME", "MLLE", "MONSIEUR", "MADAME", "MADEMOISELLE", "ME", "MAITRE"];
+
+    private static readonly HashSet<string> MotsDeQualite =
+        ["PRESIDENT", "PRESIDENTE", "PRESIDENCE", "GERANT", "GERANTE", "GERANCE", "COGERANT", "COGERANTE", "CO", "DIRECTEUR", "DIRECTRICE",
+         "GENERAL", "GENERALE", "DELEGUE", "DELEGUEE", "ASSOCIE", "ASSOCIEE", "UNIQUE", "ACTIONNAIRE", "ADMINISTRATEUR", "REPRESENTANT", "LEGAL"];
+
+    /// <summary>Les mots qui encadrent un nom sans en etre : articles, « société », « certifié conforme », « en sa qualité de »…</summary>
+    private static readonly HashSet<string> MotsOutils =
+        ["LE", "LA", "LES", "L", "POUR", "PAR", "DE", "DU", "DES", "D", "ET", "EN", "SA", "SON", "SES", "A", "AU", "SOCIETE", "STE", "QUALITE",
+         "AGISSANT", "CERTIFIE", "CERTIFIEE", "CONFORME", "COPIE", "EXTRAIT", "ORIGINAL", "SIGNE", "SIGNEE", "SIGNATURE", "REPRESENTEE", "REPRESENTE",
+         "ELLE", "MEME", "LU", "APPROUVE", "BON", "SIGNATAIRE"];
+
+    private static List<Mot> MotsDe(TextePage t, int debut, int fin)
+    {
+        var sauts = SautsDeLigne(t);
+        var mots = new List<Mot>();
+        foreach (Match m in SuiteDeLettres().Matches(t.Plat[debut..fin]))
+        {
+            var (d, f) = (debut + m.Index, debut + m.Index + m.Length);
+            var avant = mots.Count > 0 ? mots[^1].Fin : debut;
+            mots.Add(new Mot(ReglesDca.SansAccents(m.Value).ToUpperInvariant(), d, f, char.IsUpper(m.Value[0]), sauts.Any(s => s >= avant && s < d)));
+        }
+        return mots;
+    }
+
+    /// <summary>Les places de <see cref="TextePage.Plat"/> ou les blancs ramenes a un espace contenaient un retour a la ligne : « Monsieur
+    /// Vincent POHER⏎Docusign Envelope ID » n'est pas un nom de quatre mots. Meme mise a plat que TextePage.De.</summary>
+    private static HashSet<int> SautsDeLigne(TextePage t)
+    {
+        var source = Cesure().Replace(t.Page.Texte.Normalize(NormalizationForm.FormC), "");
+        var tete = Blancs().Match(source) is { Success: true, Index: 0 } ? 1 : 0;
+        var sauts = new HashSet<int>();
+        var retire = 0;
+        foreach (Match m in Blancs().Matches(source))
+        {
+            if (m.Value.Contains('\n')) sauts.Add(m.Index - retire - tete);
+            retire += m.Length - 1;
+        }
+        return sauts;
+    }
+
+    /// <summary>Deux mots colles : separes seulement par un blanc (retour a la ligne compris), un trait d'union, une apostrophe ou le point
+    /// d'une abreviation -- les mots attendus d'un nom inscrit se suivent ainsi, meme coupes en fin de ligne (« Roger DE⏎GARDEBOSC »).</summary>
+    private static bool Colles(TextePage t, Mot a, Mot b)
+        => b.Debut - a.Fin <= 3 && t.Plat[a.Fin..b.Debut].All(c => c is ' ' or '-' or '\'' or '\u2019' or '.' or '\u2010' or '\u2011');
+
+    /// <summary>Deux mots d'un meme nom ecrit : colles ET sur la meme ligne. Aux bords d'un nom, un mot a la ligne suivante n'en est pas.</summary>
+    private static bool Lies(TextePage t, Mot a, Mot b) => !b.ALaLigne && Colles(t, a, b);
+
+    /// <summary>Un mot qui peut border un nom sans en faire partie.</summary>
+    private static bool Borne(Mot m)
+        => !m.Majuscule || Civilites.Contains(m.Forme) || MotsDeQualite.Contains(m.Forme) || MotsOutils.Contains(m.Forme) || ReglesDca.Formes.Contains(m.Forme);
+
+    /// <summary>Le nom d'un dirigeant personne physique en mots comparables : son nom de famille, ses prenoms. Un dossier sans ces deux champs
+    /// (dossier d'essai) : « NOM Prénoms », le premier mot est le nom de famille (QuestionsDca.MemeNom). Null pour une personne morale.</summary>
+    private static (HashSet<string> Famille, HashSet<string> Prenoms)? PartiesDuNom(DirigeantDca x)
+    {
+        if (x.PersonneMorale) return null;
+        List<string> Mots(string s) => [.. SuiteDeLettres().Matches(ReglesDca.SansAccents(s).ToUpperInvariant()).Select(m => m.Value)];
+        var (famille, prenoms) = (Mots(x.NomDeFamille), Mots(x.Prenoms));
+        if (famille.Count == 0)
+        {
+            var tous = Mots(x.Nom);
+            if (tous.Count < 2) return null;
+            famille = [tous[0]];
+            prenoms = [.. tous.Skip(1)];
+        }
+        return (new HashSet<string>(famille), new HashSet<string>(prenoms.Except(famille)));
+    }
+
+    /// <summary>
+    /// Les places ou la personne <paramref name="x"/> est nommee MOT A MOT : une civilite facultative, puis des mots qui sont tous de son nom
+    /// -- son nom de famille entier, au moins un de ses prenoms, aucune initiale --, et rien d'autre de colle avant ou apres qu'une borne
+    /// (« Paul Jean DUPONT » n'est pas DUPONT Jean ; « la société DUPONT JEAN » est une societe).
+    /// </summary>
+    private static IEnumerable<(int I, int K)> Personne(List<Mot> mots, TextePage t, DirigeantDca x)
+    {
+        if (PartiesDuNom(x) is not { } parties) yield break;
+        var (famille, prenoms) = parties;
+        for (var i = 0; i < mots.Count; i++)
+        {
+            var civilite = Civilites.Contains(mots[i].Forme);
+            var j = civilite ? i + 1 : i;
+            if (j >= mots.Count || civilite && !Colles(t, mots[i], mots[j])) continue;
+            var k = j;
+            while (k < mots.Count && mots[k].Majuscule && (famille.Contains(mots[k].Forme) || prenoms.Contains(mots[k].Forme)) && (k == j || Colles(t, mots[k - 1], mots[k]))) k++;
+            if (k == j) continue;
+            var nom = mots.Skip(j).Take(k - j).Select(m => m.Forme).ToList();
+            if (!famille.All(nom.Contains) || !nom.Any(prenoms.Contains)) continue;
+            if (k < mots.Count && Lies(t, mots[k - 1], mots[k]) && !Borne(mots[k])) continue;
+            if (!civilite && i > 0 && Lies(t, mots[i - 1], mots[i]) && (!Borne(mots[i - 1]) || mots[i - 1].Forme is "SOCIETE" or "STE" || ReglesDca.Formes.Contains(mots[i - 1].Forme))) continue;
+            yield return (i, k);
+            i = k - 1;
+        }
+    }
+
+    /// <summary>Les places ou la personne morale <paramref name="x"/> est nommee : tous les mots de sa denomination (ReglesDca.NomCompare : sans
+    /// la forme juridique), dans l'ordre, et rien d'autre de colle avant ou apres qu'une borne.</summary>
+    private static IEnumerable<(int I, int K)> Denomination(List<Mot> mots, TextePage t, DirigeantDca x)
+    {
+        var nom = ReglesDca.NomCompare(x.Nom).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (nom.Length == 0 || string.Concat(nom).Length < 3) yield break;
+        for (var i = 0; i + nom.Length <= mots.Count; i++)
+        {
+            if (!Enumerable.Range(0, nom.Length).All(n => mots[i + n].Forme == nom[n] && mots[i + n].Majuscule && (n == 0 || Colles(t, mots[i + n - 1], mots[i + n])))) continue;
+            var k = i + nom.Length;
+            if (k < mots.Count && Lies(t, mots[k - 1], mots[k]) && !Borne(mots[k])) continue;
+            if (i > 0 && Lies(t, mots[i - 1], mots[i]) && !Borne(mots[i - 1])) continue;
+            yield return (i, k);
+        }
+    }
+
+    /// <summary>La famille d'une qualite ecrite a partir du mot <paramref name="n"/> : « Président(e) », « Présidence » (pas « président de
+    /// séance ») ; « Gérant(e) », « Gérance », « co-gérant » ; « directeur général (délégué) » ; « associé unique », « actionnaire unique » ;
+    /// « administrateur ». Null sinon.</summary>
+    private static QualiteLue? FamilleDeQualite(List<Mot> mots, int n)
+    {
+        string A(int m) => m < mots.Count ? mots[m].Forme : "";
+        QualiteLue Q(string famille, int fin) => new(famille, mots[n].Debut, mots[Math.Min(fin, mots.Count - 1)].Fin);
+        return A(n) switch
+        {
+            "PRESIDENT" or "PRESIDENTE" or "PRESIDENCE" => A(n + 1) == "DE" && A(n + 2) == "SEANCE" ? null : Q("président", n),
+            "GERANT" or "GERANTE" or "GERANCE" or "COGERANT" or "COGERANTE" => Q("gérant", n),
+            "CO" when A(n + 1) is "GERANT" or "GERANTE" or "GERANTS" or "GERANTES" => Q("gérant", n + 1),
+            "DIRECTEUR" or "DIRECTRICE" when A(n + 1) is "GENERAL" or "GENERALE"
+                => A(n + 2) is "DELEGUE" or "DELEGUEE" ? Q("directeur général délégué", n + 2) : Q("directeur général", n + 1),
+            "ASSOCIE" or "ASSOCIEE" or "ACTIONNAIRE" when A(n + 1) == "UNIQUE" => Q("associé unique", n + 1),
+            "ADMINISTRATEUR" => Q("administrateur", n),
+            _ => null,
+        };
+    }
+
+    /// <summary>La famille d'une fonction inscrite (FONCTION_DIRIGEANT) : « président du conseil d'administration » est un président.</summary>
+    private static string? FamilleDeFonction(string fonction)
+    {
+        var mots = SuiteDeLettres().Matches(ReglesDca.SansAccents(fonction).ToUpperInvariant()).Select(m => new Mot(m.Value, 0, 0, true)).ToList();
+        return Enumerable.Range(0, mots.Count).Select(n => FamilleDeQualite(mots, n)).FirstOrDefault(q => q is not null)?.Famille;
+    }
+
+    /// <summary>Un dirigeant qui represente ou signe : pas un commissaire aux comptes, que le registre range aussi parmi les dirigeants.</summary>
+    private static bool Signe(DirigeantDca x) => !Normer(x.Fonction).Contains("commissaire", StringComparison.Ordinal);
+
+    /// <summary>Les mots entre deux mots voisins ne sont ni des chiffres ni une longue suite : la qualite peut etre separee du nom par une
+    /// virgule, un retour a la ligne ou un trait de signature (« ____ »).</summary>
+    private static bool Voisins(TextePage t, Mot a, Mot b) => b.Debut - a.Fin <= 40 && !t.Plat[a.Fin..b.Debut].Any(char.IsDigit);
+
+    /// <summary>
+    /// La qualite ecrite a cote du nom [<paramref name="i"/>, <paramref name="k"/>[ : APRES lui (« , gérant », « Président », « , en sa
+    /// qualité de Présidente », « agissant en qualité de gérant »), ou EN TITRE avant lui (« Le Président », « La Gérance », « par le
+    /// Président », « son Gérant, »), seuls des mots outils entre les deux. Les deux et differentes : null (on ne sait pas laquelle).
+    /// </summary>
+    private static QualiteLue? QualiteAutour(List<Mot> mots, TextePage t, int i, int k)
+    {
+        QualiteLue? apres = null, avant = null;
+        for (var n = k; n < mots.Count && n < k + 6 && Voisins(t, mots[n - 1], mots[n]); n++)
+        {
+            if (FamilleDeQualite(mots, n) is { } q) { apres = q; break; }
+            if (!MotsOutils.Contains(mots[n].Forme)) break;
+        }
+        for (var n = i - 1; n >= 0 && n >= i - 6 && Voisins(t, mots[n], mots[n + 1]); n--)
+        {
+            if (MotsDeQualite.Contains(mots[n].Forme))
+            {
+                var debut = n;
+                while (debut > 0 && MotsDeQualite.Contains(mots[debut - 1].Forme)) debut--;
+                if (debut > 0 && mots[debut - 1].Forme is "LE" or "LA" or "L" or "SON" or "SA") avant = FamilleDeQualite(mots, debut);
+                break;
+            }
+            if (!MotsOutils.Contains(mots[n].Forme)) break;
+        }
+        return apres is null ? avant : avant is null || avant.Famille == apres.Famille ? apres : null;
+    }
+
+    /// <summary>Les dirigeants inscrits (ceux qui signent) nommes mot a mot dans la zone, avec la qualite ecrite a cote de chacun.</summary>
+    private static List<NomLu> DirigeantsNommes(DossierDca d, Zone z)
+    {
+        var mots = MotsDe(z.Texte, z.Debut, z.Fin);
+        return [.. from x in d.Dirigeants.Where(Signe)
+                   from p in x.PersonneMorale ? Denomination(mots, z.Texte, x) : Personne(mots, z.Texte, x)
+                   select new NomLu(z, x, mots[p.I].Debut, mots[p.K - 1].Fin, QualiteAutour(mots, z.Texte, p.I, p.K))];
+    }
+
+    private static (string Attendu, Source Source) Inscrits(DossierDca d)
+        => (string.Join(" ; ", d.Dirigeants.Where(Signe).Select(x => $"{x.Nom} ({x.Fonction})")),
+            Source.DeChamp(d.ChampDossier("v2.DIRIGEANT / DIRIGEANT_PP / DIRIGEANT_PM (dirigeants non supprimés)")));
+
+    /// <summary>Une phrase de fond du proces-verbal : un vote, une phrase d'affectation, un titre de resolution, la decision de l'associe unique.</summary>
+    private static IEnumerable<int> FinsDeFond(TextePage t)
+        => new[] { VoteAcquis(), VoteRefuse(), DebutResolution(), VerbeAffectation(), DecisionAssocieUnique() }
+               .SelectMany(r => r.Matches(t.Norme)).Select(m => m.Index + m.Length);
+
+    /// <summary>Une fin de phrase : un point apres une minuscule, un chiffre ou une parenthese (pas celui d'une initiale « M. »).</summary>
+    [GeneratedRegex(@"(?<=[\p{Ll}\d)»""])\.(?=\s|$)")]
+    private static partial Regex FinDePhraseEcrite();
+
+    /// <summary>
+    /// Le bloc de signature de chaque proces-verbal : ce qui suit sa derniere phrase de fond (<see cref="FinsDeFond"/>) jusqu'a la fin de la
+    /// piece, apres la derniere fin de phrase -- « Certifié conforme », « Fait à …, le … », les noms et qualites des signataires, un pied de
+    /// page. 600 caracteres au plus : plus long, ce n'est pas un bloc de signature (une resolution sans vote), il n'est pas lu.
+    /// </summary>
+    private static List<Zone> BlocsDeSignature(PiecesDuFlux lues)
+    {
+        var blocs = new List<Zone>();
+        foreach (var pages in PagesDuPv(lues))
+        {
+            int? page = null;
+            var fin = 0;
+            for (var i = 0; i < pages.Count; i++)
+                foreach (var f in FinsDeFond(pages[i]))
+                    if (page is null || i > page || f > fin) (page, fin) = (i, f);
+            if (page is not { } p) continue;
+            var zones = new List<Zone> { new(pages[p], fin, pages[p].Plat.Length) };
+            zones.AddRange(pages.Skip(p + 1).Select(t => new Zone(t, 0, t.Plat.Length)));
+            for (var i = zones.Count - 1; i >= 0; i--)
+                if (FinDePhraseEcrite().Matches(zones[i].Texte.Plat[zones[i].Debut..zones[i].Fin]).LastOrDefault() is { } point)
+                {
+                    zones = [zones[i] with { Debut = zones[i].Debut + point.Index + 1 }, .. zones.Skip(i + 1)];
+                    break;
+                }
+            if (zones.Sum(z => z.Fin - z.Debut) is > 0 and <= 600) blocs.AddRange(zones.Where(z => z.Fin > z.Debut));
+        }
+        return blocs;
+    }
+
+    /// <summary>Ce qui annonce le signataire d'une declaration : « Identité et qualité du représentant légal signataire : », « Représentée
+    /// (légalement) par », « Je soussigné(e) », « Le soussigné ».</summary>
+    [GeneratedRegex(@"representants?\s+legal(?:aux)?\s+signataires?\s*:?|\brepresentee?s?\s+(?:legalement\s+)?(?:a\s+la\s+presente\s+)?par\b\s*:?|\b(?:je|le|la|les|nous)\s+soussigne\w*\s*:?")]
+    private static partial Regex AvantLeSignataire();
+
+    /// <summary>Ce qui suit le signataire d'une declaration : « …, agissant en qualité de gérant ».</summary>
+    [GeneratedRegex(@"\bagissant\s+(?:au\s+nom\s+et\s+)?en\s+(?:sa\s+|ma\s+|leur\s+)?qualite\b")]
+    private static partial Regex ApresLeSignataire();
+
+    /// <summary>La fin du passage du signataire : la suite de la declaration (objet, attestation, demande, immatriculation).</summary>
+    [GeneratedRegex(@"\b(?:objet|atteste\w*|declare\w*|demande\w*|immatricul\w*)\b")]
+    private static partial Regex ApresLePassage();
+
+    /// <summary>Les passages des pages reconnues comme declaration de confidentialite ou se lit son signataire : 160 caracteres apres ce qui
+    /// l'annonce (<see cref="AvantLeSignataire"/>, coupes a la suite de la declaration), ou la fin de la phrase qui precede « agissant en
+    /// qualité de ». Pas toute la page : une denomination « EURL DUPONT JEAN » n'est pas son signataire.</summary>
+    private static List<Zone> LignesDuSignataire(PiecesDuFlux lues)
+    {
+        var zones = new List<Zone>();
+        foreach (var t in PagesReconnues(lues, NaturePiece.DeclarationConfidentialite))
+        {
+            foreach (Match m in AvantLeSignataire().Matches(t.Norme))
+            {
+                var debut = m.Index + m.Length;
+                var fin = Math.Min(t.Norme.Length, debut + 160);
+                if (ApresLePassage().Match(t.Norme, debut, fin - debut) is { Success: true } suite) fin = suite.Index;
+                if (fin > debut) zones.Add(new Zone(t, debut, fin));
+            }
+            foreach (Match m in ApresLeSignataire().Matches(t.Norme))
+            {
+                var debut = Math.Max(0, m.Index - 100);
+                var coupure = t.Norme.LastIndexOfAny(['.', ':', ';'], Math.Max(0, m.Index - 1), m.Index - debut);
+                if (coupure >= 0) debut = coupure + 1;
+                zones.Add(new Zone(t, debut, Math.Min(t.Norme.Length, m.Index + m.Length + 50)));
+            }
+        }
+        return zones;
+    }
+
+    /// <summary>
+    /// Un signataire nomme qui n'est PAS au registre, sur une contradiction nette : dans la couche texte, une civilite suivie de deux a
+    /// quatre mots (« Monsieur Paul MARTIN ») avec une qualite de dirigeant ecrite a cote (« , gérant », « Le Président »), dont AUCUN mot n'est
+    /// un mot du nom d'un dirigeant inscrit (un nom d'usage, « Romy TURI » pour EPAUD Romy, reste « je ne sais pas »), et aucun dirigeant
+    /// inscrit qui soit une personne morale (son representant n'est pas au registre du dossier). Sous un proces-verbal
+    /// (<paramref name="seance"/>), « Le Président » peut etre le president de seance, un associe : il ne contredit pas le registre.
+    /// </summary>
+    private static NomEtranger? Etranger(DossierDca d, List<Zone> zones, bool seance)
+    {
+        if (d.Dirigeants.Any(x => x.PersonneMorale)) return null;
+        var connus = d.Dirigeants.SelectMany(x => PartiesDuNom(x) is { } p ? p.Famille.Concat(p.Prenoms) : []).ToHashSet();
+        if (connus.Count == 0) return null;
+        foreach (var z in zones.Where(z => !z.Texte.Reconnue))
+        {
+            var mots = MotsDe(z.Texte, z.Debut, z.Fin);
+            for (var i = 0; i < mots.Count; i++)
+            {
+                if (!Civilites.Contains(mots[i].Forme)) continue;
+                var k = i + 1;
+                while (k < mots.Count && k - i <= 4 && mots[k].Majuscule && !Borne(mots[k]) && Lies(z.Texte, mots[k - 1], mots[k])) k++;
+                if (k - i < 3) continue;
+                if (mots.Skip(i + 1).Take(k - i - 1).Any(m => connus.Contains(m.Forme))) return null;
+                if (QualiteAutour(mots, z.Texte, i, k) is { Famille: not "associé unique" } q && !(seance && q.Famille == "président"))
+                    return new NomEtranger(z, mots[i].Debut, mots[k - 1].Fin, q);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Le signataire de <paramref name="quoi"/> est-il un dirigeant inscrit ? Conforme : un dirigeant (pas un commissaire aux comptes) nomme
+    /// MOT A MOT dans une zone du signataire (<see cref="DirigeantsNommes"/>), la phrase citee retrouvee sur la page ; pour un proces-verbal,
+    /// pas celui d'un autre exercice. Non conforme (a revoir, sans motif) : un autre nom, sur une contradiction nette (<see cref="Etranger"/>).
+    /// Sinon « Je ne sais pas » : nom d'usage, initiale, representant d'une personne morale, bloc de signature sans nom.
+    /// </summary>
+    private static Lecture Signataire(DossierDca d, PiecesDuFlux lues, List<Zone> zones, string quoi, bool pv, string sansZone)
+    {
+        if (!d.Dirigeants.Any(Signe)) return NeSaitPas("aucun dirigeant inscrit au dossier : le signataire ne peut pas être comparé");
+        if (zones.Count == 0) return NeSaitPas(sansZone);
+        var (attendu, srcAttendu) = Inscrits(d);
+        Lecture Garde(Lecture l, Source s, PieceFlux piece) => pv ? Garder(d, lues, piece, l, (s, piece)) : Garder(l, (s, piece));
+        if (zones.SelectMany(z => DirigeantsNommes(d, z)).FirstOrDefault() is { } n)
+        {
+            var src = n.Zone.Texte.Source(n.Debut, n.Fin);
+            return Garde(new Lecture(Verdict.Conforme, new Preuve($"« {n.Ecrit} » : {n.Dirigeant.Nom} ({n.Dirigeant.Fonction})", src, attendu, srcAttendu),
+                                     $"{quoi} est signé(e) par un dirigeant inscrit, nommé mot à mot : « {n.Ecrit} » est {n.Dirigeant.Nom} ({n.Dirigeant.Fonction}) (« {n.Zone.Texte.Piece.Fichier} », page {n.Zone.Texte.Page.Numero})"),
+                         src, n.Zone.Texte.Piece);
+        }
+        if (Etranger(d, zones, seance: pv) is { } e)
+        {
+            var src = e.Zone.Texte.Source(Math.Min(e.Debut, e.Qualite.Debut), Math.Max(e.Fin, e.Qualite.Fin));
+            return Garder(new Lecture(Verdict.NonConforme, new Preuve($"« {e.Ecrit} » ({e.Qualite.Famille})", src, attendu, srcAttendu),
+                                      $"{quoi} est signé(e) par « {e.Ecrit} » ({e.Qualite.Famille}), qui n'est pas un dirigeant inscrit au registre : dirigeant non inscrit, ou registre à mettre à jour -- à revoir"),
+                          (src, e.Zone.Texte.Piece));
+        }
+        var z0 = zones[0];
+        var extrait = z0.Texte.Plat[z0.Debut..Math.Min(z0.Fin, z0.Debut + 120)].Trim();
+        return NeSaitPas($"aucun dirigeant inscrit ({attendu}) n'est nommé mot à mot là où signe {quoi} (« {extrait} », « {z0.Texte.Piece.Fichier} », page {z0.Texte.Page.Numero}) : nom d'usage, initiale, signature sans nom ou représentant d'une personne morale -- à vérifier");
+    }
+
+    /// <summary>verification_signataire_kbis : le signataire du proces-verbal, dans son bloc de signature (<see cref="BlocsDeSignature"/>).</summary>
+    public static Lecture SignataireDuPv(DossierDca d, PiecesDuFlux lues)
+        => Signataire(d, lues, BlocsDeSignature(lues), "le procès-verbal", pv: true,
+                      "aucun bloc de signature lu après la dernière résolution du procès-verbal (« Certifié conforme », nom du signataire)");
+
+    /// <summary>verification_identite_signataire : le signataire de la declaration de confidentialite (<see cref="LignesDuSignataire"/>).</summary>
+    public static Lecture SignataireDeLaDeclaration(DossierDca d, PiecesDuFlux lues)
+        => Signataire(d, lues, LignesDuSignataire(lues), "la déclaration de confidentialité", pv: false,
+                      "aucune ligne du signataire lue dans la déclaration de confidentialité (« Identité et qualité du représentant légal signataire : … », « Représentée par … », « Je soussigné … »)");
+
+    /// <summary>
+    /// verification_qualite_signataire : la qualite ecrite a cote du nom d'un dirigeant inscrit, dans le bloc de signature du proces-verbal
+    /// (<see cref="QualiteAutour"/>), est l'une de ses fonctions inscrites (meme famille : « Présidente » et « président du conseil
+    /// d'administration » ; « La Gérance » et « gérant ») -- Conforme ; « associé unique » pour une societe inscrite a associe unique --
+    /// Conforme (QuestionsDca). Une autre fonction, lue dans la couche texte, quand toutes les fonctions inscrites de la personne sont
+    /// connues -- Non conforme (a revoir, sans motif) ; sauf « président » : il peut etre le president de seance. Aucune qualite ecrite a
+    /// cote du nom, ou aucun dirigeant nomme : « Je ne sais pas ».
+    /// </summary>
+    public static Lecture QualiteDuSignataire(DossierDca d, PiecesDuFlux lues)
+    {
+        if (!d.Dirigeants.Any(Signe)) return NeSaitPas("aucun dirigeant inscrit au dossier : la qualité du signataire ne peut pas être comparée");
+        var zones = BlocsDeSignature(lues);
+        if (zones.Count == 0) return NeSaitPas("aucun bloc de signature lu après la dernière résolution du procès-verbal : la qualité du signataire n'est pas lue");
+        var noms = zones.SelectMany(z => DirigeantsNommes(d, z)).ToList();
+        if (noms.Count == 0) return NeSaitPas("aucun dirigeant inscrit n'est nommé mot à mot dans le bloc de signature du procès-verbal : la qualité n'est rattachée à personne");
+        var srcInscrits = Inscrits(d).Source;
+        List<string?> Fonctions(NomLu n) => [.. d.Dirigeants.Where(x => x.Nom == n.Dirigeant.Nom).Select(x => FamilleDeFonction(x.Fonction))];
+        Source Citation(NomLu n) => n.Zone.Texte.Source(Math.Min(n.Debut, n.Qualite!.Debut), Math.Max(n.Fin, n.Qualite.Fin));
+        foreach (var n in noms.Where(n => n.Qualite is not null))
+        {
+            var src = Citation(n);
+            if (n.Qualite!.Famille == "associé unique")
+            {
+                if (d.Dossier?.AssocieUnique != true) continue;
+                var srcAu = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"));
+                return Garder(d, lues, n.Zone.Texte.Piece, new Lecture(Verdict.Conforme, new Preuve($"associé unique : « {n.Ecrit} »", src, "associé unique", srcAu),
+                                  $"« {n.Ecrit} » signe en associé unique ; la société est inscrite à associé unique"), (src, n.Zone.Texte.Piece));
+            }
+            if (Fonctions(n).Contains(n.Qualite.Famille))
+                return Garder(d, lues, n.Zone.Texte.Piece, new Lecture(Verdict.Conforme, new Preuve($"{n.Qualite.Famille} : « {n.Ecrit} »", src, $"{n.Dirigeant.Nom} ({n.Dirigeant.Fonction})", srcInscrits),
+                                  $"« {n.Ecrit} » signe en qualité de {n.Qualite.Famille}, sa fonction inscrite ({n.Dirigeant.Fonction})"), (src, n.Zone.Texte.Piece));
+        }
+        // « Le Président » sous un proces-verbal de SARL est le president de SEANCE (le gerant qui preside l'assemblee, flux 89012 de RIG_DEV,
+        // valide) : un « président » lu ne contredit jamais une autre fonction inscrite.
+        if (noms.FirstOrDefault(n => n.Qualite is { Famille: not ("associé unique" or "président") } && !n.Zone.Texte.Reconnue && Fonctions(n) is var f && f.All(x => x is not null)) is { } autre)
+        {
+            var src = Citation(autre);
+            return Garder(new Lecture(Verdict.NonConforme, new Preuve($"{autre.Qualite!.Famille} : « {autre.Ecrit} »", src, $"{autre.Dirigeant.Nom} ({autre.Dirigeant.Fonction})", srcInscrits),
+                                      $"« {autre.Ecrit} » signe en qualité de {autre.Qualite.Famille}, mais le registre l'inscrit {autre.Dirigeant.Fonction} -- à revoir"),
+                          (src, autre.Zone.Texte.Piece));
+        }
+        var n0 = noms[0];
+        return NeSaitPas($"« {n0.Ecrit} » ({n0.Dirigeant.Fonction} au registre) est nommé dans le bloc de signature, mais aucune qualité n'est écrite à côté de son nom (« Le Président », « , gérant »), ou elle n'est pas sûre -- à vérifier");
+    }
+
+    // --------------------------------------------------------------------------------------------------------------------------------
+    // LA DECISION DE L'ASSOCIE UNIQUE (mention_associe_unique)
+    // --------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>L'associe unique qui DECIDE : « Décisions (à caractère ordinaire) de l'associé unique », « Réunion de l'associé unique »,
+    /// « votée / prise par l'associé unique », « L'actionnaire unique, après avoir…, approuve / décide / constate » (l'associe unique SUJET
+    /// du verbe). Pas la seule forme de la societe (« Société à actionnaire unique », « SARL à associé unique » : flux 89082 et 89160 de
+    /// RIG_DEV), ni une convocation (« Convocation de l'associée unique. La Présidente décide de convoquer… » : flux 89125).</summary>
+    [GeneratedRegex(@"\b(?:decisions?|deliberations?|reunion)\b(?:\s+[a-z]+){0,3}?\s+(?:de\s+l'|du\s+)(?:associee?|actionnaire)\s+unique\b"
+                    + @"|\bpar\s+l'(?:associee?|actionnaire)\s+unique\b"
+                    + @"|\bl'(?:associee?|actionnaire)\s+unique\b(?:\s*,(?:[^.;]|(?<=\d)\.(?=\d)){0,200}?,)?\s+(?:decide|approuve|constate|prend\s+acte|statuant|arrete)\b")]
+    private static partial Regex AssocieUniqueEcrit();
+
+    /// <summary>
+    /// La societe est inscrite a associe unique (la question ne se pose qu'alors : ControleIa.AvantLecture) ; le proces-verbal dit-il que
+    /// l'associe unique decide (<see cref="AssocieUniqueEcrit"/>) ? Oui : Conforme, la phrase citee (pas sur un proces-verbal d'un autre
+    /// exercice). Non : « Je ne sais pas », jamais Non conforme -- l'absence d'un mot n'est pas la preuve d'une assemblee d'associes.
+    /// </summary>
+    public static Lecture MentionAssocieUnique(DossierDca d, PiecesDuFlux lues)
+    {
+        var srcAu = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_ASSOCIE_UNIQUE"));
+        foreach (var t in PagesDuPv(lues).SelectMany(p => p))
+            if (AssocieUniqueEcrit().Match(t.Norme) is { Success: true } m)
+            {
+                var src = t.Source(m.Index, m.Index + m.Length);
+                return Garder(d, lues, t.Piece, new Lecture(Verdict.Conforme, new Preuve("décision de l'associé unique", src, "une société à associé unique, approuvée par décision de l'associé unique", srcAu),
+                                  $"le procès-verbal nomme l'associé unique (« {t.Piece.Fichier} », page {t.Page.Numero}) ; la société est inscrite à associé unique"), (src, t.Piece));
+            }
+        return NeSaitPas("le procès-verbal ne nomme pas l'associé unique (« décisions de l'associé unique », « l'associé unique décide ») : assemblée d'associés, ou formulation inconnue -- à vérifier");
     }
 }

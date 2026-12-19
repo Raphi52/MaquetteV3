@@ -70,6 +70,7 @@ internal static class Programme
         await DatesImprimeesAsync(racine);
         await FormeEtDeclarationAsync(racine);
         await ProcesVerbalAsync(racine);
+        await SignatairesCapitalTailleAsync(racine);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0
@@ -254,8 +255,12 @@ internal static class Programme
         a = await new MoteurAnalyse(piecesConformes, new IaFixe((_, _) => throw new TimeoutException("délai de 30 s dépassé")), ControlesBanc).AnalyserAsync(conforme, CancellationToken.None);
         Exiger(De(a, "presence_signature") is { Verdict: Verdict.JeNeSaisPas } s1 && s1.Raison.Contains("lecture IA en échec : délai de 30 s dépassé"),
                $"IA qui lève : « Je ne sais pas : lecture IA en échec » (rendu : {De(a, "presence_signature").Raison})");
-        Exiger(De(a, ReglesDca.CapitalSocial) is { Verdict: Verdict.JeNeSaisPas } s2 && s2.Raison.Contains("lecture IA en échec"),
-               $"IA qui lève : le capital ne sait pas non plus (rendu : {De(a, ReglesDca.CapitalSocial).Raison})");
+        // La taille (le code ne lit qu'une colonne du total et du chiffre d'affaires de ce dossier) attend les valeurs de la lecture IA : elle
+        // ne sait pas, et dit pourquoi ; le capital, lu par le code sur le passif depuis dca-1.7.0 (lot 17), ne depend pas d'elle.
+        Exiger(De(a, ReglesDca.Taille) is { Verdict: Verdict.JeNeSaisPas } s2 && s2.Raison.Contains("lecture IA en échec"),
+               $"IA qui lève : la taille ne sait pas non plus (rendu : {De(a, ReglesDca.Taille).Raison})");
+        Exiger(De(a, ReglesDca.CapitalSocial) is { Verdict: Verdict.Conforme, Etage: 1 },
+               $"IA qui lève : le capital, lu par le code, reste tranché (rendu : {De(a, ReglesDca.CapitalSocial).Verdict} -- {De(a, ReglesDca.CapitalSocial).Raison})");
         Exiger(a.Etat == EtatAnalyse.Finie && a.Synthese == Synthese.AReviser, "IA qui lève : l'analyse est finie, à revoir");
 
         // Une reponse qui « sait » sans phrase citee n'est pas une reponse.
@@ -677,21 +682,15 @@ internal static class Programme
             };
         async Task<ResultatControle> Lu(string id, PiecesDuFlux p)
             => (await new MoteurAnalyse(new LecteurPiecesEssai(p), null, QuestionsDca.Controles).AnalyserAsync(d, CancellationToken.None)).Resultats.Single(x => x.Id == id);
-        // Chaque phrase citee d'un verdict tranche est sur sa page (aux blancs pres) : 0 « Conforme » sans citation retrouvee.
-        bool Cite(ResultatControle r, PiecesDuFlux p)
-            => r.Preuve is { } preuve && new[] { preuve.DeTrouve, preuve.DAttendu }.Where(s => s.Piece is not null)
-                   .All(s => p.Pieces.FirstOrDefault(x => x.Fichier == s.Piece)?.Pages.FirstOrDefault(x => x.Numero == s.Page) is { } page
-                             && Espaces(page.Texte).Contains(Espaces(s.Phrase!), StringComparison.Ordinal))
-               && r.Preuve.DeTrouve.Piece is not null;
         const string Base = "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nTroisième résolution : l'assemblée décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, au compte report à nouveau.";
 
         // --- presence_resolution_approuvee
         var r = await Lu(QuestionsDca.ResolutionApprouvee, p1);
-        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Cite(r, p1) && r.Preuve!.DeTrouve.Phrase!.Contains("Cette résolution est adoptée", StringComparison.Ordinal),
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Citee(r, p1) && r.Preuve!.DeTrouve.Phrase!.Contains("Cette résolution est adoptée", StringComparison.Ordinal),
                $"résolution : le vote « Cette résolution est adoptée » suit la phrase d'affectation : conforme par le code, la phrase citée (rendu : {r.Verdict} e{r.Etage}, {r.Raison}, {r.Preuve?.DeTrouve})");
         var pRejet = Avec(Base + " Mise aux voix, cette résolution est rejetée à la majorité.");
         r = await Lu(QuestionsDca.ResolutionApprouvee, pRejet);
-        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1 } && Cite(r, pRejet) && r.Preuve!.DeTrouve.Phrase!.Contains("rejetée", StringComparison.Ordinal)
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1 } && Citee(r, pRejet) && r.Preuve!.DeTrouve.Phrase!.Contains("rejetée", StringComparison.Ordinal)
                && r.MotifReclamation?.Contains("résolution d'affectation du résultat votée", StringComparison.Ordinal) == true,
                $"résolution rejetée (couche texte) : non conforme, la phrase du rejet citée, le motif du catalogue (rendu : {r.Verdict}, {r.Raison}, {r.MotifReclamation})");
         r = await Lu(QuestionsDca.ResolutionApprouvee, Avec(Base + " Mise aux voix, cette résolution est rejetée à la majorité.", reconnaissance: ScanPv));
@@ -706,7 +705,7 @@ internal static class Programme
         const string Au = "PROCÈS-VERBAL DES DÉCISIONS DE L'ASSOCIÉ UNIQUE DU 28/03/2025\nDEUXIÈME DÉCISION L'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves.";
         var pAu = Avec(Au);
         r = await Lu(QuestionsDca.ResolutionApprouvee, pAu);
-        Exiger(r is { Verdict: Verdict.Conforme } && Cite(r, pAu) && r.Preuve!.DeTrouve.Phrase!.Contains("L'associé unique décide d'affecter", StringComparison.Ordinal),
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, pAu) && r.Preuve!.DeTrouve.Phrase!.Contains("L'associé unique décide d'affecter", StringComparison.Ordinal),
                $"décisions de l'associé unique : « L'associé unique décide d'affecter » est la décision prise : conforme (rendu : {r.Verdict}, {r.Raison})");
         r = await Lu(QuestionsDca.ResolutionApprouvee, Avec("PROPOSITION D'AFFECTATION DU RÉSULTAT SOUMISE À L'ASSEMBLÉE GÉNÉRALE DU 28/03/2025\nL'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves."));
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("proposition ou de projet"), $"jumeau : la même phrase dans une proposition soumise à l'assemblée : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
@@ -716,7 +715,7 @@ internal static class Programme
 
         // --- presence_affectation_resultat (etage 1)
         r = await Lu(ReglesDca.PresenceAffectation, p1);
-        Exiger(r is { Verdict: Verdict.Conforme } && Cite(r, p1) && r.Preuve!.DeTrouve.Phrase!.Contains("décide d'affecter le bénéfice", StringComparison.Ordinal),
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p1) && r.Preuve!.DeTrouve.Phrase!.Contains("décide d'affecter le bénéfice", StringComparison.Ordinal),
                $"affectation : la phrase « décide d'affecter … au compte report à nouveau » citée : conforme (rendu : {r.Verdict}, {r.Preuve?.DeTrouve})");
         r = await Lu(ReglesDca.PresenceAffectation, Avec("PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nPremière résolution : l'assemblée approuve les comptes de l'exercice. Cette résolution est adoptée."));
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune phrase n'y affecte le résultat"),
@@ -726,13 +725,13 @@ internal static class Programme
 
         // --- valeur_bilan_vs_pvag : les deux montants lus par le code
         r = await Lu(ReglesDca.ResultatBilanPv, p1);
-        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve: { Trouve: "45 230 €", Attendu: "45 230 €" } } && Cite(r, p1)
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve: { Trouve: "45 230 €", Attendu: "45 230 €" } } && Citee(r, p1)
                && r.Preuve.DeTrouve.Piece == Pv && r.Preuve.DAttendu is { Piece: Bilan, Page: 2 },
                $"résultat : 45 230 € au PV et sur le bilan (page 2), au centime : conforme par le code, les deux phrases citées (rendu : {r.Verdict} e{r.Etage}, {r.Raison}, {r.Preuve?.DeTrouve} / {r.Preuve?.DAttendu})");
         const string DeuxColonnes = "BILAN - PASSIF au 31/12/2024\nCapital social ou individuel 10 000\nRésultat de l'exercice (bénéfice ou perte) 45 230 38 100\nTOTAL GENERAL 850 000";
         var pDiff = Avec(Base.Replace("45 230", "52 000"), DeuxColonnes);
         r = await Lu(ReglesDca.ResultatBilanPv, pDiff);
-        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1, Preuve.Trouve: "52 000 €" } && Cite(r, pDiff)
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1, Preuve.Trouve: "52 000 €" } && Citee(r, pDiff)
                && r.MotifReclamation == "Le résultat affecté par l'assemblée (52 000 €) n'est pas le résultat de l'exercice inscrit au bilan (45 230 €).",
                $"montant différent (PV 52 000 €, bilan 45 230 € puis 38 100 € de l'exercice précédent) : non conforme, les deux phrases citées et le motif (rendu : {r.Verdict}, {r.Raison}, {r.MotifReclamation})");
         r = await Lu(ReglesDca.ResultatBilanPv, Avec(Base.Replace("45 230", "52 000"), DeuxColonnes, ScanPv));
@@ -808,11 +807,11 @@ internal static class Programme
         // --- verification_date_lieu_signature
         var pFait = Avec(Base + "\nFait à Grenoble, le 28 mars 2025\nLe Président, Jean DUPONT");
         r = await Lu(QuestionsDca.DateLieuSignature, pFait);
-        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve.Trouve: "fait à Grenoble, le 28/03/2025" } && Cite(r, pFait),
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve.Trouve: "fait à Grenoble, le 28/03/2025" } && Citee(r, pFait),
                $"« Fait à Grenoble, le 28 mars 2025 » entre la clôture (31/12/2024) et le flux (10/04/2025) : conforme par le code (rendu : {r.Verdict} e{r.Etage}, {r.Preuve?.Trouve}, {r.Raison})");
         var pAvant = Avec(Base + "\nFait à Grenoble, le 15 décembre 2024");
         r = await Lu(QuestionsDca.DateLieuSignature, pAvant);
-        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1 } && Cite(r, pAvant) && r.Raison.Contains("AVANT la clôture") && r.MotifReclamation is not null,
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1 } && Citee(r, pAvant) && r.Raison.Contains("AVANT la clôture") && r.MotifReclamation is not null,
                $"PV fait le 15/12/2024, avant la clôture : non conforme, la formule citée (rendu : {r.Verdict}, {r.Raison})");
         r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 15 décembre 2024", reconnaissance: ScanPv));
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"la même date lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
@@ -823,6 +822,222 @@ internal static class Programme
         r = await Lu(QuestionsDca.DateLieuSignature, p1);
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("aucune formule « Fait à") && r.Raison.Contains(MoteurAnalyse.IaNonBranchee),
                $"date seulement dans l'en-tête, sans « Fait à … » (formulation inconnue) : je ne sais pas, puis la porte IA fermée (rendu : {r.Verdict}, {r.Raison})");
+    }
+
+    /// <summary>Chaque phrase citee d'un verdict tranche est sur sa page (aux blancs pres) : 0 « Conforme » sans citation retrouvee.</summary>
+    private static bool Citee(ResultatControle r, PiecesDuFlux p)
+        => r.Preuve is { } preuve && new[] { preuve.DeTrouve, preuve.DAttendu }.Where(s => s.Piece is not null)
+               .All(s => p.Pieces.FirstOrDefault(x => x.Fichier == s.Piece)?.Pages.FirstOrDefault(x => x.Numero == s.Page) is { } page
+                         && Espaces(page.Texte).Contains(Espaces(s.Phrase!), StringComparison.Ordinal))
+           && r.Preuve.DeTrouve.Piece is not null;
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LOT 17 : SIGNATAIRE, QUALITE, ASSOCIE UNIQUE, CAPITAL ET TAILLE LUS PAR LE CODE (dca-1.7.0)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Les controles de lecture que le CODE tranche depuis dca-1.7.0 (LecturesParLeCode.cs), sur les variantes du dossier 1 (cloture
+    /// 31/12/2024, petite entreprise, 12 salaries ; PV « 4-Procès-verbal AGO.pdf », passif « 1-Bilan Annuel.pdf » page 2, declaration « 2-… »,
+    /// compte de resultat « 3-… ») avec le vrai catalogue et SANS lecture IA. Pour chacun : Conforme seulement sur une egalite exacte (nom ecrit
+    /// mot a mot, montant au centime, chaque montant sous le seuil) avec la phrase citee retrouvee sur sa page ; Non conforme sur une
+    /// contradiction nette de la couche texte, sans motif de reclamation (a revoir) ; « Je ne sais pas » pour le reste -- et chaque refus a son
+    /// jumeau. Les formes sont celles relevees sur les 147 depots du banc (RIG_DEV, 2026-12-19).
+    /// </summary>
+    private static async Task SignatairesCapitalTailleAsync(string racine)
+    {
+        Console.WriteLine("=== signataire, qualité, associé unique, capital et taille lus par le code (lot 17)");
+        const string Pv = "4-Procès-verbal AGO.pdf", Bilan = "1-Bilan Annuel.pdf", Decla = "2-Déclaration de confidentialité.pdf", Cr = "3-Compte de résultat.pdf";
+        const string Scan = "lue par reconnaissance de texte (confiance 88 %)";
+        var p1 = PiecesEssai(racine, "1-conforme");
+        // Le registre tel que DossierDca.LireAsync le lit : nom de famille et prenoms separes, la denomination d'une personne morale.
+        DirigeantDca Pp(string famille, string prenoms, string fonction) => new() { Nom = $"{famille} {prenoms}", Fonction = fonction, NomDeFamille = famille, Prenoms = prenoms };
+        var d1 = DossierEssai(racine, "1-conforme");
+        var d = d1 with { Dirigeants = [Pp("DUPONT", "Jean Pierre", "président")] };
+        DossierDca Avec(params DirigeantDca[] dirigeants) => d with { Dirigeants = dirigeants };
+        PiecesDuFlux Page(PiecesDuFlux p, string fichier, int page, string texte, string? reconnaissance = null)
+            => p with { Pieces = [.. p.Pieces.Select(x => x.Fichier != fichier ? x : x with { Pages = [.. x.Pages.Select(pg => pg.Numero != page ? pg : pg with { Texte = texte, Reconnaissance = reconnaissance })] })] };
+        const string Corps = "PROCÈS-VERBAL DE L'ASSEMBLÉE GÉNÉRALE ORDINAIRE DU 28/03/2025\nTroisième résolution : l'assemblée décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, au compte report à nouveau. Cette résolution est adoptée à l'unanimité.\n";
+        PiecesDuFlux Pvs(string signature, string? reconnaissance = null) => Page(p1, Pv, 1, Corps + signature, reconnaissance);
+        async Task<ResultatControle> Lu(string id, DossierDca dossier, PiecesDuFlux p, ILecteurIa? ia = null)
+            => (await new MoteurAnalyse(new LecteurPiecesEssai(p), ia, QuestionsDca.Controles).AnalyserAsync(dossier, CancellationToken.None)).Resultats.Single(x => x.Id == id);
+        string Vu(ResultatControle r) => $"{r.Verdict} e{r.Etage}, {r.Raison}, « {r.Preuve?.Trouve} »";
+        bool Inconnu(ResultatControle r, string raison) => r.Verdict == Verdict.JeNeSaisPas && r.Raison.Contains(raison, StringComparison.Ordinal);
+
+        // --- verification_signataire_kbis : le nom sous la formule finale, mot a mot
+        var p = Pvs("Certifié conforme\nLe Président\nMonsieur Jean DUPONT");
+        var r = await Lu(QuestionsDca.Signataire, d, p);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, MotifReclamation: null } && Citee(r, p) && r.Preuve!.Trouve.Contains("Monsieur Jean DUPONT", StringComparison.Ordinal),
+               $"signataire « Monsieur Jean DUPONT » sous « Certifié conforme », DUPONT Jean Pierre au registre : conforme par le code, la phrase citée (rendu : {Vu(r)})");
+        foreach (var (signature, pourquoi) in new[]
+                 {
+                     ("Monsieur J. DUPONT", "une initiale"), ("Monsieur Paul Jean DUPONT", "un prénom de plus"), ("Monsieur DUPONT", "le nom de famille seul"),
+                     ("Monsieur Jean DUPONT Docusign Envelope ID: 2B3EC909", "un mot collé sur la même ligne"),
+                 })
+        {
+            r = await Lu(QuestionsDca.Signataire, d, Pvs($"Certifié conforme\nLe Président\n{signature}"));
+            Exiger(Inconnu(r, "mot à mot") && r.Raison.EndsWith(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal),
+                   $"signataire « {signature} » ({pourquoi}) : jamais conforme, je ne sais pas puis la porte IA fermée (rendu : {Vu(r)})");
+        }
+        p = Pvs("Certifié conforme\nLe Président\nMonsieur Jean DUPONT\nDocusign Envelope ID: 2B3EC909");
+        r = await Lu(QuestionsDca.Signataire, d, p);
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p), $"jumeau : le même mot à la ligne suivante n'est pas du nom : conforme (rendu : {Vu(r)})");
+        p = Pvs("Certifié conforme\nLe Président\nMonsieur Jean\nDUPONT");
+        r = await Lu(QuestionsDca.Signataire, d, p);
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p), $"le nom inscrit coupé en fin de ligne (« Jean⏎DUPONT ») : conforme (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.Signataire, d, Pvs("Certifié conforme\nPour la société DUPONT JEAN"));
+        Exiger(Inconnu(r, "mot à mot"), $"« la société DUPONT JEAN » est une dénomination, pas le dirigeant : je ne sais pas (rendu : {Vu(r)})");
+        // Un autre nom, avec une qualite de dirigeant : non conforme (a revoir), sur la seule couche texte ; « Le Président » peut etre le
+        // president de seance ; un prenom commun (nom d'usage ?) ou une personne morale au registre : on ne sait pas.
+        var gerant = Avec(Pp("DUPONT", "Jean Pierre", "gérant"));
+        p = Pvs("Certifié conforme\nLe Gérant\nMonsieur Paul MARTIN");
+        r = await Lu(QuestionsDca.Signataire, gerant, p);
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1, MotifReclamation: null } && Citee(r, p) && r.Raison.Contains("Paul MARTIN"),
+               $"« Le Gérant, Monsieur Paul MARTIN », DUPONT Jean Pierre gérant au registre : non conforme sans motif (à revoir), la phrase citée (rendu : {Vu(r)})");
+        foreach (var (dossier, pieces, pourquoi) in new (DossierDca, PiecesDuFlux, string)[]
+                 {
+                     (gerant, Pvs("Certifié conforme\nLe Gérant\nMonsieur Paul MARTIN", Scan), "lu par reconnaissance de texte"),
+                     (gerant, Pvs("Certifié conforme\nLe Président\nMonsieur Paul MARTIN"), "« Le Président » : président de séance ?"),
+                     (gerant, Pvs("Certifié conforme\nLe Gérant\nMonsieur Jean MARTIN"), "un prénom du dirigeant inscrit"),
+                     (Avec(new DirigeantDca { Nom = "GJ INVEST", Fonction = "président", PersonneMorale = true }), Pvs("Certifié conforme\nLe Gérant\nMonsieur Paul MARTIN"), "une personne morale au registre"),
+                     (Avec(Pp("DUPONT", "Jean Pierre", "président"), Pp("MARTIN", "Paul", "commissaire aux comptes titulaire")), Pvs("Certifié conforme\nMonsieur Paul MARTIN"), "un commissaire aux comptes n'est pas un signataire"),
+                 })
+        {
+            r = await Lu(QuestionsDca.Signataire, dossier, pieces);
+            Exiger(r.Verdict == Verdict.JeNeSaisPas, $"jumeau ({pourquoi}) : ni conforme ni non conforme, je ne sais pas (rendu : {Vu(r)})");
+        }
+        p = Pvs("Certifié conforme\nLa Présidente\nLa société GJ INVEST\nReprésentée par Monsieur Thomas GRANGET");
+        r = await Lu(QuestionsDca.Signataire, Avec(new DirigeantDca { Nom = "GJ INVEST", Fonction = "président", PersonneMorale = true }), p);
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p) && r.Preuve!.Trouve.Contains("GJ INVEST"), $"personne morale présidente nommée sous la formule finale : conforme (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.Signataire, d, Page(p1, Pv, 1, "PROCÈS-VERBAL DES DÉCISIONS DE L'ASSOCIÉ UNIQUE\nExercice clos le 31 décembre 2023\nDEUXIÈME DÉCISION L'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves.\nCertifié conforme\nLe Président\nMonsieur Jean DUPONT"));
+        Exiger(Inconnu(r, "autre exercice"), $"signataire inscrit sous un PV qui ne nomme que l'exercice 2023 (dépôt : 2024) : je ne sais pas (rendu : {Vu(r)})");
+
+        // --- verification_qualite_signataire
+        p = Pvs("Certifié conforme\nLe Président\nMonsieur Jean DUPONT");
+        r = await Lu(QuestionsDca.QualiteSignataire, d, p);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Citee(r, p) && r.Preuve!.Trouve.StartsWith("président", StringComparison.Ordinal),
+               $"« Le Président / Monsieur Jean DUPONT », président au registre : qualité conforme par le code (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.QualiteSignataire, Avec(Pp("DUPONT", "Jean Pierre", "Président du conseil d'administration")), p);
+        Exiger(r.Verdict == Verdict.Conforme, $"« Le Président » et « président du conseil d'administration » au registre : même qualité (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.QualiteSignataire, gerant, p);
+        Exiger(r.Verdict == Verdict.JeNeSaisPas, $"« Le Président » sous un PV, gérant au registre : président de séance, je ne sais pas -- jamais non conforme (rendu : {Vu(r)})");
+        p = Pvs("Certifié conforme\nMonsieur Jean DUPONT, Gérant");
+        r = await Lu(QuestionsDca.QualiteSignataire, d, p);
+        Exiger(r is { Verdict: Verdict.NonConforme, MotifReclamation: null } && Citee(r, p), $"« Monsieur Jean DUPONT, Gérant », président au registre : non conforme sans motif (à revoir) (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.QualiteSignataire, d, Pvs("Certifié conforme\nMonsieur Jean DUPONT, Gérant", Scan));
+        Exiger(r.Verdict == Verdict.JeNeSaisPas, $"la même qualité lue par reconnaissance de texte : je ne sais pas (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.QualiteSignataire, d, Pvs("Certifié conforme\nMonsieur Jean DUPONT"));
+        Exiger(Inconnu(r, "aucune qualité"), $"le nom sans qualité écrite à côté : je ne sais pas (rendu : {Vu(r)})");
+        var au = d with { Dossier = d.Dossier! with { AssocieUnique = true } };
+        p = Pvs("Certifié conforme\nL'Associé unique\nMonsieur Jean DUPONT");
+        r = await Lu(QuestionsDca.QualiteSignataire, au, p);
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p), $"« L'Associé unique / Monsieur Jean DUPONT », société inscrite à associé unique : conforme (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.QualiteSignataire, d, p);
+        Exiger(r.Verdict == Verdict.JeNeSaisPas, $"jumeau : la même signature, société non inscrite à associé unique : je ne sais pas (rendu : {Vu(r)})");
+
+        // --- verification_identite_signataire : la ligne du signataire de la declaration de confidentialite
+        const string Declaration = "DÉCLARATION DE CONFIDENTIALITÉ DU COMPTE DE RÉSULTAT\nLa société BOULANGERIE DES ESSAIS, SAS au capital de 10 000 euros, répond à la définition des petites entreprises au sens de l'article L.123-16 du code de commerce.\n";
+        p = Page(p1, Decla, 1, Declaration + "Identité et qualité du représentant légal signataire : Monsieur Jean DUPONT, Président\nElle déclare que son compte de résultat ne sera pas rendu public (article L.232-25 du code de commerce).");
+        r = await Lu(QuestionsDca.IdentiteSignataireDeclaration, d, p);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Citee(r, p) && r.Preuve!.DeTrouve.Piece == Decla, $"« représentant légal signataire : Monsieur Jean DUPONT » : conforme par le code (rendu : {Vu(r)})");
+        p = Page(p1, Decla, 1, Declaration + "Représentée par Monsieur Paul MARTIN, Président\nElle déclare que son compte de résultat ne sera pas rendu public.");
+        r = await Lu(QuestionsDca.IdentiteSignataireDeclaration, d, p);
+        Exiger(r is { Verdict: Verdict.NonConforme, MotifReclamation: null } && Citee(r, p), $"« Représentée par Monsieur Paul MARTIN, Président » (la déclaration nomme le représentant légal) : non conforme sans motif (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.IdentiteSignataireDeclaration, Avec(Pp("EPAUD", "Romy Nadège", "gérant")), Page(p1, Decla, 1, Declaration + "Représentée par Madame Romy TURI, gérante\nElle déclare que son compte de résultat ne sera pas rendu public."));
+        Exiger(r.Verdict == Verdict.JeNeSaisPas, $"« Madame Romy TURI » pour EPAUD Romy (nom d'usage ?) : je ne sais pas (rendu : {Vu(r)})");
+        r = await Lu(QuestionsDca.IdentiteSignataireDeclaration, d, Page(p1, Decla, 1, "DÉCLARATION DE CONFIDENTIALITÉ\nLa société DUPONT JEAN PIERRE, SARL au capital de 10 000 euros, déclare que son compte de résultat ne sera pas rendu public."));
+        Exiger(Inconnu(r, "aucune ligne du signataire"), $"le nom du dirigeant dans la dénomination seulement, sans ligne du signataire : je ne sais pas (rendu : {Vu(r)})");
+
+        // --- mention_associe_unique : l'associe unique qui decide
+        p = Page(p1, Pv, 1, "DÉCISIONS DE L'ASSOCIÉ UNIQUE DU 28/03/2025\nDEUXIÈME DÉCISION L'associé unique décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, en totalité au compte autres réserves.");
+        r = await Lu(QuestionsDca.AssocieUnique, au, p);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Citee(r, p), $"« Décisions de l'associé unique » : conforme par le code (rendu : {Vu(r)})");
+        p = Page(p1, Pv, 1, "PROCÈS-VERBAL\nL'actionnaire unique, après avoir entendu la lecture du rapport de gestion, approuve les comptes annuels. Il décide d'affecter le bénéfice de l'exercice, soit 45 230 euros, au compte report à nouveau.");
+        r = await Lu(QuestionsDca.AssocieUnique, au, p);
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p), $"« L'actionnaire unique, après avoir…, approuve » : conforme (rendu : {Vu(r)})");
+        foreach (var (texte, pourquoi) in new[]
+                 {
+                     ("BOULANGERIE DES ESSAIS, Société à associé unique\n" + Corps, "la seule forme de la société"),
+                     ("CONVOCATION DE L'ASSOCIÉE UNIQUE La Présidente décide de convoquer l'associée unique le 28 mars 2025.\n" + Corps, "une convocation"),
+                 })
+        {
+            r = await Lu(QuestionsDca.AssocieUnique, au, Page(p1, Pv, 1, texte));
+            Exiger(Inconnu(r, "ne nomme pas l'associé unique"), $"jumeau ({pourquoi}) : pas une décision de l'associé unique, je ne sais pas -- jamais non conforme (rendu : {Vu(r)})");
+        }
+
+        // --- capital_social_bilan_vs_kbis : chaque montant de la ligne du capital, au centime (capital inscrit : 10 000 €)
+        PiecesDuFlux Passif(string ligne, string? reconnaissance = null, string titre = "BILAN - PASSIF au 31/12/2024")
+            => Page(p1, Bilan, 2, $"{titre}\n{ligne}\nRésultat de l'exercice (bénéfice ou perte) 45 230\nTOTAL GENERAL 850 000", reconnaissance);
+        foreach (var ligne in new[]
+                 {
+                     "Capital social ou individuel 10 000 10 000", "Capital social ou individuel (1) * (Dont versé : 10 000) DA 10 000 10 000",
+                     "Capital social ou individuel * 120 10 000 10 000", "(dont versé : 10 000 ) 4,46Capital 10 000 3,43 10 000",
+                 })
+        {
+            p = Passif(ligne);
+            r = await Lu(ReglesDca.CapitalSocial, d, p);
+            Exiger(r is { Verdict: Verdict.Conforme, Etage: 1, Preuve.Trouve: "10 000 €", Preuve.Attendu: "10 000 €" } && Citee(r, p) && r.Preuve.DeTrouve is { Piece: Bilan, Page: 2 },
+                   $"« {ligne} » : chaque montant vaut le capital inscrit, conforme par le code (rendu : {Vu(r)})");
+        }
+        var capital = (decimal c) => d with { Dossier = d.Dossier! with { Capital = c } };
+        r = await Lu(ReglesDca.CapitalSocial, capital(120_000m), Passif("Capital social ou individuel * 120 000 120 000"));
+        Exiger(r.Verdict == Verdict.Conforme, $"capital de 120 000 € : « 120 » n'est pas pris pour le code de ligne (rendu : {Vu(r)})");
+        foreach (var (dossier, pieces, raison, pourquoi) in new (DossierDca, PiecesDuFlux, string, string)[]
+                 {
+                     (capital(7_622.45m), Passif("Capital social ou individuel 7 622 7 622"), "au centime", "7 622 € pour 7 622,45 € (bilan arrondi)"),
+                     (d, Passif("Capital social ou individuel * 120"), "aucune ligne", "le code de ligne sans montant"),
+                     (d, Passif("Capital social ou individuel 50 000"), "colonne de l'exercice", "un seul montant différent"),
+                     (d, Passif("Capital social ou individuel 50 000 10 000"), "colonne de l'exercice", "capital changé dans l'année"),
+                     (d, Passif("Capital (dont versé) 5 000 10 000 10 000"), "colonne de l'exercice", "un montant versé hors parenthèses"),
+                     (d, Passif("Capital social ou individuel 50 000 50 000", Scan), "colonne de l'exercice", "écart lu par reconnaissance de texte"),
+                     (d, Passif("Capital social ou individuel 50 50", titre: "BILAN - PASSIF au 31/12/2024 (en milliers d'euros)"), "colonne de l'exercice", "bilan en milliers"),
+                     (d, Passif("Capital souscrit non appelé 10 000"), "aucune ligne", "pas la ligne du capital"),
+                 })
+        {
+            r = await Lu(ReglesDca.CapitalSocial, dossier, pieces);
+            Exiger(Inconnu(r, raison) && r.Raison.StartsWith(LecturesParLeCode.Prefixe, StringComparison.Ordinal),
+                   $"capital : {pourquoi} : je ne sais pas « {raison} » (rendu : {Vu(r)})");
+        }
+        p = Passif("Capital social ou individuel 50 000 50 000");
+        r = await Lu(ReglesDca.CapitalSocial, d, p);
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 1, MotifReclamation: null, Preuve.Trouve: "50 000 €" } && Citee(r, p),
+               $"« Capital social ou individuel 50 000 50 000 », 10 000 € inscrits : non conforme sans motif (à revoir), la ligne citée (rendu : {Vu(r)})");
+        r = await Lu(ReglesDca.CapitalSocial, d with { Dossier = d.Dossier! with { CapitalVariable = true } }, p);
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas, Etage: 2 } && !r.Raison.Contains(LecturesParLeCode.Prefixe, StringComparison.Ordinal),
+               $"capital variable : le code ne lit rien, la règle sur la base décide seule (rendu : {Vu(r)})");
+        // RegleCapital (valeur citee par la lecture IA, quand le code ne lit pas la ligne) : au centime depuis dca-1.7.0.
+        var sansLigne = Passif("Capitaux propres");
+        IaFixe Capital(string valeur) => new((q, _) => q.Id == ReglesDca.ValeurCapital ? ReponseIa.Trouvee(valeur, 2, "Capital social ou individuel", valeur) : ReponseIa.JeNeSaisPas("question hors de ce cas"));
+        r = await Lu(ReglesDca.CapitalSocial, d, sansLigne, Capital("10000"));
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 2 }, $"capital cité par la lecture IA, égal au centime : conforme (rendu : {Vu(r)})");
+        r = await Lu(ReglesDca.CapitalSocial, d, sansLigne, Capital("10000.5"));
+        Exiger(Inconnu(r, "au centime"), $"capital cité à 0,50 € près : je ne sais pas (un euro d'écart passait conforme avant dca-1.7.0) (rendu : {Vu(r)})");
+        r = await Lu(ReglesDca.CapitalSocial, d, sansLigne, Capital("50000"));
+        Exiger(r is { Verdict: Verdict.NonConforme, Etage: 2 }, $"capital cité différent : non conforme (rendu : {Vu(r)})");
+
+        // --- taille_entreprise : petite entreprise (7,5 M€ de bilan, 15 M€ de chiffre d'affaires, 50 salaries)
+        PiecesDuFlux Comptes(string total, string ca, string? reconnaissance = null)
+            => Page(Page(p1, Bilan, 2, $"BILAN - PASSIF au 31/12/2024\nCapital social ou individuel 10 000\n{total}"), Cr, 1, $"COMPTE DE RÉSULTAT DE L'EXERCICE\n{ca}\nRésultat de l'exercice 45 230", reconnaissance);
+        var sansSalaries = d with { Inpi = d.Inpi with { NbSalaries = null } };
+        p = Comptes("TOTAL GENERAL 850 000 1 240 000", "Chiffre d'affaires net 1 200 000 1 100 000");
+        r = await Lu(ReglesDca.Taille, sansSalaries, p);
+        Exiger(r is { Verdict: Verdict.Conforme, Etage: 1 } && Citee(r, p) && r.Preuve!.Trouve.Contains("total du bilan") && r.Preuve.Trouve.Contains("chiffre d'affaires"),
+               $"total du bilan et chiffre d'affaires, chaque montant sous les seuils (salariés inconnus) : conforme par le code (rendu : {Vu(r)})");
+        foreach (var (dossier, pieces, raison, pourquoi) in new (DossierDca, PiecesDuFlux, string, string)[]
+                 {
+                     (sansSalaries, Comptes("TOTAL GENERAL 850 000 1 240 000", "Chiffre d'affaires net 1 200 000 1 100 000", Scan), "reconnaissance de texte", "chiffre d'affaires lu sur une page scannée"),
+                     (sansSalaries, Comptes("TOTAL GENERAL 850 000 800 000", "Chiffre d'affaires net 1 200 000 1 100 000"), "dépasse le seuil", "« 850 000 800 000 » lu tel quel (850 000 800 000), jamais découpé"),
+                     (sansSalaries, Comptes("TOTAL GENERAL 850 000", "Chiffre d'affaires net 1 200 000 1 100 000"), "une seule colonne", "une seule colonne du total"),
+                     (sansSalaries, Comptes("TOTAL GENERAL 850 000 1 240 000", "Chiffres d'affaires nets FJ 1 200 000 FK 300 000"), "FL", "liasse 2052 sans le total"),
+                     (d, Comptes("TOTAL GENERAL 8 500 000 8 000 000", "Chiffre d'affaires net 16 000 000 15 500 000"), "dépasse le seuil", "deux seuils dépassés : jamais non conforme par le code"),
+                 })
+        {
+            r = await Lu(ReglesDca.Taille, dossier, pieces);
+            Exiger(Inconnu(r, raison) && r.Raison.StartsWith(LecturesParLeCode.Prefixe, StringComparison.Ordinal), $"taille : {pourquoi} : je ne sais pas « {raison} » (rendu : {Vu(r)})");
+        }
+        p = Comptes("TOTAL GENERAL 8 500 000 8 000 000", "Chiffre d'affaires net 1 200 000 1 100 000");
+        r = await Lu(ReglesDca.Taille, d, p);
+        Exiger(r is { Verdict: Verdict.Conforme } && Citee(r, p) && r.Preuve!.Trouve.Contains("12 salarié(s)"),
+               $"jumeau : total au-dessus du seuil, mais chiffre d'affaires et 12 salariés dessous (deux sur trois) : conforme (rendu : {Vu(r)})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------
