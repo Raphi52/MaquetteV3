@@ -227,7 +227,7 @@ internal static class BancCreationNonInscrit
             FROM v2.DEMANDE
             """);
         var journal = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE Verbe = 'a cree' AND Objet = 'le non-inscrit 2025NI00263' AND IdObjet = '{id}'");
-        Exiger(cree.Statut == HttpStatusCode.OK && cree.R is { Fait: true, Message: CreationNonInscritCommandesWeb.Cree }
+        Exiger(cree.Statut == HttpStatusCode.OK && cree.R is { Fait: true, Message: "Non-inscrit créé." }
                && lu is { Numero: "2025NI00263", Repris: false, PersonneMoraleSupposee: false } && id > 0
                && ligneNi == $"2025NI00263|{SirenNeuf}|PM|1|NOUVELLE ENTREPRISE BANC|1|1|0|0|date|sans type # "
                              + $"{SirenNeuf}|PM|NOUVELLE ENTREPRISE BANC|1|0 # 12 RUE DES LILAS|38000|GRENOBLE|FRA|1|(null)"
@@ -242,7 +242,7 @@ internal static class BancCreationNonInscrit
         var repris = await Creer(3188602);
         var rejoue = await Creer(3188601);
         var apres = await Ecrit();
-        Exiger(repris.Statut == HttpStatusCode.OK && repris.R is { Fait: true, Message: CreationNonInscritCommandesWeb.Repris }
+        Exiger(repris.Statut == HttpStatusCode.OK && repris.R is { Fait: true, Message: "Non-inscrit déjà connu pour ce SIREN : il est repris, rien n'a été créé." }
                && NonInscritCree.Lire(repris.R.Ids) == new NonInscritCree(3188202, "2020NI00002", Repris: true, PersonneMoraleSupposee: false)
                && NonInscritCree.Lire(rejoue.R.Ids) == new NonInscritCree(id, "2025NI00263", Repris: true, PersonneMoraleSupposee: false)
                && apres == avant,
@@ -333,12 +333,11 @@ internal static class BancCreationNonInscrit
                 + $"pourquoi « {v.Panneau?.Rapprochement?.Pourquoi} »";
 
             // --- 7a. L'ENCART : ce que la confirmation montrera (la denomination, le SIREN, l'adresse de l'ENTREPRISE, pas la livraison a PARIS),
-            //     « Créer le non-inscrit… » offert, et la phrase sous Valider qui le nomme avant RIG V2.
+            //     « Créer le non-inscrit… » offert, et la phrase sous Valider, courte : creer le non-inscrit, ou rejeter (decision du chef, lot 4).
             var ouverte = await Geste("Choisir", 3188611);
             Exiger(ouverte.Panneau is { Rapprochement: { RienNeCorrespond: true, ARetenue: false,
                        Creation: { Denomination: "ZEPHYR ATELIER", Siren: "527 700 009", Adresse: "8 RUE DE L'ATELIER 38000 GRENOBLE", Motif: null, Ouverte: false, Refus: null } },
-                       Pied.Sortie: { } sortie }
-                   && sortie.IndexOf("« Créer le non-inscrit… »", StringComparison.Ordinal) is >= 0 and var i && i < sortie.IndexOf("RIG V2", StringComparison.Ordinal),
+                       Pied.Sortie: "Ce débiteur n'est pas connu du greffe : créez le non-inscrit, ou rejetez la commande." },
                 $"rien ne correspond, la creation s'offre avec ce qu'elle ecrira ({Lu(ouverte)})");
 
             // --- 7b. RIEN SANS « Créer » : « Créer » sans confirmation ouverte ne part pas ; la confirmation s'ouvre, puis « Annuler » la ferme.
@@ -353,7 +352,8 @@ internal static class BancCreationNonInscrit
                 $"« Créer » sans confirmation, puis Annuler : rien d'ecrit, rien de retenu (avant {avant}, apres {apres} ; {Lu(annulee)})");
 
             // --- 7c. CRÉER : le non-inscrit est ecrit (le numero suivant de l'annee WINS), RETENU comme debiteur -- la cle de la base, le dossier
-            //     de l'escalier fait --, l'encart et la phrase sous Valider s'effacent, le message le dit.
+            //     de l'escalier fait --, l'encart et la phrase sous Valider s'effacent ; le message est celui de NéoRIG, au mot pres et sans numero
+            //     (Libelles.resx:581-592) : le numero se lit dans la ligne retenue (Retenue.Code).
             await Geste("OuvrirCreationNonInscrit");
             var creee = await Geste("CreerNonInscrit");
             apres = await ecrit();
@@ -363,7 +363,7 @@ internal static class BancCreationNonInscrit
                 WHERE n.NINSC_NUM_SIREN = '527700009'
                 """);
             var id = ligne.Split('|')[0];
-            Exiger(creee.Message is { Severite: "succes", Texte: "Non-inscrit 2025NI00265 créé : il est retenu comme débiteur." }
+            Exiger(creee.Message is { Severite: "succes", Texte: "Non-inscrit créé. Le non-inscrit créé est la cible du rattachement." }
                    && creee.Panneau is { Rapprochement: { ARetenue: true, RienNeCorrespond: false, Creation: null, Retenue.Code: "2025NI00265" } r, Pied.Sortie: null }
                    && r.Face?.Dossier.Cle == $"N{id}" && creee.Panneau.Etapes.FirstOrDefault() is { Faite: true }
                    && ligne == $"{id}|2025NI00265|527700009|ZEPHYR ATELIER|8 RUE DE L'ATELIER 38000 GRENOBLE" && apres != avant,
@@ -402,8 +402,8 @@ internal static class BancCreationNonInscrit
             var essai = await Geste("OuvrirCreationNonInscrit");
             var force = await Geste("CreerNonInscrit");
             apres = await ecrit();
-            Exiger(sansAdresse.Panneau is { Rapprochement.Creation: { Motif: NonInscritCree.AdresseRequise, Adresse: "—" }, Pied.Sortie: { } sortieSans }
-                   && sortieSans.Contains("ne porte pas d'adresse d'entreprise", StringComparison.Ordinal)
+            Exiger(sansAdresse.Panneau is { Rapprochement.Creation: { Motif: NonInscritCree.AdresseRequise, Adresse: "—" },
+                                            Pied.Sortie: "Ce débiteur n'est pas connu du greffe : créez le non-inscrit dans RIG V2, ou rejetez la commande." }
                    && essai.Message?.Texte == NonInscritCree.AdresseRequise && essai.Panneau?.Rapprochement?.Creation?.Ouverte == false
                    && force.Panneau?.Rapprochement?.ARetenue == false && apres == avant,
                 $"sans adresse de l'entreprise : desactive, motif en bulle, rien d'ecrit (avant {avant}, apres {apres} ; {Lu(sansAdresse)})");

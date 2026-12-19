@@ -36,7 +36,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     France, ni ambulant, ni en attente de pièce) ;
 ///   - LES MESSAGES DE L'ÉCRAN au mot près : les refus (RegleCreationNonInscrit.cs:32-46, CreationNonInscritErrors.cs:9-24), et la première
 ///     phrase des messages de création et de reprise (Libelles.resx:581-589, ActionsNonInscritRapprochement.MessageDeCreation :182-187) -- la
-///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton de NéoRIG : l'écran de la V3 dit lui-même ce qu'il fait du non-inscrit.
+///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton que la V3 n'a pas : son écran retient seul le non-inscrit, et dit
+///     après une création la phrase de NéoRIG qui suit ce bouton (Rapprochement_NonInscritSelectionne, Libelles.resx:590-592).
 /// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, v2.NON_INSCRIT, v2.ETABLISSEMENT ; ADRESSE_BASE et
 /// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rec.Adresse et rec.Entreprise (Base\migrations\REC-012_fiches-partagees.sql :
 /// pas d'autre table pour elles), que la garde d'écriture du socle admet (EcrivainEcran.cs, ExigerEcritureV2).
@@ -71,8 +72,8 @@ public static class CreationNonInscritCommandesWeb
     /// <summary>NINSC_NUM_NON_INSCRIT, varchar(11) (CreationNonInscritRepository.LongueurMaxNumero).</summary>
     public const int LongueurMaxNumero = 11;
 
-    // Les refus de NéoRIG, au mot près (RegleCreationNonInscrit.cs:32-46, CreationNonInscritErrors.cs:9-20). AdresseRequise et
-    // PersonneMoraleSupposee, l'écran les dit aussi (Pont/EcranCommandesWebPropositions.cs) : ils vivent dans le contrat commun (NonInscritCree).
+    // Les refus de NéoRIG, au mot près (RegleCreationNonInscrit.cs:32-46, CreationNonInscritErrors.cs:9-20). AdresseRequise, l'écran la dit
+    // aussi (Pont/EcranCommandesWebPropositions.cs, MotifCreation) : elle vit dans le contrat commun (NonInscritCree).
     public const string AdresseRequise = NonInscritCree.AdresseRequise;
     public const string DenominationRequise = "La commande ne porte pas de dénomination : le non-inscrit ne peut pas être créé.";
     public static readonly string DenominationTropLongue = $"La dénomination dépasse {LongueurMaxDenomination} caractères.";
@@ -82,10 +83,12 @@ public static class CreationNonInscritCommandesWeb
     public const string AdresseRefusee = "L'adresse de l'entreprise est incomplète (ville ou code postal manquant) : le non-inscrit n'est pas créé.";
     public const string NumeroTropLong = "Le numéro de non-inscrit généré dépasse la longueur acceptée par le greffe.";
 
-    // Ce que l'écran dit après le geste : la première phrase des messages de NéoRIG, au mot près (Libelles.resx:581-589).
-    public const string Cree = "Non-inscrit créé.";
+    // Ce que la route rend après le geste : la première phrase des messages de NéoRIG, au mot près (Libelles.resx:581-589). L'écran dit les
+    // mêmes, la création suivie de la phrase qui la retient (Pont/EcranCommandesWebPropositions.cs, MessageCreation) : elles vivent dans le
+    // contrat commun (NonInscritCree), sans copie.
+    public const string Cree = NonInscritCree.MessageCree;
     public const string PersonneMoraleSupposee = NonInscritCree.PersonneMoraleSupposeeAVerifier;
-    public const string Repris = "Non-inscrit déjà connu pour ce SIREN : il est repris, rien n'a été créé.";
+    public const string Repris = NonInscritCree.MessageRepris;
 
     /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Creer];

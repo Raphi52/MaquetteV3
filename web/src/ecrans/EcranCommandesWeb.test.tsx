@@ -1189,8 +1189,7 @@ describe('EcranCommandesWeb', () => {
     const { copier } = espionnerCopieExport()
     const rapprochement = sansDossier()
     const consigne = consigneDebiteur
-    const sortie = 'Ce débiteur n\'est pas connu du greffe : « Créer le non-inscrit… » le crée et le retient (refusé, créez-le dans RIG V2 puis '
-      + '« Je l\'ai créé : chercher à nouveau »), ou rejetez la commande.'
+    const sortie = 'Ce débiteur n\'est pas connu du greffe : créez le non-inscrit, ou rejetez la commande.'
     const pied = { ...panneau().pied!, blocage: consigne, sortie }
     const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, pied } })
     const { container } = render(<EcranCommandesWeb />)
@@ -1234,11 +1233,12 @@ describe('EcranCommandesWeb', () => {
   // « CRÉER LE NON-INSCRIT… » (lot 3 du plan-0bad6f9f, comme « Créer NI » de NéoRIG, après confirmation). La regle (offert, desactive, cree,
   // repris, refuse) et l'ecriture sont au pont et au serveur, executees par tests/CommandesWebCheck ; ici, ce que l'ecran montre et remonte.
   it('« Créer le non-inscrit… » : la confirmation montre ce qui sera créé ; Annuler ne remonte aucune création ; Créer, il est retenu', async () => {
-    const pied = { ...panneau().pied!, blocage: consigneDebiteur, sortie: 'Ce débiteur n\'est pas connu du greffe : « Créer le non-inscrit… » …' }
+    const pied = { ...panneau().pied!, blocage: consigneDebiteur, sortie: 'Ce débiteur n\'est pas connu du greffe : créez le non-inscrit, ou rejetez la commande.' }
     const depart: VueCommandesWeb = { ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier(), pied } }
-    // Ce que le pont rend apres « Créer » : le non-inscrit retenu, plus d'encart, l'escalier passe a la marche suivante, et le message.
+    // Ce que le pont rend apres « Créer » : le non-inscrit retenu, plus d'encart, l'escalier passe a la marche suivante, et le message de
+    // NéoRIG au mot pres, sans numero (tests/CommandesWebCheck le lit du pont) : le numero se lit dans la ligne retenue.
     const retenu: VueCommandesWeb = {
-      ...depart, message: { texte: 'Non-inscrit 2026NI00001 créé : il est retenu comme débiteur.', severite: 'succes' },
+      ...depart, message: { texte: 'Non-inscrit créé. Le non-inscrit créé est la cible du rattachement.', severite: 'succes' },
       panneau: {
         ...depart.panneau!,
         rapprochement: { ...sansDossier(null), aRetenue: true, rienNeCorrespond: false, pourquoi: null,
@@ -1275,7 +1275,7 @@ describe('EcranCommandesWeb', () => {
     fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Créer' }))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull())
     expect(gestes.filter(([g]) => g === 'CreerNonInscrit')).toEqual([['CreerNonInscrit', null]])
-    expect(screen.getByText('Non-inscrit 2026NI00001 créé : il est retenu comme débiteur.')).toBeTruthy()
+    expect(screen.getByText('Non-inscrit créé. Le non-inscrit créé est la cible du rattachement.')).toBeTruthy()
     expect(container.querySelector('.rig-tcw__retenue-code')!.textContent).toBe('2026NI00001')
     expect(container.querySelector('.rig-tcw__blocage')).toBeNull()
   })
