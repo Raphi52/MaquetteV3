@@ -1,0 +1,22 @@
+using RigV3.Serveur.Socle.Supervision;
+
+namespace RigV3.Serveur.Socle.Echanges;
+
+/// <summary>
+/// Les ECHANGES de la V3 avec l'exterieur (lot 3 du plan-72560f4a) : ce que l'automate EDI de la V2 (Edi\Exe\EdiAutomate) fait
+/// pour chaque partenaire, refait dans la partie serveur, planifie par le planificateur de nuit (PlanificateurNocturne). Aucune
+/// route : le suivi se lit dans la supervision (file des traitements, journal technique) et dans la base commune (edi.*).
+/// Aujourd'hui : les avis RCS de la Banque de France (EnvoiAvisRcsBanqueDeFrance.cs). Couverture des autres echanges :
+/// docs\reconstruction\couverture-v2\traitements.md.
+/// </summary>
+public sealed class ModuleEchanges : IModuleServeur
+{
+    public void Inscrire(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<EnvoiAvisRcsBanqueDeFrance>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiAvisRcsBanqueDeFrance>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiAvisRcsBanqueDeFrance>());
+    }
+
+    public void Brancher(IEndpointRouteBuilder routes) { }
+}

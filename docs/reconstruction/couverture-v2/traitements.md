@@ -25,12 +25,16 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 FNIG, demandes d'édition, message Kbis) que les programmes de RIG v2 envoient ou fabriquent. Couper la base V2 arrête donc tous ces
 envois tant que la V3 n'a pas ses propres programmes.
 
+**Lot 3 (19/12/2026, fil conv-2860)** : premier échange refait par la V3 elle-même, les **avis RCS pour la Banque de France**
+(EDI « BDF_RCS ») : la V3 les extrait de sa base et construit le fichier de la V2 à l'octet près ; elle le **dépose** dans un
+dossier, elle ne l'envoie pas encore (envoi CFT : reste à faire). Détail, preuve et mise en service : section 3.
+
 ## Bilan
 
 | | Éléments | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Programmes des sources | 123 | 1 | 4 | 100 | 18 | 1,0 % |
-| Échanges par partenaire | 12 | 0 | 0 | 12 | 0 | 0,0 % |
+| Programmes des sources | 123 | 1 | 7 | 97 | 18 | 1,0 % |
+| Échanges par partenaire | 12 | 0 | 1 | 11 | 0 | 0,0 % |
 
 ## 1. Programmes de RIG v2
 
@@ -50,7 +54,7 @@ envois tant que la V3 n'a pas ses propres programmes.
 | EdiAdminResources | EDI — ressources de l'administration des flux EDI | Edi/DLL/EdiAdminResources/EdiAdminResources.csproj | sans objet | bibliothèque de EdiAdmin | non mesuré dans RIG_DEV (aucune table propre) | — |
 | EdiAJMJ | Dématérialisation — dépôts dématérialisés des administrateurs et mandataires judiciaires | Edi/DLL/EdiMetier/EdiAJMJ/EdiAJMJ.csproj | absent | recherche : « EdiAJMJ » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | DEMAT_CFEC_AJMJ : 2 949 lignes | 3 (P2) |
 | EdiArchivageGedDemat | Dématérialisation — archivage en GED des dépôts dématérialisés | Edi/DLL/EdiMetier/EdiArchivageGedDemat/EdiArchivageGedDemat.csproj | absent | recherche : « EdiArchivageGedDemat » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | DEMAT_DCA : 88 148 lignes, dernière 02/12/2026, 23 804 depuis 2025 | 6 (P1) |
-| EdiBanqueFrance | Banque de France — flux Banque de France (jugements, FIBEN) | Edi/DLL/EdiMetier/EdiBanqueFrance/EdiBanqueFrance.csproj | absent | recherche : « EdiBanqueFrance » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | EDI_BDF : 42 360 lignes, dernière 08/09/2026, 2 698 depuis 2025 ; EDI_BDF_RCS : 271 546 lignes, dernière 24/03/2026, 23 970 depuis 2025 | 9 (P1) |
+| EdiBanqueFrance | Banque de France — flux Banque de France (jugements, FIBEN) | Edi/DLL/EdiMetier/EdiBanqueFrance/EdiBanqueFrance.csproj | partiel | lot 3 (19/12/2026) : la V3 fait les AVIS RCS (EDI « BDF_RCS », EdiBanqueFranceAvisRCSEdiSortant) — extraction, fichier BDF_RCS_<n°>1.txt déposé dans Echanges:DossierSortie, avis marqués envoyés avec n° et date du fichier (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, planifié le soir par `Serveur/Socle/Echanges/EnvoiAvisRcsBanqueDeFrance.cs`) ; comparé au code V2 joué sur les mêmes données : 0 écart (`tests/EchangesCheck/Program.cs`, section 3 ci-dessous). Reste à RIG v2 : les avis JUDICIAIRES (EdiBanqueFranceAvisJUDEdiSortant, EDI_BDF) et l'envoi CFT du fichier | EDI_BDF : 42 360 lignes, dernière 08/09/2026, 2 698 depuis 2025 ; EDI_BDF_RCS : 271 546 lignes, dernière 24/03/2026, 23 970 depuis 2025 | 9 (P1) |
 | EdiBase | EDI — socle commun des flux EDI (base EDI_GREFFE, fichiers entrants et sortants) | Edi/DLL/EdiBase/EdiBase.csproj | sans objet | bibliothèque des programmes EDI ci-dessous | non mesuré dans RIG_DEV (aucune table propre) | — |
 | EdiBeDivergence | INPI / RBE — réception des divergences de bénéficiaires effectifs | Edi/DLL/EdiMetier/EdiBeDivergence/EdiBeDivergence.csproj | absent | la V3 a l'écran PROC_DBEN_ALERT (lecture des divergences reçues), pas la réception du flux ; recherche : « EdiBeDivergence » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | DIVERGENCE_DEMAT : 288 lignes | 2 (P3) |
 | EdiBodacc | BODACC — construction et envoi des annonces BODACC | Edi/DLL/EdiMetier/EdiBodacc/EdiBodacc.csproj | absent | la V3 pose l'annonce dans v2.BODACC (`Serveur/Socle/EcransGeneres/BodaccV2.cs`) ; l'envoi reste à RIG v2 ; recherche : « EdiBodacc » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | BODACC : 738 894 lignes, dernière 06/11/2026, 55 988 depuis 2025 | 9 (P1) |
@@ -118,9 +122,9 @@ envois tant que la V3 n'a pas ses propres programmes.
 | EdiRPJCIns | RPVA / RPJC — inscriptions des avocats | Edi/DLL/EdiMetier/EdiRPJCIns/EdiRPJCIns.csproj | absent | recherche : « EdiRPJCIns » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | DEMAT_RPJC_INS : 3 028 lignes, dernière 24/03/2026, 302 depuis 2025 | 6 (P1) |
 | EdiRPJCRen | RPVA / RPJC — renvois | Edi/DLL/EdiMetier/EdiRPJCRen/EdiRPJCRen.csproj | absent | recherche : « EdiRPJCRen » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 2 (P3) |
 | EdiRPJCTrCnc | RPVA / RPJC — transmissions de conclusions | Edi/DLL/EdiMetier/EdiRPJCTrCnc/EdiRPJCTrCnc.csproj | absent | recherche : « EdiRPJCTrCnc » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 2 (P3) |
-| EdiSortantConstruireFichier | EDI automate — construction des fichiers sortants | Edi/Exe/EdiAutomate/EdiSortantConstruireFichier/EdiSortantConstruireFichier.csproj | absent | recherche : « EdiSortantConstruireFichier » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
+| EdiSortantConstruireFichier | EDI automate — construction des fichiers sortants | Edi/Exe/EdiAutomate/EdiSortantConstruireFichier/EdiSortantConstruireFichier.csproj | partiel | lot 3 : la V3 construit le fichier d'UN échange, les avis RCS de la Banque de France (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, flux et fichiers dans edi.FluxSortant / edi.FichierSortant de la base commune : `Base/migrations/EDI-001_flux-sortants.sql`) ; les autres EDI restent à cet automate | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
 | EdiSortantEnvoyerFichier | EDI automate — envoi des fichiers sortants | Edi/Exe/EdiAutomate/EdiSortantEnvoyerFichier/EdiSortantEnvoyerFichier.csproj | absent | recherche : « EdiSortantEnvoyerFichier » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
-| EdiSortantExtraireRig | EDI automate — extraction depuis RIG des données à envoyer | Edi/Exe/EdiAutomate/EdiSortantExtraireRig/EdiSortantExtraireRig.csproj | absent | recherche : « EdiSortantExtraireRig » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
+| EdiSortantExtraireRig | EDI automate — extraction depuis RIG des données à envoyer | Edi/Exe/EdiAutomate/EdiSortantExtraireRig/EdiSortantExtraireRig.csproj | partiel | lot 3 : la V3 extrait de la base V3 du greffe les données d'UN échange, les avis RCS de la Banque de France (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, `Serveur/Socle/Echanges/FluxSortants.cs`) ; les autres EDI restent à cet automate | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
 | EdiSuretes | Inscriptions — registre des sûretés mobilières | Edi/DLL/EdiMetier/EdiSuretes/EdiSuretes.csproj | absent | recherche : « EdiSuretes » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 3 (P2) |
 | EdiTest | EDI — console de test des EDI lot 3 | Edi/Exe/EdiTest/EdiTest.csproj | sans objet | programme de test | non mesuré dans RIG_DEV (aucune table propre) | — |
 | EdiTools | EDI — outils communs des flux EDI | Edi/DLL/EdiTools/EdiTools.csproj | sans objet | bibliothèque des programmes EDI | non mesuré dans RIG_DEV (aucune table propre) | — |
@@ -136,7 +140,7 @@ envois tant que la V3 n'a pas ses propres programmes.
 | NormeCfeFactory | INPI / CFE — choix de la norme d'une liasse CFE | Edi/DLL/EdiMetier/EdiCfe/NormeCfeFactory/NormeCfeFactory.csproj | sans objet | bibliothèque de EdiCfe | non mesuré dans RIG_DEV (aucune table propre) | — |
 | NormeCfeV2008-11 | INPI / CFE — norme CFE 2008-11 | Edi/DLL/EdiMetier/EdiCfe/NormesCfe/NormeCfeV2008-11/NormeCfeV2008-11.csproj | sans objet | bibliothèque de EdiCfe | non mesuré dans RIG_DEV (aucune table propre) | — |
 | NormeCfeV2016-02 | INPI / CFE — norme CFE 2016-02 | Edi/DLL/EdiMetier/EdiCfe/NormesCfe/NormeCfeV2016-02/NormeCfeV2016-02.csproj | sans objet | bibliothèque de EdiCfe | non mesuré dans RIG_DEV (aucune table propre) | — |
-| PlanificateurTaches | Tâches planifiées — planification des flux EDI en tâches Windows (réglée dans EdiAdmin) | Edi/DLL/PlanificateurTaches/PlanificateurTaches.csproj | partiel | la V3 planifie SES traitements de nuit (`Serveur/Socle/Supervision/PlanificateurNocturne.cs`), pas les flux EDI | non mesuré dans RIG_DEV (aucune table propre) | 3 (P2) |
+| PlanificateurTaches | Tâches planifiées — planification des flux EDI en tâches Windows (réglée dans EdiAdmin) | Edi/DLL/PlanificateurTaches/PlanificateurTaches.csproj | partiel | la V3 planifie SES traitements de nuit (`Serveur/Socle/Supervision/PlanificateurNocturne.cs`) et, depuis le lot 3, UN flux EDI : les avis RCS de la Banque de France, le soir à 20 h comme la V2 (`Serveur/Socle/Echanges/EnvoiAvisRcsBanqueDeFrance.cs`) ; les autres flux EDI restent aux tâches Windows d'EdiAdmin | non mesuré dans RIG_DEV (aucune table propre) | 3 (P2) |
 | PoolEdition | Éditions de nuit — pool d'éditions (impression en lot) | VB6/Exe/batch/RIG_PoolEdition/PoolEdition.vbp | absent | la V3 pose les éditions dans la file (v2.LIGNE_EDITION, `Serveur/Socle/EcransMain/LignesEditionV2.cs`) ; leur impression reste à RIG v2 ; recherche : « PoolEdition » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 3 (P2) |
 | RenommeFichiersAPA | Exploitation — renommage de fichiers APA | Exploit/Exe/RenommeFichiersAPA/RenommeFichiersAPA.csproj | absent | recherche : « RenommeFichiersAPA » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 1 (P3) |
 | RIG_Service_Edition | Éditions — service d'édition : fabrique les documents des demandes d'édition | VB6/Exe/Services/RIG_Service_Edition/RIG_Service_Edition.vbp | absent | la V3 pose les demandes d'édition (`Serveur/Socle/EcransGeneres/EditionsV2.cs`) et montre le document fabriqué (`Pont/ApercuEditionPlan.cs`) ; la fabrication reste à ce service ; recherche : « RIG_Service_Edition » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | DEMANDE_EDITION : 4 304 159 lignes | 3 (P2) |
@@ -167,7 +171,7 @@ envois tant que la V3 n'a pas ses propres programmes.
 | Infogreffe | transmissions, Kbis XML, GEIDE, commandes web | EdiTransInfogreffe, EdiKbisXml, EdiGEIDEDeCIx*, EdiCmdWeb | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 ; COMMANDE_WEB : 3 513 lignes, dernière 17/12/2026, 3 513 depuis 2025 | 9 (P1) |
 | INPI / RNE | IMR (actes au RNCS), lots, liasses CFE / guichet unique, RBE | EdiImrINPI, EdiINPILot, EdiCfe, EdiLiasseCfe, EdiRbeHisto, EdiBeDivergence | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | INPI_TRANS_DEPOT_IMR : 874 917 lignes, dernière 25/03/2026, 25 879 depuis 2025 ; DEMAT_LIASSE_CFE : 185 567 lignes, dernière 20/07/2026, 37 358 depuis 2025 | 9 (P1) |
 | BODACC | annonces légales (directes et par Infogreffe) | EdiBodacc, EdiInfogBodacc | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | BODACC : 738 894 lignes, dernière 06/11/2026, 55 988 depuis 2025 | 9 (P1) |
-| Banque de France | jugements, FIBEN, MOF/ROF | EdiBanqueFrance, EdiMofRofPc, EdiCorr*BdfRcs | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | EDI_BDF : 42 360 lignes, dernière 08/09/2026, 2 698 depuis 2025 ; EDI_BDF_RCS : 271 546 lignes, dernière 24/03/2026, 23 970 depuis 2025 ; EDI_MOF : 41 066 lignes, dernière 24/03/2026, 2 989 depuis 2025 | 9 (P1) |
+| Banque de France | jugements, FIBEN, MOF/ROF | EdiBanqueFrance, EdiMofRofPc, EdiCorr*BdfRcs | partiel | lot 3 : les avis RCS (EDI_BDF_RCS, le plus gros volume) sont refaits par la V3 et comparés au code V2 : 0 écart (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, `tests/EchangesCheck/Program.cs`) ; le fichier est déposé, pas envoyé. Restent : avis judiciaires (EDI_BDF), MOF/ROF (EdiMofRofPc), correctifs à la demande (EdiCorr*BdfRcs), envoi CFT | EDI_BDF : 42 360 lignes, dernière 08/09/2026, 2 698 depuis 2025 ; EDI_BDF_RCS : 271 546 lignes, dernière 24/03/2026, 23 970 depuis 2025 ; EDI_MOF : 41 066 lignes, dernière 24/03/2026, 2 989 depuis 2025 | 9 (P1) |
 | Avocats (RPVA / RPJC) | enrôlements, inscriptions, renvois, conclusions | EdiRPJC* | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | DEMAT_RPJC_ENR : 3 263 lignes, dernière 24/03/2026, 521 depuis 2025 ; DEMAT_RPJC_INS : 3 028 lignes, dernière 24/03/2026, 302 depuis 2025 | 6 (P1) |
 | Tribunal digital | saisines et pièces | EdiFluxTRID | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | DEMAT_TRIBUNAL_DIGITAL_CREFO : 1 726 lignes, dernière 03/12/2026, 644 depuis 2025 | 6 (P1) |
 | FNIG / casier judiciaire | interdictions de gérer, casier | EdiFnig, EdiInterdictionGerer, EdiCasierJudiciaire | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | CASIER_JUDICIAIRE_FNIG : 583 lignes, dernière 16/03/2026, 32 depuis 2025 | 6 (P1) |
@@ -176,3 +180,41 @@ envois tant que la V3 n'a pas ses propres programmes.
 | INSEE | AVISIR, rejets de liasses | EdiInseeAvisir, EdiInseeRejetLiasse | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | AVISIR_HISTO : 219 850 lignes, dernière 20/10/2016, 0 depuis 2025 | 3 (P2) |
 | Dépôts dématérialisés | comptes annuels, actes, pièces, notifications | EdiDematDCA, EdiAJMJ, EdiDematPjControle, EdiNotification | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | DEMAT_DCA : 88 148 lignes, dernière 02/12/2026, 23 804 depuis 2025 ; DEMAT_DAS : 16 557 lignes, dernière 29/10/2026, 2 240 depuis 2025 ; DEMAT_CREFO_PJ : 1 233 193 lignes, dernière 10/12/2026, 400 114 depuis 2025 ; DEMAT_NOTIF : 11 449 lignes, dernière 25/03/2026, 1 810 depuis 2025 | 9 (P1) |
 | Site web clients et commandes web | commandes et demandes du site | WWWBase, EdiCmdWebLocal, TMS_SWLG_* | absent | aucun programme d'échange dans la V3 : la V3 n'envoie et ne reçoit aucun flux (recherche des noms de programmes ci-contre dans le code V3 : sans résultat hors citations) | WEB_DEMANDE : 14 468 lignes, dernière 17/03/2026, 420 depuis 2025 ; COMMANDE : 864 175 lignes, dernière 17/12/2026, 94 751 depuis 2025 | 9 (P1) |
+
+## 3. Refait par le lot 3 : les avis RCS pour la Banque de France
+
+**Ce que fait la V2** (`EdiBanqueFranceAvisRCSEdiSortant.cs`, 306 lignes ; joué par l'automate EDI chaque soir vers 20 h : 378 des
+388 fichiers BDF_RCS de 2025 construits entre 20 h et 21 h, 528 201 flux de 39 greffes, base EDI_GREFFE_2025 de SQL-DEV\DEV lue le
+19/12/2026) : chaque avis d'EDI_BDF_RCS « à envoyer » (état 2) d'un dossier au SIREN définitif devient un flux (« #NUSIREN# »
+remplacé par le SIREN), l'avis passe « envoyé » (3) ; puis les flux de tous les greffes forment UN fichier
+`BDF_RCS_<n° sur 10 chiffres>1.txt` (lignes « 01 », « 05 » + greffe + « 04 », avis, « 95 » + nombre, « 99 » + greffes + avis,
+entêtes de 350 caractères, Windows-1252), et chaque avis reçoit le n° et la date du fichier ; l'envoi CFT au partenaire FB29 suit.
+
+**Ce que fait la V3** : la même chose, en lisant la base V3 du greffe (v2.EDI_BDF_RCS, rec.DossierRcs) et en écrivant la base
+commune (edi.FluxSortant, edi.FichierSortant : `Base/migrations/EDI-001_flux-sortants.sql`) :
+- `Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs` : extraction et construction, règles de la V2 citées ligne à ligne ;
+- `Serveur/Socle/Echanges/FluxSortants.cs` : flux et fichiers sortants communs à tous les échanges (reprise d'un flux en erreur,
+  ordre du fichier, numérotation qui continue celle de la V2) ;
+- `Serveur/Socle/Echanges/EnvoiAvisRcsBanqueDeFrance.cs` : planifié comme `Serveur/Recopie/ModuleRecopieNuit.cs` (tâche planifiée
+  + traitement de fond, `Serveur/Socle/Echanges/ModuleEchanges.cs`) : « extraire » dû à 20:00 heure du greffe, « construire » à
+  20:05, rattrapage jusqu'à 06:00 ; une erreur va au journal technique (la V2 envoyait un courriel à l'administrateur de l'EDI).
+
+**Preuve** : `.\tests.ps1 Echanges` (`tests/EchangesCheck/Program.cs`), vert le 19/12/2026. Le code V2 (les deux fichiers sources,
+non modifiés, compilés en .NET Framework 4.8 comme en production, sur un socle qui ne remplace que les connexions :
+`tests/EchangesCheck/OracleV2/SocleV2.cs`) et la V3 jouent les mêmes avis (2 greffes, accents de Windows-1252, refus et jumeaux,
+flux d'un essai en erreur repris) sur des bases jetables : 1 fichier, 6 flux et 9 avis comparés colonne à colonne et octet à
+octet, **0 écart** ; le fichier est aussi contrôlé sans la V2 (ligne à ligne). Contre-épreuves : retirer le TrimEnd de la V2, ou
+écrire en UTF-8, rend le banc rouge. Aucun envoi : la V3 dépose le fichier, le témoin V2 s'arrête avant l'envoi CFT.
+
+**Mise en service au jour J d'un greffe** (rien ne part tant que ce n'est pas fait) :
+- `Echanges:BanqueDeFrance:Greffes` = les codes des greffes dont la base V2 est coupée (« * » : tous) ; tant que la V2 d'un greffe
+  envoie, la V3 ne doit pas prendre ses avis (elle les marquerait envoyés et la recopie le dirait à la V2) ;
+- `Echanges:DossierSortie` = le dossier où déposer les fichiers (obligatoire dès qu'un greffe est actif : sinon le serveur refuse
+  de démarrer, en le disant) ;
+- reprendre la numérotation des fichiers une fois, avant le premier soir : `FluxSortants.ReprendreNumerotationAsync` avec le
+  plus grand FICSOR_ID_FICSOR de la base EDI de la V2 (13 405 718 dans EDI_GREFFE_2025 le 19/12/2026).
+
+**Reste à faire pour cet échange** : l'envoi du fichier au partenaire FB29 (EdiSortantEnvoyerFichier, CFT) et son résultat
+(EdiResultatEnvoi) ; les avis judiciaires (EdiBanqueFranceAvisJUDEdiSortant, EDI_BDF, 42 360 lignes) ; les correctifs à la
+demande (EdiCorrEvnEdiBdfRcs, EdiCorrSirenBdfRcs) et MOF / ROF (EdiMofRofPc). Les autres échanges P1 (INPI, BODACC, Infogreffe,
+dépôts dématérialisés) suivent le même chemin : un fichier dans `Serveur/Socle/Echanges`, ses flux dans edi.*, son témoin V2.
