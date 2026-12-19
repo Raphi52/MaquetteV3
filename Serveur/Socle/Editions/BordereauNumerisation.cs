@@ -30,11 +30,6 @@ public static class BordereauNumerisation
     /// <summary>Les donnees d'un bordereau : les champs de « BordereauToEdit » et la valeur du DataMatrix.</summary>
     public sealed record Bordereau(IReadOnlyDictionary<string, string> Champs, string DataMatrix);
 
-    /// <summary>Les bordereaux de l'edition <paramref name="idEdition"/> (un par acte depose, ou celui du mandataire), sans le sceau ; null si ce n'est
-    /// pas un bordereau CDCA_2_IMP que la V3 refait ou si ses entites manquent a la base.</summary>
-    public static async Task<IReadOnlyList<Bordereau>?> BordereauxAsync(SqlConnection cn, int idEdition, CancellationToken ct)
-        => await EditionAsync(cn, idEdition, ct) is { } e ? await BordereauxAsync(cn, e.IdDemande, e.Type, ct) : null;
-
     /// <summary>La demande et le type de document (DMNED_TYPE_DOCUMENT) d'une edition CDCA_2_IMP de la base V3.</summary>
     private static async Task<(int IdDemande, string Type)?> EditionAsync(SqlConnection cn, int idEdition, CancellationToken ct)
     {
@@ -128,27 +123,35 @@ public static class BordereauNumerisation
         return new DocumentEdition(Path.ChangeExtension(nom, ".docx"), null, docx);
     }
 
-    /// <summary>Parmi <paramref name="ids"/>, les bordereaux non produits que la V3 fabrique (MaquettesV3.FabricablesAsync).</summary>
+    /// <summary>Parmi <paramref name="ids"/>, les bordereaux non produits que la V3 fabrique (MaquettesV3.FabricablesAsync) : une seule requete qui
+    /// teste la PRESENCE de ce dont <see cref="DocxAsync(SqlConnection, int, CancellationToken)"/> a besoin pour ne pas rendre null -- la demande
+    /// et l'action de son depot, le depot, le dossier, au moins un acte depose pour « DEPOT-ACTE », la maquette .docx dans la GED --, sans
+    /// composer aucun champ. Elle est appelee apres la validation de chaque geste qui pose un bordereau (EditionsV2.VisualisablesAsync).</summary>
+    // fix-ok: cause mesuree le 19/12/2026 (lot 11 du plan-e9308773 ; README de couverture-v2, « Ce que la repetition a trouve », point 4) --
+    // cette fonction composait chaque bordereau (BordereauxAsync -> ChampsCommunsAsync -> GreffeAsync, lecture de v2.PARAM_EDITIONS.PRMED_VILLE_MAJ) :
+    // sur une base sans cette colonne, l'exception levee APRES la validation de PROC_DCA « Créer » faisait repondre 500 (« Rien n'est enregistré »).
     public static async Task<IReadOnlyCollection<int>> FabricablesAsync(SqlConnection cn, IReadOnlyCollection<int> ids, CancellationToken ct)
     {
-        var candidats = new List<int>();
-        if (ids.Count == 0) return candidats;
-        var marques = ids.Select((_, i) => $"@e{i}").ToArray();
-        await using (var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_CODE_MAQUETTE = @m
-              AND DMNED_TYPE_DOCUMENT IN ('DEPOT-ACTE', 'DEPOT-MAND')
-            """, cn))
-        {
-            var n = 0;
-            foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
-            cmd.Parameters.AddWithValue("@m", Maquette);
-            await using var r = await cmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct)) candidats.Add(r.GetInt32(0));
-        }
         var fabricables = new List<int>();
-        foreach (var id in candidats)
-            if (await BordereauxAsync(cn, id, ct) is not null) fabricables.Add(id);
+        if (ids.Count == 0) return fabricables;
+        var marques = ids.Select((_, i) => $"@e{i}").ToArray();
+        await using var cmd = new SqlCommand($"""
+            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
+            JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
+            JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
+            JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
+            JOIN rec.DossierRcs AS ds ON ds.Id = ISNULL(d.DMND_ID_DSRCS, a.IdDossier)
+            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND de.DMNED_CODE_MAQUETTE = @m
+              AND (de.DMNED_TYPE_DOCUMENT = 'DEPOT-MAND'
+                   OR (de.DMNED_TYPE_DOCUMENT = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC)))
+              AND EXISTS (SELECT 1 FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
+                          WHERE m.MQTT_CODE_MAQUETTE = @m AND g.GDRG_FICHIER IS NOT NULL)
+            """, cn);
+        var n = 0;
+        foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
+        cmd.Parameters.AddWithValue("@m", Maquette);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) fabricables.Add(r.GetInt32(0));
         return fabricables;
     }
 

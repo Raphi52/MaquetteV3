@@ -618,7 +618,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
             case IssueGeste.Fait f:
                 await tx.CommitAsync(ct);
                 // Les editions qui s'ouvrent (un document produit, un etat que la V3 affiche) portent « Visualiser » (lot 47 du plan-0b5d53ce).
-                var editions = await EditionsV2.VisualisablesAsync(baseGreffe, f.Editions, ct);
+                var editions = await VisualisablesApresValidationAsync(baseGreffe, f.Editions, auteur, ct);
                 // Les courriels du geste, apres la validation (GesteEnCours.EnvoyerApres) : ce qu'ils deviennent suit le message.
                 var message = f.Message;
                 foreach (var c in enCours.CourrielsApres)
@@ -630,6 +630,32 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
             default:
                 await tx.RollbackAsync(CancellationToken.None);
                 throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");
+        }
+    }
+
+    /// <summary>Le journal technique du serveur (SOC-017 CA03 : une erreur interceptee n'est jamais avalee en silence), pose par
+    /// ModuleEcransGeneres.Brancher ; null dans un banc qui joue les ecrivains sans serveur.</summary>
+    public static ILogger? Journal { get; set; }
+
+    /// <summary>
+    /// <see cref="EditionsV2.VisualisablesAsync"/> pour un geste DEJA VALIDE : une panne a cet endroit (une famille d'editions qui ne sait pas
+    /// dire si elle fabrique son document, une base a qui manque une colonne) laisse les editions sans « Visualiser » et s'ecrit au journal
+    /// technique ; elle ne fait jamais repondre que le geste a echoue -- le pont dirait « Rien n'est enregistré » d'un geste enregistre.
+    /// </summary>
+    // fix-ok: cause mesuree le 19/12/2026 (lot 11 du plan-e9308773) -- PROC_DCA « Créer » rendait 500 au parcours complet : l'exception de
+    // BordereauNumerisation.FabricablesAsync (« Invalid column name 'PRMED_VILLE_MAJ' ») partait d'ici, apres tx.CommitAsync.
+    private static async Task<EditionGeste[]> VisualisablesApresValidationAsync(SqlConnection baseGreffe, EditionGeste[] editions, string auteur,
+                                                                                CancellationToken ct)
+    {
+        try
+        {
+            return await EditionsV2.VisualisablesAsync(baseGreffe, editions, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Journal?.LogError(e, "Geste enregistre par {Ecrivain}, mais ses editions {Editions} n'ont pas pu dire si elles s'ouvrent : « Visualiser » n'y est pas offert.",
+                auteur, string.Join(", ", editions.Select(x => x.IdEdition)));
+            return editions;
         }
     }
 }

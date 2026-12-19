@@ -233,13 +233,18 @@ IF OBJECT_ID(N'v2.TYPE_GREFFE') IS NULL
 IF COL_LENGTH('v2.TYPE_GREFFE', 'R_TYPEGREFFE_NOM_TRIBUNAL_MIN') IS NULL ALTER TABLE v2.TYPE_GREFFE ADD R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL;
 -- Le nom du greffe des editions (RigGreffe.TypeEtNomGreffeMin, GreffeNom de la liste des depots PC en masse, PROC_DEPPCM.cs:45).
 IF COL_LENGTH('v2.TYPE_GREFFE', 'R_TYPEGREFFE_NOM_GREFFE_MIN') IS NULL ALTER TABLE v2.TYPE_GREFFE ADD R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL;
-IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL CREATE TABLE v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ varchar(128) NULL);
-IF COL_LENGTH('v2.PARAM_EDITIONS', 'PRMED_DE_NOM_MIN') IS NULL ALTER TABLE v2.PARAM_EDITIONS ADD PRMED_DE_NOM_MIN varchar(128) NULL;
 -- fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesuree : le banc SRBE tombait sur « Invalid column name PRMED_DE_VILLE_MAJ » ; la fixture
--- PARAM_EDITIONS etait incomplete par rapport a RIG_DEV, qui porte cette colonne (lue en lecture seule).
--- La ville des editions (ParametresEdition.DeVilleMaj, RigGreffe.cs:1603, :1651 ; en-tete de la liste SRBE, PROC_SRBE_RAPPEL.cs:226) : aux types
--- de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de rigv3_rep_RIGDEV_20261204_110028, lu le 04/12/2026 : varchar(35), « DE GRENOBLE » sur RIG_DEV).
-IF COL_LENGTH('v2.PARAM_EDITIONS', 'PRMED_DE_VILLE_MAJ') IS NULL ALTER TABLE v2.PARAM_EDITIONS ADD PRMED_DE_VILLE_MAJ varchar(35) NULL;
+-- PARAM_EDITIONS etait incomplete par rapport a RIG_DEV, qui porte cette colonne (lue en lecture seule). Meme cause le 19/12/2026 pour
+-- PRMED_VILLE_MAJ (PROC_DCA « Créer » en 500, lot 11 du plan-e9308773) : la table a desormais les 17 colonnes de la copie de dev, aux types de
+-- RIG v2 (D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\PARAM_EDITIONS.sql ; DE_VILLE_MAJ varchar(35) relu le 04/12/2026 sur
+-- rigv3_rep_RIGDEV_20261204_110028). La meme creation dans PROC_DCA_RELANCE.sql et Retires/PROC_GESTBOD.sql : le premier joue la fait.
+-- La ville des editions (ParametresEdition.DeVilleMaj, RigGreffe.cs:1603, :1651 ; en-tete de la liste SRBE, PROC_SRBE_RAPPEL.cs:226).
+IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL
+    CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(128) NULL, PRMED_NOM_MAJ varchar(128) NULL, PRMED_DE_NOM_MIN varchar(128) NULL,
+        PRMED_DE_NOM_MAJ varchar(128) NULL, PRMED_VILLE_MIN varchar(35) NULL, PRMED_VILLE_MAJ varchar(35) NULL, PRMED_DE_VILLE_MIN varchar(35) NULL,
+        PRMED_DE_VILLE_MAJ varchar(35) NULL, PRMED_ABREGE_MIN varchar(35) NULL, PRMED_ABREGE_MAJ varchar(35) NULL, PRMED_ADRESSE_MIN varchar(max) NULL,
+        PRMED_ADRESSE_MAJ varchar(max) NULL, PRMED_ADRESSE_ENTETE1 varchar(max) NULL, PRMED_ADRESSE_ENTETE2 varchar(max) NULL,
+        PRMED_TELEPHONE varchar(30) NULL, PRMED_TELECOPIE varchar(30) NULL, PRMED_ADRESSE_TRIBUNAL varchar(max) NULL);
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM v2.INFO_GREFFE) INSERT INTO v2.INFO_GREFFE (CODE_GREFFE) VALUES (''9201'');
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = ''9201'')
