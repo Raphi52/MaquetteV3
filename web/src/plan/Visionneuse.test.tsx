@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { styleDepuisTexte, Visionneuse } from './Visionneuse'
+import { bornerListe, styleDepuisTexte, Visionneuse } from './Visionneuse'
 import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
 import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
 import { auRepos, lireDepot, lireRegles } from '../test/feuille'
@@ -126,7 +126,7 @@ describe('Visionneuse : l\'historique des pieces, dans l\'onglet Suivi', () => {
     const milieu = container.querySelector('.rig-vged__corps > .rig-vged__milieu')!
     expect([...milieu.children].map((e) => e.className)).toEqual(['rig-vged__guide rig-vged__donnees rig-accordeon'])
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
-    expect(suivi.querySelector('.rig-chrono__titre')!.textContent).toBe('Historique des pièces · 9')
+    expect(suivi.querySelector('.rig-chrono__titre')!.textContent).toBe('Historique des pièces 9')
     const pieces = suivi.querySelectorAll('.rig-chrono__piece')
     expect(pieces).toHaveLength(9)
     // Plus de « tout voir » : la liste defile dans sa carte.
@@ -267,7 +267,8 @@ describe('Visionneuse : les colonnes', () => {
   it('l\'entete de l\'arbre, le filtre et sa croix', () => {
     const { container, gestes, rerender, plan } = rendre()
     expect(morceaux(container.querySelector('.rig-arbre__entete')!)).toEqual(['<span>', ' ', '<button>', ' ', '<button>'])
-    expect(container.querySelector('.rig-arbre__entete .rig-arbre__libelle')!.textContent).toBe('Visualisation du dossier · 42 pièces')
+    expect(container.querySelector('.rig-arbre__entete .rig-arbre__libelle')!.textContent).toBe('Visualisation du dossier 42')
+    expect(container.querySelector('.rig-arbre__entete .rig-arbre__pieces')!.getAttribute('title')).toBe('42 pièces')
     const filtre = container.querySelector('.rig-arbre__filtre') as HTMLInputElement
     expect(filtre.getAttribute('placeholder')).toBe("Filtrer l'arbre...")
     expect(container.querySelector('.rig-arbre__filtre-effacer')).toBeNull()
@@ -734,5 +735,67 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
     })
     expect(illisibles).toEqual([])
     expect(Object.keys(PALETTES).length).toBeGreaterThan(20)
+  })
+})
+
+// LA PASSE D'ENSEMBLE (19/12/2026, plan-206476cf, lot 5) : le dossier pose a cote de Commandes web, dans deux themes et les quatre
+// matieres des panneaux (captures du bureau cache). Ce qui en a ete corrige reste tenu ici.
+describe('Visionneuse : a cote de Commandes web, passe d\'ensemble', () => {
+  const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
+
+  it('l\'arbre, le fil et l\'historique portent le titre de la liste de Commandes web : l\'accent en 14 px, le nombre dans une pilule', () => {
+    const { container } = rendre()
+    const liste = regles.find((r) => r.selecteur === '.rig-tcw__liste-titre')!.declarations
+    expect(liste).toMatch(/color: var\(--rig-accent\).*font-weight: 600; font-size: 14px/)
+    const titres = ['.rig-vged__arbre .rig-arbre__entete > .rig-arbre__libelle', '.rig-fil__entete > .rig-suivi__titre', '.rig-chrono__titre']
+    for (const s of titres) {
+      const titre = container.querySelector(s)!
+      const siennes = auRepos(titre, regles).filter((r) => r.declarations.includes('font: 600 14px/1.3 var(--rig-font)'))
+      expect(siennes.map((r) => r.selecteur), s).toEqual([s])
+      expect(siennes[0]!.declarations).toContain('color: var(--rig-accent)')
+      // Plus precise que le surtitre mono d'une classe seule (.rig-suivi__titre) : elle passe devant lui.
+      expect(s.split(/[ >]+/).length, s).toBeGreaterThanOrEqual(titre.matches('.rig-suivi__titre') ? 2 : 1)
+      const nombre = titre.querySelector('b')!
+      expect(auRepos(nombre, regles).some((r) => r.declarations.includes('border-radius: 999px')
+        && r.declarations.includes('background: color-mix(in srgb, var(--rig-texte) 9%, transparent)')), s).toBe(true)
+    }
+    // Jumeau : le surtitre mono reste celui des sections de la liste deroulee (« Tache ouverte »).
+    cleanup()
+    const deroulee = rendre(dossier({ tache: tache() })).container.querySelector('.rig-vged__defauts-liste .rig-suivi__titre')!
+    expect(auRepos(deroulee, regles).some((r) => r.declarations.includes('var(--rig-font-mono)'))).toBe(true)
+    expect(auRepos(deroulee, regles).some((r) => r.declarations.includes('font: 600 14px/1.3 var(--rig-font)'))).toBe(false)
+  })
+
+  it('deroulee, la liste de la pastille s\'arrete a 12 px du bas de la fenetre, mesuree a l\'ouverture et quand la fenetre change ; fermee, rien ne bouge', () => {
+    const { container } = rendre(dossier({ tache: tache() }))
+    const details = container.querySelector('.rig-vged__defauts details') as HTMLDetailsElement
+    const liste = details.querySelector('.rig-vged__defauts-liste') as HTMLElement
+    vi.spyOn(liste, 'getBoundingClientRect').mockReturnValue({ top: 170 } as DOMRect)
+    const avant = window.innerHeight
+    const fenetre = (h: number) => Object.defineProperty(window, 'innerHeight', { value: h, configurable: true })
+    try {
+      fenetre(900)
+      details.open = false
+      liste.style.maxHeight = ''
+      bornerListe(details)
+      expect(liste.style.maxHeight).toBe('')
+      details.open = true
+      fireEvent(details, new Event('toggle'))
+      expect(liste.style.maxHeight).toBe('718px')
+      fenetre(1000)
+      fireEvent(window, new Event('resize'))
+      expect(liste.style.maxHeight).toBe('818px')
+      // Une fenetre basse garde une liste lisible : 160 px au moins (elle defile).
+      fenetre(250)
+      fireEvent(window, new Event('resize'))
+      expect(liste.style.maxHeight).toBe('160px')
+    } finally { fenetre(avant) }
+  })
+
+  it('dans la liste etroite, « Afficher tout le dossier (…) » passe a la ligne au lieu de sortir par son bord', () => {
+    const { container } = rendre(dossier({ tache: tache() }))
+    const bouton = container.querySelector('.rig-vged__defauts-liste .rig-tache__tout')!
+    expect(auRepos(bouton, regles).some((r) => r.selecteur === '.rig-vged__defauts-liste .rig-tache__tout'
+      && r.declarations.includes('white-space: normal'))).toBe(true)
   })
 })

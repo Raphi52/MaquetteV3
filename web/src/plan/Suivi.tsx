@@ -204,7 +204,7 @@ export function FilDossier({ messages, exemple = true, plan }: { messages: Messa
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
         </button>
         <div className="rig-suivi__titre" title={messages.length > 0 ? titreMessages(messages.length) : undefined}>
-          Fil · {messages.length}
+          Fil <b>{messages.length}</b>
         </div>
       </div>
       {messages.length === 0

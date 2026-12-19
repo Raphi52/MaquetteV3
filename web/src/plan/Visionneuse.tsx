@@ -43,6 +43,17 @@ export function styleDepuisTexte(css: string): CSSProperties {
   return style as CSSProperties
 }
 
+/**
+ * La liste deroulee sous la pastille de l'entete TIENT DANS LA FENETRE : sa hauteur se mesure a l'ouverture, du haut de la liste au
+ * bas de la fenetre (passe d'ensemble du 19/12/2026, plan-206476cf, lot 5). Le plafond de la feuille (100vh - 140px) supposait le
+ * haut de la liste a 140 px ; sous les barres du haut et une entete de deux lignes de puces, une tache ouverte la deroulait 30 px
+ * sous le bord de la fenetre (dossier 004151, capture du bureau cache). Fermee, rien ne bouge.
+ */
+export function bornerListe(details: HTMLDetailsElement | null) {
+  const liste = details?.open ? details.querySelector<HTMLElement>('.rig-vged__defauts-liste') : null
+  if (liste) liste.style.maxHeight = Math.max(160, window.innerHeight - liste.getBoundingClientRect().top - 12) + 'px'
+}
+
 export interface ProprietesVisionneuse {
   dossier: DossierVue
   pagination: number
@@ -75,6 +86,11 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
     }
     document.addEventListener('pointerdown', fermer)
     return () => document.removeEventListener('pointerdown', fermer)
+  }, [])
+  useEffect(() => {
+    const borner = () => bornerListe(defauts.current)
+    window.addEventListener('resize', borner)
+    return () => window.removeEventListener('resize', borner)
   }, [])
   // UNE TACHE QUI S'OUVRE deroule la liste : elle n'a plus d'autre place a l'ecran
   // (04/12/2026, conv-2369 : retiree de la colonne de l'arbre).
@@ -165,7 +181,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                role={d.bandeau ? 'alert' : undefined}>
             {/* Echap referme la liste SEULE : la touche marquee traitee, l'ecoute du
                 document (clavier.ts) ne ferme pas l'affaire. */}
-            <details ref={defauts} onKeyDown={(e) => {
+            <details ref={defauts} onToggle={(e) => bornerListe(e.currentTarget)} onKeyDown={(e) => {
               if (e.key !== 'Escape' || !e.currentTarget.open) return
               e.preventDefault()
               e.currentTarget.open = false
@@ -239,7 +255,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         {!d.arbreReplie && (
         <div className="rig-vged__arbre rig-panneau" ref={colonneArbre}>
           <div className="rig-arbre__entete">
-            <span className="rig-arbre__libelle">Visualisation du dossier <span className="rig-arbre__pieces">{'· ' + d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}</span></span>{' '}
+            <span className="rig-arbre__libelle">Visualisation du dossier <b className="rig-arbre__pieces" title={d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}>{d.pieces}</b></span>{' '}
             <button className="rig-arbre__nouveau" title="Ajouter un dossier ou une pièce dans l'arbre"
                     onClick={() => plan('ouvrirNouveau')}>+ Nouveau</button>{' '}
             <button type="button" className="rig-arbre__replier" title="Replier l'arbre" aria-label="Replier l'arbre"

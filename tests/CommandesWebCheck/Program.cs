@@ -418,7 +418,11 @@ Exiger(decisions.All(i => i > 0) && decisions.SequenceEqual(decisions.Order()),
 // ============================================================ 3. THEMES
 
 var css = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-accueil.css"));
-var reglesTcw = Regex.Matches(css, @"([^{}]*rig-tcw[^{}]*)\{([^{}]*)\}").Select(m => (Selecteur: m.Groups[1].Value.Trim(), Corps: m.Groups[2].Value)).ToList();
+// Les commentaires retires d'abord : le selecteur lu s'etend jusqu'a l'accolade d'avant, et un commentaire qui cite rig-tcw
+// au-dessus d'une regle d'un autre ecran la comptait parmi celles-ci (.rig-vged__entete et son --rig-vged-arrondi, jeton du
+// dossier ouvert : « inconnu de la charte », 19/12/2026, plan-206476cf, lot 5).
+var reglesTcw = Regex.Matches(Regex.Replace(css, @"/\*[\s\S]*?\*/", ""), @"([^{}]*rig-tcw[^{}]*)\{([^{}]*)\}")
+    .Select(m => (Selecteur: m.Groups[1].Value.Trim(), Corps: m.Groups[2].Value)).ToList();
 Exiger(reglesTcw.Count > 50, $"les styles de l'ecran sont dans rig-accueil.css ({reglesTcw.Count} regles)");
 var enDur = reglesTcw.Where(r => Regex.IsMatch(r.Corps, @"#[0-9A-Fa-f]{3,8}\b|\brgba?\(|\bhsla?\(")).Select(r => r.Selecteur).ToList();
 Exiger(enDur.Count == 0, "aucune couleur en dur : l'ecran suit les cinq themes"

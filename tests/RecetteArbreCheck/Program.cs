@@ -100,9 +100,11 @@ Exiger(vue.Contains("EffetCible"), "F : la vue porte l'effet choisi comme filtre
 // veux plus les voir dans le treeview ») : la tache entiere se deroule sous la pastille de
 // l'entete, AVANT la colonne de l'arbre dans le balisage.
 var posTache = visionneuseTsx.IndexOf("<TacheDossier", StringComparison.Ordinal);
-var posArbre = visionneuseTsx.IndexOf("<div className=\"rig-vged__arbre\"", StringComparison.Ordinal);
+// La colonne porte aussi la portee des panneaux depuis le 19/12/2026 (« rig-vged__arbre rig-panneau », plan-206476cf) : le
+// banc cherche sa classe en tete de l'attribut, pas l'attribut entier.
+var posArbre = Regex.Match(visionneuseTsx, @"<div className=""rig-vged__arbre[ ""]").Index;
 Exiger(posTache > 0 && posArbre > posTache
-       && visionneuseTsx.IndexOf("rig-vged__defauts-liste", StringComparison.Ordinal) is var posListe
+       && visionneuseTsx.IndexOf("className=\"rig-vged__defauts-liste\"", StringComparison.Ordinal) is var posListe
        && posListe > 0 && posListe < posTache,
     "D : la tache est rendue dans la liste deroulee de la pastille, pas dans la colonne de l'arbre");
 Exiger(tacheTsx.Contains("className=\"rig-tache__effets\"") && css.Contains(".rig-vged__defauts-liste .rig-tache"),

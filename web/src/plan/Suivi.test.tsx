@@ -82,7 +82,7 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
     expect(suivi.querySelector('.rig-reste')).toBeNull()
     expect(suivi.querySelector('.rig-encours')).toBeNull()
     const titre = suivi.querySelector('.rig-fil__entete > .rig-suivi__titre')!
-    expect(titre.textContent).toBe('Fil · 2')
+    expect(titre.textContent).toBe('Fil 2')
     expect(titre.getAttribute('title')).toBe('2 messages')
   })
 
@@ -101,7 +101,7 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
   it('fil vide : son titre a zero, sans infobulle, il le dit ; Entree envoie la note, Maj+Entree passe a la ligne, rien de vide ne part', () => {
     const { container, gestes } = rendre()
     const titre = container.querySelector('.rig-fil__entete > .rig-suivi__titre')!
-    expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil · 0', null])
+    expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil 0', null])
     expect(container.querySelector('.rig-fil__vide')!.textContent).toContain('Aucun message sur ce dossier.')
     const champ = container.querySelector('.rig-fil__champ') as HTMLTextAreaElement
     const envoyer = container.querySelector('.rig-fil__envoyer') as HTMLButtonElement
