@@ -5,6 +5,9 @@
 #   .\verifier-copie.ps1 -Compte arthur.lepley                  compile, demarre le serveur et l'application
 #   .\verifier-copie.ps1 -Compte arthur.lepley -Capture a.png   ... et photographie la fenetre
 #   .\verifier-copie.ps1 -Fermer                                referme l'application, le serveur, le dossier temporaire
+#   .\verifier-copie.ps1 -Compte arthur.lepley -Theme abysses -Panneaux verre -Capture a.png
+#                                                               ... l'agent ouvre deja dans ce theme et ces panneaux (conv-2845) :
+#                                                               un ecran se photographie dans chaque mode sans cliquer les reglages
 #
 # Rejoue apres une retouche, il referme d'abord ce qu'il avait ouvert : jamais l'ancien code a l'ecran.
 # Cliquer ensuite : <Autowin>\scripts\hdesk-act.ps1 -InstanceId <id> -X .. -Y .. ; photographier : hdesk-observe.ps1.
@@ -19,6 +22,11 @@ param(
     [string]$Compte = '',
     [string]$Capture = '',
     [switch]$Fermer,
+    # Le theme et les panneaux de l'agent de test, poses sur le serveur de la copie AVANT l'ouverture (vides : ceux qu'il a deja).
+    # Theme : un code de wwwroot/rig-charte.css ([data-rig-theme="..."]) ; Panneaux : AccueilEtat.MatieresPanneaux.
+    [string]$Theme = '',
+    [ValidateSet('', 'theme', 'clair', 'sombre', 'verre')]
+    [string]$Panneaux = '',
     # Le bureau cache : « chat-<fil> », le nom que les consignes d'Autowin donnent a ce fil.
     [string]$Fil = $(if ($env:AUTOWIN_FIL_DU_CHAT) { $env:AUTOWIN_FIL_DU_CHAT } else { $env:AUTOWIN_CONVERSATION_ID }),
     [string]$Id = $(if ($Fil) { "chat-$Fil" } else { '' }),
@@ -52,6 +60,12 @@ $donnees = Join-Path $env:LOCALAPPDATA 'RigV3\donnees-dev.json'
 $sien = if (Test-Path $donnees) { (Get-Content $donnees -Raw | ConvertFrom-Json).compte } else { '' }
 if (-not $Compte) { throw "Passer -Compte <compte Windows de la copie> (pas $sien : c'est l'agent de l'utilisateur)." }
 if ($Compte -eq $sien) { throw "$Compte est l'agent de l'utilisateur : ses onglets et sa grille suivraient. Passer un autre -Compte." }
+# Un code inconnu deviendrait le theme clair en silence (ThemesRig.De) : la capture montrerait un autre theme que celui demande.
+if ($Theme) {
+    $themes = [regex]::Matches((Get-Content (Join-Path $PSScriptRoot 'wwwroot\rig-charte.css') -Raw), '\[data-rig-theme="([a-z-]+)"\]') |
+        ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+    if ($Theme -notin $themes) { throw "Theme inconnu : $Theme. Codes : $($themes -join ', ')." }
+}
 
 Close-Verification
 New-Item -ItemType Directory -Force $temp | Out-Null
@@ -66,6 +80,22 @@ $pris = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().Get
 $port = 5101..5199 | Where-Object { $_ -notin $pris } | Select-Object -First 1
 Set-Content $note $port
 & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Port $port
+
+# Le theme et les panneaux voulus, au nom de l'agent de test : l'application les relit sur le serveur a l'ouverture
+# (Pont/PreferencesServeur.cs). Valeurs JSON, comme l'ecran les ecrit ; les autres preferences ne bougent pas.
+$voulues = [ordered]@{}
+if ($Theme) { $voulues.Theme = ConvertTo-Json $Theme }
+if ($Panneaux) { $voulues.Panneaux = ConvertTo-Json $Panneaux }
+if ($voulues.Count) {
+    $greffe = (Get-Content $donnees -Raw | ConvertFrom-Json).greffe
+    $corps = @{ Valeurs = $voulues; Serveur = "verifier-copie" } | ConvertTo-Json -Compress
+    $lues = (Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:$port/socle/$greffe/preferences" -Headers @{ 'X-RigV3-Compte' = $Compte } `
+        -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($corps))).valeurs
+    foreach ($nom in $voulues.Keys) {
+        if ($lues.$nom -ne $voulues[$nom]) { throw "Preference $nom de $Compte non posee : le serveur rend « $($lues.$nom) »." }
+    }
+    Write-Host "Agent $Compte : $(($voulues.GetEnumerator() | ForEach-Object { "$($_.Key) = $($_.Value)" }) -join ', ')."
+}
 
 $reglages = Join-Path $env:APPDATA 'RigV3\accueil.json'
 $env:RIGV3_ETAT = Join-Path $temp 'accueil.json'
