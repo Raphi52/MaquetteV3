@@ -18,8 +18,8 @@ using RigV3.Serveur.Socle.Greffes;
 using RigV3Desktop.Pont;
 
 // ============================================================ 12. LES OUTILS DES COMMANDES WEB DE JARVITEL EN BASE (lot 2 du plan « Jarvitel
-// agit dans RIG », plan-a1f4ec4b, 18/12/2026). Sur des bases JETABLES et le vrai serveur en memoire, la VRAIE porte de Jarvitel
-// (Pont/PorteJarvitel.cs, 127.0.0.1, jeton du fichier de porte) execute les outils de l'APPLICATION (Pont/OutilsJarvitelCommandesWeb.cs),
+// agit dans RIG », plan-a1f4ec4b, 18/12/2026). Sur des bases JETABLES et le vrai serveur en memoire, le VRAI coeur des mains de Jarvitel
+// (Pont/PorteJarvitel.cs, chaque appel tel que le serveur le remet : plan-9741df71, lot 4) execute les outils de l'APPLICATION (Pont/OutilsJarvitelCommandesWeb.cs),
 // l'agent ouvert comme dans l'application (SessionAgent.PreparerAsync) :
 //   - « commandes-web-du-jour » compte le stock a traiter, celles du jour et les plus anciennes, et les autres tuiles ;
 //   - « commandes-web-examiner » rend les propositions d'une commande ambigue et ce qui ferme Valider, mot pour mot ;
@@ -32,7 +32,7 @@ using RigV3Desktop.Pont;
 //     n'est ecrit. Leur preparation joue le geste en « Vérifier » sur le serveur (lot 8) : une commande traitee entre-temps sur un AUTRE
 //     POSTE (AutrePoste, juste avant le geste) passe les controles locaux, le serveur seul la refuse, et aucune carte n'est montree.
 // Les cas de l'automate restent ceux de BaseAutomate.cs (section 8), joues dans le meme banc apres l'extraction de sa preparation.
-//   - TRACE (lot 7, 19/12/2026) : chaque appel a la porte dit son fil (en-tete X-RigV3-Jarvitel, comme rig.mjs) ; chaque ligne du journal
+//   - TRACE (lot 7, 19/12/2026) : chaque appel a la porte dit son fil (celui de l'echange, comme rig.mjs) ; chaque ligne du journal
 //     des gestes ecrite par la porte porte l'agent ET ce fil, lue « Agent BANC (par Jarvitel) » ; le MEME Valider fait a la main (le client
 //     du pont, sans porte) n'a aucune mention, ni avec un en-tete illisible ; chaque ecriture confirmee se relit dans la conversation du fil
 //     (Pont/HistoriqueJarvitel.cs, dans un dossier de reglages du banc), un refus n'y entre pas.
@@ -273,10 +273,7 @@ internal static class BancJarvitel
         var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
         Environment.SetEnvironmentVariable("RIGV3_ETAT", Path.Combine(dossierPorte, "accueil.json"));
         OutilsJarvitelCommandesWeb.Serveur = () => client;
-        var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel
-        {
-            Dossier = dossierPorte, Greffe = Greffe, Agent = Agent, Conversations = HistoriqueJarvitel.NoterEcriture,
-        });
+        var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel { Conversations = HistoriqueJarvitel.NoterEcriture });
         try
         {
             await JouerSurLaPorteAsync(porte, Exiger, Valeur, Lignes, client, AvecAutrePoste);
@@ -320,20 +317,14 @@ internal static class BancJarvitel
                                                    Func<string, Task<List<string>>> Lignes, ClientServeur client,
                                                    Func<string, Func<Task>, ClientServeur> avecAutrePoste)
     {
-        using var fichier = JsonDocument.Parse(await File.ReadAllTextAsync(porte.Fichier));
-        var jeton = fichier.RootElement.GetProperty("jeton").GetString()!;
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porte.Port}/"), Timeout = TimeSpan.FromSeconds(60) };
-        // Chaque appel dit le fil de l'echange, comme rig.mjs (AUTOWIN_CONVERSATION_ID du tour d'Autowin).
+        // Chaque appel est remis au coeur des mains tel que le serveur le remet (commande, outil ou demande, parametres) et dit le fil de
+        // l'echange, comme rig.mjs (AUTOWIN_CONVERSATION_ID du tour d'Autowin). Le transport par le serveur : tests/JarvitelPorteCheck.
         async Task<(int Code, JsonElement Corps)> Appel(HttpMethod methode, string chemin, string? corps = null)
         {
-            using var requete = new HttpRequestMessage(methode, chemin);
-            requete.Headers.TryAddWithoutValidation("Authorization", $"Bearer {jeton}");
-            requete.Headers.TryAddWithoutValidation(RoutesIdentite.EnTeteJarvitel, Fil);
-            if (corps is not null) requete.Content = new StringContent(corps, Encoding.UTF8, "application/json");
-            using var reponse = await http.SendAsync(requete);
-            var texte = await reponse.Content.ReadAsStringAsync();
-            using var document = JsonDocument.Parse(texte.Length == 0 ? "null" : texte);
-            return ((int)reponse.StatusCode, document.RootElement.Clone());
+            var (commande, nom) = chemin.Split('/', 2) is [var c, var n] ? (c, n) : (chemin, (string?)null);
+            var reponse = await porte.TraiterAsync(commande, nom, corps, Fil);
+            using var document = JsonDocument.Parse(reponse.Corps);
+            return (reponse.Code, document.RootElement.Clone());
         }
         Task<(int Code, JsonElement Corps)> Lire(string outil, string corps = "{}") => Appel(HttpMethod.Post, "lire/" + outil, corps);
         Task<(int Code, JsonElement Corps)> Agir(string outil, string corps) => Appel(HttpMethod.Post, "agir/" + outil, corps);

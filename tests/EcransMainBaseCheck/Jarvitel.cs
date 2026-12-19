@@ -8,8 +8,8 @@ using RigV3.Serveur.Socle.EcransMain;
 using RigV3Desktop.Pont;
 
 // ============================================================ 33. LES MAINS DE JARVITEL SUR LES ÉCRANS FAITS MAIN (lot 6 du plan « Jarvitel agit dans
-// RIG », plan-a1f4ec4b, 18/12/2026). Sur la base jetable de ce banc et son serveur en mémoire, la VRAIE porte de Jarvitel (Pont/PorteJarvitel.cs,
-// 127.0.0.1, jeton du fichier de porte) exécute les outils de l'APPLICATION (Pont/OutilsJarvitelEcransMain.cs), l'agent ouvert comme au lancement
+// RIG », plan-a1f4ec4b, 18/12/2026). Sur la base jetable de ce banc et son serveur en mémoire, le VRAI cœur des mains de Jarvitel (Pont/PorteJarvitel.cs,
+// chaque appel tel que le serveur le remet, plan-9741df71 lot 4) exécute les outils de l'APPLICATION (Pont/OutilsJarvitelEcransMain.cs), l'agent ouvert comme au lancement
 // (SessionAgent.PreparerAsync) :
 //   A. le catalogue porte chaque outil de l'inventaire, lecture ou écriture comme il le dit ; docs/jarvitel-mains.md nomme chaque écran et chaque outil ;
 //   B. Arrivée du courrier : la lecture (mode serveur, lignes de la base, modes) ; un mode hors de la liste de l'écran refusé avant toute carte ; un
@@ -43,10 +43,8 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
         var ouverture = await SessionAgent.PreparerAsync(() => Client, ["/g" + Greffe], Greffe);
         Exiger(ouverture.Identite is { Admis: true } && SessionAgent.CodeGreffe == Greffe,
             $"l'agent est ouvert sur le greffe {Greffe}, comme au lancement de l'application ({SessionAgent.NomAgent}, {SessionAgent.CodeGreffe})");
-        var dossierPorte = Path.Combine(Path.GetTempPath(), "ecrans-main-jarvitel-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dossierPorte);
         OutilsJarvitelEcransMain.Serveur = () => Client;
-        var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel { Dossier = dossierPorte, Greffe = Greffe, Agent = Agent });
+        var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel());
         try
         {
             await SurLaPorteAsync(porte);
@@ -56,24 +54,19 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
             await porte.DisposeAsync();
             OutilsJarvitelEcransMain.Serveur = () => ClientServeur.Actif;
             await SessionAgent.PreparerAsync(() => null, [], null);
-            try { Directory.Delete(dossierPorte, recursive: true); } catch (IOException) { }
         }
     }
 
     private async Task SurLaPorteAsync(PorteJarvitel porte)
     {
-        using var fichier = JsonDocument.Parse(await File.ReadAllTextAsync(porte.Fichier));
-        var jeton = fichier.RootElement.GetProperty("jeton").GetString()!;
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porte.Port}/"), Timeout = TimeSpan.FromSeconds(60) };
+        // Chaque appel est remis au coeur des mains tel que le serveur le remet (commande, outil ou demande, parametres), sans fil.
+        // Le transport par le serveur (plan-9741df71, lot 4) : tests/JarvitelPorteCheck.
         async Task<(int Code, JsonElement Corps)> Appel(HttpMethod methode, string chemin, string? corps = null)
         {
-            using var requete = new HttpRequestMessage(methode, chemin);
-            requete.Headers.TryAddWithoutValidation("Authorization", $"Bearer {jeton}");
-            if (corps is not null) requete.Content = new StringContent(corps, Encoding.UTF8, "application/json");
-            using var reponse = await http.SendAsync(requete);
-            var texte = await reponse.Content.ReadAsStringAsync();
-            using var document = JsonDocument.Parse(texte.Length == 0 ? "null" : texte);
-            return ((int)reponse.StatusCode, document.RootElement.Clone());
+            var (commande, nom) = chemin.Split('/', 2) is [var c, var n] ? (c, n) : (chemin, (string?)null);
+            var reponse = await porte.TraiterAsync(commande, nom, corps, null);
+            using var document = JsonDocument.Parse(reponse.Corps);
+            return (reponse.Code, document.RootElement.Clone());
         }
         async Task<(int Code, JsonElement Resultat)> Lire(string outil, string corps = "{}")
         {

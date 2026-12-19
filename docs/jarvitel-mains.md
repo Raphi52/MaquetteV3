@@ -1,10 +1,12 @@
 # Les mains de Jarvitel
 
 Jarvitel (la barre de chat de RIG V3) ne fait pas que répondre : il **agit dans l'application de l'agent**, avec
-l'identité, les droits et le greffe de cet agent. Autowin n'appelle jamais le serveur de RIG lui-même : il demande à
-l'application ouverte d'exécuter un **outil** déclaré, et rien d'autre.
+l'identité, les droits et le greffe de cet agent. Autowin n'atteint jamais le poste de l'agent : il demande au serveur
+RIG V3 de faire exécuter un **outil** déclaré par l'application qui a ouvert son échange, et rien d'autre.
 
-Plan « Jarvitel agit dans RIG » (plan-a1f4ec4b, 18/12/2026). Code : `Pont/PorteJarvitel.cs` (la porte),
+Plan « Jarvitel agit dans RIG » (plan-a1f4ec4b, 18/12/2026) ; par le serveur depuis plan-9741df71, lot 4 (19/12/2026).
+Code : `Pont/PorteJarvitel.cs` (le cœur des mains), `Pont/AbonnementJarvitel.cs` (l'abonnement de l'application au
+serveur), `Serveur/Socle/Jarvitel/ModuleMainsJarvitel.cs` (le serveur), `Contrats/Jarvitel/MainsJarvitel.cs` (les adresses),
 `Pont/OutilJarvitel.cs` (l'attribut et le catalogue), `Pont/OutilsJarvitelBase.cs` (les premiers outils),
 `Outils/Jarvitel/rig.mjs` (le client). Banc : `tests/JarvitelPorteCheck` (`.\tests.ps1 JarvitelPorte`).
 
@@ -18,27 +20,36 @@ node Outils/Jarvitel/rig.mjs agir <outil> '{"...":"..."}'     # un outil d'écri
 node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attente d'une demande d'écriture
 ```
 
-- `--app <pid>` vise l'application de l'agent. Sans lui, l'application RIG vivante la plus récente du poste. Le message
-  de Jarvitel ne donne plus ce pid (plan-9741df71, lot 3) : la commande vise l'échange par son fil (lot 4).
-- `--fil <conv-N>` dit de quel échange vient l'appel ; sans lui, le fil qu'Autowin pose dans le tour : `AUTOWIN_CONVERSATION_ID`
-  dans un run, sinon `AUTOWIN_FIL_DU_CHAT` dans un tour de chat (c'est là que Jarvitel répond à l'agent : Autowin n'y pose que
-  celui-là). C'est ce qui fait écrire « par Jarvitel » au journal (section « La trace des écritures ») ; hors d'Autowin, ou si
-  aucune des deux n'est lisible (`conv-N`), passer `--fil`.
+`rig.mjs` tourne sur la machine d'Autowin, dans le dépôt RigV3Desktop (Node 18 ou plus, sans dépendance). Il appelle le
+serveur RIG V3, jamais le poste de l'agent : le serveur remet chaque appel à **l'application qui a ouvert l'échange**, et à
+elle seule (section « Les mains passent par le serveur »).
+
+| Variable | Rôle |
+|---|---|
+| `RIGV3_SERVEUR` | l'adresse du serveur RIG V3 (`http://…` ou `https://…`), la même que celle du relais |
+| `RIGV3_JARVITEL_CLE` | la clé du relais (`Jarvitel:CleRelais` du serveur). Elle ne sort jamais : ni sur stdout, ni sur stderr |
+
+- **L'échange visé** : `--fil <conv-N>`, sinon le fil qu'Autowin pose dans le tour : `AUTOWIN_CONVERSATION_ID` dans un run,
+  sinon `AUTOWIN_FIL_DU_CHAT` dans un tour de chat (c'est là que Jarvitel répond à l'agent : Autowin n'y pose que celui-là).
+  Le premier lisible (`conv-N`) l'emporte. Sans fil lisible, rien ne part (code 1). C'est aussi ce qui fait écrire « par
+  Jarvitel » au journal (section « La trace des écritures »).
+- `--app` n'existe plus (code 1) : on ne choisit pas une application, on vise un échange.
 - Les paramètres : un objet JSON, ou `@fichier.json`. Une clé inconnue ou un paramètre obligatoire absent est refusé
   (code 1) : relire `outils`.
-- Sortie : un objet JSON sur stdout (le résultat, ou `{ erreur, motif, code }`), une phrase sur stderr.
+- Sortie : un objet JSON sur stdout (`echange`, puis le résultat ; ou `{ erreur, motif, code }`), une phrase sur stderr.
 - **Commencer par `lire contexte`** : il dit qui est l'agent, sur quel greffe, et ce qu'il regarde.
 - **Écrire** : `agir` prépare (rien n'est écrit), la carte Confirmer / Refuser apparaît dans la barre de l'agent, et la
   commande attend sa décision. Confirmé : l'écriture a lieu, le résultat sort (code 0). Refusé, ou 10 min sans réponse :
   rien n'est écrit, `refusé par l'agent` (code 5). Ne jamais réessayer une écriture refusée sans que l'agent le demande.
-  Si la commande est coupée pendant l'attente, `attendre <id>` la reprend (l'id est dans le message de stderr).
+  Si la commande est coupée pendant l'attente, `attendre <id>` la reprend (l'id est dans le message de stderr), depuis
+  le même échange : une demande d'un autre échange n'existe pas pour lui.
 
 | Code | Sens |
 |---|---|
 | 0 | fait |
-| 1 | mauvais usage : arguments, paramètres refusés, lecture passée par `agir` ou écriture par `lire` |
-| 2 | porte absente : aucune application RIG ouverte (ou elle vient de se fermer) |
-| 3 | jeton refusé |
+| 1 | mauvais usage : arguments, paramètres refusés, lecture passée par `agir` ou écriture par `lire`, aucun échange visé, `--app` |
+| 2 | application absente : aucun échange n'a ce fil, l'application qui l'a ouvert est fermée ou n'a pas répondu à temps, ou le serveur RIG ne répond pas |
+| 3 | clé absente (`RIGV3_JARVITEL_CLE`), refusée par le serveur, ou serveur sans clé (routes fermées) |
 | 4 | outil inconnu |
 | 5 | refusé par l'agent (ou sans réponse dans les 10 min) : rien n'est écrit |
 | 6 | erreur de l'outil (son message dit pourquoi) |
@@ -350,28 +361,76 @@ private static async Task<object?> ValiderCommande(PlanEcriture plan) { /* écri
 - Prouver un outil d'écriture : un banc sur base jetable (`tests/CommandesWebCheck`, `tests/EcransMainBaseCheck`,
   `tests/EcransGeneresBaseCheck`) ou la copie de dev, jamais la base d'un greffe.
 
-## Comment la porte se protège
+## Les mains passent par le serveur
 
-- Elle n'écoute que sur 127.0.0.1, sur un port choisi par Windows, et seulement quand l'application de l'agent est
-  ouverte (pas sur l'écran de choix du greffe ni sur l'écran de refus).
-- Son fichier `%LOCALAPPDATA%\RigV3\porte-jarvitel-<pid>.json` ({port, jeton, pid, greffe, agent, depuis}) est écrit à
-  l'ouverture et effacé à la fermeture. `%LOCALAPPDATA%` n'est lisible que par l'agent : sur un serveur RDS, un autre
-  utilisateur joint le port mais n'a pas le jeton. `RIGV3_PORTES` remplace ce dossier (banc, copie de travail).
-- Le jeton est tiré au hasard à chaque lancement. Tout appel sans lui reçoit 401, avant toute autre règle. Il ne sort
-  jamais du fichier : ni dans la sortie de `rig.mjs`, ni dans un message à Autowin, ni dans la page.
-- **Aucune route ne décide** : seul le clic Confirmer de l'agent (`PorteJarvitel.Decider`, appelé par la page) fait
+Plan-9741df71, lot 4 (19/12/2026), décisions 3, 4 et 5. Les greffiers n'ont que RigV3Desktop, sur les serveurs RDS ; Autowin
+reste chez Amitel. **Rien n'écoute sur le poste de l'agent** : ni port, ni fichier de porte, ni jeton (la porte TCP 127.0.0.1
+et `porte-jarvitel-<pid>.json` sont retirés). Un seul chemin, en dev comme chez le greffe :
+
+```
+rig.mjs (machine d'Autowin) --clé + fil--> serveur RIG V3 --appel--> application de l'échange (abonnée, connexion sortante)
+                            <--résultat--                <--résultat--
+```
+
+**L'application** (`Pont/AbonnementJarvitel.cs`, branché par `MainWindow` quand l'agent est admis sur un greffe) s'abonne
+aux appels d'outils de **ses** échanges : `GET /socle/{greffe}/mains-jarvitel/appels?session=…&attente=25` (attente longue,
+session `ChatJarvitel.Session`, la même que celle de ses dépôts dans la boîte). Elle joue chaque appel avec le cœur de ses
+mains (`PorteJarvitel.TraiterAsync`, sur le fil de la fenêtre) et rend le résultat :
+`POST /socle/{greffe}/mains-jarvitel/appels/{appel}/resultat` `{session, code, corps}`. À la fermeture :
+`POST /socle/{greffe}/mains-jarvitel/fin` `{session}`.
+- Tant que le serveur tient l'abonnement, `ChatJarvitel.AvecSesMains` est vrai (dès la première prise, faite sans
+  attente) : Jarvitel fait une tâche au lieu de l'expliquer. Serveur muet : faux, et l'abonnement reprend seul (1 s, 2 s…
+  30 s). Un refus du serveur (route absente, agent refusé) part une fois au journal technique (SOC-017).
+- En démonstration (sans serveur), sur l'écran de choix du greffe ou sur l'écran de refus : pas de mains.
+
+**Le serveur** (`Serveur/Socle/Jarvitel/ModuleMainsJarvitel.cs`, adresses dans `Contrats/Jarvitel/MainsJarvitel.cs`) :
+
+| Route (clé du relais, en-tête `X-RigV3-Jarvitel-Cle`) | Ce que rig.mjs demande |
+|---|---|
+| `GET /jarvitel/mains/{fil}/outils` | le catalogue |
+| `POST /jarvitel/mains/{fil}/lire/{outil}` | un outil de lecture ; corps = ses paramètres (1 Mo au plus) |
+| `POST /jarvitel/mains/{fil}/agir/{outil}` | un outil d'écriture : préparé, mis en attente de l'agent (202) |
+| `GET /jarvitel/mains/{fil}/demandes/{id}` | l'état d'une demande d'écriture de cet échange |
+
+- **L'application de l'échange, et elle seule.** Le serveur lit l'échange du fil (`BoiteJarvitel.EchangeDuFilAsync`) et ne
+  remet l'appel qu'à l'abonnement de **même agent, même greffe, même session** que l'échange (`CleMains`). L'échange d'un
+  autre agent, même ouvert sous la même session, ou un échange de l'agent ouvert par une autre session de l'application,
+  ne la joint jamais. Un autre agent abonné sous la même session ne reçoit rien ; un résultat n'est accepté que de
+  l'application à qui l'appel a été remis (404 sinon).
+- **La clé d'abord** (`ExigerCleRelaisJarvitel`, comme les routes du relais) : sans elle ou fausse, 401 ; serveur sans clé,
+  503 ; aucun corps n'est lu avant elle. Les routes de l'application restent à la session Windows de l'agent (`AgentAdmis`).
+- **Les refus du serveur** (`{ motif, erreur }`) : `fil` (400, fil illisible), `echange-inconnu` (404), `application-fermee`
+  (503 : l'application n'est pas abonnée, ou est partie sans prendre l'appel, ou s'est fermée), `delai` (504 : elle a pris
+  l'appel sans le rendre dans le délai). Les réponses de l'application passent telles quelles (statut et corps).
+- **En mémoire, délai borné** (décision 6) : les appels ne sont pas en base, l'application doit être ouverte. Une
+  application qui n'est pas revenue chercher ses appels depuis 30 s est fermée. Délai d'un appel : `Jarvitel:DelaiMains`
+  (secondes, 120 par défaut) ; la décision de l'agent, elle, se lit par des appels `demandes/{id}` successifs (une seconde
+  d'écart), sans délai propre.
+- Limite connue : un seul serveur RIG (ou un aiguillage qui garde l'application et `rig.mjs` sur le même), les appels
+  étant en mémoire.
+
+**Le cœur des mains** (`Pont/PorteJarvitel.cs`) : le catalogue (`[OutilJarvitel]`), les demandes d'écriture en deux temps,
+la carte, le délai de 10 min, la trace « par Jarvitel » (`ClientServeur.AuNomDeJarvitel`), les conversations
+(`HistoriqueJarvitel`) et la relecture de l'écran (`Ecrit`).
+- **Aucune commande ne décide** : seul le clic Confirmer de l'agent (`PorteJarvitel.Decider`, appelé par la page) fait
   exécuter un plan. Refus, 10 minutes sans réponse ou fermeture de l'application : rien n'est écrit.
 - Les outils jouent sur le fil de la fenêtre, comme les appels de la page.
+
+Banc : `tests/JarvitelPorteCheck` (le vrai serveur sur un port de 127.0.0.1, ses bases jetables, l'application abonnée et le
+vrai `rig.mjs`) : clé, outil inconnu, lectures, agir → carte → confirmer, refuser ou délai, trace, tour de chat, l'échange
+d'un autre agent ou d'une autre session (rouge si l'agent est retiré du contrôle), un résultat d'un autre refusé,
+application muette (`delai`) ou fermée. Les bancs des outils (`CommandesWebCheck`, `EcransMainBaseCheck`,
+`EcransGeneresBaseCheck`, `AnalyseDcaJarvitelCheck`) remettent leurs appels au cœur comme le serveur les remet.
 
 ## La trace des écritures (lot 7)
 
 Chaque écriture faite par Jarvitel se voit comme telle, au journal de RIG et dans les conversations de l'agent.
 
-- **Le fil de l'échange.** `rig.mjs` envoie à la porte l'en-tête `X-RigV3-Jarvitel` = le fil Autowin du tour
-  (`--fil`, sinon `AUTOWIN_CONVERSATION_ID` d'un run, sinon `AUTOWIN_FIL_DU_CHAT` d'un tour de chat : le premier lisible, dans
-  l'ordre de `filDeLAgent`, `D:\AutoWinOS\scripts\bureau-cache-registre.mjs`). La porte le lit par `RoutesIdentite.FilJarvitel`
-  (`Contrats/Socle/IdentiteAgent.cs`) : « conv- » et 1 à 12 chiffres, toute autre valeur est ignorée. Il est gardé avec
-  la demande d'écriture.
+- **Le fil de l'échange.** `rig.mjs` vise l'échange par son fil Autowin (`--fil`, sinon `AUTOWIN_CONVERSATION_ID` d'un run,
+  sinon `AUTOWIN_FIL_DU_CHAT` d'un tour de chat : le premier lisible, dans l'ordre de `filDeLAgent`,
+  `D:\AutoWinOS\scripts\bureau-cache-registre.mjs`) ; le serveur le remet avec l'appel. La porte le relit par
+  `RoutesIdentite.FilJarvitel` (`Contrats/Socle/IdentiteAgent.cs`) : « conv- » et 1 à 12 chiffres. Il est gardé avec la
+  demande d'écriture.
 - **Vers le serveur, par requête.** La lecture, la préparation et l'exécution de l'outil se jouent dans
   `ClientServeur.AuNomDeJarvitel(fil)` (`Pont/ClientServeur.cs`, un `AsyncLocal`) : chaque appel au serveur qu'elles font
   porte le même en-tête. Jamais dans les en-têtes communs du client : un geste que l'agent fait à l'écran pendant ce temps
@@ -387,8 +446,8 @@ Chaque écriture faite par Jarvitel se voit comme telle, au journal de RIG et da
   « Écriture confirmée · 19/12/2026 09:03 », le résumé, « Résultat : … » ; la liste compte « 1 écriture confirmée ».
   Seule l'application note (`OptionsPorteJarvitel.Conversations`, posé par `MainWindow`) : un banc n'écrit jamais
   dans les conversations de l'utilisateur du poste.
-- **Limite connue** : un appel à la porte sans fil lisible (un banc qui l'appelle à la main, `rig.mjs` hors d'Autowin
-  sans `--fil`) n'est pas marqué. Sous Autowin, un fil est posé dans les deux cas : `AUTOWIN_CONVERSATION_ID` dans un run,
+- **Sans fil, rien ne part** : depuis le lot 4 (plan-9741df71), `rig.mjs` hors d'Autowin sans `--fil` sort en code 1 ; seul
+  un banc qui appelle le cœur à la main peut jouer un outil sans marque. Sous Autowin, un fil est posé dans les deux cas : `AUTOWIN_CONVERSATION_ID` dans un run,
   `AUTOWIN_FIL_DU_CHAT` SEUL dans un tour de chat (`D:\AutoWinOS\src\main\providers\claude.ts`, `codex.ts` ; `agy.ts` y efface
   même `AUTOWIN_CONVERSATION_ID`). Avant le lot 8, `rig.mjs` ne lisait que le premier : les écritures confirmées depuis le chat
   partaient sans « (par Jarvitel) » ni entrée dans « Conversations ». Banc : `tests/JarvitelPorteCheck` (cas « tour de chat »).
@@ -529,9 +588,9 @@ $o = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 - Absente de la requête, ou une autre : **401**, avant toute autre règle (le corps n'est pas lu). Les deux clés sont comparées
   par leurs empreintes SHA-256, à temps constant. La configuration est relue à chaque requête.
 - La clé n'ouvre que les routes du relais ; les routes de l'agent restent à la session Windows.
-- Mains de Jarvitel (lot 4) : `.ExigerCleRelaisJarvitel()` sur un groupe de routes (filtre de `CleRelaisJarvitel.cs`) ; une
-  route qui reçoit un corps le lit elle-même (`HttpContext`), après le filtre. `BoiteJarvitel.EchangeDuFilAsync(fil)` dit à
-  quel agent, greffe et session d'application appartient un fil.
+- Mains de Jarvitel (lot 4, section « Les mains passent par le serveur ») : leurs routes `rig.mjs` portent le même filtre
+  (`.ExigerCleRelaisJarvitel()`) et lisent leur corps après lui ; `BoiteJarvitel.EchangeDuFilAsync(fil)` dit à quel agent,
+  greffe et session d'application appartient un fil.
 
 **La base commune** (décision 6) : migration `Base/migrations/SOC-027_boite-jarvitel.sql`. `soc.EchangeJarvitel` (agent,
 greffe, session de l'application, fil Autowin unique, ouvert le, dernier message le) et `soc.MessageJarvitel` (sens `agent`
@@ -676,8 +735,10 @@ relancer le relais (l'ancien, refusé, s'arrête de lui-même avec « Clé refus
 ## Essayer à la main
 
 ```
-.\verifier-copie.ps1 -Compte arthur.lepley       # l'application de la copie, sur le bureau caché
-node Outils\Jarvitel\rig.mjs outils
-node Outils\Jarvitel\rig.mjs lire contexte
+.\verifier-copie.ps1 -Compte arthur.lepley       # l'application de la copie, sur le bureau caché, abonnée à son serveur
+# un message dans la barre Jarvitel ouvre un échange ; le relais (ou PUT …/fil à la main) lui pose son fil conv-N
+$env:RIGV3_SERVEUR = '<adresse du serveur de la copie>'; $env:RIGV3_JARVITEL_CLE = '<sa clé Jarvitel:CleRelais>'
+node Outils\Jarvitel\rig.mjs outils --fil conv-N
+node Outils\Jarvitel\rig.mjs lire contexte --fil conv-N
 .\verifier-copie.ps1 -Fermer
 ```

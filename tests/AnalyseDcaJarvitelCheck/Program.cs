@@ -19,8 +19,8 @@ using RigV3Desktop.Pont;
 using RigV3Desktop.Pont.EcransGeneres;
 
 // LE BANC DES OUTILS DE JARVITEL POUR L'ANALYSE DES DCA (lot 21 du plan-d1e0a60a ; Pont/OutilsJarvitelAnalyseDca.cs ; cadrage :
-// docs/analyse-dca/cadrage.md). Chaque outil est appele comme Autowin l'appelle (rig.mjs) : par la VRAIE porte de Jarvitel (127.0.0.1, jeton
-// du fichier de porte, en-tete du fil), devant le VRAI serveur en memoire, au nom d'un agent de la copie qui n'est pas celui de l'utilisateur.
+// docs/analyse-dca/cadrage.md). Chaque outil est appele comme Autowin l'appelle (rig.mjs) : par le VRAI coeur des mains de Jarvitel (chaque
+// appel tel que le serveur le remet, avec le fil de l'echange : plan-9741df71, lot 4), devant le VRAI serveur en memoire, au nom d'un agent de la copie qui n'est pas celui de l'utilisateur.
 //
 //   A. le catalogue : les cinq outils recenses, trois lectures (dca-a-traiter, dca-analyser, dca-examiner) et deux ecritures (dca-reclamer,
 //      dca-valider) ; les cles qu'ils saisissent sont celles du descripteur PROC_DCA ; docs/jarvitel-mains.md les nomme ;
@@ -87,8 +87,8 @@ internal static class Programme
         Environment.SetEnvironmentVariable("RIGV3_ETAT", Path.Combine(dossierPorte, "accueil.json"));
         try
         {
-            await CopieDeDevAsync(dev, agent, racine.FullName, dossierPorte);
-            await BaseJetableAsync(dev, agent, racine.FullName, dossierPorte);
+            await CopieDeDevAsync(dev, agent, racine.FullName);
+            await BaseJetableAsync(dev, agent, racine.FullName);
         }
         finally
         {
@@ -173,13 +173,13 @@ internal static class Programme
     // C. LA COPIE DE DEV : LECTURES ET REFUS, RIEN D'ECRIT
     // ==============================================================================================================================
 
-    private static async Task CopieDeDevAsync(DonneesDev dev, string agent, string racine, string dossierPorte)
+    private static async Task CopieDeDevAsync(DonneesDev dev, string agent, string racine)
     {
         Titre($"C. copie de dev ({dev.BaseV3}) : lectures et refus par la porte, rien d'écrit");
         var v3 = dev.Base(dev.BaseV3);
         var v2Avant = await InstantaneAsync(v3);
         var analysesAvant = await Valeur<int>(v3, "SELECT COUNT(*) FROM soc.AnalyseDepot;");
-        await using var s = await Session.OuvrirAsync(dev.Base(dev.Commune), dev.Authentification, racine, agent, dev.Greffe, dossierPorte);
+        await using var s = await Session.OuvrirAsync(dev.Base(dev.Commune), dev.Authentification, racine, agent, dev.Greffe);
 
         var catalogue = await s.Appel(HttpMethod.Get, "outils");
         var publies = Tableau(catalogue.Corps, "outils").ToDictionary(o => Texte(o, "nom"), o => Vrai(o, "ecriture"));
@@ -300,7 +300,7 @@ internal static class Programme
     // D. UNE BASE JETABLE RESTAUREE DE LA COPIE DE DEV : LES ECRITURES, CONFIRMEES OU NON
     // ==============================================================================================================================
 
-    private static async Task BaseJetableAsync(DonneesDev dev, string agent, string racine, string dossierPorte)
+    private static async Task BaseJetableAsync(DonneesDev dev, string agent, string racine)
     {
         Titre("D. base jetable restaurée de la copie de dev : écritures préparées, refusées, confirmées");
         var chrono = Stopwatch.StartNew();
@@ -317,7 +317,7 @@ internal static class Programme
             """, ("@c", dev.Greffe), ("@s", dev.Serveur), ("@v3", v3.Nom));
         Console.WriteLine($"   base V3 de dev restaurée dans {v3.Nom}, commune {commune.Nom} ({chrono.Elapsed.TotalSeconds:0} s)");
 
-        await using var s = await Session.OuvrirAsync(commune.Connexion, dev.Authentification, racine, agent, dev.Greffe, dossierPorte);
+        await using var s = await Session.OuvrirAsync(commune.Connexion, dev.Authentification, racine, agent, dev.Greffe);
         var nomAgent = SessionAgent.NomAgent;
 
         // Les deux flux INPI valides dans RIG_DEV, REMIS EN ATTENTE dans la base jetable : demande qualifiee, exercice de leur cloture non depose,
@@ -566,10 +566,8 @@ internal static class Programme
         public required WebApplication App { get; init; }
         public required ClientServeur Client { get; init; }
         public required PorteJarvitel Porte { get; init; }
-        public required HttpClient Http { get; init; }
-        public required string Jeton { get; init; }
 
-        public static async Task<Session> OuvrirAsync(string commune, string authentification, string racine, string agent, string greffe, string dossierPorte)
+        public static async Task<Session> OuvrirAsync(string commune, string authentification, string racine, string agent, string greffe)
         {
             var app = ServeurRig.Construire(["--environment", "Development"], s =>
             {
@@ -588,29 +586,18 @@ internal static class Programme
             Exiger(ouverture.Identite is { Admis: true } && SessionAgent.CodeGreffe == greffe && SessionAgent.NomAgent is { Length: > 0 },
                    $"l'agent {agent} est ouvert sur le greffe {greffe}, comme au lancement de l'application ({SessionAgent.NomAgent})");
             OutilsJarvitelAnalyseDca.Serveur = () => client;
-            var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel
-            {
-                Dossier = dossierPorte, Greffe = greffe, Agent = agent, Conversations = HistoriqueJarvitel.NoterEcriture,
-            });
-            using var fichier = JsonDocument.Parse(await File.ReadAllTextAsync(porte.Fichier));
-            return new Session
-            {
-                App = app, Client = client, Porte = porte, Jeton = fichier.RootElement.GetProperty("jeton").GetString()!,
-                Http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porte.Port}/"), Timeout = TimeSpan.FromMinutes(3) },
-            };
+            var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel { Conversations = HistoriqueJarvitel.NoterEcriture });
+            return new Session { App = app, Client = client, Porte = porte };
         }
 
-        /// <summary>Un appel a la porte, comme rig.mjs : le jeton, et le fil de l'echange (AUTOWIN_CONVERSATION_ID du tour d'Autowin).</summary>
+        /// <summary>Un appel au coeur des mains, tel que le serveur le remet pour rig.mjs : la commande, l'outil ou la demande, les parametres,
+        /// et le fil de l'echange (AUTOWIN_CONVERSATION_ID du tour d'Autowin).</summary>
         public async Task<(int Code, JsonElement Corps)> Appel(HttpMethod methode, string chemin, string? corps = null)
         {
-            using var requete = new HttpRequestMessage(methode, chemin);
-            requete.Headers.TryAddWithoutValidation("Authorization", $"Bearer {Jeton}");
-            requete.Headers.TryAddWithoutValidation(RoutesIdentite.EnTeteJarvitel, Fil);
-            if (corps is not null) requete.Content = new StringContent(corps, Encoding.UTF8, "application/json");
-            using var reponse = await Http.SendAsync(requete);
-            var texte = await reponse.Content.ReadAsStringAsync();
-            using var document = JsonDocument.Parse(texte.Length == 0 ? "null" : texte);
-            return ((int)reponse.StatusCode, document.RootElement.Clone());
+            var (commande, nom) = chemin.Split('/', 2) is [var c, var n] ? (c, n) : (chemin, (string?)null);
+            var reponse = await Porte.TraiterAsync(commande, nom, corps, Fil);
+            using var document = JsonDocument.Parse(reponse.Corps);
+            return (reponse.Code, document.RootElement.Clone());
         }
 
         public Task<(int Code, JsonElement Corps)> Lire(string outil, string corps = "{}") => Appel(HttpMethod.Post, "lire/" + outil, corps);
@@ -629,7 +616,6 @@ internal static class Programme
 
         public async ValueTask DisposeAsync()
         {
-            Http.Dispose();
             await Porte.DisposeAsync();
             OutilsJarvitelAnalyseDca.Serveur = () => ClientServeur.Actif;
             await App.StopAsync();
