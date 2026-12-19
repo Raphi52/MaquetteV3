@@ -1,0 +1,46 @@
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.Editions;
+
+/// <summary>
+/// LES ETATS POSES PAR LA V3 QU'ELLE SAIT FABRIQUER ELLE-MEME (lot 4 du plan-72560f4a). Un etat FUSION_CRYSTAL pose par la V3 porte sa maquette
+/// (NOMRPT) et sa requete (REQUETE) ; ApercuEtatV2 le montrait en tableau generique (les colonnes de la requete). Quand la maquette est une de
+/// celles que Socle/Editions refait, le « Visualiser » rend le vrai document :
+///   - ETCREA_Avis.rpt (avis d'admission, pose par CreancesPcV2.AvisAsync : REQUETE « … WHERE c.CRNPC_ID_CRNPC = n », Destinataire, AdrDesti,
+///     TitreEtat) : <see cref="AvisAdmissionCreance"/>.
+/// Null : une autre maquette, que le tableau generique continue de montrer.
+/// </summary>
+public static class MaquettesV3
+{
+    private static readonly Regex CreanceUnique = new(@"\bWHERE\s+c\.CRNPC_ID_CRNPC\s*=\s*(\d+)\s*$", RegexOptions.CultureInvariant);
+
+    /// <summary>Le document de l'etat dont la liste de parametres est <paramref name="liste"/> (&lt;PARAMETRES cle="valeur" … /&gt;), si la V3
+    /// sait fabriquer sa maquette ; null sinon.</summary>
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, string? liste, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(liste)) return null;
+        XElement racine;
+        try { racine = XElement.Parse(liste); }
+        catch (XmlException) { return null; }
+        string P(string cle) => ((string?)racine.Attribute(cle) ?? "").Trim();
+        if (string.Equals(P("NOMRPT"), AvisAdmissionCreance.Maquette, StringComparison.OrdinalIgnoreCase)
+            && CreanceUnique.Match(P("REQUETE")) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var idCreance))
+        {
+            var adresse = P("AdrDesti").Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+            var titre = P("TitreEtat").Length > 0 ? P("TitreEtat") : "Avis d'admission";
+            var pdf = await AvisAdmissionCreance.PdfAsync(baseGreffe, idCreance, new AvisAdmissionCreance.Destinataire(P("Destinataire"), adresse), titre, ct);
+            return pdf is null ? null : new DocumentEdition(Fichier(titre), "application/pdf", pdf);
+        }
+        return null;
+    }
+
+    private static string Fichier(string titre)
+    {
+        var propre = new string([.. titre.Select(c => Path.GetInvalidFileNameChars().Contains(c) || char.IsControl(c) ? ' ' : c)]).Trim();
+        return (propre.Length > 80 ? propre[..80].Trim() : propre) + ".pdf";
+    }
+}

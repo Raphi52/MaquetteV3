@@ -511,6 +511,37 @@ public static class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"dossier des taches : {t.Table}", t.Table, t.Filtre, 20_000))];
     }
 
+    /// <summary>
+    /// LES AFFAIRES DES EDITIONS V2 DE REFERENCE du banc tests\EditionsCheck (lot 4 du plan-72560f4a, 19/12/2026) : la V3 y fabrique trois
+    /// editions de RIG v2 depuis sa base, comparees au document que RIG v2 a produit sur la meme affaire. Les documents V2 lisibles dans GED_RIG
+    /// (les plus anciens sont passes dans VidiGED) sont recents ; aucune de leurs affaires n'etait dans la copie du 01/12 (mesure sur RIG_DEV,
+    /// lecture seule) : les avis d'admission de la demande 7024783 (PC 2023RJ0279, 38 creances), le bordereau LRAR 4431521 et les 37 lettres de
+    /// son groupe d'impression, le releve de compte PC 4438116 du client 518009 (KERIA, 220 factures, 7 ventilations). Les organes (GERER_PC),
+    /// les articles des factures et les adresses suivent par les liens enfants ; creanciers, mandataires, payeurs et encaissements en parents.
+    /// Le destinataire d'un avis est un parametre de son edition : le banc le lit sur l'edition V2, la copie n'a pas besoin de ses DEMANDE_EDITION.
+    /// </summary>
+    // fix-ok: causes mesurees le 19/12/2026 -- PARAM_EDITIONS (deja dans la copie) n'a pas de cle primaire : le complement l'a refuse (« une ligne
+    // y serait copiee deux fois ») ; les DEMANDE_EDITION de la demande 7024783 et la PC du client 518009 ne servent pas au banc, retirees :
+    // l'insertion de DEMANDE_EDITION demandait au SQL Docker sature (4 Go) ~285 Mo de memoire, qu'il n'accordait pas en 20 min
+    // (sys.dm_exec_query_memory_grants ; cible du pool 212 a 242 Mo).
+    private static CasCopie[] EditionsDeReference()
+    {
+        const string pc = "SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '2023RJ0279'";
+        const string groupe = "'06AEFAFC-1784-644D-8A79-A8B6B9D71706'";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC = '2023RJ0279'", 1),
+            ("CREANCE_PC", $"CRNPC_ID_PRCLL IN ({pc})", 200),
+            ("DEMANDE_EDITION", $"DMNED_NUM_GROUPE = {groupe}", 100),
+            ("LRAR_INFOS", $"LRARI_NUM_LRAR IN (SELECT de.DMNED_NUM_LRAR FROM dbo.DEMANDE_EDITION de WHERE de.DMNED_NUM_GROUPE = {groupe})", 100),
+            ("GROUPE_IMPRESSION", $"GPIMP_NUM_GROUPE = {groupe}", 1),
+            ("CLIENT", "CLIEN_ID_CLIEN = 518009", 1),
+            ("FACTURE", "FACTU_ID_CLIEN = 518009", 400),
+            ("VENTILATION", "VENTI_ID_CLIEN = 518009", 100),
+        ];
+        return [.. tables.Select(t => new CasCopie($"editions V2 de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -687,6 +718,7 @@ public static class PreparationDonneesDev
                 $"AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat}))", 80),
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
+            .. EditionsDeReference(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],
