@@ -44,6 +44,8 @@ int Fin()
     Console.WriteLine(echecs.Count == 0 ? "EchangesCheck : VERT" : $"EchangesCheck : ROUGE ({echecs.Count} echec(s))");
     return echecs.Count == 0 ? 0 : 1;
 }
+// « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
+if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 
 const int DernierFichierV2 = 13405718;   // MAX(FICSOR_ID_FICSOR) de EDI_GREFFE_2025 (SQL-DEV\DEV), lu le 19/12/2026
 const string G1 = "3801", G2 = "6901", Inactif = "7501";
@@ -326,6 +328,9 @@ catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message);
 
 // --- 6. Les retours La Poste des LRAR Premium (lot 5 du plan-e9308773) : leur section, tests\EchangesCheck\Lrar.cs.
 await BancLrar.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
+
+// --- 7. Les annonces BODACC (lot 6 du plan-e9308773) : leur section, tests\EchangesCheck\Bodacc.cs.
+await BancBodacc.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 return Fin();
 
 // ------------------------------------------------------------------------------------------------------------------------
