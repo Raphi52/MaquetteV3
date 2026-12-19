@@ -56,7 +56,8 @@ function Close-Verification {
 if ($Fermer) { Close-Verification; Write-Host "Verification $Id refermee."; return }
 
 # L'agent d'abord : rien n'est compile ni lance pour un compte refuse.
-$donnees = Join-Path $env:LOCALAPPDATA 'RigV3\donnees-dev.json'
+# Le meme fichier que donnees-dev.ps1 : RIGV3_DONNEES_DEV (et RIGV3_SQL) pour un jeu prepare sur un SQL Server a soi.
+$donnees = if ($env:RIGV3_DONNEES_DEV) { $env:RIGV3_DONNEES_DEV } else { Join-Path $env:LOCALAPPDATA 'RigV3\donnees-dev.json' }
 $sien = if (Test-Path $donnees) { (Get-Content $donnees -Raw | ConvertFrom-Json).compte } else { '' }
 if (-not $Compte) { throw "Passer -Compte <compte Windows de la copie> (pas $sien : c'est l'agent de l'utilisateur)." }
 if ($Compte -eq $sien) { throw "$Compte est l'agent de l'utilisateur : ses onglets et sa grille suivraient. Passer un autre -Compte." }

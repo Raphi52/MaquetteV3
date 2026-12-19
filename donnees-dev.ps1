@@ -22,7 +22,9 @@
 #   - l'agent est un administrateur d'Amitel de la copie (ta session Windows n'en est pas
 #     forcement un dans RIG_DEV, d'ou RIGV3_COMPTE et un serveur en
 #     Development, seul a ecouter ce changement de compte).
-# Les noms des bases et de l'agent : %LOCALAPPDATA%\RigV3\donnees-dev.json.
+# Les noms des bases et de l'agent : %LOCALAPPDATA%\RigV3\donnees-dev.json. RIGV3_DONNEES_DEV = un autre fichier (et RIGV3_SQL
+# son serveur) : un jeu prepare sur un SQL Server a soi, sans toucher celui de l'utilisateur (repetition du jour J, lot 7 du
+# plan-72560f4a : docs\reconstruction\couverture-v2\repetition-jour-j.md).
 #
 # L'elargissement a change depuis (un cas, un lien, une grappe de plus dans DonneesDev.cs) : les lignes qu'il
 # demande en plus sont AJOUTEES aux deux bases en place, des l'appel suivant, sans rien refaire
@@ -67,7 +69,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $racine = $PSScriptRoot
 $reglages = Join-Path $env:LOCALAPPDATA 'RigV3'
-$fichierDonnees = Join-Path $reglages 'donnees-dev.json'
+$fichierDonnees = if ($env:RIGV3_DONNEES_DEV) { $env:RIGV3_DONNEES_DEV } else { Join-Path $reglages 'donnees-dev.json' }
 $adresse = "http://127.0.0.1:$Port"
 # Le compte sa du SQL Server Docker (docker-compose.yml, Base\BaseJetable.cs) : RIGV3_SQL_MDP s'il est change.
 $mdp = if ($env:RIGV3_SQL_MDP) { $env:RIGV3_SQL_MDP } else { 'RigV3_dev_2026!' }
