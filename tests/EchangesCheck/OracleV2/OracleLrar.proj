@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DES RETOURS LA POSTE (lot 5 du plan-e9308773) : le code de RIG v2 qui integre les statuts La Poste des LRAR
+       Premium dans la base du greffe (EDI entrant POSTE_STATUTS), compile TEL QUEL depuis ses sources (SourcesV2,
+       D:\RigApplication\Source par defaut), sous .NET Framework 4.8 comme en production :
+         - Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs (l'integration) ;
+         - Outils\DLL\RigTools\SQL\OBJETS\SuiviEnveloppe.cs et RemboursementEnveloppe.cs (statuts, remboursement) ;
+         - Outils\DLL\RigMetier\Edition\LrarInfo.cs, LrarDemat.cs et eTypeReceptionLrar.cs (la lettre, ses statuts, le mode
+           « SURV » et ses trois requetes de surveillance).
+       SocleLrar.cs remplace la seule plomberie de RIG v2 (connexions, lecture et ecriture d'une ligne), voir son en-tete.
+       Projet a part d'OracleV2.proj (avis Banque de France) : chacun son socle, aucun fichier partage avec les lots 6 a 8.
+       Extension .proj : tests.ps1 lance chaque *.csproj de tests\ comme un banc ; celui-ci est construit et joue par
+       EchangesCheck (Lrar.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleLrar</AssemblyName>
+    <RootNamespace>OracleLrar</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeLrar.cs" />
+    <Compile Include="SocleLrar.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs" Link="V2\CmdPlieuseRetourLaPosteEdiEntrant.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\SQL\OBJETS\SuiviEnveloppe.cs" Link="V2\SuiviEnveloppe.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\SQL\OBJETS\RemboursementEnveloppe.cs" Link="V2\RemboursementEnveloppe.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\Edition\LrarInfo.cs" Link="V2\LrarInfo.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\Edition\LrarDemat.cs" Link="V2\LrarDemat.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigMetier\Edition\eTypeReceptionLrar.cs" Link="V2\eTypeReceptionLrar.cs" />
+  </ItemGroup>
+
+</Project>

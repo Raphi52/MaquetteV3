@@ -323,6 +323,9 @@ await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots
 
 try { Directory.Delete(dossierSortie, true); Directory.Delete(tmpTemoin, true); }
 catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message); }
+
+// --- 6. Les retours La Poste des LRAR Premium (lot 5 du plan-e9308773) : leur section, tests\EchangesCheck\Lrar.cs.
+await BancLrar.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 return Fin();
 
 // ------------------------------------------------------------------------------------------------------------------------

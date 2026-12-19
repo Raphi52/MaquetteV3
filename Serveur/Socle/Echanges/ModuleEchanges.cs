@@ -20,6 +20,9 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<DematReception>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<DematReception>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<DematReception>());
+        services.AddSingleton<RetoursLrarLaPoste>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<RetoursLrarLaPoste>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<RetoursLrarLaPoste>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }
