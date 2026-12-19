@@ -2,6 +2,7 @@
 #
 #   .\tests.ps1            # tout
 #   .\tests.ps1 Ged        # seulement les bancs dont le nom contient « Ged »
+#   .\tests.ps1 Node       # seulement les bancs node d'Outils/ (*.test.mjs, groupe NodeOutils)
 #   .\tests.ps1 -Detail    # affiche aussi les lignes OK de chaque banc
 #
 # Chaque banc est un petit programme console qui rend 0 s'il est vert et un
@@ -115,6 +116,57 @@ if ((Test-Path (Join-Path $web 'package.json')) -and (-not $Filtre -or $nomWeb -
         # vitest liste chaque test rouge sur une ligne « FAIL  fichier > test ».
         # Motif en ASCII : ce fichier n'a pas de BOM, PowerShell 5 le lit en ANSI.
         Echecs = @($sortie | Where-Object { "$_" -match '^\s*FAIL\s' }).Count
+    }
+}
+
+# --- Bancs node des outils (Outils/**/*.test.mjs : relais et client des mains de Jarvitel, controle de
+# la pose du serveur ; plan-9741df71, lot 6, 19/12/2026). Ni projet .NET ni vitest : `node --test` sur
+# ces fichiers, dans le MEME bilan et le MEME code de sortie, sous le nom « NodeOutils » (filtrable :
+# .\tests.ps1 Node). Un fichier apres l'autre : le banc du relais compte en millisecondes. Rapporteur
+# TAP : son bilan (« # tests N », « # fail N ») est en ASCII, que ce fichier lu en ANSI sait relire.
+$nomNode = 'NodeOutils'
+$fichiersNode = @(Get-ChildItem -Path (Join-Path $PSScriptRoot 'Outils') -Filter '*.test.mjs' -Recurse | Sort-Object FullName)
+if ($fichiersNode.Count -and (-not $Filtre -or $nomNode -like "*$Filtre*")) {
+    Write-Host ""
+    Write-Host "=== $nomNode" -ForegroundColor Cyan
+    $debut = Get-Date
+    if (Get-Command node -ErrorAction SilentlyContinue) {
+        Push-Location $PSScriptRoot
+        try {
+            $sortie = @(& node --test --test-concurrency=1 --test-reporter=tap @($fichiersNode.FullName) 2>&1)
+            $code = $LASTEXITCODE
+        } finally { Pop-Location }
+    } else {
+        $sortie = @('node introuvable : les bancs node ne tournent pas.')
+        $code = 1
+    }
+    $compte = { param($quoi) $l = @($sortie | Where-Object { "$_" -match "^# $quoi (\d+)\s*$" }) | Select-Object -Last 1
+                if ($l) { [int]("$l" -replace '\D', '') } else { 0 } }
+    $total = & $compte 'tests'
+    $echecs = & $compte 'fail'
+    # Rien n'a tourne : rouge, jamais un vert vide. Pas de bilan, ou zero test ; et un fichier sans aucun
+    # test, que node compte pour UN test « ok N - <chemin du fichier> » (mesure du 19/12/2026, Node 24).
+    $vides = @($sortie | Where-Object { "$_" -match '^ok \d+ - .*\.test\.mjs\s*$' })
+    if ($code -eq 0 -and ($total -lt 1 -or $vides.Count)) {
+        $sortie += if ($vides.Count) { "Fichier(s) sans aucun test : " + (($vides | ForEach-Object { "$_" -replace '^ok \d+ - ', '' }) -join ', ') }
+                   else { "Aucun test node n'a tourne ($($fichiersNode.Count) fichier(s) *.test.mjs)." }
+        $code = 1
+    }
+    $duree = [int]((Get-Date) - $debut).TotalSeconds
+
+    if ($Detail -or $code -ne 0) {
+        $sortie | ForEach-Object { Write-Host "    $_" }
+    }
+    else {
+        Write-Host "    $($fichiersNode.Count) fichiers, $total tests, $(& $compte 'pass') ok"
+    }
+
+    $resultats += [pscustomobject]@{
+        Banc   = $nomNode
+        Code   = $code
+        Vert   = ($code -eq 0)
+        Duree  = $duree
+        Echecs = $echecs
     }
 }
 
