@@ -16,8 +16,9 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///   3. ETAGE 2 : chaque ControleIa (catalogue du lot 3, QuestionsDca.cs) pose SA question fermee sur la premiere piece ou le classement a
 ///      reconnu sa nature ; puis les valeurs de ReglesDca.LecturesValeurs sont lues et ReglesDca.SurValeurs compare les montants. Sans
 ///      lecteur IA (porte desactivee, le cas par defaut), tous rendent « Je ne sais pas : lecture IA non branchée ». AVANT la question, le
-///      CODE lit le proces-verbal pour presence_resolution_approuvee et verification_date_lieu_signature, et tranche valeur_bilan_vs_pvag sur les
-///      deux montants qu'il lit (lot 16, LecturesParLeCode.cs) : un verdict tranche (phrase citee retrouvee sur la page) est rendu a l'etage 1,
+///      CODE lit les pieces (LecturesParLeCode.Lit : le vote, la date et le lieu, le signataire et sa qualite, l'associe unique, le signataire
+///      de la declaration) et tranche les regles sur valeurs qu'il sait lire (TrancheSurValeurs : valeur_bilan_vs_pvag, le capital, la taille ;
+///      lots 16 et 17, LecturesParLeCode.cs) : un verdict tranche (phrase citee retrouvee sur la page) est rendu a l'etage 1,
 ///      sans question ; un « je ne sais pas » laisse la question se poser, sa raison en tete de la reponse. Une reponse qui ne
 ///      porte pas page ET citation, ou dont la page n'existe pas dans la piece, est un « je ne sais pas » ; la verification que la phrase
 ///      citee est bien sur la page est la garde du lot 3 (GardeCitation.cs), dans son lecteur.
@@ -52,8 +53,12 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// signature_declaration_confidentialite tranchees par le detecteur local de signatures quand il est regle (DetecteurSignature.cs).
     /// dca-1.6.0 (lot 16) : le proces-verbal lu PAR LE CODE (LecturesParLeCode.cs), avant toute question fermee -- presence_resolution_approuvee
     /// (le vote de la resolution d'affectation), verification_date_lieu_signature (« Fait à …, le … »), presence_affectation_resultat (la phrase
-    /// d'affectation, plus le seul titre du PV) et valeur_bilan_vs_pvag (les deux montants, au centime) ; RegleResultat passe au centime.</summary>
-    public const string Version = "dca-1.6.0";
+    /// d'affectation, plus le seul titre du PV) et valeur_bilan_vs_pvag (les deux montants, au centime) ; RegleResultat passe au centime.
+    /// dca-1.7.0 (lot 17) : les autres controles de lecture lus PAR LE CODE (LecturesParLeCode.cs) -- verification_signataire_kbis,
+    /// verification_qualite_signataire, verification_identite_signataire (le nom ecrit mot a mot, compare aux dirigeants inscrits),
+    /// mention_associe_unique, capital_social_bilan_vs_kbis (chaque montant de la ligne du capital, au centime) et taille_entreprise (les
+    /// montants du total du bilan et du chiffre d'affaires sous les seuils) ; RegleCapital passe au centime.</summary>
+    public const string Version = "dca-1.7.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";
@@ -187,7 +192,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         if (lues is not null && LecturesParLeCode.Lit(c.Id))
         {
             parLeCode = LireParLeCode(c.Id, dossier, lues);
-            if (parLeCode.Tranche)
+            if (parLeCode is { Tranche: true })
                 return new ResultatControle(c.Id, c.Libelle, c.Theme, parLeCode.Verdict, parLeCode.Preuve, parLeCode.Raison,
                                             parLeCode.Verdict == Verdict.NonConforme ? c.MotifReclamation : null, 1);
         }
@@ -208,8 +213,9 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
         }
     }
 
-    /// <summary>La lecture par le code d'un controle ; une erreur imprevue rend « Je ne sais pas », jamais une analyse perdue.</summary>
-    private static LecturesParLeCode.Lecture LireParLeCode(string id, DossierDca dossier, PiecesDuFlux lues)
+    /// <summary>La lecture par le code d'un controle (null : rien a lire, la base decide) ; une erreur imprevue rend « Je ne sais pas »,
+    /// jamais une analyse perdue.</summary>
+    private static LecturesParLeCode.Lecture? LireParLeCode(string id, DossierDca dossier, PiecesDuFlux lues)
     {
         try { return LecturesParLeCode.Trancher(id, dossier, lues); }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -220,12 +226,11 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     }
 
     /// <summary>Une regle sur valeurs (ReglesDca.SurValeurs) que le code tranche lui-meme (lot 16 : valeur_bilan_vs_pvag, les DEUX montants lus
-    /// par le code) : son verdict remplace celui des valeurs de la lecture IA (etage 1, « règle ») ; s'il ne sait pas, le resultat des valeurs
-    /// reste, et sa raison est precedee de celle du code.</summary>
+    /// par le code ; lot 17 : le capital et la taille) : son verdict remplace celui des valeurs de la lecture IA (etage 1, « règle ») ; s'il ne
+    /// sait pas, le resultat des valeurs reste, et sa raison est precedee de celle du code ; rien a lire (null) : le resultat reste tel quel.</summary>
     private static ResultatControle ParLeCode(ResultatControle r, DossierDca dossier, PiecesDuFlux? lues)
     {
-        if (lues is null || !LecturesParLeCode.TrancheSurValeurs(r.Id)) return r;
-        var l = LireParLeCode(r.Id, dossier, lues);
+        if (lues is null || !LecturesParLeCode.TrancheSurValeurs(r.Id) || LireParLeCode(r.Id, dossier, lues) is not { } l) return r;
         if (l.Tranche) return r with { Verdict = l.Verdict, Preuve = l.Preuve, Raison = l.Raison, MotifReclamation = l.Verdict == Verdict.NonConforme ? l.Motif : null, Etage = 1 };
         return r.Verdict == Verdict.JeNeSaisPas ? r with { Raison = $"{l.Raison} ; {r.Raison}", Preuve = r.Preuve ?? l.Preuve } : r;
     }
