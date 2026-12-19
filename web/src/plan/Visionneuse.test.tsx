@@ -267,8 +267,10 @@ describe('Visionneuse : les colonnes', () => {
   it('l\'entete de l\'arbre, le filtre et sa croix', () => {
     const { container, gestes, rerender, plan } = rendre()
     expect(morceaux(container.querySelector('.rig-arbre__entete')!)).toEqual(['<span>', ' ', '<button>', ' ', '<button>'])
-    expect(container.querySelector('.rig-arbre__entete .rig-arbre__libelle')!.textContent).toBe('Visualisation du dossier 42')
-    expect(container.querySelector('.rig-arbre__entete .rig-arbre__pieces')!.getAttribute('title')).toBe('42 pièces')
+    // Le libelle reste « Visualisation du dossier · N pieces » (decision du plan : un habit garde ses libelles) : « 42 pieces » se
+    // LIT dans la pilule, pas seulement au survol (objection du juge final, plan-206476cf, lot 6).
+    expect(container.querySelector('.rig-arbre__entete .rig-arbre__libelle')!.textContent).toBe('Visualisation du dossier 42 pièces')
+    expect(container.querySelector('.rig-arbre__entete .rig-arbre__pieces')!.textContent).toBe('42 pièces')
     const filtre = container.querySelector('.rig-arbre__filtre') as HTMLInputElement
     expect(filtre.getAttribute('placeholder')).toBe("Filtrer l'arbre...")
     expect(container.querySelector('.rig-arbre__filtre-effacer')).toBeNull()
@@ -276,6 +278,11 @@ describe('Visionneuse : les colonnes', () => {
     rerender(<Visionneuse dossier={dossier({ filtre: 'Kb' })} pagination={0} defilement={null} defilementJoue={{ current: 0 }} plan={plan} />)
     fireEvent.click(container.querySelector('.rig-arbre__filtre-effacer')!)
     expect(gestes()).toEqual([['filtre', 'Kb'], ['effacerFiltre', null]])
+  })
+
+  it('une seule piece : le titre de l\'arbre dit « 1 pièce », au singulier', () => {
+    const { container } = rendre(dossier({ pieces: 1 }))
+    expect(container.querySelector('.rig-arbre__entete .rig-arbre__pieces')!.textContent).toBe('1 pièce')
   })
 
   it('le classeur est rendu sous .rig-arbre et ses gestes partent au plan de travail', () => {

@@ -430,8 +430,12 @@ Exiger(enDur.Count == 0, "aucune couleur en dur : l'ecran suit les cinq themes"
 var jetons = reglesTcw.SelectMany(r => Regex.Matches(r.Corps, @"var\((--rig-[a-z0-9-]+)\)").Select(m => m.Groups[1].Value)).Distinct().ToList();
 // La charte et sa feuille des panneaux (rig-panneaux.css, 19/12/2026, plan-206476cf : la matiere choisie a cote du theme).
 var charte = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-charte.css")) + File.ReadAllText(Path.Combine(racine, "wwwroot/rig-panneaux.css"));
-var inconnus = jetons.Where(j => !Regex.IsMatch(charte, Regex.Escape(j) + @"\s*:")).ToList();
-Exiger(inconnus.Count == 0, "chaque jeton employe est defini par la charte (et sa feuille des panneaux)"
+// Ou par l'ecran lui-meme, dans ses propres regles : le halo de ses panneaux (--rig-panneau-halo, plan-206476cf, lot 5) est
+// declare sur eux, expres hors de la portee (EcranCommandesWeb.test.tsx). Le banc le disait « inconnu » (lot 6, 19/12/2026) ;
+// un jeton declare nulle part reste refuse.
+var declares = reglesTcw.SelectMany(r => Regex.Matches(r.Corps, @"(--rig-[a-z0-9-]+)\s*:").Select(m => m.Groups[1].Value)).ToHashSet();
+var inconnus = jetons.Where(j => !declares.Contains(j) && !Regex.IsMatch(charte, Regex.Escape(j) + @"\s*:")).ToList();
+Exiger(inconnus.Count == 0, "chaque jeton employe est defini par la charte (et sa feuille des panneaux) ou par l'ecran"
     + (inconnus.Count == 0 ? "" : " — inconnus : " + string.Join(", ", inconnus)));
 
 var classes = Regex.Matches(ecran, @"rig-tcw(?:__[a-z0-9-]+)?").Select(m => m.Value)

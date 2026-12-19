@@ -255,7 +255,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         {!d.arbreReplie && (
         <div className="rig-vged__arbre rig-panneau" ref={colonneArbre}>
           <div className="rig-arbre__entete">
-            <span className="rig-arbre__libelle">Visualisation du dossier <b className="rig-arbre__pieces" title={d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}>{d.pieces}</b></span>{' '}
+            <span className="rig-arbre__libelle">Visualisation du dossier <b className="rig-arbre__pieces">{d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}</b></span>{' '}
             <button className="rig-arbre__nouveau" title="Ajouter un dossier ou une pièce dans l'arbre"
                     onClick={() => plan('ouvrirNouveau')}>+ Nouveau</button>{' '}
             <button type="button" className="rig-arbre__replier" title="Replier l'arbre" aria-label="Replier l'arbre"
