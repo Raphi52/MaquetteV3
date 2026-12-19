@@ -15,7 +15,9 @@ using RigV3.Serveur.Recopie;
 //        - editions.md       : une maquette .rpt de « Maquette Crystal » (chemin relatif) ;
 //        - reprise.md        : une table qui a une regle de transfert declaree dans le code (ReglesTransfert.Decouvrir) ;
 //        - dependances-v2.md : un fichier *V2.cs, un fichier .cs dont une ligne de code nomme BaseV2 / OuvrirBaseV2Async /
-//                              COMMUN_RIG / GENERER_NUMERO / CHERCHER_NUMERO / RESTITUER_NUMERO (hors Serveur/Recopie), un Base/v2/*.sql ;
+//                              COMMUN_RIG / GENERER_NUMERO / CHERCHER_NUMERO / RESTITUER_NUMERO, ou VidiGED (la GED de RIG v2 : le mot
+//                              entier, ou son catalogue VIDIGED_BASE ; pas une colonne v2 comme ACTDP_GUID_VIDIGED) (hors Serveur/Recopie),
+//                              un Base/v2/*.sql ;
 //   2. une ligne « couvert » ne cite aucun fichier V3 entre accents graves, ou en cite un qui n'existe pas ;
 //   3. un statut n'est pas couvert / partiel / absent / sans objet, ou un element est en double dans une table ;
 //   4. reprise.md dit « couvert » une table sans regle declaree, ou ne dit pas « couvert » une table qui en a une ;
@@ -25,7 +27,9 @@ using RigV3.Serveur.Recopie;
 // Il ne lit aucune base : RIG_DEV n'est lu que par le releve date en tete des fichiers.
 //
 // Contre-epreuve (19/12/2026) : une ligne retiree de ecrans.md -> ECHEC « ecrans.md : 1 code(s) PROC_ des sources absent(s) »,
-// code 1 ; remise -> vert.
+// code 1 ; remise -> vert. VidiGED (20/12/2026, lot 12 du plan-e9308773) : la ligne Serveur/Socle/Echanges/InpiImr.cs retiree de
+// dependances-v2.md -> ECHEC « dependances-v2.md : 1 endroit(s) de la V3 qui touchent la V2 absent(s) de l'inventaire », code 1 ;
+// remise -> vert.
 
 var echecs = new List<string>();
 void Exiger(bool ok, string quoi)
@@ -194,7 +198,9 @@ static IReadOnlySet<string> CodesProc(string sources)
 // Les endroits de la V3 qui touchent la V2 : la regle ecrite en tete de dependances-v2.md.
 static IReadOnlySet<string> Dependances(string racine)
 {
-    var rx = new Regex(@"\bbaseV2\b|OuvrirBaseV2Async|COMMUN_RIG|\b(GENERER|CHERCHER|RESTITUER)_NUMERO\b",
+    // VidiGED (lot 12 du plan-e9308773) : le mot entier -- « _ » est une lettre pour \b, une colonne v2 recopiee dans la base V3
+    // (ACTDP_GUID_VIDIGED, v2.VIDIGED_INDEX) n'est donc pas relevee -- ou commun.VIDIGED_BASE, le catalogue par lequel on ouvre une base VidiGED.
+    var rx = new Regex(@"\bbaseV2\b|OuvrirBaseV2Async|COMMUN_RIG|\b(GENERER|CHERCHER|RESTITUER)_NUMERO\b|\bVidiGED\b|\bVIDIGED_BASE\b",
                        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     var commentaire = new Regex(@"^\s*(//|\*)");
     var trouves = new HashSet<string>(StringComparer.Ordinal);

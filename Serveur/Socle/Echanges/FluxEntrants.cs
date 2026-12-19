@@ -17,7 +17,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 // La V3 : les trois tables vivent dans la base commune (edi.FichierEntrant, edi.FluxEntrant, edi.PieceJointeEntrant), ce fichier en
 // tient les ecritures communes a tous les echanges recus ; chaque echange (DematComptesAnnuels.cs, DematControlePieces.cs...) dit
 // comment decouper et quoi ecrire dans le greffe. La V3 ne VA PAS CHERCHER les fichiers chez le partenaire : ils sont pris dans un
-// dossier de reception (Echanges:Demat:DossierReception).
+// dossier de reception (Echanges:Demat:DossierReception). Un echange qui relit une table du partenaire au lieu de recevoir un fichier
+// (retours La Poste, LrarRetours.cs) inscrit ses flux sans fichier (InscrireFluxAsync) et retrouve ceux deja pris (RigIdsInscritsAsync).
 // ============================================================
 
 /// <summary>Les etats d'un fichier entrant, ceux de la V2 (Edi\DLL\EdiTools\FichierEntrant.cs:236, FichierEntrantEtat).</summary>
@@ -199,6 +200,49 @@ public static class FluxEntrants
         cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = integreLe });
         await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>
+    /// Inscrit un flux SANS fichier recu, a l'etat <paramref name="etat"/> avec son erreur (null = aucune) ; rend son id. C'est le flux d'un
+    /// echange qui relit une table du partenaire au lieu de recevoir un fichier : le tri des retours La Poste de la V2
+    /// (CmdPlieuseRetourLaPosteEdiSortant.cs:254-290, FluxEntrant.CreateFluxEntrant sans FICHIER_ENTRANT) l'ecrit « extrait », ou deja en
+    /// erreur quand la lettre est introuvable.
+    /// </summary>
+    public static async Task<int> InscrireFluxAsync(SqlConnection commune, SqlTransaction? tx, string codeEdi, string greffe, string type, int etat,
+                                                    byte[]? flux, int? rigId, string? reference, string? erreur, DateTime creeLe, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            INSERT INTO edi.FluxEntrant (CodeEdi, CodeGreffe, Etat, Flux, Type, RigId, Reference, IdFichier, CreeLe, Erreur)
+            VALUES (@edi, @g, @etat, @flux, @type, @rig, @ref, NULL, @le, @err);
+            SELECT CONVERT(int, SCOPE_IDENTITY());
+            """, commune, tx);
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
+        cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.VarBinary, -1) { Value = (object?)flux ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = (object?)rigId ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Les RigId de cet EDI deja inscrits entre <paramref name="premier"/> et <paramref name="dernier"/> (bornes comprises), tous greffes et
+    /// tous etats : la memoire d'un echange qui relit une table du partenaire sans pouvoir y marquer ce qu'il a pris (retours La Poste :
+    /// SVE_IS_NEW de COMMUN_RIG). Index IX_FluxEntrant_Statut (EDI-065).
+    /// </summary>
+    public static async Task<HashSet<int>> RigIdsInscritsAsync(SqlConnection commune, string codeEdi, int premier, int dernier, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT RigId FROM edi.FluxEntrant WHERE CodeEdi = @edi AND RigId BETWEEN @de AND @a;", commune);
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.Int) { Value = premier });
+        cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = dernier });
+        var inscrits = new HashSet<int>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) inscrits.Add(r.GetInt32(0));
+        return inscrits;
     }
 
     internal static string? Couper(string? texte, int longueur) => texte is null || texte.Length <= longueur ? texte : texte[..longueur];

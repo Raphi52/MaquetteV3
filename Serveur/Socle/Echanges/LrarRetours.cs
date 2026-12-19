@@ -23,9 +23,10 @@ namespace RigV3.Serveur.Socle.Echanges;
 //     sur LRAR_INFOS (apres DELAI_VALIDATION_48_H_LRAR_PREMIUM heures sans statut posterieur), le mode de traitement (« SURV »
 //     si une diligence RCS est rattachee, LrarInfo.cs:202-255 et :326-338), le timbre et le pli CIP, une ligne LRAR_DEMAT par
 //     statut (sans doublon, LrarDemat.cs:122-127), puis l'etat du flux.
-// La V3 refait les deux temps pour la base V3 du greffe, flux en edi.FluxEntrant (EDI-068, lot 8) ; elle LIT le centre
-// d'impression (Echanges:Lrar:BasePlieuse, connexion en lecture seule) et n'y ecrit JAMAIS, ni dans la base EDI : elle ne peut
-// donc pas marquer SVE_IS_NEW. Sa memoire des statuts deja vus est edi.FluxEntrant (RigId = SVE_ID_SUIVI_ENVELOPPE) : elle prend
+// La V3 refait les deux temps pour la base V3 du greffe ; ses flux sont les flux entrants de la base commune (EDI-068, lot 8), ecrits
+// et lus par FluxEntrants.cs comme ceux des autres echanges recus. Elle LIT le centre d'impression (Echanges:Lrar:BasePlieuse,
+// connexion en lecture seule) et n'y ecrit JAMAIS, ni dans la base EDI : elle ne peut donc pas marquer SVE_IS_NEW. Sa memoire des
+// statuts deja vus est celle des flux POSTE_STATUTS (RigId = SVE_ID_SUIVI_ENVELOPPE, FluxEntrants.RigIdsInscritsAsync) : elle prend
 // les statuts du greffe enregistres depuis Echanges:Lrar:Depuis qui n'y sont pas encore. Relire un statut que la V2 a deja
 // integre ne change rien (date deja posee, doublon LRAR_DEMAT) : la bascule ne perd ni ne double aucun statut.
 //
@@ -73,8 +74,6 @@ public static class RetoursLrar
 
     private sealed record Lettre(string Numero, DateTime? DateReception, string? TypeDate, int? IdEnveloppe, string? Timbre, string? PliCip, string? Mode, string? Renvoye);
 
-    private sealed record FluxAIntegrer(int Id, int? RigId, string? Reference);
-
     private enum Issue { Integre, EnAttente, Erreur }
 
     /// <summary>Le tri et l'integration d'un passage, dans l'ordre de l'automate V2.</summary>
@@ -114,7 +113,9 @@ public static class RetoursLrar
         {
             var page = await PageStatutsAsync(plieuse, greffe, depuis, apres, taillePage, ct);
             lus += page.Count;
-            var connus = page.Count == 0 ? [] : await StatutsConnusAsync(commune, page[0].Id, page[^1].Id, ct);
+            // Les statuts de la page deja vus (la memoire de la V3 a la place de SVE_IS_NEW) : un flux POSTE_STATUTS de n'importe quel
+            // greffe -- SVE_IS_NEW est propre au statut, pas au greffe (une enveloppe passee a un autre greffe ne refait pas son statut).
+            var connus = page.Count == 0 ? [] : await FluxEntrants.RigIdsInscritsAsync(commune, CodeEdi, page[0].Id, page[^1].Id, ct);
             foreach (var (id, code, enveloppe, numDemande, pliCip) in page)
             {
                 apres = id;
@@ -129,7 +130,9 @@ public static class RetoursLrar
                 var erreur = string.IsNullOrEmpty(numero)
                     ? "Le LRAR avec l'id suivi enveloppe " + id.ToString(CultureInfo.InvariantCulture) + " est introuvable dans le greffe " + greffe
                     : null;
-                await AjouterFluxAsync(commune, greffe, erreur is null ? EtatsFluxEntrant.Extrait : EtatsFluxEntrant.ErreurIntegration, id, reference, erreur, maintenant, ct);
+                // Le flux sans fichier ni XML (Sortant :255-290 ; son XML n'est jamais relu, ecart nomme en tete).
+                await FluxEntrants.InscrireFluxAsync(commune, null, CodeEdi, greffe, "XML", erreur is null ? EtatsFluxEntrant.Extrait : EtatsFluxEntrant.ErreurIntegration,
+                                                     null, id, reference, erreur, maintenant, ct);
                 if (erreur is null) extraits++; else introuvables++;
             }
             if (page.Count < taillePage) break;
@@ -161,45 +164,12 @@ public static class RetoursLrar
         return page;
     }
 
-    /// <summary>
-    /// Les statuts de la page deja vus (la memoire de la V3 a la place de SVE_IS_NEW) : un flux POSTE_STATUTS de n'importe quel
-    /// greffe -- SVE_IS_NEW est propre au statut, pas au greffe (une enveloppe passee a un autre greffe ne refait pas son statut).
-    /// Index IX_FluxEntrant_Statut (EDI-065).
-    /// </summary>
-    private static async Task<HashSet<int>> StatutsConnusAsync(SqlConnection commune, int premier, int dernier, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("SELECT RigId FROM edi.FluxEntrant WHERE CodeEdi = @edi AND RigId BETWEEN @de AND @a;", commune);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = CodeEdi });
-        cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.Int) { Value = premier });
-        cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = dernier });
-        var connus = new HashSet<int>();
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) connus.Add(r.GetInt32(0));
-        return connus;
-    }
-
     /// <summary>Le numero de la lettre de l'enveloppe (LrarInfo.GetLrarInfoByIdEnveloppe, LrarInfo.cs:78-83 : la premiere ligne), null sinon.</summary>
     private static async Task<string?> NumeroParEnveloppeAsync(SqlConnection baseGreffe, int enveloppe, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT TOP (1) LRARI_NUM_LRAR FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE = @e ORDER BY LRARI_NUM_LRAR;", baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.Int) { Value = enveloppe });
         return await cmd.ExecuteScalarAsync(ct) as string;
-    }
-
-    private static async Task AjouterFluxAsync(SqlConnection commune, string greffe, int etat, int rigId, string reference, string? erreur, DateTime creeLe, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("""
-            INSERT INTO edi.FluxEntrant (CodeEdi, CodeGreffe, Etat, Flux, Type, RigId, Reference, IdFichier, CreeLe, Erreur)
-            VALUES (@edi, @g, @etat, NULL, 'XML', @rig, @ref, NULL, @le, @err);
-            """, commune);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = CodeEdi });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
-        cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
-        cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = rigId });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, 1024) { Value = reference.Length > 1024 ? reference[..1024] : reference });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
-        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -213,7 +183,7 @@ public static class RetoursLrar
     public static async Task<(int Integres, int EnAttente, int EnErreur, int RemboursementsNonRepris, List<string> Erreurs, List<string> PlisPerdus)> IntegrerAsync(
         SqlConnection plieuse, SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, CancellationToken ct, ILogger? log = null)
     {
-        var flux = await AIntegrerAsync(commune, greffe, ct);
+        var flux = await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct);
         var parametres = new ParametresGreffe(baseGreffe);
         int integres = 0, attente = 0, erreurs = 0, remboursements = 0;
         var messages = new List<string>();
@@ -235,12 +205,14 @@ public static class RetoursLrar
             }
             switch (issue)
             {
+                // Entrant :185-191 : integre -- etat 2, la date, l'erreur effacee ; la ligne et la reference restent celles du tri.
                 case Issue.Integre:
-                    await FinirFluxAsync(commune, f.Id, EtatsFluxEntrant.Integre, null, maintenant(), ct);
+                    await FluxEntrants.FinirFluxAsync(commune, f.Id, EtatsFluxEntrant.Integre, null, f.Reference, null, maintenant(), ct);
                     integres++;
                     break;
+                // Entrant :223-227 : en erreur -- etat 7 et le message ; la date d'integration n'est pas posee.
                 case Issue.Erreur:
-                    await FinirFluxAsync(commune, f.Id, EtatsFluxEntrant.ErreurIntegration, erreur, null, ct);
+                    await FluxEntrants.ModifierFluxAsync(commune, null, f.Id, EtatsFluxEntrant.ErreurIntegration, null, erreur, ct);
                     messages.Add($"flux {f.Id} (statut {f.RigId}) : {erreur}");
                     erreurs++;
                     break;
@@ -252,7 +224,7 @@ public static class RetoursLrar
         return (integres, attente, erreurs, remboursements, messages, plisPerdus);
     }
 
-    private static async Task<(Issue, string?)> IntegrerAsync(SqlConnection plieuse, SqlConnection baseGreffe, string greffe, FluxAIntegrer f,
+    private static async Task<(Issue, string?)> IntegrerAsync(SqlConnection plieuse, SqlConnection baseGreffe, string greffe, FluxEntrantAIntegrer f,
         ParametresGreffe parametres, Func<DateTime> maintenant, List<string> plisPerdus, Action remboursement, CancellationToken ct)
     {
         // Entrant :97, :102, :105, :153 : « <statut> - <reference> <flux> <greffe> » ; un champ nul vaut -1 ou "" (DBObject.cs:113, :232).
@@ -337,33 +309,6 @@ public static class RetoursLrar
         // Entrant :180-184 : la V2 note le remboursement dans COMMUN_RIG ; la V3 n'y ecrit pas (ecart nomme).
         if (statut.Code == StatutRemboursement) remboursement();
         return (Issue.Integre, null);
-    }
-
-    private static async Task<List<FluxAIntegrer>> AIntegrerAsync(SqlConnection commune, string greffe, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("""
-            SELECT Id, RigId, Reference FROM edi.FluxEntrant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g ORDER BY CreeLe, Id;
-            """, commune);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = CodeEdi });
-        cmd.Parameters.Add(new SqlParameter("@extrait", SqlDbType.Int) { Value = EtatsFluxEntrant.Extrait });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
-        var flux = new List<FluxAIntegrer>();
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) flux.Add(new FluxAIntegrer(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), Texte(r, 2)));
-        return flux;
-    }
-
-    /// <summary>Entrant :185-191 (integre : etat 2, date, erreur effacee) et :223-227 (erreur : etat 7 et le message, date inchangee).</summary>
-    private static async Task FinirFluxAsync(SqlConnection commune, int id, int etat, string? erreur, DateTime? integreLe, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("""
-            UPDATE edi.FluxEntrant SET Etat = @etat, Erreur = @err, IntegreLe = ISNULL(@le, IntegreLe) WHERE Id = @id;
-            """, commune);
-        cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
-        cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = (object?)integreLe ?? DBNull.Value });
-        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     private static async Task<Statut?> StatutAsync(SqlConnection plieuse, int id, CancellationToken ct)
