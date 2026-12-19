@@ -300,7 +300,16 @@ internal static partial class Programme
                 try
                 {
                     File.WriteAllBytes(fichier, contenu);
-                    resultat = LireDansWord(fichier);
+                    try { resultat = LireDansWord(fichier); }
+                    // Le serveur Word de la serie a disparu (RPC_S_SERVER_UNAVAILABLE 0x800706BA, RPC_S_CALL_FAILED 0x800706BE : vu le 19/12/2026
+                    // au 150e document d'une serie, le document suivant s'ouvrait) : un Word neuf relit CE document, une fois. Un document qui fait
+                    // tomber Word a chaque ouverture echoue encore, et c'est dit.
+                    catch (System.Runtime.InteropServices.COMException e) when ((uint)e.HResult is 0x800706BA or 0x800706BE)
+                    {
+                        Console.WriteLine($"       (Word : {e.Message} -- Word relance pour ce document)");
+                        _word = null;
+                        resultat = LireDansWord(fichier);
+                    }
                 }
                 catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or IOException)
                 {

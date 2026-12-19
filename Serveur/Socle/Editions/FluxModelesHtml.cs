@@ -14,16 +14,52 @@ namespace RigV3.Serveur.Socle.Editions;
 /// </summary>
 public static class FluxModelesHtml
 {
-    private delegate Task<XmlDocument?> Extracteur(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct);
+    /// <summary>Un extracteur : le XML de l'edition, tel que RIG v2 l'ecrit a <paramref name="maintenant"/> (la date du jour des ULT DATECLAIR).</summary>
+    private delegate Task<XmlDocument?> Extracteur(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct);
 
     /// <summary>Les processus repris, et pour chacun les modeles dont la V3 produit toutes les ULT lues (le banc tests/EditionsCheck le prouve
     /// champ par champ contre le XML de RIG v2).</summary>
     private static readonly Dictionary<string, (Extracteur Extraire, string[] Modeles)> Repris = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["EFORMA_LOT2"] = (FluxEditionsRcs.LettreEnvoiAsync, ["LOT2_ENVOI_FORMA_RCS"]),
-        ["CDAS_LOT2"] = (FluxEditionsRcs.CertificatDepotAsync, ["LOT2_CDCA_CERTIF_DEP"]),
-        ["EDIT_EPI"] = (FluxEvenementInstance.FluxAsync, ["3801_CODE_BARRE"]),
-        ["EDIT_DEPOT"] = (FluxDepotPc.FluxAsync, ["3801_DEPOT_PC"]),
+        ["EFORMA_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.LettreEnvoiAsync(cn, e, ct), ["LOT2_ENVOI_FORMA_RCS"]),
+        ["CDAS_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.CertificatDepotAsync(cn, e, ct), ["LOT2_CDCA_CERTIF_DEP"]),
+        ["EDIT_DEPOT"] = ((cn, e, _, ct) => FluxDepotPc.FluxAsync(cn, e, ct), ["3801_DEPOT_PC"]),
+        // Lot 10 : les processus judiciaires (FluxEtapesJudiciaires.cs) ; un modele n'y entre que si le banc tests/EditionsCheck
+        // (ModelesHtmlProcessus.cs) a trouve, sur sa demande d'edition de reference, le XML de la V3 egal a celui de RIG v2 et le document mot a mot.
+        ["EDIT_EPI"] = (FluxEpi.FluxAsync,
+        [
+            "3801_CODE_BARRE", "3801_01ENQ13", "3801_01ETATDEB", "3801_01FRAISRP", "3801_01LIJIRC2", "3801_ACC_DEB_CLOT", "3801_CONVOC_CONCIJUG",
+            "3801_CONVOC_CONCIJUS", "3801_CONVOC_DCP", "3801_CONVOC_DCP_LJ", "3801_CONVOC_DCP_RJ", "3801_CONVOC_DEB_CLOT", "3801_CONVOC_MODIF",
+            "3801_CONVOC_PC", "3801_CONVOC_PC_MDJ", "3801_CONVOC_SAUV", "3801_CONV_HUIS_CONV", "3801_DEMANDAVISMJ", "3801_JC_CONV_GAL",
+            "3801_NOTIF_CLOTRJSV", "3801_NOTIF_EMOLUMENT", "3801_NOT_DEB_OUV_LJ", "3801_OP_REMPLJC", "3801_OP_REMPLJCOUTUR", "3801_OP_REMPLJCS",
+            "3801_OP_REMPLMAMMAR", "3801_PLACET_A3_IDCA", "3801_PROCUREUR", "3802_CERTIF_OPPO", "5601_JC_NOTIFCC_SSR", "G38DBEINJREQUETE",
+            "G38DBELETASTRPREF", "G38DBESIGNIFASTREINT", "G38DCALETASTREINT", "G38DCALETASTREINTC", "G38DCALETASTRPREF", "G38DCALETTREHUISS",
+            "G38DCAPVNONDEP", "G38DCARENVHUISNOTIF", "G38DCARENVOILR", "LOT2_IP_LTR_CADSSOPD", "LOT2_IP_LTR_CADSSOPF", "LOT2_JC_CONVCREA_CC",
+            "LOT2_JC_NOTIF_RAD", "LOT2_OP_SUIV_FORM", "XXXX_G38DCA",
+        ]),
+        ["EDIT_INS"] = (FluxIns.FluxAsync,
+        [
+            "3801_01ART180", "3801_01INFIRMLJ", "3801_01LJS", "3801_01PVAUDASS", "3801_IP_NOTIF_ACCTT", "3801_IP_NOTIF_DESIST",
+            "3801_IP_NOTIF_PC_OUV", "3801_IP_NOTIF_REJTT", "3801_IP_OIP_CLI_CPT", "3801_IP_OIP_CLI_DIV", "3801_IP_ORDO_CADU", "3801_NOTIF_HOM_LRAR",
+            "3801_NOTIF_JC1", "3801_NOTIF_JC1 avoca", "3801_NOTIF_JC10", "3801_NOTIF_JC1_LRAR", "3801_NOTIF_JC3", "3801_NOTIF_JC3_LRAR",
+            "3801_NOTIF_JC5", "3801_NOTIF_JC7", "3801_NOTIF_JC7_LRAR", "3801_NOTIF_JC8", "3801_NOTIF_JC8_LRAR", "3801_NOTIF_JC9",
+            "3801_NOTIF_JC9_LRAR", "3801_ORDCONVOCJC", "3801_ORDFRAISADM", "3801_ORDFRAISCONT", "3801_ORDFRAISFOR", "3801_ORDFRAISREV",
+            "3801_ORD_NTAXLIQ", "3801_PVARA", "3801_PVAUD_GEN", "3801_PVCONCI", "AVISPROCEMO", "LOT2_CERTIF_NINSC",
+        ]),
+        ["EDIT_EP"] = (FluxEp.FluxAsync,
+        [
+            "3801_01AVISJC_FINRP", "3801_01RJLJTCEXT", "3801_PPROC_CT", "3801_PPROC_IGFP", "3801_PPROC_PPO", "3801_PRCS_IGFP", "3801_PRCS_SUSLJ",
+            "3801_PRM_CLOT", "3801_PRM_CT", "3801_PRM_IGFP", "3801_PRM_INFLJ", "3801_PRM_LJ", "3801_PRM_OLJLS", "3801_PRM_PPO", "3801_PRM_REM",
+            "3801_PRM_REPCP", "3801_PRM_SUSLJ", "3801_PTPG_CS", "3801_PTPG_CT", "3801_PTPG_IGFP", "3801_PTPG_INFLJ", "3801_PTPG_PPO",
+            "3801_PTPG_PPOCR", "3801_PTPG_REM", "3801_PTPG_SUSLJ", "3801_SIGNI_IGFP_MAND",
+        ]),
+        ["EDIT_EPRI"] = (FluxEpri.FluxAsync,
+        [
+            "3801_CONVOC_PR", "3801_NOT_DEB_ACC", "3801_PRAVIS_COFF", "3801_PRCON_ARRETREMC", "3801_PRCON_ARRETREMP", "3801_PRCON_FINECHEC",
+            "3801_PRCON_FINMIS", "3801_PRCON_MAND", "3801_PRCON_OUV", "3801_PRCON_OUV_CAC", "3801_PRCON_OUV_PROC", "3801_PRMA_OUV_CAC",
+            "3801_PRMA_OUV_DEB", "3801_PRMOD_REMC", "3801_PRMOD_REMD", "3801_PRMOD_REMP", "3801_PRREJ_CON", "G38DCANOTIFRETROLE",
+            "G38DCARETROLEPROC",
+        ]),
     };
 
     /// <summary>Vrai : la V3 extrait les donnees de ce modele pour ce processus.</summary>
@@ -33,9 +69,15 @@ public static class FluxModelesHtml
     /// <summary>Les modeles repris (le banc les parcourt).</summary>
     public static IEnumerable<(string Processus, string Modele)> ModelesRepris => Repris.SelectMany(p => p.Value.Modeles.Select(m => (p.Key, m)));
 
-    /// <summary>Le XML de l'edition <paramref name="e"/>, lu dans la base V3 ; null si son processus n'est pas repris ou si ses entites manquent.</summary>
-    public static Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct)
-        => SaitExtraire(e.Processus, e.Maquette) ? Repris[e.Processus.Trim()].Extraire(cn, e, ct) : Task.FromResult<XmlDocument?>(null);
+    /// <summary>Le XML de l'edition <paramref name="e"/>, lu dans la base V3 a <paramref name="maintenant"/> (maintenant par defaut) ; null si son
+    /// modele n'est pas repris pour son processus ou si ses entites manquent.</summary>
+    public static Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime? maintenant = null)
+        => SaitExtraire(e.Processus, e.Maquette) ? FluxProcessusAsync(cn, e, ct, maintenant) : Task.FromResult<XmlDocument?>(null);
+
+    /// <summary>Le XML de l'edition <paramref name="e"/> par l'extracteur de son processus, quel que soit son modele (le banc s'en sert pour
+    /// decider quels modeles la V3 reprend) ; null si le processus n'a pas d'extracteur.</summary>
+    public static Task<XmlDocument?> FluxProcessusAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime? maintenant = null)
+        => Repris.TryGetValue(e.Processus.Trim(), out var r) ? r.Extraire(cn, e, maintenant ?? DateTime.Now, ct) : Task.FromResult<XmlDocument?>(null);
 
     // ------------------------------------------------------------------------------------------------------------- OUTILS COMMUNS
 
