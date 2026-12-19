@@ -119,7 +119,10 @@ catch (SqlException e)
 }
 
 var reglesServeur = ReglesTransfert.Decouvrir();
-var reglesRecopie = ReglesRecopie.Decouvrir();
+// Les regles de recopie des tables que ce banc transfere (comme RecopieFichesCheck : SCANNER et IMPRIMANTE_EDITION, lot 6 du
+// plan-72560f4a, n'y entrent qu'avec leur regle de transfert ; leur recopie a son banc, tests/SansV2Check).
+var transferees = reglesServeur.Regles.Select(r => r.Table).ToHashSet(StringComparer.OrdinalIgnoreCase);
+var reglesRecopie = ReglesRecopie.Decouvrir().Where(r => transferees.Contains(r.TableV2)).ToList();
 Exiger(reglesRecopie.Where(r => r.RemonteeSeule).Select(r => r.TableV2).Order().SequenceEqual(["AFFAIRE", "DEMANDE"])
        && reglesServeur.Regles.Any(r => r.Table == "CORRESP_MIGRATION_RIG" && r.Sorte == SorteRegle.Reprise)
        && ReglesRec009Tables().All(t => reglesServeur.Regles.Any(r => r.Table == t)),
@@ -233,7 +236,7 @@ var transfert = await MoteurTransfert.TransfererAsync(new OptionsTransfert(v2.Co
     { Regles = reglesServeur.Regles, Reprises = reglesServeur.Reprises, TailleLot = 5000 });
 Exiger(transfert.Etat == "fini", $"REC-001 prealable : la base transferee en {chrono.Elapsed.TotalSeconds:0} s ({transfert.Etat}) {transfert.Motif}");
 if (transfert.Etat != "fini") return await Fin();
-var mes = await PontRecopie.MettreEnServiceAsync(v3.Connexion, v2.Nom);
+var mes = await PontRecopie.MettreEnServiceAsync(v3.Connexion, v2.Nom, await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, reglesRecopie, default));
 Exiger(mes.Faite && mes.Declencheurs.Contains("v2.TR_AFFAIRE_GardeAffaires") && mes.Declencheurs.Contains("v2.TR_DEMANDE_GardeAffaires")
        && !mes.Declencheurs.Any(d => d.Contains("AFFAIRE_FileRecopie") || d.Contains("DEMANDE_FileRecopie")),
     $"REC-010 T01 : la mise en service pose sur v2.AFFAIRE et v2.DEMANDE la garde des anciennes affaires, et aucune file vers la V2 ({string.Join(", ", mes.Declencheurs.Where(d => d.Contains("Garde")))}) {string.Join(" ; ", mes.Refus)}");

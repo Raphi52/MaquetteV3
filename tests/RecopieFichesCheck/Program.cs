@@ -84,7 +84,11 @@ catch (SqlException e)
 }
 
 var reglesServeur = ReglesTransfert.Decouvrir();
-var reglesRecopie = ReglesRecopie.Decouvrir();
+// Les regles de recopie des tables que ce banc transfere : une regle dont la table n'a pas de regle de transfert dans le serveur (SCANNER et
+// IMPRIMANTE_EDITION, lot 6 du plan-72560f4a, tant que la leur -- lot 5 -- n'est pas reunie) ne se met pas en service sur cet extrait ; leur
+// recopie a son banc (tests/SansV2Check).
+var transferees = reglesServeur.Regles.Select(r => r.Table).ToHashSet(StringComparer.OrdinalIgnoreCase);
+var reglesRecopie = ReglesRecopie.Decouvrir().Where(r => transferees.Contains(r.TableV2)).ToList();
 var fichesV3 = reglesRecopie.Where(r => r.ColonneParColonne).ToList();
 const string Inconnue = "* Adresse inconnu pour le client*";
 // Les tables des anciennes reprises (REC-009, lot 11 : quelques lignes, ou aucune, sur RIG_DEV) sont tirees entieres.
@@ -192,7 +196,7 @@ Exiger(transfert.Etat == "fini" && fichesV3.Where(f => f.TableV2 != "UTILISATEUR
     $"lues = ecrites : {string.Join(", ", fichesV3.Where(f => rapport.ContainsKey(f.TableV2)).Select(f => $"{f.TableV2} -> {rapport[f.TableV2]["TableV3"]} ({rapport[f.TableV2]["Regle"]}, {rapport[f.TableV2]["Ecrites"]})"))} {transfert.Motif}");
 if (transfert.Etat != "fini") { await SupprimerInstantanes(v2.Nom); return Bilan(); }
 
-var avantService = await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, null, default);
+var avantService = await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, reglesRecopie, default);
 var mes = await PontRecopie.MettreEnServiceAsync(v3.Connexion, v2.Nom, avantService);
 var fiches = await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, null, default);
 Exiger(mes.Faite && fiches.Problemes.Count == 0 && fiches.Tables.Count == reglesRecopie.Count

@@ -39,12 +39,13 @@ public sealed record ValeursGreffe(
 /// | habillage | MAIL_TEMPLATE, sinon fichier SEND_EMAIL_TEMPLATE_PATH | soc.ModeleCourriel (SOC-003), meme repli : <see cref="ModeleCourriel.LireAvecRepliFichierAsync"/> |
 /// | {{NOM_GREFFIER}} | GREFFE_PARAMETRE.GRPAR_TPG_NOM_GREFFIER | soc.ParametreGreffe (SOC-003), base V3 du greffe |
 /// | logo | GRF_PATH_EDITION_LOT1 + code + \Images\logo.* (RigGreffe.cs:299-302, 1661-1677) | GRF_PATH_EDITION_LOT1 de soc.GreffeInfoV2 (SOC-003), base commune, memes regles de fichier |
-/// | {{VILLE_TRIBUNAL}} | PARAM_EDITIONS.PRMED_VILLE_MAJ | la base V2 du greffe, en lecture : PARAM_EDITIONS n'est pas encore dans la V3 (SED-001) |
-/// | [ETIQUETTE] des adresses | INFO_GREFFE (InfoGreffe.GetProperty) | la base V2 du greffe, en lecture : INFO_GREFFE n'est pas encore dans la V3 (TRA-025) |
+/// | {{VILLE_TRIBUNAL}} | PARAM_EDITIONS.PRMED_VILLE_MAJ | v2.PARAM_EDITIONS, copie telle quelle de la base V3 du greffe (transfert REC-001) |
+/// | [ETIQUETTE] des adresses | INFO_GREFFE (InfoGreffe.GetProperty) | v2.INFO_GREFFE, copie telle quelle de la base V3 du greffe (transfert REC-001) |
 ///
-/// La base V2 s'ouvre par le catalogue (<see cref="CatalogueGreffes.OuvrirBaseV2Async"/>, intention de lecture) et ne
-/// se lit que par <see cref="LectureV2"/> (un SELECT seul). Quand TRA-025 et SED-001 reprendront ces deux tables dans la
-/// V3, seules ces deux lectures changeront de base.
+/// AUCUNE BASE V2 N'EST OUVERTE (lot 6 du plan-72560f4a, 19/12/2026 : la V3 vit sans la base V2 du greffe). Les deux tables se
+/// lisent dans la base V3, comme les autres ecrans les lisent deja (BodaccV2, ChampsPcV2, CourrierJudiciairePcV2...), et
+/// par <see cref="LectureV2"/> (un SELECT seul). Une base V3 que le transfert n'a pas encore remplie ne les a pas : le
+/// manque le dit, le courriel part sans ces valeurs (comme la V2 qui journalisait et mettait "").
 /// </summary>
 public static partial class LectureValeursGreffe
 {
@@ -55,8 +56,7 @@ public static partial class LectureValeursGreffe
     [GeneratedRegex(@"\[([^[\]]*)\]")] private static partial Regex Etiquette();
 
     /// <summary>Lit les valeurs du greffe <paramref name="code"/> ; <paramref name="baseV3"/> est sa base V3, deja ouverte.</summary>
-    public static async Task<ValeursGreffe> LireAsync(string code, SqlConnection baseV3, CatalogueGreffes catalogue, BaseRig commune,
-                                                      CancellationToken ct)
+    public static async Task<ValeursGreffe> LireAsync(string code, SqlConnection baseV3, BaseRig commune, CancellationToken ct)
     {
         var manques = new List<string>();
         var habillage = await ModeleCourriel.LireAvecRepliFichierAsync(baseV3, ct);
@@ -76,20 +76,27 @@ public static partial class LectureValeursGreffe
         var ville = "";
         try
         {
-            await using var v2 = await catalogue.OuvrirBaseV2Async(code, ct);
-            await using (var r = await LectureV2.LireAsync(v2, "SELECT * FROM dbo.INFO_GREFFE", ct))
-                if (await r.ReadAsync(ct))
-                    for (var i = 0; i < r.FieldCount; i++)
-                        if (!ColonneSecrete().IsMatch(r.GetName(i)))
-                            info[r.GetName(i)] = r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), System.Globalization.CultureInfo.InvariantCulture) ?? "";
-            if (info.Count == 0) manques.Add("INFO_GREFFE vide dans la base V2");
-            await using (var r = await LectureV2.LireAsync(v2, "SELECT PRMED_VILLE_MAJ FROM dbo.PARAM_EDITIONS", ct))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) ville = r.GetString(0);
-            if (ville.Length == 0) manques.Add("ville du tribunal (PARAM_EDITIONS.PRMED_VILLE_MAJ) absente de la base V2");
+            if (!await TableAsync(baseV3, "INFO_GREFFE", ct)) manques.Add(TableAbsente("INFO_GREFFE"));
+            else
+            {
+                await using (var r = await LectureV2.LireAsync(baseV3, "SELECT * FROM v2.INFO_GREFFE", ct))
+                    if (await r.ReadAsync(ct))
+                        for (var i = 0; i < r.FieldCount; i++)
+                            if (!ColonneSecrete().IsMatch(r.GetName(i)))
+                                info[r.GetName(i)] = r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), System.Globalization.CultureInfo.InvariantCulture) ?? "";
+                if (info.Count == 0) manques.Add("INFO_GREFFE vide dans la base V3 du greffe (v2.INFO_GREFFE)");
+            }
+            if (!await TableAsync(baseV3, "PARAM_EDITIONS", ct)) manques.Add(TableAbsente("PARAM_EDITIONS"));
+            else
+            {
+                await using (var r = await LectureV2.LireAsync(baseV3, "SELECT PRMED_VILLE_MAJ FROM v2.PARAM_EDITIONS", ct))
+                    if (await r.ReadAsync(ct) && !r.IsDBNull(0)) ville = r.GetString(0);
+                if (ville.Length == 0) manques.Add("ville du tribunal (PARAM_EDITIONS.PRMED_VILLE_MAJ) absente de la base V3 du greffe (v2.PARAM_EDITIONS)");
+            }
         }
-        catch (Exception e) when (e is SqlException or BaseGreffeInjoignable or GreffeInconnu)
+        catch (SqlException e)
         {
-            manques.Add($"base V2 du greffe illisible ({e.Message})");
+            manques.Add($"INFO_GREFFE ou PARAM_EDITIONS illisible dans la base V3 du greffe ({e.Message})");
         }
         return new ValeursGreffe(info, ville, nomGreffier, logo, habillage, manques);
     }
@@ -124,6 +131,14 @@ public static partial class LectureValeursGreffe
                 if (File.Exists(Path.Combine(dossier, nom))) return Path.Combine(dossier, nom);
         return null;
     }
+
+    /// <summary>La copie v2.<paramref name="table"/> est-elle dans la base V3 du greffe ?</summary>
+    private static async Task<bool> TableAsync(SqlConnection baseV3, string table, CancellationToken ct)
+        => await LectureV2.ValeurAsync(baseV3, $"SELECT OBJECT_ID(N'v2.{table}', N'U')", ct) is not null;
+
+    /// <summary>Le manque d'une table que le transfert n'a pas encore copiee dans la base V3.</summary>
+    public static string TableAbsente(string table)
+        => $"{table} absente de la base V3 du greffe (v2.{table} : la base n'est pas encore transférée)";
 
     private static async Task<string?> NomGreffierAsync(SqlConnection baseV3, CancellationToken ct)
     {

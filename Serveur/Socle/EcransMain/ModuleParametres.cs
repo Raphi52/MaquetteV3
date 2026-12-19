@@ -17,10 +17,12 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///                                     de l'agent dans la V3 (Pont/EcranParametres.cs).
 ///   Et, pour la recherche sur le réseau (10/12/2026) : GET rend aussi les imprimantes du greffe proposées et écartées pour l'agent
 ///   (LecteurEditionsAttente.ImprimantesAsync) et s'il peut activer un scanner ; POST RoutesScanners.Activer active un scanner dans
-///   RIG v2 et dans la V3 (EcritureActivationScanner.cs), réservé aux agents d'Amitel (403 sinon, rien d'écrit) ; POST
-///   RoutesScanners.DeclarerImprimante déclare une imprimante (sa file Windows) dans RIG v2 et dans la V3
+///   la V3 (EcritureActivationScanner.cs), réservé aux agents d'Amitel (403 sinon, rien d'écrit) ; POST
+///   RoutesScanners.DeclarerImprimante déclare une imprimante (sa file Windows) dans la V3
 ///   (EcritureDeclarationImprimante.cs), réservé de même ; POST RoutesScanners.DeclarerScanner déclare un scanner (le nom que
-///   son pilote TWAIN donne, désactivé) dans RIG v2 et dans la V3 (EcritureDeclarationScanner.cs), réservé de même.
+///   son pilote TWAIN donne, désactivé) dans la V3 (EcritureDeclarationScanner.cs), réservé de même. Ces trois gestes n'ouvrent
+///   plus la base RIG v2 (lot 6 du plan-72560f4a, 19/12/2026) : la recopie y porte leurs lignes tant qu'elle existe. Seule la fiche
+///   RIG v2 de l'agent (son scanner, lu et écrit pour la numérisation de RIG v2) la nomme encore, et vit sans elle.
 /// </summary>
 internal sealed class ModuleParametres : IModuleServeur
 {
@@ -51,8 +53,7 @@ internal sealed class ModuleParametres : IModuleServeur
                 // Comme « Gestion des scanners » de RIG v2, grisée pour qui n'est pas d'Amitel (FORM_GESTION_SCANNER.cs:24-25).
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { EstAmitel: true })
                     return Results.Json(new ScannerActive(false, EcritureActivationScanner.MotifReserveAmitel), statusCode: StatusCodes.Status403Forbidden);
-                var fiche = await c.LireAsync(greffe, ct) ?? throw new GreffeInconnu(greffe);
-                return Results.Ok(await EcritureActivationScanner.ActiverAsync(cn, fiche.BaseV2, demande.Nom, ct));
+                return Results.Ok(await EcritureActivationScanner.ActiverAsync(cn, demande.Nom, ct));
             }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
@@ -63,8 +64,7 @@ internal sealed class ModuleParametres : IModuleServeur
                 // Comme « Gestion des imprimantes » de RIG v2, console d'exploitation d'Amitel (EcritureDeclarationImprimante).
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { EstAmitel: true })
                     return Results.Json(new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifReserveAmitel), statusCode: StatusCodes.Status403Forbidden);
-                var fiche = await c.LireAsync(greffe, ct) ?? throw new GreffeInconnu(greffe);
-                return Results.Ok(await EcritureDeclarationImprimante.DeclarerAsync(cn, fiche.BaseV2, demande.Nom, ct));
+                return Results.Ok(await EcritureDeclarationImprimante.DeclarerAsync(cn, demande.Nom, ct));
             }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
@@ -75,8 +75,7 @@ internal sealed class ModuleParametres : IModuleServeur
                 // Réservé comme la déclaration d'une imprimante : l'écran écrit dans les scanners du greffe (EcritureDeclarationScanner).
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { EstAmitel: true })
                     return Results.Json(new ScannerDeclare(false, EcritureDeclarationScanner.MotifReserveAmitel), statusCode: StatusCodes.Status403Forbidden);
-                var fiche = await c.LireAsync(greffe, ct) ?? throw new GreffeInconnu(greffe);
-                return Results.Ok(await EcritureDeclarationScanner.DeclarerAsync(cn, fiche.BaseV2, demande.Nom, ct));
+                return Results.Ok(await EcritureDeclarationScanner.DeclarerAsync(cn, demande.Nom, ct));
             }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
