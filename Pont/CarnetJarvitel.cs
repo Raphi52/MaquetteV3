@@ -50,6 +50,12 @@ public sealed record ActionCarnet(string Fil, string? Motif);
 /// Le carnet est un fichier a cote des reglages (AccueilEtat.DossierReglages) : avec RIGV3_ETAT, celui de la copie.
 /// L'ecran est celui du carnet Jarvitel (web/src/ecrans/EcranJarvitel.tsx), ouvert par la barre dans sa fenetre ;
 /// il appelle ces gestes par ses propres methodes (EcranJarvitel.Demandes, Accepter, Refuser, Annuler : Pont/EcranJarvitel.cs).
+///
+/// UNE DEMO INTERNE, PAS UN CHEMIN DU GREFFE (decision du chef, plan-9741df71, lot 3, 19/12/2026) : le chat passe par le serveur
+/// RIG V3 (Pont/ChatJarvitel.cs), le carnet garde SON lien avec l'Autowin de ce poste (son client scripts/autowin-client.mjs,
+/// <see cref="PosterAsync"/>) et le depot de RIG qui fait tourner l'application (<see cref="Depot"/>, pour git). Il n'existe que
+/// sur un poste d'Amitel qui a les deux (<see cref="Disponible"/>) ; ailleurs, la barre est la meme, sans le bouton « Carnet ».
+/// Il deviendra un programme a part, lance a cote d'Autowin.
 /// </summary>
 public static class CarnetJarvitel
 {
@@ -62,9 +68,10 @@ public static class CarnetJarvitel
     private static readonly Regex NomDeFil = new(@"\Aconv-\d{1,12}\z", RegexOptions.CultureInvariant);
     private static readonly Regex FilDuSujet = new(@"\((conv-\d{1,12})\)", RegexOptions.CultureInvariant);
 
-    /// <summary>Le carnet ne sert que sur un poste d'Amitel : celui ou Autowin est installe.</summary>
+    /// <summary>Le carnet ne sert que sur un poste d'Amitel : celui ou Autowin est installe, et qui fait tourner l'application
+    /// depuis le depot de RIG (ses commits se lisent et s'annulent dans git).</summary>
     [JSInvokable("CarnetJarvitel.Disponible")]
-    public static bool Disponible() => ChatJarvitel.AutowinPresent();
+    public static bool Disponible() => File.Exists(CheminDuClient()) && Depot() is not null;
 
     /// <summary>Ouvre l'ecran du carnet dans sa fenetre, dans l'application ouverte (FenetreCarnet), ou ramene celle qui l'est.</summary>
     [JSInvokable("CarnetJarvitel.Ouvrir")]
@@ -104,7 +111,7 @@ public static class CarnetJarvitel
     /// commit nouveau. Une annulation qui ne passe pas (lignes retouchees depuis, fichier modifie en cours) est
     /// abandonnee entiere : le depot reste tel quel, et le carnet le dit.
     /// </summary>
-    public static VueCarnet Annuler(ActionCarnet action) => AnnulerDans(ChatJarvitel.Depot(), action);
+    public static VueCarnet Annuler(ActionCarnet action) => AnnulerDans(Depot(), action);
 
     /// <summary><see cref="Annuler"/> dans un depot donne : le banc (tests/ChatJarvitelCheck) le joue sur un depot jetable.</summary>
     public static VueCarnet AnnulerDans(string? depot, ActionCarnet action)
@@ -177,7 +184,7 @@ public static class CarnetJarvitel
     private static async Task<string?> LancerAsync(string fil, string? auteur)
     {
         string? erreur;
-        try { erreur = await ChatJarvitel.Poster(fil, OrdreCorrection(fil, auteur, ChatJarvitel.Depot())); }
+        try { erreur = await PosterAsync(fil, OrdreCorrection(fil, auteur, Depot())); }
         catch (Exception e) when (e is IOException or InvalidOperationException) { erreur = e.Message; }
         if (erreur is null) return null;
         try
@@ -190,6 +197,70 @@ public static class CarnetJarvitel
         }
         catch (IOException) { /* Le carnet reste « lancee » : l'equipe le verra sans commit et pourra relancer depuis Autowin. */ }
         return erreur;
+    }
+
+    // --- Le lien avec l'Autowin de ce poste : celui du carnet seul (le chat passe par le serveur). ---
+
+    /// <summary>Le dossier du depot d'Autowin sur ce poste : RIGV3_AUTOWIN, sinon son emplacement sur les postes d'Amitel.</summary>
+    public static string DossierAutowin()
+    {
+        var choisi = Environment.GetEnvironmentVariable("RIGV3_AUTOWIN");
+        return string.IsNullOrWhiteSpace(choisi) ? @"D:\AutoWinOS" : choisi.Trim();
+    }
+
+    private static string CheminDuClient() => Path.Combine(DossierAutowin(), "scripts", "autowin-client.mjs");
+
+    /// <summary>Le depot de RIG qui fait tourner cette application (le dossier de RigV3Desktop.csproj), ou null.</summary>
+    public static string? Depot()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "RigV3Desktop.csproj"))) return d.FullName;
+        return null;
+    }
+
+    /// <summary>
+    /// Envoie l'ordre de correction dans le fil Autowin de l'echange, SANS attendre la reponse, par le client de l'Autowin de ce
+    /// poste. Rend null quand il est parti, sinon pourquoi il n'est pas parti, dit pour l'equipe Amitel.
+    /// </summary>
+    internal static async Task<string?> PosterAsync(string fil, string message)
+    {
+        if (!NomDeFil.IsMatch(fil)) throw new ArgumentException("Fil Autowin illisible.", nameof(fil));
+        var client = CheminDuClient();
+        if (!File.Exists(client)) return "Autowin n'est pas installé sur ce poste.";
+        var info = new ProcessStartInfo("node")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            WorkingDirectory = DossierAutowin(),
+        };
+        foreach (var a in (string[])[client, "--fil", fil, "--message", message]) info.ArgumentList.Add(a);
+        try
+        {
+            using var processus = Process.Start(info) ?? throw new System.ComponentModel.Win32Exception("node n'a pas démarré.");
+            var sortie = processus.StandardOutput.ReadToEndAsync();
+            var journal = processus.StandardError.ReadToEndAsync();
+            // Sans --attendre, le client rend la main des que le message est parti : cette marge ne sert qu'a un client fige.
+            using var garde = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            try { await processus.WaitForExitAsync(garde.Token); }
+            catch (OperationCanceledException)
+            {
+                processus.Kill(entireProcessTree: true);
+                return "le client d'Autowin ne répond pas (60 s).";
+            }
+            await Task.WhenAll(sortie, journal);
+            return processus.ExitCode switch
+            {
+                0 => null,
+                3 or 4 => "Autowin n'est pas lancé sur ce poste.",
+                5 => "le fil a déjà un tour en cours.",
+                var code => "le client d'Autowin a rendu le code " + code + ".",
+            };
+        }
+        catch (System.ComponentModel.Win32Exception) { return "Node.js est introuvable sur ce poste."; }
     }
 
     private const int LargeurCapture = 1000;
@@ -221,7 +292,7 @@ public static class CarnetJarvitel
     }
 
     /// <summary>Le carnet tel que l'ecran le montre : les demandes, la plus recente d'abord, et leurs commits lus dans git.</summary>
-    public static VueCarnet Vue(string? message) => Vue(message, ChatJarvitel.Depot());
+    public static VueCarnet Vue(string? message) => Vue(message, Depot());
 
     /// <summary><see cref="Vue(string?)"/> sur un depot donne (le banc lit un depot jetable).</summary>
     public static VueCarnet Vue(string? message, string? depot)

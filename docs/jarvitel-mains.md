@@ -18,8 +18,8 @@ node Outils/Jarvitel/rig.mjs agir <outil> '{"...":"..."}'     # un outil d'écri
 node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attente d'une demande d'écriture
 ```
 
-- `--app <pid>` vise l'application de l'agent : le message de Jarvitel donne ce pid. Sans lui, l'application RIG
-  vivante la plus récente du poste.
+- `--app <pid>` vise l'application de l'agent. Sans lui, l'application RIG vivante la plus récente du poste. Le message
+  de Jarvitel ne donne plus ce pid (plan-9741df71, lot 3) : la commande vise l'échange par son fil (lot 4).
 - `--fil <conv-N>` dit de quel échange vient l'appel ; sans lui, le fil qu'Autowin pose dans le tour : `AUTOWIN_CONVERSATION_ID`
   dans un run, sinon `AUTOWIN_FIL_DU_CHAT` dans un tour de chat (c'est là que Jarvitel répond à l'agent : Autowin n'y pose que
   celui-là). C'est ce qui fait écrire « par Jarvitel » au journal (section « La trace des écritures ») ; hors d'Autowin, ou si
@@ -415,11 +415,58 @@ dans l'échange suivant. Vitest : `ConfirmationJarvitel.test.tsx`, `BarreJarvite
 ## Le chat : une tâche
 
 `Pont/ChatJarvitel.cs` (lot 3). Autowin classe chaque message en question, bug, envie ou **tache**
-(`JARVITEL_NATURE`). Pour une tâche, le message lui donne une seule commande, `node "<dépôt>\Outils\Jarvitel\rig.mjs"
---app <pid de l'application>` : `outils` d'abord, `lire` ce qu'il faut, chaque écriture par `agir` ; il n'édite aucun
-fichier et ne lance ni orchestrate ni plan. Le jeton n'est jamais dans le message. Sans porte ouverte ou sans
-`rig.mjs` dans le dépôt, la tâche est seulement expliquée à l'agent. Une tâche n'entre pas au carnet Jarvitel. La barre
-attend la réponse tant que le tour tourne (« Jarvitel travaille… »), sans délai maximal. Banc : `tests/ChatJarvitelCheck`.
+(`JARVITEL_NATURE`). Autowin tourne sur une autre machine que l'agent : le message ne donne ni chemin du poste de
+l'agent, ni pid, ni dépôt. Pour une tâche, quand l'application a ses mains (`ChatJarvitel.AvecSesMains`, posé par son
+abonnement aux appels d'outils du serveur, lot 4), il donne une seule commande, lancée dans le dépôt RigV3Desktop de la
+machine d'Autowin : `node Outils/Jarvitel/rig.mjs <commande>`, qui vise **cet échange** par le fil du tour (jamais
+`--app`) : `outils` d'abord, `lire` ce qu'il faut, chaque écriture par `agir` ; il n'édite aucun fichier et ne lance ni
+orchestrate ni plan. Sans mains, la tâche est seulement expliquée à l'agent. Une tâche n'entre pas au carnet Jarvitel.
+La barre attend la réponse tant que le tour tourne (« Jarvitel travaille… » passé 170 s), sans délai maximal. Banc :
+`tests/ChatJarvitelCheck`.
+
+## L'application : le chat passe par le serveur
+
+Plan-9741df71, lot 3 (19/12/2026). `Pont/ChatJarvitel.cs` ne lance plus rien sur le poste de l'agent : il parle au
+serveur RIG V3 de la session (`ClientServeur.Actif`, greffe ouvert `SessionAgent.CodeGreffe`), par les **routes de
+l'agent** de la boîte (section « Le serveur, point de rencontre ») :
+
+| Geste de la page | Ce que fait l'application |
+|---|---|
+| `ChatJarvitel.Disponible()` | vrai si RIG est relié à son serveur ; faux en démonstration : le champ de la barre dit « Jarvitel n’est pas disponible dans la démonstration. » et ne prend rien |
+| `ChatJarvitel.Envoyer({fil, echange, texte, ecran, codeEcran, capture})` | compose le message (`Composer`), le **dépose** (`POST …/boite-jarvitel/messages`, session `ChatJarvitel.Session`), puis lit la réponse (attente de 25 s). Sans `echange`, ouvre un échange, **capture PNG jointe** (2 Mo au plus) ; ensuite, le même échange, sans capture |
+| `ChatJarvitel.Attendre(message)` | relit `…/joignable`, puis la réponse au même message : attente de 25 s, 5 s sans relais, aucune au retour du relais (la barre passe aussitôt à « Jarvitel réfléchit… »). Rien n'est redéposé |
+
+`ReponseChat` : `fil` (la conversation de l'agent), `echange`, `message`, `texte` ou `erreur`, `enCours`, `numero`,
+`joignable`. La page reprend `Attendre(message)` tant que `enCours`.
+
+- **Sans relais vivant** (`joignable: false` au dépôt ou à la relecture) : la fenêtre dit « Jarvitel n'est pas
+  joignable pour le moment. Votre message est gardé : il partira dès son retour. » Le message attend au serveur ; au
+  retour du relais, il part tel quel et sa réponse arrive dans la même attente.
+- **Serveur muet** : au dépôt, « …le serveur de RIG ne répond pas. Votre message n'est pas parti, réessayez. » ; pendant
+  une attente, « pas joignable » et une pause de 5 s avant de relire (le message est déjà au serveur).
+- **La réponse** : le relais poste toute la sortie d'Autowin ; l'agent lit le bloc `[RIG]` (`Lire`, `Extraire`). Une
+  ligne `JARVITEL_ECHEC: <code>` est un échec : l'agent lit la phrase de ce code (`PhraseDEchec`), jamais le mot Autowin.
+- **La session** (`ChatJarvitel.Session`, « rigv3-<pid>-<hasard> ») : un échange appartient à l'application qui l'a
+  ouvert. Relancée, l'application reçoit 409 sur son ancien échange : elle en ouvre un neuf, et la **conversation de
+  l'agent** (son numéro, ses messages dans « Conversations ») continue. Une conversation rouverte d'une session passée
+  repart ainsi dans un échange neuf : le nouveau fil Autowin ne connaît pas les messages d'avant.
+- **Les conversations** (`Pont/HistoriqueJarvitel.cs`) : la phrase de l'agent est notée dès que l'échange a son fil
+  (posé par le relais), la réponse quand elle est lue. Le bouton « Conversations » est là dès que Jarvitel peut répondre,
+  greffier compris.
+- **Le carnet** (`Pont/CarnetJarvitel.cs`) reste une démo interne d'Amitel (décision du chef) : il garde son lien avec
+  l'Autowin du poste (`RIGV3_AUTOWIN`, sinon `D:\AutoWinOS`) pour l'ordre de correction, et n'existe que là où Autowin et
+  le dépôt de RIG sont installés. Ailleurs, la barre est la même, sans « Carnet », et rien ne s'y inscrit.
+- La clé du relais n'est jamais dans l'application : ses requêtes n'ont que la session Windows de l'agent.
+
+Bancs : `tests/ChatJarvitelCheck` (faux serveur RIG en mémoire, relais joué à la main : dépôt, échange suivant, 409,
+sans relais puis relais revenu, échec, serveur muet, mains) ; vitest `web/src/composants/BarreJarvitel.test.tsx`
+(démonstration, « pas joignable » puis réponse sans renvoi).
+
+Essai réel du 19/12/2026 (lot 3) : `verifier-copie.ps1` avec une clé tirée au hasard (`Jarvitel__CleRelais`), sans relais.
+Un message tapé dans la barre → « Jarvitel n'est pas joignable pour le moment… » ; le relais joué à la main (`GET
+/jarvitel/relais/messages`, `PUT …/fil`) prend le message n° 9 tel quel (phrase, capture PNG de 224 Ko, session
+`rigv3-<pid de l'app>-…`, aucun chemin du poste) → « Jarvitel réfléchit… » en moins de 8 s ; la réponse postée
+(`POST …/reponse`) s'affiche, conversation n° 1 notée, et la prise suivante est vide : le message n'est parti qu'une fois.
 
 ## Le serveur, point de rencontre
 

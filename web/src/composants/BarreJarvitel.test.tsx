@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { BarreJarvitel } from './BarreJarvitel'
-import type { ReponseChat } from './ChatJarvitel'
+import { BarreJarvitel, INDISPONIBLE } from './BarreJarvitel'
+import { INJOIGNABLE, type ReponseChat } from './ChatJarvitel'
 import type { DemandeEcriture } from './ConfirmationJarvitel'
 import type { GesteIle } from '../accueil/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
-afterEach(() => { cleanup(); retirerFauxPont() })
+afterEach(() => { cleanup(); retirerFauxPont(); vi.restoreAllMocks() })
 
 const CAPTURE = 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png'
 
@@ -25,11 +25,17 @@ function rendre() {
   return { ...r, geste, plan, saisie, ecrire }
 }
 
-const repondu = (texte: string, fil = 'conv-42', numero = 3): ReponseChat => ({ fil, texte, enCours: false, erreur: null, numero })
+const repondu = (texte: string, fil = 'conv-42', numero = 3): ReponseChat =>
+  ({ fil, texte, enCours: false, erreur: null, numero, echange: 9, message: 31, joignable: true })
 
-/** Les appels du chat, sans les questions posees au montage de la barre : « le carnet est-il sur ce poste ? » et
- *  « des écritures de Jarvitel attendent-elles l'agent ? ». */
-const duChat = (appels: unknown[][]) => appels.filter(([nom]) => nom !== 'CarnetJarvitel.Disponible' && nom !== 'PorteJarvitel.EnAttente')
+/** Une reponse pas encore arrivee : la page reprend l'attente du message. */
+const enCoursDe = (message: number, o: Partial<ReponseChat> = {}): ReponseChat =>
+  ({ fil: null, texte: null, enCours: true, erreur: null, numero: null, echange: 9, message, joignable: true, ...o })
+
+/** Les appels du chat, sans les questions posees au montage de la barre : « Jarvitel peut-il répondre ? », « le carnet
+ *  est-il sur ce poste ? » et « des écritures de Jarvitel attendent-elles l'agent ? ». */
+const MONTAGE = ['ChatJarvitel.Disponible', 'CarnetJarvitel.Disponible', 'PorteJarvitel.EnAttente']
+const duChat = (appels: unknown[][]) => appels.filter(([nom]) => !MONTAGE.includes(nom as string))
 
 /** Une demande d'ecriture de la porte (Pont/PorteJarvitel.cs, DemandeJarvitelVue), comme commandes-web-traiter la prepare. */
 const TRAITER: DemandeEcriture = {
@@ -60,7 +66,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(duChat(pont.appels.mock.calls)).toEqual([])
   })
 
-  it('une question : l\'ecran est capture AVANT l\'ouverture, la phrase part a Autowin et la reponse s\'affiche, sans formulaire', async () => {
+  it('une question : l\'ecran est capture AVANT l\'ouverture, la phrase part (par le serveur) et la reponse s\'affiche, sans formulaire', async () => {
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => CAPTURE,
       'ChatJarvitel.Envoyer': () => repondu('Le XAFF, c’est « Correction d’instance », dans le menu Affaires.'),
@@ -74,7 +80,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(log.textContent).toContain('Capture de votre écran jointe')
     expect(duChat(pont.appels.mock.calls)).toEqual([
       ['ChatJarvitel.Capturer'],
-      ['ChatJarvitel.Envoyer', { fil: null, texte: 'c\'est quoi l\'équivalent du XAFF ici ?', ecran: 'Factures', codeEcran: 'PROC_FACTURE', capture: CAPTURE }],
+      ['ChatJarvitel.Envoyer', { fil: null, echange: null, texte: 'c\'est quoi l\'équivalent du XAFF ici ?', ecran: 'Factures', codeEcran: 'PROC_FACTURE', capture: CAPTURE }],
     ])
     // Aucune trace de l'ancienne aide locale ni d'un rapport a preparer ; pas de voile sur l'ecran.
     expect(screen.queryByText(/Quelle action a déclenché le problème/)).toBeNull()
@@ -83,7 +89,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(container.querySelector('.rig-voile')).toBeNull()
   })
 
-  it('les messages suivants partent de la barre, dans le meme fil Autowin, sans nouvelle capture', async () => {
+  it('les messages suivants partent de la barre, dans la meme conversation et le meme echange du serveur, sans nouvelle capture', async () => {
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => CAPTURE,
       'ChatJarvitel.Envoyer': (d: unknown) => repondu('Réponse à « ' + (d as { texte: string }).texte + ' ».'),
@@ -95,8 +101,9 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     await screen.findByText('Réponse à « Deuxième ».')
     ecrire('Troisième')
     await screen.findByText('Réponse à « Troisième ».')
-    const envois = pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Envoyer').map(([, d]) => d as { fil: string | null, texte: string })
-    expect(envois.map(d => [d.fil, d.texte])).toEqual([[null, 'Premier'], ['conv-42', 'Deuxième'], ['conv-42', 'Troisième']])
+    const envois = pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Envoyer')
+      .map(([, d]) => d as { fil: string | null, echange: number | null, texte: string })
+    expect(envois.map(d => [d.fil, d.echange, d.texte])).toEqual([[null, null, 'Premier'], ['conv-42', 9, 'Deuxième'], ['conv-42', 9, 'Troisième']])
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Capturer')).toHaveLength(1)
     // L'en-tete montre le numero de la conversation de l'agent, jamais Autowin ni son fil (demande du 17/12/2026, conv-2674).
     const fenetre = screen.getByRole('dialog', { name: 'Jarvitel' })
@@ -143,28 +150,31 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(screen.queryByText('Capture de votre écran jointe')).toBeNull()
   })
 
-  it('une reponse longue : la page reprend l\'attente du meme fil', async () => {
+  it('une reponse longue : la page reprend l\'attente du meme message', async () => {
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => CAPTURE,
-      'ChatJarvitel.Envoyer': (): ReponseChat => ({ fil: 'conv-7', texte: null, enCours: true, erreur: null, numero: 5 }),
+      'ChatJarvitel.Envoyer': () => enCoursDe(11, { fil: 'conv-7', numero: 5 }),
       'ChatJarvitel.Attendre': () => repondu('Pris en charge : l’équipe corrige l’export.', 'conv-7', 5),
     })
     const { ecrire } = rendre()
     ecrire('L’export Excel ne sort que 20 dossiers sur 48.')
     await screen.findByText('Pris en charge : l’équipe corrige l’export.')
     expect(screen.getByRole('dialog').querySelector('.rig-chat__fil')!.textContent).toBe('Conversation n° 5')
-    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre')).toEqual([['ChatJarvitel.Attendre', 'conv-7']])
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre')).toEqual([['ChatJarvitel.Attendre', 11]])
   })
 
   // Une TACHE (plan « Jarvitel agit dans RIG », lot 3) dure bien plus qu'un appel : la page attend tant que le tour
   // tourne, sans message d'erreur, et dit « Jarvitel travaille… ».
   it('une tache longue : la page reprend l\'attente tant que le tour tourne, sans erreur, et dit « Jarvitel travaille… »', async () => {
-    const enCours: ReponseChat = { fil: 'conv-7', texte: null, enCours: true, erreur: null, numero: 5 }
+    const enCours = enCoursDe(12, { fil: 'conv-7', numero: 5 })
     const sixieme = enAttente<ReponseChat>()
     let attentes = 0
+    // Chaque attente du serveur dure ici une minute : passe le tour ordinaire (170 s), c'est une tache.
+    let maintenant = Date.parse('2026-12-19T10:00:00Z')
+    vi.spyOn(Date, 'now').mockImplementation(() => maintenant)
     const pont = installerFauxPont({
       'ChatJarvitel.Capturer': () => null, 'ChatJarvitel.Envoyer': () => enCours,
-      'ChatJarvitel.Attendre': () => (++attentes < 6 ? { ...enCours, numero: null } : sixieme.promesse),
+      'ChatJarvitel.Attendre': () => { maintenant += 60_000; return ++attentes < 6 ? { ...enCours, numero: null } : sixieme.promesse },
     })
     const { ecrire } = rendre()
     ecrire('traite les commandes web du jour')
@@ -178,14 +188,14 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     await screen.findByText('8 commandes validées ; 2 restent à voir.')
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre').every(([, fil]) => fil === 'conv-7')).toBe(true)
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre').every(([, message]) => message === 12)).toBe(true)
     expect(screen.getByRole('dialog').textContent).not.toMatch(/autowin/i)
   })
 
-  it('une attente sans fil connu (le client n\'a pas pu le dire) : la fenetre invite a reecrire, sans nommer Autowin', async () => {
+  it('une attente sans message connu : la fenetre invite a reecrire, sans nommer Autowin', async () => {
     installerFauxPont({
       'ChatJarvitel.Capturer': () => null,
-      'ChatJarvitel.Envoyer': (): ReponseChat => ({ fil: null, texte: null, enCours: true, erreur: null, numero: null }),
+      'ChatJarvitel.Envoyer': () => enCoursDe(0, { message: null }),
     })
     const { ecrire } = rendre()
     ecrire('L’export plante')
@@ -264,15 +274,16 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(cartes.map(c => c.querySelector('.rig-confirmation__resume')!.textContent)).toEqual(['Rejeter la commande 3195404'])
   })
 
-  it('Jarvitel absent du poste : la barre le dit, sans perdre le message', async () => {
+  it('le serveur de RIG ne repond pas : la barre le dit, la phrase de l\'agent reste a l\'ecran', async () => {
+    const muet = 'Jarvitel est injoignable pour l\'instant : le serveur de RIG ne répond pas. Votre message n\'est pas parti, réessayez.'
     installerFauxPont({
       'ChatJarvitel.Capturer': () => { throw new Error('pas de fenêtre') },
-      'ChatJarvitel.Envoyer': (): ReponseChat => ({ fil: null, texte: null, enCours: false, numero: null,
-        erreur: 'Jarvitel n\'est pas lancé sur ce poste : il ne peut pas répondre pour l\'instant.' }),
+      'ChatJarvitel.Envoyer': (): ReponseChat => ({ fil: null, texte: null, enCours: false, numero: null, echange: null, message: null,
+        joignable: true, erreur: muet }),
     })
     const { ecrire } = rendre()
     ecrire('Bonjour')
-    expect((await screen.findByRole('alert')).textContent).toBe('Jarvitel n\'est pas lancé sur ce poste : il ne peut pas répondre pour l\'instant.')
+    expect((await screen.findByRole('alert')).textContent).toBe(muet)
     expect(screen.getByRole('log').textContent).toContain('Bonjour')
     expect(screen.getByRole('dialog').querySelector('.rig-chat__fil')).toBeNull()
   })
@@ -327,7 +338,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
   })
 
   it('sur un poste d\'Amitel, « Carnet » ouvre le carnet Jarvitel sans deplacer la fenetre ; ailleurs, pas de bouton', async () => {
-    const pont = installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'CarnetJarvitel.Ouvrir': () => null })
+    const pont = installerFauxPont({ 'ChatJarvitel.Disponible': () => true, 'CarnetJarvitel.Disponible': () => true, 'CarnetJarvitel.Ouvrir': () => null })
     const { container, geste } = rendre()
     const carnet = await screen.findByRole('button', { name: 'Carnet' })
     // L'ordre de la ligne : champ, Conversations, Carnet, puis roue, Reduire, Agrandir, Fermer (conv-2544, conv-2655).
@@ -341,11 +352,69 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(pont.appels).toHaveBeenCalledWith('CarnetJarvitel.Ouvrir')
     cleanup()
     retirerFauxPont()
-    installerFauxPont({ 'CarnetJarvitel.Disponible': () => false })
+    // Chez un greffier : Jarvitel repond (par le serveur) et ses conversations se relisent, mais pas de carnet.
+    installerFauxPont({ 'ChatJarvitel.Disponible': () => true, 'CarnetJarvitel.Disponible': () => false })
     rendre()
-    await act(async () => { await Promise.resolve() })
+    expect(await screen.findByRole('button', { name: 'Conversations' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Carnet' })).toBeNull()
+  })
+
+  // Plan-9741df71, lot 3 : le chat passe par le serveur RIG. Sans lui (demonstration), Jarvitel ne peut pas repondre.
+  it('en demonstration (sans serveur), la barre dit que Jarvitel n\'est pas disponible et ne prend rien', async () => {
+    const pont = installerFauxPont({ 'ChatJarvitel.Disponible': () => false, 'CarnetJarvitel.Disponible': () => false })
+    const { saisie, ecrire } = rendre()
+    await act(async () => { await Promise.resolve() })
+    expect(saisie.placeholder).toBe(INDISPONIBLE)
+    expect(saisie.placeholder).toBe('Jarvitel n’est pas disponible dans la démonstration.')
+    expect(saisie.disabled).toBe(true)
+    ecrire('Bonjour')
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(duChat(pont.appels.mock.calls)).toEqual([])
     expect(screen.queryByRole('button', { name: 'Conversations' })).toBeNull()
+    // Son jumeau : relie au serveur, le meme champ est ouvert et invite a ecrire.
+    cleanup()
+    retirerFauxPont()
+    installerFauxPont({ 'ChatJarvitel.Disponible': () => true })
+    const relie = rendre()
+    await act(async () => { await Promise.resolve() })
+    expect(relie.saisie.disabled).toBe(false)
+    expect(relie.saisie.placeholder).toBe('Une question, un problème ? Écrivez à Jarvitel…')
+  })
+
+  it('sans relais vivant : « Jarvitel n\'est pas joignable pour le moment », le message est garde puis repart a son retour', async () => {
+    const injoignable = enAttente<ReponseChat>()
+    const revenu = enAttente<ReponseChat>()
+    const reponse = enAttente<ReponseChat>()
+    const attentes = [injoignable, revenu, reponse]
+    let n = 0
+    const pont = installerFauxPont({
+      'ChatJarvitel.Capturer': () => null,
+      'ChatJarvitel.Envoyer': () => enCoursDe(41, { echange: 7, joignable: false }),
+      'ChatJarvitel.Attendre': () => attentes[n++]!.promesse,
+    })
+    const { ecrire } = rendre()
+    ecrire('c’est quoi le XAFF ?')
+    const statut = await screen.findByRole('status')
+    await act(async () => { await Promise.resolve() })
+    expect(statut.textContent).toBe(INJOIGNABLE)
+    expect(statut.textContent).toContain('Jarvitel n\'est pas joignable pour le moment')
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('log').textContent).toContain('c’est quoi le XAFF ?')
+    // Toujours pas de relais : la barre le dit encore, et attend le MEME message.
+    await act(async () => { injoignable.tenir(enCoursDe(41, { echange: 7, joignable: false })) })
+    expect(screen.getByRole('status').textContent).toBe(INJOIGNABLE)
+    // Le relais revient et prend le message : Jarvitel reflechit.
+    await act(async () => { revenu.tenir(enCoursDe(41, { echange: 7, fil: 'conv-88', numero: 4 })) })
+    expect(screen.getByRole('status').textContent).toBe('Jarvitel réfléchit… (une à deux minutes)')
+    await act(async () => { reponse.tenir(repondu('Le XAFF, c’est « Correction d’instance ».', 'conv-88', 4)) })
+    expect(await screen.findByText('Le XAFF, c’est « Correction d’instance ».')).toBeTruthy()
+    expect(screen.queryByRole('status')).toBeNull()
+    // Le message n'est parti qu'une fois : la page a attendu sa reponse, sans le renvoyer.
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Envoyer')).toHaveLength(1)
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Attendre')).toEqual([
+      ['ChatJarvitel.Attendre', 41], ['ChatJarvitel.Attendre', 41], ['ChatJarvitel.Attendre', 41]])
+    expect(screen.getByRole('dialog').querySelector('.rig-chat__fil')!.textContent).toBe('Conversation n° 4')
   })
 
   // « Conversations » (demande du 16/12/2026, conv-2655) : tous les echanges passes avec Jarvitel, notes par RIG.
@@ -359,7 +428,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
   ]
 
   it('« Conversations » deplie la liste des echanges passes, sans deplacer la fenetre ; Echap et un second clic la referment', async () => {
-    const pont = installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => passes })
+    const pont = installerFauxPont({ 'ChatJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => passes })
     const { geste } = rendre()
     const bouton = await screen.findByRole('button', { name: 'Conversations' })
     fireEvent.mouseDown(bouton)
@@ -388,7 +457,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
 
   it('un echange rouvert montre ses messages, et la barre le continue dans son fil, sans nouvelle capture', async () => {
     const pont = installerFauxPont({
-      'CarnetJarvitel.Disponible': () => true,
+      'ChatJarvitel.Disponible': () => true,
       'HistoriqueJarvitel.Lister': () => passes,
       'ChatJarvitel.Envoyer': () => repondu('Le MJUD, c’est « Jugements ».', 'conv-2548'),
     })
@@ -403,7 +472,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     ecrire('Et le MJUD ?')
     await screen.findByText('Le MJUD, c’est « Jugements ».')
     expect(duChat(pont.appels.mock.calls).filter(([nom]) => nom !== 'HistoriqueJarvitel.Lister')).toEqual([
-      ['ChatJarvitel.Envoyer', { fil: 'conv-2548', texte: 'Et le MJUD ?', ecran: 'Factures', codeEcran: 'PROC_FACTURE', capture: null }],
+      ['ChatJarvitel.Envoyer', { fil: 'conv-2548', echange: null, texte: 'Et le MJUD ?', ecran: 'Factures', codeEcran: 'PROC_FACTURE', capture: null }],
     ])
   })
 
@@ -414,7 +483,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
                  { de: 'ecriture', texte: 'Valider 2 commande(s) web au nom de Agent BANC.', resultat: '2 commande(s) validée(s), 0 refusée(s) par le serveur.',
                    instant: '2026-12-19T09:03:00+01:00' },
                  { de: 'jarvitel', texte: 'C’est fait : 2 commandes validées.', instant: '2026-12-19T09:04:00+01:00' }] }]
-    installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => avecEcriture })
+    installerFauxPont({ 'ChatJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => avecEcriture })
     rendre()
     fireEvent.click(await screen.findByRole('button', { name: 'Conversations' }))
     const ligne = (await screen.findByRole('list', { name: 'Vos conversations avec Jarvitel' })).querySelector('li')!.textContent
@@ -433,7 +502,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
 
   it('liste ouverte, une phrase dans la barre ouvre un echange neuf, capture comprise', async () => {
     const pont = installerFauxPont({
-      'CarnetJarvitel.Disponible': () => true,
+      'ChatJarvitel.Disponible': () => true,
       'HistoriqueJarvitel.Lister': () => passes,
       'ChatJarvitel.Capturer': () => CAPTURE,
       'ChatJarvitel.Envoyer': () => repondu('Bonjour !'),
@@ -444,17 +513,17 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     ecrire('Bonjour')
     await screen.findByText('Bonjour !')
     expect(screen.queryByRole('list', { name: 'Vos conversations avec Jarvitel' })).toBeNull()
-    expect(pont.appels.mock.calls.find(([nom]) => nom === 'ChatJarvitel.Envoyer')![1]).toMatchObject({ fil: null, capture: CAPTURE })
+    expect(pont.appels.mock.calls.find(([nom]) => nom === 'ChatJarvitel.Envoyer')![1]).toMatchObject({ fil: null, echange: null, capture: CAPTURE })
   })
 
   it('aucune conversation, ou un fichier illisible : la liste le dit', async () => {
-    installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => [] })
+    installerFauxPont({ 'ChatJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => [] })
     rendre()
     fireEvent.click(await screen.findByRole('button', { name: 'Conversations' }))
     expect(await screen.findByText(/Aucune conversation avec Jarvitel pour l’instant/)).toBeTruthy()
     cleanup()
     retirerFauxPont()
-    installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => { throw new Error('illisible') } })
+    installerFauxPont({ 'ChatJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => { throw new Error('illisible') } })
     rendre()
     fireEvent.click(await screen.findByRole('button', { name: 'Conversations' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Vos conversations ne se lisent pas pour l’instant.')

@@ -1,9 +1,12 @@
 // LE CHAT DE JARVITEL (demande du 14/12/2026, conv-2487) : l'echange qui se deplie sous la barre Jarvitel
-// (BarreJarvitel.tsx). Jarvitel REPOND : c'est Autowin qui lit le message, le code de RIG et le Brain
-// (Pont/ChatJarvitel.cs, par la porte locale d'Autowin), en une a deux minutes (122 s mesurees le 14/12/2026 pour une
-// question sur le XAFF). Une question recoit sa reponse ; un defaut de RIG est pris en
-// charge par Autowin lui-meme, sans rapport ni formulaire. La capture de l'ecran, prise par la barre AVANT que
-// l'echange ne s'ouvre par-dessus, part avec chaque message. Un echange = un fil Autowin, garde jusqu'a la fermeture.
+// (BarreJarvitel.tsx). Jarvitel REPOND : c'est Autowin qui lit le message, le code de RIG et le Brain, en une a deux
+// minutes (122 s mesurees le 14/12/2026 pour une question sur le XAFF). Une question recoit sa reponse ; un defaut de RIG
+// est pris en charge par Autowin lui-meme, sans rapport ni formulaire. La capture de l'ecran, prise par la barre AVANT que
+// l'echange ne s'ouvre par-dessus, part avec le premier message. Un echange = un fil Autowin, garde jusqu'a la fermeture.
+// PAR LE SERVEUR RIG (plan-9741df71 « Jarvitel chez les greffiers », lot 3, 19/12/2026) : Pont/ChatJarvitel.cs depose le
+// message sur le serveur, et un relais pose a cote d'Autowin vient l'y prendre. Sans relais vivant, la fenetre dit
+// « Jarvitel n'est pas joignable pour le moment » : le message est garde au serveur, part au retour du relais, et la page
+// continue d'attendre sa reponse (ReponseChat.joignable).
 // Les messages se suivent : un message ecrit pendant que Jarvitel repond attend son tour (Autowin refuserait un
 // second tour dans le meme fil). L'echange n'a PAS de champ a lui : chaque message vient de la barre, seule saisie
 // (demande du 14/12/2026, conv-2544). Un echange rouvert depuis « Conversations » (HistoriqueJarvitel.tsx) reprend
@@ -11,8 +14,8 @@
 // la fenetre n'en ecrit jamais le nom, et montre le numero de SA conversation, pas celui du fil (conv-2674).
 // Jarvitel FAIT aussi le travail du greffe (plan « Jarvitel agit dans RIG », lot 3, 18/12/2026) : chaque ecriture qu'il
 // demande arrive ici comme une carte Confirmer / Refuser (ConfirmationJarvitel.tsx), a sa place dans l'echange, et y
-// reste comme trace. Une tache peut durer bien plus qu'un appel (170 s) : la page attend tant que le tour tourne, sans
-// message d'erreur, et dit « Jarvitel travaille… ».
+// reste comme trace. Une tache peut durer bien plus qu'un tour ordinaire (170 s) : la page attend tant que le tour tourne,
+// sans message d'erreur, et dit « Jarvitel travaille… » passe ce delai.
 
 import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
@@ -21,13 +24,26 @@ import type { EcranOuvert } from './SignalementDefaut'
 
 /** La reponse du pont (Pont/ChatJarvitel.cs, ReponseChat). */
 export interface ReponseChat {
+  /** La conversation de l'agent, a renvoyer avec le message suivant ; null tant que Jarvitel ne l'a pas ouverte. */
   fil: string | null
   texte: string | null
   enCours: boolean
   erreur: string | null
   /** Le numero de la conversation de l'agent (1 pour sa premiere), ou null tant que rien n'est note. */
   numero: number | null
+  /** L'echange du serveur, a renvoyer avec le message suivant ; null si rien n'est parti. */
+  echange: number | null
+  /** Le message depose, dont la page reprend l'attente (ChatJarvitel.Attendre) tant que enCours ; null si rien n'est parti. */
+  message: number | null
+  /** Faux : Jarvitel n'est pas joignable (aucun relais vivant), le message attend au serveur et partira a son retour. */
+  joignable: boolean
 }
+
+/** Au-dela, une reponse qui tarde est une tache : « Jarvitel travaille… » (le --delai d'un tour d'Autowin, ChatJarvitel.AttenteS). */
+export const REFLEXION_MS = 170_000
+
+/** Ce que la fenetre dit tant que Jarvitel n'est pas joignable : le message est garde, il partira. */
+export const INJOIGNABLE = "Jarvitel n'est pas joignable pour le moment. Votre message est gardé : il partira dès son retour."
 
 /** Un message a faire partir, numerote : la barre en envoie un nouveau a chaque Entree. */
 export interface DemandeJarvitel {
@@ -115,8 +131,12 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
   const [messages, setMessages] = useState<Message[]>(() => reprise?.messages ?? [])
   const [attente, setAttente] = useState(false)
   const [travaille, setTravaille] = useState(false)
+  const [injoignable, setInjoignable] = useState(false)
   const [numero, setNumero] = useState<number | null>(reprise?.numero ?? null)
   const filCourant = useRef<string | null>(reprise?.fil ?? null)
+  const echangeCourant = useRef<number | null>(null)
+  /** Depuis quand Jarvitel a le message en main : l'envoi, ou son retour s'il n'etait pas joignable. */
+  const depuis = useRef(0)
   const aEnvoyer = useRef<string[]>([])
   const occupe = useRef(false)
   const monte = useRef(true)
@@ -134,18 +154,25 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
 
   const suivre = (r: ReponseChat) => {
     if (r.fil) filCourant.current = r.fil
-    if (r.numero && monte.current) setNumero(r.numero)
+    if (r.echange) echangeCourant.current = r.echange
+    const sansRelais = r.enCours && r.joignable === false
+    if (sansRelais) depuis.current = Date.now()
+    if (!monte.current) return
+    if (r.numero) setNumero(r.numero)
+    setInjoignable(sansRelais)
+    setTravaille(r.enCours && Date.now() - depuis.current > REFLEXION_MS)
   }
 
   const repondre = async (texte: string): Promise<void> => {
+    depuis.current = Date.now()
     let r = await appeler<ReponseChat>('ChatJarvitel.Envoyer',
-      { fil: filCourant.current, texte, ecran: ecran.nom, codeEcran: ecran.code, capture })
+      { fil: filCourant.current, echange: echangeCourant.current, texte, ecran: ecran.nom, codeEcran: ecran.code, capture })
     suivre(r)
-    // Une tache (des commandes a traiter, des confirmations a attendre) depasse l'attente d'un appel : la page reprend
-    // l'attente tant que le tour tourne. Seule une reponse, une erreur ou la fermeture de l'echange l'arrete.
-    while (r.enCours && r.fil && monte.current) {
-      setTravaille(true)
-      r = await appeler<ReponseChat>('ChatJarvitel.Attendre', r.fil)
+    // La reponse depasse souvent une attente du serveur (25 s), une tache bien davantage, et sans relais vivant le message
+    // attend son retour : la page reprend l'attente du MEME message tant qu'il n'a pas sa reponse. Seule une reponse, une
+    // erreur ou la fermeture de l'echange l'arrete ; rien n'est renvoye.
+    while (r.enCours && r.message && monte.current) {
+      r = await appeler<ReponseChat>('ChatJarvitel.Attendre', r.message)
       suivre(r)
     }
     if (r.texte) ajouter({ de: 'jarvitel', texte: r.texte })
@@ -164,7 +191,7 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
       }
     } finally {
       occupe.current = false
-      if (monte.current) { setAttente(false); setTravaille(false) }
+      if (monte.current) { setAttente(false); setTravaille(false); setInjoignable(false) }
     }
   }
 
@@ -234,7 +261,8 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
             </div>
           ) : <ReponseJarvitel key={i} de={m.de} texte={m.texte} />
         })}
-        {attente && <ReponseJarvitel de="attente" texte={travaille ? 'Jarvitel travaille…' : 'Jarvitel réfléchit… (une à deux minutes)'} />}
+        {attente && <ReponseJarvitel de="attente" texte={injoignable ? INJOIGNABLE
+          : travaille ? 'Jarvitel travaille…' : 'Jarvitel réfléchit… (une à deux minutes)'} />}
       </div>
     </>
   )

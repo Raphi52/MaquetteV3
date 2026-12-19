@@ -3,10 +3,12 @@
 // ecran. Pleine largeur parce qu'en bureau a distance plein ecran la barre de connexion RDP cache le haut-centre : le
 // texte reste a gauche. Cette ligne est la premiere de la fenetre : elle porte, a droite, « Carnet », la roue « Paramètres » et
 // Reduire, Agrandir, Fermer (BoutonsFenetre.tsx, remontes de la barre des onglets le 14/12/2026, conv-2544).
-// Jarvitel est un CHATBOT : Entree envoie la phrase a Autowin, qui repond (ChatJarvitel.tsx, Pont/ChatJarvitel.cs) ;
-// un bug ou une envie decrit dans le chat entre au CARNET JARVITEL, sans rapport ni formulaire : un bug y part en
+// Jarvitel est un CHATBOT : Entree envoie la phrase a Autowin, qui repond (ChatJarvitel.tsx, Pont/ChatJarvitel.cs), par le
+// serveur RIG (plan-9741df71, lot 3, 19/12/2026) : chez un greffier comme chez Amitel. En demonstration (sans serveur), la
+// barre dit que Jarvitel n'est pas disponible et ne prend rien (ChatJarvitel.Disponible).
+// Un bug ou une envie decrit dans le chat entre au CARNET JARVITEL, sans rapport ni formulaire : un bug y part en
 // correction, une envie y attend l'accord d'Amitel, et chaque modification s'y lit et s'y annule. Sur un poste d'Amitel
-// (Autowin installe), le bouton « Carnet », juste apres le champ, l'ouvre dans sa fenetre (Pont/CarnetJarvitel.cs). Avant d'ouvrir
+// (Autowin et le depot de RIG installes), le bouton « Carnet », juste apres le champ, l'ouvre dans sa fenetre (Pont/CarnetJarvitel.cs). Avant d'ouvrir
 // l'echange, la barre capture l'ecran tel que l'agent le voit : la capture part avec ses messages. L'echange se deplie
 // JUSTE DESSOUS, centre sans voile : l'ecran ouvert reste utilisable. Ce champ est la SEULE
 // saisie (demande du 14/12/2026, conv-2544 : ni bouton « Jarvitel », ni second champ dans l'echange) : tant que
@@ -15,6 +17,7 @@
 // boutons deplace la fenetre, comme sur la barre des onglets (BarreRig.tsx).
 // Juste avant « Carnet », « Conversations » (demande du 16/12/2026, conv-2655) deplie, au meme endroit que l'echange,
 // la liste de tous les echanges passes avec Jarvitel (HistoriqueJarvitel.tsx) : un clic en rouvre un, que la barre continue.
+// Il est la des que Jarvitel peut repondre, greffier compris ; le carnet reste aux postes d'Amitel.
 // LES CONFIRMATIONS (plan « Jarvitel agit dans RIG », lot 3, 18/12/2026) : quand Jarvitel veut ecrire dans RIG, la porte
 // de l'application (Pont/PorteJarvitel.cs) le dit a la page (evenement « jarvitel-demandes ») ; la barre s'ouvre si elle
 // est repliee et l'echange montre la carte Confirmer / Refuser (ConfirmationJarvitel.tsx). La barre garde chaque demande
@@ -64,6 +67,9 @@ function fusionnerDemandes(courantes: ConfirmationJarvitel[], enAttente: Demande
   return neuves.length || suivies.some((c, i) => c !== courantes[i]) ? [...suivies, ...neuves] : courantes
 }
 
+/** Ce que dit le champ quand Jarvitel ne peut pas repondre : la demonstration, sans serveur RIG. */
+export const INDISPONIBLE = 'Jarvitel n’est pas disponible dans la démonstration.'
+
 /** Capture l'ecran avant que l'echange ne le couvre ; sans capture, le message part quand meme. */
 async function capturer(): Promise<string | null> {
   try { return await appeler<string | null>('ChatJarvitel.Capturer') }
@@ -76,6 +82,8 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
   const [historique, setHistorique] = useState(false)
   const [carnet, setCarnet] = useState(false)
+  /** Jarvitel peut-il repondre (ChatJarvitel.Disponible) ? null tant que RIG ne l'a pas dit : le champ reste ouvert. */
+  const [disponible, setDisponible] = useState<boolean | null>(null)
   const [confirmations, setConfirmations] = useState<ConfirmationJarvitel[]>([])
   /** Monte a chaque demande d'ecriture neuve : la barre s'ouvre pour la montrer. */
   const [appel, setAppel] = useState(0)
@@ -83,12 +91,14 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
   const ouverture = useRef(false)
   const demandesVues = useRef(new Set<string>())
 
-  // Le carnet et les conversations n'existent que sur un poste d'Amitel : la ou Autowin est installe.
+  // Jarvitel repond partout ou RIG est relie a son serveur ; le carnet n'existe que sur un poste d'Amitel.
   useEffect(() => {
     let vivant = true
+    appeler<boolean>('ChatJarvitel.Disponible').then(oui => { if (vivant) setDisponible(oui !== false) }, () => {})
     appeler<boolean>('CarnetJarvitel.Disponible').then(oui => { if (vivant) setCarnet(oui === true) }, () => {})
     return () => { vivant = false }
   }, [])
+  const ferme = disponible === false
 
   // Les demandes d'ecriture de Jarvitel : celles qui attendent deja, puis chaque changement que la porte annonce.
   useEffect(() => {
@@ -155,7 +165,7 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
   const envoyer = (e: FormEvent) => {
     e.preventDefault()
     const texte = saisie.trim()
-    if (!texte) return
+    if (!texte || ferme) return
     setSaisie('')
     if (echange) setDemande(d => ({ texte, n: (d?.n ?? numero.current * 1000) + 1 }))
     else void ouvrir(texte)
@@ -170,11 +180,12 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
             <path d="M8 1.6 9.55 6.45 14.4 8 9.55 9.55 8 14.4 6.45 9.55 1.6 8 6.45 6.45z" />
           </svg>
           <input className="rig-jarvitel__saisie" type="text" value={saisie} maxLength={PHRASE_AU_PLUS}
-                 aria-label="Écrire à Jarvitel" autoComplete="off" spellCheck
-                 placeholder="Une question, un problème ? Écrivez à Jarvitel…"
+                 aria-label="Écrire à Jarvitel" autoComplete="off" spellCheck disabled={ferme}
+                 placeholder={ferme ? INDISPONIBLE : 'Une question, un problème ? Écrivez à Jarvitel…'}
+                 title={ferme ? 'Jarvitel répond quand RIG est relié à son serveur.' : undefined}
                  onChange={e => setSaisie(e.target.value)} />
           <button type="submit" className="rig-jarvitel__envoyer" aria-label="Demander à Jarvitel"
-                  title="Demander à Jarvitel (Entrée)" disabled={!saisie.trim()}>
+                  title="Demander à Jarvitel (Entrée)" disabled={ferme || !saisie.trim()}>
             <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
                  strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M13 3.5v4.5a2 2 0 0 1-2 2H3.5M6.5 7 3.5 10l3 3" />
@@ -193,7 +204,7 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
           </section>
         )}
       </div>
-      {carnet && (
+      {disponible && (
         <button type="button" className="rig-jarvitel__conversations" onMouseDown={arreter}
                 aria-label="Conversations" aria-pressed={historique} title="Toutes vos conversations avec Jarvitel"
                 onClick={basculerHistorique}>
