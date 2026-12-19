@@ -19,7 +19,7 @@ import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
 import { ETROIT, permis, WIDGETS } from './contenus'
-import { Gravure } from './dessins'
+import { Gravure, TRANCHES } from './dessins'
 import type { Action } from './operations'
 
 // ---------------- La grille de l'agent ----------------
@@ -185,12 +185,17 @@ interface ProprietesCadre {
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
 const Cadre = memo(function Cadre({ id, ou, large, haut, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const w = WIDGETS[id]!, utile = large - 2.1, place9 = haut - 3.35, etroit = utile < ETROIT, nombre = etroit ? null : w.nombre?.(vue) ?? null
+  // Réduire le dessin avant de perdre la liste des dossiers. En mode compteur,
+  // il peut reprendre toute sa place, jusqu'à un cinquième de la largeur.
+  const marge = 1.05, tranche = TRANCHES[id], etroit = large - 2 * marge < ETROIT
+  const disponible = large - marge - (etroit ? 0 : ETROIT)
+  const gauche = tranche ? Math.min(large * .2, haut * 1.08 * tranche.rapport, disponible) : marge
+  const w = WIDGETS[id]!, utile = large - (gauche + marge), place9 = haut - 3.35, nombre = etroit ? null : w.nombre?.(vue) ?? null
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
   const nom = w.nom.length * .56 > utile - (nombre === null ? 2.4 : 4.6) - (w.exemple?.(vue) && !etroit ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
   return (
     // --na-cote : son plus petit cote, en unites de la page ; la gravure en prend la mesure.
-    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-cote': Math.min(large, haut) } as CSSProperties}>
+    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-cote': Math.min(large, haut), '--na-gauche': gauche } as CSSProperties}>
       <Gravure id={id} />
       <header>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}

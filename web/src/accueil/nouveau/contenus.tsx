@@ -5,6 +5,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { IconeMenu, type NomIcone } from '../IconeMenu'
 import type { LigneWidgetVue, ListeWidgetVue, NouvelAccueilVue, WidgetsVue } from '../types'
+import { TRANCHES } from './dessins'
 import { insecable, majuscule, somme, TEINTE_ETAT, type Action } from './operations'
 
 export interface ProprietesContenu {
@@ -101,9 +102,6 @@ const lu = (quoi: Lecture, Dessin: (p: ProprietesContenu & { liste: ListeWidgetV
 })
 
 const ouvrirLigne = (agir: (a: Action) => void, ecran: string, l: LigneWidgetVue) => () => agir(l.numero ? { geste: 'numero', valeur: l.numero } : { geste: 'ouvrir', valeur: l.ecran ?? ecran })
-const lignes = (liste: ListeWidgetVue, agir: (a: Action) => void, avatar = false) => liste.lignes.map((l, i) => (
-  <Ligne key={i} nom={l.nom} detail={l.detail} repere={l.repere} gravite={l.gravite} calme={l.gravite < 2} {...(avatar ? { avatar: l.detail.charAt(0).toUpperCase() } : {})} ouvrir={ouvrirLigne(agir, liste.ecran, l)} />
-))
 
 const enHeure = (h: number) => { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}` }
 const enDuree = (h: number) => { const m = Math.max(1, Math.round(h * 60)); return m < 60 ? `${m} min` : enHeure(h) }
@@ -168,7 +166,13 @@ const COCHE = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.4 5 8.
 /** Un widget qui liste ce que la base rend : un nombre a l'etroit, des lignes sinon. */
 const liste = (quoi: Lecture, mots: { vide: string, petit: (l: ListeWidgetVue) => [number, string, boolean?], avatar?: boolean }) => lu(quoi, ({ liste: l, large, haut, agir }) => {
   if (large < ETROIT) { const [n, texte, presse] = mots.petit(l); return <Petit nombre={n} texte={texte} {...(presse ? { presse } : {})} noms={l.lignes.map((x) => [x.nom, x.gravite])} haut={haut} /> }
-  return l.lignes.length ? <Liste lignes={lignes(l, agir, mots.avatar)} large={large} haut={haut} /> : <Vide>{mots.vide}</Vide>
+  if (!l.lignes.length) return <Vide>{mots.vide}</Vide>
+  const feuillet = TRANCHES[quoi]?.feuillet
+  return <Liste large={large} haut={haut} lignes={l.lignes.map((ligne, i) => (
+    <Ligne key={i} nom={ligne.nom} detail={ligne.detail} gravite={ligne.gravite} calme={!feuillet && ligne.gravite < 2}
+           repere={feuillet && ligne.repere ? <>{ligne.repere}{feuillet}</> : ligne.repere}
+           {...(mots.avatar ? { avatar: ligne.detail.charAt(0).toUpperCase() } : {})} ouvrir={ouvrirLigne(agir, l.ecran, ligne)} />
+  ))} />
 })
 
 /** Les taches pas encore cochees ; null pendant la lecture et en panne. */

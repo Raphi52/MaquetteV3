@@ -112,6 +112,35 @@ describe('la grille de widgets', () => {
 })
 
 describe('ce que montre chaque widget', () => {
+  it('associe le balancier aux calendriers et le stylo aux actes, sans changer les dates ni leur action', () => {
+    const { w, gestes, tous, redessiner } = rendre()
+    const feuillets = (id: string) => tous(`[data-widget=${id}] .na-w__ligne > em`)
+    expect(w('delais').querySelector('.na-w__tranche[aria-hidden="true"] .na-w__balancier')).not.toBeNull()
+    expect(w('ordonnances').querySelector('.na-w__tranche[aria-hidden="true"] .na-w__plume')).not.toBeNull()
+    expect(feuillets('delais').map((e) => e.textContent)).toEqual(['+4 j', 'ce soir', '3 j'])
+    expect(feuillets('ordonnances').map((e) => e.textContent)).toEqual(['hier', '18 déc.'])
+    expect(tous('.na-w__feuillet')).toHaveLength(5)
+    for (const [id, motif] of [['delais', 'page'], ['ordonnances', 'pointe']] as const) {
+      for (const e of feuillets(id)) expect(e.querySelector(`svg.na-w__feuillet[aria-hidden="true"] .na-w__${motif}`)).not.toBeNull()
+      fireEvent.click(feuillets(id)[0]!)
+    }
+    expect(gestes()).toEqual([['numero', '004151'], ['ouvrir', 'CODE_ORDONNANCES']])
+    redessiner(avec({ grille: seul('ordonnances') }, { ordonnances: liste({ total: 2, lignes: [ligneWidget(), ligneWidget({ repere: 'sept. 2027' })] }) }))
+    expect(feuillets('ordonnances').map((e) => e.textContent)).toEqual(['sept. 2027'])
+    expect(tous('.na-w__feuillet')).toHaveLength(1)
+  })
+
+  it('garde les dossiers sur trois colonnes et le compteur seul sur deux', () => {
+    const { w, redessiner } = rendre()
+    for (const id of ['delais', 'ordonnances']) {
+      redessiner(avec({ grille: seul(id, 3, 4) }))
+      expect(w(id).querySelector('.na-w__ligne .na-w__feuillet')).not.toBeNull()
+      redessiner(avec({ grille: seul(id, 2, 2) }))
+      expect(w(id).querySelector('.na-w__gros')).not.toBeNull()
+      expect(w(id).querySelector('.na-w__feuillet')).toBeNull()
+    }
+  })
+
   it('une ligne ouvre son dossier, un titre son ecran ; sans numero, la ligne ouvre l\'ecran', () => {
     const { w, gestes } = rendre()
     fireEvent.click(w('delais').querySelector('.na-w__ligne')!)
