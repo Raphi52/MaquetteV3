@@ -400,8 +400,8 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
   // La recherche par criteres (SIREN, elements du nom, tous les debiteurs) se replie derriere ce lien : le champ du dossier cherche deja.
   const lienRecherche = !resume
   const lienDossier = r.aRetenue && !r.traitee
-  // L'encart « Que faire ? » dit deja que rien ne correspond et ou creer le non-inscrit : la ligne de la recherche, qui le redit, se tait
-  // tant qu'il est la (doublon, conv-2765). Le message reste dans le resultat (tests/CommandesWebCheck le lit) et s'affiche sans encart.
+  // Sous l'encart « Que faire ? », la ligne de la recherche reste : le pont en ote seulement la phrase qui redit l'encart
+  // (SessionCommandesWeb.VueRapprochement) ; une recherche a la main vide ou mal tapee y dit pourquoi rien n'a ete cherche.
   const queFaire = r.rienNeCorrespond === true && !r.traitee
   return (
     <section className="rig-tcw__zone">
@@ -461,7 +461,7 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
           {queFaire && (
             <QueFaire key={`${r.commandeSiren}|${r.commandeRaison}`} r={r} attenteRefusee={attenteRefusee} geste={geste} />
           )}
-          {r.message !== null && !queFaire && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
+          {r.message !== null && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
             <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info">{r.message}</div>
           )}
           <FaceAFace r={r} geste={geste} />

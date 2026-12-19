@@ -407,6 +407,22 @@ internal static class BancCreationNonInscrit
                    && essai.Message?.Texte == NonInscritCree.AdresseRequise && essai.Panneau?.Rapprochement?.Creation?.Ouverte == false
                    && force.Panneau?.Rapprochement?.ARetenue == false && apres == avant,
                 $"sans adresse de l'entreprise : desactive, motif en bulle, rien d'ecrit (avant {avant}, apres {apres} ; {Lu(sansAdresse)})");
+
+            // --- 7g. L'ENCART NE TAIT QUE SON DOUBLON (objection du juge final du plan) : la phrase de la recherche qu'il redit n'est pas dans la
+            //     vue ; une recherche a la main -- « Chercher autrement », champs vides, puis un SIREN mal tape -- repond, encart toujours la.
+            var redite = await Geste("Choisir", 3188612);
+            await Geste("Basculer", "RechercheRapprochementOuverte");
+            await Geste("Texte", new { champ = "RechSiren", valeur = "" });
+            await Geste("Texte", new { champ = "RechRaison", valeur = "" });
+            var vide = await Geste("RelancerRapprochement");
+            await Geste("Texte", new { champ = "RechSiren", valeur = "12AB" });
+            var malTape = await Geste("RelancerRapprochement");
+            Exiger(redite.Panneau?.Rapprochement is { RienNeCorrespond: true, Message: null }
+                   && vide.Panneau?.Rapprochement is { RienNeCorrespond: true,
+                          Message: "Saisissez un SIREN, une raison sociale ou une adresse (voie ou ville), puis lancez la recherche." }
+                   && malTape.Panneau?.Rapprochement is { RienNeCorrespond: true,
+                          Message: "« 12AB » n'est pas un SIREN (9 chiffres au plus) : il n'est pas utilisé." },
+                $"l'encart tait son doublon, pas la recherche a la main (choisie : {Lu(redite)} ; vide : {Lu(vide)} ; SIREN mal tape : {Lu(malTape)})");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
     }

@@ -1219,8 +1219,8 @@ describe('EcranCommandesWeb', () => {
     return {
       debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
       rechSiren: '419999999', rechRaison: 'PERSONNE INCONNUE', tousDebiteurs: false, tousEtablissements: false,
-      // Le message que la recherche rend vraiment quand rien ne repond (Pont/EcranCommandesWebBase.cs, RechercherAsync).
-      message: 'Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.', resumeRapprochement: '',
+      // Le pont ote de la vue la phrase de la recherche qui redit l'encart (TraitementCommandes.AucunNeCorrespond) : il la rend nulle.
+      message: null, resumeRapprochement: '',
       commandeSiren: '419 999 999', commandeRaison: 'PERSONNE INCONNUE',
       commandeGestion: '—', rechercheOuverte: false, entites: [], face: null, propositions: [], texteDossier: '',
       pourquoi: 'L\'automate n\'a pas validé : le SIREN 419 999 999 n\'est dans aucun dossier ni non-inscrit du greffe.', rienNeCorrespond: true,
@@ -1237,8 +1237,8 @@ describe('EcranCommandesWeb', () => {
     const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, pied } })
     const { container } = render(<EcranCommandesWeb />)
     const encart = await screen.findByRole('region', { name: 'Que faire ?' })
-    // L'encart dit deja que la personne n'est pas au greffe et ou creer le non-inscrit : la ligne bleue de la recherche se tait (doublon,
-    // conv-2765) ; une phrase discrete dit ce que fait « Suivant ».
+    // L'encart dit deja que la personne n'est pas au greffe et ou creer le non-inscrit : le pont ote la phrase de la recherche qui le
+    // redit (doublon, conv-2765), aucune ligne bleue ; une phrase discrete dit ce que fait « Suivant ».
     expect(container.querySelector('.rig-tcw__ligne-statut--info')).toBeNull()
     expect(container.textContent).not.toContain('Aucun dossier RCS ni non-inscrit ne correspond')
     expect(within(encart).getByText('Suivant passe à la commande d\'après sans rien décider.').className).toBe('rig-tcw__discret')
@@ -1263,14 +1263,31 @@ describe('EcranCommandesWeb', () => {
 
     // LE JUMEAU : un dossier est trouve (rienNeCorrespond faux) -- pas d'encart, le pied garde la consigne de l'escalier.
     cleanup()
-    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: { ...rapprochement, rienNeCorrespond: false }, pied: { ...pied, sortie: null } } })
+    const aucun = 'Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.'
+    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: { ...rapprochement, rienNeCorrespond: false, message: aucun },
+                                         pied: { ...pied, sortie: null } } })
     const trouve = render(<EcranCommandesWeb />).container
     await screen.findByText('Débiteur — rapprochement')
     expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull()
     expect(trouve.querySelector('.rig-tcw__blocage')!.textContent).toBe(consigne)
     // Sans encart, la ligne bleue de la recherche reste (une recherche lancee a la main qui ne trouve rien, un dossier deja retenu).
-    expect(trouve.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe(rapprochement.message)
+    expect(trouve.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe(aucun)
     expect(screen.queryByText('Suivant passe à la commande d\'après sans rien décider.')).toBeNull()
+  })
+
+  // L'ENCART NE TAIT QUE SON DOUBLON (objection du juge final du plan-0bad6f9f) : « Chercher autrement », champs vides ou SIREN mal tape,
+  // puis « Rechercher » -- le pont repond par la ligne bleue (EcranCommandesWebBase.cs, RechercherAsync) et l'encart reste. Taire toute la
+  // ligne tant que l'encart est la rendait ce clic muet.
+  it('rien ne correspond : sous l\'encart, la ligne bleue dit pourquoi une recherche à la main n\'a pas été faite', async () => {
+    for (const message of ['Saisissez un SIREN, une raison sociale ou une adresse (voie ou ville), puis lancez la recherche.',
+                           '« 12AB » n\'est pas un SIREN (9 chiffres au plus) : il n\'est pas utilisé.']) {
+      cleanup()
+      session({ ...vueDeBase(), panneau: { ...panneau(),
+        rapprochement: { ...sansDossier(), rechercheOuverte: true, rechSiren: message.startsWith('«') ? '12AB' : '', rechRaison: '', message } } })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByRole('region', { name: 'Que faire ?' })
+      expect(container.querySelector('.rig-tcw__ligne-statut--info')?.textContent).toBe(message)
+    }
   })
 
   // « CRÉER LE NON-INSCRIT… » (lot 3 du plan-0bad6f9f, comme « Créer NI » de NéoRIG, après confirmation). La regle (offert, desactive, cree,

@@ -534,9 +534,13 @@ public static class TraitementCommandes
         }).ToList();
 
         if (parNom.Count == 0)
-            message = "Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.";
+            message = AucunNeCorrespond;
         return new(parNom, message);
     }
+
+    /// <summary>Ce que la recherche du rapprochement dit quand rien ne repond (ici et en base, EcranCommandesWebBase.RechercherAsync).
+    /// L'encart « Que faire ? » le dit deja : le pont l'ote de la vue tant qu'il est la (SessionCommandesWeb.VueRapprochement).</summary>
+    public const string AucunNeCorrespond = "Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.";
 
     /// <summary>La recherche qu'ouvre la commande : son SIREN et sa raison sociale.</summary>
     public static ResultatRapprochement RechercherPour(CommandeRecue c) => Rechercher(c.Siren, c.Denomination);

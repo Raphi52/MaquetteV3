@@ -1271,12 +1271,17 @@ public sealed partial class SessionCommandesWeb
             var lignes = LignesDe(e);
             return Vue(e, lignes, [], new bool[lignes.Count]);
         }
+        // L'encart « Que faire ? » dit deja que rien ne correspond et ou creer le non-inscrit : la phrase de la recherche qui le redit
+        // n'entre pas dans la vue (doublon, conv-2765). Ses autres reponses restent -- champs vides, SIREN mal tape -- : taire toute la
+        // ligne rendait muet « Rechercher » sous l'encart (objection du juge final du plan-0bad6f9f).
+        var rienNeCorrespond = SansDossierConnu(c);
+        var message = PannePropositions ?? Resultat.Message;
         return new RapprochementCw(debiteur, c.Famille == FamilleCommande.Faillite, retenue is not null,
             RapprochementDeplie, c.EstTraitee, vueRetenue, RechSiren, RechRaison, TousDebiteurs, TousEtablissements,
-            PannePropositions ?? Resultat.Message, vueEntites,
+            rienNeCorrespond && message == TraitementCommandes.AucunNeCorrespond ? null : message, vueEntites,
             entites.Count > 0 ? TraitementCommandes.ResumeRapprochement(entites, affichees.Sum(a => a.Lignes.Count)) : "",
             Tiret(TraitementCommandes.FormaterSiren(c.Siren)), Tiret(c.Denomination), Tiret(c.NumeroGestion.Trim()),
-            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), SansDossierConnu(c), VueCreation(c));
+            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), rienNeCorrespond, VueCreation(c));
     }
 
     /// <summary>Les champs d'identite d'un dossier, sous la forme qui sert a les comparer.</summary>

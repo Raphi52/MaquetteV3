@@ -281,7 +281,7 @@ public static partial class EcranCommandesWeb
             lus = lu;
         }
         EntiteRapprochee[] parNom = [.. lus.Where(e => termes.All(t => RechercheParElements.Repond(e.Designation, t))).Take(SessionCommandesWeb.LimiteRapprochement)];
-        return new(parNom, parNom.Length == 0 ? "Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2." : message);
+        return new(parNom, parNom.Length == 0 ? TraitementCommandes.AucunNeCorrespond : message);
     }
 
     /// <summary>La limite d'une recherche filtree ensuite par d'autres termes : le plafond de OPE_REQUI_RECHERCHE (LectureEntreprisesRequi.LimiteMax).</summary>
