@@ -1,6 +1,7 @@
 [
   {"exige": "document.querySelectorAll('.na-w').length === 8", "quoi": "huit widgets au milieu"},
-  {"exige": "(h => Math.min(...h) > 0 && Math.max(...h) - Math.min(...h) < 1)([...document.querySelectorAll('.na-w__tranche')].map(s => s.getBBox().height * s.getScreenCTM().d))", "quoi": "au repos, les motifs visibles ont la meme hauteur au pixel pres"},
+  {"exige": "(c => c.every(x => Math.abs(x.titre - c[0].titre) < 1 && Math.abs(x.haut - c[0].haut) < 1 && x.gauche < 0 && x.droite > 0 && x.droite < x.titre))([...document.querySelectorAll('.na-w')].map(e => { const r = e.getBoundingClientRect(), d = e.querySelector('.na-w__tranche').getBoundingClientRect(); return { titre: e.querySelector('header').getBoundingClientRect().left - r.left, haut: d.top - r.top, gauche: d.left - r.left, droite: d.right - r.left } }))", "quoi": "au repos, dessins et titres partent du meme point dans chaque carte, au pixel pres"},
+  {"exige": "(d => { const plafond = Math.max(...d.map(x => x.height)), aire = d.find(x => x.height < plafond - 1); return d.every(x => Math.abs(x.height - plafond) < 1 || Math.abs(x.width * x.height / (aire.width * aire.height) - 1) < .02) })([...document.querySelectorAll('.na-w__tranche')].map(s => s.getBoundingClientRect()))", "quoi": "au repos, les dessins ont la meme surface ; seul le plus elance atteint la hauteur commune"},
   {"image": "1-repos"},
 
   {"glisser": "[data-widget=audiences] header", "de": [0.8, 0.5], "dans": ".na-grille", "x": 0.35, "y": 0, "tenir": true, "pause": 450, "image": "2-deplace"},
@@ -9,7 +10,7 @@
   {"exige": "gestes.length === 1 && gestes[0].nom === 'grille' && gestes[0].valeur.places.find(p => p.id === 'audiences').x === 4 && gestes[0].valeur.places.find(p => p.id === 'ordonnances').x === 0", "quoi": "audiences a pris la place des ordonnances, qui se sont ecartees", "vaut": "gestes.at(-1)"},
 
   {"glisser": "[data-widget=arrivees] .na-w__poignee--se", "dans": ".na-grille", "x": 0.17, "y": 0, "tenir": true, "pause": 450, "image": "3-agrandit"},
-  {"exige": "[...document.querySelectorAll('.na-w')].every(c => { const cadre = c.getBoundingClientRect(), dessin = c.querySelector('.na-w__tranche').getBoundingClientRect(); return Math.abs(dessin.top - cadre.top) < 1 && dessin.left <= cadre.left && dessin.right > cadre.left && dessin.right <= c.querySelector('header').getBoundingClientRect().left })", "quoi": "pendant le redimensionnement, chaque dessin reste en haut a gauche sans couvrir le titre"},
+  {"exige": "(c => c.every(x => Math.abs(x.titre - c[0].titre) < 1 && Math.abs(x.haut - c[0].haut) < 1 && x.gauche < 0 && x.droite > 0 && x.droite < x.titre))([...document.querySelectorAll('.na-w')].map(e => { const r = e.getBoundingClientRect(), d = e.querySelector('.na-w__tranche').getBoundingClientRect(); return { titre: e.querySelector('header').getBoundingClientRect().left - r.left, haut: d.top - r.top, gauche: d.left - r.left, droite: d.right - r.left } }))", "quoi": "pendant le redimensionnement, dessins et titres restent au meme point dans chaque carte"},
   {"lacher": true, "pause": 500},
   {"exige": "gestes.length === 2 && gestes[1].valeur.places.find(p => p.id === 'arrivees').l === 4", "quoi": "arrivees agrandie de deux colonnes", "vaut": "gestes.at(-1).valeur.places"},
   {"exige": "(l => l.every((a, i) => l.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)))([...document.querySelectorAll('.na-w')].map(e => e.getBoundingClientRect()))", "quoi": "a l'ecran, aucun widget sur un autre"},

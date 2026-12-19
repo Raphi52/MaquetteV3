@@ -579,8 +579,8 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 - **Ajouter une alerte** : sa requête d'origine dans `tests/EcransMainBaseCheck/Jeux/alertes-rigv2.json`, la nôtre dans `LectureAlertes.Requetes`,
   ses lignes dans `Jeux/alertes.sql`. Le banc joue les deux ; `EcransMainBaseCheck.exe alertes-copie` les compare sur la copie de RIG_DEV.
 - **Rien d'orphelin** : `styles.test.ts` refuse un style sans composant, une classe sans style et une couleur que personne ne lit.
-- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), sa gravure dans `dessins.tsx` (au trait,
-  cadre de 120, le coin bas-droit coupé), son nom dans `GrilleAccueil.Widgets`.
+- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), sa gravure dans `dessins.tsx` avec
+  la boîte du motif au repos, traits compris (sa taille s'en déduit : même surface pour tous), son nom dans `GrilleAccueil.Widgets`.
 - **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
   s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
   déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.

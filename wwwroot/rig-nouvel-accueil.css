@@ -429,12 +429,13 @@
   stroke-linejoin: round;
 }
 .na-w__tranche {
-  top: 0;
-  /* Même le stylo, très fin, reste à cheval sur le coin quand la grille rétrécit. */
-  left: calc(var(--na-u) * max(-.55, var(--na-gauche) * -.35));
-  width: calc(var(--na-u) * var(--na-gauche));
-  height: auto;
-  max-height: 100%;
+  /* Le même coin pour tous : sommet commun, même part de chaque dessin hors du bord.
+     La boîte serre le motif au repos ; ce qui bouge au survol en sort librement. */
+  top: calc(var(--na-u) * .4);
+  left: calc(var(--na-u) * var(--na-dx));
+  width: calc(var(--na-u) * var(--na-dl));
+  height: calc(var(--na-u) * var(--na-dh));
+  overflow: visible;
 }
 .na-w__balancier { transform-origin: 29px 52px; transform: rotate(6deg); }
 .na-w__plume { transform: translateY(-13px); }

@@ -19,7 +19,7 @@ import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
 import { ETROIT, permis, WIDGETS } from './contenus'
-import { TRANCHES } from './dessins'
+import { LARGEUR_TRANCHE, TRANCHES } from './dessins'
 import type { Action } from './operations'
 
 // ---------------- La grille de l'agent ----------------
@@ -167,23 +167,34 @@ const POIGNEES: Poignee[] = ['n', 's', 'e', 'o', 'ne', 'no', 'so', 'se']
 const place = (p: Place) => ({ '--na-px': p.x, '--na-py': p.y, '--na-pl': p.l, '--na-ph': p.h }) as CSSProperties
 
 const MARGE = 1.05
+/** La hauteur commune des dessins, en unités de la page : celle du stylo, le plus élancé (dessins.tsx). */
+const DESSIN = 4.8
+/** Chaque dessin dépasse du bord gauche de 30 % de sa largeur ; le texte commence à ECART à droite du plus large. */
+const DEBORD = .3, ECART = .55
+/** Où commence le texte, par unité de hauteur commune. */
+const PENTE = LARGEUR_TRANCHE * (1 - DEBORD)
 
-/** Place disponible sans faire disparaître les dossiers ou l'article d'actualité.
- * La plus petite hauteur admissible servira à tous les dessins de la grille. */
+/** Ce que la carte accorde au dessin.
+ * commun : la hauteur commune qu'elle supporte, un cinquième de sa largeur et trois cinquièmes de sa hauteur ; la grille prend la plus petite.
+ * lecture : où son texte doit commencer au plus tard pour garder les dossiers ou l'article ; seule cette carte réduit alors son dessin. */
 function mesurerCadre(ou: Place, caseL: number, caseH: number) {
   const large = Math.round((ou.l * caseL - 1) * 10) / 10, haut = Math.round((ou.h * caseH - 1) * 10) / 10
   const hautUtile = haut - 3.35, minimum = WIDGETS[ou.id]!.largeurLecture?.(hautUtile) ?? ETROIT
-  // Le dessin prend au plus un cinquième de l'espace partagé avec le texte, hors marge droite.
   const disponible = large - MARGE
-  const largeurMax = Math.min(disponible / 5, disponible - (large - 2 * MARGE < minimum ? 0 : minimum))
-  return { ou, large, hautUtile, largeurMax, hauteurMax: Math.min(haut * .6, largeurMax / TRANCHES[ou.id]!.rapport) }
+  return {
+    ou, large, hautUtile,
+    commun: Math.min((disponible / 5 - ECART) / PENTE, haut * .6),
+    lecture: large - 2 * MARGE < minimum ? Infinity : disponible - minimum,
+  }
 }
 
 interface ProprietesCadre {
   ou: Place
   large: number
   hautUtile: number
+  /** Où commence le texte, et la hauteur commune de son dessin, en unités de la page. */
   gauche: number
+  dessin: number
   vue: NouvelAccueilVue
   heure: number
   /** Ce qu'on lui fait : on le deplace, on tire son bord, on vient de le lacher (il rebondit sur sa case), ou rien. */
@@ -196,13 +207,13 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ ou, large, hautUtile, gauche, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+const Cadre = memo(function Cadre({ ou, large, hautUtile, gauche, dessin, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
   const { id } = ou, w = WIDGETS[id]!, tranche = TRANCHES[id]!, etroit = large - 2 * MARGE < ETROIT
   const utile = large - MARGE - gauche, nombre = etroit ? null : w.nombre?.(vue) ?? null
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
   const nom = w.nom.length * .56 > utile - (nombre === null ? 2.4 : 4.6) - (w.exemple?.(vue) && !etroit ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
   return (
-    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-gauche': gauche } as CSSProperties}>
+    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-gauche': gauche, '--na-dx': -DEBORD * tranche.largeur * dessin, '--na-dl': tranche.largeur * dessin, '--na-dh': tranche.hauteur * dessin } as CSSProperties}>
       {tranche.dessin}
       <header>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}
@@ -355,17 +366,17 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir
   // L'ordre de lecture, du haut a gauche au bas a droite : celui de la touche Tab.
   const lecture = [...places].sort((a, b) => a.y - b.y || a.x - b.x)
   const cadres = lecture.map(({ id }) => mesurerCadre(prise?.id === id ? prise.flottante : vues.find((p) => p.id === id)!, caseL, caseH))
-  const hauteurDessin = Math.min(...cadres.map((c) => c.hauteurMax))
+  const hauteur = Math.max(0, Math.min(DESSIN, ...cadres.map((c) => c.commun))), texte = hauteur * PENTE + ECART
   return (
     <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '')} onPointerDown={appuyer}>
       {visee && <s className="na-grille__place" style={place(visee)} aria-hidden="true" />}
       <Rangement ordre={lecture.map((p) => p.id).join()} zone={zone} pose={pose}>
-      {cadres.map(({ ou, large, hautUtile, largeurMax }) => {
+      {cadres.map(({ ou, large, hautUtile, lecture }) => {
         const { id } = ou, tenu = prise?.id === id
-        // Conserver la borne exacte au seuil de lecture, même après division puis multiplication.
-        const gauche = Math.min(largeurMax, hauteurDessin * TRANCHES[id]!.rapport)
+        // Le texte s'aligne d'une carte à l'autre ; la borne de lecture reste exacte, le dessin s'en déduit.
+        const gauche = Math.min(texte, lecture), dessin = gauche < texte ? Math.max(0, (gauche - ECART) / PENTE) : hauteur
         return (
-          <Cadre key={id} ou={ou} large={large} hautUtile={hautUtile} gauche={gauche} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={large} hautUtile={hautUtile} gauche={gauche} dessin={dessin} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,

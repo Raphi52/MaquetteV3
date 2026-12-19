@@ -118,7 +118,7 @@ describe('la grille de widgets', () => {
     }
   })
 
-  it('donne la même hauteur aux onze dessins, même quand les cartes ont des formats différents', () => {
+  it('donne la même surface aux onze dessins et le même départ aux titres, quels que soient les formats', () => {
     const grille: Place[] = [
       { id: 'favoris', x: 0, y: 0, l: 3, h: 2 },
       { id: 'ordonnances', x: 3, y: 0, l: 3, h: 2 },
@@ -134,27 +134,38 @@ describe('la grille de widgets', () => {
     ]
     const { w, poses } = rendre(avec({ grille }))
     expect(poses()).toEqual(Object.keys(WIDGETS).sort())
-    const hauteurs = grille.map(({ id }) => {
-      const carte = w(id), svg = carte.querySelector('.na-w__tranche')!
-      const [, , largeur, hauteur] = svg.getAttribute('viewBox')!.split(' ').map(Number)
-      return Number(carte.style.getPropertyValue('--na-gauche')) * hauteur! / largeur!
+    const dessins = grille.map(({ id }) => {
+      const carte = w(id), lu = (v: string) => Number(carte.style.getPropertyValue(`--na-${v}`))
+      const [, , l, h] = carte.querySelector('.na-w__tranche')!.getAttribute('viewBox')!.split(' ').map(Number)
+      return { id, gauche: lu('gauche'), largeur: lu('dl'), hauteur: lu('dh'), debord: lu('dx'), proportion: l! / h! }
     })
-    expect(Math.min(...hauteurs)).toBeGreaterThan(0)
-    expect(Math.max(...hauteurs)).toBeCloseTo(Math.min(...hauteurs))
+    const [premier] = dessins, plafond = Math.max(...dessins.map((d) => d.hauteur))
+    expect(premier!.hauteur).toBeGreaterThan(0)
+    for (const d of dessins) {
+      expect(d.gauche, d.id).toBe(premier!.gauche)
+      expect(d.largeur / d.hauteur, d.id).toBeCloseTo(d.proportion, 9)
+      expect(d.debord / d.largeur, d.id).toBeCloseTo(-.3, 9)
+      expect(d.largeur * .7, d.id).toBeLessThan(d.gauche)
+      // Le stylo, plus élancé que les autres, atteint seul la hauteur commune.
+      if (d.id === 'ordonnances') expect(d.hauteur).toBe(plafond)
+      else expect(d.largeur * d.hauteur, d.id).toBeCloseTo(premier!.largeur * premier!.hauteur, 9)
+    }
   })
 
-  it('le dessin grandit avec la carte et laisse la place de lire les lignes', () => {
+  it('le dessin garde sa taille quand on agrandit la carte, et laisse la place de lire les lignes', () => {
     const { w, redessiner } = rendre()
     for (const id of Object.keys(WIDGETS)) {
-      const largeur = (l: number, h: number) => {
+      const mesurer = (l: number, h: number) => {
         redessiner(avec({ grille: seul(id, l, h) }))
-        return Number(w(id).style.getPropertyValue('--na-gauche'))
+        const lu = (v: string) => Number(w(id).style.getPropertyValue(`--na-${v}`))
+        return [lu('gauche'), lu('dh')] as const
       }
-      const bas = largeur(6, 2)
-      expect(bas, id).toBeGreaterThan(0)
-      expect(largeur(6, 4), id).toBeGreaterThan(bas)
+      const bas = mesurer(6, 2)
+      expect(bas[1], id).toBeGreaterThan(0)
+      expect(mesurer(6, 4), id).toEqual(bas)
+      expect(mesurer(12, 6), id).toEqual(bas)
       // Sur trois colonnes la carte fait 16,1 unités, dont 1,05 de marge droite.
-      expect(largeur(3, 4), id).toBeLessThanOrEqual(16.1 - 1.05 - ETROIT)
+      expect(mesurer(3, 4)[0], id).toBeLessThanOrEqual(16.1 - 1.05 - ETROIT)
     }
   })
 })
