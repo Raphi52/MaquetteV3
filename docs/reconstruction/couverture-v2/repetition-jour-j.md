@@ -1,7 +1,118 @@
-# Répétition du jour J sans la base V2 — 19/12/2026
+# Répétition du jour J sans la base V2
 
-Lot 7 du plan-72560f4a « Finir la V3 pour couper la base V2 — première passe mesurée » (fil conv-2884). Le résumé et la liste de ce
-qui casse sont dans `README.md` ; ici, le déroulé, les commandes et les chiffres lus.
+Deux répétitions, la plus récente d'abord. Le résumé et la liste de ce qui casse sont dans `README.md` ; ici, le déroulé, les commandes et
+les chiffres lus.
+
+# Passe 2 — 19/12/2026, 22:57 → 23:35 (lot 9 du plan-e9308773, fil conv-2910)
+
+La répétition de la passe 1 (plus bas), rejouée sur la copie de dev complétée par les lots de la passe 2, avec deux ajouts : **une demande
+d'édition de chaque modèle passé « couvert » produit son document**, et **un flux de chaque partenaire refait est déposé**, base V2 hors ligne.
+
+## En bref
+
+| Étape | Résultat lu |
+|---|---|
+| Transfert de la copie de dev | **fini** — copie 192,8 s (860 tables, 0 anomalie) ; transfert 198,2 s, 859 tables dont **367 par une règle provisoire**, 998 625 lignes, 0 rejet ; contrôle 14,9 s : 286 852 lignes comparées, **0 écart, 0 lien orphelin, 0 sans correspondance** |
+| Feu vert (`RigV3.Repetition feu`) | **ROUGE, code 4** — mêmes 4 rouges qu'à la passe 1 ; 3 tenus (fenêtre de nuit : 3 min 18 s) |
+| Base V2 de la copie mise hors ligne (23:09:34) | `SET OFFLINE`, état relu : `OFFLINE` |
+| Serveur de la copie, base V2 hors ligne | démarré (`donnees-dev.ps1 -Port 5157`, 44 migrations, code `4092afe`) ; l'outil dit « copie V2 injoignable : le jeu en place sert tel quel » |
+| **Éditions : une demande par modèle passé « couvert » à la passe 2** | **133 documents sur 133**, tous fabriqués par la V3 (route du « Visualiser », HTTP 200, contenu non vide) : 130 archives web des modèles HTML (62 à 685 mots, **0 balise de fusion restante**), 2 PDF (`FACT_3_IMP`, `KBISXML_1_PDF`), 1 `.docx` (`CDCA_2_IMP`) ; 18 s |
+| **Échanges : un flux par partenaire refait** | **5 partenaires sur 5 déposent** : Banque de France 1 flux → 1 fichier ; BODACC 3 flux → 2 fichiers ; INPI 1 flux → 1 fichier **en erreur** (PDF dans VidiGED) ; dépôts dématérialisés 1 comptes annuels + 1 contrôle des pièces **intégrés** ; retours La Poste 2 statuts **intégrés** (au 2e passage) |
+| Journal d'erreurs du serveur | 9 lignes : 2 démarrages (version non contrôlée, dev), 4 La Poste et 1 INPI au 1er passage (paramètres communs absents), 2 INPI au 2e (VidiGED) ; **aucune ne cite la base V2** |
+| Balayage des lectures du serveur (277 appels) | sans la base V2 : 199 × 200, 69 × 405, 6 × 400, 1 × 404, 2 × 409, **0 × 500** ; avec la base V2 remise en ligne : **0 écart de statut** |
+| Capture de l'application, base V2 hors ligne | lue : l'accueil, 36 dossiers attendent ; le dépôt de comptes annuels reçu pendant la répétition y est (« SARL LANA 9000002 … DCA dématérialisé », « Arrivées du jour : 1 ») |
+| `.\tests.ps1 ParcoursComplet` (sur le SQL du lot) | **165 lignes vertes sur 193**, code 1 ; les 27 rouges de la passe 1, plus **PROC_DCA** (cause mesurée : `Invalid column name 'PRMED_VILLE_MAJ'`, README, « Ce que la répétition a trouvé », point 4) |
+| Base V2 remise en ligne (23:34) | `SET ONLINE`, état relu : les trois bases `ONLINE` |
+
+## Où
+
+Tout s'écrit sur un SQL Server Docker créé pour ce lot : `rigv3-sql-lot9p2`, `127.0.0.1,14309` (SQL Server 2022 CU28, collation du serveur
+`French_CI_AS`, 4 Go). Le SQL partagé (`127.0.0.1,14330`) n'est que **lu** : la copie de dev `rigv3_rep_RIGDEV_20261201_195429` est la source
+du transfert (SELECT seul), et deux demandes d'édition y ont été cherchées en SELECT. Fichiers de travail hors dépôt : `%TEMP%\lot9p2\`
+(scripts, rapports, documents produits, fichiers déposés).
+
+## Le déroulé
+
+1. **Conteneur** : `docker run -d --name rigv3-sql-lot9p2 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD=… -e
+   MSSQL_COLLATION=French_CI_AS -e MSSQL_MEMORY_LIMIT_MB=4096 -p 127.0.0.1:14309:1433 mcr.microsoft.com/mssql/server:2022-latest`.
+2. **Transfert** (22:57 → 23:04), `RIGV3_SQL` = le conteneur : `dotnet run --project Outils\Repetition\RigV3.Repetition.csproj --
+   donnees-dev --source "Server=127.0.0.1,14330;Database=rigv3_rep_RIGDEV_20261201_195429;…;ApplicationIntent=ReadOnly" --max-lignes
+   100000000 --fichier %TEMP%\lot9p2\donnees-dev.json --rapport %TEMP%\lot9p2\rapports` → code 0 (chiffres en tête). Rapport :
+   `%TEMP%\lot9p2\rapports\repetition-20261219-225720.md`.
+3. **Feu vert** : `RigV3.Repetition feu --rapports %TEMP%\lot9p2\rapports` → code 4 : ROUGE 1 base sur 40 ; ROUGE copie réduite
+   (`--max-lignes` posé) ; ROUGE 367 tables provisoires ; ROUGE retard de recopie non mesuré ; tenus : fenêtre de nuit (3 min 18 s), rejets,
+   contrôle sans écart.
+4. **Les entrées du jour J**, dans la base V3 transférée (conteneur du lot ; état d'origine gardé dans sa base `lot9_travail`) :
+   - **éditions** : pour chacun des 133 modèles passés « couvert » à la passe 2, la demande d'édition que sa ligne d'`editions.md` nomme
+     (130), sinon une autre du même modèle : `3801_CODE_BARRE` 4436119 et `3801_DEPOT_PC` 2869290 (leurs références 4435248 et 4433365
+     manquent à la copie de dev), `CDCA_2_IMP` 4436009 (sa ligne n'en nomme pas). 132 avaient un document de RIG v2 : leur
+     `DMNED_NUM_DOCUMENT_EDITION` est vidé, la demande redevient « à produire » ; `FACT_3_IMP` 4449186 n'en avait pas ;
+   - **BODACC** : l'étape du jour J écrite par le lot 6 — les annonces dont le bordereau est déjà envoyé et qui sont encore « à envoyer »
+     passent à 2 : **2 277 trouvées** (le lot 6 en relevait 2 235), 2 274 closes, **3 gardées à envoyer** (bordereaux 28078 et 28013) ;
+   - **Banque de France** : aucun avis RCS à envoyer dans la copie ; l'avis 198 (dossier à SIREN définitif) est remis « à envoyer » ;
+   - **INPI** : rien à poser, la copie a 1 acte dû par la règle de RIG v2 (1956558) ; réglages Extelia **fabriqués** (ceux du banc du lot 7,
+     identifiant « GRENOBLE-REPETITION ») ;
+   - **dépôts dématérialisés** : le zip `3801_DCA_9000002.zip`, refait comme le jumeau « neuf » du banc du lot 8 (XML technique du dépôt
+     réel 1615738 de la copie, identifiant et numéro national neufs, 8 PDF fabriqués) ; le contrôle des pièces 201 remis « à traiter » et
+     sa réponse de RIG v2 posée en `3801_DEMAT_PJ_CONTROLE_201.json` ;
+   - **retours La Poste** : une base de plieuse fabriquée (`lot9_plieuse`, tables du banc du lot 5), l'enveloppe 10109587 de la lettre réelle
+     `EDT0004426897` et deux statuts (pris en charge il y a 96 h, distribué il y a 72 h).
+5. **Base V2 hors ligne** : `ALTER DATABASE [rigv3_rep_rigv3repRIGDEV20261201195429_20261219_215720] SET OFFLINE WITH ROLLBACK IMMEDIATE`
+   (conteneur du lot seulement) ; état relu : `OFFLINE`.
+6. **Serveur**, base V2 hors ligne : `donnees-dev.ps1 -Port 5157` avec `RIGV3_SQL`, `RIGV3_DONNEES_DEV` et, pour le greffe 3801,
+   `Echanges:BanqueDeFrance|Bodacc|Inpi|Demat|Lrar:Greffes`, le dossier de dépôt, les dossiers de réception et de pièces, la base de plieuse ;
+   le planificateur garde ses heures (21:00 → 06:00 pour le BODACC). Second démarrage (23:14) avec `Planificateur:PauseMinutes = 1`, pour ne
+   pas attendre 30 min le passage suivant.
+7. **Éditions** : `node %TEMP%\lot9p2\scripts\editions.mjs 5157 …` appelle `GET /ecrans-generes/3801/editions/{id}/document` (agent
+   arthur.lepley) pour les 133 demandes → **133 × 200, 133 documents non vides** (41 382 octets, `CDCA_2_IMP`, à 239 237, `G38DCANOTIFRETROLE`).
+   Chaque archive web lue (`lire-docs.mjs`) : **0** balise `{~`, `{¤`, `{#` ou `%%LOGO%%` restante. Ce passage prouve que le document est
+   produit sans la V2 ; la comparaison mot à mot avec RIG v2 reste celle des bancs des lots 1 à 4 et 10.
+8. **Échanges**, premier passage (23:10) :
+
+   | Partenaire | Flux (base commune) | Ce qui est déposé ou écrit |
+   |---|---|---|
+   | Banque de France | 1 `BDF_RCS`, état 2 (dans un fichier) | `BDF_RCS_00000000011.txt` (2 816 octets) ; l'avis passe « envoyé » (3) |
+   | BODACC | 3 : `BODACC_B` 1, `BODACC_C` 2, état 2 | `ITRCM202612190002.XML.zip` (XML de 1 796 octets), `ITDPC202612190003.XML.zip` (3 410) ; les 3 annonces passent à 2 |
+   | INPI | 1 `INPI_SUPDOUBLE_DEPOT`, état 6 | « Erreur de création du bordereau XML : L'identifant de versement n'a pas pu être déterminé » |
+   | Comptes annuels | 1 `INPI_DCA`, état 2 (intégré) | DEMAT_DCA 89221, demande DCADEMAT 7088263, 3 pièces assemblées dans le dossier des pièces ; zip rangé dans « Traités » |
+   | Contrôle des pièces | 1 `DEMAT_PJ_CONTROLE`, état 2 (intégré) | le contrôle 201 repasse « traité » avec son résultat |
+   | Retours La Poste | 2 `POSTE_STATUTS`, état 7 | « Le parametre (DELAI_VALIDATION_48_H_LRAR_PREMIUM) n'existe pas » |
+
+   Cause commune des deux refus : `commun.RIG_PARAMETRE` de la base V3 est **vide** (0 ligne) : la copie de RIG_DEV n'emporte pas COMMUN_RIG,
+   d'où la reprise REC-016 tire cette table. Posés comme les bancs des lots 5 et 7 (valeurs **fabriquées**) :
+   `DELAI_VALIDATION_48_H_LRAR_PREMIUM` = 48, `IGNORER_STATUT_LRAR_PREMIUM` (3801) = faux, `INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES` = 38 ;
+   les 2 flux La Poste remis « à intégrer ».
+9. **Second passage** (23:15) : retours La Poste **2 flux intégrés** (2 lignes LRAR_DEMAT, date de réception posée sur la lettre) ; INPI :
+   l'acte est extrait, le fichier `C0038A0001L000003D20261219H231542TDACDCPINPI.zip` est déposé (bordereau et demande d'archivage,
+   2 039 octets) **sans le PDF de l'acte** : « La base VidiGED DEPOT du greffe 3801 n'est pas au catalogue commun.VIDIGED_BASE » — flux
+   état 7, fichier état 6, et la demande d'archivage ne passe plus son schéma (« has incomplete content »).
+10. **Balayage** (`%TEMP%\lot9p2\scripts\balayage.sh`, la liste de la passe 1 : 149 écrans générés et 128 routes) : sans la base V2,
+    277 appels, aucun 500 ; rejoué base V2 remise en ligne : les 277 au même statut.
+11. **Capture** : `.\verifier-copie.ps1 -Compte arthur.lepley -Fil conv-2910 -Id run-run-0ee587d07cce-1 -Capture …` (même jeu, base V2 hors
+    ligne, serveur 5101) → code 0 ; capture lue (en tête) ; refermée par `-Fermer`.
+12. **Parcours complet** : `.\tests.ps1 ParcoursComplet -Detail`, `RIGV3_SQL` = le conteneur → 165 / 193. Ses bases n'ont jamais de base V2.
+    Rouges : 22 écrans Expresso, OUVERTURE_DOSSIER, PROC_FCLIENT, PROC_PREMIERS_PAS, PROC_TOUCHES, PROC_COMMANDES_WEB (les mêmes qu'à la
+    passe 1), et PROC_DCA : rejoué seul (`RIGV3_PARCOURS=PROC_DCA`) avec l'exception du serveur affichée par une ligne temporaire du banc,
+    retirée ensuite → `SqlException : Invalid column name 'PRMED_VILLE_MAJ'` (chaîne et correctif attendu : README).
+
+## Fin
+
+- Base V2 de la copie : `SET ONLINE` à 23:34, état relu : les trois bases `ONLINE`.
+- Serveur 5157 arrêté (`donnees-dev.ps1 -Arreter -Port 5157`) ; aucun serveur sur 5101 ni 5157.
+- Conteneur `rigv3-sql-lot9p2` arrêté (`docker stop`), ses bases gardées : `docker start rigv3-sql-lot9p2` le reprend,
+  `docker rm -f rigv3-sql-lot9p2` le supprime. Le SQL partagé et la copie de dev de l'utilisateur n'ont rien reçu.
+
+## Ce que cette répétition ne voit pas
+
+- Les **644 éditions P1 restantes** : leurs demandes restent « à produire » sans RIG v2 ; et même pour les 133 modèles, la V3 fabrique au
+  « Visualiser » mais ne range pas en GED, n'imprime pas et n'envoie pas.
+- Les **échanges non refaits** (Infogreffe, avocats RPVA, tribunal digital, site web, JAL, FNIG ; envoi des LRAR ; retours DILA ; liasses CFE)
+  et les parties « partiel » des cinq partenaires : rien ne part ni n'arrive pour eux.
+- Les **vrais réglages** : Extelia (clé par greffe), paramètres communs de COMMUN_RIG, catalogue VidiGED, entrées des centres d'impression.
+  Ils ont été fabriqués ou manquaient ; une répétition qui emporte COMMUN_RIG et VidiGED est à faire.
+- La numérotation d'un greffe en bêta (`Base/v2/pont-v3.sql`) : ce jeu n'est pas en bêta.
+
+# Passe 1 — 19/12/2026 (lot 7 du plan-72560f4a, fil conv-2884)
 
 ## En bref
 

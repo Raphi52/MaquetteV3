@@ -33,8 +33,10 @@ dossier, elle ne l'envoie pas encore (envoi CFT : reste à faire). Détail, preu
 
 | | Éléments | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Programmes des sources | 123 | 1 | 7 | 97 | 18 | 1,0 % |
-| Échanges par partenaire | 12 | 0 | 1 | 11 | 0 | 0,0 % |
+| Programmes des sources | 123 | 1 | 12 | 92 | 18 | 1,0 % |
+| Échanges par partenaire | 12 | 0 | 5 | 7 | 0 | 0,0 % |
+
+Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 CouvertureV2 -Detail`, code 0). Fin de la passe 1 : programmes 1 / 7 / 97 / 18, partenaires 0 / 1 / 11 / 0. Passés « partiel » à la passe 2 : EdiPlieuse et « LRAR électroniques » (lot 5), EdiBodacc et « BODACC » (lot 6), EdiINPISupDoubleOrig et « INPI / RNE » (lot 7), EdiFluxGenerique, EdiDematPjControle et « Dépôts dématérialisés » (lot 8).
 
 ## 1. Programmes de RIG v2
 

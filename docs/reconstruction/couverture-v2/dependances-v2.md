@@ -32,9 +32,9 @@ les écrans touchés avec la base V2 du greffe absente.
 
 | | Fichiers | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Endroits relevés | 86 | 54 | 13 | 0 | 19 | 80,6 % |
+| Endroits relevés | 87 | 54 | 14 | 0 | 19 | 79,4 % |
 
-Avant le lot 6 : 50 couvert, 11 partiel, 7 absent, 18 sans objet (73,5 %). Rangement : 52 `a`, 0 `b`, 12 `c`, 22 `—`.
+Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : un endroit de plus, `Serveur/Socle/Echanges/LrarRetours.cs` (lot 5, « partiel » : il lit la base COMMUN_RIG du centre d'impression). Fin de la passe 1 : 86 endroits, 54 couvert, 13 partiel, 0 absent, 19 sans objet (80,6 %). Avant le lot 6 : 50 couvert, 11 partiel, 7 absent, 18 sans objet (73,5 %). Rangement : 52 `a`, 0 `b`, 13 `c`, 22 `—`.
 
 ## Fichiers
 

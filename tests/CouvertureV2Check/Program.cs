@@ -20,7 +20,8 @@ using RigV3.Serveur.Recopie;
 //   3. un statut n'est pas couvert / partiel / absent / sans objet, ou un element est en double dans une table ;
 //   4. reprise.md dit « couvert » une table sans regle declaree, ou ne dit pas « couvert » une table qui en a une ;
 //   5. un fichier de famille ou les sources V2 manquent (RIGV2_SOURCES pour un autre dossier que D:\RigApplication\Source).
-// Il imprime enfin la MESURE de chaque famille (elements, statuts, % couvert hors « sans objet ») : c'est la re-mesure du lot 7.
+// Il imprime enfin la MESURE de chaque famille (elements, statuts, % couvert hors « sans objet ») : c'est la re-mesure du lot 7 ;
+// puis le RESTE PAR PRIORITE (partiel + absent, par la colonne « Priorité ») : celui du README depuis la passe 2.
 // Il ne lit aucune base : RIG_DEV n'est lu que par le releve date en tete des fichiers.
 //
 // Contre-epreuve (19/12/2026) : une ligne retiree de ecrans.md -> ECHEC « ecrans.md : 1 code(s) PROC_ des sources absent(s) »,
@@ -112,6 +113,18 @@ foreach (var (nom, tables) in inventaire)
         var utiles = t.Lignes.Count - N("sans objet");
         var pc = utiles == 0 ? 0 : 100.0 * N("couvert") / utiles;
         Console.WriteLine($"  {nom,-18} {t.Titre,-62} {t.Lignes.Count,5} ; {N("couvert")} / {N("partiel")} / {N("absent")} / {N("sans objet")} ; {pc:0.0} %");
+    }
+
+// --- Le reste par priorite (lot 9 de la passe 2) : partiel + absent, rangé par la colonne « Priorité » de chaque ligne
+// (« 6 (P1) » -> P1 ; une ligne sans « (Pn) » est comptée « sans »). C'est la liste « Ce qui reste pour 100 % » du README.
+Console.WriteLine();
+Console.WriteLine("RESTE PAR PRIORITÉ (partiel + absent ; P1 / P2 / P3 / P4 / sans priorité) :");
+foreach (var (nom, tables) in inventaire)
+    foreach (var t in tables.Where(t => t.Lignes.Count > 0))
+    {
+        var reste = t.Lignes.Where(l => l.Statut is "partiel" or "absent").ToList();
+        int P(string p) => reste.Count(l => l.Priorite == p);
+        Console.WriteLine($"  {nom,-18} {t.Titre,-62} {reste.Count,5} ; {P("P1")} / {P("P2")} / {P("P3")} / {P("P4")} / {P("sans")}");
     }
 return Fin();
 
@@ -221,11 +234,16 @@ static List<Table> Lire(string chemin)
         var entete = Cellules(lignes[i]);
         var iStatut = Array.FindIndex(entete, c => c.StartsWith("Statut", StringComparison.Ordinal));
         if (iStatut < 0) continue;
+        var iPriorite = Array.FindIndex(entete, c => c.StartsWith("Priorité", StringComparison.Ordinal));
         var table = new Table(titre, []);
         for (i += 2; i < lignes.Length && lignes[i].StartsWith("| ", StringComparison.Ordinal); i++)
         {
             var c = Cellules(lignes[i]);
-            table.Lignes.Add(new Ligne(c[0], iStatut < c.Length ? c[iStatut] : "", lignes[i]));
+            // La priorite est la premiere cellule « (Pn) » a partir de sa colonne : un « \| » dans un texte plus a gauche
+            // decale les cellules vers la droite, jamais vers la gauche.
+            var priorite = iPriorite < 0 ? "sans"
+                : c.Skip(iPriorite).Select(x => Regex.Match(x, @"\((P[1-4])\)")).FirstOrDefault(m => m.Success)?.Groups[1].Value ?? "sans";
+            table.Lignes.Add(new Ligne(c[0], iStatut < c.Length ? c[iStatut] : "", lignes[i], priorite));
         }
         i--;
         tables.Add(table);
@@ -235,5 +253,5 @@ static List<Table> Lire(string chemin)
 
 static string[] Cellules(string ligne) => ligne.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
 
-internal sealed record Ligne(string Cle, string Statut, string Texte);
+internal sealed record Ligne(string Cle, string Statut, string Texte, string Priorite);
 internal sealed record Table(string Titre, List<Ligne> Lignes);
