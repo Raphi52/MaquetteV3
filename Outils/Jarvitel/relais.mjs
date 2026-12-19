@@ -49,7 +49,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -687,6 +687,16 @@ async function principal() {
   process.exitCode = await relayer(config, { journal, arret: arret.signal })
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+/**
+ * Lance par node (et non importe par son banc) ? Node charge le script principal par son chemin REEL (lien et jonction
+ * resolus) ; process.argv[1], lui, garde le chemin tape : on le resout de la meme facon avant de comparer, comme rig.mjs.
+ * Sans cela, un relais atteint par une jonction ne ferait rien et sortirait en code 0 (relais.test.mjs le joue).
+ */
+function lanceParNode () {
+  if (!process.argv[1]) return false
+  try { return pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url } catch { return false }
+}
+
+if (lanceParNode()) {
   await principal()
 }

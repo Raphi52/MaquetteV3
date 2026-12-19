@@ -214,9 +214,9 @@ foreach (var (nom, texte) in feuilles)
            && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("EcranParametres.Code);"),
         "le bloc de la fenetre porte la roue « Parametres », qui ouvre l'ecran par le code du C#");
     // Les boutons de la fenetre au bout de la ligne de Jarvitel, la premiere de la fenetre (demande du 14/12/2026, conv-2544),
-    // dans cet ordre : champ, « Conversations » (conv-2674) et « Carnet » (conv-2487), tous deux sur un poste d'Amitel seulement, roue,
-    // Reduire, Agrandir, Fermer.
-    Exiger(Regex.IsMatch(jarvitelTsx, @"</div>\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__conversations""[\s\S]*?Conversations</span>\s*</button>\s*\)\}\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__carnet""[\s\S]*?Carnet\s*</button>\s*\)\}\s*<BoutonsFenetre ecranParametres=\{ecranParametres\} geste=\{geste\} plan=\{plan\} />\s*</div>\s*\)\s*\}\s*$")
+    // dans cet ordre : champ, « Conversations » (conv-2674) des que Jarvitel peut repondre, greffier compris (plan-9741df71,
+    // docs/jarvitel-mains.md), « Carnet » (conv-2487) sur un poste d'Amitel seulement, roue, Reduire, Agrandir, Fermer.
+    Exiger(Regex.IsMatch(jarvitelTsx, @"</div>\s*\{disponible && \(\s*<button type=""button"" className=""rig-jarvitel__conversations""[\s\S]*?Conversations</span>\s*</button>\s*\)\}\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__carnet""[\s\S]*?Carnet\s*</button>\s*\)\}\s*<BoutonsFenetre ecranParametres=\{ecranParametres\} geste=\{geste\} plan=\{plan\} />\s*</div>\s*\)\s*\}\s*$")
            && !barreTsx.Contains("className=\"rig-fenetre\"") && !barreTsx.Contains("<BoutonsFenetre"),
         "la ligne de Jarvitel : champ, « Conversations », « Carnet », puis la roue et les boutons de la fenetre ; la barre des onglets ne les porte plus");
     // Depuis la maison (conv-2013, 19/11/2026) : elle ouvre la barre, avant les onglets.
