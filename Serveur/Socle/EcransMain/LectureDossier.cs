@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -75,8 +76,7 @@ public static class LectureDossier
     /// d'y chercher le sien (plan-000b8029, lot 10).</summary>
     public static async Task<DossierLu?> LireAsync(SqlConnection baseGreffe, string greffe, string numero, CancellationToken ct)
     {
-        var parNumero = new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) };
-        if ((await Rangee.ToutesAsync(baseGreffe, Requete, ct, parNumero)).FirstOrDefault() is not { } r) return null;
+        if (await DossierAsync(baseGreffe, numero, ct) is not { } r) return null;
         var t = await LectureExtraitKbis.LireAsync(baseGreffe, greffe, r, ct);
         string Premier(string a, string b) => r.T(a) is { Length: > 0 } v ? v : r.T(b);
         var nom = t.Morale ? r.T("INSPM_DENOMINATION_USAGE") : $"{Premier("NomUsage", "Patronyme")} {Premier("INSPP_PRENOM_USAGE", "Prenoms")}".Trim();
@@ -89,6 +89,17 @@ public static class LectureDossier
                 r.D("DateImmatriculation"), r.D("DateCessation"), r.D("DateRadiation"), r.D("DateMaj")),
             new RegistreLu(new GreffeLu(t.Greffe.T("NomGreffe"), t.Greffe.T("VilleGreffe"), Ligne(t.Greffe.T)), registre, type.EndsWith('2')),
             FeuilleNationaleKbis.Rubriques(ComposeurExtraitKbis.Composer(t), DateTime.Today));
+    }
+
+    /// <summary>La composition de l'extrait Kbis du dossier <paramref name="numero"/> (ComposeurExtraitKbis), lue comme <see cref="LireAsync"/> : le
+    /// Kbis imprimé la met en page (Serveur/Socle/Editions/Kbis.cs). Null si aucun dossier ne porte ce numéro.</summary>
+    internal static async Task<XElement?> CompositionAsync(SqlConnection baseGreffe, string greffe, string numero, CancellationToken ct)
+        => await DossierAsync(baseGreffe, numero, ct) is { } r ? ComposeurExtraitKbis.Composer(await LectureExtraitKbis.LireAsync(baseGreffe, greffe, r, ct)) : null;
+
+    private static async Task<Rangee?> DossierAsync(SqlConnection baseGreffe, string numero, CancellationToken ct)
+    {
+        var parNumero = new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) };
+        return (await Rangee.ToutesAsync(baseGreffe, Requete, ct, parNumero)).FirstOrDefault();
     }
 
     /// <summary>Ces adresses, sur une ligne, et leur pays. « Informations du dossier » lit les siennes ici : une adresse s'écrit de la même façon

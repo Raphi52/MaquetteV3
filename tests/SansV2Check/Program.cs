@@ -71,6 +71,24 @@ var appelants = AppelantsOuvrirBaseV2(racine);
 Exiger(appelants.Count == 0,
     $"OuvrirBaseV2Async n'a plus d'appelant dans le serveur hors recopie (seule la reprise au passage, Outils/Passage, ouvre la base V2) ({string.Join(", ", appelants)})");
 
+// LE KBIS SANS LA RECOMPOSITION DE RIG v2 (lot 3 du plan-e9308773, 19/12/2026). RIG v2 imprime le dernier Kbis XML gardé (KBIS_XML), recomposé
+// par son programme KBisXML2PDF quand un geste pose « Regeneration KBIS » (MessagesBatchV2) ; la V3 compose le Kbis depuis sa base à chaque
+// impression (Serveur/Socle/Editions/Kbis.cs ; tests/EditionsCheck/Kbis.cs le compare mot à mot à ceux de RIG v2). Aucune ligne de code du
+// Kbis ni de sa composition ne lit la base V2, la file des messages batch ou le Kbis XML de RIG v2, et « Visualiser » d'une édition KBISXML_1_PDF
+// passe par lui.
+string[] cheminKbis =
+[
+    "Serveur/Socle/Editions/Kbis.cs", "Serveur/Socle/EcransMain/LectureDossier.cs", "Serveur/Socle/EcransMain/LectureExtraitKbis.cs",
+    "Serveur/Socle/EcransMain/ComposeurExtraitKbis.cs", "Serveur/Socle/EcransMain/FeuilleNationaleKbis.cs",
+];
+var dependancesKbis = new Regex(@"\bBaseV2\b|OuvrirBaseV2Async|MessagesBatchV2|FileMessageBatch|AMIMESSAGE|KBisXML2PDF|\bKBIS_XML\b", RegexOptions.CultureInvariant);
+var lignesKbis = LignesDeCode(racine).Where(l => cheminKbis.Contains(l.Rel)).ToList();
+var fautesKbis = lignesKbis.Where(l => dependancesKbis.IsMatch(l.Texte)).Select(l => $"{l.Rel}:{l.Numero}").ToList();
+Exiger(cheminKbis.All(c => lignesKbis.Any(l => l.Rel == c)) && fautesKbis.Count == 0
+       && LignesDeCode(racine).Any(l => l.Rel == "Serveur/Socle/Editions/MaquettesV3.cs" && l.Texte.Contains("Kbis.DocumentAsync", StringComparison.Ordinal)),
+    "le Kbis se compose depuis la base V3, sans la recomposition de RIG v2 : ni Kbis.cs ni sa composition ne lisent la base V2, la file des messages " +
+    $"batch (MessagesBatchV2, KBisXML2PDF) ou le Kbis XML de RIG v2 (KBIS_XML) ; « Visualiser » passe par Kbis.DocumentAsync ({string.Join(", ", fautesKbis)})");
+
 // ============================================================ 1. LES BASES : LA BASE V2 DU GREFFE EST ABSENTE
 
 await using var commune = await BaseJetable.CreerAsync("SansV2Commune");

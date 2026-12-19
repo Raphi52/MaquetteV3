@@ -48,7 +48,9 @@ public static class MaquettesV3
            // Lot 4 du meme plan : le bordereau de numerisation CDCA_2_IMP (BordereauNumerisation, maquette .docx fusionnee par FusionDocx).
            ?? await BordereauNumerisation.DocumentAsync(baseGreffe, idEdition, ct)
            // Et les listes Word FUSION_ASPOSE : maquette .docx et flux XML de l'edition (FusionAspose).
-           ?? await FusionAspose.DocumentAsync(baseGreffe, idEdition, ct);
+           ?? await FusionAspose.DocumentAsync(baseGreffe, idEdition, ct)
+           // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
+           ?? await Kbis.DocumentAsync(baseGreffe, idEdition, ct);
 
     /// <summary>Parmi <paramref name="ids"/>, les editions non produites dont la V3 fabrique le document : « Visualiser » s'y offre
     /// (EditionsV2.VisualisablesAsync).</summary>
@@ -56,7 +58,8 @@ public static class MaquettesV3
         => [.. await MoteurModelesHtml.FabricablesAsync(baseGreffe, ids, ct),
             .. await Facture.FabricablesAsync(baseGreffe, ids, ct),
             .. await BordereauNumerisation.FabricablesAsync(baseGreffe, ids, ct),
-            .. await FusionAspose.FabricablesAsync(baseGreffe, ids, ct)];
+            .. await FusionAspose.FabricablesAsync(baseGreffe, ids, ct),
+            .. await Kbis.FabricablesAsync(baseGreffe, ids, ct)];
 
     private static string Fichier(string titre)
     {

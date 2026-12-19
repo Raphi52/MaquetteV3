@@ -709,6 +709,31 @@ public static class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"bordereaux de numerisation de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>
+    /// LES DOSSIERS DES KBIS DE REFERENCE du banc tests\EditionsCheck (Kbis.cs ; lot 3 du plan-e9308773, 19/12/2026) : la V3 y compose l'extrait Kbis
+    /// depuis sa base, compare a celui que RIG v2 a imprime (edition KBISXML_1_PDF en GED, ou KBIS_XML.KBIS_PDF). Mesure sur la copie du 01/12
+    /// (lecture seule) : AATLANTIDE (1994B01022) n'y avait que son inscrit et ses etablissements, les cinq autres rien. Le dossier en entier pour
+    /// ce que l'extrait lit (<see cref="DossierEntier"/>, sans ses editions, notes et beneficiaires), et les noms de domaine de l'inscrit.
+    /// </summary>
+    private const string DossiersKbis = """
+        SELECT s.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS s
+        WHERE s.DSSRC_NUM_GESTION IN ('1994B01022', '2015D00863', '2022A01620', '2020B00686', '2024B00566', '2011B00953')
+        """;
+
+    private static CasCopie[] KbisDeReference()
+    {
+        string[] horsExtrait = ["DEMANDE_EDITION", "NOTE_DOSSIER_RCS", "NOTE_ACTION_RCS", "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL", "TNS",
+                                "TNS_BENEFICIAIRE", "CONTRAT_APPUI", "INSAISISSABILITE"];
+        return [new("kbis de reference : DOSSIER_RCS", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({DossiersKbis})", 6),
+            .. DossierEntier().Where(c => !horsExtrait.Contains(c.Table)).Select(c => c with
+            {
+                Nom = c.Nom.Replace("dossier des taches", "kbis de reference", StringComparison.Ordinal),
+                Filtre = c.Filtre.Replace(GrappeCopie.Marque, DossiersKbis, StringComparison.Ordinal),
+            }),
+            new("kbis de reference : NOMDOMAINE_PM", "NOMDOMAINE_PM",
+                $"NODOMPM_ID_INSPM IN (SELECT p.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS IN ({DossiersKbis}))", 50)];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -890,6 +915,7 @@ public static class PreparationDonneesDev
             .. ModelesHtmlProcessusDeReference(),
             .. FacturesDeReference(),
             .. BordereauxDeReference(),
+            .. KbisDeReference(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],
