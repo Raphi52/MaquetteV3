@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { styleDepuisTexte, Visionneuse } from './Visionneuse'
 import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
 import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
+import { auRepos, lireDepot, lireRegles } from '../test/feuille'
 import { morceaux } from '../test/morceaux'
 import { actionsRcs, apercu, dossier, etapes, historique, ligneArbre, tache } from '../test/plan'
 import type { DossierVue, GestePlan, RecapVue } from './types'
@@ -647,27 +646,10 @@ describe('Visionneuse : le document et le mode tache', () => {
 // rig-accueil.css plus precise qu'une classe seule qui poserait un fond ou une ombre passerait devant elle, et ce panneau ne
 // suivrait plus le reglage. Les regles sont lues dans la feuille et jouees sur le vrai DOM.
 describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', () => {
-  const lire = (fichier: string) => readFileSync(join(import.meta.dirname, '../../..', fichier), 'utf8').replace(/\r\n/g, '\n')
-  const feuille = lire('wwwroot/rig-accueil.css')
-  /** Une liste de selecteurs, coupee a ses virgules hors parentheses (:is, :not). */
-  const decouper = (liste: string) => {
-    const morceaux: string[] = []
-    let profondeur = 0, debut = 0
-    for (let i = 0; i < liste.length; i++) {
-      if (liste[i] === '(') profondeur++
-      else if (liste[i] === ')') profondeur--
-      else if (liste[i] === ',' && profondeur === 0) { morceaux.push(liste.slice(debut, i)); debut = i + 1 }
-    }
-    return [...morceaux, liste.slice(debut)].map((m) => m.trim()).filter(Boolean)
-  }
   // Toutes les regles, un selecteur a la fois ; celles des @media aussi (le test en est plus strict).
-  const regles = [...feuille.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .flatMap(([, liste, declarations]) => decouper(liste!).map((selecteur) => ({ selecteur, declarations: declarations! })))
+  const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
   /** Les regles qui s'appliquent AU REPOS (ni survol ni focus) a l'element lui-meme (pas a ses pseudo-elements). */
-  const appliquees = (e: Element, liste = regles) => liste.filter(({ selecteur }) => {
-    if (/:hover|:focus|:active|::/.test(selecteur)) return false
-    try { return e.matches(selecteur) } catch { return false }
-  })
+  const appliquees = (e: Element, liste = regles) => auRepos(e, liste)
   const PEINT = /(?:^|[;\s])(background(?:-color|-image)?|box-shadow|backdrop-filter):/
   /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant .rig-panneau. */
   const devant = (p: Element, liste = regles) =>
@@ -734,7 +716,7 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
     const compteur = regles.find((r) => r.selecteur === '.rig-sceau-compteur')!.declarations
     expect(compteur).toContain('color: color-mix(in srgb, var(--rig-or) 45%, var(--rig-texte))')
     expect(compteur).toContain('color-mix(in srgb, var(--rig-or) 22%, transparent)')
-    const charte = lire('wwwroot/rig-charte.css')
+    const charte = lireDepot('wwwroot/rig-charte.css')
     const jeton = (theme: string, nom: string) =>
       [...charte.matchAll(new RegExp(`\\[data-rig-theme="${theme}"\\] \\{([^}]*)\\}`, 'g'))]
         .map((m) => new RegExp(`--rig-${nom}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(m[1]!)?.[1]).find(Boolean)!
