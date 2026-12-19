@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using RigV3.Serveur.Socle.AnalyseDepots;
 
 namespace AnalyseDcaFiabiliteCheck;
@@ -41,6 +42,16 @@ internal static class Programme
 {
     private static readonly List<string> Echecs = [];
     private static int _ok;
+
+    /// <summary>Un « sans objet » compte dans un compte de jugements du rapport : « dont N sans objet » (relecture finale, objection 4 :
+    /// « 26 dont 31 sans objet »). <paramref name="faute"/> : l'extrait fautif, ou « aucun ».</summary>
+    internal static bool SansObjetDansUnCompte(string md, out string faute)
+    {
+        var m = Regex.Match(md, @"dont\s+[\d\s\u00a0\u202f]*\d\s+(?:«\s*)?sans objet");
+        var debut = Math.Max(0, m.Index - 80);
+        faute = m.Success ? md.Substring(debut, Math.Min(160, md.Length - debut)).ReplaceLineEndings(" ") : "aucun";
+        return m.Success;
+    }
 
     private static void Exiger(bool ok, string quoi)
     {
@@ -176,6 +187,11 @@ internal static class Programme
         var texte = Rapport.Ecrire(r.Contexte, e, table, regressions, marge, score.RigDev is not null, avant, expliques, a.AvantNote, references);
         await File.WriteAllTextAsync(rapport, texte, new UTF8Encoding(false));
         Console.WriteLine($"Rapport écrit : {rapport}");
+        if (SansObjetDansUnCompte(texte, out var faute))
+        {
+            Console.WriteLine($"RAPPORT FAUX : un « sans objet » compte dans un compte de jugements ({faute}).");
+            return 1;
+        }
         Resume(e);
         BloquesATort(e, table);
         // La garde « zéro défaut laissé passer » (lot 18) : sans marge, et un niveau qui laisse passer un défaut ne s'accepte pas.
@@ -230,7 +246,7 @@ internal static class Programme
         foreach (var (nom, m) in new[] { ("RIG v2, dépôts communs", e.V2Communs), ("V3, dépôts communs", e.V3Communs), ("V3, tous", e.V3Tous) })
         {
             var t = m.Total;
-            Console.WriteLine($"  {nom} : {m.Depots} dépôts, {t.Juges} jugements, accord {Garde.Pourcent(t.TauxAccord)}, laissés passer à tort {t.PassesATort}, bloqués à tort {t.BloquesATort}, je ne sais pas {t.NeSaitPas}, non jugés {t.NonJuges}");
+            Console.WriteLine($"  {nom} : {m.Depots} dépôts, {t.Juges} jugements, accord {Garde.Pourcent(t.TauxAccord)}, laissés passer à tort {t.PassesRetenus}, bloqués à tort {t.BloquesATort}, je ne sais pas {t.NeSaitPas}, non jugés {t.NonJuges}");
         }
     }
 
@@ -291,11 +307,12 @@ internal static class Programme
                                         "### Pourquoi le moteur V3 rend", $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`",
                                         "## Avant / après", "| **Tous les contrôles** (chacune les siens) |", "## Les blocages à tort du moteur V3, un par un", "| essai du banc | jeu figé |" })
             Exiger(md.Contains(morceau, StringComparison.Ordinal), $"le rapport contient « {morceau} »");
+        Exiger(!SansObjetDansUnCompte(md, out var fauteJeu), $"rapport du jeu : aucun « dont N sans objet » dans un compte de jugements ({fauteJeu})");
         Exiger(md.Contains("| `verification_siren` | " + depots[0].Decision.IdFlux + " | `dca-0.0.0` | conforme ×1", StringComparison.Ordinal),
                "un blocage expliqué est mis en face du verdict d'aujourd'hui (mesuré : conforme)");
         if (e.V3Tous.Total.BloquesATort > 0)
             Exiger(md.Contains("| non examiné |", StringComparison.Ordinal), "un blocage à tort d'aujourd'hui que rien n'explique est nommé « non examiné »");
-        if (e.V3Tous.Total.PassesATort > 0)
+        if (e.V3Tous.Total.PassesRetenus > 0)
             Exiger(md.Contains("### Et les laissés passer à tort", StringComparison.Ordinal), "les laissés passer à tort d'aujourd'hui ont leur tableau");
         var tete = md[md.IndexOf("## En tout — sur les mêmes jugements", StringComparison.Ordinal)..].Split('\n')
                      .Where(l => l.StartsWith("| IA de RIG v2 |", StringComparison.Ordinal) || l.StartsWith("| Moteur V3 |", StringComparison.Ordinal)).Take(2)
@@ -313,7 +330,7 @@ internal static class Programme
         Console.WriteLine();
         Console.WriteLine("Moteur V3 sur le jeu figé, par contrôle jugé :");
         foreach (var (id, c) in e.V3Tous.ParControle.Where(kv => kv.Value.Juges > 0))
-            Console.WriteLine($"  {id,-42} accord {c.AccordsRetenus}/{c.Retenus} ({Garde.Pourcent(c.TauxAccord)}){Garde.HorsTaux(c)}, P {c.PassesATort}, B {c.BloquesATort}, ? {c.NeSaitPas}, NJ {c.NonJuges}");
+            Console.WriteLine($"  {id,-42} accord {c.AccordsRetenus}/{c.Juges} ({Garde.Pourcent(c.TauxAccord)}){Garde.HorsTaux(c)}, P {c.PassesRetenus}, B {c.BloquesATort}, ? {c.NeSaitPas}, NJ {c.NonJuges}");
         Resume(e);
 
         if (a.EcrireReference && laisses.Count > 0)
@@ -496,8 +513,8 @@ internal static class Programme
             A(f, EtatAnalyse.Finie, null, R(Identite, Verdict.SansObjet, "aucune déclaration de confidentialité"), R(ReglesDca.Frais, Verdict.Conforme, "aucune relance")))).ToList();
         var es = Evaluation.Evaluer(sansObjet, table);
         var cs = es.V3Tous.ParControle[Identite];
-        Exiger(cs.Juges == 3 && cs.Accords == 3 && cs.SansObjet == 3 && cs.TauxAccord is null && cs.RaisonSansTaux == "3 sans objet, rien lu",
-               $"3 « sans objet » d'accord avec le dépôt validé : aucun taux, la raison est dite ({cs})");
+        Exiger(cs.Juges == 0 && cs.Accords == 3 && cs.SansObjet == 3 && cs.TauxAccord is null && cs.RaisonSansTaux == "3 sans objet, rien lu",
+               $"3 « sans objet » d'accord avec le dépôt validé : aucun jugement, aucun taux, la raison est dite ({cs})");
         Exiger(es.V3Tous.ParControle[ReglesDca.Frais].TauxAccord == 1.0, "jumeau : un contrôle qui rend « conforme » garde son taux (100 %)");
         var mds = Rapport.Ecrire(x, es, table, [], 0.05, false);
         var ligneIdentite = mds.Split('\n').Where(l => l.Contains($"`{Identite}`", StringComparison.Ordinal) && l.StartsWith("|", StringComparison.Ordinal)).ToList();
@@ -515,12 +532,27 @@ internal static class Programme
                                         : R(Identite, Verdict.SansObjet, "aucune déclaration de confidentialité"), R(ReglesDca.Frais, Verdict.Conforme, "aucune relance")))).ToList();
         var em = Evaluation.Evaluer(mixte, table);
         var cm = em.V3Tous.ParControle[Identite];
-        Exiger(cm.SansObjet == 5 && cm.Retenus == 3 && cm.AccordsRetenus == 2 && cm.TauxAccord is { } t23 && Math.Abs(t23 - 2.0 / 3) < 1e-9,
+        Exiger(cm.SansObjet == 5 && cm.Juges == 3 && cm.AccordsRetenus == 2 && cm.TauxAccord is { } t23 && Math.Abs(t23 - 2.0 / 3) < 1e-9,
                $"2 conformes + 1 je ne sais pas + 5 sans objet : taux 2/3 (66,7 %), pas 7/8 ({cm}, {Garde.Pourcent(cm.TauxAccord)})");
         var mdm = Rapport.Ecrire(x, em, table, [], 0.05, false);
         var lignesMixte = mdm.Split('\n').Where(l => l.Contains($"`{Identite}`", StringComparison.Ordinal) && l.StartsWith("|", StringComparison.Ordinal)).ToList();
-        Exiger(lignesMixte.Count > 0 && lignesMixte.All(l => !l.Contains("7/8", StringComparison.Ordinal) && !l.Contains("87,5", StringComparison.Ordinal)) && lignesMixte.Any(l => l.Contains("2/3", StringComparison.Ordinal) && l.Contains("dont 5 sans objet, hors taux", StringComparison.Ordinal)),
-               $"rapport : le taux mixte est 2/3, avec « dont 5 sans objet, hors taux » à côté ({lignesMixte.Count} lignes)");
+        Exiger(lignesMixte.Count > 0 && lignesMixte.All(l => !l.Contains("7/8", StringComparison.Ordinal) && !l.Contains("87,5", StringComparison.Ordinal)) && lignesMixte.Any(l => l.Contains("2/3", StringComparison.Ordinal) && l.Contains("(et 5 sans objet, hors jugements)", StringComparison.Ordinal)),
+               $"rapport : le taux mixte est 2/3, avec « et 5 sans objet, hors jugements » à côté ({lignesMixte.Count} lignes)");
+        // Relecture finale, objection 4 : aucun compte de jugements ne porte de « sans objet » -- jamais « dont N sans objet », et chaque
+        // tableau compte 3 jugements (2 conformes, 1 je ne sais pas), jamais 8.
+        Exiger(!SansObjetDansUnCompte(mdm, out var faute), $"rapport : aucun « dont N sans objet » ({faute})");
+        // « Défauts trouvés » : « ne bloque pas à tort » sur les 11 jugements (8 frais conformes, 2 conformes et 1 je ne sais pas), sans les 5
+        // « sans objet » (la mesure dca-1.9.0 en comptait 1 314 : 5 258/5 262 au lieu de 3 960 jugements).
+        var ligneDefauts = mdm.Split('\n').FirstOrDefault(l => l.StartsWith("| Moteur V3 — tous ses dépôts | 8 |", StringComparison.Ordinal) && l.Contains("| 100 % (", StringComparison.Ordinal)) ?? "";
+        Exiger(ligneDefauts.TrimEnd().EndsWith("| 100 % (11/11) |", StringComparison.Ordinal), $"défauts trouvés : « ne bloque pas à tort » sur 11 jugements, sans les 5 sans objet (« {ligneDefauts} »)");
+        // Jumeau : la ligne de RIG v2 garde ses jugements la ou le moteur V3 rend « sans objet » (RIG v2 n'en rend pas) -- 8 conformes de
+        // RIG v2 sur le controle de l'identite, quel que soit le verdict du moteur V3.
+        var v2Identite = new AnalyseV2(new Dictionary<string, Rendu> { [Identite] = Rendu.Passe }, new Dictionary<string, string> { [Identite] = "Identité" }, null);
+        var mdv2 = Rapport.Ecrire(x, Evaluation.Evaluer([.. mixte.Select(d => d with { V2 = v2Identite })], table), table, [], 0.05, false);
+        var ligneV2 = mdv2.Split('\n').FirstOrDefault(l => l.StartsWith("| IA de RIG v2 — ses dépôts | 8 |", StringComparison.Ordinal)) ?? "";
+        Exiger(ligneV2.TrimEnd().EndsWith("| 100 % (8/8) |", StringComparison.Ordinal), $"défauts trouvés : la ligne de RIG v2 garde ses 8 jugements, « sans objet » du moteur V3 compris (« {ligneV2} »)");
+        Exiger(lignesMixte.Where(l => l.Contains("`verification_identite_signataire` | `dca-", StringComparison.Ordinal)).All(l => l.Contains("| 3 (et 5 sans objet, hors jugements) |", StringComparison.Ordinal)),
+               $"rapport, contrôles ajoutés : « 3 (et 5 sans objet, hors jugements) » jugements V3 ({string.Join(" / ", lignesMixte)})");
         var baisse = Garde.Regressions(es.V3Tous, ScoreSection.De(new Mesure("V3") { }, "t", null, null, null), 0.05);
         Exiger(baisse.Count == 0, "garde : une référence vide ne refuse rien");
         var refTaux = new Mesure("V3"); refTaux.ParControle[Identite] = new Compte(3, 0, 3, 0, 0, 0);
@@ -653,6 +685,13 @@ internal static class Programme
         Exiger(avis["taille_entreprise"].Verite == Verite.NonConforme, "pas d'accord avec « Conforme » = non conforme");
         Exiger(avis["presence_annexes"].Verite == Verite.NonConforme, "d'accord avec « Non conforme » = non conforme");
         Exiger(!avis.ContainsKey("bilan_lisible"), "un avis sur « Je ne sais pas » ne tranche rien");
+        // Relecture finale, objection 3 : un avis sur « Je ne sais pas » ne tranche rien, mais n'ECARTE PAS le motif connu du controle.
+        var avisSurDoute = Reference.Verites(new DecisionGreffier(5, "N", [cr], [new AvisGreffier("presence_compte_de_resultat", true, Verdict.JeNeSaisPas)]), table, controles);
+        Exiger(avisSurDoute.TryGetValue("presence_compte_de_resultat", out var vd) && vd.Verite == Verite.NonConforme && vd.Origine.StartsWith("motif", StringComparison.Ordinal),
+               $"un avis sur « Je ne sais pas » n'écarte pas le motif : le contrôle visé reste non conforme, par le motif ({(avisSurDoute.TryGetValue("presence_compte_de_resultat", out var vx) ? $"{vx.Verite}, {vx.Origine}" : "non tranché")})");
+        var doutesValide = Reference.Verites(new DecisionGreffier(6, "V", [], [new AvisGreffier("bilan_lisible", false, Verdict.JeNeSaisPas)]), table, controles);
+        Exiger(!doutesValide.ContainsKey("bilan_lisible") && doutesValide["presence_bilan_actif"] == (Verite.Conforme, "dépôt validé"),
+               "jumeau : sans motif, l'avis sur « Je ne sais pas » d'un dépôt validé ne tranche rien ; les autres contrôles restent conformes");
 
         var c = Compte.Vide.Plus(Verite.Conforme, Rendu.Passe).Plus(Verite.NonConforme, Rendu.Bloque).Plus(Verite.NonConforme, Rendu.Passe)
                       .Plus(Verite.Conforme, Rendu.Bloque).Plus(Verite.Conforme, Rendu.NeSaitPas).Plus(Verite.NonConforme, Rendu.NonJuge);
@@ -671,7 +710,7 @@ internal static class Programme
         // L'exemple de la relecture : taille_entreprise a « 100 % sur 2 jugements » quand ses tentatives sans conclusion etaient non jugees.
         var taille = Compte.Vide.Plus(Verite.Conforme, Rendu.Passe).Plus(Verite.Conforme, Rendu.Passe).Plus(Verite.Conforme, AnalyseV3.Rendre(tentee))
                                 .Plus(Verite.Conforme, AnalyseV3.Rendre(tentee));
-        Exiger(taille is { Retenus: 4, NeSaitPas: 2, NonJuges: 0 } && Math.Abs(taille.TauxAccord!.Value - 0.5) < 1e-9,
+        Exiger(taille is { Juges: 4, NeSaitPas: 2, NonJuges: 0 } && Math.Abs(taille.TauxAccord!.Value - 0.5) < 1e-9,
                $"taille : 2 conformes et 2 tentatives sans conclusion = 50 % sur 4 jugements, plus 100 % sur 2 ({Garde.Fraction(taille)})");
         Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, "pièces introuvables (\\\\x\\0000000001) : dossier absent")) == Rendu.NonJuge, "V3 : pièces introuvables = non jugé (étage 1 seul)");
         Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, "pièce illisible (a.pdf, page 2 : page sans texte)")) == Rendu.NeSaitPas, "V3 : une pièce illisible = je ne sais pas (jumeau : le moteur a tourné)");
@@ -739,6 +778,15 @@ internal static class Programme
         var avis = Garder(new DossierMesure(new DecisionGreffier(7, "V", [], [new AvisGreffier(Bilan, false, Verdict.Conforme)]), null, A(7, R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme))));
         Exiger(avis.Count == 1 && avis[0].Contains($"(validé, avis du greffier), {Bilan} : « conforme »", StringComparison.Ordinal),
                $"avis « pas d'accord avec Conforme » : rouge ({string.Join(" | ", avis)})");
+        // Relecture finale, objection 3 : le greffier a donne son avis sur le « je ne sais pas » d'une analyse PRECEDENTE ; le moteur
+        // d'aujourd'hui rend Conforme le controle que son motif vise -- un defaut laisse passer, que l'avis ne doit pas cacher.
+        var avisSurDoute = Garder(new DossierMesure(new DecisionGreffier(10, "N", [cr], [new AvisGreffier(Cr, true, Verdict.JeNeSaisPas)]), null,
+                                                    A(10, R(Cr, Verdict.Conforme), R(Bilan, Verdict.JeNeSaisPas, "page illisible"))));
+        Exiger(avisSurDoute.Count == 1 && avisSurDoute[0].Contains($"{Cr} : « conforme » alors que le greffier a relevé ce défaut", StringComparison.Ordinal),
+               $"réclamé pour le compte de résultat, avis donné sur un ancien « je ne sais pas », rendu conforme aujourd'hui : rouge ({string.Join(" | ", avisSurDoute)})");
+        Exiger(Garder(new DossierMesure(new DecisionGreffier(11, "N", [cr], [new AvisGreffier(Cr, true, Verdict.JeNeSaisPas)]), null,
+                                        A(11, R(Cr, Verdict.JeNeSaisPas, "classement incertain"), R(Bilan, Verdict.Conforme)))).Count == 0,
+               "jumeau : le même, rendu « je ne sais pas » aujourd'hui (signalé au greffier) : vert");
         // (c) une synthese « prêt à valider » ecrite par une version qui ne verifiait pas ses controles (synthese posee a la main ici).
         var incoherente = new Analyse(8, MoteurAnalyse.Version, EtatAnalyse.Finie, null, [R(Cr, Verdict.Conforme), R(Bilan, Verdict.JeNeSaisPas, "page illisible")], Synthese.PretAValider, null, DateTime.Today);
         var c = Garder(new DossierMesure(new DecisionGreffier(8, "V", [], []), null, incoherente));

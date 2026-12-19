@@ -66,11 +66,16 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// est jointe a un depot public ou que les pieces ne sont pas lues (RegleDeclaration). dca-1.9.0 (lot 19) : un Conforme ne laisse passer
     /// que s'il porte sa preuve complete (LaissePasser, Prouve) ; et une lecture par le code ne tranche plus sur une page dont du texte est
     /// recouvert par une annotation (LecturePdf.Recouvrements, PagePiece.Recouvert ; LecturesParLeCode.Garder) -- flux 88973 : proces-verbal
-    /// corrige dans un lecteur PDF, « 2024 » sous un cache blanc et « 2025 » ecrit dessus ; le moteur lisait « 2024 ».</summary>
+    /// corrige dans un lecteur PDF, « 2024 » sous un cache blanc et « 2025 » ecrit dessus ; le moteur lisait « 2024 ». dca-2.0.0 (lot 20,
+    /// relecture finale, objection 2) : la meme garde vaut pour TOUT verdict tranche qui cite une page (<see cref="GarderRecouvert"/>, sur
+    /// chaque resultat : regles de l'etage 1, lectures par le code, lecture IA, signature) et pour les regles de ReglesDca qui concluent sur
+    /// le texte d'une page sans la citer (date de cloture imprimee, forme juridique, categorie, article L.232-25, compte de resultat publie,
+    /// type de la declaration : ReglesDca.Recouverte) -- un texte recouvert = « Je ne sais pas », avec la raison.</summary>
     // fix-ok: synthese « Pret a valider » sur une liste vide, un Sans objet sans raison ou un verdict inconnu -- rouge mesure par
     // AnalyseDcaFiabiliteCheck (TestsSynthese, 3 ECHEC avant correctif) ; laisses passer 67473 / 71466 mesures par --mesure le 19/12/2026.
     // Conforme sans preuve laisse passer : 8 ECHEC de TestsSynthese/TestsZeroLaissePasser avant correctif (lot 19, 19/12/2026).
-    public const string Version = "dca-1.9.0";
+    // Texte recouvert accepte comme preuve par la regle de date du bilan (ReglesDca.RegleDatePiece) : relecture finale, objection 2 (lot 20).
+    public const string Version = "dca-2.0.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";
@@ -129,6 +134,8 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
             else manquantes[l.Id] = raison ?? "valeur non lue";
         }
         resultats.AddRange(ReglesDca.SurValeurs(dossier, valeurs, manquantes).Select(r => ParLeCode(r, dossier, piecesLues)));
+        // Aucun verdict tranche sur une page dont le texte est recouvert par une annotation (lot 20) : la garde passe sur CHAQUE resultat.
+        for (var i = 0; i < resultats.Count; i++) resultats[i] = GarderRecouvert(resultats[i], piecesLues);
 
         // Pieces introuvables : impossible, mais les controles de la base restent visibles.
         if (lues?.Introuvables is not null)
@@ -140,6 +147,31 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     }
 
     private Analyse Impossible(int idFlux, string raison) => new(idFlux, Version, EtatAnalyse.Impossible, raison, [], null, null, Maintenant());
+
+    /// <summary>
+    /// LE TEXTE RECOUVERT N'EST JAMAIS UNE PREUVE (lot 20 ; relecture finale du plan, objection 2) : un verdict TRANCHE -- Conforme, Non
+    /// conforme ou Sans objet -- dont la preuve cite une page (valeur trouvee ou attendue : piece + page) dont du texte est recouvert par une
+    /// annotation (PagePiece.Recouvert, LecturePdf.Recouvrements : la couche texte lue garde l'ancien texte, la page montre la correction --
+    /// flux 88973 de RIG_DEV) devient « Je ne sais pas », avec la raison et la preuve lue, sans motif de reclamation. Le lot 19 ne gardait que
+    /// les lectures du proces-verbal (LecturesParLeCode.Garder) : la date imprimee du bilan (ReglesDca.RegleDatePiece) et les presences
+    /// tranchaient encore sur une telle page. Jamais l'inverse : la garde ne rend rien Conforme. Pieces non lues : rien a garder.
+    /// </summary>
+    // fix-ok: texte recouvert par une annotation accepte comme preuve hors des lectures du proces-verbal (relecture finale, objection 2) --
+    // 21 ECHEC de tests/AnalyseDcaCheck (TexteRecouvertAsync) avec cette garde retiree, 0 avec elle (19/12/2026).
+    internal static ResultatControle GarderRecouvert(ResultatControle r, PiecesDuFlux? lues)
+    {
+        if (lues is null || r.Verdict is not (Verdict.Conforme or Verdict.NonConforme or Verdict.SansObjet) || r.Preuve is not { } preuve) return r;
+        foreach (var s in new[] { preuve.DeTrouve, preuve.DAttendu })
+            if (s is { Piece: { Length: > 0 } fichier, Page: { } numero }
+                && lues.Pieces.FirstOrDefault(x => x.Fichier == fichier || Path.GetFileName(x.Fichier) == Path.GetFileName(fichier)) is { } piece
+                && piece.Pages.FirstOrDefault(p => p.Numero == numero) is { Recouvert: { } recouvert })
+                return r with
+                {
+                    Verdict = Verdict.JeNeSaisPas, MotifReclamation = null,
+                    Raison = $"{ReglesDca.TexteRecouvert(piece, numero, recouvert)} ; lu : {r.Raison}",
+                };
+        return r;
+    }
 
     /// <summary>La synthese : voir l'en-tete (point 4). « Pret a valider » est la seule issue qui laisse passer le depot : elle n'est rendue que
     /// si l'analyse a des controles et que CHACUN laisse passer (<see cref="LaissePasser"/>) ; tout le reste -- un « Je ne sais pas », un Non

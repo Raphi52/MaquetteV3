@@ -8,6 +8,8 @@
 // Rien n'est calcule ici : verdicts, synthese, peremption et texte de reclamation viennent du serveur (Pont/AnalyseDca.cs). Le panneau ne
 // valide ni ne reclame rien : « Réclamer avec ces motifs » PREREMPLIT l'etape « Réclamation ou refus » (decision « Réclamer », motif = le
 // texte propose) ; le greffier choisit le code du motif et enregistre lui-meme par « Créer ». « Valider le dépôt » n'est pas touche.
+// Le geste ne recoit que ce texte et prend le flux de la date de cloture saisie : le bouton n'est ouvert que si ce flux est le flux
+// ANALYSE (pourquoiPasCeFlux), sinon il est grise avec la raison -- jamais les motifs d'un depot sur un autre (relecture finale, objection 1).
 
 import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../../pont'
@@ -71,6 +73,43 @@ export function panneauAnalyseDca(d: DescripteurEcranVue, etape: MarcheEcranVue 
 /** Ce que « Réclamer avec ces motifs » pose dans la saisie : la decision « Réclamer » et le texte propose en motif. */
 export function saisiesReclamation(texte: string): Record<string, string> {
   return { [Dca.decision]: Dca.reclamer, [Dca.motif]: texte }
+}
+
+/** Les etats d'une demande qui ATTEND (v2.ETAT_DEMANDE) : qualifiee, interrompue, reclamee -- les seules que le geste reclame. */
+const EtatsEnAttente: ReadonlySet<string> = new Set(['Q', 'I', 'N'])
+
+/**
+ * LE DEPOT QUE VISE LA RECLAMATION DE L'ECRAN (relecture finale, objection 1) : le geste « Créer » ne recoit que le texte du motif, et
+ * prend lui-meme le flux (EcrivainComptesAnnuels.DematAsync) -- la demande DCADEMAT du dossier saisi qui attend (etat Q, I ou N) dont le
+ * flux a la date de cloture saisie (colonne, sinon JSON INPI : la meme regle que FluxDesDossiers), la plus recente (DMND_ID_DMND
+ * decroissant). Null : aucune, le geste refusera.
+ */
+export function fluxVise(liste: readonly FluxDcaDuDossier[], clotureSaisie: string): FluxDcaDuDossier | null {
+  const cloture = isoDe(clotureSaisie)
+  if (cloture === '') return null
+  return liste.filter((f) => f.cloture === cloture && EtatsEnAttente.has(f.etatDemande))
+    .reduce<FluxDcaDuDossier | null>((plus, f) => (plus === null || f.idDemande > plus.idDemande ? f : plus), null)
+}
+
+/**
+ * Pourquoi les motifs du flux ANALYSE ne doivent pas partir par « Réclamer avec ces motifs » : le geste les enregistrerait sur un
+ * AUTRE depot (fluxVise) -- autre exercice saisi, demande qui n'attend plus, flux plus recent du meme
+ * exercice -- ou sur aucun. Null : le flux analyse est celui que le geste reclamera. Jamais de motifs envoyes vers un autre depot.
+ */
+export function pourquoiPasCeFlux(analyse: FluxDcaDuDossier, liste: readonly FluxDcaDuDossier[], clotureSaisie: string): string | null {
+  if (analyse.cloture === null)
+    return `le flux analysé (n° ${analyse.idFlux}) ne déclare pas de date de clôture : le geste ne peut pas le retrouver pour la réclamation`
+  const saisie = isoDe(clotureSaisie)
+  if (saisie !== analyse.cloture)
+    return `le flux analysé (clôture ${dateCourte(analyse.cloture)}) n’est pas l’exercice saisi (${saisie === '' ? 'aucune date de clôture saisie' : `clôture ${dateCourte(saisie)}`}) : `
+      + 'la réclamation partirait sur un autre dépôt. Choisissez le flux de cet exercice, ou saisissez sa date de clôture (étape « Exercices »).'
+  if (!EtatsEnAttente.has(analyse.etatDemande))
+    return `la demande du flux analysé est ${EtatDemande[analyse.etatDemande] ?? `à l’état « ${analyse.etatDemande} »`} : seule une demande qui attend (qualifiée, interrompue ou réclamée) se réclame.`
+  const vise = fluxVise(liste, clotureSaisie)
+  if (vise?.idFlux !== analyse.idFlux)
+    return vise ? `un flux plus récent du même exercice (n° ${vise.idFlux}) attend : la réclamation partirait sur lui. Analysez-le avant de réclamer.`
+      : 'aucune demande de cet exercice n’attend : la réclamation ne viserait aucun dépôt.'
+  return null
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------
@@ -216,8 +255,12 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   const compte = (v: VerdictControle) => resultats.filter((r) => r.verdict === v).length
   const avisFermes = analyse?.perimee === true ? `Analyse périmée : ${analyse.raisonPerimee ?? ''} Relancez-la avant de donner votre avis.` : null
   const texte = analyse?.etat === 'Finie' && analyse.synthese === 'AReclamer' ? (analyse.texteReclamation ?? '') : ''
+  // La reclamation porte le depot ANALYSE : le geste prend le flux de la cloture saisie (pourquoiPasCeFlux) -- sinon le bouton se ferme.
+  const fluxAnalyse = liste.find((f) => f.idFlux === idFlux && f.idFlux === analyse?.idFlux)
   const pourquoiPasReclamer = texte === '' ? 'Aucun motif de réclamation proposé : aucun contrôle non conforme n’en porte.'
-    : analyse?.perimee === true ? 'Analyse périmée : relancez-la avant de réclamer.' : null
+    : analyse?.perimee === true ? 'Analyse périmée : relancez-la avant de réclamer.'
+    : fluxAnalyse === undefined ? 'Le flux analysé n’est plus dans la liste du dossier : relisez le dossier avant de réclamer.'
+    : pourquoiPasCeFlux(fluxAnalyse, liste, cloture)
 
   return (
     <section className="rig-adca" aria-label="Analyse du dépôt">
@@ -257,8 +300,9 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
                 </button>
                 <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe || pourquoiPasReclamer !== null}
                         title={pourquoiPasReclamer ?? 'Préremplit l’étape « Réclamation ou refus » avec ce texte, sans rien enregistrer'}
-                        onClick={() => reclamer(texte)}>Réclamer avec ces motifs</button>
+                        onClick={() => { if (pourquoiPasReclamer === null) reclamer(texte) }}>Réclamer avec ces motifs</button>
               </div>
+              {texte !== '' && pourquoiPasReclamer !== null && <p className="rig-adca__note" role="note" aria-label="Réclamation fermée">Réclamation fermée : {pourquoiPasReclamer}</p>}
               {texte !== '' && <pre className="rig-adca__texte" aria-label="Texte de réclamation proposé">{texte}</pre>}
             </>
           )}
