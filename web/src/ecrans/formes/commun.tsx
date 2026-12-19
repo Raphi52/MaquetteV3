@@ -1226,7 +1226,7 @@ export function PanneauCriteres({ d, criteres, changer, effacer, children }: {
     </label>
   )
   return (
-    <aside className="rig-criteres" aria-label={`Filtres — ${d.titre}`}>
+    <aside className="rig-criteres rig-panneau" aria-label={`Filtres — ${d.titre}`}>
       <div className="rig-kicker">Filtres</div>
       {enPaires(d.criteres).map(([c, fin]) => (fin === undefined ? champ(c)
         : <div key={c} className="rig-criteres__paire">{champ(c)}{champ(fin, fin.slice(fin.lastIndexOf(' ') + 1))}</div>))}

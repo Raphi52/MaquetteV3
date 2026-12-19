@@ -239,6 +239,9 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_SIGNJUD: 'signature',
   PROC_ORDOSIGN: 'feuille-signee',
   PROC_EDT_DIFF: 'horloge',
+  // Les ecrans neufs du plan-72560f4a (lots 2 et 8), entres au menu sans icone : rattrapes au lot 9.
+  PROC_EPENATTENTE: 'megaphone',
+  PROC_IMPLEG: 'imprimante',
   // Procédures collectives
   PROC_NPC: 'rond-plus',
   PROC_DEP: 'feuille-depot',
@@ -246,6 +249,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_MPC: 'carre-stylo',
   PROC_INTEGCREANCE: 'telechargement',
   PROC_CLOT: 'drapeau',
+  PROC_CHM: 'echange',
   // Injonctions de payer
   PROC_IPE: 'feuille-plus',
   PROC_SURVIP: 'sablier',
@@ -258,6 +262,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RETOURLRAR: 'enveloppe-cochee',
   PROC_COFFRE_FORT: 'coffre',
   PROC_REQUETES: 'base',
+  PROC_TRANSDOC: 'avion-papier',
   // Tarifs
   PROC_ARTICLE: 'colis',
   PROC_ARTCAT: 'formes',
