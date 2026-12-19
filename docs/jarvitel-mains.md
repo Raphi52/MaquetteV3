@@ -20,6 +20,8 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 
 - `--app <pid>` vise l'application de l'agent : le message de Jarvitel donne ce pid. Sans lui, l'application RIG
   vivante la plus récente du poste.
+- `--fil <conv-N>` dit de quel échange vient l'appel ; sans lui, `AUTOWIN_CONVERSATION_ID`, qu'Autowin pose dans chaque
+  tour. Rien à faire de plus : c'est ce qui fait écrire « par Jarvitel » au journal (section « La trace des écritures »).
 - Les paramètres : un objet JSON, ou `@fichier.json`. Une clé inconnue ou un paramètre obligatoire absent est refusé
   (code 1) : relire `outils`.
 - Sortie : un objet JSON sur stdout (le résultat, ou `{ erreur, motif, code }`), une phrase sur stderr.
@@ -305,6 +307,35 @@ private static async Task<object?> ValiderCommande(PlanEcriture plan) { /* écri
 - **Aucune route ne décide** : seul le clic Confirmer de l'agent (`PorteJarvitel.Decider`, appelé par la page) fait
   exécuter un plan. Refus, 10 minutes sans réponse ou fermeture de l'application : rien n'est écrit.
 - Les outils jouent sur le fil de la fenêtre, comme les appels de la page.
+
+## La trace des écritures (lot 7)
+
+Chaque écriture faite par Jarvitel se voit comme telle, au journal de RIG et dans les conversations de l'agent.
+
+- **Le fil de l'échange.** `rig.mjs` envoie à la porte l'en-tête `X-RigV3-Jarvitel` = le fil Autowin du tour
+  (`--fil`, sinon `AUTOWIN_CONVERSATION_ID`). La porte le lit par `RoutesIdentite.FilJarvitel`
+  (`Contrats/Socle/IdentiteAgent.cs`) : « conv- » et 1 à 12 chiffres, toute autre valeur est ignorée. Il est gardé avec
+  la demande d'écriture.
+- **Vers le serveur, par requête.** La lecture, la préparation et l'exécution de l'outil se jouent dans
+  `ClientServeur.AuNomDeJarvitel(fil)` (`Pont/ClientServeur.cs`, un `AsyncLocal`) : chaque appel au serveur qu'elles font
+  porte le même en-tête. Jamais dans les en-têtes communs du client : un geste que l'agent fait à l'écran pendant ce temps
+  n'est pas marqué.
+- **Au journal des gestes.** Le serveur lit l'en-tête avec l'agent (`Appelant.Jarvitel`,
+  `Serveur/Socle/Comptes/ServiceDroits.cs`) ; `JournalGestes.EcrireAsync` l'écrit dans `soc.Journal.Jarvitel`
+  (migration `Base/migrations/SOC-016_journal-jarvitel.sql`). L'auteur reste l'agent (`IdAgent`, `Agent`) ; la ligne se
+  lit « Prénom Nom (par Jarvitel) a modifié … ». Un geste fait à la main laisse la colonne vide. Tous les gestes passent
+  par là : écrans faits main (`GesteFaitMain`), écrans générés (`EcrivainsEcrans.JouerAsync`), commandes web.
+- **Dans la conversation de l'agent.** À la fin de l'exécution d'une écriture confirmée, la porte la note dans la
+  conversation de son fil (`HistoriqueJarvitel.NoterEcriture`, message `de: "ecriture"` : heure, résumé de la carte,
+  `resultat`). Une écriture refusée n'y entre pas. L'échange rouvert depuis « Conversations » la montre à sa place :
+  « Écriture confirmée · 19/12/2026 09:03 », le résumé, « Résultat : … » ; la liste compte « 1 écriture confirmée ».
+  Seule l'application note (`OptionsPorteJarvitel.Conversations`, posé par `MainWindow`) : un banc n'écrit jamais
+  dans les conversations de l'utilisateur du poste.
+- **Limite connue** : un appel à la porte sans fil lisible (un banc qui l'appelle à la main, `rig.mjs` hors d'Autowin
+  sans `--fil`) n'est pas marqué. Sous Autowin, `AUTOWIN_CONVERSATION_ID` est toujours posé.
+- Banc : `tests/CommandesWebCheck/BaseJarvitel.cs` (une validation par la porte = l'agent ET le fil ; la même à la
+  main, et avec un en-tête illisible = sans mention ; les écritures confirmées dans la conversation). Vitest :
+  `BarreJarvitel.test.tsx` (« une ecriture confirmee se relit dans la conversation »).
 
 ## Pour la carte Confirmer / Refuser (barre Jarvitel)
 

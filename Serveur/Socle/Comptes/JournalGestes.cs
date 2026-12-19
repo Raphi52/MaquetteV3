@@ -31,10 +31,11 @@ public static class JournalGestes
         ["a ouvert"] = "a ouvert",
     };
 
-    /// <summary>Un geste d'un agent de la V3 (SOC-016 CA01, CA02).</summary>
+    /// <summary>Un geste d'un agent de la V3 (SOC-016 CA01, CA02). Fait par Jarvitel (<see cref="Appelant.Jarvitel"/>, lot 7 du plan
+    /// « Jarvitel agit dans RIG ») : l'auteur reste l'agent, la ligne porte en plus le fil de l'echange (colonne Jarvitel).</summary>
     public static Task EcrireAsync(SqlConnection cn, SqlTransaction tx, Appelant agent, string? ecran,
                                    string famille, string objet, string? idObjet, string verbe, object? avant, object? apres, CancellationToken ct)
-        => Inserer(cn, tx, "v3", agent.Id, agent.NomAffiche, null, ecran, famille, objet, idObjet, verbe, avant, apres, ct);
+        => Inserer(cn, tx, "v3", agent.Id, agent.NomAffiche, null, ecran, famille, objet, idObjet, verbe, avant, apres, ct, agent.Jarvitel);
 
     /// <summary>Une ecriture de la recopie V2 -> V3 : attribuee a la recopie et au compte V2 d'origine (SOC-016 CA06).</summary>
     public static Task EcrireRecopieAsync(SqlConnection cn, SqlTransaction? tx, string compteV2,
@@ -47,11 +48,12 @@ public static class JournalGestes
             new { message = "Le journal de la V3 commence au passage. Le journal de la V2 (table AUDIT) reste dans la V2, consultable la." }, ct);
 
     private static async Task Inserer(SqlConnection cn, SqlTransaction? tx, string source, int? idAgent, string? agent, string? compteV2,
-                                      string? ecran, string famille, string objet, string? idObjet, string verbe, object? avant, object? apres, CancellationToken ct)
+                                      string? ecran, string famille, string objet, string? idObjet, string verbe, object? avant, object? apres, CancellationToken ct,
+                                      string? jarvitel = null)
     {
         await using var cmd = new SqlCommand("""
-            INSERT INTO soc.Journal (Source, IdAgent, Agent, CompteV2, Ecran, Famille, Objet, IdObjet, Verbe, Avant, Apres)
-            VALUES (@source, @idAgent, @agent, @compteV2, @ecran, @famille, @objet, @idObjet, @verbe, @avant, @apres);
+            INSERT INTO soc.Journal (Source, IdAgent, Agent, CompteV2, Ecran, Famille, Objet, IdObjet, Verbe, Avant, Apres, Jarvitel)
+            VALUES (@source, @idAgent, @agent, @compteV2, @ecran, @famille, @objet, @idObjet, @verbe, @avant, @apres, @jarvitel);
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@source", SqlDbType.VarChar, 10) { Value = source });
         cmd.Parameters.Add(new SqlParameter("@idAgent", SqlDbType.Int) { Value = (object?)idAgent ?? DBNull.Value });
@@ -64,8 +66,12 @@ public static class JournalGestes
         cmd.Parameters.Add(new SqlParameter("@verbe", SqlDbType.VarChar, 20) { Value = verbe });
         cmd.Parameters.Add(new SqlParameter("@avant", SqlDbType.NVarChar, -1) { Value = avant is null ? DBNull.Value : JsonSerializer.Serialize(avant, Json) });
         cmd.Parameters.Add(new SqlParameter("@apres", SqlDbType.NVarChar, -1) { Value = apres is null ? DBNull.Value : JsonSerializer.Serialize(apres, Json) });
+        cmd.Parameters.Add(new SqlParameter("@jarvitel", SqlDbType.VarChar, 20) { Value = (object?)RoutesIdentite.FilJarvitel(jarvitel) ?? DBNull.Value });
         await cmd.ExecuteNonQueryAsync(ct);
     }
+
+    /// <summary>Ce que le journal ajoute a l'agent d'un geste fait par Jarvitel : « Prenom Nom (par Jarvitel) ».</summary>
+    public const string MentionJarvitel = " (par Jarvitel)";
 
     /// <summary>Un ajout ou un retrait de role (SOC-005 CA01).</summary>
     public static async Task EcrireDroitAsync(SqlConnection cn, SqlTransaction tx, Appelant auteur, string? ecran,
@@ -112,7 +118,7 @@ public static class JournalGestes
                                                    string? agent, string? objet, DateOnly? du, DateOnly? au, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT TOP (500) Id, Instant, Source, Agent, CompteV2, Ecran, Famille, Objet, Verbe, Avant, Apres
+            SELECT TOP (500) Id, Instant, Source, Agent, CompteV2, Ecran, Famille, Objet, Verbe, Avant, Apres, Jarvitel
             FROM soc.Journal
             WHERE (@tout = 1 OR IdAgent = @moi)
               AND (@agent IS NULL OR Agent LIKE '%' + @agent + '%' OR CompteV2 LIKE '%' + @agent + '%')
@@ -136,7 +142,7 @@ public static class JournalGestes
             {
                 "recopie-v2" => $"La recopie de la V2 (compte V2 {lecteur.GetString(4)})",
                 "passage" => "Le passage à la V3",
-                _ => lecteur.GetString(3),
+                _ => lecteur.GetString(3) + (lecteur.IsDBNull(11) ? "" : MentionJarvitel),
             };
             var verbe = lecteur.GetString(8);
             var lu = Verbes.TryGetValue(verbe, out var v) ? v : verbe;

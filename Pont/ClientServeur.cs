@@ -104,10 +104,35 @@ public sealed class ClientServeur
     /// <summary>Le serveur appele.</summary>
     public Uri Adresse { get; }
 
+    /// <summary>Le fil de l'echange Jarvitel qui fait l'appel en cours ; null hors de <see cref="AuNomDeJarvitel"/>.</summary>
+    private static readonly AsyncLocal<string?> FilJarvitelCourant = new();
+
+    /// <summary>Le fil Jarvitel des appels faits ici et dans tout ce qu'ils attendent ; null pour un geste de l'agent.</summary>
+    public static string? FilJarvitel => FilJarvitelCourant.Value;
+
+    /// <summary>
+    /// Jusqu'au Dispose, chaque appel au serveur fait par ce fil d'execution (et ce qu'il attend) porte l'en-tete
+    /// <see cref="RoutesIdentite.EnTeteJarvitel"/> = <paramref name="fil"/> : le serveur ecrit alors « par Jarvitel » a cote de l'agent
+    /// au journal des gestes. Seule la porte de Jarvitel (Pont/PorteJarvitel.cs) l'ouvre, avec un fil deja lu par
+    /// <see cref="RoutesIdentite.FilJarvitel"/> ; null = aucun en-tete. PAR REQUETE (AsyncLocal), jamais dans les en-tetes communs
+    /// du client : un geste que l'agent fait a l'ecran pendant ce temps n'est pas marque. Lot 7 du plan « Jarvitel agit dans RIG ».
+    /// </summary>
+    public static IDisposable AuNomDeJarvitel(string? fil)
+    {
+        var avant = FilJarvitelCourant.Value;
+        FilJarvitelCourant.Value = fil;
+        return new Retour(() => FilJarvitelCourant.Value = avant);
+    }
+
+    private sealed class Retour(Action retour) : IDisposable
+    {
+        public void Dispose() => retour();
+    }
+
     /// <summary>GET <paramref name="route"/> ; leve <see cref="ErreurServeur"/> sur un code d'echec.</summary>
     public async Task<T> LireAsync<T>(string route, CancellationToken ct = default)
     {
-        using var reponse = await Http.GetAsync(Relative(route), ct);
+        using var reponse = await AppelerAsync(HttpMethod.Get, route, null, ct);
         return await Lire<T>(reponse, "GET", route, ct);
     }
 
@@ -115,7 +140,7 @@ public sealed class ClientServeur
     /// leve <see cref="ErreurServeur"/> sur un code d'echec.</summary>
     public async Task<TReponse> EnvoyerAsync<TDemande, TReponse>(string route, TDemande demande, CancellationToken ct = default)
     {
-        using var reponse = await Http.PostAsJsonAsync(Relative(route), demande, Json, ct);
+        using var reponse = await AppelerAsync(HttpMethod.Post, route, JsonContent.Create(demande, options: Json), ct);
         return await Lire<TReponse>(reponse, "POST", route, ct);
     }
 
@@ -123,15 +148,28 @@ public sealed class ClientServeur
     /// reglage du greffe) ; leve <see cref="ErreurServeur"/> sur un code d'echec.</summary>
     public async Task<TReponse> ModifierAsync<TDemande, TReponse>(string route, TDemande demande, CancellationToken ct = default)
     {
-        using var reponse = await Http.PutAsJsonAsync(Relative(route), demande, Json, ct);
+        using var reponse = await AppelerAsync(HttpMethod.Put, route, JsonContent.Create(demande, options: Json), ct);
         return await Lire<TReponse>(reponse, "PUT", route, ct);
+    }
+
+    /// <summary>Un appel : la requete, et l'en-tete de Jarvitel quand <see cref="AuNomDeJarvitel"/> est ouvert.</summary>
+    private Task<HttpResponseMessage> AppelerAsync(HttpMethod verbe, string route, HttpContent? corps, CancellationToken ct)
+    {
+        var requete = new HttpRequestMessage(verbe, Relative(route)) { Content = corps };
+        if (FilJarvitelCourant.Value is { } fil) requete.Headers.Add(RoutesIdentite.EnTeteJarvitel, fil);
+        return EnvoyerPuisLibererAsync(requete, ct);
+    }
+
+    private async Task<HttpResponseMessage> EnvoyerPuisLibererAsync(HttpRequestMessage requete, CancellationToken ct)
+    {
+        using (requete) return await Http.SendAsync(requete, ct);
     }
 
     /// <summary>L'etat du serveur et de sa base. Un 503 n'est pas une exception ici :
     /// son corps dit la cause (base non configuree, injoignable), c'est la reponse.</summary>
     public async Task<EtatSante> SanteAsync(CancellationToken ct = default)
     {
-        using var reponse = await Http.GetAsync(Relative(RoutesSante.Sante), ct);
+        using var reponse = await AppelerAsync(HttpMethod.Get, RoutesSante.Sante, null, ct);
         if (reponse.StatusCode == System.Net.HttpStatusCode.ServiceUnavailable)
             return await reponse.Content.ReadFromJsonAsync<EtatSante>(Json, ct)
                    ?? throw new ErreurServeur($"GET {RoutesSante.Sante} : 503 sans corps", 503);
