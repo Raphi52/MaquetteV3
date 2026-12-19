@@ -31,6 +31,10 @@
   --rig-panneau-fond: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent);
   --rig-panneau-filet: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent);
   --rig-panneau-ombre: var(--rig-panneau-filet), 0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent);
+}
+/* Un groupe (Jarvitel, onglets) partage les couleurs entre ses elements.
+   Chacun porte son fond et son flou, les intervalles restent transparents. */
+.rig-panneau:where(:not(.rig-panneau--groupe)) {
   background: var(--rig-panneau-fond);
   box-shadow: var(--rig-panneau-ombre);
   backdrop-filter: var(--rig-panneau-flou);

@@ -172,7 +172,7 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
   }
 
   return (
-    <div className="rig-jarvitel" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
+    <div className="rig-jarvitel rig-panneau rig-panneau--groupe" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       <div className="rig-jarvitel__zone" onMouseDown={arreter}>
         <form className="rig-jarvitel__champ" onSubmit={envoyer}>
           <svg className="rig-jarvitel__etoile" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"

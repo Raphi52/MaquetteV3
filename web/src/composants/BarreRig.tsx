@@ -30,7 +30,7 @@ export interface ProprietesBarreRig {
 
 export function BarreRig({ onglets, finsDeGlisse, accueil, geste, plan }: ProprietesBarreRig) {
   return (
-    <header className="rig-barre" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
+    <header className="rig-barre rig-panneau rig-panneau--groupe" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       {/* LA MAISON, premier onglet (19/11/2026) : retour a l'accueil, les
           onglets restent ouverts (SessionPlanTravail.AllerALAccueil). Toujours
           la, meme sans onglet : une affaire ouverte n'en a pas. Hors de

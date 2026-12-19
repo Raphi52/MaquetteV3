@@ -71,6 +71,10 @@ describe('Application : la racine de la page', () => {
     const enfants = [...container.firstElementChild!.children].map((e) => e.tagName.toLowerCase() + '.' + e.className.split(' ')[0])
     expect(enfants).toEqual(['div.rig-filet-marque', 'div.rig-jarvitel', 'header.rig-barre', 'div.rig-accueil', 'div.rig-proc', 'div.rig-vged'])
     expect(container.querySelector('header.rig-barre > #rig-vonglets')).not.toBeNull()
+    // Les deux lignes partagent les couleurs des panneaux, sans peindre les espaces entre les boutons.
+    for (const cible of ['.rig-jarvitel__champ', '.rig-vonglet--maison', '[data-rig-onglet]', '.rig-vonglet--plus']) {
+      expect(container.querySelector(cible)!.closest('.rig-panneau.rig-panneau--groupe'), cible).not.toBeNull()
+    }
   })
 
   it('dans la fenetre d\'un onglet sorti : ni barre ni accueil, l\'ecran seul', () => {

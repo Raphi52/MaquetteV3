@@ -222,25 +222,34 @@ describe('EcranCommandesWeb', () => {
     session({ ...vueDeBase(), panneau: panneau() })
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByRole('button', { name: 'Fermer' })
-    for (const selecteur of ['.rig-tcw > .rig-lm-tete', '.rig-tcw__bandeau', '.rig-tcw__liste', '.rig-tcw__panneau', '.rig-tcw__etiquettes']) {
-      expect(container.querySelector(selecteur)?.classList.contains('rig-panneau'), selecteur).toBe(true)
-    }
     const lire = (f: string) => readFileSync(join(import.meta.dirname, '../../../wwwroot', f), 'utf8').replace(/\r\n/g, '\n')
-    const panneaux = lire('rig-panneaux.css'), accueil = lire('rig-accueil.css')
-    const valeur = (bloc: string, nom: string) => new RegExp(`${nom}:\\s*([^;]+);`).exec(bloc)?.[1]?.trim()
-    const racine = /\n:root \{([^}]*)\}/.exec(panneaux)![1]!, portee = /\n\.rig-panneau \{([^}]*)\}/.exec(panneaux)![1]!
-    // Les var() de la portee remplacees par leur valeur « Selon le theme » (:root), jusqu'au bout.
-    // Le halo (--rig-panneau-halo) n'est pas un jeton de la portee : il est declare par l'ecran, et reste tel quel.
-    const deplier = (texte: string): string => texte.replace(/var\((--rig-panneau-[a-z]+)\)/g, (tout, nom: string) => {
-      const v = valeur(portee, nom) ?? valeur(racine, nom)
-      return v === undefined ? tout : deplier(v)
-    })
-    expect(deplier(valeur(portee, 'background')!)).toBe('color-mix(in srgb, var(--rig-surface) 70%, transparent)')
-    expect(deplier(valeur(portee, 'backdrop-filter')!)).toBe('blur(12px) saturate(1.35)')
+    // Les groupes (Jarvitel, onglets) partagent les variables mais pas le fond ni le flou.
+    // Lire les regles qui visent chaque panneau rendu, meme si elles sont reparties sur plusieurs blocs.
+    const feuille = new CSSStyleSheet()
+    feuille.replaceSync(lire('rig-panneaux.css').trimStart())
+    const regles = [...feuille.cssRules].filter((r): r is CSSStyleRule => r instanceof CSSStyleRule)
+    const lireStyle = (e: Element) => {
+      const propres = regles.filter((r) => e.matches(r.selectorText))
+      return (nom: string) => propres.map((r) => r.style.getPropertyValue(nom)).filter(Boolean).at(-1)
+    }
+    const racine = lireStyle(document.documentElement)
     // L'ombre a halo, partagee avec le dossier ouvert (.rig-vged .rig-panneau, plan-206476cf, lot 5).
-    const ombre = valeur(/\n\.rig-tcw \.rig-panneau, \.rig-vged \.rig-panneau \{([^}]*)\}/.exec(accueil)![1]!, 'box-shadow')!
-    expect(deplier(ombre)).toBe('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), '
-      + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--rig-panneau-halo)')
+    const accueil = lire('rig-accueil.css')
+    const ombre = /\n\.rig-tcw \.rig-panneau, \.rig-vged \.rig-panneau \{[^}]*box-shadow:\s*([^;]+);/.exec(accueil)![1]!.trim()
+    for (const selecteur of ['.rig-tcw > .rig-lm-tete', '.rig-tcw__bandeau', '.rig-tcw__liste', '.rig-tcw__panneau', '.rig-tcw__etiquettes']) {
+      const element = container.querySelector(selecteur)
+      expect(element?.classList.contains('rig-panneau'), selecteur).toBe(true)
+      const valeur = lireStyle(element!)
+      // Seules les variables sont heritees de :root. Le halo, declare par l'ecran, reste tel quel.
+      const deplier = (texte: string): string => texte.replace(/var\((--rig-panneau-[a-z]+)\)/g, (tout, nom: string) => {
+        const v = valeur(nom) ?? racine(nom)
+        return v === undefined ? tout : deplier(v)
+      })
+      expect(deplier(valeur('background') ?? ''), selecteur).toBe('color-mix(in srgb, var(--rig-surface) 70%, transparent)')
+      expect(deplier(valeur('backdrop-filter') ?? ''), selecteur).toBe('blur(12px) saturate(1.35)')
+      expect(deplier(ombre), selecteur).toBe('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), '
+        + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--rig-panneau-halo)')
+    }
     // Plus aucun verre propre a l'ecran : une seule source pour la matiere des panneaux.
     expect(accueil).not.toMatch(/--tcw-verre/)
   })
