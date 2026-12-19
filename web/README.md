@@ -579,10 +579,15 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 - **Ajouter une alerte** : sa requête d'origine dans `tests/EcransMainBaseCheck/Jeux/alertes-rigv2.json`, la nôtre dans `LectureAlertes.Requetes`,
   ses lignes dans `Jeux/alertes.sql`. Le banc joue les deux ; `EcransMainBaseCheck.exe alertes-copie` les compare sur la copie de RIG_DEV.
 - **Rien d'orphelin** : `styles.test.ts` refuse un style sans composant, une classe sans style et une couleur que personne ne lit.
-- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), son nom dans `GrilleAccueil.Widgets`.
+- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), sa gravure dans `dessins.tsx` (au trait,
+  cadre de 120, le coin bas-droit coupé), son nom dans `GrilleAccueil.Widgets`.
+- **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
+  s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
+  déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.
 - **Vérifier** : `grille.test.ts` joue tous les gestes possibles de chaque grille de départ ; le glisser se joue à la vraie souris avec
   `npm run fonds -- --themes sakura --gestes outils/gestes-grille.json` (une image par étape), et `--vue <json>` montre la vue qu'écrit
-  `NouvelAccueilCheck.exe --vue <json>`.
+  `NouvelAccueilCheck.exe --vue <json>`. Le mouvement se mesure image par image avec `--gestes outils/gestes-ressort.json` :
+  soulevé quand on le tient, dépassement puis arrêt pile pour le widget lâché et ses voisins, une gravure sur chaque widget.
 
 ## Les vingt tableaux vivants de l'accueil (conv-2681, 17/12/2026)
 

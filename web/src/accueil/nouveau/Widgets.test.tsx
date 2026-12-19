@@ -9,6 +9,7 @@ import { ligneWidget, nouvelAccueil, vuePlan, widgets } from '../../test/accueil
 import type { GesteIle, ListeWidgetVue, NouvelAccueilVue } from '../types'
 import { DEPARTS, estValide, type Place } from './grille'
 import { permis, WIDGETS } from './contenus'
+import { GRAVES } from './dessins'
 
 beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 17, 11, 20) }) })
 afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -96,6 +97,17 @@ describe('la grille de widgets', () => {
     fireEvent.keyDown(un('.na-menu__liste'), { key: 'Escape' })
     expect(un('.na-menu__liste')).toBeNull()
     expect(w('equipe')).not.toBeNull()
+  })
+
+  it('chaque widget porte sa gravure, sous son contenu, a la mesure de son plus petit cote', () => {
+    expect(Object.keys(WIDGETS).filter((id) => !GRAVES.includes(id))).toEqual([])
+    const { menu, tous, w } = rendre()
+    // Delais tient deux lignes sur quatre colonnes, audiences quatre sur quatre : la gravure suit leur hauteur, en unites de la page.
+    expect([w('delais').style.getPropertyValue('--na-cote'), w('audiences').style.getPropertyValue('--na-cote')]).toEqual(['8.7', '18.3'])
+    for (let i = 0; i < 3; i++) fireEvent.click(menu('Ajouter')[0]!)
+    expect(tous('[data-widget]').filter((e) => !e.querySelector('svg.na-w__dessin[aria-hidden="true"] :is(path, circle, rect, ellipse)')).map((e) => e.dataset.widget)).toEqual([])
+    // Le dessin passe avant le titre : il se peint dessous, et la touche Tab ne s'y arrete pas.
+    expect(w('audiences').firstElementChild!.matches('svg.na-w__dessin')).toBe(true)
   })
 })
 

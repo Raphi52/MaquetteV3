@@ -386,7 +386,15 @@
 
 /* ---------- La grille de widgets (Widgets.tsx, contenus.tsx) ----------
    Douze colonnes, six lignes, toute la place entre le titre et le dock. La
-   marge (column-gap) vaut une unite : c'est elle que la page mesure. */
+   marge (column-gap) vaut une unite : c'est elle que la page mesure.
+
+   LE RESSORT (/draft conv-2894, « Gravure et ressort ») : les voisins qui
+   s'ecartent depassent leur place de quelques pour cent du trajet, le widget
+   lache (.na-w--pose) d'environ 20 % du peu qui lui reste, puis chacun s'y
+   pose (mesure : 29 px sur 565, 4,4 px sur 21). Pas de garde
+   « prefers-reduced-motion » : le poste de l'utilisateur a ce reglage actif et
+   ce mouvement a ete choisi pour etre vu (meme choix que les anneaux).
+   outils/gestes-ressort.json le mesure image par image. */
 .na-grille { position: relative; flex: 1; min-width: 0; column-gap: var(--na-u); user-select: none; }
 .na-w, .na-grille__place {
   position: absolute;
@@ -397,15 +405,38 @@
   border-radius: calc(var(--na-u) * 1.2);
 }
 .na-w {
+  /* Un etage a lui : la gravure se glisse entre son fond et son contenu. */
+  isolation: isolate;
   overflow: hidden;
   padding: calc(var(--na-u) * .85) calc(var(--na-u) * 1.05) 0;
   cursor: grab;
   touch-action: none;
   background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-1) 45%, transparent), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.9) rgba(var(--na-ombre), .2);
-  transition: left .3s cubic-bezier(.3, .85, .3, 1), top .3s cubic-bezier(.3, .85, .3, 1), width .3s cubic-bezier(.3, .85, .3, 1), height .3s cubic-bezier(.3, .85, .3, 1), box-shadow .2s, opacity .2s;
+  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1), box-shadow .2s, opacity .2s;
   animation: na-arriver .4s cubic-bezier(.2, .8, .25, 1) backwards;
 }
+/* La gravure : un trait d'or pale, coupe par le coin du bas a droite, qui grandit avec le widget. */
+.na-w__dessin {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  height: calc(var(--na-u) * clamp(6.5, var(--na-cote) * .74, 15));
+  aspect-ratio: 1;
+  overflow: visible;
+  transform: translate(12%, 14%);
+  color: var(--na-metal-1);
+  opacity: .45;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: calc(var(--na-u) * .09);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: height .42s cubic-bezier(.34, 1.32, .64, 1);
+}
+.na-w__dessin * { vector-effect: non-scaling-stroke; }
 .rig-na--nuit .na-w {
   background: radial-gradient(90% 100% at 25% 20%, color-mix(in srgb, var(--na-metal-2) 7%, transparent), transparent 80%), var(--na-surface);
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 34%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
@@ -439,12 +470,16 @@
     inset 0 0 0 1px color-mix(in srgb, var(--na-metal-3) 42%, transparent),
     0 calc(var(--na-u) * .55) calc(var(--na-u) * 1.4) rgba(var(--na-ombre), .32);
 }
-.na-w--deplace, .na-w--tire { z-index: 3; transition: box-shadow .2s; box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent), 0 calc(var(--na-u) * 1.4) calc(var(--na-u) * 2.8) rgba(var(--na-ombre), .36) !important; }
-.na-w--deplace { cursor: grabbing; opacity: .94; }
+/* Tenu, il se souleve (et penche s'il voyage) ; il suit la souris sans retard. */
+.na-w--deplace, .na-w--tire { z-index: 3; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s; box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent), 0 calc(var(--na-u) * 1.4) calc(var(--na-u) * 2.8) rgba(var(--na-ombre), .36) !important; }
+.na-w--deplace { cursor: grabbing; opacity: .94; transform: scale(1.045) rotate(-1.6deg); }
+.na-w--tire { transform: scale(1.015); }
+/* Lache, il reste devant le temps de rebondir sur sa case et de se reposer a plat. */
+.na-w--pose { z-index: 3; transition: left .46s cubic-bezier(.3, 1.9, .5, 1), top .46s cubic-bezier(.3, 1.9, .5, 1), width .46s cubic-bezier(.3, 1.9, .5, 1), height .46s cubic-bezier(.3, 1.9, .5, 1), transform .46s cubic-bezier(.3, 1.9, .5, 1), box-shadow .3s, opacity .2s; }
 .na-grille--prise .na-w__corps { pointer-events: none; }
 .na-vide { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: calc(var(--na-u) * 1) calc(var(--na-u) * 2); border-radius: calc(var(--na-u) * 1.2); font-size: calc(var(--na-u) * 1.4); background: color-mix(in srgb, var(--na-surface) 88%, transparent); }
 /* Ou le widget tenu se posera. */
-.na-grille__place { z-index: 1; border: calc(var(--na-u) * .18) dashed var(--na-accent); background: color-mix(in srgb, var(--na-accent) 16%, transparent); pointer-events: none; transition: left .16s, top .16s, width .16s, height .16s; }
+.na-grille__place { z-index: 1; border: calc(var(--na-u) * .18) dashed var(--na-accent); background: color-mix(in srgb, var(--na-accent) 16%, transparent); pointer-events: none; transition: left .24s cubic-bezier(.34, 1.32, .64, 1), top .24s cubic-bezier(.34, 1.32, .64, 1), width .24s cubic-bezier(.34, 1.32, .64, 1), height .24s cubic-bezier(.34, 1.32, .64, 1); }
 
 .na-w header { display: flex; align-items: center; gap: calc(var(--na-u) * .5); height: calc(var(--na-u) * 1.6); white-space: nowrap; }
 .na-page .na-w__titre { display: flex; align-items: center; gap: calc(var(--na-u) * .5); min-width: 0; margin: 0 calc(var(--na-u) * -.3); padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * .5); font-size: calc(var(--na-u) * 1.08); cursor: inherit; color: var(--na-accent-texte); }
