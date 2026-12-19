@@ -20,7 +20,7 @@
     "presence_bilan_passif": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
     "presence_compte_de_resultat": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
     "presence_annexes": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },
-    "presence_declaration_confidentialite": { "verdict": "SansObjet", "trouve": "aucune confidentialité demandée", "source": "DMTDCA_CONFIDENTIALITE", "attendu": "non exigé", "sourceAttendue": "DMTDCA_CONFIDENTIALITE" },
+    "presence_declaration_confidentialite": { "verdict": "JeNeSaisPas", "raison": "aucune confidentialité demandée ; une déclaration jointe à tort ne peut pas être exclue : pièces introuvables" },
     "presence_bilan_simplifie": { "verdict": "SansObjet", "trouve": "pas de présentation simplifiée", "source": "DMTDCA_PRESENTATION_SIMPLIFIEE", "attendu": "non exigé", "sourceAttendue": "DMTDCA_PRESENTATION_SIMPLIFIEE" },
     "presence_rapport_cac": { "verdict": "SansObjet", "trouve": "aucun commissaire aux comptes déclaré", "source": "DMTDCA_NOM_FICHIER_RAPPORT_CAC", "attendu": "non exigé", "sourceAttendue": "DMTDCA_NOM_FICHIER_RAPPORT_CAC" },
     "presence_affectation_resultat": { "verdict": "JeNeSaisPas", "raison": "pièces introuvables" },

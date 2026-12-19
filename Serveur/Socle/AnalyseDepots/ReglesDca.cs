@@ -146,13 +146,13 @@ public static partial class ReglesDca
             [Siren] = () => RegleSiren(d), [Denomination] = () => RegleDenomination(d), [DateCloture] = () => RegleDateCloture(d),
             [ClotureStatutaire] = () => RegleClotureStatutaire(d), [FinSociete] = () => RegleFinSociete(d),
             [ContinuiteExercices] = () => RegleContinuite(d), [ExerciceDejaDepose] = () => RegleDejaDepose(d),
-            [NiveauConfidentialite] = () => RegleNiveau(d), [Holding] = () => RegleHolding(d),
+            [NiveauConfidentialite] = () => RegleNiveau(d, p), [Holding] = () => RegleHolding(d),
             [FichiersDeclares] = () => RegleFichiers(d, p), [PagesLisibles] = () => ReglePagesLisibles(p),
             [PresenceBilanActif] = () => Presence(d, p, NaturePiece.BilanActif, "le bilan actif", Toujours(d)),
             [PresenceBilanPassif] = () => Presence(d, p, NaturePiece.BilanPassif, "le bilan passif", Toujours(d)),
             [PresenceCompteResultat] = () => Presence(d, p, NaturePiece.CompteResultat, "le compte de résultat", Toujours(d)),
             [PresenceAnnexes] = () => Presence(d, p, NaturePiece.Annexe, "l'annexe", AttenduAnnexes(d)),
-            [PresenceDeclaration] = () => Presence(d, p, NaturePiece.DeclarationConfidentialite, "la déclaration de confidentialité", AttenduDeclaration(d)),
+            [PresenceDeclaration] = () => RegleDeclaration(d, p),
             [PresenceBilanSimplifie] = () => Presence(d, p, NaturePiece.BilanSimplifie, "le bilan simplifié", AttenduBilanSimplifie(d)),
             [PresenceRapportCac] = () => Presence(d, p, NaturePiece.RapportCommissaireComptes, "le rapport du commissaire aux comptes", AttenduRapportCac(d)),
             [PresenceAffectation] = () => RegleAffectation(d, p),
@@ -593,8 +593,9 @@ public static partial class ReglesDca
     ///      sont absents (FluxGeneriqueDca.cs:700-710) ; elle ne se compare qu'a eux. Jusqu'a dca-1.1.0 elle etait comparee au niveau : en
     ///      mode expert, ses « non » par construction bloquaient (lot 8 : 87 blocages a tort sur 167 depots mesures ; 17 217 des 22 724
     ///      depots tranches de RIG_DEV depuis 2025, aux niveaux 1, 2 et 4, l'auraient ete).
+    ///   3. Les PIECES (lot 18, dca-1.8.0) : la base qui concorde ne suffit plus a « Conforme », voir <see cref="NiveauDesPieces"/>.
     /// </summary>
-    private static Regle RegleNiveau(DossierDca d)
+    private static Regle RegleNiveau(DossierDca d, Pieces p)
     {
         var f = d.Flux;
         string Flux(bool b, bool r, bool s) => $"bilan confidentiel {(b ? "oui" : "non")}, résultat confidentiel {(r ? "oui" : "non")}, présentation simplifiée {(s ? "oui" : "non")}";
@@ -623,9 +624,98 @@ public static partial class ReglesDca
         if (f.PresentationSimplifiee != (i.DepotSimplifie ?? false)) ecarts.Add("présentation simplifiée de la ligne du flux");
         var expert = new[] { b.Champ, r.Champ, s.Champ }.Any(c => c?.StartsWith("modeExpert", StringComparison.Ordinal) == true);
         return ecarts.Count == 0
-            ? Ok(preuve, expert ? "le niveau concorde avec les cases du mode expert ; la ligne du flux porte ce que RIG v2 recopie de compteBilan et compteResultat (absents en mode expert : « non »)"
-                                : "le flux déclare les confidentialités du JSON INPI")
+            ? NiveauDesPieces(d, p, n, preuve, expert ? "le niveau concorde avec les cases du mode expert ; la ligne du flux porte ce que RIG v2 recopie de compteBilan et compteResultat (absents en mode expert : « non »)"
+                                                     : "le flux déclare les confidentialités du JSON INPI")
             : Non(preuve, $"écart : {string.Join(", ", ecarts)} -- à revoir, RIG v2 coche d'office celles du flux (PROC_DCA.cs:1722-1730)", null);
+    }
+
+    /// <summary>
+    /// LE NIVEAU QUE PORTENT LES PIECES (lot 18, dca-1.8.0) : la definition de RIG v2 (coherenceNiveauxConfi, RigServiceWeb IADca.cs:363 :
+    /// « cohérence entre le niveau de confidentialité déclaré dans le JSON INPI et celui détecté via les pièces »). La base qui concorde ne
+    /// la prouve pas : flux 71466 de RIG_DEV, « compte de résultat » demande, declaration de confidentialite TOTALE jointe, reclame
+    /// (« or vous avez joint une déclaration de confidentialité totale ») puis valide -- dca-1.7.0 le disait Conforme, la garde « zero defaut
+    /// laisse passer » du banc de fiabilite l'a releve. Le type de la declaration se lit a son CORPS, pas a son titre (« declaration de
+    /// confidentialite des comptes annuels » est aussi dans l'avertissement « … constitue un faux » des deux modeles) : « ne seront pas
+    /// rendus publics » (les comptes annuels : confidentialite totale, niveau 1) contre « ne sera pas rendu public » ou « confidentialité du
+    /// compte de résultat » (niveaux 2 et 4). Mesure le 19/12/2026 sur les 563 declarations du partage du greffe 9995 : 192 n'ont que la
+    /// premiere, 77 que la seconde, aucune les deux, 245 sans texte, 49 ni l'une ni l'autre.
+    ///   - Pieces non lues : « Je ne sais pas ».
+    ///   - Aucune confidentialite demandee : une declaration jointe (<see cref="DeclarationJointe"/>) est « Je ne sais pas » ; sinon Conforme.
+    ///   - Niveau 1, 2 ou 4 : Conforme seulement si la declaration ne porte que la formule de ce niveau ; l'autre formule, les deux, aucune,
+    ///     aucune declaration sure : « Je ne sais pas » (jamais Non conforme : l'ecart n'est pas mesure sur des depots valides).
+    ///   - Niveau 3 (presentation simplifiee) : aucun modele releve, « Je ne sais pas ».
+    /// La preuve reste celle de la base (flux contre JSON INPI) ; la phrase de la declaration est citee dans la raison.
+    /// </summary>
+    private static Regle NiveauDesPieces(DossierDca d, Pieces p, int n, Preuve preuve, string concorde)
+    {
+        if (!p.Disponibles) return NeSaitPas($"{concorde} ; le niveau que portent les pièces n'est pas lu : {p.Raison}", preuve);
+        if (n == 0)
+            return DeclarationJointe(d, p) is { } jointe
+                ? NeSaitPas($"aucune confidentialité demandée, mais {jointe} : dépôt entièrement public, déclaration à retirer ou confidentialité oubliée -- à revoir", preuve)
+                : Ok(preuve, $"{concorde} ; aucune déclaration de confidentialité dans les pièces");
+        if (n is not (1 or 2 or 4))
+            return NeSaitPas($"{concorde} ; {LibelleNiveau(n)} demandée : le type de la déclaration jointe n'est pas lu par le code (aucun modèle relevé)", preuve);
+        var declarations = Declarations(p);
+        if (declarations.Count == 0) return NeSaitPas($"{concorde} ; le niveau que porte la déclaration n'est pas lu : {SansDeclaration(p)}", preuve);
+        var lues = declarations.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte)
+                                                .SelectMany(pg => TypesDeDeclaration(pg.Texte).Select(t => new TexteLu(t.Type, t.Phrase, x, pg)))).ToList();
+        var attendu = n == 1 ? DeclarationTotale : DeclarationDuResultat;
+        var types = lues.Select(l => l.Valeur).Distinct().ToList();
+        string Cite(TexteLu l) => $"la déclaration « {l.Piece.Fichier} » (page {l.Page.Numero}) est celle {l.Valeur} : « {l.Phrase} »";
+        if (types.Count == 1 && types[0] == attendu) return Ok(preuve, $"{concorde} ; {Cite(lues[0])}");
+        if (types.Count > 1)
+            return NeSaitPas($"{concorde} ; la déclaration porte les deux formules ({Cite(lues.First(l => l.Valeur == attendu))} ; {Cite(lues.First(l => l.Valeur != attendu))}) : son type se lit sur la pièce", preuve);
+        if (types.Count == 1)
+            return NeSaitPas($"{concorde}, mais {Cite(lues[0])}, alors que le niveau demandé est « {LibelleNiveau(n)} » : déclaration à remplacer -- à revoir", preuve);
+        var illisibles = declarations.SelectMany(x => x.PagesIllisibles()).ToList();
+        return NeSaitPas($"{concorde} ; le type de la déclaration n'est pas lu (ni « ne seront pas rendus publics », ni « ne sera pas rendu public », ni « confidentialité du compte de résultat »)"
+                         + (illisibles.Count > 0 ? $" ; pièce illisible ({string.Join(" ; ", illisibles)})" : ""), preuve);
+    }
+
+    private const string DeclarationTotale = "des comptes annuels (confidentialité totale)", DeclarationDuResultat = "du compte de résultat";
+
+    /// <summary>Les formules qui disent le type d'une declaration de confidentialite sur une page : (type, phrase citee).</summary>
+    private static IEnumerable<(string Type, string Phrase)> TypesDeDeclaration(string texte)
+        => Mentions(texte, ComptesNonPublics()).Select(ph => (DeclarationTotale, ph))
+           .Concat(Mentions(texte, ResultatNonPublic()).Select(ph => (DeclarationDuResultat, ph)));
+
+    [GeneratedRegex(@"ne seront pas rendus publics")]
+    private static partial Regex ComptesNonPublics();
+
+    [GeneratedRegex(@"ne sera pas rendu public\b|confidentialite du compte de resultat")]
+    private static partial Regex ResultatNonPublic();
+
+    /// <summary>Une declaration de confidentialite jointe au depot : une piece que le classement reconnait SUREMENT comme telle, ou celle que la
+    /// ligne du flux declare (DMTDCA_NOM_FICHIER_DECLA_CONFI). Null : aucune.</summary>
+    private static string? DeclarationJointe(DossierDca d, Pieces p)
+    {
+        foreach (var x in Declarations(p))
+            if (x.Reperages.FirstOrDefault(r => r.Nature == NaturePiece.DeclarationConfidentialite && r.Sur) is { } r)
+                return $"la pièce « {x.Fichier} » est une déclaration de confidentialité (page {r.Page} : « {r.Phrase} »)";
+        return d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "DMTDCA_NOM_FICHIER_DECLA_CONFI" && !string.IsNullOrWhiteSpace(f.Nom)) is { } f
+            ? $"le flux déclare une déclaration de confidentialité « {f.Nom} » (DMTDCA_NOM_FICHIER_DECLA_CONFI)" : null;
+    }
+
+    /// <summary>
+    /// La declaration de confidentialite (presence_declaration_confidentialite). Exigee (confidentialite demandee) : sa presence
+    /// (<see cref="Presence"/>). Non exigee : « Sans objet » SEULEMENT si les pieces sont lues et qu'aucune declaration n'y est jointe -- une
+    /// declaration jointe a un depot entierement public est un defaut que les greffiers reclament (flux 67473 de RIG_DEV : « Merci de
+    /// supprimer le document "déclaration de confidentialité", vous avez opté pour un dépôt entièrement public », reclame puis valide ;
+    /// dca-1.7.0 rendait « sans objet » sans lire les pieces, la garde « zero defaut laisse passer » l'a releve). Jointe, ou pieces non
+    /// lues : « Je ne sais pas » (lot 18, dca-1.8.0).
+    /// </summary>
+    private static Regle RegleDeclaration(DossierDca d, Pieces p)
+    {
+        // fix-ok: flux 67473 et 71466 de RIG_DEV, defauts laisses passer mesures par AnalyseDcaFiabiliteCheck --mesure (19/12/2026, dca-1.7.0) :
+        // la confidentialite rendue « sans objet » ou Conforme sur la base seule, sans lire la declaration jointe.
+        const string libelle = "la déclaration de confidentialité";
+        var attente = AttenduDeclaration(d);
+        if (attente.Attendue) return Presence(d, p, NaturePiece.DeclarationConfidentialite, libelle, attente);
+        var preuve = new Preuve(attente.Pourquoi, attente.Source, $"{libelle} non exigé(e)", attente.Source);
+        if (!p.Disponibles) return NeSaitPas($"{attente.Pourquoi} ; une déclaration jointe à tort ne peut pas être exclue : {p.Raison}", preuve);
+        if (DeclarationJointe(d, p) is { } jointe)
+            return NeSaitPas($"{attente.Pourquoi}, mais {jointe} : dépôt entièrement public, la déclaration est à retirer (ou la confidentialité à demander) -- à revoir", preuve);
+        return SansObjet(preuve, $"{attente.Pourquoi} ; aucune déclaration de confidentialité dans les pièces");
     }
 
     /// <summary>

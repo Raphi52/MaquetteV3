@@ -482,8 +482,8 @@ public static class Garde
 
     /// <summary>
     /// Les controles du moteur V3 qui font MOINS BIEN que la reference, au-dela de <paramref name="marge"/> (une fraction : 0,05 = 5 points) :
-    /// un controle juge dans la reference qui ne l'est plus ; un taux d'accord plus bas ; un taux de laisses passer a tort ou de bloques a tort
-    /// plus haut. Le total de tous les controles suit la meme regle. Vide = rien de pire.
+    /// un controle juge dans la reference qui ne l'est plus ; un taux d'accord plus bas ; un taux de bloques a tort plus haut. Le total de tous
+    /// les controles suit la meme regle. Vide = rien de pire. Les LAISSES PASSER A TORT n'ont pas de marge (lot 18) : <see cref="LaissesPasser"/>.
     /// </summary>
     public static List<string> Regressions(Mesure actuelle, ScoreSection reference, double marge)
     {
@@ -497,14 +497,41 @@ public static class Garde
                 pires.Add($"{nom} : plus aucun jugement réel ({apres.RaisonSansTaux}), alors que la référence avait un accord de {Pourcent(avant.TauxAccord)}");
             else if (apres.TauxAccord < avant.TauxAccord - marge - Epsilon)
                 pires.Add($"{nom} : accord {Pourcent(apres.TauxAccord)} ({apres.AccordsRetenus}/{apres.Retenus}) contre {Pourcent(avant.TauxAccord)} ({avant.AccordsRetenus}/{avant.Retenus}) dans la référence");
-            if (apres.Taux(apres.PassesATort) > avant.Taux(avant.PassesATort) + marge + Epsilon)
-                pires.Add($"{nom} : laissés passer à tort {Pourcent(apres.Taux(apres.PassesATort))} ({apres.PassesATort}/{apres.Juges}) contre {Pourcent(avant.Taux(avant.PassesATort))} dans la référence");
             if (apres.Taux(apres.BloquesATort) > avant.Taux(avant.BloquesATort) + marge + Epsilon)
                 pires.Add($"{nom} : bloqués à tort {Pourcent(apres.Taux(apres.BloquesATort))} ({apres.BloquesATort}/{apres.Juges}) contre {Pourcent(avant.Taux(avant.BloquesATort))} dans la référence");
         }
         foreach (var (c, avant) in reference.Controles) Comparer(c, avant, actuelle.ParControle.GetValueOrDefault(c, Compte.Vide));
         Comparer("(tous les contrôles)", reference.Total, actuelle.Total);
         return pires;
+    }
+
+    /// <summary>
+    /// LA GARDE « ZERO DEFAUT LAISSE PASSER » (lot 18), SANS MARGE ni reference : le moteur V3 ne laisse JAMAIS passer ce que le greffier a
+    /// arrete. Une ligne par cas, vide = vert :
+    ///   (a) un depot RECLAME ou REFUSE par le greffier dont le moteur V3 dit « prêt à valider » ;
+    ///   (b) un controle que le moteur V3 rend Conforme -- ou Sans objet, qui laisse passer aussi -- la ou le greffier a releve ce defaut (motif
+    ///       rattache par la table, ou avis du greffier : <see cref="Reference.Verites"/>) ;
+    ///   (c) un « prêt à valider » dont un controle n'est ni Conforme ni Sans objet justifie (MoteurAnalyse.LaissePasser) : la synthese
+    ///       n'aurait pas du le rendre.
+    /// Un « je ne sais pas » sur un defaut n'est PAS un laisse passer : le depot part au greffier.
+    /// </summary>
+    public static List<string> LaissesPasser(Evaluation e, Correspondances table)
+    {
+        var l = new List<string>();
+        foreach (var d in e.Depots.Where(d => d.V3 is not null))
+        {
+            var a = d.V3!;
+            var pret = AnalyseV3.Synthese(a) == "prêt à valider";
+            if (pret && d.Decision.Etat is "N" or "O")
+                l.Add($"flux {d.Decision.IdFlux} ({d.Decision.EtatLisible}) : le moteur V3 le dit « prêt à valider » alors que le greffier l'a {d.Decision.EtatLisible}");
+            foreach (var (c, v) in Reference.Verites(d.Decision, table, a.Resultats.Select(r => r.Id)))
+                if (v.Verite == Verite.NonConforme && a.Resultats.First(r => r.Id == c) is var r && AnalyseV3.Rendre(r) == Rendu.Passe)
+                    l.Add($"flux {d.Decision.IdFlux} ({d.Decision.EtatLisible}, {v.Origine}), {c} : « {(r.Verdict == Verdict.SansObjet ? "sans objet" : "conforme")} » alors que le greffier a relevé ce défaut — {Texte.Court(r.Raison ?? "", 160)}");
+            if (pret)
+                foreach (var r in a.Resultats.Where(r => !MoteurAnalyse.LaissePasser(r)))
+                    l.Add($"flux {d.Decision.IdFlux} : « prêt à valider » avec {r.Id} « {r.Verdict switch { Verdict.JeNeSaisPas => "je ne sais pas", Verdict.NonConforme => "non conforme", Verdict.SansObjet => "sans objet sans raison", var x => x.ToString() }} » — la synthèse ne devait pas le rendre");
+        }
+        return l;
     }
 
     /// <summary>Le taux d'accord d'un compte pour le rapport : « — » et la raison quand aucun jugement reel n'a ete rendu, jamais un pourcentage.</summary>
@@ -539,11 +566,13 @@ public sealed record BlocageExplique(IReadOnlyList<int> Flux, string Controle, s
         => File.Exists(chemin) ? JsonSerializer.Deserialize<Fichier>(File.ReadAllText(chemin), Json.Options)?.Blocages ?? [] : [];
 }
 
-/// <summary>Ce qui decrit la mesure en tete du rapport.</summary>
+/// <summary>Ce qui decrit la mesure en tete du rapport. <see cref="Signature"/> : la detection locale des signatures (lot 15), reglee ou
+/// non ; <see cref="FluxDansCopieV3"/> : les flux dont le moteur a lu le dossier dans la copie V3 de dev -- ceux que l'ecran DCA de
+/// l'application de dev peut ouvrir.</summary>
 public sealed record Contexte(DateTime Le, string Mode, string Source, string Periode, string BaseV3, string Pieces, string Lecture,
                               int TranchesV, int TranchesN, int TranchesO, int AvecV2, int V3Joues, int V3AvecPieces, int V3Absents,
                               int PiecesJoignables, int Avis, IReadOnlyList<string> Remarques, CopieComparee? Copie = null,
-                              IReadOnlyList<ReponseV2>? ToutesReponsesV2 = null);
+                              IReadOnlyList<ReponseV2>? ToutesReponsesV2 = null, string? Signature = null, IReadOnlyList<int>? FluxDansCopieV3 = null);
 
 /// <summary>Une reponse de l'IA de RIG v2 (DMTDCA_JSON_IA) lue en base, <see cref="Tranche"/> ou non : un depot que le greffier n'a pas encore
 /// traite (DMTDCA_DATE_TRAITEMENT_RIG vide) a une reponse mais aucune verite, donc rien a mesurer.</summary>
@@ -570,8 +599,11 @@ public static class Rapport
         t.AppendLine($"| Moteur V3 | version `{MoteurAnalyse.Version}`, lu sur {Cellule(x.BaseV3)} |");
         t.AppendLine($"| Pièces des flux | {Cellule(x.Pieces)} |");
         t.AppendLine($"| Lecture IA du moteur V3 (étage 2) | {Cellule(x.Lecture)} |");
+        if (x.Signature is { } signature) t.AppendLine($"| Signature vue sur l'image de la page | {Cellule(signature)} |");
         t.AppendLine($"| Table motifs → contrôles | `{table.Version}` (`tests\\AnalyseDcaFiabiliteCheck\\correspondances.json`) |");
         t.AppendLine();
+
+        Tete(t, x, e, table);
 
         t.AppendLine("## Les dépôts mesurés");
         t.AppendLine();
@@ -619,6 +651,11 @@ public static class Rapport
 
         t.AppendLine("## Garde de non-régression");
         t.AppendLine();
+        var laisses = Garde.LaissesPasser(e, table);
+        t.AppendLine(laisses.Count == 0
+            ? "**Zéro défaut laissé passer** (sans marge) : aucun dépôt réclamé ou refusé ne sort « prêt à valider », aucun contrôle ne rend conforme ou sans objet un défaut relevé par le greffier."
+            : $"**{laisses.Count} défaut(s) laissé(s) passer — le banc est rouge** (sans marge) ; le détail est en tête du rapport.");
+        t.AppendLine();
         if (!referenceLue) t.AppendLine("Aucun score de référence pour cette mesure dans `docs\\analyse-dca\\score-reference.json` : rien à comparer.");
         else if (regressions.Count == 0) t.AppendLine($"Le moteur V3 ne fait moins bien que le score de référence sur aucun contrôle (marge {Garde.Pourcent(marge)}).");
         else
@@ -635,6 +672,98 @@ public static class Rapport
         t.AppendLine("4. Un dépôt réclamé ou refusé ne tranche que les contrôles visés par ses motifs ; les autres ne comptent pas.");
         t.AppendLine("5. IA de RIG v2 : `CORRESPOND` = passe, `PAS DE CORRESPONDANCE` = bloque, `PROCHE` = je ne sais pas ; un contrôle jugé sur plusieurs pièces garde le plus sévère ; ses ids sont ramenés à ceux du moteur V3 par la table (`aliasV2`). Moteur V3 : Conforme et Sans objet = passe, Non conforme = bloque.");
         return t.ToString();
+    }
+
+    /// <summary>
+    /// LA TETE DU RAPPORT (lot 18) : ce que le moteur V3 laisse passer et ce qu'il envoie au greffier, calcule sur la mesure. Combien de depots
+    /// sortent « prêt à valider » et ce qu'en a decide le greffier ; combien partent au greffier et pourquoi (les controles qui empechent
+    /// « prêt à valider », dont ceux qui l'empechent SEULS) ; le nombre de defauts laisses passer (<see cref="Garde.LaissesPasser"/>, 0 exige) ;
+    /// et SUR QUOI ce zero est prouve : les depots reclames ou refuses dont les pieces ont ete lues -- un depot aux pieces introuvables est
+    /// « impossible », il ne peut pas sortir « prêt à valider » -- et les defauts releves par le greffier que le moteur a reellement juges.
+    /// </summary>
+    private static void Tete(StringBuilder t, Contexte x, Evaluation e, Correspondances table)
+    {
+        var v3 = e.Depots.Where(d => d.V3 is not null).ToList();
+        if (v3.Count == 0) return;
+        string S(DossierMesure d) => AnalyseV3.Synthese(d.V3!);
+        int Etat(IEnumerable<DossierMesure> l, string etat) => l.Count(d => d.Decision.Etat == etat);
+        var prets = v3.Where(d => S(d) == "prêt à valider").OrderBy(d => d.Decision.IdFlux).ToList();
+        var greffier = v3.Where(d => S(d) != "prêt à valider").ToList();
+        var laisses = Garde.LaissesPasser(e, table);
+        var lus = v3.Where(d => AnalyseV3.PiecesLues(d.V3!)).ToList();
+        var reclames = v3.Where(d => d.Decision.Etat is "N" or "O").ToList();
+        var reclamesLus = reclames.Where(d => AnalyseV3.PiecesLues(d.V3!)).OrderBy(d => d.Decision.IdFlux).ToList();
+        // Les defauts releves par le greffier (verite non conforme, controle x depot) sur les depots dont les pieces sont lues, et ce qu'en rend le moteur.
+        var defauts = lus.SelectMany(d => Reference.Verites(d.Decision, table, d.V3!.Resultats.Select(r => r.Id))
+                             .Where(kv => kv.Value.Verite == Verite.NonConforme)
+                             .Select(kv => (Depot: d, Controle: kv.Key, Rendu: AnalyseV3.Rendre(d.V3!.Resultats.First(r => r.Id == kv.Key))))).ToList();
+        var juges = defauts.Where(j => j.Rendu != Rendu.NonJuge).ToList();
+
+        t.AppendLine("## En tête : ce que le moteur V3 laisse passer, et ce qu'il envoie au greffier");
+        t.AppendLine();
+        t.AppendLine("| | |");
+        t.AppendLine("|---|---|");
+        t.AppendLine($"| Dépôts analysés par le moteur V3 | {N(v3.Count)} (validés : {N(Etat(v3, "V"))} · réclamés : {N(Etat(v3, "N"))} · refusés : {N(Etat(v3, "O"))}) |");
+        t.AppendLine($"| **Prêt à valider** | {N(prets.Count)} — validés par le greffier : {N(Etat(prets, "V"))} · réclamés : {N(Etat(prets, "N"))} · refusés : {N(Etat(prets, "O"))} |");
+        t.AppendLine($"| **Partent au greffier** | {N(greffier.Count)} — à revoir : {N(greffier.Count(d => S(d) == "à revoir"))} · à réclamer : {N(greffier.Count(d => S(d) == "à réclamer"))} · impossible (pièces introuvables ou analyse en échec) : {N(greffier.Count(d => S(d) == "impossible"))} |");
+        t.AppendLine($"| **Défauts laissés passer** (garde sans marge : 0 exigé) | {(laisses.Count == 0 ? "**0**" : $"**{N(laisses.Count)} — ROUGE**")} |");
+        t.AppendLine();
+        foreach (var l in laisses) t.AppendLine($"- **Laissé passer** : {Cellule(l)}");
+        if (laisses.Count > 0) t.AppendLine();
+
+        if (prets.Count > 0)
+        {
+            t.AppendLine($"**Les {N(prets.Count)} dépôts « prêt à valider »** — chaque contrôle y est conforme ou sans objet avec sa raison :");
+            t.AppendLine();
+            t.AppendLine("| Flux | Décision du greffier | Conformes | Sans objet | Dossier lu dans la copie V3 de dev (écran DCA de dev) |");
+            t.AppendLine("|---:|---|---:|---:|---|");
+            foreach (var d in prets.Take(40))
+                t.AppendLine($"| {d.Decision.IdFlux} | {d.Decision.EtatLisible} | {N(d.V3!.Resultats.Count(r => r.Verdict == Verdict.Conforme))} | {N(d.V3!.Resultats.Count(r => r.Verdict == Verdict.SansObjet))} | {(x.FluxDansCopieV3 is null ? "—" : x.FluxDansCopieV3.Contains(d.Decision.IdFlux) ? "oui" : "non (lu dans la base source)")} |");
+            if (prets.Count > 40) t.AppendLine($"| … | {N(prets.Count - 40)} autres | | | |");
+            t.AppendLine();
+        }
+
+        // Sur quoi le zero est prouve.
+        var parRendu = string.Join(" · ", new[] { (Rendu.Bloque, "bloqués (non conforme)"), (Rendu.NeSaitPas, "signalés (je ne sais pas)"), (Rendu.Passe, "laissés passer") }
+            .Select(r => $"{r.Item2} {N(juges.Count(j => j.Rendu == r.Item1))}"));
+        var nonJuges = defauts.Where(j => j.Rendu == Rendu.NonJuge).GroupBy(j => CauseNonJugeV3(j.Depot.V3!, j.Controle)).OrderByDescending(g => g.Count())
+            .Select(g => $"{g.Key} ×{N(g.Count())}").ToList();
+        t.AppendLine("**Sur quoi ce zéro est prouvé.**");
+        t.AppendLine();
+        t.AppendLine($"- **Dépôts réclamés ou refusés** : {N(x.TranchesN + x.TranchesO)} tranchés dans la période ; {N(reclames.Count)} dans le périmètre du moteur V3 ; **leurs pièces lues pour {N(reclamesLus.Count)}**"
+                     + (reclamesLus.Count == 0 ? "" : $" (flux {string.Join(", ", reclamesLus.Select(d => $"{d.Decision.IdFlux} {d.Decision.EtatLisible} → {S(d)}"))})")
+                     + $". Le point (a) — aucun réclamé ou refusé « prêt à valider » — n'est **prouvé que sur ces {N(reclamesLus.Count)}** : les {N(reclames.Count - reclamesLus.Count)} autres sont « impossible » (pièces introuvables), ils partent au greffier sans avoir été lus.");
+        t.AppendLine($"- **Défauts relevés par le greffier sur des dépôts aux pièces lues** (contrôle × dépôt, motif rattaché ou avis) : {N(defauts.Count)} — jugés par le moteur V3 : {N(juges.Count)} ({parRendu})"
+                     + (nonJuges.Count == 0 ? "" : $" ; non jugés : {N(defauts.Count - juges.Count)} ({string.Join(" ; ", nonJuges)})")
+                     + $". Le point (b) — aucun défaut rendu conforme ou sans objet — est prouvé sur les {N(juges.Count)} jugés.");
+        t.AppendLine($"- **Pourquoi si peu de réclamés avec leurs pièces** : le partage ne garde que les pièces de {N(x.PiecesJoignables)} des {N(x.TranchesV + x.TranchesN + x.TranchesO)} dépôts tranchés de la période. Les pièces des dépôts validés plus anciens sont archivées dans Vidiged (base DEPOT), qui n'est pas déclarée en dev ; celles des dépôts réclamés ou refusés ne sont pas archivées (information du plan, non mesurée par ce banc). Les dépôts validés après une réclamation entrent dans le point (b) quand leurs pièces sont lues.");
+        t.AppendLine();
+
+        // Pourquoi les autres partent au greffier : chaque controle qui empeche « prêt à valider », et les impossibles par raison.
+        t.AppendLine("### Pourquoi ils partent au greffier");
+        t.AppendLine();
+        var impossibles = greffier.Where(d => S(d) == "impossible").ToList();
+        if (impossibles.Count > 0)
+            t.AppendLine($"**« Impossible » : {N(impossibles.Count)} dépôts**, sans synthèse : "
+                         + string.Join(" ; ", impossibles.GroupBy(d => Generique(d.V3!.Raison ?? "")).OrderByDescending(g => g.Count()).Select(g => $"{Cellule(g.Key)} ×{N(g.Count())}")) + ".");
+        var finis = greffier.Where(d => S(d) != "impossible").ToList();
+        var retenus = finis.Select(d => (Depot: d, Controles: d.V3!.Resultats.Where(r => !MoteurAnalyse.LaissePasser(r)).ToList())).ToList();
+        t.AppendLine();
+        t.AppendLine($"**« À revoir » ou « à réclamer » : {N(finis.Count)} dépôts.** Chaque contrôle qui empêche « prêt à valider » (il ne rend ni conforme ni sans objet avec sa raison) ; « lui seul » : les dépôts qu'il est seul à retenir — ils seraient « prêt à valider » s'il tranchait conforme.");
+        t.AppendLine();
+        t.AppendLine("| Contrôle | id | Dépôts qu'il retient | dont lui seul | Ce qu'il rend le plus souvent |");
+        t.AppendLine("|---|---|---:|---:|---|");
+        foreach (var g in retenus.SelectMany(y => y.Controles.Select(r => (y.Depot, r, Seul: y.Controles.Count == 1))).GroupBy(y => y.r.Id)
+                                 .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var rendu = g.GroupBy(y => $"{y.r.Verdict switch { Verdict.JeNeSaisPas => "je ne sais pas", Verdict.NonConforme => string.IsNullOrWhiteSpace(y.r.MotifReclamation) ? "non conforme sans motif" : "non conforme avec motif", Verdict.SansObjet => "sans objet sans raison", var v => v.ToString() }} : {Generique(y.r.Raison ?? "")}")
+                         .OrderByDescending(y => y.Count()).First();
+            t.AppendLine($"| {Cellule(e.Libelles.GetValueOrDefault(g.Key, g.Key))} | `{g.Key}` | {N(g.Count())} | {N(g.Count(y => y.Seul))} | {Cellule(Texte.Court(rendu.Key, 150))} (×{N(rendu.Count())}) |");
+        }
+        t.AppendLine();
+        var parNombre = retenus.GroupBy(y => Math.Min(y.Controles.Count, 6)).OrderBy(g => g.Key).Select(g => $"{(g.Key == 6 ? "6 ou plus" : N(g.Key))} : {N(g.Count())}");
+        t.AppendLine($"Nombre de contrôles qui retiennent chaque dépôt : {string.Join(" · ", parNombre)}.");
+        t.AppendLine();
     }
 
     private static void Hypothese(StringBuilder t, Contexte x, Evaluation e)
