@@ -21,7 +21,7 @@ using UglyToad.PdfPig;
 // fix-ok: causes mesurees le 19/12/2026 -- les debits nuls du releve sont ecrits en blanc dans le .doc (couleur 16777215) : le texte V2 est le
 // texte VISIBLE lu par Word ; la regex des lignes du releve consommait le « ¶ » de la ligne suivante (une ligne sur deux) : lookahead ; le
 // destinataire d'un avis est un parametre de son edition, lu sur l'edition V2.
-internal static class Programme
+internal static partial class Programme
 {
     private static readonly List<string> Echecs = [];
     private static int _controles;
@@ -57,10 +57,12 @@ internal static class Programme
             return 1;
         }
         Console.WriteLine($"Base V3 : {dev.Serveur} / {dev.BaseV3} (greffe {dev.Greffe}) ; documents V2 : RIG_DEV (SQL-DEV\\DEV), lecture seule.");
+        if (SerieModelesHtml) return await SerieAsync(v3, v2, sortie);
 
         await AvisAdmissionAsync(v3, v2, sortie);
         await BordereauLrarAsync(v3, v2, dev.Greffe, sortie);
         await ReleveComptePcAsync(v3, v2, sortie);
+        await ModelesHtmlAsync(v3, v2, sortie);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0 ? $"VERT : {_controles} controles, 0 echec." : $"ROUGE : {Echecs.Count} echec(s) sur {_controles} controles.");
