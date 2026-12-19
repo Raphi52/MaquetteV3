@@ -34,11 +34,13 @@ namespace RigV3Desktop.Pont;
 //                  Preparer = le geste « Valider le dépôt » en « Vérifier » ; Executer apres le « Confirmer ». C'est le greffier qui valide :
 //                  Jarvitel prepare, rien n'est ecrit sans sa confirmation.
 //
-// SUR LE DEPOT ANALYSE (regle du lot 20, web/src/ecrans/analyseDca/PanneauAnalyseDca.tsx, pourquoiPasCeFlux) : le geste de l'ecran ne recoit
-// pas le flux -- EcrivainComptesAnnuels.DematAsync prend la demande DCADEMAT du dossier qui attend (Q, I, N) dont le flux a la date de
-// cloture saisie, la plus recente. Jarvitel saisit la cloture du flux analyse et refuse quand ce geste porterait sur un AUTRE depot (flux
-// plus recent du meme exercice, demande qui n'attend plus, flux sans cloture) : jamais l'analyse d'un depot pour en valider ou en reclamer
-// un autre (<see cref="PourquoiPasCeFlux"/>). Executer relit le flux et l'analyse : s'ils ont change depuis la carte, rien n'est ecrit.
+// SUR LE DEPOT ANALYSE (regle du lot 20, web/src/ecrans/analyseDca/PanneauAnalyseDca.tsx, pourquoiPasCeFlux) : le geste de l'ecran retrouve
+// son flux par la date de cloture saisie -- EcrivainComptesAnnuels.DematAsync prend la demande DCADEMAT du dossier qui attend (Q, I, N) dont
+// le flux a cette cloture, la plus recente. Jarvitel saisit la cloture du flux analyse et refuse quand ce geste porterait sur un AUTRE depot
+// (flux plus recent du meme exercice, demande qui n'attend plus, flux sans cloture) : jamais l'analyse d'un depot pour en valider ou en
+// reclamer un autre (<see cref="PourquoiPasCeFlux"/>). Executer relit le flux et l'analyse : s'ils ont change depuis la carte, rien n'est ecrit.
+// La reclamation porte aussi le flux analyse jusqu'au serveur (« Réclamation ou refus › Flux analysé », lot 22, comme le panneau) : le geste
+// refuse lui-meme, en « Vérifier » comme a l'execution, s'il retrouve un autre flux que celui dont viennent les motifs.
 // Chaque appel au serveur part dans ClientServeur.AuNomDeJarvitel (la porte) : l'ecriture se lit « par Jarvitel » au journal des gestes.
 // ============================================================
 
@@ -149,10 +151,11 @@ public static class OutilsJarvitelAnalyseDca
                                   Decision = GesteEcran.Cle("Réclamation ou refus", "Décision"),
                                   CodeMotif = GesteEcran.Cle("Réclamation ou refus", "Code du motif"),
                                   Motif = GesteEcran.Cle("Réclamation ou refus", "Motif"),
-                                  MontantManquant = GesteEcran.Cle("Réclamation ou refus", "Montant manquant");
+                                  MontantManquant = GesteEcran.Cle("Réclamation ou refus", "Montant manquant"),
+                                  FluxAnalyse = GesteEcran.Cle("Réclamation ou refus", "Flux analysé");
 
     /// <summary>Toutes les cles que ces outils saisissent : le banc les retrouve dans le descripteur PROC_DCA (une cle renommee la-bas rougit).</summary>
-    public static IReadOnlyList<string> Cles => [Numero, Origine, Cloture, Arrivee, Malgre, Decision, CodeMotif, Motif, MontantManquant];
+    public static IReadOnlyList<string> Cles => [Numero, Origine, Cloture, Arrivee, Malgre, Decision, CodeMotif, Motif, MontantManquant, FluxAnalyse];
 
     /// <summary>La decision « Réclamer » de l'etape « Réclamation ou refus » (ReclamationRefusV2.Reclamer).</summary>
     public const string Reclamer = "Réclamer";
@@ -391,6 +394,10 @@ public static class OutilsJarvitelAnalyseDca
     private sealed record GestePrepare(ClientServeur Serveur, string Greffe, string Dossier, int Flux, int Demande, int IdAnalyse, string Synthese,
                                        bool Validation, GesteEcran Geste);
 
+    /// <summary>Le geste qu'une carte de dca-reclamer ou de dca-valider enverra apres le « Confirmer », tel que verifie ; null pour une autre
+    /// carte. Lecture seule ; public parce que le banc AnalyseDcaJarvitelCheck n'a pas l'acces aux membres internes.</summary>
+    public static GesteEcran? GesteDuPlan(PlanEcriture plan) => (plan.Donnees as GestePrepare)?.Geste;
+
     /// <summary>Le flux du dossier et sa derniere analyse, finie : le depot qu'un geste viserait. Refus (erreur de l'outil, aucune carte) sinon.</summary>
     private static async Task<(FluxDuDossier Dossier, FluxDcaDuDossier Flux, AnalyseEnregistree Analyse)> DepotAsync(ClientServeur serveur, string greffe,
         string dossier, int flux, string outil)
@@ -465,6 +472,8 @@ public static class OutilsJarvitelAnalyseDca
         valeurs[Decision] = Reclamer;
         valeurs[CodeMotif] = code;
         valeurs[Motif] = texte;
+        // Le flux dont viennent les motifs, jusqu'au serveur (EcrivainComptesAnnuels.FluxAnalyseAsync) : il refuse un autre depot.
+        valeurs[FluxAnalyse] = f.IdFlux.ToString(CultureInfo.InvariantCulture);
         if (p.MontantManquant is { } m) valeurs[MontantManquant] = m.ToString("0.00", CultureInfo.InvariantCulture);
         var r = await VerifierAsync(serveur, greffe, valeurs, p.MalgreAvertissements, Outil);
 

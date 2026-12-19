@@ -38,7 +38,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        type RCS a une serie de depot de comptes (ActionRcs.AddDepotRcs, ActionRcs\ActionRcs.cs:194-218 : B1..D2 → RDC / B, A1 A2 → RD5 / K,
 ///        AC → RD6 / G (INPI), I1 I2 → RD7 / J (INPI)) ;
 ///     3. « Dématérialisé » : une demande DCADEMAT du dossier attend (qualifiee, interrompue ou reclamee) avec son flux de la meme date de
-///        cloture ; « Guichet » ne valide pas une demande du flux ;
+///        cloture ; « Guichet » ne valide pas une demande du flux ; une reclamation preremplie par l'analyse d'un flux (« Réclamation ou
+///        refus › Flux analysé », plan-d1e0a60a lot 22) ne part que sur CE flux (FluxAnalyseAsync) ;
 ///     4. un exercice DEJA depose a la meme date de cloture refuse, sauf si le dernier depot de cette date etait confidentiel et que le nouveau
 ///        ne l'est pas, ou avait le resultat confidentiel et que le nouveau n'a ni bilan ni resultat confidentiel (ETP_EXERCICES.cs:161-180) ;
 ///     5. un exercice sous injonction de deposer (relance IDCA de sa diligence, Exercice.Injonction, RigMetier Depot\Exercice.cs:265-276) : a
@@ -150,6 +151,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                           ChampSimplifiee = "Présentation simplifiée", ChampConsolides = "Comptes consolidés", ChampArrivee = "Date d'arrivée",
                           ChampMalgre = "Malgré les avertissements";
 
+    /// <summary>« Réclamation ou refus › Flux analysé » (plan-d1e0a60a, lot 22) : le flux DEMAT_DCA dont l'analyse a prérempli la réclamation
+    /// (« Réclamer avec ces motifs » du panneau « Analyse du dépôt », l'outil dca-reclamer de Jarvitel) ; vide, une réclamation saisie à la main.
+    /// Propre au DCA : les autres procédures de l'étape « Réclamation ou refus » (ReclamationRefusV2.Saisies) ne l'ont pas.</summary>
+    internal const string ChampFluxAnalyse = "Flux analysé";
+
     /// <summary>Les origines de la liste « Dossier RCS › Origine » (les groupes de l'ecran).</summary>
     internal const string OrigineGuichet = "Guichet", OrigineDemat = "Dématérialisé (INPI, CREFO)";
 
@@ -177,7 +183,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         GesteEcran.Cle(EtapeExercices, ChampResultatConfidentiel), GesteEcran.Cle(EtapeExercices, ChampSimplifiee),
         GesteEcran.Cle(EtapeExercices, ChampConsolides), GesteEcran.Cle(EtapeExercices, ChampArrivee), GesteEcran.Cle(EtapeExercices, ChampMalgre),
         .. FacturationV2.Saisies, GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation),
-        GesteEcran.Cle(EditionsRcsV2.Etape, EditionsRcsV2.ChampTableau), .. ReclamationRefusV2.Saisies,
+        GesteEcran.Cle(EditionsRcsV2.Etape, EditionsRcsV2.ChampTableau), .. ReclamationRefusV2.Saisies, GesteEcran.Cle(EtapeReclamation, ChampFluxAnalyse),
     ];
 
     internal static string SaisieNonLue(string cle) =>
@@ -272,15 +278,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                 $"Le type RCS « {dossier.TypeRcs} » du dossier {dossier.Numero} n'a pas de numérotation de dépôt des comptes annuels dans RIG v2."));
         var (serie, categorie, inpiSerie) = numerotation;
 
-        // 3. Le flux d'un DCA dematerialise.
-        DematLu? flux = null;
-        if (demat)
-        {
-            flux = await DematAsync(geste, dossier.Id, dateCloture, ct);
-            if (flux is null)
-                return IssueGeste.Refuser(E(EtapeDossier, ChampOrigine,
-                    $"Aucun dépôt dématérialisé (INPI, CREFO) n'attend pour l'exercice clos le {dateCloture:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}."));
-        }
+        // 3. Le flux d'un DCA dematerialise ; puis, une reclamation preremplie par l'analyse d'un flux, ce flux-la seulement (FluxAnalyseAsync).
+        DematLu? flux = demat ? await DematAsync(geste, dossier.Id, dateCloture, ct) : null;
+        if (await FluxAnalyseAsync(geste, flux, dateCloture, ct) is { } autreQueLAnalyse) return autreQueLAnalyse;
+        if (demat && flux is null)
+            return IssueGeste.Refuser(E(EtapeDossier, ChampOrigine,
+                $"Aucun dépôt dématérialisé (INPI, CREFO) n'attend pour l'exercice clos le {dateCloture:dd/MM/yyyy} du dossier {FormeLigne.NumeroGestion(dossier.Numero)}."));
         var aucuneCase = !Coche(S(EtapeExercices, ChampBilanConfidentiel)) && !Coche(S(EtapeExercices, ChampResultatConfidentiel))
                          && !Coche(S(EtapeExercices, ChampSimplifiee)) && !Coche(S(EtapeExercices, ChampConsolides));
         var bilanConfidentiel = flux is not null && aucuneCase ? flux.Confidentiel : Coche(S(EtapeExercices, ChampBilanConfidentiel));
@@ -1107,6 +1110,43 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>La colonne du JSON INPI a lire (DMTDCA_XMLT, convertie en texte), ou NULL si la base du greffe ne l'a pas.</summary>
     private static async Task<string> JsonInpiAsync(GesteEnCours geste, CancellationToken ct)
         => await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XMLT", ct) ? "CONVERT(nvarchar(max), m.DMTDCA_XMLT)" : "CONVERT(nvarchar(max), NULL)";
+
+    /// <summary>
+    /// LA RECLAMATION PREREMPLIE PAR L'ANALYSE D'UN FLUX (plan-d1e0a60a, lot 22 ; relecture finale : la date de cloture changee APRES le
+    /// preremplissage prenait le depot de la nouvelle date avec les motifs de l'ancien). « Réclamer avec ces motifs » (panneau « Analyse du
+    /// dépôt ») et l'outil dca-reclamer de Jarvitel posent, avec les motifs, le flux dont l'analyse les a proposes (<see cref="ChampFluxAnalyse"/>).
+    /// Le geste retrouve son flux par la date de cloture saisie (<paramref name="trouve"/>, DematAsync ; null au guichet ou sans flux de cette
+    /// date) : si ce n'est pas le flux analyse, les motifs ne disent pas ce depot -- refus, en « Vérifier » comme a l'execution (rien n'est
+    /// ecrit avant ce controle). Champ vide : une reclamation saisie a la main, le geste est celui d'avant. Null : rien a redire.
+    /// </summary>
+    private static async Task<IssueGeste?> FluxAnalyseAsync(GesteEnCours geste, DematLu? trouve, DateTime clotureSaisie, CancellationToken ct)
+    {
+        var texte = Sans(Saisi(geste, EtapeReclamation, ChampFluxAnalyse));
+        if (texte.Length == 0) return null;
+        if (!int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var analyse) || analyse <= 0)
+            return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ChampFluxAnalyse,
+                $"« {texte} » n'est pas un numéro de flux : le flux analysé que « Réclamer avec ces motifs » a posé, ou vide pour une réclamation saisie à la main."));
+        if (trouve?.IdDemat == analyse) return null;
+
+        // Le flux analyse et sa cloture, lue comme le geste la lit (la colonne, sinon le JSON INPI : ClotureDuFlux).
+        string deLAnalyse;
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct)) deLAnalyse = "introuvable dans la base du greffe";
+        else
+        {
+            var json = await JsonInpiAsync(geste, ct);
+            await using var r = await geste.LireAsync($"SELECT m.DMTDCA_DATE_CLOTURE, {json} FROM v2.DEMAT_DCA AS m WHERE m.DMTDCA_ID_DMTDCA = @f", ct,
+                new SqlParameter("@f", analyse));
+            deLAnalyse = !await r.ReadAsync(ct) ? "introuvable dans la base du greffe"
+                : ClotureDuFlux(r.IsDBNull(0) ? null : r.GetDateTime(0), r.IsDBNull(1) ? null : r.GetString(1)) is { } clos
+                    ? $"exercice clos le {clos:dd/MM/yyyy}" : "sans date de clôture déclarée";
+        }
+        var message = $"Les motifs préremplis viennent de l'analyse du flux {analyse}, {deLAnalyse} : ce n'est pas le dépôt saisi ("
+                      + (trouve is null ? $"aucun dépôt dématérialisé n'attend pour l'exercice clos le {clotureSaisie:dd/MM/yyyy}"
+                                        : $"l'exercice clos le {clotureSaisie:dd/MM/yyyy} est le flux {trouve.IdDemat}")
+                      + "). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; "
+                      + $"pour une réclamation saisie à la main, videz « {ChampFluxAnalyse} ».";
+        return IssueGeste.Refuser(message, [IssueGeste.Champ(EtapeReclamation, ChampFluxAnalyse, message), IssueGeste.Champ(EtapeExercices, ChampCloture, message)]);
+    }
 
     /// <summary>La demande en reclamation de l'exercice (EXRCC_ID_DMND_RECLA), si elle l'est encore (etat N).</summary>
     private static async Task<ReclameeLue?> ReclameeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)

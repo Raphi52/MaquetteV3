@@ -1066,3 +1066,74 @@ valeur: Exercices › Malgré les avertissements = oui
 resultat: fait
 message: Réclamation du dépôt des comptes de l'exercice clos le 31/12/2025 enregistrée pour DCA26 KAPPA SAS (2001 B 26010), demande D2605101, motif INPMANQ : Une pièce est manquante, non valide ou illisible. ; frais à facturer avec le dépôt qui y répondra ; éditions mises dans la file : Lettre de réclamation DCA. Attention (confirmé) : Il manque la pièce jointe de déclaration de confidentialité. Validation impossible.
 controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_CODE_PROSS) FROM v2.DEMANDE WHERE DMND_ID_DMND = 2605101 => N|DCADEMAT
+---
+# 63. Lot 22 du plan-d1e0a60a (relecture finale : la date de cloture CHANGEE APRES le preremplissage) : « Réclamer avec ces motifs » du
+#     panneau « Analyse du dépôt » (et l'outil dca-reclamer de Jarvitel) pose, avec les motifs, le flux dont l'analyse les propose
+#     (« Réclamation ou refus › Flux analysé ») ; le geste retrouve son flux par la date de cloture saisie (DematAsync) et refuse un AUTRE
+#     depot (EcrivainComptesAnnuels.FluxAnalyseAsync). Ici les motifs de l'analyse du flux 2605201 de KAPPA (clos le 31/12/2025, cloture lue
+#     dans son JSON INPI), la date changee pour le 31/12/2024 : aucun depot de cette date -- refus avec la raison, rien n'est ecrit (le motif
+#     du bloc 62 reste le seul). Avant le lot 22 : « Flux analysé » n'etait pas lu (saisie non lue).
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26010
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Exercices › Date de clôture = 2024-12-31
+valeur: Réclamation ou refus › Flux analysé = 2605201
+resultat: refuse
+message: Les motifs préremplis viennent de l'analyse du flux 2605201, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi (aucun dépôt dématérialisé n'attend pour l'exercice clos le 31/12/2024). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; pour une réclamation saisie à la main, videz « Flux analysé ».
+erreur: Réclamation ou refus › Flux analysé = Les motifs préremplis viennent de l'analyse du flux 2605201, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi (aucun dépôt dématérialisé n'attend pour l'exercice clos le 31/12/2024). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; pour une réclamation saisie à la main, videz « Flux analysé ».
+erreur: Exercices › Date de clôture = Les motifs préremplis viennent de l'analyse du flux 2605201, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi (aucun dépôt dématérialisé n'attend pour l'exercice clos le 31/12/2024). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; pour une réclamation saisie à la main, videz « Flux analysé ».
+controle: SELECT COUNT(*) FROM v2.MOTIF_EVENEMENT AS m JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2605101 => 1
+---
+# 63b. Le meme refus en « Vérifier » : le flux TROUVE (2605201, KAPPA, clos le 31/12/2025) n'est pas le flux ANALYSE (2605202, celui de
+#     LAMBDA, de la meme date) -- les motifs d'un depot ne partent jamais sur un autre, meme exercice ou non.
+geste: Creer
+verifier: oui
+valeur: Dossier RCS › Numéro de gestion = 2001B26010
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Réclamation ou refus › Flux analysé = 2605202
+resultat: refuse
+message: Les motifs préremplis viennent de l'analyse du flux 2605202, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi (l'exercice clos le 31/12/2025 est le flux 2605201). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; pour une réclamation saisie à la main, videz « Flux analysé ».
+erreur: Réclamation ou refus › Flux analysé = Les motifs préremplis viennent de l'analyse du flux 2605202, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi (l'exercice clos le 31/12/2025 est le flux 2605201). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; pour une réclamation saisie à la main, videz « Flux analysé ».
+erreur: Exercices › Date de clôture = Les motifs préremplis viennent de l'analyse du flux 2605202, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi (l'exercice clos le 31/12/2025 est le flux 2605201). Saisissez la date de clôture du flux analysé, ou reprenez « Réclamer avec ces motifs » sur l'analyse du dépôt saisi ; pour une réclamation saisie à la main, videz « Flux analysé ».
+controle: SELECT COUNT(*) FROM v2.MOTIF_EVENEMENT AS m JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2605101 => 1
+---
+# 63c. Jumeau accepte en « Vérifier » : le flux analyse EST celui de la date saisie (2605201) -- les controles passent, rien n'est ecrit. Le
+#     jumeau SANS flux analyse (une reclamation saisie a la main) est le bloc 62, inchange.
+geste: Creer
+verifier: oui
+valeur: Dossier RCS › Numéro de gestion = 2001B26010
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Réclamation ou refus › Flux analysé = 2605201
+resultat: verifie
+controle: SELECT COUNT(*) FROM v2.MOTIF_EVENEMENT AS m JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2605101 => 1
+---
+# 64. Jumeau accepte a l'execution : la nouvelle reclamation de KAPPA, preremplie par l'analyse de SON flux 2605201, s'ecrit sur la demande
+#     de ce flux (son deuxieme motif). Joue en dernier, comme le bloc 62 : sa lettre ne decale aucun numero des blocs precedents.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26010
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Réclamation ou refus › Flux analysé = 2605201
+resultat: fait
+# Le message entier n'a pas ete releve (SQL local sature le 19/12/2026, banc non joue jusqu'ici) : les morceaux que le bloc 62 fixe deja.
+contient: Réclamation du dépôt des comptes de l'exercice clos le 31/12/2025 enregistrée pour DCA26 KAPPA SAS (2001 B 26010), demande D2605101, motif INPMANQ
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_CODE_PROSS) FROM v2.DEMANDE WHERE DMND_ID_DMND = 2605101 => N|DCADEMAT
+controle: SELECT COUNT(*) FROM v2.MOTIF_EVENEMENT AS m JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_EVNAT = m.MTFEV_ID_EVNAT WHERE e.EVNAT_ID_DMND = 2605101 => 2

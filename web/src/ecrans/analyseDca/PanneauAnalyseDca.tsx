@@ -8,8 +8,10 @@
 // Rien n'est calcule ici : verdicts, synthese, peremption et texte de reclamation viennent du serveur (Pont/AnalyseDca.cs). Le panneau ne
 // valide ni ne reclame rien : « Réclamer avec ces motifs » PREREMPLIT l'etape « Réclamation ou refus » (decision « Réclamer », motif = le
 // texte propose) ; le greffier choisit le code du motif et enregistre lui-meme par « Créer ». « Valider le dépôt » n'est pas touche.
-// Le geste ne recoit que ce texte et prend le flux de la date de cloture saisie : le bouton n'est ouvert que si ce flux est le flux
-// ANALYSE (pourquoiPasCeFlux), sinon il est grise avec la raison -- jamais les motifs d'un depot sur un autre (relecture finale, objection 1).
+// Le geste prend le flux de la date de cloture saisie : le bouton n'est ouvert que si ce flux est le flux ANALYSE (pourquoiPasCeFlux),
+// sinon il est grise avec la raison -- jamais les motifs d'un depot sur un autre (relecture finale, objection 1). Le preremplissage pose
+// aussi le FLUX ANALYSE (« Réclamation ou refus › Flux analysé », lot 22) : la date changee APRES lui, le geste retrouve un autre flux et
+// refuse avec la raison (EcrivainComptesAnnuels.FluxAnalyseAsync) ; vide, une reclamation saisie a la main, comme avant.
 
 import { useEffect, useRef, useState } from 'react'
 import { appeler } from '../../pont'
@@ -59,6 +61,8 @@ export const Dca = {
   etapeReclamation: 'Réclamation ou refus',
   decision: cleChamp('Réclamation ou refus', 'Décision'),
   motif: cleChamp('Réclamation ou refus', 'Motif'),
+  /** Le flux dont l'analyse a prerempli les motifs (EcrivainComptesAnnuels.ChampFluxAnalyse) : le geste refuse un autre depot. */
+  fluxAnalyse: cleChamp('Réclamation ou refus', 'Flux analysé'),
   reclamer: 'Réclamer',
 } as const
 
@@ -70,17 +74,18 @@ export function panneauAnalyseDca(d: DescripteurEcranVue, etape: MarcheEcranVue 
   return { dossier: numero !== '' ? numero : (saisies[Dca.siren] ?? '').trim(), cloture: (saisies[Dca.cloture] ?? '').trim() }
 }
 
-/** Ce que « Réclamer avec ces motifs » pose dans la saisie : la decision « Réclamer » et le texte propose en motif. */
-export function saisiesReclamation(texte: string): Record<string, string> {
-  return { [Dca.decision]: Dca.reclamer, [Dca.motif]: texte }
+/** Ce que « Réclamer avec ces motifs » pose dans la saisie : la decision « Réclamer », le texte propose en motif et le flux analyse,
+ *  que le geste exige de retrouver par la date de cloture saisie (lot 22). */
+export function saisiesReclamation(texte: string, idFlux: number): Record<string, string> {
+  return { [Dca.decision]: Dca.reclamer, [Dca.motif]: texte, [Dca.fluxAnalyse]: String(idFlux) }
 }
 
 /** Les etats d'une demande qui ATTEND (v2.ETAT_DEMANDE) : qualifiee, interrompue, reclamee -- les seules que le geste reclame. */
 const EtatsEnAttente: ReadonlySet<string> = new Set(['Q', 'I', 'N'])
 
 /**
- * LE DEPOT QUE VISE LA RECLAMATION DE L'ECRAN (relecture finale, objection 1) : le geste « Créer » ne recoit que le texte du motif, et
- * prend lui-meme le flux (EcrivainComptesAnnuels.DematAsync) -- la demande DCADEMAT du dossier saisi qui attend (etat Q, I ou N) dont le
+ * LE DEPOT QUE VISE LA RECLAMATION DE L'ECRAN (relecture finale, objection 1) : le geste « Créer » prend lui-meme le flux par la date de
+ * cloture saisie (EcrivainComptesAnnuels.DematAsync), puis refuse s'il n'est pas le flux analyse prerempli (lot 22) -- la demande DCADEMAT du dossier saisi qui attend (etat Q, I ou N) dont le
  * flux a la date de cloture saisie (colonne, sinon JSON INPI : la meme regle que FluxDesDossiers), la plus recente (DMND_ID_DMND
  * decroissant). Null : aucune, le geste refusera.
  */
@@ -177,8 +182,8 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   dossier: string
   /** La date de cloture saisie (« Exercices › Date de clôture »), pour choisir le flux de cet exercice. */
   cloture: string
-  /** Preremplit l'etape « Réclamation ou refus » avec ce texte (sans rien enregistrer). */
-  reclamer: (texte: string) => void
+  /** Preremplit l'etape « Réclamation ou refus » avec ce texte et le flux analyse (sans rien enregistrer). */
+  reclamer: (texte: string, idFlux: number) => void
 }) {
   const [ouvert, poserOuvert] = useState(true)
   const [fluxLus, poserFluxLus] = useState<VueAnalyseDca<FluxDuDossier> | null>(null)
@@ -300,7 +305,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
                 </button>
                 <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={occupe || pourquoiPasReclamer !== null}
                         title={pourquoiPasReclamer ?? 'Préremplit l’étape « Réclamation ou refus » avec ce texte, sans rien enregistrer'}
-                        onClick={() => { if (pourquoiPasReclamer === null) reclamer(texte) }}>Réclamer avec ces motifs</button>
+                        onClick={() => { if (pourquoiPasReclamer === null && fluxAnalyse) reclamer(texte, fluxAnalyse.idFlux) }}>Réclamer avec ces motifs</button>
               </div>
               {texte !== '' && pourquoiPasReclamer !== null && <p className="rig-adca__note" role="note" aria-label="Réclamation fermée">Réclamation fermée : {pourquoiPasReclamer}</p>}
               {texte !== '' && <pre className="rig-adca__texte" aria-label="Texte de réclamation proposé">{texte}</pre>}
