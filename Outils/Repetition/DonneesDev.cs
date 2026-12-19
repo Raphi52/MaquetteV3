@@ -617,6 +617,38 @@ public static class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"factures de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }
 
+    /// <summary>
+    /// LES BORDEREAUX DE NUMERISATION DE REFERENCE du banc tests\EditionsCheck (DocumentsWord.cs ; lot 4 du plan-e9308773, 19/12/2026) : la V3 y
+    /// refait le bordereau CDCA_2_IMP de six depots des comptes de RIG_DEV dont RIG v2 a range le document entre le 28/04 et le 23/11/2026 (avant,
+    /// RIG_DEV editait sous le greffe 3801 et ses documents ne sont plus dans GED_RIG ; apres le 01/12, la copie ne les a pas) : un acte (7072426,
+    /// 7036791, 7034159, 7038273), deux actes et publicite restreinte (7031976), dossier de type D1 (7029864). Mesure sur la copie du 01/12
+    /// (lecture seule) : il manquait l'inscrit PM, les etablissements et les evenements RCS de plusieurs d'entre eux. La demande, son action RCS,
+    /// le depot (et celui qu'il annule), ses actes, son exercice, ses evenements, le dossier et son inscrit, ses etablissements, le DEMAT_DCA ;
+    /// adresses et entreprises suivent en parents.
+    /// </summary>
+    private static CasCopie[] BordereauxDeReference()
+    {
+        const string demandes = "7072426, 7036791, 7034159, 7038273, 7031976, 7029864";
+        const string actions = $"SELECT DMND_ID_ACTRC FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})";
+        const string depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions})";
+        const string dossiers = $"SELECT DMND_ID_DSRCS FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 6),
+            ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})", 6),
+            ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots}) OR DPTRC_NUM_DEPOT IN (SELECT r.DPTRC_NUM_DEPOT_ANNULE FROM dbo.DEPOT_RCS AS r WHERE r.DPTRC_ID_DPTRC IN ({depots}))", 12),
+            ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})", 30),
+            ("EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT r.DPTRC_ID_EXRCC FROM dbo.DEPOT_RCS AS r WHERE r.DPTRC_ID_DPTRC IN ({depots}))", 6),
+            ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})", 20),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})", 6),
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 12),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 12),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})", 60),
+            ("DEMAT_DCA", $"DMTDCA_ID_DMND IN ({demandes})", 6),
+        ];
+        return [.. tables.Select(t => new CasCopie($"bordereaux de numerisation de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -796,6 +828,7 @@ public static class PreparationDonneesDev
             .. EditionsDeReference(),
             .. ModelesHtmlDeReference(),
             .. FacturesDeReference(),
+            .. BordereauxDeReference(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],

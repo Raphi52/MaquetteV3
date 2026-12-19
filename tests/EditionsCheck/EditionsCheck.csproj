@@ -15,6 +15,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="ModelesHtml.cs" />
     <Compile Include="Factures.cs" />
+    <Compile Include="DocumentsWord.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
