@@ -460,6 +460,60 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             ],
         },
 
+        // PROC_CHM (PROC_CHJCM) : la liste et ses controles sont lus (LecteurChangementJuge.cs) ; VALIDER fabrique par PC une ordonnance
+        // du president numerotee, sa decision et le changement en attente (EcrivainChangementJuge.cs, lot 6 du plan « RIG v3 complet »,
+        // 28/11/2026) ; la facture d'une PC hors forfait, les mots directeurs et le rapport Excel ne sont pas repris (nommes).
+        new DescripteurEcran
+        {
+            Code = "PROC_CHM", Titre = "Changer le juge-commissaire", Sujet = "procédures collectives",
+            Forme = FormeEcran.Operation,
+            Recherche = "Rechercher une PC, un juge, un numéro de PC…",
+            // OPE_CRITERE (juge, fonction) et OPE_AUTRES_CRITERE (le juge de l'autre fonction), MetierChangementJuge.cs:183-215.
+            Criteres = ["Juge à remplacer", "Statut titulaire ou suppléant", "Juge de l'autre fonction"],
+            // Valider : fiche l.141, barre Modifier / Annuler / Valider ; l.40, DoSauver.
+            Valider = "Valider",
+            Rang = 2,
+            // ChangementJugeCommissairePc.UpdateErreursMetier (:191-232) : une ligne en erreur ne se coche pas.
+            // « En cours » et « Changée » n'ont pas de ligne : le geste n'est pas ecrit par la V3 (LecteurChangementJuge.cs).
+            Etats =
+            [
+                .. EtatsEcran.Trois("À traiter", "En cours", "Changée"),
+                new EtatEcran("EnAttente", "Changement en attente", "en-attente"), new EtatEcran("Rejetee", "Bloquée", "rejetee"),
+            ],
+            Groupes = ["Au forfait", "Hors forfait"],
+            Sections =
+            [
+                // Facultative a l'ecran : l'ecrivain prend le code affaire et le mode de facturation dans les reglages du greffe
+                // (EcrivainChangementJuge.ParametresAsync) et refuse une autre valeur. Obligatoire, elle bloquait Valider sur une
+                // section que l'agent n'a rien a saisir (bureau cache, donnees de dev, 29/11/2026).
+                Marche("Paramètres", "Lecture seule par défaut. Seuls le code affaire et le mode de facturation sont enregistrés.", false,
+                    "Code affaire", "Mode de facturation"),
+                Marche("Nouveau juge", "Date de l'acte jamais postérieure à aujourd'hui. Le nouveau juge (son abrégé ou son nom) doit être différent de l'ancien.", true,
+                    "Nouveau juge-commissaire", Champ.Date("Date de l'acte")),
+                // OPE_DECISION_JUDICIAIRE.Designer.cs:80-153 : type, date prevue, nature et deposant GED obligatoires ; le juge de la decision.
+                Marche("Décision", "Un type avec son édition et la série de minutes JGOP. Date prévue jamais avant la date de l'acte.", true,
+                    "Type de décision", Champ.Date("Date prévue"), "Juge de la décision", "Nature doc GED", "Nom déposant GED"),
+                Marche("Ordonnances et résumé", "Une ordonnance du président par PC, puis un rapport de suivi. Une facture en échec n'arrête pas le traitement.", false,
+                    Champ.Tableau("Ordonnances du président"), Champ.Tableau("Rapport de suivi")),
+                Marche("Juges et mandataires", "Les juges-commissaires et les mandataires en mission dans la PC.", false,
+                    Champ.Tableau("Organes de la PC")),
+                Marche("Contrôles", "Ce qui met la PC à part dans RIG v2 : juge à remplacer présent deux fois, PC extérieure, client d'une PC hors forfait inactif, pas en compte ou sans adresse, changement déjà en attente.", false,
+                    Champ.Tableau("Erreurs de RIG v2")),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL", "PC 2026P01201 · titulaire Juge A", "Hors forfait", "AFaire"),
+                Ligne("Bêta Industrie SAS", "PC 2026P01202 · titulaire Juge A", "Au forfait", "AFaire"),
+                Ligne("Gamma Conseil SARL", "PC 2026P01203 · titulaire Juge B · changement de juge déjà en attente", "Hors forfait", "EnAttente"),
+                Ligne("Delta Transports SAS", "PC 2026P01204 · titulaire Juge A", "Hors forfait", "AFaire"),
+                Ligne("Epsilon Habitat SARL", "PC 2026P01205 · titulaire Juge C", "Au forfait", "AFaire"),
+                Ligne("Zêta Commerce SAS", "PC 2026P01206 · Le juge à remplacer est présent plusieurs fois dans la PC", "Hors forfait", "Rejetee"),
+                Ligne("Êta Boulangerie SARL", "PC 2026P01207 · La PC est extérieure", "Hors forfait", "Rejetee"),
+                Ligne("Thêta Import SAS", "PC 2026P01208 · titulaire Juge B", "Au forfait", "AFaire"),
+                Ligne("Iota Études SARL", "PC 2026P01209 · Le client de la PC est en sommeil", "Hors forfait", "Rejetee"),
+            ],
+        },
+
         // Lot 4 du plan « RIG v3 100 % fonctionnel » (26/11/2026) : les sept gestes ponctuels sur les affaires, alignes sur le
         // « Detail OPE » de leur fiche V2 (il fait foi) et branches sur la base (Serveur\Socle\EcransGeneres\Lecteur*.cs et
         // Ecrivain*.cs, cites dans chaque descripteur). Les consignes parlent a l'agent ; les sources sont ici et dans le C#.

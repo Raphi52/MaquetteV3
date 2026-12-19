@@ -1,0 +1,17 @@
+# « Impression légale » (EcrivainImpressionLegale) : « Imprimer la sélection » (OPE_IMPLEG, bouton « Imprimer » sur les decisions cochees
+# de l'audience). Lignes : PROC_IMPLEG.sql ; la liste sans recherche (PROC_IMPLEG.attendu) ne porte que 2000706, les autres se
+# controlent dans la base.
+# Les gestes qui ECRIVENT (blocs faits) sont dans Jeux/Apres/PROC_IMPLEG.gestes (lot 8 du plan-72560f4a, 19/12/2026) : joues ici, ils
+# passaient « Rendu avant signature » la decision IMPLEG F que la liste de PROC_REDA_MASSE attend encore « Révisé à rendre ».
+
+# Refus : aucune decision cochee (« Veuillez sélectionner au moins une décision pour continuer »). Jumeau accepte : Apres/PROC_IMPLEG.gestes bloc 1.
+geste: Decider Imprimer la sélection
+ids:
+resultat: refuse
+message: Veuillez sélectionner au moins une décision pour continuer
+---
+# Refus : 2000703 est un brouillon (etat 1) : RIG v2 ne propose que les decisions a l'etat 3 ou 4. Jumeau accepte : Apres/PROC_IMPLEG.gestes bloc 1, 2000701 (etat 3).
+geste: Decider Imprimer la sélection
+ids: 2000703
+resultat: refuse
+message: Décision introuvable parmi celles à imprimer de l'audience (2000703).

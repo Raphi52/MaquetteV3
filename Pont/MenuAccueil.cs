@@ -170,7 +170,7 @@ public static class MenuAccueil
                 new("Audiences",              "les dates qui approchent",           "PROC_AUDIENCE")
             ])
         ]),
-        // REDA, SIGNJUD, ORDOSIGN, EPENATTENTE, EDT_DIFF.
+        // REDA, SIGNJUD, ORDOSIGN, EPENATTENTE, IMPLEG, EDT_DIFF.
         new("Décisions", "jud", "D",
         [
             new("",
@@ -183,10 +183,13 @@ public static class MenuAccueil
                 // Lot 2 du plan-72560f4a (19/12/2026) : les publicites des deliberes, que RIG v2 traite apres le retour d'audience
                 // (PROC_EPENATTENTE ; l'operation Audiences a deja ses 8 ecrans, MenuGestesCheck).
                 new("Publicités en attente",  "publier ce que le délibéré a rendu", "PROC_EPENATTENTE"),
+                // Lot 8 du plan-72560f4a (19/12/2026) : retire le 03/12, refait (1 162 demandes IMPLEG depuis 2025) -- les décisions d'une
+                // audience dont la minute est éditée, imprimées en lot (Pont/EcransGeneres/ModifierEnvois.cs).
+                new("Impression légale",      "les décisions d'une audience",       "PROC_IMPLEG"),
                 new("Éditions différées",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
             ])
         ]),
-        // DEPPC, MPC et MODPC, CLOT, INTCREA.
+        // DEPPC, MPC et MODPC, CHM, CLOT, INTCREA.
         new("Procédures collectives", "jud", "P",
         [
             new("",
@@ -195,6 +198,9 @@ public static class MenuAccueil
                 new("Dépôts d'événement PC",  "événement de PC ou prévention",      "PROC_DEP"),
                 new("Dépôts PC en masse",     "traiter un lot de dépôts",           "PROC_DEPPCM"),
                 new("Procédure collective",   "corriger une PC ou prévention",      "PROC_MPC"),
+                // Lot 8 du plan-72560f4a (19/12/2026) : retire le 03/12, refait (1 694 demandes CHM depuis 2025) -- le juge-commissaire
+                // remplacé dans toutes ses PC, une ordonnance du président par PC (Pont/EcransGeneres/ModifierAffaire.cs).
+                new("Changer le juge-commissaire", "en masse, dans toutes ses PC",  "PROC_CHM"),
                 new("Intégrer des créances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
                 new("Clôture",                "fermer une affaire terminée",        "PROC_CLOT")
             ])
@@ -210,7 +216,7 @@ public static class MenuAccueil
                 new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS")
             ])
         ]),
-        // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, REQUETES.
+        // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
         new("Suivis", "surv", "S",
         [
             new("",
@@ -220,6 +226,9 @@ public static class MenuAccueil
                 new("Demandes FNIG",          "alimenter le fichier des interdits", "PROC_FNIG"),
                 new("Retours LRAR",           "accusés de réception",               "PROC_RETOURLRAR"),
                 new("Coffre-fort",            "les pièces mises à l'abri",          "PROC_COFFRE_FORT"),
+                // Lot 8 du plan-72560f4a (19/12/2026) : retire le 03/12, refait (1 467 demandes TRANSDOC depuis 2025) -- les documents reçus
+                // du tribunal digital et du coffre-fort, leur numéro d'affaire saisi (Pont/EcransGeneres/ModifierEnvois.cs).
+                new("Documents à transmettre", "tribunal digital et coffre-fort",   "PROC_TRANSDOC"),
                 new("Requêtes métier",        "exécuter une requête préparée",      "PROC_REQUETES")
             ])
         ]),
@@ -488,16 +497,13 @@ public static class MenuAccueil
         "PROC_PARTIES", // Parties d'une instance
         "PROC_XLIEN", // Liens entre PC
         "PROC_XXAFF", // Supprimer une instance
-        "PROC_CHM", // Changer le juge-commissaire
         "PROC_CHORGANESENMASSE", // Changer les organes
         "PROC_DEBITEURS_MULTIPLES", // Debiteurs multiples
         "PROC_DJ_OCCULTATIONS", // Occultations
-        "PROC_IMPLEG", // Impression legale
         "PROC_COURRIER_DIVERS", // Courriers divers
         "PROC_COURRIERM", // Courriers en masse
         "PROC_PDF_WRITER", // Pivoter des pages
         "PROC_NUM", // Documents ocerises
-        "PROC_TRANSDOC", // Transmission
         "PROC_BORDLR", // Bordereaux LR
         "PROC_TRAITEMENTNPAI", // Courriers revenus NPAI
         "PROC_ENV_JAL", // Envoi JAL / BODACC
