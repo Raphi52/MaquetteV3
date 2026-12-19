@@ -39,7 +39,7 @@ describe('Vue du dossier : l\'arbre se replie en rail', () => {
     const { container, gestes } = rendre(dossier({ arbreReplie: true, poignee: false }))
     expect(container.querySelector('.rig-vged__arbre')).toBeNull()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
-      'rig-vged__rail-arbre', 'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee', 'rig-vged__milieu',
+      'rig-vged__rail-arbre', 'rig-vged__guide rig-vged__apercu rig-panneau', 'rig-vged__poignee', 'rig-vged__milieu rig-panneau',
       'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
     const rail = container.querySelector('.rig-vged__rail-arbre > .rig-suivi__rouvrir')!
@@ -74,7 +74,7 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
     const { container } = rendre(dossier({ fil: [note, modif] }))
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
     expect(suivi.getAttribute('aria-label')).toBe('Fil et historique du dossier')
-    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-fil', 'rig-chrono'])
+    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-fil rig-panneau', 'rig-chrono rig-panneau'])
     expect(suivi.querySelector('[role="tab"]')).toBeNull()
     expect(suivi.querySelector('.rig-reste')).toBeNull()
     expect(suivi.querySelector('.rig-encours')).toBeNull()

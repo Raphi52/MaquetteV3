@@ -68,7 +68,7 @@ describe('Panneau des editions : replie en barre', () => {
     expect(panneau.className).toBe('rig-vged__editions rig-vged__editions--replie')
     // Replie, il prend la hauteur de sa barre : ni hauteur posee, ni poignee, ni liste.
     expect(panneau.style.height).toBe('')
-    expect([...panneau.children].map((e) => e.className)).toEqual(['rig-editions__barre'])
+    expect([...panneau.children].map((e) => e.className)).toEqual(['rig-editions__barre rig-panneau'])
     const bascule = panneau.querySelector('.rig-editions__basculer')!
     expect(bascule.textContent).toBe('Éditions3')
     expect(bascule.getAttribute('aria-expanded')).toBe('false')
@@ -91,7 +91,7 @@ describe('Panneau des editions : deplie', () => {
     expect(panneau.className).toBe('rig-vged__editions')
     expect(panneau.style.height).toBe('320px')
     expect([...panneau.children].map((e) => e.className))
-      .toEqual(['rig-editions__poignee', 'rig-editions__panneau', 'rig-editions__barre'])
+      .toEqual(['rig-editions__poignee', 'rig-editions__panneau', 'rig-editions__barre rig-panneau'])
     const bascule = panneau.querySelector('.rig-editions__basculer')!
     expect(bascule.textContent).toBe('Éditions3')
     expect(bascule.getAttribute('aria-expanded')).toBe('true')
@@ -104,13 +104,19 @@ describe('Panneau des editions : deplie', () => {
   // 04/12/2026 : « Annuler » retire, « Valider » renomme « Envoyer »).
   const boutons = (c: HTMLElement) => [...c.querySelectorAll('.rig-editions__barre > .rig-editions__actions > button')] as HTMLButtonElement[]
 
+  // Dans la vue du dossier, la barre est un panneau (portee .rig-panneau, 19/12/2026) : elle suit le reglage Panneaux.
   it.each([true, false])('replie=%s : la barre, derniere du panneau, porte le seul bouton Envoyer', (replie) => {
     const { container } = rendre(editions, replie)
     const panneau = container.querySelector('section')!
-    expect(panneau.lastElementChild!.className).toBe('rig-editions__barre')
+    expect(panneau.lastElementChild!.className).toBe('rig-editions__barre rig-panneau')
     expect(boutons(container).map((b) => [b.textContent, b.disabled, b.getAttribute('title')]))
       .toEqual([['Envoyer', false, 'Envoyer les éditions']])
     expect(container.querySelector('.rig-editions__annuler')).toBeNull()
+  })
+
+  it('montee dans une commande web (integre), la barre n\'est pas un panneau : celui de la commande la porte deja', () => {
+    const { container } = rendre(editions, true, 360, { integre: true })
+    expect(container.querySelector('section')!.lastElementChild!.className).toBe('rig-editions__barre')
   })
 
   it('Envoyer remonte « editionsValider »', () => {

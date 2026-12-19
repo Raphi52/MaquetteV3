@@ -105,7 +105,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   const statutFilet = scellement.afficherSceau || d.etapes?.recap.valide ? 'ok' : d.statut
   return (
     <div className={'rig-vged' + classeScellement}>
-      <div className="rig-vged__entete">
+      <div className="rig-vged__entete rig-panneau">
         {/* La fleche ramene a l'accueil comme la maison : l'onglet de l'affaire
             reste dans la barre (19/11/2026). La croix, a droite, la ferme.
             Dans la fenetre d'un onglet SORTI, il n'y a pas d'accueil : pas de fleche
@@ -226,7 +226,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             /draft du 03/12/2026). Il couvre sa colonne et la gouttiere qui la suit. ---- */}
         {d.arbreReplie && (
           <div className="rig-vged__rail-arbre">
-            <button type="button" className="rig-suivi__rouvrir" title="Rouvrir l'arbre du dossier"
+            <button type="button" className="rig-suivi__rouvrir rig-panneau" title="Rouvrir l'arbre du dossier"
                     aria-label="Rouvrir l'arbre du dossier" onClick={() => plan('arbreDeplier')}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v14a2 2 0 0 0 2 2h3"></path><path d="M5 9h5"></path><rect x="11" y="6.5" width="8" height="5" rx="1"></rect><rect x="11" y="16.5" width="8" height="5" rx="1"></rect></svg>
               <span className="rig-suivi__rouvrir-libelle">Arbre</span>
@@ -237,7 +237,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
 
         {/* ---- Arbre documentaire, colonnes de TreeviewGed (v2) ---- */}
         {!d.arbreReplie && (
-        <div className="rig-vged__arbre" ref={colonneArbre}>
+        <div className="rig-vged__arbre rig-panneau" ref={colonneArbre}>
           <div className="rig-arbre__entete">
             <span className="rig-arbre__libelle">Visualisation du dossier <span className="rig-arbre__pieces">{'· ' + d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}</span></span>{' '}
             <button className="rig-arbre__nouveau" title="Ajouter un dossier ou une pièce dans l'arbre"
@@ -296,7 +296,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             de la saisie (le controle est dans leur pied). L'historique des pieces est
             dans la colonne de droite, sous le fil. */}
         {(d.fiche || d.etapes || d.avis) && (
-          <div className="rig-vged__milieu">
+          <div className="rig-vged__milieu rig-panneau">
             {/* Un dossier du greffe : ou en est la lecture de ses informations (Pont/DossierDuGreffe.cs). */}
             {d.avis && (
               <div key="avis" className={'rig-vged__avis rig-vged__avis--' + d.avis.etat} role={d.avis.etat === 'panne' ? 'alert' : 'status'}>

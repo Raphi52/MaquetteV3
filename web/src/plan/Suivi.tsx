@@ -44,7 +44,7 @@ export function SuiviDossier({ historique, avisPieces = null, fil, replie = fals
   if (replie) {
     return (
       <aside className="rig-vged__suivi rig-vged__suivi--replie" aria-label="Fil et historique du dossier">
-        <button type="button" className="rig-suivi__rouvrir" title="Rouvrir le fil et l'historique"
+        <button type="button" className="rig-suivi__rouvrir rig-panneau" title="Rouvrir le fil et l'historique"
                 aria-label="Rouvrir le fil et l'historique" onClick={() => plan('suiviDeplier')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
           <span className="rig-suivi__rouvrir-libelle">Fil</span>
@@ -194,7 +194,7 @@ export function FilDossier({ messages, exemple = true, plan }: { messages: Messa
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); envoyer() }
   }
   return (
-    <section className="rig-fil" aria-label="Fil">
+    <section className="rig-fil rig-panneau" aria-label="Fil">
       {/* Le bouton de repli DANS la carte, au bord INTERIEUR : le miroir de celui de
           l'arbre, au bout de son entete (demande du 05/12/2026, conv-2379 : pose
           au-dessus de la carte, il la decalait vers le bas, en escalier avec l'arbre). */}

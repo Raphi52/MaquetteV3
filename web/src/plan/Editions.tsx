@@ -329,10 +329,12 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
   )
 
   // LA BARRE, toujours en bas, repliee comme depliee : a gauche la bascule (le chevron dit dans quel
-  // sens le panneau s'ouvre), a droite l'avis, les erreurs et les boutons, fixes.
+  // sens le panneau s'ouvre), a droite l'avis, les erreurs et les boutons, fixes. Dans la vue du dossier,
+  // un panneau en pilule (le dock de l'accueil, 19/12/2026) ; montee dans une commande web, elle est deja
+  // dans le panneau de la commande.
   const nbErreurs = erreurs.length
   const barre = (
-    <div className="rig-editions__barre">
+    <div className={'rig-editions__barre' + (integre ? '' : ' rig-panneau')}>
       <button type="button" className="rig-editions__basculer" aria-expanded={!replie}
               title={replie ? 'Déplier les éditions' : 'Replier les éditions'}
               onClick={() => plan(replie ? 'editionsDeplier' : 'editionsReplier')}>

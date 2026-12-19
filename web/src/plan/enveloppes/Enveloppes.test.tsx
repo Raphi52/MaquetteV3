@@ -80,7 +80,7 @@ describe('Le mode « Enveloppes »', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Enveloppes 3' }))
     expect([container.querySelector('.rig-editions__tableau'), container.querySelector('section')!.className]).toEqual([null, 'rig-vged__editions rig-vged__editions--scene'])
     // La barre et « Envoyer » restent en bas, au meme endroit.
-    expect(container.querySelector('section')!.lastElementChild!.className).toBe('rig-editions__barre')
+    expect(container.querySelector('section')!.lastElementChild!.className).toBe('rig-editions__barre rig-panneau')
     expect(screen.getAllByRole('radio', { name: /Documents|Destinataires|Enveloppes/ }).map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
     fireEvent.click(screen.getByRole('radio', { name: 'Documents 3' }))
     expect(container.innerHTML).toBe(avant)

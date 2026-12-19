@@ -895,7 +895,10 @@
      deplacement de la fenetre (demande utilisateur du 2026-09-10).
      z-index 89 : au-dessus d'un ecran de procedure (88), sous la barre (90). */
   position: fixed; inset: var(--rig-bandeau-h, 39px) 0 0 0; z-index: 89;
+  /* Sous la peinture du theme (::before, avec Commandes web) : le fond d'un theme qui n'en a pas. */
   background: var(--rig-fond);
+  /* Les coins de ses panneaux (19/12/2026) : ceux de Commandes web et des widgets de l'accueil. */
+  --rig-vged-arrondi: 18px;
   display: grid;
   /* Trois rangees : l'entete -- qui porte depuis le 19/11/2026 la fiche
      sommaire et les points a corriger --, la zone de travail, puis le panneau
@@ -908,8 +911,6 @@
 }
 .rig-vged__entete {
   display: flex; align-items: center; gap: var(--rig-esp-3);
-  padding: var(--rig-esp-2) var(--rig-esp-4);
-  border-bottom: 1px solid var(--rig-bord);
 }
 /* ---------- Identite de l'affaire et FICHE SOMMAIRE en puces ----------
    Proposition 5 du /draft du 19/11/2026 : le panneau « Fiche sommaire » de
@@ -924,10 +925,14 @@
 }
 .rig-vged__numero { font: 600 13px var(--rig-font-mono); }
 .rig-vged__puces { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* Une puce : une pilule de VERRE, celle des pastilles du bandeau de Commandes web (.rig-tcw__tuile) -- la surface du
+   panneau a 70 %, cerclee de sa surface ; l'ombre fine la detache d'un panneau clair ou sombre, plein. */
 .rig-vged__puce {
   display: inline-flex; align-items: baseline; gap: 4px; max-width: 100%;
   padding: 1px 8px; border-radius: 999px;
-  background: var(--rig-fond-2); border: 1px solid var(--rig-bord-faible);
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rig-surface) 90%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
   font-size: 11px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .rig-vged__puce-libelle { color: var(--rig-texte-3); }
@@ -961,7 +966,6 @@
 }
 .rig-guide__fermer:hover { color: var(--rig-texte); border-color: var(--rig-texte-3); }
 .rig-vged__arbre {
-  border-right: 1px solid var(--rig-bord);
   padding: var(--rig-esp-3);
   overflow-y: auto;
 }
@@ -1134,7 +1138,7 @@
     overflow-y: auto;
   }
   .rig-vged__poignee { display: none; }
-  .rig-vged__arbre { max-height: 30vh; min-height: 96px; flex-shrink: 0; border-right: 0; border-bottom: 1px solid var(--rig-bord); }
+  .rig-vged__arbre { max-height: 30vh; min-height: 96px; flex-shrink: 0; }
 }
 
 @media (max-width: 720px) {
@@ -2941,8 +2945,7 @@
   max-height: calc(100vh - 140px); overflow-y: auto;
   border-radius: var(--rig-radius-sm); border: 1px solid var(--rig-bord);
   background: var(--rig-surface); box-shadow: var(--rig-ombre);
-  /* L'entete noir donne sa couleur de texte : la liste, sur fond clair, reprend la sienne. */
-  color: var(--rig-texte); text-align: left;
+  text-align: left;
 }
 /* LA TACHE OUVERTE, en tete de la liste (04/12/2026) : son code rappele dans la
    pastille, son bandeau et ses checklists sans les fonds de l'ancienne colonne. */
@@ -3611,13 +3614,14 @@
 /* La PEINTURE du theme derriere l'ecran, comme derriere l'accueil (wwwroot/fonds/, --rig-peinture des tableaux vivants ; aucune pour
    un fond calcule). Elle reste FIXE, contrairement a la maquette ou elle derivait : sous le verre, chaque image de la derive refaisait
    le flou de tous les panneaux (captures du bureau cache incompletes, une sur deux), et le mouvement de l'ecran est deja le bord irise
-   du panneau -- une idee de mouvement a la fois (decision « listes futuristes » du 17/12/2026). */
-.rig-tcw::before {
+   du panneau -- une idee de mouvement a la fois (decision « listes futuristes » du 17/12/2026).
+   La MEME derriere le dossier ouvert (.rig-vged, 19/12/2026, plan-206476cf) : elle se voit dans les ecarts entre ses panneaux. */
+.rig-tcw::before, .rig-vged::before {
   content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
   background: var(--rig-peinture) 50% 50% / cover no-repeat;
 }
 /* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
-.rig-tcw::after {
+.rig-tcw::after, .rig-vged::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(118deg, color-mix(in srgb, var(--rig-surface) 22%, transparent), transparent 38%),
@@ -4449,12 +4453,13 @@
    droite repliee (.rig-suivi__rouvrir). */
 .rig-vged__rail-arbre { grid-column: span 2; display: flex; min-width: 0; min-height: 0; padding-right: 10px; }
 
-/* ZONE 4 : LA COLONNE DE SUIVI, toujours la derniere colonne, sur toute la hauteur. */
+/* ZONE 4 : LA COLONNE DE SUIVI, toujours la derniere colonne, sur toute la hauteur. Elle n'a ni fond ni marge : ses
+   panneaux (le fil, l'historique) sont poses sur la peinture, le vide devant elle est sa gouttiere, ou glisse sa poignee
+   (Pont/PlanTravail.cs, StyleCorps). */
 .rig-vged__suivi {
   grid-column: -2 / -1; grid-row: 1 / -1;
-  display: flex; flex-direction: column; gap: var(--rig-esp-3);
+  display: flex; flex-direction: column; gap: 10px;
   min-width: 0; min-height: 0; overflow: hidden;
-  padding: var(--rig-esp-3); border-left: 1px solid var(--rig-bord);
 }
 /* L'entete de la carte du fil : le bouton de repli au bord interieur, puis le titre ;
    le miroir de l'entete de l'arbre (bouton a 10 px du haut et du bord de sa carte). */
@@ -4494,14 +4499,14 @@
   grid-row: -2;
   display: flex; flex-direction: column;
   min-width: 0; min-height: 0; max-height: 65vh; box-sizing: border-box;
-  padding: 0 12px 12px; background: var(--rig-fond);
+  padding: 0 12px 12px;
 }
 /* Replie, le vide qui le separe des cartes du dessus ; deplie, la poignee le fait. */
 .rig-vged__editions--replie { padding-top: 10px; }
 /* MONTE DANS LA MARCHE « EDITION » D'UNE COMMANDE WEB (Editions.tsx, `integre`, 10/12/2026) : dans le flux de la marche, ni rangee
    de grille ni plafond de hauteur ni marge de bas de vue ; le tableau prend la hauteur de ses lignes. */
 .rig-vged__editions--integre,
-.rig-vged__editions--integre.rig-vged__editions--replie { grid-row: auto; max-height: none; padding: 6px 0 0; background: none; }
+.rig-vged__editions--integre.rig-vged__editions--replie { grid-row: auto; max-height: none; padding: 6px 0 0; }
 /* La poignee : le vide au-dessus de la barre, un filet d'accent au survol comme les autres. */
 .rig-editions__poignee {
   flex: none; height: 10px; cursor: row-resize; touch-action: none;
@@ -5048,8 +5053,9 @@
 .rig-encours__geste > :first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig-encours__geste b { color: var(--rig-texte); font-weight: 600; }
 .rig-encours__quand { flex: none; font: 10.5px var(--rig-font-mono); color: var(--rig-texte-3); }
-/* L'HISTORIQUE sous le fil : il prend sa part de la hauteur et defile seul. */
-.rig-vged__suivi .rig-chrono { flex: 1 1 auto; max-height: none; border-left: 0; padding: 0; background: none; }
+/* L'HISTORIQUE sous le fil : il prend sa part de la hauteur (plus de plafond) et defile seul. Pas de fond ici : c'est un
+   panneau, que la portee .rig-panneau peint (un « background: none » de deux classes passait devant elle). */
+.rig-vged__suivi .rig-chrono { max-height: none; }
 .rig-vged__suivi .rig-chrono__entete { padding: 0 6px 4px; }
 .rig-vged__suivi .rig-chrono__date { width: auto; }
 /* Chaque piece sur DEUX lignes : le libelle, puis son origine -- cote a cote,
@@ -5109,51 +5115,42 @@
   .rig-vged__corps { grid-template-rows: auto minmax(340px, 1fr) auto !important; }
   .rig-vged__suivi, .rig-vged__rail-arbre { grid-column: auto; grid-row: auto; }
   .rig-vged__rail-arbre { padding-right: 0; }
-  .rig-vged__suivi { border-left: 0; border-top: 1px solid var(--rig-bord); max-height: 60vh; }
+  .rig-vged__suivi { max-height: 60vh; }
   /* Empilee dessous, la colonne repliee devient une barre couchee. */
   .rig-suivi__rouvrir { flex-direction: row; justify-content: center; }
   .rig-suivi__rouvrir-libelle { writing-mode: horizontal-tb; }
 }
 
 /* ============================================================
-   L'HABILLAGE DU DRAFT (proposition 3, conv-2009, 19/11/2026) : la vue
-   rendue en filets plats sur un seul fond ne ressemblait pas au draft
-   (« horrible et pas moderne dans l'app »). Ce que le draft montrait :
-   - une PROUE sombre (le rail de la charte) : numero or, nom en capitales,
-     fiche sommaire en puces claires ;
-   - les zones posees en CARTES blanches, coins ronds, sur le fond gris,
-     separees par un vide et non plus par des traits ;
-   - des titres de section en petites capitales or, l'historique groupe
-     par annee.
-   Tout passe par les jetons de rig-charte.css : chaque theme garde ses couleurs.
+   L'HABILLAGE DU DOSSIER OUVERT. Depuis le 19/12/2026 (plan-206476cf, lot 2), celui des
+   references de design de l'app -- Commandes web (.rig-tcw) et l'accueil : la PEINTURE du
+   theme derriere tout l'ecran (::before, partagee avec Commandes web), et chaque zone en
+   PANNEAU pose dessus, coins ronds, separe des autres par un vide ou la peinture se voit :
+   l'entete, le rail ou l'arbre, le document, les donnees, le fil et l'historique, la barre
+   des editions. La portee .rig-panneau (rig-panneaux.css) les peint de la matiere choisie
+   dans les reglages de l'accueil -- selon le theme, Clair, Sombre ou Verre -- et, en Clair
+   et en Sombre, re-declare dedans les jetons de texte : tout ce qu'un panneau contient suit.
+   Ici, les regles d'un panneau n'en posent donc ni le fond ni l'ombre (un selecteur plus
+   precis que .rig-panneau passerait devant), seulement ses coins, ses marges, son contenu.
+   Gardes du draft du 19/11/2026 (proposition 3, conv-2009) : le nom en capitales, la fiche
+   sommaire en puces, des titres de section en petites capitales, l'historique par annee.
+   L'ancienne PROUE sombre (le rail de la charte) a laisse la place au panneau.
    ============================================================ */
 
-/* ---- La proue ---- */
+/* ---- L'entete : un panneau au-dessus des zones (le bandeau de Commandes web). Il passe
+   DEVANT le corps : chaque panneau flou (backdrop-filter) forme son propre contexte
+   d'empilement, et le corps, venu apres, couvrait la liste des points a corriger et les
+   menus des verbes qui se deroulent par-dessus. ---- */
 .rig-vged__entete {
-  background: var(--rig-rail); color: var(--rig-rail-texte);
-  border-bottom: 0; padding: 10px var(--rig-esp-4);
+  position: relative; z-index: 5;
+  margin: 10px 12px 0; padding: 10px var(--rig-esp-4) 10px 12px; border-radius: var(--rig-vged-arrondi);
 }
-.rig-vged__entete .rig-bouton--plat { color: var(--rig-rail-texte-2); background: transparent; border-color: transparent; }
-.rig-vged__entete .rig-bouton--plat:hover { color: var(--rig-rail-texte); background: var(--rig-rail-trait-faible); }
-/* La liste deroulee sous la pastille est sur fond clair : ses boutons plats (ceux de
-   la tache ouverte) reprennent les couleurs du corps, pas celles de la proue. */
-.rig-vged__entete .rig-vged__defauts-liste .rig-bouton--plat { color: var(--rig-focus); border-color: var(--rig-focus); }
-.rig-vged__entete .rig-vged__defauts-liste .rig-bouton--plat:hover { color: var(--rig-focus); background: var(--rig-fond-2); }
-.rig-vged__titre { display: flex; align-items: baseline; gap: 12px; font-size: 17px; color: var(--rig-rail-texte); }
+/* Retour, Document et fermer : des boutons discrets, ronds au survol. */
+.rig-vged__entete > .rig-bouton--plat { color: var(--rig-texte-2); background: transparent; border-color: transparent; border-radius: 999px; }
+.rig-vged__entete > .rig-bouton--plat:hover { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
+.rig-vged__titre { display: flex; align-items: baseline; gap: 12px; font-size: 17px; }
 .rig-vged__titre > span { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
-.rig-vged__numero { font: 700 17px var(--rig-font-mono); color: var(--rig-or-clair); flex: none; }
-.rig-vged__puce { background: var(--rig-rail-trait-faible); border-color: var(--rig-rail-trait); }
-.rig-vged__puce-libelle { color: var(--rig-rail-texte-3); }
-.rig-vged__puce-valeur { color: var(--rig-rail-texte); }
-.rig-vged__mention { color: color-mix(in srgb, var(--rig-erreur) 55%, #fff); }
-.rig-vged__entete .rig-vged__defauts-pastille {
-  color: color-mix(in srgb, var(--rig-alerte) 45%, #fff);
-  background: color-mix(in srgb, var(--rig-alerte) 22%, transparent);
-  border-color: color-mix(in srgb, var(--rig-alerte) 65%, transparent);
-}
-.rig-vged__entete .rig-vged__defauts-pastille--encours {
-  color: var(--rig-rail-texte-2); background: var(--rig-rail-voile); border-color: var(--rig-rail-trait);
-}
+.rig-vged__numero { font: 700 17px var(--rig-font-mono); color: var(--rig-accent); flex: none; }
 
 /* ---- Le numero et la puce SIREN se copient d'un clic (barre d'actions du dossier, 20/11/2026) ---- */
 .rig-vged__titre > .rig-vged__numero {
@@ -5161,22 +5158,23 @@
 }
 .rig-vged__puce--copie { font-family: inherit; cursor: copy; }
 .rig-vged__titre > .rig-vged__numero:hover,
-.rig-vged__puce--copie:hover { box-shadow: inset 0 -1px 0 var(--rig-or-clair); }
-.rig-vged__puce--copie:hover { border-color: var(--rig-or-clair); }
+.rig-vged__puce--copie:hover { box-shadow: inset 0 -1px 0 var(--rig-accent); }
+.rig-vged__puce--copie:hover { border-color: var(--rig-accent); }
 /* Le dossier RCS du débiteur d'une procédure collective, d'une instance ou d'une inscription : un clic l'ouvre (plan-000b8029, lot 6). */
 .rig-vged__puce--lien { font-family: inherit; cursor: pointer; }
 /* Une affaire de démonstration le dit à côté de son nom : « Exemple » (règle commune du plan-000b8029). */
-.rig-vged__titre > .rig-vged__exemple { flex: none; align-self: center; padding: 0 8px; border: 1px solid var(--rig-or-clair); border-radius: 999px;
-    font: 700 11px/18px var(--rig-font); letter-spacing: .08em; text-transform: uppercase; color: var(--rig-or-clair); }
-.rig-vged__puce--lien:hover { box-shadow: inset 0 -1px 0 var(--rig-or-clair); border-color: var(--rig-or-clair); }
+.rig-vged__titre > .rig-vged__exemple { flex: none; align-self: center; padding: 0 8px; border: 1px solid var(--rig-accent); border-radius: 999px;
+    font: 700 11px/18px var(--rig-font); letter-spacing: .08em; text-transform: uppercase; color: var(--rig-accent); }
+.rig-vged__puce--lien:hover { box-shadow: inset 0 -1px 0 var(--rig-accent); border-color: var(--rig-accent); }
 .rig-vged__copie {
   padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 1.5; font-weight: 600;
-  color: var(--rig-rail-texte); border: 1px solid var(--rig-or-clair);
-  background: color-mix(in srgb, var(--rig-or-clair) 18%, transparent);
+  color: var(--rig-texte); border: 1px solid var(--rig-accent);
+  background: color-mix(in srgb, var(--rig-accent) 14%, transparent);
 }
 
 /* ---- LA BARRE D'ACTIONS (plan « Vue du dossier = coeur des actions », 20/11/2026) :
-   en pilule sur la proue, entre l'identite et « Document ». Chaque verbe y est un
+   en pilule de verre dans l'entete (la recherche de Commandes web, 19/12/2026), entre
+   l'identite et « Document ». Chaque verbe y est un
    groupe de BOUTONS ; celui qui ne tient plus se replie en menu deroulant
    (ActionsDossier.tsx mesure la place). Le menu reprend la liste des points a corriger. ---- */
 /* Les VOISINS de la barre (retour, filet, Document, points a corriger, fermer) gardent leur
@@ -5188,14 +5186,16 @@
 .rig-vged__agir {
   position: relative; /* bloc de la couche de mesure */
   flex: none; display: flex; align-items: center; gap: 2px; padding: 2px;
-  border-radius: 999px; border: 1px solid var(--rig-rail-trait); background: var(--rig-rail-trait-faible);
+  border-radius: 999px; border: 1px solid color-mix(in srgb, var(--rig-surface) 90%, transparent);
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
 }
 /* Un verbe deplie : sa legende en petites capitales, puis ses boutons. Un trait le
    separe de ce qui le precede et de ce qui le suit. */
 .rig-vged__agir-groupe { display: flex; align-items: center; gap: 1px; padding: 0 2px 0 8px; white-space: nowrap; }
 .rig-vged__agir-groupe:not(:first-child),
 .rig-vged__agir-groupe + .rig-vged__agir-verbe,
-.rig-vged__agir-groupe + .rig-vged__agir-principale { border-left: 1px solid var(--rig-rail-trait); }
+.rig-vged__agir-groupe + .rig-vged__agir-principale { border-left: 1px solid var(--rig-bord); }
 /* Un verbe replie sur son action PRINCIPALE (lot 6, 20/11/2026) : le bouton de l'action
    frequente (le Kbis, les factures, le courrier), puis le chevron qui deroule le reste du
    verbe ; ouvert, le menu porte le nom du verbe en tete. */
@@ -5208,15 +5208,15 @@
 }
 .rig-vged__agir-legende {
   padding-right: 5px; font: 700 9.5px/1 var(--rig-font); letter-spacing: .09em; text-transform: uppercase;
-  color: var(--rig-rail-texte-3);
+  color: var(--rig-texte-3);
 }
 .rig-vged__agir-bouton {
   display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; white-space: nowrap; cursor: pointer;
   border-radius: 999px; border: 1px solid transparent; background: none;
-  font: 500 var(--rig-fs-dense)/1.3 var(--rig-font); color: var(--rig-rail-texte);
+  font: 500 var(--rig-fs-dense)/1.3 var(--rig-font); color: var(--rig-texte);
 }
-.rig-vged__agir-bouton:hover { background: var(--rig-rail-trait-faible); border-color: var(--rig-rail-trait); }
-.rig-vged__agir-bouton:focus-visible { outline: 2px solid var(--rig-or-clair); outline-offset: 1px; }
+.rig-vged__agir-bouton:hover { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); border-color: var(--rig-bord-faible); }
+.rig-vged__agir-bouton:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
 .rig-vged__agir-bouton svg {
   flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; opacity: .6;
   stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
@@ -5229,13 +5229,13 @@
 .rig-vged__agir-titre {
   display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px 3px 11px;
   border-radius: 999px; list-style: none; cursor: pointer; user-select: none; white-space: nowrap;
-  font: 600 var(--rig-fs-dense)/1.3 var(--rig-font); color: var(--rig-rail-texte-2);
+  font: 600 var(--rig-fs-dense)/1.3 var(--rig-font); color: var(--rig-texte-2);
 }
 .rig-vged__agir-titre::-webkit-details-marker { display: none; }
 .rig-vged__agir-titre:hover,
-.rig-vged__agir-verbe[open] > .rig-vged__agir-titre { color: var(--rig-rail-texte); background: var(--rig-rail-trait-faible); }
-.rig-vged__agir-verbe[open] > .rig-vged__agir-titre { box-shadow: inset 0 0 0 1px var(--rig-or-clair); }
-.rig-vged__agir-titre:focus-visible { outline: 2px solid var(--rig-or-clair); outline-offset: 1px; }
+.rig-vged__agir-verbe[open] > .rig-vged__agir-titre { color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
+.rig-vged__agir-verbe[open] > .rig-vged__agir-titre { box-shadow: inset 0 0 0 1px var(--rig-accent); }
+.rig-vged__agir-titre:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
 .rig-vged__agir-titre svg {
   width: 12px; height: 12px; fill: none; stroke: currentColor; opacity: .7;
   stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
@@ -5247,7 +5247,7 @@
   border-radius: var(--rig-radius-sm); border: 1px solid var(--rig-bord);
   background: var(--rig-surface); box-shadow: var(--rig-ombre);
 }
-/* Les deux derniers verbes deroulent vers la gauche : la proue s'arrete au bord de la fenetre. */
+/* Les deux derniers verbes deroulent vers la gauche : l'entete s'arrete au bord de la fenetre. */
 .rig-vged__agir-verbe--droite > .rig-vged__agir-menu { left: auto; right: 0; }
 .rig-vged__agir-action {
   display: flex; align-items: center; gap: 8px; width: 100%;
@@ -5297,19 +5297,19 @@
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 
-/* ---- Le corps : des cartes sur le fond, separees par un vide ---- */
-/* Pas de marge en bas : le panneau des editions, dessous, porte le vide qui l'en separe. */
-.rig-vged__corps { padding: 10px 12px 0; background: var(--rig-fond); }
+/* ---- Le corps : des panneaux sur la peinture, separes par un vide ---- */
+/* Pas de marge en bas : le panneau des editions, dessous, porte le vide qui l'en separe. Pas de
+   fond : la peinture de la vue se voit dans les gouttieres. */
+.rig-vged__corps { padding: 10px 12px 0; }
+/* L'arbre, les donnees et le document : la portee .rig-panneau les peint (Visionneuse.tsx, Apercu.tsx). */
 .rig-vged__arbre,
 .rig-vged__milieu,
 .rig-vged__corps > .rig-vged__apercu {
-  background: var(--rig-surface);
-  border: 1px solid var(--rig-bord-faible); border-radius: var(--rig-radius);
-  box-shadow: 0 1px 2px rgba(20, 30, 60, .06);
+  border: 0; border-radius: var(--rig-vged-arrondi);
   overflow: hidden; min-height: 0;
 }
-.rig-vged__arbre { border-right: 1px solid var(--rig-bord-faible); padding: 8px 6px 8px 4px; }
-.rig-vged__milieu > .rig-vged__guide, .rig-vged__corps > .rig-vged__apercu { border-left: 0; }
+.rig-vged__arbre { padding: 8px 6px 8px 4px; }
+.rig-vged__milieu > .rig-vged__guide { border-left: 0; }
 /* LE CORPS EMPILE (fenetre <= 1100 px) : chaque carte garde une hauteur utile et c'est le
    corps qui defile (lot 6, 20/11/2026). La regle ci-dessus (« min-height: 0 », meme force)
    venait APRES la mise en page etroite et l'annulait : la grille partageait la fenetre a
@@ -5334,13 +5334,13 @@
   transition: background-size .15s ease;
 }
 .rig-vged__poignee:hover { background: linear-gradient(var(--rig-accent), var(--rig-accent)) center / 2px 40% no-repeat; }
-/* La feuille du document, sur un plateau gris clair dans sa carte. */
+/* La feuille du document -- du papier, toujours blanc (.rig-apercu__feuille) -- sur un plateau dans son panneau. */
 .rig-vged__corps > .rig-vged__apercu .rig-apercu__pages { background: var(--rig-fond-2); }
 .rig-vged__corps > .rig-vged__apercu .rig-apercu__entete { border-bottom-color: var(--rig-bord-faible); }
 
-/* L'entete de l'arbre dans sa carte : titre or en petites capitales. */
+/* L'entete de l'arbre dans son panneau : titre or en petites capitales, sans fond (la liste defile dessous, pas sous lui). */
 .rig-vged__arbre .rig-arbre__entete {
-  background: var(--rig-surface); border-bottom: 0; padding: 2px 4px 6px 8px;
+  background: none; border-bottom: 0; padding: 2px 4px 6px 8px;
   font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em; color: var(--rig-accent);
 }
 /* « · 44 PIECES » dans le surtitre, en petites capitales or comme « HISTORIQUE
@@ -5348,13 +5348,14 @@
    minuscules grises, le seul surtitre de la vue a deux styles. */
 .rig-vged__arbre .rig-arbre__pieces { font-weight: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
 /* Les deux outils de l'entete, « + Nouveau » et replier : meme hauteur, meme
-   bord, meme survol (le premier etait une puce grise, le second un carre). */
+   bord, meme survol (le premier etait une puce grise, le second un carre). Des
+   pilules de verre, comme les puces de l'entete. */
 .rig-vged__arbre .rig-arbre__nouveau,
 .rig-vged__arbre .rig-arbre__replier,
 .rig-fil__entete .rig-suivi__replier {
   height: 24px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--rig-bord-faible); border-radius: 999px;
-  background: var(--rig-surface); color: var(--rig-texte-2);
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent); color: var(--rig-texte-2);
   font: 600 11px var(--rig-font); letter-spacing: 0; text-transform: none;
 }
 .rig-vged__arbre .rig-arbre__nouveau { padding: 0 10px; }
@@ -5364,17 +5365,18 @@
 .rig-vged__arbre .rig-arbre__replier:hover,
 .rig-fil__entete .rig-suivi__replier:hover { color: var(--rig-texte); border-color: var(--rig-accent); background: var(--rig-fond-2); }
 /* Les deux FILTRES de la vue (l'arbre, les champs des donnees) : la meme
-   pilule. Celui des donnees etait une case grise carree de 36 px. */
+   pilule. Celui des donnees etait une case grise carree de 36 px. Le fond d'un
+   champ (--rig-champ), que les panneaux Clair et Sombre re-declarent. */
 .rig-vged__arbre .rig-arbre__filtre,
 .rig-vged__donnees .rig-infos__filtre {
   height: 28px; box-sizing: border-box; border-radius: 999px;
-  border: 1px solid var(--rig-bord-faible); background: var(--rig-fond);
+  border: 1px solid var(--rig-bord-faible); background: var(--rig-champ);
   font: 12px var(--rig-font); color: var(--rig-texte);
 }
 .rig-vged__arbre .rig-arbre__filtre { padding: 0 24px 0 12px; }
 .rig-vged__donnees .rig-infos__filtre { padding: 0 14px; margin-top: 2px; }
 .rig-vged__arbre .rig-arbre__filtre:focus,
-.rig-vged__donnees .rig-infos__filtre:focus { outline: 0; border-color: var(--rig-accent); background: var(--rig-surface); }
+.rig-vged__donnees .rig-infos__filtre:focus { outline: 0; border-color: var(--rig-accent); }
 /* LA PIECE OUVERTE dans les deux listes de pieces (le classeur, la fenetre detachee,
    toutes deux en .rig-classeur) : un fond neutre discret et son nom en gras, SANS couleur
    autour -- ni le cadre or et le fond rose de la proposition 6, ni le filet or de l'arbre
@@ -5683,12 +5685,29 @@ button.rig-int__tete:hover .rig-int__onglet,
 }
 .rig-infos__vide b { color: var(--rig-texte-2); font-weight: 600; }
 
-/* ---- La colonne de suivi : les onglets, puis des cartes ---- */
-/* Plus de marge a gauche : le vide devant la colonne est sa gouttiere, ou glisse
-   sa poignee (Pont/PlanTravail.cs, StyleCorps). */
-.rig-vged__suivi { padding: 0; border-left: 0; gap: 10px; }
+/* ---- La colonne de suivi : le fil et l'historique, deux panneaux ; repliee, un rail ---- */
+/* Les panneaux de la colonne et les deux rails replies (l'arbre a gauche, le fil a droite) : la
+   portee .rig-panneau les peint (Suivi.tsx, Historique.tsx, Visionneuse.tsx). */
 .rig-vged__suivi .rig-fil,
 .rig-vged__suivi .rig-chrono,
+.rig-vged .rig-suivi__rouvrir {
+  border: 0; border-radius: var(--rig-vged-arrondi);
+  padding: 10px 8px;
+}
+/* LA BARRE DES EDITIONS, un panneau en pilule comme le dock de l'accueil : la bascule (« Éditions »,
+   leur nombre) a gauche, les erreurs et Envoyer a droite. Son lisere, celui du dock : un trait qui
+   passe de la surface a l'accent, dans les jetons du panneau. */
+.rig-vged > .rig-vged__editions .rig-editions__barre {
+  position: relative; border: 0; border-radius: 999px; padding: 6px 6px 6px 16px;
+}
+.rig-vged > .rig-vged__editions .rig-editions__barre::before {
+  content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--rig-texte) 18%, var(--rig-surface)), var(--rig-surface) 30%,
+    color-mix(in srgb, var(--rig-accent) 60%, var(--rig-surface)) 72%, color-mix(in srgb, var(--rig-texte) 12%, var(--rig-surface)));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+/* Les cartes qui restent : le rail replie de la liste de Commandes web, la barre et le tableau des
+   editions montes dans une commande web, et le tableau deplie des editions du dossier. */
 .rig-suivi__rouvrir,
 .rig-editions__barre,
 .rig-editions__carte {
@@ -5746,7 +5765,8 @@ button.rig-int__tete:hover .rig-int__onglet,
 /* .rig-vged est deja position: fixed (ligne 803) : bloc englobant natif des couches absolues. */
 .rig-vged--scelle-glisse { overflow: hidden; }
 
-/* --- Pastille laiton « N valides » dans la proue sombre --- */
+/* --- Pastille laiton « N valides » dans l'entete : un panneau clair ou sombre (19/12/2026) ; le laiton
+   y est l'or du theme mele au texte du panneau, lisible sur l'un comme sur l'autre --- */
 .rig-sceau-compteur {
   flex: none;
   display: inline-flex;
@@ -5754,10 +5774,10 @@ button.rig-int__tete:hover .rig-int__onglet,
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(245, 158, 11, .22), rgba(180, 83, 9, .18));
-  border: 1px solid rgba(251, 191, 36, .55);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rig-or) 22%, transparent), color-mix(in srgb, var(--rig-or) 12%, transparent));
+  border: 1px solid color-mix(in srgb, var(--rig-or) 60%, transparent);
   font: 700 11.5px/1.2 var(--rig-font-mono);
-  color: #FDE68A;
+  color: color-mix(in srgb, var(--rig-or) 45%, var(--rig-texte));
   white-space: nowrap;
 }
 [data-rig-theme="violet"] .rig-sceau-compteur {
@@ -5804,17 +5824,17 @@ button.rig-int__tete:hover .rig-int__onglet,
   animation: rigSceauOndeClic 420ms ease-out forwards;
 }
 
-/* --- Recul tactile du dossier, glissement a gauche et remontee de la pile --- */
+/* --- Recul tactile du dossier, glissement a gauche et remontee de la pile ---
+   Le corps n'a pas de fond (19/12/2026) : ses panneaux glissent sur la peinture, la carte du
+   dossier suivant se montre dans leurs ecarts a mesure qu'ils partent. */
 .rig-vged--scelle-frappe .rig-vged__corps {
   position: relative;
   z-index: 2;
-  background: var(--rig-fond);
   animation: rigSceauRecul 320ms 220ms cubic-bezier(.22, 1, .36, 1) both;
 }
 .rig-vged--scelle-glisse .rig-vged__corps {
   position: relative;
   z-index: 2;
-  background: var(--rig-fond);
   transform-origin: 35% 75%;
   animation: rigSceauGlisseGauche 380ms cubic-bezier(.32, 0, .2, 1) forwards;
 }
