@@ -125,6 +125,16 @@ public static class PageWeb
         // origine aurait acces au pont.
         coeur.NavigationStarting += (_, e) => { if (!EstDeLaPage(e.Uri)) e.Cancel = true; };
         coeur.NewWindowRequested += (_, e) => e.Handled = true;
+        // Une page qui ne repond plus (boucle sans fin, memoire) ou dont le processus meurt : ecrit au journal des gels des
+        // l'evenement, l'utilisateur pouvant tuer l'application avant tout retour (Pont/SondeGels.cs).
+        coeur.ProcessFailed += (_, e) =>
+        {
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
+                SondeGels.PageEnEchec("injoignable", null);
+            else if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited
+                     or CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                SondeGels.PageEnEchec("disparu", $"{e.ProcessFailedKind} {e.Reason} code {e.ExitCode}");
+        };
 
         var repartiteur = new Repartiteur(
             racine,

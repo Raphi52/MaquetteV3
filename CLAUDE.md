@@ -146,6 +146,24 @@ de sortie séparé **ne marche pas** ici (essayé le 2026-09-17 :
 `-p:BaseOutputPath=…` casse sur les `*_wpftmp` de `obj\Debug`, 3 483 erreurs
 CS0579) : ce n'est pas un contournement à retenter.
 
+## Un gel ou une lenteur signalé : lis d'abord le journal des gels
+
+L'application écrit ses gels dans `%APPDATA%\RigV3\gels.jsonl` (avec `RIGV3_ETAT`, à côté de la copie
+d'`accueil.json`) : `Pont/SondeGels.cs` (fil de l'interface, appels du pont) et `web/src/sondeGels.ts` (tâches
+longues de la page, avec le script fautif). Même format que celui d'Autowin, donc même lecteur :
+
+```
+node D:\AutoWinOS\scripts\gels-classement.mjs --journal "$env:APPDATA\RigV3\gels.jsonl" --jours 1
+```
+
+`pont:<Écran>.<Méthode>` = une méthode du pont qui tient l'interface ; `fil:<Classe>.<Méthode> (suite)` = la suite
+d'une méthode async après son `await` ; `renderer:<fonction ou écran>` = la page. Une ligne `temoin: demarrage` par
+lancement prouve que la sonde tourne (sans elle, un journal vide ne prouve rien). Banc : `.\tests.ps1 GelsCheck`.
+
+Un ralentissement sans gel (tout est lent, rien ne fige) ne s'y voit pas : mesure alors le processeur des processus
+`msedgewebview2.exe` de l'application. Mesuré le 19/12/2026 (conv-2907) : une animation sans fin (fond de
+l'accueil) tenait le processus graphique de la page à 42 % d'un cœur, fenêtre en arrière-plan.
+
 ## Tests
 
 `.\tests.ps1`

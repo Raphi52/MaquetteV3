@@ -16,6 +16,9 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        // Le journal des gels du fil de l'interface et de la page (Pont/SondeGels.cs), avant tout le reste : un gel du
+        // demarrage compte aussi.
+        Pont.SondeGels.Demarrer(Dispatcher);
         InitializeComponent();
         Loaded += async (_, _) =>
         {

@@ -65,7 +65,12 @@ public sealed class Repartiteur
         Poster = poster;
         SurLeFil = surLeFil;
         Racine.Change += () => SurLeFil(Pousser);
-        Racine.Brancher(action => SurLeFil(() => { action(); Pousser(); }));
+        // Chaque action d'un minuteur de la racine se declare a la sonde des gels (Pont/SondeGels.cs) par son nom de methode.
+        Racine.Brancher(action => SurLeFil(() =>
+        {
+            using (SondeGels.Operation("racine:" + SondeGels.Nommer(action))) action();
+            Pousser();
+        }));
     }
 
     /// <summary>
@@ -110,7 +115,9 @@ public sealed class Repartiteur
             Envoyer(JsonSerializer.Serialize(new { reponse = numero, erreur = suivi is null ? cause.Message : $"{cause.Message} — {suivi.Message}" }, Json));
             return;
         }
-        Envoyer(JsonSerializer.Serialize(new { reponse = numero, valeur }, Json));
+        // La reponse se serialise et part sur le fil de l'interface : une grosse liste s'y paie, la sonde la nomme.
+        using (SondeGels.Operation("pont:" + nom + ":reponse"))
+            Envoyer(JsonSerializer.Serialize(new { reponse = numero, valeur }, Json));
     }
 
     /// <summary>Poste a la page, tant que sa fenetre est ouverte : une fois la
@@ -128,10 +135,14 @@ public sealed class Repartiteur
         {
             case "Racine.Ouvrir":
                 Exiger(nom, args, 0);
-                return Ouvrir();
+                using (SondeGels.Operation("pont:Racine.Ouvrir")) return Ouvrir();
             case "Racine.Rappeler":
                 Exiger(nom, args, 2);
-                await Racine.Rappeler(args[0].GetString() ?? string.Empty, args[1]);
+                var geste = args[0].GetString() ?? string.Empty;
+                Task rappel;
+                // La partie synchrone du geste tient le fil de l'interface : elle se declare (Pont/SondeGels.cs).
+                using (SondeGels.Operation("racine:" + geste)) rappel = Racine.Rappeler(geste, args[1]);
+                await rappel;
                 // Comme Blazor apres un EventCallback : la page redessine.
                 Pousser();
                 return null;
@@ -149,7 +160,10 @@ public sealed class Repartiteur
             valeurs[i] = type == typeof(JsonElement) ? args[i] : args[i].Deserialize(type, Json);
         }
 
-        var resultat = methode.Invoke(null, valeurs);
+        // La partie SYNCHRONE de la methode (jusqu'a son premier await) tient le fil de l'interface : elle se declare a la
+        // sonde des gels, qui l'ecrit seule si elle depasse le seuil (« io:pont:... », Pont/SondeGels.cs).
+        object? resultat;
+        using (SondeGels.Operation("pont:" + nom)) resultat = methode.Invoke(null, valeurs);
         if (resultat is Task tache)
         {
             await tache;
@@ -195,6 +209,8 @@ public sealed class Repartiteur
     public void Pousser()
     {
         if (!Ouverte || Racine.Fermee) return;
+        // Toute la racine se recalcule et se serialise ici, sur le fil de l'interface, a chaque changement.
+        using var sonde = SondeGels.Operation("pont:racine");
         var message = Message(Racine.Etat());
         if (message == DernierEnvoi) return;
         DernierEnvoi = message;
