@@ -32,9 +32,17 @@ traitements et les éditions restent presque entièrement à faire**.
 « Avant » des codes lot 1 : 58 lignes (la ligne des minutes n'existait pas).
 
 **Design** : les quatre écrans neufs (Publicités en attente, Changer le juge-commissaire, Documents à transmettre, Impression légale)
-suivent le design de l'accueil et de Commandes web (lot 9, `web/src/ecrans/EcranGenere.test.tsx` « habit des references ») ; reste à
-faire : l'appliquer à toute vue refaite ou à venir (`web/README.md`, « Habit des écrans »), et les comparer à l'écran à Commandes web
-dans les thèmes et matières de panneaux, comparaison dont ce bilan n'a pas de trace.
+ont la peinture du thème et des panneaux qui suivent le réglage Panneaux (lot 9, tenu par `web/src/ecrans/EcranGenere.test.tsx`
+« habit des references »). **Comparaison faite** par le lot 9 : chaque écran à côté de Commandes web dans 6 états (Porcelaine et
+Abysses × Verre, Clair, Sombre) ; 30 captures, 6 planches et 24 paires côte à côte, hors dépôt, dans `%TEMP%\lot9\cap` et
+`%TEMP%\lot9\paires` (compte rendu du lot 9 : conv-2887). **Écarts connus**, non corrigés :
+- la tuile sombre « À saisir » de l'étape Conséquences (Changer le juge-commissaire ; formes Fiche et Saisie) reste aux couleurs du
+  menu et ne suit pas le réglage Panneaux (environ 60 règles d'habit à refaire) ;
+- recherche, pastilles, tableau et pied tiennent dans **un seul panneau**, là où Commandes web les sépare : les séparer demande de
+  refaire la liste commune, partagée par une soixantaine d'écrans ; pas de titre de liste en couleur d'accent avec son nombre ;
+- captures en **fenêtre étroite seulement** : une fenêtre 1920 × 1080 reste à capturer (le bureau caché de ce poste ne la permettait pas).
+
+Reste à faire : ces trois écarts, puis le même design sur toute vue refaite ou à venir (`web/README.md`, « Habit des écrans : références »).
 
 ## Ce qui reste pour 100 % : 2 960 éléments, rangés par priorité
 
