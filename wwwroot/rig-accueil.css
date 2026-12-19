@@ -3721,7 +3721,7 @@
   --tcw-r: var(--rig-palier-haut);
   --tcw-v: var(--rig-verbe-trouver);
   --tcw-li: color-mix(in srgb, var(--rig-accent) 60%, var(--rig-surface));
-  --tcw-halo: color-mix(in srgb, var(--tcw-li) 60%, transparent);
+  --tcw-halo: var(--rig-panneau-halo); /* celui des panneaux des ecrans de reference, plus bas */
   /* Les textes ecrits dans une teinte (dates, alerte) : melees au texte du panneau, elles se lisent sur le verre clair comme sombre. */
   /* L'encre posee SUR un degrade (nombre des pastilles, « Lancer », famille choisie) : la surface du panneau -- blanche le jour, sombre la
      nuit, quand l'accent et les paliers palissent pour se lire sur le verre sombre (capture du theme Abysses : blanc sur pastel). */
@@ -3731,8 +3731,14 @@
 }
 /* Les PANNEAUX (maquette 6) : la recherche, la provenance, le bandeau, la liste, la commande ouverte et les familles portent la
    portee .rig-panneau. Elle les peint de la matiere choisie dans les reglages de l'accueil -- selon le theme, le verre de la surface
-   a 70 % ; Verre, Clair ou Sombre sinon (rig-panneaux.css) ; ici, son ombre prend le halo de l'ecran. */
-.rig-tcw .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--tcw-halo); }
+   a 70 % ; Verre, Clair ou Sombre sinon (rig-panneaux.css).
+   L'OMBRE A HALO des ecrans de reference, Commandes web et le dossier ouvert (19/12/2026, plan-206476cf, lot 5) : l'ombre de la
+   portee, prolongee du halo de l'accent pali. Le halo est declare SUR chaque panneau : en Clair ou Sombre, il y suit l'accent et la
+   surface que la portee re-declare. Les fenetres du dossier (Modales.tsx) sont posees hors de .rig-vged : elles gardent leur ombre. */
+.rig-tcw, .rig-tcw .rig-panneau, .rig-vged .rig-panneau {
+  --rig-panneau-halo: color-mix(in srgb, color-mix(in srgb, var(--rig-accent) 60%, var(--rig-surface)) 60%, transparent);
+}
+.rig-tcw .rig-panneau, .rig-vged .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--rig-panneau-halo); }
 /* La PEINTURE du theme derriere l'ecran, comme derriere l'accueil (wwwroot/fonds/, --rig-peinture des tableaux vivants ; aucune pour
    un fond calcule). Elle reste FIXE, contrairement a la maquette ou elle derivait : sous le verre, chaque image de la derive refaisait
    le flou de tous les panneaux (captures du bureau cache incompletes, une sur deux), et le mouvement de l'ecran est deja le bord irise
