@@ -1,5 +1,5 @@
 {
-  "description": "Compte de résultat absent du dépôt : réclamé. Le moteur V3 le voit, RIG v2 le laisse passer.",
+  "description": "Compte de résultat absent du dépôt : réclamé. Le moteur V3 le voit, RIG v2 le laisse passer. Le greffier a aussi donné son avis « d'accord » sur le « je ne sais pas » qu'une analyse précédente rendait sur le compte de résultat : cet avis ne tranche rien et n'écarte pas le motif, la vérité du contrôle reste « non conforme » (relecture finale du plan, objection 3).",
   "etat": "N",
   "motifs": [
     {
@@ -9,6 +9,13 @@
     {
       "code": "9PAYINPI",
       "texte": "Un règlement de : 2,80 € au titre des frais de relance."
+    }
+  ],
+  "avis": [
+    {
+      "controle": "presence_compte_de_resultat",
+      "dAccord": true,
+      "verdictJuge": "JeNeSaisPas"
     }
   ],
   "attendu": {

@@ -71,6 +71,7 @@ internal static class Programme
         await FormeEtDeclarationAsync(racine);
         await ProcesVerbalAsync(racine);
         await SignatairesCapitalTailleAsync(racine);
+        await TexteRecouvertAsync(racine);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0
@@ -650,6 +651,92 @@ internal static class Programme
         Exiger(r.Verdict == Verdict.Conforme, $"niveau 1 (comptes confidentiels) : le bilan n'est pas publié, seule la déclaration compte : conforme (rendu : {r.Verdict}, {r.Raison})");
         r = await ControleAsync(d13 with { Inpi = d13.Inpi with { NiveauConfidentialite = 0, ResultatConfidentiel = false } }, ReglesDca.ResultatPublie, p13);
         Exiger(r.Verdict == Verdict.SansObjet, $"niveau 0 : le compte de résultat est public, sans objet (rendu : {r.Verdict}, {r.Raison})");
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------------
+    // LOT 20 : LE TEXTE RECOUVERT PAR UNE ANNOTATION N'EST JAMAIS UNE PREUVE (dca-2.0.0 ; relecture finale du plan, objection 2)
+    // ------------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Une page dont du texte est RECOUVERT par une annotation (PagePiece.Recouvert : la couche texte lue garde l'ancien texte, la page
+    /// montre la correction -- flux 88973 de RIG_DEV) ne fait trancher AUCUNE regle. (1) Partout : sur quatre dossiers d'essai, chaque
+    /// controle qui tranche en citant une page (Conforme, Non conforme, Sans objet -- presences, date imprimee, forme, lectures par le
+    /// code...) rend « Je ne sais pas », sans motif, la raison le dit, des que toutes les pages sont recouvertes (MoteurAnalyse.GarderRecouvert) ;
+    /// le jumeau sans annotation tranche. (2) Les regles qui lisent le texte de plusieurs pages (ReglesDca.SansRecouvert) ne tranchent pas
+    /// non plus quand la page recouverte n'est PAS celle qu'elles citent, ni sur l'absence d'une mention : la date imprimee du bilan
+    /// (conforme et non conforme), la forme juridique (non conforme et sans objet), la categorie et l'article de la declaration, le compte de
+    /// resultat publie, le type de la declaration (coherence_niveau_confidentialite) -- chacun avec son jumeau non recouvert.
+    /// </summary>
+    private static async Task TexteRecouvertAsync(string racine)
+    {
+        Console.WriteLine("=== texte recouvert par une annotation : aucune règle ne tranche dessus (lot 20)");
+        const string Annotation = "« 31/12/2023 » sous 2 annotation(s) (Square, FreeText) qui écrivent « 31/12/2024 »";
+        static PiecesDuFlux Recouvrir(PiecesDuFlux p, Func<PieceFlux, PagePiece, bool> ou)
+            => p with { Pieces = [.. p.Pieces.Select(x => x with { Pages = [.. x.Pages.Select(pg => ou(x, pg) ? pg with { Recouvert = Annotation } : pg)] })] };
+        static async Task<IReadOnlyList<ResultatControle>> Analyser(DossierDca d, PiecesDuFlux p)
+            => (await new MoteurAnalyse(new LecteurPiecesEssai(p), null, QuestionsDca.Controles).AnalyserAsync(d, CancellationToken.None)).Resultats;
+        static bool CiteUnePage(ResultatControle r) => r.Preuve is { } x && (x.DeTrouve.Piece is not null || x.DAttendu.Piece is not null);
+        static bool Tranche(ResultatControle r) => r.Verdict is Verdict.Conforme or Verdict.NonConforme or Verdict.SansObjet;
+        static string Rendu(ResultatControle r) => $"{r.Verdict}, {r.Raison}";
+        static bool DitRecouvert(ResultatControle r) => r is { Verdict: Verdict.JeNeSaisPas, MotifReclamation: null } && r.Raison.Contains("recouvert par une annotation", StringComparison.Ordinal);
+
+        // (1) Partout : toutes les pages recouvertes.
+        foreach (var cas in new[] { "1-conforme", "2-a-reclamer", "11-frais-dus-siege-ailleurs-date-fausse", "13-forme-categorie-article-resultat-publie" })
+        {
+            var d = DossierEssai(racine, cas);
+            var p = PiecesEssai(racine, cas);
+            var nets = await Analyser(d, p);
+            var citant = nets.Where(r => Tranche(r) && CiteUnePage(r)).ToList();
+            Exiger(citant.Count >= 3, $"{cas} : jumeau sans annotation, des contrôles tranchent en citant une page ({string.Join(", ", citant.Select(r => r.Id))})");
+            var recouverts = await Analyser(d, Recouvrir(p, (_, _) => true));
+            var encore = recouverts.Where(r => Tranche(r) && CiteUnePage(r)).Select(r => $"{r.Id} ({r.Verdict})").ToList();
+            Exiger(encore.Count == 0, $"{cas}, toutes les pages recouvertes : aucun contrôle ne tranche en citant une page (tranchent encore : {string.Join(", ", encore)})");
+            foreach (var r in citant)
+                Exiger(DitRecouvert(recouverts.Single(x => x.Id == r.Id)), $"{cas}, {r.Id} ({r.Verdict} sans annotation) : page recouverte = « je ne sais pas » sans motif, raison dite (rendu : {Rendu(recouverts.Single(x => x.Id == r.Id))})");
+        }
+
+        // (2) Les regles qui lisent plusieurs pages : la page recouverte n'est pas celle qui est citee.
+        var d1 = DossierEssai(racine, "1-conforme");
+        var p1 = PiecesEssai(racine, "1-conforme");
+        var d11 = DossierEssai(racine, "11-frais-dus-siege-ailleurs-date-fausse");
+        var p11 = PiecesEssai(racine, "11-frais-dus-siege-ailleurs-date-fausse");
+        var d13 = DossierEssai(racine, "13-forme-categorie-article-resultat-publie");
+        var p13 = PiecesEssai(racine, "13-forme-categorie-article-resultat-publie");
+        var bilan1 = p1.Pieces[0].Fichier;
+        var decl1 = p1.Pieces[1].Fichier;
+        var pv1 = p1.Pieces[3].Fichier;
+        var decl13 = p13.Pieces[1].Fichier;
+        var pv13 = p13.Pieces[3].Fichier;
+
+        async Task Paire(DossierDca d, PiecesDuFlux p, string id, Verdict sans, Func<PieceFlux, PagePiece, bool> ou, string quoi)
+        {
+            var net = (await Analyser(d, p)).Single(r => r.Id == id);
+            Exiger(net.Verdict == sans, $"{id}, {quoi} : jumeau sans annotation, {sans} (rendu : {Rendu(net)})");
+            var rec = (await Analyser(d, Recouvrir(p, ou))).Single(r => r.Id == id);
+            Exiger(DitRecouvert(rec), $"{id}, {quoi} : du texte recouvert ailleurs que sur la page citée = « je ne sais pas » (rendu : {Rendu(rec)})");
+        }
+        // La date imprimee du bilan (la regle que le lot 19 laissait passer) : conforme page 1, page 2 du bilan recouverte ; non conforme page 1,
+        // page 3 des comptes recouverte.
+        await Paire(d1, p1, ReglesDca.DatePiece, Verdict.Conforme, (x, pg) => x.Fichier == bilan1 && pg.Numero == 2, "date lue page 1, page 2 du bilan recouverte");
+        await Paire(d11, p11, ReglesDca.DatePiece, Verdict.NonConforme, (x, pg) => pg.Numero == 3, "date fausse lue page 1, page 3 des comptes recouverte");
+        var date = (await Analyser(d1, Recouvrir(p1, (x, pg) => x.Fichier == bilan1 && pg.Numero == 1))).Single(r => r.Id == ReglesDca.DatePiece);
+        Exiger(DitRecouvert(date) && date.Raison.Contains($"sur la page 1 de « {bilan1} »", StringComparison.Ordinal),
+               $"date imprimée lue sur la page recouverte elle-même : « je ne sais pas », la page nommée (rendu : {Rendu(date)})");
+        // La forme juridique lit toutes les pieces : non conforme (bilan) et sans objet (aucune mention) ne tiennent pas sur un PV recouvert.
+        await Paire(d13, p13, ReglesDca.FormeJuridique, Verdict.NonConforme, (x, _) => x.Fichier == pv13, "SARL lue sur le bilan, procès-verbal recouvert");
+        await Paire(d11, p11, ReglesDca.FormeJuridique, Verdict.SansObjet, (_, pg) => pg.Numero == 5, "aucune forme imprimée, page 5 recouverte");
+        await Paire(d1, p1, ReglesDca.FormeJuridique, Verdict.Conforme, (x, _) => x.Fichier == pv1, "forme du registre lue, procès-verbal recouvert");
+        // La declaration de confidentialite : categorie, article, type (niveau), et le compte de resultat dans les pieces publiees.
+        await Paire(d1, p1, ReglesDca.TypeEntreprise, Verdict.Conforme, (x, _) => x.Fichier == decl1, "catégorie nommée, déclaration recouverte");
+        await Paire(d13, p13, ReglesDca.TypeEntreprise, Verdict.NonConforme, (x, _) => x.Fichier == decl13, "autre catégorie nommée, déclaration recouverte");
+        await Paire(d1, p1, ReglesDca.ArticlesLegaux, Verdict.Conforme, (x, _) => x.Fichier == decl1, "article cité, déclaration recouverte");
+        await Paire(d13, p13, ReglesDca.ArticlesLegaux, Verdict.NonConforme, (x, _) => x.Fichier == decl13, "article absent, déclaration recouverte");
+        await Paire(d1, p1, ReglesDca.NiveauConfidentialite, Verdict.Conforme, (x, _) => x.Fichier == decl1, "type de la déclaration lu, déclaration recouverte");
+        await Paire(d1, p1, ReglesDca.ResultatPublie, Verdict.Conforme, (x, _) => x.Fichier == decl1, "aucun compte de résultat chiffré, déclaration publiée recouverte");
+        await Paire(d13, p13, ReglesDca.ResultatPublie, Verdict.NonConforme, (x, pg) => x.Fichier == p13.Pieces[0].Fichier && pg.Numero == 3, "compte de résultat chiffré sur la page recouverte");
+        // Jumeau : une annotation sur une piece que la regle ne lit pas ne change rien (la date ne lit que le bilan et le compte de resultat).
+        var ailleurs = (await Analyser(d1, Recouvrir(p1, (x, _) => x.Fichier == decl1))).Single(r => r.Id == ReglesDca.DatePiece);
+        Exiger(ailleurs.Verdict == Verdict.Conforme, $"jumeau : déclaration recouverte, la date imprimée du bilan reste conforme (rendu : {Rendu(ailleurs)})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------

@@ -183,9 +183,8 @@ public static partial class LecturesParLeCode
             if (s is { Piece: not null } && (p is null || !Verifiee(s, p)))
                 return new Lecture(Verdict.JeNeSaisPas, null, $"{Prefixe}la phrase citée n'est pas retrouvée sur la page {s.Page} de « {s.Piece} » : rien n'est conclu");
         foreach (var (s, p) in citees)
-            if (s is { Piece: not null } && p?.Pages.FirstOrDefault(x => x.Numero == s.Page) is { Recouvert: { } recouvert })
-                return new Lecture(Verdict.JeNeSaisPas, l.Preuve,
-                    $"{Prefixe}sur la page {s.Page} de « {s.Piece} », du texte est recouvert par une annotation ({recouvert}) : ce qui est lu n'est peut-être pas ce que montre la page (pièce corrigée après coup ?), rien n'est conclu -- à vérifier sur la pièce ; lu : {l.Raison}");
+            if (s is { Piece: not null } && p?.Pages.FirstOrDefault(x => x.Numero == s.Page) is { Recouvert: { } recouvert } page)
+                return new Lecture(Verdict.JeNeSaisPas, l.Preuve, $"{Prefixe}{ReglesDca.TexteRecouvert(p, page.Numero, recouvert)} ; lu : {l.Raison}");
         return l;
     }
 

@@ -194,6 +194,25 @@ public static partial class ReglesDca
     private static Regle SansObjet(Preuve p, string raison) => new(Verdict.SansObjet, p, raison);
     private static Regle NeSaitPas(string raison, Preuve? p = null) => new(Verdict.JeNeSaisPas, p, raison);
 
+    /// <summary>La raison d'un « Je ne sais pas » sur une page dont du texte est RECOUVERT par une annotation (PagePiece.Recouvert,
+    /// LecturePdf.Recouvrements, flux 88973) : la meme pour toute regle (ici, LecturesParLeCode.Garder, MoteurAnalyse.GarderRecouvert).</summary>
+    internal static string TexteRecouvert(PieceFlux piece, int page, string recouvert)
+        => $"sur la page {page} de « {piece.Fichier} », du texte est recouvert par une annotation ({recouvert}) : ce qui est lu n'est peut-être pas ce que montre la page (pièce corrigée après coup ?), rien n'est conclu -- à vérifier sur la pièce";
+
+    /// <summary>La premiere page RECOUVERTE (PagePiece.Recouvert) des <paramref name="pieces"/> que lit une regle, en raison ; null : aucune.</summary>
+    private static string? Recouverte(IEnumerable<PieceFlux> pieces)
+        => pieces.SelectMany(x => x.Pages.Where(pg => pg.Recouvert is not null).Select(pg => TexteRecouvert(x, pg.Numero, pg.Recouvert!))).FirstOrDefault();
+
+    /// <summary>
+    /// LE TEXTE RECOUVERT NE TRANCHE PAS (lot 20 ; relecture finale du plan, objection 2) : une regle qui conclut sur le TEXTE des pages
+    /// qu'elle lit -- une date, une forme, une formule trouvee sur l'une, ou son absence de toutes -- ne tranche pas (ni Conforme, ni Non
+    /// conforme, ni Sans objet) quand l'une de ces pages porte du texte recouvert par une annotation (<paramref name="recouverte"/>,
+    /// <see cref="Recouverte"/>) : la couche texte lue garde l'ancien texte, l'annotation montre autre chose. « Je ne sais pas », la raison
+    /// puis ce qui etait lu. La page CITEE par la preuve, elle, est gardee pour tout controle par MoteurAnalyse.GarderRecouvert.
+    /// </summary>
+    private static Regle SansRecouvert(Regle r, string? recouverte)
+        => recouverte is null || r.Verdict == Verdict.JeNeSaisPas ? r : NeSaitPas($"{recouverte} ; lu : {r.Raison}", r.Preuve);
+
     private static ResultatControle Jouer((string Id, string Libelle, string Theme) c, Func<Regle> regle, int etage)
     {
         Regle r;
@@ -662,7 +681,7 @@ public static partial class ReglesDca
         var attendu = n == 1 ? DeclarationTotale : DeclarationDuResultat;
         var types = lues.Select(l => l.Valeur).Distinct().ToList();
         string Cite(TexteLu l) => $"la déclaration « {l.Piece.Fichier} » (page {l.Page.Numero}) est celle {l.Valeur} : « {l.Phrase} »";
-        if (types.Count == 1 && types[0] == attendu) return Ok(preuve, $"{concorde} ; {Cite(lues[0])}");
+        if (types.Count == 1 && types[0] == attendu) return SansRecouvert(Ok(preuve, $"{concorde} ; {Cite(lues[0])}"), Recouverte(declarations));
         if (types.Count > 1)
             return NeSaitPas($"{concorde} ; la déclaration porte les deux formules ({Cite(lues.First(l => l.Valeur == attendu))} ; {Cite(lues.First(l => l.Valeur != attendu))}) : son type se lit sur la pièce", preuve);
         if (types.Count == 1)
@@ -900,6 +919,8 @@ public static partial class ReglesDca
     ///     « Je ne sais pas ».
     ///   - Une autre date, que la reconnaissance de texte a lue (un chiffre mal lu sur un scan) : « Je ne sais pas ».
     ///   - Une autre date dans la couche texte, et la cloture deposee nulle part : Non conforme, avec motif.
+    ///   - Une page du bilan ou du compte de resultat porte du texte recouvert par une annotation (PagePiece.Recouvert) : ni Conforme ni Non
+    ///     conforme, « Je ne sais pas » (<see cref="SansRecouvert"/>, lot 20) -- la date lue n'est peut-etre pas celle que montre la page.
     /// </summary>
     private static Regle RegleDatePiece(DossierDca d, Pieces p)
     {
@@ -909,9 +930,12 @@ public static partial class ReglesDca
         if (comptes.Count == 0) return NeSaitPas("aucune pièce n'est reconnue comme le bilan ou le compte de résultat : pas de date imprimée à lire");
         var lues = comptes.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte)
                                                  .SelectMany(pg => DatesDeCloture(pg.Texte).Select(t => new DateLue(t.Date, t.Phrase, x, pg)))).ToList();
+        // fix-ok: texte recouvert par une annotation accepte comme preuve de la date (relecture finale, objection 2 ; flux 88973) -- garde
+        // SansRecouvert sur chaque verdict tranche, rouge rejoue par tests/AnalyseDcaCheck (TexteRecouvertAsync).
+        var recouverte = Recouverte(comptes);
         Preuve De(DateLue l) => new(Jour(l.Date), Source.DePiece(l.Piece, l.Page.Numero, l.Phrase), Jour(cloture), srcCloture);
         if (lues.FirstOrDefault(l => l.Date == cloture.Date) is { } bonne)
-            return Ok(De(bonne), $"la date de clôture imprimée sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle de l'exercice déposé");
+            return SansRecouvert(Ok(De(bonne), $"la date de clôture imprimée sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle de l'exercice déposé"), recouverte);
         var illisibles = comptes.SelectMany(x => x.PagesIllisibles()).ToList();
         if (lues.Count == 0)
             return NeSaitPas("aucune date de clôture lue sur le bilan ni le compte de résultat (« exercice clos le … », « du … au … », « bilan au … »)"
@@ -922,8 +946,8 @@ public static partial class ReglesDca
             return NeSaitPas($"seule la clôture d'un autre exercice est lue ({string.Join(", ", lues.Select(l => Jour(l.Date)).Distinct())}, la colonne de l'exercice précédent ?), pas celle de l'exercice déposé", De(lues[0]));
         if (etrangeres.FirstOrDefault(l => l.Page.Reconnaissance is null) is not { } fausse)
             return NeSaitPas($"date lue {Jour(etrangeres[0].Date)} au lieu du {Jour(cloture)}, par reconnaissance de texte d'une page scannée : un chiffre mal lu se vérifie sur la pièce", De(etrangeres[0]));
-        return Non(De(fausse), $"la date de clôture imprimée sur « {fausse.Piece.Fichier} » n'est pas celle de l'exercice déposé, et celle-ci n'est lue sur aucune page du bilan ni du compte de résultat",
-                   $"La date de clôture imprimée sur les comptes ({Jour(fausse.Date)}) n'est pas celle de l'exercice déposé ({Jour(cloture)}) : veuillez corriger la date ou joindre les comptes de cet exercice.");
+        return SansRecouvert(Non(De(fausse), $"la date de clôture imprimée sur « {fausse.Piece.Fichier} » n'est pas celle de l'exercice déposé, et celle-ci n'est lue sur aucune page du bilan ni du compte de résultat",
+                   $"La date de clôture imprimée sur les comptes ({Jour(fausse.Date)}) n'est pas celle de l'exercice déposé ({Jour(cloture)}) : veuillez corriger la date ou joindre les comptes de cet exercice."), recouverte);
     }
 
     /// <summary>Une date de cloture lue sur une page : la date, la phrase citee, la piece et la page.</summary>
@@ -1025,9 +1049,10 @@ public static partial class ReglesDca
         var registre = FamilleDuRegistre(dossier.Forme, dossier.CodeForme);
         var attendu = registre is null ? $"{Texte(dossier.Forme)} (code {Texte(dossier.CodeForme)})" : $"{Texte(dossier.Forme)} ({registre})";
         var lues = FormesImprimees(p.Lues!, dossier).ToList();
+        var recouverte = Recouverte(p.Lues!.Pieces);
         Preuve De(TexteLu f) => new($"{f.Valeur} ({FamilleDe(f.Valeur)})", Source.DePiece(f.Piece, f.Page.Numero, f.Phrase), attendu, srcRegistre);
         if (registre is not null && lues.FirstOrDefault(f => Compatibles(FamilleDe(f.Valeur), registre)) is { } bonne)
-            return Ok(De(bonne), $"la forme imprimée avec la dénomination sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle du registre");
+            return SansRecouvert(Ok(De(bonne), $"la forme imprimée avec la dénomination sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle du registre"), recouverte);
         if (lues.Count > 0 && registre is null)
             return NeSaitPas($"forme imprimée « {lues[0].Valeur} », mais la forme juridique du registre n'est pas reconnue (« {Texte(dossier.Forme)} », code {Texte(dossier.CodeForme)}) : rien à quoi la comparer", De(lues[0]));
         if (lues.Count == 0)
@@ -1035,12 +1060,12 @@ public static partial class ReglesDca
             var illisibles = p.Lues!.Pieces.Where(x => x.Reperages.Any(r => NaturesAvecForme.Contains(r.Nature))).SelectMany(x => x.PagesIllisibles()).ToList();
             return illisibles.Count > 0
                 ? NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)}) : la forme juridique y est peut-être imprimée")
-                : SansObjet(new Preuve("aucune forme imprimée avec la dénomination et le capital", p.Dossier, attendu, srcRegistre),
-                            "aucune pièce n'imprime la forme juridique avec la dénomination et le capital (« X, SAS au capital de … ») : rien à comparer, comme RIG v2 (« si présente »)");
+                : SansRecouvert(SansObjet(new Preuve("aucune forme imprimée avec la dénomination et le capital", p.Dossier, attendu, srcRegistre),
+                            "aucune pièce n'imprime la forme juridique avec la dénomination et le capital (« X, SAS au capital de … ») : rien à comparer, comme RIG v2 (« si présente »)"), recouverte);
         }
         if (lues.FirstOrDefault(f => f.Page.Reconnaissance is null) is not { } fausse)
             return NeSaitPas($"forme lue « {lues[0].Valeur} » au lieu de {registre}, par reconnaissance de texte d'une page scannée : une lettre mal lue se vérifie sur la pièce", De(lues[0]));
-        return Non(De(fausse), $"la forme imprimée avec la dénomination sur « {fausse.Piece.Fichier} » ({FamilleDe(fausse.Valeur)}) n'est pas celle du registre ({registre}) : transformation non inscrite, ou pièce d'une autre société -- à revoir", null);
+        return SansRecouvert(Non(De(fausse), $"la forme imprimée avec la dénomination sur « {fausse.Piece.Fichier} » ({FamilleDe(fausse.Valeur)}) n'est pas celle du registre ({registre}) : transformation non inscrite, ou pièce d'une autre société -- à revoir", null), recouverte);
     }
 
     /// <summary>Les natures des pieces ou la forme juridique est d'usage imprimee (en-tete de la societe).</summary>
@@ -1171,11 +1196,12 @@ public static partial class ReglesDca
         if (nommees.Count > 1)
             return NeSaitPas($"la déclaration nomme plusieurs catégories ({string.Join(", ", nommees)}) : celle de la société se lit sur la pièce",
                              De(lues.FirstOrDefault(l => l.Valeur == attendue) ?? lues[0]));
+        var recouverte = Recouverte(declarations);
         if (nommees[0] == attendue)
-            return Ok(De(lues[0]), $"la déclaration « {lues[0].Piece.Fichier} » (page {lues[0].Page.Numero}) nomme la catégorie du niveau demandé ({attendue})");
+            return SansRecouvert(Ok(De(lues[0]), $"la déclaration « {lues[0].Piece.Fichier} » (page {lues[0].Page.Numero}) nomme la catégorie du niveau demandé ({attendue})"), recouverte);
         if (lues.FirstOrDefault(l => l.Page.Reconnaissance is null) is not { } fausse)
             return NeSaitPas($"catégorie lue « {lues[0].Valeur} » au lieu de « {attendue} », par reconnaissance de texte d'une page scannée : à vérifier sur la pièce", De(lues[0]));
-        return Non(De(fausse), $"la déclaration nomme la catégorie « {fausse.Valeur} », le niveau demandé est celui d'une {attendue} : la déclaration ou le niveau de confidentialité est faux -- à revoir", null);
+        return SansRecouvert(Non(De(fausse), $"la déclaration nomme la catégorie « {fausse.Valeur} », le niveau demandé est celui d'une {attendue} : la déclaration ou le niveau de confidentialité est faux -- à revoir", null), recouverte);
     }
 
     /// <summary>Les categories d'entreprise nommees sur une page : (categorie, phrase citee -- la ligne, ou deux lignes jointes pour une
@@ -1237,10 +1263,11 @@ public static partial class ReglesDca
         if (declarations.Count == 0) return NeSaitPas(SansDeclaration(p));
         var srcLoi = Source.DeChamp("code de commerce, L.232-25 (déclaration de confidentialité) et ses modèles de déclaration");
         var pages = declarations.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte).Select(pg => (Piece: x, Page: pg))).ToList();
+        var recouverte = Recouverte(declarations);
         foreach (var (x, pg) in pages)
             if (Mentions(pg.Texte, Article23225()).FirstOrDefault() is { } phrase)
-                return Ok(new Preuve("article L.232-25 cité", Source.DePiece(x, pg.Numero, phrase), attendu, srcLoi),
-                          $"la déclaration « {x.Fichier} » (page {pg.Numero}) cite l'article L.232-25");
+                return SansRecouvert(Ok(new Preuve("article L.232-25 cité", Source.DePiece(x, pg.Numero, phrase), attendu, srcLoi),
+                                        $"la déclaration « {x.Fichier} » (page {pg.Numero}) cite l'article L.232-25"), recouverte);
         var illisibles = declarations.SelectMany(x => x.PagesIllisibles()).ToList();
         if (illisibles.Count > 0) return NeSaitPas($"l'article L.232-25 n'est pas lu ; pièce illisible ({string.Join(" ; ", illisibles)})");
         if (!pages.Any(t => t.Page.Texte.Split('\n').Select(l => SansAccents(l.Trim()).ToLowerInvariant())
@@ -1250,8 +1277,8 @@ public static partial class ReglesDca
             return NeSaitPas("l'article L.232-25 n'est pas lu sur la déclaration, lue par reconnaissance de texte : un chiffre mal lu se vérifie sur la pièce");
         var (premiere, page) = pages[0];
         var titre = page.Texte.Split('\n').Select(l => l.Trim()).First(l => l.Length > 0);
-        return Non(new Preuve("aucune référence à l'article L.232-25", Source.DePiece(premiere, page.Numero, titre.Length <= 200 ? titre : titre[..200].Trim()), attendu, srcLoi),
-                   $"la déclaration « {premiere.Fichier} » ne cite pas l'article L.232-25 du code de commerce (son texte est lu en entier) : elle s'écarte des modèles -- à revoir", null);
+        return SansRecouvert(Non(new Preuve("aucune référence à l'article L.232-25", Source.DePiece(premiere, page.Numero, titre.Length <= 200 ? titre : titre[..200].Trim()), attendu, srcLoi),
+                   $"la déclaration « {premiere.Fichier} » ne cite pas l'article L.232-25 du code de commerce (son texte est lu en entier) : elle s'écarte des modèles -- à revoir", null), recouverte);
     }
 
     /// <summary>« 232-25 », colle ou non a son « L » (« L232-25 » : pas de limite de mot entre « l » et « 2 »), pas dans un nombre plus long.</summary>
@@ -1291,6 +1318,7 @@ public static partial class ReglesDca
         if (publiees.Count == 0)
             return NeSaitPas("aucune pièce publiée reconnue (déclaration de confidentialité"
                              + (niveau is 2 or 4 ? ", bilan ou annexe que leur code INPI annonce sans compte de résultat" : "") + ") : rien à lire");
+        var recouverte = Recouverte(publiees.Select(t => t.Piece));
         var chiffrees = (from t in publiees
                          from pg in t.Piece.Pages
                          where !pg.SansTexte
@@ -1301,14 +1329,14 @@ public static partial class ReglesDca
         {
             var illisibles = publiees.SelectMany(t => t.Piece.PagesIllisibles()).ToList();
             if (illisibles.Count > 0) return NeSaitPas($"pièce publiée illisible ({string.Join(" ; ", illisibles)}) : le compte de résultat y est peut-être");
-            return Ok(new Preuve($"aucune page de compte de résultat chiffrée dans {string.Join(", ", publiees.Select(t => $"« {t.Piece.Fichier} » ({t.Pourquoi})"))}", p.Dossier, attendu, srcNiveau),
-                      $"le compte de résultat confidentiel n'est chiffré dans aucune pièce publiée ({publiees.Count} lue(s))");
+            return SansRecouvert(Ok(new Preuve($"aucune page de compte de résultat chiffrée dans {string.Join(", ", publiees.Select(t => $"« {t.Piece.Fichier} » ({t.Pourquoi})"))}", p.Dossier, attendu, srcNiveau),
+                                    $"le compte de résultat confidentiel n'est chiffré dans aucune pièce publiée ({publiees.Count} lue(s))"), recouverte);
         }
         Preuve De(TexteLu c) => new($"compte de résultat chiffré dans « {c.Piece.Fichier} » ({c.Valeur})", Source.DePiece(c.Piece, c.Page.Numero, c.Phrase), attendu, srcNiveau);
         if (chiffrees.FirstOrDefault(c => c.Page.Reconnaissance is null) is not { } sure)
             return NeSaitPas($"une page de compte de résultat chiffrée est lue, par reconnaissance de texte, dans une pièce publiée (« {chiffrees[0].Piece.Fichier} ») : à vérifier sur la pièce", De(chiffrees[0]));
-        return Non(De(sure), $"le compte de résultat est chiffré dans « {sure.Piece.Fichier} » (page {sure.Page.Numero}), pièce publiée, alors que sa confidentialité est demandée",
-                   $"Le compte de résultat figure dans la pièce « {Path.GetFileName(sure.Piece.Fichier)} », qui est publiée : sa confidentialité étant demandée, veuillez l'en retirer.");
+        return SansRecouvert(Non(De(sure), $"le compte de résultat est chiffré dans « {sure.Piece.Fichier} » (page {sure.Page.Numero}), pièce publiée, alors que sa confidentialité est demandée",
+                   $"Le compte de résultat figure dans la pièce « {Path.GetFileName(sure.Piece.Fichier)} », qui est publiée : sa confidentialité étant demandée, veuillez l'en retirer."), recouverte);
     }
 
     /// <summary>Les annonces (ClassementPieces.AnnonceDuNom) des pieces publiees aux niveaux 2 et 4 : le bilan et l'annexe sans le compte de resultat.</summary>
