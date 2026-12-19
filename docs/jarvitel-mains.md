@@ -8,7 +8,8 @@ Plan « Jarvitel agit dans RIG » (plan-a1f4ec4b, 18/12/2026) ; par le serveur d
 Code : `Pont/PorteJarvitel.cs` (le cœur des mains), `Pont/AbonnementJarvitel.cs` (l'abonnement de l'application au
 serveur), `Serveur/Socle/Jarvitel/ModuleMainsJarvitel.cs` (le serveur), `Contrats/Jarvitel/MainsJarvitel.cs` (les adresses),
 `Pont/OutilJarvitel.cs` (l'attribut et le catalogue), `Pont/OutilsJarvitelBase.cs` (les premiers outils),
-`Outils/Jarvitel/rig.mjs` (le client). Banc : `tests/JarvitelPorteCheck` (`.\tests.ps1 JarvitelPorte`).
+`Outils/Jarvitel/rig.mjs` (le client). Bancs : `tests/JarvitelPorteCheck` (`.\tests.ps1 JarvitelPorte`) et
+`Outils/Jarvitel/rig.test.mjs` (`.\tests.ps1 Node`).
 
 ## Le schéma d'ensemble
 
@@ -99,6 +100,9 @@ elle seule (section « Les mains passent par le serveur »).
   quand les réglages ont été posés, son tour n'avait ni l'un ni l'autre, et toute tâche s'arrêtait là (code 1,
   « RIGV3_SERVEUR manque »). Après un changement de clé ou d'adresse, relancer le relais ; relancer aussi Autowin s'il
   avait été lancé avec l'ancienne valeur dans son environnement (elle passe avant celle de l'utilisateur).
+  Banc : `Outils/Jarvitel/rig.test.mjs` (`.\tests.ps1 Node`) : le tour l'emporte, sinon l'utilisateur, jamais un de
+  chaque, codes 1 et 3 ; la lecture par `reg.exe` y est jouée sur une clé de test sous `HKCU\Software`, effacée ensuite,
+  jamais sur `HKCU\Environment`.
 - **Quel `rig.mjs`** : celui qui est à côté du relais. Le relais remplace la commande `node Outils/Jarvitel/rig.mjs` du
   message de l'application par son chemin entier (section « Le relais »), car le tour de Jarvitel tourne dans le dossier
   d'Autowin, pas dans un dépôt de RIG.
@@ -648,15 +652,47 @@ clé) ; adresses et échanges : `Contrats/Jarvitel/BoiteJarvitel.cs` (`RoutesBoi
   qu'Autowin travaille** sur un message : sinon la barre dit « pas joignable » au bout de 60 s. Il est gardé en mémoire du
   serveur : un serveur qui redémarre dit « pas joignable » jusqu'au prochain appel du relais (25 s au plus, son attente longue).
 
-**La clé** (décision 3). Le serveur la lit dans sa configuration, comme ses autres réglages : `Jarvitel:CleRelais`
-(variable `Jarvitel__CleRelais` du service, ou `appsettings.json` à côté du serveur) ; le relais et `rig.mjs` la lisent dans
-`RIGV3_JARVITEL_CLE`. **Jamais** dans l'application, un message, un journal ni un commit. La tirer une fois, au hasard :
+**La clé** (décision 3). Le serveur la lit dans sa configuration, `Jarvitel:CleRelais`, et elle n'a qu'**une seule place** :
+la variable `Jarvitel__CleRelais` de **l'environnement du service** `RigV3Serveur` (valeur `Environment`, de type
+REG_MULTI_SZ, sous `HKLM\SYSTEM\CurrentControlSet\Services\RigV3Serveur` ; le serveur lit les variables d'environnement,
+`WebApplication.CreateBuilder` de `Serveur/ServeurRig.cs`). Le relais et `rig.mjs` la lisent dans `RIGV3_JARVITEL_CLE`.
+**Jamais** dans l'application, un message, un journal ni un commit. La tirer une fois, au hasard :
 
 ```
 $o = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($o); [Convert]::ToBase64String($o)   # 44 signes
 ```
 
 (Windows PowerShell 5.1 comme PowerShell 7 ; `RandomNumberGenerator]::GetBytes(32)` n'existe que sous PowerShell 7.)
+
+La poser sur le serveur, dans un PowerShell **en administrateur** (la clé est demandée sans écho : elle ne reste ni à l'écran
+ni dans l'historique). Les autres entrées de l'environnement du service sont gardées ; une ancienne clé est remplacée :
+
+```
+$cle = (New-Object Net.NetworkCredential('', (Read-Host 'Clé du relais' -AsSecureString))).Password
+$service = 'HKLM:\SYSTEM\CurrentControlSet\Services\RigV3Serveur'
+$autres = @((Get-ItemProperty -LiteralPath $service -Name Environment -ErrorAction SilentlyContinue).Environment |
+            Where-Object { $_ -and $_ -notmatch '^Jarvitel__CleRelais=' })
+New-ItemProperty -LiteralPath $service -Name Environment -PropertyType MultiString -Value ([string[]]($autres + "Jarvitel__CleRelais=$cle")) -Force | Out-Null
+Remove-Variable cle
+Restart-Service RigV3Serveur
+```
+
+Le service ne lit son environnement qu'à son démarrage : sans `Restart-Service`, la clé ne compte pas. (La valeur
+`Environment` d'un service, des entrées `NOM=valeur` ajoutées à l'environnement de son processus, puis un redémarrage :
+voir par exemple le [guide Elastic APM pour les services Windows](https://www.elastic.co/guide/en/apm/agent/dotnet/1.x/configuration-for-windows-services.html).)
+
+<!-- fix-ok: la clé était proposée dans appsettings.json d'un dossier de version, qu'installer-serveur.ps1 (lignes 38-44) remplace à chaque mise à jour en gardant le service (sc.exe config binPath, lignes 51-56) ; commande jouée le 19/12/2026 sur une clé de test HKCU\Software (plan-9741df71, lot 6). -->
+**Pourquoi pas un fichier `appsettings`** : `Outils/Livraison/installer-serveur.ps1` pose chaque version dans un dossier
+neuf (`<Racine>\versions\<version>`), avec l'`appsettings.Production.json` du paquet (`paquet-serveur.ps1`) : une clé écrite
+dans le dossier d'une version disparaîtrait à la mise à jour suivante, et les routes du relais se refermeraient sans bruit.
+Le service, lui, reste le même : la mise à jour ne change que son exécutable (`sc.exe config … binPath=`), son
+environnement est gardé. Une clé dans le paquet, elle, entrerait dans un commit.
+
+**L'installeur le vérifie** : après la pose, `installer-serveur.ps1` relit l'environnement du service (lecture seule,
+fonction `Test-CleRelaisJarvitel`) et, sans `Jarvitel__CleRelais`, affiche « Jarvitel : clé du relais absente, les routes du
+relais restent fermées (503) » (« trop courte » sous 32 signes). Il ne bloque pas l'installation et n'affiche jamais la clé.
+Banc : `Outils/Livraison/installer-serveur.test.mjs` (la fonction du vrai script, sur une clé de test sous `HKCU\Software`,
+effacée ensuite ; jamais HKLM ni un service), dans `.\tests.ps1 Node`.
 
 - Absente, blanche ou de moins de 32 signes : les routes du relais sont **fermées (503)**, jamais ouvertes faute de clé.
 - Absente de la requête, ou une autre : **401**, avant toute autre règle (le corps n'est pas lu). Les deux clés sont comparées
@@ -679,7 +715,8 @@ Limite connue : rien ne purge encore les vieux échanges ni leurs captures (2 Mo
 Plan-9741df71, lot 2 (19/12/2026). `Outils/Jarvitel/relais.mjs` (Node 20.3 ou plus, sans dépendance) tourne sur la machine
 d'Autowin, sous le compte Windows qui fait tourner Autowin. Il se connecte au serveur RIG V3 ; personne ne l'appelle.
 Lancement : `Outils/Jarvitel/lancer-relais.ps1`. Banc : `node --test Outils/Jarvitel/relais.test.mjs` (faux serveur RIG,
-faux client d'Autowin).
+faux client d'Autowin) ; il tourne aussi dans `.\tests.ps1`, groupe `NodeOutils` (`.\tests.ps1 Node` : tous les
+`Outils/**/*.test.mjs`, un fichier après l'autre ; rouge si un fichier ne lance aucun test).
 
 | Variable | Rôle |
 |---|---|
@@ -816,7 +853,8 @@ est parti à son retour, et Jarvitel a joué le `rig.mjs` de cette copie). Jarvi
 RIG dans le dépôt RigV3Desktop de la machine : gardez-le à l'étape 6.
 
 Un message que l'ancien relais avait en main revient du serveur 15 min après sa prise et part au nouvel Autowin : aucun
-n'est perdu. Changer la clé : `Jarvitel:CleRelais` sur le serveur et `RIGV3_JARVITEL_CLE` sur la machine d'Autowin, puis
+n'est perdu. Changer la clé : sur le serveur, la commande de « La clé » (section « Le serveur, point de rencontre » :
+environnement du service, puis `Restart-Service RigV3Serveur`), et `RIGV3_JARVITEL_CLE` sur la machine d'Autowin, puis
 relancer le relais (l'ancien, refusé, s'arrête de lui-même avec « Clé refusée »).
 
 ## Essayer à la main

@@ -23,11 +23,14 @@
 //   2 application absente (echange inconnu, application de l'echange fermee ou muette, serveur injoignable)
 //   3 cle absente ou refusee (ou serveur sans cle)   4 outil inconnu   5 refuse par l'agent (ou sans reponse)
 //   6 erreur de l'outil
+//
+// Banc : node --test Outils/Jarvitel/rig.test.mjs (aussi dans .\tests.ps1, groupe NodeOutils).
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import { pathToFileURL } from 'node:url'
 
-const CODES = { fait: 0, usage: 1, applicationAbsente: 2, cle: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 }
+export const CODES = Object.freeze({ fait: 0, usage: 1, applicationAbsente: 2, cle: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 })
 const ATTENTE_MS = 1000
 // Le fil Autowin, tel que le serveur le lit (RoutesIdentite.FilJarvitel).
 const FIL = /^conv-\d{1,12}$/
@@ -49,7 +52,7 @@ function filDuTour (env) {
   return null
 }
 
-class Fin extends Error {
+export class Fin extends Error {
   constructor (code, erreur, motif, details) {
     super(erreur)
     this.code = code
@@ -59,17 +62,19 @@ class Fin extends Error {
 }
 
 const REGLAGES = ['RIGV3_SERVEUR', 'RIGV3_JARVITEL_CLE']
+/** La cle des variables de l'utilisateur Windows. Le banc lit la sienne (sous HKCU\Software) : il n'ecrit jamais ici. */
+export const VARIABLES_DE_L_UTILISATEUR = 'HKCU\\Environment'
 
 /**
  * Une variable de l'utilisateur Windows (HKCU\Environment), relue a chaque appel ; null sans elle, ou hors de Windows.
  * Pourquoi : Autowin lance rig.mjs dans SON environnement, celui de son demarrage. Les reglages du relais poses ensuite
  * (docs/jarvitel-mains.md, « Déplacer Autowin » : variables de l'utilisateur, comme lancer-relais.ps1 les relit) n'y
  * etaient pas : au parcours du lot 5 (plan-9741df71, 19/12/2026), le tour de Jarvitel n'avait ni RIGV3_SERVEUR ni
- * RIGV3_JARVITEL_CLE, et toute tache s'arretait la.
+ * RIGV3_JARVITEL_CLE, et toute tache s'arretait la. `cle` : toujours HKCU\Environment, sauf au banc (rig.test.mjs).
  */
-function variableDeLUtilisateur (nom) {
+export function variableDeLUtilisateur (nom, cle = VARIABLES_DE_L_UTILISATEUR) {
   if (process.platform !== 'win32') return null
-  const lu = spawnSync('reg.exe', ['query', 'HKCU\\Environment', '/v', nom], { encoding: 'utf8', windowsHide: true })
+  const lu = spawnSync('reg.exe', ['query', cle, '/v', nom], { encoding: 'utf8', windowsHide: true })
   if (lu.status !== 0) return null
   const ligne = new RegExp(`^\\s*${nom}\\s+REG_(EXPAND_)?SZ\\s+(.*)$`, 'im').exec(lu.stdout ?? '')
   if (!ligne) return null
@@ -80,10 +85,11 @@ function variableDeLUtilisateur (nom) {
 /**
  * Le serveur et la cle de la machine d'Autowin (les memes que le relais) : ceux de l'environnement du tour s'il en porte un,
  * sinon les deux variables de l'utilisateur Windows. Jamais l'un de chaque : une cle n'ouvre que le serveur qui va avec.
+ * `deLUtilisateur(nom)` : la lecture d'une variable de l'utilisateur ; le banc y passe la sienne, le client jamais.
  */
-function reglages (env) {
+export function reglages (env, deLUtilisateur = variableDeLUtilisateur) {
   const duTour = REGLAGES.some((nom) => String(env[nom] ?? '').trim())
-  const source = duTour ? env : Object.fromEntries(REGLAGES.map((nom) => [nom, variableDeLUtilisateur(nom)]))
+  const source = duTour ? env : Object.fromEntries(REGLAGES.map((nom) => [nom, deLUtilisateur(nom)]))
   const serveur = String(source.RIGV3_SERVEUR ?? '').trim().replace(/\/+$/, '')
   let url
   try { url = new URL(serveur) } catch { url = null }
@@ -205,13 +211,25 @@ async function principal (args) {
   return { echange, ...(await attendre(acces, echange, reponse.corps.id)) }
 }
 
-try {
-  const resultat = await principal(process.argv.slice(2))
-  process.stdout.write(JSON.stringify(resultat, null, 2) + '\n')
-  process.exitCode = CODES.fait
-} catch (e) {
-  const fin = e instanceof Fin ? e : new Fin(CODES.erreurOutil, e?.message || String(e), 'client')
-  process.stdout.write(JSON.stringify({ erreur: fin.message, motif: fin.motif ?? null, code: fin.code, ...(fin.details ? { demande: fin.details } : {}) }, null, 2) + '\n')
-  process.stderr.write(fin.message + '\n')
-  process.exitCode = fin.code
+/**
+ * Lance par node (et non importe par son banc) ? Node charge le script principal par son chemin REEL (lien et jonction
+ * resolus) ; process.argv[1], lui, garde le chemin tape : on le resout de la meme facon avant de comparer. Sans cela, un
+ * rig.mjs atteint par une jonction ne ferait rien et sortirait en code 0 (rig.test.mjs le joue).
+ */
+function lanceParNode () {
+  if (!process.argv[1]) return false
+  try { return pathToFileURL(fs.realpathSync(process.argv[1])).href === import.meta.url } catch { return false }
+}
+
+if (lanceParNode()) {
+  try {
+    const resultat = await principal(process.argv.slice(2))
+    process.stdout.write(JSON.stringify(resultat, null, 2) + '\n')
+    process.exitCode = CODES.fait
+  } catch (e) {
+    const fin = e instanceof Fin ? e : new Fin(CODES.erreurOutil, e?.message || String(e), 'client')
+    process.stdout.write(JSON.stringify({ erreur: fin.message, motif: fin.motif ?? null, code: fin.code, ...(fin.details ? { demande: fin.details } : {}) }, null, 2) + '\n')
+    process.stderr.write(fin.message + '\n')
+    process.exitCode = fin.code
+  }
 }
