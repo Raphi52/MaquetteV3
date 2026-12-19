@@ -89,6 +89,14 @@ public static class PreparationDonneesDev
             {
                 Noter($"donnees de developpement deja pretes ({precedentes.PrepareesLe:dd/MM/yyyy HH:mm}) : {precedentes.BaseV3}, agent {precedentes.Compte} ; --refaire pour les refaire");
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
+                // La copie (la base V2 du greffe en dev) hors ligne : la V3 vit sans elle, le jeu en place sert. Les deux etapes qui suivent
+                // la LISENT (modeles de courriel, complement) : sautees et dites. Mesure le 19/12/2026 (lot 7 du plan-72560f4a, repetition
+                // du jour J sans la V2) : copie OFFLINE -> « Cannot open database ... Login failed », code 1, et verifier-copie.ps1 s'arretait.
+                if (await InjoignableAsync(chaine(precedentes.Copie), ct) is { } motif)
+                {
+                    Noter($"ATTENTION : copie V2 {precedentes.Copie} injoignable ({motif}) : modeles de courriel et complement sautes ; le jeu en place sert tel quel");
+                    return precedentes;
+                }
                 // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
                 if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
                     Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
@@ -822,6 +830,18 @@ public static class PreparationDonneesDev
             if (await cmd.ExecuteScalarAsync(ct) is null or DBNull) return nom;
         }
         return null;
+    }
+
+    /// <summary>Le motif si la base ne s'ouvre pas (hors ligne, detachee, droits) ; null si elle s'ouvre.</summary>
+    private static async Task<string?> InjoignableAsync(string chaine, CancellationToken ct)
+    {
+        try
+        {
+            await using var cn = new SqlConnection(chaine);
+            await cn.OpenAsync(ct);
+            return null;
+        }
+        catch (SqlException e) { return e.Message.ReplaceLineEndings(" "); }
     }
 
     /// <summary>Seules les bases de repetition se suppriment ici (comme la commande « supprimer »).</summary>

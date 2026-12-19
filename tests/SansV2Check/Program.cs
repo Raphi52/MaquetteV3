@@ -34,6 +34,7 @@ using RigV3Desktop.Pont;
 //      Base\v2\recopie-v2.sql, le transfert, la mise en service avec les regles de Serveur/Recopie/ReglesParametresGreffe.cs ; les gestes
 //      de l'ecran n'ecrivent que la V3, un passage de la recopie les porte dans la V2, et un scanner que la numerisation de RIG v2 insere
 //      remonte dans la V3.
+//   5. LA BASE V2 HORS LIGNE (le jour J la coupe ainsi, lot 7) : Parametres vit comme sans elle -- liste et choix du scanner en 200.
 // Identifiants des jeux : a partir de 2 800 000. Il lui faut le SQL Server des bancs (docker compose up -d, ou RIGV3_SQL) ; il ne lit
 // pas RIG_DEV.
 
@@ -347,6 +348,24 @@ var passage3 = await Passer();
 var remonte = await http.GetFromJsonAsync<ScannersGreffeLus>(RoutesEcransMain.Pour(RoutesScanners.Scanners, GreffeRecopie), json);
 Exiger(passage3.Erreur is null && passage3.Remontees >= 1 && remonte!.Scanners.Any(s => s.Nom == "DR-S150 NUMERISATION:10.97.0.5" && !s.Actif),
     $"recopie : un scanner insere par la numerisation de RIG v2 remonte dans la V3, desactive, et l'ecran le liste ({passage3.Remontees} remontee(s) {passage3.Erreur})");
+
+// 5. LA BASE V2 HORS LIGNE (lot 7 du plan-72560f4a, repetition du jour J sans la V2, 19/12/2026) : le jour J coupe la base V2 en la mettant
+// hors ligne, pas en la supprimant. DB_ID la trouve encore, la lire leve l'erreur 942. Mesure sur la copie de dev : GET scanners -> 500
+// « cannot be opened because it is offline » (EcritureScannerDefaut.EtatBaseV2Async ne testait que DB_ID). Parametres doit vivre comme sans
+// elle : la liste (200, aucun scanner de fiche V2) et le choix du scanner de l'agent (200, rien d'ecrit, motif de la base absente).
+await Executer(master, $"ALTER DATABASE [{rigV2.Nom}] SET OFFLINE WITH ROLLBACK IMMEDIATE;");
+try
+{
+    using var hl = await http.GetAsync(RoutesEcransMain.Pour(RoutesScanners.Scanners, GreffeRecopie));
+    var lusHl = hl.StatusCode == HttpStatusCode.OK ? await hl.Content.ReadFromJsonAsync<ScannersGreffeLus>(json) : null;
+    using var choixHl = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesScanners.ScannerDefaut, GreffeRecopie), new ChoixScanner("WIA-Xerox Recopie"), json);
+    var defautHl = choixHl.StatusCode == HttpStatusCode.OK ? await choixHl.Content.ReadFromJsonAsync<ScannerDefautV2>(json) : null;
+    Exiger(lusHl is { ScannerFicheV2: null } && lusHl.Scanners.Any(s => s.Nom == "WIA-Xerox Recopie")
+           && defautHl is { Ecrit: false, IdScanner: null } && defautHl.Motif == EcritureScannerDefaut.MotifBaseAbsente(rigV2.Nom),
+        $"Parametres, base V2 HORS LIGNE : la liste des scanners -> {(int)hl.StatusCode} ({lusHl?.Scanners.Length} scanners, fiche V2 « {lusHl?.ScannerFicheV2} ») ; " +
+        $"le scanner choisi -> {(int)choixHl.StatusCode}, rien a ecrire (« {defautHl?.Motif} »)");
+}
+finally { await Executer(master, $"ALTER DATABASE [{rigV2.Nom}] SET ONLINE;"); }
 
 await app.StopAsync();
 Console.WriteLine();
