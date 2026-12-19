@@ -58,6 +58,7 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 | `ecrans-main` et les outils des écrans faits main | lecture et écriture | Réquisitions, Arrivée du courrier, Demandes, Clôture, Factures, Encaissements, Dépôts judiciaires, Audiences, Gestion des audiences, Rédaction : voir [Écrans faits main](#écrans-faits-main) |
 | `ecran-decrire`, `ecran-chercher`, `ecran-fiche` | non | un écran généré (descripteur de `Pont/EcransGeneres/`) : sa description et ses gestes, ses lignes, la fiche d'une ligne. Voir [Écrans générés](#écrans-générés) |
 | `ecran-geste`, `ecran-lot` | oui | un geste d'un écran généré sur des lignes (ou une création) ; le même geste par lot, une ligne par objet |
+| `dca-a-traiter`, `dca-analyser`, `dca-examiner`, `dca-reclamer`, `dca-valider` | les deux derniers | les dépôts de comptes dématérialisés qui attendent le greffier, leur analyse prouvée, puis la réclamation ou la validation préparées, que le greffier confirme. Voir [Analyse des dépôts de comptes](#analyse-des-dépôts-de-comptes) |
 
 `ecrans` lit les mêmes sources que `docs/formation/ecrans-par-metier.md` (le menu, le métier de chaque écran, ce qui
 est construit) : le banc vérifie que chaque écran RCS du document est rendu par l'outil.
@@ -274,6 +275,43 @@ node Outils/Jarvitel/rig.mjs agir ecran-geste '{"code":"PROC_GESTMODEPAIEMENT","
 
 **Pour un banc** : `OutilsJarvitelEcrans.Serveur` (comme `OutilsJarvitelCommandesWeb.Serveur`) pose le client du banc ; l'agent et
 le greffe s'ouvrent par `SessionAgent.PreparerAsync`.
+
+## Analyse des dépôts de comptes
+
+Code : `Pont/OutilsJarvitelAnalyseDca.cs` (lot 21 du plan-d1e0a60a ; l'analyse : `docs/analyse-dca/cadrage.md`). Pour « traite les
+dépôts des comptes en attente » ou « traite le dépôt de X » : les outils passent par les routes du panneau « Analyse du dépôt »
+(`Pont/AnalyseDca.cs`) et par la liste et le geste de l'écran « Comptes annuels » (`PROC_DCA`), au nom de l'agent, rien d'autre.
+Banc : `tests/AnalyseDcaJarvitelCheck`.
+
+| Outil | Écrit ? | Ce qu'il fait |
+|---|---|---|
+| `dca-a-traiter` | non | les dépôts dématérialisés (INPI, CREFO) qui attendent le greffier (`dossier` absent), ou tous les flux d'un dossier (`dossier` = numéro de gestion ou SIREN) ; chacun : `flux`, `demande`, `dossier`, état de la demande, synthèse de la dernière analyse (prêt à valider, à revoir, à réclamer, impossible, pas encore analysé), version du moteur, `suite` (l'outil à appeler ensuite). `debut`, `max` (20, 50 au plus) |
+| `dca-analyser` | non | lance l'analyse du `flux` (ou la refait avec `relancer`) et rend sa synthèse ; après 20 s, « en cours » : `dca-examiner` la relit. Une analyse finie et à jour est rendue sans être refaite |
+| `dca-examiner` | non | l'analyse du `flux` : synthèse, chaque contrôle avec son verdict et sa preuve (valeur trouvée, attendue, et d'où : champ de base, ou pièce, page et phrase citée), `resteAuGreffier` (non conformes et « je ne sais pas », avec la raison), le texte de réclamation proposé |
+| `dca-reclamer` | oui | « Réclamer » de l'étape « Réclamation ou refus » sur le dépôt analysé : `dossier`, `flux`, `codeMotif` (choisi par le greffier ; `9LIB`, motif à saisie libre, dans RIG_DEV), `montantManquant` pour un `9PAY…` ; le motif est le texte proposé par l'analyse |
+| `dca-valider` | oui | « Valider le dépôt » du dépôt analysé (`dossier`, `flux`), seulement si sa dernière analyse, à jour, est « Prêt à valider » ; sinon refus avec la raison |
+
+- **`dca-analyser` est une lecture** : le moteur n'écrit que dans ses propres tables (`soc.AnalyseDepot`, la trace d'une lecture et
+  sa version), jamais dans le dossier ni dans `v2.*` ; le bouton « Lancer l'analyse » du panneau ne demande pas de confirmation non
+  plus. La lecture IA suit le réglage du serveur (`AnalyseDepots:LectureIa`, fermée par défaut : aucune pièce envoyée).
+- **Sur le dépôt analysé seulement** (règle du lot 20) : le geste de l'écran retrouve la demande par la date de clôture ; l'outil
+  saisit celle du flux analysé et **refuse** si le geste porterait sur un autre dépôt (flux plus récent du même exercice, demande
+  validée ou refusée, flux sans clôture), ou si le flux n'est pas un flux du `dossier`. Aucune carte.
+- **Deux temps**, comme les autres gestes : Préparer = le geste en « Vérifier » (contrôles de RIG v2, rien d'écrit) puis la carte
+  (dépôt visé : flux, demande, dossier, exercice ; l'analyse ; le motif ; la date d'arrivée = réception du flux, sauf `dateArrivee`).
+  Exécuter, après le « Confirmer » de l'agent, **relit** le flux et l'analyse : changés depuis la carte, rien n'est écrit. C'est le
+  greffier qui valide ; Jarvitel prépare. Des avertissements de RIG v2 (dossier radié, exercice voisin non déposé…) refusent la
+  préparation et le disent : `malgreAvertissements: true` seulement si le greffier les accepte (la case de l'écran).
+- Chaque écriture se lit « par Jarvitel » au journal des gestes (`ClientServeur.AuNomDeJarvitel`, comme les autres outils).
+
+```
+node Outils/Jarvitel/rig.mjs lire dca-a-traiter                                  # les dépôts qui attendent le greffier
+node Outils/Jarvitel/rig.mjs lire dca-a-traiter '{"dossier":"2024B01668"}'       # « traite le dépôt de X »
+node Outils/Jarvitel/rig.mjs lire dca-analyser '{"flux":89220}'
+node Outils/Jarvitel/rig.mjs lire dca-examiner '{"flux":89220}'
+node Outils/Jarvitel/rig.mjs agir dca-reclamer '{"dossier":"2024B01668","flux":89220,"codeMotif":"9LIB"}'
+node Outils/Jarvitel/rig.mjs agir dca-valider '{"dossier":"2024B01668","flux":89220}'
+```
 
 ## Pour l'équipe : ajouter un outil
 
