@@ -1963,35 +1963,42 @@
 /* ---------- Fiches d une etape multiple (dirigeants, etablissements) ----------
    Aucune marge haute negative : les onglets s ouvrent sous le filet or de la
    ligne de l etape, apres le retrait haut du corps de l accordeon (une marge de
-   -16px sur un retrait de 12px les faisait remonter de 4px sur ce filet). */
+   -16px sur un retrait de 12px les faisait remonter de 4px sur ce filet).
+   Les onglets sont les pastilles du bandeau de Commandes web (.rig-tcw__tuile, 19/12/2026) : une pilule de
+   verre dans les jetons du panneau, la fiche ouverte cerclee d'accent ; ajouter et retirer, des pilules en
+   pointilles. */
 .rig-fiches {
-  display: flex; align-items: center; gap: var(--rig-esp-2);
+  display: flex; align-items: center; gap: 6px;
   flex-wrap: wrap;
   margin: 0 0 var(--rig-esp-5);
   padding-bottom: var(--rig-esp-3);
   border-bottom: 1px solid var(--rig-bord-faible);
 }
-.rig-fiches__onglet {
-  background: none; border: 1px solid var(--rig-bord);
-  border-radius: 14px;
-  color: var(--rig-texte-3);
+.rig-fiches__onglet, .rig-fiches__ajout, .rig-fiches__retrait {
+  border-radius: 999px; cursor: pointer;
   font: var(--rig-fs-dense)/1 var(--rig-font);
-  padding: 5px var(--rig-esp-3); cursor: pointer;
-  transition: color .12s ease, background .12s ease, border-color .12s ease;
+  padding: 6px var(--rig-esp-3);
+  transition: color .12s ease, border-color .12s ease, box-shadow .2s ease;
 }
-.rig-fiches__onglet:hover { color: var(--rig-texte); background: var(--rig-fond-2); }
-.rig-fiches__onglet--actif {
-  color: var(--rig-texte); background: var(--rig-fond-2);
-  border-color: var(--rig-focus);
+.rig-fiches__onglet {
+  color: var(--rig-texte-2);
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rig-surface) 90%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+}
+.rig-fiches__onglet:hover {
+  color: var(--rig-texte);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 45%, transparent), 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+}
+.rig-fiches__onglet--actif, .rig-fiches__onglet--actif:hover {
+  color: var(--rig-texte); font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--rig-accent), 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
 }
 .rig-fiches__ajout, .rig-fiches__retrait {
   background: none; border: 1px dashed var(--rig-bord);
-  border-radius: 14px; cursor: pointer;
   color: var(--rig-texte-3);
-  font: var(--rig-fs-dense)/1 var(--rig-font);
-  padding: 5px var(--rig-esp-3);
 }
-.rig-fiches__ajout:hover { color: var(--rig-focus); border-color: var(--rig-focus); }
+.rig-fiches__ajout:hover { color: var(--rig-accent); border-color: var(--rig-accent); }
 .rig-fiches__retrait { margin-left: auto; }
 .rig-fiches__retrait:hover { color: var(--rig-alerte); border-color: var(--rig-alerte); }
 
@@ -2037,9 +2044,12 @@
   color: var(--rig-texte-3);
 }
 .rig-recap__pastille--bloque { border-color: var(--rig-alerte); color: var(--rig-alerte); }
+/* Le vert des paliers, que les panneaux Clair et Sombre re-declarent (le degrade --rig-grad-ok ne suivait pas),
+   mele a 40 % du texte du panneau : seul, ce vert ne tient pas 4,5:1 contre la surface dans seize themes (3,96:1 en
+   porcelaine) ; mele, au moins 4,7:1 partout (Etapes.test.tsx). Le texte dans la surface du panneau. */
 .rig-recap__pastille--ok {
-  border-color: transparent; background: var(--rig-grad-ok);
-  color: var(--rig-fond); font-size: 11px;
+  border-color: transparent; background: color-mix(in srgb, var(--rig-palier-vide) 60%, var(--rig-texte));
+  color: var(--rig-surface); font-size: 11px;
 }
 
 /* Le bouton de validation : seul bouton "fort" de l'ecran, et il ne
@@ -2212,11 +2222,6 @@
   border: 0; border-radius: 0; box-shadow: none;
   background: transparent;
 }
-.rig-saisie--colonne {
-  display: flex; flex-direction: column; gap: var(--rig-esp-3);
-  padding: var(--rig-esp-3); min-width: 0;
-}
-.rig-saisie--colonne .rig-champs { grid-template-columns: 1fr; max-width: none; }
 
 .rig-guide__entete { padding: var(--rig-esp-3); }
 /* Dans le volet, la feuille prend toute la largeur disponible : centree dans
@@ -2231,13 +2236,6 @@
 }
 .rig-guide__titre { margin: 2px 0 0; font: 500 15px/1.3 var(--rig-font); color: var(--rig-texte); }
 .rig-guide__source { font-size: 11px; color: var(--rig-texte-3); }
-.rig-guide__compte {
-  margin-left: auto; font: 12px var(--rig-font-mono); color: var(--rig-texte-3);
-  font-variant-numeric: tabular-nums;
-}
-.rig-guide__champs { flex: 1 1 auto; overflow: auto; min-height: 0; align-content: start; }
-.rig-guide__pied { display: flex; gap: var(--rig-esp-2); align-items: flex-start; }
-.rig-guide__pied .rig-bouton { flex: 0 0 auto; align-self: start; }
 
 /* --- La frise en pied du panneau de droite : horizontale, compacte --- */
 .rig-frise--h {
@@ -2274,8 +2272,10 @@
   background: var(--rig-texte-3);
   transition: width .18s ease;
 }
-.rig-frise__pas--complet .rig-frise__jauge-part { background: var(--rig-grad-ok); }
-.rig-frise__pas--courant .rig-frise__jauge { background: color-mix(in srgb, var(--rig-or-halo) 25%, transparent); }
+/* Complete, le vert des paliers ; ouverte, l'accent sur un fond d'accent : deux jetons que les panneaux Clair et
+   Sombre re-declarent (le degrade « ok » et l'or du theme ne suivaient pas). */
+.rig-frise__pas--complet .rig-frise__jauge-part { background: var(--rig-palier-vide); }
+.rig-frise__pas--courant .rig-frise__jauge { background: color-mix(in srgb, var(--rig-accent) 20%, transparent); }
 .rig-frise__pas--courant .rig-frise__jauge-part { background: var(--rig-focus); }
 .rig-frise__pas--refuse .rig-frise__jauge-part { background: var(--rig-alerte); }
 .rig-frise--h .rig-frise__libelle {
@@ -2568,35 +2568,42 @@
 .rig-accordeon__etape { border-bottom: 1px solid var(--rig-bord-faible); }
 /* LA COLONNE DE NUMEROS (proposition 3 « Colonne de numeros » du /draft du
    03/12/2026, conv-2344) : le long de l'accordeon, une pastille par etape ; celle
-   de l'etape visible s'allume en or, une etape a corriger garde un contour d'alerte,
-   une etape complete le vert de sa pastille dans la liste. */
+   de l'etape visible s'allume, une etape a corriger garde un contour d'alerte,
+   une etape complete le vert de sa pastille dans la liste.
+   A l'habit des references (19/12/2026, plan-206476cf, lot 3) : un rail a peine teinte du texte du panneau, des
+   pastilles de verre (celles des puces de l'entete) ; l'etape visible pleine d'accent, au texte de la surface (4,5:1),
+   une etape complete cerclee du vert des paliers, son texte dans ce vert mele au texte du panneau (comme la pastille
+   « OK » du bilan : 4,5:1). Tout suit les panneaux Clair et Sombre : l'or du theme et le vert ecrit en dur (#34D399,
+   1,9:1 sur une surface blanche) ne les suivaient pas. */
 .rig-accordeon__cadre { flex: 1 1 auto; min-height: 0; display: flex; }
 .rig-accordeon__cadre > .rig-accordeon__etapes { min-width: 0; }
 .rig-accordeon__numeros {
   flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 10px 6px; overflow-y: auto;
   border-right: 1px solid var(--rig-bord-faible);
-  background: color-mix(in srgb, var(--rig-fond-2) 45%, transparent);
+  background: color-mix(in srgb, var(--rig-texte) 3%, transparent);
 }
 .rig-accordeon__numero {
   flex: none; width: 24px; height: 24px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50%; border: 1px solid var(--rig-bord); background: var(--rig-surface, transparent);
+  border-radius: 50%; border: 1px solid color-mix(in srgb, var(--rig-surface) 90%, transparent);
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
   font: 600 10.5px/1 var(--rig-font-mono); color: var(--rig-texte-2); cursor: pointer;
 }
 .rig-accordeon__numero:hover { border-color: var(--rig-texte-3); color: var(--rig-texte); }
 .rig-accordeon__numero:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
-.rig-accordeon__numero--complet { border: 1.5px solid #34D399; color: #34D399; }
+.rig-accordeon__numero--complet { border: 1.5px solid var(--rig-palier-vide); color: color-mix(in srgb, var(--rig-palier-vide) 60%, var(--rig-texte)); }
 .rig-accordeon__numero--manque { border-color: var(--rig-alerte); color: var(--rig-alerte); }
 .rig-accordeon__numero--courant,
-.rig-accordeon__numero--courant:hover { background: var(--rig-or); border-color: var(--rig-or); color: var(--rig-or-texte); }
+.rig-accordeon__numero--courant:hover { background: var(--rig-accent); border-color: var(--rig-accent); color: var(--rig-surface); }
 .rig-accordeon__ligne {
   display: flex; align-items: center; gap: 8px;
   width: 100%; min-height: 34px; padding: 4px 4px 4px 0;
   background: none; border: 0; text-align: left; cursor: pointer;
   color: var(--rig-texte); font: 12.5px/1.3 var(--rig-font);
 }
-.rig-accordeon__ligne:hover .rig-accordeon__nom { color: var(--rig-focus); }
+.rig-accordeon__ligne:hover .rig-accordeon__nom { color: var(--rig-accent); }
 .rig-accordeon__ligne:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; border-radius: var(--rig-radius-sm); }
 .rig-accordeon__pastille {
   width: 20px; height: 20px; flex: none;
@@ -2606,11 +2613,11 @@
 }
 .rig-accordeon__etape--partiel .rig-accordeon__pastille { border-color: var(--rig-texte-3); color: var(--rig-texte-2); }
 .rig-accordeon__etape--complet .rig-accordeon__pastille {
-  border: 1.5px solid #34D399; color: #34D399; font-size: 8.5px; font-weight: 700;
+  border: 1.5px solid var(--rig-palier-vide); color: color-mix(in srgb, var(--rig-palier-vide) 60%, var(--rig-texte)); font-size: 8.5px; font-weight: 700;
 }
 .rig-accordeon__etape--refuse .rig-accordeon__pastille { border-color: var(--rig-alerte); color: var(--rig-alerte); font-weight: 700; }
 .rig-accordeon__etape--courante .rig-accordeon__pastille { border-width: 1.5px; }
-.rig-accordeon__etape--encours .rig-accordeon__pastille { border-color: var(--rig-or); color: var(--rig-focus); font-weight: 600; }
+.rig-accordeon__etape--encours .rig-accordeon__pastille { border-color: var(--rig-accent); color: var(--rig-accent); font-weight: 600; }
 .rig-accordeon__nom { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Le resume tient sur la ligne : il se tronque avant le nom et le compte. */
 .rig-accordeon__resume {
@@ -2622,20 +2629,25 @@
 .rig-accordeon__requis,
 .rig-accordeon__fiches,
 .rig-accordeon__source { font: 9.5px var(--rig-font-mono); color: var(--rig-texte-3); }
+/* Le compte d'une etape (remplis / total), dans une pilule : le compte d'un widget de l'accueil. */
 .rig-accordeon__compte {
-  flex: none; font: 10px var(--rig-font-mono); color: var(--rig-texte-3);
-  font-variant-numeric: tabular-nums;
+  flex: none; padding: 0 7px; border-radius: 999px;
+  font: 600 10px/18px var(--rig-font-mono); color: var(--rig-texte-2);
+  font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--rig-texte) 8%, transparent);
 }
 .rig-accordeon__chevron {
   width: 12px; height: 12px; flex: none;
   fill: none; stroke: var(--rig-texte-3); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
   transition: transform .12s ease;
 }
-/* L'etape DEPLIEE : nom en accent, soulignee d'or, chevron vers le bas. */
-.rig-accordeon__etape--ouverte > .rig-accordeon__ligne { box-shadow: inset 0 -1px 0 var(--rig-or); }
-.rig-accordeon__etape--ouverte .rig-accordeon__nom { color: var(--rig-focus); font-weight: 600; font-size: 13px; }
-.rig-accordeon__etape--ouverte > .rig-accordeon__ligne .rig-accordeon__compte { color: var(--rig-focus); }
-.rig-accordeon__etape--ouverte .rig-accordeon__chevron { transform: rotate(90deg); stroke: var(--rig-focus); }
+/* L'etape DEPLIEE : son nom, un titre de widget de l'accueil (dans l'accent, en gras moyen), soulignee
+   d'accent, son compte dans une pilule d'accent, chevron vers le bas. */
+.rig-accordeon__etape--ouverte > .rig-accordeon__ligne { box-shadow: inset 0 -1px 0 var(--rig-accent); }
+.rig-accordeon__etape--ouverte .rig-accordeon__nom { color: var(--rig-accent); font-weight: 640; font-size: 13px; }
+.rig-accordeon__etape--ouverte > .rig-accordeon__ligne .rig-accordeon__compte {
+  color: var(--rig-accent); background: color-mix(in srgb, var(--rig-accent) 12%, transparent);
+}
+.rig-accordeon__etape--ouverte .rig-accordeon__chevron { transform: rotate(90deg); stroke: var(--rig-accent); }
 .rig-accordeon__corps { padding: var(--rig-esp-3) 0 var(--rig-esp-4) 28px; min-width: 0; }
 .rig-accordeon .rig-champs { grid-template-columns: 1fr; gap: var(--rig-esp-3) var(--rig-esp-4); max-width: none; }
 /* Colonne large : les champs « moitie » vont par deux, comme dans le draft. */
@@ -2655,7 +2667,8 @@
    bloque (brique en clair, jaune en sombre, comme la maquette choisie), vert des
    que plus rien ne bloque. L'etat « pret » etait a l'accent : en sombre, or
    #D9B26A contre jaune #F5B912, les deux filets se confondaient (capture du
-   19/11/2026). */
+   19/11/2026). L'alerte et le vert des paliers du panneau (19/12/2026) : le degrade
+   « ok » de la charte ne suivait pas les panneaux Clair et Sombre. */
 .rig-guide__controle {
   flex: none;
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
@@ -2666,7 +2679,7 @@
   background: linear-gradient(var(--rig-alerte), var(--rig-alerte)) top / 100% 2px no-repeat;
 }
 .rig-guide__controle--pret,
-.rig-guide__controle--valide { background-image: var(--rig-grad-ok); }
+.rig-guide__controle--valide { background-image: linear-gradient(var(--rig-palier-vide), var(--rig-palier-vide)); }
 /* Valider et les outils s'alignent sur les SAISIES des champs (libelle + 3 px d'ecart). */
 .rig-guide__outils {
   grid-area: outils; justify-self: end; display: flex; align-items: center; gap: 6px;
@@ -2714,9 +2727,9 @@
   .rig-guide__validation .rig-saisie-champ:last-child { order: -1; }
 }
 
-/* Valider le dossier : au bout des champs, aligne sur leurs saisies. */
+/* Valider le dossier : au bout des champs, aligne sur leurs saisies ; une pilule, comme les gestes de Commandes web. */
 .rig-guide__valider {
-  grid-area: valider; justify-self: end; white-space: nowrap;
+  grid-area: valider; justify-self: end; white-space: nowrap; border-radius: 999px;
   margin-top: calc(var(--rig-pied-libelle) + 3px);
 }
 .rig-guide__valider.rig-bouton--fort { padding: 6px var(--rig-esp-4); }
@@ -2733,13 +2746,14 @@
 
 /* Fleches precedente / suivante aux deux bouts de la frise. */
 .rig-frise--h .rig-frise__fleche { flex: 0 0 auto; display: flex; align-items: center; }
+/* Des ronds de verre, comme les outils de l'entete de l'arbre (« + Nouveau », replier). */
 .rig-frise__fleche-bouton {
-  width: 24px; height: 24px; padding: 0;
-  border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm);
-  background: none; color: var(--rig-texte-2);
+  width: 24px; height: 24px; padding: 0 0 2px;
+  border: 1px solid var(--rig-bord-faible); border-radius: 999px;
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent); color: var(--rig-texte-2);
   font: 16px/1 var(--rig-font); cursor: pointer;
 }
-.rig-frise__fleche-bouton:hover:not(:disabled) { color: var(--rig-focus); border-color: var(--rig-focus); }
+.rig-frise__fleche-bouton:hover:not(:disabled) { color: var(--rig-accent); border-color: var(--rig-accent); }
 .rig-frise__fleche-bouton:disabled { opacity: .35; cursor: default; }
 /* ---------- Pastille integree a la frise horizontale (2026-09-16) ----------
    Avant : la pastille flottait seule au-dessus du libelle, en vert sature plein.
@@ -2793,7 +2807,13 @@
 }
 .rig-inscriptions .rig-bascule { width: auto; }
 
-/* ---- « Informations du dossier » : formulaire des donnees v2 ---- */
+/* ---- « Informations du dossier » : formulaire des donnees v2 ----
+   A L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 3) : la fiche est posee dans le panneau des donnees
+   (.rig-vged__milieu, lot 2), et tout ce qu'elle porte s'ecrit dans les jetons de ce panneau -- surface, textes,
+   accent, bords, champ, paliers --, que les panneaux Clair et Sombre re-declarent : aucune couleur en dur, ni l'or
+   du theme, ni la couleur de la page (FicheInformationsDossier.test.tsx les cherche). Le filtre est la recherche de
+   Commandes web, les vues de remplissage les pastilles de son bandeau, les noms de bloc des titres de widget de
+   l'accueil. */
 /* Marge laterale : sans elle les cases collaient a la poignee de colonne et
    leur bord gauche (et le contour de focus) etait rogne par overflow-x (2026-09-15).
    Meme retrait que l'entete (.rig-guide__entete). */
@@ -2803,38 +2823,97 @@
    n'ont aucun espace, ils debordaient de leur case et elargissaient le panneau. */
 .rig-infos .rig-saisie-champ__colonne { overflow-wrap: anywhere; }
 .rig-infos .rig-saisie-champ__libelle { overflow-wrap: anywhere; min-width: 0; }
+/* LE FILTRE, la recherche de Commandes web (.rig-lm-tete) : une pilule a la surface du panneau, la loupe dans
+   l'accent, une ombre courte et le halo de l'accent dessous ; au focus, cerclee d'accent. La saisie est nue dedans. */
+.rig-infos__cherche {
+  flex: none; display: flex; align-items: center; gap: 8px; margin-top: 2px;
+  height: 36px; box-sizing: border-box; padding: 0 14px 0 13px; border-radius: 999px; cursor: text;
+  background: var(--rig-surface);
+  box-shadow: inset 0 0 0 1px var(--rig-bord-faible), 0 2px 8px color-mix(in srgb, var(--rig-texte) 8%, transparent),
+    0 10px 24px -14px color-mix(in srgb, var(--rig-accent) 60%, transparent);
+  transition: box-shadow .2s ease;
+}
+.rig-infos__cherche:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--rig-accent), 0 2px 8px color-mix(in srgb, var(--rig-texte) 8%, transparent),
+    0 10px 24px -12px color-mix(in srgb, var(--rig-accent) 70%, transparent);
+}
+.rig-infos__loupe { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--rig-accent); stroke-width: 2; stroke-linecap: round; }
 /* Colonne etroite (etapes cote a cote) : le texte d'aide est plus long que la
    case. Il se coupe en « … » DANS la case au lieu de toucher/deborder le bord. */
-.rig-infos__filtre { width: 100%; min-width: 0; flex: none;
+.rig-infos__filtre { flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; padding: 0;
+  border: 0; border-radius: 0; background: transparent; font: 13px var(--rig-font); color: var(--rig-texte);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.rig-infos__filtre::placeholder { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rig-infos__filtre:focus { outline: 0; box-shadow: none; }
+.rig-infos__filtre::placeholder { color: var(--rig-texte-3); opacity: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* Defilement fluide d'un bloc au suivant : le bloc suivant vient se caler en
    haut de la zone au lieu de s'arreter a mi-hauteur (demande du 17/09/2026). */
 .rig-infos { scroll-snap-type: y proximity; scroll-behavior: smooth; scroll-padding-top: 4px; }
 .rig-infos__section { scroll-snap-align: start; scroll-margin-top: 4px; }
+/* LA TETE COLLEE : la frise puis les vues, UN bloc colle en haut quand on defile (deux bandes collees chacune a sa
+   hauteur supposee -- « top: 46px » -- laissaient passer les champs entre elles des que la frise changeait de taille).
+   Une carte de verre qui porte ses pastilles, comme le bandeau de Commandes web : la matiere du panneau -- sa part de
+   surface, un flou --, ou les champs qui passent dessous s'effacent, sans la bande de la couleur de la page qu'il
+   portait ; un liseré de la surface et une ombre fine la detachent du panneau. */
+.rig-infos__tete {
+  flex: none; display: flex; flex-direction: column; gap: 8px;
+  position: sticky; top: 0; z-index: 3; padding: 4px 6px 8px; border-radius: 14px;
+  background: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent); backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 90%, transparent), 0 1px 3px color-mix(in srgb, var(--rig-texte) 12%, transparent);
+}
 /* Les etapes NOMMEES remplacent la pagination numerotee 1..31. */
 /* La frise de « Informations du dossier » : c'est .rig-frise--h (celle de
-   l'ecran de saisie d'une formalite), remontee EN TETE du panneau au lieu du
-   pied, et collee quand on defile. */
-.rig-infos__frise { margin-top: 0; padding: 0 0 var(--rig-esp-2);
-    border-top: 0; border-bottom: 1px solid var(--rig-bord, rgba(255,255,255,.12));
-    position: sticky; top: 0; z-index: 3; background: var(--rig-fond); }
-/* Colonne etroite : les etapes defilent SOUS les fleches, qui restent aux deux bords (« › » partait hors de vue avec les dernieres). */
-.rig-infos__frise .rig-frise__fleche { position: sticky; left: 0; right: 0; z-index: 1; background: var(--rig-fond); }
-/* Les trois vues de remplissage : renseignes / a saisir / tous. */
-.rig-infos__vue { display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
-    flex: none; padding: var(--rig-esp-2) 0 0;
-    position: sticky; top: 46px; z-index: 2; background: var(--rig-fond); }
-.rig-infos__vue-choix { cursor: pointer; padding: 1px 9px; border-radius: 11px;
-    background: transparent; border: 1px solid var(--rig-bord, rgba(255,255,255,.12));
-    color: var(--rig-texte-2); font: var(--rig-fs-dense)/1.6 var(--rig-font); }
-.rig-infos__vue-choix:hover { color: var(--rig-texte); border-color: var(--rig-accent, #E8A317); }
-.rig-infos__vue-choix--actif { color: var(--rig-fond); background: var(--rig-accent, #E8A317);
-    border-color: var(--rig-accent, #E8A317); font-weight: 600; }
-.rig-infos__vue-guide { margin-left: auto; cursor: pointer; padding: 1px 10px; border-radius: 11px;
-    background: transparent; border: 1px solid var(--rig-accent, #E8A317);
-    color: var(--rig-accent, #E8A317); font: 600 var(--rig-fs-dense)/1.6 var(--rig-font); }
-.rig-infos__vue-guide--actif { color: var(--rig-fond); background: var(--rig-accent, #E8A317); }
+   l'ecran de saisie d'une formalite), remontee EN TETE du panneau. Les etapes en colonnes : le compte (ou les requis
+   qui restent), le nom, puis le filet de l'avancement sous toute la colonne -- il etait range dans une colonne de
+   grille sans largeur, et ne se voyait plus. L'etape ouverte est posee sur une pilule de verre, son nom dans l'accent. */
+.rig-infos__frise { margin-top: 0; padding: 2px 0 0; gap: 4px; border-top: 0; }
+.rig-infos__frise .rig-frise__bouton { grid-template-columns: minmax(0, 1fr); row-gap: 3px; padding: 5px 8px 7px; border-radius: 12px; }
+.rig-infos__frise .rig-frise__compte,
+.rig-infos__frise .rig-frise__requis-restants { grid-column: 1; grid-row: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig-infos__frise .rig-frise__libelle { display: block; grid-column: 1; grid-row: 2; font-size: 11px; }
+.rig-infos__frise .rig-frise__jauge { grid-column: 1; grid-row: 3; }
+.rig-infos__frise .rig-frise__bouton:hover { background: color-mix(in srgb, var(--rig-texte) 5%, transparent); }
+.rig-infos__frise .rig-frise__pas--courant .rig-frise__bouton,
+.rig-infos__frise .rig-frise__pas--courant .rig-frise__bouton:hover {
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 35%, transparent), 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+}
+.rig-infos__frise .rig-frise__pas--courant .rig-frise__libelle { color: var(--rig-accent); }
+.rig-infos__frise .rig-frise__pas--courant .rig-frise__compte { color: var(--rig-accent); }
+/* Colonne etroite : les etapes defilent SOUS les fleches, qui restent aux deux bords (« › » partait hors de vue avec
+   les dernieres). Elles y passent floues : un flou sans fond, qui ne se voit pas au repos (un fond, meme a la matiere
+   de la tete, y dessinait un carre plus clair en Verre). */
+.rig-infos__frise .rig-frise__fleche { position: sticky; left: 0; right: 0; z-index: 1; backdrop-filter: blur(12px); }
+/* LES TROIS VUES DE REMPLISSAGE (renseignes / a saisir / tous), les pastilles du bandeau de Commandes web
+   (.rig-tcw__tuile) : une pilule de verre, son libelle puis son nombre dans une bulle ; la vue montree cerclee
+   d'accent, sa bulle pleine d'accent (le texte dans la surface : 4,5:1, Etapes.test.tsx). */
+.rig-infos__vue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rig-infos__vue-choix {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 3px 3px 11px; border: 0; border-radius: 999px; cursor: pointer;
+  font: var(--rig-fs-dense)/1 var(--rig-font); color: var(--rig-texte-2); white-space: nowrap;
+  background: color-mix(in srgb, var(--rig-surface) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 90%, transparent), 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+  transition: box-shadow .2s ease, color .12s ease;
+}
+.rig-infos__vue-nombre {
+  display: inline-grid; place-items: center; min-width: 26px; height: 20px; padding: 0 7px; box-sizing: border-box; border-radius: 999px;
+  font-weight: 700; font-variant-numeric: tabular-nums; color: var(--rig-texte);
+  background: color-mix(in srgb, var(--rig-texte) 9%, transparent);
+}
+.rig-infos__vue-choix:hover {
+  color: var(--rig-texte);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 45%, transparent), 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+}
+.rig-infos__vue-choix--actif, .rig-infos__vue-choix--actif:hover {
+  color: var(--rig-texte); font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--rig-accent), 0 1px 2px color-mix(in srgb, var(--rig-texte) 14%, transparent);
+}
+.rig-infos__vue-choix--actif .rig-infos__vue-nombre { color: var(--rig-surface); background: var(--rig-accent); }
+/* « Saisie guidee », au bout de la rangee : une pilule cerclee d'accent ; ouverte, pleine d'accent. */
+.rig-infos__vue-guide { margin-left: auto; cursor: pointer; padding: 5px 12px; border-radius: 999px;
+    background: transparent; border: 1px solid var(--rig-accent);
+    color: var(--rig-accent); font: 600 var(--rig-fs-dense)/1.2 var(--rig-font); }
+.rig-infos__vue-guide:hover { background: color-mix(in srgb, var(--rig-accent) 10%, transparent); }
+.rig-infos__vue-guide--actif, .rig-infos__vue-guide--actif:hover { color: var(--rig-surface); background: var(--rig-accent); }
 
 /* ---------- SAISIE GUIDEE : un champ a la fois, au clavier ----------
    Le contraire de la grille : une seule question a l'ecran, en grand, et le
@@ -2842,47 +2921,51 @@
    centaines de champs d'une etape sans jamais lacher le clavier. */
 .rig-guidee { display: flex; flex-direction: column; gap: var(--rig-esp-2);
     padding: var(--rig-esp-5) 0 var(--rig-esp-4); max-width: 640px; }
-.rig-guidee__jauge { display: block; height: 3px; border-radius: 2px;
-    background: var(--rig-bord); overflow: hidden; }
+/* Le FOND de la jauge marque la portion obligatoire du parcours (--rig-guidee-requis, posee par la fiche) dans
+   l'alerte du panneau ; la part qui avance passe du rouge (on est dans les requis) a l'accent. */
+.rig-guidee__jauge { display: block; height: 3px; border-radius: 2px; overflow: hidden;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--rig-alerte) 30%, transparent) 0 var(--rig-guidee-requis, 0%),
+      var(--rig-bord) 0 100%); }
 .rig-guidee__jauge-part { display: block; height: 100%; border-radius: 2px;
-    background: var(--rig-accent, #E8A317); transition: width .18s ease; }
+    background: var(--rig-accent); transition: width .18s ease; }
 .rig-guidee__libelle { margin: 0; font: 500 22px/1.25 var(--rig-font); color: var(--rig-texte); }
 .rig-guidee__saisie { background: transparent; color: var(--rig-texte);
     border: 0; border-bottom: 2px solid var(--rig-bord);
     font: var(--rig-fs-titre, 20px)/1.4 var(--rig-font); padding: 4px 0; width: 100%; }
-.rig-guidee__saisie:focus { outline: 0; border-bottom-color: var(--rig-accent, #E8A317); }
+.rig-guidee__saisie:focus { outline: 0; border-bottom-color: var(--rig-accent); }
 .rig-guidee__aide { display: flex; flex-wrap: wrap; gap: var(--rig-esp-3);
     font-size: 11px; color: var(--rig-texte-3); }
 .rig-guidee__aide b { color: var(--rig-texte-2); font-weight: 600; }
 .rig-guidee__suivant { margin-left: auto; color: var(--rig-texte-2); }
 .rig-guidee__pied { display: flex; align-items: center; gap: var(--rig-esp-2); }
+.rig-guidee__pied .rig-bouton { border-radius: 999px; }
 .rig-guidee__colonne { margin-left: auto; font: 9px var(--rig-font-mono); color: var(--rig-texte-3); }
 .rig-guidee__vide { padding: var(--rig-esp-4) 0; color: var(--rig-texte-3); font-size: var(--rig-fs-dense); }
 .rig-infos__section { border-bottom: 0; padding: var(--rig-esp-3) 0 var(--rig-esp-2); }
-/* Le nom du bloc devient un KICKER or en petites capitales : il annonce le
-   groupe de champs sans peser comme un titre, et l'oeil descend d'un bloc a
-   l'autre en suivant les kickers. */
-.rig-infos__titre { display: flex; align-items: baseline; gap: var(--rig-esp-2); cursor: pointer;
-    color: var(--rig-accent, #E8A317);
-    font: 600 10px/1.4 var(--rig-font-mono); letter-spacing: var(--rig-ls-kicker, .12em);
-    text-transform: uppercase; }
-.rig-infos__table { font: 9px var(--rig-font-mono); letter-spacing: .04em; color: var(--rig-texte-3); text-transform: none; }
-.rig-infos__compte { margin-left: auto; font: 9px var(--rig-font-mono); letter-spacing: 0; color: var(--rig-texte-3); }
+/* Le nom du bloc, un titre de widget de l'accueil (.na-w__titre) : dans l'accent, en casse normale et en gras
+   moyen ; son compte au bout, dans une pilule (l'« em » des widgets). L'oeil descend d'un bloc a l'autre en
+   suivant les titres. */
+.rig-infos__titre { display: flex; align-items: center; gap: var(--rig-esp-2); cursor: pointer;
+    color: var(--rig-accent); font: 640 13px/1.4 var(--rig-font); }
+.rig-infos__table { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
+.rig-infos__compte { margin-left: auto; padding: 0 7px; border-radius: 999px; white-space: nowrap;
+    font: 660 10.5px/18px var(--rig-font); font-variant-numeric: tabular-nums; color: var(--rig-texte-2);
+    background: color-mix(in srgb, var(--rig-texte) 8%, transparent); }
 /* Trois colonnes serrees : la fiche tient plus de champs a l'ecran sans
    scroller, et les libelles courts (« Eirl », « Date maj ») cessent d'occuper
    une demi-largeur. */
 .rig-infos__section .rig-champs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     max-width: none; gap: var(--rig-esp-3) var(--rig-esp-3); padding-top: 6px; }
 /* Saisie EDITORIALE : plus de case pleine, un simple trait sous la valeur.
-   Le fond et la bordure reviennent au focus pour qu'on voie ou on tape. */
+   Le fond du champ du panneau et un trait d'accent reviennent au focus pour qu'on voie ou on tape. */
 .rig-infos__section .rig-saisie-champ { gap: 2px; }
-.rig-infos__section .rig-saisie-champ__libelle { font-size: 10px; color: var(--rig-texte-3); }
+.rig-infos__section .rig-saisie-champ__libelle { font-size: 10.5px; color: var(--rig-texte-3); }
 .rig-infos__section .rig-saisie-champ__saisie {
-    background: transparent; border: 0; border-bottom: 1px solid var(--rig-bord, rgba(255,255,255,.14));
+    background: transparent; border: 0; border-bottom: 1px solid var(--rig-bord);
     border-radius: 0; padding: 3px 0; font-size: var(--rig-fs-dense); }
 .rig-infos__section .rig-saisie-champ__saisie:hover { border-bottom-color: var(--rig-texte-3); }
 .rig-infos__section .rig-saisie-champ__saisie:focus {
-    background: var(--rig-fond-2); border-bottom-color: var(--rig-accent, #E8A317);
+    background: var(--rig-champ); border-bottom-color: var(--rig-accent); border-radius: 6px 6px 0 0;
     box-shadow: none; padding-left: 4px; }
 /* Le nom de colonne ne s'affiche qu'au survol du champ : il servait au
    diagnostic et mangeait une ligne sous CHACUN des 250 champs. */
@@ -2893,14 +2976,14 @@
    Le nom reste en casse normale : c'est une donnee, pas un titre de groupe. */
 /* Pas d'aimantation sur ces listes longues : a chaque lettre du filtre, elle ramenait un bloc en haut et sortait le filtre de l'ecran. */
 .rig-infos--greffe { scroll-snap-type: none; scroll-behavior: auto; }
-.rig-infos__deplier { cursor: pointer; padding: 0 8px; border: 1px solid var(--rig-bord-faible); border-radius: 999px; background: transparent;
-    color: var(--rig-texte-2); font: 500 11px/18px var(--rig-font); letter-spacing: 0; text-transform: none; }
-.rig-infos__deplier:hover { color: var(--rig-texte); border-color: var(--rig-accent, #E8A317); }
+.rig-infos__deplier { cursor: pointer; padding: 0 9px; border: 1px solid var(--rig-bord-faible); border-radius: 999px; background: transparent;
+    color: var(--rig-texte-2); font: 500 11px/18px var(--rig-font); }
+.rig-infos__deplier:hover { color: var(--rig-texte); border-color: var(--rig-accent); }
 .rig-infos__ligne { border-top: 1px solid var(--rig-bord-faible); padding: 4px 0; }
 .rig-infos__ligne[open] { padding-bottom: 12px; }
 .rig-infos__ligne-nom { display: flex; align-items: baseline; gap: 8px; cursor: pointer;
     color: var(--rig-texte); font: var(--rig-fs-dense)/1.5 var(--rig-font); }
-.rig-infos__ligne-nom:hover { color: var(--rig-accent, #E8A317); }
+.rig-infos__ligne-nom:hover { color: var(--rig-accent); }
 .rig-infos__rang { flex: none; min-width: 2ch; text-align: right; font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
 .rig-infos__ligne .rig-champs { padding-left: calc(2ch + 8px); }
 .rig-infos__rien { margin: 0; grid-column: 1 / -1; font-size: 11px; color: var(--rig-texte-3); }
@@ -2938,13 +3021,15 @@
   color: var(--rig-texte-2); background: var(--rig-fond-2); border-color: var(--rig-bord);
 }
 /* LE SUIVI DEROULE sous la pastille (proposition 3 du /draft du 03/12/2026) : en
-   cours quand l'affaire en a, le reste a faire, puis le bilan du controle. */
+   cours quand l'affaire en a, le reste a faire, puis le bilan du controle. Pleine (elle
+   passe sur les panneaux du corps), a la surface, aux coins et a l'ombre du panneau de
+   l'entete qui la porte (19/12/2026) : l'ombre du theme ne suivait pas les panneaux. */
 .rig-vged__defauts-liste {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
   display: flex; flex-direction: column; gap: 8px; width: min(320px, 90vw); padding: 8px 6px 6px;
   max-height: calc(100vh - 140px); overflow-y: auto;
-  border-radius: var(--rig-radius-sm); border: 1px solid var(--rig-bord);
-  background: var(--rig-surface); box-shadow: var(--rig-ombre);
+  border-radius: 14px; border: 1px solid var(--rig-bord);
+  background: var(--rig-surface); box-shadow: var(--rig-panneau-ombre);
   text-align: left;
 }
 /* LA TACHE OUVERTE, en tete de la liste (04/12/2026) : son code rappele dans la
@@ -2954,7 +3039,7 @@
   font: 600 10px/1.5 var(--rig-font-mono); letter-spacing: .06em; opacity: .85;
 }
 .rig-vged__defauts-liste .rig-tache { flex: none; display: flex; flex-direction: column; }
-.rig-vged__defauts-liste .rig-tache__bandeau { background: none; padding: 4px 6px 6px; }
+.rig-vged__defauts-liste .rig-tache__bandeau { padding: 4px 6px 6px; }
 .rig-vged__defauts-liste .rig-tache__lignes,
 .rig-vged__defauts-liste .rig-tache__effets { padding-left: 6px; padding-right: 6px; }
 .rig-vged__defauts-liste .rig-tache__effets:last-child { border-bottom: 0; }
@@ -3029,27 +3114,35 @@
 /* ===== MODE TACHE (task driven) =====
    Le bandeau d'une tache en cours, dans la liste deroulee sous la pastille de
    l'entete et au-dessus de la fiche. Il dit CE QUI EST DEMANDE et porte le bouton qui rouvre la vue
-   entiere : l'utilisateur n'est jamais enferme dans la vue focalisee. */
+   entiere : l'utilisateur n'est jamais enferme dans la vue focalisee.
+   Dans les jetons du panneau qui le porte (19/12/2026, plan-206476cf, lot 3) : l'or du theme et un jeton qui
+   n'existait pas (--rig-texte-1 : le texte retombait sur celui herite) ne suivaient pas les panneaux Clair et
+   Sombre. Le code, les lignes et les boutons en pilules ; ce qui est fait, et la case visee, dans l'accent. */
 .rig-tache__bandeau {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2);
   padding: 5px var(--rig-esp-2);
   border-bottom: 1px solid var(--rig-bord);
-  background: var(--rig-fond-2, transparent);
   font: var(--rig-fs-dense)/1.5 var(--rig-font);
 }
+/* Au-dessus de la fiche : un encart a la teinte de l'accent, aux coins des pilules de la colonne. */
+.rig-infos > .rig-tache__bandeau {
+  flex: none; margin-top: 2px; padding: 6px 6px 6px 10px; border: 0; border-radius: 14px;
+  background: color-mix(in srgb, var(--rig-accent) 8%, transparent);
+}
+.rig-tache__bandeau .rig-bouton { border-radius: 999px; }
 .rig-tache__code {
   font: 11px var(--rig-font-mono); letter-spacing: .06em;
-  border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm);
-  padding: 0 5px; color: var(--rig-texte-2);
+  border: 1px solid var(--rig-bord); border-radius: 999px;
+  padding: 0 7px; color: var(--rig-texte-2);
 }
-.rig-tache__titre { flex: 1 1 auto; min-width: 0; color: var(--rig-texte-1); }
+.rig-tache__titre { flex: 1 1 auto; min-width: 0; color: var(--rig-texte); }
 .rig-tache__tout { white-space: nowrap; }
 /* Etat de completude d'une tache : combien de ses champs sont ecrits. */
 .rig-tache__etat {
   font: 11px var(--rig-font-mono); color: var(--rig-texte-3);
   display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: baseline;
 }
-.rig-tache__etat--ok { color: var(--rig-or, #E8A317); }
+.rig-tache__etat--ok { color: var(--rig-accent); }
 .rig-tache__reste { color: var(--rig-texte-3); font-style: italic; }
 .rig-tache__terminer:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -3059,15 +3152,19 @@
   border-bottom: 1px solid var(--rig-bord);
   display: grid; gap: 3px;
 }
+/* Le titre d'une liste, un titre de widget de l'accueil (.na-w__titre) : dans l'accent, en casse normale ; son
+   compte au bout, dans une pilule. */
 .rig-tache__effets-titre {
-  display: flex; justify-content: space-between; gap: var(--rig-esp-2);
-  font: 11px var(--rig-font-mono); letter-spacing: .04em;
-  color: var(--rig-texte-3); text-transform: uppercase; margin-bottom: 2px;
+  display: flex; justify-content: space-between; align-items: center; gap: var(--rig-esp-2);
+  font: 640 12.5px/1.4 var(--rig-font); color: var(--rig-accent); margin-bottom: 2px;
 }
-.rig-tache__effets-compte { color: var(--rig-texte-2); text-transform: none; }
+.rig-tache__effets-compte {
+  padding: 0 7px; border-radius: 999px; font: 660 10.5px/18px var(--rig-font); font-variant-numeric: tabular-nums;
+  color: var(--rig-texte-2); background: color-mix(in srgb, var(--rig-texte) 8%, transparent);
+}
 .rig-tache__effet {
   display: flex; align-items: baseline; gap: 6px;
-  font: var(--rig-fs-dense)/1.5 var(--rig-font); color: var(--rig-texte-1);
+  font: var(--rig-fs-dense)/1.5 var(--rig-font); color: var(--rig-texte);
   cursor: pointer;
 }
 .rig-tache__effet--facultatif { color: var(--rig-texte-3); }
@@ -3083,10 +3180,10 @@
 .rig-tache__effet--prouve { color: var(--rig-texte); }
 .rig-tache__effet--prouve input { cursor: default; }
 .rig-tache__effet-preuve {
-  font: 10px var(--rig-font-mono); color: var(--rig-or, #E8A317);
+  font: 10px var(--rig-font-mono); color: var(--rig-accent);
 }
 /* La ligne d'effet sur laquelle l'arbre est vise. */
-.rig-tache__effet--cible { box-shadow: inset 2px 0 0 var(--rig-or, #E8A317); }
+.rig-tache__effet--cible { box-shadow: inset 2px 0 0 var(--rig-accent); }
 .rig-tache__effet-libelle {
   flex: 1 1 auto; min-width: 0; text-align: left;
   background: transparent; border: 0; padding: 0; color: inherit;
@@ -3094,7 +3191,8 @@
 }
 .rig-tache__effet-libelle:disabled { cursor: default; }
 
-/* Les LIGNES d'une tache repetable (dirigeant 1, 2, 3...). */
+/* Les LIGNES d'une tache repetable (dirigeant 1, 2, 3...) : des pilules ; la ligne
+   courante cerclee d'accent, une ligne complete ecrite dans l'accent. */
 .rig-tache__lignes {
   display: flex; flex-wrap: wrap; gap: 4px;
   padding: 5px var(--rig-esp-2);
@@ -3103,10 +3201,10 @@
 .rig-tache__ligne {
   font: 11px var(--rig-font-mono); color: var(--rig-texte-2);
   background: transparent; border: 1px solid var(--rig-bord);
-  border-radius: var(--rig-radius-sm); padding: 1px 7px; cursor: pointer;
+  border-radius: 999px; padding: 1px 8px; cursor: pointer;
 }
-.rig-tache__ligne--courante { color: var(--rig-texte-1); border-color: var(--rig-or, #E8A317); }
-.rig-tache__ligne--ok { color: var(--rig-or, #E8A317); }
+.rig-tache__ligne--courante { color: var(--rig-texte); border-color: var(--rig-accent); }
+.rig-tache__ligne--ok { color: var(--rig-accent); }
 .rig-tache__ligne--ajout { font-weight: 700; }
 
 /* ---- En-tete de colonne triable (composant EnteteTriable) ---- */
@@ -3545,14 +3643,16 @@
   .rig-metier__droite { border-left: 0; padding-left: 0; border-top: 1px solid var(--rig-bord-faible); padding-top: var(--rig-esp-2); }
 }
 
-/* Verrou KBIS (maquette du 18/09/2026) */
+/* Verrou KBIS (maquette du 18/09/2026). Ses couleurs sont des jetons du panneau qui le porte (19/12/2026, le bleu et
+   l'orange ecrits en dur ne suivaient pas les panneaux Clair et Sombre) : une modification en cours dans le bleu du verbe
+   « trouver », une modification en attente dans l'alerte, son badge plein d'alerte au texte de la surface (4,5:1). */
 .rig-verrou { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 6px 10px; margin: 0 0 8px; border: 1px solid rgba(127,127,127,.35); border-radius: 6px; }
+  padding: 6px 10px; margin: 0 0 8px; border: 1px solid var(--rig-bord); border-radius: 6px; }
 .rig-verrou__texte { flex: 1; font-size: 13px; }
-.rig-verrou--edition { border-color: #3b82f6; }
-.rig-verrou--attente { border-color: #d97706; }
-.rig-verrou__badge { background: #d97706; color: #fff; font-size: 12px; font-weight: 600;
-  padding: 2px 8px; border-radius: 10px; }
+.rig-verrou--edition { border-color: var(--rig-verbe-trouver); }
+.rig-verrou--attente { border-color: var(--rig-alerte); }
+.rig-verrou__badge { background: var(--rig-alerte); color: var(--rig-surface); font-size: 12px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px; }
 .rig-saisie-champ__saisie[readonly] { opacity: .75; cursor: default; }
 
 /* Recherche au-dessus de l'arbre du dossier : filtre les elements visibles. */
@@ -5364,19 +5464,15 @@
 .rig-vged__arbre .rig-arbre__nouveau:hover,
 .rig-vged__arbre .rig-arbre__replier:hover,
 .rig-fil__entete .rig-suivi__replier:hover { color: var(--rig-texte); border-color: var(--rig-accent); background: var(--rig-fond-2); }
-/* Les deux FILTRES de la vue (l'arbre, les champs des donnees) : la meme
-   pilule. Celui des donnees etait une case grise carree de 36 px. Le fond d'un
-   champ (--rig-champ), que les panneaux Clair et Sombre re-declarent. */
-.rig-vged__arbre .rig-arbre__filtre,
-.rig-vged__donnees .rig-infos__filtre {
-  height: 28px; box-sizing: border-box; border-radius: 999px;
+/* Le FILTRE de l'arbre : une pilule. Le fond d'un champ (--rig-champ), que les
+   panneaux Clair et Sombre re-declarent. Celui des donnees, la recherche de
+   Commandes web, est avec la fiche (« Informations du dossier », .rig-infos__cherche). */
+.rig-vged__arbre .rig-arbre__filtre {
+  height: 28px; box-sizing: border-box; padding: 0 24px 0 12px; border-radius: 999px;
   border: 1px solid var(--rig-bord-faible); background: var(--rig-champ);
   font: 12px var(--rig-font); color: var(--rig-texte);
 }
-.rig-vged__arbre .rig-arbre__filtre { padding: 0 24px 0 12px; }
-.rig-vged__donnees .rig-infos__filtre { padding: 0 14px; margin-top: 2px; }
-.rig-vged__arbre .rig-arbre__filtre:focus,
-.rig-vged__donnees .rig-infos__filtre:focus { outline: 0; border-color: var(--rig-accent); }
+.rig-vged__arbre .rig-arbre__filtre:focus { outline: 0; border-color: var(--rig-accent); }
 /* LA PIECE OUVERTE dans les deux listes de pieces (le classeur, la fenetre detachee,
    toutes deux en .rig-classeur) : un fond neutre discret et son nom en gras, SANS couleur
    autour -- ni le cadre or et le fond rose de la proposition 6, ni le filet or de l'arbre
@@ -5665,22 +5761,23 @@ button.rig-int__tete:hover .rig-int__onglet,
    debordait a droite, coupe, sous une barre de defilement horizontale. */
 .rig-vged__apercu .rig-apercu__pages:not(.rig-apercu__pages--pdf) { grid-template-columns: minmax(0, 1fr); }
 
-/* LECTURE SEULE (verrou KBIS) : un encart doux ; le texte garde sa largeur et
-   le bouton passe dessous quand la colonne est etroite (il ecrasait le texte
-   sur cinq lignes). */
+/* LECTURE SEULE (verrou KBIS) : un encart doux, une teinte du texte du panneau (plus sombre sur un panneau clair,
+   plus claire sur un sombre ; le gris de la page ne suivait pas les panneaux) aux coins des pilules de la colonne ;
+   le texte garde sa largeur et le bouton -- une pilule -- passe dessous quand la colonne est etroite (il ecrasait
+   le texte sur cinq lignes). */
 .rig-vged__donnees .rig-verrou {
   margin: 0; padding: 10px 12px; gap: 8px 10px;
-  border-radius: var(--rig-radius); background: var(--rig-fond-2);
+  border-radius: 14px; background: color-mix(in srgb, var(--rig-texte) 5%, transparent);
 }
-.rig-vged__donnees .rig-verrou:not(.rig-verrou--edition):not(.rig-verrou--attente) { border-color: var(--rig-bord-faible); }
+.rig-vged__donnees .rig-verrou:not(.rig-verrou--edition):not(.rig-verrou--attente) { border-color: transparent; }
 .rig-vged__donnees .rig-verrou__texte { flex: 1 1 200px; font-size: 12.5px; line-height: 1.45; color: var(--rig-texte-2); }
-.rig-vged__donnees .rig-verrou .rig-bouton { height: 28px; padding: 0 12px; font-size: 12px; }
+.rig-vged__donnees .rig-verrou .rig-bouton { height: 28px; padding: 0 12px; font-size: 12px; border-radius: 999px; }
 
 /* VUE VIDE des donnees : elle dit pourquoi, et propose la vue qui montre des champs. */
 .rig-infos__vide {
   display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
   margin: 18px 0 8px; padding: 22px 16px;
-  border: 1px dashed var(--rig-bord); border-radius: var(--rig-radius);
+  border: 1px dashed var(--rig-bord); border-radius: 14px;
   font-size: 12.5px; color: var(--rig-texte-3);
 }
 .rig-infos__vide b { color: var(--rig-texte-2); font-weight: 600; }
