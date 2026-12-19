@@ -63,6 +63,7 @@ internal static partial class Programme
         await BordereauLrarAsync(v3, v2, dev.Greffe, sortie);
         await ReleveComptePcAsync(v3, v2, sortie);
         await ModelesHtmlAsync(v3, v2, sortie);
+        await FacturesAsync(v3, v2, sortie);
 
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0 ? $"VERT : {_controles} controles, 0 echec." : $"ROUGE : {Echecs.Count} echec(s) sur {_controles} controles.");
