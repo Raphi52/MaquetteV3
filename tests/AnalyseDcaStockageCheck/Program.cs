@@ -438,10 +438,25 @@ internal static class Programme
             && e.TryGetProperty("preuve", out var p) && p.ValueKind == JsonValueKind.Object && p.GetProperty("deTrouve").TryGetProperty("piece", out var piece) && piece.ValueKind == JsonValueKind.String);
         Exiger(parPiece.ValueKind == JsonValueKind.Object,
                $"les pièces du partage ont été lues : « {(parPiece.ValueKind == JsonValueKind.Object ? parPiece.GetProperty("id").GetString() + " » Conforme sur « " + parPiece.GetProperty("preuve").GetProperty("deTrouve").GetProperty("piece").GetString() + " », page " + parPiece.GetProperty("preuve").GetProperty("deTrouve").GetProperty("page") : "aucun contrôle conforme sur pièce")} »");
-        var ia = resultats.EnumerateArray().Where(e => e.GetProperty("etage").GetInt32() == 2).ToList();
+        // Les controles de lecture (etage 2). La signature (presence_signature, signature_declaration_confidentialite) est tranchee par le
+        // detecteur LOCAL quand le serveur le regle (lot 15 ; Serveur/appsettings.Development.json l'allume) : ce n'est pas la lecture IA.
+        var etage2 = resultats.EnumerateArray().Where(e => e.GetProperty("etage").GetInt32() == 2).ToList();
+        var ia = etage2.Where(e => !SignatureDca.Tranche(e.GetProperty("id").GetString()!)).ToList();
+        // Depuis le lot 19, une lecture tentee par le code puis laissee a l'IA a pour raison « lecture par le code : … ; lecture IA non
+        // branchee » : la porte fermee se lit dans la raison, ou qu'elle y soit.
         Exiger(ia.Count > 0 && ia.All(e => e.GetProperty("verdict").GetString() is "JeNeSaisPas" or "SansObjet")
-               && ia.Any(e => e.GetProperty("raison").GetString()!.StartsWith(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal)),
-               $"porte IA fermée par défaut : les {ia.Count} contrôles de lecture rendent « Je ne sais pas : {MoteurAnalyse.IaNonBranchee} » ou « Sans objet », aucun n'est tranché");
+               && ia.Any(e => e.GetProperty("raison").GetString()!.Contains(MoteurAnalyse.IaNonBranchee, StringComparison.Ordinal)),
+               $"porte IA fermée par défaut : les {ia.Count} contrôles de lecture par l'IA rendent « Je ne sais pas » ({MoteurAnalyse.IaNonBranchee}) ou « Sans objet », aucun n'est tranché "
+               + $"({string.Join(" | ", ia.Select(e => e.GetProperty("id").GetString() + " " + e.GetProperty("verdict").GetString() + " : " + e.GetProperty("raison").GetString()))})");
+        static bool PreuveSurPiece(JsonElement e) => e.TryGetProperty("preuve", out var p) && p.ValueKind == JsonValueKind.Object
+            && p.TryGetProperty("deTrouve", out var t) && t.ValueKind == JsonValueKind.Object
+            && t.TryGetProperty("piece", out var piece) && piece.ValueKind == JsonValueKind.String && t.TryGetProperty("page", out _);
+        var parDetecteur = etage2.Where(e => SignatureDca.Tranche(e.GetProperty("id").GetString()!)).ToList();
+        Exiger(parDetecteur.All(e => e.GetProperty("verdict").GetString() is "JeNeSaisPas" or "SansObjet"
+                                     || (e.GetProperty("verdict").GetString() == "Conforme" && PreuveSurPiece(e))),
+               $"signature : les {parDetecteur.Count} contrôle(s) tranché(s) par le détecteur local rendent « Conforme » avec leur pièce et leur page, "
+               + "ou « Je ne sais pas » / « Sans objet », jamais « Non conforme » ni « Conforme » sans preuve "
+               + $"({string.Join(", ", parDetecteur.Select(e => e.GetProperty("id").GetString() + " : " + e.GetProperty("verdict").GetString()))})");
         await app.StopAsync();
         // Une seule analyse reelle du banc reste dans la copie de dev : celles de ses passages precedents, sans avis, en sont retirees.
         await using (var cn = new SqlConnection(dev.Base(dev.BaseV3)))

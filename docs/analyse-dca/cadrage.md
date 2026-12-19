@@ -196,9 +196,15 @@ l'utilisateur comme limites de données : le plan se clôt avec elles, sans les 
   de la pièce nécessaire — ; fichier trop volumineux et présence d'un grand livre — rendus par RIG v2 sur 1 et 2 dépôts
   seulement, aucun tranché par un greffier : non mesurables.
 - **41 dépôts « impossibles »** sur la copie de dev : leurs pièces ne sont pas sur le partage.
-- Hors du travail DCA : le banc `AnalyseDcaStockageCheck` est instable sous charge (rouge une fois en passage complet, vert
-  seul trois fois, cause non reproduite) ; `SocleSupervisionCheck` reste rouge pour 2 sites hors plan
-  (`EcrivainEcran.cs:561`, `AutomateCommandesWeb.cs:225`).
+- **Le banc `AnalyseDcaStockageCheck` est instable quand d'autres travaux tournent** — cause trouvée le 19/12/2026 : son
+  contrôle « aucune table v2.* n'a bougé » compare les 827 tables v2 ENTIÈRES de la copie de dev partagée
+  (127.0.0.1,14330) avant et après l'analyse, pendant que d'autres agents y écrivent (passage de 12 h 47 : AFFAIRE,
+  ARRIVEE, COMMANDE_WEB, DEMANDE, DEMANDE_EDITION… changées, aucune lue par l'analyse) ; et, serveur chargé, la création
+  de sa base jetable dépasse son délai (`Base/BaseJetable.cs:100`). Seul, sur un serveur calme, il est vert. Pour le
+  rendre sûr : comparer les seules lignes que l'analyse lit (le flux, sa demande, le dossier et ses exercices), ou jouer
+  l'analyse sur une copie jetable.
+- Hors du travail DCA : `SocleSupervisionCheck` reste rouge pour 2 sites hors plan (`EcrivainEcran.cs:561`,
+  `AutomateCommandesWeb.cs:225`).
 
 ## Confiance
 | Affirmation | Statut | Reçu |
