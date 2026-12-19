@@ -334,7 +334,7 @@ try
         }
         lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
     }
-    // LES MAINS DE JARVITEL, SANS AUTOWIN (lot 4 du plan « Jarvitel agit dans RIG », Sondes/Jarvitel.cs) : la commande « agir » remise au coeur
+    // LES MAINS DE JARVITEL, SANS AUTOWIN (lot 4 du plan « Jarvitel agit dans RIG », Sondes/JarvitelMains.cs) : la commande « agir » remise au coeur
     // des mains de l'application comme le serveur la remet, la carte refusee puis confirmee. Apres les ecrans : ses commandes du jour copient 3700001, que la sonde de PROC_COMMANDES_WEB
     // a posee et validee ; et rien de ce qu'elle ecrit ne change une ligne mesuree avant elle.
     if (!partieImmat)
