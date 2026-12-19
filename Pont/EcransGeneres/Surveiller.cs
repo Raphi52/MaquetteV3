@@ -285,6 +285,44 @@ public sealed class DomaineSurveiller : IDomaineEcrans
 
         new DescripteurEcran
         {
+            // « Publicités en attente » (PROC_EPENATTENTE, lot 2 du plan-72560f4a, 19/12/2026) : la liste OPE_LIST_EVE_PRO_EN_ATTENTE de RIG v2
+            // (PROC_RETAUD\Operation\OPE_LIST_EVE_PRO_EN_ATTENTE.cs:400-720), que PROC_LIVAUD ouvre pour une audience (PROC_LIVAUD.cs:102-126) et
+            // que le retour d'audience embarque (ETP_RETAUD.cs:40). RIG v2 la montre pour UNE audience ; la V3 liste toutes les publicites non
+            // traitees, et « Date de l'audience » et « Chambre » la restreignent a une audience. « Valider » du processus (FORM_EPENATTENTE.cs ;
+            // MetierCodeProcessus EPENATTENTE, sans facture : PROC_EPENATTENTE.Designer.cs:42-46). Lecteur et geste :
+            // Serveur/Socle/EcransGeneres/LecteurPublicitesEnAttente.cs, EcrivainPublicitesEnAttente.cs.
+            Code = "PROC_EPENATTENTE", Titre = "Publicités en attente", Sujet = "publicités en attente",
+            Forme = FormeEcran.File,
+            Recherche = "Rechercher un numéro de rôle, de PC, un nom…",
+            Criteres = ["Date de l'audience", "Chambre"],
+            Valider = "Traiter les publicités", // PROC_EPENATTENTE : « Traite les évènements pro en attente » (PROC_EPENATTENTE.Designer.cs:44).
+            Gestes = ["Traiter les publicités"],
+            Confirmations = new Dictionary<string, string> { ["Traiter les publicités"] = "Traiter les publicités en attente : {lignes} ?" },
+            Rang = 5,
+            // La V2 ne liste que les publicites non traitees (EVNPA_DATE_TRAITEMENT is NULL, :444) : une publicite traitee sort de la liste.
+            // « En cours » : ses evenements sont deja crees (EVNPA_ID_EVNPR_INST ou _PC, :612-623 : la ligne passe en lecture seule).
+            Etats = EtatsEcran.Trois("À publier", "Événements créés", "Traitée"),
+            Groupes = ["Publicités à traiter", "Événements déjà créés"],
+            Sections =
+            [
+                Marche("Publicité", "Chaque ligne est un événement de procédure que le délibéré a mis en attente : sa date est celle de l'audience du prononcé, avec la date PACT, le texte de mention d'office, le texte BODACC et le journal d'annonces légales préparés au retour d'audience.", true,
+                    "Numéro de rôle", "Numéro de PC", "Code de l'événement", "Date de l'événement", "Date PACT", "Texte de la mention d'office", "Texte BODACC", "Journal d'annonces légales"),
+                Marche("Traitement", "« Traiter les publicités » crée l'événement survenu sur l'instance et sur la procédure collective (s'il ne l'est pas déjà), la mention d'office, l'annonce BODACC et la publicité JAL, marque la publicité traitée et place les éditions des deux événements dans la file des éditions.", true,
+                    "Événement de l'instance", "Événement de la PC", "Éditions"),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL", "Rôle 2026J00406 · PC 2026P0012 · événement LJOUV du 12/03/2026 · BODACC · JAL", "Publicités à traiter", "AFaire"),
+                Ligne("Bêta Industrie SAS", "Rôle 2026J00407 · PC 2026P0013 · événement RJOUV du 12/03/2026 · BODACC", "Publicités à traiter", "AFaire"),
+                Ligne("Gamma Conseil SARL", "Rôle 2026J00408 · PC 2026P0014 · événement LJOUV du 19/03/2026 · événements créés", "Événements déjà créés", "EnCours", 0),
+                Ligne("Delta Transports SAS", "Rôle 2026J00409 · PC 2026P0015 · événement 1LIJIS du 19/03/2026 · mention d'office · BODACC · JAL", "Publicités à traiter", "AFaire"),
+                Ligne("Epsilon Habitat SARL", "Rôle 2026J00410 · PC 2026P0016 · événement 1RJ du 26/03/2026 · événements créés", "Événements déjà créés", "EnCours", 0),
+                Ligne("Zêta Commerce SAS", "Rôle 2026J00411 · PC 2026P0017 · événement 1SAUV · prononcé à choisir", "Publicités à traiter", "AFaire"),
+            ],
+        },
+
+        new DescripteurEcran
+        {
             Code = "PROC_LISTE_DELIBERES", Titre = "Délibérés", Sujet = "délibérés",
             // Un ÉTAT, pas une audience : RIG v2 n'a pas de fiche, mais son code (Source\Judiciaire\Exe\PROC_LISTE_DELIBERES\
             // frmListeDelibere.cs) est une liste en lecture seule, éditée en Word, sans aucune écriture (lot 7). Lecteur, qui cherche

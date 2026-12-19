@@ -684,8 +684,12 @@ try
             donnees = await parSonde is var pd && pd.Fait ? (true, pd.Detail) : (false, $"sonde : {pd.Detail}");
         else if (pont is null) donnees = (false, $"aucun pont RigV3Desktop.Pont.{composant} : l'écran ne parle pas au C#");
         else donnees = await LecturesDuPont(pont);
+        // La cause d'un 500 pendant la sonde (l'exception que le serveur a journalisee), comme pour un ecran genere : sans elle, la ligne
+        // ne dit que « Le serveur de RIG n'a pas rendu les lignes (500) » (PROC_CLOT, 19/12/2026, lot 2 du plan-72560f4a).
+        erreursServeur.Derniere = null;
         (bool, string) geste = sondes.TryGetValue(code, out var sonde)
-            ? await sonde.GesteAsync(contexte) is var p && p.Fait && p.Relu ? (true, p.Detail) : (false, $"sonde : {p.Detail}")
+            ? await sonde.GesteAsync(contexte) is var p && p.Fait && p.Relu ? (true, p.Detail)
+                : (false, $"sonde : {p.Detail}" + (erreursServeur.Derniere is { } ex ? $" [serveur : {ex}]" : ""))
             : (false, $"geste non prouvé : aucune sonde tests/ParcoursCompletCheck/Sondes/ pour {code}");
         return new LigneParcours(chemin, code, fichier, forme, donnees.Item1, donnees.Item2, geste.Item1, geste.Item2);
     }

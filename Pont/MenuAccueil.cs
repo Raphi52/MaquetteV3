@@ -170,7 +170,7 @@ public static class MenuAccueil
                 new("Audiences",              "les dates qui approchent",           "PROC_AUDIENCE")
             ])
         ]),
-        // REDA, SIGNJUD, ORDOSIGN, EDT_DIFF.
+        // REDA, SIGNJUD, ORDOSIGN, EPENATTENTE, EDT_DIFF.
         new("Décisions", "jud", "D",
         [
             new("",
@@ -180,6 +180,9 @@ public static class MenuAccueil
                 new("Destinataires",          "à qui part la décision",             "PROC_DEST_REDA"),
                 new("Signature électronique", "signer les décisions",               "PROC_SIGNJUD"),
                 new("Ordonnances à signer",   "la pile à signer",                   "PROC_ORDOSIGN"),
+                // Lot 2 du plan-72560f4a (19/12/2026) : les publicites des deliberes, que RIG v2 traite apres le retour d'audience
+                // (PROC_EPENATTENTE ; l'operation Audiences a deja ses 8 ecrans, MenuGestesCheck).
+                new("Publicités en attente",  "publier ce que le délibéré a rendu", "PROC_EPENATTENTE"),
                 new("Éditions différées",     "ce qui partira plus tard",           "PROC_EDT_DIFF")
             ])
         ]),
