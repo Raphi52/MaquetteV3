@@ -11,6 +11,14 @@ sections plus bas qui parlent de coquilles `.razor` et d'`IleReact` racontent
 l'historique du portage ; l'état actuel est ci-dessous et dans « Ajouts du plan
 « finir le passage à React », lot 3 ».
 
+## Référence de design : le nouvel accueil et Commandes web
+
+Décision de Raphaël Vilain (19/12/2026, conv-2845 et conv-2846) : **toute vue neuve ou refaite** suit le design du
+**nouvel accueil** (`src/accueil/nouveau/`, section « Le nouvel accueil » plus bas) et de **Commandes web**
+(`src/ecrans/EcranCommandesWeb.tsx`, `src/ecrans/commandesWeb/`). Elle respecte le réglage **Panneaux** du menu des
+thèmes (Selon le thème / Clair / Sombre / Verre) ; les couleurs viennent des palettes de `src/accueil/nouveau/habits.ts`,
+jamais en dur. Un écran plus ancien n'est pas une référence de style, même s'il marche.
+
 ## Comment ça tient ensemble
 
 ```
