@@ -85,7 +85,7 @@ internal sealed class ModuleCourriels : IModuleServeur
             await SurBaseDuGreffe(c, greffe, ct, async cn =>
                 await droits.AppelantAsync(http, commune, cn, ct) is null
                     ? NonAdmis()
-                    : Results.Ok(await GestionCourriels.BoitesAsync(greffe, cn, c, commune, ct))));
+                    : Results.Ok(await GestionCourriels.BoitesAsync(greffe, cn, commune, ct))));
 
         // --- La gestion (ecran « Messagerie », procedure V2 PROC_GESTEMAIL) : chaque geste dans sa transaction, avec sa ligne au
         // --- journal des gestes ; un modele reserve a Amitel n'existe pas pour un agent du greffe (404, CA05).

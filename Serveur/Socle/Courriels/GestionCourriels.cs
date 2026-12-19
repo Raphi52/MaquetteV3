@@ -252,14 +252,13 @@ public static class GestionCourriels
     /// <summary>
     /// Ce que le formulaire d'un modele propose pour le greffe <paramref name="code"/> : ses boites (<see cref="BoitesDuGreffe.Proposees"/>)
     /// par leur ADRESSE, lues ou la
-    /// V3 les lit aujourd'hui (INFO_GREFFE de sa base V2, <see cref="LectureValeursGreffe.LireAsync"/>), et l'etat de son habillage.
-    /// Une boite que le greffe n'a pas rend une adresse vide ; une base V2 illisible, toutes (la cause va au journal, comme l'envoi).
+    /// V3 les lit aujourd'hui (v2.INFO_GREFFE de sa base V3, <see cref="LectureValeursGreffe.LireAsync"/>), et l'etat de son habillage.
+    /// Une boite que le greffe n'a pas rend une adresse vide ; une table absente ou illisible, toutes (la cause va au journal, comme l'envoi).
     /// </summary>
-    public static async Task<BoitesDuGreffe> BoitesAsync(string code, SqlConnection cn, CatalogueGreffes catalogue, BaseRig commune,
-                                                         CancellationToken ct)
+    public static async Task<BoitesDuGreffe> BoitesAsync(string code, SqlConnection cn, BaseRig commune, CancellationToken ct)
     {
         var habillage = await HabillageAsync(cn, ct);
-        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, catalogue, commune, ct);
+        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, commune, ct);
         return new BoitesDuGreffe(
             [.. BoitesDuGreffe.Proposees.Select(e => new BoiteCourriel(e, valeurs.InfoGreffe.TryGetValue(e, out var a) ? a.Trim() : ""))],
             habillage.Regle, habillage.Present);
