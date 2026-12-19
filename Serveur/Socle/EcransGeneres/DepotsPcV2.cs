@@ -210,9 +210,11 @@ internal static class DepotsPcV2
     /// <summary>
     /// ECRIT sur la PC <paramref name="idPc"/> l'evenement SURVENU <paramref name="code"/> du <paramref name="date"/> et son texte, l'evenement
     /// A VENIR que son code porte, puis renumerote les evenements de la PC (le depot d'un evenement PC, la creation d'une PC : PROC_NPC).
+    /// <paramref name="avecFutur"/> faux : sans l'evenement a venir (AddEvenementProcedureSurvenuSansCreationAutoEveFutur : une publicite en attente
+    /// dont EVNPA_EP_FUTUR_PC_A_CREER est faux, EvenementProcedureEnAttente.Traiter, RigMetier\JUDICIAIRE\EvenementProcedureEnAttente.cs:540-546).
     /// </summary>
     internal static async Task<SurvenuEcrit> EcrireSurvenuAsync(GesteEnCours geste, int idPc, CodeAvecDepot code, DateTime date, CancellationToken ct,
-                                                               string porteur = PorteurPc)
+                                                               string porteur = PorteurPc, bool avecFutur = true)
     {
         var numeroSource = Guid.NewGuid().ToString().ToUpperInvariant();
         var texte = (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_TEXTE");
@@ -228,7 +230,7 @@ internal static class DepotsPcV2
         var evenement = await InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", valeurs, ct);
         // L'evenement A VENIR que le code du survenu porte (« Création d'évenement futur sur survenu », OPE_EVENEMENT.cs:1587-1608),
         // ajoute a la PC AVANT la renumerotation, comme AddEvenementProcedureFuturOuExpire.
-        var futur = await FuturLieAsync(geste, idPc, code.Code, date.Date, numeroSource, texte, ct, porteur);
+        var futur = avecFutur ? await FuturLieAsync(geste, idPc, code.Code, date.Date, numeroSource, texte, ct, porteur) : null;
         await RenumeroterAsync(geste, idPc, ct, porteur);
         return new SurvenuEcrit(evenement, numeroSource, futur?.Id, futur?.Code);
     }

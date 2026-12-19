@@ -1,0 +1,38 @@
+# Les gestes d'EcrivainPublicitesEnAttente (« Publicités en attente », PROC_EPENATTENTE), joues dans l'ordre par la route POST, sur les
+# lignes de PROC_EPENATTENTE.sql. Un refus n'ecrit rien ; chaque refus a son jumeau accepte (dans Jeux/PROC_EPENATTENTE.gestes, les blocs 1 et 2 ; ici, le bloc 3).
+# Dans Jeux/Apres (joue apres les autres .gestes) : le traitement ecrit une demande EPENATTENTE par instance ; jouees dans Jeux/, elles
+# decalaient de 2 les numeros de demande que PROC_INTEGCREANCE, PROC_MESIN, PROC_MJUD et PROC_XAFF attendent (mesure au banc du 19/12/2026).
+# Les dates ecrites se controlent en jours avant le jour du banc (« J-390 » : DATEDIFF), un « controle: » ne remplace pas les {J-n}.
+
+# 3. EPA ALPHA (a publier) et EPA BETA (evenements deja crees), traitees ensemble (Traiter et SauverApresTraitement) :
+#    - ALPHA : l'evenement survenu EPA72 sur l'instance a la date du prononce (J-390) et sur la PC EPSILON 1400105, sans futur (le code n'en
+#      porte pas ; EVNPA_EP_FUTUR_PC_A_CREER faux), lie a l'evenement de l'instance, sa date PACT (J-420) et le texte de mention de la
+#      publicite (le code n'a pas de masque narratif : pose tel quel) ; l'annonce BODACC PB015 au texte de la publicite, envoyee a la date de
+#      l'evenement, annonce « C » ; la publicite JAL au journal de la publicite, type JAL, etat 1, n° d'ordre 1 ;
+#    - BETA : rien de cree, ses evenements 7202201 et 7202202 gardes ;
+#    - les deux : traitees maintenant par l'agent du banc, une demande EPENATTENTE validee par instance (2J, 2P).
+#    La liste ne garde que GAMMA.
+geste: Agir Traiter les publicités
+ids: 7202301,7202302
+resultat: fait
+contient: 2 publicités traitées : 2025J72101 (EPA72 créé sur l'instance et sur la PC 1990P14105, annonce BODACC, publicité JAL JOURNAL DU BANC), 2025J72102 (événements déjà créés)
+contient: L'impression légale de la décision n'est pas reprise par la V3.
+lignes:
+EPA GAMMA | Rôle 2025J72104 · PC 1990P14105 · événement EPA72 · Audience du {J-350} à 10:00 - | Publicités à traiter | AFaire | []
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN (7202301, 7202302) AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 2
+controle: SELECT CASE WHEN p.EVNPA_ID_UTLST_TRAITEMENT = c.IdV2 THEN 'agent du banc' ELSE CONCAT('autre : ', p.EVNPA_ID_UTLST_TRAITEMENT) END FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p CROSS JOIN soc.Compte AS c WHERE c.CompteWindows = 'banc.ecrans' AND p.EVNPA_ID_EVNPA = 7202301 => agent du banc
+controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', 'J-', DATEDIFF(day, e.EVNPR_DATE, CONVERT(date, GETDATE())), '|', CONVERT(varchar(1), e.EVNPR_SURVENU)) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p ON p.EVNPA_ID_EVNPR_INST = e.EVNPR_ID_EVNPR WHERE p.EVNPA_ID_EVNPA = 7202301 AND e.EVNPR_ID_INSTN = 7202101 => EPA72|J-390|1
+controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', 'J-', DATEDIFF(day, e.EVNPR_DATE, CONVERT(date, GETDATE())), '|J-', DATEDIFF(day, e.EVNPR_DATE_PACT, CONVERT(date, GETDATE())), '|', e.EVNPR_TEXTE_NARRATIF, '|', CASE WHEN e.EVNPR_NUMERO_SOURCE_EP_LIE = i.EVNPR_NUMERO_SOURCE THEN 'lié à l''instance' ELSE 'non lié' END) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.EVNPA_ID_EVNPR_PC AND e.EVNPR_ID_PRCLL = 1400105 JOIN v2.EVENEMENT_PROCEDURE AS i ON i.EVNPR_ID_EVNPR = p.EVNPA_ID_EVNPR_INST WHERE p.EVNPA_ID_EVNPA = 7202301 => EPA72|J-390|J-420|Ouverture de la liquidation du banc (mention).|lié à l'instance
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'EPA72' AND (EVNPR_ID_INSTN = 7202101 OR EVNPR_ID_PRCLL = 1400105) => 2
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TEXTE_BODACC, '|', 'J-', DATEDIFF(day, b.BDCCR_DATE_ENVOI, CONVERT(date, GETDATE())), '|', b.BDCCR_TYPE_ANNONCE) FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p ON b.BDCCR_ID_EVNPR = p.EVNPA_ID_EVNPR_PC WHERE p.EVNPA_ID_EVNPA = 7202301 => PB015|Jugement d'ouverture de liquidation judiciaire du banc.|J-390|C
+controle: SELECT CONCAT(u.PBLCT_DESTINATAIRE, '|', 'J-', DATEDIFF(day, u.PBLCT_DATE_ENVOI, CONVERT(date, GETDATE())), '|', u.PBLCT_TYPE_PUBLICITE, '|', u.PBLCT_ETAT_PUBLICITE, '|', u.PBLCT_NUM_ORDRE) FROM v2.PUBLICITE AS u JOIN v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p ON u.PBLCT_ID_EVNPR = p.EVNPA_ID_EVNPR_PC WHERE p.EVNPA_ID_EVNPA = 7202301 => JOURNAL DU BANC|J-390|JAL|1|1
+controle: SELECT CONCAT(EVNPA_ID_EVNPR_INST, '|', EVNPA_ID_EVNPR_PC) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 7202302 => 7202201|7202202
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EPENATTENTE' AND DMND_ETAT_DEMANDE = 'V' => 2
+controle: SELECT STRING_AGG(CONCAT(dd.DSSDM_CODE_SEQUENCEUR, '=', dd.DSSDM_VALEUR_SEQUENCEUR), ',') WITHIN GROUP (ORDER BY dd.DSSDM_CODE_SEQUENCEUR) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'EPENATTENTE' AND d.DMND_NUM_INDICATIF = '2025J72101' => 2J=7202101,2P=1400105
+---
+# 4. EPA ALPHA une seconde fois : deja traitee par le bloc 3 -- refusee, rien n'est ecrit (le jumeau du bloc 3, l'autre cote de la meme
+#    ligne).
+geste: Agir Traiter les publicités
+ids: 7202301
+resultat: refuse
+contient: La publicité du rôle 2025J72101 est déjà traitée

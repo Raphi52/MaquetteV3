@@ -1,0 +1,13 @@
+# « Publicités en attente » (PROC_EPENATTENTE) : les publicites NON TRAITEES dont l'instance a une PC, l'audience du delibere la plus
+# recente d'abord (OPE_LIST_EVE_PRO_EN_ATTENTE.cs:418-443, :706).
+# Ecartees, chacune avec son jumeau retenu :
+#   - 7202303 (EPA SANS PC) : son instance n'a pas de PC (la requete de RIG v2 joint PROCEDURE_COLLECTIVE) -- jumeau : ALPHA, meme code ;
+#   - 7202305 (EPA DELTA) : deja traitee (EVNPA_DATE_TRAITEMENT pose) -- jumeau : GAMMA, a la meme audience du delibere ;
+#   - les publicites des autres jeux (1700601 de PROC_RETAUD, 1316895 de PROC_MPC) : sans appel du delibere.
+# Retenues :
+#   - EPA BETA : ses evenements sont deja crees (EVNPA_ID_EVNPR_INST et _PC) -> « Événements déjà créés », en cours, la marche Publicité faite ;
+#   - EPA GAMMA : son prononce n'a pas d'audience datee -> la ligne en rouge (RIG v2 ferait choisir le prononce) ;
+#   - EPA ALPHA : a publier, avec sa date PACT, son texte de mention, son annonce BODACC et son journal.
+EPA BETA | Rôle 2025J72102 · PC 1990P14102 · événement EPA72 du {J-290} · événements créés · Audience du {J-300} à 09:30 - | Événements déjà créés | EnCours | [0] | erreur: aucune
+EPA GAMMA | Rôle 2025J72104 · PC 1990P14105 · événement EPA72 · Audience du {J-350} à 10:00 - | Publicités à traiter | AFaire | [] | erreur: L'appel du prononcé n'a pas d'audience datée : RIG v2 fait choisir l'audience du prononcé, ce que la V3 ne reprend pas. Rien ne sera créé pour cette publicité.
+EPA ALPHA | Rôle 2025J72101 · PC 1990P14105 · événement EPA72 du {J-390} · PACT {J-420} · mention d'office · BODACC · JAL JOURNAL DU BANC · Audience du {J-400} à 09:30 - | Publicités à traiter | AFaire | [] | erreur: aucune
