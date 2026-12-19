@@ -52,7 +52,7 @@ export function HistoriqueDossier({ pieces, plan, avis }: ProprietesHistorique) 
   return (
     <section className="rig-chrono rig-panneau" aria-label="Historique des pièces">
       <div className="rig-chrono__entete">
-        <span className="rig-chrono__titre">Historique des pièces · {pieces.length}</span>
+        <span className="rig-chrono__titre">Historique des pièces <b>{pieces.length}</b></span>
       </div>
       {avis && <AvisPieces {...avis} plan={plan} />}
       <ol className="rig-chrono__liste">

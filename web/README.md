@@ -11,13 +11,49 @@ sections plus bas qui parlent de coquilles `.razor` et d'`IleReact` racontent
 l'historique du portage ; l'état actuel est ci-dessous et dans « Ajouts du plan
 « finir le passage à React », lot 3 ».
 
-## Référence de design : le nouvel accueil et Commandes web
+## Habit des écrans : références
 
 Décision de Raphaël Vilain (19/12/2026, conv-2845 et conv-2846) : **toute vue neuve ou refaite** suit le design du
 **nouvel accueil** (`src/accueil/nouveau/`, section « Le nouvel accueil » plus bas) et de **Commandes web**
-(`src/ecrans/EcranCommandesWeb.tsx`, `src/ecrans/commandesWeb/`). Elle respecte le réglage **Panneaux** du menu des
-thèmes (Selon le thème / Clair / Sombre / Verre) ; les couleurs viennent des palettes de `src/accueil/nouveau/habits.ts`,
-jamais en dur. Un écran plus ancien n'est pas une référence de style, même s'il marche.
+(`src/ecrans/EcranCommandesWeb.tsx`, `src/ecrans/commandesWeb/`). Ce sont les deux références ; le dossier ouvert
+(`src/plan/Visionneuse.tsx`) les suit depuis le plan `plan-206476cf` et sert d'exemple d'écran porté. Un écran plus
+ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fait pour s'y mettre :
+
+1. **La peinture du thème derrière.** La racine de l'écran pose `position: relative; isolation: isolate` et un
+   `::before` qui peint `var(--rig-peinture)` (une image par thème, `rig-charte.css` ; `none` pour un fond calculé), puis
+   le `::after` du reflet et de la trame. Les copier de `.rig-tcw::before, .rig-vged::before` (`rig-accueil.css`) : rien
+   ne doit couvrir la peinture entre les panneaux (ni la vue, ni le corps, ni une colonne).
+2. **Chaque zone est un panneau : la classe `rig-panneau`.** La page pose le réglage Panneaux sur `<html>`, en
+   `data-rig-panneaux="theme|clair|sombre|verre"` à côté de `data-rig-theme` (`src/composants/ThemeRig.tsx`).
+   `wwwroot/rig-panneaux.css`, chargée la DERNIÈRE, peint la portée `.rig-panneau` : fond `--rig-panneau-fond` (la
+   surface du thème à `--rig-panneau-part` : 70 % selon le thème, 50 % en Verre, pleine en Clair et Sombre), flou
+   `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. En Clair et en Sombre, elle re-déclare DANS le panneau
+   `--rig-surface`, `--rig-fond(-2)`, `--rig-champ`, `--rig-texte(-2,-3)`, `--rig-bord(-faible)`, `--rig-accent`,
+   `--rig-alerte`, `--rig-erreur`, les paliers et les verbes : tout ce que l'écran écrit avec ces jetons suit sans règle
+   de plus. Un composant commun l'accepte en propriété (`BarreListe` et `ProvenanceEcran` : `classe="rig-panneau"`).
+3. **Les règles de l'écran ne peignent pas ses panneaux.** Un sélecteur plus précis qu'une classe seule qui pose
+   `background`, `box-shadow` ou `backdrop-filter` passe devant la portée : le panneau ne suit plus le réglage
+   (`Visionneuse.test.tsx` le refuse pour le dossier). Une ombre propre se compose AVEC la portée :
+   `.rig-tcw .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--tcw-halo); }`. Une teinte d'écran
+   qui lit `--rig-texte` ou `--rig-surface` se déclare sur `.ecran, .ecran .rig-panneau` pour être recalculée dans le
+   panneau. Les jetons Clair et Sombre ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
+   `charte.test.ts` mesure chaque texte à 4,5:1).
+4. **Les formes des références**, toutes dans les jetons du panneau : coins des panneaux 18 px
+   (`--rig-vged-arrondi` au dossier) ; recherche, filtres, champs et gestes en **pilule** (`border-radius: 999px`) ;
+   titre d'un panneau-liste dans l'accent, 600 en 14 px, son nombre dans une pilule du texte (`.rig-tcw__liste-titre`
+   et `.rig-tcw__liste-nombre` ; au dossier, l'arbre, le Fil et l'Historique) ; surtitre en petites capitales mono
+   dans l'accent pour une section (« COMMANDE », « DOSSIER RCS ») ; lignes douces (ni filet ni fond au repos, voile du
+   texte au survol) ; geste premier cerclé d'accent (`inset 0 0 0 1.5px var(--rig-accent)`), geste second dans le texte.
+5. **Les pièges d'un panneau flou.** `backdrop-filter` fait du panneau un contexte d'empilement : un menu qui doit
+   passer sur le panneau voisin met un `z-index` sur SON panneau (entête du dossier : 5 ; éditions : 1). Il devient
+   aussi le repère des `position: fixed` : une liste ouverte se place par `repereFixe` (`src/composants/placeListe.ts`).
+   Une liste déroulée bornée par la fenêtre mesure sa place (`bornerListe`, `Visionneuse.tsx`) plutôt qu'un
+   `calc(100vh - N px)` qui suppose sa hauteur d'arrivée.
+6. **La preuve.** `src/test/feuille.ts` (`lireRegles`, `auRepos`, `jetonsDuPanneauCss`, `horsDuPanneau`) dit si
+   chaque couleur appliquée est un jeton du panneau (modèle : `Suivi.test.tsx`, `Modales.test.tsx`). À l'écran :
+   `.\verifier-copie.ps1 -Compte <agent de test> -Theme <code> -Panneaux <theme|clair|sombre|verre> -Capture x.png`,
+   au moins porcelaine (clair) et abysses (sombre) × les quatre matières, capture posée à côté de Commandes web
+   (`node <Autowin>\scripts\maquette-cote-a-cote.mjs --paire <commandes-web.png> <ecran.png>`).
 
 ## Comment ça tient ensemble
 

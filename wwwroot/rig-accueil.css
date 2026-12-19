@@ -1025,7 +1025,6 @@
   color: var(--rig-texte-3); transition: transform .12s ease;
 }
 .rig-arbre__chevron--ouvert { transform: rotate(90deg); }
-.rig-arbre__chevron--vide { visibility: hidden; }
 /* L'EMOJI d'une piece, d'un dossier ou d'une rubrique dans les listes de pieces
    (web/src/composants/EmojiPiece.tsx ; /draft du 03/12/2026, conv-2328,
    proposition 6 « Emoji + item actif Autowin ») : la police couleur de Windows,
@@ -1037,10 +1036,6 @@
   filter: saturate(1.15);
 }
 .rig-emoji::before { content: attr(data-emoji); }
-.rig-arbre__apercu {
-  margin-top: var(--rig-esp-3); padding-top: var(--rig-esp-3);
-  border-top: 1px solid var(--rig-bord);
-}
 /* Code de la piece devant son libelle (GED demateralisee). La classe etait
    utilisee dans EcranDocDemat.razor SANS aucune regle : le code et le libelle
    s'affichaient colles (« STATStatuts constitutifs », mesure 2026-09-15). */
@@ -1048,18 +1043,6 @@
   font-family: var(--rig-font); font-size: 11px;
   color: var(--rig-texte-3); margin-right: var(--rig-esp-2);
 }
-
-.rig-arbre__apercu-texte {
-  margin-top: var(--rig-esp-2); white-space: pre-wrap;
-  font: 11px/1.6 var(--rig-font); color: var(--rig-texte-3);
-  max-height: 22vh; overflow: auto;
-}
-
-.rig-vged__ligne-meta {
-  display: flex; justify-content: space-between; gap: var(--rig-esp-2);
-  font-size: 11px; padding: 3px 0; border-bottom: 1px solid var(--rig-bord-faible);
-}
-.rig-vged__ligne-meta > span:first-child { color: var(--rig-texte-3); }
 
 
 /* ============================================================
@@ -1565,36 +1548,10 @@
 .rig-compte__nom { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig-compte__domaines { font-size: 11px; color: var(--rig-texte-3); }
 
-/* ---------- Barre de commandes de la visionneuse ---------- */
-.rig-vged__outils {
-  display: flex; align-items: center; gap: var(--rig-esp-2);
-  padding: var(--rig-esp-2) var(--rig-esp-4);
-  border-bottom: 1px solid var(--rig-bord);
-  flex-wrap: wrap;
-}
+/* ---------- Bouton plat (barres d'outils des ecrans et du dossier) ---------- */
 .rig-bouton--plat {
   font-size: 11px;
   padding: 4px var(--rig-esp-3);
-}
-/* Les ACTIONS de l'affaire (les traitements du contexte) ne sont pas des outils
-   d'affichage comme « Documents » ou « Tableau des editions » : elles emmenent
-   AILLEURS. Sans separation, l'oeil les confond avec les onglets voisins.
-   Le groupe est donc annonce par un libelle et ouvert par un filet vertical or,
-   la seule couleur que la charte autorise. */
-.rig-vged__actions {
-  display: flex; align-items: center; gap: var(--rig-esp-2);
-  padding-left: var(--rig-esp-3);
-  border-left: 1px solid var(--rig-bord);
-  margin-left: var(--rig-esp-2);
-}
-.rig-vged__actions .rig-kicker { white-space: nowrap; }
-.rig-vged__actions .rig-bouton--plat { border-style: dashed; }
-
-.rig-vged__compte {
-  margin-left: auto;
-  font: 10px var(--rig-font-mono);
-  color: var(--rig-texte-3);
-  letter-spacing: var(--rig-ls-kicker);
 }
 
 /* ============================================================
@@ -2026,11 +1983,6 @@
   font-style: italic;
 }
 
-.rig-frise__pas--refuse .rig-frise__pastille {
-  border-color: var(--rig-alerte);
-  color: var(--rig-alerte);
-  font-weight: 700;
-}
 
 /* ============================================================
    CONTROLE FINAL : la pastille du bilan (pied des etapes, .rig-bilan)
@@ -2190,11 +2142,7 @@
   display: flex; align-items: baseline; justify-content: space-between;
   gap: var(--rig-esp-2); padding: 0 6px 4px;
 }
-/* Le surtitre de la carte, celui de l'arbre et du fil : petites capitales dans l'accent. */
-.rig-chrono__titre {
-  font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em;
-  text-transform: uppercase; color: var(--rig-accent);
-}
+/* Son titre, celui de l'arbre et du fil : le titre de la liste de Commandes web (plus bas, « LE TITRE DES PANNEAUX-LISTES »). */
 .rig-chrono__liste {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0;
   display: flex; flex-direction: column; gap: 2px;
@@ -2302,7 +2250,6 @@
 .rig-frise__pas--complet .rig-frise__jauge-part { background: var(--rig-palier-vide); }
 .rig-frise__pas--courant .rig-frise__jauge { background: color-mix(in srgb, var(--rig-accent) 20%, transparent); }
 .rig-frise__pas--courant .rig-frise__jauge-part { background: var(--rig-focus); }
-.rig-frise__pas--refuse .rig-frise__jauge-part { background: var(--rig-alerte); }
 .rig-frise--h .rig-frise__libelle {
   flex: none; align-items: flex-start;
   max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -2494,7 +2441,17 @@
   padding: 10px 14px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--rig-texte) 5%, transparent);
 }
 .rig-impression.rig-panneau > .rig-impression__pied { justify-content: flex-end; padding-top: 2px; }
-.rig-impression.rig-panneau > .rig-impression__pied .rig-bouton { border-radius: 999px; padding: 7px 18px; }
+/* Les gestes du pied, ceux du pied de la commande ouverte (.rig-tcw__decisions) : des pilules du texte, l'action premiere
+   (Imprimer, Envoyer) cerclee d'accent, pleine d'accent au survol. Passe d'ensemble du 19/12/2026 (lot 5) : Annuler gardait
+   l'accent de la charte (.rig-bouton) et Imprimer le texte -- le geste second ressortait plus que le premier. */
+.rig-impression.rig-panneau > .rig-impression__pied .rig-bouton {
+  padding: 7px 18px; border: 0; border-radius: 999px; font-weight: 600; color: var(--rig-texte);
+  background: color-mix(in srgb, var(--rig-surface) 85%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-texte) 12%, transparent);
+}
+.rig-impression.rig-panneau > .rig-impression__pied .rig-bouton:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--rig-accent); }
+.rig-impression.rig-panneau > .rig-impression__pied .rig-bouton--fort:not(:disabled) { color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
+.rig-impression.rig-panneau > .rig-impression__pied .rig-bouton--fort:hover:not(:disabled) { color: var(--rig-surface); background: var(--rig-accent); }
 
 /* ---------- Bouton « Nouveau » de l'arbre GED ----------
    L'entete de l'arbre porte une seconde cellule : le bouton de
@@ -3088,6 +3045,7 @@
 .rig-vged__defauts-liste {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
   display: flex; flex-direction: column; gap: 8px; width: min(320px, 90vw); padding: 8px 6px 6px;
+  /* Le plafond d'avant la mesure : a l'ouverture, Visionneuse.tsx (bornerListe) l'arrete au bas de la fenetre. */
   max-height: calc(100vh - 140px); overflow-y: auto;
   border-radius: 14px; border: 1px solid var(--rig-bord);
   background: var(--rig-surface); box-shadow: var(--rig-panneau-ombre);
@@ -3101,6 +3059,9 @@
 }
 .rig-vged__defauts-liste .rig-tache { flex: none; display: flex; flex-direction: column; }
 .rig-vged__defauts-liste .rig-tache__bandeau { padding: 4px 6px 6px; }
+/* « Afficher tout le dossier (15 branches, 42 pieces masquees) » passe a la ligne dans la liste etroite : sur une ligne, il
+   sortait de 10 px a droite, coupe par son bord (capture du 19/12/2026, dossier 004151). */
+.rig-vged__defauts-liste .rig-tache__tout { white-space: normal; text-align: left; }
 .rig-vged__defauts-liste .rig-tache__lignes,
 .rig-vged__defauts-liste .rig-tache__effets { padding-left: 6px; padding-right: 6px; }
 .rig-vged__defauts-liste .rig-tache__effets:last-child { border-bottom: 0; }
@@ -4597,7 +4558,6 @@
 /* L'entete de l'arbre : libelle et nombre de pieces, « + Nouveau », replier. */
 .rig-vged__arbre .rig-arbre__entete { grid-template-columns: minmax(0, 1fr) auto auto; }
 .rig-vged__arbre .rig-arbre__entete > .rig-arbre__libelle { overflow: hidden; white-space: nowrap; }
-.rig-arbre__pieces { text-transform: none; letter-spacing: 0; color: var(--rig-texte-3); }
 /* Le meme bouton replie l'arbre a gauche et la colonne de suivi a droite. */
 .rig-arbre__replier, .rig-suivi__replier {
   flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
@@ -4625,7 +4585,7 @@
 /* L'entete de la carte du fil : le bouton de repli au bord interieur, puis le titre ;
    le miroir de l'entete de l'arbre (bouton a 10 px du haut et du bord de sa carte). */
 .rig-fil__entete { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 0 0 2px; }
-.rig-fil__entete > .rig-suivi__titre { padding: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rig-fil__entete > .rig-suivi__titre { padding: 0; overflow: hidden; white-space: nowrap; }
 /* La troisieme poignee, dans la gouttiere devant la colonne de droite : placee
    d'office ; aucune autre zone ne peut ainsi tomber dans cette gouttiere. */
 .rig-vged__poignee--suivi { grid-column: -3 / -2; grid-row: 1 / -1; }
@@ -4646,7 +4606,8 @@
   border-radius: 999px; background: var(--rig-fond-2); color: var(--rig-texte-2);
   font: 600 10.5px/1 var(--rig-font-mono);
 }
-/* Titres de section (fil, en cours, reste a faire, tache ouverte) : le surtitre des cartes, petites capitales dans l'accent. */
+/* Titres de section de la liste deroulee de l'entete (en cours, reste a faire, tache ouverte) : le surtitre des cartes, petites
+   capitales dans l'accent, comme « COMMANDE » et « DOSSIER RCS » de la commande ouverte. Celui du fil est le titre des panneaux-listes. */
 .rig-suivi__titre {
   padding: 0 6px 4px; font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em;
   text-transform: uppercase; color: var(--rig-accent);
@@ -5525,15 +5486,21 @@
 .rig-vged__corps > .rig-vged__apercu .rig-apercu__pages { background: var(--rig-fond-2); }
 .rig-vged__corps > .rig-vged__apercu .rig-apercu__entete { border-bottom-color: var(--rig-bord-faible); }
 
-/* L'entete de l'arbre dans son panneau : titre or en petites capitales, sans fond (la liste defile dessous, pas sous lui). */
-.rig-vged__arbre .rig-arbre__entete {
-  background: none; border-bottom: 0; padding: 2px 4px 6px 8px;
-  font: 700 10px/1.3 var(--rig-font-mono); letter-spacing: .14em; color: var(--rig-accent);
+/* LE TITRE DES PANNEAUX-LISTES du dossier -- l'arbre, le fil, l'historique des pieces -- est celui de la liste de Commandes web
+   (« A traiter 153 », .rig-tcw__liste-titre) et des widgets de l'accueil : l'accent, puis le nombre dans une pilule du texte
+   (passe d'ensemble du 19/12/2026, plan-206476cf, lot 5 : ils etaient en petites capitales mono, cote a cote avec la liste de
+   Commandes web). Les surtitres du document et des donnees restent : ceux de la commande ouverte. L'entete de l'arbre, sans
+   fond (la liste defile dessous, pas sous lui). */
+.rig-vged__arbre .rig-arbre__entete { background: none; border-bottom: 0; padding: 2px 4px 6px 8px; }
+.rig-vged__arbre .rig-arbre__entete > .rig-arbre__libelle, .rig-fil__entete > .rig-suivi__titre, .rig-chrono__titre {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  font: 600 14px/1.3 var(--rig-font); letter-spacing: 0; text-transform: none; color: var(--rig-accent);
 }
-/* « · 44 PIECES » dans le surtitre, en petites capitales or comme « HISTORIQUE
-   DES PIECES · 44 » et « RESTE A FAIRE · 1 » : la regle de base le passait en
-   minuscules grises, le seul surtitre de la vue a deux styles. */
-.rig-vged__arbre .rig-arbre__pieces { font-weight: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; }
+.rig-arbre__pieces, .rig-fil__entete > .rig-suivi__titre > b, .rig-chrono__titre > b {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 9%, transparent);
+}
 /* Les deux outils de l'entete, « + Nouveau » et replier : meme hauteur, meme
    bord, meme survol (le premier etait une puce grise, le second un carre). Des
    pilules de verre, comme les puces de l'entete. */

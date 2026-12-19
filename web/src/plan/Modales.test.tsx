@@ -211,4 +211,19 @@ describe('Modales du plan de travail : des panneaux, dans les jetons du panneau'
       expect(auRepos(cadre.querySelector('.rig-impression__pied')!, regles).map((r) => r.declarations).join(';')).toContain('justify-content: flex-end')
     }
   })
+
+  it('le geste premier du pied (Imprimer, Envoyer) est cercle d\'accent, le second (Annuler) dans le texte : celui de la commande ouverte de Commandes web', () => {
+    // Passe d'ensemble du 19/12/2026 (lot 5) : Annuler gardait l'accent de la charte (.rig-bouton) et Imprimer le texte, le geste
+    // second ressortait plus que le premier (captures cote a cote du dossier 004151 et de Commandes web).
+    const couleur = (b: Element) => auRepos(b, regles).map((r) => r.declarations).join(';').match(/(?:^|[;\s])color: ([^;]+)/g)?.pop()?.trim()
+    const [impression, mail] = fenetres()
+    const [imprimer, annuler] = [...impression!.querySelectorAll('.rig-impression__pied .rig-bouton')]
+    expect([imprimer!.textContent, imprimer!.className]).toEqual(['Imprimer', 'rig-bouton rig-bouton--fort'])
+    expect(couleur(imprimer!)).toBe('color: var(--rig-accent)')
+    expect(auRepos(imprimer!, regles).map((r) => r.declarations).join(';')).toContain('box-shadow: inset 0 0 0 1.5px var(--rig-accent)')
+    expect([annuler!.textContent, couleur(annuler!)]).toEqual(['Annuler', 'color: var(--rig-texte)'])
+    // Jumeau : « Envoyer » eteint (aucun destinataire) n'appelle pas, il reste dans le texte comme Annuler.
+    const envoyer = mail!.querySelector('.rig-impression__pied .rig-bouton--fort') as HTMLButtonElement
+    expect([envoyer.textContent, envoyer.disabled, couleur(envoyer)]).toEqual(['Envoyer', true, 'color: var(--rig-texte)'])
+  })
 })
