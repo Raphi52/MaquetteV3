@@ -213,6 +213,46 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
 
         new DescripteurEcran
         {
+            Code = "PROC_IMPLEG", Titre = "Impression légale", Sujet = "décisions d'une audience",
+            // Forme Audience (lot 10) : le périmètre de RIG v2 est UNE audience de cabinet (« IdAudience », ou la recherche d'audience) et
+            // ses décisions à la minute éditée (OPE_IMPLEG.RequeteSQL_DataDJ, :52-82 ; proc_impleg.md, Détail OPE). Lecteur et geste :
+            // LecteurImpressionLegale.cs, EcrivainImpressionLegale.cs -- l'état « rendu avant signature » et l'expertise numérotée sont
+            // écrits ; les documents REDA (moteur de RIG v2) ne sont pas produits.
+            Forme = FormeEcran.Audience,
+            Parametres = [Champ.Date("Date de l'audience"), "Chambre"],
+            Recherche = "Rechercher une décision, un numéro de rôle, un nom…",
+            Criteres = ["Date de l'audience", "Chambre"],
+            Valider = "Imprimer la sélection",
+            Gestes = ["Imprimer la sélection"],
+            Rang = 2,
+            Etats = EtatsEcran.Trois("Minute éditée", "Impression légale effectuée", "Décision figée"), // RequeteSQL_DataDJ, :56-66.
+            Groupes = ["Décisions de l'audience"],
+            Sections =
+            [
+                Marche("Décisions", "Les décisions prononcées à l'audience dont la minute est éditée (état 3) ou l'impression légale déjà faite (état 4). « Non diffusable » est signalé.", true,
+                    "Numéro de minute", "Numéro de répertoire"),
+                Marche("Impression", "Une demande d'édition par décision, envoyée en lot à l'éditeur par RIG v2. La décision « révisé à rendre » passe « rendu avant signature ».", true,
+                    "Imprimée"),
+                Marche("Expertise", "Une décision dont le type porte une mesure liée reçoit son numéro d'expertise (JMEXP) à l'impression.", false,
+                    "Numéro d'expertise"),
+                Marche("Dépens", "Calcul des dépens en option, fait par RIG v2.", false,
+                    "Dépens"),
+            ],
+            Lignes =
+            [
+                Ligne("Alpha Services SARL", "Rôle 2026F00401 · expulsion · minute 2606600011 · Minute éditée", "Décisions de l'audience", "AFaire"),
+                Ligne("Bêta Industrie SAS", "Rôle 2026F00402 · expulsion · minute 2606600012 · Impression légale effectuée", "Décisions de l'audience", "EnCours"),
+                Ligne("Gamma Conseil SARL", "Rôle 2026F00403 · expertise · minute 2606600013 · Minute éditée", "Décisions de l'audience", "AFaire"),
+                Ligne("Delta Transports SAS", "Rôle 2026F00404 · minute 2606600014 · Impression légale effectuée", "Décisions de l'audience", "EnCours"),
+                Ligne("Epsilon Habitat SARL", "Rôle 2026F00405 · minute 2606600015 · Minute éditée - ATTENTION - NON DIFFUSABLE", "Décisions de l'audience", "AFaire"),
+                Ligne("Zêta Commerce SAS", "Rôle 2026F00406 · minute 2606600016 · Minute éditée", "Décisions de l'audience", "AFaire"),
+                Ligne("Êta Boulangerie SARL", "Rôle 2026F00407 · minute 2606600017 · Impression légale effectuée", "Décisions de l'audience", "EnCours"),
+                Ligne("Thêta Import SAS", "Rôle 2026F00408 · minute 2606600018 · Minute éditée", "Décisions de l'audience", "AFaire"),
+            ],
+        },
+
+        new DescripteurEcran
+        {
             Code = "PROC_EDT_DIFF", Titre = "Éditions différées", Sujet = "lots d'éditions",
             // fix-ok: constate par le chef du plan sur 8bc0a99 (27/11/2026) -- les descripteurs du lot 10 omettaient des fonctions de RIG v2 :
             // le detail d'un lot ici, les volets Préventions et Mesures des courriers, l'ajout et la suppression d'un destinataire divers.
@@ -258,6 +298,38 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
                 Ligne("Lot GROSSES", "4 documents · ouvert le 06/03/2026 · imprimante « Imprimante du 1er étage » · groupe 2026-0106", "Lots ouverts", "AFaire"),
                 Ligne("Notification de jugement", "Lot NOTIFICATIONS · Alpha Services SARL · créé le 04/03/2026 · 1 exemplaire · dossier 2026F00101 · ne pas imprimer", "Documents des lots", "EnCours"),
                 Ligne("Convocation à l'audience", "Lot CONVOCATIONS · Bêta Industrie SAS · créé le 05/03/2026 · 2 exemplaires · dossier 2026F00102", "Documents des lots", "AFaire"),
+            ],
+        },
+
+        new DescripteurEcran
+        {
+            Code = "PROC_TRANSDOC", Titre = "Documents à transmettre", Sujet = "documents dématérialisés",
+            // Forme Référentiel, pas File (lot 11) : la V2 est une grille dont le numéro d'affaire se saisit dans la colonne, puis
+            // Actualiser l'enregistre (OPE_LISTE_FLUX_DOC.SauveNumAffaire, :586-622 ; proc_transdoc.md, Détail OPE). Rien d'autre ne
+            // s'écrit : ni ajout, ni suppression. Lecteur et geste : LecteurTransmissionDocuments.cs, EcrivainTransmissionDocuments.cs.
+            Forme = FormeEcran.Referentiel,
+            // Les colonnes de la grille V2 (_InitDGV : colDate, colDemande, colLibelle, colNumRole, colNumeroSIREN, colTypeDocument).
+            Colonnes = ["Document", Champ.Date("Reçu le"), "Type de document", "Numéro d'affaire", "SIREN", "Demande"],
+            Recherche = "Rechercher un document, un numéro d'affaire, un SIREN…",
+            Criteres = ["Tribunal digital", "Coffre-fort numérique", "Numéro d'affaire"],
+            Valider = "Enregistrer les modifications",
+            Rang = 2,
+            Etats = EtatsEcran.Trois("À transmettre", "Numéro saisi", "Enregistré"),
+            Groupes = ["Tribunal digital", "Coffre-fort numérique"],
+            Sections =
+            [
+                Marche("Document", "Le document reçu et sa demande ; seul le numéro d'affaire se saisit (la colonne éditable de RIG v2).", true,
+                    "Document", Champ.Date("Reçu le"), "Type de document", "Numéro d'affaire", "SIREN", "Demande"),
+                Marche("Visualisation", "Voir le document, ou lancer la visualisation judiciaire de son instance ou de sa procédure : RIG v2 n'écrit rien.", false),
+            ],
+            Lignes =
+            [
+                Ligne("Document DOC-2026-0101", "Dépôt du 02/03/2026 · KBIS · rôle 2026F00901 · SIREN 900 100 001", "Tribunal digital", "AFaire"),
+                Ligne("Document DOC-2026-0102", "Dépôt du 03/03/2026 · acte · rôle 2026F00902", "Tribunal digital", "EnCours"),
+                Ligne("Document DOC-2026-0104", "Dépôt du 04/03/2026 · KBIS · numéro à saisir", "Tribunal digital", "AFaire"),
+                Ligne("Document DOC-2026-0105", "Dépôt du 05/03/2026 · pièce · à transmettre", "Coffre-fort numérique", "AFaire"),
+                Ligne("Document DOC-2026-0106", "Dépôt du 06/03/2026 · pièce · numéro saisi", "Coffre-fort numérique", "EnCours"),
+                Ligne("Document DOC-2026-0107", "Dépôt du 09/03/2026 · pièce · à transmettre", "Coffre-fort numérique", "AFaire"),
             ],
         },
 
