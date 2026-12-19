@@ -473,8 +473,10 @@ clé) ; adresses et échanges : `Contrats/Jarvitel/BoiteJarvitel.cs` (`RoutesBoi
 `RIGV3_JARVITEL_CLE`. **Jamais** dans l'application, un message, un journal ni un commit. La tirer une fois, au hasard :
 
 ```
-[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))   # 44 signes
+$o = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($o); [Convert]::ToBase64String($o)   # 44 signes
 ```
+
+(Windows PowerShell 5.1 comme PowerShell 7 ; `RandomNumberGenerator]::GetBytes(32)` n'existe que sous PowerShell 7.)
 
 - Absente, blanche ou de moins de 32 signes : les routes du relais sont **fermées (503)**, jamais ouvertes faute de clé.
 - Absente de la requête, ou une autre : **401**, avant toute autre règle (le corps n'est pas lu). Les deux clés sont comparées
@@ -491,6 +493,138 @@ heure universelle). Messages et réponses survivent au redémarrage du serveur c
 base relit l'échange et rend le message en attente au relais (banc, section 8).
 
 Limite connue : rien ne purge encore les vieux échanges ni leurs captures (2 Mo au plus chacune).
+
+## Le relais, à côté d'Autowin
+
+Plan-9741df71, lot 2 (19/12/2026). `Outils/Jarvitel/relais.mjs` (Node 20.3 ou plus, sans dépendance) tourne sur la machine
+d'Autowin, sous le compte Windows qui fait tourner Autowin. Il se connecte au serveur RIG V3 ; personne ne l'appelle.
+Lancement : `Outils/Jarvitel/lancer-relais.ps1`. Banc : `node --test Outils/Jarvitel/relais.test.mjs` (faux serveur RIG,
+faux client d'Autowin).
+
+| Variable | Rôle |
+|---|---|
+| `RIGV3_SERVEUR` | l'adresse du serveur RIG V3 (`http://…` ou `https://…`) |
+| `RIGV3_JARVITEL_CLE` | la clé de relais, la même que `Jarvitel:CleRelais` du serveur (32 signes au moins) |
+| `AUTOWIN_DEPOT` | le dossier d'Autowin, pour `scripts/autowin-client.mjs` (défaut `D:\AutoWinOS`) |
+
+**La boucle** : un signe de vie toutes les 15 s (même pendant un tour), la prise des messages (attente longue de 25 s), et
+pour chaque message, les **mêmes appels** que `Pont/ChatJarvitel.cs` faisait sur le poste de l'agent :
+
+| Cas | Appel à `scripts/autowin-client.mjs` |
+|---|---|
+| premier message d'un échange (Envoyer) | `--nouveau --titre "Jarvitel · <écran> · <début de la phrase>" --message <texte> [--image <capture>] --attendre --delai 170` |
+| message suivant (Envoyer) | `--fil conv-N --message <texte> --attendre --delai 170` |
+| tour encore en cours, code 6 (Attendre) | `--fil conv-N --attendre --delai 170` |
+
+- Le fil créé (« Fil conv-N créé. » dans le journal du client) est **posé sur le serveur aussitôt**, pendant le tour.
+- La capture du message (PNG) s'écrit dans `%TEMP%\rigv3-jarvitel-relais\`, part avec le premier message de l'échange
+  (comme avant), et s'efface quand la réponse est postée.
+- Codes du client, lus comme `ChatJarvitel.Lire` :
+
+| Code | Ce que fait le relais |
+|---|---|
+| 0, 10 | poste **toute** la sortie d'Autowin (bloc `[RIG]` et lignes `JARVITEL_*` : l'application en tire ce que l'agent lit). Plus de 200 000 signes : la fin |
+| 6 | Attendre, jusqu'à la fin du tour |
+| 3, 4 | Autowin n'est pas lancé : le message est **gardé** et réessayé (5 s, puis le double, 60 s au plus) ; entre-temps le relais ne prend plus rien et ne se dit plus joignable (la barre le dit, les messages attendent au serveur) |
+| 5 | le fil a déjà un tour en cours, rien n'est parti : réessayé de même |
+| 1, 2, 7, 8, 9 | échec définitif, posté comme réponse : `[RIG]` + la phrase que la barre montrait (« Jarvitel n'a pas pu répondre. Réessayez. »…) + `[/RIG]` + `JARVITEL_ECHEC: <code>` |
+
+**Rien ne se perd, rien ne se double.**
+- Serveur ou réseau coupé : chaque appel se reprend seul, attente croissante (1 s, 2 s, 4 s… 60 s au plus). Un message en
+  main le reste pendant la coupure : son tour Autowin n'est pas rejoué, sa réponse part au retour du serveur.
+- Un message que le serveur rend de nouveau (15 min après sa prise) alors qu'il est en main ici est ignoré ; le serveur
+  refuse une seconde réponse (409), que le relais compte comme faite.
+- Une prise partie du serveur avant la réponse mais lue ici après (course vue en lançant six bancs à la fois : le message
+  repartait dans Autowin) : le relais garde les 1 000 derniers messages répondus et l'ignore (« déjà répondu ici »).
+- Ctrl+C n'atteint pas les clients d'Autowin que le relais a lancés (hors de sa console) : un client tué avant que le relais
+  sache qu'il s'arrête aurait fait partir un faux échec à l'agent. C'est le relais qui les arrête.
+- **Le carnet du relais** (`%LOCALAPPDATA%\RigV3\jarvitel-relais\carnet-<serveur>.json`) note, pour chaque message en main,
+  son fil et s'il est parti dans Autowin ; il se vide à chaque réponse postée. Relancé, le relais reprend aussitôt
+  l'attente des messages déjà partis (Attendre, sans les renvoyer) et poste leur réponse. Un message qui n'était pas
+  parti revient du serveur 15 min après sa prise.
+- Limite : un relais tué net (pas Ctrl+C) au moment même d'un envoi peut laisser le message parti sans le savoir ; repris,
+  il repart : deux fois le même message dans le fil Autowin, jamais deux réponses à l'agent.
+
+**Plusieurs échanges à la fois** : chaque message a sa propre attente (un long tour ne retient pas les autres), un seul à
+la fois par échange, 8 en cours au plus (au-delà, le relais ne prend plus : les messages attendent au serveur).
+
+**Arrêt** : Ctrl+C (un second Ctrl+C sort tout de suite). Les tours en cours continuent dans Autowin ; le carnet les
+reprend au prochain lancement. Codes de sortie : 0 arrêté, 2 réglage manquant ou faux (le message dit lequel), 4 clé
+refusée par le serveur (401 : « Clé refusée par le serveur RIG (HTTP 401) : RIGV3_JARVITEL_CLE n'est pas la clé
+Jarvitel:CleRelais de ce serveur. Relais arrêté… »). Routes fermées (503, serveur sans clé) : réessayé, et dit.
+
+**Journal** : une ligne par événement, sur la sortie standard (fichier `relais-*.log` sous la tâche). Jamais la clé ni le
+texte d'un message ou d'une réponse. Essai réel du 19/12/2026 (serveur de la copie avec une clé tirée au hasard, relais
+lancé par `lancer-relais.ps1 -EnFond`, Autowin de ce poste ; un « bonjour » déposé par la route de l'agent, relu par elle
+avec son bloc `[RIG]` et son fil ; fil Autowin « Jarvitel · Accueil · bonjour » ; la clé et le mot « bonjour » : 0 fois
+au journal, carnet vide après la réponse) :
+
+```
+09:49:51 Relais Jarvitel démarré : serveur http://127.0.0.1:5157, Autowin D:\AutoWinOS.
+09:50:06 Message n° 5 (échange 3, premier message) : vers Autowin.
+09:50:06 Échange 3 : fil conv-2866 posé sur le serveur.
+09:50:34 Message n° 5 : réponse postée (conv-2866, code 0, 27.8 s).
+```
+
+**Le banc** (`node --test Outils/Jarvitel/relais.test.mjs`, 8 cas) : message → réponse avec les appels exacts ; coupure du
+serveur pendant un tour ; prise lue après la réponse ; deux échanges en parallèle ; clé refusée (code 4) ; relais arrêté
+puis relancé ; codes du client ; titre du fil. Les tours longs du faux Autowin ne finissent que quand le banc les libère
+(`[bloque]`) : aucune course contre l'horloge, vert aussi à six bancs lancés en même temps.
+
+**Lancer** (`Outils/Jarvitel/lancer-relais.ps1`, réglages lus dans les variables de l'utilisateur Windows) :
+
+```
+.\Outils\Jarvitel\lancer-relais.ps1                # dans cette fenêtre, Ctrl+C l'arrête
+.\Outils\Jarvitel\lancer-relais.ps1 -Installer     # à chaque ouverture de session (tâche « RigV3 Relais Jarvitel »), et tout de suite
+.\Outils\Jarvitel\lancer-relais.ps1 -Arreter       # arrête le relais de ce dossier
+.\Outils\Jarvitel\lancer-relais.ps1 -Desinstaller  # l'arrête et retire la tâche
+```
+
+Une tâche à l'ouverture de session, pas un service : Autowin est une application de bureau, son point d'entrée local est
+dans le dossier de l'utilisateur qui la lance. Un seul relais par Autowin (le script refuse d'en lancer un second).
+
+## Déplacer Autowin
+
+Rien ne change sur les RDS, dans l'application ni sur le serveur RIG : seuls Autowin et son relais changent de machine.
+Les messages déposés pendant le déplacement attendent au serveur (la barre dit « Jarvitel n'est pas joignable »).
+
+Sur l'**ancienne** machine :
+
+1. `.\Outils\Jarvitel\lancer-relais.ps1 -Desinstaller` (dans le dépôt RigV3Desktop) : le relais s'arrête, la tâche part.
+2. Fermer Autowin.
+
+Sur la **nouvelle** machine, sous le compte Windows qui fera tourner Autowin :
+
+3. Installer Node.js (20.3 ou plus) et Git.
+4. Installer Autowin dans `D:\AutoWinOS` (ou ailleurs : voir 7), comme le dit son `README.md` (« Démarrage rapide ») :
+   `git clone https://github.com/Raphi52/Autowin-OS.git D:\AutoWinOS`, puis dans ce dossier `npm install` et
+   `npm run bootstrap:deps` (détail : son `ONBOARDING.md`). Y recopier le dossier de données de l'ancienne
+   (`D:\AutoWinOS\.autowin-data`), Autowin fermé des deux côtés. Sans ce dossier, les échanges ouverts avant le
+   déplacement ne continuent pas (leur fil n'existe pas dans le nouvel Autowin) : l'agent ouvre une nouvelle conversation.
+5. Lancer Autowin et le connecter, comme d'habitude.
+6. Cloner RigV3Desktop (Jarvitel y lit le code de RIG, le relais y est) :
+   `git clone https://github.com/Raphi52/MaquetteV3.git D:\RigV3Desktop` (sans accès à GitHub, le dépôt partagé d'Amitel :
+   `git clone "//ged2/rig/Projets IA/depots-git/RigV3Desktop.git" D:\RigV3Desktop`).
+7. Poser les réglages, une fois, dans un PowerShell de ce compte. La clé est celle de `Jarvitel:CleRelais` du serveur,
+   reprise de l'ancienne machine (`[Environment]::GetEnvironmentVariable('RIGV3_JARVITEL_CLE', 'User')`) ; elle ne passe ni
+   par un courriel, ni par un message, ni par un commit :
+
+   ```
+   [Environment]::SetEnvironmentVariable('RIGV3_SERVEUR', '<adresse du serveur RIG V3>', 'User')
+   [Environment]::SetEnvironmentVariable('RIGV3_JARVITEL_CLE', '<clé>', 'User')
+   [Environment]::SetEnvironmentVariable('AUTOWIN_DEPOT', '<dossier d''Autowin>', 'User')   # seulement s'il n'est pas D:\AutoWinOS
+   ```
+
+8. Essayer dans une fenêtre : `D:\RigV3Desktop\Outils\Jarvitel\lancer-relais.ps1`. Attendu : « Relais Jarvitel démarré »,
+   sans « Clé refusée » ni « injoignable ». Ctrl+C.
+9. `D:\RigV3Desktop\Outils\Jarvitel\lancer-relais.ps1 -Installer`.
+10. Vérifier depuis un poste d'Amitel, avec sa session Windows :
+    `Invoke-RestMethod "<adresse du serveur>/socle/<greffe>/boite-jarvitel/joignable" -UseDefaultCredentials` → `joignable : True`.
+    Puis un message dans la barre Jarvitel.
+
+Un message que l'ancien relais avait en main revient du serveur 15 min après sa prise et part au nouvel Autowin : aucun
+n'est perdu. Changer la clé : `Jarvitel:CleRelais` sur le serveur et `RIGV3_JARVITEL_CLE` sur la machine d'Autowin, puis
+relancer le relais (l'ancien, refusé, s'arrête de lui-même avec « Clé refusée »).
 
 ## Essayer à la main
 
