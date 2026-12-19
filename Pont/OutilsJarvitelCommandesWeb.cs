@@ -15,8 +15,10 @@ namespace RigV3Desktop.Pont;
 //   commandes-web-traiter            ecriture : Preparer = RoutesTraitementCommandesWeb.Preparer, LA MEME preparation que l'automate
 //                                    (Serveur/Socle/EcransMain/AutomateCommandesWeb.cs, PreparerAsync), rien n'est ecrit ; Executer = le geste
 //                                    Valider de l'ecran (RoutesTraitementCommandesWeb.Valider), une commande apres l'autre
-//   commandes-web-mettre-en-attente  ecriture : le geste « Mettre en attente » de l'ecran
-//   commandes-web-rejeter            ecriture : le geste « Rejeter » de l'ecran (le serveur previent Infogreffe par le meme courriel)
+//   commandes-web-mettre-en-attente  ecriture : le geste « Mettre en attente » de l'ecran ; Preparer = ses controles locaux puis LE MEME
+//                                    geste en « Vérifier » (le serveur controle et annule, lot 8), Executer = le geste sans « Vérifier »
+//   commandes-web-rejeter            ecriture : le geste « Rejeter » de l'ecran (le serveur previent Infogreffe par le meme courriel,
+//                                    apres un rejet ecrit seulement) ; Preparer et Executer comme la mise en attente
 // Les noms ont des tirets et non des points : le catalogue n'accepte que [a-z0-9-] (Pont/OutilJarvitel.cs, NomValide).
 // L'automate n'est ni lance ni lu : son reglage allume ou eteint ne change rien a ces outils, et rien n'est ecrit a son nom.
 // ============================================================
@@ -127,6 +129,9 @@ public static class OutilsJarvitelCommandesWeb
 
     /// <summary>La longueur de CMDWB_MOTIF (TransitionsCommandeWeb.LongueurMaxMotif) : le serveur refuse au-dela.</summary>
     private const int MotifMax = TraitementCommandes.LongueurMaxMotif;
+
+    /// <summary>La derniere ligne de la carte d'une mise en attente ou d'un rejet : le serveur a joue le geste en « Vérifier ».</summary>
+    public const string VerifiePar = "Contrôles de RIG v2 vérifiés par le serveur : rien n'est écrit avant votre accord.";
 
     /// <summary>RejetCommandesWeb.MotifRejetRequis du serveur, au mot pres (Serveur/Socle/EcransMain/RejetCommandesWeb.cs:63).</summary>
     public const string MotifRejetRequis = "Indiquez le motif du rejet : il est communiqué au demandeur.";
@@ -311,17 +316,19 @@ public static class OutilsJarvitelCommandesWeb
 
     // ------------------------------------------------------------------------------------------------------------- attente et rejet
 
-    private sealed record GestePrepare(ClientServeur Serveur, string Greffe, string Route, string Nom, int Commande, string Reference, string Motif);
+    /// <summary>Un geste de l'ecran prepare : ou il part, ce qu'il porte (tel que le serveur l'a verifie), et la commande qu'il vise.</summary>
+    private sealed record GestePrepare(ClientServeur Serveur, string Greffe, string Route, GesteEcran Geste, int Commande, string Reference);
 
     internal static async Task<PlanEcriture> PreparerMiseEnAttenteAsync(ClientServeur serveur, string greffe, ParametresMettreEnAttente p)
     {
         var (c, _) = await CommandeAsync(serveur, greffe, p.Commande);
         var motif = (p.Motif ?? "").Trim();
         Verifier(c, motif, attente: true);
-        return new PlanEcriture($"Mettre en attente {Nom(c)}",
+        return await VerifierParLeServeurAsync(c, new GestePrepare(serveur, greffe, RoutesTraitementCommandesWeb.MettreEnAttente,
+                                                   Geste("Mettre en attente", c.Id, motif), c.Id, c.Reference),
+            $"Mettre en attente {Nom(c)}",
             [$"Mettre en attente {Nom(c)} ({EscalierCommande.LibelleFamille(c.Famille)}, reçue le {Jour(c.DateCommande)}).",
-             motif.Length > 0 ? $"Motif : « {motif} »." : "Sans motif."],
-            new GestePrepare(serveur, greffe, RoutesTraitementCommandesWeb.MettreEnAttente, "Mettre en attente", c.Id, c.Reference, motif));
+             motif.Length > 0 ? $"Motif : « {motif} »." : "Sans motif."]);
     }
 
     internal static async Task<PlanEcriture> PreparerRejetAsync(ClientServeur serveur, string greffe, ParametresRejeter p)
@@ -329,24 +336,42 @@ public static class OutilsJarvitelCommandesWeb
         var (c, _) = await CommandeAsync(serveur, greffe, p.Commande);
         var motif = (p.Motif ?? "").Trim();
         Verifier(c, motif, attente: false);
-        return new PlanEcriture($"Rejeter {Nom(c)}",
+        return await VerifierParLeServeurAsync(c, new GestePrepare(serveur, greffe, RoutesTraitementCommandesWeb.Rejeter,
+                                                   Geste("Rejeter", c.Id, motif), c.Id, c.Reference),
+            $"Rejeter {Nom(c)}",
             [$"Rejeter {Nom(c)} ({EscalierCommande.LibelleFamille(c.Famille)}, reçue le {Jour(c.DateCommande)}).",
              $"Motif : « {motif} ».",
-             "Le demandeur en est prévenu : Infogreffe reçoit le motif par courriel, comme depuis l'écran."],
-            new GestePrepare(serveur, greffe, RoutesTraitementCommandesWeb.Rejeter, "Rejeter", c.Id, c.Reference, motif));
+             "Le demandeur en est prévenu : Infogreffe reçoit le motif par courriel, comme depuis l'écran."]);
+    }
+
+    /// <summary>Le geste « Decider » de l'ecran sur une commande, avec son motif (ce que Pont/EcranCommandesWebBase.cs envoie).</summary>
+    private static GesteEcran Geste(string nom, int commande, string motif)
+        => new(TypeGeste.Decider, [commande.ToString(CultureInfo.InvariantCulture)],
+               new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampMotif] = motif }) { Nom = nom };
+
+    /// <summary>
+    /// Le second controle de Preparer (decision du lot 6, comme Pont/OutilsJarvitelEcransMain.cs) : le geste part avec « Vérifier »
+    /// (GesteEcran.Verifier). Le serveur joue les controles de RIG v2 sur la base du moment (EcrivainsEcrans.JouerAsync) et annule avant
+    /// d'ecrire : rien en base, rien au journal, aucun courriel (celui du rejet ne part qu'apres un geste fait, GesteFaitMain.Publier).
+    /// Refuse -- la commande traitee entre-temps sur un autre poste, l'agent inconnu du greffe -- : l'erreur de l'outil porte son motif,
+    /// aucune carte. Passe : la carte, et le geste verifie pour l'execution.
+    /// </summary>
+    private static async Task<PlanEcriture> VerifierParLeServeurAsync(CommandeWebLue c, GestePrepare g, string resume, string[] lignes)
+    {
+        var r = await EcranGenere.EnvoyerGesteAsync(g.Serveur, g.Greffe, RoutesEcransMain.Pour(g.Route, g.Greffe), g.Geste with { Verifier = true });
+        if (!r.ControlesPasses) throw new InvalidOperationException($"{Nom(c)} : {r.Message}");
+        return new PlanEcriture(resume, [.. lignes, VerifiePar], g);
     }
 
     private static Task<object> ExecuterMiseEnAttenteAsync(PlanEcriture plan) => JouerAsync((GestePrepare)plan.Donnees!);
 
     private static Task<object> ExecuterRejetAsync(PlanEcriture plan) => JouerAsync((GestePrepare)plan.Donnees!);
 
-    /// <summary>Le geste de l'ecran, au nom de l'agent (EcranGenere.EnvoyerGesteAsync, comme Pont/EcranCommandesWebBase.cs) ; un refus du
-    /// serveur leve avec son message : rien n'est ecrit, Autowin le lit.</summary>
+    /// <summary>Executer, apres le « Confirmer » de l'agent : le geste verifie, tel quel, sans « Vérifier » (EcranGenere.EnvoyerGesteAsync,
+    /// comme Pont/EcranCommandesWebBase.cs) ; un refus du serveur leve avec son message : rien n'est ecrit, Autowin le lit.</summary>
     private static async Task<object> JouerAsync(GestePrepare g)
     {
-        var r = await EcranGenere.EnvoyerGesteAsync(g.Serveur, g.Greffe, RoutesEcransMain.Pour(g.Route, g.Greffe),
-            new GesteEcran(TypeGeste.Decider, [g.Commande.ToString(CultureInfo.InvariantCulture)],
-                           new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampMotif] = g.Motif }) { Nom = g.Nom });
+        var r = await EcranGenere.EnvoyerGesteAsync(g.Serveur, g.Greffe, RoutesEcransMain.Pour(g.Route, g.Greffe), g.Geste);
         if (!r.Fait) throw new InvalidOperationException(r.Message);
         return new { commande = g.Commande, reference = g.Reference, message = r.Message, avertissement = r.Avertissement };
     }

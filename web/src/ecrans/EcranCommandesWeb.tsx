@@ -62,7 +62,7 @@ import { BarreListe, Filtrer, type Jeton, type Offert } from '../composants/Barr
 import { BarreChoixMultiples, copierTexte } from '../composants/ListeModerne'
 import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
-import { appeler } from '../pont'
+import { appeler, ecouter } from '../pont'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
@@ -1016,6 +1016,9 @@ function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; ge
  *  toute l'animation (rig-accueil.css), et garde ce temps-la le panneau ferme. */
 export const DureeBascule = 450
 
+/** L'evenement de la page apres une ecriture de Jarvitel (Pont/PorteJarvitel.cs, EvenementEcriture) ; sa valeur : le nom de l'outil. */
+export const EvenementEcritureJarvitel = 'jarvitel-ecriture'
+
 /** Tous les combien l'ecran relit la passe de l'automate qu'il suit, en ms (« SuivreAutomate ») : la passe tourne sur le serveur, la
  *  route qui la lance a repondu aussitot. */
 export const SuiviAutomate = 2000
@@ -1084,6 +1087,11 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     const minuterie = window.setInterval(() => geste('SuivreAutomate'), SuiviAutomate)
     return () => window.clearInterval(minuterie)
   }, [automateEnCours, geste])
+
+  // Une ecriture de Jarvitel, confirmee par l'agent et faite (lot 8 du plan « Jarvitel agit dans RIG ») : la fenetre le dit a sa page
+  // (« jarvitel-ecriture », MainWindow.xaml.cs), et l'ecran se relit par sa session, onglet, filtres et commande ouverte gardes
+  // (« Relire », EcranCommandesWebBase.cs). Sans cela, l'agent voyait encore « à traiter » des commandes deja validees.
+  useEffect(() => ecouter(EvenementEcritureJarvitel, () => geste('Relire')), [geste])
 
   // Le texte de la barre : la frappe est tenue ici, la session la rejoint (comme Saisie, session.tsx, reecrite quand la session change).
   const [rapide, poserRapide] = useState('')

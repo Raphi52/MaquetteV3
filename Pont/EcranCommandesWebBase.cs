@@ -89,6 +89,18 @@ public static partial class EcranCommandesWeb
             s.AutomateBascule(allume, refus);
             return s.Vue(session);
         }
+        // « Relire » : une ecriture faite HORS de l'ecran -- par Jarvitel, confirmee par l'agent (lot 8 du plan « Jarvitel agit dans RIG »,
+        // web/src/ecrans/EcranCommandesWeb.tsx) -- : la base est relue pour l'onglet, les criteres et la commande ouverte de l'ecran, qui
+        // restent les siens. Sans base, rien a relire.
+        if (geste == "Relire")
+        {
+            if (branche && s.LueEnBase)
+            {
+                var relue = await LireAsync(serveur, greffe, s.Recherche());
+                s.Recharger(relue.Valeur, relue.Message, fermerSiExclue: false);
+            }
+            return s.Vue(session);
+        }
         if (branche && geste == "SuivreAutomate")
         {
             if (!s.SuitAutomate) return s.Vue(session);
@@ -466,6 +478,10 @@ public sealed partial class SessionCommandesWeb
 
     /// <summary>En base, les criteres ont change depuis la derniere lecture : le pont relit (EcranCommandesWeb.AgirAsync).</summary>
     internal bool ARelire => EnBase && CriteresLus is not null && CriteresLus != Appliques;
+
+    /// <summary>Les commandes de la session viennent de la base (une ecriture faite ailleurs se relit, geste « Relire ») ; faux en
+    /// demonstration.</summary>
+    internal bool LueEnBase => EnBase;
 
     /// <summary>Les comptes du serveur en comptes de l'ecran ; null sans base.</summary>
     private List<Compte>? ComptesEnBase() => EnBase && ComptesLus is { } lus

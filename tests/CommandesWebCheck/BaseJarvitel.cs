@@ -29,13 +29,16 @@ using RigV3Desktop.Pont;
 //     (eteint : son reglage est absent) ;
 //   - un RATTACHEMENT CHOISI (decision du chef, 18/12) valide une commande sans debiteur sur le dossier que l'agent a choisi ;
 //   - « commandes-web-mettre-en-attente » et « commandes-web-rejeter » jouent les gestes de l'ecran ; un rejet sans motif est refuse, rien
-//     n'est ecrit.
+//     n'est ecrit. Leur preparation joue le geste en « Vérifier » sur le serveur (lot 8) : une commande traitee entre-temps sur un AUTRE
+//     POSTE (AutrePoste, juste avant le geste) passe les controles locaux, le serveur seul la refuse, et aucune carte n'est montree.
 // Les cas de l'automate restent ceux de BaseAutomate.cs (section 8), joues dans le meme banc apres l'extraction de sa preparation.
 //   - TRACE (lot 7, 19/12/2026) : chaque appel a la porte dit son fil (en-tete X-RigV3-Jarvitel, comme rig.mjs) ; chaque ligne du journal
 //     des gestes ecrite par la porte porte l'agent ET ce fil, lue « Agent BANC (par Jarvitel) » ; le MEME Valider fait a la main (le client
 //     du pont, sans porte) n'a aucune mention, ni avec un en-tete illisible ; chaque ecriture confirmee se relit dans la conversation du fil
 //     (Pont/HistoriqueJarvitel.cs, dans un dossier de reglages du banc), un refus n'y entre pas.
-// L'ENTREE QUI REND CHAQUE PARTIE ROUGE : une preparation qui retiendrait le premier des deux GAMMA validerait 3195403 ; un Executer appele
+// L'ENTREE QUI REND CHAQUE PARTIE ROUGE : une preparation d'attente ou de rejet sans le geste « Vérifier » montrerait la carte d'une
+// commande deja traitee ailleurs (sans « Verifier = true », elle ecrirait des la preparation) ;
+// une preparation qui retiendrait le premier des deux GAMMA validerait 3195403 ; un Executer appele
 // sans le Confirmer ecrirait au refus ; une validation au nom de l'automate porterait « Automate des commandes web » en demande ; un
 // Executer joue hors de ClientServeur.AuNomDeJarvitel laisserait la colonne Jarvitel vide.
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 195 000 et plus.
@@ -254,6 +257,13 @@ internal static class BancJarvitel
         ClientServeur client;
         try { client = new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
         finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
+        // Le meme agent, sur un serveur ou un AUTRE POSTE agit juste avant qu'un geste n'arrive a sa route (section G, lot 8).
+        ClientServeur AvecAutrePoste(string route, Func<Task> avant)
+        {
+            Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Agent);
+            try { return new ClientServeur(new Uri("http://localhost/"), new AutrePoste(app.GetTestServer().CreateHandler(), route, avant)); }
+            finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
+        }
         var ouverture = await SessionAgent.PreparerAsync(() => client, ["/g" + Greffe], Greffe);
         Exiger(ouverture.Identite is { Admis: true } && SessionAgent.CodeGreffe == Greffe && SessionAgent.NomAgent is { Length: > 0 },
             $"l'agent est ouvert sur le greffe {Greffe}, comme au lancement de l'application ({SessionAgent.NomAgent}, {SessionAgent.CodeGreffe})");
@@ -269,7 +279,7 @@ internal static class BancJarvitel
         });
         try
         {
-            await JouerSurLaPorteAsync(porte, Exiger, Valeur, Lignes);
+            await JouerSurLaPorteAsync(porte, Exiger, Valeur, Lignes, client, AvecAutrePoste);
             await AlaMainAsync(client, greffe.Connexion, Exiger, Valeur, Lignes, Commande);
         }
         finally
@@ -279,6 +289,19 @@ internal static class BancJarvitel
             await SessionAgent.PreparerAsync(() => null, [], null);
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
             try { Directory.Delete(dossierPorte, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>Un AUTRE POSTE : juste avant la premiere requete a <paramref name="route"/>, il joue <paramref name="avant"/> (une fois), puis
+    /// la requete part au vrai serveur. Ce qu'il change en base, seul le serveur peut le voir.</summary>
+    private sealed class AutrePoste(HttpMessageHandler serveur, string route, Func<Task> avant) : DelegatingHandler(serveur)
+    {
+        private Func<Task>? Avant = avant;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            if (requete.RequestUri?.AbsolutePath == "/" + route.TrimStart('/') && Interlocked.Exchange(ref Avant, null) is { } agir) await agir();
+            return await base.SendAsync(requete, ct);
         }
     }
 
@@ -294,7 +317,8 @@ internal static class BancJarvitel
             """);
 
     private static async Task JouerSurLaPorteAsync(PorteJarvitel porte, Action<bool, string> Exiger, Func<string, Task<string>> Valeur,
-                                                   Func<string, Task<List<string>>> Lignes)
+                                                   Func<string, Task<List<string>>> Lignes, ClientServeur client,
+                                                   Func<string, Func<Task>, ClientServeur> avecAutrePoste)
     {
         using var fichier = JsonDocument.Parse(await File.ReadAllTextAsync(porte.Fichier));
         var jeton = fichier.RootElement.GetProperty("jeton").GetString()!;
@@ -415,6 +439,12 @@ internal static class BancJarvitel
         Exiger(Ecritures().Length == 0, $"refus de l'agent : rien n'entre dans la conversation comme écriture ({Ecritures().Length})");
 
         // --- E. TRAITER, CONFIRME : les 2 validees au nom de l'agent, l'ambigue reste a traiter ; rien au nom de l'automate.
+        // L'ECRAN Commandes web est OUVERT pendant ce temps (lot 8) : la pilule sur « jarvitel », ALPHA (3195401) ouverte. Apres l'ecriture
+        // confirmee, la page recoit « jarvitel-ecriture » et l'ecran se relit par sa session (« Relire », EcranCommandesWebBase.cs).
+        var ecran = (await EcranCommandesWeb.OuvrirAsync(client, Greffe)).Session;
+        JsonElement Json(object? valeur) => JsonSerializer.SerializeToElement(valeur);
+        await EcranCommandesWeb.AgirAsync(client, Greffe, ecran, "FiltrerRapide", Json("jarvitel"));
+        var ecranAvant = await EcranCommandesWeb.AgirAsync(client, Greffe, ecran, "Choisir", Json(3195401));
         var confirmee = await Agir("commandes-web-traiter", """{"seulementRecuesAujourdhui":true}""");
         var idConfirme = Texte(confirmee.Corps, "id");
         var avantConfirmer = DateTimeOffset.Now;
@@ -428,6 +458,20 @@ internal static class BancJarvitel
             $"execute : 2 validees, 0 refusee ({Texte(finConfirme, "statut")}, « {Texte(bilan, "resume")}{Texte(finConfirme, "erreur")} »)");
         Exiger(await Etats() == $"3195401=V/{IdV2Agent},3195402=V/{IdV2Agent},3195403=A/-,3195404=A/-,3195405=A/-,3195406=T/-,3195408=A/-",
             $"etats : 3195401 et 3195402 validees par l'agent (son identifiant RIG v2), l'ambigue, la guichet et l'attente intactes ({await Etats()})");
+        // L'ecran ouvert, relu : 2 de moins « à traiter », 2 de plus « Validée » ; son onglet, sa pilule et ALPHA ouverte (validee) gardes.
+        // Sans « Relire », il montrait encore 3195401 et 3195402 a traiter.
+        var ecranRelu = await EcranCommandesWeb.AgirAsync(client, Greffe, ecran, "Relire", Json(null));
+        EcranCommandesWeb.Fermer(ecran);
+        static int Nombre(VueCommandesWeb v, string tuile) => v.Tuiles.Single(t => t.Etat == tuile).Nombre;
+        static string Vu(VueCommandesWeb v)
+            => $"{v.Tableau}, « {v.Rapide} », ouverte {v.Panneau?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}, "
+               + $"{string.Join("/", v.Tuiles.Select(t => t.Nombre))}, lignes [{string.Join(",", v.Lignes.Select(l => l.Id))}]";
+        Exiger(ecranAvant.Lignes.Any(l => l.Id == 3195402) && ecranAvant.Panneau?.Id == 3195401
+               && Nombre(ecranRelu, "ATraiter") == Nombre(ecranAvant, "ATraiter") - 2 && Nombre(ecranRelu, "Validee") == Nombre(ecranAvant, "Validee") + 2
+               && ecranRelu.Tableau == ecranAvant.Tableau && ecranRelu.Rapide == "jarvitel" && ecranRelu.Panneau?.Id == 3195401
+               && !ecranRelu.Lignes.Any(l => l.Id == 3195402),
+            $"l'ecran Commandes web ouvert se relit apres l'ecriture de Jarvitel, onglet, pilule et commande ouverte gardes "
+            + $"(avant : {Vu(ecranAvant)} ; relu : {Vu(ecranRelu)})");
         var auteurs = await Lignes("""
             SELECT CONCAT(w.CMDWB_ID_CMDWB, '|', d.DMND_NOM_UTILISATEUR, '|', ISNULL(CAST(d.DMND_ID_UTLST AS varchar(10)), '-'), '|', d.DMND_ID_DSRCS)
             FROM v2.COMMANDE_WEB AS w JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = w.CMDWB_ID_DMND WHERE w.CMDWB_ETAT = 'V' ORDER BY w.CMDWB_ID_CMDWB
@@ -470,8 +514,40 @@ internal static class BancJarvitel
 
         // --- G. METTRE EN ATTENTE puis REJETER 3195408 ; un rejet sans motif est refuse avant toute carte.
         var etatsAvant = await Etats();
+        // G0. SEUL LE SERVEUR REFUSE (objection du juge final, lot 8) : Preparer joue le geste en « Vérifier » sur le serveur, apres ses
+        //     controles locaux. Ici un AUTRE POSTE traite la commande entre la lecture de Jarvitel (encore « à traiter ») et ce geste :
+        //     les controles locaux passent, le serveur refuse avec son motif, et AUCUNE carte n'est montree. Sans le geste « Vérifier »,
+        //     la carte proposerait une ecriture deja impossible.
+        async Task<(int Code, JsonElement Corps, string[] Attente)> SeulLeServeurRefuse(string route, string outil, string corps, string etatAutrePoste,
+                                                                                         string etatRendu)
+        {
+            OutilsJarvitelCommandesWeb.Serveur = () => avecAutrePoste(RoutesEcransMain.Pour(route, Greffe), async () =>
+                await Valeur($"UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = '{etatAutrePoste}' WHERE CMDWB_ID_CMDWB = 3195408"));
+            try
+            {
+                var (code, reponse) = await Agir(outil, corps);
+                string[] enAttente = [.. PorteJarvitel.EnAttente().Select(d => d.Outil)];
+                if (code == 202) PorteJarvitel.Decider(Texte(reponse, "id"), false);
+                return (code, reponse, enAttente);
+            }
+            finally
+            {
+                OutilsJarvitelCommandesWeb.Serveur = () => client;
+                await Valeur($"UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = '{etatRendu}' WHERE CMDWB_ID_CMDWB = 3195408");
+            }
+        }
+        var ecritAvantCourse = await Ecrit();
+        var courseAttente = await SeulLeServeurRefuse(RoutesTraitementCommandesWeb.MettreEnAttente, "commandes-web-mettre-en-attente",
+                                                      """{"commande":3195408,"motif":"Pièce manquante"}""", "T", "A");
+        Exiger(courseAttente.Code == 500 && Texte(courseAttente.Corps, "erreur").EndsWith(EcritureCommandesWeb.DejaEnAttente, StringComparison.Ordinal)
+               && courseAttente.Attente.Length == 0 && await Ecrit() == ecritAvantCourse,
+            $"mise en attente deja faite sur un autre poste : le serveur la refuse a la preparation (« Vérifier »), aucune carte, rien d'ecrit "
+            + $"({courseAttente.Code} « {Texte(courseAttente.Corps, "erreur")} », cartes [{string.Join(", ", courseAttente.Attente)}])");
         var attente = await Agir("commandes-web-mettre-en-attente", """{"commande":3195408,"motif":"Pièce manquante"}""");
-        Exiger(attente.Code == 202 && Liste(attente.Corps, "lignes") is [_, "Motif : « Pièce manquante »."], $"mettre en attente : la carte ({attente.Corps})");
+        var apresCarte = await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '-')) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3195408");
+        Exiger(attente.Code == 202 && Liste(attente.Corps, "lignes") is [_, "Motif : « Pièce manquante ».", OutilsJarvitelCommandesWeb.VerifiePar]
+               && apresCarte == "A|-" && await Ecrit() == ecritAvantCourse,
+            $"mettre en attente : la carte, verifiee par le serveur, et rien d'ecrit avant l'accord ({apresCarte} ; {attente.Corps})");
         PorteJarvitel.Decider(Texte(attente.Corps, "id"), true);
         var finAttente = await Fin(Texte(attente.Corps, "id"));
         Exiger(Texte(finAttente, "statut") == "execute"
@@ -484,7 +560,18 @@ internal static class BancJarvitel
                && sansMotif.Code == 400 && motifVide.Code == 500 && Texte(motifVide.Corps, "erreur") == OutilsJarvitelCommandesWeb.MotifRejetRequis
                && PorteJarvitel.EnAttente().Length == 0,
             $"deja en attente, rejet sans motif ou motif vide : refuses avant toute carte ({deuxFois.Code}, {sansMotif.Code}, {motifVide.Code} « {Texte(motifVide.Corps, "erreur")} »)");
+        // Le rejet : la commande VALIDEE entre-temps sur un autre poste, seul le serveur le sait ; puis le vrai rejet, verifie de meme.
+        var ecritAvantRejet = await Ecrit();
+        var courseRejet = await SeulLeServeurRefuse(RoutesTraitementCommandesWeb.Rejeter, "commandes-web-rejeter",
+                                                    """{"commande":3195408,"motif":"Le dossier n'est pas de ce greffe."}""", "V", "T");
+        Exiger(courseRejet.Code == 500 && Texte(courseRejet.Corps, "erreur").EndsWith(EcritureCommandesWeb.DejaTraitee, StringComparison.Ordinal)
+               && courseRejet.Attente.Length == 0 && await Ecrit() == ecritAvantRejet,
+            $"rejet d'une commande validee sur un autre poste : le serveur le refuse a la preparation (« Vérifier »), aucune carte, rien d'ecrit "
+            + $"({courseRejet.Code} « {Texte(courseRejet.Corps, "erreur")} », cartes [{string.Join(", ", courseRejet.Attente)}])");
         var rejet = await Agir("commandes-web-rejeter", """{"commande":3195408,"motif":"Le dossier n'est pas de ce greffe."}""");
+        Exiger(rejet.Code == 202 && Liste(rejet.Corps, "lignes") is [.., OutilsJarvitelCommandesWeb.VerifiePar] && await Ecrit() == ecritAvantRejet
+               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3195408") == "T",
+            $"rejeter : la carte, verifiee par le serveur, et rien d'ecrit ni envoye avant l'accord ({rejet.Corps})");
         PorteJarvitel.Decider(Texte(rejet.Corps, "id"), true);
         var finRejet = await Fin(Texte(rejet.Corps, "id"));
         Exiger(Texte(finRejet, "statut") == "execute"

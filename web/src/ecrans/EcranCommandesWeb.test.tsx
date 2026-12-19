@@ -542,6 +542,27 @@ describe('EcranCommandesWeb', () => {
     expect(detail.firstElementChild!.getAttribute('role')).toBe('note')
   })
 
+  it('une ecriture de Jarvitel (« jarvitel-ecriture ») fait relire l\'ecran par sa session (« Relire ») : les nombres changent, sans clic (lot 8)', async () => {
+    // Jarvitel valide une commande a traiter, confirmee par l'agent dans sa barre : la fenetre pousse « jarvitel-ecriture » a sa page
+    // (MainWindow.xaml.cs). La session relit la base pour l'onglet, les filtres et la commande ouverte de l'ecran (EcranCommandesWebBase.cs),
+    // qui ne changent pas.
+    const { gestes, pont } = session(vueDeBase(), (v, geste) => {
+      if (geste === 'Relire') { v.tuiles[0]!.nombre = 5; v.tuiles[2]!.nombre = 1 }
+      return v
+    })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const nombre = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat} .rig-tcw__tuile-valeur`)!.textContent
+    expect([nombre('ATraiter'), nombre('Validee')]).toEqual(['6', '0'])
+    pont.pousser('jarvitel-ecriture', 'commandes-web-traiter')
+    await waitFor(() => expect([nombre('ATraiter'), nombre('Validee')]).toEqual(['5', '1']))
+    expect(gestes).toEqual([['Relire', null]])
+    // Les autres evenements de la porte (une demande qui attend l'agent, un refus) ne relisent rien : rien n'a ete ecrit.
+    pont.pousser('jarvitel-demandes', [])
+    await new Promise((r) => setTimeout(r, 20))
+    expect(gestes).toEqual([['Relire', null]])
+  })
+
   it('« Lancer l\'automate » : la passe en cours, le bouton le dit, et l\'ecran la relit (« SuivreAutomate ») jusqu\'a sa fin', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {

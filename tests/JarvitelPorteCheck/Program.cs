@@ -16,9 +16,9 @@ using RigV3Desktop.Pont;
 //     PorteJarvitel.Decider(id, true) ; un refus, un delai depasse (raccourci ici) ou une fermeture n'executent rien ;
 //     aucune route HTTP ne peut confirmer a la place de l'agent ;
 //   - rig.mjs rend ses codes de sortie distincts, et n'ecrit jamais le jeton ;
-//   - TRACE (lot 7, 19/12/2026) : rig.mjs dit le fil de l'echange (AUTOWIN_CONVERSATION_ID, ou --fil qui l'emporte) ; la porte le pose
-//     sur les appels au serveur de la lecture, de la preparation et de l'execution (ClientServeur.FilJarvitel), jamais au-dela ;
-//     un fil illisible n'est pas transmis.
+//   - TRACE (lot 7, 19/12/2026) : rig.mjs dit le fil de l'echange (--fil, sinon AUTOWIN_CONVERSATION_ID d'un run, sinon
+//     AUTOWIN_FIL_DU_CHAT d'un tour de chat -- lot 8) ; la porte le pose sur les appels au serveur de la lecture, de la preparation et de
+//     l'execution (ClientServeur.FilJarvitel), jamais au-dela ; un fil illisible n'est pas transmis.
 
 internal sealed record ParametresBanc([Description("ce que le banc ecrit ; « ! » fait refuser la preparation, « panne » l'execution")] string Valeur);
 
@@ -106,6 +106,9 @@ internal static class Programme
             Delai = TimeSpan.FromSeconds(1.5),
         });
         porte.Changement += () => Interlocked.Increment(ref changements);
+        // Les ecritures FAITES, telles que la fenetre les dit a ses pages pour que l'ecran ouvert se relise (lot 8).
+        var ecrites = new List<string>();
+        porte.Ecrit += outil => { lock (ecrites) ecrites.Add(outil); };
         var fichier = Path.Combine(banc, $"porte-jarvitel-{Environment.ProcessId}.json");
         Exiger(porte.Fichier == fichier && File.Exists(fichier), "le fichier de porte porte le pid de l'application");
         using var lu = JsonDocument.Parse(File.ReadAllText(fichier));
@@ -274,6 +277,12 @@ internal static class Programme
         PorteJarvitel.Decider(idPanne, true);
         var etatPanne = await AttendreStatut(idPanne, "erreur");
         Exiger(etatPanne.GetProperty("erreur").GetString() == "la base a refusé l'écriture", "une exécution en échec est dite (statut erreur)");
+        string[] ditesAuxPages;
+        lock (ecrites) ditesAuxPages = [.. ecrites];
+        Exiger(ditesAuxPages.SequenceEqual(["banc-ecrire"])
+               && PorteJarvitel.MessageEcriture("banc-ecrire") == """{"evenement":"jarvitel-ecriture","valeur":"banc-ecrire"}""",
+               $"« écriture faite » (Ecrit, « jarvitel-ecriture » aux pages) : une fois pour l'exécution confirmée, jamais pour un refus, une "
+               + $"expiration, une préparation refusée ni une exécution en échec ([{string.Join(", ", ditesAuxPages)}])");
         var executions = OutilsDuBanc.Executions;
 
         // 11. Le client rig.mjs : codes de sortie distincts, jamais le jeton.
@@ -320,27 +329,46 @@ internal static class Programme
 
         // 11b. Le fil de l'echange : rig.mjs le lit dans AUTOWIN_CONVERSATION_ID (--fil l'emporte) et la porte le pose sur les appels au
         //      serveur de la preparation et de l'execution ; le banc, qui n'est pas dans un appel de la porte, n'en voit aucun.
-        var avecFil = NodeDansLeTour(rig, banc, "conv-42", "agir", "banc-ecrire", """{"valeur":"T"}""");
+        var avecFil = NodeDansLeTour(rig, banc, new Tour(Run: "conv-42"), "agir", "banc-ecrire", """{"valeur":"T"}""");
         var idT = await AttendreDemande();
         if (idT is not null) PorteJarvitel.Decider(idT, true);
         var rT = await avecFil;
         Exiger(rT.Code == 0 && OutilsDuBanc.FilPreparation == "conv-42" && OutilsDuBanc.FilExecution == "conv-42" && ClientServeur.FilJarvitel is null,
                $"rig.mjs agir dans le tour conv-42 : préparation et exécution au nom de ce fil, rien au-delà "
                + $"(code {rT.Code}, {OutilsDuBanc.FilPreparation ?? "null"}, {OutilsDuBanc.FilExecution ?? "null"}, {ClientServeur.FilJarvitel ?? "null"})");
+        // 11c. L'environnement d'un TOUR DE CHAT (objection du juge final, lot 8, 19/12/2026) : Autowin n'y pose QUE AUTOWIN_FIL_DU_CHAT
+        //      (D:\AutoWinOS\src\main\providers\claude.ts, codex.ts ; agy.ts efface meme AUTOWIN_CONVERSATION_ID). C'est la ou Jarvitel
+        //      repond a l'agent : l'ecriture confirmee y est marquee comme dans un run. Lire le seul AUTOWIN_CONVERSATION_ID la laissait
+        //      sans fil, donc sans « (par Jarvitel) » au journal ni entree dans les Conversations.
+        OutilsDuBanc.FilPreparation = OutilsDuBanc.FilExecution = null;
+        var dansLeChat = NodeDansLeTour(rig, banc, new Tour(Chat: "conv-43"), "agir", "banc-ecrire", """{"valeur":"C"}""");
+        var idChat = await AttendreDemande();
+        if (idChat is not null) PorteJarvitel.Decider(idChat, true);
+        var rChat = await dansLeChat;
+        Exiger(rChat.Code == 0 && OutilsDuBanc.FilPreparation == "conv-43" && OutilsDuBanc.FilExecution == "conv-43",
+               $"rig.mjs agir dans un tour de chat (AUTOWIN_FIL_DU_CHAT seul) : préparation et exécution au nom de ce fil "
+               + $"(code {rChat.Code}, {OutilsDuBanc.FilPreparation ?? "null"}, {OutilsDuBanc.FilExecution ?? "null"})");
         string Vu((int Code, string Sortie, string Erreur) r)
             => r.Code == 0 ? JsonDocument.Parse(r.Sortie).RootElement.GetProperty("resultat").GetString() ?? "" : $"code {r.Code}";
+        // L'ordre de lecture du fil, celui de filDeLAgent (D:\AutoWinOS\scripts\bureau-cache-registre.mjs) : --fil, sinon le fil du run,
+        // sinon celui du chat ; le premier LISIBLE (« conv-N ») l'emporte, un illisible ne masque pas le suivant.
         var vus = new[]
         {
-            Vu(await NodeDansLeTour(rig, banc, "conv-42", "lire", "banc-fil")),
-            Vu(await NodeDansLeTour(rig, banc, "conv-42", "lire", "banc-fil", "--fil", "conv-7")),
-            Vu(await NodeDansLeTour(rig, banc, "run-abc", "lire", "banc-fil")),
-            Vu(await NodeDansLeTour(rig, banc, null, "lire", "banc-fil")),
-            Vu(await NodeDansLeTour(rig, banc, null, "lire", "banc-fil", "--fil", "pas-un-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Run: "conv-42"), "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Run: "conv-42"), "lire", "banc-fil", "--fil", "conv-7")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Run: "run-abc"), "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(), "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(), "lire", "banc-fil", "--fil", "pas-un-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Chat: "conv-43"), "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Chat: "conv-43"), "lire", "banc-fil", "--fil", "conv-7")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Run: "conv-42", Chat: "conv-43"), "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Run: "run-abc", Chat: "conv-43"), "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, new Tour(Chat: "chat-abc"), "lire", "banc-fil")),
             (await Appel(HttpMethod.Post, "lire/banc-fil", "{}")).Corps.GetProperty("resultat").GetString() ?? "",
         };
-        Exiger(vus.SequenceEqual(["conv-42", "conv-7", "aucun", "aucun", "code 1", "aucun"]),
-               $"le fil lu par la porte : celui du tour, --fil l'emporte, un fil illisible n'est pas transmis, --fil illisible = code 1, "
-               + $"sans rig.mjs aucun ([{string.Join(", ", vus)}])");
+        Exiger(vus.SequenceEqual(["conv-42", "conv-7", "aucun", "aucun", "code 1", "conv-43", "conv-7", "conv-42", "conv-43", "aucun", "aucun"]),
+               $"le fil lu par la porte : --fil, sinon celui du run, sinon celui du chat, le premier lisible ; un fil illisible n'est pas "
+               + $"transmis, --fil illisible = code 1, sans rig.mjs aucun ([{string.Join(", ", vus)}])");
 
         // 12. Fermeture : la demande en attente est refusee, le fichier disparait, la porte ne repond plus.
         var executeesAvantFermeture = OutilsDuBanc.Executions;
@@ -366,12 +394,17 @@ internal static class Programme
         return null;
     }
 
-    /// <summary>rig.mjs tel qu'Autowin le lance, ici HORS de tout tour : AUTOWIN_CONVERSATION_ID retire (le banc peut tourner dans un).</summary>
-    private static Task<(int Code, string Sortie, string Erreur)> Node(string script, string dossierPortes, params string[] arguments)
-        => NodeDansLeTour(script, dossierPortes, null, arguments);
+    /// <summary>Ce qu'Autowin pose dans l'environnement de l'agent qui lance rig.mjs : le fil d'un RUN dans AUTOWIN_CONVERSATION_ID, celui
+    /// d'un TOUR DE CHAT dans AUTOWIN_FIL_DU_CHAT seul. Null : la variable est absente.</summary>
+    private sealed record Tour(string? Run = null, string? Chat = null);
 
-    /// <summary>rig.mjs dans le tour d'Autowin <paramref name="filDuTour"/> (AUTOWIN_CONVERSATION_ID), ou hors de tout tour (null).</summary>
-    private static async Task<(int Code, string Sortie, string Erreur)> NodeDansLeTour(string script, string dossierPortes, string? filDuTour,
+    /// <summary>rig.mjs tel qu'Autowin le lance, ici HORS de tout tour : ni fil de run ni fil de chat (le banc peut tourner dans un tour
+    /// d'Autowin, qui pose l'un ou l'autre).</summary>
+    private static Task<(int Code, string Sortie, string Erreur)> Node(string script, string dossierPortes, params string[] arguments)
+        => NodeDansLeTour(script, dossierPortes, new Tour(), arguments);
+
+    /// <summary>rig.mjs dans le tour d'Autowin <paramref name="tour"/> : ses deux variables posees ou retirees, rien d'herite du banc.</summary>
+    private static async Task<(int Code, string Sortie, string Erreur)> NodeDansLeTour(string script, string dossierPortes, Tour tour,
                                                                             params string[] arguments)
     {
         var info = new ProcessStartInfo("node")
@@ -385,8 +418,11 @@ internal static class Programme
         info.ArgumentList.Add(script);
         foreach (var a in arguments) info.ArgumentList.Add(a);
         info.Environment["RIGV3_PORTES"] = dossierPortes;
-        if (filDuTour is null) info.Environment.Remove("AUTOWIN_CONVERSATION_ID");
-        else info.Environment["AUTOWIN_CONVERSATION_ID"] = filDuTour;
+        foreach (var (variable, fil) in new[] { ("AUTOWIN_CONVERSATION_ID", tour.Run), ("AUTOWIN_FIL_DU_CHAT", tour.Chat) })
+        {
+            if (fil is null) info.Environment.Remove(variable);
+            else info.Environment[variable] = fil;
+        }
         using var processus = Process.Start(info)!;
         var sortie = processus.StandardOutput.ReadToEndAsync();
         var erreur = processus.StandardError.ReadToEndAsync();

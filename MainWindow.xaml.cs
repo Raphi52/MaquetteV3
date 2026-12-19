@@ -115,6 +115,7 @@ public partial class MainWindow : Window
             return;
         }
         Porte.Changement += SignalerDemandesJarvitel;
+        Porte.Ecrit += SignalerEcritureJarvitel;
     }
 
     /// <summary>Une demande d'ecriture de Jarvitel attend l'agent, ou vient d'etre decidee : la page de la fenetre principale
@@ -123,6 +124,17 @@ public partial class MainWindow : Window
         => Dispatcher.BeginInvoke(() =>
         {
             if (Porte is { } porte) Vue.CoreWebView2?.PostWebMessageAsJson(porte.MessagePage());
+        });
+
+    /// <summary>Une ecriture de Jarvitel vient d'etre faite (lot 8) : la page de cette fenetre ET celle de chaque onglet sorti (FenetreVue)
+    /// recoivent « jarvitel-ecriture » -- l'ecran Commandes web ouvert, ici ou arrache, se relit sans clic. Les sessions d'ecran vivent en
+    /// C#, mais leur vue n'arrive a la page qu'en reponse a un de ses appels : c'est la page qui doit demander la relecture.</summary>
+    private void SignalerEcritureJarvitel(string outil)
+        => Dispatcher.BeginInvoke(() =>
+        {
+            var message = Pont.PorteJarvitel.MessageEcriture(outil);
+            Vue.CoreWebView2?.PostWebMessageAsJson(message);
+            foreach (var sortie in Application.Current.Windows.OfType<FenetreVue>()) sortie.Vue.CoreWebView2?.PostWebMessageAsJson(message);
         });
 
     /// <summary>La releve des documents que la partie serveur prepare pour l'agent (SOC-013 CA03).</summary>

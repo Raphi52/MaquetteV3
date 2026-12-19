@@ -7,7 +7,8 @@
 //   node Outils/Jarvitel/rig.mjs agir <outil> [<json>|@fichier]  un outil d'ecriture : prepare, attend l'agent, ecrit
 //   node Outils/Jarvitel/rig.mjs attendre <id>                   reprend l'attente d'une demande d'ecriture
 //   option --app <pid> : l'application visee (sinon l'application vivante la plus recente)
-//   option --fil <conv-N> : l'echange Jarvitel qui agit (sinon AUTOWIN_CONVERSATION_ID, pose par Autowin dans le tour). Envoye a la
+//   option --fil <conv-N> : l'echange Jarvitel qui agit (sinon le fil qu'Autowin pose dans le tour : AUTOWIN_CONVERSATION_ID d'un run,
+//     sinon AUTOWIN_FIL_DU_CHAT d'un tour de chat, voir filDuTour). Envoye a la
 //     porte (en-tete X-RigV3-Jarvitel) : chaque geste ecrit au journal de RIG dit alors « par Jarvitel », et chaque ecriture
 //     confirmee se relit dans la conversation de l'agent (lot 7 du plan « Jarvitel agit dans RIG »).
 //
@@ -33,6 +34,20 @@ const FIL = /^conv-\d{1,12}$/
 const EN_TETE_FIL = 'X-RigV3-Jarvitel'
 /** L'echange qui agit : --fil, sinon le tour d'Autowin ; null sans fil lisible (rien n'est alors marque). */
 let filEchange = null
+
+/**
+ * Le fil du tour d'Autowin qui lance ce client, dans l'ordre de filDeLAgent (D:\AutoWinOS\scripts\bureau-cache-registre.mjs) : celui
+ * d'un RUN (AUTOWIN_CONVERSATION_ID), sinon celui d'un TOUR DE CHAT (AUTOWIN_FIL_DU_CHAT : le seul qu'Autowin pose quand Jarvitel
+ * repond a l'agent, D:\AutoWinOS\src\main\providers\claude.ts ; agy.ts y efface meme AUTOWIN_CONVERSATION_ID). Le premier lisible ;
+ * null sans aucun.
+ */
+function filDuTour (env) {
+  for (const brut of [env.AUTOWIN_CONVERSATION_ID, env.AUTOWIN_FIL_DU_CHAT]) {
+    const lu = String(brut ?? '').trim()
+    if (FIL.test(lu)) return lu
+  }
+  return null
+}
 
 class Fin extends Error {
   constructor (code, erreur, motif, details) {
@@ -183,8 +198,7 @@ async function principal (args) {
       reste.push(args[i])
     }
   }
-  const tour = String(process.env.AUTOWIN_CONVERSATION_ID ?? '').trim()
-  filEchange = fil ?? (FIL.test(tour) ? tour : null)
+  filEchange = fil ?? filDuTour(process.env)
   const [commande, nom, parametres] = reste
   const usage = 'Usage : rig.mjs outils | lire <outil> [<json>] | agir <outil> [<json>] | attendre <id>  [--app <pid>] [--fil <conv-N>]'
   if (!['outils', 'lire', 'agir', 'attendre'].includes(commande)) throw new Fin(CODES.usage, usage, 'usage')

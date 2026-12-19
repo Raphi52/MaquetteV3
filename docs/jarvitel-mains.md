@@ -20,8 +20,10 @@ node Outils/Jarvitel/rig.mjs attendre <id>                    # reprend l'attent
 
 - `--app <pid>` vise l'application de l'agent : le message de Jarvitel donne ce pid. Sans lui, l'application RIG
   vivante la plus récente du poste.
-- `--fil <conv-N>` dit de quel échange vient l'appel ; sans lui, `AUTOWIN_CONVERSATION_ID`, qu'Autowin pose dans chaque
-  tour. Rien à faire de plus : c'est ce qui fait écrire « par Jarvitel » au journal (section « La trace des écritures »).
+- `--fil <conv-N>` dit de quel échange vient l'appel ; sans lui, le fil qu'Autowin pose dans le tour : `AUTOWIN_CONVERSATION_ID`
+  dans un run, sinon `AUTOWIN_FIL_DU_CHAT` dans un tour de chat (c'est là que Jarvitel répond à l'agent : Autowin n'y pose que
+  celui-là). C'est ce qui fait écrire « par Jarvitel » au journal (section « La trace des écritures ») ; hors d'Autowin, ou si
+  aucune des deux n'est lisible (`conv-N`), passer `--fil`.
 - Les paramètres : un objet JSON, ou `@fichier.json`. Une clé inconnue ou un paramètre obligatoire absent est refusé
   (code 1) : relire `outils`.
 - Sortie : un objet JSON sur stdout (le résultat, ou `{ erreur, motif, code }`), une phrase sur stderr.
@@ -115,8 +117,23 @@ node Outils/Jarvitel/rig.mjs agir commandes-web-traiter '{"commandes":[3195403],
 - **`commandes-web-rejeter`** (écriture) — `commande`, `motif` **obligatoire**. À traiter ou en attente. Le serveur
   envoie le même courriel à Infogreffe qu'à l'écran (`RejetCommandesWeb.cs`) ; son message dit s'il est parti.
 
-Un refus du serveur sur une mise en attente ou un rejet sort en erreur de l'outil (code 6), avec son message ; rien
-n'est écrit.
+Mise en attente et rejet se préparent comme les écrans faits main (lot 8) : les contrôles locaux d'abord (leur message
+nomme la commande et son état), puis **le même geste envoyé au serveur avec « Vérifier »** (`GesteEcran.Verifier`) : il
+relit la commande sur la base du moment, joue les contrôles de RIG v2 et annule avant d'écrire (rien en base, rien au
+journal, aucun courriel : celui du rejet ne part qu'après un rejet écrit). Refusé — par exemple la commande traitée
+entre-temps sur un autre poste — : erreur de l'outil (code 6) avec le message du serveur, **aucune carte**. Passé : la
+carte se termine par « Contrôles de RIG v2 vérifiés par le serveur : rien n'est écrit avant votre accord. ».
+**Exécuter** rejoue ce geste tel quel, sans « Vérifier » ; un refus du serveur à ce moment sort aussi en erreur (code 6),
+rien n'est écrit. Banc : `tests/CommandesWebCheck/BaseJarvitel.cs` (section G, un « autre poste » qui traite la
+commande juste avant le geste : seul le serveur peut refuser).
+
+**L'écran Commandes web ouvert se relit** après chaque écriture confirmée et faite par Jarvitel (lot 8) : la porte lève
+`Ecrit` (jamais pour un refus, une expiration ou un échec), la fenêtre principale poste `jarvitel-ecriture` à sa page et
+à celle de chaque onglet sorti (`MainWindow.xaml.cs`), et l'écran demande à sa session le geste `Relire`
+(`web/src/ecrans/EcranCommandesWeb.tsx`, `Pont/EcranCommandesWebBase.cs`) : la base est relue pour son onglet, ses
+filtres et sa commande ouverte, qui restent les siens. Bancs : vitest `EcranCommandesWeb.test.tsx`
+(« une ecriture de Jarvitel… »), `tests/CommandesWebCheck` (l'écran ouvert relu après « traiter »),
+`tests/JarvitelPorteCheck` (`Ecrit` une seule fois, pour l'exécution réussie).
 
 **Pour un banc** : `ClientServeur.Actif` se lit une seule fois par processus. Un banc qui l'a déjà lu nul (section 5
 de `CommandesWebCheck`, en démonstration) pose son client par `OutilsJarvitelCommandesWeb.Serveur` ; l'agent et le
@@ -313,7 +330,8 @@ private static async Task<object?> ValiderCommande(PlanEcriture plan) { /* écri
 Chaque écriture faite par Jarvitel se voit comme telle, au journal de RIG et dans les conversations de l'agent.
 
 - **Le fil de l'échange.** `rig.mjs` envoie à la porte l'en-tête `X-RigV3-Jarvitel` = le fil Autowin du tour
-  (`--fil`, sinon `AUTOWIN_CONVERSATION_ID`). La porte le lit par `RoutesIdentite.FilJarvitel`
+  (`--fil`, sinon `AUTOWIN_CONVERSATION_ID` d'un run, sinon `AUTOWIN_FIL_DU_CHAT` d'un tour de chat : le premier lisible, dans
+  l'ordre de `filDeLAgent`, `D:\AutoWinOS\scripts\bureau-cache-registre.mjs`). La porte le lit par `RoutesIdentite.FilJarvitel`
   (`Contrats/Socle/IdentiteAgent.cs`) : « conv- » et 1 à 12 chiffres, toute autre valeur est ignorée. Il est gardé avec
   la demande d'écriture.
 - **Vers le serveur, par requête.** La lecture, la préparation et l'exécution de l'outil se jouent dans
@@ -332,7 +350,10 @@ Chaque écriture faite par Jarvitel se voit comme telle, au journal de RIG et da
   Seule l'application note (`OptionsPorteJarvitel.Conversations`, posé par `MainWindow`) : un banc n'écrit jamais
   dans les conversations de l'utilisateur du poste.
 - **Limite connue** : un appel à la porte sans fil lisible (un banc qui l'appelle à la main, `rig.mjs` hors d'Autowin
-  sans `--fil`) n'est pas marqué. Sous Autowin, `AUTOWIN_CONVERSATION_ID` est toujours posé.
+  sans `--fil`) n'est pas marqué. Sous Autowin, un fil est posé dans les deux cas : `AUTOWIN_CONVERSATION_ID` dans un run,
+  `AUTOWIN_FIL_DU_CHAT` SEUL dans un tour de chat (`D:\AutoWinOS\src\main\providers\claude.ts`, `codex.ts` ; `agy.ts` y efface
+  même `AUTOWIN_CONVERSATION_ID`). Avant le lot 8, `rig.mjs` ne lisait que le premier : les écritures confirmées depuis le chat
+  partaient sans « (par Jarvitel) » ni entrée dans « Conversations ». Banc : `tests/JarvitelPorteCheck` (cas « tour de chat »).
 - Banc : `tests/CommandesWebCheck/BaseJarvitel.cs` (une validation par la porte = l'agent ET le fil ; la même à la
   main, et avec un en-tête illisible = sans mention ; les écritures confirmées dans la conversation). Vitest :
   `BarreJarvitel.test.tsx` (« une ecriture confirmee se relit dans la conversation »).

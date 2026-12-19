@@ -867,8 +867,8 @@ public sealed partial class SessionCommandesWeb
             case "ChoisirFamille": ChoisirFamille(Texte(valeur)); break;
             // En base, la passe est jouee par le serveur (EcranCommandesWebBase.cs) ; ici, sans base, il n'y a rien a traiter.
             case "LancerAutomate" or "BasculerAutomate": Message = (SansAutomate, "info"); break;
-            // Sans base, aucune passe n'est suivie : rien a relire.
-            case "SuivreAutomate": break;
+            // Sans base, aucune passe n'est suivie, et aucune ecriture faite ailleurs (Jarvitel) : rien a relire.
+            case "SuivreAutomate" or "Relire": break;
             case "Rechercher": Rechercher(); break;
             case "FiltrerRapide": FiltrerRapide(Texte(valeur)); break;
             case "Famille": FamilleChoisie = Texte(valeur); break;

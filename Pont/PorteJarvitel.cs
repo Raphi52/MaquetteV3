@@ -32,10 +32,13 @@ namespace RigV3Desktop.Pont;
 // Refus, ou DelaiDeDecision sans reponse : rien n'est execute, la demande dit « refusé par l'agent ».
 //
 // TRACE (lot 7, 19/12/2026) : rig.mjs dit de quel echange vient l'appel, par l'en-tete X-RigV3-Jarvitel = le fil Autowin
-// (AUTOWIN_CONVERSATION_ID du tour, ou --fil). Lu par RoutesIdentite.FilJarvitel (illisible = aucun fil), il est garde avec la
+// (--fil, sinon AUTOWIN_CONVERSATION_ID d'un run, sinon AUTOWIN_FIL_DU_CHAT d'un tour de chat -- lot 8). Lu par
+// RoutesIdentite.FilJarvitel (illisible = aucun fil), il est garde avec la
 // demande ; la lecture, la preparation et l'execution de l'outil appellent le serveur DANS ClientServeur.AuNomDeJarvitel(fil) : chaque
 // ligne du journal des gestes qu'elles ecrivent dit « par Jarvitel », l'agent restant l'auteur. Une ecriture confirmee est aussi notee
 // dans la conversation de ce fil (OptionsPorteJarvitel.Conversations : Pont/HistoriqueJarvitel.cs pour l'application).
+// ECRANS RELUS (lot 8) : une ecriture faite leve Ecrit ; la fenetre principale le poste a chaque page (« jarvitel-ecriture »), et
+// l'ecran ouvert qui montre ce qu'elle a change se relit (web/src/ecrans/EcranCommandesWeb.tsx).
 //
 // Pourquoi un TcpListener et pas HttpListener : HttpListener passe par http.sys, qui refuse une adresse
 // 127.0.0.1 a un compte sans droits d'administrateur tant qu'aucune reservation d'URL (netsh http add urlacl) n'est
@@ -115,6 +118,10 @@ public sealed class PorteJarvitel : IAsyncDisposable
     /// (web/src/pont.ts : <c>ecouter('jarvitel-demandes', ...)</c>, valeur = <see cref="DemandeJarvitelVue"/>[]).</summary>
     public const string EvenementPage = "jarvitel-demandes";
 
+    /// <summary>L'evenement que recoit chaque page ouverte quand une ecriture confirmee vient d'etre FAITE (<see cref="Ecrit"/>), valeur =
+    /// le nom de l'outil : l'ecran qui montre ce qu'elle a change se relit (web/src/ecrans/EcranCommandesWeb.tsx, lot 8).</summary>
+    public const string EvenementEcriture = "jarvitel-ecriture";
+
     /// <summary>Ce que dit une demande refusee, ou restee sans reponse.</summary>
     public const string RaisonRefus = "refusé par l'agent";
 
@@ -158,6 +165,10 @@ public sealed class PorteJarvitel : IAsyncDisposable
     /// <summary>La liste des demandes a changer (nouvelle demande, decision, delai, execution finie). Levee hors du
     /// fil de la fenetre : l'abonne y revient lui-meme (MainWindow).</summary>
     public event Action? Changement;
+
+    /// <summary>Une ecriture confirmee vient d'etre executee SANS ERREUR (le nom de son outil) ; jamais pour un refus, une expiration ou un
+    /// echec. Levee hors du fil de la fenetre, apres <see cref="Changement"/> : l'abonne y revient lui-meme (MainWindow).</summary>
+    public event Action<string>? Ecrit;
 
     private PorteJarvitel(OptionsPorteJarvitel options)
     {
@@ -210,6 +221,10 @@ public sealed class PorteJarvitel : IAsyncDisposable
     public string MessagePage()
         => JsonSerializer.Serialize(new { evenement = EvenementPage, valeur = DemandesEnAttente() }, Repartiteur.Json);
 
+    /// <summary>Le message que la fenetre poste a ses pages quand <see cref="Ecrit"/> est leve.</summary>
+    public static string MessageEcriture(string outil)
+        => JsonSerializer.Serialize(new { evenement = EvenementEcriture, valeur = outil }, Repartiteur.Json);
+
     public DemandeJarvitelVue[] DemandesEnAttente()
     {
         lock (Verrou)
@@ -245,12 +260,14 @@ public sealed class PorteJarvitel : IAsyncDisposable
 
     private async Task ExecuterAsync(Demande demande)
     {
+        var ecrite = false;
         try
         {
             var resultat = await Options.SurLeFil(() => AuNomDuFilAsync(demande.Fil, () => demande.Outil.Executer(demande.Plan)));
             // Notee AVANT l'etat final : quand rig.mjs lit « execute », la conversation porte deja l'ecriture.
             NoterAuxConversations(demande, ResultatLisible(resultat));
             lock (Verrou) { demande.Resultat = resultat; demande.Statut = StatutsDemandeJarvitel.Execute; demande.Fin = DateTimeOffset.Now; }
+            ecrite = true;
         }
         catch (Exception e)
         {
@@ -260,6 +277,8 @@ public sealed class PorteJarvitel : IAsyncDisposable
             lock (Verrou) { demande.Erreur = e.Message; demande.Statut = StatutsDemandeJarvitel.Erreur; demande.Fin = DateTimeOffset.Now; }
         }
         Signaler();
+        // Hors du try : un abonne en panne ne change pas en erreur une ecriture deja faite.
+        if (ecrite) Ecrit?.Invoke(demande.Outil.Decrit.Nom);
     }
 
     /// <summary>Joue <paramref name="action"/> au nom de l'echange <paramref name="fil"/> : ses appels au serveur portent l'en-tete de
