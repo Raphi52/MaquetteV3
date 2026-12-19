@@ -11,7 +11,8 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
   (`Maquette Crystal V11` est l'ancienne version de ces maquettes ; les `.ttx` sont leurs définitions de champs.)
 - **Section 2, autres éditions** : les modèles de la table `MAQUETTE` de RIG_DEV (modèles HTML du service d'édition, modèles Word de
   rédaction, Crystal, Excel, Aspose) : **1096 modèles**. **Section 3** : les codes demandés depuis 2025 dans `DEMANDE_EDITION` sans fiche
-  `MAQUETTE` (éditions « lot 1 » : facture, LRAR…) : **58 codes**. Relevés figés du 19/12/2026.
+  `MAQUETTE` (éditions « lot 1 » : facture, LRAR…) : **58 codes**, plus une ligne ajoutée au recalage du 19/12/2026 pour
+  l'impression des minutes par REDA, demandée sans code de maquette (**59 lignes**). Relevés figés du 19/12/2026.
 - **Statut** : `couvert` = la V3 fabrique elle-même le document à cette maquette ; `partiel` = la V3 nomme cette maquette (elle pose la
   demande d'édition, ou rend un état en tableau générique, `Serveur/Socle/EcransGeneres/ApercuEtatV2.cs`) mais le document est fabriqué
   par RIG v2 ; `absent` = la V3 ne la nomme nulle part (recherche du nom, par mot entier, dans `Serveur`, `Pont`, `Contrats`, `Metier`,
@@ -30,7 +31,7 @@ Sans RIG v2, plus aucun courrier, certificat, Kbis ni facture ne sort.
 |---|---|---|---|---|---|---|
 | Maquettes Crystal des sources | 548 | 3 | 74 | 471 | 0 | 0,5 % |
 | Modèles de la table MAQUETTE | 1096 | 1 | 61 | 1034 | 0 | 0,1 % |
-| Codes lot 1 demandés depuis 2025 | 58 | 0 | 9 | 49 | 0 | 0,0 % |
+| Codes lot 1 demandés depuis 2025 | 59 | 0 | 9 | 50 | 0 | 0,0 % |
 
 ## 1. Maquettes Crystal des sources V2
 
@@ -1748,3 +1749,4 @@ Sans RIG v2, plus aucun courrier, certificat, Kbis ni facture ne sort.
 | LRNRBE_1_IMP | modèle demandé sans fiche MAQUETTE (édition lot 1) | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainRappelsRbe.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | DEMANDE_EDITION : 2, dernière 23/11/2026, 1 depuis 2025 | 6 (P1) |
 | LRNRBE_3_IMP | modèle demandé sans fiche MAQUETTE (édition lot 1) | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainRappelsRbe.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | DEMANDE_EDITION : 15 334, dernière 23/11/2026, 3 depuis 2025 | 6 (P1) |
 | SURV_OPN_RETDCA | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « SURV_OPN_RETDCA » cité nulle part dans le code V3 | DEMANDE_EDITION : 10, dernière 30/11/2026, 2 depuis 2025 | 6 (P1) |
+| Impression des minutes (REDA) | documents Word du moteur REDA (`ImpressionREDA.TraiterImpression`, type de document JGTM), demandés sans code de maquette | absent | RIG v2 les demande à l'impression légale (PROC_IMPLEG, OPE_IMPLEG.cs:362-395, regroupés sous « Impression des minutes ») ; l'écran V3 « Impression légale » écrit la décision mais ne fabrique ni ces documents ni leurs demandes d'édition | DEMANDE_EDITION de type JGTM, sans code de maquette : 8 149 depuis 2025 (processus REDA 5 092, EPENATTENTE 3 055, IMPLEG 2), dernière 26/08/2026 | 9 (P1) |

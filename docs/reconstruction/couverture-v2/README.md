@@ -1,26 +1,27 @@
 # Couverture de RIG v2 par la V3 — inventaire rejouable
 
 Relevé du 19/12/2026 (lot 1 du plan-72560f4a « Finir la V3 pour couper la base V2 — première passe mesurée », fil conv-2849),
-**re-mesuré le même jour par le lot 7** (fil conv-2884) après les lots 2 à 6 et 8.
+**re-mesuré le même jour par le lot 7** (fil conv-2884) après les lots 2 à 6 et 8, puis **recalé par le lot 10** (fil conv-2890) sur la
+sortie de `.\tests.ps1 CouvertureV2 -Detail` (bordereau LRAR couvert, PROC_IMPLEG repassé partiel, impression des minutes ajoutée).
 But : savoir, élément par élément, ce que la V3 doit encore faire pour qu'on puisse couper la base V2 d'un greffe au jour J.
 
-## Les chiffres par famille : avant (lot 1) → après (lot 7)
+## Les chiffres par famille : avant (lot 1) → après (lots 7 et 10)
 
 Mesure du banc `.\tests.ps1 CouvertureV2` (code 0), relue dans sa sortie « MESURE » ; « avant » = les mêmes fichiers au commit du lot 1
 (`2862de4d`), relus avec la même règle. Statuts : couvert / partiel / absent / sans objet ; % couvert hors « sans objet ».
 
 | Famille | Fichier | Éléments | Avant : c / p / a / so | Avant | Après : c / p / a / so | **Après** | Ce qui a bougé |
 |---|---|---|---|---|---|---|---|
-| Écrans — codes PROC_ des sources | `ecrans.md` | 437 | 87 / 106 / 200 / 44 | 22,1 % | 95 / 102 / 196 / 44 | **24,2 %** | +8 couverts (lots 2 et 8) |
+| Écrans — codes PROC_ des sources | `ecrans.md` | 437 | 87 / 106 / 200 / 44 | 22,1 % | 94 / 103 / 196 / 44 | **23,9 %** | +7 couverts (lots 2 et 8) ; PROC_IMPLEG partiel (impression des minutes) |
 | Écrans — processus du catalogue sans code source | `ecrans.md` | 502 | 39 / 60 / 403 / 0 | 7,8 % | 39 / 60 / 403 / 0 | **7,8 %** | — |
 | Traitements — programmes des sources | `traitements.md` | 123 | 1 / 4 / 100 / 18 | 1,0 % | 1 / 7 / 97 / 18 | **1,0 %** | 3 absents → partiels (lot 3) |
 | Traitements — échanges par partenaire | `traitements.md` | 12 | 0 / 0 / 12 / 0 | 0,0 % | 0 / 1 / 11 / 0 | **0,0 %** | Banque de France → partiel (lot 3) |
-| Éditions — maquettes Crystal des sources | `editions.md` | 548 | 0 / 76 / 472 / 0 | 0,0 % | 2 / 75 / 471 / 0 | **0,4 %** | +2 couvertes (lot 4) |
+| Éditions — maquettes Crystal des sources | `editions.md` | 548 | 0 / 76 / 472 / 0 | 0,0 % | 3 / 74 / 471 / 0 | **0,5 %** | +3 couvertes (lot 4) |
 | Éditions — modèles MAQUETTE | `editions.md` | 1 096 | 0 / 61 / 1 035 / 0 | 0,0 % | 1 / 61 / 1 034 / 0 | **0,1 %** | +1 couvert (lot 4) |
-| Éditions — codes lot 1 demandés depuis 2025 | `editions.md` | 58 | 0 / 9 / 49 / 0 | 0,0 % | 0 / 9 / 49 / 0 | **0,0 %** | — |
+| Éditions — codes lot 1 demandés depuis 2025 | `editions.md` | 59 | 0 / 9 / 49 / 0 | 0,0 % | 0 / 9 / 50 / 0 | **0,0 %** | +1 ligne : impression des minutes (REDA) |
 | Reprise — tables de RIG_DEV | `reprise.md` | 863 | 47 / 815 / 0 / 1 | 5,5 % | 492 / 370 / 0 / 1 | **57,1 %** | +445 règles définitives (lot 5) |
 | Dépendances à la base V2 | `dependances-v2.md` | 86 | 50 / 11 / 7 / 18 | 73,5 % | 54 / 13 / 0 / 19 | **80,6 %** | plus aucun « absent » (lot 6) |
-| **Total** | | **3 725** | 224 / 1 142 / 2 278 / 81 | 6,1 % | 684 / 698 / 2 261 / 82 | **18,8 %** | +460 couverts |
+| **Total** | | **3 726** | 224 / 1 142 / 2 278 / 81 | 6,1 % | 684 / 698 / 2 262 / 82 | **18,8 %** | +460 couverts |
 
 « couvert » est **mesuré, pas déclaré** : un écran l'est s'il est VERT au parcours complet de la V3 ; un traitement ou une édition s'il est
 fait par la V3 elle-même ; une table si sa règle de transfert est déclarée dans le code ; une dépendance si l'endroit vit sans la base V2.
@@ -28,35 +29,40 @@ Chaque fichier de famille écrit sa règle en tête. Les pourcentages sont des *
 `partiel` tant qu'une preuve ne le dit pas couvert). Le total est tiré par la reprise ; famille par famille, **les écrans, les
 traitements et les éditions restent presque entièrement à faire**.
 
-Le tableau « Bilan » en tête de `ecrans.md` (92 / 102 / 199) date d'avant le lot 8 ; le banc relit les lignes : 95 / 102 / 196.
+« Avant » des codes lot 1 : 58 lignes (la ligne des minutes n'existait pas).
 
-## Ce qui reste pour 100 % : 2 959 éléments, rangés par priorité
+**Design** : les quatre écrans neufs (Publicités en attente, Changer le juge-commissaire, Documents à transmettre, Impression légale)
+suivent le design de l'accueil et de Commandes web (lot 9, `web/src/ecrans/EcranGenere.test.tsx` « habit des references ») ; reste à
+faire : l'appliquer à toute vue refaite ou à venir (`web/README.md`, « Habit des écrans »), et les comparer à l'écran à Commandes web
+dans les thèmes et matières de panneaux, comparaison dont ce bilan n'a pas de trace.
+
+## Ce qui reste pour 100 % : 2 960 éléments, rangés par priorité
 
 Priorité de chaque ligne = usage mesuré sur RIG_DEV × gravité si absent au jour J (règle en tête de chaque fichier) : P1 ≥ 6, P2 3 à 5,
 P3 1 à 2, P4 0 (aucune trace d'usage). Reste = partiel + absent.
 
 | Famille | P1 | P2 | P3 | P4 | Reste | (avant : P1) |
 |---|---|---|---|---|---|---|
-| Écrans — codes PROC_ | 72 | 7 | 27 | 192 | 298 | (80) |
+| Écrans — codes PROC_ | 73 | 7 | 27 | 192 | 299 | (80) |
 | Écrans — processus du catalogue | 241 | 52 | 93 | 77 | 463 | (241) |
 | Traitements — programmes | 40 | 14 | 50 | 0 | 104 | (40) |
 | Traitements — échanges | 11 | 1 | 0 | 0 | 12 | (11) |
-| Éditions — maquettes Crystal | 2 | 0 | 0 | 544 | 546 | (4) |
+| Éditions — maquettes Crystal | 1 | 0 | 0 | 544 | 545 | (4) |
 | Éditions — modèles MAQUETTE | 717 | 0 | 29 | 349 | 1 095 | (717) |
-| Éditions — codes lot 1 | 58 | 0 | 0 | 0 | 58 | (58) |
+| Éditions — codes lot 1 | 59 | 0 | 0 | 0 | 59 | (58) |
 | Reprise — tables | 26 | 79 | 222 | 43 | 370 | (220) |
 | Dépendances à la base V2 | 10 | 3 | 0 | 0 | 13 | (18) |
-| **Total** | **1 177** | **156** | **421** | **1 205** | **2 959** | (1 389) |
+| **Total** | **1 178** | **156** | **421** | **1 205** | **2 960** | (1 389) |
 
 ### Le plan suivant, dans cet ordre
 
 Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 2025 » lus sur RIG_DEV (ordre de grandeur d'un greffe).
 
-1. **Fabriquer les documents sans RIG v2 — 777 éditions P1** (717 modèles MAQUETTE, 58 codes lot 1, 2 maquettes Crystal ; 492 111
+1. **Fabriquer les documents sans RIG v2 — 777 éditions P1** (717 modèles MAQUETTE, 59 codes lot 1, 1 maquette Crystal ; 499 742
    demandes d'édition depuis 2025). Sans la V2, aucun courrier, certificat, Kbis ni facture ne sort. Par volume : `FACT_3_IMP` facture
    (72 117), `KBISXML_1_PDF` Kbis (38 905), `LOT2_ENVOI_FORMA_RCS` lettre d'envoi RCS (33 957), `LOT2_CDCA_CERTIF_DEP` certificat de dépôt
    des comptes (32 168), `ETCREA_AVIS_3801` avis de créance (19 877), `CDCA_2_IMP` bordereau de numérisation (19 470), `3801_CODE_BARRE`
-   (15 828), `3801_DEPOT_PC` (12 831). Chemin tracé par le lot 4 (`Serveur/Socle/Editions/`, `tests/EditionsCheck` : document V3 comparé
+   (15 828), `3801_DEPOT_PC` (12 831). Y compris l'**impression des minutes** par REDA (8 149), qui laisse PROC_IMPLEG partiel. Chemin tracé par le lot 4 (`Serveur/Socle/Editions/`, `tests/EditionsCheck` : document V3 comparé
    au document V2). Ferme aussi 6 dépendances P1 qui laissent le document à RIG v2 (`EditionsV2.cs`, `EditionsRcsV2.cs`,
    `EditionsEvenementV2.cs`, `EditionsEtatsV2.cs`, `LignesEditionV2.cs`, et `MessagesBatchV2.cs` : la régénération des Kbis par
    KBisXML2PDF).
@@ -66,10 +72,10 @@ Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 202
    avocats RPVA (521), site web (420), journaux d'annonces légales (67), FNIG (32). Un lot par partenaire, sur le chemin du lot 3
    (`Serveur/Socle/Echanges/`, flux en `edi.*`, témoin V2 compilé tel quel), mise en service greffe par greffe
    (`Echanges:<Partenaire>:Greffes`).
-3. **Écrans de saisie P1 — 313** (72 codes PROC_ : 37 488 demandes depuis 2025 ; 241 processus du catalogue : 95 062). Par volume :
+3. **Écrans de saisie P1 — 314** (73 codes PROC_ : 38 650 demandes depuis 2025 ; 241 processus du catalogue : 95 062). Par volume :
    `CMD_WEB` (27 557, partiel), `PROC_RSURV` relances des surveillances (9 968), `LPLURI` (9 142), `INS_M` inscriptions en masse (8 557),
    `PROC_MJUDS` (6 775), `A1_C` (5 649), `MD1` (5 646), `PROC_MDEMANDE` modifier une demande (5 289), `PROC_OPE` (4 649), `B1_C` (3 583),
-   `AVOIR` (2 796), `ROF` (2 123). **56 d'entre eux sont `partiel`** (35 + 21) : souvent un rattachement à prouver au parcours complet,
+   `AVOIR` (2 796), `ROF` (2 123). **57 d'entre eux sont `partiel`** (36 + 21) : souvent un rattachement à prouver au parcours complet,
    le moins cher à gagner. S'y ajoute la **modification de la fiche d'un dossier** : la V3 l'affiche en lecture seule et renvoie à RIG v2
    (`web/src/composants/FicheInformationsDossier.tsx:248`, vu à la répétition).
 4. **Reprise — 26 tables P1** (19,4 M lignes : `RIG_MOTS_DIRECTEURS_ENTRP` 5,0 M, `LIGNE_FIGEE` 4,0 M, `SESSION_VALIDATION` 2,4 M,
