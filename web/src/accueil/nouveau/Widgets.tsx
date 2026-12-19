@@ -8,7 +8,7 @@
 //   un clic sur son titre  ouvre son ecran, quand il en a un
 //
 // Le mouvement fait ressort (/draft conv-2894, « Gravure et ressort ») : le widget tenu se souleve et penche, les voisins
-// et le widget lache depassent un peu leur place puis s'y posent. Chaque widget porte sa gravure (dessins.tsx).
+// et le widget lache depassent un peu leur place puis s'y posent. Chaque widget porte son dessin sur la tranche (dessins.tsx).
 // outils/gestes-ressort.json le mesure image par image a la vraie souris.
 //
 // Le rangement est calcule ici (grille.ts), le C# ne fait que le retenir (geste « grille », Pont/WidgetsAccueil.cs).
@@ -19,7 +19,7 @@ import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
 import { ETROIT, permis, WIDGETS } from './contenus'
-import { Gravure, TRANCHES } from './dessins'
+import { TRANCHES } from './dessins'
 import type { Action } from './operations'
 
 // ---------------- La grille de l'agent ----------------
@@ -187,16 +187,17 @@ interface ProprietesCadre {
 const Cadre = memo(function Cadre({ id, ou, large, haut, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
   // Réduire le dessin avant de perdre la liste des dossiers. En mode compteur,
   // il peut reprendre toute sa place, jusqu'à un cinquième de la largeur.
-  const marge = 1.05, tranche = TRANCHES[id], etroit = large - 2 * marge < ETROIT
-  const disponible = large - marge - (etroit ? 0 : ETROIT)
-  const gauche = tranche ? Math.min(large * .2, haut * 1.08 * tranche.rapport, disponible) : marge
-  const w = WIDGETS[id]!, utile = large - (gauche + marge), place9 = haut - 3.35, nombre = etroit ? null : w.nombre?.(vue) ?? null
+  const w = WIDGETS[id]!, tranche = TRANCHES[id]!, place9 = haut - 3.35
+  const marge = 1.05, sansDessin = large - 2 * marge, etroit = sansDessin < ETROIT
+  const minimum = w.largeurLecture?.(place9) ?? ETROIT
+  const disponible = large - marge - (sansDessin < minimum ? 0 : minimum)
+  const gauche = Math.min(large * .2, haut * 1.08 * tranche.rapport, disponible)
+  const utile = large - (gauche + marge), nombre = etroit ? null : w.nombre?.(vue) ?? null
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
   const nom = w.nom.length * .56 > utile - (nombre === null ? 2.4 : 4.6) - (w.exemple?.(vue) && !etroit ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
   return (
-    // --na-cote : son plus petit cote, en unites de la page ; la gravure en prend la mesure.
-    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-cote': Math.min(large, haut), '--na-gauche': gauche } as CSSProperties}>
-      <Gravure id={id} />
+    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-gauche': gauche } as CSSProperties}>
+      {tranche.dessin}
       <header>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}
                 onClick={() => w.ouvrir && agir(w.ouvrir(vue))} onKeyDown={(e) => auClavier(e, id)}>

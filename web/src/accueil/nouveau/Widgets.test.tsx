@@ -8,8 +8,7 @@ import { Accueil } from '../../composants/Accueil'
 import { ligneWidget, nouvelAccueil, vuePlan, widgets } from '../../test/accueil'
 import type { GesteIle, ListeWidgetVue, NouvelAccueilVue } from '../types'
 import { DEPARTS, estValide, type Place } from './grille'
-import { permis, WIDGETS } from './contenus'
-import { GRAVES } from './dessins'
+import { ETROIT, permis, WIDGETS } from './contenus'
 
 beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 17, 11, 20) }) })
 afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -99,19 +98,52 @@ describe('la grille de widgets', () => {
     expect(w('equipe')).not.toBeNull()
   })
 
-  it('chaque widget porte sa gravure, sous son contenu, a la mesure de son plus petit cote', () => {
-    expect(Object.keys(WIDGETS).filter((id) => !GRAVES.includes(id))).toEqual([])
-    const { menu, tous, w } = rendre()
-    // Delais tient deux lignes sur quatre colonnes, audiences quatre sur quatre : la gravure suit leur hauteur, en unites de la page.
-    expect([w('delais').style.getPropertyValue('--na-cote'), w('audiences').style.getPropertyValue('--na-cote')]).toEqual(['8.7', '18.3'])
-    for (let i = 0; i < 3; i++) fireEvent.click(menu('Ajouter')[0]!)
-    expect(tous('[data-widget]').filter((e) => !e.querySelector('svg.na-w__dessin[aria-hidden="true"] :is(path, circle, rect, ellipse)')).map((e) => e.dataset.widget)).toEqual([])
-    // Le dessin passe avant le titre : il se peint dessous, et la touche Tab ne s'y arrete pas.
-    expect(w('audiences').firstElementChild!.matches('svg.na-w__dessin')).toBe(true)
+  it('chaque carte du catalogue a son propre dessin sur la tranche, avant le titre', () => {
+    const { menu, poses, w } = rendre(), ids = Object.keys(WIDGETS)
+    for (const id of ids.filter((id) => !poses().includes(id))) {
+      fireEvent.click(menu('Ajouter').find((b) => b.textContent === WIDGETS[id]!.nom)!)
+    }
+    expect(poses()).toEqual(ids.sort())
+    const motifs = new Set<string>()
+    for (const id of ids) {
+      const carte = w(id), dessins = carte.querySelectorAll(':scope > svg.na-w__dessin')
+      expect(dessins, id).toHaveLength(1)
+      const dessin = dessins[0]!
+      expect(dessin.matches('.na-w__tranche[aria-hidden="true"]:first-child'), id).toBe(true)
+      expect(dessin.querySelector('[tabindex], a'), id).toBeNull()
+      const traces = [...dessin.querySelectorAll('path')].map((p) => p.getAttribute('d')).join(' ')
+      expect(traces, id).not.toBe('')
+      expect(motifs.has(traces), id).toBe(false)
+      motifs.add(traces)
+    }
+  })
+
+  it('le dessin grandit avec la carte et laisse la place de lire les lignes', () => {
+    const { w, redessiner } = rendre()
+    for (const id of Object.keys(WIDGETS)) {
+      const largeur = (l: number, h: number) => {
+        redessiner(avec({ grille: seul(id, l, h) }))
+        return Number(w(id).style.getPropertyValue('--na-gauche'))
+      }
+      const bas = largeur(6, 2)
+      expect(bas, id).toBeGreaterThan(0)
+      expect(largeur(6, 4), id).toBeGreaterThan(bas)
+      // Sur trois colonnes la carte fait 16,1 unités, dont 1,05 de marge droite.
+      expect(largeur(3, 4), id).toBeLessThanOrEqual(16.1 - 1.05 - ETROIT)
+    }
   })
 })
 
 describe('ce que montre chaque widget', () => {
+  it('la gazette laisse l’article lisible et cliquable sur quatre colonnes', () => {
+    const { w, gestes, texte } = rendre(avec({ grille: seul('actualites', 4, 2) }))
+    const article = w('actualites').querySelector('.na-w__article')
+    expect(article).not.toBeNull()
+    expect(texte('actualites')).toContain('Alerte fraude')
+    fireEvent.click(article!)
+    expect(gestes()[0]?.[0]).toBe('rediger')
+  })
+
   it('associe le balancier aux calendriers et le stylo aux actes, sans changer les dates ni leur action', () => {
     const { w, gestes, tous, redessiner } = rendre()
     const feuillets = (id: string) => tous(`[data-widget=${id}] .na-w__ligne > em`)

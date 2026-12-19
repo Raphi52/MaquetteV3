@@ -405,9 +405,14 @@
   border-radius: calc(var(--na-u) * 1.2);
 }
 .na-w {
-  /* Un etage a lui : la gravure se glisse entre son fond et son contenu. */
+  --na-encre: rgb(var(--na-ombre));
+  --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
+  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
+  --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
+  --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
+  /* Le dessin se glisse entre le fond et le contenu et mord sur la gouttière
+     sans toucher au cadre mesuré par la grille ni à ses poignées. */
   isolation: isolate;
-  overflow: hidden;
   padding: calc(var(--na-u) * .85) calc(var(--na-u) * 1.05) 0 calc(var(--na-u) * var(--na-gauche));
   cursor: grab;
   touch-action: none;
@@ -423,37 +428,6 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* La gravure : un trait d'or pale, coupe par le coin du bas a droite, qui grandit avec le widget. */
-.na-w__dessin:not(.na-w__tranche) {
-  right: 0;
-  bottom: 0;
-  height: calc(var(--na-u) * clamp(6.5, var(--na-cote) * .74, 15));
-  aspect-ratio: 1;
-  overflow: visible;
-  transform: translate(12%, 14%);
-  color: var(--na-metal-1);
-  opacity: .45;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: calc(var(--na-u) * .09);
-  transition: height .42s cubic-bezier(.34, 1.32, .64, 1);
-}
-.na-w__dessin:not(.na-w__tranche) * { vector-effect: non-scaling-stroke; }
-
-/* Sur la tranche et Feuillets datés (conv-2900). Le dessin mord sur la gouttière
-   d'une unité sans toucher au cadre mesuré par la grille ni à ses poignées. */
-.na-w:has(> .na-w__tranche) {
-  overflow: visible;
-  --na-encre: rgb(var(--na-ombre));
-  --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
-  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
-  --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
-  --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
-}
-.rig-na--nuit .na-w:has(> .na-w__tranche) {
-  --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
-  --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
-}
 .na-w__tranche {
   left: calc(var(--na-u) * -.55);
   top: 50%;
@@ -464,6 +438,7 @@
 }
 .na-w__balancier { transform-origin: 29px 52px; transform: rotate(6deg); }
 .na-w__plume { transform: translateY(-13px); }
+.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__mobile { transform: var(--na-geste); }
 .na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__balancier { transform: rotate(-6deg); }
 .na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__aiguille { transform: rotate(40deg); }
 .na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__plume { transform: translateY(1px); }
@@ -488,9 +463,7 @@
 }
 .na-w__feuillet { inset: 0; width: 100%; height: 100%; }
 /* Laisser le contour du clavier dans la zone visible, même aux extrémités de la liste. */
-.na-w:has(> .na-w__tranche) .na-w__liste { margin-inline: 0; }
-.na-w:has(> .na-w__tranche) .na-w__ligne { gap: calc(var(--na-u) * .5); padding-right: calc(var(--na-u) * .3); }
-.na-w:has(> .na-w__tranche) .na-w__ligne:focus-visible {
+.na-page .na-w__ligne:focus-visible {
   outline-offset: calc(var(--na-u) * -.18);
   background: var(--na-survol);
 }
@@ -498,11 +471,13 @@
 .na-w__ligne:is(:has(em:hover), :focus-visible) .na-w__page { transform: translateY(-2px) rotate(3deg); }
 .na-w__ligne:is(:has(em:hover), :focus-visible) .na-w__pointe { transform: translate(-1px, 1px) rotate(-14deg); }
 @media (prefers-reduced-motion: no-preference) {
-  .na-w__balancier, .na-w__aiguille, .na-w__plume, .na-w__page, .na-w__pointe {
+  .na-w__mobile, .na-w__balancier, .na-w__aiguille, .na-w__plume, .na-w__page, .na-w__pointe {
     transition: transform .47s cubic-bezier(.18, .79, .24, 1);
   }
 }
 .rig-na--nuit .na-w {
+  --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
+  --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
   background: radial-gradient(90% 100% at 25% 20%, color-mix(in srgb, var(--na-metal-2) 7%, transparent), transparent 80%), var(--na-surface);
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 34%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
 }
@@ -578,9 +553,9 @@
 .na-w:is(:hover, .na-w--tire) .na-w__poignee--se::after { width: calc(var(--na-u) * 1.05); height: calc(var(--na-u) * 1.05); opacity: 1; }
 
 /* Les contenus. */
-.na-w__liste { display: grid; grid-auto-rows: calc(var(--na-u) * var(--na-ligne)); column-gap: calc(var(--na-u) * 1.6); margin: 0 calc(var(--na-u) * -.35); overflow: hidden auto; touch-action: pan-y; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.na-w__liste { display: grid; grid-auto-rows: calc(var(--na-u) * var(--na-ligne)); column-gap: calc(var(--na-u) * 1.6); overflow: hidden auto; touch-action: pan-y; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .na-w:hover .na-w__liste { scrollbar-color: color-mix(in srgb, var(--na-second) 55%, transparent) transparent; }
-.na-page .na-w__ligne { display: flex; align-items: center; gap: calc(var(--na-u) * .75); min-width: 0; width: 100%; height: 100%; padding: 0 calc(var(--na-u) * .5) 0 calc(var(--na-u) * .35); border-radius: calc(var(--na-u) * .6); scroll-snap-align: start; }
+.na-page .na-w__ligne { display: flex; align-items: center; gap: calc(var(--na-u) * .5); min-width: 0; width: 100%; height: 100%; padding: 0 calc(var(--na-u) * .3) 0 calc(var(--na-u) * .35); border-radius: calc(var(--na-u) * .6); scroll-snap-align: start; }
 .na-page :is(button.na-w__ligne, .na-w__texte):hover { background: var(--na-survol); }
 .na-w__ligne > i { flex: none; width: calc(var(--na-u) * .34); height: calc(var(--na-u) * 1.8); border-radius: calc(var(--na-u) * 9); background: var(--na-c, var(--na-filet)); }
 .na-w__ligne > span, .na-page .na-w__texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--na-u) * .99); line-height: 1.2; color: var(--na-second); }
@@ -612,8 +587,10 @@
 .na-w__bande small:first-of-type { transform: none; }
 .na-w__bande small:last-of-type { transform: translateX(-100%); }
 .na-w__rangee { display: flex; align-items: flex-end; gap: calc(var(--na-u) * 1); height: calc(var(--na-u) * 4.6); }
-.na-w__rangee--large { gap: calc(var(--na-u) * 1.6); }
-.na-w__barres { display: flex; align-items: flex-end; gap: calc(var(--na-u) * .32); flex: 1; height: 100%; min-height: calc(var(--na-u) * 2); }
+.na-w__rangee--large { gap: min(6%, calc(var(--na-u) * 1.6)); }
+/* Sur trois colonnes le dessin et la légende laissent peu de largeur au graphique.
+   L'espacement entre les heures rétrécit avec lui. */
+.na-w__barres { display: flex; align-items: flex-end; gap: min(2.5%, calc(var(--na-u) * .32)); flex: 1; height: 100%; min-height: calc(var(--na-u) * 2); }
 .na-w__barres i { flex: 1; border-radius: calc(var(--na-u) * .3) calc(var(--na-u) * .3) calc(var(--na-u) * .1) calc(var(--na-u) * .1); background: linear-gradient(var(--na-accent), color-mix(in srgb, var(--na-accent) 62%, var(--na-surface))); }
 .na-w__barres .na-w__rien { height: calc(var(--na-u) * .25); background: var(--na-filet); }
 .na-page .na-w__mode { display: flex; justify-content: space-between; height: calc(var(--na-u) * 2); font-size: calc(var(--na-u) * 1.1); line-height: calc(var(--na-u) * 2); border-top: calc(var(--na-u) * .08) solid var(--na-filet); }

@@ -27,6 +27,8 @@ export interface Widget {
   ouvrir?: (vue: NouvelAccueilVue) => Action
   /** Le compteur a cote du titre. */
   nombre?: (vue: NouvelAccueilVue) => number | null
+  /** Place à préserver pour que le dessin ne fasse pas basculer le contenu en compteur. */
+  largeurLecture?: (haut: number) => number
   /** Ces lignes sont des exemples, pas les donnees du greffe. */
   exemple?: (vue: NouvelAccueilVue) => boolean
   permis?: (vue: NouvelAccueilVue) => boolean
@@ -35,6 +37,7 @@ export interface Widget {
 
 /** En dessous de cette largeur, un nombre vaut mieux qu'une liste coupee. */
 export const ETROIT = 12.5
+const largeurArticle = (haut: number) => haut < 8 ? 18 : ETROIT
 /** La hauteur d'une ligne de deux textes : au moins, et au plus quand il y a de la place. */
 const LIGNE = 2.5, LIGNE_HAUTE = 3.05
 
@@ -210,9 +213,10 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
   arrivees: { nom: 'Arrivées du jour', court: 'Arrivées', icone: 'corbeille-arrivee', ...lu('arrivees', Arrivees), nombre: () => null },
   actualites: {
     nom: 'Actualités du greffe', court: 'Actualités', icone: 'megaphone', ouvrir: () => ({ geste: 'rediger' }), nombre: (vue) => vue.actualites.length,
+    largeurLecture: largeurArticle,
     Corps: ({ vue: { actualites }, large, haut, agir }) => {
       const [une] = actualites, alerte = actualites.some((a) => a.filet === 'act-fraude'), lire = () => agir({ geste: 'rediger' })
-      if (large < ETROIT || (large < 18 && haut < 8)) return <Gros nombre={actualites.length} texte={alerte ? 'alerte fraude' : pluriel(actualites.length, 'actualité', 'actualités')} presse={alerte} />
+      if (large < largeurArticle(haut)) return <Gros nombre={actualites.length} texte={alerte ? 'alerte fraude' : pluriel(actualites.length, 'actualité', 'actualités')} presse={alerte} />
       if (!une) return <Vide>Aucune actualité en ce moment.</Vide>
       if (actualites.length > 1) return <Liste large={large} haut={haut} lignes={actualites.map((a, i) => <Ligne key={i} nom={a.titre} detail={a.message} gravite={a.filet === 'act-fraude' ? 3 : 1} ouvrir={lire} />)} />
       return <button type="button" className="na-w__article" title="Lire l'actualité" onClick={lire}><b>{insecable(une.titre)}</b><span style={{ WebkitLineClamp: Math.max(1, Math.floor((haut - 1.9) / 1.55)) }}>{insecable(une.message)}</span></button>
