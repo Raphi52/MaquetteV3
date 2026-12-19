@@ -360,6 +360,14 @@ internal static class Programme
     private static IConfiguration Config(params (string Cle, string Valeur)[] valeurs)
         => new ConfigurationBuilder().AddInMemoryCollection(valeurs.Select(v => new KeyValuePair<string, string?>(v.Cle, v.Valeur))).Build();
 
+    /// <summary>Le reglage du serveur de dev, trouve en remontant depuis le dossier du banc jusqu'a la racine du depot.</summary>
+    private static string? ReglageDuServeurDeDev()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (Path.Combine(d.FullName, "Serveur", "appsettings.Development.json") is var f && File.Exists(f)) return f;
+        return null;
+    }
+
     private static void Reglages()
     {
         Exiger(OptionsSignature.Lire(Config()) is null, "section AnalyseDepots:Signature absente : détecteur éteint");
@@ -373,6 +381,13 @@ internal static class Programme
                "un seuil plus exigeant que le seuil calibré est accepté");
         Exiger(OptionsSignature.Lire(Config((OptionsSignature.CleSeuil, OptionsSignature.SeuilCalibre.ToString(CultureInfo.InvariantCulture))))?.Seuil == OptionsSignature.SeuilCalibre,
                "jumeau : le seuil calibré lui-même est accepté");
+        // Le serveur de dev (Serveur/appsettings.Development.json, celui de donnees-dev.ps1) ALLUME le detecteur, comme la mesure de
+        // docs/analyse-dca/fiabilite.md : sans sa section, l'ecran montrerait une analyse sans signature (objection de la relecture finale
+        // du plan, 19/12/2026).
+        var reglageDev = ReglageDuServeurDeDev();
+        Exiger(reglageDev is not null
+               && OptionsSignature.Lire(new ConfigurationBuilder().AddJsonFile(reglageDev, optional: false).Build()) is { Seuil: OptionsSignature.SeuilCalibre },
+               $"le serveur de dev allume le détecteur au seuil calibré ({reglageDev ?? "Serveur/appsettings.Development.json introuvable"})");
         foreach (var refuse in new[] { (OptionsSignature.SeuilCalibre - 0.01).ToString(CultureInfo.InvariantCulture), "1", "0.5" })
         {
             try

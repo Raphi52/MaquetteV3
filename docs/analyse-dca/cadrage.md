@@ -191,8 +191,10 @@ l'utilisateur comme limites de données : le plan se clôt avec elles, sans les 
   manquent au partage de dev. Élargir le banc demande un accès en lecture à ces pièces.
 - **Lecture par IA fermée** : aucune pièce ne sort du poste ; les contrôles que le code ne tranche pas restent « je ne sais
   pas » et partent au greffier.
-- **4 contrôles de RIG v2 absents** : cohérence titre / intitulé, type de document, pièces fusionnées, rapport du
-  commissaire aux comptes complet (lecture de la pièce nécessaire).
+- **6 contrôles de RIG v2 absents** (`fiabilite.md`, section « Les contrôles de RIG v2 que le moteur V3 ne fait pas ») :
+  cohérence titre / intitulé, type de document, pièces fusionnées, rapport du commissaire aux comptes complet — lecture
+  de la pièce nécessaire — ; fichier trop volumineux et présence d'un grand livre — rendus par RIG v2 sur 1 et 2 dépôts
+  seulement, aucun tranché par un greffier : non mesurables.
 - **41 dépôts « impossibles »** sur la copie de dev : leurs pièces ne sont pas sur le partage.
 - Hors du travail DCA : le banc `AnalyseDcaStockageCheck` est instable sous charge (rouge une fois en passage complet, vert
   seul trois fois, cause non reproduite) ; `SocleSupervisionCheck` reste rouge pour 2 sites hors plan
