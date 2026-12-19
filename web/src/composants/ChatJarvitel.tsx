@@ -35,11 +35,20 @@ export interface DemandeJarvitel {
   n: number
 }
 
-/** Un echange passe, rouvert depuis la liste des conversations : son fil Autowin et ce que l'agent y a lu. */
+/** Une ecriture que l'agent a confirmee et que Jarvitel a jouee (Pont/HistoriqueJarvitel.cs, MessageEchange « ecriture ») :
+ *  le resume que la carte montrait, ce qu'elle a donne et quand. */
+export interface EcritureConfirmee {
+  de: 'ecriture'
+  texte: string
+  resultat: string | null
+  instant: string
+}
+
+/** Un echange passe, rouvert depuis la liste des conversations : son fil Autowin, ce que l'agent y a lu et les ecritures confirmees. */
 export interface RepriseJarvitel {
   fil: string
   numero: number
-  messages: { de: 'agent' | 'jarvitel', texte: string }[]
+  messages: ({ de: 'agent' | 'jarvitel', texte: string } | EcritureConfirmee)[]
 }
 
 export interface ProprietesChatJarvitel {
@@ -60,6 +69,9 @@ export interface ProprietesChatJarvitel {
 type Message =
   | { de: 'agent' | 'jarvitel' | 'erreur', texte: string }
   | { de: 'confirmation', id: string }
+  | EcritureConfirmee
+
+const heure = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
 
 const AUCUNE: Confirmation[] = []
 
@@ -200,6 +212,18 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
               <div className="rig-chat__reponse rig-chat__msg--confirmation" key={'c-' + m.id}>
                 <MarqueJarvitel />
                 <ConfirmationJarvitel confirmation={c} decidee={decidee ?? (() => {})} />
+              </div>
+            )
+          }
+          if (m.de === 'ecriture') {
+            return (
+              <div className="rig-chat__reponse rig-chat__msg--jarvitel rig-chat__msg--ecriture" key={i}>
+                <MarqueJarvitel />
+                <span>
+                  <strong>Écriture confirmée</strong> · <time dateTime={m.instant}>{heure.format(new Date(m.instant))}</time>
+                  <br />{m.texte}
+                  {m.resultat && <><br />Résultat : {m.resultat}</>}
+                </span>
               </div>
             )
           }

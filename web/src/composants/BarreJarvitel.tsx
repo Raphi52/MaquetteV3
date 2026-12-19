@@ -143,7 +143,9 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
     setHistorique(false)
     setDemande(null)
     setEchange({ ecran, capture: null, numero: ++numero.current,
-                 reprise: { fil: e.fil, numero: e.numero, messages: e.messages.map(({ de, texte }) => ({ de, texte })) } })
+                 reprise: { fil: e.fil, numero: e.numero, messages: e.messages.map(m => m.de === 'ecriture'
+                   ? { de: m.de, texte: m.texte, resultat: m.resultat ?? null, instant: m.instant }
+                   : { de: m.de, texte: m.texte }) } })
   }
 
   // Echap ferme l'echange ou la liste seuls : l'ecran ou l'affaire dessous restent ouverts.

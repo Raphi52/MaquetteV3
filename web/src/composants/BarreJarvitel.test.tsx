@@ -407,6 +407,30 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     ])
   })
 
+  // Lot 7 du plan « Jarvitel agit dans RIG » : chaque ecriture confirmee est notee dans la conversation (Pont/HistoriqueJarvitel.cs).
+  it('une ecriture confirmee se relit dans la conversation : la liste la compte, l\'echange rouvert dit son heure, son resume et son resultat', async () => {
+    const avecEcriture = [{ fil: 'conv-2830', numero: 12, ecran: 'Commandes web', debut: '2026-12-19T09:00:00+01:00', dernier: '2026-12-19T09:04:00+01:00',
+      messages: [{ de: 'agent', texte: 'traite les commandes web du jour', instant: '2026-12-19T09:00:00+01:00' },
+                 { de: 'ecriture', texte: 'Valider 2 commande(s) web au nom de Agent BANC.', resultat: '2 commande(s) validée(s), 0 refusée(s) par le serveur.',
+                   instant: '2026-12-19T09:03:00+01:00' },
+                 { de: 'jarvitel', texte: 'C’est fait : 2 commandes validées.', instant: '2026-12-19T09:04:00+01:00' }] }]
+    installerFauxPont({ 'CarnetJarvitel.Disponible': () => true, 'HistoriqueJarvitel.Lister': () => avecEcriture })
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: 'Conversations' }))
+    const ligne = (await screen.findByRole('list', { name: 'Vos conversations avec Jarvitel' })).querySelector('li')!.textContent
+    expect(ligne).toContain('2 messages')
+    expect(ligne).toContain('1 écriture confirmée')
+    fireEvent.click(screen.getByRole('button', { name: /traite les commandes web du jour/ }))
+    const texte = screen.getByRole('log', { name: 'Échange avec Jarvitel' }).textContent ?? ''
+    // L'heure telle que le poste l'affiche (son fuseau), entre la phrase de l'agent et la reponse de Jarvitel.
+    const heure = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date('2026-12-19T09:03:00+01:00'))
+    const morceaux = ['traite les commandes web du jour', `Écriture confirmée · ${heure}`, 'Valider 2 commande(s) web au nom de Agent BANC.',
+                      'Résultat : 2 commande(s) validée(s), 0 refusée(s) par le serveur.', 'C’est fait : 2 commandes validées.']
+    const places = morceaux.map(m => texte.indexOf(m))
+    expect(places.every(p => p >= 0), texte).toBe(true)
+    expect([...places].sort((a, b) => a - b)).toEqual(places)
+  })
+
   it('liste ouverte, une phrase dans la barre ouvre un echange neuf, capture comprise', async () => {
     const pont = installerFauxPont({
       'CarnetJarvitel.Disponible': () => true,

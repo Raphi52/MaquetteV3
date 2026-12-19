@@ -31,6 +31,32 @@ public static class RoutesIdentite
     /// le compte reste celui de la session Windows. Lot 54 du plan-0b5d53ce (12/12/2026).
     /// </summary>
     public const string EnTetePoste = "X-RigV3-Poste";
+
+    /// <summary>
+    /// En-tete qui dit qu'un appel vient de JARVITEL, par la porte de l'application de l'agent (Pont/PorteJarvitel.cs) : sa valeur est
+    /// le fil Autowin de l'echange (« conv-123 »). Pose PAR REQUETE (Pont/ClientServeur.AuNomDeJarvitel), jamais sur tous les appels
+    /// du client. Le serveur l'ajoute a la ligne du journal des gestes (soc.Journal.Jarvitel) : l'auteur reste l'agent, avec la
+    /// mention « par Jarvitel ». Un libelle, pas une identite, comme <see cref="EnTetePoste"/> ; une valeur illisible
+    /// (<see cref="FilJarvitel"/> rend null) est ignoree. Lot 7 du plan « Jarvitel agit dans RIG » (plan-a1f4ec4b, 19/12/2026).
+    /// </summary>
+    public const string EnTeteJarvitel = "X-RigV3-Jarvitel";
+
+    /// <summary>Le plus long fil lisible : « conv- » et 12 chiffres (Pont/ChatJarvitel.cs, NomDeFil).</summary>
+    public const int FilJarvitelAuPlus = 17;
+
+    /// <summary>
+    /// Le fil Autowin lu dans <paramref name="valeur"/> (<see cref="EnTeteJarvitel"/>) : « conv- » suivi de 1 a 12 chiffres, espaces
+    /// autour retires ; null pour toute autre valeur (vide, plusieurs valeurs, autre texte), qui est alors ignoree.
+    /// </summary>
+    public static string? FilJarvitel(string? valeur)
+    {
+        var fil = valeur?.Trim();
+        if (fil is null || !fil.StartsWith("conv-", StringComparison.Ordinal)) return null;
+        var chiffres = fil.AsSpan("conv-".Length);
+        foreach (var c in chiffres)
+            if (!char.IsAsciiDigit(c)) return null;
+        return chiffres.Length is >= 1 and <= 12 ? fil : null;
+    }
 }
 
 /// <summary>Les valeurs de <see cref="IdentiteAgent.Statut"/>, dans l'ordre des controles de la V2.</summary>

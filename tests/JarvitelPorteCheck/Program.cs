@@ -15,7 +15,10 @@ using RigV3Desktop.Pont;
 //   - un outil d'ECRITURE declare par ce banc seul (jamais au catalogue de l'application) n'execute RIEN avant
 //     PorteJarvitel.Decider(id, true) ; un refus, un delai depasse (raccourci ici) ou une fermeture n'executent rien ;
 //     aucune route HTTP ne peut confirmer a la place de l'agent ;
-//   - rig.mjs rend ses codes de sortie distincts, et n'ecrit jamais le jeton.
+//   - rig.mjs rend ses codes de sortie distincts, et n'ecrit jamais le jeton ;
+//   - TRACE (lot 7, 19/12/2026) : rig.mjs dit le fil de l'echange (AUTOWIN_CONVERSATION_ID, ou --fil qui l'emporte) ; la porte le pose
+//     sur les appels au serveur de la lecture, de la preparation et de l'execution (ClientServeur.FilJarvitel), jamais au-dela ;
+//     un fil illisible n'est pas transmis.
 
 internal sealed record ParametresBanc([Description("ce que le banc ecrit ; « ! » fait refuser la preparation, « panne » l'execution")] string Valeur);
 
@@ -24,11 +27,17 @@ internal static class OutilsDuBanc
 {
     public static int Preparations;
     public static int Executions;
+    /// <summary>Le fil Jarvitel que le client du serveur portait a la derniere preparation et a la derniere execution.</summary>
+    public static string? FilPreparation, FilExecution;
+
+    [OutilJarvitel("banc-fil", Description = "Lecture du banc JarvitelPorteCheck : le fil Jarvitel que porteraient les appels au serveur.")]
+    public static string FilVu() => ClientServeur.FilJarvitel ?? "aucun";
 
     [OutilJarvitel("banc-ecrire", Description = "Outil d'ecriture du banc JarvitelPorteCheck.", Ecriture = true, Executer = nameof(Ecrire))]
     public static PlanEcriture Preparer(ParametresBanc p)
     {
         Interlocked.Increment(ref Preparations);
+        FilPreparation = ClientServeur.FilJarvitel;
         if (p.Valeur == "!") throw new InvalidOperationException("contrôle refusé : valeur interdite");
         return new PlanEcriture($"Écrire « {p.Valeur} »", p.Valeur.Length == 0 ? [] : [$"Ligne 1 : {p.Valeur}", "Ligne 2 : fin"], p.Valeur);
     }
@@ -36,6 +45,7 @@ internal static class OutilsDuBanc
     private static object Ecrire(PlanEcriture plan)
     {
         Interlocked.Increment(ref Executions);
+        FilExecution = ClientServeur.FilJarvitel;
         if ((string?)plan.Donnees == "panne") throw new InvalidOperationException("la base a refusé l'écriture");
         return new { ecrit = plan.Donnees };
     }
@@ -308,12 +318,37 @@ internal static class Programme
         Exiger(r10.Code == 0 && r10.Sortie.Contains("\"execute\"") && r10.Sortie.Contains("\"Z\"") && OutilsDuBanc.Executions == executions + 1,
                $"rig.mjs agir confirmé : code 0, exécuté une fois (code {r10.Code})");
 
+        // 11b. Le fil de l'echange : rig.mjs le lit dans AUTOWIN_CONVERSATION_ID (--fil l'emporte) et la porte le pose sur les appels au
+        //      serveur de la preparation et de l'execution ; le banc, qui n'est pas dans un appel de la porte, n'en voit aucun.
+        var avecFil = NodeDansLeTour(rig, banc, "conv-42", "agir", "banc-ecrire", """{"valeur":"T"}""");
+        var idT = await AttendreDemande();
+        if (idT is not null) PorteJarvitel.Decider(idT, true);
+        var rT = await avecFil;
+        Exiger(rT.Code == 0 && OutilsDuBanc.FilPreparation == "conv-42" && OutilsDuBanc.FilExecution == "conv-42" && ClientServeur.FilJarvitel is null,
+               $"rig.mjs agir dans le tour conv-42 : préparation et exécution au nom de ce fil, rien au-delà "
+               + $"(code {rT.Code}, {OutilsDuBanc.FilPreparation ?? "null"}, {OutilsDuBanc.FilExecution ?? "null"}, {ClientServeur.FilJarvitel ?? "null"})");
+        string Vu((int Code, string Sortie, string Erreur) r)
+            => r.Code == 0 ? JsonDocument.Parse(r.Sortie).RootElement.GetProperty("resultat").GetString() ?? "" : $"code {r.Code}";
+        var vus = new[]
+        {
+            Vu(await NodeDansLeTour(rig, banc, "conv-42", "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, "conv-42", "lire", "banc-fil", "--fil", "conv-7")),
+            Vu(await NodeDansLeTour(rig, banc, "run-abc", "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, null, "lire", "banc-fil")),
+            Vu(await NodeDansLeTour(rig, banc, null, "lire", "banc-fil", "--fil", "pas-un-fil")),
+            (await Appel(HttpMethod.Post, "lire/banc-fil", "{}")).Corps.GetProperty("resultat").GetString() ?? "",
+        };
+        Exiger(vus.SequenceEqual(["conv-42", "conv-7", "aucun", "aucun", "code 1", "aucun"]),
+               $"le fil lu par la porte : celui du tour, --fil l'emporte, un fil illisible n'est pas transmis, --fil illisible = code 1, "
+               + $"sans rig.mjs aucun ([{string.Join(", ", vus)}])");
+
         // 12. Fermeture : la demande en attente est refusee, le fichier disparait, la porte ne repond plus.
+        var executeesAvantFermeture = OutilsDuBanc.Executions;
         var derniere = await Appel(HttpMethod.Post, "agir/banc-ecrire", """{"valeur":"F"}""");
         var idF = derniere.Corps.GetProperty("id").GetString()!;
         await porte.DisposeAsync();
         Exiger(!File.Exists(fichier) && PorteJarvitel.Ouverte is null && !PorteJarvitel.Decider(idF, true)
-               && OutilsDuBanc.Executions == executions + 1,
+               && OutilsDuBanc.Executions == executeesAvantFermeture,
                "fermée : fichier effacé, la demande en attente n'est plus exécutable");
         var r11 = await Node(rig, banc, "outils");
         Exiger(r11.Code == 2, $"rig.mjs après fermeture : porte absente, code 2 (code {r11.Code})");
@@ -331,7 +366,13 @@ internal static class Programme
         return null;
     }
 
-    private static async Task<(int Code, string Sortie, string Erreur)> Node(string script, string dossierPortes, params string[] arguments)
+    /// <summary>rig.mjs tel qu'Autowin le lance, ici HORS de tout tour : AUTOWIN_CONVERSATION_ID retire (le banc peut tourner dans un).</summary>
+    private static Task<(int Code, string Sortie, string Erreur)> Node(string script, string dossierPortes, params string[] arguments)
+        => NodeDansLeTour(script, dossierPortes, null, arguments);
+
+    /// <summary>rig.mjs dans le tour d'Autowin <paramref name="filDuTour"/> (AUTOWIN_CONVERSATION_ID), ou hors de tout tour (null).</summary>
+    private static async Task<(int Code, string Sortie, string Erreur)> NodeDansLeTour(string script, string dossierPortes, string? filDuTour,
+                                                                            params string[] arguments)
     {
         var info = new ProcessStartInfo("node")
         {
@@ -344,6 +385,8 @@ internal static class Programme
         info.ArgumentList.Add(script);
         foreach (var a in arguments) info.ArgumentList.Add(a);
         info.Environment["RIGV3_PORTES"] = dossierPortes;
+        if (filDuTour is null) info.Environment.Remove("AUTOWIN_CONVERSATION_ID");
+        else info.Environment["AUTOWIN_CONVERSATION_ID"] = filDuTour;
         using var processus = Process.Start(info)!;
         var sortie = processus.StandardOutput.ReadToEndAsync();
         var erreur = processus.StandardError.ReadToEndAsync();

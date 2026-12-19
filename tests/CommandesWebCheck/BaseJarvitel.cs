@@ -8,8 +8,11 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using RigV3.Base;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
+using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3Desktop.Pont;
@@ -28,12 +31,19 @@ using RigV3Desktop.Pont;
 //   - « commandes-web-mettre-en-attente » et « commandes-web-rejeter » jouent les gestes de l'ecran ; un rejet sans motif est refuse, rien
 //     n'est ecrit.
 // Les cas de l'automate restent ceux de BaseAutomate.cs (section 8), joues dans le meme banc apres l'extraction de sa preparation.
+//   - TRACE (lot 7, 19/12/2026) : chaque appel a la porte dit son fil (en-tete X-RigV3-Jarvitel, comme rig.mjs) ; chaque ligne du journal
+//     des gestes ecrite par la porte porte l'agent ET ce fil, lue « Agent BANC (par Jarvitel) » ; le MEME Valider fait a la main (le client
+//     du pont, sans porte) n'a aucune mention, ni avec un en-tete illisible ; chaque ecriture confirmee se relit dans la conversation du fil
+//     (Pont/HistoriqueJarvitel.cs, dans un dossier de reglages du banc), un refus n'y entre pas.
 // L'ENTREE QUI REND CHAQUE PARTIE ROUGE : une preparation qui retiendrait le premier des deux GAMMA validerait 3195403 ; un Executer appele
-// sans le Confirmer ecrirait au refus ; une validation au nom de l'automate porterait « Automate des commandes web » en demande.
+// sans le Confirmer ecrirait au refus ; une validation au nom de l'automate porterait « Automate des commandes web » en demande ; un
+// Executer joue hors de ClientServeur.AuNomDeJarvitel laisserait la colonne Jarvitel vide.
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 195 000 et plus.
 internal static class BancJarvitel
 {
     private const string Greffe = "9325", Agent = "banc.jarvitel";
+    /// <summary>Le fil Autowin de l'echange que le banc joue (celui que rig.mjs lit dans AUTOWIN_CONVERSATION_ID).</summary>
+    private const string Fil = "conv-3195";
     private const int IdV2Agent = 3195901;
     private const string Courriel = "requerant@exemple.fr";
     private const string Debiteur = "Retenez le débiteur dans le rapprochement pour rattacher la commande.";
@@ -249,20 +259,39 @@ internal static class BancJarvitel
             $"l'agent est ouvert sur le greffe {Greffe}, comme au lancement de l'application ({SessionAgent.NomAgent}, {SessionAgent.CodeGreffe})");
         var dossierPorte = Path.Combine(Path.GetTempPath(), "commandes-web-jarvitel-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dossierPorte);
+        // Les conversations de l'agent (Pont/HistoriqueJarvitel.cs) vont dans le dossier du banc, JAMAIS dans celles de l'utilisateur.
+        var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
+        Environment.SetEnvironmentVariable("RIGV3_ETAT", Path.Combine(dossierPorte, "accueil.json"));
         OutilsJarvitelCommandesWeb.Serveur = () => client;
-        var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel { Dossier = dossierPorte, Greffe = Greffe, Agent = Agent });
+        var porte = PorteJarvitel.Ouvrir(new OptionsPorteJarvitel
+        {
+            Dossier = dossierPorte, Greffe = Greffe, Agent = Agent, Conversations = HistoriqueJarvitel.NoterEcriture,
+        });
         try
         {
             await JouerSurLaPorteAsync(porte, Exiger, Valeur, Lignes);
+            await AlaMainAsync(client, greffe.Connexion, Exiger, Valeur, Lignes, Commande);
         }
         finally
         {
             await porte.DisposeAsync();
             OutilsJarvitelCommandesWeb.Serveur = () => ClientServeur.Actif;
             await SessionAgent.PreparerAsync(() => null, [], null);
+            Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
             try { Directory.Delete(dossierPorte, recursive: true); } catch (IOException) { }
         }
     }
+
+    /// <summary>Les ecritures confirmees notees dans la conversation du fil du banc, dans l'ordre de l'echange.</summary>
+    private static MessageEchange[] Ecritures()
+        => HistoriqueJarvitel.Lister().SingleOrDefault(e => e.Fil == Fil)?.Messages.Where(m => m.De == MessageEchange.Ecriture).ToArray() ?? [];
+
+    /// <summary>Chaque ligne du journal de l'ecran Commandes web : « IdObjet|Agent|IdAgent|Jarvitel ou - », dans l'ordre d'ecriture.</summary>
+    private static Task<List<string>> Traces(Func<string, Task<List<string>>> lignes)
+        => lignes($"""
+            SELECT CONCAT(IdObjet, '|', Agent, '|', IdAgent, '|', ISNULL(Jarvitel, '-')) FROM soc.Journal
+            WHERE Ecran = '{EcritureCommandesWeb.Ecran}' ORDER BY Id
+            """);
 
     private static async Task JouerSurLaPorteAsync(PorteJarvitel porte, Action<bool, string> Exiger, Func<string, Task<string>> Valeur,
                                                    Func<string, Task<List<string>>> Lignes)
@@ -270,10 +299,12 @@ internal static class BancJarvitel
         using var fichier = JsonDocument.Parse(await File.ReadAllTextAsync(porte.Fichier));
         var jeton = fichier.RootElement.GetProperty("jeton").GetString()!;
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{porte.Port}/"), Timeout = TimeSpan.FromSeconds(60) };
+        // Chaque appel dit le fil de l'echange, comme rig.mjs (AUTOWIN_CONVERSATION_ID du tour d'Autowin).
         async Task<(int Code, JsonElement Corps)> Appel(HttpMethod methode, string chemin, string? corps = null)
         {
             using var requete = new HttpRequestMessage(methode, chemin);
             requete.Headers.TryAddWithoutValidation("Authorization", $"Bearer {jeton}");
+            requete.Headers.TryAddWithoutValidation(RoutesIdentite.EnTeteJarvitel, Fil);
             if (corps is not null) requete.Content = new StringContent(corps, Encoding.UTF8, "application/json");
             using var reponse = await http.SendAsync(requete);
             var texte = await reponse.Content.ReadAsStringAsync();
@@ -381,10 +412,12 @@ internal static class BancJarvitel
         var finRefus = await Fin(idRefus);
         Exiger(Texte(finRefus, "statut") == "refuse" && await Etats() == etats0 && await Ecrit() == ecrit0,
             $"refus de l'agent : aucune ligne ecrite (statut « {Texte(finRefus, "statut")} », {await Etats()}, {await Ecrit()})");
+        Exiger(Ecritures().Length == 0, $"refus de l'agent : rien n'entre dans la conversation comme écriture ({Ecritures().Length})");
 
         // --- E. TRAITER, CONFIRME : les 2 validees au nom de l'agent, l'ambigue reste a traiter ; rien au nom de l'automate.
         var confirmee = await Agir("commandes-web-traiter", """{"seulementRecuesAujourdhui":true}""");
         var idConfirme = Texte(confirmee.Corps, "id");
+        var avantConfirmer = DateTimeOffset.Now;
         Exiger(confirmee.Code == 202 && PorteJarvitel.Decider(idConfirme, true), "l'agent confirme la carte");
         var finConfirme = await Fin(idConfirme);
         var bilan = Resultat(finConfirme);
@@ -409,6 +442,17 @@ internal static class BancJarvitel
             $"journal : les deux Valider, a l'ecran Commandes web, au nom de l'agent ; aucun passage ni compte de l'automate ([{string.Join(" ; ", journal)}])");
         var editions = await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION");
         Exiger(editions == "4", $"les editions de chaque validation (lettre et etat) sont posees : {editions}");
+        // TRACE : l'auteur reste l'agent (son nom, son identifiant), la ligne porte en plus le fil de l'echange Jarvitel.
+        var idAgent = await Valeur($"SELECT Id FROM soc.Compte WHERE CompteWindows = '{Agent}'");
+        var traces = await Traces(Lignes);
+        Exiger(traces.SequenceEqual([$"3195401|{SessionAgent.NomAgent}|{idAgent}|{Fil}", $"3195402|{SessionAgent.NomAgent}|{idAgent}|{Fil}"]),
+            $"journal des deux Valider par la porte : l'agent ET la mention Jarvitel (son fil) ([{string.Join(" ; ", traces)}])");
+        // La conversation du fil note l'ecriture confirmee : son heure, le resume de la carte, le resultat.
+        var notees = Ecritures();
+        Exiger(notees is [var ecriture] && ecriture.Texte == Texte(confirmee.Corps, "resume") && ecriture.Resultat == Texte(bilan, "resume")
+               && ecriture.Instant >= avantConfirmer && ecriture.Instant <= DateTimeOffset.Now,
+            $"conversation {Fil} : l'écriture confirmée y est notée, heure, résumé et résultat "
+            + $"([{string.Join(" ; ", notees.Select(m => $"{m.Instant:HH:mm:ss} « {m.Texte} » → « {m.Resultat} »"))}])");
 
         // --- F. UN RATTACHEMENT CHOISI : 3195404 (aucun debiteur) validee sur EPSILON, le dossier que l'agent a choisi.
         var rattachee = await Agir("commandes-web-traiter", """{"commandes":[3195404],"rattachements":[{"commande":3195404,"dossier":"D3195005"}]}""");
@@ -449,5 +493,65 @@ internal static class BancJarvitel
             $"rejet au nom de l'agent, le message du serveur (celui de l'ecran) rendu ({Texte(finRejet, "statut")} « {Texte(Resultat(finRejet), "message")}{Texte(finRejet, "erreur")} »)");
         Exiger(await Etats() == $"3195401=V/{IdV2Agent},3195402=V/{IdV2Agent},3195403=A/-,3195404=V/{IdV2Agent},3195405=A/-,3195406=T/-,3195408=R/{IdV2Agent}",
             $"a la fin : l'ambigue reste a traiter, la saisie au guichet et l'attente d'origine ne sont jamais touchees ({etatsAvant} -> {await Etats()})");
+        // Les quatre ecritures confirmees (traiter, rattachement choisi, attente, rejet) sont dans la conversation, dans l'ordre ; les
+        // demandes refusees avant toute carte (deja en attente, rejet sans motif) n'y sont pas.
+        var toutes = Ecritures();
+        Exiger(toutes.Length == 4 && toutes[0].Resultat == Texte(bilan, "resume") && toutes[2].Texte.StartsWith("Mettre en attente", StringComparison.Ordinal)
+               && toutes[3].Resultat == Texte(Resultat(finRejet), "message") && toutes.Zip(toutes.Skip(1)).All(p => p.First.Instant <= p.Second.Instant),
+            $"conversation {Fil} : les 4 écritures confirmées, dans l'ordre ([{string.Join(" ; ", toutes.Select(m => $"« {m.Texte} » → « {m.Resultat} »"))}])");
+    }
+
+    /// <summary>
+    /// H. LE MEME GESTE A LA MAIN : Valider, par le client du pont (comme l'ecran : la preparation de l'automate puis
+    /// EcranGenere.EnvoyerGesteAsync), sans la porte. Sa ligne du journal porte l'agent, sans mention Jarvitel ; un en-tete
+    /// X-RigV3-Jarvitel illisible est ignore. Le journal lu par le serveur dit « (par Jarvitel) » des seules lignes de la porte.
+    /// </summary>
+    private static async Task AlaMainAsync(ClientServeur client, string connexion, Action<bool, string> Exiger, Func<string, Task<string>> Valeur,
+                                           Func<string, Task<List<string>>> Lignes,
+                                           Func<int, string, string, string, string?, string, bool, Task> commande)
+    {
+        // La regle du fil, partagee par la porte et le serveur : « conv- » et 1 a 12 chiffres ASCII, rien d'autre.
+        string?[] lus = [.. new string?[] { Fil, " conv-7 ", "conv-", "conv-1234567890123", "conv-12,conv-13", "CONV-12", "conv-\u0661\u0662", "conv-12;x", null }
+            .Select(RoutesIdentite.FilJarvitel)];
+        Exiger(lus.SequenceEqual([Fil, "conv-7", null, null, null, null, null, null, null]),
+            $"fil Jarvitel : « conv-<1 à 12 chiffres> » lisible, toute autre valeur ignorée ([{string.Join(", ", lus.Select(l => l ?? "null"))}])");
+
+        async Task<ResultatGeste> ValiderAlaMain(int id, RattachementCommandeWeb[]? rattachements = null)
+        {
+            var preparees = await client.EnvoyerAsync<PreparationCommandesWeb, CommandesPreparees>(
+                RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Preparer, Greffe), new PreparationCommandesWeb([id], rattachements));
+            var c = preparees.Commandes.Single();
+            if (c.Manque is not null || c.Valeurs is null) return new ResultatGeste(false, $"préparation de {id} : {c.Manque}");
+            return await EcranGenere.EnvoyerGesteAsync(client, Greffe, RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Valider, Greffe),
+                new GesteEcran(TypeGeste.Decider, [id.ToString(System.Globalization.CultureInfo.InvariantCulture)], c.Valeurs) { Nom = "Valider" });
+        }
+
+        var avant = (await Traces(Lignes)).Count;
+        var main = await ValiderAlaMain(3195403, [new RattachementCommandeWeb(3195403, 3195003)]);
+        // Un en-tete illisible (ici « ; » dans le fil) : la porte ne l'enverrait jamais, le serveur l'ignore s'il arrive.
+        await commande(3195409, "IG", "IG-61218-J9", "A", "419500002", "BETA JARVITEL SARL", false);
+        ResultatGeste illisible;
+        using (ClientServeur.AuNomDeJarvitel("conv-3195;x")) illisible = await ValiderAlaMain(3195409);
+        var idAgent = await Valeur($"SELECT Id FROM soc.Compte WHERE CompteWindows = '{Agent}'");
+        var traces = (await Traces(Lignes)).Skip(avant).ToArray();
+        Exiger(main.Fait && illisible.Fait
+               && traces.SequenceEqual([$"3195403|{SessionAgent.NomAgent}|{idAgent}|-", $"3195409|{SessionAgent.NomAgent}|{idAgent}|-"]),
+            $"le meme Valider a la main : l'agent, sans mention Jarvitel, meme avec un en-tete illisible "
+            + $"({main.Message} / {illisible.Message} ; [{string.Join(" ; ", traces)}])");
+
+        // Le journal tel que l'ecran « Journal des gestes » le lit : « Agent BANC (par Jarvitel) » pour les lignes de la porte seules.
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        var nom = SessionAgent.NomAgent!;
+        var vue = await JournalGestes.LireAsync(cn, new Appelant(int.Parse(idAgent, System.Globalization.CultureInfo.InvariantCulture), Agent, nom,
+                                                                 false, false, false), toutLeGreffe: true, null, null, null, null, CancellationToken.None);
+        var ecran = vue.Lignes.Where(l => l.Ecran == EcritureCommandesWeb.Ecran).ToArray();
+        var parJarvitel = ecran.Count(l => l.Qui == nom + JournalGestes.MentionJarvitel && l.Phrase.StartsWith(l.Qui + " ", StringComparison.Ordinal));
+        var aLaMain = ecran.Count(l => l.Qui == nom && l.Phrase.StartsWith(nom + " a ", StringComparison.Ordinal));
+        var marquees = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE Ecran = '{EcritureCommandesWeb.Ecran}' AND Jarvitel = '{Fil}'");
+        Exiger(parJarvitel.ToString(System.Globalization.CultureInfo.InvariantCulture) == marquees && parJarvitel >= 3 && aLaMain == 2
+               && parJarvitel + aLaMain == ecran.Length,
+            $"journal lu : « {nom}{JournalGestes.MentionJarvitel} » pour les {marquees} lignes de la porte, « {nom} » pour les 2 faites a la main "
+            + $"([{string.Join(" ; ", ecran.Select(l => l.Phrase))}])");
     }
 }

@@ -103,6 +103,8 @@ public partial class MainWindow : Window
                 Greffe = Pont.SessionAgent.CodeGreffe,
                 Agent = Pont.SessionAgent.Identite?.Compte ?? Environment.UserName,
                 SurLeFil = action => Dispatcher.InvokeAsync(action).Task.Unwrap(),
+                // Chaque ecriture confirmee se relit dans la conversation de son echange (bouton « Conversations » de la barre).
+                Conversations = Pont.HistoriqueJarvitel.NoterEcriture,
             });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)

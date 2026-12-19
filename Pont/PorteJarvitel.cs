@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
 
@@ -29,6 +30,12 @@ namespace RigV3Desktop.Pont;
 //   GET  /demande/<id>      l'etat d'une demande d'ecriture (en-attente, en-cours, execute, refuse, erreur)
 // Aucune route ne decide : seul le « Confirmer » de l'agent (PorteJarvitel.Decider, appele par la page) fait executer.
 // Refus, ou DelaiDeDecision sans reponse : rien n'est execute, la demande dit « refusé par l'agent ».
+//
+// TRACE (lot 7, 19/12/2026) : rig.mjs dit de quel echange vient l'appel, par l'en-tete X-RigV3-Jarvitel = le fil Autowin
+// (AUTOWIN_CONVERSATION_ID du tour, ou --fil). Lu par RoutesIdentite.FilJarvitel (illisible = aucun fil), il est garde avec la
+// demande ; la lecture, la preparation et l'execution de l'outil appellent le serveur DANS ClientServeur.AuNomDeJarvitel(fil) : chaque
+// ligne du journal des gestes qu'elles ecrivent dit « par Jarvitel », l'agent restant l'auteur. Une ecriture confirmee est aussi notee
+// dans la conversation de ce fil (OptionsPorteJarvitel.Conversations : Pont/HistoriqueJarvitel.cs pour l'application).
 //
 // Pourquoi un TcpListener et pas HttpListener : HttpListener passe par http.sys, qui refuse une adresse
 // 127.0.0.1 a un compte sans droits d'administrateur tant qu'aucune reservation d'URL (netsh http add urlacl) n'est
@@ -92,6 +99,10 @@ public sealed record OptionsPorteJarvitel
     /// <summary>Joue un outil sur le fil de la fenetre (les ponts sont ecrits pour lui, comme sous [JSInvokable]) ;
     /// par defaut (banc), tout de suite.</summary>
     public Func<Func<Task<object?>>, Task<object?>> SurLeFil { get; init; } = action => action();
+
+    /// <summary>Ou noter chaque ecriture confirmee, dans la conversation de son fil : <see cref="HistoriqueJarvitel.NoterEcriture"/>
+    /// pour l'application (MainWindow). Null par defaut : un banc n'ecrit jamais dans les conversations de l'utilisateur du poste.</summary>
+    public Action<string, MessageEchange>? Conversations { get; init; }
 }
 
 /// <summary>La porte d'action locale de Jarvitel (voir l'en-tete du fichier). Une par application.</summary>
@@ -236,16 +247,54 @@ public sealed class PorteJarvitel : IAsyncDisposable
     {
         try
         {
-            var resultat = await Options.SurLeFil(() => demande.Outil.Executer(demande.Plan));
+            var resultat = await Options.SurLeFil(() => AuNomDuFilAsync(demande.Fil, () => demande.Outil.Executer(demande.Plan)));
+            // Notee AVANT l'etat final : quand rig.mjs lit « execute », la conversation porte deja l'ecriture.
+            NoterAuxConversations(demande, ResultatLisible(resultat));
             lock (Verrou) { demande.Resultat = resultat; demande.Statut = StatutsDemandeJarvitel.Execute; demande.Fin = DateTimeOffset.Now; }
         }
         catch (Exception e)
         {
             // L'erreur n'est pas avalee : elle devient l'etat de la demande, que rig.mjs rend a Autowin (code « erreur de l'outil »).
             Debug.WriteLine($"[jarvitel] {demande.Outil.Decrit.Nom} : {e}");
+            NoterAuxConversations(demande, "Erreur : " + e.Message);
             lock (Verrou) { demande.Erreur = e.Message; demande.Statut = StatutsDemandeJarvitel.Erreur; demande.Fin = DateTimeOffset.Now; }
         }
         Signaler();
+    }
+
+    /// <summary>Joue <paramref name="action"/> au nom de l'echange <paramref name="fil"/> : ses appels au serveur portent l'en-tete de
+    /// Jarvitel (<see cref="ClientServeur.AuNomDeJarvitel"/>). Une methode async : la valeur posee ne deborde pas sur l'appelant (le fil
+    /// de la fenetre, ou l'agent continue de travailler a la main).</summary>
+    private static async Task<object?> AuNomDuFilAsync(string? fil, Func<Task<object?>> action)
+    {
+        using (ClientServeur.AuNomDeJarvitel(fil)) return await action();
+    }
+
+    /// <summary>Note l'ecriture confirmee dans la conversation de son fil : l'heure, le resume que la carte montrait, le resultat.
+    /// L'ecriture est deja faite : une conversation qui ne s'ecrit pas ne la change pas en erreur, la cause part au journal technique
+    /// du serveur (SOC-017).</summary>
+    private void NoterAuxConversations(Demande demande, string resultat)
+    {
+        if (demande.Fil is not { } fil || Options.Conversations is not { } noter) return;
+        try { noter(fil, new MessageEchange(MessageEchange.Ecriture, demande.Plan.Resume, DateTimeOffset.Now, resultat)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Debug.WriteLine($"[jarvitel] conversation {fil} non notee : {e.Message}");
+            _ = SignalementErreurs.SignalerDepuisLePontAsync("PorteJarvitel.Conversations", e);
+        }
+    }
+
+    /// <summary>Le resultat d'un outil en une phrase : son « resume », sinon son « message », sinon « Fait. ».</summary>
+    internal static string ResultatLisible(object? resultat)
+    {
+        if (resultat is null) return "Fait.";
+        if (resultat is string texte) return texte;
+        var json = JsonSerializer.SerializeToElement(resultat, resultat.GetType(), Repartiteur.Json);
+        foreach (var nom in (string[])["resume", "message"])
+            if (json.ValueKind == JsonValueKind.Object && json.TryGetProperty(nom, out var v) && v.ValueKind == JsonValueKind.String
+                && v.GetString() is { Length: > 0 } phrase)
+                return phrase;
+        return "Fait.";
     }
 
     private async Task ExpirerAsync(Demande demande)
@@ -289,7 +338,12 @@ public sealed class PorteJarvitel : IAsyncDisposable
         }
     }
 
-    private sealed record Requete(string Methode, string[] Chemin, Dictionary<string, string> EnTetes, string Corps);
+    private sealed record Requete(string Methode, string[] Chemin, Dictionary<string, string> EnTetes, string Corps)
+    {
+        /// <summary>Le fil Autowin de l'echange, dit par rig.mjs (<see cref="RoutesIdentite.EnTeteJarvitel"/>) ; null s'il manque ou
+        /// est illisible.</summary>
+        public string? Fil => RoutesIdentite.FilJarvitel(EnTetes.GetValueOrDefault(RoutesIdentite.EnTeteJarvitel));
+    }
 
     private sealed record Reponse(int Code, object Corps)
     {
@@ -396,8 +450,8 @@ public sealed class PorteJarvitel : IAsyncDisposable
             return (requete.Methode, requete.Chemin) switch
             {
                 ("GET", ["outils"]) => new Reponse(200, new { outils = Outils().Values.Select(o => o.Decrit).OrderBy(o => o.Nom, StringComparer.Ordinal) }),
-                ("POST", ["lire", var nom]) => await LireOutilAsync(nom, requete.Corps),
-                ("POST", ["agir", var nom]) => await AgirAsync(nom, requete.Corps),
+                ("POST", ["lire", var nom]) => await LireOutilAsync(nom, requete.Corps, requete.Fil),
+                ("POST", ["agir", var nom]) => await AgirAsync(nom, requete.Corps, requete.Fil),
                 ("GET", ["demande", var id]) => EtatDemande(id),
                 _ => Reponse.Echec(404, MotifsPorteJarvitel.RouteInconnue,
                                    $"Route inconnue : {requete.Methode} /{string.Join('/', requete.Chemin)}. Routes : GET /outils, POST /lire/<outil>, POST /agir/<outil>, GET /demande/<id>."),
@@ -432,30 +486,30 @@ public sealed class PorteJarvitel : IAsyncDisposable
         }
     }
 
-    private async Task<Reponse> LireOutilAsync(string nom, string corps)
+    private async Task<Reponse> LireOutilAsync(string nom, string corps, string? fil)
     {
         if (Trouver(nom) is not { } outil) return Inconnu(nom);
         if (outil.Decrit.Ecriture)
             return Reponse.Echec(400, MotifsPorteJarvitel.MauvaisUsage, $"« {nom} » écrit : il passe par « agir », qui demande l'accord de l'agent.");
         if (!Lire(outil, corps, out var parametres, out var refus)) return refus!;
-        var resultat = await Options.SurLeFil(() => outil.Appeler(parametres));
+        var resultat = await Options.SurLeFil(() => AuNomDuFilAsync(fil, () => outil.Appeler(parametres)));
         return new Reponse(200, new { outil = nom, resultat });
     }
 
-    private async Task<Reponse> AgirAsync(string nom, string corps)
+    private async Task<Reponse> AgirAsync(string nom, string corps, string? fil)
     {
         if (Trouver(nom) is not { } outil) return Inconnu(nom);
         if (!outil.Decrit.Ecriture)
             return Reponse.Echec(400, MotifsPorteJarvitel.MauvaisUsage, $"« {nom} » n'écrit rien : il passe par « lire ».");
         if (!Lire(outil, corps, out var parametres, out var refus)) return refus!;
-        var plan = await Options.SurLeFil(() => outil.Appeler(parametres)) as PlanEcriture
+        var plan = await Options.SurLeFil(() => AuNomDuFilAsync(fil, () => outil.Appeler(parametres))) as PlanEcriture
                    ?? throw new InvalidOperationException($"« {nom} » n'a pas rendu de plan d'écriture.");
         if (plan.Lignes is null or { Length: 0 })
             return new Reponse(200, new { outil = nom, statut = StatutsDemandeJarvitel.RienAEcrire, resume = plan.Resume });
 
         var maintenant = DateTimeOffset.Now;
         var demande = new Demande(Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant(), outil, plan,
-                                  maintenant, maintenant + Options.Delai);
+                                  maintenant, maintenant + Options.Delai, fil);
         lock (Verrou)
         {
             foreach (var finie in Demandes.Values.Where(d => d.Fin is { } f && maintenant - f > GardeDemandesFinies).ToList())
@@ -475,9 +529,11 @@ public sealed class PorteJarvitel : IAsyncDisposable
                 : Reponse.Echec(404, MotifsPorteJarvitel.DemandeInconnue, $"Aucune demande « {id} » dans cette application.");
     }
 
-    private sealed class Demande(string id, OutilRecense outil, PlanEcriture plan, DateTimeOffset depuis, DateTimeOffset expire)
+    private sealed class Demande(string id, OutilRecense outil, PlanEcriture plan, DateTimeOffset depuis, DateTimeOffset expire, string? fil)
     {
         public string Id { get; } = id;
+        /// <summary>Le fil Autowin de l'echange qui l'a demandee ; null si rig.mjs ne l'a pas dit.</summary>
+        public string? Fil { get; } = fil;
         public OutilRecense Outil { get; } = outil;
         public PlanEcriture Plan { get; } = plan;
         public DateTimeOffset Depuis { get; } = depuis;

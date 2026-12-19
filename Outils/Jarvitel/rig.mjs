@@ -7,6 +7,9 @@
 //   node Outils/Jarvitel/rig.mjs agir <outil> [<json>|@fichier]  un outil d'ecriture : prepare, attend l'agent, ecrit
 //   node Outils/Jarvitel/rig.mjs attendre <id>                   reprend l'attente d'une demande d'ecriture
 //   option --app <pid> : l'application visee (sinon l'application vivante la plus recente)
+//   option --fil <conv-N> : l'echange Jarvitel qui agit (sinon AUTOWIN_CONVERSATION_ID, pose par Autowin dans le tour). Envoye a la
+//     porte (en-tete X-RigV3-Jarvitel) : chaque geste ecrit au journal de RIG dit alors « par Jarvitel », et chaque ecriture
+//     confirmee se relit dans la conversation de l'agent (lot 7 du plan « Jarvitel agit dans RIG »).
 //
 // L'application ecrit sa porte dans %LOCALAPPDATA%\RigV3\porte-jarvitel-<pid>.json (RIGV3_PORTES la remplace) :
 // port sur 127.0.0.1 et jeton du lancement (Pont/PorteJarvitel.cs). Le jeton ne sort jamais d'ici : ni sur stdout, ni
@@ -25,6 +28,11 @@ import path from 'node:path'
 
 const CODES = { fait: 0, usage: 1, porteAbsente: 2, jeton: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 }
 const ATTENTE_MS = 1000
+// Le fil Autowin, tel que la porte et le serveur le lisent (RoutesIdentite.FilJarvitel) ; l'en-tete qui le porte.
+const FIL = /^conv-\d{1,12}$/
+const EN_TETE_FIL = 'X-RigV3-Jarvitel'
+/** L'echange qui agit : --fil, sinon le tour d'Autowin ; null sans fil lisible (rien n'est alors marque). */
+let filEchange = null
 
 class Fin extends Error {
   constructor (code, erreur, motif, details) {
@@ -90,6 +98,7 @@ function demander (porte, methode, chemin, corps) {
       path: chemin,
       headers: {
         Authorization: `Bearer ${porte.jeton}`,
+        ...(filEchange ? { [EN_TETE_FIL]: filEchange } : {}),
         ...(donnees ? { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': donnees.length } : {})
       }
     }, (reponse) => {
@@ -161,17 +170,23 @@ function application (porte) {
 
 async function principal (args) {
   let pid
+  let fil
   const reste = []
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--app') {
       pid = Number(args[++i])
       if (!Number.isInteger(pid) || pid <= 0) throw new Fin(CODES.usage, '--app attend le pid de l\'application RIG.', 'usage')
+    } else if (args[i] === '--fil') {
+      fil = String(args[++i] ?? '').trim()
+      if (!FIL.test(fil)) throw new Fin(CODES.usage, '--fil attend le fil Autowin de l\'échange (« conv-123 »).', 'usage')
     } else {
       reste.push(args[i])
     }
   }
+  const tour = String(process.env.AUTOWIN_CONVERSATION_ID ?? '').trim()
+  filEchange = fil ?? (FIL.test(tour) ? tour : null)
   const [commande, nom, parametres] = reste
-  const usage = 'Usage : rig.mjs outils | lire <outil> [<json>] | agir <outil> [<json>] | attendre <id>  [--app <pid>]'
+  const usage = 'Usage : rig.mjs outils | lire <outil> [<json>] | agir <outil> [<json>] | attendre <id>  [--app <pid>] [--fil <conv-N>]'
   if (!['outils', 'lire', 'agir', 'attendre'].includes(commande)) throw new Fin(CODES.usage, usage, 'usage')
   if (commande !== 'outils' && !nom) throw new Fin(CODES.usage, usage, 'usage')
 
