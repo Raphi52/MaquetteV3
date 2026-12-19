@@ -234,18 +234,90 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
         return new PieceFlux(nom, pages, ClassementPieces.Classer(nom, pages, declares));
     }
 
-    /// <summary>Le texte d'une page, une ligne par ligne du document ; « sans texte » si elle n'en a pas d'exploitable.</summary>
+    /// <summary>Le texte d'une page, une ligne par ligne du document ; « sans texte » si elle n'en a pas d'exploitable ; et le texte que la page
+    /// recouvre d'une annotation s'il y en a (<see cref="Recouvrements"/>).</summary>
     private static PagePiece LirePage(PdfDocument doc, int numero)
     {
         string brut;
-        try { brut = ContentOrderTextExtractor.GetText(doc.GetPage(numero)); }
+        string? recouvert;
+        try
+        {
+            var page = doc.GetPage(numero);
+            brut = ContentOrderTextExtractor.GetText(page);
+            recouvert = Recouvrements(page);
+        }
         catch (Exception ex)
         {
             JournalAnalyse.Journal?.LogWarning(ex, "Analyse DCA : page {Page} illisible", numero);
             return new PagePiece(numero, "", $"page illisible ({ex.GetType().Name} : {ex.Message})");
         }
         var (texte, _, sansTexte) = Exploitable(brut);
-        return new PagePiece(numero, texte, sansTexte);
+        return new PagePiece(numero, texte, sansTexte, Recouvert: sansTexte is null ? recouvert : null);
+    }
+
+    /// <summary>
+    /// Le TEXTE RECOUVERT d'une page (lot 19, flux 88973 de RIG_DEV) : des lettres de la couche texte sous une ANNOTATION qui les cache ou
+    /// ecrit par-dessus -- la piece a ete corrigee apres coup dans un lecteur PDF (cache blanc « Square » sur « 2024 », texte libre
+    /// « FreeText » « 2025 » pose dessus). La couche texte, seule lue (PdfPig, LirePage), garde l'ancien texte ; la page montre la correction.
+    /// Une annotation cache quand elle est affichee (ni Hidden ni NoView) et opaque ou ecrite : texte libre, tampon, caviardage, ou forme
+    /// (carre, cercle, polygone) au fond rempli (/IC) ; elle recouvre une lettre ou un chiffre quand elle couvre au moins la moitie de sa boite.
+    /// Un surlignage, un trait d'encre (une signature), un cadre sans fond ne cachent rien. Null : aucune lettre recouverte. Sinon :
+    /// « « 30 septembre 2024 » sous 2 annotation(s) (Square, FreeText « 30 septembre 2025 ») ».
+    /// </summary>
+    internal static string? Recouvrements(UglyToad.PdfPig.Content.Page page)
+    {
+        var caches = page.GetAnnotations().Where(Cache).ToList();
+        if (caches.Count == 0) return null;
+        var lettres = page.Letters;
+        var couvertes = new List<int>();
+        var par = new List<UglyToad.PdfPig.Annotations.Annotation>();
+        for (var i = 0; i < lettres.Count; i++)
+        {
+            if (lettres[i].Value is not { Length: > 0 } v || !char.IsLetterOrDigit(v[0])) continue;
+            var b = lettres[i].BoundingBox;
+            foreach (var a in caches.Where(a => Couvre(a.Rectangle, b)))
+            {
+                if (couvertes.Count == 0 || couvertes[^1] != i) couvertes.Add(i);
+                if (!par.Contains(a)) par.Add(a);
+            }
+        }
+        if (couvertes.Count == 0) return null;
+        // Les lettres couvertes, par suites (une suite = des lettres qui se suivent dans la couche texte), separees par « … ».
+        var suites = new List<string>();
+        var suite = new StringBuilder();
+        for (var k = 0; k < couvertes.Count; k++)
+        {
+            // Une suite continue par-dessus un blanc ou un signe (jusqu'a deux), qui n'est pas une lettre couverte.
+            var ecart = k == 0 ? 0 : couvertes[k] - couvertes[k - 1];
+            if (ecart > 3) { suites.Add(suite.ToString()); suite.Clear(); }
+            else for (var i = couvertes[k] - ecart + 1; i < couvertes[k]; i++) suite.Append(lettres[i].Value);
+            suite.Append(lettres[couvertes[k]].Value);
+        }
+        suites.Add(suite.ToString());
+        var dessous = Court(string.Join(" … ", suites.Select(s => s.Trim()).Where(s => s.Length > 0)), 80);
+        var ecrits = par.Where(a => !string.IsNullOrWhiteSpace(a.Content)).Select(a => $"« {Court(a.Content!.Trim(), 40)} »").Distinct().ToList();
+        var types = string.Join(", ", par.GroupBy(a => a.Type).Select(g => $"{g.Key}{(g.Count() > 1 ? $" ×{g.Count()}" : "")}"));
+        return $"« {dessous} » sous {par.Count} annotation(s) ({types}){(ecrits.Count > 0 ? $" qui écrivent {string.Join(", ", ecrits.Take(4))}" : "")}";
+
+        static bool Cache(UglyToad.PdfPig.Annotations.Annotation a)
+            => (a.Flags & (UglyToad.PdfPig.Annotations.AnnotationFlags.Hidden | UglyToad.PdfPig.Annotations.AnnotationFlags.NoView)) == 0
+               && a.Type switch
+               {
+                   UglyToad.PdfPig.Annotations.AnnotationType.FreeText or UglyToad.PdfPig.Annotations.AnnotationType.Stamp => true,
+                   // Le caviardage (/Redact, PDF 1.7) n'a pas de type nomme dans PdfPig 0.1.16 : il arrive en « Other ».
+                   UglyToad.PdfPig.Annotations.AnnotationType.Other => a.AnnotationDictionary.TryGet(UglyToad.PdfPig.Tokens.NameToken.Subtype, out UglyToad.PdfPig.Tokens.NameToken? s)
+                                                                      && s.Data == "Redact",
+                   UglyToad.PdfPig.Annotations.AnnotationType.Square or UglyToad.PdfPig.Annotations.AnnotationType.Circle
+                       or UglyToad.PdfPig.Annotations.AnnotationType.Polygon => a.AnnotationDictionary.ContainsKey(UglyToad.PdfPig.Tokens.NameToken.Ic),
+                   _ => false,
+               };
+        static bool Couvre(UglyToad.PdfPig.Core.PdfRectangle a, UglyToad.PdfPig.Core.PdfRectangle b)
+        {
+            var largeur = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left);
+            var hauteur = Math.Min(a.Top, b.Top) - Math.Max(a.Bottom, b.Bottom);
+            return largeur > 0 && hauteur > 0 && b.Width * b.Height > 0 && largeur * hauteur >= 0.5 * b.Width * b.Height;
+        }
+        static string Court(string s, int n) => s.Length <= n ? s : s[..n] + "…";
     }
 
     /// <summary>

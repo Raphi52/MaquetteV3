@@ -815,6 +815,17 @@ internal static class Programme
                $"PV fait le 15/12/2024, avant la clôture : non conforme, la formule citée (rendu : {r.Verdict}, {r.Raison})");
         r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 15 décembre 2024", reconnaissance: ScanPv));
         Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("reconnaissance de texte"), $"la même date lue par reconnaissance de texte : je ne sais pas (rendu : {r.Verdict}, {r.Raison})");
+        // Flux 88973 de RIG_DEV (lot 19) : le PV corrige dans un lecteur PDF garde « 2024 » dans sa couche texte, sous un cache et un texte libre « 2025 » ; la page le dit
+        // (PagePiece.Recouvert, LecturePdf) -- le code ne tranche plus, ni non conforme ni conforme. Jumeau : la meme page sans recouvrement
+        // reste non conforme (pAvant, juste au-dessus).
+        PiecesDuFlux Recouverte(PiecesDuFlux p) => p with { Pieces = [.. p.Pieces.Select(x => x.Fichier == Pv ? x with { Pages = [.. x.Pages.Select(pg => pg with { Recouvert = "« 30 septembre 2024 » sous 2 annotation(s) (Square, FreeText) qui écrivent « 30 septembre 2025 »" })] } : x)] };
+        r = await Lu(QuestionsDca.DateLieuSignature, Recouverte(pAvant));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.StartsWith(LecturesParLeCode.Prefixe, StringComparison.Ordinal) && r.Raison.Contains("recouvert par une annotation")
+               && r.Raison.Contains("AVANT la clôture"),
+               $"PV « fait le 15/12/2024 » sur une page au texte recouvert (flux 88973) : je ne sais pas, la raison nomme le recouvrement et ce qui est lu (rendu : {r.Verdict}, {r.Raison})");
+        r = await Lu(QuestionsDca.DateLieuSignature, Recouverte(pFait));
+        Exiger(r is { Verdict: Verdict.JeNeSaisPas } && r.Raison.Contains("recouvert par une annotation"),
+               $"PV « fait le 28/03/2025 » sur une page au texte recouvert : je ne sais pas non plus, jamais conforme sur un texte peut-être caché (rendu : {r.Verdict}, {r.Raison})");
         r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 20 avril 2025"));
         Exiger(r is { Verdict: Verdict.NonConforme } && r.Raison.Contains("APRÈS la réception du flux"), $"PV fait après la réception du flux : non conforme (rendu : {r.Verdict}, {r.Raison})");
         r = await Lu(QuestionsDca.DateLieuSignature, Avec(Base + "\nFait à Grenoble, le 28 mars 2025\nFait à Lyon, le 15 décembre 2024"));

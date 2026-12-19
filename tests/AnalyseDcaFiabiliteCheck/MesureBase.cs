@@ -285,7 +285,7 @@ internal static class MesureBase
 
         var contexte = new Contexte(DateTime.Now, "mesure sur base", $"{o.Serveur} / {o.Base} (lecture seule, tables {schema}.*)",
             $"demandes DCADEMAT créées du {o.Du:dd/MM/yyyy} au {o.Au.AddDays(-1):dd/MM/yyyy}", descriptionV3, descriptionPieces,
-            "non branchée (porte fermée par défaut : aucune pièce n'est envoyée) — les contrôles de lecture sont « non jugés »",
+            "non branchée (porte fermée par défaut : aucune pièce n'est envoyée) — un contrôle de lecture que le code n'a pas tenté est « non jugé » ; une lecture tentée par le code sans conclusion est un « je ne sais pas » (dca-1.9.0)",
             depots.Count(d => d.Etat == "V"), depots.Count(d => d.Etat == "N"), depots.Count(d => d.Etat == "O"), depots.Count(d => d.JsonIa is not null),
             analyses.Values.Count(a => a.Analyse is not null), analyses.Values.Count(a => a.Analyse is { } x && AnalyseV3.PiecesLues(x)),
             analyses.Values.Count(a => a.Analyse is null), depots.Count(d => joignables.Contains(d.Flux)), avis.Values.Sum(l => l.Count), remarques,

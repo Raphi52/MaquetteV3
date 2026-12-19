@@ -77,6 +77,7 @@ internal static class Programme
             Classement(flux101);
             await DossiersAsync(racine, options);
             await LimitesAsync(racine);
+            await RecouvrementAsync(racine);
             LectureSeule();
             Presence(flux101);
             await ReconnaissanceAsync(racine);
@@ -487,6 +488,69 @@ internal static class Programme
         Exiger(juste is { Illisible: null, Pages.Count: 5 }, $"jumeau : taille égale à la limite, lue ({juste?.Illisible})");
     }
 
+    /// <summary>
+    /// LE TEXTE RECOUVERT (lot 19, flux 88973 de RIG_DEV) : un proces-verbal corrige apres coup dans un lecteur PDF -- « Fait à …, le 30
+    /// septembre 2024 » dans la page, un cache blanc (annotation Square au fond rempli) pose sur « 2024 » et un texte libre (FreeText)
+    /// « 2025 » ecrit dessus. La couche texte garde « 2024 » ; la page porte PagePiece.Recouvert, qui nomme les lettres recouvertes, les
+    /// annotations et ce qu'elles ecrivent. Jumeaux : les memes annotations dans la marge, un cadre sans fond et un surlignage sur « 2024 »,
+    /// aucune annotation -- rien n'est recouvert.
+    /// </summary>
+    private static async Task RecouvrementAsync(string racine)
+    {
+        Console.WriteLine("=== texte recouvert par une annotation (flux 88973)");
+        const string Ligne = "Fait à Villard-Bonnot, le 30 septembre ";
+        byte[] Page(params (string Sorte, bool SurLaDate, string? Contenu, bool Fond)[] annotations)
+        {
+            using var doc = new PdfDocument();
+            var page = doc.AddPage();
+            var hauteur = page.Height.Point;
+            double x, largeur;
+            using (var gfx = XGraphics.FromPdfPage(page))
+            {
+                var fonte = new XFont("Arial", 11);
+                gfx.DrawString("PROCÈS-VERBAL DES DÉCISIONS DE L'ASSOCIÉ UNIQUE", fonte, XBrushes.Black, new XPoint(50, 60));
+                gfx.DrawString(Ligne + "2024", fonte, XBrushes.Black, new XPoint(50, 100));
+                x = 50 + gfx.MeasureString(Ligne, fonte).Width;
+                largeur = gfx.MeasureString("2024", fonte).Width;
+            }
+            foreach (var (sorte, surLaDate, contenu, fond) in annotations)
+            {
+                // Coordonnees PDF (origine en bas a gauche) : la ligne de base est a 100 points du haut de la page.
+                var (gauche, bas) = surLaDate ? (x - 1, hauteur - 100 - 4) : (400d, 60d);
+                var a = new PdfDictionary(doc);
+                a.Elements["/Type"] = new PdfName("/Annot");
+                a.Elements["/Subtype"] = new PdfName("/" + sorte);
+                a.Elements["/Rect"] = new PdfArray(doc, new PdfReal(gauche), new PdfReal(bas), new PdfReal(gauche + largeur + 2), new PdfReal(bas + 17));
+                a.Elements["/F"] = new PdfInteger(4);
+                if (contenu is not null) a.Elements["/Contents"] = new PdfString(contenu);
+                if (fond) a.Elements["/IC"] = new PdfArray(doc, new PdfReal(1), new PdfReal(1), new PdfReal(1));
+                doc.Internals.AddObject(a);
+                page.Annotations.Elements.Add(a.Reference!);
+            }
+            using var flux = new MemoryStream();
+            doc.Save(flux);
+            return flux.ToArray();
+        }
+
+        var options = new OptionsPieces { Racine = racine };
+        async Task<PagePiece?> Lire(int id, byte[] pdf)
+        {
+            File.WriteAllBytes(Path.Combine(Flux(racine, id), "PJ_236-1-pv.pdf"), pdf);
+            return (await LireAsync(new LecturePdf(Path.Combine(racine, Greffe), options), id)).Pieces.SingleOrDefault()?.Pages.FirstOrDefault();
+        }
+        var p = await Lire(140, Page(("Square", true, null, true), ("FreeText", true, "2025", false)));
+        Exiger(p is { Recouvert: { } r } && r.StartsWith("« 2024 » sous 2 annotation(s) (Square, FreeText) qui écrivent « 2025 »", StringComparison.Ordinal)
+               && p.Texte.Contains("2024", StringComparison.Ordinal),
+               $"PV corrigé par-dessus : la couche texte garde « 2024 », la page dit qu'il est sous un cache et « 2025 » ({p?.Recouvert ?? "rien"})");
+        var marge = await Lire(141, Page(("Square", false, null, true), ("FreeText", false, "2025", false)));
+        Exiger(marge is { Recouvert: null, SansTexte: false }, $"jumeau : les mêmes annotations dans la marge, rien de recouvert ({marge?.Recouvert})");
+        var transparentes = await Lire(142, Page(("Square", true, null, false), ("Highlight", true, null, false), ("Ink", true, null, false)));
+        Exiger(transparentes is { Recouvert: null, SansTexte: false },
+               $"jumeau : un cadre sans fond, un surlignage et un trait d'encre sur « 2024 », rien de recouvert ({transparentes?.Recouvert})");
+        var aucune = await Lire(143, Page());
+        Exiger(aucune is { Recouvert: null, SansTexte: false }, $"jumeau : aucune annotation, rien de recouvert ({aucune?.Recouvert})");
+    }
+
     // ------------------------------------------------------------------------------------------------------------------------------
     // LECTURE SEULE ; LA REGLE DE PRESENCE SUR UN REPERAGE SUR OU DOUTEUX
     // ------------------------------------------------------------------------------------------------------------------------------
@@ -814,6 +878,11 @@ internal static class Programme
         Console.WriteLine($"PDF entièrement sans texte : {pdf.Count(x => Toute(x.Piece))} / {pdf.Count} ; avec au moins une page sans texte : {pdf.Count(x => x.Piece.Pages.Any(p => p.SansTexte))}");
         Console.WriteLine($"PDF que le nom annonce comme comptes (bilan, compte de résultat, annexe) : {comptes.Count} ; entièrement sans texte : {comptes.Count(x => Toute(x.Piece))}");
         Console.WriteLine($"Flux dont une pièce de comptes est entièrement sans texte : {fluxComptesScannes} / {fluxAvecComptes} flux qui en ont une");
+        // Le texte recouvert par une annotation (lot 19, LecturePdf.Recouvrements) : chaque page, pour relire a l'oeil ce que la detection a vu.
+        var recouvertes = pdf.SelectMany(x => x.Piece.Pages.Where(p => p.Recouvert is not null).Select(p => (x.Id, x.Piece.Fichier, Page: p))).ToList();
+        Console.WriteLine($"Pages au texte recouvert par une annotation : {recouvertes.Count} / {pages.Count}, dans {recouvertes.Select(x => x.Id).Distinct().Count()} flux");
+        foreach (var (id, fichier, page) in recouvertes.OrderBy(x => x.Id))
+            Console.WriteLine($"   flux {id} « {fichier} » page {page.Numero} : {page.Recouvert}");
         if (echantillon is not null)
         {
             var reconnues = pages.Count(p => p.Reconnaissance is not null);

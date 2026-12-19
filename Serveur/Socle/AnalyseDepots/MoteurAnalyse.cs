@@ -23,9 +23,9 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///      porte pas page ET citation, ou dont la page n'existe pas dans la piece, est un « je ne sais pas » ; la verification que la phrase
 ///      citee est bien sur la page est la garde du lot 3 (GardeCitation.cs), dans son lecteur.
 ///   4. SYNTHESE : « A reclamer » des qu'un controle est Non conforme AVEC un motif de reclamation ; « Pret a valider » SEULEMENT si chaque
-///      controle est Conforme ou Sans objet avec sa raison (LaissePasser, lot 18) ; sinon « A revoir » -- un Non conforme sans motif (une
-///      alerte que RIG v2 ne reclame pas : cloture hors date statutaire, societe radiee, ecart flux / INPI...), un seul « Je ne sais pas », un
-///      Sans objet sans raison, aucun controle. Le cadrage dit « A reclamer = au moins un Non conforme » : la nuance « sans motif »
+///      controle est Conforme AVEC SA PREUVE (lot 19) ou Sans objet avec sa raison (LaissePasser, lot 18) ; sinon « A revoir » -- un Non
+///      conforme sans motif (une alerte que RIG v2 ne reclame pas : cloture hors date statutaire, societe radiee, ecart flux / INPI...), un
+///      seul « Je ne sais pas », un Conforme sans preuve complete, un Sans objet sans raison, aucun controle. Le cadrage dit « A reclamer = au moins un Non conforme » : la nuance « sans motif »
 ///      evite de proposer une reclamation que RIG v2 ne fait pas, et elle est visible dans le resultat (MotifReclamation nul).
 ///   5. LE TEXTE DE RECLAMATION : un motif par controle Non conforme, avec la piece et la page quand la preuve vient d'une piece.
 /// Jamais de silence : flux introuvable, erreur SQL, lecteur qui leve -> etat Impossible et sa raison ; une regle qui leve -> son controle
@@ -63,10 +63,14 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// sans controle, un Sans objet sans raison ou un verdict inconnu sont « A revoir » ; et les deux defauts que la garde « zero defaut
     /// laisse passer » a releves sur RIG_DEV (flux 67473 et 71466) sont fermes dans ReglesDca.cs : coherence_niveau_confidentialite lit le
     /// type de la declaration jointe (NiveauDesPieces), presence_declaration_confidentialite n'est plus « sans objet » quand une declaration
-    /// est jointe a un depot public ou que les pieces ne sont pas lues (RegleDeclaration).</summary>
+    /// est jointe a un depot public ou que les pieces ne sont pas lues (RegleDeclaration). dca-1.9.0 (lot 19) : un Conforme ne laisse passer
+    /// que s'il porte sa preuve complete (LaissePasser, Prouve) ; et une lecture par le code ne tranche plus sur une page dont du texte est
+    /// recouvert par une annotation (LecturePdf.Recouvrements, PagePiece.Recouvert ; LecturesParLeCode.Garder) -- flux 88973 : proces-verbal
+    /// corrige dans un lecteur PDF, « 2024 » sous un cache blanc et « 2025 » ecrit dessus ; le moteur lisait « 2024 ».</summary>
     // fix-ok: synthese « Pret a valider » sur une liste vide, un Sans objet sans raison ou un verdict inconnu -- rouge mesure par
     // AnalyseDcaFiabiliteCheck (TestsSynthese, 3 ECHEC avant correctif) ; laisses passer 67473 / 71466 mesures par --mesure le 19/12/2026.
-    public const string Version = "dca-1.8.0";
+    // Conforme sans preuve laisse passer : 8 ECHEC de TestsSynthese/TestsZeroLaissePasser avant correctif (lot 19, 19/12/2026).
+    public const string Version = "dca-1.9.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";
@@ -139,16 +143,25 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
 
     /// <summary>La synthese : voir l'en-tete (point 4). « Pret a valider » est la seule issue qui laisse passer le depot : elle n'est rendue que
     /// si l'analyse a des controles et que CHACUN laisse passer (<see cref="LaissePasser"/>) ; tout le reste -- un « Je ne sais pas », un Non
-    /// conforme sans motif, un « Sans objet » sans raison, un verdict inconnu, aucun controle -- est « A revoir » (lot 18 : zero defaut laisse
-    /// passer ; avant, seuls Non conforme et « Je ne sais pas » l'empechaient).</summary>
+    /// conforme sans motif, un Conforme sans preuve complete (lot 19), un « Sans objet » sans raison, un verdict inconnu, aucun controle -- est
+    /// « A revoir » (lot 18 : zero defaut laisse passer ; avant, seuls Non conforme et « Je ne sais pas » l'empechaient).</summary>
     public static Synthese Synthetiser(IReadOnlyList<ResultatControle> resultats)
     {
         if (resultats.Any(r => r.Verdict == Verdict.NonConforme && !string.IsNullOrWhiteSpace(r.MotifReclamation))) return Synthese.AReclamer;
         return resultats.Count > 0 && resultats.All(LaissePasser) ? Synthese.PretAValider : Synthese.AReviser;
     }
 
-    /// <summary>Un controle qui laisse passer le depot : Conforme, ou Sans objet JUSTIFIE (sa raison dit pourquoi il ne s'applique pas).</summary>
-    public static bool LaissePasser(ResultatControle r) => r.Verdict == Verdict.Conforme || (r.Verdict == Verdict.SansObjet && !string.IsNullOrWhiteSpace(r.Raison));
+    /// <summary>Un controle qui laisse passer le depot : Conforme AVEC SA PREUVE (<see cref="Prouve"/>), ou Sans objet JUSTIFIE (sa raison dit
+    /// pourquoi il ne s'applique pas). Un Conforme sans preuve, ou a la preuve incomplete, ne laisse pas passer : « A revoir » (lot 19).</summary>
+    public static bool LaissePasser(ResultatControle r)
+        => (r.Verdict == Verdict.Conforme && Prouve(r.Preuve)) || (r.Verdict == Verdict.SansObjet && !string.IsNullOrWhiteSpace(r.Raison));
+
+    /// <summary>Une preuve qui prouve : la valeur trouvee et sa source, la valeur attendue et sa source -- chaque source complete, un champ de
+    /// la base, ou une piece avec sa page et la phrase citee (<see cref="Source.Complete"/>). C'est le contrat de tout verdict tranche
+    /// (Modele.cs, ResultatControle ; tests/AnalyseDcaCheck l'exige de chaque Conforme et Non conforme des dossiers d'essai).</summary>
+    public static bool Prouve(Preuve? p)
+        => p is not null && !string.IsNullOrWhiteSpace(p.Trouve) && !string.IsNullOrWhiteSpace(p.Attendu)
+           && p.DeTrouve is { Complete: true } && p.DAttendu is { Complete: true };
 
     /// <summary>Le texte de reclamation propose : un motif par controle Non conforme qui en porte un, avec sa piece et sa page.</summary>
     public static string TexteReclamation(DossierDca dossier, IReadOnlyList<ResultatControle> resultats)

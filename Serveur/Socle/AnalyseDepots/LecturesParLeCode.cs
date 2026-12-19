@@ -173,13 +173,19 @@ public static partial class LecturesParLeCode
     private static bool Verifiee(Source s, PieceFlux piece)
         => s.Phrase is { } phrase && piece.Pages.FirstOrDefault(p => p.Numero == s.Page) is { } page && GardeCitation.SurLaPage(phrase, page.Texte);
 
-    /// <summary>Un verdict tranche ne sort que si chaque phrase citee est retrouvee sur sa page ; sinon « Je ne sais pas ».</summary>
+    /// <summary>Un verdict tranche ne sort que si chaque phrase citee est retrouvee sur sa page, et que cette page n'a pas de texte recouvert
+    /// par une annotation (PagePiece.Recouvert, lot 19 : la couche texte lue n'est alors peut-etre pas ce que montre la page -- flux 88973,
+    /// « Fait à …, le 30 septembre 2024 » sous un cache blanc et un texte libre « 30 septembre 2025 ») ; sinon « Je ne sais pas ».</summary>
     private static Lecture Garder(Lecture l, params (Source? Source, PieceFlux? Piece)[] citees)
     {
         if (!l.Tranche) return l;
         foreach (var (s, p) in citees)
             if (s is { Piece: not null } && (p is null || !Verifiee(s, p)))
-                return new Lecture(Verdict.JeNeSaisPas, null, $"la phrase citée n'est pas retrouvée sur la page {s.Page} de « {s.Piece} » : rien n'est conclu");
+                return new Lecture(Verdict.JeNeSaisPas, null, $"{Prefixe}la phrase citée n'est pas retrouvée sur la page {s.Page} de « {s.Piece} » : rien n'est conclu");
+        foreach (var (s, p) in citees)
+            if (s is { Piece: not null } && p?.Pages.FirstOrDefault(x => x.Numero == s.Page) is { Recouvert: { } recouvert })
+                return new Lecture(Verdict.JeNeSaisPas, l.Preuve,
+                    $"{Prefixe}sur la page {s.Page} de « {s.Piece} », du texte est recouvert par une annotation ({recouvert}) : ce qui est lu n'est peut-être pas ce que montre la page (pièce corrigée après coup ?), rien n'est conclu -- à vérifier sur la pièce ; lu : {l.Raison}");
         return l;
     }
 

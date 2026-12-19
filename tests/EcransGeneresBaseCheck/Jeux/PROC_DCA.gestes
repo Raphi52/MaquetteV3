@@ -1045,3 +1045,24 @@ proposition: Éditions › Tableau des éditions = {"id":"LOT1_CDCA_2_IMP","code
 proposition: Éditions › Tableau des éditions = {"id":"BDX_MANDA_DCA","code":"BDX_MANDA_DCA","Document":"Bordereau du mandataire","Destinataire":"Document interne","propose":"Document interne","Envoi":"immédiate","Imprimer":"oui"}
 proposition: Éditions › Tableau des éditions = ]
 controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DSRCS = 2601021 => 1
+---
+# 62. Lot 19 du plan-d1e0a60a (relecture finale, objection 6) : la RECLAMATION d'un DCA dematerialise de l'INPI dont la cloture n'est QUE
+#     dans le JSON INPI -- le flux 2605201 de KAPPA a DMTDCA_DATE_CLOTURE vide, comme tout flux INPI ou CREFO que RIG v2 ecrit
+#     (FluxGeneriqueDca._CreerInpiDematDca, :697-730) ; c'est la reclamation que preremplit le panneau « Analyse du dépôt » (cloture lue dans
+#     le JSON, FluxDesDossiers). RIG v2 prend la colonne, sinon la cloture du flux (PROC_DCA.cs:1687-1688) : le geste aussi
+#     (EcrivainComptesAnnuels.ClotureDuFlux). Avant le lot 19 : « Aucun dépôt dématérialisé (INPI, CREFO) n'attend pour l'exercice clos le
+#     31/12/2025 du dossier 2001 B 26010. » -- et les blocs 46 et 46b, sur le meme flux, rougissaient de meme. Joue en dernier : la
+#     lettre de reclamation cree un client divers, qui decalerait les numeros DI0260661x des blocs 53 a 57. Jumeau : bloc 47, LAMBDA, dont
+#     le flux porte la colonne. La piece manquante (declaration de confidentialite) n'empeche pas une reclamation -- elle en est le motif --,
+#     elle reste l'avertissement de RIG v2, que l'agent confirme (« Malgré les avertissements »), comme avant le lot 19.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B26010
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2025-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-06
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+valeur: Exercices › Malgré les avertissements = oui
+resultat: fait
+message: Réclamation du dépôt des comptes de l'exercice clos le 31/12/2025 enregistrée pour DCA26 KAPPA SAS (2001 B 26010), demande D2605101, motif INPMANQ : Une pièce est manquante, non valide ou illisible. ; frais à facturer avec le dépôt qui y répondra ; éditions mises dans la file : Lettre de réclamation DCA. Attention (confirmé) : Il manque la pièce jointe de déclaration de confidentialité. Validation impossible.
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', DMND_CODE_PROSS) FROM v2.DEMANDE WHERE DMND_ID_DMND = 2605101 => N|DCADEMAT

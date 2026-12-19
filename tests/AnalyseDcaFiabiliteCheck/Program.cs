@@ -25,6 +25,7 @@ namespace AnalyseDcaFiabiliteCheck;
 //       [--pieces <dossier des flux du greffe>] [--du 2025-01-01] [--au <date incluse>] [--max-v3 <n>] [--paralleles 6]
 //       [--dossiers auto|v3|source] [--avant <score-reference.json d'une autre version>] [--avant-note <d'ou vient cet avant>]
 //       [--sans-signature] [--rapport docs/analyse-dca/fiabilite.md] [--marge 0.05] [--ecrire-reference]
+//       [--historique <score-reference.json d'une version : sa section « rigDev » entre dans l'historique>]
 // Le detecteur local de signatures (lot 15, seuil calibre) est regle par defaut, comme le serveur avec AnalyseDepots:Signature ;
 // --sans-signature l'eteint.
 // ecrit le rapport lisible et compare a la section « rigDev » du score de reference (1 si un controle fait moins bien). --dossiers : ou le
@@ -32,6 +33,9 @@ namespace AnalyseDcaFiabiliteCheck;
 // tableau « avant / apres » du rapport met la section « rigDev » d'avant la mesure (ou celle du fichier --avant) en face de la mesure ; les
 // blocages a tort examines a la main sont dans blocages-a-tort.json, chacun en face du verdict d'aujourd'hui.
 // --ecrire-reference (les deux modes) remplace la section mesuree du score de reference : c'est le geste qui ACCEPTE un nouveau niveau.
+// En mode mesure, la section remplacee passe dans « historique » (avec celle de --historique) : le rapport decompose, controle par
+// controle, chaque passage d'une reference a la suivante puis a la mesure (Rapport.Baisses) ; une reference qui fait moins bien que la
+// precedente n'est ecrite que si le rapport ecrit porte cette decomposition pour chaque controle en baisse (lot 19).
 
 internal static class Programme
 {
@@ -59,7 +63,7 @@ internal static class Programme
     private sealed record Arguments(bool Mesure, string Serveur, string Base, string? BaseV3, bool SansV3, string? Pieces, DateTime Du, DateTime Au,
                                     int? MaxV3, int Paralleles, string? Rapport, double? Marge, bool EcrireReference, string? Jeu,
                                     MesureBase.SourceDossiers Dossiers = MesureBase.SourceDossiers.Auto, string? Avant = null, string? AvantNote = null,
-                                    bool SansSignature = false)
+                                    bool SansSignature = false, string? Historique = null)
     {
         public static Arguments Lire(string[] args)
         {
@@ -92,6 +96,7 @@ internal static class Programme
                     "--avant" => a with { Avant = Valeur(ref i) },
                     "--avant-note" => a with { AvantNote = Valeur(ref i) },
                     "--sans-signature" => a with { SansSignature = true },
+                    "--historique" => a with { Historique = Valeur(ref i) },
                     _ => throw new ArgumentException($"option inconnue : {args[i]}"),
                 };
             if (a.Marge is < 0 or > 1) throw new ArgumentException("--marge : une fraction entre 0 et 1 (0.05 = 5 points)");
@@ -162,10 +167,14 @@ internal static class Programme
                                      ?? throw new InvalidDataException($"--avant {f} : pas de section « rigDev »")
                                      : score.RigDev;
         var expliques = BlocageExplique.Lire(Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "blocages-a-tort.json"));
+        // L'historique des references (lot 19) : celui du score, plus la section « rigDev » de --historique ; puis la reference comparee.
+        var ajoutee = a.Historique is { } h ? ScoreReference.Lire(Path.GetFullPath(h)).RigDev ?? throw new InvalidDataException($"--historique {h} : pas de section « rigDev »") : null;
+        var historique = score.HistoriqueAvec(ajoutee);
+        var references = score.RigDev is { } rd ? [.. historique.Where(s => (s.VersionMoteur, s.Le) != (rd.VersionMoteur, rd.Le)), rd] : historique;
         var rapport = Path.GetFullPath(a.Rapport ?? Path.Combine(racine, "docs", "analyse-dca", "fiabilite.md"));
         Directory.CreateDirectory(Path.GetDirectoryName(rapport)!);
-        await File.WriteAllTextAsync(rapport, Rapport.Ecrire(r.Contexte, e, table, regressions, marge, score.RigDev is not null, avant, expliques, a.AvantNote),
-                                     new UTF8Encoding(false));
+        var texte = Rapport.Ecrire(r.Contexte, e, table, regressions, marge, score.RigDev is not null, avant, expliques, a.AvantNote, references);
+        await File.WriteAllTextAsync(rapport, texte, new UTF8Encoding(false));
         Console.WriteLine($"Rapport écrit : {rapport}");
         Resume(e);
         BloquesATort(e, table);
@@ -179,10 +188,18 @@ internal static class Programme
         }
         if (a.EcrireReference)
         {
-            score = score with { RigDev = ScoreSection.De(e.V3Tous, table.Version, r.Contexte.Le.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
-                                                          r.Contexte.Source, r.Contexte.Periode) };
+            var nouvelle = ScoreSection.De(e.V3Tous, table.Version, r.Contexte.Le.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+                                           r.Contexte.Source, r.Contexte.Periode, ancienComptage: e.V3TousAncienComptage);
+            // Une baisse ne s'accepte qu'expliquee (relecture finale, objection 4) : le rapport ecrit decompose, controle par controle, le
+            // passage de la reference a cette mesure -- sinon la reference n'est pas reecrite.
+            if (score.RigDev is { } ancienne && Garde.NonDecomposees(texte, ancienne, nouvelle, regressions) is { Count: > 0 } manquent)
+            {
+                Console.WriteLine($"Score de référence « rigDev » NON écrit : la baisse n'est pas décomposée dans {rapport} pour {string.Join(", ", manquent)}.");
+                return 1;
+            }
+            score = score with { RigDev = nouvelle, Historique = score.HistoriqueAvec(ajoutee, score.RigDev) };
             score.Ecrire(cheminScore);
-            Console.WriteLine($"Score de référence « rigDev » écrit : {cheminScore}");
+            Console.WriteLine($"Score de référence « rigDev » écrit : {cheminScore} (référence remplacée gardée dans « historique », décomposée dans le rapport)");
             return 0;
         }
         foreach (var g in regressions) Console.WriteLine("REGRESSION : " + g);
@@ -233,6 +250,7 @@ internal static class Programme
         TestsGarde();
         TestsSynthese();
         TestsZeroLaissePasser(table);
+        TestsMemesEtBaisses(table);
         await TestsProductionAsync(table, racine, cheminScore);
 
         var dossierJeu = a.Jeu ?? Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "Jeu");
@@ -267,7 +285,7 @@ internal static class Programme
         // Le tableau avant / apres (contre la reference du jeu) et les blocages a tort un par un : un blocage explique qui ne bloque plus, et
         // ceux d'aujourd'hui que rien n'explique (« non examiné ») -- les deux sections du lot 8, jouees ici sans base.
         var explique = new BlocageExplique([depots[0].Decision.IdFlux], ReglesDca.Siren, "dca-0.0.0", "règle", "essai du banc", "jeu figé");
-        var md = Rapport.Ecrire(contexte, e, table, regressions, marge, score.Jeu is not null, score.Jeu, [explique]);
+        var md = Rapport.Ecrire(contexte, e, table, regressions, marge, score.Jeu is not null, score.Jeu, [explique], references: score.Jeu is { } rj ? [rj] : null);
         foreach (var morceau in new[] { "| Contrôle | id | Vérité connue (v2 / V3) | RIG v2 : accord", "## Pourquoi le moteur V3 ne sait pas", "## La décision du greffier se lit-elle par motif ?",
                                         "## En tout — sur les mêmes jugements", "### Chacune sur tous ses jugements — ne se comparent pas", "### Défauts trouvés",
                                         "### Pourquoi le moteur V3 rend", $"**{depots.Count} dépôts tranchés par un greffier**", "## Garde de non-régression", "`presence_compte_de_resultat`",
@@ -302,9 +320,18 @@ internal static class Programme
             Console.WriteLine($"Score de référence « jeu » NON écrit : {laisses.Count} défaut(s) laissé(s) passer — un niveau qui laisse passer un défaut ne s'accepte pas.");
         else if (a.EcrireReference)
         {
-            score = score with { Marge = marge, Jeu = ScoreSection.De(e.V3Tous, table.Version, null, "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu", null) };
-            score.Ecrire(cheminScore);
-            Console.WriteLine($"Score de référence « jeu » écrit : {cheminScore}");
+            var nouvelle = ScoreSection.De(e.V3Tous, table.Version, null, "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu", null, ancienComptage: e.V3TousAncienComptage);
+            // Une baisse ne s'accepte qu'expliquee (lot 19) : la decomposition, controle par controle, est ecrite ici (sortie du banc).
+            var debut = md.IndexOf("### D'une référence à l'autre", StringComparison.Ordinal);
+            if (debut >= 0) Console.WriteLine(md[debut..md.IndexOf("\n## ", debut, StringComparison.Ordinal)]);
+            if (score.Jeu is { } ancienne && Garde.NonDecomposees(md, ancienne, nouvelle, regressions) is { Count: > 0 } manquent)
+                Exiger(false, $"Score de référence « jeu » NON écrit : la baisse n'est pas décomposée pour {string.Join(", ", manquent)}");
+            else
+            {
+                score = score with { Marge = marge, Jeu = nouvelle };
+                score.Ecrire(cheminScore);
+                Console.WriteLine($"Score de référence « jeu » écrit : {cheminScore} (baisse décomposée ci-dessus)");
+            }
         }
         else
         {
@@ -634,6 +661,18 @@ internal static class Programme
         ResultatControle R(Verdict v, string raison) => new("x", "x", "x", v, null, raison, null, 1);
         Exiger(AnalyseV3.Rendre(R(Verdict.SansObjet, "")) == Rendu.Passe && AnalyseV3.Rendre(R(Verdict.NonConforme, "")) == Rendu.Bloque, "V3 : sans objet passe, non conforme bloque");
         Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, MoteurAnalyse.IaNonBranchee)) == Rendu.NonJuge, "V3 : « lecture IA non branchée » = non jugé");
+        // Une lecture TENTEE par le code qui ne conclut pas (relecture finale, objection 3) : un vrai « je ne sais pas » du moteur, meme si la
+        // lecture IA qui suivrait est fermee ; l'ancien comptage (avant dca-1.9.0) la disait « non jugée ».
+        var tentee = R(Verdict.JeNeSaisPas, $"{LecturesParLeCode.Prefixe}taille pour « micro-entreprise » : total du bilan : aucune ligne chiffrée lue ; {MoteurAnalyse.IaNonBranchee}");
+        Exiger(AnalyseV3.Rendre(tentee) == Rendu.NeSaitPas && AnalyseV3.TentativeDuCode(tentee.Raison) && !AnalyseV3.LectureIaFermee(tentee),
+               "V3 : lecture tentée par le code, sans conclusion, puis porte IA fermée = je ne sais pas (pas « non jugé »)");
+        Exiger(AnalyseV3.Rendre(tentee, ancienComptage: true) == Rendu.NonJuge, "V3, ancien comptage : la même tentative était « non jugée » (pour décomposer une baisse)");
+        Exiger(AnalyseV3.LectureIaFermee(R(Verdict.JeNeSaisPas, MoteurAnalyse.IaNonBranchee)), "V3 : sans tentative du code, « lecture IA non branchée » reste « lecture IA fermée »");
+        // L'exemple de la relecture : taille_entreprise a « 100 % sur 2 jugements » quand ses tentatives sans conclusion etaient non jugees.
+        var taille = Compte.Vide.Plus(Verite.Conforme, Rendu.Passe).Plus(Verite.Conforme, Rendu.Passe).Plus(Verite.Conforme, AnalyseV3.Rendre(tentee))
+                                .Plus(Verite.Conforme, AnalyseV3.Rendre(tentee));
+        Exiger(taille is { Retenus: 4, NeSaitPas: 2, NonJuges: 0 } && Math.Abs(taille.TauxAccord!.Value - 0.5) < 1e-9,
+               $"taille : 2 conformes et 2 tentatives sans conclusion = 50 % sur 4 jugements, plus 100 % sur 2 ({Garde.Fraction(taille)})");
         Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, "pièces introuvables (\\\\x\\0000000001) : dossier absent")) == Rendu.NonJuge, "V3 : pièces introuvables = non jugé (étage 1 seul)");
         Exiger(AnalyseV3.Rendre(R(Verdict.JeNeSaisPas, "pièce illisible (a.pdf, page 2 : page sans texte)")) == Rendu.NeSaitPas, "V3 : une pièce illisible = je ne sais pas (jumeau : le moteur a tourné)");
         var g = Rapport.Generique("pièce illisible (1-Bilan SARL X.pdf, page 2 : sans texte (scan ?) ; 2-PV.pdf, page 3 : sans texte (scan ?)) dans « 0000089220 »");
@@ -666,7 +705,10 @@ internal static class Programme
     private static void TestsZeroLaissePasser(Correspondances table)
     {
         Console.WriteLine("=== garde « zéro défaut laissé passer » (sans marge)");
-        ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null) => new(id, id, "t", v, null, raison, motif, 1);
+        // Un Conforme porte sa preuve (lot 19 : sans elle, il ne laisse pas passer et le depot n'est jamais « prêt à valider »).
+        var champ = Source.DeChamp("v2.DEMAT_DCA");
+        ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null)
+            => new(id, id, "t", v, v == Verdict.Conforme ? new Preuve("présente", champ, "présente", champ) : null, raison, motif, 1);
         Analyse A(int flux, params ResultatControle[] r) => new(flux, MoteurAnalyse.Version, EtatAnalyse.Finie, null, r, MoteurAnalyse.Synthetiser(r), null, DateTime.Today);
         const string Cr = "presence_compte_de_resultat", Bilan = "presence_bilan_actif";
         var cr = new Motif("9LIB", "Merci de joindre le compte de résultat, celui-ci est absent de votre dépôt.");
@@ -702,6 +744,11 @@ internal static class Programme
         var c = Garder(new DossierMesure(new DecisionGreffier(8, "V", [], []), null, incoherente));
         Exiger(c.Count == 1 && c[0].Contains($"« prêt à valider » avec {Bilan} « je ne sais pas »", StringComparison.Ordinal),
                $"« prêt à valider » qui porte un « je ne sais pas » : rouge ({string.Join(" | ", c)})");
+        // (c) une synthese « prêt à valider » posee sur un Conforme SANS preuve (lot 19) : rouge aussi.
+        var sansPreuve = new Analyse(9, MoteurAnalyse.Version, EtatAnalyse.Finie, null, [R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme) with { Preuve = null }], Synthese.PretAValider, null, DateTime.Today);
+        var cp = Garder(new DossierMesure(new DecisionGreffier(9, "V", [], []), null, sansPreuve));
+        Exiger(cp.Count == 1 && cp[0].Contains($"« prêt à valider » avec {Bilan} « conforme sans preuve »", StringComparison.Ordinal),
+               $"« prêt à valider » qui porte un conforme sans preuve : rouge ({string.Join(" | ", cp)})");
 
         // Le rapport : la ligne de tete compte les defauts laisses passer et la section les nomme.
         var depots = new List<DossierMesure> { new(new DecisionGreffier(1, "N", [cr], []), null, A(1, R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme))) };
@@ -761,17 +808,39 @@ internal static class Programme
     }
 
     /// <summary>
-    /// LA SYNTHESE (MoteurAnalyse.Synthetiser, lot 18) : « Prêt à valider » seulement si l'analyse a des controles et que CHACUN est Conforme ou
-    /// Sans objet AVEC sa raison ; un seul « Je ne sais pas », un Non conforme (avec motif : à réclamer, sans : à revoir), un Sans objet sans
-    /// raison, une liste vide ou un verdict inconnu l'empechent.
+    /// LA SYNTHESE (MoteurAnalyse.Synthetiser, lot 18) : « Prêt à valider » seulement si l'analyse a des controles et que CHACUN est Conforme
+    /// AVEC SA PREUVE (lot 19 : ce qui est trouve et sa source -- un champ de la base, ou une piece, sa page et la phrase citee --, ce qui est
+    /// attendu et sa source) ou Sans objet AVEC sa raison ; un Conforme sans preuve ou a la preuve incomplete, un seul « Je ne sais pas », un
+    /// Non conforme (avec motif : à réclamer, sans : à revoir), un Sans objet sans raison, une liste vide ou un verdict inconnu l'empechent.
     /// </summary>
     private static void TestsSynthese()
     {
-        Console.WriteLine("=== synthèse du moteur : « prêt à valider » seulement sur des contrôles qui laissent passer");
-        ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null) => new(id, id, "t", v, null, raison, motif, 1);
+        Console.WriteLine("=== synthèse du moteur : « prêt à valider » seulement sur des contrôles qui laissent passer, chacun avec sa preuve");
+        var champ = Source.DeChamp("v2.EXERCICE.EXRCC_DATE_CLOTURE");
+        var page = Source.DePiece("PV AGO 2025.pdf", 2, "Fait à Grenoble, le 30 juin 2026");
+        var prouve = new Preuve("30/06/2026", page, "après le 31/12/2025", champ);
+        ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null, Preuve? p = null) => new(id, id, "t", v, p, raison, motif, 1);
+        ResultatControle C(string id, Preuve? p) => R(id, Verdict.Conforme, p: p);
         Synthese S(params ResultatControle[] r) => MoteurAnalyse.Synthetiser(r);
-        var c1 = R("a", Verdict.Conforme);
-        Exiger(S(c1, R("b", Verdict.Conforme)) == Synthese.PretAValider, "tous conformes : prêt à valider");
+        var c1 = C("a", prouve);
+
+        // Un Conforme sans sa preuve ne laisse PAS passer (relecture finale du plan, objection 1) : « à revoir », jamais « prêt à valider ».
+        Exiger(S(c1, C("b", null)) == Synthese.AReviser && !MoteurAnalyse.LaissePasser(C("b", null)),
+               "un conforme SANS preuve : à revoir, jamais prêt à valider");
+        Exiger(!MoteurAnalyse.LaissePasser(C("b", prouve with { DeTrouve = new Source(Piece: "PV AGO 2025.pdf", Page: 2) })),
+               "un conforme dont la source est une pièce sans phrase citée : ne laisse pas passer");
+        Exiger(!MoteurAnalyse.LaissePasser(C("b", prouve with { DeTrouve = new Source(Piece: "PV AGO 2025.pdf", Phrase: "Fait à Grenoble") })),
+               "un conforme dont la source est une pièce sans page : ne laisse pas passer");
+        Exiger(!MoteurAnalyse.LaissePasser(C("b", prouve with { DeTrouve = new Source() })), "un conforme à la source vide : ne laisse pas passer");
+        Exiger(!MoteurAnalyse.LaissePasser(C("b", prouve with { Trouve = " " })), "un conforme sans valeur trouvée : ne laisse pas passer");
+        Exiger(!MoteurAnalyse.LaissePasser(C("b", prouve with { Attendu = "" })), "un conforme sans valeur attendue : ne laisse pas passer");
+        Exiger(!MoteurAnalyse.LaissePasser(C("b", prouve with { DAttendu = new Source(Piece: "PV AGO 2025.pdf") })),
+               "un conforme dont l'attendu n'a pas de source complète : ne laisse pas passer");
+        // Les jumeaux acceptes : la meme preuve complete, source de champ ou source de piece (page + phrase).
+        Exiger(MoteurAnalyse.LaissePasser(C("b", new Preuve("1 500,00 €", champ, "1 500,00 €", champ))), "un conforme prouvé par un champ de la base : laisse passer");
+        Exiger(MoteurAnalyse.LaissePasser(C("b", prouve)), "un conforme prouvé par une pièce, sa page et sa phrase : laisse passer");
+        Exiger(S(c1, C("b", new Preuve("1 500,00 €", champ, "1 500,00 €", champ))) == Synthese.PretAValider, "deux conformes prouvés : prêt à valider");
+        Exiger(S(c1, C("b", prouve)) == Synthese.PretAValider, "tous conformes, chacun avec sa preuve : prêt à valider");
         Exiger(S(c1, R("b", Verdict.SansObjet, "aucune confidentialité demandée")) == Synthese.PretAValider, "conforme et sans objet justifié : prêt à valider");
         Exiger(S(c1, R("b", Verdict.JeNeSaisPas, "page illisible")) == Synthese.AReviser, "un seul « je ne sais pas » : à revoir");
         Exiger(S(c1, R("b", Verdict.NonConforme, "écart")) == Synthese.AReviser, "un non conforme sans motif : à revoir");
@@ -781,7 +850,68 @@ internal static class Programme
         Exiger(S(c1, R("b", (Verdict)42)) == Synthese.AReviser, "un verdict inconnu : à revoir, jamais prêt à valider");
         Exiger(MoteurAnalyse.LaissePasser(c1) && MoteurAnalyse.LaissePasser(R("b", Verdict.SansObjet, "pas de CAC")) && !MoteurAnalyse.LaissePasser(R("b", Verdict.SansObjet, ""))
                && !MoteurAnalyse.LaissePasser(R("b", Verdict.JeNeSaisPas)) && !MoteurAnalyse.LaissePasser(R("b", Verdict.NonConforme)),
-               "LaissePasser : conforme, sans objet justifié — rien d'autre");
+               "LaissePasser : conforme prouvé, sans objet justifié — rien d'autre");
+    }
+
+    /// <summary>
+    /// LES MEMES JUGEMENTS DES DEUX COTES (relecture finale, objection 2) : un « sans objet » du moteur V3 sort des DEUX lignes du tableau de
+    /// tete, qui portent alors le meme nombre de jugements. LA BAISSE DECOMPOSEE (objection 4) : d'une reference a une mesure, la part de
+    /// chaque controle, dont la somme est l'ecart du total ; une reference en baisse ne s'ecrit pas si le rapport ne la decompose pas.
+    /// </summary>
+    private static void TestsMemesEtBaisses(Correspondances table)
+    {
+        Console.WriteLine("=== mêmes jugements des deux côtés ; baisse décomposée contrôle par contrôle");
+        var champ = Source.DeChamp("v2.DEMAT_DCA");
+        ResultatControle R(string id, Verdict v, string raison = "lu") => new(id, id, "t", v, v == Verdict.Conforme ? new Preuve("x", champ, "x", champ) : null, raison, null, 1);
+        Analyse A(int flux, params ResultatControle[] r) => new(flux, MoteurAnalyse.Version, EtatAnalyse.Finie, null, r, MoteurAnalyse.Synthetiser(r), null, DateTime.Today);
+        static AnalyseV2 V2(params (string Id, Rendu R)[] r) => new(r.ToDictionary(x => x.Id, x => x.R), new Dictionary<string, string>(), null);
+        const string Cr = "presence_compte_de_resultat", Decl = "presence_declaration_confidentialite", Bilan = "presence_bilan_actif";
+        // Deux depots valides : RIG v2 juge les trois controles des deux ; le moteur V3 rend la declaration « sans objet » sur le premier.
+        var depots = new List<DossierMesure>
+        {
+            new(new DecisionGreffier(1, "V", [], []), V2((Cr, Rendu.Passe), (Decl, Rendu.Passe), (Bilan, Rendu.Passe)),
+                A(1, R(Cr, Verdict.Conforme), R(Decl, Verdict.SansObjet, "aucune confidentialité demandée"), R(Bilan, Verdict.Conforme))),
+            new(new DecisionGreffier(2, "V", [], []), V2((Cr, Rendu.Passe), (Decl, Rendu.Bloque), (Bilan, Rendu.Passe)),
+                A(2, R(Cr, Verdict.Conforme), R(Decl, Verdict.Conforme), R(Bilan, Verdict.JeNeSaisPas, "page illisible"))),
+        };
+        var e = Evaluation.Evaluer(depots, table);
+        var x = new Contexte(DateTime.Now, "essai", "s", "p", "b", "pi", "l", 2, 0, 0, 2, 2, 2, 0, 2, 0, []);
+        var md = Rapport.Ecrire(x, e, table, [], 0.05, false);
+        var lignes = md[md.IndexOf("## En tout — sur les mêmes jugements", StringComparison.Ordinal)..].Split('\n')
+                       .Where(l => l.StartsWith("| IA de RIG v2 |", StringComparison.Ordinal) || l.StartsWith("| Moteur V3 |", StringComparison.Ordinal)).Take(2)
+                       .Select(l => l.Split('|')[4].Trim()).ToList();
+        Exiger(lignes is ["5", "5"] && md.Contains("sort des **deux** lignes (1 couples ici)", StringComparison.Ordinal),
+               $"mêmes jugements : le « sans objet » du moteur V3 sort des deux lignes — 5 jugements de chaque côté ({string.Join(" / ", lignes)})");
+
+        // La baisse decomposee. Avant : « a » juge 5 fois sur 10 (5 non jugés), « b » 10 fois, d'accord ; « c » doute 1 fois sur 10 (96 %).
+        // Apres : « a » tente les 10 et doute de 4, « b » bloque 1 a tort, « c » inchange (80 %). Parts : a -13,33 points, b -3,33, c +0,67 (son
+        // doute pese sur 30 jugements au lieu de 25) ; somme = -16 = l'ecart du total, au centieme de point pres.
+        Mesure M(params (string Id, Compte C)[] cs) { var m = new Mesure("V3"); foreach (var (id, c) in cs) m.ParControle[id] = c; return m; }
+        var c = new Compte(10, 0, 9, 0, 0, 1);
+        var mApres = M(("a", new Compte(10, 0, 6, 0, 0, 4)), ("b", new Compte(10, 0, 9, 0, 1, 0)), ("c", c));
+        var avant = ScoreSection.De(M(("a", new Compte(10, 5, 5, 0, 0, 0)), ("b", new Compte(10, 0, 10, 0, 0, 0)), ("c", c)), "t", "2026-12-18 16:03", null, null, tentativesComptees: false)
+                    with { VersionMoteur = "dca-1.4.0" };
+        var apres = ScoreSection.De(mApres, "t", "2026-12-19 03:26", null, null);
+        var parts = PartDeBaisse.Decomposer(avant, apres);
+        Exiger(parts is [{ Controle: "a", Change: true } pa, { Controle: "b", Change: true } pb, { Controle: "c", Change: false } pc]
+               && Math.Abs(pa.Points + 40.0 / 3) < 1e-9 && Math.Abs(pb.Points + 10.0 / 3) < 1e-9 && Math.Abs(pc.Points - 100 * (1.0 / 25 - 1.0 / 30)) < 1e-9
+               && Math.Abs(parts.Sum(p => p.Points) - 100 * (apres.Total.TauxAccord!.Value - avant.Total.TauxAccord!.Value)) < 1e-9,
+               $"décomposition : a -13,33, b -3,33, c inchangé +0,67 ; somme = l'écart du total ({string.Join(" ; ", parts.Select(p => $"{p.Controle} {p.Points:0.##}"))})");
+        Exiger(parts.FirstOrDefault()?.CeQuiAChange() is { } ch && ch.Contains("5 jugement(s) tenté(s) en plus (non jugés 5 → 0)", StringComparison.Ordinal)
+               && ch.Contains("je ne sais pas 0 → 4", StringComparison.Ordinal), $"décomposition : ce qui a changé pour « a », en clair ({parts.FirstOrDefault()?.CeQuiAChange()})");
+        var t = new StringBuilder();
+        Rapport.Baisses(t, e, table, [avant], apres);
+        var texte = t.ToString();
+        Exiger(texte.Contains(Rapport.TitreEtape(avant, apres), StringComparison.Ordinal) && texte.Contains("**-16,0 pt**", StringComparison.Ordinal)
+               && texte.Contains("| Contrôles inchangés (1) | | | +0,7 pt |", StringComparison.Ordinal)
+               && texte.Contains("**Le comptage a changé entre les deux**", StringComparison.Ordinal),
+               "rapport : l'étape dca-1.4.0 → cette mesure, l'écart de -16 points, la part des contrôles inchangés et le changement de comptage sont écrits");
+        var regressions = Garde.Regressions(mApres, avant, 0.05);
+        Exiger(regressions.Count == 4 && Garde.NonDecomposees(texte, avant, apres, regressions).Count == 0,
+               $"une baisse décomposée dans le rapport, contrôle par contrôle : la référence peut être réécrite ({string.Join(" | ", regressions)})");
+        var sansB = string.Join('\n', texte.Split('\n').Where(l => !l.Contains("`b` |", StringComparison.Ordinal)));
+        Exiger(Garde.NonDecomposees(sansB, avant, apres, regressions) is ["b"], "jumeau : la ligne de « b » manque — la référence n'est pas réécrite, « b » est nommé");
+        Exiger(Garde.NonDecomposees("", avant, apres, regressions).Count == 3, "jumeau : aucune décomposition écrite — rien n'est réécrit");
     }
 
     /// <summary>Aucune base de greffe en production : le refus est fait AVANT toute connexion, au site d'appel du mode mesure.</summary>

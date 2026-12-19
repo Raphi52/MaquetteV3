@@ -1002,19 +1002,25 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         {
             // Le flux qui attend : celui de la date de cloture saisie, sinon le dernier.
             var clotureLue = Date(clotureSaisie)?.Date;
+            // La cloture d'un flux : la colonne, sinon le JSON INPI (ClotureDuFlux) -- un flux INPI n'a pas la colonne.
             if (await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct))
-                await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
-                    WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N') AND m.DMTDCA_DATE_CLOTURE IS NOT NULL
-                      AND (@c IS NULL OR CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c)
+            {
+                var json = await JsonInpiAsync(geste, ct);
+                await using var r = await geste.LireAsync($"""
+                    SELECT m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION, {json} FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
+                    WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N')
                     ORDER BY d.DMND_ID_DMND DESC
-                    """, ct, new SqlParameter("@d", dossier.Id), new SqlParameter("@c", System.Data.SqlDbType.Date) { Value = (object?)clotureLue ?? DBNull.Value }))
-                    if (await r.ReadAsync(ct))
-                    {
-                        if (clotureSaisie.Length == 0) cloture = r.GetDateTime(0).Date;
-                        if (arriveeVide && !r.IsDBNull(1))
-                            propositions[GesteEcran.Cle(EtapeExercices, ChampArrivee)] = r.GetDateTime(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    }
+                    """, ct, new SqlParameter("@d", dossier.Id));
+                while (await r.ReadAsync(ct))
+                {
+                    if (ClotureDuFlux(r.IsDBNull(0) ? null : r.GetDateTime(0), r.IsDBNull(2) ? null : r.GetString(2)) is not { } duFlux
+                        || (clotureLue is { } lue && duFlux != lue)) continue;
+                    if (clotureSaisie.Length == 0) cloture = duFlux;
+                    if (arriveeVide && !r.IsDBNull(1))
+                        propositions[GesteEcran.Cle(EtapeExercices, ChampArrivee)] = r.GetDateTime(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    break;
+                }
+            }
         }
         else
         {
@@ -1061,20 +1067,46 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct)) return null;
         static string Fichier(string colonne) => $"CONVERT(bit, CASE WHEN LEN(LTRIM(ISNULL(m.{colonne}, ''))) > 0 THEN 1 ELSE 0 END)";
+        var json = await JsonInpiAsync(geste, ct);
+        // Le flux de la cloture saisie : la colonne s'il la porte, sinon le JSON INPI (ClotureDuFlux) -- un flux sans la colonne est lu
+        // ici, sa cloture comparee par le code.
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) d.DMND_ID_DMND, m.DMTDCA_ID_DMTDCA, ISNULL(m.DMTDCA_ORIGINE, ''), ISNULL(m.DMTDCA_DEPOT_EMETTEUR, ''),
+            SELECT d.DMND_ID_DMND, m.DMTDCA_ID_DMTDCA, ISNULL(m.DMTDCA_ORIGINE, ''), ISNULL(m.DMTDCA_DEPOT_EMETTEUR, ''),
                    CONVERT(bit, ISNULL(m.DMTDCA_CONFIDENTIALITE, 0)), CONVERT(bit, ISNULL(m.DMTDCA_RESULTAT_CONFI, 0)),
                    CONVERT(bit, ISNULL(m.DMTDCA_PRESENTATION_SIMPLIFIEE, 0)), {Fichier("DMTDCA_NOM_FICHIER")}, {Fichier("DMTDCA_NOM_FICHIER_DECLA_CONFI")},
-                   {Fichier("DMTDCA_NOM_FICHIER_RESULTAT_CONFI")}, {Fichier("DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE")}, ISNULL(m.DMTDCA_TYPE_COMPTE, '')
+                   {Fichier("DMTDCA_NOM_FICHIER_RESULTAT_CONFI")}, {Fichier("DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE")}, ISNULL(m.DMTDCA_TYPE_COMPTE, ''),
+                   m.DMTDCA_DATE_CLOTURE, {json}
             FROM v2.DEMANDE AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
             WHERE d.DMND_ID_DSRCS = @d AND d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('Q', 'I', 'N')
-              AND CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c
+              AND (CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c OR m.DMTDCA_DATE_CLOTURE IS NULL)
             ORDER BY d.DMND_ID_DMND DESC
             """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@c", cloture.Date));
-        if (!await r.ReadAsync(ct)) return null;
-        return new DematLu(r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim() == "INPI", r.GetBoolean(4), r.GetBoolean(5),
-                           r.GetBoolean(6), r.GetBoolean(7), r.GetBoolean(8), r.GetBoolean(9), r.GetBoolean(10), r.GetString(11).Trim() == "DCACO");
+        while (await r.ReadAsync(ct))
+        {
+            if (ClotureDuFlux(r.IsDBNull(12) ? null : r.GetDateTime(12), r.IsDBNull(13) ? null : r.GetString(13)) != cloture.Date) continue;
+            return new DematLu(r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r.GetString(3).Trim() == "INPI", r.GetBoolean(4), r.GetBoolean(5),
+                               r.GetBoolean(6), r.GetBoolean(7), r.GetBoolean(8), r.GetBoolean(9), r.GetBoolean(10), r.GetString(11).Trim() == "DCACO");
+        }
+        return null;
     }
+
+    /// <summary>
+    /// La date de cloture d'un flux DEMAT_DCA, comme RIG v2 (PROC_DCA.cs:1687-1688 : « if (dateCloture == null) dateCloture =
+    /// FluxDca.dateCloture ») : la colonne DMTDCA_DATE_CLOTURE -- RIG v2 ne la pose que pour les anciens flux XBRL --, sinon celle du JSON
+    /// INPI du flux (DMTDCA_XMLT : comptesAnnuels.dateCloture, puis dateFinExerciceComptable). La meme regle que DossierDca.Cloture() et
+    /// FluxDesDossiers (le panneau « Analyse du dépôt », qui preremplit la reclamation de ce geste). Null : ni l'une ni l'autre.
+    /// </summary>
+    internal static DateTime? ClotureDuFlux(DateTime? colonne, string? xmlt)
+        => colonne?.Date ?? AnalyseDepots.FluxInpi.Lire(xmlt) switch
+        {
+            { Lu: true, DateCloture: { } c } => c.Date,
+            { Lu: true, DateFin: { } f } => f.Date,
+            _ => null,
+        };
+
+    /// <summary>La colonne du JSON INPI a lire (DMTDCA_XMLT, convertie en texte), ou NULL si la base du greffe ne l'a pas.</summary>
+    private static async Task<string> JsonInpiAsync(GesteEnCours geste, CancellationToken ct)
+        => await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XMLT", ct) ? "CONVERT(nvarchar(max), m.DMTDCA_XMLT)" : "CONVERT(nvarchar(max), NULL)";
 
     /// <summary>La demande en reclamation de l'exercice (EXRCC_ID_DMND_RECLA), si elle l'est encore (etat N).</summary>
     private static async Task<ReclameeLue?> ReclameeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)

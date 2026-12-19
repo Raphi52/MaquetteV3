@@ -514,7 +514,10 @@ SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;
 -- EVENEMENT_ATTENDU, EVENEMENT_ATTENDU_DETAIL, MOTIF_EVENEMENT (identites), RECLAMATION_REFUS_A_FACTURER, CODE_MOTIF (les colonnes lues) ;
 -- les colonnes de DEMAT_DCA, DEPOT_RCS et DEMANDE que le DCADEMAT, la presentation simplifiee et la decision ecrivent ou lisent ; les
 -- parametres d'edition de la reclamation, du refus et des variantes INPI aux valeurs de RIG_DEV (PARAMETRE_EDITION, lu le 03/12/2026 : les
--- variantes _DEMAT ont les memes maquette, processus et libelle que celles du guichet).
+-- variantes _DEMAT ont les memes maquette, processus et libelle que celles du guichet). La lettre de reclamation d'un DCA DEMATERIALISE,
+-- LOT1_ARECLAREJ_7_IMP (PROC_DCA.cs:1038, IsDemat ; maquette ARECLAREJ_7_IMP : EdiInpiFormalite.cs:100) -- reclamation du bloc 46c, lot 19 du
+-- plan-d1e0a60a -- reprend les valeurs de LOT1_ARECLAREJ_6_IMP sauf la maquette : sa ligne de RIG_DEV n'a pas ete relue (lecture SQL de
+-- RIG_DEV refusee au terminal de l'agent le 19/12/2026).
 -- Motifs : ceux de RIG_DEV ouverts au DCA (9LIB libre, INPMANQ piece manquante, 9PAYINPI reglement, RQUESTION non utilisable en saisie,
 -- IN15J ouvert au refus seulement). Reglages : DCA_GENERE_FACTURE_REFUS 0, DCA_LRAR_REFUS 0, DCA_COURRIER_REFUS_DIFFERE 0,
 -- DCADEMAT_PJ_MANQUANTE_BLOQUANT 1, MANQUE_PJ_DCA_INPI_BLOQUANTE 0 (RIG_DEV, PARAMETRAGE, lu le 03/12/2026).
@@ -522,6 +525,8 @@ SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;
 --   2601008 THETA  : sans exercice -- la reclamation (bloc 40), puis sa reponse (blocs 41, 42) ;
 --   2601009 IOTA   : sans exercice -- le refus (bloc 44) ;
 --   2601010 KAPPA  : demande DCADEMAT 2605101 (flux INPI 2605201 du 31/12/2025, bilan confidentiel, SANS declaration de confidentialite) ;
+--                   comme tout flux INPI que RIG v2 ecrit, sa cloture n'est QUE dans le JSON INPI (DMTDCA_XMLT) : DMTDCA_DATE_CLOTURE vide
+--                   (FluxGeneriqueDca._CreerInpiDematDca ; lot 19 du plan-d1e0a60a, la reclamation du bloc 46c) ;
 --   2601011 LAMBDA : demande DCADEMAT 2605102 (flux INPI 2605202 du 31/12/2025, bilan confidentiel, toutes ses pieces), SANS affaire
 --                   comme une demande posee par son flux (Demande.CreateDemandeAutomate) : le depot la cree (Demande._loadAffaire) ;
 --   2601012 MU     : RADIE le 30/06/2026 -- l'avertissement (blocs 48, 49) ;
@@ -553,6 +558,7 @@ IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_NOM_FICHIER_RESULTAT_CONFI') IS NULL ALTER
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE varchar(128) NULL;
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_ARCHIVAGE_ETAT') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_ARCHIVAGE_ETAT varchar(2) NULL;
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_TYPE_COMPTE') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_TYPE_COMPTE varchar(5) NULL;
+IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_XMLT') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_XMLT nvarchar(max) NULL;
 IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_PRESENTATION_SIMPLIFIEE') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_PRESENTATION_SIMPLIFIEE bit NULL;
 IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_ID_DMTDCA') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_ID_DMTDCA int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_TEXTE_PARAMETRE varchar(4000) NULL;
@@ -591,9 +597,11 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT
     (2605101, 2601010, ''D2605101'', ''Q'', ''DCADEMAT'', DATEADD(DAY, -100, @aujourdhui), 2605301),
     (2605102, 2601011, ''D2605102'', ''Q'', ''DCADEMAT'', DATEADD(DAY, -100, @aujourdhui), NULL);
 INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
-    DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_NOM_FICHIER_DECLA_CONFI, DMTDCA_TYPE_COMPTE) VALUES
-    (2605201, 2605101, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 1, 0, 0, ''bilan-kappa.pdf'', NULL, ''DCA''),
-    (2605202, 2605102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 1, 0, 0, ''bilan-lambda.pdf'', ''confi-lambda.pdf'', ''DCA'');
+    DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_NOM_FICHIER_DECLA_CONFI, DMTDCA_TYPE_COMPTE,
+    DMTDCA_XMLT) VALUES
+    (2605201, 2605101, ''INPI_DCA'', ''2025'', NULL, ''INPI'', 1, 0, 0, ''bilan-kappa.pdf'', NULL, ''DCA'',
+     N''{"annualAccount":{"siren":"526010010","companyName":"DCA26 KAPPA SAS","content":{"comptesAnnuels":{"dateCloture":"2025-12-31","niveauConfidentialite":1}}}}''),
+    (2605202, 2605102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 1, 0, 0, ''bilan-lambda.pdf'', ''confi-lambda.pdf'', ''DCA'', NULL);
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''DCACO'')
     INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''DCACO'', NULL);
 UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM1 = ''C0331'', R_CODEEVENEM_BODACC_CATEGORIE_PM = ''DCA'' WHERE R_CODEEVENEM_VALEUR = ''DCACO'';
@@ -603,6 +611,7 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUM
 SELECT v.c, v.l, v.d, v.t, v.m, v.p, 1, v.a, 0, NULL, v.s, v.n
 FROM (VALUES
     (''LOT1_ARECLAREJ_6_IMP'', ''Lettre de réclamation DCA'', ''Lettre de réclamation DCA'', ''RIG_LOT_UN'', ''ARECLAREJ_6_IMP'', ''ARECLAREJ'', 1, NULL, ''RECLAMATION''),
+    (''LOT1_ARECLAREJ_7_IMP'', ''Lettre de réclamation DCA'', ''Lettre de réclamation DCA'', ''RIG_LOT_UN'', ''ARECLAREJ_7_IMP'', ''ARECLAREJ'', 1, NULL, ''RECLAMATION''),
     (''LOT1_ARECLARET_8_IMP'', ''Courrier retour DCA'', ''Courrier retour DCA'', ''RIG_LOT_UN'', ''ARECLARET_8_IMP'', ''ARECLARET'', 1, NULL, ''REFUS''),
     (''LOT2_ENVOI_FORMA_RCS_DEMAT'', ''lettre d''''envoi formalité RCS'', ''lettre d''''envoi formalité RCS'', ''FUSION_RIG'', ''LOT2_ENVOI_FORMA_RCS'', ''EFORMA_LOT2'', 0, ''DOSSIER_RCS'', NULL),
     (''DCA_FACTURE_DCA_DEMAT'', ''Facture pour impression en mode LOT2 du DCA'', ''Facture'', ''RIG_LOT_UN'', ''FACT_3_IMP'', ''FACT'', 1, NULL, NULL),
