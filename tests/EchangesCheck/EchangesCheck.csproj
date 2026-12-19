@@ -16,6 +16,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Demat.cs" />
     <Compile Include="Lrar.cs" />
+    <Compile Include="Bodacc.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
