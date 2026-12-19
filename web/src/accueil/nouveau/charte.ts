@@ -2,8 +2,10 @@
 // depuis sa palette (habits.ts). Les neuf premiers thèmes ont leur bloc écrit à la main dans wwwroot/rig-charte.css ;
 // les vingt suivants y sont posés par « npm run charte », entre deux repères. charte.test.ts refuse un bloc périmé et
 // tests/CharteCheck mesure chaque contraste, comme pour les autres. Ce fichier n'entre pas dans l'application.
+//
+// Il calcule aussi les PANNEAUX clairs et sombres de wwwroot/rig-panneaux.css (plan-206476cf, 19/12/2026), plus bas.
 
-import { clarte, contraste, lisible, meler, PALETTES, rvb, type Palette } from './habits'
+import { clarte, contraste, lisible, meler, PALETTES, palettePanneaux, rvb, type Palette } from './habits'
 import { FONDS } from '../fond/themes'
 
 export const DEBUT = '/* ---- tableaux vivants : début (npm run charte) ---- */', FIN = '/* ---- tableaux vivants : fin ---- */'
@@ -19,13 +21,18 @@ function assombrir(teinte: string, convient: (c: string) => boolean): string {
 /** La même teinte, assombrie jusqu'à porter un texte blanc. */
 const porteBlanc = (teinte: string) => lisible(teinte, '#FFFFFF', '#000000', 4.6)
 const degrade = (angle: number, ...arrets: string[]) => `linear-gradient(${angle}deg, ${arrets.join(', ')})`
+/** Les teintes de la charte qu'aucune palette ne donne : l'alerte, l'erreur, la marche faite, deux verbes ; celles du jour, celles de la nuit. */
+const FIXES = {
+  jour: { alerte: '#C2410C', erreur: '#D92D20', vide: '#3C8F63', modifier: '#BDB24A', configurer: '#9C7BC9' },
+  nuit: { alerte: '#F5B912', erreur: '#F04438', vide: '#7CC79A', modifier: '#BDB24A', configurer: '#B79CF0' },
+}
 
 /** Le fond de page d'un thème : celui que la fenêtre Windows peint aussi (ThemesRig, AccueilEtat.cs). */
 export const fondDePage = (p: Palette) => (p.nuit ? meler(p.surface, '#000000', .22) : meler('#FFFFFF', '#' + p.voile.map((v) => v.toString(16).padStart(2, '0')).join(''), .92)).toUpperCase()
 
 /** Tous les jetons d'un thème, dans l'ordre des blocs écrits à la main. */
 export function jetons(p: Palette): Record<string, string> {
-  const fond = fondDePage(p), nuit = Boolean(p.nuit), [rcs, jud, surv, compta] = p.domaines, [sombre, eclat, moyen] = p.metal
+  const fond = fondDePage(p), nuit = Boolean(p.nuit), [rcs, jud, surv, compta] = p.domaines, [sombre, eclat, moyen] = p.metal, f = FIXES[nuit ? 'nuit' : 'jour']
   const accent = lisible(p.accent, nuit ? p.surface : fond, p.texte, 4.8), second = lisible(p.second, nuit ? p.surface : fond, p.texte, 4.7)
   // Le menu de gauche de l'ancien accueil : le corps du theme, assez sombre pour porter du blanc ; la nuit, plus sombre que la page.
   const corps = nuit ? meler(p.corps[1], fond, .18) : p.corps[0]
@@ -45,7 +52,7 @@ export function jetons(p: Palette): Record<string, string> {
     texte: p.texte, 'texte-2': meler(p.texte, second, .55), 'texte-3': second,
     ombre: nuit ? '0 1px 2px rgba(0, 0, 0, .50), 0 10px 26px rgba(0, 0, 0, .38)' : `0 1px 3px ${voiler(p.corps[1], .1)}, 0 10px 26px ${voiler(p.corps[1], .11)}`,
     'ombre-saisie': nuit ? '0 2px 6px rgba(0, 0, 0, .60), 0 22px 48px rgba(0, 0, 0, .50)' : `0 3px 8px ${voiler(p.corps[1], .16)}, 0 26px 56px ${voiler(p.corps[1], .22)}`,
-    alerte: nuit ? '#F5B912' : '#C2410C', erreur: nuit ? '#F04438' : '#D92D20', focus: accent, accent,
+    alerte: f.alerte, erreur: f.erreur, focus: accent, accent,
     // Les degrades de STATUT gardent leur sens d'un theme a l'autre.
     'grad-action': degrade(90, '#1D4ED8', '#3B82F6'), 'grad-attente': degrade(90, '#475569', '#8494A8'),
     'grad-alerte': degrade(90, '#C2410C', '#F5A609'), 'grad-ok': degrade(90, '#047857', '#10B981'),
@@ -56,9 +63,9 @@ export function jetons(p: Palette): Record<string, string> {
     'rail-melange': '#FFFFFF',
     'rail-ombre': nuit ? `inset 0 0 0 1px ${voiler(eclat, .12)}, 0 8px 22px rgba(0, 0, 0, .45)` : `0 8px 22px ${voiler(p.corps[1], .26)}, 0 1px 4px ${voiler(p.corps[1], .18)}`,
     'rail-marge': '12px', 'rail-rayon': '14px',
-    'verbe-ouvrir': nuit ? rcs : or, 'verbe-trouver': jud, 'verbe-modifier': '#BDB24A', 'verbe-surveiller': surv, 'verbe-terminer': nuit ? '#8E8A90' : '#8B8790',
-    'verbe-facturer': compta, 'verbe-configurer': nuit ? '#B79CF0' : '#9C7BC9',
-    'palier-vide': nuit ? '#7CC79A' : '#3C8F63', 'palier-bas': jud, 'palier-moyen': p.reprendre, 'palier-haut': p.relancer,
+    'verbe-ouvrir': nuit ? rcs : or, 'verbe-trouver': jud, 'verbe-modifier': f.modifier, 'verbe-surveiller': surv, 'verbe-terminer': nuit ? '#8E8A90' : '#8B8790',
+    'verbe-facturer': compta, 'verbe-configurer': f.configurer,
+    'palier-vide': f.vide, 'palier-bas': jud, 'palier-moyen': p.reprendre, 'palier-haut': p.relancer,
     'chiffre-1': tuile(aplats[0]!), 'chiffre-2': tuile(aplats[1]!), 'chiffre-3': tuile(aplats[2]!),
     ...Object.fromEntries([1, 2, 3, 4].map((i) => [`chiffre-${i}-bord`, nuit ? voiler(eclat, .16) : 'transparent'])),
     'chiffre-texte': '#FFFFFF', 'chiffre-valeur': '#FFFFFF', 'chiffre-rond': 'rgba(255, 255, 255, .18)', 'chiffre-rond-bord': 'rgba(255, 255, 255, .55)',
@@ -76,4 +83,41 @@ const bloc = (theme: string) => `[data-rig-theme="${theme}"] {\n${Object.entries
 export function section(): string {
   const jour = TABLEAUX.filter((t) => !PALETTES[t]!.nuit)
   return `${DEBUT}\n${jour.map((t) => `html:has([data-rig-theme="${t}"])`).join(',\n')} { color-scheme: light; }\n\n${TABLEAUX.map(bloc).join('\n\n')}\n${FIN}`
+}
+
+// ---------------- Les panneaux clairs et sombres (plan-206476cf, 19/12/2026) ----------------
+// Le choix « Panneaux » des reglages de l'accueil vaut pour tous les ecrans : en Clair et en Sombre, la portee .rig-panneau de
+// wwwroot/rig-panneaux.css re-declare les jetons de la charte, pour que tout ce qui est pose dans le panneau suive sans regle de plus.
+// La surface et les textes sont ceux des widgets de l'accueil (palettePanneaux, habits.ts) ; le reste se lit sur CETTE surface :
+// une teinte (alerte, paliers, verbes) y tient 4,6:1, et l'encre de la surface tient donc autant sur elle (pastilles en degrade).
+
+export const PANNEAUX_DEBUT = '/* ---- panneaux clairs et sombres : début (npm run charte) ---- */', PANNEAUX_FIN = '/* ---- panneaux clairs et sombres : fin ---- */'
+/** Les matieres pleines : celles qui re-declarent la surface et ses textes. « theme » et « verre » gardent ceux du theme. */
+export const PLEINES = ['clair', 'sombre'] as const
+export type MatierePleine = typeof PLEINES[number]
+
+/** Les jetons re-declares dans un panneau clair ou sombre d'un theme. */
+export function jetonsDuPanneau(p: Palette, matiere: MatierePleine): Record<string, string> {
+  const q = palettePanneaux(p, matiere), nuit = Boolean(q.nuit), s = q.surface, eclat = q.metal[1], f = FIXES[nuit ? 'nuit' : 'jour']
+  const teinte = (t: string) => lisible(t, s, q.texte), trait = nuit ? eclat : q.texte
+  // L'accent s'ecrit aussi sur la tuile grise (fond-2), plus claire que la surface la nuit, plus foncee le jour : il se regle sur elle.
+  const tuile = nuit ? meler(s, eclat, .05) : meler(s, q.accent, .07)
+  const second = teinte(q.second), accent = lisible(q.accent, tuile, q.texte, 4.8), [rcs, jud, surv, compta] = q.domaines
+  return {
+    surface: s, fond: nuit ? meler(s, '#000000', .22) : meler(s, q.texte, .05), 'fond-2': nuit ? voiler(eclat, .05) : tuile,
+    champ: nuit ? meler(s, '#000000', .25) : '#FFFFFF',
+    zebre: voiler(trait, nuit ? .03 : .035), 'survol-ligne': voiler(accent, .1), bord: voiler(trait, .13), 'bord-faible': voiler(trait, .07),
+    texte: q.texte, 'texte-2': meler(q.texte, second, .55), 'texte-3': second, accent, focus: accent,
+    alerte: teinte(f.alerte), erreur: teinte(f.erreur), 'palier-vide': teinte(f.vide), 'palier-moyen': teinte(q.reprendre), 'palier-haut': teinte(q.relancer),
+    'verbe-ouvrir': teinte(nuit ? rcs : q.metal[2]), 'verbe-trouver': teinte(jud), 'verbe-modifier': teinte(f.modifier),
+    'verbe-surveiller': teinte(surv), 'verbe-facturer': teinte(compta), 'verbe-configurer': teinte(f.configurer),
+  }
+}
+
+const blocDuPanneau = (theme: string, matiere: MatierePleine) =>
+  `[data-rig-panneaux="${matiere}"][data-rig-theme="${theme}"] .rig-panneau {\n${Object.entries(jetonsDuPanneau(PALETTES[theme]!, matiere)).map(([nom, valeur]) => `  --rig-${nom}: ${valeur};\n`).join('')}}`
+
+/** La section de rig-panneaux.css, repères compris : chaque theme, en panneaux clairs puis sombres. */
+export function sectionPanneaux(): string {
+  return `${PANNEAUX_DEBUT}\n${Object.keys(PALETTES).flatMap((theme) => PLEINES.map((m) => blocDuPanneau(theme, m))).join('\n\n')}\n${PANNEAUX_FIN}`
 }

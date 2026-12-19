@@ -16,10 +16,13 @@
    Le sombre (theme par defaut, comme dans la charte) les eclaircit, et Nuit framboise, sombre aussi,
    les reprend de :root, comme les dix tableaux de nuit ; les themes a fond clair (clair, violet, orange,
    argile, barbie, petale, rosenoir, et les dix tableaux de jour) partagent les valeurs du jour de la maquette.
+   Un panneau sombre ou clair (portee .rig-panneau, rig-panneaux.css) prend celles de la nuit ou du jour, quel que
+   soit le theme : ses teintes se lisent sur SA surface.
    ============================================================ */
 
 :root,
-[data-rig-theme="sombre"] {
+[data-rig-theme="sombre"],
+[data-rig-panneaux="sombre"] .rig-panneau {
   --rig-liste-bleu: #60A5FA;    --rig-liste-bleu-fond: rgba(59, 130, 246, .18);   --rig-liste-bleu-texte: #93C5FD;
   --rig-liste-orange: #FB923C;  --rig-liste-orange-fond: rgba(249, 115, 22, .18); --rig-liste-orange-texte: #FDBA74;
   --rig-liste-ardoise: #94A3B8; --rig-liste-ardoise-fond: rgba(148, 163, 184, .16); --rig-liste-ardoise-texte: #CBD5E1;
@@ -46,6 +49,7 @@
 [data-rig-theme="barbie"],
 [data-rig-theme="petale"],
 [data-rig-theme="rosenoir"],
+[data-rig-panneaux="clair"] .rig-panneau,
 :is([data-rig-theme="sakura"], [data-rig-theme="glycine"], [data-rig-theme="nuages"], [data-rig-theme="dunes"], [data-rig-theme="glacier"], [data-rig-theme="nympheas"], [data-rig-theme="fresque"], [data-rig-theme="porcelaine"], [data-rig-theme="kintsugi"], [data-rig-theme="paravent"]) {
   --rig-liste-bleu: #2563EB;    --rig-liste-bleu-fond: rgba(59, 130, 246, .10);   --rig-liste-bleu-texte: #1D4ED8;
   --rig-liste-orange: #F97316;  --rig-liste-orange-fond: rgba(249, 115, 22, .12); --rig-liste-orange-texte: #C2410C;

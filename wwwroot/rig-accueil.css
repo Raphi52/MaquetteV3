@@ -3581,8 +3581,15 @@
   padding: 14px;
   font-size: var(--rig-fs-dense);
   color: var(--rig-texte);
-  /* HABIT « COMMANDE OUVERTE » (maquette 6, /draft du 18/12/2026) : ses teintes, toutes tirees des jetons du theme -- violet (accent),
-     rose (surveiller), orange et rouge (paliers), vert (trouver), lilas (accent pali) ; le halo, la lueur des pastilles et du verre. */
+  position: relative; isolation: isolate; overflow: hidden;
+  container: tcw / inline-size;
+  background: var(--rig-fond);
+}
+/* HABIT « COMMANDE OUVERTE » (maquette 6, /draft du 18/12/2026) : ses teintes, toutes tirees des jetons du theme -- violet (accent),
+   rose (surveiller), orange et rouge (paliers), vert (trouver), lilas (accent pali) ; le halo, la lueur des pastilles et du verre.
+   Recalculees DANS chaque panneau (19/12/2026, plan-206476cf) : en panneaux clairs ou sombres, la portee .rig-panneau
+   (rig-panneaux.css) y re-declare la surface, le texte, l'accent, les paliers et les verbes ; pastilles, dates et halo suivent. */
+.rig-tcw, .rig-tcw .rig-panneau {
   --tcw-vi: color-mix(in srgb, var(--rig-accent) 80%, var(--rig-verbe-configurer));
   --tcw-ro: var(--rig-verbe-surveiller);
   --tcw-o: var(--rig-palier-moyen);
@@ -3590,20 +3597,17 @@
   --tcw-v: var(--rig-verbe-trouver);
   --tcw-li: color-mix(in srgb, var(--rig-accent) 60%, var(--rig-surface));
   --tcw-halo: color-mix(in srgb, var(--tcw-li) 60%, transparent);
-  /* Le VERRE : la surface du theme a 70 %, floutee ; son filet clair, son ombre et son halo. */
-  --tcw-verre: color-mix(in srgb, var(--rig-surface) 70%, transparent);
-  --tcw-verre-filet: inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent);
-  --tcw-verre-ombre: var(--tcw-verre-filet), 0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--tcw-halo);
-  /* Les textes ecrits dans une teinte (dates, alerte) : melees au texte du theme, elles se lisent sur le verre clair comme sombre. */
-  /* L'encre posee SUR un degrade (nombre des pastilles, « Lancer », famille choisie) : la surface du theme -- blanche le jour, sombre la
+  /* Les textes ecrits dans une teinte (dates, alerte) : melees au texte du panneau, elles se lisent sur le verre clair comme sombre. */
+  /* L'encre posee SUR un degrade (nombre des pastilles, « Lancer », famille choisie) : la surface du panneau -- blanche le jour, sombre la
      nuit, quand l'accent et les paliers palissent pour se lire sur le verre sombre (capture du theme Abysses : blanc sur pastel). */
   --tcw-sur-degrade: var(--rig-surface);
   --tcw-encre-r: color-mix(in srgb, var(--tcw-r) 75%, var(--rig-texte));
   --tcw-encre-o: color-mix(in srgb, var(--tcw-o) 40%, var(--rig-texte));
-  position: relative; isolation: isolate; overflow: hidden;
-  container: tcw / inline-size;
-  background: var(--rig-fond);
 }
+/* Les PANNEAUX (maquette 6) : la recherche, la provenance, le bandeau, la liste, la commande ouverte et les familles portent la
+   portee .rig-panneau. Elle les peint de la matiere choisie dans les reglages de l'accueil -- selon le theme, le verre de la surface
+   a 70 % ; Verre, Clair ou Sombre sinon (rig-panneaux.css) ; ici, son ombre prend le halo de l'ecran. */
+.rig-tcw .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--tcw-halo); }
 /* La PEINTURE du theme derriere l'ecran, comme derriere l'accueil (wwwroot/fonds/, --rig-peinture des tableaux vivants ; aucune pour
    un fond calcule). Elle reste FIXE, contrairement a la maquette ou elle derivait : sous le verre, chaque image de la derive refaisait
    le flou de tous les panneaux (captures du bureau cache incompletes, une sur deux), et le mouvement de l'ecran est deja le bord irise
@@ -3649,19 +3653,15 @@
 .rig-tcw > .rig-lm-tete { margin: 0; }
 
 /* La recherche, en pilule de verre (maquette 6), « Ctrl K » au bout. */
-.rig-tcw > .rig-lm-tete {
-  border-radius: 999px; background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre);
-  backdrop-filter: blur(12px) saturate(1.35);
-}
+.rig-tcw > .rig-lm-tete { border-radius: 999px; }
 /* Specificite : .rig-lm-tete en tete passe devant .rig-lm-touche (rig-listes.css, charge apres, en chasse fixe). */
 .rig-lm-tete .rig-tcw__touche { flex: none; margin: 0; padding: 4px 11px; border-radius: 999px; font: 12px var(--rig-font); color: var(--rig-texte-3);
   background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
 /* La provenance (demonstration, panne de la base : provenance.tsx) est hors de la liste, sous la recherche : a nu, elle tombait sur
-   la peinture et ne se lisait plus. Elle prend le verre du bandeau. La marge haute de rig-listes.css (charge apres) s'efface : l'ecart
-   vient deja du gap de .rig-tcw. */
+   la peinture et ne se lisait plus. Elle prend le verre du bandeau (EcranCommandesWeb.tsx la pose en panneau). La marge haute de
+   rig-listes.css (charge apres) s'efface : l'ecart vient deja du gap de .rig-tcw. */
 .rig-tcw > .rig-lm-tete ~ .rig-eg-note {
   align-self: flex-start; margin: 0; padding: 4px 12px; border-radius: 999px; color: var(--rig-texte-2);
-  background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
 }
 
 /* Le BANDEAU (maquette 6) : une pilule de verre, les quatre pastilles d'etat a gauche, l'automate au bout. Une pastille : le nombre
@@ -3671,7 +3671,6 @@
 .rig-tcw__bandeau {
   flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   min-height: 44px; padding: 6px 8px; border-radius: 999px;
-  background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
 }
 .rig-tcw__tuiles { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .rig-tcw__tuile {
@@ -3833,9 +3832,7 @@
    couleur du 19/11/2026 part avec lui), elle se resserre seulement en colonne. */
 .rig-tcw__liste {
   grid-column: 1; grid-row: 1;
-  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  background: var(--tcw-verre); border-radius: 18px; box-shadow: var(--tcw-verre-ombre);
-  backdrop-filter: blur(12px) saturate(1.35);
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 18px;
 }
 /* En-tete de la liste : son titre (l'icone et le nombre du tableau montre), « Nouvelle commande » en lien a droite ; une commande
    ouverte, le « + » seul et le repli de la liste dans le coin. */
@@ -3894,7 +3891,6 @@
    sur le degrade violet, rose. */
 .rig-tcw__etiquettes {
   flex: none; padding: 10px 12px 7px; border-radius: 26px;
-  background: var(--tcw-verre); box-shadow: var(--tcw-verre-ombre); backdrop-filter: blur(12px) saturate(1.35);
 }
 .rig-tcw__etiquettes .rig-lm-barre { padding: 0; border-bottom: 0; }
 .rig-tcw__etiquettes .rig-lm-vues { display: flex; justify-content: space-around; align-items: flex-start; gap: 6px; flex-wrap: nowrap; width: 100%; }
@@ -4012,12 +4008,9 @@
   grid-column: 3; grid-row: 1;
   min-width: 0; min-height: 0;
   display: flex; flex-direction: column; overflow: hidden;
-  /* Le meme verre que la liste, sans bord irise : un degrade pose sous un verre translucide se voit a travers lui et teintait
-     tout le panneau de rose. */
+  /* Le meme verre que la liste (portee .rig-panneau), sans bord irise : un degrade pose sous un verre translucide se voit a travers lui
+     et teintait tout le panneau de rose. */
   border-radius: 18px;
-  background: var(--tcw-verre);
-  box-shadow: var(--tcw-verre-ombre);
-  backdrop-filter: blur(12px) saturate(1.35);
   animation: rig-tcw-glisser .2s cubic-bezier(.2, .8, .3, 1);
 }
 @keyframes rig-tcw-glisser { from { opacity: 0; transform: translateX(32px); } }

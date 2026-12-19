@@ -12,18 +12,21 @@ import { AuPied, PointEtat } from './composants/ListeModerne'
 export type ModeLecture = 'serveur' | 'demo' | 'sans-greffe' | 'refuse' | 'erreur'
 
 /** La provenance des lignes : rien en base, « exemple » en demonstration, le motif d'une panne sinon. */
-export function ProvenanceEcran({ mode, message, quoi }: {
+export function ProvenanceEcran({ mode, message, quoi, classe }: {
   /** Absent : un pont d'avant ce lot, l'ecran ne dit rien. */
   mode?: ModeLecture | undefined
   message?: string | null | undefined
   /** Ce que montre l'ecran, au pluriel : « Demandes », « Annonces »… */
   quoi: string
+  /** Une classe de plus sur la note : « rig-panneau » la peint en panneau, de la matiere choisie dans les reglages (rig-panneaux.css). */
+  classe?: string | undefined
 }) {
+  const note = classe ? `rig-eg-note ${classe}` : 'rig-eg-note'
   if (mode === undefined || mode === 'serveur') return null
   if (mode === 'demo') {
     return (
       <AuPied>
-        <p className="rig-eg-note" role="note">
+        <p className={note} role="note">
           <Exemple /> {quoi} de démonstration : sans serveur, aucune ne vient de la base du greffe.
         </p>
       </AuPied>
@@ -31,7 +34,7 @@ export function ProvenanceEcran({ mode, message, quoi }: {
   }
   const etat = mode === 'refuse' ? 'Accès refusé' : mode === 'sans-greffe' ? 'Aucun greffe ouvert' : 'Base injoignable'
   return (
-    <p className="rig-eg-note" role="alert">
+    <p className={note} role="alert">
       <PointEtat teinte="rouge">{etat}</PointEtat>{' '}{message}
     </p>
   )

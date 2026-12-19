@@ -674,7 +674,7 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
   const suite = p.rapprochement?.pourquoi ?? p.consigne
   const [dossier, choix, edition] = p.etapes
   return (
-    <section className="rig-tcw__panneau" aria-label={p.titre} inert={sortant}>
+    <section className="rig-tcw__panneau rig-panneau" aria-label={p.titre} inert={sortant}>
       <div className="rig-tcw__panneau-haut">
         <div className="rig-tcw__panneau-tete">
           <span className={`rig-tcw__type rig-tcw__rang-${p.rang}`}>{p.type}</span>
@@ -1184,8 +1184,10 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     <div className="rig-tcw">
       {/* La barre des listes : chaque frappe filtre tuiles et liste. « Filtres » ouvre la recherche detaillee (type, periode…).
           L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
-          Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs). */}
-      <BarreListe titre="Commandes web" jetons={jetons} offerts={offerts} dessous={vue.rechercheOuverte ? filtres : undefined}
+          Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs).
+          Elle est un PANNEAU, comme le bandeau, la liste, la commande et les familles : la portee .rig-panneau les peint de la matiere
+          choisie dans les reglages de l'accueil (wwwroot/rig-panneaux.css). */}
+      <BarreListe titre="Commandes web" classe="rig-panneau" jetons={jetons} offerts={offerts} dessous={vue.rechercheOuverte ? filtres : undefined}
                   montrerTout={vue.rechercheOuverte ? undefined : () => geste('Basculer', 'RechercheOuverte')}
                   filtre={{
                     valeur: rapide, changer: (texte) => { poserRapide(texte); geste('FiltrerRapide', texte) }, indication: 'Rechercher une commande, un SIREN, un n° IG-…',
@@ -1202,10 +1204,10 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       </BarreListe>
 
       {/* D'ou viennent les commandes (lot 20) : sous la barre, qui reste en haut. */}
-      <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" />
+      <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" classe="rig-panneau" />
 
       {/* Le BANDEAU (maquette 6) : une pastille par tableau, qui CHOISIT le tableau montre ; l'automate au bout. */}
-      <div className="rig-tcw__bandeau">
+      <div className="rig-tcw__bandeau rig-panneau">
         <div className="rig-tcw__tuiles" role="group" aria-label="Commandes par tableau">
           {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} deplacement={deplacement} geste={geste} />)}
         </div>
@@ -1229,7 +1231,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
                         .filter(Boolean).join(' ')}
            style={{ '--tcw-duree': `${DureeBascule}ms`,
                     ...(largeurListe === null ? {} : { '--tcw-liste': `${largeurListe}px` }) } as CSSProperties}>
-        <section className="rig-tcw__liste" aria-label="Commandes" ref={liste}>
+        <section className="rig-tcw__liste rig-panneau" aria-label="Commandes" ref={liste}>
           {enRail ? (
             // Le rail de l'arbre du dossier (plan/Visionneuse.tsx) : tout entier bouton pour rouvrir, il garde le nombre de commandes.
             <button type="button" className="rig-suivi__rouvrir" title="Rouvrir la liste des commandes"

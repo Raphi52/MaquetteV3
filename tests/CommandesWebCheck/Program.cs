@@ -404,7 +404,7 @@ Exiger(!codeTsx.Contains("rig-proue") && !codeTsx.Contains("rig-tcw__barre") && 
         && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<BarreListe\b")
         && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__bandeau[\s\S]*rig-tcw__tuiles[\s\S]*<Automate\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b[\s\S]*<Etiquettes\b")
         && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?'rig-tcw__tuile', `rig-tcw__tuile--\$\{t\.etat\}`[\s\S]*?rig-tcw__tuile-nombre[\s\S]*?\{t\.nombre\}")
-        && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau"""),
+        && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau rig-panneau"""),
     "mise en page « Proue », habit « Commande ouverte » : la barre en haut (sans en-tete au-dessus), le bandeau d'une pastille par tableau et de l'automate, le tableau et le panneau a cote, les familles en bas");
 // Une tuile est un FILTRE : son clic remonte « ChoisirOnglet » avec son etat ; la
 // barre remonte chaque frappe (« FiltrerRapide »). Le filtre est dans le pont.
@@ -424,9 +424,10 @@ var enDur = reglesTcw.Where(r => Regex.IsMatch(r.Corps, @"#[0-9A-Fa-f]{3,8}\b|\b
 Exiger(enDur.Count == 0, "aucune couleur en dur : l'ecran suit les cinq themes"
     + (enDur.Count == 0 ? "" : " — en dur : " + string.Join(", ", enDur.Take(5))));
 var jetons = reglesTcw.SelectMany(r => Regex.Matches(r.Corps, @"var\((--rig-[a-z0-9-]+)\)").Select(m => m.Groups[1].Value)).Distinct().ToList();
-var charte = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-charte.css"));
+// La charte et sa feuille des panneaux (rig-panneaux.css, 19/12/2026, plan-206476cf : la matiere choisie a cote du theme).
+var charte = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-charte.css")) + File.ReadAllText(Path.Combine(racine, "wwwroot/rig-panneaux.css"));
 var inconnus = jetons.Where(j => !Regex.IsMatch(charte, Regex.Escape(j) + @"\s*:")).ToList();
-Exiger(inconnus.Count == 0, "chaque jeton employe est defini par la charte"
+Exiger(inconnus.Count == 0, "chaque jeton employe est defini par la charte (et sa feuille des panneaux)"
     + (inconnus.Count == 0 ? "" : " — inconnus : " + string.Join(", ", inconnus)));
 
 var classes = Regex.Matches(ecran, @"rig-tcw(?:__[a-z0-9-]+)?").Select(m => m.Value)

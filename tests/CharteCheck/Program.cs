@@ -475,11 +475,17 @@ foreach (var (nom, texte) in feuilles)
         // une teinte (jour de la liste, alerte, voyant de la marche faite) la melangent au texte du theme et tiennent 4,5:1 sur sa
         // surface et sa page, theme par theme.
         {
-            var ecran = Regex.Match(accueil, @"\n\.rig-tcw\s*\{([^{}]*)\}").Groups[1].Value;
-            var liste = Regex.Match(accueil, @"\n\.rig-tcw__liste\s*\{([^{}]*)\}").Groups[1].Value;
-            Exiger(ecran.Contains("--tcw-verre: color-mix(in srgb, var(--rig-surface) 70%, transparent)") && liste.Contains("background: var(--tcw-verre)")
+            // Depuis le 19/12/2026 (plan-206476cf), les panneaux portent la portee .rig-panneau (rig-panneaux.css) : « Selon le theme », ce
+            // meme verre ; Verre, Clair ou Sombre selon les reglages de l'accueil. Les teintes de l'ecran sont recalculees dans chaque panneau.
+            var ecran = Regex.Match(accueil, @"\n\.rig-tcw, \.rig-tcw \.rig-panneau\s*\{([^{}]*)\}").Groups[1].Value;
+            var panneaux = feuilles["rig-panneaux.css"];
+            var tsxCommandes = File.ReadAllText(Path.Combine(racine, "web", "src", "ecrans", "EcranCommandesWeb.tsx"));
+            Exiger(ecran.Contains("--tcw-r: var(--rig-palier-haut);")
+                   && panneaux.Contains(":root { --rig-panneau-part: 70%; --rig-panneau-flou: blur(12px) saturate(1.35); }")
+                   && panneaux.Contains("--rig-panneau-fond: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent);")
+                   && tsxCommandes.Contains("<section className=\"rig-tcw__liste rig-panneau\"")
                    && !Regex.IsMatch(accueil, @"\n\.rig-tcw__scene--ouverte \.rig-tcw__liste\s*\{"),
-                "Commandes web : la liste est un panneau de verre (la surface du theme), ouverte comme fermee");
+                "Commandes web : la liste est un panneau (portee .rig-panneau ; selon le theme, le verre de sa surface a 70 %), ouverte comme fermee");
             // --tcw-x vaut var(--rig-y) dans l'ecran ; --rig-y, la valeur du theme.
             string? Teinte(string code, string nom)
             {
@@ -593,8 +599,10 @@ foreach (var (nom, texte) in feuilles)
            && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("return new VueApplication(\r\n            Theme,".Replace("\r\n", Environment.NewLine)),
         "la page porte le code du theme choisi");
     Exiger(themeTsx.Contains("document.documentElement.setAttribute('data-rig-theme', theme)")
-           && application.Contains("<ThemeRig theme={v.theme} />"),
-        "<html> porte aussi le theme, dans toutes les fenetres (ile ThemeRig)");
+           && themeTsx.Contains("document.documentElement.setAttribute('data-rig-panneaux', panneaux)")
+           && application.Contains("<ThemeRig theme={v.theme} panneaux={v.panneaux} />")
+           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("Theme,\r\n            Etat.Panneaux,".Replace("\r\n", Environment.NewLine)),
+        "<html> porte aussi le theme et la matiere des panneaux (AccueilEtat.Panneaux), dans toutes les fenetres (ile ThemeRig)");
 }
 
 // --- 8. Listes deroulantes lisibles dans TOUS les themes. La liste ouverte
