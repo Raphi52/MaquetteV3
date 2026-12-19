@@ -33,7 +33,8 @@ using RigV3Desktop.Pont.EcransGeneres;
 //      depot qui attend ; dca-analyser lance une analyse reelle ; puis, sur des analyses FABRIQUEES par le banc (« Prêt à valider » est
 //      impossible porte IA fermee, decision du chef), dca-valider et dca-reclamer preparent leur carte sur le flux analyse, RIEN n'est ecrit
 //      tant que l'agent n'a pas confirme (refus : rien), puis le confirme ecrit le geste sur la demande de CE flux, « par Jarvitel » au journal ;
-//      enfin dca-reclamer sur le flux valide est refuse par la regle du lot 20.
+//      enfin dca-reclamer sur le flux valide est refuse par la regle du lot 20. Lot 22 : la reclamation preparee porte le flux analyse
+//      (« Réclamation ou refus › Flux analysé ») ; sa date de cloture changee, le serveur la refuse avec la raison, rien n'est ecrit.
 // L'ENTREE QUI REND CHAQUE PARTIE ROUGE : un outil qui saisirait la cloture de l'exercice au lieu de celle du flux, ou qui oublierait
 // PourquoiPasCeFlux, preparerait sur la demande validee (D, dernier bloc) ; une preparation sans « Vérifier » ecrirait avant le Confirmer
 // (instantanes de D) ; un dca-valider qui ne lirait pas la synthese preparerait sur 89220 « à revoir » (C et D).
@@ -467,6 +468,25 @@ internal static class Programme
                $"dca-reclamer sur {FluxReclame} : la carte vise le flux analysé et sa demande {flux[FluxReclame].IdDemande}, avec les motifs proposés et le code {CodeMotif}"
                + $"{(malgreR ? " (avertissements acceptés)" : "")} — « {Texte(carteR.Corps, "resume")} »");
         Exiger(Differences(avant, await InstantaneAsync(v3.Connexion)).Count == 0, "la carte attend l'agent : RIEN n'est écrit");
+
+        // Lot 22 du plan-d1e0a60a : le geste prepare porte le flux ANALYSE jusqu'au serveur (comme « Réclamer avec ces motifs » du panneau) ;
+        // le meme geste, sa date de cloture changee, retrouverait un autre depot (ou aucun) : le serveur le refuse avec la raison, en
+        // « Vérifier » comme a l'execution (EcrivainComptesAnnuels.FluxAnalyseAsync), et rien n'est ecrit.
+        var planR = await OutilsJarvitelAnalyseDca.PreparerReclamationAsync(s.Client, dev.Greffe,
+            new ParametresDcaReclamer(dossierR, FluxReclame, CodeMotif, MalgreAvertissements: malgreR));
+        var gesteR = OutilsJarvitelAnalyseDca.GesteDuPlan(planR);
+        var clotureR = DateTime.Parse(flux[FluxReclame].Cloture!, System.Globalization.CultureInfo.InvariantCulture);
+        var autreDate = clotureR.AddYears(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var changee = gesteR is null ? null : await EcranGenere.GesteAsync(s.Client, dev.Greffe, OutilsJarvitelAnalyseDca.Ecran, OutilsJarvitelAnalyseDca.Demat,
+            gesteR with { Valeurs = new Dictionary<string, string>(gesteR.Valeurs) { [OutilsJarvitelAnalyseDca.Cloture] = autreDate }, Verifier = true });
+        var raison = $"Les motifs préremplis viennent de l'analyse du flux {FluxReclame}, exercice clos le {clotureR:dd/MM/yyyy} : ce n'est pas le dépôt saisi";
+        Exiger(gesteR?.Valeurs.GetValueOrDefault(OutilsJarvitelAnalyseDca.FluxAnalyse) == FluxReclame.ToString(System.Globalization.CultureInfo.InvariantCulture)
+               && changee is { Fait: false, ControlesPasses: false } && changee.Message.StartsWith(raison, StringComparison.Ordinal)
+               && changee.Erreurs.Any(e => e.Champ == OutilsJarvitelAnalyseDca.FluxAnalyse)
+               && Differences(avant, await InstantaneAsync(v3.Connexion)).Count == 0,
+               $"dca-reclamer porte le flux analysé {FluxReclame} jusqu'au geste ({gesteR?.Valeurs.GetValueOrDefault(OutilsJarvitelAnalyseDca.FluxAnalyse) ?? "absent"}) ; "
+               + $"sa clôture changée pour le {autreDate}, le serveur refuse avec la raison, rien n'est écrit (« {Court(changee?.Message ?? "aucun geste préparé")} »)");
+
         Exiger(PorteJarvitel.Decider(Texte(carteR.Corps, "id"), false) && Texte(await s.Fin(Texte(carteR.Corps, "id")), "statut") == "refuse"
                && Differences(avant, await InstantaneAsync(v3.Connexion)).Count == 0,
                "l'agent refuse : rien n'est écrit");

@@ -11,7 +11,7 @@ import { EcranGenere } from '../EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue, TypeChampVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 import {
-  PanneauAnalyseDca, fluxVise, groupes, isoDe, quand, type AnalyseDuFlux, type AnalyseEnregistree, type FluxDcaDuDossier, type FluxDuDossier,
+  Dca, PanneauAnalyseDca, fluxVise, groupes, isoDe, quand, type AnalyseDuFlux, type AnalyseEnregistree, type FluxDcaDuDossier, type FluxDuDossier,
   type ResultatControle, type VueAnalyseDca,
 } from './PanneauAnalyseDca'
 
@@ -151,13 +151,13 @@ describe('le panneau sur une analyse finie', () => {
     expect(container.textContent).toContain('À réclamer')
   })
 
-  it('« Réclamer avec ces motifs » remet le texte proposé, sans appeler le serveur', async () => {
+  it('« Réclamer avec ces motifs » remet le texte proposé et le flux analysé, sans appeler le serveur', async () => {
     const { container, pont, reclamer } = panneau({ 'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }) })
     await waitFor(() => expect(bouton(container, 'Réclamer avec ces motifs').disabled).toBe(false))
     expect(container.querySelector('[aria-label="Texte de réclamation proposé"]')!.textContent).toContain('les annexes des comptes annuels sont absentes')
     const appelsAvant = pont.appels.mock.calls.length
     fireEvent.click(bouton(container, 'Réclamer avec ces motifs'))
-    expect(reclamer).toHaveBeenCalledWith('Madame, Monsieur,\n- les annexes des comptes annuels sont absentes')
+    expect(reclamer).toHaveBeenCalledWith('Madame, Monsieur,\n- les annexes des comptes annuels sont absentes', 89220)
     expect(pont.appels.mock.calls.length).toBe(appelsAvant)
   })
 
@@ -187,8 +187,8 @@ describe('le panneau sur une analyse finie', () => {
 })
 
 // ------------------------------------------------------------------------------------------------------------------------------
-// La reclamation porte le depot ANALYSE (relecture finale du plan, objection 1) : le geste « Créer » ne recoit que le texte et prend le
-// flux de la date de cloture saisie (EcrivainComptesAnnuels.DematAsync) -- un autre flux choisi ne doit jamais preter ses motifs.
+// La reclamation porte le depot ANALYSE (relecture finale du plan, objection 1) : le geste « Créer » prend le flux de la date de cloture
+// saisie (EcrivainComptesAnnuels.DematAsync) -- un autre flux choisi ne doit jamais preter ses motifs.
 // ------------------------------------------------------------------------------------------------------------------------------
 
 /** Les motifs propres a chaque flux : la reclamation de l'un ne doit jamais partir avec la date de l'autre. */
@@ -232,7 +232,7 @@ describe('« Réclamer avec ces motifs » vise le dépôt analysé, jamais un au
     await waitFor(() => expect(bouton(container, 'Réclamer avec ces motifs').disabled).toBe(false))
     fireEvent.click(bouton(container, 'Réclamer avec ces motifs'))
     expect(reclamer).toHaveBeenCalledTimes(1)
-    expect(reclamer).toHaveBeenCalledWith(motifsDe(91000))
+    expect(reclamer).toHaveBeenCalledWith(motifsDe(91000), 91000)
   })
 
   it('sans date de clôture saisie, la réclamation reste fermée : le geste ne saurait quel dépôt prendre', async () => {
@@ -331,18 +331,20 @@ const dca: DescripteurEcranVue = {
     { titre: 'Exercices', consigne: '', obligatoire: true, champs: [champ('Date de clôture', 'Texte', true), champ('Date d\'arrivée', 'Texte', true)] },
     { titre: 'Pièces jointes', consigne: 'Rien ne s’y saisit.', obligatoire: false, champs: [champ('Bilan')] },
     { titre: 'Réclamation ou refus', consigne: '', obligatoire: false,
-      champs: [champ('Décision', 'Liste', false, ['Réclamer', 'Refuser']), champ('Code du motif'), champ('Motif', 'Zone'), champ('Date de réception')] },
+      champs: [champ('Décision', 'Liste', false, ['Réclamer', 'Refuser']), champ('Code du motif'), champ('Motif', 'Zone'), champ('Date de réception'),
+               champ('Flux analysé', 'Nombre')] },
   ],
 }
 const base = { mode: 'base', message: null, greffe: '3801', lignes: [], exemples: [] }
 const etapeFrise = (c: HTMLElement, titre: string) => [...c.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')].find((b) => b.textContent?.includes(titre))!
 const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[aria-label="${libelle}"]`)
 
-async function ecranDca(descripteur = dca) {
+async function ecranDca(descripteur = dca, plus: Record<string, (...a: unknown[]) => unknown> = {}) {
   const pont = installerFauxPont({
     'EcranGenere.Lignes': () => base,
     'AnalyseDca.Flux': () => serveur(fluxDuDossier),
     'AnalyseDca.Lire': (id) => Number(id) === 89220 ? serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }) : lirePar(id),
+    ...plus,
   })
   const r = render(<EcranGenere descripteur={descripteur} />)
   await waitFor(() => expect(r.container.querySelector('.rig-eg-note')).not.toBeNull())
@@ -366,6 +368,8 @@ describe('dans l’écran des comptes annuels', () => {
     expect(saisieDe(container, 'Décision')!.value).toBe('Réclamer')
     expect(saisieDe(container, 'Motif')!.value).toBe('Madame, Monsieur,\n- les annexes des comptes annuels sont absentes')
     expect(saisieDe(container, 'Code du motif')!.value).toBe('')
+    // Le flux dont viennent les motifs part avec eux jusqu'au geste (lot 22) : le serveur refuse un autre depot.
+    expect(saisieDe(container, 'Flux analysé')!.value).toBe('89220')
     expect(container.textContent).toContain('Rien n’est encore enregistré.')
     expect(pont.appels.mock.calls.some((x) => x[0] === 'EcranGenere.Geste')).toBe(false)
     // Le panneau n'est que sous « Pièces jointes ».
@@ -387,6 +391,7 @@ describe('dans l’écran des comptes annuels', () => {
     fireEvent.click(etapeFrise(container, 'Réclamation ou refus'))
     expect(saisieDe(container, 'Décision')!.value).toBe('')
     expect(saisieDe(container, 'Motif')!.value).toBe('')
+    expect(saisieDe(container, 'Flux analysé')!.value).toBe('')
   })
 
   it('jumeau : au guichet, aucun panneau sous « Pièces jointes », aucun appel à l’analyse', async () => {
@@ -403,5 +408,89 @@ describe('dans l’écran des comptes annuels', () => {
     fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Dématérialisé (INPI, CREFO)' } })
     fireEvent.click(etapeFrise(container, 'Pièces jointes'))
     expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()
+  })
+})
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// La date de cloture CHANGEE APRES le preremplissage (plan-d1e0a60a, lot 22 ; relecture finale) : le bouton du panneau ne voit plus rien
+// -- la reclamation est deja dans la saisie --, et le geste retrouve le flux de la NOUVELLE date. La saisie porte donc le flux analyse
+// jusqu'au geste, qui refuse un autre depot (EcrivainComptesAnnuels.FluxAnalyseAsync, jeu PROC_DCA de tests/EcransGeneresBaseCheck).
+// Le faux pont joue la regle du serveur sur ce qu'il RECOIT : sans le flux analyse dans la saisie, il ne saurait rien refuser.
+// ------------------------------------------------------------------------------------------------------------------------------
+
+/** « Créer » au serveur : le flux de la cloture saisie (fluxVise, comme DematAsync) doit etre le flux analyse s'il y en a un. */
+const refusFluxAnalyse = (analyse: string) =>
+  `Les motifs préremplis viennent de l'analyse du flux ${analyse}, exercice clos le 31/12/2025 : ce n'est pas le dépôt saisi`
+function gesteDca(...a: unknown[]) {
+  const valeurs = a[5] as Record<string, string>
+  const analyse = valeurs[Dca.fluxAnalyse]
+  const vise = fluxVise(fluxDuDossier.flux, valeurs[Dca.cloture] ?? '')
+  if (analyse !== undefined && String(vise?.idFlux) !== analyse) {
+    const message = `${refusFluxAnalyse(analyse)} (l'exercice clos le 31/12/2026 est le flux ${vise?.idFlux}).`
+    return { fait: false, message, sansEcrivain: false, ids: [], erreurs: [{ champ: Dca.fluxAnalyse, message }, { champ: Dca.cloture, message }] }
+  }
+  return { fait: true, message: `Réclamation enregistrée sur le flux ${vise?.idFlux}.`, sansEcrivain: false, ids: [] }
+}
+/** Le message rouge sous le champ (aria-describedby), ou null s'il n'est pas en rouge. */
+function rougeDe(c: HTMLElement, libelle: string): string | null {
+  const saisie = saisieDe(c, libelle)
+  if (saisie?.getAttribute('aria-invalid') !== 'true') return null
+  return c.querySelector(`#${CSS.escape(saisie.getAttribute('aria-describedby')!)}`)?.textContent ?? ''
+}
+const valeursEnvoyees = (pont: ReturnType<typeof installerFauxPont>) =>
+  pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste').map((x) => x[6] as Record<string, string>)
+
+async function prerempli() {
+  const { container, pont } = await ecranDca(dca, { 'EcranGenere.Geste': gesteDca })
+  fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2024B01668' } })
+  fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Dématérialisé (INPI, CREFO)' } })
+  fireEvent.click(etapeFrise(container, 'Exercices'))
+  fireEvent.change(saisieDe(container, 'Date de clôture')!, { target: { value: '31/12/2025' } })
+  fireEvent.change(saisieDe(container, 'Date d\'arrivée')!, { target: { value: '02/12/2026' } })
+  fireEvent.click(etapeFrise(container, 'Pièces jointes'))
+  await waitFor(() => expect(bouton(container, 'Réclamer avec ces motifs')?.disabled).toBe(false))
+  fireEvent.click(bouton(container, 'Réclamer avec ces motifs'))
+  await waitFor(() => expect(saisieDe(container, 'Code du motif')).not.toBeNull())
+  fireEvent.change(saisieDe(container, 'Code du motif')!, { target: { value: '9LIB' } })
+  return { container, pont }
+}
+
+describe('la date de clôture changée après le préremplissage : la réclamation est refusée, avec la raison', () => {
+  it('préremplir (flux 89220, clos le 31/12/2025), changer la date pour le 31/12/2026, « Créer » : refusé, le flux analysé et la date en rouge', async () => {
+    const { container, pont } = await prerempli()
+    fireEvent.click(etapeFrise(container, 'Exercices'))
+    fireEvent.change(saisieDe(container, 'Date de clôture')!, { target: { value: '31/12/2026' } })
+    fireEvent.click(bouton(container, 'Créer'))
+    await waitFor(() => expect(rougeDe(container, 'Date de clôture')).toContain(refusFluxAnalyse('89220')))
+    // Ce que le geste a recu : la NOUVELLE date, les motifs de l'ancien flux... et le flux dont ils viennent, qui le fait refuser.
+    const envoyees = valeursEnvoyees(pont)
+    expect(envoyees).toHaveLength(1)
+    expect(envoyees[0]).toMatchObject({ [Dca.cloture]: '31/12/2026', [Dca.decision]: 'Réclamer', [Dca.fluxAnalyse]: '89220',
+      [Dca.motif]: 'Madame, Monsieur,\n- les annexes des comptes annuels sont absentes' })
+    expect(container.textContent).not.toContain('Réclamation enregistrée')
+    expect(container.querySelector('.rig-frise__pas--courant')!.textContent).toContain('Exercices')
+    fireEvent.click(etapeFrise(container, 'Réclamation ou refus'))
+    expect(rougeDe(container, 'Flux analysé')).toContain('(l\'exercice clos le 31/12/2026 est le flux 91000)')
+  })
+
+  it('jumeau : sans changer la date, la réclamation préremplie part sur le flux analysé et passe', async () => {
+    const { container, pont } = await prerempli()
+    fireEvent.click(bouton(container, 'Créer'))
+    await waitFor(() => expect(container.textContent).toContain('Réclamation enregistrée sur le flux 89220.'))
+    expect(valeursEnvoyees(pont)[0]).toMatchObject({ [Dca.cloture]: '31/12/2025', [Dca.fluxAnalyse]: '89220' })
+  })
+
+  it('jumeau : une réclamation saisie à la main, sans flux analysé, part comme avant, quelle que soit la date', async () => {
+    const { container, pont } = await ecranDca(dca, { 'EcranGenere.Geste': gesteDca })
+    fireEvent.change(saisieDe(container, 'Numéro de gestion')!, { target: { value: '2024B01668' } })
+    fireEvent.click(etapeFrise(container, 'Exercices'))
+    fireEvent.change(saisieDe(container, 'Date de clôture')!, { target: { value: '31/12/2026' } })
+    fireEvent.click(etapeFrise(container, 'Réclamation ou refus'))
+    fireEvent.change(saisieDe(container, 'Décision')!, { target: { value: 'Réclamer' } })
+    fireEvent.change(saisieDe(container, 'Code du motif')!, { target: { value: '9LIB' } })
+    fireEvent.change(saisieDe(container, 'Motif')!, { target: { value: 'Bilan illisible.' } })
+    fireEvent.click(bouton(container, 'Créer'))
+    await waitFor(() => expect(container.textContent).toContain('Réclamation enregistrée sur le flux 91000.'))
+    expect(valeursEnvoyees(pont)[0]).not.toHaveProperty([Dca.fluxAnalyse])
   })
 })

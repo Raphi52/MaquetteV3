@@ -155,11 +155,11 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   }
 
   // L'ANALYSE DU DEPOT (plan-d1e0a60a, lot 5) : sous l'etape « Pièces jointes » d'un DCA dematerialise, le panneau de l'analyse prouvee.
-  // « Réclamer avec ces motifs » pose la decision et le motif dans l'etape « Réclamation ou refus » et y mene l'agent : rien n'est envoye,
-  // il choisit le code du motif et enregistre par « Créer » ; sans decision, « Créer » valide le depot comme avant.
+  // « Réclamer avec ces motifs » pose la decision, le motif et le flux analyse dans l'etape « Réclamation ou refus » et y mene l'agent :
+  // rien n'est envoye, il choisit le code du motif et enregistre par « Créer » ; sans decision, « Créer » valide le depot comme avant.
   const analyseDca = panneauAnalyseDca(d, etape, saisies)
-  const reclamerAvec = (texte: string) => {
-    for (const [cle, v] of Object.entries(saisiesReclamation(texte))) changer(cle, v)
+  const reclamerAvec = (texte: string, idFlux: number) => {
+    for (const [cle, v] of Object.entries(saisiesReclamation(texte, idFlux))) changer(cle, v)
     const k = etapes.findIndex((e) => e.titre === Dca.etapeReclamation)
     if (k >= 0) poserCourante(k)
     annoncer('Décision « Réclamer » et motif préremplis depuis l’analyse : choisissez le code du motif, relisez, puis « Créer ». Rien n’est encore enregistré.')
