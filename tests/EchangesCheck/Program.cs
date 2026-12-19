@@ -319,6 +319,8 @@ var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echan
     .Where(f => reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
 Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
+await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
+
 try { Directory.Delete(dossierSortie, true); Directory.Delete(tmpTemoin, true); }
 catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message); }
 return Fin();
