@@ -22,9 +22,10 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///      sans question ; un « je ne sais pas » laisse la question se poser, sa raison en tete de la reponse. Une reponse qui ne
 ///      porte pas page ET citation, ou dont la page n'existe pas dans la piece, est un « je ne sais pas » ; la verification que la phrase
 ///      citee est bien sur la page est la garde du lot 3 (GardeCitation.cs), dans son lecteur.
-///   4. SYNTHESE : « A reclamer » des qu'un controle est Non conforme AVEC un motif de reclamation ; sinon « A revoir » s'il reste un Non
-///      conforme sans motif (une alerte que RIG v2 ne reclame pas : cloture hors date statutaire, societe radiee, ecart flux / INPI...) ou
-///      un « Je ne sais pas » ; sinon « Pret a valider ». Le cadrage dit « A reclamer = au moins un Non conforme » : la nuance « sans motif »
+///   4. SYNTHESE : « A reclamer » des qu'un controle est Non conforme AVEC un motif de reclamation ; « Pret a valider » SEULEMENT si chaque
+///      controle est Conforme ou Sans objet avec sa raison (LaissePasser, lot 18) ; sinon « A revoir » -- un Non conforme sans motif (une
+///      alerte que RIG v2 ne reclame pas : cloture hors date statutaire, societe radiee, ecart flux / INPI...), un seul « Je ne sais pas », un
+///      Sans objet sans raison, aucun controle. Le cadrage dit « A reclamer = au moins un Non conforme » : la nuance « sans motif »
 ///      evite de proposer une reclamation que RIG v2 ne fait pas, et elle est visible dans le resultat (MotifReclamation nul).
 ///   5. LE TEXTE DE RECLAMATION : un motif par controle Non conforme, avec la piece et la page quand la preuve vient d'une piece.
 /// Jamais de silence : flux introuvable, erreur SQL, lecteur qui leve -> etat Impossible et sa raison ; une regle qui leve -> son controle
@@ -57,8 +58,15 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     /// dca-1.7.0 (lot 17) : les autres controles de lecture lus PAR LE CODE (LecturesParLeCode.cs) -- verification_signataire_kbis,
     /// verification_qualite_signataire, verification_identite_signataire (le nom ecrit mot a mot, compare aux dirigeants inscrits),
     /// mention_associe_unique, capital_social_bilan_vs_kbis (chaque montant de la ligne du capital, au centime) et taille_entreprise (les
-    /// montants du total du bilan et du chiffre d'affaires sous les seuils) ; RegleCapital passe au centime.</summary>
-    public const string Version = "dca-1.7.0";
+    /// montants du total du bilan et du chiffre d'affaires sous les seuils) ; RegleCapital passe au centime. dca-1.8.0 (lot 18) : la synthese
+    /// ne rend « Pret a valider » que si chaque controle est Conforme ou Sans objet avec sa raison (Synthetiser, LaissePasser) -- une analyse
+    /// sans controle, un Sans objet sans raison ou un verdict inconnu sont « A revoir » ; et les deux defauts que la garde « zero defaut
+    /// laisse passer » a releves sur RIG_DEV (flux 67473 et 71466) sont fermes dans ReglesDca.cs : coherence_niveau_confidentialite lit le
+    /// type de la declaration jointe (NiveauDesPieces), presence_declaration_confidentialite n'est plus « sans objet » quand une declaration
+    /// est jointe a un depot public ou que les pieces ne sont pas lues (RegleDeclaration).</summary>
+    // fix-ok: synthese « Pret a valider » sur une liste vide, un Sans objet sans raison ou un verdict inconnu -- rouge mesure par
+    // AnalyseDcaFiabiliteCheck (TestsSynthese, 3 ECHEC avant correctif) ; laisses passer 67473 / 71466 mesures par --mesure le 19/12/2026.
+    public const string Version = "dca-1.8.0";
 
     public const string PiecesNonBranchees = "lecture des pièces non branchée";
     public const string IaNonBranchee = "lecture IA non branchée";
@@ -129,13 +137,18 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
 
     private Analyse Impossible(int idFlux, string raison) => new(idFlux, Version, EtatAnalyse.Impossible, raison, [], null, null, Maintenant());
 
-    /// <summary>La synthese : voir l'en-tete (point 4).</summary>
+    /// <summary>La synthese : voir l'en-tete (point 4). « Pret a valider » est la seule issue qui laisse passer le depot : elle n'est rendue que
+    /// si l'analyse a des controles et que CHACUN laisse passer (<see cref="LaissePasser"/>) ; tout le reste -- un « Je ne sais pas », un Non
+    /// conforme sans motif, un « Sans objet » sans raison, un verdict inconnu, aucun controle -- est « A revoir » (lot 18 : zero defaut laisse
+    /// passer ; avant, seuls Non conforme et « Je ne sais pas » l'empechaient).</summary>
     public static Synthese Synthetiser(IReadOnlyList<ResultatControle> resultats)
     {
         if (resultats.Any(r => r.Verdict == Verdict.NonConforme && !string.IsNullOrWhiteSpace(r.MotifReclamation))) return Synthese.AReclamer;
-        if (resultats.Any(r => r.Verdict is Verdict.NonConforme or Verdict.JeNeSaisPas)) return Synthese.AReviser;
-        return Synthese.PretAValider;
+        return resultats.Count > 0 && resultats.All(LaissePasser) ? Synthese.PretAValider : Synthese.AReviser;
     }
+
+    /// <summary>Un controle qui laisse passer le depot : Conforme, ou Sans objet JUSTIFIE (sa raison dit pourquoi il ne s'applique pas).</summary>
+    public static bool LaissePasser(ResultatControle r) => r.Verdict == Verdict.Conforme || (r.Verdict == Verdict.SansObjet && !string.IsNullOrWhiteSpace(r.Raison));
 
     /// <summary>Le texte de reclamation propose : un motif par controle Non conforme qui en porte un, avec sa piece et sa page.</summary>
     public static string TexteReclamation(DossierDca dossier, IReadOnlyList<ResultatControle> resultats)

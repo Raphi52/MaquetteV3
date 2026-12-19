@@ -1,10 +1,10 @@
 {
-  "description": "Validé, mais le greffier a donné son avis dans l'écran : pas d'accord avec « Conforme » sur la taille (il aurait fallu réclamer), d'accord avec « Conforme » sur les annexes. L'avis prime sur la décision.",
+  "description": "Validé, mais le greffier a donné son avis dans l'écran : pas d'accord avec le « Conforme » qu'une analyse précédente rendait sur la catégorie d'entreprise (sa déclaration de confidentialité ne nomme ni micro, ni petite, ni moyenne entreprise : il aurait fallu réclamer), d'accord avec « Conforme » sur les annexes. L'avis prime sur la décision. Le moteur d'aujourd'hui rend « je ne sais pas » sur la catégorie : le défaut part au greffier, il n'est pas laissé passer. (Jusqu'au lot 18, l'avis « pas d'accord » portait sur la taille, que les chiffres du dépôt respectent : 850 000 € de bilan, 1,2 M€ de chiffre d'affaires, 12 salariés -- un avis inventé que la garde « zéro défaut laissé passer » prenait, à raison, pour un défaut laissé passer.)",
   "etat": "V",
   "motifs": [],
   "avis": [
     {
-      "controle": "taille_entreprise",
+      "controle": "coherence_type_entreprise",
       "dAccord": false,
       "verdictJuge": "Conforme"
     },
@@ -17,8 +17,9 @@
   "attendu": {
     "vises": [],
     "verites": {
-      "taille_entreprise": "NonConforme",
-      "presence_annexes": "Conforme"
+      "coherence_type_entreprise": "NonConforme",
+      "presence_annexes": "Conforme",
+      "taille_entreprise": "Conforme"
     }
   }
 }

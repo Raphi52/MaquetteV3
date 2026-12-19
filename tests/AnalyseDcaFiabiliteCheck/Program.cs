@@ -15,11 +15,18 @@ namespace AnalyseDcaFiabiliteCheck;
 // lot 1, decision.json = la decision du greffier, ia-v2.json = l'analyse de RIG v2, ia.json = la lecture IA simulee) : le moteur V3 y est
 // joue, mesure, et REFUSE s'il fait moins bien que la section « jeu » de docs/analyse-dca/score-reference.json (marge reglable). 0 = vert.
 //
+// LA GARDE « ZERO DEFAUT LAISSE PASSER » (lot 18 ; Garde.LaissesPasser, Fiabilite.cs), SANS MARGE, sur le jeu fige comme sur la mesure : le
+// banc rend 1 des qu'un depot reclame ou refuse par le greffier sort « prêt à valider », ou qu'un controle rend Conforme (ou Sans objet) la
+// ou le greffier a releve ce defaut. La marge ne vaut plus que pour l'accord et les bloques a tort ; --ecrire-reference refuse un niveau qui
+// laisse passer un defaut.
+//
 // MESURE SUR RIG_DEV (lecture seule) :
 //   AnalyseDcaFiabiliteCheck.exe --mesure [--serveur SQL-DEV\DEV] [--base RIG_DEV] [--base-v3 <base V3 du serveur local>] [--sans-v3]
 //       [--pieces <dossier des flux du greffe>] [--du 2025-01-01] [--au <date incluse>] [--max-v3 <n>] [--paralleles 6]
 //       [--dossiers auto|v3|source] [--avant <score-reference.json d'une autre version>] [--avant-note <d'ou vient cet avant>]
-//       [--rapport docs/analyse-dca/fiabilite.md] [--marge 0.05] [--ecrire-reference]
+//       [--sans-signature] [--rapport docs/analyse-dca/fiabilite.md] [--marge 0.05] [--ecrire-reference]
+// Le detecteur local de signatures (lot 15, seuil calibre) est regle par defaut, comme le serveur avec AnalyseDepots:Signature ;
+// --sans-signature l'eteint.
 // ecrit le rapport lisible et compare a la section « rigDev » du score de reference (1 si un controle fait moins bien). --dossiers : ou le
 // moteur lit les dossiers (auto : la copie V3 quand elle a le flux, sinon la base source, tables dbo.* de RIG_DEV ; MesureBase.cs). Le
 // tableau « avant / apres » du rapport met la section « rigDev » d'avant la mesure (ou celle du fichier --avant) en face de la mesure ; les
@@ -51,7 +58,8 @@ internal static class Programme
 
     private sealed record Arguments(bool Mesure, string Serveur, string Base, string? BaseV3, bool SansV3, string? Pieces, DateTime Du, DateTime Au,
                                     int? MaxV3, int Paralleles, string? Rapport, double? Marge, bool EcrireReference, string? Jeu,
-                                    MesureBase.SourceDossiers Dossiers = MesureBase.SourceDossiers.Auto, string? Avant = null, string? AvantNote = null)
+                                    MesureBase.SourceDossiers Dossiers = MesureBase.SourceDossiers.Auto, string? Avant = null, string? AvantNote = null,
+                                    bool SansSignature = false)
     {
         public static Arguments Lire(string[] args)
         {
@@ -83,6 +91,7 @@ internal static class Programme
                     } },
                     "--avant" => a with { Avant = Valeur(ref i) },
                     "--avant-note" => a with { AvantNote = Valeur(ref i) },
+                    "--sans-signature" => a with { SansSignature = true },
                     _ => throw new ArgumentException($"option inconnue : {args[i]}"),
                 };
             if (a.Marge is < 0 or > 1) throw new ArgumentException("--marge : une fraction entre 0 et 1 (0.05 = 5 points)");
@@ -127,12 +136,27 @@ internal static class Programme
             pieces = Path.Combine(serveur, OptionsPieces.Partage, "9995"); // RIG_DEV = greffe 9995 sur le partage (lot 2, appsettings.Development.json)
         Console.WriteLine($"Mesure de fiabilité : {a.Serveur} / {a.Base}, du {a.Du:dd/MM/yyyy} au {a.Au.AddDays(-1):dd/MM/yyyy}, pièces : {pieces ?? "aucune"}.");
 
+        // La signature (lot 15) : le detecteur local, au seuil calibre, comme le serveur quand AnalyseDepots:Signature est regle -- sans lui,
+        // presence_signature reste « je ne sais pas » et aucun depot ne peut sortir « prêt à valider ».
+        DetecteurSignature? signature = null;
+        string descriptionSignature;
+        if (a.SansSignature) descriptionSignature = "éteinte (option --sans-signature) : `presence_signature` et `signature_declaration_confidentialite` restent à la lecture IA";
+        else if (new DetecteurSignature(new OptionsSignature()) is var d && d.Indisponible() is { } pourquoi)
+            descriptionSignature = $"éteinte, détecteur indisponible : {pourquoi}";
+        else
+        {
+            signature = d;
+            descriptionSignature = $"détecteur local réglé (`DetecteurSignature.cs`, seuil calibré {OptionsSignature.SeuilCalibre.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"))}, sur le processeur : aucune pièce ne sort), comme le serveur avec la section `AnalyseDepots:Signature`";
+        }
+        Console.WriteLine($"Signature : {descriptionSignature}.");
+
         var r = await MesureBase.MesurerAsync(new MesureBase.Options(a.Serveur, a.Base, a.BaseV3, pieces, a.Du, a.Au, a.MaxV3, a.SansV3, a.Paralleles,
-                                                                     a.Dossiers), table, CancellationToken.None);
+                                                                     a.Dossiers, signature, descriptionSignature), table, CancellationToken.None);
         var e = Evaluation.Evaluer(r.Depots, table);
         var score = ScoreReference.Lire(cheminScore);
         var marge = a.Marge ?? score.Marge;
         var regressions = score.RigDev is { } reference ? Garde.Regressions(e.V3Tous, reference, marge) : [];
+        var laisses = Garde.LaissesPasser(e, table);
         // L'« avant » du rapport : la section rigDev d'un autre fichier (--avant), sinon celle que cette mesure compare (et remplace).
         var avant = a.Avant is { } f ? ScoreReference.Lire(Path.GetFullPath(f)).RigDev
                                      ?? throw new InvalidDataException($"--avant {f} : pas de section « rigDev »")
@@ -145,6 +169,14 @@ internal static class Programme
         Console.WriteLine($"Rapport écrit : {rapport}");
         Resume(e);
         BloquesATort(e, table);
+        // La garde « zéro défaut laissé passer » (lot 18) : sans marge, et un niveau qui laisse passer un défaut ne s'accepte pas.
+        foreach (var l in laisses) Console.WriteLine("DÉFAUT LAISSÉ PASSER : " + l);
+        Console.WriteLine($"AnalyseDcaFiabiliteCheck --mesure : {laisses.Count} défaut(s) laissé(s) passer (0 exigé, sans marge).");
+        if (laisses.Count > 0)
+        {
+            if (a.EcrireReference) Console.WriteLine("Score de référence « rigDev » NON écrit : un niveau qui laisse passer un défaut ne s'accepte pas.");
+            return 1;
+        }
         if (a.EcrireReference)
         {
             score = score with { RigDev = ScoreSection.De(e.V3Tous, table.Version, r.Contexte.Le.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
@@ -199,9 +231,12 @@ internal static class Programme
         TestsLectureV2(table);
         TestsReference(table);
         TestsGarde();
+        TestsSynthese();
+        TestsZeroLaissePasser(table);
         await TestsProductionAsync(table, racine, cheminScore);
 
         var dossierJeu = a.Jeu ?? Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "Jeu");
+        await TestsConfidentialiteLueAsync(Path.Combine(racine, "tests", "AnalyseDcaFiabiliteCheck", "Jeu"));
         var depots = await JouerJeuAsync(dossierJeu, table);
         Exiger(depots.Count >= 6, $"le jeu figé a au moins 6 dépôts ({depots.Count})");
         foreach (var etat in new[] { "V", "N", "O" }) Exiger(depots.Any(d => d.Decision.Etat == etat), $"le jeu figé a un dépôt à l'état {etat}");
@@ -214,6 +249,13 @@ internal static class Programme
         var score = ScoreReference.Lire(cheminScore);
         var marge = a.Marge ?? score.Marge;
         Exiger(e.V3Tous.Total.Juges > 0 && e.V2Tous.Total.Juges > 0, "le jeu donne des jugements aux deux analyses");
+
+        // La garde « zéro défaut laissé passer » (lot 18) : sans marge, avant toute référence -- et même avec --ecrire-reference.
+        var laisses = Garde.LaissesPasser(e, table);
+        Exiger(laisses.Count == 0, $"jeu figé : zéro défaut laissé passer par le moteur V3 ({laisses.Count})");
+        foreach (var l in laisses) Exiger(false, $"DÉFAUT LAISSÉ PASSER sur le jeu figé (garde sans marge) : {l}");
+        Exiger(depots.Any(d => d.Decision.Etat is "N" or "O" && d.V3 is { } x && AnalyseV3.PiecesLues(x)),
+               "le jeu a un dépôt réclamé ou refusé aux pièces lues : la garde y joue vraiment");
 
         // La garde : le moteur V3 d'aujourd'hui contre la section « jeu » du score de reference.
         var regressions = score.Jeu is { } reference ? Garde.Regressions(e.V3Tous, reference, marge) : [];
@@ -256,7 +298,9 @@ internal static class Programme
             Console.WriteLine($"  {id,-42} accord {c.AccordsRetenus}/{c.Retenus} ({Garde.Pourcent(c.TauxAccord)}){Garde.HorsTaux(c)}, P {c.PassesATort}, B {c.BloquesATort}, ? {c.NeSaitPas}, NJ {c.NonJuges}");
         Resume(e);
 
-        if (a.EcrireReference)
+        if (a.EcrireReference && laisses.Count > 0)
+            Console.WriteLine($"Score de référence « jeu » NON écrit : {laisses.Count} défaut(s) laissé(s) passer — un niveau qui laisse passer un défaut ne s'accepte pas.");
+        else if (a.EcrireReference)
         {
             score = score with { Marge = marge, Jeu = ScoreSection.De(e.V3Tous, table.Version, null, "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu", null) };
             score.Ecrire(cheminScore);
@@ -596,7 +640,8 @@ internal static class Programme
         Exiger(g == "pièce illisible (…) dans « … »", $"rapport : le détail propre à un dépôt est masqué (« {g} »)");
     }
 
-    /// <summary>La garde : refus au-dela de la marge, acceptation a la borne (jumeau), controle disparu, laisses passer et bloques a tort.</summary>
+    /// <summary>La garde de non-regression : refus au-dela de la marge, acceptation a la borne (jumeau), controle disparu, bloques a tort. Les
+    /// laisses passer a tort n'y sont plus (lot 18) : c'est la garde sans marge, <see cref="TestsZeroLaissePasser"/>.</summary>
     private static void TestsGarde()
     {
         Console.WriteLine("=== garde de non-régression");
@@ -608,11 +653,135 @@ internal static class Programme
         Exiger(pire.Any(g => g.StartsWith("x : accord 80 %", StringComparison.Ordinal)) && pire.Any(g => g.StartsWith("x : bloqués à tort", StringComparison.Ordinal)),
                $"accord 80 % contre 90 % : rouge sur l'accord et les bloqués à tort ({string.Join(" ; ", pire)})");
         Exiger(Garde.Regressions(M(new Compte(20, 0, 16, 0, 4, 0)), reference, 0.10).Count == 0, "même écart, marge 10 points : vert (la marge est réglable)");
-        Exiger(Garde.Regressions(M(new Compte(20, 0, 18, 2, 0, 0)), reference, 0.05).Any(g => g.Contains("laissés passer à tort", StringComparison.Ordinal)),
-               "même accord, mais des laissés passer à tort en plus : rouge");
         Exiger(Garde.Regressions(M(new Compte(20, 20, 0, 0, 0, 0)), reference, 0.05).Any(g => g.Contains("n'est plus jugé", StringComparison.Ordinal)),
                "un contrôle qui n'est plus jugé : rouge");
         Exiger(Garde.Regressions(M(new Compte(20, 0, 19, 0, 1, 0)), reference, 0).Count == 0, "mieux que la référence, marge nulle : vert");
+    }
+
+    /// <summary>
+    /// LA GARDE « ZERO DEFAUT LAISSE PASSER » (lot 18), sans marge : (a) un depot reclame ou refuse qui sort « prêt à valider », (b) un controle
+    /// Conforme ou Sans objet la ou le greffier a releve le defaut (motif ou avis), (c) un « prêt à valider » qui porte autre chose que des
+    /// Conformes et des Sans objet justifies -- chacun rougit, et son jumeau (meme depot, verdict qui ne laisse pas passer) reste vert.
+    /// </summary>
+    private static void TestsZeroLaissePasser(Correspondances table)
+    {
+        Console.WriteLine("=== garde « zéro défaut laissé passer » (sans marge)");
+        ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null) => new(id, id, "t", v, null, raison, motif, 1);
+        Analyse A(int flux, params ResultatControle[] r) => new(flux, MoteurAnalyse.Version, EtatAnalyse.Finie, null, r, MoteurAnalyse.Synthetiser(r), null, DateTime.Today);
+        const string Cr = "presence_compte_de_resultat", Bilan = "presence_bilan_actif";
+        var cr = new Motif("9LIB", "Merci de joindre le compte de résultat, celui-ci est absent de votre dépôt.");
+        List<string> Garder(params DossierMesure[] d) => Garde.LaissesPasser(Evaluation.Evaluer(d, table), table);
+
+        // (b) le controle vise par le motif rend Conforme : laisse passer ; et le depot reclame sort « prêt à valider » : (a).
+        var passe = Garder(new DossierMesure(new DecisionGreffier(1, "N", [cr], []), null, A(1, R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme))));
+        Exiger(passe.Count == 2 && passe.Any(p => p.StartsWith("flux 1 (réclamé) : le moteur V3 le dit « prêt à valider »", StringComparison.Ordinal))
+               && passe.Any(p => p.Contains($"{Cr} : « conforme » alors que le greffier a relevé ce défaut", StringComparison.Ordinal)),
+               $"réclamé pour le compte de résultat, rendu conforme : rouge deux fois, (a) et (b) ({string.Join(" | ", passe)})");
+        // Jumeaux : le meme depot ou le moteur bloque (non conforme avec motif : à réclamer) ou doute (« je ne sais pas » : à revoir) -- vert.
+        Exiger(Garder(new DossierMesure(new DecisionGreffier(2, "N", [cr], []), null, A(2, R(Cr, Verdict.NonConforme, "absent", "Joindre le compte de résultat"), R(Bilan, Verdict.Conforme)))).Count == 0,
+               "jumeau : le même réclamé, rendu non conforme avec motif : vert");
+        Exiger(Garder(new DossierMesure(new DecisionGreffier(3, "N", [cr], []), null, A(3, R(Cr, Verdict.JeNeSaisPas, "classement incertain"), R(Bilan, Verdict.Conforme)))).Count == 0,
+               "jumeau : le même réclamé, rendu « je ne sais pas » (signalé au greffier) : vert");
+        // (b) par « sans objet » : le depot passe ce controle sans qu'il ait ete lu.
+        var sansObjet = Garder(new DossierMesure(new DecisionGreffier(4, "V", [cr], []), null, A(4, R(Cr, Verdict.SansObjet, "aucun compte de résultat attendu"), R(Bilan, Verdict.JeNeSaisPas, "page illisible"))));
+        Exiger(sansObjet.Count == 1 && sansObjet[0].Contains($"{Cr} : « sans objet » alors que le greffier a relevé ce défaut", StringComparison.Ordinal),
+               $"validé après réclamation, le contrôle réclamé rendu « sans objet » : rouge ({string.Join(" | ", sansObjet)})");
+        // (a) seul : refuse pour un motif qu'aucun controle ne vise, et pourtant « prêt à valider ».
+        var veuillez = new Motif("9LIB", "Veuillez");
+        var refuse = Garder(new DossierMesure(new DecisionGreffier(5, "O", [veuillez], []), null, A(5, R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme))));
+        Exiger(refuse.Count == 1 && refuse[0].StartsWith("flux 5 (refusé) : le moteur V3 le dit « prêt à valider »", StringComparison.Ordinal),
+               $"refusé pour un motif non rattaché, rendu « prêt à valider » : rouge ({string.Join(" | ", refuse)})");
+        Exiger(Garder(new DossierMesure(new DecisionGreffier(6, "V", [], []), null, A(6, R(Cr, Verdict.Conforme), R(Bilan, Verdict.SansObjet, "aucun bilan attendu")))).Count == 0,
+               "jumeau : un validé sans motif, « prêt à valider » : vert");
+        // L'avis du greffier fait foi : pas d'accord avec « Conforme » = un defaut laisse passer.
+        var avis = Garder(new DossierMesure(new DecisionGreffier(7, "V", [], [new AvisGreffier(Bilan, false, Verdict.Conforme)]), null, A(7, R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme))));
+        Exiger(avis.Count == 1 && avis[0].Contains($"(validé, avis du greffier), {Bilan} : « conforme »", StringComparison.Ordinal),
+               $"avis « pas d'accord avec Conforme » : rouge ({string.Join(" | ", avis)})");
+        // (c) une synthese « prêt à valider » ecrite par une version qui ne verifiait pas ses controles (synthese posee a la main ici).
+        var incoherente = new Analyse(8, MoteurAnalyse.Version, EtatAnalyse.Finie, null, [R(Cr, Verdict.Conforme), R(Bilan, Verdict.JeNeSaisPas, "page illisible")], Synthese.PretAValider, null, DateTime.Today);
+        var c = Garder(new DossierMesure(new DecisionGreffier(8, "V", [], []), null, incoherente));
+        Exiger(c.Count == 1 && c[0].Contains($"« prêt à valider » avec {Bilan} « je ne sais pas »", StringComparison.Ordinal),
+               $"« prêt à valider » qui porte un « je ne sais pas » : rouge ({string.Join(" | ", c)})");
+
+        // Le rapport : la ligne de tete compte les defauts laisses passer et la section les nomme.
+        var depots = new List<DossierMesure> { new(new DecisionGreffier(1, "N", [cr], []), null, A(1, R(Cr, Verdict.Conforme), R(Bilan, Verdict.Conforme))) };
+        var x = new Contexte(DateTime.Now, "essai", "s", "p", "b", "pi", "l", 0, 1, 0, 0, 1, 1, 0, 1, 0, []);
+        var md = Rapport.Ecrire(x, Evaluation.Evaluer(depots, table), table, [], 0.05, false);
+        Exiger(md.Contains("| **Défauts laissés passer** (garde sans marge : 0 exigé) | **2 — ROUGE** |", StringComparison.Ordinal) && md.Contains("### Et les laissés passer à tort", StringComparison.Ordinal),
+               "rapport : la tête compte les 2 défauts laissés passer, en rouge, et la section des laissés passer est écrite");
+        Exiger(md.Contains("| **Prêt à valider** | 1 — validés par le greffier : 0 · réclamés : 1 · refusés : 0 |", StringComparison.Ordinal),
+               "rapport : la tête dit combien de « prêt à valider » le greffier a validés, réclamés, refusés");
+    }
+
+    /// <summary>
+    /// LES DEUX DEFAUTS LAISSES PASSER QUE LA GARDE A RELEVES SUR RIG_DEV (lot 18, dca-1.8.0 ; mesure du 19/12/2026), rejoues sur des dossiers
+    /// du jeu : une declaration de confidentialite TOTALE pour un niveau « compte de résultat » (flux 71466) et une declaration jointe a un
+    /// depot entierement public (flux 67473) ne passent plus -- « je ne sais pas », le depot part au greffier. Jumeaux : la bonne
+    /// declaration, et aucune declaration, passent toujours ; des pieces introuvables ne passent pas.
+    /// </summary>
+    private static async Task TestsConfidentialiteLueAsync(string dossierJeu)
+    {
+        Console.WriteLine("=== confidentialité lue dans la déclaration jointe (défauts 71466 et 67473 de RIG_DEV)");
+        T Lire<T>(string cas, string f) => JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(dossierJeu, cas, f)), Json.Options)!;
+        static async Task<IReadOnlyList<ResultatControle>> Jouer(DossierDca d, PiecesDuFlux p)
+            => (await new MoteurAnalyse(new LecteurPiecesJeu(p), null, QuestionsDca.Controles).AnalyserAsync(d, CancellationToken.None)).Resultats;
+        static ResultatControle De(IReadOnlyList<ResultatControle> r, string id) => r.Single(x => x.Id == id);
+        const string Niveau = "coherence_niveau_confidentialite", Declaration = "presence_declaration_confidentialite";
+        const string TitreTotale = "DÉCLARATION DE CONFIDENTIALITÉ DES COMPTES ANNUELS - MICRO-ENTREPRISE";
+        var totale = new PieceFlux("2-Déclaration de confidentialité.pdf",
+            [new PagePiece(1, TitreTotale + "\nLes comptes annuels de la société ne seront pas rendus publics en application de l'article L.232-25 du code de commerce.")],
+            [new Reperage(NaturePiece.DeclarationConfidentialite, 1, TitreTotale)]);
+
+        // Niveau « compte de résultat » (cas 6) : sa declaration (« ne sera pas rendu public ») passe ; la declaration totale a sa place, non.
+        var d6 = Lire<DossierDca>("6-valide-avis-greffier", "dossier.json");
+        var p6 = Lire<PiecesDuFlux>("6-valide-avis-greffier", "pieces.json");
+        var bonne = De(await Jouer(d6, p6), Niveau);
+        Exiger(bonne.Verdict == Verdict.Conforme && bonne.Raison.Contains("est celle du compte de résultat", StringComparison.Ordinal),
+               $"niveau 2 et déclaration du compte de résultat : conforme, sa phrase citée ({bonne.Verdict} -- {bonne.Raison})");
+        var pTotale = p6 with { Pieces = [.. p6.Pieces.Select(x => x.Reperages.Any(r => r.Nature == NaturePiece.DeclarationConfidentialite) ? totale : x)] };
+        var mauvaise = De(await Jouer(d6, pTotale), Niveau);
+        Exiger(mauvaise.Verdict == Verdict.JeNeSaisPas && mauvaise.Raison.Contains("est celle des comptes annuels (confidentialité totale)", StringComparison.Ordinal)
+               && mauvaise.Raison.Contains("déclaration à remplacer", StringComparison.Ordinal),
+               $"niveau 2 et déclaration TOTALE jointe (flux 71466) : « je ne sais pas », plus conforme ({mauvaise.Verdict} -- {mauvaise.Raison})");
+
+        // Depot entierement public (cas 4) : sans declaration, il passe ; une declaration jointe, ou des pieces introuvables, non.
+        var d4 = Lire<DossierDca>("4-valide-scan", "dossier.json");
+        var p4 = Lire<PiecesDuFlux>("4-valide-scan", "pieces.json");
+        var sans = await Jouer(d4, p4);
+        Exiger(De(sans, Declaration).Verdict == Verdict.SansObjet && De(sans, Niveau).Verdict == Verdict.Conforme,
+               $"dépôt public sans déclaration jointe : sans objet et conforme ({De(sans, Declaration).Verdict}, {De(sans, Niveau).Verdict})");
+        var avec = await Jouer(d4, p4 with { Pieces = [.. p4.Pieces, totale] });
+        Exiger(De(avec, Declaration) is { Verdict: Verdict.JeNeSaisPas } jd && jd.Raison.Contains("dépôt entièrement public", StringComparison.Ordinal)
+               && De(avec, Niveau).Verdict == Verdict.JeNeSaisPas,
+               $"dépôt public avec une déclaration jointe (flux 67473) : « je ne sais pas » sur les deux contrôles ({De(avec, Declaration).Verdict} -- {De(avec, Declaration).Raison} ; {De(avec, Niveau).Verdict})");
+        var introuvables = await Jouer(d4, PiecesDuFlux.Introuvable(OptionsPieces.DossierDuFlux(@"\\essai\partage", d4.Flux.IdFlux), "dossier absent"));
+        Exiger(De(introuvables, Declaration).Verdict == Verdict.JeNeSaisPas && De(introuvables, Niveau).Verdict == Verdict.JeNeSaisPas
+               && AnalyseV3.Rendre(De(introuvables, Declaration)) == Rendu.NonJuge,
+               "dépôt public aux pièces introuvables : ni sans objet ni conforme — non jugé, faute de pièces");
+    }
+
+    /// <summary>
+    /// LA SYNTHESE (MoteurAnalyse.Synthetiser, lot 18) : « Prêt à valider » seulement si l'analyse a des controles et que CHACUN est Conforme ou
+    /// Sans objet AVEC sa raison ; un seul « Je ne sais pas », un Non conforme (avec motif : à réclamer, sans : à revoir), un Sans objet sans
+    /// raison, une liste vide ou un verdict inconnu l'empechent.
+    /// </summary>
+    private static void TestsSynthese()
+    {
+        Console.WriteLine("=== synthèse du moteur : « prêt à valider » seulement sur des contrôles qui laissent passer");
+        ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null) => new(id, id, "t", v, null, raison, motif, 1);
+        Synthese S(params ResultatControle[] r) => MoteurAnalyse.Synthetiser(r);
+        var c1 = R("a", Verdict.Conforme);
+        Exiger(S(c1, R("b", Verdict.Conforme)) == Synthese.PretAValider, "tous conformes : prêt à valider");
+        Exiger(S(c1, R("b", Verdict.SansObjet, "aucune confidentialité demandée")) == Synthese.PretAValider, "conforme et sans objet justifié : prêt à valider");
+        Exiger(S(c1, R("b", Verdict.JeNeSaisPas, "page illisible")) == Synthese.AReviser, "un seul « je ne sais pas » : à revoir");
+        Exiger(S(c1, R("b", Verdict.NonConforme, "écart")) == Synthese.AReviser, "un non conforme sans motif : à revoir");
+        Exiger(S(c1, R("b", Verdict.NonConforme, "absent", "Joindre la pièce")) == Synthese.AReclamer, "un non conforme avec motif : à réclamer");
+        Exiger(S(c1, R("b", Verdict.SansObjet, " ")) == Synthese.AReviser, "un « sans objet » sans raison (non justifié) : à revoir, jamais prêt à valider");
+        Exiger(S() == Synthese.AReviser, "aucun contrôle rendu : à revoir, jamais prêt à valider");
+        Exiger(S(c1, R("b", (Verdict)42)) == Synthese.AReviser, "un verdict inconnu : à revoir, jamais prêt à valider");
+        Exiger(MoteurAnalyse.LaissePasser(c1) && MoteurAnalyse.LaissePasser(R("b", Verdict.SansObjet, "pas de CAC")) && !MoteurAnalyse.LaissePasser(R("b", Verdict.SansObjet, ""))
+               && !MoteurAnalyse.LaissePasser(R("b", Verdict.JeNeSaisPas)) && !MoteurAnalyse.LaissePasser(R("b", Verdict.NonConforme)),
+               "LaissePasser : conforme, sans objet justifié — rien d'autre");
     }
 
     /// <summary>Aucune base de greffe en production : le refus est fait AVANT toute connexion, au site d'appel du mode mesure.</summary>
