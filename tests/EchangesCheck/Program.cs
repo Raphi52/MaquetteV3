@@ -46,6 +46,8 @@ int Fin()
 }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
 if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
+// « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
+if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 
 const int DernierFichierV2 = 13405718;   // MAX(FICSOR_ID_FICSOR) de EDI_GREFFE_2025 (SQL-DEV\DEV), lu le 19/12/2026
 const string G1 = "3801", G2 = "6901", Inactif = "7501";
@@ -331,6 +333,9 @@ await BancLrar.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 
 // --- 7. Les annonces BODACC (lot 6 du plan-e9308773) : leur section, tests\EchangesCheck\Bodacc.cs.
 await BancBodacc.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
+
+// --- 8. La transmission des depots a l'INPI (lot 7 du plan-e9308773) : sa section, tests\EchangesCheck\Inpi.cs.
+await BancInpi.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
 return Fin();
 
 // ------------------------------------------------------------------------------------------------------------------------

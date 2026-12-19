@@ -27,6 +27,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EnvoiAnnoncesBodacc>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiAnnoncesBodacc>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiAnnoncesBodacc>());
+        // La transmission des depots a l'INPI (lot 7 du plan-e9308773, InpiImr.cs).
+        services.AddSingleton<EnvoiDepotsInpi>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiDepotsInpi>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiDepotsInpi>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes) { }

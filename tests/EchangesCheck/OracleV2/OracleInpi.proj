@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE LA TRANSMISSION DES DEPOTS A L'INPI (lot 7 du plan-e9308773) : le code de RIG v2 qui extrait les actes deposes a
+       envoyer et construit le zip Extelia (EDI INPI_SUPDOUBLE_DEPOT), compile TEL QUEL depuis ses sources (SourcesV2, D:\RigApplication\Source
+       par defaut), sous .NET Framework 4.8 comme en production :
+         - Edi\DLL\EdiMetier\EdiINPISupDoubleOrig : InpiSupdoubleDepot\INPISupDoubleOrigDepotEdiSortant.cs, Xsd\INPISupDoubleOrigBordereauXml.cs,
+           Xsd\INPISupDoubleOrigDemandeArchivageXml.cs, Xsd\dbor_bordereau.cs, Xsd\geid_demande_archivage_centralisation_document.cs, InpiTools.cs ;
+         - Edi\DLL\EdiTools : Extelia\ExteliaFichier.cs, Extelia\ExteliaFichierTypes.cs, Extelia\ExteliaPlateformeTypes.cs, CodesGreffes.cs,
+           NumTransmission.cs (noms Extelia, codes des greffes et numeros de transmission, lus dans la base EDI) ;
+         - Outils\AmiDLL\AmiSystem : AmiSerialisation.cs, HexEncoding.cs, AmiStream.cs ; Outils\DLL\RigTools\XML\RigXml.cs (validation).
+       SocleInpi.cs remplace la seule plumbing de RIG v2 et les objets metier qu'elle lit (voir son en-tete). Projet a part des autres temoins :
+       chacun son socle. Extension .proj : tests.ps1 lance chaque *.csproj de tests\ comme un banc ; celui-ci est construit et joue par
+       EchangesCheck (Inpi.cs). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleInpi</AssemblyName>
+    <RootNamespace>OracleInpi</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS0162;CS0414;CS0649;CS0169;CS0108;CS0114</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <!-- AmiAsposePdf.RemoveFirstPage (page de garde) : PDFsharp ici, Aspose dans la V2 (les octets different, les pages non). -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="ProgrammeInpi.cs" />
+    <Compile Include="SocleInpi.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\InpiSupdoubleDepot\INPISupDoubleOrigDepotEdiSortant.cs" Link="V2\INPISupDoubleOrigDepotEdiSortant.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\Xsd\INPISupDoubleOrigBordereauXml.cs" Link="V2\INPISupDoubleOrigBordereauXml.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\Xsd\INPISupDoubleOrigDemandeArchivageXml.cs" Link="V2\INPISupDoubleOrigDemandeArchivageXml.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\Xsd\dbor_bordereau.cs" Link="V2\dbor_bordereau.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\Xsd\geid_demande_archivage_centralisation_document.cs" Link="V2\geid_demande_archivage_centralisation_document.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\InpiTools.cs" Link="V2\InpiTools.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiTools\Extelia\ExteliaFichier.cs" Link="V2\ExteliaFichier.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiTools\Extelia\ExteliaFichierTypes.cs" Link="V2\ExteliaFichierTypes.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiTools\Extelia\ExteliaPlateformeTypes.cs" Link="V2\ExteliaPlateformeTypes.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiTools\CodesGreffes.cs" Link="V2\CodesGreffes.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiTools\NumTransmission.cs" Link="V2\NumTransmission.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiSerialisation.cs" Link="V2\AmiSerialisation.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\HexEncoding.cs" Link="V2\HexEncoding.cs" />
+    <Compile Include="$(SourcesV2)\Outils\AmiDLL\AmiSystem\AmiStream.cs" Link="V2\AmiStream.cs" />
+    <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\XML\RigXml.cs" Link="V2\RigXml.cs" />
+  </ItemGroup>
+
+</Project>
