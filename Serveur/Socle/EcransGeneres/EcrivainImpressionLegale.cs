@@ -47,7 +47,8 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     internal const string CodeProcessus = "IMPLEG";
 
     /// <summary>Une decision a l'impression legale (etat 3 ou 4, sur l'appel de son prononce), avec la mesure de son type de mesure lie.</summary>
-    internal sealed record Decision(int Id, int IdInstance, string Role, string Etat, DateTime? Date, string TypeMesure, int? IdMesure, string NumeroMesure);
+    internal sealed record Decision(int Id, int IdInstance, string Role, string Etat, DateTime? Date, string TypeMesure, int? IdMesure, string NumeroMesure,
+                                    int IdAudience);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -59,7 +60,9 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         foreach (var id in ids)
         {
             var d = int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? await DecisionAsync(geste, n, ct) : null;
-            if (d is null) return IssueGeste.Refuser($"Décision introuvable parmi celles à imprimer de l'audience ({id}).");
+            // La decision en rouge a l'ecran (IssueGeste.Ligne) : la selection part en un seul geste, le refus doit dire laquelle.
+            var introuvable = $"Décision introuvable parmi celles à imprimer de l'audience ({id}).";
+            if (d is null) return IssueGeste.Refuser(introuvable, [IssueGeste.Ligne(id, introuvable)]);
             decisions.Add(d);
         }
 
@@ -74,41 +77,54 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat(d.Etat, ""), Expertise = d.NumeroMesure },
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat("4", ""), Expertise = numero }));
         }
-        // Les demandes (en tete du fichier) : celle du processus d'abord (RIG v2 la cree a l'ouverture : son numero precede ceux des instances).
-        var (idProcessus, numeroProcessus, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, await TitreAudienceAsync(geste, decisions[0].Id, ct), ct);
-        if (refusProcessus is not null) return IssueGeste.Refuser(refusProcessus);
-        var demandes = new List<string> { numeroProcessus! };
-        foreach (var idInstance in decisions.Select(d => d.IdInstance).Distinct())
-        {
-            int? idAffaire = null;
-            string nom = "", role = "";
-            await using (var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_NOM_COURANT, INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
-                             new SqlParameter("@i", idInstance)))
-                if (await r.ReadAsync(ct))
-                    (idAffaire, nom, role) = (r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture),
-                                              FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"));
-            var (_, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus, new EditionsV2.ObjetDemande(idAffaire, nom, role, role,
-                VerrouDemandeV2.SequenceurInstance, idInstance.ToString(CultureInfo.InvariantCulture)), ct);
-            if (refus is not null) return IssueGeste.Refuser(refus);
-            demandes.Add(numero!);
-        }
-
-        // Les minutes (ImpressionREDA.TraiterImpression(ImpressionLegaleEnMasse), :367) : une demande d'edition JGTM par decision, sur la demande
-        // du processus, comme RIG v2 la cree et la garde (MinutesAudience.DemandeMinuteAsync).
+        // UNE AUDIENCE PAR DEMANDE DU PROCESSUS (lot 16 du plan-5c192605, 20/12/2026). RIG v2 ne traite qu'UNE audience par processus
+        // (MetierAudience, recue en « IdAudience » ou choisie dans la recherche d'audience, OPE_IMPLEG.cs:40,65-76) : ses decisions cochees
+        // vont a UNE demande du processus, nommee de l'audience (:396). La V3 montre les decisions de toutes les audiences du jour choisi
+        // (LecteurImpressionLegale) : une selection qui en couvre plusieurs fait ce que feraient autant de processus RIG v2, une demande du
+        // processus par audience, avec SES demandes d'instance et SES minutes, sans melange.
+        var demandes = new List<string>();
+        var idsProcessus = new List<int>();
         int minutes = 0, imprimees = 0;
-        foreach (var d in decisions)
+        foreach (var audience in decisions.GroupBy(d => d.IdAudience))
         {
-            var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, d.Id, ct);
-            if (!minute.Garder) continue;
-            await EditionsV2.DemandeEditionAsync(geste, idProcessus, EditionsV2.SansParametre(minute.Libelle, "REDA_EDITION"), minute.Libelle,
-                "DECISION_JUD", EditionsV2.Texte(d.Id), null, minute.Imprimante, ct, minute.Colonnes);
-            minutes++;
-            if (minute.Imprimer) imprimees++;
+            // Les demandes (en tete du fichier) : celle du processus d'abord (RIG v2 la cree a l'ouverture : son numero precede ceux des instances).
+            var (idProcessus, numeroProcessus, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus,
+                await TitreAudienceAsync(geste, audience.First().Id, ct), ct);
+            if (refusProcessus is not null) return IssueGeste.Refuser(refusProcessus);
+            idsProcessus.Add(idProcessus);
+            demandes.Add(numeroProcessus!);
+            foreach (var idInstance in audience.Select(d => d.IdInstance).Distinct())
+            {
+                int? idAffaire = null;
+                string nom = "", role = "";
+                await using (var r = await geste.LireAsync("SELECT INSTN_ID_AFFRE, INSTN_NOM_COURANT, INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                                 new SqlParameter("@i", idInstance)))
+                    if (await r.ReadAsync(ct))
+                        (idAffaire, nom, role) = (r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture),
+                                                  FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"));
+                var (_, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, CodeProcessus, new EditionsV2.ObjetDemande(idAffaire, nom, role, role,
+                    VerrouDemandeV2.SequenceurInstance, idInstance.ToString(CultureInfo.InvariantCulture)), ct);
+                if (refus is not null) return IssueGeste.Refuser(refus);
+                demandes.Add(numero!);
+            }
+
+            // Les minutes (ImpressionREDA.TraiterImpression(ImpressionLegaleEnMasse), :367) : une demande d'edition JGTM par decision, sur la demande
+            // du processus de SON audience, comme RIG v2 la cree et la garde (MinutesAudience.DemandeMinuteAsync).
+            foreach (var d in audience)
+            {
+                var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, d.Id, ct);
+                if (!minute.Garder) continue;
+                await EditionsV2.DemandeEditionAsync(geste, idProcessus, EditionsV2.SansParametre(minute.Libelle, "REDA_EDITION"), minute.Libelle,
+                    "DECISION_JUD", EditionsV2.Texte(d.Id), null, minute.Imprimante, ct, minute.Colonnes);
+                minutes++;
+                if (minute.Imprimer) imprimees++;
+            }
         }
 
         var nombre = decisions.Count;
         var message = (nombre > 1 ? $"{nombre} décisions passées" : "Décision passée") + " « Impression légale effectuée »"
             + (expertises.Count == 0 ? "" : $" ; {string.Join(", ", expertises)}")
+            + (idsProcessus.Count > 1 ? $" ; {idsProcessus.Count} audiences, une demande du processus chacune" : "")
             + $" ; demandes {string.Join(", ", demandes)} validées"
             + (minutes == 0 ? " ; aucune minute à imprimer (réglage REDA_MINUTE_IMPLEG du greffe)"
                : $" ; {minutes} minute{(minutes > 1 ? "s" : "")} au tableau des éditions, {imprimees} à imprimer")
@@ -117,7 +133,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         // processus : chaque minute y porte « Visualiser » (MaquettesV3).
         return new IssueGeste.Fait(message, [.. traces], [.. decisions.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))])
         {
-            Editions = await EditionsV2.DuGesteAsync(geste, [idProcessus], ct),
+            Editions = await EditionsV2.DuGesteAsync(geste, idsProcessus, ct),
         };
     }
 
@@ -126,7 +142,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.APPAF_ID_ADNC, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
                    td.R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
@@ -138,7 +154,8 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return null;
         return new Decision(id, Convert.ToInt32(r["DCJDC_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
             FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION"), FormeLigne.DateDe(r, "DateDecision"), FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE"),
-            r["MSINS_ID_MSINS"] is DBNull ? null : Convert.ToInt32(r["MSINS_ID_MSINS"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "MSINS_NUM_MESURE"));
+            r["MSINS_ID_MSINS"] is DBNull ? null : Convert.ToInt32(r["MSINS_ID_MSINS"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "MSINS_NUM_MESURE"),
+            Convert.ToInt32(r["APPAF_ID_ADNC"], CultureInfo.InvariantCulture));
     }
 
     /// <summary>_ValidationSauver (OPE_IMPLEG.cs:405-447), aussi _ValidationSauverImpleg de « Publicités en attente »

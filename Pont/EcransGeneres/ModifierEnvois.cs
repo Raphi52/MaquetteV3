@@ -219,6 +219,9 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             // LecteurImpressionLegale.cs, EcrivainImpressionLegale.cs -- l'état « rendu avant signature » et l'expertise numérotée sont
             // écrits ; les documents REDA (moteur de RIG v2) ne sont pas produits.
             Forme = FormeEcran.Audience,
+            // La sélection en UN geste (lot 16 du plan-5c192605, 20/12/2026) : RIG v2 passe les décisions cochées à une seule demande du
+            // processus par audience (OPE_IMPLEG.cs:286-404). Par lot, chaque décision partait seule et recevait sa propre demande.
+            ParLot = false,
             Parametres = [Champ.Date("Date de l'audience"), "Chambre"],
             Recherche = "Rechercher une décision, un numéro de rôle, un nom…",
             Criteres = ["Date de l'audience", "Chambre"],
