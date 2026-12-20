@@ -130,7 +130,7 @@ export const ajustementPdf = (largeur: number, hauteur: number) =>
  * mesuree AVANT de charger le document : l'ajustement se lit a l'ouverture, et le
  * changer ensuite rechargerait le PDF. Une piece = un cadre (cle = fichier).
  */
-function CadrePdf({ fichier, titre }: { fichier: string; titre: string }) {
+export function CadrePdf({ fichier, titre }: { fichier: string; titre: string }) {
   const zone = useRef<HTMLDivElement>(null)
   const [ajustement, setAjustement] = useState<string | null>(null)
   useLayoutEffect(() => {

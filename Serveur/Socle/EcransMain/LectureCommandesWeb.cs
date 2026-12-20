@@ -51,6 +51,20 @@ namespace RigV3.Serveur.Socle.EcransMain;
 // anciennes. Banc tests/CommandesWebCheck/BaseVolume.cs.
 public static class LectureCommandesWeb
 {
+    /// <summary>Une seule ligne, avec les mêmes familles et codes de greffe que le tableau.
+    /// Les consultations nationales n'ont besoin ni des éditions ni des autres membres de l'enveloppe.</summary>
+    internal static async Task<CommandeWebLue?> LirePourConsultationAsync(SqlConnection cn, string greffe, int id, CancellationToken ct)
+    {
+        var b = await SonderAsync(cn, ct);
+        var (lues, _) = await LireLignesAsync(cn, Requete(b, "c.CMDWB_ID_CMDWB = @id", "c.CMDWB_ID_CMDWB", false),
+            ct, new SqlParameter("@id", SqlDbType.Int) { Value = id });
+        if (lues.Count != 1) return null;
+        var (ligne, flux, _) = lues[0];
+        if (!b.Greffes || flux.CodeGreffe is not { } code || code == greffe) return ligne;
+        var autres = await AutresGreffesAsync(cn, b, greffe, ct);
+        return ligne with { AutreGreffe = autres.GetValueOrDefault(code) ?? "" };
+    }
+
     /// <summary>Au plus autant de commandes (le plafond des écrans faits main).</summary>
     public const int Plafond = RoutesEcransMain.Plafond;
 

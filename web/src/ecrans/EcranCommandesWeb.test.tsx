@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { DureeBascule, DureeRoulement, EcranCommandesWeb, SuiviAutomate, type CreationNonInscritCw, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
@@ -110,6 +110,75 @@ function session(depart: VueCommandesWeb, reagir: (vue: VueCommandesWeb, geste: 
 function texteCellule(c: Element) {
   return (c.querySelector('.rig-lm-identite__textes') ?? c).textContent
 }
+
+describe('Consultation nationale depuis la commande', () => {
+  function ouvrir(consulter: (...args: unknown[]) => unknown) {
+    const vue = { ...vueDeBase(), panneau: panneau() }
+    const pont = installerFauxPont({
+      'EcranCommandesWeb.Ouvrir': () => vue,
+      'EcranCommandesWeb.Consulter': consulter,
+      'EcranCommandesWeb.Agir': (_, geste, id) => geste === 'Choisir'
+        ? { ...vue, panneau: { ...panneau(), id, nom: 'Autre commande' } } : vue,
+      'EcranCommandesWeb.Fermer': () => undefined,
+    })
+    render(<EcranCommandesWeb />)
+    return pont
+  }
+  const pdf = (texte: string) => ({ type: 'application/pdf', pages: [btoa('%PDF-' + texte)], motif: null })
+
+  it('ouvre le contenu des deux PDF distincts et revient sur la même commande', async () => {
+    const blobs: Blob[] = []
+    const revoquer = vi.fn()
+    vi.stubGlobal('URL', class extends URL {
+      static override createObjectURL(blob: Blob) { return 'blob:piece-' + blobs.push(blob) }
+      static override revokeObjectURL = revoquer
+    })
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const pont = ouvrir((_session, _id, source) => pdf(source + ' 418500004'))
+    for (const [libelle, source] of [['Kbis hors ressort', 'KbisHorsRessort'], ['Synthèse RNE', 'SyntheseRne']] as const) {
+      fireEvent.click(await screen.findByText(libelle))
+      const cadre = await screen.findByTitle(libelle)
+      expect(pont.appels).toHaveBeenCalledWith('EcranCommandesWeb.Consulter', 'S', 7, source)
+      const url = 'blob:piece-' + blobs.length
+      expect(cadre.getAttribute('src')?.split('#')[0]).toBe(url)
+      const blob = blobs.at(-1)!
+      expect(blob.type).toBe('application/pdf')
+      const lecteur = new FileReader()
+      lecteur.readAsText(blob)
+      await waitFor(() => expect(lecteur.result).toBe('%PDF-' + source + ' 418500004'))
+      fireEvent.click(screen.getByText('Retour à la commande'))
+      expect(screen.queryByTitle(libelle)).toBeNull()
+      expect(revoquer).toHaveBeenCalledWith(url)
+      expect(screen.getByText(/IG-12399 · reçue/)).toBeTruthy()
+    }
+    expect(blobs).toHaveLength(2)
+  })
+
+  it('ignore une réponse tardive après le changement de commande', async () => {
+    let finir!: (v: unknown) => void
+    ouvrir(() => new Promise(resolve => { finir = resolve }))
+    fireEvent.click(await screen.findByText('Synthèse RNE'))
+    await screen.findByText(/Chargement de la synthèse RNE/)
+    fireEvent.click(screen.getByText('TRANSNORD SA'))
+    await screen.findByText('Autre commande')
+    await act(async () => finir(pdf('ancienne commande')))
+    expect(screen.queryByText(/Chargement de la synthèse RNE/)).toBeNull()
+    expect(screen.queryByTitle('Synthèse RNE')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('explique la panne, permet une nouvelle tentative et indique le SIREN absent', async () => {
+    const consulter = vi.fn().mockResolvedValueOnce({ type: '', pages: [], motif: 'Infogreffe indisponible.' })
+      .mockResolvedValueOnce({ type: '', pages: [], motif: 'Cette commande ne porte aucun SIREN.' })
+    ouvrir(consulter)
+    fireEvent.click(await screen.findByText('Kbis hors ressort'))
+    await screen.findByText('Infogreffe indisponible.')
+    fireEvent.click(screen.getByText('Réessayer'))
+    await screen.findByText(/aucun SIREN/)
+    expect(consulter).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTitle('Kbis hors ressort')).toBeNull()
+  })
+})
 
 describe('EcranCommandesWeb', () => {
   it('la recherche en pilule ouvre l\'ecran, sans en-tete au-dessus (ni date, ni compte « à traiter »)', async () => {

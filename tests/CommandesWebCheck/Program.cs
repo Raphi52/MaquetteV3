@@ -361,7 +361,7 @@ var pont = File.Exists(pontChemin) ? File.ReadAllText(pontChemin) : string.Empty
 // Le tableau, ses etiquettes et ses statistiques vivent dans leur composant (lot 2 du plan « Commandes web : automate de traitement » :
 // commandesWeb/Tableaux.tsx) : leurs libelles en font partie.
 var tableauxChemin = Path.Combine(racine, "web/src/ecrans/commandesWeb/Tableaux.tsx");
-var ecran = tsx + "\n" + pont
+var ecran = tsx + "\n" + pont + "\n" + File.ReadAllText(Path.Combine(racine, "web/src/ecrans/commandesWeb/Consultation.tsx"))
             + "\n" + (File.Exists(tableauxChemin) ? File.ReadAllText(tableauxChemin) : string.Empty);
 // Le CODE du .tsx, sans ses commentaires (son en-tete cite Metier/TraitementCommandes.cs).
 var codeTsx = Regex.Replace(tsx, @"/\*[\s\S]*?\*/|//[^\n]*", "");
@@ -945,6 +945,7 @@ await BancVolume.JouerAsync(Exiger, racine); // 10. plus de commandes que le pla
 
 // ============================================================ 11. CRÉER LE NON-INSCRIT D'UNE COMMANDE EN BASE (BaseCreationNonInscrit.cs, lot 2 du plan-0bad6f9f)
 await BancCreationNonInscrit.JouerAsync(Exiger, racine);
+await BancConsultation.JouerAsync(Exiger, racine);
 
 // ============================================================ 12. LES OUTILS DES COMMANDES WEB DE JARVITEL EN BASE (BaseJarvitel.cs, lot 2 du plan-a1f4ec4b)
 await BancJarvitel.JouerAsync(Exiger, racine);

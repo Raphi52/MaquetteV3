@@ -321,8 +321,6 @@ public sealed partial class SessionCommandesWeb
         new("Pays", "Pays", true),
     ];
 
-    private enum DocumentConsulte { Kbis, EtatSynthese, KbisHorsRessort, SyntheseRne }
-
     // OnInitialized du .razor : la liste est lue a l'ouverture.
     public SessionCommandesWeb() : this(null, LectureEcransMain.Demo, null) { }
 
@@ -718,26 +716,13 @@ public sealed partial class SessionCommandesWeb
         Rafraichir();
     }
 
-    private void Consulter(DocumentConsulte document)
+    private void ConsulterLocalement()
     {
         if (Selection is not { } c) return;
         var cible = Entite(c.CibleRetenue);
-        var siren = TraitementCommandes.FormaterSiren(c.Siren);
-        Message = document switch
-        {
-            DocumentConsulte.Kbis or DocumentConsulte.EtatSynthese when cible is null || cible.NonInscrit =>
-                ("Retenez un dossier RCS pour afficher ce document.", "avertissement"),
-            DocumentConsulte.Kbis or DocumentConsulte.EtatSynthese =>
-                ("Kbis et état de synthèse ne sont pas encore portés en V3.", "info"),
-            DocumentConsulte.KbisHorsRessort when c.Siren.Length == 0 =>
-                ("Le Kbis hors ressort se demande sur le SIREN de la commande : celle-ci n'en porte aucun.", "avertissement"),
-            DocumentConsulte.KbisHorsRessort =>
-                ($"Extrait RCS demandé pour le SIREN {siren} au greffe qui détient l'immatriculation — à distinguer du Kbis du dossier de ce greffe.", "info"),
-            _ when c.Siren.Length == 0 =>
-                ("La synthèse RNE se demande sur le SIREN de la commande : celle-ci n'en porte aucun.", "avertissement"),
-            _ =>
-                ($"Fiche nationale au Registre National des Entreprises, demandée à l'INPI pour le SIREN {siren} — à distinguer de l'état de synthèse du dossier de ce greffe.", "info"),
-        };
+        Message = cible is null || cible.NonInscrit
+            ? ("Retenez un dossier RCS pour afficher ce document.", "avertissement")
+            : ("Kbis et état de synthèse ne sont pas encore portés en V3.", "info");
     }
 
     // ================================================================ saisie au guichet
@@ -883,7 +868,7 @@ public sealed partial class SessionCommandesWeb
 
             // ---- en-tete du panneau
             case "OuvrirCoordonnees": OuvrirCoordonnees(); break;
-            case "Consulter": Consulter(Enum.Parse<DocumentConsulte>(Texte(valeur))); break;
+            case "Consulter" when Texte(valeur) is "Kbis" or "EtatSynthese": ConsulterLocalement(); break;
             case "EnvoyerSansAttendre": EnvoyerSansAttendre(); break;
 
             // ---- saisie au guichet

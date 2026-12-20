@@ -29,7 +29,7 @@ public static partial class EcranCommandesWeb
     {
         var lu = await LireAsync(serveur, greffe, SessionCommandesWeb.Recherche(TraitementCommandes.CriteresParDefaut(), null));
         if (lu.Mode == LectureEcransMain.Demo) return new SessionCommandesWeb();
-        var session = new SessionCommandesWeb([], lu.Mode, lu.Message);
+        var session = new SessionCommandesWeb([], lu.Mode, lu.Message) { GreffeConsultation = greffe };
         if (lu.Valeur is { } v) session.Charger(v);
         if (serveur is not null && greffe is not null)
         {
@@ -540,6 +540,7 @@ public sealed partial class SessionCommandesWeb
     internal void Charger(CommandesWebLues lues)
     {
         CommandeWebLue[] lignes = [.. lues.Lignes, .. lues.Enveloppes ?? []];
+        CommandesLues = lignes;
         Toutes.Clear();
         Toutes.AddRange(lignes.Select(Commande));
         ComptesLus = lues.Comptes;

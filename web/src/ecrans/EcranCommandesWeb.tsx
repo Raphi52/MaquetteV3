@@ -63,6 +63,7 @@ import { BarreChoixMultiples, copierTexte } from '../composants/ListeModerne'
 import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler, ecouter } from '../pont'
+import { useConsultation } from './commandesWeb/Consultation'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
@@ -666,7 +667,9 @@ function Suivant({ suivante, geste }: { suivante: LigneCw | null; geste: Geste }
 /** `sortant` : la commande vient d'etre fermee ; le panneau reste le temps de la
  *  bascule, INERTE (ni clic ni focus : la session ne la connait plus) et cache aux
  *  lecteurs d'ecran, pendant que la CSS le fait ressortir. */
-function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivante: LigneCw | null; geste: Geste; sortant?: boolean }) {
+function Panneau({ session, p, suivante, geste, sortant = false }: { session: string; p: PanneauCw; suivante: LigneCw | null; geste: Geste; sortant?: boolean }) {
+  const consultation = useConsultation(session, p, sortant)
+  if (!sortant && consultation.vue) return consultation.vue
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
   const pied = p.pied
   // Le rapprochement sait POURQUOI (« le SIREN … n'est dans aucun dossier du greffe ») : il le dit en tete, a la place de la consigne que le
@@ -693,8 +696,7 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
                   onClick={() => geste('OuvrirCoordonnees')}>Coordonnées du destinataire</button>
           <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'Kbis')}>Kbis</button>
           <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'EtatSynthese')}>État de synthèse</button>
-          <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'KbisHorsRessort')}>Kbis hors ressort</button>
-          <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'SyntheseRne')}>Synthèse RNE</button>
+          {consultation.boutons}
         </div>
         {p.enveloppe && (
           <div className="rig-tcw__enveloppe">
@@ -1283,8 +1285,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
             nouveau et repart en haut de son defilement. Une commande qui vient
             d'etre fermee garde le sien (meme key : rien ne se remonte) le temps
             de ressortir. */}
-        {vue.panneau ? <Panneau key={vue.panneau.id} p={vue.panneau} suivante={suivante} geste={geste} />
-          : sortant && <Panneau key={sortant.id} p={sortant} suivante={suivante} geste={geste} sortant />}
+        {vue.panneau ? <Panneau key={vue.session + ':' + vue.panneau.id} session={vue.session} p={vue.panneau} suivante={suivante} geste={geste} />
+          : sortant && <Panneau key={vue.session + ':' + sortant.id} session={vue.session} p={sortant} suivante={suivante} geste={geste} sortant />}
       </div>
 
       {/* Les familles, en pastilles rondes tout en bas (maquette 6) : elles filtrent le tableau. */}

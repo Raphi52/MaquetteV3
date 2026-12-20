@@ -19,11 +19,23 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
     public void Inscrire(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<AutomateCommandesWeb>();
+        services.AddHttpClient<ConsultationCommandesWeb>()
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            .RemoveAllLoggers();
         services.AddHostedService(sp => sp.GetRequiredService<AutomateCommandesWeb>());
     }
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        routes.MapPost(ConsultationCommandeWeb.Route, (string greffe, ConsultationCommandeWeb demande, HttpContext http,
+            CatalogueGreffes c, ServiceDroits droits, BaseRig commune, ConsultationCommandesWeb consultation, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is null)
+                    return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                return await consultation.LireAsync(cn, greffe, demande, ct);
+            }))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Ce que l'écran montre (lot 4 du plan « Commandes web : automate de traitement ») : les comptes de toute la base et les lignes du
         // tableau de sa tuile (LectureCommandesWeb.LireTableauAsync) ; un tableau inconnu est refusé (400).
         routes.MapPost(RoutesCommandesWeb.Tableau, (string greffe, RechercheCommandesWeb recherche, CatalogueGreffes c, CancellationToken ct)
