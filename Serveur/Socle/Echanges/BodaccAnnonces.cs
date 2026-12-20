@@ -36,9 +36,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 // rec.DossierRcs) et la base commune (edi.*). Banc de preuve, qui compare au code V2 joue sur les memes annonces de la copie de dev :
 // tests\EchangesCheck\Bodacc.cs. Planification : EnvoiAnnoncesBodacc (fin de ce fichier).
 //
-// PAS ICI (docs\reconstruction\couverture-v2\traitements.md, ligne BODACC) : l'annonce XML elle-meme (BDCCR_FLUX_XML) et le bordereau,
-// faits en amont par le VB6 modFctBodaccXML et PROC_ENV_BOD -- la V3 (BodaccV2.cs) pose l'annonce sans son XML ; les retours de la DILA
-// (BodaccEdiEntrant) ; l'envoi a Infogreffe des annonces publiees (EdiInfogBodacc).
+// BodaccBordereau prépare les nouvelles annonces avant l'extraction. Restent les retours DILA
+// (BodaccEdiEntrant) et l'envoi à Infogreffe des annonces publiées (EdiInfogBodacc).
 // ============================================================
 
 /// <summary>
@@ -77,12 +76,12 @@ public static class AnnoncesBodacc
     private static string Types(FamilleBodacc f) => "(" + string.Join(", ", f.TypesBordereau.Select(t => "'" + t + "'")) + ")";
 
     /// <summary>
-    /// Les annonces (ou bordereaux PCL) a extraire, la requete de la V2 telle quelle (_BodaccAExtraire, BodaccAEdiSortant.cs:119-139 ;
-    /// BodaccPclEdiSortant.cs:111-132) : « BDCCR_ETAT_XML = 1 » compare au NOMBRE 1, comme la V2.
+    /// La V2 sélectionne aussi l'état 3. Des milliers de bordereaux déjà envoyés ont encore des avis à 1.
+    /// Exclure les transmissions dès la sélection, sans réécrire les lignes historiques.
     /// </summary>
     private static string SqlAExtraire(FamilleBodacc f) => f.ParBordereau
         ? $"SELECT BRDRC_ID_BRDRC FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN {Types(f)}"
-        : $"SELECT BDCCR_ID_BDCRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML in ('2','3') and BDCCR_ETAT_XML = 1 AND BRDRC_TYPE_BODACC IN {Types(f)}";
+        : $"SELECT BDCCR_ID_BDCRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BDCCR_ETAT_XML = '1' AND BRDRC_TYPE_BODACC IN {Types(f)}";
 
     /// <summary>
     /// Y a-t-il, pour cette famille dans ce greffe, une annonce a extraire qui n'a pas eu de flux depuis <paramref name="debutSoiree"/> ?
@@ -367,7 +366,7 @@ public static class AnnoncesBodacc
         }
     }
 
-    /// <summary>AddAnnonce(Bordereau) de Xsd\BodaccPcl.cs:51-67 : BRDRC_DONNEES_XML enveloppe dans « listeAvis » et relu d'un coup.</summary>
+    /// <summary>Accepte les fragments historiques et la liste complète de PROC_ENV_BOD, une seule fois.</summary>
     private static string? AjouterBordereau(FamilleBodacc f, object document, string? xml)
     {
         try
@@ -398,7 +397,8 @@ public static class AnnoncesBodacc
             using var lecteur = new MemoryStream(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(flux)));   // AmiStream / AmiSerialisation : UTF-8
             var relu = Serialiseur(f.Document, null).Deserialize(lecteur)!;
             var liste = f.ChampListe.GetValue(relu);
-            if (liste is null) return f.ParBordereau ? null : new NullReferenceException().Message;   // doc.listeAvis.annonce sur un null (A, B, C)
+            if (liste is null || !Genres.Any(genre => f.Champ(genre).GetValue(liste) is Array { Length: > 0 }))
+                return "Le flux ne contient aucun avis.";
             foreach (var genre in Genres)
                 if (f.Champ(genre).GetValue(liste) is Array avis)
                     Ajouter(f, document, genre, f.ParBordereau ? avis.Cast<object>() : [avis.GetValue(0)!]);
@@ -448,6 +448,18 @@ public static class AnnoncesBodacc
         if (string.IsNullOrEmpty(chemin) || !File.Exists(chemin)) return null;
         try { return Compiler(chemin); }
         catch (Exception e) when (e is XmlSchemaException or XmlException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // Vérifier l'avis brut avant de consommer un numéro. Le sérialiseur ignorerait les balises inconnues.
+    internal static Func<XElement, string?> ValidateurAvis(FamilleBodacc f, SchemaBodacc schema, DateTime date)
+    {
+        var schemas = ChargerSchema(schema.Validateur);
+        var enveloppe = XElement.Parse(Encoding.UTF8.GetString(Serialiser(Nouveau(f, schema.Version, "0", date))));
+        return avis =>
+        {
+            enveloppe.Element("listeAvis")!.ReplaceNodes(avis);
+            return Valider(Encoding.UTF8.GetBytes(enveloppe.ToString()), schemas, schema.Validateur);
+        };
     }
 
     private static XmlSchemaSet Compiler(string chemin)
@@ -824,10 +836,8 @@ public static class AnnoncesBodacc
 /// flux de TOUS les greffes actifs) a partir de <see cref="CleHeureFichier"/> (21:05) s'il a des flux extraits ; jusqu'a <see cref="CleFin"/>
 /// (06:00). Heures par defaut : celles des transmissions des bordereaux de la copie de dev (BRDRC_DATE_TRANSMISSION, 21:00 a 21:31).
 ///
-/// ACTIF : seulement les greffes de <see cref="CleGreffes"/> (« 3801,6901 » ou « * »). Vide (defaut) : rien ne part. ATTENTION avant
-/// d'activer un greffe : l'ancien pipeline de la V2 (EdiOld) clot le BORDEREAU sans passer l'annonce a BDCCR_ETAT_XML = 2 -- dans la copie
-/// de dev, 2 235 annonces deja envoyees (bordereaux « 3 » de 2006 a 2021) sont encore a 1 : la regle de la V2, reprise telle quelle, les
-/// renverrait toutes. Elles doivent etre passees a 2 avant (traitements.md, ligne BODACC).
+/// ACTIF : seulement les greffes de <see cref="CleGreffes"/> (« 3801,6901 » ou « * »). Vide par défaut.
+/// Les bordereaux déjà envoyés par EdiOld sont exclus même si leurs annonces sont restées à 1.
 /// </summary>
 public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision,
                                         IConfiguration configuration, ILogger<EnvoiAnnoncesBodacc> log, TimeProvider? horloge = null,
@@ -909,8 +919,10 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             var debutSoiree = TimeZoneInfo.ConvertTimeFromUtc(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(debutLocal, DateTimeKind.Unspecified), tz), temps.LocalTimeZone);
             await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
             await using var cn = await commune.OuvrirAsync(ct);
-            foreach (var f in AnnoncesBodacc.Familles)
-                if (await AnnoncesBodacc.AExtraireAsync(baseGreffe, cn, f, greffe.Code, debutSoiree, ct)) { charges.Add(ChargeExtraire); break; }
+            if (await BodaccBordereau.APreparerAsync(baseGreffe, localComplet, ct)) charges.Add(ChargeExtraire);
+            else
+                foreach (var f in AnnoncesBodacc.Familles)
+                    if (await AnnoncesBodacc.AExtraireAsync(baseGreffe, cn, f, greffe.Code, debutSoiree, ct)) { charges.Add(ChargeExtraire); break; }
         }
         if (Dans(local, heureFichier, fin))
         {
@@ -940,6 +952,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             if (element.Charge == ChargeExtraire)
             {
                 await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe, ct);
+                await BodaccBordereau.PreparerAsync(baseGreffe, greffe, Maintenant(), Schema, erreurs, ct);
                 foreach (var f in AnnoncesBodacc.Familles)
                 {
                     var bilan = await AnnoncesBodacc.ExtraireAsync(baseGreffe, cn, greffe, f, Schema(f), Maintenant, ct);
