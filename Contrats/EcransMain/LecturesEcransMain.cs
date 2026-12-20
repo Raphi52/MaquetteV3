@@ -72,11 +72,12 @@ public sealed record ModeArriveeLu(string Code, string Libelle);
 public sealed record ArriveesLues(ArriveeLue[] Lignes, int Total, int ANumeriser, ModeArriveeLu[] Modes);
 
 /// <summary>Une annonce BODACC (grilles BodaccToSendRigDataGridView / BodaccAlreadySentRigDataGridView de RIG v2).</summary>
-/// <param name="Envoi">La date d'envoi d'une annonce DEJA ENVOYEE (sur un bordereau) ; null pour une annonce a envoyer.</param>
+/// <param name="Envoi">Date d'envoi effective, si connue. Les anciens avis partiels peuvent ne pas en avoir.</param>
+/// <param name="Envoyee">Transmission appliquée à cet avis, ou transmission historique du greffe.</param>
 /// <param name="PrevueEnvoi">La date d'envoi prevue (BDCCR_DATE_ENVOI).</param>
 public sealed record AnnonceBodaccLue(string NumAnnonce, string NumPc, string TypeAnnonce, string CodeEvePro, DateTime? DateEvePro,
                                       DateTime? PrevueEnvoi, DateTime? Envoi, string NumParution, DateTime? Parution, string NumBord,
-                                      string NumFact, string Texte, string Dossier, DateTime? Transmission);
+                                      string NumFact, string Texte, string Dossier, DateTime? Transmission, bool Envoyee);
 
 /// <summary>Les annonces de la periode <paramref name="Du"/> - <paramref name="Au"/> (dates d'envoi), et leur total.</summary>
 public sealed record AnnoncesBodaccLues(AnnonceBodaccLue[] Lignes, int Total, DateTime Du, DateTime Au);

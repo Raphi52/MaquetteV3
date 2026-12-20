@@ -45,6 +45,7 @@ import {
   EtatNationale, regroupeLisible, sirenLisible, SuiteNationale, useRechercheNationale,
 } from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
+import { dateCourte } from '../criteres'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
 import { Exemple } from '../ecrans/formes/commun'
 import { jouerAction } from '../plan/ActionsDossier'
@@ -746,7 +747,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
           <span className="rig-palette__t1"><span className="rig-palette__num">{e.a.numAnnonce}</span><Surligne texte={e.a.texte} saisie={saisie} /></span>
           <span className="rig-palette__t2">{e.exemple && <><Exemple />{' '}</>}{e.a.typeAnnonce} · dossier {e.a.dossier}</span>
         </span>
-        <span className={'rig-palette__etat' + (e.a.envoi ? ' rig-palette__etat--ok' : '')}>{e.a.envoi ? 'Envoyee' : 'A envoyer'}</span>
+        <span className={'rig-palette__etat' + (e.a.envoyee ? ' rig-palette__etat--ok' : '')}>{e.a.envoyee ? 'Envoyee' : 'A envoyer'}</span>
       </>
       break
     case 'hors':
@@ -896,7 +897,10 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
     case 'annonce': {
       const a = e.a
       tete = { picto: 'annonce', num: a.numAnnonce, quoi: a.typeAnnonce, detail: <>{a.texte}<br />Dossier {a.dossier}{a.numPc ? ` · ${a.numPc}` : ''}</> }
-      corps = <div className="rig-palette__para">{a.envoi ? `Envoyee le ${a.envoi.split('-').reverse().join('/')}` : `Envoi prevu le ${a.prevueEnvoi.split('-').reverse().join('/')}`}</div>
+      const etat = a.envoyee
+        ? (a.envoi ? `Envoyee le ${dateCourte(a.envoi)}` : 'Envoyee')
+        : (a.prevueEnvoi ? `Envoi prevu le ${dateCourte(a.prevueEnvoi)}` : 'A envoyer')
+      corps = <div className="rig-palette__para">{etat}</div>
       break
     }
     case 'hors':

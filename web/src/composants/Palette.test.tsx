@@ -126,12 +126,14 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     const base = {
       numAnnonce: '7', numPc: '2001RJ0004', typeAnnonce: 'Création', codeEvePro: '1RJ', dateEvePro: '2001-03-02', prevueEnvoi: '2001-03-05',
       envoi: '2001-03-05', numParution: '', parution: null, numBord: 'B1', numFact: '', texte: 'Jugement d ouverture de redressement judiciaire',
-      dossier: '2001B00012', transmission: null,
+      dossier: '2001B00012', transmission: null, envoyee: false,
     }
     installerFauxPont({ 'EcranBodacc.Chercher': () => ({ mode: 'serveur', message: null, annonces: [base], total: 1 }) })
     const p = rendre(vue({ texte: 'redressement', travail: [], horsGreffe: [], pieces: [] }))
     await waitFor(() => expect(p.titres()).toEqual(['Annonces BODACC1']))
     expect(p.choisie()).toContain('Jugement d ouverture de redressement judiciaire')
+    expect(p.choisie()).toContain('A envoyer')
+    expect(p.container.textContent).toContain('Envoi prevu le 05/03/2001')
     expect(p.choisie()).not.toContain('A2026-1190')
     expect(p.container.querySelector('.rig-tcw__exemple')).toBeNull()
     // Le clic ouvre son DOSSIER, comme dans l'ecran BODACC (qui ne montre que la periode de RIG v2 : 2001 n'y est pas).
@@ -146,6 +148,12 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
     p.touche('ArrowRight')
     expect([...p.container.querySelectorAll('.rig-palette__liste .rig-palette__t1')].map((t) => t.textContent))
       .toEqual(['Ouvrir le dossier', 'Ouvrir l ecran BODACC', 'Copier le n° d annonce'])
+    cleanup()
+    // Avis déjà transmis d'un bordereau partiel ancien, sans date effective connue.
+    installerFauxPont({ 'EcranBodacc.Chercher': () => ({ mode: 'serveur', message: null, annonces: [{ ...base, envoyee: true, envoi: null }], total: 1 }) })
+    const partiel = rendre(vue({ texte: 'redressement', travail: [], horsGreffe: [], pieces: [] }))
+    await waitFor(() => expect(partiel.choisie()).toContain('Envoyee'))
+    expect(partiel.container.textContent).not.toContain('Envoi prevu')
     cleanup()
     // Base injoignable : aucune annonce, pas l'exemple.
     installerFauxPont({ 'EcranBodacc.Chercher': () => ({ mode: 'erreur', message: 'La base ne répond pas.', annonces: [], total: 0 }) })

@@ -57,6 +57,8 @@ interface Annonce {
   /** Les dates sont au format aaaa-mm-jj ; null = pas encore arrive. */
   dateEvePro: string
   prevueEnvoi: string
+  /** État appliqué dans le greffe, indépendant des dates disponibles sur les anciens avis. */
+  envoyee: boolean
   envoi: string | null
   numParution: string
   parution: string | null
@@ -68,11 +70,11 @@ interface Annonce {
 }
 
 const Lignes: Annonce[] = [
-  { numAnnonce: 'A2026-1188', numPc: 'PC2026-041', typeAnnonce: 'Immatriculation', codeEvePro: 'IMM', dateEvePro: '2026-09-02', prevueEnvoi: '2026-09-08', envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Immatriculation SARL LES TILLEULS', dossier: '2026B00811', transmission: null },
-  { numAnnonce: 'A2026-1189', numPc: '', typeAnnonce: 'Modification', codeEvePro: 'MOD', dateEvePro: '2026-09-03', prevueEnvoi: '2026-09-09', envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Changement de gerant', dossier: '2019B00233', transmission: null },
-  { numAnnonce: 'A2026-1190', numPc: 'PC2026-042', typeAnnonce: 'Procedure collective', codeEvePro: 'PCO', dateEvePro: '2026-09-01', prevueEnvoi: '2026-09-04', envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Ouverture de redressement', dossier: '2026B00790', transmission: null },
-  { numAnnonce: 'A2026-1150', numPc: '', typeAnnonce: 'Radiation', codeEvePro: 'RAD', dateEvePro: '2026-08-12', prevueEnvoi: '2026-08-18', envoi: '2026-08-18', numParution: '2026-171', parution: '2026-08-24', numBord: 'BD-2610', numFact: 'FA-45120', texte: 'Radiation EURL LE PETIT CAFE', dossier: '2004B01344', transmission: '2026-08-19' },
-  { numAnnonce: 'A2026-1151', numPc: '', typeAnnonce: 'Depot des comptes', codeEvePro: 'DCA', dateEvePro: '2026-08-14', prevueEnvoi: '2026-08-20', envoi: '2026-08-20', numParution: '2026-172', parution: '2026-08-26', numBord: 'BD-2610', numFact: 'FA-45121', texte: 'Depot des comptes 2025', dossier: '2011B00512', transmission: '2026-08-21' },
+  { numAnnonce: 'A2026-1188', numPc: 'PC2026-041', typeAnnonce: 'Immatriculation', codeEvePro: 'IMM', dateEvePro: '2026-09-02', prevueEnvoi: '2026-09-08', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Immatriculation SARL LES TILLEULS', dossier: '2026B00811', transmission: null },
+  { numAnnonce: 'A2026-1189', numPc: '', typeAnnonce: 'Modification', codeEvePro: 'MOD', dateEvePro: '2026-09-03', prevueEnvoi: '2026-09-09', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Changement de gerant', dossier: '2019B00233', transmission: null },
+  { numAnnonce: 'A2026-1190', numPc: 'PC2026-042', typeAnnonce: 'Procedure collective', codeEvePro: 'PCO', dateEvePro: '2026-09-01', prevueEnvoi: '2026-09-04', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Ouverture de redressement', dossier: '2026B00790', transmission: null },
+  { numAnnonce: 'A2026-1150', numPc: '', typeAnnonce: 'Radiation', codeEvePro: 'RAD', dateEvePro: '2026-08-12', prevueEnvoi: '2026-08-18', envoyee: true, envoi: '2026-08-18', numParution: '2026-171', parution: '2026-08-24', numBord: 'BD-2610', numFact: 'FA-45120', texte: 'Radiation EURL LE PETIT CAFE', dossier: '2004B01344', transmission: '2026-08-19' },
+  { numAnnonce: 'A2026-1151', numPc: '', typeAnnonce: 'Depot des comptes', codeEvePro: 'DCA', dateEvePro: '2026-08-14', prevueEnvoi: '2026-08-20', envoyee: true, envoi: '2026-08-20', numParution: '2026-172', parution: '2026-08-26', numBord: 'BD-2610', numFact: 'FA-45121', texte: 'Depot des comptes 2025', dossier: '2011B00512', transmission: '2026-08-21' },
 ]
 
 /** Ce que le pont rend (Pont/EcranBodacc.cs, VueBodacc). */
@@ -139,15 +141,15 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
   }
 
   /** Les annonces d'un onglet (a envoyer ou deja envoye) qui repondent aux criteres de gauche. */
-  function filtrees(onglet: boolean): Annonce[] {
-    let q = annonces.filter((l) => (l.envoi === null) === onglet)
+  function filtrees(enAttente: boolean): Annonce[] {
+    let q = annonces.filter((l) => l.envoyee !== enAttente)
     if (!estBlanc(critTexte)) {
       const t = critTexte.trim()
       q = q.filter((l) => contientSansCasse(l.numAnnonce, t) || contientSansCasse(l.dossier, t))
     }
     if (critType !== '') q = q.filter((l) => l.typeAnnonce === critType)
     if (critDu !== '') q = q.filter((l) => l.prevueEnvoi >= critDu)
-    if (critAu !== '') q = q.filter((l) => l.prevueEnvoi <= critAu)
+    if (critAu !== '') q = q.filter((l) => l.prevueEnvoi !== '' && l.prevueEnvoi <= critAu)
     if (!estBlanc(critNumBord)) q = q.filter((l) => l.numBord === critNumBord.trim())
     if (!estBlanc(critNumFact)) q = q.filter((l) => l.numFact === critNumFact.trim())
     return q
@@ -158,7 +160,8 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
   // La ligne depliee de « deja envoye » (une a la fois).
   const [ouverte, setOuverte] = useState<string | null>(null)
 
-  const enRetard = aujourdhui === null ? 0 : trouvees.filter((l) => aEnvoyer && l.prevueEnvoi < aujourdhui).length
+  const estEnRetard = (l: Annonce) => !l.envoyee && aujourdhui !== null && l.prevueEnvoi !== '' && l.prevueEnvoi < aujourdhui
+  const enRetard = trouvees.filter(estEnRetard).length
   const parues = trouvees.filter((l) => l.parution !== null).length
   // En base, la periode de recherche de RIG v2 (envois de l'annee, ou depuis le reglage BODACC_JUD_DATE).
   const periode = vue?.periode ? ` · envoi ${vue.periode}` : ''
@@ -265,7 +268,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
             </thead>
             <tbody>
               {aujourdhui !== null && trouvees.map((ligne) => {
-                const retard = aEnvoyer && ligne.prevueEnvoi < aujourdhui
+                const retard = estEnRetard(ligne)
                 const cochee = selection.estCochee(ligne.numAnnonce)
                 const type = <Pastille teinte={TeinteType[ligne.typeAnnonce] ?? 'gris'}>{ligne.typeAnnonce}</Pastille>
                 if (aEnvoyer) {
