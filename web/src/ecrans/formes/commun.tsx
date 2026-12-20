@@ -35,6 +35,7 @@ import {
   telechargerTexte, useSelectionListe, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
 import { ListeEditable } from './ListeEditable'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
@@ -1173,6 +1174,16 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
                     {courante(s, c.libelle, saisies, fiche) || `— (cochez une ligne de « ${choisiPar(s, c, fiche)!.libelle} »)`}
                   </span>
                 : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>))
+        continue
+      }
+      // Une commune que suit le code postal de sa section : la liste postale du composant commun (TRA-023, SaisieAdresse.tsx).
+      const cp = c.type === 'Texte' ? codePostalDuChamp(s.champs.map((x) => x.libelle), c.libelle) : null
+      if (cp) {
+        const pays = s.champs.some((x) => x.libelle === 'Pays') ? courante(s, 'Pays', saisies, fiche) : undefined
+        champs.push(<ChampCommune key={c.libelle} libelle={c.libelle} requis={!!c.obligatoire} lecture={bloque(s, c, saisies, fiche)} erreur={erreurs[cle]}
+                                  codePostal={courante(s, cp, saisies, fiche)} pays={pays} valeur={courante(s, c.libelle, saisies, fiche)}
+                                  changer={(v) => changerSuivi(s, c.libelle, v)}
+                                  choisir={(commune, codePostal) => { changerSuivi(s, c.libelle, commune); changerSuivi(s, cp, codePostal) }} />)
         continue
       }
       champs.push(<ChampSaisie key={c.libelle} champ={c} valeur={courante(s, c.libelle, saisies, fiche)} lecture={bloque(s, c, saisies, fiche)}

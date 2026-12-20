@@ -87,7 +87,9 @@ public static class MenuAccueil
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
                 new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM"),
                 // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
-                new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC")
+                new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC"),
+                // TRA-015 (lot 10 du plan-78e3a1ea) : RCS_RAPP, RCS_DISS et XENTREP de RIG v2, l'entreprise d'un dossier du registre.
+                new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP")
             ])
         ]),
         // DCA, DCADEMAT.
@@ -225,6 +227,9 @@ public static class MenuAccueil
                 new("Notifications",          "échanges entre greffes",             "PROC_VNOTIF"),
                 new("Demandes FNIG",          "alimenter le fichier des interdits", "PROC_FNIG"),
                 new("Retours LRAR",           "accusés de réception",               "PROC_RETOURLRAR"),
+                // Ecran NEUF de la V3 (lot 8 du plan-78e3a1ea, 20/12/2026) : PROC_JLR, PROC_BORDLRAR, PROC_RETOURLRAR et PROC_TraitementNpai
+                // reunis (Pont/EcranRecommandes.cs ; regles : Serveur/Socle/Recommandes).
+                new("Lettres recommandées",   "saisir, bordereau, retours, NPAI",   "PROC_RECOMMANDES"),
                 new("Coffre-fort",            "les pièces mises à l'abri",          "PROC_COFFRE_FORT"),
                 // Lot 8 du plan-72560f4a (19/12/2026) : retire le 03/12, refait (1 467 demandes TRANSDOC depuis 2025) -- les documents reçus
                 // du tribunal digital et du coffre-fort, leur numéro d'affaire saisi (Pont/EcransGeneres/ModifierEnvois.cs).
@@ -467,6 +472,9 @@ public static class MenuAccueil
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
+        // Retire le 03/12/2026, REMIS au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : la date du greffe que prennent les traitements
+        // (Pont/EcransGeneres/Configurer.cs ; regles : Serveur/Socle/Reglages/DatesTravail.cs).
+        new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),
         // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la roue dentee de la barre des onglets.
         new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
         // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche
@@ -541,7 +549,6 @@ public static class MenuAccueil
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
-        "PROC_GESTDATE", // Dates de travail
         "PROC_UTILISATEUR", // Comptes des agents
         "PROC_WIKI", // Aide du greffe
         "PROC_WEB_BROWSER", // Page web interne
