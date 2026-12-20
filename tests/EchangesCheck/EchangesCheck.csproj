@@ -15,6 +15,11 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="Demat.cs" />
+    <Compile Include="InpiFormalites.cs" />
+    <Compile Include="OracleV2/ReceptionFormalites.cs" />
+    <!-- Compiler les seuls blocs locaux du guichet unique avec le compilateur du SDK du banc. -->
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
     <Compile Include="Lrar.cs" />
     <Compile Include="LrarPreuves.cs" />
     <Compile Include="LrarEnvoi.cs" />

@@ -47,6 +47,8 @@ int Fin()
 // tests.ps1 lance sans arguments. Sur un poste sans copie autorisée, limiter explicitement
 // le passage aux sections entièrement synthétiques, sans changer les contrôles du banc complet.
 var synthetique = args.Length == 0 && Environment.GetEnvironmentVariable("RIGV3_ECHANGES_SYNTHETIQUES") == "1";
+if (args is ["--formalites"]) { await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger); return Fin(); }
+if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger);
 if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
 if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.

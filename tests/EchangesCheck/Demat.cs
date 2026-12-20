@@ -31,7 +31,7 @@ using RigV3.Serveur.Socle.Supervision;
 //   4. le controle des pieces : 16 controles reels (les reponses JSON gardees par RIG v2), etat, erreur et reference du flux compares ;
 //   5. refus et jumeaux : depot deja recu, doublon du numero national, mise a jour sur une demande validee / qualifiee, activation par greffe.
 // Aucun envoi : la V3 ne va pas chercher les depots chez l'INPI et ne lui acquitte rien.
-internal static class BancDemat
+internal static partial class BancDemat
 {
     private const string Greffe = "3801";
 
