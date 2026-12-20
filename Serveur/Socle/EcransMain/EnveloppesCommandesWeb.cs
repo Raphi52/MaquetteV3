@@ -196,9 +196,10 @@ public static partial class EcritureCommandesWeb
             if (r.IsDBNull(0) != nonInscrit.HasValue) return IssueGeste.Refuser(CibleDisparue);
             int famille = Convert.ToInt32(r[2], CultureInfo.InvariantCulture);
             if (documents is null && famille is 2 or 11 or 12) documents = Composer(valeurs, famille);
-            if (documents is null || documents.All(d => d.Maquette == MaquetteLettre) ||
+            if (documents is null || !Delivrable(documents) ||
                 documents.Any(d => d.Exemplaires is <= 0 or > short.MaxValue))
                 return IssueGeste.Refuser(RienADelivrer);
+            foreach (var m in mails.Keys.Except(documents.Select(d => d.Maquette)).ToArray()) mails.Remove(m);
             choix = new(documents, mails, valeurs.GetValueOrDefault(RoutesEnvoisCommandesWeb.ChampImprimante),
                 r[0] as int?, nonInscrit, (r[1] as string ?? "").Trim(), famille);
         }
@@ -263,7 +264,9 @@ public static partial class EcritureCommandesWeb
         foreach (var membre in pretes)
         {
             var choix = JsonSerializer.Deserialize<ChoixPli>(membre.Choix!);
-            if (choix is null || choix.Documents.All(d => d.Maquette == MaquetteLettre)) return IssueGeste.Refuser(RienADelivrer);
+            if (choix is null || !Delivrable(choix.Documents)) return IssueGeste.Refuser(RienADelivrer);
+            if (editions.Count != 0 && choix.Documents.Any(d => d.Maquette == MaquetteLettre && d.Correction is not null))
+                return IssueGeste.Refuser("Seule la première commande porte la lettre de l’enveloppe.");
             var (validation, refus) = await RelireValidationAsync(geste, greffe, membre, choix, operateur, ct);
             if (validation is null) return IssueGeste.Refuser($"Commande {membre.Id} non mise en file : {refus}.");
             editions.Add((validation, choix));

@@ -11,7 +11,10 @@ namespace RigV3Desktop.Pont;
 /// l'avis de la barre (combien à éditer, dont par mail, et où ça sort) et les suggestions des champs (imprimantes, adresses).
 /// </summary>
 public sealed record EditionsCw(LigneEdition[] Editions, bool Replie, EditionFigee[] Figees, string Vide, string? Avis,
-                                SuggestionsEditions Suggestions);
+                                SuggestionsEditions Suggestions, LignePieceCw?[] Pieces, ApercuCw? Apercu);
+
+public sealed record LignePieceCw(int Commande, string Maquette, bool Corrigee);
+public sealed record ApercuCw(int Commande, string Maquette, string Titre, ApercuPieceCommande Vue, bool Controle);
 
 /// <summary>
 /// LES DOCUMENTS DE LA VALIDATION (demande du 10/12/2026, conv-2445 : « faut pas que ça reprenne NéoRIG [...] on a un bloc édition dans la
@@ -45,6 +48,80 @@ public sealed partial class SessionCommandesWeb
     private sealed record EnvoiLigne(bool? ParMail, string? Modele, string? Adresse);
 
     private readonly Dictionary<string, EnvoiLigne> EnvoisLignes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ChoixPieceCommande> pieces = new(StringComparer.Ordinal);
+    private ApercuCw? apercu;
+    private string? contextePieces;
+
+    private bool Retiree(DocumentEdite d) => Maquette(d) is { } m && pieces.GetValueOrDefault(m)?.Retirer == true;
+    private bool Lettre(DocumentEdite d) => d.Document == EscalierCommande.DocumentLettre ||
+        decision?.Pieces.Any(p => p.Libelle == d.Document && p.Lettre) == true;
+
+    private bool PieceDisponible(CommandeRecue c) => EnBase && !c.EstTraitee && c.Origine != OrigineCommande.Guichet
+        && Entite(c.CibleRetenue) is not null && (!SurCertificat(c) || decision is { Refus: null });
+
+    private void ActualiserPieces(CommandeRecue c, IReadOnlyList<DocumentEdite> docs)
+    {
+        var contexte = JsonSerializer.Serialize(new { c.Id, c.CibleRetenue, c.AdresseEnVigueur, docs,
+            Decision = decision?.Version, Types = TypesCoches.Order(), QuantiteInscriptions });
+        if (contexte != contextePieces)
+        {
+            if (pieces.Count != 0) Message = ("Choix ou adresse modifiés. Les pièces ont été réinitialisées.", "avertissement");
+            pieces.Clear();
+            apercu = null;
+            contextePieces = contexte;
+        }
+    }
+
+    internal async Task<bool> AgirPieceAsync(ClientServeur serveur, string greffe, JsonElement g)
+    {
+        var nom = g.GetProperty("nom").GetString();
+        if (nom is not ("editionVoir" or "editionControler" or "editionConserver" or "editionAnnuler"
+            or "editionFermer" or "editionSupprimer" or "editionRetablir")) return false;
+        if (Selection is not { } c || !PieceDisponible(c) || !g.TryGetProperty("valeur", out var v)
+            || !v.TryGetProperty("commande", out var numero) || numero.GetInt32() != c.Id ||
+            v.GetProperty("maquette").GetString() is not { } code || Entite(c.CibleRetenue) is not { } cible ||
+            IdEnBase(cible) is not { } id) return true;
+        var docs = DocumentsEnCours(c);
+        ActualiserPieces(c,docs);
+        var correspondances = docs.Where(d => Maquette(d) == code).ToArray();
+        if (correspondances is not [var d]) return true;
+        if (nom == "editionSupprimer")
+        {
+            if (!Lettre(d) && !CertificatDeFaillite && !CertificatDOpposition)
+                pieces[code] = new(c.Id,code,true);
+            apercu = null;
+            return true;
+        }
+        if (nom is "editionRetablir" or "editionAnnuler")
+        {
+            pieces.Remove(code);
+            apercu = null;
+            return true;
+        }
+        if (Retiree(d) || nom != "editionVoir" && apercu?.Maquette != code) return true;
+        if (nom == "editionFermer") { apercu = null; return true; }
+        if (nom == "editionConserver")
+        {
+            if (apercu is { Controle:true, Vue: { Version: { } version, Textes: { } textes } })
+                pieces[code] = new(c.Id,code,false,version,textes);
+            apercu = null;
+            return true;
+        }
+        var choix = pieces.GetValueOrDefault(code) ?? new(c.Id,code);
+        bool controle = nom == "editionControler";
+        if (controle)
+        {
+            if (apercu?.Vue.Version is not { } version || v.GetProperty("version").GetString() != version) return true;
+            choix = new(c.Id,code,false,version,v.GetProperty("textes").Deserialize<string[]>());
+        }
+        var valeurs = ValeursValidation(c,cible,id,false);
+        valeurs.Remove(RoutesEnvoisCommandesWeb.ChampPieces);
+        var lu = await LectureEcransMain.LireAsync(serveur,greffe,"l’aperçu de la pièce", (s,gr) =>
+            s.EnvoyerAsync<DemandeApercuCommande,ApercuPieceCommande>(RoutesEcransMain.Pour(RoutesEnvoisCommandesWeb.Apercu,gr),new(choix,valeurs)));
+        var vue = lu.Valeur ?? new(lu.Message ?? "Aperçu indisponible.");
+        apercu = new(c.Id,code,d.Document,vue,controle && vue.Refus is null);
+        return true;
+    }
 
     /// <summary>La démonstration : un modèle et une imprimante d'exemple (aucun greffe n'est branché).</summary>
     private static readonly EnvoisCommandesWebLus EnvoisDemo = new([new("RCS", "Envoi des documents RCS", "Vos documents du greffe")],
@@ -60,6 +137,9 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Une commande s'ouvre : ses lignes reprennent les défauts, l'imprimante celle du greffe.</summary>
     private void RemettreEnvois()
     {
+        pieces.Clear();
+        apercu = null;
+        contextePieces = null;
         EnvoisLignes.Clear();
         ImprimanteChoisie = null;
     }
@@ -123,7 +203,7 @@ public sealed partial class SessionCommandesWeb
         var docs = DocumentsEnCours(c);
         var ligne = g.GetProperty("ligne").GetInt32();
         var canal = g.GetProperty("canal").GetString();
-        if (ligne < 0 || ligne >= docs.Count) return;
+        if (ligne < 0 || ligne >= docs.Count || Retiree(docs[ligne])) return;
         // Une case figée ne bouge pas (l'écran la montre déjà inerte).
         if (FigeesEditions(docs).Any(f => f.Ligne == ligne && f.Canal == canal)) return;
         var d = docs[ligne];
@@ -143,6 +223,8 @@ public sealed partial class SessionCommandesWeb
             case "imp":
                 break;
             case "mel":
+                if (Maquette(d) is { } m) pieces.Remove(m);
+                apercu = null;
                 var allume = coche ?? (valeur is { } texte ? texte.Trim().Length > 0 : null);
                 if (allume == true && ModeleDeLaLigne(d, docs) is null)
                 {
@@ -199,7 +281,8 @@ public sealed partial class SessionCommandesWeb
     {
         var docs = DocumentsEnCours(c);
         if (ImprimanteChoisie is { } imprimante) valeurs[RoutesEnvoisCommandesWeb.ChampImprimante] = imprimante;
-        var envois = docs.Where(d => ParMailEnVigueur(d, docs))
+        if (pieces.Count != 0) valeurs[RoutesEnvoisCommandesWeb.ChampPieces] = JsonSerializer.Serialize(pieces.Values);
+        var envois = docs.Where(d => !Retiree(d) && ParMailEnVigueur(d, docs))
             .Select(d => new EnvoiDocument(Maquette(d)!, d.Document, ModeleDeLaLigne(d, docs)!, ChoixDe(d).Adresse ?? "")).ToArray();
         if (envois.Length == 0) return;
         valeurs[RoutesEnvoisCommandesWeb.ChampAdresseMail] = AdresseMail.Trim();
@@ -231,12 +314,14 @@ public sealed partial class SessionCommandesWeb
                 modele is null ? "" : $"courriel au modèle « {Libelle(modele)} »{(modele.Sujet is { Length: > 0 } sujet && !sujet.Contains("$$", StringComparison.Ordinal) ? $", objet « {sujet.Trim()} »" : "")}");
             return new LigneEdition(destinataire, d.Document, false, false, false, ParMailEnVigueur(d, docs), d.Exemplaires ?? 0,
                 d.Exemplaires is not null, d.Exemplaires is null ? "" : sortie, d.Exemplaires is null ? "" : file, false, false, "", false, 0, false,
-                detail, NonSupprimable: "Ce document vient du choix de la commande : il se retire à l'étape précédente.");
+                detail, Retiree: Retiree(d), NonSupprimable: !PieceDisponible(c) || Maquette(d) is null
+                    ? "Ce document vient du choix de la commande : il se retire à l'étape précédente."
+                    : Lettre(d) || CertificatDeFaillite || CertificatDOpposition ? "Pièce obligatoire de cet envoi." : null);
         }).ToArray();
 
         // L'avis de la barre : combien à éditer et par mail, puis où ça sort (Edition_Barre*, Edition_Sortie*).
-        var parMail = editions.Count(e => e.EnvoiParMail);
-        var avis = TraitementCommandes.BarreEdition(docs);
+        var parMail = editions.Count(e => !e.Retiree && e.EnvoiParMail);
+        var avis = TraitementCommandes.BarreEdition(docs.Where(d => !Retiree(d)).ToList());
         if (parMail > 0) avis = $"{avis}, dont {parMail} par mail";
         if (sortie.Length > 0) avis = $"{avis} — {(file.Length > 0 ? $"file d'impression : {file}" : $"imprimante : {sortie}")}";
         if (PanneEnvois is not null && Envois.Modeles.Length > 0) avis = $"{avis} — réglages d'envoi non lus : {PanneEnvois}";
@@ -246,7 +331,9 @@ public sealed partial class SessionCommandesWeb
         var adresses = new[] { AdresseMail.Trim() }.Concat(EnvoisLignes.Values.Select(l => l.Adresse ?? ""))
             .Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         return new EditionsCw(editions, EditionsReplie, FigeesEditions(docs), "Aucun document à éditer pour cette commande.", avis,
-            new SuggestionsEditions([.. imprimantes], [], adresses, [], new CatalogueEditions([], []), Modeles: []));
+            new SuggestionsEditions([.. imprimantes], [], adresses, [], new CatalogueEditions([], []), Modeles: []),
+            docs.Select(d => PieceDisponible(c) && Maquette(d) is { } code
+                ? new LignePieceCw(c.Id,code,pieces.GetValueOrDefault(code)?.Textes is not null) : null).ToArray(), apercu);
     }
 
     /// <summary>Ce qui nomme un modèle de mail : son libellé, sinon son objet, sinon son type.</summary>

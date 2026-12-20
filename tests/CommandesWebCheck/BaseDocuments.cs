@@ -310,6 +310,18 @@ internal static class BancDocuments
             FROM v2.COMMANDE_ETAT_ENDETTEMENT AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.CMDEND_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id}
             """);
 
+        // Une lettre ne suffit jamais (NéoRIG 75b5223b3, DocumentsValidation.RienADelivrer).
+        var tentative = Validation(3180401, null, null);
+        var sansEtat = tentative with { Valeurs = new Dictionary<string, string>(tentative.Valeurs)
+        {
+            [RoutesEnvoisCommandesWeb.ChampPieces] = JsonSerializer.Serialize(new[] {
+                new ChoixPieceCommande(3180401, EcritureCommandesWeb.MaquetteEtatEndettement, true) })
+        }};
+        var avantRetrait = await Ecrit();
+        var retrait = await Poster(RoutesTraitementCommandesWeb.Valider, sansEtat);
+        Exiger(retrait.Statut == HttpStatusCode.UnprocessableEntity && await Etat_(3180401) == "A" && await Ecrit() == avantRetrait,
+            "retrait de la seule pièce délivrable refusé sans validation ni sortie");
+
         // --- A. LES REGLAGES D'ENVOI LUS : modeles du lot 1 utilisables en saisie, tries ; le modele de la maquette, la premiere ligne
         // REQUI l'emporte ; les imprimantes actives sans « proximité » ; la sortie : l'imprimante du greffe et la file Amitel.
         var lus = await http.GetFromJsonAsync<EnvoisCommandesWebLus>(RoutesEcransMain.Pour(RoutesEnvoisCommandesWeb.Reglages, Greffe), json);
@@ -527,7 +539,111 @@ internal static class BancDocuments
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 
+        await Commande(3180411, "IG-60930-DOC11", "418000001");
+        await Commande(3180412, "IG-60930-DOC12", "418000001");
+        await Sql(SchemaPiece, ("@html",Encoding.UTF8.GetBytes(ModeleBanc)));
+        var initial = Validation(3180411,"IMP_A",Defaut,Etat("RCS"),Lettre("RCS_LETTRE"));
+        GesteEcran Avec(GesteEcran initiale, params ChoixPieceCommande[] pieces) => initiale with {
+            Valeurs = new Dictionary<string,string>(initiale.Valeurs) {
+                [RoutesEnvoisCommandesWeb.ChampPieces] = JsonSerializer.Serialize(pieces) } };
+        async Task<ApercuPieceCommande> Voir(ChoixPieceCommande piece)
+        {
+            var demande = new DemandeApercuCommande(piece,new(initial.Valeurs));
+            var reponse = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesEnvoisCommandesWeb.Apercu, Greffe),demande,json);
+            return (await reponse.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ApercuPieceCommande>(json))!;
+        }
+        var avant = await Ecrit();
+        var piece = new ChoixPieceCommande(3180411,EcritureCommandesWeb.MaquetteEtatEndettement);
+        var vuePiece = await Voir(piece);
+        Exiger(vuePiece is { Refus:null, Textes:["Texte du banc"] } && vuePiece.Html!.Contains("60 AV DE LA VALLEE")
+            && await Ecrit()==avant, $"aperçu fusionné sans envoi ni impression ({vuePiece.Refus})");
+        var modifiee = piece with { Version=vuePiece.Version, Textes=["Corrigé & <script>test</script>"] };
+        var controle = await Voir(modifiee);
+        Exiger(controle.Html?.Contains(WebUtility.HtmlEncode("Corrigé & <script>test</script>"))==true &&
+            !controle.Html.Contains("<script>") && await Ecrit()==avant, "contrôle du contenu corrigé traité comme texte");
+        async Task<bool> Refuse(GesteEcran demande) =>
+            (await Poster(RoutesTraitementCommandesWeb.Valider,demande)).Statut == HttpStatusCode.UnprocessableEntity;
+        Exiger(await Refuse(Avec(initial,modifiee,modifiee)) &&
+            await Refuse(Avec(initial,modifiee with { Commande=3180412 })) &&
+            await Refuse(Avec(initial,modifiee with { Maquette="KBISEDIT_1_PDF" })) &&
+            await Refuse(Avec(initial,modifiee with { Version="invalide" })) &&
+            await Refuse(Avec(initial,modifiee with { Textes=[] })) &&
+            await Refuse(Avec(initial,new ChoixPieceCommande(3180411,EcritureCommandesWeb.MaquetteLettre,true))) &&
+            await Ecrit()==avant,"doublon, autre commande, Kbis, version périmée, correction vide et retrait de lettre refusés");
+        var changee = Validation(3180411,"IMP_A","autre@exemple.fr",Etat("RCS"));
+        Exiger(await Refuse(Avec(changee,modifiee)) && await Ecrit()==avant,"autre destinataire, retouche refusée");
+        var corrigee = Avec(initial,modifiee);
+        var sortie = await Poster(RoutesTraitementCommandesWeb.Valider,corrigee);
+        Exiger(sortie.R is { Fait:true, Avertissement:false } && (await Editions(3180411)).Count==2 &&
+            (await Mails(3180411)).Count==2 && await Refuse(corrigee), $"sortie corrigée, les deux courriels, relance refusée ({sortie.R?.Message})");
+        await using (var cn = new SqlConnection(greffe.Connexion))
+        {
+            await cn.OpenAsync();
+            await using var cmd = new SqlCommand("""
+                SELECT g.GDRG_FICHIER FROM v2.COMMANDE_WEB w
+                JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=w.CMDWB_ID_DMND
+                JOIN v2.DEMANDE_EDITION_EMAIL m ON m.DMEEE_ID_DMNED=e.DMNED_ID_DMNED
+                JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=e.DMNED_NUM_DOCUMENT_EDITION
+                WHERE w.CMDWB_ID_CMDWB=3180411 AND e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM'
+                  AND e.DMNED_PHASE_TRAITEMENT='P' AND e.DMNED_NOMBRE_EXEMPLAIRE=2 AND e.DMNED_IMPRESSION=1
+                """,cn);
+            string? corps = null;
+            if (await cmd.ExecuteScalarAsync() is byte[] fichier)
+            {
+                using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(fichier));
+                using var lecteur = new StreamReader(archive.GetEntry("maquette.doc")!.Open());
+                string base64 = (await lecteur.ReadToEndAsync()).Split("\r\n\r\n")[2];
+                corps = RigV3.Serveur.Socle.Editions.MoteurModelesHtml.Ansi.GetString(Convert.FromBase64String(base64));
+            }
+            Exiger(corps is not null && corps==controle.Html && await Valeur("SELECT COUNT(*) FROM v2.GED_RIG")=="2",
+                "relecture GED par la pièce jointe, identique au contrôle, deux exemplaires et une seule archive produite");
+        }
+        Exiger((await Voir(piece)).Refus is not null,"historique traité, aperçu modifiable interdit");
+
+        var sessionPiece = (await EcranCommandesWeb.OuvrirAsync(client, Greffe)).Session;
+        try
+        {
+            await EcranCommandesWeb.AgirAsync(client, Greffe, sessionPiece, "Choisir", V(3180412));
+            await EcranCommandesWeb.AgirAsync(client, Greffe, sessionPiece, "Retenir", V("D3180001"));
+            async Task<EditionsCw?> GestePiece(string nom, string? version = null, string[]? textes = null)
+                => (await EcranCommandesWeb.AgirAsync(client, Greffe, sessionPiece, "Edition",
+                    V(new { nom, valeur = new { commande=3180412, maquette=piece.Maquette, version, textes } }))).Panneau?.Pied?.Edition;
+            var ouvert = (await GestePiece("editionVoir"))?.Apercu?.Vue;
+            var controlePont = await GestePiece("editionControler", ouvert?.Version, ["Retouche éphémère"]);
+            var conserve = await GestePiece("editionConserver");
+            var relu = (await GestePiece("editionVoir"))?.Apercu?.Vue;
+            await GestePiece("editionFermer");
+            await GestePiece("editionAnnuler");
+            var annule = (await GestePiece("editionVoir"))?.Apercu?.Vue;
+            await GestePiece("editionFermer");
+            Exiger(ouvert is { Textes:["Texte du banc"] } && controlePont?.Apercu?.Controle == true &&
+                conserve?.Pieces.Any(p => p?.Corrigee == true) == true && relu?.Textes is ["Retouche éphémère"] &&
+                annule?.Textes is ["Texte du banc"], $"pont : voir, éditer, contrôler, conserver, annuler ({ouvert?.Refus})");
+            var retire = await GestePiece("editionSupprimer");
+            var retabli = await GestePiece("editionRetablir");
+            Exiger(retire?.Editions[0].Retiree == true && retabli?.Editions[0].Retiree == false &&
+                await Etat_(3180412)=="A" && (await Editions(3180412)).Count==0, "pont : retrait réversible sans sortie");
+        }
+        finally { EcranCommandesWeb.Fermer(sessionPiece); }
+
         // 7 bis. Les non-inscrits et les commandes d'un autre greffe, sur cette base (BaseNonInscrits.cs).
         await BancNonInscrits.JouerAsync(exiger, (requete, p) => Sql(requete, p), Valeur, client, Greffe);
     }
+
+    // MaquettesV3.cs:25-43, MoteurAspose.cs:54-70 (NéoRIG 75b5223b3). Modèle synthétique du greffe de test.
+    internal const string ModeleBanc = """
+        <html><body style="font:16px Georgia; margin:8%">
+        <header style="border-bottom:1px solid; padding-bottom:1em">GREFFE DE TEST · DOCUMENT FICTIF</header>
+        <p style="margin:3em 0 4em 48%">{{AdresseDestinataire}}</p>
+        <h2>État d’endettement</h2><p>Texte du banc</p></body></html>
+        """;
+    internal const string SchemaPiece = """
+        ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(64) NULL;
+        CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY,GDRG_NUM_DOCUMENT varchar(64),
+            GDRG_FICHIER varbinary(max),GDRG_NOM_FICHIER varchar(128),GDRG_EXTENSION varchar(12),
+            GDRG_REFERENCE varchar(128),GDRG_LOGIN_NT_ARCHIVAGE varchar(35),GDRG_DATE_ARCHIVAGE datetime);
+        CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(64),MQTT_NUM_DOCUMENT varchar(64));
+        INSERT INTO v2.MAQUETTE VALUES ('LOT2_ETAT_END_RSM_HTML_V3','MODELE');
+        INSERT INTO v2.GED_RIG(GDRG_NUM_DOCUMENT,GDRG_NOM_FICHIER,GDRG_FICHIER) VALUES ('MODELE','modele.html',@html);
+        """;
 }

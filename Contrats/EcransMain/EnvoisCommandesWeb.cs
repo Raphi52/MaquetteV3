@@ -9,6 +9,9 @@ namespace RigV3.Contrats.EcransMain;
 /// <summary>Les adresses de la lecture des réglages d'envoi et du geste « Garder par défaut », et les champs que Valider en reçoit.</summary>
 public static class RoutesEnvoisCommandesWeb
 {
+    public const string Apercu = "/ecrans-main/{greffe}/commandes-web/apercu";
+    public const string ChampPieces = "PiecesCommande";
+
     /// <summary>GET <see cref="EnvoisCommandesWebLus"/> : les modèles de mail proposés, les imprimantes, la sortie du greffe.</summary>
     public const string Reglages = "/ecrans-main/{greffe}/commandes-web/envois";
 
@@ -33,6 +36,12 @@ public static class RoutesEnvoisCommandesWeb
 /// mail (EMAILMOD_TYPE) et son adresse propre -- vide, il prend celle de la commande (DocumentsValidation.AvecAdresse de NéoRIG).
 /// </summary>
 public sealed record EnvoiDocument(string Maquette, string Document, string Modele, string Adresse = "");
+
+// Seuls les textes changent. La structure, les champs de fusion et le fichier restent au serveur.
+public sealed record ChoixPieceCommande(int Commande, string Maquette, bool Retirer = false,
+    string? Version = null, string[]? Textes = null);
+public sealed record DemandeApercuCommande(ChoixPieceCommande Piece, Dictionary<string, string> Valeurs);
+public sealed record ApercuPieceCommande(string? Refus, string? Version = null, string? Html = null, string[]? Textes = null);
 
 /// <summary>Un modèle de mail du greffe proposé pour un document (ModeleMail de NéoRIG) : son type, son libellé d'écran, son objet.</summary>
 public sealed record ModeleMailLu(string Type, string Libelle, string Sujet);

@@ -43,6 +43,8 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         static IResult Consulter(object? valeur) => valeur is null
             ? Results.Json(new { motif = AdressesCommandesWeb.AccesRefuse }, statusCode: StatusCodes.Status403Forbidden)
             : Results.Ok(valeur);
+        Lecture<DemandeApercuCommande>(RoutesEnvoisCommandesWeb.Apercu, async (cn,a,g,demande,ct) =>
+            Consulter(await EcritureCommandesWeb.ApercuAsync(cn,a,g,demande,ct)));
         Lecture<int>(RoutesCommandesWeb.Adresse, async (cn,a,g,id,ct) => Consulter(await AdressesCommandesWeb.LireAsync(cn,a,g,id,ct)));
         Lecture<int>(RoutesCommandesWeb.Enveloppe, async (cn,a,g,id,ct) => Consulter(await EcritureCommandesWeb.LireEnveloppeAsync(cn,a,g,id,ct)));
         Lecture<RechercheLocalitesCommande>(RoutesCommandesWeb.Localites, async (cn,a,g,r,ct) => Consulter(await AdressesCommandesWeb.LocalitesAsync(cn,a,g,r,ct)));

@@ -72,6 +72,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
 import { EditionsDossier } from '../plan/Editions'
+import { ApercuCommande, type PieceApercue } from '../plan/Apercu'
 import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
 import { FaceAFace, FaceType, type FaceCw, type PropositionCw } from './commandesWeb/FaceAFace'
 import { Automate, Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
@@ -202,6 +203,8 @@ export interface BandeCw { rejet: boolean; motifSaisi: string; confirmerRefuse: 
 /** Les editions prevues de la commande ouverte, montrees par le panneau Editions de la vue du dossier (plan/Editions.tsx, demande du
  *  10/12/2026, conv-2445) : une ligne par document, ses canaux Impression et Courriel (Pont/EcranCommandesWebEditions.cs). */
 export interface EditionsCw {
+  pieces?: ({ commande: number; maquette: string; corrigee: boolean } | null)[]
+  apercu?: PieceApercue | null
   editions: LigneEdition[]
   replie: boolean
   figees: EditionFigee[]
@@ -700,6 +703,18 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
   if (!sortant && consultation.vue) return consultation.vue
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
   const pied = p.pied
+  const apercu = !p.traitee && !sortant ? pied?.edition?.apercu : null
+  const agirPiece = (nom: string, valeur?: unknown) => {
+    if (nom === 'editionSupprimer' || nom === 'editionRetablir') {
+      const piece = pied?.edition?.pieces?.[(valeur as { ligne: number }).ligne]
+      if (!piece) return
+      valeur = { commande: piece.commande, maquette: piece.maquette }
+    }
+    geste('Edition', { nom, valeur })
+  }
+  if (apercu && apercu.commande === p.id)
+    return <ApercuCommande key={JSON.stringify([session, p.id, apercu.maquette, apercu.controle, apercu.vue.textes])}
+                           piece={apercu} plan={agirPiece} />
   // Le rapprochement sait POURQUOI (« le SIREN … n'est dans aucun dossier du greffe ») : il le dit en tete, a la place de la consigne que le
   // pied repete deja.
   const suite = p.rapprochement?.pourquoi ?? p.consigne
@@ -854,7 +869,17 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
                   {pied.edition ? (
                     <EditionsDossier editions={pied.edition.editions} replie={pied.edition.replie} figees={pied.edition.figees}
                                      vide={pied.edition.vide} avis={pied.edition.avis} suggestions={pied.edition.suggestions}
-                                     plan={(nom, valeur) => geste('Edition', { nom, valeur })} integre />
+                                     plan={agirPiece} integre actionsPiece={ligne => {
+                                       const piece = pied.edition?.pieces?.[ligne]
+                                       if (!piece || piece.commande !== p.id || p.traitee) return null
+                                       const cle = { commande: piece.commande, maquette: piece.maquette }
+                                       return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                         <button type="button" className="rig-tcw__doc"
+                                           onClick={() => agirPiece('editionVoir', cle)}>{piece.corrigee ? 'Voir la correction' : 'Voir'}</button>
+                                         {piece.corrigee && <button type="button" className="rig-tcw__doc"
+                                           onClick={() => agirPiece('editionAnnuler', cle)}>Annuler la correction</button>}
+                                       </div>
+                                     }} />
                   ) : (
                     <details className="rig-tcw__edition">
                       <summary title="Édition & impression">{pied.barre}</summary>

@@ -1387,6 +1387,7 @@ describe('EcranCommandesWeb', () => {
     const p = panneau()
     p.pied = { ...p.pied!, edition: {
       editions: [ligne('Certificat de non-faillite', true), ligne("Lettre d'accompagnement", false)], replie: false,
+      pieces: [{ commande: p.id, maquette: 'ACNF_1_IMP', corrigee: false }, null],
       figees: [0, 1].flatMap((l) => [{ ligne: l, canal: 'cof', cibleSeule: false, motif: "Une commande web n'envoie pas au coffre-fort." },
                                      { ligne: l, canal: 'trib', cibleSeule: false, motif: "Une commande web n'envoie pas au tribunal digital." }]),
       vide: 'Aucun document à éditer pour cette commande.', avis: 'Édition : 2 document(s), dont 1 par mail — imprimante : IMP_A',
@@ -1423,12 +1424,36 @@ describe('EcranCommandesWeb', () => {
     const courriel = within(editions).getAllByRole('switch', { name: 'Courriel pour CABINET MARTIN' })
     expect(courriel.map((c) => c.getAttribute('aria-checked'))).toEqual(['true'])
     fireEvent.click(courriel[0]!)
+    fireEvent.click(within(editions).getByRole('button', { name: 'Voir' }))
     fireEvent.click(within(editions).getByTitle('Replier les éditions'))
-    await waitFor(() => expect(gestes).toHaveLength(2))
+    await waitFor(() => expect(gestes).toHaveLength(3))
     expect(gestes).toEqual([
       ['Edition', { nom: 'editionModifier', valeur: { ligne: 0, canal: 'mel', coche: false } }],
+      ['Edition', { nom: 'editionVoir', valeur: { commande: p.id, maquette: 'ACNF_1_IMP' } }],
       ['Edition', { nom: 'editionsReplier' }],
     ])
+  })
+
+  it('isole le rendu et contrôle la correction sur la pièce ouverte sans lancer Valider', async () => {
+    const p = panneau()
+    const cle = { commande: p.id, maquette: 'ACNF_1_IMP' }
+    p.pied = { ...p.pied!, edition: {
+      editions: [], replie: false, figees: [], vide: '', avis: null,
+      suggestions: { imp: [], cof: [], mel: [], trib: [], catalogue: { imp: [], cof: [] } },
+      apercu: { ...cle, titre: 'Certificat', controle: false,
+        vue: { refus: null, version: 'v1', html: '<p>12 RUE DES LILAS</p>', textes: ['Initial'] } },
+    } }
+    const { gestes } = session({ ...vueDeBase(), panneau: p })
+    render(<EcranCommandesWeb />)
+    const cadre = await screen.findByTitle('Certificat')
+    expect(cadre.getAttribute('sandbox')).toBe('')
+    expect(cadre.getAttribute('srcdoc')).toContain('12 RUE DES LILAS')
+    fireEvent.click(screen.getByRole('button', { name: 'Éditer' }))
+    fireEvent.change(screen.getByLabelText('Texte 1'), { target: { value: '<svg>Texte' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Contrôler le résultat' }))
+    await waitFor(() => expect(gestes).toEqual([
+      ['Edition', { nom: 'editionControler', valeur: { ...cle, version: 'v1', textes: ['<svg>Texte'] } }],
+    ]))
   })
 
   it('escalier : la marche du choix a faire montre sa zone ouverte, sans « Replier »', async () => {

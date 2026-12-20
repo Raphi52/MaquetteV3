@@ -603,7 +603,8 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Pourquoi Valider reste ferme ; nul quand la commande se valide.</summary>
     private string? BlocageValider(CommandeRecue c, IReadOnlyList<DocumentEdite> docs) =>
         (EnBase && c.Etat == EtatCommande.SaisieManuelle ? null : TraitementCommandes.Refus(c, ActionCommande.Valider, null))
-        ?? Marches(c, ChoixEnCours, docs).Select(m => m.Manque).FirstOrDefault(m => m is not null);
+        ?? Marches(c, ChoixEnCours, docs).Select(m => m.Manque).FirstOrDefault(m => m is not null)
+        ?? (pieces.Count > 0 && !docs.Any(d => !Retiree(d) && !Lettre(d)) ? "Rétablissez au moins une pièce à délivrer." : null);
 
     /// <summary>Une marche de l'escalier ; faite quand rien ne manque.</summary>
     private sealed record Marche(string Nom, string? Manque, string Resume)
@@ -1220,6 +1221,7 @@ public sealed partial class SessionCommandesWeb
         if (enCours)
         {
             var docs = DocumentsEnCours(c);
+            ActualiserPieces(c, docs);
             var blocage = BlocageValider(c, docs);
             var marches = Marches(c, ChoixEnCours, docs);
             etapes = marches.Select(m => new EtapeCw(m.Nom, m.Faite, m.Faite ? m.Resume : "", m.Manque)).ToArray();

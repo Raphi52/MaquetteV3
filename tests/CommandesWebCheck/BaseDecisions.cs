@@ -639,6 +639,17 @@ internal static partial class BancAutomate
             && await Pieces(3190521)=="V|EFORMA1_3_IMP:1,ACNF_1_IMP:1,CETBNQ_1_IMP:2",
             "accord mixte après radiation : une lettre, une non-faillite et deux non-RCS, sans doublon");
 
+        await Ajouter(3190542,"CNF",siren:"419000001");
+        var retirer = new Dictionary<string,string>(mixte) {
+            [ChampsDecisionCommandeWeb.Version] = (await Lire(3190542,mixte)).Version,
+            [RoutesEnvoisCommandesWeb.ChampPieces] = System.Text.Json.JsonSerializer.Serialize(new[] {
+                new ChoixPieceCommande(3190542,"ACNF_1_IMP",true) }) };
+        exiger(await Valider(3190542,retirer) && await Pieces(3190542)=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2"
+            && await valeur("""
+                SELECT COUNT(*) FROM v2.LIGNE_EDITION l JOIN v2.COMMANDE_WEB c ON c.CMDWB_ID_DMND=l.LGEDT_ID_DMND
+                WHERE c.CMDWB_ID_CMDWB=3190542 AND l.LGEDT_CODE_MODELE_DOC='ACNF_1_IMP'
+                """)=="0", "retrait individuel de la non-faillite, aucune ligne ni pièce jointe, deux non-RCS conservés");
+
         await Ajouter(3190522,"CNF",siren:"419000001");
         await Sql("INSERT INTO v2.CODE_MODELE_DOC VALUES ('CNIRC_2_IMP','Non-inscription RSAC')");
         var rsac = new Dictionary<string,string>(negatif) { ["Certificats"]="NonFaillite=0;NonRsac=1" };

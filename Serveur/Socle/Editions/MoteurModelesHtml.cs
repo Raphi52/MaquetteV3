@@ -503,7 +503,7 @@ public static class MoteurModelesHtml
 
     /// <summary>Le corps, l'en-tete et les fichiers en une archive web : le corps a « Racine/&lt;modele&gt;.htm », les autres sous
     /// « Racine/&lt;dossier&gt;/ » -- les liens relatifs du modele (« maquette_fichiers/header.html ») s'y resolvent comme sur le disque de RIG v2.</summary>
-    private static byte[] Mhtml(Modele m, string corps, string? entete, List<Fichier> fichiers)
+    internal static byte[] Mhtml(Modele m, string corps, string? entete, List<Fichier> fichiers)
     {
         var sb = new StringBuilder();
         sb.Append("MIME-Version: 1.0\r\n");

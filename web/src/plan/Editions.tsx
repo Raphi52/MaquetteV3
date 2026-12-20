@@ -71,7 +71,7 @@
 // ou les enveloppes : rien de tout cela.
 
 import { Fragment, useId, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { ChampSuggere } from '../composants/ChampSuggere'
 import {
   actionsExportCopie, BarreSelection, normaliser, useSelectionListe, type ActionLigne, type EtatSelection,
@@ -117,6 +117,7 @@ export interface ProprietesEditions {
   /** Monte dans un autre ecran (la marche « Edition » d'une commande web) : ni poignee ni hauteur fixee, et pas d'« Envoyer »,
    *  l'ecran a le sien (Valider). */
   integre?: boolean
+  actionsPiece?: (ligne: number) => ReactNode
 }
 
 const SANS_AFFAIRE = { numero: '', objet: '' }
@@ -199,7 +200,7 @@ function nombreEditions(n: number): string {
 
 export function EditionsDossier({ editions, replie = false, hauteur = 360, erreurs = [], figees = [],
   vide = 'Aucune édition sur ce dossier.', avis = null, suggestions = SANS_SUGGESTION, destinataires = [], documents = [],
-  affaire = SANS_AFFAIRE, envois = 0, plan, integre = false }: ProprietesEditions) {
+  affaire = SANS_AFFAIRE, envois = 0, plan, integre = false, actionsPiece }: ProprietesEditions) {
   // Le glissement de la poignee : le point de saisie et la hauteur RENDUE a cet instant (la
   // feuille plafonne le panneau sous la hauteur du C# dans une fenetre basse : partir de
   // celle-ci ferait sauter le bord). Le pointeur est capture par la poignee : il la suit
@@ -498,6 +499,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
                               {e.nouvelle && !e.retiree && <span className="rig-editions__nouvelle">nouvelle</span>}
                             </span>
                             {qualite !== null && <span className="rig-editions__qualite">{qualite}</span>}
+                            {!e.retiree && actionsPiece?.(ligne)}
                           </div>
                           {/* La case d'une colonne repliee reste, vide, a la place de son « + » : les colonnes restent alignees. */}
                           {colonnes.map((c) => (

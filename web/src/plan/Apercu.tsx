@@ -10,6 +10,49 @@ import { AvisGreffe } from '../composants/AvisGreffe'
 import { ExtraitNational } from '../composants/ExtraitNational'
 import type { ApercuColonneVue, GestePlan } from './types'
 
+export interface PieceApercue {
+  commande: number
+  maquette: string
+  titre: string
+  controle: boolean
+  vue: { version: string | null; html: string | null; textes: string[] | null; refus: string | null }
+}
+
+/** Avant validation, seule la pièce de cette commande peut être corrigée. Aucun accès aux sorties du dossier. */
+export function ApercuCommande({ piece, plan }: { piece: PieceApercue; plan: GestePlan }) {
+  const { commande, maquette, titre, vue, controle } = piece
+  const [brouillon, modifier] = useState<string[]>()
+  const agir = (nom: string) => plan(nom, { commande, maquette })
+  const securite = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
+  return (
+    <section className="rig-tcw__panneau rig-panneau" aria-label={titre}>
+      <div className="rig-tcw__panneau-haut">
+        <div className="rig-tcw__panneau-tete">
+          <button type="button" className="rig-tcw__doc" onClick={() => agir('editionFermer')}>{brouillon || controle ? 'Annuler' : 'Retour à la commande'}</button>
+          <span className="rig-tcw__espace" />
+          {brouillon ? <button className="rig-bouton rig-bouton--fort" disabled={brouillon.some(t => !t.trim())}
+            onClick={() => plan('editionControler', { commande, maquette, version: vue.version, textes: brouillon })}>Contrôler le résultat</button>
+            : vue.textes && <button className="rig-bouton" onClick={() => modifier(vue.textes!)}>Éditer</button>}
+          {controle && !brouillon && <button className="rig-bouton rig-bouton--fort" onClick={() => agir('editionConserver')}>Conserver la correction</button>}
+        </div>
+        <div className="rig-tcw__titre">{titre}</div>
+        <div className="rig-guide__source">{brouillon ? 'Correction de cette pièce uniquement' : controle ? 'Aperçu corrigé' : 'Aperçu avant validation'}</div>
+      </div>
+      {vue.refus && <div role="alert" className="rig-tcw__detail">{vue.refus}</div>}
+      {vue.html && <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: 12 }}>
+        {brouillon && <div style={{ width: '42%', overflow: 'auto', padding: 8 }}>
+          {brouillon.map((t, i) => <label key={i} style={{ display: 'block', marginBottom: 8 }}>Texte {i + 1}
+            <textarea className="rig-champ" style={{ width: '100%', minHeight: '6em', resize: 'vertical' }}
+              value={t} onChange={ev => modifier(brouillon.map((v, j) => i === j ? ev.target.value : v))} />
+          </label>)}
+        </div>}
+        <iframe title={titre} sandbox="" referrerPolicy="no-referrer" style={{ flex: 1, minWidth: 0, border: 0, background: 'Canvas', colorScheme: 'light' }}
+          srcDoc={securite + vue.html} />
+      </div>}
+    </section>
+  )
+}
+
 /** Un geste grisé le dit dans son info-bulle, à la place de son nom. */
 const geste = (nom: string, refus: string | null | undefined) => ({ title: refus ?? nom, disabled: !!refus })
 

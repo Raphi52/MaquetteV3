@@ -83,6 +83,7 @@ public static partial class EcranCommandesWeb
     {
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
         if (s.IntercepterDecision(geste, valeur, out var confirme)) return;
+        if (branche && geste == "Edition" && await s.AgirPieceAsync(serveur!,greffe!,valeur)) return;
         if (branche && await s.LivraisonAsync(serveur!, greffe!, geste, valeur)) return;
         if (branche && geste == "LancerAutomate")
         {

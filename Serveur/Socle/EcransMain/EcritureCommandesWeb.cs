@@ -164,19 +164,26 @@ public static partial class EcritureCommandesWeb
             ? ValiderAsync(geste, greffe, true, ct)
             : Task.FromResult<IssueGeste>(IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse));
 
-    private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, bool automate, CancellationToken ct)
+    private sealed record Preparation(int Id, string Etat, string Reference, string Origine, int Famille,
+        DateTime DateCommande, int? Reception, byte[]? Flux, bool NonInscrit, int IdCible, string Gestion,
+        int? Entreprise, string Designation, string Siren, DecisionsCommandesWeb.Calcul? Decision,
+        List<DocumentValidation>? Documents, Dictionary<string, EnvoisCommandesWeb.Mail> Mails);
+
+    // L'aperçu s'arrête après ces lectures, avant tout numéro, écriture ou demande de sortie.
+    private static async Task<(Preparation? Donnees, string? Refus)> PreparerPiecesAsync(GesteEnCours geste,
+        string greffe, bool automate, bool apercu, CancellationToken ct)
     {
-        if (!int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
-            return IssueGeste.Refuser(Introuvable);
+        if (geste.Demande.Ids.Length != 1 || !int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            return (null, Introuvable);
         // L'adresse du mail d'abord, avant toute écriture (TraiterCommandeWebService.cs:159-162) : EnvoisCommandesWeb.Resoudre.
         var (mails, refusMail) = EnvoisCommandesWeb.Resoudre(geste.Demande.Valeurs);
-        if (refusMail is not null) return IssueGeste.Refuser(refusMail);
+        if (refusMail is not null) return (null, refusMail);
         // La cible ensuite, sans base (TraiterCommandeWebService.cs:374).
         var valeurs = geste.Demande.Valeurs;
         var nonInscrit = !string.IsNullOrWhiteSpace(valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampNonInscrit));
         var cible = valeurs.GetValueOrDefault(nonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier);
-        if (string.IsNullOrWhiteSpace(cible)) return IssueGeste.Refuser(CibleNonRetenue);
-        if (!int.TryParse(cible.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idCible)) return IssueGeste.Refuser(CibleDisparue);
+        if (string.IsNullOrWhiteSpace(cible)) return (null, CibleNonRetenue);
+        if (!int.TryParse(cible.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var idCible)) return (null, CibleDisparue);
 
         string etat, reference, origine;
         int famille;
@@ -191,8 +198,8 @@ public static partial class EcritureCommandesWeb
             FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id
             """, ct, new SqlParameter("@id", id)))
         {
-            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(Introuvable);
-            if (FormeLigne.Texte(r, "CMDWB_CODE_GREFFE").Trim() != greffe) return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
+            if (!await r.ReadAsync(ct)) return (null, Introuvable);
+            if (FormeLigne.Texte(r, "CMDWB_CODE_GREFFE").Trim() != greffe) return (null, AdressesCommandesWeb.AccesRefuse);
             etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
             reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
             origine = FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim();
@@ -202,59 +209,74 @@ public static partial class EcritureCommandesWeb
             flux = r["CMDWB_FLUX"] as byte[];
         }
         // Une saisie au guichet se valide dans son ensemble, avec ses clients (TraiterCommandeWebService.cs:422-425) : GuichetCommandesWeb.cs.
-        if (origine == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
+        if (origine == "MAN") return (null, RejetCommandesWeb.SaisieAuGuichet);
         // EstAutorisee (:62-67) : A et T se valident ; V, R, S non.
-        if (etat is not ("A" or "T")) return IssueGeste.Refuser(DejaTraitee);
+        if (etat is not ("A" or "T")) return (null, DejaTraitee);
         DecisionsCommandesWeb.Calcul? decision = null;
         List<DocumentValidation>? documents;
         if (famille is 5 or 13)
         {
-            if (geste.Demande.Ids.Length != 1) return IssueGeste.Refuser("Une seule commande par contrôle de certificat.");
+            if (geste.Demande.Ids.Length != 1) return (null, "Une seule commande par contrôle de certificat.");
             decision = await DecisionsCommandesWeb.CalculerAsync(geste.Base, geste, greffe, id, valeurs, geste.Maintenant, ct);
             var controle = decision.Vue;
-            if (controle.Refus is not null) return IssueGeste.Refuser(controle.Refus);
+            if (controle.Refus is not null) return (null, controle.Refus);
             string? version = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Version);
-            if (string.IsNullOrEmpty(version)) return IssueGeste.Refuser(SansControleDelivrance);
+            if (string.IsNullOrEmpty(version)) return (null, SansControleDelivrance);
             if (version != controle.Version)
-                return IssueGeste.Refuser("Les données ou le choix ont changé. Relancez le contrôle de délivrance.");
-            if (controle.ConfirmationRequise && (automate || valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Confirmation) != "1"
+                return (null, "Les données ou le choix ont changé. Relancez le contrôle de délivrance.");
+            if (!apercu && controle.ConfirmationRequise && (automate || valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Confirmation) != "1"
                 || famille == 5 && !valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite)))
-                return IssueGeste.Refuser($"Confirmation explicite requise. {controle.Reserve}");
+                return (null, $"Confirmation explicite requise. {controle.Reserve}");
             if (famille == 5 && !valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificats))
-                return IssueGeste.Refuser(RienADelivrer);
+                return (null, RienADelivrer);
             if (mails.Keys.Except(controle.Pieces.Select(p => p.Maquette)).Any())
-                return IssueGeste.Refuser("Le courriel désigne une pièce qui ne sera pas délivrée.");
+                return (null, "Le courriel désigne une pièce qui ne sera pas délivrée.");
             var (sortie, erreur) = await EnvoisCommandesWeb.ResoudreAsync(geste, ct);
-            if (sortie is null) return IssueGeste.Refuser(erreur!);
+            if (sortie is null) return (null, erreur!);
             documents = [.. decision.Pieces.Select(p => new DocumentValidation(p.Vue.Maquette, p.Vue.Exemplaires, [], p))];
         }
         else
         {
             if (!await AdressesCommandesWeb.DestinationsValidesAsync(geste.Base, geste, greffe, [FluxCommandeWeb.Lire(flux).CodeGreffe], ct))
-                return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
+                return (null, AdressesCommandesWeb.AccesRefuse);
             if (valeurs.ContainsKey(ChampsDecisionCommandeWeb.Version) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation)
                 || valeurs.ContainsKey(ChampsDecisionCommandeWeb.SousTypes) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Opposition)
                 || valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificats) || valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite))
-                return IssueGeste.Refuser("La commande ne correspond plus au certificat contrôlé.");
+                return (null, "La commande ne correspond plus au certificat contrôlé.");
             documents = Composer(valeurs, famille);
         }
-        if (documents is not null && documents.All(d => d.Maquette == MaquetteLettre)) return IssueGeste.Refuser(RienADelivrer);
+        if (documents is not null && !Delivrable(documents)) return (null, RienADelivrer);
 
         string gestion, designation, siren;
         int? entreprise;
-        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return IssueGeste.Refuser(CibleDisparue);
+        if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return (null, CibleDisparue);
         await using (var r = await geste.LireAsync($"""
             SELECT d.NumeroGestion, d.IdEntreprise, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, '') AS Denomination,
                    ISNULL(NULLIF(e.Siren, ''), ISNULL(d.Siren, '')) AS Siren
             FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idCible)))
         {
-            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(CibleDisparue);
+            if (!await r.ReadAsync(ct)) return (null, CibleDisparue);
             gestion = FormeLigne.Texte(r, "NumeroGestion").Trim();
             entreprise = r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture);
             designation = FormeLigne.Texte(r, "Denomination").Trim();
             siren = FormeLigne.Texte(r, "Siren").Trim();
         }
+
+        return (new(id, etat, reference, origine, famille, dateCommande, demandeReception, flux, nonInscrit, idCible,
+            gestion, entreprise, designation, siren, decision, documents, mails), null);
+    }
+
+    private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, bool automate, CancellationToken ct)
+    {
+        var (lu, erreurLecture) = await PreparerPiecesAsync(geste, greffe, automate, false, ct);
+        if (lu is null) return IssueGeste.Refuser(erreurLecture!);
+        var (id, etat, reference, origine, famille, dateCommande, demandeReception, flux, nonInscrit, idCible,
+            gestion, entreprise, designation, siren, decision, documents, mails) = lu;
+        var valeurs = geste.Demande.Valeurs;
+        bool avecChoix = valeurs.ContainsKey(RoutesEnvoisCommandesWeb.ChampPieces);
+        if (avecChoix && await AppliquerPiecesAsync(geste, greffe, lu, ct) is { } anomalie)
+            return IssueGeste.Refuser(anomalie);
 
         var operateur = await OperateurAsync(geste, ct);
         var ecrites = await geste.EcrireAsync("""
@@ -315,7 +337,8 @@ public static partial class EcritureCommandesWeb
         var (editees, echec) = decision is null
             ? await EditerAsync(geste, validee, documents, mails, ct)
             : await EcrireEditionsAsync(geste, validee, documents!, mails, ct);
-        if (decision is not null && (echec is not null || !await EditionsConformesAsync(geste, demande.Id, decision.Pieces, ct)))
+        if (avecChoix && echec is not null) return IssueGeste.Refuser(echec);
+        if (decision is not null && (echec is not null || !await EditionsConformesAsync(geste, demande.Id, documents!, ct)))
             return IssueGeste.Refuser($"Certificats non édités : {echec ?? "pièce manquante"}. Aucune validation enregistrée.");
         // Le mail, APRÈS l'édition et sans pouvoir la défaire (TraiterCommandeWebService.cs:181-187) : EnvoisCommandesWeb.DemanderAsync.
         var echecMail = mails.Count == 0 ? null
@@ -357,7 +380,10 @@ public static partial class EcritureCommandesWeb
     private const string ParametreSceau = "NOM_FICHIER_SCEAU_ET_SIGNATURE";
 
     internal sealed record DocumentValidation(string Maquette, int Exemplaires, IReadOnlyList<string> Types,
-        DecisionsCommandesWeb.Piece? Certificat = null);
+        DecisionsCommandesWeb.Piece? Certificat = null, CorrectionPiece? Correction = null)
+    {
+        internal bool Lettre => Maquette == MaquetteLettre || Certificat?.Vue.Lettre == true;
+    }
 
     /// <summary>Ce que l'édition sait de la validation écrite ; <c>Dossier</c> nul : un non-inscrit, <c>Gestion</c> est alors son numéro.</summary>
     private sealed record Validee(int Demande, string NumeroDemande, int? Dossier, string Gestion, int? Entreprise, string Designation,
@@ -525,13 +551,16 @@ public static partial class EcritureCommandesWeb
                     }));
             editees.Add(LibelleEtat);
         }
+        foreach (var piece in documents.Where(d => d.Correction is not null))
+            if (await RattacherCorrectionAsync(geste, v, piece, ct) is { } erreur)
+                return ([], erreur);
         return (editees, null);
     }
 
     // Vérifier dans la transaction ce que le service d'édition trouvera réellement, y compris les exemplaires.
-    private static async Task<bool> EditionsConformesAsync(GesteEnCours geste, int demande, DecisionsCommandesWeb.Piece[] pieces, CancellationToken ct)
+    private static async Task<bool> EditionsConformesAsync(GesteEnCours geste, int demande, List<DocumentValidation> pieces, CancellationToken ct)
     {
-        var attendues = pieces.Select(p => (p.Vue.Maquette, p.Vue.Exemplaires)).ToList();
+        var attendues = pieces.Select(p => (p.Maquette, p.Exemplaires)).ToList();
         await using var lignes = await geste.LireAsync("""
             SELECT DMNED_CODE_MAQUETTE, DMNED_NOMBRE_EXEMPLAIRE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND=@demande
             """, ct, new SqlParameter("@demande", demande));
