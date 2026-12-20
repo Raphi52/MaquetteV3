@@ -39,7 +39,7 @@ internal static partial class Programme
         var dev = DonneesDev.Lire();
         if (dev is null)
         {
-            Console.WriteLine("ECHEC : copie de dev absente (%LOCALAPPDATA%\\RigV3\\donnees-dev.json) : la preparer par .\\donnees-dev.ps1");
+            Console.WriteLine("ECHEC : copie de dev absente (RIGV3_DONNEES_DEV ou %LOCALAPPDATA%\\RigV3\\donnees-dev.json).");
             return 1;
         }
         var sortie = Path.Combine(Path.GetTempPath(), "EditionsCheck");
@@ -513,6 +513,7 @@ internal static partial class Programme
                 word = Activator.CreateInstance(type)!;
                 word.Visible = false;
                 word.DisplayAlerts = 0;
+                word.AutomationSecurity = 3;
                 dynamic d = word.Documents.Open(fichier, false, true, false);
                 var liste = new List<string>();
                 foreach (dynamic p in d.Paragraphs)
@@ -550,7 +551,8 @@ internal sealed record DonneesDev(string Serveur, string BaseV3, string Greffe, 
 
     public static DonneesDev? Lire()
     {
-        var fichier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        var fichier = Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is { Length: > 0 } copie
+            ? copie : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
         if (!File.Exists(fichier)) return null;
         using var d = JsonDocument.Parse(File.ReadAllText(fichier));
         string T(string cle) => d.RootElement.GetProperty(cle).GetString()!;

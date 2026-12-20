@@ -335,6 +335,7 @@ internal static partial class Programme
                 _word = Activator.CreateInstance(type)!;
                 _word.Visible = false;
                 _word.DisplayAlerts = 0;
+                _word.AutomationSecurity = 3;
             }
             dynamic d = _word.Documents.Open(fichier, false, true, false);
             Images = 0;
