@@ -22,22 +22,27 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
   par son nom suivi de `_`). Usage 3 ≥ 1 000 depuis 2025, 2 = au moins une depuis 2025, 1 = plus ancienne, 0 = aucune ; gravité 3 = demandée
   depuis 2025, 2 = demandée avant, 1 = jamais. **Priorité** = usage (0 à 3) × gravité si absent au jour J (1 à 3) : P1 ≥ 6, P2 3 à 5, P3 1 à 2, P4 0. « — » : rien à faire (couvert ou sans objet).
 
-**Constat** (recalé au lot 13 du plan-e9308773, 20/12/2026, sur la mesure de `.\tests.ps1 CouvertureV2 -Detail`, code 0, et sur les
-lignes de ce fichier ; au premier relevé, lot 1 du plan-72560f4a, la V3 ne fabriquait aucune édition).
+**Constat** (recalé au lot 13 du plan-e9308773, 20/12/2026, puis au lot 14 après l'alignement des homonymes, sur la mesure de
+`.\tests.ps1 CouvertureV2 -Detail`, code 0, et sur les lignes de ce fichier ; au premier relevé, lot 1 du plan-72560f4a, la V3 ne
+fabriquait aucune édition). Une maquette qui paraît sous plusieurs noms (maquette Crystal en section 1, sa fiche MAQUETTE en section 2, le
+code de ses éditions en section 3) porte partout le même statut et la même preuve.
 
 **Ce que la V3 fabrique aujourd'hui**, depuis SA base, chaque document comparé sans écart par un banc (`tests/EditionsCheck`) à celui que
 RIG v2 a produit sur la même affaire :
 - **3 maquettes Crystal** (section 1), en PDF (lot 4 du plan-72560f4a) : l'avis d'admission de créance `ETCREA_Avis`
   (`Serveur/Socle/Editions/AvisAdmissionCreance.cs`, variante du greffe 3801 seulement), le bordereau LRAR `BordLRAR`
   (`Serveur/Socle/Editions/BordereauLrar.cs`) et le relevé de compte PC `Expresso_RelCptePC` (`Serveur/Socle/Editions/ReleveComptePc.cs`) ;
-- **134 modèles de la table MAQUETTE** (section 2) :
+- **135 modèles de la table MAQUETTE** (section 2) :
   - 130 modèles « RIG .html », fusionnés en archive web .doc par `Serveur/Socle/Editions/MoteurModelesHtml.cs` : 127 des processus
     judiciaires (EDIT_EPI 46 dont `3801_CODE_BARRE`, EDIT_INS 36, EDIT_EP 26, EDIT_EPRI 19 ; lots 1 et 10) et 3 autres (`3801_DEPOT_PC`,
     `LOT2_CDCA_CERTIF_DEP`, `LOT2_ENVOI_FORMA_RCS` ; lot 1) ;
   - la facture `FACT_3_IMP`, en PDF à la mise en page de la maquette Commun (`Serveur/Socle/Editions/Facture.cs`, lot 2) ;
   - l'extrait Kbis `KBISXML_1_PDF`, en PDF (`Serveur/Socle/Editions/Kbis.cs`, lot 3) ;
   - le bordereau de numérisation `CDCA_2_IMP`, en .docx (`Serveur/Socle/Editions/BordereauNumerisation.cs`, lot 4) ;
-  - `Expresso_RelCptePC`, la maquette Crystal ci-dessus, qui a aussi sa fiche MAQUETTE.
+  - `Expresso_RelCptePC`, la maquette Crystal ci-dessus, qui a aussi sa fiche MAQUETTE ;
+  - `BORDLRAR_LOT2`, la fiche MAQUETTE du bordereau LRAR `BordLRAR` ci-dessus (alignée sur sa preuve au lot 14) ;
+- **2 codes demandés sans fiche MAQUETTE** (section 3), alignés au lot 14 sur leur maquette Crystal ci-dessus : `ETCREA_AVIS_3801`, le
+  code des avis d'admission (variante 3801) et `EXPRESSO_RELCPTEPC_NET`, celui des relevés de compte PC.
 
 Elle les fabrique **à l'ouverture** : « Visualiser » d'une édition que RIG v2 n'a pas produite (`Serveur/Socle/Editions/MaquettesV3.cs`,
 appelé par `Serveur/Socle/EcransGeneres/EditionsV2.cs`) et deux routes de lecture (`Serveur/Socle/Editions/ModuleEditions.cs`). Aucun
@@ -47,15 +52,15 @@ la V3 pose les demandes (`v2.DEMANDE_EDITION`, `v2.LIGNE_EDITION`) que le servic
 traitements.md) transforme en documents, puis elle sait les montrer (`Pont/ApercuEditionPlan.cs`).
 
 **Ce qu'elle ne fabrique pas** (même mesure ; reste = partiel + absent) :
-- **section 2 : 962 modèles sur 1 096** (584 P1, 29 P3, 349 P4). 219 `partiel` : 117 dont la fusion de la V3 rend le document de RIG v2
+- **section 2 : 961 modèles sur 1 096** (583 P1, 29 P3, 349 P4). 218 `partiel` : 117 dont la fusion de la V3 rend le document de RIG v2
   mot à mot mais dont les données restent extraites par RIG v2 (82 dont la V3 n'extrait pas encore les données, 35 du lot 10 dont
   l'extraction garde un écart nommé), 62 dont la fusion diffère encore du document de RIG v2, 6 listes Aspose
   (`Serveur/Socle/Editions/FusionAspose.cs`, comparées au seul flux de RIG v2), 33 que la V3 nomme sans les fabriquer (demande posée ou
-  état générique), et `BORDLRAR_LOT2` (lecture depuis la base V3 non jouée) ; 743 `absent`, que la V3 ne nomme nulle part ;
+  état générique) ; 743 `absent`, que la V3 ne nomme nulle part ;
 - **section 1 : 545 maquettes Crystal sur 548** (1 P1, 544 P4 sans usage mesuré) ;
-- **section 3 : les 59 codes demandés sans fiche MAQUETTE** (tous P1). 9 sont `partiel` (la V3 pose la demande, RIG v2 fait le
-  document : ACNF_1_IMP, ACNF_2_IMP, CHISTO_1_IMP, CNIRC_1_IMP, EFORMA1_3_IMP, ETCREA_AVIS_3801, LDAS_1_IMP, LRNRBE_1_IMP, LRNRBE_3_IMP),
-  les 50 autres `absent`, dont **les minutes d'audience REDA** : la V3 ne les fabrique pas (lot 4 sous son critère ; décision du chef de
+- **section 3 : 57 des 59 codes demandés sans fiche MAQUETTE** (tous P1). 9 sont `partiel` (la V3 pose la demande, RIG v2 fait le
+  document : ACNF_1_IMP, ACNF_2_IMP, CHISTO_1_IMP, CNIRC_1_IMP, EFORMA1_3_IMP, ETCREA_BORD_3801, LDAS_1_IMP, LRNRBE_1_IMP, LRNRBE_3_IMP),
+  les 48 autres `absent`, dont **les minutes d'audience REDA** : la V3 ne les fabrique pas (lot 4 sous son critère ; décision du chef de
   plan : rien ne reste à RIG v2, la V3 les fabriquera en passe 3, gabarits REDA repris en base V3) ;
 - parmi les couverts, des **écarts nommés** sur leur ligne : variantes de l'avis d'admission des autres greffes, maquettes de facture
   propres à une dizaine de greffes, image du sceau du Kbis (décision attendue), `.docx` au lieu du `.doc` de RIG v2 pour le bordereau.
@@ -76,13 +81,14 @@ minute ne sort, et aucun document n'est rangé, imprimé ni envoyé sans RIG v2.
 | | Éléments | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
 | Maquettes Crystal des sources | 548 | 3 | 74 | 471 | 0 | 0,5 % |
-| Modèles de la table MAQUETTE | 1096 | 134 | 219 | 743 | 0 | 12,2 % |
-| Codes lot 1 demandés depuis 2025 | 59 | 0 | 9 | 50 | 0 | 0,0 % |
+| Modèles de la table MAQUETTE | 1096 | 135 | 218 | 743 | 0 | 12,3 % |
+| Codes lot 1 demandés depuis 2025 | 59 | 2 | 9 | 48 | 0 | 3,4 % |
 
-Chiffres recopiés de `.\tests.ps1 CouvertureV2 -Detail` (code 0), relancé au lot 13 du plan-e9308773 le 20/12/2026 sur le commit
-`5cedd37f` (tous les lots de la passe 2 réunis, lots 11 et 12 compris), bloc « MESURE ». Même commande, bloc « RESTE PAR PRIORITÉ »
-(partiel + absent ; P1 / P2 / P3 / P4) : maquettes Crystal 545 (1 / 0 / 0 / 544), modèles MAQUETTE 962 (584 / 0 / 29 / 349), codes lot 1
-59 (59 / 0 / 0 / 0). L'ancien bilan (« 7 couverts, 346 partiels ») datait du lot 4, avant les lots 3 et 10.
+Chiffres recopiés de `.\tests.ps1 CouvertureV2 -Detail` (code 0), relancé au lot 14 du plan-e9308773 le 20/12/2026 sur le commit
+`83b1dc13` (tous les lots de la passe 2 réunis, lot 13 compris) et les homonymes alignés par le lot 14 (`BORDLRAR_LOT2` et
+`ETCREA_AVIS_3801` partiel → couvert, `EXPRESSO_RELCPTEPC_NET` absent → couvert, `ETCREA_BORD_3801` absent → partiel), bloc « MESURE ».
+Même commande, bloc « RESTE PAR PRIORITÉ » (partiel + absent ; P1 / P2 / P3 / P4) : maquettes Crystal 545 (1 / 0 / 0 / 544), modèles
+MAQUETTE 961 (583 / 0 / 29 / 349), codes lot 1 57 (57 / 0 / 0 / 0). L'ancien bilan (« 7 couverts, 346 partiels ») datait du lot 4, avant les lots 3 et 10.
 
 ## 1. Maquettes Crystal des sources V2
 
@@ -1291,7 +1297,7 @@ Chiffres recopiés de `.\tests.ps1 CouvertureV2 -Detail` (code 0), relancé au l
 | BORDEREAU_BORNE | BORDEREAU_BORNE (RIG .html) | absent | recherche : « BORDEREAU_BORNE » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | BORDEREAU_RIG | Commande : bordereau d'envoie (RIG .html) | absent | recherche : « BORDEREAU_RIG » cité nulle part dans le code V3 | DEMANDE_EDITION : 41 881, dernière 23/11/2026, 4 407 depuis 2025 | 9 (P1) |
 | BORDEREAU_RPT_PIECE | BORDEREAU_RPT_PIECE (RIG .html) | absent | recherche : « BORDEREAU_RPT_PIECE » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
-| BORDLRAR_LOT2 | Bordereau LRAR  (CRYSTAL .rpt) | partiel | fabriqué par la V3 (`Serveur/Socle/Editions/BordereauLrar.cs`), mise en page prouvée, lecture depuis la base V3 pas encore jouée : voir BordLRAR.rpt (section 1) | DEMANDE_EDITION : 15 802, dernière 24/03/2026, 518 depuis 2025 | 6 (P1) |
+| BORDLRAR_LOT2 | Bordereau LRAR  (CRYSTAL .rpt) | couvert | même maquette que BordLRAR.rpt (section 1 : ce code est celui de ses éditions, mêmes 15 802 demandes), même statut et même preuve : la V3 le fabrique depuis sa base (`Serveur/Socle/Editions/BordereauLrar.cs`, route GET /editions/{greffe}/bordereau-lrar/{groupe}, `Serveur/Socle/Editions/ModuleEditions.cs`) ; banc `tests/EditionsCheck/Program.cs` (lot 4 du plan-72560f4a, 19/12/2026, vert 116/116) : les 37 lettres du groupe du bordereau BORDLRAR_LOT2 4431521 de RIG v2 (24/03/2026, 3 pages) sont lues dans la base V3 de la copie de dev (cas EditionsDeReference de `Outils/Repetition/DonneesDev.cs` ; le banc rougit si la V3 ne les trouve pas dans sa base) ; mêmes plis dans le même ordre, mêmes champs, mêmes 1 205 mots | DEMANDE_EDITION : 15 802, dernière 24/03/2026, 518 depuis 2025 | — |
 | C | Maquette REDA - Type C (REDA .doc) | partiel | nommée par la V3 (`Contrats/EcransGeneres/LignesEcran.cs`, `Contrats/EcransMain/Acteurs.cs`, `Contrats/EcransMain/Actualites.cs` (+723)) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | CDAS_1_IMP | certificat de dépôt en mode lot1 (? .?) | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Commercant.cs`, `Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs`, `Serveur/Socle/EcransGeneres/EcrivainModificationRcs.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | DEMANDE_EDITION : 3 450, dernière 19/03/2026, 231 depuis 2025 | 6 (P1) |
 | CDAS_2_IMP | bordereau de num en mode lot1 (? .?) | absent | recherche : « CDAS_2_IMP » cité nulle part dans le code V3 | DEMANDE_EDITION : 2 140, dernière 26/02/2026, 11 depuis 2025 | 6 (P1) |
@@ -1775,9 +1781,9 @@ Chiffres recopiés de `.\tests.ps1 CouvertureV2 -Detail` (code 0), relancé au l
 | CNIRC_1_IMP | modèle demandé sans fiche MAQUETTE (édition lot 1) | partiel | nommée par la V3 (`Metier/EscalierCommande.cs`, `Serveur/Socle/EcransMain/EcritureCommandesWeb.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | DEMANDE_EDITION : 318, dernière 24/03/2026, 77 depuis 2025 | 6 (P1) |
 | DASL_1_IMP | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « DASL_1_IMP » cité nulle part dans le code V3 | DEMANDE_EDITION : 1 025, dernière 23/03/2026, 271 depuis 2025 | 6 (P1) |
 | EFORMA1_3_IMP | modèle demandé sans fiche MAQUETTE (édition lot 1) | partiel | nommée par la V3 (`Metier/EscalierCommande.cs`, `Serveur/Socle/EcransMain/EcritureCommandesWeb.cs`, `Serveur/Socle/EcransMain/EcritureRequisitions.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | DEMANDE_EDITION : 3 477, dernière 17/12/2026, 1 009 depuis 2025 | 9 (P1) |
-| ETCREA_AVIS_3801 | modèle demandé sans fiche MAQUETTE (édition lot 1) | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/CreancesPcV2.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | DEMANDE_EDITION : 68 997, dernière 20/03/2026, 19 877 depuis 2025 | 9 (P1) |
-| ETCREA_BORD_3801 | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « ETCREA_BORD_3801 » cité nulle part dans le code V3 | DEMANDE_EDITION : 703, dernière 12/02/2026, 257 depuis 2025 | 6 (P1) |
-| EXPRESSO_RELCPTEPC_NET | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « EXPRESSO_RELCPTEPC_NET » cité nulle part dans le code V3 | DEMANDE_EDITION : 18, dernière 10/11/2026, 18 depuis 2025 | 6 (P1) |
+| ETCREA_AVIS_3801 | modèle demandé sans fiche MAQUETTE (édition lot 1) | couvert | même maquette qu'ETCREA_Avis.rpt (section 1 : ce code est celui de ses éditions dans RIG_DEV, variante du greffe 3801, mêmes 68 997 demandes), même statut et même preuve : la V3 fabrique l'avis depuis sa base (`Serveur/Socle/Editions/AvisAdmissionCreance.cs`) ; « Visualiser » sur un avis posé par `Serveur/Socle/EcransGeneres/CreancesPcV2.cs` rend ce document au lieu du tableau générique (`Serveur/Socle/Editions/MaquettesV3.cs`) ; banc `tests/EditionsCheck/Program.cs` (lot 4 du plan-72560f4a, 19/12/2026) : les 6 avis ETCREA_Avis_3801 de la demande 7024783 (PC 2023RJ0279, 20/03/2026) comparés champ par champ et mot à mot au PDF de RIG v2. Écart nommé : seule la mise en page de la variante 3801 est reprise ; les variantes des autres greffes (ETCREA_Avis_<greffe>.rpt, section 1) ne le sont pas | DEMANDE_EDITION : 68 997, dernière 20/03/2026, 19 877 depuis 2025 | — |
+| ETCREA_BORD_3801 | modèle demandé sans fiche MAQUETTE (édition lot 1) | partiel | même maquette qu'ETCREA_Bord.rpt (section 1 : ce code est celui de ses éditions dans RIG_DEV, variante du greffe 3801, mêmes 703 demandes), même statut et même preuve : nommée par la V3 (`Serveur/Socle/EcransGeneres/CreancesPcV2.cs` pose le bordereau d'admission, NOMRPT ETCREA_Bord.rpt) ; le document à cette maquette est fabriqué par RIG v2. Lot 4 (19/12/2026) : non refait, faute de document V2 à comparer — aucun des 703 bordereaux de RIG_DEV n'a son fichier dans GED_RIG (passés dans VidiGED, base EDITION_LOT2, absente du catalogue commun.VIDIGED_BASE de la copie de dev) | DEMANDE_EDITION : 703, dernière 12/02/2026, 257 depuis 2025 | 6 (P1) |
+| EXPRESSO_RELCPTEPC_NET | modèle demandé sans fiche MAQUETTE (édition lot 1) | couvert | même maquette qu'Expresso_RelCptePC.rpt (section 1 : ce code est celui des relevés que l'Expresso .NET de RIG v2 produit avec elle, mêmes 18 demandes), même statut et même preuve : la V3 fabrique le relevé (lettre d'envoi au client ou au payeur, puis le relevé) depuis sa base (`Serveur/Socle/Editions/ReleveComptePc.cs`, route GET /editions/{greffe}/releve-compte-pc/{client}, `Serveur/Socle/Editions/ModuleEditions.cs`) ; banc `tests/EditionsCheck/Program.cs` (lot 4 du plan-72560f4a, 19/12/2026) : comparé champ par champ, ligne par ligne et mot à mot au relevé Expresso_RelCptePC_NET 4438116 de RIG v2 (16/10/2026, compte 23RJ0576, relevé partiel du payeur TPG) ; non repris, nommés : lettre au liquidateur, à l'administrateur, au CEP ; relevé synthétique (Expresso_RelCptePCMini.rpt) ; le « Visualiser » de Gestion des comptes PC montre encore le tableau générique | DEMANDE_EDITION : 18, dernière 10/11/2026, 18 depuis 2025 | — |
 | G38DCAASTR1000 EXEC | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « G38DCAASTR1000 EXEC » cité nulle part dans le code V3 | DEMANDE_EDITION : 86, dernière 30/11/2026, 4 depuis 2025 | 6 (P1) |
 | G38DCAASTR1500 EXEC | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « G38DCAASTR1500 EXEC » cité nulle part dans le code V3 | DEMANDE_EDITION : 117, dernière 30/11/2026, 7 depuis 2025 | 6 (P1) |
 | G38DCAASTR3000 EXEC | modèle demandé sans fiche MAQUETTE (édition lot 1) | absent | recherche : « G38DCAASTR3000 EXEC » cité nulle part dans le code V3 | DEMANDE_EDITION : 57, dernière 30/11/2026, 7 depuis 2025 | 6 (P1) |

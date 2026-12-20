@@ -8,8 +8,9 @@ couper la base V2 d'un greffe au jour J.
 
 ## Les chiffres par famille : fin de passe 1 → fin de passe 2
 
-Les deux colonnes sortent de la **même commande, relancée au lot 13 le 20/12/2026** : `.\tests.ps1 CouvertureV2 -Detail` (code 0), bloc
-« MESURE ». « Fin de passe 2 » = le dépôt au commit `5cedd37f` (tous les lots de la passe 2 réunis, lots 11 et 12 compris). « Fin de
+Les deux colonnes sortent de la **même commande, relancée au lot 14 le 20/12/2026** : `.\tests.ps1 CouvertureV2 -Detail` (code 0), bloc
+« MESURE ». « Fin de passe 2 » = le dépôt au commit `83b1dc13` (tous les lots de la passe 2 réunis, lots 11 à 13 compris) et les homonymes
+d'`editions.md` alignés par le lot 14 (même maquette sous un autre nom ou code : même statut et même preuve). « Fin de
 passe 1 » = la même commande sur le commit `ff45a86f` (le dernier avant le premier lot de la passe 2), jouée dans une copie séparée du dépôt
 avec le banc du lot 9 (`tests/CouvertureV2Check` du commit `6a389028`, qui imprime le reste par priorité, sans la règle VidiGED du lot 12),
 code 0 ; elle redonne exactement les chiffres de la re-mesure du lot 9. Statuts : couvert / partiel / absent / sans objet ; % couvert hors
@@ -22,28 +23,31 @@ code 0 ; elle redonne exactement les chiffres de la re-mesure du lot 9. Statuts 
 | Traitements — programmes des sources | `traitements.md` | 123 | 1 / 7 / 97 / 18 | 1,0 % | 1 / 12 / 92 / 18 | **1,0 %** | 5 absents → partiels : EdiPlieuse (lot 5), EdiBodacc (lot 6), EdiINPISupDoubleOrig (lot 7), EdiFluxGenerique et EdiDematPjControle (lot 8) |
 | Traitements — échanges par partenaire | `traitements.md` | 12 | 0 / 1 / 11 / 0 | 0,0 % | 0 / 5 / 7 / 0 | **0,0 %** | 4 absents → partiels : LRAR électroniques (5), BODACC (6), INPI / RNE (7), dépôts dématérialisés (8) |
 | Éditions — maquettes Crystal des sources | `editions.md` | 548 | 3 / 74 / 471 / 0 | 0,5 % | 3 / 74 / 471 / 0 | **0,5 %** | — |
-| Éditions — modèles de la table MAQUETTE | `editions.md` | 1 096 | 1 / 61 / 1 034 / 0 | 0,1 % | 134 / 219 / 743 / 0 | **12,2 %** | +133 couverts (détail plus bas) ; 163 absents → partiels |
-| Éditions — codes « lot 1 » demandés depuis 2025 | `editions.md` | 59 | 0 / 9 / 50 / 0 | 0,0 % | 0 / 9 / 50 / 0 | **0,0 %** | — |
+| Éditions — modèles de la table MAQUETTE | `editions.md` | 1 096 | 1 / 61 / 1 034 / 0 | 0,1 % | 135 / 218 / 743 / 0 | **12,3 %** | +134 couverts (détail plus bas) ; 163 absents → partiels |
+| Éditions — codes « lot 1 » demandés depuis 2025 | `editions.md` | 59 | 0 / 9 / 50 / 0 | 0,0 % | 2 / 9 / 48 / 0 | **3,4 %** | +2 couverts, codes de maquettes Crystal couvertes (lot 14) ; `ETCREA_BORD_3801` absent → partiel |
 | Reprise — tables de RIG_DEV | `reprise.md` | 863 | 492 / 370 / 0 / 1 | 57,1 % | 492 / 370 / 0 / 1 | **57,1 %** | — |
 | Dépendances à la base V2 | `dependances-v2.md` | 86 → 102 | 54 / 13 / 0 / 19 | 80,6 % | 59 / 24 / 0 / 19 | **71,1 %** | +16 endroits : `LrarRetours.cs` (lot 5, partiel, lit COMMUN_RIG) ; 15 par la règle VidiGED du lot 12 (10 partiel dont `InpiImr.cs`, 5 couvert). Le taux baisse par le relevé élargi, pas par un recul |
-| **Total** | | **3 726 → 3 742** | 684 / 698 / 2 262 / 82 | 18,8 % | 822 / 876 / 1 962 / 82 | **22,5 %** | **+138 couverts : 133 éditions, 5 dépendances (noms VidiGED)** |
+| **Total** | | **3 726 → 3 742** | 684 / 698 / 2 262 / 82 | 18,8 % | 825 / 875 / 1 960 / 82 | **22,5 %** | **+141 couverts : 136 éditions, 5 dépendances (noms VidiGED)** |
 
-Les 133 éditions passées « couvert » (statut comparé ligne par ligne entre les deux commits) :
+Les 136 éditions passées « couvert » (statut comparé ligne par ligne entre les deux états) :
 - **128 absent → couvert** : 126 modèles « RIG .html » des processus judiciaires dont la V3 extrait les données de SA base (lot 10 :
   EDIT_EPI 45, EDIT_INS 36, EDIT_EP 26, EDIT_EPRI 19), plus `3801_CODE_BARRE` et `3801_DEPOT_PC` (lot 1) ;
 - **5 partiel → couvert** : `LOT2_ENVOI_FORMA_RCS` et `LOT2_CDCA_CERTIF_DEP` (lot 1), `FACT_3_IMP` (lot 2), `KBISXML_1_PDF` (lot 3),
-  `CDCA_2_IMP` (lot 4).
+  `CDCA_2_IMP` (lot 4) ;
+- **3 homonymes alignés au lot 14** sur leur maquette Crystal couverte au lot 4 du plan-72560f4a (même document, même banc) :
+  `BORDLRAR_LOT2` (partiel → couvert, jumelle `BordLRAR.rpt`), `ETCREA_AVIS_3801` (partiel → couvert, jumelle `ETCREA_Avis.rpt`, variante
+  3801 seule) et `EXPRESSO_RELCPTEPC_NET` (absent → couvert, jumelle `Expresso_RelCptePC.rpt`).
 
-Les tableaux « Bilan » d'`editions.md`, `traitements.md` et `dependances-v2.md` portent ces chiffres, recopiés de la même commande au lot 13
+Les tableaux « Bilan » d'`editions.md`, `traitements.md` et `dependances-v2.md` portent ces chiffres, recopiés de la même commande aux lots 13 et 14
 (celui d'`editions.md` annonçait encore « 7 couverts, 346 partiels », écrit au lot 4 avant les lots 3 et 10) ; le « Constat » d'`editions.md`
 dit désormais ce que la V3 fabrique et ce qu'elle ne fabrique pas.
 
 « couvert » est **mesuré, pas déclaré** : un écran l'est s'il est VERT au parcours complet de la V3 ; un traitement ou une édition si la V3
 le fait depuis SA base et qu'un banc le compare sans écart à ce que RIG v2 a produit ; une table si sa règle de transfert est déclarée dans le
 code ; une dépendance si l'endroit vit sans la base V2. Chaque fichier de famille écrit sa règle en tête. Famille par famille, **les écrans,
-les traitements et les échanges restent presque entièrement à faire** ; les éditions passent de 0,1 % à 12,2 % de leurs modèles.
+les traitements et les échanges restent presque entièrement à faire** ; les éditions passent de 0,1 % à 12,3 % de leurs modèles.
 
-## Ce qui reste pour 100 % : 2 838 éléments, rangés par priorité
+## Ce qui reste pour 100 % : 2 835 éléments, rangés par priorité
 
 Même commande, bloc « RESTE PAR PRIORITÉ » (ajouté au banc par le lot 9 : `tests/CouvertureV2Check/Program.cs`, il range partiel + absent par
 la colonne « Priorité » de chaque ligne ; aucune ligne n'est sans priorité). Priorité = usage mesuré sur RIG_DEV × gravité si absent au jour J :
@@ -57,11 +61,11 @@ relancée au lot 13.
 | Traitements — programmes | 38 | 14 | 49 | 3 | 104 | 40 / 104 |
 | Traitements — échanges | 11 | 1 | 0 | 0 | 12 | 11 / 12 |
 | Éditions — maquettes Crystal | 1 | 0 | 0 | 544 | 545 | 1 / 545 |
-| Éditions — modèles MAQUETTE | 584 | 0 | 29 | 349 | 962 | 717 / 1 095 |
-| Éditions — codes lot 1 | 59 | 0 | 0 | 0 | 59 | 59 / 59 |
+| Éditions — modèles MAQUETTE | 583 | 0 | 29 | 349 | 961 | 717 / 1 095 |
+| Éditions — codes lot 1 | 57 | 0 | 0 | 0 | 57 | 59 / 59 |
 | Reprise — tables | 26 | 79 | 222 | 43 | 370 | 26 / 370 |
 | Dépendances à la base V2 | 20 | 4 | 0 | 0 | 24 | 10 / 13 |
-| **Total** | **1 053** | **157** | **420** | **1 208** | **2 838** | **1 178 / 2 960** |
+| **Total** | **1 050** | **157** | **420** | **1 208** | **2 835** | **1 178 / 2 960** |
 
 Les échanges restent à 11 P1 sur 12 : un partenaire « partiel » reste dans le reste. Côté programmes, P1 baisse de 2 parce que les lots 5, 7
 et 8 ont mesuré l'usage réel : EdiDemandeSaisieDCA, EdiDematDCA et EdiImrINPI passent P4 (aucun usage), EdiDocaPost P3 (dates d'immatriculation,
@@ -251,8 +255,8 @@ Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 202
 
 0. **Le rouge PROC_DCA : fait au lot 11** (point 4 ci-dessus) : jeu `v2.PARAM_EDITIONS` complet et geste qui ne casse plus sur un document
    non fabricable ; `.\tests.ps1 ParcoursComplet` revenu à 166 / 193, rejoué au lot 13. Reste au parcours : les 27 rouges de la passe 1.
-1. **Éditions restantes — 644 P1** (584 modèles MAQUETTE, 59 codes lot 1, 1 maquette Crystal). Par volume : `ETCREA_AVIS_3801` avis de
-   créance (19 877, partiel), `3801_JLRAR` imprimé LRAR La Poste (9 170), `ARECLAREJ_7_IMP` lettre de réclamation DCA (8 189), impression des
+1. **Éditions restantes — 641 P1** (583 modèles MAQUETTE, 57 codes lot 1, 1 maquette Crystal). Par volume : `3801_JLRAR` imprimé LRAR La
+   Poste (9 170), `ARECLAREJ_7_IMP` lettre de réclamation DCA (8 189), impression des
    minutes REDA (8 149 ; décision du chef : la V3 les fabrique, gabarits REDA repris en base V3, rien ne reste à RIG v2), `LOT2_JC_COMCC_DR` (7 895), `G38DCARELANCE1` (7 669), `LOT2_JC_NOTIFCC_DR` (7 337),
    `LOT2_JC_COMCC_PR` (6 109), `LOT2_ETAT_END_RSM` (5 943), `LOT2_JC_NOTIFCC_PR` (5 446), `IM_BORD_INS_ACC` (5 281), `3801_CODE_BARRE_DJ`
    (4 981). Par chemin : les extracteurs qui manquent sur la partie commune du lot 10 (EDIT_PC, ALL_INSCRIPTIONS_LOT2, EDIT_MESUR, EDIT_CMD,
@@ -262,7 +266,7 @@ Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 202
    manque, `EditionsV2.cs`, `EditionsRcsV2.cs`, `EditionsEvenementV2.cs`, `EditionsEtatsV2.cs` et `LignesEditionV2.cs` restent des fils P1.
 2. **Échanges restants — 11 partenaires P1**, un lot par partenaire, sur le chemin de la passe 2 (`Serveur/Socle/Echanges/`, flux en `edi.*`,
    témoin V2 compilé, `Echanges:<Partenaire>:Greffes`) :
-   - **LRAR** : l'envoi vers la plieuse (la V3 fabrique maintenant 133 modèles, dont 130 en archive web .doc et non en PDF), preuves de
+   - **LRAR** : l'envoi vers la plieuse (la V3 fabrique maintenant 135 modèles de la table MAQUETTE, dont 130 en archive web .doc et non en PDF), preuves de
      dépôt et AR numériques, remboursement, renvoi d'un pli perdu ;
    - **Banque de France** : le reste (jugements EDI_BDF 2 698, MOF/ROF 2 989, correctifs, envoi CFT) ;
    - **Infogreffe** : 3 409 fichiers EDI, 3 513 commandes web, le Kbis XML complet (ferme `MessagesBatchV2.cs`) ;

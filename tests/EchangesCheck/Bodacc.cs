@@ -161,9 +161,15 @@ internal static class BancBodacc
                 SET IDENTITY_INSERT {schema}.BORDEREAU OFF;
                 """, ("@x", DonneesPcl));
 
+        // Le jour du passage, lu UNE seule fois, juste avant la premiere date posee : la veille ci-dessous, la soiree de la V3 (21:00 heure du
+        // greffe), le nom attendu des fichiers et la comparaison des dates en partent (le temoin V2 joue la sienne dans les secondes qui suivent,
+        // a l'heure reelle). Relu a chaque comparaison (corrige au lot 14 du plan-e9308773), un passage qui franchissait minuit cherchait la
+        // soiree jouee au jour suivant et rougissait sans defaut (contre-epreuve : « aujourd'hui » force au lendemain a la comparaison).
+        var aujourdhui = DateTime.Today;
+
         // Flux deja la dans la base EDI : l'essai en erreur d'une annonce d'immatriculation (repris, pas double), un flux d'un greffe
         // inactif, un flux d'un autre EDI.
-        var veille = DateTime.Today.AddDays(-1).AddHours(21);
+        var veille = aujourdhui.AddDays(-1).AddHours(21);
         var reprise = choisies.First(c => (string)c[1] == "immatriculation" && (string)c[2] == "C");
         var fluxAnciens = new (string Edi, string Greffe, int Etat, string Texte, int RigId, string? Erreur)[]
         {
@@ -224,7 +230,7 @@ internal static class BancBodacc
         Exiger(codeV2 == 0 && resumeV2.Success, $"le code V2 extrait et construit ({Resume(sortieV2)})");
 
         var paris = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
-        DateTime Utc(int h, int m) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(DateTime.Today.AddHours(h).AddMinutes(m), DateTimeKind.Unspecified), paris);
+        DateTime Utc(int h, int m) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(aujourdhui.AddHours(h).AddMinutes(m), DateTimeKind.Unspecified), paris);
         var fiches = (await catalogue.ListerAsync()).ToDictionary(f => f.Code);
         async Task<string> Dues(string code, int h, int m) => string.Join(",", await envoi.ChargesDuesAsync(fiches[code], Utc(h, m), CancellationToken.None));
         Exiger(await Dues(G1, 20, 59) == "" && await Dues(G1, 21, 0) == EnvoiAnnoncesBodacc.ChargeExtraire && await Dues(Inactif, 21, 0) == "",
@@ -235,7 +241,7 @@ internal static class BancBodacc
         horloge.Utc = Utc(21, 1);
         await Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire);
         await Traiter(G2, EnvoiAnnoncesBodacc.ChargeExtraire);
-        var demain = (DateTime.Today.AddDays(1) - DateTime.Today).Days;
+        var demain = (aujourdhui.AddDays(1) - aujourdhui).Days;
         Exiger(await Dues(G1, 21, 4) == "" && await Dues(G1, 21, 5) == EnvoiAnnoncesBodacc.ChargeConstruire && await Dues(G1, 6, 0) == ""
                && string.Join(",", await envoi.ChargesDuesAsync(fiches[G1], Utc(21, 0).AddDays(demain), CancellationToken.None)).StartsWith(EnvoiAnnoncesBodacc.ChargeExtraire, StringComparison.Ordinal),
             "planification : apres l'extraction, « construire » est du a 21:05, pas a 21:04 ni a 06:00 ; plus d'« extraire » ce soir (les annonces en erreur restent « a envoyer ») ; jumeau : le lendemain a 21:00, elles sont reprises, comme la V2");
@@ -252,8 +258,9 @@ internal static class BancBodacc
             @"<dateHeureEmission>(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)</dateHeureEmission>", m => Dans(DateTime.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)) ? "<dateHeureEmission>{emission}</dateHeureEmission>" : m.Value),
             @"^\d\d/\d\d/\d{4} \d\d:\d\d:\d\d$", m => Dans(DateTime.ParseExact(m.Value, "dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)) ? "{transmission}" : m.Value),
             @"RIG\.XML\.RigXml(\r\n - .*? \(ligne (\d+)\)(\r\n(?! - ).*)*)+", m => "{erreur de schema ligne " + string.Join(",", m.Groups[2].Captures.Select(c => c.Value)) + "}", RegexOptions.Singleline);
-        // Une date de la soiree : celle de la V2 (l'heure reelle du banc) ou celle de la V3 (21:00 a 21:10, le soir joue, ou le lendemain).
-        bool Dans(DateTime t) => (t >= debut.AddSeconds(-1) && t <= fin) || (t.TimeOfDay >= new TimeSpan(21, 0, 0) && t.TimeOfDay <= new TimeSpan(21, 10, 0) && t.Date >= DateTime.Today && t.Date <= DateTime.Today.AddDays(1));
+        // Une date de la soiree : celle de la V2 (l'heure reelle du banc) ou celle de la V3 (21:00 a 21:10, le soir joue, ou le lendemain), le jour
+        // etant celui du debut du passage (aujourdhui), pas celui de la comparaison.
+        bool Dans(DateTime t) => (t >= debut.AddSeconds(-1) && t <= fin) || (t.TimeOfDay >= new TimeSpan(21, 0, 0) && t.TimeOfDay <= new TimeSpan(21, 10, 0) && t.Date >= aujourdhui && t.Date <= aujourdhui.AddDays(1));
         string Cellule(object? v) => v switch
         {
             null => "NULL",
@@ -310,7 +317,7 @@ internal static class BancBodacc
             xml.Schemas = schemas;
             xml.Validate((_, e) => invalide += e.Message);
             var avis = xml.DocumentElement!["listeAvis"]!.ChildNodes.Count;
-            var attendu = f.PrefixeFichier + DateTime.Today.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + id.ToString(CultureInfo.InvariantCulture)[^4..];
+            var attendu = f.PrefixeFichier + aujourdhui.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + id.ToString(CultureInfo.InvariantCulture)[^4..];
             var ok = nom == attendu + ".XML.zip" && entree.Nom == attendu + ".xml" && invalide == "" && xml.DocumentElement["numeroTransmission"]!.InnerText == id.ToString(CultureInfo.InvariantCulture)
                      && xml.DocumentElement.GetAttribute("noNamespaceSchemaLocation", "http://www.w3.org/2001/XMLSchema-instance") == f.Schema
                      && (f.ParBordereau || avis == flux) && chemin is not null && File.ReadAllBytes(chemin).SequenceEqual(contenu);
