@@ -114,10 +114,24 @@ public static class FluxSortants
     {
         var lus = new List<FluxAReunir>();
         if (greffes.Count == 0) return lus;
-        await using var cmd = new SqlCommand("""
-            SELECT f.Id, f.CodeGreffe, f.RigId, f.Flux
+        // Le releve est fige avant l'installation de BodaccSource. Surtout pas de jointure
+        // interne sur la source : sa disparition sur un flux recent doit faire echouer le lot.
+        var bodacc = AnnoncesBodacc.Familles.Any(f => f.CodeEdi == codeEdi);
+        const string controle = """
+            , CASE WHEN s.IdFlux IS NOT NULL AND h.IdFlux IS NULL AND s.IdFichier IS NULL AND f.IdFichier IS NULL
+                   AND s.CodeEdi = f.CodeEdi AND s.CodeGreffe = f.CodeGreffe AND s.RigId = f.RigId
+                   AND s.EmpreinteFlux = HASHBYTES('SHA2_256', f.Flux) THEN 1 ELSE 0 END
+            """;
+        const string liens = """
+            LEFT JOIN edi.BodaccEnAttenteDeReprise h ON h.IdFlux = f.Id
+            LEFT JOIN edi.BodaccSource s ON s.IdFlux = f.Id
+            """;
+        await using var cmd = new SqlCommand($"""
+            SELECT f.Id, f.CodeGreffe, f.RigId, f.Flux {(bodacc && tx is not null ? controle : "")}
             FROM edi.FluxSortant AS f
+            {(bodacc ? liens : "")}
             WHERE f.CodeEdi = @edi AND f.Etat = @extrait
+              {(bodacc ? "AND (h.IdFlux IS NULL OR s.IdFlux IS NOT NULL)" : "")}
               AND f.CodeGreffe IN (SELECT value FROM STRING_SPLIT(@greffes, ','))
             ORDER BY f.CodeGreffe, f.CreeLe, f.Id;
             """, commune, tx);
@@ -126,7 +140,13 @@ public static class FluxSortants
         cmd.Parameters.Add(new SqlParameter("@greffes", SqlDbType.VarChar, -1) { Value = string.Join(',', greffes) });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
+        {
+            // La planification (sans transaction) doit programmer la construction pour
+            // que le refus soit journalise. Controler meme un XML illisible avant integration.
+            if (bodacc && tx is not null && r.GetInt32(4) != 1)
+                throw new InvalidDataException($"Flux BODACC manquant ou modifie depuis son extraction (flux {r.GetInt32(0)}).");
             lus.Add(new FluxAReunir(r.GetInt32(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? [] : (byte[])r[3]));
+        }
         return lus;
     }
 

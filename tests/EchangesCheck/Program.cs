@@ -44,6 +44,11 @@ int Fin()
     Console.WriteLine(echecs.Count == 0 ? "EchangesCheck : VERT" : $"EchangesCheck : ROUGE ({echecs.Count} echec(s))");
     return echecs.Count == 0 ? 0 : 1;
 }
+// tests.ps1 lance sans arguments. Sur un poste sans copie autorisée, limiter explicitement
+// le passage aux sections entièrement synthétiques, sans changer les contrôles du banc complet.
+var synthetique = args.Length == 0 && Environment.GetEnvironmentVariable("RIGV3_ECHANGES_SYNTHETIQUES") == "1";
+if (synthetique) Console.WriteLine("Sélection synthétique uniquement : Banque de France, migration BODACC et retours LRAR.");
+if (args is ["--bodacc-migration"]) { await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --bodacc » : la seule section BODACC (lot 6 du plan-e9308773, Bodacc.cs), pour la rejouer sans les autres.
 if (args is ["--bodacc"]) { await BancBodacc.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
@@ -325,13 +330,15 @@ var fautifs = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "Echan
     .Where(f => reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
 Exiger(fautifs.Count == 0, $"aucun appel reseau dans Serveur/Socle/Echanges, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");
 
-await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
+if (!synthetique) await BancDemat.JouerAsync(racine, Exiger);   // lot 8 du plan-e9308773 : depots dematerialises (Demat.cs)
 
 try { Directory.Delete(dossierSortie, true); Directory.Delete(tmpTemoin, true); }
 catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message); }
 
+if (synthetique) await BancBodacc.MigrationAsync(racine, sourcesV2, Exiger);
 // --- 6. Les retours La Poste des LRAR Premium (lot 5 du plan-e9308773) : leur section, tests\EchangesCheck\Lrar.cs.
 await BancLrar.JouerAsync(racine, sourcesV2, dossierTemoin, Exiger);
+if (synthetique) return Fin();
 await BancEnvoiLrar.JouerAsync(Exiger);
 
 // --- 7. Les annonces BODACC (lot 6 du plan-e9308773) : leur section, tests\EchangesCheck\Bodacc.cs.
