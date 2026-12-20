@@ -50,7 +50,8 @@ internal static partial class Programme
         Console.WriteLine();
         Console.WriteLine("=== Modèles RIG .html des processus judiciaires : XML extrait par la V3, document fabriqué depuis ce XML");
         var lignes = LignesProcessus();
-        var references = ReferencesHtml.Select(r => r.Modele).ToHashSet(StringComparer.Ordinal);
+        // La notification est éprouvée séparément avec sa réouverture et sa remise (CourrierLrar.cs).
+        var references = ReferencesHtml.Select(r => r.Modele).Append(Notification).ToHashSet(StringComparer.Ordinal);
         var repris = FluxModelesHtml.ModelesRepris.Where(r => ProcessusJudiciaires.Contains(r.Processus) && !references.Contains(r.Modele)).ToList();
         var couverts = lignes.Where(l => l.Statut == "couvert" && !references.Contains(l.Modele)).ToList();
         Exiger(repris.Count > 0, $"la V3 reprend des modèles de {string.Join(", ", ProcessusJudiciaires)} ({repris.Count})");

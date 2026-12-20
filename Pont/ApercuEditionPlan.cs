@@ -6,7 +6,6 @@ using System.Net.Http;   // HttpRequestException : un projet WPF n'importe pas S
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
-using Microsoft.CSharp.RuntimeBinder;
 using RigV3.Contrats.EcransGeneres;
 
 namespace RigV3Desktop.Pont;
@@ -188,14 +187,11 @@ public sealed class ErreurApercu(string message) : Exception(message);
 /// </summary>
 public static class ConversionWord
 {
-    /// <summary>Au-dela, la conversion est abandonnee (Word bloque sur un document) : le motif le dit.</summary>
-    private static readonly TimeSpan Delai = TimeSpan.FromSeconds(90);
-
-    internal const string SansWord = "Word n'est pas installé sur ce poste : ce document Word ne peut pas se montrer ici.";
+    internal const string SansWord = WordProtege.SansWord;
 
     private static readonly string[] FormatsWord = [".doc", ".docx", ".dot", ".dotx", ".rtf"];
     private static readonly byte[] Ole = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
-    private static readonly SemaphoreSlim UneALaFois = new(1, 1);
+
     private static readonly ConcurrentDictionary<string, Lazy<Task<byte[]>>> Converties = new(StringComparer.Ordinal);
     /// <summary>Les documents convertis gardes pendant la session ; au-dela, la reserve repart de zero.</summary>
     private const int Reserve = 40;
@@ -226,71 +222,7 @@ public static class ConversionWord
 
     private static async Task<byte[]> ConvertirAsync(byte[] contenu, string extension)
     {
-        if (Type.GetTypeFromProgID("Word.Application") is not { } word) throw new ErreurApercu(SansWord);
-        var dossier = Path.Combine(Path.GetTempPath(), "RigV3", "Apercus", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dossier);
-        var source = Path.Combine(dossier, "document" + extension);
-        var pdf = Path.Combine(dossier, "document.pdf");
-        try
-        {
-            await File.WriteAllBytesAsync(source, contenu);
-            if (!await UneALaFois.WaitAsync(Delai)) throw new ErreurApercu("Word est occupé par un autre aperçu : réessayez dans un instant.");
-            var fin = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            // Word est un serveur COM a appartement unique : il est pilote depuis un fil STA a lui.
-            var fil = new Thread(() =>
-            {
-                try { Exporter(word, source, pdf); fin.SetResult(); }
-                catch (Exception e) { fin.SetException(e); }
-                finally { UneALaFois.Release(); }
-            }) { IsBackground = true, Name = "RigV3 aperçu Word" };
-            fil.SetApartmentState(ApartmentState.STA);
-            fil.Start();
-            try
-            {
-                await fin.Task.WaitAsync(Delai);
-                return await File.ReadAllBytesAsync(pdf);
-            }
-            catch (TimeoutException)
-            {
-                throw new ErreurApercu($"Word n'a pas converti le document en {Delai.TotalSeconds:0} secondes : « Ouvrir » le montre dans Word.");
-            }
-            catch (Exception e) when (e is COMException or RuntimeBinderException or InvalidCastException or IOException or UnauthorizedAccessException)
-            {
-                throw new ErreurApercu($"Word n'a pas converti le document ({e.Message.Trim()}) : « Ouvrir » le montre dans Word.");
-            }
-        }
-        finally
-        {
-            // Un Word abandonne apres le delai tient encore le fichier : le dossier reste alors dans le dossier temporaire.
-            try { Directory.Delete(dossier, recursive: true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        }
-    }
-
-    /// <summary>Ouvre <paramref name="source"/> en lecture seule dans un Word sans fenetre et l'exporte en PDF dans <paramref name="pdf"/>.</summary>
-    private static void Exporter(Type type, string source, string pdf)
-    {
-        dynamic word = Activator.CreateInstance(type) ?? throw new ErreurApercu(SansWord);
-        // Une instance lancee par l'automation est invisible ; une fenetre Word de l'agent ne se ferme jamais d'ici.
-        bool lancee = !(bool)word.Visible;
-        var alertes = word.DisplayAlerts;
-        dynamic? document = null;
-        try
-        {
-            word.DisplayAlerts = 0;                                          // wdAlertsNone : aucune boite de dialogue
-            document = word.Documents.Open(source, false, true, false);      // FileName, ConfirmConversions, ReadOnly, AddToRecentFiles
-            document.ExportAsFixedFormat(pdf, 17);                           // wdExportFormatPDF
-        }
-        finally
-        {
-            if (document is not null)
-            {
-                document.Close(0);                                           // wdDoNotSaveChanges
-                Marshal.FinalReleaseComObject(document);
-            }
-            if (lancee && (int)word.Documents.Count == 0) word.Quit();
-            else word.DisplayAlerts = alertes;
-            Marshal.FinalReleaseComObject(word);
-        }
+        try { return await WordProtege.ConvertirAsync(contenu, extension); }
+        catch (InvalidDataException e) { throw new ErreurApercu(e.Message); }
     }
 }

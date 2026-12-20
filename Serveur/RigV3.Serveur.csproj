@@ -17,6 +17,15 @@
     <!-- Completer la copie de dev ecrit une ligne comme le transfert l'aurait ecrite (Outils/Repetition/CompleterCopie.cs) : memes noms, memes
          identifiants de correspondance (Recopie/Catalogue.cs, Sql), sans en faire une seconde version. -->
     <InternalsVisibleTo Include="RigV3.Repetition" />
+    <InternalsVisibleTo Include="EditionsCheck" />
+    <Compile Include="../Pont/CourrierLrar.cs" Link="Socle/Editions/WordProtege.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('C:\RIG\Bin Dot Net Gac\AmiAspose.dll') and Exists('C:\RIG\Bin Dot Net Gac\Aspose.Words.dll')">
+    <ProjectReference Include="../Outils/ConversionCourrier/ConversionCourrier.csproj" ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="OutputPath;BaseOutputPath;BaseIntermediateOutputPath" />
+    <Content Include="../Outils/ConversionCourrier/bin/$(Configuration)/net48/ConversionCourrier.exe"
+             Link="ConversionCourrier.exe" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -60,7 +60,7 @@ internal static partial class BancLrar
                                                                               $"-p:OutputPath={sortieTemoin}", $"-p:SourcesV2={sourcesV2}"]);
         var exeTemoin = Path.Combine(sortieTemoin, "OracleLrar.exe");
         Exiger(codeConstruction == 0 && File.Exists(exeTemoin) && File.Exists(sourceEntrant),
-            $"le temoin V2 des retours La Poste se construit depuis les sources V2 non modifiees (net48){(codeConstruction == 0 ? "" : " : " + Dernieres(journalConstruction))}");
+            $"le temoin V2 des retours La Poste se construit depuis les sources V2 non modifiees (net48){(codeConstruction == 0 ? "" : " : " + (journalConstruction.Split('\n').FirstOrDefault(l => l.Contains("error ", StringComparison.OrdinalIgnoreCase))?.Trim() ?? Dernieres(journalConstruction)))}");
         if (codeConstruction != 0) return;
 
         // --- 6.1 Les bases jetables des deux mondes.
@@ -80,7 +80,8 @@ internal static partial class BancLrar
 
         const string TablesCentre = """
             CREATE TABLE dbo.IMP_ENVELOPPE (IENV_ID_IMP_ENVELOPPE int NOT NULL PRIMARY KEY, IENV_CODEGREFFE varchar(5) NULL, IENV_NUM_DEMANDE varchar(20) NULL,
-                IENV_DATAMATRIX_TIMBRE varchar(80) NULL, IENV_TYPE_TIMBRE varchar(20) NULL, IENV_CIP_ID_PLI varchar(14) NULL, IENV_DELETED bit NOT NULL);
+                IENV_DATAMATRIX_TIMBRE varchar(80) NULL, IENV_TYPE_TIMBRE varchar(20) NULL, IENV_CIP_ID_PLI varchar(14) NULL, IENV_DELETED bit NOT NULL,
+                IENV_DATE_AFFRANCHISSEMENT datetime NULL, IENV_DATE_DISTRIBUTION datetime NULL);
             CREATE TABLE dbo.SUIVI_ENVELOPPE (SVE_ID_SUIVI_ENVELOPPE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, SVE_IENV_ID_IMP_ENVELOPPE int NULL,
                 SVE_DATE_DEPOT datetime NULL, SVE_CODE_STATUT varchar(40) NOT NULL, SVE_DATE_HEURE_CHANGEMENT_STATUT datetime NULL,
                 SVE_SITE_CHANGEMENT_STATUT varchar(30) NOT NULL, SVE_DATE_HEURE_ENREGISTREMENT_AMITEL datetime NULL, SVE_IS_NEW bit NULL);
@@ -94,7 +95,8 @@ internal static partial class BancLrar
         const string TablesGreffe = """
             CREATE TABLE {0}.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(15) NOT NULL,
                 LRARI_DATE_RECEPTION_NPAI_X datetime NULL, LRARI_DATE_NON_RECLAMEE_X datetime NULL, LRARI_DATE_PAS_ENVOYE_X datetime NULL,
-                LRARI_DATE_REFUSE_X datetime NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_SLN_CITATION bit NOT NULL, LRARI_ID_ENVELOPPE int NULL,
+                -- RIG_DEV, sys.default_constraints : CreateLrarInfo ne renseigne pas ce champ au renvoi.
+                LRARI_DATE_REFUSE_X datetime NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_SLN_CITATION bit NOT NULL DEFAULT (0), LRARI_ID_ENVELOPPE int NULL,
                 LRARI_SMARTDATA varchar(80) NULL, LRARI_ID_PLI_CIP char(14) NULL, LRARI_MODE_TRAITEMENT varchar(40) NULL, LRARI_DATE_VALIDATION_RIG datetime NULL,
                 LRARI_UTIL_MODIF varchar(max) NULL, LRARI_NUM_LRAR_RENVOYE varchar(13) NULL);
             CREATE TABLE {0}.LRAR_DEMAT (LRDMT_ID_LRDMT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRDMT_DATE_DEPOT datetime NOT NULL, LRDMT_CODE_STATUT varchar(40) NOT NULL,
@@ -148,14 +150,15 @@ internal static partial class BancLrar
                 await Sql(cn, "INSERT INTO dbo.SUIVI_ENVELOPPE_CODE_STATUT (SVECS_CODE_STATUT, SVECS_DESCRIPTION_STATUT, SVECS_TYPE_DATE_RIG) VALUES (@c, @d, @t);",
                     ("@c", c[0]), ("@d", c[1]), ("@t", c[2] == "" ? null : c[2]));
 
-        async Task Enveloppe(int id, string? greffe, string typeTimbre = "LR", bool supprimee = false, bool avecTimbre = true)
+        async Task Enveloppe(int id, string? greffe, string typeTimbre = "LR", bool supprimee = false, bool avecTimbre = true, DateTime? affranchissement = null)
         {
             foreach (var cn in new[] { v2Commun.Connexion, v3Plieuse.Connexion })
                 await Sql(cn, """
-                    INSERT INTO dbo.IMP_ENVELOPPE (IENV_ID_IMP_ENVELOPPE, IENV_CODEGREFFE, IENV_NUM_DEMANDE, IENV_DATAMATRIX_TIMBRE, IENV_TYPE_TIMBRE, IENV_CIP_ID_PLI, IENV_DELETED)
-                    VALUES (@id, @g, @d, @t, @tt, @cip, @s);
+                    INSERT INTO dbo.IMP_ENVELOPPE (IENV_ID_IMP_ENVELOPPE, IENV_CODEGREFFE, IENV_NUM_DEMANDE, IENV_DATAMATRIX_TIMBRE, IENV_TYPE_TIMBRE, IENV_CIP_ID_PLI, IENV_DELETED, IENV_DATE_AFFRANCHISSEMENT)
+                    VALUES (@id, @g, @d, @t, @tt, @cip, @s, @affranchissement);
                     """, ("@id", id), ("@g", greffe), ("@d", "D" + id), ("@t", avecTimbre ? "DM" + id : null), ("@tt", typeTimbre),
-                    ("@cip", avecTimbre ? Cip(id) : null), ("@s", supprimee));
+                    ("@cip", avecTimbre ? Cip(id) : null), ("@s", supprimee),
+                    ("@affranchissement", affranchissement));
         }
         async Task Statut(int id, int env, string code, double heures, DateTime? depot = null, DateTime? enregistre = null)
         {
@@ -197,7 +200,9 @@ internal static partial class BancLrar
         }
 
         // Enveloppes, lettres, statuts : un cas par ligne (a..l = branches du cadrage, 1..21 = cas limites).
-        foreach (var e in new[] { 1001, 1002, 1003, 1004, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1022, 1023, 1024 }) await Enveloppe(e, G1);
+        // La preuve de dépôt de 1001 exige le timbre recommandé et la date du dépôt du statut 101.
+        await Enveloppe(1001, G1, "3", affranchissement: Il(120).Date.AddDays(-1));
+        foreach (var e in new[] { 1002, 1003, 1004, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1022, 1023, 1024 }) await Enveloppe(e, G1);
         await Enveloppe(1020, G1, typeTimbre: "0");             // l : lettre simple
         await Enveloppe(1021, G1, supprimee: true);             // l : enveloppe supprimee
         await Enveloppe(1025, G1, avecTimbre: false);           // h : ni timbre ni pli CIP
@@ -474,8 +479,9 @@ internal static partial class BancLrar
         var remboursementsV3 = Convert.ToInt32(await Scalaire(v3Plieuse.Connexion, "SELECT COUNT(*) FROM dbo.REMBOURSEMENT_ENVELOPPE;"), CultureInfo.InvariantCulture);
         Exiger(remboursementsV2.SequenceEqual([$"{G1} | 1012"]) && remboursementsV3 == 0 && dernierBilan.Remboursements == 1,
             $"ECART NOMME, remboursement La Poste : la V2 ecrit REMBOURSEMENT_ENVELOPPE dans COMMUN_RIG ({string.Join(", ", remboursementsV2)}), la V3 n'y ecrit pas et le compte au bilan ({dernierBilan.Remboursements})", "k");
-        Exiger(dernierBilan.PlisPerdus.Count == 1 && dernierBilan.PlisPerdus[0].StartsWith(Num(1009), StringComparison.Ordinal),
-            $"ECART NOMME, renvoi d'un pli perdu de surveillance : la V3 ne le renvoie pas et le signale ({string.Join(" | ", dernierBilan.PlisPerdus)})", "i");
+        Exiger(dernierBilan.PlisPerdus.Count == 0 &&
+               (int)(await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar WHERE Nature='Renvoi'"))! == 0,
+            "pli de surveillance 1009 perdu : sans autorisation, aucune demande de renvoi", "i");
         Exiger(await LettreTexte(mv3, G1, 1024) == lettresInitiales[1024] && string.Join(" ; ", await DematTexte(mv3, G1, 1024)) == lettresInitiales[-1024]
                && await EtatFlux(320) == "2 " && await EtatFlux(321) == "2 ",
             "bascule : des statuts deja integres par la V2 sont relus par la V3, integres, et la lettre comme ses lignes LRAR_DEMAT restent telles quelles", "20");
@@ -631,6 +637,42 @@ internal static partial class BancLrar
             + $"base pas creee ({PasCree}) : refus au planificateur (« {pasCreee?.Message} ») ; jumeaux : par « * » il est saute sans bruit, {G1} reste du", "3");
 
         await PreuvesAsync(mv2, mv3, exeTemoin, ArgumentsTemoin(), exiger);
+
+        // LrarInfo.RenvoyerPliPerdu:274-323 : la V2 numérote déjà le clone. Le greffe V3
+        // garde son projet local, sans produire de numéro postal ni d'envoi.
+        await Parametres(parametresNominaux);
+        await Lettre(G1, 1601);
+        await Cas(1601, G1, (880, "AMIREC_LR_PLI_PERDU", 72));
+        await Sql(mv2.BaseG1, """
+            CREATE TABLE dbo.CloneEdition (Id int IDENTITY(2000,1) PRIMARY KEY, SourceId int, Numero varchar(13),
+                ModeEnvoi int, Groupe varchar(40), Dossier int, Phase char(1));
+            """);
+        foreach (var m in mondes)
+            await Sql(m.BaseG1, $"""
+                INSERT INTO {m.Schema}.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM)
+                    VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');
+                INSERT INTO {m.Schema}.DEMANDE_EDITION VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
+                INSERT INTO {m.Schema}.GROUPE_IMPRESSION VALUES ('G2','AMIJUD','I',GETDATE(),NULL);
+                """, ("@n", Num(1601)));
+        var (codeRenvoi, sortieRenvoi) = await Lancer(exeTemoin, ArgumentsTemoin());
+        var renvoi = await IntegrerV3(G1);
+        var clones = await Lignes(mv2.BaseG1, """
+            SELECT c.SourceId,c.ModeEnvoi,c.Groupe,c.Dossier,c.Phase FROM dbo.CloneEdition c
+            JOIN dbo.LRAR_INFOS i ON i.LRARI_NUM_LRAR_RENVOYE=c.Numero WHERE i.LRARI_NUM_LRAR=@n
+            """, ("@n", Num(1601)));
+        var projets = await Lignes(mv3.BaseG1, """
+            SELECT e.SourceId,e.ModeEnvoi,e.Groupe,e.Dossier,e.Phase FROM edi.DemandeLrar r
+            JOIN v2.LRAR_INFOS i ON i.LRARI_NUM_LRAR=r.Numero
+            CROSS APPLY OPENJSON(r.Editions) WITH (SourceId int,ModeEnvoi int,Groupe varchar(40),Dossier int,Phase char(1)) e
+            WHERE r.Nature='Renvoi' AND r.IdEnveloppe=1601 AND r.Numero=@n AND i.LRARI_NUM_LRAR_RENVOYE IS NULL
+            """, ("@n", Num(1601)));
+        var statutV2 = await Lignes(mv2.Edi, "SELECT FLUENT_ETAT,FLUENT_ERREUR FROM dbo.FLUX_ENTRANT WHERE FLUENT_RIG_ID=880");
+        var relanceRenvoi = await IntegrerV3(G1);
+        Exiger(codeRenvoi == 0 && renvoi.PlisPerdus.SequenceEqual([Num(1601)]) && clones.SequenceEqual(["5 | 64 | G2 | 400 | P"])
+               && projets.SequenceEqual(clones) && relanceRenvoi.PlisPerdus.Count == 0,
+            $"pli perdu 1601 autorisé : projet unique conforme au clone V2, sans émission. Statut V2 [{string.Join(", ", statutV2)}], " +
+            $"clones [{string.Join(", ", clones)}], projets [{string.Join(", ", projets)}], renvois {renvoi.PlisPerdus.Count} puis {relanceRenvoi.PlisPerdus.Count}. " +
+            $"{string.Join(", ", renvoi.Erreurs)}{(codeRenvoi == 0 ? "" : Dernieres(sortieRenvoi))}", "i");
 
         // --- 6.7 Ce qui vaut pour tout le passage.
         Exiger(ecrituresCentre.Count == 0, $"la base du centre d'impression de la V3 n'a jamais change (somme de controle avant et apres chaque appel) ; connexion en lecture seule{Liste(ecrituresCentre)}");
