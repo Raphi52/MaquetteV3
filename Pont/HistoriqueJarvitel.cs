@@ -10,7 +10,7 @@ public sealed record MessageEchange(string De, string Texte, DateTimeOffset Inst
 /// <summary>Un echange de la barre Jarvitel : un fil Autowin, l'ecran d'ou il est parti, ses messages dans l'ordre.</summary>
 /// <param name="Numero">Le numero de la conversation POUR L'AGENT : 1 pour sa premiere, garde a vie. 0 dans un fichier
 /// d'avant le 17/12/2026, le temps que <see cref="HistoriqueJarvitel"/> le pose.</param>
-public sealed record EchangeJarvitel(string Fil, string Ecran, DateTimeOffset Debut, DateTimeOffset Dernier, MessageEchange[] Messages,
+public sealed record ConversationJarvitel(string Fil, string Ecran, DateTimeOffset Debut, DateTimeOffset Dernier, MessageEchange[] Messages,
                                      int Numero = 0);
 
 /// <summary>
@@ -38,9 +38,9 @@ public static class HistoriqueJarvitel
 
     /// <summary>Les echanges, le plus recent d'abord. Un fichier illisible leve JsonException : la liste le dit a l'agent.</summary>
     [JSInvokable("HistoriqueJarvitel.Lister")]
-    public static EchangeJarvitel[] Lister()
+    public static ConversationJarvitel[] Lister()
     {
-        var liste = FichierPartage.Lire<EchangeJarvitel>(Chemin, Options);
+        var liste = FichierPartage.Lire<ConversationJarvitel>(Chemin, Options);
         Numeroter(liste);
         return [.. liste.OrderByDescending(e => e.Dernier)];
     }
@@ -53,12 +53,12 @@ public static class HistoriqueJarvitel
     public static int? Noter(string fil, string? ecran, IReadOnlyList<MessageEchange> messages)
     {
         if (messages.Count == 0) return null;
-        return FichierPartage.Modifier<EchangeJarvitel, int>(Chemin, Options, liste =>
+        return FichierPartage.Modifier<ConversationJarvitel, int>(Chemin, Options, liste =>
         {
             Numeroter(liste);
             var i = liste.FindIndex(e => e.Fil == fil);
             var numero = i < 0 ? Suivant(liste) : liste[i].Numero;
-            if (i < 0) liste.Add(new EchangeJarvitel(fil, ecran ?? string.Empty, messages[0].Instant, messages[^1].Instant, [.. messages], numero));
+            if (i < 0) liste.Add(new ConversationJarvitel(fil, ecran ?? string.Empty, messages[0].Instant, messages[^1].Instant, [.. messages], numero));
             else liste[i] = liste[i] with { Dernier = messages[^1].Instant, Messages = [.. liste[i].Messages, .. messages] };
             if (liste.Count > EchangesAuPlus)
             {
@@ -71,10 +71,10 @@ public static class HistoriqueJarvitel
     }
 
     /// <summary>Le numero suit le plus grand deja donne, pas le nombre d'echanges : au-dela du plafond, aucun ne se repete.</summary>
-    private static int Suivant(List<EchangeJarvitel> liste) => liste.Count == 0 ? 1 : liste.Max(e => e.Numero) + 1;
+    private static int Suivant(List<ConversationJarvitel> liste) => liste.Count == 0 ? 1 : liste.Max(e => e.Numero) + 1;
 
     /// <summary>Donne un numero aux echanges notes avant qu'il n'existe, du plus ancien au plus recent.</summary>
-    private static void Numeroter(List<EchangeJarvitel> liste)
+    private static void Numeroter(List<ConversationJarvitel> liste)
     {
         foreach (var e in liste.Where(e => e.Numero == 0).OrderBy(e => e.Debut).ToArray())
             liste[liste.IndexOf(e)] = e with { Numero = Suivant(liste) };

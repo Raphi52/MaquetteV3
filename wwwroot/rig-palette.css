@@ -264,6 +264,8 @@
   opacity: 1;
 }
 .rig-palette__filtre--actif b { color: var(--rig-or-clair); }
+/* Nature morte : sur la pastille ivoire, l'or clair se confond avec le fond. */
+[data-rig-theme="bouquet"] .rig-palette__filtre--actif b { color: inherit; }
 
 /* ---- le corps : la liste a gauche, l'apercu a droite, deux panneaux de verre bombes ---- */
 .rig-palette__corps { display: flex; gap: 16px; min-height: 0; flex: 1; padding: 4px 16px 2px; }

@@ -156,6 +156,24 @@ const visibles = (e: Element) => [...e.children].filter((c) => !c.matches('.rig-
 const places = (colonne: Element) => visibles(colonne).reduce((n, c) => n + (c.matches('.rig-criteres__paire') ? c.childElementCount : Number((c as HTMLElement).dataset.haut ?? 1)), 0)
 const enteteColonne = (colonne: HTMLElement) => (colonne.dataset.sansTitre === undefined ? 1 : 0) + (colonne.querySelector(':scope > .rig-filtre-colonne-cherche') ? 1 : 0)
 
+const lacherLargeur = (bloc: HTMLElement) => { poser(bloc, 'largeur-figee', undefined); bloc.style.removeProperty('--rig-filtre-largeur') }
+/** Les choix qu'un « Filtrer… » ecarte reviennent le temps de ranger : la mesure est celle de la colonne entiere. Sans eux, la colonne
+ *  filtree retrecissait et celles de droite glissaient (relecture finale du plan-d19f5870 : 995 -> 757 px sur Demandes). */
+function montrerEcartes(panneau: HTMLElement): HTMLButtonElement[] {
+  for (const bloc of panneau.querySelectorAll<HTMLElement>('[data-largeur-figee]')) lacherLargeur(bloc)
+  const ecartes = [...panneau.querySelectorAll<HTMLButtonElement>('[data-valeurs] > .rig-bascule[hidden]')]
+  for (const b of ecartes) b.hidden = false
+  return ecartes
+}
+/** ... puis repartent, et leur colonne garde la largeur mesuree avec eux (rig-listes.css, data-largeur-figee). */
+function figerEcartes(ecartes: readonly HTMLButtonElement[]) {
+  for (const bloc of new Set(ecartes.map((b) => b.parentElement!))) {
+    bloc.style.setProperty('--rig-filtre-largeur', `${bloc.getBoundingClientRect().width}px`)
+    poser(bloc, 'largeur-figee', '')
+  }
+  for (const b of ecartes) b.hidden = true
+}
+
 /**
  * Le moins de rangees qui fait tenir toutes les colonnes dans la largeur de la barre ; puis la barre prend la hauteur du panneau.
  * Faux : il en faudrait plus de « plafond ». En dernier recours, les colonnes passent a la ligne et tout tient.
@@ -163,6 +181,7 @@ const enteteColonne = (colonne: HTMLElement) => (colonne.dataset.sansTitre === u
 function ranger(panneau: HTMLElement, plafond: number, dernierRecours: boolean): boolean {
   const barre = panneau.parentElement?.querySelector<HTMLElement>(':scope > .rig-lm > .rig-lm-tete')
   if (!barre) return true
+  const ecartes = montrerEcartes(panneau)
   poser(panneau, 'flux', undefined)
   const toutes = [...panneau.querySelectorAll<HTMLElement>('[data-colonne]')].map((e) => ({ e, n: places(e), sans: enteteColonne(e) }))
   // Une colonne sans rien a choisir (aucun detenteur, aucun greffe) ne montre pas son titre seul.
@@ -194,6 +213,7 @@ function ranger(panneau: HTMLElement, plafond: number, dernierRecours: boolean):
       tient = panneau.scrollWidth <= panneau.clientWidth + 1
     }
   }
+  figerEcartes(ecartes)
   barre.style.setProperty('--rig-filtres-h', `${panneau.offsetHeight}px`)
   return tient
 }
@@ -373,6 +393,7 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
       panneau.removeEventListener('click', effacer)
       panneau.removeEventListener('keydown', touche)
       for (const b of panneau.querySelectorAll<HTMLElement>('.rig-criteres__bloc > .rig-bascule[hidden]')) b.hidden = false
+      for (const bloc of panneau.querySelectorAll<HTMLElement>('[data-largeur-figee]')) lacherLargeur(bloc)
     }
   }, [panneau])
 

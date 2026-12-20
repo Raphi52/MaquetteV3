@@ -122,8 +122,11 @@ var rolesOrdinaires = Colonne0(await Lire(v2.Connexion, "SELECT TOP (3) r.HROLE_
 string R1 = rolesOrdinaires[0], R2 = rolesOrdinaires[1], R3 = rolesOrdinaires[2];
 string SansRole(string role) => $"NOT EXISTS (SELECT 1 FROM dbo.HABILIT_UTILISATEUR_ROLE_USER AS h WHERE h.HUROL_ID_UTLST = u.UTLST_ID_UTLST AND h.HUROL_NOM_ROLE = '{role}')";
 const string SansAncien = "NOT EXISTS (SELECT 1 FROM dbo.UTILISATEUR_A_POUR_ROLE AS a WHERE a.X_UTARL_ID_UTLST = u.UTLST_ID_UTLST)";
-// Comptabilite : une fonction (pas FONCVB6) qu'aucun role ne donne et qui a un menu a son nom ; une autre qui n'a que son ANCIEN nom.
-const string PasVb6 = "p.PROCF_TYPE NOT IN ('FONCVB6', 'OLD', 'VB6') AND NOT EXISTS (SELECT 1 FROM dbo.HABILIT_ROLE_USER_PROCESSUS AS h WHERE h.HRFON_CODE_PROC = p.PROCF_CODE_PROC)";
+// Comptabilite : une fonction (pas FONCVB6) qui a un menu a son nom ; une autre qui n'a que son ANCIEN nom. Un role peut les donner :
+// RIG_DEV, lu le 2026-12-18, donne chaque fonction de comptabilite par au moins un role (« FACT : RELCLI », « FACT : GPC », souvent
+// RCSNIV02). Ce qui compte pour les controles, c'est que le COMPTE du banc ne les ait par aucun de SES roles (SansRoleQuiDonne, sur
+// compteCompta) : son droit vient alors du menu seul. Lot 19 du plan-78e3a1ea.
+const string PasVb6 = "p.PROCF_TYPE NOT IN ('FONCVB6', 'OLD', 'VB6')";
 var fCompta = (await Texte(v2.Connexion, $"SELECT TOP (1) p.PROCF_CODE_PROC FROM dbo.PROCESSUS_ET_FONCTIONALITE AS p WHERE {PasVb6} AND EXISTS (SELECT 1 FROM dbo.EXPRESSO_MENU AS m " +
                                          "WHERE m.EXPME_CLE = p.PROCF_CODE_PROC COLLATE Latin1_General_BIN2) ORDER BY p.PROCF_CODE_PROC"))!;
 var anciensNoms = RepriseDroits.AnciensNomsDeMenu;
@@ -141,8 +144,15 @@ var hierarchie = await Nombre(v2.Connexion, "SELECT COUNT(*) FROM dbo.CATEGORIE 
                                             "WHERE d.CTGR_REFERENCE = 'FONCTIONEL' AND c.CTGR_REFERENCE IN ('ARTDEL', 'ENCUPDDEL') AND c.CTGR_NIVEAU = 6");
 Exiger(hierarchie == 2 && fSansCategorie.Length > 0, $"les fonctions de l'ancien systeme du banc sont dans RIG_DEV : ARTDEL et ENCUPDDEL (niveau 6) sous FONCTIONEL ({hierarchie}/2), {fSansCategorie} sans categorie");
 
-var compteRoles = await Compte($"{SansRole(R2)} AND {SansRole(R3)} AND EXISTS (SELECT 1 FROM dbo.HABILIT_UTILISATEUR_ROLE_USER AS h WHERE h.HUROL_ID_UTLST = u.UTLST_ID_UTLST)", "un role ajoute puis retire");
-var compteCompta = await Compte($"{SansMenu(fCompta)} AND {SansMenu(anciensNoms[fAncienNom])}", "un droit de comptabilite");
+// Les comptes que le responsable du banc modifie par un geste de la V3 (ServiceComptes) : ni Amitel ni administrateurs, qu'un responsable
+// de greffe ne gere pas (CompteGerableAsync). RIG_DEV a recu des comptes Amitel recents (275 arthur.lepley, 276, lus le 2026-12-18) :
+// le plus grand numero n'est plus un compte de greffe. Lot 19 du plan-78e3a1ea.
+const string Gerable = "u.UTLST_ISAMITEL = 0 AND u.UTLST_ISADMIN = 0";
+var compteRoles = await Compte($"{Gerable} AND {SansRole(R2)} AND {SansRole(R3)} AND EXISTS (SELECT 1 FROM dbo.HABILIT_UTILISATEUR_ROLE_USER AS h WHERE h.HUROL_ID_UTLST = u.UTLST_ID_UTLST)", "un role ajoute puis retire");
+string SansRoleQuiDonne(string fonction) => "NOT EXISTS (SELECT 1 FROM dbo.HABILIT_UTILISATEUR_ROLE_USER AS h JOIN dbo.HABILIT_ROLE_USER_PROCESSUS AS p " +
+                                            $"ON p.HRFON_NOM_ROLE = h.HUROL_NOM_ROLE WHERE h.HUROL_ID_UTLST = u.UTLST_ID_UTLST AND p.HRFON_CODE_PROC = '{fonction}')";
+var compteCompta = await Compte($"{SansMenu(fCompta)} AND {SansMenu(anciensNoms[fAncienNom])} AND {SansRoleQuiDonne(fCompta)} AND {SansRoleQuiDonne(fAncienNom)}",
+                                "un droit de comptabilite");
 var compteAncien = await Compte("EXISTS (SELECT 1 FROM dbo.UTILISATEUR_A_POUR_ROLE AS a JOIN dbo.COMPOSER_HABILITATION AS h ON h.X_CPSHB_ID_UTROL = a.X_UTARL_ID_UTROL " +
                                 "WHERE a.X_UTARL_ID_UTLST = u.UTLST_ID_UTLST AND h.X_CPSHB_REFERENCE_CTGR = 'FONCTIONEL' AND h.X_CPSHB_DEGRE = 3) AND NOT EXISTS (SELECT 1 FROM " +
                                 "dbo.UTILISATEUR_A_POUR_ROLE AS a JOIN dbo.COMPOSER_HABILITATION AS h ON h.X_CPSHB_ID_UTROL = a.X_UTARL_ID_UTROL WHERE a.X_UTARL_ID_UTLST = u.UTLST_ID_UTLST " +
@@ -155,7 +165,7 @@ var compteDomaine = await Compte($"{SansAncien} AND NOT EXISTS (SELECT 1 FROM db
                                  "ON p.HRFON_NOM_ROLE = h.HUROL_NOM_ROLE WHERE h.HUROL_ID_UTLST = u.UTLST_ID_UTLST AND p.HRFON_CODE_PROC IN ('ARTDEL', 'ENCUPDDEL'))",
                                  "un domaine a 0 dans l'ancien systeme");
 var compteImpossible = await Compte("1 = 1", "un droit que l'ancien systeme ne sait pas donner");
-var compteRefus = await Compte($"{SansRole(R3)}", "un refus de la V2");
+var compteRefus = await Compte($"{Gerable} AND {SansRole(R3)}", "un refus de la V2");
 Info($"comptes du banc (V2) : roles {compteRoles}, comptabilite {compteCompta}, ancien {compteAncien}, domaine {compteDomaine}, impossible {compteImpossible}, " +
      $"refus {compteRefus} ; roles {R1}, {R2}, {R3} ; comptabilite {fCompta} et {fAncienNom} (menu « {anciensNoms[fAncienNom]} ») ; sans categorie {fSansCategorie}");
 

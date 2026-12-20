@@ -40,7 +40,7 @@ import {
 import { ChoixMode, SaisieParLot } from './SaisieParLot'
 import { Dca, PanneauAnalyseDca, panneauAnalyseDca, saisiesReclamation } from '../analyseDca/PanneauAnalyseDca'
 
-export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
+export function FormeSaisie({ d, avecAnalyseDca = false }: { d: DescripteurEcranVue; avecAnalyseDca?: boolean | undefined }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
   const etapes = partiesDe(d)
@@ -157,7 +157,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   // L'ANALYSE DU DEPOT (plan-d1e0a60a, lot 5) : sous l'etape « Pièces jointes » d'un DCA dematerialise, le panneau de l'analyse prouvee.
   // « Réclamer avec ces motifs » pose la decision et le motif dans l'etape « Réclamation ou refus » et y mene l'agent : rien n'est envoye,
   // il choisit le code du motif et enregistre par « Créer » ; sans decision, « Créer » valide le depot comme avant.
-  const analyseDca = panneauAnalyseDca(d, etape, saisies)
+  const analyseDca = avecAnalyseDca ? panneauAnalyseDca(etape, saisies) : null
   const reclamerAvec = (texte: string) => {
     for (const [cle, v] of Object.entries(saisiesReclamation(texte))) changer(cle, v)
     const k = etapes.findIndex((e) => e.titre === Dca.etapeReclamation)

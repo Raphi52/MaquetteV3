@@ -136,9 +136,9 @@ export const PALETTES: Record<string, Palette> = {
     surFond: '#FFFFFF', voile: [12, 9, 7], corps: ['#2A2018', '#080605'], metal: ['#B98A34', '#FFF3CF', '#E8C472'],
   },
   bouquet: {
-    nuit: true, surface: '#2A1A16', texte: '#FAEEE6', second: '#D2B9AC', accent: '#F0A48E', surAccent: '#2A0F0A',
-    relancer: '#FF6E62', reprendre: '#F4B942', traiter: '#A9C08A', domaines: ['#F0A48E', '#A9C08A', '#F08A9A', '#E3B368'],
-    surFond: '#FFFFFF', voile: [22, 13, 9], corps: ['#6A2430', '#240C10'], metal: ['#C98A62', '#FFE9D6', '#F0C3A0'],
+    nuit: true, surface: '#1B1D20', texte: '#FCFAF4', second: '#DBD9D2', accent: '#EFD092', surAccent: '#20190D',
+    relancer: '#FF6E62', reprendre: '#F4B942', traiter: '#A9C08A', domaines: ['#EFD092', '#A9C08A', '#F08A9A', '#E3B368'],
+    surFond: '#FFFFFF', voile: [12, 14, 16], corps: ['#383A3B', '#0C0E10'], metal: ['#B78A43', '#FFF2CD', '#E4BD73'],
   },
   paon: {
     nuit: true, surface: '#0E2426', texte: '#EAF6F1', second: '#AFC8C2', accent: '#D8B456', surAccent: '#151003',

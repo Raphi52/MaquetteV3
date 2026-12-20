@@ -538,17 +538,25 @@ Exiger(refusDeux && refusBase && refusRejoue && refusNuit && refusRetard && refu
 // ====================================================================================================
 // D. Criteres de la beta (SOC-022 ; SOC-019 CA01, CA05)
 // ====================================================================================================
-var dossierVide = Path.Combine(temp, "beta-vide");
-Directory.CreateDirectory(dossierVide);
-var sortieReel = new StringWriter();
-var codeReel = await RigV3.Passage.LigneDeCommande.ExecuterAsync(["beta", "demarrer", "--carnet", carnetReel, "--dossier", dossierVide,
-    "--commune", SansPool(commune.Connexion), "--bancs", Path.Combine(racine, "tests")], sortieReel);
-Info(sortieReel.ToString().Trim().Replace("\n", "\n        "));
-var storiesReelles = DossierBeta.LireCarnet(carnetReel);
-Exiger(codeReel == 1 && sortieReel.ToString().Contains("MANQUE   SOC-022 CA01 : V3 complete") && sortieReel.ToString().Contains("encore « à valider »")
-       && sortieReel.ToString().Contains("MANQUE   SOC-019 CA01") && sortieReel.ToString().Contains("OK       SOC-022 CA02"),
-    $"SOC-022 CA01 : sur le carnet reel ({storiesReelles.Count} stories) et sans dossier, la beta ne demarre pas (code {codeReel}) : stories non validees, " +
-    "pas de certificat, ni repetition, ni formation ; les greffes beta du catalogue sont bien Le Puy, Chartres et Vienne");
+// Le carnet reel n'est que sur le poste qui le tient (RIGV3_CARNET) : absent, ce controle est un ECHEC qui le dit -- jamais
+// un vert -- et le reste du banc se joue quand meme (avant le 18/12/2026, l'absence arretait le banc ici sur
+// DirectoryNotFoundException, sans jouer la suite). Lot 19 du plan-78e3a1ea.
+if (Directory.Exists(carnetReel))
+{
+    var dossierVide = Path.Combine(temp, "beta-vide");
+    Directory.CreateDirectory(dossierVide);
+    var sortieReel = new StringWriter();
+    var codeReel = await RigV3.Passage.LigneDeCommande.ExecuterAsync(["beta", "demarrer", "--carnet", carnetReel, "--dossier", dossierVide,
+        "--commune", SansPool(commune.Connexion), "--bancs", Path.Combine(racine, "tests")], sortieReel);
+    Info(sortieReel.ToString().Trim().Replace("\n", "\n        "));
+    var storiesReelles = DossierBeta.LireCarnet(carnetReel);
+    Exiger(codeReel == 1 && sortieReel.ToString().Contains("MANQUE   SOC-022 CA01 : V3 complete") && sortieReel.ToString().Contains("encore « à valider »")
+           && sortieReel.ToString().Contains("MANQUE   SOC-019 CA01") && sortieReel.ToString().Contains("OK       SOC-022 CA02"),
+        $"SOC-022 CA01 : sur le carnet reel ({storiesReelles.Count} stories) et sans dossier, la beta ne demarre pas (code {codeReel}) : stories non validees, " +
+        "pas de certificat, ni repetition, ni formation ; les greffes beta du catalogue sont bien Le Puy, Chartres et Vienne");
+}
+else
+    Exiger(false, $"SOC-022 CA01 : sur le carnet reel -- {carnetReel} est absent de ce poste : non verifie, a rejouer la ou est le carnet (RIGV3_CARNET)");
 
 // Un dossier complet : trois stories (l'une change le geste de l'agent), citees par un banc, validees ; certificats ; repetitions ;
 // formation des 3 greffes beta ; validations ; defauts.

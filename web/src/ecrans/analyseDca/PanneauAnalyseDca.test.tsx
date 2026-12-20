@@ -257,13 +257,13 @@ const base = { mode: 'base', message: null, greffe: '3801', lignes: [], exemples
 const etapeFrise = (c: HTMLElement, titre: string) => [...c.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')].find((b) => b.textContent?.includes(titre))!
 const saisieDe = (c: HTMLElement, libelle: string) => c.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[aria-label="${libelle}"]`)
 
-async function ecranDca(descripteur = dca) {
+async function ecranDca(descripteur = dca, avecAnalyseDca = true) {
   const pont = installerFauxPont({
     'EcranGenere.Lignes': () => base,
     'AnalyseDca.Flux': () => serveur(fluxDuDossier),
     'AnalyseDca.Lire': () => serveur<AnalyseDuFlux>({ idFlux: 89220, analyse: analyse() }),
   })
-  const r = render(<EcranGenere descripteur={descripteur} />)
+  const r = render(<EcranGenere descripteur={descripteur} avecAnalyseDca={avecAnalyseDca} />)
   await waitFor(() => expect(r.container.querySelector('.rig-eg-note')).not.toBeNull())
   return { ...r, pont }
 }
@@ -300,8 +300,8 @@ describe('dans l’écran des comptes annuels', () => {
     expect(pont.appels.mock.calls.some((x) => String(x[0]).startsWith('AnalyseDca.'))).toBe(false)
   })
 
-  it('jumeau : une autre saisie générée avec une étape « Pièces jointes » n’a pas le panneau', async () => {
-    const { container } = await ecranDca({ ...dca, code: 'PROC_AUTRE' })
+  it('jumeau : une autre saisie générée avec une étape « Pièces jointes » n’a pas le panneau (l’aiguillage ne le pose pas)', async () => {
+    const { container } = await ecranDca({ ...dca, code: 'PROC_AUTRE' }, false)
     fireEvent.change(saisieDe(container, 'Origine')!, { target: { value: 'Dématérialisé (INPI, CREFO)' } })
     fireEvent.click(etapeFrise(container, 'Pièces jointes'))
     expect(container.querySelector('[aria-label="Analyse du dépôt"]')).toBeNull()
