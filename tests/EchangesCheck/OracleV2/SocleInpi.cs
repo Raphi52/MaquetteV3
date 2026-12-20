@@ -8,7 +8,7 @@
 //     l'EDI (EDI_SORTANT, EDI_SORTANT_GREFFE, EDI_SORTANT_PARAMETRE : donnee par la ligne de commande), VidiGED (le PDF d'un GUID : un fichier
 //     du dossier --pdf), l'archive zip (System.IO.Compression au lieu de SevenZip : le banc compare le CONTENU), AmiAsposePdf.RemoveFirstPage
 //     (PDFsharp au lieu d'Aspose : le banc compare les pages) ;
-//   - les OBJETS METIER que l'echange lit (ActeDepose, DepotRcs, ActionRcs, DossierRCS, InscritPM, Etablissement, AdresseBase, ABREGE_PIECE,
+//   - les OBJETS METIER que l'echange lit (ActeDepose, DepotRcs, ActionRcs, DossierRCS, InscritPM, InscritPP, CIVILITE, Etablissement, AdresseBase, ABREGE_PIECE,
 //     FORME_JURIDIQUE_UTI, Exercice, EvenementRcs, InpiTransDepotImr, RigParametre) : leurs requetes et leurs regles sont RECOPIEES de
 //     RigMetier et citees (fichier:ligne). Elles sont lues comme la V3 les lit (Serveur\Socle\Echanges\InpiImr.cs) : une erreur de lecture
 //     commune aux deux ne se verrait pas ici -- c'est l'ecart nomme du banc (traitements.md).
@@ -781,6 +781,21 @@ namespace RIG.EDI
 
 namespace RIG.METIER.TableRef
 {
+    /// <summary>RigMetier\TableRef\CIVILITE.cs:59-63,109-121. Une civilité absente ne fournit aucun préfixe.</summary>
+    public sealed class CIVILITE
+    {
+        public DBBool R_CIVILITE_SEXE_MASCULIN { get; } = new DBBool();
+        public DBBool R_CIVILITE_SEXE_FEMININ { get; } = new DBBool();
+        public string AbregeEdit { get; }
+        internal CIVILITE(SqlRigDataReader dr)
+        {
+            R_CIVILITE_SEXE_MASCULIN.Charger(dr["R_CIVILITE_SEXE_MASCULIN"]);
+            R_CIVILITE_SEXE_FEMININ.Charger(dr["R_CIVILITE_SEXE_FEMININ"]);
+            var valeur = Convert.ToString(dr["R_CIVILITE_VALEUR"]);
+            AbregeEdit = valeur != "PM" && valeur != "ND" ? Convert.ToString(dr["R_CIVILITE_ABREGE_EDIT"]) : "";
+        }
+    }
+
     /// <summary>ABREGE_PIECE (RigMetier\TableRef\ABREGE_PIECE.cs:60-70) : la ligne de cette valeur, ou null.</summary>
     public sealed class ABREGE_PIECE : SqlBase
     {
@@ -1032,6 +1047,8 @@ namespace RIG.METIER
         public DBString DSSRC_TYPE_RCS { get; }
         private InscritPM inscritPm;
         private bool inscritPmLu;
+        private InscritPP inscritPp;
+        private bool inscritPpLu;
         private DossierRCS(string greffe)
         {
             this.greffe = greffe;
@@ -1051,17 +1068,17 @@ namespace RIG.METIER
             }
         }
         public bool IsPM => InscritPM != null;
-        public bool IsPP
+        private InscritPP InscritPP
         {
             get
             {
-                using (var cn = new SqlRigConnection(greffe))
-                using (var dr = cn.select("SELECT TOP (1) INSPP_ID_DSRCS FROM INSCRIT_PP WHERE INSPP_ID_DSRCS = " + DSSRC_ID_DSRCS_DOSSIER_RCS.Valeur))
-                    return dr.Read();
+                if (!inscritPpLu) { inscritPp = InscritPP.Du(this); inscritPpLu = true; }
+                return inscritPp;
             }
         }
-        /// <summary>DesignationAvecCivilite (:615) : la denomination d'usage d'une PM ; celle d'une PP (civilite, nom, prenoms) n'est pas jouee ici.</summary>
-        public string Designation => IsPM ? InscritPM.INSPM_DENOMINATION_USAGE.Valeur : (IsPP ? throw new NotSupportedException("Denomination d'une personne physique, non jouee.") : "");
+        public bool IsPP => InscritPP != null;
+        /// <summary>DossierRCS.cs:599,615. Pour une PP, exécuter PersonnePhysiqueEx de RigMetier\Divers\Metier.cs.</summary>
+        public string Designation => IsPM ? InscritPM.INSPM_DENOMINATION_USAGE.Valeur : (IsPP ? InscritPP.DesignationAvecCivilite() : "");
         public bool isType1 => DSSRC_TYPE_RCS.Valeur == "AC" || DSSRC_TYPE_RCS.Valeur.Substring(1, 1) == "1";
         public Etablissement EtablissementReferent
         {
@@ -1080,6 +1097,33 @@ namespace RIG.METIER
                 + "and ETBLS_ID_DSRCS = " + DSSRC_ID_DSRCS_DOSSIER_RCS.Valeur
                 + " order by case when ETBLS_TYPE_ADRESSE in ('EPP', 'EPM', 'ESM', 'APA') then 1 when  ETBLS_TYPE_ADRESSE= 'EC' then 2 else 3  end, ETBLS_NUM_ORDRE");
         public Entreprise GetEntreprise() => throw new NotSupportedException("Chemin des inscriptions, non joue.");
+    }
+
+    /// <summary>RigMetier\_Dossier\InscritPP.cs:88-117 et DossierRCS.cs:686-703. Seule la lecture est adaptée au banc.</summary>
+    internal sealed class InscritPP : IPersonnePhysique
+    {
+        public DBString PpPatronyme { get; }
+        public DBString PpNomUsage { get; }
+        public DBString PpPrenomUsage { get; }
+        public DBString PpPrenoms { get; }
+        public CIVILITE Civilite { get; }
+
+        private InscritPP(SqlRigDataReader dr)
+        {
+            PpPatronyme = new DBString(Convert.ToString(dr["INSPP_PATRONYME"]));
+            PpNomUsage = new DBString(Convert.ToString(dr["INSPP_NOM_USAGE"]));
+            PpPrenomUsage = new DBString(Convert.ToString(dr["INSPP_PRENOM_USAGE"]));
+            PpPrenoms = new DBString(Convert.ToString(dr["INSPP_PRENOMS_ETAT_CIVIL"]));
+            if (dr["R_CIVILITE_VALEUR"] != DBNull.Value) Civilite = new CIVILITE(dr);
+        }
+
+        internal static InscritPP Du(DossierRCS dossier)
+        {
+            using (var cn = new SqlRigConnection(dossier.CodeGreffe))
+            using (var dr = cn.select("SELECT * FROM INSCRIT_PP LEFT JOIN CIVILITE ON R_CIVILITE_VALEUR = NULLIF(INSPP_CIVILITE, '') "
+                + "WHERE INSPP_ID_DSRCS = " + dossier.DSSRC_ID_DSRCS_DOSSIER_RCS.ToSQL()))
+                return dr.Read() ? new InscritPP(dr) : null;
+        }
     }
 
     /// <summary>INSCRIT_PM (RigMetier\_Dossier\InscritPM.cs) : Designation (:143), FormeJuridique (:188-197), IsSiegeEtranger (:124-136).</summary>

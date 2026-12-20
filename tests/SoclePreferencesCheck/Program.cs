@@ -99,10 +99,10 @@ try
     });
     await app.StartAsync();
     // Le client de l'app, au nom d'un agent (l'en-tete de developpement que la production ignore, SOC-001 CA07).
-    ClientServeur Client(string compte)
+    ClientServeur Client(string compte, HttpMessageHandler? transport = null)
     {
         Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
-        try { return new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
+        try { return new ClientServeur(new Uri("http://localhost/"), transport ?? app.GetTestServer().CreateHandler()); }
         finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
     }
     // fix-ok: relu avant le premier lancement -- OuvrirDepot etait au niveau du fichier, hors de portee de Client et de
@@ -175,6 +175,95 @@ try
         "SOC-013 CA01 contre-epreuve : un reglage fait sans le depot branche n'arrive pas sur un autre serveur (le controle voit l'absence)");
     PreferencesServeur.Fermer();
 
+    // Le vrai serveur a deja ecrit B, mais sa reponse reste bloquee jusqu'au retour a A.
+    async Task RetourPendantEnvoi(bool coupure)
+    {
+        SurLePoste(coupure ? "retour-panne" : "retour");
+        using var echanges = new EchangesDuBanc(app.GetTestServer().CreateHandler());
+        var client = Client(Agent1, echanges);
+        await PreferencesServeur.OuvrirAsync(client, Greffe, "RDS-D", "6:retour");
+        var depot = PreferencesServeur.Actif!;
+        var etat = AccueilEtat.Charger();
+        etat.Theme = "argile";
+        etat.Enregistrer();
+        await depot.ViderAsync();
+        Exiger(await PreferenceEnBase(Agent1, NomsPreferences.Theme) == "\"argile\"", "CA01 : A confirme avant B");
+        var retenue = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var liberer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var imprimante = coupure ? "Banc-panne" : "Banc-retour";
+        var envois = 0;
+        var croises = false;
+        echanges.Avant = r =>
+        {
+            if (r.Method == HttpMethod.Put && Interlocked.Increment(ref envois) > 1 && !liberer.Task.IsCompleted)
+                croises = true;
+        };
+        echanges.Apres = async r =>
+        {
+            if (r.Method != HttpMethod.Put || !retenue.TrySetResult()) return;
+            await liberer.Task;
+            if (coupure) throw new HttpRequestException("Reponse du PUT perdue");
+        };
+        etat.Theme = "sombre";
+        etat.Enregistrer();
+        Task vidages;
+        try
+        {
+            await retenue.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Exiger(await PreferenceEnBase(Agent1, NomsPreferences.Theme) == "\"sombre\"",
+                "CA01 : B est ecrit, sa reponse HTTP encore bloquee");
+            etat.Theme = "argile";
+            etat.Enregistrer();
+            AccueilEtat.MemoriserImprimante(imprimante);
+            vidages = Task.WhenAll(depot.ViderAsync(), depot.ViderAsync());
+        }
+        finally { liberer.TrySetResult(); }
+        await vidages.WaitAsync(TimeSpan.FromSeconds(30));
+        var lu = await client.LireAsync<PreferencesAgent>(routePreferences);
+        Exiger(!croises && envois == 2 && depot.DernierEchec is null
+               && await PreferenceEnBase(Agent1, NomsPreferences.Theme) == "\"argile\""
+               && lu.Valeurs[NomsPreferences.Theme] == "\"argile\""
+               && lu.Valeurs[NomsPreferences.Imprimante] == JsonSerializer.Serialize(imprimante),
+            $"CA01 : A -> B en vol -> A et imprimante, coupure={coupure}, deux PUT en serie (vus {envois}), theme relu {lu.Valeurs[NomsPreferences.Theme]}");
+        SurLePoste(coupure ? "apres-panne" : "apres-retour");
+        var relecture = await PreferencesServeur.OuvrirAsync(Client(Agent1), Greffe, "RDS-E", "7:relecture");
+        Exiger(relecture.Panne is null && AccueilEtat.Charger().Theme == "argile" && AccueilEtat.Charger().Imprimante == imprimante,
+            $"CA01 : A et l'imprimante retrouves sur un poste vierge, coupure={coupure}");
+        await PreferencesServeur.FermerAsync();
+    }
+    await RetourPendantEnvoi(false);
+    await RetourPendantEnvoi(true);
+
+    // Panne avant l'ecriture : pas de boucle. Le prochain geste reprend aussi le theme en attente.
+    using (var panne = new EchangesDuBanc(app.GetTestServer().CreateHandler()))
+    {
+        SurLePoste("panne-avant");
+        await PreferencesServeur.OuvrirAsync(Client(Agent1, panne), Greffe, "RDS-D", "6:panne-avant");
+        var depot = PreferencesServeur.Actif!;
+        await depot.ViderAsync();
+        var essais = 0;
+        panne.Avant = r =>
+        {
+            if (r.Method != HttpMethod.Put) return;
+            Interlocked.Increment(ref essais);
+            throw new HttpRequestException("Serveur indisponible");
+        };
+        var choix = AccueilEtat.Charger();
+        choix.Theme = "violet";
+        choix.Enregistrer();
+        await depot.ViderAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        Exiger(essais == 1 && depot.DernierEchec is not null && AccueilEtat.Charger().Theme == "violet"
+               && await PreferenceEnBase(Agent1, NomsPreferences.Theme) == "\"argile\"",
+            $"CA01 : panne avant ecriture, choix local conserve, {essais} essai sans boucle");
+        panne.Avant = r => { if (r.Method == HttpMethod.Put) Interlocked.Increment(ref essais); };
+        AccueilEtat.MemoriserImprimante("Banc-reprise");
+        await depot.ViderAsync();
+        Exiger(essais == 2 && depot.DernierEchec is null && await PreferenceEnBase(Agent1, NomsPreferences.Theme) == "\"violet\""
+               && await PreferenceEnBase(Agent1, NomsPreferences.Imprimante) == "\"Banc-reprise\"",
+            "CA01 : un autre reglage reprend le choix apres panne en un seul PUT");
+        await PreferencesServeur.FermerAsync();
+    }
+
     // Sans serveur, rien ne change : le fichier seul, aucun depot.
     SurLePoste("sans-serveur");
     var demo = AccueilEtat.Charger();
@@ -224,7 +313,7 @@ try
     var fenetreDocument = File.ReadAllText(Path.Combine(racine, "FenetreDocument.xaml.cs"));
     var plan = File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravail.cs"));
     Exiger(abonnement > 0 && abonnement < avantBrancher
-           && Regex.IsMatch(fenetreDocument, @"class AfficheurFenetres : Pont\.IAfficheurDocuments[\s\S]{0,400}?Dispatcher\.BeginInvoke\(\(\) => FenetreDocument\.Ouvrir\(piece, valeurs\)\)")
+           && Regex.IsMatch(fenetreDocument, @"class AfficheurFenetres : Pont\.IAfficheurDocuments[\s\S]{0,400}?Task MontrerAsync[\s\S]{0,200}?=> Application\.Current\.Dispatcher\.InvokeAsync\(\(\) => FenetreDocument\.Ouvrir\(piece, valeurs\),\s*System\.Windows\.Threading\.DispatcherPriority\.Normal, ct\)\.Task;")
            && Regex.IsMatch(fenetreDocument, @"App\.Partage\.RangLibre\(RangsOuverts\(\)\);\s*App\.Partage\.Publier\(rang, piece, valeurs\);[\s\S]{0,200}?new FenetreDocument\(rang\)[\s\S]{0,200}?\.Show\(\)")
            && plan.Contains("Partage!.RangLibre(FenetreDocument.RangsOuverts())"),
         "SOC-013 T03 : l'app ouvre chaque document recu dans une fenetre de document (abonnee avant la session, au rang libre de toutes les fenetres de document)");
@@ -249,6 +338,8 @@ try
         await cn.OpenAsync();
         return await DocumentsAgents.DeposerAsync(cn, compte, NaturesDocument.Afficher, titre, fichier, "banc-editions", default);
     }
+    Task<bool> EnAttente(int id) => Valeur<bool>("SELECT COUNT(*) FROM soc.DocumentAgent WHERE Id = @id AND RemisLe IS NULL AND RemisServeur IS NULL AND RemisSession IS NULL;", ("@id", id));
+
     // L'ecran : chaque document recu s'ouvre dans une fenetre de document (l'app : FenetreDocument ; ici, le releveur).
     var dossierPieces = Path.Combine(dossierEtat.FullName, "pieces-du-poste");
     var fenetres = new AfficheurDuBanc();
@@ -260,14 +351,17 @@ try
             ? Path.Combine(dossierPieces, Uri.UnescapeDataString(piece.Fichier[hotePieces.Length..]).Replace('/', Path.DirectorySeparatorChar))
             : null;
     NoeudGed? Montree(string titre) => fenetres.Montres.Select(m => m.Piece).LastOrDefault(p => p.Libelle == titre);
-    // L'agent 1 a ouvert sur RDS-A puis RDS-B puis RDS-A puis RDS-C : sa session est la derniere (RDS-C).
+    SurLePoste("agent2");
+    var autre = (await OuvrirDepot(Agent2, "RDS-A", "4:autre-agent")).Depot;
+    await autre.ViderAsync();
+    // L'agent 1 a ouvert sur plusieurs postes : sa session est la derniere (RDS-C).
     SurLePoste("rds-c");
     var depotC = (await OuvrirDepot(Agent1, "RDS-C", "3:poste-c-2")).Depot;
     var idDoc = await Deposer(Agent1, "Kbis 2026B00042");
     var aAncienne = await depotA.ReleverAsync();
-    SurLePoste("agent2");
-    var aLAutre = await (await OuvrirDepot(Agent2, "RDS-A", "4:autre-agent")).Depot.ReleverAsync();
+    var aLAutre = await autre.ReleverAsync();
     var aLaSienne = await depotC.ReleverAsync();
+    await DocumentsRecus.AttendreAsync();
     var deNouveau = await depotC.ReleverAsync();
     Exiger(aLaSienne.Length == 1 && aLaSienne[0].Id == idDoc && aLaSienne[0].Titre == "Kbis 2026B00042",
         $"SOC-013 CA03 : le document s'ouvre dans la session ou l'agent travaille (RDS-C, {aLaSienne.Length} recu)");
@@ -283,7 +377,9 @@ try
         "SOC-013 CA03 T03 : le document recu s'ouvre dans une fenetre de document de la session ou l'agent travaille, et nulle part ailleurs : "
         + $"le PDF du serveur, range sur le poste ({fenetres.Montres.Count} fenetre(s) : {string.Join(", ", fenetres.Montres.Select(m => m.Piece.Libelle))})");
     // Le contenu : le document de l'agent seulement (refus, et son jumeau accepte : le meme document, pour lui).
-    var routeKbis = RoutesPreferences.PourDocument(Greffe, idDoc);
+    string Contenu(int id, PreferencesServeur depot) =>
+        RoutesPreferences.AvecSession(RoutesPreferences.PourDocument(Greffe, id), depot.Serveur, depot.Session);
+    var routeKbis = Contenu(idDoc, depotC);
     var parUnAutre = await Statut(() => Client(Agent2).LireAsync<ContenuDocument>(routeKbis));
     var parLui = await Client(Agent1).LireAsync<ContenuDocument>(routeKbis);
     Exiger(parUnAutre == 404 && parLui.Nom == "Kbis 2026B00042.pdf" && parLui.Contenu.Length > 0,
@@ -291,22 +387,34 @@ try
     // Un fichier disparu du serveur, ou d'un type que la V3 n'affiche pas : la fenetre s'ouvre quand meme et dit pourquoi
     // (jumeau : le PDF present, ouvert ci-dessus avec son contenu).
     var idDisparu = await Deposer(Agent1, "Etat disparu", fichierPresent: false);
-    await Deposer(Agent1, "Courrier a relire", ".docx", [0x50, 0x4B, 0x03, 0x04, 0x77]);
-    var disparuSurServeur = await Statut(() => Client(Agent1).LireAsync<ContenuDocument>(RoutesPreferences.PourDocument(Greffe, idDisparu)));
+    var idWord = await Deposer(Agent1, "Courrier a relire", ".docx", [0x50, 0x4B, 0x03, 0x04, 0x77]);
+    var disparuSurServeur = await Statut(() => Client(Agent1).LireAsync<ContenuDocument>(Contenu(idDisparu, depotC)));
     await depotC.ReleverAsync();
     await DocumentsRecus.AttendreAsync();
     Exiger(disparuSurServeur == 404 && Montree("Etat disparu") is { APdf: false } disparu && disparu.Apercu.Contains("n'a pas pu être lu sur le serveur")
            && Montree("Courrier a relire") is { APdf: false } word && word.Apercu.Contains("la V3 n'affiche que ceux-là"),
         $"SOC-013 CA03 : un document sans fichier sur le serveur (404) ou d'un type que la V3 n'affiche pas s'ouvre quand meme, avec la raison ({fenetres.Montres.Count} fenetres)");
-    // Contre-epreuve du controle cle (l'essai refuse : DocumentsArrives sans abonne) : le document est recu, rien ne s'ouvre.
+    Exiger(await EnAttente(idDisparu) && await EnAttente(idWord), "CA03 : les deux vues d'erreur laissent les documents en attente");
+    await File.WriteAllBytesAsync(Path.Combine(dossierEditions, "Etat disparu.pdf"), Pdf("Etat disparu"));
+    await depotC.ReleverAsync();
+    await DocumentsRecus.AttendreAsync();
+    Exiger(Montree("Etat disparu") is { APdf: true } && !await EnAttente(idDisparu) && await EnAttente(idWord)
+           && fenetres.Montres.Count(m => m.Piece.Libelle == "Courrier a relire") == 1,
+        "CA03 : le PDF revenu est remis, sans rouvrir l'erreur de l'autre piece");
+    // Sans abonne, rien ne s'ouvre et le document reste disponible.
     DocumentsRecus.Debrancher();
     var avantSansAbonne = fenetres.Montres.Count;
-    await Deposer(Agent1, "Recu sans abonne");
+    var idSansAbonne = await Deposer(Agent1, "Recu sans abonne");
     var recuSansAbonne = await depotC.ReleverAsync();
     await DocumentsRecus.AttendreAsync();
-    Exiger(recuSansAbonne.Length == 1 && fenetres.Montres.Count == avantSansAbonne,
+    Exiger(recuSansAbonne.Select(d => d.Id).SequenceEqual([idWord, idSansAbonne]) && await EnAttente(idSansAbonne)
+           && fenetres.Montres.Count == avantSansAbonne,
         "SOC-013 CA03 contre-epreuve : sans abonne a DocumentsArrives, un document recu ne s'ouvre pas (le controle voit l'absence)");
     DocumentsRecus.Brancher(fenetres, dossierPieces);
+    await depotC.ReleverAsync();
+    await DocumentsRecus.AttendreAsync();
+    Exiger(Montree("Recu sans abonne") is { APdf: true } && !await EnAttente(idSansAbonne),
+        "CA03 : la releve reprend la piece apres retour de l'abonne");
     Exiger(await Valeur<string>("SELECT CONCAT(RemisServeur, '|', RemisSession) FROM soc.DocumentAgent WHERE Id = @id;", ("@id", idDoc)) == "RDS-C|3:poste-c-2",
         "SOC-013 CA03 : la base dit ou et dans quelle session le document a ete remis");
     var sansSession = await Statut(() => Client(Agent1).LireAsync<DocumentRecu[]>(RoutesPreferences.Pour(RoutesPreferences.Documents, Greffe)));
@@ -326,6 +434,135 @@ try
     await DocumentsRecus.AttendreAsync();
     Exiger(Montree("Courrier en attente") is { APdf: true } attendu && FichierDuPoste(attendu) is { } attenduSurPoste && File.Exists(attenduSurPoste),
         "SOC-013 CA04 T03 : a l'ouverture de l'application, le document qui l'attendait s'ouvre dans une fenetre de document");
+    async Task ListePerdue(bool ouverture)
+    {
+        var titre = ouverture ? "Coupure ouverture" : "Coupure releve";
+        using var echanges = new EchangesDuBanc(app.GetTestServer().CreateHandler());
+        var client = Client(Agent3, echanges);
+        if (!ouverture) await PreferencesServeur.OuvrirAsync(client, Greffe, "RDS-F", "8:releve");
+        var id = await Deposer(Agent3, titre);
+        var route = RoutesPreferences.Pour(ouverture ? RoutesPreferences.Session : RoutesPreferences.Documents, Greffe);
+        echanges.Apres = r => r.RequestUri!.AbsolutePath == route
+            ? throw new HttpRequestException(titre) : Task.CompletedTask;
+        var coupe = false;
+        if (ouverture)
+            coupe = (await PreferencesServeur.OuvrirAsync(client, Greffe, "RDS-F", "8:ouverture")).Panne?.Contains(titre) == true;
+        else
+        {
+            try { await PreferencesServeur.Actif!.ReleverAsync(); }
+            catch (HttpRequestException e) when (e.Message == titre) { coupe = true; }
+        }
+        await DocumentsRecus.AttendreAsync();
+        Exiger(coupe && await EnAttente(id) && Montree(titre) is null, $"{titre} : la liste perdue ne vaut pas remise");
+        echanges.Apres = null;
+        var repris = ouverture ? (await OuvrirDepot(Agent3, "RDS-G", "9:reprise")).Ouverture.Documents
+                               : await PreferencesServeur.Actif!.ReleverAsync();
+        await DocumentsRecus.AttendreAsync();
+        Exiger(repris.Select(d => d.Id).SequenceEqual([id]) && Montree(titre) is { APdf: true } && !await EnAttente(id)
+               && (await PreferencesServeur.Actif!.ReleverAsync()).Length == 0,
+            $"{titre} : reprise, prise en charge puis fin des releves de cette piece");
+    }
+    await ListePerdue(true);
+    await ListePerdue(false);
+
+    using var transport = new EchangesDuBanc(app.GetTestServer().CreateHandler());
+    var session3 = new OuvertureSessionAgent("RDS-H", "10:documents");
+    var client3 = Client(Agent3, transport);
+    await PreferencesServeur.OuvrirAsync(client3, Greffe, session3.Serveur, session3.Session);
+    var depot3 = PreferencesServeur.Actif!;
+    await depot3.ViderAsync();
+    string Reception(int id, string greffe = Greffe) => RoutesPreferences.PourDocument(greffe, id, RoutesPreferences.Reception);
+    Task<int> Accuser(ClientServeur client, int id, OuvertureSessionAgent ou, string greffe = Greffe) =>
+        client.ModifierAsync<OuvertureSessionAgent, int>(Reception(id, greffe), ou);
+    int Ouvertures(string titre) => fenetres.Montres.Count(m => m.Piece.Libelle == titre && m.Piece.APdf);
+    var premier = await Deposer(Agent3, "Deux releves");
+    var second = await Deposer(Agent3, "Fenetre indisponible");
+    var tiers = await Statut(() => Accuser(Client(Agent2), premier, new(autre.Serveur, autre.Session)));
+    var usurpe = await Statut(() => Accuser(Client(Agent2), premier, session3));
+    var perime = await Statut(() => Accuser(client3, premier, new("RDS-F", "8:releve")));
+    var mauvaisRds = await Statut(() => Accuser(client3, premier, session3 with { Serveur = "RDS-F" }));
+    var autreGreffe = await Statut(() => Accuser(client3, premier, session3, "9302"));
+    var vide = await Statut(() => Accuser(client3, premier, session3 with { Session = " " }));
+    using (var anonyme = app.GetTestClient())
+    using (var interdit = await anonyme.PutAsJsonAsync(Reception(premier), session3))
+        Exiger(interdit.StatusCode == HttpStatusCode.Unauthorized && tiers == 404 && usurpe == 404 && perime == 404
+               && mauvaisRds == 404 && autreGreffe == 404 && vide == 400 && await EnAttente(premier),
+            $"CA03 : refus anonyme/tiers/session copiee/ancienne session/RDS/greffe/session vide ({(int)interdit.StatusCode}/{tiers}/{usurpe}/{perime}/{mauvaisRds}/{autreGreffe}/{vide})");
+
+    var ouvertureCommencee = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var ouvrir = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var lectures = 0;
+    var accuses = 0;
+    transport.Avant = r =>
+    {
+        if (r.RequestUri!.AbsolutePath == RoutesPreferences.PourDocument(Greffe, premier)) Interlocked.Increment(ref lectures);
+        if (r.RequestUri.AbsolutePath == Reception(premier) && Interlocked.Increment(ref accuses) == 1)
+            throw new HttpRequestException("Accuse perdu avant d'arriver au serveur");
+    };
+    fenetres.AvantOuverture = piece =>
+    {
+        if (piece.Libelle == "Fenetre indisponible") throw new InvalidOperationException("Ouverture refusee");
+        ouvertureCommencee.TrySetResult();
+        return ouvrir.Task;
+    };
+    try
+    {
+        await depot3.ReleverAsync();
+        await ouvertureCommencee.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var concurrence = await Task.WhenAll(depot3.ReleverAsync(), depot3.ReleverAsync());
+        Exiger(concurrence.All(docs => docs.Select(d => d.Id).SequenceEqual([premier, second]))
+               && await EnAttente(premier) && accuses == 0 && Ouvertures("Deux releves") == 0,
+            "CA03 : contenu telecharge, ouverture bloquee et releves simultanees, aucune remise anticipee");
+    }
+    finally { ouvrir.TrySetResult(); }
+    await DocumentsRecus.AttendreAsync();
+    Exiger(lectures == 1 && accuses >= 2 && Ouvertures("Deux releves") == 1 && !await EnAttente(premier)
+           && await EnAttente(second) && Ouvertures("Fenetre indisponible") == 0 && depot3.Recus.Count == 1,
+        $"CA03 : accuse perdu puis rejoue, {lectures} lecture, {Ouvertures("Deux releves")} ouverture, autre fenetre refusee sans remise");
+    fenetres.AvantOuverture = null;
+    transport.Avant = null;
+    // Marque temporelle distincte pour detecter une reecriture, meme dans la meme seconde (datetime2(0)).
+    await Executer(b.Connexion, "UPDATE soc.DocumentAgent SET RemisLe = '20000101' WHERE Id = @id AND RemisLe IS NOT NULL;", ("@id", premier));
+    var rejeux = await Task.WhenAll(Accuser(client3, premier, session3), Accuser(client3, premier, session3));
+    Exiger(rejeux.All(id => id == premier)
+           && await Valeur<DateTime>("SELECT RemisLe FROM soc.DocumentAgent WHERE Id = @id;", ("@id", premier)) == new DateTime(2000, 1, 1)
+           && await EnAttente(second) && (await depot3.ReleverAsync()).Select(d => d.Id).SequenceEqual([second]),
+        "CA03 : deux accuses repetes ne reecrivent pas la date et ne retirent pas l'autre piece");
+    await DocumentsRecus.AttendreAsync();
+    var copies = Directory.EnumerateFiles(Path.Combine(dossierPieces, DocumentsRecus.SousDossier))
+        .Count(f => File.ReadAllBytes(f).SequenceEqual(Pdf("Fenetre indisponible")));
+    Exiger(Ouvertures("Fenetre indisponible") == 1 && copies == 1 && (await depot3.ReleverAsync()).Length == 0,
+        $"CA03 : la fenetre retablie prend en charge la seconde piece, {copies} copie sur le poste");
+
+    var apresCommit = await Deposer(Agent3, "Reponse de confirmation coupee");
+    var reponsePerdue = false;
+    transport.Apres = r =>
+    {
+        if (r.RequestUri!.AbsolutePath != Reception(apresCommit)) return Task.CompletedTask;
+        reponsePerdue = true;
+        throw new HttpRequestException("Reponse perdue apres confirmation");
+    };
+    await depot3.ReleverAsync();
+    await DocumentsRecus.AttendreAsync();
+    transport.Apres = null;
+    Exiger(reponsePerdue && Ouvertures("Reponse de confirmation coupee") == 1
+           && (await depot3.ReleverAsync()).Length == 0 && await Accuser(client3, apresCommit, session3) == apresCommit,
+        "CA03 : reponse de confirmation perdue apres ecriture, aucune reouverture et rejeu accepte");
+
+    var aReprendre = await Deposer(Agent3, "Contenu coupe");
+    transport.Apres = r => r.RequestUri!.AbsolutePath == RoutesPreferences.PourDocument(Greffe, aReprendre)
+        ? throw new HttpRequestException("Telechargement interrompu") : Task.CompletedTask;
+    await depot3.ReleverAsync();
+    await DocumentsRecus.AttendreAsync();
+    Exiger(await EnAttente(aReprendre) && Montree("Contenu coupe") is { APdf: false },
+        "CA03 : une coupure du contenu ne confirme pas la vue d'erreur");
+    transport.Apres = null;
+    var nouvelle = await OuvrirDepot(Agent3, "RDS-I", "11:reouverture");
+    await DocumentsRecus.AttendreAsync();
+    Exiger(nouvelle.Ouverture.Documents.Select(d => d.Id).SequenceEqual([aReprendre]) && Ouvertures("Contenu coupe") == 1
+           && await Statut(() => Accuser(client3, aReprendre, session3)) == 404
+           && await Statut(() => depot3.LireContenuAsync(aReprendre)) == 404 && (await nouvelle.Depot.ReleverAsync()).Length == 0,
+        "CA04 : seule la piece interrompue revient a la reouverture, ancienne session refusee pour lecture et accuse");
     DocumentsRecus.Debrancher();
     var inconnu = false;
     try { await Deposer("banc.inconnu", "Perdu"); }
@@ -573,6 +810,33 @@ static HashSet<(string Procedure, string Touche)> LireToucheDeLaV2(string source
 static List<(string Procedure, string Touche)> Manquants(HashSet<(string Procedure, string Touche)> duCode, HashSet<(string Procedure, string Touche)> inventaire)
     => [.. duCode.Where(p => !inventaire.Contains(p)).OrderBy(p => p.Procedure).ThenBy(p => p.Touche)];
 
+// Coupure avant la requete ou blocage de la reponse une fois produite par le vrai serveur.
+sealed class EchangesDuBanc(HttpMessageHandler serveur) : DelegatingHandler(serveur)
+{
+    public Action<HttpRequestMessage>? Avant { get; set; }
+    public Func<HttpRequestMessage, Task>? Apres { get; set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+    {
+        Avant?.Invoke(requete);
+        var reponse = await base.SendAsync(requete, ct);
+        try
+        {
+            if (reponse.IsSuccessStatusCode && Apres is { } apres)
+            {
+                await reponse.Content.LoadIntoBufferAsync(ct);
+                await apres(requete).WaitAsync(ct);
+            }
+            return reponse;
+        }
+        catch
+        {
+            reponse.Dispose();
+            throw;
+        }
+    }
+}
+
 // Le releveur des fenetres de document : ce que l'app montrerait (SOC-013 T03).
 sealed class AfficheurDuBanc : IAfficheurDocuments
 {
@@ -580,5 +844,12 @@ sealed class AfficheurDuBanc : IAfficheurDocuments
 
     public List<(NoeudGed Piece, IReadOnlyList<(string Libelle, string Valeur)> Valeurs)> Montres { get { lock (montres) return [.. montres]; } }
 
-    public void Montrer(NoeudGed piece, IReadOnlyList<(string Libelle, string Valeur)> valeurs) { lock (montres) montres.Add((piece, valeurs)); }
+    public Func<NoeudGed, Task>? AvantOuverture { get; set; }
+
+    public async Task MontrerAsync(NoeudGed piece, IReadOnlyList<(string Libelle, string Valeur)> valeurs, CancellationToken ct)
+    {
+        if (AvantOuverture is { } avant) await avant(piece).WaitAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        lock (montres) montres.Add((piece, valeurs));
+    }
 }

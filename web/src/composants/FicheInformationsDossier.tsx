@@ -25,8 +25,23 @@ import { Saisie } from '../session'
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
 
-/** duGreffe : un dossier du greffe, que RIG V3 lit sans le modifier -- ni demande ni envoi (Pont/FicheInformationsDossier.cs). */
-export interface VerrouFicheVue { enAttente: boolean, attente: number, enEdition: boolean, brouillon: number, duGreffe?: boolean }
+export interface VerrouFicheVue {
+  enAttente: boolean
+  attente: number
+  enEdition: boolean
+  brouillon: number
+  duGreffe?: boolean
+  peutDemander?: boolean
+  demande?: {
+    id: number
+    auteur: string
+    destinataire: string
+    peutDecider: boolean
+    corrections: { cle: string, avant: string, apres: string }[]
+  } | null
+  message?: string
+  erreur?: string
+}
 
 export interface PasFriseVue {
   index: number
@@ -86,6 +101,7 @@ export interface ChampFicheVue {
   cle: string
   valeur: string
   titreColonne: string
+  protege?: boolean
 }
 
 export interface SectionFicheVue {
@@ -161,13 +177,23 @@ function signaler(erreur: unknown): void {
  * le champ, lui, a bien ete ecrit.
  */
 function useVueFiche(session: string, version: number,
-                     rappels: Record<string, () => void>): [VueFiche | null, Geste] {
+                     rappels: Record<string, () => void>): [VueFiche | null, Geste, boolean, boolean] {
   const [vue, setVue] = useState<VueFiche | null>(null)
   const dernier = useRef(0)
+  const [envoi, setEnvoi] = useState(false)
+  const transmissionEnCours = useRef<string | null>(null)
+  const [erreur, setErreur] = useState(false)
   const courants = useRef(rappels)
   useEffect(() => { courants.current = rappels })
+  useLayoutEffect(() => {
+    setVue(null)
+    setErreur(false)
+    setEnvoi(false)
+    transmissionEnCours.current = null
+  }, [session])
 
   useEffect(() => {
+    if (transmissionEnCours.current === session) return
     const numero = ++dernier.current
     appeler<VueFiche>('FicheInformationsDossier.Vue', session).then((v) => {
       if (numero === dernier.current) setVue(v)
@@ -175,6 +201,14 @@ function useVueFiche(session: string, version: number,
   }, [session, version])
 
   const geste = useCallback<Geste>((nom, valeur) => {
+    // Une réponse locale (filtre, étape...) ne doit pas masquer l’issue du dépôt ou de la décision.
+    if (transmissionEnCours.current === session) return
+    const transmission = ['envoyerDemande', 'validerDemande', 'refuserDemande'].includes(nom)
+    if (transmission) {
+      transmissionEnCours.current = session
+      setEnvoi(true)
+    }
+    setErreur(false)
     const numero = ++dernier.current
     appeler<VueFiche>('FicheInformationsDossier.Agir', session, nom, valeur ?? null).then((v) => {
       for (const r of v.rappels) {
@@ -183,14 +217,22 @@ function useVueFiche(session: string, version: number,
         rappel()
       }
       if (numero === dernier.current) setVue(v)
-    }).catch(signaler)
+    }).catch((e: unknown) => {
+      if (numero === dernier.current) setErreur(true)
+      signaler(e)
+    }).finally(() => {
+      if (transmission && transmissionEnCours.current === session) {
+        transmissionEnCours.current = null
+        setEnvoi(false)
+      }
+    })
   }, [session])
 
-  return [vue, geste]
+  return [vue, geste, envoi, erreur]
 }
 
 export function FicheInformationsDossier({ session, version, fermer, toutAffiche, champModifie }: ProprietesFicheInformationsDossier) {
-  const [vue, geste] = useVueFiche(session, version, { toutAffiche, champModifie })
+  const [vue, geste, envoi, erreur] = useVueFiche(session, version, { toutAffiche, champModifie })
   // Le dernier focus rendu au champ guide (RendreFocus du .razor) : un compteur
   // de la session qui avance quand le champ doit reprendre la main.
   const focusRendu = useRef(0)
@@ -240,14 +282,26 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             s'ouvre en lecture seule ; « Demander une modification » ouvre les
             champs, « Envoyer la demande » part vers un responsable et le KBIS
             reste celui en vigueur, marque « Modification en attente ». */}
+        {envoi && <div role="status">Transmission en cours…</div>}
+        {erreur && <div role="alert">Geste non confirmé. Relisez la fiche avant de réessayer.</div>}
+        {vue.verrou?.erreur && <div role="alert">{vue.verrou.erreur}</div>}
+        {vue.verrou?.message && <div role="status">{vue.verrou.message}</div>}
+        {vue.verrou?.demande && (
+          <section aria-label="Demande de modification" style={{ overflowWrap: 'anywhere' }}>
+            <b>Demande n° {vue.verrou.demande.id}</b> · {vue.verrou.demande.auteur} → {vue.verrou.demande.destinataire}
+            <ul>{vue.verrou.demande.corrections.map(({ cle, avant, apres }) =>
+              <li key={cle} style={{ whiteSpace: 'pre-wrap' }}>
+                <b>{cle}</b> · {avant || '(vide)'} → {apres || '(vide)'}
+              </li>)}</ul>
+            {vue.verrou.demande.peutDecider && <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <button className="rig-bouton rig-bouton--plat" disabled={envoi} onClick={() => geste('refuserDemande')}>Refuser</button>
+              <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => geste('validerDemande')}>Valider la demande</button>
+            </div>}
+          </section>
+        )}
         {vue.verrou !== null && (
           <div className={`rig-verrou ${vue.verrou.enAttente ? 'rig-verrou--attente' : vue.verrou.enEdition ? 'rig-verrou--edition' : ''}`}>
-            {vue.verrou.duGreffe ? (
-              <>
-                <span className="rig-verrou__cadenas" aria-hidden="true">&#128274;</span>
-                <span className="rig-verrou__texte">Lecture seule &mdash; RIG V3 lit ce dossier dans la base du greffe sans le modifier : une modification se fait dans RIG v2.</span>
-              </>
-            ) : vue.verrou.enAttente ? (
+            {vue.verrou.enAttente ? (
               <>
                 <span className="rig-verrou__badge">Modification en attente</span>
                 <span className="rig-verrou__texte">{vue.verrou.attente} champ(s) soumis à la validation d'un responsable &mdash; le KBIS affiché reste celui en vigueur.</span>
@@ -255,15 +309,16 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             ) : vue.verrou.enEdition ? (
               <>
                 <span className="rig-verrou__texte">Modification en cours &mdash; {vue.verrou.brouillon} champ(s) modifié(s).</span>
-                <button className="rig-bouton rig-bouton--plat" onClick={() => geste('annulerEdition')}>Annuler</button>
-                <button className="rig-bouton rig-bouton--fort" disabled={vue.verrou.brouillon === 0}
+                <button className="rig-bouton rig-bouton--plat" disabled={envoi} onClick={() => geste('annulerEdition')}>Annuler</button>
+                <button className="rig-bouton rig-bouton--fort" disabled={envoi || vue.verrou.brouillon === 0}
                         onClick={() => geste('envoyerDemande')}>Envoyer la demande</button>
               </>
             ) : (
               <>
                 <span className="rig-verrou__cadenas" aria-hidden="true">&#128274;</span>
-                <span className="rig-verrou__texte">Lecture seule &mdash; vous n'avez pas les droits de modification du KBIS.</span>
-                <button className="rig-bouton rig-bouton--fort" onClick={() => geste('demanderModification')}>Demander une modification</button>
+                <span className="rig-verrou__texte">Lecture seule &mdash; {vue.duGreffe ? 'le KBIS reste inchangé jusqu’à validation.' : "vous n'avez pas les droits de modification du KBIS."}</span>
+                {(!vue.duGreffe || vue.verrou.peutDemander) &&
+                  <button className="rig-bouton rig-bouton--fort" onClick={() => geste('demanderModification')}>Demander une modification</button>}
               </>
             )}
           </div>
@@ -339,7 +394,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             ? <div className="rig-guidee__vide">Cette étape n'a aucun champ à saisir.</div>
             : <Guidee guide={vue.guide} geste={geste} focusRendu={focusRendu} />
         ) : vue.sections.map((bloc) => bloc.lignes.length > 0 ? (
-          <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={vue.lectureSeule} geste={geste} />
+          <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={envoi || vue.lectureSeule} geste={geste} />
         ) : (
           <details key={bloc.s} className="rig-infos__section" open>
             <summary className="rig-infos__titre">
@@ -349,11 +404,11 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             </summary>
             <div className="rig-champs">
               {bloc.champs.map((c) => (
-                <CaseChamp key={c.c} champ={c}>
+                <CaseChamp key={vue.duGreffe ? c.cle + String(vue.lectureSeule) : c.c} champ={c}>
                   {vue.duGreffe && estLongue(c.valeur) ? (
-                    <SaisieLongue valeur={c.valeur} readOnly={vue.lectureSeule} changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
+                    <SaisieLongue valeur={c.valeur} readOnly={envoi || vue.lectureSeule || !!c.protege} changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
                   ) : (
-                    <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={vue.lectureSeule}
+                    <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={envoi || vue.lectureSeule || !!c.protege}
                             quand="change" changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
                   )}
                 </CaseChamp>
@@ -421,10 +476,10 @@ function LignesDuBloc({ bloc, toutes, lectureSeule, geste }: { bloc: SectionFich
             {ligne.champs.map((c) => {
               const changer = (texte: string) => geste('saisir', { s: bloc.s, l: ligne.l, c: c.c, valeur: texte })
               return (
-                <CaseChamp key={c.c} champ={c}>
+                <CaseChamp key={c.cle + String(lectureSeule) + c.c} champ={c}>
                   {estLongue(c.valeur)
-                    ? <SaisieLongue valeur={c.valeur} readOnly={lectureSeule} changer={changer} />
-                    : <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={lectureSeule} quand="change" changer={changer} />}
+                    ? <SaisieLongue valeur={c.valeur} readOnly={lectureSeule || !!c.protege} changer={changer} />
+                    : <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={lectureSeule || !!c.protege} quand="change" changer={changer} />}
                 </CaseChamp>
               )
             })}

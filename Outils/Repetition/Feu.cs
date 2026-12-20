@@ -62,8 +62,11 @@ public static class Feu
                            .Select(b => $"{b.Base} ({b.Ecarts} ecarts, {b.Orphelins} orphelins, {b.SansCorrespondance} sans correspondance)").ToList();
         Regle(ecarts.Count == 0, "le controle des deux bases ne trouve aucun ecart", $"ecarts du controle sans explication ecrite : {string.Join(", ", ecarts)}");
 
-        var nonMesure = finies.Where(b => b.RetardMaxRecopieMs is null).Select(b => b.Base).ToList();
-        Regle(nonMesure.Count == 0, $"retard de recopie mesure (au plus {finies.Select(b => b.RetardMaxRecopieMs ?? 0).DefaultIfEmpty(0).Max()} ms)",
+        var nonMesure = dernier.Bases
+            .Where(b => b.RetardMaxRecopieMs is null || b.RetardMaxRecopieMs != MesureRecopie.Maximum(b.EcrituresRecopie))
+            .Select(b => $"{b.Base} ({(b.RetardMaxRecopieMs is null ? b.RetardRecopie : "trace incomplete ou maximum incoherent")})").ToList();
+        if (dernier.Bases.Count == 0) nonMesure.Add("aucune base");
+        Regle(nonMesure.Count == 0, $"retard de recopie mesure (au plus {dernier.Bases.Max(b => b.RetardMaxRecopieMs)} ms)",
               $"retard de recopie non mesure : {string.Join(", ", nonMesure)}");
 
         if (o.JourJ is { } jourJ)

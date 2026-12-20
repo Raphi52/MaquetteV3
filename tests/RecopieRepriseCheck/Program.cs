@@ -1,7 +1,6 @@
 using System.Data;
 using System.Diagnostics;
 using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
@@ -550,35 +549,57 @@ var dureeRep = chronoRep.ElapsedMilliseconds;
 var b0 = rep.Bases.Single();
 var json = Directory.GetFiles(dossierRep, "repetition-*.json").SingleOrDefault();
 var md = Directory.GetFiles(dossierRep, "repetition-*.md").SingleOrDefault();
-var relu = json is null ? null : JsonSerializer.Deserialize<RapportRepetition>(await File.ReadAllTextAsync(json), RapportRepetition.Json);
-var basesRestees = await Nombre(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE name LIKE 'rigv3[_]rep[_]%' AND (name = '" + (b0.Copie ?? "") + "' OR name = '" + (b0.BaseV3 ?? "") + "')");
+var relu = json is null ? null : Feu.Lire(dossierRep).Single();
+var texteRep = md is null ? "" : await File.ReadAllTextAsync(md);
+async Task<bool> BasesSupprimees(BaseRepetee b) =>
+    b.Copie is not null && b.BaseV3 is not null && b.Copie != v2.Nom && b.BaseV3 != v2.Nom
+    && !await BaseJetable.ExisteAsync(b.Copie) && !await BaseJetable.ExisteAsync(b.BaseV3);
 Info($"repetition : {dureeRep} ms ; " + string.Join(" | ", rep.Journal));
-Exiger(b0.Etat == "fini" && b0.EtatTransfert == "fini" && b0.DureeCopieMs > 0 && b0.DureeTransfertMs > 0 && b0.Lignes > 0 && b0.Rejets is not null && b0.RetardRecopie.StartsWith("non mesure")
+Exiger(b0.Etat == "fini" && b0.EtatTransfert == "fini" && b0.DureeCopieMs > 0 && b0.DureeTransfertMs > 0 && b0.Lignes > 0 && b0.Rejets is not null
        && b0.Ecarts == 0 && b0.Orphelins == 0 && b0.SansCorrespondance == 0 && b0.LignesComparees > 0 && b0.Provisoires == 1 && b0.Tables == extrait.Lignes.Count + 1
-       && relu is not null && relu.Bases.Single().DureeTransfertMs == b0.DureeTransfertMs && md is not null && (await File.ReadAllTextAsync(md)).Contains("Journal de préparation"),
+       && relu is not null && relu.Bases.Single().DureeTransfertMs == b0.DureeTransfertMs && texteRep.Contains("Journal de préparation"),
     $"REC-008 CA02 et T06 : une repetition complete (copie, transfert, controle, mesures) sur la copie de la base, en {dureeRep / 1000.0:0.0} s : son rapport " +
     $"({Path.GetFileName(json)} et .md) donne pour la base la duree du transfert ({b0.DureeTransfertMs} ms, {b0.Lignes} lignes, {b0.Tables} tables dont {b0.Provisoires} par une regle " +
-    $"PROVISOIRE — une table sans cle primaire), les rejets par table et motif ({b0.Rejets.Count} groupe(s)), le retard de recopie (« {b0.RetardRecopie[..11]} ») et les ecarts du " +
+    $"PROVISOIRE — une table sans cle primaire), les rejets par table et motif ({b0.Rejets.Count} groupe(s)), le retard de recopie (« {b0.RetardRecopie} ») et les ecarts du " +
     $"controle ({b0.Ecarts} ecart, {b0.Orphelins} orphelin, {b0.SansCorrespondance} sans correspondance sur {b0.LignesComparees} lignes)");
-Reste("REC-008 CA02 (retard maximal de recopie) : la recopie continue (lot 9) et le simulateur d'une journee d'ecritures (REC-008 T04) manquent ; le rapport l'ecrit « non mesure » " +
-      "et le feu vert le refuse");
+var trace = relu?.Bases.Single().EcrituresRecopie ?? [];
+var retards = trace.Select(e => (long)Math.Ceiling((e.Visibilite - e.Validation).TotalMilliseconds)).ToArray();
+Exiger(trace.Count == 6 && trace.SequenceEqual(b0.EcrituresRecopie)
+       && trace.Count(e => e.Sens == "V2 -> V3") == 3 && trace.Count(e => e.Sens == "V3 -> V2") == 3
+       && trace.All(e => e.Visibilite > e.Validation && texteRep.Contains($"CLIENT {e.Sens} : validation +{e.Validation:c}, visible +{e.Visibilite:c}, retard {e.RetardMs} ms"))
+       && retards.SequenceEqual(trace.Select(e => e.RetardMs)) && b0.RetardMaxRecopieMs == retards.Max()
+       && relu?.Bases.Single().RetardMaxRecopieMs == b0.RetardMaxRecopieMs
+       && texteRep.Contains($"Retard maximal de recopie : {b0.RetardMaxRecopieMs} ms"),
+    $"REC-008 CA02/T04 : {string.Join(", ", trace.Select(e => $"{e.Sens} {e.RetardMs} ms"))} ; maximum JSON et Markdown {b0.RetardMaxRecopieMs?.ToString() ?? "absent"} ms");
 Exiger(rep.Journal.Any(l => l.Contains("lue en lecture seule") && l.Contains("la copie s'ecrit telle quelle")) && rep.Journal.Any(l => l.Contains("1 par une regle PROVISOIRE"))
-       && await EmpreinteV2() == empreinteSource && basesRestees == 0,
+       && await EmpreinteV2() == empreinteSource && await BasesSupprimees(b0),
     $"REC-008 CA05 et T09 : le journal de preparation dit que la source a ete LUE et ou la copie a ete ecrite ; la base source est identique " +
     $"avant et apres (empreinte de ses {extrait.Lignes.Count} tables) ; la copie et la base V3 de la repetition sont supprimees a la fin");
 
-// CA03 : le feu vert. Sur le rapport reel : rouge (1 base sur 40, regles provisoires, recopie non mesuree).
-var feuReel = Feu.Juger(rep, [], new OptionsFeu());
+// CA03 : la mesure doit passer sur le rapport relu, les autres refus restent.
+var feuReel = Feu.Juger(relu ?? rep, [], new OptionsFeu());
 Exiger(!feuReel.Vert && feuReel.Rouges.Any(r => r.StartsWith("1 base(s) repetee(s) jusqu'au bout sur 40")) && feuReel.Rouges.Any(r => r.Contains("PROVISOIRE"))
-       && feuReel.Rouges.Any(r => r.StartsWith("retard de recopie non mesure")),
-    $"REC-008 CA03 : le feu du rapport reel est ROUGE : {string.Join(" ; ", feuReel.Rouges)}");
+       && feuReel.Tenus.Contains($"retard de recopie mesure (au plus {b0.RetardMaxRecopieMs} ms)"),
+    $"REC-008 CA03 : feu reel ROUGE : {string.Join(" ; ", feuReel.Rouges)} ; {feuReel.Tenus.FirstOrDefault(r => r.StartsWith("retard"))}");
 // Un rapport de 40 bases qui tient tout : vert ; le meme avec UN rejet sans regle de reprise : rouge (T07).
 BaseRepetee Base(int i, IReadOnlyList<RejetsTable>? rejets = null) => b0 with
 {
-    Base = $"RIG_BANC_{i:00}", Provisoires = 0, Rejets = rejets ?? [], RetardMaxRecopieMs = 1200, DureeTransfertMs = 600_000,
+    Base = $"RIG_BANC_{i:00}", Provisoires = 0, Rejets = rejets ?? [], DureeTransfertMs = 600_000,
 };
 RapportRepetition Rapport(DateTime le, IEnumerable<BaseRepetee> bases) => rep with { Debut = le, Fin = le.AddHours(8), Bases = [.. bases] };
 var quarante = Rapport(DateTime.Now, Enumerable.Range(1, 40).Select(i => Base(i)));
+bool RefusRetard(BaseRepetee b)
+{
+    var feu = Feu.Juger(quarante with { Bases = [b] }, [], new OptionsFeu(BasesAttendues: 1));
+    return !feu.Vert && feu.Rouges is [var motif] && motif.StartsWith("retard de recopie non mesure");
+}
+Exiger(RefusRetard(Base(1) with { EcrituresRecopie = [.. trace.SkipLast(1)] })
+       && RefusRetard(Base(1) with { EcrituresRecopie = [.. trace.Reverse()] })
+       && RefusRetard(Base(1) with { EcrituresRecopie = [], RetardMaxRecopieMs = 0 })
+       && RefusRetard(Base(1) with { RetardMaxRecopieMs = b0.RetardMaxRecopieMs + 1 })
+       && RefusRetard(Base(1) with { EcrituresRecopie = [], RetardMaxRecopieMs = null })
+       && Feu.Juger(rep with { Bases = [] }, [], new OptionsFeu()).Rouges.Any(r => r.StartsWith("retard de recopie non mesure")),
+    "REC-008 CA03 : trace tronquee ou inversee, maximum incoherent et absence d'activite (meme annoncee a 0 ms) refuses");
 var avecRejet = Rapport(DateTime.Now, Enumerable.Range(1, 40).Select(i => i == 7 ? Base(i, [new RejetsTable("DEMANDE", "lien casse : rejeter", 3, "lien casse : FK_X", null)]) : Base(i)));
 var avecRegle = Rapport(DateTime.Now, Enumerable.Range(1, 40).Select(i => i == 7 ? Base(i, [new RejetsTable("DEMANDE", "lien casse : rejeter", 3, "lien casse : FK_X", "ressaisies par le greffe")]) : Base(i)));
 var (fVert, fRejet, fRegle) = (Feu.Juger(quarante, [], new OptionsFeu()), Feu.Juger(avecRejet, [], new OptionsFeu()), Feu.Juger(avecRegle, [], new OptionsFeu()));
@@ -603,16 +624,27 @@ Exiger(j29.Vert && !j31.Vert && j31.Rouges.Any(r => r.Contains("derniere repetit
 long nomsCopies = -1, nomsInconnus = -1;
 var repReduite = await Repetition.RepeterAsync(new OptionsRepetition
 {
-    Sources = [v2.Connexion], DossierRapport = dossierRep, DossierMigrations = migrations, MaxLignes = 100, TailleLot = 5000,
+    Copies = [v2.Connexion], DossierRapport = dossierRep, DossierMigrations = migrations, MaxLignes = 100, TailleLot = 5000,
     AvantTransfert = async (copie, _) =>
     {
+        if (new SqlConnectionStringBuilder(copie).InitialCatalog == v2.Nom) throw new InvalidOperationException("copie fournie non isolee");
         nomsCopies = await Nombre(copie, "SELECT COUNT(*) FROM dbo.CLIENT WHERE CLIEN_NOM IS NOT NULL");
         nomsInconnus = await Nombre(copie, "SELECT COUNT(*) FROM dbo.CLIENT c WHERE c.CLIEN_NOM IS NOT NULL " +
                                            $"AND NOT EXISTS (SELECT 1 FROM [{v2.Nom}].dbo.CLIENT s WHERE s.CLIEN_NOM = c.CLIEN_NOM)");
-        return "banc : noms de la copie mesures";
+        // Seule la copie jetable refuse la seconde écriture, après une première recopie réussie.
+        await Executer(copie, "ALTER TABLE dbo.CLIENT WITH NOCHECK ADD CONSTRAINT CK_BANC_REC008 CHECK (CLIEN_NOM NOT LIKE 'REC008-3-%');");
+        return "banc : noms de la copie mesures, refus de la recopie V3 vers V2 installe";
     },
 });
 var br = repReduite.Bases.Single();
+var reluRefus = Feu.Lire(dossierRep).Single(r => r.Bases.Single().BaseV3 == br.BaseV3);
+var refusRecopie = Feu.Juger(reluRefus, [], new OptionsFeu(BasesAttendues: 1));
+Exiger(br.EcrituresRecopie is [{ Sens: "V2 -> V3" }] && br.RetardMaxRecopieMs is null && br.RetardRecopie.Contains("V3 -> V2")
+       && reluRefus.Bases.Single().RetardMaxRecopieMs is null && !refusRecopie.Vert
+       && refusRecopie.Rouges.Any(r => r.StartsWith("retard de recopie non mesure") && r.Contains(br.RetardRecopie))
+       && await BasesSupprimees(br) && await EmpreinteV2() == empreinteSource
+       && Directory.GetFiles(dossierRep, "repetition-*.md").Any(f => File.ReadAllText(f).Contains($"Retard maximal de recopie : {br.RetardRecopie}")),
+    $"REC-008 T04 : apres une ecriture visible, panne sur la suivante, pas de maximum et refus de Feu : {br.RetardRecopie}");
 var feuReduit = Feu.Juger(quarante with { Bases = [.. quarante.Bases.Select(b => b with { MaxLignes = 100 })] }, [], new OptionsFeu());
 Exiger(br.MaxLignes == 100 && !feuReduit.Vert && feuReduit.Rouges.Single().StartsWith("copie(s) REDUITE(S)"),
     $"REC-008 (copie reduite, --max-lignes 100) : 40 bases parfaites mais reduites : feu ROUGE (« {feuReduit.Rouges.FirstOrDefault()} »)");

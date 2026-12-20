@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { HabitDesListes } from '../composants/ListeModerne'
 import { EcranFicheClient, type VueClients, type VueFicheClient } from './EcranFicheClient'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
@@ -10,7 +11,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 const Demo: VueClients = { mode: 'demo', message: null, clients: [], total: 0 }
 async function ouvrir(liste: VueClients = Demo, fiche?: (id: unknown) => VueFicheClient) {
   const pont = installerFauxPont({ 'EcranFicheClient.Clients': () => liste, ...(fiche ? { 'EcranFicheClient.Fiche': fiche } : {}) })
-  const r = render(<EcranFicheClient />)
+  const r = render(<HabitDesListes.Provider value="rig-panneau"><EcranFicheClient /></HabitDesListes.Provider>)
   await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Clients'))
   await vi.waitFor(() => expect(r.container.querySelector('.rig-lm-synthese, .rig-eg-note[role=alert], .rig-eg-note[role=note]')).not.toBeNull())
   return { ...r, pont }
@@ -24,6 +25,14 @@ const valeur = valeurAffichee
 const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
 // Les onglets de la fiche, en puces comptees.
 const puce = (nom: RegExp) => screen.getByRole('button', { name: nom })
+
+function ficheServeur(nomBrut: string, prenom = '', mail = ''): VueFicheClient {
+  return { mode: 'serveur', message: null, mouvements: [], contacts: [],
+    fiche: { abrege: 'CLA', nom: (nomBrut + ' ' + prenom).trim(), nomBrut, prenom, compte: 'C7', siren: '', adresse: '', type: 'En compte',
+      etatCompte: 'Actif', groupe: 'Avocats', naissance: '', numPc: '', mail, telPrincipal: '', telPortable: '', modePaiement: 'CH',
+      provision: 0, releveFacture: true, factuPremiere: '', factuDerniere: '', encaissPremier: '', encaissDernier: '', nbFactures: 0,
+      nbEncaissements: 0, derniereModif: '', synchroInfogreffe: 'Non transmis', notes: '' } }
+}
 
 describe('EcranFicheClient', () => {
   it('affiche la fiche LEROY, son compte et son solde', async () => {
@@ -55,6 +64,9 @@ describe('EcranFicheClient', () => {
     expect(valeur('Montant de provision')).toBe('0,00')
     expect(screen.getByText('Pas de releve de facture').className).toBe('rig-etat rig-etat--attente')
     expect(synthese(container)).toBe('1 mouvement · solde actuel 145,00 €')
+    const compte = container.querySelector('.rig-lm.rig-panneau--groupe')
+    expect(compte?.querySelector('tbody')?.textContent).toContain('145,00')
+    expect(screen.getByLabelText('Choisir un client').closest('.rig-criteres.rig-panneau')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: 'LEROY' } })
     expect(puce(/^Contacts/).textContent).toBe('Contacts 2')
@@ -62,6 +74,8 @@ describe('EcranFicheClient', () => {
     expect(puce(/^Contacts/).getAttribute('aria-pressed')).toBe('true')
     expect(puce(/^Compte/).getAttribute('aria-pressed')).toBe('false')
     expect(synthese(container)).toBe('2 contacts · 1 principal')
+    expect(compte?.querySelector('tbody')?.textContent).toContain('Mandataire')
+    expect(compte?.querySelector('.rig-panneau')).toBeNull()
     // Nom en gras puis fonction ; principal en point vert.
     expect(lignes(container)).toEqual([
       ['Antoine LEROYMandataire', '03 26 40 11 22', 'a.leroy@exemple.fr', 'oui'],
@@ -92,11 +106,11 @@ describe('EcranFicheClient', () => {
     const liste: VueClients = { mode: 'serveur', message: null, total: 2, clients: [
       { id: 7, compte: 'C7', abrege: 'CLA', nom: 'CLA SARL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' },
       { id: 8, compte: 'C8', abrege: 'CLB', nom: 'CLB SAS', groupe: 'Avocats', statut: 'Bloque', type: 'En compte' }] }
-    const fiche = (id: unknown): VueFicheClient => ({ mode: 'serveur', message: null, mouvements: [], contacts: [],
-      fiche: { abrege: id === 7 ? 'CLA' : 'CLB', nom: id === 7 ? 'CLA SARL' : 'CLB SAS', compte: 'C' + String(id), siren: '', adresse: '', type: 'En compte',
-        etatCompte: id === 7 ? 'Actif' : 'Bloque', groupe: 'Avocats', naissance: '', numPc: '', mail: '', telPrincipal: '', telPortable: '', modePaiement: 'CH',
-        provision: 0, releveFacture: true, factuPremiere: '', factuDerniere: '', encaissPremier: '', encaissDernier: '', nbFactures: 0, nbEncaissements: 0,
-        derniereModif: '', synchroInfogreffe: 'Non transmis', notes: '' } })
+    const fiche = (id: unknown): VueFicheClient => {
+      const vue = ficheServeur(id === 7 ? 'CLA SARL' : 'CLB SAS')
+      if (id === 8 && vue.fiche) Object.assign(vue.fiche, { abrege: 'CLB', compte: 'C8', etatCompte: 'Bloque' })
+      return vue
+    }
     const { pont } = await ouvrir(liste, fiche)
     await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA SARL'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 7)
@@ -117,14 +131,9 @@ describe('EcranFicheClient', () => {
     let nom = 'CLA SARL'
     let mail = ''
     let refuser = true
-    const fiche = (): VueFicheClient => ({ mode: 'serveur', message: null, mouvements: [], contacts: [],
-      fiche: { abrege: 'CLA', nom, compte: 'C7', siren: '', adresse: '', type: 'En compte', etatCompte: 'Actif', groupe: 'Avocats', naissance: '',
-        numPc: '', mail, telPrincipal: '', telPortable: '', modePaiement: 'CH', provision: 0, releveFacture: true, factuPremiere: '',
-        factuDerniere: '', encaissPremier: '', encaissDernier: '', nbFactures: 0, nbEncaissements: 0, derniereModif: '',
-        synchroInfogreffe: 'Non transmis', notes: '' } })
     const pont = installerFauxPont({
       'EcranFicheClient.Clients': () => liste,
-      'EcranFicheClient.Fiche': fiche,
+      'EcranFicheClient.Fiche': () => ficheServeur(nom, '', mail),
       'EcranFicheClient.Enregistrer': (_id: unknown, saisie: unknown) => {
         if (refuser) return { fait: false, message: 'L\'abrégé d\'un client transmis à Infogreffe ne se modifie pas.' }
         // Le « serveur » écrit le nom en majuscules : relu, l'écran montre la valeur de la base, pas la saisie.
@@ -138,7 +147,7 @@ describe('EcranFicheClient', () => {
     const valider = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Valider la fiche' })
     expect(valider().disabled).toBe(true)
     // « À saisir / À lire » (conv-2576) : les champs que RIG v2 laisse modifier d'un cote, les valeurs lues de l'autre, section par section.
-    expect(libellesZone('Entreprise', 'à saisir')).toEqual(['Raison sociale', 'E-mail du client'])
+    expect(libellesZone('Entreprise', 'à saisir')).toEqual(['Raison sociale', 'Prénom', 'E-mail du client'])
     expect(libellesZone('Entreprise', 'à lire')).toEqual(['N de compte', 'Siren', 'Adresse', 'Abrege', 'Type de compte', 'Etat du compte',
       'Groupe client', 'Date de naissance', 'N PC ou prevention'])
     expect([libellesZone('Telephones', 'à saisir'), libellesZone('Telephones', 'à lire')]).toEqual([['Principal', 'Portable'], null])
@@ -167,6 +176,93 @@ describe('EcranFicheClient', () => {
     expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(2)
     expect((screen.getByLabelText('E-mail du client') as HTMLInputElement).value).toBe('cla@exemple.fr')
     expect(valider().disabled).toBe(true)
+  })
+
+  it.each([
+    ['DE LA ROCHE', 'Anne Marie'],
+    ['DU VAL', ''],
+    ['SAS LES DEUX RIVES', ''],
+  ])('sépare le nom « %s » et le prénom « %s » à chaque relecture', async (nom, prenom) => {
+    // Réponses successives indépendantes du contenu envoyé, que le test contrôle à part.
+    const mail = 'test@example.org'
+    const lectures = [ficheServeur(nom, prenom), ficheServeur(nom + ' A', prenom), ficheServeur(nom + ' A B', prenom),
+      ficheServeur(nom + ' A B', prenom, mail)]
+    let rang = 0
+    const pont = installerFauxPont({
+      'EcranFicheClient.Clients': (): VueClients => ({ mode: 'serveur', message: null, total: 1, clients: [
+        { id: 7, compte: 'C7', abrege: 'CLA', nom: lectures[rang]!.fiche!.nom, groupe: 'Avocats', statut: 'Actif', type: 'En compte' }] }),
+      'EcranFicheClient.Fiche': () => lectures[rang],
+      'EcranFicheClient.Enregistrer': () => {
+        rang++
+        return { fait: true, message: 'Client modifié.', ids: ['7'] }
+      },
+    })
+    render(<EcranFicheClient />)
+    const champ = (libelle: string) => screen.getByLabelText<HTMLInputElement>(libelle)
+    const valider = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Valider la fiche' })
+    const verifier = async () => {
+      const attendu = lectures[rang]!.fiche!
+      await vi.waitFor(() => {
+        expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(rang + 1)
+        expect(champ('Raison sociale').value).toBe(attendu.nomBrut)
+        expect(champ('Prénom').value).toBe(attendu.prenom)
+        expect(champ('E-mail du client').value).toBe(attendu.mail)
+        expect(screen.getByRole('option').textContent).toBe('CLA — ' + attendu.nom)
+        expect(valider().disabled).toBe(true)
+      })
+    }
+    const modifier = async (libelle: string, valeur: string) => {
+      fireEvent.change(champ(libelle), { target: { value: valeur } })
+      expect(valider().disabled).toBe(false)
+      fireEvent.click(valider())
+      await verifier()
+    }
+    await verifier()
+    // On prolonge exactement le texte affiché, deux fois de suite.
+    for (const suffixe of [' A', ' B']) await modifier('Raison sociale', champ('Raison sociale').value + suffixe)
+    fireEvent.change(champ('Raison sociale'), { target: { value: 'Temporaire' } })
+    fireEvent.change(champ('Raison sociale'), { target: { value: nom + ' A B' } })
+    fireEvent.change(champ('Prénom'), { target: { value: 'Temporaire' } })
+    fireEvent.change(champ('Prénom'), { target: { value: prenom } })
+    expect(valider().disabled).toBe(true)
+    await modifier('E-mail du client', mail)
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Enregistrer')).toEqual([
+      ['EcranFicheClient.Enregistrer', 7, { nom: nom + ' A' }],
+      ['EcranFicheClient.Enregistrer', 7, { nom: nom + ' A B' }],
+      ['EcranFicheClient.Enregistrer', 7, { mail }],
+    ])
+  })
+
+  it('garde le prénom saisi en cas de panne puis relit la correction du seul prénom', async () => {
+    let ecrit = false
+    const pont = installerFauxPont({
+      'EcranFicheClient.Clients': (): VueClients => ({ mode: 'serveur', message: null, total: 1, clients: [
+        { id: 7, compte: 'C7', abrege: 'CLA', nom: ecrit ? 'DU VAL Camille' : 'DU VAL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' }] }),
+      'EcranFicheClient.Fiche': () => ficheServeur('DU VAL', ecrit ? 'Camille' : ''),
+      'EcranFicheClient.Enregistrer': () => {
+        if (!ecrit) throw new Error('Pont indisponible')
+        return { fait: true, message: 'Client modifié.', ids: ['7'] }
+      },
+    })
+    render(<EcranFicheClient />)
+    const prenom = await screen.findByLabelText<HTMLInputElement>('Prénom')
+    const valider = screen.getByRole<HTMLButtonElement>('button', { name: 'Valider la fiche' })
+    fireEvent.change(prenom, { target: { value: 'Camille' } })
+    fireEvent.click(valider)
+    expect((await screen.findByRole('alert')).textContent).toContain("Le pont n'a pas répondu")
+    expect(prenom.value).toBe('Camille')
+    expect(valider.disabled).toBe(false)
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(1)
+    ecrit = true
+    fireEvent.click(valider)
+    await vi.waitFor(() => expect(screen.getByRole('option').textContent).toBe('CLA — DU VAL Camille'))
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Enregistrer')).toEqual([
+      ['EcranFicheClient.Enregistrer', 7, { prenom: 'Camille' }],
+      ['EcranFicheClient.Enregistrer', 7, { prenom: 'Camille' }],
+    ])
+    expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(2)
+    expect(prenom.value).toBe('Camille')
+    expect(valider.disabled).toBe(true)
   })
 
   // Sans serveur (démonstration), la fiche reste en lecture et aucun bouton ne s'offre : rien ne s'écrirait (jumeau du précédent).

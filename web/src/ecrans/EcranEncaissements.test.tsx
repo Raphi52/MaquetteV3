@@ -22,6 +22,9 @@ describe('EcranEncaissements', () => {
     const { container, pont } = ouvrir()
     expect(await screen.findByDisplayValue('2026-09-09')).toBeTruthy()
     expect(pont.appels).toHaveBeenCalledWith('EcranEncaissements.DateDuJour')
+    const saisie = screen.getByLabelText('Montant encaisse').closest('.rig-criteres.rig-panneau')
+    expect(saisie?.contains(screen.getByLabelText('Payeur'))).toBe(true)
+    expect(saisie?.querySelector('.rig-panneau')).toBeNull()
     expect((screen.getByLabelText('Payeur') as HTMLInputElement).value).toBe('SELARL LEROY & ASSOCIES')
     expect(compte(container)).toBe('2 choisie(s) sur 4 · 357,57 € ventile(s) sur 357,57 € · solde nul')
     expect(container.querySelectorAll('tbody tr.rig-ligne--valide')).toHaveLength(2)
@@ -44,6 +47,7 @@ describe('EcranEncaissements', () => {
     fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '194.85' } })
     expect(compte(container)).toBe('1 choisie(s) sur 4 · 194,85 € ventile(s) sur 194,85 € · solde nul')
     fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '' } })
+    expect(screen.getByLabelText('Montant encaisse').getAttribute('aria-invalid')).toBe('true')
     expect(compte(container)).toContain('Montant à corriger')
     expect(compte(container)).not.toContain('solde nul')
   })
@@ -176,17 +180,20 @@ describe('Saisie réelle et message adressé au pont', () => {
   const autre = { ...ligne, identifiant: '4200202', idAffaire: 4200202, affaire: 'Affaire B', montant: 6000, soldeAffaire: 6000 }
   const saisir = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
   const valider = () => fireEvent.click(screen.getByRole('button', { name: "Valider l'encaissement" }))
-  async function ouvrirDossier(ventilations = [ligne], avecRecu = false) {
-    const depart = vi.fn().mockReturnValueOnce({ mode: 'serveur', payeur: ligne.client, ventilations,
+  async function ouvrirDossier(ventilations = [ligne], avecRecu = false, adresseRecu = '') {
+    const modes = [{ code: 'CH', libelle: 'Chèque' }, { code: 'S12CH', libelle: 'Chèque sonde 12' },
+      { code: 'RBT', libelle: 'Remboursement' }]
+    const depart = vi.fn().mockReturnValueOnce({ mode: 'serveur', payeur: ligne.client, ventilations, modes, adresseRecu,
       montant: ventilations.reduce((s, l) => s + l.montant, 0) })
       .mockReturnValue({ mode: 'serveur', payeur: ligne.client, montant: 14000, ventilations: [{ ...ligne, montant: 14000, soldeAffaire: 14000 }] })
     const enregistrer = vi.fn().mockResolvedValue({ fait: true, message: 'Enregistré' })
+    const ouvrirEdition = vi.fn()
     installerFauxPont({ 'EcranEncaissements.DateDuJour': () => '2026-12-20', 'EcranEncaissements.Depart': depart,
-      'EcranEncaissements.Enregistrer': enregistrer })
+      'EcranEncaissements.Enregistrer': enregistrer, 'EcranGenere.OuvrirEdition': ouvrirEdition })
     const { container } = render(<EcranEncaissements dossier={contexteDossier({ numero: 'S12-ENC' })} />)
     await screen.findByText('Affaire A')
     if (!avecRecu) fireEvent.click(screen.getByRole('button', { name: 'Emettre un recu' }))
-    return { container, depart, enregistrer }
+    return { container, depart, enregistrer, ouvrirEdition }
   }
 
   it('effacer 240, saisir un montant incomplet, arrondi, nul ou hors limites ne transmet rien', async () => {
@@ -225,6 +232,48 @@ describe('Saisie réelle et message adressé au pont', () => {
       ventilations: [{ idAffaire: 4200201, idClient: 12, montant: 24000 }] }))
   })
 
+  it('remplace l’adresse proposée, envoie le code du greffe et ouvre le seul reçu confirmé', async () => {
+    const { enregistrer, ouvrirEdition } = await ouvrirDossier([ligne], true, '12 rue du Bilan')
+    expect(screen.getByDisplayValue('12 rue du Bilan')).toBeTruthy()
+    saisir('Mode', 'S12CH')
+    saisir('Montant pour Affaire A', '100')
+    saisir('Adresse du recu', '7 rue du Banc\n38000 TEST')
+    enregistrer.mockResolvedValueOnce({ fait: true, message: 'Enregistré', editions: [
+      { idEdition: 12, document: 'Reçu du banc', produite: true, destinataire: ligne.client, etat: 'Produit' },
+    ] })
+    valider()
+    expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ mode: 'S12CH', montant: 10000,
+      recuDemande: true, adresseRecu: '7 rue du Banc\n38000 TEST',
+      ventilations: [{ idAffaire: 4200201, idClient: 12, montant: 10000 }] }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Visualiser' }))
+    expect(ouvrirEdition).toHaveBeenCalledWith(12)
+  })
+
+  it('un refus du reçu permet de corriger, une réponse perdue interdit un second envoi', async () => {
+    const { depart, enregistrer } = await ouvrirDossier([ligne], true, '12 rue du Bilan')
+    enregistrer.mockResolvedValueOnce({ fait: false, message: 'Échec du reçu. Aucun encaissement enregistré.' })
+      .mockRejectedValueOnce(new Error('Réponse perdue'))
+    valider()
+    expect((await screen.findByRole('alert')).textContent).toContain('Échec du reçu')
+    valider()
+    await screen.findByText(/Enregistrement non confirmé/)
+    valider()
+    expect(enregistrer).toHaveBeenCalledTimes(2)
+    expect(depart).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Visualiser')).toBeNull()
+  })
+
+  it('paiement confirmé sans reçu demandé en retour, avertit et relit le solde sans réencaisser', async () => {
+    const { depart, enregistrer } = await ouvrirDossier([ligne], true, '12 rue du Bilan')
+    saisir('Montant encaisse', '100')
+    valider()
+    await waitFor(() => expect((screen.getByLabelText('Montant encaisse') as HTMLInputElement).value).toBe('140.00'))
+    expect(screen.getByText(/paiement enregistré.*reçu.*non confirmé/i).getAttribute('role')).toBe('alert')
+    expect(screen.queryByText('Visualiser')).toBeNull()
+    expect(enregistrer).toHaveBeenCalledTimes(1)
+    expect(depart).toHaveBeenCalledTimes(2)
+  })
+
   it('répartit au centime, refuse un écart et une ligne incomplète, ne décoche pas au clic dans le champ', async () => {
     const { container, enregistrer } = await ouvrirDossier([ligne, autre])
     saisir('Montant encaisse', '100')
@@ -244,9 +293,10 @@ describe('Saisie réelle et message adressé au pont', () => {
   })
 
   it('retirer une ligne exclut sa saisie, retirer l’affaire initiale bloque la validation', async () => {
-    const { enregistrer } = await ouvrirDossier([ligne, autre])
+    const { enregistrer, container } = await ouvrirDossier([ligne, autre])
     fireEvent.click(screen.getByText('Affaire A'))
     saisir('Montant encaisse', '60')
+    expect(container.querySelectorAll('.rig-lm-carte__valeur')[1]!.textContent).toBe('60,00 €')
     valider()
     expect(enregistrer).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('Affaire A'))

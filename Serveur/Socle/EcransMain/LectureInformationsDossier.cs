@@ -1,4 +1,5 @@
 using System.Data;
+using System.Data.Common;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
@@ -42,7 +43,7 @@ public static partial class LectureInformationsDossier
     private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
 
     /// <summary>Une ligne lue : ses colonnes, sans le préfixe de leur table.</summary>
-    private sealed record Ligne(int Id, Dictionary<string, object?> Colonnes)
+    internal sealed record Ligne(int Id, Dictionary<string, object?> Colonnes)
     {
         public int? Cle(string colonne) => Colonnes.GetValueOrDefault(colonne) is { } v ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : null;
         public string Texte(string colonne) => (Colonnes.GetValueOrDefault(colonne) as string)?.Trim() ?? "";
@@ -54,16 +55,22 @@ public static partial class LectureInformationsDossier
     }
 
     /// <summary>Une table de la fiche : ses lignes dans l'ordre de l'écran, et le nom de chacune une fois les codes traduits.</summary>
-    private sealed record Bloc(string Table, IEnumerable<Ligne> Lignes, Func<Ligne, string> Nom);
+    internal sealed record Bloc(string Table, IEnumerable<Ligne> Lignes, Func<Ligne, string> Nom);
 
-    private sealed record TableDeReference(string Table, string Valeur, string Libelle);
+    internal sealed record TableDeReference(string Table, string Valeur, string Libelle);
 
     /// <summary>Les informations du dossier <paramref name="numero"/> (blancs retirés) ; null si la base n'a pas ce numéro. Le même dossier que
     /// LectureDossier.LireAsync : le plus récent, si deux portent le numéro.</summary>
     public static async Task<InformationsDossierLues?> LireAsync(SqlConnection baseGreffe, string numero, CancellationToken ct)
+        => await LireAsync(baseGreffe, numero, null, null, ct);
+
+    // L'écriture réutilise exactement les mêmes rattachements, y compris les liens indirects et les noms V3.
+    internal static async Task<InformationsDossierLues?> LireAsync(SqlConnection baseGreffe, string numero, SqlTransaction? tx,
+                                                                 SourceCorrection? source, CancellationToken ct)
     {
-        if (await DossierAsync(baseGreffe, numero, ct) is not { } dossier) return null;
-        var schema = await SchemaAsync(baseGreffe, ct);
+        if (await DossierAsync(baseGreffe, numero, tx, source, ct) is not { } dossier) return null;
+        var schema = await SchemaAsync(baseGreffe, tx, ct);
+        source?.Initialiser(dossier.Texte("TYPE_RCS"), schema.References);
 
         // Les lignes de v2.<table> dont une de ces colonnes est dans ces cles ; aucune cle : aucune ligne, sans parcourir la table.
         async Task<List<Ligne>> Lire(string table, string prefixe, string cle, params (string Colonne, IEnumerable<int?> Cles)[] liens)
@@ -71,7 +78,8 @@ public static partial class LectureInformationsDossier
             var conditions = liens.Select(l => (l.Colonne, Cles: l.Cles.OfType<int>().Distinct().ToArray())).Where(l => l.Cles.Length > 0)
                                   .Select(l => $"x.{prefixe}_{l.Colonne} IN ({string.Join(", ", l.Cles)})").ToArray();
             if (conditions.Length == 0 || !schema.Tables.Contains(table)) return [];
-            await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT x.* FROM v2.{table} AS x WHERE {string.Join(" OR ", conditions)}", ct);
+            await using var r = await LectureV2.LireAsync(baseGreffe, tx, $"SELECT x.* FROM v2.{table} AS x WHERE {string.Join(" OR ", conditions)}", ct);
+            if (source is not null && r.HasRows) source.Decrire(table, prefixe + "_" + cle, r.GetColumnSchema());
             var lues = new List<Ligne>();
             while (await r.ReadAsync(ct)) lues.Add(LigneDe(r, prefixe + "_" + cle));
             return lues;
@@ -158,9 +166,10 @@ public static partial class LectureInformationsDossier
             new("OFFICE_AUTRE", Suivant(mentions, await Lire("OFFICE_AUTRE", "OFFAU", "ID_OFFAU", ("ID_OFFAU", Cles(mentions, "ID_OFFAU"))), parent: "ID_OFFAU"), o => ParMention(o, "ID_OFFAU")),
         ];
 
-        await textes.TraduireAsync(baseGreffe, blocs.SelectMany(b => b.Lignes), ct);
+        await textes.TraduireAsync(baseGreffe, blocs.SelectMany(b => b.Lignes), tx, ct);
         // Les dirigeants supprimes passent leur fin a leur ligne d'identite, qui n'en a pas.
         string Fin(Bloc b, Ligne l) => FinDe(b.Table is "DIRIGEANT_PP" or "DIRIGEANT_PM" ? dirigeants.FirstOrDefault(d => d.Id == l.Cle("ID_DRGNT")) ?? l : l);
+        source?.Retenir(blocs, Fin);
         return new InformationsDossierLues(dossier.Id, dossier.Texte("NUM_GESTION"),
             [.. blocs.Select(b => new BlocInformationsLu(b.Table, [.. b.Lignes.Select(l => new LigneInformationsLue(l.Id, NomDe(b, l) + Fin(b, l), textes.Valeurs(l)))],
                                                          Absente: b.Table != "DOSSIER_RCS" && !schema.Tables.Contains(b.Table)))]);
@@ -174,14 +183,16 @@ public static partial class LectureInformationsDossier
     // ================= Lire =================
 
     /// <summary>Le dossier, aux noms de colonnes de RIG v2 (sa correspondance : FichesV3.cs) ; null si aucun ne porte ce numéro.</summary>
-    private static async Task<Ligne?> DossierAsync(SqlConnection baseGreffe, string numero, CancellationToken ct)
+    private static async Task<Ligne?> DossierAsync(SqlConnection baseGreffe, string numero, SqlTransaction? tx, SourceCorrection? source, CancellationToken ct)
     {
         var fiche = ReglesFichesV3.Fiches.Single(f => f.Recopie.TableV2 == "DOSSIER_RCS").Recopie;
         var colonnes = string.Join(", ", fiche.Correspondance!.Select(c => $"s.{c.V3} AS {c.V2}"));
-        await using var r = await LectureV2.LireAsync(baseGreffe,
+        await using var r = await LectureV2.LireAsync(baseGreffe, tx,
             $"SELECT TOP (1) s.Id AS DSSRC_ID_DSRCS, {colonnes} FROM {fiche.TableV3} AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC", ct,
             new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) });
-        return await r.ReadAsync(ct) ? LigneDe(r, "DSSRC_ID_DSRCS") : null;
+        if (!await r.ReadAsync(ct)) return null;
+        source?.Decrire("DOSSIER_RCS", "Id", r.GetColumnSchema(), fiche.Correspondance!.ToDictionary(c => c.V2, c => c.V3));
+        return LigneDe(r, "DSSRC_ID_DSRCS");
     }
 
     private static Ligne LigneDe(SqlDataReader r, string cle)
@@ -196,12 +207,12 @@ public static partial class LectureInformationsDossier
     private static string SansPrefixe(string colonne) => colonne[(colonne.IndexOf('_', StringComparison.Ordinal) + 1)..].ToUpperInvariant();
 
     /// <summary>Les tables de la base, et celles de référence (une colonne R_..._VALEUR et son libellé d'écran).</summary>
-    private static async Task<(HashSet<string> Tables, Dictionary<string, TableDeReference> References)> SchemaAsync(SqlConnection baseGreffe, CancellationToken ct)
+    private static async Task<(HashSet<string> Tables, Dictionary<string, TableDeReference> References)> SchemaAsync(SqlConnection baseGreffe, SqlTransaction? tx, CancellationToken ct)
     {
         var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var references = new Dictionary<string, TableDeReference>(StringComparer.OrdinalIgnoreCase);
         // « LBELLE_ECRAN » : la colonne de TYPE_AFFILIATION_REGIME s'ecrit ainsi dans RIG v2.
-        await using var r = await LectureV2.LireAsync(baseGreffe, """
+        await using var r = await LectureV2.LireAsync(baseGreffe, tx, """
             SELECT t.name AS NomTable, v.name AS Valeur, l.name AS Libelle FROM sys.tables AS t
             OUTER APPLY (SELECT TOP (1) c.name FROM sys.columns AS c WHERE c.object_id = t.object_id AND c.name LIKE 'R[_]%[_]VALEUR' ORDER BY LEN(c.name), c.column_id) AS v
             OUTER APPLY (SELECT TOP (1) c.name FROM sys.columns AS c WHERE c.object_id = t.object_id AND c.name LIKE 'R[_]%[_]L%BELLE[_]ECRAN' ORDER BY LEN(c.name), c.column_id) AS l
@@ -264,15 +275,15 @@ public static partial class LectureInformationsDossier
             => references.GetValueOrDefault(Suffixe().Replace(colonne, ""));
 
         [GeneratedRegex("_([23]|VALEUR)$")]
-        private static partial Regex Suffixe();
+        internal static partial Regex Suffixe();
 
         [GeneratedRegex(@"^\d{4}$")]
         private static partial Regex JourEtMois();
 
-        public async Task TraduireAsync(SqlConnection baseGreffe, IEnumerable<Ligne> lignes, CancellationToken ct)
+        public async Task TraduireAsync(SqlConnection baseGreffe, IEnumerable<Ligne> lignes, SqlTransaction? tx, CancellationToken ct)
         {
             var valeurs = lignes.SelectMany(l => l.Colonnes).ToArray();
-            Adresses = await LectureDossier.AdressesAsync(baseGreffe, valeurs.Where(c => c.Key == "ID_ADRBS" && c.Value is not null).Select(c => (int?)Convert.ToInt32(c.Value, CultureInfo.InvariantCulture)), ct);
+            Adresses = await LectureDossier.AdressesAsync(baseGreffe, valeurs.Where(c => c.Key == "ID_ADRBS" && c.Value is not null).Select(c => (int?)Convert.ToInt32(c.Value, CultureInfo.InvariantCulture)), ct, tx);
             var codes = valeurs.Where(c => c.Value is string { Length: > 0 }).Select(c => (Reference: Reference(c.Key), Code: ((string)c.Value!).Trim()))
                                .Where(c => c.Reference is not null && c.Code.Length > 0).Distinct().GroupBy(c => c.Reference!, c => c.Code).ToArray();
             if (codes.Length == 0) return;
@@ -280,7 +291,7 @@ public static partial class LectureInformationsDossier
             string Parametre(string code) { p.Add(new SqlParameter("@c" + p.Count.ToString(CultureInfo.InvariantCulture), code)); return p[^1].ParameterName; }
             var requete = string.Join("\nUNION ALL ", codes.Select(g =>
                 $"SELECT '{g.Key.Table}' AS NomTable, RTRIM(x.{g.Key.Valeur}) AS Code, x.{g.Key.Libelle} AS Libelle FROM v2.{g.Key.Table} AS x WHERE x.{g.Key.Valeur} IN ({string.Join(", ", g.Select(Parametre))})"));
-            await using var r = await LectureV2.LireAsync(baseGreffe, requete, ct, [.. p]);
+            await using var r = await LectureV2.LireAsync(baseGreffe, tx, requete, ct, [.. p]);
             while (await r.ReadAsync(ct))
                 if (FormeLigne.Texte(r, "Libelle").Trim() is { Length: > 0 } libelle) Libelles.TryAdd((FormeLigne.Texte(r, "NomTable"), Cle(FormeLigne.Texte(r, "Code"))), libelle);
         }

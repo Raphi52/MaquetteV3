@@ -17,11 +17,12 @@ public sealed record VentilationSaisie(int IdAffaire, int IdClient, long Montant
 /// <summary>La saisie d'un encaissement (« Valider » de RIG v2) : le mode par son CODE (CH, VI…), la date « aaaa-mm-jj » (vide : le
 /// jour), le montant en CENTIMES, l'affaire de départ (null depuis l'accueil) et les ventilations.</summary>
 public sealed record EncaissementSaisi(string Payeur, string Mode, string? Date, string Banque, string NumTitre, long Montant, string Commentaire,
-                                       int? AffaireInitiale, VentilationSaisie[] Ventilations);
+                                       int? AffaireInitiale, VentilationSaisie[] Ventilations, bool RecuDemande = false, string? AdresseRecu = null);
 
 /// <summary>L'encaissement de depart d'un dossier (payeur, montant en centimes, ses ventilations) et d'ou il vient
 /// (Pont/LectureEcranMain.cs). Mode « demo » : rien, l'ecran garde sa demonstration, marquee « exemple ».</summary>
-public sealed record VueEncaissement(string Payeur, long Montant, VentilationVue[] Ventilations, string Mode, string? Message);
+public sealed record VueEncaissement(string Payeur, long Montant, VentilationVue[] Ventilations, string Mode, string? Message,
+                                    ModeEncaissement[]? Modes = null, string? AdresseRecu = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_ENCAISS (web/src/ecrans/EcranEncaissements.tsx).
@@ -62,10 +63,10 @@ public static class EcranEncaissements
             s.LireAsync<EncaissementDeDepart>(RoutesEcransMain.Pour(RoutesEncaissements.Depart, g).Replace("{dossier}", Uri.EscapeDataString(dossier.Trim()), StringComparison.Ordinal)));
         if (lu.Valeur is not { } v) return new VueEncaissement("", 0, [], lu.Mode, lu.Message);
         return new VueEncaissement(v.Payeur, Centimes(v.Montant),
-            [.. v.Ventilations.Select(x => new VentilationVue(x.IdAffaire.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            [.. v.Ventilations.Select(x => new VentilationVue($"{x.IdAffaire}/{x.IdClient}",
                 x.Affaire.Length > 0 ? $"{x.IdAffaire} — {x.Affaire}" : x.IdAffaire.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 x.Client, x.Abrege, Centimes(x.Montant), Centimes(-x.SoldeAffaire), Centimes(-x.SoldeClient), x.IdAffaire, x.IdClient))],
-            lu.Mode, null);
+            lu.Mode, null, v.Modes, v.AdresseRecu);
     }
 
     /// <summary>
@@ -91,6 +92,8 @@ public static class EcranEncaissements
             [RoutesEncaissements.ChampTitre] = saisie.NumTitre?.Trim() ?? "",
             [RoutesEncaissements.ChampMontant] = Euros(saisie.Montant),
             [RoutesEncaissements.ChampCommentaire] = saisie.Commentaire?.Trim() ?? "",
+            [RoutesEncaissements.ChampRecu] = saisie.RecuDemande ? "oui" : "non",
+            [RoutesEncaissements.ChampAdresseRecu] = saisie.RecuDemande ? saisie.AdresseRecu?.Trim() ?? "" : "",
             [RoutesEncaissements.ChampAffaireInitiale] = saisie.AffaireInitiale?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
         };
         for (var i = 0; i < saisie.Ventilations.Length; i++)
@@ -100,7 +103,7 @@ public static class EcranEncaissements
                 $"{v.IdAffaire}|{v.IdClient}|{Euros(v.Montant)}");
         }
         return await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(RoutesEncaissements.Enregistrer, greffe),
-            new GesteEcran(TypeGeste.Creer, [], valeurs));
+            new GesteEcran(TypeGeste.Creer, [], valeurs), propagerPanne: true);
     }
 
     /// <summary>Un montant en centimes entiers, exact (decimal, arrondi au centime comme RIG v2 arrondit ses soldes).</summary>

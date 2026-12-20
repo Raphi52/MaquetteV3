@@ -30,7 +30,23 @@ public static class EtatsFluxSortant
 public static class EtatsFichierSortant
 {
     public const int Construit = 1;           // ConstructionSucces
+    // EdiTools/EdiSortant.cs:469, 535-545. Une remise locale n'est pas un succes CFT.
+    public const int Depose = 2;              // EnvoiSucces
+    public const int EnvoiCftSucces = 3;
     public const int ErreurConstruction = 6;  // ConstructionErreur
+    public const int EnvoiCftErreur = 8;
+}
+
+/// <summary>Retour du transport de confiance (EdiTools/EdiSortant.ResultatEnvoi). Le nom
+/// ne contient que quatre chiffres du numero. Exiger aussi l'identite et l'empreinte du ZIP transmis.</summary>
+public sealed record ResultatEnvoiCft(int IdFichier, string CodeEdi, string Nom, string Sha256, string InfosEnvoi,
+                                      string IdEnvoi, bool Resultat, DateTime RecuLe);
+
+/// <summary>Lecture seule du resultat authentifie par l'adaptateur CFT. Aucun adaptateur par defaut.
+/// Une absence de retour n'est ni un succes ni une demande de reexpedition.</summary>
+public interface ILecteurResultatsCft
+{
+    Task<ResultatEnvoiCft?> LireAsync(int idFichier, CancellationToken ct);
 }
 
 /// <summary>Un flux a reunir dans le prochain fichier : son greffe, la ligne du greffe et ses octets.</summary>

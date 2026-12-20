@@ -80,11 +80,17 @@ public sealed record SoldeClientLu(string Date, long Solde);
 public sealed record ContactClientLu(string Nom, string Fonction, string Telephone, string Mail);
 
 /// <summary>
-/// La fiche d'un client (PROC_FCLIENT : identification, communication, paramétrage, informations). Dates jj/mm/aaaa ; provision en
+/// La fiche d'un client (PROC_FCLIENT : identification, communication, paramétrage, informations). Nom est le libellé de la liste.
+/// L'édition prend NomBrut et Prenom séparément, sans déduire leur frontière du libellé. Dates jj/mm/aaaa ; provision en
 /// centimes ; la synchronisation Infogreffe comme OPE_INFORMATIONS la dit (« En attente de transmission », une date, « Non transmis »).
 /// </summary>
-public sealed record FicheClientLue(int Id, string Abrege, string Nom, string Compte, string Siren, string Adresse, string Type, string EtatCompte,
+public sealed record FicheClientLue(int Id, string Abrege, string NomBrut, string Prenom, string Compte, string Siren, string Adresse, string Type, string EtatCompte,
                                    string Groupe, string Naissance, string Mail, string TelPrincipal, string TelPortable, string ModePaiement,
                                    long Provision, bool ReleveFacture, string FactuPremiere, string FactuDerniere, string EncaissPremier,
                                    string EncaissDernier, int NbFactures, int NbEncaissements, string DerniereModif, string SynchroInfogreffe,
-                                   string Notes, SoldeClientLu[] Soldes, ContactClientLu[] Contacts);
+                                   string Notes, SoldeClientLu[] Soldes, ContactClientLu[] Contacts)
+{
+    public string Nom => Libelle(NomBrut, Prenom);
+
+    public static string Libelle(string nom, string prenom) => $"{nom} {prenom}".Trim();
+}

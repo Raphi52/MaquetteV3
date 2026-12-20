@@ -70,6 +70,28 @@ public sealed class SondeEncaissements : ISondeEcran
             saisie.Payeur, saisie.Mode, saisie.Date, saisie.Banque, saisie.NumTitre, saisie.Montant, saisie.Commentaire,
             saisie.AffaireInitiale, saisie.Ventilations, RecuDemande = true, AdresseRecu = Adresse,
         }))!;
+        const string Comptes = """
+            SELECT CONCAT((SELECT COUNT(*) FROM v2.ENCAISSEMENT), '/', (SELECT COUNT(*) FROM v2.VENTILATION), '/',
+              (SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'ENCAISS'), '/',
+              (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG))
+            """;
+        var avant = await c.Valeur(Comptes);
+        // Panne réelle au rangement du PDF dans la base jetable, après insertion du paiement.
+        await c.Sql("""
+            ALTER TABLE v2.GED_RIG WITH NOCHECK ADD CONSTRAINT S12_PanneRecu
+            CHECK (GDRG_REFERENCE <> 'DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION')
+            """);
+        try
+        {
+            var panne = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, avecRecu);
+            if (panne.Fait || panne.Editions.Length != 0 || !panne.Message.Contains("reçu", StringComparison.OrdinalIgnoreCase)
+                || await c.Valeur(Comptes) != avant)
+                return new(false, false, $"Panne de rangement du reçu : {panne.Message} ; avant {avant}, après {await c.Valeur(Comptes)}.");
+        }
+        finally
+        {
+            await c.Sql("ALTER TABLE v2.GED_RIG DROP CONSTRAINT S12_PanneRecu");
+        }
         var r = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, avecRecu);
         if (!r.Fait || r.Ids is not [var id]) return new(false, false, $"Valider l'encaissement de 100,00 : refusé « {r.Message} »");
 
@@ -96,7 +118,9 @@ public sealed class SondeEncaissements : ISondeEcran
         var nombre = await c.Valeur($"""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION m
             JOIN v2.ENCAISSEMENT e ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID
-            WHERE e.ENCMT_ID_ENCMT = {id}
+            WHERE e.ENCMT_ID_ENCMT = {id} AND m.DMNED_BLOC_ADRESSE_DESTINATAIRE = '7 rue du Banc|38000 TEST'
+              AND m.DMNED_DESIGNATION_DESTINATAIRE = e.ENCMT_DESIGNATION_PAYEUR
+              AND m.DMNED_TYPE_GENERATION = 'EMISSION_SIMPLE' AND m.DMNED_IMPRESSION = 0
             """);
         if (!strict || nombre != "1" || r.Editions is not [{ Produite: true } edition])
             return new(true, false, $"Centimes stricts : {strict}, reçu demandé sur 100,00 : {nombre} édition(s) en base, {r.Editions.Length} au pont.");
@@ -108,9 +132,24 @@ public sealed class SondeEncaissements : ISondeEcran
         if (lu.NumberOfPages != 1 || !new[] { "100,00", "7 rue du Banc", "38000 TEST", depart.Payeur, "CHQ-S12-0001" }.All(t => contenu.Contains(t, StringComparison.Ordinal))
             || contenu.Contains("12 rue du Bilan", StringComparison.Ordinal))
             return new(true, false, "Montant, adresse ou paiement incorrect dans le PDF du reçu.");
+        var editionsAvant = await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION");
+        var solde = saisie with
+        {
+            Montant = 17999, NumTitre = "CHQ-S12-0002",
+            Ventilations = [new(v.IdAffaire, v.IdClient, 14000), new(4200202, v.IdClient, 3999)],
+        };
+        var sans = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, solde);
+        if (!sans.Fait || sans.Ids is not [var second] || sans.Editions.Length != 0
+            || await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") != editionsAvant
+            || await c.Valeur($"""
+                SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = {second} AND
+                  ((VENTI_ID_AFFRE = {v.IdAffaire} AND VENTI_MONTANT = 140.00) OR (VENTI_ID_AFFRE = 4200202 AND VENTI_MONTANT = 39.99))
+                """) != "2" || (await EcranEncaissements.DepartAsync(client, c.Greffe, Dossier)) is not { Mode: "serveur", Montant: 0, Ventilations.Length: 0 })
+            return new(true, false, $"Deux lignes sans reçu, solde attendu nul : {sans.Message}");
         var preuve = $"encaissement n°{id} ; SELECT : montant {montant}, ventilé {ventile} sur l'affaire {v.IdAffaire}, mode {mode} ; relu par le pont sur {Dossier} : " +
                      $"{relu.Ventilations.Length} ventilation(s), reste dû {(relu.Montant / 100m).ToString("0.00", CultureInfo.InvariantCulture)} (avant : 240.00) ; " +
-                     $"jumeau à 90,00 ventilés refusé « {jumeau.Message} ». Centimes stricts, un reçu PDF ouvert et lu : 100,00, adresse modifiée.";
+                     $"jumeau à 90,00 ventilés refusé « {jumeau.Message} ». Centimes stricts, panne sans écriture, un reçu PDF ouvert et lu : 100,00, adresse modifiée. " +
+                     "Deux lignes 140,00 et 39,99 sans édition, dossier soldé.";
         await JeuComptable.PauseCaptureAsync(c, VariablePause, $"encaissement={id}");
         return relu is { Mode: "serveur", Montant: 14000, Ventilations: [{ Montant: 14000 }] } && montant == "100.00" && ventile == "100.00"
                && mode == JeuComptable.Mode && !jumeau.Fait && jumeau.Message.Contains("somme des ventilations", StringComparison.Ordinal)

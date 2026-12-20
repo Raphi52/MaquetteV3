@@ -29,7 +29,7 @@ namespace RigV3Desktop.Pont;
 public interface IAfficheurDocuments
 {
     /// <summary>Montre <paramref name="piece"/> dans sa propre fenetre, avec ce qui la decrit (<paramref name="valeurs"/>).</summary>
-    void Montrer(NoeudGed piece, IReadOnlyList<(string Libelle, string Valeur)> valeurs);
+    Task MontrerAsync(NoeudGed piece, IReadOnlyList<(string Libelle, string Valeur)> valeurs, CancellationToken ct);
 }
 
 public static class DocumentsRecus
@@ -85,7 +85,54 @@ public static class DocumentsRecus
 
     private static async Task MontrerAsync(PreferencesServeur depot, DocumentRecu[] documents, IAfficheurDocuments par, string dossier)
     {
-        foreach (var d in documents) par.Montrer(await PreparerAsync(depot, d, dossier), Valeurs(d));
+        var ct = depot.FinSession;
+        foreach (var d in documents)
+        {
+            if (ct.IsCancellationRequested) return;
+            try
+            {
+                if (!depot.DejaOuvert(d.Id))
+                {
+                    var precedente = depot.AReprendre.GetValueOrDefault(d.Id);
+                    var piece = precedente is { APdf: true } && await EncoreLisibleAsync(precedente, dossier, ct)
+                        ? precedente : await PreparerAsync(depot, d, dossier, ct);
+                    ct.ThrowIfCancellationRequested();
+                    if (!piece.APdf)
+                    {
+                        // Signaler une erreur une fois, mais retenter la lecture a chaque releve.
+                        if (precedente is not { APdf: false })
+                        {
+                            await par.MontrerAsync(piece, Valeurs(d), ct);
+                            depot.AReprendre[d.Id] = piece;
+                        }
+                        continue;
+                    }
+                    // Si la fenetre echoue, la releve suivante reutilise le fichier de cette session.
+                    depot.AReprendre[d.Id] = piece;
+                    await par.MontrerAsync(piece, Valeurs(d), ct);
+                    depot.AReprendre.Remove(d.Id);
+                }
+                await depot.ConfirmerAsync(d);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e)
+            {
+                // Une fenetre ou un accuse en echec ne prive pas les pieces suivantes de leur tour.
+                Trace.WriteLine($"RigV3 SOC-013 : remise du document {d.Id} a reprendre ({e}).");
+            }
+        }
+    }
+
+    // Seules les pieces produites par Ranger entrent ici (nom local unique, sous DocumentsRecus.SousDossier).
+    private static async Task<bool> EncoreLisibleAsync(NoeudGed piece, string dossier, CancellationToken ct)
+    {
+        var fichier = Path.Combine(dossier, SousDossier, Path.GetFileName(piece.Fichier));
+        try { return PiecesJointes.Refus(fichier, await File.ReadAllBytesAsync(fichier, ct)) is null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Trace.WriteLine($"RigV3 SOC-013 : copie locale a reprendre ({e.Message}).");
+            return false;
+        }
     }
 
     /// <summary>
@@ -98,11 +145,14 @@ public static class DocumentsRecus
     {
         ContenuDocument contenu;
         try { contenu = await depot.LireContenuAsync(d.Id, ct); }
-        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException or IOException)
         {
             Trace.WriteLine($"RigV3 SOC-013 : document {d.Id} non lu sur le serveur ({e.Message}).");
             return SansContenu(d, "Il n'a pas pu être lu sur le serveur : " + ((e as ErreurServeur)?.Corps is { Length: > 0 } corps ? corps : e.Message));
         }
+        ct.ThrowIfCancellationRequested();
+        if (contenu.Id != d.Id || string.IsNullOrWhiteSpace(contenu.Nom) || contenu.Contenu is null)
+            return SansContenu(d, "Le serveur n'a pas renvoyé le contenu de ce document.");
         var nom = Path.GetFileName(contenu.Nom);
         // La regle des pieces jointes (type par l'extension ET par le debut du contenu) : la fenetre n'ouvre que ceux-la.
         if (PiecesJointes.Refus(nom, contenu.Contenu) is not null)

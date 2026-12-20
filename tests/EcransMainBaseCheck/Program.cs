@@ -1511,12 +1511,15 @@ await Sql("""
     IF OBJECT_ID(N'v2.MODE_PAIEMENT') IS NULL
         CREATE TABLE v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR varchar(8) NOT NULL PRIMARY KEY, R_MODEPAIEME_LIBELLE_ECRAN varchar(35) NOT NULL,
             R_MODEPAIEME_TYPE varchar(2) NULL);
+    -- LectureEncaissements lit les modes proposés à la saisie (ParcoursCompletCheck/Sondes/JeuComptable.cs).
+    IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_UTILISABLE_SAISIE') IS NULL
+        ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_UTILISABLE_SAISIE bit NULL;
     """);
 await Sql("""
     UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = '19000101' WHERE FACTU_DATE_COMPTABILISATION IS NULL;
-    INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_TYPE)
-    SELECT v, l, t FROM (VALUES ('CH13', 'Chèque du banc', 'CH'), ('ES13', 'Espèces du banc', 'ES'), ('VI13', 'Virement du banc', 'VI'),
-                                ('REG', 'Régularisation', 'RG')) AS m(v, l, t)
+    INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_TYPE, R_MODEPAIEME_UTILISABLE_SAISIE)
+    SELECT v, l, t, saisie FROM (VALUES ('CH13', 'Chèque du banc', 'CH', 1), ('ES13', 'Espèces du banc', 'ES', 1),
+                                        ('VI13', 'Virement du banc', 'VI', 1), ('REG', 'Régularisation', 'RG', 0)) AS m(v, l, t, saisie)
     WHERE NOT EXISTS (SELECT 1 FROM v2.MODE_PAIEMENT AS x WHERE x.R_MODEPAIEME_VALEUR = m.v);
     -- 2313001 en cours (tenue par un agent) ; 2313002 non.
     INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_LIBELLE, AFFRE_ID_UTLST_EN_COURS) VALUES
@@ -1692,6 +1695,8 @@ await using (var cn = new SqlConnection(greffe.Connexion))
 {
     await cn.OpenAsync();
     var alpha = await LectureEncaissements.LireAsync(cn, "2026B12001", DateTime.Now, CancellationToken.None);
+    Exiger(alpha.Modes.Any(m => m.Code == "CH13") && !alpha.Modes.Any(m => m.Code == "REG"),
+        "encaissement : seuls les modes utilisables à la saisie sont proposés");
     Exiger(alpha is { Payeur: "CLIENT ENC A", Montant: 142.50m } && alpha.Factures.SequenceEqual(["F12E101", "F12E102"]) && alpha.Ventilations.Length == 1
            && alpha.Ventilations[0] is { IdAffaire: 2201101, Affaire: "Affaire enc A", IdClient: 2201301, Abrege: "L12ENC", Montant: 142.50m, SoldeAffaire: -142.50m, SoldeClient: -142.50m },
         $"encaissement du dossier 2026B12001 (numero de gestion) : une ventilation de 142,50 (7,50 - 150,00, la facture comptee une fois) ; le couple de 2201302 a 0 ecarte ; payeur = client de la premiere facture ({alpha.Montant} ; {alpha.Ventilations.Length})");
@@ -1745,7 +1750,8 @@ Exiger((await http.GetFromJsonAsync<DemandeDuDossierLue>(RoutesEcransMain.Pour(R
     "route de la demande d'un dossier : sans demande, une reponse lisible (Demande vide), pas un corps vide");
 var encPont = await EcranEncaissements.DepartAsync(client, Greffe, "2026B12001");
 Exiger(encPont is { Mode: "serveur", Payeur: "CLIENT ENC A", Montant: 14250 }
-       && encPont.Ventilations.Single() is { Identifiant: "2201101", Affaire: "2201101 — Affaire enc A", Montant: 14250, SoldeAffaire: 14250, SoldeClient: 14250 },
+       && encPont.Ventilations.Single() is { Identifiant: "2201101/2201301", IdAffaire: 2201101, IdClient: 2201301,
+           Affaire: "2201101 — Affaire enc A", Montant: 14250, SoldeAffaire: 14250, SoldeClient: 14250 },
     "pont Encaissements branche : centimes, soldes DUS positifs (la convention de l'ecran)");
 Exiger((await EcranEncaissements.DepartAsync(client, Greffe, null)) is { Mode: "serveur", Ventilations.Length: 0, Montant: 0 }
        && (await EcranEncaissements.DepartAsync(null, null, "2026B12001")) is { Mode: "demo", Ventilations.Length: 0 }

@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.Editions;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -26,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     CreateEncaissement (:139-149 : montant, date, utilisateur, GUID), puis la demande close « Création de l'encaissement numéro
 ///     &lt;id&gt;, de &lt;payeur&gt;, du jj/mm/aaaa » au code ENCAISS, sur l'affaire de départ (:173-177, :190 ; DemandeClotureeV2).
 /// NON REPRIS (nommés, compte rendu du lot 12) : l'arrivée que RIG v2 crée à l'ouverture de la saisie (PROC_ENCAISS.cs:81-84 :
-/// ENCMT_ID_ARRV reste vide) ; le reçu de l'encaissement (DoGenererLesDemandesEditions, :140-146 : un PDF hors base) ; le tiers payeur
+/// ENCMT_ID_ARRV reste vide) ; le tiers payeur
 /// d'un compte PC (Encaissement.appliquerTiersPayeur) et la provision reprise du mode PV (ENCAISSEMENT_REPRIS) : refusés ; la
 /// modification d'un encaissement existant.
 /// NF525 (lot 22 du plan-0b5d53ce, 09/12/2026) : l'encaissement écrit entre dans la file FILE_TRAITEMENT, comme le pose le déclencheur
@@ -50,15 +51,37 @@ public static class EcritureEncaissements
     // le 28/11/2026) et PARAMETRE_FACTURATION lue seulement si sa colonne PMFCT_DATE_MISE_A_JOUR existe (table des bancs sans elle).
     private sealed record Ventilation(int Affaire, int Client, decimal Montant);
 
+    // Le contrat du pont est en euros, point décimal, sans séparateur de milliers. Aucun arrondi d'une saisie.
+    private static bool MontantValide(string texte, out decimal montant)
+    {
+        montant = 0;
+        var chiffres = texte.AsSpan();
+        if (chiffres.StartsWith("-")) chiffres = chiffres[1..];
+        var point = chiffres.IndexOf('.');
+        if (point >= 0)
+        {
+            var centimes = chiffres[(point + 1)..];
+            if (centimes.Length is < 1 or > 2 || centimes.ContainsAnyExceptInRange('0', '9')) return false;
+            chiffres = chiffres[..point];
+        }
+        return !chiffres.IsEmpty && !chiffres.ContainsAnyExceptInRange('0', '9')
+               && decimal.TryParse(texte, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out montant)
+               && montant is >= -90071992547409.91m and <= 90071992547409.91m;
+    }
+
     /// <summary>Enregistre l'encaissement et ses ventilations des Valeurs du geste.</summary>
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         string S(string cle) => DemandeClotureeV2.Saisi(geste, cle) ?? "";
         var mode = S(RoutesEncaissements.ChampMode).ToUpperInvariant();
         if (mode.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesEncaissements.ChampMode));
-        if (!decimal.TryParse(S(RoutesEncaissements.ChampMontant), NumberStyles.Number, CultureInfo.InvariantCulture, out var montant))
-            return IssueGeste.Refuser($"« {RoutesEncaissements.ChampMontant} » n'est pas un montant : {S(RoutesEncaissements.ChampMontant)}.");
-        montant = decimal.Round(montant, 2);
+        if (!MontantValide(S(RoutesEncaissements.ChampMontant), out var montant) || montant == 0)
+            return IssueGeste.Refuser("Montant encaissé non nul attendu, avec deux décimales au maximum.");
+        var recu = S(RoutesEncaissements.ChampRecu);
+        if (recu is not ("" or "oui" or "non")) return IssueGeste.Refuser("Choix d'émission du reçu illisible.");
+        var adresse = S(RoutesEncaissements.ChampAdresseRecu).ReplaceLineEndings("\n");
+        if (recu == "oui" && (adresse.Length is 0 or > 255 || adresse.Contains('|') || adresse.Count(c => c == '\n') >= 8))
+            return IssueGeste.Refuser("Adresse du reçu requise, sur 8 lignes et 255 caractères au maximum, sans barre verticale.");
         var date = geste.Maintenant.Date;
         if (S(RoutesEncaissements.ChampDate) is { Length: > 0 } texteDate)
         {
@@ -78,10 +101,12 @@ public static class EcritureEncaissements
             var parts = texte.Split('|');
             if (parts.Length != 3 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var affaire)
                 || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var client)
-                || !decimal.TryParse(parts[2], NumberStyles.Number, CultureInfo.InvariantCulture, out var m))
+                || !MontantValide(parts[2], out var m))
                 return IssueGeste.Refuser($"Ventilation {n} illisible : « {texte} » (affaire|client|montant).");
-            ventilations.Add(new Ventilation(affaire, client, decimal.Round(m, 2)));
+            ventilations.Add(new Ventilation(affaire, client, m));
         }
+        if (geste.Demande.Valeurs.Keys.Count(k => k.StartsWith("Ventilation ", StringComparison.OrdinalIgnoreCase)) != ventilations.Count)
+            return IssueGeste.Refuser("Numérotation des ventilations incomplète.");
 
         var (typeMode, refusMode) = await ModeAsync(geste, mode, montant, ct);
         if (typeMode is null) return IssueGeste.Refuser(refusMode!);
@@ -137,6 +162,7 @@ public static class EcritureEncaissements
 
         // L'écriture : Encaissement.Sauve puis ses ventilations, à sa date (:396-401).
         var payeur = S(RoutesEncaissements.ChampPayeur);
+        if (recu == "oui" && payeur.Length == 0) return IssueGeste.Refuser("Renseignez le payeur du reçu.");
         if (payeur.Length > 100) payeur = payeur[..100];
         var id = await EcrireAsync(geste, montant, date, payeur, S(RoutesEncaissements.ChampTitre), mode, S(RoutesEncaissements.ChampBanque),
             S(RoutesEncaissements.ChampCommentaire), [.. ventilations.Select(v => (v.Affaire, v.Client, v.Montant))], ct);
@@ -145,11 +171,77 @@ public static class EcritureEncaissements
             $"Création de l'encaissement numéro {id}, de {payeur}, du {date.ToString("dd/MM/yyyy", Francais)}", affaireInitiale, ct);
         if (demande is null) return IssueGeste.Refuser(refus!);
 
+        EditionGeste[] editions = [];
+        if (recu == "oui")
+        {
+            try
+            {
+                editions = await EcrireRecuAsync(geste, id, demande.Id, affaireInitiale ?? ventilations[0].Affaire,
+                    ventilations[0].Client, adresse, ct);
+            }
+            catch (Exception e) when (e is SqlException or IOException or InvalidOperationException or ArgumentException)
+            {
+                // IssueGeste.Refus annule aussi le paiement, ses ventilations et le document dans la même transaction.
+                var motif = e is SqlException sql ? $"archivage, erreur SQL {sql.Number}" : $"production PDF, {e.GetType().Name}";
+                return IssueGeste.Refuser($"Échec du reçu ({motif}). Aucun encaissement enregistré.");
+            }
+            if (editions is not [{ Produite: true }])
+                return IssueGeste.Refuser("Le reçu n'a pas pu être archivé. Aucun encaissement enregistré.");
+        }
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
-        return IssueGeste.Ecrit($"Encaissement n°{id} de {CriteresConsultation.Euros(montant)} enregistré ({mode}, {ventilations.Count} ventilation(s) ; demande n°{demande.Numero}).",
-            [idTexte], new TraceGeste("encaissement", $"l'encaissement n°{id} de {payeur}", idTexte, "a cree", null,
+        return new IssueGeste.Fait($"Encaissement n°{id} de {CriteresConsultation.Euros(montant)} enregistré ({mode}, {ventilations.Count} ventilation(s) ; demande n°{demande.Numero}).",
+            [new TraceGeste("encaissement", $"l'encaissement n°{id} de {payeur}", idTexte, "a cree", null,
                 new { Montant = montant, Mode = mode, Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Payeur = payeur,
-                      Ventilations = ventilations.Select(v => new { v.Affaire, v.Client, v.Montant }) }));
+                      Ventilations = ventilations.Select(v => new { v.Affaire, v.Client, v.Montant }) })], [idTexte]) { Editions = editions };
+    }
+
+    // PROC_ENCAISS.DoGenererLesDemandesEditions (:140-146) joint un PDF en EMISSION_SIMPLE. RecuEncaissement.EditPdf
+    // prend le premier client ventilé et les champs du paiement. Comme FacturationV2.EcrireRecuAsync, rattacher
+    // l'édition au GUID de l'encaissement, sans substituer l'adresse du fichier client à celle choisie.
+    private static async Task<EditionGeste[]> EcrireRecuAsync(GesteEnCours geste, int id, int demande, int affaire, int client,
+        string adresse, CancellationToken ct)
+    {
+        var libelle = $"Reçu de l'encaissement pour l'affaire numéro {affaire}";
+        string guid, payeur;
+        byte[] pdf;
+        await using (var r = await geste.LireAsync("""
+            SELECT e.ENCMT_GUID, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
+                   e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_BANQUE, m.R_MODEPAIEME_LIBELLE_ECRAN, c.Nom, c.Abrege
+            FROM v2.ENCAISSEMENT e JOIN v2.MODE_PAIEMENT m ON m.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+            JOIN rec.Client c ON c.Id = @client WHERE e.ENCMT_ID_ENCMT = @id
+            """, ct, new SqlParameter("@client", client), new SqlParameter("@id", id)))
+        {
+            if (!await r.ReadAsync(ct)) return [];
+            string T(string nom) => FormeLigne.Texte(r, nom).Trim();
+            guid = Convert.ToString(r["ENCMT_GUID"], CultureInfo.InvariantCulture) ?? "";
+            payeur = T("ENCMT_DESIGNATION_PAYEUR");
+            if (guid.Length == 0 || payeur.Length == 0) return [];
+            using var doc = new DocumentPdf(libelle, payeur);
+            doc.NouvellePage();
+            var normal = DocumentPdf.Police(12);
+            var gras = DocumentPdf.Police(12, true);
+            doc.Texte(50, 55, "Reçu d’encaissement", DocumentPdf.Police(22, true));
+            doc.Texte(50, 96, $"N° {id}     ·     {r.GetDateTime(2):dd/MM/yyyy}     ·     Affaire n° {affaire}", normal);
+            doc.Trait(50, 125, 545, 125);
+            var y = doc.Paragraphe(50, 150, 490, payeur, gras, 17);
+            y = doc.Paragraphe(50, y + 3, 490, adresse, normal, 16);
+            y = doc.Paragraphe(50, y + 24, 490, $"Client   {T("Abrege")}   {T("Nom")}", normal, 17);
+            y = doc.Paragraphe(50, y + 12, 490, T("R_MODEPAIEME_LIBELLE_ECRAN"), gras, 17);
+            if (T("ENCMT_NUMERO_TITRE") is { Length: > 0 } titre) y = doc.Paragraphe(50, y, 490, $"Titre n° {titre}", normal, 17);
+            if (T("ENCMT_DESIGNATION_BANQUE") is { Length: > 0 } banque) y = doc.Paragraphe(50, y, 490, banque, normal, 17);
+            doc.Trait(50, y + 20, 545, y + 20);
+            doc.Texte(50, y + 38, $"Montant     {DocumentPdf.Montant(r.GetDecimal(3))} €", DocumentPdf.Police(17, true));
+            pdf = doc.Enregistrer();
+        }
+        var numero = await EditionsV2.RangerPdfAsync(geste, pdf, ct);
+        await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle,
+            "ENCAISSEMENT", guid, null, null, ct, new Dictionary<string, object?>
+            {
+                ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE", ["DMNED_DESIGNATION_DESTINATAIRE"] = payeur,
+                ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse.Replace('\n', '|'),
+                ["DMNED_NUM_DOCUMENT_EDITION"] = numero, ["DMNED_PHASE_TRAITEMENT"] = "E", ["DMNED_IMPRESSION"] = false,
+            });
+        return await EditionsV2.DuGesteAsync(geste, [demande], ct);
     }
 
     /// <summary>

@@ -13,8 +13,7 @@ namespace RigV3.Serveur.Socle.Preferences;
 /// session ouverte n'avait rien. La V3 garde le document dans soc.DocumentAgent jusqu'a ce que LA session notee le
 /// releve, ou que l'agent en ouvre une nouvelle (CA04 : rien n'est perdu).
 ///
-/// Un document n'est remis qu'une fois : la releve le marque remis (serveur, session, date) dans la meme instruction
-/// qui le lit (UPDATE … OUTPUT), deux releves simultanees ne peuvent pas l'emporter toutes les deux.
+/// L'ouverture et la releve annoncent les pieces. Seul l'accuse de la session courante marque la remise.
 /// </summary>
 public static class DocumentsAgents
 {
@@ -34,31 +33,39 @@ public static class DocumentsAgents
             Parametres(cmd, idCompte, ouverture.Serveur, ouverture.Session);
             await cmd.ExecuteNonQueryAsync(ct);
         }
-        var remis = await RemettreAsync(cn, tx, idCompte, ouverture.Serveur, ouverture.Session, ct);
+        var attente = await EnAttenteAsync(cn, tx, idCompte, ouverture.Serveur, ouverture.Session, ct);
         await tx.CommitAsync(ct);
-        return remis;
+        return attente;
     }
 
     /// <summary>
     /// Les documents prepares pour l'agent depuis la derniere releve, si <paramref name="serveur"/> et
     /// <paramref name="session"/> sont bien la session ou il travaille ; rien sinon (CA03 : nulle part ailleurs).
     /// </summary>
-    public static async Task<DocumentRecu[]> ReleverAsync(SqlConnection cn, int idCompte, string serveur, string session, CancellationToken ct)
+    public static Task<DocumentRecu[]> ReleverAsync(SqlConnection cn, int idCompte, string serveur, string session, CancellationToken ct)
+        => EnAttenteAsync(cn, null, idCompte, serveur, session, ct);
+
+    /// <summary>La session ne peut changer entre le controle et l'ecriture. Un rejeu par cette session
+    /// retrouve la remise sans modifier la date. Aucune autre piece ne change.</summary>
+    public static async Task<bool> ConfirmerAsync(SqlConnection cn, int idCompte, int id, string serveur, string session, CancellationToken ct)
     {
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
-        await using (var cmd = new SqlCommand(
-            "SELECT COUNT(*) FROM soc.SessionAgent WITH (UPDLOCK) WHERE IdCompte = @id AND Serveur = @serveur AND Session = @session;", cn, tx))
-        {
-            Parametres(cmd, idCompte, serveur, session);
-            if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 0)
-            {
-                await tx.RollbackAsync(ct);
-                return [];
-            }
-        }
-        var remis = await RemettreAsync(cn, tx, idCompte, serveur, session, ct);
+        await using var cmd = new SqlCommand("""
+            IF EXISTS (SELECT 1 FROM soc.SessionAgent WITH (UPDLOCK)
+                       WHERE IdCompte = @id AND Serveur = @serveur AND Session = @session)
+            BEGIN
+                UPDATE soc.DocumentAgent SET RemisLe = SYSDATETIME(), RemisServeur = @serveur, RemisSession = @session
+                WHERE Id = @doc AND IdCompte = @id AND RemisLe IS NULL;
+
+                SELECT 1 FROM soc.DocumentAgent WHERE Id = @doc AND IdCompte = @id
+                    AND RemisLe IS NOT NULL AND RemisServeur = @serveur AND RemisSession = @session;
+            END
+            """, cn, tx);
+        Parametres(cmd, idCompte, serveur, session);
+        cmd.Parameters.Add(new SqlParameter("@doc", SqlDbType.Int) { Value = id });
+        var confirme = await cmd.ExecuteScalarAsync(ct) is int;
         await tx.CommitAsync(ct);
-        return remis;
+        return confirme;
     }
 
     /// <summary>
@@ -91,30 +98,34 @@ public static class DocumentsAgents
     /// d'un autre agent n'existe pas pour lui). Le chemin a ete ecrit par la partie serveur (<see cref="DeposerAsync"/>),
     /// jamais par un agent.
     /// </summary>
-    public static async Task<string?> FichierAsync(SqlConnection cn, int idCompte, int id, CancellationToken ct)
+    public static async Task<string?> FichierAsync(SqlConnection cn, int idCompte, int id, string serveur, string session, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT Fichier FROM soc.DocumentAgent WHERE Id = @doc AND IdCompte = @id;", cn);
+        await using var cmd = new SqlCommand("""
+            SELECT d.Fichier FROM soc.DocumentAgent d JOIN soc.SessionAgent s ON s.IdCompte = d.IdCompte
+            WHERE d.Id = @doc AND d.IdCompte = @id AND s.Serveur = @serveur AND s.Session = @session;
+            """, cn);
         cmd.Parameters.Add(new SqlParameter("@doc", SqlDbType.Int) { Value = id });
-        cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idCompte });
+        Parametres(cmd, idCompte, serveur, session);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
 
-    /// <summary>Marque remis a cette session les documents non remis de l'agent, et les rend (du plus ancien au plus recent).</summary>
-    private static async Task<DocumentRecu[]> RemettreAsync(SqlConnection cn, SqlTransaction tx, int idCompte, string serveur, string session,
+    /// <summary>Les pieces de l'agent en attente dans l'ordre de depot, sans les consommer.</summary>
+    private static async Task<DocumentRecu[]> EnAttenteAsync(SqlConnection cn, SqlTransaction? tx, int idCompte, string serveur, string session,
                                                             CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            UPDATE soc.DocumentAgent SET RemisLe = SYSDATETIME(), RemisServeur = @serveur, RemisSession = @session
-            OUTPUT inserted.Id, inserted.Nature, inserted.Titre, inserted.Fichier, inserted.DeposeLe, inserted.DeposePar
-            WHERE IdCompte = @id AND RemisLe IS NULL;
+            SELECT d.Id, d.Nature, d.Titre, d.Fichier, d.DeposeLe, d.DeposePar
+            FROM soc.DocumentAgent d JOIN soc.SessionAgent s ON s.IdCompte = d.IdCompte
+            WHERE d.IdCompte = @id AND d.RemisLe IS NULL AND s.Serveur = @serveur AND s.Session = @session
+            ORDER BY d.Id;
             """, cn, tx);
         Parametres(cmd, idCompte, serveur, session);
-        var remis = new List<DocumentRecu>();
+        var attente = new List<DocumentRecu>();
         await using (var lecteur = await cmd.ExecuteReaderAsync(ct))
             while (await lecteur.ReadAsync(ct))
-                remis.Add(new DocumentRecu(lecteur.GetInt32(0), lecteur.GetString(1), lecteur.GetString(2), lecteur.GetString(3),
+                attente.Add(new DocumentRecu(lecteur.GetInt32(0), lecteur.GetString(1), lecteur.GetString(2), lecteur.GetString(3),
                                            lecteur.GetDateTime(4), lecteur.GetString(5)));
-        return [.. remis.OrderBy(d => d.Id)];
+        return [.. attente];
     }
 
     private static void Parametres(SqlCommand cmd, int idCompte, string serveur, string session)

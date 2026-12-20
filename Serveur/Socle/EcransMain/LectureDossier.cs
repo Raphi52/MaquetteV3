@@ -104,12 +104,12 @@ public static class LectureDossier
 
     /// <summary>Ces adresses, sur une ligne, et leur pays. « Informations du dossier » lit les siennes ici : une adresse s'écrit de la même façon
     /// dans le bandeau, sur l'extrait et dans la fiche.</summary>
-    internal static async Task<Dictionary<int, (string Texte, string Pays)>> AdressesAsync(SqlConnection baseGreffe, IEnumerable<int?> ids, CancellationToken ct)
+    internal static async Task<Dictionary<int, (string Texte, string Pays)>> AdressesAsync(SqlConnection baseGreffe, IEnumerable<int?> ids, CancellationToken ct, SqlTransaction? transaction = null)
     {
         var lues = new Dictionary<int, (string, string)>();
         var cles = ids.OfType<int>().Distinct().ToArray();
         if (cles.Length == 0) return lues;
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteAdresses.Replace("/*ids*/", string.Join(", ", cles), StringComparison.Ordinal), ct);
+        await using var r = await LectureV2.LireAsync(baseGreffe, transaction, RequeteAdresses.Replace("/*ids*/", string.Join(", ", cles), StringComparison.Ordinal), ct);
         while (await r.ReadAsync(ct)) lues[Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture)] = (Ligne(c => FormeLigne.Texte(r, c).Trim()), FormeLigne.Texte(r, "Pays").Trim());
         return lues;
     }

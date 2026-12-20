@@ -17,15 +17,15 @@ namespace RigV3Desktop.Pont;
 //   2. le depot se branche (AccueilEtat.Distant) : chaque reglage change part au serveur, en
 //      arriere-plan, seulement ce qui a change ;
 //   3. la session est declaree (serveur RDS + session) : les documents qui attendaient l'agent lui
-//      sont remis (CA04), puis la releve ne rend que ceux de CETTE session (CA03). Chaque document
-//      remis leve DocumentsArrives ; Pont/DocumentsRecus.cs l'ouvre dans une fenetre de document.
+//      sont annonces (CA04), puis la releve ne rend que ceux de CETTE session (CA03). DocumentsRecus
+//      confirme chaque piece apres telechargement, rangement et ouverture de sa fenetre.
 // Sans RIGV3_SERVEUR, rien de tout cela : accueil.json seul, comme avant.
 //
 // Ce fichier ne depend que de ClientServeur, de Contrats/ et d'AccueilEtat : le banc
 // tests/SoclePreferencesCheck le compile seul, contre le vrai serveur en memoire.
 // ============================================================
 
-/// <summary>Ce que l'ouverture a fait : preferences reprises du serveur, documents remis, ou la panne qui l'a empechee.</summary>
+/// <summary>Ce que l'ouverture a fait : preferences reprises du serveur, documents annonces, ou la panne qui l'a empechee.</summary>
 /// <param name="Reprises">Le nombre de preferences lues sur le serveur et posees dans accueil.json (0 : premier passage).</param>
 /// <param name="Documents">Les documents qui attendaient l'agent (CA04).</param>
 /// <param name="Panne">Null si tout a repondu ; sinon pourquoi les preferences restent celles de ce poste.</param>
@@ -47,10 +47,15 @@ public sealed class PreferencesServeur : IDepotPreferences
     private readonly Dictionary<string, string> tenues = new(StringComparer.Ordinal);
 
     /// <summary>Ce qui a change depuis et attend de partir (le dernier etat de chaque nom gagne).</summary>
-    private readonly Dictionary<string, string> aEnvoyer = new(StringComparer.Ordinal);
+    private Dictionary<string, string> aEnvoyer = new(StringComparer.Ordinal);
+
+    /// <summary>Valeurs deja parties dont on attend encore la reponse.</summary>
+    private Dictionary<string, string>? enVol;
 
     private Task envoi = Task.CompletedTask;
-    private readonly List<DocumentRecu> recus = [];
+    private readonly Dictionary<int, DocumentRecu> recus = [];
+    private readonly CancellationTokenSource finSession = new();
+    internal CancellationToken FinSession => finSession.Token;
 
     private PreferencesServeur(ClientServeur client, string greffe, string serveur, string session)
     {
@@ -70,7 +75,7 @@ public sealed class PreferencesServeur : IDepotPreferences
     public string? DernierEchec { get; private set; }
 
     /// <summary>Les documents recus par cette session, du plus ancien au plus recent.</summary>
-    public IReadOnlyList<DocumentRecu> Recus { get { lock (verrou) return [.. recus]; } }
+    public IReadOnlyList<DocumentRecu> Recus { get { lock (verrou) return [.. recus.Values]; } }
 
     /// <summary>
     /// Des documents viennent d'arriver pour la session ouverte : a l'ouverture (CA04) ou a une releve (CA03). L'evenement
@@ -169,6 +174,7 @@ public sealed class PreferencesServeur : IDepotPreferences
     {
         if (AccueilEtat.Distant == Actif) AccueilEtat.Distant = null;
         Actif?.minuteur?.Dispose();
+        Actif?.finSession.Cancel();
         Actif = null;
     }
 
@@ -179,68 +185,89 @@ public sealed class PreferencesServeur : IDepotPreferences
         {
             foreach (var (nom, valeur) in preferences)
             {
-                if (tenues.TryGetValue(nom, out var tenue) && tenue == valeur) aEnvoyer.Remove(nom);
+                // Pendant le PUT de B, revenir a A est un changement, meme si A reste la derniere valeur confirmee.
+                var attendue = enVol?.GetValueOrDefault(nom) ?? tenues.GetValueOrDefault(nom);
+                if (attendue == valeur) aEnvoyer.Remove(nom);
                 else aEnvoyer[nom] = valeur;
             }
-            if (aEnvoyer.Count == 0 || planifie) return;
-            // A la suite de l'envoi en cours, jamais en meme temps : deux PUT croises pourraient arriver dans le desordre.
-            planifie = true;
-            envoi = envoi.ContinueWith(async _ => { await Task.Delay(Regroupement); await EnvoyerEnAttenteAsync(); },
-                                       TaskScheduler.Default).Unwrap();
+            if (aEnvoyer.Count > 0 && !planifie) Planifier(Regroupement);
         }
     }
 
     /// <summary>Un envoi est prevu et n'a pas encore pris sa liste : un nouveau changement partira avec lui.</summary>
     private bool planifie;
 
-    /// <summary>Attend que tout ce qui a change soit parti (fermeture de la fenetre, banc).</summary>
+    // Meme file pour le regroupement et la fermeture, y compris si deux vidages se croisent.
+    private void Planifier(TimeSpan delai)
+    {
+        planifie = true;
+        envoi = envoi.ContinueWith(async precedent =>
+        {
+            await precedent;
+            await Task.Delay(delai);
+            await EnvoyerEnAttenteAsync();
+        }, TaskScheduler.Default).Unwrap();
+    }
+
+    /// <summary>Attend les envois planifies. Apres une panne, un vidage explicite permet un nouvel essai.</summary>
     public async Task ViderAsync()
     {
-        Task enCours;
-        lock (verrou) enCours = envoi;
-        await enCours;
-        await EnvoyerEnAttenteAsync();
+        lock (verrou)
+        {
+            if (aEnvoyer.Count > 0 && !planifie) Planifier(TimeSpan.Zero);
+        }
+        // Un geste pendant l'attente peut avoir prolonge la file. Ne jamais replanifier sur un echec.
+        while (true)
+        {
+            Task courant;
+            lock (verrou) courant = envoi;
+            await courant;
+            lock (verrou) if (courant == envoi) return;
+        }
     }
 
     private async Task EnvoyerEnAttenteAsync()
     {
-        while (true)
+        Dictionary<string, string> lot;
+        lock (verrou)
         {
-            Dictionary<string, string> lot;
+            planifie = false;
+            if (aEnvoyer.Count == 0) return;
+            enVol = lot = aEnvoyer;
+            aEnvoyer = new(StringComparer.Ordinal);
+        }
+        try
+        {
+            var tenu = await client.ModifierAsync<PreferencesAgent, PreferencesAgent>(
+                RoutesPreferences.Pour(RoutesPreferences.Preferences, greffe), new PreferencesAgent(lot, Serveur));
             lock (verrou)
             {
-                planifie = false;
-                if (aEnvoyer.Count == 0) return;
-                lot = new Dictionary<string, string>(aEnvoyer, StringComparer.Ordinal);
+                foreach (var (nom, valeur) in tenu.Valeurs) tenues[nom] = valeur;
+                enVol = null;
+                DernierEchec = null;
             }
-            try
+        }
+        catch (Exception e) when (EstPanne(e))
+        {
+            lock (verrou)
             {
-                var tenu = await client.ModifierAsync<PreferencesAgent, PreferencesAgent>(
-                    RoutesPreferences.Pour(RoutesPreferences.Preferences, greffe), new PreferencesAgent(lot, Serveur));
-                lock (verrou)
+                // Le serveur a pu ecrire avant la coupure. Garder le dernier choix et ne plus presumer l'ancienne valeur.
+                foreach (var (nom, valeur) in lot)
                 {
-                    foreach (var (nom, valeur) in tenu.Valeurs) tenues[nom] = valeur;
-                    // Ce qui a encore change pendant l'envoi reste a envoyer ; le reste est parti.
-                    foreach (var (nom, valeur) in lot)
-                        if (aEnvoyer.TryGetValue(nom, out var encore) && encore == valeur) aEnvoyer.Remove(nom);
-                    DernierEchec = null;
+                    tenues.Remove(nom);
+                    aEnvoyer.TryAdd(nom, valeur);
                 }
-            }
-            catch (Exception e) when (EstPanne(e))
-            {
-                // Pas de nouvel essai en boucle : le reglage est dans accueil.json, il repart au prochain geste.
+                enVol = null;
                 DernierEchec = e.Message;
-                Trace.WriteLine($"RigV3 SOC-013 : preferences non envoyees au serveur ({e.Message}).");
-                return;
             }
+            Trace.WriteLine($"RigV3 SOC-013 : preferences non envoyees au serveur ({e.Message}).");
         }
     }
 
     /// <summary>Releve les documents prepares pour l'agent depuis la derniere fois, s'il travaille toujours ICI (CA03).</summary>
     public async Task<DocumentRecu[]> ReleverAsync(CancellationToken ct = default)
     {
-        var adresse = RoutesPreferences.Pour(RoutesPreferences.Documents, greffe)
-                      + $"?serveur={Uri.EscapeDataString(Serveur)}&session={Uri.EscapeDataString(Session)}";
+        var adresse = RoutesPreferences.AvecSession(RoutesPreferences.Pour(RoutesPreferences.Documents, greffe), Serveur, Session);
         var documents = await client.LireAsync<DocumentRecu[]>(adresse, ct);
         Recevoir(documents);
         return documents;
@@ -248,12 +275,26 @@ public sealed class PreferencesServeur : IDepotPreferences
 
     /// <summary>Le contenu d'un document de l'agent, pour l'ouvrir a l'ecran (le fichier est sur le serveur, pas ici).</summary>
     public Task<ContenuDocument> LireContenuAsync(int id, CancellationToken ct = default)
-        => client.LireAsync<ContenuDocument>(RoutesPreferences.PourDocument(greffe, id), ct);
+        => client.LireAsync<ContenuDocument>(RoutesPreferences.AvecSession(RoutesPreferences.PourDocument(greffe, id), Serveur, Session), ct);
+
+    // La file de DocumentsRecus traite les pieces une par une. En cas d'accuse perdu, une nouvelle
+    // annonce de la meme piece dans cette session ne doit pas provoquer une deuxieme ouverture.
+    internal bool DejaOuvert(int id) { lock (verrou) return recus.ContainsKey(id); }
+    // Reserve a la file de DocumentsRecus : piece rangee dont la fenetre a echoue, ou erreur deja montree.
+    internal Dictionary<int, NoeudGed> AReprendre { get; } = [];
+
+    internal async Task ConfirmerAsync(DocumentRecu document)
+    {
+        lock (verrou) recus.TryAdd(document.Id, document);
+        var id = await client.ModifierAsync<OuvertureSessionAgent, int>(
+            RoutesPreferences.PourDocument(greffe, document.Id, RoutesPreferences.Reception),
+            new OuvertureSessionAgent(Serveur, Session), FinSession);
+        if (id != document.Id) throw new InvalidOperationException($"Accuse du document {id} au lieu de {document.Id}.");
+    }
 
     private void Recevoir(DocumentRecu[] documents)
     {
-        if (documents.Length == 0) return;
-        lock (verrou) recus.AddRange(documents);
+        if (documents.Length == 0 || FinSession.IsCancellationRequested) return;
         DocumentsArrives?.Invoke(this, documents);
     }
 
@@ -261,5 +302,5 @@ public sealed class PreferencesServeur : IDepotPreferences
     private static string SessionDeCetteV3()
         => $"{Process.GetCurrentProcess().SessionId}:{Guid.NewGuid():N}";
 
-    private static bool EstPanne(Exception e) => e is ErreurServeur or HttpRequestException or TaskCanceledException;
+    private static bool EstPanne(Exception e) => e is ErreurServeur or HttpRequestException or TaskCanceledException or System.IO.IOException;
 }

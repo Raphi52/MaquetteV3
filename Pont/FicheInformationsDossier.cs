@@ -11,9 +11,9 @@ public sealed record TacheFicheVue(string Code, string Titre, bool TousChamps, i
 /// <summary>Le bandeau du VERROU KBIS.</summary>
 /// <param name="Attente">Champs soumis a validation pour ce dossier (quand EnAttente).</param>
 /// <param name="Brouillon">Champs modifies dans la demande en cours (quand EnEdition).</param>
-/// <param name="DuGreffe">Un dossier du greffe : RIG V3 le lit sans le modifier, aucune demande n'est proposee -- personne ne la recevrait
-/// (la demande et son « attente » sont ceux de la demonstration ; juge du plan-000b8029, 18/12/2026).</param>
-public sealed record VerrouFicheVue(bool EnAttente, int Attente, bool EnEdition, int Brouillon, bool DuGreffe = false);
+/// <param name="DuGreffe">La demande et son destinataire viennent du serveur du greffe.</param>
+public sealed record VerrouFicheVue(bool EnAttente, int Attente, bool EnEdition, int Brouillon, bool DuGreffe = false,
+    bool PeutDemander = false, DemandeDossier? Demande = null, string Message = "", string Erreur = "");
 
 /// <summary>Une etape de la frise a jauges.</summary>
 /// <param name="Etat">complet, encours, partiel ou vide (suffixe de la classe rig-frise__pas--).</param>
@@ -42,7 +42,7 @@ public sealed record GuideVue(bool Vide, int Rang, int Total, int NbRequis, bool
 /// <summary>Un champ du formulaire. <paramref name="C"/> : son rang dans sa section (pour le geste « saisir »).</summary>
 /// <param name="TitreColonne">L'infobulle de la cle : la COLONNE REELLE de la base quand elle est resolue.</param>
 public sealed record ChampFicheVue(int C, string Libelle, string Processus, string Cle, string Valeur,
-                                   string TitreColonne);
+                                   string TitreColonne, bool Protege = false);
 
 /// <summary>Un bloc repliable (une table v2). <paramref name="S"/> : son rang dans Sections.</summary>
 /// <param name="Lignes">Les lignes de la base qu'il montre, chacune nommee ; vide sur la demonstration, pour une table sans ligne, et quand la
@@ -72,6 +72,8 @@ public sealed record ParametresFiche(string Numero, string Domaine, string Titre
 {
     /// <summary>Un dossier du greffe : ce que sa base a rendu (Pont/DossierDuGreffeInformations.cs) ; null sur la demonstration.</summary>
     public InformationsDossierLues? Lues { get; init; }
+    public CircuitDossier? Circuit { get; init; }
+    public Func<GesteDossier, Task<InformationsDossierDemande>>? Transmettre { get; init; }
 }
 
 /// <summary>
@@ -106,6 +108,14 @@ public static class FicheInformationsDossier
     public static VueFiche Vue(string session) => Sessions.Lire(session).Vue(session, []);
 
     [JSInvokable("FicheInformationsDossier.Agir")]
+    public static async Task<VueFiche> AgirAsync(string session, string geste, JsonElement valeur)
+    {
+        var s = Sessions.Lire(session);
+        if (!s.GesteServeur(geste)) return Agir(session, geste, valeur);
+        await s.TransmettreAsync(geste);
+        return s.Vue(session, []);
+    }
+
     public static VueFiche Agir(string session, string geste, JsonElement valeur)
     {
         var s = Sessions.Lire(session);
@@ -149,6 +159,12 @@ public sealed class SessionFicheInformationsDossier
 
     /// <summary>Les valeurs lues dans la base du greffe ; null sur la demonstration, dont rien ne change.</summary>
     private InformationsDossierLues? Lues;
+    private ParametresFiche Parametres = null!;
+    private bool Transmission;
+    private string Erreur = "";
+    private CircuitDossier? Circuit => Parametres.Circuit;
+    private bool PeutDemander => Parametres.Transmettre is not null && Circuit is { Attente: null, Modifiables.Length: > 0 };
+    private bool Autorise(string cle) => Lues is null || Circuit?.Modifiables.Contains(cle) == true;
 
     /// <summary>Un bloc a l'ecran : une section, et la ligne de la base qu'il montre -- null sur la demonstration, et pour une table sans
     /// ligne dans ce dossier. 33 dirigeants font 33 blocs d'une meme section.</summary>
@@ -179,7 +195,8 @@ public sealed class SessionFicheInformationsDossier
         Recette = p.Recette;
         LigneCourante = p.LigneCourante;
         Etat = p.Etat;
-        Verrou = p.Verrou;
+        Parametres = p;
+        Verrou = p.Verrou || p.Lues is not null;
         Lues = p.Lues;
         Blocs = [.. Sections.SelectMany(s => Lues?.Blocs.FirstOrDefault(b => b.Table == s.Table)?.Lignes is { Length: > 0 } lignes
             ? lignes.Select((l, i) => new BlocFiche(s, l, i + 1)) : [new BlocFiche(s, null, 0)])];
@@ -187,6 +204,13 @@ public sealed class SessionFicheInformationsDossier
 
     internal bool Parametrer(ParametresFiche p)
     {
+        // Un rafraîchissement ne doit pas rebâtir une proposition à partir de valeurs plus récentes.
+        if (EnEdition && Lues is not null && (Lues.Id != p.Lues?.Id || Circuit?.Version != p.Circuit?.Version
+            || p.Circuit?.Attente is not null || p.Transmettre is null))
+        {
+            AnnulerEdition();
+            Erreur = "Le dossier ou les droits ont changé. Relisez la fiche avant de recommencer.";
+        }
         Poser(p);
         return Servie != Empreindre();
     }
@@ -198,14 +222,14 @@ public sealed class SessionFicheInformationsDossier
     /// </summary>
     private sealed record Empreinte(string Numero, string Domaine, string Titre, object Sections, object Sources,
                                     RecetteTache? Recette, int LigneCourante, AccueilEtat? Etat, bool Verrou,
-                                    object? Trace, int Ecritures, object? Lues);
+                                    object? Trace, int Ecritures, object? Lues, CircuitDossier? Circuit);
 
     private Empreinte Empreindre()
     {
         List<ModificationChamp>? trace = null;
         Etat?.Modifications.TryGetValue(Numero, out trace);
         return new Empreinte(Numero, Domaine, Titre, Sections, Sources, Recette, LigneCourante, Etat, Verrou,
-                             trace, trace?.Count ?? -1, Lues);
+                             trace, trace?.Count ?? -1, Lues, Circuit);
     }
 
     /// <summary>Le nombre d'etapes REELLEMENT couvertes par ces sections : la
@@ -271,24 +295,72 @@ public sealed class SessionFicheInformationsDossier
     // Demandes en attente par dossier, pour la session de l'application : elles
     // survivent au changement de noeud (la fiche est recreee).
     private static readonly Dictionary<string, int> Attentes = new();
-    // Un dossier du greffe et une affaire de demonstration peuvent porter le meme numero : la demande de l'un n'attend pas sur l'autre.
-    private string CleAttente => Lues is null ? Numero : "greffe:" + Numero;
-    private bool EnAttente => Attentes.ContainsKey(CleAttente);
+    // La file locale reste propre à la démonstration.
+    internal bool GesteServeur(string geste) => Lues is not null && geste is "envoyerDemande" or "validerDemande" or "refuserDemande";
+
+    internal async Task TransmettreAsync(string geste)
+    {
+        if (Transmission || Lues is null || Parametres.Transmettre is not { } poster || Circuit is not { } circuit)
+            throw new InvalidOperationException("Transmission de la demande indisponible.");
+        GesteDossier demande;
+        if (geste == "envoyerDemande")
+        {
+            if (!EnEdition || Brouillon.Count == 0 || !PeutDemander)
+                throw new InvalidOperationException("Une demande modifiée est nécessaire.");
+            demande = new(Lues.Id, circuit.Version, [.. Brouillon.Select(x => new CorrectionDossier(x.Key, Origines[x.Key], x.Value))]);
+        }
+        else
+        {
+            if (circuit.Attente is not { PeutDecider: true } attente)
+                throw new InvalidOperationException("Seul le responsable destinataire peut décider.");
+            demande = new(Lues.Id, circuit.Version, [], attente.Id, geste == "validerDemande");
+        }
+        Transmission = true;
+        try
+        {
+            var reponse = await poster(demande);
+            if (reponse.Informations?.Id != demande.Dossier || reponse.Circuit is null
+                || (demande.Demande is null) != (reponse.Circuit.Attente is not null))
+                throw new InvalidOperationException("La réponse du greffe ne confirme pas le geste.");
+            AnnulerEdition();
+            Poser(Parametres with { Lues = reponse.Informations, Circuit = reponse.Circuit });
+            Erreur = "";
+        }
+        catch (ErreurServeur erreur)
+        {
+            Erreur = "Geste non confirmé par le greffe. Relisez la fiche.";
+            if (erreur.Corps is { } corps && erreur.CodeHttp is 403 or 404 or 409 or 422)
+            {
+                using var json = JsonDocument.Parse(corps);
+                if (json.RootElement.TryGetProperty("motif", out var motif)) Erreur = motif.GetString() ?? Erreur;
+            }
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or OperationCanceledException)
+        {
+            Erreur = "Serveur indisponible. Geste non confirmé, relisez la fiche.";
+        }
+        finally { Transmission = false; }
+    }
+
+    private readonly Dictionary<string, string> Origines = new();
 
     private void Saisir(BlocFiche bloc, ChampInfoDossier c, string cle, string apres)
     {
         if (!Verrou) { Modifier(bloc, c, cle, apres); return; }
         if (!EnEdition) return;
-        if (apres == ValeurEnVigueur(bloc, c)) Brouillon.Remove(cle); else Brouillon[cle] = apres;
+        if (!Autorise(cle)) throw new InvalidOperationException("Ce champ est protégé.");
+        var avant = ValeurEnVigueur(bloc, c);
+        if (apres == avant) Brouillon.Remove(cle);
+        else { Brouillon[cle] = apres; Origines[cle] = avant; }
     }
 
-    private void AnnulerEdition() { Brouillon.Clear(); EnEdition = false; }
+    private void AnnulerEdition() { Brouillon.Clear(); Origines.Clear(); EnEdition = false; Guide = false; Erreur = ""; }
 
     private void EnvoyerDemande()
     {
-        Attentes[CleAttente] = Brouillon.Count;
-        Brouillon.Clear();
-        EnEdition = false;
+        if (Lues is not null || !EnEdition || Brouillon.Count == 0) throw new InvalidOperationException("Demande locale impossible.");
+        Attentes[Numero] = Brouillon.Count;
+        AnnulerEdition();
     }
 
     private string Filtre = "";
@@ -324,7 +396,7 @@ public sealed class SessionFicheInformationsDossier
     /// <summary>Tous les champs de l'etape, a plat, dans l'ordre des blocs.</summary>
     private (BlocFiche Section, ChampInfoDossier Champ)[] ChampsGuide(EtapeInfoDossier etape)
         => Blocs.Where(s => etape.Tables.Contains(s.Table))
-                .SelectMany(s => s.Champs.Where(c => GardeTache(s, c))
+                .SelectMany(s => s.Champs.Where(c => GardeTache(s, c) && Autorise(CleDuChamp(s, c)))
                                          .Select(c => (Section: s, Champ: c)))
                 .OrderByDescending(x => EstRequisActif(x.Section, x.Champ))
                 .ToArray();
@@ -498,7 +570,9 @@ public sealed class SessionFicheInformationsDossier
 
         // VERROU KBIS (maquette du 18/09/2026, agent SANS droits).
         var verrou = !Verrou ? null
-            : new VerrouFicheVue(EnAttente, EnAttente ? Attentes[CleAttente] : 0, EnEdition, Brouillon.Count, DuGreffe: Lues is not null);
+            : Lues is null ? new VerrouFicheVue(Attentes.ContainsKey(Numero), Attentes.GetValueOrDefault(Numero), EnEdition, Brouillon.Count)
+            : new VerrouFicheVue(Circuit?.Attente is not null, Circuit?.Attente?.Corrections.Length ?? 0, EnEdition, Brouillon.Count,
+                true, PeutDemander, Circuit?.Attente, Circuit?.Message ?? "Circuit de validation indisponible.", Erreur);
 
         // FRISE A JAUGES, la meme que l'ecran de saisie d'une formalite.
         FriseFicheVue? frise = null;
@@ -568,7 +642,7 @@ public sealed class SessionFicheInformationsDossier
                 return new ChampFicheVue(
                     Array.IndexOf(bloc.Champs, c), c.Libelle, c.Processus, cle,
                     Verrou && Brouillon.TryGetValue(cle, out var prop) ? prop : ValeurEnVigueur(bloc, c),
-                    reelle.Resolue ? $"En base : {reelle}" : cle);
+                    reelle.Resolue ? $"En base : {reelle}" : cle, !Autorise(cle));
             }).ToArray();
             sections = r.Affichees.GroupBy(vu => vu.Section.Modele).Select(g =>
             {
@@ -603,13 +677,17 @@ public sealed class SessionFicheInformationsDossier
     /// </summary>
     internal string[] Agir(string geste, JsonElement valeur)
     {
+        if (Transmission) throw new InvalidOperationException("Une transmission est en cours.");
         Rappels.Clear();
         switch (geste)
         {
             case "tousChamps": BasculerTousChamps(); break;
-            case "demanderModification" or "envoyerDemande" when Lues is not null:
-                throw new InvalidOperationException($"« {geste} » : RIG V3 ne modifie pas un dossier du greffe, et personne ne recevrait la demande.");
-            case "demanderModification": EnEdition = true; break;
+            case "demanderModification":
+                if (!Verrou || EnEdition || (Lues is not null && !PeutDemander))
+                    throw new InvalidOperationException(Circuit?.Message ?? "Demande non autorisée sur ce dossier.");
+                EnEdition = true;
+                Erreur = "";
+                break;
             case "annulerEdition": AnnulerEdition(); break;
             case "envoyerDemande": EnvoyerDemande(); break;
             case "filtre": Filtre = valeur.GetString() ?? ""; break;
@@ -620,7 +698,8 @@ public sealed class SessionFicheInformationsDossier
             case "saisir":
             {
                 var ch = valeur.Deserialize<Champ>(Json)!;
-                var bloc = Blocs.First(b => b.Modele == Sections[ch.S] && (ch.L is null || b.Ligne?.Id == ch.L));
+                var bloc = Blocs.Single(b => b.Modele == Sections[ch.S] &&
+                    (ch.L is null ? b.Ligne is null or { Nom.Length: 0 } : b.Ligne?.Id == ch.L));
                 var c = bloc.Champs[ch.C];
                 Saisir(bloc, c, CleDuChamp(bloc, c), ch.Valeur ?? string.Empty);
                 break;

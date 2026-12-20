@@ -17,7 +17,7 @@ public sealed partial class SessionPlanTravail
     /// <summary>Les informations d'un dossier du greffe.</summary>
     /// <param name="Lues">Ce que la base a rendu ; null tant qu'elle n'a pas répondu.</param>
     /// <param name="Panne">Pourquoi la dernière lecture n'a rien rendu ; ce qui avait été lu avant reste affiché.</param>
-    private sealed record InformationsDuGreffe(InformationsDossierLues? Lues, string Panne = "");
+    private sealed record InformationsDuGreffe(InformationsDossierLues? Lues, string Panne = "", CircuitDossier? Circuit = null);
 
     /// <summary>Les informations lues pendant la session (clé : greffe et numéro, comme DossiersDuGreffe).</summary>
     private readonly Dictionary<string, InformationsDuGreffe> InformationsLues = new(StringComparer.Ordinal);
@@ -35,7 +35,7 @@ public sealed partial class SessionPlanTravail
             // Fermé, ou le greffe de la session a changé entre-temps : il n'y a plus rien à remplir.
             if (Reel(numero) is not { } reel || reel.Greffe != greffe) return;
             var avant = InformationsLues.GetValueOrDefault(greffe + "|" + numero)?.Lues;
-            InformationsLues[greffe + "|" + numero] = lu is { DuServeur: true, Valeur.Informations: { } infos } ? new(infos)
+            InformationsLues[greffe + "|" + numero] = lu is { DuServeur: true, Valeur.Informations: { } infos } ? new(infos, Circuit: lu.Valeur.Circuit)
                 : new(avant, lu.DuServeur ? "La base n'a plus ce dossier." : lu.Message ?? "La base du greffe n'a pas répondu.");
         });
     }
@@ -47,10 +47,30 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>La fiche d'un dossier du greffe ; null tant que ses informations ne sont pas lues (la colonne montre alors l'avis).</summary>
     private FicheColonneVue? FicheDuGreffe(DossierDuGreffe reel)
-        => reel.Etat != EtatDuGreffe.Lu || FichePasEncoreLue || InformationsDe(reel)?.Lues is not { } lues ? null
-            // Une branche par dossier : la demande commencée sur l'un ne passe pas sur l'autre.
-            : VueSessionFiche("greffe:" + reel.Affaire.Numero, new ParametresFiche(reel.Affaire.Numero, "Dossier RCS", InformationsDossier.LibelleNoeud,
-                  InformationsDossier.Sections, InformationsDossier.ProcessusSources, null, 1, Etat, Verrou: true) { Lues = lues });
+    {
+        if (reel.Etat != EtatDuGreffe.Lu || FichePasEncoreLue || InformationsDe(reel) is not { Lues: { } lues } infos
+            || Base() is not (var serveur, var greffe) || greffe != reel.Greffe) return null;
+        var numero = reel.Affaire.Numero;
+        var cle = greffe + "|" + numero;
+
+        async Task<InformationsDossierDemande> Transmettre(GesteDossier geste)
+        {
+            if (Base() != (serveur, greffe) || Reel(numero)?.Greffe != greffe)
+                throw new InvalidOperationException("La session du greffe a changé.");
+            var resultat = await serveur.EnvoyerAsync<GesteDossier, InformationsDossierDemande>(RoutesInformationsDossier.Pour(greffe, numero), geste);
+            if (resultat.Informations is { } fiche && fiche.Id == geste.Dossier && resultat.Circuit is not null && Reel(numero)?.Greffe == greffe)
+            {
+                InformationsLues[cle] = new(fiche, Circuit: resultat.Circuit);
+                // Le bandeau et l'extrait viennent d'une lecture distincte. Ils restent intacts jusqu'à l'accord.
+                if (geste.Accord == true) LectureDuDossier = LireDossierAsync(serveur, greffe, numero);
+            }
+            return resultat;
+        }
+
+        return VueSessionFiche("greffe:" + cle, new ParametresFiche(numero, "Dossier RCS", InformationsDossier.LibelleNoeud,
+            InformationsDossier.Sections, InformationsDossier.ProcessusSources, null, 1, Etat, Verrou: true)
+            { Lues = lues, Circuit = infos.Circuit, Transmettre = Transmettre });
+    }
 
     /// <summary>Ce que la colonne dit d'un dossier lu dont la fiche ne l'est pas, ou dont une relecture a échoué ; null quand il n'y a rien à dire.</summary>
     private AvisDossierVue? AvisDesInformations(DossierDuGreffe reel)

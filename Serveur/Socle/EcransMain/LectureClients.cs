@@ -8,8 +8,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Clients » (PROC_GCLIENT, web/src/ecrans/EcranClients.tsx) et « Fiche client » (PROC_FCLIENT, web/src/ecrans/EcranFicheClient.tsx) :
 /// les clients en compte du greffe et la fiche de l'un d'eux, lus dans la base V3 du greffe (rec.Client recopie CLIENT ; rec.ClientAdresse,
-/// v2.CLIENT_SOLDE, v2.CLIENT_CONTACT, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT). LECTURE SEULE (LectureV2) : les deux écrans V3 n'éditent
-/// pas. Plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026, marche du lot 17.
+/// v2.CLIENT_SOLDE, v2.CLIENT_CONTACT, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT). Les écritures passent par EcritureClients.
+/// Plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) :
 ///   - LA LISTE : PROC_GCLIENT\OPE_CRITERES.cs:42-123 -- CLIENT INNER JOIN CLIENT_GROUPE_REF (libelle du groupe), CLIEN_TYPE = 'C', tri par
@@ -68,7 +68,7 @@ public static class LectureClients
         {
             total = Convert.ToInt32(r["Total"], CultureInfo.InvariantCulture);
             lignes.Add(new ClientLu(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), T(r, "NumeroCompte"), T(r, "Abrege"),
-                $"{T(r, "Nom")} {T(r, "Prenom")}".Trim(), T(r, "LibelleGroupe"), T(r, "Statut"),
+                FicheClientLue.Libelle(T(r, "Nom"), T(r, "Prenom")), T(r, "LibelleGroupe"), T(r, "Statut"),
                 TypeClient(r["EstCompteWeb"] is true, r["EstComptePc"] is true, T(r, "CodeGreffe"), T(r, "Groupe"))));
         }
         return new ClientsLus([.. lignes], total);
@@ -103,7 +103,7 @@ public static class LectureClients
             // OPE_INFORMATIONS.cs:40-46 : « 1 » en attente, « 2 » la date de transmission, rien = non transmis.
             var etatEdi = T(r, "EtatEdi");
             var synchro = etatEdi switch { "1" => "En attente de transmission", "2" => Jour(r["DateEdi"]), "" => "Non transmis", _ => etatEdi };
-            fiche = new FicheClientLue(id, T(r, "Abrege"), $"{T(r, "Nom")} {T(r, "Prenom")}".Trim(), T(r, "NumeroCompte"), T(r, "Siren"), T(r, "Adresse"),
+            fiche = new FicheClientLue(id, T(r, "Abrege"), T(r, "Nom"), T(r, "Prenom"), T(r, "NumeroCompte"), T(r, "Siren"), T(r, "Adresse"),
                 TypeClient(r["EstCompteWeb"] is true, r["EstComptePc"] is true, T(r, "CodeGreffe"), T(r, "Groupe")), T(r, "Statut"), T(r, "LibelleGroupe"),
                 Jour(r["DateNaissance"]), T(r, "Email"), T(r, "Telephone"), T(r, "TelephonePortable"), T(r, "ModePaiement"),
                 r["SeuilCompte"] is DBNull ? 0 : (long)Math.Round(Convert.ToDecimal(r["SeuilCompte"], CultureInfo.InvariantCulture) * 100m),

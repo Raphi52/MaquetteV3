@@ -34,6 +34,8 @@
   <ItemGroup>
     <Compile Include="ProgrammeInpi.cs" />
     <Compile Include="SocleInpi.cs" />
+    <!-- IPersonnePhysique et PersonnePhysiqueEx, extraits sans modification de RigMetier\Divers\Metier.cs par BancInpi. -->
+    <Compile Include="$(OutputPath)PersonnePhysiqueEx.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\InpiSupdoubleDepot\INPISupDoubleOrigDepotEdiSortant.cs" Link="V2\INPISupDoubleOrigDepotEdiSortant.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\Xsd\INPISupDoubleOrigBordereauXml.cs" Link="V2\INPISupDoubleOrigBordereauXml.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiINPISupDoubleOrig\Xsd\INPISupDoubleOrigDemandeArchivageXml.cs" Link="V2\INPISupDoubleOrigDemandeArchivageXml.cs" />

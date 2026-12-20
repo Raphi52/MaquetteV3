@@ -38,7 +38,7 @@
 // n'est « principal » (RIG v2 n'a pas ce champ). Sans serveur, les fiches d'exemple, marquees.
 // check: branchement neuf (lot 14), pas un correctif -- remplacements cibles, prouves par EcranFicheClient.test.tsx (vitest).
 //
-// LE GESTE (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 29/11/2026) : en base, la raison sociale, le
+// LE GESTE (plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 12, 29/11/2026) : en base, le nom, le prénom, le
 // courriel, les telephones et les notes se modifient, puis « Valider la fiche » (PROC_FCLIENT de RIG v2) envoie les champs CHANGES au
 // pont (Pont/EcranFicheClientBase.cs, Enregistrer ; Serveur/Socle/EcransMain/EcritureClients.cs, regles citees) ; un refus de RIG v2
 // s'affiche, rien n'est ecrit ; fait, la fiche et la liste sont relues. Rien de change : le bouton est eteint (RIG v2 ne sauve rien,
@@ -76,7 +76,7 @@ export interface VueClients {
 }
 
 /** Les champs de la fiche modifiables en base, nommés comme la saisie du pont (ClientSaisi, Pont/EcranFicheClientBase.cs). */
-type ChampModifiable = 'nom' | 'mail' | 'telPrincipal' | 'telPortable' | 'notes'
+type ChampModifiable = 'nom' | 'prenom' | 'mail' | 'telPrincipal' | 'telPortable' | 'notes'
 
 interface FicheCli {
   abrege: string
@@ -133,7 +133,7 @@ interface Contact {
 export interface VueFicheClient {
   mode: ModeLecture
   message: string | null
-  fiche: FicheCli | null
+  fiche: (FicheCli & { nomBrut: string; prenom: string }) | null
   mouvements: Mouvement[]
   contacts: Contact[]
 }
@@ -213,8 +213,14 @@ function FicheClient() {
 
   // En base, un champ modifiable montre la saisie, sinon la valeur lue ; seuls les champs CHANGÉS partent au pont.
   const modifiable = enBase && lue?.mode === 'serveur'
-  const valeurDe = (champ: ChampModifiable) => saisie[champ] ?? fiche?.[champ] ?? ''
-  const changes = (Object.keys(saisie) as ChampModifiable[]).filter((c) => fiche !== undefined && saisie[c] !== fiche[c])
+  // Le libellé de la liste contient déjà le prénom. Afficher et comparer la saisie aux mêmes colonnes brutes.
+  const valeurLue = (champ: ChampModifiable) => {
+    if (champ === 'prenom') return lue?.fiche?.prenom ?? ''
+    if (champ === 'nom' && enBase) return lue?.fiche?.nomBrut ?? ''
+    return fiche?.[champ] ?? ''
+  }
+  const valeurDe = (champ: ChampModifiable) => saisie[champ] ?? valeurLue(champ)
+  const changes = (Object.keys(saisie) as ChampModifiable[]).filter((c) => saisie[c] !== valeurLue(c))
   const saisir = (champ: ChampModifiable) => (e: { target: { value: string } }) => setSaisie((avant) => ({ ...avant, [champ]: e.target.value }))
 
   /** « Valider la fiche » : les champs changés écrits par le serveur ; faite, la fiche et la liste sont relues ; refusée, le motif de
@@ -302,7 +308,7 @@ function FicheClient() {
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</div>
 
@@ -311,8 +317,9 @@ function FicheClient() {
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Entreprise</div>
           {modifiable && (
-            <ZoneSaisir titre="Entreprise" nombre={2}>
+            <ZoneSaisir titre="Entreprise" nombre={3}>
               {champ('Raison sociale', 'nom', true)}
+              {champ('Prénom', 'prenom', true)}
               {champ('E-mail du client', 'mail', true)}
             </ZoneSaisir>
           )}

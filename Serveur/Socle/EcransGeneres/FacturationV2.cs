@@ -1426,20 +1426,27 @@ internal static class FacturationV2
     {
         int? idAdresse;
         string bloc;
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ca.IdAdresse, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays
-            FROM rec.ClientAdresse AS ca WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
-            """, ct, new SqlParameter("@c", idClient)))
+        await using (var r = await geste.LireAsync(RequeteAdresseClient, ct, new SqlParameter("@c", idClient)))
         {
             if (!await r.ReadAsync(ct)) return null;
             idAdresse = r.IsDBNull(0) ? null : r.GetInt32(0);
-            string T(string c) => FormeLigne.Texte(r, c).Trim();
-            var pays = T("Pays");
-            bloc = string.Join("|", new[] { T("LigneAdresse"), T("SuiteAdresse"), $"{T("CodePostal")} {T("Localite")}".Trim(), pays is "" or "FRA" ? "" : pays }
-                .Where(l => l.Length > 0));
+            bloc = BlocAdresseClient(r);
         }
         if (idAdresse is { } id && await EditionsEvenement.BlocAdresseAsync(geste, id, ct) is { Length: > 0 } deBase) bloc = deBase;
         return (idAdresse, bloc);
+    }
+
+    internal const string RequeteAdresseClient = """
+        SELECT TOP (1) ca.IdAdresse, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays
+        FROM rec.ClientAdresse AS ca WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
+        """;
+
+    internal static string BlocAdresseClient(SqlDataReader r)
+    {
+        string T(string c) => FormeLigne.Texte(r, c).Trim();
+        var pays = T("Pays");
+        return string.Join("|", new[] { T("LigneAdresse"), T("SuiteAdresse"), $"{T("CodePostal")} {T("Localite")}".Trim(), pays is "" or "FRA" ? "" : pays }
+            .Where(l => l.Length > 0));
     }
 
     /// <summary>

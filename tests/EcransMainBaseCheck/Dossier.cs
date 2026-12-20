@@ -338,7 +338,14 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc des dossiers');
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
             SELECT 1, @a, 'BANC', 'Dossiers', 'BANCDOSS', 'M.', @g, Id, 0 FROM soc.Service;
+            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
+            SELECT 2, 'banc.direction', 'BANC', 'Validation', 'DIRTEST', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
+            INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('VDOSSIER','Dossier','DLL'), ('XBCORRI','Correction PM','DLL');
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
+            SELECT Id,'VDOSSIER','ancien' FROM soc.Compte
+            UNION ALL SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2=2;
+            CREATE TABLE v2.DEMANDE (DMND_ID_DSRCS int, DMND_EN_COURS bit, DMND_ETAT_DEMANDE varchar(1));
             """, ("@g", Greffe), ("@a", agent));
         var parRoute = (await http.GetFromJsonAsync<DossierDemande>(RoutesDossier.Pour(Greffe, "2022 B 00001"), json))!.Dossier;
         exiger(parRoute is { Designation: "ZEIT" } && parRoute.Identite == zeit.Identite && parRoute.Registre == zeit.Registre && Extraites(parRoute).SequenceEqual(Extraites(zeit)), "route d'un dossier : ce que lit la lecture, sous le greffe de l'adresse");
@@ -364,6 +371,18 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             exiger(v is { Objet: "ZEIT", Avis: null, Fiche: not null, Bandeau: null, Pieces: 1 } && v.Apercu?.Apercu?.Kbis is { GreffeLibelle: "Greffe du Tribunal de Commerce du Banc", VilleRcs: "Le Banc" } k
                    && k.Sections.SelectMany(s => s.Lignes).Any(l => l is { Titre: "Adresse du siège", Libelle: "3 bis Rue Blanc Fontaine 38000 Grenoble" }),
                 $"la page, par la route et la base : {v?.Numero} {v?.Objet}, l'extrait au greffe de sa base, ses informations lues {v?.Avis?.Texte}");
+
+            // Le vrai branchement de la page : ni accès direct à une session de démonstration ni délégué de test.
+            var session = v!.Fiche!.Session;
+            var brouillon = await FicheInformationsDossier.AgirAsync(session, "demanderModification", JsonSerializer.SerializeToElement<object?>(null));
+            var champ = Array.FindIndex(RigV3Desktop.InformationsDossier.Sections[0].Champs, c => c.Colonne == "PROVISOIREMENT_SANS");
+            await FicheInformationsDossier.AgirAsync(session, "saisir", JsonSerializer.SerializeToElement(new { s = 0, c = champ, valeur = "Oui" }));
+            var envoi = await FicheInformationsDossier.AgirAsync(session, "envoyerDemande", JsonSerializer.SerializeToElement<object?>(null));
+            var relu = await client.LireAsync<InformationsDossierDemande>(RoutesInformationsDossier.Pour(Greffe, "2022B00001"));
+            exiger(brouillon.Verrou is { EnEdition: true } && envoi.Verrou is { EnAttente: true, Demande.Destinataire: "banc.direction" }
+                && relu.Circuit?.Attente?.Id == envoi.Verrou.Demande.Id
+                && relu.Informations!.Blocs.Single(b => b.Table == "DOSSIER_RCS").Lignes.Single().Valeurs["PROVISOIREMENT_SANS"] == "Non",
+                "page dossier : demande du pont retrouvée au serveur, KBIS inchangé");
         }
         finally
         {

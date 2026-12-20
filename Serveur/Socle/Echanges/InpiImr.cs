@@ -30,10 +30,9 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   - CONSTRUIRE (:296-442) : par paquets de 100 flux, un zip Extelia (le XML technique, puis par flux son bordereau et son PDF, page de
 //     garde otee) ; ENVOYER (:444-455) : CFT.
 // La V3 fait les deux premieres etapes depuis la base V3 du greffe (v2.ACTE_DEPOSE, v2.DEPOT_RCS, rec.ActionRegistre, rec.DossierRcs,
-// v2.INSCRIT_PM, v2.ETABLISSEMENT, rec.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
+// v2.INSCRIT_PM, v2.INSCRIT_PP, v2.CIVILITE, v2.ETABLISSEMENT, rec.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
-// NON REPRIS (nomme, traitements.md) : les depots d'une personne physique (leur denomination « avec civilite », InscritPP de la V2) sont
-// mis en erreur d'extraction nommee ; les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
+// NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
 // l'INPI (AR/CT, ETDOC) restent dans RIG v2.
 // ============================================================
 
@@ -376,15 +375,47 @@ public static class DepotsInpi
 
     /// <summary>Le dossier pour le bordereau : PM (INSCRIT_PM) ou PP (INSCRIT_PP), sa denomination, sa forme juridique, son etablissement
     /// referent et l'adresse de celui-ci (DossierRCS.EtablissementReferent, DossierRCS.cs:868-893).</summary>
-    private sealed record Dossier(bool EstPp, bool EstPm, string Denomination, string? CodeFormeJuridique, string? LibelleFormeJuridique,
+    private sealed record Dossier(InscritPp? Pp, bool EstPm, string DenominationPm, string? CodeFormeJuridique, string? LibelleFormeJuridique,
                                   bool FormeJuridiqueConnue, AdresseV2? Adresse);
+
+    // RigMetier\_Dossier\DossierRCS.cs:599,615,686-703 et InscritPP.cs:88-117 ; RigMetier\Divers\Metier.cs:329-350.
+    // L'abrégé vide d'une civilité connue (ND ou PM) conserve l'espace. Une civilité absente n'a pas de préfixe.
+    private sealed record InscritPp(string Nom, string Patronyme, string Prenom, string? Abrege, string Ne)
+    {
+        public string DesignationAvecCivilite()
+        {
+            var naissance = Patronyme.Length > 0 && Patronyme != Nom ? Ne + Patronyme : "";
+            return (Abrege is null ? "" : Abrege + " ") + (Nom + " " + Prenom + naissance).Trim();
+        }
+    }
+
+    private static async Task<InscritPp?> LireInscritPpAsync(SqlConnection baseGreffe, int idDossier, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT p.INSPP_NOM_USAGE, p.INSPP_PATRONYME, p.INSPP_PRENOM_USAGE, p.INSPP_PRENOMS_ETAT_CIVIL,
+                   c.R_CIVILITE_VALEUR, c.R_CIVILITE_ABREGE_EDIT, c.R_CIVILITE_SEXE_MASCULIN, c.R_CIVILITE_SEXE_FEMININ
+            FROM v2.INSCRIT_PP AS p
+            LEFT JOIN v2.CIVILITE AS c ON c.R_CIVILITE_VALEUR = NULLIF(p.INSPP_CIVILITE, '')
+            WHERE p.INSPP_ID_DSRCS = @d;
+            """, baseGreffe);
+        cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Int) { Value = idDossier });
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        // DBString (RigTools\SQL\DBObject.cs:158-174) traite la chaîne vide comme NULL.
+        string Texte(int i) => r.IsDBNull(i) ? "" : r.GetString(i);
+        string UsageOu(int usage, int etatCivil) => Texte(usage) is { Length: > 0 } valeur ? valeur : Texte(etatCivil);
+        // TableRef\CIVILITE.cs:59-63,109-121. Si les deux indicateurs sont vrais, le masculin est testé en premier.
+        var abrege = Texte(4) switch { "" => null, "PM" or "ND" => "", _ => Texte(5) };
+        var ne = r[6] is true ? " né " : r[7] is true ? " née " : " né(e) ";
+        return new InscritPp(UsageOu(0, 1), Texte(1), UsageOu(2, 3), abrege, ne);
+    }
 
     /// <summary>AdresseBase de RigMetier (ADRESSE\AdresseBase.cs:850-883) : ses lignes et son bureau distributeur.</summary>
     private sealed record AdresseV2(string CodePostal, string Ligne1, string Ligne2, string BureauDistributeur, string Pays);
 
     private static async Task<Dossier> LireDossierAsync(SqlConnection baseGreffe, Acte acte, CancellationToken ct)
     {
-        var estPp = await ExisteAsync(baseGreffe, "SELECT 1 FROM v2.INSCRIT_PP WHERE INSPP_ID_DSRCS = @d;", acte.IdDossier, ct);
+        var pp = await LireInscritPpAsync(baseGreffe, acte.IdDossier, ct);
         string? denomination = null, codeFj = null, libelleFj = null, siegeEtranger = null;
         var fjConnue = false;
         var estPm = false;
@@ -425,7 +456,7 @@ public static class DepotsInpi
         }
         else idAdresse = (await PremierEtablissementRessortAsync(baseGreffe, acte.IdDossier, ct))?.IdAdresse;
         var adresse = idAdresse is int id ? await AdresseAsync(baseGreffe, id, ct) : null;
-        return new Dossier(estPp, estPm, denomination ?? "", codeFj, libelleFj, fjConnue, adresse);
+        return new Dossier(pp, estPm, denomination ?? "", codeFj, libelleFj, fjConnue, adresse);
     }
 
     private static async Task<(int? IdAdresse, string? CodeGreffe)?> EtablissementAsync(SqlConnection baseGreffe, string sql, int idDossier, CancellationToken ct)
@@ -490,7 +521,6 @@ public static class DepotsInpi
         };
         if (string.IsNullOrWhiteSpace(b.referenceVersement.identifiantVersement)) return (null, "L'identifant de versement n'a pas pu être déterminé.");
         var dossier = await LireDossierAsync(baseGreffe, acte, ct);
-        var estPm = false;
         b.identificationDossier = new type_identificationDossier
         {
             numeroGestion = Couper(acte.NumeroGestion, 10),
@@ -498,14 +528,20 @@ public static class DepotsInpi
             infoEntreprise = new type_infoEntreprise(),
         };
         var info = b.identificationDossier.infoEntreprise;
-        if (dossier.EstPp)
-            // La denomination d'une personne physique (InscritPP.DesignationAvecCivilite : civilite abregee, nom d'usage, prenom, « né(e) »...)
-            // n'est pas reprise : erreur nommee plutot qu'un bordereau faux.
-            return (null, $"Dépôt d'une personne physique (dossier {acte.NumeroGestion}) : la dénomination « avec civilité » de RIG v2 n'est pas reprise par RIG v3 ; à transmettre par RIG v2.");
-        if (dossier.EstPm)
+        if (dossier.Pp is { } pp)
         {
-            estPm = true;
-            info.denomination = Couper(dossier.Denomination, 500);
+            // INPISupDoubleOrigBordereauXml.cs:68-80,233-243. Le XSD accepte une dénomination libre :
+            // refuser ici une identité incomplète avant d'écrire le bordereau ou la transmission.
+            if (dossier.EstPm) return (null, "Le dossier comporte à la fois un inscrit personne physique et un inscrit personne morale.");
+            if (string.IsNullOrWhiteSpace(pp.Nom)) return (null, "Personne physique sans nom d’usage ni nom de naissance.");
+            if (string.IsNullOrWhiteSpace(pp.Prenom)) return (null, "Personne physique sans prénom d’usage ni prénoms d’état civil.");
+            info.denomination = Couper(pp.DesignationAvecCivilite(), 500);
+            info.natureEntreprise = type_natureEntreprise.A;
+            info.formeJuridique = new type_infoFormeJuridique { codeFormeJuridique = "", libelleFormeJuridique = "" };
+        }
+        else if (dossier.EstPm)
+        {
+            info.denomination = Couper(dossier.DenominationPm, 500);
             switch (acte.TypeRcs[..1])
             {
                 case "B": info.natureEntreprise = type_natureEntreprise.B; break;
@@ -550,7 +586,7 @@ public static class DepotsInpi
         {
             var p = new type_profilActe
             {
-                codeNatureActe = acte.Categorie == "P" ? "R" : acte.Categorie == "N" ? "E" : estPm ? "A" : "P",
+                codeNatureActe = acte.Categorie == "P" ? "R" : acte.Categorie == "N" ? "E" : dossier.EstPm ? "A" : "P",
             };
             if (string.IsNullOrEmpty(acte.AbregeInfogreffe))
                 return (null, $"Le type d'acte est vide. Dossier {b.identificationDossier.numeroGestion} - ACTDP_ABREGE_PIECE = {acte.AbregePiece} - ACTDP_DESCRIPTION = {acte.Description}");

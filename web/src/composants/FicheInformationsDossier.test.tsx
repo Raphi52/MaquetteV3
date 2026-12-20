@@ -310,12 +310,77 @@ describe('FicheInformationsDossier', () => {
     } finally { largeurs.forEach((l) => l.mockRestore()) }
   })
 
-  it('dossier du greffe : lecture seule, sans demande de modification que personne ne recevrait', async () => {
-    const lecture = duGreffe(dirigeants(2), { verrou: { enAttente: false, attente: 0, enEdition: false, brouillon: 0, duGreffe: true } })
-    const { container } = monter({ 'FicheInformationsDossier.Vue': () => lecture })
-    await screen.findByText('Président — ROSNOBLET Stéphane')
-    expect(container.querySelector('.rig-verrou__texte')!.textContent).toBe('Lecture seule — RIG V3 lit ce dossier dans la base du greffe sans le modifier : une modification se fait dans RIG v2.')
-    expect(screen.queryByRole('button', { name: 'Demander une modification' })).toBeNull()
+  it('dossier du greffe : lecture seule jusqu’au geste de demande, saisie par ligne, annulation et envoi', async () => {
+    const verrou = { enAttente: false, attente: 0, enEdition: false, brouillon: 0, duGreffe: true, peutDemander: true }
+    const lecture = duGreffe(dirigeants(2), { verrou })
+    const edition = duGreffe(dirigeants(2), { verrou: { ...verrou, enEdition: true }, lectureSeule: false })
+    edition.sections[0]!.champs[0]!.protege = true
+    const brouillon = { ...edition, verrou: { ...edition.verrou!, brouillon: 1 } }
+    const attente = duGreffe(dirigeants(2), { verrou: { ...verrou, enAttente: true, attente: 1, peutDemander: false,
+      demande: { id: 8, auteur: 'agent.test', destinataire: 'chef.test', peutDecider: false,
+        corrections: [{ cle: 'DIRIGEANT[901].DATE_ENTREE', avant: '21/12/2015', apres: '23/12/2015' }] } } })
+    const agir = vi.fn().mockReturnValueOnce(edition).mockReturnValueOnce(lecture).mockReturnValueOnce(edition)
+      .mockReturnValueOnce(brouillon).mockReturnValueOnce({ ...brouillon, verrou: { ...brouillon.verrou, erreur: 'Valeur incorrecte' } })
+      .mockReturnValueOnce(attente)
+    const { container } = monter({ 'FicheInformationsDossier.Vue': () => lecture, 'FicheInformationsDossier.Agir': agir })
+    fireEvent.click(await screen.findByText('Demander une modification'))
+    expect((await screen.findByText('Envoyer la demande') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByText('Annuler'))
+    fireEvent.click(await screen.findByText('Demander une modification'))
+    await screen.findByText('Envoyer la demande')
+    fireEvent.click(screen.getByText('Tout déplier'))
+    expect((container.querySelector('.rig-champs input') as HTMLInputElement).readOnly).toBe(true)
+    const date = screen.getAllByDisplayValue('21/12/2015')[1] as HTMLInputElement
+    expect(date.readOnly).toBe(false)
+    date.value = '23/12/2015'
+    fireEvent.change(date)
+    await waitFor(() => expect((screen.getByText('Envoyer la demande') as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByText('Envoyer la demande'))
+    expect((await screen.findByRole('alert')).textContent).toBe('Valeur incorrecte')
+    expect(screen.queryByText('Modification en attente')).toBeNull()
+    fireEvent.click(screen.getByText('Envoyer la demande'))
+    await screen.findByText('Modification en attente')
+    expect(agir.mock.calls.map(a => a[1])).toEqual(['demanderModification', 'annulerEdition', 'demanderModification', 'saisir', 'envoyerDemande', 'envoyerDemande'])
+    expect(agir).toHaveBeenCalledWith('s1', 'saisir', { s: 24, l: 901, c: 7, valeur: '23/12/2015' })
+    expect(screen.queryByText('Valider la demande')).toBeNull()
+    expect(container.textContent).toContain('agent.test → chef.test')
+    expect(screen.getAllByDisplayValue('21/12/2015')).toHaveLength(2)
+  })
+
+  it('protège la transmission contre le double clic et un changement de vue', async () => {
+    const attente = duGreffe(dirigeants(1), { verrou: { enAttente: true, attente: 1, enEdition: false, brouillon: 0, duGreffe: true,
+      demande: { id: 8, auteur: 'agent.test', destinataire: 'chef.test', peutDecider: true,
+        corrections: [{ cle: 'DIRIGEANT[900].DATE_ENTREE', avant: '21/12/2015', apres: '23/12/2015' }] } } })
+    let repondre!: (reponse: VueFiche) => void
+    const agir = vi.fn(() => new Promise<VueFiche>(resoudre => { repondre = resoudre }))
+    monter({ 'FicheInformationsDossier.Vue': () => attente, 'FicheInformationsDossier.Agir': agir })
+    const valider = await screen.findByText('Valider la demande')
+    fireEvent.click(valider)
+    fireEvent.click(valider)
+    fireEvent.click(screen.getByText('Refuser'))
+    fireEvent.click(screen.getByTitle('Étape suivante'))
+    await waitFor(() => expect(agir).toHaveBeenCalledTimes(1))
+    expect((valider as HTMLButtonElement).disabled).toBe(true)
+    repondre(duGreffe(dirigeants(1), { verrou: { ...attente.verrou!, erreur: 'Le dossier a changé.' } }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Le dossier a changé.')
+    expect(screen.getByText('Modification en attente')).toBeTruthy()
+    expect(agir).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([['Valider la demande', 'validerDemande'], ['Refuser', 'refuserDemande']])('responsable du greffe : %s', async (bouton, geste) => {
+    const attente = duGreffe(dirigeants(1), { verrou: { enAttente: true, attente: 1, enEdition: false, brouillon: 0, duGreffe: true,
+      demande: { id: 9, auteur: 'agent.test', destinataire: 'chef.test', peutDecider: true,
+        corrections: [{ cle: 'DIRIGEANT[900].DATE_ENTREE', avant: '21/12/2015', apres: '23/12/2015' }] } } })
+    const agir = vi.fn(() => duGreffe(dirigeants(1), { verrou: { enAttente: false, attente: 0, enEdition: false, brouillon: 0,
+      duGreffe: true, peutDemander: false, message: 'Aucun autre responsable habilité dans ce greffe.' } }))
+    const { container } = monter({ 'FicheInformationsDossier.Vue': () => attente, 'FicheInformationsDossier.Agir': agir })
+    const decision = await screen.findByText(bouton)
+    expect(container.textContent).toContain('DIRIGEANT[900].DATE_ENTREE · 21/12/2015 → 23/12/2015')
+    fireEvent.click(decision)
+    await screen.findByText('Aucun autre responsable habilité dans ce greffe.')
+    expect(agir).toHaveBeenCalledWith('s1', geste, null)
+    expect(screen.queryByText('Demander une modification')).toBeNull()
+    expect(screen.queryByText('Modification en attente')).toBeNull()
   })
 
   it('dossier du greffe : une valeur longue se lit en entier, et ce que la base n\'a pas se dit', async () => {

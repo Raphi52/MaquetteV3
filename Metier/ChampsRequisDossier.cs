@@ -1,4 +1,8 @@
+#if RIG_SERVEUR
+namespace RigV3.Serveur.ModeleRcs;
+#else
 namespace RigV3Desktop;
+#endif
 
 // ============================================================
 // Les champs OBLIGATOIRES de « Informations du dossier ».

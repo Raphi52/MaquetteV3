@@ -53,6 +53,17 @@ public static class LectureTaches
         ORDER BY CASE t.Etat WHEN 'P' THEN 1 ELSE 0 END, t.Depuis, t.DMND_ID_DMND
         """;
 
+    // Une proposition n’est pas encore une formalité. Elle rejoint les tâches de son destinataire
+    // avec le numéro de dossier que le widget ouvre, sans fabriquer de demande dans v2.DEMANDE.
+    private const string Corrections = """
+        SELECT TOP (@plafond) m.Id, m.Numero, m.Processus, m.DeposeeLe, COUNT(*) OVER () AS Total
+        FROM soc.ModificationDossier m
+        WHERE m.Destinataire = @agent AND m.Accord IS NULL
+          AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte = @agent AND d.Fonction = m.Processus)
+          AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte = @agent AND d.Fonction IN ('VDOSSIER','VGED'))
+        ORDER BY m.DeposeeLe, m.Id
+        """;
+
     /// <summary>Ce qui attend l'agent <paramref name="agent"/> (soc.Compte.Id) le jour <paramref name="jour"/>.</summary>
     public static async Task<TachesLues> LireAsync(SqlConnection baseGreffe, int agent, DateTime jour, CancellationToken ct, int plafond = Plafond)
     {
@@ -69,6 +80,16 @@ public static class LectureTaches
                     Chaine(lu, "Etat") switch { "C" => GestesTache.Terminer, "I" => GestesTache.Reprendre, "N" => GestesTache.Relancer, "P" => GestesTache.Prendre, _ => GestesTache.Traiter },
                     (DateTime)lu["Depuis"]));
             }
-        return new TachesLues([.. lignes], total);
+        var corrections = new List<TacheLue>();
+        await using (var lu = await LectureV2.LireAsync(baseGreffe, Corrections, ct, new SqlParameter("@plafond", plafond),
+                         new SqlParameter("@agent", agent)))
+            while (await lu.ReadAsync(ct))
+            {
+                if (corrections.Count == 0) total += (int)lu["Total"];
+                var numero = Chaine(lu, "Numero");
+                corrections.Add(new TacheLue($"RCS-{lu["Id"]}", $"Modification du dossier {numero}", numero, Chaine(lu, "Processus"),
+                    "Validation du KBIS", GestesTache.Traiter, (DateTime)lu["DeposeeLe"]));
+            }
+        return new TachesLues([.. corrections.Concat(lignes).Take(plafond)], total);
     }
 }

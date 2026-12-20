@@ -17,8 +17,8 @@
 // BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026 ; marche du lot 17) : avec un serveur, l'ecran part de
 // l'encaissement que RIG v2 prepare (Pont/EcranEncaissements.cs, Depart ; Serveur/Socle/EcransMain/LectureEncaissements.cs) --
 // ouvert pour un dossier, une ventilation par couple affaire et client de ses factures, au solde du, cochee ; depuis l'accueil,
-// un encaissement vide, sans ventilation (PROC_ENCAISS.cs:87). Les champs de demonstration (banque, titre, adresse du recu,
-// encaissement repris) restent vides. Sans serveur, la demonstration ci-dessous, marquee « exemple » ; en panne, le motif et rien.
+// un encaissement vide, sans ventilation (PROC_ENCAISS.cs:87). L'adresse de reçu proposée vient du premier client ventilé.
+// Sans serveur, la demonstration ci-dessous, marquee « exemple » ; en panne, le motif et rien.
 //
 // LISTE MODERNE « Tout reuni » (24/11/2026, plan des listes modernes, lot 4) : les ventilations prennent les
 // briques de composants/ListeModerne.tsx. Tete (choisies, ventile sur encaisse, reste, « Aller a une ventilation… »
@@ -142,7 +142,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [editions, setEditions] = useState<EditionGesteVue[]>([])
-  const [incertain, setIncertain] = useState(false)
+  const [nonConfirme, setNonConfirme] = useState<'paiement' | 'recu' | null>(null)
   const [relecture, setRelecture] = useState(0)
   useEffect(() => {
     let perime = false
@@ -209,12 +209,13 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
     return null
   }
   const erreur = erreurSaisie()
-  const bloque = vue?.mode !== 'serveur' || envoi || incertain || !choix.length || erreur !== null
+  const bloque = vue?.mode !== 'serveur' || envoi || nonConfirme === 'paiement' || !choix.length || erreur !== null
 
   /** « Valider » : l'encaissement et ses ventilations choisies, écrits par le serveur ; fait, le départ du dossier est relu (le reste dû). */
   async function valider() {
     if (bloque || montant === null) return
     setEnvoi(true)
+    setNonConfirme(null)
     setAnnonce(null)
     setEditions([])
     try {
@@ -223,14 +224,21 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         recuDemande, adresseRecu: recuDemande ? adresseRecu.trim() : '', affaireInitiale: initiale,
         ventilations: choix.map((l) => ({ idAffaire: l.idAffaire ?? 0, idClient: l.idClient ?? 0, montant: l.montant })),
       })
-      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) {
-        setEditions(r.editions ?? [])
+        const recu = r.editions?.[0]
+        if (recuDemande && (r.editions?.length !== 1 || !recu?.produite || !recu.idEdition)) {
+          setNonConfirme('recu')
+        } else {
+          setAnnonce(r.message)
+          if (recuDemande && recu) setEditions([recu])
+        }
         setRelecture((n) => n + 1)
-      } else setEnvoi(false)
+      } else {
+        setAnnonce(r.sansEcrivain ? r.message : { refus: r.message })
+        setEnvoi(false)
+      }
     } catch {
-      setIncertain(true)
-      setAnnonce({ refus: 'Enregistrement non confirmé. Vérifiez le solde avant toute nouvelle saisie.' })
+      setNonConfirme('paiement')
       setEnvoi(false)
     }
   }
@@ -245,8 +253,9 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                                         && (filtreClient === null || l.abrege === filtreClient)
                                         && (cherche === '' || normaliser([l.identifiant, l.affaire, l.client, l.abrege].join(' ')).includes(cherche)))
   const montantMax = affichees.reduce((m, l) => Math.max(m, l.montant), 0)
-  const clients = [...new Set(lignes.map((l) => l.abrege))]
-  const parClient = (abrege: string) => lignes.filter((l) => l.abrege === abrege).reduce((s, l) => s + l.montant, 0)
+  const repartition = vue ? choix : lignes
+  const clients = [...new Set(repartition.map((l) => l.abrege))]
+  const parClient = (abrege: string) => repartition.filter((l) => l.abrege === abrege).reduce((s, l) => s + l.montant, 0)
   const euro = (c: number | null) => c === null ? '—' : texteMontant(c / 100)
   // La case coche une ligne pour la copier ou l'exporter ; le clic sur la ligne, lui, la ventile (choisies).
   const selection = useSelectionListe(affichees.map((l) => l.identifiant))
@@ -255,7 +264,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         {dossier && <PourLeDossier dossier={dossier} />}
 
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Saisie d'encaissement</div>
@@ -322,6 +331,9 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
           </button>
         )}
         <Annonce texte={annonce} />
+        {nonConfirme && <p className="rig-eg-annonce" role="alert">{nonConfirme === 'paiement'
+          ? 'Enregistrement non confirmé. Vérifiez le solde avant toute nouvelle saisie.'
+          : 'Paiement enregistré, reçu non confirmé. Ne ressaisissez pas le paiement.'}</p>}
       </aside>
 
       <ListeModerne etiquette="Ventilations">
@@ -338,7 +350,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
             teinte: 'vert',
             actif: seulementChoisies, choisir: () => setSeulementChoisies(!seulementChoisies),
             indication: seulementChoisies ? 'Toutes les ventilations' : 'Seulement les ventilations choisies' },
-          { cle: 'clients', titre: 'Montants par client', valeur: euro(lignes.reduce((s, l) => s + l.montant, 0)),
+          { cle: 'clients', titre: 'Montants par client', valeur: euro(vue ? ventile : lignes.reduce((s, l) => s + l.montant, 0)),
             ...(filtreClient !== null ? { choisir: () => setFiltreClient(null), indication: 'Tous les clients' } : {}),
             segments: clients.map((abrege, i) => ({
               cle: abrege, libelle: abrege, valeur: parClient(abrege), texte: euro(parClient(abrege)),

@@ -23,16 +23,23 @@ public static class RoutesPreferences
     /// cette session (<see cref="DocumentRecu"/>[], CA03) ; vide pour toute autre session.</summary>
     public const string Documents = "/socle/{greffe}/documents";
 
-    /// <summary>GET : le contenu d'un document de l'agent (<see cref="ContenuDocument"/>), pour l'ouvrir a l'ecran (T03). Le
+    /// <summary>GET avec serveur et session : le contenu d'un document de l'agent (<see cref="ContenuDocument"/>). Le
     /// fichier est sur le serveur, que le serveur RDS ne lit pas : il passe par ici. 404 pour le document d'un autre agent,
     /// ou dont le fichier n'est plus sur le serveur.</summary>
     public const string Document = "/socle/{greffe}/documents/{id:int}";
 
+    /// <summary>PUT <see cref="OuvertureSessionAgent"/> : la session courante confirme cette seule piece apres
+    /// prise en charge. Rend le meme identifiant si la reponse precedente a ete perdue.</summary>
+    public const string Reception = Document + "/reception";
+
     public static string Pour(string route, string greffe) => route.Replace("{greffe}", Uri.EscapeDataString(greffe));
 
-    /// <summary>L'adresse du contenu du document <paramref name="id"/> (<see cref="Document"/>).</summary>
-    public static string PourDocument(string greffe, int id)
-        => Pour(Document, greffe).Replace("{id:int}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    /// <summary>L'adresse du contenu ou de la confirmation du document <paramref name="id"/>.</summary>
+    public static string PourDocument(string greffe, int id, string route = Document)
+        => Pour(route, greffe).Replace("{id:int}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    public static string AvecSession(string route, string serveur, string session)
+        => route + $"?serveur={Uri.EscapeDataString(serveur)}&session={Uri.EscapeDataString(session)}";
 }
 
 /// <summary>Les noms de preference que la V3 connait, et ce qu'ils portent (valeur en JSON).</summary>

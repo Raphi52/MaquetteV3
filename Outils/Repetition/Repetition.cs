@@ -49,6 +49,7 @@ public sealed record BaseRepetee(
 {
     /// <summary>Copie reduite (--max-lignes) : toutes les tables, pas tout le volume. Le feu vert la refuse.</summary>
     public long? MaxLignes { get; init; }
+    public IReadOnlyList<EcritureRecopie> EcrituresRecopie { get; init; } = [];
 }
 
 public sealed record RapportRepetition(DateTime Debut, DateTime Fin, string Poste, IReadOnlyList<BaseRepetee> Bases, IReadOnlyList<string> Journal)
@@ -66,14 +67,11 @@ public sealed record RapportRepetition(DateTime Debut, DateTime Fin, string Post
 ///  3. CONTROLE des deux bases (REC-006) : ecarts, liens orphelins, lignes sans correspondance.
 ///  4. MESURES et rapport consolide (JSON et Markdown) : par base, la duree du transfert, les rejets par table et motif,
 ///     le retard maximal de recopie, les ecarts du controle (CA02). Le feu vert du jour J se juge sur ce rapport (Feu).
-/// La recopie continue d'une journee simulee (REC-008 T04) n'est pas encore jouable : la recopie (REC-002/003) est le
-/// lot 9. Son retard est donc ecrit « non mesure », et le feu vert le refuse.
+/// REC-008 T04 : la simulation est reservee aux bases jetables, avant le controle des deux bases.
+/// Une copie fournie est elle-meme copiee pour l'essai. Aucune simulation dans les bases gardees (dev, retour).
 /// </summary>
 public static class Repetition
 {
-    public const string RetardNonMesure = "non mesure : la recopie continue (REC-002, REC-003 : lot 9) et le simulateur d'une journee d'ecritures " +
-                                          "(REC-008 T04) ne sont pas encore dans ce depot";
-
     public static async Task<RapportRepetition> RepeterAsync(OptionsRepetition o, CancellationToken ct = default)
     {
         var debut = DateTime.Now;
@@ -88,13 +86,16 @@ public static class Repetition
         var serveurLocal = BaseJetable.ServeurDesBancs();
         var bases = new List<BaseRepetee>();
         var reglesServeur = ReglesTransfert.Decouvrir().Regles.ToDictionary(r => r.Table, StringComparer.OrdinalIgnoreCase);
-        var etiquette = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
 
         foreach (var (chaine, estCopie) in o.Sources.Select(s => (s, false)).Concat(o.Copies.Select(c => (c, true))))
         {
             var src = new SqlConnectionStringBuilder(chaine);
             var nomBase = src.InitialCatalog;
             var propre = new string([.. nomBase.Where(char.IsAsciiLetterOrDigit).Take(40)]);
+            var essai = propre[..Math.Min(32, propre.Length)] + Guid.NewGuid().ToString("N")[..8];
+            var creerCopie = !estCopie || !o.Garder;
+            var etiquette = DateTime.UtcNow.ToString("yyyyMMdd_HHmmss");
+            var mesure = new MesureRecopie(o.Garder);
             string? copie = null, v3 = null;
             long? dCopie = null;
             BaseRepetee Fin(string etat, string? motif, long? dTransfert = null, RapportTransfert? rt = null, RapportComparaison? rc = null,
@@ -103,14 +104,15 @@ public static class Repetition
                        v3 is null ? null : new SqlConnectionStringBuilder(v3).InitialCatalog, etat, motif,
                        dCopie, dTransfert, rc?.DureeMs, rt?.Etat, rt?.IdTransfert,
                        rt?.Tables.Where(t => t.Ecrites is not null).Sum(t => t.Lues ?? 0), octets, rt?.Tables.Count ?? 0, rt?.Provisoires ?? 0,
-                       rejets ?? [], null, RetardNonMesure, rc?.Id, rc?.LignesComparees, rc?.Ecarts, rc?.Orphelins, rc?.SansCorrespondance)
-                   { MaxLignes = o.MaxLignes };
+                       rejets ?? [], mesure.RetardMaxMs, mesure.Detail, rc?.Id, rc?.LignesComparees, rc?.Ecarts, rc?.Orphelins, rc?.SansCorrespondance)
+                   { MaxLignes = o.MaxLignes, EcrituresRecopie = mesure.Ecritures };
             try
             {
                 // 1. La copie, avant tout le reste.
-                if (!estCopie)
+                if (estCopie) BaseJetable.ExigerServeurLocal(chaine);
+                if (creerCopie)
                 {
-                    copie = new SqlConnectionStringBuilder(serveurLocal) { InitialCatalog = $"rigv3_rep_{propre}_{etiquette}" }.ConnectionString;
+                    copie = new SqlConnectionStringBuilder(serveurLocal) { InitialCatalog = $"rigv3_rep_{essai}_{etiquette}" }.ConnectionString;
                     Noter($"{nomBase} : source {src.DataSource} lue en lecture seule (SELECT seul) ; la copie s'ecrit telle quelle " +
                           $"dans {new SqlConnectionStringBuilder(copie).InitialCatalog} ({new SqlConnectionStringBuilder(copie).DataSource})");
                     var chrono = Stopwatch.StartNew();
@@ -142,9 +144,10 @@ public static class Repetition
 
                 BaseJetable.ExigerServeurLocal(copie);
                 if (o.AvantTransfert is { } avant) Noter($"{nomBase} : {await avant(copie, ct)}");
+                if (!o.Garder) await mesure.PreparerAsync(copie, o.DossierMigrations, ct);
 
                 // 2. Le transfert, dans une base V3 neuve.
-                v3 = new SqlConnectionStringBuilder(serveurLocal) { InitialCatalog = $"rigv3_rep_{propre}_v3_{etiquette}" }.ConnectionString;
+                v3 = new SqlConnectionStringBuilder(serveurLocal) { InitialCatalog = $"rigv3_rep_{essai}_v3_{etiquette}" }.ConnectionString;
                 await CreerBaseAsync(v3, ct);
                 await Migrateur.AppliquerAsync(v3, o.DossierMigrations, ct: ct);
                 var rt = await MoteurTransfert.TransfererAsync(new OptionsTransfert(copie, v3) { ReglesProvisoires = true, TailleLot = o.TailleLot }, ct);
@@ -156,6 +159,9 @@ public static class Repetition
                     bases.Add(Fin("transfert", rt.Motif, rt.DureeMs, rt, null, octets, rejets));
                     continue;
                 }
+
+                if (!o.Garder) await mesure.JouerAsync(copie, v3, ct);
+                Noter($"{nomBase} : recopie — {mesure.Detail}");
 
                 // 3. Le controle des deux bases.
                 var rc = await ComparaisonBases.ComparerAsync(new OptionsComparaison(copie, v3), ct);
@@ -173,7 +179,7 @@ public static class Repetition
                 if (!o.Garder)
                 {
                     if (v3 is not null) await SupprimerAsync(v3);
-                    if (copie is not null && !estCopie) await SupprimerAsync(copie);
+                    if (copie is not null && creerCopie) await SupprimerAsync(copie);
                 }
             }
         }
@@ -247,6 +253,8 @@ public static class Repetition
             s.AppendLine($"- Durées : copie {Ms(b.DureeCopieMs)}, transfert {Ms(b.DureeTransfertMs)}, " +
                          $"contrôle des bases {Ms(b.DureeComparaisonMs)} ; {b.Octets?.ToString() ?? "—"} octets écrits");
             s.AppendLine($"- Retard maximal de recopie : {(b.RetardMaxRecopieMs is { } rr ? $"{rr} ms" : b.RetardRecopie)}");
+            foreach (var e in b.EcrituresRecopie)
+                s.AppendLine($"- CLIENT {e.Sens} : validation +{e.Validation:c}, visible +{e.Visibilite:c}, retard {e.RetardMs} ms");
             foreach (var x in b.Rejets)
                 s.AppendLine($"- Rejets {x.Table} ({x.Regle}) : {x.Lignes} ligne(s), ex. « {x.Exemple} » ; règle de reprise : {x.RepriseDesRejets ?? "AUCUNE ÉCRITE"}");
         }

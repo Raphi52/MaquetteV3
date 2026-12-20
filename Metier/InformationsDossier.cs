@@ -1,4 +1,8 @@
+#if RIG_SERVEUR
+namespace RigV3.Serveur.ModeleRcs;
+#else
 namespace RigV3Desktop;
+#endif
 
 // ============================================================
 // « Informations du dossier » : TOUT ce que RIG v2 montre d'un dossier

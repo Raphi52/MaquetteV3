@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
+using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
@@ -144,7 +145,12 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         exiger(vide.Blocs.Where(x => x.Lignes.Length > 0).Select(x => x.Table).SequenceEqual(["DOSSIER_RCS"]), "un dossier sans rien d'autre : trente blocs vides, rien d'inventé");
         exiger(await Lire("2026B09999") is null, "un numéro que la base n'a pas : aucune information");
 
-        LaFiche(lu);
+        // Même structure que la table de Program.cs pour les verrous et les tâches de l'accueil.
+        await ExecuterAsync(cn, """
+            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int, DMND_ID_UTLST int,
+                DMND_NUM_DEMANDE varchar(11), DMND_NOM varchar(255), DMND_NUM_INDICATIF varchar(14), DMND_ETAT_DEMANDE varchar(1),
+                DMND_EN_COURS bit, DMND_CODE_PROSS varchar(40), DMND_DATE_CREATION datetime, DMND_DATE_MODIFICATION datetime);
+            """);
 
         // ---- La route, au nom d'un agent admis.
         var serveur = new SqlConnectionStringBuilder(b.Connexion);
@@ -158,7 +164,14 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc des informations');
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
             SELECT 1, @a, 'BANC', 'Informations', 'BANCINFO', 'M.', @g, Id, 0 FROM soc.Service;
+            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
+            SELECT 2, 'banc.chef', 'BANC', 'Validation', 'VALINFO', 'M.', @g, Id, 0 FROM soc.Service
+            UNION ALL SELECT 3, 'banc.tiers', 'BANC', 'Tiers', 'TIERS', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
+            INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES
+                ('VDOSSIER','Dossier','DLL'), ('XBCORRI','Correction PM','DLL'), ('XACORRI','Correction PP','DLL');
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
+            SELECT Id,'VDOSSIER','ancien' FROM soc.Compte WHERE IdV2 IN (1,2);
             """, ("@g", Greffe), ("@a", agent));
         var parRoute = (await http.GetFromJsonAsync<InformationsDossierDemande>(RoutesInformationsDossier.Pour(Greffe, "2014 B 00001"), json))!.Informations!;
         exiger(JsonSerializer.Serialize(parRoute, json) == JsonSerializer.Serialize(lu, json), "route des informations : ce que lit la lecture");
@@ -167,17 +180,167 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         exiger(await LectureEcransMain.LireAsync(client, Greffe, "ces informations", (s, g) => s.LireAsync<InformationsDossierDemande>(RoutesInformationsDossier.Pour(g, "2026A00002"))) is { DuServeur: true, Valeur.Informations.Id: 2 },
             "pont : la même lecture par le client de l'application");
 
+        await CircuitAsync(cn);
+
         // ---- Une base à qui il manque une table et une colonne : la fiche le dit, au lieu de champs vides « à saisir ».
         await ExecuterAsync(cn, "DROP TABLE v2.TNS; ALTER TABLE v2.DIRIGEANT DROP COLUMN DRGNT_ADRESSE_OCCULTEE;");
         var (_, incomplete) = ToutLire((await Lire("2014B00001"))!);
         exiger(incomplete.Absents.SequenceEqual(["Travailleur non salarié", "Dirigeants : Occulter adresse domicile"]), $"une table et une colonne que la base n'a pas se nomment ({string.Join(", ", incomplete.Absents)})");
     }
 
+    private async Task CircuitAsync(SqlConnection cn)
+    {
+        const string numero = "2014B00001", chef = "banc.chef", tiers = "banc.tiers";
+        var route = RoutesInformationsDossier.Pour(Greffe, numero);
+        Task<InformationsDossierDemande> Relire() => client.LireAsync<InformationsDossierDemande>(route);
+        Task<InformationsDossierDemande> Envoyer(GesteDossier geste) => client.EnvoyerAsync<GesteDossier, InformationsDossierDemande>(route, geste);
+
+        async Task<HttpResponseMessage> Appel(string acteur, string chemin, GesteDossier? geste = null)
+        {
+            using var requete = new HttpRequestMessage(geste is null ? HttpMethod.Get : HttpMethod.Post, chemin);
+            requete.Headers.Add(RoutesIdentite.EnTeteCompte, acteur);
+            if (geste is not null) requete.Content = JsonContent.Create(geste, options: json);
+            return await http.SendAsync(requete);
+        }
+        async Task<T> LirePour<T>(string acteur, string chemin, GesteDossier? geste = null) where T : class
+        {
+            using var r = await Appel(acteur, chemin, geste);
+            r.EnsureSuccessStatusCode();
+            return (await r.Content.ReadFromJsonAsync<T>(json))!;
+        }
+        async Task Refus(string acteur, GesteDossier? geste, int code, string cas)
+        {
+            using var r = await Appel(acteur, route, geste);
+            exiger((int)r.StatusCode == code, $"refus {cas} : HTTP {(int)r.StatusCode} attendu {code}");
+        }
+        async Task<int> Attentes()
+        {
+            await using var q = new SqlCommand("SELECT COUNT(*) FROM soc.ModificationDossier WHERE Accord IS NULL", cn);
+            return (int)(await q.ExecuteScalarAsync())!;
+        }
+        static string Champ(InformationsDossierDemande lu, string table, int ligne, string nom)
+            => lu.Informations!.Blocs.Single(b => b.Table == table).Lignes.Single(l => l.Id == ligne).Valeurs[nom];
+        static bool Intact(InformationsDossierDemande lu) => Champ(lu, "DIRIGEANT", 101, "DATE_ENTREE") == "21/12/2015"
+            && Champ(lu, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Non";
+        var sans = await Relire();
+        var changement = new CorrectionDossier("DIRIGEANT[101].DATE_ENTREE", "21/12/2015", "23/12/2015");
+        var proposition = new GesteDossier(1, sans.Circuit!.Version, [changement]);
+        exiger(sans.Circuit.Modifiables.Length == 0 && sans.Circuit.Message.Contains("Aucun autre responsable"), "aucun responsable : fiche protégée");
+        await Refus(agent, proposition, 422, "sans destinataire");
+        await Refus(tiers, null, 403, "lecture sans droit");
+        await Refus(tiers, proposition, 403, "envoi sans droit");
+        using (var absent = await Appel(tiers, RoutesInformationsDossier.Pour(Greffe, "2026B09999")))
+            exiger(absent.StatusCode == HttpStatusCode.Forbidden, "sans droit : même refus pour un numéro absent");
+        await Refus(tiers, proposition with { Dossier = 99999 }, 403, "identifiant absent sans droit");
+        await ExecuterAsync(cn, """
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
+            SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2=2;
+            INSERT INTO v2.DEMANDE (DMND_ID_DMND,DMND_ID_DSRCS,DMND_EN_COURS,DMND_ETAT_DEMANDE) VALUES (10,1,0,'W');
+            """);
+        await Refus(agent, proposition, 409, "verrou KBIS");
+        await ExecuterAsync(cn, "UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE='V' WHERE DMND_ID_DMND=10");
+        await Refus(agent, proposition with { Corrections = [] }, 422, "envoi vide");
+        await Refus(agent, proposition with { Corrections = [changement, changement] }, 422, "doublon");
+        await Refus(agent, proposition with { Corrections = [changement with { Cle = "DIRIGEANT[109].DATE_ENTREE" }] }, 422, "ligne d’un autre dossier");
+        await Refus(agent, proposition with { Corrections = [changement with { Cle = "DIRIGEANT[103].DATE_ENTREE" }] }, 422, "mandat terminé");
+        await Refus(agent, proposition with { Corrections = [changement with { Cle = "DOSSIER_RCS[1].NUM_GESTION" }] }, 422, "champ système");
+        await Refus(agent, proposition with { Corrections = [changement with { Avant = "01/01/2000" }] }, 409, "origine falsifiée");
+        await Refus(agent, proposition with { Corrections = [new("DOSSIER_RCS[1].DATE_IMMAT", "12/08/2014", "")] }, 422, "champ requis effacé");
+        await Refus(agent, proposition with { Corrections = [new("DOSSIER_RCS[1].PROVISOIREMENT_SANS", "Non", "1")] }, 422, "booléen invalide");
+        await Refus(agent, proposition with { Corrections = [new("INSCRIT_PM[11].DUREE", "99", "099")] }, 422, "valeur inchangée malgré un autre format");
+        await Refus(agent, proposition with { Version = "ancienne" }, 409, "version dépassée au dépôt");
+        exiger(await Attentes() == 0 && Intact(await Relire()), "les refus n’ont créé aucune demande ni écriture de la fiche");
+
+        var initial = await Relire();
+        var sansCircuit = FicheInformationsDossier.Ouvrir(Parametres(initial.Informations, numero));
+        foreach (var geste in new[] { "demanderModification", "envoyerDemande", "validerDemande", "refuserDemande" })
+        {
+            var bloque = false;
+            try { await FicheInformationsDossier.AgirAsync(sansCircuit, geste, Valeur(null)); }
+            catch (InvalidOperationException) { bloque = true; }
+            exiger(bloque && FicheInformationsDossier.Vue(sansCircuit) is { LectureSeule: true, Verrou.EnAttente: false }, $"sans circuit : {geste} refusé");
+        }
+        FicheInformationsDossier.Fermer(sansCircuit);
+        await LaFicheAsync(initial.Informations!, Parametres(initial.Informations, numero) with { Circuit = initial.Circuit, Transmettre = Envoyer });
+        var taches = RoutesEcransMain.Pour(RoutesTaches.Taches, Greffe);
+        async Task<bool> DansLaFile(string acteur) => (await LirePour<TachesLues>(acteur, taches)).Lignes.Any(t => t.Dossier == numero && t.Traitement == "XBCORRI");
+        exiger(await Attentes() == 1 && await DansLaFile(chef) && !await DansLaFile(agent) && Intact(await Relire()),
+            "réouverture : une seule tâche du responsable, KBIS inchangé");
+        var recu = await LirePour<InformationsDossierDemande>(chef, route);
+        var demande = recu.Circuit!.Attente!;
+        exiger(demande is { PeutDecider: true, Destinataire: chef, Corrections.Length: 2 } && demande.Auteur == agent
+            && demande.Corrections.Contains(changement) && Intact(recu), "le responsable retrouve auteur, dossier, modifications et ligne après fermeture");
+        var accord = new GesteDossier(1, recu.Circuit.Version, [], demande.Id, true);
+        await Refus(agent, accord, 403, "auto-validation");
+        await ExecuterAsync(cn, """
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
+            SELECT Id,'VDOSSIER','ancien' FROM soc.Compte WHERE IdV2=3
+            UNION ALL SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2=3;
+            """);
+        await Refus(tiers, accord, 403, "autre responsable non destinataire");
+        exiger(!await DansLaFile(tiers) && (await LirePour<InformationsDossierDemande>(tiers, route)).Circuit!.Attente is null,
+            "les autres responsables ne reçoivent ni la tâche ni le détail de la demande");
+        await ExecuterAsync(cn, "DELETE FROM soc.CompteFonction WHERE IdCompte=(SELECT Id FROM soc.Compte WHERE IdV2=3)");
+        await Refus(agent, proposition, 409, "deuxième dépôt concurrent");
+        await Refus(chef, accord with { Corrections = [changement] }, 422, "substitution des valeurs à la décision");
+        await ExecuterAsync(cn, "UPDATE v2.DEMANDE SET DMND_EN_COURS=1 WHERE DMND_ID_DMND=10");
+        await Refus(chef, accord, 409, "verrou KBIS apparu après dépôt");
+        await ExecuterAsync(cn, "UPDATE v2.DEMANDE SET DMND_EN_COURS=0 WHERE DMND_ID_DMND=10");
+        await ExecuterAsync(cn, "UPDATE soc.CompteFonction SET Fonction='XACORRI' WHERE Fonction='XBCORRI'");
+        await Refus(chef, accord, 403, "habilitation retirée pour ce type de dossier");
+        exiger(!await DansLaFile(chef) && Intact(await Relire()), "droit retiré : tâche masquée et dossier intact");
+        await ExecuterAsync(cn, "UPDATE soc.CompteFonction SET Fonction='XBCORRI' WHERE Fonction='XACORRI'");
+        await ExecuterAsync(cn, "UPDATE soc.Compte SET Desactive=1 WHERE IdV2=2");
+        await Refus(chef, accord, 403, "responsable désactivé");
+        await ExecuterAsync(cn, "UPDATE soc.Compte SET Desactive=0 WHERE IdV2=2");
+        var session = FicheInformationsDossier.Ouvrir(Parametres(recu.Informations, numero) with {
+            Circuit = recu.Circuit, Transmettre = g => LirePour<InformationsDossierDemande>(chef, route, g) });
+        var decision = await FicheInformationsDossier.AgirAsync(session, "validerDemande", Valeur(null));
+        FicheInformationsDossier.Fermer(session);
+        var apres = await Relire();
+        exiger(decision.Verrou is { EnAttente: false } && !await DansLaFile(chef) && await Attentes() == 0 && apres.Circuit!.Message.Contains("validée")
+            && Champ(apres, "DIRIGEANT", 101, "DATE_ENTREE") == "23/12/2015" && Champ(apres, "DIRIGEANT", 100, "DATE_ENTREE") == "21/12/2015"
+            && Champ(apres, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Oui", "validation : deux valeurs relues en V3, autre mandat intact, tâche retirée");
+        await Refus(chef, accord, 409, "rejeu de décision");
+
+        var retour = proposition with { Version = apres.Circuit!.Version,
+            Corrections = [changement with { Avant = "23/12/2015", Apres = "24/12/2015" }] };
+        var attente = (await Envoyer(retour)).Circuit!.Attente!;
+        var decider = accord with { Demande = attente.Id, Version = retour.Version };
+        await ExecuterAsync(cn, "UPDATE v2.DIRIGEANT SET DRGNT_DATE_ENTREE='20151225' WHERE DRGNT_ID_DRGNT=101");
+        await Refus(chef, decider, 409, "modification concurrente après dépôt");
+        exiger(await Attentes() == 1 && Champ(await Relire(), "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015", "conflit : valeur concurrente préservée, demande encore en attente");
+        await LirePour<InformationsDossierDemande>(chef, route, decider with { Accord = false });
+        var refuse = await Relire();
+        exiger(await Attentes() == 0 && refuse.Circuit!.Message.Contains("refusée") && Champ(refuse, "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015",
+            "refus du responsable relu sans appliquer la proposition");
+
+        // Une écriture acceptée par SQL ne prouve pas que le dossier a retenu la décision.
+        // La base de ce seul essai rétablit la date après l'UPDATE, sans renvoyer d'erreur.
+        var ultime = await Envoyer(new(1, refuse.Circuit!.Version, [
+            new("DOSSIER_RCS[1].PROVISOIREMENT_SANS", "Oui", "Non"),
+            changement with { Avant = "25/12/2015", Apres = "26/12/2015" }]));
+        var dernier = accord with { Demande = ultime.Circuit!.Attente!.Id, Version = ultime.Circuit.Version };
+        await ExecuterAsync(cn, """
+            CREATE TRIGGER v2.RetablirDate ON v2.DIRIGEANT AFTER UPDATE AS
+            BEGIN
+                SET NOCOUNT ON;
+                UPDATE d SET DRGNT_DATE_ENTREE = a.DRGNT_DATE_ENTREE
+                FROM v2.DIRIGEANT d JOIN deleted a ON a.DRGNT_ID_DRGNT = d.DRGNT_ID_DRGNT;
+            END
+            """);
+        await Refus(chef, dernier, 409, "relecture différente de la décision");
+        var intact = await Relire();
+        exiger(await Attentes() == 1 && await DansLaFile(chef) && Champ(intact, "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015"
+            && Champ(intact, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Oui",
+            "relecture non conforme : décision et toutes les écritures annulées, tâche conservée");
+    }
+
     /// <summary>La fiche de ces informations, geste par geste, comme la page la pilote (Pont/FicheInformationsDossier.cs).</summary>
-    private void LaFiche(InformationsDossierLues lues)
+    private async Task LaFicheAsync(InformationsDossierLues lues, ParametresFiche parametres)
     {
         var sections = InformationsDossier.Sections;
-        var session = FicheInformationsDossier.Ouvrir(Parametres(lues, lues.Numero));
+        var session = FicheInformationsDossier.Ouvrir(parametres);
         VueFiche Agir(string geste, object? valeur = null) => FicheInformationsDossier.Agir(session, geste, Valeur(valeur));
         static SectionFicheVue Section(VueFiche v, string table) => v.Sections.Single(s => s.Table == table);
 
@@ -211,14 +374,20 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         object Entree(string valeur) => new { s = rang, l = 101, c = Array.FindIndex(sections[rang].Champs, x => x.Colonne == "DATE_ENTREE"), valeur };
         static string DateEntree(VueFiche v, int ligne) => Section(v, "DIRIGEANT").Lignes.Single(l => l.L == ligne).Champs.Single(c => c.Cle.EndsWith(".DATE_ENTREE", StringComparison.Ordinal)).Valeur;
         exiger(DateEntree(Agir("saisir", Entree("01/01/2000")), 101) == "21/12/2015" && Agir("guide") is { Guide: null, Remplissage.Guide: false }, "lecture seule : une saisie est sans effet, la saisie guidée ne s'ouvre pas");
-        // Ni demande ni envoi : RIG V3 ne modifie pas un dossier du greffe, et personne ne recevrait la demande (juge du plan, 18/12/2026).
-        exiger(Agir("filtre", "") is { LectureSeule: true, Verrou: { DuGreffe: true, EnEdition: false, EnAttente: false } }, "un dossier du greffe ne propose pas « Demander une modification »");
-        foreach (var geste in new[] { "demanderModification", "envoyerDemande" })
-        {
-            var refuse = false;
-            try { Agir(geste); } catch (InvalidOperationException) { refuse = true; }
-            exiger(refuse && DateEntree(Agir("filtre", ""), 101) == "21/12/2015", $"« {geste} » est refusé sur un dossier du greffe, la fiche garde ce que la base a");
-        }
+        exiger(Agir("demanderModification") is { LectureSeule: false, Verrou: { DuGreffe: true, EnEdition: true, EnAttente: false } },
+            "le geste ouvre un brouillon sur la fiche du greffe");
+        exiger(DateEntree(Agir("saisir", Entree("01/01/2000")), 101) == "01/01/2000"
+               && DateEntree(Agir("annulerEdition"), 101) == "21/12/2015", "annuler retrouve la valeur en vigueur de la bonne ligne");
+        Agir("demanderModification");
+        Agir("saisir", Entree("31/02/2025"));
+        Task<VueFiche> Envoyer() => FicheInformationsDossier.AgirAsync(session, "envoyerDemande", Valeur(null));
+        exiger(await Envoyer() is { Verrou: { EnEdition: true, Brouillon: 1, Erreur.Length: > 0, EnAttente: false } },
+            "date invalide : pas de faux succès et le brouillon reste corrigeable");
+        Agir("saisir", Entree("23/12/2015"));
+        Agir("saisir", new { s = 0, c = Array.FindIndex(sections[0].Champs, x => x.Colonne == "PROVISOIREMENT_SANS"), valeur = "Oui" });
+        var depose = await Envoyer();
+        exiger(depose is { LectureSeule: true, Verrou: { EnAttente: true, Attente: 2, EnEdition: false, Demande: { Destinataire: "banc.chef", PeutDecider: false } } }
+            && DateEntree(depose, 101) == "21/12/2015", "envoi au responsable : deux champs en attente, la fiche garde la valeur en vigueur");
         // Une affaire de démonstration au même numéro n'attend rien, et n'a aucune de ces valeurs.
         var exemple = FicheInformationsDossier.Ouvrir(Parametres(null, lues.Numero));
         exiger(FicheInformationsDossier.Vue(exemple) is { DuGreffe: false, Lignes: 0, Verrou.EnAttente: false, Remplissage: { Remplis: 0, Total: 523, GuidePossible: true } }, "la démonstration au même numéro : 523 champs vides, aucune demande en attente, comme avant");

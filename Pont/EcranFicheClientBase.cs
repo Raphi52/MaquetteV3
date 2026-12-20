@@ -5,7 +5,7 @@ using RigV3.Contrats.EcransMain;
 namespace RigV3Desktop.Pont;
 
 /// <summary>La fiche d'un client, aux champs de l'ecran (web/src/ecrans/EcranFicheClient.tsx, FicheCli) ; provision en centimes.</summary>
-public sealed record FicheClientVue(string Abrege, string Nom, string Compte, string Siren, string Adresse, string Type, string EtatCompte, string Groupe,
+public sealed record FicheClientVue(string Abrege, string Nom, string NomBrut, string Prenom, string Compte, string Siren, string Adresse, string Type, string EtatCompte, string Groupe,
                                     string Naissance, string NumPc, string Mail, string TelPrincipal, string TelPortable, string ModePaiement,
                                     long Provision, bool ReleveFacture, string FactuPremiere, string FactuDerniere, string EncaissPremier,
                                     string EncaissDernier, int NbFactures, int NbEncaissements, string DerniereModif, string SynchroInfogreffe,
@@ -89,7 +89,7 @@ public static class EcranFicheClient
             s.LireAsync<FicheClientLue>(RoutesEcransMain.Pour(RoutesClients.Fiche, g).Replace("{id}", id.ToString(CultureInfo.InvariantCulture),
                 StringComparison.Ordinal)));
         if (lu.Valeur is not { } f) return new VueFicheClient(lu.Mode, lu.Message, null, [], []);
-        var fiche = new FicheClientVue(f.Abrege, f.Nom, f.Compte, f.Siren, f.Adresse, EcranClients.Type(f.Type), EcranClients.Statut(f.EtatCompte), f.Groupe,
+        var fiche = new FicheClientVue(f.Abrege, f.Nom, f.NomBrut, f.Prenom, f.Compte, f.Siren, f.Adresse, EcranClients.Type(f.Type), EcranClients.Statut(f.EtatCompte), f.Groupe,
             f.Naissance, NumPc: "", f.Mail, f.TelPrincipal, f.TelPortable, f.ModePaiement, f.Provision, f.ReleveFacture, f.FactuPremiere,
             f.FactuDerniere, f.EncaissPremier, f.EncaissDernier, f.NbFactures, f.NbEncaissements, f.DerniereModif, f.SynchroInfogreffe, f.Notes);
         // Les soldes du plus ancien au plus recent : l'ecran prend le dernier comme solde actuel.

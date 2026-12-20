@@ -10,6 +10,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>RigV3.Serveur</RootNamespace>
+    <DefineConstants>$(DefineConstants);RIG_SERVEUR</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -78,6 +79,9 @@
     <!-- La regle qui ferme « Valider » d'une commande web, UNE seule source pour l'ecran (Pont/EcranCommandesWeb.cs) et l'automate
          du serveur (Socle/EcransMain/AutomateCommandesWeb.cs) : le serveur ne reference pas l'application, le fichier lui est lie. -->
     <Compile Include="../Metier/EscalierCommande.cs" Link="Socle/EcransMain/EscalierCommande.cs" />
+    <!-- Mêmes champs de correction et mêmes obligations que la fiche, sans dépendance à WPF. -->
+    <Compile Include="../Metier/InformationsDossier.cs" Link="Socle/EcransMain/InformationsDossier.cs" />
+    <Compile Include="../Metier/ChampsRequisDossier.cs" Link="Socle/EcransMain/ChampsRequisDossier.cs" />
     <!-- Ce qui classe les dossiers proposes pour une commande web : UNE seule regle pour l'ecran et la recherche du serveur
          (Socle/EcransMain/PropositionsCommandesWeb.cs). -->
     <Compile Include="../Metier/VraisemblanceDossier.cs" Link="Socle/EcransMain/VraisemblanceDossier.cs" />

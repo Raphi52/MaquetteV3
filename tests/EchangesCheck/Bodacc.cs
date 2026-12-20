@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -30,7 +31,8 @@ using RigV3.Serveur.Socle.Supervision;
 //      multi-greffe). La copie n'a AUCUN bordereau de procedure collective : un bordereau A_PCL est fabrique au format de PROC_ENV_BOD ;
 //   3. le temoin V2 extrait et construit ; la V3 fait de meme PAR SA PLANIFICATION (charges « extraire » puis « construire ») ;
 //   4. comparaison, 0 ecart attendu : chaque fichier (nom, etat, type, CONTENU du zip : nom et octets du XML), chaque flux (etat,
-//      greffe, ligne, reference, octets, fichier, erreur), chaque annonce et chaque bordereau (etats, date et flux de transmission) ;
+//      greffe, ligne, reference, octets, fichier, erreur). Etats de depot et transmission controles separement :
+//      la V2 clot les annonces et les bordereaux des l'extraction, la V3 attend la confirmation du transport ;
 //      la date d'emission (a la seconde), l'heure de transmission et les dates de la soiree s'ecrivent « {emission} », « {transmission} »,
 //      « {du soir} » (la V2 tourne a l'heure reelle, la V3 a l'heure de la soiree jouee, 21:01 puis 21:06) ; le texte d'une erreur
 //      de validation, celui du runtime (.NET Framework en francais, .NET 10 en anglais), s'ecrit « {erreur de schema ligne n} » ;
@@ -150,16 +152,41 @@ internal static class BancBodacc
             await CopierLignes(copieV3, "rec.ActionRegistre", v3.Connexion, "rec.ActionRegistre", $"IdAnnonceBodacc IN ({liste})");
             await CopierLignes(copieV3, "rec.DossierRcs", v3.Connexion, "rec.DossierRcs", $"Id IN (SELECT IdDossier FROM rec.ActionRegistre WHERE IdAnnonceBodacc IN ({liste}))");
         }
+        // Les bordereaux B du second greffe sont historiques dans la copie. Rattacher un avis a
+        // un bordereau neuf dans les deux mondes pour exercer sa vraie cloture apres confirmation.
+        foreach (var (b, schema) in new[] { (v2G2, "dbo"), (v3G2, "v2") })
+            await Sql(b.Connexion, $"""
+                SET IDENTITY_INSERT {schema}.BORDEREAU ON;
+                INSERT INTO {schema}.BORDEREAU (BRDRC_ID_BRDRC, BRDRC_ID_DMND, BRDRC_NUMERO_BORDEREAU, BRDRC_TYPE_BODACC, BRDRC_NOMBRE, BRDRC_ETAT_XML)
+                VALUES (990004, 0, 'BBANC004', 'B', 1, '2');
+                SET IDENTITY_INSERT {schema}.BORDEREAU OFF;
+                UPDATE {schema}.BODACC SET BDCCR_ID_BRDRC = 990004
+                WHERE BDCCR_ID_BDCRC = (SELECT MIN(BDCCR_ID_BDCRC) FROM {schema}.BODACC
+                                        WHERE BDCCR_ETAT_XML = '1' AND BDCCR_TYPE_ANNONCE = 'C');
+                IF @@ROWCOUNT <> 1 THROW 51000, 'Avis B absent du second greffe', 1;
+                """);
+
         // Le bordereau de procedures collectives, au format de PROC_ENV_BOD (OPE_A_ENVOYER.cs:135, :381-420 : BRDRC_DONNEES_XML = le
         // document « <listeAvis> ... </listeAvis> » entier) : valide (« 2 »), pas encore transmis. Et un bordereau A_PCL deja transmis.
         const string DonneesPcl = "<listeAvis>\r\n  <annonce>\r\n    <identifiantClient>3801PCL0001</identifiantClient>\r\n  </annonce>\r\n</listeAvis>";
+        // Cas positif synthetique suivant Bodacc_PCL_ent_v230.xsd (annulation, DossierAnnulation_Type,
+        // Facturation_Type, JugementAnnulation_Type, ReferenceParution_Type). Cas enveloppe teste en fin de banc.
+        const string Annulation = """
+            <annulation><identifiantClient>3801PCL0001</identifiantClient>
+            <dossier><numeroGreffe>3801</numeroGreffe><numeroDepartement>38</numeroDepartement>
+            <tribunal><typeTribunal>Greffe du Tribunal de Commerce</typeTribunal><nomTribunal>de TEST</nomTribunal></tribunal>
+            <personneMorale><denomination>BANC</denomination><inscriptionRCS><nonInscrit>N</nonInscrit></inscriptionRCS></personneMorale></dossier>
+            <facturation><dateDepotAvis>2026-01-02</dateDepotAvis><montantTarif>0.00</montantTarif><devise>EUR</devise></facturation>
+            <jugementAnnule><famille>Jugement de clôture</famille><nature>Jugement de clôture pour extinction du passif</nature></jugementAnnule>
+            <parutionAvisPrecedent><nomPublication>BODACC A</nomPublication><numeroParution>20260001</numeroParution><dateParution>2026-01-01</dateParution><numeroAnnonce>1</numeroAnnonce></parutionAvisPrecedent></annulation>
+            """;
         foreach (var (b, schema) in new[] { (v2G1, "dbo"), (v3G1, "v2") })
             await Sql(b.Connexion, $"""
                 SET IDENTITY_INSERT {schema}.BORDEREAU ON;
                 INSERT INTO {schema}.BORDEREAU (BRDRC_ID_BRDRC, BRDRC_ID_DMND, BRDRC_NUMERO_BORDEREAU, BRDRC_TYPE_BODACC, BRDRC_NOMBRE, BRDRC_DONNEES_XML, BRDRC_ETAT_XML, BRDRC_ID_TRANSMISSION_XML)
                 VALUES (990001, 0, 'PCLBANC1', 'A_PCL', 1, @x, '2', NULL), (990002, 0, 'PCLBANC2', 'A_PCL', 1, @x, '2', 4242);
                 SET IDENTITY_INSERT {schema}.BORDEREAU OFF;
-                """, ("@x", DonneesPcl));
+                """, ("@x", Annulation));
 
         // Le jour du passage, lu UNE seule fois, juste avant la premiere date posee : la veille ci-dessous, la soiree de la V3 (21:00 heure du
         // greffe), le nom attendu des fichiers et la comparaison des dates en partent (le temoin V2 joue la sienne dans les secondes qui suivent,
@@ -237,21 +264,88 @@ internal static class BancBodacc
             "planification : rien a 20:59 heure du greffe ; a 21:00, « extraire » est du pour un greffe actif qui a des annonces ; jumeau : rien pour un greffe inactif");
         var element = 0L;
         async Task Traiter(string greffe, string charge)
-            => await envoi.TraiterAsync(new ElementFile(++element, EnvoiAnnoncesBodacc.NomTraitement, greffe, charge, 0), CancellationToken.None);
+            => await envoi.TraiterAsync(new ElementFile(Interlocked.Increment(ref element), EnvoiAnnoncesBodacc.NomTraitement, greffe, charge, 0), CancellationToken.None);
+        async Task<string> EtatsGreffes()
+        {
+            var etats = new List<string>();
+            foreach (var b in new[] { v3G1, v3G2 })
+                foreach (var ligne in await Lignes(b.Connexion, """
+                    SELECT 'A', BDCCR_ID_BDCRC, BDCCR_ETAT_XML, NULL, NULL FROM v2.BODACC
+                    UNION ALL
+                    SELECT 'B', BRDRC_ID_BRDRC, BRDRC_ETAT_XML, BRDRC_DATE_TRANSMISSION, BRDRC_ID_TRANSMISSION_XML FROM v2.BORDEREAU
+                    ORDER BY 1, 2;
+                    """))
+                    etats.Add(string.Join("|", ligne.Select(v => v ?? "<null>")));
+            return string.Join("\n", etats);
+        }
+        var initial = await EtatsGreffes();
+        foreach (var b in new[] { v3G1, v3G2 })
+            await Sql(b.Connexion, """
+                SELECT BRDRC_ID_BRDRC AS Id, BRDRC_ETAT_XML AS Etat, BRDRC_DATE_TRANSMISSION AS TransmisLe,
+                       BRDRC_ID_TRANSMISSION_XML AS IdFlux INTO dbo.AvantBanc FROM v2.BORDEREAU;
+                """);
         horloge.Utc = Utc(21, 1);
         await Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire);
         await Traiter(G2, EnvoiAnnoncesBodacc.ChargeExtraire);
+        Exiger(await EtatsGreffes() == initial, "surete : extraction seule, aucun changement des annonces, bordereaux, dates ni transmissions");
         var demain = (aujourdhui.AddDays(1) - aujourdhui).Days;
         Exiger(await Dues(G1, 21, 4) == "" && await Dues(G1, 21, 5) == EnvoiAnnoncesBodacc.ChargeConstruire && await Dues(G1, 6, 0) == ""
                && string.Join(",", await envoi.ChargesDuesAsync(fiches[G1], Utc(21, 0).AddDays(demain), CancellationToken.None)).StartsWith(EnvoiAnnoncesBodacc.ChargeExtraire, StringComparison.Ordinal),
             "planification : apres l'extraction, « construire » est du a 21:05, pas a 21:04 ni a 06:00 ; plus d'« extraire » ce soir (les annonces en erreur restent « a envoyer ») ; jumeau : le lendemain a 21:00, elles sont reprises, comme la V2");
         horloge.Utc = Utc(21, 6);
+        // Deux repertoires homonymes bloquent les vrais File.Move, apres validation SQL.
+        // Une panne de la premiere famille ne doit pas priver les suivantes de leur fichier.
+        var premier = Path.Combine(dossierSortie, $"ITRCI{aujourdhui:yyyyMMdd}{(DernierFichierV2 + 1) % 10000:D4}.XML.zip");
+        var cible = Path.Combine(dossierSortie, $"ITDPC{aujourdhui:yyyyMMdd}{(DernierFichierV2 + 4) % 10000:D4}.XML.zip");
+        Directory.CreateDirectory(premier);
+        Directory.CreateDirectory(cible);
         await Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire);
-        await Traiter(G2, EnvoiAnnoncesBodacc.ChargeConstruire);
+        Exiger((int)(await Scalaire(commune.Connexion, """
+            SELECT COUNT(*) FROM edi.FichierSortant WHERE
+                (CodeEdi IN ('BODACC_A','BODACC_C') AND Chemin IS NULL AND Etat = 1)
+                OR (CodeEdi IN ('BODACC_B','BODACC_PCL') AND Chemin IS NOT NULL AND Etat = 2);
+            """))! == 4 && Directory.GetFiles(dossierSortie).Length == 2 && await EtatsGreffes() == initial,
+            "surete : panne de depot A et C isolee, B et PCL disponibles, aucune cloture");
+        Directory.Delete(premier);
+        var archives = await Lignes(commune.Connexion, "SELECT Id, Nom, Contenu, Chemin FROM edi.FichierSortant WHERE CodeEdi = 'BODACC_C';");
+        Exiger(archives.Count == 1 && (string?)archives[0][1] == Path.GetFileName(cible) && archives[0][2] is byte[] && archives[0][3] is null
+               && !File.Exists(cible) && await Dues(G1, 21, 6) == EnvoiAnnoncesBodacc.ChargeConstruire && await EtatsGreffes() == initial,
+            "surete : renommage impossible apres validation SQL, archive durable sans chemin disponible, reprise planifiee, rien marque envoye");
+        Directory.Delete(cible);
+        await File.WriteAllTextAsync(cible, "autre fichier");
+        await Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire);
+        Exiger(await File.ReadAllTextAsync(cible) == "autre fichier" && await EtatsGreffes() == initial,
+            "surete : collision, le fichier different reste intact et aucun envoi");
+        File.Delete(cible);
+        // Panne symetrique : le renommage a reussi, la transaction qui constate le depot echoue.
+        await Sql(commune.Connexion, """
+            CREATE TRIGGER edi.PanneApresRenommage ON edi.FichierSortant AFTER UPDATE AS
+            BEGIN IF UPDATE(Chemin) THROW 51000, 'Panne apres renommage', 1; END
+            """);
+        await Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire);
+        await Sql(commune.Connexion, "DROP TRIGGER edi.PanneApresRenommage;");
+        Exiger(File.Exists(cible) && (int)(await Scalaire(commune.Connexion,
+            "SELECT COUNT(*) FROM edi.FichierSortant WHERE CodeEdi = 'BODACC_C' AND Chemin IS NULL AND Etat = 1;"))! == 1
+            && await EtatsGreffes() == initial, "surete : interruption apres renommage, aucun envoi ni faux depot en base");
+        File.SetLastWriteTimeUtc(cible, DateTime.UnixEpoch);
+        envoi = new EnvoiAnnoncesBodacc(catalogue, baseCommune, journal, new ReglagesSupervision(), configuration, NullLogger<EnvoiAnnoncesBodacc>.Instance, horloge);
+        await Task.WhenAll(Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire), Traiter(G2, EnvoiAnnoncesBodacc.ChargeConstruire));
+        Exiger(archives.Count == 1 && File.Exists(premier) && File.Exists(cible) && (await File.ReadAllBytesAsync(cible)).SequenceEqual((byte[])archives[0][2]!)
+               && File.GetLastWriteTimeUtc(cible) == DateTime.UnixEpoch
+               && Directory.GetFiles(dossierSortie).Length == 4 && await Dues(G1, 21, 6) == "",
+            "surete : reprise concurrente apres redemarrage, un seul fichier C identique aux octets valides, aucune nouvelle extraction");
+        Exiger(await EtatsGreffes() == initial, "surete : depot local seul, aucune annonce ni bordereau marque envoye");
+        await using (var cn = await baseCommune.OuvrirAsync())
+        await using (var g = await catalogue.OuvrirBaseV3Async(G1, CancellationToken.None))
+        {
+            var reprisePcl = await AnnoncesBodacc.ExtraireAsync(g, cn, G1, AnnoncesBodacc.Pcl,
+                envoi.Schema(AnnoncesBodacc.Pcl), () => aujourdhui.AddDays(1), CancellationToken.None);
+            Exiger(reprisePcl.AExtraire == 0 && reprisePcl.Extraits == 0 && reprisePcl.Erreurs.Count == 0,
+                "surete : aucun retraitement du bordereau PCL en attente le lendemain");
+        }
         var fin = DateTime.Now.AddSeconds(1);
-        var journalV3 = await Lignes(commune.Connexion, $"SELECT Message FROM soc.ErreurTechnique WHERE Programme = 'traitement {EnvoiAnnoncesBodacc.NomTraitement}' ORDER BY 1;");
-        foreach (var l in journalV3) Console.WriteLine("    journal V3 : " + ((string?)l[0] ?? "").Replace("\r\n", " / ")[..Math.Min(((string?)l[0] ?? "").Length, 400)]);
-        foreach (var l in sortieV2.Split('\n').Where(l => l.StartsWith("LOG", StringComparison.Ordinal))) Console.WriteLine("    journal V2 : " + l.Trim()[..Math.Min(l.Trim().Length, 400)]);
+        Exiger((int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%ITDPC%';"))! >= 2,
+            "surete : les deux pannes de depot sont visibles au journal");
 
         // --- 4. Comparaison des deux mondes.
         string Normaliser(string texte) => Regex.Replace(Regex.Replace(Regex.Replace(texte,
@@ -275,7 +369,10 @@ internal static class BancBodacc
             foreach (var l in await Lignes(edi, v2
                 ? "SELECT 'fichier', FICSOR_ID_FICSOR, FICSOR_CODE_EDI, FICSOR_ETAT, FICSOR_NOM_FICHIER, FICSOR_FICHIER_TYPE, FICSOR_IDF_CFT, FICSOR_ERREUR, FICSOR_FICHIER FROM dbo.FICHIER_SORTANT ORDER BY 2;"
                 : "SELECT 'fichier', Id, CodeEdi, Etat, Nom, Type, IdfCft, Erreur, Contenu FROM edi.FichierSortant ORDER BY 2;"))
-                lignes.Add(string.Join(" | ", l.Select(Cellule)));
+            {
+                Exiger((int)l[3]! == (v2 ? 1 : 2), v2 ? "temoin V2 : construction seule" : "surete V3 : depot local, sans retour CFT");
+                lignes.Add(string.Join(" | ", l.Where((_, i) => i != 3).Select(Cellule)));
+            }
             foreach (var l in await Lignes(edi, v2
                 ? "SELECT 'flux', FLUSOR_ID_FLUSOR, FLUSOR_CODE_EDI, RTRIM(FLUSOR_CODE_GREFFE), FLUSOR_ETAT, FLUSOR_RIG_ID, FLUSOR_REFERENCE, FLUSOR_FLUX_TYPE, FLUSOR_ID_FICSOR, FLUSOR_DATE_FICHIER, FLUSOR_DATE_CREATION, FLUSOR_ERREUR, FLUSOR_FLUX FROM dbo.FLUX_SORTANT ORDER BY 2;"
                 : "SELECT 'flux', Id, CodeEdi, CodeGreffe, Etat, RigId, Reference, Type, IdFichier, FichierLe, CreeLe, Erreur, Flux FROM edi.FluxSortant ORDER BY 2;"))
@@ -292,13 +389,14 @@ internal static class BancBodacc
         }
         var mondeV2 = await Monde(v2Edi.Connexion, v2G1.Connexion, v2G2.Connexion, true);
         var mondeV3 = await Monde(commune.Connexion, v3G1.Connexion, v3G2.Connexion, false);
-        var ecarts = Ecarts(mondeV2, mondeV3);
+        static List<string> Edi(List<string> lignes) => lignes.Where(l => l.StartsWith("fichier |", StringComparison.Ordinal)
+            || l.StartsWith("flux |", StringComparison.Ordinal)).ToList();
+        var ecarts = Ecarts(Edi(mondeV2), Edi(mondeV3));
         var nFichiers = mondeV2.Count(l => l.StartsWith("fichier", StringComparison.Ordinal));
         var nFlux = mondeV2.Count(l => l.StartsWith("flux", StringComparison.Ordinal));
         Exiger(ecarts.Count == 0 && nFichiers > 0,
-            $"V3 = V2 sur les memes annonces, 0 ecart : {nFichiers} fichiers (contenu du zip compris), {nFlux} flux, {choisies.Count + choisiesG2.Count} annonces et leurs bordereaux, colonne a colonne ({mondeV2.Count} lignes ; " +
+            $"V3 = V2 sur les memes annonces, 0 ecart : {nFichiers} fichiers (contenu du zip compris), {nFlux} flux, etats des greffes et depot controles separement (" +
             $"{(ecarts.Count == 0 ? "aucun ecart" : string.Join(" || ", ecarts.Take(3)))})");
-        foreach (var ligne in mondeV3) Console.WriteLine("      " + (ligne.Length > 260 ? ligne[..260] + "…" : ligne));
 
         // Ce que chaque fichier doit etre, sans la V2 : nom, une entree XML valide par le schema, numero de transmission = numero du
         // fichier, l'emplacement du schema, un avis par flux integre ; depose tel quel ; les familles attendues ont leur fichier.
@@ -320,7 +418,7 @@ internal static class BancBodacc
             var attendu = f.PrefixeFichier + aujourdhui.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + id.ToString(CultureInfo.InvariantCulture)[^4..];
             var ok = nom == attendu + ".XML.zip" && entree.Nom == attendu + ".xml" && invalide == "" && xml.DocumentElement["numeroTransmission"]!.InnerText == id.ToString(CultureInfo.InvariantCulture)
                      && xml.DocumentElement.GetAttribute("noNamespaceSchemaLocation", "http://www.w3.org/2001/XMLSchema-instance") == f.Schema
-                     && (f.ParBordereau || avis == flux) && chemin is not null && File.ReadAllBytes(chemin).SequenceEqual(contenu);
+                     && avis == flux && avis > 0 && chemin is not null && File.Exists(chemin) && File.ReadAllBytes(chemin).SequenceEqual(contenu);
             controles.Add($"{nom} : {avis} avis, {flux} flux{(ok ? "" : " (ECHEC" + (invalide == "" ? "" : " : " + invalide) + ")")}");
             if (!ok) controles.Add("ECHEC");
         }
@@ -331,21 +429,227 @@ internal static class BancBodacc
             $"un fichier par famille : immatriculations, modifications et radiations, procedures collectives, depots des comptes ({string.Join(", ", familleFichiers)})");
         var pcl = mondeV3.FirstOrDefault(l => l.StartsWith("fichier", StringComparison.Ordinal) && l.Contains(AnnoncesBodacc.Pcl.CodeEdi, StringComparison.Ordinal)) ?? "";
         var bordereauxPcl = mondeV3.Where(l => l.StartsWith($"bordereau {G1} | 99000", StringComparison.Ordinal)).ToList();
-        Exiger(pcl.Contains("<listeAvis />", StringComparison.Ordinal) && bordereauxPcl.Count == 2 && bordereauxPcl[0].Contains("| 3 |", StringComparison.Ordinal)
+        Exiger(pcl.Contains("<annulation>", StringComparison.Ordinal) && bordereauxPcl.Count == 2 && bordereauxPcl[0].Contains("| 2 |", StringComparison.Ordinal)
                && bordereauxPcl[1].Contains("| 2 |", StringComparison.Ordinal),
-            "CONSTAT (defaut de la V2, reproduit) : un bordereau A_PCL au format de PROC_ENV_BOD (« <listeAvis> » deja la) est enveloppe une 2e fois par BodaccPcl.AddAnnonce : 0 avis dans le fichier, bordereau marque « 3 » transmis ; jumeau : un A_PCL deja transmis n'est pas repris");
+            "surete : PCL avec avis valide depose sans cloture, le bordereau deja transmis reste exclu");
 
         // --- 5. Un second soir sans annonce nouvelle : les deux mondes ne refont que les annonces en erreur, et restent egaux.
         var (codeBis, sortieBis) = await Lancer(exeTemoin, ArgumentsTemoin());
         horloge.Utc = Utc(21, 1).AddDays(demain);
-        await Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire);
+        await Task.WhenAll(Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire), Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire));
         await Traiter(G2, EnvoiAnnoncesBodacc.ChargeExtraire);
         await Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire);
         fin = DateTime.Now.AddSeconds(1);
-        var ecartsBis = Ecarts(await Monde(v2Edi.Connexion, v2G1.Connexion, v2G2.Connexion, true), await Monde(commune.Connexion, v3G1.Connexion, v3G2.Connexion, false));
+        var ecartsBis = Ecarts(Edi(await Monde(v2Edi.Connexion, v2G1.Connexion, v2G2.Connexion, true)), Edi(await Monde(commune.Connexion, v3G1.Connexion, v3G2.Connexion, false)));
         Exiger(codeBis == 0 && sortieBis.Contains("fichiers=0", StringComparison.Ordinal) && ecartsBis.Count == 0
+               && await EtatsGreffes() == initial
                && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FichierSortant;"))! == fichiersV3.Count,
             $"second passage : aucun fichier de plus des deux cotes ({Resume(sortieBis)}), les annonces en erreur sont reprises sur leur flux, les deux mondes restent egaux ({ecartsBis.Count} ecart(s){(ecartsBis.Count == 0 ? "" : " : " + ecartsBis[0])})");
+
+        // --- 6. Le transport du banc fournit un retour deja observe. Aucune emission, aucun ecran
+        // ne peut confirmer un simple numero de fichier. Repartir des ZIP relus dans la commune.
+        var lecteur = new TransportBanc();
+        var sansTransport = envoi;
+        envoi = new EnvoiAnnoncesBodacc(catalogue, baseCommune, journal, new ReglagesSupervision(), configuration,
+            NullLogger<EnvoiAnnoncesBodacc>.Instance, horloge, lecteur);
+        var retours = fichiersV3.ToDictionary(l => (string)l[1]!, l => new ResultatEnvoiCft(
+            (int)l[0]!, (string)l[1]!, (string)l[2]!, Convert.ToHexString(SHA256.HashData((byte[])l[3]!)),
+            "CFT-BANC", "BANC-" + l[0], true, horloge.GetLocalNow().DateTime));
+        const string confirmer = EnvoiAnnoncesBodacc.ChargeConfirmer;
+        var retourB = retours[AnnoncesBodacc.B.CodeEdi];
+        var retourPcl = retours[AnnoncesBodacc.Pcl.CodeEdi];
+        async Task<int> Etat(int id) => (int)(await Scalaire(commune.Connexion, $"SELECT Etat FROM edi.FichierSortant WHERE Id = {id};"))!;
+        async Task<int> Recus(BaseJetable b) => (int)(await Scalaire(b.Connexion, "SELECT COUNT(*) FROM edi.BodaccApplication;"))!;
+        Exiger((await Dues(G1, 21, 6)).Contains(confirmer, StringComparison.Ordinal), "surete : lecture du retour planifiee avec transport");
+        await Traiter(G1, confirmer);
+        Exiger(lecteur.Lectures == 4 && await EtatsGreffes() == initial, "surete : sans retour, les quatre fichiers attendent");
+        lecteur.Retours[retourB.IdFichier] = retourB;
+        await Traiter(Inactif, confirmer);
+        Exiger(lecteur.Lectures == 4 && await EtatsGreffes() == initial, "surete : aucune confirmation depuis un greffe inactif");
+        await Sql(commune.Connexion, "UPDATE edi.FichierSortant SET Contenu = 0x00 WHERE Id = @id;", ("@id", retourB.IdFichier));
+        await Traiter(G1, confirmer);
+        Exiger(await Etat(retourB.IdFichier) == 2 && await EtatsGreffes() == initial,
+            "surete : retour authentique refuse si le ZIP en base a change");
+        await Sql(commune.Connexion, "UPDATE edi.FichierSortant SET Contenu = @zip WHERE Id = @id;",
+            ("@id", retourB.IdFichier), ("@zip", fichiersV3.Single(l => (int)l[0]! == retourB.IdFichier)[3]));
+        foreach (var mauvais in new[] {
+            retourPcl, retourB with { CodeEdi = retourPcl.CodeEdi }, retourB with { Nom = retourPcl.Nom },
+            retourB with { Sha256 = retourPcl.Sha256 }, retourB with { IdEnvoi = " " }, retourB with { InfosEnvoi = "" },
+            retourB with { RecuLe = veille }, retourB with { RecuLe = retourB.RecuLe.AddDays(1) } })
+        {
+            lecteur.Retours[retourB.IdFichier] = mauvais;
+            await Traiter(G1, confirmer);
+            Exiger(await Etat(retourB.IdFichier) == 2 && await EtatsGreffes() == initial,
+                "surete : retour absent, incomplet, hors date ou visant un autre fichier refuse");
+        }
+        lecteur.Retours[retourB.IdFichier] = retourB with { Resultat = false, IdEnvoi = "ECHEC-B" };
+        await Traiter(G1, confirmer);
+        await Traiter(G2, confirmer);
+        Exiger(await Etat(retourB.IdFichier) == 8 && await EtatsGreffes() == initial && await Recus(v3G1) == 0 && await Recus(v3G2) == 0,
+            "surete : echec CFT repete, aucun changement des annonces ni des bordereaux des deux greffes");
+
+        // Une panne dans la base commune doit annuler le retour complet, avant tout changement des greffes.
+        await Sql(commune.Connexion, """
+            CREATE TRIGGER edi.PanneRetour ON edi.FichierSortant AFTER UPDATE AS
+            BEGIN IF UPDATE(IdfCft) THROW 51000, 'Panne du retour', 1; END
+            """);
+        lecteur.Retours[retourB.IdFichier] = retourB;
+        await Traiter(G1, confirmer);
+        await Sql(commune.Connexion, "DROP TRIGGER edi.PanneRetour;");
+        Exiger(await Etat(retourB.IdFichier) == 8 && await EtatsGreffes() == initial &&
+            (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.BodaccTransmission WHERE ConfirmeLe IS NOT NULL;"))! == 0,
+            "surete : panne en base commune, aucune confirmation partielle ni modification des greffes");
+
+        // Le retour a ete enregistre et le premier greffe a valide. La mise a jour du second echoue.
+        await Sql(v3G2.Connexion, """
+            CREATE TRIGGER v2.PanneBanc ON v2.BODACC AFTER UPDATE AS
+            BEGIN THROW 51000, 'Panne du second greffe', 1; END
+            """);
+        await Traiter(G1, confirmer);
+        Exiger(await Etat(retourB.IdFichier) == 3 && await Recus(v3G1) == 1 && await Recus(v3G2) == 0
+            && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.BodaccTransmission WHERE Applique = 0 AND ConfirmeLe IS NOT NULL;"))! == 1,
+            "surete : retour B durable, premier greffe valide, second annule, confirmation a reprendre");
+        await Sql(v3G2.Connexion, "DROP TRIGGER v2.PanneBanc;");
+        await Sql(v3G1.Connexion, """
+            CREATE TRIGGER v2.RejeuInterdit ON v2.BODACC AFTER UPDATE AS
+            BEGIN THROW 51000, 'Rejeu interdit', 1; END
+            """);
+        lecteur.Retours.Clear();
+        var avecTransport = envoi;
+        envoi = sansTransport;
+        Exiger((await Dues(G2, 21, 6)).Contains(confirmer, StringComparison.Ordinal), "surete : reprise planifiee sans relire le retour CFT");
+        await Task.WhenAll(Traiter(G1, confirmer), Traiter(G2, confirmer));
+        Exiger(await Recus(v3G1) == 1 && await Recus(v3G2) == 1 && !(await Dues(G2, 21, 6)).Contains(confirmer, StringComparison.Ordinal)
+            && (int)(await Scalaire(v3G1.Connexion, "SELECT COUNT(*) FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = 990001 AND BRDRC_ETAT_XML = '2';"))! == 1,
+            "surete : reprise concurrente sans transport, uniquement le greffe manquant du fichier B, PCL inchange");
+        await Sql(v3G1.Connexion, "DROP TRIGGER v2.RejeuInterdit;");
+        envoi = avecTransport;
+        var apresB = await EtatsGreffes();
+        lecteur.Retours[retourPcl.IdFichier] = retourPcl with { IdEnvoi = retourB.IdEnvoi };
+        await Traiter(G1, confirmer);
+        Exiger(await Etat(retourPcl.IdFichier) == 2 && await EtatsGreffes() == apresB, "surete : identifiant CFT du fichier B refuse pour le PCL");
+        foreach (var r in retours.Values) lecteur.Retours[r.IdFichier] = r;
+        await Task.WhenAll(Traiter(G1, confirmer), Traiter(G1, confirmer));
+        var apres = await EtatsGreffes();
+        var lus = lecteur.Lectures;
+        await Traiter(G1, confirmer);
+        await Traiter(G2, confirmer);
+        Exiger(lecteur.Lectures == lus && apres == await EtatsGreffes() && await Recus(v3G1) == 4 && await Recus(v3G2) == 1
+            && (int)(await Scalaire(commune.Connexion, """
+                SELECT COUNT(*) FROM edi.FichierSortant f JOIN edi.BodaccTransmission t ON t.IdFichier = f.Id
+                WHERE f.Etat = 3 AND f.Erreur IS NULL AND f.IdfCft = 'CFT-BANC' AND t.Applique = 1
+                  AND t.IdtCft = CONCAT('BANC-',f.Id) AND t.ConfirmeLe IS NOT NULL;
+                """))! == 4,
+            "surete : quatre retours CFT rattaches au bon fichier, cinq applications uniques, aucune relecture");
+        var dateRetour = retourPcl.RecuLe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+        var fluxPcl = (int)(await Scalaire(commune.Connexion, $"SELECT Id FROM edi.FluxSortant WHERE IdFichier = {retourPcl.IdFichier};"))!;
+        Exiger((int)(await Scalaire(v3G1.Connexion, $"""
+            SELECT COUNT(*) FROM v2.BORDEREAU WHERE
+              (BRDRC_ID_BRDRC = 990001 AND BRDRC_ETAT_XML = '3' AND BRDRC_ID_TRANSMISSION_XML = {fluxPcl} AND BRDRC_DATE_TRANSMISSION = '{dateRetour}')
+              OR (BRDRC_ID_BRDRC = 990002 AND BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML = 4242);
+            """))! == 2, "surete : seul le bon bordereau PCL porte la date du retour et le numero du flux");
+        foreach (var (v2, v3) in new[] { (v2G1, v3G1), (v2G2, v3G2) })
+        {
+            var annoncesV2 = await Lignes(v2.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_ETAT_XML FROM dbo.BODACC ORDER BY 1;");
+            var annoncesV3 = await Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_ETAT_XML FROM v2.BODACC ORDER BY 1;");
+            Exiger(annoncesV2.Count == annoncesV3.Count && annoncesV2.Zip(annoncesV3).All(pair => pair.First.SequenceEqual(pair.Second)),
+                "surete : apres confirmation, memes annonces closes que la V2, y compris les refus d'extraction");
+            // Verifier aussi les etats historiques, les bordereaux incomplets et le rattachement
+            // a une annonce du bon greffe, independamment de la cloture prematuree du temoin.
+            var greffe = v3 == v3G1 ? G1 : G2;
+            var attendus = await Lignes(commune.Connexion, $"""
+                SELECT IdFlux, IdBordereau FROM edi.BodaccSource WHERE CodeGreffe = '{greffe}' AND IdFichier IS NOT NULL;
+                """);
+            var bordereaux = await Lignes(v3.Connexion, """
+                SELECT b.BRDRC_ID_BRDRC, a.Etat, a.TransmisLe, a.IdFlux,
+                       b.BRDRC_ETAT_XML, b.BRDRC_DATE_TRANSMISSION, b.BRDRC_ID_TRANSMISSION_XML,
+                       (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BRDRC = a.Id AND ISNULL(BDCCR_ETAT_XML,'') <> '2')
+                FROM dbo.AvantBanc a JOIN v2.BORDEREAU b ON a.Id = b.BRDRC_ID_BRDRC;
+                """);
+            var fermes = 0;
+            var exacts = bordereaux.All(b =>
+            {
+                var flux = attendus.Where(l => Equals(l[1], b[0])).Select(l => (int)l[0]!).ToList();
+                if (flux.Count == 0 || (string?)b[1] != "2" || b[3] is not null || (int)b[7]! > 0)
+                    return b.Skip(1).Take(3).SequenceEqual(b.Skip(4).Take(3));
+                fermes++;
+                return (string?)b[4] == "3" && (string?)b[5] == dateRetour && flux.Contains(Convert.ToInt32(b[6], CultureInfo.InvariantCulture));
+            });
+            Exiger(exacts && fermes > 0, $"surete : {bordereaux.Count} bordereaux compares, {fermes} clos, date et flux du greffe, historique intact");
+        }
+
+        // L'ancien exemple PROC_ENV_BOD est lu par la V2 comme zero avis. Sa vraie annonce
+        // est invalide au regard du schema. Elle ne doit donc jamais etre transmise par la V3.
+        foreach (var (b, schema) in new[] { (v2G1, "dbo"), (v3G1, "v2") })
+            await Sql(b.Connexion, $"""
+                SET IDENTITY_INSERT {schema}.BORDEREAU ON;
+                INSERT INTO {schema}.BORDEREAU (BRDRC_ID_BRDRC, BRDRC_ID_DMND, BRDRC_NUMERO_BORDEREAU, BRDRC_TYPE_BODACC, BRDRC_NOMBRE, BRDRC_DONNEES_XML, BRDRC_ETAT_XML)
+                VALUES (990003, 0, 'PCLBANC3', 'A_PCL', 1, @x, '2');
+                SET IDENTITY_INSERT {schema}.BORDEREAU OFF;
+                """, ("@x", DonneesPcl));
+        var (codePcl, _) = await Lancer(exeTemoin, ArgumentsTemoin());
+        var vide = (byte[])(await Scalaire(v2Edi.Connexion, "SELECT TOP 1 FICSOR_FICHIER FROM dbo.FICHIER_SORTANT WHERE FICSOR_CODE_EDI = 'BODACC_PCL' ORDER BY FICSOR_ID_FICSOR DESC;"))!;
+        await Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire);
+        await Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire);
+        Exiger(codePcl == 0 && Encoding.UTF8.GetString(Entrees(vide).Single().Octets).Contains("<listeAvis />", StringComparison.Ordinal)
+            && (string?)await Scalaire(v2G1.Connexion, "SELECT BRDRC_ETAT_XML FROM dbo.BORDEREAU WHERE BRDRC_ID_BRDRC = 990003;") == "3"
+            && (string?)await Scalaire(v3G1.Connexion, "SELECT BRDRC_ETAT_XML FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = 990003;") == "2"
+            && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxSortant WHERE RigId = 990003 AND Etat = 6 AND IdFichier IS NULL;"))! == 1
+            && Directory.GetFiles(dossierSortie).Length == 4, "surete : PCL enveloppe invalide, V2 zero avis et cloture, V3 refus et aucun nouveau ZIP");
+
+        // PROC_ENV_BOD fournit une liste complete. Un seul flux doit porter les deux avis et
+        // un remplacement, meme encore valide au regard du schema, ne vaut pas extraction.
+        var deuxAvis = "<listeAvis>" + Annulation + Annulation.Replace("3801PCL0001", "3801PCL0002") + "</listeAvis>";
+        await Sql(v3G1.Connexion, """
+            SET IDENTITY_INSERT v2.BORDEREAU ON;
+            INSERT INTO v2.BORDEREAU (BRDRC_ID_BRDRC, BRDRC_ID_DMND, BRDRC_NUMERO_BORDEREAU, BRDRC_TYPE_BODACC, BRDRC_NOMBRE, BRDRC_DONNEES_XML, BRDRC_ETAT_XML)
+            VALUES (990005, 0, 'PCLBANC5', 'A_PCL', 2, @x, '2');
+            SET IDENTITY_INSERT v2.BORDEREAU OFF;
+            """, ("@x", deuxAvis));
+        await Task.WhenAll(Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire), Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire));
+        var extraitsPcl = await Lignes(commune.Connexion, "SELECT Id, Flux FROM edi.FluxSortant WHERE CodeEdi = 'BODACC_PCL' AND RigId = 990005 AND Etat = 1;");
+        Exiger(extraitsPcl.Count == 1, "surete : deux extractions concurrentes du bordereau de deux avis, un seul flux PCL");
+        if (extraitsPcl.Count == 1)
+        {
+            var extrait = (byte[])extraitsPcl[0][1]!;
+            var substitut = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(extrait).Replace("3801PCL0002", "3801PCL0003"));
+            const string changerFlux = "UPDATE edi.FluxSortant SET Flux = @xml WHERE Id = @id;";
+            await Sql(commune.Connexion, changerFlux, ("@xml", substitut), ("@id", extraitsPcl[0][0]));
+            await Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire);
+            Exiger(!substitut.SequenceEqual(extrait) && Directory.GetFiles(dossierSortie).Length == 4 &&
+                   (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxSortant WHERE RigId = 990005 AND IdFichier IS NULL AND Etat = 1;"))! == 1,
+                "surete : flux PCL substitue avant construction, aucun ZIP ni rattachement");
+            await Sql(commune.Connexion, changerFlux, ("@xml", extrait), ("@id", extraitsPcl[0][0]));
+            await Task.WhenAll(Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire), Traiter(G1, EnvoiAnnoncesBodacc.ChargeConstruire));
+            var archive = (await Lignes(commune.Connexion, """
+                SELECT a.Id, a.Nom, a.Contenu FROM edi.FichierSortant a JOIN edi.FluxSortant f ON f.IdFichier = a.Id
+                WHERE f.CodeEdi = 'BODACC_PCL' AND f.RigId = 990005;
+                """)).Single();
+            var octets = (byte[])archive[2]!;
+            var document = new XmlDocument();
+            document.Load(new MemoryStream(Entrees(octets).Single().Octets));
+            document.Schemas.XmlResolver = XmlResolver.FileSystemResolver;
+            document.Schemas.Add(null, envoi.Schema(AnnoncesBodacc.Pcl).Validateur);
+            document.Validate(null);
+            Exiger(Directory.GetFiles(dossierSortie).Length == 5 && document.GetElementsByTagName("identifiantClient")
+                .Cast<XmlElement>().Select(x => x.InnerText).SequenceEqual(["3801PCL0001", "3801PCL0002"]),
+                "surete : reprise du flux d'origine, un seul ZIP PCL avec les deux bons avis valides");
+            var nouveau = (int)archive[0]!;
+            lecteur.Retours[nouveau] = retourPcl with { IdFichier = nouveau, Nom = (string)archive[1]!,
+                Sha256 = Convert.ToHexString(SHA256.HashData(octets)), IdEnvoi = "BANC-" + nouveau };
+            const string changerSource = "UPDATE v2.BORDEREAU SET BRDRC_DONNEES_XML = @x WHERE BRDRC_ID_BRDRC = 990005;";
+            await Sql(v3G1.Connexion, changerSource, ("@x", Annulation));
+            await Traiter(G1, confirmer);
+            Exiger(await Etat(nouveau) == 3 && await Recus(v3G1) == 4 &&
+                (string?)await Scalaire(v3G1.Connexion, "SELECT BRDRC_ETAT_XML FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = 990005;") == "2",
+                "surete : retour conserve mais bordereau modifie depuis l'extraction non clos");
+            await Sql(v3G1.Connexion, changerSource, ("@x", deuxAvis));
+            envoi = sansTransport;
+            await Traiter(G1, confirmer);
+            Exiger(await Recus(v3G1) == 5 && Equals(await Scalaire(v3G1.Connexion,
+                "SELECT BRDRC_ID_TRANSMISSION_XML FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = 990005 AND BRDRC_ETAT_XML = '3';"), extraitsPcl[0][0]),
+                "surete : seul le bordereau d'origine est clos a la reprise avec le flux des deux avis");
+        }
 
         // Les reglages : sans reglage, aucun greffe n'est actif ; actif sans dossier de sortie = refus au demarrage ; « * » les active tous.
         var parDefaut = new EnvoiAnnoncesBodacc(catalogue, baseCommune, journal, new ReglagesSupervision(), Config(), NullLogger<EnvoiAnnoncesBodacc>.Instance);
@@ -364,6 +668,19 @@ internal static class BancBodacc
     }
 
     // ------------------------------------------------------------------------------------------------------------------------
+    private sealed class TransportBanc : ILecteurResultatsCft
+    {
+        public readonly Dictionary<int, ResultatEnvoiCft> Retours = [];
+        public int Lectures;
+
+        public Task<ResultatEnvoiCft?> LireAsync(int idFichier, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            Interlocked.Increment(ref Lectures);
+            return Task.FromResult(Retours.GetValueOrDefault(idFichier));
+        }
+    }
+
     /// <summary>L'heure que la V3 lit (TimeProvider) : celle de la soiree jouee, dans le fuseau du poste.</summary>
     private sealed class Horloge : TimeProvider
     {
@@ -461,20 +778,11 @@ internal static class BancBodacc
         {
             var a = i < v2.Count ? v2[i] : "(absente)";
             var b = i < v3.Count ? v3[i] : "(absente)";
-            if (a != b) ecarts.Add($"ligne {i + 1} : V2 « {Difference(a, b)} » / V3 « {Difference(b, a)} »");
+            if (a != b) ecarts.Add($"ligne {i + 1}, caractere {a.Zip(b).TakeWhile(p => p.First == p.Second).Count() + 1}");
         }
         return ecarts;
     }
 
-    /// <summary>Le morceau d'une ligne a partir de sa premiere difference avec l'autre (les flux XML sont longs).</summary>
-    private static string Difference(string a, string b)
-    {
-        var i = 0;
-        while (i < a.Length && i < b.Length && a[i] == b[i]) i++;
-        var debut = Math.Max(0, i - 60);
-        var morceau = a[debut..Math.Min(a.Length, i + 140)];
-        return (debut > 0 ? "…" : "") + morceau.Replace("\r", "\\r").Replace("\n", "\\n");
-    }
 
     private static async Task<(int Code, string Sortie)> Lancer(string exe, IEnumerable<string> arguments)
     {

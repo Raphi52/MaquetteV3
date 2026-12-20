@@ -24,7 +24,7 @@ using RigV3.Serveur.Socle.Supervision;
 //   0. LES CONSTATS de la copie de dev (copie de RIG_DEV, %LOCALAPPDATA%\RigV3\donnees-dev.json ou RIGV3_DONNEES_DEV) : quel programme
 //      de RIG v2 transmet vraiment (EdiImrINPI ou EdiINPISupDoubleOrig), d'ou viennent les liasses recues ;
 //   1. LES DEPOTS : des actes et bilans REELS du greffe 3801 que RIG v2 a transmis a l'INPI (ACTDP_INPI_ETAT recu ou valide), de chaque
-//      categorie et piece, copies tels quels (depot, action, dossier, inscrit, etablissements, adresses, exercice, evenements) dans un monde
+//      categorie et piece, avec identités PP fictives (aucun nom de personne à extraire de la copie) dans un monde
 //      jetable (base commune + base V3 du greffe, migrations du depot), remis « a envoyer » (dit tel) ; et des JUMEAUX refuses (meme
 //      depot, un critere de la selection change) ;
 //   2. la V3 extrait et construit PAR SA PLANIFICATION ; les PDF de VidiGED sont FABRIQUES (3 pages, la 1re marquee « garde ») ;
@@ -82,7 +82,7 @@ internal static class BancInpi
             """);
         Console.WriteLine($"    constat : EdiImrINPI a marque {imr[0][0]} dépôt « envoyé » (ACTDP_INPI_ETAT_DATA = 2) ; {imr[0][1]} restent « à envoyer » ; " +
                           $"{imr[0][3]} inscription porte son état ; EdiINPISupDoubleOrig a transmis {imr[0][2]} dépôts de 2025-2026 (ACTDP_INPI_ETAT envoyé, reçu ou validé), " +
-                          $"dont {imr[0][4]} d'une personne physique (non repris par la V3 : erreur nommée)");
+                          $"dont {imr[0][4]} d'une personne physique");
         Exiger(Convert.ToInt32(imr[0][0], CultureInfo.InvariantCulture) == 0 && Convert.ToInt32(imr[0][2], CultureInfo.InvariantCulture) > 0,
             "constat : la transmission qui part est celle d'EdiINPISupDoubleOrig (INPI_SUPDOUBLE_DEPOT) ; EdiImrINPI n'a jamais marqué un dépôt envoyé");
         foreach (var l in await Lignes(copieV2, """
@@ -90,63 +90,94 @@ internal static class BancInpi
             """))
             Console.WriteLine($"    constat : liasses reçues depuis 2025, origine {l[0]} : {l[1]} (dernière {l[2]:dd/MM/yyyy})");
 
-        // --- 1. Les depots : les plus recents de chaque categorie et piece que RIG v2 a transmis, d'un dossier PM du greffe.
+        // --- 1. Les dépôts de chaque catégorie et pièce, en conservant l'échantillon PM et en incluant les PP.
         var choisis = await Lignes(copieV2, """
             WITH t AS (
                 SELECT a.ACTDP_ID_ACDPS AS Id, d.DPTRC_CATEGORIE_DEPOT AS Cat, a.ACTDP_ABREGE_PIECE AS Piece, a.ACTDP_PAGE_GARDE AS Garde,
-                       ROW_NUMBER() OVER (PARTITION BY d.DPTRC_CATEGORIE_DEPOT, a.ACTDP_ABREGE_PIECE, a.ACTDP_PAGE_GARDE ORDER BY a.ACTDP_ID_ACDPS DESC) AS Rang
+                       p.INSPP_ID_DSRCS AS DossierPp,
+                       ROW_NUMBER() OVER (PARTITION BY d.DPTRC_CATEGORIE_DEPOT, a.ACTDP_ABREGE_PIECE, a.ACTDP_PAGE_GARDE,
+                           IIF(p.INSPP_ID_DSRCS IS NULL, 0, 1) ORDER BY a.ACTDP_ID_ACDPS DESC) AS Rang
                 FROM ACTE_DEPOSE AS a JOIN DEPOT_RCS AS d ON d.DPTRC_ID_DPTRC = a.ACTDP_ID_DPTRC
                 JOIN ACTION_RCS AS r ON r.ACTRC_ID_DPTRC = d.DPTRC_ID_DPTRC JOIN DOSSIER_RCS AS s ON s.DSSRC_ID_DSRCS = r.ACTRC_ID_DSRCS
+                LEFT JOIN INSCRIT_PP AS p ON p.INSPP_ID_DSRCS = s.DSSRC_ID_DSRCS
                 WHERE a.ACTDP_INPI_ETAT IN ('2', '4', '5', '7', '9') AND a.ACTDP_COMMANDABLE = 1 AND a.ACTDP_GUID_VIDIGED IS NOT NULL
                   AND d.DPTRC_ENVOI_INPI = 0 AND d.DPTRC_NUM_DEPOT_REMPLACE IS NULL AND d.DPTRC_DATE >= '20240101'
-                  AND EXISTS (SELECT 1 FROM INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS))
-            SELECT TOP (14) Id, Cat, Piece, Garde FROM t WHERE Rang = 1 ORDER BY Id DESC
+                  AND (p.INSPP_ID_DSRCS IS NOT NULL OR EXISTS (SELECT 1 FROM INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS))),
+            echantillon AS (
+                SELECT *, ROW_NUMBER() OVER (PARTITION BY IIF(DossierPp IS NULL, 0, 1) ORDER BY Id DESC) AS Numero FROM t WHERE Rang = 1)
+            SELECT Id, Cat, Piece, Garde, DossierPp FROM echantillon WHERE Numero <= 14 ORDER BY Id DESC
             """);
-        Console.WriteLine("    dépôts réels retenus : " + string.Join(", ", choisis.Select(c => $"{c[0]} ({c[1]} {c[2]}{(true.Equals(c[3]) ? ", page de garde" : "")})")));
-        Exiger(choisis.Count >= 5 && choisis.Any(c => (string)c[1]! == "B") && choisis.Any(c => (string)c[1]! != "B") && choisis.Any(c => true.Equals(c[3])),
-            $"la copie de dev a des dépôts transmis par RIG v2 : bilans et actes, avec et sans page de garde ({choisis.Count} retenus)");
+        Console.WriteLine($"    échantillon de la copie : {choisis.Count(c => c[4] is null)} PM, {choisis.Count(c => c[4] is not null)} PP");
+        var pm = choisis.Where(c => c[4] is null).ToList();
+        Exiger(pm.Count >= 5 && pm.Any(c => (string)c[1]! == "B") && pm.Any(c => (string)c[1]! != "B") && pm.Any(c => true.Equals(c[3])),
+            $"échantillon PM conservé : bilans et actes, avec et sans page de garde ({pm.Count} retenus)");
         if (choisis.Count == 0) return;
         // Les jumeaux REFUSES : d'autres depots reels, chacun avec UN critere de la selection change dans le monde jetable (le depot exclu
         // de l'envoi, le PDF absent de VidiGED, l'acte non commandable, deja envoye, remplace, un acte de moins de 5 jours) ; et le jumeau ACCEPTE
         // de ce dernier : un bilan de moins de 5 jours part (les bilans n'attendent pas).
         var exclus = string.Join(",", choisis.Select(c => c[0]));
         string Autres(string categorie, int nombre) => $"""
-            SELECT TOP ({nombre}) a.ACTDP_ID_ACDPS, d.DPTRC_CATEGORIE_DEPOT FROM ACTE_DEPOSE AS a JOIN DEPOT_RCS AS d ON d.DPTRC_ID_DPTRC = a.ACTDP_ID_DPTRC
+            SELECT TOP ({nombre}) MAX(a.ACTDP_ID_ACDPS), d.DPTRC_CATEGORIE_DEPOT, r.ACTRC_ID_DSRCS, p.INSPP_ID_DSRCS
+            FROM ACTE_DEPOSE AS a JOIN DEPOT_RCS AS d ON d.DPTRC_ID_DPTRC = a.ACTDP_ID_DPTRC
             JOIN ACTION_RCS AS r ON r.ACTRC_ID_DPTRC = d.DPTRC_ID_DPTRC JOIN DOSSIER_RCS AS s ON s.DSSRC_ID_DSRCS = r.ACTRC_ID_DSRCS
+            LEFT JOIN INSCRIT_PP AS p ON p.INSPP_ID_DSRCS = s.DSSRC_ID_DSRCS
             WHERE a.ACTDP_INPI_ETAT IN ('2', '4', '5', '7', '9') AND a.ACTDP_COMMANDABLE = 1 AND a.ACTDP_GUID_VIDIGED IS NOT NULL
               AND d.DPTRC_ENVOI_INPI = 0 AND d.DPTRC_NUM_DEPOT_REMPLACE IS NULL AND d.DPTRC_CATEGORIE_DEPOT {categorie}
-              AND EXISTS (SELECT 1 FROM INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS)
-              AND a.ACTDP_ID_DPTRC NOT IN (SELECT ACTDP_ID_DPTRC FROM ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({exclus}))
-            ORDER BY a.ACTDP_ID_ACDPS DESC
+              AND (p.INSPP_ID_DSRCS IS NOT NULL OR EXISTS (SELECT 1 FROM INSCRIT_PM AS i WHERE i.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS))
+              AND NOT EXISTS (SELECT 1 FROM ACTE_DEPOSE x JOIN ACTION_RCS y ON y.ACTRC_ID_DPTRC = x.ACTDP_ID_DPTRC
+                              WHERE x.ACTDP_ID_ACDPS IN ({exclus}) AND y.ACTRC_ID_DSRCS = r.ACTRC_ID_DSRCS)
+            GROUP BY r.ACTRC_ID_DSRCS, d.DPTRC_CATEGORIE_DEPOT, p.INSPP_ID_DSRCS ORDER BY MAX(a.ACTDP_ID_ACDPS) DESC
             """;
         var autres = (await Lignes(copieV2, Autres("<> 'B'", 6))).Concat(await Lignes(copieV2, Autres("= 'B'", 1))).ToList();
         Exiger(autres.Count == 7 && (string)autres[^1][1]! == "B", $"la copie de dev a sept autres dépôts transmis pour les jumeaux (six actes, un bilan : {autres.Count})");
         if (autres.Count < 7) return;
         var ids = choisis.Select(c => (int)c[0]!).ToList();
         var idsJumeaux = autres.Select(a => (int)a[0]!).ToList();
+        // La copie ne fournit que des bilans PP. Ajouter des actes ordinaires de dossiers distincts, en remplaçant
+        // leur inscrit par une PP fictive dans les deux bases jetables. Deux autres restent en attente du test de refus.
+        var cas = new (string Civilite, string Patronyme, string? Usage, string Prenoms, string? PrenomUsage, string Attendu)[]
+        {
+            ("MME", "ÉVRARD", "D'ESSAI", "Léa Zoé", "Zoé", "Mme D'ESSAI Zoé née ÉVRARD"),
+            ("MR", "DUMODÈLE", null, "Éloi Noé", null, "M. DUMODÈLE Éloi Noé"),
+            ("MR", "DUTEST", "DÉMO", "André", "", "M. DÉMO André né DUTEST"),
+            ("", "TÉMOIN", "EXEMPLE", "Anaïs", null, "EXEMPLE Anaïs né(e) TÉMOIN"),
+            ("ND", "ÉGAL", "ÉGAL", "Maël", "Maël", " ÉGAL Maël"),
+            ("MLLE", "", "ESSAI", "", "Inès", "Mlle ESSAI Inès"),
+        };
+        exclus = string.Join(",", ids.Concat(idsJumeaux));
+        var actesPp = await Lignes(copieV2, Autres("= 'A'", cas.Length + 2));
+        Exiger(actesPp.Count == cas.Length + 2, "dossiers distincts pour les actes PP et les refus");
+        if (actesPp.Count != cas.Length + 2) return;
+        var pp = actesPp.Take(cas.Length).Select((a, i) => (Acte: (int)a[0]!, Dossier: (int)a[2]!, Identite: cas[i])).ToList();
+        foreach (var a in choisis.Where(c => c[4] is int))
+            pp.Add(((int)a[0]!, (int)a[4]!, cas[0]));
+        if (autres[^1][3] is int dossierBilan) pp.Add((idsJumeaux[6], dossierBilan, cas[0]));
+        var invalidesPp = actesPp.Skip(cas.Length).Select(a => (Acte: (int)a[0]!, Dossier: (int)a[2]!)).ToArray();
+        var dossiersPp = string.Join(",", actesPp.Select(a => a[2]));
+        ids.AddRange(actesPp.Take(cas.Length).Select(a => (int)a[0]!));
         var tous = string.Join(",", ids.Concat(idsJumeaux));
+        var aCopier = tous + "," + string.Join(",", invalidesPp.Select(p => p.Acte));
 
         // --- 2. Le monde jetable : la base commune et la base V3 du greffe, les lignes de la copie V3 telles quelles.
         await using var commune = await BaseJetable.CreerAsync("InpiV3Commune");
         await using var v3 = await BaseJetable.CreerAsync("InpiV3G" + Greffe);
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, v3 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
-        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "INSCRIT_PM", "INSCRIT_PP", "FORME_JURIDIQUE_UTI", "ETABLISSEMENT", "TYPE_VOIE", "INFO_GREFFE", "PAYS",
+        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "INSCRIT_PM", "INSCRIT_PP", "CIVILITE", "FORME_JURIDIQUE_UTI", "ETABLISSEMENT", "TYPE_VOIE", "INFO_GREFFE", "PAYS",
                                   "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR" })
             await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
-        var depots = $"SELECT ACTDP_ID_DPTRC FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous})";
+        var depots = $"SELECT ACTDP_ID_DPTRC FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier})";
         var dossiers = $"SELECT IdDossier FROM rec.ActionRegistre WHERE IdDepot IN ({depots})";
         await CopierLignes(copieV3, "v2.ACTE_DEPOSE", v3.Connexion, "v2.ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})");
         await CopierLignes(copieV3, "v2.DEPOT_RCS", v3.Connexion, "v2.DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})");
         await CopierLignes(copieV3, "rec.ActionRegistre", v3.Connexion, "rec.ActionRegistre", $"IdDepot IN ({depots})");
         await CopierLignes(copieV3, "rec.DossierRcs", v3.Connexion, "rec.DossierRcs", $"Id IN ({dossiers})");
-        await CopierLignes(copieV3, "v2.INSCRIT_PM", v3.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})");
-        await CopierLignes(copieV3, "v2.INSCRIT_PP", v3.Connexion, "v2.INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})");
+        await CopierLignes(copieV3, "v2.INSCRIT_PM", v3.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers}) AND INSPM_ID_DSRCS NOT IN ({dossiersPp})");
         await CopierLignes(copieV3, "v2.ETABLISSEMENT", v3.Connexion, "v2.ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})");
         await CopierLignes(copieV3, "rec.Adresse", v3.Connexion, "rec.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
         await CopierLignes(copieV3, "v2.EXERCICE", v3.Connexion, "v2.EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))");
         await CopierLignes(copieV3, "v2.EVENEMENT_RCS", v3.Connexion, "v2.EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT Id FROM rec.ActionRegistre WHERE IdDepot IN ({depots}))");
-        foreach (var t in new[] { "FORME_JURIDIQUE_UTI", "TYPE_VOIE", "INFO_GREFFE", "PAYS", "ABREGE_PIECE" })
+        foreach (var t in new[] { "FORME_JURIDIQUE_UTI", "CIVILITE", "TYPE_VOIE", "INFO_GREFFE", "PAYS", "ABREGE_PIECE" })
             await CopierLignes(copieV3, "v2." + t, v3.Connexion, "v2." + t, "1 = 1");
         var parametre = await Lignes(copieV3, $"SELECT PARAM_CODE_GREFFE, PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = '{DepotsInpi.ParametreVersement}'");
         if (parametre.Count > 0) await CopierLignes(copieV3, "commun.RIG_PARAMETRE", v3.Connexion, "commun.RIG_PARAMETRE", $"PARAM_NOM = '{DepotsInpi.ParametreVersement}'");
@@ -155,25 +186,18 @@ internal static class BancInpi
             ? $"    paramètre {DepotsInpi.ParametreVersement} de la copie : {string.Join(", ", parametre.Select(p => $"{p[0] ?? "tous"} = {p[1]}"))}"
             : $"    paramètre {DepotsInpi.ParametreVersement} absent de la copie : FABRIQUÉ (tous greffes = 38)");
         // --- 2 bis. Le monde de la V2 : la base RIG du greffe (structure et lignes de la copie V2, schema dbo, les MEMES depots) et la base EDI.
-        var sortieTemoin = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-inpi") + Path.DirectorySeparatorChar;
-        var (codeConstruction, journalConstruction) = await Lancer("dotnet", ["build", Path.Combine(dossierTemoin, "OracleInpi.proj"), "--nologo", "-v:q",
-                                                                              $"-p:OutputPath={sortieTemoin}", $"-p:SourcesV2={sourcesV2}"]);
-        var exeTemoin = Path.Combine(sortieTemoin, "OracleInpi.exe");
-        Exiger(codeConstruction == 0 && File.Exists(exeTemoin),
-            "le temoin V2 se construit depuis les sources V2 non modifiees (INPISupDoubleOrigDepotEdiSortant, bordereau, demande d'archivage, ExteliaFichier, CodesGreffes, NumTransmission, AmiSerialisation, RigXml)"
-            + (codeConstruction == 0 ? "" : " : " + Dernieres(journalConstruction)));
-        if (codeConstruction != 0) return;
         await using var v2Edi = await BaseJetable.CreerAsync("InpiV2Edi");
         await using var v2 = await BaseJetable.CreerAsync("InpiV2G" + Greffe);
-        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "ACTION_RCS", "DOSSIER_RCS", "INSCRIT_PM", "INSCRIT_PP", "FORME_JURIDIQUE_UTI", "ETABLISSEMENT", "ADRESSE_BASE",
+        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "ACTION_RCS", "DOSSIER_RCS", "INSCRIT_PM", "INSCRIT_PP", "CIVILITE", "FORME_JURIDIQUE_UTI", "ETABLISSEMENT", "ADRESSE_BASE",
                                   "TYPE_VOIE", "INFO_GREFFE", "PAYS", "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR" })
             await CopierStructure(copieV2, "dbo." + t, v2.Connexion, "dbo." + t);
-        var depotsV2 = $"SELECT ACTDP_ID_DPTRC FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous})";
+        var depotsV2 = $"SELECT ACTDP_ID_DPTRC FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier})";
         var dossiersV2 = $"SELECT ACTRC_ID_DSRCS FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IN ({depotsV2})";
         foreach (var (t, filtre) in new[]
         {
             ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depotsV2})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depotsV2})"), ("ACTION_RCS", $"ACTRC_ID_DPTRC IN ({depotsV2})"),
-            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiersV2})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiersV2})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiersV2})"),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiersV2})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiersV2}) AND INSPM_ID_DSRCS NOT IN ({dossiersPp})"),
+            ("CIVILITE", "1 = 1"),
             ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiersV2})"),
             ("ADRESSE_BASE", $"ADRBS_ID_ADRBS IN (SELECT ETBLS_ID_ADRBS FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiersV2}))"),
             ("EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM dbo.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depotsV2}))"),
@@ -225,6 +249,18 @@ internal static class BancInpi
         foreach (var (connexion, schema) in new[] { (v3.Connexion, "v2"), (v2.Connexion, "dbo") })
         {
             string S(string sql) => sql.Replace("{s}", schema);
+            var autresPp = autres.Take(refus.Length).Where(a => a[3] is int).Select(a => (Acte: (int)a[0]!, Dossier: (int)a[3]!, Identite: cas[0]));
+            foreach (var personne in pp.Concat(autresPp).Concat(invalidesPp.Select((p, index) => (p.Acte, p.Dossier, Identite: cas[index]))).DistinctBy(p => p.Dossier))
+            {
+                var i = personne.Identite;
+                await Sql(connexion, S("""
+                    INSERT INTO {s}.INSCRIT_PP (INSPP_ID_DSRCS, INSPP_CIVILITE, INSPP_PATRONYME, INSPP_NOM_USAGE,
+                        INSPP_PRENOMS_ETAT_CIVIL, INSPP_PRENOM_USAGE, INSPP_CONJOINT_COLLABO, INSPP_ETAT_INFO, INSPP_TUTELLE,
+                        INSPP_CURATELLE, INSPP_CONJOINT_SALARIE, INSPP_FORAIN)
+                    VALUES (@id, @cv, @nom, @usage, @prenoms, @prenom, 0, 1, 0, 0, 0, 0);
+                    """), ("@id", personne.Dossier), ("@cv", i.Civilite), ("@nom", i.Patronyme), ("@usage", i.Usage),
+                    ("@prenoms", i.Prenoms), ("@prenom", i.PrenomUsage));
+            }
             await Sql(connexion, S($"UPDATE {{s}}.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '9' WHERE ACTDP_ID_ACDPS NOT IN ({tous}); UPDATE {{s}}.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '1' WHERE ACTDP_ID_ACDPS IN ({tous});"));
             await Sql(connexion, S("INSERT INTO {s}.INPI_TRANS_DEPOT_IMR (ITDI_ID_ACDPS, ITDI_IS_LAST, ITDI_DATE_ENVOI) VALUES (@a, 1, '20250102');"), ("@a", ids[0]));
             foreach (var (_, sql) in refus) await Sql(connexion, S(sql));
@@ -241,7 +277,7 @@ internal static class BancInpi
                 INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, BaseV3CreeeLe, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe)
                 VALUES (@c, @n, @s, @v2, @v3, SYSDATETIME(), 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());
                 """, ("@c", code), ("@n", "Greffe " + code + " du banc"), ("@s", instance), ("@v2", "RIG_BANC_" + code), ("@v3", nomBase));
-        Console.WriteLine($"    bases : {commune.Nom}, {v3.Nom} ; {ids.Count} dépôts réels, {refus.Length} jumeaux refusés, 1 accepté");
+        Console.WriteLine($"    bases jetables : {ids.Count} dépôts dont {pp.Count} PP fictives, {refus.Length} jumeaux refusés, 1 accepté");
 
         // --- 3. La soiree, par la planification de la V3. Les PDF de VidiGED sont fabriques : 3 pages, la 1re « PAGE DE GARDE ».
         var dossierSortie = Path.Combine(Path.GetTempPath(), "EchangesInpi_" + Guid.NewGuid().ToString("N")[..8]);
@@ -257,7 +293,7 @@ internal static class BancInpi
         var catalogue = new CatalogueGreffes(baseCommune, configuration);
         var journal = new JournalErreurs(baseCommune, NullLogger<JournalErreurs>.Instance);
         // Les PDF de VidiGED, fabriques UNE fois par GUID : la V3 les lit par sa fonction de lecture, la V2 dans un dossier (« GUID.pdf »).
-        var pdfs = (await Lignes(v3.Connexion, $"SELECT ACTDP_GUID_VIDIGED FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous}) AND ACTDP_GUID_VIDIGED IS NOT NULL"))
+        var pdfs = (await Lignes(v3.Connexion, $"SELECT ACTDP_GUID_VIDIGED FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier}) AND ACTDP_GUID_VIDIGED IS NOT NULL"))
             .Select(g => Convert.ToString(g[0], CultureInfo.InvariantCulture)!).Distinct().ToDictionary(g => g, g => Pdf(g), StringComparer.OrdinalIgnoreCase);
         Task<byte[]?> LirePdf(string greffe, string guid, CancellationToken ct) => Task.FromResult(pdfs.TryGetValue(guid, out var p) ? p : null);
         var envoi = new EnvoiDepotsInpi(catalogue, baseCommune, journal, new ReglagesSupervision(), configuration, NullLogger<EnvoiDepotsInpi>.Instance, null, LirePdf);
@@ -270,15 +306,39 @@ internal static class BancInpi
         var element = 0L;
         async Task Traiter(string charge) => await envoi.TraiterAsync(new ElementFile(++element, EnvoiDepotsInpi.NomTraitement, Greffe, charge, 0), CancellationToken.None);
         await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+        var refusIdentite = await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat = {EtatsFluxSortant.ErreurExtraction}");
+        Exiger(refusIdentite is 0, $"extraction des personnes physiques et morales : {refusIdentite} refus");
         Exiger(await Dues(Greffe, 20, 5) == EnvoiDepotsInpi.ChargeConstruire && await Dues(Greffe, 20, 4) == "",
             "planification : après l'extraction, « construire » est dû à 20:05, pas à 20:04 ; plus d'« extraire »");
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
         Exiger(await Dues(Greffe, 20, 30) == "", "planification : une fois le zip construit, plus rien n'est dû");
         var journalEchange = await Lignes(commune.Connexion, $"SELECT Message FROM soc.ErreurTechnique WHERE Programme = 'traitement {EnvoiDepotsInpi.NomTraitement}'");
-        Exiger(journalEchange.Count == 0, $"aucune erreur au journal technique ({string.Join(" | ", journalEchange.Select(j => j[0]))})");
+        Exiger(journalEchange.Count == 0, $"journal technique : {journalEchange.Count} erreur(s)");
+        var fichiers = await Lignes(commune.Connexion, "SELECT Id, Nom, Etat, Type, IdfCft, Contenu, NomXmlt, Xmlt, Chemin, Erreur FROM edi.FichierSortant WHERE CodeEdi = 'INPI_SUPDOUBLE_DEPOT'");
+        var zipV3 = fichiers.SingleOrDefault()?[5] as byte[];
+        Exiger(zipV3 is not null && fichiers[0][8] is string chemin && File.Exists(chemin) && File.ReadAllBytes(chemin).SequenceEqual(zipV3)
+               && Entrees(zipV3).Count == 1 + 2 * attendus.Count,
+            $"avant même la compilation du témoin : ZIP V3 sur disque identique à la base, pour {pp.Count} PP et {attendus.Count - pp.Count} PM");
 
         // --- 3 bis. La meme soiree jouee par le CODE DE LA V2, puis la comparaison des deux mondes, 0 ecart attendu.
         var tmpTemoin = Path.Combine(Path.GetTempPath(), "EchangesInpi_V2_" + Guid.NewGuid().ToString("N")[..8]);
+        var sortieTemoin = Path.Combine(tmpTemoin, "oracle") + Path.DirectorySeparatorChar;
+        // La fin de Metier.cs (Windows-1252) contient IPersonnePhysique et PersonnePhysiqueEx. Compiler ces types
+        // tels quels, sans les fonctions de session de la classe Metier qui précède et sans réécrire la règle dans le banc.
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var metier = await File.ReadAllTextAsync(Path.Combine(sourcesV2, "Outils", "DLL", "RigMetier", "Divers", "Metier.cs"), Encoding.GetEncoding(1252));
+        var debut = metier.IndexOf("public interface IPersonnePhysique", StringComparison.Ordinal);
+        if (debut < 0) throw new InvalidDataException("IPersonnePhysique introuvable dans RigMetier/Divers/Metier.cs.");
+        Directory.CreateDirectory(sortieTemoin);
+        await File.WriteAllTextAsync(Path.Combine(sortieTemoin, "PersonnePhysiqueEx.cs"),
+            "using System;\nusing RIG.SQL;\nnamespace RIG.METIER {\n" + metier[debut..], Encoding.UTF8);
+        var (codeConstruction, journalConstruction) = await Lancer("dotnet", ["build", Path.Combine(dossierTemoin, "OracleInpi.proj"), "--nologo", "-v:q",
+                                                                              $"-p:OutputPath={sortieTemoin}", $"-p:SourcesV2={sourcesV2}"]);
+        var exeTemoin = Path.Combine(sortieTemoin, "OracleInpi.exe");
+        Exiger(codeConstruction == 0 && File.Exists(exeTemoin),
+            "témoin compilé depuis les sources V2 non modifiées, dont PersonnePhysiqueEx et INPISupDoubleOrigBordereauXml"
+            + (codeConstruction == 0 ? "" : " : " + Dernieres(journalConstruction)));
+        if (codeConstruction != 0 || !File.Exists(exeTemoin)) return;
         var dossierPdf = Path.Combine(tmpTemoin, "vidiged");
         Directory.CreateDirectory(dossierPdf);
         foreach (var (guid, octets) in pdfs) File.WriteAllBytes(Path.Combine(dossierPdf, guid + ".pdf"), octets);
@@ -299,7 +359,6 @@ internal static class BancInpi
         static List<string> Zip(object? octets) => octets is not byte[] b ? ["(pas de zip)"]
             : [.. Entrees(b).Select(e => N(e.Nom) + " : " + (e.Nom.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? Pages(e.Octets) : N(Encoding.UTF8.GetString(e.Octets)))).Order(StringComparer.Ordinal)];
         var zipV2 = (await Lignes(v2Edi.Connexion, "SELECT FICSOR_FICHIER FROM dbo.FICHIER_SORTANT ORDER BY FICSOR_ID_FICSOR")).Select(l => l[0]).FirstOrDefault();
-        var zipV3 = (await Lignes(commune.Connexion, "SELECT Contenu FROM edi.FichierSortant ORDER BY Id")).Select(l => l[0]).FirstOrDefault();
         List<string> mondeV2 =
         [
             .. await Monde(v2Edi.Connexion, "SELECT FICSOR_ID_FICSOR, FICSOR_CODE_EDI, FICSOR_ETAT, FICSOR_NOM_FICHIER, FICSOR_FICHIER_TYPE, FICSOR_IDF_CFT, FICSOR_ERREUR, FICSOR_FICHIER_XMLT_NOM, FICSOR_FICHIER_XMLT FROM dbo.FICHIER_SORTANT ORDER BY 1"),
@@ -320,13 +379,13 @@ internal static class BancInpi
             .. await Monde(v3.Connexion, "SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR ORDER BY 1"),
             .. Zip(zipV3),
         ];
-        var ecarts = Ecarts(mondeV2, mondeV3);
+        var ecarts = NombreEcarts(mondeV2, mondeV3);
         if (Environment.GetEnvironmentVariable("RIGV3_INPI_DUMP") is { Length: > 0 } dump)   // pour lire les ecarts en entier
         { await File.WriteAllLinesAsync(Path.Combine(dump, "inpi-v2.txt"), mondeV2); await File.WriteAllLinesAsync(Path.Combine(dump, "inpi-v3.txt"), mondeV3); }
-        Exiger(ecarts.Count == 0 && mondeV2.Count > 4 * attendus.Count,
-            $"V3 = code V2 sur les mêmes dépôts, 0 écart : le zip (nom, état, partenaire, XML technique), chaque flux (état, ligne, référence, demande d'archivage), " +
+        Exiger(ecarts == 0 && mondeV2.Count > 4 * attendus.Count,
+            $"comparaison V3 / code V2 sur les mêmes dépôts : le zip (nom, état, partenaire, XML technique), chaque flux (état, ligne, référence, demande d'archivage), " +
             $"chaque pièce (nom, contenu du bordereau, référence VidiGED), les numéros de transmission, l'état de chaque acte, INPI_TRANS_DEPOT_IMR, le contenu du zip " +
-            $"(noms, XML octet pour octet, pages des PDF) -- {mondeV2.Count} lignes ; {(ecarts.Count == 0 ? "aucun écart" : string.Join(" || ", ecarts.Take(4)))}");
+            $"(noms, XML hors horodatages, pages des PDF) -- {mondeV2.Count} lignes ; {ecarts} écart(s)");
         try { Directory.Delete(tmpTemoin, true); } catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message); }
 
         // --- 4. Ce que la transmission doit etre, regle par regle de la V2.
@@ -334,7 +393,7 @@ internal static class BancInpi
         var extraits = flux.Select(f => (int)f[1]!).ToHashSet();
         Exiger(extraits.SetEquals(attendus) && flux.All(f => (int)f[2]! == EtatsFluxSortant.DansFichier && f[6] is null && (string)f[7]! == "XML"),
             $"sélection : les {attendus.Count} dépôts attendus ont un flux « dans un fichier », sans erreur ; aucun des {refus.Length} jumeaux refusés ({string.Join(", ", refus.Select(r => r.Quoi))}) ; " +
-            $"le bilan de 2 jours part ({flux.Count} flux : {string.Join(",", flux.Select(f => f[1] + "=" + f[2] + (f[6] is null ? "" : " " + f[6])))})");
+            $"le bilan de 2 jours part ({flux.Count} flux)");
         var actes = (await Lignes(v3.Connexion, $"""
             SELECT a.ACTDP_ID_ACDPS, a.ACTDP_INPI_ETAT, d.DPTRC_NUM_DEPOT, s.NumeroGestion, s.Siren, a.ACTDP_ABREGE_PIECE, p.R_ABREGEPIEC_LIBELLE_ECRAN, a.ACTDP_PAGE_GARDE,
                    d.DPTRC_CATEGORIE_DEPOT, a.ACTDP_GUID_VIDIGED
@@ -356,9 +415,8 @@ internal static class BancInpi
         Exiger(referencesOk, "référence de chaque flux : « Itdi=…;Depot=…;Dossier=…;Siren=…;Piece=ABRÉGÉ (libellé) » (FDDA 16523), la transmission écrite");
 
         // Le zip.
-        var fichiers = await Lignes(commune.Connexion, "SELECT Id, Nom, Etat, Type, IdfCft, Contenu, NomXmlt, Xmlt, Chemin, Erreur FROM edi.FichierSortant WHERE CodeEdi = 'INPI_SUPDOUBLE_DEPOT'");
         Exiger(fichiers.Count == 1 && (int)fichiers[0][2]! == EtatsFichierSortant.Construit && (string)fichiers[0][3]! == "ZIP" && (string)fichiers[0][4]! == "INPIDOC" && fichiers[0][9] is null
-               && flux.All(f => (int)f[5]! == (int)fichiers[0][0]!),
+               && flux.All(f => Equals(f[5], fichiers[0][0])),
             "un zip (moins de 100 flux), construit, type ZIP, partenaire CFT de l'EDI ; chaque flux y est rattaché");
         if (fichiers.Count != 1) return;
         var nomZip = (string)fichiers[0][1]!;
@@ -371,15 +429,18 @@ internal static class BancInpi
         var nomXmlt = (string)fichiers[0][6]!;
         var prefixe = nomZip[..nomZip.IndexOf('T')];
         Exiger(entrees.Count == 1 + 2 * attendus.Count && entrees[0].Nom == nomXmlt && nomXmlt == $"{prefixe}TXMLTCS001PINPI.xml"
-               && entrees[0].Octets.SequenceEqual((byte[])fichiers[0][7]!) && File.Exists((string)fichiers[0][8]!) && File.ReadAllBytes((string)fichiers[0][8]!).SequenceEqual((byte[])fichiers[0][5]!),
+               && entrees[0].Octets.SequenceEqual((byte[])fichiers[0][7]!),
             $"le zip : le XML technique (séquence 1, gardé aussi à part) puis, par flux, son bordereau et son PDF ({entrees.Count} fichiers) ; déposé tel quel dans le dossier de sortie, rien n'est envoyé");
         var technique = XDocument.Load(new MemoryStream(entrees[0].Octets));
         var demandes = technique.Root!.Elements("demandeArchivageCentralisation").ToList();
+        var identites = pp.ToDictionary(p => p.Acte, p => p.Identite.Attendu);
+        var ppConformes = 0;
         var sequence = 2;
         var zipOk = true;
         var problemes = new List<string>();
         foreach (var f in flux)
         {
+            if ((int)f[2]! != EtatsFluxSortant.DansFichier) { zipOk = false; continue; }
             var idActe = (int)f[1]!;
             var a = actes[idActe];
             var bdx = $"{prefixe}TPIJTXS{sequence:000}PINPI.XML";
@@ -387,6 +448,20 @@ internal static class BancInpi
             var d = demandes.ElementAtOrDefault(sequence - 2);
             var infoArchivage = d?.Element("infoArchivageCentralisation")?.Element("infoArchivage");
             var bordereau = entrees.FirstOrDefault(e => e.Nom == bdx).Octets;
+            if (bordereau is not null && identites.TryGetValue(idActe, out var attendu))
+            {
+                // INPISupDoubleOrigBordereauXml.cs:68-80,233-243 : vérifier les champs dans le ZIP lui-même.
+                var xml = XDocument.Load(new MemoryStream(bordereau));
+                var entreprise = xml.Root?.Element("identificationDossier")?.Element("infoEntreprise");
+                var forme = entreprise?.Element("formeJuridique");
+                var categorie = (string)a[8]!;
+                var profil = xml.Root?.Element("infoDocument")?.Element("profilDocument");
+                var profilConforme = categorie is "B" or "K" ? profil?.Element("profilComptesAnnuels") is not null
+                    : profil?.Element("profilActe")?.Element("codeNatureActe")?.Value == (categorie switch { "P" => "R", "N" => "E", _ => "P" });
+                if (entreprise?.Element("denomination")?.Value == attendu && entreprise.Element("natureEntreprise")?.Value == "A"
+                    && forme?.Element("codeFormeJuridique")?.Value == "" && forme.Element("libelleFormeJuridique")?.Value == "" && profilConforme)
+                    ppConformes++;
+            }
             var document = entrees.FirstOrDefault(e => e.Nom == pdf).Octets;
             var lu = document is null ? null : PdfReader.Open(new MemoryStream(document), PdfDocumentOpenMode.Import);
             var pages = lu is null ? -1 : lu.PageCount;
@@ -396,10 +471,11 @@ internal static class BancInpi
             var cleAttendue = DepotsInpi.CleDemande("GRENOBLE-BANC", ((int)f[0]!).ToString(CultureInfo.InvariantCulture), "cle-du-banc-pas-un-secret");
             var ok = bordereau is not null && infoArchivage?.Element("fichierBordereauXml")?.Value == bdx && infoArchivage?.Element("fichierDocument")?.Value == pdf
                      && pages == pagesAttendues && sansGarde == true.Equals(a[7]) && cle == cleAttendue && d!.Element("referenceCentralisation")?.Element("identifiantCentralisation")?.Value == ((int)f[0]!).ToString(CultureInfo.InvariantCulture);
-            if (!ok) problemes.Add($"acte {idActe} : bordereau {(bordereau is null ? "absent" : "ok")}, pages {pages}/{pagesAttendues}, clé {(cle == cleAttendue ? "ok" : cle)}");
+            if (!ok) problemes.Add($"séquence {sequence} : bordereau {(bordereau is null ? "absent" : "ok")}, pages {pages}/{pagesAttendues}, clé {(cle == cleAttendue ? "ok" : "invalide")}");
             zipOk &= ok;
             sequence++;
         }
+        Exiger(ppConformes == pp.Count, $"ZIP : {ppConformes}/{pp.Count} bordereaux PP avec dénomination exacte, nature A, forme vide et profil conforme");
         Exiger(zipOk && demandes.Count == attendus.Count,
             $"par flux, dans l'ordre (séquences 2 à {sequence - 1}) : bordereau PIJTX…XML et PDF PIJTE…PDF nommés dans sa demande ; page de garde ôtée quand l'acte en a une (2 pages au lieu de 3) ; " +
             $"cléDemande = SHA-256(identifiant + n° du flux + clé) ({string.Join(" ; ", problemes)})");
@@ -428,6 +504,30 @@ internal static class BancInpi
         catch (InvalidOperationException e) { sansDossier = e; }
         Exiger(!parDefaut.EstActif(Greffe) && tousActifs.EstActif(Inactif) && sansDossier?.Message.Contains(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie) == true,
             $"activation : sans réglage ({EnvoiDepotsInpi.CleGreffes} vide) aucun greffe ne part ; « * » les active tous ; actif sans dossier de sortie = refus au démarrage");
+        // Deux actes jamais transmis deviennent éligibles, mais sans aucun nom ou sans aucun prénom.
+        // Le schéma d'une dénomination libre ne suffit pas pour refuser une identité partielle.
+        var sansNom = invalidesPp[0];
+        var sansPrenom = invalidesPp[1];
+        await Sql(v3.Connexion, """
+            UPDATE v2.INSCRIT_PP SET INSPP_NOM_USAGE = NULL, INSPP_PATRONYME = '  ' WHERE INSPP_ID_DSRCS = @d1;
+            UPDATE v2.INSCRIT_PP SET INSPP_PRENOM_USAGE = NULL, INSPP_PRENOMS_ETAT_CIVIL = '' WHERE INSPP_ID_DSRCS = @d2;
+            UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '1' WHERE ACTDP_ID_ACDPS IN (@a, @b);
+            """, ("@d1", sansNom.Dossier), ("@d2", sansPrenom.Dossier), ("@a", sansNom.Acte), ("@b", sansPrenom.Acte));
+        await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+        await Traiter(EnvoiDepotsInpi.ChargeConstruire);
+        foreach (var (id, motifRefus) in new[] { (sansNom.Acte, "nom d’usage"), (sansPrenom.Acte, "prénom") })
+        {
+            var erreur = await Scalaire(commune.Connexion, $"""
+                SELECT Erreur FROM edi.FluxSortant f WHERE f.RigId = {id} AND f.Etat = {EtatsFluxSortant.ErreurExtraction}
+                  AND f.IdFichier IS NULL AND f.Flux IS NULL AND NOT EXISTS (SELECT 1 FROM edi.PieceJointeSortant p WHERE p.IdFlux = f.Id)
+                """);
+            var etat = await Scalaire(v3.Connexion, $"""
+                SELECT ACTDP_INPI_ETAT FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = {id}
+                  AND NOT EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS = {id})
+                """);
+            Exiger(erreur is string message && message.Contains(motifRefus, StringComparison.OrdinalIgnoreCase) && etat is "1"
+                   && Directory.GetFiles(dossierSortie).Length == avant, $"PP sans {motifRefus} ni repli : erreur explicite, acte à 1, aucune pièce, transmission ni archive supplémentaire");
+        }
         try { Directory.Delete(dossierSortie, true); } catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message); }
     }
 
@@ -455,24 +555,10 @@ internal static class BancInpi
         return $"pages={d.PageCount} largeurs={string.Join(",", d.Pages.Cast<PdfPage>().Select(p => Math.Round(p.Width.Point).ToString(CultureInfo.InvariantCulture)))}";
     }
 
-    private static List<string> Ecarts(List<string> v2, List<string> v3)
+    private static int NombreEcarts(List<string> v2, List<string> v3)
     {
-        var ecarts = new List<string>();
-        for (var i = 0; i < Math.Max(v2.Count, v3.Count); i++)
-        {
-            var a = i < v2.Count ? v2[i] : "(absente)";
-            var b = i < v3.Count ? v3[i] : "(absente)";
-            if (a != b) ecarts.Add($"ligne {i + 1} : V2 « {Difference(a, b)} » / V3 « {Difference(b, a)} »");
-        }
-        return ecarts;
-    }
-
-    private static string Difference(string a, string b)
-    {
-        var i = 0;
-        while (i < a.Length && i < b.Length && a[i] == b[i]) i++;
-        var debut = Math.Max(0, i - 60);
-        return (debut > 0 ? "…" : "") + a[debut..Math.Min(a.Length, i + 140)].Replace("\r", "\\r").Replace("\n", "\\n");
+        // Ne pas faire figurer les données des dossiers dans les diagnostics.
+        return Math.Abs(v2.Count - v3.Count) + v2.Zip(v3).Count(l => l.First != l.Second);
     }
 
     private static async Task<(int Code, string Sortie)> Lancer(string exe, IEnumerable<string> arguments)

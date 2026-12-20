@@ -72,6 +72,22 @@ public static class LectureEncaissements
                     Convert.ToDecimal(r["SoldeAffaire"], CultureInfo.InvariantCulture), Convert.ToDecimal(r["SoldeClient"], CultureInfo.InvariantCulture)));
             }
         VentilationLue[] ventilations = [.. couples.Where(c => c.Montant != 0m)];
-        return new EncaissementDeDepart(payeur, ventilations.Sum(v => v.Montant), [.. factures], ventilations);
+        var modes = new List<ModeEncaissement>();
+        await using (var r = await LectureV2.LireAsync(baseGreffe, """
+            SELECT R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN FROM v2.MODE_PAIEMENT
+            WHERE R_MODEPAIEME_UTILISABLE_SAISIE = 1 ORDER BY R_MODEPAIEME_LIBELLE_ECRAN
+            """, ct))
+            while (await r.ReadAsync(ct))
+                modes.Add(new(r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()));
+
+        // RecuEncaissement.EditPdf prend l'adresse du premier client ventilé. L'agent peut la corriger pour ce reçu.
+        var adresse = "";
+        if (ventilations.Length > 0)
+        {
+            await using var r = await LectureV2.LireAsync(baseGreffe, FacturationV2.RequeteAdresseClient, ct,
+                new SqlParameter("@c", ventilations[0].IdClient));
+            if (await r.ReadAsync(ct)) adresse = FacturationV2.BlocAdresseClient(r).Replace('|', '\n');
+        }
+        return new EncaissementDeDepart(payeur, ventilations.Sum(v => v.Montant), [.. factures], ventilations, [.. modes], adresse);
     }
 }

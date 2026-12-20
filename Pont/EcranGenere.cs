@@ -234,7 +234,8 @@ public static partial class EcranGenere
     /// Envoie <paramref name="geste"/> à la route <paramref name="route"/> du serveur : ce qu'il rend, le refus de RIG v2 (422) tel quel,
     /// ou le motif d'une panne, jamais un faux succès. Aussi pour un écran fait main qui écrit par le même socle (Pont/EcranMaquettesEdition.cs).
     /// </summary>
-    internal static async Task<ResultatGeste> EnvoyerGesteAsync(ClientServeur serveur, string greffe, string route, GesteEcran geste)
+    internal static async Task<ResultatGeste> EnvoyerGesteAsync(ClientServeur serveur, string greffe, string route, GesteEcran geste,
+                                                               bool propagerPanne = false)
     {
         try
         {
@@ -244,7 +245,8 @@ public static partial class EcranGenere
         {
             return refus;
         }
-        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
+        // Une réponse perdue après validation du paiement ne permet pas de conclure à son échec.
+        catch (Exception e) when (!propagerPanne && e is (ErreurServeur or HttpRequestException or TaskCanceledException))
         {
             return new ResultatGeste(false, $"Rien n'est enregistré : {Motif(e, serveur, greffe)}");
         }

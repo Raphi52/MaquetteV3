@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 
@@ -175,6 +176,29 @@ internal static class EditionsV2
     /// Crystal .NET, REPORT_SQL pour une requete mise en tableau). Le libelle du document est son titre dans RIG v2.
     /// </summary>
     internal static ParametreEdition SansParametre(string libelle, string typeGeneration) => new("", libelle, typeGeneration, null, null);
+
+    /// <summary>Archive le PDF d'une émission simple dans la transaction de son édition (titres exécutoires et reçus).</summary>
+    internal static async Task<string> RangerPdfAsync(GesteEnCours geste, byte[] pdf, CancellationToken ct)
+    {
+        var nomFichier = $"{Guid.NewGuid():D}.pdf";
+        byte[] archive;
+        using (var memoire = new MemoryStream())
+        {
+            using (var zip = new ZipArchive(memoire, ZipArchiveMode.Create, leaveOpen: true))
+            await using (var entree = zip.CreateEntry(nomFichier).Open())
+                await entree.WriteAsync(pdf, ct);
+            archive = memoire.ToArray();
+        }
+        var numeroGed = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        var login = geste.Agent.CompteWindows;
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "pdf",
+            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
+            ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+        return numeroGed;
+    }
 
     /// <summary>
     /// LE FICHIER DE DONNEES XML d'une fusion Word (AsposeHelper.ToXML, SetFichierFlux, AmiAspose\AsposeHelper.cs:69-135 ; RIG v2 le range dans

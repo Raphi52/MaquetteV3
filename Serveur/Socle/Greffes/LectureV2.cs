@@ -29,11 +29,15 @@ public static partial class LectureV2
     }
 
     /// <summary>Execute une lecture sur la base V2 et rend son lecteur.</summary>
-    public static async Task<SqlDataReader> LireAsync(SqlConnection v2, string sql, CancellationToken ct,
+    public static Task<SqlDataReader> LireAsync(SqlConnection v2, string sql, CancellationToken ct,
                                                       params SqlParameter[] parametres)
+        => LireAsync(v2, null, sql, ct, parametres);
+
+    internal static async Task<SqlDataReader> LireAsync(SqlConnection v2, SqlTransaction? transaction, string sql, CancellationToken ct,
+                                                       params SqlParameter[] parametres)
     {
         ExigerLecture(sql);
-        var cmd = new SqlCommand(sql, v2) { CommandTimeout = 120 };
+        var cmd = new SqlCommand(sql, v2, transaction) { CommandTimeout = 120 };
         cmd.Parameters.AddRange(parametres);
         return await cmd.ExecuteReaderAsync(ct);
     }

@@ -3,6 +3,7 @@ using System.Data;
 using System.Globalization;
 using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Schema;
@@ -28,7 +29,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //      passe « envoyee » (BDCCR_ETAT_XML = 2), son bordereau « envoye » (BRDRC_ETAT_XML = 3, date et flux de transmission) ;
 //   2. CONSTRUIT un fichier par famille avec les flux de TOUS les greffes actifs : le meme document, numero de transmission = numero du
 //      fichier, toutes les annonces, puis « xsi:noNamespaceSchemaLocation », valide, zippe : IT{RCI,RCM,PCL,DPC}<aaaammjj><4 chiffres>.XML.zip ;
-//   3. ENVOIE le fichier (CFT) : PAS refait ici, la V3 depose le fichier dans le dossier de sortie, rien ne part.
+//   3. ENVOIE le fichier (CFT). La V3 ne fait aucun envoi. Contrairement a la V2, les etats du greffe
+//      ne changent qu'apres un retour positif du transport pour le ZIP exact. Sans lecteur, attente durable.
 // La V3 lit et ecrit la base V3 du greffe (v2.BODACC, v2.BORDEREAU, v2.TYPE_BODACC, v2.INSCRIPTION_RCS, rec.ActionRegistre,
 // rec.DossierRcs) et la base commune (edi.*). Banc de preuve, qui compare au code V2 joue sur les memes annonces de la copie de dev :
 // tests\EchangesCheck\Bodacc.cs. Planification : EnvoiAnnoncesBodacc (fin de ce fichier).
@@ -88,21 +90,32 @@ public static class AnnoncesBodacc
     /// </summary>
     public static async Task<bool> AExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, FamilleBodacc f, string greffe, DateTime debutSoiree,
                                                   CancellationToken ct)
+        => (await IdentifiantsAExtraireAsync(baseGreffe, commune, f, greffe, debutSoiree, ct)).Count != 0;
+
+    // Une ligne en attente de confirmation est encore « a envoyer » dans le greffe.
+    // L'ecarter avant de charger le schema et de serialiser de nouveau son XML.
+    private static async Task<List<int>> IdentifiantsAExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, FamilleBodacc f, string greffe,
+                                                        DateTime? debutSoiree, CancellationToken ct)
     {
         var ids = new List<int>();
-        await using (var cmd = new SqlCommand(SqlAExtraire(f) + ";", baseGreffe))
+        await using (var cmd = new SqlCommand(SqlAExtraire(f) + " ORDER BY 1;", baseGreffe))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
-        if (ids.Count == 0) return false;
+        if (ids.Count == 0) return ids;
         await using var deja = new SqlCommand("""
-            SELECT COUNT(DISTINCT RigId) FROM edi.FluxSortant
-            WHERE CodeEdi = @edi AND CodeGreffe = @g AND CreeLe >= @debut AND RigId IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
+            SELECT RigId FROM edi.FluxSortant
+            WHERE CodeEdi = @edi AND CodeGreffe = @g AND (CreeLe >= @debut OR Etat IN (1, 2) OR IdFichier IS NOT NULL)
+              AND RigId IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
             """, commune);
         deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = f.CodeEdi });
         deja.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
-        deja.Parameters.Add(new SqlParameter("@debut", SqlDbType.DateTime) { Value = debutSoiree });
+        deja.Parameters.Add(new SqlParameter("@debut", SqlDbType.DateTime) { Value = (object?)debutSoiree ?? DBNull.Value });
         deja.Parameters.Add(new SqlParameter("@ids", SqlDbType.VarChar, -1) { Value = string.Join(',', ids) });
-        return Convert.ToInt32(await deja.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) < ids.Count;
+        var traites = new HashSet<int>();
+        await using (var r = await deja.ExecuteReaderAsync(ct))
+            while (await r.ReadAsync(ct)) traites.Add(r.GetInt32(0));
+        ids.RemoveAll(traites.Contains);
+        return ids;
     }
 
     /// <summary>
@@ -112,11 +125,8 @@ public static class AnnoncesBodacc
     public static async Task<BilanExtraction> ExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, FamilleBodacc f,
                                                             SchemaBodacc schema, Func<DateTime> maintenant, CancellationToken ct)
     {
-        var ids = new List<int>();
         var erreurs = new List<string>();
-        await using (var cmd = new SqlCommand(SqlAExtraire(f) + (f.ParBordereau ? " ORDER BY BRDRC_ID_BRDRC ASC;" : " ORDER BY BDCCR_ID_BDCRC ASC;"), baseGreffe))
-        await using (var r = await cmd.ExecuteReaderAsync(ct))
-            while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
+        var ids = await IdentifiantsAExtraireAsync(baseGreffe, commune, f, greffe, null, ct);
         var schemas = ids.Count == 0 ? null : ChargerSchema(schema.Validateur);
         var extraits = 0;
         foreach (var id in ids)
@@ -131,6 +141,18 @@ public static class AnnoncesBodacc
 
     private static string Classe(FamilleBodacc f) => f == A ? "BodaccAEdiSortant" : f == B ? "BodaccBEdiSortant" : f == C ? "BodaccCEdiSortant" : "BodaccPclEdiSortant";
 
+    // Meme verrou pour l'extraction, l'affectation a un fichier et la reprise, y compris entre serveurs.
+    private static Task VerrouillerAsync(SqlConnection cn, SqlTransaction tx, FamilleBodacc f, CancellationToken ct) =>
+        EcrireAsync(cn, tx, ct, """
+            DECLARE @r int;
+            EXEC @r = sp_getapplock @Resource = @cle, @LockMode = 'Exclusive', @LockOwner = 'Transaction';
+            IF @r < 0 THROW 51000, 'Verrou de la famille BODACC indisponible', 1;
+            """, ("@cle", $"edi-construire-{f.CodeEdi}"));
+
+    private static string EmpreinteSource(FamilleBodacc f) => f.ParBordereau
+        ? "HASHBYTES('SHA2_256', CONVERT(nvarchar(max), BRDRC_DONNEES_XML))"
+        : "HASHBYTES('SHA2_256', CONCAT(BDCCR_TYPE_ANNONCE, N':', CONVERT(nvarchar(max), BDCCR_FLUX_XML)))";
+
     /// <summary>
     /// ExtraireRig(greffe, id) de la V2 (BodaccAEdiSortant.cs:39-116 ; PCL : BodaccPclEdiSortant.cs:39-108). Vrai si l'annonce est traitee
     /// (meme en erreur : son flux la porte), faux si elle n'a pas pu l'etre (introuvable, base injoignable).
@@ -142,8 +164,8 @@ public static class AnnoncesBodacc
         {
             // L'annonce (PCL : le bordereau), ou rien : « Impossible de charger le bodacc d'id {0} sur le greffe {1} » (:43-46).
             var ligne = await LireAsync(baseGreffe, f.ParBordereau
-                ? "SELECT BRDRC_DONNEES_XML AS Xml, BRDRC_NUMERO_BORDEREAU AS Numero, BRDRC_NOMBRE AS Nombre FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = @id;"
-                : "SELECT BDCCR_TYPE_ANNONCE AS TypeAnnonce, BDCCR_FLUX_XML AS Xml, BDCCR_ID_BRDRC AS Bordereau, BDCCR_IDENTIFIANT_CLIENT AS Identifiant, BDCCR_TYPE_BODACC AS TypeBodacc FROM v2.BODACC WHERE BDCCR_ID_BDCRC = @id;",
+                ? $"SELECT {EmpreinteSource(f)} AS Empreinte, BRDRC_DONNEES_XML AS Xml, BRDRC_NUMERO_BORDEREAU AS Numero, BRDRC_NOMBRE AS Nombre FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = @id;"
+                : $"SELECT {EmpreinteSource(f)} AS Empreinte, BDCCR_TYPE_ANNONCE AS TypeAnnonce, BDCCR_FLUX_XML AS Xml, BDCCR_ID_BRDRC AS Bordereau, BDCCR_IDENTIFIANT_CLIENT AS Identifiant, BDCCR_TYPE_BODACC AS TypeBodacc FROM v2.BODACC WHERE BDCCR_ID_BDCRC = @id;",
                 ct, ("@id", id));
             if (ligne is null)
             {
@@ -157,7 +179,6 @@ public static class AnnoncesBodacc
             var etat = EtatsFluxSortant.Extrait;
             Func<int, string>? erreur = null;
             byte[]? flux = null;
-            var valide = false;
             const string Absent = "Le schéma validateur (SchemaValidateur) ou la localisation du schéma (SchemaLocation) du {0} est absent(e).";
             if (string.IsNullOrEmpty(schema.Validateur) || string.IsNullOrEmpty(schema.Localisation))
                 erreur = idFlux => Formater("Erreur durant la création du document XML correspondant au flux sortant d'id. {0} : {1}", idFlux, string.Format(CultureInfo.InvariantCulture, Absent, f.Nom));
@@ -172,8 +193,7 @@ public static class AnnoncesBodacc
                 {
                     flux = Serialiser(document);
                     var validation = Valider(flux, schemas, schema.Validateur);
-                    valide = validation is null;
-                    if (!valide) erreur = _ => Formater(validation!);   // SetErreurExtraction(..., messError) sans argument (:79)
+                    if (validation is not null) erreur = _ => Formater(validation);   // SetErreurExtraction(..., messError) sans argument (:79)
                 }
             }
             if (erreur is not null) etat = EtatsFluxSortant.ErreurExtraction;
@@ -186,6 +206,16 @@ public static class AnnoncesBodacc
             int idFlux;
             await using (var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct))
             {
+                await VerrouillerAsync(commune, tx, f, ct);
+                // La selection des annonces precede la transaction. Un autre passage a pu terminer entre-temps.
+                await using var deja = new SqlCommand("""
+                    SELECT 1 FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g AND RigId = @id
+                      AND (Etat IN (1, 2) OR IdFichier IS NOT NULL);
+                    """, commune, tx);
+                deja.Parameters.AddWithValue("@edi", f.CodeEdi);
+                deja.Parameters.AddWithValue("@g", greffe);
+                deja.Parameters.AddWithValue("@id", id);
+                if (await deja.ExecuteScalarAsync(ct) is not null) return true;
                 idFlux = await FluxSortants.EcrireAsync(commune, tx, f.CodeEdi, greffe, id, etat, flux, "XML", reference, null, dateTraitement, ct);
                 if (erreur is not null)
                 {
@@ -196,21 +226,18 @@ public static class AnnoncesBodacc
                     await maj.ExecuteNonQueryAsync(ct);
                     erreurs.Add($"{Classe(f)}.ExtraireRig : {message}");
                 }
+                else
+                    await EcrireAsync(commune, tx, ct, """
+                        UPDATE edi.BodaccSource SET IdBordereau = @b, Empreinte = @empreinte, EmpreinteFlux = @xml
+                        WHERE IdFlux = @flux AND IdFichier IS NULL;
+                        IF @@ROWCOUNT = 0
+                            INSERT edi.BodaccSource (IdFlux, CodeEdi, CodeGreffe, RigId, IdBordereau, Empreinte, EmpreinteFlux)
+                            VALUES (@flux, @edi, @g, @id, @b, @empreinte, @xml);
+                        """, ("@flux", idFlux), ("@edi", f.CodeEdi), ("@g", greffe), ("@id", id),
+                             ("@b", f.ParBordereau ? id : ligne["Bordereau"]!), ("@empreinte", ligne["Empreinte"]!),
+                             ("@xml", SHA256.HashData(flux!)));
                 await tx.CommitAsync(ct);
             }
-
-            // Valide : l'annonce passe « envoyee », son bordereau « envoye » avec la date et le flux de transmission (:71-80 ; PCL :74-79),
-            // apres le flux (la V2 les ecrit juste avant de valider sa transaction EDI ; meme etat final, et une annonce n'est jamais
-            // marquee envoyee sans flux).
-            if (valide)
-                await EcrireAsync(baseGreffe, ct, f.ParBordereau
-                    ? "UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML = '3', BRDRC_DATE_TRANSMISSION = @le, BRDRC_ID_TRANSMISSION_XML = @flux WHERE BRDRC_ID_BRDRC = @id;"
-                    : """
-                      UPDATE v2.BODACC SET BDCCR_ETAT_XML = '2' WHERE BDCCR_ID_BDCRC = @id;
-                      UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML = '3', BRDRC_DATE_TRANSMISSION = @le, BRDRC_ID_TRANSMISSION_XML = @flux
-                      WHERE BRDRC_ID_BRDRC = (SELECT BDCCR_ID_BRDRC FROM v2.BODACC WHERE BDCCR_ID_BDCRC = @id);
-                      """,
-                    ("@id", id), ("@flux", idFlux), ("@le", dateTraitement.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)));
             return true;
         }
         catch (Exception e) when (e is SqlException or InvalidOperationException or IOException)
@@ -306,8 +333,13 @@ public static class AnnoncesBodacc
     {
         try
         {
-            using var lecteur = new StringReader("<listeAvis>" + xml + "</listeAvis>");
+            // PROC_ENV_BOD fournit deja listeAvis. Une double enveloppe serait deserialisee
+            // sans erreur en une liste vide, y compris si l'avis interne est invalide.
+            var enveloppe = xml?.TrimStart().StartsWith("<listeAvis", StringComparison.Ordinal) == true;
+            using var lecteur = new StringReader(enveloppe ? xml! : "<listeAvis>" + xml + "</listeAvis>");
             var liste = Serialiseur(f.ChampListe.FieldType, "listeAvis").Deserialize(lecteur)!;
+            if (!Genres.Any(genre => f.Champ(genre).GetValue(liste) is Array { Length: > 0 }))
+                return "Le bordereau ne contient aucun avis.";
             foreach (var genre in Genres)
                 if (f.Champ(genre).GetValue(liste) is Array avis) Ajouter(f, document, genre, avis.Cast<object>());
             return null;
@@ -427,9 +459,11 @@ public static class AnnoncesBodacc
                                                                 Func<DateTime> maintenant, CancellationToken ct)
     {
         var erreurs = new List<string>();
-        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        await using (var verrou = new SqlCommand($"EXEC sp_getapplock @Resource = N'edi-construire-{f.CodeEdi}', @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = -1;", commune, tx))
-            await verrou.ExecuteNonQueryAsync(ct);
+        if (!string.IsNullOrWhiteSpace(dossierSortie))
+            await DeposerAsync(commune, f, greffesActifs, dossierSortie, maintenant, ct);
+        // Garder les flux lus stables jusqu'au controle de leur empreinte dans la meme transaction.
+        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        await VerrouillerAsync(commune, tx, f, ct);
         var flux = await FluxSortants.AReunirAsync(commune, tx, f.CodeEdi, greffesActifs, ct);
         if (flux.Count == 0) return null;
         var dateTraitement = maintenant();
@@ -455,14 +489,14 @@ public static class AnnoncesBodacc
         var nomBase = f.PrefixeFichier + dateTraitement.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + numero[^4..];
         var xml = Fichier(document, schema.Localisation);
         var validation = Valider(xml, ChargerSchema(schema.Validateur), schema.Validateur);
-        if (validation is not null)
+        if (validation is not null || integres.Count == 0)
         {
             // Document invalide : la V2 ne fait pas le zip, l'enregistrement du fichier leve et annule SA transaction (:187-234) -- il ne
             // reste que la ligne « en erreur de construction » de Sauve(null), sans nom ni message ; les flux restent a reunir (meme ceux qui
             // n'ont pas pu etre relus : leur erreur n'est ecrite que dans la transaction annulee). La V3 laisse le meme etat ; le message
             // va au journal technique.
             await tx.CommitAsync(ct);
-            erreurs.Add($"{Classe(f)}.ConstruireFichier : Erreur d'enregistrement du bodacc xml/zip : {validation}");
+            erreurs.Add($"{Classe(f)}.ConstruireFichier : Erreur d'enregistrement du bodacc xml/zip : {validation ?? "aucun flux intégrable"}");
             erreurs.Add($"{Classe(f)}.ConstruireFichier : La construction du fichier sortant a échoué");
             return new FichierConstruit(id, nomBase + ".XML.zip", [], 0, null, erreurs);
         }
@@ -487,28 +521,236 @@ public static class AnnoncesBodacc
         }
         var nom = nomBase + ".XML.zip";
 
-        // Ecrit sous un nom provisoire, renomme une fois la base a jour (comme AvisRcsBanqueDeFrance) : un fichier du dossier de sortie est
-        // toujours un fichier inscrit.
-        string? chemin = null, provisoire = null;
+        // Valider les octets et la composition AVANT le premier acces au disque. Chemin reste NULL
+        // jusqu'au renommage. Une panne n'oblige ainsi ni a reextraire, ni a renumeroter.
+        await FluxSortants.FinirFichierAsync(commune, tx, id, nom, contenu, null, integres, dateTraitement, ct);
+        await EcrireAsync(commune, tx, ct, """
+            INSERT edi.BodaccTransmission (IdFichier, Empreinte, NombreFlux) VALUES (@id, @empreinte, @nombre);
+            UPDATE s SET IdFichier = @id FROM edi.BodaccSource s JOIN edi.FluxSortant f ON f.Id = s.IdFlux
+              AND f.CodeGreffe = s.CodeGreffe AND f.CodeEdi = s.CodeEdi AND f.RigId = s.RigId
+              AND HASHBYTES('SHA2_256', f.Flux) = s.EmpreinteFlux
+            WHERE f.IdFichier = @id AND s.IdFichier IS NULL;
+            IF @@ROWCOUNT <> @nombre THROW 51000, 'Flux BODACC manquant ou modifie depuis son extraction', 1;
+            """, ("@id", id), ("@empreinte", SHA256.HashData(contenu)), ("@nombre", integres.Count));
+        await tx.CommitAsync(ct);
+        string? chemin = null;
         if (!string.IsNullOrWhiteSpace(dossierSortie))
         {
-            Directory.CreateDirectory(dossierSortie);
+            await DeposerAsync(commune, f, greffesActifs, dossierSortie, maintenant, ct);
             chemin = Path.Combine(dossierSortie, nom);
-            provisoire = chemin + ".encours";
-            await File.WriteAllBytesAsync(provisoire, contenu, ct);
         }
-        try
+        return new FichierConstruit(id, nom, contenu, integres.Count, chemin, erreurs);
+    }
+
+    // Un redemarrage entre le renommage et la seconde transaction retrouve exactement les memes octets.
+    // Un ancien nom reutilise pour un autre contenu reste intact, l'erreur est visible et la reprise reste due.
+    private static async Task DeposerAsync(SqlConnection cn, FamilleBodacc f, IReadOnlyCollection<string> actifs,
+                                           string dossier, Func<DateTime> maintenant, CancellationToken ct)
+    {
+        while (true)
         {
-            await FluxSortants.FinirFichierAsync(commune, tx, id, nom, contenu, chemin, integres, dateTraitement, ct);
+            await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+            await VerrouillerAsync(cn, tx, f, ct);
+            await using var cmd = new SqlCommand("""
+                SELECT TOP (1) a.Id, a.Nom, a.Contenu, t.Empreinte
+                FROM edi.FichierSortant a JOIN edi.BodaccTransmission t ON t.IdFichier = a.Id
+                WHERE a.CodeEdi = @edi AND a.Etat = @construit AND a.Chemin IS NULL AND t.DeposeLe IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM edi.BodaccSource s WHERE s.IdFichier = a.Id
+                                  AND s.CodeGreffe NOT IN (SELECT value FROM STRING_SPLIT(@actifs, ',')))
+                ORDER BY a.Id;
+                """, cn, tx);
+            cmd.Parameters.AddWithValue("@edi", f.CodeEdi);
+            cmd.Parameters.AddWithValue("@construit", EtatsFichierSortant.Construit);
+            cmd.Parameters.AddWithValue("@actifs", string.Join(',', actifs));
+            int id;
+            string nom;
+            byte[] contenu;
+            await using (var r = await cmd.ExecuteReaderAsync(ct))
+            {
+                if (!await r.ReadAsync(ct)) return;
+                id = r.GetInt32(0);
+                nom = r.GetString(1);
+                contenu = (byte[])r[2];
+                if (Path.GetFileName(nom) != nom || !SHA256.HashData(contenu).SequenceEqual((byte[])r[3]))
+                    throw new InvalidDataException($"Archive BODACC {id} alteree.");
+            }
+            Directory.CreateDirectory(dossier);
+            var chemin = Path.Combine(dossier, nom);
+            if (!File.Exists(chemin))
+            {
+                var provisoire = chemin + "." + Guid.NewGuid().ToString("N") + ".encours";
+                try
+                {
+                    await File.WriteAllBytesAsync(provisoire, contenu, ct);
+                    File.Move(provisoire, chemin, overwrite: false);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    throw new IOException($"Dépôt BODACC {id} ({nom}) impossible. L'archive est conservée pour reprise.", e);
+                }
+                finally { File.Delete(provisoire); }
+            }
+            else if (!(await File.ReadAllBytesAsync(chemin, ct)).SequenceEqual(contenu))
+                throw new IOException($"Un autre fichier occupe le nom {nom}.");
+            await EcrireAsync(cn, tx, ct, """
+                UPDATE edi.FichierSortant SET Chemin = @chemin, Etat = @depose WHERE Id = @id;
+                UPDATE edi.BodaccTransmission SET DeposeLe = @le WHERE IdFichier = @id;
+                """, ("@id", id), ("@depose", EtatsFichierSortant.Depose), ("@chemin", chemin), ("@le", maintenant()));
             await tx.CommitAsync(ct);
         }
-        catch when (provisoire is not null)
+    }
+
+    internal static async Task<List<int>> EnAttenteAsync(SqlConnection cn, FamilleBodacc f, string greffe,
+                                                       bool depot, bool lecteur, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT a.Id FROM edi.BodaccTransmission t JOIN edi.FichierSortant a ON a.Id = t.IdFichier
+            WHERE a.CodeEdi = @edi AND t.Applique = 0
+              AND ((@depot = 1 AND t.DeposeLe IS NULL) OR
+                   (@depot = 0 AND t.DeposeLe IS NOT NULL AND (@lecteur = 1 OR t.ConfirmeLe IS NOT NULL)))
+              AND EXISTS (SELECT 1 FROM edi.BodaccSource s WHERE s.IdFichier = a.Id AND s.CodeGreffe = @g)
+            ORDER BY a.Id;
+            """, cn);
+        cmd.Parameters.AddWithValue("@edi", f.CodeEdi);
+        cmd.Parameters.AddWithValue("@g", greffe);
+        cmd.Parameters.AddWithValue("@depot", depot);
+        cmd.Parameters.AddWithValue("@lecteur", lecteur);
+        var ids = new List<int>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
+        return ids;
+    }
+
+    // Le seul point d'entree de la confirmation est le lecteur du transport configure sur le serveur.
+    // Lire le retour hors transaction. Un fichier deja confirme se reprend sans contacter le transport.
+    internal static async Task ConfirmerAsync(SqlConnection cn, FamilleBodacc f, int id, CatalogueGreffes catalogue,
+                                               Func<string, bool> actif, ILecteurResultatsCft? lecteur, DateTime maintenant, CancellationToken ct)
+    {
+        var retour = lecteur is not null && await LireAsync(cn,
+            "SELECT 1 AS Attente FROM edi.BodaccTransmission WHERE IdFichier = @id AND ConfirmeLe IS NULL;", ct, ("@id", id)) is not null
+            ? await lecteur.LireAsync(id, ct) : null;
+
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        await VerrouillerAsync(cn, tx, f, ct);
+        await using var cmd = new SqlCommand("""
+            SELECT a.Nom, a.Etat, t.Empreinte, t.DeposeLe, t.ConfirmeLe, t.NombreFlux, a.IdfCft, t.IdtCft,
+                   HASHBYTES('SHA2_256', a.Contenu)
+            FROM edi.FichierSortant a JOIN edi.BodaccTransmission t WITH (UPDLOCK) ON t.IdFichier = a.Id
+            WHERE a.Id = @id AND a.CodeEdi = @edi AND t.Applique = 0 AND t.DeposeLe IS NOT NULL AND a.Chemin IS NOT NULL;
+            SELECT s.IdFlux, s.CodeGreffe, s.RigId, s.IdBordereau, s.Empreinte
+            FROM edi.BodaccSource s JOIN edi.FluxSortant x ON x.Id = s.IdFlux
+                AND x.IdFichier = s.IdFichier AND x.CodeEdi = s.CodeEdi AND x.CodeGreffe = s.CodeGreffe AND x.RigId = s.RigId
+                AND HASHBYTES('SHA2_256', x.Flux) = s.EmpreinteFlux
+            WHERE s.IdFichier = @id AND s.CodeEdi = @edi AND x.Etat = @integre ORDER BY s.CodeGreffe, s.IdFlux;
+            """, cn, tx);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@edi", f.CodeEdi);
+        cmd.Parameters.AddWithValue("@integre", EtatsFluxSortant.DansFichier);
+        var sources = new List<Source>();
+        byte[] empreinte;
+        DateTime? confirme;
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
         {
-            File.Delete(provisoire);
-            throw;
+            if (!await r.ReadAsync(ct)) return;
+            var nom = r.GetString(0);
+            var etat = r.GetInt32(1);
+            empreinte = (byte[])r[2];
+            confirme = r.IsDBNull(4) ? null : r.GetDateTime(4);
+            var nombre = r.GetInt32(5);
+            if (r.IsDBNull(8) || !empreinte.SequenceEqual((byte[])r[8]))
+                throw new InvalidDataException($"Archive BODACC {id} modifiee apres le depot.");
+            if (confirme is null)
+            {
+                if (retour is null) return;
+                if (etat is not (EtatsFichierSortant.Depose or EtatsFichierSortant.EnvoiCftErreur)
+                    || retour.IdFichier != id || retour.CodeEdi != f.CodeEdi || retour.Nom != nom
+                    || !string.Equals(retour.Sha256, Convert.ToHexString(empreinte), StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrWhiteSpace(retour.IdEnvoi) || retour.IdEnvoi.Length > 128
+                    || string.IsNullOrWhiteSpace(retour.InfosEnvoi) || retour.InfosEnvoi.Length > 128
+                    || retour.RecuLe < r.GetDateTime(3) || retour.RecuLe > maintenant)
+                    throw new InvalidDataException($"Retour CFT invalide pour le fichier BODACC {id}.");
+                if (!retour.Resultat && etat == EtatsFichierSortant.EnvoiCftErreur && r.GetString(7) == retour.IdEnvoi) return;
+            }
+            else if (etat != EtatsFichierSortant.EnvoiCftSucces || r.IsDBNull(6) || r.IsDBNull(7))
+                throw new InvalidDataException($"Confirmation CFT incomplete pour le fichier BODACC {id}.");
+            await r.NextResultAsync(ct);
+            while (await r.ReadAsync(ct))
+                sources.Add(new Source(r.GetInt32(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3), (byte[])r[4]));
+            if (sources.Count != nombre || sources.Any(s => !actif(s.Greffe)))
+                throw new InvalidDataException($"Flux manquant, modifie ou greffe inactif pour le fichier BODACC {id}.");
         }
-        if (provisoire is not null) File.Move(provisoire, chemin!, overwrite: false);
-        return new FichierConstruit(id, nom, contenu, integres.Count, chemin, erreurs);
+        if (confirme is null)
+        {
+            // Le retour positif doit survivre a l'indisponibilite d'un greffe, meme si le
+            // transport ne le represente jamais. Une relecture concurrente observe le premier succes.
+            await EcrireAsync(cn, tx, ct, """
+                UPDATE edi.BodaccTransmission SET IdtCft = @idt, ConfirmeLe = CASE WHEN @ok = 1 THEN @le END WHERE IdFichier = @id;
+                UPDATE edi.FichierSortant SET Etat = @etat, IdfCft = @idf,
+                    Erreur = CASE WHEN @ok = 0 THEN 'L''envoi CFT a échoué.' END WHERE Id = @id;
+                """, ("@id", id), ("@ok", retour!.Resultat), ("@idt", retour.IdEnvoi), ("@idf", retour.InfosEnvoi),
+                     ("@etat", retour.Resultat ? EtatsFichierSortant.EnvoiCftSucces : EtatsFichierSortant.EnvoiCftErreur), ("@le", retour.RecuLe));
+            await tx.CommitAsync(ct);
+            if (!retour.Resultat) return;
+            confirme = retour.RecuLe;
+        }
+        else await tx.CommitAsync(ct);
+
+        foreach (var groupe in sources.GroupBy(s => s.Greffe))
+        {
+            await using var greffe = await catalogue.OuvrirBaseV3Async(groupe.Key, ct);
+            await AppliquerAsync(greffe, f, id, empreinte, confirme.Value, groupe, ct);
+        }
+        await EcrireAsync(cn, ct, "UPDATE edi.BodaccTransmission SET Applique = 1 WHERE IdFichier = @id AND Applique = 0;", ("@id", id));
+    }
+
+    private sealed record Source(int IdFlux, string Greffe, int RigId, int Bordereau, byte[] Empreinte);
+
+    // Chaque greffe est autonome, y compris si les deux serveurs SQL sont distincts.
+    // Le recu local empêche de rejouer un greffe deja valide si le suivant est indisponible.
+    private static async Task AppliquerAsync(SqlConnection cn, FamilleBodacc f, int fichier, byte[] empreinte,
+                                             DateTime confirmeLe, IGrouping<string, Source> sources, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        await using var recu = new SqlCommand("""
+            SELECT CodeGreffe, Empreinte FROM edi.BodaccApplication WITH (UPDLOCK, HOLDLOCK) WHERE IdFichier = @id;
+            """, cn, tx);
+        recu.Parameters.AddWithValue("@id", fichier);
+        await using (var r = await recu.ExecuteReaderAsync(ct))
+            if (await r.ReadAsync(ct))
+            {
+                if (r.GetString(0) != sources.Key || !empreinte.SequenceEqual((byte[])r[1]))
+                    throw new InvalidDataException($"Autre fichier BODACC deja applique sous le numero {fichier}.");
+                return;
+            }
+
+        foreach (var s in sources)
+        {
+            // PCL : le flux designe directement le bordereau. A/B/C : ne clore que le dernier avis
+            // d'un bordereau entierement transmis. Conserver toute transmission historique.
+            var sql = f.ParBordereau
+                ? $"""
+                    UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML = '3', BRDRC_DATE_TRANSMISSION = @le, BRDRC_ID_TRANSMISSION_XML = @flux
+                    WHERE BRDRC_ID_BRDRC = @id AND @id = @b AND BRDRC_TYPE_BODACC IN {Types(f)}
+                      AND BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND {EmpreinteSource(f)} = @source;
+                    IF @@ROWCOUNT <> 1 THROW 51000, 'Bordereau PCL absent, modifie ou deja transmis', 1;
+                    """
+                : $"""
+                    UPDATE a SET BDCCR_ETAT_XML = '2'
+                    FROM v2.BODACC a JOIN v2.BORDEREAU b WITH (UPDLOCK, HOLDLOCK) ON b.BRDRC_ID_BRDRC = a.BDCCR_ID_BRDRC
+                    WHERE a.BDCCR_ID_BDCRC = @id AND a.BDCCR_ID_BRDRC = @b AND a.BDCCR_ETAT_XML = '1'
+                      AND b.BRDRC_TYPE_BODACC IN {Types(f)} AND b.BRDRC_ETAT_XML IN ('2','3') AND {EmpreinteSource(f)} = @source;
+                    IF @@ROWCOUNT <> 1 THROW 51000, 'Annonce BODACC absente, modifiee ou deja transmise', 1;
+                    UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML = '3', BRDRC_DATE_TRANSMISSION = @le, BRDRC_ID_TRANSMISSION_XML = @flux
+                    WHERE BRDRC_ID_BRDRC = @b AND BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM v2.BODACC WITH (UPDLOCK, HOLDLOCK) WHERE BDCCR_ID_BRDRC = @b
+                                      AND (BDCCR_ETAT_XML IS NULL OR BDCCR_ETAT_XML <> '2'));
+                    """;
+            await EcrireAsync(cn, tx, ct, sql, ("@id", s.RigId), ("@b", s.Bordereau), ("@source", s.Empreinte),
+                ("@flux", s.IdFlux), ("@le", confirmeLe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)));
+        }
+        await EcrireAsync(cn, tx, ct, "INSERT edi.BodaccApplication (IdFichier, CodeGreffe, Empreinte) VALUES (@id, @g, @empreinte);",
+                           ("@id", fichier), ("@g", sources.Key), ("@empreinte", empreinte));
+        await tx.CommitAsync(ct);
     }
 
     private static string? Texte(object? v) => v switch { null => null, string s => s, _ => Convert.ToString(v, CultureInfo.InvariantCulture) };
@@ -529,7 +771,9 @@ public static class AnnoncesBodacc
     private static async Task EcrireAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct, string sql, params (string Nom, object Valeur)[] p)
     {
         await using var cmd = new SqlCommand(sql, cn, tx);
-        foreach (var (n, v) in p) cmd.Parameters.AddWithValue(n, v);
+        foreach (var (n, v) in p)
+            if (v is DateTime date) cmd.Parameters.Add(n, SqlDbType.DateTime2).Value = date;
+            else cmd.Parameters.AddWithValue(n, v);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 }
@@ -547,7 +791,8 @@ public static class AnnoncesBodacc
 /// renverrait toutes. Elles doivent etre passees a 2 avant (traitements.md, ligne BODACC).
 /// </summary>
 public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision,
-                                        IConfiguration configuration, ILogger<EnvoiAnnoncesBodacc> log, TimeProvider? horloge = null)
+                                        IConfiguration configuration, ILogger<EnvoiAnnoncesBodacc> log, TimeProvider? horloge = null,
+                                        ILecteurResultatsCft? lecteurCft = null)
     : ITraitementDeFond, ITachePlanifiee
 {
     /// <summary>L'heure du serveur (TimeProvider.System ; un banc joue la soiree a l'heure qu'il choisit) : elle date les flux et les fichiers.</summary>
@@ -557,7 +802,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
 
     public const string NomTraitement = "echanges-bodacc";
 
-    public const string ChargeExtraire = "extraire", ChargeConstruire = "construire";
+    public const string ChargeExtraire = "extraire", ChargeConstruire = "construire", ChargeConfirmer = "confirmer";
 
     /// <summary>Les greffes dont la V3 envoie les annonces : codes separes par des virgules, ou « * ». Vide : aucun.</summary>
     public const string CleGreffes = "Echanges:Bodacc:Greffes";
@@ -632,7 +877,15 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
         {
             await using var cn = await commune.OuvrirAsync(ct);
             foreach (var f in AnnoncesBodacc.Familles)
-                if ((await FluxSortants.AReunirAsync(cn, null, f.CodeEdi, [greffe.Code], ct)).Count > 0) { charges.Add(ChargeConstruire); break; }
+                if ((await FluxSortants.AReunirAsync(cn, null, f.CodeEdi, [greffe.Code], ct)).Count > 0 ||
+                    (await AnnoncesBodacc.EnAttenteAsync(cn, f, greffe.Code, true, false, ct)).Count > 0)
+                { charges.Add(ChargeConstruire); break; }
+        }
+        await using (var cn = await commune.OuvrirAsync(ct))
+        {
+            foreach (var f in AnnoncesBodacc.Familles)
+                if ((await AnnoncesBodacc.EnAttenteAsync(cn, f, greffe.Code, false, lecteurCft is not null, ct)).Count > 0)
+                { charges.Add(ChargeConfirmer); break; }
         }
         return charges;
     }
@@ -640,6 +893,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
     public async Task TraiterAsync(ElementFile element, CancellationToken ct)
     {
         var greffe = element.CodeGreffe ?? "";
+        if (!EstActif(greffe)) return;
         try
         {
             await using var cn = await commune.OuvrirAsync(ct);
@@ -659,13 +913,35 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
                 var actifs = (await catalogue.ListerAsync(ct)).Where(g => g.BaseV3CreeeLe is not null && EstActif(g.Code)).Select(g => g.Code).ToList();
                 foreach (var f in AnnoncesBodacc.Familles)
                 {
-                    var fichier = await AnnoncesBodacc.ConstruireAsync(cn, f, Schema(f), actifs, dossierSortie, Maintenant, ct);
-                    if (fichier is null) continue;
-                    log.LogInformation("BODACC {Famille} : fichier {Nom} construit ({Flux} flux), déposé dans {Chemin}", f.Nom, fichier.Nom, fichier.Flux, fichier.Chemin);
-                    erreurs.AddRange(fichier.Erreurs);
+                    // Chaque famille a sa transaction et sa reprise. Une cible occupee ne
+                    // doit ni bloquer les autres archives, ni faire perdre leur diagnostic.
+                    try
+                    {
+                        var fichier = await AnnoncesBodacc.ConstruireAsync(cn, f, Schema(f), actifs, dossierSortie, Maintenant, ct);
+                        if (fichier is null) continue;
+                        if (fichier.Chemin is not null)
+                            log.LogInformation("BODACC {Famille} : fichier {Nom} déposé dans {Chemin}, en attente du retour CFT", f.Nom, fichier.Nom, fichier.Chemin);
+                        erreurs.AddRange(fichier.Erreurs);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or SqlException or InvalidOperationException)
+                    {
+                        erreurs.Add($"BODACC {f.Nom}, construction ou dépôt à reprendre : {e.Message}");
+                    }
                 }
             }
-            else throw new InvalidOperationException($"Charge inconnue pour {NomTraitement} : « {element.Charge} » (attendu « {ChargeExtraire} » ou « {ChargeConstruire} »).");
+            else if (element.Charge == ChargeConfirmer)
+            {
+                foreach (var f in AnnoncesBodacc.Familles)
+                    foreach (var id in await AnnoncesBodacc.EnAttenteAsync(cn, f, greffe, false, lecteurCft is not null, ct))
+                    {
+                        try { await AnnoncesBodacc.ConfirmerAsync(cn, f, id, catalogue, EstActif, lecteurCft, Maintenant(), ct); }
+                        catch (Exception e) when (e is not OperationCanceledException)
+                        {
+                            erreurs.Add($"BODACC {f.Nom}, fichier {id} en attente de reprise : {e.Message}");
+                        }
+                    }
+            }
+            else throw new InvalidOperationException($"Charge inconnue pour {NomTraitement} : « {element.Charge} » (attendu « {ChargeExtraire} », « {ChargeConstruire} » ou « {ChargeConfirmer} »).");
 
             // Une annonce en echec n'arrete pas les autres : la V2 la journalise et l'envoie par courriel a l'administrateur de l'EDI
             // (FluxSortant._SetErreur) ; la V3 l'ecrit au journal technique, que la supervision alerte.

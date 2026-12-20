@@ -257,6 +257,7 @@ public partial class FenetreDocument : Window
 /// </summary>
 public sealed class AfficheurFenetres : Pont.IAfficheurDocuments
 {
-    public void Montrer(NoeudGed piece, IReadOnlyList<(string Libelle, string Valeur)> valeurs)
-        => Application.Current.Dispatcher.BeginInvoke(() => FenetreDocument.Ouvrir(piece, valeurs));
+    public Task MontrerAsync(NoeudGed piece, IReadOnlyList<(string Libelle, string Valeur)> valeurs, CancellationToken ct)
+        => Application.Current.Dispatcher.InvokeAsync(() => FenetreDocument.Ouvrir(piece, valeurs),
+            System.Windows.Threading.DispatcherPriority.Normal, ct).Task;
 }

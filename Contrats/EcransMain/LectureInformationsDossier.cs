@@ -12,7 +12,14 @@ public static class RoutesInformationsDossier
 }
 
 /// <summary>La réponse : <paramref name="Informations"/> null = aucun dossier RCS de ce greffe ne porte ce numéro (ce n'est pas une panne).</summary>
-public sealed record InformationsDossierDemande(InformationsDossierLues? Informations);
+public sealed record InformationsDossierDemande(InformationsDossierLues? Informations, CircuitDossier? Circuit = null);
+
+/// <summary>La clé est celle de la fiche, par exemple DIRIGEANT[101].DATE_ENTREE. Les droits, l'auteur et le destinataire
+/// sont toujours déterminés par le serveur. Une décision ne transporte jamais de nouvelles valeurs.</summary>
+public sealed record CorrectionDossier(string Cle, string Avant, string Apres);
+public sealed record GesteDossier(int Dossier, string Version, CorrectionDossier[] Corrections, int? Demande = null, bool? Accord = null);
+public sealed record DemandeDossier(int Id, string Auteur, string Destinataire, CorrectionDossier[] Corrections, bool PeutDecider);
+public sealed record CircuitDossier(string Version, string[] Modifiables, DemandeDossier? Attente, string Message);
 
 /// <summary>Les blocs de la fiche, un par table de RIG v2 (Metier/InformationsDossier.cs, Sections).</summary>
 /// <param name="Id">DSSRC_ID_DSRCS.</param>

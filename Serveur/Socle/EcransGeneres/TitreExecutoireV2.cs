@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO.Compression;
 using Microsoft.Data.SqlClient;
 using PdfSharp.Drawing;
 using PdfSharp.Fonts;
@@ -176,27 +175,8 @@ internal static class TitreExecutoireV2
     // fix-ok: extraction, pas un correctif -- lot 20 du plan-0b5d53ce (04/12/2026, 3e passage) : la signature des ordonnances range la copie
     // executoire du premier demandeur comme le titre d'une IP (_nouvellePieceFormuleExecutoire, OPE_LISTE_ORDONNANCES.cs:3651-3687, appelle
     // le meme VidigedIndex.CreateDemandeEditionTitreExecutoireIP) ; le corps de la GED est sorti d'EcrireAsync tel quel, memes colonnes.
-    internal static async Task<string> RangerAsync(GesteEnCours geste, Titre titre, CancellationToken ct)
-    {
-        var nomFichier = $"{Guid.NewGuid():D}.pdf";
-        byte[] archive;
-        using (var memoire = new MemoryStream())
-        {
-            using (var zip = new ZipArchive(memoire, ZipArchiveMode.Create, leaveOpen: true))
-            await using (var entree = zip.CreateEntry(nomFichier).Open())
-                await entree.WriteAsync(titre.Pdf, ct);
-            archive = memoire.ToArray();
-        }
-        var numeroGed = Guid.NewGuid().ToString("D").ToUpperInvariant();
-        var login = geste.Agent.CompteWindows;
-        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
-        {
-            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "pdf",
-            ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
-            ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
-        }, ct);
-        return numeroGed;
-    }
+    internal static Task<string> RangerAsync(GesteEnCours geste, Titre titre, CancellationToken ct)
+        => EditionsV2.RangerPdfAsync(geste, titre.Pdf, ct);
 
     /// <summary>L'imprimante par defaut de l'agent (UTLST_IMPRIMANTE_DEFAUT), que RIG v2 pose sur le titre et la piece numerisee.</summary>
     internal static Task<string?> ImprimanteAgentAsync(GesteEnCours geste, CancellationToken ct) => ImprimanteAsync(geste, ct);
