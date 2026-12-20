@@ -326,6 +326,7 @@ export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: 
 /** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
 /** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies). */
 export interface LigneEcranVue {
+  piecesLrar?: readonly ('PreuveDepot' | 'AvisReception')[] | null
   nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
   erreur?: string | null
   saisies?: Record<string, string>

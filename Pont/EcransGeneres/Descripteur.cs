@@ -383,6 +383,8 @@ public sealed record MarcheEcran(string Titre, string Consigne, bool Obligatoire
 /// deja franchies (a partir de 0, <see cref="DescripteurEcran.Parties"/>).</summary>
 public sealed record LigneEcran(string Nom, string Precisions, string Groupe, string Etat, int[] Faites)
 {
+    public string[]? PiecesLrar { get; init; }
+
     /// <summary>Les cellules de la ligne, dans l'ordre des <see cref="DescripteurEcran.Colonnes"/> (Referentiel, Etat) ;
     /// vide (toute ligne lue dans la base, LigneLue) : le nom dans la premiere colonne, ses precisions sur les autres
     /// (web/src/ecrans/formes/FormeReferentiel.tsx, CasesSansValeurs). Un montant s'ecrit en

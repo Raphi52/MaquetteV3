@@ -76,9 +76,11 @@ namespace EdiPlieuse
         private bool _InsertionVidiged(FluxEntrant f, string nom, string chemin, VidigedIndex index, string greffe, string role)
         {
             using (var cn = new SqlConnection(RigGreffe.Connexion(greffe)))
-            using (var cmd = new SqlCommand("INSERT dbo.ArchiveAr VALUES (@n,@nom,@d,@pdf)", cn))
+            using (var cmd = new SqlCommand("INSERT dbo.ArchiveAr (Flux,Enveloppe,Numero,Nom,DatePiece,Pdf) VALUES (@f,@e,@n,@nom,@d,@pdf)", cn))
             {
                 cn.Open();
+                cmd.Parameters.AddWithValue("@f", f.FLUENT_ID_FLUENT_FLUX_ENTRANT.Valeur);
+                cmd.Parameters.AddWithValue("@e", f.FLUENT_RIG_ID.Valeur);
                 cmd.Parameters.AddWithValue("@n", index.VGIDX_NUM_LRAR.Valeur);
                 cmd.Parameters.AddWithValue("@nom", nom);
                 cmd.Parameters.AddWithValue("@d", index.Date);

@@ -14,6 +14,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3Desktop.Pont;
 using RigV3Desktop.Pont.EcransGeneres;
@@ -708,6 +709,50 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
 // tous les autres jeux, or la V2 reserve certains gestes a l'equipe Amitel -- leur jumeau accepte.
 // Le code est celui que le lot 14 avait pose puis retire faute d'usage (git show ae2c532^:tests/EcransGeneresBaseCheck/Program.cs).
 var clientsParAgent = new Dictionary<string, HttpClient>(StringComparer.OrdinalIgnoreCase);
+// Retour démat : le compte de lecture est distinct de celui qui valide les gestes.
+// Les deux documents de test sont relus via le serveur et le pont utilisés par l'écran.
+{
+    const string pli = "2C1400000005:1400425";
+    byte[] DocumentPli(string titre)
+    {
+        using var pdf = new DocumentPdf(titre, "Simulation LRAR");
+        pdf.NouvellePage();
+        pdf.Texte(50, 70, titre, DocumentPdf.Police(24, true));
+        pdf.Texte(50, 120, "2C1400000005  —  Enveloppe 1400425  —  Test", DocumentPdf.Police(16));
+        return pdf.Enregistrer();
+    }
+    var depot = DocumentPli("Preuve de dépôt");
+    var avis = DocumentPli("Avis de réception");
+    await Sql("""
+        UPDATE v2.LRAR_INFOS SET LRARI_ID_ENVELOPPE=1400425 WHERE LRARI_NUM_LRAR='2C1400000005';
+        UPDATE v2.LRAR_INFOS SET LRARI_ID_ENVELOPPE=1400426 WHERE LRARI_NUM_LRAR='2C1400000006';
+        INSERT edi.PieceLrar (IdEnveloppe,Nature,Numero,IdFlux,Nom,DatePiece,Contenu) VALUES
+          (1400425,'PreuveDepot','2C1400000005',11,'depot.pdf','20261211',@d),
+          (1400425,'AvisReception','2C1400000005',12,'ar.pdf','20261215',@a),
+          (1400999,'AvisReception','2C1400000006',13,'autre.pdf','20261215',@a);
+        """, ("@d", depot), ("@a", avis));
+    Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, "banc.amitel.l16");
+    ClientServeur lecteurPlis;
+    try { lecteurPlis = new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
+    finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
+    var retours = await EcranGenere.LignesAsync(lecteurPlis, Greffe, "PROC_RNSURVDEMAT");
+    Exiger(retours.Mode == "base" && retours.Lignes.SingleOrDefault(l => l.Id == pli)?.PiecesLrar is ["PreuveDepot", "AvisReception"]
+        && retours.Lignes.Any(l => l.Id == "2C1400000006:1400426" && l.PiecesLrar == null),
+        "LRAR : les deux PDF sont proposés uniquement sur le pli dont numéro et enveloppe concordent");
+    foreach (var (nature, original) in new[] { ("PreuveDepot", depot), ("AvisReception", avis) })
+    {
+        var lu = await EcranGenere.PieceLrarAsync(lecteurPlis, Greffe, pli, nature);
+        Exiger(lu is { Type: "application/pdf", Pages: [var pdf] } && pdf.SequenceEqual(original),
+            $"LRAR : {nature}, {original.Length} octets rouverts par le second compte");
+    }
+    string Adresse(string id, string g = Greffe) => RoutesEcransGeneres.PieceLrarPour(g, id, "AvisReception");
+    Exiger((await anonyme.GetAsync(Adresse(pli))).StatusCode == HttpStatusCode.Unauthorized
+        && (await ClientDe("banc.inconnu").GetAsync(Adresse(pli))).StatusCode == HttpStatusCode.Forbidden
+        && (await http.GetAsync(Adresse(pli, GreffeAbsent))).StatusCode == HttpStatusCode.NotFound
+        && (await http.GetAsync(Adresse("2C1400000005:1400426"))).StatusCode == HttpStatusCode.NotFound
+        && (await http.GetAsync(Adresse("2C1400000006:1400426"))).StatusCode == HttpStatusCode.NotFound,
+        "LRAR : refus sans session, compte non admis, greffe absent, diligence ou enveloppe d'un autre pli");
+}
 HttpClient ClientDe(string? agent)
 {
     if (agent is null) return http;

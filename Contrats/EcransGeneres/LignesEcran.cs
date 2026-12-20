@@ -43,6 +43,12 @@ public static class RoutesEcransGeneres
     /// plan-0b5d53ce.</summary>
     public const string DocumentEdition = "/ecrans-generes/{greffe}/editions/{id}/document";
 
+    public const string PieceLrar = "/ecrans-generes/{greffe}/retours-demat/{id}/pieces/{nature}";
+
+    public static string PieceLrarPour(string greffe, string id, string nature)
+        => PieceLrar.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{id}", Uri.EscapeDataString(id))
+                    .Replace("{nature}", Uri.EscapeDataString(nature));
+
     /// <summary>L'adresse des editions de la demande <paramref name="id"/>.</summary>
     public static string EditionsDemandePour(string greffe, int id)
         => EditionsDemande.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{id}", id.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -116,6 +122,9 @@ public sealed record RechercheEcran(string? Texte, IReadOnlyDictionary<string, s
 /// <param name="Faites">Les rangs des marches deja franchies (a partir de 0), selon la regle de l'etat.</param>
 public sealed record LigneLue(string Nom, string Precisions, string Groupe, string Etat, int[] Faites)
 {
+    /// <summary>Natures des PDF disponibles pour ce retour dématérialisé. Les octets restent au greffe jusqu'au clic.</summary>
+    public string[]? PiecesLrar { get; init; }
+
     /// <summary>L'identifiant de l'objet de la ligne dans la base du greffe (l'id V2 : « 4711 ») : la cle de sa fiche
     /// (<see cref="RoutesEcransGeneres.Fiche"/>) et des gestes qui le visent. Null : la ligne ne s'ouvre pas et ne porte
     /// aucun geste ecrit (un lecteur d'avant le socle fonctionnel).</summary>
