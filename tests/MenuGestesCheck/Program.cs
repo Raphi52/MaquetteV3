@@ -257,6 +257,11 @@ sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
 // Source\RIG\DLL\Processus\PROC_RETAUD\PROC_EPENATTENTE (code EPENATTENTE, PROC_EPENATTENTE.Designer.cs:42), lance par PROC_LIVAUD.cs:102-126, 9 331
 // demandes EPENATTENTE dans RIG_DEV. Écran : Pont/EcransGeneres/Surveiller.cs.
 sansFiche = [.. sansFiche, "PROC_EPENATTENTE"];
+// « Rapprocher des entreprises » (PROC_RCS_RAPP, TRA-015, lot 10 du plan-78e3a1ea, 20/12/2026) : trois processus VB6 de RIG v2 SANS fiche
+// (proc_rcs_rapp.md, proc_rcs_diss.md, proc_xentrep.md absentes) -- RCS_RAPP, RCS_DISS et XENTREP de PROCESSUS_ET_FONCTIONALITE (PROCVB6),
+// ULT_RAPP_VERIF.cls, ULT_1RAPPROCHE.cls, ULT_9DISS.cls (VB6\Bin Ult\ULT_CMEUNIER\ULT_CMEUNIER_GENERIQ) et ULT_XENTREP.cls (ULT_JCORRADI_RCS).
+// Écran : Pont/EcransGeneres/RapprocherEntreprises.cs.
+sansFiche = [.. sansFiche, "PROC_RCS_RAPP"];
 // fix-ok: cause mesurée au banc MenuGestesCheck (10/12/2026 : « Factures impayées (PROC_FIMP) existe bien dans RIG v2 » rouge) : fonction de RIG v2
 // SANS fiche. PROCESSUS_ET_FONCTIONALITE de RIG_DEV (SQL-DEV\DEV) porte PROCF_CODE_PROC = FIMP, PROCF_TYPE = DLL, PROCF_DLL = PROC_FIMP.dll,
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du

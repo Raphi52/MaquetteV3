@@ -87,7 +87,9 @@ public static class MenuAccueil
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
                 new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM"),
                 // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
-                new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC")
+                new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC"),
+                // TRA-015 (lot 10 du plan-78e3a1ea) : RCS_RAPP, RCS_DISS et XENTREP de RIG v2, l'entreprise d'un dossier du registre.
+                new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP")
             ])
         ]),
         // DCA, DCADEMAT.
