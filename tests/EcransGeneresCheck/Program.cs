@@ -1,9 +1,13 @@
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
 using RigV3Desktop.Pont.EcransGeneres;
+using RigV3.Contrats.EcransGeneres;
 
 // Banc des ECRANS GENERIQUES (lot 1 du plan « les 125 ecrans manquants du menu, au style
 // Commandes web »). Ce que la compilation ne dit pas, et que ce banc verifie :
@@ -666,6 +670,67 @@ Exiger(formeSaisie.Contains("<SaisieParLot") && formeSaisie.Contains("d.parLot")
         "le descripteur sort en JSON avec « parLot » et « champsParLigne », les noms que web/src/plan/types.ts lit");
 }
 
+// ============================================================ 10. LA REPONSE PERDUE (lot 17 du plan-5c192605, 20/12/2026)
+// « Publicités en attente » → « Traiter les publicités » sur 5 lignes : captures pub-resultat.png (178 en attente, TaskCanceledException,
+// « Rien n'est enregistré ») puis pub-suite.png (173 en attente). Le pont affirmait qu'aucune ecriture n'avait eu lieu alors que la reponse
+// etait seulement perdue (Pont/EcranGenere.cs, EnvoyerGesteAsync). Ici un TRANSPORT LOCAL CONTROLE (ServeurPublicitesBanc, en fin de fichier)
+// joue le serveur : il ecrit les publicites puis, selon le cas, repond, se tait au-dela du delai de 30 s du client, ou refuse avant d'ecrire.
+// Il refuse une publicite deja traitee, comme l'ecrivain (EcrivainPublicitesEnAttente, controle 1 ; bloc 8 de
+// tests/EcransGeneresBaseCheck/Jeux/Apres/PROC_EPENATTENTE.gestes sur base jetable).
+{
+    const string greffeBanc = "9201", codePub = "PROC_EPENATTENTE", groupePub = "Publicités à traiter";
+    var cinq = Enumerable.Range(1, 5).Select(i => $"P{i:000}").ToArray();
+    GesteEcran Traiter(string[] ids) => new(TypeGeste.Agir, ids, new Dictionary<string, string>()) { Nom = "Traiter les publicités" };
+
+    // 1. Réponse perdue APRES la validation : le serveur ecrit les 5, sa reponse n'arrive pas avant le delai du client.
+    var srv = new ServeurPublicitesBanc(178) { Mode = "perte" };
+    var client = new ClientServeur(new Uri("http://banc-publicites/"), srv);
+    var debut = DateTime.Now;
+    var perdue = await EcranGenere.GesteAsync(client, greffeBanc, codePub, groupePub, Traiter(cinq));
+    Note($"reponse perdue : {srv.Envois} envoi, {srv.Ecritures} ecriture, {srv.EnAttente} en attente, {(DateTime.Now - debut).TotalSeconds:0} s, « {perdue.Message} »");
+    Exiger(!perdue.Fait && perdue.Avertissement && perdue.Message.StartsWith("Résultat inconnu : ", StringComparison.Ordinal)
+           && perdue.Message.Contains("TaskCanceledException") && perdue.Message.Contains(EcranGenere.AVerifier)
+           && !perdue.Message.Contains("Rien n'est enregistré"),
+        "reponse perdue apres validation : « Résultat inconnu », a verifier (avertissement), jamais « Rien n'est enregistré »");
+    Exiger(srv.Envois == 1 && srv.Ecritures == 1 && srv.EnAttente == 173,
+        $"reponse perdue : le geste n'est envoye qu'UNE fois, aucune nouvelle tentative automatique ({srv.Envois} envoi, 173 en attente : {srv.EnAttente})");
+
+    // 2. Relecture : la liste n'a plus les 5 publicites ecrites.
+    srv.Mode = "succes";
+    var relue = await EcranGenere.LignesAsync(client, greffeBanc, codePub);
+    Exiger(relue.Mode == "base" && relue.Lignes.Length == 173 && !relue.Lignes.Any(l => cinq.Contains(l.Id)),
+        $"relecture apres la perte : {relue.Lignes.Length} en attente, aucune des 5 cochees (le greffier voit qu'elles sont traitees)");
+
+    // 3. Nouvelle tentative de l'agent sur les memes 5 : refusees (deja traitees), rien n'est ecrit une seconde fois.
+    var reprise = await EcranGenere.GesteAsync(client, greffeBanc, codePub, groupePub, Traiter(cinq));
+    Note($"nouvelle tentative : {srv.Envois} envois, {srv.Ecritures} ecriture, {srv.EnAttente} en attente, « {reprise.Message} »");
+    Exiger(!reprise.Fait && !reprise.Avertissement && reprise.Message.Contains("déjà traitée") && srv.Ecritures == 1 && srv.EnAttente == 173,
+        "nouvelle tentative apres relecture : le refus du serveur tel quel, aucune seconde ecriture (1 ecriture, 173 en attente)");
+
+    // 4. Jumeaux : un vrai refus (422) reste un refus, sans avertissement ; un succes reste un succes.
+    var srvRefus = new ServeurPublicitesBanc(178) { Mode = "refus" };
+    var refusVrai = await EcranGenere.GesteAsync(new ClientServeur(new Uri("http://banc-publicites/"), srvRefus), greffeBanc, codePub, groupePub, Traiter(cinq));
+    Exiger(!refusVrai.Fait && !refusVrai.Avertissement && refusVrai.Message == ServeurPublicitesBanc.MotifRefus && srvRefus.Ecritures == 0,
+        "un vrai refus du serveur (422) garde son message de RIG v2, sans avertissement, rien d'ecrit");
+    var srvSucces = new ServeurPublicitesBanc(178) { Mode = "succes" };
+    var succes = await EcranGenere.GesteAsync(new ClientServeur(new Uri("http://banc-publicites/"), srvSucces), greffeBanc, codePub, groupePub, Traiter(cinq));
+    Exiger(succes.Fait && !succes.Avertissement && succes.Message == "5 publicités traitées." && srvSucces.EnAttente == 173,
+        "un succes reste un succes (5 traitees, 173 en attente)");
+
+    // 5. Rien n'a pu etre joue : la connexion jamais etablie, ou un refus du serveur avant toute ecriture (503) -- « Rien n'est enregistré » reste vrai.
+    foreach (var mode in new[] { "connexion", "503" })
+    {
+        var srvPanne = new ServeurPublicitesBanc(178) { Mode = mode };
+        var panne = await EcranGenere.GesteAsync(new ClientServeur(new Uri("http://banc-publicites/"), srvPanne), greffeBanc, codePub, groupePub, Traiter(cinq));
+        Exiger(!panne.Fait && !panne.Avertissement && panne.Message.StartsWith("Rien n'est enregistré : ", StringComparison.Ordinal) && srvPanne.Ecritures == 0,
+            $"{mode} : rien n'a pu etre joue, « Rien n'est enregistré » ({panne.Message})");
+    }
+    // 6. Le pont ne re-essaie jamais seul, et ne change pas le delai du client (30 s, Pont/ClientServeur.cs).
+    var pontSource = Lire("Pont/EcranGenere.cs");
+    Exiger(Lire("Pont/ClientServeur.cs").Contains("Http.Timeout = TimeSpan.FromSeconds(30);") && !Regex.IsMatch(pontSource, @"\bfor\s*\(.*tentative|Retry|Polly"),
+        "aucune nouvelle tentative automatique ni delai allonge (ClientServeur : 30 s)");
+}
+
 // Le compte par operation du menu : ce que l'utilisateur voit, operation par operation.
 foreach (var operation in MenuAccueil.Moments)
     Note($"operation {operation.Titre} : {descripteurs.Count(d => MenuAccueil.VerbeDe(d.Code)?.Titre == operation.Titre)} ecran(s) generique(s)");
@@ -679,3 +744,45 @@ if (echecs.Count == 0)
 Console.WriteLine($"ROUGE : {echecs.Count} regle(s) non tenue(s). " + bilan);
 foreach (var e in echecs) Console.WriteLine("  - " + e);
 return 1;
+
+/// <summary>
+/// Le serveur des publicites en attente, JOUE PAR UN TRANSPORT LOCAL (section 10) : <see cref="EnAttente"/> publicites non traitees. Un POST
+/// de geste : publicites deja traitees -> 422 (le refus de l'ecrivain) ; sinon, selon <see cref="Mode"/> : « succes » (ecrit, 200),
+/// « perte » (ecrit, puis se tait jusqu'a ce que le client abandonne : sa reponse est perdue APRES la validation), « refus » (422 avant
+/// toute ecriture), « 503 » (base muette, avant toute ecriture), « connexion » (connexion refusee, rien d'envoye). Un GET : les lignes non traitees.
+/// </summary>
+sealed class ServeurPublicitesBanc(int total) : HttpMessageHandler
+{
+    public const string MotifRefus = "Cette publicité n'est pas rattachée à une procédure collective : RIG v2 ne la liste pas.";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private readonly string[] toutes = [.. Enumerable.Range(1, total).Select(i => $"P{i:000}")];
+    private readonly HashSet<string> traitees = [];
+    public string Mode { get; set; } = "succes";
+    public int Envois { get; private set; }
+    public int Ecritures { get; private set; }
+    public int EnAttente => toutes.Length - traitees.Count;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+    {
+        if (requete.Method == HttpMethod.Get)
+        {
+            LigneLue[] lignes = [.. toutes.Where(i => !traitees.Contains(i)).Select(i => new LigneLue("Publicité", "", "Publicités à traiter", "AFaire", []) { Id = i })];
+            return Repondre(HttpStatusCode.OK, new LignesEcran("PROC_EPENATTENTE", true, lignes, lignes.Length, 500));
+        }
+        Envois++;
+        if (Mode == "connexion") throw new HttpRequestException(HttpRequestError.ConnectionError, "Connexion refusée (banc).");
+        if (Mode == "503") return Repondre(HttpStatusCode.ServiceUnavailable, new { motif = "La base du greffe 9201 ne répond pas (banc)." });
+        var geste = await requete.Content!.ReadFromJsonAsync<GesteEcran>(Json, ct);
+        if (geste!.Ids.FirstOrDefault(traitees.Contains) is { } deja)
+            return Repondre(HttpStatusCode.UnprocessableEntity, new ResultatGeste(false, $"La publicité {deja} est déjà traitée (le 20/12/2026)."));
+        if (Mode == "refus") return Repondre(HttpStatusCode.UnprocessableEntity, new ResultatGeste(false, MotifRefus));
+        traitees.UnionWith(geste.Ids);
+        Ecritures++;
+        // La transaction est validee ; la reponse ne part qu'apres le delai du client (30 s), qui abandonne : TaskCanceledException.
+        if (Mode == "perte") await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        return Repondre(HttpStatusCode.OK, new ResultatGeste(true, $"{geste.Ids.Length} publicités traitées.") { Ids = geste.Ids });
+    }
+
+    private static HttpResponseMessage Repondre(HttpStatusCode code, object corps)
+        => new(code) { Content = JsonContent.Create(corps, options: Json) };
+}
