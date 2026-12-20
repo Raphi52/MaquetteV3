@@ -939,6 +939,8 @@ await BancAutomate.JouerAsync(Exiger, racine);
 
 // ============================================================ 9. LA SAISIE AU GUICHET EN BASE (BaseGuichet.cs, lot 3 du plan-d8defb72)
 await BancGuichet.JouerAsync(Exiger, racine);
+await BancAdresses.JouerAsync(Exiger, racine);
+await BancEnveloppes.JouerAsync(Exiger, racine);
 await BancVolume.JouerAsync(Exiger, racine); // 10. plus de commandes que le plafond de la liste (BaseVolume.cs, lot 4 du plan-e1519f1d)
 
 // ============================================================ 11. CRÉER LE NON-INSCRIT D'UNE COMMANDE EN BASE (BaseCreationNonInscrit.cs, lot 2 du plan-0bad6f9f)

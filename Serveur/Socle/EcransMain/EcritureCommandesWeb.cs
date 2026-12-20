@@ -76,7 +76,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) ecrit l'edition de la validation en plusieurs passes. Cause mesuree :
 // capture lot7\commandes-web-7, « Aucun document n'a été édité pour cette demande » apres Valider -- ValiderAsync ne posait aucune
 // DEMANDE_EDITION (message SansEdition) ; NéoRIG les pose apres la validation (EditionValidationDemandeEditionV2.EditerAsync).
-public static class EcritureCommandesWeb
+public static partial class EcritureCommandesWeb
 {
     /// <summary>Le nom de l'écran au journal des gestes.</summary>
     public const string Ecran = "Commandes web";
