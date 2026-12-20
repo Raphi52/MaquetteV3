@@ -670,6 +670,8 @@ public static class PreparationDonneesDev
         [
             ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 200),
             ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})", 200),
+            // Pli 4427122 : l'index de l'ordonnance, sans le PDF du courrier historique.
+            ("VIDIGED_INDEX", "VGIDX_ID_VGIDX = 278395", 1),
             ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN ({demandes})", 2000),
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN ({evenements})", 400),
             ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 400),
@@ -700,7 +702,7 @@ public static class PreparationDonneesDev
     private static CasCopie[] FacturesDeReference()
     {
         const string factures = "'26-020384', '26-019471', '26-022319', '26-019489', '26-021602', '26-019473', '26-019474', '26-019423', '26-019412', " +
-                                 "'26-019378', '26-019355', '26-011385', '25-090336'";
+                                 "'26-019378', '26-019355', '26-011385', '25-090336', '26-018280'";
         const string affaires = "SELECT d.DMND_ID_AFFRE FROM dbo.DEMANDE AS d JOIN dbo.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE " +
                                 $"WHERE f.FACTU_NUMERO_FACTURE IN ({factures})";
         (string Table, string Filtre, int Lignes)[] tables =

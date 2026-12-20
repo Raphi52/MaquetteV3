@@ -79,11 +79,17 @@ internal sealed class Plieuse(SqlConnection cn, SqlTransaction tx, string greffe
         cmd.Parameters.AddWithValue("@doc", p.Document);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) throw new InvalidDataException("Document absent de la GED.");
-        var pdf = r.GetInt32(3) == 1 ? r[2] as byte[] : null;
-        if (pdf == null && r[0] is byte[] archive) pdf = FichierGed.Extraire(archive, r[1].ToString()!, out _);
-        if (pdf == null && r.IsDBNull(0) && r.IsDBNull(2)) throw new InvalidDataException("PDF absent.");
-        if (pdf == null || FichierGed.Type(pdf) != "application/pdf") throw new InvalidDataException("PDF non disponible ou périmé.");
+        var fichier = Ouvrir(r[0] as byte[], r[1].ToString()!, r[2] as byte[], r.GetInt32(3) == 1);
         if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs documents pour la même pièce.");
+        return fichier;
+    }
+
+    internal static (byte[] Pdf, int Pages) Ouvrir(byte[]? archive, string nom, byte[]? versionPdf, bool aJour)
+    {
+        var pdf = aJour ? versionPdf : null;
+        if (pdf == null && archive != null) pdf = FichierGed.Extraire(archive, nom, out _);
+        if (pdf == null && archive == null && versionPdf == null) throw new InvalidDataException("PDF absent.");
+        if (pdf == null || FichierGed.Type(pdf) != "application/pdf") throw new InvalidDataException("PDF non disponible ou périmé.");
         return (pdf, VerifierPdf(pdf));
     }
 

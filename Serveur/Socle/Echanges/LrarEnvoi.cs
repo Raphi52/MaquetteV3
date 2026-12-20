@@ -58,6 +58,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
                 var premiere = pli.Pieces[0];
                 try
                 {
+                    if (!premiere.Ligne) await VerifierCompositionAsync(cn, tx, pli, ct);
                     if (premiere.Ligne && premiere.Processus == "CMD_WEB" && pli.Pieces.Length < 2)
                         throw new InvalidDataException("Commande web incomplète.");
                     if (string.IsNullOrWhiteSpace(premiere.Adresse) || string.IsNullOrWhiteSpace(premiere.Nom))
@@ -116,7 +117,18 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
         public bool Ligne => Destinataire != null;
         public string Type => Ligne ? "LigneEdition" : "DemandeEdition";
     }
-    internal sealed record Pli(string Adresse, Piece[] Pieces);
+    internal sealed record Pli(string Adresse, Piece[] Pieces)
+    {
+        internal void VerifierLien(int notification, int annexe)
+        {
+            var lettre = Array.FindIndex(Pieces, p => p.Id == notification);
+            var jointe = Array.FindIndex(Pieces, p => p.Id == annexe);
+            if (lettre < 0 || jointe <= lettre || Pieces[lettre].Demande != Pieces[jointe].Demande
+                || Pieces[lettre].Nom != Pieces[jointe].Nom || Pieces[lettre].Adresse != Pieces[jointe].Adresse
+                || Pieces[lettre].Mode != Pieces[jointe].Mode || !Pieces[jointe].Differe)
+                throw new InvalidDataException("Ordonnance incomplète ou destinataires différents.");
+        }
+    }
 
     // EnveloppeAImprimer:20-39,104-146. Le contrôle porte sur toutes les éditions de la demande,
     // avant sélection des recommandés. Exception de la V2 pour une réclamation en un seul groupe.
@@ -157,7 +169,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
                    COUNT(DISTINCT CASE WHEN x.DMNED_PHASE_TRAITEMENT<>'E' THEN ISNULL(x.DMNED_NUM_GROUPE,'') END) groupes
             FROM v2.DEMANDE_EDITION x WHERE x.DMNED_ID_DMND=d.DMND_ID_DMND
         ) a
-        WHERE e.DMNED_MODE_ENVOI>=0 AND e.DMNED_MODE_ENVOI & 64=64
+        WHERE e.DMNED_MODE_ENVOI>=0 AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_ID_DMNED_REEDITEE IS NULL
           AND (lot.attendues=0 OR lot.attendues=e.Nb OR (a.restantes=e.Nb AND a.pretes=e.Nb AND a.groupes=1))
         ORDER BY e.DMNED_ID_DMNED
         """;
@@ -213,7 +225,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
         return pieces;
     }
 
-    private static IEnumerable<Pli> Grouper(List<Piece> pieces, FileImport file, string greffe)
+    internal static IEnumerable<Pli> Grouper(List<Piece> pieces, FileImport file, string greffe)
     {
         if (file.Lot == 1)
         {
@@ -240,6 +252,19 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
             var p = g.First();
             yield return new($"{p.Id}#|{greffe}#|{p.Nom}|{p.Adresse}", g.ToArray());
         }
+    }
+
+    // Le nombre d'éditions encore présentes ne suffit pas si l'une a disparu
+    // ou changé d'adresse depuis la préparation. Contrôler aussi le sens annexe → lettre.
+    private static async Task VerifierCompositionAsync(SqlConnection cn, SqlTransaction tx, Pli pli, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT a.IdNotification,a.IdEdition FROM rec.AnnexeOrdonnance a
+            WHERE EXISTS (SELECT 1 FROM OPENJSON(@ids) WITH (Id int '$') i WHERE i.Id IN (a.IdNotification,a.IdEdition))
+            """, cn, tx);
+        cmd.Parameters.AddWithValue("@ids", System.Text.Json.JsonSerializer.Serialize(pli.Pieces.Select(p => p.Id)));
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) pli.VerifierLien(r.GetInt32(0), r.GetInt32(1));
     }
 
     private static async Task<string> Numero(SqlConnection cn, SqlTransaction tx, Piece p, CancellationToken ct)

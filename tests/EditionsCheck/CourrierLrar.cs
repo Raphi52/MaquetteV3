@@ -16,6 +16,7 @@ internal static partial class Programme
 
     private static bool ExtracteursLrar()
     {
+        CompositionOrdonnance();
         Exiger(FluxModelesHtml.SaitExtraire("EDIT_LRAR", Formulaire), "LRAR 4435276 : extraction du formulaire");
         Exiger(FluxModelesHtml.SaitExtraire("EDIT_EPI", Notification), "LRAR 4427122 : extraction de la notification");
         Exiger(!FluxModelesHtml.SaitExtraire("EDIT_EPI", Formulaire) && !FluxModelesHtml.SaitExtraire("EDIT_LRAR", Notification),
@@ -82,7 +83,12 @@ internal static partial class Programme
             // DOC rouverts avec le moteur de chaque usage, sans tolérance géométrique.
             // Le service V2 rouvre le DOC pour SavePDF (FileTraitementThread.cs:150-155).
             // Le témoin reste hors de la base et de la file d'envoi simulées.
-            else await PlierAsync(v3, e, doc, ComparerChamps);
+            else
+            {
+                await PlierAsync(v3, e, doc, ComparerChamps);
+                var facture = await TemoinOrdonnanceAsync(v2);
+                await PlierAsync(v3, e, doc, ComparerChamps, facture);
+            }
         }
     }
 
@@ -135,7 +141,7 @@ internal static partial class Programme
     }
 
     private static async Task PlierAsync(SqlConnection v3, MoteurModelesHtml.Edition e, byte[] docV2,
-        Func<SqlConnection, MoteurModelesHtml.Edition, Task> comparerChamps)
+        Func<SqlConnection, MoteurModelesHtml.Edition, Task> comparerChamps, byte[]? factureTemoin = null)
     {
         await using var simulation = await BaseJetable.CreerAsync("LrarPlieuse");
         await using var cn = new SqlConnection(simulation.Connexion);
@@ -161,6 +167,7 @@ internal static partial class Programme
         await Sql("CREATE SCHEMA v2");
         await Sql("CREATE SCHEMA soc");
         await Sql("CREATE SCHEMA rec");
+        await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "../../../../../Base/migrations/REC-018_pli-ordonnance.sql")));
         await Sql("CREATE SCHEMA commun");
         await Sql($"""
             SELECT TOP (0) * INTO v2.DEMANDE_EDITION FROM {baseV3}.v2.DEMANDE_EDITION;
@@ -218,7 +225,9 @@ internal static partial class Programme
             var geste = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>())
                 { Nom = reedition ? EcrivainOrdonnancesASigner.Reediter : EcrivainOrdonnancesASigner.Signer },
                 new(1, "test", "test", false, false, false), e.Creation, new());
-            var id = await EcrivainOrdonnancesASigner.DeposerEditionAsync(geste, e.IdDemande!.Value, demande, numeros, edition.Copie(), default);
+            var lettres = new List<EditionsEvenementV2.Edition> { edition.Copie() };
+            await EcrivainOrdonnancesASigner.ReglerLrarAsync(geste, lettres, default);
+            var id = (await EcrivainOrdonnancesASigner.DeposerEditionsAsync(geste, e.IdDemande!.Value, demande, numeros, lettres, null, default)).Single();
             if (essai)
             {
                 await using var mode = new SqlCommand("SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=@id", cn, tx);
@@ -231,14 +240,19 @@ internal static partial class Programme
         }
         await Deposer(false, essai: true);
         await Sql("UPDATE commun.RIG_PARAMETRE SET PARAM_VALEUR_BOOL=1 WHERE PARAM_CODE_GREFFE='3801'");
-        var id = await Deposer(false);
-        await comparerChamps(cn, await MoteurModelesHtml.EditionAsync(cn, id, default)
-            ?? throw new InvalidDataException("Notification déposée illisible."));
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [EnvoiLrar.CleBase] = simulation.Connexion, [EnvoiLrar.CleGreffe] = "3801"
         }).Build();
         var envoi = new EnvoiLrar(config, NullLogger<EnvoiLrar>.Instance);
+        if (factureTemoin != null)
+        {
+            await PliCompletAsync(cn, simulation.Connexion, envoi, e, edition, demande, numeros, docV2, factureTemoin);
+            return;
+        }
+        var id = await Deposer(false);
+        await comparerChamps(cn, await MoteurModelesHtml.EditionAsync(cn, id, default)
+            ?? throw new InvalidDataException("Notification déposée illisible."));
         var passage = e.Creation.AddMonths(1);
         await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE=NULL");
         var ko = await envoi.PasserAsync(passage, default);
