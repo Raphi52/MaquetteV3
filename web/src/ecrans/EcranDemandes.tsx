@@ -34,6 +34,11 @@
 // (la colonne triee en accent). Une case ronde coche plusieurs demandes ; la barre noire agit alors sur elles :
 // « Supprimer l'etat en cours » (sur celles qui sont en cours) et « Exporter la selection ». Le traitement se lit en
 // texte, plus en pastille de couleur, comme la maquette choisie.
+//
+// LE TRAITEMENT D'UNE DEMANDE (plan « Reconstruction de RIG — phase 3 », lot 2, 18/12/2026 ; demandes/TraitementDemande.tsx) : le menu de
+// la ligne porte « Modifier la demande » (TRA-001, MDEMANDE), « Rapport de la demande » (TRA-002, RAP_DEM) et « Traiter » (TRA-021, la
+// reprise la ou on l'a laissee) du menu de la grille de RIG v2 (OPE_RESULTATS.cs:380-404) ; chacun s'ouvre dans la ligne depliee. Le
+// bouton « Activité des agents » des filtres ouvre le controle d'activite (TRA-002, CTRLACT) au-dessus des resultats.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -51,6 +56,7 @@ import {
 import { EnteteTriable } from '../composants/EnteteTriable'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { PanneauActivite, PanneauModifier, PanneauRapport, PanneauReprise, type RepriseDemande } from './demandes/TraitementDemande'
 
 export interface LigneDemande {
   numero: string
@@ -189,6 +195,9 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   // « Supprimer l'etat en cours » : son compte rendu, et la relecture de la liste apres un geste fait.
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [relecture, setRelecture] = useState(0)
+  // Le traitement ouvert dans une ligne depliee (« Modifier la demande », « Rapport », « Traiter ») ; le controle d'activite.
+  const [traitement, setTraitement] = useState<{ cle: string; numero: string; mode: 'modifier' | 'rapport' | 'reprise'; reprise?: RepriseDemande } | null>(null)
+  const [activite, setActivite] = useState(false)
 
   const criteres: CriteresDemandes = { critDemande, critClient, critProcessus, critDu, critAu, critEtats, critAlerte, critEnCours }
   function poserCriteres(c: CriteresDemandes) {
@@ -236,6 +245,22 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
     if (refus.length > 0) setAnnonce({ refus: refus.join(' ') })
     else setAnnonce(faits > 1 ? `${faits} demandes ne sont plus en cours.` : dits[0] ?? null)
     if (faits > 0) setRelecture((n) => n + 1)
+  }
+
+  /** « Traiter » (RIG v2 : _ReprendreProcessus) : la reprise, montree dans la ligne ; faite, la liste relit la base. */
+  async function traiter(cle: string, numero: string) {
+    setOuverte(cle)
+    try {
+      const r = await appeler<RepriseDemande>('EcranDemandes.Reprendre', numero)
+      setTraitement({ cle, numero, mode: 'reprise', reprise: r })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est repris." })
+    }
+  }
+  function ouvrirTraitement(cle: string, numero: string, mode: 'modifier' | 'rapport') {
+    setOuverte(cle)
+    setTraitement({ cle, numero, mode })
   }
 
   const trouvees = vue?.lignes ?? []
@@ -384,6 +409,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
 
         <div className="rig-criteres__actions">
           <button className="rig-bouton" onClick={effacer}>Effacer</button>
+          <button className={`rig-bouton${activite ? ' rig-bouton--fort' : ''}`} aria-pressed={activite}
+                  onClick={() => setActivite(!activite)}>Activité des agents</button>
         </div>
       </aside>
 
@@ -396,6 +423,11 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Demandes" />}
         <Annonce texte={annonce} />
+
+        {activite && (
+          <PanneauActivite traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
+                           fermer={() => setActivite(false)} />
+        )}
 
         {vue && (
           <CartesChiffrees cartes={[
@@ -470,6 +502,9 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                         <MenuLigne libelle={`Actions de la demande ${dem.numero}`} actions={[
                           ouvrirDossier,
                           { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                          { libelle: 'Modifier la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'modifier') },
+                          { libelle: 'Rapport de la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'rapport') },
+                          { libelle: 'Traiter', desactive: dem.enCours, agir: () => { void traiter(cle, dem.numero) } },
                           { libelle: 'Supprimer l’état en cours', desactive: !dem.enCours, agir: () => { void supprimerEtatEnCours([dem.numero]) } },
                         ]} />
                       </div>
@@ -477,7 +512,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                     <CelluleChevron aDroite ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                   </tr>
                   {estOuverte && (
-                    <LigneDetail nom={societe} precisions={dem.numero} fermer={() => setOuverte(null)}
+                    <LigneDetail nom={societe} precisions={dem.numero} fermer={() => { setOuverte(null); setTraitement(null) }}
                                  colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
                       { libelle: 'N Demande', valeur: dem.numero },
                       { libelle: 'N Dossier', valeur: dem.dossier },
@@ -485,7 +520,17 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                       { libelle: 'Client', valeur: dem.client },
                       { libelle: 'En cours', valeur: dem.enCours ? 'oui' : 'non' },
                       { libelle: 'Date de validation', valeur: dem.validation },
-                    ]} />
+                    ]}>
+                      {traitement?.cle === cle && traitement.mode === 'modifier' && (
+                        <PanneauModifier numero={dem.numero} traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
+                                         corrigee={() => setRelecture((n) => n + 1)} />
+                      )}
+                      {traitement?.cle === cle && traitement.mode === 'rapport' && <PanneauRapport numero={dem.numero} />}
+                      {traitement?.cle === cle && traitement.mode === 'reprise' && traitement.reprise && (
+                        <PanneauReprise reprise={traitement.reprise} ouvrir={ouvrir}
+                                        qualifier={() => ouvrirTraitement(cle, dem.numero, 'modifier')} />
+                      )}
+                    </LigneDetail>
                   )}
                   </Fragment>
                 )
