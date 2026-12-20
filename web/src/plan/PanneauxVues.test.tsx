@@ -13,7 +13,10 @@ import { nouvelAccueil, panneauTuiles, vuePlan } from '../test/accueil'
 import { dossier, paletteVue, proc, vueApplication } from '../test/plan'
 import { lireDepot } from '../test/feuille'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
-import type { DescripteurEcranVue, FormeEcranVue } from './types'
+import type { DescripteurEcranVue, FormeEcranVue, LigneEdition } from './types'
+import type { VueFiche } from '../composants/FicheInformationsDossier'
+import type { CoordonneesCw } from '../ecrans/commandesWeb/Coordonnees'
+import type { PanneauCw } from '../ecrans/EcranCommandesWeb'
 
 afterEach(() => {
   cleanup()
@@ -183,6 +186,52 @@ it('File étroite avec filtres ouverts : les actions, la confirmation et le reto
     expect(milieu!.premiere).toBeGreaterThan(haut!.premiere)
     expect(fin!.derniere).toBeGreaterThan(milieu!.derniere)
   }
+}, 35000)
+
+it('mesure les deux dialogues ouverts de Commandes web et les titres collés du dossier déplié', async () => {
+  const coordonnees: CoordonneesCw = {
+    id: 1, revision: 0, lectureSeule: false, adresseCorrigee: false, alertes: [], lignes: ['Rue du Test'],
+    champs: [{ cle: 'Voie', libelle: 'Voie', valeur: 'Rue du Test', large: true }],
+  }
+  const panneau: PanneauCw = {
+    id: 1, titre: 'Certificat', rang: 1, type: 'Faillite', etat: null, nom: 'Exemple', reference: 'Essai',
+    sirenConsultation: '', enveloppe: null, saisie: null, donneesRecues: [], traitee: null, motifAttente: null,
+    rapprochement: null, types: null, nonOpposition: null, certificats: null, pied: null, etapes: [], choixDeplie: false,
+    decision: { reserve: 'Réserve en cours', confirmation: 'essai', dateTravail: null, refus: null, remplacement: null,
+      pieces: [], projets: [], projet: '', etablissements: [], etablissement: '', publication: '', oppositionPossible: false },
+  }
+  const pages: Record<string, string> = {}
+  for (const [nom, etat] of Object.entries({ 'Coordonnées du destinataire': { coordonnees }, 'Confirmer la délivrance': { panneau } })) {
+    installerFauxPont({ ...lectures, 'EcranCommandesWeb.Ouvrir': () => ({ ...lectures['EcranCommandesWeb.Ouvrir'](), ...etat }) })
+    const { container, findByRole } = render(<Procedure proc={proc({ code: 'PROC_COMMANDES_WEB' })} plan={vi.fn()} />)
+    const dialogue = await findByRole('dialog', { name: nom })
+    expect(dialogue.parentElement?.classList.contains('rig-voile')).toBe(true)
+    pages[nom] = container.innerHTML
+    cleanup()
+    retirerFauxPont()
+  }
+  const fiche: VueFiche = {
+    session: 'S', domaine: 'Essai', champs: 1, etapes: 1, blocs: 1, titre: 'Informations', numero: '1', sources: '',
+    tache: null, verrou: null, filtre: '', frise: null, guide: null, lectureSeule: true, sections: [], rappels: [],
+    duGreffe: false, lignes: 0, absents: [],
+    remplissage: { choix: 2, remplis: 1, aSaisir: 0, total: 1, aucunChamp: false, guide: false, guidePossible: false },
+  }
+  const ligne: LigneEdition = {
+    destinataire: 'Exemple', nomDocument: 'Notification', agrafage: false, coffreFort: false, tribunalDigital: false,
+    envoiParMail: false, exemplaires: 1, imprimer: false, imprimante: '', fileImprimante: '', affAvantImpression: false,
+    rectoVerso: false, fileDifferee: '', impressionSupplementaire: false, niveau: 2, estGroupe: false, detail: null,
+    nouvelle: false, retiree: false, nonSupprimable: null,
+  }
+  installerFauxPont({ ...lectures, 'FicheInformationsDossier.Vue': () => fiche })
+  const vue = vueApplication({ dossier: dossier({ fiche: { branche: '1', session: 'S', version: 0 }, etapes: null,
+    editionsReplie: false, editions: [ligne] }) })
+  const { container } = render(fenetre('Application', { vue }))
+  await act(async () => {})
+  for (const cible of ['.rig-infos__tete', '.rig-editions__par', '.rig-editions__rang--tete'])
+    expect(container.querySelector(cible), cible).toBeTruthy()
+  pages['dossier déplié'] = container.innerHTML
+  const resultat = await chrome.mesurer(pages)
+  expect(resultat.erreurs).toEqual([])
 }, 35000)
 
 async function rendre(selection: string[]) {

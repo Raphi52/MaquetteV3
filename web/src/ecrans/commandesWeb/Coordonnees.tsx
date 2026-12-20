@@ -110,7 +110,7 @@ export function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
   }
   return (
     <div className="rig-voile" onClick={fermer}>
-      <div className="rig-tcw__dialogue" role="dialog" aria-label="Coordonnées du destinataire" onClick={(e) => e.stopPropagation()}
+      <div className="rig-tcw__dialogue rig-panneau" role="dialog" aria-label="Coordonnées du destinataire" onClick={(e) => e.stopPropagation()}
            onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); fermer() } }}>
         <div className="rig-tcw__dialogue-titre">Coordonnées du destinataire</div>
         {d.lectureSeule && (

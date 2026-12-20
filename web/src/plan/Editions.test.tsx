@@ -1462,8 +1462,12 @@ describe('Panneau des editions deplie : l\'habit des references, dans les jetons
     expect(regles.find((r) => r.selecteur === '.rig-editions__rang:not(.rig-editions__rang--tete):focus-within')!.declarations)
       .toContain('color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent))')
     expect(de(section.querySelector('.rig-editions__document--choisi')!)).toContain('color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent))')
-    // Les en-tetes colles (le tableau, le rangement des documents) prennent la matiere du panneau et son flou, pas une surface pleine.
-    for (const tete of ['.rig-editions__rang--tete', '.rig-editions__par'])
-      expect(de(section.querySelector(tete)!), tete).toContain('color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent)')
+    // Les titres masquent les lignes qui défilent. Seule la carte porte le flou.
+    for (const tete of ['.rig-editions__rang--tete', '.rig-editions__par']) {
+      const style = de(section.querySelector(tete)!)
+      expect(style, tete).toContain('position: sticky')
+      expect(style, tete).toContain('background: var(--rig-surface)')
+      expect(style, tete).not.toContain('backdrop-filter')
+    }
   })
 })

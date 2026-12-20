@@ -86,7 +86,7 @@ export function DecisionCertificat({ p, d, geste }: { p: PanneauCw; d: DecisionC
 export function ConfirmationDecision({ p, d, geste }: { p: PanneauCw; d: DecisionCw; geste: Geste }) {
   const annuler = () => geste('AnnulerDecision')
   return <div className="rig-voile" onClick={annuler}>
-    <div className="rig-tcw__dialogue" role="dialog" aria-modal="true" aria-label="Confirmer la délivrance"
+    <div className="rig-tcw__dialogue rig-panneau" role="dialog" aria-modal="true" aria-label="Confirmer la délivrance"
          onClick={e => e.stopPropagation()}
          onKeyDown={e => {
            if (e.key === 'Escape') { e.stopPropagation(); annuler() }

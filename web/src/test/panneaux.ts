@@ -109,13 +109,34 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
           }
         }
         let surfaces = 0, controles = 0
-        const cible = nom === 'dialogue' ? '.rig-impression' : nom === 'palette' ? '.rig-palette' :
+        const commande = nom === 'Coordonnées du destinataire' || nom === 'Confirmer la délivrance'
+        const cible = commande ? '.rig-tcw__dialogue' : nom === 'dialogue' ? '.rig-impression' : nom === 'palette' ? '.rig-palette' :
           nom === 'accueil' || widget ? '.rig-tuiles-panneau' : null
         if (widget) {
           const reglage = app.querySelector('.rig-tuiles-panneau')!.getBoundingClientRect()
           if (reglage.left < 0 || reglage.right > innerWidth) alerte('réglages hors écran ' + reglage.left)
         }
         if (cible && !visibles(cible).length) alerte(cible + ' absent')
+        // Un filtre sur une tête collée s'ajouterait à celui de la carte. Compter aussi
+        // les ancêtres intermédiaires : une classe sur le bon élément ne suffit pas.
+        const zones = commande ? ['.rig-tcw__dialogue'] : nom === 'dossier déplié'
+          ? ['.rig-infos__tete', '.rig-editions__par', '.rig-editions__rang--tete'] : []
+        for (const zone of zones) {
+          const e = visibles(zone)[0]
+          if (!e) { alerte(zone + ' invisible'); continue }
+          const css = getComputedStyle(e), panneau = e.closest('.rig-panneau')
+          let flous = 0
+          for (let p: Element | null = e; p; p = p.parentElement)
+            if (getComputedStyle(p).backdropFilter.includes('blur(')) flous++
+          if (flous !== (mode === 'clair' || mode === 'sombre' ? 0 : 1)) alerte(zone + ' flous ' + flous)
+          if (commande) {
+            if (panneau !== e || css.borderRadius !== '18px') alerte(zone + ' panneau ou rayon ' + css.borderRadius)
+            if (!visibles('.rig-tcw__dialogue-pied button').length) alerte('actions absentes')
+            if (nom === 'Coordonnées du destinataire' && !visibles('.rig-tcw__adresse input').length) alerte('champ absent')
+          } else if (!panneau || css.position !== 'sticky' ||
+              String(rvb(css.backgroundColor)) !== String(rvb(getComputedStyle(panneau).getPropertyValue('--rig-surface'))))
+            alerte(zone + ' titre sans surface opaque du panneau')
+        }
         function verifier(e: HTMLElement, pseudo?: string) {
           const css = getComputedStyle(e, pseudo), fond = rvb(css.backgroundColor)
           if (pseudo && css.content === 'none') alerte(e.className + ' liste sans fond')
@@ -131,8 +152,8 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
           surfaces++
           if ((luminance(fond) > .4) !== clair) alerte(e.className + ' fond ' + css.backgroundColor)
           if (mode === 'verre' && fond[3] >= 255) alerte(e.className + ' verre opaque')
-          if (e.matches('.rig-lm-tete, .rig-lm.rig-panneau--groupe, .rig-tuiles-panneau, .rig-palette, .rig-impression')) {
-            const part = e.matches('.rig-impression') ? .75 : .50
+          if (e.matches('.rig-lm-tete, .rig-lm.rig-panneau--groupe, .rig-tuiles-panneau, .rig-palette, .rig-impression, .rig-tcw__dialogue')) {
+            const part = e.matches('.rig-impression, .rig-tcw__dialogue') ? .75 : .50
             const alpha = mode === 'verre' ? part : mode === 'theme' ? part + (1 - part) * .4 : 1
             if (Math.abs(fond[3]! / 255 - alpha) > .005) alerte(e.className + ' opacité ' + css.backgroundColor)
           }
@@ -142,7 +163,7 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
         for (const e of visibles('.rig-panneau:not(.rig-panneau--groupe), .rig-lm.rig-panneau--groupe > .rig-lm-tete, .na-w')) verifier(e)
         for (const e of visibles('.rig-lm.rig-panneau--groupe')) verifier(e, '::after')
         if (mode !== 'theme') for (const e of visibles('.rig-barre .rig-vonglet')) verifier(e)
-        for (const e of visibles('input:not([type=checkbox],[type=radio]),select,textarea,button:not(:disabled)')) {
+        for (const e of visibles('input:not([type=checkbox],[type=radio]),select,textarea,button:not(:disabled),.rig-tcw__dialogue-titre,.rig-tcw__dialogue .rig-saisie-champ__libelle,.rig-tcw__dialogue .rig-tcw__ligne-statut')) {
           const panneau = e.closest('.rig-panneau')
           if (!panneau || (cible && !e.closest(cible))) continue
           const css = getComputedStyle(e)

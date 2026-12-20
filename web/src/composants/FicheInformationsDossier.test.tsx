@@ -458,13 +458,14 @@ describe('FicheInformationsDossier : l\'habit des references, dans les jetons du
     expect(essai('color: var(--rig-accent); background: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent)')).toEqual([])
   })
 
-  it('la frise et les vues de remplissage restent en tete d\'UN bloc colle, a la matiere du panneau ; les vues en pilules, le nombre dans sa bulle', async () => {
+  it('la frise et les vues restent dans un seul bloc collé qui masque les champs sans second flou', async () => {
     const colonne = await dansLeDossier(vue())
     const tete = colonne.querySelector('.rig-infos > .rig-infos__tete')!
     expect([...tete.children].map((e) => e.classList[0])).toEqual(['rig-frise', 'rig-infos__vue'])
     const declarations = auRepos(tete, regles).map((r) => r.declarations).join(';')
     expect(declarations).toMatch(/position: sticky; top: 0/)
-    expect(declarations).toContain('background: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent)')
+    expect(declarations).toContain('background: var(--rig-surface)')
+    expect(declarations).not.toContain('backdrop-filter')
     // Plus de bandes collees a part, chacune a sa hauteur supposee (« top: 46px ») : rien d'autre n'y est colle.
     for (const e of tete.querySelectorAll('.rig-infos__frise, .rig-infos__vue'))
       expect(auRepos(e, regles).filter((r) => /position: sticky/.test(r.declarations)).map((r) => r.selecteur), e.className).toEqual([])
