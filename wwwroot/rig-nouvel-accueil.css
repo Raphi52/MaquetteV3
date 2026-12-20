@@ -355,7 +355,9 @@
 }
 .na-page .na-touche { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; width: min-content; min-width: calc(var(--na-u) * 3.5); padding: calc(var(--na-u) * .2) 0 0; font-size: calc(var(--na-u) * .98); line-height: 1.02; text-align: center; white-space: nowrap; transition: transform .14s cubic-bezier(.2, .8, .3, 1); }
 .na-page .na-touche:focus-visible { outline: 0; }
-.na-touche:focus-visible .na-touche__rond { outline: calc(var(--na-u) * .2) solid var(--na-accent); outline-offset: calc(var(--na-u) * .15); }
+.na-touche:focus-visible .na-touche__rond { outline: calc(var(--na-u) * .2) solid var(--na-accent); outline-offset: calc(var(--na-u) * .15); border-radius: calc(var(--na-u) * .5); }
+/* Ni rond ni anneau (demande du 20/12/2026) : l'icone se pose sur la barre, comme celles du bas de Commandes web. Le
+   cadre garde sa taille, la loupe et la place des volets s'y mesurent (Dock.tsx). */
 .na-touche__rond {
   position: relative;
   flex: none;
@@ -364,33 +366,41 @@
   width: calc(var(--na-u) * 2.75);
   height: calc(var(--na-u) * 2.75);
   margin-bottom: calc(var(--na-u) * .2);
-  border-radius: 50%;
-  color: var(--na-d);
-  background: radial-gradient(circle at 34% 24%, #fff, color-mix(in srgb, var(--na-d) 13%, var(--na-surface)) 72%);
-  box-shadow: 0 calc(var(--na-u) * .25) calc(var(--na-u) * .6) rgba(var(--na-ombre), .2);
   transform-origin: 50% 100%;
-  /* La loupe grossit par crans (Dock.tsx, PALIER) : la pastille saute d'un cran a l'autre, sans glisser. */
+  /* La loupe grossit par crans (Dock.tsx, PALIER) : l'icone saute d'un cran a l'autre, sans glisser. */
   transition: transform .12s steps(2, jump-end);
 }
-.rig-na--nuit .na-touche__rond { background: radial-gradient(circle at 34% 24%, color-mix(in srgb, var(--na-d) 34%, var(--na-surface)), var(--na-surface) 76%); }
-.na-touche__rond .na-icone { width: calc(var(--na-u) * 1.5); height: calc(var(--na-u) * 1.5); }
-/* Les icones pixel du dock (pixels.tsx) : le corps a la couleur du metier, l'or des metaux du theme. */
-.na-pixels__or { fill: var(--na-metal-3); }
-/* Pastille visee : le corps passe a la couleur du fond, l'or s'y fondait ; il devient ce meme ton, attenue. */
-.rig-na .na-touche--visee .na-pixels__or { fill: color-mix(in srgb, currentColor 50%, transparent); }
-.na-cerne { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.na-cerne circle { stroke: var(--na-c, var(--na-filet)); stroke-width: 2.1; }
-.na-cerne circle:first-child { stroke-width: 1.2; }
-.na-touche__rond b { position: absolute; left: 68%; top: calc(var(--na-u) * -.35); min-width: calc(var(--na-u) * 1.5); padding: 0 calc(var(--na-u) * .32); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .88); font-weight: 700; line-height: calc(var(--na-u) * 1.34); color: var(--na-surface); background: var(--na-texte); box-shadow: 0 0 0 calc(var(--na-u) * .12) var(--na-surface); }
+/* Les icones du dock (illustrationsDock.tsx), dessinees comme celles de Commandes web : papier, laque et metaux du
+   theme, la meme encre que les widgets (.na-w). */
+.na-touche__rond .na-dessin {
+  --na-encre: rgb(var(--na-ombre));
+  --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
+  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
+  --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
+  --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
+  width: calc(var(--na-u) * 2.85); height: calc(var(--na-u) * 2.85);
+  overflow: visible;
+  filter: drop-shadow(0 calc(var(--na-u) * .12) calc(var(--na-u) * .18) rgba(var(--na-ombre), .35));
+}
+.rig-na--nuit .na-touche__rond .na-dessin {
+  --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
+  --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
+}
+/* Sous la souris, l'objet bouge comme ceux de Commandes web (Illustrations.css). */
+@media (prefers-reduced-motion: no-preference) {
+  .na-dessin g[class], .na-dessin circle[class] { transition: transform .38s cubic-bezier(.15, .83, .3, 1); }
+  .na-touche:is(:hover, :focus-visible, .na-touche--visee) .na-dessin {
+    & .tcw-leve { transform: translateY(-5px); }
+    & .tcw-loupe { transform: translate(-6px, -5px); }
+    & .tcw-sort { transform: translateY(6px); }
+    & .tcw-balance { transform-origin: 50px 30px; transform: rotate(-8deg); }
+    & .tcw-incline { transform-origin: 50px 46px; transform: rotate(14deg); }
+  }
+}
+/* Le compteur, cerne a la teinte de l'etat le plus pressant (l'anneau de la pastille le disait avant). */
+.na-touche__rond b { position: absolute; left: 66%; top: calc(var(--na-u) * -.45); min-width: calc(var(--na-u) * 1.5); padding: 0 calc(var(--na-u) * .32); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .88); font-weight: 700; line-height: calc(var(--na-u) * 1.34); color: var(--na-surface); background: var(--na-texte); box-shadow: 0 0 0 calc(var(--na-u) * .14) var(--na-c, var(--na-surface)); }
 .na-touche--visee { z-index: 3; }
 .na-touche--visee > span { font-weight: 680; color: var(--na-d); }
-.rig-na .na-touche--visee .na-touche__rond { color: var(--na-surface); background: linear-gradient(150deg, color-mix(in srgb, var(--na-d) 78%, #fff), var(--na-d) 62%); }
-
-/* Nature morte : les pastilles distinguent les métiers, les menus ouverts reprennent l’or de la recherche. */
-[data-rig-theme="bouquet"] .na-touche:not(.na-touche--visee) .na-touche__rond {
-  background: radial-gradient(circle at 34% 24%, color-mix(in srgb, var(--na-d) 36%, var(--na-surface)), color-mix(in srgb, var(--na-d) 10%, var(--na-surface)) 76%);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--na-d) 48%, transparent);
-}
 [data-rig-theme="bouquet"] .na-volets { --na-d: var(--na-accent); }
 
 /* La page s'efface autour de la pastille, sans disparaitre. */

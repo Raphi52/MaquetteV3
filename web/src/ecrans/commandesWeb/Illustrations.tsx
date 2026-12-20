@@ -25,37 +25,37 @@ export const StyleIllustrations = memo(function StyleIllustrations() {
   return <style>{`.rig-tcw .tcw-dessin{${tons};--na-encre:${ombre};--na-papier:color-mix(in srgb, var(--na-metal-2) ${feuille})}${styles}`}</style>
 })
 
-const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'
-const bronze = 'var(--na-metal-1)', or = 'var(--na-metal-3)', eclat = 'var(--na-metal-2)'
-const papier = 'var(--na-papier)', tranche = 'var(--na-tranche-papier)', cire = 'var(--na-relancer)'
-const vert = 'var(--na-traiter-texte)', accent = 'var(--na-accent-texte)'
+export const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'
+export const bronze = 'var(--na-metal-1)', or = 'var(--na-metal-3)', eclat = 'var(--na-metal-2)'
+export const papier = 'var(--na-papier)', tranche = 'var(--na-tranche-papier)', cire = 'var(--na-relancer)'
+export const vert = 'var(--na-traiter-texte)', accent = 'var(--na-accent-texte)'
 
-const feuillet = <>
+export const feuillet = <>
   <path d="M20 6H65L78 19V84H20Z" fill={tranche} stroke={encre} strokeWidth="2" />
   <path d="M20 6H65L76 18V81H20Z" fill={papier} stroke={bronze} strokeWidth="1.3" />
   <path d="M65 6V19H77" fill={or} stroke={encre} strokeWidth="1.4" />
 </>
 
-const fiche = <>
+export const fiche = <>
   <rect x="23" y="11" width="54" height="67" rx="3" fill={papier} stroke={encre} strokeWidth="2" />
   <rect x="29" y="18" width="18" height="7" rx="1" fill={bronze} />
   <path d="M29 32H68M29 39H59M29 46H65" stroke={encre} strokeWidth="2" />
 </>
 
-const sceau = <>
+export const sceau = <>
   <path d="M-10 5L-15 26L-8 22L-4 28L1 8L6 27L10 21L17 24L10 4Z" fill={or} stroke={encre} strokeWidth="1.7" />
   <path d="M0 -16L5 -14L10 -14L13 -10L16 -7L15 -1L17 3L13 8L11 13L6 14L1 17L-4 15L-9 15L-12 11L-16 8L-15 2L-17 -2L-14 -7L-13 -12L-7 -13Z" fill={cire} stroke={encre} strokeWidth="1.6" />
   <circle cx="0" cy="0" r="11" stroke={eclat} strokeWidth="1.4" />
   <path d="M0-8L2-3L8-2L4 2L5 7L0 4L-5 7L-4 1L-8-2L-3-3Z" fill={eclat} />
 </>
 
-const globe = <>
+export const globe = <>
   <circle cx="0" cy="0" r="24" fill={or} stroke={encre} strokeWidth="2" />
   <path d="M-23 0H23M-20-12Q0-8 20-12M-20 12Q0 8 20 12M0-24Q-21 0 0 24Q21 0 0-24V24" stroke={encre} strokeWidth="1.6" />
   <path d="M-19-9Q-14-19-6-20" stroke={eclat} strokeWidth="2.4" />
 </>
 
-const loupe = <>
+export const loupe = <>
   <path d="M60 63L66 59L91 82Q96 88 88 92Q85 93 83 90Z" fill={laque} stroke={encre} strokeWidth="2" />
   <path d="M71 68L88 85" stroke={or} strokeWidth="2.4" />
   <path d="M72 65L66 71M77 69L70 76" stroke={bronze} strokeWidth="3" />
@@ -65,16 +65,16 @@ const loupe = <>
   <path d="M43 44H60M43 50H57M43 56H51" stroke={encre} strokeWidth="2.6" />
 </>
 
-const chemise = <>
+export const chemise = <>
   <path d="M8 75V24Q8 19 13 19H33L40 26H84Q88 26 88 31V76Z" fill={laque} stroke={encre} strokeWidth="2" />
   <path d="M12 23H32L39 30H84" stroke={or} strokeWidth="2" />
 </>
 
-const etoile = <>
+export const etoile = <>
   <path d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8Z" fill={or} stroke={bronze} strokeWidth="1" />
 </>
 
-const piece = <>
+export const piece = <>
   <path d="M-16-3Q0-10 16-3V4Q0 11-16 4Z" fill={or} stroke={encre} strokeWidth="1.8" />
   <path d="M-10 0V5M-6 1V6M9 0V5" stroke={bronze} strokeWidth="1.8" />
   <path d="M-16-3Q0 4 16-3Q0-11-16-3" fill={eclat} stroke={encre} strokeWidth="1.2" />

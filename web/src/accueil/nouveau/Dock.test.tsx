@@ -35,7 +35,9 @@ describe('le dock du nouvel accueil', () => {
     const { tous, pastille } = rendre()
     expect(tous('.na-touche')).toHaveLength(3)
     expect(pastille('DCA').querySelector('i b')!.textContent).toBe('34')
-    expect(pastille('DCA').querySelectorAll('.na-cerne circle')).toHaveLength(3)
+    // Plus de rond ni d'anneau (20/12/2026) : le compteur prend la teinte de l'etat le plus pressant.
+    expect(pastille('DCA').querySelector('.na-cerne')).toBeNull()
+    expect(pastille('DCA').querySelector('i b')!.className).toMatch(/^na-\w+$/)
     expect(pastille('Audiences').querySelector('i b')).toBeNull()
   })
 

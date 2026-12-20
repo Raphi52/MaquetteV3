@@ -1,5 +1,5 @@
-// LE DOCK du nouvel accueil et ses DEUX VOLETS (/draft conv-2680, 17/12/2026, version « Les volets »). Une pastille par
-// operation, cernee de ce qui y attend ; elle grossit sous la souris et ouvre deux volets : ses ecrans d'un cote, ce qui
+// LE DOCK du nouvel accueil et ses DEUX VOLETS (/draft conv-2680, 17/12/2026, version « Les volets »). Une icone par
+// operation, sans rond (demande du 20/12/2026), son compteur cerne a la teinte du plus pressant ; elle grossit sous la souris et ouvre deux volets : ses ecrans d'un cote, ce qui
 // attend dans l'ecran vise de l'autre. Le milieu de la page garde toujours les widgets (conv-2689).
 //
 //   survol ou fleches haut et bas   ouvre les volets, vise un ecran
@@ -8,41 +8,25 @@
 //   clic dans un volet              ouvre l'ecran, ou directement un type de dossiers ; l'etoile le met en favori
 //
 // La loupe et la place des volets s'ecrivent a meme les elements : rien ne se redessine a chaque pas de souris.
-// Les pastilles portent les icones pixel (pixels.tsx, /draft conv-3004 « Pixel chic ») et grossissent par crans.
+// Les pastilles portent les icones dessinees comme celles de Commandes web (illustrationsDock.tsx) et grossissent par crans.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { IconeMenu } from '../IconeMenu'
 import type { NouvelAccueilVue } from '../types'
 import { boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type LigneDock, type Morceau } from './operations'
-import { IconePixel } from './pixels'
+import { IconeDock } from './illustrationsDock'
 
 /** Le temps d'arret qui ouvre un bouton, qui passe au suivant volets ouverts, et celui qui les referme. */
 const OUVRIR = 90, CHANGER = 60, FERMER = 280
 /** De combien grossit la pastille sous la souris, et sur quelle largeur ses voisines la suivent (en diametres de pastille). */
 const LOUPE = .6, PORTEE = 1.78
-/** La loupe avance par crans, comme un pixel : 1, 1,2, 1,4 puis 1,6 fois sa taille. */
+/** La loupe avance par crans : 1, 1,2, 1,4 puis 1,6 fois sa taille. */
 const PALIER = LOUPE / 3
 /** Un cran de molette vaut 100 ; un pave tactile envoie de petits pas qui s'additionnent. */
 const CRAN = 60
 /** Au-dela, les types les moins pressants du volet se reunissent en une ligne. */
 const TYPES_AU_PLUS = 5
 const borner = (min: number, x: number, max: number) => Math.min(max, Math.max(min, x))
-
-/** L'anneau d'une pastille : une part par etat, le plus pressant d'abord. */
-function Cerne({ morceaux }: { morceaux: Morceau[] }) {
-  const total = somme(morceaux), parts = etats(morceaux)
-  let debut = 0
-  return (
-    <svg className="na-cerne" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle cx="16" cy="16" r="14.6" />
-      {parts.map(([gravite, nombre]) => {
-        const part = nombre / total * 100, trait = Math.max(.7, part - (parts.length > 1 ? 1 : 0)), depuis = debut
-        debut += part
-        return <circle key={gravite} className={`na-${TEINTE_ETAT[gravite]}`} cx="16" cy="16" r="14.6" pathLength={100} strokeDasharray={`${trait} 100`} strokeDashoffset={-depuis} />
-      })}
-    </svg>
-  )
-}
 
 /** Le compteur, a la teinte de l'etat le plus pressant. */
 const Nombre = ({ morceaux }: { morceaux: Morceau[] }) => <b className={`na-${TEINTE_ETAT[etats(morceaux)[0]?.[0] ?? 1]}`}>{somme(morceaux)}</b>
@@ -210,9 +194,8 @@ export function Dock({ vue, couvert, agir }: {
           <button key={b.cle} type="button" data-cle={b.cle} className={`na-touche na-teinte--${b.domaine}${b.cle === cle ? ' na-touche--visee' : ''}`}
                   aria-expanded={b.cle === cle} onClick={() => cliquer(b.cle)}>
             <i className="na-touche__rond">
-              <Cerne morceaux={b.morceaux} />
-              <IconePixel cle={b.cle} classe="na-icone" />
-              {b.morceaux.length > 0 && <b>{somme(b.morceaux)}</b>}
+              <IconeDock cle={b.cle} classe="na-icone" />
+              {b.morceaux.length > 0 && <Nombre morceaux={b.morceaux} />}
             </i>
             <Nom nom={b.nom} />
           </button>
