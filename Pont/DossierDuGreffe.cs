@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using RigV3.Contrats.EcransMain;
+using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
 
@@ -119,8 +120,9 @@ public sealed partial class SessionPlanTravail
     {
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "ce dossier", (s, g) => s.LireAsync<DossierDemande>(RoutesDossier.Pour(g, numero)));
         Planifier(() => PoserDossierLu(greffe, numero, lu));
-        // Ses informations, une fois le dossier trouvé : la page est déjà là quand elles arrivent.
-        if (lu is { DuServeur: true, Valeur.Dossier: not null }) await LireInformationsAsync(serveur, greffe, numero);
+        // Ses informations et ses courriers (PlanTravailActions.cs), une fois le dossier trouvé : la page est déjà là quand ils arrivent.
+        if (lu is { DuServeur: true, Valeur.Dossier: { } dossier })
+            await Task.WhenAll(LireInformationsAsync(serveur, greffe, numero), LireCourriersAsync(serveur, greffe, numero, RoutesCourriers.EntiteDossierRcs, dossier.Id));
         // Aucun dossier RCS à ce numéro : c'est peut-être celui d'une procédure collective, d'une instance ou d'une inscription.
         else if (lu.DuServeur) await LireAffaireJudiciaireAsync(serveur, greffe, numero);
     }
@@ -208,7 +210,8 @@ public sealed partial class SessionPlanTravail
         var kbis = EstKbisAJour(n) && reel.Lu is { } lu ? ApercuKbisDossier.Vue(lu, reel.Greffe) : null;
         var document = DocumentDuGreffe(reel.Greffe, n);
         var adresse = document?.Adresse ?? n.Fichier;
-        // Un texte : celui d'un courrier écrit depuis la page (PlanTravailActions.cs), le seul élément sans fichier qui en porte un.
+        // Un texte : celui d'une décision ou d'un événement d'une affaire judiciaire (DossierDuGreffeJudiciaire.cs), sans fichier. Un courrier écrit
+        // depuis la barre est le PDF de son édition (PlanTravailActions.cs) : il passe par DocumentDuGreffe, comme une pièce.
         FeuilleApercuVue[] feuilles = document is not null || EstKbisAJour(n) || n.APdf ? []
             : [.. Enumerable.Range(1, Math.Max(1, n.Pages)).Select(f => new FeuilleApercuVue(f, Math.Max(1, n.Pages), TextePage(n, f), null))];
         return new ApercuVue(n.Extension, n.Pages, n.Date, n.Libelle, ApercuMessage,
@@ -266,12 +269,6 @@ public sealed partial class SessionPlanTravail
         EtatDuGreffe.NonLu => new("autre", "Dossier pas encore lu", reel.Message, false),
         _ => new("panne", "Dossier non lu", reel.Message, true),
     };
-
-    /// <summary>Le greffe en tête des courriers d'un dossier du greffe : celui de sa base ; null sur la démonstration.</summary>
-    private Greffe? GreffeDuDossier(Dossier d)
-        => Reel(d.Numero) is not { } reel ? null
-         : reel.Lu?.Registre.Greffe is { Nom.Length: > 0 } g ? new Greffe(reel.Greffe, g.Ville, g.Nom, g.Adresse)
-         : Greffes.Tous.FirstOrDefault(g => g.Code == reel.Greffe) ?? new Greffe(reel.Greffe, "", $"Greffe {reel.Greffe}", "");
 
     /// <summary>Imprimer, envoyer par mail et enregistrer ne sont que simulés dans cette page, avec les imprimantes et les destinataires de
     /// la démonstration. Sur un dossier du greffe, rien ne se fait et la page le dit : vrai si ce geste est arrêté ici.</summary>

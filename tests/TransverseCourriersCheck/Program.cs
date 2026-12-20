@@ -17,6 +17,9 @@ using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.Greffes;
+using RigV3.Contrats.EcransMain;
+using RigV3Desktop;
+using RigV3Desktop.Pont;
 using UglyToad.PdfPig;
 
 // ============================================================ LE BANC DES COURRIERS ET DES ETIQUETTES (lot 9 du plan-78e3a1ea, 20/12/2026)
@@ -33,6 +36,9 @@ using UglyToad.PdfPig;
 //   - trois parties dont une sans mode de presentation (pas d'etiquette dans RIG v2), des inscriptions de la veille, 25 inscriptions d'un jour
 //     (une planche de plusieurs pages) ;
 //   - trois agents : tous les droits, COURRIER_D seul, aucun.
+// LA BARRE « ECRIRE » DU PLAN DE TRAVAIL (lot 23, BarreDuPlanAsync) : la vraie session du plan de travail (Pont/PlanTravailActions.cs) ouvre
+// le dossier RCS et l'instance du jeu, et chaque clic sur un courrier passe par les routes ci-dessus ; rouge si la barre redigeait encore le
+// courrier en texte, sur le poste (contre-epreuve : docs\reconstruction\transverse-courriers.md).
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 950 000 et plus.
 // « TransverseCourriersCheck.exe --copie-dev <dossier> [instance] [jour] » : un courrier type et deux planches depuis la COPIE DE DEV
 // (%LOCALAPPDATA%\RigV3\donnees-dev.json, lue en SELECT seul, recopiee dans une base jetable), ecrits en PDF dans <dossier>.
@@ -516,6 +522,8 @@ internal static class Banc
         exiger(s404 == HttpStatusCode.NotFound && s400 == HttpStatusCode.BadRequest && c400.Contains("dossiers repris"),
                $"TRA-013 CA07 : un dossier absent rend 404, une entité non reprise 400 avec la liste des dossiers repris ({(int)s404}/{(int)s400})");
 
+        await BarreDuPlanAsync(exiger, app, b);
+
         Console.WriteLine("TRA-014 : éditer des étiquettes pour les déclarations et les instances");
         var editionsAvant = await CompterAsync(b, "v2.DEMANDE_EDITION");
 
@@ -582,6 +590,164 @@ internal static class Banc
         exiger(sNature == HttpStatusCode.BadRequest && sSansJour == HttpStatusCode.UnprocessableEntity && sSansInstance == HttpStatusCode.UnprocessableEntity,
                $"TRA-014 CA04 : nature inconnue 400, jour ou instance manquants 422 ({(int)sNature}/{(int)sSansJour}/{(int)sSansInstance})");
         exiger(await CompterAsync(b, "v2.DEMANDE_EDITION") == editionsAvant, "TRA-014 CA04 : une planche est une lecture : aucune édition écrite");
+    }
+
+    // ================================================================ LA BARRE « ÉCRIRE » DU PLAN DE TRAVAIL (lot 23)
+
+    private const string NumeroRcs = "2020B09002", NumeroInstance = "2025R09001";
+
+    /// <summary>
+    /// Le transport de la session du plan de travail. La LECTURE du dossier RCS et de l'instance (leurs bancs : tests/EcransMainBaseCheck et
+    /// tests/DossierReelCheck, sur des dizaines de tables de RIG v2 que la base de ce banc n'a pas) rend ce que la base du banc porte pour eux
+    /// (rec.DossierRcs 3950201 et son adresse, v2.INSTANCE 3950101) ; tout le reste va au VRAI serveur en memoire : la liste des courriers,
+    /// leur ecriture, la lecture de leur document.
+    /// </summary>
+    private sealed class TransportDuPlan(HttpMessageHandler serveur) : DelegatingHandler(serveur)
+    {
+        private const string Dossiers = "/ecrans-main/" + Greffe + "/dossiers/", Affaires = "/ecrans-main/" + Greffe + "/affaires/";
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        {
+            var chemin = requete.RequestUri!.AbsolutePath;
+            object? lu = chemin switch
+            {
+                Dossiers + NumeroRcs => new DossierDemande(new DossierLu(DossierRcs, NumeroRcs, "418900002", "BANC RCS", false,
+                    new IdentiteDossierLue("SAS", "", "", "", "12 RUE DU BANC 38000 GRENOBLE", "", new DateTime(2020, 1, 15), null, null, new DateTime(2020, 1, 15)),
+                    new RegistreLu(new GreffeLu("Greffe du Tribunal de Commerce de Grenoble", "GRENOBLE", "Place Firmin Gautier"), "B1", false), [])),
+                Dossiers + NumeroInstance => new DossierDemande(null),
+                Affaires + NumeroInstance => new AffaireDemandee(new AffaireJudiciaireLue(NaturesAffaire.Instance, Instance, NumeroInstance, "Instance",
+                    "La SAS BANC DEMANDE # Monsieur Jean DUPONT", "", null, "", [], [], [], [])),
+                _ when chemin.StartsWith(Dossiers, StringComparison.Ordinal) && chemin.EndsWith("/pieces", StringComparison.Ordinal) => new PiecesDemandees([]),
+                _ => null,
+            };
+            return lu is null ? base.SendAsync(requete, ct)
+                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(lu, lu.GetType(), options: Json) });
+        }
+    }
+
+    /// <summary>
+    /// TRA-013 depuis la BARRE « ÉCRIRE » de la page d'un dossier du greffe (Pont/PlanTravailActions.cs) : la vraie session du plan de travail,
+    /// ses gestes et sa vue, comme la page les joue. Un clic sur un courrier le fait ecrire par le serveur (CourriersDuDossier.EcrireAsync), son
+    /// PDF produit par le moteur commun est range dans la GED, montre dans la colonne du document et trace au journal des gestes ; un refus du
+    /// serveur s'y dit, rien n'est ecrit.
+    /// </summary>
+    private static async Task BarreDuPlanAsync(Action<bool, string> exiger, WebApplication app, Bases b)
+    {
+        Console.WriteLine("TRA-013 : la barre « Écrire » du plan de travail");
+        var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
+        var compteAvant = Environment.GetEnvironmentVariable(ClientServeur.VariableCompte);
+        // Bac a sable : JAMAIS l'etat reel de l'utilisateur (onglets, affaires recentes).
+        var etat = Path.Combine(Path.GetTempPath(), "rigv3-courriers-barre-" + Guid.NewGuid().ToString("N") + ".json");
+        Environment.SetEnvironmentVariable("RIGV3_ETAT", etat);
+        var transport = new TransportDuPlan(app.GetTestServer().CreateHandler());
+        try
+        {
+            AffairesOuvertes.Relire();
+            AffairesOuvertes.Oublier();
+            SessionPlanTravail Session(string compte)
+            {
+                // Le compte de l'agent part dans l'en-tete de chaque appel (ClientServeur le lit a sa construction).
+                Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compte);
+                var client = new ClientServeur(new Uri("http://banc-courriers/"), transport);
+                var s = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
+                s.Initialiser();
+                return s;
+            }
+            static void Agir(SessionPlanTravail s, string geste, string valeur) => s.Agir(geste, JsonSerializer.SerializeToElement(valeur));
+            static async Task OuvrirAsync(SessionPlanTravail s, string numero)
+            {
+                Agir(s, "ouvrirNumero", numero);
+                await s.LectureDuDossier;
+            }
+            static async Task<ApercuVue?> CliquerAsync(SessionPlanTravail s, string code)
+            {
+                Agir(s, "actionDossier", code);
+                await s.EcritureDuCourrier;
+                await s.LectureDuDocument;
+                return s.Vue().Dossier?.Apercu?.Apercu;
+            }
+            static ActionDossierVue[] Ecrire(SessionPlanTravail s)
+                => s.Vue().Dossier?.Actions.FirstOrDefault(v => v.Verbe == RigV3Desktop.ActionsDossier.Ecrire)?.Actions ?? [];
+            static string PdfAffiche(ApercuVue? a)
+                => a is { Pdf: true } && Uri.TryCreate(a.Fichier, UriKind.Absolute, out var adresse) && adresse.Host == DocumentsDuGreffe.Hote
+                   && File.Exists(Path.Combine(DocumentsDuGreffe.Dossier(), Path.GetFileName(adresse.AbsolutePath)))
+                    ? TexteDuPdf(File.ReadAllBytes(Path.Combine(DocumentsDuGreffe.Dossier(), Path.GetFileName(adresse.AbsolutePath)))) : "";
+            async Task<string> JournalApres(string avant)
+                => await Valeur(b.Greffe.Connexion, "SELECT ISNULL(STRING_AGG(Verbe, ',') WITHIN GROUP (ORDER BY Id), '') FROM soc.Journal WHERE Id > @avant AND Ecran = 'PROC_COURRIER'",
+                                ("@avant", long.Parse(avant, CultureInfo.InvariantCulture)));
+            async Task<string> DerniereEditionAsync(string colonnes)
+                => await Valeur(b.Greffe.Connexion, $"SELECT TOP (1) CONCAT({colonnes}) FROM v2.DEMANDE_EDITION ORDER BY DMNED_ID_DMNED DESC");
+
+            // ---- Un DOSSIER RCS du greffe : la barre propose le courrier divers COURRIER_DIV, que le serveur produit (CA06).
+            var plan = Session(Agent);
+            await OuvrirAsync(plan, NumeroRcs);
+            var rcs = Ecrire(plan);
+            exiger(rcs.FirstOrDefault(a => a.Code == "courrier:COURRIER_DIV") is { Libelle: "Courrier Divers RCS", Ecran: false, Touche: "C" }
+                   && rcs.All(a => !a.Code.StartsWith("courrier:CD_", StringComparison.Ordinal)),
+                   $"TRA-013 CA06 : la barre « Écrire » d'un dossier RCS du greffe propose le courrier divers que le serveur lit pour lui, aucun modèle de la démonstration ({string.Join(", ", rcs.Select(a => a.Code))})");
+            var journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
+            var editions = await CompterAsync(b, "v2.DEMANDE_EDITION");
+            Agir(plan, "actionDossier", "courrier:COURRIER_DIV");
+            var enCours = plan.Vue().Dossier?.Apercu?.Apercu;
+            await plan.EcritureDuCourrier;
+            await plan.LectureDuDocument;
+            var lettre = plan.Vue().Dossier?.Apercu?.Apercu;
+            var texte = Serre(PdfAffiche(lettre));
+            exiger(enCours is { Libelle: "Courrier Divers RCS - 2020B09002" } && (enCours.Document?.Etat is "lecture" || enCours.Pdf)
+                   && lettre is { Libelle: "Courrier Divers RCS - 2020B09002", Pdf: true, Editable: false } && lettre.Message.Contains("produit pour BANC RCS", StringComparison.Ordinal)
+                   && texte.Contains(Serre("BANC RCS")) && texte.Contains(Serre("418 900 002")) && texte.Contains(Serre("2020B09002"))
+                   && texte.Contains(Serre("12 RUE DU BANC")) && texte.Contains(Serre("RCS GRENOBLE")),
+                   $"TRA-013 CA06 : un clic sur le courrier de la barre ouvre la colonne du document, puis y montre le PDF produit par le serveur : dénomination, SIREN, gestion, adresse du siège ({lettre?.Message} ; {lettre?.Fichier})");
+            var ligne = await DerniereEditionAsync("DMNED_CODE_ENTITE_SOURCE, '|', DMNED_VALEUR_ID_SOURCE, '|', DMNED_DESIGNATION_DESTINATAIRE, '|', DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', DMNED_PHASE_TRAITEMENT");
+            var rangee = await Valeur(b.Greffe.Connexion, """
+                SELECT COUNT(*) FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+                WHERE e.DMNED_ID_DMNED = (SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION)
+                """);
+            var verbes = await JournalApres(journal);
+            exiger(await CompterAsync(b, "v2.DEMANDE_EDITION") == editions + 1 && ligne == "DOSSIER_RCS|3950201|BANC RCS|12 RUE DU BANC 38000 GRENOBLE|P"
+                   && rangee == "1" && verbes == "a cree,a modifie",
+                   $"TRA-013 CA03 : depuis la barre, une édition du dossier RCS au destinataire de sa fiche, son PDF rangé dans la GED, le geste au journal ({ligne} ; GED {rangee} ; journal {verbes})");
+
+            // ---- Une INSTANCE du greffe : la barre n'a que ses courriers, ceux de son type, par libellé ; ceux que la V3 ne produit pas le disent.
+            await OuvrirAsync(plan, NumeroInstance);
+            var inst = Ecrire(plan);
+            var autres = plan.Vue().Dossier?.Actions.Where(v => v.Verbe != RigV3Desktop.ActionsDossier.Ecrire).SelectMany(v => v.Actions).Count() ?? -1;
+            exiger(inst.Select(a => a.Code).SequenceEqual(["courrier:COU_LIBRE", "courrier:DEM_PROVI", "courrier:CRYSTAL", "courrier:FICHE_INST", "courrier:ABSENT",
+                                                           "courrier:SANSDOCX", "courrier:SANSPARAM"]) && autres == 0
+                   && inst.Single(a => a.Code == "courrier:CRYSTAL").Detail.Contains("FUSION_CRYSTAL", StringComparison.Ordinal)
+                   && inst.Single(a => a.Code == "courrier:FICHE_INST").Detail.StartsWith("Écrit ce courrier", StringComparison.Ordinal),
+                   $"TRA-013 CA01 : la barre d'une instance du greffe propose ses modèles actifs, rangés par libellé, et rien d'autre ; un modèle non produit le dit dans son infobulle ({string.Join(", ", inst.Select(a => a.Code))} ; {autres} autre(s))");
+            journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
+            var fiche = await CliquerAsync(plan, "courrier:FICHE_INST");
+            var texteFiche = Serre(PdfAffiche(fiche));
+            var ligneFiche = await DerniereEditionAsync("DMNED_CODE_ENTITE_SOURCE, '|', DMNED_VALEUR_ID_SOURCE, '|', DMNED_DESIGNATION_DESTINATAIRE, '|', DMNED_PHASE_TRAITEMENT");
+            var verbesFiche = await JournalApres(journal);
+            exiger(fiche is { Libelle: "Fiche Instance - 2025R09001", Pdf: true } && texteFiche.Contains(Serre("2025R09001")) && !texteFiche.Contains(Serre("Document interne"))
+                   && ligneFiche == "INSTANCE|3950101|Document interne|E" && verbesFiche == "a cree,a modifie",
+                   $"TRA-013 CA03 (contrôle clé) : un clic sur « Fiche Instance » : son PDF (document interne) dans la colonne du document, l'édition de l'instance, le geste au journal ({fiche?.Message} ; {ligneFiche} ; journal {verbesFiche})");
+
+            // ---- Les REFUS du serveur se disent dans la colonne du document ; rien n'est ecrit.
+            editions = await CompterAsync(b, "v2.DEMANDE_EDITION");
+            var sansDest = await CliquerAsync(plan, "courrier:DEM_PROVI");
+            var crystal = await CliquerAsync(plan, "courrier:CRYSTAL");
+            exiger(sansDest is { Libelle: "Demande de Provision - 2025R09001", Pdf: false, Document: { Etat: "absent", Titre: "Courrier non écrit" } }
+                   && sansDest.Message.Contains("exige un destinataire", StringComparison.Ordinal) && sansDest.Message.Contains("adresse du destinataire est obligatoire", StringComparison.Ordinal)
+                   && crystal is { Document.Etat: "absent" } && crystal.Message.Contains("FUSION_CRYSTAL", StringComparison.Ordinal)
+                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions,
+                   $"TRA-013 CA05, CA02 : depuis la barre, un modèle qui exige un destinataire, ou que la V3 ne produit pas, est refusé par le serveur, qui le dit ; rien n'est écrit (« {sansDest?.Message} » ; « {crystal?.Message} »)");
+            var lecteur = Session(Lecteur);
+            await OuvrirAsync(lecteur, NumeroInstance);
+            var interdit = await CliquerAsync(lecteur, "courrier:FICHE_INST");
+            exiger(interdit is { Pdf: false, Document.Etat: "absent" } && interdit.Message.Contains("processus 'COURRIER_D'", StringComparison.Ordinal)
+                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions,
+                   $"TRA-013 CA07 : sans la fonction COURRIER_D de RIG v2, le clic est refusé avec le message de RIG v2 ; rien n'est écrit (« {interdit?.Message} »)");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
+            Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, compteAvant);
+            try { File.Delete(etat); } catch (IOException) { }
+        }
     }
 
     // ================================================================ LA COPIE DE DEV

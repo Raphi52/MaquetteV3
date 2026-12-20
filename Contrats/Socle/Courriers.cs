@@ -56,6 +56,9 @@ public static class RoutesCourriers
     /// <summary>Le code du courrier divers d'un dossier RCS : le parametre d'edition COURRIER_DIV de PROC_COURRIER.</summary>
     public const string CodeCourrierDiversRcs = "COURRIER_DIV";
 
+    /// <summary>Les entites dont la V3 ecrit les courriers (<see cref="DemandeCourrier.Entite"/>) : les codes d'entite source de RIG v2.</summary>
+    public const string EntiteInstance = "INSTANCE", EntiteProcedureCollective = "PROC_COLL", EntiteDossierRcs = "DOSSIER_RCS";
+
     /// <summary>L'adresse de <see cref="Modeles"/> pour ce dossier.</summary>
     public static string ModelesPour(string greffe, string entite, string id)
         => Modeles.Replace("{greffe}", Uri.EscapeDataString(greffe)) + $"?entite={Uri.EscapeDataString(entite)}&id={Uri.EscapeDataString(id)}";

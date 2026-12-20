@@ -47,9 +47,9 @@ internal static class CourriersDuDossier
     /// <summary>Les dossiers dont la V3 ecrit les courriers, et les types d'entite de COURRIER_JUDICIAIRE qui valent pour eux.</summary>
     private static readonly IReadOnlyDictionary<string, string[]> Types = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
     {
-        ["INSTANCE"] = ["INSTANCE"],
-        ["PROC_COLL"] = ["PROCEDURE_COLLECTIVE"],
-        ["DOSSIER_RCS"] = [],
+        [RoutesCourriers.EntiteInstance] = ["INSTANCE"],
+        [RoutesCourriers.EntiteProcedureCollective] = ["PROCEDURE_COLLECTIVE"],
+        [RoutesCourriers.EntiteDossierRcs] = [],
     };
 
     /// <summary>Le dossier du courrier : son entite, son id, son numero et son nom ; les types de COURRIER_JUDICIAIRE qui valent pour lui.</summary>
@@ -73,9 +73,9 @@ internal static class CourriersDuDossier
             return (null, new RefusDossier(HttpStatusCode.BadRequest, $"« {id} » n'est pas un identifiant de dossier de la base du greffe."));
         var sql = code switch
         {
-            "INSTANCE" => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN INSTN_ID_PREVE IS NULL THEN 0 ELSE 1 END) " +
-                          "FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
-            "PROC_COLL" => "SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
+            RoutesCourriers.EntiteInstance => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, CONVERT(bit, CASE WHEN INSTN_ID_PREVE IS NULL THEN 0 ELSE 1 END) " +
+                                              "FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
+            RoutesCourriers.EntiteProcedureCollective => "SELECT PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, CONVERT(bit, 0) FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @id",
             _ => "SELECT d.NumeroGestion, e.Denomination, CONVERT(bit, 0) FROM rec.DossierRcs AS d " +
                  "LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @id",
         };
@@ -86,7 +86,7 @@ internal static class CourriersDuDossier
             return (null, new RefusDossier(HttpStatusCode.NotFound, $"Le dossier {code} {n} n'est pas dans la base du greffe."));
         string S(int i) => r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture)!.Trim();
         // Une instance ouverte dans une prevention porte aussi les modeles INSTANCE_PREVENTION (eTypeEntiteJudiciaire de RIG v2).
-        if (code == "INSTANCE" && r.GetBoolean(2)) types = [.. types, "INSTANCE_PREVENTION"];
+        if (code == RoutesCourriers.EntiteInstance && r.GetBoolean(2)) types = [.. types, "INSTANCE_PREVENTION"];
         return (new Dossier(code, n.ToString(CultureInfo.InvariantCulture), S(0), S(1), types), null);
     }
 
@@ -97,7 +97,7 @@ internal static class CourriersDuDossier
     internal static async Task<ModeleCourrierLu[]> ModelesAsync(SqlConnection cn, SqlTransaction? tx, Dossier d, CancellationToken ct)
     {
         var lus = new List<(string Code, string Libelle, string Parametre, bool AvecDestinataire)>();
-        if (d.Entite == "DOSSIER_RCS")
+        if (d.Entite == RoutesCourriers.EntiteDossierRcs)
         {
             await using var cmd = new SqlCommand("SELECT TOP (1) PRMED_LIBELLE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", cn, tx);
             cmd.Parameters.AddWithValue("@c", RoutesCourriers.CodeCourrierDiversRcs);
@@ -106,24 +106,46 @@ internal static class CourriersDuDossier
                      RoutesCourriers.CodeCourrierDiversRcs, true));
         }
         else if (d.TypesEntite.Length > 0)
-        {
-            var marques = d.TypesEntite.Select((_, i) => $"@t{i}").ToArray();
-            await using var cmd = new SqlCommand($"""
-                SELECT COUJU_CODE, COUJU_LIBELLE, ISNULL(COUJU_CODE_PRMED, ''), ISNULL(COUJU_WITH_DEST, 0)
-                FROM v2.COURRIER_JUDICIAIRE
-                WHERE COUJU_ACTIF = 1 AND COUJU_TYPE_ENTITE IN ({string.Join(", ", marques)})
-                ORDER BY COUJU_LIBELLE, COUJU_CODE
-                """, cn, tx);
-            for (var i = 0; i < marques.Length; i++) cmd.Parameters.AddWithValue(marques[i], d.TypesEntite[i]);
-            await using var r = await cmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct))
-                lus.Add((r.GetString(0).Trim(), r.IsDBNull(1) ? "" : r.GetString(1).Trim(), r.GetString(2).Trim(), Convert.ToBoolean(r.GetValue(3), CultureInfo.InvariantCulture)));
-        }
+            lus.AddRange((await ModelesAsync(cn, tx, d.TypesEntite, ct, rangesParLibelle: true))
+                         .Select(m => (m.Code, m.Libelle, m.Parametre ?? "", m.AvecDestinataire)));
         var modeles = new List<ModeleCourrierLu>();
         foreach (var (code, libelle, parametre, avecDestinataire) in lus)
             modeles.Add(new ModeleCourrierLu(code, libelle, parametre, avecDestinataire, code == RoutesCourriers.CodeLibre,
                                              await NonProduitAsync(cn, tx, libelle, parametre, d.Entite, ct)));
         return [.. modeles];
+    }
+
+    /// <summary>Un modele de v2.COURRIER_JUDICIAIRE tel que la base l'ecrit (COUJU_*) : <paramref name="Parametre"/> null quand il n'a pas de
+    /// parametre d'edition.</summary>
+    internal sealed record ModeleJudiciaire(string Code, string Libelle, string? Parametre, bool AvecDestinataire, bool Actif, string TypeEntite);
+
+    /// <summary>
+    /// LA LECTURE des modeles de v2.COURRIER_JUDICIAIRE, la seule de la V3 (lot 23 du plan-78e3a1ea) : les courriers d'un dossier ci-dessus,
+    /// l'etape courrier de la fiche PROC_MPC (CourrierJudiciairePcV2) et celle de l'instance (EtapesMjudV2) la lisent ici. Les modeles ACTIFS
+    /// des types d'entite <paramref name="types"/> ; avec <paramref name="code"/>, ce modele seul, quels que soient son type et son etat (de quoi
+    /// dire pourquoi il n'est pas propose). Ranges par code, ou par libelle puis code (la liste des courriers d'un dossier). Table absente : aucun.
+    /// </summary>
+    internal static async Task<List<ModeleJudiciaire>> ModelesAsync(SqlConnection cn, SqlTransaction? tx, IReadOnlyList<string> types, CancellationToken ct,
+                                                                    string? code = null, bool rangesParLibelle = false)
+    {
+        var modeles = new List<ModeleJudiciaire>();
+        await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.COURRIER_JUDICIAIRE')", cn, tx))
+            if (await existe.ExecuteScalarAsync(ct) is null or DBNull) return modeles;
+        if (code is null && types.Count == 0) return modeles;
+        var marques = types.Select((_, i) => $"@t{i}").ToArray();
+        await using var cmd = new SqlCommand($"""
+            SELECT COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, CONVERT(bit, ISNULL(COUJU_WITH_DEST, 0)), CONVERT(bit, ISNULL(COUJU_ACTIF, 0)), COUJU_TYPE_ENTITE
+            FROM v2.COURRIER_JUDICIAIRE
+            WHERE {(code is null ? $"COUJU_ACTIF = 1 AND COUJU_TYPE_ENTITE IN ({string.Join(", ", marques)})" : "COUJU_CODE = @c")}
+            ORDER BY {(rangesParLibelle ? "COUJU_LIBELLE, COUJU_CODE" : "COUJU_CODE")}
+            """, cn, tx);
+        for (var i = 0; i < marques.Length; i++) cmd.Parameters.AddWithValue(marques[i], types[i]);
+        cmd.Parameters.AddWithValue("@c", (object?)code ?? DBNull.Value);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        string S(int i) => r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture)!.Trim();
+        while (await r.ReadAsync(ct))
+            modeles.Add(new ModeleJudiciaire(S(0), S(1), S(2) is { Length: > 0 } parametre ? parametre : null, r.GetBoolean(3), r.GetBoolean(4), S(5)));
+        return modeles;
     }
 
     /// <summary>
