@@ -286,14 +286,15 @@ var journalEcran = await Journal(b1.Connexion, "reglage");
 var ecranSansDroit = await Ecran("WINS", new() { ["Date de fraîcheur"] = fraicheurEcran }, Limite);
 var ecranFutur = await Ecran("WINS", new() { ["Date de travail"] = futur.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
 var ecranFait = await Ecran("WINS", new() { ["Date de travail"] = travailEcran, ["Date de fraîcheur"] = fraicheurEcran });
-Exiger(ecranSansDroit.Code == HttpStatusCode.UnprocessableEntity && ecranSansDroit.R?.Message == "Vous n'êtes pas autorisé à exécuter le processus 'GESTDATE'."
+// Lot 20 du plan-78e3a1ea : sans la fonction de l'ecran, c'est la ROUTE des gestes qui refuse (403, { motif } : DroitsDesGestes.cs), avant l'ecrivain.
+Exiger(ecranSansDroit.Code == HttpStatusCode.Forbidden && Motif(ecranSansDroit.Brut) == "Vous n'êtes pas autorisé à exécuter le processus 'GESTDATE'."
        && ecranFutur.Code == HttpStatusCode.UnprocessableEntity && ecranFutur.R?.Message == DatesTravail.DateFuture
        && ecranFait.Code == HttpStatusCode.OK && ecranFait.R is { Fait: true } fait
        && fait.Message == $"Mise à jour Inscriptions : Date travail {Jour(aujourdhui)} => {Jour(aujourdhui.AddDays(-1))}; Date fraicheur {Jour(aujourdhui.AddDays(-2))} => {Jour(aujourdhui.AddDays(-3))};"
        && await Ligne("WINS", b1.Connexion) == $"{aujourdhui.AddDays(-1):yyyyMMdd}|{aujourdhui.AddDays(-3):yyyyMMdd}|0|0|{aujourdhui:yyyyMMdd}"
        && await Journal(b1.Connexion, "reglage") == journalEcran + 1,
     $"TRA-017 CA10 : l'ecran « Dates de travail » modifie une date par la route de ses gestes, avec la regle de la route PUT : sans GESTDATE, refus " +
-    $"(« {ecranSansDroit.R?.Message} ») ; WINS future, refus (« {ecranFutur.R?.Message} ») ; la date de travail et la fraicheur de WINS changees (« {ecranFait.R?.Message} »), " +
+    $"({(int)ecranSansDroit.Code} « {Motif(ecranSansDroit.Brut)} ») ; WINS future, refus (« {ecranFutur.R?.Message} ») ; la date de travail et la fraicheur de WINS changees (« {ecranFait.R?.Message} »), " +
     $"une ligne au journal, aucune pour les refus");
 
 // Rechargement : un serveur NEUF sur les memes bases relit la date ecrite, par la route des dates ET par les lignes de l'ecran.
