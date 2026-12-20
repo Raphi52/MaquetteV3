@@ -1680,6 +1680,8 @@
    nombre de bandes au-dessus de lui. */
 .rig-proc {
   position: fixed; inset: var(--rig-bandeau-h, 39px) 0 0 0; z-index: 88;
+  /* Le fond ferme l'accueil sous la peinture, y compris si --rig-peinture vaut none.
+     Aucun filtre ici : les menus fixes gardent le repere de leur propre panneau. */
   background: var(--rig-fond);
   display: flex;
   flex-direction: column;
@@ -3735,22 +3737,28 @@
    L'OMBRE A HALO des ecrans de reference, Commandes web et le dossier ouvert (19/12/2026, plan-206476cf, lot 5) : l'ombre de la
    portee, prolongee du halo de l'accent pali. Le halo est declare SUR chaque panneau : en Clair ou Sombre, il y suit l'accent et la
    surface que la portee re-declare. Les fenetres du dossier (Modales.tsx) sont posees hors de .rig-vged : elles gardent leur ombre. */
-.rig-tcw, .rig-tcw .rig-panneau, .rig-vged .rig-panneau {
+.rig-tcw, .rig-tcw .rig-panneau, .rig-vged .rig-panneau,
+.rig-proc__corps:where(:not(.rig-eg)) .rig-panneau {
   --rig-panneau-halo: color-mix(in srgb, color-mix(in srgb, var(--rig-accent) 60%, var(--rig-surface)) 60%, transparent);
 }
+.rig-proc__corps:where(:not(.rig-eg)) .rig-panneau:where(:not(.rig-panneau--groupe)),
+.rig-lm.rig-panneau--groupe > .rig-lm-tete, .rig-lm.rig-panneau--groupe::after,
 .rig-tcw .rig-panneau, .rig-vged .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--rig-panneau-halo); }
 /* La PEINTURE du theme derriere l'ecran, comme derriere l'accueil (wwwroot/fonds/, --rig-peinture des tableaux vivants ; aucune pour
    un fond calcule). Elle reste FIXE, contrairement a la maquette ou elle derivait : sous le verre, chaque image de la derive refaisait
    le flou de tous les panneaux (captures du bureau cache incompletes, une sur deux), et le mouvement de l'ecran est deja le bord irise
    du panneau -- une idee de mouvement a la fois (decision « listes futuristes » du 17/12/2026).
    La MEME derriere le dossier ouvert (.rig-vged, 19/12/2026, plan-206476cf) : elle se voit dans les ecarts entre ses panneaux ; et
-   derriere chaque forme des ecrans generes (.rig-eg, plan-72560f4a, lot 9 : rig-ecrans-generes.css, « L'habit des references »). */
-.rig-tcw::before, .rig-vged::before, .rig-eg::before {
+   derriere chaque forme des ecrans generes (.rig-eg). Les autres procedures la portent sur leur cadre fixe, jamais sur
+   la grille qui defile. La puce de retour dossier peut preceder l'ecran : tester le fils direct, pas le premier fils. */
+.rig-tcw::before, .rig-vged::before, .rig-eg::before,
+.rig-proc:not(:has(> :is(.rig-tcw, .rig-eg, .rig-vged)))::before {
   content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
   background: var(--rig-peinture) 50% 50% / cover no-repeat;
 }
 /* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
-.rig-tcw::after, .rig-vged::after, .rig-eg::after {
+.rig-tcw::after, .rig-vged::after, .rig-eg::after,
+.rig-proc:not(:has(> :is(.rig-tcw, .rig-eg, .rig-vged)))::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
     linear-gradient(118deg, color-mix(in srgb, var(--rig-surface) 22%, transparent), transparent 38%),

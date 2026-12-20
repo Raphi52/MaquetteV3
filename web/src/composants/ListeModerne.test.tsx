@@ -636,14 +636,30 @@ describe('cellules du tableau', () => {
     }
   })
 
+  it('MenuLigne : remonte au-dessus de la derniere ligne quand le menu serait coupe en bas', () => {
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains('rig-lm-menu')) return new DOMRect(500, window.innerHeight - 40, 24, 22)
+      return new DOMRect(0, 0, 190, 96)
+    })
+    try {
+      dansUneLigne(<td><MenuLigne actions={[{ libelle: 'Ouvrir', agir: vi.fn() }]} /></td>)
+      fireEvent.click(screen.getByRole('button', { name: 'Actions de la ligne' }))
+      expect(screen.getByRole('menu').style.top).toBe(`${window.innerHeight - 40 - 2 - 96}px`)
+    } finally {
+      mesure.mockRestore()
+    }
+  })
+
   it('HabitDesListes : la classe va aux listes posees a la racine de l\'ecran, jamais a une liste dans une liste ; sans elle, rien', () => {
     const { container } = render(
       <HabitDesListes.Provider value="rig-panneau">
         <ListeModerne etiquette="Dehors"><ListeModerne etiquette="Dedans"><p>ligne</p></ListeModerne></ListeModerne>
         <ListeModerne etiquette="Voisine" />
+        {/* Commandes web place son tableau dans un panneau de liste qui porte aussi le titre et les actions. */}
+        <section className="rig-panneau"><div><ListeModerne etiquette="Tableau" /></div></section>
       </HabitDesListes.Provider>)
     const classes = Object.fromEntries([...container.querySelectorAll('section.rig-lm')].map((s) => [s.getAttribute('aria-label'), s.classList.contains('rig-panneau')]))
-    expect(classes).toEqual({ Dehors: true, Dedans: false, Voisine: true })
+    expect(classes).toEqual({ Dehors: true, Dedans: false, Voisine: true, Tableau: false })
     cleanup()
     // Jumeau : les autres ecrans (aucun habit donne) gardent leur liste d'avant.
     render(<ListeModerne etiquette="Seule" />)

@@ -175,8 +175,8 @@ function SousLaBarre({ children }: { children: ReactNode }) {
 
 /**
  * La classe de plus que prennent les listes posees a la racine d'un ecran : « rig-panneau » les peint en panneau, de la matiere
- * choisie dans les reglages (rig-panneaux.css). L'ecran generique la donne a toutes les listes de ses formes (EcranGenere.tsx,
- * plan-72560f4a, lot 9) ; une liste posee DANS une liste ne la reprend pas : un panneau n'en contient pas un autre.
+ * choisie dans les reglages (rig-panneaux.css). Procedure et EcranGenere la donnent sans ajouter de noeud entre les
+ * criteres et leur liste. Une liste posee DANS une liste ne la reprend pas : un panneau n'en contient pas un autre.
  */
 export const HabitDesListes = createContext<string | undefined>(undefined)
 
@@ -187,7 +187,8 @@ export const HabitDesListes = createContext<string | undefined>(undefined)
  * bouton de la barre l'y range en colonnes, la liste garde toute la largeur (un panneau de saisie s'ouvre a gauche, il n'est pas un filtre).
  */
 export function ListeModerne({ etiquette, children }: { etiquette?: string | undefined; children?: ReactNode }) {
-  const habit = useContext(HabitDesListes)
+  const habitEcran = useContext(HabitDesListes)
+  const [habit, poserHabit] = useState<string>()
   const cadre = useRef<HTMLElement>(null)
   const [panneau, setPanneau] = useState<HTMLElement | null>(null)
   const [formulaire, setFormulaire] = useState(false)
@@ -200,7 +201,17 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   }, [])
   // A chaque rendu de l'ecran (un critere change = un rendu) : le panneau est-il la, et quels criteres sont remplis ?
   useLayoutEffect(() => {
-    const trouve = cadre.current?.parentElement?.querySelector<HTMLElement>(':scope > .rig-criteres') ?? null
+    // Un ecran peut deja avoir habille la zone entiere (liste et statistiques de Commandes web).
+    // Le contexte seul ne voit pas ces panneaux HTML. Verifier le parent avant la premiere peinture.
+    const parent = cadre.current?.parentElement
+    const autonome = habitEcran && !parent?.closest('.rig-panneau')
+    // Dans le corps commun, une barre en tete et les resultats sont deux surfaces d'un meme groupe.
+    // Ne pas deplacer la barre : elle ancre les criteres, la table ancre la fiche.
+    const groupe = autonome && parent?.matches('.rig-proc__corps:not(.rig-eg)')
+      && cadre.current?.firstElementChild?.classList.contains('rig-lm-tete')
+    const voulu = groupe ? `${habitEcran} rig-panneau--groupe` : autonome ? habitEcran : undefined
+    if (voulu !== habit) poserHabit(voulu)
+    const trouve = parent?.querySelector<HTMLElement>(':scope > .rig-criteres') ?? null
     if (trouve !== panneau) setPanneau(trouve)
     setFormulaire(trouve !== null && estFormulaire(trouve))
     relire(trouve)
@@ -1152,11 +1163,28 @@ export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { action
 
   useLayoutEffect(() => {
     if (!ouvert || !bouton.current || !liste.current) return
-    const r = bouton.current.getBoundingClientRect()
-    const o = repereFixe(liste.current)
-    const droite = Math.min(r.right, window.innerWidth - 4)
-    setPlace({ top: r.bottom + 2 - o.y, left: Math.max(4, droite - liste.current.getBoundingClientRect().width) - o.x })
-    liste.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    const ancre = bouton.current
+    const menu = liste.current
+    const caler = () => {
+      const r = ancre.getBoundingClientRect()
+      const o = repereFixe(menu)
+      const { width, height } = menu.getBoundingClientRect()
+      const droite = Math.min(r.right, window.innerWidth - 4)
+      // La derniere ligne peut toucher le bord de la liste floutee, avant le bas de la fenetre.
+      const cadre = ancre.closest('.rig-lm.rig-panneau')?.getBoundingClientRect()
+      const bas = Math.min(window.innerHeight - 4, cadre?.bottom ?? window.innerHeight)
+      const dessus = r.bottom + 2 + height > bas && r.top - Math.max(0, o.y) > bas - r.bottom
+      const haut = dessus ? r.top - height - 2 : r.bottom + 2
+      setPlace({ top: Math.max(4, o.y, haut) - o.y, left: Math.max(4, droite - width) - o.x })
+    }
+    caler()
+    menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    window.addEventListener('resize', caler)
+    window.addEventListener('scroll', caler, true)
+    return () => {
+      window.removeEventListener('resize', caler)
+      window.removeEventListener('scroll', caler, true)
+    }
   }, [ouvert])
 
   useEffect(() => {

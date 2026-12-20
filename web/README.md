@@ -19,10 +19,11 @@ Décision de Raphaël Vilain (19/12/2026, conv-2845 et conv-2846) : **toute vue 
 (`src/plan/Visionneuse.tsx`) les suit depuis le plan `plan-206476cf` et sert d'exemple d'écran porté. Un écran plus
 ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fait pour s'y mettre :
 
-1. **La peinture du thème derrière.** La racine de l'écran pose `position: relative; isolation: isolate` et un
-   `::before` qui peint `var(--rig-peinture)` (une image par thème, `rig-charte.css` ; `none` pour un fond calculé), puis
-   le `::after` du reflet et de la trame. Les copier de `.rig-tcw::before, .rig-vged::before` (`rig-accueil.css`) : rien
-   ne doit couvrir la peinture entre les panneaux (ni la vue, ni le corps, ni une colonne).
+1. **Une seule peinture derrière les zones.** `Procedure` garde son cadre fixe et son fond opaque sous la peinture
+   pour masquer l’accueil même quand `--rig-peinture` vaut `none`. Dans `rig-accueil.css`, les mêmes règles posent la
+   peinture et le reflet sur ce cadre ou sur la racine qui les portait déjà (`.rig-tcw`, `.rig-eg`, `.rig-vged`).
+   Laisser la grille `.rig-proc__corps` et les espaces entre zones transparents, sans filtre. Le cadre conserve
+   `--rig-bandeau-h` et la puce de retour au dossier, même en fenêtre séparée.
 2. **Chaque zone est un panneau : la classe `rig-panneau`.** La page pose le réglage Panneaux sur `<html>`, en
    `data-rig-panneaux="theme|clair|sombre|verre"` à côté de `data-rig-theme` (`src/composants/ThemeRig.tsx`).
    `wwwroot/rig-panneaux.css`, chargée la DERNIÈRE, peint la portée `.rig-panneau` : fond `--rig-panneau-fond` (la
@@ -30,14 +31,31 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
    `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. En Clair et en Sombre, elle re-déclare DANS le panneau
    `--rig-surface`, `--rig-fond(-2)`, `--rig-champ`, `--rig-texte(-2,-3)`, `--rig-bord(-faible)`, `--rig-accent`,
    `--rig-alerte`, `--rig-erreur`, les paliers et les verbes : tout ce que l'écran écrit avec ces jetons suit sans règle
-   de plus. Un composant commun l'accepte en propriété (`BarreListe` et `ProvenanceEcran` : `classe="rig-panneau"`).
+   de plus. Les éléments autonomes `BarreListe` et `ProvenanceEcran` prennent `classe="rig-panneau"`. À l'intérieur
+   d’une zone, omettre cette propriété, y compris pour la provenance déplacée au pied de la liste.
+
+   **Avec liste**, suivre `src/ecrans/EcranDemandes.tsx`. Sous `.rig-proc__corps`, mettre directement
+   `<aside className="rig-criteres rig-panneau">` et `<ListeModerne>` côte à côte. `Procedure` fournit
+   `HabitDesListes` aux listes de premier niveau et `ListeModerne` l'arrête pour ses enfants. Un conteneur
+   intermédiaire empêche le repérage et le repli des critères. Ouverts en colonnes, ils gardent les couleurs du
+   panneau, mais la barre porte leur fond. Un formulaire latéral garde son propre panneau. Si la liste est déjà
+   dans une zone habillée (tableau de Commandes web), elle n’ajoute aucun panneau. Dans le corps commun,
+   placer `EnteteListe` en premier pour séparer la recherche des résultats. `ListeModerne` applique alors
+   `rig-panneau--groupe` et le fond des résultats s’ancre sous la barre, même quand les filtres changent de hauteur.
+
+   **Sans liste**, habiller les résultats avec `rig-resultats-proc rig-panneau` (entête `rig-resultats-proc__entete`,
+   titre `rig-kicker`, compteur `rig-resultats-proc__compte`). Pour une zone libre, employer `rig-zone rig-panneau`
+   avec `rig-zone__titre` et `rig-zone__actions`. Ajouter `rig-zone--defile` si la zone défile, en gardant les menus
+   hors de la partie qui coupe le contenu. Pour une seule colonne, ajouter `rig-proc__corps--simple` au corps.
+   Une attente ou un message autonome prend `rig-vide rig-panneau` ou `rig-message rig-panneau` et `role="alert"`
+   en cas d’erreur. Les styles communs sont dans `rig-listes.css`.
 3. **Les règles de l'écran ne peignent pas ses panneaux.** Un sélecteur plus précis qu'une classe seule qui pose
    `background`, `box-shadow` ou `backdrop-filter` passe devant la portée : le panneau ne suit plus le réglage
    (`Visionneuse.test.tsx` le refuse pour le dossier). Une ombre propre se compose AVEC la portée, en COMMENÇANT par
    elle : c'est l'ombre à halo des références, une seule règle pour Commandes web et le dossier,
    `.rig-tcw .rig-panneau, .rig-vged .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--rig-panneau-halo); }`,
-   le halo (`--rig-panneau-halo`, l'accent pâli) déclaré sur ces mêmes panneaux ; un écran neuf ajoute son sélecteur
-   aux deux règles. Une teinte d'écran
+   le halo (`--rig-panneau-halo`, l'accent pâli) déclaré sur ces mêmes panneaux. Le corps commun des procédures
+   en bénéficie déjà. Une teinte d'écran
    qui lit `--rig-texte` ou `--rig-surface` se déclare sur `.ecran, .ecran .rig-panneau` pour être recalculée dans le
    panneau. Les jetons Clair et Sombre ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
    `charte.test.ts` mesure chaque texte à 4,5:1).

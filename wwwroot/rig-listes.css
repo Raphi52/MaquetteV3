@@ -84,6 +84,79 @@
 }
 .rig-lm .rig-table thead th { background: var(--rig-lm-fond); }
 
+/* Ecrans de procedure (web/README.md, Habit des ecrans). On ne peint ni leur grille ni les documents.
+   Une zone autonome porte rig-panneau. Les briques internes, dont la provenance au pied de la liste,
+   prennent simplement les couleurs de la zone. Les formes .rig-eg ont deja leur propre habit. */
+.rig-proc__corps--simple {
+  display: flex; flex-direction: column; min-width: 0;
+}
+.rig-proc__corps--simple > :is(.rig-resultats-proc, .rig-zone) { flex: 1 1 auto; }
+.rig-zone { min-width: 0; min-height: 0; padding: 14px; }
+.rig-zone--defile { overflow: auto; }
+/* Meme palette pour la recherche et la liste, un verre par surface. L'ancre suit la hauteur reelle
+   de la barre (filtres, retour a la ligne). Seul son fond est floute, jamais l'ancetre des menus.
+   ::after vient apres son ancre dans le DOM et passe derriere les lignes dans l'ordre de peinture. */
+.rig-lm.rig-panneau--groupe { isolation: isolate; background: transparent; box-shadow: none; }
+.rig-lm.rig-panneau--groupe > .rig-lm-tete { anchor-name: --rig-barre; margin: 0 0 10px; }
+.rig-lm.rig-panneau--groupe::after {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(anchor(--rig-barre bottom) + 10px) 0 0; border-radius: inherit;
+}
+.rig-lm.rig-panneau--groupe > .rig-lm-tete, .rig-lm.rig-panneau--groupe::after {
+  background: var(--rig-panneau-fond); backdrop-filter: var(--rig-panneau-flou);
+}
+.rig-proc__corps:has(> .rig-lm.rig-panneau--groupe) { anchor-scope: --rig-barre; }
+.rig-proc__corps:where(:not(.rig-eg)) {
+  & .rig-panneau {
+    border-radius: 18px;
+    --rig-or: var(--rig-accent);
+    --rig-focus: var(--rig-accent);
+  }
+  & > :is(.rig-zone, .rig-resultats-proc:not(.rig-lm)).rig-panneau { margin: var(--rig-esp-3); }
+  & > :is(.rig-eg-note, .rig-vide, .rig-message).rig-panneau {
+    grid-column: 1 / -1; margin: var(--rig-esp-3); padding: 10px 16px;
+  }
+  & :is(.rig-message, .rig-vide, .rig-eg-note).rig-panneau {
+    font: 12.5px/1.45 var(--rig-font); color: var(--rig-texte-2); overflow-wrap: anywhere;
+  }
+  & .rig-panneau:is(.rig-message, .rig-eg-note)[role="alert"],
+  & .rig-panneau :is(.rig-message, .rig-eg-note)[role="alert"] { color: var(--rig-erreur); }
+  /* Comme dans ListeModerne, le fond plein des titres masque les lignes qui defilent dessous. */
+  & .rig-resultats-proc.rig-panneau:not(.rig-lm) .rig-table thead th { background: var(--rig-surface); }
+  & .rig-panneau .rig-resultats-proc__entete {
+    gap: 8px; flex-wrap: wrap; border-bottom-color: var(--rig-bord-faible);
+  }
+  & .rig-panneau :is(.rig-resultats-proc__entete > .rig-kicker, .rig-zone__titre, .rig-lm-titre),
+  & .rig-lm-tete.rig-panneau .rig-lm-titre {
+    margin: 0; font: 600 14px/1.35 var(--rig-font); text-transform: none; letter-spacing: normal; color: var(--rig-accent);
+  }
+  & .rig-panneau .rig-resultats-proc__compte {
+    padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--rig-texte) 8%, transparent);
+    color: var(--rig-texte); font: 600 12px var(--rig-font); font-variant-numeric: tabular-nums; letter-spacing: normal;
+  }
+  & .rig-lm-tete.rig-panneau { z-index: 2; }
+  @media (min-width: 1101px) {
+    & .rig-lm-tete.rig-panneau:not(.rig-lm-tete--dessous),
+    & .rig-lm.rig-panneau:not(.rig-lm--filtres) > .rig-lm-tete { border-radius: 999px; }
+  }
+  & .rig-panneau .rig-zone__actions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  }
+  & .rig-panneau :is(.rig-bouton, .rig-lm-outil) { border-radius: 999px; }
+  & .rig-panneau :is(.rig-bouton--fort, .rig-lm-outil--fort) {
+    border-color: transparent; background: transparent; color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px var(--rig-accent);
+  }
+  & .rig-panneau :is(.rig-bouton--fort, .rig-lm-outil--fort):hover:not(:disabled) {
+    background: var(--rig-accent); color: var(--rig-surface);
+  }
+  & .rig-panneau :is(.rig-bouton--fort, .rig-lm-outil--fort):disabled {
+    color: var(--rig-texte-3); box-shadow: inset 0 0 0 1px var(--rig-bord);
+  }
+  & .rig-panneau :is(input, select).rig-saisie-champ__saisie {
+    border-radius: 999px; padding-inline: 12px; background: var(--rig-champ); color: var(--rig-texte);
+  }
+}
+
 /* Fenetre etroite : le corps de l'ecran empile ses blocs et c'est LUI, et lui seul, qui defile (rig-accueil.css,
    @media 1100px). La carte y prend la hauteur de tout son contenu, grille et pied compris, au lieu des 300 px
    plancher de .rig-proc__corps > .rig-resultats-proc.
@@ -92,6 +165,8 @@
    premiere ligne (capture 900x700 de la Recherche d'affaires, relecture du lot 8). */
 @media (max-width: 1100px) {
   .rig-proc__corps > .rig-resultats-proc.rig-lm { flex: 1 0 auto; }
+  /* Sans barre separee, la fiche etroite se cale aussi sur la fenetre. */
+  .rig-proc__corps:where(:not(.rig-eg)) > .rig-lm.rig-panneau:has(.rig-lm-fiche) { backdrop-filter: none; }
 }
 
 /* ---------- Panneau de filtres replie (demande du 25/11/2026, conv-2132) ----------
