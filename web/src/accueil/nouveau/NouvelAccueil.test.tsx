@@ -17,6 +17,21 @@ function rendre(theme = 'clair', vue: VuePlanAccueil = vuePlan({ nouveau: nouvel
 }
 
 describe('le nouvel accueil', () => {
+  it('un dossier restauré attend le premier retour à l’accueil pour monter la grille et le fond une seule fois', () => {
+    const vue = vuePlan({ nouveau: nouvelAccueil() }), geste = vi.fn()
+    const accueil = (couvert: boolean) => <Accueil vue={vue} geste={geste} couvert={couvert} />
+    const { container, rerender } = render(accueil(true))
+    expect(container.querySelector('.na-page, .rig-fond-theme')).toBeNull()
+    rerender(accueil(false))
+    const grille = container.querySelector('.na-grille'), fond = container.querySelector('.rig-fond-theme')
+    expect(grille).not.toBeNull()
+    expect(fond).not.toBeNull()
+    rerender(accueil(true))
+    rerender(accueil(false))
+    expect(container.querySelector('.na-grille')).toBe(grille)
+    expect(container.querySelector('.rig-fond-theme')).toBe(fond)
+  })
+
   it('remplace le menu de gauche et les tuiles ; sans lui, l\'ancien accueil revient', () => {
     const { un, titre, redessiner } = rendre()
     expect([un('.rig-menu'), un('.rig-plan')]).toEqual([null, null])

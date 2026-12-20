@@ -136,6 +136,8 @@ public static class SondeGels
         typeof(DispatcherOperation).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly FieldInfo? ChampArguments =
         typeof(DispatcherOperation).GetField("_args", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo? ChampTick =
+        typeof(DispatcherTimer).GetField(nameof(DispatcherTimer.Tick), BindingFlags.Instance | BindingFlags.NonPublic);
 
     /// <summary>
     /// Le nom lisible d'une operation du Dispatcher : « Classe.Methode », ou « Classe.Methode (suite) » pour la reprise
@@ -146,8 +148,16 @@ public static class SondeGels
     {
         try
         {
-            if (ChampArguments?.GetValue(operation) is Delegate suite && NommerDelegue(suite) is { } nomSuite) return nomSuite;
-            return ChampMethode?.GetValue(operation) is Delegate methode ? NommerDelegue(methode) : null;
+            var argument = ChampArguments?.GetValue(operation);
+            if (argument is Delegate suite && NommerDelegue(suite) is { } nomSuite) return nomSuite;
+            if (ChampMethode?.GetValue(operation) is not Delegate methode) return null;
+            // WPF poste son propre relais pour un minuteur. Avec plusieurs abonnes, impossible
+            // de savoir lequel bloque. Ne jamais en accuser un au hasard.
+            if (argument is DispatcherTimer minuteur && methode.Method.Module == typeof(DispatcherTimer).Module
+                && ChampTick?.GetValue(minuteur) is Delegate tick
+                && tick.HasSingleTarget)
+                return NommerDelegue(tick);
+            return NommerDelegue(methode);
         }
         catch (Exception)
         {

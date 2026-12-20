@@ -6,12 +6,13 @@ using GelsCheck;
 using RigV3Desktop.Pont;
 
 // Banc des SONDES DE GEL (Pont/SondeGels.cs, conv-2907) : on ne relit pas le code, on FIGE un vrai fil d'interface
-// (un Dispatcher WPF sur son fil STA, comme celui de l'application) de quatre facons, puis on relit gels.jsonl :
+// (un Dispatcher WPF sur son fil STA, comme celui de l'application), puis on relit gels.jsonl :
 //   1. un calcul declare (le CPU brule)            -> le gel porte son nom et la cause « boucle-tenue » ;
 //   2. une attente declaree (Thread.Sleep)          -> la cause « entree-sortie-bloquante » ;
 //   3. la SUITE d'une methode async, non declaree   -> nommee par le Dispatcher : « Travaux.SuiteLourdeAsync (suite) » ;
 //   4. un geste lourd par le PONT (Repartiteur)     -> « racine:lourd », et son appel unitaire « io:racine:lourd » ;
 //   5. un gel de plus de 5 s                        -> le temoin « gel-en-cours » est ecrit PENDANT le gel ;
+//   6. un DispatcherTimer bloque                   -> le nom du gestionnaire Tick ;
 // puis les taches longues de la page arrivent par le pont (« SondeGels.Page ») sous « renderer:<fonction> ».
 
 var echecs = new List<string>();
@@ -66,6 +67,15 @@ try
     Thread.Sleep(500);
     ui.Invoke(() => { _ = Travaux.SuiteLourdeAsync(); });
     Thread.Sleep(1300);
+
+    // Meme chemin que la reprise a chaud de MainWindow. Le Dispatcher ne voit que le relais WPF.
+    ui.Invoke(() =>
+    {
+        var minuteur = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        minuteur.Tick += Travaux.AttendreMinuteur;
+        minuteur.Start();
+    });
+    Thread.Sleep(1200);
 
     // Comme MainWindow, lancer la preparation depuis la fenetre, sonde active. Sinon le premier
     // appel d'ecran (ici SondeGels.Page) recense toutes les methodes sur le fil des clics.
@@ -150,7 +160,11 @@ Exiger(enCours.ValueKind == JsonValueKind.Object && Texte(enCours, "operation") 
     "5. un gel de plus de 5 s laisse une trace PENDANT qu'il dure (temoin « gel-en-cours »)");
 Exiger(Gel("banc:long") is { } l1 && Ms(l1) >= SondeGels.EnCoursMs + 1000, "5. puis sa duree reelle quand le fil revient");
 
+Exiger(Gel("fil:Travaux.AttendreMinuteur") is { } t && Ms(t) >= 490 && Texte(t, "cause") == "entree-sortie-bloquante",
+    "6. l'attente du minuteur porte le nom de son gestionnaire Tick");
+
 var inattendus = lignes.Where(l => Texte(l, "temoin") == "" && !Texte(l, "operation").StartsWith("io:")
+        && Texte(l, "operation") != "fil:Travaux.AttendreMinuteur"
         && Texte(l, "operation") is not ("banc:calcul" or "banc:attente" or "racine:lourd" or "renderer:rangerWidgets" or "banc:long")
         && !Texte(l, "operation").Contains("SuiteLourdeAsync")).ToList();
 Exiger(inattendus.Count == 0, $"aucun gel invente entre les blocages ({string.Join(" | ", inattendus.Select(l => l.GetRawText()))})");
@@ -163,6 +177,12 @@ namespace GelsCheck
 {
     internal static class Travaux
     {
+        public static void AttendreMinuteur(object? sender, EventArgs e)
+        {
+            ((DispatcherTimer)sender!).Stop();
+            Thread.Sleep(600);
+        }
+
         public static void Tourner(int ms)
         {
             var chrono = Stopwatch.StartNew();

@@ -1131,19 +1131,24 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         else if (ProcOuverte is not null) FermerProc();
     }
 
-    private (AccueilEtat Etat, LectureActualites Actualites)? preparation;
+    private SessionAccueil? preparation;
 
-    // Apres la reprise des preferences de la session, avant la premiere page. Seules les lectures de
-    // fichiers partent au fond. Les onglets et les fenetres restent sur le fil de l'interface.
+    // Apres la reprise des preferences, preparer les indicateurs et les taches en meme temps que
+    // les fichiers. Les onglets, les abonnements et la releve du serveur restent sur le fil de la fenetre.
     internal async Task PreparerOuvertureAsync()
-        => preparation = await Task.Run(() => (AccueilEtat.Charger(), SessionAccueil.LireActualites()));
+        => preparation = await Task.Run(() =>
+        {
+            var accueil = new SessionAccueil(AccueilEtat.Charger());
+            accueil.PreparerReleves();
+            return accueil;
+        });
 
     /// <summary>L'ouverture de la page (OnInitialized du .razor).</summary>
     public void Initialiser()
     {
         var lu = preparation;
         preparation = null;
-        Accueil = new Pont.SessionAccueil(lu?.Etat ?? AccueilEtat.Charger());
+        Accueil = lu ?? new Pont.SessionAccueil(AccueilEtat.Charger());
         // SOC-013 CA05 : la boite d'impression s'ouvre sur l'imprimante de l'agent, retrouvee d'un serveur RDS a l'autre.
         if (Etat.Imprimante is { Length: > 0 } imprimante) ImprImprimante = imprimante;
         // Avant toute vue : un onglet d'affaire restaure lirait sinon l'ancien defaut.
@@ -1153,7 +1158,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // L AGENCEMENT d abord : les onglets ouverts la derniere fois, dans leur
         // ordre, et les vues qui etaient sorties en fenetre.
         RestaurerAgencement();
-        Accueil.Initialiser(lu?.Actualites);
+        if (lu is null) Accueil.Initialiser();
+        else Accueil.TerminerOuverture();
     }
 
     /// <summary>

@@ -5,7 +5,7 @@
 // Le contenu vient de Pont/NouvelAccueil.cs et Pont/WidgetsAccueil.cs ; chaque theme a ses couleurs (habits.ts) et son
 // fond (../fond/).
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
 import { FondTheme } from '../FondTheme'
@@ -40,11 +40,16 @@ export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couver
   useEffect(() => { gesteCourant.current = geste }, [geste])
   const agir = useCallback((a: Action) => gesteCourant.current(a.geste, a.valeur), [])
 
+  // Si RIG restaure un dossier, la grille et la scene 3D peuvent attendre le premier
+  // retour a l'accueil. Ensuite on les garde montees. Le rappel, lui, reste toujours actif.
+  const [dejaAffiche, marquerAffiche] = useState(!couvert)
+  if (!couvert && !dejaAffiche) marquerAffiche(true)
+
   return (
     <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}`} style={habit.style}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
-      <FondTheme key={theme} theme={theme} visible={!couvert} />
-      <div className="na-page">
+      {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
+      {dejaAffiche && <div className="na-page">
         <div className="na-tete">
           <Recherche geste={geste} palette={palette} {...(plan ? { plan } : {})} />
           <div className="na-resume">
@@ -63,7 +68,7 @@ export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couver
         </div>
         <main className="na-milieu"><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} agir={agir} /></main>
         <Dock vue={nouveau} couvert={couvert} agir={agir} />
-      </div>
+      </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />
     </div>
   )

@@ -299,9 +299,22 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// </summary>
     public void Initialiser(LectureActualites? actualites = null)
     {
+        PreparerReleves(actualites);
+        TerminerOuverture();
+    }
+
+    // Sur une session encore privee, avant de la confier a la fenetre. Ces calculs ne dependent
+    // que des dossiers locaux et des preferences deja chargees. Aucun abonnement ni appel au serveur.
+    internal void PreparerReleves(LectureActualites? actualites = null)
+    {
         RelevePerf();
         ActualitesVues = actualites ?? LireActualites();
-        ReleverAlertes();
+        ReleverAlertesLocales();
+    }
+
+    internal void TerminerOuverture()
+    {
+        ReleverAlertesServeur();
 
         // La disposition d'origine a change (tuiles « Reprendre » et « Ma file »
         // retirees, grille retassee sur 5 lignes) : un accueil.json ecrit avant
@@ -702,8 +715,18 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// close, « Rafraichir les compteurs »).</summary>
     public void ReleverAlertes()
     {
+        ReleverAlertesLocales();
+        ReleverAlertesServeur();
+    }
+
+    private void ReleverAlertesLocales()
+    {
         Alertes = AlertesOuvertes();
         Taches = TachesOuvertes();
+    }
+
+    private void ReleverAlertesServeur()
+    {
         ReleveConflits = RelireConflitsAsync();
         ReleveComptes = RelireComptesAsync();
     }
@@ -1402,6 +1425,16 @@ public sealed class SessionAccueil : IAsyncDisposable
             };
         }
 
+        // Le nouvel accueil utilise ses widgets. Sous un dossier, eviter de reconstruire
+        // et de transmettre en plus les corps des tuiles de l'ancien accueil a chaque geste.
+        return new VuePlanAccueil(MenuReduit, Menu(ctx), entete,
+            chiffres, proue, ctx.Recouvert && !Etat.AncienAccueil ? [] : TuilesDuPlan(),
+            TuileASignaler is { } signal ? new SignalVue(signal, NumeroSignal) : null,
+            Etat.AncienAccueil ? null : Nouveau(!ctx.Recouvert), comptes);
+    }
+
+    private TuileVue[] TuilesDuPlan()
+    {
         var tuiles = new List<TuileVue>();
         foreach (var def in Definitions)
         {
@@ -1428,10 +1461,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                 corps is not null && corps.StartsWith("metier-") ? Metier(def) : null));
         }
 
-        return new VuePlanAccueil(MenuReduit, Menu(ctx), entete,
-            chiffres, proue, [.. tuiles],
-            TuileASignaler is { } signal ? new SignalVue(signal, NumeroSignal) : null,
-            Etat.AncienAccueil ? null : Nouveau(!ctx.Recouvert), comptes);
+        return [.. tuiles];
     }
 
     /// <summary>Le nouvel accueil : les memes sources que les tuiles, rangees pour le dock et les widgets. Une famille montre TOUTES ses

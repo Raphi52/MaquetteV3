@@ -57,6 +57,9 @@ try
 
     Exiger(Vue().Nouveau is not null && plan.Vue().Accueil?.Nouveau is not null, "le nouvel accueil est celui qu'on voit a la premiere ouverture");
     var n = Vue().Nouveau!;
+    var sousDossier = accueil.Vue(new ContexteAccueil(true, null)).Accueil;
+    Exiger(sousDossier is { Nouveau.Widgets: not null, Tuiles.Length: 0 },
+        "sous un dossier, la note et ses rappels restent disponibles sans calculer les tuiles de l'ancien accueil");
 
     var releve = accueil.Alertes.Where(a => a.Nombre > 0).ToArray();
     Exiger(n.Familles.Sum(f => f.Attentes.Sum(a => a.Nombre)) == releve.Sum(a => a.Nombre) && n.Familles.Sum(f => f.Attentes.Length) == releve.Length,
