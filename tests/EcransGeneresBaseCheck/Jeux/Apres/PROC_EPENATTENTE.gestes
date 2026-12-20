@@ -86,3 +86,21 @@ resultat: fait
 contient: 1 publicité traitée : 2025J72109 (événements déjà créés) ; aucune édition ; aucune impression légale.
 controle: SELECT CONCAT(COUNT(*), ' / ', (SELECT DCJDC_ETAT_REDACTION + '/' + DCJDC_ETAT_DIFFUSION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 7201945)) FROM v2.DEMANDE_EDITION WHERE DMNED_TYPE_DOCUMENT = 'JGTM' AND DMNED_VALEUR_ID_SOURCE = '7201945' => 0 / 3/3
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 7201939 AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 1
+---
+# 8. LA NOUVELLE TENTATIVE APRES UNE REPONSE PERDUE (lot 17 du plan-5c192605, captures pub-resultat.png et pub-suite.png du 20/12/2026 :
+#    5 publicites cochees, TaskCanceledException, puis la liste relue en avait 5 de moins). L'agent relance les CINQ publicites deja traitees
+#    par les blocs 3 et 6 (ALPHA, BETA, ZETA, ETA, THETA), comme apres une reponse perdue : toutes refusees « déjà traitée » (controle 1,
+#    lecture WITH (UPDLOCK) : une seconde demande attend la premiere puis la voit traitee), rien n'est ecrit une seconde fois -- ni demande, ni
+#    edition, ni minute, ni evenement, ni annonce, ni publicite JAL : les memes decomptes qu'apres les blocs 3, 6 et 7 (6 demandes
+#    EPENATTENTE, une par instance ; 2 editions, les minutes JGTM de 7201941 et 7201943). Le pont dit d'abord
+#    « Résultat inconnu » de la reponse perdue (tests/EcransGeneresCheck, section 10) ; le jumeau accepte : le bloc 7, une publicite non traitee.
+geste: Agir Traiter les publicités
+ids: 7202301,7202302,7201936,7201937,7201938
+resultat: refuse
+message: Aucune publicité cochée ne peut être traitée : rien n'est enregistré.
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN (7202301, 7202302, 7201936, 7201937, 7201938) AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 5
+controle: SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EPENATTENTE' => 6
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE d.DMND_CODE_PROSS = 'EPENATTENTE' => 2
+controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', d.DMND_NUM_INDICATIF), ', ') WITHIN GROUP (ORDER BY de.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND d.DMND_CODE_PROSS = 'EPENATTENTE' => 7201941 2025J72101, 7201943 2025J72106
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO = 'EPA72' AND (EVNPR_ID_INSTN = 7202101 OR EVNPR_ID_PRCLL = 1400105) => 2
+controle: SELECT CONCAT(COUNT(DISTINCT b.BDCCR_ID_BDCRC), ' annonce, ', COUNT(DISTINCT u.PBLCT_ID_PBLCT), ' JAL') FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.EVNPA_ID_EVNPR_PC LEFT JOIN v2.PUBLICITE AS u ON u.PBLCT_ID_EVNPR = p.EVNPA_ID_EVNPR_PC WHERE p.EVNPA_ID_EVNPA = 7202301 => 1 annonce, 1 JAL

@@ -246,12 +246,37 @@ public static partial class EcranGenere
         {
             return refus;
         }
-        // Une réponse perdue après validation du paiement ne permet pas de conclure à son échec.
+        // Une réponse perdue après validation du paiement ne permet pas de conclure à son échec : l'appelant la traite (propagerPanne).
         catch (Exception e) when (!propagerPanne && e is (ErreurServeur or HttpRequestException or TaskCanceledException))
         {
-            return new ResultatGeste(false, $"Rien n'est enregistré : {Motif(e, serveur, greffe)}");
+            // fix-ok: cause mesuree (lot 17 du plan-5c192605, captures pub-resultat.png puis pub-suite.png du 20/12/2026) -- « Traiter les
+            // publicités » sur 5 lignes : TaskCanceledException apres 30 s, l'ecran disait « Rien n'est enregistré », et la liste relue deux
+            // minutes plus tard n'en avait plus que 173 sur 178 : le serveur avait ecrit. Une reponse perdue n'est jamais un refus.
+            return ResultatInconnu(e)
+                ? new ResultatGeste(false, $"Résultat inconnu : {Motif(e, serveur, greffe)} {AVerifier}") { Avertissement = true }
+                : new ResultatGeste(false, $"Rien n'est enregistré : {Motif(e, serveur, greffe)}");
         }
     }
+
+    /// <summary>Ce que l'ecran dit apres une reponse perdue (<see cref="ResultatInconnu"/>) : il relit la liste, l'agent la verifie.</summary>
+    public const string AVerifier = "Le geste a pu être enregistré avant la coupure : la liste est relue, vérifiez-la avant de recommencer.";
+
+    /// <summary>
+    /// Vrai : la panne <paramref name="e"/> est arrivee APRES que la demande a pu etre jouee -- le serveur a pu ecrire, comme pour un paquet
+    /// sans reponse de <see cref="LotAsync"/>. Le delai depasse (TaskCanceledException : <see cref="ClientServeur"/> attend 30 s, le serveur
+    /// continue), une connexion coupee en cours de reponse, une reponse 2xx illisible, et un 500/502/504 (une exception apres la validation
+    /// rend 500 : EcrivainEcran.cs, VisualisablesApresValidationAsync). Faux quand rien n'a pu etre joue : la connexion jamais etablie (nom,
+    /// connexion, TLS, mandataire), ou un refus du serveur avant toute ecriture (4xx, 503 « base muette »). Aucune nouvelle tentative
+    /// automatique : seul l'agent relance, apres avoir relu la liste (le serveur refuse alors une ligne deja traitee).
+    /// </summary>
+    internal static bool ResultatInconnu(Exception e) => e switch
+    {
+        TaskCanceledException => true,
+        HttpRequestException h => h.HttpRequestError is not (HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
+                                                             or HttpRequestError.SecureConnectionError or HttpRequestError.ProxyTunnelError),
+        ErreurServeur s => s.CodeHttp is (>= 200 and < 300) or 500 or 502 or 504,
+        _ => false,
+    };
 
     private static DescripteurEcran Descripteur(string code)
         => CatalogueGenere.Descripteur(code)

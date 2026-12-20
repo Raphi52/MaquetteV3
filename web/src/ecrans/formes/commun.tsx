@@ -95,6 +95,9 @@ export interface ResultatGesteVue {
   erreurs?: ChampEnErreurVue[]
   /** Un « Vérifier » dont tous les controles passent : rien n'est ecrit (Contrats ResultatGeste.ControlesPasses). */
   controlesPasses?: boolean
+  /** Fait : une suite n'a pas abouti. NON fait : la reponse du serveur est perdue, le geste a pu etre ecrit (EcranGenere.ResultatInconnu) --
+   *  ni succes ni refus, l'ecran relit sa liste et dit de la verifier (Contrats ResultatGeste.Avertissement). */
+  avertissement?: boolean
   /** Ce que RIG v2 pre-remplit pour les champs restes vides, par cle « Section › Libelle » (Contrats ResultatGeste.Propositions). */
   propositions?: Record<string, string>
   /** Ce que le refus REMPLACE dans un champ saisi, par cle « Section › Libelle » (Contrats ResultatGeste.Remplacements, « Compléter ») :
@@ -314,18 +317,23 @@ export function useGeste(d: DescripteurEcranVue, vue: VueLignesEcran | null, ann
   return async (g: DemandeGeste, demonstration: string, apres?: () => void): Promise<ResultatGesteVue | null> => {
     if (!versLaBase(vue, g)) { annoncer(demonstration); return null }
     const r = await envoyerGeste(d, g)
-    annoncer(r === null || r.sansEcrivain ? demonstration : r.fait || r.controlesPasses ? r.message : { refus: motifDuRefus(r) })
+    annoncer(r === null || r.sansEcrivain ? demonstration : r.fait || r.controlesPasses ? r.message
+      : resultatInconnu(r) ? { aVerifier: r.message } : { refus: motifDuRefus(r) })
     // fix-ok: cause mesuree (vitest « un geste fait qui rend un fichier », rouge : aucun telechargement) -- le resultat d'un geste n'avait
     // pas de fichier et l'ecran n'en enregistrait aucun : l'export des Listes Excel restait une demande jamais executee (reception lot 2).
     if (r?.fait && r.fichier)
       telechargerTexte(r.fichier.nom, r.fichier.enBase64 ? Uint8Array.from(atob(r.fichier.contenu), (c) => c.charCodeAt(0)) : r.fichier.contenu,
         r.fichier.enBase64 ? 'application/octet-stream' : undefined)
-    if (r?.fait) apres?.()
+    // Une reponse perdue (lot 17 du plan-5c192605) : la liste est relue AVANT tout nouvel envoi, comme apres un geste fait.
+    if (r?.fait || (r !== null && resultatInconnu(r))) apres?.()
     // L'ecran que le geste ouvre (« Envoyer au VGED ») : son onglet, sur la fiche rendue.
     if (r?.fait && r.ouvrir) ouvrirEcran?.(r.ouvrir)
     return r
   }
 }
+
+/** Un geste dont la reponse est perdue (EcranGenere.ResultatInconnu) : ni fait ni refuse, il a pu etre ecrit. */
+export const resultatInconnu = (r: ResultatGesteVue): boolean => !r.fait && !r.sansEcrivain && r.avertissement === true
 
 /**
  * Ce que le bandeau dit d'un refus du serveur. Un refus qui ne porte QUE sur des champs (r.erreurs, chacun sans ligne) : ces champs sont en
@@ -381,14 +389,17 @@ export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null
     const textes: string[] = []
     const resultats: { groupe: string; resultat: ResultatGesteVue }[] = []
     let ecrit = false
+    let inconnu = false
     for (const g of groupes) {
       const n = visees.filter((l) => l.groupe === g).length
       const r = versLaBase(vue, demande(g)) ? await envoyerGeste(d, demande(g)) : null
       textes.push(`${g} : ${r === null || r.sansEcrivain ? demonstration(n) : r.message}`)
       if (r !== null) resultats.push({ groupe: g, resultat: r })
-      ecrit ||= r?.fait === true
+      inconnu ||= r !== null && resultatInconnu(r)
+      ecrit ||= r?.fait === true || (r !== null && resultatInconnu(r))
     }
-    annoncer(textes.join(' '))
+    // Une reponse perdue sur un seul groupe suffit a mettre tout le compte rendu « À vérifier » (lot 17, banc du 20/12/2026).
+    annoncer(inconnu ? { aVerifier: textes.join(' ') } : textes.join(' '))
     if (ecrit) apres?.()
     return resultats
   }
@@ -468,10 +479,13 @@ export function useAnnonce(): [CompteRendu, (texte: CompteRendu) => void] {
  * garde role="status" : sans cela un refus ressemblait a un succes (lot 2, captures du 26/11/2026).
  */
 // fix-ok: cause mesuree sur les captures lot2-09/11 : Annonce rendait tout message en <p role="status"> sans distinguer ResultatGesteVue.fait.
-export type CompteRendu =string | { refus: string } | null
+/** Ce que dit le bandeau : un texte, un refus, ou un resultat a verifier (la reponse du serveur perdue : ni succes ni refus). */
+export type CompteRendu = string | { refus: string; aVerifier?: never } | { aVerifier: string; refus?: never } | null
 export function Annonce({ texte }: { texte: CompteRendu }) {
   if (texte === null) return null
   if (typeof texte === 'string') return <p className="rig-eg-annonce" role="status">{texte}</p>
+  if (texte.aVerifier !== undefined)
+    return <p className="rig-eg-annonce" role="alert"><span className="rig-etat rig-etat--attente">À vérifier</span>{' '}{texte.aVerifier}</p>
   return <p className="rig-eg-annonce" role="alert"><span className="rig-etat rig-etat--alerte">Refus</span>{' '}{texte.refus}</p>
 }
 
