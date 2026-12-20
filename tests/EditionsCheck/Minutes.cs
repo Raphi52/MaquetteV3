@@ -240,6 +240,11 @@ internal static partial class Programme
         await File.WriteAllBytesAsync(fichierV3, minute);
         await File.WriteAllBytesAsync(fichierV2, docV2);
 
+        // D'abord le texte brut, avant toute transformation : un retour de paragraphe vide de plus ne se voit pas plus loin.
+        var brut2 = LireBrut(fichierV2);
+        var brut3 = LireBrut(fichierV3);
+        ComparerBrut(prefixe, "RIG v2", brut2, "V3", brut3, entetes: true);
+
         var lu2 = LireWord(fichierV2, avecImages: true);
         var lu3 = LireWord(fichierV3, avecImages: true);
         var m2 = LireMinute(fichierV2);
@@ -361,14 +366,33 @@ internal static partial class Programme
                && ma.Champs.SequenceEqual(mb.Champs),
             $"cas 16, réimpression : deux fabrications de la même minute donnent le même texte, les mêmes en-têtes et les mêmes champs ({a?.Corps.Count} paragraphes"
             + (a is not null && b is not null ? PremierEcart(a.Corps, b.Corps) : "") + (ma is not null && mb is not null ? PremierEcart(ma.Marges, mb.Marges) : "") + ")");
+        ComparerBrut("cas 16, réimpression", "1re fabrication", LireBrut(Path.Combine(sortie, "minute-449921-v3.doc")), "2e", LireBrut(fichier16), entetes: true);
 
         await BaliseSansFermetureAsync(paquet, sortie, ma);
         SectionQueWordNeVidePas();
+        RetoursDeParagrapheSectionVidee();
 
         // La regle d'aujourd'hui : le reglage REDA_ENTETE_TEXTE (« NUM_ROLE - NUM_MINUTE / %PAGE% » dans la base) est applique.
         var aujourdhui = await MinutesAudience.PreparerAsync(v3, 449921, CancellationToken.None);
         Exiger(aujourdhui.Paquet?.TexteEntetePage == "2025F02520 - 2608300051 / %PAGE%" && paquet.TexteEntetePage == "2025F02520 - 2608300051/%PAGE%",
             $"en-tête de page : le réglage REDA_ENTETE_TEXTE s'applique aujourd'hui (« {aujourdhui.Paquet?.TexteEntetePage} »), le défaut de RIG v2 avant sa création le 02/07/2026 (« {paquet.TexteEntetePage} »)");
+        // Le meme reglage, assemble : face a la minute de RIG v2 (faite avant lui), le corps brut est le meme et l'en-tete ne differe que des deux
+        // espaces autour du « / » -- l'ecart de la regle d'aujourd'hui, compare a part de l'en-tete de mars (verifie egal plus haut).
+        if (aujourdhui.Paquet is { } regleDuJour)
+        {
+            var fichierJour = Path.Combine(sortie, "minute-449921-reglage-du-jour-v3.doc");
+            await File.WriteAllBytesAsync(fichierJour, await AssemblageMinuteReda.AssemblerAsync(regleDuJour));
+            var v2Brut = LireBrut(Path.Combine(sortie, "minute-449921-v2.doc"));
+            var jour = LireBrut(fichierJour);
+            ComparerBrut("en-tête du 02/07, minute 449921", "RIG v2", v2Brut, "V3 au réglage du jour", jour, entetes: false);
+            var e2 = string.Join("|", v2Brut?.Marges ?? []);
+            var e3 = string.Join("|", jour?.Marges ?? []);
+            var ajouts = EcartsCaracteres(e2, e3);
+            Exiger(v2Brut is not null && jour is not null && ajouts.Count == 2 && ajouts.All(x => x.Code == ' ')
+                   && e3.Remove(ajouts[1].Position, 1).Remove(ajouts[0].Position, 1) == e2 && e3[ajouts[0].Position + 1] == '/' && e3[ajouts[1].Position - 1] == '/',
+                $"en-tête du 02/07, minute 449921 : seul écart à RIG v2, deux espaces autour du « / » ({e2.Length} / {e3.Length} caractères, "
+                + $"ajouts aux positions {string.Join(", ", ajouts.Select(x => $"{x.Position} (code {(int)x.Code})"))})");
+        }
         Exiger(MinutesAudience.DateEnLettres("21/11/2071") == "vingt et un novembre deux mille soixante et onze"
                && MinutesAudience.DateEnLettres("01/05/1980") == "premier mai mille neuf cent quatre-vingts"
                && MinutesAudience.DateEnLettres("80/08/2026") == "indéfini août deux mille vingt-six",
@@ -485,6 +509,140 @@ internal static partial class Programme
                 Exiger(joue && refus is null && !reste.Contains("AAA", StringComparison.Ordinal) && !reste.Contains("CCC", StringComparison.Ordinal) && balises == 1,
                     $"cas 22, jumeau sans verrou : le contenu de la section est retiré (reste « {reste} »), ses balises restent ({balises} section)");
         }
+    }
+
+    /// <summary>Cas 23 : une section a vider dont le contenu finit par des retours de paragraphe (la forme de ANNOTATION dans les jugements
+    /// de l'audience 29028 : deux champs, chacun suivi d'un retour). Tout part, retours compris, avec le reglage « couper-coller intelligent » du
+    /// Word du poste (affiche, jamais change) ; les paragraphes vides voulus hors de la section restent, et le saut de page qui suit aussi.</summary>
+    private static void RetoursDeParagrapheSectionVidee()
+    {
+        string? refus = null;
+        var (avant, apres, entre, intelligent) = ("", "", -1, false);
+        var joue = AvecWord(word =>
+        {
+            intelligent = (bool)word.Options.SmartCutPaste;
+            dynamic d = word.Documents.Add();
+            try
+            {
+                // « avant », un paragraphe vide voulu, la section (AAA, BBB : deux paragraphes), un paragraphe vide voulu, un saut de page, « apres ».
+                d.Content.Text = "avant\r\rAAA\rBBB\r\r\fapres";
+                dynamic p5 = d.Paragraphs[5].Range;                     // le paragraphe vide qui suit la section : la fermante y entre
+                d.Fields.Add(d.Range((int)p5.Start, (int)p5.Start), -1, "</SECTION ANNOTATION>", false);
+                dynamic p3 = d.Paragraphs[3].Range;
+                d.Fields.Add(d.Range((int)p3.Start, (int)p3.Start), -1, "<SECTION ANNOTATION>", false);
+                avant = Brut(d.Content);
+                List<AssemblageMinuteReda.Balise> section = AssemblageMinuteReda.Balises(d);
+                try { AssemblageMinuteReda.Vider(d, section.Single()); }
+                catch (RefusMinuteReda e) { refus = e.Message; }
+                apres = Brut(d.Content);
+                List<AssemblageMinuteReda.Balise> videe = AssemblageMinuteReda.Balises(d);
+                var b = videe.Single();
+                entre = b.Fin - b.Debut;
+            }
+            finally { d.Close(0); }
+        });
+        // Attendu : le texte d'avant, sans « AAA\rBBB\r » (le contenu de la section, ses deux retours compris), le reste a l'identique.
+        var attendu = avant.Replace("AAA\rBBB\r", "", StringComparison.Ordinal);
+        Exiger(joue && refus is null && entre == 0 && apres == attendu && Compter(apres, '\r') == Compter(avant, '\r') - 2 && Compter(apres, '\f') == 1,
+            $"cas 23, section vidée dont le contenu finit par des retours de paragraphe (Word du poste, couper-coller intelligent : {intelligent}) : "
+            + $"ses 2 retours partent, le paragraphe vide voulu de chaque côté et le saut de page restent ({Compter(avant, '\r')} → {Compter(apres, '\r')} retours, "
+            + $"{Compter(apres, '\f')} saut, {entre} position(s) entre les balises{(refus is null ? "" : ", refus : " + refus)}{(apres == attendu ? "" : ", 1er écart à l'attendu : " + DecrireEcart(attendu, apres))})");
+
+        static string Brut(dynamic plage)
+        {
+            dynamic r = plage.Duplicate;
+            r.TextRetrievalMode.IncludeFieldCodes = true;
+            return (string)r.Text;
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- LE TEXTE BRUT D'UNE MINUTE
+
+    /// <summary>Ce que Word rend d'une minute rouverte, sans aucune transformation : le texte du corps (Content.Text : retours de paragraphe 13,
+    /// fins de cellule 7, sauts de page ou de section 12, tabulations 9 compris ; les images flottantes n'y sont pas), les en-tetes et pieds de
+    /// chaque section avec les codes de leurs champs (le numero de page affiche est un resultat que Word recalcule), les pages et les sections ;
+    /// CorpsAvecCodes : le meme corps, chaque champ lu par son code (balises de section, DOCVARIABLE renommes) au lieu de son resultat.</summary>
+    private sealed record MinuteBrute(string Corps, string CorpsAvecCodes, IReadOnlyList<string> Marges, int Pages, int Sections, int Paragraphes);
+
+    private static MinuteBrute? LireBrut(string fichier)
+    {
+        MinuteBrute? resultat = null;
+        AvecWord(word =>
+        {
+            dynamic d = word.Documents.Open(fichier, false, true, false);
+            try
+            {
+                var marges = new List<string>();
+                foreach (dynamic s in d.Sections)
+                    foreach (var pied in new[] { false, true })
+                        for (var i = 1; i <= 3; i++)
+                        {
+                            dynamic h = pied ? s.Footers[i] : s.Headers[i];
+                            if (!(bool)h.Exists) continue;
+                            dynamic r = h.Range.Duplicate;
+                            r.TextRetrievalMode.IncludeFieldCodes = true;
+                            marges.Add($"{(pied ? "pied" : "en-tête")} {i} : {(string)r.Text}");
+                        }
+                dynamic codes = d.Content.Duplicate;
+                codes.TextRetrievalMode.IncludeFieldCodes = true;
+                resultat = new MinuteBrute((string)d.Content.Text, (string)codes.Text, marges, (int)d.ComputeStatistics(2), (int)d.Sections.Count, (int)d.Paragraphs.Count);
+            }
+            finally { d.Close(0); }
+        });
+        return resultat;
+    }
+
+    /// <summary>Le controle strict de deux minutes : le corps brut caractere pour caractere (resultats des champs, puis leurs codes), puis les decomptes par paire (longueur, retours de
+    /// paragraphe, fins de cellule, sauts, pages, sections) et, si <paramref name="entetes"/>, les en-tetes et pieds bruts. Un ecart est decrit par
+    /// sa position et les codes des caracteres autour (« t » pour un caractere de texte) : jamais le texte du dossier.</summary>
+    private static void ComparerBrut(string prefixe, string nomA, MinuteBrute? a, string nomB, MinuteBrute? b, bool entetes)
+    {
+        if (a is null || b is null) { Exiger(false, $"{prefixe} : le Word du poste rouvre les deux minutes pour le contrôle strict"); return; }
+        Exiger(a.Corps == b.Corps,
+            $"{prefixe} : corps intégral, texte brut identique caractère pour caractère ({nomA} {a.Corps.Length}, {nomB} {b.Corps.Length} caractères"
+            + (a.Corps == b.Corps ? "" : " ; " + DecrireEcart(a.Corps, b.Corps)) + ")");
+        Exiger(a.CorpsAvecCodes == b.CorpsAvecCodes,
+            $"{prefixe} : corps intégral lu avec les codes des champs, identique caractère pour caractère ({nomA} {a.CorpsAvecCodes.Length}, {nomB} {b.CorpsAvecCodes.Length} caractères"
+            + (a.CorpsAvecCodes == b.CorpsAvecCodes ? "" : " ; " + DecrireEcart(a.CorpsAvecCodes, b.CorpsAvecCodes)) + ")");
+        var (ca, cb) = (Decompte(a), Decompte(b));
+        Exiger(ca == cb, $"{prefixe} : décomptes bruts, {nomA} [{ca}] ; {nomB} [{cb}]");
+        if (!entetes) return;
+        var ecart = Enumerable.Range(0, Math.Max(a.Marges.Count, b.Marges.Count)).FirstOrDefault(i => i >= a.Marges.Count || i >= b.Marges.Count || a.Marges[i] != b.Marges[i], -1);
+        Exiger(ecart == -1,
+            $"{prefixe} : en-têtes et pieds bruts identiques, champs par leur code ({a.Marges.Count} / {b.Marges.Count}"
+            + (ecart == -1 ? "" : $" ; 1er écart dans le n° {ecart + 1} : {DecrireEcart(a.Marges.ElementAtOrDefault(ecart) ?? "", b.Marges.ElementAtOrDefault(ecart) ?? "")}") + ")");
+    }
+
+    private static string Decompte(MinuteBrute m) =>
+        $"{m.Corps.Length} car., 13x{Compter(m.Corps, '\r')}, 7x{Compter(m.Corps, '\a')}, 12x{Compter(m.Corps, '\f')}, 11x{Compter(m.Corps, '\v')}, "
+        + $"9x{Compter(m.Corps, '\t')}, {m.Paragraphes} paragraphes, {m.Pages} pages, {m.Sections} section(s)";
+
+    private static int Compter(string s, char c) => s.Count(x => x == c);
+
+    /// <summary>La 1re position ou deux textes different, les codes des caracteres autour de chaque cote (de -3 a +3), et si un seul caractere
+    /// insere ou retire a cette position rend tout le reste identique.</summary>
+    private static string DecrireEcart(string a, string b)
+    {
+        var i = 0;
+        while (i < a.Length && i < b.Length && a[i] == b[i]) i++;
+        static string Autour(string s, int i) => string.Join(" ", Enumerable.Range(i - 3, 7).Where(k => k >= 0 && k < s.Length).Select(k => s[k] < 32 ? ((int)s[k]).ToString(CultureInfo.InvariantCulture) : "t"));
+        var seul = b.Length == a.Length + 1 && a[i..] == b[(i + 1)..] ? $", un seul caractère de plus du 2nd côté, code {(int)b[i]}, suivi du code {(i + 1 < b.Length && b[i + 1] < 32 ? ((int)b[i + 1]).ToString(CultureInfo.InvariantCulture) : "t")}"
+                 : a.Length == b.Length + 1 && a[(i + 1)..] == b[i..] ? $", un seul caractère de moins du 2nd côté, code {(int)a[i]}"
+                 : "";
+        return $"1er écart à la position {i} : codes [{Autour(a, i)}] / [{Autour(b, i)}]{seul}";
+    }
+
+    /// <summary>Les caracteres que <paramref name="b"/> ajoute a <paramref name="a"/> (positions dans b), si b n'est que a plus des insertions ; vide sinon.</summary>
+    private static List<(int Position, char Code)> EcartsCaracteres(string a, string b)
+    {
+        var ajouts = new List<(int, char)>();
+        var i = 0;
+        for (var j = 0; j < b.Length; j++)
+        {
+            if (i < a.Length && a[i] == b[j]) { i++; continue; }
+            ajouts.Add((j, b[j]));
+        }
+        return i == a.Length ? ajouts : [];
     }
 
     /// <summary>« Visualiser » d'une minute que RIG v2 n'a pas produite (edition 4432476) : offerte, et son paquet s'assemble en une minute lisible.</summary>

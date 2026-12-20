@@ -180,7 +180,10 @@ public static class AssemblageMinuteReda
         {
             dynamic ou = h.Duplicate;
             ou.SetRange(debut + champs[i].Position, debut + champs[i].Position);
-            ou.Fields.Add(ou, -1, champs[i].Code, false);               // wdFieldEmpty + son code : { PAGE }
+            dynamic champ = ou.Fields.Add(ou, -1, champs[i].Code, false);   // wdFieldEmpty + son code : { PAGE }
+            // Word entoure le code d'espaces (« [19] PAGE [21] ») ; RIG v2 l'ecrit tel quel (builder.InsertField(champ),
+            // TemplateDocumentREDA.cs:498 : « [19]PAGE[21] »), mesure sur les cinq minutes de l'audience 29028 rouvertes dans Word.
+            champ.Code.Text = champs[i].Code;
         }
     }
 
@@ -405,7 +408,8 @@ public static class AssemblageMinuteReda
             string? valeur = Valeur(sienne.Lignes, rang, court, out var trouvee);
             if (!trouvee) valeur = ValeurParente(balises, proche, court, parCode);
             var nouveau = $"{nom}(#){i}";
-            champ.Code.Text = $" DOCVARIABLE {nouveau} ";
+            // Le code tel que RIG v2 le reecrit (field.VariableName, SectionREDA.cs:258 : « DOCVARIABLE nom(#)rang », sans espace autour).
+            champ.Code.Text = $"DOCVARIABLE {nouveau}";
             // Une valeur blanche : ni variable ni mise a jour, le champ garde son resultat (MergeField de RIG v2).
             if (string.IsNullOrWhiteSpace(valeur)) continue;
             try { doc.Variables[nouveau].Delete(); } catch (COMException) { }
@@ -448,23 +452,44 @@ public static class AssemblageMinuteReda
         return null;
     }
 
+    // fix-ok: cause mesuree le 20/12/2026 (lot 15 du plan-5c192605) -- Range.Delete() suit l'option « couper-coller intelligent » du Word du poste
+    // (Options.SmartCutPaste, active par defaut) : sur le contenu « [13][13] » de la section ANNOTATION videe, il n'efface qu'un des deux retours
+    // de paragraphe et rend 1, sans erreur (rejoue sur le jugement de la decision 449921 ; avec l'option coupee, les deux partent). Les cinq minutes
+    // de l'audience 29028 sortaient avec ce retour de plus avant le saut de page ; RIG v2 (Aspose, NettoyerSectionVide) n'en laisse aucun.
+    // Range.Text = "" efface la plage entiere quelle que soit l'option, que la V3 ne change pas : c'est un reglage de l'agent.
+
     /// <summary>Le contenu d'une section retire : ses champs d'abord (Word refuse d'effacer d'un bloc une plage qui commence par un champ), puis
-    /// le texte qui reste ; une marque de fin de cellule ne s'efface pas, Word la garde. Leve <see cref="RefusMinuteReda"/> si Word n'efface pas :
-    /// une minute ne sort jamais avec une section qui devait etre videe.</summary>
+    /// le texte qui reste, retours de paragraphe compris ; une marque de fin de cellule ne s'efface pas, Word la garde. Leve
+    /// <see cref="RefusMinuteReda"/> si Word n'efface pas, ou laisse un caractere : une minute ne sort jamais avec une section qui devait etre videe.</summary>
     internal static void Vider(dynamic doc, Balise b)
     {
         dynamic contenu = doc.Range(b.Debut, b.Fin);
         for (var i = (int)contenu.Fields.Count; i >= 1; i--) contenu.Fields[i].Delete();
-        List<Balise> maintenant = Balises(doc);
-        var apres = maintenant.FirstOrDefault(x => x.Ouverture == b.Ouverture)
-                    ?? throw new RefusMinuteReda($"Word n'a pas vidé la section « {b.Code} » du jugement : ses balises ont disparu.");
+        Balise apres = Section(doc, b);
         if (apres.Fin <= apres.Debut) return;
-        try { doc.Range(apres.Debut, apres.Fin).Delete(); }
+        try { doc.Range(apres.Debut, apres.Fin).Text = ""; }
         catch (COMException)
         {
             // La plage finit par une marque de fin de cellule : sans elle.
-            try { doc.Range(apres.Debut, apres.Fin - 1).Delete(); }
+            try { doc.Range(apres.Debut, apres.Fin - 1).Text = ""; }
             catch (COMException e) { throw new RefusMinuteReda($"Word n'a pas vidé la section « {b.Code} » du jugement ({e.Message.Trim()})."); }
         }
+        // Ce qui reste entre les balises, marques de fin de cellule (« \r\a ») exceptees : rien.
+        Balise videe = Section(doc, b);
+        if (videe.Fin <= videe.Debut) return;
+        dynamic r = doc.Range(videe.Debut, videe.Fin);
+        r.TextRetrievalMode.IncludeFieldCodes = true;
+        var reste = ((string)(r.Text ?? "")).Replace("\r\a", "", StringComparison.Ordinal).Length;
+        if (reste > 0)
+            throw new RefusMinuteReda($"Word n'a pas vidé la section « {b.Code} » du jugement ({reste} caractère(s) restent entre ses balises).");
+    }
+
+    /// <summary>La section <paramref name="b"/> relue dans le document (ses positions ont bouge) ; leve <see cref="RefusMinuteReda"/> si ses
+    /// balises ont disparu.</summary>
+    private static Balise Section(dynamic doc, Balise b)
+    {
+        List<Balise> maintenant = Balises(doc);
+        return maintenant.FirstOrDefault(x => x.Ouverture == b.Ouverture)
+               ?? throw new RefusMinuteReda($"Word n'a pas vidé la section « {b.Code} » du jugement : ses balises ont disparu.");
     }
 }
