@@ -518,8 +518,14 @@ else
 {
     string[] zoneNeoRig = ["Appliquer à tous", "— courrier seul —", "Modèle du mail", "Adresse par défaut", "Garder par défaut", "EditionDocuments"];
     var restesNeoRig = zoneNeoRig.Where(l => ecran.Contains(l, StringComparison.Ordinal)).ToList();
-    // fix-ok: cause mesuree (banc rouge du 10/12/2026) -- « [^>]* » s'arretait au « > » de la fleche « => » du geste, avant `integre`.
-    Exiger(restesNeoRig.Count == 0 && Regex.IsMatch(codeTsx, @"<EditionsDossier\b[\s\S]*?\bintegre\s*/>"),
+    // Même balise, quel que soit l'ordre des attributs. La fonction actionsPiece contient
+    // elle-même du JSX : ne pas confondre sa flèche ou ses boutons avec la fin du panneau.
+    // EcranCommandesWeb.test.tsx vérifie le montage dans la 3e marche et clique « Voir ».
+    var panneauIntegre = Regex.Matches(codeTsx, @"<EditionsDossier\b(?:[^<>]|(?<==)>)*")
+        .Any(m => Regex.IsMatch(m.Value, @"\sintegre(?=\s|/|$)") &&
+                  m.Value.Contains("editions={pied.edition.editions}") && m.Value.Contains("plan={agirPiece}") &&
+                  Regex.IsMatch(m.Value, @"\sactionsPiece=\{\s*\w+\s*=>"));
+    Exiger(restesNeoRig.Count == 0 && panneauIntegre,
         "la marche « Édition » monte le panneau Éditions du dossier, sans rien de la zone NéoRIG"
         + (restesNeoRig.Count == 0 ? "" : " — encore là : " + string.Join(" | ", restesNeoRig)));
 }

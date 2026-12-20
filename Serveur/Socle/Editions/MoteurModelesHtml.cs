@@ -579,7 +579,8 @@ public static class MoteurModelesHtml
 
     /// <summary>Les parametres d'edition du greffe comme RigGreffe.ParamEdition (RigTools\TOOLS\RigGreffe.cs:1515-1586) : la ligne de PARAM_EDITIONS
     /// (« | » devenu « &lt;BR&gt; ») et les noms du type de greffe (CODE_GREFFE du greffe des editions, TYPE_GREFFE).</summary>
-    public static async Task<IReadOnlyDictionary<string, string>> GreffeAsync(SqlConnection cn, CancellationToken ct)
+    public static async Task<IReadOnlyDictionary<string, string>> GreffeAsync(SqlConnection cn, CancellationToken ct,
+        SqlTransaction? transaction = null)
     {
         var g = new Dictionary<string, string>(StringComparer.Ordinal);
         (string Cle, string Colonne)[] colonnes =
@@ -589,17 +590,17 @@ public static class MoteurModelesHtml
             ("AbregeMin", "PRMED_ABREGE_MIN"), ("AbregeMaj", "PRMED_ABREGE_MAJ"), ("AdresseMin", "PRMED_ADRESSE_MIN"), ("AdresseMaj", "PRMED_ADRESSE_MAJ"),
             ("Telephone", "PRMED_TELEPHONE"), ("Telecopie", "PRMED_TELECOPIE"),
         ];
-        await using (var cmd = new SqlCommand($"SELECT TOP (1) {string.Join(", ", colonnes.Select(c => $"ISNULL({c.Colonne}, '')"))} FROM v2.PARAM_EDITIONS", cn))
+        await using (var cmd = new SqlCommand($"SELECT TOP (1) {string.Join(", ", colonnes.Select(c => $"ISNULL({c.Colonne}, '')"))} FROM v2.PARAM_EDITIONS", cn, transaction))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
                 for (var i = 0; i < colonnes.Length; i++) g[colonnes[i].Cle] = r.GetString(i).Replace("|", "<BR>", StringComparison.Ordinal);
-        var code = await GreffeEditions.CodeGreffeAsync(cn, ct);
+        var code = await GreffeEditions.CodeGreffeAsync(cn, ct, transaction);
         await using (var cmd = new SqlCommand("""
             SELECT ISNULL(t.R_TYPEGREFFE_NOM_GREFFE_MIN, ''), ISNULL(t.R_TYPEGREFFE_NOM_GREFFE_MAJ, ''), ISNULL(t.R_TYPEGREFFE_NOM_TRIBUNAL_MIN, ''),
                    ISNULL(t.R_TYPEGREFFE_NOM_TRIBUNAL_MAJ, '')
             FROM v2.CODE_GREFFE AS g JOIN v2.TYPE_GREFFE AS t ON t.R_TYPEGREFFE_VALEUR = g.R_CODEGREFFE_TYPE_GREFFE
             WHERE g.R_CODEGREFFE_VALEUR = @c
-            """, cn))
+            """, cn, transaction))
         {
             cmd.Parameters.AddWithValue("@c", code);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -621,14 +622,15 @@ public static class MoteurModelesHtml
 
     /// <summary>Les images de fusion du greffe (v2.ELEMENT_FUSION et leur document de v2.GED_RIG), par reference (RigGreffe.GetDicoElementFusion,
     /// RigGreffe.cs:2012-2040 : la premiere ligne d'une reference).</summary>
-    public static async Task<IReadOnlyDictionary<string, ElementFusion>> ElementsAsync(SqlConnection cn, CancellationToken ct)
+    public static async Task<IReadOnlyDictionary<string, ElementFusion>> ElementsAsync(SqlConnection cn, CancellationToken ct,
+        SqlTransaction? transaction = null)
     {
         var elements = new Dictionary<string, ElementFusion>(StringComparer.Ordinal);
         await using var cmd = new SqlCommand("""
             SELECT e.ELMFS_REFERENCE, ISNULL(e.ELMFS_VERSION, ''), ISNULL(e.ELMFS_PAR_DEFAUT, 0), ISNULL(g.GDRG_NOM_FICHIER, ''), g.GDRG_FICHIER
             FROM v2.ELEMENT_FUSION AS e LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.ELMFS_NUM_DOCUMENT
             ORDER BY e.ELMFS_ID_ELMFS
-            """, cn);
+            """, cn, transaction);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {

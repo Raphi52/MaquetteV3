@@ -993,6 +993,8 @@ internal static partial class BancAutomate
             // Facultatif : laisser la vraie fenêtre jouer sur un autre pli du banc, jamais sur une base partagée.
             if (Environment.GetEnvironmentVariable("RIGV3_CAPTURE_COMMANDES") is { Length: > 0 } dossier)
             {
+                await Sql(BancDocuments.SchemaPiece, ("@html", Encoding.UTF8.GetBytes(BancDocuments.ModeleBanc)));
+                await Sql("UPDATE v2.INFO_GREFFE SET CODE_GREFFE=@g", ("@g", Greffe));
                 await Groupe(3190611, "IG-PLI-CAPTURE");
                 await GestePli("Relire");
                 await ValiderPli(3190611);

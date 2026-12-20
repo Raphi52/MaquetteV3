@@ -256,6 +256,7 @@ internal static class BancDocuments
             s.WebHost.UseTestServer();
             s.Logging.SetMinimumLevel(LogLevel.Critical);
             s.Configuration["ConnectionStrings:RigV3"] = commune.Connexion;
+            s.Configuration[RigV3.Serveur.Recopie.SourcesCommunes.ReglageCommun] = commune.Connexion;
             s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
         });
         await app.StartAsync();
@@ -539,9 +540,19 @@ internal static class BancDocuments
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 
+        // Le même référentiel de greffes sert à la fusion et aux non-inscrits.
+        await BancNonInscrits.JouerAsync(exiger, (requete, p) => Sql(requete, p), Valeur, client, Greffe);
         await Commande(3180411, "IG-60930-DOC11", "418000001");
         await Commande(3180412, "IG-60930-DOC12", "418000001");
+        await Sql("""
+            ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int;
+            CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(40));
+            CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) PRIMARY KEY, R_PAYS_CODE_PAYS_2C varchar(2),
+                R_PAYS_LIBELLE_ECRAN varchar(80), R_PAYS_UTILISABLE_SAISIE bit, R_PAYS_CEE bit);
+            INSERT v2.PAYS VALUES ('FRA','FR','France',1,1);
+            """);
         await Sql(SchemaPiece, ("@html",Encoding.UTF8.GetBytes(ModeleBanc)));
+        await Sql("UPDATE v2.INFO_GREFFE SET CODE_GREFFE=@g", ("@g", Greffe));
         var initial = Validation(3180411,"IMP_A",Defaut,Etat("RCS"),Lettre("RCS_LETTRE"));
         GesteEcran Avec(GesteEcran initiale, params ChoixPieceCommande[] pieces) => initiale with {
             Valeurs = new Dictionary<string,string>(initiale.Valeurs) {
@@ -554,12 +565,64 @@ internal static class BancDocuments
         }
         var avant = await Ecrit();
         var piece = new ChoixPieceCommande(3180411,EcritureCommandesWeb.MaquetteEtatEndettement);
+        // SourcesEditionLot1.cs:287-310 (75b5223b3) : le modèle du greffe prime sur COMMON.
+        var local = Directory.CreateTempSubdirectory("lettre-cw-");
+        var partage = local.CreateSubdirectory("COMMON");
+        string nomLettre = EcritureCommandesWeb.MaquetteLettre + ".v3.html";
+        var lettreLocale = Path.Combine(local.FullName, nomLettre);
+        var lettreCommune = Path.Combine(partage.FullName, nomLettre);
+        try
+        {
+            await Executer(commune.Connexion, """
+                CREATE TABLE dbo.GREFFE (GRF_CODE_GREFFE varchar(20), GRF_PATH_MAQUETTE_LOT1 varchar(512));
+                INSERT dbo.GREFFE VALUES (@g,@local),('COMMON',@partage);
+                """, ("@g",Greffe), ("@local",local.FullName), ("@partage",partage.FullName));
+            await File.WriteAllTextAsync(lettreCommune, "<html><body><p>Commun</p><p>(NomMin)</p></body></html>");
+            await File.WriteAllTextAsync(lettreLocale, "<html><body><p>Lettre locale</p><p>(NomMin)</p></body></html>");
+            var lettre = piece with { Maquette=EcritureCommandesWeb.MaquetteLettre };
+            var locale = await Voir(lettre);
+            await Sql("UPDATE v2.PARAM_EDITIONS SET PRMED_NOM_MIN=NULL");
+            var incomplet = await Voir(lettre);
+            await Sql("UPDATE v2.PARAM_EDITIONS SET PRMED_NOM_MIN='Greffe du banc'");
+            Exiger(incomplet is { Refus:not null, Html:null, Version:null } && await Ecrit()==avant,
+                "champ (NomMin) absent : aucune pièce amputée ni version réutilisable");
+            File.Delete(lettreLocale);
+            var repli = await Voir(lettre);
+            Exiger(locale is { Textes:["Lettre locale"] } && locale.Html!.Contains("Greffe du banc") &&
+                repli is { Textes:["Commun"] } && repli.Html!.Contains("Greffe du banc") && locale.Version != repli.Version,
+                "lettre .v3.html du greffe puis COMMON, (NomMin) fusionné dans les deux cas");
+        }
+        finally
+        {
+            File.Delete(lettreLocale);
+            File.Delete(lettreCommune);
+            partage.Delete();
+            local.Delete();
+        }
+        var origine = await Voir(piece);
+        Exiger(origine is { Refus:null, Textes:["Texte du banc"] } && origine.Html!.Contains("60 AV DE LA VALLEE")
+            && await Ecrit()==avant, $"aperçu fusionné sans envoi ni impression ({origine.Refus})");
+        var adresse = new CorrectionCommande(3180411, null, new(null,"99 RUE DU TEST",null,null,"13520","PARADOU","FRA"));
+        var correction = await Poster(RoutesCommandesWeb.Correction, new GesteEcran(TypeGeste.Decider, ["3180411"],
+            new Dictionary<string,string> { [nameof(CorrectionCommande)] = JsonSerializer.Serialize(adresse) }));
+        avant = await Ecrit();
         var vuePiece = await Voir(piece);
-        Exiger(vuePiece is { Refus:null, Textes:["Texte du banc"] } && vuePiece.Html!.Contains("60 AV DE LA VALLEE")
-            && await Ecrit()==avant, $"aperçu fusionné sans envoi ni impression ({vuePiece.Refus})");
+        static bool Complet(string? html) => html is not null && html.Contains("Greffe du banc") &&
+            html.Contains("ALPHA DOCUMENTS SARL") && html.Contains("418000001") && html.Contains("99 RUE DU TEST") &&
+            html.Contains("13520 PARADOU") && !html.Contains("60 AV DE LA VALLEE") &&
+            html.Contains("Mention N") && html.Contains("Mention commune") && !html.Contains("Future") &&
+            !html.Contains("{{") && !html.Contains("(NomMin)");
+        Exiger(correction.R?.Fait == true && Complet(vuePiece.Html) && vuePiece.Version != origine.Version &&
+            (await Voir(piece with { Version=origine.Version, Textes=["Ancienne adresse"] })).Refus is not null &&
+            await Ecrit()==avant, $"greffe, dossier, textes actifs par type, adresse corrigée et ancienne version refusée ({vuePiece.Refus})");
         var modifiee = piece with { Version=vuePiece.Version, Textes=["Corrigé & <script>test</script>"] };
+        await Sql("UPDATE v2.INSCRIPTION_PARAMETRE SET INEDTP_PARAM_VALEUR='Mention révisée' WHERE INEDTP_PARAM_VALEUR='Mention N'");
+        var perimee = await Voir(modifiee);
+        await Sql("UPDATE v2.INSCRIPTION_PARAMETRE SET INEDTP_PARAM_VALEUR='Mention N' WHERE INEDTP_PARAM_VALEUR='Mention révisée'");
+        Exiger(perimee is { Refus:not null, Html:null } && await Ecrit()==avant,
+            "texte légal changé après ouverture : contrôle obsolète refusé");
         var controle = await Voir(modifiee);
-        Exiger(controle.Html?.Contains(WebUtility.HtmlEncode("Corrigé & <script>test</script>"))==true &&
+        Exiger(Complet(controle.Html) && controle.Html?.Contains(WebUtility.HtmlEncode("Corrigé & <script>test</script>"))==true &&
             !controle.Html.Contains("<script>") && await Ecrit()==avant, "contrôle du contenu corrigé traité comme texte");
         async Task<bool> Refuse(GesteEcran demande) =>
             (await Poster(RoutesTraitementCommandesWeb.Valider,demande)).Statut == HttpStatusCode.UnprocessableEntity;
@@ -595,8 +658,8 @@ internal static class BancDocuments
                 string base64 = (await lecteur.ReadToEndAsync()).Split("\r\n\r\n")[2];
                 corps = RigV3.Serveur.Socle.Editions.MoteurModelesHtml.Ansi.GetString(Convert.FromBase64String(base64));
             }
-            Exiger(corps is not null && corps==controle.Html && await Valeur("SELECT COUNT(*) FROM v2.GED_RIG")=="2",
-                "relecture GED par la pièce jointe, identique au contrôle, deux exemplaires et une seule archive produite");
+            Exiger(Complet(corps) && corps==controle.Html && await Valeur("SELECT COUNT(*) FROM v2.GED_RIG")=="2",
+                "pièce jointe relue en GED : greffe, dossier, mentions N et V, adresse corrigée, deux exemplaires et une seule archive produite");
         }
         Exiger((await Voir(piece)).Refus is not null,"historique traité, aperçu modifiable interdit");
 
@@ -626,18 +689,31 @@ internal static class BancDocuments
         }
         finally { EcranCommandesWeb.Fermer(sessionPiece); }
 
-        // 7 bis. Les non-inscrits et les commandes d'un autre greffe, sur cette base (BaseNonInscrits.cs).
-        await BancNonInscrits.JouerAsync(exiger, (requete, p) => Sql(requete, p), Valeur, client, Greffe);
     }
 
     // MaquettesV3.cs:25-43, MoteurAspose.cs:54-70 (NéoRIG 75b5223b3). Modèle synthétique du greffe de test.
     internal const string ModeleBanc = """
         <html><body style="font:16px Georgia; margin:8%">
-        <header style="border-bottom:1px solid; padding-bottom:1em">GREFFE DE TEST · DOCUMENT FICTIF</header>
+        <header style="border-bottom:1px solid; padding-bottom:1em">{{NomMin}} · DOCUMENT FICTIF</header>
         <p style="margin:3em 0 4em 48%">{{AdresseDestinataire}}</p>
-        <h2>État d’endettement</h2><p>Texte du banc</p></body></html>
+        <h2>État d’endettement</h2><p>{{ENTRP_DESIGNATION}} · {{Entete etat endettement-Entreprise-ENTRP_SIREN}}</p>
+        {{#BlocTitreNeant}}<p>{{TexteLegaux}}</p>{{/BlocTitreNeant}}
+        <p>Texte du banc</p></body></html>
         """;
     internal const string SchemaPiece = """
+        ALTER TABLE v2.INFO_GREFFE ADD CODE_GREFFE varchar(4);
+        ALTER TABLE v2.CODE_GREFFE ADD R_CODEGREFFE_TYPE_GREFFE varchar(4);
+        CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(4), R_TYPEGREFFE_NOM_GREFFE_MIN varchar(80),
+            R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(80), R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(80), R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(80));
+        CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(80),PRMED_NOM_MAJ varchar(80),PRMED_DE_NOM_MIN varchar(80),
+            PRMED_DE_NOM_MAJ varchar(80),PRMED_VILLE_MIN varchar(80),PRMED_VILLE_MAJ varchar(80),PRMED_DE_VILLE_MIN varchar(80),
+            PRMED_DE_VILLE_MAJ varchar(80),PRMED_ABREGE_MIN varchar(80),PRMED_ABREGE_MAJ varchar(80),PRMED_ADRESSE_MIN varchar(80),
+            PRMED_ADRESSE_MAJ varchar(80),PRMED_TELEPHONE varchar(80),PRMED_TELECOPIE varchar(80));
+        INSERT v2.PARAM_EDITIONS(PRMED_NOM_MIN) VALUES ('Greffe du banc');
+        CREATE TABLE v2.INSCRIPTION_PARAMETRE (INEDTP_TYPE_INSCRIPTION varchar(5), INEDTP_PARAM_NOM varchar(80),
+            INEDTP_PARAM_DATE_ACTIVATION datetime, INEDTP_PARAM_VALEUR varchar(max));
+        INSERT v2.INSCRIPTION_PARAMETRE VALUES (NULL,'EditionTexteLegaux','20200101','Mention commune'),
+            ('N','25','20210101','Mention N'), ('N','25','20990101','Future');
         ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(64) NULL;
         CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY,GDRG_NUM_DOCUMENT varchar(64),
             GDRG_FICHIER varbinary(max),GDRG_NOM_FICHIER varchar(128),GDRG_EXTENSION varchar(12),

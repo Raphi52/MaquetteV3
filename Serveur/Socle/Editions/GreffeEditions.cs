@@ -35,9 +35,9 @@ public static class GreffeEditions
     /// bordereau LRAR) et l'Expresso (GetCODE_GREFFE, pied de page des etats) prennent. Sur RIG_DEV il vaut 9995 (« Greffe du Tribunal de
     /// Commerce », ville « . », sans adresse) depuis un changement fait entre le 24/03/2026 (bordereau 4431521 : l'adresse de 3801) et le
     /// 07/10/2026 (releve 4436592 : la ville « . ») ; la copie de dev du 01/12/2026 l'a herite.</summary>
-    public static async Task<string> CodeGreffeAsync(SqlConnection cn, CancellationToken ct)
+    public static async Task<string> CodeGreffeAsync(SqlConnection cn, CancellationToken ct, SqlTransaction? transaction = null)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(CODE_GREFFE, '') FROM v2.INFO_GREFFE", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(CODE_GREFFE, '') FROM v2.INFO_GREFFE", cn, transaction);
         return Convert.ToString(await cmd.ExecuteScalarAsync(ct))?.Trim() ?? "";
     }
 

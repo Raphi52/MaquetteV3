@@ -30,6 +30,7 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        var commun = routes.ServiceProvider.GetRequiredService<IConfiguration>()[Recopie.SourcesCommunes.ReglageCommun];
         void Lecture<T>(string route, Func<SqlConnection, Appelant, string, T, CancellationToken, Task<IResult>> lire)
             => routes.MapPost(route, (string greffe, [Microsoft.AspNetCore.Mvc.FromBody] T demande, HttpContext http,
                 CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
@@ -44,7 +45,7 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
             ? Results.Json(new { motif = AdressesCommandesWeb.AccesRefuse }, statusCode: StatusCodes.Status403Forbidden)
             : Results.Ok(valeur);
         Lecture<DemandeApercuCommande>(RoutesEnvoisCommandesWeb.Apercu, async (cn,a,g,demande,ct) =>
-            Consulter(await EcritureCommandesWeb.ApercuAsync(cn,a,g,demande,ct)));
+            Consulter(await EcritureCommandesWeb.ApercuAsync(cn,a,g,demande,ct,commun)));
         Lecture<int>(RoutesCommandesWeb.Adresse, async (cn,a,g,id,ct) => Consulter(await AdressesCommandesWeb.LireAsync(cn,a,g,id,ct)));
         Lecture<int>(RoutesCommandesWeb.Enveloppe, async (cn,a,g,id,ct) => Consulter(await EcritureCommandesWeb.LireEnveloppeAsync(cn,a,g,id,ct)));
         Lecture<RechercheLocalitesCommande>(RoutesCommandesWeb.Localites, async (cn,a,g,r,ct) => Consulter(await AdressesCommandesWeb.LocalitesAsync(cn,a,g,r,ct)));
@@ -118,7 +119,8 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
                               EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
         GesteFaitMain.PublierPourGreffe(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
-                                       EcritureCommandesWeb.Gestes, EcritureCommandesWeb.ValiderAsync, EcritureCommandesWeb.ApresTraitementAsync);
+                                       EcritureCommandesWeb.Gestes, (g, code, ct) => EcritureCommandesWeb.ValiderAsync(g, code, ct, commun),
+                                       EcritureCommandesWeb.ApresTraitementAsync);
         // Rejeter (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour ») : le courriel à Infogreffe part APRÈS le rejet validé.
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Rejeter, EcritureCommandesWeb.Ecran, nameof(RejetCommandesWeb),
                               EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, async (fait, ct) =>

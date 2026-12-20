@@ -153,9 +153,9 @@ public static partial class EcritureCommandesWeb
     /// (CommandeWebTraitementRepository.RenseignerCibleAsync :70-112), l'entreprise est celle de son répertoire, les certificats ont leurs
     /// maquettes (CodeModeleDocCertificat.Pour) et les éditions aucune source de dossier (EcritureRequiV2.DossierAsync, :108-116).
     /// </summary>
-    public static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, CancellationToken ct)
+    public static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, CancellationToken ct, string? commun = null)
         => await AdressesCommandesWeb.AutoriseAsync(geste.Base, geste.Agent, greffe, ct, geste)
-            ? await ValiderAsync(geste, greffe, false, ct)
+            ? await ValiderAsync(geste, greffe, false, ct, commun)
             : IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
 
     // Le compte interne désactivé n'est jamais un agent connecté. Seule la passe du serveur utilise cette entrée.
@@ -267,7 +267,7 @@ public static partial class EcritureCommandesWeb
             gestion, entreprise, designation, siren, decision, documents, mails), null);
     }
 
-    private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, bool automate, CancellationToken ct)
+    private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, bool automate, CancellationToken ct, string? commun = null)
     {
         var (lu, erreurLecture) = await PreparerPiecesAsync(geste, greffe, automate, false, ct);
         if (lu is null) return IssueGeste.Refuser(erreurLecture!);
@@ -275,7 +275,7 @@ public static partial class EcritureCommandesWeb
             gestion, entreprise, designation, siren, decision, documents, mails) = lu;
         var valeurs = geste.Demande.Valeurs;
         bool avecChoix = valeurs.ContainsKey(RoutesEnvoisCommandesWeb.ChampPieces);
-        if (avecChoix && await AppliquerPiecesAsync(geste, greffe, lu, ct) is { } anomalie)
+        if (avecChoix && await AppliquerPiecesAsync(geste, greffe, lu, commun, ct) is { } anomalie)
             return IssueGeste.Refuser(anomalie);
 
         var operateur = await OperateurAsync(geste, ct);
