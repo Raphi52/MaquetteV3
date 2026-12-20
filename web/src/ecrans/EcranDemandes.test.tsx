@@ -281,7 +281,7 @@ describe('EcranDemandes en liste moderne', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la demande D2' }))
       const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
       expect([...barre.querySelectorAll('button.rig-lm-selection__action')].map((b) => b.textContent))
-        .toEqual(['Supprimer l’état en cours', 'Copier', 'Exporter la selection'])
+        .toEqual(['Supprimer l’état en cours', 'Copier', 'Exporter la selection', 'Rattacher à une affaire…'])
       fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
       await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
       const [entetes, ...lignes] = (ecrire.mock.calls[0]![0] as string).split('\r\n')

@@ -1519,6 +1519,15 @@ internal static class Programme
         Attendre();
         Exiger(serveur.Envois[^1] is { Changements: [] } && D().EditionsAvis == "Aucun changement : rien n'est enregistré.",
             $"jumeau : la meme adresse avec des espaces et un « ; » en trop n'est pas un changement ({JsonSerializer.Serialize(serveur.Envois[^1])})");
+        // SED-002 CA04 (lot 1 du plan-78e3a1ea) : a la validation, meme sans retouche, le pont fait produire par le moteur commun les documents
+        // qui l'attendent -- la seule edition en creation (103, phase C), ni 101 (P, deja produite) ni 102 (PT, en cours) -- et la barre le dit.
+        // Jusqu'ici, le faux serveur n'avait pas la route (un serveur d'avant le lot) : Envoyer gardait son seul message, comme avant.
+        serveur.Production = true;
+        Agir("editionsValider");
+        Attendre();
+        Exiger(serveur.Produites.SequenceEqual([103]) && D().EditionsAvis == "Aucun changement : rien n'est enregistré. 1 document produit.",
+            $"SED-002 CA04 : Envoyer sans retouche fait produire la seule édition qui attend (103) ; la barre : « {D().EditionsAvis} » ({string.Join(",", serveur.Produites)})");
+        serveur.Production = false;
         // Cas 5, jumeau : une edition LUE au courriel coche sans modele (donnee d'avant, que la base peut porter) ne bloque pas Envoyer tant
         // qu'on ne touche pas a son courriel -- le serveur ne la juge pas non plus ; toucher son adresse demande le modele.
         serveur.PoserModele(103, "");
@@ -1576,6 +1585,10 @@ internal static class Programme
         public TaskCompletionSource? Retenue { get; set; }
         /// <summary>Le motif du prochain refus (422) ; null : les envois sont enregistres.</summary>
         public string? Refus { get; set; }
+        /// <summary>Vrai : le faux serveur a la route de production des documents (RoutesEditions.Produire, SED-002) ; faux : un serveur
+        /// d'avant ce lot, qui ne la connait pas (404). <see cref="Produites"/> : les editions qu'on lui a demande de produire.</summary>
+        public bool Production { get; set; }
+        public List<int> Produites { get; } = [];
 
         public const string MotifNonRattachee = "Aucun dossier RCS de la base du greffe ne porte le numéro de gestion « 2026B09999 » avec le "
                                                 + "SIREN « 111111111 » : l'affaire n'est rattachée à aucune demande d'édition.";
@@ -1660,6 +1673,12 @@ internal static class Programme
             var chemin = requete.RequestUri!.AbsolutePath;
             var question = Uri.UnescapeDataString(requete.RequestUri.Query);
             Requetes.Add($"{requete.Method} {chemin}{question}");
+            if (chemin == "/socle/greffes/3801/editions/produire" && Production && requete.Method == HttpMethod.Post)
+            {
+                var production = JsonSerializer.Deserialize<DemandeProduction>(await requete.Content!.ReadAsStringAsync(ct), Json)!;
+                Produites.AddRange(production.Ids);
+                return Reponse(new ResultatGeste(true, production.Ids.Length == 1 ? "1 document produit." : $"{production.Ids.Length} documents produits."));
+            }
             if (chemin != "/socle/greffes/3801/editions-attente") return new HttpResponseMessage(HttpStatusCode.NotFound);
             if (requete.Method == HttpMethod.Post)
             {

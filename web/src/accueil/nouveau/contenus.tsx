@@ -225,7 +225,8 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
   // Son contenu se saisit : Widgets.tsx (PenseBete) le dessine, il tient le texte en cours de frappe.
   note: { nom: 'Pense-bête', court: 'Pense-bête', icone: 'plume', Corps: () => null },
   performance: {
-    nom: 'Performance', court: 'Performance', icone: 'jauge', exemple: () => true,
+    // TRA-003 : les mesures sont celles de la base du greffe ; sans serveur, des exemples (Pont/ChiffresAccueil.cs).
+    nom: 'Performance', court: 'Performance', icone: 'jauge', exemple: (vue) => vue.mesuresExemple,
     Corps: ({ vue: { mesures }, large, haut }) => {
       const [premiere] = mesures, tenue = (m: { statut: string }) => m.statut === 'ok', part = (n: number) => `${Math.min(100, n)}%`
       if (large < ETROIT) return <Petit nombre={premiere ? insecable(premiere.valeur) : 0} texte="traités" noms={mesures.slice(1).map((m) => [`${m.valeur} ${m.libelle.toLowerCase()}`, tenue(m) ? 1 : 2])} haut={haut} />
