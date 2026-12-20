@@ -63,7 +63,12 @@ public sealed record RechercheArrivees(string? Numero, string? Nom, string? Refe
 /// <summary>Une arrivee lue (table ARRIVEE de RIG v2, et la demande qu'elle a creee).</summary>
 public sealed record ArriveeLue(string Numero, DateTime? Instant, string Mode, string ModeLibelle, string Nom, string References,
                                 string Case, bool PaiementJoint, string NumDemande, string TypeDemande, string Utilisateur,
-                                bool Numerise, bool Attestation);
+                                bool Numerise, bool Attestation)
+{
+    /// <summary>Le nom de la demande montrée (DMND_NOM) : la saisie d'un pli de RIG v2 n'écrit pas l'expéditeur (ARRV_NOM vide sur les
+    /// 37 096 plis PTT de RIG_DEV depuis 2025), le registre des arrivées imprime donc ce nom (TRA-005, lot 6 du plan-78e3a1ea).</summary>
+    public string NomDemande { get; init; } = "";
+}
 
 /// <summary>Un mode d'arrivee (table MODE_ARRIVEE de RIG v2).</summary>
 public sealed record ModeArriveeLu(string Code, string Libelle);
