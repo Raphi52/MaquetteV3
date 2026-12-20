@@ -2916,10 +2916,8 @@
 }
 .rig-infos__frise .rig-frise__pas--courant .rig-frise__libelle { color: var(--rig-accent); }
 .rig-infos__frise .rig-frise__pas--courant .rig-frise__compte { color: var(--rig-accent); }
-/* Colonne etroite : les etapes defilent SOUS les fleches, qui restent aux deux bords (« › » partait hors de vue avec
-   les dernieres). Elles y passent floues : un flou sans fond, qui ne se voit pas au repos (un fond, meme a la matiere
-   de la tete, y dessinait un carre plus clair en Verre). */
-.rig-infos__frise .rig-frise__fleche { position: sticky; left: 0; right: 0; z-index: 1; backdrop-filter: blur(12px); }
+/* Dans une colonne étroite, le fond opaque du titre masque les étapes qui défilent sous les deux flèches. */
+.rig-infos__frise .rig-frise__fleche { position: sticky; left: 0; right: 0; z-index: 1; background: var(--rig-surface); }
 /* LES TROIS VUES DE REMPLISSAGE (renseignes / a saisir / tous), les pastilles du bandeau de Commandes web
    (.rig-tcw__tuile) : une pilule de verre, son libelle puis son nombre dans une bulle ; la vue montree cerclee
    d'accent, sa bulle pleine d'accent (le texte dans la surface : 4,5:1, Etapes.test.tsx). */

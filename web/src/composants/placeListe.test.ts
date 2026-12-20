@@ -4,7 +4,7 @@
 // page : la boite simulee ici suit ses positions dans un repere pose en (300, 200), haut de 700 px, comme sous un panneau.
 
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { repereFixe, usePlaceListe } from './placeListe'
 
 afterEach(cleanup)
@@ -43,10 +43,38 @@ describe('placeListe : la liste se place dans le repere reel de sa boite fixe', 
     cadre.getBoundingClientRect = () => rect(350, 230, 200, 30)
     const { result } = renderHook(() => usePlaceListe({ ouverte: true, voulue: 100, cadre: () => cadre, liste }))
     // La case : bas a 260 px de la fenetre ; la liste 4 px dessous, soit 64 px sous le haut du panneau, et 50 px de son bord gauche.
-    expect(result.current.place).toMatchObject({ left: 50, top: 64 })
+    expect(result.current.place).toMatchObject({ left: 50, top: 64, minWidth: 200 })
     // Sans repere propre (la fenetre), les coordonnees de la case telles quelles : le comportement d'avant.
     const fenetre = { current: document.createElement('div') }
     const { result: avant } = renderHook(() => usePlaceListe({ ouverte: true, voulue: 100, cadre: () => cadre, liste: fenetre }))
     expect(avant.current.place).toMatchObject({ left: 350, top: 264 })
+  })
+
+  it('garde les suggestions ouvertes sous le champ quand le réglage Panneaux retire puis remet le flou', async () => {
+    const racine = document.documentElement
+    const avant = racine.dataset.rigPanneaux
+    const boite = sousUnPanneau()
+    const cadre = document.createElement('input')
+    cadre.getBoundingClientRect = () => rect(350, 230, 200, 30)
+    const liste = { current: boite }
+    try {
+      racine.dataset.rigPanneaux = 'verre'
+      const { result } = renderHook(() => usePlaceListe({ ouverte: true, voulue: 100, cadre: () => cadre, liste }))
+      expect(result.current.place).toMatchObject({ left: 50, top: 64, minWidth: 200 })
+      const sousVerre = boite.getBoundingClientRect
+      boite.getBoundingClientRect = () => rect(0, 0)
+      await act(async () => { racine.dataset.rigPanneaux = 'clair' })
+      expect(result.current.place).toMatchObject({ left: 350, top: 264 })
+      // Au retour du flou, les coordonnées de la fenêtre dépassent le dialogue et font apparaître
+      // ses barres de défilement. Le champ reprend sa largeur dès que la liste rentre dans le panneau.
+      Object.assign(boite.style, { left: '350px', top: '264px' })
+      cadre.getBoundingClientRect = () => parseFloat(boite.style.left) > 300 ? rect(346, 226, 196, 30) : rect(350, 230, 200, 30)
+      boite.getBoundingClientRect = sousVerre
+      await act(async () => { racine.dataset.rigPanneaux = 'verre' })
+      expect(result.current.place).toMatchObject({ left: 50, top: 64, minWidth: 200 })
+    } finally {
+      if (avant === undefined) delete racine.dataset.rigPanneaux
+      else racine.dataset.rigPanneaux = avant
+    }
   })
 })

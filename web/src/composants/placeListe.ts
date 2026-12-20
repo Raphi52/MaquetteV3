@@ -34,6 +34,29 @@ export function repereFixe(boite: HTMLElement): { x: number, y: number, bas: num
   return repere
 }
 
+/** Passer de Verre à Clair ou Sombre change le repère des listes fixes sans défilement ni redimensionnement. */
+export function suivreRepereFixe(liste: RefObject<HTMLElement | null>, caler: () => void) {
+  caler()
+  const aspect = new MutationObserver(() => {
+    const s = liste.current?.style
+    if (!s) return
+    // Dans le nouveau repère, l’ancienne position peut créer des barres de défilement
+    // dans le dialogue et rétrécir le champ pendant sa mesure.
+    const { left, top, bottom } = s
+    Object.assign(s, { left: '0px', top: '0px', bottom: 'auto' })
+    try { caler() } finally { Object.assign(s, { left, top, bottom }) }
+  })
+  aspect.observe(document.documentElement, { attributeFilter: ['data-rig-theme', 'data-rig-panneaux'] })
+  const surDefile = (e: Event) => { if (!liste.current?.contains(e.target as Node)) caler() }
+  window.addEventListener('scroll', surDefile, true)
+  window.addEventListener('resize', caler)
+  return () => {
+    aspect.disconnect()
+    window.removeEventListener('scroll', surDefile, true)
+    window.removeEventListener('resize', caler)
+  }
+}
+
 export function usePlaceListe({ ouverte, voulue, cadre, liste, max = HAUTEUR_MAX, largeurMin = 0 }: {
   ouverte: boolean
   /** La hauteur qu'elle prendrait sans limite. */
@@ -69,11 +92,7 @@ export function usePlaceListe({ ouverte, voulue, cadre, liste, max = HAUTEUR_MAX
                   : { bottom: o.bas - r.top + 4, maxHeight: Math.min(max, sur) }),
       })
     }
-    caler()
-    const surDefile = (e: Event) => { if (!liste.current?.contains(e.target as Node)) caler() }
-    window.addEventListener('scroll', surDefile, true)
-    window.addEventListener('resize', caler)
-    return () => { window.removeEventListener('scroll', surDefile, true); window.removeEventListener('resize', caler) }
+    return suivreRepereFixe(liste, caler)
   }, [ouverte, voulue, liste, max, largeurMin])
 
   return { place, dessous }

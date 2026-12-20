@@ -466,6 +466,14 @@ describe('FicheInformationsDossier : l\'habit des references, dans les jetons du
     expect(declarations).toMatch(/position: sticky; top: 0/)
     expect(declarations).toContain('background: var(--rig-surface)')
     expect(declarations).not.toContain('backdrop-filter')
+    // Les étapes défilent sous les deux flèches. Elles les cachent avec le fond du titre, sans flou supplémentaire.
+    const fleches = tete.querySelectorAll('.rig-frise__fleche')
+    expect(fleches).toHaveLength(2)
+    for (const fleche of fleches) {
+      const style = auRepos(fleche, regles).map((r) => r.declarations).join(';')
+      expect(style).not.toContain('backdrop-filter')
+      expect(style).toContain('background: var(--rig-surface)')
+    }
     // Plus de bandes collees a part, chacune a sa hauteur supposee (« top: 46px ») : rien d'autre n'y est colle.
     for (const e of tete.querySelectorAll('.rig-infos__frise, .rig-infos__vue'))
       expect(auRepos(e, regles).filter((r) => /position: sticky/.test(r.declarations)).map((r) => r.selecteur), e.className).toEqual([])

@@ -14,7 +14,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, FocusEvent, KeyboardEvent, RefObject } from 'react'
-import { repereFixe } from './placeListe'
+import { repereFixe, suivreRepereFixe } from './placeListe'
 
 /** Le texte compare sans casse ni accents : « tresor » trouve « Trésor ». */
 export const plat = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('fr')
@@ -135,11 +135,7 @@ export function MenuRecherche<T extends EntreeMenu>({ ancre, dessous, largeur = 
                   : { bottom: o.bas - r.top + 4, maxHeight: Math.min(HAUTEUR_MENU, enDessus) }),
       })
     }
-    caler()
-    const surDefile = (e: Event) => { if (!racine.current?.contains(e.target as Node)) caler() }
-    window.addEventListener('scroll', surDefile, true)
-    window.addEventListener('resize', caler)
-    return () => { window.removeEventListener('scroll', surDefile, true); window.removeEventListener('resize', caler) }
+    return suivreRepereFixe(racine, caler)
   }, [ancre, dessous, largeur, racine])
 
   // Ouvert, il prend le focus dans sa recherche.
