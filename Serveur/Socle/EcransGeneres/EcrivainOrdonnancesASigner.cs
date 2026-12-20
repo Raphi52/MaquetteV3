@@ -147,6 +147,33 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// </summary>
     internal const string Reediter = "Rééditer la sélection";
 
+    internal static async Task<int> DeposerEditionAsync(GesteEnCours geste, int idDemande, string? numeroDemande,
+        string numeros, EditionsEvenementV2.Edition e, CancellationToken ct)
+    {
+        // EvenementProcedure.cs:3459 et DemandeEdition.cs:1235. Le réglage du greffe
+        // prime sur le réglage commun. L'imprimé et les copies ne sont jamais des envois.
+        var p = e.Parametres;
+        if (p.GetValueOrDefault("CODE_MAQUETTE") == Editions.CourrierLrar.Maquette
+            && p.GetValueOrDefault("CODE_PROCESSUS") == "EDIT_EPI" && e.Lot == "AMIJUD" && p.GetValueOrDefault("MODE_ENVOI") == "LRAR")
+        {
+            // RIG_DEV, 15 rééditions liées de cette maquette : aucune n'a
+            // de lot ni de numéro postal. Une copie dans AMIJUD empêcherait
+            // la plieuse de trouver toutes les pièces prêtes de l'original.
+            var reedition = geste.Demande.Nom == Reediter || e.Colonnes.GetValueOrDefault("DMNED_ID_DMNED_REEDITEE") is not null;
+            if (reedition) e.Lot = null;
+            await using var reglage = await geste.LireAsync("""
+                SELECT TOP (1) PARAM_VALEUR_BOOL FROM commun.RIG_PARAMETRE
+                WHERE PARAM_NOM='MODE_ENVOI_LRAR_ACTIF'
+                  AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE=(SELECT TOP (1) CODE_GREFFE FROM v2.INFO_GREFFE))
+                ORDER BY PARAM_CODE_GREFFE DESC, PARAM_ID DESC
+                """, ct);
+            if (await reglage.ReadAsync(ct) && reglage[0] is true)
+                e.Colonnes["DMNED_MODE_ENVOI"] = !reedition && geste.Demande.Nom == Signer && e.Impression
+                    && e.Cible is { EstDocumentInterne: false } ? 64 : 0;
+        }
+        return await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, numeros, e, ct);
+    }
+
     /// <summary>La saisie de l'action (ModifierEnvois.cs) : la colonne LRAR de RIG v2.</summary>
     internal const string Lrar = "LRAR";
 
@@ -415,7 +442,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             {
                 // La piece numerisee (GedRig.CreateGedRigFromVidiged, GedRig.cs:231-242) ou la copie executoire (GedRig.CreateGedRig) en GED.
                 if (intercalage is not null && intercalage.Ged.TryGetValue(e, out var ranger)) e.Colonnes["DMNED_NUM_DOCUMENT_EDITION"] = await ranger();
-                await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, c.LesNumeros, e, ct);
+                await DeposerEditionAsync(geste, idDemande, numeroDemande, c.LesNumeros, e, ct);
             }
             editions += aDeposer.Count;
 

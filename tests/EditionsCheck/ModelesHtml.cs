@@ -332,12 +332,9 @@ internal static partial class Programme
             if (_word is null)
             {
                 var type = Type.GetTypeFromProgID("Word.Application") ?? throw new IOException("Word n'est pas installé sur ce poste");
-                _word = Activator.CreateInstance(type)!;
-                _word.Visible = false;
-                _word.DisplayAlerts = 0;
-                _word.AutomationSecurity = 3;
+                _word = RigV3Desktop.Pont.WordProtege.Creer(type);
             }
-            dynamic d = _word.Documents.Open(fichier, false, true, false);
+            dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)_word, fichier);
             Images = 0;
             try
             {

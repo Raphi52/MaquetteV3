@@ -44,10 +44,10 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
             throw new InvalidOperationException("La simulation LRAR exige la base jetable LrarPlieuse sur le poste.");
         await using var cn = new SqlConnection(b.ConnectionString);
         await cn.OpenAsync(ct);
+        var attente = await Socle.Editions.CourrierLrar.PreparerAsync(cn, actif, maintenant, ct);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var centre = new Plieuse(cn, tx, actif);
         await centre.Verrouiller(ct);
-        var attente = new List<string>();
         int recus = 0;
         foreach (var file in await centre.Files(ct))
         {

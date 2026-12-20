@@ -1,0 +1,318 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Base;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.Editions;
+using RigV3Desktop.Pont;
+using UglyToad.PdfPig;
+
+internal static partial class Programme
+{
+    private const int LettrePremium = 4427122, Imprime = 4435276;
+    private const string Notification = "LOT2_JC_NOTIFGAL_LSE", Formulaire = "3801_JLRAR";
+
+    private static bool ExtracteursLrar()
+    {
+        Exiger(FluxModelesHtml.SaitExtraire("EDIT_LRAR", Formulaire), "LRAR 4435276 : extraction du formulaire");
+        Exiger(FluxModelesHtml.SaitExtraire("EDIT_EPI", Notification), "LRAR 4427122 : extraction de la notification");
+        Exiger(!FluxModelesHtml.SaitExtraire("EDIT_EPI", Formulaire) && !FluxModelesHtml.SaitExtraire("EDIT_LRAR", Notification),
+            "LRAR : imprimé et notification ne sont pas interchangeables");
+        // Numero.cls:949,975,1000-1008 : début B, octet 203, clé (104+98) % 103, fin.
+        Exiger(FluxLrar.CodeBarre("\u00cb") == "\u00d1\u00cb\u00cc\u00d3", "LRAR : Code 128, octet 203 et clé V2");
+        var refuse = false;
+        try { FluxLrar.CodeBarre("\u00cc"); }
+        catch (InvalidDataException) { refuse = true; }
+        Exiger(refuse, "LRAR : Code 128, octet 204 hors alphabet V2");
+        return Echecs.Count == 0;
+    }
+
+    private static async Task CourrierLrarAsync(SqlConnection v3, SqlConnection v2)
+    {
+        // Lire le mode effectif, pas seulement la présence d'un numéro : les copies
+        // non imprimées peuvent porter le même numéro que l'envoi dans RIG_DEV.
+        await using var preuves = new SqlCommand("""
+            SELECT COUNT(*) FROM dbo.DEMANDE_EDITION e JOIN dbo.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
+            JOIN dbo.LRAR_INFOS l ON l.LRARI_NUM_LRAR=e.DMNED_NUM_LRAR
+            WHERE e.DMNED_PHASE_TRAITEMENT='E' AND e.DMNED_IMPRESSION=1 AND (
+                (e.DMNED_ID_DMNED=@lettre AND d.DMND_CODE_PROSS='ORDOSIGN' AND e.DMNED_LOT='AMIJUD'
+                 AND e.DMNED_MODE_ENVOI=64 AND l.LRARI_TYPE='CIPREMIUM_LRAR' AND l.LRARI_ID_ENVELOPPE IS NOT NULL)
+                OR (e.DMNED_ID_DMNED=@imprime AND d.DMND_CODE_PROSS='MPC' AND e.DMNED_MODE_ENVOI=8 AND l.LRARI_TYPE='LRAR'))
+            """, v2);
+        preuves.Parameters.AddWithValue("@lettre", LettrePremium);
+        preuves.Parameters.AddWithValue("@imprime", Imprime);
+        Exiger((int)(await preuves.ExecuteScalarAsync())! == 2, "LRAR : RIG_DEV, notification Premium émise et imprimé postal distinct");
+        foreach (var id in new[] { Imprime, LettrePremium })
+        {
+            var e = await MoteurModelesHtml.EditionAsync(v3, id, default)
+                ?? throw new InvalidDataException($"LRAR {id} : demande locale absente.");
+            var modele = id == Imprime ? Formulaire : Notification;
+            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, default)
+                ?? throw new InvalidDataException($"LRAR {id} : maquette absente.");
+            var reference = await FluxV2Async(v2, id) ?? throw new InvalidDataException($"LRAR {id} : témoin XML absent.");
+            async Task ComparerChamps(SqlConnection cn, MoteurModelesHtml.Edition demande)
+            {
+                var flux = await FluxModelesHtml.FluxAsync(cn, demande, default, e.Creation)
+                    ?? throw new InvalidDataException($"LRAR {id} : extraction impossible.");
+                var attendus = Champs(m, reference);
+                var obtenus = Champs(m, flux);
+                var ecarts = attendus.Except(obtenus).Concat(obtenus.Except(attendus)).Select(x => x.Champ).Distinct();
+                Exiger(attendus.Count > 0 && attendus.SequenceEqual(obtenus),
+                    $"LRAR {id} : {attendus.Count} champs du modèle, chaque occurrence, écarts [{string.Join(", ", ecarts)}]");
+            }
+
+            var e2 = await MoteurModelesHtml.EditionAsync(v2, id, default, "dbo");
+            if (e2?.NumeroDocument is not { } num || await DocumentV2Async(v2, num) is not { } doc)
+                throw new InvalidDataException($"LRAR {id} : archive V2 absente.");
+            Exiger(e.Maquette == modele && e.Processus == e2.Processus && e.Designation == e2.Designation
+                && e.BlocAdresse == e2.BlocAdresse && e.IdSource == e2.IdSource, $"LRAR {id} : processus, source et adresse");
+            if (id == Imprime)
+            {
+                var pdfV2 = await WordProtege.ConvertirAsync(doc, ".doc");
+                await ComparerChamps(v3, e);
+                var document = (await MoteurModelesHtml.DocumentAsync(v3, e, e.Creation, default))?.Contenu
+                    ?? throw new InvalidDataException("Imprimé non produit.");
+                ComparerDocLrar(id, doc, document);
+                ComparerPdfLrar(id, pdfV2, await WordProtege.ConvertirAsync(document, ".doc"));
+            }
+            // fix-ok: 4435276 perdait 111 caractères sur 701 avec le HTML direct.
+            // 4427122 gardait son texte mais Word décalait 58 positions. Comparer les
+            // DOC rouverts avec le moteur de chaque usage, sans tolérance géométrique.
+            // Le service V2 rouvre le DOC pour SavePDF (FileTraitementThread.cs:150-155).
+            // Le témoin reste hors de la base et de la file d'envoi simulées.
+            else await PlierAsync(v3, e, doc, ComparerChamps);
+        }
+    }
+
+    private static void ComparerDocLrar(int id, byte[] temoin, byte[] produit)
+    {
+        using var word = new LecteurWord();
+        var original = word.Lire(temoin, ".doc");
+        var archive = word.Lire(produit, ".doc");
+        Exiger(original is { Length: > 0 } && archive != null && original.SequenceEqual(archive),
+            $"LRAR {id} : DOC rouvert, {original?.Length}/{archive?.Length} paragraphes dans le même ordre");
+    }
+
+    // Les horodatages et identifiants internes des PDF varient. Comparer les glyphes dans
+    // l'ordre, leur police et leur emplacement sur chaque page, y compris les codes-barres.
+    private static void ComparerPdfLrar(int id, byte[] temoin, byte[] produit)
+    {
+        using var a = PdfDocument.Open(temoin);
+        using var b = PdfDocument.Open(produit);
+        Exiger(a.NumberOfPages > 0 && a.NumberOfPages == b.NumberOfPages,
+            $"LRAR {id} : {a.NumberOfPages} pages V2, {b.NumberOfPages} V3");
+        for (int i = 1; i <= Math.Min(a.NumberOfPages, b.NumberOfPages); i++)
+        {
+            var x = a.GetPage(i);
+            var y = b.GetPage(i);
+            var texte = x.Letters.Count > 0 && x.Letters.Select(l => l.Value).SequenceEqual(y.Letters.Select(l => l.Value));
+            var positions = x.Letters.Zip(y.Letters).Count(p => p.First.Location.Equals(p.Second.Location)
+                && p.First.FontSize == p.Second.FontSize && p.First.FontName == p.Second.FontName);
+            var geometrie = x.Width == y.Width && x.Height == y.Height && x.Letters.Count == y.Letters.Count
+                && positions == x.Letters.Count;
+            Exiger(texte && geometrie, $"LRAR {id} : page {i}, {x.Letters.Count}/{y.Letters.Count} glyphes, texte={texte}, positions et polices={geometrie}");
+            var images = x.GetImages().ToArray();
+            var recues = y.GetImages().ToArray();
+            Exiger(images.Length == recues.Length && (id != LettrePremium || images.Length > 0)
+                && images.Zip(recues).All(p => p.First.BoundingBox.Equals(p.Second.BoundingBox)
+                    && p.First.RawBytes.SequenceEqual(p.Second.RawBytes)),
+                $"LRAR {id} : {images.Length}/{recues.Length} images, contenu et emplacement");
+            var horsPage = y.Letters.Where(l => l.Location.X < 0 || l.Location.X > y.Width
+                || l.Location.Y < 0 || l.Location.Y > y.Height).ToArray();
+            if (id == LettrePremium)
+                Exiger(horsPage.All(l => string.IsNullOrWhiteSpace(l.Value)), "LRAR : texte de la lettre dans la page");
+            else if (horsPage.Length != 0 || y.Letters.Any(l => l.FontName?.Contains("SymbolMT") == true))
+                Console.WriteLine($"LIMITE LRAR {id} : {horsPage.Length} caractères hors page, vérifier la police Code 128 amitel avant usage postal.");
+            if (!texte || !geometrie)
+            {
+                Console.WriteLine($"LRAR : {positions} positions et polices identiques sur {x.Letters.Count}.");
+                foreach (var page in new[] { x, y })
+                    Console.WriteLine("LRAR par police : " + string.Join(" / ", page.Letters.GroupBy(l => l.FontName).Select(g => $"{g.Key}×{g.Count()}")));
+            }
+        }
+    }
+
+    private static async Task PlierAsync(SqlConnection v3, MoteurModelesHtml.Edition e, byte[] docV2,
+        Func<SqlConnection, MoteurModelesHtml.Edition, Task> comparerChamps)
+    {
+        await using var simulation = await BaseJetable.CreerAsync("LrarPlieuse");
+        await using var cn = new SqlConnection(simulation.Connexion);
+        await cn.OpenAsync();
+        if (cn.DataSource != v3.DataSource || cn.Database == v3.Database)
+            throw new InvalidOperationException("La simulation exige une copie V3 distincte sur le même serveur local.");
+        var baseV3 = new SqlCommandBuilder().QuoteIdentifier(v3.Database);
+        async Task Sql(string sql, params SqlParameter[] p)
+        {
+            await using var cmd = new SqlCommand(sql, cn);
+            cmd.Parameters.AddRange(p);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        async Task<int> Nombre(string sql)
+        {
+            await using var cmd = new SqlCommand(sql, cn);
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        }
+
+        // La GED ne reçoit que les ressources de fusion de la V3, sans courrier ni XML.
+        // Rejouer le greffe 3801 du 20 mars dans la seule simulation. INFO_GREFFE de
+        // RIG_DEV est depuis passé à 9995, dont le type et l'adresse sont différents.
+        await Sql("CREATE SCHEMA v2");
+        await Sql("CREATE SCHEMA soc");
+        await Sql("CREATE SCHEMA rec");
+        await Sql("CREATE SCHEMA commun");
+        await Sql($"""
+            SELECT TOP (0) * INTO v2.DEMANDE_EDITION FROM {baseV3}.v2.DEMANDE_EDITION;
+            SELECT * INTO v2.INFO_GREFFE FROM {baseV3}.v2.INFO_GREFFE;
+            UPDATE v2.INFO_GREFFE SET CODE_GREFFE=@greffe;
+            SELECT * INTO v2.GED_RIG FROM {baseV3}.v2.GED_RIG
+            WHERE GDRG_NUM_DOCUMENT IN (
+                SELECT MQTT_NUM_DOCUMENT FROM {baseV3}.v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE=@modele
+                UNION SELECT ELMFS_NUM_DOCUMENT FROM {baseV3}.v2.ELEMENT_FUSION);
+            SELECT TOP (0) * INTO v2.GROUPE_IMPRESSION FROM {baseV3}.v2.GROUPE_IMPRESSION;
+            SELECT TOP (0) * INTO v2.LRAR_INFOS FROM {baseV3}.v2.LRAR_INFOS;
+            SELECT TOP (0) * INTO commun.RIG_PARAMETRE FROM {baseV3}.commun.RIG_PARAMETRE;
+            DECLARE @sql nvarchar(max)='';
+            SELECT @sql += 'CREATE SYNONYM '+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+' FOR '+QUOTENAME(@db)+'.'+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+';'
+            FROM {baseV3}.sys.tables t JOIN {baseV3}.sys.schemas s ON s.schema_id=t.schema_id
+            WHERE (s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS','INFO_GREFFE'))
+               OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
+               OR (s.name='rec' AND t.name IN ('Adresse','Client','DossierRcs','Entreprise'));
+            -- L'extraction résout aussi les références par nom de table. Une seule
+            -- validation pour toutes ces relations, sans recopier les documents.
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+            EXEC sp_executesql @sql;
+            COMMIT;
+            """, new SqlParameter("@db", v3.Database), new SqlParameter("@modele", Notification), new SqlParameter("@greffe", "3801"));
+        var ressources = await Nombre("SELECT COUNT(*) FROM v2.GED_RIG");
+        await Sql(SchemaPlieuse.Tables);
+        await Sql("INSERT commun.RIG_PARAMETRE(PARAM_NOM,PARAM_CODE_GREFFE,PARAM_VALEUR_BOOL) VALUES ('MODE_ENVOI_LRAR_ACTIF',NULL,1),('MODE_ENVOI_LRAR_ACTIF','3801',0)");
+        await using var original = new SqlCommand("""
+            SELECT e.DMNED_CODE_ENTITE_DESTINATAIRE,e.DMNED_VALEUR_ID_DESTINATAIRE,e.DMNED_LES_NUMEROS,d.DMND_NUM_DEMANDE,
+                   e.DMNED_TYPE_PAPIER,e.DMNED_RECTO_VERSO,e.DMNED_TYPE_DOCUMENT
+            FROM v2.DEMANDE_EDITION e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
+            WHERE e.DMNED_ID_DMNED=@id AND d.DMND_CODE_PROSS='ORDOSIGN' AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_LOT='AMIJUD'
+            """, v3);
+        original.Parameters.AddWithValue("@id", e.Id);
+        await using var r = await original.ExecuteReaderAsync();
+        if (!await r.ReadAsync()) throw new InvalidDataException("Notification ORDOSIGN Premium absente.");
+        var edition = new EditionsEvenementV2.Edition
+        {
+            Lot = "AMIJUD", Impression = true, TypeGeneration = MoteurModelesHtml.TypeGeneration,
+            Cible = new() { Code = r[0].ToString()!, Valeur = r[1].ToString()!, Libelle = e.Designation, Adresse = e.BlocAdresse },
+            Parametres = new()
+            {
+                ["CODE_MAQUETTE"] = e.Maquette, ["CODE_PROCESSUS"] = e.Processus, ["CODE_ENTITE_SOURCE"] = e.EntiteSource,
+                ["VALEUR_ENTITE_SOURCE"] = e.IdSource, ["MODE_ENVOI"] = e.Parametres["MODE_ENVOI"], ["LIBELLE_DOCUMENT"] = e.Libelle,
+                ["TYPE_PAPIER"] = r[4].ToString()!, ["RECTO_VERSO"] = r[5] is true ? "1" : "0", ["TYPE_DOCUMENT"] = r[6].ToString()!
+            }
+        };
+        var numeros = r[2].ToString()!;
+        var demande = r[3].ToString()!;
+        await r.CloseAsync();
+        async Task<int> Deposer(bool reedition, bool essai = false)
+        {
+            await using var tx = (SqlTransaction)await cn.BeginTransactionAsync();
+            var geste = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>())
+                { Nom = reedition ? EcrivainOrdonnancesASigner.Reediter : EcrivainOrdonnancesASigner.Signer },
+                new(1, "test", "test", false, false, false), e.Creation, new());
+            var id = await EcrivainOrdonnancesASigner.DeposerEditionAsync(geste, e.IdDemande!.Value, demande, numeros, edition.Copie(), default);
+            if (essai)
+            {
+                await using var mode = new SqlCommand("SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=@id", cn, tx);
+                mode.Parameters.AddWithValue("@id", id);
+                Exiger(await mode.ExecuteScalarAsync() is DBNull, "LRAR : désactivation du greffe prioritaire sur le réglage commun");
+                await tx.RollbackAsync();
+            }
+            else await tx.CommitAsync();
+            return id;
+        }
+        await Deposer(false, essai: true);
+        await Sql("UPDATE commun.RIG_PARAMETRE SET PARAM_VALEUR_BOOL=1 WHERE PARAM_CODE_GREFFE='3801'");
+        var id = await Deposer(false);
+        await comparerChamps(cn, await MoteurModelesHtml.EditionAsync(cn, id, default)
+            ?? throw new InvalidDataException("Notification déposée illisible."));
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [EnvoiLrar.CleBase] = simulation.Connexion, [EnvoiLrar.CleGreffe] = "3801"
+        }).Build();
+        var envoi = new EnvoiLrar(config, NullLogger<EnvoiLrar>.Instance);
+        var passage = e.Creation.AddMonths(1);
+        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE=NULL");
+        var ko = await envoi.PasserAsync(passage, default);
+        Exiger(ko is { Recus: 0, Attente.Count: 1 } && await Nombre("""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+              AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
+            """) == 1 && await Nombre("SELECT COUNT(*) FROM v2.GED_RIG") == ressources,
+            "LRAR : demande enregistrée, adresse absente signalée, aucune archive ni remise");
+        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE=@a", new SqlParameter("@a", e.BlocAdresse));
+        // Provoquer la panne après les deux écritures en GED, au dernier changement
+        // d'état. Ni un succès apparent ni une archive orpheline ne doivent survivre.
+        await Sql("""
+            CREATE TRIGGER v2.RefusPassageP ON v2.DEMANDE_EDITION AFTER UPDATE AS
+            IF EXISTS (SELECT 1 FROM inserted WHERE DMNED_PHASE_TRAITEMENT='P')
+                THROW 51004,'Passage en P interrompu par le test',1;
+            """);
+        var refus = false;
+        try { await envoi.PasserAsync(e.Creation, default); }
+        catch (SqlException ex) when (ex.Number == 51004) { refus = true; }
+        Exiger(refus && await Nombre("""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+              AND NOT EXISTS (SELECT 1 FROM v2.GROUPE_IMPRESSION) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
+            """) == 1 && await Nombre("SELECT COUNT(*) FROM v2.GED_RIG") == ressources,
+            "LRAR : échec après archivage remonté, demande en C, aucune archive ni groupe orphelin");
+        await Sql("DROP TRIGGER v2.RefusPassageP");
+        // La validation du témoin suit la création de 1 013 secondes. Au premier
+        // passage le DOC et son PDF sont durables, le délai de remise court encore.
+        var reprise = await envoi.PasserAsync(e.Creation, default);
+        Exiger(reprise is { Recus: 0, Attente.Count: 0 }, "LRAR : reprise automatique avant l'heure de remise");
+        await using var lecture = new SqlConnection(simulation.Connexion);
+        await lecture.OpenAsync();
+        await using var archive = new SqlCommand("""
+            SELECT g.GDRG_FICHIER,g.GDRG_NOM_FICHIER,g.GDRG_FICHIER_PDF,e.DMNED_BLOC_ADRESSE_DESTINATAIRE
+            FROM v2.DEMANDE_EDITION e JOIN v2.GED_RIG g ON e.DMNED_NUM_DOCUMENT_EDITION=g.GDRG_NUM_DOCUMENT
+            JOIN v2.GROUPE_IMPRESSION p ON p.GPIMP_NUM_GROUPE=e.DMNED_NUM_GROUPE
+            WHERE e.DMNED_ID_DMNED=@id AND e.DMNED_PHASE_TRAITEMENT='P' AND p.GPIMP_NOM_LOT='AMIJUD'
+              AND g.GDRG_DATE_FICHIER_PDF>g.GDRG_DATE_ARCHIVAGE AND g.GDRG_EXTENSION='doc'
+            """, lecture);
+        archive.Parameters.AddWithValue("@id", id);
+        await using var a = await archive.ExecuteReaderAsync();
+        if (!await a.ReadAsync()) throw new InvalidDataException("LRAR : aucune archive en phase P.");
+        var rouvert = FichierGed.Extraire((byte[])a[0], a.GetString(1), out var motif) ?? throw new InvalidDataException(motif);
+        var pdf = (byte[])a[2];
+        Exiger(a.GetString(3) == e.BlocAdresse && !await a.ReadAsync(), "LRAR : une archive rouverte sur une autre connexion, adresse exacte");
+        await a.CloseAsync();
+        ComparerDocLrar(e.Id, docV2, rouvert);
+        ComparerPdfLrar(e.Id, await CourrierLrar.PdfAsync(docV2, default), pdf);
+        ComparerPdfLrar(e.Id, pdf, await CourrierLrar.PdfAsync(rouvert, default));
+        // fix-ok: en conservant AMIJUD, la réédition en C compte parmi les
+        // pièces attendues et empêche le départ de l'original déjà prêt.
+        var avant = await Deposer(true);
+        var resultats = await Task.WhenAll(envoi.PasserAsync(passage, default), envoi.PasserAsync(passage, default));
+        var copie = await Deposer(true);
+        var relance = await envoi.PasserAsync(passage, default);
+        Exiger(await Nombre($"""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION
+            WHERE DMNED_ID_DMNED IN ({avant},{copie}) AND DMNED_LOT IS NULL AND DMNED_NUM_LRAR IS NULL
+            """) == 2, "LRAR : rééditions avant et après remise sans lot ni numéro");
+        Exiger(resultats.Sum(x => x.Recus) == 1 && resultats.All(x => x.Attente.Count == 0)
+            && relance is { Recus: 0, Attente.Count: 0 } && await Nombre($"SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED={copie} AND DMNED_MODE_ENVOI & 64=0") == 1,
+            "LRAR : deux passages concurrents, réédition et relance, une seule remise");
+        await using var remise = new SqlCommand("""
+            SELECT COUNT(*) FROM dbo.IMP_FICHIER f JOIN dbo.IMP_ENVELOPPE p ON p.IENV_ID_IMP_ENVELOPPE=f.IFIC_ID_IMP_ENVELOPPE
+            JOIN v2.LRAR_INFOS l ON l.LRARI_ID_ENVELOPPE=p.IENV_ID_IMP_ENVELOPPE
+            JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_LRAR=l.LRARI_NUM_LRAR AND e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID
+            WHERE e.DMNED_ID_DMNED=@id AND e.DMNED_PHASE_TRAITEMENT='E' AND l.LRARI_TYPE='CIPREMIUM_LRAR'
+              AND l.LRARI_NUM_LRAR=@numero AND f.IFIC_FICHIER_PDF=@pdf AND p.IENV_BLOC_ADRESSE=@adresse
+              AND (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)=1 AND (SELECT COUNT(*) FROM dbo.IMP_FICHIER)=1 AND (SELECT COUNT(*) FROM v2.GED_RIG)=@total
+            """, cn);
+        remise.Parameters.AddWithValue("@id", id);
+        remise.Parameters.AddWithValue("@total", ressources + 1);
+        remise.Parameters.AddWithValue("@numero", $"EDT{id:D10}");
+        remise.Parameters.AddWithValue("@pdf", pdf);
+        remise.Parameters.AddWithValue("@adresse", $"{id}#|3801#|{e.Designation.TrimEnd()}|{e.BlocAdresse.TrimEnd()}");
+        Exiger((int)(await remise.ExecuteScalarAsync())! == 1, "LRAR : lettre seule, phase E, un pli EDT, un PDF identique, adresse et référence liées");
+    }
+}

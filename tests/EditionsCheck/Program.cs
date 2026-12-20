@@ -36,6 +36,7 @@ internal static partial class Programme
     private static async Task<int> Main()
     {
         Console.OutputEncoding = Encoding.UTF8;
+        if (!ExtracteursLrar()) return 1;
         var dev = DonneesDev.Lire();
         if (dev is null)
         {
@@ -61,6 +62,8 @@ internal static partial class Programme
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
+        await CourrierLrarAsync(v3, v2);
+        if (Environment.GetCommandLineArgs().Contains("--lrar")) return Echecs.Count == 0 ? 0 : 1;
 
         await AvisAdmissionAsync(v3, v2, sortie);
         await BordereauLrarAsync(v3, v2, dev.Greffe, sortie);
@@ -510,11 +513,8 @@ internal static partial class Programme
             try
             {
                 if (Type.GetTypeFromProgID("Word.Application") is not { } type) return;
-                word = Activator.CreateInstance(type)!;
-                word.Visible = false;
-                word.DisplayAlerts = 0;
-                word.AutomationSecurity = 3;
-                dynamic d = word.Documents.Open(fichier, false, true, false);
+                word = RigV3Desktop.Pont.WordProtege.Creer(type);
+                dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)word, fichier);
                 var liste = new List<string>();
                 foreach (dynamic p in d.Paragraphs)
                 {

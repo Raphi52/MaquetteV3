@@ -126,7 +126,8 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
         var login = geste.Agent.CompteWindows;
         await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
         {
-            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier, ["GDRG_EXTENSION"] = "docx",
+            ["GDRG_NUM_DOCUMENT"] = numeroGed, ["GDRG_FICHIER"] = archive, ["GDRG_NOM_FICHIER"] = nomFichier,
+            ["GDRG_EXTENSION"] = Path.GetExtension(nomFichier).TrimStart('.'),
             ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login,
             ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);

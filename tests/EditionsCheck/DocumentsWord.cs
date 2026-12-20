@@ -278,12 +278,8 @@ internal static partial class Programme
             try
             {
                 if (Type.GetTypeFromProgID("Word.Application") is not { } type) return;
-                word = Activator.CreateInstance(type)!;
-                word.Visible = false;
-                word.DisplayAlerts = 0;
-                // Les minutes REDA portent le projet VBA de leur modele (envoi de courriel, connexion SQL) : aucune macro ne s'execute a la lecture.
-                word.AutomationSecurity = 3;                            // msoAutomationSecurityForceDisable
-                dynamic d = word.Documents.Open(fichier, false, true, false);
+                word = RigV3Desktop.Pont.WordProtege.Creer(type);
+                dynamic d = RigV3Desktop.Pont.WordProtege.Ouvrir((object)word, fichier);
                 var images = new List<ImageLue>();
                 string? copie = null;
                 if (avecImages)

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Le composant de conversion du poste fonctionne sous .NET Framework.
+       Les bibliothèques et leur licence restent sur le poste. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <Bibliotheques>C:\RIG\Bin Dot Net Gac</Bibliotheques>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AmiAspose" HintPath="$(Bibliotheques)\AmiAspose.dll" Private="false" />
+    <Reference Include="Aspose.Words" HintPath="$(Bibliotheques)\Aspose.Words.dll" Private="false" />
+  </ItemGroup>
+</Project>

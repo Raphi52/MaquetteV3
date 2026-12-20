@@ -24,6 +24,7 @@ public static class FluxModelesHtml
         ["EFORMA_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.LettreEnvoiAsync(cn, e, ct), ["LOT2_ENVOI_FORMA_RCS"]),
         ["CDAS_LOT2"] = ((cn, e, _, ct) => FluxEditionsRcs.CertificatDepotAsync(cn, e, ct), ["LOT2_CDCA_CERTIF_DEP"]),
         ["EDIT_DEPOT"] = ((cn, e, _, ct) => FluxDepotPc.FluxAsync(cn, e, ct), ["3801_DEPOT_PC"]),
+        ["EDIT_LRAR"] = (FluxLrar.FluxAsync, ["3801_JLRAR"]),
         // Lot 10 : les processus judiciaires (FluxEtapesJudiciaires.cs) ; un modele n'y entre que si le banc tests/EditionsCheck
         // (ModelesHtmlProcessus.cs) a trouve, sur sa demande d'edition de reference, le XML de la V3 egal a celui de RIG v2 et le document mot a mot.
         ["EDIT_EPI"] = (FluxEpi.FluxAsync,
@@ -35,7 +36,7 @@ public static class FluxModelesHtml
             "3801_OP_REMPLMAMMAR", "3801_PLACET_A3_IDCA", "3801_PROCUREUR", "3802_CERTIF_OPPO", "5601_JC_NOTIFCC_SSR", "G38DBEINJREQUETE",
             "G38DBELETASTRPREF", "G38DBESIGNIFASTREINT", "G38DCALETASTREINT", "G38DCALETASTREINTC", "G38DCALETASTRPREF", "G38DCALETTREHUISS",
             "G38DCAPVNONDEP", "G38DCARENVHUISNOTIF", "G38DCARENVOILR", "LOT2_IP_LTR_CADSSOPD", "LOT2_IP_LTR_CADSSOPF", "LOT2_JC_CONVCREA_CC",
-            "LOT2_JC_NOTIF_RAD", "LOT2_OP_SUIV_FORM", "XXXX_G38DCA",
+            "LOT2_JC_NOTIF_RAD", "LOT2_JC_NOTIFGAL_LSE", "LOT2_OP_SUIV_FORM", "XXXX_G38DCA",
         ]),
         ["EDIT_INS"] = (FluxIns.FluxAsync,
         [

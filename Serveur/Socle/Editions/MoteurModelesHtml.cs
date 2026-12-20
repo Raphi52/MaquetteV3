@@ -719,12 +719,22 @@ public static class MoteurModelesHtml
     /// </summary>
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, CancellationToken ct)
     {
-        if (await EditionAsync(cn, id, ct) is not { } e || !FluxModelesHtml.SaitExtraire(e.Processus, e.Maquette)) return null;
+        if (await EditionAsync(cn, id, ct) is not { } e) return null;
+        return await DocumentAsync(cn, e, DateTime.Now, ct);
+    }
+
+    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, Edition e, DateTime date, CancellationToken ct)
+    {
+        if (!FluxModelesHtml.SaitExtraire(e.Processus, e.Maquette)) return null;
         if (await ModeleAsync(cn, e.Maquette, ct) is not { } m || NonRepris(m) is not null) return null;
-        if (await FluxModelesHtml.FluxAsync(cn, e, ct) is not { } flux) return null;
-        var c = await ContexteAsync(cn, e, DateTime.Now, ct);
+        if (await FluxModelesHtml.FluxAsync(cn, e, ct, date) is not { } flux) return null;
+        var c = await ContexteAsync(cn, e, date, ct);
         var d = Fabriquer(m, flux, c);
-        return new DocumentEdition(NomFichier(e.Libelle.Length > 0 ? e.Libelle : e.Maquette), null, d.Octets);
+        // fix-ok: la fusion web ouverte directement par Word rendait 590 glyphes sur 701.
+        // PlugIn_G_FUSION_RIG.cs:110-135 passe par le convertisseur DOC du poste.
+        var contenu = e.Maquette is "3801_JLRAR" or CourrierLrar.Maquette
+            ? await CourrierLrar.ConvertirDocAsync(d.Octets, ct) : d.Octets;
+        return new DocumentEdition(NomFichier(e.Libelle.Length > 0 ? e.Libelle : e.Maquette), null, contenu);
     }
 
     /// <summary>Parmi <paramref name="ids"/>, les editions FUSION_RIG non produites dont la V3 extrait les donnees (<see cref="FluxModelesHtml.SaitExtraire"/>).</summary>
@@ -751,7 +761,11 @@ public static class MoteurModelesHtml
     {
         string? interrompu = null;
         var avecDemande = false;
-        if (e.IdDemande is { } dmnd)
+        // Ces deux modèles tirent leurs données des tables V3. Ne pas relire le
+        // XML d'une ancienne saisie, même si la demande migrée en contient un.
+        if (e.Maquette is "3801_JLRAR" or CourrierLrar.Maquette)
+            avecDemande = e.IdDemande.HasValue;
+        else if (e.IdDemande is { } dmnd)
         {
             await using var cmd = new SqlCommand("SELECT CONVERT(nvarchar(max), DMND_INTERROMPU) FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", cn);
             cmd.Parameters.AddWithValue("@d", dmnd);

@@ -24,6 +24,7 @@ internal static partial class BancLrar
             using System;
             using System.IO;
             using System.Linq;
+            using System.Collections.Generic;
             using RIG.METIER;
             using RIG.EDI;
             using RIG.SQL;
@@ -49,9 +50,10 @@ internal static partial class BancLrar
         await greffe.OpenAsync();
         var pdf = Pdf();
         var id = await AjouterAsync(commune, 1001, "PreuveDepot", pdf);
-        await RetoursLrar.PasserAsync(centre, commune, greffe, G1, DateTime.Today.AddDays(1), () => DateTime.Now, default);
-        exiger(await Scalaire(v3.Edi, "SELECT Etat FROM edi.FluxEntrant WHERE Id=@id", ("@id", id)) is 2,
-            "LRAR : la passe planifiée intègre POSTE_PREUVE_DEPOT du pli EDT0000001001");
+        var bilan = await RetoursLrar.PasserAsync(centre, commune, greffe, G1, DateTime.Today.AddDays(1), () => DateTime.Now, default);
+        exiger(await Scalaire(v3.Edi, "SELECT Etat FROM edi.FluxEntrant WHERE Id=@id", ("@id", id)) is 2
+            && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM edi.PieceLrar WHERE IdFlux=@id AND IdEnveloppe=1001 AND Contenu=@pdf", ("@id", id), ("@pdf", pdf)) is 1,
+            "LRAR : la passe planifiée intègre POSTE_PREUVE_DEPOT du pli EDT0000001001 et conserve le PDF " + string.Join(" / ", bilan.Erreurs));
     }
 
     private static byte[] Pdf()
