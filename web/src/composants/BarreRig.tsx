@@ -14,7 +14,7 @@
 // les onglets (SessionPlanTravail.Agir : activer, fermer, glisser, arracher).
 
 import { arreter, type GesteIle } from '../accueil/types'
-import { IconeDock } from '../accueil/nouveau/illustrationsDock'
+import { IconeHaut } from '../accueil/nouveau/illustrationsBarre'
 import { StyleDessinsBarre } from '../ecrans/commandesWeb/Illustrations'
 import { Onglets } from '../plan/Onglets'
 import type { GestePlan, OngletBarreVue } from '../plan/types'
@@ -43,8 +43,8 @@ export function BarreRig({ onglets, finsDeGlisse, accueil, geste, plan }: Propri
       <button className={'rig-vonglet rig-vonglet--maison' + (accueil ? ' rig-vonglet--actif' : '')}
               title="Accueil" aria-label="Accueil" aria-current={accueil ? 'page' : undefined}
               onClick={() => plan('accueil')} onMouseDown={arreter}>
-        {/* Dessinee comme la barre du bas de l'accueil (conv-3004). */}
-        <IconeDock cle="Accueil" classe="rig-dessin-barre" />
+        {/* Dessinee pour la barre du haut (illustrationsBarre.tsx, conv-3004). */}
+        <IconeHaut cle="Accueil" />
       </button>
       {onglets && <Onglets onglets={onglets} finsDeGlisse={finsDeGlisse} plan={plan} />}
       {/* LE « + » au bout des onglets, comme dans Brave (demande de conv-2007,

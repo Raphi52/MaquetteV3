@@ -3427,7 +3427,17 @@
 .rig-vonglet:hover .rig-vonglet__verbe,
 .rig-vonglet--actif .rig-vonglet__verbe { opacity: 1; }
 .rig-dessin-barre { display: block; overflow: visible; }
-.rig-vonglet__verbe .rig-dessin-barre { width: 21px; height: 20px; }
+/* Les icones de la barre du haut (illustrationsBarre.tsx) : la lueur doree des icones de
+   Commandes web, plus vive sur l'onglet ouvert ou survole. */
+.rig-dessin-haut {
+  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--na-metal-3) 55%, transparent));
+  transition: filter .15s ease;
+}
+.rig-vonglet:hover .rig-dessin-haut,
+.rig-vonglet--actif .rig-dessin-haut {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--na-metal-3) 80%, transparent));
+}
+.rig-vonglet__verbe .rig-dessin-barre { width: 20px; height: 20px; }
 /* La croix : toujours sur l'onglet actif, au survol sur les autres. Cachee,
    elle ne prend AUCUNE place (16/12/2026) : largeur nulle, et une marge qui
    annule l'ecart de 6 px de l'onglet. Elle gardait ses 26 px, et quatorze
@@ -3452,7 +3462,7 @@
   width: 38px; flex: none; align-self: center;
   padding: 0; justify-content: center; font: inherit;
 }
-.rig-vonglet--maison .rig-dessin-barre { width: 22px; height: 21px; }
+.rig-vonglet--maison .rig-dessin-barre { width: 21px; height: 21px; }
 /* LE « + », dernier galet : il ouvre l'accueil sans fermer les onglets. */
 .rig-vonglet--plus {
   width: 32px; flex: none; align-self: center;

@@ -34,10 +34,7 @@ export const StyleIllustrations = memo(function StyleIllustrations() {
 /** Les memes couleurs pour les dessins de la barre du haut (onglets, maison, Jarvitel : conv-3004), hors de l'accueil. */
 export const StyleDessinsBarre = memo(function StyleDessinsBarre() {
   const habit = useSyncExternalStore(suivreTheme, palette)
-  return <style>{tons('.rig-dessin-barre', habit) + '.rig-dessin-barre{'
-    + '--na-laque:color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));'
-    + '--na-reflet:color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));'
-    + '--na-tranche-papier:color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2))}'}</style>
+  return <style>{tons('.rig-dessin-barre', habit)}</style>
 })
 
 export const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'

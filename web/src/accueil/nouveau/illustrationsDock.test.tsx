@@ -7,8 +7,7 @@ import { join } from 'node:path'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OPERATIONS_AU_PLUS } from './operations'
-import { cleOnglet, DESSINS_DOCK, IconeDock } from './illustrationsDock'
-import { StyleDessinsBarre } from '../../ecrans/commandesWeb/Illustrations'
+import { DESSINS_DOCK, IconeDock } from './illustrationsDock'
 
 afterEach(cleanup)
 
@@ -51,21 +50,6 @@ describe('IconeDock : la barre du bas dessinee comme Commandes web', () => {
       expect([...container.querySelectorAll('[class^="tcw-"][transform]')].map((e) => e.getAttribute('class')), cle).toEqual([])
       cleanup()
     }
-  })
-
-  it('la barre du haut (conv-3004) : la maison et Jarvitel ont leur dessin, les couleurs du theme y sont posees', () => {
-    const traces = ['Accueil', 'Jarvitel', 'feuille'].map((cle) => render(<IconeDock cle={cle} />).container.innerHTML)
-    expect(new Set(traces).size).toBe(3)
-    const { container } = render(<StyleDessinsBarre />)
-    const css = container.querySelector('style')!.textContent!
-    for (const nom of ['--na-metal-3:', '--na-encre:', '--na-papier:', '--na-laque:']) expect(css, nom).toContain(nom)
-    expect(css.startsWith('.rig-dessin-barre{')).toBe(true)
-  })
-
-  it('un onglet prend le dessin du bouton qui range son operation, ou celui de son domaine regroupe', () => {
-    expect(cleOnglet({ titre: 'DCA', teinte: 'rcs' })).toBe('DCA')
-    expect(cleOnglet({ titre: 'Tarifs', teinte: 'compta' })).toBe('compta')
-    expect(cleOnglet({ titre: 'Inconnu', teinte: 'autre' })).toBe('feuille')
   })
 
   it('la classe du bouton s\'ajoute a celle du dessin ; un bouton inconnu prend la feuille', () => {

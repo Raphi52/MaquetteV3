@@ -9,7 +9,7 @@
 
 import { useEffect } from 'react'
 import { arreter } from '../accueil/types'
-import { cleOnglet, IconeDock } from '../accueil/nouveau/illustrationsDock'
+import { cleOnglet, IconeHaut } from '../accueil/nouveau/illustrationsBarre'
 import { ecouterGlisse, finirSuivi, mesurerOnglets } from './glisse'
 import type { GestePlan, OngletBarreVue } from './types'
 
@@ -41,11 +41,11 @@ export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
              // la fenetre qui partirait au lieu de l'onglet.
              onMouseDown={arreter}
              onClick={() => plan('ongletActiver', onglet.code)}>
-          {/* Le dessin de l'operation, le MEME que son bouton de la barre du bas, sans rond
+          {/* Le dessin de l'operation, le meme objet que son bouton de la barre du bas, redessine a 20 px sans rond
               (conv-3004 ; c'etait la lettre du verbe dans une pastille) : son survol nomme l'operation. */}
           {onglet.verbe && (
             <span className="rig-vonglet__verbe" title={onglet.verbe.titre}>
-              <IconeDock cle={cleOnglet(onglet.verbe)} classe="rig-dessin-barre" />
+              <IconeHaut cle={cleOnglet(onglet.verbe)} />
             </span>
           )}
           <span className="rig-vonglet__titre">{onglet.libelle}</span>

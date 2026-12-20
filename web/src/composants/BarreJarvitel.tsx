@@ -25,7 +25,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { IconeDock } from '../accueil/nouveau/illustrationsDock'
+import { IconeHaut } from '../accueil/nouveau/illustrationsBarre'
 import { arreter, type GesteIle } from '../accueil/types'
 import { appeler, ecouter } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
@@ -176,8 +176,8 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
     <div className="rig-jarvitel rig-panneau rig-panneau--groupe" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       <div className="rig-jarvitel__zone" onMouseDown={arreter}>
         <form className="rig-jarvitel__champ" onSubmit={envoyer}>
-          {/* La bulle et son etincelle, dessinees comme la barre du bas de l'accueil (conv-3004). */}
-          <IconeDock cle="Jarvitel" classe="rig-dessin-barre rig-jarvitel__etoile" />
+          {/* La bulle et son etincelle, dessinees pour la barre du haut (illustrationsBarre.tsx, conv-3004). */}
+          <IconeHaut cle="Jarvitel" classe="rig-jarvitel__etoile" />
           <input className="rig-jarvitel__saisie" type="text" value={saisie} maxLength={PHRASE_AU_PLUS}
                  aria-label="Écrire à Jarvitel" autoComplete="off" spellCheck disabled={ferme}
                  placeholder={ferme ? INDISPONIBLE : 'Une question, un problème ? Écrivez à Jarvitel…'}

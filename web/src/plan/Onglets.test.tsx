@@ -61,7 +61,7 @@ describe('Onglets : le dessin de l\'operation', () => {
     expect(pastille).toBe(arrivee.firstElementChild)
     expect(pastille.className).toBe('rig-vonglet__verbe')
     expect(pastille.textContent).toBe('')
-    expect(pastille.firstElementChild!.getAttribute('class')).toBe('na-dessin rig-dessin-barre')
+    expect(pastille.firstElementChild!.getAttribute('class')).toBe('rig-dessin-barre rig-dessin-haut')
     const dessin = (code: string) => container.querySelector<SVGElement>(`[data-rig-onglet="${code}"] .rig-vonglet__verbe svg`)!.dataset.dessin
     // Une operation a son bouton ; la comptabilite, regroupee en un bouton, prend celui du domaine.
     expect([dessin('PROC_DEMANDE'), dessin('PROC_AUDIENCE'), dessin('PROC_TARIF')]).toEqual(['Formalités', 'Audiences', 'compta'])
