@@ -306,6 +306,13 @@
 .na-touche--visee > span { font-weight: 680; color: var(--na-d); }
 .rig-na .na-touche--visee .na-touche__rond { color: var(--na-surface); background: linear-gradient(150deg, color-mix(in srgb, var(--na-d) 78%, #fff), var(--na-d) 62%); }
 
+/* Nature morte : les pastilles distinguent les métiers, les menus ouverts reprennent l’or de la recherche. */
+[data-rig-theme="bouquet"] .na-touche:not(.na-touche--visee) .na-touche__rond {
+  background: radial-gradient(circle at 34% 24%, color-mix(in srgb, var(--na-d) 36%, var(--na-surface)), color-mix(in srgb, var(--na-d) 10%, var(--na-surface)) 76%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--na-d) 48%, transparent);
+}
+[data-rig-theme="bouquet"] .na-volets { --na-d: var(--na-accent); }
+
 /* La page s'efface autour de la pastille, sans disparaitre. */
 .na-barre__voile { position: absolute; left: calc(var(--na-u) * -6); right: calc(var(--na-u) * -6); bottom: calc(var(--na-u) * 6.4); height: calc(var(--na-u) * 31); pointer-events: none; opacity: 0; transition: opacity .22s; background: rgb(var(--na-voile)); mask: radial-gradient(calc(var(--na-u) * 26) calc(var(--na-u) * 27) at calc(var(--na-visee, 50%) + calc(var(--na-u) * 6)) 100%, #000 45%, transparent); }
 .na-barre--ouverte .na-barre__voile { opacity: .35; }
@@ -337,6 +344,7 @@
 .na-ecrans { display: flex; flex-direction: column; justify-content: flex-end; min-width: calc(var(--na-u) * 14.5); }
 .na-page .na-ecrans__titre { display: flex; align-items: baseline; justify-content: space-between; gap: calc(var(--na-u) * 1.6); padding: calc(var(--na-u) * .3) calc(var(--na-u) * .6); border-radius: calc(var(--na-u) * .7); }
 .na-ecrans__titre strong { font-size: calc(var(--na-u) * 1.28); font-weight: 640; color: color-mix(in srgb, var(--na-d) 72%, var(--na-texte)); }
+[data-rig-theme="bouquet"] .na-ecrans__titre strong { color: var(--na-d); }
 .na-page .na-ecrans__titre span { flex: none; font-size: calc(var(--na-u) * 1.02); color: color-mix(in srgb, var(--na-second) 70%, var(--na-texte)); }
 .na-ecrans__liste { display: flex; flex-direction: column-reverse; }
 .na-ecrans__liste--double { display: grid; grid-template-columns: auto auto; column-gap: calc(var(--na-u) * .3); }
@@ -397,11 +405,26 @@
 }
 /* Nature morte : le verre laisse passer les fleurs. Seule la peinture sous le
    verre est assombrie, les textes et les couleurs d'alerte restent nets. */
-[data-rig-theme="bouquet"] .rig-na--tableau :is(.na-w, .na-vide, .na-tete .rig-recherche--fixe, .na-dock, .na-menu__liste) {
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-vide, .na-dock, .na-menu__liste),
+[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--na-metal-2) 9%, transparent), transparent 38%, transparent 76%, color-mix(in srgb, var(--na-texte) 4%, transparent)),
     color-mix(in srgb, var(--na-surface) 42%, transparent);
   backdrop-filter: blur(calc(var(--na-u) * .72)) saturate(.65) brightness(.56);
+}
+/* Le flou du champ reste sous la saisie. Sur le parent, il empêcherait la
+   liste déroulante de flouter elle-même les widgets qui se trouvent dessous. */
+[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe {
+  background: none;
+  backdrop-filter: none;
+}
+[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
 }
 [data-rig-theme="bouquet"] .rig-na :is(.na-w, .na-menu__liste) {
   box-shadow:

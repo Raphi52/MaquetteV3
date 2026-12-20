@@ -20,8 +20,10 @@ export interface Palette {
   relancer: string
   reprendre: string
   traiter: string
-  /** Registre, tribunal, suivis, comptabilite : les teintes du menu. */
+  /** Registre, tribunal, suivis, comptabilite : teintes communes au menu et à la charte. */
   domaines: [string, string, string, string]
+  /** Teintes propres à la barre du bas quand elle se distingue de la charte. */
+  barre?: Palette['domaines']
   /** Le texte pose a meme le fond, et le voile qui le garde lisible (composantes rouge, verte, bleue). */
   surFond: string
   voile: [number, number, number]
@@ -30,6 +32,8 @@ export interface Palette {
   /** Le metal des liseres : sombre, eclat, moyen. */
   metal: [string, string, string]
 }
+
+const OR_BOUQUET = '#E4BD73'
 
 export const PALETTES: Record<string, Palette> = {
   clair: {
@@ -136,9 +140,10 @@ export const PALETTES: Record<string, Palette> = {
     surFond: '#FFFFFF', voile: [12, 9, 7], corps: ['#2A2018', '#080605'], metal: ['#B98A34', '#FFF3CF', '#E8C472'],
   },
   bouquet: {
-    nuit: true, surface: '#1B1D20', texte: '#FCFAF4', second: '#DBD9D2', accent: '#EFD092', surAccent: '#20190D',
-    relancer: '#FF6E62', reprendre: '#F4B942', traiter: '#A9C08A', domaines: ['#EFD092', '#A9C08A', '#F08A9A', '#E3B368'],
-    surFond: '#FFFFFF', voile: [12, 14, 16], corps: ['#383A3B', '#0C0E10'], metal: ['#B78A43', '#FFF2CD', '#E4BD73'],
+    nuit: true, surface: '#1B1D20', texte: '#FCFAF4', second: '#DBD9D2', accent: OR_BOUQUET, surAccent: '#20190D',
+    relancer: '#FF6E62', reprendre: '#F4B942', traiter: '#A9C08A', domaines: [OR_BOUQUET, '#A9C08A', '#F08A9A', '#E3B368'],
+    barre: ['#FFAC83', '#91C8F6', '#F690AF', '#C7A4F5'],
+    surFond: '#FFFFFF', voile: [12, 14, 16], corps: ['#383A3B', '#0C0E10'], metal: ['#B78A43', '#FFF2CD', OR_BOUQUET],
   },
   paon: {
     nuit: true, surface: '#0E2426', texte: '#EAF6F1', second: '#AFC8C2', accent: '#D8B456', surAccent: '#151003',
@@ -231,8 +236,9 @@ export function couleurs(p: Palette): Record<string, string> {
     survol: p.nuit ? 'rgba(255,255,255,.09)' : `color-mix(in srgb, ${p.accent} 9%, transparent)`,
     ombre: p.nuit ? '0,0,0' : rvb(meler(p.texte, p.accent, .25)).map(Math.round).join(','),
   }
+  const barre = p.barre ?? p.domaines
   DOMAINES.forEach((nom, i) => {
-    c[`domaine-${nom}-texte`] = lisible(p.domaines[i]!, p.surface, p.texte)
+    c[`domaine-${nom}-texte`] = lisible(barre[i]!, p.surface, p.texte)
   })
   return c
 }

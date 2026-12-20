@@ -10,9 +10,14 @@
 // composants/ListeModerne.tsx -- tete (synthese, « Aller a un dossier… » Ctrl K qui filtre la liste affichee),
 // societe en gras, objet et numero en gris, etat en point colore, pied. Cinq colonnes : pas de ligne
 // depliee ; aucun critere d'etat ou de type : pas de vues. Le clic ouvre toujours l'affaire.
+//
+// LES AFFAIRES VERROUILLEES (TRA-007, plan « Reconstruction de RIG — phase 3 », lot 7) : la bascule « Affaires verrouillees » montre
+// les affaires qu'un agent tient et les libere (affaires/AffairesTenues.tsx) ; « Mon login » et « Inclure mes propres dossiers » valent
+// pour les deux listes.
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
+import { AffairesTenues } from './affaires/AffairesTenues'
 import type { ContexteDossierVue } from '../plan/types'
 import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, actionsExportCopie, normaliser,
@@ -61,6 +66,8 @@ const NbColonnes = 5
 export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranVerrous) {
   const [utilisateur, setUtilisateur] = useState('R. VILAIN')
   const [moiCompris, setMoiCompris] = useState(false)
+  // Les dossiers retenus par une demande (la liste d'origine), ou les affaires qu'un agent tient (TRA-007).
+  const [voirAffaires, setVoirAffaires] = useState(false)
   // Ouvert depuis une affaire : la liste se limite a elle (« qui la tient ? ») ;
   // la bascule, montree seulement alors, rend la liste entiere.
   const [surLeDossier, setSurLeDossier] = useState(dossier !== null)
@@ -112,6 +119,12 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
           <span>Inclure mes propres dossiers</span>
         </button>
 
+        <button className={`rig-bascule${voirAffaires ? ' rig-bascule--actif' : ''}`} aria-pressed={voirAffaires}
+                onClick={() => setVoirAffaires(!voirAffaires)}>
+          <span className="rig-bascule__temoin"></span>
+          <span>Affaires verrouillees</span>
+        </button>
+
         {dossier && (
           <button className={`rig-bascule${surLeDossier ? ' rig-bascule--actif' : ''}`}
                   onClick={() => setSurLeDossier(!surLeDossier)}>
@@ -134,6 +147,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
         </div>
       </aside>
 
+      {voirAffaires ? <AffairesTenues utilisateur={utilisateur} moiCompris={moiCompris} /> : (
       <ListeModerne etiquette="Dossiers verrouilles">
         <EnteteListe titre="Dossiers verrouilles"
                      synthese={vue && <>{affiches.length}{' dossier(s)'}{affiches.length > 0 && <>{' · '}<b>{detenteurs}</b>{' detenteur(s) · plus ancien '}<b>{plusAncien} j</b></>}</>}
@@ -195,6 +209,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
           <span><b>{affiches.length}</b>{' dossier(s) affiche(s)'}</span>
         </PiedListe>
       </ListeModerne>
+      )}
     </div>
   )
 }

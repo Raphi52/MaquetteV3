@@ -406,14 +406,17 @@ describe('EcranRequisitions : filtres et sélection multiple', () => {
     await waitFor(() => expect(notes).toEqual([['Supprimer', 2], ['Supprimer', 0]]))
   })
 
+  /** La commande 1 au volet Articles, avec ces cases d'inscriptions (aucune cochee). */
+  const commandeAvec = (inscriptions: string[]) => ({
+    numCommande: 1, designation: 'TRANSNORD SA', kBisPossible: true, nbKBis: 0, nbHistorique: 0, nbDAS: 0,
+    cnfPossible: true, nbCertifNonFaillite: 0, dateCnf: '', nbCertifNonRcs: 0, dateCnRcs: '', nbCertifNonRsac: 0, dateCnRsac: '',
+    nbCertifNonOppo: 0, dateCnOppo: '', nbDjCopie: 0, nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '',
+    nomRequi: '', dateTravail: '2026-11-18', travailFrais: true, ageTravailJours: 0, joursFraicheur: 30, toutCoche: false, nbInscr: 0,
+    cases: inscriptions.map((libelle) => ({ libelle, titre: libelle, cochee: false, qte: 0 })),
+  })
+
   it('articles : le filtre des inscriptions ne resserre que les cases montrées, sans geste', async () => {
-    const articles = {
-      numCommande: 1, designation: 'TRANSNORD SA', kBisPossible: true, nbKBis: 0, nbHistorique: 0, nbDAS: 0,
-      cnfPossible: true, nbCertifNonFaillite: 0, dateCnf: '', nbCertifNonRcs: 0, dateCnRcs: '', nbCertifNonRsac: 0, dateCnRsac: '',
-      nbCertifNonOppo: 0, dateCnOppo: '', nbDjCopie: 0, nbDjExpedition: 0, nbNavire: 0, nbBeInterne: 0, nbBeExterne: 0, nomSci: '',
-      nomRequi: '', dateTravail: '2026-11-18', travailFrais: true, ageTravailJours: 0, joursFraicheur: 30, toutCoche: false, nbInscr: 0,
-      cases: ['NJ', 'Privilege', 'Nantissement', 'Credit-bail'].map((libelle) => ({ libelle, titre: libelle, cochee: false, qte: 0 })),
-    }
+    const articles = commandeAvec(['NJ', 'Privilege', 'Nantissement', 'Credit-bail'])
     const notes: Array<[string, unknown]> = []
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), volet: 'articles', compteur: 'commande 1', articles }),
@@ -428,6 +431,32 @@ describe('EcranRequisitions : filtres et sélection multiple', () => {
     fireEvent.keyDown(screen.getByLabelText('Filtrer les inscriptions'), { key: 'Escape' })
     expect(cases()).toEqual(['Tout cocher', 'NJ', 'Privilege', 'Nantissement', 'Credit-bail'])
     expect(notes).toEqual([])
+  })
+
+  it('articles : pendant le filtre, la grille des inscriptions garde sa hauteur entiere (la page ne saute plus sous le champ)', async () => {
+    // jsdom ne mesure rien : la grille entiere fait 150 px, puis 30 px une fois resserree.
+    let hauteur = 150
+    const mesure = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) { return this.classList.contains('rig-inscriptions') ? hauteur : 0 })
+    onTestFinished(() => mesure.mockRestore())
+    const articles = commandeAvec(['NJ', 'Maritime', 'Fluvial'])
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), volet: 'articles', compteur: 'commande 1', articles }),
+      'EcranRequisitions.Fermer': () => undefined,
+    })
+    const { container } = render(<EcranRequisitions />)
+    await screen.findByText('Commande 1 - TRANSNORD SA')
+    const grille = () => container.querySelector<HTMLElement>('.rig-inscriptions')!
+    const filtre = screen.getByLabelText('Filtrer les inscriptions')
+    expect(grille().style.minHeight).toBe('')
+    fireEvent.change(filtre, { target: { value: 'm' } })
+    hauteur = 30
+    fireEvent.change(filtre, { target: { value: 'mari' } })
+    expect([...grille().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Tout cocher', 'Maritime'])
+    // ... et les cases restantes se rangent en haut, sous le champ.
+    expect([grille().style.minHeight, grille().style.alignContent]).toEqual(['150px', 'start'])
+    fireEvent.keyDown(filtre, { key: 'Escape' })
+    expect(grille().style.minHeight).toBe('')
   })
 })
 

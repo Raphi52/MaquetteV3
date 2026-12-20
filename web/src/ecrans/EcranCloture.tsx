@@ -804,7 +804,9 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                         <CelluleIdentite nom={ligne.affaire} objet={[ligne.numPc, ligne.chambre].filter((t) => t !== '').join(' · ')}
                                          titre={`${ligne.affaire} — ${ligne.numPc} · chambre ${ligne.chambre}`} />
                         <td className="rig-table__mono">{dateCourte(ligne.audience)} {ligne.heureAppel}</td>
-                        <td title={ligne.classement}><Pastille teinte={TeinteClassement[ligne.classement] ?? 'gris'}>{ligne.classement}</Pastille></td>
+                        <td title={ligne.classement}>
+                          {ligne.classement ? <Pastille teinte={TeinteClassement[ligne.classement] ?? 'gris'}>{ligne.classement}</Pastille> : null}
+                        </td>
                         <td>
                           <PointEtat teinte={aujourdhui === null ? 'gris' : retard ? 'rouge' : 'vert'}>{dateCourte(ligne.limiteExamen)}</PointEtat>
                         </td>

@@ -62,6 +62,9 @@
   --rig-menu-discret: color-mix(in srgb, var(--rig-texte-3) 80%, transparent);
   color: var(--rig-texte-2);
 }
+/* Nature morte : les rubriques, pictogrammes et loupes reprennent l’or des widgets. */
+[data-rig-theme="bouquet"] .rig-menu { --rig-menu-titre: var(--rig-or); }
+[data-rig-theme="bouquet"] :is(.rig-menu, .rig-recherche--fixe > span:first-child) { --rig-texte-3: var(--rig-or); }
 .rig-menu__groupe { margin-bottom: var(--rig-esp-1); }
 .rig-menu__tete {
   display: flex; align-items: center; gap: var(--rig-esp-2);
@@ -153,6 +156,7 @@
 .rig-menu__etoile:hover { color: #FACC15; }
 /* Allumee, elle reste visible sans survol : c'est l'etat qu'on doit voir. */
 .rig-menu__etoile--allumee { opacity: 1; color: #FACC15; }
+[data-rig-theme="bouquet"] .rig-menu__etoile:is(:hover, .rig-menu__etoile--allumee) { color: var(--rig-or); }
 
 .rig-menu__pastille {
   flex: none;
@@ -486,8 +490,8 @@
      sa couleur. Ne pas les retirer. */
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--rig-or-halo) 30%, transparent), var(--rig-ombre);
 }
-/* La loupe : le !important vise le style INLINE pose sur elle dans Home.razor
-   (or du focus), trop pale sur le champ blanc du mode clair. */
+/* La loupe : le !important vise la couleur en ligne de Recherche.tsx,
+   trop pâle sur le champ blanc du mode clair. */
 .rig-recherche--fixe > span:first-child { color: var(--rig-texte-3) !important; }
 .rig-recherche--fixe .rig-recherche__saisie { color: var(--rig-texte); }
 .rig-recherche--fixe .rig-recherche__saisie::placeholder { color: var(--rig-texte-3); }

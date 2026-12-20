@@ -54,21 +54,74 @@ public partial class MainWindow : Window
                 { AChoisir.Length: > 0 } => new Pont.RacineChoixGreffe(ouverture, async greffe =>
                 {
                     var identite = await Pont.SessionAgent.OuvrirAsync(Pont.ClientServeur.Actif!, greffe);
-                    if (identite.Admis) await Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments);
+                    if (identite.Admis)
+                    {
+                        await Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments);
+                        OuvrirPorteJarvitel();
+                    }
                     return identite;
                 }, Racine, App.Fenetre),
                 { Identite: { Admis: false } refus } => new Pont.RacineRefus(refus, App.Fenetre),
                 _ => null,
             };
-            await Pont.PageWeb.Brancher(Vue, Ouverture ?? Racine);
+            Page = await Pont.PageWeb.Brancher(Vue, Ouverture ?? Racine);
+            // L'application s'ouvre d'emblee (demonstration, ou agent admis dans son seul greffe) : Jarvitel a ses mains.
+            // Ecran de choix : apres le choix (ci-dessus) ; ecran de refus : jamais.
+            if (Ouverture is null) OuvrirPorteJarvitel();
         };
         Closed += async (_, _) =>
         {
+            // La porte d'abord : plus aucun outil ne joue sur une fenetre qui se ferme, et son fichier disparait.
+            if (Porte is { } porte)
+            {
+                Porte = null;
+                porte.Changement -= SignalerDemandesJarvitel;
+                Pont.OutilsJarvitelBase.Fenetre = null;
+                await porte.DisposeAsync();
+            }
             await Pont.PreferencesServeur.FermerAsync();
             await Racine.DisposeAsync();
             if (Ouverture is not null) await Ouverture.DisposeAsync();
         };
     }
+
+    /// <summary>Le pont de la page (Pont/Repartiteur.cs) : un outil de Jarvitel qui change l'ecran la fait redessiner.</summary>
+    private Pont.Repartiteur? Page;
+
+    /// <summary>La porte d'action de Jarvitel (Pont/PorteJarvitel.cs) : ouverte avec l'application de l'agent, fermee avec la
+    /// fenetre. Ses outils jouent sur le fil de la fenetre, comme les appels de la page.</summary>
+    private Pont.PorteJarvitel? Porte;
+
+    private void OuvrirPorteJarvitel()
+    {
+        if (Porte is not null) return;
+        Pont.OutilsJarvitelBase.Fenetre = new Pont.FenetreJarvitel(Racine, () => Page?.Pousser());
+        try
+        {
+            Porte = Pont.PorteJarvitel.Ouvrir(new Pont.OptionsPorteJarvitel
+            {
+                Greffe = Pont.SessionAgent.CodeGreffe,
+                Agent = Pont.SessionAgent.Identite?.Compte ?? Environment.UserName,
+                SurLeFil = action => Dispatcher.InvokeAsync(action).Task.Unwrap(),
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
+        {
+            // L'application de l'agent reste ouverte sans les mains de Jarvitel (rig.mjs dira « porte absente ») ; la cause part
+            // au journal technique du serveur (SOC-017), jamais avalee.
+            _ = Pont.SignalementErreurs.SignalerDepuisLePontAsync("PorteJarvitel.Ouvrir", e);
+            return;
+        }
+        Porte.Changement += SignalerDemandesJarvitel;
+    }
+
+    /// <summary>Une demande d'ecriture de Jarvitel attend l'agent, ou vient d'etre decidee : la page de la fenetre principale
+    /// recoit la liste des demandes en attente (evenement « jarvitel-demandes » ; la carte Confirmer / Refuser l'affiche).</summary>
+    private void SignalerDemandesJarvitel()
+        => Dispatcher.BeginInvoke(() =>
+        {
+            if (Porte is { } porte) Vue.CoreWebView2?.PostWebMessageAsJson(porte.MessagePage());
+        });
 
     /// <summary>La releve des documents que la partie serveur prepare pour l'agent (SOC-013 CA03).</summary>
     private static readonly TimeSpan ReleveDocuments = TimeSpan.FromSeconds(30);
