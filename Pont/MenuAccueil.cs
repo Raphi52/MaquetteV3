@@ -467,6 +467,9 @@ public static class MenuAccueil
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
+        // Retire le 03/12/2026, REMIS au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : la date du greffe que prennent les traitements
+        // (Pont/EcransGeneres/Configurer.cs ; regles : Serveur/Socle/Reglages/DatesTravail.cs).
+        new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),
         // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la roue dentee de la barre des onglets.
         new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
         // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche
@@ -541,7 +544,6 @@ public static class MenuAccueil
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
-        "PROC_GESTDATE", // Dates de travail
         "PROC_UTILISATEUR", // Comptes des agents
         "PROC_WIKI", // Aide du greffe
         "PROC_WEB_BROWSER", // Page web interne

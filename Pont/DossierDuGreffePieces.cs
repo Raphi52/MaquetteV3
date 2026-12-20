@@ -122,7 +122,8 @@ public sealed partial class SessionPlanTravail
     // ================= Le document =================
 
     /// <summary>Où en est le document d'un élément de l'arbre ; null pour l'extrait Kbis, une pièce jointe par l'agent (son fichier est sur le
-    /// poste) et un courrier écrit depuis la page, qui se montrent eux-mêmes.</summary>
+    /// poste) et une décision ou un événement judiciaire (leur texte), qui se montrent eux-mêmes. Un courrier écrit depuis la barre a sa clé : son
+    /// document est celui de son édition (PlanTravailActions.cs).</summary>
     private DocumentPiece? DocumentDuGreffe(string greffe, NoeudGed n)
     {
         if (n.Cle.Length == 0)
