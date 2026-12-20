@@ -180,6 +180,8 @@
        (github.com/dotnet/wpf/issues/11291). -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3179.45" />
+    <!-- Même version que le serveur. La pagination des annexes dépend du PDF exporté par le Word du poste. -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
   </ItemGroup>
 
 </Project>
