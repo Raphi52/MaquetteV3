@@ -109,8 +109,7 @@ public sealed record TypesCw(string DateTravail, bool ToutCoche, ItemTypeCw[] It
 
 public sealed record SousTypeCw(string Valeur, string Libelle, bool Inerte, bool Coche);
 public sealed record ControleCw(string DerniereFormalite, string Delai, int Seuil, string Issue, string? Motif);
-/// <param name="SansControle">Pourquoi <paramref name="Controle"/> est absent : aucun type coche, ou en base
-/// (<see cref="SessionCommandesWeb.SansControleDelivrance"/>) ; nul quand le controle est montre.</param>
+/// <param name="SansControle">Pourquoi le contrôle est absent (type, dossier ou refus du serveur).</param>
 /// <param name="Produit">Le code produit recu (« CNO-RC »), et <paramref name="TypeProbable"/>, le type qu'il nomme (une valeur de
 /// <paramref name="SousTypes"/>) ; vide et nul quand la commande n'en dit rien.</param>
 public sealed record NonOppositionCw(SousTypeCw[] SousTypes, int Quantite, bool QuantiteActive,
@@ -148,7 +147,7 @@ public sealed record PanneauCw(int Id, string Titre, int Rang, string Type, Etat
                                string? MotifAttente, RapprochementCw? Rapprochement, TypesCw? Types,
                                NonOppositionCw? NonOpposition, CertificatsCw? Certificats, PiedCw? Pied,
                                EtapeCw[] Etapes, bool ChoixDeplie, GuichetCw? Guichet = null, string? Raison = null,
-                               string? Consigne = null);
+                               string? Consigne = null, DecisionCw? Decision = null, bool? PassageReussi = null);
 
 public sealed record ChampAdresseCw(string Cle, string Libelle, bool Large, string Valeur);
 public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, string[] Lignes, string[] Alertes,
@@ -457,6 +456,10 @@ public sealed partial class SessionCommandesWeb
     private void Choisir(CommandeRecue c)
     {
         Selection = c;
+        ChangerCible();
+        ouverture = true;
+        choixExplicite = false;
+        publication = "BODACC";
         // Comme NeoRIG, une commande choisie replie la recherche : le panneau
         // garde toute la hauteur (capture en theme clair du 18/11/2026).
         RechercheOuverte = false;
@@ -565,7 +568,7 @@ public sealed partial class SessionCommandesWeb
         RapprochementDeplie = false;
         RechercheRapprochementOuverte = false;
         // Changer de cible change les certificats : les motifs de la cible quittee n'ont plus cours.
-        CertificatDeFaillite = false;
+        ChangerCible();
     }
 
     // ================================================================ edition et decisions
@@ -574,6 +577,9 @@ public sealed partial class SessionCommandesWeb
 
     private List<DocumentEdite> DocumentsEnCours(CommandeRecue c, ChoixCommande choix)
     {
+        if (SurCertificat(c))
+            return c != Selection || decision is null ? [] : [.. decision.Pieces.Select(p => new DocumentEdite(
+                p.Libelle, p.Papier == "SECURISE" ? "Sécurisé" : "Normal", p.Exemplaires, p.Maquette))];
         var cible = Entite(c.CibleRetenue);
         // Un certificat bloque ne se commande pas : son compteur compte pour zero.
         var certificats = choix.Certificats.ToDictionary(kv => kv.Key,
@@ -623,13 +629,22 @@ public sealed partial class SessionCommandesWeb
             },
             DossierRetenu: retenue is not null,
             // Seule la lettre d'accompagnement (et la facture d'une saisie au guichet) : il ne reste rien a delivrer.
-            Produits: docs.Count(d => d.Document != EscalierCommande.DocumentLettre && d.Document != "Facture"),
+            Produits: SurCertificat(c) ? (c == Selection ? decision?.Pieces.Count(p => !p.Lettre) ?? 0 : 0)
+                : docs.Count(d => d.Document != EscalierCommande.DocumentLettre && d.Document != "Facture"),
             TypesCoches: TypesCochesCommandes(c, choix),
             CertificatChoisi: choix.CertificatDeFaillite || choix.Certificats.Values.Any(q => q > 0),
             choix.CertificatDOpposition, choix.SousTypes.Count, EnBase, FluxIllisibles.Contains(c.Id), c.TypesRecus.Length,
             // Hors base seulement : le controle de delivrance lit la demonstration (TraitementCommandes.Entites).
-            () => TraitementCommandes.ControlerNonOpposition(c) is { Issue: IssueDelivrance.Rejet } controle ? controle.Motif : null));
-        var choixResume = groupe switch
+            () => TraitementCommandes.ControlerNonOpposition(c) is { Issue: IssueDelivrance.Rejet } controle ? controle.Motif : null,
+            ControleBase: () => c == Selection && decision is not null ? decision.Refus : SansControleDelivrance));
+        if (SurCertificat(c) && retenue is not null)
+        {
+            var refus = c != Selection || decision is null ? SansControleDelivrance : decision.Refus;
+            if (refus is not null) regle[1] = (regle[1].Nom, refus);
+        }
+        var choixResume = SurCertificat(c) && c == Selection && decision is not null
+            ? string.Join(" · ", decision.Pieces.Where(p => !p.Lettre).Select(p => $"{p.Libelle} × {p.Exemplaires}"))
+            : groupe switch
         {
             FamilleCommande.NonOpposition => ResumeNonOpposition(choix),
             FamilleCommande.Faillite => ResumeCertificats(choix),
@@ -900,6 +915,10 @@ public sealed partial class SessionCommandesWeb
                 break;
             case "CertificatDOpposition": CertificatDOpposition = valeur.GetBoolean(); break;
             case "CertificatDeFaillite": CertificatDeFaillite = valeur.GetBoolean(); break;
+            case "ProjetFusion": projet = Texte(valeur); break;
+            case "PublicationTup": publication = Texte(valeur); break;
+            case "Etablissement": etablissement = Texte(valeur); break;
+            case "Recontroler": break;
             case "Compteur": PoserCompteur(Texte(valeur, "cible"), Texte(valeur, "sens")); break;
 
             // ---- pied : bande et decisions
@@ -1207,7 +1226,7 @@ public sealed partial class SessionCommandesWeb
             Tiret(DebiteurDe(c)), TraitementCommandes.LigneReference(c), TraitementCommandes.FormaterSiren(c.Siren), vueEnveloppe, saisie, donnees, traitee,
             enCours && c.Etat == EtatCommande.EnAttente && c.Motif.Length > 0 ? c.Motif : null,
             rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie, VueGuichet(c),
-            c.Etat == EtatCommande.ATraiter ? RaisonDe(c).Texte : null, c.Etat == EtatCommande.ATraiter ? ConsigneDe(c) : null);
+            c.Etat == EtatCommande.ATraiter ? RaisonDe(c).Texte : null, ConsigneDe(c), VueDecision(c), Passages.GetValueOrDefault(c.Id)?.Reussi);
     }
 
     /// <summary>La consigne d'une commande a traiter que l'automate a ratee : ce qui manquait a son dernier passage, mot pour mot, quand il
@@ -1331,10 +1350,15 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Ce que lisait le RenderFragment ZoneNonOpposition du .razor.</summary>
     private NonOppositionCw VueNonOpposition(CommandeRecue c)
     {
-        // En base, le controle chercherait le dossier dans la demonstration (TraitementCommandes.Entites) : il ne s'affiche pas,
-        // et le cadre dit pourquoi (la meme phrase que l'etape, ManqueNonOpposition).
-        var sansControle = SousTypes.Count == 0 ? SansTypeCoche : EnBase ? SansControleDelivrance : null;
+        var sansControle = SousTypes.Count == 0 ? SansTypeCoche : EnBase
+            ? decision?.Refus ?? (Entite(c.CibleRetenue) is null ? EscalierCommande.DossierNonRetenu : SansControleDelivrance) : null;
         var controle = sansControle is null ? TraitementCommandes.ControlerNonOpposition(c) : null;
+        if (decision is { Seuil: { } seuil } d)
+        {
+            sansControle = null;
+            controle = new(d.Refus is not null ? IssueDelivrance.Rejet : d.Reserve is not null ? IssueDelivrance.Reserve : IssueDelivrance.Delivrance,
+                d.DerniereFormalite, d.Jours, d.Refus ?? d.Reserve, seuil);
+        }
         var sousTypes = Enum.GetValues<SousTypeCno>().Select(st => new SousTypeCw(st.ToString(), TraitementCommandes.Libelle(st),
             st == SousTypeCno.InjonctionDePayer, SousTypes.Contains(st))).ToArray();
         var vueControle = controle is null ? null : new ControleCw(
@@ -1347,6 +1371,17 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Ce que lisait le RenderFragment ZoneCertificats du .razor.</summary>
     private CertificatsCw VueCertificats(CommandeRecue c)
     {
+        if (SurCertificat(c))
+        {
+            var offres = Enum.GetValues<CertificatFaillite>().Select(cert =>
+            {
+                var ferme = cert != CertificatFaillite.NonFaillite && decision is { CertificatsRcsActifs: false };
+                return new CertificatCw(cert.ToString(), TraitementCommandes.Libelle(cert), Certificats[cert],
+                    !ferme || Certificats[cert] > 0, ferme, ferme ? "Désactivé pour ce greffe" : null);
+            }).ToArray();
+            return new CertificatsCw(decision?.DateTravail.ToString("dd/MM/yyyy") ?? DateDeTravail, offres,
+                decision?.FaillitePossible == true || CertificatDeFaillite, CertificatDeFaillite);
+        }
         var cible = Entite(c.CibleRetenue);
         var motifNonFaillite = cible is null ? null : TraitementCommandes.MotifBlocage(CertificatFaillite.NonFaillite, cible);
         var lignes = Enum.GetValues<CertificatFaillite>().Select(cert =>

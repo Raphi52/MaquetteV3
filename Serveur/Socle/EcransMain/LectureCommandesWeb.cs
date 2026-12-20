@@ -311,7 +311,7 @@ public static class LectureCommandesWeb
                 Livraison: [.. flux.Livraison], ReferenceClient: flux.ReferenceClient ?? "", NumeroGestion: flux.NumeroGestion ?? "",
                 NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible, Email: flux.EmailLivraison ?? "",
                 ValideePar: T("ValideePar"), NomDossier: T("NomNonInscrit") is { Length: > 0 } nonInscrit ? nonInscrit : T("NomDossier"),
-                DossierNonInscrit: T("NomNonInscrit").Length > 0, AdresseEntreprise: flux.AdresseEntreprise),
+                DossierNonInscrit: T("NomNonInscrit").Length > 0, AdresseEntreprise: flux.AdresseEntreprise, ProduitDuFlux: flux.TypeProduit),
                 flux, r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture)));
         }
         return (lues, total);

@@ -27,6 +27,15 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        routes.MapPost(LectureDecisionCommandeWeb.Route, (string greffe, LectureDecisionCommandeWeb demande, HttpContext http,
+            CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } agent)
+                    return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                return Results.Ok(await DecisionsCommandesWeb.LireAsync(cn, agent, greffe, demande.Commande, demande.Valeurs, DateTime.Now, ct));
+            }))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         routes.MapPost(ConsultationCommandeWeb.Route, (string greffe, ConsultationCommandeWeb demande, HttpContext http,
             CatalogueGreffes c, ServiceDroits droits, BaseRig commune, ConsultationCommandesWeb consultation, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>

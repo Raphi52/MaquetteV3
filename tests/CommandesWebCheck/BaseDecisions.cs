@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
+using RigV3Desktop.Pont;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -25,7 +27,7 @@ internal static partial class BancAutomate
         """;
 
     // Même greffe jetable et même serveur HTTP que la passe normale. Aucun service d'impression.
-    private static async Task DecisionsAsync(string connexion, HttpClient http, Func<string, (string, object?)[], Task> executer,
+    private static async Task DecisionsAsync(string connexion, HttpClient http, ClientServeur client, Func<string, (string, object?)[], Task> executer,
         Func<string, Task<string>> valeur, Func<Task<(HttpStatusCode Statut, ResultatGeste? R)>> lancer,
         Action<bool, string> exiger)
     {
@@ -106,7 +108,23 @@ internal static partial class BancAutomate
             """) == "1" && await valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_CODE_EVE_PRO='CERTFAILL' AND EVNPR_ID_PRCLL=3191201") == "1",
             $"faillite autorisée, deux passes, une seule édition et un seul événement ({pieces}, {passe.R?.Message})");
 
-        // Une lecture indépendante de l'écran : la route du panneau relève du lot 4.
+        // NéoRIG 75b5223b3, CommandesWebViewModel.cs:2099-2161.
+        await Ajouter(3190530, "CNF");
+        await Ajouter(3190531, "CNF");
+        var ecran = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        Task<VueCommandesWeb> Geste(string nom, object? v = null) =>
+            EcranCommandesWeb.AgirAsync(client, Greffe, ecran.Session, nom, JsonSerializer.SerializeToElement(v));
+        try
+        {
+            var premiere = Geste("Choisir", 3190530);
+            var suivante = Geste("Choisir",3190402);
+            await Task.WhenAll(premiere, suivante);
+            exiger((await suivante).Panneau?.Id==3190402 && await Pieces(3190530)=="A|:", "changement de ligne pendant le rapprochement, aucune édition");
+            await Geste("Choisir", 3190531);
+            exiger(await Pieces(3190531)=="V|LETTRE_F:1,CERT_F:1", "faillite avérée à l'ouverture, un certificat et une lettre sans dialogue");
+        }
+        finally { EcranCommandesWeb.Fermer(ecran.Session); }
+
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         int idAgent = int.Parse(await valeur($"SELECT Id FROM soc.Compte WHERE IdV2={IdV2Agent}"));
@@ -121,6 +139,55 @@ internal static partial class BancAutomate
         await Ajouter(3190502, "CNF");
         var choix = new Dictionary<string,string> { ["Dossier"]="3190005", ["Certificats"]="NonFaillite=3", ["CertificatDeFaillite"]="1" };
         await Regler("CMDWEB_FAILLITE_CONTROLE_MANUEL", "1");
+        await Ajouter(3190532, "CNF");
+        await Ajouter(3190533, "CNF");
+        ecran = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            await Geste("Choisir",3190404);
+            await Geste("Retenir","D3190001");
+            var ouverte = (await Geste("Choisir",3190532)).Panneau;
+            exiger(ouverte?.Decision is { Reserve:not null, Confirmation:null, Remplacement:"non-faillite" }
+                && ouverte.Pied?.Blocage is null && await Pieces(3190532)=="A|:", "faillite avérée sous contrôle manuel, attente du geste");
+            async Task<string?> Demander() => (await Geste("Decider","Valider")).Panneau?.Decision?.Confirmation;
+            async Task RefuserAncien(string? accord, string motif)
+            {
+                var retour = await Geste("ConfirmerDecision",accord);
+                exiger(accord is not null && retour.Message?.Severite=="avertissement"
+                    && retour.Panneau?.Decision?.Confirmation is null && await Pieces(3190532)=="A|:" && await Pieces(3190533)=="A|:",
+                    $"accord périmé après {motif} : aucune édition ({retour.Message?.Texte})");
+            }
+            var accord = await Demander();
+            var annulation = await Geste("AnnulerDecision");
+            exiger(annulation.Panneau?.Decision is { Confirmation:null, Reserve:not null } && await Pieces(3190532)=="A|:",
+                "annulation sans écriture, réserve toujours visible");
+            await RefuserAncien(accord,"annulation");
+            accord = await Demander();
+            await Geste("Choisir",3190533);
+            await RefuserAncien(accord,"changement de commande");
+            await Geste("Choisir",3190532);
+            accord = await Demander();
+            await Geste("Retenir","D3190001");
+            await Geste("Retenir","D3190005");
+            await RefuserAncien(accord,"aller-retour entre deux dossiers");
+            accord = await Demander();
+            await Geste("Compteur",new { cible="NonFaillite", sens="plus" });
+            await RefuserAncien(accord,"changement de quantité");
+            accord = await Demander();
+            await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_NUMERO_SOURCE='SOURCE-MODIFIEE' WHERE PRCLL_ID_PRCLL=3191201");
+            var perime = await Geste("ConfirmerDecision",accord);
+            exiger(perime.Message?.Texte.Contains("ont changé")==true && await Pieces(3190532)=="A|:"
+                && perime.Panneau?.Decision is { Confirmation:null, Reserve:not null }, "refus du serveur sur la procédure modifiée, nouvelle confirmation nécessaire");
+            var confirme = await Geste("ConfirmerDecision",await Demander());
+            exiger(await Pieces(3190532)=="V|LETTRE_F:2,CERT_F:2", $"choix confirmé, deux lettres et deux certificats ({confirme.Message?.Texte})");
+            await Geste("ChoisirOnglet","Validee");
+            var relue = (await Geste("Choisir",3190532)).Panneau;
+            exiger(relue?.Traitee?.Envoyes is [ { Exemplaires:"2" }, { Document:"Certificat de faillite", Exemplaires:"2" } ]
+                && relue.Pied is null, "réouverture en lecture seule, certificat substitué et lettre dans la file");
+            var parAutomate = (await Geste("Choisir",3190501)).Panneau;
+            exiger(parAutomate is { PassageReussi:true, Traitee.Envoyes.Length:2 }, "réouverture du résultat de l'automate et des pièces");
+        }
+        finally { EcranCommandesWeb.Fermer(ecran.Session); }
         var manuelle = await Lire(3190502, choix);
         choix[ChampsDecisionCommandeWeb.Version] = manuelle.Version;
         var compte = await Comptes();
@@ -156,6 +223,24 @@ internal static partial class BancAutomate
             && await Valider(3190509, choix) && await Pieces(3190509)=="V|LETTRE_F:3,CERT_F:3"
             && await valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL=3191202")=="1",
             "réserve confirmée pour la faillite uniquement, procédure la plus récente");
+        await Ajouter(3190536, "CNF");
+        ecran = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            var initial = (await Geste("Choisir",3190536)).Panneau?.Decision;
+            var substitutionChoisie = (await Geste("CertificatDeFaillite",true)).Panneau?.Decision;
+            var accord = (await Geste("Decider","Valider")).Panneau?.Decision?.Confirmation;
+            exiger(initial is { Remplacement:null, Reserve:not null } && substitutionChoisie?.Remplacement=="non-faillite"
+                && accord is not null && await Pieces(3190536)=="A|:", "deux procédures, même la faillite cochée attend l'accord");
+            await Geste("CertificatDeFaillite",false);
+            await Geste("CertificatDeFaillite",true);
+            await Geste("ConfirmerDecision",accord);
+            exiger(await Pieces(3190536)=="A|:", "décocher puis recocher la faillite annule la confirmation");
+            accord = (await Geste("Decider","Valider")).Panneau?.Decision?.Confirmation;
+            await Geste("ConfirmerDecision",accord);
+            exiger(await Pieces(3190536)=="V|LETTRE_F:1,CERT_F:1", "substitution choisie puis confirmée, lettre et certificat uniques");
+        }
+        finally { EcranCommandesWeb.Fermer(ecran.Session); }
         await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_RPRTR=3190004,PRCLL_ID_DSRCS=3190004 WHERE PRCLL_ID_PRCLL=3191202");
 
         Dictionary<string,string> negatif = new() { ["Dossier"]="3190001", ["Certificats"]="NonFaillite=1", ["CertificatDeFaillite"]="0" };
@@ -249,6 +334,8 @@ internal static partial class BancAutomate
         var local = await Lire(3190518, negatif);
         var temoin = new Dictionary<string,string>(negatif) { [ChampsDecisionCommandeWeb.Version]=local.Version };
         compte = await Comptes();
+        exiger(!await Valider(3190518,negatif,verifier:true) && await Comptes()==compte,
+            "même sans réserve, la non-faillite exige la version affichée");
         exiger(local is { ConfirmationRequise:false, Reserve:null, Refus:null } && await Valider(3190518,temoin,verifier:true)
             && await Pieces(3190518)=="A|:" && await Comptes()==compte, "adresse du siège dans le ressort : Vérifier passe sans écriture");
         await Sql("UPDATE rec.Adresse SET Localite='LIEU DIT' WHERE Id=3190801");
@@ -353,6 +440,31 @@ internal static partial class BancAutomate
                 ('CMDWEB_MAQUETTE_CNO_RC','RC','CNO_RC_TEST'), ('CMDWEB_MAQUETTE_CNO_RC_SANS_OPERATION','RC sans opération','CNO_SANS_TEST');
             """);
         await Ajouter(3190505,"CNO-RC",13,"419000001");
+        await Ajouter(3190534,"CNO-RC",13,"419000001");
+        await Ajouter(3190535,"CNO-RC",13,"419000001");
+        ecran = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            await Geste("Choisir",3190505);
+            var panneau = (await Geste("Retenir","D3190001")).Panneau;
+            exiger(panneau?.NonOpposition is { Quantite:2, Controle: { Issue:"Reserve", Seuil:9, Delai:"8 j < 9 j" } }
+                && panneau.Pied?.Blocage is null && await Pieces(3190505)=="A|:",
+                $"panneau : contrôle réel à 8 jours sur 9, deux exemplaires ({panneau?.Pied?.Blocage})");
+            await Geste("Choisir",3190534);
+            var accord = (await Geste("Decider","Valider")).Panneau?.Decision?.Confirmation;
+            await Geste("ConfirmerDecision",accord);
+            exiger(accord is not null && await Pieces(3190534)=="V|EFORMA1_3_IMP:1,CNO_RC_TEST:2", "CNO confirmé à l'écran, deux exemplaires et la lettre");
+            await Geste("Choisir",3190535);
+            var opposition = (await Geste("CertificatDOpposition", true)).Panneau?.Decision;
+            accord = (await Geste("Decider","Valider")).Panneau?.Decision?.Confirmation;
+            await Geste("ConfirmerDecision",accord);
+            exiger(opposition is { Remplacement:"non-opposition", Pieces.Length:2 } && accord is not null
+                && await Pieces(3190535)=="V|EFORMA1_3_IMP:1,CERT_O:2", "opposition confirmée à l'écran, deux remplacements et aucun CNO");
+            await Geste("ChoisirOnglet","Validee");
+            var file = (await Geste("Choisir",3190535)).Panneau?.Traitee?.Envoyes;
+            exiger(file is [_, { Document:"Certificat d'opposition", Exemplaires:"2" }], "réouverture : opposition relue en file");
+        }
+        finally { EcranCommandesWeb.Fermer(ecran.Session); }
         Dictionary<string,string> cno = new() { ["Dossier"]="3190001", ["Quantite"]="2" };
         var tot = await Lire(3190505,cno);
         cno[ChampsDecisionCommandeWeb.Version] = tot.Version;
@@ -408,6 +520,22 @@ internal static partial class BancAutomate
         var projets = await Lire(3190510,fusion);
         exiger(projets.Projets.Length==2 && projets.Refus is not null && !await Valider(3190510,fusion),
             $"deux projets de fusion : aucun choix imposé ({projets.Refus})");
+        ecran = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            var refus = (await Geste("Choisir",3190510)).Panneau;
+            await Geste("Decider","Valider");
+            await Geste("FermerPanneau");
+            var rouvert = (await Geste("Choisir",3190510)).Panneau;
+            exiger(refus?.Decision is { Refus:not null, Projets.Length:2, Projet:"" } && rouvert?.Pied?.Blocage==refus.Decision.Refus
+                && await Pieces(3190510)=="A|:", "fusion sans projet : refus maintenu à la réouverture");
+            await Geste("ProjetFusion",projets.Projets.Last().Cle);
+            var accord = (await Geste("Decider","Valider")).Panneau?.Decision?.Confirmation;
+            await Geste("ProjetFusion",projets.Projets.First().Cle);
+            await Geste("ConfirmerDecision",accord);
+            exiger(accord is not null && await Pieces(3190510)=="A|:", "projet modifié, ancien accord sans effet");
+        }
+        finally { EcranCommandesWeb.Fermer(ecran.Session); }
         fusion[ChampsDecisionCommandeWeb.Projet] = projets.Projets.Last().Cle;
         var projet = await Lire(3190510,fusion);
         fusion[ChampsDecisionCommandeWeb.Version] = projet.Version;

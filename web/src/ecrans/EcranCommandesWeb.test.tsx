@@ -111,6 +111,63 @@ function texteCellule(c: Element) {
   return (c.querySelector('.rig-lm-identite__textes') ?? c).textContent
 }
 
+describe('Décision sur les certificats', () => {
+  it('montre le contrôle daté et le refus sans imposer de projet de fusion', async () => {
+    const p = panneau()
+    p.certificats = null
+    p.nonOpposition = { sousTypes: [{ valeur: 'FusionScission', libelle: 'CNO-FS', inerte: false, coche: true }],
+      quantite: 2, quantiteActive: true, certificatDOpposition: false, produit: 'CNO-FS', typeProbable: 'FusionScission',
+      controle: { derniereFormalite: '12/12/2026', delai: '8 j < 9 j', seuil: 9, issue: 'Rejet', motif: 'Choisissez un projet.' } }
+    p.decision = { dateTravail: '2026-12-20', confirmation: null, refus: 'Choisissez un projet.', reserve: null,
+      remplacement: null, pieces: [], projet: '', etablissement: '', publication: 'BODACC', oppositionPossible: true,
+      etablissements: [], projets: ['P1', 'P2'].map(cle => ({ cle, code: 'PFU', dateEffet: null, numero: cle, dateFormalite: null })) }
+    p.pied!.blocage = p.decision.refus
+    p.passageReussi = false
+    p.raison = 'Fusion à vérifier'
+    const { gestes } = session({ ...vueDeBase(), panneau: p })
+    render(<EcranCommandesWeb />)
+    const projets = await screen.findByRole('combobox', { name: /Projet de fusion/ })
+    expect((projets as HTMLSelectElement).value).toBe('')
+    expect(screen.getByText('12/12/2026')).toBeTruthy()
+    expect(screen.getByText('8 j < 9 j')).toBeTruthy()
+    expect(screen.getByText('20/12/2026')).toBeTruthy()
+    expect(screen.getByText('Fusion à vérifier')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('Choisissez un projet.')
+    fireEvent.click(screen.getByRole('button', { name: /Valider/ }))
+    expect(gestes).toEqual([])
+    fireEvent.change(projets, { target: { value: 'P2' } })
+    await waitFor(() => expect(gestes).toEqual([['ProjetFusion', 'P2']]))
+  })
+
+  it('garde le motif en vue et annule sans valider le remplacement', async () => {
+    const p = panneau()
+    p.pied!.blocage = null
+    const decision = { reserve: 'Le greffe exige une validation manuelle.', refus: null,
+      confirmation: null as string | null, dateTravail: '2026-12-20', projets: [], etablissements: [],
+      projet: '', etablissement: '', publication: 'BODACC', oppositionPossible: false, remplacement: 'non-faillite', pieces: [
+        { libelle: 'Certificat de faillite', exemplaires: 2, maquette: 'CERT_F', lettre: false, avantImpression: true },
+      ] }
+    const { gestes } = session({ ...vueDeBase(), panneau: { ...p, decision } }, (v, nom) => {
+      Object.assign(v.panneau!, { decision: { ...decision, confirmation: nom === 'Decider' ? 'accord-7' : null } })
+      return v
+    })
+    render(<EcranCommandesWeb />)
+    expect(await screen.findByText(decision.reserve)).toBeTruthy()
+    expect(screen.getByText(/remplace.*non-faillite/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Valider/ }))
+    const dialogue = await screen.findByRole('dialog')
+    expect(dialogue.textContent).toContain(decision.reserve)
+    expect(dialogue.textContent).toContain('Certificat de faillite × 2')
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(gestes).toEqual([['Decider', 'Valider'], ['AnnulerDecision', null]])
+    expect(screen.getByText(decision.reserve)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Valider/ }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmer la délivrance' }))
+    await waitFor(() => expect(gestes.at(-1)).toEqual(['ConfirmerDecision', 'accord-7']))
+  })
+})
+
 describe('Consultation nationale depuis la commande', () => {
   function ouvrir(consulter: (...args: unknown[]) => unknown) {
     const vue = { ...vueDeBase(), panneau: panneau() }

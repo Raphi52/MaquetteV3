@@ -86,7 +86,7 @@ public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
                                     EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "",
                                     string NomDossier = "", bool DossierNonInscrit = false, string AutreGreffe = "",
-                                    AdresseEntreprise? AdresseEntreprise = null);
+                                    AdresseEntreprise? AdresseEntreprise = null, string? ProduitDuFlux = null);
 
 /// <summary>
 /// L'adresse de l'entreprise visée par une commande, telle que son flux la porte (adresseRequisition : adresse, codePostal,

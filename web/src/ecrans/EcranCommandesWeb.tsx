@@ -64,6 +64,7 @@ import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler, ecouter } from '../pont'
 import { useConsultation } from './commandesWeb/Consultation'
+import { ConfirmationDecision, DecisionCertificat, type DecisionCw } from './commandesWeb/Decisions'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
@@ -246,6 +247,8 @@ export interface PanneauCw {
   raison?: string | null
   /** Apres la cause : ce qui manquait a son passage, mot pour mot (la consigne de l'escalier), quand il dit plus qu'elle. */
   consigne?: string | null
+  decision?: DecisionCw | null
+  passageReussi?: boolean | null
 }
 export interface ChampAdresseCw { cle: string; libelle: string; large: boolean; valeur: string }
 export interface CoordonneesCw { lectureSeule: boolean; champs: ChampAdresseCw[]; lignes: string[]; alertes: string[]; adresseCorrigee: boolean }
@@ -532,7 +535,7 @@ function ZoneTypes({ t, geste }: { t: TypesCw; geste: Geste }) {
   )
 }
 
-function ZoneNonOpposition({ n, geste }: { n: NonOppositionCw; geste: Geste }) {
+function ZoneNonOpposition({ n, decision, geste }: { n: NonOppositionCw; decision: DecisionCw | null; geste: Geste }) {
   const controle = n.controle
   const [filtre, setFiltre] = useState('')
   const montres = n.sousTypes.filter((st) => garde(filtre, st.libelle))
@@ -563,12 +566,13 @@ function ZoneNonOpposition({ n, geste }: { n: NonOppositionCw; geste: Geste }) {
           <Compteur cible="QuantiteCno" valeur={n.quantite} actif={n.quantiteActive} geste={geste} />
         </div>
         <label className="rig-tcw__case" title="À cocher si une opposition a été formée : le certificat d'opposition remplace alors les certificats de non-opposition commandés.">
-          <input type="checkbox" checked={n.certificatDOpposition} onChange={(e) => geste('CertificatDOpposition', e.currentTarget.checked)} />
+          <input type="checkbox" checked={n.certificatDOpposition} disabled={!!decision && !decision.oppositionPossible && !n.certificatDOpposition}
+                 onChange={(e) => geste('CertificatDOpposition', e.currentTarget.checked)} />
           <span>Délivrer le certificat d'opposition</span>
         </label>
       </section>
 
-      <section className="rig-tcw__zone">
+      {!decision && <section className="rig-tcw__zone">
         <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Contrôle de délivrance</span></div>
         {controle === null ? (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente">{n.sansControle}</div>
@@ -588,7 +592,7 @@ function ZoneNonOpposition({ n, geste }: { n: NonOppositionCw; geste: Geste }) {
             )}
           </>
         )}
-      </section>
+      </section>}
     </>
   )
 }
@@ -610,7 +614,7 @@ function ZoneCertificats({ c, geste }: { c: CertificatsCw; geste: Geste }) {
         </div>
       ))}
       {c.basculeFaillite && (
-        <label className="rig-tcw__case" title="La non-faillite ne peut pas être certifiée : cochez pour délivrer le certificat de faillite à sa place.">
+        <label className="rig-tcw__case" title="Le certificat de faillite remplace le certificat de non-faillite.">
           <input type="checkbox" checked={c.certificatDeFaillite} onChange={(e) => geste('CertificatDeFaillite', e.currentTarget.checked)} />
           <span>Délivrer le certificat de faillite</span>
         </label>
@@ -722,10 +726,13 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
 
       <div className="rig-tcw__detail">
         {/* La raison en tete : ce que l'automate a dit de cette commande a traiter (lot 2 du plan de l'automate). */}
+        {p.passageReussi && p.traitee && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--ok">Validée par l’automate</div>}
         {p.raison && (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5" /></svg>
-            <span><b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}</span>
+            <span>{p.passageReussi === false && 'À reprendre après le passage de l’automate · '}<b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}
+              {p.passageReussi === false && p.consigne && p.consigne !== suite && <span className="rig-tcw__consigne"> {p.consigne}</span>}
+            </span>
           </div>
         )}
         {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
@@ -811,13 +818,14 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
                   ) : (
                     <>
                       {p.types && <ZoneTypes t={p.types} geste={geste} />}
-                      {p.nonOpposition && <ZoneNonOpposition n={p.nonOpposition} geste={geste} />}
+                      {p.nonOpposition && <ZoneNonOpposition n={p.nonOpposition} decision={p.decision ?? null} geste={geste} />}
                       {p.certificats && <ZoneCertificats c={p.certificats} geste={geste} />}
                       {choix.faite && (
                         <button className="rig-tcw__lien rig-tcw__marche-replier" onClick={() => geste('Basculer', 'ChoixDeplie')}>Replier</button>
                       )}
                     </>
                   )}
+                  {p.decision && <DecisionCertificat p={p} d={p.decision} geste={geste} />}
                 </Marche>
                 <Marche e={edition}>
                   {/* Le panneau Editions de la vue du dossier, dans le flux de la marche ; ses gestes partent sous « Edition ». */}
@@ -1294,6 +1302,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       <Etiquettes etiquettes={vue.etiquettes} geste={geste} />
 
       {vue.coordonnees && <Coordonnees d={vue.coordonnees} geste={geste} />}
+      {vue.panneau?.decision?.confirmation && <ConfirmationDecision p={vue.panneau} d={vue.panneau.decision} geste={geste} />}
     </div>
   )
 }

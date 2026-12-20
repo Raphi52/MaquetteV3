@@ -20,8 +20,7 @@ public static class DecisionsCommandesWeb
     internal sealed record Fusion(string Source, string Identifiant, string? Numero, int? Procedure,
         string Generation, string? Processus, string Papier, bool RectoVerso);
     internal sealed record Piece(PieceCertificatLue Vue, Fusion? Fusion = null, int? Etablissement = null);
-    internal sealed record Calcul(DecisionCommandeWebLue Vue, Piece[] Pieces, Dictionary<string, string> Choix,
-        bool AvecNonFaillite = false);
+    internal sealed record Calcul(DecisionCommandeWebLue Vue, Piece[] Pieces, Dictionary<string, string> Choix);
 
     /// <summary>Les mêmes valeurs que Valider, dont Dossier ou NonInscrit. Rien n'est écrit.</summary>
     public static async Task<DecisionCommandeWebLue> LireAsync(SqlConnection cn, Appelant agent, string greffe, int commande,
@@ -66,7 +65,6 @@ public static class DecisionsCommandesWeb
         }
         private DateOnly? dateCommande;
         private bool affichage;
-        private bool avecNonFaillite;
         private Procedure? procedure;
         private string? refus;
 
@@ -161,7 +159,7 @@ public static class DecisionsCommandesWeb
             {
                 if (string.IsNullOrWhiteSpace(await Parametre("NOM_FICHIER_SIGNATURE")))
                     return Refuser("Signature de la lettre d'accompagnement absente.");
-                pieces.Insert(0, new(new(EscalierCommande.DocumentLettre, EcritureCommandesWeb.MaquetteLettre, 1, true, false)));
+                pieces.Insert(0, new(new(EscalierCommande.DocumentLettre, EcritureCommandesWeb.MaquetteLettre, 1, true, false, "NORMAL")));
             }
             if (pieces.Any(p => p.Fusion is null && !p.Vue.Lettre))
             {
@@ -183,7 +181,7 @@ public static class DecisionsCommandesWeb
             vue = vue with { Version = version, Reserve = Message, ConfirmationRequise = reserves.Count > 0,
                 Pieces = [.. pieces.Select(p => p.Vue)] };
             choix[ChampsDecisionCommandeWeb.Version] = version;
-            return new(vue, [.. pieces], choix, avecNonFaillite);
+            return new(vue, [.. pieces], choix);
         }
 
         private sealed record Procedure(int Id, int? Dossier, string Source, string Numero, bool? Diffusable,
@@ -285,11 +283,7 @@ public static class DecisionsCommandesWeb
             bool faillite = vue.FailliteAveree || bascule == "1";
             choix[ChampCertificatDeFaillite] = faillite ? "1" : "0";
             if (faillite) await RemplacerAsync(true, Math.Max(1, nf));
-            else if (nf > 0)
-            {
-                Ajouter(EscalierCommande.DocumentNonFaillite, nf);
-                avecNonFaillite = true;
-            }
+            else if (nf > 0) Ajouter(EscalierCommande.DocumentNonFaillite, nf);
             if (rcs == 0 && rsac == 0) return;
             if (!vue.CertificatsRcsActifs) { refus = "Les certificats de non-inscription RCS et RSAC sont désactivés dans ce greffe."; return; }
 
@@ -385,6 +379,7 @@ public static class DecisionsCommandesWeb
             if (choix.ContainsKey(ChampCertificats) || choix.ContainsKey(ChampCertificatDeFaillite)
                 || choix.ContainsKey(Etablissement) || choix.ContainsKey(ChampTypes))
             { refus = "Famille de certificat incompatible."; return; }
+            vue = vue with { QuantiteCno = exemplaires };
             var types = choix.GetValueOrDefault(SousTypes, produit).Split(',', StringSplitOptions.TrimEntries);
             if (produit == "CNO-IP" || types.Contains("CNO-IP")) { refus = "CNO-IP relève du processus IP suivi."; return; }
             if (types.Any(t => t is not ("CNO-RC" or "CNO-FS" or "CNO-TUP")) || types.Distinct().Count() != types.Length)
@@ -537,7 +532,7 @@ public static class DecisionsCommandesWeb
                     try { arret = XElement.Parse(modele.Options).Attribute("AFFICHER_AVANT_IMPRESSION")?.Value == "1"; }
                     catch (System.Xml.XmlException) { refus = $"Paramétrage de la lettre {code} illisible."; return; }
                 }
-                pieces.Add(new(new((estLettre ? "Lettre " : "Certificat ") + nom, modele.Code, quantite, estLettre, affichage && arret),
+                pieces.Add(new(new((estLettre ? "Lettre " : "Certificat ") + nom, modele.Code, quantite, estLettre, affichage && arret, modele.Papier),
                     new Fusion(modele.Source, pc ? procedure!.Source : Chiffres(cible), pc ? procedure!.Numero : null,
                         pc && !estLettre ? procedure!.Id : null, modele.Generation, modele.Processus, modele.Papier, modele.Recto)));
             }

@@ -214,12 +214,8 @@ public static partial class EcritureCommandesWeb
             var controle = decision.Vue;
             if (controle.Refus is not null) return IssueGeste.Refuser(controle.Refus);
             string? version = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Version);
-            // Le panneau actuel envoie encore la non-faillite sans version, y compris avec la
-            // non-inscription d'un non-inscrit (BaseNonInscrits.cs:128-135). Un registre seul exige sa version.
-            if (version is null && (!decision.AvecNonFaillite || controle.ConfirmationRequise || automate
-                || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Etablissement)))
-                return IssueGeste.Refuser(SansControleDelivrance);
-            if (version is not null && version != controle.Version)
+            if (string.IsNullOrEmpty(version)) return IssueGeste.Refuser(SansControleDelivrance);
+            if (version != controle.Version)
                 return IssueGeste.Refuser("Les données ou le choix ont changé. Relancez le contrôle de délivrance.");
             if (controle.ConfirmationRequise && (automate || valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Confirmation) != "1"
                 || famille == 5 && !valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite)))

@@ -838,7 +838,7 @@ internal static partial class BancAutomate
         finally { EcranCommandesWeb.Fermer(vueAgentL.Session); }
 
         await Reglage("1");
-        await DecisionsAsync(greffe.Connexion, http, Sql, Valeur, Lancer, Exiger);
+        await DecisionsAsync(greffe.Connexion, http, client, Sql, Valeur, Lancer, Exiger);
 
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));

@@ -70,14 +70,16 @@ public sealed partial class SessionCommandesWeb
     /// <summary>La commande ouverte est rattachée à un non-inscrit : ses certificats ont leurs maquettes (EscalierCommande.Maquette).</summary>
     private bool SurNonInscrit => Entite(Selection?.CibleRetenue) is { NonInscrit: true };
 
-    private string? Maquette(DocumentEdite d) => EscalierCommande.Maquette(d.Document, SurNonInscrit);
+    private string? Maquette(DocumentEdite d) => decision?.Pieces.FirstOrDefault(p => p.Libelle == d.Document)?.Maquette
+        ?? EscalierCommande.Maquette(d.Document, SurNonInscrit);
 
     private ModeleMailLu? Trouver(string? type) => string.IsNullOrWhiteSpace(type) ? null
         : Envois.Modeles.FirstOrDefault(m => string.Equals(m.Type.Trim(), type.Trim(), StringComparison.OrdinalIgnoreCase));
 
-    private string? DuGreffe(DocumentEdite d) => EscalierCommande.ModeleDuGreffe(d.Document, Envois, SurNonInscrit);
+    private string? DuGreffe(DocumentEdite d) => decision is null ? EscalierCommande.ModeleDuGreffe(d.Document, Envois, SurNonInscrit)
+        : (Trouver(Maquette(d) is { } m ? Envois.ParMaquette.GetValueOrDefault(m) : null) ?? Trouver("RCS"))?.Type;
 
-    private string? Doffice(DocumentEdite d) => EscalierCommande.ModeleDoffice(d.Document, Envois, SurNonInscrit);
+    private string? Doffice(DocumentEdite d) => Envois.EnvoiParDefaut && EstDelivre(d) ? DuGreffe(d) : null;
 
     private EnvoiLigne ChoixDe(DocumentEdite d) => EnvoisLignes.GetValueOrDefault(d.Document) ?? new EnvoiLigne(null, null, null);
 

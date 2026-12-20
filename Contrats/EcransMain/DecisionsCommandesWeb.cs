@@ -24,9 +24,15 @@ namespace RigV3.Contrats.EcransMain
         public const string Etablissement = "Etablissement";
     }
 
+    public sealed record LectureDecisionCommandeWeb(int Commande, Dictionary<string, string> Valeurs)
+    {
+        public const string Route = "/ecrans-main/{greffe}/commandes-web/decision";
+    }
+
     public sealed record ProjetFusionLu(string Cle, string Code, DateOnly? DateEffet, string? Numero, DateOnly? DateFormalite);
     public sealed record EtablissementCertificatLu(int Id, string Type);
-    public sealed record PieceCertificatLue(string Libelle, string Maquette, int Exemplaires, bool Lettre, bool AvantImpression);
+    public sealed record PieceCertificatLue(string Libelle, string Maquette, int Exemplaires, bool Lettre, bool AvantImpression,
+        string Papier = "SECURISE");
 
     /// <summary>Refus interdit l'écriture. Une réserve ou un contrôle manuel exige une confirmation
     /// du choix explicite. Une version différente impose de présenter le contrôle à nouveau.</summary>
@@ -40,6 +46,7 @@ namespace RigV3.Contrats.EcransMain
         public bool CertificatsRcsActifs { get; init; }
         public bool ControleManuel { get; init; }
         public bool OppositionPossible { get; init; }
+        public int QuantiteCno { get; init; }
         public bool ConfirmationRequise { get; init; }
         public DateOnly DateTravail { get; init; }
         public DateOnly? DerniereFormalite { get; init; }

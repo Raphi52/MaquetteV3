@@ -77,6 +77,7 @@ public static partial class EcranCommandesWeb
                                                              string geste, JsonElement valeur)
     {
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
+        if (s.IntercepterDecision(geste, valeur, out var confirme)) return s.Vue(session);
         if (branche && geste == "LancerAutomate")
         {
             var (etat, refus, eteint) = await LancerAutomateAsync(serveur!, greffe!);
@@ -98,6 +99,7 @@ public static partial class EcranCommandesWeb
             {
                 var relue = await LireAsync(serveur, greffe, s.Recherche());
                 s.Recharger(relue.Valeur, relue.Message, fermerSiExclue: false);
+                await s.ControlerAsync(serveur!, greffe!, geste);
             }
             return s.Vue(session);
         }
@@ -117,13 +119,14 @@ public static partial class EcranCommandesWeb
             var cree = r.Fait ? NonInscritCree.Lire(r.Ids) : null;
             var relu = cree is not null && s.RelectureNonInscrit(cree.Numero) is { } relecture ? await ProposerAsync(serveur!, greffe!, relecture) : default;
             s.ApresCreation(r, cree, relu.Entites ?? []);
+            await s.ControlerAsync(serveur!, greffe!, geste);
             return s.Vue(session);
         }
         // La saisie au guichet (lot 3 du plan-d8defb72) : ses gestes passent par le serveur (EcranCommandesWebGuichet.cs).
         var guichet = branche && await s.GuichetAsync(serveur!, greffe!, geste, valeur);
         var (route, demande) = !branche || guichet ? (null, null)
             : s.MiseEnAttenteEnBase(geste, valeur) is { } attente ? (RoutesTraitementCommandesWeb.MettreEnAttente, attente)
-            : s.ValidationEnBase(geste, valeur) is { } validation ? (RoutesTraitementCommandesWeb.Valider, validation)
+            : s.ValidationEnBase(geste, valeur, confirme) is { } validation ? (RoutesTraitementCommandesWeb.Valider, validation)
             : s.RejetEnBase(geste, valeur) is { } rejet ? (RoutesTraitementCommandesWeb.Rejeter, rejet)
             : ((string?)null, (GesteEcran?)null);
         if (route is not null && demande is not null)
@@ -141,8 +144,7 @@ public static partial class EcranCommandesWeb
             var relue = await LireAsync(serveur, greffe, s.Recherche());
             s.Recharger(relue.Valeur, relue.Message, fermerSiExclue: geste is "FiltrerRapide" or "ChoisirFamille");
         }
-        if (branche && s.PrendreRechercheDemandee() is { } cherche)
-            s.PoserRapprochement(await RechercherAsync(serveur!, greffe!, cherche.Siren, cherche.Raison));
+        if (branche) await RapprocherEtControlerAsync(serveur!, greffe!, session, s, geste);
         // Les dossiers proches (aucun trouve), ou ceux que l'agent tape dans le champ : une frappe deja suivie d'une autre ne se cherche pas.
         if (branche && s.PrendrePropositionsDemandees() is { } proposees && (proposees.Texte.Length == 0 || Volatile.Read(ref s.GestesEnAttente) == 0))
         {
@@ -151,6 +153,30 @@ public static partial class EcranCommandesWeb
         }
         s.SuivreGuichet();
         return s.Vue(session);
+    }
+
+    private static async Task RapprocherEtControlerAsync(ClientServeur serveur, string greffe, string session, SessionCommandesWeb s, string geste)
+    {
+        while (true)
+        {
+            if (s.PrendreRechercheDemandee() is { } cherche)
+                s.PoserRapprochement(await RechercherAsync(serveur, greffe, cherche.Siren, cherche.Raison));
+            var rattachee = s.RattacherALOuverture();
+            await s.ControlerAsync(serveur, greffe, geste);
+            if (!rattachee || !s.FailliteDOffice || s.ValidationEnBase("Decider", JsonSerializer.SerializeToElement("Valider")) is not { } validation) return;
+            // Une fermeture de l'écran oublie sa session, même pendant la lecture du dossier.
+            if (Sessions.Lire(session) != s || Volatile.Read(ref s.GestesEnAttente) != 0) return;
+            var resultat = await EcranGenere.EnvoyerGesteAsync(serveur, greffe,
+                RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Valider, greffe), validation);
+            var relue = resultat.Fait ? await LireAsync(serveur, greffe, s.Recherche()) : null;
+            s.ApresGeste(resultat, relue?.Valeur, relue?.Message);
+            geste = "Decider";
+            if (!resultat.Fait)
+            {
+                await s.ControlerAsync(serveur, greffe, geste);
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -653,23 +679,22 @@ public sealed partial class SessionCommandesWeb
     /// Le geste du serveur quand <paramref name="geste"/> valide la commande ouverte d'une session lue en base ET que son escalier
     /// est fait (un dossier RCS ou un non-inscrit retenu, le choix, l'edition) ; null sinon -- Agir dit alors la marche qui manque, rien n'est envoye.
     /// </summary>
-    internal GesteEcran? ValidationEnBase(string geste, JsonElement valeur)
-        => EnBase && Action(geste, valeur) == ActionCommande.Valider && Selection is { } c
+    internal GesteEcran? ValidationEnBase(string geste, JsonElement valeur, bool confirme = false)
+        => EnBase && (confirme || Action(geste, valeur) == ActionCommande.Valider) && Selection is { } c
+           && (!SurCertificat(c) || decision?.ConfirmationRequise == confirme)
            && BlocageValider(c, DocumentsEnCours(c)) is null && Entite(c.CibleRetenue) is { } cible && IdEnBase(cible) is { } id
-            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], ValeursValidation(c, cible, id)) { Nom = "Valider" }
+            ? new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], ValeursValidation(c, cible, id, confirme)) { Nom = "Valider" }
             : null;
 
     /// <summary>
     /// Ce que Valider envoie : le dossier (ou le non-inscrit) retenu, et LE CHOIX dont le serveur compose les documents a editer (lot 19 du plan, comme
     /// l'ecran de NeoRIG passe ses documents a TraiterCommandeWebService.ValiderAsync) -- un etat d'endettement : les codes RIG des types
-    /// recus dont la case est restee cochee (CasesTypeInscription.TypesEdites, CasesTypeInscription.cs:79-104) et la quantite ; un
-    /// certificat de non-faillite : la quantite de chaque certificat, zero quand il est bloque sur le dossier retenu (comme
-    /// <see cref="DocumentsEnCours(CommandeRecue)"/>), et le certificat de faillite delivre a la place.
+    /// recus dont la case est restee cochee (CasesTypeInscription.TypesEdites, CasesTypeInscription.cs:79-104) et la quantite ;
+    /// pour les certificats, le choix contrôlé et sa version.
     /// </summary>
-    private Dictionary<string, string> ValeursValidation(CommandeRecue c, EntiteRapprochee cible, int id)
+    private Dictionary<string, string> ValeursValidation(CommandeRecue c, EntiteRapprochee cible, int id, bool confirme)
     {
-        var champ = cible.NonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier;
-        var valeurs = new Dictionary<string, string> { [champ] = id.ToString(CultureInfo.InvariantCulture) };
+        var valeurs = Cible(cible, id);
         switch (TraitementCommandes.Groupe(c.Famille))
         {
             case FamilleCommande.EtatEndettement:
@@ -678,9 +703,10 @@ public sealed partial class SessionCommandesWeb
                 valeurs[RoutesTraitementCommandesWeb.ChampQuantite] = QuantiteInscriptions.ToString(CultureInfo.InvariantCulture);
                 break;
             case FamilleCommande.Faillite:
-                valeurs[RoutesTraitementCommandesWeb.ChampCertificats] = string.Join(";", Certificats.Select(kv =>
-                    $"{kv.Key}={(TraitementCommandes.MotifBlocage(kv.Key, cible) is not null ? 0 : kv.Value).ToString(CultureInfo.InvariantCulture)}"));
-                valeurs[RoutesTraitementCommandesWeb.ChampCertificatDeFaillite] = CertificatDeFaillite ? "1" : "0";
+            case FamilleCommande.NonOpposition:
+                AjouterChoix(c, valeurs);
+                valeurs[ChampsDecisionCommandeWeb.Version] = decision!.Version;
+                if (confirme) valeurs[ChampsDecisionCommandeWeb.Confirmation] = "1";
                 break;
         }
         AjouterEnvois(valeurs, c);
@@ -788,8 +814,7 @@ public sealed partial class SessionCommandesWeb
     /// <summary>L'etape « Type de certificat de non-opposition » et le cadre du controle, tant qu'aucun type n'est coche.</summary>
     public const string SansTypeCoche = EscalierCommande.SansTypeCoche;
 
-    /// <summary>L'etape « Type de certificat de non-opposition » en base : le controle de delivrance n'est pas joue, et l'etape le dit
-    /// (Metier/EscalierCommande.cs ; le serveur refuse aussi : EcritureCommandesWeb.SansControleDelivrance).</summary>
+    /// <summary>Le dossier retenu n'a pas encore de contrôle exploitable.</summary>
     public const string SansControleDelivrance = EscalierCommande.SansControleDelivrance;
 
     /// <summary>Une commande de la base, en CommandeRecue (les regles de l'ecran) : ses types recus en cases, ses editions de la file
@@ -854,6 +879,10 @@ public sealed partial class SessionCommandesWeb
         ReferenceClient = c.ReferenceClient,
         NumeroGestion = c.NumeroGestion,
         TypeProduit = c.TypeProduit,
+        // DetailCommandeWebNode.cs:1783-1804 (NéoRIG 75b5223b3) : précocher le type reçu.
+        // Sans flux concordant, le code de la ligne reste une proposition (FaceType).
+        SousType = c.Famille == 13 && string.Equals(c.ProduitDuFlux, c.TypeProduit, StringComparison.OrdinalIgnoreCase)
+            ? TraitementCommandes.SousTypeDuProduit(c.TypeProduit) : null,
         NumeroAffaire = c.NumeroAffaire,
         Email = c.Email,
         DateTraitement = c.DateTraitement,
