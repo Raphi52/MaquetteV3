@@ -269,7 +269,7 @@ public static class LectureAlertes
             catch (Exception e) when (e is SqlException or OperationCanceledException && !ct.IsCancellationRequested && baseGreffe.State == ConnectionState.Open) { rate?.Invoke(r.Code, e); }
             comptes.Add(new CompteAlerte(r.Code, nombre));
         }
-        return new AlertesLues([.. comptes]);
+        return new AlertesLues([.. comptes]) { CalculesLe = DateTime.UtcNow };
     }
 
     /// <summary>Ce que compte la requête <paramref name="depuis"/> (<see cref="RequeteAlerte.Depuis"/>).</summary>

@@ -55,6 +55,7 @@ import { EcranTachesLot } from '../ecrans/EcranTachesLot'
 import { EcranTeletransmission } from '../ecrans/EcranTeletransmission'
 import { EcranVerrous } from '../ecrans/EcranVerrous'
 import { EcranVisibiliteRecherche } from '../ecrans/EcranVisibiliteRecherche'
+import { EcranRecommandes } from '../ecrans/EcranRecommandes'
 import type { GestePlan, ProcVue } from './types'
 
 export interface ProprietesAiguillage {
@@ -182,6 +183,11 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4) : qui voit quoi dans la recherche « Dans tous les
       // greffes », une ligne par greffe qui cherche, une colonne par greffe vu ; ouvert par la recherche (Ctrl K).
       return <EcranVisibiliteRecherche />
+
+    case 'PROC_RECOMMANDES':
+      // Ecran NEUF de la V3 (« a maquetter », TRA-009 a TRA-012, plan-78e3a1ea lot 8) : saisir une lettre recommandee et produire son imprime,
+      // le bordereau a remettre a La Poste, le retour d'un pli et le traitement d'un courrier revenu NPAI (Pont/EcranRecommandes.cs).
+      return <EcranRecommandes />
 
     case 'PROC_TACHES_LOT':
       // Traitement EN LOT : la meme recette sur plusieurs affaires. La session

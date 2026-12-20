@@ -122,6 +122,7 @@ const lectures = {
   'EcranCommandesWeb.Fermer': () => null,
   'EcranFicheClient.Clients': () => ({ mode: 'demo', message: null, clients: [], total: 0 }),
   'EcranVisibiliteRecherche.Lire': () => ({ mode: 'serveur', matrice: { greffes: ['DEV', 'TEST'], familles: [{ nom: 'RCS', types: ['entreprise'] }], regles: [], peutModifier: false } }),
+  'EcranRecommandes.Lire': () => ({ mode: 'serveur', message: null, jour: '2026-12-20', lettres: [], plageLrCommandee: true }),
   'EcranTachesLot.Vue': () => ({ session: 'S', lots: [], recette: null, dossiers: [], dernierMessage: '' }),
   'EcranRequisitions.Ouvrir': () => ({ session: 'S', nbATraiter: 0, commandesWeb: [], criteres: { limiteDossiers: 500 },
     volet: 'resultats', nbPanier: 0, trouvees: [], panier: [], articles: null }),

@@ -1,3 +1,8 @@
+using System.Globalization;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
+using RigV3.Contrats.Socle;
+
 namespace RigV3Desktop.Pont;
 
 // ============================================================
@@ -11,11 +16,26 @@ namespace RigV3Desktop.Pont;
 //     (OuvrirProcDepuisAffaire, PlanTravail.cs) : l'onglet retient l'affaire, l'ecran
 //     en recoit le contexte (EcranProcVue.Dossier) et montre la puce « ← Dossier »,
 //     qui y ramene (geste « retourDossier ») ; fermer l'onglet y ramene aussi ;
-//   - un COURRIER (lot 9) : les modeles de courrier divers qui valent pour la nature de
-//     l'affaire remplacent la famille « courriers » de la barre ; en choisir un produit le
-//     courrier rempli avec l'affaire et le montre dans la colonne du document, ou les
-//     boutons Imprimer et Envoyer par mail du document valent pour lui.
+//   - un COURRIER (lot 9) : les modeles de courrier qui valent pour l'affaire remplacent la
+//     famille « courriers » de la barre ; en choisir un produit le courrier et le montre dans
+//     la colonne du document.
 // Le pre-remplissage de chaque ecran par ce contexte est le lot 2 du plan.
+//
+// LES COURRIERS D'UN DOSSIER DU GREFFE (TRA-013, lot 23 du plan-78e3a1ea, 20/12/2026). Ils ne
+// sont plus rediges ici : la barre propose les modeles que le serveur lit pour ce dossier
+// (GET RoutesCourriers.Modeles, lus avec le dossier ; Serveur/Socle/Courriers/CourriersDuDossier.cs,
+// la seule lecture des modeles de v2.COURRIER_JUDICIAIRE), et un clic le fait ECRIRE par le
+// serveur (POST RoutesCourriers.Ecrire) : l'edition du modele, son PDF produit par le moteur
+// commun des documents (MoteurEditions), range dans la GED et trace au journal des gestes. La
+// colonne du document montre ce PDF (le document produit de l'edition, comme une piece du
+// greffe : Pont/DossierDuGreffePieces.cs) ; un refus du serveur (droit de RIG v2, modele que la
+// V3 ne produit pas, destinataire manquant) s'y dit, comme les autres gestes refuses d'un
+// dossier du greffe (GesteNonBranche). Un dossier RCS : le courrier divers COURRIER_DIV, a la
+// societe a l'adresse de son siege ; une instance ou une procedure collective : les modeles
+// actifs de son type -- sa page ne montre pas encore les autres actions de la barre, ni de quoi
+// choisir un destinataire (un modele qui en exige un est refuse, en le disant).
+// Une affaire de la DEMONSTRATION garde ses modeles (Metier/CourriersDivers.cs) et sa redaction
+// en texte (ProduireCourrier) : aucun serveur ne la produit.
 // ============================================================
 public sealed partial class SessionPlanTravail
 {
@@ -41,15 +61,29 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>Les actions que la barre montre sur cette affaire : celles de son type,
     /// moins celles qui n'y auraient pas d'effet ou pas de droit ; la famille des courriers
-    /// cede sa place aux modeles qui valent pour la nature de l'affaire -- aucun, rien.</summary>
+    /// cede sa place aux modeles qui valent pour l'affaire -- aucun, rien. Une affaire
+    /// judiciaire du greffe n'a que ses courriers : ses ecrans ne s'ouvrent pas encore pour
+    /// elle (plan-000b8029, lot 6 : aucune action sur sa page, tests/DossierReelCheck).</summary>
     private IEnumerable<ActionDossier> ActionsDisponibles(Dossier d)
     {
+        if (Reel(d.Numero) is { Etat: EtatDuGreffe.Judiciaire }) return ActionsDossier.DesCourriers(ModelesDeLaBarre(d), []);
         var actions = ActionsDossier.Pour(d.Type).Where(a => Disponible(a, d)).ToList();
         if (!actions.Any(a => a.Code == ActionsDossier.Courriers)) return actions;
-        var courriers = ActionsDossier.DesCourriers(CourriersDivers.Pour(EcranRechAffaires.NatureDe(d.Numero)),
-                                                    actions.Where(a => a.Code != ActionsDossier.Courriers).Select(a => a.Touche));
+        var courriers = ActionsDossier.DesCourriers(ModelesDeLaBarre(d), actions.Where(a => a.Code != ActionsDossier.Courriers).Select(a => a.Touche));
         return actions.SelectMany(a => a.Code == ActionsDossier.Courriers ? courriers : [a]);
     }
+
+    /// <summary>Les modeles de la barre, UN SEUL CALCUL par affaire : pour un dossier du greffe, ceux que le serveur propose (lus avec le
+    /// dossier, LireCourriersAsync) -- aucun tant qu'ils ne sont pas lus ; pour une affaire JUDICIAIRE de la demonstration, ceux de sa nature
+    /// (Metier/CourriersDivers.cs, une liste judiciaire : un dossier RCS de la demonstration n'en a aucun, meme si la recherche lui donne
+    /// une nature d'affaire, comme 004176 « instance », Pont/EcranRechAffaires.cs).</summary>
+    // fix-ok: PlanTravailCheck rouge (2 echecs, 004176) une fois la famille ouverte au RCS -- la demonstration donnait a ce dossier RCS
+    // les courriers d'instance de sa nature de recherche ; la liste de demonstration est reservee au judiciaire (d.Type).
+    private IEnumerable<ModeleDeLaBarre> ModelesDeLaBarre(Dossier d)
+        => Reel(d.Numero) is { } reel
+            ? CourriersLus.GetValueOrDefault(reel.Greffe + "|" + d.Numero)?.Modeles.Select(m => new ModeleDeLaBarre(m.Code, m.Libelle, m.NonProduit)) ?? []
+            : d.Type != DomaineGed.Judiciaire ? []
+            : CourriersDivers.Pour(EcranRechAffaires.NatureDe(d.Numero)).Select(m => new ModeleDeLaBarre(m.Code, m.Libelle));
 
     private bool Disponible(ActionDossier a, Dossier d)
     {
@@ -131,8 +165,11 @@ public sealed partial class SessionPlanTravail
                 // Le presse-papiers est celui de la page : elle copie sans remonter le geste.
                 throw new InvalidOperationException($"L'action « {code} » se joue dans la page, pas dans la session.");
             case var courrier when courrier.StartsWith(ActionsDossier.PrefixeCourrier, StringComparison.Ordinal):
-                // Disponible, donc un modele actif de la nature de l'affaire (ActionsDisponibles).
-                ProduireCourrier(d, CourriersDivers.DeCode(courrier[ActionsDossier.PrefixeCourrier.Length..])!);
+                // Disponible, donc un modele propose pour l'affaire (ActionsDisponibles) : ecrit par le serveur pour un dossier du greffe,
+                // redige ici pour une affaire de la demonstration.
+                var modele = courrier[ActionsDossier.PrefixeCourrier.Length..];
+                if (Reel(d.Numero) is { } reel) EcrireCourrierDuGreffe(reel, modele);
+                else ProduireCourrier(d, CourriersDivers.DeCode(modele)!);
                 break;
             default:
                 var proc = Groupes.SelectMany(g => g.Procs).FirstOrDefault(p => p.Code == action.Ecran)
@@ -154,10 +191,11 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>
-    /// Ecrit un courrier divers pour l'affaire : rempli avec elle (n°, denomination, adresse
-    /// de sa fiche sommaire), adresse au destinataire que le modele demande, sous l'en-tete
-    /// du greffe du dossier (la regle du Kbis, Pont/ApercuKbis.cs), et montre dans la colonne
-    /// du document. L'etape de saisie et la piece choisie dans le classeur ne bougent pas.
+    /// Une affaire de la DEMONSTRATION : redige son courrier divers, rempli avec elle (n°,
+    /// denomination, adresse de sa fiche sommaire), adresse au destinataire que le modele
+    /// demande, sous l'en-tete du greffe de sa saisie (la regle du Kbis, Pont/ApercuKbis.cs),
+    /// et le montre dans la colonne du document. L'etape de saisie et la piece choisie dans le
+    /// classeur ne bougent pas. Un dossier du greffe n'y passe jamais : EcrireCourrierDuGreffe.
     /// </summary>
     private void ProduireCourrier(Dossier d, ModeleCourrier modele)
     {
@@ -165,7 +203,7 @@ public sealed partial class SessionPlanTravail
         var texte = CourriersDivers.Rediger(modele,
             new AffaireCourrier(d.Numero, sommaire.Designation, sommaire.Adresse),
             DestinataireDu(modele, sommaire),
-            GreffeDuDossier(d) ?? Greffes.Trouver(LireSaisie("SIEGE", "ETBLS_CODE_GREFFE")), DateTime.Today);
+            Greffes.Trouver(LireSaisie("SIEGE", "ETBLS_CODE_GREFFE")), DateTime.Today);
         // La nature « Courrier » du bouton Nouveau : son dessin et son extension.
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", DateTime.Today.ToString("dd/MM/yyyy")) with
         {
@@ -179,6 +217,103 @@ public sealed partial class SessionPlanTravail
         ApercuPage = 1;
         ImpressionOuverte = false;
         GuideVisible = true;
+    }
+
+    // ================= Les courriers d'un dossier du greffe (TRA-013, lot 23 du plan-78e3a1ea) =================
+
+    /// <summary>Les courriers proposes pour un dossier du greffe, lus sur le serveur avec le dossier, par greffe et numero : l'entite et
+    /// l'identifiant que l'ecriture attend, et les modeles. Absent : pas lus (une inscription n'en a pas ; un serveur muet n'en propose aucun).</summary>
+    private readonly Dictionary<string, CourriersProposes> CourriersLus = new(StringComparer.Ordinal);
+
+    /// <summary>Le dernier courrier parti vers le serveur depuis la barre : un banc l'attend avant de relire la vue.</summary>
+    public Task EcritureDuCourrier { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Les courriers ecrits pendant la session : chacun a sa cle de document (« courrier-3 »), comme une piece du greffe.</summary>
+    private int CourriersEcrits;
+
+    /// <summary>L'entite des courriers d'une affaire judiciaire (CourriersDuDossier) ; null pour une inscription, dont la V3 n'ecrit aucun.</summary>
+    private static string? EntiteDesCourriers(AffaireJudiciaireLue a) => a.Nature switch
+    {
+        NaturesAffaire.ProcedureCollective => RoutesCourriers.EntiteProcedureCollective,
+        NaturesAffaire.Instance => RoutesCourriers.EntiteInstance,
+        _ => null,
+    };
+
+    /// <summary>Lit les courriers que le serveur propose pour ce dossier, puis les pose sur le fil de la page : la barre les montre.</summary>
+    private async Task LireCourriersAsync(ClientServeur serveur, string greffe, string numero, string entite, int id)
+    {
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les courriers de ce dossier",
+            (s, g) => s.LireAsync<CourriersProposes>(RoutesCourriers.ModelesPour(g, entite, id.ToString(CultureInfo.InvariantCulture))));
+        Planifier(() =>
+        {
+            if (lu is { DuServeur: true, Valeur: { } proposes }) CourriersLus[greffe + "|" + numero] = proposes;
+            else CourriersLus.Remove(greffe + "|" + numero);
+        });
+    }
+
+    private static readonly DocumentPiece CourrierEnEcriture = new("lecture", "Écriture du courrier…", "Le serveur du greffe le produit en PDF.");
+
+    /// <summary>
+    /// ECRIT le courrier <paramref name="code"/> d'un dossier du greffe par le serveur : la colonne du document l'ouvre tout de suite (« Écriture
+    /// du courrier… »), puis montre son PDF, ou le refus du serveur. Le destinataire d'un dossier RCS est la societe, a l'adresse de son siege
+    /// (celle de sa fiche) ; une affaire judiciaire n'en envoie aucun : un modele qui en exige un est refuse par le serveur, qui le dit.
+    /// </summary>
+    private void EcrireCourrierDuGreffe(DossierDuGreffe reel, string code)
+    {
+        // Un second clic pendant l'ecriture (double clic) n'ecrit pas une seconde edition.
+        if (!EcritureDuCourrier.IsCompleted) return;
+        if (Base() is not (var serveur, var greffe) || greffe != reel.Greffe
+            || CourriersLus.GetValueOrDefault(reel.Greffe + "|" + reel.Affaire.Numero) is not { } proposes
+            || proposes.Modeles.FirstOrDefault(m => m.Code == code) is not { } modele) return;
+        var cle = $"courrier-{++CourriersEcrits}";
+        CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
+        {
+            Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = "PDF", Pages = 0, Cle = cle,
+        };
+        FichiersDemandes[greffe + "|" + cle] = new(CourrierEnEcriture);
+        ApercuNoeud = CourrierRedige;
+        ApercuMessage = "";
+        ApercuPage = 1;
+        ImpressionOuverte = false;
+        GuideVisible = true;
+        var demande = new DemandeCourrier(proposes.Entite, proposes.IdSource, modele.Code,
+            modele.AvecDestinataire ? reel.Lu?.Designation : null, modele.AvecDestinataire ? reel.Lu?.Identite.Adresse : null);
+        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, demande);
+    }
+
+    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, DemandeCourrier demande)
+    {
+        var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'écriture du courrier", async (s, g) =>
+        {
+            try
+            {
+                return await s.EnvoyerAsync<DemandeCourrier, ResultatGeste>(RoutesCourriers.EcrirePour(g), demande);
+            }
+            // Les refus de RIG v2 (422 : modele non produit, destinataire manquant...) et ceux d'un dossier ou d'une entite (404, 400) ; un droit
+            // manquant (403) est dit par LireAsync, avec le motif du serveur.
+            catch (ErreurServeur e) when (e.CodeHttp == 422 && RefusDuServeur(e.Corps) is { } refus) { return refus; }
+            catch (ErreurServeur e) when (e.CodeHttp is 400 or 404 && LectureEcransMain.MotifDuRefus(e) is { } motif) { return new ResultatGeste(false, motif); }
+        });
+        var resultat = envoi.Valeur ?? new ResultatGeste(false, envoi.Message ?? "Le serveur du greffe n'a pas répondu.");
+        Planifier(() => PoserCourrierEcrit(greffe, cle, resultat));
+    }
+
+    /// <summary>La reponse du serveur arrive : le courrier ecrit devient le document produit de son edition (lu comme une piece du greffe), ou dit
+    /// qu'il n'est pas ecrit. L'agent a pu ouvrir une autre piece entre-temps : elle reste affichee.</summary>
+    private void PoserCourrierEcrit(string greffe, string cle, ResultatGeste resultat)
+    {
+        var ouvert = ApercuNoeud is { } n && n.Cle == cle && ReferenceEquals(n, CourrierRedige) ? n : null;
+        if (resultat is { Fait: true, Editions: [{ IdEdition: > 0 } edition, ..] })
+        {
+            FichiersDemandes.Remove(greffe + "|" + cle);
+            DocumentsDesPieces[greffe + "|" + cle] = new DocumentLu(EtatDocument.Base, "pdf", Edition: edition.IdEdition);
+            if (ouvert is null) return;
+            ApercuMessage = resultat.Message;
+            LireLeDocument(ouvert);
+            return;
+        }
+        FichiersDemandes[greffe + "|" + cle] = new(new DocumentPiece("absent", "Courrier non écrit", "Rien n'a été écrit dans la base du greffe."));
+        if (ouvert is not null) ApercuMessage = resultat.Message;
     }
 
     /// <summary>Le destinataire qu'un modele demande : la partie (la fiche sommaire de

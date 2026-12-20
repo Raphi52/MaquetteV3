@@ -18,3 +18,10 @@ INSERT INTO v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL, DTTRV_LIBELLE, DTTRV_DATE_
     (''L14P'', ''DATE BANC PASSEE'', ''20260105'', NULL, NULL, 0, 1, 0),
     (''L14I'', ''DATE BANC INACTIVE'', ''20260105'', NULL, NULL, 0, 0, 0);
 ';
+-- Lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : l'ecran remis, ses gestes exigent la fonction GESTDATE (FORM_ACCUEIL.cs:1606-1626,
+-- soc.Droit ; la route PUT des dates de travail aussi), sur le role BANC de l'agent du banc. Le refus se joue au nom de banc.l4.sansdroit
+-- (cree par PROC_JCAISSE.sql, role BANC_L4 sans fonction) : un compte de plus entrerait dans les lignes de PROC_GESTDROITSEXP.
+-- WINS garde sa date de travail du 10/02/2026 : PROC_MMA.gestes (EcrivainMentionsEnMarge) la lit ; les gestes de ce jeu ne la changent pas.
+IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'GESTDATE')
+    INSERT INTO soc.Fonction (Code, Libelle, TypeV2, Comptabilite) VALUES ('GESTDATE', N'Dates de travail', 'DLL', 0);
+IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = 'GESTDATE') INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'GESTDATE');
