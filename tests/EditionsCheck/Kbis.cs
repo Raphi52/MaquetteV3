@@ -2,6 +2,8 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Editions;
 using UglyToad.PdfPig;
@@ -17,6 +19,8 @@ using UglyToad.PdfPig;
 //      mentions), la V3 compose le Kbis depuis SA base (la copie de dev, lecture seule ; Outils\Repetition\DonneesDev.cs, KbisDeReference) et le
 //      compare au Kbis que RIG v2 a imprime ;
 //   C. « VISUALISER » une edition KBISXML_1_PDF de la base V3 que RIG v2 n'a pas produite rend le Kbis de la V3 (MaquettesV3).
+//      Une copie neuve n'en a aucune (RIG_DEV : 0 sur 203 209, mesure du 20/12/2026) : le banc la pose alors par la V3, comme un geste
+//      (EditionsV2.DemandeEditionAsync, reglage LOT1_KBISXML_1_PDF, sans impression, « Document interne »), et la retire a la fin.
 // Les PDF sont ecrits dans %TEMP%\EditionsCheck (kbis-<cas>-v2.pdf, -v3.pdf).
 internal static partial class Programme
 {
@@ -123,13 +127,66 @@ internal static partial class Programme
         await using (var r = await cmd.ExecuteReaderAsync())
             while (await r.ReadAsync()) nonProduites.Add(r.GetInt32(0));
         var fabricables = await MaquettesV3.FabricablesAsync(v3, nonProduites, ct);
-        if (fabricables.FirstOrDefault(nonProduites.Contains) is var edition and > 0)
+        var edition = fabricables.FirstOrDefault(nonProduites.Contains);
+        int? posee = null;
+        if (edition == 0)
         {
-            var document = await MaquettesV3.DocumentEditionAsync(v3, edition, ct);
-            Exiger(document is { Type: "application/pdf", Contenu: { } c } && MotsPdf(c).Any(m => m.Texte == "Kbis"),
-                $"kbis : « Visualiser » l'edition {edition} non produite rend le Kbis de la V3 ({document?.Nom}, {document?.Contenu?.Length ?? 0} octets)");
+            // Aucune dans la base (copie neuve) : la V3 en pose une sur le premier dossier de reference, present dans la base (cas B).
+            var numero = KbisDeReference[0].Numero;
+            string? refus = null;
+            try { posee = edition = await DemandeKbisNonProduiteAsync(v3, numero, ct); }
+            catch (Exception e) when (e is InvalidDataException or InvalidOperationException or SqlException) { refus = e.Message; }
+            Exiger(refus is null && edition > 0 && (await MaquettesV3.FabricablesAsync(v3, [edition], ct)).Contains(edition),
+                $"kbis : aucune edition {Kbis.Maquette} non produite dans la base V3 ({nonProduites.Count}) ; la V3 en pose une sans impression, "
+                + $"« {EditionsRcsV2.DocumentInterne} », sur le dossier {numero} (edition {edition}), que « Visualiser » sait fabriquer"
+                + (refus is null ? "" : $" -- refus : {refus}"));
         }
-        else Exiger(false, $"kbis : aucune edition {Kbis.Maquette} non produite de la base V3 dont le dossier y est ({nonProduites.Count} non produites)");
+        try
+        {
+            if (edition > 0)
+            {
+                var document = await MaquettesV3.DocumentEditionAsync(v3, edition, ct);
+                Exiger(document is { Type: "application/pdf", Contenu: { } c } && MotsPdf(c).Any(m => m.Texte == "Kbis"),
+                    $"kbis : « Visualiser » l'edition {edition} non produite rend le Kbis de la V3 ({document?.Nom}, {document?.Contenu?.Length ?? 0} octets)");
+            }
+        }
+        finally
+        {
+            // La demande posee par le banc ne reste pas : les autres cas et le passage suivant voient la base comme avant.
+            if (posee is > 0)
+            {
+                await using var retrait = new SqlCommand("DELETE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @e AND DMNED_NUM_DOCUMENT_EDITION IS NULL", v3);
+                retrait.Parameters.AddWithValue("@e", posee.Value);
+                Exiger(await retrait.ExecuteNonQueryAsync() == 1, $"kbis : la demande {posee} posee par le banc est retiree de la base V3");
+            }
+        }
+    }
+
+    /// <summary>
+    /// La demande d'edition KBISXML_1_PDF qu'un geste de la V3 pose sans impression sur le dossier RCS <paramref name="numero"/> (comme le Kbis
+    /// d'un depot induit, EcrivainOrdonnancesASigner) : les colonnes du reglage LOT1_KBISXML_1_PDF (EditionsV2.RepriseParametreAsync), source
+    /// DOSSIER_RCS, impression coupee, destinataire « Document interne » (decision du lot 3 du plan-5c192605 : sans elle, la lettre RCS 4450383
+    /// compte le Kbis en piece jointe). Hors de toute demande (DMNED_ID_DMND vide). Rend son id ; une exception si le geste echoue.
+    /// </summary>
+    private static async Task<int> DemandeKbisNonProduiteAsync(SqlConnection v3, string numero, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await v3.BeginTransactionAsync(ct);
+        var geste = new GesteEnCours(v3, tx, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()),
+            new(1, "EditionsCheck", "EditionsCheck", false, false, false), DateTime.Now, new());
+        string idDossier;
+        await using (var r = await geste.LireAsync("SELECT CONVERT(varchar(12), Id) FROM rec.DossierRcs WHERE NumeroGestion = @n", ct, new SqlParameter("@n", numero)))
+            idDossier = await r.ReadAsync(ct) ? r.GetString(0) : throw new InvalidDataException($"le dossier {numero} n'est pas dans la base V3");
+        var (libelle, valeurs) = await EditionsV2.RepriseParametreAsync(geste, "LOT1_KBISXML_1_PDF", ct)
+            ?? throw new InvalidDataException("le reglage d'edition LOT1_KBISXML_1_PDF n'est pas dans la base V3");
+        if ((valeurs.GetValueOrDefault("DMNED_CODE_MAQUETTE") as string)?.Trim() != Kbis.Maquette)
+            throw new InvalidDataException($"le reglage LOT1_KBISXML_1_PDF ne vise pas la maquette {Kbis.Maquette}");
+        valeurs["DMNED_IMPRESSION"] = false;
+        valeurs["DMNED_AFF_AVANT_IMPRESSION"] = false;
+        valeurs["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsRcsV2.DocumentInterne;
+        var id = await EditionsV2.DemandeEditionAsync(geste, null, new EditionsV2.ParametreEdition("LOT1_KBISXML_1_PDF", libelle, "RIG_LOT_UN", null, null),
+            libelle, "DOSSIER_RCS", idDossier, null, null, ct, valeurs);
+        await tx.CommitAsync(ct);
+        return id;
     }
 
     /// <summary>
