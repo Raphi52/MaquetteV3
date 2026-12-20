@@ -8,16 +8,20 @@
 //   clic dans un volet              ouvre l'ecran, ou directement un type de dossiers ; l'etoile le met en favori
 //
 // La loupe et la place des volets s'ecrivent a meme les elements : rien ne se redessine a chaque pas de souris.
+// Les pastilles portent les icones pixel (pixels.tsx, /draft conv-3004 « Pixel chic ») et grossissent par crans.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { IconeMenu } from '../IconeMenu'
 import type { NouvelAccueilVue } from '../types'
 import { boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type LigneDock, type Morceau } from './operations'
+import { IconePixel } from './pixels'
 
 /** Le temps d'arret qui ouvre un bouton, qui passe au suivant volets ouverts, et celui qui les referme. */
 const OUVRIR = 90, CHANGER = 60, FERMER = 280
 /** De combien grossit la pastille sous la souris, et sur quelle largeur ses voisines la suivent (en diametres de pastille). */
 const LOUPE = .6, PORTEE = 1.78
+/** La loupe avance par crans, comme un pixel : 1, 1,2, 1,4 puis 1,6 fois sa taille. */
+const PALIER = LOUPE / 3
 /** Un cran de molette vaut 100 ; un pave tactile envoie de petits pas qui s'additionnent. */
 const CRAN = 60
 /** Au-dela, les types les moins pressants du volet se reunissent en une ligne. */
@@ -109,7 +113,7 @@ export function Dock({ vue, couvert, agir }: {
     const l = [...dock.current?.querySelectorAll<HTMLElement>('.na-touche') ?? []], taille = l[0]?.querySelector<HTMLElement>('.na-touche__rond')?.offsetWidth
     const centres = l.map((b) => b.offsetLeft + b.offsetWidth / 2), largeur = (centres.at(-1) ?? 0) - (centres[0] ?? 0)
     if (!taille || !largeur) return
-    const grossis = centres.map((c) => x === null ? 0 : LOUPE * Math.exp(-(((c - x) / taille) ** 2) / PORTEE ** 2))
+    const grossis = centres.map((c) => x === null ? 0 : Math.round(LOUPE * Math.exp(-(((c - x) / taille) ** 2) / PORTEE ** 2) / PALIER) * PALIER)
     const pousses = centres.map((_, i) => grossis.reduce((t, g, j) => t + (j < i ? g : j > i ? -g : 0), 0) * taille * .42), debut = pousses[0]!, pente = (pousses.at(-1)! - debut) / largeur
     l.forEach((b, i) => {
       b.style.transform = x === null ? '' : `translateX(${(pousses[i]! - debut - pente * (centres[i]! - centres[0]!)).toFixed(2)}px)`
@@ -207,7 +211,7 @@ export function Dock({ vue, couvert, agir }: {
                   aria-expanded={b.cle === cle} onClick={() => cliquer(b.cle)}>
             <i className="na-touche__rond">
               <Cerne morceaux={b.morceaux} />
-              {b.operation ? <IconeMenu operation={b.operation} classe="na-icone" /> : <IconeMenu dessin="calculatrice" classe="na-icone" />}
+              <IconePixel cle={b.cle} classe="na-icone" />
               {b.morceaux.length > 0 && <b>{somme(b.morceaux)}</b>}
             </i>
             <Nom nom={b.nom} />

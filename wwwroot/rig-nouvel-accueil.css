@@ -369,10 +369,15 @@
   background: radial-gradient(circle at 34% 24%, #fff, color-mix(in srgb, var(--na-d) 13%, var(--na-surface)) 72%);
   box-shadow: 0 calc(var(--na-u) * .25) calc(var(--na-u) * .6) rgba(var(--na-ombre), .2);
   transform-origin: 50% 100%;
-  transition: transform .14s cubic-bezier(.2, .8, .3, 1);
+  /* La loupe grossit par crans (Dock.tsx, PALIER) : la pastille saute d'un cran a l'autre, sans glisser. */
+  transition: transform .12s steps(2, jump-end);
 }
 .rig-na--nuit .na-touche__rond { background: radial-gradient(circle at 34% 24%, color-mix(in srgb, var(--na-d) 34%, var(--na-surface)), var(--na-surface) 76%); }
 .na-touche__rond .na-icone { width: calc(var(--na-u) * 1.5); height: calc(var(--na-u) * 1.5); }
+/* Les icones pixel du dock (pixels.tsx) : le corps a la couleur du metier, l'or des metaux du theme. */
+.na-pixels__or { fill: var(--na-metal-3); }
+/* Pastille visee : le corps passe a la couleur du fond, l'or s'y fondait ; il devient ce meme ton, attenue. */
+.rig-na .na-touche--visee .na-pixels__or { fill: color-mix(in srgb, currentColor 50%, transparent); }
 .na-cerne { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .na-cerne circle { stroke: var(--na-c, var(--na-filet)); stroke-width: 2.1; }
 .na-cerne circle:first-child { stroke-width: 1.2; }
