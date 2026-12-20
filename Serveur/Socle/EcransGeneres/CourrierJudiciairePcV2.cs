@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.Courriers;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurProceduresCollectives;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -50,40 +51,21 @@ internal static class CourrierJudiciairePcV2
         GesteEcran.Cle(Section, ChampAdresseAutre), GesteEcran.Cle(Section, ChampCourrielAutre),
     ];
 
-    /// <summary>Un modèle de COURRIER_JUDICIAIRE.</summary>
-    internal sealed record Modele(string Code, string Libelle, string? Parametre, bool AvecDestinataire, bool Actif, string TypeEntite);
-
     /// <summary>Le courrier prévu, contrôlé avant toute écriture : le modèle, son paramètre d'édition, son destinataire (null : le document interne) et
     /// la source de l'édition (l'entité et son numéro source).</summary>
-    internal sealed record CourrierPrevu(Modele Modele, EditionsV2.ParametreEdition Parametre, EditionsEvenementV2.Destinataire? Destinataire,
+    internal sealed record CourrierPrevu(CourriersDuDossier.ModeleJudiciaire Modele, EditionsV2.ParametreEdition Parametre, EditionsEvenementV2.Destinataire? Destinataire,
                                          string CodeSource, string? ValeurSource, string? LibelleSource, string? CorpsCourriel = null);
 
     private static string TypeEntite(ProcedureLue p) => p.Pc ? "PROCEDURE_COLLECTIVE" : "PREVENTION";
 
     private static IssueGeste Rouge(string libelle, string message) => IssueGeste.Refuser(message, [IssueGeste.Champ(Section, libelle, message)]);
 
-    /// <summary>Les modèles proposés pour la PC ou la prévention (actifs, de son type d'entité), dans l'ordre du code. Table absente : aucun.</summary>
-    internal static async Task<List<Modele>> ModelesAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct, string? code = null)
-    {
-        var modeles = new List<Modele>();
-        await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.COURRIER_JUDICIAIRE')", cn, tx))
-            if (await existe.ExecuteScalarAsync(ct) is null or DBNull) return modeles;
-        await using var cmd = new SqlCommand($"""
-            SELECT COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, CONVERT(bit, ISNULL(COUJU_WITH_DEST, 0)) AS AvecDest,
-                   CONVERT(bit, ISNULL(COUJU_ACTIF, 0)) AS Actif, COUJU_TYPE_ENTITE
-            FROM v2.COURRIER_JUDICIAIRE
-            WHERE {(code is null ? "COUJU_TYPE_ENTITE = @t AND COUJU_ACTIF = 1" : "COUJU_CODE = @c")}
-            ORDER BY COUJU_CODE
-            """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@t", TypeEntite(p)));
-        cmd.Parameters.Add(new SqlParameter("@c", (object?)code ?? DBNull.Value));
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct))
-            modeles.Add(new Modele(FormeLigne.Texte(r, "COUJU_CODE").Trim(), FormeLigne.Texte(r, "COUJU_LIBELLE").Trim(),
-                r["COUJU_CODE_PRMED"] is string prmed && prmed.Trim().Length > 0 ? prmed.Trim() : null, r["AvecDest"] is true, r["Actif"] is true,
-                FormeLigne.Texte(r, "COUJU_TYPE_ENTITE").Trim()));
-        return modeles;
-    }
+    /// <summary>Les modèles proposés pour la PC ou la prévention (actifs, de son type d'entité), dans l'ordre du code ; <paramref name="code"/> : ce
+    /// modèle, quels que soient son type et son état. Lus par la lecture commune des modèles (CourriersDuDossier.ModelesAsync, lot 23 du
+    /// plan-78e3a1ea). Table absente : aucun.</summary>
+    internal static Task<List<CourriersDuDossier.ModeleJudiciaire>> ModelesAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct,
+                                                                                string? code = null)
+        => CourriersDuDossier.ModelesAsync(cn, tx, [TypeEntite(p)], ct, code);
 
     /// <summary>Les lignes du tableau « Courriers proposés » : « Code », « Courrier », « Destinataire ».</summary>
     internal static async Task<string[][]> LignesAsync(SqlConnection cn, ProcedureLue p, CancellationToken ct)
