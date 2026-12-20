@@ -4,6 +4,8 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3Desktop;
 using static RigV3.Contrats.EcransMain.ChampsDecisionCommandeWeb;
 using static RigV3.Contrats.EcransMain.RoutesTraitementCommandesWeb;
@@ -21,14 +23,16 @@ public static class DecisionsCommandesWeb
     internal sealed record Calcul(DecisionCommandeWebLue Vue, Piece[] Pieces, Dictionary<string, string> Choix);
 
     /// <summary>Les mêmes valeurs que Valider, dont Dossier ou NonInscrit. Rien n'est écrit.</summary>
-    public static async Task<DecisionCommandeWebLue> LireAsync(SqlConnection cn, int commande,
+    public static async Task<DecisionCommandeWebLue> LireAsync(SqlConnection cn, Appelant agent, string greffe, int commande,
         IReadOnlyDictionary<string, string> valeurs, DateTime maintenant, CancellationToken ct)
-        => (await CalculerAsync(cn, null, commande, valeurs, maintenant, ct)).Vue;
+        => await AdressesCommandesWeb.AutoriseAsync(cn,agent,greffe,ct)
+            ? (await CalculerAsync(cn, null, greffe, commande, valeurs, maintenant, ct)).Vue
+            : new() { Refus = AdressesCommandesWeb.AccesRefuse };
 
-    internal static async Task<Calcul> CalculerAsync(SqlConnection cn, SqlTransaction? transaction, int commande,
+    internal static async Task<Calcul> CalculerAsync(SqlConnection cn, GesteEnCours? geste, string greffe, int commande,
         IReadOnlyDictionary<string, string> valeurs, DateTime maintenant, CancellationToken ct)
     {
-        var lecteur = new Lecture(cn, transaction, commande, valeurs, DateOnly.FromDateTime(maintenant), ct);
+        var lecteur = new Lecture(cn, geste, greffe, commande, valeurs, DateOnly.FromDateTime(maintenant), ct);
         try { return await lecteur.CalculerAsync(); }
         catch (SqlException e) when (e.Number is 207 or 208)
         {
@@ -37,7 +41,7 @@ public static class DecisionsCommandesWeb
         }
     }
 
-    private sealed class Lecture(SqlConnection cn, SqlTransaction? transaction, int commande,
+    private sealed class Lecture(SqlConnection cn, GesteEnCours? geste, string greffe, int commande,
         IReadOnlyDictionary<string, string> valeurs, DateOnly jour, CancellationToken ct)
     {
         private readonly Dictionary<string, string> choix = new(valeurs, StringComparer.Ordinal);
@@ -71,7 +75,7 @@ public static class DecisionsCommandesWeb
         // L'empreinte porte sur les entrées effectivement relues et le choix, jamais sur une décision du client.
         private async Task<List<T>> Lire<T>(string sql, Func<SqlDataReader, T> lire, params (string, object)[] parametres)
         {
-            await using var cmd = new SqlCommand(sql, cn, transaction);
+            await using var cmd = new SqlCommand(sql, cn, geste?.Transaction);
             foreach (var (nom, valeur) in parametres) cmd.Parameters.AddWithValue(nom, valeur);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             var lignes = new List<T>();
@@ -102,12 +106,16 @@ public static class DecisionsCommandesWeb
             var c = (await Lire($"""
                 SELECT CMDWB_FAMILLE,CMDWB_SIREN,CMDWB_TYPE_PRODUIT,CMDWB_DATE_COMMANDE,CMDWB_ETAT,CMDWB_ORIGINE,
                        CMDWB_DATE_MODIFICATION,CMDWB_FLUX,CMDWB_REFERENCE_COMMANDE,CMDWB_ID_DMND,
-                       {(compteur ? "CMDWB_NB_EXEMPLAIRES" : "1")}
+                       {(compteur ? "CMDWB_NB_EXEMPLAIRES" : "1")},CMDWB_CODE_GREFFE
                 FROM v2.COMMANDE_WEB WITH (HOLDLOCK) WHERE CMDWB_ID_CMDWB=@id
                 """, r => new { Famille = Convert.ToInt32(r[0]), Siren = Texte(r,1), Produit = Texte(r,2).ToUpperInvariant(),
                     Date = Date(r,3), Etat = Texte(r,4), Origine = Texte(r,5), Modification = r[6], Flux = r[7] as byte[],
-                    Reference = Texte(r,8), Demande = Texte(r,9), Nombre = Nombre(Texte(r,10)) }, ("@id",commande))).SingleOrDefault();
+                    Reference = Texte(r,8), Demande = Texte(r,9), Nombre = Nombre(Texte(r,10)), Greffe = Texte(r,11) }, ("@id",commande))).SingleOrDefault();
             if (c is null) return Refuser(EcritureCommandesWeb.Introuvable);
+            // LectureCommandesWeb.cs:336-355. La ligne appartient au greffe ouvert ; le flux peut viser son ancien code.
+            var flux = FluxCommandeWeb.Lire(c.Flux);
+            if (c.Greffe != greffe || !await AdressesCommandesWeb.DestinationsValidesAsync(cn,geste,greffe,[flux.CodeGreffe],ct))
+                return Refuser(AdressesCommandesWeb.AccesRefuse);
             if (c.Etat is not ("A" or "T")) return Refuser(EcritureCommandesWeb.DejaTraitee);
             if (c.Origine is not ("IG" or "SL")) return Refuser(RejetCommandesWeb.SaisieAuGuichet);
             if (c.Famille is not (5 or 13)) return Refuser("Cette commande ne porte pas de certificat.");
@@ -115,7 +123,6 @@ public static class DecisionsCommandesWeb
             produit = c.Produit;
             dateCommande = c.Date;
             exemplaires = Math.Max(1, c.Nombre);
-            var flux = FluxCommandeWeb.Lire(c.Flux);
             var dossier = (await Lire($"""
                 SELECT e.Id,e.Siren,{(ni ? "d.NINSC_NUM_NON_INSCRIT" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.NINSC_DATE_RADIATION" : "d.TypeRcs,d.DateRadiation")}
                 FROM {(ni ? "v2.NON_INSCRIT" : "rec.DossierRcs")} AS d WITH (HOLDLOCK)
@@ -239,17 +246,6 @@ public static class DecisionsCommandesWeb
                 if (radie) reserves.Add("Dossier radié.");
                 if (!MemeSiren) reserves.Add("SIREN absent ou différent du dossier.");
             }
-            bool possible = procedure is not null && (averee || reserves.Count > 0);
-            // NéoRIG 75b5223b3, ControlerDelivranceCertificatsService.cs:85-112,
-            // DelivranceCertificatsRcs.cs:72-76 : activation explicite de ces deux certificats.
-            bool rcsActifs = await Parametre("CERTIF_NON_RCS_RSAC_ACTIF") == "1";
-            vue = vue with { FailliteAveree = averee, FaillitePossible = possible, ControleManuel = manuel, CertificatsRcsActifs = rcsActifs };
-            string? bascule = choix.GetValueOrDefault(ChampCertificatDeFaillite);
-            if (bascule is not (null or "0" or "1")) { refus = "Choix de faillite invalide."; return; }
-            if (averee && bascule == "0") { refus = "Faillite avérée : le certificat de non-faillite est exclu."; return; }
-            if (bascule == "1" && !possible) { refus = "Aucune procédure ne permet ce certificat de faillite."; return; }
-            bool faillite = averee || bascule == "1";
-            choix[ChampCertificatDeFaillite] = faillite ? "1" : "0";
             // DetailCommandeWebNode.cs:2049-2056. Le compteur de non-faillite part à un,
             // contrairement au CNO (lignes 1783,1870-1872).
             choix.TryAdd(ChampCertificats, "NonFaillite=1;NonRcs=0;NonRsac=0");
@@ -262,6 +258,21 @@ public static class DecisionsCommandesWeb
             }
             int nf = quantites.GetValueOrDefault("NonFaillite"), rcs = quantites.GetValueOrDefault("NonRcs"),
                 rsac = quantites.GetValueOrDefault("NonRsac");
+            string? bascule = choix.GetValueOrDefault(ChampCertificatDeFaillite);
+            if (bascule is not (null or "0" or "1")) { refus = "Choix de faillite invalide."; return; }
+            // DelivranceNonFaillite.cs:138-170, CommandesWebViewModel.cs:1066-1069,1156-1171.
+            // La procédure prime. Hors procédure bloquante, l'accord porte aussi sur la substitution,
+            // mais pas sur une commande limitée au non-RCS ou au non-RSAC.
+            if (!bloque && (nf > 0 || bascule == "1")) await ControlerRessortAsync();
+            bool possible = procedure is not null && (averee || reserves.Count > 0);
+            // NéoRIG 75b5223b3, ControlerDelivranceCertificatsService.cs:85-112,
+            // DelivranceCertificatsRcs.cs:72-76 : activation explicite de ces deux certificats.
+            bool rcsActifs = await Parametre("CERTIF_NON_RCS_RSAC_ACTIF") == "1";
+            vue = vue with { FailliteAveree = averee, FaillitePossible = possible, ControleManuel = manuel, CertificatsRcsActifs = rcsActifs };
+            if (averee && bascule == "0") { refus = "Faillite avérée : le certificat de non-faillite est exclu."; return; }
+            if (bascule == "1" && !possible) { refus = "Aucune procédure ne permet ce certificat de faillite."; return; }
+            bool faillite = averee || bascule == "1";
+            choix[ChampCertificatDeFaillite] = faillite ? "1" : "0";
             if (faillite) await RemplacerAsync(true, Math.Max(1, nf));
             else if (nf > 0) Ajouter(EscalierCommande.DocumentNonFaillite, nf);
             if (rcs == 0 && rsac == 0) return;
@@ -293,6 +304,63 @@ public static class DecisionsCommandesWeb
             }
             void Ajouter(string libelle, int n, int? site = null) =>
                 pieces.Add(new(new(libelle, EscalierCommande.Maquette(libelle, ni)!, n, false, false), Etablissement:site));
+        }
+
+        // NéoRIG 75b5223b3, CertificatsFailliteRepository.cs:121-183,314-379,
+        // TypesAdresseReferentielRepository.cs:28-51. L'adresse est celle de la cible, jamais celle du flux.
+        // FichesV3.cs:89-99 : ADRESSE_BASE est reprise dans rec.Adresse. Inclure la voie dans la version
+        // pour invalider aussi un accord quand le siège déménage dans la même commune.
+        private async Task ControlerRessortAsync()
+        {
+            var adresse = (await Lire($"""
+                SELECT TOP (1) e.ETBLS_ID_ETBLS,e.ETBLS_TYPE_ADRESSE,t.R_TYPEADRESS_ANCIEN_ETABLISSEMENT,
+                       a.Id,a.CodePostal,a.Localite,a.Pays,a.EstInconnue,
+                       a.NumeroVoie,a.ComplementNumero,a.TypeVoie,a.NomVoie,a.PreAdresse,a.SuiteAdresse,
+                       a.BoitePostale,a.Cedex,a.CodeInsee,a.LieuRattache,a.DivisionTerritoriale,a.TypeSpecial,a.ValeurSpecial
+                FROM v2.ETABLISSEMENT AS e WITH (HOLDLOCK)
+                JOIN rec.Adresse AS a WITH (HOLDLOCK) ON a.Id=e.ETBLS_ID_ADRBS
+                LEFT JOIN v2.TYPE_ADRESSE AS t WITH (HOLDLOCK) ON t.R_TYPEADRESS_VALEUR=e.ETBLS_TYPE_ADRESSE
+                WHERE e.{(ni ? "ETBLS_ID_NINSC" : "ETBLS_ID_DSRCS")}=@id AND e.ETBLS_SUPPRIME=0
+                ORDER BY CASE WHEN t.R_TYPEADRESS_ANCIEN_ETABLISSEMENT=1 THEN 2
+                              WHEN t.R_TYPEADRESS_VALEUR IN ('HRM','SPM','NQS') THEN 0 ELSE 1 END,e.ETBLS_ID_ETBLS
+                """, r => new { Site=r.GetInt32(0), Type=Texte(r,1), Ancien=r[2] as bool?, Id=r.GetInt32(3),
+                    Postal=Texte(r,4), Localite=Texte(r,5), Pays=Texte(r,6), Inconnue=r.GetBoolean(7),
+                    Details=Enumerable.Range(8,r.FieldCount-8).Select(i => Texte(r,i)).ToArray() }, ("@id",cible))).SingleOrDefault();
+            if (adresse is null || adresse.Inconnue)
+            {
+                reserves.Add("Adresse de l'établissement introuvable. Confirmez le certificat choisi.");
+                return;
+            }
+            // Profil REQUI, DelivranceNonFaillite.cs:68-71,187-194 et CertificatsFailliteRepository.cs:318-326.
+            if (!adresse.Pays.Equals("FRA",StringComparison.OrdinalIgnoreCase) || adresse.Postal.Length < 3) return;
+
+            // GreffeDeLaBase.cs:29-38 : greffe réel de la base, à défaut celui de la connexion.
+            var ressort = (await Lire("""
+                SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE WITH (HOLDLOCK)
+                """, r => Texte(r,0))).SingleOrDefault();
+            if (string.IsNullOrEmpty(ressort)) ressort = greffe;
+
+            // CFE_CodeGeographique puis RigChargerCodePostal : la V3 utilise v2.COMMUNE
+            // (EcrivainInscriptionsEndettement.cs:2093-2105,2715-2733). Ne pas choisir entre deux ressorts.
+            var communes = await Lire("""
+                SELECT DISTINCT R_COMMUNE_CODE_INSEE,R_COMMUNE_COMMUNE,R_COMMUNE_CODE_POSTAL,R_COMMUNE_CODE_GREFFE
+                FROM v2.COMMUNE WITH (HOLDLOCK)
+                WHERE ISNULL(R_COMMUNE_CODE_PERIME,0)=0 AND LEFT(R_COMMUNE_CODE_POSTAL,3)=@departement
+                  AND @ville<>'' AND R_COMMUNE_COMMUNE=@ville
+                ORDER BY R_COMMUNE_CODE_INSEE,R_COMMUNE_COMMUNE,R_COMMUNE_CODE_POSTAL,R_COMMUNE_CODE_GREFFE
+                """, r => new { Insee=Texte(r,0), Ville=Texte(r,1), Postal=Texte(r,2), Greffe=Texte(r,3) },
+                ("@departement",adresse.Postal[..3]), ("@ville",adresse.Localite));
+            var codes = communes.Select(c => c.Greffe).Where(c => c.Length > 0).Distinct().ToList();
+            if (codes.Count == 0)
+                codes = await Lire("""
+                    SELECT DISTINCT R_COMMUNE_CODE_GREFFE FROM v2.COMMUNE WITH (HOLDLOCK)
+                    WHERE ISNULL(R_COMMUNE_CODE_PERIME,0)=0 AND R_COMMUNE_CODE_POSTAL=@cp
+                    ORDER BY R_COMMUNE_CODE_GREFFE
+                    """, r => Texte(r,0), ("@cp",adresse.Postal));
+            if (codes.Count > 1 && codes.Contains(ressort))
+                reserves.Add("Ressort de l'établissement incertain. Confirmez le certificat choisi.");
+            else if (!codes.Contains(ressort))
+                reserves.Add("Adresse de l'établissement hors ressort. Confirmez le certificat choisi.");
         }
 
         // TraiterCommandeWebService.cs:439-464,810-841 : date locale du geste et entreprise de la cible.

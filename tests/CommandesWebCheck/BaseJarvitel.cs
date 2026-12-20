@@ -110,6 +110,8 @@ internal static class BancJarvitel
         await Sql("""
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'JAR', N'Commandes web');
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_JARVITEL', 'Banc CommandesWeb Jarvitel');
+            INSERT INTO soc.Fonction (Code,Libelle,TypeV2) VALUES ('PROC_COMMANDES_WEB','Commandes web','V3');
+            INSERT INTO soc.RoleFonction (Role,Fonction) VALUES ('BANC_JARVITEL','PROC_COMMANDES_WEB');
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
             SELECT @idv2, @a, 'BANC', 'Agent', 'BAGENT', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC_JARVITEL' FROM soc.Compte WHERE CompteWindows = @a;
@@ -130,6 +132,7 @@ internal static class BancJarvitel
                 DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
                 DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
+                CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9325',
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
                 CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,

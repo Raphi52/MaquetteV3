@@ -42,7 +42,7 @@ internal static class BancNonInscrits
 
         await sql("""
             SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES (3186001, '7', 'RUE', 'DU MARCHE', '38000', 'GRENOBLE', 'C');
+            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (3186001, '7', 'RUE', 'DU MARCHE', '38000', 'GRENOBLE', 'FRA', 'C');
             SET IDENTITY_INSERT rec.Adresse OFF;
             SET IDENTITY_INSERT rec.Entreprise ON;
             INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, EtatInfo, FicheSommaire) VALUES
@@ -51,6 +51,9 @@ internal static class BancNonInscrits
             CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int NOT NULL PRIMARY KEY, NINSC_ID_RPRTR int NULL, NINSC_NUM_SIREN varchar(9) NULL,
                 NINSC_NUM_NON_INSCRIT varchar(11) NULL, NINSC_DATE_RADIATION datetime NULL, NINSC_ID_ADRBS int NULL);
             INSERT INTO v2.NON_INSCRIT VALUES (3180001, 3186001, NULL, '2026NI00186', NULL, 3186001), (3186002, 3186002, NULL, '2026NI00187', NULL, NULL);
+            INSERT INTO v2.INFO_GREFFE VALUES ('9318');
+            INSERT INTO v2.COMMUNE VALUES ('38185','GRENOBLE','GRENOBLE','38000','9318',0);
+            INSERT INTO v2.ETABLISSEMENT VALUES (1,NULL,3180001,'NQS',0,3186001);
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion)
                 VALUES (3186901, '2022N00186', 'N', 0, '20220101', NULL, 0, 'C', '20220101');

@@ -52,13 +52,19 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         // Ce que l'automate ferait de ces commandes, sans rien écrire (lot 2 du plan « Jarvitel agit dans RIG ») : Jarvitel le montre à l'agent,
         // qui valide lui-même par la route Valider. Une lecture : le réglage de l'automate n'y est pas lu.
         routes.MapPost(RoutesTraitementCommandesWeb.Preparer, (string greffe, PreparationCommandesWeb demande, CatalogueGreffes c, OptionsCourriels courriels,
-                                                                CancellationToken ct)
-            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await AutomateCommandesWeb.PreparerAsync(cn, demande, courriels.Production, ct))))
+                                                                HttpContext http, ServiceDroits droits, BaseRig commune, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } agent
+                    || !await AdressesCommandesWeb.AutoriseAsync(cn, agent, greffe, ct))
+                    return Results.Json(new { motif = AdressesCommandesWeb.AccesRefuse }, statusCode: StatusCodes.Status403Forbidden);
+                return Results.Ok(await AutomateCommandesWeb.PreparerAsync(cn, greffe, demande, courriels.Production, ct));
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
                               EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
-        GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
-                              EcritureCommandesWeb.Gestes, EcritureCommandesWeb.ValiderAsync);
+        GesteFaitMain.PublierPourGreffe(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
+                                       EcritureCommandesWeb.Gestes, EcritureCommandesWeb.ValiderAsync);
         // Rejeter (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour ») : le courriel à Infogreffe part APRÈS le rejet validé.
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Rejeter, EcritureCommandesWeb.Ecran, nameof(RejetCommandesWeb),
                               EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, RejetCommandesWeb.NotifierAsync);
@@ -80,8 +86,9 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
                                                                       BaseRig commune, AutomateCommandesWeb automate, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
-                if (await droits.AppelantAsync(http, commune, cn, ct) is null)
-                    return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } agent
+                    || !await AdressesCommandesWeb.AutoriseAsync(cn, agent, greffe, ct))
+                    return Results.Json(new { motif = AdressesCommandesWeb.AccesRefuse }, statusCode: StatusCodes.Status403Forbidden);
                 if (!await AutomateCommandesWeb.AllumeAsync(cn, ct))
                     return Results.Json(new ResultatGeste(false, AutomateCommandesWeb.Eteint), statusCode: StatusCodes.Status422UnprocessableEntity);
                 return Results.Ok(automate.Lancer(greffe));

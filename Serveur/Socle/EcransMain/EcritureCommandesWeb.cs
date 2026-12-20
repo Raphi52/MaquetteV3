@@ -153,7 +153,18 @@ public static partial class EcritureCommandesWeb
     /// (CommandeWebTraitementRepository.RenseignerCibleAsync :70-112), l'entreprise est celle de son répertoire, les certificats ont leurs
     /// maquettes (CodeModeleDocCertificat.Pour) et les éditions aucune source de dossier (EcritureRequiV2.DossierAsync, :108-116).
     /// </summary>
-    public static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, CancellationToken ct)
+    public static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, CancellationToken ct)
+        => await AdressesCommandesWeb.AutoriseAsync(geste.Base, geste.Agent, greffe, ct, geste)
+            ? await ValiderAsync(geste, greffe, false, ct)
+            : IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
+
+    // Le compte interne désactivé n'est jamais un agent connecté. Seule la passe du serveur utilise cette entrée.
+    internal static Task<IssueGeste> ValiderAutomateAsync(GesteEnCours geste, string greffe, CancellationToken ct)
+        => geste.Agent.CompteWindows == AutomateCommandesWeb.CompteWindows
+            ? ValiderAsync(geste, greffe, true, ct)
+            : Task.FromResult<IssueGeste>(IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse));
+
+    private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, string greffe, bool automate, CancellationToken ct)
     {
         if (!int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return IssueGeste.Refuser(Introuvable);
@@ -175,12 +186,13 @@ public static partial class EcritureCommandesWeb
         // Le flux reçu porte l'adresse de livraison des documents ; une table de banc peut ne pas avoir sa colonne.
         var colonneFlux = (await EditionsV2.ColonnesAsync(geste, "v2.COMMANDE_WEB", ct)).Contains("CMDWB_FLUX");
         await using (var r = await geste.LireAsync($"""
-            SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_ORIGINE, CMDWB_FAMILLE, CMDWB_DATE_COMMANDE, CMDWB_ID_DMND,
+            SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_ORIGINE, CMDWB_FAMILLE, CMDWB_DATE_COMMANDE, CMDWB_ID_DMND, CMDWB_CODE_GREFFE,
                    {(colonneFlux ? "CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")}
             FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(Introuvable);
+            if (FormeLigne.Texte(r, "CMDWB_CODE_GREFFE").Trim() != greffe) return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
             etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
             reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
             origine = FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim();
@@ -198,10 +210,9 @@ public static partial class EcritureCommandesWeb
         if (famille is 5 or 13)
         {
             if (geste.Demande.Ids.Length != 1) return IssueGeste.Refuser("Une seule commande par contrôle de certificat.");
-            decision = await DecisionsCommandesWeb.CalculerAsync(geste.Base, geste.Transaction, id, valeurs, geste.Maintenant, ct);
+            decision = await DecisionsCommandesWeb.CalculerAsync(geste.Base, geste, greffe, id, valeurs, geste.Maintenant, ct);
             var controle = decision.Vue;
             if (controle.Refus is not null) return IssueGeste.Refuser(controle.Refus);
-            bool automate = geste.Agent.CompteWindows == AutomateCommandesWeb.CompteWindows;
             string? version = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Version);
             if (version is null && (famille == 13 || controle.ConfirmationRequise || controle.FailliteAveree || automate
                 || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Etablissement)))
@@ -221,6 +232,8 @@ public static partial class EcritureCommandesWeb
         }
         else
         {
+            if (!await AdressesCommandesWeb.DestinationsValidesAsync(geste.Base, geste, greffe, [FluxCommandeWeb.Lire(flux).CodeGreffe], ct))
+                return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
             if (valeurs.ContainsKey(ChampsDecisionCommandeWeb.Version) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation)
                 || valeurs.ContainsKey(ChampsDecisionCommandeWeb.SousTypes) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Opposition)
                 || valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificats) || valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite))

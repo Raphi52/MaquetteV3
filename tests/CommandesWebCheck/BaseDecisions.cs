@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransMain;
 
 internal static partial class BancAutomate
@@ -13,7 +14,12 @@ internal static partial class BancAutomate
         ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_DSRCS int, PRCLL_DATE_OUVERTURE datetime,
             PRCLL_NUMERO_SOURCE varchar(40), PRCLL_NUM_PC varchar(20);
         CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int PRIMARY KEY, ETBLS_ID_DSRCS int, ETBLS_ID_NINSC int,
-            ETBLS_TYPE_ADRESSE varchar(5), ETBLS_SUPPRIME bit);
+            ETBLS_TYPE_ADRESSE varchar(5), ETBLS_SUPPRIME bit, ETBLS_ID_ADRBS int);
+        CREATE TABLE v2.TYPE_ADRESSE (R_TYPEADRESS_VALEUR varchar(5) PRIMARY KEY, R_TYPEADRESS_ANCIEN_ETABLISSEMENT bit);
+        INSERT INTO v2.TYPE_ADRESSE VALUES ('SPM',0),('NQS',0),('EPM',0),('ASM',1);
+        CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE_POURADRESSE varchar(4));
+        CREATE TABLE v2.COMMUNE (R_COMMUNE_CODE_INSEE varchar(6), R_COMMUNE_COMMUNE varchar(70),
+            R_COMMUNE_LOCALITE_POSTALE varchar(70), R_COMMUNE_CODE_POSTAL varchar(6), R_COMMUNE_CODE_GREFFE varchar(4), R_COMMUNE_CODE_PERIME bit);
         CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS int,MNTOB_ID_OBSRC int,MNTOB_CODE_MENTION varchar(10),MNTOB_DIFFUSABLE bit);
         CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(10), R_CODEMENTIO_TYPE_MENTION varchar(10));
         """;
@@ -51,12 +57,13 @@ internal static partial class BancAutomate
             reponse.EnsureSuccessStatusCode();
             return (await reponse.Content.ReadFromJsonAsync<CommandesPreparees>())!.Commandes.Single();
         }
-        async Task<bool> Valider(int id, Dictionary<string, string> choix)
+        async Task<bool> Valider(int id, Dictionary<string, string> choix, bool verifier = false)
         {
             var reponse = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Valider, Greffe),
-                new GesteEcran(TypeGeste.Decider, [id.ToString()], choix) { Nom = "Valider" });
+                new GesteEcran(TypeGeste.Decider, [id.ToString()], choix) { Nom = "Valider", Verifier = verifier });
             if (reponse.StatusCode != HttpStatusCode.UnprocessableEntity) reponse.EnsureSuccessStatusCode();
-            return (await reponse.Content.ReadFromJsonAsync<ResultatGeste>())!.Fait;
+            var resultat = (await reponse.Content.ReadFromJsonAsync<ResultatGeste>())!;
+            return verifier ? resultat.ControlesPasses && !resultat.Fait : resultat.Fait;
         }
         await Sql("""
             ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_NB_EXEMPLAIRES int;
@@ -102,8 +109,10 @@ internal static partial class BancAutomate
         // Une lecture indépendante de l'écran : la route du panneau relève du lot 4.
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
+        int idAgent = int.Parse(await valeur($"SELECT Id FROM soc.Compte WHERE IdV2={IdV2Agent}"));
+        var agent = new Appelant(idAgent, Agent, "Banc", false, false, false);
         Task<DecisionCommandeWebLue> Lire(int id, Dictionary<string,string> choix)
-            => DecisionsCommandesWeb.LireAsync(cn, id, choix, DateTime.Now, CancellationToken.None);
+            => DecisionsCommandesWeb.LireAsync(cn, agent, Greffe, id, choix, DateTime.Now, CancellationToken.None);
         async Task<string> Comptes() => await valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE),'/',(SELECT COUNT(*) FROM v2.DEMANDE_EDITION),'/',
                 (SELECT COUNT(*) FROM v2.LIGNE_EDITION),'/',(SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE),'/',
@@ -149,9 +158,140 @@ internal static partial class BancAutomate
             "réserve confirmée pour la faillite uniquement, procédure la plus récente");
         await Sql("UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_ID_RPRTR=3190004,PRCLL_ID_DSRCS=3190004 WHERE PRCLL_ID_PRCLL=3191202");
 
+        Dictionary<string,string> negatif = new() { ["Dossier"]="3190001", ["Certificats"]="NonFaillite=1", ["CertificatDeFaillite"]="0" };
+        // Le destinataire et la fiche entreprise restent à PARADOU. Seul l'établissement de la cible change.
+        // Un même code postal dessert ici deux greffes. La commune du siège prime sur le code postal.
+        await Sql("""
+            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS=10;
+            INSERT INTO v2.ETABLISSEMENT VALUES (11,3190003,NULL,'SPM',0,3190801);
+            """);
+        await VerifierReserveAdresse(3190516, "introuvable");
+        await Sql("""
+            SET IDENTITY_INSERT rec.Adresse ON;
+            INSERT INTO rec.Adresse (Id,NomVoie,CodePostal,Localite,Pays,EtatInfo)
+            VALUES (3190806,'DU SIEGE','13520','AILLEURS','FRA','C');
+            SET IDENTITY_INSERT rec.Adresse OFF;
+            INSERT INTO v2.COMMUNE VALUES ('13002','AILLEURS','AILLEURS','13520','9312',0);
+            INSERT INTO v2.ETABLISSEMENT VALUES (3,3190001,NULL,'EPM',0,3190801),(12,3190001,NULL,'SPM',0,3190806);
+            """);
+        await VerifierReserveAdresse(3190517, "hors ressort", demenagement:true);
+        // Une seule procédure non diffusable est fusionnable mais ne prouve pas une faillite.
+        // La réserve sur le siège impose l'accord sur le choix précis, même pour la substitution.
+        await Ajouter(3190519, "CNF", siren:"419000001");
+        await Sql("""
+            INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL,PRCLL_ID_RPRTR,PRCLL_ID_DSRCS,PRCLL_ETAT_PC,
+                PRCLL_DATE_OUVERTURE,PRCLL_NUMERO_SOURCE,PRCLL_NON_DIFFUSABLE)
+            VALUES (3191203,3190001,3190001,'N','20260505','SOURCE-RESERVE',0);
+            """);
+        var substitution = new Dictionary<string,string>(negatif) { ["CertificatDeFaillite"]="1" };
+        var proposee = await Lire(3190519,substitution);
+        substitution[ChampsDecisionCommandeWeb.Version] = proposee.Version;
+        compte = await Comptes();
+        exiger(proposee is { ConfirmationRequise:true, FaillitePossible:true, FailliteAveree:false, Refus:null }
+            && (await Preparer(3190519)).Valeurs is null && !await Valider(3190519,substitution) && await Comptes()==compte,
+            "choix de la faillite hors ressort : ni substitution automatique ni validation sans accord");
+        substitution[ChampsDecisionCommandeWeb.Confirmation] = "1";
+        exiger(!await Valider(3190519,new(substitution) { ["CertificatDeFaillite"]="0" }) && await Comptes()==compte
+            && await Valider(3190519,substitution) && await Pieces(3190519)=="V|LETTRE_F:1,CERT_F:1",
+            "choix de la faillite hors ressort : confirmation liée à la substitution, une lettre et un certificat");
+        await Sql("""
+            DELETE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL=3191203;
+            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS IN (3,12);
+            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=0 WHERE ETBLS_ID_ETBLS=10;
+            """);
+
+        async Task VerifierReserveAdresse(int id, string motif, bool demenagement = false)
+        {
+            await Ajouter(id, "CNF", siren:"419000001");
+            var avantLecture = await Comptes();
+            var lecture = await Lire(id, negatif);
+            var preparation = await Preparer(id);
+            exiger(lecture is { FailliteAveree:false, FaillitePossible:false, ConfirmationRequise:true, Refus:null }
+                && lecture.Reserve?.Contains(motif, StringComparison.OrdinalIgnoreCase) == true
+                && preparation.Valeurs is null && preparation.Manque == lecture.Reserve && await Comptes()==avantLecture,
+                $"adresse {motif} : même réserve à blanc sans écriture ni faillite ({lecture.Reserve ?? "aucune réserve"})");
+            await lancer();
+            var passage = (await AutomateCommandesWeb.LirePassagesAsync(cn, CancellationToken.None)).LastOrDefault(p => p.Commande==id);
+            var etat = await Pieces(id);
+            exiger(passage is { Reussi:false } && passage.Raison == lecture.Reserve && etat=="A|:",
+                $"adresse {motif} : automate bloqué, commande et éditions inchangées ({etat})");
+            var avantAccord = await Comptes();
+            var accord = new Dictionary<string,string>(negatif) { [ChampsDecisionCommandeWeb.Version]=lecture.Version };
+            exiger(!await Valider(id, accord) && await Pieces(id)=="A|:" && await Comptes()==avantAccord,
+                $"adresse {motif} : sans accord, aucune écriture de l'agent");
+            accord[ChampsDecisionCommandeWeb.Confirmation] = "1";
+            var sansChoix = new Dictionary<string,string>(accord);
+            sansChoix.Remove("CertificatDeFaillite");
+            exiger(!await Valider(id, sansChoix) && !await Valider(id,new(accord) { ["CertificatDeFaillite"]="1" })
+                && await Comptes()==avantAccord, $"adresse {motif} : ni choix implicite ni faillite forcée");
+            if (demenagement)
+            {
+                await Sql("UPDATE rec.Adresse SET NomVoie='DU NOUVEAU SIEGE' WHERE Id=3190806");
+                var relue = await Lire(id, negatif);
+                exiger(relue.Reserve==lecture.Reserve && relue.Version!=lecture.Version && !await Valider(id, accord)
+                    && await Comptes()==avantAccord && await Pieces(id)=="A|:",
+                    "adresse modifiée, même ressort : accord périmé, aucune écriture");
+                accord[ChampsDecisionCommandeWeb.Version] = relue.Version;
+            }
+            exiger(await Valider(id, accord) && !await Valider(id, accord)
+                && await Pieces(id)=="V|EFORMA1_3_IMP:1,ACNF_1_IMP:1",
+                $"adresse {motif} : choix confirmé, une lettre et un ACNF_1_IMP malgré la nouvelle tentative");
+        }
+
+        await Ajouter(3190518, "CNF", siren:"419000001");
+        var local = await Lire(3190518, negatif);
+        var temoin = new Dictionary<string,string>(negatif) { [ChampsDecisionCommandeWeb.Version]=local.Version };
+        compte = await Comptes();
+        exiger(local is { ConfirmationRequise:false, Reserve:null, Refus:null } && await Valider(3190518,temoin,verifier:true)
+            && await Pieces(3190518)=="A|:" && await Comptes()==compte, "adresse du siège dans le ressort : Vérifier passe sans écriture");
+        await Sql("UPDATE rec.Adresse SET Localite='LIEU DIT' WHERE Id=3190801");
+        var incertain = await Lire(3190518,negatif);
+        exiger(incertain is { ConfirmationRequise:true, FaillitePossible:false, Refus:null }
+            && !await Valider(3190518,temoin,verifier:true), "deux greffes pour le code postal sans commune reconnue : aucun choix imposé");
+        await Sql("UPDATE v2.COMMUNE SET R_COMMUNE_CODE_PERIME=1 WHERE R_COMMUNE_CODE_GREFFE='9312'");
+        exiger((await Lire(3190518,negatif)) is { ConfirmationRequise:false, Refus:null },
+            "code postal de la cible : repli sur le seul ressort actuel");
+        await Sql("UPDATE rec.Adresse SET Localite='PARADOU' WHERE Id=3190801");
+        await Sql("DELETE FROM soc.RoleFonction WHERE Role='BANC_AUTOMATE' AND Fonction='PROC_COMMANDES_WEB'");
+        using (var lectureInterdite = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Preparer,Greffe),
+                   new PreparationCommandesWeb([3190518])))
+        {
+            bool accepte = await Valider(3190518,temoin,verifier:true);
+            exiger(lectureInterdite.StatusCode==HttpStatusCode.Forbidden && !accepte
+                && (await Lire(3190518,negatif)) is { Refus:not null, Pieces.Length:0 }
+                && (await lancer()).Statut == HttpStatusCode.Forbidden && await Comptes()==compte,
+                $"droit retiré : préparation et validation refusées ({(int)lectureInterdite.StatusCode}, accepté={accepte})");
+        }
+        await Sql("INSERT INTO soc.RoleFonction (Role,Fonction) VALUES ('BANC_AUTOMATE','PROC_COMMANDES_WEB')");
+        await Sql("UPDATE soc.Compte SET CodeGreffe='9312' WHERE CompteWindows=@a", ("@a",Agent));
+        exiger(!await Valider(3190518,temoin,verifier:true) && await Comptes()==compte, "autre greffe de l'agent : validation refusée");
+        await Sql("UPDATE soc.Compte SET CodeGreffe=@g WHERE CompteWindows=@a", ("@g",Greffe), ("@a",Agent));
+        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9312' WHERE CMDWB_ID_CMDWB=3190518");
+        exiger((await Preparer(3190518)).Valeurs is null && !await Valider(3190518,temoin,verifier:true)
+            && await Comptes()==compte, "greffe de la ligne différent : préparation et validation refusées");
+        await Sql("""
+            UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9319' WHERE CMDWB_ID_CMDWB=3190518;
+            CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) PRIMARY KEY, R_CODEGREFFE_ETAT varchar(1),
+                R_CODEGREFFE_VILLE varchar(40), R_CODEGREFFE_LIBELLE_ECRAN varchar(40));
+            INSERT INTO v2.CODE_GREFFE VALUES ('9312','1','Autre','Autre'),('9317','1','Ancien','Ancien'),('9999','0','Essai','Essai');
+            CREATE TABLE v2.ANCIEN_CODE_GREFFE (ANCIEN_CODE varchar(4), NOUVEAU_CODE varchar(4));
+            INSERT INTO v2.ANCIEN_CODE_GREFFE VALUES ('9317','9319');
+            """);
+        foreach (var code in new[] { "9312", "9317", "9999", "4242" })
+        {
+            var xml = Encoding.UTF8.GetString(Flux("IG-CERT-3190518","419000001")).Replace("ET-CP","CNF")
+                .Replace("<siren>", $"<codeGreffe>{code}</codeGreffe><siren>");
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX=@x WHERE CMDWB_ID_CMDWB=3190518", ("@x",Encoding.UTF8.GetBytes(xml)));
+            var controle = await Lire(3190518, negatif);
+            temoin[ChampsDecisionCommandeWeb.Version] = controle.Version;
+            bool permis = code != "9312";
+            exiger(((await Preparer(3190518)).Valeurs is not null)==permis && await Valider(3190518,temoin,verifier:true)==permis
+                && await Comptes()==compte && await Pieces(3190518)=="A|:",
+                $"greffe du flux {code} : seul un autre greffe actif bloque la commande locale");
+        }
+
         await Ajouter(3190503, "CNF", siren:"419000001");
         await Sql("UPDATE rec.DossierRcs SET DateRadiation='20260901' WHERE Id=3190001");
-        Dictionary<string,string> negatif = new() { ["Dossier"]="3190001", ["Certificats"]="NonFaillite=1", ["CertificatDeFaillite"]="0" };
         var radiation = await Lire(3190503, negatif);
         exiger(radiation is { FailliteAveree:false, FaillitePossible:false, ConfirmationRequise:true }
             && !await Valider(3190503, new(negatif) { ["CertificatDeFaillite"]="1", [ChampsDecisionCommandeWeb.Confirmation]="1",
@@ -211,7 +351,7 @@ internal static partial class BancAutomate
         cno[ChampsDecisionCommandeWeb.Version] = tot.Version;
         exiger(tot is { Jours:8, Seuil:9, ConfirmationRequise:true, Refus:null } && !await Valider(3190505,cno)
             && (await Preparer(3190505)).Valeurs is null, $"J-1, dernière formalité de la bonne entreprise, réserve ({tot.Refus})");
-        var travail = await DecisionsCommandesWeb.LireAsync(cn,3190505,cno,tot.DateTravail.AddDays(1).ToDateTime(TimeOnly.MinValue),CancellationToken.None);
+        var travail = await DecisionsCommandesWeb.LireAsync(cn,agent,Greffe,3190505,cno,tot.DateTravail.AddDays(1).ToDateTime(TimeOnly.MinValue),CancellationToken.None);
         exiger(travail is { Jours:9, Seuil:9, ConfirmationRequise:false, Refus:null } && travail.Version!=tot.Version,
             "le délai et la version suivent la date locale fournie au contrôle");
         await Sql("UPDATE v2.PASSAGE_CFE SET PSSGC_DATE_CFE=DATEADD(day,-9,GETDATE()) WHERE PSSGC_ID_PSSCF=1");
@@ -309,7 +449,8 @@ internal static partial class BancAutomate
         await Ajouter(3190512,"CNF",siren:"419000001");
         await Sql("""
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('CETBNQ_1_IMP','Non-inscription établissement');
-            INSERT INTO v2.ETABLISSEMENT VALUES (1,3190001,NULL,'APA',0),(2,3190001,NULL,'APA',0);
+            UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS=10;
+            INSERT INTO v2.ETABLISSEMENT VALUES (1,3190001,NULL,'APA',0,NULL),(2,3190001,NULL,'APA',0,NULL);
             """);
         Dictionary<string,string> rcs = new() { ["Dossier"]="3190001", ["Certificats"]="NonFaillite=0;NonRcs=2", ["CertificatDeFaillite"]="0" };
         var ferme = await Lire(3190512, new(rcs) { [ChampsDecisionCommandeWeb.Etablissement]="2" });

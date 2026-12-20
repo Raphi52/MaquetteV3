@@ -186,13 +186,17 @@ public static class LectureCommandesWeb
     /// état seulement (l'automate lit toutes les commandes à traiter, « A », quel que soit l'historique du greffe). Avec elles, le dernier
     /// passage de l'automate sur chacune (AutomateCommandesWeb.LirePassagesAsync), aucun sans journal des gestes. L'écran ne lit pas ici :
     /// <see cref="LireTableauAsync"/>.</summary>
-    public static async Task<CommandesWebLues> LireAsync(SqlConnection baseGreffe, CancellationToken ct, int plafond = Plafond, string? etat = null)
+    public static async Task<CommandesWebLues> LireAsync(SqlConnection baseGreffe, CancellationToken ct, int plafond = Plafond,
+                                                       string? etat = null, string? greffe = null)
     {
         var b = await SonderAsync(baseGreffe, ct);
-        var (lues, total) = await LireLignesAsync(baseGreffe, Requete(b, "@etat IS NULL OR c.CMDWB_ETAT = @etat", Ordre(TableauxCommandesWeb.ATraiter), true), ct,
+        var filtre = "(@etat IS NULL OR c.CMDWB_ETAT = @etat)" + (greffe is null ? "" : " AND c.CMDWB_CODE_GREFFE = @greffe");
+        var (lues, total) = await LireLignesAsync(baseGreffe, Requete(b, filtre, Ordre(TableauxCommandesWeb.ATraiter), true), ct,
                                                   new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
+                                                  new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = (object?)greffe ?? DBNull.Value },
                                                   new SqlParameter("@etat", SqlDbType.Char, 1) { Value = (object?)etat ?? DBNull.Value });
-        var lignes = await CompleterAsync(baseGreffe, b, lues, ct);
+        var autres = greffe is not null && b.Flux && b.Greffes ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : null;
+        var lignes = await CompleterAsync(baseGreffe, b, lues, ct, autres);
         return new CommandesWebLues(lignes, total, await PassagesAsync(baseGreffe, b, lignes, ct));
     }
 

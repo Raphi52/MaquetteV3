@@ -82,6 +82,8 @@ internal static class BancGuichet
         await Sql("""
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'GUI', N'Guichet');
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_GUICHET', 'Banc CommandesWeb guichet');
+            INSERT INTO soc.Fonction (Code,Libelle,TypeV2) VALUES ('PROC_COMMANDES_WEB','Commandes web','V3');
+            INSERT INTO soc.RoleFonction (Role,Fonction) VALUES ('BANC_GUICHET','PROC_COMMANDES_WEB');
             INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
             SELECT @idv2, @a, 'BANC', 'Guichet', 'BGUI', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC_GUICHET' FROM soc.Compte WHERE CompteWindows = @a;

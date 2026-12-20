@@ -204,7 +204,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                                           Func<DateTime> maintenant, Action<int, Exception> signaler, CancellationToken ct)
     {
         if (!await AllumeAsync(baseGreffe, ct)) return new BilanAutomate(greffe, false, [], 0, Eteint);
-        var aTraiter = await ATraiterAsync(baseGreffe, ct);
+        var aTraiter = await ATraiterAsync(baseGreffe, greffe, ct);
         if (aTraiter.Length == 0) return new BilanAutomate(greffe, true, [], 0, "Automate des commandes web : aucune commande à traiter.");
 
         var automate = await AgentAsync(baseGreffe, ct);
@@ -216,7 +216,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
             ct.ThrowIfCancellationRequested();
             try
             {
-                if (await TraiterAsync(baseGreffe, commande, automate, envois, numeros, maintenant(), ct) is { } passage) passages.Add(passage);
+                if (await TraiterAsync(baseGreffe, greffe, commande, automate, envois, numeros, maintenant(), ct) is { } passage) passages.Add(passage);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -241,8 +241,9 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     /// <summary>Toutes les commandes que l'automate examine : à traiter (A), reçues d'Infogreffe ou du site local -- jamais une saisie au
     /// guichet (MAN) --, sans le plafond de l'écran : il lit les plus anciennes, tous états confondus, et un greffe qui en a plus en
     /// historique n'y montrerait jamais les nouvelles. La passe et la préparation de Jarvitel (<c>PreparerAsync</c>, la route « Préparer ») les lisent ainsi.</summary>
-    private static async Task<CommandeWebLue[]> ATraiterAsync(SqlConnection cn, CancellationToken ct)
-        => [.. (await LectureCommandesWeb.LireAsync(cn, ct, int.MaxValue, etat: "A")).Lignes.Where(c => c.Etat == "A" && c.Origine is ("IG" or "SL"))];
+    private static async Task<CommandeWebLue[]> ATraiterAsync(SqlConnection cn, string greffe, CancellationToken ct)
+        => [.. (await LectureCommandesWeb.LireAsync(cn, ct, int.MaxValue, etat: "A", greffe: greffe))
+            .Lignes.Where(c => c.Etat == "A" && c.Origine is ("IG" or "SL"))];
 
     /// <summary>
     /// Ce que l'automate décide pour une commande, SANS RIEN ÉCRIRE : le rattachement, les choix par défaut, la règle qui ferme Valider et,
@@ -258,11 +259,13 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     /// n'est écrit. <paramref name="choisi"/> : le dossier (ou le non-inscrit) que l'agent a choisi à la place du rapprochement direct ;
     /// l'automate n'en choisit jamais (null).
     /// </summary>
-    private static async Task<Preparation> PreparerAsync(SqlConnection cn, CommandeWebLue c, EnvoisCommandesWebLus envois, EntrepriseLue? choisi,
+    private static async Task<Preparation> PreparerAsync(SqlConnection cn, string greffe, CommandeWebLue c, EnvoisCommandesWebLus envois, EntrepriseLue? choisi,
                                                          CancellationToken ct, DateTime? maintenant = null)
     {
         var groupe = EscalierCommande.GroupeFamille(c.Famille);
         var famille = EscalierCommande.LibelleFamille(c.Famille);
+        if (c.AutreGreffe.Length > 0)
+            return new(c, famille, [], null, [], [], [], [], AdressesCommandesWeb.AccesRefuse, null);
 
         // 1. Le rapprochement direct : un seul dossier possible -- ou celui que l'agent a choisi.
         var trouves = choisi is not null ? [choisi] : await RapprocherAsync(cn, c.Siren, c.Denomination, ct);
@@ -287,7 +290,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
         }
         else if (cible is not null)
         {
-            var calcul = await DecisionsCommandesWeb.CalculerAsync(cn, null, c.Id, valeurs, maintenant ?? DateTime.Now, ct);
+            var calcul = await DecisionsCommandesWeb.CalculerAsync(cn, null, greffe, c.Id, valeurs, maintenant ?? DateTime.Now, ct);
             decision = calcul.Vue;
             valeurs = calcul.Choix;
             documents = [.. decision.Pieces.Where(p => !p.Lettre).Select(p => p.Libelle)];
@@ -316,9 +319,9 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     /// par le geste Valider, avec les valeurs rendues. Une commande hors de la passe (plus à traiter, saisie au guichet, inconnue) le dit
     /// (<see cref="HorsDeLaPasse"/>), comme un dossier choisi introuvable (<see cref="ChoixIntrouvable"/>).
     /// </summary>
-    internal static async Task<CommandesPreparees> PreparerAsync(SqlConnection cn, PreparationCommandesWeb demande, bool production, CancellationToken ct)
+    internal static async Task<CommandesPreparees> PreparerAsync(SqlConnection cn, string greffe, PreparationCommandesWeb demande, bool production, CancellationToken ct)
     {
-        var aTraiter = (await ATraiterAsync(cn, ct)).ToDictionary(c => c.Id);
+        var aTraiter = (await ATraiterAsync(cn, greffe, ct)).ToDictionary(c => c.Id);
         var envois = await EnvoisCommandesWeb.LireAsync(cn, production, ct);
         var rattachements = new Dictionary<int, RattachementCommandeWeb>();
         foreach (var r in demande.Rattachements ?? []) rattachements[r.Commande] = r;
@@ -341,7 +344,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                                    ChoixIntrouvable, [], null));
                 continue;
             }
-            var p = await PreparerAsync(cn, c, envois, choisi, ct);
+            var p = await PreparerAsync(cn, greffe, c, envois, choisi, ct);
             preparees.Add(new CommandePreparee(id, c.Reference, p.Famille, p.Trouves.Length, p.Cible, choisi is not null, p.Codes, p.Documents,
                                                p.Envois, p.Manque, [.. p.Marches.Select(m => new MarcheValider(m.Nom, m.Manque))], p.Valeurs)
                 { Decision = p.Decision });
@@ -358,11 +361,11 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                            + "propositions.";
 
     /// <summary>Le passage sur une commande ; null quand elle n'est plus à traiter (traitée entre-temps, sur un autre poste).</summary>
-    private static async Task<PassageAutomate?> TraiterAsync(SqlConnection cn, CommandeWebLue c, Appelant automate, EnvoisCommandesWebLus envois,
+    private static async Task<PassageAutomate?> TraiterAsync(SqlConnection cn, string greffe, CommandeWebLue c, Appelant automate, EnvoisCommandesWebLus envois,
                                                             DistributeurNumeros numeros, DateTime maintenant, CancellationToken ct)
     {
         // 1 à 3 : le rapprochement direct, les choix par défaut, la règle qui ferme Valider (PreparerAsync, partagée avec Jarvitel).
-        var p = await PreparerAsync(cn, c, envois, choisi: null, ct, maintenant);
+        var p = await PreparerAsync(cn, greffe, c, envois, choisi: null, ct, maintenant);
         var (famille, trouves) = (p.Famille, p.Trouves);
         if (p.Manque is { } manque) return await NoterRateAsync(cn, automate, c, famille, manque, trouves.Length, ct);
 
@@ -370,7 +373,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
         var geste = new GesteEcran(TypeGeste.Decider, [c.Id.ToString(CultureInfo.InvariantCulture)], p.Valeurs!) { Nom = "Valider" };
         var resultat = await EcrivainsEcrans.JouerAsync(EcritureCommandesWeb.Ecran, nameof(AutomateCommandesWeb), async (g, jeton) =>
         {
-            var issue = await EcritureCommandesWeb.ValiderAsync(g, jeton);
+            var issue = await EcritureCommandesWeb.ValiderAutomateAsync(g, greffe, jeton);
             if (issue is IssueGeste.Fait fait)
                 await NoterAsync(g.Base, g.Transaction, g.Agent, c, famille, true, fait.Message, trouves.Length, jeton);
             return issue;
