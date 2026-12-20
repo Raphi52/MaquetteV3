@@ -40,12 +40,13 @@ public sealed record VueApplication(string Theme, string Panneaux, int Geste, bo
 /// <summary>Un geste de la page pour le plan de travail, numerote par la page.</summary>
 public sealed record GestePlan(string Nom, JsonElement Valeur, int Numero);
 
-/// <param name="Verbe">La pastille du verbe du menu qui range la vue ; nul hors du menu.</param>
+/// <param name="Verbe">L'operation du menu qui range la vue, dont l'onglet porte le dessin ; nul hors du menu.</param>
 public sealed record OngletBarreVue(string Code, string Libelle, bool Actif, bool Detache, bool Glisse,
                                     VerbeOngletVue? Verbe);
-/// <summary>Le verbe d'un onglet, tel que le menu de gauche le dessine (MomentMenu) :
-/// <paramref name="Teinte"/> nomme sa couleur, <paramref name="Signe"/> le symbole de sa pastille.</summary>
-public sealed record VerbeOngletVue(string Titre, string Teinte, string Signe);
+/// <summary>L'operation d'un onglet (MomentMenu) : son <paramref name="Titre"/>, ou son domaine
+/// (<paramref name="Teinte"/>) quand la barre du bas le regroupe en un bouton, choisit le dessin de
+/// l'onglet, le meme que ce bouton (web/src/accueil/nouveau/illustrationsDock.tsx, cleOnglet).</summary>
+public sealed record VerbeOngletVue(string Titre, string Teinte);
 
 public sealed record DefilementVue(int Numero, int Index, bool Doux);
 
@@ -351,7 +352,7 @@ public sealed partial class SessionPlanTravail
                 ? Onglets.Onglets.Select(o => new OngletBarreVue(
                       o.Code, o.Libelle, ReferenceEquals(Onglets.Actuel, o), o.Detache,
                       GlisseEnCours && GlisseCode == o.Code,
-                      MenuAccueil.VerbeDe(o.Code) is { } v ? new VerbeOngletVue(v.Titre, v.Teinte, v.Signe) : null)).ToArray()
+                      MenuAccueil.VerbeDe(o.Code) is { } v ? new VerbeOngletVue(v.Titre, v.Teinte) : null)).ToArray()
                 : null,
             FinsDeGlisse,
             proc,

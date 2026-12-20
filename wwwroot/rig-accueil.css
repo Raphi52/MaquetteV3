@@ -116,22 +116,20 @@
 /* 2026-11-18 (« Ivoire chaud ») : les SEPT verbes du menu prennent la famille
    de l'or, une teinte par mode (jetons --rig-verbe-* de rig-charte.css) ; le
    voile se calcule depuis la teinte. Les autres teintes ne sont pas montrees
-   par le menu des verbes et restent telles quelles. La pastille de l'onglet
-   d'une vue (.rig-vonglet__verbe, 19/11/2026) prend la teinte de son verbe
-   ICI : le menu et la barre du haut ne peuvent pas diverger. */
-.rig-menu__groupe--rcs, .rig-vonglet__verbe--rcs { --teinte: var(--rig-verbe-ouvrir);     --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
-.rig-menu__groupe--jud, .rig-vonglet__verbe--jud { --teinte: var(--rig-verbe-trouver);    --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+   par le menu des verbes et restent telles quelles. */
+.rig-menu__groupe--rcs { --teinte: var(--rig-verbe-ouvrir);     --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+.rig-menu__groupe--jud { --teinte: var(--rig-verbe-trouver);    --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
 .rig-menu__groupe--doc    { --teinte: #10B981; --teinte-faible: rgba(16,185,129,.14); }
-.rig-menu__groupe--compta, .rig-vonglet__verbe--compta { --teinte: var(--rig-verbe-facturer);   --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
-.rig-menu__groupe--reg, .rig-vonglet__verbe--reg { --teinte: var(--rig-verbe-configurer); --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+.rig-menu__groupe--compta { --teinte: var(--rig-verbe-facturer);   --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+.rig-menu__groupe--reg { --teinte: var(--rig-verbe-configurer); --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
 /* Le menu suit les GESTES du metier : chaque geste porte sa couleur, pour
    reconnaitre ou l'on est avant d'avoir lu le titre. */
 .rig-menu__groupe--pers   { --teinte: #EC4899; --teinte-faible: rgba(236,72,153,.14); }
-.rig-menu__groupe--mod, .rig-vonglet__verbe--mod { --teinte: var(--rig-verbe-modifier);   --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+.rig-menu__groupe--mod { --teinte: var(--rig-verbe-modifier);   --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
 .rig-menu__groupe--aud    { --teinte: #0EA5E9; --teinte-faible: rgba(14,165,233,.14); }
 .rig-menu__groupe--edit   { --teinte: #84CC16; --teinte-faible: rgba(132,204,22,.14); }
-.rig-menu__groupe--surv, .rig-vonglet__verbe--surv { --teinte: var(--rig-verbe-surveiller); --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
-.rig-menu__groupe--fin, .rig-vonglet__verbe--fin { --teinte: var(--rig-verbe-terminer);   --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+.rig-menu__groupe--surv { --teinte: var(--rig-verbe-surveiller); --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
+.rig-menu__groupe--fin { --teinte: var(--rig-verbe-terminer);   --teinte-faible: color-mix(in srgb, var(--teinte) 20%, transparent); }
 /* Sur le rail encre, une teinte ecrite en TEXTE (sous-titre ouvert, survol)
    s'eclaircit : le bleu #4560C2 tombe a 2,9:1 sur l'encre. Sur un rail clair
    (« Violet pilules »), --rig-rail-melange la fonce au lieu de l'eclaircir. */
@@ -3422,11 +3420,14 @@
   font-size: 13px; font-weight: 600;
 }
 .rig-vonglet__sorti { flex: none; font-size: 10px; color: var(--rig-texte-3); }
-/* La pastille du verbe (19/11/2026) : celle du menu de gauche
-   (.rig-menu__pastille, 18 px, signe blanc, teinte du verbe posee avec celle
-   des groupes du menu), un peu effacee sauf sur l'onglet ouvert ou survole. */
+/* Le dessin de l'operation (conv-3004) : celui de son bouton de la barre du bas
+   (illustrationsDock.tsx), sans rond, un peu efface sauf sur l'onglet ouvert ou
+   survole. Ses couleurs : StyleDessinsBarre (commandesWeb/Illustrations.tsx). */
+.rig-vonglet__verbe { flex: none; display: block; opacity: .85; transition: opacity .15s ease; }
 .rig-vonglet:hover .rig-vonglet__verbe,
 .rig-vonglet--actif .rig-vonglet__verbe { opacity: 1; }
+.rig-dessin-barre { display: block; overflow: visible; }
+.rig-vonglet__verbe .rig-dessin-barre { width: 21px; height: 20px; }
 /* La croix : toujours sur l'onglet actif, au survol sur les autres. Cachee,
    elle ne prend AUCUNE place (16/12/2026) : largeur nulle, et une marge qui
    annule l'ecart de 6 px de l'onglet. Elle gardait ses 26 px, et quatorze
@@ -3451,7 +3452,7 @@
   width: 38px; flex: none; align-self: center;
   padding: 0; justify-content: center; font: inherit;
 }
-.rig-vonglet--maison svg { width: 15px; height: 15px; display: block; }
+.rig-vonglet--maison .rig-dessin-barre { width: 22px; height: 21px; }
 /* LE « + », dernier galet : il ouvre l'accueil sans fermer les onglets. */
 .rig-vonglet--plus {
   width: 32px; flex: none; align-self: center;

@@ -16,13 +16,28 @@ function palette() {
   return habitDe(rigTheme ?? 'clair', matiere)
 }
 
-// Un seul abonnement pour l'écran entier, y compris dans une fenêtre détachée.
-export const StyleIllustrations = memo(function StyleIllustrations() {
-  const habit = useSyncExternalStore(suivreTheme, palette)
+/** Les couleurs des dessins (papier, encre, metaux du theme) posees sur `portee` : hors de l'accueil, les variables
+ *  --na-* n'existent pas. */
+function tons(portee: string, habit: ReturnType<typeof palette>) {
   const tons = Object.entries(habit.style).map(([nom, valeur]) => `${nom}:${valeur}`).join(';')
   const ombre = habit.nuit ? 'color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte))' : 'rgb(var(--na-ombre))'
   const feuille = habit.nuit ? '57%, var(--na-texte)' : '38%, var(--na-surface)'
-  return <style>{`.rig-tcw .tcw-dessin{${tons};--na-encre:${ombre};--na-papier:color-mix(in srgb, var(--na-metal-2) ${feuille})}${styles}`}</style>
+  return `${portee}{${tons};--na-encre:${ombre};--na-papier:color-mix(in srgb, var(--na-metal-2) ${feuille})}`
+}
+
+// Un seul abonnement pour l'écran entier, y compris dans une fenêtre détachée.
+export const StyleIllustrations = memo(function StyleIllustrations() {
+  const habit = useSyncExternalStore(suivreTheme, palette)
+  return <style>{tons('.rig-tcw .tcw-dessin', habit) + styles}</style>
+})
+
+/** Les memes couleurs pour les dessins de la barre du haut (onglets, maison, Jarvitel : conv-3004), hors de l'accueil. */
+export const StyleDessinsBarre = memo(function StyleDessinsBarre() {
+  const habit = useSyncExternalStore(suivreTheme, palette)
+  return <style>{tons('.rig-dessin-barre', habit) + '.rig-dessin-barre{'
+    + '--na-laque:color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));'
+    + '--na-reflet:color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));'
+    + '--na-tranche-papier:color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2))}'}</style>
 })
 
 export const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'

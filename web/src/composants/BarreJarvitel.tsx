@@ -25,6 +25,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { IconeDock } from '../accueil/nouveau/illustrationsDock'
 import { arreter, type GesteIle } from '../accueil/types'
 import { appeler, ecouter } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
@@ -175,10 +176,8 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
     <div className="rig-jarvitel rig-panneau rig-panneau--groupe" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       <div className="rig-jarvitel__zone" onMouseDown={arreter}>
         <form className="rig-jarvitel__champ" onSubmit={envoyer}>
-          <svg className="rig-jarvitel__etoile" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
-               strokeWidth="1.4" strokeLinejoin="round">
-            <path d="M8 1.6 9.55 6.45 14.4 8 9.55 9.55 8 14.4 6.45 9.55 1.6 8 6.45 6.45z" />
-          </svg>
+          {/* La bulle et son etincelle, dessinees comme la barre du bas de l'accueil (conv-3004). */}
+          <IconeDock cle="Jarvitel" classe="rig-dessin-barre rig-jarvitel__etoile" />
           <input className="rig-jarvitel__saisie" type="text" value={saisie} maxLength={PHRASE_AU_PLUS}
                  aria-label="Écrire à Jarvitel" autoComplete="off" spellCheck disabled={ferme}
                  placeholder={ferme ? INDISPONIBLE : 'Une question, un problème ? Écrivez à Jarvitel…'}

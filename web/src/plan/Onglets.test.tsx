@@ -8,13 +8,15 @@ import type { GestePlan, OngletBarreVue } from './types'
 
 afterEach(cleanup)
 
-// La pastille du verbe (« Onglet fondu » n°3, 19/11/2026) : chaque onglet porte
-// la pastille de l'operation du menu qui range sa vue (MenuAccueil.VerbeDe, C#).
+// Le dessin de l'operation (conv-3004, a la place de la pastille du verbe) : chaque onglet porte
+// le dessin du bouton de la barre du bas qui range sa vue (MenuAccueil.VerbeDe, C#), sans rond.
 const onglets: OngletBarreVue[] = [
   { code: 'PROC_DEMANDE', libelle: 'Demandes recues', actif: true, detache: false, glisse: false,
-    verbe: { titre: 'Formalités', teinte: 'rcs', signe: 'F' } },
+    verbe: { titre: 'Formalités', teinte: 'rcs' } },
   { code: 'PROC_AUDIENCE', libelle: 'Audiences', actif: false, detache: false, glisse: false,
-    verbe: { titre: 'Audiences', teinte: 'jud', signe: 'R' } },
+    verbe: { titre: 'Audiences', teinte: 'jud' } },
+  { code: 'PROC_TARIF', libelle: 'Tarifs', actif: false, detache: false, glisse: false,
+    verbe: { titre: 'Tarifs', teinte: 'compta' } },
   { code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', actif: false, detache: false, glisse: false, verbe: null },
 ]
 
@@ -50,17 +52,19 @@ it('la croix ne prend de la place que la ou elle se voit, le reste va au nom', (
   expect(place('Audiences'), 'onglet inactif').toEqual({ width: '0px', marginLeft: '-6px', opacity: '0' })
 })
 
-describe('Onglets : la pastille du verbe', () => {
-  it('pastille, titre, croix ; la pastille est celle du menu, a la teinte de son verbe', () => {
+describe('Onglets : le dessin de l\'operation', () => {
+  it('dessin, titre, croix ; le dessin est celui du bouton de la barre du bas, sans pastille', () => {
     const { container } = rendre()
     const arrivee = container.querySelector('[data-rig-onglet="PROC_DEMANDE"]')!
     expect(morceaux(arrivee)).toEqual(['<span>', '<span>', '<button>'])
     const pastille = arrivee.querySelector('.rig-vonglet__verbe')!
     expect(pastille).toBe(arrivee.firstElementChild)
-    expect(pastille.className).toBe('rig-menu__pastille rig-vonglet__verbe rig-vonglet__verbe--rcs')
-    expect(pastille.textContent).toBe('F')
-    const audiences = container.querySelector('[data-rig-onglet="PROC_AUDIENCE"] .rig-vonglet__verbe')!
-    expect([audiences.textContent, audiences.classList.contains('rig-vonglet__verbe--jud')]).toEqual(['R', true])
+    expect(pastille.className).toBe('rig-vonglet__verbe')
+    expect(pastille.textContent).toBe('')
+    expect(pastille.firstElementChild!.getAttribute('class')).toBe('na-dessin rig-dessin-barre')
+    const dessin = (code: string) => container.querySelector<SVGElement>(`[data-rig-onglet="${code}"] .rig-vonglet__verbe svg`)!.dataset.dessin
+    // Une operation a son bouton ; la comptabilite, regroupee en un bouton, prend celui du domaine.
+    expect([dessin('PROC_DEMANDE'), dessin('PROC_AUDIENCE'), dessin('PROC_TARIF')]).toEqual(['Formalités', 'Audiences', 'compta'])
   })
 
   it('son survol nomme le verbe ; l\'onglet garde son aide', () => {

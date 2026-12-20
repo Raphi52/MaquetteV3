@@ -187,10 +187,36 @@ export const DESSINS_DOCK: Readonly<Record<string, ReactNode>> = {
     ))}
   </>,
 
+  // LA BARRE DU HAUT (conv-3004) : la maison, premier onglet (BarreRig.tsx), toit laque et porte en or.
+  'Accueil': <>
+    <rect x="66" y="18" width="9" height="20" rx="1" fill={bronze} stroke={encre} strokeWidth="1.8" />
+    <rect x="21" y="44" width="58" height="42" rx="2" fill={papier} stroke={encre} strokeWidth="2" />
+    <path d="M10 50L50 13L90 50Q91 54 86 54L50 22L14 54Q9 54 10 50Z" fill={laque} stroke={encre} strokeWidth="2" />
+    <path d="M19 47L50 18L81 47" stroke={or} strokeWidth="2.4" />
+    <rect x="41" y="60" width="18" height="26" rx="2" fill={or} stroke={encre} strokeWidth="1.8" />
+    <circle cx="54" cy="74" r="1.8" fill={encre} />
+    <rect x="27" y="58" width="10" height="10" rx="1" fill={eclat} stroke={encre} strokeWidth="1.4" />
+    <rect x="63" y="58" width="10" height="10" rx="1" fill={eclat} stroke={encre} strokeWidth="1.4" />
+  </>,
+
+  // Le champ Jarvitel (BarreJarvitel.tsx) : la bulle de la question, l'etincelle en or.
+  'Jarvitel': <>
+    <path d="M16 14H84Q90 14 90 20V60Q90 66 84 66H46L28 84V66H16Q10 66 10 60V20Q10 14 16 14Z" fill={papier} stroke={encre} strokeWidth="2" />
+    <path d="M17 20H83" stroke={bronze} strokeWidth="1.4" />
+    <g transform="translate(50 41) scale(3.2)">{etoile}</g>
+    <g className="tcw-leve"><g transform="translate(76 26) scale(1.3)">{etoile}</g></g>
+  </>,
+
   // Un bouton inconnu : la feuille.
   'feuille': <>
     <g transform="rotate(-5 48 46)">{feuillet}{lignes(24)}{lignes(40)}{lignes(56)}</g>
   </>,
+}
+
+/** Le dessin de l'onglet d'une vue : celui du bouton du dock qui range son operation (son titre, ou son domaine
+ *  regroupe en un bouton, « compta »), sinon la feuille. */
+export function cleOnglet(verbe: { titre: string, teinte: string }): string {
+  return DESSINS_DOCK[verbe.titre] ? verbe.titre : DESSINS_DOCK[verbe.teinte] ? verbe.teinte : 'feuille'
 }
 
 /** L'icone d'un bouton du dock ; un bouton sans dessin prend la feuille. */

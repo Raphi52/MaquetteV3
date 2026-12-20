@@ -28,8 +28,10 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
   it('la maison, les onglets, le « + » : les boutons de la fenetre sont sur la ligne de Jarvitel', () => {
     const { container } = rendre()
     const barre = container.querySelector('header.rig-barre')!
-    expect(morceaux(barre)).toEqual(['<button>', '<div>', '<button>'])
-    const maison = barre.firstElementChild!
+    // Le <style> de tete pose les couleurs des dessins (StyleDessinsBarre, conv-3004) ; il ne prend aucune place.
+    expect(morceaux(barre)).toEqual(['<style>', '<button>', '<div>', '<button>'])
+    const maison = barre.querySelector('.rig-vonglet--maison')!
+    expect(maison.querySelector('svg')!.dataset.dessin).toBe('Accueil')
     expect(maison.getAttribute('title')).toBe('Accueil')
     expect(maison.className).toBe('rig-vonglet rig-vonglet--maison')
     expect(maison.querySelector('svg')).not.toBeNull()
@@ -46,7 +48,7 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
   it('sans vue ouverte, la barre garde la maison et le « + » ; Jarvitel vit dans sa barre, au-dessus', () => {
     const { container } = rendre(null)
     const barre = container.querySelector('header.rig-barre')!
-    expect(morceaux(barre)).toEqual(['<button>', '<button>'])
+    expect(morceaux(barre)).toEqual(['<style>', '<button>', '<button>'])
     expect(barre.querySelector('#rig-vonglets')).toBeNull()
     expect(barre.textContent).not.toContain('Jarvitel')
   })

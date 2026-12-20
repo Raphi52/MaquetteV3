@@ -183,11 +183,11 @@ export interface BilanPaletteVue { jour: string, horsDelai: number, arriveesDuJo
 
 export interface OngletBarreVue {
   code: string, libelle: string, actif: boolean, detache: boolean, glisse: boolean
-  /** La pastille du verbe du menu qui range la vue ; nul pour une vue hors du menu. */
+  /** L'operation du menu qui range la vue (son dessin dans l'onglet) ; nul pour une vue hors du menu. */
   verbe: VerbeOngletVue | null
 }
-/** Un verbe du menu (MomentMenu) : la teinte nomme sa couleur (.rig-vonglet__verbe--<teinte>). */
-export interface VerbeOngletVue { titre: string, teinte: string, signe: string }
+/** L'operation du menu (MomentMenu) qui range la vue : son titre, ou son domaine, choisit le dessin de l'onglet (cleOnglet). */
+export interface VerbeOngletVue { titre: string, teinte: string }
 export interface DefilementVue { numero: number, index: number, doux: boolean }
 
 // ---- L'ecran de procedure ----

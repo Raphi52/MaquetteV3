@@ -9,6 +9,7 @@
 
 import { useEffect } from 'react'
 import { arreter } from '../accueil/types'
+import { cleOnglet, IconeDock } from '../accueil/nouveau/illustrationsDock'
 import { ecouterGlisse, finirSuivi, mesurerOnglets } from './glisse'
 import type { GestePlan, OngletBarreVue } from './types'
 
@@ -40,11 +41,12 @@ export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
              // la fenetre qui partirait au lieu de l'onglet.
              onMouseDown={arreter}
              onClick={() => plan('ongletActiver', onglet.code)}>
-          {/* La pastille du verbe, la MEME que dans le menu de gauche (19/11/2026) :
-              son survol nomme le verbe, a la place de l'aide de l'onglet. */}
+          {/* Le dessin de l'operation, le MEME que son bouton de la barre du bas, sans rond
+              (conv-3004 ; c'etait la lettre du verbe dans une pastille) : son survol nomme l'operation. */}
           {onglet.verbe && (
-            <span className={'rig-menu__pastille rig-vonglet__verbe rig-vonglet__verbe--' + onglet.verbe.teinte}
-                  title={onglet.verbe.titre}>{onglet.verbe.signe}</span>
+            <span className="rig-vonglet__verbe" title={onglet.verbe.titre}>
+              <IconeDock cle={cleOnglet(onglet.verbe)} classe="rig-dessin-barre" />
+            </span>
           )}
           <span className="rig-vonglet__titre">{onglet.libelle}</span>
           {onglet.detache && <span className="rig-vonglet__sorti" aria-label="sorti dans sa fenetre">{'↗'}</span>}

@@ -14,6 +14,8 @@
 // les onglets (SessionPlanTravail.Agir : activer, fermer, glisser, arracher).
 
 import { arreter, type GesteIle } from '../accueil/types'
+import { IconeDock } from '../accueil/nouveau/illustrationsDock'
+import { StyleDessinsBarre } from '../ecrans/commandesWeb/Illustrations'
 import { Onglets } from '../plan/Onglets'
 import type { GestePlan, OngletBarreVue } from '../plan/types'
 
@@ -31,6 +33,9 @@ export interface ProprietesBarreRig {
 export function BarreRig({ onglets, finsDeGlisse, accueil, geste, plan }: ProprietesBarreRig) {
   return (
     <header className="rig-barre rig-panneau rig-panneau--groupe" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
+      {/* Les couleurs des dessins de la maison, des onglets et du champ Jarvitel, qui l'accompagne
+          toujours (Application.tsx) : hors de l'accueil, le theme ne les pose pas (conv-3004). */}
+      <StyleDessinsBarre />
       {/* LA MAISON, premier onglet (19/11/2026) : retour a l'accueil, les
           onglets restent ouverts (SessionPlanTravail.AllerALAccueil). Toujours
           la, meme sans onglet : une affaire ouverte n'en a pas. Hors de
@@ -38,7 +43,8 @@ export function BarreRig({ onglets, finsDeGlisse, accueil, geste, plan }: Propri
       <button className={'rig-vonglet rig-vonglet--maison' + (accueil ? ' rig-vonglet--actif' : '')}
               title="Accueil" aria-label="Accueil" aria-current={accueil ? 'page' : undefined}
               onClick={() => plan('accueil')} onMouseDown={arreter}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7.6 8 2.8l6 4.8M3.8 6.3v6.9h3.1V9.8h2.2v3.4h3.1V6.3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"></path></svg>
+        {/* Dessinee comme la barre du bas de l'accueil (conv-3004). */}
+        <IconeDock cle="Accueil" classe="rig-dessin-barre" />
       </button>
       {onglets && <Onglets onglets={onglets} finsDeGlisse={finsDeGlisse} plan={plan} />}
       {/* LE « + » au bout des onglets, comme dans Brave (demande de conv-2007,
