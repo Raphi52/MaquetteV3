@@ -197,5 +197,20 @@ internal static class BancAdresses
             exiger(lue is not null && (await Sauver(lue, lue.Corrigee ? null : adresse)).Fait,
                 $"greffe du flux fusionné, essai, inconnu ou absent accepté ({code ?? "sans code"})");
         }
+        // Décision d'Arthur Lepley (conv-2956) : pas de correction tant qu'un autre membre du pli est validé.
+        await db.Sql("""
+            INSERT v2.COMMANDE_WEB SELECT 2,102,'9321','IG','REF1','20261001',2,CMDWB_FLUX,'NOM EDI',CMDWB_ID_ADRBS,NULL,'V',NULL,GETDATE()
+                FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=1;
+            INSERT v2.COMMANDE_WEB SELECT 3,103,'9321','IG','REF2','20261001',2,CMDWB_FLUX,'NOM EDI',CMDWB_ID_ADRBS,NULL,'V',NULL,GETDATE()
+                FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=1;
+            """);
+        var pli = (await Lire())!;
+        var autre = pli.Corrigee ? null : adresse;
+        var refusPli = await Sauver(pli, autre);
+        exiger(!refusPli.Fait && refusPli.Message.Contains("deux adresses", StringComparison.Ordinal) &&
+            (int?)await db.Sql("SELECT CMDWB_ID_ADRBS_CORRIGEE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=1") == pli.IdCorrection,
+            "autre commande du pli validée, correction refusée et adresse inchangée");
+        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='A' WHERE CMDWB_ID_CMDWB=2");
+        exiger((await Sauver(pli, autre)).Fait, "pli sans autre commande validée, commande d'un autre pli validée ignorée");
     }
 }

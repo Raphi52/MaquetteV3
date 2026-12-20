@@ -278,6 +278,9 @@ public static partial class AdressesCommandesWeb
             return IssueGeste.Refuser(AccesRefuse);
         if (!Modifiable(s.Etat)) return IssueGeste.Refuser("Cette commande est déjà traitée : son adresse ne se modifie plus.");
         if (s.Correction != demande.IdCorrection) return IssueGeste.Refuser("Les coordonnées ont changé. Relisez la commande.");
+        if (await AutreValideeDansLePliAsync(geste,greffe,id,ct))
+            return IssueGeste.Refuser("Une autre commande de cette enveloppe est déjà validée à l'adresse actuelle : " +
+                "la corriger ici enverrait l'enveloppe avec deux adresses.");
         int? nouvelle = null;
         if (demande.Adresse is { } saisie)
         {
@@ -303,6 +306,32 @@ public static partial class AdressesCommandesWeb
             return IssueGeste.Refuser(AccesRefuse);
         return IssueGeste.Ecrit(nouvelle.HasValue ? "Adresse corrigée." : "Adresse reçue rétablie.",[cle],
             new TraceGeste("demande","la commande web",cle,"a modifie",new { Adresse = s.Correction },new { Adresse = nouvelle }));
+    }
+
+    // Décision d'Arthur Lepley (2026-12-20, conv-2956). NéoRIG 75b5223b3 corrige l'adresse commande par commande
+    // sans regarder l'enveloppe (CoordonneesDestinataireService.cs:20-22) : un membre déjà validé du pli garderait
+    // l'ancienne adresse. La correction est donc refusée tant qu'un autre membre est validé (V).
+    // Même clé de pli que EcritureCommandesWeb.GroupeAsync, comparée aussi en C# (accents, casse, espaces).
+    private static async Task<bool> AutreValideeDansLePliAsync(GesteEnCours geste, string greffe, int id, CancellationToken ct)
+    {
+        string origine, reference;
+        await using (var r = await geste.LireAsync("""
+            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=@id AND CMDWB_CODE_GREFFE=@g
+            """,ct,new SqlParameter("@id",id),new SqlParameter("@g",greffe)))
+        {
+            if (!await r.ReadAsync(ct)) return false;
+            origine = r.GetString(0).Trim();
+            reference = r[1] as string ?? "";
+        }
+        if (string.IsNullOrWhiteSpace(reference)) return false;
+        await using var m = await geste.LireAsync("""
+            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_ETAT FROM v2.COMMANDE_WEB WITH (UPDLOCK)
+            WHERE CMDWB_ID_CMDWB<>@id AND CMDWB_CODE_GREFFE=@g AND CMDWB_ORIGINE=@origine AND CMDWB_REFERENCE_COMMANDE=@ref
+            """,ct,new SqlParameter("@id",id),new SqlParameter("@g",greffe),new SqlParameter("@origine",origine),
+            new SqlParameter("@ref",reference));
+        while (await m.ReadAsync(ct))
+            if (m.GetString(0).Trim() == origine && (m[1] as string ?? "") == reference && m.GetString(2).Trim() == "V") return true;
+        return false;
     }
 
     // RigV3Desktop c0cf8be3, GuichetCommandesWeb.cs:902-919 : voie libre dans NomVoie.
