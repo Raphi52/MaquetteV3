@@ -47,7 +47,12 @@ internal static class Programme
         ["24"] = "{}"u8.ToArray(),
         ["25"] = (PaquetMinuteReda.DepuisJson(PaquetValide)! with { TableauDeTeteCm = [4, 1] }).EnJson(),
         ["26"] = (PaquetMinuteReda.DepuisJson(PaquetValide)! with { Sections = [new SectionMinuteReda("ENTETE_EDITION", 1, 0, null!)] }).EnJson(),
+        ["27"] = AvecAnnexes(null!),
+        ["28"] = AvecAnnexes([null!]),
     };
+
+    private static byte[] AvecAnnexes(IReadOnlyList<byte[]> pieces, string police = "Arial") =>
+        (PaquetMinuteReda.DepuisJson(PaquetValide)! with { Annexes = new(pieces, "ROLE - MIN/", 50, 40, police, 12) }).EnJson();
 
     private static int Main() => Jouer().GetAwaiter().GetResult();
 
@@ -145,6 +150,7 @@ internal static class Programme
             var chrono = Stopwatch.StartNew();
             var reel = await EcranGenere.ApercuEditionAsync(client, Greffe, 17, ConversionWord.EnPdfAsync);
             var premier = chrono.ElapsedMilliseconds;
+            serveur.Piece = reel.Pages.FirstOrDefault() ?? [];
             chrono.Restart();
             var encore = await EcranGenere.ApercuEditionAsync(client, Greffe, 17, ConversionWord.EnPdfAsync);
             var second = chrono.ElapsedMilliseconds;
@@ -266,6 +272,22 @@ internal static class Programme
             var apercuMinute = await EcranGenere.ApercuEditionAsync(client, Greffe, 23, ConversionWord.EnPdfAsync);
             Exiger(apercuMinute is { Type: "application/pdf", Pages: [var pdfMinute], Motif: null } && pdfMinute.AsSpan().StartsWith("%PDF-"u8),
                 $"l'aperçu de la même minute : assemblée puis convertie en PDF par Word ({apercuMinute.Type}, motif : {apercuMinute.Motif})");
+            var annexe = await Visualiser(29);
+            var pdf = annexe.Document?.Pages.SingleOrDefault();
+            Exiger(annexe is { Mode: "pdf", Document.Type: "application/pdf", Message: null } && confies.Count == 2 &&
+                   pdf is not null && pdf.AsSpan().StartsWith("%PDF-"u8) && NombrePages(pdf) == 2,
+                $"« Visualiser » avec pièce : jugement et pièce en PDF dans l'écran, sans ouverture externe ({annexe.Mode}, {annexe.Message})");
+            var avecPiece = await AssemblageMinuteReda.DocumentAssembleAsync(new DocumentEdition("minute.doc", PaquetMinuteReda.Type, AvecAnnexes([serveur.Piece])));
+            Exiger(avecPiece is { Nom: "$doc_2_2.pdf", Type: "application/pdf", Contenu: { Length: > 0 } },
+                $"la minute jointe porte le nom et le type du PDF ({avecPiece.Nom}, {avecPiece.Type})");
+            var abime = await Visualiser(30);
+            Exiger(abime is { Mode: "erreur", Document: null } && abime.Message?.Contains("pièce numérisée n° 2") == true && confies.Count == 2,
+                $"« Visualiser » refuse la pièce 2 illisible sans ouvrir la minute seule ({abime.Mode}, {abime.Message})");
+            // fix-ok: avec une pièce valide et une police absente, XFont levait InvalidOperationException
+            // dans PdfMinuteReda.Assembler avant la lecture des PDF. Visualiser doit rendre le motif sans ouvrir le Word seul.
+            var sansPolice = await Visualiser(31);
+            Exiger(sansPolice is { Mode: "erreur", Document: null } && sansPolice.Message?.Contains("police") == true && confies.Count == 2,
+                "« Visualiser » indique que la police de numérotation est introuvable");
             int[] restesMinute = [];
             for (var essai = 0; essai < 20; essai++)
             {
@@ -293,6 +315,13 @@ internal static class Programme
         return echecs.Count == 0 ? 0 : 1;
     }
 
+    private static int NombrePages(byte[] contenu)
+    {
+        using var flux = new MemoryStream(contenu);
+        using var doc = PdfSharp.Pdf.IO.PdfReader.Open(flux, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        return doc.PageCount;
+    }
+
     /// <summary>Le texte <paramref name="texte"/> dans un document Word 97 : son texte y est range en 8 bits (cp1252) ou en UTF-16.</summary>
     private static bool ContientTexte(byte[] document, string texte)
         => document.AsSpan().IndexOf(Encoding.Latin1.GetBytes(texte)) >= 0 || document.AsSpan().IndexOf(Encoding.Unicode.GetBytes(texte)) >= 0;
@@ -303,6 +332,7 @@ internal static class Programme
         public List<string> Lectures { get; } = [];
         public bool Muet { get; set; }
         public byte[] Rtf { get; set; } = [];
+        public byte[] Piece { get; set; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
@@ -326,6 +356,8 @@ internal static class Programme
                 "21" => new("minute.doc", PaquetMinuteReda.Type, Encoding.ASCII.GetBytes("{pas un paquet")),
                 "22" => new("minute.doc", PaquetMinuteReda.Type, PaquetSansTableau),
                 "23" => new("minute.doc", PaquetMinuteReda.Type, PaquetValide),
+                "29" or "30" => new("minute.doc", PaquetMinuteReda.Type, AvecAnnexes(id == "29" ? [Piece] : [Piece, "%PDF-illisible"u8.ToArray()])),
+                "31" => new("minute.doc", PaquetMinuteReda.Type, AvecAnnexes([Piece], "PoliceInexistanteRedaBanc")),
                 _ when PaquetsIncomplets.TryGetValue(id, out var incomplet) => new("minute.doc", PaquetMinuteReda.Type, incomplet),
                 _ => null,
             };

@@ -33,7 +33,8 @@ public sealed record PaquetMinuteReda(
     byte[]? DataMatrixDebut,
     byte[]? DataMatrixFin,
     string NumRole,
-    IReadOnlyList<double> TableauDeTeteCm)
+    IReadOnlyList<double> TableauDeTeteCm,
+    AnnexesMinuteReda? Annexes = null)
 {
     /// <summary>Le type du paquet dans <see cref="DocumentEdition.Type"/> : le poste le reconnait et l'assemble avant de le montrer.</summary>
     public const string Type = "application/vnd.rigv3.minute-reda+json";
@@ -49,9 +50,11 @@ public sealed record PaquetMinuteReda(
         PaquetMinuteReda? paquet;
         try { paquet = JsonSerializer.Deserialize<PaquetMinuteReda>(json); }
         catch (JsonException) { return null; }
-        return paquet is { NomDocument: not null, Jugement: not null, Entete: not null, Fin: not null, TexteEntetePage: not null,
+        return paquet is { NomDocument.Length: > 0, Jugement.Length: > 0, Entete.Length: > 0, Fin.Length: > 0, TexteEntetePage: not null,
                            Sections: not null, NumRole: not null, TableauDeTeteCm.Count: 3 }
                && paquet.Sections.All(s => s is { Code: not null, Lignes: not null } && s.Lignes.All(l => l is not null))
+               && (paquet.Annexes is null || paquet.Annexes is { Pieces.Count: > 0, Prefixe.Length: > 0, Taille: > 0 } a
+                   && !string.IsNullOrWhiteSpace(a.Police) && a.Pieces.All(p => p is { Length: > 0 }))
             ? paquet
             : null;
     }

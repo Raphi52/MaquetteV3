@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using PdfSharp.Drawing;
 using RigV3.Base;
@@ -61,9 +60,10 @@ internal static partial class Programme
         var (annexes, motif) = await Lire();
         Exiger(annexes?.Pieces.Count == 2 && motif is null, "REDA deux pièces de la décision et de l'instance, même si le nombre de pages manque");
         if (annexes is null) return;
+        // fix-ok: après le retrait de la pièce 2 dans PaquetAvecPiecesAsync, son absence masquait le refus de taille nulle.
         reglages["REDA_ANNEXE_NUMEROTATION_TAILLE_POLICE"] = "0";
         Exiger((await Lire()).Motif?.Contains("numérotation") == true, "REDA taille nulle : refus de la pagination invisible");
-        var paquet = JsonSerializer.Deserialize<AnnexesMinuteReda>(JsonSerializer.SerializeToUtf8Bytes(annexes))!;
+        if (await PaquetAvecPiecesAsync(cn, annexes) is not { } paquet) return;
         var minute = PdfEssaiReda("MINUTE-1", "MINUTE-2");
         using var pdf = PdfDocument.Open(PdfMinuteReda.Assembler(minute, paquet));
         var pages = pdf.GetPages().ToArray();
@@ -79,6 +79,55 @@ internal static partial class Programme
         try { PdfMinuteReda.Assembler(minute, paquet with { Pieces = [paquet.Pieces[0], "%PDF-illisible"u8.ToArray()] }); }
         catch (InvalidDataException e) { refuse = e.Message.Contains("2"); }
         Exiger(refuse, "REDA refus explicite de la deuxième pièce corrompue, aucun PDF tronqué");
+    }
+
+    // Passer par la demande de minute comme Visualiser. Les octets Word ne sont pas ouverts ici :
+    // le vrai Word et le rendu des deux formats sont contrôlés par ApercuEditionCheck.
+    private static async Task<AnnexesMinuteReda?> PaquetAvecPiecesAsync(SqlConnection cn, AnnexesMinuteReda attendues)
+    {
+        await using var cmd = new SqlCommand("""
+            EXEC('CREATE SCHEMA soc');
+            CREATE TABLE soc.Reglage (Code varchar(80), Valeur varchar(80), DateCreation datetime);
+            INSERT soc.Reglage VALUES ('REDA_PRINT_PIECES_NUM','0',NULL),
+                ('REDA_ANNEXE_NUMEROTATION_POLICE',@police,NULL),('REDA_ANNEXE_NUMEROTATION_TAILLE_POLICE',@taille,NULL),
+                ('REDA_ANNEXE_NUMEROTATION_X',@x,NULL),('REDA_ANNEXE_NUMEROTATION_Y',@y,NULL);
+            CREATE TABLE soc.GabaritReda (TypeEdition varchar(20), Partie varchar(20), Version int, Fichier varbinary(max), Origine varchar(20));
+            INSERT soc.GabaritReda VALUES ('Minute','Entete',1,0x01,'Banc'), ('Minute','Fin',1,0x02,'Banc');
+            SELECT 1 DMNED_ID_DMNED,'JGTM' DMNED_TYPE_DOCUMENT,'DECISION_JUD' DMNED_CODE_ENTITE_SOURCE,
+                '7' DMNED_VALEUR_ID_SOURCE, NULL DMNED_NUM_DOCUMENT_EDITION INTO v2.DEMANDE_EDITION;
+            SELECT 7 DCJDC_ID_DCJDC,4 DCJDC_ID_INSTN,'MIN' DCJDC_NUM_REPERTOIRE,0 DCJDC_AVEC_PIECE_NUMERISE INTO v2.DECISION_JUDICIAIRE;
+            SELECT 4 INSTN_ID_INSTN,'ROLE' INSTN_NUM_ROLE INTO v2.INSTANCE;
+            SELECT 1 DCMDS_ID_DCMDS,'REDA_DECI_JUD' DCMDS_CODE_ENTITE,7 DCMDS_VALEUR_ID_METIER,'J' DCMDS_NUM_DOCUMENT_1 INTO v2.DOCUMENT_DOSSIER;
+            CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(30), PRMED_CODE_MAQUETTE varchar(30));
+            CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(30), MQTT_NUM_DOCUMENT varchar(30));
+            CREATE TABLE v2.SECTION_MAQUETTE (SCTMQ_CODE_SECTION_MAQUETTE varchar(30), SCTMQ_NIVEAU_OCCURRENCE int,
+                SCTMQ_NIVEAU_PERSISTANCE int, SCTMQ_REQUETE_SQL varchar(30), SCTMQ_NIVEAU_FUSION int);
+            ALTER TABLE v2.GED_RIG ADD GDRG_NUM_DOCUMENT varchar(30);
+            """, cn);
+        cmd.Parameters.AddWithValue("@police", attendues.Police);
+        cmd.Parameters.AddWithValue("@taille", attendues.Taille.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("@x", attendues.X.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        cmd.Parameters.AddWithValue("@y", attendues.Y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await cmd.ExecuteNonQueryAsync();
+        cmd.CommandText = "INSERT v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_FICHIER) VALUES ('J','j.doc',0x03)";
+        await cmd.ExecuteNonQueryAsync();
+        Task<DocumentEdition?> Lire() => MinutesAudience.DocumentAsync(cn, 1, default);
+        var seul = await Lire();
+        Exiger(seul is { Type: PaquetMinuteReda.Type, Contenu: { } word } && PaquetMinuteReda.DepuisJson(word) is { Annexes: null },
+            "Visualiser : le réglage du greffe à 0 garde le Word malgré les deux liens");
+        cmd.CommandText = "UPDATE soc.Reglage SET Valeur='1' WHERE Code='REDA_PRINT_PIECES_NUM'";
+        await cmd.ExecuteNonQueryAsync();
+        var document = await Lire();
+        var a = document is { Type: PaquetMinuteReda.Type, Contenu: { } json } ? PaquetMinuteReda.DepuisJson(json)?.Annexes : null;
+        Exiger(a is { Pieces.Count: 2, Prefixe: "ROLE - MIN/" } && a with { Pieces = attendues.Pieces } == attendues
+            && a.Pieces.Zip(attendues.Pieces).All(p => p.First.SequenceEqual(p.Second)),
+            "Visualiser : le réglage à 1 transmet les deux PDF dans l'ordre et leur numérotation, sans DataMatrix");
+        cmd.CommandText = "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=NULL WHERE GDRG_NOM_FICHIER='b.pdf' AND GDRG_BASE_VIDIGED='JUDICIAIRE'";
+        await cmd.ExecuteNonQueryAsync();
+        var refus = await Lire();
+        Exiger(refus is { Contenu: null, Motif: { } motif } && motif.Contains("pièce numérisée n° 2"),
+            "Visualiser : une pièce liée sans PDF refuse toute la minute dès la préparation");
+        return a;
     }
 
     private static async Task ComparerPaginationRedaAsync(SqlConnection v2, int id, AnnexesMinuteReda reglages)

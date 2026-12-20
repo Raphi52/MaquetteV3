@@ -21,8 +21,10 @@
     <Compile Include="ModelesHtmlProcessus.cs" />
     <Compile Include="Kbis.cs" />
     <Compile Include="Minutes.cs" />
-    <!-- L'assemblage des minutes REDA par le Word du poste : le fichier de l'application, compile ici tel quel (il ne depend que de Contrats). -->
+    <Compile Include="AnnexesMinuteReda.cs" />
+    <!-- Même assemblage Word et PDF que dans Visualiser. -->
     <Compile Include="../../Pont/AssemblageMinuteReda.cs" Link="AssemblageMinuteReda.cs" />
+    <Compile Include="../../Pont/AnnexesMinuteReda.cs" Link="PdfMinuteReda.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

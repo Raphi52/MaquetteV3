@@ -54,17 +54,25 @@ public static class AssemblageMinuteReda
     /// comme un PDF) : l'apercu (Pont\ApercuEditionPlan.cs) et le tableau des editions (Pont\EcranGenereEditions.cs, EcranGenere.OuvrirEdition).</summary>
     public static async Task<DocumentEdition> DocumentAssembleAsync(DocumentEdition document, CancellationToken ct = default)
     {
-        if (document.Type != PaquetMinuteReda.Type || document.Contenu is not { } json) return document;
-        if (PaquetMinuteReda.DepuisJson(json) is not { } paquet) return new DocumentEdition("", null, null, Illisible);
-        try { return new DocumentEdition(paquet.NomDocument, null, await AssemblerAsync(paquet, ct)); }
+        if (document.Type != PaquetMinuteReda.Type) return document;
+        if (document.Contenu is not { } json || PaquetMinuteReda.DepuisJson(json) is not { } paquet)
+            return new DocumentEdition("", null, null, Illisible);
+        try
+        {
+            var contenu = await AssemblerAsync(paquet, ct);
+            return paquet.Annexes is null
+                ? new DocumentEdition(paquet.NomDocument, null, contenu)
+                : new DocumentEdition(Path.ChangeExtension(paquet.NomDocument, ".pdf"), "application/pdf", contenu);
+        }
         catch (RefusMinuteReda e) { return new DocumentEdition("", null, null, e.Message); }
+        catch (InvalidDataException e) { return new DocumentEdition("", null, null, e.Message); }
     }
 
     private static readonly SemaphoreSlim UneALaFois = new(1, 1);
 
     private const double PointsParCm = 28.3464567;
 
-    /// <summary>La minute (un Word 97 .doc) assemblee depuis <paramref name="paquet"/> ; leve <see cref="RefusMinuteReda"/> sans Word, sur un
+    /// <summary>La minute (Word 97 seul, PDF avec pièces) assemblée depuis <paramref name="paquet"/> ; leve <see cref="RefusMinuteReda"/> sans Word, sur un
     /// document que Word refuse, sur un tableau de tete deforme, ou apres <see cref="Delai"/>.</summary>
     public static async Task<byte[]> AssemblerAsync(PaquetMinuteReda paquet, CancellationToken ct = default)
     {
@@ -74,7 +82,7 @@ public static class AssemblageMinuteReda
         try
         {
             var f = new Fichiers(Path.Combine(dossier, "jugement.doc"), Path.Combine(dossier, "$edi_Entete_Minute.doc"),
-                                 Path.Combine(dossier, "$edi_Fin_Minute.doc"), Path.Combine(dossier, NomSurLePoste(paquet.NomDocument)),
+                                 Path.Combine(dossier, "$edi_Fin_Minute.doc"), Path.Combine(dossier, paquet.Annexes is null ? "minute.doc" : "minute.pdf"),
                                  paquet.DataMatrixDebut is null ? null : Path.Combine(dossier, "datamatrix-debut.png"),
                                  paquet.DataMatrixFin is null ? null : Path.Combine(dossier, "datamatrix-fin.png"));
             await File.WriteAllBytesAsync(f.Jugement, paquet.Jugement, ct);
@@ -96,7 +104,8 @@ public static class AssemblageMinuteReda
             try
             {
                 await fin.Task.WaitAsync(Delai, ct);
-                return await File.ReadAllBytesAsync(f.Sortie, ct);
+                var minute = await File.ReadAllBytesAsync(f.Sortie, ct);
+                return paquet.Annexes is { } annexes ? PdfMinuteReda.Assembler(minute, annexes) : minute;
             }
             catch (TimeoutException)
             {
@@ -117,27 +126,14 @@ public static class AssemblageMinuteReda
 
     private sealed record Fichiers(string Jugement, string Entete, string Fin, string Sortie, string? DataMatrixDebut, string? DataMatrixFin);
 
-    private static string NomSurLePoste(string nom)
-    {
-        var interdits = Path.GetInvalidFileNameChars();
-        var propre = string.Concat(Path.GetFileName(nom ?? "").Select(c => interdits.Contains(c) ? '_' : c));
-        return propre.Length == 0 || propre.Equals("jugement.doc", StringComparison.OrdinalIgnoreCase) ? "minute.doc" : propre;
-    }
-
     private static void Assembler(Type type, Fichiers f, PaquetMinuteReda p)
     {
-        dynamic word = Activator.CreateInstance(type) ?? throw new RefusMinuteReda(SansWord);
-        // Une instance lancee par l'automation est invisible ; une fenetre Word de l'agent ne se ferme jamais d'ici.
-        bool lancee = !(bool)word.Visible;
-        var alertes = word.DisplayAlerts;
-        var securite = word.AutomationSecurity;
+        dynamic word = WordProtege.Creer(type);
         dynamic? doc = null, entete = null;
         try
         {
-            word.DisplayAlerts = 0;                                     // wdAlertsNone : aucune boite de dialogue
-            word.AutomationSecurity = 3;                                // msoAutomationSecurityForceDisable : aucune macro ne s'execute
-            doc = word.Documents.Open(f.Jugement, false, false, false); // FileName, ConfirmConversions, ReadOnly, AddToRecentFiles
-            entete = word.Documents.Open(f.Entete, false, true, false);
+            doc = WordProtege.Ouvrir((object)word, f.Jugement);
+            entete = WordProtege.Ouvrir((object)word, f.Entete);
             EntetePage(doc, p.TexteEntetePage);
             var tete = TableauDeTete(doc, entete, p);
             entete.Close(0);
@@ -149,14 +145,14 @@ public static class AssemblageMinuteReda
             if (f.DataMatrixDebut is not null) DataMatrixDebut(doc, tete, f.DataMatrixDebut);
             Sections(doc, p);
             if (f.DataMatrixFin is not null) DataMatrixFin(doc, f.DataMatrixFin);
-            doc.SaveAs2(f.Sortie, 0);                                   // wdFormatDocument : un Word 97, comme RIG v2 le range
+            if (p.Annexes is null) doc.SaveAs2(f.Sortie, 0, AddToRecentFiles: false);
+            else doc.ExportAsFixedFormat(f.Sortie, 17);                  // wdExportFormatPDF, dans ce même Word
         }
         finally
         {
             if (entete is not null) { try { entete.Close(0); } catch (COMException) { } Marshal.FinalReleaseComObject(entete); }
             if (doc is not null) { try { doc.Close(0); } catch (COMException) { } Marshal.FinalReleaseComObject(doc); }
-            if (lancee && (int)word.Documents.Count == 0) word.Quit(0);
-            else { word.DisplayAlerts = alertes; word.AutomationSecurity = securite; }
+            word.Quit(0);
             Marshal.FinalReleaseComObject(word);
         }
     }
