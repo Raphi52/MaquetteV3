@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
+using System.Xml.Linq;
 using System.Xml.Schema;
 using System.Xml.Serialization;
 using Microsoft.Data.SqlClient;
@@ -103,9 +104,11 @@ public static class AnnoncesBodacc
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         if (ids.Count == 0) return ids;
         await using var deja = new SqlCommand("""
-            SELECT RigId FROM edi.FluxSortant
-            WHERE CodeEdi = @edi AND CodeGreffe = @g AND (CreeLe >= @debut OR Etat IN (1, 2) OR IdFichier IS NOT NULL)
-              AND RigId IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
+            SELECT f.RigId FROM edi.FluxSortant f
+            WHERE f.CodeEdi = @edi AND f.CodeGreffe = @g AND (f.CreeLe >= @debut OR f.Etat IN (1, 2) OR f.IdFichier IS NOT NULL)
+              AND f.RigId IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','))
+              AND NOT EXISTS (SELECT 1 FROM edi.BodaccEnAttenteDeReprise h
+                              WHERE h.IdFlux = f.Id AND h.JustificatifNonEnvoi IS NOT NULL);
             """, commune);
         deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = f.CodeEdi });
         deja.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
@@ -215,7 +218,27 @@ public static class AnnoncesBodacc
                 deja.Parameters.AddWithValue("@edi", f.CodeEdi);
                 deja.Parameters.AddWithValue("@g", greffe);
                 deja.Parameters.AddWithValue("@id", id);
-                if (await deja.ExecuteScalarAsync(ct) is not null) return true;
+                if (await deja.ExecuteScalarAsync(ct) is not null)
+                {
+                    // Reprise explicite seulement. Jamais de source reconstituee : le greffe
+                    // a fourni a nouveau un avis eligible et valide. Garder l'ancien XML dans
+                    // le releve, meme apres la reutilisation du numero par FluxSortants.EcrireAsync.
+                    await using var reprise = new SqlCommand("""
+                        UPDATE h SET ReprisLe = SYSUTCDATETIME() OUTPUT inserted.Flux
+                        FROM edi.BodaccAnterieur h JOIN edi.BodaccEnAttenteDeReprise a ON a.IdFlux = h.IdFlux
+                        WHERE a.CodeEdi = @edi AND a.CodeGreffe = @g AND a.RigId = @id AND a.JustificatifNonEnvoi IS NOT NULL
+                          AND NOT EXISTS (SELECT 1 FROM edi.BodaccSource WHERE IdFlux = h.IdFlux)
+                          AND NOT EXISTS (SELECT 1 FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g
+                                          AND RigId = @id AND Id <> h.IdFlux);
+                        """, commune, tx);
+                    reprise.Parameters.AddWithValue("@edi", f.CodeEdi);
+                    reprise.Parameters.AddWithValue("@g", greffe);
+                    reprise.Parameters.AddWithValue("@id", id);
+                    var ancien = await reprise.ExecuteScalarAsync(ct);
+                    if (ancien is null) return true;
+                    if (erreur is not null || ancien is not byte[] original || !MemesAvis(original, flux!))
+                        throw new InvalidDataException("Reprise BODACC refusée : les avis ne correspondent pas au flux antérieur.");
+                }
                 idFlux = await FluxSortants.EcrireAsync(commune, tx, f.CodeEdi, greffe, id, etat, flux, "XML", reference, null, dateTraitement, ct);
                 if (erreur is not null)
                 {
@@ -240,12 +263,28 @@ public static class AnnoncesBodacc
             }
             return true;
         }
-        catch (Exception e) when (e is SqlException or InvalidOperationException or IOException)
+        catch (Exception e) when (e is SqlException or InvalidOperationException or IOException or InvalidDataException or XmlException)
         {
             // La V2 annule sa transaction EDI et journalise (:105-113) : l'annonce reste « a envoyer ».
             erreurs.Add($"{Classe(f)}.ExtraireRig : Greffe : {greffe} - Id {(f.ParBordereau ? "Bordereau" : "Bodacc")} : {id} : {e.Message}");
             return false;
         }
+    }
+
+    // Seule la date de la nouvelle extraction peut changer. Le numero de transmission
+    // des deux documents est encore 0. Aucun des deux XML n'est modifie en base.
+    private static bool MemesAvis(byte[] ancien, byte[] nouveau)
+    {
+        static XElement Lire(byte[] xml)
+        {
+            using var lecteur = XmlReader.Create(new MemoryStream(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
+            return XElement.Load(lecteur);
+        }
+        var a = Lire(ancien);
+        var b = Lire(nouveau);
+        if (a.Element("dateHeureEmission") is not { } date || b.Element("dateHeureEmission") is not { } autre) return false;
+        date.Value = autre.Value;
+        return XNode.DeepEquals(a, b);
     }
 
     /// <summary>
@@ -911,6 +950,18 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             else if (element.Charge == ChargeConstruire)
             {
                 var actifs = (await catalogue.ListerAsync(ct)).Where(g => g.BaseV3CreeeLe is not null && EstActif(g.Code)).Select(g => g.Code).ToList();
+                await using (var attente = new SqlCommand("""
+                    SELECT CodeEdi, CodeGreffe, COUNT(*), MIN(IdFlux) FROM edi.BodaccEnAttenteDeReprise
+                    WHERE CodeGreffe IN (SELECT value FROM STRING_SPLIT(@actifs, ','))
+                    GROUP BY CodeEdi, CodeGreffe;
+                    """, cn))
+                {
+                    attente.Parameters.AddWithValue("@actifs", string.Join(',', actifs));
+                    await using var r = await attente.ExecuteReaderAsync(ct);
+                    while (await r.ReadAsync(ct))
+                        erreurs.Add($"{r.GetString(0)}, greffe {r.GetString(1)} : {r.GetInt32(2)} flux antérieur(s) à rapprocher du transport " +
+                                    $"dans edi.BodaccEnAttenteDeReprise (premier flux {r.GetInt32(3)}). Aucun renvoi automatique.");
+                }
                 foreach (var f in AnnoncesBodacc.Familles)
                 {
                     // Chaque famille a sa transaction et sa reprise. Une cible occupee ne

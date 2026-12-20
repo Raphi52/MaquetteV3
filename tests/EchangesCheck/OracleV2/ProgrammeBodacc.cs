@@ -22,6 +22,7 @@ internal static class ProgrammeBodacc
         try
         {
             var actifs = new List<string>();
+            var extractionSeule = false;
             for (var i = 0; i + 1 < args.Length; i += 2)
             {
                 var valeur = args[i + 1];
@@ -34,6 +35,7 @@ internal static class ProgrammeBodacc
                         break;
                     case "--actifs": actifs.AddRange(valeur.Split(',').Select(g => g.Trim())); break;
                     case "--tmp": Common.Tmp = valeur; break;
+                    case "--extraction-seule": extractionSeule = bool.Parse(valeur); break;
                     case "--param":
                         var signe = valeur.IndexOf('=');
                         EdiSortant.Parametres[valeur.Substring(0, signe)] = valeur.Substring(signe + 1);
@@ -49,7 +51,8 @@ internal static class ProgrammeBodacc
             var extraits = 0;
             foreach (var greffe in actifs)
                 extraits += a.ExtraireRig(greffe) + b.ExtraireRig(greffe) + pcl.ExtraireRig(greffe) + c.ExtraireRig(greffe);
-            var fichiers = a.ConstruireFichier() + b.ConstruireFichier() + pcl.ConstruireFichier() + c.ConstruireFichier();
+            // Mise à jour entre les deux tâches de l'automate, avant toute construction.
+            var fichiers = extractionSeule ? 0 : a.ConstruireFichier() + b.ConstruireFichier() + pcl.ConstruireFichier() + c.ConstruireFichier();
             Console.WriteLine("extraits=" + extraits + " fichiers=" + fichiers);
             return 0;
         }
