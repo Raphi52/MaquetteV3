@@ -97,6 +97,86 @@ internal static class CourrierLrar
         return attentes;
     }
 
+    private sealed record Annexe(int Id, string? Lien, string Source, string Parametres, string Observation);
+
+    // L'édition de la pièce porte déjà une référence GED, celle de la facture porte
+    // le numéro de la demande facturée (pas celui de la demande de signature).
+    private static async Task<List<Annexe>> AnnexesAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT a.IdEdition, a.Nature, e.DMNED_NUM_DOCUMENT_EDITION, e.DMNED_VALEUR_ID_SOURCE,
+                   CONVERT(nvarchar(max),e.DMNED_PARAMETRE_GENERATION), CONVERT(nvarchar(max),e.DMNED_OBSERVATION),
+                   e.DMNED_CODE_ENTITE_SOURCE, e.DMNED_CODE_MAQUETTE, e.DMNED_CODE_PROCESSUS
+            FROM rec.AnnexeOrdonnance a
+            JOIN v2.DEMANDE_EDITION l ON l.DMNED_ID_DMNED=a.IdNotification
+            LEFT JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMNED=a.IdEdition AND e.DMNED_ID_DMND=l.DMNED_ID_DMND
+                AND e.DMNED_DESIGNATION_DESTINATAIRE=l.DMNED_DESIGNATION_DESTINATAIRE
+                AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE=l.DMNED_BLOC_ADRESSE_DESTINATAIRE
+                AND e.DMNED_LOT=l.DMNED_LOT AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
+                AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_ID_DMNED_REEDITEE IS NULL
+                AND e.DMNED_NUM_LRAR IS NULL AND ISNULL(e.DMNED_AFF_AVANT_IMPRESSION,0)=0
+            WHERE a.IdNotification=@id ORDER BY a.IdEdition
+            """, cn, tx);
+        cmd.Parameters.AddWithValue("@id", id);
+        var annexes = new List<Annexe>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            bool scan = r.GetString(1) == "Scan";
+            if (scan ? r[6].ToString() != "VIDIGED_INDEX" || r.IsDBNull(2) || annexes.Count != 0
+                     : r[7].ToString() != Facture.Maquette || r[8].ToString() != "FACT" || !r.IsDBNull(2))
+                throw new InvalidDataException("Annexe attendue absente, modifiée ou non validée.");
+            annexes.Add(new(r.GetInt32(0), r[2] as string, r[3].ToString()!, r[4].ToString()!, r[5].ToString()!));
+        }
+        return annexes;
+    }
+
+    private static async Task<byte[]> FactureAsync(SqlConnection cn, int id, Annexe a, DateTime date, CancellationToken ct)
+    {
+        var demande = MoteurModelesHtml.ListeParametres(a.Parametres).GetValueOrDefault("NUM_DEMANDE");
+        if (string.IsNullOrWhiteSpace(demande)) throw new InvalidDataException("Demande facturée absente.");
+        await using var cmd = new SqlCommand("""
+            SELECT f.FACTU_NUMERO_FACTURE FROM v2.DEMANDE_EDITION l
+            JOIN v2.DEMANDE d ON d.DMND_ID_DMND=l.DMNED_ID_DMND
+            JOIN v2.DEMANDE origine ON origine.DMND_ID_AFFRE=d.DMND_ID_AFFRE AND origine.DMND_NUM_DEMANDE=@demande
+            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.DMND_NUM_DEMANDE
+            WHERE l.DMNED_ID_DMNED=@id
+            """, cn);
+        cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@demande", demande);
+        string numero;
+        await using (var r = await cmd.ExecuteReaderAsync(ct))
+        {
+            if (!await r.ReadAsync(ct)) throw new InvalidDataException("Facture absente de l'affaire.");
+            numero = r.GetString(0);
+            if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs factures pour la même demande.");
+        }
+        var flux = await Facture.FluxAsync(cn, numero, date, ct);
+        if (flux.Document == null) throw new InvalidDataException("Données de facturation incomplètes.");
+        return Facture.Pdf(flux.Document, await Facture.NomGreffeAsync(cn, ct), a.Observation);
+    }
+
+    // Comme pour les annexes REDA, lire seulement la GED judiciaire locale. Le lien
+    // d'ORDOSIGN ne contient initialement que le GUID, jamais un chemin à suivre.
+    private static async Task<(byte[] Pdf, int Pages)> ScanAsync(GesteEnCours geste, Annexe a, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) s.GDRG_FICHIER, s.GDRG_NOM_FICHIER, s.GDRG_FICHIER_PDF,
+                IIF(s.GDRG_FICHIER IS NULL OR s.GDRG_DATE_FICHIER_PDF>s.GDRG_DATE_ARCHIVAGE,1,0), x.VGIDX_NB_PAGES
+            FROM v2.GED_RIG l
+            JOIN v2.VIDIGED_INDEX x ON x.VGIDX_GUID_DOCUMENT=l.GDRG_GUID_VIDIGED AND x.VGIDX_ID_VGIDX=TRY_CONVERT(int,@source)
+            JOIN v2.GED_RIG s ON s.GDRG_GUID_VIDIGED=x.VGIDX_GUID_DOCUMENT AND s.GDRG_BASE_VIDIGED='JUDICIAIRE'
+            WHERE l.GDRG_NUM_DOCUMENT=@num AND l.GDRG_BASE_VIDIGED='JUDICIAIRE'
+              AND (s.GDRG_FICHIER IS NOT NULL OR s.GDRG_FICHIER_PDF IS NOT NULL)
+            ORDER BY s.GDRG_DATE_ARCHIVAGE DESC,s.GDRG_ID_GED_RIG DESC
+            """, ct, new("@source", a.Source), new("@num", a.Lien));
+        if (!await r.ReadAsync(ct)) throw new InvalidDataException("Scan judiciaire absent de la GED locale.");
+        var fichier = Plieuse.Ouvrir(r[0] as byte[], r[1].ToString()!, r[2] as byte[], r.GetInt32(3) == 1);
+        if (!r.IsDBNull(4) && Convert.ToInt32(r[4]) != fichier.Pages)
+            throw new InvalidDataException("Pagination du scan différente de l'index judiciaire.");
+        return fichier;
+    }
+
     private static async Task ProduireAsync(SqlConnection cn, int id, DateTime date, CancellationToken ct)
     {
         var e = await MoteurModelesHtml.EditionAsync(cn, id, ct)
@@ -104,6 +184,9 @@ internal static class CourrierLrar
         if (string.IsNullOrWhiteSpace(e.Designation) || string.IsNullOrWhiteSpace(e.BlocAdresse)
             || e.Parametres.GetValueOrDefault("MODE_ENVOI") != "LRAR")
             throw new InvalidDataException("Destinataire ou mode LRAR incomplet.");
+        var annexes = await AnnexesAsync(cn, null, id, ct);
+        var facture = annexes.SingleOrDefault(a => a.Lien == null);
+        var facturePdf = facture == null ? null : await FactureAsync(cn, id, facture, date, ct);
         var document = (await MoteurModelesHtml.DocumentAsync(cn, e, date, ct))?.Contenu
             ?? throw new InvalidDataException("Maquette ou données de l'édition incomplètes.");
         var creation = DateTime.Now;
@@ -111,7 +194,7 @@ internal static class CourrierLrar
 
         // Pas de verrou pendant Word. Une relance concurrente ou une modification du destinataire
         // ne peut publier ni une deuxième archive ni une version périmée.
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
         await using var verrou = new SqlCommand($"""
             SELECT e.DMNED_UTILISATEUR, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE,
                    e.DMNED_VALEUR_ID_SOURCE, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_AFF_AVANT_IMPRESSION
@@ -132,9 +215,24 @@ internal static class CourrierLrar
         }
         var geste = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>()),
             new(0, login, "", false, false, false), creation, new());
+        if (!annexes.SequenceEqual(await AnnexesAsync(cn, tx, id, ct)))
+            throw new InvalidDataException("Composition modifiée pendant la préparation.");
+        foreach (var annexe in annexes)
+        {
+            var (contenu, pages) = annexe.Lien != null ? await ScanAsync(geste, annexe, ct)
+                : (facturePdf!, Plieuse.VerifierPdf(facturePdf!));
+            var lien = annexe.Lien ?? await EcrivainListeDeliberes.RangerAsync(geste, contenu, "facture.pdf", ct);
+            await geste.EcrireAsync("""
+                UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=@pdf, GDRG_NB_PAGE=@pages, GDRG_DATE_FICHIER_PDF=@fin
+                WHERE GDRG_NUM_DOCUMENT=@num AND GDRG_DATE_ARCHIVAGE < @fin;
+                IF @@ROWCOUNT<>1 THROW 51002,'Annexe non archivée',1;
+                UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION=@num WHERE DMNED_ID_DMNED=@edition;
+                IF @@ROWCOUNT<>1 THROW 51003,'Annexe non liée',1;
+                """, ct, new("@pdf", contenu), new("@pages", pages), new("@fin", DateTime.Now), new("@num", lien), new("@edition", annexe.Id));
+        }
         var numero = await EcrivainListeDeliberes.RangerAsync(geste, document, "maquette.doc", ct);
         await geste.EcrireAsync("""
-            UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=@pdf, GDRG_DATE_FICHIER_PDF=@fin
+            UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=@pdf, GDRG_NB_PAGE=@pages, GDRG_DATE_FICHIER_PDF=@fin
             WHERE GDRG_NUM_DOCUMENT=@num AND GDRG_DATE_ARCHIVAGE < @fin;
             IF @@ROWCOUNT<>1 THROW 51002,'PDF non archivé',1;
             DECLARE @g varchar(40)=(SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION WITH (UPDLOCK,HOLDLOCK)
@@ -147,7 +245,12 @@ internal static class CourrierLrar
             UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION=@num, DMNED_NUM_GROUPE=@g,
                 DMNED_DATE_PRE_GENERATION=@date, DMNED_PHASE_TRAITEMENT='P' WHERE DMNED_ID_DMNED=@id AND DMNED_PHASE_TRAITEMENT='C';
             IF @@ROWCOUNT<>1 THROW 51003,'Édition non préparée',1;
-            """, ct, new("@pdf", pdf), new("@fin", DateTime.Now), new("@num", numero), new("@date", date), new("@id", id));
+            UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE=@g, DMNED_DATE_PRE_GENERATION=@date, DMNED_PHASE_TRAITEMENT='P'
+            WHERE DMNED_ID_DMNED IN (SELECT IdEdition FROM rec.AnnexeOrdonnance WHERE IdNotification=@id)
+              AND DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL;
+            IF @@ROWCOUNT<>@attendues THROW 51003,'Pli incomplet',1;
+            """, ct, new("@pdf", pdf), new("@fin", DateTime.Now), new("@num", numero), new("@date", date), new("@id", id),
+            new("@pages", Plieuse.VerifierPdf(pdf)), new("@attendues", annexes.Count));
         await tx.CommitAsync(ct);
     }
 }
