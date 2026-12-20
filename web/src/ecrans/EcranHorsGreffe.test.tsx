@@ -26,6 +26,8 @@ describe('EcranHorsGreffe', () => {
     expect(p.container.querySelector('.rig-nonmaq__titre')!.textContent).toBe('TRANSNORD SA')
     expect([...p.container.querySelectorAll('.rig-hg__societe > span')].map((s) => s.textContent)).toEqual(['SIREN 318 552 004', 'dossier 004151'])
     const blocs = [...p.container.querySelectorAll('.rig-hg__source')]
+    expect(p.container.querySelector('.rig-proc__corps--simple > .rig-zone--defile.rig-panneau .rig-hg__sources')).not.toBeNull()
+    expect(p.container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
     expect(blocs.map((b) => b.querySelector('b')!.textContent)).toEqual(['FIBEN', 'Interdits de gerer', 'Beneficiaires effectifs'])
     expect(blocs.every((b) => b.textContent!.includes('Pas encore branche : RIG V3 n interroge pas ce fichier pour cette societe.'))).toBe(true)
     // Le fichier clique dans la recherche est marque ; FIBEN n'a pas d'ecran dans RIG.

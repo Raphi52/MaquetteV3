@@ -282,11 +282,12 @@ function FicheClient() {
   // Avant la reponse du pont, en panne, ou sans client en base : le choix et le motif, aucune fiche.
   if (fiche === undefined) {
     return (
-      <div className="rig-proc__corps">
-        <aside className="rig-criteres">
+      <div className="rig-proc__corps rig-proc__corps--simple">
+        <aside className="rig-zone rig-panneau rig-zone--defile">
           <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
           <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Client</div>
           {choix.length > 0 && choisir}
+          {(!liste || (enBase && liste.clients.length > 0 && !lue)) && <p className="rig-vide" role="status">Chargement de la fiche client…</p>}
           {enBase && liste.clients.length === 0 && <p className="rig-eg-note" role="note">Aucun client en compte dans la base du greffe.</p>}
         </aside>
       </div>

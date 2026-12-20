@@ -66,7 +66,18 @@ export function morceauxDeLaPage(piece: PiecePaletteVue, n: number): Array<{ t: 
 const cleDe = (p: PiecePaletteVue) => p.chemin.join('/')
 
 export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
-  const [saisie, poserSaisie] = useState(vue?.texte ?? '')
+  // « Ouvrir en page » réutilise l'onglet. La vue fournit le texte, sauf si le
+  // clavier a déjà pris de l'avance sur la réponse à une frappe précédente.
+  const [frappes, poserFrappes] = useState<string[]>([])
+  const recu = vue?.texte ?? ''
+  const saisie = frappes.at(-1) ?? recu
+  useEffect(() => {
+    poserFrappes(enCours => {
+      if (!enCours.length) return enCours
+      const position = enCours.indexOf(recu)
+      return position < 0 ? [] : enCours.slice(position + 1)
+    })
+  }, [recu])
   // La piece lue, retenue par son CHEMIN (pas son rang) : « Joindre a ce depot » ajoute sa
   // copie a la liste, qui se reordonne ; la liseuse doit rester sur la meme piece.
   const [lue, lire] = useState<string | null>(null)
@@ -116,7 +127,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   }
   const aller = (nature: string, cle: string) => plan('paletteAller', { nature, cle })
   // Une ligne des greffes sans dossier : sa barre cherche son SIREN, comme s'il etait tape.
-  const chercher = (t: string) => { poserSaisie(t); plan('rechercheTexte', t) }
+  const chercher = (t: string) => { poserFrappes(enCours => [...enCours, t]); plan('rechercheTexte', t) }
 
   function surTouche(e: ToucheReact<HTMLDivElement>) {
     const dansSaisie = (e.target as HTMLElement).tagName === 'INPUT'
@@ -148,9 +159,9 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   )
 
   return (
-    <div className="rig-rp" onKeyDown={surTouche}>
+    <div className="rig-rp rig-proc__corps rig-proc__corps--simple" onKeyDown={surTouche}>
       {/* ---- La barre des listes ; Ctrl K y reste a la palette, dont cette page est la version etalee ---- */}
-      <div className="rig-rp__tete">
+      <div className="rig-rp__tete rig-panneau">
         <BarreListe titre="Recherche" filtre={{
           valeur: saisie, changer: chercher, ctrlK: false, infobulle: 'F3 : passage suivant dans la piece lue',
           indication: 'Rechercher un SIREN, une societe, un n° de demande, un mot dans les pieces…',
@@ -168,7 +179,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
 
       <div className="rig-rp__corps">
         {/* ---- A gauche : les resultats, le texte des pieces d'abord ---- */}
-        <div className="rig-rp__liste" ref={liste} role="listbox" aria-label="Resultats">
+        <div className="rig-rp__liste rig-panneau" ref={liste} role="listbox" aria-label="Resultats">
           {pieces.length > 0 && <>
             {titre('Dans le texte des pieces', pieces.length)}
             {pieces.map((p) => (
@@ -294,7 +305,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
         </div>
 
         {/* ---- A droite : la liseuse ---- */}
-        <div className="rig-rp__lecteur">
+        <div className="rig-rp__lecteur rig-panneau">
           {piece ? <>
             <div className="rig-rp__barre-lecteur">
               <b>{piece.libelle}</b>

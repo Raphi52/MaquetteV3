@@ -146,7 +146,7 @@ export function EcranActualites() {
     ? lignesIndexees
     : lignesIndexees.filter(({ b }) => normaliser([b.libelle, b.titre, b.message, b.auteur].join(' ')).includes(chercheNormal))
   const selection = useSelectionListe(affichees.map((x) => x.cle))
-  if (vue === null) return null
+  if (vue === null) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau" role="status">Chargement des actualités…</p></div>
   const n = affichees.length
   const epinglees = affichees.filter(({ b }) => b.retire === '—').length
   const alertes = affichees.filter(({ b }) => FiletsAlerte.has(b.filet)).length
@@ -159,7 +159,7 @@ export function EcranActualites() {
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</div>
 
         <ZoneSaisir titre={edition.titre} nombre={branchee ? 6 : 5}>

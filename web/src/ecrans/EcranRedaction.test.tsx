@@ -26,6 +26,23 @@ const decisions: Decision[] = [
 const vue = (v: Partial<VueRedaction> = {}): VueRedaction => ({ decisions, mode: 'serveur', message: null, ...v })
 
 describe('EcranRedaction', () => {
+  it('garde la recherche, les appels et la décision sur trois panneaux indépendants en consultation et en saisie', async () => {
+    const listes = [{ champ: 'Ressort', obligatoire: false, valeurs: [{ valeur: 'P', libelle: 'Premier ressort' }] }]
+    installerFauxPont({ 'EcranRedaction.Decisions': () => vue(), 'EcranRedaction.Listes': () => ({ listes }) })
+    const { container } = render(<EcranRedaction />)
+    const modifier = await screen.findByRole('button', { name: 'Modifier la décision' })
+    const panneaux = container.querySelectorAll('.rig-proc__corps > .rig-panneau')
+    expect(panneaux).toHaveLength(3)
+    expect(screen.getByLabelText('Rechercher une affaire, un numéro…').closest('.rig-panneau')).toBe(panneaux[0])
+    expect(container.querySelector('.rig-bascule--actif')?.closest('.rig-panneau')).toBe(panneaux[1])
+    expect(screen.getByText('Expertise n°26EXP00114').closest('.rig-panneau')).toBe(panneaux[2])
+    fireEvent.click(modifier)
+    const choix = screen.getByRole('combobox', { name: 'Ressort' })
+    expect(choix.closest('.rig-panneau')).toBe(panneaux[2])
+    expect(choix.closest('.rig-zone--defile')).toBe(panneaux[2])
+    expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
+  })
+
   it('ouvre sur la premiere decision deliberee, ses champs, ses listes, ses caracteres et ses mesures', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)

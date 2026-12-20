@@ -15,7 +15,7 @@
 // fenetre, qui n'a pas de barre de titre native (WindowStyle=None).
 
 import type { CSSProperties } from 'react'
-import { ThemeRig } from './ThemeRig'
+import { ThemeRig, type ApparenceRig } from './ThemeRig'
 
 /** L'identite refusee (Contrats/Socle/IdentiteAgent.cs, en camelCase). */
 export interface IdentiteRefusee {
@@ -42,26 +42,6 @@ export function titreRefus(statut: string): string {
   return TITRES[statut] ?? 'Ouverture refusée'
 }
 
-const PAGE: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  display: 'grid',
-  placeItems: 'center',
-  background: 'var(--rig-fond)',
-  color: 'var(--rig-texte)',
-  fontFamily: 'var(--rig-font)',
-}
-
-const CARTE: CSSProperties = {
-  width: 'min(520px, calc(100vw - 48px))',
-  background: 'var(--rig-surface)',
-  border: '1px solid var(--rig-bord)',
-  borderTop: '4px solid var(--rig-erreur)',
-  borderRadius: 14,
-  boxShadow: 'var(--rig-ombre)',
-  overflow: 'hidden',
-}
-
 const TETE: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -74,9 +54,10 @@ const TETE: CSSProperties = {
 
 const CORPS: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'auto 1fr',
+  gridTemplateColumns: 'auto minmax(0, 1fr)',
   gap: 'var(--rig-esp-4)',
   padding: 'var(--rig-esp-5)',
+  overflow: 'auto',
 }
 
 const PASTILLE: CSSProperties = {
@@ -114,16 +95,15 @@ const PIED: CSSProperties = {
   borderTop: '1px solid var(--rig-bord-faible)',
 }
 
-export function EcranRefus({ refus, theme, fermer, deplacer }: {
+export function EcranRefus({ refus, theme, panneaux, fermer, deplacer }: ApparenceRig & {
   refus: IdentiteRefusee
-  theme: string
   fermer: () => void
   deplacer: () => void
 }) {
   return (
-    <div className="rig-refus" style={PAGE}>
-      <ThemeRig theme={theme} />
-      <section className="rig-refus__carte" style={CARTE} aria-labelledby="rig-refus-titre">
+    <div className="rig-refus rig-fenetre-peinte">
+      <ThemeRig theme={theme} panneaux={panneaux} />
+      <section className="rig-refus__carte rig-panneau" aria-labelledby="rig-refus-titre">
         <div className="rig-refus__tete" style={TETE} onMouseDown={(e) => { if (e.button === 0) deplacer() }}>
           <span className="rig-kicker">RIG · ouverture de session</span>
           <span className="rig-kicker">Session Windows</span>

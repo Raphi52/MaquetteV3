@@ -5,7 +5,7 @@
 // converti en PDF par le Word du poste. Sinon, le MOTIF se montre a la place (pas encore produit, pas dans la GED, demonstration).
 // Dans la scene, la page se pose sur la feuille 3D posee en page entiere (scene.ts, PLACE.page) ; a plat, sous la lecture.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { appeler } from '../../pont'
 import type { DocumentFicheVue } from '../../ecrans/formes/commun'
 import type { LigneEdition } from '../types'
@@ -65,7 +65,8 @@ export function Apercu({ edition, titre }: { edition: LigneEdition, titre: strin
   // La molette fait defiler les pages du document, pas passer au document voisin (Enveloppes.tsx ecoute la molette du panneau).
   const page = useRef<HTMLDivElement>(null)
   const montre = url !== null || images.length > 0
-  useEffect(() => {
+  // Ecouter avant le premier affichage : la molette peut arriver des que la feuille est visible.
+  useLayoutEffect(() => {
     const el = page.current
     if (!el || !montre) return
     const garder = (e: WheelEvent) => e.stopPropagation()

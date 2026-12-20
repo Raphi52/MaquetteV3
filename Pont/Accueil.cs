@@ -192,7 +192,6 @@ public sealed class SessionAccueil : IAsyncDisposable
     public SessionAccueil(AccueilEtat etat, WidgetsAccueil? widgets = null)
     {
         Etat = etat;
-        Theme = etat.Theme;
         Widgets = widgets ?? new();
         Widgets.Change += () => Change?.Invoke();
     }
@@ -291,7 +290,7 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     /// <summary>Theme d'affichage courant (code de ThemesRig). Clair par
     /// defaut ; la valeur retenue du profil est reposee a la construction.</summary>
-    public string Theme { get; private set; }
+    public string Theme => Etat.Theme;
 
     /// <summary>
     /// Premier passage, a l'ouverture de la fenetre (ex-OnInitialized de Home) :
@@ -403,7 +402,6 @@ public sealed class SessionAccueil : IAsyncDisposable
         // Le setter de l'etat ramene un code inconnu au clair : on relit SA
         // valeur plutot que de recopier telle quelle celle de la liste.
         Etat.Theme = code ?? ThemesRig.Defaut;
-        Theme = Etat.Theme;
         Etat.Enregistrer();
     }
 

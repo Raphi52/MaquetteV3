@@ -4,6 +4,7 @@ import { EcranRequisitions, type ArticlesRequi, type LigneCommandeWebRequi, type
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
+import { HabitDesListes } from '../composants/ListeModerne'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -67,7 +68,10 @@ function session(reagir: (vue: VueRequisitions, geste: string, valeur: unknown) 
 describe('EcranRequisitions', () => {
   it('rien de faux avant la reponse du pont, puis la zone haute et le compteur', async () => {
     let repondre: (v: VueRequisitions) => void = () => {}
-    installerFauxPont({ 'EcranRequisitions.Ouvrir': () => new Promise<VueRequisitions>((r) => { repondre = r }) })
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => new Promise<VueRequisitions>((r) => { repondre = r }),
+      'EcranRequisitions.Fermer': () => undefined,
+    })
     const { container } = render(<EcranRequisitions />)
     expect(container.querySelector('.rig-proc__corps.rig-proc__corps--cmdweb')).not.toBeNull()
     expect(screen.queryByText('Remplissez un filtre puis lancez la recherche.')).toBeNull()
@@ -90,14 +94,19 @@ describe('EcranRequisitions', () => {
   // montre pas (zoneCommandesWeb: false), ni la note « exemple » de ses commandes de demonstration. L'ENTREE qui rend ce test rouge si
   // l'ecran etait faux : zoneCommandesWeb: false -- un ecran qui l'ignore afficherait la bande et sa note. Jumeau : le test d'avant.
   it('branchee a la base, pas de zone des commandes web ni de note « exemple » : les criteres et les resultats seuls', async () => {
-    installerFauxPont({ 'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), commandesWeb: [], nbATraiter: 0, zoneCommandesWeb: false }) })
-    const { container } = render(<EcranRequisitions />)
+    installerFauxPont({
+      'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), commandesWeb: [], nbATraiter: 0, zoneCommandesWeb: false }),
+      'EcranRequisitions.Fermer': () => undefined,
+    })
+    const { container } = render(<HabitDesListes.Provider value="rig-panneau"><EcranRequisitions /></HabitDesListes.Provider>)
     expect(await screen.findByText('Remplissez un filtre puis lancez la recherche.')).toBeTruthy()
     expect(screen.queryByText('Commandes web a traiter')).toBeNull()
     expect(screen.queryByText(/Commandes web de démonstration/)).toBeNull()
     expect(container.querySelector('.rig-cmdweb')).toBeNull()
     expect(container.querySelector('.rig-proc__corps--cmdweb')).toBeNull()
-    expect(container.querySelector('.rig-proc__corps .rig-criteres')).not.toBeNull()
+    expect(container.querySelector('.rig-proc__corps > .rig-criteres.rig-panneau')).toBeTruthy()
+    expect(screen.getByText('Remplissez un filtre puis lancez la recherche.').closest('.rig-panneau--groupe')).toBeTruthy()
+    expect(container.querySelectorAll('.rig-panneau')).toHaveLength(2)
   })
 
   it('un clic sur l\'en-tete « Recue le » remonte le tri sur la cle Recue, la session rend le nouvel ordre', async () => {
@@ -230,6 +239,7 @@ describe('EcranRequisitions', () => {
                      type: 'PM', nonInscrit: false, nbInscriptions: 3 }],
       }),
       'EcranRequisitions.Agir': (_s, geste, valeur) => { gestes.push([geste as string, valeur]); return vueDeBase() },
+      'EcranRequisitions.Fermer': () => undefined,
     })
     render(<EcranRequisitions />)
     const ligne = (await screen.findByText('2001B00042')).closest('tr')!
@@ -264,6 +274,7 @@ describe('EcranRequisitions', () => {
         trouvees: [societe(0, 'TRANSNORD SA', '2001B00042'), societe(1, 'SCI DU PARC', '2019B00412')],
       }),
       'EcranRequisitions.Agir': (_s, geste, valeur) => { gestes.push([geste as string, valeur]); return vueDeBase() },
+      'EcranRequisitions.Fermer': () => undefined,
     })
     const { container } = render(<EcranRequisitions />)
     await screen.findByText('2001B00042')
@@ -296,9 +307,17 @@ describe('EcranRequisitions', () => {
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), volet: 'articles', compteur: 'commande 1', articles }),
       'EcranRequisitions.Agir': (_s, geste, valeur) => { gestes.push([geste as string, valeur]); return { ...vueDeBase(), volet: 'articles', articles } },
+      'EcranRequisitions.Fermer': () => undefined,
     })
-    const { container } = render(<EcranRequisitions />)
-    expect(await screen.findByText('Commande 1 - TRANSNORD SA')).toBeTruthy()
+    const { container } = render(<HabitDesListes.Provider value="rig-panneau"><EcranRequisitions /></HabitDesListes.Provider>)
+    const commande = await screen.findByText('Commande 1 - TRANSNORD SA')
+    const corps = container.querySelector('.rig-proc__corps--cmdweb')!
+    expect(screen.getByText('Commandes web a traiter').closest('.rig-panneau')).toBe(corps.querySelector(':scope > .rig-cmdweb'))
+    expect(screen.getByText('Rechercher').closest('.rig-panneau')).toBe(corps.querySelector(':scope > .rig-criteres'))
+    const volet = screen.getByRole('region', { name: 'Articles commandes' })
+    expect(commande.closest('.rig-panneau')).toBe(volet)
+    expect(volet.classList.contains('rig-panneau--groupe')).toBe(true)
+    expect(corps.querySelectorAll('.rig-panneau')).toHaveLength(3)
     expect(screen.getByText('KBIS interdit : cette ligne n est pas inscrite au registre.')).toBeTruthy()
     expect(screen.getByText('KBIS').parentElement!.querySelector('input')!.disabled).toBe(true)
     expect(screen.getByText('Travail perime : 78 jour(s), au-dela des 30 jours. Pieces a refaire.')).toBeTruthy()
@@ -492,6 +511,7 @@ describe('EcranRequisitions, identite d\'une societe', () => {
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), aRecherche: true, compteur: '3 ligne(s)',
         trouvees: [societe(0, '', '412 345 678'), societe(1, '2001B00042', '412 345 679'), societe(2, '', '')] }),
+      'EcranRequisitions.Fermer': () => undefined,
     })
     const { container } = render(<EcranRequisitions />)
     await screen.findByText('2001B00042')

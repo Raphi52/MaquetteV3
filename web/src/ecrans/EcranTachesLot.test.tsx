@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { EcranTachesLot, type VueTachesLot } from './EcranTachesLot'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { morceaux } from '../test/morceaux'
+import { HabitDesListes } from '../composants/ListeModerne'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 // fix-ok: tests suivis sur la liste moderne (lot 6 des listes) : tete, point d'etat, pied, filtre Ctrl K -- pas un correctif.
@@ -40,6 +41,30 @@ function vueDirigeant(): VueTachesLot {
 }
 
 describe('EcranTachesLot', () => {
+  it('garde le choix, la saisie et le refus dans deux panneaux au fil des étapes, sans valider', async () => {
+    const pont = installerFauxPont({
+      'EcranTachesLot.Vue': () => ({ ...vueDeno(), recette: null, dossiers: [] }),
+      'EcranTachesLot.Agir': (_session, _geste, code) => code === 'DENO' ? vueDeno() : vueDirigeant(),
+    })
+    const { container } = render(
+      <HabitDesListes.Provider value="rig-panneau"><EcranTachesLot session="s1" version={0} /></HabitDesListes.Provider>,
+    )
+    const attente = await screen.findByText(/Choisir une tache a gauche/)
+    const liste = screen.getByRole('region', { name: 'Traitement en lot' })
+    const choix = screen.getByText('Changer la denomination')
+    expect(choix.closest('.rig-proc__corps > .rig-criteres.rig-panneau')).toBeTruthy()
+    expect(attente.closest('.rig-panneau')).toBe(liste)
+    expect(attente.matches('.rig-eg-note[role="status"]')).toBe(true)
+    fireEvent.click(choix)
+    expect((await screen.findByDisplayValue('NOUVEAU NOM')).closest('.rig-panneau')).toBe(liste)
+    expect(screen.getByText('Propagation').closest('.rig-panneau')).toBe(liste)
+    fireEvent.click(screen.getByText('Changer un dirigeant'))
+    const motif = await screen.findByText('ligne par ligne')
+    expect(motif.closest('.rig-eg-note[role="note"]')?.closest('.rig-panneau')).toBe(liste)
+    expect(container.querySelectorAll('.rig-panneau')).toHaveLength(2)
+    expect(pont.appels.mock.calls.map(([, , geste]) => geste)).toEqual([undefined, 'Choisir', 'Choisir'])
+  })
+
   it('lit la vue de la session ouverte par la coquille : lots, en-tete, colonnes de la recette', async () => {
     const pont = installerFauxPont({ 'EcranTachesLot.Vue': () => vueDeno() })
     const { container } = render(<EcranTachesLot session="s1" version={0} />)
@@ -47,6 +72,7 @@ describe('EcranTachesLot', () => {
     await screen.findByText('TRANSNORD SA')
     expect(pont.appels).toHaveBeenCalledWith('EcranTachesLot.Vue', 's1')
     const lots = container.querySelectorAll('aside button.rig-alerte')
+    expect(lots[0]!.querySelector('.rig-alerte__titre + .rig-alerte__detail')).toBeTruthy()
     expect(lots[0]!.className).toBe('rig-alerte rig-alerte--lien rig-alerte--actif')
     expect(lots[0]!.getAttribute('title')).toBe('Traiter les 2 dossiers en lot')
     expect(lots[1]!.querySelector('.rig-alerte__detail')!.textContent).toBe('1 dossier(s) · saisie ligne par ligne')

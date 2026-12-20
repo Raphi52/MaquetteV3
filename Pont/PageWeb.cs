@@ -76,6 +76,12 @@ public static class PageWeb
     /// </summary>
     public static async Task<Repartiteur> Brancher(WebView2 vue, RacineWeb racine)
     {
+        // Seules les fenetres filles de cette application suivent l'accueil de son agent.
+        // Le choix, le refus et le carnet autonome n'ont pas de session de greffe.
+        if (System.Windows.Window.GetWindow(vue) is FenetreVue or FenetreDocument or FenetreCarnet
+            && System.Windows.Application.Current.MainWindow is MainWindow principale)
+            racine.SuivreApparenceDe(principale.Racine.Plan);
+
         await vue.EnsureCoreWebView2Async(await EnvironnementPartage());
         var coeur = vue.CoreWebView2;
 

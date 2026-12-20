@@ -96,7 +96,9 @@ describe('ChoixGreffe', () => {
   })
 
   it('SOC-001 CA08 : aucune saisie, ni identifiant ni mot de passe', () => {
-    const { container } = monter({ theme: 'clair' })
+    const { container } = monter({ theme: 'clair', panneaux: 'sombre' })
+    expect(container.querySelector('.rig-choix-greffe__carte.rig-panneau')).not.toBeNull()
+    expect(document.documentElement.dataset.rigPanneaux).toBe('sombre')
     expect(container.querySelectorAll('input, select, textarea')).toHaveLength(0)
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('clair')
   })

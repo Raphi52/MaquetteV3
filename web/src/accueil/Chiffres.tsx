@@ -18,7 +18,7 @@ function cible(valeur: number): CSSProperties {
 }
 
 function bouton(rang: number, deplie: number | null): string {
-  return 'rig-chiffre rig-chiffre--' + rang + ' ' + (deplie === rang ? 'rig-chiffre--deplie' : '')
+  return 'rig-chiffre rig-panneau rig-chiffre--' + rang + ' ' + (deplie === rang ? 'rig-chiffre--deplie' : '')
 }
 
 export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil }) {
@@ -118,7 +118,7 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
     <>
       <div className={'rig-proue-pointe rig-proue-pointe--' + rang} aria-hidden="true"></div>
       {' '}
-      <section className="rig-proue-liste" aria-label={LIBELLES[rang] ?? LIBELLES[3]}>
+      <section className="rig-proue-liste rig-panneau" aria-label={LIBELLES[rang] ?? LIBELLES[3]}>
         {rang === 1 && (
           <>
             <header className="rig-proue-liste__tete">
@@ -188,7 +188,7 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
       {' '}
       <div className="rig-proue-resumes">
         {proue.resumes.map((def) => (
-          <button key={def.id} type="button" className="rig-proue-resume"
+          <button key={def.id} type="button" className="rig-proue-resume rig-panneau"
                   title={'Revenir a la grille sur la tuile ' + def.titre}
                   onClick={() => geste('voirTuile', def.id)}>
             <span className="rig-proue-resume__tete">

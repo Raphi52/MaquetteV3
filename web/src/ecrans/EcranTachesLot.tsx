@@ -136,7 +136,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</div>
 
         {vue.lots.map((lot) => (
@@ -148,8 +148,8 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                     : `Traiter les ${lot.dossiers} dossiers en lot`}
                   onClick={() => geste('Choisir', lot.code)}>
             <span className="rig-filet-v rig-filet-v--action"></span>
-            <span className="rig-alerte__corps">
-              <span className="rig-alerte__titre">{lot.titre}</span><br />
+            <span className="rig-alerte__corps" style={{ minWidth: 'max-content' }}>
+              <span className="rig-alerte__titre">{lot.titre}</span>{' '}
               <span className="rig-alerte__detail">
                 {/* Memes morceaux de texte que Razor : le nombre, puis « dossier(s) »
                     qui garde le blanc d'avant le @if, puis la puce sans blanc. */}
@@ -174,11 +174,11 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                        ? { valeur: rapide, changer: setRapide, indication: 'Aller a un dossier…' } : undefined} />
 
         {recette === null ? (
-          <div className="rig-vide">Choisir une tache a gauche pour traiter ses dossiers ensemble.</div>
+          <div className="rig-vide rig-eg-note" role="status">Choisir une tache a gauche pour traiter ses dossiers ensemble.</div>
         ) : recette.aRepetition ? (
           // Refus EXPLIQUE, pas un tableau vide : cette tache porte plusieurs
           // lignes par dossier, elle se traite une par une.
-          <div className="rig-vide">
+          <div className="rig-vide rig-eg-note" role="note">
             {'« '}{recette.titre}{' » se saisit '}<b>ligne par ligne</b>
             {' (plusieurs '}{recette.libelleLigne}{"s par dossier). Ouvrir chaque affaire depuis la file d'alertes."}
           </div>

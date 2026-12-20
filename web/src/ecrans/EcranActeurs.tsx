@@ -205,7 +205,7 @@ function Acteurs() {
   return (
     <div className="rig-proc__corps" ref={corps}>
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'un acteur</div>
         <div className="rig-criteres__paire">
           <label className="rig-saisie-champ">

@@ -176,7 +176,7 @@ export function Grille({ tuiles, repliee, signal, geste }: ProprietesGrille) {
         }
         return (
           <section key={t.id}
-                   className={'rig-widget ' + (t.maitresse ? 'rig-widget--maitresse' : '') + ' ' + (t.devant ? 'rig-widget--devant' : '')
+                   className={'rig-widget rig-panneau ' + (t.maitresse ? 'rig-widget--maitresse' : '') + ' ' + (t.devant ? 'rig-widget--devant' : '')
                               + (saisie ? ' rig-widget--saisi' : '') + (signalee === t.id ? ' rig-widget--signale' : '')}
                    data-tuile={t.id}
                    data-col={p.colonne} data-ligne={p.ligne}

@@ -152,11 +152,11 @@ export function EcranRedaction() {
 
   return (
     <div className="rig-proc__corps">
-      <BarreListe titre="Rédaction des décisions" synthese={<><b>{appels.length}</b>{appels.length > 1 ? ' décisions' : ' décision'}</>}
+      <BarreListe classe="rig-panneau" titre="Rédaction des décisions" synthese={<><b>{appels.length}</b>{appels.length > 1 ? ' décisions' : ' décision'}</>}
                   filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une affaire, un numéro…',
                             valider: () => { if (appels[0]) setSelection(appels[0].id) } }} />
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Appels d'affaires</div>
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Décisions" />}
         {vue && (vue.total ?? 0) > decisions.length && (
@@ -192,7 +192,7 @@ export function EcranRedaction() {
         </div>
       </aside>
 
-      <section className="rig-resultats-proc">
+      <section className="rig-resultats-proc rig-panneau rig-zone--defile">
         <div className="rig-resultats-proc__entete">
           <div className="rig-kicker">Decision judiciaire</div>
           <span className="rig-resultats-proc__compte">

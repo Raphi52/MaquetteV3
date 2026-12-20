@@ -465,7 +465,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         {dossier && <PourLeDossier dossier={dossier} />}
 
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Informations client</div>

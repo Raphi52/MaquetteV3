@@ -608,31 +608,85 @@ describe('cellules du tableau', () => {
   // Dans une liste en PANNEAU flou (ecrans generes, plan-72560f4a, lot 9), le panneau devient le repere des boites en position fixe
   // (backdrop-filter) : placee aux coordonnees de la fenetre, la liste du menu tombait decalee de la place du panneau. jsdom n'a pas
   // de mise en page : les cadres sont simules, le repere pose en (200, 50) -- la boite suit ses left/top, decalee d'autant.
-  it('MenuLigne : la liste se cale sous le bouton, bord droit sur le sien, en coordonnees de SON repere (un panneau flou)', () => {
+  it('MenuLigne : la liste se cale sous le bouton, même si le panneau perd son flou en restant ouvert', async () => {
     const repere = { x: 200, y: 50 }
-    const avant = HTMLElement.prototype.getBoundingClientRect
-    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const racine = document.documentElement
+    const panneaux = racine.dataset.rigPanneaux
+    racine.dataset.rigPanneaux = 'verre'
+    const avant = Element.prototype.getBoundingClientRect
+    const mesure = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains('rig-lm-menu')) return { left: 860, right: 884, top: 300, bottom: 322, width: 24, height: 22, x: 860, y: 300 } as DOMRect
       if (this.classList.contains('rig-lm-menu__liste')) {
         const left = (parseFloat(this.style.left) || 0) + repere.x, top = (parseFloat(this.style.top) || 0) + repere.y
         return { left, top, right: left + 190, bottom: top + 60, width: 190, height: 60, x: left, y: top } as DOMRect
       }
       return avant.call(this)
-    }
+    })
     try {
       dansUneLigne(<td><MenuLigne libelle="Actions de 004176" actions={[{ libelle: 'Ouvrir', agir: vi.fn() }]} /></td>)
       fireEvent.click(screen.getByRole('button', { name: 'Actions de 004176' }))
       const liste = screen.getByRole('menu')
       // Sous le bouton (322 + 2) et son bord droit sur le sien (884 - 190), rapportes au repere.
       expect([liste.style.left, liste.style.top, liste.style.right]).toEqual([`${884 - 190 - repere.x}px`, `${322 + 2 - repere.y}px`, ''])
+      // Le réglage change depuis une autre vue. Le bouton n'a ni bougé ni changé de taille.
+      repere.x = 0; repere.y = 0
+      await act(async () => { racine.dataset.rigPanneaux = 'clair' })
+      expect([liste.style.left, liste.style.top]).toEqual(['694px', '324px'])
+      expect(document.activeElement).toBe(screen.getByRole('menuitem'))
       cleanup()
       // Jumeau : sans repere (la fenetre), les memes coordonnees que la fenetre.
-      repere.x = 0; repere.y = 0
       dansUneLigne(<td><MenuLigne libelle="Actions de 004176" actions={[{ libelle: 'Ouvrir', agir: vi.fn() }]} /></td>)
       fireEvent.click(screen.getByRole('button', { name: 'Actions de 004176' }))
       expect([screen.getByRole('menu').style.left, screen.getByRole('menu').style.top]).toEqual(['694px', '324px'])
     } finally {
-      HTMLElement.prototype.getBoundingClientRect = avant
+      mesure.mockRestore()
+      if (panneaux === undefined) delete racine.dataset.rigPanneaux
+      else racine.dataset.rigPanneaux = panneaux
+    }
+  })
+
+  it('MenuLigne suit le bouton quand les filtres grandissent après le redimensionnement', () => {
+    let haut = 470
+    let recalculer: (() => void) | undefined
+    const debrancher = vi.fn()
+    vi.stubGlobal('ResizeObserver', class {
+      relire: () => void
+      constructor(relire: () => void) { this.relire = relire }
+      observe(element: Element, options?: ResizeObserverOptions) {
+        if (element.classList.contains('rig-lm-tete') && options?.box === 'border-box') recalculer = this.relire
+      }
+      disconnect = debrancher
+    })
+    const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('rig-lm-menu') ? new DOMRect(700, haut, 24, 22) : new DOMRect(0, 0, 190, 36)
+    })
+    try {
+      render(<div className="rig-eg" data-forme="File"><section className="rig-lm"><div className="rig-lm-tete" />
+        <MenuLigne actions={[{ libelle: 'Valider', agir: vi.fn() }]} />
+      </section></div>)
+      const bouton = screen.getByRole('button')
+      bouton.scrollIntoView = vi.fn(() => { haut = 360 })
+      fireEvent.click(bouton)
+      const menu = screen.getByRole('menu')
+      expect(menu.style.top).toBe('494px')
+      fireEvent.resize(window)
+      haut += 150
+      act(() => recalculer?.())
+      expect(menu.style.top).toBe('644px')
+      expect(document.activeElement).toBe(screen.getByRole('menuitem'))
+      expect(bouton.scrollIntoView).not.toHaveBeenCalled()
+      // À 900 × 700, les filtres ouverts repoussent la première ligne hors de la fenêtre.
+      haut = window.innerHeight + 9
+      act(() => recalculer?.())
+      expect(bouton.scrollIntoView).toHaveBeenCalledOnce()
+      expect(menu.style.top).toBe('384px')
+      fireEvent.scroll(window)
+      expect(bouton.scrollIntoView).toHaveBeenCalledOnce()
+      fireEvent.keyDown(menu, { key: 'Escape' })
+      expect(debrancher).toHaveBeenCalled()
+    } finally {
+      mesure.mockRestore()
+      vi.unstubAllGlobals()
     }
   })
 

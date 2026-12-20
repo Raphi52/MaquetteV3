@@ -34,8 +34,8 @@
 // « VERRE LIQUIDE » (/draft du 17/12/2026, conv-2723 : proposition 6, sur la mise en page de la 5 « Les sources en
 // onglets ») : les SOURCES en onglets au-dessus de la liste, chacune avec son compte qui suit la frappe, et Tab passe a la
 // suivante (les filtres de « Mon travail » restent dessous, au clic) ; la liste a gauche ; a droite, l'APERCU de la ligne
-// choisie, meme avant de taper, avec en bas ses gestes qui ont une touche (les autres restent a →). Des panneaux de verre
-// bombes sur une lumiere qui derive lentement (Lumiere) ; la plaque de la ligne choisie et la pastille de l'onglet actif
+// choisie, meme avant de taper, avec en bas ses gestes qui ont une touche (les autres restent a →).
+// La plaque de la ligne choisie et la pastille de l'onglet actif
 // COULENT d'une place a l'autre (couler). Echap efface la saisie, puis ferme la palette quand elle est vide.
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -507,8 +507,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         {' '}
         {enPage}
         <Touche>Echap</Touche>
-        <div ref={boite} className="rig-palette rig-palette--ancree" role="dialog" aria-label="Rechercher partout">
-          <Lumiere />
+        <div ref={boite} className="rig-palette rig-palette--ancree rig-panneau" role="dialog" aria-label="Rechercher partout">
           {panneau()}
         </div>
       </div>
@@ -517,9 +516,8 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
 
   return (
     <div className="rig-palette__voile" onMouseDown={() => plan('paletteFermer')}>
-      <div className="rig-palette" role="dialog" aria-label="Rechercher partout" onKeyDown={surTouche}
+      <div className="rig-palette rig-panneau" role="dialog" aria-label="Rechercher partout" onKeyDown={surTouche}
            onMouseDown={(e) => e.stopPropagation()}>
-        <Lumiere />
         {/* ---- La saisie ---- */}
         <div className="rig-palette__saisie">
           <Picto nom="loupe" />
@@ -972,59 +970,4 @@ function couler(e: HTMLElement, de: Place, a: Place, axe: 'x' | 'y') {
     { transform: deplacement(axe, bas), [taille]: haut - bas + 'px', scale: axe === 'y' ? '.965 1' : '1 .9', offset: .38 },
     { transform: deplacement(axe, a.p), [taille]: a.l + 'px', scale: '1 1' },
   ], { duration: 560, easing: 'cubic-bezier(.3,.9,.3,1)' })
-}
-
-/** Les nappes de lumiere sous le verre (maquette, verres.js NAPPES) : leur couleur (un jeton de rig-palette.css, qui la
- *  prend au theme), centre (en part de la palette), rayon (en part de son grand cote), phase de sa derive, intensite. */
-const NAPPES: ReadonlyArray<readonly [string, number, number, number, number, number]> = [
-  ['--pv-lumiere-1', .16, .18, .62, 0, .5], ['--pv-lumiere-2', .86, .78, .66, 2, .42],
-  ['--pv-lumiere-3', .58, .06, .5, 4, .36], ['--pv-lumiere-2', .3, .95, .45, 5, .3],
-]
-/** La toile est dessinee petite puis etiree : la lumiere est un flou, l'agrandir ne se voit pas et coute 50 fois moins. */
-const LARGEUR_LUMIERE = 160
-/** 15 images par seconde : la derive est lente (une boucle en 40 s) et RIG se sert aussi en bureau a distance. */
-const PAS_LUMIERE = 1000 / 15
-
-/** La lumiere qui bouge lentement sous le verre de la palette. Rien sans toile 2D (jsdom). */
-function Lumiere() {
-  const toile = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const c = toile.current
-    // jsdom n'a pas de toile 2D (CanvasRenderingContext2D absent) : getContext y crierait « not implemented » a chaque test.
-    const g = c && typeof CanvasRenderingContext2D !== 'undefined' ? c.getContext('2d') : null
-    if (!c || !g) return
-    const style = getComputedStyle(c)
-    /** Un jeton du theme en r, g, b : la toile normalise toute couleur CSS en #rrggbb. */
-    const rgb = (jeton: string) => {
-      g.fillStyle = '#000000'
-      g.fillStyle = style.getPropertyValue(jeton).trim() || '#000000'
-      const h = String(g.fillStyle)
-      return h.startsWith('#') ? [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(',') : '0,0,0'
-    }
-    const fond = `rgb(${rgb('--pv-surface')})`
-    const nappes = NAPPES.map(([jeton, cx, cy, r, ph, a]) => ({ c: rgb(jeton), cx, cy, r, ph, a }))
-    let image = 0, avant = -PAS_LUMIERE
-    const dessiner = (maintenant: number) => {
-      image = requestAnimationFrame(dessiner)
-      if (maintenant - avant < PAS_LUMIERE) return
-      avant = maintenant
-      const W = LARGEUR_LUMIERE, H = Math.max(1, Math.round(W * c.clientHeight / Math.max(1, c.clientWidth)))
-      if (c.width !== W || c.height !== H) { c.width = W; c.height = H }
-      const t = maintenant / 1000
-      g.globalCompositeOperation = 'source-over'
-      g.fillStyle = fond
-      g.fillRect(0, 0, W, H)
-      for (const n of nappes) {
-        const x = W * (n.cx + .1 * Math.sin(t * .17 + n.ph)), y = H * (n.cy + .12 * Math.cos(t * .13 + n.ph)), R = Math.max(W, H) * n.r
-        const d = g.createRadialGradient(x, y, 0, x, y, R)
-        d.addColorStop(0, `rgba(${n.c},${n.a})`)
-        d.addColorStop(1, `rgba(${n.c},0)`)
-        g.fillStyle = d
-        g.fillRect(0, 0, W, H)
-      }
-    }
-    image = requestAnimationFrame(dessiner)
-    return () => cancelAnimationFrame(image)
-  }, [])
-  return <canvas ref={toile} className="rig-palette__lumiere" aria-hidden="true" />
 }

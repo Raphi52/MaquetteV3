@@ -567,7 +567,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres d'examen</div>
 
         <label className="rig-saisie-champ">
@@ -651,14 +651,6 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
       </aside>
 
       <ListeModerne etiquette="Procedures collectives a cloturer">
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Affaires" />
-        <div className="rig-onglets" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4) 0' }}>
-          <button className={`rig-onglet${etapeSelection ? ' rig-onglet--actif' : ''}`}
-                  onClick={() => setEtapeSelection(true)}>Selection PC</button>
-          <button className={`rig-onglet${etapeSelection ? '' : ' rig-onglet--actif'}`}
-                  onClick={() => setEtapeSelection(false)}>Enrolement / requete</button>
-        </div>
-
         <EnteteListe titreMontre titre={etapeSelection ? 'Selection des procedures collectives' : convocations ? 'Convocations a imprimer' : 'Enrolement et requete'}
                      synthese={ongletEnrolementsEnBase
                        ? <>{instancesAffichees.length}{convocations
@@ -671,6 +663,13 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                      filtre={{ valeur: critAffaire, changer: setCritAffaire, indication: 'Aller a une affaire…',
                                // Une instance relue ne porte pas son dossier : Entrée n'ouvre rien dans cet onglet.
                                valider: () => { if (!ongletEnrolementsEnBase && trouvees.length === 1) ouvrirDossier(trouvees[0]!.dossier) } }} />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Affaires" />
+        <div className="rig-onglets" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4) 0' }}>
+          <button className={`rig-onglet${etapeSelection ? ' rig-onglet--actif' : ''}`}
+                  onClick={() => setEtapeSelection(true)}>Selection PC</button>
+          <button className={`rig-onglet${etapeSelection ? '' : ' rig-onglet--actif'}`}
+                  onClick={() => setEtapeSelection(false)}>Enrolement / requete</button>
+        </div>
 
         {/* Les cartes et les vues chiffrent la sélection de PC : absentes de l'onglet des instances relues en base. */}
         {!ongletEnrolementsEnBase && <CartesChiffrees cartes={[

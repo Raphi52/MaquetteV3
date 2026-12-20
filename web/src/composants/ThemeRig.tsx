@@ -11,18 +11,17 @@
 //
 // LES PANNEAUX (19/12/2026, plan-206476cf) : la matiere choisie a cote du theme dans les reglages de l'accueil
 // (AccueilEtat.Panneaux) va a cote, en data-rig-panneaux. wwwroot/rig-panneaux.css en tire les jetons de la portee
-// .rig-panneau, que chaque ecran pose sur ses panneaux. Les fenetres sans reglage (choix du greffe, refus, Jarvitel)
-// ne la donnent pas : l'attribut reste ce que la fenetre de l'application a pose.
+// .rig-panneau. A chaque changement de racine, une preference absente revient au theme.
 
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
 
-export function ThemeRig({ theme, panneaux }: { theme: string, panneaux?: MatierePanneaux }) {
-  useEffect(() => {
+export interface ApparenceRig { theme: string, panneaux?: MatierePanneaux | undefined }
+
+export function ThemeRig({ theme, panneaux = 'theme' }: ApparenceRig) {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-rig-theme', theme)
-  }, [theme])
-  useEffect(() => {
-    if (panneaux) document.documentElement.setAttribute('data-rig-panneaux', panneaux)
-  }, [panneaux])
+    document.documentElement.setAttribute('data-rig-panneaux', panneaux)
+  }, [theme, panneaux])
   return null
 }

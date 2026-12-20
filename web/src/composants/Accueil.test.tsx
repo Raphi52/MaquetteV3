@@ -19,16 +19,34 @@ function rendre(vue: VuePlanAccueil = vuePlan()) {
 }
 
 describe('Accueil : la coquille et le menu', () => {
+  it('ancien accueil : les quatre matières près du thème, sans perdre le focus ni changer de disposition', () => {
+    const vue = vuePlan()
+    vue.entete.panneauOuvert = true
+    vue.entete.panneau = panneauTuiles({ panneaux: 'theme' })
+    const p = rendre(vue)
+    const choix = p.getByRole('group', { name: 'Panneaux' })
+    const boutons = [...choix.querySelectorAll('button')]
+    expect(boutons.map(b => b.textContent)).toEqual(['Selon le thème', 'Clair', 'Sombre', 'Verre'])
+    expect(choix.closest('.rig-tuiles-panneau')!.querySelector('#rig-choix-theme')).not.toBeNull()
+    for (const [i, panneaux] of (['theme', 'clair', 'sombre', 'verre'] as const).entries()) {
+      const bouton = boutons[i]!
+      bouton.focus()
+      fireEvent.click(bouton)
+      p.rerender(<Accueil vue={{ ...vue, entete: { ...vue.entete, panneau: panneauTuiles({ panneaux }) } }} geste={p.geste} />)
+      expect(document.activeElement).toBe(bouton)
+      expect(choix.querySelector('[aria-pressed="true"]')).toBe(bouton)
+    }
+    expect(p.gestes()).toEqual(['theme', 'clair', 'sombre', 'verre'].map(code => ['panneaux', code]))
+  })
+
   it('pose rig-accueil et sa reduction, le menu puis le plan de travail', () => {
     const { container, rerender, geste } = rendre()
     const racine = container.firstElementChild!
     expect(racine.className).toBe('rig-accueil ')
     expect(morceaux(racine)).toEqual(['<nav>', ' ', '<div>'])
-    // La tete du plan (« En-tete noir », 19/11/2026) porte l'entete PUIS la
-    // recherche : le bandeau du sombre passe sous les deux.
     expect(morceaux(racine.querySelector('.rig-plan'))).toEqual(['<div>', ' ', '<div>', '<div>'])
     const tete = racine.querySelector('.rig-plan')!.firstElementChild!
-    expect(tete.className).toBe('rig-plan__tete')
+    expect(tete.className).toBe('rig-plan__tete rig-panneau rig-panneau--groupe')
     expect(morceaux(tete)).toEqual(['<div>', ' ', '<div>'])
     expect(Array.from(tete.children, (e) => e.className)).toEqual(['rig-entete', 'rig-recherche rig-recherche--fixe'])
     rerender(<Accueil vue={vuePlan({ menuReduit: true })} geste={geste} />)
@@ -244,8 +262,8 @@ describe('Accueil : l\'entete', () => {
     const { container, gestes } = rendre(vue)
     expect(container.querySelector('.rig-entete__action')!.className).toBe('rig-entete__action rig-entete__action--ouvert')
     const panneau = container.querySelector('.rig-tuiles-panneau')!
-    // « Ancien accueil » (conv-2630) sous le theme, puis les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
-    expect(morceaux(panneau)).toEqual(['<label>', '<button>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
+    // « Ancien accueil » (conv-2630) sous le thème et le choix des panneaux, puis les deux bascules de tuiles ; le lien « Paramètres (scanner)… » de son pied est parti pour la roue dentee (11/12/2026).
+    expect(morceaux(panneau)).toEqual(['<label>', '<div>', '<button>', '<div>', ' ', '<span>', ' ', '<div>', '<button>', '<button>'])
     expect([...panneau.querySelectorAll('.rig-disposition')].map((b) => b.className)).toEqual(['rig-disposition rig-disposition--actif', 'rig-disposition '])
     expect([...panneau.querySelectorAll('.rig-bascule')].map((b) => b.className)).toEqual(['rig-bascule rig-bascule--actif', 'rig-bascule rig-bascule--actif', 'rig-bascule '])
     fireEvent.click(panneau.querySelector('.rig-tuiles-panneau__reset')!)
@@ -359,7 +377,7 @@ describe('Accueil : chiffres du jour et « Proue »', () => {
   it('trois boutons chiffres ; les anneaux portent leur cible ; le troisieme bat en alerte', () => {
     const { container, gestes } = rendre()
     const chiffres = container.querySelectorAll('.rig-chiffre')
-    expect([...chiffres].map((c) => c.className)).toEqual(['rig-chiffre rig-chiffre--1 ', 'rig-chiffre rig-chiffre--2 ', 'rig-chiffre rig-chiffre--3 '])
+    expect([...chiffres].map((c) => c.className)).toEqual(['rig-chiffre rig-panneau rig-chiffre--1 ', 'rig-chiffre rig-panneau rig-chiffre--2 ', 'rig-chiffre rig-panneau rig-chiffre--3 '])
     expect(container.querySelectorAll('.rig-chiffre__rond')).toHaveLength(3)
     expect(chiffres[0]!.getAttribute('title')).toBe('Deplier la liste des arrivees')
     expect(chiffres[0]!.getAttribute('aria-expanded')).toBe('false')
@@ -386,7 +404,7 @@ describe('Accueil : chiffres du jour et « Proue »', () => {
       ],
     }
     const { container, gestes } = rendre(vue)
-    expect(container.querySelector('.rig-chiffre--3')!.className).toBe('rig-chiffre rig-chiffre--3 rig-chiffre--deplie')
+    expect(container.querySelector('.rig-chiffre--3')!.className).toBe('rig-chiffre rig-panneau rig-chiffre--3 rig-chiffre--deplie')
     expect(container.querySelector('.rig-proue-pointe')!.className).toBe('rig-proue-pointe rig-proue-pointe--3')
     const liste = container.querySelector('.rig-proue-liste')!
     expect(liste.getAttribute('aria-label')).toBe('Hors delai legal')
@@ -424,12 +442,12 @@ describe('Accueil : la grille de tuiles', () => {
     vue.tuiles[0]!.maitresse = true
     const { container } = rendre(vue)
     const [alertes, , metier] = [...container.querySelectorAll<HTMLElement>('.rig-widget')]
-    expect(alertes!.className).toBe('rig-widget rig-widget--maitresse ')
+    expect(alertes!.className).toBe('rig-widget rig-panneau rig-widget--maitresse ')
     expect(alertes!.dataset).toMatchObject({ tuile: 'alertes', col: '7', ligne: '1', larg: '6', haut: '3' })
     expect(alertes!.style.gridColumn).toBe('7 / span 6')
     expect(alertes!.style.gridRow).toBe('1 / span 3')
     expect(alertes!.style.zIndex).toBe('2')
-    expect(metier!.className).toBe('rig-widget  rig-widget--devant')
+    expect(metier!.className).toBe('rig-widget rig-panneau  rig-widget--devant')
     expect(metier!.style.zIndex).toBe('96')
     expect(morceaux(alertes!)).toEqual(['<header>', ' ', '<div>', ' ', '<span>'])
     expect(morceaux(alertes!.querySelector('.rig-widget__tete'))).toEqual(['<span>', '<span>', '<button>'])

@@ -107,6 +107,8 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'ChatJarvitel.Capturer')).toHaveLength(1)
     // L'en-tete montre le numero de la conversation de l'agent, jamais Autowin ni son fil (demande du 17/12/2026, conv-2674).
     const fenetre = screen.getByRole('dialog', { name: 'Jarvitel' })
+    expect(fenetre.classList.contains('rig-panneau')).toBe(true)
+    expect(fenetre.querySelector('.rig-panneau')).toBeNull()
     expect(fenetre.querySelector('.rig-chat__tete')!.textContent).toBe('JarvitelConversation n° 3Fermer')
     expect(fenetre.innerHTML).not.toMatch(/autowin|conv-\d/i)
     // La capture reste dans la premiere bulle, meme apres plusieurs echanges.
@@ -436,6 +438,7 @@ describe('BarreJarvitel (le chatbot Jarvitel, au-dessus des onglets)', () => {
     expect(geste).not.toHaveBeenCalled()
     expect(bouton.getAttribute('aria-pressed')).toBe('true')
     const liste = await screen.findByRole('list', { name: 'Vos conversations avec Jarvitel' })
+    expect(liste.closest('[role="dialog"].rig-panneau')).not.toBeNull()
     const lignes = [...liste.querySelectorAll('li')].map(li => li.textContent)
     expect(lignes).toHaveLength(2)
     expect(lignes[0]).toContain('J’aime pas trop ce thème')

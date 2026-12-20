@@ -9,16 +9,21 @@ public sealed record VueJarvitel(string Mode, string? Message, InterventionJarvi
 /// <summary>Le compte d'exploitation ouvre la base commune, sans session dans un greffe.</summary>
 public sealed class EcranJarvitel(FenetreInterop fenetre) : RacineWeb
 {
-    private readonly string theme = AccueilEtat.Charger().Theme;
     public static bool Demande => Environment.GetCommandLineArgs().Skip(1).Contains("--jarvitel");
     public override string Composant => nameof(EcranJarvitel);
     public override string[] Rappels => ["fenetre"];
     public override bool Bords => fenetre.Redimensionnable;
-    public override void Ouvrir() => fenetre.AppliquerFond(theme);
+    public override void Ouvrir() => fenetre.AppliquerFond(Apparence.Theme);
+    protected override void ActualiserApparence()
+    {
+        fenetre.AppliquerFond(Apparence.Theme);
+        Changer();
+    }
     public override IReadOnlyDictionary<string, object?> Proprietes() =>
         new Dictionary<string, object?>
         {
-            ["theme"] = theme,
+            ["theme"] = Apparence.Theme,
+            ["panneaux"] = Apparence.Panneaux,
             ["limite"] = RoutesSupervision.PhraseAuPlus,
             // Le ciel du carnet (web/src/ecrans/carnet/scene.ts) ralentit au repos : chaque image traverse le reseau.
             ["distant"] = System.Windows.SystemParameters.IsRemoteSession,

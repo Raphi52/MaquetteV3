@@ -29,8 +29,10 @@ describe('EcranActualites', () => {
   it('ouvre une session et affiche la liste, la source partagee et les types colores', async () => {
     const pont = installerFauxPont({ 'EcranActualites.Ouvrir': () => vue() })
     const { container } = render(<EcranActualites />)
-
+    expect(screen.getByRole('status').closest('.rig-panneau')?.textContent).toContain('Chargement')
     await screen.findByText('Alerte CNG')
+    expect(container.querySelector('.rig-criteres.rig-panneau textarea')).toBeTruthy()
+    expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
     expect(pont.appels).toHaveBeenCalledWith('EcranActualites.Ouvrir')
     expect(espaces(container.querySelector('.rig-lm-synthese')!.textContent)).toBe('1 actualite · 1 epinglee · 1 alerte')
     expect(screen.getByText('C:\\partage\\bulletins.json')).toBeTruthy()

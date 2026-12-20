@@ -115,7 +115,7 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Flux recus</div>
 
         <label className="rig-saisie-champ">
@@ -139,8 +139,8 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
           {vue && (
             <div className="rig-alerte">
               <span className={`rig-filet-v rig-filet-v--${recus.length > 0 ? 'ok' : 'action'}`}></span>
-              <span className="rig-alerte__corps">
-                <span className="rig-alerte__titre">{recus.length > 0 ? 'Canal au vert' : 'Aucun flux recu'}</span><br />
+              <span className="rig-alerte__corps" style={{ minWidth: 'max-content' }}>
+                <span className="rig-alerte__titre">{recus.length > 0 ? 'Canal au vert' : 'Aucun flux recu'}</span>{' '}
                 <span className="rig-alerte__detail">{vue.dernier}</span>
               </span>
             </div>

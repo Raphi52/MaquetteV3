@@ -174,63 +174,65 @@ export function EcranVisibiliteRecherche() {
   const deplier = (cle: string) => setDeplies(deplies.includes(cle) ? deplies.filter((d) => d !== cle) : [...deplies, cle])
 
   return (
-    <section className="rig-visibilite">
-      <div className="rig-kicker">Qui voit quoi</div>
-      <p className="rig-visibilite__aide">
-        La recherche « Dans tous les greffes » : ce que chaque greffe <b>qui cherche</b> (en ligne) voit des autres
-        greffes (en colonne). Sans réglage, un greffe ne voit que lui-même. La prévention n'est jamais visible.
-      </p>
-      {vue === null && <p className="rig-vide">Lecture des règles…</p>}
-      {vue && vue.mode !== 'serveur' && <p className="rig-visibilite__alerte" role="alert">{vue.message}</p>}
-      {m && !m.peutModifier && (
-        <p className="rig-visibilite__note">Lecture seule : seul {m.quiPeutModifier} modifie ces règles.</p>
-      )}
-      {vue?.refus && <p className="rig-visibilite__alerte" role="alert">{vue.refus}</p>}
-      {m && (
-        <div className="rig-choix-multiples rig-visibilite__filtre">
-          <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer les greffes…" aria-label="Filtrer les greffes"
-                 spellCheck={false} autoComplete="off" value={filtre} onChange={(e) => setFiltre(e.target.value)}
-                 onKeyDown={(e) => { if (e.key === 'Escape' && filtre !== '') { e.preventDefault(); e.stopPropagation(); setFiltre('') } }} />
-        </div>
-      )}
-      {m && montres.length === 0 && <p className="rig-vide" role="status">Aucun greffe ne correspond au filtre.</p>}
-      {m && montres.length > 0 && (
-        <div className="rig-visibilite__cadre">
-          <table className="rig-visibilite__grille" aria-label="Qui voit quoi">
-            <thead>
-              <tr>
-                <th scope="col" className="rig-visibilite__coin">Qui cherche ↓ · voit →</th>
-                {montres.map((vu) => (
-                  <th key={vu} scope="col">
-                    <span className="rig-visibilite__greffe">{vu}</span>
-                    <ToutUnGreffe sens="colonne" greffe={vu} familles={m.familles} inactif={inactif}
-                                  onAppliquer={(types) => regler(m.greffes.filter((q) => q !== vu).map((q) => ({ quiCherche: q, vu, types })))} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {montres.map((q) => (
-                <tr key={q}>
-                  <th scope="row">
-                    <span className="rig-visibilite__greffe">{q}</span>
-                    <ToutUnGreffe sens="ligne" greffe={q} familles={m.familles} inactif={inactif}
-                                  onAppliquer={(types) => regler(m.greffes.filter((v) => v !== q).map((v) => ({ quiCherche: q, vu: v, types })))} />
-                  </th>
-                  {montres.map((v) => (
-                    <Case key={v} quiCherche={q} vu={v} regle={regleDe(q, v)} familles={m.familles} inactif={inactif}
-                          deplie={deplies.includes(`${q}>${v}`)} onDeplier={() => deplier(`${q}>${v}`)}
-                          onRegler={(types) => regler([{ quiCherche: q, vu: v, types }])} />
+    <div className="rig-proc__corps rig-proc__corps--simple">
+      <section className="rig-visibilite rig-zone rig-panneau">
+        <div className="rig-zone__titre">Qui voit quoi</div>
+        <p className="rig-visibilite__aide">
+          La recherche « Dans tous les greffes » : ce que chaque greffe <b>qui cherche</b> (en ligne) voit des autres
+          greffes (en colonne). Sans réglage, un greffe ne voit que lui-même. La prévention n'est jamais visible.
+        </p>
+        {vue === null && <p className="rig-vide">Lecture des règles…</p>}
+        {vue && vue.mode !== 'serveur' && <p className="rig-visibilite__alerte" role="alert">{vue.message}</p>}
+        {m && !m.peutModifier && (
+          <p className="rig-visibilite__note">Lecture seule : seul {m.quiPeutModifier} modifie ces règles.</p>
+        )}
+        {vue?.refus && <p className="rig-visibilite__alerte" role="alert">{vue.refus}</p>}
+        {m && (
+          <div className="rig-choix-multiples rig-visibilite__filtre">
+            <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer les greffes…" aria-label="Filtrer les greffes"
+                   spellCheck={false} autoComplete="off" value={filtre} onChange={(e) => setFiltre(e.target.value)}
+                   onKeyDown={(e) => { if (e.key === 'Escape' && filtre !== '') { e.preventDefault(); e.stopPropagation(); setFiltre('') } }} />
+          </div>
+        )}
+        {m && montres.length === 0 && <p className="rig-vide" role="status">Aucun greffe ne correspond au filtre.</p>}
+        {m && montres.length > 0 && (
+          <div className="rig-visibilite__cadre">
+            <table className="rig-visibilite__grille" aria-label="Qui voit quoi">
+              <thead>
+                <tr>
+                  <th scope="col" className="rig-visibilite__coin">Qui cherche ↓ · voit →</th>
+                  {montres.map((vu) => (
+                    <th key={vu} scope="col">
+                      <span className="rig-visibilite__greffe">{vu}</span>
+                      <ToutUnGreffe sens="colonne" greffe={vu} familles={m.familles} inactif={inactif}
+                                    onAppliquer={(types) => regler(m.greffes.filter((q) => q !== vu).map((q) => ({ quiCherche: q, vu, types })))} />
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {montres.map((q) => (
+                  <tr key={q}>
+                    <th scope="row">
+                      <span className="rig-visibilite__greffe">{q}</span>
+                      <ToutUnGreffe sens="ligne" greffe={q} familles={m.familles} inactif={inactif}
+                                    onAppliquer={(types) => regler(m.greffes.filter((v) => v !== q).map((v) => ({ quiCherche: q, vu: v, types })))} />
+                    </th>
+                    {montres.map((v) => (
+                      <Case key={v} quiCherche={q} vu={v} regle={regleDe(q, v)} familles={m.familles} inactif={inactif}
+                            deplie={deplies.includes(`${q}>${v}`)} onDeplier={() => deplier(`${q}>${v}`)}
+                            onRegler={(types) => regler([{ quiCherche: q, vu: v, types }])} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="rig-visibilite__actions rig-zone__actions">
+          <button className="rig-bouton" onClick={() => { setVue(null); lire() }} disabled={vue === null || enCours}>Relire</button>
         </div>
-      )}
-      <div className="rig-visibilite__actions">
-        <button className="rig-bouton" onClick={() => { setVue(null); lire() }} disabled={vue === null || enCours}>Relire</button>
-      </div>
-    </section>
+      </section>
+    </div>
   )
 }

@@ -11,17 +11,14 @@ namespace RigV3Desktop.Pont;
 /// </summary>
 public sealed class RacineRefus(IdentiteAgent refus, FenetreInterop? fenetre) : RacineWeb
 {
-    /// <summary>Le theme de l'agent (accueil.json), pour que le refus ne l'eblouisse pas.</summary>
-    private readonly string Theme = AccueilEtat.Charger().Theme;
-
     public override string Composant => "EcranRefus";
 
     public override string[] Rappels => ["fermer", "deplacer"];
 
     public override IReadOnlyDictionary<string, object?> Proprietes()
-        => new Dictionary<string, object?> { ["refus"] = refus, ["theme"] = Theme };
+        => new Dictionary<string, object?> { ["refus"] = refus, ["theme"] = Apparence.Theme, ["panneaux"] = Apparence.Panneaux };
 
-    public override void Ouvrir() => fenetre?.AppliquerFond(Theme);
+    public override void Ouvrir() => fenetre?.AppliquerFond(Apparence.Theme);
 
     public override Task Rappeler(string nom, JsonElement valeur)
     {

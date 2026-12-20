@@ -1332,27 +1332,66 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
 
   const habit = lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css'))
   const permis = jetonsDuPanneauCss()
-  it('la sélection garde la fiche ancrée au tableau sous les critères et au-dessus des actions', async () => {
-    const { container } = await monter(descripteur({ forme: 'Fiche' }))
+  // lireRegles inclut les règles à 1 100 px. Les appliquer au DOM de la liste étroite.
+  function listeEtroite(container: HTMLElement) {
+    const style = document.createElement('style')
+    style.textContent = [
+      ...lireRegles(lireDepot('wwwroot/rig-charte.css')).filter(({ declarations }) => declarations.includes('--rig-esp-3:')),
+      ...regles.filter(({ selecteur }) => /rig-lm|rig-resultats-proc/.test(selecteur)),
+    ]
+      .map(({ selecteur, declarations }) => `${selecteur} {${declarations}}`).join('\n')
+    container.append(style)
+    return container.querySelector<HTMLElement>('.rig-eg > .rig-lm')!
+  }
+
+  it('File étroite : actions et confirmation gardent leur place après le tableau qui défile', async () => {
+    const { container, bouton, pont } = await monter(descripteur({
+      ...exemples.File, confirmations: { Relancer: 'Relancer les dossiers cochés ?' },
+    }))
+    const liste = listeEtroite(container)
+    fireEvent.click(liste.querySelector('.rig-lm-criteres')!)
+    fireEvent.click(liste.querySelector('tbody .rig-eg-case-cellule input')!)
+    const verifierBarre = (role: string) => {
+      const barre = liste.querySelector<HTMLElement>(`:scope > .rig-lm-selection[role="${role}"]`)!
+      expect(liste.querySelector('.rig-table-cadre')!.nextElementSibling).toBe(barre)
+      expect(getComputedStyle(liste).flexBasis).toBe('0px')
+      expect(getComputedStyle(barre).flexShrink).toBe('0')
+    }
+    verifierBarre('toolbar')
+    fireEvent.click(bouton('Relancer'))
+    verifierBarre('alertdialog')
+    fireEvent.click(bouton('Non'))
+    verifierBarre('toolbar')
+    expect(pont.appels.mock.calls.some(([nom]) => nom === 'EcranGenere.Geste')).toBe(false)
+  })
+
+  it.each(['Fiche', 'Consultation'] as const)('%s : même en fenêtre étroite la fiche reste entre les filtres et la sélection', async (forme) => {
+    const { container } = await monter(descripteur({ forme, ...exemples[forme] }))
     fireEvent.click(container.querySelector('.rig-lm-criteres')!)
     fireEvent.click(container.querySelector('tbody .rig-eg-case-cellule input')!)
     fireEvent.click(container.querySelector('tbody .rig-lm-identite')!)
     const cadre = container.querySelector('.rig-table-cadre')!
     expect(container.querySelector('.rig-lm-selection')).not.toBeNull()
-    expect(container.querySelector('.rig-lm-fiche')).not.toBeNull()
+    const fiche = container.querySelector('.rig-lm-fiche')!
+    expect(cadre.nextElementSibling).toBe(fiche)
     expect(auRepos(cadre, regles).some((r) => r.declarations.includes('anchor-name: --rig-lm-tableau'))).toBe(true)
+    const liste = listeEtroite(container)
+    expect(getComputedStyle(fiche).position).toBe('absolute')
+    expect(getComputedStyle(liste).flexBasis).toBe('0px')
   })
 
   // jsdom ne charge pas les feuilles de l'application. Monter leurs règles avec le composant
   // pour mesurer aussi les couleurs héritées quand le panneau inverse la lumière du thème.
   const peau = [
-    ...regles.filter(({ selecteur }) => /^\.(rig-eg|rig-saisie-champ|rig-etat|rig-lm-titre)/.test(selecteur)),
+    ...regles.filter(({ selecteur }) => /^\.(rig-eg|rig-saisie-champ|rig-etat|rig-lm-titre)/.test(selecteur)
+      || (selecteur.startsWith(':where([data-rig-panneaux=') && selecteur.includes('.rig-eg-saisir'))),
     ...lireRegles(lireDepot('wwwroot/rig-panneaux.css')),
   ].map(({ selecteur, declarations }) => `${selecteur} {${declarations}}`).join('\n')
-  function hex(css: string) {
+  function hex(css: string, fond?: string) {
     const nombres = css.match(/[\d.]+/g)!
     const facteur = css.startsWith('color(srgb') ? 255 : 1
-    return '#' + nombres.slice(0, 3).map((v) => Math.round(Number(v) * facteur).toString(16).padStart(2, '0')).join('')
+    const teinte = '#' + nombres.slice(0, 3).map((v) => Math.round(Number(v) * facteur).toString(16).padStart(2, '0')).join('')
+    return fond && nombres[3] ? meler(fond, teinte, Number(nombres[3])) : teinte
   }
   const couleur = (e: Element) => hex(getComputedStyle(e).color)
   const inverses = [['porcelaine', 'sombre'], ['abysses', 'clair']] as const
@@ -1403,14 +1442,35 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
     invalide.focus()
     expect(hex(getComputedStyle(invalide).borderColor)).toBe(palette.getPropertyValue('--rig-erreur').trim().toLowerCase())
     expect(contraste(couleur(invalide), palette.getPropertyValue('--rig-champ').trim())).toBeGreaterThanOrEqual(4.5)
-    for (const s of ['.rig-saisie-champ__libelle', '.rig-saisie-champ__requis', '.rig-saisie-champ__erreur', '.rig-eg-zone__nom', '.rig-etat', '.rig-eg-lu__valeur']) {
+    const libellesEnErreur = panneau.querySelectorAll('.rig-saisie-champ--erreur > .rig-saisie-champ__libelle')
+    expect(libellesEnErreur).toHaveLength(2)
+    for (const e of libellesEnErreur) expect(couleur(e), e.textContent!).toBe(palette.getPropertyValue('--rig-erreur').trim().toLowerCase())
+    const tuile = hex(getComputedStyle(panneau.querySelector('.rig-eg-tuile')!).backgroundColor, fond)
+    const refus = meler(fond, palette.getPropertyValue('--rig-alerte').trim(), .09)
+    for (const s of ['.rig-saisie-champ__libelle', '.rig-saisie-champ__requis', '.rig-saisie-champ__erreur', '.rig-eg-zone__nom', '.rig-eg-zone__detail', '.rig-eg-requis', '.rig-etat', '.rig-eg-lu__valeur']) {
       const textes = panneau.querySelectorAll(s)
       expect(textes.length, s).toBeGreaterThan(0)
       for (const e of textes) {
-        expect(contraste(couleur(e), e.closest('.rig-eg-saisir') ? saisie : fond), e.textContent!).toBeGreaterThanOrEqual(4.5)
+        const support = e.closest('.rig-eg-saisir') ? saisie : e.closest('.rig-eg-tuile') ? tuile : e.closest('[role="alert"]') ? refus : fond
+        expect(contraste(couleur(e), support), e.textContent!).toBeGreaterThanOrEqual(4.5)
       }
     }
     expect(horsDuPanneau(panneau, habit, permis)).toEqual([])
+  })
+
+  it('Une recherche sans résultat garde le panneau, le message et le champ pour corriger le filtre', async () => {
+    const { container } = await monter(descripteur({ forme: 'Fiche' }))
+    const champ = container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!
+    champ.focus()
+    fireEvent.change(champ, { target: { value: 'introuvable' } })
+    const vide = container.querySelector('.rig-table__vide')!
+    expect(vide.textContent).toBe('Rien ne correspond à la recherche.')
+    expect(vide.closest('.rig-panneau')).not.toBeNull()
+    expect(vide.closest('.rig-panneau')).toBe(champ.closest('.rig-panneau'))
+    expect(document.activeElement).toBe(champ)
+    fireEvent.change(champ, { target: { value: '' } })
+    expect(container.querySelector('.rig-table__vide')).toBeNull()
+    expect(container.querySelector('tbody .rig-lm-identite')).not.toBeNull()
   })
 
   it('Par lot : la grille, la saisie commune et la liste gardent exactement deux panneaux', async () => {

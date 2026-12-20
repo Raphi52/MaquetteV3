@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { ATTENTE_BARRE, Palette } from './Palette'
 import type { ActionPaletteVue, PaletteVue, TravailPaletteVue } from '../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { auRepos, lireDepot, lireRegles } from '../test/feuille'
 import { DelaiRecherche } from '../ecrans/annoncesBodacc'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -74,6 +75,22 @@ function rendre(v: PaletteVue = vue()) {
 }
 
 describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', () => {
+  it.each([false, true])('un seul panneau pour les résultats, la saisie garde le focus (ancrée %s)', ancree => {
+    const plan = vi.fn()
+    const contenu = () => <Palette vue={vue({ ancree })} plan={plan} ancree={ancree} />
+    const p = render(contenu())
+    const champ = p.getByLabelText('Rechercher') as HTMLInputElement
+    const dialogue = p.getByRole('dialog')
+    expect(dialogue.classList.contains('rig-panneau')).toBe(true)
+    expect(dialogue.querySelector('.rig-panneau')).toBeNull()
+    fireEvent.change(champ, { target: { value: 'trans' } })
+    fireEvent.keyDown(champ, { key: 'ArrowDown' })
+    p.rerender(contenu())
+    expect(document.activeElement).toBe(champ)
+    expect(champ.value).toBe('trans')
+    expect(p.container.querySelector('.rig-palette__ligne--choisie')).not.toBeNull()
+  })
+
   it('avant de taper : les sources en onglets, le travail a traiter, les filtres comptes, et deja l apercu de la ligne choisie', () => {
     const p = rendre(vue({ texte: '', pieces: [], horsGreffe: [] }))
     // Verre liquide (conv-2723) : le texte des pieces et les annonces ne sont pas encore cherches, « – » plutot que 0.
@@ -280,6 +297,17 @@ describe('Palette Ctrl K (/draft « Page Recherche », propositions 3 et 6)', ()
       ['paletteAller', { nature: 'ecran', cle: 'CODE_TELETRANS' }],
       ['palettePiece', ['Dossier RCS', 'Depots d\'actes', 'Depot n 2024/0141']],
     ])
+  })
+
+  it('sur un tableau, la barre ne bloque pas le flou des résultats ancrés', () => {
+    const { container } = render(
+      <div className="rig-na rig-na--tableau rig-na--nuit">
+        <div className="na-tete"><Palette vue={vue({ ancree: true })} plan={vi.fn()} ancree /></div>
+      </div>,
+    )
+    const barre = container.querySelector('.rig-recherche--palette')!
+    const regles = lireRegles(lireDepot('wwwroot/rig-nouvel-accueil.css'))
+    expect(auRepos(barre, regles).filter(r => /backdrop-filter:\s*blur/.test(r.declarations))).toEqual([])
   })
 
   it('accrochee a la barre de l accueil : la saisie dans la pilule, la liste pendue dessous, sans voile', () => {

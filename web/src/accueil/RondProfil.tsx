@@ -22,7 +22,7 @@ export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteA
           {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
           <div className="rig-voile-clic" onClick={() => geste('fermerProfil')}></div>
           {' '}
-          <div className="rig-tuiles-panneau rig-profil-panneau">
+          <div className="rig-tuiles-panneau rig-profil-panneau rig-panneau">
             <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-2)' }}>Login connecte</div>
             {profil.comptes.map((compte) => (
               <button key={compte.login}

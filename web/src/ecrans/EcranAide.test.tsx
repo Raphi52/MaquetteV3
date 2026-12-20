@@ -26,7 +26,11 @@ describe('EcranAide', () => {
   it('SOC-026 CA06 : a la premiere ouverture, montre les gestes principaux et dit qu\'elle est vue', async () => {
     const pont = installerFauxPont({ 'EcranAide.Ouvrir': () => vue() })
     render(<EcranAide ouvrir={() => {}} />)
+    expect(screen.getByText("Ouverture de l'aide…").closest('.rig-panneau')).toBeTruthy()
     expect((await screen.findByRole('status')).textContent).toBe('Première ouverture')
+    expect(screen.getByRole('status').closest('.rig-criteres.rig-panneau')).toBeTruthy()
+    const gestes = screen.getByRole('table').closest('.rig-resultats-proc.rig-panneau')
+    expect(gestes?.querySelector('.rig-resultats-proc__compte')?.textContent).toBe('5 gestes')
     const lignes = [...screen.getByRole('table', { name: 'Les gestes principaux' }).querySelectorAll('tbody tr')]
     expect(lignes.map((l) => l.querySelectorAll('td')[1]!.textContent)).toEqual(['Souris', 'Ctrl K', 'Entrée, F5 ou F7', 'Souris', 'Ctrl Maj D'])
     expect(screen.getByText(/Elle ne s'ouvrira plus d'elle-même/)).toBeTruthy()

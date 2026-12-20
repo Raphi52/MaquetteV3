@@ -23,6 +23,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { AvisGreffe, type AvisGreffeVue } from './AvisGreffe'
 import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
+import { ThemeRig, type ApparenceRig } from './ThemeRig'
 
 /** Une valeur du formulaire portee au document (ValeurDocumentVue). */
 export interface ValeurDocumentVue {
@@ -68,7 +69,7 @@ export interface GroupeSommaireVue {
   teinte: number
 }
 
-export interface ProprietesDocumentDetacheVue {
+export interface ProprietesDocumentDetacheVue extends Partial<ApparenceRig> {
   piece: PieceDetacheeVue | null
   /** Les pieces du dossier entre lesquelles la fenetre navigue ; vide = pas de liste. */
   sommaire?: GroupeSommaireVue[]
@@ -77,8 +78,6 @@ export interface ProprietesDocumentDetacheVue {
   /** Ouvre dans cette fenetre la piece de cette cle (rappel du C#). */
   choisir?: (cle: number) => void
 }
-
-const FOND = { background: 'var(--rig-fond)', color: 'var(--rig-texte)', height: '100vh', overflow: 'auto' }
 
 /** Le texte compare par le filtre : sans casse ni accents (« piece » trouve « Pièce »). */
 export const sansAccents = (texte: string) => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -206,7 +205,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
     )
   }
   return (
-    <aside className="rig-detache__pieces" aria-label="Pièces du dossier">
+    <aside className="rig-detache__pieces rig-panneau" aria-label="Pièces du dossier">
       <div className="rig-detache__pieces-entete">
         <span className="rig-kicker">Pièces du dossier &middot; {total}</span>
         <button type="button" className="rig-detache__bascule" title="Masquer la liste des pieces"
@@ -285,12 +284,12 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
   )
 }
 
-export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir }: ProprietesDocumentDetacheVue) {
+export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choisir, theme = 'clair', panneaux }: ProprietesDocumentDetacheVue) {
   // La liste laterale se replie pour rendre toute la largeur au document.
   const [listeVisible, setListeVisible] = useState(true)
 
   const apercu = piece === null ? (
-    <div className="rig-guide__entete">
+    <div className="rig-guide__entete rig-panneau">
       <div>
         <div className="rig-kicker">Document</div>
         <h3 className="rig-guide__titre">Aucune pièce ouverte</h3>
@@ -299,7 +298,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
     </div>
   ) : (
     <div className="rig-apercu rig-apercu--detache">
-      <div className="rig-apercu__entete">
+      <div className="rig-apercu__entete rig-panneau">
         <div>
           <div className="rig-kicker">{piece.extension}{piece.pages > 0 && <> &middot; {piece.pages} page(s)</>}{piece.date && <> &middot; {piece.date}</>}</div>
           <div className="rig-apercu__titre">{piece.libelle}</div>
@@ -308,7 +307,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
       {piece.aPdf ? (
         <CadrePdf key={piece.fichier} fichier={piece.fichier} titre={piece.libelle} />
       ) : (
-        <div className="rig-apercu__pages">
+        <div className="rig-apercu__pages" data-rig-theme="sombre">
           {piece.document && <AvisGreffe avis={piece.document} />}
           {piece.feuilles.map((feuille) => (
             <div key={feuille.numero} className="rig-apercu__feuille">
@@ -330,14 +329,15 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
   )
 
   return (
-    <div data-rig-theme="sombre" style={FOND}>
+    <div className="rig-document-detache rig-fenetre-peinte">
+      <ThemeRig theme={theme} panneaux={panneaux} />
       {sommaire.length === 0 || !choisir ? apercu : (
         <div className="rig-detache">
           {listeVisible ? (
             <ListePieces sommaire={sommaire} courante={courante} choisir={choisir}
                          replier={() => setListeVisible(false)} />
           ) : (
-            <button type="button" className="rig-detache__bascule rig-detache__deplier"
+            <button type="button" className="rig-detache__bascule rig-detache__deplier rig-panneau"
                     title="Afficher la liste des pieces" aria-label="Afficher la liste des pieces"
                     onClick={() => setListeVisible(true)}>&rsaquo;</button>
           )}

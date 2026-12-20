@@ -184,7 +184,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Etapes du depot</div>
 
         {Etapes.map((etape) => (

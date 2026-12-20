@@ -221,7 +221,7 @@ foreach (var (nom, texte) in feuilles)
         "la ligne de Jarvitel : champ, « Conversations », « Carnet », puis la roue et les boutons de la fenetre ; la barre des onglets ne les porte plus");
     // Depuis la maison (conv-2013, 19/11/2026) : elle ouvre la barre, avant les onglets.
     // Depuis le « + » (conv-2009, meme jour) : au bout des onglets, il ferme la barre.
-    Exiger(Regex.IsMatch(barreTsx, @"<header className=""rig-barre""[^\n]*\n[\s\S]*?<button className=\{'rig-vonglet rig-vonglet--maison'[\s\S]*?</button>\s*\{onglets && <Onglets[^\n]*\n(\s*\{/\*[\s\S]*?\*/\})?\s*<button className=""rig-vonglet rig-vonglet--plus""[\s\S]*?</button>\s*</header>"),
+    Exiger(Regex.IsMatch(barreTsx, @"<header className=""rig-barre rig-panneau rig-panneau--groupe""[^\n]*\n[\s\S]*?<button className=\{'rig-vonglet rig-vonglet--maison'[\s\S]*?</button>\s*\{onglets && <Onglets[^\n]*\n(\s*\{/\*[\s\S]*?\*/\})?\s*<button className=""rig-vonglet rig-vonglet--plus""[\s\S]*?</button>\s*</header>"),
         "la barre des onglets : la maison, les onglets, le « + »");
     Exiger(home.Contains("return new(AccueilRecouvert, ProcOuverte?.Code"),
         "le plan de travail passe a l'accueil s'il est recouvert");
@@ -518,12 +518,9 @@ foreach (var (nom, texte) in feuilles)
                 }
             }
         }
-        // « À SAISIR / À LIRE » (/draft conv-2477, 11/12/2026 ; wwwroot/rig-ecrans-generes.css, Sections et FicheSommaire.tsx) : chaque
-        // TEXTE colore du bloc tient 4,5:1 dans chaque theme -- sur chaque arret du panneau (--rig-rail) pour ce qui y est pose (tuile
-        // « À saisir », passeport), sur la tuile grise (--rig-fond-2) pour les valeurs lues, sur le fond de page et la surface des cartes pour
-        // le reste. Le bloc est relu ici : une couleur ajoutee plus tard est mesuree aussi. Defaut a l'origine (relecture du 11/12/2026, run
-        // judge-implemente-3-saisir-lire-toutes-mxj6q9dg) : l'accent pur des bandes faisait 2,8:1 en orange, le rouge du message 2,6:1 sur le
-        // panneau framboise de Barbie, « requis » 2,9:1 sur le panneau blanc de Petale.
+        // Les zones de saisie et le sommaire n'utilisent plus le dégradé du menu. Refaire la composition
+        // sur la surface du panneau, avec les mêmes voiles successifs que rig-ecrans-generes.css.
+        // Le fond illustré sous le verre varie avec la fenêtre et se contrôle en complément à l'écran.
         {
             var ecrans = File.ReadAllText(Path.Combine(racine, "wwwroot", "rig-ecrans-generes.css")).Replace("\r\n", "\n");
             var debut = ecrans.IndexOf("/* « À SAISIR / À LIRE »", StringComparison.Ordinal);
@@ -532,10 +529,14 @@ foreach (var (nom, texte) in feuilles)
             int[] Canaux(string h) => Convert.FromHexString(h.TrimStart('#')).Select(b => (int)b).ToArray();
             string Hexa6(int[] c) => "#" + string.Concat(c.Select(v => v.ToString("X2")));
             int[] Meler(int[] a, int[] b, double part) => a.Select((v, i) => (int)Math.Round(v * part + b[i] * (1 - part))).ToArray();
+            var teintes = Regex.Matches(feuilles["rig-panneaux.css"],
+                @"\[data-rig-panneaux=""(clair|sombre)""\]\[data-rig-theme=""([a-z-]+)""\] \.rig-panneau\s*\{([^{}]+)\}")
+                .ToDictionary(m => (m.Groups[2].Value, m.Groups[1].Value), m => m.Groups[3].Value);
             // Un jeton du theme pose sur un fond : hexadecimal tel quel, rgba fondu dans ce fond.
-            int[]? Couleur(string code, string jeton, int[]? fond)
+            int[]? Couleur(string code, string matiere, string jeton, int[]? fond)
             {
-                var v = ValeurDuTheme(code, jeton);
+                var v = matiere == "theme" ? ValeurDuTheme(code, jeton)
+                    : Regex.Match(teintes[(code, matiere)], Regex.Escape(jeton) + @":\s*([^;]+);").Groups[1].Value.Trim();
                 if (v is null) return null;
                 if (Regex.IsMatch(v, @"^#[0-9A-Fa-f]{6}$")) return Canaux(v);
                 var m = Regex.Match(v, @"^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$");
@@ -554,26 +555,35 @@ foreach (var (nom, texte) in feuilles)
                 var melangeTexte = Regex.Match(expr, @"^color-mix\(in srgb, var\((--rig-[a-z0-9-]+)\) (\d+)%, var\((--rig-[a-z0-9-]+)\)\)$");
                 Exiger(simple.Success || melangeTexte.Success, $"« À saisir / À lire » : {selecteur} colore son texte par un jeton ou un melangeTexte de jetons ({expr})");
                 if (!simple.Success && !melangeTexte.Success) continue;
-                var surPanneau = Regex.IsMatch(selecteur, @"rig-eg-(saisir|passeport|sommaire)");
-                var surTuile = selecteur.Contains("rig-eg-tuile");
                 foreach (var code in themes.Keys)
+                foreach (var matiere in new[] { "theme", "clair", "sombre" })
                 {
-                    var page = Couleur(code, "--rig-fond", null);
-                    var cartes = new[] { page, Couleur(code, "--rig-surface", page) }.Where(f => f is not null).Select(f => f!).ToList();
-                    var fonds = surPanneau
-                        ? Regex.Matches(ValeurDuTheme(code, "--rig-rail") ?? "", @"#[0-9A-Fa-f]{6}").Select(m => Canaux(m.Value)).ToList()
-                        : surTuile ? cartes.Select(f => Couleur(code, "--rig-fond-2", f)).Where(f => f is not null).Select(f => f!).ToList()
-                        : cartes;
-                    int[]? Texte(int[] fond) => simple.Success ? Couleur(code, simple.Groups[1].Value, fond)
-                        : Couleur(code, melangeTexte.Groups[1].Value, fond) is { } a && Couleur(code, melangeTexte.Groups[3].Value, fond) is { } b
+                    if (selecteur.StartsWith(":where([data-rig-panneaux=", StringComparison.Ordinal)
+                        && !selecteur.Contains($"[data-rig-panneaux=\"{matiere}\"]")) continue;
+                    // Verre et Selon le thème partagent les mêmes encres et la même surface de référence.
+                    int[] Lire(string nom, int[]? dessous = null) => Couleur(code, matiere, "--rig-" + nom, dessous)
+                        ?? throw new InvalidOperationException($"{code}/{matiere} : couleur non résolue {nom}");
+                    var fond = Lire("surface", Lire("fond"));
+                    if (selecteur.Contains("rig-eg-passeport") || selecteur.Contains("rig-eg-sommaire"))
+                    {
+                        fond = Meler(Lire("texte"), fond, .05);
+                        if (selecteur.Contains("entree--active")) fond = Meler(Lire("texte"), fond, .10);
+                        else if (selecteur.Contains(":hover")) fond = Meler(Lire("texte"), fond, .05);
+                    }
+                    else if (selecteur.Contains("rig-eg-saisir")) fond = Meler(Lire("accent"), fond, .06);
+                    if (selecteur.Contains("rig-eg-tuile")) fond = Lire("fond-2", fond);
+                    var arriere = Regex.Match(regle.Groups[2].Value, @"background:\s*var\(--rig-([a-z0-9-]+)\)");
+                    if (arriere.Success) fond = Lire(arriere.Groups[1].Value, fond);
+                    int[]? Jeton(Group g) => Couleur(code, matiere, g.Value, fond);
+                    var encre = simple.Success ? Jeton(simple.Groups[1])
+                        : Jeton(melangeTexte.Groups[1]) is { } a && Jeton(melangeTexte.Groups[3]) is { } b
                             ? Meler(a, b, int.Parse(melangeTexte.Groups[2].Value) / 100.0) : null;
-                    var pire = fonds.Count == 0 ? 0 : fonds.Min(f => Texte(f) is { } t ? Contraste(Hexa6(t), Hexa6(f)) : 0);
-                    var ou = surPanneau ? "sur tout le panneau" : surTuile ? "sur la tuile grise" : "sur la page et les cartes";
-                    Exiger(pire >= 4.5, $"« {code} » : « {selecteur} » lisible {ou} ({pire:0.0}:1 au pire, 4,5 exige)");
+                    var ratio = encre is null ? 0 : Contraste(Hexa6(encre), Hexa6(fond));
+                    Exiger(ratio >= 4.5, $"« {code}/{matiere} » : « {selecteur} » lisible sur {Hexa6(fond)} ({ratio:0.00}:1, 4,5 exige)");
                     mesures++;
                 }
             }
-            Exiger(mesures >= 9, $"« À saisir / À lire » : les couleurs de texte du bloc sont mesurees ({mesures} mesures)");
+            Exiger(mesures >= 9 * themes.Count * 3, $"« À saisir / À lire » : les couleurs de texte du bloc sont mesurees ({mesures} mesures)");
         }
     }
 

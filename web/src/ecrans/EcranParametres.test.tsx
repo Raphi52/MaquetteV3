@@ -5,6 +5,7 @@ import {
   type AppareilPropose, type EtapeAppareil, type ScannerActive, type ScannerChoisi, type ScannerInstalle, type ScannerPropose, type VueParametres,
   type VueRecherche,
 } from './EcranParametres'
+import { lireDepot, lireRegles } from '../test/feuille'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -145,10 +146,26 @@ describe('etatDe, lignesDe, gestePrincipal', () => {
 })
 
 describe('EcranParametres', () => {
+  it('laisse le panneau peindre le haut, les onglets et la liste des appareils', () => {
+    const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css')).filter((r) => r.selecteur.includes('.rig-parametres__'))
+    for (const zone of ['haut', 'bande', 'liste', 'ligne']) {
+      const styles = regles.filter((r) => r.selecteur === `.rig-parametres__${zone}`)
+      expect(styles.length).toBeGreaterThan(0)
+      for (const r of styles) expect(r.declarations).not.toMatch(/\bbackground(?:-color|-image)?\s*:/)
+    }
+    for (const r of regles) expect(r.declarations, r.selecteur).not.toMatch(/#[\da-f]{3,8}\b|\brgba?\(/i)
+  })
+
   it('range les scanners par etat, compte dans l\'onglet, et ouvre d\'office la premiere ligne a regler sur sa frise', async () => {
     pont()
     const { container } = render(<EcranParametres />)
+    expect(screen.getByText('Recherche des scanners…').closest('.rig-panneau')).toBe(screen.getByRole('tabpanel'))
     await waitFor(() => expect(lignes(container)).toHaveLength(4))
+    expect(container.querySelector('.rig-criteres')).toBeNull()
+    const haut = screen.getByRole('tablist').closest('.rig-panneau')
+    expect(haut?.querySelector('.rig-parametres__plages')).toBeTruthy()
+    expect(ouverte(container)?.querySelector('.rig-parametres__frise')?.closest('.rig-panneau')).toBe(screen.getByRole('tabpanel'))
+    expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
 
     expect(noms(container)).toEqual(['Accueil — Canon DR-S150', 'Judiciaire — Canon DR-S150', 'HP Scan', 'Service RCS — Canon DR-S350NW'])
     expect(lignes(container).map((l) => l.className.split(' ')[1])).toEqual([

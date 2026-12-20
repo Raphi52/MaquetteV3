@@ -160,10 +160,10 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
 
   return (
     <div className="rig-proc__corps">
-      <BarreListe titre="Pièces dématérialisées" synthese={<><b>{trouvees}</b>{trouvees > 1 ? ' pièces' : ' pièce'}</>}
+      <BarreListe classe="rig-panneau" titre="Pièces dématérialisées" synthese={<><b>{trouvees}</b>{trouvees > 1 ? ' pièces' : ' pièce'}</>}
                   filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une pièce, un dossier…' }} />
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dossiers dematerialises</div>
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Pièces" /> : <ProvenanceEcran mode="demo" quoi="Pièces" />}
 
@@ -194,7 +194,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
         {enRecherche && trouvees === 0 && <div className="rig-table__vide">{`Aucune pièce ne contient « ${recherche.trim()} ».`}</div>}
       </aside>
 
-      <section className="rig-resultats-proc">
+      <section className="rig-resultats-proc rig-panneau rig-zone--defile">
         <div className="rig-resultats-proc__entete">
           <div className="rig-kicker">Piece dematerialisee</div>
           <span className="rig-resultats-proc__compte">{selection?.libelle ?? 'aucune piece selectionnee'}</span>

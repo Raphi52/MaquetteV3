@@ -177,7 +177,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dates de radiation</div>
 
         <div className="rig-criteres__paire">
@@ -264,16 +264,16 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
       </aside>
 
       <ListeModerne etiquette="Formalites retenues">
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Formalites" />
-        {vue !== null && enBase && vue.motif && <p className="rig-eg-note" role="note">{vue.motif}</p>}
-        {vue !== null && enBase && vue.total >= vue.maxBordereau && (
-          <p className="rig-eg-note" role="note">{`${vue.total} dossiers : RIG v2 n'admet le bordereau que pour moins de ${vue.maxBordereau} dossiers.`}</p>
-        )}
         <EnteteListe titre="Formalites retenues"
                      synthese={<>{affichees.length}{affichees.length > 1 ? ' retenues' : ' retenue'}{' sur '}{vue !== null && enBase ? vue.total : Lignes.length}
                        {enBase ? '' : <>{' · '}<b>{pieces}</b>{pieces > 1 ? ' pieces' : ' piece'}</>}{' · bordereau non prepare'}</>}
                      filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une formalite…',
                                valider: () => { if (affichees.length === 1) ouvrirDossier(affichees[0]!.dossier) } }} />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Formalites" />
+        {vue !== null && enBase && vue.motif && <p className="rig-eg-note" role="note">{vue.motif}</p>}
+        {vue !== null && enBase && vue.total >= vue.maxBordereau && (
+          <p className="rig-eg-note" role="note">{`${vue.total} dossiers : RIG v2 n'admet le bordereau que pour moins de ${vue.maxBordereau} dossiers.`}</p>
+        )}
 
         <VuesListe vues={vuesType.map((v) => ({ cle: v.cle, libelle: v.libelle,
                                                 ...(enBase && v.cle !== typeRcs ? {} : { compte: retenir(v.cle).length }) }))}

@@ -48,12 +48,12 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
     return () => { vivant = false }
   }, [])
 
-  if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Ouverture de l'aide…</p></div>
+  if (!vue) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau">Ouverture de l'aide…</p></div>
 
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Bienvenue dans la V3</div>
         {vue.premiereFois && (
           <p style={{ margin: 0 }} role="status">
@@ -74,7 +74,7 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
         </p>
       </aside>
 
-      <section className="rig-resultats-proc">
+      <section className="rig-resultats-proc rig-panneau">
         <div className="rig-resultats-proc__entete">
           <div className="rig-kicker">Les gestes principaux</div>
           <span className="rig-resultats-proc__compte">{vue.gestes.length}{' gestes'}</span>

@@ -7,9 +7,8 @@
 // leur ecran SAUF celles dont RIG v2 ne contient rien a porter : le motif
 // est alors affiche tel quel, avec le constat fait dans les sources v2.
 //
-// Porte depuis Components/Ecrans/EcranNonMaquette.razor (lot 5) : meme
-// balisage, memes classes CSS. Le motif est ecrit par Home.razor
-// (MotifNonMaquette) et arrive en propriete, comme le code et le libelle.
+// La largeur de lecture du motif reste celle de rig-nonmaq. Le panneau
+// garde ainsi la hauteur du texte, meme dans une grande fenetre.
 
 export interface ProprietesEcranNonMaquette {
   code: string
@@ -21,16 +20,13 @@ export interface ProprietesEcranNonMaquette {
 export function EcranNonMaquette({ libelle, motif }: ProprietesEcranNonMaquette) {
   return (
     <div className="rig-nonmaq">
-      <div className="rig-nonmaq__kicker">Ecran a venir</div>
-      <div className="rig-nonmaq__titre">{libelle}</div>
-
-      {motif && motif.trim().length > 0
-        ? <p className="rig-nonmaq__texte">{motif}</p>
-        : (
-          <p className="rig-nonmaq__texte">
-            Cet ecran n'est pas encore disponible.
-          </p>
-        )}
+      <div className="rig-proc__corps rig-proc__corps--simple">
+        <section className="rig-zone rig-panneau">
+          <div className="rig-nonmaq__kicker">Ecran a venir</div>
+          <div className="rig-nonmaq__titre rig-zone__titre">{libelle}</div>
+          <p className="rig-nonmaq__texte">{motif?.trim() ? motif : "Cet ecran n'est pas encore disponible."}</p>
+        </section>
+      </div>
     </div>
   )
 }

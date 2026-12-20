@@ -15,7 +15,7 @@
 // imprimantes), au bout de la ligne de Jarvitel (components/BoutonsFenetre.tsx), d'ou elle s'ouvre depuis n'importe quel ecran.
 
 import { demanderSignalement } from '../composants/SignalementDefaut'
-import { BasculeAccueil, ChoixTheme } from './nouveau/Reglages'
+import { BasculeAccueil, ChoixPanneaux, ChoixTheme } from './nouveau/Reglages'
 import { RondProfil } from './RondProfil'
 import { arreter, type EnteteVue, type GesteAccueil, type PhraseVue } from './types'
 
@@ -75,7 +75,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
       <div className="rig-entete__outils">
         <button className={'rig-entete__action ' + (entete.panneauOuvert ? 'rig-entete__action--ouvert' : '')}
                 title="Reglages de l'accueil : theme, tuiles, disposition" aria-label="Reglages de l'accueil"
-                onClick={() => geste('panneauTuiles')} onMouseDown={arreter}>
+                aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 2.6h4.2v4.2H2.6zM9.2 2.6h4.2v4.2H9.2zM2.6 9.2h4.2v4.2H2.6zM9.2 9.2h4.2v4.2H9.2z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"></path></svg>
         </button>
         {entete.panneauOuvert && panneau && (
@@ -87,6 +87,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
               {/* Le theme etait dans un panneau de la barre du haut ; elle ne porte
                   plus que les onglets depuis le 19/11/2026 (« comme Brave »). */}
               <ChoixTheme panneau={panneau} geste={geste} />
+              <ChoixPanneaux panneau={panneau} geste={geste} />
               {/* Le nouvel accueil, a un clic : eteindre la bascule (16/12/2026). */}
               <BasculeAccueil ancien geste={geste} />
               <div className="rig-tuiles-panneau__tete">

@@ -14,7 +14,7 @@
 // barre de titre native (WindowStyle=None).
 
 import { useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { ThemeRig } from './ThemeRig'
+import { ThemeRig, type ApparenceRig } from './ThemeRig'
 
 /** Un greffe propose (Pont/RacineChoixGreffe.cs, GreffePropose). */
 export interface GreffePropose {
@@ -26,29 +26,6 @@ export interface GreffePropose {
 export interface GreffeNonPropose {
   code: string
   raison: string
-}
-
-const PAGE: CSSProperties = {
-  position: 'fixed',
-  inset: 0,
-  display: 'grid',
-  placeItems: 'center',
-  background: 'var(--rig-fond)',
-  color: 'var(--rig-texte)',
-  fontFamily: 'var(--rig-font)',
-}
-
-const CARTE: CSSProperties = {
-  width: 'min(560px, calc(100vw - 48px))',
-  maxHeight: 'calc(100vh - 48px)',
-  display: 'flex',
-  flexDirection: 'column',
-  background: 'var(--rig-surface)',
-  border: '1px solid var(--rig-bord)',
-  borderTop: '4px solid var(--rig-accent)',
-  borderRadius: 14,
-  boxShadow: 'var(--rig-ombre)',
-  overflow: 'hidden',
 }
 
 const TETE: CSSProperties = {
@@ -63,7 +40,7 @@ const TETE: CSSProperties = {
 
 const CORPS: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'auto 1fr',
+  gridTemplateColumns: 'auto minmax(0, 1fr)',
   gap: 'var(--rig-esp-4)',
   padding: 'var(--rig-esp-5)',
   minHeight: 0,
@@ -95,7 +72,6 @@ const LISTE: CSSProperties = {
   display: 'grid',
   gap: 6,
   marginTop: 'var(--rig-esp-4)',
-  outline: 'none',
 }
 
 function styleLigne(choisie: boolean): CSSProperties {
@@ -140,11 +116,10 @@ const PIED: CSSProperties = {
   borderTop: '1px solid var(--rig-bord-faible)',
 }
 
-export function ChoixGreffe({ compte, greffes, nonProposes, theme, choisir, fermer, deplacer }: {
+export function ChoixGreffe({ compte, greffes, nonProposes, theme, panneaux, choisir, fermer, deplacer }: ApparenceRig & {
   compte: string
   greffes: GreffePropose[]
   nonProposes: GreffeNonPropose[]
-  theme: string
   /** Ouvre le greffe : la promesse ne se resout qu'une fois l'agent juge dans sa base. */
   choisir: (code: string) => Promise<unknown> | void
   fermer: () => void
@@ -181,9 +156,9 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, choisir, ferm
   const nomEnCours = greffes.find((g) => g.code === enCours)?.nom
 
   return (
-    <div className="rig-choix-greffe" style={PAGE}>
-      <ThemeRig theme={theme} />
-      <section className="rig-choix-greffe__carte" style={CARTE} aria-labelledby="rig-choix-greffe-titre">
+    <div className="rig-choix-greffe rig-fenetre-peinte">
+      <ThemeRig theme={theme} panneaux={panneaux} />
+      <section className="rig-choix-greffe__carte rig-panneau" aria-labelledby="rig-choix-greffe-titre">
         <div className="rig-choix-greffe__tete" style={TETE} onMouseDown={(e) => { if (e.button === 0) deplacer() }}>
           <span className="rig-kicker">RIG · ouverture de session</span>
           <span className="rig-kicker">Session Windows</span>

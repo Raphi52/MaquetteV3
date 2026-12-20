@@ -22,11 +22,12 @@ const piece: PieceDetacheeVue = {
 }
 
 describe('DocumentDetacheVue', () => {
-  it('sans piece : le guide « Aucune piece ouverte », dans le theme sombre plein ecran', () => {
+  it('sans piece : le guide « Aucune piece ouverte » dans son panneau plein ecran', () => {
     const { container } = render(<DocumentDetacheVue piece={null} />)
     const fond = container.firstElementChild as HTMLElement
-    expect(fond.getAttribute('data-rig-theme')).toBe('sombre')
-    expect(fond.getAttribute('style')).toBe('background: var(--rig-fond); color: var(--rig-texte); height: 100vh; overflow: auto;')
+    expect(fond.classList.contains('rig-document-detache')).toBe(true)
+    expect(fond.querySelector('.rig-guide__entete.rig-panneau')).not.toBeNull()
+    expect(document.documentElement.dataset.rigPanneaux).toBe('theme')
     expect(screen.getByText('Aucune pièce ouverte').className).toBe('rig-guide__titre')
     expect(container.querySelector('.rig-guide__source')!.textContent)
       .toBe("Cliquez une pièce dans l'arbre de la fenêtre principale.")
@@ -51,6 +52,24 @@ describe('DocumentDetacheVue', () => {
     expect(feuilles[1]!.querySelector('dl')).toBeNull()
     expect(feuilles[1]!.querySelector('.rig-apercu__feuille-texte')!.textContent).toBe('(page 2 - suite du document)')
     expect(morceaux(feuilles[1]!.querySelector('.rig-apercu__folio'))).toEqual(['2', ' / ', '2'])
+  })
+
+  it('garde le papier, les valeurs, le texte et le défilement hors des panneaux à chaque changement', () => {
+    const { container, rerender } = render(<DocumentDetacheVue piece={piece} theme="porcelaine" />)
+    const pages = container.querySelector<HTMLElement>('.rig-apercu__pages')!
+    const contenu = pages.innerHTML
+    pages.scrollTop = 137
+    for (const theme of ['porcelaine', 'abysses']) {
+      for (const panneaux of ['theme', 'verre', 'clair', 'sombre'] as const) {
+        rerender(<DocumentDetacheVue piece={piece} theme={theme} panneaux={panneaux} />)
+        expect(document.documentElement.dataset.rigPanneaux).toBe(panneaux)
+        expect(container.querySelector('.rig-apercu__pages')).toBe(pages)
+        expect(pages.closest('.rig-panneau')).toBeNull()
+        expect(pages.dataset.rigTheme).toBe('sombre')
+        expect(pages.scrollTop).toBe(137)
+        expect(pages.innerHTML).toBe(contenu)
+      }
+    }
   })
 
   it('aucun bouton de zoom dans l\'entete de la vue document (demande du 06/12/2026)', () => {
@@ -90,6 +109,25 @@ describe('DocumentDetacheVue', () => {
   const textes = (racine: ParentNode, selecteur: string) => [...racine.querySelectorAll(selecteur)].map((e) => e.textContent)
   const pieces = (racine: ParentNode) => textes(racine, '.rig-detache__piece .rig-arbre__texte')
   const tete = (titre: string) => screen.getByRole('button', { name: new RegExp('^' + titre) })
+
+  it('change les panneaux en direct sans perdre la recherche, la rubrique ou le cadre PDF', () => {
+    zoneDe(720, 880)
+    const props = { piece: { ...piece, aPdf: true, fichier: 'documents/kbis.pdf' }, sommaire, courante: 0, choisir: vi.fn() }
+    const { container, rerender } = render(<DocumentDetacheVue {...props} theme="abysses" panneaux="verre" />)
+    const pdf = container.querySelector('iframe')!
+    const filtre = screen.getByLabelText('Filtrer les pièces') as HTMLInputElement
+    fireEvent.change(filtre, { target: { value: 'identité' } })
+    expect(document.documentElement.dataset.rigPanneaux).toBe('verre')
+    rerender(<DocumentDetacheVue {...props} theme="abysses" panneaux="clair" />)
+    expect(document.documentElement.dataset.rigPanneaux).toBe('clair')
+    expect(document.documentElement.dataset.rigTheme).toBe('abysses')
+    expect(screen.getByLabelText('Filtrer les pièces')).toBe(filtre)
+    expect(filtre.value).toBe('identité')
+    expect(container.querySelector('.rig-detache__pieces.rig-panneau .rig-int__onglet')).not.toBeNull()
+    expect(container.querySelector('.rig-apercu__entete.rig-panneau')).not.toBeNull()
+    expect(container.querySelector('iframe')).toBe(pdf)
+    expect(pdf.closest('.rig-panneau')).toBeNull()
+  })
 
   it('sans liste (document recu du serveur) : le document seul, sans colonne des pieces', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} sommaire={[]} choisir={() => {}} />)

@@ -48,9 +48,8 @@ export function Accueil({ vue, geste, theme = 'clair', couvert = false, palette 
       <Menu menu={vue.menu} reduit={vue.menuReduit} geste={agir} surAccueil={revenirAccueil} />
       {' '}
       <div className="rig-plan">
-        {/* La tete du plan : le bandeau noir du theme sombre (« En-tete noir »,
-            /draft conv-2001) passe sous la date, le salut ET la recherche. */}
-        <div className="rig-plan__tete">
+        {/* La portée donne les couleurs aux deux zones sans filtrer leurs menus. */}
+        <div className="rig-plan__tete rig-panneau rig-panneau--groupe">
           <Entete entete={vue.entete} geste={agir} />
           {' '}
           <Recherche geste={agir} palette={palette} {...(plan ? { plan } : {})} />

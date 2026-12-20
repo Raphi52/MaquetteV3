@@ -96,7 +96,7 @@ export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
   if (!boite) return null
   return (
     <div className="rig-voile rig-voile--haut" onClick={fermer}>
-      <div className="rig-impression rig-impression--large" role="dialog" aria-modal="true"
+      <div className="rig-impression rig-impression--large rig-panneau" role="dialog" aria-modal="true"
            aria-label="Signaler un défaut" onClick={retenir}
            style={{ maxHeight: '94vh', overflowY: 'auto', gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <BoiteSignalement ecran={boite} fermer={fermer} />

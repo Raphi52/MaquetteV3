@@ -201,7 +201,7 @@ export function EcranCoffreFort() {
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">
@@ -267,14 +267,14 @@ export function EcranCoffreFort() {
       </aside>
 
       <ListeModerne etiquette="Depots">
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Depots" />
-        {enBase && aTransmettre && <p className="rig-eg-note" role="note">{ATransmettreNonLu}</p>}
-        {annonce !== null && <p className="rig-eg-note" role="status">{annonce}</p>}
         <EnteteListe titre="Depots"
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' depots ' : ' depot '}
                        {aTransmettre ? 'a transmettre' : 'deja transmis'}{' · '}<b>{enErreur}</b>{' en erreur'}</>}
                      filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un depot…',
                                valider: () => { if (trouves.length === 1) setSelection(trouves[0]!) } }} />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Depots" />
+        {enBase && aTransmettre && <p className="rig-eg-note" role="note">{ATransmettreNonLu}</p>}
+        {annonce !== null && <p className="rig-eg-note" role="status">{annonce}</p>}
 
         {/* Les deux onglets de l'ecran, en puces comptees (decision du lot 7 : onglets de listes differentes). */}
         <VuesListe vues={[

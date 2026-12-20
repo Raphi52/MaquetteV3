@@ -1,12 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranFactures } from './EcranFactures'
+import { HabitDesListes } from '../composants/ListeModerne'
+import { ThemeRig } from '../composants/ThemeRig'
+import type { MatierePanneaux } from '../accueil/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 import type { ContexteDossierVue } from '../plan/types'
 
-afterEach(() => { cleanup(); retirerFauxPont() })
+afterEach(() => {
+  cleanup()
+  retirerFauxPont()
+  document.documentElement.removeAttribute('data-rig-theme')
+  document.documentElement.removeAttribute('data-rig-panneaux')
+})
 
 // Les montants attendus sont ceux de la capture de l'ecran Blazor (18/11/2026) :
 // Total TTC 458,63 EUR, reste a encaisser 258,63 EUR pour 200 encaisses.
@@ -29,6 +37,35 @@ const codes = (c: HTMLElement) =>
     .map((tr) => tr.querySelector('.rig-lm-identite__objet')!.textContent)
 
 describe('EcranFactures', () => {
+  it('conserve le détail, le montant saisi et les totaux quand les panneaux changent', async () => {
+    const pont = installerFauxPont({ 'EcranFactures.DateDuJour': () => '2026-09-09', 'EcranFactures.DemandeDe': () => null })
+    const vue = (theme: string, panneaux: MatierePanneaux) => <>
+      <ThemeRig theme={theme} panneaux={panneaux} />
+      <HabitDesListes.Provider value="rig-panneau"><EcranFactures /></HabitDesListes.Provider>
+    </>
+    const { container, rerender } = render(vue('porcelaine', 'theme'))
+    await screen.findByDisplayValue('2026-09-09')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    const montant = screen.getByLabelText('Montant encaisse')
+    fireEvent.change(montant, { target: { value: '150.25' } })
+    const lectures = pont.appels.mock.calls.length
+    const liste = container.querySelector('.rig-proc__corps > .rig-lm.rig-panneau--groupe')!
+    expect(container.querySelector('.rig-proc__corps > .rig-criteres.rig-panneau select')).toBeTruthy()
+    expect(montant.closest('.rig-panneau')).toBe(liste)
+    expect(liste.querySelector('.rig-panneau')).toBeNull()
+    for (const theme of ['porcelaine', 'abysses']) {
+      for (const mode of ['theme', 'clair', 'sombre', 'verre'] as const) {
+        rerender(vue(theme, mode))
+        expect(document.documentElement.dataset.rigPanneaux).toBe(mode)
+        expect(screen.getByDisplayValue('150.25')).toBe(montant)
+        expect(liste.querySelector('.rig-lm-detail')?.textContent).toContain('Prix UHT')
+        expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 308,38 €')
+        expect(solde(container).textContent).toBe('Solde restant 308,38 EUR')
+      }
+    }
+    expect(pont.appels.mock.calls).toHaveLength(lectures)
+  })
+
   it('affiche le total et le reste comme l\'ecran Blazor', async () => {
     const { container } = ouvrir()
     expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste a encaisser 258,63 €')

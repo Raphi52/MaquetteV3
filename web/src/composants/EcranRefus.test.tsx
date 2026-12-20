@@ -16,7 +16,9 @@ const inconnu: IdentiteRefusee = {
 
 describe('EcranRefus', () => {
   it('SOC-001 CA03 : nomme le compte, dit la raison et renvoie vers l\'assistance d\'Amitel', () => {
-    const { container } = render(<EcranRefus refus={inconnu} theme="sombre" fermer={vi.fn()} deplacer={vi.fn()} />)
+    const { container } = render(<EcranRefus refus={inconnu} theme="sombre" panneaux="clair" fermer={vi.fn()} deplacer={vi.fn()} />)
+    expect(container.querySelector('.rig-refus__carte.rig-panneau')).not.toBeNull()
+    expect(document.documentElement.dataset.rigPanneaux).toBe('clair')
 
     expect(screen.getByRole('heading').textContent).toBe('Compte inconnu de RIG')
     expect(screen.getByRole('alert').textContent).toBe(inconnu.message)

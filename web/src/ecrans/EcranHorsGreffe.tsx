@@ -25,53 +25,55 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
   }
 
   return (
-    <div className="rig-nonmaq rig-hg">
-      <div className="rig-nonmaq__kicker">Hors du greffe</div>
-      {societe
-        ? <>
-            {/* Sans nom (un SIREN tape seul), le titre dit deja le SIREN : la ligne ne le repete pas. */}
-            <div className="rig-nonmaq__titre">{vue.nom || `SIREN ${vue.siren}`}</div>
-            <div className="rig-hg__societe">
-              {vue.nom && <span>SIREN <b>{vue.siren}</b></span>}
-              {vue.numero && <span>dossier <b>{vue.numero}</b></span>}
-              {vue.numero && (
-                <button type="button" className="rig-bouton" onClick={() => plan('ouvrirNumero', vue.numero)}>Ouvrir le dossier</button>
-              )}
-              <button type="button" className="rig-bouton rig-bouton--plat" onClick={copierSiren}>
-                {copie ? 'SIREN copie' : 'Copier le SIREN'}
-              </button>
-            </div>
-          </>
-        : <>
-            <div className="rig-nonmaq__titre">Aucune societe choisie</div>
-            <p className="rig-nonmaq__texte">
-              Cherche une societe dans la barre de recherche (ou Ctrl K), puis clique une de ses lignes « Hors du greffe ».
-            </p>
-          </>}
-
-      <ul className="rig-hg__sources" aria-label="Fichiers hors du greffe">
-        {vue.sources.map((s) => (
-          <li key={s.code} className={'rig-hg__source' + (s.code === vue.choisie ? ' rig-hg__source--choisie' : '')}
-              aria-current={s.code === vue.choisie ? 'true' : undefined}>
-            <div className="rig-hg__tete">
-              <b>{s.nom}</b>
-              <span className="rig-palette__etat">a brancher</span>
-            </div>
-            <div className="rig-nonmaq__texte rig-hg__objet">{s.objet}</div>
-            <div className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
-              Pas encore branche : RIG V3 n interroge pas ce fichier{societe ? ' pour cette societe' : ''}.
-            </div>
-            {s.ecran && (
-              <div className="rig-hg__ecran">
-                <span className="rig-nonmaq__texte--sourd">Dans RIG :</span>
-                <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => plan('ouvrirCode', s.ecran)}>
-                  {s.ecranLibelle}
+    <div className="rig-proc__corps rig-proc__corps--simple">
+      <section className="rig-hg rig-zone rig-zone--defile rig-panneau">
+        <div className="rig-zone__titre">Hors du greffe</div>
+        {societe
+          ? <>
+              {/* Sans nom (un SIREN tape seul), le titre dit deja le SIREN : la ligne ne le repete pas. */}
+              <div className="rig-nonmaq__titre">{vue.nom || `SIREN ${vue.siren}`}</div>
+              <div className="rig-hg__societe">
+                {vue.nom && <span>SIREN <b>{vue.siren}</b></span>}
+                {vue.numero && <span>dossier <b>{vue.numero}</b></span>}
+                {vue.numero && (
+                  <button type="button" className="rig-bouton" onClick={() => plan('ouvrirNumero', vue.numero)}>Ouvrir le dossier</button>
+                )}
+                <button type="button" className="rig-bouton rig-bouton--plat" onClick={copierSiren}>
+                  {copie ? 'SIREN copie' : 'Copier le SIREN'}
                 </button>
               </div>
-            )}
-          </li>
-        ))}
-      </ul>
+            </>
+          : <>
+              <div className="rig-nonmaq__titre">Aucune societe choisie</div>
+              <p className="rig-nonmaq__texte">
+                Cherche une societe dans la barre de recherche (ou Ctrl K), puis clique une de ses lignes « Hors du greffe ».
+              </p>
+            </>}
+
+        <ul className="rig-hg__sources" aria-label="Fichiers hors du greffe">
+          {vue.sources.map((s) => (
+            <li key={s.code} className={'rig-hg__source' + (s.code === vue.choisie ? ' rig-hg__source--choisie' : '')}
+                aria-current={s.code === vue.choisie ? 'true' : undefined}>
+              <div className="rig-hg__tete">
+                <b>{s.nom}</b>
+                <span className="rig-palette__etat">a brancher</span>
+              </div>
+              <div className="rig-nonmaq__texte rig-hg__objet">{s.objet}</div>
+              <div className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
+                Pas encore branche : RIG V3 n interroge pas ce fichier{societe ? ' pour cette societe' : ''}.
+              </div>
+              {s.ecran && (
+                <div className="rig-hg__ecran">
+                  <span className="rig-nonmaq__texte--sourd">Dans RIG :</span>
+                  <button type="button" className="rig-bouton rig-bouton--plat" onClick={() => plan('ouvrirCode', s.ecran)}>
+                    {s.ecranLibelle}
+                  </button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   )
 }

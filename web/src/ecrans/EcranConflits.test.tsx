@@ -35,7 +35,9 @@ describe('EcranConflits', () => {
   it('REC-004 CA01 : montre chaque fiche, et pour chaque champ la valeur perdue de l\'ancien RIG et celle gardee par la V3', async () => {
     installerFauxPont({ 'EcranConflits.Ouvrir': () => vue() })
     render(<EcranConflits ouvrirDossier={() => {}} ouvrir={() => {}} />)
+    expect(screen.getByText('Chargement des fiches en conflit…').closest('.rig-panneau')).toBeTruthy()
     expect(await screen.findByText(/^2 écart\(s\) — greffe 8002/)).toBeTruthy()
+    expect(document.querySelector('.rig-criteres.rig-panneau .rig-etat')?.textContent).toBeTruthy()
     const lignes = screen.getAllByRole('row').slice(1, 3)
     // La fiche, son nom en gras, sa sorte en gris ; le type en pastille ; l'etat en point colore.
     // La premiere cellule est la case ronde de la selection ; la fiche suit.

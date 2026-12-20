@@ -97,7 +97,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Verrous</div>
 
         <label className="rig-saisie-champ">
@@ -125,8 +125,8 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
           {(vue?.detenteurs ?? []).map((d) => (
             <div className="rig-alerte" key={d.utilisateur}>
               <span className="rig-filet-v rig-filet-v--attente"></span>
-              <span className="rig-alerte__corps">
-                <span className="rig-alerte__titre">{d.utilisateur}</span><br />
+              <span className="rig-alerte__corps" style={{ minWidth: 'max-content' }}>
+                <span className="rig-alerte__titre">{d.utilisateur}</span>{' '}
                 <span className="rig-alerte__detail">{d.nombre} dossier(s)</span>
               </span>
             </div>

@@ -20,9 +20,6 @@ public sealed record GreffeNonPropose(string Code, string Raison);
 public sealed class RacineChoixGreffe(OuvertureSession ouverture, Func<GreffeDuPoste, Task<IdentiteAgent>> ouvrir,
                                       RacineWeb application, FenetreInterop? fenetre) : RacineWeb
 {
-    /// <summary>Le theme de l'agent (accueil.json), comme l'ecran de refus.</summary>
-    private readonly string Theme = AccueilEtat.Charger().Theme;
-
     /// <summary>Un choix est en train de s'ouvrir : un second clic (ou Entree repetee) n'ouvre rien de plus.</summary>
     private bool EnCours;
 
@@ -41,11 +38,12 @@ public sealed class RacineChoixGreffe(OuvertureSession ouverture, Func<GreffeDuP
             ["compte"] = ouverture.Compte,
             ["greffes"] = ouverture.AChoisir.Select(g => new GreffePropose(g.Code, g.Nom ?? "")).ToArray(),
             ["nonProposes"] = ouverture.NonProposes.Select(g => new GreffeNonPropose(g.Code, SessionAgent.Raison(g))).ToArray(),
-            ["theme"] = Theme,
+            ["theme"] = Apparence.Theme,
+            ["panneaux"] = Apparence.Panneaux,
         };
 
     // Le repartiteur ouvre la racine une seule fois, au premier chargement de la page : avant tout choix.
-    public override void Ouvrir() => fenetre?.AppliquerFond(Theme);
+    public override void Ouvrir() => fenetre?.AppliquerFond(Apparence.Theme);
 
     public override async Task Rappeler(string nom, JsonElement valeur)
     {
@@ -76,7 +74,7 @@ public sealed class RacineChoixGreffe(OuvertureSession ouverture, Func<GreffeDuP
             EnCours = false;   // l'erreur part a la page (Repartiteur) ; l'agent peut choisir de nouveau
             throw;
         }
-        RacineWeb suite = identite.Admis ? application : new RacineRefus(identite, fenetre);
+        RacineWeb suite = identite.Admis ? application : new RacineRefus(identite, fenetre) { Apparence = Apparence };
         // Branchee comme le repartiteur branche sa racine : ses changements passent par celle-ci.
         suite.Brancher(Planifier);
         suite.Change += Changer;

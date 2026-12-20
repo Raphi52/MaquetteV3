@@ -311,8 +311,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
       {/* Zone HAUTE : les commandes passees sur le web et arrivees par EDI.
           C est le raccordement demande par la fiche 275 : choisir une commande
           remplit les criteres et lance la recherche pour rapprocher un dossier. */}
-      {zoneWeb && <section className="rig-cmdweb">
-        <EnteteListe titre="Commandes web a traiter"
+      {zoneWeb && <section className="rig-cmdweb rig-panneau" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-3) 0', borderBottom: 0 }}>
+        <EnteteListe titreMontre titre="Commandes web a traiter"
                      synthese={<><b>{vue.nbATraiter}</b>{' a traiter · '}{commandesWeb.length}{' affichee(s)'}</>}
                      filtre={{ valeur: rapideWeb, changer: setRapideWeb, indication: 'Filtrer les commandes web…', ctrlK: false }} />
         {/* Lot 6 du plan « RIG v3 100 % fonctionnel » : les commandes web restent la demonstration (elles se lisent avec
@@ -404,7 +404,7 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
       </section>}
 
 
-      <aside className="rig-criteres" onKeyDown={surToucheCritere}>
+      <aside className="rig-criteres rig-panneau" onKeyDown={surToucheCritere}>
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
 
         <label className="rig-saisie-champ">

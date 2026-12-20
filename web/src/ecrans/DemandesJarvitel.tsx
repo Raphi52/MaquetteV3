@@ -61,7 +61,7 @@ function Panneau({ vue, monde, limite, bloque, motif, noter, agir, choisir }: De
   const d = vue.demande, m = d.message, etat = statut(vue)
   const [confirmer, demanderConfirmation] = useState(false)
   const capture = useCapture(m.fil, m.capture !== null)
-  return <aside className="jv-panneau" data-panneau>
+  return <aside className="jv-panneau rig-panneau" data-panneau>
     <article aria-label={'Demande ' + m.fil} tabIndex={0}>
       {capture !== null && <div className="jv-capture" style={capture ? { backgroundImage: `url("${capture}")` } : undefined} />}
       <div className="jv-tete"><b>{m.ecran}</b><Pastilles monde={monde} choisie={m.fil} choisir={choisir} /></div>
@@ -145,13 +145,13 @@ export function DemandesJarvitel({ carnet, limite, bloque, recherche, sobre, eff
 
   const { dernier } = lecture
   return <Ciel mondes={tous} ici={monde?.nom ?? null} choisie={actif ?? null} sobre={sobre} choisirMonde={choisirMonde} choisir={choisir}>
-    {dernier && carnet.message && <div role="status" className="jv-retour">
+    {dernier && carnet.message && <div role="status" className="jv-retour rig-panneau">
       <IconeCarnet nom="accord" /><span>{carnet.message}</span><span>« {extrait(dernier.texte)} »</span>
       {actif !== dernier.fil && liste.some(v => fil(v) === dernier.fil) && <button type="button" onClick={() => choisir(dernier.fil)}>Relire</button>}
     </div>}
     {choisie && actif && monde ? <Panneau key={actif + choisie.demande.etat} vue={choisie} monde={monde} limite={limite} bloque={bloque}
       motif={motifs[actif] ?? ''} noter={texte => noter(actif, texte)} agir={geste => void decider(geste)} choisir={choisir} /> :
-      !bloque && <p className="jv-vide">{recherche ? <>Aucune demande trouvée. <button type="button" onClick={effacer}>Effacer la recherche</button></> :
+      !bloque && <p className="jv-vide rig-panneau">{recherche ? <>Aucune demande trouvée. <button type="button" onClick={effacer}>Effacer la recherche</button></> :
         'Aucune demande du chat pour l’instant.'}</p>}
   </Ciel>
 }

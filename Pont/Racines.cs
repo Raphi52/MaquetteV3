@@ -41,6 +41,33 @@ public abstract class RacineWeb : IAsyncDisposable
 
     protected void Changer() => Change?.Invoke();
 
+    private SessionPlanTravail? source;
+    private (string Theme, string Panneaux)? locale;
+
+    // Avant l'admission (ou en lancement autonome), une seule lecture locale pour les deux valeurs.
+    // Dans une fenetre fille, la session de la principale est la seule source, y compris a la reouverture.
+    internal (string Theme, string Panneaux) Apparence
+    {
+        get => source?.Apparence ?? (locale ??= LireApparence());
+        init => locale = value;
+    }
+
+    private static (string, string) LireApparence()
+    {
+        var etat = AccueilEtat.Charger();
+        return (etat.Theme, etat.Panneaux);
+    }
+
+    public void SuivreApparenceDe(SessionPlanTravail principale)
+    {
+        if (source is not null) source.ApparenceChange -= ActualiserApparence;
+        source = principale;
+        source.ApparenceChange += ActualiserApparence;
+    }
+
+    protected bool SuitAccueil => source is not null;
+    protected virtual void ActualiserApparence() => Changer();
+
     /// <summary>Rejoue une action sur le fil de la fenetre puis redessine la page
     /// (donne par le repartiteur ; sans lui, l'action s'applique tout de suite).</summary>
     protected Action<Action> Planifier { get; private set; } = action => action();
@@ -70,6 +97,7 @@ public abstract class RacineWeb : IAsyncDisposable
     {
         if (Fermee) return;
         Fermee = true;
+        if (source is not null) source.ApparenceChange -= ActualiserApparence;
         await SurFermeture();
         GC.SuppressFinalize(this);
     }
@@ -126,6 +154,13 @@ public sealed class RacinePlanTravail(FenetreInterop? fenetre, DocumentPartage? 
         Plan.LireImprimantesPoste = ImprimantesDuPoste.LireAsync;
         Plan.Change += Changer;
         Plan.Initialiser();
+        if (modeFenetreVue && SuitAccueil) Plan.Apparence = Apparence;
+    }
+
+    protected override void ActualiserApparence()
+    {
+        Plan.Apparence = Apparence;
+        Changer();
     }
 
     protected override void SurDemarrage() => Plan.Demarrer();
@@ -173,6 +208,8 @@ public sealed class RacineDocumentDetache(DocumentPartage partage, int rang) : R
     public override IReadOnlyDictionary<string, object?> Proprietes()
         => new Dictionary<string, object?>
         {
+            ["theme"] = Apparence.Theme,
+            ["panneaux"] = Apparence.Panneaux,
             ["piece"] = Emplacement is null ? null : DocumentDetacheVue.Vue(Emplacement),
             ["sommaire"] = Emplacement is null ? Array.Empty<GroupeSommaireVue>() : DocumentDetacheVue.Sommaire(Emplacement),
             ["courante"] = Emplacement is null ? null : DocumentDetacheVue.Courante(Emplacement),

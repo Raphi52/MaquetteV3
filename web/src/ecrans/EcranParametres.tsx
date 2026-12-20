@@ -624,13 +624,13 @@ export function EcranParametres() {
   const voyant = choisi === '' || vue === null ? 'neutre' : actuel && !actuel.motif ? 'ok' : 'alerte'
 
   return (
-    <div className="rig-proc__corps rig-parametres" onKeyDown={surTouche}>
-      <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Scanners" />
+    <div className="rig-proc__corps rig-proc__corps--simple rig-parametres" onKeyDown={surTouche}>
+      <ProvenanceEcran classe="rig-panneau" mode={vue?.mode} message={vue?.message} quoi="Scanners" />
       {vue?.echecPoste && (
-        <p className="rig-eg-note" role="alert"><PointEtat teinte="rouge">Ce poste</PointEtat>{' '}{vue.echecPoste}</p>
+        <p className="rig-eg-note rig-panneau" role="alert"><PointEtat teinte="rouge">Ce poste</PointEtat>{' '}{vue.echecPoste}</p>
       )}
 
-      <div className="rig-parametres__entete">
+      <div className="rig-parametres__entete rig-panneau">
         <div className="rig-parametres__haut">
           <div className="rig-parametres__actuel">
             <span className={`rig-parametres__voyant rig-parametres__voyant--${voyant}`} aria-hidden="true" />
@@ -737,7 +737,7 @@ export function EcranParametres() {
         </div>
       </div>
 
-      <div className="rig-parametres__liste" role="tabpanel" aria-label={onglet === 'scanners' ? 'Scanners' : 'Imprimantes'}>
+      <div className="rig-parametres__liste rig-panneau" role="tabpanel" aria-label={onglet === 'scanners' ? 'Scanners' : 'Imprimantes'}>
         {onglet === 'scanners' && vue === null && <p className="rig-vide">Recherche des scanners…</p>}
         {lignes.length === 0 && (onglet === 'imprimantes' || vue !== null) && (
           <p className="rig-vide">

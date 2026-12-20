@@ -153,10 +153,9 @@
 }
 .rig-menu__ligne:hover .rig-menu__etoile,
 .rig-menu__etoile:focus-visible { opacity: 1; }
-.rig-menu__etoile:hover { color: #FACC15; }
+.rig-menu__etoile:hover { color: var(--rig-accent); }
 /* Allumee, elle reste visible sans survol : c'est l'etat qu'on doit voir. */
-.rig-menu__etoile--allumee { opacity: 1; color: #FACC15; }
-[data-rig-theme="bouquet"] .rig-menu__etoile:is(:hover, .rig-menu__etoile--allumee) { color: var(--rig-or); }
+.rig-menu__etoile--allumee { opacity: 1; color: var(--rig-accent); }
 
 .rig-menu__pastille {
   flex: none;
@@ -190,7 +189,7 @@
   margin: 0 2px var(--rig-esp-2);
   padding: 3px;
   border-radius: 9px;
-  background: color-mix(in srgb, #000 12%, transparent);
+  background: var(--rig-champ);
   box-shadow: inset 0 0 0 1px var(--rig-bord-faible);
 }
 .rig-menu__onglet {
@@ -198,7 +197,7 @@
   display: flex; flex-direction: column; align-items: center;
   padding: 5px 0 3px;
   background: none; border: 0; border-radius: 7px; cursor: pointer;
-  color: var(--rig-texte-3);
+  color: var(--rig-texte-2);
   font: 600 12px/1.4 var(--rig-font);
 }
 .rig-menu__onglet:hover { color: var(--rig-texte); }
@@ -209,7 +208,7 @@
 .rig-menu__onglet--actif { background: var(--rig-menu-gris); color: var(--rig-texte); }
 .rig-menu__onglet--actif::after { background: var(--rig-or); }
 .rig-menu__onglet-libelle { white-space: nowrap; }
-.rig-menu__onglet-compte { color: var(--rig-texte-3); }
+.rig-menu__onglet-compte { color: inherit; }
 
 .rig-menu__cherche {
   display: flex; align-items: center; gap: 7px;
@@ -496,7 +495,7 @@
 .rig-recherche--fixe .rig-recherche__saisie { color: var(--rig-texte); }
 .rig-recherche--fixe .rig-recherche__saisie::placeholder { color: var(--rig-texte-3); }
 .rig-recherche--fixe .rig-touche {
-  color: var(--rig-texte-3);
+  color: var(--rig-texte-2);
   border-color: var(--rig-bord);
   background: var(--rig-fond-2);
   border-radius: 999px;
@@ -839,8 +838,7 @@
 /* PETALE POUDRE : onglet actif marque d'un TRAIT rose a gauche sur fond petale,
    survol en fond petale, ronds en CONTOUR de la teinte du palier sur blanc. Les onglets
    et la recherche du menu reposent sur le blush de la page, pas sur un gris. */
-[data-rig-theme="petale"] .rig-menu { --rig-menu-champ: #FAF1F2; }
-[data-rig-theme="petale"] .rig-menu__onglets { background: #FAF1F2; }
+[data-rig-theme="petale"] .rig-menu__onglets { background: var(--rig-menu-champ); }
 [data-rig-theme="petale"] .rig-menu__onglet--actif {
   background: #FBE6EC; color: #A63E66; border-radius: 4px;
   box-shadow: inset 3px 0 0 #C2577E;
@@ -858,8 +856,7 @@
    ni fond d'onglets), survol marque d'un FILET shocking a gauche, ronds NOIRS au chiffre
    de la teinte du palier. */
 [data-rig-theme="rosenoir"] .rig-menu__onglets { background: none; box-shadow: none; }
-[data-rig-theme="rosenoir"] .rig-menu__onglet--actif { background: none; color: #FF2D87; }
-[data-rig-theme="rosenoir"] .rig-menu__onglet--actif .rig-menu__onglet-compte { color: #FF8FC0; }
+[data-rig-theme="rosenoir"] .rig-menu__onglet--actif { background: none; color: color-mix(in srgb, var(--rig-accent) 70%, var(--rig-texte)); }
 [data-rig-theme="rosenoir"] .rig-menu__onglet--actif::after { width: 28px; }
 [data-rig-theme="rosenoir"] .rig-alerte--lien:hover,
 [data-rig-theme="rosenoir"] .rig-alerte--lien:focus-visible { background: none; box-shadow: inset 3px 0 0 #FF2D87; }
@@ -876,7 +873,7 @@
 [data-rig-theme="framboise"] .rig-menu__onglets,
 [data-rig-theme="framboise"] .rig-menu__onglet { border-radius: 999px; }
 [data-rig-theme="framboise"] .rig-menu__onglet--actif {
-  background: rgba(255, 111, 177, .16); color: #FFD1E6;
+  background: color-mix(in srgb, var(--rig-accent) 16%, transparent); color: var(--rig-texte);
   box-shadow: inset 0 0 0 1px rgba(255, 111, 177, .55);
 }
 [data-rig-theme="framboise"] .rig-menu__onglet--actif::after { background: transparent; }
@@ -1520,6 +1517,10 @@
   font: 700 12px/1 var(--rig-font); letter-spacing: .04em;
   box-shadow: 0 0 0 2px var(--rig-or);
   transition: box-shadow .14s ease;
+}
+.rig-panneau .rig-profil {
+  background: linear-gradient(135deg, var(--rig-texte), color-mix(in srgb, var(--rig-accent) 70%, var(--rig-texte)));
+  color: var(--rig-surface);
 }
 .rig-profil:hover,
 .rig-profil--ouvert { box-shadow: 0 0 0 2px var(--rig-or), 0 0 0 5px color-mix(in srgb, var(--rig-or) 30%, transparent); }
@@ -2298,10 +2299,28 @@
 /* Dans SA fenetre, le document EST la fenetre : les dimensions ci-dessus
    viennent de l'ancienne visionneuse flottante et laissaient l'entete
    rogne et la feuille decalee (constate a l'ecran le 2026-09-14). */
+.rig-document-detache {
+  height: 100dvh; box-sizing: border-box; padding: 10px; overflow: auto;
+}
 .rig-apercu--detache {
   width: 100%; height: 100%;
   border: 0; border-radius: 0; box-shadow: none;
+  background: transparent; gap: 10px;
 }
+.rig-document-detache .rig-panneau { border: 0; border-radius: 18px; }
+/* Les ombres de la liste et du titre s'arrêtent au bord du plateau. */
+.rig-document-detache .rig-apercu__pages { position: relative; z-index: 1; }
+.rig-document-detache .rig-apercu__pages:not(.rig-apercu__pages--pdf) {
+  background-color: color-mix(in srgb, var(--rig-fond) 75%, black);
+}
+/* WebView2 change le lissage des lettres quand le flou des panneaux voisins
+   disparaît. Isoler la feuille elle-même conserve son rendu, y compris au
+   défilement. Isoler seulement le plateau ne protège pas son contenu. */
+.rig-document-detache .rig-apercu__feuille { will-change: opacity; }
+.rig-document-detache .rig-apercu__entete > div { min-width: 0; }
+.rig-document-detache .rig-int-domaines { flex-wrap: wrap; }
+.rig-document-detache .rig-detache__pieces { min-width: 0; overflow: hidden; }
+.rig-document-detache .rig-detache__bascule:focus-visible { outline-offset: -3px; }
 /* flex-wrap + min-width:0 : la zone du document est etroite et
    redimensionnable ; sans cela la barre d'actions depassait la colonne et
    « Fermer » etait coupe (constate a l'ecran le 2026-09-14). */
@@ -2371,7 +2390,7 @@
    INTERCALAIRES, comme le classeur de la vue du dossier (.rig-int*, plus bas avec
    lui) ; ici sur le fond de la fenetre. 340 px pour que l'onglet et la date tiennent
    cote a cote. */
-.rig-detache { display: flex; height: 100%; min-height: 0; }
+.rig-detache { display: flex; height: 100%; min-height: 0; gap: 10px; }
 .rig-detache__document { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .rig-detache__pieces {
   flex: 0 0 340px; max-width: 45%; display: flex; flex-direction: column; min-height: 0;
@@ -2406,7 +2425,7 @@
   width: min(420px, 92vw); display: grid; gap: var(--rig-esp-3);
   padding: var(--rig-esp-4);
 }
-/* Une fenetre qui n'est pas un panneau (l'aide des raccourcis, le signalement d'un defaut, les correspondances) :
+/* Une fenetre qui n'est pas un panneau :
    fond OPAQUE obligatoire -- `--rig-fond-2` vaut rgba(255,255,255,.035), translucide, l'ecran de dessous
    restait lisible a travers la fenetre. */
 .rig-impression:not(.rig-panneau) {
@@ -2614,7 +2633,7 @@
 .rig-accordeon__numero:hover { border-color: var(--rig-texte-3); color: var(--rig-texte); }
 .rig-accordeon__numero:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
 .rig-accordeon__numero--complet { border: 1.5px solid var(--rig-palier-vide); color: color-mix(in srgb, var(--rig-palier-vide) 60%, var(--rig-texte)); }
-.rig-accordeon__numero--manque { border-color: var(--rig-alerte); color: var(--rig-alerte); }
+.rig-accordeon__numero--manque { border-color: var(--rig-alerte); color: color-mix(in srgb, var(--rig-alerte) 80%, var(--rig-texte)); }
 .rig-accordeon__numero--courant,
 .rig-accordeon__numero--courant:hover { background: var(--rig-accent); border-color: var(--rig-accent); color: var(--rig-surface); }
 .rig-accordeon__ligne {
@@ -3751,13 +3770,24 @@
    La MEME derriere le dossier ouvert (.rig-vged, 19/12/2026, plan-206476cf) : elle se voit dans les ecarts entre ses panneaux ; et
    derriere chaque forme des ecrans generes (.rig-eg). Les autres procedures la portent sur leur cadre fixe, jamais sur
    la grille qui defile. La puce de retour dossier peut preceder l'ecran : tester le fils direct, pas le premier fils. */
-.rig-tcw::before, .rig-vged::before, .rig-eg::before,
+.rig-fenetre-peinte { position: relative; isolation: isolate; background: var(--rig-fond); color: var(--rig-texte); }
+:is(.rig-choix-greffe, .rig-refus).rig-fenetre-peinte {
+  position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--rig-font);
+}
+.rig-choix-greffe__carte, .rig-refus__carte {
+  display: flex; flex-direction: column; width: min(560px, 100vw - 32px); max-height: calc(100dvh - 32px);
+  border-radius: 18px; overflow: hidden; overflow-wrap: anywhere; border-top: 4px solid var(--rig-accent);
+}
+.rig-refus__carte { width: min(520px, 100vw - 32px); border-color: var(--rig-erreur); }
+.rig-choix-greffe__liste:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 3px; border-radius: 10px; }
+.rig-choix-greffe__greffe:hover { box-shadow: inset 0 0 0 1px var(--rig-accent); }
+.rig-tcw::before, .rig-vged::before, .rig-eg::before, .rig-fenetre-peinte::before,
 .rig-proc:not(:has(> :is(.rig-tcw, .rig-eg, .rig-vged)))::before {
   content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
   background: var(--rig-peinture) 50% 50% / cover no-repeat;
 }
 /* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
-.rig-tcw::after, .rig-vged::after, .rig-eg::after,
+.rig-tcw::after, .rig-vged::after, .rig-eg::after, .rig-fenetre-peinte::after,
 .rig-proc:not(:has(> :is(.rig-tcw, .rig-eg, .rig-vged)))::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -3856,7 +3886,11 @@
 .rig-tcw__lancer {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 999px; cursor: pointer;
   font: 600 12px var(--rig-font); color: var(--tcw-sur-degrade); white-space: nowrap;
-  background: linear-gradient(120deg, var(--tcw-vi), var(--tcw-ro) 55%, var(--tcw-o));
+  /* L'encre inverse doit se lire jusqu'au dernier arrêt, y compris sur le verre du thème. */
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--rig-texte) 55%, var(--tcw-vi)),
+    color-mix(in srgb, var(--rig-texte) 55%, var(--tcw-ro)) 55%,
+    color-mix(in srgb, var(--rig-texte) 55%, var(--tcw-o)));
   box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--tcw-ro) 70%, transparent),
     inset 0 1px 0 color-mix(in srgb, var(--rig-surface) 45%, transparent);
 }
@@ -5400,7 +5434,7 @@
   position: absolute; left: 0; top: calc(100% + 6px); z-index: 30;
   display: flex; flex-direction: column; gap: 1px; min-width: 250px; padding: 6px;
   border-radius: var(--rig-radius-sm); border: 1px solid var(--rig-bord);
-  background: var(--rig-surface); box-shadow: var(--rig-ombre);
+  background: var(--rig-surface); box-shadow: var(--rig-panneau-ombre);
 }
 /* Les deux derniers verbes deroulent vers la gauche : l'entete s'arrete au bord de la fenetre. */
 .rig-vged__agir-verbe--droite > .rig-vged__agir-menu { left: auto; right: 0; }
@@ -5425,6 +5459,11 @@
 /* ---- L'aide des raccourcis « ? » (lot 5, web/src/plan/AideClavier.tsx) : la boite de
    l'impression, elargie ; une colonne par verbe, dans l'ordre de la barre. ---- */
 .rig-vged__aide { width: min(700px, 94vw); max-height: 86vh; overflow: auto; outline: none; }
+/* Dans l'aide « ? », les explications se lisent en entier, même dans une fenêtre étroite. */
+.rig-vged__aide .rig-table :is(th, td) {
+  white-space: normal; overflow-wrap: anywhere; max-width: none; vertical-align: top; padding-block: 6px;
+}
+.rig-vged__aide .rig-table :is(.rig-touche, .rig-lm-etat) { white-space: normal; }
 .rig-vged__aide-tete { display: flex; align-items: center; justify-content: space-between; gap: var(--rig-esp-2); }
 .rig-vged__aide-verbes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--rig-esp-3) var(--rig-esp-4); }
 .rig-vged__aide-verbe ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -6308,147 +6347,124 @@ button.rig-int__tete:hover .rig-int__onglet,
   45% { transform: scale(1.18); box-shadow: 0 0 14px rgba(251, 191, 36, .48); }
 }
 
-/* L'ECRAN « PARAMETRES » (PROC_PARAMETRES, web/src/ecrans/EcranParametres.tsx ; demandes des 09 et 10/12/2026) : le scanner de
-   l'agent, les scanners et imprimantes du greffe et du reseau. Mise en page du /draft de conv-2429 (« implémenter 3+5 ») : en haut
-   le scanner choisi et la recherche ; une BANDE sombre porte les deux onglets, chacun avec son anneau (part reelle de prets, a
-   regler, introuvables) et ses compteurs ; dessous la liste pleine largeur, triee par etat, ou la ligne ouverte montre ses quatre
-   etapes en FRISE, celle qui bloque en orange. La bande reste sombre dans tous les themes : c'est le dessin choisi. */
+/* Parametres (PROC_PARAMETRES) : la recherche et les onglets partagent un panneau.
+   La liste en pleine largeur en porte un second, commun aux appareils et a leurs etapes. */
 .rig-proc__corps.rig-parametres {
   display: flex; flex-direction: column; gap: var(--rig-esp-3); overflow-y: auto;
   padding: var(--rig-esp-3) var(--rig-esp-4, 16px) var(--rig-esp-4, 16px);
 }
-/* LE HAUT, SOUDE A LA BANDE (/draft de conv-2470, 11/12/2026 : « implémente noir mais moderniser les boutons », proposition 4
-   « Bloc noir ») : le scanner choisi, les plages et la recherche passent dans le noir de la bande des onglets, qu'ils coiffent --
-   un seul bloc sombre, dans tous les themes, comme la bande. Les boutons y portent leur icone : plein dans l'accent du theme pour
-   la recherche (le geste de l'ecran), en verre pour « Ajouter par adresse » (qui ouvre son champ sur place) et « Tester »,
-   fantome pour « Relire la liste ». Une icone qui tourne dit un travail reel : la liste se relit, la recherche parcourt. */
+/* Le choix du scanner et les onglets partagent un seul panneau. */
 .rig-parametres__entete { flex: none; display: flex; flex-direction: column; }
-.rig-parametres__haut {
-  display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 10px;
-  background: linear-gradient(180deg, #2C2C31, #232327); border-radius: 12px 12px 0 0; color: #F4F4F5;
-}
-.rig-parametres__entete > .rig-parametres__bande { border-radius: 0 0 12px 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+.rig-parametres__haut { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 10px; }
 .rig-parametres__actuel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 30px; }
-.rig-parametres__actuel .rig-kicker { margin: 0; color: #8B8B94; }
-.rig-parametres__actuel > b { color: #FFFFFF; font-size: 14px; }
+.rig-parametres__actuel .rig-kicker { margin: 0; color: var(--rig-texte-2); }
+.rig-parametres__actuel > b { color: var(--rig-texte); font-size: 14px; }
 .rig-parametres__actuel .rig-parametres__alerte { flex: 1 1 100%; order: 1; padding-left: 18px; }
-.rig-parametres__voyant { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #52525B; }
-.rig-parametres__voyant--ok { background: #10B981; box-shadow: 0 0 0 3px rgba(16, 185, 129, .2); }
-.rig-parametres__voyant--alerte { background: #EF4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, .22); }
+.rig-parametres__voyant { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--rig-liste-gris); }
+.rig-parametres__voyant--ok { background: var(--rig-liste-vert); box-shadow: 0 0 0 3px var(--rig-liste-vert-fond); }
+.rig-parametres__voyant--alerte { background: var(--rig-liste-rouge); box-shadow: 0 0 0 3px var(--rig-liste-rouge-fond); }
 .rig-parametres__relire { margin-left: auto; }
-.rig-parametres__vide { color: #A1A1AA; }
-.rig-parametres__actuel > .rig-parametres__nom--alerte { color: #F87171; }
-.rig-parametres__alerte { margin: 0; color: #FCA5A5; font-size: 11.5px; line-height: 1.35; white-space: normal; }
+.rig-parametres__vide { color: var(--rig-texte-2); }
+.rig-parametres__actuel > .rig-parametres__nom--alerte { color: var(--rig-liste-rouge-texte); }
+.rig-parametres__alerte { margin: 0; color: var(--rig-liste-rouge-texte); font-size: 11.5px; line-height: 1.35; white-space: normal; }
 .rig-parametres__recherche { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rig-parametres__haut .rig-saisie-champ__saisie {
-  height: 36px; padding: 0 12px; background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); border-radius: 9px;
-  color: #F4F4F5; font: 12.5px/1.3 var(--rig-font-mono);
+  height: 36px; padding: 0 12px; border-radius: 999px;
+  background: var(--rig-champ); color: var(--rig-texte); border-color: var(--rig-bord);
+  font: 12.5px/1.3 var(--rig-font-mono);
 }
-.rig-parametres__haut .rig-saisie-champ__saisie::placeholder { color: #8B8B94; }
-.rig-parametres__haut .rig-saisie-champ__saisie:focus {
-  border-color: var(--rig-or); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 25%, transparent);
-}
+.rig-parametres__haut .rig-saisie-champ__saisie::placeholder { color: var(--rig-texte-2); }
+.rig-parametres__haut .rig-saisie-champ__saisie:focus { outline: 2px solid var(--rig-accent); outline-offset: 1px; }
 .rig-parametres__plages.rig-saisie-champ__saisie { flex: 1 1 240px; width: auto; min-width: 0; }
 .rig-parametres__ajout { flex: 0 1 360px; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rig-parametres__ajout .rig-saisie-champ__saisie { flex: 1 1 auto; width: auto; min-width: 0; }
 
-/* Les boutons du haut : 36 px, coins de 9 px, icone a gauche, un enfoncement leger a l'appui. */
+/* Les boutons du haut : 36 px, en pilule, icone a gauche, un enfoncement leger a l'appui. */
 .rig-parametres__btn {
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px;
-  border: 1px solid transparent; border-radius: 9px; font: 600 13px/1 var(--rig-font); white-space: nowrap; cursor: pointer;
+  border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--rig-texte); font: 600 13px/1 var(--rig-font); white-space: nowrap; cursor: pointer;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease, filter .15s ease, transform .08s ease;
 }
 .rig-parametres__btn:active:not(:disabled) { transform: translateY(1px) scale(.98); }
-.rig-parametres__btn:focus-visible { outline: 2px solid var(--rig-or); outline-offset: 2px; }
+.rig-parametres__btn:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 2px; }
 .rig-parametres__btn:disabled { opacity: .45; cursor: not-allowed; }
 .rig-parametres__ico {
   flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.rig-parametres__btn--principal {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 70%), var(--rig-or);
-  border-color: rgba(0, 0, 0, .18); color: #141416;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 1px 2px rgba(0, 0, 0, .35);
-}
-[data-rig-theme="violet"] .rig-parametres__btn--principal { color: #FFFFFF; }
-.rig-parametres__btn--principal:hover:not(:disabled) { filter: brightness(1.08); }
-.rig-parametres__btn--principal .rig-touche {
-  padding: 1px 5px; border-color: rgba(20, 20, 22, .25); background: rgba(20, 20, 22, .1); color: inherit; font-size: 10px; opacity: .75;
-}
+.rig-parametres__btn--principal { color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px currentColor; }
+.rig-parametres__btn--principal .rig-touche { padding: 1px 5px; border-color: currentColor; color: inherit; font-size: 10px; }
 .rig-parametres__btn--occupe:disabled { opacity: 1; cursor: progress; }
-.rig-parametres__btn--verre { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .14); color: #E4E4E7; }
-.rig-parametres__btn--verre:hover:not(:disabled) { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .26); color: #FFFFFF; }
-.rig-parametres__btn--fantome { height: 30px; padding: 0 10px; background: transparent; color: #A1A1AA; font-weight: 500; }
-.rig-parametres__btn--fantome:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: #FFFFFF; }
-.rig-parametres__btn--icone { width: 36px; padding: 0; background: transparent; color: #A1A1AA; }
-.rig-parametres__btn--icone:hover { background: rgba(255, 255, 255, .08); color: #FFFFFF; }
+.rig-parametres__btn--verre { border-color: var(--rig-bord); }
+.rig-parametres__btn--fantome { height: 30px; padding: 0 10px; font-weight: 500; }
+.rig-parametres__btn--icone { width: 36px; padding: 0; }
+.rig-parametres__btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 9%, transparent); }
 .rig-parametres__relire:disabled .rig-parametres__ico { animation: rigParametresTourne .9s linear infinite; }
 .rig-parametres__rouet {
-  flex: none; width: 14px; height: 14px; border: 2px solid rgba(20, 20, 22, .25); border-top-color: currentColor; border-radius: 50%;
+  flex: none; width: 14px; height: 14px; border: 2px solid var(--rig-bord); border-top-color: currentColor; border-radius: 50%;
   animation: rigParametresTourne .8s linear infinite;
 }
 @keyframes rigParametresTourne { to { transform: rotate(360deg); } }
 
 .rig-parametres__progression { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.rig-parametres__barre { display: flex; flex: 1 1 160px; height: 4px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .12); }
-.rig-parametres__barre b { background: var(--rig-or); border-radius: 3px; transition: width .3s ease; }
-.rig-parametres__avancement { flex: none; color: #A1A1AA; font-size: 11.5px; }
+.rig-parametres__barre { display: flex; flex: 1 1 160px; height: 4px; border-radius: 3px; overflow: hidden; background: var(--rig-bord-faible); }
+.rig-parametres__barre b { background: var(--rig-accent); border-radius: 3px; transition: width .3s ease; }
+.rig-parametres__avancement { flex: none; color: var(--rig-texte-2); font-size: 11.5px; }
 .rig-parametres__non-detectes { height: 28px; padding: 0 10px; font-size: 11.5px; font-weight: 500; }
 
 /* La bande des onglets : un anneau par onglet (vert prets, orange a regler, rouge introuvables) et ses compteurs. */
 .rig-parametres__bande {
   flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px;
-  background: linear-gradient(180deg, #232327, #0E0E10); border-radius: 12px; color: #F4F4F5;
+  border-top: 1px solid var(--rig-bord-faible);
 }
 .rig-parametres__onglets { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .rig-parametres__onglet {
   flex: 1 1 220px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px;
-  background: transparent; border: 0; border-radius: 8px; color: #D4D4D8; font: inherit; text-align: left; cursor: pointer;
+  background: transparent; border: 0; border-radius: 8px; color: var(--rig-texte-2); font: inherit; text-align: left; cursor: pointer;
 }
-.rig-parametres__onglet:hover { background: rgba(255, 255, 255, .05); }
-.rig-parametres__onglet[aria-selected="true"] { background: rgba(255, 255, 255, .09); box-shadow: inset 0 -3px 0 var(--rig-or); color: #fff; }
-.rig-parametres__onglet:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-parametres__onglet:hover { background: color-mix(in srgb, var(--rig-texte) 6%, transparent); }
+.rig-parametres__onglet[aria-selected="true"] { background: color-mix(in srgb, var(--rig-accent) 10%, transparent); box-shadow: inset 0 -3px 0 var(--rig-accent); color: var(--rig-texte); }
+.rig-parametres__onglet:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: 1px; }
 .rig-parametres__anneau { flex: none; }
-.rig-parametres__anneau-fond { fill: none; stroke: rgba(255, 255, 255, .16); stroke-width: 3.4; }
+.rig-parametres__anneau-fond { fill: none; stroke: var(--rig-bord); stroke-width: 3.4; }
 .rig-parametres__arc { fill: none; stroke-width: 3.4; transition: stroke-dasharray .4s ease, stroke-dashoffset .4s ease; }
-.rig-parametres__arc--pret { stroke: #10B981; }
-.rig-parametres__arc--regler { stroke: #F59E0B; }
-.rig-parametres__arc--introuvable { stroke: #EF4444; }
-.rig-parametres__icone { fill: none; stroke: #F4F4F5; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rig-parametres__arc--pret { stroke: var(--rig-liste-vert); }
+.rig-parametres__arc--regler { stroke: var(--rig-liste-orange); }
+.rig-parametres__arc--introuvable { stroke: var(--rig-liste-rouge); }
+.rig-parametres__icone { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rig-parametres__onglet-textes { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .rig-parametres__onglet-titre { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 700; }
-.rig-parametres__bande .rig-touche { padding: 0 5px; border-color: rgba(255, 255, 255, .28); color: #D4D4D8; }
-.rig-parametres__compteurs { display: flex; flex-wrap: wrap; gap: 2px 10px; color: #A1A1AA; font-size: 11.5px; }
+.rig-parametres__bande .rig-touche { padding: 0 5px; border-color: var(--rig-bord); color: var(--rig-texte-2); }
+.rig-parametres__compteurs { display: flex; flex-wrap: wrap; gap: 2px 10px; color: var(--rig-texte-2); font-size: 11.5px; }
 .rig-parametres__compteurs > span { white-space: nowrap; }
 .rig-parametres__compteurs b { font-variant-numeric: tabular-nums; }
-.rig-parametres__n--pret { color: #34D399; }
-.rig-parametres__n--regler { color: #FBBF24; }
-.rig-parametres__n--introuvable { color: #F87171; }
-.rig-parametres__aide { flex: 1 1 100%; padding: 0 8px 2px; color: #8B8B94; font-size: 11px; line-height: 1.9; }
+.rig-parametres__n--pret { color: var(--rig-liste-vert-texte); }
+.rig-parametres__n--regler { color: var(--rig-liste-orange-texte); }
+.rig-parametres__n--introuvable { color: var(--rig-liste-rouge-texte); }
+.rig-parametres__aide { flex: 1 1 100%; padding: 0 8px 2px; color: var(--rig-texte-2); font-size: 11px; line-height: 1.9; }
 
 /* LA LISTE EN CARTES (demande du 11/12/2026, conv-2470 : « j'avais draft des belles listes cette semaine et on s'en est pas
    inspiré pour le bas de la vue ») : le style des listes choisi au /draft du 09/12/2026 (conv-2427, « Capture resserree », socle
    « UNE CARTE PAR LIGNE » de wwwroot/rig-listes.css) -- une carte par appareil, 44 px, 6 px d'ecart, deux etages (le nom en gras,
    ce qui l'identifie en gris dessous), une icone ronde teintee par l'etat, l'etat en pastille et le chevron en bout de carte. La
    carte selectionnee est cerclee d'accent ; la carte ouverte deplie sa frise sous sa tete, dans la meme carte. Triee par etat. */
-.rig-parametres__liste { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.rig-parametres__liste { padding: 8px; flex: none; display: flex; flex-direction: column; gap: 6px; }
 .rig-parametres__liste > .rig-vide {
-  margin: 0; padding: 16px 12px; background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 9px;
-  color: var(--rig-texte-3); text-align: center;
+  margin: 0; padding: 16px 12px; color: var(--rig-texte-2); text-align: center;
 }
 /* L'intertitre des multifonctions, en bas de la liste : elles sont aussi dans l'autre onglet. */
 .rig-parametres__groupe { margin: 6px 0 0; padding: 0 4px; }
 .rig-parametres__ligne {
-  background: var(--rig-surface); border: 1px solid var(--rig-bord); border-radius: 9px;
+  border: 1px solid transparent; border-radius: 12px;
   transition: border-color .12s ease, box-shadow .12s ease;
 }
 .rig-parametres__ligne:hover { border-color: color-mix(in srgb, var(--rig-texte) 24%, transparent); }
 .rig-parametres__ligne--selection, .rig-parametres__ligne--ouverte,
-.rig-parametres__ligne--selection:hover, .rig-parametres__ligne--ouverte:hover { border-color: var(--rig-or); box-shadow: 0 0 0 1px var(--rig-or); }
+.rig-parametres__ligne--selection:hover, .rig-parametres__ligne--ouverte:hover { border-color: var(--rig-accent); box-shadow: 0 0 0 1px var(--rig-accent); }
 .rig-parametres__tete {
   display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 44px; padding: 5px 8px 5px 10px;
   background: none; border: 0; border-radius: 9px; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer;
 }
-.rig-parametres__tete:focus-visible { outline: none; }
+.rig-parametres__tete:focus-visible { outline: 2px solid var(--rig-accent); outline-offset: -2px; }
 .rig-parametres__avatar {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
   background: var(--rig-lm-teinte-fond); color: var(--rig-lm-teinte-texte);
@@ -6497,8 +6513,8 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-parametres__pas--ok { --rig-pas: var(--rig-liste-vert); }
 .rig-parametres__pas--ok .rig-parametres__rond { background: color-mix(in srgb, var(--rig-liste-vert) 18%, var(--rig-surface)); color: var(--rig-liste-vert-texte); }
 .rig-parametres__pas--inconnu { --rig-pas: var(--rig-liste-gris); }
-.rig-parametres__pas--bloque { --rig-pas: var(--rig-or); }
-.rig-parametres__pas--bloque .rig-parametres__rond { width: 28px; height: 28px; margin-top: -2px; background: var(--rig-or); color: #141416; }
+.rig-parametres__pas--bloque { --rig-pas: var(--rig-accent); }
+.rig-parametres__pas--bloque .rig-parametres__rond { width: 28px; height: 28px; margin-top: -2px; background: var(--rig-liste-orange-fond); color: var(--rig-liste-orange-texte); }
 .rig-parametres__pas-nom { color: var(--rig-texte-2); font-size: 11px; font-weight: 600; line-height: 1.2; text-align: center; }
 .rig-parametres__pas--inconnu .rig-parametres__pas-nom, .rig-parametres__pas--avenir .rig-parametres__pas-nom { color: var(--rig-texte-3); }
 .rig-parametres__pas--bloque .rig-parametres__pas-nom { color: var(--rig-liste-orange-texte); font-weight: 700; }

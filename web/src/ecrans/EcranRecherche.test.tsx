@@ -37,6 +37,40 @@ function rendre(v: Partial<PaletteVue> = {}) {
 }
 
 describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
+  it('sépare saisie, résultats et liseuse, conserve saisie et focus en naviguant dans la pièce', () => {
+    const p = rendre()
+    expect([...p.container.querySelectorAll('.rig-panneau')].map(e => e.classList[0]))
+      .toEqual(['rig-rp__tete', 'rig-rp__liste', 'rig-rp__lecteur'])
+    expect(p.container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
+    const champ = p.container.querySelector<HTMLInputElement>('.rig-lm-cherche__saisie')!
+    champ.focus()
+    fireEvent.change(champ, { target: { value: 'dupon' } })
+    fireEvent.keyDown(champ, { key: 'F3' })
+    expect(document.activeElement).toBe(champ)
+    expect(champ.value).toBe('dupon')
+    expect(p.courant()).toBe(p.marques()[1])
+  })
+
+  it('reprend la recherche de Ctrl K dans un onglet déjà ouvert sans écraser une frappe plus récente', () => {
+    const p = rendre({ texte: '' })
+    const recevoir = (texte: string) => p.rerender(<EcranRecherche vue={paletteVue({ texte })} plan={p.plan} />)
+    const champ = p.container.querySelector<HTMLInputElement>('.rig-rp__tete input.rig-lm-cherche__saisie')!
+    champ.focus()
+    recevoir('commandes web')
+    expect(document.activeElement).toBe(champ)
+    expect(champ.value).toBe('commandes web')
+    fireEvent.change(champ, { target: { value: 'a' } })
+    fireEvent.change(champ, { target: { value: 'actes' } })
+    recevoir('a')
+    expect(document.activeElement).toBe(champ)
+    expect(champ.value).toBe('actes')
+    recevoir('actes')
+    recevoir('dossiers')
+    expect(document.activeElement).toBe(champ)
+    expect(champ.value).toBe('dossiers')
+    expect(p.appels()).toEqual([['rechercheTexte', 'a'], ['rechercheTexte', 'actes']])
+  })
+
   it('la piece choisie s affiche en entier, chaque passage surligne, le premier courant', () => {
     const p = rendre()
     expect(p.container.querySelector('.rig-rp__som')!.textContent).toBe('2 resultats pour « dupont » · 0 a traiter · 2 pieces')

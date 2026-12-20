@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { HabitDesListes } from '../composants/ListeModerne'
 import {
   EcranMessagerie, type ApercuModele, type BoitesDuGreffe, type ListeDiffusion, type ModeleMessage, type ResultatMessagerie, type SaisieListe,
   type SaisieModele, type VueEcranMessagerie, type VueModeleMessagerie,
@@ -162,9 +163,16 @@ describe('EcranMessagerie', () => {
 
   it('les listes de distribution du greffe : actives par defaut, propriétaire en clair', async () => {
     installerFauxPont({ 'EcranMessagerie.Ouvrir': () => vue(), 'EcranMessagerie.Modele': (t) => apercu(t as string) })
-    const { container } = render(<EcranMessagerie />)
+    const { container } = render(<HabitDesListes.Provider value="rig-panneau"><EcranMessagerie /></HabitDesListes.Provider>)
+    expect(screen.getByText('Chargement des modèles de courriel…').closest('.rig-panneau')).toBeTruthy()
     await screen.findByText('3 modèle(s) — greffe 3801')
+    expect(container.querySelector('.rig-lm-tete.rig-panneau input')).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Modèles' }).closest('.rig-criteres.rig-panneau')).toBeTruthy()
+    const panneau = (await screen.findByTitle('Aperçu du courriel')).closest('.rig-resultats-proc.rig-panneau')
+    expect(panneau).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Listes de distribution' }))
+    expect(panneau?.querySelector('.rig-lm tbody')).toBeTruthy()
+    expect(panneau?.querySelector('.rig-panneau')).toBeNull()
     // Une ligne : libelle (avatar) et code, domaines en pastilles, proprietaire en clair, etat en point colore, adresses.
     const lignes = () => [...container.querySelectorAll('tbody tr')].map((tr) => [
       tr.querySelector('.rig-lm-identite__nom')!.textContent, tr.querySelector('.rig-lm-identite__objet')!.textContent,

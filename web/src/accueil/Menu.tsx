@@ -84,7 +84,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
   }
 
   return (
-    <nav className="rig-menu">
+    <nav className="rig-menu rig-panneau">
       <div className="rig-menu__entete">
         {/* LE LOGO Seal « Médaillon vertical » (/draft conv-2394, 06/12/2026) :
             grand cachet à double anneau perlé au-dessus de « — SEAL — » en capitales

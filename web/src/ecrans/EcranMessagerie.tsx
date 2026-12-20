@@ -222,7 +222,8 @@ const QuestionChangement = 'Des changements ont été saisis, voulez-vous les en
 const Message = { margin: 0, padding: 'var(--rig-esp-2) var(--rig-esp-3)' } as const
 const Fiche = { padding: 'var(--rig-esp-3)', display: 'flex', flexDirection: 'column', gap: 'var(--rig-esp-2)', overflow: 'auto' } as const
 const Note = { margin: 0, fontSize: 'var(--rig-fs-dense)', color: 'var(--rig-texte-2)', overflowWrap: 'anywhere' } as const
-const Cadre = { width: '100%', height: '260px', border: '1px solid var(--rig-bord)', borderRadius: 'var(--rig-rayon, 4px)', background: '#fff' } as const
+// Le document du courriel garde son propre contraste, indépendamment du panneau de rédaction.
+const Cadre = { width: '100%', height: '260px', border: '1px solid var(--rig-bord)', borderRadius: 'var(--rig-rayon, 4px)', colorScheme: 'light', background: 'Canvas' } as const
 const Coupe = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 const Liste = { display: 'flex', flexDirection: 'column', gap: '2px' } as const
 const Pastilles = { display: 'flex', flexWrap: 'wrap', gap: 'var(--rig-esp-2)' } as const
@@ -637,13 +638,13 @@ export function EcranMessagerie() {
   const selectionListes = useSelectionListe(listesAffichees.map((l) => String(l.id)))
   const listesCochees = listesAffichees.filter((l) => selectionListes.estCochee(String(l.id)))
 
-  if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement des modèles de courriel…</p></div>
+  if (!vue) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau">Chargement des modèles de courriel…</p></div>
 
   if (vue.mode !== 'serveur' && vue.mode !== 'demo') {
     const libelle = vue.mode === 'refuse' ? 'Accès refusé' : vue.mode === 'sans-greffe' ? 'Aucun greffe ouvert' : 'Serveur injoignable'
     return (
-      <div className="rig-proc__corps">
-        <section className="rig-resultats-proc">
+      <div className="rig-proc__corps rig-proc__corps--simple">
+        <section className="rig-resultats-proc rig-panneau">
           <div className="rig-resultats-proc__entete"><div className="rig-kicker">Messagerie</div></div>
           <p style={Message} role="alert"><span className="rig-etat rig-etat--alerte">{libelle}</span>{' '}{vue.message}</p>
         </section>
@@ -861,12 +862,12 @@ export function EcranMessagerie() {
     <div className="rig-proc__corps">
       {/* La barre des modeles ; l'onglet des listes de distribution a la sienne, sur son tableau. */}
       {onglet === 'modele' && (
-        <BarreListe titre="Modèles de mail" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' modèles' : ' modèle'}</>}
+        <BarreListe classe="rig-panneau" titre="Modèles de mail" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' modèles' : ' modèle'}</>}
                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher un modèle : nom ou libellé…' }}
                     jetons={[...critDomaines].map((d) => ({ cle: d, libelle: d, retirer: () => basculerDomaine(d) }))}
                     offerts={domaines.filter((d) => !critDomaines.has(d.nom)).map((d) => ({ cle: d.nom, libelle: d.nom, poser: () => basculerDomaine(d.nom) }))} />
       )}
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Modèles de mail</div>
 
         <div className="rig-criteres__bloc">
@@ -907,7 +908,7 @@ export function EcranMessagerie() {
         </div>
       </aside>
 
-      <section className="rig-resultats-proc">
+      <section className="rig-resultats-proc rig-panneau">
         <div className="rig-resultats-proc__entete">
           <div className="rig-onglets">
             <button type="button" className={`rig-onglet${onglet === 'modele' ? ' rig-onglet--actif' : ''}`}

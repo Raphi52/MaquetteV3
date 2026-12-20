@@ -2,7 +2,7 @@
 // Sans origine RIG v2 : ce geste est ne dans la V3.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ThemeRig } from '../composants/ThemeRig'
+import { ThemeRig, type ApparenceRig } from '../composants/ThemeRig'
 import { appeler } from '../pont'
 import { DemandesJarvitel, IconeCarnet } from './DemandesJarvitel'
 import { fil as filDe, statut, type GesteCarnet, type VueCarnet } from './carnet/modele'
@@ -44,7 +44,7 @@ const onglets = ['interventions', 'decisions', 'chat'] as const
 type Onglet = typeof onglets[number]
 /** Tant qu'une correction est en cours, le carnet relit git tout seul. */
 const RELECTURE = 30_000
-interface Props { theme: string, limite: number, distant?: boolean, fenetre: (geste: string) => unknown }
+interface Props extends ApparenceRig { limite: number, distant?: boolean, fenetre: (geste: string) => unknown }
 const format = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium' })
 function DateHeure({ instant }: { instant: string }) {
   return <time dateTime={instant}>{format.format(new Date(instant))}</time>
@@ -187,7 +187,7 @@ function Arbitrer({ dossier: d, limite, bloque, envoyer }: Saisie) {
   </>
 }
 
-export function EcranJarvitel({ theme, limite, distant = false, fenetre }: Props) {
+export function EcranJarvitel({ theme, panneaux, limite, distant = false, fenetre }: Props) {
   const [liste, afficher] = useState<Intervention[]>([])
   const [onglet, ouvrirOnglet] = useState<Onglet>('interventions')
   const [pilote, avecPilote] = useState(true)
@@ -324,11 +324,11 @@ export function EcranJarvitel({ theme, limite, distant = false, fenetre }: Props
     chat: ['Demandes du chat', carnet.demandes.length],
   }
 
-  return <main className={duChat ? 'jv jv-carnet' : 'jv'} data-rig-theme={theme}>
+  return <main className={duChat ? 'jv jv-carnet' : 'jv rig-fenetre-peinte'} data-rig-theme={theme}>
     <style>{styles}</style>
-    <ThemeRig theme={theme} />
+    <ThemeRig theme={theme} panneaux={panneaux} />
     <div className="rig-filet-marque" />
-    <header className="rig-barre">
+    <header className="rig-barre rig-panneau">
       <div className="jv-titre" onMouseDown={e => { if (e.button === 0) fenetre('deplacer') }}>
         <h1>Jarvitel</h1><span>{pilote ? 'Exploitation Amitel · Pilote local' : 'Exploitation Amitel · Carnet'}</span>
       </div>
@@ -347,19 +347,19 @@ export function EcranJarvitel({ theme, limite, distant = false, fenetre }: Props
         <button className="rig-fenetre__bouton rig-fenetre__bouton--fermer" aria-label="Fermer" onClick={() => fenetre('fermer')}>✕</button>
       </div>
     </header>
-    {pilote && <nav aria-label="Vues de l’exploitation">
+    {pilote && <nav className="rig-panneau" aria-label="Vues de l’exploitation">
       {onglets.map((o, i) => <button key={o} aria-pressed={onglet === o} aria-keyshortcuts={'Control+' + (i + 1)}
         onClick={() => { ouvrirOnglet(o); chercher('') }}>
         {libelles[o][0]} <b className="jv-nombre">{libelles[o][1]}</b> <kbd>Ctrl {i + 1}</kbd></button>)}
       {!duChat && <button className="rig-bouton" aria-keyshortcuts="F5" aria-label="Actualiser" disabled={occupe || occupeCarnet} onClick={actualiser}>
         <span>Actualiser</span> <kbd>F5</kbd></button>}
     </nav>}
-    {(duChat ? erreurCarnet : erreur) && <div role="alert">{duChat ? erreurCarnet : erreur}</div>}
-    <div role="status">{occupe || occupeCarnet ? 'Chargement…' : !duChat && retour}</div>
+    {(duChat ? erreurCarnet : erreur) && <div className="rig-message rig-panneau" role="alert">{duChat ? erreurCarnet : erreur}</div>}
+    <div className={!duChat && (occupe || retour) ? 'rig-message rig-panneau' : undefined} role="status">{occupe || occupeCarnet ? 'Chargement…' : !duChat && retour}</div>
     {duChat ? <DemandesJarvitel carnet={carnet} limite={limite} bloque={occupeCarnet} recherche={recherche} effacer={() => chercher('')}
       sobre={distant} agir={(nom, fil, motif) => appelerCarnet({ nom, fil, motif })} /> :
     <div className="jv-espace" aria-busy={occupe}>
-      <aside aria-label={decisions ? 'Suivis bloqués' : 'Tous les suivis'}>
+      <aside className="rig-panneau" aria-label={decisions ? 'Suivis bloqués' : 'Tous les suivis'}>
         <input ref={filtre} type="search" className="rig-saisie-champ__saisie" aria-keyshortcuts="Control+f"
           placeholder="Suivi, origine ou texte…    Ctrl F" aria-label="Filtrer les suivis"
           value={recherche} onChange={e => chercher(e.target.value)} />
@@ -371,9 +371,9 @@ export function EcranJarvitel({ theme, limite, distant = false, fenetre }: Props
           </button>
         </li>)}</ul>
       </aside>
-      {!dossier ? !occupe && !erreur && <p className="jv-vide">{recherche.trim() ? 'Aucun suivi correspondant.' :
+      {!dossier ? !occupe && !erreur && <p className="jv-vide rig-panneau">{recherche.trim() ? 'Aucun suivi correspondant.' :
         decisions ? 'Aucune décision en attente.' : 'Aucune intervention enregistrée.'}</p> :
-        <article key={dossier.suivi + '-' + dossier.revision} aria-label={'Détail du suivi ' + dossier.suivi} tabIndex={0}>
+        <article className="rig-panneau" key={dossier.suivi + '-' + dossier.revision} aria-label={'Détail du suivi ' + dossier.suivi} tabIndex={0}>
           <div className="jv-ligne"><h2>{dossier.suivi}</h2><Statut etat={dossier.etat} />
             <span>{origine(dossier)} · Rév. {dossier.revision}</span>
             <DateHeure instant={dossier.carnet[0]!.instant} /></div>

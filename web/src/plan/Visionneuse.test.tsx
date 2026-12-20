@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react'
 import { bornerListe, styleDepuisTexte, Visionneuse } from './Visionneuse'
 import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
 import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
-import { auRepos, lireDepot, lireRegles } from '../test/feuille'
+import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import { morceaux } from '../test/morceaux'
 import { actionsRcs, apercu, dossier, etapes, historique, ligneArbre, tache } from '../test/plan'
 import type { DossierVue, GestePlan, RecapVue } from './types'
@@ -680,6 +680,29 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
     const replies = rendre(dossier({ arbreReplie: true, suiviReplie: true })).container
     expect([...replies.querySelectorAll('.rig-vged__rail-arbre > .rig-panneau, .rig-vged__suivi--replie > .rig-panneau')].map((e) => e.getAttribute('aria-label')))
       .toEqual(['Rouvrir l\'arbre du dossier', 'Rouvrir le fil et l\'historique'])
+  })
+
+  it('le menu ouvert sur les colonnes emprunte ses couleurs à l’entête, sans second panneau', () => {
+    const { container } = rendre(dossier({ actions: actionsRcs() }))
+    const entete = container.querySelector('.rig-vged__entete.rig-panneau')!
+    const verbe = entete.querySelector('details.rig-vged__agir-verbe')!
+    fireEvent.click(verbe.querySelector('summary')!)
+    const menu = verbe.querySelector('details[open] > [role="menu"]')!
+    expect(menu.closest('.rig-panneau')).toBe(entete)
+    expect(horsDuPanneau(menu, regles, jetonsDuPanneauCss())).toEqual([])
+  })
+
+  it('l’aide clavier ouverte au-dessus du dossier suit les couleurs des dialogues, touches comprises', () => {
+    const { getByRole } = render(<Visionneuse dossier={dossier({ actions: actionsRcs() })} pagination={0}
+      defilement={null} defilementJoue={{ current: 0 }} plan={vi.fn()} clavier />)
+    fireEvent.keyDown(document.body, { key: '?' })
+    const aide = getByRole('dialog', { name: 'Raccourcis clavier' })
+    expect(aide.querySelector('kbd')).toBeTruthy()
+    expect(devant(aide)).toEqual([])
+    expect(appliquees(aide).some(r => r.declarations.includes('--rig-panneau-fond:'))).toBe(true)
+    expect(horsDuPanneau(aide, regles, jetonsDuPanneauCss())).toEqual([])
+    expect(aide.parentElement!.closest('.rig-panneau')).toBeNull()
+    expect(aide.querySelector('.rig-panneau')).toBeNull()
   })
 
   it('seule une regle d\'une classe seule (meme poids que .rig-panneau, chargee avant) peut poser le fond ou l\'ombre d\'un panneau', () => {

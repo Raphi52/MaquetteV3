@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { ATransmettreNonLu, EcranCoffreFort, type VueCoffreFort } from './EcranCoffreFort'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { HabitDesListes } from '../composants/ListeModerne'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -10,7 +11,7 @@ const Demo: VueCoffreFort = { mode: 'demo', message: null, depots: [], total: 0 
 /** L'ecran sans serveur, une fois le pont repondu (les depots d'exemple sont alors comptes). */
 async function ouvrir(v: VueCoffreFort = Demo) {
   const pont = installerFauxPont({ 'EcranCoffreFort.Depots': () => v })
-  const r = render(<EcranCoffreFort />)
+  const r = render(<HabitDesListes.Provider value="rig-panneau"><EcranCoffreFort /></HabitDesListes.Provider>)
   await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.Depots'))
   await vi.waitFor(() => expect(r.container.querySelector('.rig-lm-vue')!.textContent).not.toBe('A transmettre 0'))
   return r
@@ -30,6 +31,8 @@ const puce = (nom: RegExp) => screen.getByRole('button', { name: nom })
 describe('EcranCoffreFort', () => {
   it('affiche les depots a transmettre, le depot en erreur en alerte', async () => {
     const { container } = await ouvrir()
+    expect(container.querySelector('.rig-proc__corps > .rig-criteres.rig-panneau + .rig-lm.rig-panneau--groupe > .rig-lm-tete:first-child')).toBeTruthy()
+    expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
     expect(compte(container)).toBe('2 depots a transmettre · 1 en erreur')
     expect([...container.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((th) => th.textContent))
       .toEqual(['', 'Destinataire', 'Etat', 'Date envoi infogreffe', 'Code de depot', 'Erreur'])

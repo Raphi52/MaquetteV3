@@ -89,7 +89,7 @@ export function AideClavier({ verbes, numero, fermer }: ProprietesAide) {
   )
   return (
     <div className="rig-voile rig-voile--haut" onMouseDown={fermer}>
-      <div ref={boite} className="rig-impression rig-vged__aide" role="dialog" aria-modal="true"
+      <div ref={boite} className="rig-impression rig-vged__aide rig-panneau" role="dialog" aria-modal="true"
            aria-label="Raccourcis clavier" tabIndex={-1} onKeyDown={touche} onMouseDown={retenir}>
         <div className="rig-vged__aide-tete">
           <div className="rig-kicker">Raccourcis clavier · dossier {numero}</div>

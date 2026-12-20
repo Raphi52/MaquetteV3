@@ -37,6 +37,8 @@ describe('EcranVisibiliteRecherche', () => {
     pont()
     render(<EcranVisibiliteRecherche />)
     const grille = await screen.findByRole('table', { name: 'Qui voit quoi' })
+    expect(grille.closest('.rig-proc__corps--simple > .rig-zone.rig-panneau')).not.toBeNull()
+    expect(grille.querySelector('.rig-panneau')).toBeNull()
     expect(within(grille).getAllByRole('columnheader').map((c) => c.querySelector('.rig-visibilite__greffe')?.textContent))
       .toEqual([undefined, ...greffes])
     expect(within(grille).getAllByRole('rowheader').map((c) => c.querySelector('.rig-visibilite__greffe')?.textContent)).toEqual(greffes)

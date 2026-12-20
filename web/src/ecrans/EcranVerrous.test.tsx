@@ -40,6 +40,7 @@ describe('EcranVerrous', () => {
     expect(rangees[0]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
     expect(rangees[0]!.getAttribute('title')).toBe('Ouvrir l\'affaire 004151')
     expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('2 dossier(s) affiche(s)Clic sur une ligne pour ouvrir l\'affaire.')
+    expect(container.querySelectorAll('.rig-alerte__titre + .rig-alerte__detail')).toHaveLength(2)
     expect([...container.querySelectorAll('.rig-alerte__titre')].map((e) => e.textContent)).toEqual(['C. BENIER', 'M. DURAND'])
   })
 

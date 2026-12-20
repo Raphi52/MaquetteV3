@@ -11,6 +11,10 @@ const liens = (c: HTMLElement) => [...c.querySelectorAll('.rig-menu__lien')].map
 describe('EcranDocDemat', () => {
   it('ouvre le premier dossier deplie, sa premiere piece selectionnee', () => {
     const { container } = render(<EcranDocDemat ouvrirDossier={vi.fn()} />)
+    expect(container.querySelector('.rig-proc__corps > .rig-lm-tete.rig-panneau input')).toBeTruthy()
+    expect(container.querySelector('.rig-proc__corps > .rig-criteres.rig-panneau .rig-menu__lien--actif')).toBeTruthy()
+    expect(container.querySelector('.rig-proc__corps > .rig-resultats-proc.rig-panneau.rig-zone--defile .rig-criteres__actions')).toBeTruthy()
+    expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
     expect([...container.querySelectorAll('.rig-menu__tete')].map((b) => b.textContent))
       .toEqual(['▸2026B008113', '▸2019B002332', '▸2011B005121'])
     expect(liens(container)).toEqual(['STATStatuts constitutifs', 'CNICarte d\'identite du gerant', 'DOMJustificatif de domiciliation'])

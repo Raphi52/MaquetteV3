@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { AideTouchesEcran, EcranCorrespondances, RETOUR_A_LA_LIGNE, repond, type LigneCorrespondance, type VueEcranCorrespondances } from './EcranCorrespondances'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { lireDepot, lireRegles } from '../test/feuille'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -43,7 +44,9 @@ describe('EcranCorrespondances', () => {
   it('SOC-027 CA02 : chaque touche de la V2 a sa nouvelle touche, son geste ou sa raison', async () => {
     installerFauxPont({ 'EcranCorrespondances.Ouvrir': () => vue() })
     const { container } = render(<EcranCorrespondances ouvrir={() => {}} />)
+    expect(screen.getByText('Chargement de la fiche…').closest('.rig-panneau')).toBeTruthy()
     expect(await synthese()).toBe('4 raccourcis · 1 nouvelle touche · 1 supprimée')
+    expect(container.querySelector('.rig-criteres.rig-panneau .rig-etat')?.textContent).toBeTruthy()
     const lignes = screen.getAllByRole('row').slice(1)
     expect(lignes).toHaveLength(4)
     expect(lignes[0]!.textContent).toContain('F7')
@@ -160,8 +163,16 @@ describe('AideTouchesEcran', () => {
     render(<AideTouchesEcran code="CODE_REQUI" actif />)
     fireEvent.keyDown(document.body, { key: '?' })
     const aide = await screen.findByRole('dialog', { name: 'Touches de cet écran' })
+    expect(aide.closest('.rig-panneau')).toBe(aide)
+    expect(aide.querySelector('.rig-panneau')).toBeNull()
     expect(pont.appels).toHaveBeenCalledWith('EcranCorrespondances.DeLEcran', 'CODE_REQUI')
     const cellules = aide.querySelectorAll('tbody tr td:not(.rig-lm-cellule-case)')
+    // La grille générale impose une ligne. L'explication dans l'aide doit rester lisible en entier.
+    const styles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
+      .filter((r) => r.selecteur.includes('.rig-vged__aide ') && cellules[2]!.matches(r.selecteur))
+      .map((r) => r.declarations).join(' ')
+    expect(styles).toMatch(/white-space:\s*normal/)
+    expect(styles).toMatch(/max-width:\s*none/)
     expect(cellules[0]!.textContent).toBe('Entrée')
     expect(cellules[1]!.textContent).toBe('F7')
     fireEvent.keyDown(document.body, { key: 'Escape' })

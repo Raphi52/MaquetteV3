@@ -144,7 +144,7 @@ export function EcranCorrespondances({ ouvrir }: ProprietesEcranCorrespondances)
   const selection = useSelectionListe(affichees.map((l) => String(l.numero)))
   const cochees = affichees.filter((l) => selection.estCochee(String(l.numero)))
 
-  if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement de la fiche…</p></div>
+  if (!vue) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau">Chargement de la fiche…</p></div>
 
   const compte = (s: LigneCorrespondance['statut']) => vue.lignes.filter((l) => l.statut === s).length
   const parmiAffichees = (s: LigneCorrespondance['statut']) => affichees.filter((l) => l.statut === s).length
@@ -154,7 +154,7 @@ export function EcranCorrespondances({ ouvrir }: ProprietesEcranCorrespondances)
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Chercher dans la fiche</div>
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Chercher une touche, un écran, un geste</span>
@@ -306,7 +306,7 @@ function FenetreAide({ lignes, fermer }: { lignes: LigneCorrespondance[]; fermer
   const retenir = (e: MouseEvent) => e.stopPropagation()
   return (
     <div className="rig-voile rig-voile--haut" onMouseDown={fermer}>
-      <div ref={boite} className="rig-impression rig-vged__aide" role="dialog" aria-modal="true"
+      <div ref={boite} className="rig-impression rig-vged__aide rig-panneau" role="dialog" aria-modal="true"
            aria-label="Touches de cet écran" tabIndex={-1} onKeyDown={touche} onMouseDown={retenir}>
         <div className="rig-vged__aide-tete">
           <div className="rig-kicker">Touches de cet écran · avec l'ancienne touche</div>

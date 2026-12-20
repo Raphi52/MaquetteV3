@@ -179,7 +179,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Ouverture d'un dossier</div>
 
         <ZoneSaisir titre="Ouverture d'un dossier" nombre={12}>

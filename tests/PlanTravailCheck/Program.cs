@@ -175,6 +175,7 @@ internal static class Programme
             // Le pont ouvre 004176 : son onglet est RETENU et revient au demarrage suivant. Chaque
             // partie a donc son etat -- Jouer part d'une page neuve.
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatPont);
+            JouerFenetres().GetAwaiter().GetResult();
             JouerPont(racine);
             // REDEMARRAGE : l'onglet de l'affaire ouverte revient. La session l'ecrit en ouvrant
             // l'affaire (MemoriserOnglets) PUIS consulte l'affaire sur l'etat lu a son demarrage :
@@ -293,6 +294,83 @@ internal static class Programme
         Envoyer(6, "Racine.Ouvrir");
         lock (verrou) Exiger(racinePage.Fermee && postes.Count == envoisFin,
             "pont : une fois la fenetre fermee, plus rien n'est poste a sa page");
+    }
+
+    private static async Task JouerFenetres()
+    {
+        var partage = new DocumentPartage();
+        await using var principale = new RacinePlanTravail(null, partage);
+        principale.Ouvrir();
+        await using var onglet = new RacinePlanTravail(null, partage, true, "PROC_DEMANDE");
+        onglet.SuivreApparenceDe(principale.Plan);
+        onglet.Ouvrir();
+        await using var document = new RacineDocumentDetache(partage, 1);
+        partage.Publier(1, new NoeudGed("Essai", "", "", 1, "TXT", "", "Texte intact", []), []);
+        document.SuivreApparenceDe(principale.Plan);
+        document.Ouvrir();
+        await using var carnet = new EcranJarvitel(new FenetreInterop(() => null));
+        carnet.SuivreApparenceDe(principale.Plan);
+        carnet.Ouvrir();
+        static object? Matiere(RacineWeb page) => page.Proprietes().GetValueOrDefault("panneaux");
+        Exiger(onglet.Plan.Vue().Panneaux == "theme" && Matiere(document) is "theme",
+            "fenetres : sans preference, l'onglet et le document suivent le theme");
+        var piece = JsonSerializer.Serialize(document.Proprietes()["piece"]);
+        var partageAutre = new DocumentPartage();
+        await using var seconde = new RacinePlanTravail(null, partageAutre);
+        await using var autre = new RacineDocumentDetache(partageAutre, 1);
+        autre.SuivreApparenceDe(seconde.Plan);
+        autre.Ouvrir();
+        int autres = 0;
+        autre.Change += () => autres++;
+        // Une autre session part du fichier de son propre agent, avec un choix distinct.
+        // Revenir au premier fichier avant de rejouer les gestes de l'accueil.
+        var fichier = Environment.GetEnvironmentVariable("RIGV3_ETAT");
+        var fichierAutre = Path.GetTempFileName();
+        try
+        {
+            Environment.SetEnvironmentVariable("RIGV3_ETAT", fichierAutre);
+            File.WriteAllText(fichierAutre, JsonSerializer.Serialize(new AccueilEtat { Panneaux = "sombre" }));
+            seconde.Ouvrir();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("RIGV3_ETAT", fichier);
+            File.Delete(fichierAutre);
+        }
+        Exiger(autres == 1 && Matiere(autre) is "sombre",
+            "fenetres : un document reçu avant l'accueil reprend le choix de son agent");
+        int onglets = 0, documents = 0, carnets = 0;
+        carnet.Change += () => carnets++;
+        onglet.Change += () => onglets++;
+        document.Change += () => documents++;
+        Task Choisir(string valeur) => principale.Rappeler("geste", Valeur(new { nom = "panneaux", valeur }));
+        await Choisir("verre");
+        await Choisir("clair");
+        Exiger(onglets == 2 && onglet.Plan.Vue().Panneaux == "clair",
+            "fenetres : les deux changements parviennent a l'onglet deja sorti");
+        Exiger(documents == 2 && Matiere(document) is "clair" &&
+               JsonSerializer.Serialize(document.Proprietes()["piece"]) == piece,
+            "fenetres : le document deja ouvert recoit les deux changements, piece intacte");
+        Exiger(autres == 1 && Matiere(autre) is "sombre", "fenetres : aucune diffusion a une autre session");
+        Exiger(carnets == 2 && Matiere(carnet) is "clair", "fenetres : le carnet ouvert suit aussi les changements");
+        await document.DisposeAsync();
+        await onglet.DisposeAsync();
+        await Choisir("sombre");
+        await using var rouvert = new RacineDocumentDetache(partage, 1);
+        rouvert.SuivreApparenceDe(principale.Plan);
+        rouvert.Ouvrir();
+        await using var sorti = new RacinePlanTravail(null, partage, true, "PROC_DEMANDE");
+        sorti.SuivreApparenceDe(principale.Plan);
+        sorti.Ouvrir();
+        Exiger(documents == 2 && onglets == 2 && Matiere(rouvert) is "sombre" &&
+               sorti.Plan.Vue().Panneaux == "sombre" && AccueilEtat.Charger().Panneaux == "sombre",
+            "fenetres : fermeture sans rappel residuel, preference retrouvee a la reouverture");
+        var refus = new IdentiteAgent("inconnu", "test", null, "Refus simule", null);
+        await using var choix = new RacineChoixGreffe(new(null, "test", [], []), _ => Task.FromResult(refus), principale, null);
+        await using var ferme = new RacineRefus(refus, null);
+        await using var autonome = new EcranJarvitel(new FenetreInterop(() => null));
+        Exiger(Matiere(choix) is "sombre" && Matiere(ferme) is "sombre" && Matiere(autonome) is "sombre",
+            "fenetres : choix, refus simule et Jarvitel autonome reprennent la preference locale");
     }
 
     private static void Jouer()

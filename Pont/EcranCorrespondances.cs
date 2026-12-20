@@ -199,7 +199,8 @@ public static class EcranCorrespondances
     /// <summary>Les lignes d'un ecran de la V3 (son code), puis celles qui valent partout : l'aide « ? » d'un ecran (CA03).</summary>
     [JSInvokable("EcranCorrespondances.DeLEcran")]
     public static LigneCorrespondance[] DeLEcran(string code)
-        => [.. Fiche.Where(l => l.EcranV3 == code), .. Fiche.Where(l => l.EcranV2 == ToutesLesProcedures)];
+        => [.. Fiche.Where(l => l.EcranV3 == code),
+            .. Fiche.Where(l => l.EcranV2 == ToutesLesProcedures && l.EcranV3 != code)];
 
     /// <summary>Le nom des lignes qui valent sur toute la V2 (barre d'outils, menus).</summary>
     public const string ToutesLesProcedures = "Tous les écrans";

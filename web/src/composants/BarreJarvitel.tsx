@@ -193,13 +193,13 @@ export function BarreJarvitel({ ecran, ecranParametres, geste, plan }: Propriete
           </button>
         </form>
         {echange && (
-          <section className="rig-jarvitel__panneau" role="dialog" aria-label="Jarvitel">
+          <section className="rig-jarvitel__panneau rig-panneau" role="dialog" aria-label="Jarvitel">
             <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande}
                           reprise={echange.reprise} confirmations={confirmations} decidee={decidee} fermer={fermer} />
           </section>
         )}
         {historique && !echange && (
-          <section className="rig-jarvitel__panneau" role="dialog" aria-label="Conversations avec Jarvitel">
+          <section className="rig-jarvitel__panneau rig-panneau" role="dialog" aria-label="Conversations avec Jarvitel">
             <HistoriqueJarvitel ouvrir={reprendre} fermer={fermer} />
           </section>
         )}

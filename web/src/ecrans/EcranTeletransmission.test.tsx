@@ -24,6 +24,7 @@ describe('EcranTeletransmission', () => {
     const { container } = render(<EcranTeletransmission ouvrirDossier={ouvrirDossier} />)
 
     await screen.findByText('Canal au vert')
+    expect(container.querySelector('.rig-alerte__titre + .rig-alerte__detail')?.textContent).toBe('dernier flux : 09/09/2026 09:30')
     expect(synthese(container)).toBe('2 flux · 1 a numeriser · 1 sans demande')
     fireEvent.click(screen.getByText('A7'))
     expect(ouvrirDossier).toHaveBeenCalledWith('004151')

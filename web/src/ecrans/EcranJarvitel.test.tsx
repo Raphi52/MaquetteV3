@@ -12,7 +12,7 @@ const dossier = { suivi: '82GB-7D34', revision: 1, greffe: '9901', origine: 'Sig
 const tests = { ...dossier, suivi: '87CD-8TQP', origine: 'Detection', etat: 'Tests', messages: [],
   carnet: [initial, { ...initial, etat: 'Tests', motif: 'Proposition testée' }] }
 const serveur = (...interventions: unknown[]) => ({ mode: 'serveur', message: null, interventions })
-const ouvrir = () => render(<EcranJarvitel theme="sombre" limite={1000} fenetre={vi.fn()} />)
+const ouvrir = () => render(<EcranJarvitel theme="sombre" panneaux="clair" limite={1000} fenetre={vi.fn()} />)
 const bouton = (name: RegExp) => screen.getByRole('button', { name })
 const decisions = () => fireEvent.click(bouton(/Décisions en attente/))
 
@@ -62,6 +62,9 @@ it('sépare les tests des livraisons, filtre les attentes au clavier et traite l
   installerFauxPont({ 'EcranJarvitel.Lire': () => serveur(tests, dossier) })
   ouvrir()
   expect(await screen.findByText('Proposition testée')).toBeTruthy()
+  expect(document.documentElement.dataset.rigPanneaux).toBe('clair')
+  expect(screen.getByRole('article').classList.contains('rig-panneau')).toBe(true)
+  expect(screen.getByRole('complementary').classList.contains('rig-panneau')).toBe(true)
   expect(screen.queryByText(/livré et vérifié/i)).toBeNull()
   fireEvent.keyDown(window, { key: '2', ctrlKey: true })
   expect(screen.queryByText(/87CD-8TQP/)).toBeNull()
@@ -257,6 +260,7 @@ it('cherche sans accents, se vide par Échap et propose d’effacer quand rien n
   await ouvrirCarnet([envie, facture, autre('conv-13', 'Éditions', 'Changer le format', 'Refusee')])
   fireEvent.keyDown(window, { key: 'f', ctrlKey: true })
   const recherche = screen.getByRole('searchbox') as HTMLInputElement
+  expect(screen.getByRole('article').closest('.jv-panneau.rig-panneau')).not.toBeNull()
   expect(document.activeElement).toBe(recherche)
   fireEvent.change(recherche, { target: { value: 'editions' } })
   expect(lue()).toBe('Changer le format')

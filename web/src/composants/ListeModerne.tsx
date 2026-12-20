@@ -1179,10 +1179,28 @@ export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { action
     }
     caler()
     menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-    window.addEventListener('resize', caler)
+    // Les filtres passent sur plusieurs rangées après le resize. Leur hauteur est
+    // portée par le padding de la barre, à suivre tant que le menu reste ouvert.
+    const barre = ancre.closest('.rig-lm')?.querySelector(':scope > .rig-lm-tete')
+    // Dans une File étroite les filtres peuvent pousser le bouton sous la fenêtre.
+    // Le ramener seulement au redimensionnement, jamais en réponse à la molette.
+    const redimensionner = () => {
+      if (ancre.closest('.rig-eg[data-forme="File"]') && ancre.getBoundingClientRect().bottom > window.innerHeight) {
+        ancre.scrollIntoView({ block: 'center', inline: 'nearest' })
+      }
+      caler()
+    }
+    const suivi = barre && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(redimensionner) : null
+    if (barre) suivi?.observe(barre, { box: 'border-box' })
+    // Changer le flou depuis une autre vue déplace le repère fixe sans redimensionner la barre.
+    const aspect = new MutationObserver(caler)
+    aspect.observe(document.documentElement, { attributeFilter: ['data-rig-theme', 'data-rig-panneaux'] })
+    window.addEventListener('resize', redimensionner)
     window.addEventListener('scroll', caler, true)
     return () => {
-      window.removeEventListener('resize', caler)
+      aspect.disconnect()
+      suivi?.disconnect()
+      window.removeEventListener('resize', redimensionner)
       window.removeEventListener('scroll', caler, true)
     }
   }, [ouvert])

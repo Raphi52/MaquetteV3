@@ -151,13 +151,13 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
   // Les ecarts coches, toujours parmi les lignes affichees : un ecart sorti par le filtre quitte la selection.
   const selectionListe = useSelectionListe(affiches.map((e) => String(e.id)))
 
-  if (!vue) return <div className="rig-proc__corps"><p className="rig-vide">Chargement des fiches en conflit…</p></div>
+  if (!vue) return <div className="rig-proc__corps rig-proc__corps--simple"><p className="rig-vide rig-panneau">Chargement des fiches en conflit…</p></div>
 
   if (vue.mode === 'refuse' || vue.mode === 'erreur' || vue.mode === 'sans-greffe') {
     const etat = vue.mode === 'refuse' ? 'Accès refusé' : vue.mode === 'sans-greffe' ? 'Aucun greffe ouvert' : 'Serveur injoignable'
     return (
-      <div className="rig-proc__corps">
-        <section className="rig-resultats-proc">
+      <div className="rig-proc__corps rig-proc__corps--simple">
+        <section className="rig-resultats-proc rig-panneau">
           <div className="rig-resultats-proc__entete"><div className="rig-kicker">Fiches en conflit</div></div>
           <p style={Message} role="alert"><span className="rig-etat rig-etat--alerte">{etat}</span>{' '}{vue.message}</p>
         </section>
@@ -205,7 +205,7 @@ export function EcranConflits({ ouvrirDossier, ouvrir }: ProprietesEcranConflits
   return (
     <div className="rig-proc__corps">
 
-      <aside className="rig-criteres">
+      <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Fiches modifiées des deux côtés</div>
         {a && (
           <p style={{ ...Message, paddingLeft: 0 }} role="status">

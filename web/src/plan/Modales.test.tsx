@@ -179,8 +179,8 @@ describe('Modales du plan de travail : des panneaux, dans les jetons du panneau'
     }
   })
 
-  it('jumeau : une fenetre qui n\'est pas un panneau (l\'aide des raccourcis) garde le fond opaque de la page ; dans un panneau, il serait vu', () => {
-    const { container } = render(<div className="rig-voile rig-voile--haut"><div className="rig-impression rig-vged__aide"></div></div>)
+  it('jumeau : une fenetre sans panneau garde le fond opaque de la page ; dans un panneau, il serait vu', () => {
+    const { container } = render(<div className="rig-voile rig-voile--haut"><div className="rig-impression"></div></div>)
     const boite = container.querySelector('.rig-impression')!
     expect(auRepos(boite, regles).map((r) => r.declarations).join(';')).toContain('background: var(--rig-fond)')
     const cadre = fenetres()[0]!.querySelector('.rig-impression')!

@@ -781,6 +781,16 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <html> aussi (ile ThemeRig).</summary>
     private string Theme => Accueil.Theme;
 
+    internal (string Theme, string Panneaux) Apparence
+    {
+        get => (Theme, Etat.Panneaux);
+        // La copie de l'onglet doit aussi etre a jour pour son prochain Enregistrer().
+        // Seul le geste de l'accueil enregistre le changement.
+        set => (Etat.Theme, Etat.Panneaux) = value;
+    }
+
+    internal event Action? ApparenceChange;
+
     // ================= Apercu d'une piece et impression =================
     private NoeudGed? ApercuNoeud;
     /// <summary>La page ou le PDF de la piece s'ouvre : 1, sauf depuis la page « Recherche »,
@@ -1148,7 +1158,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     {
         var lu = preparation;
         preparation = null;
+        var avant = Apparence;
         Accueil = lu ?? new Pont.SessionAccueil(AccueilEtat.Charger());
+        // Un document reçu peut déjà être ouvert quand les préférences de l'agent arrivent.
+        if (Apparence != avant) ApparenceChange?.Invoke();
         // SOC-013 CA05 : la boite d'impression s'ouvre sur l'imprimante de l'agent, retrouvee d'un serveur RDS a l'autre.
         if (Etat.Imprimante is { Length: > 0 } imprimante) ImprImprimante = imprimante;
         // Avant toute vue : un onglet d'affaire restaure lirait sinon l'ancien defaut.
@@ -2836,7 +2849,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// qu'il demande hors de l'accueil (ouvrir, fenetre) est fait ici.</summary>
     public void SurGesteAccueil(Pont.GesteIle g)
     {
-        if (Accueil.Agir(g.Nom, g.Valeur) is not { } demande) return;
+        var avant = Apparence;
+        var demande = Accueil.Agir(g.Nom, g.Valeur);
+        if (Apparence != avant) ApparenceChange?.Invoke();
+        if (demande is null) return;
         switch (demande.Quoi)
         {
             case Pont.DemandeAccueil.OuvrirCode: OuvrirCode(demande.Valeur); break;
