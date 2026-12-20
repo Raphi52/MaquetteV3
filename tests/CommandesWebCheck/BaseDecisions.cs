@@ -190,6 +190,13 @@ internal static partial class BancAutomate
         exiger(proposee is { ConfirmationRequise:true, FaillitePossible:true, FailliteAveree:false, Refus:null }
             && (await Preparer(3190519)).Valeurs is null && !await Valider(3190519,substitution) && await Comptes()==compte,
             "choix de la faillite hors ressort : ni substitution automatique ni validation sans accord");
+        var sansNegatif = new Dictionary<string,string>(substitution) { ["Certificats"]="NonFaillite=0" };
+        var remplacement = await Lire(3190519,sansNegatif);
+        sansNegatif[ChampsDecisionCommandeWeb.Version] = remplacement.Version;
+        exiger(remplacement is { ConfirmationRequise:true, Refus:null }
+            && remplacement.Pieces.Any(p => p is { Maquette:"CERT_F", Exemplaires:1 })
+            && !await Valider(3190519,sansNegatif) && await Comptes()==compte,
+            "substitution explicite à quantité nulle : accord toujours exigé pour la faillite hors ressort");
         substitution[ChampsDecisionCommandeWeb.Confirmation] = "1";
         exiger(!await Valider(3190519,new(substitution) { ["CertificatDeFaillite"]="0" }) && await Comptes()==compte
             && await Valider(3190519,substitution) && await Pieces(3190519)=="V|LETTRE_F:1,CERT_F:1",
@@ -468,5 +475,59 @@ internal static partial class BancAutomate
                 SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE p JOIN v2.COMMANDE_WEB w ON w.CMDWB_ID_DMND=p.PSDVR_ID_DEMANDE
                 WHERE w.CMDWB_ID_CMDWB=3190512 AND p.PSDVR_NOM_VARIABLE='ETBLS_PARUTION'
                 """)=="2", "non-inscription RCS sur l'établissement choisi, deux exemplaires");
+
+        // NéoRIG 75b5223b3, CommandesWebViewModel.cs:1156-1171 et DocumentsValidation.cs:396-433.
+        // La radiation invalide la lecture précédente, mais seule la ligne de non-faillite porte la réserve.
+        await Ajouter(3190520,"CNF",siren:"419000001");
+        rcs.Remove(ChampsDecisionCommandeWeb.Version);
+        var avantRadiation = await Lire(3190520,rcs);
+        await Sql("UPDATE rec.DossierRcs SET DateRadiation='20260901' WHERE Id=3190001");
+        var apresRadiation = await Lire(3190520,rcs);
+        compte = await Comptes();
+        exiger(avantRadiation is { Refus:null, Reserve:null, ConfirmationRequise:false }
+            && avantRadiation.Version!=apresRadiation.Version
+            && !await Valider(3190520,new(rcs) { [ChampsDecisionCommandeWeb.Version]=avantRadiation.Version })
+            && await Comptes()==compte && await Pieces(3190520)=="A|:",
+            "non-RCS seul : la radiation invalide la version antérieure sans écriture");
+        rcs[ChampsDecisionCommandeWeb.Version] = apresRadiation.Version;
+        bool valideRcs = await Valider(3190520,rcs);
+        var piecesRcs = await Pieces(3190520);
+        exiger(apresRadiation is { Refus:null, Reserve:null, ConfirmationRequise:false, FailliteAveree:false }
+            && valideRcs && piecesRcs=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2",
+            $"non-RCS seul après radiation : sans accord ({apresRadiation.Reserve ?? "aucune réserve"}, {piecesRcs})");
+
+        // Adresse dans le ressort pour isoler la seule réserve de radiation.
+        await Sql("UPDATE v2.ETABLISSEMENT SET ETBLS_ID_ADRBS=3190801 WHERE ETBLS_ID_ETBLS=2");
+        await Ajouter(3190521,"CNF",siren:"419000001");
+        var mixte = new Dictionary<string,string>(rcs) { ["Certificats"]="NonFaillite=1;NonRcs=2" };
+        var controleMixte = await Lire(3190521,mixte);
+        mixte[ChampsDecisionCommandeWeb.Version] = controleMixte.Version;
+        compte = await Comptes();
+        exiger(controleMixte is { Refus:null, Reserve:"Dossier radié.", ConfirmationRequise:true, FaillitePossible:false }
+            && !await Valider(3190521,mixte) && await Comptes()==compte && await Pieces(3190521)=="A|:",
+            $"non-faillite et non-RCS : rien sans accord, même avec la bonne version ({controleMixte.Reserve})");
+        mixte[ChampsDecisionCommandeWeb.Confirmation] = "1";
+        exiger(await Valider(3190521,mixte) && !await Valider(3190521,mixte)
+            && await Pieces(3190521)=="V|EFORMA1_3_IMP:1,ACNF_1_IMP:1,CETBNQ_1_IMP:2",
+            "accord mixte après radiation : une lettre, une non-faillite et deux non-RCS, sans doublon");
+
+        await Ajouter(3190522,"CNF",siren:"419000001");
+        await Sql("INSERT INTO v2.CODE_MODELE_DOC VALUES ('CNIRC_2_IMP','Non-inscription RSAC')");
+        var rsac = new Dictionary<string,string>(negatif) { ["Certificats"]="NonFaillite=0;NonRsac=1" };
+        var inscritRsac = await Lire(3190522,rsac);
+        exiger(inscritRsac.Refus?.Contains("RSAC")==true && inscritRsac.Pieces.Length==0,
+            "non-RSAC seul après radiation : les adresses APA et APE restent bloquantes");
+        await Sql("UPDATE v2.ETABLISSEMENT SET ETBLS_SUPPRIME=1 WHERE ETBLS_ID_ETBLS IN (1,2)");
+        var libreRsac = await Lire(3190522,rsac);
+        compte = await Comptes();
+        exiger(!await Valider(3190522,rsac,verifier:true) && !await Valider(3190522,rsac)
+            && await Comptes()==compte && await Pieces(3190522)=="A|:",
+            "non-RSAC seul : même sans réserve, vérification et validation exigent la version lue");
+        rsac[ChampsDecisionCommandeWeb.Version] = libreRsac.Version;
+        bool valideRsac = await Valider(3190522,rsac);
+        var piecesRsac = await Pieces(3190522);
+        exiger(libreRsac is { Refus:null, Reserve:null, ConfirmationRequise:false }
+            && valideRsac && piecesRsac=="V|EFORMA1_3_IMP:1,CNIRC_2_IMP:1",
+            $"non-RSAC seul après radiation : sans accord quand les adresses sont supprimées ({libreRsac.Reserve ?? "aucune réserve"}, {piecesRsac})");
     }
 }

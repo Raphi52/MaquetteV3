@@ -214,7 +214,9 @@ public static partial class EcritureCommandesWeb
             var controle = decision.Vue;
             if (controle.Refus is not null) return IssueGeste.Refuser(controle.Refus);
             string? version = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Version);
-            if (version is null && (famille == 13 || controle.ConfirmationRequise || controle.FailliteAveree || automate
+            // Le panneau actuel envoie encore la non-faillite sans version, y compris avec la
+            // non-inscription d'un non-inscrit (BaseNonInscrits.cs:128-135). Un registre seul exige sa version.
+            if (version is null && (!decision.AvecNonFaillite || controle.ConfirmationRequise || automate
                 || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Etablissement)))
                 return IssueGeste.Refuser(SansControleDelivrance);
             if (version is not null && version != controle.Version)

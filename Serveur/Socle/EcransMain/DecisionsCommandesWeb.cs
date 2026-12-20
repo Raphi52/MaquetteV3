@@ -20,7 +20,8 @@ public static class DecisionsCommandesWeb
     internal sealed record Fusion(string Source, string Identifiant, string? Numero, int? Procedure,
         string Generation, string? Processus, string Papier, bool RectoVerso);
     internal sealed record Piece(PieceCertificatLue Vue, Fusion? Fusion = null, int? Etablissement = null);
-    internal sealed record Calcul(DecisionCommandeWebLue Vue, Piece[] Pieces, Dictionary<string, string> Choix);
+    internal sealed record Calcul(DecisionCommandeWebLue Vue, Piece[] Pieces, Dictionary<string, string> Choix,
+        bool AvecNonFaillite = false);
 
     /// <summary>Les mêmes valeurs que Valider, dont Dossier ou NonInscrit. Rien n'est écrit.</summary>
     public static async Task<DecisionCommandeWebLue> LireAsync(SqlConnection cn, Appelant agent, string greffe, int commande,
@@ -65,6 +66,7 @@ public static class DecisionsCommandesWeb
         }
         private DateOnly? dateCommande;
         private bool affichage;
+        private bool avecNonFaillite;
         private Procedure? procedure;
         private string? refus;
 
@@ -181,7 +183,7 @@ public static class DecisionsCommandesWeb
             vue = vue with { Version = version, Reserve = Message, ConfirmationRequise = reserves.Count > 0,
                 Pieces = [.. pieces.Select(p => p.Vue)] };
             choix[ChampsDecisionCommandeWeb.Version] = version;
-            return new(vue, [.. pieces], choix);
+            return new(vue, [.. pieces], choix, avecNonFaillite);
         }
 
         private sealed record Procedure(int Id, int? Dossier, string Source, string Numero, bool? Diffusable,
@@ -189,11 +191,8 @@ public static class DecisionsCommandesWeb
 
         // CertificatsFailliteRepository.cs:189-250, ProcedureDeLaCibleQuery.cs:21-43,
         // DelivranceNonFaillite.cs:131-183 et TraitementNonFaillite.cs:45-89 (75b5223b3).
-        private async Task FailliteAsync()
+        private async Task ControlerNonFailliteAsync()
         {
-            if (choix.ContainsKey(Opposition) || choix.ContainsKey(SousTypes) || choix.ContainsKey(Projet)
-                || choix.ContainsKey(Publication) || choix.ContainsKey(ChampTypes))
-            { refus = "Famille de certificat incompatible."; return; }
             // Le blocage se cherche sur le répertoire, la procédure à éditer sur le dossier.
             // Ne pas éliminer une ligne incohérente avant le tri : elle pourrait masquer la dernière procédure.
             var procedures = await Lire("""
@@ -245,7 +244,17 @@ public static class DecisionsCommandesWeb
                 if (typeRcs is [_, '2']) reserves.Add("Dossier secondaire.");
                 if (radie) reserves.Add("Dossier radié.");
                 if (!MemeSiren) reserves.Add("SIREN absent ou différent du dossier.");
+                await ControlerRessortAsync();
             }
+            vue = vue with { FailliteAveree = averee, FaillitePossible = procedure is not null && (averee || reserves.Count > 0),
+                ControleManuel = manuel };
+        }
+
+        private async Task FailliteAsync()
+        {
+            if (choix.ContainsKey(Opposition) || choix.ContainsKey(SousTypes) || choix.ContainsKey(Projet)
+                || choix.ContainsKey(Publication) || choix.ContainsKey(ChampTypes))
+            { refus = "Famille de certificat incompatible."; return; }
             // DetailCommandeWebNode.cs:2049-2056. Le compteur de non-faillite part à un,
             // contrairement au CNO (lignes 1783,1870-1872).
             choix.TryAdd(ChampCertificats, "NonFaillite=1;NonRcs=0;NonRsac=0");
@@ -260,23 +269,29 @@ public static class DecisionsCommandesWeb
                 rsac = quantites.GetValueOrDefault("NonRsac");
             string? bascule = choix.GetValueOrDefault(ChampCertificatDeFaillite);
             if (bascule is not (null or "0" or "1")) { refus = "Choix de faillite invalide."; return; }
-            // DelivranceNonFaillite.cs:138-170, CommandesWebViewModel.cs:1066-1069,1156-1171.
-            // La procédure prime. Hors procédure bloquante, l'accord porte aussi sur la substitution,
-            // mais pas sur une commande limitée au non-RCS ou au non-RSAC.
-            if (!bloque && (nf > 0 || bascule == "1")) await ControlerRessortAsync();
-            bool possible = procedure is not null && (averee || reserves.Count > 0);
             // NéoRIG 75b5223b3, ControlerDelivranceCertificatsService.cs:85-112,
             // DelivranceCertificatsRcs.cs:72-76 : activation explicite de ces deux certificats.
-            bool rcsActifs = await Parametre("CERTIF_NON_RCS_RSAC_ACTIF") == "1";
-            vue = vue with { FailliteAveree = averee, FaillitePossible = possible, ControleManuel = manuel, CertificatsRcsActifs = rcsActifs };
-            if (averee && bascule == "0") { refus = "Faillite avérée : le certificat de non-faillite est exclu."; return; }
-            if (bascule == "1" && !possible) { refus = "Aucune procédure ne permet ce certificat de faillite."; return; }
-            bool faillite = averee || bascule == "1";
+            vue = vue with { CertificatsRcsActifs = await Parametre("CERTIF_NON_RCS_RSAC_ACTIF") == "1" };
+            // CommandesWebViewModel.cs:1051-1085,1156-1171 et DocumentsValidation.cs:396-433.
+            // Une substitution explicite engage le contrôle même à quantité nulle.
+            // Les deux registres ont leurs propres conditions ci-dessous.
+            if (nf > 0 || bascule == "1")
+            {
+                await ControlerNonFailliteAsync();
+                if (refus is not null) return;
+                if (vue.FailliteAveree && bascule == "0") { refus = "Faillite avérée : le certificat de non-faillite est exclu."; return; }
+                if (bascule == "1" && !vue.FaillitePossible) { refus = "Aucune procédure ne permet ce certificat de faillite."; return; }
+            }
+            bool faillite = vue.FailliteAveree || bascule == "1";
             choix[ChampCertificatDeFaillite] = faillite ? "1" : "0";
             if (faillite) await RemplacerAsync(true, Math.Max(1, nf));
-            else if (nf > 0) Ajouter(EscalierCommande.DocumentNonFaillite, nf);
+            else if (nf > 0)
+            {
+                Ajouter(EscalierCommande.DocumentNonFaillite, nf);
+                avecNonFaillite = true;
+            }
             if (rcs == 0 && rsac == 0) return;
-            if (!rcsActifs) { refus = "Les certificats de non-inscription RCS et RSAC sont désactivés dans ce greffe."; return; }
+            if (!vue.CertificatsRcsActifs) { refus = "Les certificats de non-inscription RCS et RSAC sont désactivés dans ce greffe."; return; }
 
             // DelivranceCertificatsRcs.cs:82-119, CodeModeleDocCertificat.cs:44-78,
             // EditionCertificatsRequi.cs:175-182,422-429. Pas de premier établissement choisi au hasard.
