@@ -16,6 +16,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Demat.cs" />
     <Compile Include="Lrar.cs" />
+    <Compile Include="LrarEnvoi.cs" />
     <Compile Include="Bodacc.cs" />
     <Compile Include="Inpi.cs" />
   </ItemGroup>
@@ -23,5 +24,6 @@
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
     <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
+    <ProjectReference Include="OracleV2/OraclePlieuse.proj" />
   </ItemGroup>
 </Project>

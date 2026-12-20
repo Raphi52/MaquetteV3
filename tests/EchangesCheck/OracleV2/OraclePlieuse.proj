@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- L'importeur original, sans executable RIG, imprimante, service de fichiers ni connexion propre. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RIGV2_SOURCES Condition="'$(RIGV2_SOURCES)' == ''">D:\RigApplication\Source</RIGV2_SOURCES>
+    <Metier>$(RIGV2_SOURCES)\Outils\DLL\RigPlieuse\MetierRig</Metier>
+    <NoWarn>$(NoWarn);CS0162;CS0219;CA2200</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ProgrammePlieuse.cs" />
+    <Compile Include="$(Metier)\Importation.cs;$(Metier)\EnveloppeAImprimer.cs;$(Metier)\TraitementEditionPlieuse.cs;$(Metier)\ParametrageDelai.cs" />
+    <Compile Include="$(RIGV2_SOURCES)\Outils\AmiDLL\AmiSystem\AmiDateTime.cs" />
+  </ItemGroup>
+</Project>
