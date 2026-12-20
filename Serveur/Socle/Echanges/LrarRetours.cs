@@ -30,18 +30,14 @@ namespace RigV3.Serveur.Socle.Echanges;
 // les statuts du greffe enregistres depuis Echanges:Lrar:Depuis qui n'y sont pas encore. Relire un statut que la V2 a deja
 // integre ne change rien (date deja posee, doublon LRAR_DEMAT) : la bascule ne perd ni ne double aucun statut.
 //
-// Ecarts nommes (tests\EchangesCheck\Lrar.cs les verifie comme tels) :
-//   - le REMBOURSEMENT La Poste (AMIREC_LR_PLI_A_REMBOURSER, Entrant :180-184) : la V2 ecrit REMBOURSEMENT_ENVELOPPE dans
-//     COMMUN_RIG ; la V3 n'y ecrit pas (centre d'impression, hors base du greffe) -- compte au bilan ;
-//   - le RENVOI AUTOMATIQUE d'un pli perdu de surveillance (LrarInfo.RenvoyerPliPerdu, FT 926) : jamais produit dans RIG_DEV
-//     (aucun LRARI_NUM_LRAR_RENVOYE) ; la V3 integre le statut et ecrit un avertissement au journal pour le renvoi a la main ;
+// Les pièces et les demandes de remboursement et de renvoi restent au greffe (LrarPreuves.cs).
+// Ecarts nommes :
 //   - les gardes d'environnement de la V2 (« Greffe GAGI » / « Greffe prod, interdit ici », Entrant :66-74) : la V3 ne traite que
 //     les greffes de son catalogue nommes dans Echanges:Lrar:Greffes ;
 //   - le XML du flux (FLUENT_FLUX, Sortant :261) n'est pas ecrit : l'integration ne le lit jamais (Entrant :78-80) ;
 //   - le tri V2 s'arrete au premier statut ecarte par le filtre des codes d'une enveloppe et reprend au passage suivant (Sortant
 //     :248-251 « return true ») ; la V3 traite tous les statuts du passage : meme resultat, en un passage au lieu de plusieurs ;
-//   - les preuves de depot et AR numeriques (EDI POSTE_PREUVE_DEPOT, CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs) : autre
-//     code, pas repris ici.
+//   - les flux POSTE_PREUVE_DEPOT déjà extraits sont lus après les statuts. Le centre conserve la réception des ZIP.
 // ============================================================
 
 /// <summary>Ce qu'un passage a fait pour un greffe.</summary>
@@ -49,7 +45,7 @@ public sealed record BilanRetoursLrar(int Lus, int Extraits, int LrarIntrouvable
                                       IReadOnlyList<string> Erreurs, IReadOnlyList<string> PlisPerdusDeSurveillance);
 
 /// <summary>Les regles des retours La Poste, sans planification : le tri (<see cref="ExtraireAsync"/>) et l'integration (<see cref="IntegrerAsync"/>).</summary>
-public static class RetoursLrar
+public static partial class RetoursLrar
 {
     /// <summary>L'EDI entrant de la V2 (EDI_ENTRANT « POSTE_STATUTS »).</summary>
     public const string CodeEdi = "POSTE_STATUTS";
@@ -184,17 +180,21 @@ public static class RetoursLrar
         SqlConnection plieuse, SqlConnection commune, SqlConnection baseGreffe, string greffe, Func<DateTime> maintenant, CancellationToken ct, ILogger? log = null)
     {
         var flux = await FluxEntrants.AIntegrerAsync(commune, CodeEdi, greffe, ct);
+        var pieces = await FluxEntrants.AIntegrerAsync(commune, CodePreuves, greffe, ct);
         var parametres = new ParametresGreffe(baseGreffe);
         int integres = 0, attente = 0, erreurs = 0, remboursements = 0;
         var messages = new List<string>();
         var plisPerdus = new List<string>();
-        foreach (var f in flux)
+        foreach (var f in flux.Concat(pieces))
         {
             Issue issue;
             string? erreur = null;
             try
             {
-                (issue, erreur) = await IntegrerAsync(plieuse, baseGreffe, greffe, f, parametres, maintenant, plisPerdus, () => remboursements++, ct);
+                if (f.CodeEdi == CodePreuves)
+                    issue = await IntegrerPieceAsync(plieuse, baseGreffe, greffe, f, parametres, maintenant(), ct);
+                else
+                    (issue, erreur) = await IntegrerAsync(plieuse, baseGreffe, greffe, f, parametres, maintenant, plisPerdus, () => remboursements++, ct);
             }
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
@@ -239,11 +239,12 @@ public static class RetoursLrar
         if (string.IsNullOrEmpty(enveloppe.CodeGreffe))
             return (Issue.Erreur, "Greffe inconnu dans l'enveloppe " + enveloppe.Id.ToString(CultureInfo.InvariantCulture) + " Enveloppe introuvable : " + Trace());
         if (enveloppe.CodeGreffe != greffe) return (Issue.Erreur, "Enveloppe d'un autre greffe : " + enveloppe.CodeGreffe + " <> " + greffe);
-        var lettre = await LettreAsync(baseGreffe, statut.IdEnveloppe ?? -1, ct);
+        var lettre = await LettreAsync(baseGreffe, enveloppe.Id, ct);
         if (lettre is null || string.IsNullOrEmpty(lettre.Numero)) return (Issue.Erreur, "Pas de numéro de recommandé dans ce cas : " + Trace());
 
         // Le mode de traitement, recalcule a chaque lecture de la lettre (LrarInfo.cs:24-30, MAJModeTraitement :326-338).
-        var mode = await SurveillanceAsync(baseGreffe, lettre.Numero, ct) ? "SURV" : string.IsNullOrEmpty(lettre.Mode) ? "INDEFINI" : lettre.Mode;
+        var diligence = await DiligenceAsync(baseGreffe, lettre.Numero, ct);
+        var mode = diligence != null ? "SURV" : lettre.Mode ?? "INDEFINI";
         // Entrant :119-124 : timbre et pli CIP de l'enveloppe, seulement s'ils manquent (une chaine vide est nulle, DBObject.cs:158-174).
         var timbre = string.IsNullOrEmpty(lettre.Timbre) && !string.IsNullOrEmpty(enveloppe.Timbre) ? enveloppe.Timbre : null;
         var pliCip = string.IsNullOrEmpty(lettre.PliCip) && !string.IsNullOrEmpty(enveloppe.PliCip) ? enveloppe.PliCip : null;
@@ -265,10 +266,9 @@ public static class RetoursLrar
             }
         }
 
-        // Le renvoi automatique d'un pli perdu (LrarInfo.RenvoyerPliPerdu, :147) n'est pas repris : avertissement pour le greffe.
-        if (mode == "SURV" && (typeDate ?? lettre.TypeDate) == "PLI_PERDU" && string.IsNullOrEmpty(lettre.Renvoye))
-            plisPerdus.Add($"{lettre.Numero} : pli perdu d'une surveillance ; RIG v2 le renvoie si la nature de la diligence le prevoit "
-                         + "(LrarInfo.RenvoyerPliPerdu) -- la V3 ne le renvoie pas, a faire a la main (Retour notification demat)");
+        await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
+        // Verrou commun aux pièces et aux statuts. Ne pas écraser une réception arrivée depuis la lecture.
+        if (await LettreAsync(baseGreffe, enveloppe.Id, ct, tx) != lettre) return (Issue.EnAttente, null);
 
         // LrarInfo.Sauve (:149-151) : seulement les champs changes (SqlBase.cs:469-492).
         var champs = new List<(string Colonne, SqlDbType Type, int Taille, object Valeur)>();
@@ -280,7 +280,7 @@ public static class RetoursLrar
         if (champs.Count > 0)
         {
             await using var cmd = new SqlCommand("UPDATE v2.LRAR_INFOS SET " + string.Join(", ", champs.Select((c, i) => $"{c.Colonne} = @p{i}"))
-                                               + " WHERE LRARI_NUM_LRAR = @n;", baseGreffe);
+                                               + " WHERE LRARI_NUM_LRAR = @n;", baseGreffe, tx);
             for (var i = 0; i < champs.Count; i++) cmd.Parameters.Add(new SqlParameter("@p" + i, champs[i].Type, champs[i].Taille) { Value = champs[i].Valeur });
             cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = lettre.Numero });
             await cmd.ExecuteNonQueryAsync(ct);
@@ -289,13 +289,13 @@ public static class RetoursLrar
         // Entrant :158-177 : une ligne LRAR_DEMAT, etat 1, sauf doublon (meme code, meme date de depot, meme numero) ou statut ignore.
         // La date de depot est une DBDate (SUIVI_ENVELOPPE.cs:113) : l'heure est remise a 0 a la lecture (DBObject.cs:496-517).
         var dateDepot = statut.DateDepot?.Date;
-        if (!ignore && !await DematExisteAsync(baseGreffe, lettre.Numero, statut.Code, dateDepot, ct))
+        if (!ignore && !await DematExisteAsync(baseGreffe, tx, lettre.Numero, statut.Code, dateDepot, ct))
         {
             await using var cmd = new SqlCommand("""
                 INSERT INTO v2.LRAR_DEMAT (LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT,
                     LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, LRDMT_DATE_HEURE_CREA_RIG, LRDMT_ETAT_TRAITEMENT, LRDMT_NUM_LRAR)
                 VALUES (@depot, @code, @changement, @site, @enregistrement, @crea, 1, @n);
-                """, baseGreffe);
+                """, baseGreffe, tx);
             cmd.Parameters.Add(new SqlParameter("@depot", SqlDbType.DateTime) { Value = (object?)dateDepot ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 40) { Value = statut.Code });
             cmd.Parameters.Add(new SqlParameter("@changement", SqlDbType.DateTime) { Value = statut.DateChangement });
@@ -306,8 +306,12 @@ public static class RetoursLrar
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
-        // Entrant :180-184 : la V2 note le remboursement dans COMMUN_RIG ; la V3 n'y ecrit pas (ecart nomme).
-        if (statut.Code == StatutRemboursement) remboursement();
+        var renvoi = diligence is int d && (typeDate ?? lettre.TypeDate) == "PLI_PERDU" && string.IsNullOrEmpty(lettre.Renvoye)
+            && await RenvoiAsync(baseGreffe, tx, greffe, lettre, d, dateReception ?? lettre.DateReception ?? statut.DateChangement, ct);
+        var demande = statut.Code == StatutRemboursement && await RemboursementAsync(plieuse, baseGreffe, tx, greffe, lettre, statut, ct);
+        await tx.CommitAsync(ct);
+        if (renvoi) plisPerdus.Add(lettre.Numero);
+        if (demande) remboursement();
         return (Issue.Integre, null);
     }
 
@@ -335,18 +339,22 @@ public static class RetoursLrar
         return await r.ReadAsync(ct) ? new Enveloppe(r.GetInt32(0), Texte(r, 1), Texte(r, 2), Texte(r, 3)) : null;
     }
 
-    private static async Task<Lettre?> LettreAsync(SqlConnection baseGreffe, int enveloppe, CancellationToken ct)
+    private static async Task<Lettre?> LettreAsync(SqlConnection baseGreffe, int enveloppe, CancellationToken ct, SqlTransaction? tx = null)
     {
-        await using var cmd = new SqlCommand("""
-            SELECT TOP (1) LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_ID_ENVELOPPE, LRARI_SMARTDATA, LRARI_ID_PLI_CIP,
-                   LRARI_MODE_TRAITEMENT, LRARI_NUM_LRAR_RENVOYE
-            FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE = @e ORDER BY LRARI_NUM_LRAR;
-            """, baseGreffe);
+        var verrou = tx == null ? "" : "WITH (UPDLOCK,HOLDLOCK)";
+        await using var cmd = new SqlCommand($"""
+            SELECT TOP (2) LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_ID_ENVELOPPE, LRARI_SMARTDATA, LRARI_ID_PLI_CIP,
+                   LRARI_MODE_TRAITEMENT, LRARI_NUM_LRAR_RENVOYE, LRARI_TYPE
+            FROM v2.LRAR_INFOS {verrou} WHERE LRARI_ID_ENVELOPPE = @e;
+            """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.Int) { Value = enveloppe });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
-        return new Lettre(Texte(r, 0) ?? "", Date(r, 1), NonVide(Texte(r, 2)), r.IsDBNull(3) ? null : r.GetInt32(3), Texte(r, 4), Texte(r, 5),
+        if (Texte(r, 8) != "CIPREMIUM_LRAR") throw new InvalidDataException("L’enveloppe n’est pas une LRAR Premium.");
+        var lettre = new Lettre(Texte(r, 0) ?? "", Date(r, 1), NonVide(Texte(r, 2)), r.IsDBNull(3) ? null : r.GetInt32(3), Texte(r, 4), Texte(r, 5),
                           NonVide(Texte(r, 6)), Texte(r, 7));
+        if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs lettres pour la même enveloppe.");
+        return lettre;
     }
 
     /// <summary>
@@ -356,7 +364,7 @@ public static class RetoursLrar
     /// Premium sont « SURV » par la premiere, 250 par la deuxieme, 96 par la troisieme (mesure du 19/12/2026).
     /// </summary>
     private const string RequeteSurveillance = """
-        SELECT COUNT(*) FROM (
+        SELECT IdDiligence FROM (
         SELECT DISTINCT(DLGRC_ID_DLGRC) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
@@ -393,11 +401,15 @@ public static class RetoursLrar
         ) as lrars;
         """;
 
-    private static async Task<bool> SurveillanceAsync(SqlConnection baseGreffe, string numero, CancellationToken ct)
+    private static async Task<int?> DiligenceAsync(SqlConnection baseGreffe, string numero, CancellationToken ct, SqlTransaction? tx = null)
     {
-        await using var cmd = new SqlCommand(RequeteSurveillance, baseGreffe) { CommandTimeout = 30 };
+        await using var cmd = new SqlCommand(RequeteSurveillance, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = numero });
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
+        // Comme LrarInfo.cs:243-249, la dernière diligence lue est retenue.
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        int? id = null;
+        while (await r.ReadAsync(ct)) id = r.GetInt32(0);
+        return id;
     }
 
     /// <summary>SuiviEnveloppe.GetTypeDateRIG (SuiviEnveloppe.cs:43-51) : le type de date du code, null s'il n'en a pas.</summary>
@@ -428,9 +440,9 @@ public static class RetoursLrar
     }
 
     /// <summary>LrarDemat.GetListeLrarDematByNumLRAR puis IsSameDataAs (LrarDemat.cs:94-99, :122-127).</summary>
-    private static async Task<bool> DematExisteAsync(SqlConnection baseGreffe, string numero, string code, DateTime? dateDepot, CancellationToken ct)
+    private static async Task<bool> DematExisteAsync(SqlConnection baseGreffe, SqlTransaction tx, string numero, string code, DateTime? dateDepot, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT LRDMT_CODE_STATUT, LRDMT_DATE_DEPOT, LRDMT_NUM_LRAR FROM v2.LRAR_DEMAT WHERE LRDMT_NUM_LRAR = @n;", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT LRDMT_CODE_STATUT, LRDMT_DATE_DEPOT, LRDMT_NUM_LRAR FROM v2.LRAR_DEMAT WHERE LRDMT_NUM_LRAR = @n;", baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = numero });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -592,14 +604,12 @@ public sealed class RetoursLrarLaPoste(CatalogueGreffes catalogue, BaseRig commu
             await using var plieuse = await RetoursLrar.OuvrirPlieuseAsync(basePlieuse, ct);
             var bilan = await RetoursLrar.PasserAsync(plieuse, cn, baseGreffe, greffe, depuis, () => DateTime.Now, ct, log: log);
             log.LogInformation("Retours La Poste, greffe {Greffe} : {Lus} statuts lus, {Extraits} flux extraits, {Introuvables} sans lettre ; {Integres} integres, "
-                             + "{Attente} en attente du delai, {Erreurs} en erreur ; {Remboursements} remboursements La Poste non repris (centre d'impression)",
+                             + "{Attente} en attente, {Erreurs} en erreur ; {Remboursements} remboursements préparés localement",
                 greffe, bilan.Lus, bilan.Extraits, bilan.LrarIntrouvables, bilan.Integres, bilan.EnAttente, bilan.EnErreur, bilan.RemboursementsNonRepris);
             foreach (var erreur in bilan.Erreurs)
                 await journal.EcrireAsync(new ErreurAEcrire(Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Traitement, greffe, null, supervision.Site,
                     $"traitement {NomTraitement}", null, erreur, null, DateTime.UtcNow), CancellationToken.None);
-            foreach (var pli in bilan.PlisPerdusDeSurveillance)
-                await journal.EcrireAsync(new ErreurAEcrire(Suivis.Nouveau(), NiveauxErreur.Avertissement, OriginesErreur.Traitement, greffe, null, supervision.Site,
-                    $"traitement {NomTraitement}", null, pli, null, DateTime.UtcNow), CancellationToken.None);
+            log.LogInformation("Retours La Poste : {Nombre} renvois préparés localement", bilan.PlisPerdusDeSurveillance.Count);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {

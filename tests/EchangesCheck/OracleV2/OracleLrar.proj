@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <Compile Include="ProgrammeLrar.cs" />
+    <!-- Méthodes originales du retour de pièces, extraites sans modification par BancLrar.ExtraireReception. -->
+    <Compile Include="$(OutputPath)ReceptionV2.g.cs" Link="V2\ReceptionV2.cs" />
     <Compile Include="SocleLrar.cs" />
     <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs" Link="V2\CmdPlieuseRetourLaPosteEdiEntrant.cs" />
     <Compile Include="$(SourcesV2)\Outils\DLL\RigTools\SQL\OBJETS\SuiviEnveloppe.cs" Link="V2\SuiviEnveloppe.cs" />

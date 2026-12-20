@@ -33,7 +33,7 @@ using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
-internal static class BancLrar
+internal static partial class BancLrar
 {
     private const string G1 = "3801", G2 = "6901", Autre = "7501", PasCree = "7502";
     private const string Delai = RetoursLrar.ParametreDelai, Ignorer = RetoursLrar.ParametreIgnorer, Conserves = RetoursLrar.ParametreCodesConserves;
@@ -55,6 +55,7 @@ internal static class BancLrar
         // --- 6.0 Le temoin V2.
         var sourceEntrant = Path.Combine(sourcesV2, @"Edi\DLL\EdiMetier\EdiPlieuse\CmdPlieuseRetourLaPosteEdiEntrant.cs");
         var sortieTemoin = Path.Combine(racine, "tests", "EchangesCheck", "binverif", "oracle-lrar") + Path.DirectorySeparatorChar;
+        ExtraireReception(sourcesV2, sortieTemoin);
         var (codeConstruction, journalConstruction) = await Lancer("dotnet", ["build", Path.Combine(dossierTemoin, "OracleLrar.proj"), "--nologo", "-v:q",
                                                                               $"-p:OutputPath={sortieTemoin}", $"-p:SourcesV2={sourcesV2}"]);
         var exeTemoin = Path.Combine(sortieTemoin, "OracleLrar.exe");
@@ -105,7 +106,11 @@ internal static class BancLrar
             CREATE TABLE {0}.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL);
             CREATE TABLE {0}.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY);
             CREATE TABLE {0}.RELANCE_RCS (RLCRC_ID_RLCRC int NOT NULL PRIMARY KEY, RLCRC_ID_INSTN int NULL, RLCRC_ID_DLGRC int NULL);
-            CREATE TABLE {0}.DILIGENCE_RCS (DLGRC_ID_DLGRC int NOT NULL PRIMARY KEY, DLGRC_ID_ACTRC int NULL);
+            CREATE TABLE {0}.DILIGENCE_RCS (DLGRC_ID_DLGRC int NOT NULL PRIMARY KEY, DLGRC_ID_ACTRC int NULL, DLGRC_NATURE_DILIGENCE varchar(10));
+            CREATE TABLE {0}.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP int IDENTITY PRIMARY KEY,NADIP_NATURE_DILIGENCE varchar(10),
+                NADIP_CODE_PARAM varchar(80), NADIP_TYPE_PARAM varchar(40), NADIP_NUM_ORDRE int, NADIP_VALEUR_PARAM varchar(100));
+            CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
+                GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
             CREATE TABLE {0}.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);
             """;
         foreach (var c in new[] { v2Commun.Connexion, v3Plieuse.Connexion }) await Sql(c, TablesCentre);
@@ -257,7 +262,8 @@ internal static class BancLrar
                 INSERT INTO {s}.EVENEMENT_PROCEDURE VALUES (1, 900, 50), (2, 901, 51);
                 INSERT INTO {s}.INSTANCE VALUES (50), (51);
                 INSERT INTO {s}.RELANCE_RCS VALUES (1, 50, 70), (2, NULL, 71), (3, NULL, 7);
-                INSERT INTO {s}.DILIGENCE_RCS VALUES (70, NULL), (71, 300), (7, NULL), (72, NULL);
+                INSERT INTO {s}.DILIGENCE_RCS VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE');
+                ALTER TABLE {s}.DEMANDE_EDITION ADD DMNED_LOT varchar(50),DMNED_NUM_GROUPE varchar(40),DMNED_MODE_ENVOI int,DMNED_ID_DSRCS int;
                 INSERT INTO {s}.DEMANDE VALUES (1000, 300, NULL, NULL), (1001, NULL, 400, 'IdDiligenceRcs=72');
                 """);
             await Sql(m.BaseG1, m.EstV2
@@ -624,10 +630,13 @@ internal static class BancLrar
             $"reglages : un greffe nomme sans base est saute avec une ligne au journal -- base injoignable ({Autre}) : {journalInjoignable} erreur, aucun flux ; "
             + $"base pas creee ({PasCree}) : refus au planificateur (« {pasCreee?.Message} ») ; jumeaux : par « * » il est saute sans bruit, {G1} reste du", "3");
 
+        await PreuvesAsync(mv2, mv3, exeTemoin, ArgumentsTemoin(), exiger);
+
         // --- 6.7 Ce qui vaut pour tout le passage.
         Exiger(ecrituresCentre.Count == 0, $"la base du centre d'impression de la V3 n'a jamais change (somme de controle avant et apres chaque appel) ; connexion en lecture seule{Liste(ecrituresCentre)}");
         var reseau = new Regex(@"\b(HttpClient|WebRequest|WebClient|SmtpClient|TcpClient|Socket|FtpWebRequest|Process\.Start)\b");
         var fautifs = new[] { Path.Combine(racine, "Serveur", "Socle", "Echanges", "LrarRetours.cs"), Path.Combine(dossierTemoin, "SocleLrar.cs"),
+                              Path.Combine(racine, "Serveur", "Socle", "Echanges", "LrarPreuves.cs"), Path.Combine(sortieTemoin, "ReceptionV2.g.cs"),
                               Path.Combine(dossierTemoin, "ProgrammeLrar.cs"), sourceEntrant }
             .Where(f => reseau.IsMatch(File.ReadAllText(f))).Select(Path.GetFileName).ToList();
         Exiger(fautifs.Count == 0, $"aucun appel reseau dans les retours V3, le temoin ni le code V2 joue ({string.Join(", ", fautifs)})");

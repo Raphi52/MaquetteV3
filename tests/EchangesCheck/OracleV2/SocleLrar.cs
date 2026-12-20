@@ -30,6 +30,7 @@ namespace RIG
     /// <summary>RigTools\Common.cs : les codes des « greffes » techniques et le journal.</summary>
     public static class Common
     {
+        public static void Init(string code) => throw new NotSupportedException("Aucune réorientation sur l'environnement V2.");
         /// <summary>Le « greffe » de la base EDI (RigGreffe.cs, CodeGreffeBaseEdi). Sans « DEV » : le temoin n'est pas le serveur EDI de dev.</summary>
         public static string CodeGreffeEdi { get; set; } = "EDI";
         /// <summary>Common.cs:116-120 : COMMON par defaut (RigGreffe.CodeGreffeCommon).</summary>
@@ -80,8 +81,9 @@ namespace RIG.TOOLS
 
         public string CodeGreffe { get; }
 
-        /// <summary>Greffe en exploitation : le temoin n'en a pas (la garde « Greffe prod, interdit ici » ne joue que sur un serveur DEV).</summary>
-        public bool IsExploit => false;
+        // Simuler le circuit RIG du greffe, sur les seules connexions inscrites par le banc.
+        public bool IsExploit => true;
+        public bool IsRig => true;
 
         public RIG.SQL.SqlRigConnection getNewSqlRigConnection() => new RIG.SQL.SqlRigConnection(CodeGreffe);
     }
@@ -181,6 +183,8 @@ namespace RIG.SQL
 
     public class DBDateTime : DBModel<DateTime>
     {
+        public DBDateTime() { }
+        public DBDateTime(DateTime d) { Valeur = d; }
         /// <summary>DBDateTime.ValeurNull : la valeur d'une date nulle ; l'affecter rend le champ nul.</summary>
         public static readonly DateTime ValeurNull = DateTime.MinValue;
         protected override DateTime _valeurNull() => ValeurNull;
@@ -582,32 +586,71 @@ namespace RIG.METIER
 {
     using RIG.SQL;
 
-    /// <summary>
-    /// DiligenceRcs : LrarInfo.DiligenceRcsRattachee (LrarInfo.cs:202-255) la charge par l'identifiant que rend l'une de ses trois
-    /// requetes, qui joignent toutes DILIGENCE_RCS : la ligne existe. Sa nature dit si le pli perdu d'une surveillance est renvoye
-    /// (NatureDiligence.parametre.cs:391-407, FT 926) : ce renvoi n'est PAS joue ici (ni par la V3, ecart nomme du lot 5 ; aucun
-    /// LRARI_NUM_LRAR_RENVOYE dans RIG_DEV, mesure du 19/12/2026) -- RenvoyerPliPerdu rend donc false apres avoir lu la diligence.
-    /// </summary>
+    // Les autorisations et les éditions sources du test sont lues en base.
+    // Les clones du témoin sont enregistrés dans une table isolée du banc.
     public sealed class DiligenceRcs
     {
-        public int Id { get; }
-        public NatureDiligence NatureDiligence { get; } = new NatureDiligence();
-        private DiligenceRcs(int id) { Id = id; }
-        public static DiligenceRcs GetDiligenceRcs(int id, string codeGreffe) => new DiligenceRcs(id);
+        public NatureDiligence NatureDiligence { get; private set; }
+        public static DiligenceRcs GetDiligenceRcs(int id, string codeGreffe) => new DiligenceRcs
+        {
+            NatureDiligence = new NatureDiligence(id, codeGreffe)
+        };
     }
 
     public sealed class NatureDiligence
     {
-        public bool RenvoiPliPerduAutomatique => false;
-        public bool RenvoiPliPerduManuel => false;
+        private readonly int id;
+        private readonly string greffe;
+        public NatureDiligence(int id, string greffe) { this.id = id; this.greffe = greffe; }
+        public bool RenvoiPliPerduManuel => throw new NotSupportedException();
+        public bool RenvoiPliPerduAutomatique
+        {
+            get
+            {
+                using (var cn = new SqlRigConnectionReadOnly(greffe))
+                using (var cmd = cn.Commande(@"SELECT NADIP_VALEUR_PARAM FROM NATURE_DILIGENCE_PARAM
+                    JOIN DILIGENCE_RCS ON DLGRC_NATURE_DILIGENCE=NADIP_NATURE_DILIGENCE
+                    WHERE DLGRC_ID_DLGRC=@id AND NADIP_TYPE_PARAM='Maquette' AND NADIP_NUM_ORDRE IS NULL
+                    AND NADIP_CODE_PARAM='RenvoiPliPerduAutomatique'"))
+                {
+                    cmd.Parameters.AddWithValue("@id", id);
+                    var valeur = cmd.ExecuteScalar() as string;
+                    return valeur == "1" || string.Equals(valeur, "vrai", StringComparison.OrdinalIgnoreCase) || bool.TryParse(valeur, out var ok) && ok;
+                }
+            }
+        }
     }
 
-    /// <summary>DemandeEdition et GroupeImpression : appeles par LrarInfo.RenvoyerPliPerdu apres le renvoi autorise, jamais atteint ici.</summary>
     public sealed class DemandeEdition
     {
-        private static Exception Hors() => new NotSupportedException("DemandeEdition : le renvoi d'un pli perdu n'est pas joue par le temoin");
-        public static Dictionary<int, DemandeEdition> GetDemandeEditionDicoByNumLrar(string numLrar, string codeGreffe) => throw Hors();
-        public object CreerEditionClone(object destinataires, object coffreFort, object tribunal) => throw Hors();
+        public static Dictionary<int, DemandeEdition> GetDemandeEditionDicoByNumLrar(string numLrar, string codeGreffe)
+        {
+            var resultat = new Dictionary<int, DemandeEdition>();
+            using (var cn = new SqlRigConnectionReadOnly(codeGreffe))
+            using (var cmd = cn.Commande("SELECT DMNED_ID_DMNED,DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS FROM DEMANDE_EDITION WHERE DMNED_NUM_LRAR=@n"))
+            {
+                cmd.Parameters.AddWithValue("@n", numLrar);
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read())
+                    {
+                        var de = new DemandeEdition();
+                        de.DMNED_ID_DMNED_DEMANDE_EDITION.Valeur = r.GetInt32(0);
+                        de.DMNED_LOT.Valeur = r.GetString(1);
+                        de.DMNED_NUM_GROUPE.Valeur = r.GetString(2);
+                        de.DMNED_MODE_ENVOI.Valeur = r.GetInt32(3);
+                        de.DMNED_ID_DSRCS.Valeur = r.GetInt32(4);
+                        resultat.Add(r.GetInt32(0), de);
+                    }
+            }
+            return resultat;
+        }
+        private int source;
+        public object CreerEditionClone(object destinataires, object coffreFort, object tribunal)
+            => new DemandeEdition { source = DMNED_ID_DMNED_DEMANDE_EDITION.Valeur };
+        public DBString DMNED_CODE_PROCESSUS => throw new NotSupportedException();
+        public static DemandeEdition GetDemandeEdition(int i, string g) => throw new NotSupportedException();
+        public DemandeEdition Demande => this;
+        public DBString DMND_NUM_DEMANDE => throw new NotSupportedException();
         public object DestinataireTableau => null;
         public object CoffreFortTableau => null;
         public object TribunalTableau => null;
@@ -616,22 +659,51 @@ namespace RIG.METIER
         public DBBool DMNED_HAS_NUMLR { get; } = new DBBool();
         public DBBool DMNED_HAS_NUMLRAR { get; } = new DBBool();
         public DBBool DMNED_AFF_AVANT_IMPRESSION { get; } = new DBBool();
-        public DBString DMNED_MODE_ENVOI { get; } = new DBString();
+        public DBInt DMNED_MODE_ENVOI { get; } = new DBInt();
         public DBString DMNED_PHASE_TRAITEMENT { get; } = new DBString();
-        public DBInt DMNED_NUM_GROUPE { get; } = new DBInt();
+        public DBString DMNED_NUM_GROUPE { get; } = new DBString();
         public DBInt DMNED_ID_DSRCS { get; } = new DBInt();
         public DBString DMNED_LOT { get; } = new DBString();
         public DBDateTime DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT { get; } = new DBDateTime();
         public DBDateTime DMNED_PLIEUSE_DATE_IMPRESSION { get; } = new DBDateTime();
         public DBDateTime DMNED_PLIEUSE_DATE_REMISE { get; } = new DBDateTime();
         public LrarInfo lrarInfos { get; set; }
-        public void Sauve(SqlRigConnection cnx) => throw Hors();
+        public void Sauve(SqlRigConnection cnx)
+        {
+            if (DMNED_ID_DMNED_DEMANDE_EDITION.isNull)
+                using (var cmd = cnx.Commande("INSERT CloneEdition(SourceId) VALUES(@id); SELECT CONVERT(int,SCOPE_IDENTITY())"))
+                {
+                    cmd.Parameters.AddWithValue("@id", source);
+                    DMNED_ID_DMNED_DEMANDE_EDITION.Valeur = (int)cmd.ExecuteScalar();
+                }
+            using (var cmd = cnx.Commande("UPDATE CloneEdition SET Numero=@n, ModeEnvoi=@m, Groupe=@g, Dossier=@d, Phase=@p WHERE Id=@id"))
+            {
+                cmd.Parameters.AddWithValue("@id", DMNED_ID_DMNED_DEMANDE_EDITION.Valeur);
+                cmd.Parameters.AddWithValue("@n", DMNED_NUM_LRAR.Parametre);
+                cmd.Parameters.AddWithValue("@m", DMNED_MODE_ENVOI.Valeur);
+                cmd.Parameters.AddWithValue("@g", DMNED_NUM_GROUPE.Valeur);
+                cmd.Parameters.AddWithValue("@d", DMNED_ID_DSRCS.Valeur);
+                cmd.Parameters.AddWithValue("@p", DMNED_PHASE_TRAITEMENT.Valeur);
+                cmd.ExecuteNonQuery();
+            }
+        }
     }
 
     public sealed class GroupeImpression
     {
-        public DBInt GPIMP_NUM_GROUPE { get; } = new DBInt();
-        public static GroupeImpression GetGroupeImpressionEnCoursParLot(string lot, string codeGreffe) => throw new NotSupportedException("GroupeImpression : hors du temoin");
+        public DBString GPIMP_NUM_GROUPE { get; } = new DBString();
+        public static GroupeImpression GetGroupeImpressionEnCoursParLot(string lot, string codeGreffe)
+        {
+            using (var cn = new SqlRigConnectionReadOnly(codeGreffe))
+            using (var cmd = cn.Commande("SELECT TOP 1 GPIMP_NUM_GROUPE FROM GROUPE_IMPRESSION WHERE GPIMP_PHASE_TRAITEMENT='I' AND GPIMP_NOM_LOT=@lot AND GPIMP_DATE_FIN IS NULL ORDER BY GPIMP_DATE_DEBUT DESC"))
+            {
+                cmd.Parameters.AddWithValue("@lot", lot);
+                if (!(cmd.ExecuteScalar() is string numero)) return null;
+                var groupe = new GroupeImpression();
+                groupe.GPIMP_NUM_GROUPE.Valeur = numero;
+                return groupe;
+            }
+        }
     }
 }
 
@@ -654,6 +726,12 @@ namespace RigPlieuse
         public DBString IENV_TYPE_TIMBRE { get; private set; }
         public DBString IENV_CIP_ID_PLI { get; private set; }
         public DBBool IENV_DELETED { get; private set; }
+        public DBDateTime IENV_DATE_DISTRIBUTION { get; private set; }
+        public bool IsIgnorerDateDistribution { get; set; }
+        public void AddDemandeEdition(RIG.METIER.DemandeEdition d, string code) => throw new NotSupportedException();
+        public enum TYPE_DOCUMENT_LA_POSTE { ACCUSE_RECEPTION }
+        public string GetPathGEDDisqueDefaut(TYPE_DOCUMENT_LA_POSTE type, string nom, string greffe)
+            => System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".pdf");
 
         private ImpEnveloppe(string requete) : base(requete, RIG.TOOLS.RigGreffe.CodeGreffePlieuse) { }
 
@@ -666,6 +744,7 @@ namespace RigPlieuse
             IENV_TYPE_TIMBRE = Champ("IENV_TYPE_TIMBRE", new DBString(20));
             IENV_CIP_ID_PLI = Champ("IENV_CIP_ID_PLI", new DBString(14));
             IENV_DELETED = Champ("IENV_DELETED", new DBBool(false));
+            IENV_DATE_DISTRIBUTION = Champ("IENV_DATE_DISTRIBUTION", new DBDateTime());
         }
 
         public static ImpEnveloppe GetEnveloppe(int idEnveloppe)
@@ -685,6 +764,18 @@ namespace RIG.EDI
     public enum FluxEntrantEtat : int { Annule = 0, ExtractionSucces = 1, IntegrationSucces = 2, IntegrationErreur = 7 }
 
     public sealed class FichierEntrant { }
+
+    public sealed class PieceTemoin
+    {
+        public DBString PIJOEN_PIECE_NOM { get; }
+        private readonly byte[] contenu;
+        public PieceTemoin(string nom, byte[] pdf) { PIJOEN_PIECE_NOM = new DBString(nom); contenu = pdf; }
+        public bool PIJOEN_PIECE_JOINTEGetFile(string chemin)
+        {
+            System.IO.File.WriteAllBytes(chemin, contenu);
+            return true;
+        }
+    }
 
     public interface IEdiEntrantTraitementFichier
     {
@@ -716,6 +807,23 @@ namespace RIG.EDI
         public DBString FLUENT_ERREUR { get; private set; }
 
         public FluxEntrant(SqlRigDataReader dr, ISqlBase parent) : base(dr, parent) { }
+        private List<PieceTemoin> pieces;
+        public List<PieceTemoin> PiecesJointesEntrant
+        {
+            get
+            {
+                if (pieces != null) return pieces;
+                pieces = new List<PieceTemoin>();
+                using (var cn = new SqlRigConnectionReadOnly(CodeGreffe))
+                using (var cmd = cn.Commande("SELECT Nom, Pdf FROM Piece WHERE Flux=@f"))
+                {
+                    cmd.Parameters.AddWithValue("@f", FLUENT_ID_FLUENT_FLUX_ENTRANT.Valeur);
+                    using (var r = cmd.ExecuteReader())
+                        while (r.Read()) pieces.Add(new PieceTemoin(r.GetString(0), (byte[])r[1]));
+                }
+                return pieces;
+            }
+        }
 
         protected override void DefinirChamps()
         {

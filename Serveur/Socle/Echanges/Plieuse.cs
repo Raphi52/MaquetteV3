@@ -84,12 +84,17 @@ internal sealed class Plieuse(SqlConnection cn, SqlTransaction tx, string greffe
         if (pdf == null && r.IsDBNull(0) && r.IsDBNull(2)) throw new InvalidDataException("PDF absent.");
         if (pdf == null || FichierGed.Type(pdf) != "application/pdf") throw new InvalidDataException("PDF non disponible ou périmé.");
         if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs documents pour la même pièce.");
+        return (pdf, VerifierPdf(pdf));
+    }
+
+    internal static int VerifierPdf(byte[] pdf)
+    {
         try
         {
             using var doc = PdfDocument.Open(pdf, new ParsingOptions { UseLenientParsing = false });
             if (doc.IsEncrypted || doc.NumberOfPages < 1) throw new InvalidDataException("PDF protégé ou vide.");
             for (var i = 1; i <= doc.NumberOfPages; i++) doc.GetPage(i);
-            return (pdf, doc.NumberOfPages);
+            return doc.NumberOfPages;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {

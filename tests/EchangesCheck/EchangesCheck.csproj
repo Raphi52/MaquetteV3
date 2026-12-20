@@ -16,6 +16,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Demat.cs" />
     <Compile Include="Lrar.cs" />
+    <Compile Include="LrarPreuves.cs" />
     <Compile Include="LrarEnvoi.cs" />
     <Compile Include="Bodacc.cs" />
     <Compile Include="Inpi.cs" />

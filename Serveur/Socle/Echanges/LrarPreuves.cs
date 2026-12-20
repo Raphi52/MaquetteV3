@@ -1,0 +1,176 @@
+using System.Data;
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+
+namespace RigV3.Serveur.Socle.Echanges;
+
+public static partial class RetoursLrar
+{
+    // CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs:574-609, 658-740, 1260-1291.
+    // Le centre a déjà extrait le JSON et le PDF. Sa connexion reste en lecture seule.
+    public const string CodePreuves = "POSTE_PREUVE_DEPOT";
+    private const string Depot = "PreuveDepot", Avis = "AvisReception";
+
+    private static void VerifierReference(FluxEntrantAIntegrer f, string greffe, int id, string nature)
+    {
+        var p = new ParametresV2(f.Reference);
+        if (id <= 0 || p.Lire("Greffe") != greffe || p.Lire("IdEnveloppe") != id.ToString(CultureInfo.InvariantCulture)
+            || nature is not (Depot or Avis) || string.IsNullOrWhiteSpace(p.Lire("Json")))
+            throw new InvalidDataException("Référence de pièce LRAR incohérente.");
+
+        // Le même code-barres figure dans le JSON d'origine (lignes 382-434).
+        if (f.Flux is not { Length: > 0 }) throw new InvalidDataException("JSON de La Poste absent.");
+        using var json = JsonDocument.Parse(f.Flux);
+        var racine = json.RootElement;
+        if (nature == Avis)
+        {
+            racine = racine.GetProperty("ackReceipt");
+            if (racine.ValueKind == JsonValueKind.Array)
+            {
+                if (racine.GetArrayLength() != 1) throw new InvalidDataException("Avis de réception ambigu.");
+                racine = racine[0];
+            }
+        }
+        var code = racine.GetProperty("letter").GetProperty("compInfo1").GetString();
+        if (code is not ['E', ..] || !int.TryParse(code.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var lu) || lu != id)
+            throw new InvalidDataException("Le code-barres du JSON ne correspond pas au pli.");
+    }
+
+    private static async Task<Issue> IntegrerPieceAsync(SqlConnection plieuse, SqlConnection bg, string greffe,
+        FluxEntrantAIntegrer f, ParametresGreffe parametres, DateTime maintenant, CancellationToken ct)
+    {
+        var id = f.RigId ?? 0;
+        var nature = new ParametresV2(f.Reference).Lire("TypeFichier") ?? "";
+        VerifierReference(f, greffe, id, nature);
+        DateTime? date;
+        string? cip;
+        await using (var cmd = new SqlCommand("""
+            SELECT IENV_CODEGREFFE, IENV_DELETED, IENV_TYPE_TIMBRE, IENV_DATE_AFFRANCHISSEMENT, IENV_DATE_DISTRIBUTION, IENV_CIP_ID_PLI
+            FROM dbo.IMP_ENVELOPPE WHERE IENV_ID_IMP_ENVELOPPE=@id
+            """, plieuse))
+        {
+            cmd.Parameters.AddWithValue("@id", id);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            if (!await r.ReadAsync(ct) || Texte(r, 0) != greffe || greffe.StartsWith("99", StringComparison.Ordinal)
+                || r[1] is not false || Texte(r, 2) != "3")
+                throw new InvalidDataException("Enveloppe recommandée du greffe introuvable, supprimée ou de développement.");
+            date = Date(r, nature == Depot ? 3 : 4);
+            cip = Texte(r, 5)?.TrimEnd();
+        }
+
+        // L'absence de pièce ne termine pas le flux : la prochaine passe pourra le reprendre.
+        if (f.Pieces.Count == 0) return Issue.EnAttente;
+        if (f.Pieces is not [var piece] || !piece.Nom.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(piece.Type, "PDF", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Une seule pièce PDF est attendue.");
+        if (date == null) throw new InvalidDataException(nature == Depot ? "Date d’affranchissement absente." : "Date de distribution absente.");
+        var dater = false;
+        if (nature == Avis)
+        {
+            var delai = await parametres.DelaiAsync(greffe, ct);
+            dater = await PasDeStatutPosterieurAsync(plieuse, id, date.Value, ct);
+            if (dater && (maintenant - date.Value).TotalHours < delai) return Issue.EnAttente;
+        }
+
+        Plieuse.VerifierPdf(piece.Contenu);
+        // Une seule transaction dans le greffe. Si la mise à jour du flux commun
+        // échoue ensuite, la relecture retrouve la pièce et ne redatera pas la lettre.
+        await using var tx = (SqlTransaction)await bg.BeginTransactionAsync(ct);
+        var lettre = await LettreAsync(bg, id, ct, tx);
+        if (lettre == null || string.IsNullOrEmpty(lettre.Numero)
+            || (!string.IsNullOrWhiteSpace(lettre.PliCip) && lettre.PliCip.TrimEnd() != cip))
+            throw new InvalidDataException("Aucune LRAR Premium correspondant à l’enveloppe et au pli CIP.");
+
+        await using var sauver = new SqlCommand("""
+            IF EXISTS (SELECT 1 FROM edi.PieceLrar WITH (UPDLOCK,HOLDLOCK) WHERE IdEnveloppe=@id AND Nature=@nature)
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM edi.PieceLrar WHERE IdEnveloppe=@id AND Nature=@nature AND Numero=@n
+                    AND DatePiece=@date AND DATALENGTH(Contenu)=DATALENGTH(@pdf) AND Contenu=@pdf)
+                    THROW 51004, 'Une pièce différente existe déjà pour ce pli.', 1;
+            END
+            ELSE
+            BEGIN
+                INSERT edi.PieceLrar (IdEnveloppe,Nature,Numero,IdFlux,Nom,DatePiece,Contenu)
+                    VALUES (@id,@nature,@n,@flux,@nom,@date,@pdf);
+                IF @dater=1
+                    UPDATE v2.LRAR_INFOS SET LRARI_DATE_RECEPTION=@date, LRARI_TYPE_DATE=COALESCE(NULLIF(LRARI_TYPE_DATE,''),'RECEPTION'),
+                        LRARI_MODE_TRAITEMENT=@mode
+                    WHERE LRARI_NUM_LRAR=@n AND LRARI_ID_ENVELOPPE=@id;
+            END
+            """, bg, tx);
+        sauver.Parameters.AddWithValue("@id", id);
+        sauver.Parameters.AddWithValue("@nature", nature);
+        sauver.Parameters.AddWithValue("@n", lettre.Numero);
+        sauver.Parameters.AddWithValue("@flux", f.Id);
+        sauver.Parameters.AddWithValue("@nom", piece.Nom);
+        sauver.Parameters.AddWithValue("@date", date.Value);
+        sauver.Parameters.Add("@pdf", SqlDbType.VarBinary, -1).Value = piece.Contenu;
+        sauver.Parameters.AddWithValue("@dater", dater);
+        var mode = dater && await DiligenceAsync(bg, lettre.Numero, ct, tx) != null ? "SURV" : lettre.Mode ?? "INDEFINI";
+        sauver.Parameters.AddWithValue("@mode", mode);
+        await sauver.ExecuteNonQueryAsync(ct);
+        await tx.CommitAsync(ct);
+        return Issue.Integre;
+    }
+
+    // CmdPlieuseRetourLaPosteEdiEntrant.cs:147,180-184. Le centre peut déjà avoir
+    // pris le remboursement avant la bascule. Ne jamais l'écrire là-bas.
+    private static async Task<bool> RemboursementAsync(SqlConnection plieuse, SqlConnection bg, SqlTransaction tx,
+        string greffe, Lettre lettre, Statut statut, CancellationToken ct)
+    {
+        await using var lu = new SqlCommand("SELECT 1 FROM dbo.REMBOURSEMENT_ENVELOPPE WHERE RMB_ID_IMP_ENVELOPPE=@id", plieuse);
+        lu.Parameters.AddWithValue("@id", lettre.IdEnveloppe!.Value);
+        if (await lu.ExecuteScalarAsync(ct) != null) return false;
+        await using var cmd = new SqlCommand("""
+            INSERT edi.DemandeLrar (IdEnveloppe,Nature,CodeGreffe,Numero,DateStatut)
+            SELECT @id,'Remboursement',@g,@n,@date WHERE NOT EXISTS (
+                SELECT 1 FROM edi.DemandeLrar WITH (UPDLOCK,HOLDLOCK) WHERE IdEnveloppe=@id AND Nature='Remboursement')
+            """, bg, tx);
+        cmd.Parameters.AddWithValue("@id", lettre.IdEnveloppe.Value);
+        cmd.Parameters.AddWithValue("@g", greffe);
+        cmd.Parameters.AddWithValue("@n", lettre.Numero);
+        cmd.Parameters.AddWithValue("@date", statut.DateChangement);
+        return await cmd.ExecuteNonQueryAsync(ct) == 1;
+    }
+
+    // LrarInfo.RenvoyerPliPerdu:266-323, NatureDiligence.parametre.cs:392-395,423-433,
+    // GroupeImpression.cs:63-70. Conserver le projet de réédition hors DEMANDE_EDITION.
+    // Le numéro de remplacement n'existe qu'après émission effective, jamais simulée ici.
+    private static async Task<bool> RenvoiAsync(SqlConnection bg, SqlTransaction tx, string greffe, Lettre lettre,
+        int diligence, DateTime date, CancellationToken ct)
+    {
+        await using var param = new SqlCommand("""
+            SELECT TOP (1) p.NADIP_VALEUR_PARAM FROM v2.DILIGENCE_RCS d
+            JOIN v2.NATURE_DILIGENCE_PARAM p ON TRIM(p.NADIP_NATURE_DILIGENCE)=TRIM(d.DLGRC_NATURE_DILIGENCE)
+            WHERE d.DLGRC_ID_DLGRC=@d AND TRIM(p.NADIP_TYPE_PARAM)='Maquette' AND p.NADIP_NUM_ORDRE IS NULL
+              AND TRIM(p.NADIP_CODE_PARAM)='RenvoiPliPerduAutomatique' ORDER BY p.NADIP_ID_NADIP
+            """, bg, tx);
+        param.Parameters.AddWithValue("@d", diligence);
+        var valeur = await param.ExecuteScalarAsync(ct) as string;
+        // AmiString.ToBool:1310-1324.
+        if (valeur != "1" && !string.Equals(valeur, "vrai", StringComparison.OrdinalIgnoreCase)
+            && !(bool.TryParse(valeur, out var oui) && oui)) return false;
+
+        await using var cmd = new SqlCommand("""
+            DECLARE @groupe varchar(40) = (
+                SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION
+                WHERE GPIMP_PHASE_TRAITEMENT='I' AND GPIMP_DATE_FIN IS NULL AND GPIMP_NOM_LOT=(
+                    SELECT TOP (1) DMNED_LOT FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR=@n ORDER BY DMNED_ID_DMNED)
+                ORDER BY GPIMP_DATE_DEBUT DESC);
+            DECLARE @editions nvarchar(max) = (
+                SELECT DMNED_ID_DMNED AS SourceId, DMNED_MODE_ENVOI AS ModeEnvoi,
+                    COALESCE(@groupe,DMNED_NUM_GROUPE) AS Groupe, DMNED_ID_DSRCS AS Dossier, 'P' AS Phase
+                FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR=@n ORDER BY DMNED_ID_DMNED FOR JSON PATH, INCLUDE_NULL_VALUES);
+            INSERT edi.DemandeLrar (IdEnveloppe,Nature,CodeGreffe,Numero,DateStatut,IdDiligence,Editions)
+            SELECT @id,'Renvoi',@g,@n,@date,@d,@editions WHERE @editions <> '[]' AND NOT EXISTS (
+                SELECT 1 FROM edi.DemandeLrar WITH (UPDLOCK,HOLDLOCK) WHERE IdEnveloppe=@id AND Nature='Renvoi')
+            """, bg, tx);
+        cmd.Parameters.AddWithValue("@id", lettre.IdEnveloppe!.Value);
+        cmd.Parameters.AddWithValue("@n", lettre.Numero);
+        cmd.Parameters.AddWithValue("@g", greffe);
+        cmd.Parameters.AddWithValue("@d", diligence);
+        cmd.Parameters.AddWithValue("@date", date);
+        return await cmd.ExecuteNonQueryAsync(ct) == 1;
+    }
+}
