@@ -65,10 +65,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      ligne par ligne (EcrivainsEcrans.JouerLotAsync), chaque ligne dans sa transaction, avec les valeurs communes du lot et les
 //      siennes : un controle ecrit pour le geste unitaire vaut pour chaque ligne du lot, ses champs en rouge sur la ligne. D'ou la
 //      regle : un ecrivain ne lit que SON geste (GesteEnCours), jamais un etat garde d'une ligne a l'autre.
+//   9. LE DROIT DE L'ECRAN (lot 20 du plan-78e3a1ea, 20/12/2026) : donner a la procedure sa fonction RIG v2 dans DroitsDesGestes.cs,
+//      citee (chemin:ligne de la V2, ou « menu »), ou la ranger dans DroitsDesGestes.SansFonctionV2 avec la raison. Sinon la route refuse
+//      tous ses gestes (403) et le banc tests/SocleDroitsGestesCheck la nomme.
 //
-// Le droit : la route exige un agent admis dans le greffe (PolitiquesSocle.AgentAdmis), comme la lecture, et
-// l'identifie dans la base du greffe (ServiceDroits.AppelantAsync) pour le journal. Un droit par procedure (fonction V2)
-// n'est pas encore exige : a decider avec le referent Socle (meme reserve que LecteurEcran.cs).
+// Le droit : la route exige un agent admis dans le greffe (PolitiquesSocle.AgentAdmis), comme la lecture, l'identifie dans la base du
+// greffe (ServiceDroits.AppelantAsync) pour le journal, puis exige la fonction RIG v2 de l'ecran (DroitsDesGestes.cs, ServiceDroits.VerifierAsync) :
+// sans elle, 403 et le motif de la V2, l'ecrivain n'est pas joue -- rien d'ecrit, rien au journal, pas meme « Vérifier ». La lecture
+// des lignes et des fiches n'exige encore que l'agent admis (reserve de LecteurEcran.cs).
 // ============================================================
 
 /// <summary>L'ecrivain des gestes d'UNE procedure (un fichier par procedure, trouve par reflexion).</summary>

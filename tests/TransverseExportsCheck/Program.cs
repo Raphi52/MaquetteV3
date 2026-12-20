@@ -72,6 +72,10 @@ await Sql("""
     INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
     SELECT @a, 'BANC', 'Exports', 'BANCEXP', 'M.', @g, Id, 0 FROM soc.Service;
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
+    -- Lancer une requete preparee (PROC_REQUETES) exige la fonction de l'ecran, LISTES (lot 20 du plan-78e3a1ea : DroitsDesGestes.cs,
+    -- PROC_REQUETES.Designer.cs:57) : l'agent du banc l'a, comme un agent habilite.
+    IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'LISTES') INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('LISTES', N'Requêtes', 'DLL');
+    INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'LISTES');
     """, ("@g", Greffe), ("@a", Agent));
 var serveurBancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
 var authentification = new SqlConnectionStringBuilder(serveurBancs.ConnectionString);
