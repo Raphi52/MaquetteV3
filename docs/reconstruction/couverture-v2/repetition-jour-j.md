@@ -81,9 +81,11 @@ d'un dépôt, base V2 coupée ; puis les contrôles de la passe 2.
 
 ## Contrôles impossibles à rejouer, et pourquoi
 
-1. **Kbis « Visualiser » d'une demande non produite** (`EditionsCheck`, 1 échec, base V2 en ligne ou non) : la demande que le banc cherche
-   n'existe que dans la base V3 de la copie partagée (créée là par la V3 au lot 3) ; une copie **neuve** de la V2 n'en a aucune (`0 non
-   produites`). La créer à la main contournerait l'échec : **rien n'est ajouté**. Les 14 Kbis comparés à RIG v2 passent.
+1. **Kbis « Visualiser » d'une demande non produite** — **repris par le lot 18** (fil conv-3022), plus impossible : à la répétition
+   (`EditionsCheck`, 1 échec), la demande cherchée n'existait que dans la base V3 de la copie partagée, une copie **neuve** de la V2 n'en a
+   aucune (`0 non produites`), et rien n'a été ajouté à la main. Depuis, le cas C de `tests/EditionsCheck/Kbis.cs` pose lui-même sa demande
+   par la V3 (`EditionsV2.DemandeEditionAsync`, sans impression), joue « Visualiser » puis la retire : sur une copie neuve, **1** avant,
+   **0** puis **0** après (1 417 contrôles). Les 14 Kbis comparés à RIG v2 passent.
 2. **REC-016** (`--echanges`) : pas de copie de COMMUN_RIG sur ce poste. Les paramètres d'échange ne sont donc pas repris dans cette copie ;
    les bancs Echanges posent les leurs.
 3. **Plieuse, preuves et AR, BODACC, INPI sur la copie de répétition** : seulement sur les bases jetables des bancs (ci-dessus).

@@ -112,7 +112,7 @@ chaque bascule, base V2 de la copie remise en ligne et relue après chaque phase
 
 - Transfert : 859 tables (**367 provisoires**), 999 157 lignes, **0 rejet**, 288,3 s ; contrôle 286 967 lignes, **0 écart**. Avec
   `--echanges` : **code 1**, pas de copie de COMMUN_RIG. **Feu vert : ROUGE (code 4)**, mêmes 4 rouges qu'aux passes 1 et 2, fenêtre de nuit 4 min 48 s.
-- Base V2 coupée : `EditionsCheck` **1 414 OK, 1 échec** (Kbis : demande absente d'une copie neuve, non ajoutée) ; serveur de la copie démarré,
+- Base V2 coupée : `EditionsCheck` **1 414 OK, 1 échec** (Kbis : demande absente d'une copie neuve), **repris par le lot 18** : **0** puis **0** sur une copie neuve (1 417 contrôles, `tests/EditionsCheck/Kbis.cs`) ; serveur de la copie démarré,
   277 lectures, **0 × 500** ; minute REDA 4432476 et lettres LRAR 4427122, 4435276 rendues par le « Visualiser ». Plieuse, preuves et AR,
   BODACC, INPI : `.\tests.ps1 Echanges` = 0 (350 contrôles) sur les bases jetables du banc, pas sur la copie de répétition.
 - Parcours complet : **166 / 193**, PROC_DCA vert ; **1 ligne nouvellement rouge**, « Formalités › Commandes web » (contrôle d'accès des
