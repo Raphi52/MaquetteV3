@@ -8,8 +8,11 @@ using System.Runtime.InteropServices;
 //  2. Ils le font AVANT de fermer l'instance ouverte : Docker arrete, l'utilisateur garde sa fenetre.
 //  3. dev.ps1 lance comme l'utilisateur, Docker injoignable (contexte docker absent, pose pour CE processus seulement) :
 //     code 1, la cause dite (« demarrer Docker Desktop »), le recours (-Demo), et rien de lance (ni Vite ni l'app).
+//  3 bis. Docker FIGE (2026-12-20, conv-3000) : « docker ps » ne rend jamais la main. dev.ps1 l'attendait sans fin, muet ;
+//     il dit maintenant la cause en moins d'une minute. Et le SQL qui repond deja n'a pas besoin de Docker : pas d'attente.
 // Contre-epreuves faites le 2026-11-24 : ordre d'avant remis (fermeture puis donnees) -> rouge ; appel de docker en
-// 'Stop' remis dans donnees-dev.ps1 -> rouge (le texte brut de docker a la place du message).
+// 'Stop' remis dans donnees-dev.ps1 -> rouge (le texte brut de docker a la place du message). Le 2026-12-20 : le
+// donnees-dev.ps1 d'avant (docker ps sans delai) -> 3 bis rouge, delai du banc depasse.
 // ============================================================
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
@@ -36,21 +39,63 @@ foreach (var script in new[] { "dev.ps1", "lancer.ps1" })
 }
 
 // Le contexte docker absent doit vraiment rendre docker injoignable : sinon dev.ps1 irait jusqu'au bout (serveur,
-// fermeture de l'instance, Vite). Le banc s'arrete alors sans le lancer.
+// fermeture de l'instance, Vite). Le banc s'arrete alors sans le lancer. Le SQL aussi : un SQL qui repond se passe de
+// Docker (donnees-dev.ps1, Start-SqlDev) ; RIGV3_SQL le cherche sur le port 1 de la boucle locale, ou rien n'ecoute.
 const string ContexteAbsent = "rigv3-banc-lanceurs-absent";
+const string SqlAbsent = "Server=127.0.0.1,1;User ID=sa;Password=banc";
 var (codeDocker, _) = await LancerAsync("docker", ["ps"], TimeSpan.FromSeconds(30));
 var (codeAbsent, _) = await LancerAsync("docker", ["--context", ContexteAbsent, "ps"], TimeSpan.FromSeconds(30));
 Exiger(codeAbsent != 0, $"docker --context {ContexteAbsent} ps echoue (code {codeAbsent} ; docker du poste : code {codeDocker}) : dev.ps1 peut etre lance sans risque");
+string Debut(string sortie) => string.Join(" / ", sortie.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4));
 if (codeAbsent != 0)
 {
     var (code, sortie) = await LancerAsync("powershell.exe",
         ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(racine, "dev.ps1")], TimeSpan.FromSeconds(120),
-        new() { ["DOCKER_CONTEXT"] = ContexteAbsent });
+        new() { ["DOCKER_CONTEXT"] = ContexteAbsent, ["RIGV3_SQL"] = SqlAbsent });
     Exiger(code == 1 && sortie.Contains("Donnees de developpement indisponibles") && sortie.Contains("demarrer Docker Desktop")
            && sortie.Contains(@".\dev.ps1 -Demo") && !sortie.Contains("Vite") && !sortie.Contains("mode developpement"),
-        $"dev.ps1 sans option, Docker injoignable : code {code}, la cause et le recours dits, ni Vite ni l'app lances -- " +
-        $"« {string.Join(" / ", sortie.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(4))} »");
+        $"dev.ps1 sans option, Docker injoignable : code {code}, la cause et le recours dits, ni Vite ni l'app lances -- « {Debut(sortie)} »");
 }
+
+// 3 bis. Docker FIGE : un faux docker, premier du PATH, qui ne rend jamais la main (comme le vrai le 20/12/2026, moteur de
+// Docker Desktop muet depuis le matin). SQL absent : dev.ps1 doit le dire, vite, sans rien lancer.
+var fige = Path.Combine(Path.GetTempPath(), "rigv3-banc-docker-fige-" + Guid.NewGuid().ToString("N")[..8]);
+try
+{
+    Directory.CreateDirectory(fige);
+    File.WriteAllText(Path.Combine(fige, "docker.cmd"), "@ping -n 300 127.0.0.1 >nul\r\n");
+    var cheminFige = fige + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+    var chrono = Stopwatch.StartNew();
+    var (code, sortie) = await LancerAsync("powershell.exe",
+        ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(racine, "dev.ps1")], TimeSpan.FromSeconds(120),
+        new() { ["PATH"] = cheminFige, ["RIGV3_SQL"] = SqlAbsent });
+    Exiger(code == 1 && chrono.Elapsed < TimeSpan.FromSeconds(60) && sortie.Contains("Docker ne repond plus")
+           && sortie.Contains("redemarrer Docker Desktop") && sortie.Contains(@".\dev.ps1 -Demo")
+           && !sortie.Contains("Vite") && !sortie.Contains("mode developpement"),
+        $"dev.ps1 sans option, Docker fige et SQL absent : code {code} en {chrono.Elapsed.TotalSeconds:0} s (moins de 60 attendus), " +
+        $"la cause et le recours dits, ni Vite ni l'app lances -- « {Debut(sortie)} »");
+
+    // Le SQL repond : Docker n'est pas interroge. Start-SqlDev, lue dans donnees-dev.ps1, avec ce meme docker fige et un
+    // Test-SqlDev qui dit oui ; l'entree qui le fait tomber : un « docker ps » avant la connexion (20 s d'attente puis l'erreur).
+    var harnaisSql = Path.Combine(fige, "harnais.ps1");
+    File.WriteAllText(harnaisSql, """
+        param([string]$Script)
+        $arbre = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
+        foreach ($f in $arbre.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($f.Name -in 'Invoke-Docker', 'Start-SqlDev') { . ([scriptblock]::Create($f.Extent.Text)) }
+        }
+        function Test-SqlDev { $true }
+        function Ecrire { }
+        $chrono = [Diagnostics.Stopwatch]::StartNew()
+        try { Start-SqlDev; "sql=pret en $([int]$chrono.Elapsed.TotalSeconds) s" } catch { "sql=erreur $($_.Exception.Message)" }
+        """);
+    var (codeSql, luSql) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", harnaisSql,
+        "-Script", Path.Combine(racine, "donnees-dev.ps1")], TimeSpan.FromSeconds(60), new() { ["PATH"] = cheminFige });
+    var ligneSql = luSql.Split('\n', StringSplitOptions.TrimEntries).FirstOrDefault(l => l.StartsWith("sql="));
+    Exiger(ligneSql is "sql=pret en 0 s" or "sql=pret en 1 s",
+        $"donnees-dev.ps1, Start-SqlDev : le SQL repond, Docker fige n'est pas attendu (lu : « {ligneSql ?? $"rien, code {codeSql} : {Debut(luSql)}"} »)");
+}
+finally { try { Directory.Delete(fige, recursive: true); } catch (IOException) { } }
 
 // 5. verifier-copie.ps1 (conv-2689, 17/12/2026) refuse l'agent de l'utilisateur AVANT de rien compiler ni lancer : ses onglets et
 // sa grille suivraient. Un donnees-dev.json et un Autowin postiches : ni Docker, ni bureau cache.

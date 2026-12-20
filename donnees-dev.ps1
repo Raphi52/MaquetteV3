@@ -155,19 +155,65 @@ function Test-CodeServeur([string]$version, [string]$depot) {
 if ($Arreter) { Stop-ServeurDev; return }
 
 # --- 1. Le SQL Server Docker de ce poste ------------------------------------------------
-# En 'Continue' le temps de l'appel : en 'Stop', Windows PowerShell leve des la 1re ligne d'erreur de
-# docker (2>&1), et ce message-ci ne s'affichait jamais (mesure le 2026-11-24, contexte docker absent).
-$ErrorActionPreference = 'Continue'
-$etatSql = (& docker ps --filter 'name=^rigv3-sql$' --format '{{.Status}}' 2>&1) -join ' '
-$codeDocker = $LASTEXITCODE
-$ErrorActionPreference = 'Stop'
-if ($codeDocker -ne 0) { throw "Docker ne repond pas ($etatSql) : demarrer Docker Desktop, puis relancer." }
-if (-not $etatSql) {
-    Ecrire 'SQL Server de developpement arrete : docker compose up -d'
-    & docker compose -f (Join-Path $racine 'docker-compose.yml') up -d
-    if ($LASTEXITCODE -ne 0) { throw 'docker compose up -d a echoue.' }
+# Il REPOND : Docker n'est pas interroge (le healthcheck du conteneur fait cette meme connexion, docker-compose.yml).
+# Docker Desktop peut se figer, conteneurs toujours en service : "docker ps" ne rendait alors jamais la main, et dev.ps1
+# restait muet, sans fenetre (2026-12-20, conv-3000 : moteur fige depuis le matin, SQL du port 14330 en service). Il ne
+# repond pas : Docker est interroge, chaque appel borne -- un moteur fige est dit, pas attendu. Banc LanceursCheck.
+# La connexion : RIGV3_SQL (le serveur des bancs, Base\BaseJetable.cs), sinon le conteneur de docker-compose.yml.
+$chaineSql = if ($env:RIGV3_SQL) { $env:RIGV3_SQL } else {
+    "Server=127.0.0.1,$(if ($env:RIGV3_SQL_PORT) { $env:RIGV3_SQL_PORT } else { 14330 });User ID=sa;Password=$mdp;TrustServerCertificate=True" }
+
+# Vrai si le SQL Server de developpement accepte une connexion, en 5 s au plus.
+function Test-SqlDev {
+    try {
+        $b = New-Object System.Data.SqlClient.SqlConnectionStringBuilder $chaineSql
+        $b['Connect Timeout'] = 5   # pas $b.ConnectTimeout : PowerShell le lit comme une cle du dictionnaire, refusee
+        $c = New-Object System.Data.SqlClient.SqlConnection $b.ConnectionString
+        try { $c.Open(); return $true } finally { $c.Dispose() }
+    }
+    # Serveur absent, arrete ou qui refuse : Start-SqlDev demande alors a Docker. Les SEULES erreurs de connexion : toute
+    # autre (chaine RIGV3_SQL mal formee, ligne fautive ici) leve. Le 2026-12-20, un catch large changeait l'erreur d'un
+    # $b.ConnectTimeout refuse en "SQL absent" a chaque appel, SQL en service compris.
+    catch [System.Data.SqlClient.SqlException] { return $false }
 }
-for ($i = 0; $i -lt 60 -and ((& docker ps --filter 'name=^rigv3-sql$' --format '{{.Status}}') -notlike '*healthy*'); $i++) { Start-Sleep -Seconds 2 }
+
+# docker $Arguments, attendu $Secondes au plus : son code et sa sortie. Un docker qui ne rend pas la main est arrete
+# (lui et ses enfants) et rend le code -1.
+function Invoke-Docker([string[]]$Arguments, [int]$Secondes = 20) {
+    $ErrorActionPreference = 'Continue'   # en 'Stop', la 1re ligne d'erreur de taskkill leverait
+    $programme = Get-Command docker -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $programme) { return [pscustomobject]@{ code = 1; sortie = 'docker introuvable' } }
+    $d = New-Object Diagnostics.ProcessStartInfo $programme.Source, (($Arguments | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join ' ')
+    $d.UseShellExecute = $false; $d.CreateNoWindow = $true; $d.RedirectStandardOutput = $true; $d.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($d)
+    $sortie = $p.StandardOutput.ReadToEndAsync(); $erreur = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($Secondes * 1000)) {
+        & taskkill /PID $p.Id /T /F 2>&1 | Out-Null
+        return [pscustomobject]@{ code = -1; sortie = "sans reponse en $Secondes s" }
+    }
+    $p.WaitForExit()   # la fin des deux lectures
+    return [pscustomobject]@{ code = $p.ExitCode; sortie = "$($sortie.Result) $($erreur.Result)".Trim() }
+}
+
+function Start-SqlDev {
+    if (Test-SqlDev) { return }
+    $etat = Invoke-Docker @('ps', '--filter', 'name=^rigv3-sql$', '--format', '{{.Status}}')
+    if ($etat.code -eq -1) {
+        throw "Docker ne repond plus (docker ps $($etat.sortie)) et le SQL Server de developpement non plus : redemarrer Docker Desktop (icone de la barre des taches, Restart), puis relancer."
+    }
+    if ($etat.code -ne 0) { throw "Docker ne repond pas ($($etat.sortie)) : demarrer Docker Desktop, puis relancer." }
+    if (-not $etat.sortie) {
+        Ecrire 'SQL Server de developpement arrete : docker compose up -d'
+        & docker compose -f (Join-Path $racine 'docker-compose.yml') up -d
+        if ($LASTEXITCODE -ne 0) { throw 'docker compose up -d a echoue.' }
+    }
+    $limite = (Get-Date).AddMinutes(2)
+    while (-not (Test-SqlDev)) {
+        if ((Get-Date) -gt $limite) { throw "Le SQL Server de developpement ne repond toujours pas 2 min apres son demarrage : voir docker logs rigv3-sql." }
+        Start-Sleep -Seconds 2
+    }
+}
+Start-SqlDev
 
 # --- 2. Les bases (deja pretes : quelques secondes) -------------------------------------
 Ecrire 'Donnees de developpement : verification des bases (la premiere preparation prend ~24 min)...'
