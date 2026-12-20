@@ -168,38 +168,108 @@ describe('EcranArrivee et la base du greffe', () => {
     await waitFor(() => expect(exemple(container)?.textContent).toBe('exemple'))
   })
 
-  // « Enregistrer une arrivee » (OPE_ARRIVEE de RIG v2, ecrite par le serveur : EcritureArrivee.cs). Faux si : le mode ou la date
-  // choisis ne vont pas au pont, la liste n'est pas RELUE sur le numero donne, ou un refus ferme la saisie sans le dire.
-  it('Enregistrer une arrivee : mode et date au pont, puis la liste est relue sur le numero donne', async () => {
+  // « Enregistrer un pli » (PROC_ARRIVEE de RIG v2 : le pli et ses demandes, ecrits d'un geste par le serveur, PlisArrivee.cs ; TRA-004,
+  // lot 6 du plan-78e3a1ea). Faux si : le pli saisi (mode, date, demandes) ne va pas au pont tel quel, la liste n'est pas RELUE sur le
+  // numero d'arrivee donne, la case « Numerisation » reste ouverte a un type qui ne l'a pas, ou un refus ferme la saisie sans le dire.
+  const choix = () => ({ mode: 'serveur', message: null,
+    types: [{ reference: 'IMMAT', nom: 'Immatriculation', numerisation: true }, { reference: 'CERTIREG', nom: 'Acte authentique', numerisation: false }],
+    agents: [{ idV2: 101, nom: 'BANC Agent' }] })
+
+  it('TRA-004 CA08 : le pli saisi a l\'ecran (mode, date, deux demandes, numerisation et attestation) va au pont ; la liste est relue sur son numero', async () => {
     const pont = installerFauxPont({
       'EcranArrivee.Trouver': vue,
-      'EcranArrivee.Enregistrer': () => ({ fait: true, message: 'Arrivée n°A2633200009 enregistrée (Edi, 20/11/2026).', sansEcrivain: false,
-                                           ids: ['A2633200009'] }),
+      'EcranArrivee.Choix': choix,
+      'EcranArrivee.EnregistrerPli': () => ({ fait: true, message: 'Pli n°A2635400001 enregistré (Courrier, 20/12/2026) : 2 demandes créées.',
+        sansEcrivain: false, ids: ['A2635400001', 'D2600000001', 'D2600000002', 'D2600000003'],
+        editions: [{ document: 'Attestation provisoire de dépôt', destinataire: 'SCI DU PARC', file: '', etat: 'à extraire', idEdition: 7 }] }),
     })
     render(<EcranArrivee ouvrirDossier={vi.fn()} />)
     await screen.findByText('A1')
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer une arrivée' }))
-    fireEvent.change(screen.getByLabelText('Mode de la nouvelle arrivée'), { target: { value: 'EDI' } })
-    fireEvent.change(screen.getByLabelText('Date de la nouvelle arrivée'), { target: { value: '2026-11-20' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un pli' }))
+    await waitFor(() => expect(screen.getAllByRole('option', { name: 'Immatriculation' }).length).toBe(1))
+    fireEvent.change(screen.getByLabelText('Mode du pli'), { target: { value: 'EDI' } })
+    fireEvent.change(screen.getByLabelText('Date du pli'), { target: { value: '2026-12-18' } })
+    fireEvent.change(screen.getByLabelText('Type de la demande 1'), { target: { value: 'IMMAT' } })
+    fireEvent.change(screen.getByLabelText('Nom de la demande 1'), { target: { value: 'SCI DU PARC' } })
+    fireEvent.click(screen.getByLabelText('Numérisation de la demande 1'))
+    fireEvent.change(screen.getByLabelText('Utilisateur désigné de la demande 1'), { target: { value: '101' } })
+    fireEvent.click(screen.getByLabelText('Attestation de dépôt de la demande 1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Ajouter une demande' }))
+    fireEvent.change(screen.getByLabelText('Type de la demande 2'), { target: { value: 'CERTIREG' } })
+    fireEvent.change(screen.getByLabelText('Nom de la demande 2'), { target: { value: 'ACTE DUPONT' } })
+    fireEvent.change(screen.getByLabelText('Dossier de la demande 2'), { target: { value: '2020B00030' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect((await screen.findByRole('status')).textContent).toBe('Arrivée n°A2633200009 enregistrée (Edi, 20/11/2026).')
-    expect(pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.Enregistrer')!.slice(1)).toEqual(['EDI', '2026-11-20'])
-    await waitFor(() => expect((pont.appels.mock.lastCall![1] as { critNumArrivee: string }).critNumArrivee).toBe('A2633200009'))
-    expect(screen.queryByLabelText('Mode de la nouvelle arrivée')).toBeNull()
+    expect((await screen.findByRole('status')).textContent).toBe('Pli n°A2635400001 enregistré (Courrier, 20/12/2026) : 2 demandes créées.')
+    expect(pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.EnregistrerPli')![1]).toEqual({ mode: 'EDI', date: '2026-12-18', demandes: [
+      { typeDemande: 'IMMAT', nom: 'SCI DU PARC', dossier: '', numerisation: true, utilisateurDesigne: '101', attestationDepot: true },
+      { typeDemande: 'CERTIREG', nom: 'ACTE DUPONT', dossier: '2020B00030', numerisation: false, utilisateurDesigne: '', attestationDepot: false },
+    ] })
+    await waitFor(() => expect((pont.appels.mock.lastCall![1] as { critNumArrivee: string }).critNumArrivee).toBe('A2635400001'))
+    expect(screen.queryByLabelText('Mode du pli')).toBeNull()
+    // Les editions que le pli met dans la file : le tableau des editions (pas encore produites).
+    expect(within(screen.getByRole('table', { name: 'Éditions mises dans la file' })).getByText('Attestation provisoire de dépôt')).toBeTruthy()
   })
 
-  it('Enregistrer une arrivee refusee : le motif en refus, la saisie reste ouverte ; sans PTT dans la liste, le mode propose est le premier', async () => {
+  it('TRA-004 CA08 jumeau : la numerisation est grisee pour un type qui ne l\'ouvre pas ; un pli refuse garde la saisie ouverte avec le motif', async () => {
     const pont = installerFauxPont({
       'EcranArrivee.Trouver': vue,
-      'EcranArrivee.Enregistrer': () => ({ fait: false, message: 'Le mode d’arrivée « POSTE » n’est pas utilisable en saisie.', sansEcrivain: false, ids: [] }),
+      'EcranArrivee.Choix': choix,
+      'EcranArrivee.EnregistrerPli': () => ({ fait: false, message: '« Nom de la demande » est obligatoire (demande n°1 du pli).', sansEcrivain: false, ids: [] }),
     })
     render(<EcranArrivee ouvrirDossier={vi.fn()} />)
     await screen.findByText('A1')
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer une arrivée' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer un pli' }))
+    await waitFor(() => expect(screen.getAllByRole('option', { name: 'Acte authentique' }).length).toBe(1))
+    expect(screen.getByLabelText<HTMLInputElement>('Numérisation de la demande 1').disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Type de la demande 1'), { target: { value: 'CERTIREG' } })
+    expect(screen.getByLabelText<HTMLInputElement>('Numérisation de la demande 1').disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Type de la demande 1'), { target: { value: 'IMMAT' } })
+    expect(screen.getByLabelText<HTMLInputElement>('Numérisation de la demande 1').disabled).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect((await screen.findByRole('alert')).textContent).toBe('Refus Le mode d’arrivée « POSTE » n’est pas utilisable en saisie.')
-    expect(pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.Enregistrer')!.slice(1)).toEqual(['POSTE', ''])
-    expect(screen.getByLabelText('Mode de la nouvelle arrivée')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus « Nom de la demande » est obligatoire (demande n°1 du pli).')
+    // Sans PTT dans la liste des modes, le mode propose est le premier (POSTE).
+    expect((pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.EnregistrerPli')![1] as { mode: string }).mode).toBe('POSTE')
+    expect(screen.getByLabelText('Mode du pli')).toBeTruthy()
+  })
+
+  // « Editer le registre » (TRA-005) : les criteres AFFICHES vont au pont, le registre produit se visualise en PDF.
+  it('TRA-005 CA05 : Editer le registre envoie les filtres de la liste ; le registre produit s\'ouvre par Visualiser', async () => {
+    const pont = installerFauxPont({
+      'EcranArrivee.Trouver': vue,
+      'EcranArrivee.Registre': () => ({ fait: true, message: 'Registre des arrivées produit : 2 arrivées, 1 page.', sansEcrivain: false, ids: ['12'],
+        editions: [{ document: 'Registre des arrivées', destinataire: 'Document interne', file: '', etat: 'émise', idEdition: 12, produite: true }] }),
+      'EcranGenere.OuvrirEdition': () => ({ mode: 'pdf', message: null, document: { type: 'application/pdf', pages: [btoa('%PDF-1.4')], motif: null } }),
+    })
+    globalThis.URL.createObjectURL ??= () => 'blob:registre'
+    globalThis.URL.revokeObjectURL ??= () => {}
+    render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A1')
+    fireEvent.click(screen.getByRole('button', { name: 'Paiement joint' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Éditer le registre' }))
+    expect((await screen.findByRole('status')).textContent).toBe('Registre des arrivées produit : 2 arrivées, 1 page.')
+    expect((pont.appels.mock.calls.find((a) => a[0] === 'EcranArrivee.Registre')![1] as { critPaiement: boolean }).critPaiement).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Visualiser' }))
+    await waitFor(() => expect(document.querySelector('iframe[title="Document — Registre des arrivées"]')).not.toBeNull())
+  })
+
+  it('TRA-005 CA05 jumeau : sans arrivee trouvee, le bouton est grise ; un registre refuse dit son motif sans document', async () => {
+    installerFauxPont({
+      'EcranArrivee.Trouver': (): VueArrivee => ({ ...vue(), lignes: [] }),
+      'EcranArrivee.Registre': () => ({ fait: false, message: 'Aucune arrivée ne répond à ces filtres : aucun registre n’est produit.', sansEcrivain: false, ids: [] }),
+    })
+    render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('Aucune arrivee ne repond a ces filtres.')
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Éditer le registre' }).disabled).toBe(true)
+    cleanup()
+    installerFauxPont({
+      'EcranArrivee.Trouver': vue,
+      'EcranArrivee.Registre': () => ({ fait: false, message: 'Le serveur refuse.', sansEcrivain: false, ids: [] }),
+    })
+    render(<EcranArrivee ouvrirDossier={vi.fn()} />)
+    await screen.findByText('A1')
+    fireEvent.click(screen.getByRole('button', { name: 'Éditer le registre' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Refus Le serveur refuse.')
+    expect(screen.queryByRole('table', { name: 'Éditions mises dans la file' })).toBeNull()
   })
 
   it('une base qui ne repond pas : son motif, et aucune arrivee', async () => {
