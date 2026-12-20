@@ -913,6 +913,9 @@ describe('EcranCommandesWeb', () => {
     const suivant = await screen.findByRole('button', { name: 'Suivant' })
     expect(suivant.closest('.rig-tcw__pied')).not.toBeNull()
     expect(container.querySelector('.rig-tcw__decisions')).toBeNull()
+    expect(screen.getByText('Commande rejetée', { selector: '.rig-tcw__section' })).toBeTruthy()
+    expect(screen.getByText('Motif du rejet : doublon')).toBeTruthy()
+    expect(screen.queryByText('Ce qui a été envoyé')).toBeNull()
     fireEvent.click(suivant)
     await waitFor(() => expect(gestes).toEqual([['Choisir', 3]]))
   })
@@ -1089,15 +1092,17 @@ describe('EcranCommandesWeb', () => {
     ])
   })
 
-  it('commande validee lue en base : « Ce qui a été envoyé » dit le dossier et la demande de sa validation (lot 7)', async () => {
+  it('commande validee lue en base sans pièce : dossier et demande sans annonce d’envoi (lot 7)', async () => {
     // Le pont rend « rattachement » pour une commande validee en base (Pont/EcranCommandesWebBase.cs, RattachementDe) ; sans lui, la
     // commande validee ne dirait pas a quel dossier elle a ete rattachee. Jumeau : une commande traitee sans rattachement, aucune ligne.
     const rattachement = 'Rattachée au dossier 2019B27001 · demande n° D2633200001'
     const validee = (r?: string) => ({ ...vueDeBase(), panneau: { ...panneau(), etat: { icone: 'check', libelle: 'Validée' }, certificats: null,
-      pied: null, etapes: [], traitee: { rejetee: false, motif: '', reference: 'IG-12399', envoyes: [], rattachement: r ?? null } } })
+      pied: null, etapes: [], traitee: { rejetee: false, motif: '', reference: 'IG-12399', envoyes: [], fileEditions: true, rattachement: r ?? null } } })
     session(validee(rattachement))
     const { unmount } = render(<EcranCommandesWeb />)
     expect((await screen.findByText(rattachement)).className).toBe('rig-tcw__ligne-statut')
+    expect(screen.getByText('Documents de la commande', { selector: '.rig-tcw__section' })).toBeTruthy()
+    expect(screen.queryByText('Ce qui a été envoyé')).toBeNull()
     expect(screen.getByText('Aucun document n\'a été édité pour cette demande.')).toBeTruthy()
     unmount()
     retirerFauxPont()
@@ -1124,6 +1129,8 @@ describe('EcranCommandesWeb', () => {
     session(validee(true))
     const { unmount } = render(<EcranCommandesWeb />)
     expect((await screen.findByText(/Demande n° D2633200014 · 2 document\(s\)/)).textContent).toBe('Demande n° D2633200014 · 2 document(s) dans la file des éditions')
+    expect(screen.getByText('File des éditions', { selector: '.rig-tcw__section' })).toBeTruthy()
+    expect(screen.queryByText('Ce qui a été envoyé')).toBeNull()
     expect(screen.getByText('Editer un état d\'inscriptions - nouvelle génération')).toBeTruthy()
     expect(screen.getByText('État dans la file')).toBeTruthy()
     expect(screen.queryByText('Origine de la règle')).toBeNull()
@@ -1133,6 +1140,7 @@ describe('EcranCommandesWeb', () => {
     session(validee(false))
     render(<EcranCommandesWeb />)
     expect((await screen.findByText(/Demande n° D2633200014 · 2 document\(s\)/)).textContent).toBe('Demande n° D2633200014 · 2 document(s) envoyé(s)')
+    expect(screen.getByText('Ce qui a été envoyé', { selector: '.rig-tcw__section' })).toBeTruthy()
     expect(screen.getByText('Origine de la règle')).toBeTruthy()
   })
 

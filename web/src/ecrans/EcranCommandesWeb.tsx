@@ -1,7 +1,7 @@
 // Ecran PROC_COMMANDES_WEB — « Traitement des commandes » de NeoRIG, porte dans
 // la maquette pour le voir avec ses themes.
 //
-// fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) : « Ce qui a été envoyé » dit « dans la file des éditions » pour
+// fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) : le récapitulatif dit « dans la file des éditions » pour
 // les documents poses en base (fileEditions), la zone des types dit les types recus sans case (nonReconnus) ; cause mesuree :
 // captures lot7\commandes-web-7 et -8 (aucune edition posee, types du flux non lus).
 //
@@ -669,6 +669,13 @@ function Suivant({ suivante, geste }: { suivante: LigneCw | null; geste: Geste }
   )
 }
 
+// NéoRIG 75b5223b3, DetailCommandeWebNode.cs:739-791 : l'envoi concerne les documents réellement envoyés.
+function titreTraitement(t: TraiteeCw) {
+  if (t.rejetee) return 'Commande rejetée'
+  if (t.envoyes.length === 0) return 'Documents de la commande'
+  return t.fileEditions ? 'File des éditions' : 'Ce qui a été envoyé'
+}
+
 /** `sortant` : la commande vient d'etre fermee ; le panneau reste le temps de la
  *  bascule, INERTE (ni clic ni focus : la session ne la connait plus) et cache aux
  *  lecteurs d'ecran, pendant que la CSS le fait ressortir. */
@@ -777,7 +784,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
 
         {p.traitee ? (
           <section className="rig-tcw__zone">
-            <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">Ce qui a été envoyé</span></div>
+            <div className="rig-tcw__zone-tete"><span className="rig-tcw__section">{titreTraitement(p.traitee)}</span></div>
             {p.traitee.rattachement && <div className="rig-tcw__ligne-statut">{p.traitee.rattachement}</div>}
             {p.traitee.rejetee ? (
               <>
