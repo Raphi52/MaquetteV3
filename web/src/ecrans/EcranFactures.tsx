@@ -49,7 +49,8 @@
 // avatar (lot 8), le libelle en gras et le code en gris -- les anciennes colonnes Code et Libelle, reunies.
 // Le clic sur un article le retire du total ou l'y remet, comme avant ; l'encaissement ne change pas.
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { EcranVisible } from '../plan/visibilite'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { centimes, euros, nombre } from '../format'
@@ -240,6 +241,7 @@ const DemandeDemo = 'D2026-04118'
 
 /** La demande d'une affaire, telle que Pont/EcranFactures.cs (DemandeDe) la rend. */
 interface DemandeFacturee {
+  brouillon?: SaisieFacture | null
   numero: string
   /** L'abrege du client de la demande, vide si elle n'en nomme pas. */
   client: string
@@ -259,6 +261,15 @@ interface DemandeFacturee {
   autresFactures?: number | null
 }
 
+interface SaisieFacture {
+  texte: string
+  montant: number
+  selection: string[]
+  ouverte: string | null
+  retires: string[]
+  focus: boolean
+}
+
 export interface ProprietesEcranFactures {
   /** L'affaire d'ou l'ecran a ete ouvert (page du dossier) : la facture est pour elle,
    *  deja choisie (bloc « Pour le dossier »). Absent ou null depuis l'accueil. */
@@ -267,7 +278,7 @@ export interface ProprietesEcranFactures {
 
 /** « Replier » (Alt+L) vaut pour toutes les zones « À lire » de l'ecran (RepliLireEcran, formes/commun.tsx). */
 export function EcranFactures(props: ProprietesEcranFactures) {
-  return <RepliLireEcran><Factures {...props} /></RepliLireEcran>
+  return <RepliLireEcran><Factures key={props.dossier?.numero} {...props} /></RepliLireEcran>
 }
 
 function Factures({ dossier = null }: ProprietesEcranFactures) {
@@ -275,7 +286,11 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   // arrivent du pont (DemandeDe) ; d'ici la, et si elle n'en a pas, ils restent vides.
   const [client, setClient] = useState(dossier ? FicheVide.nom : (Fiches[0] ?? FicheVide).nom)
   const [numDemande, setNumDemande] = useState(dossier ? '' : DemandeDemo)
-  const [demande, setDemande] = useState<DemandeFacturee | null>(null)
+  const [demande, setDemande] = useState<DemandeFacturee | null>()
+  const champMontant = useRef<HTMLInputElement>(null)
+  const [focusMontant, setFocusMontant] = useState(false)
+  const visible = useContext(EcranVisible)
+  const saisieEnCours = useRef(false)
   // D'ou vient la facture : la demonstration tant que le pont n'a rien dit (ou sans serveur), la base, ou une panne.
   const provenance: ModeLecture = demande?.mode ?? 'demo'
   const demonstration = provenance === 'demo'
@@ -322,8 +337,19 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     let perime = false
     // Depuis l'accueil aussi (null) : avec un serveur, la facture vide de RIG v2 remplace la demonstration.
     appeler<DemandeFacturee | null>('EcranFactures.DemandeDe', numeroAffaire ?? null).then((d) => {
-      if (perime || !d) return
+      if (perime) return
       setDemande(d)
+      if (!d) return
+      // Ne pas écraser une saisie commencée pendant la lecture de la demande.
+      if (d.brouillon && !saisieEnCours.current && !relecture) {
+        const b = d.brouillon
+        setEncaisseTexte(b.texte)
+        setEncaisse(b.montant)
+        setRetires(new Set(b.retires))
+        setOuverte(b.ouverte)
+        for (const cle of b.selection) selection.basculer(cle)
+        setFocusMontant(b.focus)
+      }
       if (numeroAffaire === undefined) {
         if (d.mode === undefined || d.mode === 'demo') return
         // Le numero, le client et l'encaissement d'exemple s'en vont ; ce que l'agent a deja saisi reste.
@@ -385,6 +411,8 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   }
 
   function saisirEncaisse(texte: string) {
+    saisieEnCours.current = true
+    setFocusMontant(true)
     setEncaisseTexte(texte)
     const valeur = Number.parseFloat(texte)
     if (Number.isFinite(valeur)) setEncaisse(valeur)
@@ -455,6 +483,26 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     return cherche === '' || normaliser([a.code, a.libelle, a.commentaire].join(' ')).includes(chercheNormal)
   })
   const selection = useSelectionListe(affiches.map((a) => a.cle))
+  // Le retour depuis l'accueil révèle le même champ. Le détachement et la réouverture le recréent.
+  useLayoutEffect(() => {
+    if (visible && focusMontant) champMontant.current?.focus()
+  }, [visible, focusMontant])
+
+  const saisie: SaisieFacture = {
+    texte: encaisseTexte, montant: encaisse, selection: selection.cochees, ouverte, retires: [...retires], focus: focusMontant,
+  }
+  const derniere = useRef<string | null>(null)
+  useEffect(() => {
+    if (demande === undefined || sansArticle) return
+    const etat = JSON.stringify(saisie)
+    const changement = derniere.current !== null || saisieEnCours.current
+    if (etat === derniere.current) return
+    derniere.current = etat
+    if (changement) {
+      void appeler<void>('EcranFactures.Memoriser', numeroAffaire ?? null, demande?.numero ?? '', demande?.facture ?? '', saisie)
+        .catch(() => setAnnonce({ refus: 'La saisie ne pourra pas être reprise dans une autre fenêtre.' }))
+    }
+  })
   const cochees = affiches.filter((a) => selection.estCochee(a.cle))
   const cocheesRetenues = cochees.filter((a) => !retires.has(a.cle))
   const cocheesRetirees = cochees.filter((a) => retires.has(a.cle))
@@ -463,7 +511,23 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const filtreFrais = filtre === 'bodacc' || filtre === 'inpi' || filtre === 'autre'
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-factures="" onFocusCapture={(e) => setFocusMontant(e.target === champMontant.current)}>
+      {/* Sur écran étroit, le volet fixe recouvrait la sélection et les champs sous la grille. */}
+      <style>{`
+        [data-factures] .rig-lm-selection { --rig-or-texte: var(--rig-surface); }
+        @media (max-width: 1100px) {
+          [data-factures] .rig-lm-fiche {
+            position: static;
+            width: auto;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            padding: 8px 12px;
+            gap: 6px;
+          }
+          [data-factures] .rig-lm-fiche__corps { grid-area: 2 / 1 / 3 / -1; }
+          [data-factures] .rig-lm-fiche__champs { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); }
+        }
+      `}</style>
 
       <aside className="rig-criteres rig-panneau">
         {dossier && <PourLeDossier dossier={dossier} />}
@@ -693,7 +757,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
           <ZoneSaisir titre="Encaissement" nombre={6}>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Montant encaisse</span>
-              <input className="rig-saisie-champ__saisie" type="number" step="0.01"
+              <input ref={champMontant} className="rig-saisie-champ__saisie" type="number" step="0.01"
                      value={encaisseTexte} onChange={(e) => saisirEncaisse(e.target.value)} />
             </label>
             <label className="rig-saisie-champ">

@@ -2,12 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { EcranFactures } from './EcranFactures'
 import { HabitDesListes } from '../composants/ListeModerne'
+import { EcranVisible } from '../plan/visibilite'
 import { ThemeRig } from '../composants/ThemeRig'
 import type { MatierePanneaux } from '../accueil/types'
-import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { installerFauxPont as installerPont, retirerFauxPont } from '../test/faux-pont'
 import { libellesZone, valeurAffichee } from '../test/zones'
 import { contexteDossier } from '../test/dossier'
 import type { ContexteDossierVue } from '../plan/types'
+
+function installerFauxPont(reponses: Parameters<typeof installerPont>[0]) {
+  return installerPont({ 'EcranFactures.Memoriser': () => undefined, ...reponses })
+}
 
 afterEach(() => {
   cleanup()
@@ -64,6 +69,71 @@ describe('EcranFactures', () => {
       }
     }
     expect(pont.appels.mock.calls).toHaveLength(lectures)
+  })
+
+  it('reprend le montant, le focus, la sélection et la fiche à chaque nouvelle fenêtre de la session', async () => {
+    let brouillon: unknown = null
+    const pont = installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-09-09',
+      'EcranFactures.DemandeDe': () => ({ mode: 'demo', numero: '', client: '', brouillon }),
+      'EcranFactures.Memoriser': (_dossier, _demande, _facture, saisie) => { brouillon = saisie },
+    })
+    const ecran = (visible = true) => <EcranVisible.Provider value={visible}><EcranFactures /></EcranVisible.Provider>
+    let vue = render(ecran())
+    await screen.findByDisplayValue('2026-09-09')
+    fireEvent.click(screen.getByRole('checkbox', { name: "Cocher l'article IMM01" }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    const montant = screen.getByLabelText('Montant encaisse')
+    // WebView en arrière-plan : la saisie arrive sans événement focusin.
+    fireEvent.change(montant, { target: { value: '150.25' } })
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.Memoriser', null, '', '',
+      expect.objectContaining({ texte: '150.25', focus: true, selection: ['IMM01'], ouverte: 'IMM01' }))
+    vue.rerender(ecran(false))
+    montant.blur()
+    vue.rerender(ecran())
+    expect(document.activeElement).toBe(montant)
+    for (const etape of ['détachement', 'rattachement', 'réouverture']) {
+      vue.unmount()
+      vue = render(ecran())
+      await screen.findByDisplayValue('2026-09-09')
+      const champ = screen.getByLabelText<HTMLInputElement>('Montant encaisse')
+      expect(champ.value, etape).toBe('150.25')
+      expect(document.activeElement, etape).toBe(champ)
+      expect(vue.container.querySelector('.rig-lm-cochee .rig-lm-identite__objet')?.textContent).toBe('IMM01')
+      expect(vue.container.querySelector('.rig-lm-detail')?.textContent).toContain('Prix UHT')
+      expect(compte(vue.container)).toContain('total TTC 458,63 € · reste a encaisser 308,38 €')
+      expect(solde(vue.container).textContent).toBe('Solde restant 308,38 EUR')
+    }
+    expect(pont.appels.mock.calls.some(([nom]) => nom === 'EcranFactures.Facturer')).toBe(false)
+  })
+
+  it('sépare les dossiers et reprend les clés des articles de la facture lue, même à code identique', async () => {
+    const memoire = new Map<string, unknown>()
+    const pont = installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-09-09',
+      'EcranFactures.DemandeDe': (n) => ({
+        mode: 'serveur', numero: 'D1', facture: 'F1', client: '', brouillon: memoire.get(String(n)),
+        articles: [1, 2].map((id) => ({ id, code: 'A', libelle: 'Article', quantite: 1, prixUht: 100,
+          tauxTva: 0, bodacc: 0, inpi: 0, autre: 0, ttc: 100, commentaire: '' })),
+      }),
+      'EcranFactures.Memoriser': (n, _d, _f, saisie) => { memoire.set(String(n), saisie) },
+    })
+    const vue = (numero: string) => <EcranFactures dossier={contexteDossier({ numero })} />
+    const { rerender } = render(vue('A'))
+    const cases = () => screen.getAllByRole('checkbox', { name: "Cocher l'article A" })
+    await screen.findByText('Articles de la facture F1')
+    fireEvent.click(cases()[1]!)
+    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '150.25' } })
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.Memoriser', 'A', 'D1', 'F1',
+      expect.objectContaining({ selection: ['2'], texte: '150.25' }))
+    rerender(vue('B'))
+    await screen.findByText('Articles de la facture F1')
+    expect(screen.getByLabelText<HTMLInputElement>('Montant encaisse').value).toBe('')
+    expect(cases().map(c => c.getAttribute('aria-checked'))).toEqual(['false', 'false'])
+    rerender(vue('A'))
+    await screen.findByText('Articles de la facture F1')
+    expect(screen.getByLabelText<HTMLInputElement>('Montant encaisse').value).toBe('150.25')
+    expect(cases().map(c => c.getAttribute('aria-checked'))).toEqual(['false', 'true'])
   })
 
   it('affiche le total et le reste comme l\'ecran Blazor', async () => {
