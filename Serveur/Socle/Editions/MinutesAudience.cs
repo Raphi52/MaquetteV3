@@ -330,11 +330,16 @@ public static class MinutesAudience
         // 7. Les mesures du tableau de tete (FormaterTableauPremierePage : 4 cm, 1 cm et 3 cm sans reglage).
         double[] mesures = [await CmAsync("REDA_TAILLE_LIGNE1_ENTETE", 4), await CmAsync("REDA_TAILLE_LIGNE2_ENTETE", 1), await CmAsync("REDA_LARGEUR_COL1_LIGNE2_ENTETE", 3)];
 
+        // GenerationReda.cs:1519 : le greffe décide des annexes indépendamment des DataMatrix.
+        var (annexes, motifPieces) = await PiecesMinuteReda.LireAsync(cn, idDecision, idInstance, numRole, numMinute,
+            code => ReglageAsync(cn, code, reglagesAu, ct), ct);
+        if (motifPieces is not null) return Refus(motifPieces);
+
         var paquet = new PaquetMinuteReda(idDecision, $"$doc_{idInstance}_{idDecision}.doc", jugement, gabarits.Entete, gabarits.Fin,
                                           texteEntete, sections,
                                           numerisee ? DataMatrix.Png("JUDO" + idDecision.ToString(CultureInfo.InvariantCulture)) : null,
                                           numerisee ? DataMatrix.Png("END/" + idDecision.ToString(CultureInfo.InvariantCulture)) : null,
-                                          numRole, mesures);
+                                          numRole, mesures, annexes);
         return new Preparation(paquet, null);
 
         async Task<double> CmAsync(string code, double parDefaut)

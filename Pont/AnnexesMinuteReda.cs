@@ -18,7 +18,12 @@ internal static class PdfMinuteReda
     {
         using var resultat = new PdfDocument();
         var police = annexes.Police.Equals("TimesNewRoman", StringComparison.OrdinalIgnoreCase) ? "Times New Roman" : annexes.Police;
-        var fonte = new XFont(police, annexes.Taille);
+        XFont fonte;
+        try { fonte = new XFont(police, annexes.Taille); }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException or IOException)
+        {
+            throw new InvalidDataException("La police de numérotation des annexes REDA est indisponible sur ce poste.", e);
+        }
         Ajouter(minute, 0);
         for (var i = 0; i < annexes.Pieces.Count; i++) Ajouter(annexes.Pieces[i], i + 1);
         using var flux = new MemoryStream();

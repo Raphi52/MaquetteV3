@@ -78,6 +78,7 @@ internal static partial class Programme
 
         // 6. « Publicités en attente » (PROC_EPENATTENTE, sa case « impression légale ») : la minute que la V3 pose, face a celles de RIG v2.
         await MinutesPublicitesEnAttenteAsync(v3, v2);
+        await AnnexesRedaAsync(v2);
     }
 
     /// <summary>Les minutes que RIG v2 a posees par « Publicités en attente » pour les decisions de l'audience du 24/03/2026 (decision -> edition de
