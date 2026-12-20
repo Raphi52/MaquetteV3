@@ -156,7 +156,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
     /// (ServiceCourriels.EnvoyerComposeAsync : hors production, un .eml dans la boite de depot) ; rend la phrase du message du geste. Le geste
     /// est deja enregistre : une panne de l'envoi est dite, jamais levee (comme RejetCommandesWeb.NotifierAsync). Lot 55 du plan-0b5d53ce.
     /// </summary>
-    private static Func<RigV3.Serveur.Socle.Courriels.CourrielCompose, CancellationToken, Task<string>> Courriels(HttpContext http, string greffe)
+    internal static Func<RigV3.Serveur.Socle.Courriels.CourrielCompose, CancellationToken, Task<string>> Courriels(HttpContext http, string greffe)
         => async (courriel, ct) =>
         {
             try

@@ -225,6 +225,9 @@ public static class MenuAccueil
                 new("Notifications",          "échanges entre greffes",             "PROC_VNOTIF"),
                 new("Demandes FNIG",          "alimenter le fichier des interdits", "PROC_FNIG"),
                 new("Retours LRAR",           "accusés de réception",               "PROC_RETOURLRAR"),
+                // Ecran NEUF de la V3 (lot 8 du plan-78e3a1ea, 20/12/2026) : PROC_JLR, PROC_BORDLRAR, PROC_RETOURLRAR et PROC_TraitementNpai
+                // reunis (Pont/EcranRecommandes.cs ; regles : Serveur/Socle/Recommandes).
+                new("Lettres recommandées",   "saisir, bordereau, retours, NPAI",   "PROC_RECOMMANDES"),
                 new("Coffre-fort",            "les pièces mises à l'abri",          "PROC_COFFRE_FORT"),
                 // Lot 8 du plan-72560f4a (19/12/2026) : retire le 03/12, refait (1 467 demandes TRANSDOC depuis 2025) -- les documents reçus
                 // du tribunal digital et du coffre-fort, leur numéro d'affaire saisi (Pont/EcransGeneres/ModifierEnvois.cs).
