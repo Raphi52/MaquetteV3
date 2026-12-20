@@ -30,7 +30,8 @@
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
-import { centimes, euros } from '../format'
+import { euros } from '../format'
+import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 import { PourLeDossier } from '../composants/PourLeDossier'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import {
@@ -38,7 +39,7 @@ import {
   actionsExportCopie, montant as texteMontant, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
-import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, ZoneSaisir, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 
 interface Ventilation {
   identifiant: string
@@ -56,9 +57,21 @@ interface Ventilation {
   idClient?: number
 }
 
-// Les modes de la saisie et leur code de RIG v2 (MODE_PAIEMENT : CH, VI, CB, ES) : « Valider » envoie le code, le serveur refuse un mode
-// absent de la table ou non utilisable en saisie (Serveur/Socle/EcransMain/EcritureEncaissements.cs).
-const CodesModes: Readonly<Record<string, string>> = { Cheque: 'CH', Virement: 'VI', 'Carte bancaire': 'CB', Especes: 'ES' }
+const modesDemo = [
+  { code: 'CH', libelle: 'Cheque' }, { code: 'VI', libelle: 'Virement' },
+  { code: 'CB', libelle: 'Carte bancaire' }, { code: 'ES', libelle: 'Especes' },
+  { code: 'RBT', libelle: 'Remboursement' },
+]
+
+// Aucun arrondi ni préfixe numérique accepté. Le texte en cours est la seule source du montant.
+function lireCentimes(texte: string): number | null {
+  const m = /^(-?)([0-9]+)(?:[.,]([0-9]{1,2}))?$/.exec(texte.trim())
+  if (!m) return null
+  const n = Number(`${m[1]}${m[2]}${(m[3] ?? '').padEnd(2, '0')}`)
+  return Number.isSafeInteger(n) && n !== 0 ? n : null
+}
+
+const texteEuros = (n: number) => `${n < 0 ? '-' : ''}${Math.floor(Math.abs(n) / 100)}.${String(Math.abs(n) % 100).padStart(2, '0')}`
 
 const Lignes: Ventilation[] = [
   { identifiant: 'V-2026-8801', affaire: '2026B00811 — Immatriculation', client: 'SELARL LEROY & ASSOCIES', abrege: 'LEROY', montant: 19485, soldeAffaire: 19485, soldeClient: 81240 },
@@ -83,6 +96,8 @@ export interface VueEncaissement {
   /** centimes */
   montant: number
   ventilations: Ventilation[]
+  modes?: { code: string; libelle: string }[]
+  adresseRecu?: string
   mode?: ModeLecture
   message?: string | null
 }
@@ -95,7 +110,7 @@ export interface ProprietesEcranEncaissements {
 
 export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaissements) {
   const [payeur, setPayeur] = useState('SELARL LEROY & ASSOCIES')
-  const [modePaiement, setModePaiement] = useState('Cheque')
+  const [modePaiement, setModePaiement] = useState('CH')
   // null tant que le pont n'a pas repondu (ou une fois la date effacee).
   const [dateVirement, setDateVirement] = useState<string | null>(null)
   const [recuDemande, setRecuDemande] = useState(true)
@@ -103,15 +118,20 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
   const [numTitre, setNumTitre] = useState('CH-4471902')
   const [commentaire, setCommentaire] = useState('')
   const [adresseRecu, setAdresseRecu] = useState('12 rue du Palais, 51100 Reims')
-  // Le texte saisi et la derniere valeur LISIBLE : comme le @bind d'un
-  // decimal, une saisie illisible ne remet pas le montant a zero.
   const [montantTexte, setMontantTexte] = useState('357.57')
-  const [montant, setMontant] = useState(centimes(357.57))
+  const [saisies, setSaisies] = useState<Record<string, string>>({})
   // Ouvert depuis une affaire : les ventilations cochees au depart sont les SIENNES
   // (aucune si elle n'en a pas), jamais celles d'autres affaires.
   // null : la demonstration (pas encore de reponse du pont, ou mode « demo »).
   const [vue, setVue] = useState<VueEncaissement | null>(null)
-  const lignes = vue ? vue.ventilations : Lignes
+  const modes = vue?.modes ?? modesDemo
+  const source = vue ? vue.ventilations : Lignes
+  const montant = lireCentimes(montantTexte)
+  const lignes = source.map((l) => {
+    const texte = source.length === 1 ? montantTexte : saisies[l.identifiant] ?? texteEuros(l.montant)
+    const valeur = lireCentimes(texte)
+    return { ...l, texte, montant: valeur ?? 0, invalide: valeur === null }
+  })
   const repris = vue ? null : EncaissementRepris
   const [choisies, setChoisies] = useState<ReadonlySet<string>>(() => new Set(dossier
     ? Lignes.filter((l) => numeroAffaire(l) === dossier.numero).map((l) => l.identifiant)
@@ -121,6 +141,8 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
   // « Valider » (le geste de RIG v2, écrit par le serveur) : son compte rendu, et la relecture du départ qu'il déclenche.
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
+  const [editions, setEditions] = useState<EditionGesteVue[]>([])
+  const [incertain, setIncertain] = useState(false)
   const [relecture, setRelecture] = useState(0)
   useEffect(() => {
     let perime = false
@@ -130,14 +152,23 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         // La base remplace la demonstration : l'encaissement de depart de RIG v2, ses ventilations cochees.
         setVue(v)
         setPayeur(v.payeur)
-        setMontant(v.montant)
-        setMontantTexte((v.montant / 100).toFixed(2))
+        setSaisies({})
+        setMontantTexte(texteEuros(v.montant))
+        const disponibles = v.modes ?? modesDemo
+        setModePaiement(disponibles.find(m => m.code === (v.montant < 0 ? 'RBT' : 'CH'))?.code ?? disponibles[0]?.code ?? '')
         setBanque('')
         setNumTitre('')
-        setAdresseRecu('')
+        setAdresseRecu(v.adresseRecu ?? '')
         setChoisies(new Set(v.ventilations.map((l) => l.identifiant)))
+        setEnvoi(false)
       })
-      .catch(() => { /* pas de pont (tests, page hors WebView2) : la demonstration reste */ })
+      .catch(() => {
+        if (perime || !relecture) return
+        setVue({ mode: 'erreur', message: 'Paiement enregistré. Impossible de relire le solde.', montant: 0, payeur: '', ventilations: [] })
+        setMontantTexte('')
+        setChoisies(new Set())
+        setEnvoi(false)
+      })
     return () => { perime = true }
   }, [numeroDossier, relecture])
 
@@ -148,13 +179,8 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
     return () => { perime = true }
   }, [])
 
-  function saisirMontant(texte: string) {
-    setMontantTexte(texte)
-    const valeur = Number.parseFloat(texte)
-    if (Number.isFinite(valeur)) setMontant(centimes(valeur))
-  }
-
   function basculer(id: string) {
+    if (envoi) return
     setChoisies((avant) => {
       const s = new Set(avant)
       if (!s.delete(id)) s.add(id)
@@ -162,25 +188,49 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
     })
   }
 
-  const ventile = lignes.filter((l) => choisies.has(l.identifiant)).reduce((s, l) => s + l.montant, 0)
-  const nonVentile = montant - ventile
+  const choix = lignes.filter((l) => choisies.has(l.identifiant))
+  const initiale = source[0]?.idAffaire ?? null
+  const somme = choix.reduce((s, l) => s + l.montant, 0)
+  const invalide = choix.find(l => l.invalide)
+  const ventile = invalide || !Number.isSafeInteger(somme) ? null : somme
+  const nonVentile = montant === null || ventile === null || !Number.isSafeInteger(montant - ventile) ? null : montant - ventile
+  function erreurSaisie() {
+    if (!choix.length) return null
+    if (montant === null) return 'Montant non nul attendu, avec deux décimales au maximum.'
+    if (!modePaiement) return 'Aucun mode de paiement disponible.'
+    if (montant < 0 && !['RBT', 'REG', 'PROFI'].includes(modePaiement)) return 'Montant négatif interdit pour ce mode de paiement.'
+    if (montant > 0 && modePaiement === 'RBT') return 'Le montant du remboursement doit être négatif.'
+    if (initiale !== null && !choix.some(l => l.idAffaire === initiale)) return 'Sélectionnez une ligne de l’affaire de départ.'
+    if (invalide) return `Montant à corriger pour ${invalide.affaire} · montant non nul, deux décimales au maximum.`
+    if (ventile === null) return 'Montant total trop élevé.'
+    if (choix.some(l => Math.sign(l.montant) !== Math.sign(montant))) return 'Les montants des lignes doivent avoir le même signe que le paiement.'
+    if (nonVentile !== 0) return 'La somme des lignes doit être égale au montant encaissé.'
+    if (recuDemande && !adresseRecu.trim()) return 'Renseignez l’adresse du reçu ou décochez son émission.'
+    return null
+  }
+  const erreur = erreurSaisie()
+  const bloque = vue?.mode !== 'serveur' || envoi || incertain || !choix.length || erreur !== null
 
   /** « Valider » : l'encaissement et ses ventilations choisies, écrits par le serveur ; fait, le départ du dossier est relu (le reste dû). */
   async function valider() {
-    if (!vue) return
+    if (bloque || montant === null) return
     setEnvoi(true)
+    setAnnonce(null)
+    setEditions([])
     try {
-      const choix = vue.ventilations.filter((l) => choisies.has(l.identifiant))
       const r = await appeler<ResultatGesteVue>('EcranEncaissements.Enregistrer', {
-        payeur, mode: CodesModes[modePaiement] ?? modePaiement, date: dateVirement, banque, numTitre, montant, commentaire,
-        affaireInitiale: vue.ventilations[0]?.idAffaire ?? null,
+        payeur, mode: modePaiement, date: dateVirement, banque, numTitre, montant, commentaire,
+        recuDemande, adresseRecu: recuDemande ? adresseRecu.trim() : '', affaireInitiale: initiale,
         ventilations: choix.map((l) => ({ idAffaire: l.idAffaire ?? 0, idClient: l.idClient ?? 0, montant: l.montant })),
       })
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
+      if (r.fait) {
+        setEditions(r.editions ?? [])
+        setRelecture((n) => n + 1)
+      } else setEnvoi(false)
     } catch {
-      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
-    } finally {
+      setIncertain(true)
+      setAnnonce({ refus: 'Enregistrement non confirmé. Vérifiez le solde avant toute nouvelle saisie.' })
       setEnvoi(false)
     }
   }
@@ -197,7 +247,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
   const montantMax = affichees.reduce((m, l) => Math.max(m, l.montant), 0)
   const clients = [...new Set(lignes.map((l) => l.abrege))]
   const parClient = (abrege: string) => lignes.filter((l) => l.abrege === abrege).reduce((s, l) => s + l.montant, 0)
-  const euro = (c: number) => texteMontant(c / 100)
+  const euro = (c: number | null) => c === null ? '—' : texteMontant(c / 100)
   // La case coche une ligne pour la copier ou l'exporter ; le clic sur la ligne, lui, la ventile (choisies).
   const selection = useSelectionListe(affichees.map((l) => l.identifiant))
   const cochees = affichees.filter((l) => selection.estCochee(l.identifiant))
@@ -218,10 +268,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Mode</span>
             <select className="rig-saisie-champ__saisie" value={modePaiement} onChange={(e) => setModePaiement(e.target.value)}>
-              <option>Cheque</option>
-              <option>Virement</option>
-              <option>Carte bancaire</option>
-              <option>Especes</option>
+              {modes.map(m => <option key={m.code} value={m.code}>{m.libelle}</option>)}
             </select>
           </label>
           <label className="rig-saisie-champ">
@@ -239,18 +286,18 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
           </label>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Montant encaisse</span>
-            <input className="rig-saisie-champ__saisie" type="number" step="0.01"
-                   value={montantTexte} onChange={(e) => saisirMontant(e.target.value)} />
+            <input className="rig-saisie-champ__saisie" inputMode="decimal" aria-invalid={montant === null} disabled={envoi}
+                   value={montantTexte} onChange={(e) => setMontantTexte(e.target.value)} />
           </label>
           <button className={`rig-bascule${recuDemande ? ' rig-bascule--actif' : ''}`}
-                  onClick={() => setRecuDemande(!recuDemande)}>
+                  aria-pressed={recuDemande} disabled={envoi} onClick={() => setRecuDemande(!recuDemande)}>
             <span className="rig-bascule__temoin"></span>
             <span>Emettre un recu</span>
           </button>
           {recuDemande && (
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Adresse du recu</span>
-              <textarea className="rig-saisie-champ__saisie" rows={2}
+              <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={255} disabled={envoi}
                         value={adresseRecu} onChange={(e) => setAdresseRecu(e.target.value)}></textarea>
             </label>
           )}
@@ -267,8 +314,9 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
 
         {/* fix-ok: ajout du geste, pas un correctif -- mesure le 28/11/2026 au banc du parcours : PROC_ENCAISS « geste non prouve » ;
             l'ecran n'avait aucun bouton pour valider un encaissement (lot 12). */}
+        {erreur && vue?.mode === 'serveur' && <p className="rig-eg-annonce" role="alert">{erreur}</p>}
         {vue && (
-          <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || choisies.size === 0}
+          <button type="button" className="rig-bouton rig-bouton--fort" disabled={bloque}
                   onClick={() => { void valider() }}>
             Valider l'encaissement
           </button>
@@ -279,11 +327,12 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
       <ListeModerne etiquette="Ventilations">
         <EnteteListe titre="Ventilations"
                      synthese={<>{choisies.size}{` choisie(s) sur ${lignes.length} · `}<b>{euro(ventile)}</b>{' ventile(s) sur '}<b>{euro(montant)}</b>
-                       {' · '}{nonVentile === 0 ? 'solde nul' : <><b>{euro(nonVentile)}</b>{' a ventiler'}</>}</>}
+                       {' · '}{nonVentile === null ? 'Montant à corriger' : nonVentile === 0 ? 'solde nul' : <><b>{euro(nonVentile)}</b>{' a ventiler'}</>}</>}
                      filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une ventilation…',
                                valider: () => { if (affichees.length === 1) basculer(affichees[0]!.identifiant) } }} />
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Ventilations" /> : <ProvenanceEcran mode="demo" quoi="Ventilations" />}
 
+        <TableauEditionsGeste key={relecture} editions={editions} />
         <CartesChiffrees cartes={[
           { cle: 'ventile', titre: 'Ventile', valeur: euro(ventile), complement: `sur ${euro(montant)}`,
             teinte: 'vert',
@@ -329,8 +378,17 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                     <td className="rig-table__mono">{ligne.identifiant}</td>
                     <CelluleIdentite nom={ligne.client} objet={ligne.abrege} titre={`${ligne.client} — ${ligne.abrege}`} />
                     <td title={ligne.affaire}>{ligne.affaire}</td>
-                    <td className="rig-lm-droite" title={euro(ligne.montant)}>
-                      <MontantBarre valeur={ligne.montant} max={montantMax} texte={euro(ligne.montant)} />
+                    <td className="rig-lm-droite">
+                      {vue && choisi ? (
+                        <input className="rig-saisie-champ__saisie" inputMode="decimal" disabled={envoi}
+                               aria-label={`Montant pour ${ligne.affaire}`} aria-invalid={ligne.invalide}
+                               value={ligne.texte} onClick={e => e.stopPropagation()}
+                               onChange={e => {
+                                 const texte = e.target.value
+                                 if (source.length === 1) setMontantTexte(texte)
+                                 else setSaisies(avant => ({ ...avant, [ligne.identifiant]: texte }))
+                               }} />
+                      ) : <MontantBarre valeur={ligne.montant} max={montantMax} texte={euro(ligne.montant)} />}
                     </td>
                     <td className="rig-lm-droite rig-table__mono">{euros(ligne.soldeAffaire)} / {euros(ligne.soldeClient)}</td>
                     <td>{choisi && <PointEtat teinte="vert">oui</PointEtat>}</td>
@@ -349,7 +407,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                           fichier: 'encaissement-ventilations-selection.csv',
                           entetes: ['N identifiant', 'Client', 'Abrege', 'Affaire', 'Montant', 'Solde affaire', 'Solde client', 'Ventile'],
                           lignes: () => cochees.map((l) => [
-                            l.identifiant, l.client, l.abrege, l.affaire, euros(l.montant), euros(l.soldeAffaire), euros(l.soldeClient),
+                            l.identifiant, l.client, l.abrege, l.affaire, l.invalide ? '' : euros(l.montant), euros(l.soldeAffaire), euros(l.soldeClient),
                             choisies.has(l.identifiant) ? 'oui' : '',
                           ]),
                         })} />

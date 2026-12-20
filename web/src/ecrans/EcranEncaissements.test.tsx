@@ -43,9 +43,9 @@ describe('EcranEncaissements', () => {
 
     fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '194.85' } })
     expect(compte(container)).toBe('1 choisie(s) sur 4 · 194,85 € ventile(s) sur 194,85 € · solde nul')
-    // Une saisie illisible garde le dernier montant lisible (le @bind d'un decimal).
     fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '' } })
-    expect(compte(container)).toBe('1 choisie(s) sur 4 · 194,85 € ventile(s) sur 194,85 € · solde nul')
+    expect(compte(container)).toContain('Montant à corriger')
+    expect(compte(container)).not.toContain('solde nul')
   })
 
   it('les cartes filtrent l\'affichage sans rien cocher : ventilations choisies, puis un client', async () => {
@@ -167,6 +167,110 @@ describe('EcranEncaissements : provenance de l encaissement', () => {
     render(<EcranEncaissements />)
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(screen.queryByText('SELARL LEROY & ASSOCIES')).toBeNull()
+  })
+})
+
+describe('Saisie réelle et message adressé au pont', () => {
+  const ligne = { identifiant: '4200201', idAffaire: 4200201, idClient: 12, affaire: 'Affaire A',
+    client: 'CLIENT DU BANC', abrege: 'BANC', montant: 24000, soldeAffaire: 24000, soldeClient: 24000 }
+  const autre = { ...ligne, identifiant: '4200202', idAffaire: 4200202, affaire: 'Affaire B', montant: 6000, soldeAffaire: 6000 }
+  const saisir = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const valider = () => fireEvent.click(screen.getByRole('button', { name: "Valider l'encaissement" }))
+  async function ouvrirDossier(ventilations = [ligne], avecRecu = false) {
+    const depart = vi.fn().mockReturnValueOnce({ mode: 'serveur', payeur: ligne.client, ventilations,
+      montant: ventilations.reduce((s, l) => s + l.montant, 0) })
+      .mockReturnValue({ mode: 'serveur', payeur: ligne.client, montant: 14000, ventilations: [{ ...ligne, montant: 14000, soldeAffaire: 14000 }] })
+    const enregistrer = vi.fn().mockResolvedValue({ fait: true, message: 'Enregistré' })
+    installerFauxPont({ 'EcranEncaissements.DateDuJour': () => '2026-12-20', 'EcranEncaissements.Depart': depart,
+      'EcranEncaissements.Enregistrer': enregistrer })
+    const { container } = render(<EcranEncaissements dossier={contexteDossier({ numero: 'S12-ENC' })} />)
+    await screen.findByText('Affaire A')
+    if (!avecRecu) fireEvent.click(screen.getByRole('button', { name: 'Emettre un recu' }))
+    return { container, depart, enregistrer }
+  }
+
+  it('effacer 240, saisir un montant incomplet, arrondi, nul ou hors limites ne transmet rien', async () => {
+    const { enregistrer, container } = await ouvrirDossier()
+    for (const texte of ['', '-', '1.', '240,', '240abc', '2.4e2', '240.001', '2 40', '0', '90071992547409.92']) {
+      saisir('Montant encaisse', texte)
+      valider()
+      expect(enregistrer, texte).not.toHaveBeenCalled()
+      expect(screen.getByRole('alert').textContent).toMatch(/montant/i)
+      expect(compte(container)).not.toContain('solde nul')
+    }
+  })
+
+  it('100 sur 240, sans reçu, envoie 100 sur la ligne puis relit les 140 dus', async () => {
+    const { container, depart, enregistrer } = await ouvrirDossier()
+    saisir('Montant encaisse', '100,00')
+    expect(compte(container)).toContain('100,00 € ventile(s) sur 100,00 € · solde nul')
+    valider()
+    valider()
+    expect(enregistrer).toHaveBeenCalledTimes(1)
+    expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ montant: 10000, mode: 'CH', recuDemande: false, adresseRecu: '',
+      ventilations: [{ idAffaire: 4200201, idClient: 12, montant: 10000 }] }))
+    await waitFor(() => expect(compte(container)).toContain('140,00 € ventile(s) sur 140,00 €'))
+    expect(depart).toHaveBeenLastCalledWith('S12-ENC')
+    expect(depart).toHaveBeenCalledTimes(2)
+  })
+
+  it('garde le paiement intégral et exige une adresse si le reçu est demandé', async () => {
+    const { enregistrer } = await ouvrirDossier([ligne], true)
+    valider()
+    expect(enregistrer).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert').textContent).toMatch(/adresse/i)
+    saisir('Adresse du recu', '7 rue du Banc\n38000 TEST')
+    valider()
+    expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ montant: 24000, recuDemande: true, adresseRecu: '7 rue du Banc\n38000 TEST',
+      ventilations: [{ idAffaire: 4200201, idClient: 12, montant: 24000 }] }))
+  })
+
+  it('répartit au centime, refuse un écart et une ligne incomplète, ne décoche pas au clic dans le champ', async () => {
+    const { container, enregistrer } = await ouvrirDossier([ligne, autre])
+    saisir('Montant encaisse', '100')
+    fireEvent.click(screen.getByLabelText('Montant pour Affaire A'))
+    saisir('Montant pour Affaire A', '60,01')
+    saisir('Montant pour Affaire B', '39.98')
+    expect(compte(container)).toContain('0,01 € a ventiler')
+    valider()
+    saisir('Montant pour Affaire B', '')
+    valider()
+    expect(enregistrer).not.toHaveBeenCalled()
+    saisir('Montant pour Affaire B', '39.99')
+    expect(compte(container)).toContain('100,00 € ventile(s) sur 100,00 € · solde nul')
+    valider()
+    expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ montant: 10000, ventilations: [
+      { idAffaire: 4200201, idClient: 12, montant: 6001 }, { idAffaire: 4200202, idClient: 12, montant: 3999 }] }))
+  })
+
+  it('retirer une ligne exclut sa saisie, retirer l’affaire initiale bloque la validation', async () => {
+    const { enregistrer } = await ouvrirDossier([ligne, autre])
+    fireEvent.click(screen.getByText('Affaire A'))
+    saisir('Montant encaisse', '60')
+    valider()
+    expect(enregistrer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('Affaire A'))
+    saisir('Montant pour Affaire B', 'invalide')
+    fireEvent.click(screen.getByText('Affaire B'))
+    saisir('Montant encaisse', '240')
+    valider()
+    expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ montant: 24000,
+      ventilations: [{ idAffaire: 4200201, idClient: 12, montant: 24000 }] }))
+  })
+
+  it('le remboursement exige un montant négatif et le chèque le refuse', async () => {
+    const { enregistrer } = await ouvrirDossier()
+    saisir('Montant encaisse', '-10,50')
+    valider()
+    expect(screen.getByRole('option', { name: 'Remboursement' })).toBeTruthy()
+    saisir('Mode', 'RBT')
+    saisir('Montant encaisse', '10.50')
+    valider()
+    expect(enregistrer).not.toHaveBeenCalled()
+    saisir('Montant encaisse', '-10,50')
+    valider()
+    expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ mode: 'RBT', montant: -1050,
+      ventilations: [{ idAffaire: 4200201, idClient: 12, montant: -1050 }] }))
   })
 })
 

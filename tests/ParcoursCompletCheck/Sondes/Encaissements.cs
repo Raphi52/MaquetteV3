@@ -1,5 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.EcransMain;
 using RigV3Desktop.Pont;
+using UglyToad.PdfPig;
 
 namespace ParcoursCompletCheck;
 
@@ -18,6 +22,7 @@ namespace ParcoursCompletCheck;
 public sealed class SondeEncaissements : ISondeEcran
 {
     private const string Dossier = "S12-ENC", Facture = "S12-ENC-0001";
+    private const string Adresse = "7 rue du Banc\n38000 TEST";
 
     public string Code => "PROC_ENCAISS";
 
@@ -34,6 +39,7 @@ public sealed class SondeEncaissements : ISondeEcran
 
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
         INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200201, @aujourdhui, 'SONDE 12 ENCAISSEMENT');
+        INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES (4200202, @aujourdhui, 'SONDE 12 SECONDE AFFAIRE');
         INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_ID_AFFRE, DMND_NUM_INDICATIF, DMND_NOM)
         VALUES (4200201, 'S12E0000001', 'V', 'IMM', DATEADD(day, -1, @aujourdhui), 4200201, '{Dossier}', 'SONDE 12 ENCAISSEMENT');
         INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_DATE_CREATION, FACTU_ID_CLIEN,
@@ -57,16 +63,54 @@ public sealed class SondeEncaissements : ISondeEcran
         EncaissementSaisi Saisie(long ventile) => new(depart.Payeur, JeuComptable.Mode, jour, "BANQUE DE LA SONDE", "CHQ-S12-0001", 10000, "Sonde du parcours",
             v.IdAffaire, [new VentilationSaisie(v.IdAffaire, v.IdClient, ventile)]);
         var jumeau = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, Saisie(9000));
-        var r = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, Saisie(10000));
+        var saisie = Saisie(10000);
+        // Message de l'écran désérialisé comme par le pont.
+        var avecRecu = JsonSerializer.Deserialize<EncaissementSaisi>(JsonSerializer.Serialize(new
+        {
+            saisie.Payeur, saisie.Mode, saisie.Date, saisie.Banque, saisie.NumTitre, saisie.Montant, saisie.Commentaire,
+            saisie.AffaireInitiale, saisie.Ventilations, RecuDemande = true, AdresseRecu = Adresse,
+        }))!;
+        var r = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, avecRecu);
         if (!r.Fait || r.Ids is not [var id]) return new(false, false, $"Valider l'encaissement de 100,00 : refusé « {r.Message} »");
 
         var relu = await EcranEncaissements.DepartAsync(client, c.Greffe, Dossier);
         var montant = await c.Valeur($"SELECT CAST(ENCMT_MONTANT AS decimal(19, 2)) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = {id}");
         var ventile = await c.Valeur($"SELECT CAST(SUM(VENTI_MONTANT) AS decimal(19, 2)) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = {id} AND VENTI_ID_AFFRE = {v.IdAffaire} AND VENTI_ID_CLIEN = {v.IdClient}");
         var mode = await c.Valeur($"SELECT ENCMT_MODE_PAIEMENT FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = {id}");
+        async Task<bool> RefuseAsync(string total, string ligne)
+        {
+            var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
+            {
+                [RoutesEncaissements.ChampMode] = JeuComptable.Mode, [RoutesEncaissements.ChampMontant] = total,
+                [RoutesEncaissements.ChampVentilation(1)] = $"{v.IdAffaire}|{v.IdClient}|{ligne}",
+            });
+            try
+            {
+                await client.EnvoyerAsync<GesteEcran, ResultatGeste>(RoutesEcransMain.Pour(RoutesEncaissements.Enregistrer, c.Greffe), geste);
+                return false;
+            }
+            catch (ErreurServeur erreur) when (erreur.CodeHttp == 422) { return true; }
+        }
+        var strict = await RefuseAsync("100.001", "100.00") && await RefuseAsync("100.00", "100.001")
+                     && await RefuseAsync("1,00", "100.00") && await RefuseAsync("100.", "100.00");
+        var nombre = await c.Valeur($"""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION m
+            JOIN v2.ENCAISSEMENT e ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID
+            WHERE e.ENCMT_ID_ENCMT = {id}
+            """);
+        if (!strict || nombre != "1" || r.Editions is not [{ Produite: true } edition])
+            return new(true, false, $"Centimes stricts : {strict}, reçu demandé sur 100,00 : {nombre} édition(s) en base, {r.Editions.Length} au pont.");
+        var doc = await EcranGenere.OuvrirEditionAsync(client, c.Greffe, edition.IdEdition, _ => throw new InvalidOperationException("PDF attendu"));
+        if (doc is not { Mode: "pdf", Document: { Type: "application/pdf", Pages: [var pdf] } })
+            return new(true, false, $"Reçu non consultable : {doc.Message}");
+        using var lu = PdfDocument.Open(pdf);
+        var contenu = lu.GetPage(1).Text;
+        if (lu.NumberOfPages != 1 || !new[] { "100,00", "7 rue du Banc", "38000 TEST", depart.Payeur, "CHQ-S12-0001" }.All(t => contenu.Contains(t, StringComparison.Ordinal))
+            || contenu.Contains("12 rue du Bilan", StringComparison.Ordinal))
+            return new(true, false, "Montant, adresse ou paiement incorrect dans le PDF du reçu.");
         var preuve = $"encaissement n°{id} ; SELECT : montant {montant}, ventilé {ventile} sur l'affaire {v.IdAffaire}, mode {mode} ; relu par le pont sur {Dossier} : " +
                      $"{relu.Ventilations.Length} ventilation(s), reste dû {(relu.Montant / 100m).ToString("0.00", CultureInfo.InvariantCulture)} (avant : 240.00) ; " +
-                     $"jumeau à 90,00 ventilés refusé « {jumeau.Message} »";
+                     $"jumeau à 90,00 ventilés refusé « {jumeau.Message} ». Centimes stricts, un reçu PDF ouvert et lu : 100,00, adresse modifiée.";
         await JeuComptable.PauseCaptureAsync(c, VariablePause, $"encaissement={id}");
         return relu is { Mode: "serveur", Montant: 14000, Ventilations: [{ Montant: 14000 }] } && montant == "100.00" && ventile == "100.00"
                && mode == JeuComptable.Mode && !jumeau.Fait && jumeau.Message.Contains("somme des ventilations", StringComparison.Ordinal)
