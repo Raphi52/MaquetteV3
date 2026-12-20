@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.Comptes;
@@ -27,6 +30,40 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
 
     public void Brancher(IEndpointRouteBuilder routes)
     {
+        void Lecture<T>(string route, Func<SqlConnection, Appelant, string, T, CancellationToken, Task<IResult>> lire)
+            => routes.MapPost(route, (string greffe, [Microsoft.AspNetCore.Mvc.FromBody] T demande, HttpContext http,
+                CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
+                => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+                {
+                    if (await droits.AppelantAsync(http, commune, cn, ct) is not { } agent)
+                        return Results.Json(new { motif = AdressesCommandesWeb.AccesRefuse }, statusCode: StatusCodes.Status403Forbidden);
+                    return await lire(cn, agent, greffe, demande, ct);
+                })).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
+        static IResult Consulter(object? valeur) => valeur is null
+            ? Results.Json(new { motif = AdressesCommandesWeb.AccesRefuse }, statusCode: StatusCodes.Status403Forbidden)
+            : Results.Ok(valeur);
+        Lecture<int>(RoutesCommandesWeb.Adresse, async (cn,a,g,id,ct) => Consulter(await AdressesCommandesWeb.LireAsync(cn,a,g,id,ct)));
+        Lecture<int>(RoutesCommandesWeb.Enveloppe, async (cn,a,g,id,ct) => Consulter(await EcritureCommandesWeb.LireEnveloppeAsync(cn,a,g,id,ct)));
+        Lecture<RechercheLocalitesCommande>(RoutesCommandesWeb.Localites, async (cn,a,g,r,ct) => Consulter(await AdressesCommandesWeb.LocalitesAsync(cn,a,g,r,ct)));
+        Lecture<RechercheVoiesCommande>(RoutesCommandesWeb.Voies, async (cn,a,g,r,ct) => Consulter(await AdressesCommandesWeb.VoiesAsync(cn,a,g,r,ct)));
+
+        GesteFaitMain.PublierPourGreffe(routes, RoutesCommandesWeb.Correction, EcritureCommandesWeb.Ecran, nameof(AdressesCommandesWeb),
+            EcritureCommandesWeb.Gestes, async (g, greffe, ct) =>
+            {
+                if (g.Demande.Valeurs.GetValueOrDefault(nameof(CorrectionCommande)) is not { } json)
+                    return IssueGeste.Refuser("Correction absente.");
+                CorrectionCommande? correction;
+                try { correction = JsonSerializer.Deserialize<CorrectionCommande>(json); }
+                catch (JsonException) { return IssueGeste.Refuser("Correction illisible."); }
+                return correction is null ? IssueGeste.Refuser("Correction absente.")
+                    : await AdressesCommandesWeb.CorrigerAsync(g, greffe, correction, ct);
+            });
+        GesteFaitMain.PublierPourGreffe(routes, RoutesCommandesWeb.Envoyer, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
+            EcritureCommandesWeb.Gestes, async (g, greffe, ct) =>
+                g.Demande.Valeurs.Count == 0 && g.Demande.Ids is [var cle] && int.TryParse(cle, out var id)
+                    ? await EcritureCommandesWeb.EnvoyerEnveloppeAsync(g, greffe, new(id), ct)
+                    : IssueGeste.Refuser("Sélectionnez une seule commande de l'enveloppe."));
         routes.MapPost(LectureDecisionCommandeWeb.Route, (string greffe, LectureDecisionCommandeWeb demande, HttpContext http,
             CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
@@ -48,9 +85,15 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Ce que l'écran montre (lot 4 du plan « Commandes web : automate de traitement ») : les comptes de toute la base et les lignes du
         // tableau de sa tuile (LectureCommandesWeb.LireTableauAsync) ; un tableau inconnu est refusé (400).
-        routes.MapPost(RoutesCommandesWeb.Tableau, (string greffe, RechercheCommandesWeb recherche, CatalogueGreffes c, CancellationToken ct)
+        routes.MapPost(RoutesCommandesWeb.Tableau, (string greffe, RechercheCommandesWeb recherche, CatalogueGreffes c,
+            HttpContext http, ServiceDroits droits, BaseRig commune, CancellationToken ct)
             => LectureCommandesWeb.TableauConnu(recherche.Tableau)
-                ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, greffe, ct)))
+                ? ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
+                {
+                    var agent = await droits.AppelantAsync(http, commune, cn, ct);
+                    var corrections = agent is not null && await AdressesCommandesWeb.AutoriseAsync(cn, agent, greffe, ct);
+                    return Results.Ok(await LectureCommandesWeb.LireTableauAsync(cn, recherche, greffe, ct, corrections));
+                })
                 : Task.FromResult(Results.Json(new { motif = $"Tableau inconnu : « {recherche.Tableau} »." }, statusCode: StatusCodes.Status400BadRequest)))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Les dossiers et les non-inscrits les plus vraisemblables d'une commande que l'automate n'a pas rattachée, et ceux que l'agent cherche dans son champ
@@ -73,10 +116,14 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.MettreEnAttente, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
                               EcritureCommandesWeb.Gestes, EcritureCommandesWeb.JouerAsync);
         GesteFaitMain.PublierPourGreffe(routes, RoutesTraitementCommandesWeb.Valider, EcritureCommandesWeb.Ecran, nameof(EcritureCommandesWeb),
-                                       EcritureCommandesWeb.Gestes, EcritureCommandesWeb.ValiderAsync);
+                                       EcritureCommandesWeb.Gestes, EcritureCommandesWeb.ValiderAsync, EcritureCommandesWeb.ApresTraitementAsync);
         // Rejeter (lot 1 du plan « Commandes web : parité complète avec NéoRIG à jour ») : le courriel à Infogreffe part APRÈS le rejet validé.
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.Rejeter, EcritureCommandesWeb.Ecran, nameof(RejetCommandesWeb),
-                              EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, RejetCommandesWeb.NotifierAsync);
+                              EcritureCommandesWeb.Gestes, RejetCommandesWeb.JouerAsync, async (fait, ct) =>
+                              {
+                                  var rejet = await RejetCommandesWeb.NotifierAsync(fait, ct);
+                                  return await EcritureCommandesWeb.ApresTraitementAsync(fait with { Resultat = rejet }, ct);
+                              });
         // « Créer le non-inscrit » d'une commande sans débiteur, déclenché par l'agent après confirmation (lot 2 du plan-0bad6f9f) : repris s'il
         // porte déjà ce SIREN, sinon créé comme NéoRIG (CreationNonInscritCommandesWeb.cs).
         GesteFaitMain.Publier(routes, RoutesTraitementCommandesWeb.CreerNonInscrit, EcritureCommandesWeb.Ecran, nameof(CreationNonInscritCommandesWeb),

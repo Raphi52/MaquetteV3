@@ -11,6 +11,12 @@ public static class RoutesCommandesWeb
 {
     public const string Commandes = "/ecrans-main/{greffe}/commandes-web";
     public const string Tableau = "/ecrans-main/{greffe}/commandes-web/tableau";
+    public const string Adresse = Commandes + "/destinataire";
+    public const string Localites = Adresse + "/localites";
+    public const string Voies = Adresse + "/voies";
+    public const string Correction = Adresse + "/corriger";
+    public const string Enveloppe = Commandes + "/enveloppe";
+    public const string Envoyer = Enveloppe + "/envoyer";
     /// <summary>Les dossiers RCS et les non-inscrits les plus vraisemblables pour une commande que l'automate n'a pas rattachée : POST
     /// <see cref="RecherchePropositions"/>, rend <see cref="EntreprisesLues"/>, le plus vraisemblable d'abord.</summary>
     public const string Propositions = "/ecrans-main/{greffe}/commandes-web/propositions";
@@ -86,7 +92,7 @@ public sealed record CommandeWebLue(int Id, string Reference, string NumeroSuivi
                                     string NumeroGestion = "", string NumeroAffaire = "", bool FluxIllisible = false,
                                     EditionCommandeLue[]? Editions = null, string Email = "", string ValideePar = "",
                                     string NomDossier = "", bool DossierNonInscrit = false, string AutreGreffe = "",
-                                    AdresseEntreprise? AdresseEntreprise = null, string? ProduitDuFlux = null);
+                                    AdresseEntreprise? AdresseEntreprise = null, string? ProduitDuFlux = null, bool EnAttenteEnvoi = false);
 
 /// <summary>
 /// L'adresse de l'entreprise visée par une commande, telle que son flux la porte (adresseRequisition : adresse, codePostal,

@@ -378,6 +378,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                 await NoterAsync(g.Base, g.Transaction, g.Agent, c, famille, true, fait.Message, trouves.Length, jeton);
             return issue;
         }, cn, geste, automate, maintenant, numeros, ct);
+        resultat = await EcritureCommandesWeb.CompleterEnveloppeAsync(cn, greffe, automate, geste, resultat, numeros, maintenant, true, ct);
         // Les certificats doivent être édités. Un échec du courriel reste signalé à part.
         if (resultat.Fait) return new PassageAutomate(c.Id, c.Reference, famille, true, resultat.Message, Avertissement: resultat.Avertissement);
         // Traitée entre-temps (ou disparue) : elle n'est plus à traiter, il n'y a rien à noter.

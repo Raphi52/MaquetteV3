@@ -176,6 +176,14 @@ public static partial class AdressesCommandesWeb
         return source;
     }
 
+    internal static DestinataireCommande LivraisonCorrigee(SqlDataReader r, FluxCommandeWeb flux, string? pays)
+    {
+        string? T(string champ) => Texte(r, champ);
+        var voie = Joindre(T("NumeroVoie"), T("ComplementNumero"), T("TypeVoie"), T("NomVoie"));
+        return new AdresseLivraison(T("PreAdresse"), voie, T("SuiteAdresse"), T("BoitePostale"),
+            T("CodePostal"), T("Localite"), T("Pays")).SousLeNom(flux.NomRequerant, pays, flux.EmailLivraison);
+    }
+
     private static Source? LireSource(SqlDataReader r)
     {
         var correction = r["CMDWB_ID_ADRBS_CORRIGEE"] as int?;
@@ -189,16 +197,10 @@ public static partial class AdressesCommandesWeb
         var adresse = r["Id"] is DBNull ? DepuisFlux(flux,pays) :
             new AdresseLivraison(T("PreAdresse"),Voie(T("Genre")?.ToLowerInvariant() ?? T("TypeVoie")),T("SuiteAdresse"),
                 T("BoitePostale"),T("CodePostal"),T("Localite"),T("Pays") ?? "FRA");
-        var lignes = flux.LignesLivraison.ToArray();
-        if (correction.HasValue)
-        {
-            var suite = Joindre(adresse.LieuDit,adresse.BoitePostale is { } bp ? "BP " + bp : null);
-            lignes = [.. new[] { flux.NomRequerant, adresse.Complement, Voie(T("TypeVoie")), suite }
-                .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!)];
-            pays = T("Iso2") ?? (France(adresse.Pays) ? "FR" : adresse.Pays);
-            flux = flux with { LignesLivraison = lignes, CodePostalLivraison = adresse.CodePostal, LocaliteLivraison = adresse.Localite };
-        }
-        var effectif = new DestinataireCommande(flux.NomRequerant,lignes,flux.CodePostalLivraison,flux.LocaliteLivraison,pays,flux.EmailLivraison);
+        var effectif = correction.HasValue
+            ? LivraisonCorrigee(r, flux, T("Iso2") ?? (France(adresse.Pays) ? "FR" : adresse.Pays))
+            : new DestinataireCommande(flux.NomRequerant, [.. flux.LignesLivraison], flux.CodePostalLivraison, flux.LocaliteLivraison, pays, flux.EmailLivraison);
+        flux = flux with { LignesLivraison = effectif.Lignes, CodePostalLivraison = effectif.CodePostal, LocaliteLivraison = effectif.Localite };
         return new(T("CMDWB_ETAT")!,correction,nom,adresse,effectif,flux with { Livraison = effectif.Livraison },brut is not { Length: > 0 });
     }
 
@@ -242,12 +244,12 @@ public static partial class AdressesCommandesWeb
     // Un seul point d'entrée de l'édition pour les plis individuels et groupés. Les anciens bancs
     // sans colonne de correction continuent de livrer le flux original.
     internal static async Task<(FluxCommandeWeb? Flux, string? Refus)> LivraisonEffectiveAsync(GesteEnCours geste,
-        int id, FluxCommandeWeb? recu, CancellationToken ct)
+        string greffe, int id, FluxCommandeWeb? recu, CancellationToken ct)
     {
         if (!(await EditionsV2.ColonnesAsync(geste,"v2.COMMANDE_WEB",ct)).Contains("CMDWB_ID_ADRBS_CORRIGEE"))
             return (recu,null);
-        var greffe = await GreffeAutoriseAsync(geste.Base,geste.Agent,ct,geste);
-        if (greffe is null || await SourceAsync(geste.Base,id,greffe,geste,ct) is not { } s) return (null,AccesRefuse);
+        // Le greffe vient de la validation ou du pli déjà autorisé, y compris pour le compte interne de l'automate.
+        if (await SourceAsync(geste.Base,id,greffe,geste,ct) is not { } s) return (null,AccesRefuse);
         if (s.FluxAbsent || s.Flux.Illisible) return (null,"livraison absente ou illisible");
         // EditionsCommandeWebV2.cs:144-151. La correction reste autorisée pour un pays étranger.
         if (s.Effectif.CodePays is { Length: > 0 } pays && pays != "FR")

@@ -151,7 +151,8 @@ public sealed record PanneauCw(int Id, string Titre, int Rang, string Type, Etat
 
 public sealed record ChampAdresseCw(string Cle, string Libelle, bool Large, string Valeur);
 public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, string[] Lignes, string[] Alertes,
-                                   bool AdresseCorrigee);
+                                   bool AdresseCorrigee, int? Id = null, int Revision = 0, PaysLivraison[]? Pays = null,
+                                   LocaliteCommande[]? Localites = null, VoieCommande[]? Voies = null, string? Erreur = null);
 
 /// <summary>
 /// Tout ce que web/src/ecrans/EcranCommandesWeb.tsx affiche. <c>Rapide</c> : le
@@ -450,7 +451,8 @@ public sealed partial class SessionCommandesWeb
         Selection = null;
         BandeOuverte = null;
         MotifSaisi = string.Empty;
-        CoordonneesOuvertes = false;
+        FermerCoordonnees();
+        commandeDuPli = null;
     }
 
     private void Choisir(CommandeRecue c)
@@ -466,7 +468,8 @@ public sealed partial class SessionCommandesWeb
         RapprochementDeplie = false;
         BandeOuverte = null;
         MotifSaisi = string.Empty;
-        CoordonneesOuvertes = false;
+        FermerCoordonnees();
+        commandeDuPli = null;
         (CreationOuverte, RefusCreation) = (false, null);
 
         RechSiren = c.Siren;
@@ -790,7 +793,15 @@ public sealed partial class SessionCommandesWeb
         CoordonneesOuvertes = true;
     }
 
-    private void FermerCoordonnees() => CoordonneesOuvertes = false;
+    private void FermerCoordonnees()
+    {
+        CoordonneesOuvertes = saisieAdresse = false;
+        adresseLue = null;
+        localites = [];
+        voies = [];
+        erreurAdresse = insee = null;
+        revisionAdresse = 0;
+    }
 
     /// <summary>Repartit les lignes d'une adresse dans les champs : nom en tete, code postal et ville en dernier.</summary>
     private void RemplirAdresse(IReadOnlyList<string> lignes)
@@ -882,7 +893,8 @@ public sealed partial class SessionCommandesWeb
             case "FermerPanneau": FermerPanneau(); break;
 
             // ---- en-tete du panneau
-            case "OuvrirCoordonnees": OuvrirCoordonnees(); break;
+            case "OuvrirCoordonnees" when !EnBase: OuvrirCoordonnees(); break;
+            case "OuvrirCoordonnees": Message = (SansEcriture, "avertissement"); break;
             case "Consulter" when Texte(valeur) is "Kbis" or "EtatSynthese": ConsulterLocalement(); break;
             case "EnvoyerSansAttendre": EnvoyerSansAttendre(); break;
 
@@ -929,7 +941,10 @@ public sealed partial class SessionCommandesWeb
 
             // ---- coordonnees du destinataire
             case "FermerCoordonnees": FermerCoordonnees(); break;
-            case "Adresse": Adresse[Texte(valeur, "cle")] = Texte(valeur, "valeur"); break;
+            case "Adresse":
+                if (!EnBase && CoordonneesOuvertes && Selection?.EstTraitee == false)
+                    Adresse[Texte(valeur, "cle")] = Texte(valeur, "valeur");
+                break;
             case "EnregistrerAdresse": EnregistrerAdresse(); break;
             case "RevenirAdresseRecue": RevenirAdresseRecue(); break;
 
@@ -1153,14 +1168,14 @@ public sealed partial class SessionCommandesWeb
 
     private PanneauCw VuePanneau(CommandeRecue c)
     {
-        var enveloppe = TraitementCommandes.Enveloppe(Toutes, c);
-        EnveloppeCw? vueEnveloppe = enveloppe.Count > 1
+        var enveloppe = Membres(c);
+        EnveloppeCw? vueEnveloppe = enveloppe.Count > 1 || EnBase && c.EnvoiGroupeEnAttente
             ? new EnveloppeCw(c.Reference,
                 enveloppe.Where(x => x.Id != c.Id).Select(mb => new MembreCw(mb.Id,
                     $"{TraitementCommandes.Libelle(mb.Famille)} : {TraitementCommandes.Libelle(mb.Etat)}",
                     TraitementCommandes.IconeEtat(mb.Etat), TraitementCommandes.Libelle(mb.Famille))).ToArray(),
-                TraitementCommandes.EtatEnveloppe(enveloppe),
-                enveloppe.Any(x => x.EnvoiGroupeEnAttente))
+                EnBase ? EtatPli() : TraitementCommandes.EtatEnveloppe(enveloppe),
+                EnBase ? commandeDuPli == c.Id && pli?.PeutEnvoyer == true : enveloppe.Any(x => x.EnvoiGroupeEnAttente))
             : null;
 
         var saisie = c.Etat == EtatCommande.SaisieManuelle && !EnBase
@@ -1397,9 +1412,10 @@ public sealed partial class SessionCommandesWeb
 
     private CoordonneesCw VueCoordonnees(CommandeRecue selection)
     {
+        var champs = ChampsAdresse.Select(ch => new ChampAdresseCw(ch.Cle, ch.Libelle, ch.Large, Adresse[ch.Cle])).ToArray();
+        if (adresseLue is { } fiche) return VueAdresse(fiche, champs);
         var lignes = LignesEnveloppe();
-        return new CoordonneesCw(selection.EstTraitee,
-            ChampsAdresse.Select(ch => new ChampAdresseCw(ch.Cle, ch.Libelle, ch.Large, Adresse[ch.Cle])).ToArray(),
+        return new CoordonneesCw(selection.EstTraitee, champs,
             lignes.ToArray(),
             TraitementCommandes.ControlerAdresse(lignes, Adresse["Pays"]).ToArray(),
             selection.AdresseCorrigee.Length > 0);

@@ -137,7 +137,14 @@ internal static partial class BancAutomate
                 DMND_NOM varchar(255) NULL, DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_ID_UTLST int NULL, DMND_NUM_INDICATIF varchar(14) NULL,
                 DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
                 DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
+            ALTER TABLE v2.DEMANDE ADD DMND_ID_DMND_MERE int NULL;
+            CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) PRIMARY KEY, R_PAYS_CODE_PAYS_2C varchar(2),
+                R_PAYS_LIBELLE_ECRAN varchar(80), R_PAYS_UTILISABLE_SAISIE bit, R_PAYS_CEE bit);
+            INSERT v2.PAYS VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
+            CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(40));
+            INSERT v2.TYPE_VOIE VALUES ('R','Rue');
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
+                CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9319',
                 CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
@@ -225,6 +232,10 @@ internal static partial class BancAutomate
             INSERT INTO v2.PROCEDURE_COLLECTIVE VALUES (3191201, 3190005, 0, NULL, 'O', NULL);
             """);
         await Sql(SchemaCertificats);
+        await Sql("""
+            INSERT v2.COMMUNE VALUES ('38185','GRENOBLE',NULL,'38000',NULL,0),('38999','AUTRE',NULL,'38000',NULL,0),
+                ('38998','AUTRE',NULL,'38000',NULL,0),('38185','GRENOBLE',NULL,'38100',NULL,0);
+            """);
         async Task Commande(int id, string origine, string reference, int famille, string etat, string? siren, string denomination, bool avecFlux)
             => await Sql("""
                 INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
@@ -334,10 +345,58 @@ internal static partial class BancAutomate
         try { client = new ClientServeur(new Uri("http://localhost/"), app.GetTestServer().CreateHandler()); }
         finally { Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, null); }
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
+        await Sql("""
+            -- Le siège de BaseDecisions.cs:255-258 réserve 3190806.
+            SET IDENTITY_INSERT rec.Adresse ON;
+            INSERT rec.Adresse (Id,NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo) VALUES
+                (3190901,'3','R','DE LA LIBERTÉ','38000','GRENOBLE','38185','FRA','1'),
+                (3190902,'4','R','DE LA LIBÉRATION','38000','GRENOBLE','38185','FRA','1');
+            SET IDENTITY_INSERT rec.Adresse OFF;
+            """);
         var vueAgent = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
         try
         {
-            await EcranCommandesWeb.AgirAsync(client, Greffe, vueAgent.Session, "Choisir", V(3190409));
+            Task<VueCommandesWeb> Geste(string nom, object? valeur = null)
+                => EcranCommandesWeb.AgirAsync(client, Greffe, vueAgent.Session, nom, V(valeur));
+            foreach (var id in new[] { 3190401, 3190409 })
+            {
+                await Geste("Choisir", id);
+                await Geste("OuvrirCoordonnees");
+                int revision = 0;
+                Task<VueCommandesWeb> Champ(string cle, string valeur, string? insee = null)
+                    => Geste("Adresse", new { id, revision = ++revision, cle, valeur, insee });
+                var cp = await Champ("CodePostal", "38000");
+                Exiger(cp.Coordonnees?.Localites?.Length == 3, "communes et homonymes par la route postale");
+                await Champ("Localite", "AUTRE");
+                Exiger((await Champ("Voie", "12 bis lib")).Coordonnees?.Voies is [], "pas de voie pour une commune ambiguë");
+                var choix = await Champ("Localite", "GRENOBLE", "38185");
+                Exiger(choix.Coordonnees?.Voies?.Any(v => v.Saisie == "12 bis Rue DE LA LIBERTÉ") == true,
+                    "voie de la commune choisie, avec le numéro et le complément");
+                var apercu = await Champ("Voie", "12 bis Rue DE LA LIBERTÉ");
+                string[] bloc = ["ETUDE AUTOMATE BANC","12 bis Rue DE LA LIBERTÉ","38000 GRENOBLE"];
+                Exiger(apercu.Coordonnees?.Lignes.SequenceEqual(bloc) == true && apercu.Coordonnees.Alertes.Length == 0,
+                    "aperçu exact du pli sans fausse alerte hors UE");
+                var sauvee = await Geste("EnregistrerAdresse", new { id });
+                var rouverteAdresse = await Geste("OuvrirCoordonnees");
+                Exiger(sauvee.Message?.Severite == "succes" && rouverteAdresse.Coordonnees is { AdresseCorrigee: true } corrigee
+                    && corrigee.Lignes.SequenceEqual(bloc), $"correction enregistrée puis rouverte ({sauvee.Message?.Texte})");
+                await Geste("FermerCoordonnees");
+            }
+            async Task<string[]> LivraisonDuTableau()
+            {
+                var lignes = await client.EnvoyerAsync<RechercheCommandesWeb, CommandesWebLues>(
+                    RoutesEcransMain.Pour(RoutesCommandesWeb.Tableau, Greffe), new(TableauxCommandesWeb.ATraiter));
+                return lignes.Lignes.Single(c => c.Id == 3190409).Livraison ?? [];
+            }
+            Exiger((await LivraisonDuTableau()).Contains("12 bis Rue DE LA LIBERTÉ"),
+                "la lecture de la commande retrouve le bloc corrigé de l'agent habilité");
+            await Sql("DELETE FROM soc.RoleFonction WHERE Role='BANC_AUTOMATE' AND Fonction='PROC_COMMANDES_WEB'");
+            try
+            {
+                Exiger(!(await LivraisonDuTableau()).Contains("12 bis Rue DE LA LIBERTÉ"),
+                    "la liste ne divulgue pas la correction après retrait de PROC_COMMANDES_WEB");
+            }
+            finally { await Sql("INSERT soc.RoleFonction (Role,Fonction) VALUES ('BANC_AUTOMATE','PROC_COMMANDES_WEB')"); }
             await EcranCommandesWeb.AgirAsync(client, Greffe, vueAgent.Session, "Retenir", V("D3190001"));
             var validee = await EcranCommandesWeb.AgirAsync(client, Greffe, vueAgent.Session, "Decider", V("Valider"));
             Exiger(validee.Message is { Severite: "succes" } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190409") == "V",
@@ -383,6 +442,18 @@ internal static partial class BancAutomate
         var (demandeAuto, demandeAgent) = (await Demande(3190401), await Demande(3190409));
         var (editionsAuto, editionsAgent) = (await Editions(3190401), await Editions(3190409));
         var (etatAuto, etatAgent) = (await CommandeEtat(3190401), await CommandeEtat(3190409));
+        foreach (var id in new[] { 3190401, 3190409 })
+            Exiger(await Valeur($"""
+                SELECT COUNT(*) FROM v2.COMMANDE_WEB c
+                JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=c.CMDWB_ID_DMND
+                LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
+                LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
+                WHERE c.CMDWB_ID_CMDWB={id}
+                  AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|12 bis Rue DE LA LIBERTÉ|38000 GRENOBLE'
+                  AND (e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM' OR (e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP'
+                    AND i.INFDS_CODE_POSTAL='38000' AND i.INFDS_LOCALITE_POSTALE='GRENOBLE'
+                    AND i.INFDS_BLOC_ADRESSE=e.DMNED_BLOC_ADRESSE_DESTINATAIRE))
+                """) == "2", $"{id} : bloc postal corrigé sur la lettre et la pièce en file");
         Exiger(demandeAuto.Length > 0 && demandeAuto == demandeAgent && demandeAuto.StartsWith("CMD_WEB|V|", StringComparison.Ordinal)
                && demandeAuto.Contains("|3190001|2019B19001|", StringComparison.Ordinal),
             $"demande de la validation de l'automate = celle de l'agent (automate « {demandeAuto} », agent « {demandeAgent} »)");
@@ -838,7 +909,104 @@ internal static partial class BancAutomate
         finally { EcranCommandesWeb.Fermer(vueAgentL.Session); }
 
         await Reglage("1");
+        // Deux validations par l'automate. La première commande porte la correction déjà saisie.
+        await Groupe(3190621, "IG-PLI-AUTO");
+        await Sql("""
+            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_ADRBS_CORRIGEE=(
+                SELECT CMDWB_ID_ADRBS_CORRIGEE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190409)
+            WHERE CMDWB_ID_CMDWB=3190621;
+            """);
+        var passePli = await Lancer();
+        Exiger(passePli.Statut == HttpStatusCode.OK && await Valeur("""
+            SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
+            JOIN v2.DEMANDE_EDITION lettre ON lettre.DMNED_ID_DMND=d.DMND_ID_DMND_MERE
+            JOIN v2.DEMANDE_EDITION piece ON piece.DMNED_ID_DMND=d.DMND_ID_DMND
+            WHERE c.CMDWB_ID_CMDWB IN (3190621,3190622) AND c.CMDWB_ETAT='V'
+              AND lettre.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|12 bis Rue DE LA LIBERTÉ|38000 GRENOBLE'
+              AND piece.DMNED_BLOC_ADRESSE_DESTINATAIRE=CASE WHEN c.CMDWB_ID_CMDWB=3190621 THEN lettre.DMNED_BLOC_ADRESSE_DESTINATAIRE
+                  ELSE 'ETUDE AUTOMATE BANC|60 AV DE LA VALLEE|13520 PARADOU' END
+            """) == "2", $"automate : pli groupé, lettre et adresses effectives des deux pièces ({passePli.R?.Message})");
+
         await DecisionsAsync(greffe.Connexion, http, client, Sql, Valeur, Lancer, Exiger);
+
+        // Même validation que l'écran, cette fois avec deux commandes du même pli.
+        await Reglage("0");
+        async Task Groupe(int id, string reference)
+        {
+            await Commande(id, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
+            await Commande(id + 1, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
+            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_NUMERO_SUIVI=CONCAT(@r,'-',CMDWB_ID_CMDWB) WHERE CMDWB_REFERENCE_COMMANDE=@r", ("@r", reference));
+        }
+        await Groupe(3190601, "IG-PLI-ESSAI");
+        var groupe = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
+        try
+        {
+            Task<VueCommandesWeb> GestePli(string nom, object? valeur = null)
+                => EcranCommandesWeb.AgirAsync(client, Greffe, groupe.Session, nom, V(valeur));
+            async Task<VueCommandesWeb> ValiderPli(int id)
+            {
+                await GestePli("Choisir", id);
+                await GestePli("Retenir", "D3190001");
+                return await GestePli("Decider", "Valider");
+            }
+            await GestePli("Choisir", 3190601);
+            await GestePli("OuvrirCoordonnees");
+            await GestePli("Adresse", new { id = 3190601, revision = 1, cle = "Voie", valeur = "99 RUE DU TEST" });
+            await GestePli("EnregistrerAdresse", new { id = 3190601 });
+            var correction = await GestePli("OuvrirCoordonnees");
+            await GestePli("RevenirAdresseRecue", new { id = 3190601 });
+            var retour = await GestePli("OuvrirCoordonnees");
+            Exiger(correction.Coordonnees?.Lignes.Contains("99 RUE DU TEST") == true
+                && retour.Coordonnees is { AdresseCorrigee:false } origine && origine.Lignes.Contains("60 AV DE LA VALLEE"),
+                "retour à l'adresse reçue par le dialogue");
+            await GestePli("FermerCoordonnees");
+            var premier = await ValiderPli(3190601);
+            var ouverte = await GestePli("Choisir", 3190602);
+            Exiger(ouverte.Panneau?.Enveloppe is { EnvoiEnAttente:true } && (await Editions(3190601)).Count == 0,
+                $"validation groupée différée sans édition prématurée ({premier.Message?.Texte}, {ouverte.Panneau?.Enveloppe?.Etat})");
+            await GestePli("Choisir", 3190601);
+            var lecture = await GestePli("OuvrirCoordonnees");
+            var refus = await GestePli("EnregistrerAdresse", new { id = 3190601 });
+            Exiger(lecture.Coordonnees?.LectureSeule == true && refus.Message?.Severite == "avertissement"
+                && await Valeur("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190601 AND CMDWB_ID_ADRBS_CORRIGEE IS NULL") == "1",
+                "commande traitée en lecture seule, écriture forcée refusée");
+            await GestePli("FermerCoordonnees");
+            await GestePli("Choisir", 3190602);
+            var envoi = await GestePli("EnvoyerSansAttendre", new { id = 3190602 });
+            var bis = await GestePli("EnvoyerSansAttendre", new { id = 3190602 });
+            Exiger(envoi.Message?.Texte.Contains("mise en file pour 1") == true && bis.Message?.Severite == "avertissement"
+                && envoi.Panneau?.Enveloppe is { EnvoiEnAttente:false }
+                && await Valeur("""
+                    SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
+                    JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND IN (d.DMND_ID_DMND,d.DMND_ID_DMND_MERE)
+                    LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
+                    LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
+                    WHERE c.CMDWB_ID_CMDWB=3190601 AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|60 AV DE LA VALLEE|13520 PARADOU'
+                      AND ((e.DMNED_ID_DMND=d.DMND_ID_DMND AND e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM')
+                        OR (e.DMNED_ID_DMND=d.DMND_ID_DMND_MERE AND e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP'
+                            AND i.INFDS_BLOC_ADRESSE=e.DMNED_BLOC_ADRESSE_DESTINATAIRE))
+                    """) == "2", $"deux demandes, un seul pli à l'adresse rétablie ({envoi.Message?.Texte})");
+            var fin = await ValiderPli(3190602);
+            Exiger(fin.Message?.Texte.Contains("mise en file pour 1") == true && (await Editions(3190602)).Count == 1
+                && (await Editions(3190601)).Count == 1, $"dernière décision, seule la nouvelle commande part en file ({fin.Message?.Texte})");
+
+            // Facultatif : laisser la vraie fenêtre jouer sur un autre pli du banc, jamais sur une base partagée.
+            if (Environment.GetEnvironmentVariable("RIGV3_CAPTURE_COMMANDES") is { Length: > 0 } dossier)
+            {
+                await Groupe(3190611, "IG-PLI-CAPTURE");
+                await GestePli("Relire");
+                await ValiderPli(3190611);
+                var fichier = Path.Combine(dossier, "donnees.json");
+                await File.WriteAllTextAsync(fichier, JsonSerializer.Serialize(new
+                {
+                    serveur = serveurBancs.DataSource, copie = greffe.Nom, baseV3 = greffe.Nom, commune = commune.Nom,
+                    greffe = Greffe, nomGreffe = "Banc", compte = Administrateur, nomAgent = "Banc",
+                    source = "CommandesWebCheck", prepareesLe = DateTime.Now
+                }));
+                while (File.Exists(Path.Combine(dossier, "pause"))) await Task.Delay(500);
+            }
+        }
+        finally { EcranCommandesWeb.Fermer(groupe.Session); }
 
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));

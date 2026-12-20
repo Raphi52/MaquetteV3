@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -96,6 +98,59 @@ public static partial class EcritureCommandesWeb
         return (cle, membres);
     }
 
+    // Même clé que GroupeAsync, sans charger les éditions pour les commandes individuelles.
+    private static async Task<bool> PartageEnveloppeAsync(GesteEnCours geste, string greffe, int id,
+        string origine, string reference, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(reference)) return false;
+        await using var r = await geste.LireAsync("""
+            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB
+            WHERE CMDWB_ID_CMDWB<>@id AND CMDWB_CODE_GREFFE=@g AND CMDWB_ORIGINE=@origine AND CMDWB_REFERENCE_COMMANDE=@ref
+            """, ct, new("@id", id), new("@g", greffe), new("@origine", origine), new("@ref", reference));
+        while (await r.ReadAsync(ct))
+            if (r.GetString(0).Trim() == origine && r.GetString(1) == reference) return true;
+        return false;
+    }
+
+    // TraiterLotCommandesWebService.cs:125-152. La décision est acquise, le pli a sa transaction.
+    internal static Task<ResultatGeste> ApresTraitementAsync(GesteEnregistre fait, CancellationToken ct)
+        => CompleterEnveloppeAsync(fait.Base, fait.Greffe, fait.Agent, fait.Geste, fait.Resultat,
+            fait.Services.GetRequiredService<DistributeurNumeros>(), DateTime.Now, false, ct);
+
+    internal static async Task<ResultatGeste> CompleterEnveloppeAsync(SqlConnection cn, string greffe, Appelant agent,
+        GesteEcran geste, ResultatGeste resultat, DistributeurNumeros numeros, DateTime maintenant, bool automate, CancellationToken ct)
+    {
+        if (!resultat.Fait || geste.Ids is not [var cle] || !int.TryParse(cle, out int id)) return resultat;
+        ResultatGeste Suite(string texte, bool alerte = false) => resultat with
+        {
+            Message = $"{resultat.Message} {texte}", Avertissement = resultat.Avertissement || alerte
+        };
+        try
+        {
+            // Le dernier geste peut être un rejet. Ne lancer l'édition que si une validation attend réellement.
+            await using (var cmd = new SqlCommand("""
+                SELECT TOP (1) 1 FROM v2.COMMANDE_WEB c
+                JOIN v2.COMMANDE_WEB m ON m.CMDWB_REFERENCE_COMMANDE=c.CMDWB_REFERENCE_COMMANDE AND m.CMDWB_ORIGINE=c.CMDWB_ORIGINE
+                JOIN rec.EditionCommandeWeb a ON a.IdCommande=m.CMDWB_ID_CMDWB AND a.IdDemande=m.CMDWB_ID_DMND
+                WHERE c.CMDWB_ID_CMDWB=@id AND m.CMDWB_ETAT='V'
+                """, cn))
+            {
+                cmd.Parameters.AddWithValue("@id", id);
+                if (await cmd.ExecuteScalarAsync(ct) is null) return resultat;
+            }
+            var envoi = await EcrivainsEcrans.JouerAsync(Ecran, nameof(EcritureCommandesWeb),
+                (g, jeton) => EnvoyerPliAsync(g, greffe, new(id), jeton, attendreLeGroupe:true, automate),
+                cn, new GesteEcran(TypeGeste.Decider, [cle], new Dictionary<string, string>()), agent, maintenant, numeros, ct);
+            return Suite(envoi.Message, envoi.Avertissement || !envoi.Fait && envoi.Message != AttendGroupe);
+        }
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException or JsonException or OperationCanceledException)
+        {
+            return Suite($"État de l'enveloppe non confirmé ({ex.GetType().Name}). Relisez la commande avant de réessayer.", true);
+        }
+    }
+
+    private const string AttendGroupe = "L'enveloppe attend encore des commandes à traiter.";
+
     public static async Task<EnveloppeCommandeLue?> LireEnveloppeAsync(SqlConnection cn, Appelant agent, string greffe,
         int id, CancellationToken ct)
     {
@@ -104,7 +159,7 @@ public static partial class EcritureCommandesWeb
         if (cle is null) return null;
         int pretes = groupe.Count(m => m.Pret);
         return new(groupe.Count, groupe.Count(m => m.Retient), pretes, groupe.Count(m => m.EnAttente && !m.Pret),
-            cle.Origine != "MAN" && pretes > 0);
+            cle.Origine != "MAN" && pretes > 0, groupe.Count(m => m.Etat == "V" && m.Editee), [.. groupe.Select(m => m.Id)]);
     }
 
     // Pour les états d'endettement, le serveur sait composer les pièces depuis les types et quantités
@@ -114,10 +169,10 @@ public static partial class EcritureCommandesWeb
 
     // TraiterLotCommandesWebService.cs:118-129,243-258. Appel interne après la validation et le rattachement.
     // Les pièces viennent exclusivement du calcul de ValiderAsync, jamais de la demande d'envoi.
-    internal static async Task<IssueGeste> RetenirEditionAsync(GesteEnCours geste, string greffe, int id, int demande,
-        List<DocumentValidation>? documents, CancellationToken ct)
+    private static async Task<IssueGeste> RetenirEditionAsync(GesteEnCours geste, string greffe, int id, int demande,
+        List<DocumentValidation>? documents, CancellationToken ct, bool automate = false)
     {
-        if (!MemeCommande(geste, id) || !await AdressesCommandesWeb.AutoriseAsync(geste.Base, geste.Agent, greffe, ct, geste))
+        if (!MemeCommande(geste, id) || !await PeutTraiterAsync(geste, greffe, automate, ct))
             return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
         var valeurs = geste.Demande.Valeurs;
         var (mails, refus) = EnvoisCommandesWeb.Resoudre(valeurs);
@@ -158,11 +213,11 @@ public static partial class EcritureCommandesWeb
     }
 
     private static async Task<(Validee? Validation, string? Refus)> RelireValidationAsync(GesteEnCours geste,
-        MembrePli membre, ChoixPli choix, int? operateur, CancellationToken ct)
+        string greffe, MembrePli membre, ChoixPli choix, int? operateur, CancellationToken ct)
     {
         if (membre.Dossier != choix.Dossier || membre.Gestion != choix.Gestion || membre.Famille != choix.Famille ||
             membre.Numero.Length == 0 || membre.Demande is not int demande) return (null, CibleDisparue);
-        var (flux, refus) = await AdressesCommandesWeb.LivraisonEffectiveAsync(geste, membre.Id, null, ct);
+        var (flux, refus) = await AdressesCommandesWeb.LivraisonEffectiveAsync(geste, greffe, membre.Id, null, ct);
         if (flux is null) return (null, refus);
         // Comme ValiderAsync (EcritureCommandesWeb.cs:209-227), relire la fiche, y compris pour un non-inscrit.
         bool nonInscrit = choix.NonInscrit.HasValue;
@@ -179,17 +234,25 @@ public static partial class EcritureCommandesWeb
 
     // TraiterLotCommandesWebService.cs:166-181,222-308. L'envoi explicite ignore l'attente des autres
     // commandes, jamais les contrôles de validation. Un refus annule tout le geste, validation antérieure intacte.
-    public static async Task<IssueGeste> EnvoyerEnveloppeAsync(GesteEnCours geste, string greffe,
+    private static Task<bool> PeutTraiterAsync(GesteEnCours geste, string greffe, bool automate, CancellationToken ct)
+        => automate ? Task.FromResult(geste.Agent.CompteWindows == AutomateCommandesWeb.CompteWindows)
+                    : AdressesCommandesWeb.AutoriseAsync(geste.Base, geste.Agent, greffe, ct, geste);
+
+    public static Task<IssueGeste> EnvoyerEnveloppeAsync(GesteEnCours geste, string greffe,
         EnvoiEnveloppeCommande envoi, CancellationToken ct, bool attendreLeGroupe = false)
+        => EnvoyerPliAsync(geste, greffe, envoi, ct, attendreLeGroupe, false);
+
+    private static async Task<IssueGeste> EnvoyerPliAsync(GesteEnCours geste, string greffe,
+        EnvoiEnveloppeCommande envoi, CancellationToken ct, bool attendreLeGroupe, bool automate)
     {
         int id = envoi.IdCommande;
-        if (!MemeCommande(geste, id) || !await AdressesCommandesWeb.AutoriseAsync(geste.Base, geste.Agent, greffe, ct, geste))
+        if (!MemeCommande(geste, id) || !await PeutTraiterAsync(geste, greffe, automate, ct))
             return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
         var (cle, groupe) = await GroupeAsync(geste.Base, greffe, id, geste, ct);
         if (cle is null) return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
         if (cle.Origine == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
         if (attendreLeGroupe && groupe.Any(m => m.Retient))
-            return IssueGeste.Refuser("L'enveloppe attend encore des commandes à traiter.");
+            return IssueGeste.Refuser(AttendGroupe);
         var pretes = groupe.Where(m => m.Pret).ToArray();
         var exclues = groupe.Where(m => m.EnAttente && !m.Pret).Select(m => m.Id).ToArray();
         string? avertissement = exclues.Length == 0 ? null : $"Pièces ou demande manquantes, commandes non incluses : {string.Join(", ", exclues)}.";
@@ -201,7 +264,7 @@ public static partial class EcritureCommandesWeb
         {
             var choix = JsonSerializer.Deserialize<ChoixPli>(membre.Choix!);
             if (choix is null || choix.Documents.All(d => d.Maquette == MaquetteLettre)) return IssueGeste.Refuser(RienADelivrer);
-            var (validation, refus) = await RelireValidationAsync(geste, membre, choix, operateur, ct);
+            var (validation, refus) = await RelireValidationAsync(geste, greffe, membre, choix, operateur, ct);
             if (validation is null) return IssueGeste.Refuser($"Commande {membre.Id} non mise en file : {refus}.");
             editions.Add((validation, choix));
         }

@@ -104,7 +104,7 @@ internal static class BancEnveloppes
         }
         await using var cn = await db.OuvrirAsync();
         Task<EnveloppeCommandeLue?> Lire() => EcritureCommandesWeb.LireEnveloppeAsync(cn,db.Agent,g,1,default);
-        exiger(await Lire() is { Nombre:7, RestentATraiter:2, Pretes:2, SansPieces:1, PeutEnvoyer:true },
+        exiger(await Lire() is { Nombre:7, EditionsEnFile:1, Membres:[1,2,3,4,5,6,7], RestentATraiter:2, Pretes:2, SansPieces:1, PeutEnvoyer:true },
             "proposition relue, commande déjà éditée exclue et pièces inconnues distinguées");
         exiger(!(await Envoyer(1,auto:true)).Fait, "l'envoi automatique attend la fin des traitements");
         exiger(!(await db.Jouer(1,(geste,ct) => EcritureCommandesWeb.EnvoyerEnveloppeAsync(geste,g,new(2),ct))).Fait,
@@ -121,7 +121,7 @@ internal static class BancEnveloppes
         exiger(resultats.Count(x => x.Fait) == 1 && resultats.Single(x => x.Fait) is { Avertissement:true, Ids:["1","2"] } ok &&
             ok.Message.Contains("en file", StringComparison.OrdinalIgnoreCase) && ok.Message.Contains("7"),
             "deux appels concurrents, une seule mise en file : " + string.Join(" / ", resultats.Select(x => x.Message)));
-        exiger(await Lire() is { Pretes:0, PeutEnvoyer:false, SansPieces:1, RestentATraiter:2 }, "statut relu après mise en file");
+        exiger(await Lire() is { Pretes:0, EditionsEnFile:3, PeutEnvoyer:false, SansPieces:1, RestentATraiter:2 }, "statut relu après mise en file");
         exiger(!(await Envoyer(2)).Fait && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 4,
             "répétition sans duplication de la lettre ni des deux pièces");
         exiger(await db.Sql("""

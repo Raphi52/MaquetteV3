@@ -65,6 +65,7 @@ import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
 import { appeler, ecouter } from '../pont'
 import { useConsultation } from './commandesWeb/Consultation'
+import { Coordonnees, type CoordonneesCw } from './commandesWeb/Coordonnees'
 import { ConfirmationDecision, DecisionCertificat, type DecisionCw } from './commandesWeb/Decisions'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -251,8 +252,6 @@ export interface PanneauCw {
   decision?: DecisionCw | null
   passageReussi?: boolean | null
 }
-export interface ChampAdresseCw { cle: string; libelle: string; large: boolean; valeur: string }
-export interface CoordonneesCw { lectureSeule: boolean; champs: ChampAdresseCw[]; lignes: string[]; alertes: string[]; adresseCorrigee: boolean }
 export interface VueCommandesWeb {
   session: string
   tuiles: TuileCw[]
@@ -697,6 +696,7 @@ function titreTraitement(t: TraiteeCw) {
  *  lecteurs d'ecran, pendant que la CSS le fait ressortir. */
 function Panneau({ session, p, suivante, geste, sortant = false }: { session: string; p: PanneauCw; suivante: LigneCw | null; geste: Geste; sortant?: boolean }) {
   const consultation = useConsultation(session, p, sortant)
+  const [envoi, envoyer] = useState<EnveloppeCw | null>(null)
   if (!sortant && consultation.vue) return consultation.vue
   const texte = (champ: string) => (valeur: string) => geste('Texte', { champ, valeur })
   const pied = p.pied
@@ -737,7 +737,10 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
               ))}{' '}· <span className="rig-tcw__discret">{p.enveloppe.etat}</span>
             </span>
             {p.enveloppe.envoiEnAttente && (
-              <button className="rig-tcw__lien" onClick={() => geste('EnvoyerSansAttendre')}>Envoyer sans attendre</button>
+              <button className="rig-tcw__lien" disabled={envoi === p.enveloppe} onClick={() => {
+                envoyer(p.enveloppe)
+                geste('EnvoyerSansAttendre', { id: p.id })
+              }}>{envoi === p.enveloppe ? 'Mise en file…' : 'Envoyer sans attendre'}</button>
             )}
           </div>
         )}
@@ -910,51 +913,6 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
       )}
       {p.guichet?.choix && <ChoixClient c={p.guichet.choix} geste={geste} />}
     </section>
-  )
-}
-
-function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
-  return (
-    <div className="rig-voile" onClick={() => geste('FermerCoordonnees')}>
-      <div className="rig-tcw__dialogue" role="dialog" aria-label="Coordonnées du destinataire" onClick={(e) => e.stopPropagation()}>
-        <div className="rig-tcw__dialogue-titre">Coordonnées du destinataire</div>
-        {d.lectureSeule && (
-          <div className="rig-tcw__discret">Commande déjà traitée : l'adresse se consulte sans se modifier.</div>
-        )}
-        <div className="rig-tcw__dialogue-corps">
-          <div className="rig-tcw__adresse">
-            {d.champs.map((ch) => (
-              <label key={ch.cle} className={`rig-saisie-champ ${ch.large ? 'rig-saisie-champ--pleine' : ''}`}>
-                <span className="rig-saisie-champ__libelle">{ch.libelle}</span>
-                <Saisie className="rig-saisie-champ__saisie" disabled={d.lectureSeule}
-                        valeur={ch.valeur} changer={(valeur) => geste('Adresse', { cle: ch.cle, valeur })} />
-              </label>
-            ))}
-          </div>
-          <div className="rig-tcw__enveloppe-apercu">
-            <span className="rig-tcw__libelle-fiche">Aperçu de l'enveloppe</span>
-            <div className="rig-tcw__fenetre-enveloppe">
-              {d.lignes.map((l, i) => <div key={i}>{l}</div>)}
-            </div>
-          </div>
-        </div>
-        {d.alertes.map((a, i) => (
-          <div key={i} className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente">{a}</div>
-        ))}
-        {d.adresseCorrigee && (
-          <div className="rig-tcw__discret">Adresse corrigée : c'est elle qui sera imprimée sur les documents.</div>
-        )}
-        <div className="rig-tcw__dialogue-pied">
-          {!d.lectureSeule && d.adresseCorrigee && (
-            <button className="rig-bouton" onClick={() => geste('RevenirAdresseRecue')}>Revenir à l'adresse reçue</button>
-          )}
-          {!d.lectureSeule && (
-            <button className="rig-bouton rig-bouton--fort" onClick={() => geste('EnregistrerAdresse')}>Enregistrer l'adresse</button>
-          )}
-          <button className="rig-bouton" onClick={() => geste('FermerCoordonnees')}>Fermer</button>
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -1317,7 +1275,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       {/* Les familles, en pastilles rondes tout en bas (maquette 6) : elles filtrent le tableau. */}
       <Etiquettes etiquettes={vue.etiquettes} geste={geste} />
 
-      {vue.coordonnees && <Coordonnees d={vue.coordonnees} geste={geste} />}
+      {vue.coordonnees && <Coordonnees key={vue.session + ':' + vue.coordonnees.id} d={vue.coordonnees} geste={geste} />}
       {vue.panneau?.decision?.confirmation && <ConfirmationDecision p={vue.panneau} d={vue.panneau.decision} geste={geste} />}
     </div>
     </>

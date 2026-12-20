@@ -1714,6 +1714,56 @@ describe('EcranCommandesWeb', () => {
     expect(gestes).toEqual([['FermerMessage', null]])
   })
 
+  it('destinataire serveur : distingue les homonymes, choisit au clavier et retire aussitôt les anciennes voies', async () => {
+    const champs = ['Nom', 'CodePostal', 'Localite', 'Voie'].map((cle) => ({ cle, libelle: cle, large: true, valeur: '' }))
+    const localites = ['00111', '00222'].map((codeInsee) => ({ codeInsee, localite: 'VILLE', codePostal: '38000' }))
+    const { gestes } = session({
+      ...vueDeBase(), panneau: panneau(),
+      coordonnees: { id: 7, revision: 0, lectureSeule: false, champs, localites, lignes: [], alertes: [], adresseCorrigee: false },
+    }, (v, nom, arg) => {
+      if (nom === 'Adresse') {
+        const a = arg as { cle: string; valeur: string; revision: number }
+        v.coordonnees!.revision = a.revision
+        v.coordonnees!.champs.find(c => c.cle === a.cle)!.valeur = a.valeur
+        v.coordonnees!.voies = a.cle === 'CodePostal' ? [] : [{ saisie: '12 bis Rue DE LA LIBERTÉ', libelle: 'Rue DE LA LIBERTÉ' }]
+      }
+      return v
+    })
+    render(<EcranCommandesWeb />)
+    const boite = within(await screen.findByRole('dialog'))
+    expect((boite.getByLabelText('Nom') as HTMLInputElement).disabled).toBe(true)
+    const ville = boite.getByLabelText('Localite')
+    fireEvent.click(ville)
+    expect(boite.getAllByRole('option').map(o => o.textContent)).toEqual(['VILLE · 00111', 'VILLE · 00222'])
+    fireEvent.keyDown(ville, { key: 'ArrowUp' })
+    fireEvent.keyDown(ville, { key: 'Enter' })
+    await waitFor(() => expect(gestes.at(-1)?.[1]).toMatchObject({ cle: 'Localite', valeur: 'VILLE', insee: '00222' }))
+    const voie = boite.getByLabelText('Voie')
+    fireEvent.input(voie, { target: { value: '12 bis lib' } })
+    await boite.findByRole('option')
+    fireEvent.keyDown(voie, { key: 'ArrowDown' })
+    fireEvent.keyDown(voie, { key: 'Enter' })
+    await waitFor(() => expect(gestes.at(-1)?.[1]).toMatchObject({ cle: 'Voie', valeur: '12 bis Rue DE LA LIBERTÉ' }))
+    fireEvent.click(voie)
+    await boite.findByRole('option')
+    fireEvent.input(boite.getByLabelText('CodePostal'), { target: { value: '99' } })
+    expect(boite.queryByRole('option')).toBeNull()
+  })
+
+  it('enveloppe : deux clics pendant la demande ne jouent qu’un envoi, une erreur permet de réessayer', async () => {
+    const vue = vueDeBase()
+    vue.panneau = { ...panneau(), enveloppe: { reference: 'GROUPE', etat: '1 en attente', envoiEnAttente: true, membres: [] } }
+    const { gestes } = session(vue, v => ({ ...v, message: { texte: 'Échec de mise en file', severite: 'avertissement' } }))
+    render(<EcranCommandesWeb />)
+    const envoyer = await screen.findByRole('button', { name: 'Envoyer sans attendre' })
+    fireEvent.click(envoyer)
+    fireEvent.click(envoyer)
+    await screen.findByText('Échec de mise en file')
+    expect(gestes).toEqual([['EnvoyerSansAttendre', { id: 7 }]])
+    fireEvent.click(envoyer)
+    await waitFor(() => expect(gestes).toHaveLength(2))
+  })
+
   it('coordonnees : un clic sur le voile ferme, un clic dans la boite ne ferme pas', async () => {
     const { gestes } = session({
       ...vueDeBase(), panneau: panneau(),

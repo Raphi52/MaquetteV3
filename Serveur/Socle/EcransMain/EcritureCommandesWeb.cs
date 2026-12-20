@@ -289,9 +289,29 @@ public static partial class EcritureCommandesWeb
         await geste.EcrireAsync("UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = @demande WHERE CMDWB_ID_CMDWB = @id", ct,
             new SqlParameter("@demande", demande.Id), new SqlParameter("@id", id));
 
+        // NéoRIG 75b5223b3, TraiterLotCommandesWebService.cs:69-129. Les choix sont conservés
+        // avec la validation. Le geste d'édition du groupe s'exécute dans sa propre transaction.
+        if (await PartageEnveloppeAsync(geste, greffe, id, origine, reference, ct))
+        {
+            var retenue = await RetenirEditionAsync(geste, greffe, id, demande.Id, documents, ct, automate);
+            if (retenue is not IssueGeste.Fait fait) return retenue;
+            return fait with
+            {
+                Message = $"Commande {reference} validée et rattachée au {(nonInscrit ? "non-inscrit" : "dossier")} {gestion} (demande {demande.Numero}).",
+                Ids = [id.ToString(CultureInfo.InvariantCulture), demande.Numero],
+                Traces = [new TraceGeste("demande", $"la commande web {reference}", id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                    new { Etat = etat, Demande = demandeReception },
+                    new { Etat = "V", Dossier = gestion, Demande = demande.Numero, AttenteEnveloppe = true, Controle = decision?.Vue,
+                          Projet = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Projet), Confirme = decision?.Vue.ConfirmationRequise })]
+            };
+        }
+
+        var (livraison, erreurAdresse) = await AdressesCommandesWeb.LivraisonEffectiveAsync(geste, greffe, id,
+            flux is null ? null : FluxCommandeWeb.Lire(flux), ct);
+        if (erreurAdresse is not null) return IssueGeste.Refuser($"Validation refusée : {erreurAdresse}.");
         // Le socle annule toute la transaction sur Refus (EcrivainEcran.cs:627-633).
         var validee = new Validee(demande.Id, demande.Numero, nonInscrit ? null : idCible, gestion, entreprise, designation, siren, famille,
-                                  flux is null ? null : FluxCommandeWeb.Lire(flux), operateur);
+                                  livraison, operateur);
         var (editees, echec) = decision is null
             ? await EditerAsync(geste, validee, documents, mails, ct)
             : await EcrireEditionsAsync(geste, validee, documents!, mails, ct);

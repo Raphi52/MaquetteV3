@@ -69,26 +69,32 @@ public static partial class EcranCommandesWeb
         Interlocked.Increment(ref s.GestesEnAttente);
         await s.Verrou.WaitAsync();
         Interlocked.Decrement(ref s.GestesEnAttente);
-        try { return await AgirSeulAsync(serveur, greffe, session, s, geste, valeur); }
+        try
+        {
+            await AgirSeulAsync(serveur, greffe, session, s, geste, valeur);
+            if (serveur is not null && greffe is not null) await s.ActualiserPliAsync(serveur, greffe);
+            return s.Vue(session);
+        }
         finally { s.Verrou.Release(); }
     }
 
-    private static async Task<VueCommandesWeb> AgirSeulAsync(ClientServeur? serveur, string? greffe, string session, SessionCommandesWeb s,
+    private static async Task AgirSeulAsync(ClientServeur? serveur, string? greffe, string session, SessionCommandesWeb s,
                                                              string geste, JsonElement valeur)
     {
         var branche = serveur is not null && !string.IsNullOrWhiteSpace(greffe);
-        if (s.IntercepterDecision(geste, valeur, out var confirme)) return s.Vue(session);
+        if (s.IntercepterDecision(geste, valeur, out var confirme)) return;
+        if (branche && await s.LivraisonAsync(serveur!, greffe!, geste, valeur)) return;
         if (branche && geste == "LancerAutomate")
         {
             var (etat, refus, eteint) = await LancerAutomateAsync(serveur!, greffe!);
             s.AutomateLance(etat, refus, eteint);
-            return s.Vue(session);
+            return;
         }
         if (branche && geste == "BasculerAutomate")
         {
             var (allume, refus) = await PoserAutomateAsync(serveur!, greffe!, valeur.ValueKind == JsonValueKind.True);
             s.AutomateBascule(allume, refus);
-            return s.Vue(session);
+            return;
         }
         // « Relire » : une ecriture faite HORS de l'ecran -- par Jarvitel, confirmee par l'agent (lot 8 du plan « Jarvitel agit dans RIG »,
         // web/src/ecrans/EcranCommandesWeb.tsx) -- : la base est relue pour l'onglet, les criteres et la commande ouverte de l'ecran, qui
@@ -101,15 +107,15 @@ public static partial class EcranCommandesWeb
                 s.Recharger(relue.Valeur, relue.Message, fermerSiExclue: false);
                 await s.ControlerAsync(serveur!, greffe!, geste);
             }
-            return s.Vue(session);
+            return;
         }
         if (branche && geste == "SuivreAutomate")
         {
-            if (!s.SuitAutomate) return s.Vue(session);
+            if (!s.SuitAutomate) return;
             var (etat, panne) = await EtatAutomateAsync(serveur!, greffe!);
             var relue = etat is { EnCours: true } ? null : await LireAsync(serveur, greffe, s.Recherche());
             s.SuivreAutomate(etat, panne, relue?.Valeur, relue?.Message);
-            return s.Vue(session);
+            return;
         }
         // « Créer » de la confirmation de « Créer le non-inscrit… » (lot 3 du plan-0bad6f9f) : la route du lot 2 cree ou reprend le non-inscrit
         // (CreationNonInscritCommandesWeb.cs), il est relu par son numero, puis retenu (EcranCommandesWebPropositions.cs).
@@ -120,7 +126,7 @@ public static partial class EcranCommandesWeb
             var relu = cree is not null && s.RelectureNonInscrit(cree.Numero) is { } relecture ? await ProposerAsync(serveur!, greffe!, relecture) : default;
             s.ApresCreation(r, cree, relu.Entites ?? []);
             await s.ControlerAsync(serveur!, greffe!, geste);
-            return s.Vue(session);
+            return;
         }
         // La saisie au guichet (lot 3 du plan-d8defb72) : ses gestes passent par le serveur (EcranCommandesWebGuichet.cs).
         var guichet = branche && await s.GuichetAsync(serveur!, greffe!, geste, valeur);
@@ -152,7 +158,6 @@ public static partial class EcranCommandesWeb
             s.PoserPropositions(proposees, entites, panne);
         }
         s.SuivreGuichet();
-        return s.Vue(session);
     }
 
     private static async Task RapprocherEtControlerAsync(ClientServeur serveur, string greffe, string session, SessionCommandesWeb s, string geste)
@@ -360,7 +365,7 @@ public static partial class EcranCommandesWeb
 /// NéoRIG à jour », 03/12/2026) : le serveur l'ecrit puis previent Infogreffe par courriel (RejetCommandesWeb.cs), son message dit si le
 /// courriel est parti. LA SAISIE AU GUICHET aussi (lot 3 du meme plan, EcranCommandesWebGuichet.cs) : creee, annulee, validee avec ses
 /// clients et sa facture par le serveur (GuichetCommandesWeb.cs). LES AUTRES GESTES QUI ECRIVENT (<see cref="GestesQuiEcrivent"/>) REFUSENT
-/// et disent pourquoi (<see cref="SansEcriture"/>) : l'adresse corrigee et l'envoi sans attendre.
+/// si le geste arrive à la session sans être passé par sa route d'écriture.
 /// </summary>
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f), ecrit en plusieurs passes. Causes mesurees sur les captures du
 // lot 7 : commandes-web-8, « Valider 0 / 3 » et « Aucun type d'inscription n'a été reçu » (TypesRecus jamais rempli en base : le flux
@@ -389,11 +394,8 @@ public sealed partial class SessionCommandesWeb
     private string DateDeTravail
         => (EnBase ? DateOnly.FromDateTime(DateTime.Today) : TraitementCommandes.DateTravail).ToString("dd/MM/yyyy");
 
-    /// <summary>Le refus d'un geste qui ecrit, branche a la base, que le serveur n'ecrit pas (l'adresse corrigee, l'envoi de l'enveloppe
-    /// sans attendre), ou qui arrive a la session sans serveur.</summary>
-    public const string SansEcriture =
-        "Rien n'est enregistré : RIG v3 n'écrit pas encore ce geste dans la base (l'adresse du destinataire corrigée, l'envoi sans attendre) ; "
-        + "la mise en attente, la validation, le rejet et la saisie au guichet s'enregistrent par le serveur.";
+    /// <summary>Aucune écriture locale de substitution dans une session du serveur.</summary>
+    public const string SansEcriture = "Rien n'est enregistré. Ce geste doit être effectué par le serveur de la commande.";
 
     /// <summary>L'etape « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun (la regle commune a
     /// l'ecran et a l'automate du serveur : Metier/EscalierCommande.cs).</summary>
@@ -565,6 +567,7 @@ public sealed partial class SessionCommandesWeb
     /// tableau, puis leurs enveloppes ; les comptes de la base et les criteres de cette lecture.</summary>
     internal void Charger(CommandesWebLues lues)
     {
+        commandeDuPli = null;
         CommandeWebLue[] lignes = [.. lues.Lignes, .. lues.Enveloppes ?? []];
         CommandesLues = lignes;
         Toutes.Clear();
@@ -876,6 +879,7 @@ public sealed partial class SessionCommandesWeb
         TypesRecus = c.Origine == "MAN" ? EscalierCommande.Cases()
             : [.. (c.Types ?? []).SelectMany(t => t.CodesRig).Select(CasePour).OfType<string>().Distinct(StringComparer.Ordinal)],
         AdresseLivraison = c.Livraison ?? [],
+        EnvoiGroupeEnAttente = c.EnAttenteEnvoi,
         ReferenceClient = c.ReferenceClient,
         NumeroGestion = c.NumeroGestion,
         TypeProduit = c.TypeProduit,
