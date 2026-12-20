@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransMain.LectureDemandes;
 
@@ -19,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   date d'envoi, code de l'evenement, date de l'evenement (:323-327).
 ///   La periode : du reglage BODACC_JUD_DATE, a defaut le 1er janvier de l'annee, a aujourd'hui (OPE_RECH_BOD.cs:63-66) ;
 ///   filtre sur BDCCR_DATE_ENVOI, de 00 h le premier jour a 24 h le dernier (:229-230).
-///   Le partage : sans numero de bordereau, l'annonce est A ENVOYER ; avec, elle est DEJA ENVOYEE (:207-209).
+///   La V2 partageait selon le numéro de bordereau (:207-209). La V3 le prépare avant l'envoi.
 ///   Les colonnes : grille « a envoyer » (Controls/BodaccToSendRigDataGridView.cs:200-205) et « deja envoye »
 ///   (BodaccAlreadySentRigDataGridView.cs:219-230) -- numero de la PC ou de la prevention (NumeroRole,
 ///   ILigneGenXML_IPubliciteJudiciaire.cs:98-112), code et date de l'evenement, texte, date d'envoi (prevue), date de
@@ -47,7 +48,8 @@ public static class LectureBodacc
                b.BDCCR_NUMERO_ANNONCE, COALESCE(pc.PRCLL_NUM_PC, pv.PREVE_NUM_PRV) AS NumPc, b.BDCCR_TYPE_ANNONCE,
                ev.EVNPR_CODE_EVE_PRO, ev.EVNPR_DATE, b.BDCCR_DATE_ENVOI, b.BDCCR_NUM_BORDEREAU, b.BDCCR_NUM_PARUTION,
                b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_FACTURE, b.BDCCR_TEXTE_BODACC, ds.NumeroGestion,
-               TRY_CONVERT(datetime, LEFT(bo.BRDRC_DATE_TRANSMISSION, 10), 103) AS Transmission,
+               b.BDCCR_ETAT_XML, bo.BRDRC_TYPE_BODACC, bo.BRDRC_ETAT_XML, en.ConfirmeLe,
+               TRY_CONVERT(datetime, NULLIF(LEFT(bo.BRDRC_DATE_TRANSMISSION, 10), ''), 103) AS Transmission,
                COUNT(*) OVER () AS Total
         FROM v2.EVENEMENT_PROCEDURE AS ev
         INNER JOIN v2.BODACC AS b ON ev.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR
@@ -56,6 +58,9 @@ public static class LectureBodacc
         LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = ev.EVNPR_ID_PREVE
         LEFT JOIN v2.ETABLISSEMENT_PC AS eprv ON pv.PREVE_ID_PREVE = eprv.ETBPC_ID_PREVE
         LEFT JOIN v2.BORDEREAU AS bo ON bo.BRDRC_ID_BRDRC = b.BDCCR_ID_BRDRC
+        LEFT JOIN edi.BodaccEnvoi AS en ON en.IdBordereau = bo.BRDRC_ID_BRDRC
+          AND ((bo.BRDRC_TYPE_BODACC = 'A_PCL' AND en.IdAnnonce IS NULL)
+            OR (bo.BRDRC_TYPE_BODACC <> 'A_PCL' AND en.IdAnnonce = b.BDCCR_ID_BDCRC))
         LEFT JOIN rec.DossierRcs AS ds ON ds.Id = COALESCE(pc.PRCLL_ID_DSRCS, pv.PREVE_ID_DSRCS)
         WHERE b.BDCCR_ETAT_BODACC <> '9'
           AND ((ISNULL(epc.ETBPC_NUM_ORDRE, 1) = 1 AND pc.PRCLL_NUM_PC IS NOT NULL)
@@ -65,7 +70,9 @@ public static class LectureBodacc
 
     /// <summary>La periode de recherche de l'ecran BODACC, sur la date d'envoi (OPE_RECH_BOD.cs:229-230).</summary>
     private const string Periode = """
-          AND b.BDCCR_DATE_ENVOI >= @du AND b.BDCCR_DATE_ENVOI < @lendemainAu
+          AND ((b.BDCCR_DATE_ENVOI >= @du AND b.BDCCR_DATE_ENVOI < @lendemainAu)
+            OR (b.BDCCR_DATE_ENVOI IS NULL AND bo.BRDRC_TYPE_BODACC = 'A_PCL'
+                AND (bo.BRDRC_ETAT_XML = '2' OR (en.ConfirmeLe >= @du AND en.ConfirmeLe < @lendemainAu))))
 
         """;
 
@@ -138,13 +145,24 @@ public static class LectureBodacc
             {
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
                 var bordereau = Chaine(lu, "BDCCR_NUM_BORDEREAU");
-                var envoi = lu["BDCCR_DATE_ENVOI"] as DateTime?;
+                var prevue = lu["BDCCR_DATE_ENVOI"] as DateTime?;
+                var confirmation = (lu["ConfirmeLe"] as DateTime?)?.Date;
+                var transmission = lu["Transmission"] as DateTime?;
+                var etat = Chaine(lu, "BRDRC_ETAT_XML");
+                var type = Chaine(lu, "BRDRC_TYPE_BODACC");
+                // Les anciens bordereaux transmis peuvent garder des avis à 1. Inversement,
+                // sur un bordereau ouvert, seul un avis A/B/C à 2 a déjà été transmis.
+                // En PCL cet état est posé dès la préparation (BodaccBordereau).
+                var clos = etat == "3" || (etat == "" && transmission.HasValue);
+                var partiel = etat == "2" && Chaine(lu, "BDCCR_ETAT_XML") == "2"
+                    && AnnoncesBodacc.Familles.Any(f => !f.ParBordereau && f.TypesBordereau.Contains(type));
                 lignes.Add(new AnnonceBodaccLue(
                     Chaine(lu, "BDCCR_NUMERO_ANNONCE"), Chaine(lu, "NumPc"), TypeAnnonce(Chaine(lu, "BDCCR_TYPE_ANNONCE")),
-                    Chaine(lu, "EVNPR_CODE_EVE_PRO"), lu["EVNPR_DATE"] as DateTime?, envoi,
-                    Envoi: bordereau.Length > 0 ? envoi : null,
+                    Chaine(lu, "EVNPR_CODE_EVE_PRO"), lu["EVNPR_DATE"] as DateTime?, prevue,
+                    Envoi: confirmation ?? (clos ? prevue : null),
                     Chaine(lu, "BDCCR_NUM_PARUTION"), lu["BDCCR_DATE_PUBLICITE"] as DateTime?, bordereau, Chaine(lu, "BDCCR_NUM_FACTURE"),
-                    Chaine(lu, "BDCCR_TEXTE_BODACC"), Chaine(lu, "NumeroGestion"), lu["Transmission"] as DateTime?));
+                    Chaine(lu, "BDCCR_TEXTE_BODACC"), Chaine(lu, "NumeroGestion"), clos ? transmission : null,
+                    Envoyee: confirmation.HasValue || clos || partiel));
             }
         }
         return ([.. lignes], total);

@@ -7,7 +7,7 @@ namespace RigV3Desktop.Pont;
 /// quand elles manquent.</summary>
 public sealed record AnnonceBodacc(string NumAnnonce, string NumPc, string TypeAnnonce, string CodeEvePro, string DateEvePro,
                                    string PrevueEnvoi, string? Envoi, string NumParution, string? Parution, string NumBord,
-                                   string NumFact, string Texte, string Dossier, string? Transmission);
+                                   string NumFact, string Texte, string Dossier, string? Transmission, bool Envoyee);
 
 /// <summary>Ce que l'ecran BODACC affiche.</summary>
 /// <param name="Mode">« serveur » (annonces de la base du greffe), « demo » (sans serveur : l'ecran garde ses annonces
@@ -72,7 +72,7 @@ public static class EcranBodacc
     /// <summary>Une annonce lue, aux champs de l'ecran (dates aaaa-mm-jj).</summary>
     private static AnnonceBodacc AlEcran(AnnonceBodaccLue a)
         => new(a.NumAnnonce, a.NumPc, a.TypeAnnonce, a.CodeEvePro, Iso(a.DateEvePro) ?? "", Iso(a.PrevueEnvoi) ?? "", Iso(a.Envoi),
-               a.NumParution, Iso(a.Parution), a.NumBord, a.NumFact, a.Texte, a.Dossier, Iso(a.Transmission));
+               a.NumParution, Iso(a.Parution), a.NumBord, a.NumFact, a.Texte, a.Dossier, Iso(a.Transmission), a.Envoyee);
 
     private static string Iso(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

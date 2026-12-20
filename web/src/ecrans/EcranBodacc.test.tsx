@@ -142,9 +142,9 @@ describe('EcranBodacc et la base du greffe', () => {
   const lue = {
     numAnnonce: '2026-0042', numPc: '2025P00031', typeAnnonce: 'Création', codeEvePro: 'OJRJ', dateEvePro: '2026-11-02',
     prevueEnvoi: '2026-11-20', envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Ouverture RJ BASE',
-    dossier: '2019B00411', transmission: null,
+    dossier: '2019B00411', transmission: null, envoyee: false,
   }
-  const envoyee = { ...lue, numAnnonce: '2026-0007', texte: 'Cloture BASE', prevueEnvoi: '2026-03-02', envoi: '2026-03-02', numBord: 'B26-7', numFact: 'F26-9' }
+  const envoyee = { ...lue, numAnnonce: '2026-0007', texte: 'Cloture BASE', prevueEnvoi: '2026-03-02', envoi: '2026-03-02', numBord: 'B26-7', numFact: 'F26-9', transmission: '2026-03-03', envoyee: true }
   const Base: VueBodacc = { mode: 'serveur', message: null, annonces: [lue, envoyee], total: 2, aujourdhui: '2026-11-26', periode: 'du 01/01/2026 au 26/11/2026' }
 
   it('montre les annonces de la base, pas les exemples, sans la mention « exemple »', async () => {
@@ -156,6 +156,53 @@ describe('EcranBodacc et la base du greffe', () => {
     // Prevue le 20/11, au 26/11 : en retard.
     expect(compte(container)).toBe('1 annonce(s) a envoyer · 1 en retard · envoi du 01/01/2026 au 26/11/2026')
     expect(puce('BODACC deja envoye').textContent).toBe('BODACC deja envoye 1')
+  })
+
+  it('garde le bordereau préparé en attente même si la date prévue remonte comme envoi, puis relit la confirmation', async () => {
+    const preparee = { ...lue, numBord: 'B26-8', envoi: lue.prevueEnvoi }
+    let annonce: VueBodacc['annonces'][number] = preparee
+    installerFauxPont({ 'EcranBodacc.Annonces': () => ({ ...Base, annonces: [annonce, envoyee] }) })
+    const avant = render(<EcranBodacc ouvrirDossier={vi.fn()} />)
+    await screen.findByText(/annonce\(s\) a envoyer/)
+    fireEvent.change(screen.getByLabelText('Num bordereau'), { target: { value: 'B26-8' } })
+    expect(puce('BODACC a envoyer').textContent).toBe('BODACC a envoyer 1')
+    expect(puce('BODACC deja envoye').textContent).toBe('BODACC deja envoye 0')
+    expect(compte(avant.container)).toContain('1 annonce(s) a envoyer · 1 en retard')
+    expect(cellules(rangees(avant.container)[0]!)).toContain('20/11/2026')
+    fireEvent.click(puce('BODACC deja envoye'))
+    expect(screen.queryByText(lue.texte)).toBeNull()
+    avant.unmount()
+
+    annonce = { ...preparee, envoi: '2026-11-25', transmission: '2026-11-25', envoyee: true }
+    const apres = render(<EcranBodacc ouvrirDossier={vi.fn()} />)
+    await screen.findByText(/annonce\(s\) a envoyer/)
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: lue.prevueEnvoi } })
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: lue.prevueEnvoi } })
+    expect(puce('BODACC a envoyer').textContent).toBe('BODACC a envoyer 0')
+    expect(puce('BODACC deja envoye').textContent).toBe('BODACC deja envoye 1')
+    fireEvent.click(puce('BODACC deja envoye'))
+    expect(cellules(rangees(apres.container)[0]!)).toEqual(['', lue.texte, 'Création', '25/11/2026', '', '', ''])
+    fireEvent.click(screen.getByRole('button', { name: 'Deplier la ligne' }))
+    expect(apres.container.querySelector('.rig-lm-detail')!.textContent).toContain('Date trans.25/11/2026')
+  })
+
+  it('sépare les avis du même bordereau partiel sans inventer de date pour un ancien avis confirmé', async () => {
+    const partielle = { ...envoyee, transmission: null, envoi: null }
+    installerFauxPont({ 'EcranBodacc.Annonces': () => ({ ...Base, annonces: [{ ...lue, numBord: partielle.numBord }, partielle] }) })
+    const { container } = render(<EcranBodacc ouvrirDossier={vi.fn()} />)
+    await screen.findByText(lue.texte)
+    expect(rangees(container)).toHaveLength(1)
+    fireEvent.click(puce('BODACC deja envoye'))
+    expect(cellules(rangees(container)[0]!)).toEqual(['', partielle.texte, 'Création', '', '', '', ''])
+  })
+
+  it('un PCL sans date prévue reste visible sans retard et ne satisfait pas une borne de date', async () => {
+    installerFauxPont({ 'EcranBodacc.Annonces': () => ({ ...Base, annonces: [{ ...lue, numBord: 'PCL2', prevueEnvoi: '' }], total: 1 }) })
+    const { container } = render(<EcranBodacc ouvrirDossier={vi.fn()} />)
+    await screen.findByText(lue.texte)
+    expect(compte(container)).toContain('1 annonce(s) a envoyer · 0 en retard')
+    fireEvent.change(screen.getByLabelText('Au'), { target: { value: Base.aujourdhui } })
+    expect(screen.queryByText(lue.texte)).toBeNull()
   })
 
   it('« Num bordereau » et « Num facture » filtrent comme RIG v2 (egalite) ; « Effacer » les vide', async () => {

@@ -18,6 +18,7 @@ using RigV3.Serveur;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
@@ -961,6 +962,36 @@ internal static class BancBodacc
             const string extraire = EnvoiAnnoncesBodacc.ChargeExtraire, construire = EnvoiAnnoncesBodacc.ChargeConstruire,
                          confirmer = EnvoiAnnoncesBodacc.ChargeConfirmer;
             await Ajouter(2);
+            var jour = heure.GetLocalNow().Date;
+            await Sql(g, """
+                CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int PRIMARY KEY, PRCLL_ID_DSRCS int, PRCLL_NUM_PC varchar(12));
+                CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int, PREVE_ID_DSRCS int, PREVE_NUM_PRV varchar(12));
+                CREATE TABLE v2.ETABLISSEMENT_PC (ETBPC_ID_PRCLL int, ETBPC_ID_PREVE int, ETBPC_NUM_ORDRE int);
+                CREATE TABLE v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int, EVNPR_ID_PRCLL int, EVNPR_ID_PREVE int,
+                    EVNPR_CODE_EVE_PRO varchar(10), EVNPR_DATE datetime);
+                ALTER TABLE v2.BODACC ADD BDCCR_NUMERO_ANNONCE int, BDCCR_NUM_PARUTION varchar(8), BDCCR_DATE_PUBLICITE datetime,
+                    BDCCR_NUM_FACTURE varchar(9), BDCCR_TEXTE_BODACC varchar(max);
+                INSERT v2.PROCEDURE_COLLECTIVE VALUES (1, NULL, 'PCL-BANC');
+                INSERT v2.EVENEMENT_PROCEDURE VALUES (1, 1, NULL, 'CLO', @prevue);
+                INSERT soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_JUD_DATE', 'Banc', CONVERT(varchar(10), @prevue, 103));
+                """, ("@prevue", jour.AddDays(-3)));
+            await Sql(g, """
+                INSERT v2.BODACC (BDCCR_ID_BDCRC, BDCCR_ID_BRDRC, BDCCR_ETAT_XML, BDCCR_ID_EVNPR, BDCCR_ETAT_BODACC,
+                    BDCCR_TYPE_ANNONCE, BDCCR_NUM_BORDEREAU, BDCCR_DATE_ENVOI, BDCCR_NUMERO_ANNONCE, BDCCR_TEXTE_BODACC)
+                VALUES (20, 2, '2', 1, '2', 'S', 'PCL2', @prevue, 20, 'Annulation de jugement - essai BODACC');
+                """, ("@prevue", jour.AddDays(-3)));
+            async Task VerifierLecture(string etape, bool transmis = false)
+            {
+                await using var cn = new SqlConnection(g);
+                await cn.OpenAsync();
+                var lignes = await LectureBodacc.LireAsync(cn, jour, CancellationToken.None);
+                var a = lignes.Lignes.Single();
+                DateTime? effective = transmis ? jour : null;
+                exiger(lignes.Total == 1 && a.NumBord == "PCL2" && a.PrevueEnvoi == jour.AddDays(-3)
+                    && a.Envoyee == transmis && a.Envoi == effective && a.Transmission == effective,
+                    $"lecture PCL {etape}, prévue={a.PrevueEnvoi:dd/MM/yyyy}, envoi={a.Envoi:dd/MM/yyyy}, transmission={a.Transmission:dd/MM/yyyy}");
+            }
+            await VerifierLecture("après préparation");
             await Task.WhenAll(Traiter(extraire), Traiter(extraire));
             exiger(Equals(await Scalaire(c, "SELECT COUNT(*) FROM edi.BodaccSource WHERE RigId=2 AND IdFichier IS NULL"), 1),
                 "deux extractions concurrentes, une seule nouvelle source PCL du même greffe");
@@ -983,6 +1014,7 @@ internal static class BancBodacc
                 && File.ReadAllBytes(Path.Combine(depot, nom)).SequenceEqual(octets),
                 $"seul le nouvel avis dans le ZIP DILA relu, SHA-256 {Convert.ToHexString(SHA256.HashData(octets))}");
             await Traiter(confirmer);
+            await VerifierLecture("après dépôt sans retour");
             exiger(Equals(await Scalaire(g, "SELECT BRDRC_ETAT_XML FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC=2"), "2")
                 && Equals(await Scalaire(g, "SELECT COUNT(*) FROM edi.BodaccApplication"), 0), "sans retour le nouveau bordereau reste ouvert");
             var retour = new ResultatEnvoiCft(id, f.CodeEdi, nom, Convert.ToHexString(SHA256.HashData(octets)),
@@ -991,8 +1023,29 @@ internal static class BancBodacc
             await Traiter(confirmer);
             exiger(Equals(await Scalaire(c, "SELECT COUNT(*) FROM edi.BodaccTransmission WHERE ConfirmeLe IS NOT NULL"), 0),
                 "retour pour un autre contenu refusé");
+            await VerifierLecture("après retour invalide");
+            lecteur.Retours[id] = retour with { Resultat = false, IdEnvoi = "BANC-2-NON" };
+            await Traiter(confirmer);
+            await VerifierLecture("après retour négatif");
+            await Traiter(extraire);
+            await Traiter(construire);
+            exiger(Equals(await Scalaire(c, "SELECT COUNT(*) FROM edi.FichierSortant WHERE Etat=8"), 1)
+                && Directory.GetFiles(depot).Length == 1 && Equals(await Scalaire(g, "SELECT COUNT(*) FROM edi.BodaccApplication"), 0),
+                "retour négatif enregistré sans réémission ni application");
             lecteur.Retours[id] = retour;
+            await Sql(g, """
+                CREATE TRIGGER edi.PanneApplication ON edi.BodaccEnvoi AFTER INSERT AS
+                BEGIN THROW 51000, 'Application interrompue dans le greffe', 1; END
+                """);
+            await Traiter(confirmer);
+            await Sql(g, "DROP TRIGGER edi.PanneApplication;");
+            exiger(Equals(await Scalaire(c, "SELECT COUNT(*) FROM edi.BodaccTransmission WHERE ConfirmeLe IS NOT NULL AND Applique=0"), 1)
+                && Equals(await Scalaire(g, "SELECT COUNT(*) FROM edi.BodaccApplication"), 0),
+                "confirmation positive conservée sans reçu local si l'application échoue");
+            await VerifierLecture("après retour positif non appliqué");
+            lecteur.Retours.Remove(id);
             await Task.WhenAll(Traiter(confirmer), Traiter(confirmer));
+            await VerifierLecture("après application du retour positif", transmis: true);
             await Traiter(extraire);
             await Traiter(construire);
             exiger(Equals(await Scalaire(g, "SELECT COUNT(*) FROM edi.BodaccApplication"), 1)
@@ -1007,8 +1060,8 @@ internal static class BancBodacc
                 && Equals(await Scalaire(g, "SELECT BRDRC_ID_TRANSMISSION_XML FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC=1 AND BRDRC_ETAT_XML='3'"), ancien[0][0]),
                 "ancien XML, identifiant, référence, date et bordereau conservés sans source ni confirmation inventée");
             exiger(Equals(await Scalaire(c, "SELECT COUNT(*) FROM edi.BodaccEnAttenteDeReprise WHERE RigId=1 AND JustificatifNonEnvoi IS NULL"), 1)
-                && Equals(await Scalaire(c, "SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%BODACC_PCL%3801%edi.BodaccEnAttenteDeReprise%'"), 2),
-                "ancien cas visible dans la file de rapprochement et au journal des deux constructions");
+                && Equals(await Scalaire(c, "SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%BODACC_PCL%3801%edi.BodaccEnAttenteDeReprise%'"), 3),
+                "ancien cas visible à chacune des trois constructions (initiale, après refus et après confirmation)");
             var fiche = (await catalogue.ListerAsync()).Single();
             exiger(!(await envoi.ChargesDuesAsync(fiche, heure.Utc, CancellationToken.None)).Contains(construire),
                 "un ancien flux seul ne relance pas une construction vide");
@@ -1082,12 +1135,83 @@ internal static class BancBodacc
                 exiger(panne && Equals(await Scalaire(c, "SELECT COUNT(*) FROM edi.BodaccTransmission WHERE NombreFlux=2 AND DeposeLe IS NULL"), 1),
                     "deux sources restaurées, panne après construction, un seul ZIP conservé en attente");
             }
+            var archive = (await Lignes(c, """
+                SELECT a.Id, a.Nom, a.Contenu FROM edi.BodaccTransmission t JOIN edi.FichierSortant a ON a.Id=t.IdFichier
+                WHERE t.NombreFlux=2 AND t.DeposeLe IS NULL;
+                """)).Single();
+            var numero = (int)archive[0]!;
+            var chemin = Path.Combine(depot, (string)archive[1]!);
+            var zip = (byte[])archive[2]!;
+            // fix-ok: la reprise d'un ZIP conservé après panne le déposait sans revérifier sa composition (source absente ou flux
+            // altéré : traces=0, marqué=True, fichier=True, D:/Temp/conv-3008/preuves/echanges-rouge.log:60-65) ; le dépôt
+            // revérifie désormais sources, flux, greffe et empreintes comme la confirmation (BodaccAnnonces.cs).
+            async Task RefusDepot(string cause, bool dejaPresent = false)
+            {
+                var journal = $"SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%dépôt à reprendre%{numero}%'";
+                var avant = (int)(await Scalaire(c, journal))!;
+                await Traiter(construire);
+                await Traiter(confirmer);
+                var trace = (int)(await Scalaire(c, journal))! - avant;
+                var intact = Equals(await Scalaire(c, $"""
+                    SELECT COUNT(*) FROM edi.BodaccTransmission t JOIN edi.FichierSortant a ON a.Id=t.IdFichier
+                    WHERE a.Id={numero} AND a.Etat=1 AND a.Chemin IS NULL AND t.DeposeLe IS NULL
+                      AND t.ConfirmeLe IS NULL AND t.Applique=0 AND t.IdtCft IS NULL;
+                    """), 1);
+                exiger(trace == 1 && intact && File.Exists(chemin) == dejaPresent && Directory.GetFiles(depot).Length == (dejaPresent ? 3 : 2)
+                    && (!dejaPresent || File.ReadAllBytes(chemin).SequenceEqual(zip))
+                    && Equals(await Scalaire(g, "SELECT COUNT(*) FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC IN (3,4) AND BRDRC_ETAT_XML='2' AND BRDRC_ID_TRANSMISSION_XML IS NULL"), 2)
+                    && Equals(await Scalaire(g, "SELECT COUNT(*) FROM edi.BodaccApplication"), 1),
+                    $"{cause} après panne : refus tracé, ni dépôt ni confirmation (traces={trace}, marqué={!intact}, fichier={File.Exists(chemin)})");
+            }
+            await Sql(c, """
+                SELECT Id, Flux INTO dbo.FluxApresPanne FROM edi.FluxSortant WHERE RigId=4;
+                UPDATE edi.FluxSortant SET Flux=0x01 WHERE RigId=4;
+                """);
+            await RefusDepot("flux altéré");
+            await Sql(c, "UPDATE f SET Flux=s.Flux FROM edi.FluxSortant f JOIN dbo.FluxApresPanne s ON s.Id=f.Id;");
+            await Sql(c, """
+                SELECT * INTO dbo.SourceApresPanne FROM edi.BodaccSource WHERE RigId=3;
+                DELETE edi.BodaccSource WHERE RigId=3;
+                """);
+            await RefusDepot("source absente");
+            await Sql(c, "INSERT edi.BodaccSource SELECT * FROM dbo.SourceApresPanne;");
+            await Sql(c, "UPDATE edi.BodaccSource SET IdBordereau=4 WHERE RigId=3;");
+            await RefusDepot("bordereau PCL incohérent");
+            await Sql(c, "UPDATE edi.BodaccSource SET IdBordereau=3 WHERE RigId=3;");
+            await Sql(c, "UPDATE edi.BodaccTransmission SET NombreFlux=1 WHERE IdFichier=@id;", ("@id", numero));
+            await RefusDepot("nombre de flux incohérent");
+            await Sql(c, "UPDATE edi.BodaccTransmission SET NombreFlux=2 WHERE IdFichier=@id;", ("@id", numero));
+            await Sql(c, "UPDATE edi.BodaccSource SET CodeGreffe='7501' WHERE RigId=4; UPDATE edi.FluxSortant SET CodeGreffe='7501' WHERE RigId=4;");
+            await RefusDepot("greffe inactif");
+            await Sql(c, "UPDATE edi.BodaccSource SET CodeGreffe=@g WHERE RigId=4; UPDATE edi.FluxSortant SET CodeGreffe=@g WHERE RigId=4;", ("@g", G1));
+            await Sql(c, """
+                INSERT edi.FluxSortant (CodeEdi,CodeGreffe,Etat,Flux,RigId,IdFichier,CreeLe)
+                SELECT CodeEdi,CodeGreffe,Etat,Flux,45,IdFichier,CreeLe FROM edi.FluxSortant WHERE RigId=4;
+                """);
+            await RefusDepot("flux supplémentaire sans source");
+            await Sql(c, "DELETE edi.FluxSortant WHERE RigId=45;");
+            // Même contrôle après un renommage réussi dont le marquage n'a pas été validé.
+            if (!File.Exists(chemin)) File.WriteAllBytes(chemin, zip);
+            await Sql(c, "UPDATE edi.FluxSortant SET Etat=7 WHERE RigId=4;");
+            await RefusDepot("flux sorti du fichier déjà présent", dejaPresent: true);
+            await Sql(c, "UPDATE edi.FluxSortant SET Etat=2 WHERE RigId=4;");
+            File.Move(chemin, Path.Combine(temporaire.FullName, "renommage.zip"));
             await Task.WhenAll(Traiter(construire), Traiter(construire));
-            exiger(Directory.GetFiles(depot).Length == 3 && Equals(await Scalaire(c, """
+            exiger(Directory.GetFiles(depot).Length == 3 && File.Exists(chemin) && File.ReadAllBytes(chemin).SequenceEqual(zip) && Equals(await Scalaire(c, """
                 SELECT COUNT(*) FROM edi.BodaccTransmission t JOIN edi.FichierSortant a ON a.Id=t.IdFichier
                 WHERE t.NombreFlux=2 AND t.DeposeLe IS NOT NULL AND t.ConfirmeLe IS NULL AND a.Etat=2
                   AND HASHBYTES('SHA2_256', a.Contenu)=t.Empreinte;
                 """), 1), "reprise concurrente après panne, un seul dépôt des deux sources restaurées");
+            lecteur.Retours[numero] = new ResultatEnvoiCft(numero, f.CodeEdi, (string)archive[1]!, Convert.ToHexString(SHA256.HashData(zip)),
+                "CFT-BANC", "BANC-3-4", true, heure.GetLocalNow().DateTime);
+            await Task.WhenAll(Traiter(confirmer), Traiter(confirmer));
+            await Traiter(extraire);
+            await Traiter(construire);
+            exiger(Equals(await Scalaire(g, $"SELECT COUNT(*) FROM edi.BodaccApplication WHERE IdFichier={numero}"), 1)
+                && Equals(await Scalaire(c, $"SELECT COUNT(*) FROM edi.BodaccTransmission WHERE IdFichier={numero} AND Applique=1 AND ConfirmeLe IS NOT NULL"), 1)
+                && Equals(await Scalaire(g, "SELECT COUNT(*) FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC IN (3,4) AND BRDRC_ETAT_XML='3' AND BRDRC_ID_TRANSMISSION_XML IS NOT NULL"), 2)
+                && Directory.GetFiles(depot).Length == 3 && File.ReadAllBytes(chemin).SequenceEqual(zip),
+                "après restauration, une seule confirmation des deux bordereaux et aucun second envoi");
         }
         finally { temporaire.Delete(recursive: true); }
     }
