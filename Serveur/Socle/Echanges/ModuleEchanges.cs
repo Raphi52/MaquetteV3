@@ -23,6 +23,9 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<RetoursLrarLaPoste>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<RetoursLrarLaPoste>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<RetoursLrarLaPoste>());
+        services.AddSingleton<EnvoiLrar>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiLrar>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiLrar>());
         // Les annonces BODACC vers la DILA (lot 6 du plan-e9308773, BodaccAnnonces.cs).
         services.AddSingleton<EnvoiAnnoncesBodacc>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiAnnoncesBodacc>());
