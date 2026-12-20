@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RecopieTransfertCheck;
 using RigV3.Base;
+using RigV3.Repetition;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Greffes;
@@ -156,6 +157,71 @@ Exiger(extrait.Lignes.Count == reglesServeur.Regles.Select(r => r.Table).Concat(
     $"base V2 jetable tiree de RIG_DEV : {extrait.Lignes.Count} tables, fermee sur ses {extrait.Cles} cles etrangeres (reposees avec verification) ; " +
     $"vides seulement celles que RIG_DEV a vides ({extrait.Lignes.Count(l => l.Value == 0)}) {string.Join(", ", videsAToit)}");
 
+// REC-016 : l'extrait du greffe et la source commune sont deux bases distinctes. Seule la source
+// d'essai porte les valeurs, volontairement differentes des ajouts manuels de la passe 2.
+await using var communeEchanges = await BaseJetable.CreerAsync("RecopieTransfertCommun");
+await Executer(communeEchanges.Connexion, """
+    CREATE TABLE dbo.RIG_PARAMETRE (PARAM_ID int PRIMARY KEY, PARAM_NOM varchar(80), PARAM_CODE_GREFFE varchar(40),
+        PARAM_VALEUR_INT int, PARAM_VALEUR_BOOL bit, PARAM_VALEUR_STRING varchar(1000));
+    INSERT dbo.RIG_PARAMETRE VALUES
+        (11, 'DELAI_VALIDATION_48_H_LRAR_PREMIUM', NULL, 72, NULL, NULL),
+        (12, 'IGNORER_STATUT_LRAR_PREMIUM', '3801', NULL, 1, NULL),
+        (13, 'INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES', '3801', 57, NULL, NULL),
+        (14, 'INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES', '6901', 81, NULL, NULL);
+    """);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", communeEchanges.Connexion);
+var dossier = Directory.CreateTempSubdirectory("rigv3-rec016-").FullName;
+var optionsDev = new OptionsDonneesDev
+{
+    Source = v2.Connexion, DossierRapport = dossier, DossierMigrations = migrations,
+    Fichier = Path.Combine(dossier, "donnees-dev.json"), Greffe = "3801", Echanges = true, MaxLignes = null,
+};
+var dev = await PreparationDonneesDev.PreparerAsync(optionsDev);
+var master = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = "master" }.ConnectionString;
+var cible = new SqlConnectionStringBuilder(master) { InitialCatalog = dev.BaseV3 }.ConnectionString;
+try
+{
+    for (var passage = 1; passage <= 2; passage++)
+    {
+        if (passage == 2) await PreparationDonneesDev.PreparerAsync(optionsDev);
+        var ecarts = await Nombre(cible, $"""
+            SELECT COUNT(*) FROM (SELECT * FROM [{communeEchanges.Nom}].dbo.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE='3801') s
+            FULL JOIN commun.RIG_PARAMETRE v ON v.PARAM_ID=s.PARAM_ID
+            WHERE NOT EXISTS (SELECT s.PARAM_NOM, s.PARAM_CODE_GREFFE, s.PARAM_VALEUR_INT, s.PARAM_VALEUR_BOOL
+                              INTERSECT SELECT v.PARAM_NOM, v.PARAM_CODE_GREFFE, v.PARAM_VALEUR_INT, v.PARAM_VALEUR_BOOL)
+            """);
+        Exiger(ecarts == 0 && await Nombre(cible, "SELECT COUNT(*) FROM commun.RIG_PARAMETRE") == 3
+            && await Nombre(cible, "SELECT COUNT(*) FROM commun.Reprise WHERE TableV2='RIG_PARAMETRE' AND Issue='reprise'") == passage,
+            $"REC-016 donnees-dev passage {passage} : 3 parametres compares a la source commune d'essai, {ecarts} ecart(s)");
+    }
+    // Uniquement les deux bases d'essai creees ci-dessus. La source commune ressert au transfert A.
+    await Executer(master, $"ALTER DATABASE [{dev.Copie}] SET OFFLINE WITH ROLLBACK IMMEDIATE;");
+    await Executer(master, $"ALTER DATABASE [{communeEchanges.Nom}] SET OFFLINE WITH ROLLBACK IMMEDIATE;");
+    Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", null);
+    await using var greffe = new SqlConnection(cible);
+    await greffe.OpenAsync();
+    var parametres = (await LectureCommune.ParametresEchangesAsync(greffe, "3801")).AsEnumerable().ToDictionary(r => (string)r["PARAM_NOM"]);
+    Exiger(await Nombre(master, $"SELECT COUNT(*) FROM sys.databases WHERE name IN ('{dev.Copie}','{communeEchanges.Nom}') AND state_desc='OFFLINE'") == 2
+        && parametres["DELAI_VALIDATION_48_H_LRAR_PREMIUM"]["PARAM_VALEUR_INT"] is 72
+        && parametres["IGNORER_STATUT_LRAR_PREMIUM"]["PARAM_VALEUR_BOOL"] is true
+        && parametres["INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES"]["PARAM_VALEUR_INT"] is 57,
+        "REC-016 : copie V2 et source commune OFFLINE, les trois valeurs sources sont relues en V3");
+    await Executer(cible, "UPDATE commun.RIG_PARAMETRE SET PARAM_VALEUR_INT=NULL WHERE PARAM_ID=13");
+    string? refus = null;
+    try { await PreparationDonneesDev.PreparerAsync(optionsDev with { Essai = true }); }
+    catch (InvalidOperationException e) { refus = e.Message; }
+    Exiger(refus?.Contains("INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES") == true && refus.Contains("3801"),
+        "REC-016 : sans les deux sources, perte de la valeur INPI refusee par le controle donnees-dev");
+}
+finally
+{
+    await Executer(master, $"ALTER DATABASE [{communeEchanges.Nom}] SET ONLINE; ALTER DATABASE [{dev.Copie}] SET ONLINE;");
+    await using var cn = new SqlConnection(master);
+    await cn.OpenAsync();
+    foreach (var nom in new[] { dev.Commune, dev.BaseV3, dev.Copie }) await BaseJetable.SupprimerAvecInstantanesAsync(cn, nom);
+    File.Delete(optionsDev.Fichier);
+}
+
 // La colonne en plus (CA01, jumeau accepte) et les deux liens casses herites (CA04), cle desactivee comme dans une base reprise.
 await Executer(v2.Connexion, "ALTER TABLE dbo.ARRIVEE ADD COLONNE_EN_PLUS_REC001 varchar(30) NULL;");
 await Executer(v2.Connexion, "UPDATE dbo.ARRIVEE SET COLONNE_EN_PLUS_REC001 = 'en plus ' + CONVERT(varchar(12), ARRV_ID_ARRV);");
@@ -212,8 +278,20 @@ var v3A = await NouvelleV3("RecopieTransfertA");
 var avant = await Empreinte();
 var ecrituresAvant = await EcrituresPhysiques();
 var sortieA = new StringWriter();
-var codeA = await LigneDeCommande.ExecuterAsync(["transferer", "--v2", v2.Connexion, "--v3", v3A.Connexion, "--lot", "5000"], sortieA);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", communeEchanges.Connexion);
+var codeA = await LigneDeCommande.ExecuterAsync(["transferer", "--v2", v2.Connexion, "--v3", v3A.Connexion, "--lot", "5000", "--echanges", "--greffe", "3801"], sortieA);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", null);
 var texteA = sortieA.ToString();
+var nbParametres = await Nombre(v3A.Connexion, "SELECT COUNT(*) FROM commun.RIG_PARAMETRE");
+Exiger(nbParametres == 3 && await Nombre(v3A.Connexion, """
+    SELECT COUNT(*) FROM commun.RIG_PARAMETRE WHERE (PARAM_ID=11 AND PARAM_VALEUR_INT=72 AND PARAM_CODE_GREFFE IS NULL)
+        OR (PARAM_ID=12 AND PARAM_VALEUR_BOOL=1 AND PARAM_CODE_GREFFE='3801')
+        OR (PARAM_ID=13 AND PARAM_VALEUR_INT=57 AND PARAM_CODE_GREFFE='3801')
+    """) == 3 && await Nombre(v3A.Connexion, """
+    SELECT COUNT(*) FROM commun.Reprise WHERE TableV2='RIG_PARAMETRE' AND CodeGreffe='3801'
+        AND Issue='reprise' AND Lues=3 AND Ecrites=3
+    """) == 1 && texteA.Contains("RIG_PARAMETRE"),
+    $"REC-016 : transferer --echanges, {nbParametres}/3 parametres du greffe et communs, valeurs source et journal du transfert");
 var apres = await Empreinte();
 var ecrituresApres = await EcrituresPhysiques();
 foreach (var l in texteA.Split('\n').Where(l => Regex.IsMatch(l, @"\b(schema|reprise|fin|arret|refus)\b") || l.TrimStart().StartsWith("Transfert ")))

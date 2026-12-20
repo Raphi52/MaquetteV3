@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using RigV3.Base;
 using RigV3.Serveur.Recopie;
+using RigV3.Serveur.Socle.Echanges;
 
 // Banc des BASES COMMUNES de l'ancien RIG dans la V3 (lot 3 du plan « Copie de dev de RIG v3 enrichie », plan-a07e514f, 29/11/2026).
 //   1. LE SCHEMA : chaque table du schema commun (Base\migrations\REC-001_base-commune.sql) a les colonnes de sa classe generee de
@@ -410,6 +411,107 @@ var journalOutil = await Lignes(v3Outil.Connexion, "SELECT CodeGreffe, Issue, Au
 Exiger(journalOutil.Count == RepriseCommune.Tables.Count
        && journalOutil.All(j => (string)j[0]! == Greffe && (string)j[1]! == RepriseCommune.Reprise && (string)j[2]! == "RigV3.Transfert commun"),
     $"outil : une ligne de journal par table, greffe {Greffe}, auteur « RigV3.Transfert commun » ({journalOutil.Count} lignes)");
+
+// REC-016 : le mode des echanges n'emporte ni les autres tables, ni une ligne d'un autre greffe,
+// ni meme les champs libres d'une ligne retenue. La source est le seul endroit ou le banc pose les valeurs.
+await using var sourceEdi = await BaseJetable.CreerAsync("RepComEdiSource");
+await CreerTablesV2(sourceEdi.Connexion, t => t.Nom is "RIG_PARAMETRE" or "VIDIGED_BASE");
+await Remplir(sourceEdi.Connexion, RepriseCommune.Tables.Single(t => t.Nom == "VIDIGED_BASE"));
+await Executer(sourceEdi.Connexion, """
+    INSERT dbo.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_INT, PARAM_VALEUR_BOOL, PARAM_VALEUR_STRING, PARAM_VALEUR_JSON) VALUES
+        ('DELAI_VALIDATION_48_H_LRAR_PREMIUM', NULL,   61, NULL, NULL, NULL),
+        ('DELAI_VALIDATION_48_H_LRAR_PREMIUM', '9201',  0, 1, 'champ exclu', 'hors liste'),
+        ('IGNORER_STATUT_LRAR_PREMIUM', '9201', 98, 0, NULL, NULL),
+        ('IGNORER_STATUT_LRAR_PREMIUM', '7501', NULL, 1, NULL, NULL),
+        ('INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES', NULL, 27, NULL, NULL, NULL),
+        ('INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES', '7501', 34, NULL, NULL, NULL),
+        ('CODE_STATUT_CONSERVE_LA_POSTE_RIG', NULL, NULL, NULL, 'LIVCFM,PODDSP', NULL),
+        ('CODE_STATUT_CONSERVE_LA_POSTE_RIG', '7501', NULL, NULL, '*', NULL),
+        ('INPI_HORS_LISTE', NULL, NULL, NULL, 'champ exclu', NULL);
+    """);
+await using var ediA = await BaseJetable.CreerAsync("RepComEdiA");
+await using var ediB = await BaseJetable.CreerAsync("RepComEdiB");
+foreach (var b in new[] { ediA, ediB }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
+Task<(int Code, string Sortie)> Echanges(BaseJetable cible, string greffe)
+    => Outil("commun", "--echanges", "--v3", cible.Connexion, "--greffe", greffe);
+var sansSource = await Echanges(ediA, Greffe);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", Distante);
+var horsPoste = await Echanges(ediA, Greffe);
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", v3Nue.Connexion);
+var sansTable = await Echanges(ediA, Greffe);
+Exiger(sansSource.Code == 2 && sansSource.Sortie.Contains("RepriseCommune__CommunV2") && horsPoste.Code == 2
+       && sansTable.Code == 2 && sansTable.Sortie.Contains("dbo.RIG_PARAMETRE") && sansTable.Sortie.Contains("208")
+       && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.Reprise") is 0,
+    "REC-016 : source non reglee, distante, ou sans table refusee explicitement avant ecriture");
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", sourceEdi.Connexion);
+foreach (var passage in new[] { 1, 2 })
+{
+    var a = await Echanges(ediA, Greffe);
+    var b = await Echanges(ediB, "7501");
+    var idsA = await Valeur(ediA.Connexion, "SELECT STRING_AGG(PARAM_ID, ',') WITHIN GROUP (ORDER BY PARAM_ID) FROM commun.RIG_PARAMETRE");
+    var idsB = await Valeur(ediB.Connexion, "SELECT STRING_AGG(PARAM_ID, ',') WITHIN GROUP (ORDER BY PARAM_ID) FROM commun.RIG_PARAMETRE");
+    Exiger(a.Code == 0 && b.Code == 0 && idsA is "2,3,5,7" && idsB is "1,4,6,7",
+        $"REC-016 passage {passage} : greffe prioritaire, repli commun, filtre La Poste commun seul, cles V2 {idsA} / {idsB}");
+    Exiger(await Valeur(ediA.Connexion, """
+        SELECT COUNT(*) FROM commun.RIG_PARAMETRE WHERE PARAM_VALEUR_JSON IS NOT NULL
+            OR (PARAM_ID<>7 AND PARAM_VALEUR_STRING IS NOT NULL) OR (PARAM_ID<>3 AND PARAM_VALEUR_BOOL IS NOT NULL)
+            OR (PARAM_ID NOT IN (2,5) AND PARAM_VALEUR_INT IS NOT NULL)
+        """) is 0 && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.VIDIGED_BASE") is 0
+        && !a.Sortie.Contains("champ exclu") && !a.Sortie.Contains("hors liste"),
+        $"REC-016 passage {passage} : liste fermee, seules les colonnes utiles, aucun catalogue ni valeur parasite");
+    var traces = await Lignes(ediA.Connexion, "SELECT Source, CodeGreffe, Lues, Ecrites, Issue, Detail FROM commun.Reprise");
+    Exiger(traces.Count == passage && traces.All(t => Equals(t[0], RepriseCommune.NomSource(sourceEdi.Connexion))
+        && t[1] is Greffe && t[2] is 4 && t[3] is 4 && t[4] is "reprise" && t[5] is string note
+        && note.Contains("IGNORER_STATUT_LRAR_PREMIUM") && !note.Contains("champ exclu")),
+        $"REC-016 passage {passage} : une trace par reprise, source sans chaine, greffe, noms, quatre lignes lues et ecrites");
+}
+var autreGreffe = await Echanges(ediA, "7501");
+Exiger(autreGreffe.Code == 1 && autreGreffe.Sortie.Contains("autre greffe")
+       && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.Reprise") is 2,
+    "REC-016 : une V3 deja attribuee ne change pas de greffe");
+await Executer(sourceEdi.Connexion, "UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_INT=-1 WHERE PARAM_ID=2;");
+var negatif = await Echanges(ediA, Greffe);
+Exiger(negatif.Code == 2 && negatif.Sortie.Contains("DELAI_VALIDATION_48_H_LRAR_PREMIUM"),
+    "REC-016 : delai negatif refuse, zero accepte, aucun repli sur la ligne commune");
+await Executer(sourceEdi.Connexion, """
+    UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_INT=0 WHERE PARAM_ID=2;
+    UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_INT=79 WHERE PARAM_ID=5;
+    DELETE dbo.RIG_PARAMETRE WHERE PARAM_ID=3;
+    """);
+var absent = await Echanges(ediA, Greffe);
+Exiger(absent.Code != 0 && absent.Sortie.Contains("IGNORER_STATUT_LRAR_PREMIUM") && absent.Sortie.Contains(Greffe)
+       && await Valeur(ediA.Connexion, "SELECT PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_ID=5") is 27,
+    "REC-016 : parametre absent du greffe, present ailleurs, refus nomme et ancienne reprise intacte");
+await Executer(sourceEdi.Connexion, """
+    INSERT dbo.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_BOOL) VALUES ('IGNORER_STATUT_LRAR_PREMIUM','',1);
+    UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_STRING='Server=exclu' WHERE PARAM_ID=7;
+    """);
+var invalide = await Echanges(ediA, Greffe);
+Exiger(invalide.Code != 0 && invalide.Sortie.Contains("CODE_STATUT_CONSERVE_LA_POSTE_RIG") && !invalide.Sortie.Contains("Server=exclu"),
+    "REC-016 : une chaine d'acces a la place des codes est refusee sans etre affichee");
+await Executer(sourceEdi.Connexion, "DELETE dbo.RIG_PARAMETRE WHERE PARAM_ID=7;");
+Exiger((await Echanges(ediA, Greffe)).Code == 0 && await Valeur(ediA.Connexion, "SELECT COUNT(*) FROM commun.RIG_PARAMETRE") is 3
+       && await Valeur(ediA.Connexion, "SELECT PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_ID=5") is 79,
+    "REC-016 : repli LRAR sur greffe vide, filtre facultatif disparu et valeur INPI actualisee");
+Environment.SetEnvironmentVariable("RepriseCommune__CommunV2", null);
+await sourceEdi.DisposeAsync();
+await using (var cibleEdi = new SqlConnection(ediB.Connexion))
+{
+    await cibleEdi.OpenAsync();
+    // Appeler les lecteurs des traitements sans lancer un echange ni exposer une API de test dans le serveur.
+    const System.Reflection.BindingFlags prive = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+    var lrar = typeof(RetoursLrar).GetMethod("ParametreAsync", prive)!
+        .CreateDelegate<Func<SqlConnection, string, string, CancellationToken, Task<(int? Entier, bool? Booleen)>>>();
+    var lireCodes = typeof(RetoursLrar).GetMethod("CodesConservesAsync", prive)!
+        .CreateDelegate<Func<SqlConnection, CancellationToken, Task<string?>>>();
+    var versement = typeof(DepotsInpi).GetMethod("IdentifiantVersementAsync", prive)!
+        .CreateDelegate<Func<SqlConnection, string, int, CancellationToken, Task<string>>>();
+    Exiger(!await BaseJetable.ExisteAsync(sourceEdi.Nom)
+           && (await lrar(cibleEdi, RetoursLrar.ParametreDelai, "7501", default)).Entier == 61
+           && (await lrar(cibleEdi, RetoursLrar.ParametreIgnorer, "7501", default)).Booleen == true
+           && await lireCodes(cibleEdi, default) == "LIVCFM,PODDSP" && await versement(cibleEdi, "7501", 123, default) == "34123",
+        "REC-016 : source supprimee, les lecteurs RetoursLrar et DepotsInpi relisent delai, indicateur, codes et versement en V3");
+}
 
 // ============================================================ 3. LES LECTURES, SUR LES JEUX DU BANC DES ECRANS
 

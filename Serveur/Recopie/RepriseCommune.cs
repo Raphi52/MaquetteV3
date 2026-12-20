@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using RigV3.Base;
 
 namespace RigV3.Serveur.Recopie;
 
@@ -147,6 +148,82 @@ public static class RepriseCommune
         return new(bilan);
     }
 
+    /// <summary>Les seules lignes REC-016 du greffe, figees avant le transfert, sans la chaine de connexion.</summary>
+    public sealed class Echanges
+    {
+        internal Echanges(string greffe, string source, DataTable lignes) => (Greffe, Source, Lignes) = (greffe, source, lignes);
+        public string Greffe { get; }
+        public string Source { get; }
+        internal DataTable Lignes { get; }
+    }
+
+    /// <summary>Sur une copie commune autorisee du poste uniquement. Aucun acces implicite a la base commune d'exploitation.</summary>
+    public static async Task<Echanges> PreparerEchangesAsync(string? greffe, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(greffe) || greffe.Length > 20)
+            throw new InvalidOperationException("REC-016 : --greffe doit designer un seul greffe (20 caracteres au plus).");
+        var sources = SourcesCommunes.DepuisReglages(new ConfigurationBuilder().AddEnvironmentVariables().Build());
+        if (sources.Commun is null || !BaseJetable.EstServeurLocal(sources.Commun))
+            throw new InvalidOperationException("REC-016 : RepriseCommune__CommunV2 doit designer une copie commune locale autorisee en lecture.");
+        var b = new SqlConnectionStringBuilder(sources.Commun) { ApplicationIntent = ApplicationIntent.ReadOnly };
+        if (string.IsNullOrWhiteSpace(b.InitialCatalog))
+            throw new InvalidOperationException("REC-016 : base source absente de RepriseCommune__CommunV2.");
+        try
+        {
+            await using var cn = new SqlConnection(b.ConnectionString);
+            await cn.OpenAsync(ct);
+            var lignes = await LectureCommune.LireEchangesAsync(cn, greffe, source: true, null, ct);
+            return new(greffe, NomSource(sources.Commun), lignes);
+        }
+        catch (SqlException e)
+        {
+            // Une erreur de connexion peut citer le compte. Ne publier que le numero SQL.
+            throw new InvalidOperationException($"REC-016 : lecture de dbo.RIG_PARAMETRE impossible pour {greffe} (RepriseCommune__CommunV2, SQL {e.Number}).");
+        }
+    }
+
+    /// <summary>Reprise ciblee : ni le catalogue VidiGED ni les autres parametres du greffe ne sont remplaces.</summary>
+    public static async Task<TableReprise> ReprendreEchangesAsync(Echanges jeu, SqlConnection v3, string auteur, CancellationToken ct = default)
+    {
+        var table = Tables.Single(t => t.Nom == jeu.Lignes.TableName);
+        var n = jeu.Lignes.Rows.Count;
+        await using var tx = (SqlTransaction)await v3.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            await using var del = new SqlCommand($"""
+                IF EXISTS (SELECT 1 FROM commun.Reprise WHERE CodeGreffe <> @g)
+                    THROW 51016, 'Greffe different de la reprise', 1;
+                DELETE FROM commun.RIG_PARAMETRE WHERE {LectureCommune.FiltreEchanges}
+                """, v3, tx);
+            del.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = jeu.Greffe });
+            await del.ExecuteNonQueryAsync(ct);
+            using var copie = Copie(v3, tx, table, jeu.Lignes.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
+            await copie.WriteToServerAsync(jeu.Lignes, ct);
+            var relues = await LectureCommune.LireEchangesAsync(v3, jeu.Greffe, source: false, tx, ct);
+            if (copie.RowsCopied != n || !jeu.Lignes.AsEnumerable().SequenceEqual(relues.AsEnumerable(), DataRowComparer.Default))
+                throw new InvalidOperationException($"REC-016 : ecart en relisant commun.RIG_PARAMETRE du greffe {jeu.Greffe}.");
+            var detail = string.Join(", ", relues.AsEnumerable().Select(r => $"{r["PARAM_NOM"]} ({r["PARAM_ID"]})"));
+            var reprise = new TableReprise(table.Nom, Reprise, n, copie.RowsCopied, detail);
+            await JournalAsync(v3, tx, reprise, jeu.Source, jeu.Greffe, auteur, ct);
+            await tx.CommitAsync(ct);
+            return reprise;
+        }
+        catch (SqlException e)
+        {
+            throw new InvalidOperationException(e.Number == 51016
+                ? $"REC-016 : la base V3 appartient a un autre greffe que {jeu.Greffe}."
+                : $"REC-016 : ecriture de commun.RIG_PARAMETRE refusee pour {jeu.Greffe} (SQL {e.Number}).");
+        }
+    }
+
+    private static SqlBulkCopy Copie(SqlConnection v3, SqlTransaction tx, TableCommune t, IEnumerable<string> colonnes)
+    {
+        var copie = new SqlBulkCopy(v3, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, tx)
+            { DestinationTableName = $"commun.{Sql.Q(t.Nom)}", BulkCopyTimeout = 0, EnableStreaming = true };
+        foreach (var c in colonnes) copie.ColumnMappings.Add(c, c);
+        return copie;
+    }
+
     /// <summary>Le serveur et la base d'une chaine de connexion, pour le journal (jamais l'identifiant ni le mot de passe).</summary>
     public static string NomSource(string chaine)
     {
@@ -185,10 +262,8 @@ public static class RepriseCommune
                 await del.ExecuteNonQueryAsync(ct);
             await using (var lecture = new SqlCommand(selection, source) { CommandTimeout = 0 })
             await using (var lecteur = await lecture.ExecuteReaderAsync(ct))
-            using (var copie = new SqlBulkCopy(v3, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls, tx)
-                   { DestinationTableName = $"commun.{Sql.Q(t.Nom)}", BulkCopyTimeout = 0, EnableStreaming = true })
+            using (var copie = Copie(v3, tx, t, colonnesV3))
             {
-                foreach (var c in colonnesV3) copie.ColumnMappings.Add(c, c);
                 await copie.WriteToServerAsync(lecteur, ct);
                 ecrites = copie.RowsCopied;
             }

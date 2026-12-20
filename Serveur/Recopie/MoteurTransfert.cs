@@ -35,6 +35,8 @@ public sealed record OptionsTransfert(string ConnexionV2, string ConnexionV3)
     /// <summary>Les regles ; null = celles du serveur (<see cref="ReglesTransfert.Decouvrir()"/>).</summary>
     public IReadOnlyList<RegleTable>? Regles { get; init; }
     public IReadOnlyList<IRepriseTransfert>? Reprises { get; init; }
+    /// <summary>REC-016 : selection du greffe lue dans la copie commune avant le transfert.</summary>
+    public RepriseCommune.Echanges? Echanges { get; init; }
     /// <summary>Lignes par lot d'ecriture : un lot est une transaction et un point de reprise (REC-005).</summary>
     public int TailleLot { get; init; } = 50_000;
     public Action<EvenementTransfert>? Suivre { get; init; }
@@ -295,6 +297,14 @@ public static class MoteurTransfert
 
             foreach (var r in reprises.Where(r => r.ApresLesTables))
                 await ReprendreAsync(r, reglesReprise, catalogue, lecture, contexte, journal, lignes, nomsFinis, ct);
+
+            if (o.Echanges is { } echanges)
+            {
+                await using var v3 = new SqlConnection(o.ConnexionV3);
+                await v3.OpenAsync(ct);
+                var p = await RepriseCommune.ReprendreEchangesAsync(echanges, v3, $"Transfert {journal.Id}", ct);
+                await journal.EcrireAsync("reprise", $"REC-016 {p.Table} : greffe {echanges.Greffe}, {p.Lues} lues, {p.Ecrites} ecrites et comparees", ct);
+            }
 
             var totaux = Totaux();
             await journal.EcrireAsync("fin", $"Transfert fini en {journal.DureePrecedente + chrono.ElapsedMilliseconds} ms" +
