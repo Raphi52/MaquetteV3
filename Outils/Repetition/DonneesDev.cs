@@ -29,6 +29,8 @@ public sealed record OptionsDonneesDev
     public bool Completer { get; init; }
     /// <summary>Jouer ce complement puis l'annuler (OptionsCompleter.Essai).</summary>
     public bool Essai { get; init; }
+    /// <summary>Exiger les parametres LRAR et INPI de la copie commune (REC-016).</summary>
+    public bool Echanges { get; init; }
     public TextWriter? Sortie { get; init; }
 }
 
@@ -87,8 +89,22 @@ public static class PreparationDonneesDev
             var manque = await BaseManquanteAsync(serveur, precedentes, ct);
             if (manque is null)
             {
+                if (o.Echanges && precedentes.Greffe != o.Greffe)
+                    throw new InvalidOperationException($"REC-016 : le jeu appartient au greffe {precedentes.Greffe}, pas au greffe {o.Greffe}.");
                 Noter($"donnees de developpement deja pretes ({precedentes.PrepareesLe:dd/MM/yyyy HH:mm}) : {precedentes.BaseV3}, agent {precedentes.Compte} ; --refaire pour les refaire");
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
+                if (o.Echanges)
+                {
+                    await using var v3 = new SqlConnection(chaine(precedentes.BaseV3));
+                    await v3.OpenAsync(ct);
+                    if (!o.Essai)
+                    {
+                        var jeu = await RepriseCommune.PreparerEchangesAsync(o.Greffe, ct);
+                        await RepriseCommune.ReprendreEchangesAsync(jeu, v3, "donnees-dev --echanges", ct);
+                    }
+                    var relues = await LectureCommune.ParametresEchangesAsync(v3, o.Greffe, ct);
+                    Noter($"REC-016 : {relues.Rows.Count} parametres LRAR et INPI relus en V3 pour le greffe {o.Greffe}");
+                }
                 // La copie (la base V2 du greffe en dev) hors ligne : la V3 vit sans elle, le jeu en place sert. Les deux etapes qui suivent
                 // la LISENT (modeles de courriel, complement) : sautees et dites. Mesure le 19/12/2026 (lot 7 du plan-72560f4a, repetition
                 // du jour J sans la V2) : copie OFFLINE -> « Cannot open database ... Login failed », code 1, et verifier-copie.ps1 s'arretait.
@@ -110,6 +126,7 @@ public static class PreparationDonneesDev
         var rep = await Repetition.RepeterAsync(new OptionsRepetition
         {
             Sources = [o.Source],
+            GreffeEchanges = o.Echanges ? o.Greffe : null,
             Accord = o.Accord,
             DossierRapport = o.DossierRapport,
             DossierMigrations = o.DossierMigrations,
@@ -120,7 +137,7 @@ public static class PreparationDonneesDev
             // Les tables des modeles de courriel aussi (etape 5) : une liste de diffusion sans son modele serait refusee.
             // Et les parametres d'edition : une edition V2 posee par un geste en lit le sien (EditionsV2.cs, PARAMETRE_EDITION).
             TablesEntieres = [.. TablesDuSocle(), .. TablesDesCourriels, .. TablesDesEditions, .. TablesDesTarifs],
-            Elargir = Elargissement,
+            Elargir = o.MaxLignes is null ? null : Elargissement,
             Garder = true,
             Sortie = o.Sortie,
         }, ct);

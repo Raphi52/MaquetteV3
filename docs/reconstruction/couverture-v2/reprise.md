@@ -135,6 +135,54 @@ dotnet run --project Outils\Repetition -- repeter --source "Server=SQL-DEV\DEV;D
     --accord RIG_DEV --rapport <dossier> --max-lignes 200    # 0 ; « N par une regle PROVISOIRE » dans sa sortie
 ```
 
+## Lot 7 — Paramètres LRAR et INPI pour la répétition du lot 9 (20/12/2026)
+
+**Référence réelle manquante.** La lecture de `sys.objects` dans RIG_DEV donne zéro table, vue ou synonyme
+`RIG_PARAMETRE`. Cette table appartient à la base commune V2. Elle ne fait donc pas partie des 863 tables ci-dessous.
+Il faut une **copie locale autorisée** de `dbo.RIG_PARAMETRE` avec les valeurs du greffe et les valeurs communes.
+Aucune copie de référence n'était désignée par `RepriseCommune__CommunV2` pour ce lot. Les essais sur données
+fabriquées prouvent le transfert, pas l'identité des réglages avec ceux d'un greffe réel.
+
+### Préparer et contrôler
+
+1. Réserver un SQL Server local jetable en `French_CI_AS`, sur un port libre distinct de 14330. Régler `RIGV3_SQL`
+   et `RIGV3_DONNEES_DEV` pour ce seul essai. Donner à `RepriseCommune__CommunV2` l'accès de **lecture seule** à la
+   copie commune. Garder les chaînes de connexion hors du dépôt et des rapports.
+2. À la commande `RigV3.Repetition donnees-dev` de la passe 2, conserver la source de test autorisée, le dossier de rapport
+   et `--fichier $env:RIGV3_DONNEES_DEV`. Ajouter **`--echanges --greffe 3801`**. Utiliser un fichier neuf au premier passage.
+   La sélection est lue avant la copie, puis le transfert la compare à la relecture V3 avant de valider la transaction.
+   Relancer avec le même fichier pour actualiser les paramètres sans refaire les bases. L'option fonctionne aussi avec
+   `RigV3.Repetition repeter` (une base) et `RigV3.Transfert transferer`. Pour reprendre les seuls paramètres sur une V3
+   déjà migrée, utiliser `RigV3.Transfert commun --echanges --greffe 3801 --v3 <cible locale>`.
+   Sans `--echanges`, la commande `commun` lance la reprise générale, à exclure de cette répétition.
+3. Vérifier deux passages dans `commun.Reprise` pour `TableV2 = 'RIG_PARAMETRE'`. Le journal donne le serveur et la base,
+   le greffe, l'auteur, la date, les noms et clés de lignes, `Issue = 'reprise'` et `Lues = Ecrites` (3 ou 4).
+   Comparer aussi les valeurs avec la copie source. Une source absente ou une valeur obligatoire perdue doit arrêter
+   le contrôle. Conserver l'erreur dans le bilan. Aucun ajout manuel ni remplacement par les valeurs du banc.
+4. Hors ligne uniquement sur les deux sources jetables du lot, relancer `donnees-dev` avec le même fichier,
+   `--echanges --greffe 3801 --essai`. Le contrôle relit les paramètres dans la V3 sans renouveler la reprise.
+
+### Liste fermée de REC-016
+
+Chaque ligne garde `PARAM_ID`, `PARAM_NOM`, `PARAM_CODE_GREFFE` et la seule colonne de valeur indiquée.
+La ligne du greffe prime sur la ligne commune (`NULL`, ou code vide pour LRAR), puis le plus petit `PARAM_ID`.
+
+- `DELAI_VALIDATION_48_H_LRAR_PREMIUM` — `PARAM_VALEUR_INT` obligatoire, zéro accepté.
+- `IGNORER_STATUT_LRAR_PREMIUM` — `PARAM_VALEUR_BOOL` obligatoire, faux accepté.
+- `INPI_SUPDOUBLE_ID_VERSEMENT_ACTES_DEPOSES` — `PARAM_VALEUR_INT` obligatoire, préfixe fonctionnel du versement.
+- `CODE_STATUT_CONSERVE_LA_POSTE_RIG` — `PARAM_VALEUR_STRING` facultative, ligne commune seule.
+  Absence, valeur vide et filtre explicite conservent leurs effets distincts. Seuls les codes de statut et `*` sont admis.
+
+**À fournir séparément au jour J.** L'accès en lecture à la plieuse (`Echanges:Lrar:BasePlieuse`), les réglages
+des échanges et du dépôt INPI, les codes Extelia, l'identifiant et la clé par greffe, ainsi que l'accès aux pièces
+du dépôt (lot 8) restent extérieurs à cette reprise. Aucun catalogue VidiGED, compte ou secret n'est transféré ici.
+L'option ne déclenche ni connexion à un destinataire, ni envoi, ni impression. Les échanges restent désactivés.
+
+Chemin V3 et preuves depuis `D:\RigV3Desktop` — `Outils/Repetition/DonneesDev.cs`, `Outils/Repetition/Repetition.cs`,
+`Serveur/Recopie/MoteurTransfert.cs`, `Serveur/Recopie/RepriseCommune.cs`, `Serveur/Recopie/LectureCommune.cs`,
+`tests/RepriseCommuneCheck/Program.cs` (deux greffes, refus et lecteurs LRAR/INPI) et
+`tests/RecopieTransfertCheck/Program.cs` (préparation neuve, comparaison, second passage, sources hors ligne).
+
 ## Tables de RIG_DEV
 
 | Table | Règle de transfert | Statut | Preuve V3 | Usage réel (RIG_DEV) | Priorité |

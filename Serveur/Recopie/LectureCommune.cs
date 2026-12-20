@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Recopie;
@@ -44,6 +45,59 @@ public static class LectureCommune
     /// </summary>
     public static async Task<string?> GreffeAsync(SqlConnection baseGreffe, CancellationToken ct = default)
         => await LectureV2.ValeurAsync(baseGreffe, "SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct) as string;
+
+    // REC-016. Meme priorite que RetoursLrar et DepotsInpi : greffe, puis commun, puis PARAM_ID.
+    // Seul le filtre des statuts est facultatif et exclusivement commun. Le greffe vide est un
+    // repli LRAR, pas INPI. La projection a lieu dans SQL, avant que les valeurs sortent de la source.
+    internal const string FiltreEchanges = $"""
+        PARAM_NOM IN ('{RetoursLrar.ParametreDelai}', '{RetoursLrar.ParametreIgnorer}',
+                      '{DepotsInpi.ParametreVersement}', '{RetoursLrar.ParametreCodesConserves}')
+        AND (PARAM_CODE_GREFFE IS NULL
+            OR (PARAM_CODE_GREFFE = @g AND PARAM_NOM <> '{RetoursLrar.ParametreCodesConserves}')
+            OR (PARAM_CODE_GREFFE = '' AND PARAM_NOM <> '{DepotsInpi.ParametreVersement}'))
+        """;
+
+    /// <summary>Controle sur la V3 seule, y compris apres mise hors ligne des sources.</summary>
+    public static Task<DataTable> ParametresEchangesAsync(SqlConnection baseGreffe, string greffe, CancellationToken ct = default)
+        => LireEchangesAsync(baseGreffe, greffe, source: false, null, ct);
+
+    internal static async Task<DataTable> LireEchangesAsync(SqlConnection cn, string greffe, bool source, SqlTransaction? tx, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(greffe);
+        await using var cmd = new SqlCommand($"""
+            SELECT PARAM_ID, PARAM_NOM, PARAM_CODE_GREFFE,
+                   CASE WHEN PARAM_NOM IN ('{RetoursLrar.ParametreDelai}', '{DepotsInpi.ParametreVersement}') THEN PARAM_VALEUR_INT END AS PARAM_VALEUR_INT,
+                   CASE WHEN PARAM_NOM = '{RetoursLrar.ParametreIgnorer}' THEN PARAM_VALEUR_BOOL END AS PARAM_VALEUR_BOOL,
+                   CASE WHEN PARAM_NOM = '{RetoursLrar.ParametreCodesConserves}' THEN PARAM_VALEUR_STRING END AS PARAM_VALEUR_STRING
+            FROM (
+                SELECT PARAM_ID, PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_INT, PARAM_VALEUR_BOOL, PARAM_VALEUR_STRING,
+                       ROW_NUMBER() OVER (PARTITION BY PARAM_NOM ORDER BY CASE WHEN PARAM_CODE_GREFFE = @g THEN 0 ELSE 1 END, PARAM_ID) AS rang
+                FROM {(source ? "dbo" : "commun")}.RIG_PARAMETRE
+                WHERE {FiltreEchanges}
+            ) p WHERE rang = 1 ORDER BY PARAM_ID
+            """, cn, tx);
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 40) { Value = greffe });
+        await using var lecteur = await cmd.ExecuteReaderAsync(ct);
+        var lignes = new DataTable("RIG_PARAMETRE");
+        lignes.Load(lecteur);
+        var parNom = lignes.AsEnumerable().ToDictionary(r => ((string)r["PARAM_NOM"]).TrimEnd(' '), StringComparer.OrdinalIgnoreCase);
+        void Exiger(string nom, string colonne)
+        {
+            if (!parNom.TryGetValue(nom, out var ligne) || ligne.IsNull(colonne))
+                throw new InvalidOperationException($"RIG_PARAMETRE : {nom} absent ou sans valeur pour le greffe {greffe}.");
+        }
+        Exiger(RetoursLrar.ParametreDelai, "PARAM_VALEUR_INT");
+        Exiger(RetoursLrar.ParametreIgnorer, "PARAM_VALEUR_BOOL");
+        Exiger(DepotsInpi.ParametreVersement, "PARAM_VALEUR_INT");
+        if ((int)parNom[RetoursLrar.ParametreDelai]["PARAM_VALEUR_INT"] < 0)
+            throw new InvalidOperationException($"RIG_PARAMETRE : {RetoursLrar.ParametreDelai} negatif pour le greffe {greffe}.");
+        if (parNom.TryGetValue(RetoursLrar.ParametreCodesConserves, out var filtre)
+            && filtre["PARAM_VALEUR_STRING"] is string codes && codes is not ("" or "*")
+            && codes.Split([',', ';'], StringSplitOptions.TrimEntries).Any(c => c.Length is 0 or > 40
+                || c.Any(x => !char.IsAsciiLetterUpper(x) && !char.IsAsciiDigit(x) && x != '_')))
+            throw new InvalidOperationException($"RIG_PARAMETRE : {RetoursLrar.ParametreCodesConserves} invalide pour le greffe {greffe}.");
+        return lignes;
+    }
 
     // ------------------------------------------------------------ Requetes metier (PROC_REQUETES)
 

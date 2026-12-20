@@ -22,7 +22,8 @@ using RigV3.Repetition;
 //       chronometre, le controle de nuit ensuite et sa contre-epreuve ; rapport retour-<date>.json et .md.
 //   RigV3.Repetition supprimer --base rigv3_rep_<...>
 //       supprime une base gardee par --garder, sur le serveur des bancs de ce poste seulement.
-//   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai]
+//   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai] [--echanges]
+//       --echanges : exiger REC-016 depuis RepriseCommune__CommunV2 (copie locale), sans activer les echanges.
 //                    [--fichier <json>] [--rapport <dossier>]
 //       les donnees de developpement de l'app (DonneesDev.cs) : copie de RIG_DEV (par defaut), transferee dans une
 //       base V3, base commune avec le greffe au catalogue, agent choisi ; ecrit %LOCALAPPDATA%\RigV3\donnees-dev.json, que
@@ -48,9 +49,15 @@ switch (args.FirstOrDefault())
     {
         var sources = Opt("sources") is { } f ? File.ReadAllLines(f).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToList()
                     : Opt("source") is { } s ? [s] : [];
+        if (o.ContainsKey("echanges") && (string.IsNullOrWhiteSpace(Opt("greffe")) || sources.Count + (Opt("copie") is null ? 0 : 1) != 1))
+        {
+            Console.Error.WriteLine("REC-016 : --echanges exige --greffe et une seule base a repeter.");
+            return 2;
+        }
         var rapport = await Repetition.RepeterAsync(new OptionsRepetition
         {
             Sources = sources,
+            GreffeEchanges = o.ContainsKey("echanges") ? Opt("greffe") : null,
             Copies = Opt("copie") is { } c ? [c] : [],
             Accord = Opt("accord"),
             DossierRapport = dossier,
@@ -110,6 +117,7 @@ switch (args.FirstOrDefault())
                 Accord = Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null),
                 MaxLignes = Opt("max-lignes") is { } m ? long.Parse(m, CultureInfo.InvariantCulture) : 200,
                 Greffe = Opt("greffe") ?? "3801",
+                Echanges = o.ContainsKey("echanges"),
                 DossierRapport = Opt("rapport") ?? Path.Combine(Path.GetDirectoryName(PreparationDonneesDev.FichierParDefaut)!, "donnees-dev-rapports"),
                 DossierMigrations = Opt("migrations") ?? Dossier("Base", "migrations"),
                 Fichier = Opt("fichier") ?? PreparationDonneesDev.FichierParDefaut,
@@ -144,7 +152,7 @@ switch (args.FirstOrDefault())
         Console.Error.WriteLine("        RigV3.Repetition feu --rapports <dossier> [--jour-j AAAA-MM-JJ] [--attendues 40] [--fenetre 10] [--parallele 1]");
         Console.Error.WriteLine("        RigV3.Repetition retour (--source <chaine> --accord <BASE> | --copie <chaine> --mois N) --rapport <dossier> [--max-lignes N] [--mois N] [--garder]");
         Console.Error.WriteLine("        RigV3.Repetition supprimer --base rigv3_rep_<...>");
-        Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai]");
+        Console.Error.WriteLine("        RigV3.Repetition donnees-dev [--source <chaine> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai] [--echanges]");
         return 2;
 }
 

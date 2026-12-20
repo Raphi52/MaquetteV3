@@ -15,6 +15,13 @@ public static class LigneDeCommande
         catch (ArgumentException e) { sortie.WriteLine(e.Message); return 3; }
         string? Option(string cle) => options.GetValueOrDefault(cle);
 
+        RepriseCommune.Echanges? echanges = null;
+        if (options.ContainsKey("echanges") && args.FirstOrDefault() is "transferer" or "commun")
+        {
+            try { echanges = await RepriseCommune.PreparerEchangesAsync(Option("greffe"), ct); }
+            catch (InvalidOperationException e) { sortie.WriteLine($"Refuse : {e.Message}"); return 2; }
+        }
+
         switch (args.FirstOrDefault())
         {
             case "transferer" when Option("v2") is { } v2 && Option("v3") is { } v3:
@@ -29,6 +36,7 @@ public static class LigneDeCommande
                 var rapport = await MoteurTransfert.TransfererAsync(new OptionsTransfert(v2, v3)
                 {
                     TailleLot = lot,
+                    Echanges = echanges,
                     ReglesProvisoires = options.ContainsKey("provisoires"),
                     Suivre = e => sortie.WriteLine($"{e.Le:HH:mm:ss} {e.Genre,-10} {e.Message}"),
                 }, ct);
@@ -54,6 +62,19 @@ public static class LigneDeCommande
             }
             case "commun" when Option("v3") is { } v3 && Option("greffe") is { Length: > 0 } greffe:
             {
+                if (echanges is not null)
+                {
+                    if (!BaseJetable.EstServeurLocal(v3)) { sortie.WriteLine("Refuse : la cible de la repetition doit etre locale."); return 3; }
+                    await using var cible = new SqlConnection(v3);
+                    await cible.OpenAsync(ct);
+                    try
+                    {
+                        var p = await RepriseCommune.ReprendreEchangesAsync(echanges, cible, "RigV3.Transfert commun --echanges", ct);
+                        sortie.WriteLine($"REC-016 {p.Table} : greffe {greffe}, {p.Lues} lues, {p.Ecrites} ecrites et comparees");
+                        return 0;
+                    }
+                    catch (InvalidOperationException e) { sortie.WriteLine(e.Message); return 1; }
+                }
                 // La reprise des bases communes de la V2 (Serveur/Recopie/RepriseCommune.cs) : les bases sources sont celles des
                 // REGLAGES (variables d'environnement RepriseCommune__CommunV2, __ImpressionV2, __WikiV2), pas de la ligne de commande.
                 var sources = SourcesCommunes.DepuisReglages(new ConfigurationBuilder().AddEnvironmentVariables().Build());
@@ -100,9 +121,9 @@ public static class LigneDeCommande
                 return 0;
             }
             default:
-                sortie.WriteLine("Usage : RigV3.Transfert transferer --v2 <chaine> --v3 <chaine> [--lot 50000] [--provisoires] [--exploitation]");
+                sortie.WriteLine("Usage : RigV3.Transfert transferer --v2 <chaine> --v3 <chaine> [--lot 50000] [--provisoires] [--exploitation] [--echanges --greffe <code>]");
                 sortie.WriteLine("        RigV3.Transfert rapport --v3 <chaine> | --liste <fichier> [--exploitation]");
-                sortie.WriteLine("        RigV3.Transfert commun --v3 <chaine> --greffe <code> [--exploitation]   (sources : RepriseCommune__CommunV2...)");
+                sortie.WriteLine("        RigV3.Transfert commun --v3 <chaine> --greffe <code> [--exploitation | --echanges]   (sources : RepriseCommune__CommunV2...)");
                 sortie.WriteLine("        RigV3.Transfert inventaire --v2 <chaine> [--tables A,B]");
                 return 3;
         }

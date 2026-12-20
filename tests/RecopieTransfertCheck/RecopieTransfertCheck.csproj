@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../Outils/Transfert/RigV3.Transfert.csproj" />
+    <ProjectReference Include="../../Outils/Repetition/RigV3.Repetition.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
     <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
   </ItemGroup>

@@ -14,6 +14,7 @@ public sealed record OptionsRepetition
 {
     public IReadOnlyList<string> Sources { get; init; } = [];
     public IReadOnlyList<string> Copies { get; init; } = [];
+    public string? GreffeEchanges { get; init; }
     /// <summary>Une source hors de ce poste : son nom de base, l'accord donne pour CETTE base.</summary>
     public string? Accord { get; init; }
     public required string DossierRapport { get; init; }
@@ -107,6 +108,14 @@ public static class Repetition
                    { MaxLignes = o.MaxLignes };
             try
             {
+                RepriseCommune.Echanges? echanges = null;
+                if (o.GreffeEchanges is { } greffe)
+                {
+                    if (o.Sources.Count + o.Copies.Count != 1)
+                        throw new InvalidOperationException("REC-016 : une seule base par greffe et par repetition.");
+                    echanges = await RepriseCommune.PreparerEchangesAsync(greffe, ct);
+                    Noter($"REC-016 : parametres LRAR et INPI du greffe {greffe} lus dans {echanges.Source}");
+                }
                 // 1. La copie, avant tout le reste.
                 if (!estCopie)
                 {
@@ -147,7 +156,11 @@ public static class Repetition
                 v3 = new SqlConnectionStringBuilder(serveurLocal) { InitialCatalog = $"rigv3_rep_{propre}_v3_{etiquette}" }.ConnectionString;
                 await CreerBaseAsync(v3, ct);
                 await Migrateur.AppliquerAsync(v3, o.DossierMigrations, ct: ct);
-                var rt = await MoteurTransfert.TransfererAsync(new OptionsTransfert(copie, v3) { ReglesProvisoires = true, TailleLot = o.TailleLot }, ct);
+                var rt = await MoteurTransfert.TransfererAsync(new OptionsTransfert(copie, v3)
+                {
+                    ReglesProvisoires = true, TailleLot = o.TailleLot, Echanges = echanges,
+                    Suivre = e => { if (e.Message.StartsWith("REC-016 ", StringComparison.Ordinal)) Noter(e.Message); },
+                }, ct);
                 Noter($"{nomBase} : transfert {rt.IdTransfert} {rt.Etat.ToUpperInvariant()} en {rt.DureeMs / 1000.0:0.0} s — {rt.Tables.Count} tables, " +
                       $"{rt.Provisoires} par une regle PROVISOIRE{(rt.Motif is null ? "" : " — " + rt.Motif)}");
                 var (octets, rejets) = await MesuresAsync(v3, rt.IdTransfert, reglesServeur, ct);
