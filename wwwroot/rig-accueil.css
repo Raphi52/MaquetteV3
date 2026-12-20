@@ -4003,17 +4003,18 @@
 .rig-tcw__nouvelle:hover { background: transparent; text-decoration: underline; }
 .rig-tcw__vide { color: var(--rig-texte-3); padding: var(--rig-esp-2) var(--rig-esp-4); }
 
-/* Une ligne de la liste resserree (maquette 6) : le nom en gras, la raison dessous en petit, le jour a droite dans la teinte de la
-   raison -- orange laissee par l'automate, rouge rejetee, neutre en attente ou adressee ailleurs (le trait de la ligne la lit dans le
-   meme point d'etat, rig-listes.css). */
-.rig-tcw__cmd { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* Liste resserree : le motif reste sous le nom. Le trait, le filet, le survol et la selection restent ceux
+   de « La barre » (rig-listes.css). Seuls un rejet et une alerte de l'automate colorent aussi la date. */
+/* Les 44 px d'origine, filet compris, meme sans motif : en fenetre etroite le detail est sous ces lignes. */
+.rig-tcw__tableau .rig-table.rig-lm-table--sans-titres tbody td:only-child { height: 44px; }
+.rig-tcw__cmd { display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.35; }
 .rig-tcw__cmd-textes { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.rig-tcw__cmd-nom { font-size: 14px; font-weight: 600; color: var(--rig-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig-tcw__cmd-nom { font-size: 13px; font-weight: 600; color: var(--rig-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig-tcw__cmd .rig-lm-etat { font-size: 12px; color: var(--rig-texte-3); white-space: nowrap; }
 .rig-tcw__cmd .rig-lm-etat > i { display: none; }
-.rig-tcw__cmd-date { flex: none; font-style: normal; font-weight: 700; font-size: 12.5px; white-space: nowrap; color: var(--tcw-encre-o); }
+.rig-tcw__cmd-date { flex: none; font-style: normal; font-weight: 600; white-space: nowrap; color: var(--rig-texte-3); }
+.rig-tcw__cmd:has(.rig-lm-t-orange) > .rig-tcw__cmd-date { color: var(--tcw-encre-o); }
 .rig-tcw__cmd:has(.rig-lm-t-rouge) > .rig-tcw__cmd-date { color: var(--tcw-encre-r); }
-.rig-tcw__cmd:has(.rig-lm-t-gris, .rig-lm-t-ardoise, .rig-lm-t-violet) > .rig-tcw__cmd-date { color: var(--rig-texte-3); }
 
 /* --- Tableaux, etiquettes et statistiques (maquette validee le 03/12/2026, plan « Commandes web : automate de
    traitement + écrans réussies / ratées / manuelles », lot 2 ; web/src/ecrans/commandesWeb/Tableaux.tsx). Les
@@ -4099,23 +4100,14 @@
 .rig-tcw__liste .rig-tcw__tableau { min-height: 0; --rig-lm-fond: color-mix(in srgb, var(--rig-surface) 80%, transparent); }
 .rig-tcw__tableau .rig-lm-etat { max-width: 100%; }
 .rig-tcw__tableau .rig-lm-etat > span { overflow: hidden; text-overflow: ellipsis; }
-/* La ligne de la commande ouverte, amenee dans la vue (Tableaux.tsx), s'arrete sous l'en-tete colle. */
-.rig-tcw__tableau { scroll-padding-top: 40px; }
-/* Les colonnes courtes a leur largeur ; le nom et la derniere colonne (raison, validee par, etat) se partagent le reste. */
+/* La reference et la famille suivent la largeur de l'ecran (conteneur tcw). Avec un pourcentage dans clamp(),
+   la table fixe repartissait le reste a egalite entre ces deux colonnes et le motif. Sur une petite fenetre,
+   la grille defile avant de faire disparaitre le motif. La liste resserree tient toujours dans sa colonne. */
+.rig-tcw__tableau .rig-lm-table:has(.rig-tcw__col-famille) { min-width: 720px; }
 .rig-tcw__tableau th.rig-tcw__col-date { width: 96px; }
-.rig-tcw__tableau th.rig-tcw__col-ref { width: 140px; }
-.rig-tcw__tableau th.rig-tcw__col-nom { width: 26%; }
-.rig-tcw__tableau th.rig-tcw__col-famille { width: 230px; }
-/* La liste resserree sur le verre (maquette 6) : sans fond ni filet entre les lignes, la ligne ouverte en carte claire arrondie. */
-.rig-tcw__scene--ouverte .rig-tcw__tableau { --rig-fond: transparent; --rig-lm-fond: transparent; }
-/* Specificite : .rig-tcw en tete passe devant rig-listes.css, charge apres (trait court, grandi au survol). */
-.rig-tcw .rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody td:first-child { height: 44px; padding: 3px 10px 3px 16px; border-bottom: 0; }
-.rig-tcw .rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr td:first-child::before {
-  top: 6px; bottom: 6px; height: auto; width: 3.5px; margin-top: 0; transform: none; box-shadow: none;
-}
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr[aria-current="true"] { background: color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent)); }
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr[aria-current="true"] > td { border-radius: 10px; }
-.rig-tcw__scene--ouverte .rig-tcw__tableau .rig-table.rig-lm-table tbody tr:hover:not([aria-current="true"]) { background: color-mix(in srgb, var(--rig-surface) 45%, transparent); }
+.rig-tcw__tableau th.rig-tcw__col-ref { width: clamp(112px, 11cqi, 140px); }
+.rig-tcw__tableau th.rig-tcw__col-nom { width: 30%; }
+.rig-tcw__tableau th.rig-tcw__col-famille { width: clamp(150px, 17cqi, 230px); }
 /* La raison de l'automate en tete du detail d'une commande a traiter. */
 .rig-tcw__raison-tete { font-weight: 600; }
 /* Apres la cause en tete du detail, la consigne de l'escalier, en graisse normale. */

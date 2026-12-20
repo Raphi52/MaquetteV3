@@ -150,7 +150,7 @@ describe('EcranCommandesWeb', () => {
 
     // « À traiter » : reçue le, référence, débiteur, famille, raison ; la raison de l'automate et le motif du rejet, teintés.
     const tableau = container.querySelector('.rig-tcw__scene > .rig-tcw__liste table.rig-table')!
-    // Sans le cadre .rig-lm, le tableau perd les cartes et l'en-tête communs aux listes.
+    // Sans le cadre .rig-lm, le tableau perd les traits et l'en-tête communs aux listes.
     expect(tableau.matches('.rig-lm .rig-table-cadre > .rig-lm-table')).toBe(true)
     // Hors la case « Tout cocher » de la premiere colonne (la selection, test plus bas).
     expect([...tableau.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((t) => t.textContent)).toEqual(['Reçue le', 'Référence', 'Débiteur', 'Famille', 'Raison'])
@@ -301,6 +301,18 @@ describe('EcranCommandesWeb', () => {
     expect(deux.container.querySelector('.rig-lm-identite__nom')?.textContent).toBe('DECOR LOISIRS')
     expect(deux.container.querySelector('.rig-lm-pied')?.textContent).toBe('1 commande affichée')
     expect(deux.container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
+  })
+
+  it('commande manuelle ouverte : le trait garde la couleur de l’état quand sa colonne disparaît', async () => {
+    const vue = vueDeBase()
+    const ligne = { ...vue.lignes[1]!, active: true, raison: null, sorteRaison: null, etat: 'Rejetée' }
+    session({ ...vue, tableau: 'Manuelles', statistiques: null, lignes: [ligne], panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    const nom = await screen.findByText(ligne.nom, { selector: '.rig-tcw__cmd-nom' })
+    const ouverte = nom.closest('tr')!
+    expect(ouverte.style.getPropertyValue('--rig-lm-trait')).toBe('var(--rig-liste-rouge)')
+    expect(ouverte.querySelector('.rig-lm-etat')).toBeNull()
+    expect(container.querySelector('.rig-tcw__panneau')).not.toBeNull()
   })
 
   it('en attente sans dénomination : conserve le tiret sans inventer d’initiales et affiche le motif', async () => {
@@ -987,10 +999,14 @@ describe('EcranCommandesWeb', () => {
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
     const { copier, telecharger } = espionnerCopieExport()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la commande IG-12399' }))
+    const surlignees = () => [...container.querySelectorAll('.rig-tcw__tableau tbody tr.rig-lm-cochee')]
+    const caseParc = screen.getByRole('checkbox', { name: 'Cocher la commande IG-12399' })
+    fireEvent.click(caseParc)
+    expect(surlignees()).toEqual([caseParc.closest('tr')])
     expect(gestes.filter(([g]) => g === 'Choisir')).toEqual([])
     expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(surlignees()).toHaveLength(2)
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
     fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
     await vi.waitFor(() => expect(copier).toHaveBeenCalledWith(
@@ -999,6 +1015,7 @@ describe('EcranCommandesWeb', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
     expect(telecharger).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
+    expect(surlignees()).toHaveLength(0)
     expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
     expect(container.querySelectorAll('.rig-tcw__liste .rig-lm-case--cochee')).toHaveLength(0)
   })

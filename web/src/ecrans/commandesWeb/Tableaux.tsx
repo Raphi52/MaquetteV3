@@ -49,9 +49,13 @@ const TeinteRang: Record<number, Teinte> = { 1: 'bleu', 4: 'orange', 5: 'violet'
 /** La teinte d'une raison : laissee par l'automate, pas encore examinee, rejetee, motif d'attente, adressee a un autre greffe. */
 const TeinteRaison: Record<string, Teinte> = { automate: 'orange', attente: 'gris', rejet: 'rouge', motif: 'ardoise', greffe: 'violet' }
 
-/** La teinte de l'etat d'une commande manuelle. */
+/** Couleur du point des commandes manuelles et du trait des commandes sans motif. */
 const TeinteEtat: Record<string, Teinte> = {
   'À traiter': 'bleu', 'Mise en attente': 'orange', 'Validée': 'vert', 'Rejetée': 'rouge', 'Saisie manuelle': 'gris',
+}
+
+function teinteEtat(l: LigneCw): Teinte {
+  return TeinteEtat[l.etat] ?? 'gris'
 }
 
 /** Chaque colonne rend sa cellule entière, y compris les cellules d'identité du socle. */
@@ -118,7 +122,7 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
   Manuelles: [
     { ...Recue, titre: 'Saisie le' }, Reference, { ...Debiteur, titre: 'Client' },
-    { titre: 'État', cellule: (l) => <td><PointEtat teinte={TeinteEtat[l.etat] ?? 'gris'}>{l.etat}</PointEtat></td>, texte: (l) => l.etat },
+    { titre: 'État', cellule: (l) => <td><PointEtat teinte={teinteEtat(l)}>{l.etat}</PointEtat></td>, texte: (l) => l.etat },
   ],
 }
 
@@ -256,17 +260,25 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
             </tr>
           </thead>
           <tbody>
-            {lignes.map((l) => (
-              <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
-                  ref={l.active ? ligneOuverte : undefined}
-                  onClick={() => geste('Choisir', l.id)}>
-                {!compact && (
-                  <CelluleCase cochee={selection.estCochee(String(l.id))} basculer={(plage) => selection.basculer(String(l.id), plage)}
-                               libelle={`Cocher la commande ${l.reference}`} />
-                )}
-                {colonnes.map((c) => <Fragment key={c.titre}>{c.cellule(l)}</Fragment>)}
-              </tr>
-            ))}
+            {lignes.map((l) => {
+              const cle = String(l.id)
+              const cochee = selection.estCochee(cle)
+              const classe = [l.active && 'rig-ligne--valide', cochee && 'rig-lm-cochee'].filter(Boolean).join(' ')
+              // Sans motif ni colonne État, aucun PointEtat ne donne sa couleur au trait de rig-listes.css.
+              const sansPoint = l.raison === null && (compact || tableau !== 'Manuelles')
+              return (
+                <tr key={l.id} className={classe || undefined} aria-current={l.active ? 'true' : undefined}
+                    style={sansPoint ? { '--rig-lm-trait': `var(--rig-liste-${teinteEtat(l)})` } as CSSProperties : undefined}
+                    ref={l.active ? ligneOuverte : undefined}
+                    onClick={() => geste('Choisir', l.id)}>
+                  {!compact && (
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)}
+                                 libelle={`Cocher la commande ${l.reference}`} />
+                  )}
+                  {colonnes.map((c) => <Fragment key={c.titre}>{c.cellule(l)}</Fragment>)}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
