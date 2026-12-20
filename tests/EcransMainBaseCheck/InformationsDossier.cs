@@ -334,6 +334,92 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         exiger(await Attentes() == 1 && await DansLaFile(chef) && Champ(intact, "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015"
             && Champ(intact, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Oui",
             "relecture non conforme : décision et toutes les écritures annulées, tâche conservée");
+
+        // Le titulaire perd définitivement XBCORRI. Même avec ce droit, l'auteur ne peut pas se remplacer lui-même.
+        const string externe = "banc.externe", autre = "banc.autre";
+        await ExecuterAsync(cn, """
+            DELETE FROM soc.CompteFonction WHERE IdCompte=(SELECT Id FROM soc.Compte WHERE IdV2=2) AND Fonction='XBCORRI';
+            INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('9298','AUTRE','Autre greffe');
+            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService)
+            SELECT 4, 'banc.externe', 'BANC', 'Externe', 'EXT', 'M.', CodeGreffe, Id FROM soc.Service WHERE Abrege='AUTRE'
+            UNION ALL SELECT 5, 'banc.autre', 'BANC', 'Autre', 'ALT', 'M.', CodeGreffe, Id FROM soc.Service WHERE Abrege='INFOS';
+            INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte WHERE IdV2 IN (4,5);
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
+            SELECT Id,'VDOSSIER','ancien' FROM soc.Compte WHERE IdV2 IN (3,4,5)
+            UNION ALL SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2 IN (1,4);
+            """);
+        await Refus(chef, dernier, 403, "ancien destinataire");
+        await Refus(agent, dernier, 403, "auteur désormais habilité");
+        await Refus(externe, dernier, 403, "responsable d’un autre greffe");
+        await Refus(externe, null, 403, "fiche hors greffe");
+        await Refus(agent, proposition, 409, "second dépôt pendant la vacance");
+        var vacance = (await Relire()).Circuit!;
+        exiger(vacance.Attente is { PeutDecider: false } && vacance.Attente.Id == dernier.Demande
+            && vacance.Message.Length > 0 && await Attentes() == 1 && !await DansLaFile(chef) && !await DansLaFile(agent)
+            && !await DansLaFile(externe) && !await DansLaFile(tiers) && !await DansLaFile(autre),
+            "sans remplaçant : auteur informé, une demande conservée, aucune tâche indue");
+
+        await ExecuterAsync(cn, """
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine)
+            SELECT Id,'XBCORRI','ancien' FROM soc.Compte WHERE IdV2 IN (3,5);
+            """);
+        var reprise = await LirePour<InformationsDossierDemande>(tiers, route);
+        var file = (await LirePour<TachesLues>(tiers, taches)).Lignes.Count(t => t.Dossier == numero && t.Traitement == "XBCORRI");
+        exiger(file == 1 && reprise.Circuit!.Attente is { PeutDecider: true, Destinataire: tiers } relue
+            && relue.Id == dernier.Demande && relue.Auteur == agent && relue.Corrections.SequenceEqual(ultime.Circuit.Attente.Corrections)
+            && (await Relire()).Circuit!.Attente?.Destinataire == tiers,
+            $"reprise de la même demande après vacance : tâches={file}, décision={reprise.Circuit!.Attente?.PeutDecider == true}");
+        foreach (var exclu in new[] { chef, autre })
+        {
+            await Refus(exclu, dernier, 403, $"reprise interdite pour {exclu}");
+            exiger(!await DansLaFile(exclu) && (await LirePour<InformationsDossierDemande>(exclu, route)).Circuit!.Attente is null,
+                $"ni tâche ni détail pour {exclu}");
+        }
+        await Refus(agent, dernier, 403, "auteur après reprise");
+        await Refus(externe, dernier, 403, "autre greffe après reprise");
+        await Refus(tiers, dernier, 409, "même contrôle de relecture pour le remplaçant");
+        var avantAccord = await Relire();
+        exiger(await Attentes() == 1 && await DansLaFile(tiers) && Champ(avantAccord, "DIRIGEANT", 101, "DATE_ENTREE") == "25/12/2015"
+            && Champ(avantAccord, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Oui",
+            "reprise : KBIS intact et tâche conservée après annulation");
+        await ExecuterAsync(cn, "DROP TRIGGER v2.RetablirDate");
+        var reponses = await Task.WhenAll(Appel(tiers, route, dernier), Appel(tiers, route, dernier));
+        using var un = reponses[0];
+        using var deux = reponses[1];
+        var codes = reponses.Select(r => (int)r.StatusCode).Order().ToArray();
+        exiger(codes.SequenceEqual([200, 409]), $"deux validations concurrentes : HTTP {string.Join("/", codes)}");
+        var valide = await Relire();
+        exiger(await Attentes() == 0 && !await DansLaFile(tiers) && !await DansLaFile(chef) && !await DansLaFile(autre)
+            && valide.Circuit!.Message.Contains("validée par " + tiers) && Champ(valide, "DIRIGEANT", 101, "DATE_ENTREE") == "26/12/2015"
+            && Champ(valide, "DOSSIER_RCS", 1, "PROVISOIREMENT_SANS") == "Non",
+            "réouverture : décision du remplaçant, KBIS validé, aucune tâche restante");
+        await using (var trace = new SqlCommand("""
+            SELECT COUNT(*) FROM soc.Journal j JOIN soc.ModificationDossier m ON m.Id=@id
+            JOIN soc.Compte d ON d.Id=m.Destinataire JOIN soc.Compte a ON a.Id=m.Auteur
+            WHERE j.Ecran='PROC_VDOSSIER' AND j.Verbe='a valide' AND j.IdAgent=m.Destinataire
+              AND JSON_VALUE(j.Apres,'$.demande')=@id AND JSON_VALUE(j.Avant,'$.destinataire')=(SELECT Id FROM soc.Compte WHERE IdV2=2)
+              AND m.Accord=1 AND m.DecideeLe IS NOT NULL AND d.IdV2=3 AND a.IdV2=1
+            """, cn))
+        {
+            trace.Parameters.AddWithValue("@id", dernier.Demande);
+            exiger((int)(await trace.ExecuteScalarAsync())! == 1, "une seule décision tracée, auteur, ancien et nouveau destinataires identifiables");
+        }
+        if (!codes.Contains(200)) return; // Sans validation la même demande reste ouverte, le dépôt suivant est impossible.
+
+        var nouvelle = await Envoyer(new(1, valide.Circuit!.Version, [changement with { Avant = "26/12/2015", Apres = "27/12/2015" }]));
+        var non = new GesteDossier(1, nouvelle.Circuit!.Version, [], nouvelle.Circuit.Attente!.Id, false);
+        await ExecuterAsync(cn, """
+            UPDATE soc.Compte SET Desactive=1 WHERE IdV2=3;
+            UPDATE v2.DIRIGEANT SET DRGNT_DATE_ENTREE='20151228' WHERE DRGNT_ID_DRGNT=101;
+            """);
+        await Refus(tiers, non, 403, "ancien responsable désactivé");
+        await Refus(autre, non with { Accord = true }, 409, "conflit à la reprise");
+        exiger(await DansLaFile(autre) && await Attentes() == 1, "conflit : tâche chez le remplaçant seul");
+        await LirePour<InformationsDossierDemande>(autre, route, non);
+        var fin = await Relire();
+        exiger(fin.Circuit!.Message.Contains("refusée par " + autre) && fin.Circuit.Modifiables.Length > 0
+            && Champ(fin, "DIRIGEANT", 101, "DATE_ENTREE") == "28/12/2015" && await Attentes() == 0 && !await DansLaFile(autre),
+            "refus après remplacement : correction concurrente préservée, dossier rouvert sans tâche");
     }
 
     /// <summary>La fiche de ces informations, geste par geste, comme la page la pilote (Pont/FicheInformationsDossier.cs).</summary>

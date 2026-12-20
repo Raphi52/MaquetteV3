@@ -188,34 +188,50 @@ internal sealed class RefusCorrection(string message, int statut = 422) : Except
 /// celui du processus de correction de la fiche, et ne donne jamais le droit de valider sa propre demande.</summary>
 internal static class EcritureInformationsDossier
 {
-    private sealed record Depot(int Id, string Version, int Auteur, int Destinataire, string De, string Pour, CorrectionDossier[] Corrections, bool? Accord);
+    private sealed record Depot(int Id, string Version, int Auteur, int Destinataire, string De, string Pour,
+                                CorrectionDossier[] Corrections, bool? Accord, int? Responsable);
 
-    private static async Task<Depot?> DerniereAsync(SqlConnection cn, SqlTransaction? tx, int dossier, CancellationToken ct)
+    // SOC-001 et SOC-002 : compte admis, actif, rattaché à ce greffe, droits réels et non le nom du rôle.
+    private const string Agents = """
+        SELECT c.Id, correction.Fonction, c.CompteWindows
+        FROM soc.Compte c JOIN soc.Service s ON s.Id=c.IdService
+        LEFT JOIN soc.Droit correction ON correction.IdCompte=c.Id AND correction.Fonction IN ('XACORRI','XBCORRI')
+        WHERE c.Desactive=0 AND c.CodeGreffe=@g AND s.CodeGreffe=@g AND LTRIM(RTRIM(c.CompteWindows))<>''
+          AND EXISTS (SELECT 1 FROM soc.CompteRole r WHERE r.IdCompte=c.Id)
+          AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte=c.Id AND d.Fonction IN ('VDOSSIER','VGED'))
+        """;
+
+    // Même choix pour la tâche, la fiche et la décision sous verrou. Le titulaire garde la priorité.
+    // À défaut, même ordre qu'au dépôt. Sans candidat la demande reste ouverte, sans écriture à la lecture.
+    internal const string Attribution = $"""
+        OUTER APPLY (
+            SELECT TOP (1) h.Id, h.CompteWindows FROM ({Agents}) h
+            WHERE m.Accord IS NULL AND h.Id<>m.Auteur AND h.Fonction=m.Processus
+            ORDER BY CASE WHEN h.Id=m.Destinataire THEN 0 ELSE 1 END, h.Id
+        ) responsable
+        """;
+
+    private static async Task<Depot?> DerniereAsync(SqlConnection cn, SqlTransaction? tx, string greffe, int dossier, CancellationToken ct)
     {
-        await using var q = new SqlCommand("""
-            SELECT TOP (1) m.Id,m.VersionLue,m.Auteur,m.Destinataire,a.CompteWindows,d.CompteWindows,m.Corrections,m.Accord
+        await using var q = new SqlCommand($"""
+            SELECT TOP (1) m.Id,m.VersionLue,m.Auteur,m.Destinataire,a.CompteWindows,
+                COALESCE(responsable.CompteWindows,d.CompteWindows),m.Corrections,m.Accord,responsable.Id
             FROM soc.ModificationDossier m
             JOIN soc.Compte a ON a.Id=m.Auteur JOIN soc.Compte d ON d.Id=m.Destinataire
+            {Attribution}
             WHERE m.Dossier=@id ORDER BY m.Id DESC
             """, cn, tx);
+        q.Parameters.AddWithValue("@g", greffe);
         q.Parameters.AddWithValue("@id", dossier);
         await using var r = await q.ExecuteReaderAsync(ct);
         return !await r.ReadAsync(ct) ? null : new(r.GetInt32(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3),
-            r.GetString(4), r.GetString(5), JsonSerializer.Deserialize<CorrectionDossier[]>(r.GetString(6))!, r.IsDBNull(7) ? null : r.GetBoolean(7));
+            r.GetString(4), r.GetString(5), JsonSerializer.Deserialize<CorrectionDossier[]>(r.GetString(6))!,
+            r.IsDBNull(7) ? null : r.GetBoolean(7), r.IsDBNull(8) ? null : r.GetInt32(8));
     }
 
     private static async Task<Dictionary<int, HashSet<string>>> DroitsAsync(SqlConnection cn, SqlTransaction? tx, string greffe, Appelant agent, CancellationToken ct)
     {
-        // SOC-001 et SOC-002 : compte admis, actif, rattaché à ce greffe, droits réels et non le nom du rôle.
-        await using var q = new SqlCommand("""
-            SELECT c.Id, correction.Fonction
-            FROM soc.Compte c JOIN soc.Service s ON s.Id=c.IdService
-            LEFT JOIN soc.Droit correction ON correction.IdCompte=c.Id AND correction.Fonction IN ('XACORRI','XBCORRI')
-            WHERE c.Desactive=0 AND c.CodeGreffe=@g AND s.CodeGreffe=@g AND LTRIM(RTRIM(c.CompteWindows))<>''
-              AND EXISTS (SELECT 1 FROM soc.CompteRole r WHERE r.IdCompte=c.Id)
-              AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte=c.Id AND d.Fonction IN ('VDOSSIER','VGED'))
-            ORDER BY c.Id
-            """, cn, tx);
+        await using var q = new SqlCommand(Agents, cn, tx);
         q.Parameters.AddWithValue("@g", greffe);
         var agents = new Dictionary<int, HashSet<string>>();
         await using var r = await q.ExecuteReaderAsync(ct);
@@ -250,14 +266,14 @@ internal static class EcritureInformationsDossier
         if (fiche is null) return new(null);
         if (attendues is not null) source.VerifierRelecture(attendues);
         var habilite = agents[agent.Id].Contains(source.Processus);
-        var depot = await DerniereAsync(cn, tx, fiche.Id, ct);
+        var depot = await DerniereAsync(cn, tx, greffe, fiche.Id, ct);
         if (depot is { Accord: null })
         {
-            var decide = agent.Id == depot.Destinataire && habilite;
+            var decide = agent.Id == depot.Responsable && habilite;
             var visible = decide || agent.Id == depot.Auteur;
             return new(fiche, new(source.Version, [], visible ? new(depot.Id, depot.De, depot.Pour, depot.Corrections, decide) : null,
-                !visible ? "Une demande est déjà en cours." : agents.GetValueOrDefault(depot.Destinataire)?.Contains(source.Processus) != true
-                    ? "Le destinataire n’est plus habilité." : ""));
+                !visible ? "Une demande est déjà en cours." : depot.Responsable is null
+                    ? "Le destinataire n’est plus habilité. La demande reste en attente d’un responsable du greffe." : ""));
         }
         var refus = source.Cles.Length == 0 ? "Aucun champ de correction sur ce dossier."
             : !agents.Any(a => a.Key != agent.Id && a.Value.Contains(source.Processus)) ? "Aucun autre responsable habilité dans ce greffe."
@@ -282,11 +298,11 @@ internal static class EcritureInformationsDossier
         var fiche = await LectureInformationsDossier.LireAsync(cn, numero, tx, source, ct);
         if (fiche?.Id != geste.Dossier) throw new RefusCorrection("Dossier différent ou absent.", 409);
         var habilite = agents[agent.Id].Contains(source.Processus);
-        var depot = await DerniereAsync(cn, tx, fiche.Id, ct);
+        var depot = await DerniereAsync(cn, tx, greffe, fiche.Id, ct);
         if (geste.Demande is not null)
         {
             if (depot is not { Accord: null } || depot.Id != geste.Demande) throw new RefusCorrection("Cette demande n’est plus en attente.", 409);
-            if (!habilite || depot.Destinataire != agent.Id || depot.Auteur == agent.Id)
+            if (!habilite || depot.Responsable != agent.Id || depot.Auteur == agent.Id)
                 throw new RefusCorrection("Seul le responsable destinataire habilité peut décider.", 403);
         }
         else if (depot is { Accord: null }) throw new RefusCorrection("Une demande est déjà en attente.", 409);
@@ -321,7 +337,11 @@ internal static class EcritureInformationsDossier
         }
         else
         {
-            await using var q = new SqlCommand("UPDATE soc.ModificationDossier SET Accord=@oui,DecideeLe=SYSDATETIME() WHERE Id=@id AND Accord IS NULL", cn, tx);
+            await using var q = new SqlCommand("""
+                UPDATE soc.ModificationDossier SET Destinataire=@responsable,Accord=@oui,DecideeLe=SYSDATETIME()
+                WHERE Id=@id AND Accord IS NULL
+                """, cn, tx);
+            q.Parameters.AddWithValue("@responsable", agent.Id);
             q.Parameters.AddWithValue("@id", depot!.Id);
             q.Parameters.AddWithValue("@oui", geste.Accord!.Value);
             if (await q.ExecuteNonQueryAsync(ct) != 1) throw new RefusCorrection("Demande déjà traitée.", 409);
@@ -331,7 +351,8 @@ internal static class EcritureInformationsDossier
             throw new RefusCorrection("La relecture n’a pas confirmé le geste.", 409);
         await JournalGestes.EcrireAsync(cn, tx, agent, "PROC_VDOSSIER", "dossier", $"Modification du dossier {fiche.Numero}",
             fiche.Id.ToString(CultureInfo.InvariantCulture), geste.Accord switch { null => "a cree", true => "a valide", false => "a modifie" },
-            null, new { Demande = geste.Demande ?? apres.Circuit!.Attente!.Id, geste.Accord, Corrections = corrections }, ct);
+            geste.Demande is not null && depot!.Destinataire != agent.Id ? new { depot.Destinataire } : null,
+            new { Demande = geste.Demande ?? apres.Circuit!.Attente!.Id, geste.Accord, Corrections = corrections }, ct);
         await tx.CommitAsync(ct);
         return apres;
     }

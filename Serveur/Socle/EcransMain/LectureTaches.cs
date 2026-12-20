@@ -55,17 +55,17 @@ public static class LectureTaches
 
     // Une proposition n’est pas encore une formalité. Elle rejoint les tâches de son destinataire
     // avec le numéro de dossier que le widget ouvre, sans fabriquer de demande dans v2.DEMANDE.
-    private const string Corrections = """
+    private const string Corrections = $"""
         SELECT TOP (@plafond) m.Id, m.Numero, m.Processus, m.DeposeeLe, COUNT(*) OVER () AS Total
         FROM soc.ModificationDossier m
-        WHERE m.Destinataire = @agent AND m.Accord IS NULL
-          AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte = @agent AND d.Fonction = m.Processus)
-          AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte = @agent AND d.Fonction IN ('VDOSSIER','VGED'))
+        {EcritureInformationsDossier.Attribution}
+        WHERE m.Accord IS NULL AND responsable.Id = @agent
         ORDER BY m.DeposeeLe, m.Id
         """;
 
     /// <summary>Ce qui attend l'agent <paramref name="agent"/> (soc.Compte.Id) le jour <paramref name="jour"/>.</summary>
-    public static async Task<TachesLues> LireAsync(SqlConnection baseGreffe, int agent, DateTime jour, CancellationToken ct, int plafond = Plafond)
+    public static async Task<TachesLues> LireAsync(SqlConnection baseGreffe, int agent, DateTime jour, CancellationToken ct,
+                                                   int plafond = Plafond, string? greffe = null)
     {
         static SqlParameter Date(string nom, DateTime d) => new(nom, SqlDbType.DateTime) { Value = d.Date };
         var lignes = new List<TacheLue>();
@@ -82,7 +82,7 @@ public static class LectureTaches
             }
         var corrections = new List<TacheLue>();
         await using (var lu = await LectureV2.LireAsync(baseGreffe, Corrections, ct, new SqlParameter("@plafond", plafond),
-                         new SqlParameter("@agent", agent)))
+                         new SqlParameter("@agent", agent), new SqlParameter("@g", (object?)greffe ?? DBNull.Value)))
             while (await lu.ReadAsync(ct))
             {
                 if (corrections.Count == 0) total += (int)lu["Total"];
