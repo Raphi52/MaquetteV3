@@ -294,6 +294,7 @@ internal static partial class BancLrar
             SELECT (SELECT COUNT(*) FROM dbo.SUIVI_ENVELOPPE), (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM dbo.SUIVI_ENVELOPPE),
                    (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE), (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM dbo.IMP_ENVELOPPE),
                    (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM dbo.SUIVI_ENVELOPPE_CODE_STATUT), (SELECT COUNT(*) FROM dbo.REMBOURSEMENT_ENVELOPPE),
+                   (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM dbo.REMBOURSEMENT_ENVELOPPE),
                    (SELECT CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM dbo.RIG_PARAMETRE);
             """));
         async Task<T> SansEcrireLeCentre<T>(string quoi, Func<Task<T>> appel)
@@ -363,8 +364,8 @@ internal static partial class BancLrar
             await CopierFlux(int.Parse(l, CultureInfo.InvariantCulture));
         async Task CopierFlux(int id) => await Sql(v2Edi.Connexion, """
             SET IDENTITY_INSERT dbo.FLUX_ENTRANT ON;
-            INSERT INTO dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT, FLUENT_CODE_EDI, FLUENT_CODE_GREFFE, FLUENT_ETAT, FLUENT_FLUX_TYPE, FLUENT_RIG_ID, FLUENT_REFERENCE, FLUENT_DATE_CREATION, FLUENT_ERREUR)
-            SELECT Id, CodeEdi, CodeGreffe, Etat, Type, RigId, Reference, CreeLe, Erreur FROM [
+            INSERT INTO dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT, FLUENT_CODE_EDI, FLUENT_CODE_GREFFE, FLUENT_ETAT, FLUENT_FLUX_TYPE, FLUENT_RIG_ID, FLUENT_REFERENCE, FLUENT_DATE_CREATION, FLUENT_ERREUR, FLUENT_FLUX)
+            SELECT Id, CodeEdi, CodeGreffe, Etat, Type, RigId, Reference, CreeLe, Erreur, Flux FROM [
             """ + new SqlConnectionStringBuilder(v3Commune.Connexion).InitialCatalog + "].edi.FluxEntrant WHERE Id = @id; SET IDENTITY_INSERT dbo.FLUX_ENTRANT OFF;", ("@id", id));
         async Task<int> InjecterFlux(int rigId, string greffe, int env)
         {
@@ -475,13 +476,25 @@ internal static partial class BancLrar
             Exiger(await EtatFlux(rig) == "7 " + erreur, $"erreur du flux du statut {rig} : « {erreur} » (lu : « {await EtatFlux(rig)} »)", "j", c);
         var touteErreur = string.Join(" ", await Lignes(v3Commune.Connexion, "SELECT ISNULL(Erreur, '') FROM edi.FluxEntrant;"));
         Exiger(!touteErreur.Contains("Lrar info nul", StringComparison.Ordinal), "« Lrar info nul » n'est jamais produit (GetLrarInfoByIdEnveloppe ne rend jamais null)", "7");
-        var remboursementsV2 = await Lignes(v2Commun.Connexion, "SELECT RMB_CODEGREFFE, RMB_ID_IMP_ENVELOPPE FROM dbo.REMBOURSEMENT_ENVELOPPE;");
+        async Task<List<string>> RemboursementsV2() => await Lignes(v2Commun.Connexion, $"""
+            SELECT r.RMB_CODEGREFFE,r.RMB_ID_IMP_ENVELOPPE,i.LRARI_NUM_LRAR,r.RMB_DATE_REMBOURSEMENT_LA_POSTE
+            FROM dbo.REMBOURSEMENT_ENVELOPPE r JOIN [{v2G1.Nom}].dbo.LRAR_INFOS i ON i.LRARI_ID_ENVELOPPE=r.RMB_ID_IMP_ENVELOPPE
+            ORDER BY r.RMB_ID_IMP_ENVELOPPE
+            """);
+        Task<List<string>> RemboursementsV3() => Lignes(mv3.BaseG1, """
+            SELECT CodeGreffe,IdEnveloppe,Numero,DateStatut FROM edi.DemandeLrar
+            WHERE Nature='Remboursement' ORDER BY IdEnveloppe
+            """);
+        var remboursementsV2 = await RemboursementsV2();
         var remboursementsV3 = Convert.ToInt32(await Scalaire(v3Plieuse.Connexion, "SELECT COUNT(*) FROM dbo.REMBOURSEMENT_ENVELOPPE;"), CultureInfo.InvariantCulture);
-        Exiger(remboursementsV2.SequenceEqual([$"{G1} | 1012"]) && remboursementsV3 == 0 && dernierBilan.Remboursements == 1,
-            $"ECART NOMME, remboursement La Poste : la V2 ecrit REMBOURSEMENT_ENVELOPPE dans COMMUN_RIG ({string.Join(", ", remboursementsV2)}), la V3 n'y ecrit pas et le compte au bilan ({dernierBilan.Remboursements})", "k");
+        Exiger(remboursementsV2.SequenceEqual([$"{G1} | 1012 | {Num(1012)} | {D(72)}"])
+            && (await RemboursementsV3()).SequenceEqual(remboursementsV2) && remboursementsV3 == 0 && dernierBilan.Remboursements == 1,
+            "remboursement 1012 : greffe, enveloppe, numéro et date du statut V2 dans une seule demande locale, centre intact", "k");
         Exiger(dernierBilan.PlisPerdus.Count == 0 &&
                (int)(await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar WHERE Nature='Renvoi'"))! == 0,
             "pli de surveillance 1009 perdu : sans autorisation, aucune demande de renvoi", "i");
+        Exiger(await Scalaire(mv2.BaseG1, "SELECT COUNT(*) FROM dbo.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE=1009 AND LRARI_TYPE_DATE='PLI_PERDU' AND LRARI_NUM_LRAR_RENVOYE IS NULL") is 1,
+            "le témoin V2 refuse aussi le renvoi 1009 sans autorisation");
         Exiger(await LettreTexte(mv3, G1, 1024) == lettresInitiales[1024] && string.Join(" ; ", await DematTexte(mv3, G1, 1024)) == lettresInitiales[-1024]
                && await EtatFlux(320) == "2 " && await EtatFlux(321) == "2 ",
             "bascule : des statuts deja integres par la V2 sont relus par la V3, integres, et la lettre comme ses lignes LRAR_DEMAT restent telles quelles", "20");
@@ -583,9 +596,12 @@ internal static partial class BancLrar
             $"second passage (la V3 par sa tache planifiee) : rien a refaire, les deux mondes restent egaux, rien au journal{Liste(Ecarts(apresV2, apresV3))}", "19", "4");
 
         // Coupure : le flux du statut 102 a ete integre mais pas note (arret entre la base du greffe et la base commune).
-        foreach (var (cn, sql) in new[] { (v3Commune.Connexion, "UPDATE edi.FluxEntrant SET Etat = 1, IntegreLe = NULL WHERE RigId = 102;"),
-                                         (v2Edi.Connexion, "UPDATE dbo.FLUX_ENTRANT SET FLUENT_ETAT = 1, FLUENT_DATE_RIG = NULL WHERE FLUENT_RIG_ID = 102;") })
-            await Sql(cn, sql);
+        async Task ReprendreStatut(int rigId)
+        {
+            await Sql(mv3.Edi, "UPDATE edi.FluxEntrant SET Etat=1, IntegreLe=NULL WHERE CodeEdi='POSTE_STATUTS' AND RigId=@id", ("@id", rigId));
+            await Sql(mv2.Edi, "UPDATE dbo.FLUX_ENTRANT SET FLUENT_ETAT=1, FLUENT_DATE_RIG=NULL WHERE FLUENT_CODE_EDI='POSTE_STATUTS' AND FLUENT_RIG_ID=@id", ("@id", rigId));
+        }
+        await ReprendreStatut(102);
         await Lancer(exeTemoin, ArgumentsTemoin());
         await Traiter(tache, G1);
         var (coupeV2, coupeV3) = (await Photo(mv2), await Photo(mv3));
@@ -636,13 +652,26 @@ internal static partial class BancLrar
             $"reglages : un greffe nomme sans base est saute avec une ligne au journal -- base injoignable ({Autre}) : {journalInjoignable} erreur, aucun flux ; "
             + $"base pas creee ({PasCree}) : refus au planificateur (« {pasCreee?.Message} ») ; jumeaux : par « * » il est saute sans bruit, {G1} reste du", "3");
 
-        await PreuvesAsync(mv2, mv3, exeTemoin, ArgumentsTemoin(), exiger);
+        await Parametres(parametresNominaux);
+        await PreuvesAsync(mv2, mv3, t, exeTemoin, ArgumentsTemoin(), CopierFlux, Somme, exiger);
 
         // LrarInfo.RenvoyerPliPerdu:274-323 : la V2 numérote déjà le clone. Le greffe V3
         // garde son projet local, sans produire de numéro postal ni d'envoi.
-        await Parametres(parametresNominaux);
         await Lettre(G1, 1601);
         await Cas(1601, G1, (880, "AMIREC_LR_PLI_PERDU", 72));
+        await Lettre(G1, 1602);
+        await Cas(1602, G1, (881, "AMIREC_LR_PLI_PERDU", 72)); // hors surveillance
+        await Lettre(G1, 1603);
+        await Cas(1603, G1, (882, RetoursLrar.StatutRemboursement, 72));
+        await Lettre(G1, 1604);
+        await Cas(1604, G1, (883, "LIVCFM", 72)); // surveillance, sans perte
+        foreach (var m in mondes)
+            await Sql(m.Commun, """
+                INSERT dbo.REMBOURSEMENT_ENVELOPPE (RMB_CODEGREFFE,RMB_ID_IMP_ENVELOPPE,RMB_DATE_REMBOURSEMENT_LA_POSTE)
+                VALUES (@g,1603,@date)
+                """, ("@g", G1), ("@date", Il(96)));
+        // Même événement du centre, même flux après perte de la réponse.
+        await ReprendreStatut(308);
         await Sql(mv2.BaseG1, """
             CREATE TABLE dbo.CloneEdition (Id int IDENTITY(2000,1) PRIMARY KEY, SourceId int, Numero varchar(13),
                 ModeEnvoi int, Groupe varchar(40), Dossier int, Phase char(1));
@@ -651,25 +680,42 @@ internal static partial class BancLrar
             await Sql(m.BaseG1, $"""
                 INSERT INTO {m.Schema}.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM)
                     VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');
-                INSERT INTO {m.Schema}.DEMANDE_EDITION VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
+                INSERT INTO {m.Schema}.DEMANDE_EDITION VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400),
+                    (6,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',65,401), (7,@autre,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
                 INSERT INTO {m.Schema}.GROUPE_IMPRESSION VALUES ('G2','AMIJUD','I',GETDATE(),NULL);
-                """, ("@n", Num(1601)));
+                """, ("@n", Num(1601)), ("@autre", Num(1604)));
         var (codeRenvoi, sortieRenvoi) = await Lancer(exeTemoin, ArgumentsTemoin());
         var renvoi = await IntegrerV3(G1);
         var clones = await Lignes(mv2.BaseG1, """
             SELECT c.SourceId,c.ModeEnvoi,c.Groupe,c.Dossier,c.Phase FROM dbo.CloneEdition c
-            JOIN dbo.LRAR_INFOS i ON i.LRARI_NUM_LRAR_RENVOYE=c.Numero WHERE i.LRARI_NUM_LRAR=@n
+            JOIN dbo.LRAR_INFOS i ON i.LRARI_NUM_LRAR_RENVOYE=c.Numero WHERE i.LRARI_NUM_LRAR=@n ORDER BY c.SourceId
             """, ("@n", Num(1601)));
         var projets = await Lignes(mv3.BaseG1, """
             SELECT e.SourceId,e.ModeEnvoi,e.Groupe,e.Dossier,e.Phase FROM edi.DemandeLrar r
             JOIN v2.LRAR_INFOS i ON i.LRARI_NUM_LRAR=r.Numero
             CROSS APPLY OPENJSON(r.Editions) WITH (SourceId int,ModeEnvoi int,Groupe varchar(40),Dossier int,Phase char(1)) e
             WHERE r.Nature='Renvoi' AND r.IdEnveloppe=1601 AND r.Numero=@n AND i.LRARI_NUM_LRAR_RENVOYE IS NULL
-            """, ("@n", Num(1601)));
-        var statutV2 = await Lignes(mv2.Edi, "SELECT FLUENT_ETAT,FLUENT_ERREUR FROM dbo.FLUX_ENTRANT WHERE FLUENT_RIG_ID=880");
+              AND r.CodeGreffe=@g AND r.IdDiligence=70 AND r.DateStatut=@date ORDER BY e.SourceId
+            """, ("@n", Num(1601)), ("@g", G1), ("@date", Il(72)));
+        var statutV2 = await Lignes(mv2.Edi, "SELECT FLUENT_ETAT,FLUENT_ERREUR FROM dbo.FLUX_ENTRANT WHERE FLUENT_RIG_ID IN (308,880,881,882,883) AND FLUENT_CODE_EDI='POSTE_STATUTS'");
+        Exiger(codeRenvoi == 0 && statutV2.Count == 5 && statutV2.All(s => s == "2 | NULL")
+            && await Scalaire(mv3.Edi, "SELECT COUNT(*) FROM edi.FluxEntrant WHERE RigId IN (308,880,881,882,883) AND CodeEdi='POSTE_STATUTS' AND Etat=2 AND Erreur IS NULL") is 5,
+            "les cinq flux de décision sont intégrés dans les deux mondes, aucun refus déduit d'un échec du témoin");
+        Exiger((await RemboursementsV2()).SequenceEqual([.. remboursementsV2, $"{G1} | 1603 | {Num(1603)} | {D(96)}"])
+            && (await RemboursementsV3()).SequenceEqual(remboursementsV2) && renvoi.RemboursementsNonRepris == 0,
+            "remboursement rejoué (1012) ou déjà pris par le centre (1603) : ni doublon ni remplacement de la date initiale");
+        Exiger(await Scalaire(mv2.BaseG1, "SELECT COUNT(*) FROM dbo.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IN (1602,1604) AND LRARI_NUM_LRAR_RENVOYE IS NULL") is 2
+            && await Scalaire(mv2.BaseG1, "SELECT COUNT(*) FROM dbo.CloneEdition") is 2
+            && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar WHERE IdEnveloppe IN (1602,1604)") is 0,
+            "hors surveillance ou sans perte : aucun renvoi dans les deux mondes");
+        // La V2 numérote le clone. En V3 seul le projet existe, même si le flux est réintégré après la transaction du greffe.
+        await Sql(mv3.Edi, "UPDATE edi.FluxEntrant SET Etat=1, IntegreLe=NULL WHERE CodeEdi='POSTE_STATUTS' AND RigId=880");
         var relanceRenvoi = await IntegrerV3(G1);
-        Exiger(codeRenvoi == 0 && renvoi.PlisPerdus.SequenceEqual([Num(1601)]) && clones.SequenceEqual(["5 | 64 | G2 | 400 | P"])
-               && projets.SequenceEqual(clones) && relanceRenvoi.PlisPerdus.Count == 0,
+        Exiger(codeRenvoi == 0 && renvoi.PlisPerdus.SequenceEqual([Num(1601)]) && clones.SequenceEqual(["5 | 64 | G2 | 400 | P", "6 | 65 | G2 | 401 | P"])
+               && projets.SequenceEqual(clones) && relanceRenvoi.PlisPerdus.Count == 0 && await EtatFlux(880) == "2 "
+               && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar") is 2
+               && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 7
+               && await Scalaire(mv3.BaseG2, "SELECT COUNT(*) FROM edi.DemandeLrar") is 0,
             $"pli perdu 1601 autorisé : projet unique conforme au clone V2, sans émission. Statut V2 [{string.Join(", ", statutV2)}], " +
             $"clones [{string.Join(", ", clones)}], projets [{string.Join(", ", projets)}], renvois {renvoi.PlisPerdus.Count} puis {relanceRenvoi.PlisPerdus.Count}. " +
             $"{string.Join(", ", renvoi.Erreurs)}{(codeRenvoi == 0 ? "" : Dernieres(sortieRenvoi))}", "i");

@@ -39,6 +39,28 @@ async function auTempsConfirmer(container: HTMLElement) {
   return [...container.querySelectorAll('button')].map((b) => b.textContent)
 }
 
+it('File : le menu du pli ouvre ses deux PDF sans valider le retour ni proposer les pièces du voisin', async () => {
+  const pli = { ...ligne, id: 'EDT0000001010:71', piecesLrar: ['PreuveDepot', 'AvisReception'] as const }
+  const pont = installerFauxPont({
+    'EcranGenere.Lignes': () => base([pli, ligne]),
+    'EcranGenere.PieceLrar': () => ({ type: 'application/pdf', pages: [btoa('%PDF-1.4')] }),
+  })
+  const vue = render(<EcranGenere descripteur={descripteur({ forme: 'File' })} />)
+  await waitFor(() => expect(vue.container.querySelectorAll('tbody .rig-lm-menu')).toHaveLength(2))
+  const menu = (i: number) => fireEvent.click(vue.container.querySelectorAll('tbody .rig-lm-menu')[i]!)
+  menu(1)
+  expect(vue.queryByText('Preuve de dépôt')).toBeNull()
+  expect(vue.queryByText('Avis de réception')).toBeNull()
+  for (const [titre, nature] of [['Preuve de dépôt', 'PreuveDepot'], ['Avis de réception', 'AvisReception']] as const) {
+    menu(0)
+    fireEvent.click(vue.getByText(titre))
+    await waitFor(() => expect(vue.container.querySelector('iframe')?.title).toContain(titre))
+    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.PieceLrar', pli.id, nature)
+    fireEvent.click(vue.getByText('Retour aux plis'))
+  }
+  expect(pont.appels.mock.calls.map(([nom]) => nom)).toEqual(['EcranGenere.Lignes', 'EcranGenere.PieceLrar', 'EcranGenere.PieceLrar'])
+})
+
 describe('Operation : un bouton par geste nomme', () => {
   it('deux gestes nommes : deux boutons, et Supprimer part a l’ecrivain sous son nom', async () => {
     const pont = installerFauxPont({

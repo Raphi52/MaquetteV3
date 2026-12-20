@@ -84,6 +84,12 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." })))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        routes.MapGet(RoutesEcransGeneres.PieceLrar, async (string greffe, string id, string nature, CatalogueGreffes c, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn => await LecteurRetourNotificationDemat.PieceAsync(cn, id, nature, ct) is { } piece
+                ? Results.Ok(piece)
+                : Results.NotFound(new { motif = "Pièce indisponible pour ce retour dématérialisé." })))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         routes.MapPost(RoutesEcransGeneres.Gestes, async (string greffe, string procedure, GesteEcran geste, HttpContext http, CatalogueGreffes c,
                                                           EcrivainsEcrans ecrivains, ServiceDroits droits, BaseRig commune,
                                                           DistributeurNumeros numeros, CancellationToken ct) =>

@@ -343,8 +343,6 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
         return "Facture";
     }
 
-    private static readonly string PliSql = PlisSql.Replace("/*pli*/", "AND li.LRARI_NUM_LRAR = @numero AND g.DLGRC_ID_DLGRC = @diligence", StringComparison.Ordinal);
-
     private static async Task<Pli?> PliAsync(GesteEnCours geste, string numero, int diligence, CancellationToken ct)
     {
         await using var r = await geste.LireAsync(PliSql, ct, new SqlParameter("@numero", numero), new SqlParameter("@diligence", diligence));

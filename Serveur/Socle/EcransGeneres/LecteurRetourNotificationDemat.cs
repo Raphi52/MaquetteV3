@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -55,9 +56,9 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
         """;
 
     /// <summary>Les plis a valider (en tete) ; /*pli*/ : un pli et sa diligence (l'ecrivain, @numero et @diligence).</summary>
-    internal const string PlisSql = $"""
+    private const string PlisSql = $"""
         SELECT p.*, n.R_NATUREDILI_LIBELLE_ECRAN AS LibelleNature, ge.NDILGEST_TYPE_GESTION AS Gestion, e.Denomination,
-               pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE,
+               pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE, li2.LRARI_ID_ENVELOPPE,
                (SELECT COUNT(*) FROM v2.EXERCICE AS x WHERE x.EXRCC_ID_DLGRC = p.IdDiligence) AS Exercices,
                CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS rt WHERE rt.EVNPR_ID_INSTN = p.IdInstance
                                  AND rt.EVNPR_CODE_EVE_PRO LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
@@ -110,13 +111,40 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = p.TypeDate
         """;
 
+    internal static readonly string PliSql = PlisSql.Replace("/*pli*/", "AND li.LRARI_NUM_LRAR = @numero AND g.DLGRC_ID_DLGRC = @diligence", StringComparison.Ordinal);
+
+    // NodeRetourLRAR.cs:79-89 et TreeViewInstancesInjonction.cs:89-118. Le menu V2
+    // appelle aussi « Preuve de dépôt » l'avis classé dans la GED. Distinguer les deux PDF.
+    private const string LienPiece = "pj.Numero = l.Numero AND pj.IdEnveloppe = l.LRARI_ID_ENVELOPPE";
     private static readonly string Requete = $"""
-        SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total FROM ({PlisSql.Replace("/*pli*/", "", StringComparison.Ordinal)}) AS l
+        SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total,
+               (SELECT STRING_AGG(pj.Nature, ',') WITHIN GROUP (ORDER BY pj.Nature DESC)
+                FROM edi.PieceLrar pj WHERE {LienPiece}) AS Pieces
+        FROM ({PlisSql.Replace("/*pli*/", "", StringComparison.Ordinal)}) AS l
         ORDER BY l.DateReception DESC, l.Numero, l.IdDiligence
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete, r => Ligne(Pli.Lire(r)), ct, new SqlParameter("@plafond", plafond));
+        => LectureEcran.LireAsync(baseGreffe, Requete, r => Ligne(Pli.Lire(r)) with
+            { PiecesLrar = (r["Pieces"] as string)?.Split(',') }, ct, new SqlParameter("@plafond", plafond));
+
+    // Recontrôler le retour à l'ouverture, y compris sa diligence et sa validation depuis la lecture de la liste.
+    private static readonly string DocumentSql = $"""
+        SELECT pj.Contenu FROM edi.PieceLrar pj
+        WHERE pj.Nature = @nature AND EXISTS (
+            SELECT 1 FROM ({PliSql}) l
+            WHERE {LienPiece})
+        """;
+
+    internal static async Task<DocumentEdition?> PieceAsync(SqlConnection cn, string id, string nature, CancellationToken ct)
+    {
+        if (nature is not ("PreuveDepot" or "AvisReception") || id.Split(':') is not [var numero, var texte]
+            || numero.Length is 0 or > 13 || !int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var diligence))
+            return null;
+        await using var r = await LectureV2.LireAsync(cn, DocumentSql, ct, new SqlParameter("@numero", numero),
+            new SqlParameter("@diligence", diligence), new SqlParameter("@nature", nature));
+        return await r.ReadAsync(ct) ? new DocumentEdition($"{nature}.pdf", "application/pdf", (byte[])r[0]) : null;
+    }
 
     /// <summary>Un pli lu (PlisSql), avec ce que RIG v2 en deduit.</summary>
     internal sealed record Pli(int? IdInstance, int IdDossier, int IdDiligence, string Nature, string LibelleNature, string Gestion, string Role,

@@ -43,6 +43,7 @@ import {
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
+import { PreuveLrar, titresLrar, type PieceLrar } from './PreuveLrar'
 
 /** Le libelle de la tuile des lignes en rouge, et la cle de son filtre quand aucun etat ne le porte. */
 export const A_CORRIGER = 'À corriger'
@@ -62,6 +63,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const [etatChoisi, poserEtatChoisi] = useState<string | null>(null)
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [annonce, annoncer] = useAnnonce()
+  const [piece, consulter] = useState<PieceLrar>()
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [criteres, poserCriteres] = useState<Saisies>({})
   const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
@@ -195,6 +197,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     </div>
   )
 
+  if (piece) return <PreuveLrar piece={piece} retour={() => consulter(undefined)} />
+
   return (
     <div className="rig-proc__corps rig-eg" data-forme="File" ref={rouges.racine}>
       {cherches.length > 0 ? (
@@ -235,7 +239,14 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                          </div>
                        )
                      }}
-                     actions={(l) => gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))} />
+                     actions={(l) => {
+                       const actions: ActionLigne[] = gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))
+                       const id = l.id
+                       if (id && !enExemple(vue, l)) for (const nature of l.piecesLrar ?? []) {
+                         actions.push({ libelle: titresLrar[nature], agir: () => consulter({ id, nature }) })
+                       }
+                       return actions
+                     }} />
         {/* Les gestes en lot, dans la barre noire de selection sous la liste (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427 : elle remplace la barre d'actions en haut) : sur les lignes cochees -- une ligne qu'aucun geste ne vise ne se coche
             pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}
