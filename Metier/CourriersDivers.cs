@@ -16,12 +16,16 @@ namespace RigV3Desktop;
 //     20/11/2026 depuis 004182.
 //
 // Ce sont des courriers JUDICIAIRES : leur type d'entite (eTypeEntiteJudiciaire de v2)
-// designe une instance, une procedure collective, une prevention ou une mesure. Le code
-// ne connait AUCUNE lettre type pour un dossier RCS (cherche le 20/11/2026 : n'existent
-// que des pieces deja envoyees -- « Lettre de regularisation du depot », Metier/ArbreGed.cs --,
-// la lettre d'accompagnement d'une commande web, et des maquettes d'edition liees a un
-// processus, web/src/ecrans/EcranMaquettesEdition.tsx) : un dossier RCS ne se voit donc
-// proposer aucun courrier, plutot qu'une entree vide.
+// designe une instance, une procedure collective, une prevention ou une mesure. Cette liste
+// ne porte aucun courrier RCS : la page du dossier n'en propose donc aucun a un dossier RCS.
+//
+// CETTE LISTE EST CELLE DE LA DEMONSTRATION. Les vrais courriers d'un dossier du greffe
+// (TRA-013, lot 9 du plan-78e3a1ea, 20/12/2026) sont lus et ecrits par le serveur,
+// Serveur/Socle/Courriers/CourriersDuDossier.cs (routes RoutesCourriers) : les modeles actifs
+// de v2.COURRIER_JUDICIAIRE, et pour un dossier RCS le courrier divers COURRIER_DIV de
+// PROC_COURRIER (il existe dans RIG_DEV : parametre COURRIER_DIV, maquette LOT1_CDIV), produits
+// en PDF par le moteur commun des documents. Brancher la barre « Ecrire » sur ces routes pour un
+// dossier du greffe reste a faire (docs/reconstruction/transverse-courriers.md).
 // ============================================================
 
 /// <summary>A qui s'adresse un courrier divers.</summary>

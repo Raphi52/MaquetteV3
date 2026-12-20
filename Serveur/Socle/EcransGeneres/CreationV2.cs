@@ -555,7 +555,7 @@ internal static class CreationV2
     /// <summary>Le numero RIG v2 (CATEGORIE.CTGR_ID_CTGR) du type de demande V3 <paramref name="idType"/> : sa correspondance dans la base
     /// (rec.Correspondance, la plus recente) ; sans aucune correspondance de CATEGORIE dans la base, son identifiant V3 ; null pour un type
     /// sans equivalent dans une base qui en a (voir EnregistrerDemandeAsync).</summary>
-    private static async Task<int?> NumeroCategorieV2Async(GesteEnCours geste, int idType, CancellationToken ct)
+    internal static async Task<int?> NumeroCategorieV2Async(GesteEnCours geste, int idType, CancellationToken ct)
     {
         if ((await EditionsV2.ColonnesAsync(geste, "rec.Correspondance", ct)).Count == 0) return idType;
         await using var r = await geste.LireAsync("""
@@ -604,7 +604,7 @@ internal static class CreationV2
     }
 
     /// <summary>L'identifiant RIG v2 de l'agent du geste (soc.Compte.IdV2), null s'il n'en a pas.</summary>
-    private static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)
+    internal static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
             new SqlParameter("@c", geste.Agent.CompteWindows));
@@ -614,7 +614,7 @@ internal static class CreationV2
     /// <summary>Une ligne du rapport general (LigneRappGene.CreateLigneRappGene, LigneRappGene.cs:53-74, puis Cloturer, :82-92) : la demande,
     /// l'agent, le jour, la ligne <paramref name="numLigne"/>, l'heure de debut, le poste ; close (heure de fin, etat de sortie) si
     /// <paramref name="etatSortie"/> n'est pas null. Une colonne que la base n'a pas n'est pas ecrite ; sans table, rien.</summary>
-    private static async Task EcrireLigneRapportAsync(GesteEnCours geste, int idDemande, int? idV2, int numLigne, string? etatSortie, CancellationToken ct)
+    internal static async Task EcrireLigneRapportAsync(GesteEnCours geste, int idDemande, int? idV2, int numLigne, string? etatSortie, CancellationToken ct)
     {
         var colLigne = await RelancesRsurv.ColonnesAsync(geste, "v2.LIGNE_RAPP_GENE", ct);
         if (colLigne.Count == 0) return;

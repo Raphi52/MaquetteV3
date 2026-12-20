@@ -136,8 +136,9 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   // La case de chaque ligne (plan-d19f5870, lot 2) : la selection se resserre sur les lignes affichees (recherche, onglet de groupe).
   const selection = useSelectionListe(visibles.map((l) => String(l.i)))
   const nbColonnes = d.colonnes.length + 2
-  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i)))
-    .map((l) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v)))
+  // Une ligne comme elle s'affiche : la selection l'exporte en CSV, « Exporter » de la barre la met en classeur avec toutes les autres (TRA-026).
+  const affichee = (l: (typeof visibles)[number]) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v))
+  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i))).map(affichee)
   const enModification = edition && edition.cle !== 'nouvelle' ? lignes.find((l) => l.i === edition.cle) : undefined
   // La fiche lue : celle de la ligne modifiee, ou de la ligne copiee (ses champs pre-remplissent la copie).
   const { fiche: vueFiche } = useFiche(d, enModification ?? edition?.source, vue)
@@ -336,6 +337,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
                      synthese={synthese(d, vue, lignes, { enPlus: edition && Object.keys(rouges.erreurs).length > 0 ? 1 : 0,
                                                           montrees: filtre || groupe !== Tous ? visibles.length : undefined })}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }}
+                     exporter={{ entetes: d.colonnes.map((c) => c.libelle), lignes: () => visibles.map(affichee) }}
                      mode={d.parLot !== false && <ChoixMode parLot={false} basculer={poserParLot} />} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
