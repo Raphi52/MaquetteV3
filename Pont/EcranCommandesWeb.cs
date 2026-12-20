@@ -143,7 +143,7 @@ public sealed record EtapeCw(string Nom, bool Faite, string Resume, string? Manq
 /// <c>Raison</c> : pour une commande du tableau « À traiter » encore a traiter, ce que l'automate en a dit -- la cause de son echec, ou
 /// qu'il ne l'a pas encore vue --, en tete du detail ; nul sinon. <c>Consigne</c> : apres la cause, ce qui manque mot pour mot (la marche
 /// de l'escalier qui a ferme Valider, ou le refus du serveur) quand il dit plus que la cause ; nul sinon.
-public sealed record PanneauCw(int Id, string Titre, int Rang, string Type, EtatCw? Etat, string Nom, string Reference,
+public sealed record PanneauCw(int Id, string Titre, int Rang, string Type, EtatCw? Etat, string Nom, string Reference, string SirenConsultation,
                                EnveloppeCw? Enveloppe, SaisieCw? Saisie, ChampCw[] DonneesRecues, TraiteeCw? Traitee,
                                string? MotifAttente, RapprochementCw? Rapprochement, TypesCw? Types,
                                NonOppositionCw? NonOpposition, CertificatsCw? Certificats, PiedCw? Pied,
@@ -1204,7 +1204,7 @@ public sealed partial class SessionCommandesWeb
 
         return new PanneauCw(c.Id, TraitementCommandes.Titre(c), Rang(c), TraitementCommandes.Libelle(c.Famille),
             c.Etat != EtatCommande.ATraiter ? new EtatCw(TraitementCommandes.IconeEtat(c.Etat), TraitementCommandes.Libelle(c.Etat)) : null,
-            Tiret(DebiteurDe(c)), TraitementCommandes.LigneReference(c), vueEnveloppe, saisie, donnees, traitee,
+            Tiret(DebiteurDe(c)), TraitementCommandes.LigneReference(c), TraitementCommandes.FormaterSiren(c.Siren), vueEnveloppe, saisie, donnees, traitee,
             enCours && c.Etat == EtatCommande.EnAttente && c.Motif.Length > 0 ? c.Motif : null,
             rapprochement, types, nonOpposition, certificats, pied, etapes, ChoixDeplie, VueGuichet(c),
             c.Etat == EtatCommande.ATraiter ? RaisonDe(c).Texte : null, c.Etat == EtatCommande.ATraiter ? ConsigneDe(c) : null);

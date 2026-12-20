@@ -31,9 +31,10 @@ internal sealed class ModuleCommandesWeb : IModuleServeur
             CatalogueGreffes c, ServiceDroits droits, BaseRig commune, ConsultationCommandesWeb consultation, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
-                if (await droits.AppelantAsync(http, commune, cn, ct) is null)
+                if (await droits.AppelantAsync(http, commune, cn, ct) is not { } agent)
                     return Results.Json(new { motif = "Agent inconnu dans la base de ce greffe." }, statusCode: StatusCodes.Status403Forbidden);
-                return await consultation.LireAsync(cn, greffe, demande, ct);
+                return await consultation.LireAsync(cn, greffe, demande,
+                    () => AdressesCommandesWeb.AutoriseAsync(cn, agent, greffe, ct), ct);
             }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         // Ce que l'écran montre (lot 4 du plan « Commandes web : automate de traitement ») : les comptes de toute la base et les lignes du

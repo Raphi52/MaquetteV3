@@ -21,18 +21,23 @@ internal sealed class ConsultationCommandesWeb(HttpClient client, IConfiguration
 {
     private static DocumentEdition Erreur(string motif) => new("", null, null, motif);
 
-    public async Task<IResult> LireAsync(SqlConnection cn, string greffe, ConsultationCommandeWeb demande, CancellationToken ct)
+    public async Task<IResult> LireAsync(SqlConnection cn, string greffe, ConsultationCommandeWeb demande,
+        Func<Task<bool>> autorise, CancellationToken ct)
     {
+        static IResult Interdit() => Results.Json(new { motif = "Accès refusé. Faites vérifier vos droits sur les commandes web de ce greffe." },
+            statusCode: StatusCodes.Status403Forbidden);
+        if (!await autorise()) return Interdit();
         if (demande.Source is not (ConsultationCommandeWeb.Kbis or ConsultationCommandeWeb.Rne))
             return Results.BadRequest(new { motif = "Document national inconnu." });
 
-        async Task<CommandeWebLue?> Relire()
-            => await LectureCommandesWeb.LirePourConsultationAsync(cn, greffe, demande.Id, ct);
+        Task<(CommandeWebLue? Ligne, bool DestinataireConfirme)> Relire()
+            => LectureCommandesWeb.LirePourConsultationAsync(cn, greffe, demande.Id, ct);
         static IResult Modifiee() => Results.Conflict(new { motif = "La commande a changé. Rouvrez-la avant de consulter le document." });
-        var c = await Relire();
+        var (c, confirme) = await Relire();
         if (c is null) return Results.NotFound(new { motif = "Commande introuvable dans ce greffe. Actualisez la liste." });
-        if (c.AutreGreffe.Length > 0) return Results.Json(new { motif = "Cette commande est adressée à un autre greffe." }, statusCode: 403);
-        bool Correspond(CommandeWebLue? ligne) => ligne is { AutreGreffe: "" } && ligne.Id == demande.Id
+        if (!confirme) return Results.Json(new { motif = "Vérifiez le greffe destinataire de cette commande avant de consulter le document." },
+            statusCode: StatusCodes.Status403Forbidden);
+        bool Correspond(CommandeWebLue? ligne) => ligne is not null && ligne.Id == demande.Id
             && ligne.Reference == demande.Reference && ligne.NumeroSuivi == demande.NumeroSuivi
             && ligne.Etat == demande.Etat && ligne.Siren == demande.Siren;
         if (!Correspond(c)) return Modifiee();
@@ -40,13 +45,20 @@ internal sealed class ConsultationCommandesWeb(HttpClient client, IConfiguration
         if (c.Siren.Length != 9 || !c.Siren.All(char.IsAsciiDigit))
             return Results.Ok(Erreur("Le SIREN de cette commande est invalide. Vérifiez les données reçues."));
 
-        var document = await TelechargerAsync(demande.Source, c.Siren, ct);
-        // Pendant l'appel national, un autre agent ou l'automate a pu traiter ou modifier la commande.
-        if (document.Contenu is not null && !Correspond(await Relire())) return Modifiee();
+        var document = await TelechargerAsync(demande.Source, c.Siren, autorise, ct);
+        // Aucun verrou SQL pendant les échanges. Un droit peut disparaître entre deux appels
+        // ou avant la remise du PDF, et la commande peut changer pendant le téléchargement.
+        if (document is null) return Interdit();
+        if (document.Contenu is not null)
+        {
+            if (!await autorise()) return Interdit();
+            var (actuelle, destinataireConfirme) = await Relire();
+            if (!destinataireConfirme || !Correspond(actuelle)) return Modifiee();
+        }
         return Results.Ok(document);
     }
 
-    private async Task<DocumentEdition> TelechargerAsync(string source, string siren, CancellationToken ct)
+    private async Task<DocumentEdition?> TelechargerAsync(string source, string siren, Func<Task<bool>> autorise, CancellationToken ct)
     {
         var kbis = source == ConsultationCommandeWeb.Kbis;
         var service = kbis ? "Infogreffe" : "INPI";
@@ -54,7 +66,7 @@ internal sealed class ConsultationCommandesWeb(HttpClient client, IConfiguration
         try
         {
             client.Timeout = TimeSpan.FromSeconds(options.GetValue("DelaiSecondes", 30));
-            return kbis ? await KbisAsync(options, siren, ct) : await SyntheseAsync(options, siren, ct);
+            return kbis ? await KbisAsync(options, siren, ct) : await SyntheseAsync(options, siren, autorise, ct);
         }
         catch (Exception e) when (e is HttpRequestException or IOException || e is OperationCanceledException && !ct.IsCancellationRequested)
         {
@@ -105,7 +117,7 @@ internal sealed class ConsultationCommandesWeb(HttpClient client, IConfiguration
     }
 
     // NéoRIG 75b5223b3, src/RIG.Infrastructure/Edition/SyntheseRneInpi.cs:38-88,98-127,183-197,213-217,227-277.
-    private async Task<DocumentEdition> SyntheseAsync(IConfiguration options, string siren, CancellationToken ct)
+    private async Task<DocumentEdition?> SyntheseAsync(IConfiguration options, string siren, Func<Task<bool>> autorise, CancellationToken ct)
     {
         var login = options["UrlLogin"];
         var modele = options["UrlSynthese"];
@@ -120,10 +132,12 @@ internal sealed class ConsultationCommandesWeb(HttpClient client, IConfiguration
         // Un seul renouvellement si le téléchargement refuse le jeton. Il reste local à la requête.
         for (var essai = 0; ; essai++)
         {
+            if (essai > 0 && !await autorise()) return null;
             using var connexion = await client.PostAsJsonAsync(login, new { username, password }, ct);
             if (!connexion.IsSuccessStatusCode) return EchecHttp("INPI", connexion.StatusCode);
             var jeton = (await connexion.Content.ReadFromJsonAsync<ReponseJeton>(ct))?.Token;
             if (string.IsNullOrWhiteSpace(jeton)) return Erreur("Connexion INPI refusée. Faites vérifier le compte RNE du serveur.");
+            if (!await autorise()) return null;
             using var requete = new HttpRequestMessage(HttpMethod.Get, url);
             requete.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
             using var reponse = await client.SendAsync(requete, ct);

@@ -227,6 +227,7 @@ export interface PanneauCw {
   etat: EtatCw | null
   nom: string
   reference: string
+  sirenConsultation: string
   enveloppe: EnveloppeCw | null
   saisie: SaisieCw | null
   donneesRecues: ChampCw[]
@@ -691,7 +692,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
         <div className="rig-tcw__titre">{p.nom}</div>
         {/* Les memes conditions que l'escalier du detail : une commande a decider. */}
         {pied && dossier && choix && edition && !p.traitee && !p.saisie && <Marches etapes={p.etapes} />}
-        <div className="rig-tcw__documents">
+        <div className="rig-tcw__documents" style={{ position: 'relative' }}>
           <button className="rig-tcw__doc" title="Consulter ou corriger l'adresse d'envoi de cette commande"
                   onClick={() => geste('OuvrirCoordonnees')}>Coordonnées du destinataire</button>
           <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'Kbis')}>Kbis</button>

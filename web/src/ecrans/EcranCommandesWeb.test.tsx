@@ -75,7 +75,7 @@ function vueDeBase(): VueCommandesWeb {
 function panneau(): PanneauCw {
   return {
     id: 7, titre: 'Faillite — SCI DU PARC', rang: 5, type: 'Faillite', etat: null, nom: 'SCI DU PARC',
-    reference: 'IG-12399 · reçue le 13/11/2026', enveloppe: null, saisie: null,
+    reference: 'IG-12399 · reçue le 13/11/2026', sirenConsultation: '418 500 004', enveloppe: null, saisie: null,
     donneesRecues: [{ libelle: 'Raison sociale', valeur: 'SCI DU PARC' }], traitee: null, motifAttente: null,
     rapprochement: null, types: null, nonOpposition: null,
     certificats: { dateTravail: '18/11/2026', basculeFaillite: false, certificatDeFaillite: false,
@@ -118,13 +118,44 @@ describe('Consultation nationale depuis la commande', () => {
       'EcranCommandesWeb.Ouvrir': () => vue,
       'EcranCommandesWeb.Consulter': consulter,
       'EcranCommandesWeb.Agir': (_, geste, id) => geste === 'Choisir'
-        ? { ...vue, panneau: { ...panneau(), id, nom: 'Autre commande' } } : vue,
+        ? { ...vue, panneau: { ...panneau(), id, nom: 'Autre commande', sirenConsultation: '' } } : vue,
       'EcranCommandesWeb.Fermer': () => undefined,
     })
     render(<EcranCommandesWeb />)
     return pont
   }
   const pdf = (texte: string) => ({ type: 'application/pdf', pages: [btoa('%PDF-' + texte)], motif: null })
+
+  it('annonce le SIREN de la commande avant tout clic, même sans dossier retenu', async () => {
+    const consulter = vi.fn()
+    ouvrir(consulter)
+    const kbis = await screen.findByRole('button', { name: 'Kbis hors ressort' })
+    const rne = screen.getByRole('button', { name: 'Synthèse RNE' })
+    fireEvent.mouseEnter(kbis)
+    const bulle = screen.getByRole('tooltip')
+    expect(bulle.id).toBe(kbis.getAttribute('aria-describedby'))
+    expect(bulle.textContent).toContain('Extrait RCS demandé pour le SIREN 418 500 004')
+    fireEvent.mouseLeave(kbis)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.focus(rne)
+    expect(screen.getByRole('tooltip').textContent).toContain("l'INPI pour le SIREN 418 500 004")
+    fireEvent.keyDown(rne, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(consulter).not.toHaveBeenCalled()
+  })
+
+  it('sans SIREN, explique l’absence des deux documents nationaux et garde les boutons locaux', async () => {
+    const consulter = vi.fn()
+    ouvrir(consulter)
+    fireEvent.click(await screen.findByText('TRANSNORD SA'))
+    await screen.findByText('Autre commande')
+    expect(screen.queryByText('Kbis hors ressort')).toBeNull()
+    expect(screen.queryByText('Synthèse RNE')).toBeNull()
+    expect(screen.getByText(/aucun SIREN/)).toBeTruthy()
+    for (const nom of ['Kbis', 'État de synthèse', 'Coordonnées du destinataire'])
+      expect(screen.getByRole('button', { name: nom })).toBeTruthy()
+    expect(consulter).not.toHaveBeenCalled()
+  })
 
   it('ouvre le contenu des deux PDF distincts et revient sur la même commande', async () => {
     const blobs: Blob[] = []
@@ -162,6 +193,7 @@ describe('Consultation nationale depuis la commande', () => {
     fireEvent.click(screen.getByText('TRANSNORD SA'))
     await screen.findByText('Autre commande')
     await act(async () => finir(pdf('ancienne commande')))
+    expect(screen.getByText(/aucun SIREN/)).toBeTruthy()
     expect(screen.queryByText(/Chargement de la synthèse RNE/)).toBeNull()
     expect(screen.queryByTitle('Synthèse RNE')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()

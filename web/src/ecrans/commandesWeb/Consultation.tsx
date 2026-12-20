@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { CadrePdf } from '../../composants/DocumentDetacheVue'
 import { appeler } from '../../pont'
 import type { PanneauCw } from '../EcranCommandesWeb'
@@ -11,14 +11,45 @@ type Source = keyof typeof titres
 // de ligne démonte la consultation sans interrompre les autres gestes de la liste.
 export function useConsultation(session: string, p: PanneauCw, sortant: boolean) {
   const [source, choisir] = useState<Source | null>(null)
-  useEffect(() => { if (sortant) choisir(null) }, [sortant])
+  // NéoRIG 75b5223b3, CommandesWebViewModel.cs:3104-3120, ConsultationDocument.cs:109-116,
+  // LigneCommandeWeb.cs:193-199 et Resources/Rcs/CommandesWeb/Libelles.resx:788-799.
+  const siren = p.sirenConsultation.trim()
+  useEffect(() => { if (sortant || !siren) choisir(null) }, [sortant, siren])
+  if (!siren) return {
+    boutons: <span className="rig-tcw__discret">La commande ne porte aucun SIREN. Les documents nationaux sont indisponibles.</span>,
+    vue: null,
+  }
   return {
-    boutons: <>
-      <button className="rig-tcw__doc" onClick={() => choisir('KbisHorsRessort')}>{titres.KbisHorsRessort}</button>
-      <button className="rig-tcw__doc" onClick={() => choisir('SyntheseRne')}>{titres.SyntheseRne}</button>
-    </>,
+    boutons: <BoutonsNationaux siren={siren} choisir={choisir} />,
     vue: source && <Consultation session={session} p={p} source={source} retour={() => choisir(null)} />,
   }
+}
+
+function BoutonsNationaux({ siren, choisir }: { siren: string; choisir: (source: Source) => void }) {
+  const [survole, montrer] = useState<Source | null>(null)
+  const id = useId()
+  function bouton(source: Source) {
+    return <button className="rig-tcw__doc" aria-describedby={survole === source ? id : undefined}
+                   onMouseEnter={() => montrer(source)} onMouseLeave={() => montrer(null)}
+                   onFocus={() => montrer(source)} onBlur={() => montrer(null)}
+                   onKeyDown={e => {
+                     if (e.key === 'Escape' && survole) { e.stopPropagation(); montrer(null) }
+                   }}
+                   onClick={() => choisir(source)}>{titres[source]}</button>
+  }
+  return <>
+    {bouton('KbisHorsRessort')}
+    {bouton('SyntheseRne')}
+    {survole && (
+      <span id={id} role="tooltip" className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info"
+            style={{ position: 'absolute', top: 'calc(100% + 4px)', insetInline: 0, marginInline: 'auto',
+                     maxWidth: '60ch', background: 'var(--rig-fond)', zIndex: 1, pointerEvents: 'none' }}>
+        {survole === 'KbisHorsRessort'
+          ? `Extrait RCS demandé pour le SIREN ${siren} au greffe qui détient l'immatriculation — à distinguer du Kbis du dossier de ce greffe.`
+          : `Fiche nationale au Registre National des Entreprises, demandée à l'INPI pour le SIREN ${siren} — à distinguer de l'état de synthèse du dossier de ce greffe.`}
+      </span>
+    )}
+  </>
 }
 
 function Consultation({ session, p, source, retour }: {

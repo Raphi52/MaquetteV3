@@ -214,7 +214,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
       ...fermee, lignes: [{ ...ligne, active: true }],
       panneau: {
         id: 7, titre: 'Faillite — SCI DU PARC', rang: 5, type: 'Faillite', etat: null, nom: 'SCI DU PARC', reference: 'IG-12399',
-        enveloppe: null, saisie: null, donneesRecues: [], traitee: null, motifAttente: null, rapprochement: null, types: null,
+        sirenConsultation: '', enveloppe: null, saisie: null, donneesRecues: [], traitee: null, motifAttente: null, rapprochement: null, types: null,
         nonOpposition: null, certificats: null, pied: null, etapes: [], choixDeplie: false,
       },
     }
