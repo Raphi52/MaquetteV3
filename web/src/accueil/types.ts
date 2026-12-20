@@ -41,7 +41,8 @@ export interface MomentVue {
  *  les filtre tous, l'onglet Favoris y lit l'operation de chaque favori. */
 export interface EcranMenuVue extends EntreeVue { operation: string }
 /** `favorisOuverts` : l'onglet « Favoris » est montre, au lieu de « Tout ». */
-export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[], ecrans: EcranMenuVue[] }
+/** `interdites` : les ecrans que l'agent n'a pas le droit d'ouvrir (TRA-019), grises ; `refus` : le refus du dernier ecran demande. */
+export interface MenuVue { favorisOuverts: boolean, favoris: FavoriVue[], moments: MomentVue[], ecrans: EcranMenuVue[], interdites: string[], refus: string | null }
 
 export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, /** Null tant qu'elles ne sont pas comptees. */ arrivees: number | null, traites: string | null }
 export interface DispositionVue { id: string, titre: string, aide: string, actif: boolean }
@@ -74,7 +75,17 @@ export interface ChiffresVue {
   cible3: number
   valeur3: string
   objectif3: string | null
+  /** « exemple » sans serveur, la lecture en cours, une panne ou l'heure des derniers chiffres (TRA-003) ; null : ceux de la base. */
+  note: string | null
+  detailNote: string | null
+  /** Les alertes adressees a l'agent (TRA-018) ; null sans serveur. */
+  alertes: AlertesAgentVue | null
 }
+
+/** Une alerte adressee a l'agent (Pont/ChiffresAccueil.cs). `niveau` : « erreur », « avertissement », « information ». */
+export interface AlerteAgentVue { id: number, libelle: string, texte: string, niveau: string, quand: string, lue: boolean, ouverte: boolean }
+/** Ses alertes : `note` dit la lecture en cours, une panne ou un refus ; `niveau` la plus grave des non lues (null : toutes lues). */
+export interface AlertesAgentVue { note: string | null, nonLues: number, niveau: string | null, lignes: AlerteAgentVue[] }
 
 export interface AlerteLigneVue { id: string, nombre: number, palier: string, titre: string, detail: string, libelleCible: string }
 export interface MesureVue {
@@ -184,6 +195,8 @@ export interface TuileVue {
   actualites: ActualitesTuileVue | null
   activite: ActiviteTuileVue | null
   metier: MetierVue | null
+  /** Son contenu est un exemple, pas la base du greffe : sa tete le dit. */
+  exemple: boolean
 }
 
 /** Le nouvel accueil (Pont/NouvelAccueil.cs). Un type de dossiers en attente : le geste « alerte » ouvre son ecran. */
@@ -223,6 +236,8 @@ export interface NouvelAccueilVue {
   equipe: GesteVue[] | null
   actualites: ActualiteVue[]
   mesures: MesureVue[]
+  /** Les mesures sont celles de la demonstration (sans serveur) ; sinon celles de la base du greffe (TRA-003). */
+  mesuresExemple: boolean
   widgets: WidgetsVue
   /** La matiere des panneaux, choisie a cote du theme (AccueilEtat.Panneaux). */
   panneaux: MatierePanneaux

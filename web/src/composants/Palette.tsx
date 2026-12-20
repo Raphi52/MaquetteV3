@@ -37,6 +37,10 @@
 // choisie, meme avant de taper, avec en bas ses gestes qui ont une touche (les autres restent a →).
 // La plaque de la ligne choisie et la pastille de l'onglet actif
 // COULENT d'une place a l'autre (couler). Echap efface la saisie, puis ferme la palette quand elle est vide.
+//
+// « DOSSIERS ET AFFAIRES » (TRA-008, plan « Reconstruction de RIG — phase 3 », lot 7, 18/12/2026) : ce que le texte tape porte dans la base
+// du greffe -- procedure collective, instance (n° de role ou de repertoire general), affaire, ou leur nom (ecrans/affaires/dossiersTrouves.ts).
+// Entree ouvre sa page (le numero qui la porte : aller('aff', …)), quel que soit l'ecran d'ou la palette est ouverte.
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent as ToucheReact, ReactNode } from 'react'
@@ -46,6 +50,7 @@ import {
 } from '../accueil/RechercheNationale'
 import type { AnnonceBodacc } from '../ecrans/EcranBodacc'
 import { useAnnoncesCherchees } from '../ecrans/annoncesBodacc'
+import { LibelleNature, useDossiersTrouves, type DossierTrouve } from '../ecrans/affaires/dossiersTrouves'
 import { Exemple } from '../ecrans/formes/commun'
 import { jouerAction } from '../plan/ActionsDossier'
 import type {
@@ -150,11 +155,13 @@ type Element =
   | { sorte: 'hors', h: HorsGreffePaletteVue }
   | { sorte: 'siren', siren: string }
   | { sorte: 'fiche', f: FicheNationale }
+  | { sorte: 'trouve', d: DossierTrouve }
 
 /** Les sources, en onglets au-dessus de la liste (Verre liquide) : chaque groupe en a une. */
-type Source = 'tout' | 'tr' | 'ec' | 'ho' | 'pi' | 'bo'
+type Source = 'tout' | 'tr' | 'af' | 'ec' | 'ho' | 'pi' | 'bo'
 const SOURCES: ReadonlyArray<readonly [Source, string]> = [
-  ['tout', 'Partout'], ['tr', 'Mon travail'], ['ec', 'Ecrans'], ['ho', 'Hors du greffe'], ['pi', 'Texte des pieces'], ['bo', 'BODACC'],
+  ['tout', 'Partout'], ['tr', 'Mon travail'], ['af', 'Dossiers et affaires'], ['ec', 'Ecrans'], ['ho', 'Hors du greffe'], ['pi', 'Texte des pieces'],
+  ['bo', 'BODACC'],
 ]
 
 /** source : son onglet, null = « Partout » seul (« Sur ce dossier ») ; droite : ce qui se pose au bout du titre (le choix
@@ -243,6 +250,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   // La frappe en cours (pas la vue du C#, en retard d'une touche) part vers les greffes quand elle se pose.
   useRechercheNationale(saisie, plan)
   const nationale = vue.nationale
+  const trouves = useDossiersTrouves(texte)
 
   const tous: Groupe[] = []
   // Sur l'affaire ouverte, ce qu'on peut y faire passe devant ce qu'on peut y chercher.
@@ -254,6 +262,9 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   } else {
     if (vue.travail.length > 0) {
       tous.push({ titre: 'Le plus urgent d abord', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
+    }
+    if (trouves.length > 0) {
+      tous.push({ titre: 'Dossiers, affaires et instances', source: 'af', compte: trouves.length, elements: trouves.map((d) => ({ sorte: 'trouve', d })) })
     }
     if (vue.ecrans.length > 0) tous.push({ titre: 'Ecrans', source: 'ec', compte: vue.ecrans.length, elements: vue.ecrans.map((e) => ({ sorte: 'ecran', e })) })
     if (vue.elements.length > 0) {
@@ -282,6 +293,8 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     if (vue.sirenInconnu) tous.push({ titre: 'Que faire de ce SIREN', source: 'tr', elements: [{ sorte: 'siren', siren: vue.sirenInconnu }] })
     if (vue.horsGreffe.length > 0) tous.push({ titre: 'Hors du greffe', source: 'ho', compte: vue.horsGreffe.length, elements: vue.horsGreffe.map((h) => ({ sorte: 'hors', h })) })
   }
+  // L'onglet « Dossiers et affaires » n'est la que si la base du greffe a trouve quelque chose (sans serveur, jamais) ; choisi, il reste.
+  const sources = SOURCES.filter(([k]) => k !== 'af' || trouves.length > 0 || source === 'af')
   const dansSource = (s: Source) => s === 'tout' ? tous : tous.filter((g) => g.source === s)
   const groupes = dansSource(source)
   // Le compte d'un onglet suit la frappe. Le texte des pieces et les annonces ne se cherchent qu'a partir de trois
@@ -293,7 +306,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   }
   const elements = groupes.flatMap((g) => g.elements)
   // Un SIREN inconnu n'est pas « aucun resultat » : la liste dit quoi en faire (maquette Verre liquide).
-  const rien = texte.length > 0 && vue.travail.length === 0 && vue.pieces.length === 0 && annonces.length === 0
+  const rien = texte.length > 0 && vue.travail.length === 0 && vue.pieces.length === 0 && annonces.length === 0 && trouves.length === 0
     && vue.ecrans.length === 0 && vue.elements.length === 0 && vue.actions.length === 0 && !vue.sirenInconnu
     // Les greffes n'ont pas encore repondu, ne repondent pas, ou ont trouve : ce n'est pas « aucun resultat ».
     && (nationale === null || (nationale.etat === 'pret' && nationale.fiches.length === 0))
@@ -384,6 +397,14 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: h.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(h.siren, 'SIREN copie') })
         return g
       }
+      case 'trouve': {
+        // Entree ouvre sa page par le numero qui la porte (le dossier judiciaire d'une PC ou d'une instance, le dossier de l'affaire).
+        const d = e.d
+        const g: Geste[] = []
+        if (d.aOuvrir) g.push({ groupe: 'Ouvrir', libelle: d.nature === 'affaire' ? 'Ouvrir son dossier' : 'Ouvrir la page', detail: d.aOuvrir, touche: 'Entree', faire: () => aller('aff', d.aOuvrir!) })
+        g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: d.numero, touche: d.aOuvrir ? 'Ctrl C' : 'Entree', faire: () => copierAvecAvis(d.numero, 'n° copie') })
+        return g
+      }
       case 'siren':
         return [
           { groupe: 'Faire', libelle: 'Ouvrir un dossier pour ce SIREN', detail: 'le SIREN est deja rempli', touche: 'Entree', faire: () => aller('siren', e.siren) },
@@ -437,8 +458,8 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   function nouvelleListe() { revenir(); choisir(0) }
   function changerSource(s: Source) { poserSource(s); nouvelleListe() }
   function sourceSuivante(sens: number) {
-    const i = SOURCES.findIndex(([k]) => k === source)
-    changerSource(SOURCES[(i + sens + SOURCES.length) % SOURCES.length]![0])
+    const i = sources.findIndex(([k]) => k === source)
+    changerSource(sources[(i + sens + sources.length) % sources.length]![0])
   }
 
   function surTouche(e: ToucheReact<HTMLDivElement>) {
@@ -534,7 +555,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
 
   /** Ce qui est sous la saisie : les sources en onglets, la liste et l'apercu, le pied. */
   function panneau() {
-    const nomSource = SOURCES.find(([k]) => k === source)![1]
+    const nomSource = sources.find(([k]) => k === source)![1]
     // La plaque prend le ton de la ligne de travail choisie (son filet), l'accent du theme pour le reste.
     const ton = enGestes ? 'focus' : courant?.sorte === 'travail' ? courant.t.filet : 'focus'
     const copiable = gestes.some((g) => g.touche === 'Ctrl C')
@@ -542,7 +563,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         {/* ---- Les sources, en onglets : leur compte suit la frappe, Tab passe a la suivante ---- */}
         <div className="rig-palette__onglets" ref={onglets} role="tablist" aria-label="Chercher dans">
           <i className="rig-palette__pastille" ref={pastille} aria-hidden="true"></i>
-          {SOURCES.map(([k, nom]) => {
+          {sources.map(([k, nom]) => {
             const n = compteDe(k)
             return (
               <button key={k} type="button" tabIndex={-1} role="tab" aria-selected={k === source}
@@ -666,6 +687,7 @@ function libelleCourt(e: Element): string {
     case 'hors': return e.h.source
     case 'siren': return e.siren
     case 'fiche': return `${e.f.greffe} · ${e.f.libelle}`
+    case 'trouve': return `${e.d.numero} · ${e.d.nom}`
   }
 }
 
@@ -779,6 +801,16 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
         </span>
         <span className="rig-palette__etat">{e.f.greffe}</span>
         <span className="rig-palette__meta rig-nationale__genre">{correspondanceLisible(e.f.correspondance)}</span>
+      </>
+      break
+    case 'trouve':
+      corps = <>
+        <Picto nom="aff" />
+        <span className="rig-palette__texte">
+          <span className="rig-palette__t1"><span className="rig-palette__num">{e.d.numero}</span><Surligne texte={e.d.nom} saisie={saisie} /></span>
+          <span className="rig-palette__t2">{e.d.detail}</span>
+        </span>
+        <span className="rig-palette__etat">{LibelleNature[e.d.nature]}</span>
       </>
       break
   }
@@ -905,6 +937,13 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
       break
     case 'siren':
       tete = { picto: 'siren', num: e.siren, quoi: 'Ouvrir un dossier pour ce SIREN', detail: `le SIREN ${e.siren} est deja rempli` }
+      break
+    case 'trouve':
+      tete = { picto: 'aff', num: e.d.numero, quoi: e.d.nom || LibelleNature[e.d.nature], detail: e.d.detail }
+      corps = <div className="rig-palette__para rig-palette__pale">
+        {e.d.aOuvrir ? `${LibelleNature[e.d.nature]} de la base du greffe : Entree ouvre sa page (${e.d.aOuvrir}).`
+                     : `${LibelleNature[e.d.nature]} de la base du greffe, sans dossier ni instance a ouvrir.`}
+      </div>
       break
     case 'fiche': {
       const f = e.f
