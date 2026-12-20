@@ -24,6 +24,15 @@
 // barre ouvre la saisie d'OPE_ARRIVEE de RIG v2 (son mode, PTT propose, et sa date, vide = aujourd'hui) ; le pont la fait ecrire par
 // le serveur (Pont/EcranArriveeBase.cs, Serveur/Socle/EcransMain/EcritureArrivee.cs). Faite, la liste est RELUE sur le numero donne ;
 // refusee, le motif s'affiche en refus et la saisie reste ouverte.
+//
+// ENREGISTRER UN PLI ET EDITER LE REGISTRE (TRA-004, TRA-005 ; lot 6 du plan-78e3a1ea, 20/12/2026) : la saisie devient celle de
+// PROC_ARRIVEE entiere -- le pli (mode, date) et ses demandes (OPE_DEMANDE : type de demande, nom, dossier, numerisation et utilisateur
+// designe, attestation de depot ; 1 a 99), ecrits d'un geste par le serveur (Serveur/Socle/Arrivees/PlisArrivee.cs). Les types et les
+// agents viennent du serveur (EcranArrivee.Choix) ; la case « Numerisation » n'est ouverte qu'aux types qui l'ont dans RIG v2.
+// « Editer le registre » fait produire le registre des arrivees que les criteres trouvent, par le moteur commun des documents
+// (RegistreArrivees.cs) ; le document s'ouvre par « Visualiser » (TableauEditionsGeste), comme les editions qu'un pli met dans la file.
+
+// fix-ok: pas un correctif -- la contre-épreuve de TRA-004 CA08 (grisage de « Numérisation » retiré) a été restaurée à l'identique (cmp), 20/12/2026.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -34,7 +43,8 @@ import {
   type ActionLigne, type Teinte, type VueEnregistree,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
+import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 
 export interface OptionArrivee {
   code: string
@@ -87,6 +97,25 @@ export interface CriteresArrivee {
 
 /** Le mode que RIG v2 propose a la saisie d'une arrivee (OPE_ARRIVEE.DoInitZoneSaisie) ; absent de la liste : le premier. */
 export const ModeSaisieParDefaut = 'PTT'
+
+/** Les demandes d'un pli au plus (Contrats RoutesArrivees.DemandesAuPlus). */
+export const DemandesAuPlus = 99
+
+/** Un type de demande offert a l'arrivee (Contrats TypeDemandePli). */
+export interface TypeDemandePli { reference: string; nom: string; numerisation: boolean }
+/** Un agent a designer pour la numerisation (Contrats AgentDesignable). */
+export interface AgentDesignable { idV2: number; nom: string }
+/** Ce que la saisie d'un pli propose (Pont/EcranArriveeBase.cs, VueChoixPli). */
+export interface VueChoixPli { mode: string; message: string | null; types: TypeDemandePli[]; agents: AgentDesignable[] }
+
+/** Une demande du pli, telle que saisie (Pont DemandePliVue). */
+export interface DemandeSaisie {
+  typeDemande: string; nom: string; dossier: string; numerisation: boolean; utilisateurDesigne: string; attestationDepot: boolean
+}
+/** Le pli saisi (Pont PliVue) : mode, date aaaa-mm-jj (vide : aujourd'hui), ses demandes. */
+export interface PliSaisi { mode: string; date: string; demandes: DemandeSaisie[] }
+
+const DemandeVide: DemandeSaisie = { typeDemande: '', nom: '', dossier: '', numerisation: false, utilisateurDesigne: '', attestationDepot: false }
 
 const SansCritere: CriteresArrivee = {
   critNumArrivee: '', critNomArrivee: '', critReferences: '', critMode: '', critCase: '', critDu: '', critAu: '',
@@ -154,8 +183,11 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
   const [vue, setVue] = useState<VueArrivee | null>(null)
   // La ligne depliee par son chevron (une a la fois).
   const [ouverte, setOuverte] = useState<string | null>(null)
-  // « Enregistrer une arrivee » : la saisie ouverte (mode, date aaaa-mm-jj), son compte rendu, l'envoi en cours, et la relecture.
-  const [saisie, setSaisie] = useState<{ mode: string; date: string } | null>(null)
+  // « Enregistrer un pli » : la saisie ouverte (mode, date aaaa-mm-jj, demandes), ce qu'elle propose, son compte rendu, l'envoi en cours,
+  // la relecture ; les editions du dernier geste (celles du pli, ou le registre produit).
+  const [saisie, setSaisie] = useState<PliSaisi | null>(null)
+  const [choix, setChoix] = useState<VueChoixPli | null>(null)
+  const [editions, setEditions] = useState<EditionGesteVue[]>([])
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
@@ -242,17 +274,34 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
 
   function ouvrirSaisie() {
     setAnnonce(null)
-    setSaisie({ mode: modes.some((m) => m.code === ModeSaisieParDefaut) ? ModeSaisieParDefaut : (modes[0]?.code ?? ''), date: '' })
+    setEditions([])
+    setSaisie({ mode: modes.some((m) => m.code === ModeSaisieParDefaut) ? ModeSaisieParDefaut : (modes[0]?.code ?? ''), date: '',
+                demandes: [DemandeVide] })
+    if (choix === null)
+      void appeler<VueChoixPli>('EcranArrivee.Choix').then(setChoix, () => setChoix({ mode: 'erreur', message: "Le pont n'a pas répondu.", types: [], agents: [] }))
   }
 
-  /** Le geste : ecrit par le serveur ; fait, la liste relit la base sur le numero donne (critere « Arrivee »). */
-  async function enregistrer() {
+  const types = choix?.types ?? []
+  const numerisable = (reference: string) => types.some((t) => t.reference === reference && t.numerisation)
+  function changerDemande(i: number, d: Partial<DemandeSaisie>) {
     if (!saisie) return
+    const demandes = saisie.demandes.map((x, k) => {
+      if (k !== i) return x
+      const nouvelle = { ...x, ...d }
+      // RIG v2 decoche et grise « Numerisation » sur un type qui ne l'ouvre pas (OPE_DEMANDE.cs:228-246).
+      return numerisable(nouvelle.typeDemande) ? nouvelle : { ...nouvelle, numerisation: false, utilisateurDesigne: '' }
+    })
+    setSaisie({ ...saisie, demandes })
+  }
+
+  /** Un geste du serveur : son compte rendu, ses editions ; fait, la liste relit la base sur le numero d'arrivee donne. */
+  async function jouer(geste: () => Promise<ResultatGesteVue>, relire: boolean) {
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranArrivee.Enregistrer', saisie.mode, saisie.date)
+      const r = await geste()
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) {
+      setEditions(r.fait ? (r.editions ?? []) : [])
+      if (r.fait && relire) {
         setSaisie(null)
         poserCriteres({ ...SansCritere, critNumArrivee: r.ids[0] ?? '' })
         setRelecture((n) => n + 1)
@@ -263,6 +312,8 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
       setEnvoi(false)
     }
   }
+  const enregistrer = () => { if (saisie) void jouer(() => appeler<ResultatGesteVue>('EcranArrivee.EnregistrerPli', saisie), true) }
+  const editerRegistre = () => void jouer(() => appeler<ResultatGesteVue>('EcranArrivee.Registre', pourLePont(criteres, topMax.valeur)), false)
 
   function exporter() {
     exporterCsv('arrivees.csv', EntetesArrivees, affichees.map(ligneArriveeCsv))
@@ -385,31 +436,89 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
                    choisir={(cle) => { const v = vues.find((x) => x.cle === cle); if (v) poserCriteres(v.criteres) }}
                    enregistrer={enregistrerVue}>
           <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={saisie !== null} onClick={ouvrirSaisie}>
-            Enregistrer une arrivée
+            Enregistrer un pli
+          </button>
+          <button type="button" className="rig-lm-outil" disabled={envoi || trouvees.length === 0} onClick={editerRegistre}
+                  title="Le registre des arrivées que les filtres trouvent, en PDF">
+            Éditer le registre
           </button>
           <button type="button" className="rig-lm-outil" disabled={affichees.length === 0} onClick={exporter}>Exporter</button>
         </VuesListe>
 
         {saisie && (
-          <div role="group" aria-label="Nouvelle arrivée"
-               style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 'var(--rig-esp-3)', padding: '4px 0 8px' }}>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
-              <select className="rig-saisie-champ__saisie" aria-label="Mode de la nouvelle arrivée" value={saisie.mode}
-                      onChange={(e) => setSaisie({ ...saisie, mode: e.target.value })}>
-                {modes.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
-              </select>
-            </label>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Date d arrivee (vide : aujourd hui)</span>
-              <input className="rig-saisie-champ__saisie" type="date" aria-label="Date de la nouvelle arrivée" value={saisie.date}
-                     onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
-            </label>
-            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => { void enregistrer() }}>Enregistrer</button>
-            <button type="button" className="rig-bouton" disabled={envoi} onClick={() => setSaisie(null)}>Annuler</button>
+          <div role="group" aria-label="Nouveau pli" style={{ display: 'grid', gap: 'var(--rig-esp-2)', padding: '4px 0 8px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 'var(--rig-esp-3)' }}>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
+                <select className="rig-saisie-champ__saisie" aria-label="Mode du pli" value={saisie.mode}
+                        onChange={(e) => setSaisie({ ...saisie, mode: e.target.value })}>
+                  {modes.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date d arrivee (vide : aujourd hui)</span>
+                <input className="rig-saisie-champ__saisie" type="date" aria-label="Date du pli" value={saisie.date}
+                       onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
+              </label>
+            </div>
+            {choix && choix.mode !== 'serveur' && choix.message && <p className="rig-eg-note" role="note">{choix.message}</p>}
+            {saisie.demandes.map((d, i) => (
+              <div key={i} role="group" aria-label={`Demande ${i + 1} du pli`}
+                   style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 'var(--rig-esp-3)' }}>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Type de demande</span>
+                  <select className="rig-saisie-champ__saisie" aria-label={`Type de la demande ${i + 1}`} value={d.typeDemande}
+                          onChange={(e) => changerDemande(i, { typeDemande: e.target.value })}>
+                    <option value="">—</option>
+                    {types.map((t) => <option key={t.reference} value={t.reference}>{t.nom}</option>)}
+                  </select>
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Nom de la demande</span>
+                  <input className="rig-saisie-champ__saisie" aria-label={`Nom de la demande ${i + 1}`} value={d.nom}
+                         onChange={(e) => changerDemande(i, { nom: e.target.value })} />
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">N dossier (gestion)</span>
+                  <input className="rig-saisie-champ__saisie" aria-label={`Dossier de la demande ${i + 1}`} placeholder="2020B00030" value={d.dossier}
+                         onChange={(e) => changerDemande(i, { dossier: e.target.value })} />
+                </label>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Numerisation</span>
+                  <input type="checkbox" aria-label={`Numérisation de la demande ${i + 1}`} checked={d.numerisation}
+                         disabled={!numerisable(d.typeDemande)} onChange={(e) => changerDemande(i, { numerisation: e.target.checked })} />
+                </label>
+                {d.numerisation && (
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Utilisateur designe</span>
+                    <select className="rig-saisie-champ__saisie" aria-label={`Utilisateur désigné de la demande ${i + 1}`} value={d.utilisateurDesigne}
+                            onChange={(e) => changerDemande(i, { utilisateurDesigne: e.target.value })}>
+                      <option value="">—</option>
+                      {(choix?.agents ?? []).map((a) => <option key={a.idV2} value={String(a.idV2)}>{a.nom}</option>)}
+                    </select>
+                  </label>
+                )}
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Attestation de depot</span>
+                  <input type="checkbox" aria-label={`Attestation de dépôt de la demande ${i + 1}`} checked={d.attestationDepot}
+                         onChange={(e) => changerDemande(i, { attestationDepot: e.target.checked })} />
+                </label>
+                {saisie.demandes.length > 1 && (
+                  <button type="button" className="rig-bouton" aria-label={`Retirer la demande ${i + 1}`}
+                          onClick={() => setSaisie({ ...saisie, demandes: saisie.demandes.filter((_, k) => k !== i) })}>Retirer</button>
+                )}
+              </div>
+            ))}
+            <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+              <button type="button" className="rig-bouton" disabled={saisie.demandes.length >= DemandesAuPlus}
+                      onClick={() => setSaisie({ ...saisie, demandes: [...saisie.demandes, DemandeVide] })}>Ajouter une demande</button>
+              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={enregistrer}>Enregistrer</button>
+              <button type="button" className="rig-bouton" disabled={envoi} onClick={() => setSaisie(null)}>Annuler</button>
+            </div>
           </div>
         )}
         <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">

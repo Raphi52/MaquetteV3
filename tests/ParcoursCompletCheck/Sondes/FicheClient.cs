@@ -57,7 +57,10 @@ public sealed class SondeFicheClient : ISondeEcran
         var nom = await c.Valeur($"SELECT Nom FROM rec.Client WHERE Id = {Id}");
         var seuil = await c.Valeur($"SELECT CAST(SeuilCompte * 100 AS bigint) FROM rec.Client WHERE Id = {Id}");
         var compte = await c.Valeur($"SELECT NumeroCompte FROM rec.Client WHERE Id = {Id}");
-        var demande = await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NOM = 'Modification du client S12FICHE'");
+        // La demande GCLIENT finit QUALIFIEE (Q), comme dans RIG v2 (Demande.cs:499 ; RIG_DEV 9 sur 9) : l'ecrivain le fait depuis le
+        // lot 54 du plan-0b5d53ce (Serveur/Socle/EcransMain/EcritureClients.cs:342-346, 15/12/2026) ; la sonde attendait encore « V ».
+        // Lot 19 du plan-78e3a1ea.
+        var demande = await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'GCLIENT' AND DMND_ETAT_DEMANDE = 'Q' AND DMND_NOM = 'Modification du client S12FICHE'");
         var preuve = $"fiche relue par le pont : « {relue.Fiche?.Nom} », tél. {relue.Fiche?.TelPrincipal}, provision {relue.Fiche?.Provision} centimes ; SELECT : nom « {nom} », " +
                      $"provision {seuil} centimes, compte {compte}, {demande} demande « Modification du client S12FICHE » ; changer le compte refusé « {jumeau.Message} »";
         return relue is { Mode: "serveur", Fiche: { Nom: "CABINET RENOMME PAR LA SONDE Sonde", TelPrincipal: "0322999912", Provision: 25000, Compte: "41142002" } }

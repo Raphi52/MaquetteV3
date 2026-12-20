@@ -76,7 +76,9 @@ public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Ent
 
 /// <param name="FavorisOuverts">L'onglet « Favoris » du menu est montre, au lieu de « Tout ».</param>
 /// <param name="Ecrans">Tous les ecrans du menu que le login voit, a plat avec leur operation, depliee ou non.</param>
-public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments, EcranMenuVue[] Ecrans);
+/// <param name="Interdites">Les ecrans que l'agent n'a pas le droit d'ouvrir (TRA-019) : grises, refuses au clic ; vide sans serveur.</param>
+/// <param name="Refus">Le refus du dernier ecran demande (« Vous n'êtes pas autorisé à exécuter le processus 'X'. ») ; null sans.</param>
+public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments, EcranMenuVue[] Ecrans, string[] Interdites, string? Refus);
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
 /// <summary>Un ecran du menu avec le titre de son operation (« DCA ») : la recherche du menu les filtre
 /// tous, l'onglet Favoris y lit l'operation de chaque favori (sa lettre, sa teinte).</summary>
@@ -112,9 +114,12 @@ public sealed record DispositionVue(string Id, string Titre, string Aide, bool A
 
 /// <summary>Les trois tuiles chiffrees. Les styles des anneaux sont ecrits ici, en
 /// culture invariante (un « 33,3% » casserait le degrade).</summary>
+/// <param name="Note">« exemple » sans serveur, la lecture en cours, une panne ou l'heure des derniers chiffres (TRA-003) ; null : ceux de la base.</param>
+/// <param name="Alertes">Les alertes adressees a l'agent (TRA-018) ; null sans serveur.</param>
 public sealed record ChiffresVue(int? Deplie, int? Arrivees, string Detail1, string? TitreDetail1, string Anneau1,
                                  int Cible2, string Valeur2, string? Objectif2,
-                                 bool Alerte3, int Cible3, string Valeur3, string? Objectif3);
+                                 bool Alerte3, int Cible3, string Valeur3, string? Objectif3,
+                                 string? Note, string? DetailNote, AlertesAgentVue? Alertes);
 
 /// <summary>La liste du chiffre deplie, puis les tuiles en resume d'une ligne.</summary>
 /// <param name="Compte">Le nombre en gras du titre de la liste.</param>
@@ -138,7 +143,11 @@ public sealed record TuileVue(string Id, string Titre, bool Maitresse, bool Deva
                               bool AvecTitre, bool ReglagesOuverts, ReglagesVue? Reglages,
                               MesureVue[]? Performance, AlertesTuileVue? Alertes, AlertesBisVue? AlertesBis,
                               AlerteLigneVue[]? Taches, NouveauteVue[]? Nouveautes,
-                              ActualitesTuileVue? Actualites, ActiviteTuileVue? Activite, MetierVue? Metier);
+                              ActualitesTuileVue? Actualites, ActiviteTuileVue? Activite, MetierVue? Metier)
+{
+    /// <summary>Son contenu est un exemple, pas la base du greffe : sa tete le dit (« exemple »).</summary>
+    public bool Exemple { get; init; }
+}
 
 /// <summary>« Proue » : la tuile a amener dans la vue et a entourer d'or.
 /// <paramref name="Numero"/> change a chaque demande, meme pour la meme tuile.</summary>
@@ -245,6 +254,18 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     private ComptesAlertes Comptes = ComptesAlertes.EnLecture;
 
+    /// <summary>Les chiffres cles (TRA-003), les alertes de l'agent (TRA-018) et les droits du menu (TRA-019), lus dans la base du greffe
+    /// (Pont/ChiffresAccueil.cs) au demarrage puis chaque minute ; un banc y branche les siens.</summary>
+    public DonneesAccueil Donnees { get; init; } = new();
+
+    /// <summary>Le dernier geste sur une alerte de l'agent (lire, marquer, acquitter) : la vue suit a sa fin.</summary>
+    public Task GesteAlertes { get; private set; } = Task.CompletedTask;
+
+    private bool DonneesBranchees;
+
+    /// <summary>Les codes de tous les ecrans du menu, dont le serveur dit ceux que l'agent peut ouvrir.</summary>
+    private static readonly string[] CodesMenu = [.. MenuAccueil.Toutes.Select(e => e.Code).Distinct(StringComparer.Ordinal)];
+
     /// <summary>Lit l'alerte au serveur. Le clic mene a la liste (l'ecran « Fiches en conflit »). Sans ecart a revoir, pas de
     /// ligne. Serveur injoignable : l'alerte garde son dernier etat, la releve suivante (une minute) reessaie.</summary>
     private async Task RelireConflitsAsync()
@@ -314,6 +335,11 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     internal void TerminerOuverture()
     {
+        if (!DonneesBranchees)
+        {
+            DonneesBranchees = true;
+            Donnees.Change += () => { RelevePerf(); Change?.Invoke(); };
+        }
         ReleverAlertesServeur();
 
         // La disposition d'origine a change (tuiles « Reprendre » et « Ma file »
@@ -360,6 +386,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             // Les fiches en conflit vivent sur le serveur : une minute suffit aussi (la releve previent la vue a sa fin).
             ReleveConflits = RelireConflitsAsync();
             ReleveComptes = RelireComptesAsync();
+            Donnees.Relever(CodesMenu);
             Change?.Invoke();
         }, null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
     }
@@ -689,9 +716,11 @@ public sealed class SessionAccueil : IAsyncDisposable
     public MesurePerf[] Mesures { get; private set; } = [];
     private Timer? MinuteurPerf;
 
+    /// <summary>Les mesures : celles de la base du greffe (TRA-003) ; sans serveur, la demonstration de MesuresPerf, que l'accueil marque
+    /// « exemple » ; en panne sans chiffres lus, aucune.</summary>
     public void RelevePerf()
     {
-        Mesures = Sonde.Relever();
+        Mesures = Donnees.Mesures(Sonde.Relever);
     }
 
     private bool MesureActive(string libelle)
@@ -729,6 +758,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     {
         ReleveConflits = RelireConflitsAsync();
         ReleveComptes = RelireComptesAsync();
+        Donnees.Relever(CodesMenu);
     }
 
     /// <summary>
@@ -1263,7 +1293,8 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "menu": BasculerMenu(); return null;
             case "favorisOuverts": FavorisOuverts = !FavorisOuverts; return null;
             case "moment": BasculerMoment(Exiger(valeur)); return null;
-            case "ouvrir": return new(DemandeAccueil.OuvrirCode, Exiger(valeur));
+            // TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir est refuse avec le message de RIG v2 (Donnees.Refus).
+            case "ouvrir": return Donnees.PeutOuvrir(Exiger(valeur)) ? new(DemandeAccueil.OuvrirCode, Exiger(valeur)) : null;
             case "favori": BasculerFavori(Exiger(valeur)); return null;
             // --- Entete : panneau des tuiles
             case "panneauTuiles": BasculerPanneauTuiles(); return null;
@@ -1284,6 +1315,10 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "numero": return new(DemandeAccueil.OuvrirNumero, Exiger(valeur));
             case "alerte": return new(DemandeAccueil.OuvrirAlerte, Alerte: Trouver(Alertes, Exiger(valeur)));
             case "tache": return new(DemandeAccueil.OuvrirAlerte, Alerte: Trouver(Taches, Exiger(valeur)));
+            // --- Les alertes adressees a l'agent (TRA-018) : l'ouvrir la lit, la marquer lue / non lue, la marquer traitee
+            case "alerteAgent": GesteAlertes = Donnees.OuvrirAlerteAsync(Entier(valeur)); return null;
+            case "alerteAgentLue": GesteAlertes = Donnees.BasculerLueAsync(Entier(valeur)); return null;
+            case "alerteAgentTraitee": GesteAlertes = Donnees.AcquitterAsync(Entier(valeur)); return null;
             // --- Grille
             case "poser":
                 PoserTuile(Champ(valeur, "id"), ChampEntier(valeur, "colonne"), ChampEntier(valeur, "ligne"));
@@ -1390,8 +1425,9 @@ public sealed class SessionAccueil : IAsyncDisposable
         var chiffreEnTete = chiffreArrivees.OrderByDescending(a => a.Nombre).FirstOrDefault();
         var chiffreTraites = MesureNommee(MesuresPerf.LibelleTraites);
         var chiffreHorsDelai = MesureNommee(MesuresPerf.LibelleHorsDelai);
-        var horsDelaiNombre = chiffreHorsDelai is null ? 0 : JeuDemo.DemandesHorsDelai().Length;
+        var horsDelaiNombre = chiffreHorsDelai is null ? 0 : Donnees.NombreHorsDelai ?? 0;
         var comptes = Comptes.Vue();
+        var (noteChiffres, detailChiffres) = Donnees.NoteChiffres();
 
         var entete = new EnteteVue(DateDuJour, Utilisateur, SessionAgent.Greffe?.Libelle,
             new PhraseVue(chiffreHorsDelai is not null, horsDelaiNombre, comptes.Connus ? chiffreArriveesTotal : null, chiffreTraites?.Valeur),
@@ -1409,7 +1445,8 @@ public sealed class SessionAccueil : IAsyncDisposable
             !comptes.Connus ? "" : chiffreEnTete is null ? "rien a traiter" : $"{chiffreEnTete.Nombre} : {chiffreEnTete.Titre}",
             chiffreEnTete?.Titre, AnneauArrivees(chiffreArrivees),
             Math.Clamp(chiffreTraites?.Atteinte ?? 0, 0, 100), chiffreTraites?.Valeur ?? "-", chiffreTraites?.ObjectifTexte,
-            horsDelaiNombre > 0, chiffreHorsDelai?.Part ?? 0, chiffreHorsDelai?.Valeur ?? "-", chiffreHorsDelai?.ObjectifTexte);
+            horsDelaiNombre > 0, chiffreHorsDelai?.Part ?? 0, chiffreHorsDelai?.Valeur ?? "-", chiffreHorsDelai?.ObjectifTexte,
+            noteChiffres, detailChiffres, Donnees.AlertesVue(DateTime.Now));
 
         ProueVue? proue = null;
         if (ChiffreDeplie is int deplie)
@@ -1458,7 +1495,11 @@ public sealed class SessionAccueil : IAsyncDisposable
                 corps == "nouveautes" ? NouveautesVues() : null,
                 corps == "actualites" ? ActualitesTuile() : null,
                 corps == "activite" ? ActiviteTuile() : null,
-                corps is not null && corps.StartsWith("metier-") ? Metier(def) : null));
+                corps is not null && corps.StartsWith("metier-") ? Metier(def) : null)
+            {
+                // « Mes taches du jour » et « Activite des utilisateurs » sont calculees sur JeuDemo, la performance aussi sans serveur.
+                Exemple = def.Id is "taches" or "activite" || (def.Id == "performance" && Donnees.Demo)
+            });
         }
 
         return [.. tuiles];
@@ -1469,15 +1510,13 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), Panneaux = Etat.Panneaux };
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {
-        var horsDelai = JeuDemo.DemandesHorsDelai();
-        return new ProueVue(3, horsDelai.Length.ToString(), TuileVisible("taches"), [], [],
-            horsDelai.Select(d => new HorsDelaiVue(d.Dossier, d.Nom, JeuDemo.JoursDepuis(d), d.Numero, d.Creation))
-                     .ToArray(),
-            resumes);
+        // Celles de la base du greffe (TRA-003), les plus anciennes ; sans serveur, la demonstration.
+        var horsDelai = Donnees.HorsDelai();
+        return new ProueVue(3, (Donnees.NombreHorsDelai ?? horsDelai.Length).ToString(), TuileVisible("taches"), [], [], horsDelai, resumes);
     }
 
     private MenuVue Menu(ContexteAccueil ctx)
@@ -1494,7 +1533,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         }).ToArray();
         var ecrans = MomentsVisibles.SelectMany(m => EcransVisibles(m).Select(e =>
             new EcranMenuVue(m.Titre, e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code, Etat.EstFavori(e.Code)))).ToArray();
-        return new MenuVue(FavorisOuverts, favoris, moments, ecrans);
+        return new MenuVue(FavorisOuverts, favoris, moments, ecrans, Donnees.Interdites, Donnees.Refus);
     }
 
     private static AlerteLigneVue Ligne(AlerteGreffe a)

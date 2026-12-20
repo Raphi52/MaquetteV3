@@ -71,7 +71,7 @@ public static class LectureEcransMain
     }
 
     /// <summary>Le motif d'un refus (corps { motif : ... } : greffe inconnu, base muette) ; null sinon.</summary>
-    private static string? MotifDuRefus(ErreurServeur e)
+    internal static string? MotifDuRefus(ErreurServeur e)
     {
         if (string.IsNullOrWhiteSpace(e.Corps)) return null;
         try { return JsonSerializer.Deserialize<RefusGreffe>(e.Corps, new JsonSerializerOptions(JsonSerializerDefaults.Web))?.Motif; }

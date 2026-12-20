@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
+import { AlertesAgent } from '../Chiffres'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
 import { FondTheme } from '../FondTheme'
 import { fondDe } from '../fond/themes'
@@ -19,7 +20,7 @@ import { EnAttente } from './EnAttente'
 import { habitDe } from './habits'
 import type { Action } from './operations'
 import { Reglages } from './Reglages'
-import { BoutonsGrille, Sonnerie, useGrille, useMaintenant, useNote, Widgets } from './Widgets'
+import { BoutonsGrille, Menu, Sonnerie, useGrille, useMaintenant, useNote, Widgets } from './Widgets'
 
 export interface ProprietesNouvelAccueil {
   vue: VuePlanAccueil
@@ -32,7 +33,7 @@ export interface ProprietesNouvelAccueil {
   plan?: GestePlan
 }
 
-export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
+export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
   const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
@@ -54,9 +55,19 @@ export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couver
           <Recherche geste={geste} palette={palette} {...(plan ? { plan } : {})} />
           <div className="na-resume">
             <EnAttente vue={nouveau} comptes={comptes} agir={agir} />
+            {/* TRA-019 : l'ecran demande est interdit a l'agent ; le message de RIG v2. */}
+            {menu.refus && <small className="na-refus" role="alert">{menu.refus}</small>}
             <div className="na-droite">
               <BoutonsGrille grille={grille} />
               <span className="na-outils">
+                {/* TRA-018 : les alertes adressees a l'agent, sous une cloche qui compte les non lues (la marque de l'onglet de RIG v2). */}
+                {chiffres.alertes && (
+                  <Menu classe={'na-outil na-cloche' + (chiffres.alertes.niveau ? ' na-cloche--' + chiffres.alertes.niveau : '')}
+                        titre={chiffres.alertes.nonLues > 0 ? `${chiffres.alertes.nonLues} alerte(s) non lue(s)` : 'Mes alertes'}
+                        libelle={<><IconeMenu dessin="cloche" classe="na-icone" />{chiffres.alertes.nonLues > 0 && <em>{chiffres.alertes.nonLues}</em>}</>}>
+                    {() => <AlertesAgent vue={chiffres.alertes!} geste={geste} />}
+                  </Menu>
+                )}
                 <button type="button" className={'na-outil' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Réglages de l'accueil : thème, ancien accueil" aria-label="Réglages de l'accueil"
                         aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="curseurs" classe="na-icone" /></button>
                 {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} ancien={false} geste={geste} />}
