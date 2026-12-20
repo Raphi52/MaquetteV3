@@ -206,7 +206,8 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     private WidgetsVue WidgetsDe(bool visible)
     {
-        Widgets.Montrer(visible, code => PerimetreProfil.Visible(code, Domaines), Signature);
+        var domaines = Domaines;
+        Widgets.Montrer(visible, code => PerimetreProfil.Visible(code, domaines), Signature);
         var g = Etat.Grille;
         return new WidgetsVue(g.Metier.Length > 0 ? g.Metier : WidgetsAccueil.MetierPropose(SessionAgent.Identite?.Agent?.Service, CompteCourant),
             [.. g.Places], g.Note, g.Rappel, g.CocheesLe(DateTime.Today), Widgets.Lectures);
@@ -296,10 +297,10 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// Premier passage, a l'ouverture de la fenetre (ex-OnInitialized de Home) :
     /// releves, puis la disposition d'origine reposee si elle a change.
     /// </summary>
-    public void Initialiser()
+    public void Initialiser(LectureActualites? actualites = null)
     {
         RelevePerf();
-        ReleveActualites();
+        ActualitesVues = actualites ?? LireActualites();
         ReleverAlertes();
 
         // La disposition d'origine a change (tuiles « Reprendre » et « Ma file »
@@ -967,7 +968,6 @@ public sealed class SessionAccueil : IAsyncDisposable
     // coupe : on affiche alors le dernier bon contenu ET on l'ECRIT sous la
     // tuile -- sans cette ligne, l'utilisateur croirait lire l'actualite du
     // jour alors qu'il lit celle d'avant-hier.
-    private readonly DepotActualites Actualites = new();
     private LectureActualites ActualitesVues = new([], SourceActualites.Aucune, null, string.Empty);
     private Timer? MinuteurActualites;
 
@@ -980,16 +980,19 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// le widget ne montre rien tant que personne n'a redige, et personne ne
     /// redige tant que le widget ne montre rien.
     /// </summary>
-    public void ReleveActualites()
+    public void ReleveActualites() => ActualitesVues = LireActualites();
+
+    internal static LectureActualites LireActualites()
     {
+        var depot = new DepotActualites();
         var maintenant = DateTime.Now;
-        var lu = Actualites.Lire(maintenant);
+        var lu = depot.Lire(maintenant);
         if (lu.Source == SourceActualites.Aucune
-            && Actualites.Ecrire(DepotActualites.Exemples(maintenant)))
+            && depot.Ecrire(DepotActualites.Exemples(maintenant)))
         {
-            lu = Actualites.Lire(maintenant);
+            lu = depot.Lire(maintenant);
         }
-        ActualitesVues = lu;
+        return lu;
     }
 
     // ================= Reglages d'une tuile =================

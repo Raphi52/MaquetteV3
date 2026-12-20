@@ -42,6 +42,16 @@ public sealed class Repartiteur
     /// <summary>Toutes les methodes appelables par la page, par identifiant.</summary>
     public static IReadOnlyDictionary<string, MethodInfo> Methodes => Recensement.Value;
 
+    // Au premier affichage, le pont decouvre par reflexion les methodes appelables et la structure de
+    // toute la vue. Preparer ces metadonnees pendant le chargement de WebView2, sans toucher a la session.
+    public static Task PreparerAsync() => Task.Run(() =>
+    {
+        _ = Methodes;
+        Json.MakeReadOnly(populateMissingResolver: true);
+        _ = Json.GetTypeInfo(typeof(EtatRacine));
+        _ = Json.GetTypeInfo(typeof(VueApplication));
+    });
+
     /// <summary>
     /// Appelee par le runtime apres un rechargement a chaud (dotnet watch de dev.ps1, [assembly: MetadataUpdateHandler] ci-dessus) :
     /// le recensement repart de zero au prochain appel. Sans elle, une methode [JSInvokable] ajoutee pendant que l'app tourne

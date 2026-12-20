@@ -67,11 +67,17 @@ try
     ui.Invoke(() => { _ = Travaux.SuiteLourdeAsync(); });
     Thread.Sleep(1300);
 
-    // Le pont de la page, sur ce fil, comme PageWeb le branche.
+    // Comme MainWindow, lancer la preparation depuis la fenetre, sonde active. Sinon le premier
+    // appel d'ecran (ici SondeGels.Page) recense toutes les methodes sur le fil des clics.
+    ui.Invoke(Repartiteur.PreparerAsync).GetAwaiter().GetResult();
     var postes = new List<string>();
     var pont = new Repartiteur(new RacineBanc(), json => { lock (postes) postes.Add(json); }, a => ui.BeginInvoke(a));
     void Envoyer(int numero, string nom, params object?[] args)
-        => ui.Invoke(() => pont.Recevoir(JsonSerializer.Serialize(new { appel = numero, nom, args }, Repartiteur.Json))).Wait();
+    {
+        // WebView2 livre un message deja ecrit par la page.
+        var message = JsonSerializer.Serialize(new { appel = numero, nom, args }, Repartiteur.Json);
+        ui.Invoke(() => pont.Recevoir(message)).GetAwaiter().GetResult();
+    }
     Envoyer(1, "Racine.Ouvrir");
     Envoyer(2, "Racine.Rappeler", "lourd", null);
     Thread.Sleep(500);

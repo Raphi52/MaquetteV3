@@ -19,9 +19,10 @@ public partial class MainWindow : Window
         // Le journal des gels du fil de l'interface et de la page (Pont/SondeGels.cs), avant tout le reste : un gel du
         // demarrage compte aussi.
         Pont.SondeGels.Demarrer(Dispatcher);
-        InitializeComponent();
+        using (Pont.SondeGels.Operation("fenetre:Initialiser")) InitializeComponent();
         Loaded += async (_, _) =>
         {
+            var preparationPont = Pont.Repartiteur.PreparerAsync();
             // Le selecteur de couleur des listes deroulantes (theme sombre) est
             // fixe par PageWeb. Cela ne suffit PAS pour les lignes : sans fond
             // OPAQUE, elles restent blanches sous un texte clair (regle
@@ -32,6 +33,8 @@ public partial class MainWindow : Window
             // Le pilote ouvre l'exploitation sur la base commune, sans préférences ni onglets de greffe.
             if (Pont.EcranJarvitel.Demande)
             {
+                await preparationPont;
+                if (Racine.Fermee) return;
                 Ouverture = new Pont.EcranJarvitel(App.Fenetre);
                 await Pont.PageWeb.Brancher(Vue, Ouverture);
                 return;
@@ -60,6 +63,7 @@ public partial class MainWindow : Window
                     if (identite.Admis)
                     {
                         await Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments);
+                        await Racine.Plan.PreparerOuvertureAsync();
                         OuvrirMainsJarvitel();
                     }
                     return identite;
@@ -67,6 +71,9 @@ public partial class MainWindow : Window
                 { Identite: { Admis: false } refus } => new Pont.RacineRefus(refus, App.Fenetre),
                 _ => null,
             };
+            if (Ouverture is null) await Task.WhenAll(preparationPont, Racine.Plan.PreparerOuvertureAsync());
+            else await preparationPont;
+            if (Racine.Fermee) return;
             Page = await Pont.PageWeb.Brancher(Vue, Ouverture ?? Racine);
             // L'application s'ouvre d'emblee (agent admis dans son seul greffe) : Jarvitel a ses mains, par le serveur.
             // Ecran de choix : apres le choix (ci-dessus) ; ecran de refus : jamais ; demonstration (sans serveur) : jamais.
