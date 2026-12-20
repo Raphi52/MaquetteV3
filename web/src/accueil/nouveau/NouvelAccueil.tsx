@@ -34,7 +34,7 @@ export interface ProprietesNouvelAccueil {
 }
 
 export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
-  const habit = habitDe(theme), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
+  const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
   const gesteCourant = useRef(geste)
@@ -42,7 +42,7 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
   const agir = useCallback((a: Action) => gesteCourant.current(a.geste, a.valeur), [])
 
   return (
-    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}`} style={habit.style}>
+    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}`} style={habit.style}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
       <FondTheme key={theme} theme={theme} visible={!couvert} />
       <div className="na-page">

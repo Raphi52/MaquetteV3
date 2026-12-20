@@ -205,7 +205,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
     {
         var modele = await ModeleAsync(cn, demande.TypeModele, ct)
             ?? throw new PreparationImpossible($"Le modele de courriel « {demande.TypeModele} » n'existe pas dans la base du greffe {code}.");
-        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, catalogue, commune, ct);
+        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, commune, ct);
         foreach (var manque in valeurs.Manques)
             journal.LogWarning(EvenementValeurManquante, "Courriel {Modele} du greffe {Greffe} : {Manque}", demande.TypeModele, code, manque);
 
@@ -328,7 +328,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
     {
         if ((await ModelesVisiblesAsync(cn, estAmitel, ct, type)).SingleOrDefault() is not { } modele) return null;
         if (await ModeleAsync(cn, modele.Type, ct) is not { } complet) return null;
-        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, catalogue, commune, ct);
+        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, commune, ct);
         var manques = new List<string>(valeurs.Manques);
 
         var inconnues = new List<string>();

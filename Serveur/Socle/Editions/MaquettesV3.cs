@@ -1,0 +1,69 @@
+using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
+using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.Editions;
+
+/// <summary>
+/// LES ETATS POSES PAR LA V3 QU'ELLE SAIT FABRIQUER ELLE-MEME (lot 4 du plan-72560f4a). Un etat FUSION_CRYSTAL pose par la V3 porte sa maquette
+/// (NOMRPT) et sa requete (REQUETE) ; ApercuEtatV2 le montrait en tableau generique (les colonnes de la requete). Quand la maquette est une de
+/// celles que Socle/Editions refait, le « Visualiser » rend le vrai document :
+///   - ETCREA_Avis.rpt (avis d'admission, pose par CreancesPcV2.AvisAsync : REQUETE « … WHERE c.CRNPC_ID_CRNPC = n », Destinataire, AdrDesti,
+///     TitreEtat) : <see cref="AvisAdmissionCreance"/>.
+/// Null : une autre maquette, que le tableau generique continue de montrer.
+/// </summary>
+public static class MaquettesV3
+{
+    private static readonly Regex CreanceUnique = new(@"\bWHERE\s+c\.CRNPC_ID_CRNPC\s*=\s*(\d+)\s*$", RegexOptions.CultureInvariant);
+
+    /// <summary>Le document de l'etat dont la liste de parametres est <paramref name="liste"/> (&lt;PARAMETRES cle="valeur" … /&gt;), si la V3
+    /// sait fabriquer sa maquette ; null sinon.</summary>
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, string? liste, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(liste)) return null;
+        XElement racine;
+        try { racine = XElement.Parse(liste); }
+        catch (XmlException) { return null; }
+        string P(string cle) => ((string?)racine.Attribute(cle) ?? "").Trim();
+        if (string.Equals(P("NOMRPT"), AvisAdmissionCreance.Maquette, StringComparison.OrdinalIgnoreCase)
+            && CreanceUnique.Match(P("REQUETE")) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var idCreance))
+        {
+            var adresse = P("AdrDesti").Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+            var titre = P("TitreEtat").Length > 0 ? P("TitreEtat") : "Avis d'admission";
+            var pdf = await AvisAdmissionCreance.PdfAsync(baseGreffe, idCreance, new AvisAdmissionCreance.Destinataire(P("Destinataire"), adresse), titre, ct);
+            return pdf is null ? null : new DocumentEdition(Fichier(titre), "application/pdf", pdf);
+        }
+        return null;
+    }
+
+    /// <summary>Le document d'une demande d'edition que RIG v2 n'a pas produit (DMNED_NUM_DOCUMENT_EDITION vide), quand la V3 le fabrique elle-meme ;
+    /// null sinon (EditionsV2.DocumentAsync dit alors « pas encore produit »). Lot 1 du plan-e9308773 : les modeles « RIG .html »
+    /// (<see cref="MoteurModelesHtml"/>) dont la V3 extrait les donnees (<see cref="FluxModelesHtml"/>).
+    /// Lot 2 du meme plan : la facture FACT_3_IMP (<see cref="Facture"/>).</summary>
+    public static async Task<DocumentEdition?> DocumentEditionAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
+        => await MoteurModelesHtml.DocumentAsync(baseGreffe, idEdition, ct)
+           ?? await Facture.DocumentAsync(baseGreffe, idEdition, ct)
+           // Lot 4 du meme plan : le bordereau de numerisation CDCA_2_IMP (BordereauNumerisation, maquette .docx fusionnee par FusionDocx).
+           ?? await BordereauNumerisation.DocumentAsync(baseGreffe, idEdition, ct)
+           // Et les listes Word FUSION_ASPOSE : maquette .docx et flux XML de l'edition (FusionAspose).
+           ?? await FusionAspose.DocumentAsync(baseGreffe, idEdition, ct)
+           // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
+           ?? await Kbis.DocumentAsync(baseGreffe, idEdition, ct);
+
+    /// <summary>Parmi <paramref name="ids"/>, les editions non produites dont la V3 fabrique le document : « Visualiser » s'y offre
+    /// (EditionsV2.VisualisablesAsync).</summary>
+    public static async Task<IReadOnlyCollection<int>> FabricablesAsync(SqlConnection baseGreffe, IReadOnlyCollection<int> ids, CancellationToken ct)
+        => [.. await MoteurModelesHtml.FabricablesAsync(baseGreffe, ids, ct),
+            .. await Facture.FabricablesAsync(baseGreffe, ids, ct),
+            .. await BordereauNumerisation.FabricablesAsync(baseGreffe, ids, ct),
+            .. await FusionAspose.FabricablesAsync(baseGreffe, ids, ct),
+            .. await Kbis.FabricablesAsync(baseGreffe, ids, ct)];
+
+    private static string Fichier(string titre)
+    {
+        var propre = new string([.. titre.Select(c => Path.GetInvalidFileNameChars().Contains(c) || char.IsControl(c) ? ' ' : c)]).Trim();
+        return (propre.Length > 80 ? propre[..80].Trim() : propre) + ".pdf";
+    }
+}

@@ -242,6 +242,21 @@ public sealed class AccueilEtat
     }
     private string theme = ThemesRig.Defaut;
 
+    /// <summary>Les codes de <see cref="Panneaux"/> : « theme » laisse le theme decider, les autres l'imposent.</summary>
+    public static readonly IReadOnlyList<string> MatieresPanneaux = ["theme", "clair", "sombre", "verre"];
+
+    /// <summary>
+    /// La matiere des panneaux du nouvel accueil (widgets, dock, recherche, menus), choisie A COTE du theme
+    /// (19/12/2026, conv-2845) : un theme sombre peut avoir des panneaux clairs, un tableau des panneaux de verre.
+    /// « theme » garde ceux du theme ; un code inconnu y retombe.
+    /// </summary>
+    public string Panneaux
+    {
+        get => panneaux;
+        set => panneaux = MatieresPanneaux.Contains(value) ? value : "theme";
+    }
+    private string panneaux = "theme";
+
     /// <summary>
     /// Ancien reglage oui/non (avant le 18/11/2026). Relu une seule fois par
     /// <see cref="Charger"/> pour qu'un poste reste en sombre apres la mise a
@@ -795,7 +810,7 @@ public sealed class AccueilEtat
     /// <summary>Les proprietes de cet etat qui sont des preferences de l'agent (nom = nom de la propriete).</summary>
     public static readonly IReadOnlyList<string> Preferences =
     [
-        nameof(Theme), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
+        nameof(Theme), nameof(Panneaux), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
         nameof(OngletsVue), nameof(OngletActif), nameof(VuesDetachees), nameof(AffairesDesOnglets),
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),

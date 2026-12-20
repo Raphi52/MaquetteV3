@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Banc de l'INVENTAIRE DE COUVERTURE V2 -> V3 (lot 1 du plan-72560f4a, 19/12/2026) : il relit les sources de RIG v2
+       (D:\RigApplication\Source, ou RIGV2_SOURCES) et docs/reconstruction/couverture-v2/, et rougit si un element des
+       sources manque a l'inventaire ou si une ligne « couvert » cite un fichier V3 qui n'existe pas. La reference au
+       serveur sert a lire les regles de transfert declarees (ReglesTransfert.Decouvrir) pour reprise.md ; aucune base
+       n'est ouverte. Mode d'emploi en tete de Program.cs. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CouvertureV2Check</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+  </ItemGroup>
+
+</Project>

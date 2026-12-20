@@ -11,6 +11,71 @@ sections plus bas qui parlent de coquilles `.razor` et d'`IleReact` racontent
 l'historique du portage ; l'état actuel est ci-dessous et dans « Ajouts du plan
 « finir le passage à React », lot 3 ».
 
+## Habit des écrans : références
+
+Décision de Raphaël Vilain (19/12/2026, conv-2845 et conv-2846) : **toute vue neuve ou refaite** suit le design du
+**nouvel accueil** (`src/accueil/nouveau/`, section « Le nouvel accueil » plus bas) et de **Commandes web**
+(`src/ecrans/EcranCommandesWeb.tsx`, `src/ecrans/commandesWeb/`). Ce sont les deux références ; le dossier ouvert
+(`src/plan/Visionneuse.tsx`) les suit depuis le plan `plan-206476cf` et sert d'exemple d'écran porté. Un écran plus
+ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fait pour s'y mettre :
+
+1. **Une seule peinture derrière les zones.** `Procedure` garde son cadre fixe et son fond opaque sous la peinture
+   pour masquer l’accueil même quand `--rig-peinture` vaut `none`. Dans `rig-accueil.css`, les mêmes règles posent la
+   peinture et le reflet sur ce cadre ou sur la racine qui les portait déjà (`.rig-tcw`, `.rig-eg`, `.rig-vged`).
+   Laisser la grille `.rig-proc__corps` et les espaces entre zones transparents, sans filtre. Le cadre conserve
+   `--rig-bandeau-h` et la puce de retour au dossier, même en fenêtre séparée.
+2. **Chaque zone est un panneau : la classe `rig-panneau`.** La page pose le réglage Panneaux sur `<html>`, en
+   `data-rig-panneaux="theme|clair|sombre|verre"` à côté de `data-rig-theme` (`src/composants/ThemeRig.tsx`).
+   `wwwroot/rig-panneaux.css`, chargée la DERNIÈRE, peint la portée `.rig-panneau` : fond `--rig-panneau-fond` (la
+   surface du thème à `--rig-panneau-part` : 70 % selon le thème, 50 % en Verre, pleine en Clair et Sombre), flou
+   `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. En Clair et en Sombre, elle re-déclare DANS le panneau
+   `--rig-surface`, `--rig-fond(-2)`, `--rig-champ`, `--rig-texte(-2,-3)`, `--rig-bord(-faible)`, `--rig-accent`,
+   `--rig-alerte`, `--rig-erreur`, les paliers et les verbes : tout ce que l'écran écrit avec ces jetons suit sans règle
+   de plus. Les éléments autonomes `BarreListe` et `ProvenanceEcran` prennent `classe="rig-panneau"`. À l'intérieur
+   d’une zone, omettre cette propriété, y compris pour la provenance déplacée au pied de la liste.
+
+   **Avec liste**, suivre `src/ecrans/EcranDemandes.tsx`. Sous `.rig-proc__corps`, mettre directement
+   `<aside className="rig-criteres rig-panneau">` et `<ListeModerne>` côte à côte. `Procedure` fournit
+   `HabitDesListes` aux listes de premier niveau et `ListeModerne` l'arrête pour ses enfants. Un conteneur
+   intermédiaire empêche le repérage et le repli des critères. Ouverts en colonnes, ils gardent les couleurs du
+   panneau, mais la barre porte leur fond. Un formulaire latéral garde son propre panneau. Si la liste est déjà
+   dans une zone habillée (tableau de Commandes web), elle n’ajoute aucun panneau. Dans le corps commun,
+   placer `EnteteListe` en premier pour séparer la recherche des résultats. `ListeModerne` applique alors
+   `rig-panneau--groupe` et le fond des résultats s’ancre sous la barre, même quand les filtres changent de hauteur.
+
+   **Sans liste**, habiller les résultats avec `rig-resultats-proc rig-panneau` (entête `rig-resultats-proc__entete`,
+   titre `rig-kicker`, compteur `rig-resultats-proc__compte`). Pour une zone libre, employer `rig-zone rig-panneau`
+   avec `rig-zone__titre` et `rig-zone__actions`. Ajouter `rig-zone--defile` si la zone défile, en gardant les menus
+   hors de la partie qui coupe le contenu. Pour une seule colonne, ajouter `rig-proc__corps--simple` au corps.
+   Une attente ou un message autonome prend `rig-vide rig-panneau` ou `rig-message rig-panneau` et `role="alert"`
+   en cas d’erreur. Les styles communs sont dans `rig-listes.css`.
+3. **Les règles de l'écran ne peignent pas ses panneaux.** Un sélecteur plus précis qu'une classe seule qui pose
+   `background`, `box-shadow` ou `backdrop-filter` passe devant la portée : le panneau ne suit plus le réglage
+   (`Visionneuse.test.tsx` le refuse pour le dossier). Une ombre propre se compose AVEC la portée, en COMMENÇANT par
+   elle : c'est l'ombre à halo des références, une seule règle pour Commandes web et le dossier,
+   `.rig-tcw .rig-panneau, .rig-vged .rig-panneau { box-shadow: var(--rig-panneau-ombre), 0 0 26px -6px var(--rig-panneau-halo); }`,
+   le halo (`--rig-panneau-halo`, l'accent pâli) déclaré sur ces mêmes panneaux. Le corps commun des procédures
+   en bénéficie déjà. Une teinte d'écran
+   qui lit `--rig-texte` ou `--rig-surface` se déclare sur `.ecran, .ecran .rig-panneau` pour être recalculée dans le
+   panneau. Les jetons Clair et Sombre ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
+   `charte.test.ts` mesure chaque texte à 4,5:1).
+4. **Les formes des références**, toutes dans les jetons du panneau : coins des panneaux 18 px
+   (`--rig-vged-arrondi` au dossier) ; recherche, filtres, champs et gestes en **pilule** (`border-radius: 999px`) ;
+   titre d'un panneau-liste dans l'accent, 600 en 14 px, son nombre dans une pilule du texte (`.rig-tcw__liste-titre`
+   et `.rig-tcw__liste-nombre` ; au dossier, l'arbre, le Fil et l'Historique) ; surtitre en petites capitales mono
+   dans l'accent pour une section (« COMMANDE », « DOSSIER RCS ») ; lignes douces (ni filet ni fond au repos, voile du
+   texte au survol) ; geste premier cerclé d'accent (`inset 0 0 0 1.5px var(--rig-accent)`), geste second dans le texte.
+5. **Les pièges d'un panneau flou.** `backdrop-filter` fait du panneau un contexte d'empilement : un menu qui doit
+   passer sur le panneau voisin met un `z-index` sur SON panneau (entête du dossier : 5 ; éditions : 1). Il devient
+   aussi le repère des `position: fixed` : une liste ouverte se place par `repereFixe` (`src/composants/placeListe.ts`).
+   Une liste déroulée bornée par la fenêtre mesure sa place (`bornerListe`, `Visionneuse.tsx`) plutôt qu'un
+   `calc(100vh - N px)` qui suppose sa hauteur d'arrivée.
+6. **La preuve.** `src/test/feuille.ts` (`lireRegles`, `auRepos`, `jetonsDuPanneauCss`, `horsDuPanneau`) dit si
+   chaque couleur appliquée est un jeton du panneau (modèle : `Suivi.test.tsx`, `Modales.test.tsx`). À l'écran :
+   `.\verifier-copie.ps1 -Compte <agent de test> -Theme <code> -Panneaux <theme|clair|sombre|verre> -Capture x.png`,
+   au moins porcelaine (clair) et abysses (sombre) × les quatre matières, capture posée à côté de Commandes web
+   (`node <Autowin>\scripts\maquette-cote-a-cote.mjs --paire <commandes-web.png> <ecran.png>`).
+
 ## Comment ça tient ensemble
 
 ```
@@ -532,10 +597,15 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
 - **Ajouter une alerte** : sa requête d'origine dans `tests/EcransMainBaseCheck/Jeux/alertes-rigv2.json`, la nôtre dans `LectureAlertes.Requetes`,
   ses lignes dans `Jeux/alertes.sql`. Le banc joue les deux ; `EcransMainBaseCheck.exe alertes-copie` les compare sur la copie de RIG_DEV.
 - **Rien d'orphelin** : `styles.test.ts` refuse un style sans composant, une classe sans style et une couleur que personne ne lit.
-- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), son nom dans `GrilleAccueil.Widgets`.
+- **Ajouter un widget** : son entrée dans `WIDGETS`, sa ligne dans `LUS` (Widgets.tsx), sa gravure dans `dessins.tsx` avec
+  la boîte du motif au repos, traits compris (sa taille s'en déduit : même surface pour tous), son nom dans `GrilleAccueil.Widgets`.
+- **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
+  s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
+  déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.
 - **Vérifier** : `grille.test.ts` joue tous les gestes possibles de chaque grille de départ ; le glisser se joue à la vraie souris avec
   `npm run fonds -- --themes sakura --gestes outils/gestes-grille.json` (une image par étape), et `--vue <json>` montre la vue qu'écrit
-  `NouvelAccueilCheck.exe --vue <json>`.
+  `NouvelAccueilCheck.exe --vue <json>`. Le mouvement se mesure image par image avec `--gestes outils/gestes-ressort.json` :
+  soulevé quand on le tient, dépassement puis arrêt pile pour le widget lâché et ses voisins, une gravure sur chaque widget.
 
 ## Les vingt tableaux vivants de l'accueil (conv-2681, 17/12/2026)
 

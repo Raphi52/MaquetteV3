@@ -51,7 +51,14 @@ public sealed class WidgetsAccueil
 
     /// <summary>D'où viennent les lectures : l'écran est-il permis au profil, et qui est l'agent. Un banc y branche la sienne.</summary>
     public Func<Func<string, bool>, string, Task<LecturesWidgets>> Source { get; init; } =
-        (permis, agent) => LireAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, permis, agent);
+        (permis, agent) =>
+        {
+            // Figer la session avant de quitter le fil de la fenetre. La preparation des six requetes
+            // (et en demonstration le calcul complet des listes) precede le premier await effectif.
+            var serveur = ClientServeur.Actif;
+            var greffe = SessionAgent.CodeGreffe;
+            return Task.Run(() => LireAsync(serveur, greffe, permis, agent));
+        };
 
     /// <summary>La dernière lecture est arrivée : l'accueil se redessine.</summary>
     public event Action? Change;
@@ -59,15 +66,24 @@ public sealed class WidgetsAccueil
     /// <summary>La lecture en cours, ou la dernière finie.</summary>
     public Task Releve { get; private set; } = Task.CompletedTask;
 
-    public LecturesWidgets Lectures { get; private set; } = new(EnLecture("PROC_DEMANDE"), EnLecture("PROC_DEMANDE"), EnLecture("PROC_AUDIENCE"), EnLecture("PROC_ORDOSIGN"), EnLecture("PROC_VERROUS"), EnLecture("PROC_ARRIVEE"));
+    public LecturesWidgets Lectures { get; private set; } = EnAttente();
+
+    private static LecturesWidgets EnAttente() => new(EnLecture("PROC_DEMANDE"), EnLecture("PROC_DEMANDE"), EnLecture("PROC_AUDIENCE"), EnLecture("PROC_ORDOSIGN"), EnLecture("PROC_VERROUS"), EnLecture("PROC_ARRIVEE"));
 
     private DateTime lue = DateTime.MinValue;
     private bool montre;
+    private int versionAgent;
 
     private static ListeWidget EnLecture(string ecran) => new("lecture", null, ecran, 0, []);
 
     /// <summary>Un autre agent (login de démonstration) : ce qui a été lu n'est plus à lui.</summary>
-    public void Oublier() => lue = DateTime.MinValue;
+    public void Oublier()
+    {
+        versionAgent++;
+        lue = DateTime.MinValue;
+        Releve = Task.CompletedTask;
+        Lectures = EnAttente();
+    }
 
     /// <summary>L'accueil se dessine, <paramref name="visible"/> ou sous un écran ouvert. Caché, il ne lit rien.</summary>
     public void Montrer(bool visible, Func<string, bool> permis, string agent)
@@ -76,16 +92,17 @@ public sealed class WidgetsAccueil
         montre = visible;
         if (!visible || !Releve.IsCompleted || DateTime.UtcNow - lue < (revient ? Frais : Periode)) return;
         lue = DateTime.UtcNow;
-        var lecture = RelireAsync(permis, agent);
-        Releve = lecture.IsCompleted ? lecture : PrevenirAsync(lecture);
+        Releve = RelireAsync(permis, agent, versionAgent);
     }
 
-    private async Task RelireAsync(Func<string, bool> permis, string agent) => Lectures = await Source(permis, agent);
-
-    private async Task PrevenirAsync(Task lecture)
+    private async Task RelireAsync(Func<string, bool> permis, string agent, int version)
     {
-        await lecture;
-        Change?.Invoke();
+        var lecture = Source(permis, agent);
+        var redessiner = !lecture.IsCompleted;
+        var resultat = await lecture;
+        if (version != versionAgent) return;
+        Lectures = resultat;
+        if (redessiner) Change?.Invoke();
     }
 
     /// <summary>La grille de départ d'un agent, d'après le service de sa fiche RIG ; la plus complète pour qui n'en a pas (Amitel).</summary>

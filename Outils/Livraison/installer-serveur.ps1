@@ -11,7 +11,9 @@
 #   2. cree le service Windows « RigV3Serveur » (compte de service : celui qui ouvre les bases,
 #      session Windows comme la V2), ou l'arrete et le fait pointer sur la nouvelle version ;
 #   3. lui fait redemarrer tout seul apres une panne (CA04 : 5 s, 10 s, puis 60 s) ;
-#   4. le redemarre et attend que GET /sante reponde.
+#   4. le redemarre et attend que GET /sante reponde ;
+#   5. previent, sans bloquer, si l'environnement du service n'a pas la cle du relais Jarvitel
+#      (Jarvitel__CleRelais : docs/jarvitel-mains.md, « Le serveur, point de rencontre »).
 # L'HEURE : une mise a jour arrete la partie serveur quelques secondes. Elle se lance hors des
 # heures d'ouverture des greffes du site, a LEUR heure locale (CA04) : la commande
 # « RigV3.Livraison sites » donne la prochaine fenetre de chaque site. Les ecrans ouverts
@@ -66,3 +68,30 @@ for ($i = 0; $i -lt 30; $i++) {
 }
 if (-not $sante) { throw "La partie serveur ne repond pas sur $adresse/sante apres 60 s : voir le journal des evenements Windows ; -Revenir <version> pour rebasculer." }
 Write-Host "RigV3Serveur en service sur $cible : $($sante.etat), base $($sante.base), version $($sante.version)." -ForegroundColor Green
+
+# JARVITEL (plan-9741df71, lot 6) : la cle du relais (Jarvitel:CleRelais) vit dans l'ENVIRONNEMENT DU
+# SERVICE, valeur « Environment » (REG_MULTI_SZ) de sa cle de registre, entree « Jarvitel__CleRelais=<cle> »
+# (docs/jarvitel-mains.md, « Le serveur, point de rencontre »). Elle survit ainsi a une mise a jour, qui
+# pose un dossier neuf avec les appsettings du paquet mais garde le service. Controle en LECTURE SEULE :
+# il previent, il ne bloque pas l'installation, et n'affiche jamais la cle. Meme regle que le serveur
+# (Serveur/Socle/Jarvitel/CleRelaisJarvitel.cs) : blanche = absente, moins de 32 signes = routes fermees.
+# $Cle : la cle de registre du service ; le banc (installer-serveur.test.mjs) y passe une cle de test
+# sous HKCU\Software. Rend $true si la cle du relais est posee. Accents par [char] : ce fichier sans BOM
+# est lu en ANSI par Windows PowerShell 5.1.
+function Test-CleRelaisJarvitel {
+    param([Parameter(Mandatory = $true)][string]$Cle)
+    $e = [char]0xE9
+    $environnement = (Get-ItemProperty -LiteralPath $Cle -Name Environment -ErrorAction SilentlyContinue).Environment
+    $entree = @($environnement) | Where-Object { "$_" -match '^Jarvitel__CleRelais=' } | Select-Object -First 1
+    $valeur = if ($entree) { "$entree".Substring('Jarvitel__CleRelais='.Length).Trim() } else { '' }
+    if (-not $valeur) {
+        Write-Host "Jarvitel : cl$e du relais absente, les routes du relais restent ferm$($e)es (503)" -ForegroundColor Yellow
+        return $false
+    }
+    if ($valeur.Length -lt 32) {
+        Write-Host "Jarvitel : cl$e du relais trop courte (moins de 32 signes), les routes du relais restent ferm$($e)es (503)" -ForegroundColor Yellow
+        return $false
+    }
+    return $true
+}
+Test-CleRelaisJarvitel -Cle "HKLM:\SYSTEM\CurrentControlSet\Services\$nom" | Out-Null

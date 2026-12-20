@@ -31,8 +31,11 @@ internal static class MesureBase
     /// <summary>Ou le moteur lit les dossiers : la copie V3 quand elle a le flux, sinon la base source (auto) ; ou l'une des deux seulement.</summary>
     public enum SourceDossiers { Auto, V3, Source }
 
+    /// <param name="Signature">Le detecteur local de signatures (lot 15) donne au moteur, ou null (eteint) ; <paramref name="DescriptionSignature"/> :
+    /// ce que le rapport en dit.</param>
     public sealed record Options(string Serveur, string Base, string? BaseV3, string? Pieces, DateTime Du, DateTime Au, int? MaxV3, bool SansV3,
-                                 int Paralleles, SourceDossiers Dossiers = SourceDossiers.Auto);
+                                 int Paralleles, SourceDossiers Dossiers = SourceDossiers.Auto, DetecteurSignature? Signature = null,
+                                 string? DescriptionSignature = null);
 
     /// <summary>Les bases de dev ou la mesure a le droit de lire (memoire d'equipe, acces SQL des agents ; regles du plan-d1e0a60a).</summary>
     private static readonly (string Serveur, string? Base)[] Autorisees =
@@ -256,7 +259,7 @@ internal static class MesureBase
                         ILecteurPieces? lecteur = o.Pieces is not null && joignables.Contains(flux)
                             ? new LecturePdf(o.Pieces, options, (_, _) => Task.FromResult(dossier.Flux.Fichiers))
                             : new PiecesAbsentes(o.Pieces);
-                        analyses[flux] = (await new MoteurAnalyse(lecteur, null, QuestionsDca.Controles).AnalyserAsync(dossier, c), null);
+                        analyses[flux] = (await new MoteurAnalyse(lecteur, null, QuestionsDca.Controles, signature: o.Signature).AnalyserAsync(dossier, c), null);
                     }
                 }
                 catch (SqlException ex) { analyses[flux] = (null, $"lecture de la base {(dansV3 ? "V3" : "source")} en erreur : {Texte.Court(ex.Message, 120)}"); }
@@ -282,11 +285,11 @@ internal static class MesureBase
 
         var contexte = new Contexte(DateTime.Now, "mesure sur base", $"{o.Serveur} / {o.Base} (lecture seule, tables {schema}.*)",
             $"demandes DCADEMAT créées du {o.Du:dd/MM/yyyy} au {o.Au.AddDays(-1):dd/MM/yyyy}", descriptionV3, descriptionPieces,
-            "non branchée (porte fermée par défaut : aucune pièce n'est envoyée) — les contrôles de lecture sont « non jugés »",
+            "non branchée (porte fermée par défaut : aucune pièce n'est envoyée) — un contrôle de lecture que le code n'a pas tenté est « non jugé » ; une lecture tentée par le code sans conclusion est un « je ne sais pas » (dca-1.9.0)",
             depots.Count(d => d.Etat == "V"), depots.Count(d => d.Etat == "N"), depots.Count(d => d.Etat == "O"), depots.Count(d => d.JsonIa is not null),
             analyses.Values.Count(a => a.Analyse is not null), analyses.Values.Count(a => a.Analyse is { } x && AnalyseV3.PiecesLues(x)),
             analyses.Values.Count(a => a.Analyse is null), depots.Count(d => joignables.Contains(d.Flux)), avis.Values.Sum(l => l.Count), remarques,
-            copieComparee, toutes);
+            copieComparee, toutes, o.DescriptionSignature, [.. depots.Where(d => DansV3(d.Flux)).Select(d => d.Flux)]);
         return new Resultat(mesures, contexte);
     }
 

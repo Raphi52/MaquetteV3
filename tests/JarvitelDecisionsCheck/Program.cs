@@ -10,6 +10,8 @@ using RigV3.Serveur.Socle.Supervision;
 using RigV3Desktop.Pont;
 using static RigV3.Contrats.Socle.EtatJarvitel;
 using static RigV3.Contrats.Socle.DecisionJarvitel;
+// Pont/HistoriqueJarvitel.cs a aussi un EchangeJarvitel (les conversations de la barre) : ici, l'echange d'un suivi.
+using EchangeJarvitel = RigV3.Contrats.Socle.EchangeJarvitel;
 
 // Même serveur, comptes et bases jetables que le lot 1. --servir <dossier vide sous TEMP>
 // [pilote essai] prépare le rendu interactif. Essai du lot 2 préparé pour 7KQ2-M9XP, révision 1.

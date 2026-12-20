@@ -23,9 +23,15 @@
 // calculees par le pont, sur la regle meme qui ferme Valider.
 //
 // OUVERTURE EN « FONDU SUR PLACE » : direction choisie au /draft du 19/11/2026
-// (conv-2021). Ouvrir une commande resserre la liste en colonne pendant que sa
-// couleur passe en fondu a celle du panneau gauche de l'accueil, et le detail
-// glisse en meme temps ; la fermeture rejoue le chemin a l'envers (useBascule).
+// (conv-2021). Ouvrir une commande resserre la liste en colonne pendant que le
+// detail glisse a cote ; la fermeture rejoue le chemin a l'envers (useBascule).
+//
+// HABIT « COMMANDE OUVERTE » : variante 6 choisie au /draft du 18/12/2026 (conv-2786, « un truc futuriste dans l'esprit de
+// l'accueil »). La peinture du theme derriere l'ecran (--rig-peinture), des panneaux de VERRE ; en haut, la recherche en pilule ; un
+// BANDEAU de pastilles d'etat (le nombre sur son degrade, qui ROULE quand il change) et l'automate au bout ; la liste a gauche (nom,
+// raison, jour) ; la commande ouverte a droite en grand panneau de verre au bord irise, ses trois marches EN LIGNE sous le titre, les
+// decisions en bas a droite ; les familles en pastilles rondes tout en bas. Rien n'est retire : documents, enveloppe, donnees recues,
+// face-a-face et consignes restent dans le panneau.
 //
 // TUILES QUI CHOISISSENT LE TABLEAU, ETIQUETTES, STATISTIQUES : maquette validee par l'utilisateur le 03/12/2026 (plan « Commandes
 // web : automate de traitement + écrans réussies / ratées / manuelles », lot 2). Les tuiles chiffrees gardent leur forme et
@@ -56,7 +62,7 @@ import { BarreListe, Filtrer, type Jeton, type Offert } from '../composants/Barr
 import { BarreChoixMultiples, copierTexte } from '../composants/ListeModerne'
 import { contientSansCasse } from '../criteres'
 import { PoigneeColonne } from '../composants/PoigneeColonne'
-import { appeler } from '../pont'
+import { appeler, ecouter } from '../pont'
 import { Saisie, useSession, type Geste, type PontDeSession } from '../session'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import type { ContexteDossierVue, EditionFigee, LigneEdition, SuggestionsEditions } from '../plan/types'
@@ -64,7 +70,7 @@ import { toucheDeRecherche } from '../plan/clavier'
 import { EditionsDossier } from '../plan/Editions'
 import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixClient'
 import { FaceAFace, FaceType, type FaceCw, type PropositionCw } from './commandesWeb/FaceAFace'
-import { Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
+import { Automate, Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
 
 export interface OptionCw { valeur: string; libelle: string }
 export interface MessageCw { texte: string; severite: string }
@@ -160,7 +166,15 @@ export interface RapprochementCw {
   pourquoi: string | null
   /** Aucun dossier ni non-inscrit du greffe pour cette commande en cours (la regle du pont) : l'encart « Que faire ? » ; absent d'un pont d'avant. */
   rienNeCorrespond?: boolean
+  /** « Créer le non-inscrit… » de l'encart (Pont/EcranCommandesWebPropositions.cs) ; nul sans encart, absent d'un pont d'avant. */
+  creation?: CreationNonInscritCw | null
 }
+/**
+ * Ce que montre la confirmation de « Créer le non-inscrit… » : la denomination, le SIREN et l'adresse de l'entreprise lus dans le flux
+ * (« — » pour ce qui manque). motif : pourquoi le bouton est desactive (le refus de NéoRIG sans adresse), en bulle ; nul quand il s'offre.
+ * ouverte : la confirmation est ouverte ; refus : le message de NéoRIG qui a refuse la derniere creation.
+ */
+export interface CreationNonInscritCw { denomination: string; siren: string; adresse: string; motif: string | null; ouverte: boolean; refus: string | null }
 export interface ItemTypeCw { regroupement: boolean; code: string; libelle: string; enfant: boolean; coche: boolean }
 /** nonReconnus : les types recus sans case (« Types reçus sans case correspondante : … »), nul sinon. */
 export interface TypesCw { dateTravail: string; toutCoche: boolean; items: ItemTypeCw[]; quantite: number; nonReconnus?: string | null }
@@ -258,6 +272,8 @@ export interface VueCommandesWeb {
   automateEnCours?: boolean
   /** Le tableau coupe au plafond de la lecture, dit en clair (« 500 premières sur 3 322… ») ; absent quand il est entier. */
   plafond?: string | null
+  /** Les criteres appliques entiers, en une cle (TraitementCommandes.Cle) : elle change avec un filtre, pas avec une decision. */
+  criteresAppliques: string
   /** L'interrupteur « Automate : éteint / allumé » : le reglage du greffe ; null ou absent sans base -- pas d'interrupteur. */
   automateAllume?: boolean | null
 }
@@ -307,29 +323,66 @@ function Documents({ documents, titreLigne, colonneOrigine = 'Origine de la règ
 
 /**
  * « QUE FAIRE ? » quand rien ne correspond (demande du 18/12/2026, conv-2765 : « j'ai des cases rouges et je sais pas quoi faire »).
- * La regle est celle du pont (rienNeCorrespond) ; ici, les sorties en un clic, chacune un geste qui existe deja : chercher autrement,
- * creer le non-inscrit dans RIG V2 (le SIREN et le nom copies, un par ligne, puis chercher a nouveau), rejeter ou mettre en attente.
- * La commande ne porte pas l'adresse du debiteur (seulement celle de livraison du demandeur) : elle n'est pas copiee.
+ * La regle est celle du pont (rienNeCorrespond) ; ici, les sorties en un clic : d'abord « Créer le non-inscrit… » (lot 3 du plan-0bad6f9f,
+ * comme « Créer NI » de NéoRIG), qui ouvre une CONFIRMATION de ce qui sera cree -- rien n'est ecrit avant son « Créer » ; cree ou repris,
+ * le pont le retient et l'encart s'efface. Puis chercher autrement, creer le non-inscrit dans RIG V2 (le SIREN et le nom copies, un par ligne,
+ * puis chercher a nouveau) -- la sortie quand la creation est refusee, ou sans adresse de l'entreprise dans le flux --, rejeter ou mettre en attente.
  */
 function QueFaire({ r, attenteRefusee, geste }: { r: RapprochementCw; attenteRefusee: boolean; geste: Geste }) {
   const [copie, setCopie] = useState<boolean | null>(null)
   const valeurs = [r.commandeSiren === '—' ? '' : r.commandeSiren.replace(/\s/g, ''), r.commandeRaison === '—' ? '' : r.commandeRaison].filter((v) => v !== '')
   const qui = r.debiteur ? 'Ce débiteur' : 'Ce dossier'
+  const creation = r.creation ?? null
   return (
     <div className="rig-tcw__que-faire" role="region" aria-label="Que faire ?">
       <b className="rig-tcw__que-faire-titre">Que faire ?</b>
-      <span>{qui} n'est pas connu du greffe. Si la commande est juste, créez le non-inscrit dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.</span>
-      <div className="rig-tcw__que-faire-boutons">
-        {!r.rechercheOuverte && (
-          <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('Basculer', 'RechercheRapprochementOuverte')}>Chercher autrement</button>
-        )}
-        {valeurs.length > 0 && (
-          <button className="rig-bouton rig-tcw__bouton" onClick={() => { void copierTexte(valeurs.join('\r\n')).then(setCopie) }}>Copier pour RIG V2</button>
-        )}
-        <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('RelancerRapprochement')}>Je l'ai créé : chercher à nouveau</button>
-        <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter" onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
-        <button className="rig-bouton rig-tcw__bouton" disabled={attenteRefusee} onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
-      </div>
+      <span>{creation === null
+        ? `${qui} n'est pas connu du greffe. Si la commande est juste, créez le non-inscrit dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.`
+        : creation.motif === null
+          ? `${qui} n'est pas connu du greffe. Si la commande est juste, « Créer le non-inscrit… » le crée et le retient comme `
+            + `${r.debiteur ? 'débiteur' : 'dossier concerné'} ; sinon, rejetez-la.`
+          : `${qui} n'est pas connu du greffe, et la commande ne porte pas d'adresse d'entreprise : si elle est juste, créez le non-inscrit `
+            + 'dans RIG V2, puis cherchez à nouveau ; sinon, rejetez-la.'}</span>
+      {creation?.ouverte ? (
+        <div className="rig-tcw__creation" role="group" aria-label="Créer le non-inscrit">
+          <b>Créer le non-inscrit</b>
+          <dl className="rig-tcw__creation-champs">
+            <dt>Dénomination</dt><dd>{creation.denomination}</dd>
+            <dt>SIREN</dt><dd>{creation.siren}</dd>
+            <dt>Adresse de l'entreprise</dt><dd>{creation.adresse}</dd>
+          </dl>
+          <span className="rig-tcw__discret">
+            Lus dans la commande ; l'adresse est celle de l'entreprise, pas celle de livraison. Rien n'est écrit avant « Créer ».
+          </span>
+          <div className="rig-tcw__que-faire-boutons">
+            <button className="rig-bouton rig-bouton--fort rig-tcw__bouton" onClick={() => geste('CreerNonInscrit')}>Créer</button>
+            <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('AnnulerCreationNonInscrit')}>Annuler</button>
+          </div>
+        </div>
+      ) : (
+        <div className="rig-tcw__que-faire-boutons">
+          {creation && (
+            <button className="rig-bouton rig-bouton--fort rig-tcw__bouton" disabled={creation.motif !== null}
+                    title={creation.motif ?? 'Montre ce qui sera créé ; rien n\'est écrit avant « Créer ».'}
+                    onClick={() => geste('OuvrirCreationNonInscrit')}>Créer le non-inscrit…</button>
+          )}
+          {!r.rechercheOuverte && (
+            <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('Basculer', 'RechercheRapprochementOuverte')}>Chercher autrement</button>
+          )}
+          {valeurs.length > 0 && (
+            <button className="rig-bouton rig-tcw__bouton" onClick={() => { void copierTexte(valeurs.join('\r\n')).then(setCopie) }}>Copier pour RIG V2</button>
+          )}
+          <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('RelancerRapprochement')}>Je l'ai créé : chercher à nouveau</button>
+          <button className="rig-bouton rig-tcw__bouton rig-tcw__rejeter" onClick={() => geste('OuvrirBande', 'Rejeter')}>Rejeter…</button>
+          <button className="rig-bouton rig-tcw__bouton" disabled={attenteRefusee} onClick={() => geste('OuvrirBande', 'MettreEnAttente')}>Mettre en attente…</button>
+        </div>
+      )}
+      {creation?.refus && (
+        <>
+          <div role="alert" className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet">{creation.refus}</div>
+          <span className="rig-tcw__discret">Créez-le dans RIG V2 (« Copier pour RIG V2 »), puis « Je l'ai créé : chercher à nouveau ».</span>
+        </>
+      )}
       <span className="rig-tcw__discret">Suivant passe à la commande d'après sans rien décider.</span>
       {copie !== null && (
         <span role="status" className="rig-tcw__discret">{copie
@@ -347,8 +400,8 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
   // La recherche par criteres (SIREN, elements du nom, tous les debiteurs) se replie derriere ce lien : le champ du dossier cherche deja.
   const lienRecherche = !resume
   const lienDossier = r.aRetenue && !r.traitee
-  // L'encart « Que faire ? » dit deja que rien ne correspond et ou creer le non-inscrit : la ligne de la recherche, qui le redit, se tait
-  // tant qu'il est la (doublon, conv-2765). Le message reste dans le resultat (tests/CommandesWebCheck le lit) et s'affiche sans encart.
+  // Sous l'encart « Que faire ? », la ligne de la recherche reste : le pont en ote seulement la phrase qui redit l'encart
+  // (SessionCommandesWeb.VueRapprochement) ; une recherche a la main vide ou mal tapee y dit pourquoi rien n'a ete cherche.
   const queFaire = r.rienNeCorrespond === true && !r.traitee
   return (
     <section className="rig-tcw__zone">
@@ -408,7 +461,7 @@ function ZoneRapprochement({ r, dite, attenteRefusee, geste }: { r: Rapprochemen
           {queFaire && (
             <QueFaire key={`${r.commandeSiren}|${r.commandeRaison}`} r={r} attenteRefusee={attenteRefusee} geste={geste} />
           )}
-          {r.message !== null && !queFaire && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
+          {r.message !== null && (r.rechercheOuverte || r.face === null || r.pourquoi === null) && (
             <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info">{r.message}</div>
           )}
           <FaceAFace r={r} geste={geste} />
@@ -564,17 +617,30 @@ function ZoneCertificats({ c, geste }: { c: CertificatsCw; geste: Geste }) {
   )
 }
 
-/** Une marche de l'escalier : son voyant (coche quand elle est faite, anneau sinon)
- *  dans la gouttiere ou passe le trait, et son contenu a droite. */
+/** Une marche de l'escalier : son contenu, sous les marches en ligne du haut du panneau, qui portent son voyant. */
 function Marche({ e, children }: { e: EtapeCw; children: ReactNode }) {
   return (
     <div className={`rig-tcw__marche ${e.faite ? 'rig-tcw__marche--faite' : 'rig-tcw__marche--a-faire'}`}>
-      <span className="rig-tcw__voyant" role="img" aria-label={e.faite ? `${e.nom} : fait` : `${e.nom} : à faire`}
-            title={e.manque ?? e.nom}>
-        {e.faite && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
-      </span>
       <div className="rig-tcw__marche-corps">{children}</div>
     </div>
+  )
+}
+
+/** Les trois marches EN LIGNE sous le titre de la commande (maquette 6) : un voyant numerote et le nom, relies par un trait. La
+ *  premiere qui reste a faire est EN COURS (anneau qui luit) ; une marche faite prend le vert. Le voyant dit son etat aux lecteurs
+ *  d'ecran et, au survol, ce qui manque. */
+function Marches({ etapes }: { etapes: EtapeCw[] }) {
+  const enCours = etapes.findIndex((e) => !e.faite)
+  return (
+    <ol className="rig-tcw__marches" aria-label="Marches de la commande">
+      {etapes.map((e, i) => (
+        <li key={e.nom} className={['rig-tcw__pas', e.faite && 'rig-tcw__pas--fait', i === enCours && 'rig-tcw__pas--en-cours'].filter(Boolean).join(' ')}>
+          <span className="rig-tcw__voyant" role="img" aria-label={e.faite ? `${e.nom} : fait` : `${e.nom} : à faire`}
+                title={e.manque ?? e.nom}>{i + 1}</span>
+          <b className="rig-tcw__pas-nom">{e.nom}</b>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -592,7 +658,7 @@ function Suivant({ suivante, geste }: { suivante: LigneCw | null; geste: Geste }
             title={suivante === null ? 'Dernière commande de la liste' : `Commande suivante : ${suivante.nom}`}
             onClick={() => { if (suivante) geste('Choisir', suivante.id) }}>
       Suivant
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
     </button>
   )
 }
@@ -608,18 +674,20 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
   const suite = p.rapprochement?.pourquoi ?? p.consigne
   const [dossier, choix, edition] = p.etapes
   return (
-    <section className="rig-tcw__panneau" aria-label={p.titre} inert={sortant}>
+    <section className="rig-tcw__panneau rig-panneau" aria-label={p.titre} inert={sortant}>
       <div className="rig-tcw__panneau-haut">
         <div className="rig-tcw__panneau-tete">
           <span className={`rig-tcw__type rig-tcw__rang-${p.rang}`}>{p.type}</span>
           {p.etat && (
             <span className="rig-tcw__etat"><span className={`rig-tcw__icone rig-tcw__icone--${p.etat.icone}`}></span>{p.etat.libelle}</span>
           )}
+          <span className="rig-tcw__reference">{p.reference}</span>
           <span className="rig-tcw__espace"></span>
           <button className="rig-tcw__fermer rig-tcw__fermer--rond" title="Fermer" aria-label="Fermer" onClick={() => geste('FermerPanneau')}>×</button>
         </div>
         <div className="rig-tcw__titre">{p.nom}</div>
-        <div className="rig-tcw__reference">{p.reference}</div>
+        {/* Les memes conditions que l'escalier du detail : une commande a decider. */}
+        {pied && dossier && choix && edition && !p.traitee && !p.saisie && <Marches etapes={p.etapes} />}
         <div className="rig-tcw__documents">
           <button className="rig-tcw__doc" title="Consulter ou corriger l'adresse d'envoi de cette commande"
                   onClick={() => geste('OuvrirCoordonnees')}>Coordonnées du destinataire</button>
@@ -653,7 +721,8 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
         {/* La raison en tete : ce que l'automate a dit de cette commande a traiter (lot 2 du plan de l'automate). */}
         {p.raison && (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">
-            <b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5" /></svg>
+            <span><b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}</span>
           </div>
         )}
         {p.guichet ? <CarteGuichet g={p.guichet} geste={geste} /> : p.saisie ? (
@@ -789,9 +858,6 @@ function Panneau({ p, suivante, geste, sortant = false }: { p: PanneauCw; suivan
             </div>
           )}
           <div className="rig-tcw__pied-ligne">
-            {/* Le bout du trait de l'escalier : anneau tant que Valider est ferme. */}
-            <span className={`rig-tcw__voyant rig-tcw__voyant--fin ${pied.blocage === null ? 'rig-tcw__voyant--pret' : ''}`}
-                  aria-hidden="true"></span>
             <div className="rig-tcw__decisions">
               {/* Une saisie au guichet ne se rejette ni ne se met en attente : elle se valide ou s'annule (TraiterCommandeWebService.cs:422-425). */}
               {!p.guichet && (
@@ -863,13 +929,10 @@ function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
 
 // ------------------------------------------------------------ tuiles de statut
 
-/** La teinte de chaque tuile (jetons --rig-chiffre-N de la charte, comme les tuiles de l'accueil). */
-const TeinteTuile: Record<string, number> = { ATraiter: 3, EnAttente: 4, Validee: 2, Manuelles: 1 }
-
 const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
-/** Le sujet de chaque tuile, dans son grand rond (dessins de l'accueil pour la corbeille, la coche et l'horloge ; le crayon de la
- *  saisie au guichet pour les commandes manuelles). */
+/** Le sujet de chaque tableau, devant son titre en tete de la liste (dessins de l'accueil pour la corbeille, la coche et l'horloge ; le
+ *  crayon de la saisie au guichet pour les commandes manuelles). */
 const IconeTuile: Record<string, ReactNode> = {
   ATraiter: <svg viewBox="0 0 16 16"><path d="M2.5 9.5h3l1 2h3l1-2h3M3.5 4h9l1 5.5V13h-11V9.5z" {...trait} /></svg>,
   EnAttente: <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" {...trait} /><path d="M8 4.8V8l2.2 1.6" {...trait} /></svg>,
@@ -877,21 +940,73 @@ const IconeTuile: Record<string, ReactNode> = {
   Manuelles: <svg viewBox="0 0 16 16"><path d="M10.5 2.8l2.7 2.7-7.4 7.4H3.1v-2.7z" {...trait} /></svg>,
 }
 
-/** Une tuile chiffree de l'accueil, couchee : un clic montre son tableau. */
-function Tuile({ t, geste }: { t: TuileCw; geste: Geste }) {
+/** Le libelle court d'une pastille, celui de la maquette 6 ; le libelle du pont reste dans l'infobulle. */
+const LibelleBandeau: Record<string, string> = { Manuelles: 'Manuelles' }
+
+/** Combien de temps l'ancien nombre d'une pastille reste monte apres un changement, en ms : la lueur de la pastille qui gagne une
+ *  commande (rig-accueil.css, rig-tcw-luire, .9s) ; le roulement lui-meme (rig-tcw-sortir-haut, rig-tcw-entrer-bas) dure .45s. */
+export const DureeRoulement = 900
+
+// fix-ok: cause mesuree -- le total seul ne distingue pas un filtre d'un deplacement : passer de « État d'endettement » (2/1/2/0) a
+// « Non-opposition » (3/0/1/1), meme total de 5, allumait « À traiter » (test « un filtre qui GARDE le total », rouge avant correction) ;
+// le resume des criteres ecrit la periode en jour/mois : la meme periode un an plus tot allumait « Validée » (test « un an plus tot »).
+/** Vrai quand le dernier changement des nombres des pastilles est un DEPLACEMENT : des commandes ont change de tableau (une decision,
+ *  une passe de l'automate), a total egal et sous les memes criteres APPLIQUES que la vue d'avant ; faux apres un filtre, et avant tout
+ *  changement. Les criteres appliques sont ceux que le pont a joues (criteresAppliques, TraitementCommandes.Cle : tous, dates a
+ *  l'annee), pas ceux en cours de saisie dans « Filtres ». Tenu jusqu'au changement suivant des nombres, sans delai : une decision
+ *  prise pendant que les nombres d'un filtre roulent encore est bien un deplacement. Pose PENDANT le rendu, comme la bascule
+ *  (useBascule) : les pastilles le lisent dans le rendu meme ou leur nombre change. */
+function useDeplacement(vue: VueCommandesWeb | null): boolean {
+  const nombres = vue?.tuiles.map((t) => t.nombre).join(' ') ?? null
+  const total = vue?.tuiles.reduce((somme, t) => somme + t.nombre, 0) ?? null
+  const criteres = vue?.criteresAppliques ?? null
+  const [vu, poserVu] = useState({ nombres, total, criteres, deplacement: false })
+  if (nombres !== vu.nombres || criteres !== vu.criteres) {
+    // Un changement de criteres seul (une autre tuile choisie) ne touche pas aux nombres : le dernier verdict tient.
+    const deplacement = nombres === vu.nombres ? vu.deplacement
+      : vu.total !== null && total === vu.total && criteres === vu.criteres
+    poserVu({ nombres, total, criteres, deplacement })
+  }
+  return vu.deplacement
+}
+
+/** Le nombre d'avant quand celui d'une pastille vient de changer, le temps qu'il roule, et si elle luit ; null sinon. Elle luit quand
+ *  elle a GAGNE une commande dans un deplacement, lu au moment du changement : un filtre qui suit n'allume pas un nombre monte avant
+ *  lui. Il change PENDANT le rendu, comme la bascule (useBascule) : l'ancien et le nouveau nombre arrivent dans la meme image. */
+function useRoulement(nombre: number, deplacement: boolean): { avant: number; luit: boolean } | null {
+  const [vu, poserVu] = useState(nombre)
+  const [roule, poserRoule] = useState<{ avant: number; luit: boolean } | null>(null)
+  if (nombre !== vu) {
+    poserVu(nombre)
+    poserRoule({ avant: vu, luit: deplacement && nombre > vu })
+  }
+  useEffect(() => {
+    if (roule === null) return
+    const fin = window.setTimeout(() => poserRoule(null), DureeRoulement)
+    return () => window.clearTimeout(fin)
+  }, [roule])
+  return roule
+}
+
+/** Une pastille du bandeau (maquette 6) : le nombre sur le degrade de son tableau, puis son libelle ; un clic montre son tableau. Quand
+ *  le nombre change, l'ancien monte et sort, le nouveau entre par le bas ; quand une commande PASSE d'un tableau a l'autre (une
+ *  decision, une passe de l'automate : memes criteres, meme total, <c>deplacement</c>), celle qui la gagne luit -- un filtre
+ *  fait rouler les nombres sans rien allumer. Le detail du pont (« dont 28 par l'automate ») est dans l'infobulle ; le nom accessible
+ *  dit le libelle entier, puis le nombre et le detail. */
+function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; geste: Geste }) {
+  const roule = useRoulement(t.nombre, deplacement)
   return (
-    <button type="button" aria-pressed={t.actif ? 'true' : 'false'}
-            className={`rig-chiffre rig-chiffre--${TeinteTuile[t.etat] ?? 4} rig-tcw__tuile ${t.actif ? 'rig-chiffre--deplie' : ''}`}
+    <button type="button" aria-pressed={t.actif ? 'true' : 'false'} title={t.detail === '' ? t.libelle : `${t.libelle} : ${t.detail}`}
+            aria-label={`${t.libelle} : ${t.nombre}${t.detail === '' ? '' : ` (${t.detail})`}`}
+            className={['rig-tcw__tuile', `rig-tcw__tuile--${t.etat}`,
+                        roule !== null && 'rig-tcw__tuile--roule', roule?.luit && 'rig-tcw__tuile--hausse']
+                         .filter(Boolean).join(' ')}
             onClick={() => geste('ChoisirOnglet', t.etat)}>
-      <span className="rig-chiffre__anneau" aria-hidden="true">
-        <span className="rig-chiffre__cercle rig-chiffre__cercle--jauge" style={{ '--rig-anneau-cible': t.part } as CSSProperties}></span>
-        <span className="rig-chiffre__rond">{IconeTuile[t.etat]}</span>
-      </span>
-      <span className="rig-chiffre__texte">
-        <span className="rig-chiffre__libelle">{t.libelle}</span>
-        <b className="rig-chiffre__valeur">{t.nombre}</b>
-        <span className="rig-chiffre__detail">{t.detail}</span>
-      </span>
+      <b className="rig-tcw__tuile-nombre">
+        {roule !== null && <span key={`avant-${roule.avant}`} className="rig-tcw__tuile-avant" aria-hidden="true">{roule.avant}</span>}
+        <span key={`nombre-${t.nombre}`} className="rig-tcw__tuile-valeur">{t.nombre}</span>
+      </b>
+      <span className="rig-tcw__tuile-libelle">{LibelleBandeau[t.etat] ?? t.libelle}</span>
     </button>
   )
 }
@@ -900,6 +1015,9 @@ function Tuile({ t, geste }: { t: TuileCw; geste: Geste }) {
  *  /draft du 19/11/2026 (conv-2021). L'ecran la pose dans --tcw-duree, que lit
  *  toute l'animation (rig-accueil.css), et garde ce temps-la le panneau ferme. */
 export const DureeBascule = 450
+
+/** L'evenement de la page apres une ecriture de Jarvitel (Pont/PorteJarvitel.cs, EvenementEcriture) ; sa valeur : le nom de l'outil. */
+export const EvenementEcritureJarvitel = 'jarvitel-ecriture'
 
 /** Tous les combien l'ecran relit la passe de l'automate qu'il suit, en ms (« SuivreAutomate ») : la passe tourne sur le serveur, la
  *  route qui la lance a repondu aussitot. */
@@ -939,6 +1057,7 @@ export interface ProprietesEcranCommandesWeb {
 export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWeb) {
   const [vue, geste] = useSession(pont)
   const { bascule, sortant } = useBascule(vue?.panneau ?? null)
+  const deplacement = useDeplacement(vue)
   // Largeur de la liste choisie a la poignee (px), null = celle d'origine (26 %).
   // Reglage d'affichage : il tient tant que l'ecran est ouvert, d'une commande a
   // l'autre, sans passer par la session.
@@ -968,6 +1087,11 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     const minuterie = window.setInterval(() => geste('SuivreAutomate'), SuiviAutomate)
     return () => window.clearInterval(minuterie)
   }, [automateEnCours, geste])
+
+  // Une ecriture de Jarvitel, confirmee par l'agent et faite (lot 8 du plan « Jarvitel agit dans RIG ») : la fenetre le dit a sa page
+  // (« jarvitel-ecriture », MainWindow.xaml.cs), et l'ecran se relit par sa session, onglet, filtres et commande ouverte gardes
+  // (« Relire », EcranCommandesWebBase.cs). Sans cela, l'agent voyait encore « à traiter » des commandes deja validees.
+  useEffect(() => ecouter(EvenementEcritureJarvitel, () => geste('Relire')), [geste])
 
   // Le texte de la barre : la frappe est tenue ici, la session la rejoint (comme Saisie, session.tsx, reecrite quand la session change).
   const [rapide, poserRapide] = useState('')
@@ -1004,6 +1128,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     .map((e) => ({ cle: `famille-${e.famille}`, libelle: e.libelle, poser: () => geste('ChoisirFamille', e.famille) }))
 
   const suivante = commandeSuivante(vue.lignes)
+  const tuileActive = vue.tuiles.find((t) => t.actif) ?? null
   // Le rail n'existe qu'a cote d'une commande ouverte : sans elle, la liste EST l'ecran.
   const enRail = listeRepliee && vue.panneau !== null
 
@@ -1059,14 +1184,18 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
     <div className="rig-tcw">
       {/* La barre des listes : chaque frappe filtre tuiles et liste. « Filtres » ouvre la recherche detaillee (type, periode…).
           L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
-          Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs). */}
-      <BarreListe titre="Commandes web" jetons={jetons} offerts={offerts} dessous={vue.rechercheOuverte ? filtres : undefined}
+          Metier/RechercheParElements.cs (Criteres) ; en base, le serveur la cherche dans toute la base (LectureCommandesWeb.cs).
+          Elle est un PANNEAU, comme le bandeau, la liste, la commande et les familles : la portee .rig-panneau les peint de la matiere
+          choisie dans les reglages de l'accueil (wwwroot/rig-panneaux.css). */}
+      <BarreListe titre="Commandes web" classe="rig-panneau" jetons={jetons} offerts={offerts} dessous={vue.rechercheOuverte ? filtres : undefined}
                   montrerTout={vue.rechercheOuverte ? undefined : () => geste('Basculer', 'RechercheOuverte')}
                   filtre={{
                     valeur: rapide, changer: (texte) => { poserRapide(texte); geste('FiltrerRapide', texte) }, indication: 'Rechercher une commande, un SIREN, un n° IG-…',
                     infobulle: 'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
                       + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre.",
                   }}>
+        {/* Le raccourci de la barre, dit comme sur la maquette 6 (BarreListe pose deja le curseur dans le champ a Ctrl K). */}
+        <kbd className="rig-lm-touche rig-tcw__touche" aria-hidden="true">Ctrl K</kbd>
         <button type="button" title={vue.resumeCriteres} aria-expanded={vue.rechercheOuverte} onClick={() => geste('Basculer', 'RechercheOuverte')}
                 className={`rig-lm-outil rig-lm-criteres${vue.rechercheOuverte || vue.rechercheAffinee ? ' rig-lm-criteres--ouvert' : ''}`}>
           {Filtrer}
@@ -1075,15 +1204,16 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       </BarreListe>
 
       {/* D'ou viennent les commandes (lot 20) : sous la barre, qui reste en haut. */}
-      <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" />
+      <ProvenanceEcran mode={vue.mode} message={vue.provenance} quoi="Commandes" classe="rig-panneau" />
 
-      {/* Une tuile chiffree par tableau : elle CHOISIT le tableau montre ; la tuile active porte l'anneau d'or. */}
-      <div className="rig-tcw__tuiles" aria-label="Commandes par tableau">
-        {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} geste={geste} />)}
+      {/* Le BANDEAU (maquette 6) : une pastille par tableau, qui CHOISIT le tableau montre ; l'automate au bout. */}
+      <div className="rig-tcw__bandeau rig-panneau">
+        <div className="rig-tcw__tuiles" role="group" aria-label="Commandes par tableau">
+          {vue.tuiles.map((t) => <Tuile key={t.etat} t={t} deplacement={deplacement} geste={geste} />)}
+        </div>
+        <span className="rig-tcw__espace"></span>
+        <Automate enCours={automateEnCours} allume={vue.automateAllume ?? null} geste={geste} />
       </div>
-
-      {/* Les etiquettes de famille filtrent le tableau ; l'interrupteur « Automate » et « Lancer l'automate » a droite. */}
-      <Etiquettes etiquettes={vue.etiquettes} enCours={automateEnCours} allume={vue.automateAllume ?? null} geste={geste} />
 
       {vue.message && (
         <div className={`rig-tcw__message rig-tcw__message--${vue.message.severite}`} role="status">
@@ -1101,7 +1231,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
                         .filter(Boolean).join(' ')}
            style={{ '--tcw-duree': `${DureeBascule}ms`,
                     ...(largeurListe === null ? {} : { '--tcw-liste': `${largeurListe}px` }) } as CSSProperties}>
-        <section className="rig-tcw__liste" aria-label="Commandes" ref={liste}>
+        <section className="rig-tcw__liste rig-panneau" aria-label="Commandes" ref={liste}>
           {enRail ? (
             // Le rail de l'arbre du dossier (plan/Visionneuse.tsx) : tout entier bouton pour rouvrir, il garde le nombre de commandes.
             <button type="button" className="rig-suivi__rouvrir" title="Rouvrir la liste des commandes"
@@ -1113,9 +1243,18 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
           ) : <>
           {vue.statistiques && vue.panneau === null && <Statistiques s={vue.statistiques} />}
           <div className="rig-tcw__liste-entete">
+            {/* Le titre de la liste (maquette 6) : le tableau montre et son nombre, ceux de sa pastille. */}
+            {tuileActive && (
+              <span className="rig-tcw__liste-titre">{IconeTuile[tuileActive.etat]}{tuileActive.libelle}
+                <b className="rig-tcw__liste-nombre">{tuileActive.nombre}</b></span>
+            )}
             {/* Au-dela du plafond de la lecture, l'ecran le dit : combien sont montrees, sur combien, et que la recherche atteint les autres. */}
             <span className="rig-tcw__espace rig-tcw__discret" role={vue.plafond ? 'note' : undefined}>{vue.plafond}</span>
-            <button className="rig-bouton rig-tcw__bouton rig-tcw__nouvelle" onClick={() => geste('NouvelleCommande')}>+&nbsp;&nbsp;Nouvelle commande saisie au guichet</button>
+            {/* A cote d'une commande ouverte, la colonne est etroite : le « + » seul, son libelle dans l'infobulle. */}
+            <button className="rig-bouton rig-tcw__bouton rig-tcw__nouvelle" title="Nouvelle commande saisie au guichet"
+                    aria-label="Nouvelle commande saisie au guichet" onClick={() => geste('NouvelleCommande')}>
+              +<span className="rig-tcw__nouvelle-libelle">&nbsp;&nbsp;Nouvelle commande saisie au guichet</span>
+            </button>
             {vue.panneau && (
               <button type="button" className="rig-arbre__replier" title="Replier la liste des commandes"
                       aria-label="Replier la liste des commandes" onClick={() => poserListeRepliee(true)}>
@@ -1147,6 +1286,9 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
         {vue.panneau ? <Panneau key={vue.panneau.id} p={vue.panneau} suivante={suivante} geste={geste} />
           : sortant && <Panneau key={sortant.id} p={sortant} suivante={suivante} geste={geste} sortant />}
       </div>
+
+      {/* Les familles, en pastilles rondes tout en bas (maquette 6) : elles filtrent le tableau. */}
+      <Etiquettes etiquettes={vue.etiquettes} geste={geste} />
 
       {vue.coordonnees && <Coordonnees d={vue.coordonnees} geste={geste} />}
     </div>

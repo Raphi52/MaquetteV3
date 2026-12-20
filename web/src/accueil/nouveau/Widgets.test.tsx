@@ -8,7 +8,7 @@ import { Accueil } from '../../composants/Accueil'
 import { ligneWidget, nouvelAccueil, vuePlan, widgets } from '../../test/accueil'
 import type { GesteIle, ListeWidgetVue, NouvelAccueilVue } from '../types'
 import { DEPARTS, estValide, type Place } from './grille'
-import { permis, WIDGETS } from './contenus'
+import { ETROIT, permis, WIDGETS } from './contenus'
 
 beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 17, 11, 20) }) })
 afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -97,9 +97,118 @@ describe('la grille de widgets', () => {
     expect(un('.na-menu__liste')).toBeNull()
     expect(w('equipe')).not.toBeNull()
   })
+
+  it('chaque carte du catalogue a son propre dessin sur la tranche, avant le titre', () => {
+    const { menu, poses, w } = rendre(), ids = Object.keys(WIDGETS)
+    for (const id of ids.filter((id) => !poses().includes(id))) {
+      fireEvent.click(menu('Ajouter').find((b) => b.textContent === WIDGETS[id]!.nom)!)
+    }
+    expect(poses()).toEqual(ids.sort())
+    const motifs = new Set<string>()
+    for (const id of ids) {
+      const carte = w(id), dessins = carte.querySelectorAll(':scope > svg.na-w__dessin')
+      expect(dessins, id).toHaveLength(1)
+      const dessin = dessins[0]!
+      expect(dessin.matches('.na-w__tranche[aria-hidden="true"]:first-child'), id).toBe(true)
+      expect(dessin.querySelector('[tabindex], a'), id).toBeNull()
+      const traces = [...dessin.querySelectorAll('path')].map((p) => p.getAttribute('d')).join(' ')
+      expect(traces, id).not.toBe('')
+      expect(motifs.has(traces), id).toBe(false)
+      motifs.add(traces)
+    }
+  })
+
+  it('donne la même surface aux onze dessins et le même départ aux titres, quels que soient les formats', () => {
+    const grille: Place[] = [
+      { id: 'favoris', x: 0, y: 0, l: 3, h: 2 },
+      { id: 'ordonnances', x: 3, y: 0, l: 3, h: 2 },
+      { id: 'note', x: 6, y: 0, l: 2, h: 2 },
+      { id: 'actualites', x: 8, y: 0, l: 2, h: 2 },
+      { id: 'performance', x: 10, y: 0, l: 2, h: 2 },
+      { id: 'audiences', x: 0, y: 2, l: 2, h: 4 },
+      { id: 'delais', x: 2, y: 2, l: 4, h: 4 },
+      { id: 'taches', x: 6, y: 2, l: 2, h: 2 },
+      { id: 'collegues', x: 8, y: 2, l: 2, h: 2 },
+      { id: 'arrivees', x: 10, y: 2, l: 2, h: 2 },
+      { id: 'equipe', x: 6, y: 4, l: 6, h: 2 },
+    ]
+    const { w, poses } = rendre(avec({ grille }))
+    expect(poses()).toEqual(Object.keys(WIDGETS).sort())
+    const dessins = grille.map(({ id }) => {
+      const carte = w(id), lu = (v: string) => Number(carte.style.getPropertyValue(`--na-${v}`))
+      const [, , l, h] = carte.querySelector('.na-w__tranche')!.getAttribute('viewBox')!.split(' ').map(Number)
+      return { id, gauche: lu('gauche'), largeur: lu('dl'), hauteur: lu('dh'), debord: lu('dx'), proportion: l! / h! }
+    })
+    const [premier] = dessins, plafond = Math.max(...dessins.map((d) => d.hauteur))
+    expect(premier!.hauteur).toBeGreaterThan(0)
+    for (const d of dessins) {
+      expect(d.gauche, d.id).toBe(premier!.gauche)
+      expect(d.largeur / d.hauteur, d.id).toBeCloseTo(d.proportion, 9)
+      expect(d.debord / d.largeur, d.id).toBeCloseTo(-.3, 9)
+      expect(d.largeur * .7, d.id).toBeLessThan(d.gauche)
+      // Le stylo, plus élancé que les autres, atteint seul la hauteur commune.
+      if (d.id === 'ordonnances') expect(d.hauteur).toBe(plafond)
+      else expect(d.largeur * d.hauteur, d.id).toBeCloseTo(premier!.largeur * premier!.hauteur, 9)
+    }
+  })
+
+  it('le dessin garde sa taille quand on agrandit la carte, et laisse la place de lire les lignes', () => {
+    const { w, redessiner } = rendre()
+    for (const id of Object.keys(WIDGETS)) {
+      const mesurer = (l: number, h: number) => {
+        redessiner(avec({ grille: seul(id, l, h) }))
+        const lu = (v: string) => Number(w(id).style.getPropertyValue(`--na-${v}`))
+        return [lu('gauche'), lu('dh')] as const
+      }
+      const bas = mesurer(6, 2)
+      expect(bas[1], id).toBeGreaterThan(0)
+      expect(mesurer(6, 4), id).toEqual(bas)
+      expect(mesurer(12, 6), id).toEqual(bas)
+      // Sur trois colonnes la carte fait 16,1 unités, dont 1,05 de marge droite.
+      expect(mesurer(3, 4)[0], id).toBeLessThanOrEqual(16.1 - 1.05 - ETROIT)
+    }
+  })
 })
 
 describe('ce que montre chaque widget', () => {
+  it('la gazette laisse l’article lisible et cliquable sur quatre colonnes', () => {
+    const { w, gestes, texte } = rendre(avec({ grille: seul('actualites', 4, 2) }))
+    const article = w('actualites').querySelector('.na-w__article')
+    expect(article).not.toBeNull()
+    expect(texte('actualites')).toContain('Alerte fraude')
+    fireEvent.click(article!)
+    expect(gestes()[0]?.[0]).toBe('rediger')
+  })
+
+  it('associe le balancier aux calendriers et le stylo aux actes, sans changer les dates ni leur action', () => {
+    const { w, gestes, tous, redessiner } = rendre()
+    const feuillets = (id: string) => tous(`[data-widget=${id}] .na-w__ligne > em`)
+    expect(w('delais').querySelector('.na-w__tranche[aria-hidden="true"] .na-w__balancier')).not.toBeNull()
+    expect(w('ordonnances').querySelector('.na-w__tranche[aria-hidden="true"] .na-w__plume')).not.toBeNull()
+    expect(feuillets('delais').map((e) => e.textContent)).toEqual(['+4 j', 'ce soir', '3 j'])
+    expect(feuillets('ordonnances').map((e) => e.textContent)).toEqual(['hier', '18 déc.'])
+    expect(tous('.na-w__feuillet')).toHaveLength(5)
+    for (const [id, motif] of [['delais', 'page'], ['ordonnances', 'pointe']] as const) {
+      for (const e of feuillets(id)) expect(e.querySelector(`svg.na-w__feuillet[aria-hidden="true"] .na-w__${motif}`)).not.toBeNull()
+      fireEvent.click(feuillets(id)[0]!)
+    }
+    expect(gestes()).toEqual([['numero', '004151'], ['ouvrir', 'CODE_ORDONNANCES']])
+    redessiner(avec({ grille: seul('ordonnances') }, { ordonnances: liste({ total: 2, lignes: [ligneWidget(), ligneWidget({ repere: 'sept. 2027' })] }) }))
+    expect(feuillets('ordonnances').map((e) => e.textContent)).toEqual(['sept. 2027'])
+    expect(tous('.na-w__feuillet')).toHaveLength(1)
+  })
+
+  it('garde les dossiers sur trois colonnes et le compteur seul sur deux', () => {
+    const { w, redessiner } = rendre()
+    for (const id of ['delais', 'ordonnances']) {
+      redessiner(avec({ grille: seul(id, 3, 4) }))
+      expect(w(id).querySelector('.na-w__ligne .na-w__feuillet')).not.toBeNull()
+      redessiner(avec({ grille: seul(id, 2, 2) }))
+      expect(w(id).querySelector('.na-w__gros')).not.toBeNull()
+      expect(w(id).querySelector('.na-w__feuillet')).toBeNull()
+    }
+  })
+
   it('une ligne ouvre son dossier, un titre son ecran ; sans numero, la ligne ouvre l\'ecran', () => {
     const { w, gestes } = rendre()
     fireEvent.click(w('delais').querySelector('.na-w__ligne')!)

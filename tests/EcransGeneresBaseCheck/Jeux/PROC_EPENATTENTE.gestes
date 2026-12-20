@@ -1,0 +1,17 @@
+# Les refus d'EcrivainPublicitesEnAttente (« Publicités en attente », PROC_EPENATTENTE), joues par la route POST sur les lignes de
+# PROC_EPENATTENTE.sql : ils n'ecrivent rien. Le traitement qui ecrit (une demande EPENATTENTE par instance) et son jumeau sont dans
+# Jeux/Apres/PROC_EPENATTENTE.gestes, joues apres tous les autres .gestes pour ne decaler aucun numero de demande attendu ailleurs.
+
+# 1. EPA GAMMA : son prononce n'a pas d'audience datee -- RIG v2 ne cree aucun evenement (Traiter, EvenementProcedureEnAttente.cs:516-523)
+#    et fait choisir le prononce (non repris) : la ligne est refusee, rien n'est ecrit. Jumeau : bloc 3, EPA ALPHA, son prononce date.
+geste: Agir Traiter les publicités
+ids: 7202304
+resultat: refuse
+message: L'appel du prononcé n'a pas d'audience datée : RIG v2 fait choisir l'audience du prononcé, ce que la V3 ne reprend pas. Rien ne sera créé pour cette publicité.
+erreur: ligne 7202304 = L'appel du prononcé n'a pas d'audience datée : RIG v2 fait choisir l'audience du prononcé, ce que la V3 ne reprend pas. Rien ne sera créé pour cette publicité.
+---
+# 2. EPA DELTA : deja traitee (la liste de RIG v2 ne la montre plus, EVNPA_DATE_TRAITEMENT is NULL, :444). Jumeau : bloc 3, non traitees.
+geste: Agir Traiter les publicités
+ids: 7202305
+resultat: refuse
+contient: La publicité du rôle 2025J72105 est déjà traitée

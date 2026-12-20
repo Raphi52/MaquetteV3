@@ -107,7 +107,8 @@ public sealed record EnteteVue(string Date, string Utilisateur, string? Greffe, 
 public sealed record PhraseVue(bool HorsDelaiConnu, int HorsDelai, int? Arrivees, string? Traites);
 /// <param name="Theme">Le theme choisi ; <paramref name="Themes"/> ceux de ThemesRig. Le choix vit ICI
 /// depuis que la barre du haut ne porte plus que les onglets (19/11/2026).</param>
-public sealed record PanneauTuilesVue(string Theme, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
+/// <param name="Panneaux">La matiere des panneaux (AccueilEtat.Panneaux), choisie a cote du theme.</param>
+public sealed record PanneauTuilesVue(string Theme, string Panneaux, ThemeVue[] Themes, DispositionVue[] Dispositions, BasculeVue[] Tuiles);
 public sealed record DispositionVue(string Id, string Titre, string Aide, bool Actif);
 
 
@@ -214,7 +215,8 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     private WidgetsVue WidgetsDe(bool visible)
     {
-        Widgets.Montrer(visible, code => PerimetreProfil.Visible(code, Domaines), Signature);
+        var domaines = Domaines;
+        Widgets.Montrer(visible, code => PerimetreProfil.Visible(code, domaines), Signature);
         var g = Etat.Grille;
         return new WidgetsVue(g.Metier.Length > 0 ? g.Metier : WidgetsAccueil.MetierPropose(SessionAgent.Identite?.Agent?.Service, CompteCourant),
             [.. g.Places], g.Note, g.Rappel, g.CocheesLe(DateTime.Today), Widgets.Lectures);
@@ -316,7 +318,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// Premier passage, a l'ouverture de la fenetre (ex-OnInitialized de Home) :
     /// releves, puis la disposition d'origine reposee si elle a change.
     /// </summary>
-    public void Initialiser()
+    public void Initialiser(LectureActualites? actualites = null)
     {
         if (!DonneesBranchees)
         {
@@ -324,7 +326,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             Donnees.Change += () => { RelevePerf(); Change?.Invoke(); };
         }
         RelevePerf();
-        ReleveActualites();
+        ActualitesVues = actualites ?? LireActualites();
         ReleverAlertes();
 
         // La disposition d'origine a change (tuiles « Reprendre » et « Ma file »
@@ -996,7 +998,6 @@ public sealed class SessionAccueil : IAsyncDisposable
     // coupe : on affiche alors le dernier bon contenu ET on l'ECRIT sous la
     // tuile -- sans cette ligne, l'utilisateur croirait lire l'actualite du
     // jour alors qu'il lit celle d'avant-hier.
-    private readonly DepotActualites Actualites = new();
     private LectureActualites ActualitesVues = new([], SourceActualites.Aucune, null, string.Empty);
     private Timer? MinuteurActualites;
 
@@ -1009,16 +1010,19 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// le widget ne montre rien tant que personne n'a redige, et personne ne
     /// redige tant que le widget ne montre rien.
     /// </summary>
-    public void ReleveActualites()
+    public void ReleveActualites() => ActualitesVues = LireActualites();
+
+    internal static LectureActualites LireActualites()
     {
+        var depot = new DepotActualites();
         var maintenant = DateTime.Now;
-        var lu = Actualites.Lire(maintenant);
+        var lu = depot.Lire(maintenant);
         if (lu.Source == SourceActualites.Aucune
-            && Actualites.Ecrire(DepotActualites.Exemples(maintenant)))
+            && depot.Ecrire(DepotActualites.Exemples(maintenant)))
         {
-            lu = Actualites.Lire(maintenant);
+            lu = depot.Lire(maintenant);
         }
-        ActualitesVues = lu;
+        return lu;
     }
 
     // ================= Reglages d'une tuile =================
@@ -1257,6 +1261,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "agrandir": return new(DemandeAccueil.Agrandir);
             case "fermer": return new(DemandeAccueil.Fermer);
             case "theme": ChoisirTheme(Texte(valeur)); return new(DemandeAccueil.ThemeChange, Theme);
+            case "panneaux": Etat.Panneaux = Texte(valeur) ?? "theme"; Etat.Enregistrer(); return null;
             // --- Rond de profil
             case "profil": PanneauProfilOuvert = !PanneauProfilOuvert; return null;
             case "fermerProfil": PanneauProfilOuvert = false; return null;
@@ -1406,7 +1411,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             PanneauTuilesOuvert,
             PanneauTuilesOuvert
                 ? new PanneauTuilesVue(
-                    Theme, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
+                    Theme, Etat.Panneaux, ThemesRig.Tous.Select(t => new ThemeVue(t.Code, t.Libelle)).ToArray(),
                     Dispositions.Select(d => new DispositionVue(d.Id, d.Titre, d.Aide, Etat.Disposition == d.Id)).ToArray(),
                     Definitions.Where(TuileAutorisee)
                                .Select(def => new BasculeVue(def.Id, def.Titre, null, Pose(def.Id).Visible)).ToArray())
@@ -1475,7 +1480,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo };
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

@@ -3,6 +3,10 @@
 // l'envoyer par mail, creer un element dans l'arbre, et le menu du clic droit.
 // Un clic sur le voile ferme ; un clic dans le cadre ne remonte pas au voile
 // (@onclick:stopPropagation du .razor).
+// Chaque cadre est un PANNEAU (19/12/2026, plan-206476cf, lot 4) : la portee
+// .rig-panneau le peint de la matiere choisie dans les reglages de l'accueil, et
+// re-declare dedans, en Clair et en Sombre, les jetons du texte ; l'habit des
+// fenetres est dans wwwroot/rig-accueil.css (.rig-impression.rig-panneau, .rig-ctx).
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -23,7 +27,7 @@ const MARGE_MENU = 8
 export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan }) {
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerImpression')}>
-      <div className="rig-impression" onClick={retenir}>
+      <div className="rig-impression rig-panneau" onClick={retenir}>
         <div className="rig-kicker">{'Imprimer « '}{vue.libelle}{' »'}</div>{' '}
 
         <label className="rig-saisie-champ">
@@ -72,7 +76,7 @@ export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan 
 export function EnvoiMail({ vue, plan }: { vue: EnvoiMailVue, plan: GestePlan }) {
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerMail')}>
-      <div className="rig-impression" onClick={retenir}>
+      <div className="rig-impression rig-panneau" onClick={retenir}>
         <div className="rig-kicker">{'Envoyer par mail « '}{vue.libelle}{' »'}</div>{' '}
 
         <label className="rig-saisie-champ">
@@ -108,7 +112,7 @@ export function EnvoiMail({ vue, plan }: { vue: EnvoiMailVue, plan: GestePlan })
 export function Nouveau({ vue, plan }: { vue: NouveauVue, plan: GestePlan }) {
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerNouveau')}>
-      <div className="rig-impression rig-impression--large" onClick={retenir}>
+      <div className="rig-impression rig-impression--large rig-panneau" onClick={retenir}>
         <div className="rig-kicker">{'Nouvel element dans « '}{vue.cible}{' »'}</div>{' '}
         <div className="rig-natures">
           {vue.natures.map((n) => (
@@ -162,7 +166,7 @@ export function MenuNoeud({ vue, plan }: { vue: MenuNoeudVue, plan: GestePlan })
     <>
       <div className="rig-voile rig-voile--transparent" onClick={() => plan('fermerMenu')}
            onContextMenu={(e) => { e.preventDefault(); plan('fermerMenu') }}></div>{' '}
-      <div ref={cadre} className="rig-ctx" style={{ left: `${place.x}px`, top: `${place.y}px` }} onClick={retenir}>
+      <div ref={cadre} className="rig-ctx rig-panneau" style={{ left: `${place.x}px`, top: `${place.y}px` }} onClick={retenir}>
         <div className="rig-ctx__titre">{vue.titre}</div>{' '}
         {vue.estPiece && <button className="rig-ctx__item" {...refuse(vue.refus?.detacher)} onClick={() => plan('menuFenetre')}>Ouvrir dans une fenêtre</button>}
         {contenu && <button className="rig-ctx__item" {...refuse(vue.refus?.imprimer)} onClick={() => plan('menuImprimer')}>{'Imprimer' + combien}</button>}

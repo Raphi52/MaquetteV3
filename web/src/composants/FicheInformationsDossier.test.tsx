@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { FicheInformationsDossier, type VueFiche } from './FicheInformationsDossier'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
+import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import { morceaux } from '../test/morceaux'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
@@ -77,7 +78,9 @@ describe('FicheInformationsDossier', () => {
     const { container } = monter({ 'FicheInformationsDossier.Vue': () => vue() })
     await screen.findByText('État Dossier')
     const choix = [...container.querySelectorAll('.rig-infos__vue-choix')]
-    expect(choix.map((b) => morceaux(b))).toEqual([['Renseignés ', '1'], ['À saisir ', '522'], ['Tous ', '523']])
+    // Le libelle, puis le nombre dans sa bulle (la pastille du bandeau de Commandes web, 19/12/2026).
+    expect(choix.map((b) => morceaux(b))).toEqual([['Renseignés ', '<span>'], ['À saisir ', '<span>'], ['Tous ', '<span>']])
+    expect(choix.map((b) => morceaux(b.querySelector('.rig-infos__vue-nombre')))).toEqual([['1'], ['522'], ['523']])
     expect(choix[2]!.className).toBe('rig-infos__vue-choix rig-infos__vue-choix--actif')
     const details = container.querySelector('details.rig-infos__section')!
     expect(details.hasAttribute('open')).toBe(true)
@@ -197,8 +200,8 @@ describe('FicheInformationsDossier', () => {
     const kicker = container.querySelector('.rig-guidee .rig-kicker')!
     expect(morceaux(kicker)).toEqual(['<span>', ' · ', 'Identite', ' · ', 'Dossier RCS', ' · champ ', '1', ' / ', '116'])
     expect(morceaux(kicker.querySelector('.rig-guidee__requis'))).toEqual(['Requis ', '1', ' / ', '3'])
-    expect(container.querySelector('.rig-guidee__jauge')!.getAttribute('style'))
-      .toBe('background: linear-gradient(90deg,var(--rig-alerte-fond,#f6dcd8) 0 2%,var(--rig-bord) 2% 100%);')
+    // La portion obligatoire du parcours : sa longueur seule, sa couleur est l'alerte du panneau, dans la feuille.
+    expect(container.querySelector('.rig-guidee__jauge')!.getAttribute('style')).toBe('--rig-guidee-requis: 2%;')
     expect(container.querySelector('.rig-infos__vue-guide')!.className).toBe('rig-infos__vue-guide rig-infos__vue-guide--actif')
     const champ = container.querySelector('input.rig-guidee__saisie') as HTMLInputElement
     expect(champ.className).toBe('rig-guidee__saisie rig-guidee__saisie--requis')
@@ -336,5 +339,80 @@ describe('FicheInformationsDossier', () => {
     await waitFor(() => expect(lire).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByTitle('Fermer'))
     expect(fermer).toHaveBeenCalledTimes(1)
+  })
+})
+
+// L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 3) : la fiche est posee dans le panneau des donnees du dossier ouvert
+// (.rig-vged__milieu.rig-panneau, lot 2), qui suit le reglage Panneaux -- selon le theme, Clair, Sombre, Verre. En Clair et en
+// Sombre, la portee re-declare les jetons de la charte DANS le panneau : une couleur ecrite en dur, l'or du theme ou la couleur de
+// la page ne suivraient pas. Les regles de rig-accueil.css sont lues et jouees sur le vrai DOM de chaque etat de la fiche.
+describe('FicheInformationsDossier : l\'habit des references, dans les jetons du panneau', () => {
+  const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
+  const permis = new Set([...jetonsDuPanneauCss(), '--rig-guidee-requis'])
+  /** La fiche ou le dossier ouvert la pose : dans la colonne des donnees, un panneau. */
+  const dansLeDossier = async (v: VueFiche) => {
+    installerFauxPont({ 'FicheInformationsDossier.Vue': () => v })
+    const { container } = render(
+      <div className="rig-vged"><div className="rig-vged__milieu rig-panneau"><div className="rig-vged__guide rig-vged__donnees">
+        <FicheInformationsDossier session="s1" version={0} fermer={vi.fn()} toutAffiche={vi.fn()} champModifie={vi.fn()} />
+      </div></div></div>)
+    await screen.findByText(v.titre)
+    return container.querySelector('.rig-vged__donnees')!
+  }
+  const lignes = [{ l: 1, rang: 1, nom: 'Président — ROSNOBLET Stéphane', champs: [{ c: 5, libelle: 'Fonction', processus: 'X', cle: 'X.Y', valeur: 'Président', titreColonne: 'X.Y' }] }]
+  const etats: [string, VueFiche][] = [
+    ['la frise, les vues et les champs', vue()],
+    ['en lecture seule (verrou KBIS)', vue({ verrou: { enAttente: false, attente: 0, enEdition: false, brouillon: 0 }, lectureSeule: true })],
+    ['une modification en cours', vue({ verrou: { enAttente: false, attente: 0, enEdition: true, brouillon: 2 } })],
+    ['une modification en attente', vue({ verrou: { enAttente: true, attente: 1, enEdition: false, brouillon: 0 } })],
+    ['la saisie guidee', vue({
+      remplissage: { choix: 0, remplis: 0, aSaisir: 523, total: 523, aucunChamp: true, guide: true, guidePossible: true }, sections: [],
+      guide: { vide: false, rang: 1, total: 116, nbRequis: 3, requis: true, partRequis: 2, avance: 0, etape: 'Identite', section: 'Dossier RCS',
+               libelle: "Date d'immatriculation", cle: 'DOSSIER_RCS.DATE_IMMAT', valeur: '', suivant: 'Motif', focus: 1 },
+    })],
+    ['le mode tache', vue({ tache: { code: 'DENO', titre: 'Renommer la societe', tousChamps: false, caches: 520 }, frise: null, remplissage: null })],
+    ['un dossier du greffe, ses lignes', vue({
+      duGreffe: true, lignes: 2, lectureSeule: true, verrou: { enAttente: false, attente: 0, enEdition: false, brouillon: 0, duGreffe: true },
+      absents: ['Mentions spéciales'],
+      sections: [{ s: 24, titre: 'Dirigeants', table: 'DIRIGEANT', champs: [], lignes: [...lignes, { ...lignes[0]!, l: 2, rang: 2 }], nbLignes: 2 }],
+    })],
+    ['la vue vide', vue({ remplissage: { choix: 0, remplis: 0, aSaisir: 523, total: 523, aucunChamp: true, guide: false, guidePossible: true }, sections: [] })],
+  ]
+
+  it.each(etats)('%s : chaque couleur est un jeton du panneau, aucune n\'est ecrite en dur', async (_nom, v) => {
+    const colonne = await dansLeDossier(v)
+    expect(horsDuPanneau(colonne, regles, permis)).toEqual([])
+  })
+
+  it('jumeau : un repli en dur, l\'or du theme ou la couleur de la page seraient vus ; le meme dessin dans les jetons passe', async () => {
+    const colonne = await dansLeDossier(vue())
+    const essai = (declarations: string) => horsDuPanneau(colonne, [{ selecteur: '.rig-infos__titre', declarations }], permis)
+    expect(essai('color: var(--rig-accent, #E8A317)')).toHaveLength(1)
+    expect(essai('color: var(--rig-or)')).toHaveLength(1)
+    expect(essai('background: var(--rig-fond)')).toHaveLength(1)
+    expect(essai('color: var(--rig-accent); background: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent)')).toEqual([])
+  })
+
+  it('la frise et les vues de remplissage restent en tete d\'UN bloc colle, a la matiere du panneau ; les vues en pilules, le nombre dans sa bulle', async () => {
+    const colonne = await dansLeDossier(vue())
+    const tete = colonne.querySelector('.rig-infos > .rig-infos__tete')!
+    expect([...tete.children].map((e) => e.classList[0])).toEqual(['rig-frise', 'rig-infos__vue'])
+    const declarations = auRepos(tete, regles).map((r) => r.declarations).join(';')
+    expect(declarations).toMatch(/position: sticky; top: 0/)
+    expect(declarations).toContain('background: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent)')
+    // Plus de bandes collees a part, chacune a sa hauteur supposee (« top: 46px ») : rien d'autre n'y est colle.
+    for (const e of tete.querySelectorAll('.rig-infos__frise, .rig-infos__vue'))
+      expect(auRepos(e, regles).filter((r) => /position: sticky/.test(r.declarations)).map((r) => r.selecteur), e.className).toEqual([])
+    const choix = [...colonne.querySelectorAll('.rig-infos__vue-choix')]
+    expect(choix.map((b) => [b.textContent, b.querySelector('.rig-infos__vue-nombre')?.textContent])).toEqual([
+      ['Renseignés 1', '1'], ['À saisir 522', '522'], ['Tous 523', '523'],
+    ])
+  })
+
+  it('le filtre est la recherche de Commandes web : une pilule, la loupe devant la saisie', async () => {
+    const colonne = await dansLeDossier(vue())
+    const cherche = colonne.querySelector('label.rig-infos__cherche')!
+    expect([...cherche.children].map((e) => e.getAttribute('class'))).toEqual(['rig-infos__loupe', 'rig-saisie-champ__saisie rig-infos__filtre'])
+    expect(auRepos(cherche, regles).map((r) => r.declarations).join(';')).toContain('border-radius: 999px')
   })
 })

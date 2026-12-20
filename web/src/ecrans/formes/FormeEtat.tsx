@@ -134,7 +134,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
 
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Etat">
-      <aside className="rig-criteres" aria-label={`Paramètres — ${d.titre}`}>
+      <aside className="rig-criteres rig-panneau" aria-label={`Paramètres — ${d.titre}`}>
         <div className="rig-kicker">Paramètres</div>
         {d.parametres.map((p) => (
           <ChampSaisie key={p.libelle} champ={p} valeur={parametres[p.libelle] ?? ''} erreur={rouges.erreurs[p.libelle]}

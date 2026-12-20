@@ -1,0 +1,40 @@
+using RigV3.Serveur.Socle.Supervision;
+
+namespace RigV3.Serveur.Socle.Echanges;
+
+/// <summary>
+/// Les ECHANGES de la V3 avec l'exterieur (lot 3 du plan-72560f4a) : ce que l'automate EDI de la V2 (Edi\Exe\EdiAutomate) fait
+/// pour chaque partenaire, refait dans la partie serveur, planifie par le planificateur de nuit (PlanificateurNocturne). Aucune
+/// route : le suivi se lit dans la supervision (file des traitements, journal technique) et dans la base commune (edi.*).
+/// Aujourd'hui : les avis RCS de la Banque de France (EnvoiAvisRcsBanqueDeFrance.cs). Couverture des autres echanges :
+/// docs\reconstruction\couverture-v2\traitements.md.
+/// </summary>
+public sealed class ModuleEchanges : IModuleServeur
+{
+    public void Inscrire(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<EnvoiAvisRcsBanqueDeFrance>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiAvisRcsBanqueDeFrance>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiAvisRcsBanqueDeFrance>());
+        // Les depots dematerialises recus : comptes annuels de l'INPI et controle des pieces (lot 8 du plan-e9308773, DematReception.cs).
+        services.AddSingleton<DematReception>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<DematReception>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<DematReception>());
+        services.AddSingleton<RetoursLrarLaPoste>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<RetoursLrarLaPoste>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<RetoursLrarLaPoste>());
+        services.AddSingleton<EnvoiLrar>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiLrar>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiLrar>());
+        // Les annonces BODACC vers la DILA (lot 6 du plan-e9308773, BodaccAnnonces.cs).
+        services.AddSingleton<EnvoiAnnoncesBodacc>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiAnnoncesBodacc>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiAnnoncesBodacc>());
+        // La transmission des depots a l'INPI (lot 7 du plan-e9308773, InpiImr.cs).
+        services.AddSingleton<EnvoiDepotsInpi>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EnvoiDepotsInpi>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EnvoiDepotsInpi>());
+    }
+
+    public void Brancher(IEndpointRouteBuilder routes) { }
+}

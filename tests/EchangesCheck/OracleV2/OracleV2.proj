@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 de tests\EchangesCheck : le code de RIG v2 qui construit les avis RCS pour la Banque de France, compile TEL
+       QUEL depuis ses sources (SourcesV2, D:\RigApplication\Source par defaut), sous .NET Framework 4.8 comme en production
+       (Encoding.Default = Windows-1252 : l'encodage des fichiers en depend). SocleV2.cs remplace la seule plomberie de RIG v2
+       (connexions par le registre Windows), voir son en-tete.
+       Extension .proj et non .csproj : tests.ps1 lance chaque *.csproj de tests\ comme un banc ; celui-ci est construit et
+       joue par EchangesCheck, pas seul. LanguageTargets : le SDK ne choisit le compilateur C# que pour un .csproj. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleV2</AssemblyName>
+    <RootNamespace>OracleV2</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <SourcesV2 Condition="'$(SourcesV2)' == ''">D:\RigApplication\Source</SourcesV2>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Programme.cs" />
+    <Compile Include="SocleV2.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBanqueFrance\EdiBanqueFrance.cs" Link="V2\EdiBanqueFrance.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiBanqueFrance\EdiBanqueFranceAvisRCSEdiSortant.cs" Link="V2\EdiBanqueFranceAvisRCSEdiSortant.cs" />
+  </ItemGroup>
+
+</Project>

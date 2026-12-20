@@ -214,9 +214,9 @@ foreach (var (nom, texte) in feuilles)
            && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("EcranParametres.Code);"),
         "le bloc de la fenetre porte la roue « Parametres », qui ouvre l'ecran par le code du C#");
     // Les boutons de la fenetre au bout de la ligne de Jarvitel, la premiere de la fenetre (demande du 14/12/2026, conv-2544),
-    // dans cet ordre : champ, « Conversations » (conv-2674) et « Carnet » (conv-2487), tous deux sur un poste d'Amitel seulement, roue,
-    // Reduire, Agrandir, Fermer.
-    Exiger(Regex.IsMatch(jarvitelTsx, @"</div>\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__conversations""[\s\S]*?Conversations</span>\s*</button>\s*\)\}\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__carnet""[\s\S]*?Carnet\s*</button>\s*\)\}\s*<BoutonsFenetre ecranParametres=\{ecranParametres\} geste=\{geste\} plan=\{plan\} />\s*</div>\s*\)\s*\}\s*$")
+    // dans cet ordre : champ, « Conversations » (conv-2674) des que Jarvitel peut repondre, greffier compris (plan-9741df71,
+    // docs/jarvitel-mains.md), « Carnet » (conv-2487) sur un poste d'Amitel seulement, roue, Reduire, Agrandir, Fermer.
+    Exiger(Regex.IsMatch(jarvitelTsx, @"</div>\s*\{disponible && \(\s*<button type=""button"" className=""rig-jarvitel__conversations""[\s\S]*?Conversations</span>\s*</button>\s*\)\}\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__carnet""[\s\S]*?Carnet\s*</button>\s*\)\}\s*<BoutonsFenetre ecranParametres=\{ecranParametres\} geste=\{geste\} plan=\{plan\} />\s*</div>\s*\)\s*\}\s*$")
            && !barreTsx.Contains("className=\"rig-fenetre\"") && !barreTsx.Contains("<BoutonsFenetre"),
         "la ligne de Jarvitel : champ, « Conversations », « Carnet », puis la roue et les boutons de la fenetre ; la barre des onglets ne les porte plus");
     // Depuis la maison (conv-2013, 19/11/2026) : elle ouvre la barre, avant les onglets.
@@ -469,57 +469,52 @@ foreach (var (nom, texte) in feuilles)
             }
         }
 
-        // Commandes web, commande ouverte : la liste devient la colonne de GAUCHE
-        // et prend l'habit du menu de l'accueil, theme par theme (demande du
-        // 19/11/2026, conv-2019 : « le panel de gauche de la meme couleur que le
-        // menu de gauche de l'accueil en fonction des themes »). Memes jetons que
-        // .rig-menu ; les teintes ecrites en texte (bouton, liens, « 3/3 ») se melangent a --rig-rail-melange,
-        // comme les groupes du menu, et tiennent 4,5:1 sur chaque arret du degrade.
-        // Sans melange, l'orange brule du theme Noir et orange ne fait que 3,0:1
-        // sur son panneau noir, l'alerte du clair 1,8:1 sur son gris fonce.
-        // « 2/3 » n'est plus en alerte mais en texte secondaire. Les titres de groupe de l'accordeon
-        // (conv-2024), ecrits dans la couleur de leur type, sont partis avec lui (tableau du plan
-        // « Commandes web : automate de traitement », lot 2, 03/12/2026).
-        // Le FOND passe en fondu (conv-2021) : un degrade ne se fond pas en une
-        // couleur unie, donc --rig-rail est peint EN PERMANENCE sous la liste,
-        // couvert d'un voile de la couleur de la carte ; commande ouverte, le
-        // voile devient transparent et laisse voir le panneau gauche.
+        // Commandes web, habit « Commande ouverte » (maquette 6 du /draft du 18/12/2026, conv-2786) : la liste et la commande sont des
+        // panneaux de VERRE -- la surface du theme a 70 %, floutee sur la peinture --, ouverte comme fermee. La liste ne prend plus
+        // l'habit du menu de l'accueil (demande du 19/11/2026, conv-2019) : la maquette choisie la veut claire. Les textes ecrits dans
+        // une teinte (jour de la liste, alerte, voyant de la marche faite) la melangent au texte du theme et tiennent 4,5:1 sur sa
+        // surface et sa page, theme par theme.
         {
-            var liste = Regex.Match(accueil, @"\n\.rig-tcw__scene--ouverte \.rig-tcw__liste\s*\{([^{}]*)\}").Groups[1].Value;
-            var listeFermee = Regex.Match(accueil, @"\n\.rig-tcw__liste\s*\{([^{}]*)\}").Groups[1].Value;
-            Exiger(listeFermee.Contains("--tcw-voile: var(--rig-surface)")
-                   && listeFermee.Contains("background: linear-gradient(var(--tcw-voile), var(--tcw-voile)), var(--rig-rail)")
-                   && liste.Contains("--tcw-voile: transparent"),
-                "Commandes web : sous la liste, le fond du menu de l'accueil, couvert du voile de la carte qui s'efface une commande ouverte");
-            Exiger(liste.Contains("box-shadow: var(--rig-rail-ombre)")
-                   && liste.Contains("border-radius: var(--rig-rail-rayon)")
-                   && liste.Contains("--rig-texte: var(--rig-rail-texte)") && liste.Contains("--rig-texte-2: var(--rig-rail-texte-2)")
-                   && liste.Contains("--rig-texte-3: var(--rig-rail-texte-3)") && liste.Contains("--rig-bord-faible: var(--rig-rail-trait-faible)"),
-                "Commandes web : la liste de gauche (commande ouverte) prend l'ombre, le rayon et les textes du menu de l'accueil");
-
-            var regles = string.Concat(Regex.Matches(accueil, @"\n\.rig-tcw__scene--ouverte \.rig-tcw__liste[^{}]*\{([^{}]*)\}")
-                .Select(m => m.Groups[1].Value));
-            var melanges = Regex.Matches(regles, @"color-mix\(in srgb, var\((--rig-[a-z-]+)\) (\d+)%, var\(--rig-rail-melange\)\)")
-                .Select(m => (jeton: m.Groups[1].Value, part: int.Parse(m.Groups[2].Value) / 100.0)).ToList();
-            Exiger(new[] { "--rig-or", "--rig-palier-vide" }.All(j => melanges.Any(x => x.jeton == j)),
-                $"Commandes web : la liste de gauche melange au rail l'accent et le « pret » ({string.Join(", ", melanges.Select(x => x.jeton))})");
+            // Depuis le 19/12/2026 (plan-206476cf), les panneaux portent la portee .rig-panneau (rig-panneaux.css) : « Selon le theme », ce
+            // meme verre ; Verre, Clair ou Sombre selon les reglages de l'accueil. Les teintes de l'ecran sont recalculees dans chaque panneau.
+            var ecran = Regex.Match(accueil, @"\n\.rig-tcw, \.rig-tcw \.rig-panneau\s*\{([^{}]*)\}").Groups[1].Value;
+            var panneaux = feuilles["rig-panneaux.css"];
+            var tsxCommandes = File.ReadAllText(Path.Combine(racine, "web", "src", "ecrans", "EcranCommandesWeb.tsx"));
+            Exiger(ecran.Contains("--tcw-r: var(--rig-palier-haut);")
+                   && panneaux.Contains(":root { --rig-panneau-part: 70%; --rig-panneau-flou: blur(12px) saturate(1.35); }")
+                   && panneaux.Contains("--rig-panneau-fond: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent);")
+                   && tsxCommandes.Contains("<section className=\"rig-tcw__liste rig-panneau\"")
+                   && !Regex.IsMatch(accueil, @"\n\.rig-tcw__scene--ouverte \.rig-tcw__liste\s*\{"),
+                "Commandes web : la liste est un panneau (portee .rig-panneau ; selon le theme, le verre de sa surface a 70 %), ouverte comme fermee");
+            // --tcw-x vaut var(--rig-y) dans l'ecran ; --rig-y, la valeur du theme.
+            string? Teinte(string code, string nom)
+            {
+                var alias = Regex.Match(ecran, Regex.Escape(nom) + @":\s*var\((--rig-[a-z0-9-]+)\);");
+                return ValeurDuTheme(code, alias.Success ? alias.Groups[1].Value : nom);
+            }
             string Melange(string a, string b, double part)
             {
                 var (x, y) = (Convert.FromHexString(a.TrimStart('#')), Convert.FromHexString(b.TrimStart('#')));
                 return "#" + string.Concat(Enumerable.Range(0, 3).Select(i => ((int)Math.Round(x[i] * part + y[i] * (1 - part))).ToString("X2")));
             }
+            var regles = string.Concat(Regex.Matches(accueil, @"[^{}]*rig-tcw[^{}]*\{([^{}]*)\}").Select(m => m.Groups[1].Value));
+            // --tcw-teinte change avec le rang de la famille (rig-ecrans-generes.css en ajoute) : sa pastille n'est pas mesuree ici.
+            var encres = Regex.Matches(regles, @"color-mix\(in srgb, var\((--(?:rig|tcw)-[a-z0-9-]+)\) (\d+)%, var\(--rig-texte\)\)")
+                .Select(m => (jeton: m.Groups[1].Value, part: int.Parse(m.Groups[2].Value) / 100.0))
+                .Where(x => x.jeton != "--tcw-teinte").Distinct().ToList();
+            Exiger(new[] { "--tcw-r", "--tcw-o", "--rig-palier-vide" }.All(j => encres.Any(x => x.jeton == j)),
+                $"Commandes web : le jour, l'alerte et la marche faite melangent leur teinte au texte ({string.Join(", ", encres.Select(x => x.jeton))})");
             foreach (var code in themes.Keys)
             {
-                var arretsListe = Regex.Matches(ValeurDuTheme(code, "--rig-rail") ?? "", @"#[0-9A-Fa-f]{6}").Select(m => m.Value).ToList();
-                var melangeRail = ValeurDuTheme(code, "--rig-rail-melange");
-                foreach (var (jeton, part) in melanges)
+                var texte = ValeurDuTheme(code, "--rig-texte");
+                var fonds = new[] { "--rig-surface", "--rig-fond" }.Select(f => ValeurDuTheme(code, f)).ToList();
+                foreach (var (jeton, part) in encres)
                 {
-                    var teinte = ValeurDuTheme(code, jeton);
-                    var lisible = teinte is not null && melangeRail is not null && arretsListe.Count > 0
-                        && Regex.IsMatch(teinte, @"^#[0-9A-Fa-f]{6}$") && Regex.IsMatch(melangeRail, @"^#[0-9A-Fa-f]{6}$");
-                    var ratio = lisible ? arretsListe.Min(a => Contraste(a, Melange(teinte!, melangeRail!, part))) : 0;
+                    var teinte = Teinte(code, jeton);
+                    var lisible = new[] { teinte, texte }.Concat(fonds).All(v => v is not null && Regex.IsMatch(v, @"^#[0-9A-Fa-f]{6}$"));
+                    var ratio = lisible ? fonds.Min(f => Contraste(f!, Melange(teinte!, texte!, part))) : 0;
                     Exiger(ratio >= 4.5,
-                        $"« {code} » : Commandes web, {jeton} melange a {part:P0} lisible sur la liste de gauche ({ratio:0.0}:1 au pire, 4,5 exige)");
+                        $"« {code} » : Commandes web, {jeton} melange a {part:P0} au texte, lisible sur le verre ({ratio:0.0}:1 au pire, 4,5 exige)");
                 }
             }
         }
@@ -604,8 +599,10 @@ foreach (var (nom, texte) in feuilles)
            && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("return new VueApplication(\r\n            Theme,".Replace("\r\n", Environment.NewLine)),
         "la page porte le code du theme choisi");
     Exiger(themeTsx.Contains("document.documentElement.setAttribute('data-rig-theme', theme)")
-           && application.Contains("<ThemeRig theme={v.theme} />"),
-        "<html> porte aussi le theme, dans toutes les fenetres (ile ThemeRig)");
+           && themeTsx.Contains("document.documentElement.setAttribute('data-rig-panneaux', panneaux)")
+           && application.Contains("<ThemeRig theme={v.theme} panneaux={v.panneaux} />")
+           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("Theme,\r\n            Etat.Panneaux,".Replace("\r\n", Environment.NewLine)),
+        "<html> porte aussi le theme et la matiere des panneaux (AccueilEtat.Panneaux), dans toutes les fenetres (ile ThemeRig)");
 }
 
 // --- 8. Listes deroulantes lisibles dans TOUS les themes. La liste ouverte

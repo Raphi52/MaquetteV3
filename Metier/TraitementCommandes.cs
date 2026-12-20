@@ -101,6 +101,10 @@ public sealed class CommandeRecue
     /// <summary>Le greffe a qui la commande est adressee quand ce n'est pas celui-ci, « Toulon (8305) » (CommandeWebLue.AutreGreffe) ; vide
     /// quand elle releve de ce greffe, ou quand rien ne permet de l'affirmer.</summary>
     public string AutreGreffe { get; init; } = string.Empty;
+    /// <summary>L'adresse de l'ENTREPRISE visee, lue dans le flux (CommandeWebLue.AdresseEntreprise), jamais la livraison : celle que
+    /// « Créer le non-inscrit… » ecrit et que sa confirmation montre (Pont/EcranCommandesWebPropositions.cs) ; nulle quand le flux n'en porte
+    /// pas, et dans le jeu d'exemple.</summary>
+    public RigV3.Contrats.EcransMain.AdresseEntreprise? AdresseEntreprise { get; init; }
 
     public bool EstTraitee => Etat is EtatCommande.Validee or EtatCommande.Rejetee;
     public string[] AdresseEnVigueur => AdresseCorrigee.Length > 0 ? AdresseCorrigee : AdresseLivraison;
@@ -328,6 +332,13 @@ public static class TraitementCommandes
         return string.Join(" · ", pastilles);
     }
 
+    /// <summary>
+    /// Les criteres entiers, en une cle : deux cles egales, memes criteres appliques -- dates a l'annee, que <see cref="Resumer"/> ne
+    /// garde pas. L'ecran y distingue un filtre (la cle change avec les nombres) d'une commande qui change de tableau (elle reste) :
+    /// seule la pastille qui la gagne luit (web/src/ecrans/EcranCommandesWeb.tsx, useDeplacement).
+    /// </summary>
+    public static string Cle(CriteresCommandes c) => System.Text.Json.JsonSerializer.Serialize(c);
+
     /// <summary>Les variantes d'endettement se rangent sous l'etat d'endettement (FamilleCommandeWebRegle.Groupe).</summary>
     public static FamilleCommande Groupe(FamilleCommande f) =>
         f is FamilleCommande.EtatEndettementNonInscrit or FamilleCommande.EtatEndettementRequisition
@@ -523,9 +534,13 @@ public static class TraitementCommandes
         }).ToList();
 
         if (parNom.Count == 0)
-            message = "Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.";
+            message = AucunNeCorrespond;
         return new(parNom, message);
     }
+
+    /// <summary>Ce que la recherche du rapprochement dit quand rien ne repond (ici et en base, EcranCommandesWebBase.RechercherAsync).
+    /// L'encart « Que faire ? » le dit deja : le pont l'ote de la vue tant qu'il est la (SessionCommandesWeb.VueRapprochement).</summary>
+    public const string AucunNeCorrespond = "Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.";
 
     /// <summary>La recherche qu'ouvre la commande : son SIREN et sa raison sociale.</summary>
     public static ResultatRapprochement RechercherPour(CommandeRecue c) => Rechercher(c.Siren, c.Denomination);

@@ -250,11 +250,13 @@ public sealed record DossierDca
         if (dossier is not null)
         {
             foreach (var r in await Lire(RequeteDirigeants, new SqlParameter("@dossier", dossier.Id)))
-                dirigeants.Add(new DirigeantDca
-                {
-                    Nom = r.T("Denomination") is { Length: > 0 } pm ? pm : $"{(r.T("NomUsage") is { Length: > 0 } u ? u : r.T("Patronyme"))} {r.T("Prenoms")}".Trim(),
-                    Fonction = r.T("Fonction"),
-                });
+            {
+                var pm = r.T("Denomination");
+                var famille = r.T("NomUsage") is { Length: > 0 } u ? u : r.T("Patronyme");
+                dirigeants.Add(pm.Length > 0
+                    ? new DirigeantDca { Nom = pm, Fonction = r.T("Fonction"), PersonneMorale = true }
+                    : new DirigeantDca { Nom = $"{famille} {r.T("Prenoms")}".Trim(), Fonction = r.T("Fonction"), NomDeFamille = famille, Prenoms = r.T("Prenoms") });
+            }
             // Les relances de chaque exercice, et celles que la demande du flux a facturees (article RCSDCA<rang>).
             var factures = demande?.Numero is { Length: > 0 } numero
                 ? (await Lire(RequeteArticlesRelance, new SqlParameter("@demande", numero))).Select(r => r.T("ARTUT_CODE_ARTICLE")).ToList()
@@ -612,6 +614,14 @@ public sealed record DirigeantDca
 {
     public string Nom { get; init; } = "";
     public string Fonction { get; init; } = "";
+    /// <summary>Une personne physique : son nom de famille (DRGPP_NOM_USAGE, sinon DRGPP_PATRONYME) et ses prenoms d'etat civil
+    /// (DRGPP_PRENOMS_ETAT_CIVIL), separes pour que la lecture par le code compare un nom lu MOT A MOT (LecturesParLeCode, lot 17) ; vides
+    /// pour une personne morale.</summary>
+    public string NomDeFamille { get; init; } = "";
+    public string Prenoms { get; init; } = "";
+    /// <summary>Une personne morale (DIRIGEANT_PM) : <see cref="Nom"/> est sa denomination ; elle signe par un representant que le registre
+    /// du dossier ne nomme pas.</summary>
+    public bool PersonneMorale { get; init; }
 }
 
 /// <summary>Un exercice du dossier (v2.EXERCICE) et le dernier depot DCA / DCACO fait par un AUTRE flux ou au guichet, au plus tard a

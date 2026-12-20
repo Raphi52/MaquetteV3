@@ -8,11 +8,13 @@ import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
 import { MarqueJarvitel } from './ChatJarvitel'
 
-/** Un message d'un echange (Pont/HistoriqueJarvitel.cs, MessageEchange). */
+/** Un message d'un echange (Pont/HistoriqueJarvitel.cs, MessageEchange) : la phrase de l'agent, la reponse lue, ou une ecriture
+ *  confirmee (son resume, et ce qu'elle a donne dans « resultat »). */
 export interface MessageEchange {
-  de: 'agent' | 'jarvitel'
+  de: 'agent' | 'jarvitel' | 'ecriture'
   texte: string
   instant: string
+  resultat?: string | null
 }
 
 /** Un echange passe (Pont/HistoriqueJarvitel.cs, ConversationJarvitel). */
@@ -66,7 +68,10 @@ export function HistoriqueJarvitel({ ouvrir, fermer }: ProprietesHistoriqueJarvi
             : echanges.length === 0 ? <p className="rig-conversations__vide">Aucune conversation avec Jarvitel pour l’instant. Écrivez-lui dans la barre ci-dessus.</p>
               : (
                 <ul className="rig-conversations__liste" aria-label="Vos conversations avec Jarvitel">
-                  {echanges.map(e => (
+                  {echanges.map(e => {
+                    const ecritures = e.messages.filter(m => m.de === 'ecriture').length
+                    const messages = e.messages.length - ecritures
+                    return (
                     <li key={e.fil}>
                       <button type="button" className="rig-conversations__echange" onClick={() => ouvrir(e)}>
                         <span className="rig-conversations__phrase">{premierePhrase(e)}</span>
@@ -74,11 +79,13 @@ export function HistoriqueJarvitel({ ouvrir, fermer }: ProprietesHistoriqueJarvi
                           <span>n° {e.numero}</span>
                           {e.ecran && <span>{e.ecran}</span>}
                           <time dateTime={e.dernier}>{format.format(new Date(e.dernier))}</time>
-                          <span>{e.messages.length > 1 ? `${e.messages.length} messages` : '1 message'}</span>
+                          <span>{messages > 1 ? `${messages} messages` : `${messages} message`}</span>
+                          {ecritures > 0 && <span>{ecritures > 1 ? `${ecritures} écritures confirmées` : '1 écriture confirmée'}</span>}
                         </span>
                       </button>
                     </li>
-                  ))}
+                    )
+                  })}
                 </ul>
               )}
       </div>

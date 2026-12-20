@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc des MAINS DE JARVITEL par le serveur (plan-9741df71, lot 4) : le VRAI serveur RIG V3 sur un port de 127.0.0.1, ses bases
+       jetables (base commune et base V3 d'un greffe), la VRAIE application abonnee (Pont/PorteJarvitel.cs, Pont/AbonnementJarvitel.cs)
+       et le VRAI client d'Autowin (Outils/Jarvitel/rig.mjs). Il lui faut le SQL Server des bancs (docker compose up -d) et Node.js.
+       Mode d'emploi : docs/jarvitel-mains.md, « Les mains passent par le serveur ». -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -11,5 +15,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+    <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
   </ItemGroup>
 </Project>

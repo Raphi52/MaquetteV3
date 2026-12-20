@@ -139,12 +139,29 @@ Exiger(themeTsx.Contains("document.documentElement.setAttribute('data-rig-theme'
 // L'ile du theme n'est sous AUCUNE condition : la ligne qui la precede n'ouvre pas de bloc.
 var lignes = home.Split('\n').Select(l => l.Trim()).ToList();
 var ileTheme = lignes.FindIndex(l => l.StartsWith("<ThemeRig theme="));
-Exiger(ileTheme > 0 && lignes[ileTheme] == "<ThemeRig theme={v.theme} />"
+// Avec lui, la matiere des panneaux choisie a cote du theme (AccueilEtat.Panneaux, data-rig-panneaux ; 19/12/2026, plan-206476cf).
+Exiger(ileTheme > 0 && lignes[ileTheme] == "<ThemeRig theme={v.theme} panneaux={v.panneaux} />"
        && !lignes[ileTheme - 1].EndsWith("&&") && !lignes[ileTheme - 1].EndsWith("(") && !lignes[ileTheme - 1].StartsWith("{"),
-    "le theme est pose dans TOUTES les fenetres, y compris celle d'un onglet sorti");
+    "le theme et la matiere des panneaux sont poses dans TOUTES les fenetres, y compris celle d'un onglet sorti");
 Exiger(plan.Contains("case Pont.DemandeAccueil.ThemeChange: Fenetre?.AppliquerFond(Theme);")
        && System.Text.RegularExpressions.Regex.Matches(plan, @"Fenetre\?\.AppliquerFond\(Theme\);").Count >= 2,
     "le fond de la fenetre WPF suit le theme au demarrage et a chaque choix");
+
+// ---------- La matiere des panneaux, de la barre des reglages a la vue de l'application (19/12/2026, plan-206476cf) ----------
+// Le choix « Panneaux » de l'accueil vaut pour tous les ecrans : la vue de l'application le porte (VueApplication.Panneaux), que
+// ThemeRig pose sur <html> (data-rig-panneaux). Le geste est joue comme React le remonte, par la session de la fenetre principale ;
+// la vue suivante doit le porter tout de suite, et une fenetre d'onglet sorti ouverte ensuite le relit dans accueil.json.
+File.Delete(fichier);
+var travail = new SessionPlanTravail(null, null);
+travail.Initialiser();
+Exiger(travail.Vue().Panneaux == "theme", "un profil neuf a les panneaux « Selon le theme »");
+travail.SurGesteAccueil(new GesteIle("panneaux", Valeur("\"clair\"")));
+Exiger(travail.Vue().Panneaux == "clair", "le choix « Clair » des reglages de l'accueil passe a la vue de l'application, sans redemarrer");
+var sortie = new SessionPlanTravail(null, null, modeFenetreVue: true);
+sortie.Initialiser();
+Exiger(sortie.Vue().Panneaux == "clair", "une fenetre d'onglet sorti porte la meme matiere des panneaux");
+travail.SurGesteAccueil(new GesteIle("panneaux", Valeur("\"inconnu\"")));
+Exiger(travail.Vue().Panneaux == "theme", "un code inconnu retombe sur « Selon le theme » (AccueilEtat.MatieresPanneaux)");
 
 try { Directory.Delete(dossierTemp, true); } catch (Exception) { }
 

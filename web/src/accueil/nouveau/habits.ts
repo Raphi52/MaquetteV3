@@ -6,6 +6,7 @@
 // jusqu'au contraste voulu. habits.test.ts mesure chaque couple de couleurs de chaque theme.
 
 import type { CSSProperties } from 'react'
+import type { MatierePanneaux } from '../types'
 
 export interface Palette {
   /** Theme de nuit : surfaces sombres, textes clairs. */
@@ -245,22 +246,42 @@ export function couleurs(p: Palette): Record<string, string> {
 
 export interface Habit {
   nuit: boolean
+  /** Panneaux de verre : la surface laisse voir le fond, floute (rig-na--verre). */
+  verre: boolean
   /** Les variables CSS du nouvel accueil, posees sur sa racine (wwwroot/rig-nouvel-accueil.css les lit). */
   style: CSSProperties
 }
 
 const habits = new Map<string, Habit>()
 
-/** L'habit d'un theme ; un code inconnu prend celui du clair, comme ThemesRig.De. */
-export function habitDe(theme: string): Habit {
-  const palette = PALETTES[theme] ?? PALETTES.clair!
-  let habit = habits.get(theme)
+/**
+ * Les panneaux choisis A COTE du theme (conv-2845) : le fond, les liseres et les teintes restent ceux du theme, seules la
+ * surface et ses textes changent. Un theme de nuit aux panneaux clairs garde son texte clair sur le fond (`fondSombre`).
+ */
+export function palettePanneaux(p: Palette, panneaux: MatierePanneaux): Palette {
+  if (panneaux === 'clair' && p.nuit) {
+    const { nuit: _, ...jour } = p
+    return { ...jour, fondSombre: true, surface: '#FFFFFF', texte: '#15171F', second: '#555B6C' }
+  }
+  if (panneaux === 'sombre' && !p.nuit) {
+    const { fondSombre: _, ...reste } = p
+    return { ...reste, nuit: true, surface: meler('#141826', p.corps[1], .3), texte: '#EEF0F7', second: '#B3B9CC' }
+  }
+  return p
+}
+
+/** L'habit d'un theme et de ses panneaux ; un code inconnu prend celui du clair, comme ThemesRig.De. */
+export function habitDe(theme: string, panneaux: MatierePanneaux = 'theme'): Habit {
+  const cle = `${theme}|${panneaux}`
+  let habit = habits.get(cle)
   if (!habit) {
+    const palette = palettePanneaux(PALETTES[theme] ?? PALETTES.clair!, panneaux)
     habit = {
       nuit: Boolean(palette.nuit),
+      verre: panneaux === 'verre',
       style: Object.fromEntries(Object.entries(couleurs(palette)).map(([nom, valeur]) => [`--na-${nom}`, valeur])) as CSSProperties,
     }
-    habits.set(theme, habit)
+    habits.set(cle, habit)
   }
   return habit
 }

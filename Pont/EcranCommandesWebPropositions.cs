@@ -23,6 +23,14 @@ public sealed record PropositionCw(string Cle, string Gestion, string Designatio
 public sealed record FaceCw(EntiteCw Dossier, string LienGestion, string LienSiren, string LienRaison, int Ressemblance, string Niveau,
                             string? Conseil, bool ProcedureCollective);
 
+/// <summary>
+/// « Créer le non-inscrit… » de l'encart « Que faire ? » : ce que sa confirmation montre -- la <paramref name="Denomination"/>, le
+/// <paramref name="Siren"/> et l'<paramref name="Adresse"/> de l'entreprise lue dans le flux (« — » pour ce qui manque) ; <paramref name="Motif"/> :
+/// pourquoi le bouton est desactive (le refus de NéoRIG sans adresse), nul quand il s'offre ; <paramref name="Ouverte"/> : la confirmation
+/// est ouverte ; <paramref name="Refus"/> : le message de NéoRIG qui a refuse la derniere creation, nul sinon.
+/// </summary>
+public sealed record CreationNonInscritCw(string Denomination, string Siren, string Adresse, string? Motif, bool Ouverte, string? Refus);
+
 public static partial class EcranCommandesWeb
 {
     /// <summary>Les dossiers les plus vraisemblables lus par le serveur (RoutesCommandesWeb.Propositions), ou le motif d'une panne.</summary>
@@ -224,15 +232,17 @@ public sealed partial class SessionCommandesWeb
         && RienNeCorrespond(c) && !Proches.Any(e => TraitementCommandes.VraisemblanceDe(c, e).Probable);
 
     /// <summary>
-    /// Ce que le pied dit A LA PLACE de la consigne quand Valider est ferme par la marche du dossier et que rien ne correspond : la SORTIE
-    /// (creer le non-inscrit dans RIG V2, ou rejeter), au lieu de « Retenez le débiteur… » qu'aucun dossier ne permet de suivre. Pour l'ecran
+    /// Ce que le pied dit A LA PLACE de la consigne quand Valider est ferme par la marche du dossier et que rien ne correspond : la SORTIE, en
+    /// une phrase courte (creer le non-inscrit, ou rejeter : l'encart « Que faire ? » dit comment), au lieu de « Retenez le débiteur… »
+    /// qu'aucun dossier ne permet de suivre ; sans adresse de l'entreprise, la creation ne s'offre pas ici : « dans RIG V2 ». Pour l'ecran
     /// seul : Valider garde en bulle la regle de l'escalier, celle que l'automate note (tests/CommandesWebCheck, BaseAutomate.cs, E). Nulle sinon.
     /// </summary>
-    private string? SortieDe(CommandeRecue c, string? blocage, Marche dossier, bool debiteur) =>
-        blocage is not null && blocage == dossier.Manque && SansDossierConnu(c)
-            ? $"{(debiteur ? "Ce débiteur" : "Ce dossier")} n'est pas connu du greffe : créez le non-inscrit dans RIG V2 puis « Je l'ai créé : "
-              + "chercher à nouveau », ou rejetez la commande."
-            : null;
+    private string? SortieDe(CommandeRecue c, string? blocage, Marche dossier, bool debiteur)
+    {
+        if (blocage is null || blocage != dossier.Manque || !SansDossierConnu(c)) return null;
+        var qui = debiteur ? "Ce débiteur" : "Ce dossier";
+        return $"{qui} n'est pas connu du greffe : créez le non-inscrit{(MotifCreation(c) is null ? "" : " dans RIG V2")}, ou rejetez la commande.";
+    }
 
     /// <summary>
     /// Le motif PROPOSE a l'ouverture de « Rejeter… » quand rien ne correspond, sur le modele de la commande rejetee du jeu d'exemple
@@ -250,6 +260,98 @@ public sealed partial class SessionCommandesWeb
             : null;
         return motif is not null && motif.Length <= TraitementCommandes.LongueurMaxMotif ? motif : null;
     }
+
+    // ================================================================ créer le non-inscrit
+
+    // « CRÉER LE NON-INSCRIT… » (lot 3 du plan-0bad6f9f, 18/12/2026) : le premier bouton de l'encart « Que faire ? », comme « Créer NI » de
+    // NéoRIG (ActionsNonInscritRapprochement.cs, lu sans y toucher : offert sans cible retenue, la recherche finie, l'adresse de l'entreprise
+    // connue), mais APRES UNE CONFIRMATION qui montre ce qui sera cree : rien n'est ecrit sans « Créer ». En base, « Créer » part a la route du
+    // lot 2 (RoutesTraitementCommandesWeb.CreerNonInscrit, EcranCommandesWebBase.cs) ; sans base, le non-inscrit est cree EN MEMOIRE. Cree ou
+    // repris, il est RETENU comme par « Retenir » : l'encart s'efface, la phrase sous Valider suit l'escalier. Refuse, le message de NéoRIG
+    // reste dans l'encart, dont « Copier pour RIG V2 » et « Je l'ai créé : chercher à nouveau » restent la sortie.
+    // ECART NOMME : NéoRIG cree au clic, puis « Sélectionner le NI » le retient ; ici, la confirmation tient lieu des deux clics.
+
+    /// <summary>La confirmation de « Créer le non-inscrit… » est ouverte sur la commande choisie.</summary>
+    private bool CreationOuverte;
+
+    /// <summary>Le message de NéoRIG qui a refuse la derniere creation de la commande choisie ; nul sinon.</summary>
+    private string? RefusCreation;
+
+    /// <summary>Les non-inscrits crees en memoire, sans base (cle « NI-cree-n ») : Entite(cle) les retrouve.</summary>
+    private readonly List<EntiteRapprochee> CreesEnMemoire = [];
+
+    /// <summary>Pourquoi « Créer le non-inscrit… » est desactive : sans adresse de l'entreprise dans le flux, le refus de NéoRIG
+    /// (RegleCreationNonInscrit.cs:32-34) ; nul quand elle y est. La livraison n'en tient jamais lieu.</summary>
+    private static string? MotifCreation(CommandeRecue c) => c.AdresseEntreprise is null or { EstVide: true } ? NonInscritCree.AdresseRequise : null;
+
+    /// <summary>Ce que montre l'encart pour la creation ; nul sans encart (<see cref="SansDossierConnu"/> : la recherche a repondu, rien ne
+    /// correspond, aucun dossier n'est retenu -- la regle meme qui offre « Créer NI » dans NéoRIG).</summary>
+    private CreationNonInscritCw? VueCreation(CommandeRecue c)
+        => SansDossierConnu(c)
+            ? new CreationNonInscritCw(Tiret(c.Denomination.Trim()), Tiret(TraitementCommandes.FormaterSiren(TraitementCommandes.Chiffres(c.Siren))),
+                                       Tiret(c.AdresseEntreprise?.EnUneLigne), MotifCreation(c), CreationOuverte && MotifCreation(c) is null, RefusCreation)
+            : null;
+
+    /// <summary>« Créer le non-inscrit… » : la confirmation s'ouvre. Sans adresse de l'entreprise, le bouton est desactive ; le geste qui
+    /// arrive quand meme dit le refus de NéoRIG, rien ne s'ouvre.</summary>
+    private void OuvrirCreationNonInscrit()
+    {
+        if (Selection is not { } c || !SansDossierConnu(c)) return;
+        RefusCreation = null;
+        if (MotifCreation(c) is { } motif) Message = (motif, "avertissement");
+        else CreationOuverte = true;
+    }
+
+    /// <summary>La commande dont la confirmation est ouverte, et qui se cree : sinon null, et rien ne part (ni au serveur, ni en memoire).</summary>
+    private CommandeRecue? ACreer() => Selection is { } c && CreationOuverte && SansDossierConnu(c) && MotifCreation(c) is null ? c : null;
+
+    /// <summary>
+    /// « Créer » de la confirmation, sans base : le non-inscrit est cree EN MEMOIRE (son numero, de l'annee de la date de travail, suit ceux
+    /// deja crees dans la session), ou REPRIS quand un non-inscrit de l'exemple porte deja ce SIREN, puis retenu. En base, le geste part au
+    /// serveur avant la session (EcranCommandesWebBase.cs) : arrive ici, il n'a pas de serveur, rien n'est ecrit.
+    /// </summary>
+    private void CreerNonInscrit()
+    {
+        if (ACreer() is not { } c) return;
+        CreationOuverte = false;
+        if (EnBase)
+        {
+            Message = (SansEcriture, "avertissement");
+            return;
+        }
+        var siren = TraitementCommandes.Chiffres(c.Siren);
+        if (siren.Length > 0 && TraitementCommandes.Entites.Concat(CreesEnMemoire)
+                .FirstOrDefault(e => e.NonInscrit && TraitementCommandes.Chiffres(e.Siren) == siren) is { } existant)
+        {
+            RetenirCree(existant, new NonInscritCree(0, existant.Gestion, Repris: true, PersonneMoraleSupposee: false));
+            return;
+        }
+        var rang = CreesEnMemoire.Count + 1;
+        var numero = $"{TraitementCommandes.DateTravail.Year}NI{rang:00000}";
+        var cree = new EntiteRapprochee($"NI-cree-{rang}", numero, c.Denomination.Trim(), siren, "PM", NonInscrit: true, Radie: false,
+                                        ProcedureCollective: false, [new LigneEntite(TraitementCommandes.NatureSiege, c.AdresseEntreprise!.EnUneLigne, 0)]);
+        CreesEnMemoire.Add(cree);
+        RetenirCree(cree, new NonInscritCree(0, numero, Repris: false, PersonneMoraleSupposee: siren.Length == 0));
+    }
+
+    /// <summary>Le non-inscrit cree ou repris est retenu, comme par « Retenir », et le message le dit.</summary>
+    private void RetenirCree(EntiteRapprochee nonInscrit, NonInscritCree cree)
+    {
+        Retenir(nonInscrit);
+        RefusCreation = null;
+        Message = (MessageCreation(cree), "succes");
+    }
+
+    /// <summary>
+    /// Ce que l'agent lit apres « Créer » : les messages de NéoRIG au mot pres (MessageDeCreation, ActionsNonInscritRapprochement.cs:182-187),
+    /// ceux que le serveur rend (NonInscritCree, le contrat commun). Repris : sa premiere phrase. Cree : la sienne, puis celle que NéoRIG dit quand
+    /// « Sélectionner le NI » le retient (Rapprochement_NonInscritSelectionne) -- ici il est retenu seul ; sans SIREN, la personne morale a
+    /// verifier. Sans numero : il se lit dans la ligne du dossier retenu.
+    /// </summary>
+    internal static string MessageCreation(NonInscritCree cree)
+        => cree.Repris
+            ? NonInscritCree.MessageRepris
+            : $"{NonInscritCree.MessageCree} {NonInscritCree.MessageCible}" + (cree.PersonneMoraleSupposee ? " " + NonInscritCree.PersonneMoraleSupposeeAVerifier : "");
 
     /// <summary>Rien au SIREN ni au nom recus ; « ni non-inscrit » seulement quand la recherche qui les lit a repondu.</summary>
     private string Introuvable(CommandeRecue c)

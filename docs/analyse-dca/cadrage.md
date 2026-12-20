@@ -45,7 +45,14 @@ dossier, ni en moyenne.
   nécessaire) ; la lecture des chiffres pour des alertes de difficulté des entreprises (cadre légal à vérifier) ; le
   contrôle avant dépôt chez l'expert-comptable (dépend de l'INPI) ; les autres dépôts (actes, bénéficiaires effectifs) —
   le moteur est écrit pour pouvoir les accueillir, seul le DCA est construit ; le geste « Valider le dépôt » existant
-  (`EcrivainComptesAnnuels.cs`), dont la logique ne change pas.
+  (`EcrivainComptesAnnuels.cs`), dont la logique ne change pas — sauf le point ci-dessous.
+- **Élargi en cours de plan, à la demande de l'utilisateur (19/12/2026)** :
+  - la recherche du flux d'un DCA dématérialisé par sa date de clôture, commune à « Valider le dépôt » et à la
+    réclamation, lit la colonne `DMTDCA_DATE_CLOTURE`, sinon la date de clôture du JSON INPI, comme RIG v2
+    (`PROC_DCA.cs:1687-1688`) : sans elle, un dépôt venu de l'INPI n'était ni validable ni réclamable (lot 19) ;
+  - l'analyse devient un outil de Jarvitel (lot 21) : lister les dépôts à traiter, analyser, examiner les preuves,
+    préparer une réclamation ou une validation. Toute écriture passe par le « Confirmer » de l'agent ; une validation
+    n'est proposée que pour un dépôt « Prêt à valider ».
 
 ### Critère de succès
 - [ ] `.\compiler.ps1` rend 0 (application, serveur et écrans React) — code de sortie.
@@ -169,6 +176,35 @@ Cas non couvert par A, C et D : la preuve vérifiable d'un verdict. Seule B le c
 
 Décision: **B**, recommandée dans ce fil et demandée comme « le truc parfait ». La sortie de D (relire `DMTDCA_JSON_IA`)
 est gardée comme score de départ du banc.
+
+## Limites connues à la clôture du plan
+Relevées par le chef du plan (mesure `dca-1.9.0` du 19/12/2026 sur RIG_DEV, `docs/analyse-dca/fiabilite.md`), acceptées par
+l'utilisateur comme limites de données : le plan se clôt avec elles, sans les masquer.
+
+- **Aucun dépôt « Prêt à valider »** sur les 167 dépôts mesurés. Le premier frein est la signature : le détecteur local est
+  réglé au seuil 0,90 pour ne faire AUCUNE fausse détection sur les pages de bilan, et ne trouve alors la signature que sur
+  3 procès-verbaux sur 122 (`docs/analyse-dca/signature-calibrage.md`). Le régler plus finement demande 43 pages marquées à
+  la main (signée ou non).
+- **Le « zéro défaut laissé passer » n'est prouvé que sur 3 dépôts réclamés** dont les pièces sont lues (1 défaut
+  vérifiable). Les pièces des dépôts validés plus anciens sont archivées dans Vidiged, base DEPOT du greffe (35 521 dépôts
+  depuis 2024 sur RIG_DEV), qui n'est pas déclarée pour le dev ; les dépôts réclamés ou refusés ne sont pas archivés et
+  manquent au partage de dev. Élargir le banc demande un accès en lecture à ces pièces.
+- **Lecture par IA fermée** : aucune pièce ne sort du poste ; les contrôles que le code ne tranche pas restent « je ne sais
+  pas » et partent au greffier.
+- **6 contrôles de RIG v2 absents** (`fiabilite.md`, section « Les contrôles de RIG v2 que le moteur V3 ne fait pas ») :
+  cohérence titre / intitulé, type de document, pièces fusionnées, rapport du commissaire aux comptes complet — lecture
+  de la pièce nécessaire — ; fichier trop volumineux et présence d'un grand livre — rendus par RIG v2 sur 1 et 2 dépôts
+  seulement, aucun tranché par un greffier : non mesurables.
+- **41 dépôts « impossibles »** sur la copie de dev : leurs pièces ne sont pas sur le partage.
+- **Le banc `AnalyseDcaStockageCheck` est instable quand d'autres travaux tournent** — cause trouvée le 19/12/2026 : son
+  contrôle « aucune table v2.* n'a bougé » compare les 827 tables v2 ENTIÈRES de la copie de dev partagée
+  (127.0.0.1,14330) avant et après l'analyse, pendant que d'autres agents y écrivent (passage de 12 h 47 : AFFAIRE,
+  ARRIVEE, COMMANDE_WEB, DEMANDE, DEMANDE_EDITION… changées, aucune lue par l'analyse) ; et, serveur chargé, la création
+  de sa base jetable dépasse son délai (`Base/BaseJetable.cs:100`). Seul, sur un serveur calme, il est vert. Pour le
+  rendre sûr : comparer les seules lignes que l'analyse lit (le flux, sa demande, le dossier et ses exercices), ou jouer
+  l'analyse sur une copie jetable.
+- Hors du travail DCA : `SocleSupervisionCheck` reste rouge pour 2 sites hors plan (`EcrivainEcran.cs:561`,
+  `AutomateCommandesWeb.cs:225`).
 
 ## Confiance
 | Affirmation | Statut | Reçu |

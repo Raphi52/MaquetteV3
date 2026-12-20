@@ -18,7 +18,7 @@ export function Apercu({ colonne, plan }: { colonne: ApercuColonneVue, plan: Ges
   const a = colonne.apercu?.kbis?.national ? { ...colonne.apercu, pages: feuilles } : colonne.apercu
   const refus = a?.refus
   return (
-    <div className="rig-vged__guide rig-vged__apercu">
+    <div className="rig-vged__guide rig-vged__apercu rig-panneau">
       {colonne.detachees > 0 && (
         <div className="rig-guide__entete rig-vged__detachees">
           <div>

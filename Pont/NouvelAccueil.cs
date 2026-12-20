@@ -39,6 +39,9 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
     /// <summary>Les mesures de la performance sont celles de la démonstration (sans serveur) : le widget le dit ; branché, elles sont celles de
     /// la base du greffe (TRA-003, Pont/ChiffresAccueil.cs). Vrai hors de SessionAccueil, comme avant.</summary>
     public bool MesuresExemple { get; init; } = true;
+
+    /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
+    public string Panneaux { get; init; } = "theme";
 }
 
 public static class NouvelAccueil

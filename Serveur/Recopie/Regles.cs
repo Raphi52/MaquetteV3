@@ -9,7 +9,9 @@ namespace RigV3.Serveur.Recopie;
 //   - « telle quelle » : la table est recopiee dans le schema v2 de la base V3 (memes colonnes, memes types, memes
 //     valeurs, meme cle primaire) ; c'est la regle d'attente tant que la story du domaine n'a pas ecrit la sienne ;
 //   - « reprise »      : une reprise deja ecrite (phase 1 : comptes et droits, reglages, compteurs) la porte dans les
-//     tables de la V3 ; le transfert l'APPELLE, il ne la refait pas (IRepriseTransfert).
+//     tables de la V3 ; le transfert l'APPELLE, il ne la refait pas (IRepriseTransfert) ;
+//   - « non reprise »  : une table MORTE (aucun code de la V2 ni de la V3 ne s'en sert, vide ou figee), que le transfert
+//     laisse dans la V2 en le disant au rapport ; sa preuve est ecrite avec sa regle (ReglesNonReprises.cs).
 // Le moteur refuse de demarrer si une table lue n'a pas de regle, ou si une table attendue manque (CA01).
 //
 // Comme les routes (IModuleServeur), les regles sont TROUVEES SEULES : un lot ajoute sa classe (IReglesTransfert ou
@@ -22,6 +24,8 @@ public enum SorteRegle
 {
     TelleQuelle,
     Reprise,
+    /// <summary>Table morte : ni copiee ni portee ; une ligne « non reprise » au rapport dit ses lignes laissees dans la V2.</summary>
+    NonReprise,
 }
 
 /// <summary>Ce que le transfert fait d'une ligne dont un lien vise une ligne absente de la V2 (lien casse herite, C5).
@@ -59,8 +63,20 @@ public sealed record RegleTable(string Table, SorteRegle Sorte, string Story, IR
     public static RegleTable PourRepetition(string table, IEnumerable<string> colonnes)
         => new(table, SorteRegle.TelleQuelle, ReglesProvisoires.Story, [.. colonnes]) { Provisoire = true };
 
+    /// <summary>
+    /// La regle d'une table MORTE (lot 5 du plan-72560f4a) : ni copiee ni portee par une reprise. <paramref name="preuve"/> dit
+    /// pourquoi personne n'en a besoin (aucun code de la V2 ni de la V3 ne s'en sert ; vide ou figee sur la base de reference).
+    /// FACULTATIVE : une base qui ne l'a pas n'a rien a perdre ; une base qui l'a voit ses lignes comptees au rapport, laissees
+    /// dans la V2.
+    /// </summary>
+    public static RegleTable NonReprise(string table, string story, string preuve)
+        => new(table, SorteRegle.NonReprise, story, [], Facultative: true) { Preuve = preuve };
+
     /// <summary>Une regle fabriquee pour une repetition, non ecrite par une story (<see cref="PourRepetition"/>).</summary>
     public bool Provisoire { get; init; }
+
+    /// <summary>Regle « non reprise » : la preuve que la table est morte, reprise au rapport de la table.</summary>
+    public string? Preuve { get; init; }
 
     /// <summary>
     /// Ce que deviennent les lignes REJETEES de la table (SiLienCasse = Rejeter) : la regle de reprise ecrite par le
@@ -74,11 +90,15 @@ public sealed record RegleTable(string Table, SorteRegle Sorte, string Story, IR
     /// identifiants, memes controles de fin --, au lieu de sa copie v2.X. Null : copie telle quelle.</summary>
     public CibleFiche? Cible { get; init; }
 
-    public string Libelle => Sorte == SorteRegle.TelleQuelle
-        ? Cible is { } c
-            ? $"colonne par colonne vers {c.TableV3} ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")})"
-            : $"{(Provisoire ? "PROVISOIRE, " : "")}telle quelle ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")})"
-        : $"reprise « {Reprise} » ({Story})";
+    public string Libelle => Sorte switch
+    {
+        SorteRegle.TelleQuelle when Cible is { } c
+            => $"colonne par colonne vers {c.TableV3} ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")})",
+        SorteRegle.TelleQuelle
+            => $"{(Provisoire ? "PROVISOIRE, " : "")}telle quelle ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")})",
+        SorteRegle.NonReprise => $"non reprise ({Story}) : {Preuve}",
+        _ => $"reprise « {Reprise} » ({Story})",
+    };
 }
 
 /// <summary>

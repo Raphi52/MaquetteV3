@@ -79,15 +79,19 @@ internal static class ApercuEtatV2
     {
         if (!await ColonnesAsync(baseGreffe, null, ct)) return null;
         Parametres? etat;
+        string? liste;
         await using (var cmd = new SqlCommand(
             "SELECT DMNED_TYPE_GENERATION, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", baseGreffe))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (!await r.ReadAsync(ct)) return null;
-            etat = Lire(r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1));
+            liste = r.IsDBNull(1) ? null : r.GetString(1);
+            etat = Lire(r.IsDBNull(0) ? null : r.GetString(0), liste);
         }
         if (etat is null) return null;
+        // Une maquette que la V3 fabrique elle-meme (Socle/Editions, lot 4 du plan-72560f4a) : le vrai document plutot que le tableau generique.
+        if (await Editions.MaquettesV3.DocumentAsync(baseGreffe, liste, ct) is { } document) return document;
         var nom = NomFichier(etat.Titre, idEdition);
         if (!EstUneLecture(etat.Requete)) return new DocumentEdition(nom, null, null, PasUneLecture);
         var (colonnes, lignes, tronque) = await LignesAsync(baseGreffe, etat.Requete, ct);

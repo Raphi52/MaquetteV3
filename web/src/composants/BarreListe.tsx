@@ -103,7 +103,7 @@ function BoutonExporter({ exporter }: { exporter: () => Promise<IssueExport> }) 
  * du champ et cet effet n'etait pas prise (rouge intermittent d'EcranSupervision.test.tsx sous charge, reproduit par le test « des que le
  * champ est affiche »).
  */
-export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons: recus = [], offerts = [], montrerTout, dessous, exporter, children }: {
+export function BarreListe({ titre, titreMontre = false, synthese, detail, filtre, jetons: recus = [], offerts = [], montrerTout, dessous, exporter, classe, children }: {
   titre: string
   /** Montre a cote du champ ; sinon, avec un champ, il n'est que lu par un lecteur d'ecran. */
   titreMontre?: boolean | undefined
@@ -118,6 +118,8 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   dessous?: ReactNode
   /** « Exporter » : la liste affichee en classeur (exporterClasseur, ListeModerne.tsx) ; absent, pas de bouton. */
   exporter?: (() => Promise<IssueExport>) | undefined
+  /** Une classe de plus sur la barre : « rig-panneau » la peint en panneau, de la matiere choisie dans les reglages (rig-panneaux.css). */
+  classe?: string | undefined
   /** A droite du compte : le bouton « Filtres », le choix « Un dossier | Par lot ». */
   children?: ReactNode
 }) {
@@ -210,7 +212,7 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
   }
 
   return (
-    <div ref={barre} className={`rig-lm-tete${filtre ? '' : ' rig-lm-tete--sans-champ'}${dessous ? ' rig-lm-tete--dessous' : ''}`}>
+    <div ref={barre} className={`rig-lm-tete${filtre ? '' : ' rig-lm-tete--sans-champ'}${dessous ? ' rig-lm-tete--dessous' : ''}${classe ? ` ${classe}` : ''}`}>
       <span className="rig-lm-tete__tour" aria-hidden="true"><i /></span>
       {filtre && <svg className="rig-lm-tete__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>}
       {jetons.length > 0 && (

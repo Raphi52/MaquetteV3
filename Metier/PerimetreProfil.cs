@@ -52,13 +52,13 @@ public static class PerimetreProfil
         ["PROC_DEPOTJUD"] = Jud, ["PROC_DEP"] = Jud, ["PROC_DEPPCM"] = Jud,
         ["PROC_VJUD"] = Jud,
         ["PROC_ACTEUR_JUD"] = Jud,
-        ["PROC_MJUD"] = Jud, ["PROC_MPC"] = Jud,
+        ["PROC_MJUD"] = Jud, ["PROC_MPC"] = Jud, ["PROC_CHM"] = Jud, // CHM : refait au lot 8 du plan-72560f4a (19/12/2026)
         ["PROC_GESTAUDS"] = Jud, ["PROC_COMPO"] = Jud,
         ["PROC_PREAUD"] = Jud, ["PROC_GCONV"] = Jud, ["PROC_MPCS"] = Jud,
         ["PROC_AUDIENCE"] = Jud, ["PROC_RETAUD"] = Jud, ["PROC_LISTE_DELIBERES"] = Jud,
         ["PROC_REDA"] = Jud, ["PROC_REDA_MASSE"] = Jud,
         ["PROC_DEST_REDA"] = Jud, ["PROC_SIGNJUD"] = Jud,
-        ["PROC_ORDOSIGN"] = Jud,
+        ["PROC_ORDOSIGN"] = Jud, ["PROC_IMPLEG"] = Jud, // IMPLEG : idem
         ["PROC_GEDJUD"] = Jud, ["PROC_SDEMATJUD"] = Jud,
 
         // ---- Endettement : injonctions de payer, creances, recouvrement.

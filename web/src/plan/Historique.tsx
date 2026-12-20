@@ -3,9 +3,11 @@
 // « Suivi » de la colonne de droite) : les pieces datees de l'affaire, la plus
 // recente en tete, groupees par annee -- date, point, puis le libelle et son
 // origine sur deux lignes. Le point prend la couleur du LISERE de sa rubrique
-// dans l'arbre (or pour une piece RCS hors rubrique, bleu pour une piece
-// judiciaire) : on voit ce qui va ensemble. Un clic ouvre la piece et la montre
-// choisie dans l'arbre (geste « historiqueOuvrir »).
+// dans l'arbre (l'accent du panneau pour une piece RCS hors rubrique, bleu pour
+// une piece judiciaire) : on voit ce qui va ensemble. Un clic ouvre la piece et la
+// montre choisie dans l'arbre (geste « historiqueOuvrir »). Les pieces sont les
+// lignes douces de la liste de Commandes web (19/12/2026, plan-206476cf, lot 4 ;
+// wwwroot/rig-accueil.css, « L'HISTORIQUE DES PIECES »).
 //
 // TOUTES les pieces, dans une liste qui defile et prend la hauteur de la
 // colonne (passe de finition du 19/11/2026) : les 7 dernieres puis « tout
@@ -48,9 +50,9 @@ function point(p: PieceHistoriqueVue): { className: string, style?: CSSPropertie
 export function HistoriqueDossier({ pieces, plan, avis }: ProprietesHistorique) {
   if (pieces.length === 0 && !avis) return null
   return (
-    <section className="rig-chrono" aria-label="Historique des pièces">
+    <section className="rig-chrono rig-panneau" aria-label="Historique des pièces">
       <div className="rig-chrono__entete">
-        <span className="rig-chrono__titre">Historique des pièces · {pieces.length}</span>
+        <span className="rig-chrono__titre">Historique des pièces <b>{pieces.length}</b></span>
       </div>
       {avis && <AvisPieces {...avis} plan={plan} />}
       <ol className="rig-chrono__liste">

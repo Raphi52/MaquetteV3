@@ -77,13 +77,17 @@ public static class EcritureScannerDefaut
     /// <summary>
     /// Ce que l'instance de <paramref name="baseGreffe"/> tient de la base V2 <paramref name="baseV2"/> : 0 = ni la base ni sa table
     /// UTILISATEUR, 1 = UTILISATEUR sans SCANNER, 2 = les deux. Partagé avec la lecture de la fiche (LectureScanners.ScannerFicheV2Async).
+    /// Une base hors ligne (le jour J coupe la V2 ainsi) compte comme absente : DB_ID la trouve, mais la lire lève l'erreur 942 -- d'où le
+    /// test de son état AVANT tout OBJECT_ID, dans une autre branche du IF (mesuré le 19/12/2026, lot 7 du plan-72560f4a : 500 sur la liste
+    /// des scanners de la copie de dev, base V2 hors ligne ; tests/SansV2Check, section 5).
     /// </summary>
     internal static async Task<int> EtatBaseV2Async(SqlConnection baseGreffe, string baseV2, CancellationToken ct)
     {
         var b = Sql.Q(baseV2);
         await using var cmd = new SqlCommand($"""
-            SELECT CASE WHEN DB_ID(@base) IS NULL OR OBJECT_ID(N'{b}.dbo.UTILISATEUR') IS NULL THEN 0
-                        WHEN OBJECT_ID(N'{b}.dbo.SCANNER') IS NULL THEN 1 ELSE 2 END
+            IF DB_ID(@base) IS NULL OR DATABASEPROPERTYEX(@base, 'Status') <> N'ONLINE' SELECT 0;
+            ELSE SELECT CASE WHEN OBJECT_ID(N'{b}.dbo.UTILISATEUR') IS NULL THEN 0
+                             WHEN OBJECT_ID(N'{b}.dbo.SCANNER') IS NULL THEN 1 ELSE 2 END;
             """, baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@base", SqlDbType.NVarChar, 128) { Value = baseV2 });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);

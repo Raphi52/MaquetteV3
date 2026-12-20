@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc des ECHANGES de la V3 avec l'exterieur (lot 3 du plan-72560f4a, 19/12/2026) : les avis RCS pour la Banque de France
+       (Serveur/Socle/Echanges) joues sur des bases jetables, et compares au CODE DE RIG v2 joue sur les memes donnees (le temoin
+       OracleV2/, compile depuis les sources V2 : RIGV2_SOURCES, D:\RigApplication\Source par defaut). Il lui faut le SQL Server
+       de developpement (docker compose up -d) et le pack .NET Framework 4.8 du poste (le temoin tourne comme la V2).
+       Aucun envoi : la V3 depose le fichier dans un dossier temporaire, le temoin n'envoie rien. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EchangesCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Demat.cs" />
+    <Compile Include="Lrar.cs" />
+    <Compile Include="LrarEnvoi.cs" />
+    <Compile Include="Bodacc.cs" />
+    <Compile Include="Inpi.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+    <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
+    <ProjectReference Include="OracleV2/OraclePlieuse.proj" />
+  </ItemGroup>
+</Project>

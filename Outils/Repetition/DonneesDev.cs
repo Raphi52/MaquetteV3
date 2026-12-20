@@ -89,6 +89,14 @@ public static class PreparationDonneesDev
             {
                 Noter($"donnees de developpement deja pretes ({precedentes.PrepareesLe:dd/MM/yyyy HH:mm}) : {precedentes.BaseV3}, agent {precedentes.Compte} ; --refaire pour les refaire");
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
+                // La copie (la base V2 du greffe en dev) hors ligne : la V3 vit sans elle, le jeu en place sert. Les deux etapes qui suivent
+                // la LISENT (modeles de courriel, complement) : sautees et dites. Mesure le 19/12/2026 (lot 7 du plan-72560f4a, repetition
+                // du jour J sans la V2) : copie OFFLINE -> « Cannot open database ... Login failed », code 1, et verifier-copie.ps1 s'arretait.
+                if (await InjoignableAsync(chaine(precedentes.Copie), ct) is { } motif)
+                {
+                    Noter($"ATTENTION : copie V2 {precedentes.Copie} injoignable ({motif}) : modeles de courriel et complement sautes ; le jeu en place sert tel quel");
+                    return precedentes;
+                }
                 // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
                 if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
                     Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
@@ -511,6 +519,221 @@ public static class PreparationDonneesDev
         return [.. tables.Select(t => new CasCopie($"dossier des taches : {t.Table}", t.Table, t.Filtre, 20_000))];
     }
 
+    /// <summary>
+    /// LES AFFAIRES DES EDITIONS V2 DE REFERENCE du banc tests\EditionsCheck (lot 4 du plan-72560f4a, 19/12/2026) : la V3 y fabrique trois
+    /// editions de RIG v2 depuis sa base, comparees au document que RIG v2 a produit sur la meme affaire. Les documents V2 lisibles dans GED_RIG
+    /// (les plus anciens sont passes dans VidiGED) sont recents ; aucune de leurs affaires n'etait dans la copie du 01/12 (mesure sur RIG_DEV,
+    /// lecture seule) : les avis d'admission de la demande 7024783 (PC 2023RJ0279, 38 creances), le bordereau LRAR 4431521 et les 37 lettres de
+    /// son groupe d'impression, le releve de compte PC 4438116 du client 518009 (KERIA, 220 factures, 7 ventilations). Les organes (GERER_PC),
+    /// les articles des factures et les adresses suivent par les liens enfants ; creanciers, mandataires, payeurs et encaissements en parents.
+    /// Le destinataire d'un avis est un parametre de son edition : le banc le lit sur l'edition V2, la copie n'a pas besoin de ses DEMANDE_EDITION.
+    /// </summary>
+    // fix-ok: causes mesurees le 19/12/2026 -- PARAM_EDITIONS (deja dans la copie) n'a pas de cle primaire : le complement l'a refuse (« une ligne
+    // y serait copiee deux fois ») ; les DEMANDE_EDITION de la demande 7024783 et la PC du client 518009 ne servent pas au banc, retirees :
+    // l'insertion de DEMANDE_EDITION demandait au SQL Docker sature (4 Go) ~285 Mo de memoire, qu'il n'accordait pas en 20 min
+    // (sys.dm_exec_query_memory_grants ; cible du pool 212 a 242 Mo).
+    private static CasCopie[] EditionsDeReference()
+    {
+        const string pc = "SELECT PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = '2023RJ0279'";
+        const string groupe = "'06AEFAFC-1784-644D-8A79-A8B6B9D71706'";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("PROCEDURE_COLLECTIVE", "PRCLL_NUM_PC = '2023RJ0279'", 1),
+            ("CREANCE_PC", $"CRNPC_ID_PRCLL IN ({pc})", 200),
+            ("DEMANDE_EDITION", $"DMNED_NUM_GROUPE = {groupe}", 100),
+            ("LRAR_INFOS", $"LRARI_NUM_LRAR IN (SELECT de.DMNED_NUM_LRAR FROM dbo.DEMANDE_EDITION de WHERE de.DMNED_NUM_GROUPE = {groupe})", 100),
+            ("GROUPE_IMPRESSION", $"GPIMP_NUM_GROUPE = {groupe}", 1),
+            ("CLIENT", "CLIEN_ID_CLIEN = 518009", 1),
+            ("FACTURE", "FACTU_ID_CLIEN = 518009", 400),
+            ("VENTILATION", "VENTI_ID_CLIEN = 518009", 100),
+        ];
+        return [.. tables.Select(t => new CasCopie($"editions V2 de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LES AFFAIRES DES MODELES « RIG .html » DE REFERENCE du banc tests\EditionsCheck (ModelesHtml.cs ; lot 1 du plan-e9308773, 19/12/2026) : la V3
+    /// y extrait les donnees de quatre editions de RIG_DEV dont RIG v2 a produit le document. Mesure sur RIG_DEV et la copie du 01/12 (lecture seule) :
+    ///   - la lettre d'envoi 4450383 et le certificat de depot des comptes 4450385 de la demande 7062753 (DCA dematerialise d'AATLANTIDE, dossier
+    ///     21246, 27/11/2026) : la demande, ses quatre editions (les pieces jointes de la lettre), son action 1550681, son depot 1029899, son
+    ///     exercice 633865, l'inscrit PM et les etablissements du dossier (le siege du certificat), la facture de la demande. Une demande plus
+    ///     recente (7080016, 02/12/2026) ne convient pas : ses editions sont nees apres la copie du 01/12, que le complement ne prend pas ;
+    ///   - la feuille code-barre 4435248 (demande 7036610, evenement 1718564) : manquaient la demande et son DOSSIER_DEMANDE ;
+    ///   - le certificat de depot PC 4433365 (demande 7033704, depot 130022) : manquaient le depot, son evenement 1718186, sa PC 28513 (entreprise
+    ///     212818, dossier 186418, instance 498158) et le premier etablissement de la PC. Les parents (adresses, codes) suivent.
+    /// </summary>
+    private static CasCopie[] ModelesHtmlDeReference()
+    {
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", "DMND_ID_DMND IN (7062753, 7036610, 7033704)", 3),
+            ("DOSSIER_DEMANDE", "DSSDM_ID_DMND IN (7036610, 7033704)", 20),
+            ("DEMANDE_EDITION", "DMNED_ID_DMND = 7062753", 20),
+            ("ACTION_RCS", "ACTRC_ID_ACTRC = 1550681", 1),
+            ("DOSSIER_RCS", "DSSRC_ID_DSRCS = 21246", 1),
+            ("INSCRIT_PM", "INSPM_ID_DSRCS = 21246", 2),
+            ("ETABLISSEMENT", "ETBLS_ID_DSRCS = 21246", 20),
+            ("DEPOT_RCS", "DPTRC_ID_DPTRC = 1029899", 1),
+            ("EXERCICE", "EXRCC_ID_EXRCC = 633865", 1),
+            ("FACTURE", "FACTU_NUM_DEMANDE = 'D2631000251'", 5),
+            ("DEPOT_PC", "DPTPC_ID_DPTPC = 130022", 1),
+            ("EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR IN (1718186, 1718564)", 2),
+            ("ENTREPRISE", "ENTRP_ID_RPRTR = 212818", 1),
+            ("DOSSIER_RCS", "DSSRC_ID_DSRCS = 186418", 1),
+            ("INSCRIT_PP", "INSPP_ID_DSRCS = 186418", 2),
+            ("PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL = 28513", 1),
+            ("INSTANCE", "INSTN_ID_INSTN = 498158", 1),
+            ("ETABLISSEMENT_PC", "ETBPC_ID_PRCLL = 28513", 20),
+        ];
+        return [.. tables.Select(t => new CasCopie($"modeles RIG .html de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LES AFFAIRES DES EDITIONS DES PROCESSUS EDIT_EPI, EDIT_INS, EDIT_EP, EDIT_EPRI, EDIT_PC ET ALL_INSCRIPTIONS_LOT2 du banc tests\EditionsCheck
+    /// (ModelesHtmlProcessus.cs ; lot 10 du plan-e9308773, 19/12/2026) : la V3 y extrait le XML de donnees de chaque demande d'edition de la serie
+    /// de editions.md (un modele RIG .html dont la fusion de la V3 sort identique a RIG v2), compare a celui que RIG v2 a pose en GED. Ces 188
+    /// editions portent 147 demandes ; la copie du 01/12 n'en avait que 3, sans aucun DOSSIER_DEMANDE (mesure sur RIG_DEV et la copie, lecture
+    /// seule). Les editions elles-memes y sont, comme la V3 en service lit les siennes (destinataire, parametres). Le moteur C++ de RIG v2
+    /// trouve les entites d'une demande par DOSSIER_DEMANDE (2J instance, 2V evenement, 2P procedure collective,
+    /// 2R prevention) : les entites qu'il nomme, leurs decisions, chefs de demande et de decision, appels (l'audience suit par sa cle), juges de
+    /// l'instance, et de la PC ou de la prevention les dirigeants, l'entourage et les etablissements ; les parties, evenements, instances et
+    /// organes suivent par les liens enfants, les mandataires, juges, adresses et entreprises par leurs cles.
+    /// </summary>
+    private static CasCopie[] ModelesHtmlProcessusDeReference()
+    {
+        const string editions = """
+            3948454, 4100386, 4250700, 4270802, 4270808, 4422847, 4423110, 4423124, 4423416, 4424629, 4426897, 4426899, 4426916, 4428215, 4428503,
+            4428863, 4429448, 4429520, 4429626, 4429630, 4430358, 4430360, 4430806, 4431177, 4431190, 4431305, 4431353, 4431447, 4431463, 4431466,
+            4431813, 4432107, 4432109, 4432554, 4432699, 4432702, 4432704, 4433018, 4433384, 4433503, 4433504, 4446290, 4447168, 4447173, 4447177,
+            4447178, 4447180, 4447182, 4447224, 4447239, 4447240, 4447242, 4447244, 4447246, 4447247, 4447249, 4447250, 4447253, 4447254, 4447256,
+            4447257, 4447258, 4447259, 4447260, 4447262, 4447263, 4447264, 4447265, 4447267, 4447273, 4447279, 4447280, 4447281, 4447282, 4447296,
+            4447298, 4447343, 4447347, 4447352, 4447362, 4447363, 4447364, 4447370, 4447371, 4447377, 4447388, 4447390, 4447396, 4447404, 4447406,
+            4447411, 4447412, 4447443, 4447455, 4447456, 4447457, 4447458, 4447461, 4447466, 4447469, 4447470, 4447473, 4447475, 4447502, 4447508,
+            4447519, 4447520, 4447525, 4447529, 4447574, 4447577, 4447584, 4447617, 4447622, 4447627, 4447630, 4447644, 4447658, 4447674, 4447675,
+            4447677, 4447752, 4447897, 4447898, 4447900, 4447901, 4447903, 4447904, 4447905, 4447906, 4447907, 4447913, 4447919, 4447930, 4447932,
+            4447933, 4447934, 4447938, 4447939, 4447946, 4447948, 4447951, 4447954, 4447956, 4447958, 4447969, 4447970, 4447996, 4448010, 4448104,
+            4448156, 4448158, 4448163, 4448189, 4448202, 4448226, 4448255, 4448258, 4448264, 4448275, 4448277, 4448279, 4448280, 4448403, 4448404,
+            4448405, 4448509, 4448529, 4448552, 4448561, 4448563, 4448566, 4448567, 4448569, 4449440, 4449442, 4449460, 4450654, 4450874, 4451239,
+            4451243, 4451510, 4451519, 4451618, 4451813, 4451866, 4453031, 4453076
+            """;
+        var demandes = $"SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions})";
+        string Sequence(string code) => $"SELECT TRY_CONVERT(int, dd.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS dd " +
+                                        $"WHERE dd.DSSDM_CODE_SEQUENCEUR = '{code}' AND dd.DSSDM_ID_DMND IN ({demandes})";
+        var evenements = $"{Sequence("2V")} UNION SELECT TRY_CONVERT(int, e.EVNPR_ID_EVNPR) FROM dbo.EVENEMENT_PROCEDURE AS e JOIN dbo.DEMANDE_EDITION AS de " +
+                         $"ON de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND de.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE WHERE de.DMNED_ID_DMNED IN ({editions})";
+        var instances = $"{Sequence("2J")} UNION SELECT e.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var pcs = $"{Sequence("2P")} UNION SELECT i.INSTN_ID_PRCLL FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
+                  $"UNION SELECT e.EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        var preventions = $"{Sequence("2R")} UNION SELECT i.INSTN_ID_PREVE FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_INSTN IN ({instances}) " +
+                          $"UNION SELECT e.EVNPR_ID_PREVE FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 200),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})", 200),
+            ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN ({demandes})", 2000),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN ({evenements})", 400),
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 400),
+            ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({pcs})", 300),
+            ("PREVENTION", $"PREVE_ID_PREVE IN ({preventions})", 100),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 3000),
+            ("CHEF_DEMANDE", $"CHFDM_ID_INSTN IN ({instances})", 3000),
+            ("CHEF_DECISION", $"CHDCS_ID_CHFDM IN (SELECT c.CHFDM_ID_CHFDM FROM dbo.CHEF_DEMANDE AS c WHERE c.CHFDM_ID_INSTN IN ({instances}))", 3000),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 3000),
+            ("INSTANCE_JUGE", $"JUGIN_ID_INSTN IN ({instances})", 1000),
+            ("GERER_PC", $"GRRPC_ID_PREVE IN ({preventions})", 500),
+            ("DIRIGEANT_PC", $"DRGPC_ID_PRCLL IN ({pcs}) OR DRGPC_ID_PREVE IN ({preventions})", 2000),
+            ("ENTOURAGE_PC", $"ERGPC_ID_PRCLL IN ({pcs}) OR ERGPC_ID_PREVE IN ({preventions})", 2000),
+            ("ETABLISSEMENT_PC", $"ETBPC_ID_PRCLL IN ({pcs})", 2000),
+        ];
+        return [.. tables.Select(t => new CasCopie($"editions des processus de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LES FACTURES DE REFERENCE du banc tests\EditionsCheck (Factures.cs ; lot 2 du plan-e9308773, 19/12/2026) : la V3 y refait la facture
+    /// FACT_3_IMP de treize editions de RIG_DEV dont RIG v2 a range le PDF, nees avant la copie du 01/12/2026 (une ligne nee apres n'entre pas) et
+    /// dont l'affaire n'a pas bouge apres l'edition (mesure sur RIG_DEV, lecture seule). La facture imprime le resume de son AFFAIRE : les
+    /// demandes de l'affaire, ses factures (leurs articles suivent par l'enfant d'une facture), ses ventilations (l'encaissement en parent, ses
+    /// autres ventilations en enfants, l'affaire en parent) et leurs reversements INPI ; le client et l'adresse de la facture n'ont pas de cle
+    /// etrangere dans RIG_DEV : cas a part (les adresses du client suivent par l'enfant d'un client). Et le tarif (ARTICLE : 467 des 6 090
+    /// articles de RIG_DEV dans la copie du 01/12) de leurs codes d'article : le type d'un article (titre, prestation) et sa nomenclature.
+    /// </summary>
+    private static CasCopie[] FacturesDeReference()
+    {
+        const string factures = "'26-020384', '26-019471', '26-022319', '26-019489', '26-021602', '26-019473', '26-019474', '26-019423', '26-019412', " +
+                                 "'26-019378', '26-019355', '26-011385', '25-090336'";
+        const string affaires = "SELECT d.DMND_ID_AFFRE FROM dbo.DEMANDE AS d JOIN dbo.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE " +
+                                $"WHERE f.FACTU_NUMERO_FACTURE IN ({factures})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_AFFRE IN ({affaires})", 200),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT d.DMND_NUM_DEMANDE FROM dbo.DEMANDE AS d WHERE d.DMND_ID_AFFRE IN ({affaires}))", 100),
+            ("VENTILATION", $"VENTI_ID_AFFRE IN ({affaires})", 200),
+            ("INPI_REVERSEMENTS", $"INPIRV_ID_ENCMT IN (SELECT v.VENTI_ID_ENCMT FROM dbo.VENTILATION AS v WHERE v.VENTI_ID_AFFRE IN ({affaires}))", 50),
+            ("CLIENT", $"CLIEN_ID_CLIEN IN (SELECT FACTU_ID_CLIEN FROM dbo.FACTURE WHERE FACTU_NUMERO_FACTURE IN ({factures}))", 20),
+            ("ADRESSE_BASE", $"ADRBS_ID_ADRBS IN (SELECT FACTU_ID_ADRBS FROM dbo.FACTURE WHERE FACTU_NUMERO_FACTURE IN ({factures}))", 20),
+            ("ARTICLE", "ARTCL_CODE_ARTICLE_RIG = 'LIBRE' OR ARTCL_CODE_ARTICLE_RIG IN (SELECT a.ARTUT_CODE_ARTICLE FROM dbo.ARTICLE_UTILISE AS a " +
+                        $"JOIN dbo.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN dbo.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE " +
+                        $"WHERE d.DMND_ID_AFFRE IN ({affaires}))", 2000),
+        ];
+        return [.. tables.Select(t => new CasCopie($"factures de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LES BORDEREAUX DE NUMERISATION DE REFERENCE du banc tests\EditionsCheck (DocumentsWord.cs ; lot 4 du plan-e9308773, 19/12/2026) : la V3 y
+    /// refait le bordereau CDCA_2_IMP de six depots des comptes de RIG_DEV dont RIG v2 a range le document entre le 28/04 et le 23/11/2026 (avant,
+    /// RIG_DEV editait sous le greffe 3801 et ses documents ne sont plus dans GED_RIG ; apres le 01/12, la copie ne les a pas) : un acte (7072426,
+    /// 7036791, 7034159, 7038273), deux actes et publicite restreinte (7031976), dossier de type D1 (7029864). Mesure sur la copie du 01/12
+    /// (lecture seule) : il manquait l'inscrit PM, les etablissements et les evenements RCS de plusieurs d'entre eux. La demande, son action RCS,
+    /// le depot (et celui qu'il annule), ses actes, son exercice, ses evenements, le dossier et son inscrit, ses etablissements, le DEMAT_DCA ;
+    /// adresses et entreprises suivent en parents.
+    /// </summary>
+    private static CasCopie[] BordereauxDeReference()
+    {
+        const string demandes = "7072426, 7036791, 7034159, 7038273, 7031976, 7029864";
+        const string actions = $"SELECT DMND_ID_ACTRC FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})";
+        const string depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC IN ({actions})";
+        const string dossiers = $"SELECT DMND_ID_DSRCS FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 6),
+            ("ACTION_RCS", $"ACTRC_ID_ACTRC IN ({actions})", 6),
+            ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots}) OR DPTRC_NUM_DEPOT IN (SELECT r.DPTRC_NUM_DEPOT_ANNULE FROM dbo.DEPOT_RCS AS r WHERE r.DPTRC_ID_DPTRC IN ({depots}))", 12),
+            ("ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})", 30),
+            ("EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT r.DPTRC_ID_EXRCC FROM dbo.DEPOT_RCS AS r WHERE r.DPTRC_ID_DPTRC IN ({depots}))", 6),
+            ("EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN ({actions})", 20),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})", 6),
+            ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})", 12),
+            ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})", 12),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})", 60),
+            ("DEMAT_DCA", $"DMTDCA_ID_DMND IN ({demandes})", 6),
+        ];
+        return [.. tables.Select(t => new CasCopie($"bordereaux de numerisation de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LES DOSSIERS DES KBIS DE REFERENCE du banc tests\EditionsCheck (Kbis.cs ; lot 3 du plan-e9308773, 19/12/2026) : la V3 y compose l'extrait Kbis
+    /// depuis sa base, compare a celui que RIG v2 a imprime (edition KBISXML_1_PDF en GED, ou KBIS_XML.KBIS_PDF). Mesure sur la copie du 01/12
+    /// (lecture seule) : AATLANTIDE (1994B01022) n'y avait que son inscrit et ses etablissements, les cinq autres rien. Le dossier en entier pour
+    /// ce que l'extrait lit (<see cref="DossierEntier"/>, sans ses editions, notes et beneficiaires), et les noms de domaine de l'inscrit.
+    /// </summary>
+    private const string DossiersKbis = """
+        SELECT s.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS s
+        WHERE s.DSSRC_NUM_GESTION IN ('1994B01022', '2015D00863', '2022A01620', '2020B00686', '2024B00566', '2011B00953')
+        """;
+
+    private static CasCopie[] KbisDeReference()
+    {
+        string[] horsExtrait = ["DEMANDE_EDITION", "NOTE_DOSSIER_RCS", "NOTE_ACTION_RCS", "BENEFICIAIRE_EFFECTIF", "BEN_EFFEC_MODAL_CTRL", "TNS",
+                                "TNS_BENEFICIAIRE", "CONTRAT_APPUI", "INSAISISSABILITE"];
+        return [new("kbis de reference : DOSSIER_RCS", "DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({DossiersKbis})", 6),
+            .. DossierEntier().Where(c => !horsExtrait.Contains(c.Table)).Select(c => c with
+            {
+                Nom = c.Nom.Replace("dossier des taches", "kbis de reference", StringComparison.Ordinal),
+                Filtre = c.Filtre.Replace(GrappeCopie.Marque, DossiersKbis, StringComparison.Ordinal),
+            }),
+            new("kbis de reference : NOMDOMAINE_PM", "NOMDOMAINE_PM",
+                $"NODOMPM_ID_INSPM IN (SELECT p.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS IN ({DossiersKbis}))", 50)];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -687,6 +910,12 @@ public static class PreparationDonneesDev
                 $"AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat}))", 80),
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
+            .. EditionsDeReference(),
+            .. ModelesHtmlDeReference(),
+            .. ModelesHtmlProcessusDeReference(),
+            .. FacturesDeReference(),
+            .. BordereauxDeReference(),
+            .. KbisDeReference(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],
@@ -790,6 +1019,18 @@ public static class PreparationDonneesDev
             if (await cmd.ExecuteScalarAsync(ct) is null or DBNull) return nom;
         }
         return null;
+    }
+
+    /// <summary>Le motif si la base ne s'ouvre pas (hors ligne, detachee, droits) ; null si elle s'ouvre.</summary>
+    private static async Task<string?> InjoignableAsync(string chaine, CancellationToken ct)
+    {
+        try
+        {
+            await using var cn = new SqlConnection(chaine);
+            await cn.OpenAsync(ct);
+            return null;
+        }
+        catch (SqlException e) { return e.Message.ReplaceLineEndings(" "); }
     }
 
     /// <summary>Seules les bases de repetition se suppriment ici (comme la commande « supprimer »).</summary>

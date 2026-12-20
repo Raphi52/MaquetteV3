@@ -1,32 +1,58 @@
 #!/usr/bin/env node
-// LE CLIENT DES MAINS DE JARVITEL : ce qu'Autowin lance pour agir dans l'application RIG de l'agent (plan « Jarvitel
-// agit dans RIG », decision 4, 18/12/2026). Node seul, sans dependance. Mode d'emploi : docs/jarvitel-mains.md.
+// LE CLIENT DES MAINS DE JARVITEL : ce qu'Autowin lance pour agir dans l'application RIG de l'agent (plan « Jarvitel agit dans
+// RIG », decision 4, 18/12/2026 ; par le serveur RIG V3 : plan-9741df71, lot 4, 19/12/2026). Node 18 ou plus, sans dependance.
+// Mode d'emploi : docs/jarvitel-mains.md.
 //
 //   node Outils/Jarvitel/rig.mjs outils                          le catalogue des outils
 //   node Outils/Jarvitel/rig.mjs lire <outil> [<json>|@fichier]  un outil de lecture
 //   node Outils/Jarvitel/rig.mjs agir <outil> [<json>|@fichier]  un outil d'ecriture : prepare, attend l'agent, ecrit
 //   node Outils/Jarvitel/rig.mjs attendre <id>                   reprend l'attente d'une demande d'ecriture
-//   option --app <pid> : l'application visee (sinon l'application vivante la plus recente)
+//   option --fil <conv-N> : l'echange Jarvitel vise ; sans elle, le fil qu'Autowin pose dans le tour (AUTOWIN_CONVERSATION_ID d'un
+//     run, sinon AUTOWIN_FIL_DU_CHAT d'un tour de chat, voir filDuTour). Sans echange lisible, rien ne part (code 1).
 //
-// L'application ecrit sa porte dans %LOCALAPPDATA%\RigV3\porte-jarvitel-<pid>.json (RIGV3_PORTES la remplace) :
-// port sur 127.0.0.1 et jeton du lancement (Pont/PorteJarvitel.cs). Le jeton ne sort jamais d'ici : ni sur stdout, ni
-// dans un message.
+// LE CHEMIN : rig.mjs tourne sur la machine d'Autowin ; il n'atteint jamais le poste de l'agent. Il appelle le serveur RIG V3
+// (RIGV3_SERVEUR) avec la cle du relais (RIGV3_JARVITEL_CLE, en-tete X-RigV3-Jarvitel-Cle), lus dans l'environnement, sinon dans
+// les variables de l'utilisateur Windows (voir reglages) ; le serveur remet l'appel a
+// l'application qui a ouvert CET echange -- son agent, son greffe, sa session -- et a elle seule
+// (Serveur/Socle/Jarvitel/ModuleMainsJarvitel.cs). Chaque geste ecrit au journal de RIG dit alors « par Jarvitel », et chaque
+// ecriture confirmee se relit dans la conversation de l'agent. La cle ne sort jamais d'ici : ni sur stdout, ni sur stderr.
 //
-// Sortie : un objet JSON sur stdout (le resultat, ou { erreur, motif }) ; un mot en clair sur stderr.
+// Sortie : un objet JSON sur stdout (le resultat, ou { erreur, motif, code }) ; un mot en clair sur stderr.
 // Codes de sortie :
-//   0 fait            1 mauvais usage (arguments, parametres refuses)   2 porte absente (application fermee)
-//   3 jeton refuse    4 outil inconnu                                    5 refuse par l'agent (ou sans reponse)
+//   0 fait            1 mauvais usage (arguments, parametres refuses, aucun echange vise)
+//   2 application absente (echange inconnu, application de l'echange fermee ou muette, serveur injoignable)
+//   3 cle absente ou refusee (ou serveur sans cle)   4 outil inconnu   5 refuse par l'agent (ou sans reponse)
 //   6 erreur de l'outil
+//
+// Banc : node --test Outils/Jarvitel/rig.test.mjs (aussi dans .\tests.ps1, groupe NodeOutils).
 
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import http from 'node:http'
-import os from 'node:os'
-import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-const CODES = { fait: 0, usage: 1, porteAbsente: 2, jeton: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 }
+export const CODES = Object.freeze({ fait: 0, usage: 1, applicationAbsente: 2, cle: 3, outilInconnu: 4, refuse: 5, erreurOutil: 6 })
 const ATTENTE_MS = 1000
+// Le fil Autowin, tel que le serveur le lit (RoutesIdentite.FilJarvitel).
+const FIL = /^conv-\d{1,12}$/
+// Contrats/Jarvitel/BoiteJarvitel.cs (RoutesBoiteJarvitel.EnTeteCle) et MainsJarvitel.cs (MotifsMainsJarvitel).
+const EN_TETE_CLE = 'X-RigV3-Jarvitel-Cle'
+const MOTIFS_APPLICATION = ['echange-inconnu', 'application-fermee', 'delai']
 
-class Fin extends Error {
+/**
+ * Le fil du tour d'Autowin qui lance ce client, dans l'ordre de filDeLAgent (D:\AutoWinOS\scripts\bureau-cache-registre.mjs) : celui
+ * d'un RUN (AUTOWIN_CONVERSATION_ID), sinon celui d'un TOUR DE CHAT (AUTOWIN_FIL_DU_CHAT : le seul qu'Autowin pose quand Jarvitel
+ * repond a l'agent, D:\AutoWinOS\src\main\providers\claude.ts ; agy.ts y efface meme AUTOWIN_CONVERSATION_ID). Le premier lisible ;
+ * null sans aucun.
+ */
+function filDuTour (env) {
+  for (const brut of [env.AUTOWIN_CONVERSATION_ID, env.AUTOWIN_FIL_DU_CHAT]) {
+    const lu = String(brut ?? '').trim()
+    if (FIL.test(lu)) return lu
+  }
+  return null
+}
+
+export class Fin extends Error {
   constructor (code, erreur, motif, details) {
     super(erreur)
     this.code = code
@@ -35,88 +61,75 @@ class Fin extends Error {
   }
 }
 
-function dossierDesPortes () {
-  if (process.env.RIGV3_PORTES) return process.env.RIGV3_PORTES
-  const local = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
-  return path.join(local, 'RigV3')
+const REGLAGES = ['RIGV3_SERVEUR', 'RIGV3_JARVITEL_CLE']
+/** La cle des variables de l'utilisateur Windows. Le banc lit la sienne (sous HKCU\Software) : il n'ecrit jamais ici. */
+export const VARIABLES_DE_L_UTILISATEUR = 'HKCU\\Environment'
+
+/**
+ * Une variable de l'utilisateur Windows (HKCU\Environment), relue a chaque appel ; null sans elle, ou hors de Windows.
+ * Pourquoi : Autowin lance rig.mjs dans SON environnement, celui de son demarrage. Les reglages du relais poses ensuite
+ * (docs/jarvitel-mains.md, « Déplacer Autowin » : variables de l'utilisateur, comme lancer-relais.ps1 les relit) n'y
+ * etaient pas : au parcours du lot 5 (plan-9741df71, 19/12/2026), le tour de Jarvitel n'avait ni RIGV3_SERVEUR ni
+ * RIGV3_JARVITEL_CLE, et toute tache s'arretait la. `cle` : toujours HKCU\Environment, sauf au banc (rig.test.mjs).
+ */
+export function variableDeLUtilisateur (nom, cle = VARIABLES_DE_L_UTILISATEUR) {
+  if (process.platform !== 'win32') return null
+  const lu = spawnSync('reg.exe', ['query', cle, '/v', nom], { encoding: 'utf8', windowsHide: true })
+  if (lu.status !== 0) return null
+  const ligne = new RegExp(`^\\s*${nom}\\s+REG_(EXPAND_)?SZ\\s+(.*)$`, 'im').exec(lu.stdout ?? '')
+  if (!ligne) return null
+  const valeur = ligne[2].trim()
+  return ligne[1] ? valeur.replace(/%([^%]+)%/g, (tout, v) => process.env[v] ?? tout) : valeur
 }
 
-function vivante (pid) {
+/**
+ * Le serveur et la cle de la machine d'Autowin (les memes que le relais) : ceux de l'environnement du tour s'il en porte un,
+ * sinon les deux variables de l'utilisateur Windows. Jamais l'un de chaque : une cle n'ouvre que le serveur qui va avec.
+ * `deLUtilisateur(nom)` : la lecture d'une variable de l'utilisateur ; le banc y passe la sienne, le client jamais.
+ */
+export function reglages (env, deLUtilisateur = variableDeLUtilisateur) {
+  const duTour = REGLAGES.some((nom) => String(env[nom] ?? '').trim())
+  const source = duTour ? env : Object.fromEntries(REGLAGES.map((nom) => [nom, deLUtilisateur(nom)]))
+  const serveur = String(source.RIGV3_SERVEUR ?? '').trim().replace(/\/+$/, '')
+  let url
+  try { url = new URL(serveur) } catch { url = null }
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+    throw new Fin(CODES.usage, `RIGV3_SERVEUR ${serveur ? `n'est pas une adresse http(s) : « ${serveur} »` : `manque${duTour ? '' : ' (ni dans l\'environnement, ni dans les variables de l\'utilisateur Windows)'}`} : l'adresse du serveur RIG V3 (ex. http://127.0.0.1:5080).`, 'usage')
+  }
+  const cle = String(source.RIGV3_JARVITEL_CLE ?? '').trim()
+  if (!cle) throw new Fin(CODES.cle, 'RIGV3_JARVITEL_CLE manque : la clé de relais du serveur RIG (son réglage Jarvitel:CleRelais).', 'cle')
+  return { serveur, cle }
+}
+
+/** Une requete au serveur ; rend { statut, corps }. */
+async function demander ({ serveur, cle }, methode, chemin, corps) {
+  let reponse
+  let texte
   try {
-    process.kill(pid, 0)
-    return true
-  } catch (e) {
-    return e.code === 'EPERM' // processus d'un autre compte : il existe
-  }
-}
-
-function lireFichier (fichier) {
-  try {
-    const porte = JSON.parse(fs.readFileSync(fichier, 'utf8'))
-    return Number.isInteger(porte.port) && typeof porte.jeton === 'string' && Number.isInteger(porte.pid) ? porte : null
-  } catch {
-    return null
-  }
-}
-
-/** La porte de l'application --app, sinon celle de l'application vivante la plus recente. */
-function trouverPorte (pid) {
-  const dossier = dossierDesPortes()
-  if (pid !== undefined) {
-    const fichier = path.join(dossier, `porte-jarvitel-${pid}.json`)
-    const porte = fs.existsSync(fichier) ? lireFichier(fichier) : null
-    if (!porte || !vivante(porte.pid)) {
-      throw new Fin(CODES.porteAbsente, `Aucune application RIG ouverte sous le pid ${pid} (${fichier}).`, 'porte-absente')
-    }
-    return porte
-  }
-  const fichiers = fs.existsSync(dossier) ? fs.readdirSync(dossier).filter((f) => /^porte-jarvitel-\d+\.json$/.test(f)) : []
-  const portes = fichiers.map((f) => lireFichier(path.join(dossier, f))).filter((p) => p && vivante(p.pid))
-  portes.sort((a, b) => String(b.depuis).localeCompare(String(a.depuis)))
-  if (portes.length === 0) {
-    throw new Fin(CODES.porteAbsente, `Aucune application RIG ouverte sur ce poste (aucune porte vivante dans ${dossier}).`, 'porte-absente')
-  }
-  return portes[0]
-}
-
-/** Une requete a la porte ; rend { statut, corps }. */
-function demander (porte, methode, chemin, corps) {
-  const donnees = corps === undefined ? undefined : Buffer.from(corps, 'utf8')
-  return new Promise((resoudre, rejeter) => {
-    const requete = http.request({
-      host: '127.0.0.1',
-      port: porte.port,
+    reponse = await fetch(serveur + chemin, {
       method: methode,
-      path: chemin,
-      headers: {
-        Authorization: `Bearer ${porte.jeton}`,
-        ...(donnees ? { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': donnees.length } : {})
-      }
-    }, (reponse) => {
-      const morceaux = []
-      reponse.on('data', (m) => morceaux.push(m))
-      reponse.on('end', () => {
-        const texte = Buffer.concat(morceaux).toString('utf8')
-        let lu = null
-        try { lu = texte ? JSON.parse(texte) : null } catch { lu = { erreur: texte } }
-        resoudre({ statut: reponse.statusCode, corps: lu })
-      })
-      reponse.on('error', rejeter)
+      headers: { [EN_TETE_CLE]: cle, ...(corps === undefined ? {} : { 'Content-Type': 'application/json; charset=utf-8' }) },
+      body: corps
     })
-    requete.on('error', (e) => rejeter(new Fin(CODES.porteAbsente,
-      `L'application RIG ${porte.pid} ne répond pas sur sa porte (${e.code || e.message}).`, 'porte-absente')))
-    if (donnees) requete.write(donnees)
-    requete.end()
-  })
+    texte = await reponse.text()
+  } catch (e) {
+    throw new Fin(CODES.applicationAbsente, `Le serveur RIG ${serveur} ne répond pas (${e?.cause?.code || e?.message || e}).`, 'serveur')
+  }
+  let lu = null
+  try { lu = texte ? JSON.parse(texte) : null } catch { lu = { erreur: texte } }
+  return { statut: reponse.status, corps: lu }
 }
 
-/** Une reponse en echec de la porte, traduite en code de sortie. */
+/** Une reponse en echec, du serveur ou de l'application, traduite en code de sortie. */
 function echec ({ statut, corps }) {
   const erreur = corps?.erreur || `Réponse HTTP ${statut} inattendue.`
   const motif = corps?.motif
-  if (statut === 401) return new Fin(CODES.jeton, erreur, motif)
+  if (statut === 401) return new Fin(CODES.cle, `Clé refusée par le serveur RIG : RIGV3_JARVITEL_CLE n'est pas sa clé Jarvitel:CleRelais (${erreur}).`, 'cle')
+  // Les routes du relais fermees (serveur sans cle) : la seule reponse 503 sans motif (Serveur/Socle/Jarvitel/CleRelaisJarvitel.cs).
+  if (statut === 503 && !motif) return new Fin(CODES.cle, erreur, 'cle')
+  if (MOTIFS_APPLICATION.includes(motif)) return new Fin(CODES.applicationAbsente, erreur, motif)
   if (motif === 'outil-inconnu') return new Fin(CODES.outilInconnu, erreur, motif)
-  if (statut === 400 || statut === 404) return new Fin(CODES.usage, erreur, motif)
+  if (statut === 400 || statut === 404 || statut === 413) return new Fin(CODES.usage, erreur, motif)
   return new Fin(CODES.erreurOutil, erreur, motif)
 }
 
@@ -134,11 +147,11 @@ function lireParametres (argument) {
 
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** Attend la decision de l'agent sur une demande, puis rend son etat final. */
-async function attendre (porte, id) {
+/** Attend la decision de l'agent sur une demande de l'echange, puis rend son etat final. */
+async function attendre (acces, fil, id) {
   let annonce = false
   for (;;) {
-    const reponse = await demander(porte, 'GET', `/demande/${encodeURIComponent(id)}`)
+    const reponse = await demander(acces, 'GET', `/jarvitel/mains/${encodeURIComponent(fil)}/demandes/${encodeURIComponent(id)}`)
     if (reponse.statut !== 200) throw echec(reponse)
     const etat = reponse.corps
     if (etat.statut === 'en-attente' || etat.statut === 'en-cours') {
@@ -155,52 +168,68 @@ async function attendre (porte, id) {
   }
 }
 
-function application (porte) {
-  return { pid: porte.pid, greffe: porte.greffe ?? null, agent: porte.agent ?? null }
-}
-
 async function principal (args) {
-  let pid
+  let fil
   const reste = []
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--app') {
-      pid = Number(args[++i])
-      if (!Number.isInteger(pid) || pid <= 0) throw new Fin(CODES.usage, '--app attend le pid de l\'application RIG.', 'usage')
+    if (args[i] === '--fil') {
+      fil = String(args[++i] ?? '').trim()
+      if (!FIL.test(fil)) throw new Fin(CODES.usage, '--fil attend le fil Autowin de l\'échange (« conv-123 »).', 'usage')
+    } else if (args[i] === '--app') {
+      throw new Fin(CODES.usage, '--app n\'existe plus : rig.mjs vise l\'échange par son fil (--fil, sinon le fil du tour d\'Autowin), et le serveur RIG le remet à l\'application de cet échange.', 'usage')
     } else {
       reste.push(args[i])
     }
   }
   const [commande, nom, parametres] = reste
-  const usage = 'Usage : rig.mjs outils | lire <outil> [<json>] | agir <outil> [<json>] | attendre <id>  [--app <pid>]'
+  const usage = 'Usage : rig.mjs outils | lire <outil> [<json>] | agir <outil> [<json>] | attendre <id>  [--fil <conv-N>]'
   if (!['outils', 'lire', 'agir', 'attendre'].includes(commande)) throw new Fin(CODES.usage, usage, 'usage')
   if (commande !== 'outils' && !nom) throw new Fin(CODES.usage, usage, 'usage')
+  const echange = fil ?? filDuTour(process.env)
+  if (!echange) {
+    throw new Fin(CODES.usage, 'Aucun échange visé : hors d\'un tour d\'Autowin (ni AUTOWIN_CONVERSATION_ID ni AUTOWIN_FIL_DU_CHAT lisible), passer --fil conv-N.', 'usage')
+  }
+  const corps = commande === 'lire' || commande === 'agir' ? lireParametres(parametres) : undefined
+  const acces = reglages(process.env)
+  const base = `/jarvitel/mains/${encodeURIComponent(echange)}`
 
-  const porte = trouverPorte(pid)
   if (commande === 'outils') {
-    const reponse = await demander(porte, 'GET', '/outils')
+    const reponse = await demander(acces, 'GET', `${base}/outils`)
     if (reponse.statut !== 200) throw echec(reponse)
-    return { application: application(porte), ...reponse.corps }
+    return { echange, ...reponse.corps }
   }
   if (commande === 'lire') {
-    const reponse = await demander(porte, 'POST', `/lire/${encodeURIComponent(nom)}`, lireParametres(parametres))
+    const reponse = await demander(acces, 'POST', `${base}/lire/${encodeURIComponent(nom)}`, corps)
     if (reponse.statut !== 200) throw echec(reponse)
-    return { application: application(porte), ...reponse.corps }
+    return { echange, ...reponse.corps }
   }
-  if (commande === 'attendre') return { application: application(porte), ...(await attendre(porte, nom)) }
+  if (commande === 'attendre') return { echange, ...(await attendre(acces, echange, nom)) }
 
-  const reponse = await demander(porte, 'POST', `/agir/${encodeURIComponent(nom)}`, lireParametres(parametres))
-  if (reponse.statut === 200) return { application: application(porte), ...reponse.corps } // rien a ecrire
+  const reponse = await demander(acces, 'POST', `${base}/agir/${encodeURIComponent(nom)}`, corps)
+  if (reponse.statut === 200) return { echange, ...reponse.corps } // rien a ecrire
   if (reponse.statut !== 202) throw echec(reponse)
-  return { application: application(porte), ...(await attendre(porte, reponse.corps.id)) }
+  return { echange, ...(await attendre(acces, echange, reponse.corps.id)) }
 }
 
-try {
-  const resultat = await principal(process.argv.slice(2))
-  process.stdout.write(JSON.stringify(resultat, null, 2) + '\n')
-  process.exitCode = CODES.fait
-} catch (e) {
-  const fin = e instanceof Fin ? e : new Fin(CODES.erreurOutil, e?.message || String(e), 'client')
-  process.stdout.write(JSON.stringify({ erreur: fin.message, motif: fin.motif ?? null, code: fin.code, ...(fin.details ? { demande: fin.details } : {}) }, null, 2) + '\n')
-  process.stderr.write(fin.message + '\n')
-  process.exitCode = fin.code
+/**
+ * Lance par node (et non importe par son banc) ? Node charge le script principal par son chemin REEL (lien et jonction
+ * resolus) ; process.argv[1], lui, garde le chemin tape : on le resout de la meme facon avant de comparer. Sans cela, un
+ * rig.mjs atteint par une jonction ne ferait rien et sortirait en code 0 (rig.test.mjs le joue).
+ */
+function lanceParNode () {
+  if (!process.argv[1]) return false
+  try { return pathToFileURL(fs.realpathSync(process.argv[1])).href === import.meta.url } catch { return false }
+}
+
+if (lanceParNode()) {
+  try {
+    const resultat = await principal(process.argv.slice(2))
+    process.stdout.write(JSON.stringify(resultat, null, 2) + '\n')
+    process.exitCode = CODES.fait
+  } catch (e) {
+    const fin = e instanceof Fin ? e : new Fin(CODES.erreurOutil, e?.message || String(e), 'client')
+    process.stdout.write(JSON.stringify({ erreur: fin.message, motif: fin.motif ?? null, code: fin.code, ...(fin.details ? { demande: fin.details } : {}) }, null, 2) + '\n')
+    process.stderr.write(fin.message + '\n')
+    process.exitCode = fin.code
+  }
 }

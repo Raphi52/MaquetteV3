@@ -6,8 +6,9 @@
 //   Mise en attente      Reçue le · Référence · Débiteur · Famille · Motif
 //   Validée              Traitée le · Référence · Débiteur · Famille · Validée par (l'automate ou l'agent)
 //   Commandes manuelles  Saisie le · Référence · Client · État
-// Une commande ouverte resserre le tableau en colonne (le détail en escalier s'ouvre à côté) : une seule colonne, le nom, ses
-// précisions et sa raison. Les chiffres, les raisons et l'ordre viennent du pont (Pont/EcranCommandesWeb.cs) : ce composant affiche et
+// Une commande ouverte resserre le tableau en colonne (le détail s'ouvre à côté) : une seule colonne, le nom, sa raison et le jour
+// de réception, comme la liste de la maquette 6 « Commande ouverte » (/draft du 18/12/2026, conv-2786). Les familles se rangent en
+// bas de l'écran, en pastilles rondes ; l'interrupteur et « Lancer » de l'automate, dans le bandeau des tuiles (composant Automate). Les chiffres, les raisons et l'ordre viennent du pont (Pont/EcranCommandesWeb.cs) : ce composant affiche et
 // remonte les gestes « ChoisirFamille », « LancerAutomate » et « Choisir » (« SuivreAutomate », la relecture de la passe en cours, part
 // de l'ecran : EcranCommandesWeb.tsx). Briques et couleurs de la charte des listes
 // (wwwroot/rig-listes.css : rig-lm-*, rig-table) — aucune couleur en dur.
@@ -17,6 +18,7 @@ import {
   BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../../composants/ListeModerne'
+import { IconeMenu, type NomIcone } from '../../accueil/IconeMenu'
 import type { Geste } from '../../session'
 
 export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
@@ -47,9 +49,13 @@ const TeinteRang: Record<number, Teinte> = { 1: 'bleu', 4: 'orange', 5: 'violet'
 /** La teinte d'une raison : laissee par l'automate, pas encore examinee, rejetee, motif d'attente, adressee a un autre greffe. */
 const TeinteRaison: Record<string, Teinte> = { automate: 'orange', attente: 'gris', rejet: 'rouge', motif: 'ardoise', greffe: 'violet' }
 
-/** La teinte de l'etat d'une commande manuelle. */
+/** Couleur du point des commandes manuelles et du trait des commandes sans motif. */
 const TeinteEtat: Record<string, Teinte> = {
   'À traiter': 'bleu', 'Mise en attente': 'orange', 'Validée': 'vert', 'Rejetée': 'rouge', 'Saisie manuelle': 'gris',
+}
+
+function teinteEtat(l: LigneCw): Teinte {
+  return TeinteEtat[l.etat] ?? 'gris'
 }
 
 /** Chaque colonne rend sa cellule entière, y compris les cellules d'identité du socle. */
@@ -81,16 +87,24 @@ const Raison = (titre: string): Colonne => ({
   texte: (l) => l.raison ?? '',
 })
 
+/** « 24/09/2026 » -> « 24/09 » : le jour et le mois, comme la liste de la maquette ; une autre forme passe telle quelle. */
+const jourMois = (date: string) => /^\d\d\/\d\d\/\d{4}$/.test(date) ? date.slice(0, 5) : date
+
+/** La colonne resserree (maquette 6) : le nom, la raison dessous, le jour a droite dans la teinte de la raison (le trait de la ligne la
+ *  lit dans son point d'etat, rig-listes.css). Les precisions (reference, SIREN) et les marches faites restent dans l'infobulle. */
 const Compacte: Colonne = {
   titre: 'Commande',
   texte: (l) => l.nom,
   cellule: (l) => (
-    <CelluleIdentite nom={l.nom} titre={`${l.nom} · ${l.precisions}`}
-                     objet={<><span className="rig-tcw__cmd-precisions">{l.precisions}</span>{raison(l)}</>}
-                     apres={l.avancement !== null && (
-                       <span className={`rig-tcw__avancement ${l.prete ? 'rig-tcw__avancement--prete' : ''}`}
-                             title="Marches faites : dossier, choix, édition">{l.avancement}</span>
-                     )} />
+    <td title={[l.nom, l.precisions, l.avancement === null ? '' : `marches faites ${l.avancement}`].filter((t) => t !== '').join(' · ')}>
+      <div className="rig-tcw__cmd">
+        <span className="rig-tcw__cmd-textes">
+          <b className="rig-tcw__cmd-nom">{l.nom}</b>
+          {raison(l)}
+        </span>
+        <em className="rig-tcw__cmd-date">{jourMois(l.date)}</em>
+      </div>
+    </td>
   ),
 }
 
@@ -108,36 +122,82 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
   Manuelles: [
     { ...Recue, titre: 'Saisie le' }, Reference, { ...Debiteur, titre: 'Client' },
-    { titre: 'État', cellule: (l) => <td><PointEtat teinte={TeinteEtat[l.etat] ?? 'gris'}>{l.etat}</PointEtat></td>, texte: (l) => l.etat },
+    { titre: 'État', cellule: (l) => <td><PointEtat teinte={teinteEtat(l)}>{l.etat}</PointEtat></td>, texte: (l) => l.etat },
   ],
 }
 
-/** Les etiquettes de famille sous les tuiles (puces de la charte), qui filtrent le tableau, et a droite l'interrupteur
- *  « Automate » puis « Lancer l'automate » ; <c>enCours</c> : la passe lancee tourne sur le serveur, le bouton le dit et n'en
- *  relance pas une ; <c>allume</c> : le reglage du greffe qui allume l'automate, que l'interrupteur ecrit (geste
- *  « BasculerAutomate », la valeur voulue) -- null sans base : pas d'interrupteur. */
-export function Etiquettes({ etiquettes, enCours, allume = null, geste }:
-  { etiquettes: EtiquetteCw[]; enCours: boolean; allume?: boolean | null; geste: Geste }) {
+/** L'icone de chaque famille (FamilleCommande du pont), tiree des icones du dock de l'accueil ; une famille nouvelle prend la feuille. */
+const IconeFamille: Readonly<Record<string, NomIcone>> = {
+  '': 'calques',
+  EtatEndettement: 'pieces',
+  EtatEndettementNonInscrit: 'personne-loupe',
+  EtatEndettementRequisition: 'marteau',
+  Faillite: 'bouclier-coche',
+  NonOpposition: 'feuille-signee',
+}
+
+/** Le verbe du menu dont chaque famille prend la teinte (rig-accueil.css, .rig-tcw__famille--<verbe>), comme chaque pastille du dock de
+ *  l'accueil prend celle de son domaine : le verbe de son groupe (.rig-tcw__rang-N, TraitementCommandes.RangGroupe : or pour
+ *  l'endettement, bleu pour la non-faillite, brique pour la non-opposition), une nuance voisine par famille d'endettement. Une famille
+ *  nouvelle garde le violet de la vue. */
+const TeinteFamille: Readonly<Record<string, 'ouvrir' | 'modifier' | 'facturer' | 'trouver' | 'surveiller'>> = {
+  EtatEndettement: 'ouvrir',
+  EtatEndettementNonInscrit: 'modifier',
+  EtatEndettementRequisition: 'facturer',
+  Faillite: 'trouver',
+  NonOpposition: 'surveiller',
+}
+
+/** La classe de teinte de l'icone : « Toutes » (la famille vide) n'est aucune famille, sa pastille porte leurs cinq teintes en couronne
+ *  (.rig-tcw__toutes) ; sans ce cas, la teinte de la vue (celle de son accent) se confondait avec l'or de l'endettement dans les themes
+ *  a accent dore. */
+function classeTeinte(famille: string): string {
+  if (famille === '') return ' rig-tcw__toutes'
+  const verbe = TeinteFamille[famille]
+  return verbe ? ` rig-tcw__famille--${verbe}` : ''
+}
+
+/** Les etiquettes de famille, en bas de l'ecran (maquette 6), comme le dock de l'accueil (demande du 18/12/2026) : par famille, son
+ *  icone dans une pastille ronde a sa teinte, son nombre en badge, son nom dessous ; un clic filtre le tableau (« Toutes » : la famille
+ *  vide). */
+export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; geste: Geste }) {
   const active = etiquettes.find((e) => e.active)?.famille ?? ''
   return (
-    <div className="rig-tcw__etiquettes">
+    <div className="rig-tcw__etiquettes rig-panneau">
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
-                 vues={etiquettes.map((e) => ({ cle: e.famille, libelle: e.libelle, compte: e.nombre }))}>
-        {allume !== null && (
-          <button type="button" role="switch" aria-checked={allume}
-                  className={'rig-bascule' + (allume ? ' rig-bascule--actif' : '')}
-                  title={allume ? "Allumé : l'automate valide seul les commandes qui passent. Cliquez pour l'éteindre."
-                    : "Éteint : l'automate ne traite aucune commande. Cliquez pour l'allumer."}
-                  onClick={() => geste('BasculerAutomate', !allume)}>
-            <span className="rig-bascule__temoin"></span>
-            <span>Automate : {allume ? 'allumé' : 'éteint'}</span>
-          </button>
-        )}
-        <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={enCours} aria-busy={enCours}
-                title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
-                  : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
-                onClick={() => geste('LancerAutomate')}>{enCours ? 'Passe en cours…' : "Lancer l'automate"}</button>
-      </VuesListe>
+                 vues={etiquettes.map((e) => ({
+                   cle: e.famille, libelle: e.libelle, compte: e.nombre,
+                   icone: <IconeMenu dessin={IconeFamille[e.famille] ?? 'feuille'} classe={'rig-tcw__famille-icone' + classeTeinte(e.famille)} />,
+                 }))} />
+    </div>
+  )
+}
+
+/** L'automate, au bout du bandeau des tuiles : l'interrupteur « Automate » puis « Lancer » (maquette 6). <c>enCours</c> : la passe
+ *  lancee tourne sur le serveur, le bouton le dit et n'en relance pas une ; <c>allume</c> : le reglage du greffe qui allume
+ *  l'automate, que l'interrupteur ecrit (geste « BasculerAutomate », la valeur voulue) -- null sans base : pas d'interrupteur. Leur nom
+ *  accessible garde l'etat et l'objet (« Automate : allumé », « Lancer l'automate ») que le libelle court ne dit pas. */
+export function Automate({ enCours, allume = null, geste }: { enCours: boolean; allume?: boolean | null; geste: Geste }) {
+  return (
+    <div className="rig-tcw__automate">
+      {allume !== null && (
+        <button type="button" role="switch" aria-checked={allume} aria-label={`Automate : ${allume ? 'allumé' : 'éteint'}`}
+                className={'rig-bascule rig-tcw__interrupteur' + (allume ? ' rig-bascule--actif' : '')}
+                title={allume ? "Allumé : l'automate valide seul les commandes qui passent. Cliquez pour l'éteindre."
+                  : "Éteint : l'automate ne traite aucune commande. Cliquez pour l'allumer."}
+                onClick={() => geste('BasculerAutomate', !allume)}>
+          <span className="rig-bascule__temoin"></span>
+          <span>Automate</span>
+        </button>
+      )}
+      <button type="button" className="rig-tcw__lancer" disabled={enCours} aria-busy={enCours}
+              aria-label={enCours ? 'Passe en cours…' : "Lancer l'automate"}
+              title={enCours ? "La passe de l'automate tourne sur le serveur : les tuiles et les statistiques seront relues à sa fin."
+                : "Une passe de l'automate tout de suite : il valide seul les commandes à traiter qui passent, et note pourquoi il laisse les autres."}
+              onClick={() => geste('LancerAutomate')}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z" /></svg>
+        {enCours ? 'Passe en cours…' : 'Lancer'}
+      </button>
     </div>
   )
 }
@@ -172,7 +232,8 @@ export function Statistiques({ s }: { s: StatistiquesCw }) {
   )
 }
 
-/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, precisions et raison.
+/** Le tableau de la tuile active ; <c>compact</c> (une commande ouverte a cote) : une seule colonne, nom, raison et jour, sans titre
+ *  de colonne visible (il reste aux lecteurs d'ecran).
  *  Hors compact, une case ronde par ligne et « Tout cocher » : la barre noire copie ou exporte les commandes cochees (les colonnes
  *  du tableau, sans geste du pont) ; cocher n'ouvre pas la commande (le clic de la case ne remonte pas a la ligne). */
 export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; lignes: LigneCw[]; compact: boolean; geste: Geste }) {
@@ -187,7 +248,7 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
   return (
     <ListeModerne>
       <div className="rig-table-cadre rig-tcw__tableau">
-        <table className="rig-table rig-lm-table" aria-label="Commandes">
+        <table className={`rig-table rig-lm-table${compact ? ' rig-lm-table--sans-titres' : ''}`} aria-label="Commandes">
           {/* La case a sa largeur, comme dans les autres listes (34 px) : la table est en disposition fixe (rig-listes.css), une colonne
               sans largeur se partage la place libre avec « Raison ». fix-ok: mesure sur le bureau cache (lot 7 du plan-d19f5870,
               18/12/2026) -- la case occupait ~300 px avant « Reçue le ». */}
@@ -199,17 +260,25 @@ export function Tableau({ tableau, lignes, compact, geste }: { tableau: string; 
             </tr>
           </thead>
           <tbody>
-            {lignes.map((l) => (
-              <tr key={l.id} className={l.active ? 'rig-ligne--valide' : undefined} aria-current={l.active ? 'true' : undefined}
-                  ref={l.active ? ligneOuverte : undefined}
-                  onClick={() => geste('Choisir', l.id)}>
-                {!compact && (
-                  <CelluleCase cochee={selection.estCochee(String(l.id))} basculer={(plage) => selection.basculer(String(l.id), plage)}
-                               libelle={`Cocher la commande ${l.reference}`} />
-                )}
-                {colonnes.map((c) => <Fragment key={c.titre}>{c.cellule(l)}</Fragment>)}
-              </tr>
-            ))}
+            {lignes.map((l) => {
+              const cle = String(l.id)
+              const cochee = selection.estCochee(cle)
+              const classe = [l.active && 'rig-ligne--valide', cochee && 'rig-lm-cochee'].filter(Boolean).join(' ')
+              // Sans motif ni colonne État, aucun PointEtat ne donne sa couleur au trait de rig-listes.css.
+              const sansPoint = l.raison === null && (compact || tableau !== 'Manuelles')
+              return (
+                <tr key={l.id} className={classe || undefined} aria-current={l.active ? 'true' : undefined}
+                    style={sansPoint ? { '--rig-lm-trait': `var(--rig-liste-${teinteEtat(l)})` } as CSSProperties : undefined}
+                    ref={l.active ? ligneOuverte : undefined}
+                    onClick={() => geste('Choisir', l.id)}>
+                  {!compact && (
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)}
+                                 libelle={`Cocher la commande ${l.reference}`} />
+                  )}
+                  {colonnes.map((c) => <Fragment key={c.titre}>{c.cellule(l)}</Fragment>)}
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

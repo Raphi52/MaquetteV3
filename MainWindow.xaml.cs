@@ -16,9 +16,13 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
+        // Le journal des gels du fil de l'interface et de la page (Pont/SondeGels.cs), avant tout le reste : un gel du
+        // demarrage compte aussi.
+        Pont.SondeGels.Demarrer(Dispatcher);
+        using (Pont.SondeGels.Operation("fenetre:Initialiser")) InitializeComponent();
         Loaded += async (_, _) =>
         {
+            var preparationPont = Pont.Repartiteur.PreparerAsync();
             // Le selecteur de couleur des listes deroulantes (theme sombre) est
             // fixe par PageWeb. Cela ne suffit PAS pour les lignes : sans fond
             // OPAQUE, elles restent blanches sous un texte clair (regle
@@ -29,6 +33,8 @@ public partial class MainWindow : Window
             // Le pilote ouvre l'exploitation sur la base commune, sans préférences ni onglets de greffe.
             if (Pont.EcranJarvitel.Demande)
             {
+                await preparationPont;
+                if (Racine.Fermee) return;
                 Ouverture = new Pont.EcranJarvitel(App.Fenetre);
                 await Pont.PageWeb.Brancher(Vue, Ouverture);
                 return;
@@ -57,21 +63,31 @@ public partial class MainWindow : Window
                     if (identite.Admis)
                     {
                         await Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments);
-                        OuvrirPorteJarvitel();
+                        await Racine.Plan.PreparerOuvertureAsync();
+                        OuvrirMainsJarvitel();
                     }
                     return identite;
                 }, Racine, App.Fenetre),
                 { Identite: { Admis: false } refus } => new Pont.RacineRefus(refus, App.Fenetre),
                 _ => null,
             };
+            if (Ouverture is null) await Task.WhenAll(preparationPont, Racine.Plan.PreparerOuvertureAsync());
+            else await preparationPont;
+            if (Racine.Fermee) return;
             Page = await Pont.PageWeb.Brancher(Vue, Ouverture ?? Racine);
-            // L'application s'ouvre d'emblee (demonstration, ou agent admis dans son seul greffe) : Jarvitel a ses mains.
-            // Ecran de choix : apres le choix (ci-dessus) ; ecran de refus : jamais.
-            if (Ouverture is null) OuvrirPorteJarvitel();
+            // L'application s'ouvre d'emblee (agent admis dans son seul greffe) : Jarvitel a ses mains, par le serveur.
+            // Ecran de choix : apres le choix (ci-dessus) ; ecran de refus : jamais ; demonstration (sans serveur) : jamais.
+            if (Ouverture is null) OuvrirMainsJarvitel();
         };
         Closed += async (_, _) =>
         {
-            // La porte d'abord : plus aucun outil ne joue sur une fenetre qui se ferme, et son fichier disparait.
+            // Les mains d'abord : le serveur apprend la fermeture (les appels en cours echouent aussitot), puis plus aucun outil
+            // ne joue sur une fenetre qui se ferme.
+            if (Abonnement is { } abonnement)
+            {
+                Abonnement = null;
+                await abonnement.DisposeAsync();
+            }
             if (Porte is { } porte)
             {
                 Porte = null;
@@ -88,31 +104,32 @@ public partial class MainWindow : Window
     /// <summary>Le pont de la page (Pont/Repartiteur.cs) : un outil de Jarvitel qui change l'ecran la fait redessiner.</summary>
     private Pont.Repartiteur? Page;
 
-    /// <summary>La porte d'action de Jarvitel (Pont/PorteJarvitel.cs) : ouverte avec l'application de l'agent, fermee avec la
+    /// <summary>Le coeur des mains de Jarvitel (Pont/PorteJarvitel.cs) : ouvert avec l'application de l'agent, ferme avec la
     /// fenetre. Ses outils jouent sur le fil de la fenetre, comme les appels de la page.</summary>
     private Pont.PorteJarvitel? Porte;
 
-    private void OuvrirPorteJarvitel()
+    /// <summary>L'abonnement SORTANT de l'application aux appels d'outils de ses echanges sur le serveur (Pont/AbonnementJarvitel.cs,
+    /// plan-9741df71 lot 4) : il pose ChatJarvitel.AvecSesMains tant qu'il tient.</summary>
+    private Pont.AbonnementJarvitel? Abonnement;
+
+    private void OuvrirMainsJarvitel()
     {
         if (Porte is not null) return;
+        // Sans serveur (demonstration) ni greffe, aucun echange ne peut viser cette application : pas de mains.
+        Pont.ClientServeur? serveur;
+        try { serveur = Pont.ClientServeur.Actif; }
+        catch (InvalidOperationException) { serveur = null; }   // RIGV3_SERVEUR illisible : SessionAgent l'a deja dit
+        if (serveur is null || Pont.SessionAgent.CodeGreffe is not { } greffe) return;
         Pont.OutilsJarvitelBase.Fenetre = new Pont.FenetreJarvitel(Racine, () => Page?.Pousser());
-        try
+        Porte = Pont.PorteJarvitel.Ouvrir(new Pont.OptionsPorteJarvitel
         {
-            Porte = Pont.PorteJarvitel.Ouvrir(new Pont.OptionsPorteJarvitel
-            {
-                Greffe = Pont.SessionAgent.CodeGreffe,
-                Agent = Pont.SessionAgent.Identite?.Compte ?? Environment.UserName,
-                SurLeFil = action => Dispatcher.InvokeAsync(action).Task.Unwrap(),
-            });
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Net.Sockets.SocketException)
-        {
-            // L'application de l'agent reste ouverte sans les mains de Jarvitel (rig.mjs dira « porte absente ») ; la cause part
-            // au journal technique du serveur (SOC-017), jamais avalee.
-            _ = Pont.SignalementErreurs.SignalerDepuisLePontAsync("PorteJarvitel.Ouvrir", e);
-            return;
-        }
+            SurLeFil = action => Dispatcher.InvokeAsync(action).Task.Unwrap(),
+            // Chaque ecriture confirmee se relit dans la conversation de son echange (bouton « Conversations » de la barre).
+            Conversations = Pont.HistoriqueJarvitel.NoterEcriture,
+        });
         Porte.Changement += SignalerDemandesJarvitel;
+        Porte.Ecrit += SignalerEcritureJarvitel;
+        Abonnement = Pont.AbonnementJarvitel.Demarrer(Porte, serveur, greffe);
     }
 
     /// <summary>Une demande d'ecriture de Jarvitel attend l'agent, ou vient d'etre decidee : la page de la fenetre principale
@@ -121,6 +138,17 @@ public partial class MainWindow : Window
         => Dispatcher.BeginInvoke(() =>
         {
             if (Porte is { } porte) Vue.CoreWebView2?.PostWebMessageAsJson(porte.MessagePage());
+        });
+
+    /// <summary>Une ecriture de Jarvitel vient d'etre faite (lot 8) : la page de cette fenetre ET celle de chaque onglet sorti (FenetreVue)
+    /// recoivent « jarvitel-ecriture » -- l'ecran Commandes web ouvert, ici ou arrache, se relit sans clic. Les sessions d'ecran vivent en
+    /// C#, mais leur vue n'arrive a la page qu'en reponse a un de ses appels : c'est la page qui doit demander la relecture.</summary>
+    private void SignalerEcritureJarvitel(string outil)
+        => Dispatcher.BeginInvoke(() =>
+        {
+            var message = Pont.PorteJarvitel.MessageEcriture(outil);
+            Vue.CoreWebView2?.PostWebMessageAsJson(message);
+            foreach (var sortie in Application.Current.Windows.OfType<FenetreVue>()) sortie.Vue.CoreWebView2?.PostWebMessageAsJson(message);
         });
 
     /// <summary>La releve des documents que la partie serveur prepare pour l'agent (SOC-013 CA03).</summary>

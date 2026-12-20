@@ -203,7 +203,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
           {saisiesAction}
         </PanneauCriteres>
       ) : champs.length > 0 && (
-        <aside className="rig-criteres" aria-label={`Saisies de l’action — ${d.titre}`}>
+        <aside className="rig-criteres rig-panneau" aria-label={`Saisies de l’action — ${d.titre}`}>
           {saisiesAction}
           <div className="rig-criteres__actions">
             <button type="button" className="rig-bouton rig-bouton--plat" onClick={effacer}>Effacer</button>

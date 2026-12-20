@@ -29,6 +29,11 @@ public sealed record Appelant(int Id, string CompteWindows, string NomAffiche, b
     /// (un banc, un automate du serveur).</summary>
     public string? Poste { get; init; }
 
+    /// <summary>Le fil Autowin de l'echange quand l'appel vient de Jarvitel, par la porte de l'application de l'agent
+    /// (<see cref="RoutesIdentite.EnTeteJarvitel"/>) ; null pour un geste fait a la main, ou une valeur illisible. Le journal des
+    /// gestes l'ecrit a cote de l'agent, qui reste l'auteur (JournalGestes.EcrireAsync).</summary>
+    public string? Jarvitel { get; init; }
+
     /// <summary>
     /// L'auteur d'une demande tel que RIG v2 l'ecrit dans DMND_NOM_UTILISATEUR : « POSTE/login »
     /// (Demande.MajUtilisateur : AmiEnvironment.MachineName + "/" + AmiEnvironment.UserName, Demande.cs:608 et :618 ; RIG_DEV :
@@ -135,7 +140,11 @@ public sealed class ServiceDroits(ServiceIdentite identites, CatalogueGreffes ca
             await using var lecteur = await cmd.ExecuteReaderAsync(ct);
             if (await lecteur.ReadAsync(ct))
                 appelant = new Appelant(lecteur.GetInt32(0), agent.CompteWindows, agent.NomAffiche,
-                    lecteur.GetBoolean(1), lecteur.GetBoolean(2), lecteur.GetInt32(3) == 1) { Poste = PosteDe(contexte) };
+                    lecteur.GetBoolean(1), lecteur.GetBoolean(2), lecteur.GetInt32(3) == 1)
+                {
+                    Poste = PosteDe(contexte),
+                    Jarvitel = RoutesIdentite.FilJarvitel(contexte.Request.Headers[RoutesIdentite.EnTeteJarvitel].ToString()),
+                };
         }
         contexte.Items[CleAppelant] = appelant;
         return appelant;

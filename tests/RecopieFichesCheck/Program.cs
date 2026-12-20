@@ -84,7 +84,11 @@ catch (SqlException e)
 }
 
 var reglesServeur = ReglesTransfert.Decouvrir();
-var reglesRecopie = ReglesRecopie.Decouvrir();
+// Les regles de recopie des tables que ce banc transfere : une regle dont la table n'a pas de regle de transfert dans le serveur (SCANNER et
+// IMPRIMANTE_EDITION, lot 6 du plan-72560f4a, tant que la leur -- lot 5 -- n'est pas reunie) ne se met pas en service sur cet extrait ; leur
+// recopie a son banc (tests/SansV2Check).
+var transferees = reglesServeur.Regles.Select(r => r.Table).ToHashSet(StringComparer.OrdinalIgnoreCase);
+var reglesRecopie = ReglesRecopie.Decouvrir().Where(r => transferees.Contains(r.TableV2)).ToList();
 var fichesV3 = reglesRecopie.Where(r => r.ColonneParColonne).ToList();
 const string Inconnue = "* Adresse inconnu pour le client*";
 // Les tables des anciennes reprises (REC-009, lot 11 : quelques lignes, ou aucune, sur RIG_DEV) sont tirees entieres.
@@ -136,6 +140,9 @@ var extraits = new Dictionary<string, string>
     ["DEMANDE"] = $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_AFFRE IN ({idsAffaires}) OR DMND_ID_DMND IN ({idsDemandesTypes})",
     ["ARRIVEE"] = Derniers("ARRIVEE", "ARRV_ID_ARRV", 150),
 };
+// Les autres tables des regles du serveur (depuis le lot 5 du plan-72560f4a, les tables lues par la V3 et les tables mortes) : un petit extrait
+// chacune, comme dans les autres bancs du transfert (ExtraitRigDev.Completer) ; les fiches gardent leur extrait choisi ci-dessus.
+extraits = ExtraitRigDev.Completer(extraits, entieres, reglesServeur.Regles.Select(r => r.Table));
 var sansExtrait = reglesServeur.Regles.Select(r => r.Table).Where(t => !entieres.Contains(t, StringComparer.OrdinalIgnoreCase) && !extraits.ContainsKey(t)).ToList();
 Exiger(sansExtrait.Count == 0, $"le banc tire de RIG_DEV chaque table des regles du serveur ({reglesServeur.Regles.Count} regles) {string.Join(", ", sansExtrait)}");
 
@@ -168,6 +175,18 @@ await Executer(v2.Connexion, $"UPDATE dbo.ENTREPRISE SET ENTRP_ID_ADRBS = {adres
 var dossierF = await Texte(v2.Connexion, "SELECT TOP (1) DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS ORDER BY DSSRC_ID_DSRCS");
 var inscriptionF = await Texte(v2.Connexion, "SELECT TOP (1) INEDT_ID_INSCR FROM dbo.INSCRIPTION ORDER BY INEDT_ID_INSCR");
 var posteRegle = await Texte(v2.Connexion, "SELECT TOP (1) UTLST_ID_UTLST FROM dbo.UTILISATEUR WHERE UTLST_DESACTIVE = 0 ORDER BY UTLST_ID_UTLST DESC");
+// Depuis le lot 5 du plan-72560f4a, les tables visees par ces deux colonnes (IMPRIMANTE_EDITION...) sont dans l'extrait : leur cle depuis
+// UTILISATEUR est reposee. Le nom donne au poste y est d'abord ajoute, copie d'une ligne existante (sinon la cle refuse la mise a jour).
+foreach (var (colonne, nom) in new[] { ("UTLST_IMPRIMANTE_DEFAUT", "IMPRIMANTE-DU-POSTE"), ("UTLST_SCANNER_DEFAUT", "SCANNER-DU-POSTE") })
+{
+    var cle = (await Lire(v2.Connexion, "SELECT OBJECT_NAME(fc.referenced_object_id), COL_NAME(fc.referenced_object_id, fc.referenced_column_id) FROM sys.foreign_key_columns AS fc " +
+                                        $"WHERE fc.parent_object_id = OBJECT_ID('dbo.UTILISATEUR') AND COL_NAME(fc.parent_object_id, fc.parent_column_id) = '{colonne}'")).Rows.Cast<DataRow>().FirstOrDefault();
+    if (cle is null) continue;
+    var (visee, colonneVisee) = ((string)cle[0], (string)cle[1]);
+    var colonnesVisee = Colonne0(await Lire(v2.Connexion, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('dbo.[{visee}]') AND is_identity = 0 AND is_computed = 0 ORDER BY column_id"));
+    await Executer(v2.Connexion, $"INSERT INTO dbo.[{visee}] ({string.Join(", ", colonnesVisee.Select(c => $"[{c}]"))}) SELECT TOP (1) " +
+                                 string.Join(", ", colonnesVisee.Select(c => c == colonneVisee ? $"'{nom}'" : $"[{c}]")) + $" FROM dbo.[{visee}];");
+}
 await Executer(v2.Connexion, $"UPDATE dbo.DOSSIER_RCS SET DSSRC_ETAT_TRANSMISSION = 'F' WHERE DSSRC_ID_DSRCS = {dossierF};" +
                              $"UPDATE dbo.INSCRIPTION SET INEDT_ETAT_TRANSMISSION = 'F' WHERE INEDT_ID_INSCR = {inscriptionF};" +
                              $"UPDATE dbo.UTILISATEUR SET UTLST_IMPRIMANTE_DEFAUT = 'IMPRIMANTE-DU-POSTE', UTLST_SCANNER_DEFAUT = 'SCANNER-DU-POSTE' WHERE UTLST_ID_UTLST = {posteRegle};");
@@ -192,7 +211,7 @@ Exiger(transfert.Etat == "fini" && fichesV3.Where(f => f.TableV2 != "UTILISATEUR
     $"lues = ecrites : {string.Join(", ", fichesV3.Where(f => rapport.ContainsKey(f.TableV2)).Select(f => $"{f.TableV2} -> {rapport[f.TableV2]["TableV3"]} ({rapport[f.TableV2]["Regle"]}, {rapport[f.TableV2]["Ecrites"]})"))} {transfert.Motif}");
 if (transfert.Etat != "fini") { await SupprimerInstantanes(v2.Nom); return Bilan(); }
 
-var avantService = await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, null, default);
+var avantService = await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, reglesRecopie, default);
 var mes = await PontRecopie.MettreEnServiceAsync(v3.Connexion, v2.Nom, avantService);
 var fiches = await FichesRecopiees.ChargerAsync(v3.Connexion, v2.Nom, null, default);
 Exiger(mes.Faite && fiches.Problemes.Count == 0 && fiches.Tables.Count == reglesRecopie.Count

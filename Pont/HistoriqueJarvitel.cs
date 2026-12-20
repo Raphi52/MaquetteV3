@@ -4,8 +4,16 @@ using System.Text.Json;
 namespace RigV3Desktop.Pont;
 
 /// <summary>Un message d'un echange avec Jarvitel, tel que l'agent l'a vu.</summary>
-/// <param name="De">« agent » : sa phrase ; « jarvitel » : la reponse qu'il a lue.</param>
-public sealed record MessageEchange(string De, string Texte, DateTimeOffset Instant);
+/// <param name="De">« agent » : sa phrase ; « jarvitel » : la reponse qu'il a lue ; <see cref="Ecriture"/> : une ecriture que l'agent a
+/// confirmee sur une carte de la barre et que Jarvitel a jouee (Pont/PorteJarvitel.cs).</param>
+/// <param name="Texte">La phrase ; pour une ecriture, le resume que la carte montrait.</param>
+/// <param name="Instant">Quand ; pour une ecriture, la fin de son execution.</param>
+/// <param name="Resultat">Pour une ecriture : ce qu'elle a donne (« 2 commande(s) validée(s)… », ou « Erreur : … ») ; null sinon.</param>
+public sealed record MessageEchange(string De, string Texte, DateTimeOffset Instant, string? Resultat = null)
+{
+    /// <summary>La valeur de <see cref="De"/> d'une ecriture confirmee (lot 7 du plan « Jarvitel agit dans RIG », 19/12/2026).</summary>
+    public const string Ecriture = "ecriture";
+}
 
 /// <summary>Un echange de la barre Jarvitel : un fil Autowin, l'ecran d'ou il est parti, ses messages dans l'ordre.</summary>
 /// <param name="Numero">Le numero de la conversation POUR L'AGENT : 1 pour sa premiere, garde a vie. 0 dans un fichier
@@ -47,8 +55,9 @@ public static class HistoriqueJarvitel
 
     /// <summary>
     /// Ajoute des messages a l'echange du fil <paramref name="fil"/>, ou l'ouvre depuis l'ecran <paramref name="ecran"/>.
-    /// Un echange rouvert depuis la liste garde l'ecran d'ou il etait parti. Rend le numero de la conversation pour l'agent,
-    /// ou null s'il n'y avait rien a noter.
+    /// Un echange rouvert depuis la liste garde l'ecran d'ou il etait parti. Les messages se rangent par leur instant : une
+    /// ecriture notee PENDANT le tour (<see cref="NoterEcriture"/>) reste apres la phrase de l'agent, notee a la fin du tour.
+    /// Rend le numero de la conversation pour l'agent, ou null s'il n'y avait rien a noter.
     /// </summary>
     public static int? Noter(string fil, string? ecran, IReadOnlyList<MessageEchange> messages)
     {
@@ -58,8 +67,14 @@ public static class HistoriqueJarvitel
             Numeroter(liste);
             var i = liste.FindIndex(e => e.Fil == fil);
             var numero = i < 0 ? Suivant(liste) : liste[i].Numero;
-            if (i < 0) liste.Add(new ConversationJarvitel(fil, ecran ?? string.Empty, messages[0].Instant, messages[^1].Instant, [.. messages], numero));
-            else liste[i] = liste[i] with { Dernier = messages[^1].Instant, Messages = [.. liste[i].Messages, .. messages] };
+            var ranges = (i < 0 ? messages : liste[i].Messages.Concat(messages)).OrderBy(m => m.Instant).ToArray();
+            if (i < 0) liste.Add(new ConversationJarvitel(fil, ecran ?? string.Empty, ranges[0].Instant, ranges[^1].Instant, ranges, numero));
+            else liste[i] = liste[i] with
+            {
+                // Un echange ouvert par une ecriture (premier message de l'agent encore en cours) prend l'ecran de sa phrase.
+                Ecran = liste[i].Ecran.Length == 0 ? ecran ?? string.Empty : liste[i].Ecran,
+                Debut = ranges[0].Instant, Dernier = ranges[^1].Instant, Messages = ranges,
+            };
             if (liste.Count > EchangesAuPlus)
             {
                 var gardes = liste.OrderByDescending(e => e.Dernier).Take(EchangesAuPlus).ToList();
@@ -68,6 +83,17 @@ public static class HistoriqueJarvitel
             }
             return numero;
         });
+    }
+
+    /// <summary>
+    /// Note dans la conversation du fil <paramref name="fil"/> une ecriture que l'agent a confirmee et que Jarvitel a jouee :
+    /// <see cref="MessageEchange.Ecriture"/>, son heure, le resume de la carte et le resultat (Pont/PorteJarvitel.cs, a la fin de
+    /// l'execution). Ce qui a ete ecrit dans RIG se relit ainsi dans « Conversations », a sa place dans l'echange.
+    /// </summary>
+    public static void NoterEcriture(string fil, MessageEchange ecriture)
+    {
+        if (ecriture.De != MessageEchange.Ecriture) throw new ArgumentException("Seule une écriture se note ici.", nameof(ecriture));
+        Noter(fil, null, [ecriture]);
     }
 
     /// <summary>Le numero suit le plus grand deja donne, pas le nombre d'echanges : au-dela du plafond, aucun ne se repete.</summary>

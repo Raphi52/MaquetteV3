@@ -49,6 +49,18 @@ describe('Application : la racine de la page', () => {
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('sombre')
   })
 
+  it('pose la matiere des panneaux sur <html>, a cote du theme, et la change avec la vue (reglages de l\'accueil, onglet sorti)', () => {
+    // Le reglage « Panneaux » de l'accueil vaut pour tous les ecrans (plan-206476cf) : wwwroot/rig-panneaux.css lit data-rig-panneaux
+    // sur <html>. La vue de l'application le porte (VueApplication.Panneaux), dans la fenetre principale comme dans un onglet sorti.
+    const { rerender } = rendre(vueApplication({ theme: 'abysses', panneaux: 'clair' }))
+    expect(document.documentElement.getAttribute('data-rig-panneaux')).toBe('clair')
+    expect(document.documentElement.getAttribute('data-rig-theme')).toBe('abysses')
+    for (const panneaux of ['verre', 'sombre', 'theme'] as const) {
+      rerender(<Application vue={vueApplication({ theme: 'abysses', panneaux, barre: false })} geste={vi.fn()} plan={vi.fn(() => Promise.resolve(null))} />)
+      expect(document.documentElement.getAttribute('data-rig-panneaux')).toBe(panneaux)
+    }
+  })
+
   it('la barre de Jarvitel, la barre (ses onglets DEDANS, « comme Brave »), puis l\'accueil, l\'ecran et l\'affaire', () => {
     const vue = vueApplication({
       barre: true, accueil: vuePlan(),
@@ -59,6 +71,10 @@ describe('Application : la racine de la page', () => {
     const enfants = [...container.firstElementChild!.children].map((e) => e.tagName.toLowerCase() + '.' + e.className.split(' ')[0])
     expect(enfants).toEqual(['div.rig-filet-marque', 'div.rig-jarvitel', 'header.rig-barre', 'div.rig-accueil', 'div.rig-proc', 'div.rig-vged'])
     expect(container.querySelector('header.rig-barre > #rig-vonglets')).not.toBeNull()
+    // Les deux lignes partagent les couleurs des panneaux, sans peindre les espaces entre les boutons.
+    for (const cible of ['.rig-jarvitel__champ', '.rig-vonglet--maison', '[data-rig-onglet]', '.rig-vonglet--plus']) {
+      expect(container.querySelector(cible)!.closest('.rig-panneau.rig-panneau--groupe'), cible).not.toBeNull()
+    }
   })
 
   it('dans la fenetre d\'un onglet sorti : ni barre ni accueil, l\'ecran seul', () => {
@@ -189,7 +205,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     const ligne = { id: 7, rang: 5, nom: 'SCI DU PARC', precisions: 'IG-12399', type: 'Faillite', direct: false, avancement: null, prete: false,
                     date: '13/11/2026', reference: 'IG-12399', raison: null, sorteRaison: null, valideePar: null, etat: 'À traiter' }
     const fermee: VueCommandesWeb = {
-      session: 'S', tuiles: [], rapide: '', rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: '',
+      session: 'S', tuiles: [], rapide: '', rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: '', criteresAppliques: '',
       recherche: { famille: '', familles: [], du: '', au: '', siren: '', reference: '', enAttenteEnvoi: false, dateTravail: '19/11/2026' },
       message: null, tableau: 'ATraiter', etiquettes: [], statistiques: null, lignes: [{ ...ligne, active: false }],
       panneau: null, coordonnees: null,
@@ -325,11 +341,12 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(gestes()).toEqual([])
   })
 
-  it('Jarvitel, depuis une affaire : la phrase de la barre part à Autowin avec l’écran de l’affaire et sa capture, la réponse s’affiche', async () => {
+  it('Jarvitel, depuis une affaire : la phrase de la barre part (par le serveur) avec l’écran de l’affaire et sa capture, la réponse s’affiche', async () => {
     const pont = installerFauxPont({
       'EcranAide.AOuvrirAuDemarrage': () => null,
       'ChatJarvitel.Capturer': () => 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
-      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null, numero: 1 }),
+      'ChatJarvitel.Envoyer': () => ({ fil: 'conv-42', texte: 'Le XAFF, c’est « Correction d’instance », dans le menu Affaires.', enCours: false, erreur: null, numero: 1,
+                                       echange: 3, message: 5, joignable: true }),
     })
     const affaire = dossier()
     const { geste } = rendre(vueApplication({ barre: true, dossier: affaire }))
@@ -340,7 +357,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(await screen.findByText('Le XAFF, c’est « Correction d’instance », dans le menu Affaires.')).toBeTruthy()
     expect(geste).not.toHaveBeenCalled()
     expect(pont.appels).toHaveBeenCalledWith('ChatJarvitel.Envoyer', {
-      fil: null, texte: 'c’est quoi l’équivalent du XAFF ici ?', ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER',
+      fil: null, echange: null, texte: 'c’est quoi l’équivalent du XAFF ici ?', ecran: `Page du dossier ${affaire.numero}`, codeEcran: 'DOSSIER',
       capture: 'capture-20261214-091500-0123456789abcdef0123456789abcdef.png',
     })
     expect(pont.appels.mock.calls.map(([nom]) => nom)).not.toContain('EcranSignalement.Preparer')

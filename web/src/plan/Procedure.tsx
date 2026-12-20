@@ -19,6 +19,7 @@
 // y ramene (geste « retourDossier ») ; fermer son onglet y ramene aussi (C#).
 
 import { memo } from 'react'
+import { HabitDesListes } from '../composants/ListeModerne'
 import { AideTouchesEcran } from '../ecrans/EcranCorrespondances'
 import { Aiguillage } from './Aiguillage'
 import type { GestePlan, ProcVue } from './types'
@@ -39,7 +40,7 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false }:
     <div className="rig-proc" {...(cachee ? { style: { display: 'none' }, 'aria-hidden': true } : {})}>
       {proc.ecran.dossier && (
         <div className="rig-proc__dossier">
-          <button type="button" className="rig-proc__dossier-retour" title="Revenir a l'affaire"
+          <button type="button" className="rig-proc__dossier-retour rig-panneau" title="Revenir a l'affaire"
                   onClick={() => plan('retourDossier')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
             {'Dossier '}<b>{proc.ecran.dossier.numero}</b>{' '}<span>{proc.ecran.dossier.nom}</span>
@@ -47,7 +48,9 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false }:
         </div>
       )}
       <EcranVisible.Provider value={!cachee}>
-        <Aiguillage proc={proc} plan={plan} />
+        <HabitDesListes.Provider value="rig-panneau">
+          <Aiguillage proc={proc} plan={plan} />
+        </HabitDesListes.Provider>
       </EcranVisible.Provider>
       {/* SOC-027 CA03 : « ? » montre les touches de l'ecran visible, l'ancienne touche de la V2 a cote. */}
       <AideTouchesEcran code={proc.code} actif={!cachee} />

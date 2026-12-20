@@ -56,6 +56,24 @@ describe('le nouvel accueil', () => {
     expect(gestes()).toEqual([['theme', 'sombre'], ['ancienAccueil', null], ['ancienAccueil', null]])
   })
 
+  it('les panneaux se choisissent a cote du theme : le choix part, il est montre, et le verre habille l\'accueil', () => {
+    const vue = (panneaux: 'theme' | 'verre') => {
+      const v = vuePlan({ nouveau: nouvelAccueil({ panneaux }) })
+      v.entete.panneauOuvert = true
+      v.entete.panneau = panneauTuiles({ panneaux })
+      return v
+    }
+    const { un, gestes, redessiner } = rendre('foret', vue('theme'))
+    const bouton = (nom: string) => [...un('.na-panneaux').querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === nom)!
+    expect(['Selon le thème', 'Clair', 'Sombre', 'Verre'].map((n) => bouton(n).getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(un('.rig-na')!.classList.contains('rig-na--verre')).toBe(false)
+    fireEvent.click(bouton('Verre'))
+    expect(gestes()).toEqual([['panneaux', 'verre']])
+    redessiner(vue('verre'))
+    expect(bouton('Verre').getAttribute('aria-pressed')).toBe('true')
+    expect(un('.rig-na')!.classList.contains('rig-na--verre')).toBe(true)
+  })
+
   it('les vignettes montrent le thème actif et envoient le code du fond choisi ; les tableaux vivants viennent en tête', () => {
     const themes = ['laque', 'clair', 'sombre', 'violet', 'orange', 'argile', 'barbie', 'petale', 'rosenoir', 'framboise']
     const noms = ['Laque et nacre', 'Clair', 'Sombre', 'Violet pilules', 'Noir et orange', 'Argile et corail', 'Barbie', 'Pétale poudré', 'Rose et noir', 'Nuit framboise']

@@ -4,11 +4,13 @@
     "« jeu » : la mesure sur le jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu ; .\\tests.ps1 AnalyseDcaFiabiliteCheck rend 1 si un contrôle y fait moins bien (marge « marge » : 0,05 = 5 points).",
     "« rigDev » : la mesure sur RIG_DEV (option --mesure) ; même garde, au lancement de la mesure.",
     "Par contrôle : verites = jugements où le greffier a tranché ; nonJuges = contrôle absent ou qui n'a pas tourné ; accords, passesATort (le greffier a réclamé, le moteur laisse passer), bloquesATort (le greffier a laissé passer, le moteur bloque), neSaitPas.",
-    "Accepter un nouveau niveau (meilleur, ou moins bon et voulu) : relancer le banc avec --ecrire-reference, et dire pourquoi dans le message du commit. Jamais à la main."
+    "Accepter un nouveau niveau (meilleur, ou moins bon et voulu) : relancer le banc avec --ecrire-reference, et dire pourquoi dans le message du commit. Jamais à la main.",
+    "Une baisse ne s'accepte qu'expliquée (lot 19) : --ecrire-reference refuse d'écrire si le rapport (docs/analyse-dca/fiabilite.md, ou la sortie du banc pour le jeu figé) ne décompose pas, contrôle par contrôle, le passage de la référence à la mesure. « historique » : les sections « rigDev » remplacées, gardées pour que le rapport décompose chaque passage, même après la réécriture.",
+    "Par section : tentativesComptees = comptage de dca-1.9.0 (une lecture tentée par le code sans conclusion compte en « je ne sais pas ») ; faux = l'ancien comptage, où elle était « non jugée »."
   ],
   "marge": 0.05,
   "jeu": {
-    "versionMoteur": "dca-1.4.0",
+    "versionMoteur": "dca-2.0.0",
     "versionCorrespondances": "motifs-2",
     "le": null,
     "source": "jeu figé tests/AnalyseDcaFiabiliteCheck/Jeu",
@@ -27,11 +29,11 @@
       },
       "capital_social_bilan_vs_kbis": {
         "verites": 4,
-        "nonJuges": 2,
+        "nonJuges": 1,
         "accords": 2,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 1,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -177,13 +179,13 @@
       },
       "presence_declaration_confidentialite": {
         "verites": 4,
-        "nonJuges": 0,
-        "accords": 4,
+        "nonJuges": 1,
+        "accords": 3,
         "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0,
-        "sansObjet": 2,
-        "sansObjetAccords": 2
+        "sansObjet": 1,
+        "sansObjetAccords": 1
       },
       "presence_donnees_chiffrees_compte_resultat": {
         "verites": 4,
@@ -207,11 +209,11 @@
       },
       "presence_resolution_approuvee": {
         "verites": 4,
-        "nonJuges": 2,
-        "accords": 0,
+        "nonJuges": 1,
+        "accords": 2,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 2,
+        "neSaitPas": 1,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -248,8 +250,8 @@
       "taille_entreprise": {
         "verites": 4,
         "nonJuges": 0,
-        "accords": 3,
-        "passesATort": 1,
+        "accords": 4,
+        "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0,
         "sansObjet": 2,
@@ -257,11 +259,11 @@
       },
       "valeur_bilan_vs_pvag": {
         "verites": 4,
-        "nonJuges": 2,
+        "nonJuges": 1,
         "accords": 2,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 1,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -297,11 +299,11 @@
       },
       "verification_date_lieu_signature": {
         "verites": 4,
-        "nonJuges": 2,
+        "nonJuges": 1,
         "accords": 0,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 2,
+        "neSaitPas": 3,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -367,21 +369,21 @@
       },
       "verification_qualite_signataire": {
         "verites": 4,
-        "nonJuges": 2,
-        "accords": 0,
+        "nonJuges": 1,
+        "accords": 3,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 2,
+        "neSaitPas": 0,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
       "verification_signataire_kbis": {
         "verites": 4,
-        "nonJuges": 2,
-        "accords": 0,
+        "nonJuges": 1,
+        "accords": 3,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 2,
+        "neSaitPas": 0,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -408,22 +410,33 @@
     },
     "total": {
       "verites": 162,
-      "nonJuges": 23,
-      "accords": 118,
-      "passesATort": 1,
+      "nonJuges": 18,
+      "accords": 126,
+      "passesATort": 0,
       "bloquesATort": 1,
-      "neSaitPas": 19,
-      "sansObjet": 40,
-      "sansObjetAccords": 40
+      "neSaitPas": 17,
+      "sansObjet": 39,
+      "sansObjetAccords": 39
     },
-    "sansObjetCompte": true
+    "sansObjetCompte": true,
+    "tentativesComptees": true,
+    "totalAncienComptage": {
+      "verites": 162,
+      "nonJuges": 22,
+      "accords": 126,
+      "passesATort": 0,
+      "bloquesATort": 1,
+      "neSaitPas": 13,
+      "sansObjet": 39,
+      "sansObjetAccords": 39
+    }
   },
   "rigDev": {
-    "versionMoteur": "dca-1.4.0",
+    "versionMoteur": "dca-2.0.0",
     "versionCorrespondances": "motifs-2",
-    "le": "2026-12-18 16:03",
+    "le": "2026-12-19 06:54",
     "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
-    "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
+    "periode": "demandes DCADEMAT créées du 01/01/2025 au 19/12/2026",
     "depots": 167,
     "controles": {
       "bilan_lisible": {
@@ -438,11 +451,11 @@
       },
       "capital_social_bilan_vs_kbis": {
         "verites": 150,
-        "nonJuges": 146,
-        "accords": 0,
+        "nonJuges": 24,
+        "accords": 45,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 4,
+        "neSaitPas": 81,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -459,12 +472,12 @@
       "coherence_forme_juridique": {
         "verites": 150,
         "nonJuges": 27,
-        "accords": 110,
+        "accords": 105,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 13,
-        "sansObjet": 58,
-        "sansObjetAccords": 58
+        "neSaitPas": 18,
+        "sansObjet": 57,
+        "sansObjetAccords": 57
       },
       "coherence_holding": {
         "verites": 150,
@@ -478,11 +491,11 @@
       },
       "coherence_niveau_confidentialite": {
         "verites": 150,
-        "nonJuges": 0,
-        "accords": 149,
-        "passesATort": 1,
+        "nonJuges": 27,
+        "accords": 119,
+        "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 4,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -528,11 +541,11 @@
       },
       "mention_associe_unique": {
         "verites": 150,
-        "nonJuges": 78,
-        "accords": 72,
+        "nonJuges": 7,
+        "accords": 137,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 6,
         "sansObjet": 72,
         "sansObjetAccords": 72
       },
@@ -549,10 +562,10 @@
       "presence_affectation_resultat": {
         "verites": 151,
         "nonJuges": 28,
-        "accords": 115,
+        "accords": 114,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 8,
+        "neSaitPas": 9,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -579,10 +592,10 @@
       "presence_bilan_actif": {
         "verites": 150,
         "nonJuges": 27,
-        "accords": 112,
+        "accords": 107,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 11,
+        "neSaitPas": 16,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -618,13 +631,13 @@
       },
       "presence_declaration_confidentialite": {
         "verites": 151,
-        "nonJuges": 19,
-        "accords": 131,
-        "passesATort": 1,
+        "nonJuges": 28,
+        "accords": 123,
+        "passesATort": 0,
         "bloquesATort": 0,
         "neSaitPas": 0,
-        "sansObjet": 60,
-        "sansObjetAccords": 59
+        "sansObjet": 51,
+        "sansObjetAccords": 51
       },
       "presence_donnees_chiffrees_compte_resultat": {
         "verites": 150,
@@ -648,21 +661,21 @@
       },
       "presence_resolution_approuvee": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 27,
+        "accords": 108,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 15,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
       "presence_signature": {
         "verites": 152,
-        "nonJuges": 152,
-        "accords": 0,
+        "nonJuges": 29,
+        "accords": 3,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 120,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -678,31 +691,31 @@
       },
       "signature_declaration_confidentialite": {
         "verites": 150,
-        "nonJuges": 90,
-        "accords": 60,
+        "nonJuges": 18,
+        "accords": 61,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 71,
         "sansObjet": 60,
         "sansObjetAccords": 60
       },
       "taille_entreprise": {
         "verites": 150,
-        "nonJuges": 90,
-        "accords": 60,
+        "nonJuges": 18,
+        "accords": 62,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 70,
         "sansObjet": 60,
         "sansObjetAccords": 60
       },
       "valeur_bilan_vs_pvag": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 27,
+        "accords": 11,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 112,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -738,21 +751,21 @@
       },
       "verification_date_lieu_signature": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 27,
+        "accords": 8,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 115,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
       "verification_date_piece": {
         "verites": 151,
         "nonJuges": 28,
-        "accords": 117,
+        "accords": 111,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 6,
+        "neSaitPas": 12,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -798,21 +811,21 @@
       },
       "verification_identite_signataire": {
         "verites": 150,
-        "nonJuges": 90,
-        "accords": 60,
+        "nonJuges": 18,
+        "accords": 127,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 5,
         "sansObjet": 60,
         "sansObjetAccords": 60
       },
       "verification_qualite_signataire": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 27,
+        "accords": 54,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 69,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -828,11 +841,11 @@
       },
       "verification_signataire_kbis": {
         "verites": 150,
-        "nonJuges": 150,
-        "accords": 0,
+        "nonJuges": 27,
+        "accords": 66,
         "passesATort": 0,
         "bloquesATort": 0,
-        "neSaitPas": 0,
+        "neSaitPas": 57,
         "sansObjet": 0,
         "sansObjetAccords": 0
       },
@@ -859,14 +872,1395 @@
     },
     "total": {
       "verites": 6463,
-      "nonJuges": 2300,
-      "accords": 4077,
-      "passesATort": 2,
+      "nonJuges": 1189,
+      "accords": 4452,
+      "passesATort": 0,
       "bloquesATort": 4,
-      "neSaitPas": 80,
-      "sansObjet": 1323,
-      "sansObjetAccords": 1322
+      "neSaitPas": 818,
+      "sansObjet": 1313,
+      "sansObjetAccords": 1313
     },
-    "sansObjetCompte": true
-  }
+    "sansObjetCompte": true,
+    "tentativesComptees": true,
+    "totalAncienComptage": {
+      "verites": 6463,
+      "nonJuges": 1715,
+      "accords": 4452,
+      "passesATort": 0,
+      "bloquesATort": 4,
+      "neSaitPas": 292,
+      "sansObjet": 1313,
+      "sansObjetAccords": 1313
+    }
+  },
+  "historique": [
+    {
+      "versionMoteur": "dca-1.4.0",
+      "versionCorrespondances": "motifs-2",
+      "le": "2026-12-18 16:03",
+      "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
+      "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
+      "depots": 167,
+      "controles": {
+        "bilan_lisible": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 103,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 20,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "capital_social_bilan_vs_kbis": {
+          "verites": 150,
+          "nonJuges": 146,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 4,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "cloture_statutaire": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 17,
+          "sansObjetAccords": 17
+        },
+        "coherence_forme_juridique": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 110,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 13,
+          "sansObjet": 58,
+          "sansObjetAccords": 58
+        },
+        "coherence_holding": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 145,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 5,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "coherence_niveau_confidentialite": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 1,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_titre_intitule": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_type_document": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_type_entreprise": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "fichiers_declares": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 123,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "mention_associe_unique": {
+          "verites": 150,
+          "nonJuges": 78,
+          "accords": 72,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 72,
+          "sansObjetAccords": 72
+        },
+        "piece_multiple_fusionnee": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_affectation_resultat": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 115,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 8,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_annexes": {
+          "verites": 150,
+          "nonJuges": 13,
+          "accords": 135,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 80,
+          "sansObjetAccords": 80
+        },
+        "presence_articles_legaux": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "presence_bilan_actif": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 112,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 11,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_bilan_passif": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 122,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 1,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_bilan_simplifie": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "presence_compte_de_resultat": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 121,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_declaration_confidentialite": {
+          "verites": 151,
+          "nonJuges": 19,
+          "accords": 131,
+          "passesATort": 1,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 59
+        },
+        "presence_donnees_chiffrees_compte_resultat": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "presence_rapport_cac": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "presence_resolution_approuvee": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_signature": {
+          "verites": 152,
+          "nonJuges": 152,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_signature_cac": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "signature_declaration_confidentialite": {
+          "verites": 150,
+          "nonJuges": 90,
+          "accords": 60,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "taille_entreprise": {
+          "verites": 150,
+          "nonJuges": 90,
+          "accords": 60,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "valeur_bilan_vs_pvag": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_continuite_exercices": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 148,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 16,
+          "sansObjetAccords": 16
+        },
+        "verification_date_cloture": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_fin_societe": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_lieu_signature": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_piece": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 117,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 6,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_denomination": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 1,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_exercice_deja_depose": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_frais_dca": {
+          "verites": 158,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 0,
+          "bloquesATort": 4,
+          "neSaitPas": 5,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_greffe": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_identite_signataire": {
+          "verites": 150,
+          "nonJuges": 90,
+          "accords": 60,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "verification_qualite_signataire": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_rapport_complet": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_signataire_kbis": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_siren": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_type_rapport": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        }
+      },
+      "total": {
+        "verites": 6463,
+        "nonJuges": 2300,
+        "accords": 4077,
+        "passesATort": 2,
+        "bloquesATort": 4,
+        "neSaitPas": 80,
+        "sansObjet": 1323,
+        "sansObjetAccords": 1322
+      },
+      "sansObjetCompte": true,
+      "tentativesComptees": false,
+      "totalAncienComptage": null
+    },
+    {
+      "versionMoteur": "dca-1.8.0",
+      "versionCorrespondances": "motifs-2",
+      "le": "2026-12-19 03:26",
+      "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
+      "periode": "demandes DCADEMAT créées du 01/01/2025 au 18/12/2026",
+      "depots": 167,
+      "controles": {
+        "bilan_lisible": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 103,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 20,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "capital_social_bilan_vs_kbis": {
+          "verites": 150,
+          "nonJuges": 101,
+          "accords": 45,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 4,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "cloture_statutaire": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 17,
+          "sansObjetAccords": 17
+        },
+        "coherence_forme_juridique": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 110,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 13,
+          "sansObjet": 58,
+          "sansObjetAccords": 58
+        },
+        "coherence_holding": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 145,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 5,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "coherence_niveau_confidentialite": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 119,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 4,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_titre_intitule": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_type_document": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_type_entreprise": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "fichiers_declares": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 123,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "mention_associe_unique": {
+          "verites": 150,
+          "nonJuges": 13,
+          "accords": 137,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 72,
+          "sansObjetAccords": 72
+        },
+        "piece_multiple_fusionnee": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_affectation_resultat": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 114,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 9,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_annexes": {
+          "verites": 150,
+          "nonJuges": 13,
+          "accords": 135,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 80,
+          "sansObjetAccords": 80
+        },
+        "presence_articles_legaux": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "presence_bilan_actif": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 112,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 11,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_bilan_passif": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 122,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 1,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_bilan_simplifie": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "presence_compte_de_resultat": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 121,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_declaration_confidentialite": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 123,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 51,
+          "sansObjetAccords": 51
+        },
+        "presence_donnees_chiffrees_compte_resultat": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "presence_rapport_cac": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "presence_resolution_approuvee": {
+          "verites": 150,
+          "nonJuges": 42,
+          "accords": 108,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_signature": {
+          "verites": 152,
+          "nonJuges": 29,
+          "accords": 3,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 120,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_signature_cac": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "signature_declaration_confidentialite": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 61,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 71,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "taille_entreprise": {
+          "verites": 150,
+          "nonJuges": 88,
+          "accords": 62,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "valeur_bilan_vs_pvag": {
+          "verites": 150,
+          "nonJuges": 139,
+          "accords": 11,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_continuite_exercices": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 148,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 16,
+          "sansObjetAccords": 16
+        },
+        "verification_date_cloture": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_fin_societe": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_lieu_signature": {
+          "verites": 150,
+          "nonJuges": 141,
+          "accords": 8,
+          "passesATort": 0,
+          "bloquesATort": 1,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_piece": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 117,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 6,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_denomination": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 1,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_exercice_deja_depose": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_frais_dca": {
+          "verites": 158,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 0,
+          "bloquesATort": 4,
+          "neSaitPas": 5,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_greffe": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_identite_signataire": {
+          "verites": 150,
+          "nonJuges": 23,
+          "accords": 127,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "verification_qualite_signataire": {
+          "verites": 150,
+          "nonJuges": 96,
+          "accords": 54,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_rapport_complet": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_signataire_kbis": {
+          "verites": 150,
+          "nonJuges": 84,
+          "accords": 66,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_siren": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_type_rapport": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        }
+      },
+      "total": {
+        "verites": 6463,
+        "nonJuges": 1714,
+        "accords": 4468,
+        "passesATort": 0,
+        "bloquesATort": 5,
+        "neSaitPas": 276,
+        "sansObjet": 1314,
+        "sansObjetAccords": 1314
+      },
+      "sansObjetCompte": true,
+      "tentativesComptees": false,
+      "totalAncienComptage": null
+    },
+    {
+      "versionMoteur": "dca-1.9.0",
+      "versionCorrespondances": "motifs-2",
+      "le": "2026-12-19 05:13",
+      "source": "SQL-DEV\\DEV / RIG_DEV (lecture seule, tables dbo.*)",
+      "periode": "demandes DCADEMAT créées du 01/01/2025 au 19/12/2026",
+      "depots": 167,
+      "controles": {
+        "bilan_lisible": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 103,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 20,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "capital_social_bilan_vs_kbis": {
+          "verites": 150,
+          "nonJuges": 24,
+          "accords": 45,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 81,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "cloture_statutaire": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 17,
+          "sansObjetAccords": 17
+        },
+        "coherence_forme_juridique": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 110,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 13,
+          "sansObjet": 58,
+          "sansObjetAccords": 58
+        },
+        "coherence_holding": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 145,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 5,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "coherence_niveau_confidentialite": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 119,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 4,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_titre_intitule": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_type_document": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "coherence_type_entreprise": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "fichiers_declares": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 123,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "mention_associe_unique": {
+          "verites": 150,
+          "nonJuges": 7,
+          "accords": 137,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 6,
+          "sansObjet": 72,
+          "sansObjetAccords": 72
+        },
+        "piece_multiple_fusionnee": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_affectation_resultat": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 114,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 9,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_annexes": {
+          "verites": 150,
+          "nonJuges": 13,
+          "accords": 135,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 80,
+          "sansObjetAccords": 80
+        },
+        "presence_articles_legaux": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "presence_bilan_actif": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 112,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 11,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_bilan_passif": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 122,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 1,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_bilan_simplifie": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "presence_compte_de_resultat": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 121,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_declaration_confidentialite": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 123,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 51,
+          "sansObjetAccords": 51
+        },
+        "presence_donnees_chiffrees_compte_resultat": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 132,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "presence_rapport_cac": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "presence_resolution_approuvee": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 108,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 15,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_signature": {
+          "verites": 152,
+          "nonJuges": 29,
+          "accords": 3,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 120,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "presence_signature_cac": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        },
+        "signature_declaration_confidentialite": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 61,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 71,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "taille_entreprise": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 62,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 70,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "valeur_bilan_vs_pvag": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 11,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 112,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_continuite_exercices": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 148,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 2,
+          "sansObjet": 16,
+          "sansObjetAccords": 16
+        },
+        "verification_date_cloture": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_fin_societe": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_lieu_signature": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 8,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 115,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_date_piece": {
+          "verites": 151,
+          "nonJuges": 28,
+          "accords": 117,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 6,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_denomination": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 1,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_exercice_deja_depose": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_frais_dca": {
+          "verites": 158,
+          "nonJuges": 0,
+          "accords": 149,
+          "passesATort": 0,
+          "bloquesATort": 4,
+          "neSaitPas": 5,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_greffe": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_identite_signataire": {
+          "verites": 150,
+          "nonJuges": 18,
+          "accords": 127,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 5,
+          "sansObjet": 60,
+          "sansObjetAccords": 60
+        },
+        "verification_qualite_signataire": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 54,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 69,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_rapport_complet": {
+          "verites": 150,
+          "nonJuges": 150,
+          "accords": 0,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_signataire_kbis": {
+          "verites": 150,
+          "nonJuges": 27,
+          "accords": 66,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 57,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_siren": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 0,
+          "sansObjetAccords": 0
+        },
+        "verification_type_rapport": {
+          "verites": 150,
+          "nonJuges": 0,
+          "accords": 150,
+          "passesATort": 0,
+          "bloquesATort": 0,
+          "neSaitPas": 0,
+          "sansObjet": 150,
+          "sansObjetAccords": 150
+        }
+      },
+      "total": {
+        "verites": 6463,
+        "nonJuges": 1189,
+        "accords": 4468,
+        "passesATort": 0,
+        "bloquesATort": 4,
+        "neSaitPas": 802,
+        "sansObjet": 1314,
+        "sansObjetAccords": 1314
+      },
+      "sansObjetCompte": true,
+      "tentativesComptees": true,
+      "totalAncienComptage": {
+        "verites": 6463,
+        "nonJuges": 1715,
+        "accords": 4468,
+        "passesATort": 0,
+        "bloquesATort": 4,
+        "neSaitPas": 276,
+        "sansObjet": 1314,
+        "sansObjetAccords": 1314
+      }
+    }
+  ]
 }

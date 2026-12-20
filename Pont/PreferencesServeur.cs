@@ -98,16 +98,18 @@ public sealed class PreferencesServeur : IDepotPreferences
             return new OuverturePreferences(0, [], $"Préférences non relues sur le serveur ({e.Message}) : celles de ce poste restent.");
         }
 
-        var reprises = 0;
-        if (lues.Valeurs.Count > 0)
+        // La reprise valide les reglages sur le fichier complet et le reecrit. Pendant cette lecture,
+        // la fenetre doit pouvoir repondre. Le depot ne devient actif qu'une fois le fichier pret.
+        var (reprises, complement) = await Task.Run(() =>
         {
-            reprises = AccueilEtat.ReprendrePreferences(lues.Valeurs);
-            foreach (var (nom, valeur) in lues.Valeurs) depot.tenues[nom] = valeur;
-        }
+            var nombre = lues.Valeurs.Count == 0 ? 0 : AccueilEtat.ReprendrePreferences(lues.Valeurs);
+            return (nombre, nombre < AccueilEtat.Preferences.Count ? AccueilEtat.Charger().PreferencesPartagees() : null);
+        }, ct);
+        foreach (var (nom, valeur) in lues.Valeurs) depot.tenues[nom] = valeur;
         Actif = depot;
         AccueilEtat.Distant = depot;
         // Le serveur n'a rien (premiere ouverture branchee) ou pas tout : ce poste lui donne ce qui manque ou differe.
-        if (reprises < AccueilEtat.Preferences.Count) depot.Envoyer(AccueilEtat.Charger().PreferencesPartagees());
+        if (complement is not null) depot.Envoyer(complement);
 
         DocumentRecu[] documents = [];
         string? panne = null;

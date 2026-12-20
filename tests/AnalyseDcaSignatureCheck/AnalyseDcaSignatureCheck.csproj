@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc du lot 15 du plan-d1e0a60a : la signature des pieces d'un DCA tranchee SUR LE SERVEUR par le detecteur local de signatures
+       (Serveur/Socle/AnalyseDepots/DetecteurSignature.cs, modele Apache-2.0 sous Serveur/Socle/AnalyseDepots/signature/). Sans argument : il
+       FABRIQUE ses PDF d'essai avec PDFsharp (page signee, page de bilan, page blanche, signature hors de la page de cloture) et verifie le
+       detecteur, la regle du cote sur, les reglages et le moteur ; aucune base, aucun partage, aucun service. 0 = vert.
+       Mode calibrage (option « calibrer » precedee de deux tirets, voir Calibrage.cs) : mesure, en LECTURE SEULE sur RIG_DEV et le partage du
+       greffe 9995, les fausses detections sur les pages de bilan et de compte de resultat des depots du banc de fiabilite, et ce que le
+       detecteur trouve sur les proces-verbaux des depots valides ; il rend le seuil sans fausse detection. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AnalyseDcaSignatureCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="Calibrage.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+  </ItemGroup>
+</Project>

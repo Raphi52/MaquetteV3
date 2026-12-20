@@ -1,0 +1,164 @@
+using System.Text.RegularExpressions;
+using System.Xml;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Editions;
+
+// LES DONNEES DES MODELES « RIG .html » DES PROCESSUS JUDICIAIRES EXTRAITES PAR LA V3 (lot 10 du plan-e9308773, 19/12/2026 ;
+// Serveur/Socle/Editions/FluxEtapesJudiciaires.cs, FluxEpi.cs, FluxIns.cs, FluxEp.cs, FluxEpri.cs). Pour un modele, sur la demande d'edition de
+// RIG_DEV que editions.md nomme (celle dont le lot 1 a trouve la fusion de la V3 identique au document de RIG v2) :
+//   1. le XML : la V3 lit l'edition dans SA base (copie de dev completee : Outils\Repetition\DonneesDev.cs, ModelesHtmlProcessusDeReference) et
+//      en extrait le XML a la minute ou RIG v2 a range le sien en GED ; le banc compare CHAMP PAR CHAMP chaque ULT que le modele lit, dans chaque
+//      occurrence de son etape et de son operation, a la valeur du XML que RIG v2 a pose en GED pour la meme demande ;
+//   2. le document : la V3 fusionne son modele (base V3) avec SON XML et le contexte lu dans SA base ; le banc compare le texte visible, lu par le
+//      meme Word du poste, au document de RIG v2 de la meme demande, mot a mot.
+// Sans argument : chaque modele que FluxModelesHtml reprend pour ces processus (ligne « couvert » de editions.md) doit passer les deux.
+// « --processus » (ou « --processus=EDIT_EPI,EDIT_INS ») : toute la serie de editions.md de ces processus ; resultat par modele dans
+// %TEMP%\EditionsCheck\serie-processus.tsv (« couvert » : les deux egaux ; sinon l'ecart nomme).
+internal static partial class Programme
+{
+    private static readonly string[] ProcessusJudiciaires = ["EDIT_EPI", "EDIT_INS", "EDIT_EP", "EDIT_EPRI"];
+
+    private static string? ArgumentProcessus => Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--processus", StringComparison.OrdinalIgnoreCase));
+
+    private static bool SerieProcessus => ArgumentProcessus is not null;
+
+    private sealed record LigneProcessus(string Modele, string Processus, int Edition, string Statut);
+
+    /// <summary>Les lignes « RIG .html » de editions.md dont les donnees sont celles d'un processus judiciaire et dont la fusion est identique
+    /// au document de RIG v2 (lot 1) ou deja couverte : modele, processus, demande d'edition de reference, statut.</summary>
+    private static List<LigneProcessus> LignesProcessus()
+    {
+        var editions = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/reconstruction/couverture-v2/editions.md"));
+        var lignes = new List<LigneProcessus>();
+        foreach (var l in File.ReadLines(editions))
+        {
+            var m = Regex.Match(l, @"^\| ([^|]+) \| [^|]*\(RIG \.html\) \| (couvert|partiel) \| (.*)$");
+            if (!m.Success) continue;
+            var p = Regex.Match(m.Groups[3].Value, @"processus (EDIT_[A-Z]+)\b");
+            var d = Regex.Match(m.Groups[3].Value, @"demande d'édition (\d+) de RIG_DEV");
+            if (!p.Success || !d.Success || !ProcessusJudiciaires.Contains(p.Groups[1].Value)) continue;
+            if (m.Groups[2].Value == "partiel" && !m.Groups[3].Value.Contains("identique mot à mot", StringComparison.Ordinal)) continue;
+            lignes.Add(new(m.Groups[1].Value.Trim(), p.Groups[1].Value, int.Parse(d.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), m.Groups[2].Value));
+        }
+        return lignes;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- MODELES REPRIS
+
+    private static async Task ModelesHtmlProcessusAsync(SqlConnection v3, SqlConnection v2, string sortie)
+    {
+        Console.WriteLine();
+        Console.WriteLine("=== Modèles RIG .html des processus judiciaires : XML extrait par la V3, document fabriqué depuis ce XML");
+        var lignes = LignesProcessus();
+        var references = ReferencesHtml.Select(r => r.Modele).ToHashSet(StringComparer.Ordinal);
+        var repris = FluxModelesHtml.ModelesRepris.Where(r => ProcessusJudiciaires.Contains(r.Processus) && !references.Contains(r.Modele)).ToList();
+        var couverts = lignes.Where(l => l.Statut == "couvert" && !references.Contains(l.Modele)).ToList();
+        Exiger(repris.Count > 0, $"la V3 reprend des modèles de {string.Join(", ", ProcessusJudiciaires)} ({repris.Count})");
+        Exiger(couverts.Select(c => c.Modele).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(repris.Select(r => r.Modele).OrderBy(x => x, StringComparer.Ordinal)),
+            $"les lignes « couvert » de editions.md sont les modèles que la V3 reprend ({couverts.Count} lignes, {repris.Count} modèles"
+            + $"{(couverts.Count == repris.Count ? "" : $" ; en trop dans editions.md : {string.Join(", ", couverts.Select(c => c.Modele).Except(repris.Select(r => r.Modele)))} ; manquent : {string.Join(", ", repris.Select(r => r.Modele).Except(couverts.Select(c => c.Modele)))}")})");
+        using var word = new LecteurWord();
+        foreach (var (processus, modele) in repris)
+        {
+            var ligne = lignes.FirstOrDefault(l => l.Modele == modele && l.Processus == processus);
+            if (ligne is null) { Exiger(false, $"{modele} ({processus}) : editions.md nomme sa demande d'édition de référence"); continue; }
+            var r = await UnModeleProcessusAsync(v3, v2, word, ligne, sortie);
+            Exiger(r.XmlEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : XML de la V3 = XML de RIG v2, {r.Champs} champs lus par le modèle{(r.XmlEgal ? "" : " -- " + r.Ecart)}");
+            Exiger(r.DocumentEgal, $"{modele} ({processus}, demande d'édition {ligne.Edition}) : document de la V3 = document de RIG v2 mot à mot ({r.Mots} mots){(r.DocumentEgal ? "" : " -- " + r.Ecart)}");
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- LA SERIE
+
+    private static async Task<int> SerieProcessusAsync(SqlConnection v3, SqlConnection v2, string sortie)
+    {
+        // Les modeles de reference du lot 1 (ReferencesHtml) ont leur propre banc : ModelesHtmlAsync.
+        var lignes = LignesProcessus().Where(l => !ReferencesHtml.Any(r => r.Modele == l.Modele)).ToList();
+        if (ArgumentProcessus!.Split('=', 2) is [_, var filtre]) lignes = [.. lignes.Where(l => filtre.Split(',').Contains(l.Processus, StringComparer.Ordinal))];
+        Console.WriteLine($"Série : {lignes.Count} modèles des processus {string.Join(", ", ProcessusJudiciaires)} dans editions.md");
+        using var word = new LecteurWord();
+        var resultats = new List<(LigneProcessus Ligne, ResultatProcessus R)>();
+        var n = 0;
+        foreach (var l in lignes.OrderBy(l => l.Processus, StringComparer.Ordinal).ThenBy(l => l.Modele, StringComparer.Ordinal))
+        {
+            ResultatProcessus r;
+            try { r = await UnModeleProcessusAsync(v3, v2, word, l, sortie); }
+            catch (Exception ex) when (ex is SqlException or IOException or XmlException or InvalidOperationException or InvalidCastException)
+            { r = new(false, false, 0, 0, "erreur : " + ex.Message.Replace('\t', ' ').Replace('\n', ' ')); }
+            resultats.Add((l, r));
+            Console.WriteLine($"  [{++n}/{lignes.Count}] {(r.XmlEgal && r.DocumentEgal ? "couvert" : "écart"),-8} {l.Processus,-9} {l.Modele} ({l.Edition}) {r.Ecart}");
+        }
+        var tsv = Path.Combine(sortie, "serie-processus.tsv");
+        await File.WriteAllLinesAsync(tsv, resultats.Select(x => $"{x.Ligne.Processus}\t{x.Ligne.Modele}\t{x.Ligne.Edition}\t{(x.R.XmlEgal && x.R.DocumentEgal ? "couvert" : "écart")}\t{x.R.Champs}\t{x.R.Mots}\t{x.R.Ecart}"));
+        Console.WriteLine();
+        foreach (var g in resultats.GroupBy(x => x.Ligne.Processus).OrderBy(g => g.Key, StringComparer.Ordinal))
+            Console.WriteLine($"  {g.Key} : {g.Count(x => x.R.XmlEgal && x.R.DocumentEgal)} couverts sur {g.Count()}");
+        Console.WriteLine($"SERIE PROCESSUS : {resultats.Count(x => x.R.XmlEgal && x.R.DocumentEgal)} couverts sur {resultats.Count} ; détail : {tsv}");
+        return 0;
+    }
+
+    private sealed record ResultatProcessus(bool XmlEgal, bool DocumentEgal, int Champs, int Mots, string Ecart);
+
+    /// <summary>Un modele sur sa demande d'edition de reference : le XML de la V3 (base V3) contre celui de RIG v2, champ par champ, puis le document
+    /// fabrique depuis ce XML contre celui de RIG v2, mot a mot.</summary>
+    private static async Task<ResultatProcessus> UnModeleProcessusAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
+    {
+        var e = await MoteurModelesHtml.EditionAsync(v3, l.Edition, CancellationToken.None);
+        if (e is null) return new(false, false, 0, 0, "demande d'édition absente de la base V3 (copie de dev : .\\donnees-dev.ps1 -Completer)");
+        var e2 = await MoteurModelesHtml.EditionAsync(v2, l.Edition, CancellationToken.None, "dbo");
+        var fluxV2 = await FluxV2Async(v2, l.Edition);
+        var docV2 = e2?.NumeroDocument is { } num ? await DocumentV2Async(v2, num) : null;
+        if (fluxV2 is null || docV2 is null) return new(false, false, 0, 0, "XML ou document de RIG v2 illisible dans RIG_DEV");
+        var m = await MoteurModelesHtml.ModeleAsync(v3, l.Modele, CancellationToken.None);
+        if (m is null) return new(false, false, 0, 0, "modèle absent de la base V3");
+
+        // 1. Le XML, a la minute ou RIG v2 a range le sien.
+        var fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, await DateFluxV2Async(v2, l.Edition));
+        if (fluxV3 is null) return new(false, false, 0, 0, $"pas d'extracteur V3 pour le processus {e.Processus}");
+        var champsV2 = Champs(m, fluxV2);
+        var champsV3 = Champs(m, fluxV3);
+        var ecarts = new List<string>();
+        var a = champsV2.GroupBy(c => c.Champ).ToDictionary(g => g.Key, g => g.First().Valeur);
+        var b = champsV3.GroupBy(c => c.Champ).ToDictionary(g => g.Key, g => g.First().Valeur);
+        foreach (var (champ, valeur) in champsV2)
+            if (!b.TryGetValue(champ, out var v)) ecarts.Add($"{champ} absent de la V3 (V2 « {Court(valeur)} »)");
+            else if (v != valeur) ecarts.Add($"{champ} = « {Court(valeur)} » (V3 « {Court(v)} »)");
+        foreach (var (champ, valeur) in champsV3.Where(c => !a.ContainsKey(c.Champ))) ecarts.Add($"{champ} en trop dans la V3 (« {Court(valeur)} »)");
+        var xmlEgal = ecarts.Count == 0;
+
+        // 2. Le document, depuis le XML de la V3 et le contexte de la base V3.
+        var c = await MoteurModelesHtml.ContexteAsync(v3, e, await DateDocumentV2Async(v2, e2!.NumeroDocument!), CancellationToken.None);
+        var docV3 = MoteurModelesHtml.Fabriquer(m, fluxV3, c);
+        var texteV2 = word.Lire(docV2, ".doc");
+        var imagesV2 = word.Images;
+        var texteV3 = word.Lire(docV3.Octets, ".doc");
+        if (texteV2 is null || texteV3 is null) return new(xmlEgal, false, champsV2.Count, 0, "Word ne lit pas l'un des documents");
+        var (manquent, deTrop, total) = Ecarts(texteV2.SelectMany(Mots), texteV3.SelectMany(Mots));
+        var documentEgal = manquent.Count == 0 && deTrop.Count == 0 && imagesV2 == word.Images;
+        if (!documentEgal)
+        {
+            ecarts.Add($"document : manquent à la V3 {string.Join(", ", manquent.Take(6))} ; en trop {string.Join(", ", deTrop.Take(6))}"
+                       + (imagesV2 == word.Images ? "" : $" ; images {imagesV2} V2, {word.Images} V3"));
+            var dossier = Path.Combine(sortie, "serie-processus");
+            Directory.CreateDirectory(dossier);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v3.doc"), docV3.Octets);
+            await File.WriteAllLinesAsync(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v2.txt"), texteV2);
+            await File.WriteAllLinesAsync(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v3.txt"), texteV3);
+            fluxV3.Save(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v3.xml"));
+        }
+        return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots" : string.Join(" ; ", ecarts.Take(5)));
+    }
+
+    private static string Court(string s) => s.Length > 60 ? s[..60] + "…" : s;
+
+    /// <summary>Le moment ou RIG v2 a range le XML de donnees de l'edition en GED : celui ou son moteur l'a ecrit (la date du jour de ses
+    /// ULT DATECLAIR).</summary>
+    private static async Task<DateTime> DateFluxV2Async(SqlConnection v2, int id)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT g.GDRG_DATE_ARCHIVAGE FROM dbo.DEMANDE_EDITION AS d JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX WHERE d.DMNED_ID_DMNED = @id
+            """, v2);
+        cmd.Parameters.AddWithValue("@id", id);
+        return await cmd.ExecuteScalarAsync() is DateTime d ? d : DateTime.Now;
+    }
+}

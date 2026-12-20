@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { Visionneuse } from './Visionneuse'
+import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
+import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
+import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import { dossier } from '../test/plan'
 import type { DossierVue, EnCoursDossierVue, GestePlan, MessageFilVue } from './types'
 
@@ -39,7 +42,7 @@ describe('Vue du dossier : l\'arbre se replie en rail', () => {
     const { container, gestes } = rendre(dossier({ arbreReplie: true, poignee: false }))
     expect(container.querySelector('.rig-vged__arbre')).toBeNull()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
-      'rig-vged__rail-arbre', 'rig-vged__guide rig-vged__apercu', 'rig-vged__poignee', 'rig-vged__milieu',
+      'rig-vged__rail-arbre', 'rig-vged__guide rig-vged__apercu rig-panneau', 'rig-vged__poignee', 'rig-vged__milieu rig-panneau',
       'rig-vged__poignee rig-vged__poignee--suivi', 'rig-vged__suivi',
     ])
     const rail = container.querySelector('.rig-vged__rail-arbre > .rig-suivi__rouvrir')!
@@ -74,12 +77,12 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
     const { container } = rendre(dossier({ fil: [note, modif] }))
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
     expect(suivi.getAttribute('aria-label')).toBe('Fil et historique du dossier')
-    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-fil', 'rig-chrono'])
+    expect([...suivi.children].map((e) => e.className)).toEqual(['rig-fil rig-panneau', 'rig-chrono rig-panneau'])
     expect(suivi.querySelector('[role="tab"]')).toBeNull()
     expect(suivi.querySelector('.rig-reste')).toBeNull()
     expect(suivi.querySelector('.rig-encours')).toBeNull()
     const titre = suivi.querySelector('.rig-fil__entete > .rig-suivi__titre')!
-    expect(titre.textContent).toBe('Fil · 2')
+    expect(titre.textContent).toBe('Fil 2')
     expect(titre.getAttribute('title')).toBe('2 messages')
   })
 
@@ -98,7 +101,7 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
   it('fil vide : son titre a zero, sans infobulle, il le dit ; Entree envoie la note, Maj+Entree passe a la ligne, rien de vide ne part', () => {
     const { container, gestes } = rendre()
     const titre = container.querySelector('.rig-fil__entete > .rig-suivi__titre')!
-    expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil · 0', null])
+    expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil 0', null])
     expect(container.querySelector('.rig-fil__vide')!.textContent).toContain('Aucun message sur ce dossier.')
     const champ = container.querySelector('.rig-fil__champ') as HTMLTextAreaElement
     const envoyer = container.querySelector('.rig-fil__envoyer') as HTMLButtonElement
@@ -280,5 +283,101 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
   it('sans defaut ni travail en cours : pas de pastille', () => {
     const { container } = rendre(dossier({ bandeau: null }))
     expect(container.querySelector('.rig-vged__defauts')).toBeNull()
+  })
+})
+
+// L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 4) : la colonne de suivi -- le fil, l'historique -- et la liste deroulee
+// sous la pastille de l'entete (en cours, reste a faire) sont posees dans des panneaux (lot 2). Les panneaux suivent le reglage
+// Panneaux ; en Clair et en Sombre, la portee re-declare les jetons de la charte DANS le panneau : l'or du theme, la couleur du
+// profil ou une couleur ecrite en dur ne suivraient pas. Les regles de rig-accueil.css sont lues et jouees sur le vrai DOM.
+describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans les jetons du panneau', () => {
+  const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
+  // La teinte du point d'une piece rangee : celle du lisere de sa rubrique dans l'arbre (--rig-groupe-N, posee en ligne par
+  // Historique.tsx), une couleur d'identite partagee avec l'arbre, la meme dans chaque matiere ; le point n'est pas un texte.
+  const permis = new Set([...jetonsDuPanneauCss(), '--rig-chrono-teinte'])
+  const plein = () => rendre(dossier({ numero: '004151', fil: [note, modif], enCours: enCours004151() }))
+
+  it('le fil, son champ et l\'historique (piece ouverte, rubriques, piece judiciaire, annees) : chaque couleur est un jeton du panneau', () => {
+    const suivi = plein().container.querySelector('.rig-vged__suivi')!
+    // Le test ne passe pas a vide : les deux panneaux, les deux sortes de message, les annees, la piece ouverte et les trois points.
+    expect([...suivi.querySelectorAll('.rig-panneau')].map((e) => e.className)).toEqual(['rig-fil rig-panneau', 'rig-chrono rig-panneau'])
+    expect(suivi.querySelectorAll('.rig-fil__bulle, .rig-fil__diff, .rig-fil__avatar, .rig-fil__saisie').length).toBe(5)
+    expect([...suivi.querySelectorAll('.rig-chrono__annee')].map((a) => a.textContent)).toEqual(['2026', '2024', '2023'])
+    expect(suivi.querySelectorAll('.rig-chrono__piece--actif .rig-chrono__point--rcs, .rig-chrono__point--jud, .rig-chrono__point--groupe').length).toBeGreaterThan(3)
+    expect(horsDuPanneau(suivi, regles, permis)).toEqual([])
+  })
+
+  it('la liste deroulee sous la pastille (en cours, reste a faire) : chaque couleur est un jeton du panneau', () => {
+    const liste = plein().container.querySelector('.rig-vged__entete.rig-panneau .rig-vged__defauts-liste')!
+    expect(liste.querySelectorAll('.rig-encours__ligne, .rig-reste__ligne').length).toBe(4)
+    expect(horsDuPanneau(liste, regles, permis)).toEqual([])
+  })
+
+  it('jumeau : l\'or du theme et la couleur du profil d\'avant seraient vus ; les jetons du panneau passent', () => {
+    const suivi = plein().container.querySelector('.rig-vged__suivi')!
+    const essai = (selecteur: string, declarations: string) => horsDuPanneau(suivi, [{ selecteur, declarations }], permis)
+    expect(essai('.rig-chrono__piece--actif', 'background: color-mix(in srgb, var(--rig-or) 16%, transparent); box-shadow: inset 3px 0 0 var(--rig-or)')).toHaveLength(2)
+    expect(essai('.rig-fil__avatar', 'background: var(--rig-profil); color: var(--rig-profil-texte)')).toHaveLength(2)
+    expect(essai('.rig-chrono__annee', 'color: #E8A317')).toHaveLength(1)
+    expect(essai('.rig-fil__avatar', 'background: var(--rig-accent); color: var(--rig-surface)')).toEqual([])
+  })
+
+  it('« Ecrire au fil » est une pilule, la recherche de Commandes web : la surface du panneau, cerclee d\'accent au focus ; « Envoyer » aussi', () => {
+    const suivi = plein().container.querySelector('.rig-vged__suivi')!
+    const de = (selecteur: string) => auRepos(suivi.querySelector(selecteur)!, regles).map((r) => r.declarations).join(';')
+    expect(de('.rig-fil__saisie')).toContain('border-radius: 999px')
+    expect(de('.rig-fil__saisie')).toContain('background: var(--rig-surface)')
+    expect(de('.rig-fil__envoyer')).toContain('border-radius: 999px')
+    expect(regles.find((r) => r.selecteur === '.rig-fil__saisie:focus-within')!.declarations).toContain('inset 0 0 0 1.5px var(--rig-accent)')
+    // Jumeau : l'ancienne boite (bord, coins d'une carte) n'est plus la.
+    expect(de('.rig-fil__saisie')).not.toContain('var(--rig-radius)')
+  })
+
+  it('les pieces sont des lignes douces : ni filet ni fond au repos, la piece ouverte en carte teintee d\'accent, son trait a gauche', () => {
+    const suivi = plein().container.querySelector('.rig-vged__suivi')!
+    const [ouverte, autre] = [suivi.querySelector('.rig-chrono__piece--actif')!, suivi.querySelector('.rig-chrono__piece:not(.rig-chrono__piece--actif)')!]
+    const de = (e: Element) => auRepos(e, regles).map((r) => r.declarations).join(';')
+    expect(de(autre)).toMatch(/background: none/)
+    expect(de(autre)).not.toMatch(/border(?:-top|-bottom)?: 1px/)
+    expect(de(ouverte)).toContain('background: color-mix(in srgb, var(--rig-surface) 88%, var(--rig-accent))')
+    expect(regles.find((r) => r.selecteur === '.rig-chrono__piece--actif::before')!.declarations).toContain('background: var(--rig-accent)')
+  })
+})
+
+// Les textes poses SUR une couleur du panneau dans la colonne, les editions et la liste de l'entete : 4,5:1 dans chaque theme, en
+// panneaux selon le theme (les jetons du theme, rig-charte.css) et en Clair et Sombre (ceux que la portee re-declare).
+describe('Suivi, editions, fenetres : les textes poses sur l\'accent et ses teintes se lisent (4,5:1)', () => {
+  const charte = lireDepot('wwwroot/rig-charte.css')
+  const jeton = (theme: string, nom: string) =>
+    [...charte.matchAll(new RegExp(`\\[data-rig-theme="${theme}"\\] \\{([^}]*)\\}`, 'g'))]
+      .map((m) => new RegExp(`--rig-${nom}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(m[1]!)?.[1]).find(Boolean)!
+  const panneaux = Object.keys(PALETTES).flatMap((theme): [string, Record<string, string>][] => [
+    [`${theme} selon le theme`, Object.fromEntries(['surface', 'texte', 'accent'].map((n) => [n, jeton(theme, n)]))],
+    ...PLEINES.map((m): [string, Record<string, string>] => [`${theme} ${m}`, jetonsDuPanneau(PALETTES[theme]!, m)]),
+  ])
+  // Chaque texte et le fond sur lequel il est pose, tels que rig-accueil.css les melange (color-mix in srgb).
+  const paires = (j: Record<string, string>): [string, string, string][] => [
+    // L'avatar du fil et de l'en cours, Envoyer des editions, le cran Simple · LR · LRAR choisi.
+    ['surface sur l\'accent', j.surface!, j.accent!],
+    // La piece ouverte, le document choisi, la ligne ou l'on saisit, la suggestion choisie : la surface a 88 %, l'accent a 12 %.
+    ['texte sur la ligne choisie', j.texte!, meler(j.surface!, j.accent!, .12)],
+    // L'annee de l'historique : l'accent mele a 20 % du texte, sur l'accent a 12 % (l'accent seul : 4,45:1 en laque clair) ;
+    // la pastille « nouvelle » : le texte sur l'accent a 16 %.
+    ['accent sur l\'annee', meler(j.accent!, j.texte!, .2), meler(j.surface!, j.accent!, .12)],
+    ['texte sur « nouvelle »', j.texte!, meler(j.surface!, j.accent!, .16)],
+    // Un canal qui part : le texte sur l'accent a 14 % dans la surface.
+    ['texte sur un canal allume', j.texte!, meler(j.surface!, j.accent!, .14)],
+  ]
+
+  it('29 themes x 3 matieres', () => {
+    expect(panneaux).toHaveLength(Object.keys(PALETTES).length * 3)
+    const illisibles = panneaux.flatMap(([ou, j]) => paires(j)
+      .map(([quoi, encre, fond]) => [ou, quoi, contraste(encre, fond)] as const)
+      .filter(([, , rapport]) => rapport < 4.5).map(([o, quoi, rapport]) => `${o} : ${quoi} ${rapport.toFixed(2)}`))
+    expect(illisibles).toEqual([])
+    expect(Object.keys(PALETTES).length).toBeGreaterThan(20)
+    // Jumeau : l'accent seul sur l'annee, sans le texte mele, ne tenait pas (laque en panneaux clairs : 4,45:1).
+    const laque = panneaux.find(([ou]) => ou === 'laque clair')![1]
+    expect(contraste(laque.accent!, meler(laque.surface!, laque.accent!, .12))).toBeLessThan(4.5)
   })
 })

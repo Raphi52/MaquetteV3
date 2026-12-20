@@ -26,6 +26,9 @@
   <ItemGroup>
     <!-- Le banc joue la regle interne des propositions (Metier/VraisemblanceDossier.cs), liee aussi au serveur qu'il reference. -->
     <InternalsVisibleTo Include="CommandesWebCheck" />
+    <!-- Le parcours complet branche les outils de Jarvitel sur son serveur en memoire (OutilsJarvitelCommandesWeb.Serveur, lot 4 du plan
+         « Jarvitel agit dans RIG ») : ClientServeur.Actif ne lit qu'une adresse, pas un serveur de banc. -->
+    <InternalsVisibleTo Include="ParcoursCompletCheck" />
   </ItemGroup>
 
   <ItemGroup>
@@ -177,6 +180,8 @@
        (github.com/dotnet/wpf/issues/11291). -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3179.45" />
+    <!-- Même version que le serveur. La pagination des annexes dépend du PDF exporté par le Word du poste. -->
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
   </ItemGroup>
 
 </Project>

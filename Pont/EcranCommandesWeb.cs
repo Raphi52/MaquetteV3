@@ -92,6 +92,7 @@ public sealed record RetenueCw(string Code, string Designation, bool Radie, stri
 /// (EcranCommandesWebPropositions.cs). RienNeCorrespond : aucun dossier ni non-inscrit
 /// du greffe pour cette commande en cours -- l'ecran montre l'encart « Que faire ? »
 /// (demande du 18/12/2026, conv-2765 ; EcranCommandesWebPropositions.cs, SansDossierConnu).
+/// Creation : « Créer le non-inscrit… » de cet encart, sa confirmation et son refus (EcranCommandesWebPropositions.cs) ; nulle sans encart.
 /// </summary>
 public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue, bool Deplie, bool Traitee,
                                      RetenueCw? Retenue, string RechSiren, string RechRaison,
@@ -99,7 +100,8 @@ public sealed record RapprochementCw(bool Debiteur, bool Faillite, bool ARetenue
                                      EntiteCw[] Entites, string ResumeRapprochement,
                                      string CommandeSiren, string CommandeRaison, string CommandeGestion,
                                      bool RechercheOuverte, FaceCw? Face, PropositionCw[] Propositions,
-                                     string TexteDossier, string? Pourquoi, bool RienNeCorrespond = false);
+                                     string TexteDossier, string? Pourquoi, bool RienNeCorrespond = false,
+                                     CreationNonInscritCw? Creation = null);
 
 public sealed record ItemTypeCw(bool Regroupement, string Code, string Libelle, bool Enfant, bool Coche);
 /// <summary>Les types commandes ; <c>NonReconnus</c> : les types recus sans case (Inscriptions_NonReconnus de NeoRIG), nul sinon.</summary>
@@ -158,13 +160,15 @@ public sealed record CoordonneesCw(bool LectureSeule, ChampAdresseCw[] Champs, s
 /// <c>Statistiques</c> : celles de l'automate, dans « À traiter » seulement. <c>AutomateEnCours</c> : l'ecran suit la passe de
 /// l'automate qu'il a lancee (« passe en cours ») et relit son etat par le geste « SuivreAutomate » jusqu'a sa fin.
 /// <c>AutomateAllume</c> : l'interrupteur « Automate : éteint / allumé » a cote de « Lancer l'automate », le reglage du greffe que le
-/// geste « BasculerAutomate » ecrit ; null sans base ou illisible (pas d'interrupteur).
+/// geste « BasculerAutomate » ecrit ; null sans base ou illisible (pas d'interrupteur). <c>CriteresAppliques</c> : les criteres
+/// appliques entiers (<see cref="TraitementCommandes.Cle"/>), ou l'ecran distingue un filtre d'une commande qui change de tableau.
 /// </summary>
 public sealed record VueCommandesWeb(string Session, TuileCw[] Tuiles, string Rapide, bool RechercheOuverte,
                                      bool RechercheAffinee, string ResumeCriteres, RechercheCw Recherche, MessageCw? Message,
                                      string Tableau, EtiquetteCw[] Etiquettes, StatistiquesCw? Statistiques, LigneCw[] Lignes,
                                      PanneauCw? Panneau, CoordonneesCw? Coordonnees, string Mode = "demo", string? Provenance = null,
-                                     bool AutomateEnCours = false, string? Plafond = null, bool? AutomateAllume = null);
+                                     bool AutomateEnCours = false, string? Plafond = null, bool? AutomateAllume = null,
+                                     string CriteresAppliques = "");
 
 /// <summary>
 /// Pont de l'ecran PROC_COMMANDES_WEB (web/src/ecrans/EcranCommandesWeb.tsx) :
@@ -462,6 +466,7 @@ public sealed partial class SessionCommandesWeb
         BandeOuverte = null;
         MotifSaisi = string.Empty;
         CoordonneesOuvertes = false;
+        (CreationOuverte, RefusCreation) = (false, null);
 
         RechSiren = c.Siren;
         RechRaison = c.Denomination;
@@ -862,8 +867,8 @@ public sealed partial class SessionCommandesWeb
             case "ChoisirFamille": ChoisirFamille(Texte(valeur)); break;
             // En base, la passe est jouee par le serveur (EcranCommandesWebBase.cs) ; ici, sans base, il n'y a rien a traiter.
             case "LancerAutomate" or "BasculerAutomate": Message = (SansAutomate, "info"); break;
-            // Sans base, aucune passe n'est suivie : rien a relire.
-            case "SuivreAutomate": break;
+            // Sans base, aucune passe n'est suivie, et aucune ecriture faite ailleurs (Jarvitel) : rien a relire.
+            case "SuivreAutomate" or "Relire": break;
             case "Rechercher": Rechercher(); break;
             case "FiltrerRapide": FiltrerRapide(Texte(valeur)); break;
             case "Famille": FamilleChoisie = Texte(valeur); break;
@@ -892,6 +897,11 @@ public sealed partial class SessionCommandesWeb
             case "Comparer": Comparer(Entite(Texte(valeur)) ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
             case "Retenir": Retenir(Entite(Texte(valeur))
                                     ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
+            // « Créer le non-inscrit… » de l'encart « Que faire ? » : la confirmation, puis « Créer » (EcranCommandesWebPropositions.cs) ;
+            // en base, « Créer » part au serveur avant la session (EcranCommandesWebBase.cs, AgirAsync).
+            case "OuvrirCreationNonInscrit": OuvrirCreationNonInscrit(); break;
+            case "AnnulerCreationNonInscrit": CreationOuverte = false; break;
+            case "CreerNonInscrit": CreerNonInscrit(); break;
             case "CocherTous":
                 if (Selection is { } s) CocherTous(TraitementCommandes.CasesCommandees(s), valeur.GetBoolean());
                 break;
@@ -1028,7 +1038,7 @@ public sealed partial class SessionCommandesWeb
             Ordre.Select(VueLigne).ToArray(),
             Selection is { } c ? VuePanneau(c) : null,
             CoordonneesOuvertes && Selection is not null ? VueCoordonnees(Selection) : null,
-            Mode, Provenance, SuitAutomate, VuePlafond(), AutomateAllume);
+            Mode, Provenance, SuitAutomate, VuePlafond(), AutomateAllume, TraitementCommandes.Cle(Appliques));
     }
 
     /// <summary>
@@ -1261,12 +1271,17 @@ public sealed partial class SessionCommandesWeb
             var lignes = LignesDe(e);
             return Vue(e, lignes, [], new bool[lignes.Count]);
         }
+        // L'encart « Que faire ? » dit deja que rien ne correspond et ou creer le non-inscrit : la phrase de la recherche qui le redit
+        // n'entre pas dans la vue (doublon, conv-2765). Ses autres reponses restent -- champs vides, SIREN mal tape -- : taire toute la
+        // ligne rendait muet « Rechercher » sous l'encart (objection du juge final du plan-0bad6f9f).
+        var rienNeCorrespond = SansDossierConnu(c);
+        var message = PannePropositions ?? Resultat.Message;
         return new RapprochementCw(debiteur, c.Famille == FamilleCommande.Faillite, retenue is not null,
             RapprochementDeplie, c.EstTraitee, vueRetenue, RechSiren, RechRaison, TousDebiteurs, TousEtablissements,
-            PannePropositions ?? Resultat.Message, vueEntites,
+            rienNeCorrespond && message == TraitementCommandes.AucunNeCorrespond ? null : message, vueEntites,
             entites.Count > 0 ? TraitementCommandes.ResumeRapprochement(entites, affichees.Sum(a => a.Lignes.Count)) : "",
             Tiret(TraitementCommandes.FormaterSiren(c.Siren)), Tiret(c.Denomination), Tiret(c.NumeroGestion.Trim()),
-            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), SansDossierConnu(c));
+            RechercheRapprochementOuverte, VueFace(c, VueDe), VuePropositions(c), TexteDossier, Pourquoi(c), rienNeCorrespond, VueCreation(c));
     }
 
     /// <summary>Les champs d'identite d'un dossier, sous la forme qui sert a les comparer.</summary>

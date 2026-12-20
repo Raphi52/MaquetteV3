@@ -43,6 +43,17 @@ export function styleDepuisTexte(css: string): CSSProperties {
   return style as CSSProperties
 }
 
+/**
+ * La liste deroulee sous la pastille de l'entete TIENT DANS LA FENETRE : sa hauteur se mesure a l'ouverture, du haut de la liste au
+ * bas de la fenetre (passe d'ensemble du 19/12/2026, plan-206476cf, lot 5). Le plafond de la feuille (100vh - 140px) supposait le
+ * haut de la liste a 140 px ; sous les barres du haut et une entete de deux lignes de puces, une tache ouverte la deroulait 30 px
+ * sous le bord de la fenetre (dossier 004151, capture du bureau cache). Fermee, rien ne bouge.
+ */
+export function bornerListe(details: HTMLDetailsElement | null) {
+  const liste = details?.open ? details.querySelector<HTMLElement>('.rig-vged__defauts-liste') : null
+  if (liste) liste.style.maxHeight = Math.max(160, window.innerHeight - liste.getBoundingClientRect().top - 12) + 'px'
+}
+
 export interface ProprietesVisionneuse {
   dossier: DossierVue
   pagination: number
@@ -76,6 +87,11 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
     document.addEventListener('pointerdown', fermer)
     return () => document.removeEventListener('pointerdown', fermer)
   }, [])
+  useEffect(() => {
+    const borner = () => bornerListe(defauts.current)
+    window.addEventListener('resize', borner)
+    return () => window.removeEventListener('resize', borner)
+  }, [])
   // UNE TACHE QUI S'OUVRE deroule la liste : elle n'a plus d'autre place a l'ecran
   // (04/12/2026, conv-2369 : retiree de la colonne de l'arbre).
   const tacheOuverte = d.tache ? d.tache.code + '|' + d.tache.titre : null
@@ -105,7 +121,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   const statutFilet = scellement.afficherSceau || d.etapes?.recap.valide ? 'ok' : d.statut
   return (
     <div className={'rig-vged' + classeScellement}>
-      <div className="rig-vged__entete">
+      <div className="rig-vged__entete rig-panneau">
         {/* La fleche ramene a l'accueil comme la maison : l'onglet de l'affaire
             reste dans la barre (19/11/2026). La croix, a droite, la ferme.
             Dans la fenetre d'un onglet SORTI, il n'y a pas d'accueil : pas de fleche
@@ -165,7 +181,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                role={d.bandeau ? 'alert' : undefined}>
             {/* Echap referme la liste SEULE : la touche marquee traitee, l'ecoute du
                 document (clavier.ts) ne ferme pas l'affaire. */}
-            <details ref={defauts} onKeyDown={(e) => {
+            <details ref={defauts} onToggle={(e) => bornerListe(e.currentTarget)} onKeyDown={(e) => {
               if (e.key !== 'Escape' || !e.currentTarget.open) return
               e.preventDefault()
               e.currentTarget.open = false
@@ -226,7 +242,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             /draft du 03/12/2026). Il couvre sa colonne et la gouttiere qui la suit. ---- */}
         {d.arbreReplie && (
           <div className="rig-vged__rail-arbre">
-            <button type="button" className="rig-suivi__rouvrir" title="Rouvrir l'arbre du dossier"
+            <button type="button" className="rig-suivi__rouvrir rig-panneau" title="Rouvrir l'arbre du dossier"
                     aria-label="Rouvrir l'arbre du dossier" onClick={() => plan('arbreDeplier')}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v14a2 2 0 0 0 2 2h3"></path><path d="M5 9h5"></path><rect x="11" y="6.5" width="8" height="5" rx="1"></rect><rect x="11" y="16.5" width="8" height="5" rx="1"></rect></svg>
               <span className="rig-suivi__rouvrir-libelle">Arbre</span>
@@ -237,9 +253,9 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
 
         {/* ---- Arbre documentaire, colonnes de TreeviewGed (v2) ---- */}
         {!d.arbreReplie && (
-        <div className="rig-vged__arbre" ref={colonneArbre}>
+        <div className="rig-vged__arbre rig-panneau" ref={colonneArbre}>
           <div className="rig-arbre__entete">
-            <span className="rig-arbre__libelle">Visualisation du dossier <span className="rig-arbre__pieces">{'· ' + d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}</span></span>{' '}
+            <span className="rig-arbre__libelle">Visualisation du dossier <b className="rig-arbre__pieces">{d.pieces + (d.pieces === 1 ? ' pièce' : ' pièces')}</b></span>{' '}
             <button className="rig-arbre__nouveau" title="Ajouter un dossier ou une pièce dans l'arbre"
                     onClick={() => plan('ouvrirNouveau')}>+ Nouveau</button>{' '}
             <button type="button" className="rig-arbre__replier" title="Replier l'arbre" aria-label="Replier l'arbre"
@@ -296,7 +312,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             de la saisie (le controle est dans leur pied). L'historique des pieces est
             dans la colonne de droite, sous le fil. */}
         {(d.fiche || d.etapes || d.avis) && (
-          <div className="rig-vged__milieu">
+          <div className="rig-vged__milieu rig-panneau">
             {/* Un dossier du greffe : ou en est la lecture de ses informations (Pont/DossierDuGreffe.cs). */}
             {d.avis && (
               <div key="avis" className={'rig-vged__avis rig-vged__avis--' + d.avis.etat} role={d.avis.etat === 'panne' ? 'alert' : 'status'}>

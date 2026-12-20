@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { Accueil } from '../composants/Accueil'
 import { nouvelAccueil, vuePlan } from '../test/accueil'
-import { intervalleFond, sansCarte } from './fond/scene'
+import { REGARD_MS, intervalleFond, regarde, sansCarte } from './fond/scene'
 
 const { creerFond, detruire, animer } = vi.hoisted(() => {
   const detruire = vi.fn(), animer = vi.fn()
@@ -71,6 +71,15 @@ describe('le fond du theme, derriere l\'accueil', () => {
     expect(animer).toHaveBeenLastCalledWith(true)
     expect(toile(container)!.className).toContain('rig-fond-theme--pret')
     expect(creerFond).toHaveBeenCalledTimes(1)
+  })
+
+  // conv-2907 : fenetre de RIG derriere une autre, sa page tenait 42 % d'un coeur a dessiner un fond que personne ne regardait.
+  it('le fond ne s\'anime que regardé : fenêtre active, ou souris passée dessus depuis moins de 10 s', () => {
+    expect(REGARD_MS).toBe(10_000)
+    expect(regarde(true, 50_000, -Infinity)).toBe(true)
+    expect(regarde(false, 50_000, -Infinity)).toBe(false)
+    expect(regarde(false, 50_000, 45_000)).toBe(true)
+    expect(regarde(false, 50_000, 40_000)).toBe(false)
   })
 
   it('un fond coûteux reste animé dans le même budget de dessin par seconde', () => {

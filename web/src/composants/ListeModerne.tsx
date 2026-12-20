@@ -61,6 +61,7 @@ import { appeler } from '../pont'
 import { BarreListe, Filtrer, enCoursDEcriture, type FiltreRapide, type IssueExport, type Jeton, type Offert } from './BarreListe'
 import { ColonnesFiltres, estFormulaire, facettesEnColonnes } from './ColonnesFiltres'
 import { champsDuPanneau, criteresOfferts, criteresRemplis, type CritereRempli } from './panneauDeFiltres'
+import { repereFixe } from './placeListe'
 
 export { normaliser }
 
@@ -174,12 +175,21 @@ function SousLaBarre({ children }: { children: ReactNode }) {
 }
 
 /**
+ * La classe de plus que prennent les listes posees a la racine d'un ecran : « rig-panneau » les peint en panneau, de la matiere
+ * choisie dans les reglages (rig-panneaux.css). Procedure et EcranGenere la donnent sans ajouter de noeud entre les
+ * criteres et leur liste. Une liste posee DANS une liste ne la reprend pas : un panneau n'en contient pas un autre.
+ */
+export const HabitDesListes = createContext<string | undefined>(undefined)
+
+/**
  * Le cadre d'une liste moderne : la colonne des resultats (.rig-lm), a cote du panneau de criteres. C'est aussi le composant
  * qui donne son nom au fichier (regle de web/src : registre iles.ts).
  * Il trouve le panneau de filtres de son ecran (son frere aside.rig-criteres) et le replie : la feuille (rig-listes.css) le cache ; le
  * bouton de la barre l'y range en colonnes, la liste garde toute la largeur (un panneau de saisie s'ouvre a gauche, il n'est pas un filtre).
  */
 export function ListeModerne({ etiquette, children }: { etiquette?: string | undefined; children?: ReactNode }) {
+  const habitEcran = useContext(HabitDesListes)
+  const [habit, poserHabit] = useState<string>()
   const cadre = useRef<HTMLElement>(null)
   const [panneau, setPanneau] = useState<HTMLElement | null>(null)
   const [formulaire, setFormulaire] = useState(false)
@@ -192,7 +202,17 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   }, [])
   // A chaque rendu de l'ecran (un critere change = un rendu) : le panneau est-il la, et quels criteres sont remplis ?
   useLayoutEffect(() => {
-    const trouve = cadre.current?.parentElement?.querySelector<HTMLElement>(':scope > .rig-criteres') ?? null
+    // Un ecran peut deja avoir habille la zone entiere (liste et statistiques de Commandes web).
+    // Le contexte seul ne voit pas ces panneaux HTML. Verifier le parent avant la premiere peinture.
+    const parent = cadre.current?.parentElement
+    const autonome = habitEcran && !parent?.closest('.rig-panneau')
+    // Dans le corps commun, une barre en tete et les resultats sont deux surfaces d'un meme groupe.
+    // Ne pas deplacer la barre : elle ancre les criteres, la table ancre la fiche.
+    const groupe = autonome && parent?.matches('.rig-proc__corps:not(.rig-eg)')
+      && cadre.current?.firstElementChild?.classList.contains('rig-lm-tete')
+    const voulu = groupe ? `${habitEcran} rig-panneau--groupe` : autonome ? habitEcran : undefined
+    if (voulu !== habit) poserHabit(voulu)
+    const trouve = parent?.querySelector<HTMLElement>(':scope > .rig-criteres') ?? null
     if (trouve !== panneau) setPanneau(trouve)
     setFormulaire(trouve !== null && estFormulaire(trouve))
     relire(trouve)
@@ -220,11 +240,13 @@ export function ListeModerne({ etiquette, children }: { etiquette?: string | und
   const partage = useMemo<PartageListe>(() => ({ suggestions, poserSuggestions, pied, poserPied, filtres, signaler }),
                                         [suggestions, pied, filtres, signaler, tour])
   return (
-    <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}${etat?.enColonnes ? ' rig-lm--filtres' : ''}`}
+    <section ref={cadre} className={`rig-resultats-proc rig-lm${etat?.replie ? ' rig-lm--criteres-replies' : ''}${etat?.enColonnes ? ' rig-lm--filtres' : ''}${habit ? ` ${habit}` : ''}`}
              aria-label={etiquette}>
-      <ContexteListe.Provider value={partage}>
-        <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
-      </ContexteListe.Provider>
+      <HabitDesListes.Provider value={undefined}>
+        <ContexteListe.Provider value={partage}>
+          <ContexteCriteres.Provider value={etat}>{children}</ContexteCriteres.Provider>
+        </ContexteListe.Provider>
+      </HabitDesListes.Provider>
     </section>
   )
 }
@@ -374,16 +396,16 @@ export function EnteteListe({ titre, titreMontre, synthese, detail, filtre, face
   )
 }
 
-/** Une puce : un filtre, son point de couleur, son compte. */
-function Puce({ libelle, compte, teinte, actif, ecrite = false, choisir }: {
-  libelle: string; compte?: number | undefined; teinte?: Teinte | undefined; actif: boolean; choisir: () => void
+/** Une puce : un filtre, son point de couleur ou son icone, son compte. */
+function Puce({ libelle, compte, teinte, icone, actif, ecrite = false, choisir }: {
+  libelle: string; compte?: number | undefined; teinte?: Teinte | undefined; icone?: ReactNode; actif: boolean; choisir: () => void
   /** Le champ est en train de l'ecrire : Tab la pose. */
   ecrite?: boolean | undefined
 }) {
   return (
     <button type="button" aria-pressed={actif} title={libelle} onClick={choisir}
             className={`rig-lm-vue${actif ? ' rig-lm-vue--active' : ''}${ecrite ? ' rig-lm-vue--ecrite' : ''}${teinte ? ` rig-lm-t-${teinte}` : ''}`}>
-      {teinte && <i />}<span className="rig-lm-vue__nom">{libelle}</span>
+      {teinte && <i />}{icone && <span className="rig-lm-vue__icone">{icone}</span>}<span className="rig-lm-vue__nom">{libelle}</span>
       {compte !== undefined && <>{' '}<span className="rig-lm-vue__compte">{compte}</span></>}
     </button>
   )
@@ -504,6 +526,8 @@ export interface VueListe {
   libelle: string
   /** Combien de lignes la vue montre ; absent tant qu'on ne le sait pas. */
   compte?: number | undefined
+  /** Une icone devant son nom (les familles du bas de Commandes web) ; absente, la puce n'a que son texte. */
+  icone?: ReactNode
 }
 
 export interface ProprietesVuesListe {
@@ -541,7 +565,7 @@ export function VuesListe({ etiquette = 'Vues', vues, active, choisir, enregistr
   return (
     <SousLaBarre><div className="rig-lm-barre">
       <div className="rig-lm-vues" role="group" aria-label={etiquette}>
-        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
+        {vues.map((v) => <Puce key={v.cle} libelle={v.libelle} compte={v.compte} icone={v.icone} actif={v.cle === active} choisir={() => choisir(v.cle)} />)}
         {enregistrer && !nommer && (
           <button type="button" className="rig-lm-vue rig-lm-vue--plus" onClick={() => setNommer(true)}>+ Nouvelle vue</button>
         )}
@@ -1160,6 +1184,8 @@ export function LigneDetail({ colonnes, champs, children, ...fiche }: Proprietes
  * calculee sur le bouton : la cellule coupe ce qui deborde (overflow:hidden de .rig-table), elle
  * l'aurait coupee. Echap ou un clic dehors la ferme ; Echap ne va pas plus loin (l'ecran reste ouvert).
  * L'ecran pose le bouton dans <td className="rig-lm-cellule-menu">.
+ * Son bord droit sur celui du bouton, en coordonnees de SON repere (repereFixe, placeListe.ts) : dans une liste en panneau flou
+ * (ecrans generes, plan-72560f4a, lot 9), le repere est le panneau, et la place calculee sur la fenetre le decalait d'autant.
  */
 export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { actions: ActionLigne[]; libelle?: string }) {
   const [ouvert, setOuvert] = useState(false)
@@ -1168,10 +1194,29 @@ export function MenuLigne({ actions, libelle = 'Actions de la ligne' }: { action
   const liste = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (!ouvert || !bouton.current) return
-    const r = bouton.current.getBoundingClientRect()
-    setPlace({ top: r.bottom + 2, right: Math.max(4, window.innerWidth - r.right) })
-    liste.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+    if (!ouvert || !bouton.current || !liste.current) return
+    const ancre = bouton.current
+    const menu = liste.current
+    const caler = () => {
+      const r = ancre.getBoundingClientRect()
+      const o = repereFixe(menu)
+      const { width, height } = menu.getBoundingClientRect()
+      const droite = Math.min(r.right, window.innerWidth - 4)
+      // La derniere ligne peut toucher le bord de la liste floutee, avant le bas de la fenetre.
+      const cadre = ancre.closest('.rig-lm.rig-panneau')?.getBoundingClientRect()
+      const bas = Math.min(window.innerHeight - 4, cadre?.bottom ?? window.innerHeight)
+      const dessus = r.bottom + 2 + height > bas && r.top - Math.max(0, o.y) > bas - r.bottom
+      const haut = dessus ? r.top - height - 2 : r.bottom + 2
+      setPlace({ top: Math.max(4, o.y, haut) - o.y, left: Math.max(4, droite - width) - o.x })
+    }
+    caler()
+    menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    window.addEventListener('resize', caler)
+    window.addEventListener('scroll', caler, true)
+    return () => {
+      window.removeEventListener('resize', caler)
+      window.removeEventListener('scroll', caler, true)
+    }
   }, [ouvert])
 
   useEffect(() => {

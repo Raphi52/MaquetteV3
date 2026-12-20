@@ -1,0 +1,67 @@
+# Les gestes de EcrivainChangementJuge (« Changer le juge-commissaire », PROC_CHM) qui ECRIVENT, joues apres les autres .gestes (en-tete de
+# Jeux/Apres dans Program.cs ; lot 8 du plan-72560f4a, 19/12/2026) : dans Jeux/PROC_CHM.gestes, leurs demandes CHJCM et leurs ordonnances
+# decalaient les numeros de demande et les listes que les jeux suivants attendent. Les refus sont dans Jeux/PROC_CHM.gestes (leurs jumeaux
+# acceptes sont ici). Donnees : Jeux/PROC_CHM.sql, le parametrage en fin de Jeux/PROC_MMA.sql, la facture dans Apres/PROC_CHM.sql.
+
+# 1. La PC 1990P14107 (au forfait) : l'ordonnance du president numerotee (role JROP6, repertoire JGAFF), ses parties, sa decision et
+#    son edition, la demande CHJCM validee fille de celle du processus, le changement en attente JUGEUN -> JUGETROIS. C'est le bloc
+#    que rejoue le parcours : la ligne passe « Changement en attente ».
+#    Acte de 2022 : ses numeros (annee de saisine) ne decalent pas les series 2026 des autres jeux (voir PROC_MMA.sql). Au forfait, son
+#    evenement de creation NJCHJ8 (Apres/PROC_CHM.sql) s'ecrit sans article : aucune facture (Ordonnance.GenererLesArticles, :136-137).
+geste: Confirmer Valider
+ids: 1400107
+valeur: Juge à remplacer = JUGEUN
+valeur: Statut titulaire ou suppléant = titulaire
+valeur: Nouveau juge › Nouveau juge-commissaire = JTR14
+valeur: Nouveau juge › Date de l'acte = 2022-03-02
+valeur: Décision › Type de décision = OPCHJ6
+valeur: Décision › Date prévue = 2022-03-10
+valeur: Décision › Nature doc GED = ORDONNANCE
+valeur: Décision › Nom déposant GED = Greffe du banc
+resultat: fait
+message: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00001 ; changement de juge en attente de l'ordonnance signée ; 1 édition dans la file des éditions. Les mots directeurs et le rapport Excel ne sont pas repris par la V3.
+controle: SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE a.ETJCMA_ID_PRCLL = 1400107 AND a.ETJCMA_ID_JUG_A_REMPLACER = 1400501 AND a.ETJCMA_ID_JUG_NOUVEAU = 1400503 AND a.ETJCMA_TYPE_CHANGEMENT_JUGE = 'JCT' AND a.ETJCMA_DATE_ORDOSIGN IS NULL AND i.INSTN_ID_PRCLL = 1400107 AND i.INSTN_CODE_AFFAIRE = 'OPCHJ20' AND i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_NUM_ROLE = '2022OP00001' AND d.DCJDC_TYPE_DECISION = 'OPCHJ6' AND d.DCJDC_DATE IS NULL AND d.DCJDC_DATE_PREVUE = '20220310' AND d.DCJDC_NOM_DEPOSANT_GED = 'Greffe du banc' => 1
+controle: SELECT COUNT(*) FROM v2.PARTIE AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND ((p.PRT_QUALIF_PARTIE = 'D' AND p.PRT_DESIGNATION = 'Saisine d''office') OR (p.PRT_QUALIF_PARTIE = 'F' AND p.PRT_DESIGNATION = 'CHM ETA' AND p.PRT_CIVILITE = 'PM')) => 2
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_CODE_PROSS = 'CHJCM' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_NUM_INDICATIF = '2022OP00001' AND m.DMND_CODE_PROSS = 'CHJCM' AND m.DMND_ETAT_DEMANDE = 'V' => 1
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2022OP00001' AND e.DMNED_LIBELLE_DOCUMENT = 'Ordonnance de changement de juge-commissaire' AND e.DMNED_PHASE_TRAITEMENT = 'C' => 1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Changer le juge-commissaire' AND Famille = 'affaire' AND Verbe = 'a cree' => 1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_NUM_ROLE = '2022OP00001' AND e.EVNPR_CODE_EVE_PRO = 'NJCHJ8' AND e.EVNPR_SURVENU = 1 => 1
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2022OP00001' => 0
+# La fiche de la PC 1990P14107 (lot 17), apres le bloc 1 : son changement en attente se lit (ETRE_JUGE_COMM_EN_ATTENTE, la decision
+# et l'instance de l'ordonnance) -- et non les valeurs proposees par le type (ORDO, Greffe du tribunal : la fiche de 1400102, Jeux/PROC_CHM.gestes bloc 5).
+fiche: 1400107
+Paramètres › Code affaire = OPCHJ20
+Paramètres › Mode de facturation = Facturer
+Nouveau juge › Nouveau juge-commissaire = JTR14
+Nouveau juge › Date de l'acte = 2022-03-02
+Décision › Type de décision = OPCHJ6
+Décision › Date prévue = 2022-03-10
+Décision › Juge de la décision =
+Décision › Nature doc GED = ORDONNANCE
+Décision › Nom déposant GED = Greffe du banc
+---
+# 2. La PC 1990P14101 HORS FORFAIT (compte PC 1400601 CHMCPT, mode Facturer « F » de PROC_MMA.sql) : l'ordonnance comme au bloc 1, et SA
+#    FACTURE comme RIG v2 (Ordonnance.GenererLesArticles :132-148, GenererFacture :165-190, CreateDemandesEditionFacture :108-129) : l'article
+#    CHGTJ8 de l'evenement NJCHJ8 (condition « +HF » remplie), titre facture avec sa composition, au compte PC, references = le role,
+#    commentaire = le role colle au nom courant (25-044411 de RIG_DEV) ; l'article porte le nom courant seul ; l'edition « Facture »
+#    LOT2_FACTURE, non imprimee, a la PC (son numero source). Jumeau : bloc 1, une PC au forfait, sans facture.
+geste: Confirmer Valider
+ids: 1400101
+valeur: Juge à remplacer = JUGEUN
+valeur: Statut titulaire ou suppléant = titulaire
+valeur: Nouveau juge › Nouveau juge-commissaire = JTR14
+valeur: Nouveau juge › Date de l'acte = 2022-03-02
+valeur: Décision › Type de décision = OPCHJ6
+valeur: Décision › Date prévue = 2022-03-10
+valeur: Décision › Nature doc GED = ORDONNANCE
+valeur: Décision › Nom déposant GED = Greffe du banc
+resultat: fait
+contient: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00002 ; changement de juge en attente de l'ordonnance signée ; 2 éditions dans la file des éditions.
+contient: Facturation : PC 1990P14101 : facture n°V3-26-
+contient: pour le client CHMCPT, articles CHGTJ8, 21-30J8, 21-23J8.
+controle: SELECT COUNT(*) FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE a.ETJCMA_ID_PRCLL = 1400101 AND a.ETJCMA_ID_JUG_A_REMPLACER = 1400501 AND a.ETJCMA_ID_JUG_NOUVEAU = 1400503 AND i.INSTN_NUM_ROLE = '2022OP00002' => 1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN '' ELSE ' (titre)' END, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE '' END, ' client ', a.ARTUT_ID_CLIEN), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2022OP00002' => CHGTJ8 x 1 client 1400601, 21-30J8 x 1 (titre) client 1400601, 21-23J8 x 1 (titre) client 1400601
+controle: SELECT a.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2022OP00002' AND a.ARTUT_CODE_ARTICLE = 'CHGTJ8' => Saisine d'office # ALPHA PRINCIPAL
+controle: SELECT CONCAT(f.FACTU_REFERENCES_CLIENT, '|', f.FACTU_COMMENTAIRE) FROM v2.FACTURE AS f JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_NUM_INDICATIF = '2022OP00002' AND a.ARTUT_CODE_ARTICLE = 'CHGTJ8' => 2022OP00002|2022OP00002Saisine d'office # ALPHA PRINCIPAL
+controle: SELECT CONCAT(e.DMNED_TYPE_GENERATION, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|', REPLACE(e.DMNED_PARAMETRE_GENERATION, d.DMND_NUM_DEMANDE, 'demande')) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_NUM_INDICATIF = '2022OP00002' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => RIG_LOT_UN|INSTANCE|0|PC|14001010-0000-0000-0000-000000000101|<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="demande" />
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Changer le juge-commissaire' AND Famille = 'facture' => 1

@@ -24,24 +24,16 @@
   --rig-verre-surf: var(--rig-surface);
   --rig-verre-spec: color-mix(in srgb, var(--rig-or-clair) 26%, rgba(255, 255, 255, .28));
   --rig-verre-ombre: rgba(0, 0, 0, .38);
-  --rig-verre-bord: color-mix(in srgb, var(--rig-or) 34%, var(--rig-bord));
 }
-html:has([data-rig-theme="clair"]):has(.rig-jarvitel),
-html:has([data-rig-theme="violet"]):has(.rig-jarvitel),
-html:has([data-rig-theme="argile"]):has(.rig-jarvitel),
-html:has([data-rig-theme="barbie"]):has(.rig-jarvitel),
-html:has([data-rig-theme="petale"]):has(.rig-jarvitel),
-html:has([data-rig-theme="rosenoir"]):has(.rig-jarvitel),
-html:has([data-rig-theme="sakura"]):has(.rig-jarvitel),
-html:has([data-rig-theme="glycine"]):has(.rig-jarvitel),
-html:has([data-rig-theme="nuages"]):has(.rig-jarvitel),
-html:has([data-rig-theme="dunes"]):has(.rig-jarvitel),
-html:has([data-rig-theme="glacier"]):has(.rig-jarvitel),
-html:has([data-rig-theme="nympheas"]):has(.rig-jarvitel),
-html:has([data-rig-theme="fresque"]):has(.rig-jarvitel),
-html:has([data-rig-theme="porcelaine"]):has(.rig-jarvitel),
-html:has([data-rig-theme="kintsugi"]):has(.rig-jarvitel),
-html:has([data-rig-theme="paravent"]):has(.rig-jarvitel) {
+/* Le reflet et l'ombre suivent le panneau plein. En Verre ou Selon le thème,
+   ils suivent la peinture derrière les deux lignes. */
+html[data-rig-panneaux="clair"]:has(.rig-jarvitel),
+html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
+  [data-rig-theme="clair"], [data-rig-theme="violet"], [data-rig-theme="argile"], [data-rig-theme="barbie"],
+  [data-rig-theme="petale"], [data-rig-theme="rosenoir"], [data-rig-theme="sakura"], [data-rig-theme="glycine"],
+  [data-rig-theme="nuages"], [data-rig-theme="dunes"], [data-rig-theme="glacier"], [data-rig-theme="nympheas"],
+  [data-rig-theme="fresque"], [data-rig-theme="porcelaine"], [data-rig-theme="kintsugi"], [data-rig-theme="paravent"]
+) {
   --rig-verre-spec: rgba(255, 255, 255, .86);
   --rig-verre-ombre: rgba(46, 34, 16, .14);
 }
@@ -53,6 +45,7 @@ html:has([data-rig-theme="paravent"]):has(.rig-jarvitel) {
 :root:has(.rig-jarvitel) .rig-filet-marque { height: 0; }
 
 .rig-jarvitel {
+  --rig-verre-bord: color-mix(in srgb, var(--rig-or) 34%, var(--rig-bord));
   flex: 0 0 auto;
   display: flex; align-items: center; gap: 6px;
   /* 8 px haut + 34 px capsules + 6 px bas = 48 px. */
@@ -254,6 +247,21 @@ html:has([data-rig-theme="paravent"]):has(.rig-jarvitel) {
   cursor: auto;
 }
 
+/* « Selon le thème » garde le verre dégradé d'origine. Pour les autres choix,
+   peindre chaque élément des deux lignes avec la matière des panneaux, même
+   pendant la saisie ou sur l'onglet actif. Leurs contours signalent l'état. */
+:is([data-rig-panneaux="clair"], [data-rig-panneaux="sombre"], [data-rig-panneaux="verre"]) :is(.rig-jarvitel, .rig-barre) {
+  --rig-verre-surf: var(--rig-surface);
+  --rig-or: var(--rig-accent);
+  --rig-or-texte: var(--rig-accent);
+
+  & :is(.rig-jarvitel__champ, .rig-jarvitel__panneau, .rig-jarvitel__conversations, .rig-jarvitel__carnet,
+        .rig-barre__parametres, .rig-fenetre__bouton:where(:not(:hover)), .rig-vonglet) {
+    background: var(--rig-panneau-fond);
+    backdrop-filter: var(--rig-panneau-flou);
+  }
+}
+
 .rig-chat__tete {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--rig-esp-2);
   flex: none;
@@ -343,6 +351,65 @@ html:has([data-rig-theme="paravent"]):has(.rig-jarvitel) {
   border-right-color: var(--rig-accent);
   border-radius: 50%;
 }
+
+/* La carte Confirmer / Refuser (ConfirmationJarvitel.tsx, plan « Jarvitel agit dans RIG », lot 3) : une reponse de
+   Jarvitel dans l'echange, bordee d'or comme le panneau. Les lignes defilent dans la carte (une commande par ligne,
+   parfois 150) ; les boutons restent visibles dessous. Decidee, elle reste comme trace, attenuee. */
+.rig-chat__msg--confirmation { max-width: 100%; white-space: normal; }
+.rig-confirmation {
+  display: grid; gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1; min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--rig-or) 32%, var(--rig-bord));
+  border-radius: 12px;
+  background: var(--rig-surface);
+}
+.rig-confirmation--attente {
+  border-color: color-mix(in srgb, var(--rig-or) 62%, var(--rig-bord));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 14%, transparent);
+}
+.rig-confirmation__resume { margin: 0; font-weight: 600; white-space: pre-wrap; }
+.rig-confirmation__lignes {
+  margin: 0; padding: 0 0 0 18px;
+  max-height: 168px; overflow-y: auto; overscroll-behavior: contain;
+  font-size: var(--rig-fs-dense); line-height: 1.45;
+}
+.rig-confirmation__lignes li + li { margin-top: 3px; }
+.rig-confirmation__lignes--avoir { color: var(--rig-texte-2); }
+.rig-confirmation__groupe { margin: 2px 0 0; font-weight: 600; color: var(--rig-or-texte); }
+.rig-confirmation__boutons {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin-top: 4px;
+}
+.rig-confirmation__confirmer,
+.rig-confirmation__refuser {
+  padding: 6px 16px;
+  border: 1px solid var(--rig-bord);
+  border-radius: 24px;
+  background: var(--rig-surface);
+  color: var(--rig-texte-2);
+  font: 500 var(--rig-fs-corps) / 1.35 var(--rig-font);
+  cursor: pointer;
+}
+.rig-confirmation__confirmer { border-color: var(--rig-accent); background: var(--rig-accent); color: var(--rig-surface); }
+.rig-confirmation__confirmer:hover { background: color-mix(in srgb, var(--rig-accent) 86%, var(--rig-texte)); }
+.rig-confirmation__refuser:hover {
+  color: var(--rig-erreur);
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 8%, var(--rig-surface));
+}
+.rig-confirmation__confirmer:focus-visible,
+.rig-confirmation__refuser:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; }
+.rig-confirmation__confirmer:disabled,
+.rig-confirmation__refuser:disabled { opacity: .55; cursor: default; }
+.rig-confirmation__echeance { font-size: var(--rig-fs-dense); color: var(--rig-texte-3); }
+.rig-confirmation__panne { margin: 0; font-size: var(--rig-fs-dense); color: var(--rig-erreur); }
+.rig-confirmation__issue { margin: 2px 0 0; font-weight: 600; color: var(--rig-texte-2); }
+.rig-confirmation--confirme .rig-confirmation__issue { color: var(--rig-accent); }
+.rig-confirmation--confirme,
+.rig-confirmation--refuse,
+.rig-confirmation--expire { background: transparent; }
 
 /* La liste des conversations (HistoriqueJarvitel.tsx) : meme colonne que l'echange,
    une ligne par echange, la phrase de l'agent puis l'ecran, la date et le nombre de messages. */

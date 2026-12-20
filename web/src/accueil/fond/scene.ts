@@ -8,6 +8,11 @@
 //   la page restait bloquee jusqu'a 2,2 s le temps que la carte compile le dessin (0,1 a 0,3 s pour un tableau), puis
 //   0,3 a 0,9 s de plus pendant que chaque image de mesure attendait la carte (readPixels). Le dessin se compile donc
 //   en arriere-plan (compileAsync) et la carte est chronometree sans l'attendre (EXT_disjoint_timer_query_webgl2).
+// - quand l'agent travaille AILLEURS (fenetre sans le focus, souris partie depuis REGARD_MS), le dessin s'arrete sur
+//   son image, comme le carnet et les enveloppes (ecrans/carnet/scene.ts, plan/enveloppes/scene.ts). Mesure du
+//   19/12/2026 (conv-2907) : fenetre de RIG affichee derriere une autre, le processus graphique de sa page tournait a
+//   42 % d'un coeur en continu ; sur la meme carte (Intel UHD 730, Chrome sans fenetre), le fond nympheas anime coute
+//   15 % d'un coeur, 0 % a l'arret. La sonde des gels (Pont/SondeGels.cs) ne le voit pas : rien ne fige, tout ralentit.
 // Ce fichier et three.js ne se chargent qu'apres l'affichage de l'accueil (import() de FondTheme.tsx).
 
 import { LinearSRGBColorSpace, Mesh, Points, Texture, WebGLRenderer, type Material } from 'three'
@@ -27,6 +32,12 @@ const LENT = 14
 /** À définition minimale, espacer les images à coût égal par seconde, sans figer le décor. */
 export const intervalleFond = (ms: number) => IMAGE * Math.max(1, ms / LENT)
 
+/** Une souris passee sur l'accueil le garde anime ce temps-la, meme fenetre sans le focus (un second ecran qu'on regarde). */
+export const REGARD_MS = 10_000
+
+/** L'agent regarde-t-il le fond ? Fenetre active, ou souris passee dessus il y a moins de REGARD_MS. */
+export const regarde = (focus: boolean, maintenant: number, survol: number) => focus || maintenant - survol < REGARD_MS
+
 /** Vrai quand WebGL est calcule par le processeur, faute de carte graphique. */
 export const sansCarte = (nom: string) => /swiftshader|llvmpipe|software|basic render/i.test(nom)
 
@@ -42,6 +53,8 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
   const infos = gl.getExtension('WEBGL_debug_renderer_info')
   let fixe = sansCarte(String(gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))
   let actif = true, finesse = 1, demande = 0, precedente = 0, t = 6, depart = -ELAN, largeur = 0, hauteur = 0, mesures: number[] = []
+  let survol = -Infinity
+  const vu = () => regarde(document.hasFocus(), performance.now(), survol)
   const but = { x: 0, y: 0 }
 
   function dessiner() {
@@ -90,7 +103,7 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
   const temoin = new Uint8Array(4)
   function tourner(instant: number) {
     demande = 0
-    if (fixe || !actif || document.hidden) return
+    if (fixe || !actif || document.hidden || !vu()) return
     demande = requestAnimationFrame(tourner)
     if (instant - precedente < intervalle - 4) return
     const dt = Math.min(Math.max(100, intervalle), instant - precedente) / 1000
@@ -115,8 +128,10 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, temoin)
     juger(performance.now() - debut)
   }
-  const reveiller = () => { if (!demande && !fixe && actif && !document.hidden) demande = requestAnimationFrame(tourner) }
+  const reveiller = () => { if (!demande && !fixe && actif && !document.hidden && vu()) demande = requestAnimationFrame(tourner) }
   const suivreSouris = (e: PointerEvent) => {
+    survol = performance.now()
+    reveiller()
     const r = zone.getBoundingClientRect()
     but.x = (e.clientX - r.left) / r.width * 2 - 1
     but.y = 1 - (e.clientY - r.top) / r.height * 2
@@ -134,6 +149,7 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
   zone.addEventListener('pointermove', suivreSouris)
   zone.addEventListener('pointerdown', elancer)
   document.addEventListener('visibilitychange', reveiller)
+  addEventListener('focus', reveiller)
   toile.addEventListener('webglcontextlost', perdre)
   mesurer()
   toile.dataset.mouvement = fixe ? 'fixe' : 'anime'
@@ -148,6 +164,7 @@ export async function creerFond(toile: HTMLCanvasElement, theme: string): Promis
       zone.removeEventListener('pointermove', suivreSouris)
       zone.removeEventListener('pointerdown', elancer)
       document.removeEventListener('visibilitychange', reveiller)
+      removeEventListener('focus', reveiller)
       toile.removeEventListener('webglcontextlost', perdre)
       for (const { requete } of enCours) gl.deleteQuery(requete)
       enCours = []

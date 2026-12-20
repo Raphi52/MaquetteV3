@@ -66,6 +66,14 @@ Exiger(TraitementCommandes.Filtrer(jeu, tous with { Du = new DateTime(2026, 9, 7
     "filtre par periode, bornes comprises");
 Exiger(TraitementCommandes.Resumer(TraitementCommandes.CriteresParDefaut()) == "Toutes · À traiter",
     "la loupe resume les criteres : « Toutes · À traiter »");
+// La cle des criteres : la meme periode un an plus tot a le meme resume (jour/mois), pas la meme cle -- l'ecran y lit un filtre, et
+// aucune pastille ne luit (web/src/ecrans/EcranCommandesWeb.test.tsx, « un an plus tot »).
+var decembre = TraitementCommandes.CriteresParDefaut() with { Du = new DateTime(2026, 12, 1), Au = new DateTime(2026, 12, 31) };
+var decembreAvant = decembre with { Du = new DateTime(2025, 12, 1), Au = new DateTime(2025, 12, 31) };
+Exiger(TraitementCommandes.Resumer(decembre) == TraitementCommandes.Resumer(decembreAvant)
+       && TraitementCommandes.Cle(decembre) != TraitementCommandes.Cle(decembreAvant)
+       && TraitementCommandes.Cle(decembre) == TraitementCommandes.Cle(decembre with { }),
+    "la cle des criteres garde l'annee que le resume perd ; memes criteres, meme cle");
 
 // --- Les tuiles choisissent un TABLEAU (maquette validee le 03/12/2026) : toujours les quatre.
 var onglets = TraitementCommandes.Onglets(jeu, TraitementCommandes.CriteresParDefaut());
@@ -388,14 +396,16 @@ Exiger(tsx.Contains("'EcranCommandesWeb.Ouvrir'") && tsx.Contains("'EcranCommand
 // le composant <Panneau>, pose dans la scene APRES la liste ; c'est lui qui porte
 // rig-tcw__panneau. L'en-tete date + compte « à traiter » (.rig-proue) qui
 // surmontait la recherche a ete retire (conv-2010) : il prenait de la place.
+// Habit « Commande ouverte » (maquette 6 du /draft du 18/12/2026, conv-2786) : les tuiles deviennent les PASTILLES d'un bandeau
+// (.rig-tcw__bandeau, jamais .rig-tcw__barre) avec l'automate au bout, et les familles (<Etiquettes>) descendent sous la scene.
 Exiger(!codeTsx.Contains("rig-proue") && !codeTsx.Contains("rig-tcw__barre") && !pont.Contains("Proue(")
         && pont.Contains("TraitementCommandes.Onglets(") && pont.Contains("TraitementCommandes.Ordonner(") && tsx.Contains("geste('Basculer', 'RechercheOuverte')")
         // ({} : ce qui reste d'un commentaire JSX une fois les commentaires otes)
         && Regex.IsMatch(codeTsx, @"<div className=""rig-tcw"">\s*(\{\}\s*)?<BarreListe\b")
-        && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__tuiles[\s\S]*<Etiquettes\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b")
-        && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?rig-chiffre rig-chiffre--[\s\S]*?rig-chiffre__anneau")
-        && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau"""),
-    "mise en page « Proue » : la barre en haut (sans en-tete au-dessus), une tuile par tableau, les etiquettes, le tableau et le panneau a cote");
+        && Regex.IsMatch(tsx, @"<BarreListe\b[\s\S]*rig-tcw__bandeau[\s\S]*rig-tcw__tuiles[\s\S]*<Automate\b[\s\S]*rig-tcw__scene[\s\S]*rig-tcw__liste[\s\S]*<Tableau\b[\s\S]*<Panneau\b[\s\S]*<Etiquettes\b")
+        && Regex.IsMatch(tsx, @"function\s+Tuile\b[\s\S]*?'rig-tcw__tuile', `rig-tcw__tuile--\$\{t\.etat\}`[\s\S]*?rig-tcw__tuile-nombre[\s\S]*?\{t\.nombre\}")
+        && Regex.IsMatch(tsx, @"function\s+Panneau\b[\s\S]*?className=""rig-tcw__panneau rig-panneau"""),
+    "mise en page « Proue », habit « Commande ouverte » : la barre en haut (sans en-tete au-dessus), le bandeau d'une pastille par tableau et de l'automate, le tableau et le panneau a cote, les familles en bas");
 // Une tuile est un FILTRE : son clic remonte « ChoisirOnglet » avec son etat ; la
 // barre remonte chaque frappe (« FiltrerRapide »). Le filtre est dans le pont.
 Exiger(codeTsx.Contains("geste('ChoisirOnglet', t.etat)") && codeTsx.Contains("geste('FiltrerRapide', texte)")
@@ -408,15 +418,24 @@ Exiger(decisions.All(i => i > 0) && decisions.SequenceEqual(decisions.Order()),
 // ============================================================ 3. THEMES
 
 var css = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-accueil.css"));
-var reglesTcw = Regex.Matches(css, @"([^{}]*rig-tcw[^{}]*)\{([^{}]*)\}").Select(m => (Selecteur: m.Groups[1].Value.Trim(), Corps: m.Groups[2].Value)).ToList();
+// Les commentaires retires d'abord : le selecteur lu s'etend jusqu'a l'accolade d'avant, et un commentaire qui cite rig-tcw
+// au-dessus d'une regle d'un autre ecran la comptait parmi celles-ci (.rig-vged__entete et son --rig-vged-arrondi, jeton du
+// dossier ouvert : « inconnu de la charte », 19/12/2026, plan-206476cf, lot 5).
+var reglesTcw = Regex.Matches(Regex.Replace(css, @"/\*[\s\S]*?\*/", ""), @"([^{}]*rig-tcw[^{}]*)\{([^{}]*)\}")
+    .Select(m => (Selecteur: m.Groups[1].Value.Trim(), Corps: m.Groups[2].Value)).ToList();
 Exiger(reglesTcw.Count > 50, $"les styles de l'ecran sont dans rig-accueil.css ({reglesTcw.Count} regles)");
 var enDur = reglesTcw.Where(r => Regex.IsMatch(r.Corps, @"#[0-9A-Fa-f]{3,8}\b|\brgba?\(|\bhsla?\(")).Select(r => r.Selecteur).ToList();
 Exiger(enDur.Count == 0, "aucune couleur en dur : l'ecran suit les cinq themes"
     + (enDur.Count == 0 ? "" : " — en dur : " + string.Join(", ", enDur.Take(5))));
 var jetons = reglesTcw.SelectMany(r => Regex.Matches(r.Corps, @"var\((--rig-[a-z0-9-]+)\)").Select(m => m.Groups[1].Value)).Distinct().ToList();
-var charte = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-charte.css"));
-var inconnus = jetons.Where(j => !Regex.IsMatch(charte, Regex.Escape(j) + @"\s*:")).ToList();
-Exiger(inconnus.Count == 0, "chaque jeton employe est defini par la charte"
+// La charte et sa feuille des panneaux (rig-panneaux.css, 19/12/2026, plan-206476cf : la matiere choisie a cote du theme).
+var charte = File.ReadAllText(Path.Combine(racine, "wwwroot/rig-charte.css")) + File.ReadAllText(Path.Combine(racine, "wwwroot/rig-panneaux.css"));
+// Ou par l'ecran lui-meme, dans ses propres regles : le halo de ses panneaux (--rig-panneau-halo, plan-206476cf, lot 5) est
+// declare sur eux, expres hors de la portee (EcranCommandesWeb.test.tsx). Le banc le disait « inconnu » (lot 6, 19/12/2026) ;
+// un jeton declare nulle part reste refuse.
+var declares = reglesTcw.SelectMany(r => Regex.Matches(r.Corps, @"(--rig-[a-z0-9-]+)\s*:").Select(m => m.Groups[1].Value)).ToHashSet();
+var inconnus = jetons.Where(j => !declares.Contains(j) && !Regex.IsMatch(charte, Regex.Escape(j) + @"\s*:")).ToList();
+Exiger(inconnus.Count == 0, "chaque jeton employe est defini par la charte (et sa feuille des panneaux) ou par l'ecran"
     + (inconnus.Count == 0 ? "" : " — inconnus : " + string.Join(", ", inconnus)));
 
 var classes = Regex.Matches(ecran, @"rig-tcw(?:__[a-z0-9-]+)?").Select(m => m.Value)
@@ -597,6 +616,7 @@ Geste("Texte", new { champ = "SirenCherche", valeur = "812 445" });
 Geste("Rechercher");
 var critSiren = defaut with { Siren = "812 445" };
 Exiger(vue.RechercheOuverte && vue.RechercheAffinee && vue.ResumeCriteres == TraitementCommandes.Resumer(critSiren)
+       && vue.CriteresAppliques == TraitementCommandes.Cle(critSiren)
        && IdsLus().SequenceEqual(Ids(critSiren)) && LignesLues().Length > 0,
     $"joue : la saisie d'un SIREN puis « Rechercher » filtre comme Filtrer (lu : {LignesLues().Length} ligne(s), « {vue.ResumeCriteres} »)");
 Geste("Texte", new { champ = "SirenCherche", valeur = "" });
@@ -861,6 +881,53 @@ try { EcranCommandesWeb.Agir(sessionCw, "Rechercher", JsonSerializer.SerializeTo
 catch (InvalidOperationException) { fermee = true; }
 Exiger(fermee, "une session fermee ne repond plus");
 
+// --- « CRÉER LE NON-INSCRIT… » SANS BASE (lot 3 du plan-0bad6f9f) : le non-inscrit est cree EN MEMOIRE, puis retenu. Le jeu d'exemple
+// trouve un dossier a chacune de ses commandes : la session joue ici deux commandes que rien ne rattache, l'une avec l'adresse de l'entreprise
+// lue dans son flux, l'autre sans. L'ENTREE QUI LE REND ROUGE : sans le geste, rien n'est retenu ; sans la confirmation, « Créer » partirait seul.
+{
+    CommandeRecue SansDossier(int id, string siren, string nom, RigV3.Contrats.EcransMain.AdresseEntreprise? adresse) => new()
+    {
+        Id = id, Reference = $"IG-NI-{id}", Date = new DateTime(2026, 9, 8, 9, 0, 0), Famille = FamilleCommande.EtatEndettement,
+        Origine = OrigineCommande.Infogreffe, Etat = EtatCommande.ATraiter, Denomination = nom, Siren = siren, TypesRecus = ["SS"],
+        AdresseEntreprise = adresse,
+    };
+    var session = EcranCommandesWeb.Sessions.Ouvrir(new SessionCommandesWeb(
+        [SansDossier(901, "527700001", "ZEPHYR ATELIER", new("8 rue de l'Atelier", "80000", "AMIENS")), SansDossier(902, "741200005", "OPALE BOUTIQUE", null)],
+        LectureEcransMain.Demo, null));
+    VueCommandesWeb Joue(string geste, object? valeur = null) => EcranCommandesWeb.Agir(session, geste, JsonSerializer.SerializeToElement(valeur));
+    var numero = $"{TraitementCommandes.DateTravail.Year}NI00001";
+    var offerte = Joue("Choisir", 901);
+    var sansConfirmation = Joue("CreerNonInscrit");
+    var confirmee = Joue("OuvrirCreationNonInscrit");
+    var annulee = Joue("AnnulerCreationNonInscrit");
+    Joue("OuvrirCreationNonInscrit");
+    var creeeDemo = Joue("CreerNonInscrit");
+    Exiger(offerte.Panneau?.Rapprochement?.Creation is { Denomination: "ZEPHYR ATELIER", Siren: "527 700 001", Adresse: "8 rue de l'Atelier 80000 AMIENS", Motif: null, Ouverte: false }
+           && sansConfirmation.Panneau?.Rapprochement is { ARetenue: false } && confirmee.Panneau?.Rapprochement?.Creation?.Ouverte == true
+           && annulee.Panneau?.Rapprochement is { ARetenue: false, Creation.Ouverte: false }
+           && creeeDemo.Message?.Texte == "Non-inscrit créé. Le non-inscrit créé est la cible du rattachement."
+           && creeeDemo.Panneau?.Rapprochement is { ARetenue: true, RienNeCorrespond: false, Creation: null, Retenue: { Code: var code, Designation: "ZEPHYR ATELIER" } }
+           && code == numero,
+        $"joue sans base : « Créer le non-inscrit… » s'ouvre sur ce qu'il cree, Annuler ne retient rien, « Créer » cree {numero} en memoire et le retient, "
+        + $"son numero dans la ligne retenue, pas dans le message de NéoRIG (message « {creeeDemo.Message?.Texte} », "
+        + $"retenu « {creeeDemo.Panneau?.Rapprochement?.Retenue?.Code} »)");
+    var sansAdresseDemo = Joue("Choisir", 902);
+    var essaiDemo = Joue("OuvrirCreationNonInscrit");
+    var forceDemo = Joue("CreerNonInscrit");
+    Exiger(sansAdresseDemo.Panneau?.Rapprochement?.Creation is { Motif: RigV3.Contrats.EcransMain.NonInscritCree.AdresseRequise, Adresse: "—" }
+           && essaiDemo.Message?.Texte == RigV3.Contrats.EcransMain.NonInscritCree.AdresseRequise && forceDemo.Panneau?.Rapprochement?.ARetenue == false,
+        $"joue sans base : sans adresse de l'entreprise, le refus de NéoRIG en bulle, rien ne se cree (« {essaiDemo.Message?.Texte} »)");
+    // Le message de la reprise (la route n'ecrit rien : un non-inscrit portait deja ce SIREN), et celui d'une creation sans SIREN : les
+    // phrases de NéoRIG au mot pres (Libelles.resx:581-592, MessageDeCreation de ActionsNonInscritRapprochement.cs:182-187), sans numero.
+    Exiger(SessionCommandesWeb.MessageCreation(new(1, "2020NI00002", Repris: true, PersonneMoraleSupposee: false))
+               == "Non-inscrit déjà connu pour ce SIREN : il est repris, rien n'a été créé."
+           && SessionCommandesWeb.MessageCreation(new(2, "2025NI00264", Repris: false, PersonneMoraleSupposee: true))
+               == "Non-inscrit créé. Le non-inscrit créé est la cible du rattachement. "
+                  + "Sans SIREN, le non-inscrit est enregistré comme personne morale : vérifiez ce point.",
+        "les messages de NéoRIG : repris, ou cree et cible du rattachement ; sans SIREN, la phrase sur la personne morale");
+    EcranCommandesWeb.Fermer(session);
+}
+
 // ============================================================ 6. REJETER EN BASE (BaseRejet.cs, lot 1 du plan-d8defb72)
 await BancRejet.JouerAsync(Exiger, racine);
 
@@ -876,6 +943,9 @@ await BancVolume.JouerAsync(Exiger, racine); // 10. plus de commandes que le pla
 
 // ============================================================ 11. CRÉER LE NON-INSCRIT D'UNE COMMANDE EN BASE (BaseCreationNonInscrit.cs, lot 2 du plan-0bad6f9f)
 await BancCreationNonInscrit.JouerAsync(Exiger, racine);
+
+// ============================================================ 12. LES OUTILS DES COMMANDES WEB DE JARVITEL EN BASE (BaseJarvitel.cs, lot 2 du plan-a1f4ec4b)
+await BancJarvitel.JouerAsync(Exiger, racine);
 
 Console.WriteLine();
 if (echecs.Count == 0)

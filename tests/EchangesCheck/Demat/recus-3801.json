@@ -1,0 +1,1331 @@
+{
+ "source": "Ce que RIG v2 a recu et ecrit pour des depots reels du greffe 3801 (copie RIG_DEV de la copie de dev) : flux INPI_DCA de EDI_GREFFE_2025 et flux DEMAT_PJ_CONTROLE de EDI_GREFFE_2024 (SQL-DEV\\DEV, lus le 19/12/2026, lot 8 du plan-e9308773). Pour chaque flux : son etat, sa reference finale (apres integration) et ses pieces recues (type, nom, reference, taille). Les contenus des pieces ne sont plus dans la base EDI (archives dans Vidiged) : le banc fabrique des PDF de meme nom. Donnees publiques du registre (denominations, SIREN) ; aucune personne physique.",
+ "depots": [
+  {
+   "idRequest": 1615738,
+   "fluxV2": 88247521,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=1615738;NumLiasse=K00132613027;Siren=493158869;Deno=SARL LANA;NumNational=K00132613027;ModeExpert=True;CreateDemat=Oui;NumDemande=D2508002141;Proc=DCADEMAT;NomDemande=SARL LANA 1615738 K00132613027",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 81
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15184
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16764
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6657
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 3997
+    },
+    {
+     "type": "PDF",
+     "nom": "184770981-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 595413
+    },
+    {
+     "type": "PDF",
+     "nom": "184771056-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 595715
+    },
+    {
+     "type": "PDF",
+     "nom": "184771103-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 517906
+    },
+    {
+     "type": "PDF",
+     "nom": "184771167-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 445667
+    },
+    {
+     "type": "PDF",
+     "nom": "184771322-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 59219
+    },
+    {
+     "type": "PDF",
+     "nom": "184771485-Document_de_Synthese_K00132613027_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 231750
+    },
+    {
+     "type": "PDF",
+     "nom": "184771604-Document_de_Synthese_K00132613027_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 232146
+    },
+    {
+     "type": "PDF",
+     "nom": "184771816-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24726
+    }
+   ]
+  },
+  {
+   "idRequest": 1624432,
+   "fluxV2": 88323781,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=1624432;NumLiasse=K00133261446;Siren=453033276;Deno=LES ECOURTS;NumNational=K00133261446;ModeExpert=True;CreateDemat=Oui;NumDemande=D2508401053;Proc=DCADEMAT;NomDemande=LES ECOURTS 1624432 K00133261446",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 81
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15368
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 17100
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6656
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4047
+    },
+    {
+     "type": "PDF",
+     "nom": "185744372-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 236110
+    },
+    {
+     "type": "PDF",
+     "nom": "185744458-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 152909
+    },
+    {
+     "type": "PDF",
+     "nom": "185744550-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 95426
+    },
+    {
+     "type": "PDF",
+     "nom": "185744666-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 96057
+    },
+    {
+     "type": "PDF",
+     "nom": "185744766-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 343335
+    },
+    {
+     "type": "PDF",
+     "nom": "185744841-Document_de_Synthese_K00133261446_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 231795
+    },
+    {
+     "type": "PDF",
+     "nom": "185746508-Document_de_Synthese_K00133261446_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 322108
+    },
+    {
+     "type": "PDF",
+     "nom": "185746630-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24721
+    }
+   ]
+  },
+  {
+   "idRequest": 1717207,
+   "fluxV2": 89386142,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=1717207;NumLiasse=K00139759914;Siren=524587979;Deno=FAUDON II;NumNational=K00139759914;ModeExpert=True;CreateDemat=Oui;NumDemande=D2511201505;Proc=DCADEMAT;NomDemande=FAUDON II 1717207 K00139759914",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15331
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16675
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6638
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4051
+    },
+    {
+     "type": "PDF",
+     "nom": "195842531-copie_du_passeport_en_cours_de_validite.pdf",
+     "reference": "PJ_12",
+     "octets": 101750
+    },
+    {
+     "type": "PDF",
+     "nom": "195842560-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 222546
+    },
+    {
+     "type": "PDF",
+     "nom": "195842650-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 220621
+    },
+    {
+     "type": "PDF",
+     "nom": "195842670-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 234342
+    },
+    {
+     "type": "PDF",
+     "nom": "195842719-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 295958
+    },
+    {
+     "type": "PDF",
+     "nom": "195842955-Document_de_Synthese_K00139759914_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 231767
+    },
+    {
+     "type": "PDF",
+     "nom": "195843715-Document_de_Synthese_K00139759914_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 256478
+    },
+    {
+     "type": "PDF",
+     "nom": "195843827-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24707
+    }
+   ]
+  },
+  {
+   "idRequest": 1798040,
+   "fluxV2": 90404173,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=1798040;NumLiasse=K00144997418;Siren=814763272;Deno=MAELE;NumNational=K00144997418;ModeExpert=True;CreateDemat=Oui;NumDemande=D2513600558;Proc=DCADEMAT;NomDemande=MAELE 1798040 K00144997418",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15269
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16417
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6678
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 3588
+    },
+    {
+     "type": "PDF",
+     "nom": "203710970-copie_du_passeport_en_cours_de_validite.pdf",
+     "reference": "PJ_12",
+     "octets": 236371
+    },
+    {
+     "type": "PDF",
+     "nom": "203711187-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 108474
+    },
+    {
+     "type": "PDF",
+     "nom": "203711355-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 1315938
+    },
+    {
+     "type": "PDF",
+     "nom": "203711515-bilan_compte_de_resultat_et_annexes.pdf",
+     "reference": "PJ_232",
+     "octets": 1039141
+    },
+    {
+     "type": "PDF",
+     "nom": "203711710-Document_de_Synthese_K00144997418_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 248927
+    },
+    {
+     "type": "PDF",
+     "nom": "203712548-Document_de_Synthese_K00144997418_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 323478
+    },
+    {
+     "type": "PDF",
+     "nom": "203713410-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24719
+    }
+   ]
+  },
+  {
+   "idRequest": 1808574,
+   "fluxV2": 90465152,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=1808574;NumLiasse=K00145609020;Siren=888986056;Deno=ALPES CONSIGNE;NumNational=K00145609020;ModeExpert=True;CreateDemat=Oui;NumDemande=D2513901427;Proc=DCADEMAT;NomDemande=ALPES CONSIGNE 1808574 K00145609020",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15311
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16540
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6670
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 3998
+    },
+    {
+     "type": "PDF",
+     "nom": "204601674-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 603438
+    },
+    {
+     "type": "PDF",
+     "nom": "204602247-declaration_de_confidentialite_du_compte_de_resultat.pdf",
+     "reference": "PJ_149",
+     "octets": 139891
+    },
+    {
+     "type": "PDF",
+     "nom": "204605920-compte_de_resultat.pdf",
+     "reference": "PJ_103",
+     "octets": 408704
+    },
+    {
+     "type": "PDF",
+     "nom": "204606004-bilan_et_annexes.pdf",
+     "reference": "PJ_233",
+     "octets": 768230
+    },
+    {
+     "type": "PDF",
+     "nom": "204607198-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 772663
+    },
+    {
+     "type": "PDF",
+     "nom": "204607383-Document_de_Synthese_K00145609020_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 249733
+    },
+    {
+     "type": "PDF",
+     "nom": "204607686-Document_de_Synthese_K00145609020_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 249750
+    },
+    {
+     "type": "PDF",
+     "nom": "204623524-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24702
+    }
+   ]
+  },
+  {
+   "idRequest": 1919735,
+   "fluxV2": 91202842,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=1919735;NumLiasse=K00151532835;Siren=838618734;Deno=ALTIPROM;NumNational=K00151532835;ModeExpert=True;CreateDemat=Oui;NumDemande=D2516700358;Proc=DCADEMAT;NomDemande=ALTIPROM 1919735 K00151532835",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15392
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16716
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6658
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4449
+    },
+    {
+     "type": "PDF",
+     "nom": "213817896-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 48231
+    },
+    {
+     "type": "PDF",
+     "nom": "213817987-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 52363
+    },
+    {
+     "type": "PDF",
+     "nom": "213818114-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 99843
+    },
+    {
+     "type": "PDF",
+     "nom": "213818142-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 477858
+    },
+    {
+     "type": "PDF",
+     "nom": "213818386-rapport_cac.pdf",
+     "reference": "PJ_235",
+     "octets": 946067
+    },
+    {
+     "type": "PDF",
+     "nom": "213818451-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 831126
+    },
+    {
+     "type": "PDF",
+     "nom": "213818712-Document_de_Synthese_K00151532835_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 250482
+    },
+    {
+     "type": "PDF",
+     "nom": "213819527-Document_de_Synthese_K00151532835_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 250699
+    },
+    {
+     "type": "PDF",
+     "nom": "213819949-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24736
+    }
+   ]
+  },
+  {
+   "idRequest": 2057312,
+   "fluxV2": 91978592,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2057312;NumLiasse=K00156833014;Siren=998318711;Deno=ISERE HABITAT;NumNational=K00156833014;ModeExpert=True;CreateDemat=Oui;NumDemande=D2518501637;Proc=DCADEMAT;NomDemande=ISERE HABITAT 2057312 K00156833014",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15603
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 17071
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6658
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4583
+    },
+    {
+     "type": "PDF",
+     "nom": "221894896-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 80456
+    },
+    {
+     "type": "PDF",
+     "nom": "221895413-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 2252891
+    },
+    {
+     "type": "PDF",
+     "nom": "221897970-rapport_de_gestion_sauf_dispense_petite_entreprise_de_l_232_1iv.pdf",
+     "reference": "PJ_109",
+     "octets": 2607475
+    },
+    {
+     "type": "PDF",
+     "nom": "221923667-bilan_compte_de_resultat_et_annexes.pdf",
+     "reference": "PJ_232",
+     "octets": 880650
+    },
+    {
+     "type": "PDF",
+     "nom": "221923749-bilan_compte_de_resultat_et_annexes.pdf",
+     "reference": "PJ_232",
+     "octets": 755784
+    },
+    {
+     "type": "PDF",
+     "nom": "221924294-bilan_compte_de_resultat_et_annexes.pdf",
+     "reference": "PJ_232",
+     "octets": 1277216
+    },
+    {
+     "type": "PDF",
+     "nom": "221927538-Document_de_Synthese_K00156833014_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 250228
+    },
+    {
+     "type": "PDF",
+     "nom": "221981193-Document_de_Synthese_K00156833014_v1_signed.pdf",
+     "reference": "PJ_115",
+     "octets": 394111
+    },
+    {
+     "type": "PDF",
+     "nom": "221981776-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24711
+    }
+   ]
+  },
+  {
+   "idRequest": 2514531,
+   "fluxV2": 95231908,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2514531;NumLiasse=K00177794070;Siren=908738248;Deno=CARROSSERIE DU PRE RUFFIER;NumNational=K00177794070;ModeExpert=True;CreateDemat=Oui;NumDemande=D2527300566;Proc=DCADEMAT;NomDemande=CARROSSERIE DU PRE RUFFIER 2514531 K00177794070 (31/12/2024)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15385
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16705
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6662
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4061
+    },
+    {
+     "type": "PDF",
+     "nom": "252490174-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 208674
+    },
+    {
+     "type": "PDF",
+     "nom": "252490190-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 339077
+    },
+    {
+     "type": "PDF",
+     "nom": "252490242-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 63369
+    },
+    {
+     "type": "PDF",
+     "nom": "252490293-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 49373
+    },
+    {
+     "type": "PDF",
+     "nom": "252490442-bilan_compte_de_resultat_et_annexes.pdf",
+     "reference": "PJ_232",
+     "octets": 717932
+    },
+    {
+     "type": "PDF",
+     "nom": "252491776-Document_de_Synthese_K00177794070_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 249532
+    },
+    {
+     "type": "PDF",
+     "nom": "252493155-Document_de_Synthese_K00177794070_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 341078
+    },
+    {
+     "type": "PDF",
+     "nom": "252493840-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24725
+    }
+   ]
+  },
+  {
+   "idRequest": 2700727,
+   "fluxV2": 96930603,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2700727;NumLiasse=K00189393796;Siren=378183495;Deno=SARL ALPINS PRIMEURS;NumNational=K00189393796;ModeExpert=True;CreateDemat=Oui;NumDemande=D2531600650;Proc=DCADEMAT;NomDemande=SARL ALPINS PRIMEURS 2700727 K00189393796 (30/06/2025)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15354
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16679
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6657
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4054
+    },
+    {
+     "type": "PDF",
+     "nom": "269404598-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 473081
+    },
+    {
+     "type": "PDF",
+     "nom": "269404883-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 289190
+    },
+    {
+     "type": "PDF",
+     "nom": "269404941-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 288239
+    },
+    {
+     "type": "PDF",
+     "nom": "269405014-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 401733
+    },
+    {
+     "type": "PDF",
+     "nom": "269405046-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 78783
+    },
+    {
+     "type": "PDF",
+     "nom": "269406500-Document_de_Synthese_K00189393796_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 250035
+    },
+    {
+     "type": "PDF",
+     "nom": "269408401-Document_de_Synthese_K00189393796_v1-Signe.pdf",
+     "reference": "PJ_115",
+     "octets": 304027
+    },
+    {
+     "type": "PDF",
+     "nom": "269408871-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24737
+    }
+   ]
+  },
+  {
+   "idRequest": 2748080,
+   "fluxV2": 98202095,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2748080;NumLiasse=K00192895803;Siren=804054021;Deno=S.A.S.P. GRENOBLE FOOT 38;NumNational=K00192895803;ModeExpert=True;CreateDemat=Oui;NumDemande=D2533000896;Proc=DCADEMAT;NomDemande=S.A.S.P. GRENOBLE FOOT 38 2748080 K00192895803 (30/06/2025)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15254
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16408
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6684
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 3990
+    },
+    {
+     "type": "PDF",
+     "nom": "274603876-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 1174742
+    },
+    {
+     "type": "PDF",
+     "nom": "274604329-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 244314
+    },
+    {
+     "type": "PDF",
+     "nom": "274604497-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 1518544
+    },
+    {
+     "type": "PDF",
+     "nom": "274606232-bilan_compte_de_resultat_et_annexes.pdf",
+     "reference": "PJ_232",
+     "octets": 2441376
+    },
+    {
+     "type": "PDF",
+     "nom": "274607011-rapport_cac.pdf",
+     "reference": "PJ_235",
+     "octets": 397136
+    },
+    {
+     "type": "PDF",
+     "nom": "274652765-Document_de_Synthese_K00192895803_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 250093
+    },
+    {
+     "type": "PDF",
+     "nom": "275062265-Document_de_Synthese_K00192895803_v2.pdf",
+     "reference": "PJ_115",
+     "octets": 250340
+    },
+    {
+     "type": "PDF",
+     "nom": "275186345-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24741
+    }
+   ]
+  },
+  {
+   "idRequest": 2802363,
+   "fluxV2": 98797654,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2802363;NumLiasse=K00197948383;Siren=897751483;Deno=LV CONCEPT;NumNational=K00197948383;ModeExpert=True;CreateDemat=Oui;NumDemande=D2534401649;Proc=DCADEMAT;NomDemande=LV CONCEPT 2802363 K00197948383 (31/12/2024)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15532
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 17079
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6633
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4533
+    },
+    {
+     "type": "PDF",
+     "nom": "281522996-copie_du_passeport_en_cours_de_validite.pdf",
+     "reference": "PJ_12",
+     "octets": 509136
+    },
+    {
+     "type": "PDF",
+     "nom": "281523101-copie_du_passeport_en_cours_de_validite.pdf",
+     "reference": "PJ_12",
+     "octets": 1488843
+    },
+    {
+     "type": "PDF",
+     "nom": "281523236-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 134201
+    },
+    {
+     "type": "PDF",
+     "nom": "281523364-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 130733
+    },
+    {
+     "type": "PDF",
+     "nom": "281523493-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 107787
+    },
+    {
+     "type": "PDF",
+     "nom": "281523633-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 418364
+    },
+    {
+     "type": "PDF",
+     "nom": "281523741-Document_de_Synthese_K00197948383_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 250512
+    },
+    {
+     "type": "PDF",
+     "nom": "281524523-Document_de_Synthese_K00197948383_v1.pdf",
+     "reference": "PJ_115",
+     "octets": 341760
+    },
+    {
+     "type": "PDF",
+     "nom": "281524766-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24726
+    }
+   ]
+  },
+  {
+   "idRequest": 2841034,
+   "fluxV2": 99205591,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2841034;NumLiasse=K00201069374;Siren=908738420;Deno=ZEIT;NumNational=K00201069374;ModeExpert=True;CreateDemat=Oui;NumDemande=D2535600292;Proc=DCADEMAT;NomDemande=ZEIT 2841034 K00201069374 (30/06/2025)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15453
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16834
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6655
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4035
+    },
+    {
+     "type": "PDF",
+     "nom": "285897271-copie_du_passeport_en_cours_de_validite.pdf",
+     "reference": "PJ_12",
+     "octets": 158265
+    },
+    {
+     "type": "PDF",
+     "nom": "285897303-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 15439
+    },
+    {
+     "type": "PDF",
+     "nom": "285897371-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 21704
+    },
+    {
+     "type": "PDF",
+     "nom": "285897467-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 13929
+    },
+    {
+     "type": "PDF",
+     "nom": "285897563-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 738312
+    },
+    {
+     "type": "PDF",
+     "nom": "285897753-Document_de_Synthese_K00201069374_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 249915
+    },
+    {
+     "type": "PDF",
+     "nom": "285898342-ZEIT_FORMALITE_22122025.pdf",
+     "reference": "PJ_115",
+     "octets": 379148
+    },
+    {
+     "type": "PDF",
+     "nom": "285898838-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24721
+    }
+   ]
+  },
+  {
+   "idRequest": 2877325,
+   "fluxV2": 99626386,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2877325;NumLiasse=K00204796015;Siren=904778446;Deno=SELARL LES VIKINGS;NumNational=K00204796015;ModeExpert=True;CreateDemat=Oui;NumDemande=D2600701166;Proc=DCADEMAT;NomDemande=SELARL LES VIKINGS 2877325 K00204796015 (30/09/2025)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15769
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 17454
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6639
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4997
+    },
+    {
+     "type": "PDF",
+     "nom": "290756588-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 46373
+    },
+    {
+     "type": "PDF",
+     "nom": "290756657-declaration_de_confidentialite_du_compte_de_resultat.pdf",
+     "reference": "PJ_149",
+     "octets": 49604
+    },
+    {
+     "type": "PDF",
+     "nom": "290756705-compte_de_resultat.pdf",
+     "reference": "PJ_103",
+     "octets": 257574
+    },
+    {
+     "type": "PDF",
+     "nom": "290756814-bilan_et_annexes.pdf",
+     "reference": "PJ_233",
+     "octets": 707727
+    },
+    {
+     "type": "PDF",
+     "nom": "290756897-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 112105
+    },
+    {
+     "type": "PDF",
+     "nom": "290757080-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 981841
+    },
+    {
+     "type": "PDF",
+     "nom": "290757105-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 53819
+    },
+    {
+     "type": "PDF",
+     "nom": "290757212-Document_de_Synthese_K00204796015_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 251427
+    },
+    {
+     "type": "PDF",
+     "nom": "290757941-Document_de_Synthese_K00204796015_v1_signee.pdf",
+     "reference": "PJ_115",
+     "octets": 342637
+    },
+    {
+     "type": "PDF",
+     "nom": "290758596-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24711
+    }
+   ]
+  },
+  {
+   "idRequest": 2974657,
+   "fluxV2": 100791214,
+   "etatFluxV2": 2,
+   "referenceV2": "IdRequest=2974657;NumLiasse=K00213743677;Siren=452774078;Deno=APPIMMO;NumNational=K00213743677;ModeExpert=True;CreateDemat=Oui;NumDemande=D2603500663;Proc=DCADEMAT;NomDemande=APPIMMO 2974657 K00213743677 (31/12/2024)",
+   "pieces": [
+    {
+     "type": "TXT",
+     "nom": "reponse_acquittement.txt",
+     "reference": "",
+     "octets": 65
+    },
+    {
+     "type": "XML",
+     "nom": "dca_inpi.xml",
+     "reference": "XML-TECHNIQUE",
+     "octets": 15368
+    },
+    {
+     "type": "TXT",
+     "nom": "dca_inpi_json_complet.json",
+     "reference": "",
+     "octets": 16763
+    },
+    {
+     "type": "XML",
+     "nom": "annual_account.xml",
+     "reference": "XML-FONCTIONNEL",
+     "octets": 6641
+    },
+    {
+     "type": "XML",
+     "nom": "pieces_jointes.xml",
+     "reference": "XML-METADATA",
+     "octets": 4047
+    },
+    {
+     "type": "PDF",
+     "nom": "302494149-copie_de_la_carte_nationale_didentite.pdf",
+     "reference": "PJ_11",
+     "octets": 769849
+    },
+    {
+     "type": "PDF",
+     "nom": "302494679-eventuel_pouvoir_si_mandataire.pdf",
+     "reference": "PJ_51",
+     "octets": 161047
+    },
+    {
+     "type": "PDF",
+     "nom": "302494937-declaration_de_confidentialite.pdf",
+     "reference": "PJ_146",
+     "octets": 162006
+    },
+    {
+     "type": "PDF",
+     "nom": "302495217-pv_dassemblee_proposition_et_resolution_daffectation_du_resultat_votee.pdf",
+     "reference": "PJ_236",
+     "octets": 162068
+    },
+    {
+     "type": "PDF",
+     "nom": "302495356-bilan_et_compte_de_resultat.pdf",
+     "reference": "PJ_231",
+     "octets": 87793
+    },
+    {
+     "type": "PDF",
+     "nom": "302496707-Document_de_Synthese_K00213743677_v1.pdf",
+     "reference": "PJ_99",
+     "octets": 249669
+    },
+    {
+     "type": "PDF",
+     "nom": "302498868-Document_de_Synthese_K00213743677_S.pdf",
+     "reference": "PJ_115",
+     "octets": 331306
+    },
+    {
+     "type": "PDF",
+     "nom": "302499788-recu_de_paiement.pdf",
+     "reference": "PJ_95",
+     "octets": 24709
+    }
+   ]
+  }
+ ],
+ "controles": [
+  {
+   "id": 126,
+   "fluxV2": 82266782,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourS20;NumDemande=D2222200159;NomDemande=GROUPE QUATRE INFORMATIQUE H20005241236;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 127,
+   "fluxV2": 82266783,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222200326;NomDemande=ACTES'SOINS H20005164645;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 135,
+   "fluxV2": 82266828,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222802200;NomDemande=Amusnaw & co. H20005253494;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 140,
+   "fluxV2": 82266829,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900741;NomDemande=GONSSOLLIN Services H20005254815;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 141,
+   "fluxV2": 82266830,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900779;NomDemande=PREMIUM TRANSPORTS H20005258287;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 142,
+   "fluxV2": 82266831,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900841;NomDemande=KM MENUISERIES H20005236514;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 143,
+   "fluxV2": 82266832,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900931;NomDemande=LA SALLE A MANGER H20005259504;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 144,
+   "fluxV2": 82266833,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900932;NomDemande=DRAGTEX H10282333264;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 145,
+   "fluxV2": 82266834,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900933;NomDemande=ECO TRUCK TRANSPORT H20005259306;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 146,
+   "fluxV2": 82266835,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2222900938;NomDemande=HKN TRAVAUX H20005259686;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 147,
+   "fluxV2": 82266836,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2223000196;NomDemande=ECTYA H20005256748;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 148,
+   "fluxV2": 82266837,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2223000691;NomDemande=A2C Finance Conseil H20005259903;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 149,
+   "fluxV2": 82266838,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2223000702;NomDemande=ETS H20005262435;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 150,
+   "fluxV2": 82266839,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2223000710;NomDemande=O Donuts H20005256242;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 151,
+   "fluxV2": 82266840,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2223100232;NomDemande=BA13 HABITAT H20005240226;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  },
+  {
+   "id": 152,
+   "fluxV2": 82266841,
+   "etatFluxV2": 2,
+   "referenceV2": "TypePiece=StatutsConstitutifsMisAJourSTAJ;NumDemande=D2223100277;NomDemande=LES TOPINS H20005254439;TypeCrefoPJ=ACTST-S1;TauxExactitude=Non numérique%;Erreur=1005 (Type de pièce inconnue.)"
+  }
+ ]
+}

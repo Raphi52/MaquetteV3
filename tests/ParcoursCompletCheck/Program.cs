@@ -334,6 +334,17 @@ try
         }
         lignes.Add(await ParcoursGenere(d, $"{generique.Chemin} › parcours : {parcoursNom}", etapes));
     }
+    // LES MAINS DE JARVITEL, SANS AUTOWIN (lot 4 du plan « Jarvitel agit dans RIG », Sondes/JarvitelMains.cs) : la commande « agir » remise au coeur
+    // des mains de l'application comme le serveur la remet, la carte refusee puis confirmee. Apres les ecrans : ses commandes du jour copient 3700001, que la sonde de PROC_COMMANDES_WEB
+    // a posee et validee ; et rien de ce qu'elle ecrit ne change une ligne mesuree avant elle.
+    if (!partieImmat)
+    {
+        PreuveSonde mains;
+        try { mains = await JarvitelMains.JouerAsync(contexte, cles!["agent"], lecteur); }
+        catch (Exception e) { mains = new PreuveSonde(false, false, $"le banc a levé {e.GetType().Name} : {e.Message}"); }
+        lignes.Add(new LigneParcours(JarvitelMains.Chemin, JarvitelMains.Code, JarvitelMains.Fichiers, "porte de Jarvitel, sans Autowin",
+            mains.Fait, mains.Fait ? "base (les commandes du jour du jeu)" : mains.Detail, mains.Fait && mains.Relu, mains.Detail));
+    }
     // La partie « immat » joue les parcours de PROC_IMMAT dans l'ordre de son jeu, sur sa base (voir ParcoursImmatDansOrdre).
     if (partieImmat) lignes.AddRange(await ParcoursImmatDansOrdre(parcoursGeneres.Where(p => p.Code == ProcedureImmat).ToArray()));
     // Le taux du jour (PROC_ARTTVA) n'est mesuré qu'ici, après les parcours qui facturent (cause : voir plus haut).
@@ -673,8 +684,12 @@ try
             donnees = await parSonde is var pd && pd.Fait ? (true, pd.Detail) : (false, $"sonde : {pd.Detail}");
         else if (pont is null) donnees = (false, $"aucun pont RigV3Desktop.Pont.{composant} : l'écran ne parle pas au C#");
         else donnees = await LecturesDuPont(pont);
+        // La cause d'un 500 pendant la sonde (l'exception que le serveur a journalisee), comme pour un ecran genere : sans elle, la ligne
+        // ne dit que « Le serveur de RIG n'a pas rendu les lignes (500) » (PROC_CLOT, 19/12/2026, lot 2 du plan-72560f4a).
+        erreursServeur.Derniere = null;
         (bool, string) geste = sondes.TryGetValue(code, out var sonde)
-            ? await sonde.GesteAsync(contexte) is var p && p.Fait && p.Relu ? (true, p.Detail) : (false, $"sonde : {p.Detail}")
+            ? await sonde.GesteAsync(contexte) is var p && p.Fait && p.Relu ? (true, p.Detail)
+                : (false, $"sonde : {p.Detail}" + (erreursServeur.Derniere is { } ex ? $" [serveur : {ex}]" : ""))
             : (false, $"geste non prouvé : aucune sonde tests/ParcoursCompletCheck/Sondes/ pour {code}");
         return new LigneParcours(chemin, code, fichier, forme, donnees.Item1, donnees.Item2, geste.Item1, geste.Item2);
     }

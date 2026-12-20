@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Banc du lot 4 du plan-72560f4a (19/12/2026) : les EDITIONS DE RIG v2 FABRIQUEES PAR LA V3 (Serveur/Socle/Editions), chacune comparee, champ
+       par champ et mot a mot, au document que RIG v2 a produit sur la meme affaire. La V3 lit sa base (la copie de dev du poste,
+       %LOCALAPPDATA%\RigV3\donnees-dev.json, en lecture seule) ; le document V2 est relu dans la GED de RIG_DEV (SQL-DEV\DEV, lecture seule).
+       Il lui faut le SQL Server Docker (docker compose up -d) et la copie de dev completee (.\donnees-dev.ps1 -Completer). 0 = vert. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EditionsCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="ModelesHtml.cs" />
+    <Compile Include="Factures.cs" />
+    <Compile Include="DocumentsWord.cs" />
+    <Compile Include="ModelesHtmlProcessus.cs" />
+    <Compile Include="Kbis.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+  </ItemGroup>
+</Project>

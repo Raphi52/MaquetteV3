@@ -52,6 +52,11 @@
          serveur inutilisable par les 42 projets net10.0 qui le referencent (NU1201, mesure le 2026-12-18). -->
     <PackageReference Include="bblanchon.PDFium.Win32" Version="161.0.8206" />
     <PackageReference Include="Tesseract" Version="5.2.0" ExcludeAssets="all" PrivateAssets="all" GeneratePathProperty="true" />
+    <!-- LA DETECTION DES SIGNATURES MANUSCRITES sur les pages d'un DCA (Socle/AnalyseDepots/DetecteurSignature.cs ; lot 15 du plan-d1e0a60a),
+         LOCALE : le modele (Socle\AnalyseDepots\signature\, Apache-2.0, provenance dans NOTICE.md) tourne sur le processeur par ONNX Runtime,
+         licence MIT : derniere version au 2026-12-18 (api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/index.json : 1.32.0, publiee le
+         2026-11-13). Le paquet porte ses bibliotheques natives (runtimes/win-x64/native/onnxruntime.dll). -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -62,6 +67,11 @@
     <None Include="$(PkgTesseract)\x64\tesseract50.dll" Link="tesseract\tesseract50.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="$(PkgTesseract)\x64\leptonica-1.82.0.dll" Link="tesseract\leptonica-1.82.0.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Update="Socle\AnalyseDepots\tessdata\fra.traineddata" Link="tesseract\fra.traineddata" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Le dossier « signature » de la sortie (OptionsSignature.DossierNatif) : le modele de detection des signatures, sa licence et sa
+         provenance (taille et empreinte verifiees par DetecteurSignature.cs avant tout usage). -->
+    <None Update="Socle\AnalyseDepots\signature\signature-detr-int8.onnx" Link="signature\signature-detr-int8.onnx" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Socle\AnalyseDepots\signature\LICENSE-Apache-2.0.txt" Link="signature\LICENSE-Apache-2.0.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Socle\AnalyseDepots\signature\NOTICE.md" Link="signature\NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

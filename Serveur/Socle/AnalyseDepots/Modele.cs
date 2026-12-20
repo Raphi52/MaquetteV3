@@ -126,8 +126,12 @@ public enum NaturePiece
 /// la raison (« page sans texte (scan ?) », « au-dela de la limite de 200 pages ») : son <see cref="Texte"/> est alors vide.
 /// <see cref="Reconnaissance"/> non nul = le texte vient de la RECONNAISSANCE DE TEXTE de l'image de la page (scan sans couche texte,
 /// OcrPages.cs), pas de sa couche texte : « lue par reconnaissance de texte (confiance 91 %) », recopie dans la preuve (Source.Lecture).
+/// <see cref="Recouvert"/> non nul = des lettres de la couche texte sont RECOUVERTES par une annotation qui les cache ou ecrit par-dessus
+/// (une piece corrigee apres coup dans un lecteur PDF : cache blanc sur « 2024 », « 2025 » ecrit dessus, flux 88973) : <see cref="Texte"/>
+/// garde l'ancien texte, la page montre la correction ; ce qui est lu sur cette page n'est peut-etre pas ce qu'elle montre
+/// (LecturePdf.Recouvrements ; LecturesParLeCode.Garder ne tranche pas dessus).
 /// </summary>
-public sealed record PagePiece(int Numero, string Texte, string? Illisible = null, string? Reconnaissance = null)
+public sealed record PagePiece(int Numero, string Texte, string? Illisible = null, string? Reconnaissance = null, string? Recouvert = null)
 {
     /// <summary>Vrai si la page n'apporte aucun texte : illisible, ou texte vide (un scan sans couche texte).</summary>
     [JsonIgnore]

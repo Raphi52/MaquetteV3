@@ -19,7 +19,7 @@
 // base (Pont/DossierDuGreffeInformations.cs), et un bloc montre TOUTES ses lignes, chacune
 // nommee -- 33 dirigeants, 33 lignes a deplier (LignesDuBloc).
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
 import { appeler } from '../pont'
 import { Saisie } from '../session'
 
@@ -268,10 +268,14 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             )}
           </div>
         )}
-        <Saisie className="rig-saisie-champ__saisie rig-infos__filtre" type="search"
-                placeholder={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur…' : 'Filtrer un champ (libellé ou colonne)…'}
-                title={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur' : 'Filtrer un champ (libellé ou colonne)'}
-                valeur={vue.filtre} changer={(texte) => geste('filtre', texte)} />
+        {/* Le filtre, la recherche de Commandes web : une pilule, la loupe devant la saisie (19/12/2026). */}
+        <label className="rig-infos__cherche">
+          <svg className="rig-infos__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <Saisie className="rig-saisie-champ__saisie rig-infos__filtre" type="search"
+                  placeholder={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur…' : 'Filtrer un champ (libellé ou colonne)…'}
+                  title={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur' : 'Filtrer un champ (libellé ou colonne)'}
+                  valeur={vue.filtre} changer={(texte) => geste('filtre', texte)} />
+        </label>
 
         {vue.absents.length > 0 && (
           <div className="rig-infos__absents" role="status">La base de ce greffe n'a pas : {vue.absents.join(', ')}.</div>
@@ -282,24 +286,30 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             avancement « remplis / total » et filet de progression. Une etape a
             la fois (EtapesInfoDossier) ; un filtre actif montre tout ce qui
             correspond. En mode tache, la frise n'est pas rendue. */}
-        {vue.frise !== null && <Frise frise={vue.frise} geste={geste} />}
+        {/* LA TETE COLLEE : la frise puis les vues, un seul bloc colle en haut quand on defile. */}
+        {(vue.frise !== null || vue.remplissage !== null) && (
+          <div className="rig-infos__tete">
+            {vue.frise !== null && <Frise frise={vue.frise} geste={geste} />}
 
-        {/* Le VIDE est un choix, plus un mur : par defaut on ne montre que les
-            champs RENSEIGNES (41 sur 523 dans un dossier courant). */}
-        {vue.remplissage !== null && (
-          <div className="rig-infos__vue" title={vue.duGreffe && vue.lignes > 0 ? 'Un champ compte une fois par ligne : pour 33 dirigeants, 33 fois.' : undefined}>
-            <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 0 ? 'rig-infos__vue-choix--actif' : ''}`}
-                    onClick={() => geste('remplissage', 0)}>Renseignés {vue.remplissage.remplis}</button>
-            <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 1 ? 'rig-infos__vue-choix--actif' : ''}`}
-                    onClick={() => geste('remplissage', 1)}>À saisir {vue.remplissage.aSaisir}</button>
-            <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 2 ? 'rig-infos__vue-choix--actif' : ''}`}
-                    onClick={() => geste('remplissage', 2)}>Tous {vue.remplissage.total}</button>
-            {/* SAISIE GUIDEE : un champ a la fois, au clavier. Elle prend TOUS
-                les champs de l'etape (pas seulement ceux de la vue courante). */}
-            {vue.remplissage.guidePossible && (
-              <button className={`rig-infos__vue-guide ${vue.remplissage.guide ? 'rig-infos__vue-guide--actif' : ''}`}
-                      title="Saisir les champs de l'étape un par un, au clavier"
-                      onClick={() => geste('guide')}>{vue.remplissage.guide ? 'Quitter la saisie guidée' : 'Saisie guidée'}</button>
+            {/* Le VIDE est un choix, plus un mur : par defaut on ne montre que les
+                champs RENSEIGNES (41 sur 523 dans un dossier courant). Chaque vue, une
+                pastille du bandeau de Commandes web : son libelle, puis son nombre dans sa bulle. */}
+            {vue.remplissage !== null && (
+              <div className="rig-infos__vue" title={vue.duGreffe && vue.lignes > 0 ? 'Un champ compte une fois par ligne : pour 33 dirigeants, 33 fois.' : undefined}>
+                <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 0 ? 'rig-infos__vue-choix--actif' : ''}`}
+                        onClick={() => geste('remplissage', 0)}>Renseignés <span className="rig-infos__vue-nombre">{vue.remplissage.remplis}</span></button>
+                <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 1 ? 'rig-infos__vue-choix--actif' : ''}`}
+                        onClick={() => geste('remplissage', 1)}>À saisir <span className="rig-infos__vue-nombre">{vue.remplissage.aSaisir}</span></button>
+                <button className={`rig-infos__vue-choix ${vue.remplissage.choix === 2 ? 'rig-infos__vue-choix--actif' : ''}`}
+                        onClick={() => geste('remplissage', 2)}>Tous <span className="rig-infos__vue-nombre">{vue.remplissage.total}</span></button>
+                {/* SAISIE GUIDEE : un champ a la fois, au clavier. Elle prend TOUS
+                    les champs de l'etape (pas seulement ceux de la vue courante). */}
+                {vue.remplissage.guidePossible && (
+                  <button className={`rig-infos__vue-guide ${vue.remplissage.guide ? 'rig-infos__vue-guide--actif' : ''}`}
+                          title="Saisir les champs de l'étape un par un, au clavier"
+                          onClick={() => geste('guide')}>{vue.remplissage.guide ? 'Quitter la saisie guidée' : 'Saisie guidée'}</button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -511,9 +521,11 @@ function Guidee({ guide, geste, focusRendu }: ProprietesGuidee) {
   return (
     <div className="rig-guidee">
       {/* Le FOND de la jauge marque la portion obligatoire du parcours ; la part
-          qui avance passe du rouge (on est dans les requis) a l'accent. */}
+          qui avance passe du rouge (on est dans les requis) a l'accent. La fiche ne
+          donne que la longueur de cette portion : sa couleur, l'alerte du panneau,
+          est dans la feuille (un rose ecrit ici ne suivait pas les panneaux sombres). */}
       <div className="rig-guidee__jauge"
-           style={{ background: 'linear-gradient(90deg,var(--rig-alerte-fond,#f6dcd8) 0 ' + guide.partRequis + '%,var(--rig-bord) ' + guide.partRequis + '% 100%)' }}>
+           style={{ '--rig-guidee-requis': guide.partRequis + '%' } as CSSProperties}>
         <span className={`rig-guidee__jauge-part ${guide.requis ? 'rig-guidee__jauge-part--requis' : ''}`}
               style={{ width: guide.avance + '%' }}></span>
       </div>

@@ -78,12 +78,14 @@ try
     var comptesLus = new TaskCompletionSource<LectureEcranMain<AlertesLues>>();
     var duGreffe = new SessionAccueil(AccueilEtat.Charger()) { SourceComptes = () => comptesLus.Task, SourceConflits = () => Task.FromResult<AlerteFichesEnConflit?>(null) };
     var prevenu = 0;
-    duGreffe.Change += () => prevenu++;
     (ComptesVue Dit, int Total, FamilleVue[] Familles) Montre() { var v = duGreffe.Vue(new ContexteAccueil(false, null)).Accueil; return (v.Comptes, v.Nouveau!.Familles.Sum(f => f.Attentes.Sum(a => a.Nombre)), v.Nouveau!.Familles); }
     void Releve(string mode, string? message, params CompteAlerte[] c) { comptesLus = new(); comptesLus.SetResult(new(mode, message, "3801", mode == "serveur" ? new AlertesLues(c) : null)); duGreffe.ReleverAlertes(); }
     duGreffe.ReleverAlertes();
     Exiger(Montre() is { Dit: { Connus: false, Note.Length: > 0 }, Total: 0, Familles.Length: 0 } && duGreffe.Vue(new ContexteAccueil(false, null)).Accueil is { Chiffres.Arrivees: null, Entete.Phrase.Arrivees: null },
         "tant que le serveur n'a pas repondu : aucun compte, aucun zero, et l'accueil dit qu'il lit");
+    // Compter les notifications des comptes seuls, apres la fin de la lecture independante des widgets.
+    await duGreffe.Widgets.Releve;
+    duGreffe.Change += () => prevenu++;
     comptesLus.SetResult(new("serveur", null, "3801", new AlertesLues([new(213, 21), new(212, 26), new(38, 1), new(270, 0)])));
     await duGreffe.ReleveComptes;
     Exiger(Montre() is { Dit: { Connus: true, Note: null }, Total: 48 } lus && lus.Familles.SelectMany(f => f.Attentes).Select(a => (a.Nom, a.Nombre)).SequenceEqual([("Bilans non numérisés", 26), ("Actes non numérisés", 21), ("Demandes interrompues", 1)]) && prevenu == 1,
@@ -128,6 +130,33 @@ try
 
     // ======================================================== 4. LES WIDGETS
     WidgetsVue Widgets() => Vue().Nouveau!.Widgets!;
+    async Task<LecturesWidgets> LireWidgets()
+    {
+        Widgets();
+        await accueil.Widgets.Releve;
+        return Widgets().Lectures;
+    }
+
+    // Un fil dedie joue celui de la fenetre. Meme sans serveur, le calcul des six listes
+    // ne doit pas s'executer sur ce fil pendant le dessin.
+    var enFond = new WidgetsAccueil();
+    var lecturesSurLaFenetre = 0;
+    var controles = 0;
+    var fenetre = new Thread(() =>
+    {
+        var ici = Thread.CurrentThread;
+        enFond.Montrer(true, _ =>
+        {
+            controles++;
+            if (Thread.CurrentThread == ici) lecturesSurLaFenetre++;
+            return true;
+        }, JeuDemo.Comptes[0].Signature);
+    });
+    fenetre.Start();
+    fenetre.Join();
+    await enFond.Releve;
+    Exiger(controles > 0 && lecturesSurLaFenetre == 0 && enFond.Lectures.Taches?.Mode == "demo",
+        "les six listes de l'accueil sont preparees hors du fil de la fenetre");
     void Refuse(string geste, object valeur, string quoi)
     {
         var avant = JsonSerializer.Serialize(Etat());
@@ -139,7 +168,7 @@ try
     object Grille(string metier, params (string Id, int X, int Y, int L, int H)[] places) => new { metier, places = places.Select(p => new { id = p.Id, x = p.X, y = p.Y, l = p.L, h = p.H }) };
 
     var w = Widgets();
-    var l = w.Lectures;
+    var l = await LireWidgets();
     Exiger(w is { Metier: "responsable", Grille.Length: 0, Note: "", Rappel: "", Cochees.Length: 0 }, "a la premiere ouverture : la grille de depart du greffier, rien de range, rien de note");
     Exiger(new[] { l.Taches, l.Delais, l.Audiences, l.Ordonnances, l.Collegues, l.Arrivees }.All(x => x is { Mode: "demo", Message: null }), "sans serveur, les six widgets lus montrent la demonstration, et la disent");
     Exiger(l.Taches!.Total == JeuDemo.Demandes.Count(d => d.EnCours && d.Utilisateur == JeuDemo.Comptes[0].Signature) && l.Taches.Lignes.All(x => x.Id.Length > 0 && x.Detail.StartsWith("À traiter : ", StringComparison.Ordinal)) && l.Taches.Lignes[0].Repere == "4 j",
@@ -179,9 +208,9 @@ try
     // Les droits : un profil sans l'ecran n'a pas le widget.
     var registre = JeuDemo.Comptes.First(c => !PerimetreProfil.Visible("PROC_ORDOSIGN", c.Domaines));
     Agir("login", registre.Login);
-    Exiger(Widgets().Lectures is { Ordonnances: null, Audiences: null, Delais: not null }, $"un agent du registre ({registre.Login}) n'a ni ordonnances ni audiences");
+    Exiger(await LireWidgets() is { Ordonnances: null, Audiences: null, Delais: not null }, $"un agent du registre ({registre.Login}) n'a ni ordonnances ni audiences");
     Agir("login", JeuDemo.Comptes[0].Login);
-    Exiger(Widgets().Lectures.Ordonnances is not null, "le greffier les retrouve");
+    Exiger((await LireWidgets()).Ordonnances is not null, "le greffier les retrouve");
     Exiger(WidgetsAccueil.MetierPropose("Service Judiciaire", registre) == "tribunal" && WidgetsAccueil.MetierPropose("Registre du Commerce et des sociétés", registre) == "formalites"
            && WidgetsAccueil.MetierPropose("Cabinet des Greffiers", registre) == "responsable" && WidgetsAccueil.MetierPropose("Amitel", registre) == "tribunal" && WidgetsAccueil.MetierPropose(null, registre) == "formalites",
         "la grille de depart suit le service de la fiche de l'agent (les services de RIG_DEV)");
@@ -247,6 +276,20 @@ try
     await lecteur.Releve;
     Exiger(dessins == 1 && Dessiner(recouvert: false).Lectures.Delais!.Total == l.Delais.Total && lectures == 1, "la lecture arrivee, l'accueil se redessine une fois");
 
+    var ancienne = new TaskCompletionSource<LecturesWidgets>();
+    var changement = new WidgetsAccueil { Source = (_, agent) => agent == "ancien" ? ancienne.Task : Task.FromResult(s) };
+    changement.Montrer(true, _ => true, "ancien");
+    var enAttente = changement.Releve;
+    changement.Oublier();
+    changement.Montrer(true, _ => true, "nouveau");
+    Exiger(!ReferenceEquals(enAttente, changement.Releve), "la nouvelle lecture demarre sans attendre l'ancien agent");
+    ancienne.SetResult(l);
+    await enAttente;
+    await changement.Releve;
+    Exiger(ReferenceEquals(changement.Lectures, s), "une lecture terminee en retard ne remplace jamais les listes du nouvel agent");
+    changement.Oublier();
+    Exiger(changement.Lectures.Taches is { Mode: "lecture", Lignes.Length: 0 }, "changer d'agent efface les anciennes listes des le premier dessin");
+
     // --- L'ancien accueil, garde a un clic
     Agir("ancienAccueil");
     Exiger(Vue().Nouveau is null && Vue().Tuiles.Length > 0 && Vue().Menu.Moments.Length > 0, "« Ancien accueil » rend le menu de gauche et les tuiles");
@@ -256,6 +299,14 @@ try
     Exiger(rouvert.Vue(new ContexteAccueil(false, null)).Accueil.Nouveau is null, "a la reouverture, l'agent retrouve l'ancien accueil");
     Agir("ancienAccueil");
     Exiger(Vue().Nouveau is not null && !AccueilEtat.Charger().AncienAccueil, "le meme geste ramene le nouveau");
+
+    // --- Les panneaux, choisis a cote du theme (conv-2845)
+    Exiger(Vue().Nouveau!.Panneaux == "theme", "par defaut, les panneaux sont ceux du theme");
+    Agir("panneaux", "verre");
+    Exiger(Vue().Nouveau!.Panneaux == "verre" && AccueilEtat.Charger().Panneaux == "verre"
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.Panneaux)), "« Verre » est montre, retenu, et suit l'agent d'un poste a l'autre");
+    Agir("panneaux", "plomb");
+    Exiger(AccueilEtat.Charger().Panneaux == "theme", "un code inconnu revient aux panneaux du theme");
 
     if (args is ["--vue", var fichier])
     {

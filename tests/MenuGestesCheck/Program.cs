@@ -251,6 +251,10 @@ sansFiche = [.. sansFiche, "PROC_ARTTVA", "PROC_ARTGESTION2", "PROC_PARAM", "PRO
 // fix-ok: cause mesurée au banc MenuGestesCheck (lot 21 du plan-0b5d53ce, 05/12/2026) : « Balance des clients » (PROC_CLIBALANCE) n'a pas de fiche
 // (D:\RigApplication\Documentation\reference\proc\proc_clibalance.md absente) ; son outil VB6 est CLIBALANCE, frmBalanceClients.frm. Même cas que les outils du lot 15.
 sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
+// « Publicités en attente » (PROC_EPENATTENTE, lot 2 du plan-72560f4a, 19/12/2026) : un processus de RIG v2 SANS fiche (proc_epenattente.md absente) --
+// Source\RIG\DLL\Processus\PROC_RETAUD\PROC_EPENATTENTE (code EPENATTENTE, PROC_EPENATTENTE.Designer.cs:42), lance par PROC_LIVAUD.cs:102-126, 9 331
+// demandes EPENATTENTE dans RIG_DEV. Écran : Pont/EcransGeneres/Surveiller.cs.
+sansFiche = [.. sansFiche, "PROC_EPENATTENTE"];
 // fix-ok: cause mesurée au banc MenuGestesCheck (10/12/2026 : « Factures impayées (PROC_FIMP) existe bien dans RIG v2 » rouge) : fonction de RIG v2
 // SANS fiche. PROCESSUS_ET_FONCTIONALITE de RIG_DEV (SQL-DEV\DEV) porte PROCF_CODE_PROC = FIMP, PROCF_TYPE = DLL, PROCF_DLL = PROC_FIMP.dll,
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du

@@ -7,14 +7,19 @@
 //   Alt + fleches          le deplace au clavier, Alt + Maj + fleches change sa taille (sur son titre)
 //   un clic sur son titre  ouvre son ecran, quand il en a un
 //
+// Le mouvement fait ressort (/draft conv-2894, « Gravure et ressort ») : le widget tenu se souleve et penche, les voisins
+// et le widget lache depassent un peu leur place puis s'y posent. Chaque widget porte son dessin sur la tranche (dessins.tsx).
+// outils/gestes-ressort.json le mesure image par image a la vraie souris.
+//
 // Le rangement est calcule ici (grille.ts), le C# ne fait que le retenir (geste « grille », Pont/WidgetsAccueil.cs).
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as EvenementPointeur, type ReactNode } from 'react'
+import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as EvenementPointeur, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
 import { ETROIT, permis, WIDGETS } from './contenus'
+import { LARGEUR_TRANCHE, TRANCHES } from './dessins'
 import type { Action } from './operations'
 
 // ---------------- La grille de l'agent ----------------
@@ -161,16 +166,39 @@ export function Sonnerie({ note: { note, noter }, maintenant, style }: { note: G
 const POIGNEES: Poignee[] = ['n', 's', 'e', 'o', 'ne', 'no', 'so', 'se']
 const place = (p: Place) => ({ '--na-px': p.x, '--na-py': p.y, '--na-pl': p.l, '--na-ph': p.h }) as CSSProperties
 
+const MARGE = 1.05
+/** La hauteur commune des dessins, en unités de la page : celle du stylo, le plus élancé (dessins.tsx). */
+const DESSIN = 4.8
+/** Chaque dessin dépasse du bord gauche de 30 % de sa largeur ; le texte commence à ECART à droite du plus large. */
+const DEBORD = .3, ECART = .55
+/** Où commence le texte, par unité de hauteur commune. */
+const PENTE = LARGEUR_TRANCHE * (1 - DEBORD)
+
+/** Ce que la carte accorde au dessin.
+ * commun : la hauteur commune qu'elle supporte, un cinquième de sa largeur et trois cinquièmes de sa hauteur ; la grille prend la plus petite.
+ * lecture : où son texte doit commencer au plus tard pour garder les dossiers ou l'article ; seule cette carte réduit alors son dessin. */
+function mesurerCadre(ou: Place, caseL: number, caseH: number) {
+  const large = Math.round((ou.l * caseL - 1) * 10) / 10, haut = Math.round((ou.h * caseH - 1) * 10) / 10
+  const hautUtile = haut - 3.35, minimum = WIDGETS[ou.id]!.largeurLecture?.(hautUtile) ?? ETROIT
+  const disponible = large - MARGE
+  return {
+    ou, large, hautUtile,
+    commun: Math.min((disponible / 5 - ECART) / PENTE, haut * .6),
+    lecture: large - 2 * MARGE < minimum ? Infinity : disponible - minimum,
+  }
+}
+
 interface ProprietesCadre {
-  id: string
   ou: Place
-  /** Sa taille en unites de la page, bords compris. */
   large: number
-  haut: number
+  hautUtile: number
+  /** Où commence le texte, et la hauteur commune de son dessin, en unités de la page. */
+  gauche: number
+  dessin: number
   vue: NouvelAccueilVue
   heure: number
-  /** Ce qu'on lui fait : on le deplace, on tire son bord, ou rien. */
-  prise?: 'deplace' | 'tire'
+  /** Ce qu'on lui fait : on le deplace, on tire son bord, on vient de le lacher (il rebondit sur sa case), ou rien. */
+  prise?: 'deplace' | 'tire' | 'pose'
   agir: (a: Action) => void
   oter: (id: string) => void
   auClavier: (e: KeyboardEvent, id: string) => void
@@ -179,12 +207,14 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ id, ou, large, haut, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const w = WIDGETS[id]!, utile = large - 2.1, place9 = haut - 3.35, etroit = utile < ETROIT, nombre = etroit ? null : w.nombre?.(vue) ?? null
+const Cadre = memo(function Cadre({ ou, large, hautUtile, gauche, dessin, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+  const { id } = ou, w = WIDGETS[id]!, tranche = TRANCHES[id]!, etroit = large - 2 * MARGE < ETROIT
+  const utile = large - MARGE - gauche, nombre = etroit ? null : w.nombre?.(vue) ?? null
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
   const nom = w.nom.length * .56 > utile - (nombre === null ? 2.4 : 4.6) - (w.exemple?.(vue) && !etroit ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
   return (
-    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={place(ou)}>
+    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-gauche': gauche, '--na-dx': -DEBORD * tranche.largeur * dessin, '--na-dl': tranche.largeur * dessin, '--na-dh': tranche.hauteur * dessin } as CSSProperties}>
+      {tranche.dessin}
       <header>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}
                 onClick={() => w.ouvrir && agir(w.ouvrir(vue))} onKeyDown={(e) => auClavier(e, id)}>
@@ -194,7 +224,7 @@ const Cadre = memo(function Cadre({ id, ou, large, haut, vue, heure, prise, agir
         {!etroit && w.exemple?.(vue) && <small title="Des données d'exemple, pas celles du greffe">exemple</small>}
         {!etroit && enTete}
       </header>
-      <div className="na-w__corps">{children ?? <w.Corps vue={vue} large={utile} haut={place9} heure={heure} agir={agir} />}</div>
+      <div className="na-w__corps">{children ?? <w.Corps vue={vue} large={utile} haut={hautUtile} heure={heure} agir={agir} />}</div>
       <button type="button" className="na-w__oter" title="Retirer ce widget" aria-label={`Retirer : ${w.nom}`} onClick={() => oter(id)}>✕</button>
       {POIGNEES.map((c) => <i key={c} className={`na-w__poignee na-w__poignee--${c}`} data-poignee={c} aria-hidden="true" />)}
     </section>
@@ -221,6 +251,8 @@ function useVuesStables(vue: NouvelAccueilVue) {
 
 /** Avant ces pixels, un appui est un clic. */
 const SEUIL = 5
+/** Le temps que le widget lache rebondisse sur sa case (.na-w--pose), en millisecondes. */
+const REBOND = 600
 interface Prise { id: string, poignee: Poignee | null, /** Au pixel, sous la souris. */ flottante: Place, /** Ou chacun ira. */ places: Place[] }
 
 /** La taille de la grille, en unites de la page ; celle de la maquette tant que rien n'est mesure (jsdom). */
@@ -242,10 +274,43 @@ function useTaille(zone: React.RefObject<HTMLDivElement | null>) {
 
 const FLECHES: Readonly<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
+/** Ce que le mouvement d'un widget porte, tel qu'il est a l'ecran. */
+const releverUn = (e: HTMLElement): Keyframe => { const s = getComputedStyle(e); return { left: s.left, top: s.top, width: s.width, height: s.height, transform: s.transform, opacity: s.opacity, boxShadow: s.boxShadow } }
+type Releve = Map<string, Keyframe>
+
+/**
+ * Les widgets suivent l'ordre de lecture (celui de la touche Tab). Quand un rangement change cet ordre, React deplace un
+ * widget dans la page : le navigateur le detache un instant, il perd son mouvement en cours (il sautait a sa place) et
+ * rejoue son arrivee (il clignotait). Mesure le 19/12/2026 (conv-2894) : au lacher, l'arrivee repartait et la position
+ * sautait de 630 a 608 px sans transition. Rangement releve chaque widget juste avant (getSnapshotBeforeUpdate,
+ * que seule une classe offre) et rejoue, pour ceux qui ont ete detaches, le ressort depuis la ou ils etaient.
+ */
+class Rangement extends Component<{ ordre: string, zone: RefObject<HTMLDivElement | null>, pose: string | null, children: ReactNode }> {
+  override getSnapshotBeforeUpdate(avant: Readonly<{ ordre: string }>): Releve | null {
+    const z = this.props.zone.current
+    return avant.ordre === this.props.ordre || !z ? null : new Map([...z.querySelectorAll<HTMLElement>('[data-widget]')].map((e) => [e.dataset.widget!, releverUn(e)]))
+  }
+
+  override componentDidUpdate(_: unknown, __: unknown, releve: Releve | null) {
+    for (const e of releve ? this.props.zone.current?.querySelectorAll<HTMLElement>('[data-widget]') ?? [] : []) {
+      // Detache, il rejoue son arrivee (sa seule animation CSS, .na-w) ; reste en place, son mouvement continue tout seul.
+      const de = releve!.get(e.dataset.widget!), arrivee = e.getAnimations?.().find((a) => 'animationName' in a)
+      if (!de || !arrivee) continue
+      arrivee.finish()
+      const lache = e.dataset.widget === this.props.pose
+      e.animate([de, releverUn(e)], { duration: lache ? 460 : 420, easing: lache ? 'cubic-bezier(.3, 1.9, .5, 1)' : 'cubic-bezier(.34, 1.32, .64, 1)' })
+    }
+  }
+
+  override render() { return this.props.children }
+}
+
 export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir }: { vue: NouvelAccueilVue, grille: GestesGrille, note: GestesNote, maintenant: Date, agir: (a: Action) => void }) {
   const zone = useRef<HTMLDivElement>(null), taille = useTaille(zone), vueDe = useVuesStables(vue)
   const [prise, prendre] = useState<Prise | null>(null), arreter = useRef<() => void>(() => undefined)
-  useEffect(() => () => arreter.current(), [])
+  // Celui qu'on vient de lacher : il reste devant ses voisins le temps de rebondir.
+  const [pose, poserLache] = useState<string | null>(null), rebond = useRef(0)
+  useEffect(() => () => { arreter.current(); window.clearTimeout(rebond.current) }, [])
   const { places } = grille, courant = useRef({ places, poser })
   useEffect(() => { courant.current = { places, poser } })
 
@@ -285,6 +350,9 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir
       const avaler = (c: Event) => { c.stopPropagation(); c.preventDefault() }
       window.addEventListener('click', avaler, { capture: true, once: true })
       window.setTimeout(() => window.removeEventListener('click', avaler, true), 0)
+      poserLache(depart.id)
+      window.clearTimeout(rebond.current)
+      rebond.current = window.setTimeout(() => poserLache(null), REBOND)
       courant.current.poser(rangees)
     }
     const abandonner = (t: Event) => { if ((t as globalThis.KeyboardEvent).key === 'Escape') { t.stopPropagation(); finir() } }
@@ -295,21 +363,28 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir
 
   const vues = prise?.places ?? places, visee = prise && vues.find((p) => p.id === prise.id), caseL = (taille.large + 1) / COLONNES, caseH = (taille.haut + 1) / LIGNES
   const heure = maintenant.getHours() + maintenant.getMinutes() / 60
+  // L'ordre de lecture, du haut a gauche au bas a droite : celui de la touche Tab.
+  const lecture = [...places].sort((a, b) => a.y - b.y || a.x - b.x)
+  const cadres = lecture.map(({ id }) => mesurerCadre(prise?.id === id ? prise.flottante : vues.find((p) => p.id === id)!, caseL, caseH))
+  const hauteur = Math.max(0, Math.min(DESSIN, ...cadres.map((c) => c.commun))), texte = hauteur * PENTE + ECART
   return (
     <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '')} onPointerDown={appuyer}>
       {visee && <s className="na-grille__place" style={place(visee)} aria-hidden="true" />}
-      {/* L'ordre de lecture, du haut a gauche au bas a droite : celui de la touche Tab. */}
-      {[...places].sort((a, b) => a.y - b.y || a.x - b.x).map(({ id }) => {
-        const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
+      <Rangement ordre={lecture.map((p) => p.id).join()} zone={zone} pose={pose}>
+      {cadres.map(({ ou, large, hautUtile, lecture }) => {
+        const { id } = ou, tenu = prise?.id === id
+        // Le texte s'aligne d'une carte à l'autre ; la borne de lecture reste exacte, le dessin s'en déduit.
+        const gauche = Math.min(texte, lecture), dessin = gauche < texte ? Math.max(0, (gauche - ECART) / PENTE) : hauteur
         return (
-          <Cadre key={id} id={id} ou={ou} large={Math.round((ou.l * caseL - 1) * 10) / 10} haut={Math.round((ou.h * caseH - 1) * 10) / 10} vue={vueDe(id)} heure={heure}
-                 agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : {})}
+          <Cadre key={id} ou={ou} large={large} hautUtile={hautUtile} gauche={gauche} dessin={dessin} vue={vueDe(id)} heure={heure}
+                 agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,
                    children: <textarea aria-label="Pense-bête" placeholder="Écris ici ce que tu ne veux pas oublier." maxLength={2000} value={note.note.texte} onChange={(e) => note.noter({ texte: e.target.value }, 700)} onBlur={note.partir} />,
                  } : {})} />
         )
       })}
+      </Rangement>
       {!places.length && <p className="na-vide">Ta grille est vide : « Ajouter un widget » la remplit.</p>}
     </div>
   )

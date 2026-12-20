@@ -35,6 +35,11 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     niveau demande), presence_articles_legaux (la declaration cite l'article L.232-25 ; presence_texte_legal de RIG v2 est le meme
 ///     controle sur la declaration du compte de resultat) et presence_donnees_chiffrees_compte_resultat (le compte de resultat confidentiel
 ///     n'est pas chiffre dans une piece publiee -- motif « retirer le compte de résultat de la pièce du bilan ») ;
+///   - lot 16 (dca-1.6.0) : presence_affectation_resultat n'est Conforme que si le CODE lit, dans le proces-verbal reconnu, la phrase qui
+///     affecte le resultat a une destination (LecturesParLeCode.PresenceAffectation) ; valeur_bilan_vs_pvag est d'abord tranche par le code
+///     sur les deux montants qu'il lit (LecturesParLeCode.ResultatBilanPv), et <see cref="RegleResultat"/> passe au centime ;
+///   - lot 17 (dca-1.7.0) : capital_social_bilan_vs_kbis et taille_entreprise sont d'abord tranches par le code sur les lignes du bilan et du
+///     compte de resultat qu'il lit (LecturesParLeCode.CapitalDuBilan, TailleSurLesChiffres), et <see cref="RegleCapital"/> passe au centime ;
 ///   - REGLES DE CODE SUR VALEURS LUES (<see cref="SurValeurs"/>) : taille_entreprise (coherence_taille_entreprise : la confidentialite
 ///     ou la presentation simplifiee demandee contre les seuils de taille), capital_social_bilan_vs_kbis, valeur_bilan_vs_pvag. Les
 ///     montants sont CITES par la lecture IA (<see cref="LecturesValeurs"/>) ; la comparaison est faite ICI, jamais par l'IA (cadrage).
@@ -141,16 +146,16 @@ public static partial class ReglesDca
             [Siren] = () => RegleSiren(d), [Denomination] = () => RegleDenomination(d), [DateCloture] = () => RegleDateCloture(d),
             [ClotureStatutaire] = () => RegleClotureStatutaire(d), [FinSociete] = () => RegleFinSociete(d),
             [ContinuiteExercices] = () => RegleContinuite(d), [ExerciceDejaDepose] = () => RegleDejaDepose(d),
-            [NiveauConfidentialite] = () => RegleNiveau(d), [Holding] = () => RegleHolding(d),
+            [NiveauConfidentialite] = () => RegleNiveau(d, p), [Holding] = () => RegleHolding(d),
             [FichiersDeclares] = () => RegleFichiers(d, p), [PagesLisibles] = () => ReglePagesLisibles(p),
             [PresenceBilanActif] = () => Presence(d, p, NaturePiece.BilanActif, "le bilan actif", Toujours(d)),
             [PresenceBilanPassif] = () => Presence(d, p, NaturePiece.BilanPassif, "le bilan passif", Toujours(d)),
             [PresenceCompteResultat] = () => Presence(d, p, NaturePiece.CompteResultat, "le compte de résultat", Toujours(d)),
             [PresenceAnnexes] = () => Presence(d, p, NaturePiece.Annexe, "l'annexe", AttenduAnnexes(d)),
-            [PresenceDeclaration] = () => Presence(d, p, NaturePiece.DeclarationConfidentialite, "la déclaration de confidentialité", AttenduDeclaration(d)),
+            [PresenceDeclaration] = () => RegleDeclaration(d, p),
             [PresenceBilanSimplifie] = () => Presence(d, p, NaturePiece.BilanSimplifie, "le bilan simplifié", AttenduBilanSimplifie(d)),
             [PresenceRapportCac] = () => Presence(d, p, NaturePiece.RapportCommissaireComptes, "le rapport du commissaire aux comptes", AttenduRapportCac(d)),
-            [PresenceAffectation] = () => Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", Toujours(d)),
+            [PresenceAffectation] = () => RegleAffectation(d, p),
             [GreffeCompetent] = () => RegleGreffe(d), [Frais] = () => RegleFrais(d), [DatePiece] = () => RegleDatePiece(d, p),
             [FormeJuridique] = () => RegleFormeJuridique(d, p), [TypeEntreprise] = () => RegleTypeEntreprise(d, p),
             [ArticlesLegaux] = () => RegleArticlesLegaux(d, p), [ResultatPublie] = () => RegleResultatPublie(d, p),
@@ -189,12 +194,32 @@ public static partial class ReglesDca
     private static Regle SansObjet(Preuve p, string raison) => new(Verdict.SansObjet, p, raison);
     private static Regle NeSaitPas(string raison, Preuve? p = null) => new(Verdict.JeNeSaisPas, p, raison);
 
+    /// <summary>La raison d'un « Je ne sais pas » sur une page dont du texte est RECOUVERT par une annotation (PagePiece.Recouvert,
+    /// LecturePdf.Recouvrements, flux 88973) : la meme pour toute regle (ici, LecturesParLeCode.Garder, MoteurAnalyse.GarderRecouvert).</summary>
+    internal static string TexteRecouvert(PieceFlux piece, int page, string recouvert)
+        => $"sur la page {page} de « {piece.Fichier} », du texte est recouvert par une annotation ({recouvert}) : ce qui est lu n'est peut-être pas ce que montre la page (pièce corrigée après coup ?), rien n'est conclu -- à vérifier sur la pièce";
+
+    /// <summary>La premiere page RECOUVERTE (PagePiece.Recouvert) des <paramref name="pieces"/> que lit une regle, en raison ; null : aucune.</summary>
+    private static string? Recouverte(IEnumerable<PieceFlux> pieces)
+        => pieces.SelectMany(x => x.Pages.Where(pg => pg.Recouvert is not null).Select(pg => TexteRecouvert(x, pg.Numero, pg.Recouvert!))).FirstOrDefault();
+
+    /// <summary>
+    /// LE TEXTE RECOUVERT NE TRANCHE PAS (lot 20 ; relecture finale du plan, objection 2) : une regle qui conclut sur le TEXTE des pages
+    /// qu'elle lit -- une date, une forme, une formule trouvee sur l'une, ou son absence de toutes -- ne tranche pas (ni Conforme, ni Non
+    /// conforme, ni Sans objet) quand l'une de ces pages porte du texte recouvert par une annotation (<paramref name="recouverte"/>,
+    /// <see cref="Recouverte"/>) : la couche texte lue garde l'ancien texte, l'annotation montre autre chose. « Je ne sais pas », la raison
+    /// puis ce qui etait lu. La page CITEE par la preuve, elle, est gardee pour tout controle par MoteurAnalyse.GarderRecouvert.
+    /// </summary>
+    private static Regle SansRecouvert(Regle r, string? recouverte)
+        => recouverte is null || r.Verdict == Verdict.JeNeSaisPas ? r : NeSaitPas($"{recouverte} ; lu : {r.Raison}", r.Preuve);
+
     private static ResultatControle Jouer((string Id, string Libelle, string Theme) c, Func<Regle> regle, int etage)
     {
         Regle r;
         try { r = regle(); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            JournalAnalyse.Journal?.LogError(ex, "Analyse DCA : erreur du contrôle {Controle}", c.Id);
             r = NeSaitPas($"erreur du contrôle : {ex.GetType().Name} : {ex.Message}");
         }
         return new ResultatControle(c.Id, c.Libelle, c.Theme, r.Verdict, r.Preuve, r.Raison, r.Verdict == Verdict.NonConforme ? r.Motif : null, etage);
@@ -202,7 +227,7 @@ public static partial class ReglesDca
 
     private static string Jour(DateTime? d) => d is { } x ? x.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "(vide)";
     private static string Texte(string? s) => string.IsNullOrWhiteSpace(s) ? "(vide)" : s.Trim();
-    private static string Euros(decimal m) => m.ToString("#,0.##", CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ').Replace('\u00a0', ' ') + " €";
+    internal static string Euros(decimal m) => m.ToString("#,0.##", CultureInfo.GetCultureInfo("fr-FR")).Replace('\u202f', ' ').Replace('\u00a0', ' ') + " €";
 
     // --------------------------------------------------------------------------------------------------------------------------------
     // CONTROLE DOSSIER
@@ -587,8 +612,9 @@ public static partial class ReglesDca
     ///      sont absents (FluxGeneriqueDca.cs:700-710) ; elle ne se compare qu'a eux. Jusqu'a dca-1.1.0 elle etait comparee au niveau : en
     ///      mode expert, ses « non » par construction bloquaient (lot 8 : 87 blocages a tort sur 167 depots mesures ; 17 217 des 22 724
     ///      depots tranches de RIG_DEV depuis 2025, aux niveaux 1, 2 et 4, l'auraient ete).
+    ///   3. Les PIECES (lot 18, dca-1.8.0) : la base qui concorde ne suffit plus a « Conforme », voir <see cref="NiveauDesPieces"/>.
     /// </summary>
-    private static Regle RegleNiveau(DossierDca d)
+    private static Regle RegleNiveau(DossierDca d, Pieces p)
     {
         var f = d.Flux;
         string Flux(bool b, bool r, bool s) => $"bilan confidentiel {(b ? "oui" : "non")}, résultat confidentiel {(r ? "oui" : "non")}, présentation simplifiée {(s ? "oui" : "non")}";
@@ -617,9 +643,98 @@ public static partial class ReglesDca
         if (f.PresentationSimplifiee != (i.DepotSimplifie ?? false)) ecarts.Add("présentation simplifiée de la ligne du flux");
         var expert = new[] { b.Champ, r.Champ, s.Champ }.Any(c => c?.StartsWith("modeExpert", StringComparison.Ordinal) == true);
         return ecarts.Count == 0
-            ? Ok(preuve, expert ? "le niveau concorde avec les cases du mode expert ; la ligne du flux porte ce que RIG v2 recopie de compteBilan et compteResultat (absents en mode expert : « non »)"
-                                : "le flux déclare les confidentialités du JSON INPI")
+            ? NiveauDesPieces(d, p, n, preuve, expert ? "le niveau concorde avec les cases du mode expert ; la ligne du flux porte ce que RIG v2 recopie de compteBilan et compteResultat (absents en mode expert : « non »)"
+                                                     : "le flux déclare les confidentialités du JSON INPI")
             : Non(preuve, $"écart : {string.Join(", ", ecarts)} -- à revoir, RIG v2 coche d'office celles du flux (PROC_DCA.cs:1722-1730)", null);
+    }
+
+    /// <summary>
+    /// LE NIVEAU QUE PORTENT LES PIECES (lot 18, dca-1.8.0) : la definition de RIG v2 (coherenceNiveauxConfi, RigServiceWeb IADca.cs:363 :
+    /// « cohérence entre le niveau de confidentialité déclaré dans le JSON INPI et celui détecté via les pièces »). La base qui concorde ne
+    /// la prouve pas : flux 71466 de RIG_DEV, « compte de résultat » demande, declaration de confidentialite TOTALE jointe, reclame
+    /// (« or vous avez joint une déclaration de confidentialité totale ») puis valide -- dca-1.7.0 le disait Conforme, la garde « zero defaut
+    /// laisse passer » du banc de fiabilite l'a releve. Le type de la declaration se lit a son CORPS, pas a son titre (« declaration de
+    /// confidentialite des comptes annuels » est aussi dans l'avertissement « … constitue un faux » des deux modeles) : « ne seront pas
+    /// rendus publics » (les comptes annuels : confidentialite totale, niveau 1) contre « ne sera pas rendu public » ou « confidentialité du
+    /// compte de résultat » (niveaux 2 et 4). Mesure le 19/12/2026 sur les 563 declarations du partage du greffe 9995 : 192 n'ont que la
+    /// premiere, 77 que la seconde, aucune les deux, 245 sans texte, 49 ni l'une ni l'autre.
+    ///   - Pieces non lues : « Je ne sais pas ».
+    ///   - Aucune confidentialite demandee : une declaration jointe (<see cref="DeclarationJointe"/>) est « Je ne sais pas » ; sinon Conforme.
+    ///   - Niveau 1, 2 ou 4 : Conforme seulement si la declaration ne porte que la formule de ce niveau ; l'autre formule, les deux, aucune,
+    ///     aucune declaration sure : « Je ne sais pas » (jamais Non conforme : l'ecart n'est pas mesure sur des depots valides).
+    ///   - Niveau 3 (presentation simplifiee) : aucun modele releve, « Je ne sais pas ».
+    /// La preuve reste celle de la base (flux contre JSON INPI) ; la phrase de la declaration est citee dans la raison.
+    /// </summary>
+    private static Regle NiveauDesPieces(DossierDca d, Pieces p, int n, Preuve preuve, string concorde)
+    {
+        if (!p.Disponibles) return NeSaitPas($"{concorde} ; le niveau que portent les pièces n'est pas lu : {p.Raison}", preuve);
+        if (n == 0)
+            return DeclarationJointe(d, p) is { } jointe
+                ? NeSaitPas($"aucune confidentialité demandée, mais {jointe} : dépôt entièrement public, déclaration à retirer ou confidentialité oubliée -- à revoir", preuve)
+                : Ok(preuve, $"{concorde} ; aucune déclaration de confidentialité dans les pièces");
+        if (n is not (1 or 2 or 4))
+            return NeSaitPas($"{concorde} ; {LibelleNiveau(n)} demandée : le type de la déclaration jointe n'est pas lu par le code (aucun modèle relevé)", preuve);
+        var declarations = Declarations(p);
+        if (declarations.Count == 0) return NeSaitPas($"{concorde} ; le niveau que porte la déclaration n'est pas lu : {SansDeclaration(p)}", preuve);
+        var lues = declarations.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte)
+                                                .SelectMany(pg => TypesDeDeclaration(pg.Texte).Select(t => new TexteLu(t.Type, t.Phrase, x, pg)))).ToList();
+        var attendu = n == 1 ? DeclarationTotale : DeclarationDuResultat;
+        var types = lues.Select(l => l.Valeur).Distinct().ToList();
+        string Cite(TexteLu l) => $"la déclaration « {l.Piece.Fichier} » (page {l.Page.Numero}) est celle {l.Valeur} : « {l.Phrase} »";
+        if (types.Count == 1 && types[0] == attendu) return SansRecouvert(Ok(preuve, $"{concorde} ; {Cite(lues[0])}"), Recouverte(declarations));
+        if (types.Count > 1)
+            return NeSaitPas($"{concorde} ; la déclaration porte les deux formules ({Cite(lues.First(l => l.Valeur == attendu))} ; {Cite(lues.First(l => l.Valeur != attendu))}) : son type se lit sur la pièce", preuve);
+        if (types.Count == 1)
+            return NeSaitPas($"{concorde}, mais {Cite(lues[0])}, alors que le niveau demandé est « {LibelleNiveau(n)} » : déclaration à remplacer -- à revoir", preuve);
+        var illisibles = declarations.SelectMany(x => x.PagesIllisibles()).ToList();
+        return NeSaitPas($"{concorde} ; le type de la déclaration n'est pas lu (ni « ne seront pas rendus publics », ni « ne sera pas rendu public », ni « confidentialité du compte de résultat »)"
+                         + (illisibles.Count > 0 ? $" ; pièce illisible ({string.Join(" ; ", illisibles)})" : ""), preuve);
+    }
+
+    private const string DeclarationTotale = "des comptes annuels (confidentialité totale)", DeclarationDuResultat = "du compte de résultat";
+
+    /// <summary>Les formules qui disent le type d'une declaration de confidentialite sur une page : (type, phrase citee).</summary>
+    private static IEnumerable<(string Type, string Phrase)> TypesDeDeclaration(string texte)
+        => Mentions(texte, ComptesNonPublics()).Select(ph => (DeclarationTotale, ph))
+           .Concat(Mentions(texte, ResultatNonPublic()).Select(ph => (DeclarationDuResultat, ph)));
+
+    [GeneratedRegex(@"ne seront pas rendus publics")]
+    private static partial Regex ComptesNonPublics();
+
+    [GeneratedRegex(@"ne sera pas rendu public\b|confidentialite du compte de resultat")]
+    private static partial Regex ResultatNonPublic();
+
+    /// <summary>Une declaration de confidentialite jointe au depot : une piece que le classement reconnait SUREMENT comme telle, ou celle que la
+    /// ligne du flux declare (DMTDCA_NOM_FICHIER_DECLA_CONFI). Null : aucune.</summary>
+    private static string? DeclarationJointe(DossierDca d, Pieces p)
+    {
+        foreach (var x in Declarations(p))
+            if (x.Reperages.FirstOrDefault(r => r.Nature == NaturePiece.DeclarationConfidentialite && r.Sur) is { } r)
+                return $"la pièce « {x.Fichier} » est une déclaration de confidentialité (page {r.Page} : « {r.Phrase} »)";
+        return d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "DMTDCA_NOM_FICHIER_DECLA_CONFI" && !string.IsNullOrWhiteSpace(f.Nom)) is { } f
+            ? $"le flux déclare une déclaration de confidentialité « {f.Nom} » (DMTDCA_NOM_FICHIER_DECLA_CONFI)" : null;
+    }
+
+    /// <summary>
+    /// La declaration de confidentialite (presence_declaration_confidentialite). Exigee (confidentialite demandee) : sa presence
+    /// (<see cref="Presence"/>). Non exigee : « Sans objet » SEULEMENT si les pieces sont lues et qu'aucune declaration n'y est jointe -- une
+    /// declaration jointe a un depot entierement public est un defaut que les greffiers reclament (flux 67473 de RIG_DEV : « Merci de
+    /// supprimer le document "déclaration de confidentialité", vous avez opté pour un dépôt entièrement public », reclame puis valide ;
+    /// dca-1.7.0 rendait « sans objet » sans lire les pieces, la garde « zero defaut laisse passer » l'a releve). Jointe, ou pieces non
+    /// lues : « Je ne sais pas » (lot 18, dca-1.8.0).
+    /// </summary>
+    private static Regle RegleDeclaration(DossierDca d, Pieces p)
+    {
+        // fix-ok: flux 67473 et 71466 de RIG_DEV, defauts laisses passer mesures par AnalyseDcaFiabiliteCheck --mesure (19/12/2026, dca-1.7.0) :
+        // la confidentialite rendue « sans objet » ou Conforme sur la base seule, sans lire la declaration jointe.
+        const string libelle = "la déclaration de confidentialité";
+        var attente = AttenduDeclaration(d);
+        if (attente.Attendue) return Presence(d, p, NaturePiece.DeclarationConfidentialite, libelle, attente);
+        var preuve = new Preuve(attente.Pourquoi, attente.Source, $"{libelle} non exigé(e)", attente.Source);
+        if (!p.Disponibles) return NeSaitPas($"{attente.Pourquoi} ; une déclaration jointe à tort ne peut pas être exclue : {p.Raison}", preuve);
+        if (DeclarationJointe(d, p) is { } jointe)
+            return NeSaitPas($"{attente.Pourquoi}, mais {jointe} : dépôt entièrement public, la déclaration est à retirer (ou la confidentialité à demander) -- à revoir", preuve);
+        return SansObjet(preuve, $"{attente.Pourquoi} ; aucune déclaration de confidentialité dans les pièces");
     }
 
     /// <summary>
@@ -732,6 +847,22 @@ public static partial class ReglesDca
                    $"Pièce manquante : {libelle} ({attente.Pourquoi}).");
     }
 
+    /// <summary>
+    /// L'affectation du resultat (presence_affectation_resultat ; RIG v2 : « l'affectation du résultat est explicitement précisée »). Le
+    /// proces-verbal est d'abord cherche par le classement (<see cref="Presence"/> : absent, Non conforme avec motif ; classement incertain ou
+    /// page illisible, « Je ne sais pas »). Reconnu, il n'est Conforme (lot 16, dca-1.6.0) que si le CODE y lit la phrase qui affecte le
+    /// resultat a une destination (LecturesParLeCode.PresenceAffectation : piece, page, citation) ; sinon « Je ne sais pas » -- avant, le seul
+    /// titre « Procès-verbal » suffisait.
+    /// </summary>
+    private static Regle RegleAffectation(DossierDca d, Pieces p)
+    {
+        var attente = Toujours(d);
+        var presence = Presence(d, p, NaturePiece.AffectationResultat, "la proposition et la résolution d'affectation du résultat", attente);
+        if (presence.Verdict != Verdict.Conforme) return presence;
+        var l = LecturesParLeCode.PresenceAffectation(d, p.Lues!, attente.Source);
+        return new Regle(l.Verdict, l.Preuve, l.Raison);
+    }
+
     /// <summary>Chaque fichier que la ligne du flux declare (DMTDCA_NOM_FICHIER*) est dans le dossier des pieces. Absent : un defaut de
     /// transmission a revoir, pas un motif de reclamation au deposant.</summary>
     private static Regle RegleFichiers(DossierDca d, Pieces p)
@@ -788,6 +919,8 @@ public static partial class ReglesDca
     ///     « Je ne sais pas ».
     ///   - Une autre date, que la reconnaissance de texte a lue (un chiffre mal lu sur un scan) : « Je ne sais pas ».
     ///   - Une autre date dans la couche texte, et la cloture deposee nulle part : Non conforme, avec motif.
+    ///   - Une page du bilan ou du compte de resultat porte du texte recouvert par une annotation (PagePiece.Recouvert) : ni Conforme ni Non
+    ///     conforme, « Je ne sais pas » (<see cref="SansRecouvert"/>, lot 20) -- la date lue n'est peut-etre pas celle que montre la page.
     /// </summary>
     private static Regle RegleDatePiece(DossierDca d, Pieces p)
     {
@@ -797,9 +930,12 @@ public static partial class ReglesDca
         if (comptes.Count == 0) return NeSaitPas("aucune pièce n'est reconnue comme le bilan ou le compte de résultat : pas de date imprimée à lire");
         var lues = comptes.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte)
                                                  .SelectMany(pg => DatesDeCloture(pg.Texte).Select(t => new DateLue(t.Date, t.Phrase, x, pg)))).ToList();
+        // fix-ok: texte recouvert par une annotation accepte comme preuve de la date (relecture finale, objection 2 ; flux 88973) -- garde
+        // SansRecouvert sur chaque verdict tranche, rouge rejoue par tests/AnalyseDcaCheck (TexteRecouvertAsync).
+        var recouverte = Recouverte(comptes);
         Preuve De(DateLue l) => new(Jour(l.Date), Source.DePiece(l.Piece, l.Page.Numero, l.Phrase), Jour(cloture), srcCloture);
         if (lues.FirstOrDefault(l => l.Date == cloture.Date) is { } bonne)
-            return Ok(De(bonne), $"la date de clôture imprimée sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle de l'exercice déposé");
+            return SansRecouvert(Ok(De(bonne), $"la date de clôture imprimée sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle de l'exercice déposé"), recouverte);
         var illisibles = comptes.SelectMany(x => x.PagesIllisibles()).ToList();
         if (lues.Count == 0)
             return NeSaitPas("aucune date de clôture lue sur le bilan ni le compte de résultat (« exercice clos le … », « du … au … », « bilan au … »)"
@@ -810,8 +946,8 @@ public static partial class ReglesDca
             return NeSaitPas($"seule la clôture d'un autre exercice est lue ({string.Join(", ", lues.Select(l => Jour(l.Date)).Distinct())}, la colonne de l'exercice précédent ?), pas celle de l'exercice déposé", De(lues[0]));
         if (etrangeres.FirstOrDefault(l => l.Page.Reconnaissance is null) is not { } fausse)
             return NeSaitPas($"date lue {Jour(etrangeres[0].Date)} au lieu du {Jour(cloture)}, par reconnaissance de texte d'une page scannée : un chiffre mal lu se vérifie sur la pièce", De(etrangeres[0]));
-        return Non(De(fausse), $"la date de clôture imprimée sur « {fausse.Piece.Fichier} » n'est pas celle de l'exercice déposé, et celle-ci n'est lue sur aucune page du bilan ni du compte de résultat",
-                   $"La date de clôture imprimée sur les comptes ({Jour(fausse.Date)}) n'est pas celle de l'exercice déposé ({Jour(cloture)}) : veuillez corriger la date ou joindre les comptes de cet exercice.");
+        return SansRecouvert(Non(De(fausse), $"la date de clôture imprimée sur « {fausse.Piece.Fichier} » n'est pas celle de l'exercice déposé, et celle-ci n'est lue sur aucune page du bilan ni du compte de résultat",
+                   $"La date de clôture imprimée sur les comptes ({Jour(fausse.Date)}) n'est pas celle de l'exercice déposé ({Jour(cloture)}) : veuillez corriger la date ou joindre les comptes de cet exercice."), recouverte);
     }
 
     /// <summary>Une date de cloture lue sur une page : la date, la phrase citee, la piece et la page.</summary>
@@ -913,9 +1049,10 @@ public static partial class ReglesDca
         var registre = FamilleDuRegistre(dossier.Forme, dossier.CodeForme);
         var attendu = registre is null ? $"{Texte(dossier.Forme)} (code {Texte(dossier.CodeForme)})" : $"{Texte(dossier.Forme)} ({registre})";
         var lues = FormesImprimees(p.Lues!, dossier).ToList();
+        var recouverte = Recouverte(p.Lues!.Pieces);
         Preuve De(TexteLu f) => new($"{f.Valeur} ({FamilleDe(f.Valeur)})", Source.DePiece(f.Piece, f.Page.Numero, f.Phrase), attendu, srcRegistre);
         if (registre is not null && lues.FirstOrDefault(f => Compatibles(FamilleDe(f.Valeur), registre)) is { } bonne)
-            return Ok(De(bonne), $"la forme imprimée avec la dénomination sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle du registre");
+            return SansRecouvert(Ok(De(bonne), $"la forme imprimée avec la dénomination sur « {bonne.Piece.Fichier} » (page {bonne.Page.Numero}) est celle du registre"), recouverte);
         if (lues.Count > 0 && registre is null)
             return NeSaitPas($"forme imprimée « {lues[0].Valeur} », mais la forme juridique du registre n'est pas reconnue (« {Texte(dossier.Forme)} », code {Texte(dossier.CodeForme)}) : rien à quoi la comparer", De(lues[0]));
         if (lues.Count == 0)
@@ -923,12 +1060,12 @@ public static partial class ReglesDca
             var illisibles = p.Lues!.Pieces.Where(x => x.Reperages.Any(r => NaturesAvecForme.Contains(r.Nature))).SelectMany(x => x.PagesIllisibles()).ToList();
             return illisibles.Count > 0
                 ? NeSaitPas($"pièce illisible ({string.Join(" ; ", illisibles)}) : la forme juridique y est peut-être imprimée")
-                : SansObjet(new Preuve("aucune forme imprimée avec la dénomination et le capital", p.Dossier, attendu, srcRegistre),
-                            "aucune pièce n'imprime la forme juridique avec la dénomination et le capital (« X, SAS au capital de … ») : rien à comparer, comme RIG v2 (« si présente »)");
+                : SansRecouvert(SansObjet(new Preuve("aucune forme imprimée avec la dénomination et le capital", p.Dossier, attendu, srcRegistre),
+                            "aucune pièce n'imprime la forme juridique avec la dénomination et le capital (« X, SAS au capital de … ») : rien à comparer, comme RIG v2 (« si présente »)"), recouverte);
         }
         if (lues.FirstOrDefault(f => f.Page.Reconnaissance is null) is not { } fausse)
             return NeSaitPas($"forme lue « {lues[0].Valeur} » au lieu de {registre}, par reconnaissance de texte d'une page scannée : une lettre mal lue se vérifie sur la pièce", De(lues[0]));
-        return Non(De(fausse), $"la forme imprimée avec la dénomination sur « {fausse.Piece.Fichier} » ({FamilleDe(fausse.Valeur)}) n'est pas celle du registre ({registre}) : transformation non inscrite, ou pièce d'une autre société -- à revoir", null);
+        return SansRecouvert(Non(De(fausse), $"la forme imprimée avec la dénomination sur « {fausse.Piece.Fichier} » ({FamilleDe(fausse.Valeur)}) n'est pas celle du registre ({registre}) : transformation non inscrite, ou pièce d'une autre société -- à revoir", null), recouverte);
     }
 
     /// <summary>Les natures des pieces ou la forme juridique est d'usage imprimee (en-tete de la societe).</summary>
@@ -1059,11 +1196,12 @@ public static partial class ReglesDca
         if (nommees.Count > 1)
             return NeSaitPas($"la déclaration nomme plusieurs catégories ({string.Join(", ", nommees)}) : celle de la société se lit sur la pièce",
                              De(lues.FirstOrDefault(l => l.Valeur == attendue) ?? lues[0]));
+        var recouverte = Recouverte(declarations);
         if (nommees[0] == attendue)
-            return Ok(De(lues[0]), $"la déclaration « {lues[0].Piece.Fichier} » (page {lues[0].Page.Numero}) nomme la catégorie du niveau demandé ({attendue})");
+            return SansRecouvert(Ok(De(lues[0]), $"la déclaration « {lues[0].Piece.Fichier} » (page {lues[0].Page.Numero}) nomme la catégorie du niveau demandé ({attendue})"), recouverte);
         if (lues.FirstOrDefault(l => l.Page.Reconnaissance is null) is not { } fausse)
             return NeSaitPas($"catégorie lue « {lues[0].Valeur} » au lieu de « {attendue} », par reconnaissance de texte d'une page scannée : à vérifier sur la pièce", De(lues[0]));
-        return Non(De(fausse), $"la déclaration nomme la catégorie « {fausse.Valeur} », le niveau demandé est celui d'une {attendue} : la déclaration ou le niveau de confidentialité est faux -- à revoir", null);
+        return SansRecouvert(Non(De(fausse), $"la déclaration nomme la catégorie « {fausse.Valeur} », le niveau demandé est celui d'une {attendue} : la déclaration ou le niveau de confidentialité est faux -- à revoir", null), recouverte);
     }
 
     /// <summary>Les categories d'entreprise nommees sur une page : (categorie, phrase citee -- la ligne, ou deux lignes jointes pour une
@@ -1125,10 +1263,11 @@ public static partial class ReglesDca
         if (declarations.Count == 0) return NeSaitPas(SansDeclaration(p));
         var srcLoi = Source.DeChamp("code de commerce, L.232-25 (déclaration de confidentialité) et ses modèles de déclaration");
         var pages = declarations.SelectMany(x => x.Pages.Where(pg => !pg.SansTexte).Select(pg => (Piece: x, Page: pg))).ToList();
+        var recouverte = Recouverte(declarations);
         foreach (var (x, pg) in pages)
             if (Mentions(pg.Texte, Article23225()).FirstOrDefault() is { } phrase)
-                return Ok(new Preuve("article L.232-25 cité", Source.DePiece(x, pg.Numero, phrase), attendu, srcLoi),
-                          $"la déclaration « {x.Fichier} » (page {pg.Numero}) cite l'article L.232-25");
+                return SansRecouvert(Ok(new Preuve("article L.232-25 cité", Source.DePiece(x, pg.Numero, phrase), attendu, srcLoi),
+                                        $"la déclaration « {x.Fichier} » (page {pg.Numero}) cite l'article L.232-25"), recouverte);
         var illisibles = declarations.SelectMany(x => x.PagesIllisibles()).ToList();
         if (illisibles.Count > 0) return NeSaitPas($"l'article L.232-25 n'est pas lu ; pièce illisible ({string.Join(" ; ", illisibles)})");
         if (!pages.Any(t => t.Page.Texte.Split('\n').Select(l => SansAccents(l.Trim()).ToLowerInvariant())
@@ -1138,8 +1277,8 @@ public static partial class ReglesDca
             return NeSaitPas("l'article L.232-25 n'est pas lu sur la déclaration, lue par reconnaissance de texte : un chiffre mal lu se vérifie sur la pièce");
         var (premiere, page) = pages[0];
         var titre = page.Texte.Split('\n').Select(l => l.Trim()).First(l => l.Length > 0);
-        return Non(new Preuve("aucune référence à l'article L.232-25", Source.DePiece(premiere, page.Numero, titre.Length <= 200 ? titre : titre[..200].Trim()), attendu, srcLoi),
-                   $"la déclaration « {premiere.Fichier} » ne cite pas l'article L.232-25 du code de commerce (son texte est lu en entier) : elle s'écarte des modèles -- à revoir", null);
+        return SansRecouvert(Non(new Preuve("aucune référence à l'article L.232-25", Source.DePiece(premiere, page.Numero, titre.Length <= 200 ? titre : titre[..200].Trim()), attendu, srcLoi),
+                   $"la déclaration « {premiere.Fichier} » ne cite pas l'article L.232-25 du code de commerce (son texte est lu en entier) : elle s'écarte des modèles -- à revoir", null), recouverte);
     }
 
     /// <summary>« 232-25 », colle ou non a son « L » (« L232-25 » : pas de limite de mot entre « l » et « 2 »), pas dans un nombre plus long.</summary>
@@ -1179,6 +1318,7 @@ public static partial class ReglesDca
         if (publiees.Count == 0)
             return NeSaitPas("aucune pièce publiée reconnue (déclaration de confidentialité"
                              + (niveau is 2 or 4 ? ", bilan ou annexe que leur code INPI annonce sans compte de résultat" : "") + ") : rien à lire");
+        var recouverte = Recouverte(publiees.Select(t => t.Piece));
         var chiffrees = (from t in publiees
                          from pg in t.Piece.Pages
                          where !pg.SansTexte
@@ -1189,14 +1329,14 @@ public static partial class ReglesDca
         {
             var illisibles = publiees.SelectMany(t => t.Piece.PagesIllisibles()).ToList();
             if (illisibles.Count > 0) return NeSaitPas($"pièce publiée illisible ({string.Join(" ; ", illisibles)}) : le compte de résultat y est peut-être");
-            return Ok(new Preuve($"aucune page de compte de résultat chiffrée dans {string.Join(", ", publiees.Select(t => $"« {t.Piece.Fichier} » ({t.Pourquoi})"))}", p.Dossier, attendu, srcNiveau),
-                      $"le compte de résultat confidentiel n'est chiffré dans aucune pièce publiée ({publiees.Count} lue(s))");
+            return SansRecouvert(Ok(new Preuve($"aucune page de compte de résultat chiffrée dans {string.Join(", ", publiees.Select(t => $"« {t.Piece.Fichier} » ({t.Pourquoi})"))}", p.Dossier, attendu, srcNiveau),
+                                    $"le compte de résultat confidentiel n'est chiffré dans aucune pièce publiée ({publiees.Count} lue(s))"), recouverte);
         }
         Preuve De(TexteLu c) => new($"compte de résultat chiffré dans « {c.Piece.Fichier} » ({c.Valeur})", Source.DePiece(c.Piece, c.Page.Numero, c.Phrase), attendu, srcNiveau);
         if (chiffrees.FirstOrDefault(c => c.Page.Reconnaissance is null) is not { } sure)
             return NeSaitPas($"une page de compte de résultat chiffrée est lue, par reconnaissance de texte, dans une pièce publiée (« {chiffrees[0].Piece.Fichier} ») : à vérifier sur la pièce", De(chiffrees[0]));
-        return Non(De(sure), $"le compte de résultat est chiffré dans « {sure.Piece.Fichier} » (page {sure.Page.Numero}), pièce publiée, alors que sa confidentialité est demandée",
-                   $"Le compte de résultat figure dans la pièce « {Path.GetFileName(sure.Piece.Fichier)} », qui est publiée : sa confidentialité étant demandée, veuillez l'en retirer.");
+        return SansRecouvert(Non(De(sure), $"le compte de résultat est chiffré dans « {sure.Piece.Fichier} » (page {sure.Page.Numero}), pièce publiée, alors que sa confidentialité est demandée",
+                   $"Le compte de résultat figure dans la pièce « {Path.GetFileName(sure.Piece.Fichier)} », qui est publiée : sa confidentialité étant demandée, veuillez l'en retirer."), recouverte);
     }
 
     /// <summary>Les annonces (ClassementPieces.AnnonceDuNom) des pieces publiees aux niveaux 2 et 4 : le bilan et l'annexe sans le compte de resultat.</summary>
@@ -1301,7 +1441,9 @@ public static partial class ReglesDca
         return NeSaitPas($"trop peu de critères connus pour trancher ({trouve})", preuve);
     }
 
-    /// <summary>Le capital social du passif du bilan contre celui du registre (v2.CAPITAL) ; un capital variable peut differer.</summary>
+    /// <summary>Le capital social du passif du bilan contre celui du registre (v2.CAPITAL) ; un capital variable peut differer. Regle du cote
+    /// sur (lot 17, dca-1.7.0) : Conforme seulement AU CENTIME ; un ecart d'un euro au plus (bilan arrondi a l'euro) rend « Je ne sais pas »
+    /// -- avant, un euro d'ecart passait Conforme. Le moteur fait d'abord trancher ce controle par le code (LecturesParLeCode.CapitalDuBilan).</summary>
     private static Regle RegleCapital(DossierDca d, Valeurs v)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : pas de capital inscrit");
@@ -1311,22 +1453,31 @@ public static partial class ReglesDca
         var bilan = lu.Montant;
         var preuve = new Preuve(Euros(bilan), lu.Lue.Source, Euros(inscrit), srcBase);
         if (dossier.CapitalVariable) return SansObjet(preuve, "capital variable : le montant du bilan peut différer du capital inscrit");
-        return Math.Abs(bilan - inscrit) <= 1m
-            ? Ok(preuve, "le capital du bilan est celui du registre")
-            : Non(preuve, "le capital du bilan n'est pas celui du registre : une modification du capital n'a peut-être pas été inscrite -- à revoir", null);
+        var ecart = Math.Abs(Math.Round(bilan, 2) - Math.Round(inscrit, 2));
+        if (ecart == 0m) return Ok(preuve, "le capital du bilan est celui du registre, au centime");
+        if (ecart <= 1m) return NeSaitPas($"écart de {Euros(ecart)} entre le capital du bilan et celui du registre (bilan arrondi à l'euro ?) : au centime, ils ne concordent pas", preuve);
+        return Non(preuve, "le capital du bilan n'est pas celui du registre : une modification du capital n'a peut-être pas été inscrite -- à revoir", null);
     }
 
-    /// <summary>Le resultat de l'exercice au bilan contre celui que la resolution d'affectation approuvee affecte (valeur_bilan_vs_pvag).</summary>
+    /// <summary>
+    /// Le resultat de l'exercice au bilan contre celui que la resolution d'affectation approuvee affecte (valeur_bilan_vs_pvag), sur les
+    /// valeurs CITEES par la lecture IA. Regle du cote sur (lot 16, dca-1.6.0) : Conforme seulement AU CENTIME ; un ecart d'un euro au plus
+    /// (arrondi a l'euro), ou un ecart lu sur une page scannee (Source.Lecture : un chiffre mal lu), rend « Je ne sais pas ». Avant : un euro
+    /// d'ecart passait Conforme. Le moteur fait d'abord trancher ce controle par le code (LecturesParLeCode.ResultatBilanPv).
+    /// </summary>
     private static Regle RegleResultat(Valeurs v)
     {
         if (v.Montant(ValeurResultatBilan) is not { } lb) return NeSaitPas($"résultat au bilan : {v.Pourquoi(ValeurResultatBilan)}");
         if (v.Montant(ValeurResultatAffectation) is not { } la) return NeSaitPas($"résultat affecté : {v.Pourquoi(ValeurResultatAffectation)}");
         var (bilan, affecte) = (lb.Montant, la.Montant);
         var preuve = new Preuve(Euros(affecte), la.Lue.Source, Euros(bilan), lb.Lue.Source);
-        return Math.Abs(bilan - affecte) <= 1m
-            ? Ok(preuve, "l'assemblée affecte le résultat inscrit au bilan")
-            : Non(preuve, "le résultat affecté n'est pas celui du bilan",
-                  $"Le résultat affecté par l'assemblée ({Euros(affecte)}) n'est pas le résultat de l'exercice inscrit au bilan ({Euros(bilan)}).");
+        var ecart = Math.Abs(Math.Round(bilan, 2) - Math.Round(affecte, 2));
+        if (ecart == 0m) return Ok(preuve, "l'assemblée affecte le résultat inscrit au bilan, au centime");
+        if (ecart <= 1m) return NeSaitPas($"écart de {Euros(ecart)} entre le résultat affecté et celui du bilan (arrondi à l'euro ?) : au centime, ils ne concordent pas", preuve);
+        if (la.Lue.Source.Lecture is not null || lb.Lue.Source.Lecture is not null)
+            return NeSaitPas("le résultat affecté n'est pas celui du bilan, mais l'un des deux est lu par reconnaissance de texte d'une page scannée : un chiffre mal lu se vérifie sur la pièce", preuve);
+        return Non(preuve, "le résultat affecté n'est pas celui du bilan",
+                   $"Le résultat affecté par l'assemblée ({Euros(affecte)}) n'est pas le résultat de l'exercice inscrit au bilan ({Euros(bilan)}).");
     }
 
     // --------------------------------------------------------------------------------------------------------------------------------
@@ -1341,7 +1492,8 @@ public static partial class ReglesDca
         return new string(d.Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray()).Normalize(NormalizationForm.FormC);
     }
 
-    private static readonly HashSet<string> Formes =
+    /// <summary>Les formes juridiques en sigle : <see cref="NomCompare"/> les retire ; un nom de personne qui en suit une est une denomination.</summary>
+    internal static readonly HashSet<string> Formes =
         ["SA", "SAS", "SASU", "SARL", "EURL", "SNC", "SCS", "SCA", "SCI", "SCP", "SELARL", "SELAS", "SELAFA", "SELCA", "SCM", "SCEA", "GAEC", "EARL", "GIE", "SC"];
 
     /// <summary>Une denomination comparable : sans accents, en majuscules, sans ponctuation, sans les formes juridiques (SAS, SARL...).</summary>

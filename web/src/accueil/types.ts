@@ -48,7 +48,7 @@ export interface PhraseVue { horsDelaiConnu: boolean, horsDelai: number, /** Nul
 export interface DispositionVue { id: string, titre: string, aide: string, actif: boolean }
 export interface BasculeVue { id: string, libelle: string, titre: string | null, actif: boolean }
 export interface PanneauTuilesVue {
-  theme: string, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[]
+  theme: string, panneaux: MatierePanneaux, themes: ThemeVue[], dispositions: DispositionVue[], tuiles: BasculeVue[]
 }
 export interface EnteteVue {
   date: string
@@ -239,7 +239,12 @@ export interface NouvelAccueilVue {
   /** Les mesures sont celles de la demonstration (sans serveur) ; sinon celles de la base du greffe (TRA-003). */
   mesuresExemple: boolean
   widgets: WidgetsVue
+  /** La matiere des panneaux, choisie a cote du theme (AccueilEtat.Panneaux). */
+  panneaux: MatierePanneaux
 }
+
+/** « theme » garde les panneaux du theme ; les autres l'imposent, quel que soit le theme (conv-2845). */
+export type MatierePanneaux = 'theme' | 'clair' | 'sombre' | 'verre'
 
 export interface SignalVue { id: string, numero: number }
 

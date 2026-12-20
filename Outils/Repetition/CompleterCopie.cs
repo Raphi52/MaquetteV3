@@ -104,7 +104,7 @@ public static class CompleterCopie
         }
     }
 
-    /// <summary>Une table a completer : sa forme dans la copie, sa regle de transfert, sa table V3 (null : portee par une reprise).</summary>
+    /// <summary>Une table a completer : sa forme dans la copie, sa regle de transfert, sa table V3 (null : portee par une reprise, ou non reprise).</summary>
     private sealed record Table(TableV2 V2, RegleTable Regle, string? V3, bool IdentiteV3)
     {
         public string Attente(string attente) => $"{Sql.Q(attente)}.{V2.NomSql}";
@@ -168,7 +168,8 @@ public static class CompleterCopie
             {
                 var t = catalogue.Tables[libelle.StartsWith("dbo.", StringComparison.OrdinalIgnoreCase) ? libelle[4..] : libelle];
                 var regle = regles[t.Nom];
-                var cible = regle.Sorte == SorteRegle.Reprise ? null : $"{Sql.Q(v3.InitialCatalog)}.{regle.Cible?.NomSql ?? CopieTelleQuelle.NomV3(t)}";
+                // Portee par une reprise ou non reprise (table morte) : la copie seule recoit ses lignes, la V3 n'a pas sa table.
+                var cible = regle.Sorte != SorteRegle.TelleQuelle ? null : $"{Sql.Q(v3.InitialCatalog)}.{regle.Cible?.NomSql ?? CopieTelleQuelle.NomV3(t)}";
                 if (cible is not null && await ValeurAsync(cn, null, $"SELECT OBJECT_ID({Sql.Texte(cible)});", ct) is null)
                     throw new InvalidOperationException($"{t.Nom} : sa table {cible} n'existe pas dans la base V3");
                 tables.Add(new Table(t, regle, cible, cible is not null && await ValeurAsync(cn, null,

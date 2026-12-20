@@ -259,6 +259,13 @@
 .na-options { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .na-options .rig-tuiles-panneau__theme { flex-direction: row; align-items: center; gap: 10px; margin: 0; }
 .na-options :is(.rig-saisie-champ__saisie, .rig-bascule) { width: auto; }
+/* La matiere des panneaux (conv-2845) : quatre boutons accoles, celui choisi plein. */
+.na-panneaux { display: flex; align-items: center; gap: 10px; }
+.na-panneaux > div { display: flex; padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--rig-bord); }
+.na-panneaux button { padding: 4px 11px; border-radius: 7px; color: var(--rig-texte-2); font: 500 13px/1.3 "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+.na-panneaux button:hover { color: var(--rig-texte); background: var(--rig-fond-2); }
+.na-panneaux button[aria-pressed="true"] { font-weight: 650; color: var(--na-sur-accent); background: var(--na-accent); }
+.na-panneaux button:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
 @container (max-width: 960px) { .na-themes { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 @container (max-width: 540px) { .na-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
@@ -400,7 +407,15 @@
 
 /* ---------- La grille de widgets (Widgets.tsx, contenus.tsx) ----------
    Douze colonnes, six lignes, toute la place entre le titre et le dock. La
-   marge (column-gap) vaut une unite : c'est elle que la page mesure. */
+   marge (column-gap) vaut une unite : c'est elle que la page mesure.
+
+   LE RESSORT (/draft conv-2894, « Gravure et ressort ») : les voisins qui
+   s'ecartent depassent leur place de quelques pour cent du trajet, le widget
+   lache (.na-w--pose) d'environ 20 % du peu qui lui reste, puis chacun s'y
+   pose (mesure : 29 px sur 565, 4,4 px sur 21). Pas de garde
+   « prefers-reduced-motion » : le poste de l'utilisateur a ce reglage actif et
+   ce mouvement a ete choisi pour etre vu (meme choix que les anneaux).
+   outils/gestes-ressort.json le mesure image par image. */
 .na-grille { position: relative; flex: 1; min-width: 0; column-gap: var(--na-u); user-select: none; }
 .na-w, .na-grille__place {
   position: absolute;
@@ -411,23 +426,87 @@
   border-radius: calc(var(--na-u) * 1.2);
 }
 .na-w {
-  overflow: hidden;
-  padding: calc(var(--na-u) * .85) calc(var(--na-u) * 1.05) 0;
+  --na-encre: rgb(var(--na-ombre));
+  --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
+  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
+  --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
+  --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
+  /* Le dessin se glisse entre le fond et le contenu et mord sur la gouttière
+     sans toucher au cadre mesuré par la grille ni à ses poignées. */
+  isolation: isolate;
+  padding: calc(var(--na-u) * .85) calc(var(--na-u) * 1.05) 0 calc(var(--na-u) * var(--na-gauche));
   cursor: grab;
   touch-action: none;
   background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-1) 45%, transparent), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.9) rgba(var(--na-ombre), .2);
-  transition: left .3s cubic-bezier(.3, .85, .3, 1), top .3s cubic-bezier(.3, .85, .3, 1), width .3s cubic-bezier(.3, .85, .3, 1), height .3s cubic-bezier(.3, .85, .3, 1), box-shadow .2s, opacity .2s;
+  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1), box-shadow .2s, opacity .2s;
   animation: na-arriver .4s cubic-bezier(.2, .8, .25, 1) backwards;
 }
+.na-w__dessin, .na-w__feuillet {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.na-w__tranche {
+  /* Le même coin pour tous : sommet commun, même part de chaque dessin hors du bord.
+     La boîte serre le motif au repos ; ce qui bouge au survol en sort librement. */
+  top: calc(var(--na-u) * .4);
+  left: calc(var(--na-u) * var(--na-dx));
+  width: calc(var(--na-u) * var(--na-dl));
+  height: calc(var(--na-u) * var(--na-dh));
+  overflow: visible;
+}
+.na-w__balancier { transform-origin: 29px 52px; transform: rotate(6deg); }
+.na-w__plume { transform: translateY(-13px); }
+.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__mobile { transform: var(--na-geste); }
+.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__balancier { transform: rotate(-6deg); }
+.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__aiguille { transform: rotate(40deg); }
+.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__plume { transform: translateY(1px); }
+
+/* La largeur suit la date, qui peut porter aussi l'année. La hauteur reste
+   celle de la ligne calculée par la liste, même quand deux lignes tiennent juste. */
+.na-w__ligne > em:has(> .na-w__feuillet) {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-width: calc(var(--na-u) * 5.3);
+  height: min(100%, calc(var(--na-u) * 3.2));
+  padding: .23em .72em 0 .58em;
+  font-size: calc(var(--na-u) * 1.02);
+  font-weight: 680;
+  color: var(--na-encre);
+}
+[data-widget="ordonnances"] .na-w__ligne > em:has(> .na-w__feuillet) {
+  padding: 0 1.85em .12em .65em;
+  font-size: calc(var(--na-u) * .97);
+}
+.na-w__feuillet { inset: 0; width: 100%; height: 100%; }
+/* Laisser le contour du clavier dans la zone visible, même aux extrémités de la liste. */
+.na-page .na-w__ligne:focus-visible {
+  outline-offset: calc(var(--na-u) * -.18);
+  background: var(--na-survol);
+}
+.na-w__page { transform-origin: 45px 10px; }
+.na-w__ligne:is(:has(em:hover), :focus-visible) .na-w__page { transform: translateY(-2px) rotate(3deg); }
+.na-w__ligne:is(:has(em:hover), :focus-visible) .na-w__pointe { transform: translate(-1px, 1px) rotate(-14deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .na-w__mobile, .na-w__balancier, .na-w__aiguille, .na-w__plume, .na-w__page, .na-w__pointe {
+    transition: transform .47s cubic-bezier(.18, .79, .24, 1);
+  }
+}
 .rig-na--nuit .na-w {
+  --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
+  --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
   background: radial-gradient(90% 100% at 25% 20%, color-mix(in srgb, var(--na-metal-2) 7%, transparent), transparent 80%), var(--na-surface);
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 34%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
 }
 /* Nature morte : le verre laisse passer les fleurs. Seule la peinture sous le
    verre est assombrie, les textes et les couleurs d'alerte restent nets. */
 [data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-vide, .na-dock, .na-menu__liste),
-[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--na-metal-2) 9%, transparent), transparent 38%, transparent 76%, color-mix(in srgb, var(--na-texte) 4%, transparent)),
     color-mix(in srgb, var(--na-surface) 42%, transparent);
@@ -435,16 +514,17 @@
 }
 /* Le flou du champ reste sous la saisie. Sur le parent, il empêcherait la
    liste déroulante de flouter elle-même les widgets qui se trouvent dessous. */
-[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe {
+:is([data-rig-theme="bouquet"] .rig-na--tableau, .rig-na--verre) .na-tete .rig-recherche--fixe {
   background: none;
   backdrop-filter: none;
 }
-[data-rig-theme="bouquet"] .rig-na--tableau .na-tete .rig-recherche--fixe::before {
+:is([data-rig-theme="bouquet"] .rig-na--tableau, .rig-na--verre) .na-tete .rig-recherche--fixe::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
+  background: var(--na-surface);
   pointer-events: none;
 }
 [data-rig-theme="bouquet"] .rig-na :is(.na-w, .na-menu__liste) {
@@ -453,12 +533,16 @@
     inset 0 0 0 1px color-mix(in srgb, var(--na-metal-3) 42%, transparent),
     0 calc(var(--na-u) * .55) calc(var(--na-u) * 1.4) rgba(var(--na-ombre), .32);
 }
-.na-w--deplace, .na-w--tire { z-index: 3; transition: box-shadow .2s; box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent), 0 calc(var(--na-u) * 1.4) calc(var(--na-u) * 2.8) rgba(var(--na-ombre), .36) !important; }
-.na-w--deplace { cursor: grabbing; opacity: .94; }
+/* Tenu, il se souleve (et penche s'il voyage) ; il suit la souris sans retard. */
+.na-w--deplace, .na-w--tire { z-index: 3; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s; box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent), 0 calc(var(--na-u) * 1.4) calc(var(--na-u) * 2.8) rgba(var(--na-ombre), .36) !important; }
+.na-w--deplace { cursor: grabbing; opacity: .94; transform: scale(1.045) rotate(-1.6deg); }
+.na-w--tire { transform: scale(1.015); }
+/* Lache, il reste devant le temps de rebondir sur sa case et de se reposer a plat. */
+.na-w--pose { z-index: 3; transition: left .46s cubic-bezier(.3, 1.9, .5, 1), top .46s cubic-bezier(.3, 1.9, .5, 1), width .46s cubic-bezier(.3, 1.9, .5, 1), height .46s cubic-bezier(.3, 1.9, .5, 1), transform .46s cubic-bezier(.3, 1.9, .5, 1), box-shadow .3s, opacity .2s; }
 .na-grille--prise .na-w__corps { pointer-events: none; }
 .na-vide { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: calc(var(--na-u) * 1) calc(var(--na-u) * 2); border-radius: calc(var(--na-u) * 1.2); font-size: calc(var(--na-u) * 1.4); background: color-mix(in srgb, var(--na-surface) 88%, transparent); }
 /* Ou le widget tenu se posera. */
-.na-grille__place { z-index: 1; border: calc(var(--na-u) * .18) dashed var(--na-accent); background: color-mix(in srgb, var(--na-accent) 16%, transparent); pointer-events: none; transition: left .16s, top .16s, width .16s, height .16s; }
+.na-grille__place { z-index: 1; border: calc(var(--na-u) * .18) dashed var(--na-accent); background: color-mix(in srgb, var(--na-accent) 16%, transparent); pointer-events: none; transition: left .24s cubic-bezier(.34, 1.32, .64, 1), top .24s cubic-bezier(.34, 1.32, .64, 1), width .24s cubic-bezier(.34, 1.32, .64, 1), height .24s cubic-bezier(.34, 1.32, .64, 1); }
 
 .na-w header { display: flex; align-items: center; gap: calc(var(--na-u) * .5); height: calc(var(--na-u) * 1.6); white-space: nowrap; }
 .na-page .na-w__titre { display: flex; align-items: center; gap: calc(var(--na-u) * .5); min-width: 0; margin: 0 calc(var(--na-u) * -.3); padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * .5); font-size: calc(var(--na-u) * 1.08); cursor: inherit; color: var(--na-accent-texte); }
@@ -467,7 +551,7 @@
 .na-w__titre--ouvre:hover strong { text-decoration: underline; text-decoration-thickness: calc(var(--na-u) * .1); text-underline-offset: calc(var(--na-u) * .2); }
 .na-w header em { padding: 0 calc(var(--na-u) * .5); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .98); font-weight: 660; line-height: calc(var(--na-u) * 1.4); font-variant-numeric: tabular-nums; background: var(--na-filet); }
 .na-w header small { font-size: calc(var(--na-u) * .95); color: var(--na-second); }
-.na-w__corps { position: absolute; left: calc(var(--na-u) * 1.05); right: calc(var(--na-u) * 1.05); top: calc(var(--na-u) * 2.75); bottom: calc(var(--na-u) * .6); overflow: hidden; }
+.na-w__corps { position: absolute; left: calc(var(--na-u) * var(--na-gauche)); right: calc(var(--na-u) * 1.05); top: calc(var(--na-u) * 2.75); bottom: calc(var(--na-u) * .6); overflow: hidden; }
 
 /* La croix et les huit poignees ; seul le coin du bas se voit, les bords s'allument sous la souris. */
 .na-page .na-w__oter { position: absolute; right: calc(var(--na-u) * .55); top: calc(var(--na-u) * .75); z-index: 6; width: calc(var(--na-u) * 1.8); height: calc(var(--na-u) * 1.8); padding: 0; border-radius: 50%; font-size: calc(var(--na-u) * .95); line-height: calc(var(--na-u) * 1.8); text-align: center; color: var(--na-second); background: var(--na-surface); opacity: 0; transition: opacity .12s; }
@@ -492,9 +576,9 @@
 .na-w:is(:hover, .na-w--tire) .na-w__poignee--se::after { width: calc(var(--na-u) * 1.05); height: calc(var(--na-u) * 1.05); opacity: 1; }
 
 /* Les contenus. */
-.na-w__liste { display: grid; grid-auto-rows: calc(var(--na-u) * var(--na-ligne)); column-gap: calc(var(--na-u) * 1.6); margin: 0 calc(var(--na-u) * -.35); overflow: hidden auto; touch-action: pan-y; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.na-w__liste { display: grid; grid-auto-rows: calc(var(--na-u) * var(--na-ligne)); column-gap: calc(var(--na-u) * 1.6); overflow: hidden auto; touch-action: pan-y; scroll-snap-type: y proximity; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 .na-w:hover .na-w__liste { scrollbar-color: color-mix(in srgb, var(--na-second) 55%, transparent) transparent; }
-.na-page .na-w__ligne { display: flex; align-items: center; gap: calc(var(--na-u) * .75); min-width: 0; width: 100%; height: 100%; padding: 0 calc(var(--na-u) * .5) 0 calc(var(--na-u) * .35); border-radius: calc(var(--na-u) * .6); scroll-snap-align: start; }
+.na-page .na-w__ligne { display: flex; align-items: center; gap: calc(var(--na-u) * .5); min-width: 0; width: 100%; height: 100%; padding: 0 calc(var(--na-u) * .3) 0 calc(var(--na-u) * .35); border-radius: calc(var(--na-u) * .6); scroll-snap-align: start; }
 .na-page :is(button.na-w__ligne, .na-w__texte):hover { background: var(--na-survol); }
 .na-w__ligne > i { flex: none; width: calc(var(--na-u) * .34); height: calc(var(--na-u) * 1.8); border-radius: calc(var(--na-u) * 9); background: var(--na-c, var(--na-filet)); }
 .na-w__ligne > span, .na-page .na-w__texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--na-u) * .99); line-height: 1.2; color: var(--na-second); }
@@ -526,8 +610,10 @@
 .na-w__bande small:first-of-type { transform: none; }
 .na-w__bande small:last-of-type { transform: translateX(-100%); }
 .na-w__rangee { display: flex; align-items: flex-end; gap: calc(var(--na-u) * 1); height: calc(var(--na-u) * 4.6); }
-.na-w__rangee--large { gap: calc(var(--na-u) * 1.6); }
-.na-w__barres { display: flex; align-items: flex-end; gap: calc(var(--na-u) * .32); flex: 1; height: 100%; min-height: calc(var(--na-u) * 2); }
+.na-w__rangee--large { gap: min(6%, calc(var(--na-u) * 1.6)); }
+/* Sur trois colonnes le dessin et la légende laissent peu de largeur au graphique.
+   L'espacement entre les heures rétrécit avec lui. */
+.na-w__barres { display: flex; align-items: flex-end; gap: min(2.5%, calc(var(--na-u) * .32)); flex: 1; height: 100%; min-height: calc(var(--na-u) * 2); }
 .na-w__barres i { flex: 1; border-radius: calc(var(--na-u) * .3) calc(var(--na-u) * .3) calc(var(--na-u) * .1) calc(var(--na-u) * .1); background: linear-gradient(var(--na-accent), color-mix(in srgb, var(--na-accent) 62%, var(--na-surface))); }
 .na-w__barres .na-w__rien { height: calc(var(--na-u) * .25); background: var(--na-filet); }
 .na-page .na-w__mode { display: flex; justify-content: space-between; height: calc(var(--na-u) * 2); font-size: calc(var(--na-u) * 1.1); line-height: calc(var(--na-u) * 2); border-top: calc(var(--na-u) * .08) solid var(--na-filet); }
@@ -557,3 +643,24 @@
 .na-sonnerie b { display: block; color: var(--na-accent-texte); }
 .na-sonnerie button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 99px; font: inherit; font-weight: 600; color: var(--na-texte); background: var(--na-filet); cursor: pointer; }
 .na-sonnerie button:last-child { color: var(--na-sur-accent); background: var(--na-accent); }
+
+/* ---------- Panneaux de verre (conv-2845), quel que soit le theme ----------
+   La surface ne garde qu'un voile de sa couleur : le fond se devine dessous, floute. Les textes et les couleurs d'alerte
+   restent ceux du theme. En fin de feuille, et `:root` en tete, pour passer devant les reglages propres a un theme
+   (bouquet, tableaux). */
+:root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 46%, rgba(255, 255, 255, .16)),
+    color-mix(in srgb, var(--na-surface) 52%, transparent);
+  backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.45);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .5), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 2) rgba(var(--na-ombre), .18);
+}
+:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 46%, rgba(255, 255, 255, .06)),
+    color-mix(in srgb, var(--na-surface) 46%, transparent);
+  backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.3) brightness(.7);
+  box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .4);
+}

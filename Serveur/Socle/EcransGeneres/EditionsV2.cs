@@ -420,6 +420,7 @@ internal static class EditionsV2
         // RIG v2 l'ouvre a l'ecran (ApercuEtatV2 ; decision du chef pour le lot 47 du plan-0b5d53ce).
         if (numero is null)
             return await ApercuEtatV2.DocumentAsync(baseGreffe, idEdition, ct)
+                   ?? await Editions.MaquettesV3.DocumentEditionAsync(baseGreffe, idEdition, ct)
                    ?? new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
         if (!aLaGed || (archive is null && versionPdf is null))
             return new DocumentEdition(nomFichier, null, null, $"Le document {numero} n'est pas dans la GED du greffe (GED_RIG).");
@@ -450,6 +451,7 @@ internal static class EditionsV2
         var ouvrables = new HashSet<int>();
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) ouvrables.Add(r.GetInt32(0));
+        ouvrables.UnionWith(await Editions.MaquettesV3.FabricablesAsync(baseGreffe, aLire, ct));
         return [.. editions.Select(e => ouvrables.Contains(e.IdEdition) ? e with { Produite = true } : e)];
     }
 

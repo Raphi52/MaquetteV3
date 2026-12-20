@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { DureeBascule, EcranCommandesWeb, SuiviAutomate, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
+import { DureeBascule, DureeRoulement, EcranCommandesWeb, SuiviAutomate, type CreationNonInscritCw, type PanneauCw, type RapprochementCw, type VueCommandesWeb } from './EcranCommandesWeb'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { contexteDossier } from '../test/dossier'
 import type { LigneEdition } from '../plan/types'
+import { jetonsDuPanneau, PLEINES } from '../accueil/nouveau/charte'
+import { contraste, meler, PALETTES } from '../accueil/nouveau/habits'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -42,7 +44,7 @@ function vueDeBase(): VueCommandesWeb {
       { etat: 'Manuelles', libelle: 'Commandes manuelles', nombre: 1, actif: false, part: 11, detail: 'saisies au guichet' },
     ],
     rapide: '',
-    rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: 'Tous les types',
+    rechercheOuverte: false, rechercheAffinee: false, resumeCriteres: 'Tous les types', criteresAppliques: '',
     recherche: { famille: '', familles: [{ valeur: 'Faillite', libelle: 'Faillite' }], du: '', au: '', siren: '',
                  reference: '', enAttenteEnvoi: false, dateTravail: '18/11/2026' },
     message: null, tableau: 'ATraiter',
@@ -114,34 +116,41 @@ describe('EcranCommandesWeb', () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
-    // L'ordre : pilule, tuiles, etiquettes de famille, puis tableau et detail. L'en-tete date + compte a ete
-    // retire (conv-2010) : il prenait de la place, les tuiles donnent ces chiffres.
+    // L'ordre de la maquette 6 (conv-2786) : pilule, bandeau des pastilles et de l'automate, tableau et detail, puis les familles en
+    // bas. L'en-tete date + compte a ete retire (conv-2010) : il prenait de la place, les pastilles donnent ces chiffres.
     expect([...container.querySelector('.rig-tcw')!.children].map((e) => e.className.trim()))
-      .toEqual(['rig-lm-tete', 'rig-tcw__tuiles', 'rig-tcw__etiquettes', 'rig-tcw__scene'])
+      .toEqual(['rig-lm-tete rig-panneau', 'rig-tcw__bandeau rig-panneau', 'rig-tcw__scene', 'rig-tcw__etiquettes rig-panneau'])
+    expect([...container.querySelector('.rig-tcw__bandeau')!.children].map((e) => e.className))
+      .toEqual(['rig-tcw__tuiles', 'rig-tcw__espace', 'rig-tcw__automate'])
+    // « Ctrl K » au bout de la pilule, comme la maquette ; la barre pose deja le curseur a ce raccourci.
+    expect(container.querySelector('.rig-lm-tete .rig-tcw__touche')!.textContent).toBe('Ctrl K')
     expect(container.querySelector('.rig-proue')).toBeNull()
     expect(container.textContent).not.toContain('commandes à traiter')
   })
 
-  it('une tuile par tableau (anneau rempli de sa part), puis le tableau de la tuile active, ses colonnes et ses raisons', async () => {
+  it('une pastille par tableau (son nombre sur son degrade, puis son libelle), puis le tableau de la pastille active, ses colonnes et ses raisons', async () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
-    const tuiles = [...container.querySelectorAll('.rig-tcw__tuiles > .rig-chiffre')]
+    const tuiles = [...container.querySelectorAll('.rig-tcw__bandeau > .rig-tcw__tuiles > .rig-tcw__tuile')]
     expect(tuiles.map((t) => t.className)).toEqual([
-      'rig-chiffre rig-chiffre--3 rig-tcw__tuile rig-chiffre--deplie', 'rig-chiffre rig-chiffre--4 rig-tcw__tuile ',
-      'rig-chiffre rig-chiffre--2 rig-tcw__tuile ', 'rig-chiffre rig-chiffre--1 rig-tcw__tuile ',
+      'rig-tcw__tuile rig-tcw__tuile--ATraiter', 'rig-tcw__tuile rig-tcw__tuile--EnAttente',
+      'rig-tcw__tuile rig-tcw__tuile--Validee', 'rig-tcw__tuile rig-tcw__tuile--Manuelles',
     ])
     expect(tuiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
-    expect(tuiles.map((t) => t.querySelector('.rig-chiffre__libelle')!.textContent))
-      .toEqual(['À traiter', 'Mise en attente', 'Validée', 'Commandes manuelles'])
-    expect(tuiles[0]!.querySelector('.rig-chiffre__valeur')!.textContent).toBe('6')
-    expect(tuiles[0]!.querySelector('.rig-chiffre__detail')!.textContent).toBe('dont 1 rejetée(s)')
-    expect((tuiles[0]!.querySelector('.rig-chiffre__cercle--jauge') as HTMLElement).style.getPropertyValue('--rig-anneau-cible')).toBe('67')
-    expect(tuiles.every((t) => t.querySelector('.rig-chiffre__rond svg') !== null)).toBe(true)
+    // Les libelles de la maquette 6 (« Manuelles ») ; le nom accessible et l'infobulle gardent ceux du pont et leur detail.
+    expect(tuiles.map((t) => t.querySelector('.rig-tcw__tuile-libelle')!.textContent)).toEqual(['À traiter', 'Mise en attente', 'Validée', 'Manuelles'])
+    expect(tuiles.map((t) => t.querySelector('.rig-tcw__tuile-nombre')!.textContent)).toEqual(['6', '2', '0', '1'])
+    expect(tuiles[0]!.getAttribute('aria-label')).toBe('À traiter : 6 (dont 1 rejetée(s))')
+    expect(tuiles[3]!.getAttribute('title')).toBe('Commandes manuelles : saisies au guichet')
+    // Le titre de la liste : l'icone, le libelle et le nombre de la pastille active.
+    const titre = container.querySelector('.rig-tcw__liste-entete > .rig-tcw__liste-titre')!
+    expect(titre.textContent).toBe('À traiter6')
+    expect(titre.querySelector('svg')).not.toBeNull()
 
     // « À traiter » : reçue le, référence, débiteur, famille, raison ; la raison de l'automate et le motif du rejet, teintés.
     const tableau = container.querySelector('.rig-tcw__scene > .rig-tcw__liste table.rig-table')!
-    // Sans le cadre .rig-lm, le tableau perd les cartes et l'en-tête communs aux listes.
+    // Sans le cadre .rig-lm, le tableau perd les traits et l'en-tête communs aux listes.
     expect(tableau.matches('.rig-lm .rig-table-cadre > .rig-lm-table')).toBe(true)
     // Hors la case « Tout cocher » de la premiere colonne (la selection, test plus bas).
     expect([...tableau.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((t) => t.textContent)).toEqual(['Reçue le', 'Référence', 'Débiteur', 'Famille', 'Raison'])
@@ -159,6 +168,111 @@ describe('EcranCommandesWeb', () => {
     expect(lignes[1]!.querySelector('td:nth-child(6) .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
     expect(lignes[0]!.hasAttribute('aria-current')).toBe(false)
     expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene')
+  })
+
+  it('au repos, aucune pastille n\'est entouree, pas meme l\'active : seule celle qui gagne une commande prend l\'anneau, le temps de sa lueur', async () => {
+    // Maquette 6 : le titre de la liste nomme le tableau montre. Un anneau permanent sur la pastille active doublait celui de la lueur
+    // (deux pastilles entourees apres « Mettre en attente… », une seule sur la maquette). Les regles des pastilles sont lues dans
+    // rig-accueil.css et jouees sur le vrai DOM ; le survol et le focus clavier ne sont pas le repos.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-tcw__tuile[^{}\n]*)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+      .filter((r) => !/:hover|:focus/.test(r.selecteur))
+    const anneau = (e: Element) => regles.filter((r) => e.matches(r.selecteur))
+      .map((r) => /(?:^|[;\s])box-shadow:\s*([^;]+);/.exec(r.declarations)?.[1]?.trim()).filter(Boolean).at(-1)
+    session(vueDeBase())
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const tuiles = [...container.querySelectorAll('.rig-tcw__tuile')]
+    expect(tuiles.map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false'])
+    expect(tuiles.map(anneau)).toEqual(Array(4).fill('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 90%, transparent)'))
+    // L'anneau de l'accent n'est que dans la lueur, que porte la pastille qui gagne une commande.
+    expect(feuille).toMatch(/@keyframes rig-tcw-luire \{[^}]*box-shadow: inset 0 0 0 1\.5px var\(--rig-accent\)/)
+    expect(regles.find((r) => r.selecteur === '.rig-tcw__tuile--hausse')?.declarations).toContain('animation: rig-tcw-luire')
+  })
+
+  it('la provenance (demonstration, panne de la base) se pose sur le verre du bandeau, jamais a nu sur la peinture du theme', async () => {
+    // Maquette 6 : la peinture du theme est derriere l'ecran. La ligne de provenance (provenance.tsx) est hors de la liste : sans son
+    // propre verre, elle tombait sur la peinture et ne se lisait plus (capture de la demonstration, 18/12/2026). Elle est un PANNEAU
+    // (portee .rig-panneau, rig-panneaux.css, qui la peint) ; les regles de l'ecran qui la visent, lues dans rig-accueil.css et jouees
+    // sur le vrai DOM, ne repeignent pas son fond.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-eg-note[^{}\n]*)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+    for (const [mode, texte] of [['demo', 'Commandes de démonstration'], ['erreur', 'Base injoignable']] as const) {
+      session({ ...vueDeBase(), mode, provenance: 'la base du greffe ne répond pas' })
+      const { container, unmount } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const note = container.querySelector('.rig-tcw > .rig-eg-note')
+      expect(note?.textContent).toContain(texte)
+      expect(note!.classList.contains('rig-panneau'), mode).toBe(true)
+      const propres = regles.filter((r) => note!.matches(r.selecteur)).map((r) => r.declarations).join(';')
+      expect(propres, mode).not.toMatch(/(?:^|[;\s])(background|backdrop-filter):/)
+      unmount()
+      cleanup()
+      retirerFauxPont()
+    }
+  })
+
+  it('chaque panneau porte la portee .rig-panneau ; « Selon le theme », sa matiere est le verre d\'avant, a l\'identique', async () => {
+    // Le reglage « Panneaux » de l'accueil vaut pour Commandes web (plan-206476cf, 19/12/2026) : la recherche, le bandeau, la liste,
+    // la commande ouverte et les familles sont peints par la portee partagee (wwwroot/rig-panneaux.css), plus par un verre propre a
+    // l'ecran. En « Selon le theme », la matiere composee doit rester celle de la maquette 6 : la surface du theme a 70 %, le flou de
+    // 12 px, le filet, l'ombre et le halo d'avant (texte de --tcw-verre, --tcw-verre-filet et --tcw-verre-ombre au commit c89ecb37).
+    session({ ...vueDeBase(), panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByRole('button', { name: 'Fermer' })
+    const lire = (f: string) => readFileSync(join(import.meta.dirname, '../../../wwwroot', f), 'utf8').replace(/\r\n/g, '\n')
+    // Les groupes (Jarvitel, onglets) partagent les variables mais pas le fond ni le flou.
+    // Lire les regles qui visent chaque panneau rendu, meme si elles sont reparties sur plusieurs blocs.
+    const feuille = new CSSStyleSheet()
+    feuille.replaceSync(lire('rig-panneaux.css').trimStart())
+    const regles = [...feuille.cssRules].filter((r): r is CSSStyleRule => r instanceof CSSStyleRule)
+    const lireStyle = (e: Element) => {
+      const propres = regles.filter((r) => e.matches(r.selectorText))
+      return (nom: string) => propres.map((r) => r.style.getPropertyValue(nom)).filter(Boolean).at(-1)
+    }
+    const racine = lireStyle(document.documentElement)
+    // L'ombre a halo, partagee avec le dossier ouvert (.rig-vged .rig-panneau, plan-206476cf, lot 5).
+    const accueil = lire('rig-accueil.css')
+    const ombre = /\n\.rig-tcw \.rig-panneau, \.rig-vged \.rig-panneau \{[^}]*box-shadow:\s*([^;]+);/.exec(accueil)![1]!.trim()
+    for (const selecteur of ['.rig-tcw > .rig-lm-tete', '.rig-tcw__bandeau', '.rig-tcw__liste', '.rig-tcw__panneau', '.rig-tcw__etiquettes']) {
+      const element = container.querySelector(selecteur)
+      expect(element?.classList.contains('rig-panneau'), selecteur).toBe(true)
+      const valeur = lireStyle(element!)
+      // Seules les variables sont heritees de :root. Le halo, declare par l'ecran, reste tel quel.
+      const deplier = (texte: string): string => texte.replace(/var\((--rig-panneau-[a-z]+)\)/g, (tout, nom: string) => {
+        const v = valeur(nom) ?? racine(nom)
+        return v === undefined ? tout : deplier(v)
+      })
+      expect(deplier(valeur('background') ?? ''), selecteur).toBe('color-mix(in srgb, var(--rig-surface) 70%, transparent)')
+      expect(deplier(valeur('backdrop-filter') ?? ''), selecteur).toBe('blur(12px) saturate(1.35)')
+      expect(deplier(ombre), selecteur).toBe('inset 0 0 0 1px color-mix(in srgb, var(--rig-surface) 75%, transparent), '
+        + '0 12px 28px -14px color-mix(in srgb, var(--rig-texte) 45%, transparent), 0 0 26px -6px var(--rig-panneau-halo)')
+    }
+    // Plus aucun verre propre a l'ecran : une seule source pour la matiere des panneaux.
+    expect(accueil).not.toMatch(/--tcw-verre/)
+  })
+
+  it('en panneaux clairs et sombres, les dates, les alertes et les marques ecrites dans une teinte se lisent sur le panneau (4,5:1)', async () => {
+    // Les textes « encres » de l'ecran melangent une teinte au texte : color-mix(in srgb, var(--x) N%, var(--rig-texte)) dans
+    // rig-accueil.css (CharteCheck les mesure deja sur chaque theme, en « Selon le theme »). Dans un panneau clair ou sombre, la teinte
+    // et le texte sont ceux que le panneau re-declare (jetonsDuPanneau) : chaque melange y est mesure, theme par theme.
+    const accueil = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...accueil.matchAll(/[^{}]*rig-tcw[^{}]*\{([^{}]*)\}/g)].map((m) => m[1]!).join('\n')
+    const alias = Object.fromEntries([...regles.matchAll(/(--tcw-[a-z]+):\s*var\(--rig-([a-z0-9-]+)\);/g)].map((m) => [m[1]!, m[2]!]))
+    const encres = [...new Set([...regles.matchAll(/color-mix\(in srgb, var\((--(?:rig|tcw)-[a-z0-9-]+)\) (\d+)%, var\(--rig-texte\)\)/g)]
+      .filter((m) => m[1] !== '--tcw-teinte').map((m) => `${m[1]}|${m[2]}`))].map((e) => e.split('|') as [string, string])
+    expect(encres.map(([j]) => j)).toEqual(expect.arrayContaining(['--tcw-r', '--tcw-o', '--rig-palier-vide']))
+    const illisibles = Object.keys(PALETTES).flatMap((theme) => PLEINES.flatMap((matiere) => {
+      const j = jetonsDuPanneau(PALETTES[theme]!, matiere)
+      return encres.map(([jeton, part]) => {
+        const nom = jeton.startsWith('--tcw-') ? alias[jeton]! : jeton.slice('--rig-'.length)
+        const encre = meler(j.texte!, j[nom]!, Number(part) / 100), ratio = contraste(encre, j.surface!)
+        return ratio < 4.5 ? `${theme} ${matiere} ${jeton} ${part} % : ${ratio.toFixed(2)}` : ''
+      }).filter(Boolean)
+    }))
+    expect(illisibles).toEqual([])
   })
 
   it('les colonnes suivent la tuile : « Validée par » l\'automate ou l\'agent ; les commandes manuelles, leur client et leur état', async () => {
@@ -189,6 +303,18 @@ describe('EcranCommandesWeb', () => {
     expect(deux.container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
   })
 
+  it('commande manuelle ouverte : le trait garde la couleur de l’état quand sa colonne disparaît', async () => {
+    const vue = vueDeBase()
+    const ligne = { ...vue.lignes[1]!, active: true, raison: null, sorteRaison: null, etat: 'Rejetée' }
+    session({ ...vue, tableau: 'Manuelles', statistiques: null, lignes: [ligne], panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    const nom = await screen.findByText(ligne.nom, { selector: '.rig-tcw__cmd-nom' })
+    const ouverte = nom.closest('tr')!
+    expect(ouverte.style.getPropertyValue('--rig-lm-trait')).toBe('var(--rig-liste-rouge)')
+    expect(ouverte.querySelector('.rig-lm-etat')).toBeNull()
+    expect(container.querySelector('.rig-tcw__panneau')).not.toBeNull()
+  })
+
   it('en attente sans dénomination : conserve le tiret sans inventer d’initiales et affiche le motif', async () => {
     const vue = vueDeBase()
     session({ ...vue, tableau: 'EnAttente', statistiques: null, lignes: [
@@ -208,10 +334,207 @@ describe('EcranCommandesWeb', () => {
     const puces = [...container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')]
     expect(puces.map((p) => p.textContent)).toEqual(['Toutes 2', 'État d\'endettement 1', 'Non-opposition 1'])
     expect(puces.map((p) => p.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    // Le menu du bas (demande du 18/12/2026) : chaque famille a son icone dans une pastille ronde, au trait des icones du dock de
+    // l'accueil (accueil/IconeMenu.tsx), muette pour un lecteur d'ecran ; trois familles, trois dessins.
+    const icones = puces.map((p) => p.querySelector(':scope > .rig-lm-vue__icone > svg.rig-tcw__famille-icone'))
+    expect(icones.map((i) => i?.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
+    expect(new Set(icones.map((i) => i!.innerHTML)).size).toBe(3)
     fireEvent.click(puces[2]!)
     fireEvent.click(puces[0]!)
     fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
     expect(gestes).toEqual([['ChoisirFamille', 'NonOpposition'], ['ChoisirFamille', ''], ['LancerAutomate', null]])
+  })
+
+  it('menu du bas : chaque famille a SA teinte, celle de son groupe, comme chaque pastille du dock de l\'accueil a celle de son domaine', async () => {
+    // Demande du 18/12/2026 (« des belles icones comme l'accueil ») : au dock, chaque pastille a sa couleur ; les familles du bas etaient
+    // toutes dans le violet de la vue. Les regles du menu du bas sont lues dans rig-accueil.css et jouees sur le vrai DOM (:has compris).
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const regles = [...feuille.matchAll(/\n([^{}\n@/]*rig-tcw__etiquettes[^{}\n]*)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+    // La valeur que la derniere regle qui s'applique donne a une propriete (les regles de teinte suivent la regle generale).
+    const valeur = (e: Element, propriete: string) => regles.filter((r) => e.matches(r.selecteur))
+      .map((r) => new RegExp(`(?:^|[;\\s])${propriete}:\\s*([^;]+);`).exec(r.declarations)?.[1]?.trim()).filter(Boolean).at(-1)
+
+    const familles = ['', 'EtatEndettement', 'EtatEndettementNonInscrit', 'EtatEndettementRequisition', 'Faillite', 'NonOpposition']
+    session({ ...vueDeBase(), etiquettes: familles.map((famille, i) => ({ famille, libelle: famille || 'Toutes', nombre: i + 1, active: famille === 'Faillite' })) })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const puces = [...container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')]
+    expect(puces).toHaveLength(6)
+
+    // L'encre de chaque famille : le verbe du menu de son groupe (.rig-tcw__rang-N, TraitementCommandes.RangGroupe : or de « ouvrir »
+    // pour l'endettement, bleu de « trouver » pour la non-faillite, brique de « surveiller » pour la non-opposition), une nuance voisine
+    // par famille d'endettement ; melangee au texte du theme, que CharteCheck mesure. « Toutes » garde le violet de la vue.
+    const verbe = (p: Element) => {
+      const encre = valeur(p, '--tcw-famille') ?? ''
+      return /^color-mix\(in srgb, var\(--rig-verbe-([a-z]+)\) \d+%, var\(--rig-texte\)\)$/.exec(encre)?.[1] ?? encre
+    }
+    expect(puces.map(verbe)).toEqual(['var(--tcw-vi)', 'ouvrir', 'modifier', 'facturer', 'trouver', 'surveiller'])
+
+    // La pastille et son nombre la lisent : aucune regle du menu ne peint plus dans le violet de la vue en dehors de « Toutes ».
+    expect(regles.filter((r) => r.declarations.includes('var(--tcw-vi)')).map((r) => r.selecteur)).toEqual(['.rig-tcw__etiquettes .rig-lm-vue'])
+    const pastille = (i: number) => puces[i]!.querySelector(':scope > .rig-lm-vue__icone')!
+    expect(valeur(pastille(1), 'color')).toBe('var(--tcw-famille)')
+    // Le fond et l'anneau de la pastille prennent la teinte VIVE du meme verbe, comme le fond des pastilles du dock.
+    expect(puces.slice(1).map((p) => valeur(p, '--tcw-famille-vive')))
+      .toEqual(['ouvrir', 'modifier', 'facturer', 'trouver', 'surveiller'].map((v) => `var(--rig-verbe-${v})`))
+    expect(valeur(pastille(1), 'background')).toMatch(/color-mix\(in srgb, var\(--tcw-famille-vive\) \d+%, var\(--rig-surface\)\)/)
+    // « Toutes » n'est aucune famille : au repos, icone a la couleur du texte dans la couronne des cinq teintes (son violet se confondait
+    // avec l'or de l'endettement en theme sombre, capture du 18/12/2026).
+    expect(puces[0]!.getAttribute('aria-pressed')).toBe('false')
+    expect(valeur(pastille(0), 'color')).toBe('var(--rig-texte)')
+    const couronne = valeur(pastille(0), 'background') ?? ''
+    expect(['ouvrir', 'modifier', 'facturer', 'trouver', 'surveiller'].filter((v) => couronne.includes(`var(--rig-verbe-${v})`))).toHaveLength(5)
+    // La famille choisie se remplit de SA teinte, l'icone a la couleur de la surface, comme la pastille visee du dock ; son nombre aussi.
+    expect(puces[4]!.getAttribute('aria-pressed')).toBe('true')
+    expect(valeur(pastille(4), 'background')).toBe('var(--tcw-famille-plein)')
+    expect(valeur(puces[4]!, '--tcw-famille-plein')).toMatch(/var\(--tcw-famille\)/)
+    expect(valeur(puces[0]!, '--tcw-famille-plein')).toBe('linear-gradient(150deg, var(--tcw-vi), var(--tcw-ro))')
+    expect(valeur(puces[4]!.querySelector('.rig-lm-vue__compte')!, 'background')).toBe('var(--tcw-famille)')
+  })
+
+  it('un nombre de pastille qui change ROULE (6 -> 5, 0 -> 1) ; celle qui gagne une commande luit, le temps du roulement', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      // Une passe de l'automate qui valide une commande a traiter : le pont relit les pastilles. Puis un filtre de famille, puis une
+      // seconde passe qui met une commande a traiter en attente.
+      let passes = 0
+      session(vueDeBase(), (v, geste) => {
+        if (geste === 'LancerAutomate' && ++passes === 1) { v.tuiles[0]!.nombre = 5; v.tuiles[2]!.nombre = 1 }
+        if (geste === 'LancerAutomate' && passes === 2) { v.tuiles[0]!.nombre = 2; v.tuiles[1]!.nombre = 2 }
+        if (geste === 'ChoisirFamille') { v.tuiles[0]!.nombre = 3; v.tuiles[1]!.nombre = 1; v.tuiles[2]!.nombre = 2; v.tuiles[3]!.nombre = 0 }
+        return v
+      })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const pastille = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat}`)!
+      // Au premier affichage, rien ne roule.
+      expect(container.querySelector('.rig-tcw__tuile-avant')).toBeNull()
+      expect(container.querySelector('.rig-tcw__tuile--roule')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(pastille('ATraiter').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('5'))
+      expect(pastille('ATraiter').querySelector('.rig-tcw__tuile-avant')!.textContent).toBe('6')
+      expect(pastille('ATraiter').getAttribute('aria-label')).toBe('À traiter : 5 (dont 1 rejetée(s))')
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--roule')
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+      expect(pastille('Validee').querySelector('.rig-tcw__tuile-avant')!.getAttribute('aria-hidden')).toBe('true')
+      // Une pastille dont le nombre ne change pas ne roule pas.
+      expect(pastille('EnAttente').className).toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente')
+      await vi.advanceTimersByTimeAsync(DureeRoulement)
+      await waitFor(() => expect(container.querySelector('.rig-tcw__tuile-avant')).toBeNull())
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee')
+      // Un filtre change le total : les nombres roulent, aucune pastille ne luit, meme celle qui monte (1 -> 2).
+      fireEvent.click(container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')[1]!)
+      await waitFor(() => expect(pastille('Validee').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('2'))
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
+      expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
+      // Une commande change de tableau pendant que les nombres du filtre roulent encore : celle qui la gagne luit (1 -> 2), et pas
+      // « Validee », montee par le filtre et dont le nombre roule toujours.
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(pastille('EnAttente').querySelector('.rig-tcw__tuile-valeur')!.textContent).toBe('2'))
+      expect(pastille('EnAttente').className).toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--roule')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // fix-ok: cause mesuree -- passer de « État d'endettement » (2/1/2/0) a « Non-opposition » (3/0/1/1), meme total de 5, allumait
+  // « À traiter » : useDeplacement prenait « total inchange » pour « une commande a change de tableau ». Ce test echouait avant la
+  // correction (les criteres appliques compares d'une vue a l'autre).
+  it('un filtre qui GARDE le total (deux familles de meme compte) fait rouler les nombres sans rien allumer ; une decision ensuite luit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      // Comme le pont : une famille posee change les criteres appliques (resume, cle, etiquette active) dans la meme vue que les
+      // nombres ; une tuile choisie change les criteres (« famille · tableau ») sans toucher aux nombres.
+      const comptes: Record<string, number[]> = { EtatEndettement: [2, 1, 2, 0], NonOpposition: [3, 0, 1, 1] }
+      const resumer = (v: VueCommandesWeb) => {
+        v.resumeCriteres = `${v.etiquettes.find((e) => e.active)!.libelle} · ${v.tuiles.find((t) => t.actif)!.libelle}`
+        v.criteresAppliques = v.resumeCriteres
+      }
+      session(vueDeBase(), (v, geste, valeur) => {
+        if (geste === 'ChoisirFamille') {
+          comptes[String(valeur)]!.forEach((n, i) => { v.tuiles[i]!.nombre = n })
+          v.etiquettes = v.etiquettes.map((e) => ({ ...e, active: e.famille === valeur }))
+          v.rechercheAffinee = true
+          resumer(v)
+        }
+        if (geste === 'ChoisirOnglet') { v.tuiles.forEach((t) => { t.actif = t.etat === valeur }); resumer(v) }
+        // Une decision sous ces criteres : une commande a traiter passe en attente (meme total).
+        if (geste === 'LancerAutomate') { v.tuiles[0]!.nombre -= 1; v.tuiles[1]!.nombre += 1 }
+        return v
+      })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const pastille = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat}`)!
+      const nombre = (etat: string) => pastille(etat).querySelector('.rig-tcw__tuile-valeur')!.textContent
+      const famille = (rang: number) => fireEvent.click(container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')[rang]!)
+      famille(1)
+      await waitFor(() => expect(nombre('Validee')).toBe('2'))
+      await vi.advanceTimersByTimeAsync(DureeRoulement)
+      await waitFor(() => expect(container.querySelector('.rig-tcw__tuile--roule')).toBeNull())
+      // Une autre famille, de meme total (5) : les nombres roulent, rien ne luit, ni « À traiter » (2 -> 3) ni « Manuelles » (0 -> 1).
+      famille(2)
+      await waitFor(() => expect(nombre('ATraiter')).toBe('3'))
+      expect(pastille('ATraiter').className).toBe('rig-tcw__tuile rig-tcw__tuile--ATraiter rig-tcw__tuile--roule')
+      expect(pastille('Manuelles').className).toBe('rig-tcw__tuile rig-tcw__tuile--Manuelles rig-tcw__tuile--roule')
+      expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
+      // Une autre tuile choisie change le resume sans changer les nombres ; puis, sous ces criteres, une commande change de tableau :
+      // celle qui la gagne luit (0 -> 1).
+      fireEvent.click(pastille('EnAttente'))
+      await waitFor(() => expect(pastille('EnAttente').getAttribute('aria-pressed')).toBe('true'))
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(nombre('EnAttente')).toBe('1'))
+      expect(pastille('EnAttente').className)
+        .toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // fix-ok: cause mesuree -- le resume des criteres ecrit la periode en jour/mois (TraitementCommandes.Resumer) : chercher la meme
+  // periode un an plus tot, a total egal, gardait le meme resume et allumait « Validée » (0 -> 2). Ce test echouait avant que l'ecran
+  // compare les criteres appliques entiers, dates a l'annee (criteresAppliques, TraitementCommandes.Cle).
+  it('la meme periode un an plus tot (meme resume, meme total) fait rouler les nombres sans rien allumer ; une decision ensuite luit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      // Comme le pont : les dates saisies restent dans la carte ; « Rechercher » les applique. Le resume ne garde que jour et mois.
+      const cle = (annee: number) => `|ATraiter|${annee}-12-01|${annee}-12-31||||`
+      const depart: VueCommandesWeb = {
+        ...vueDeBase(), rechercheOuverte: true, rechercheAffinee: true, resumeCriteres: 'Toutes · À traiter · 01/12 → 31/12',
+        criteresAppliques: cle(2026),
+      }
+      depart.recherche = { ...depart.recherche, du: '2026-12-01', au: '2026-12-31' }
+      session(depart, (v, geste, valeur) => {
+        if (geste === 'Du') v.recherche.du = String(valeur)
+        if (geste === 'Au') v.recherche.au = String(valeur)
+        if (geste === 'Rechercher') {
+          [5, 1, 2, 1].forEach((n, i) => { v.tuiles[i]!.nombre = n })
+          v.criteresAppliques = cle(Number(v.recherche.du.slice(0, 4)))
+        }
+        // Une decision sous ces criteres : une commande a traiter passe en attente (meme total).
+        if (geste === 'LancerAutomate') { v.tuiles[0]!.nombre -= 1; v.tuiles[1]!.nombre += 1 }
+        return v
+      })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByText('TRANSNORD SA')
+      const pastille = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat}`)!
+      const nombre = (etat: string) => pastille(etat).querySelector('.rig-tcw__tuile-valeur')!.textContent
+      fireEvent.change(screen.getByLabelText('Période du'), { target: { value: '2025-12-01' } })
+      fireEvent.change(screen.getByLabelText('au'), { target: { value: '2025-12-31' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
+      // Meme total (9), meme resume : les nombres roulent, rien ne luit, ni « Validée » (0 -> 2) qui monte.
+      await waitFor(() => expect(nombre('Validee')).toBe('2'))
+      expect(pastille('Validee').className).toBe('rig-tcw__tuile rig-tcw__tuile--Validee rig-tcw__tuile--roule')
+      expect(container.querySelector('.rig-tcw__tuile--hausse')).toBeNull()
+      // Sous ces criteres, une commande change de tableau : celle qui la gagne luit (1 -> 2).
+      fireEvent.click(screen.getByRole('button', { name: 'Lancer l\'automate' }))
+      await waitFor(() => expect(nombre('EnAttente')).toBe('2'))
+      expect(pastille('EnAttente').className).toBe('rig-tcw__tuile rig-tcw__tuile--EnAttente rig-tcw__tuile--roule rig-tcw__tuile--hausse')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('l\'interrupteur « Automate » dit son etat, remonte la valeur voulue, et n\'existe pas sans base', async () => {
@@ -223,8 +546,10 @@ describe('EcranCommandesWeb', () => {
     await screen.findByText('TRANSNORD SA')
     const inter = screen.getByRole('switch', { name: 'Automate : éteint' })
     expect(inter.getAttribute('aria-checked')).toBe('false')
-    // A cote de « Lancer l'automate », dans la meme rangee que les etiquettes.
-    expect(inter.closest('.rig-tcw__etiquettes')).not.toBeNull()
+    // A cote de « Lancer l'automate », au bout du bandeau des pastilles (maquette 6) ; son libelle court, l'etat dans son nom.
+    expect(inter.closest('.rig-tcw__bandeau > .rig-tcw__automate')).not.toBeNull()
+    expect(inter.textContent).toBe('Automate')
+    expect(screen.getByRole('button', { name: 'Lancer l\'automate' }).textContent).toBe('Lancer')
     fireEvent.click(inter)
     const allume = await screen.findByRole('switch', { name: 'Automate : allumé' })
     expect(allume.getAttribute('aria-checked')).toBe('true')
@@ -275,19 +600,43 @@ describe('EcranCommandesWeb', () => {
     await waitFor(() => expect(container.querySelector('.rig-tcw__scene')!.className).toBe('rig-tcw__scene rig-tcw__scene--ouverte'))
     expect(container.querySelector('.rig-tcw__panneau')!.getAttribute('aria-label')).toBe('Faillite — SCI DU PARC')
     expect(container.querySelector('tr.rig-ligne--valide')!.getAttribute('aria-current')).toBe('true')
-    // Resserre : une colonne, le nom, ses precisions et sa raison ; les statistiques laissent la place au detail.
+    // Resserre (maquette 6) : une colonne, le nom, sa raison dessous, le jour a droite ; le titre de colonne reste aux lecteurs
+    // d'ecran, les precisions et les marches faites a l'infobulle. Les statistiques laissent la place au detail.
     expect([...container.querySelectorAll('.rig-tcw__liste thead th')].map((t) => t.textContent)).toEqual(['Commande'])
+    expect(container.querySelector('.rig-tcw__liste table')!.classList.contains('rig-lm-table--sans-titres')).toBe(true)
     const choisie = container.querySelector('.rig-lm .rig-lm-table tr[aria-current="true"]')!
-    expect(choisie.querySelector('.rig-lm-identite__nom')?.textContent).toBe('SCI DU PARC')
-    expect(choisie.querySelector('.rig-tcw__cmd-precisions')?.textContent).toBe('IG-12399 · 13/11')
-    expect(choisie.querySelector('.rig-tcw__avancement--prete')?.textContent).toBe('3/3')
+    expect(choisie.querySelector('.rig-tcw__cmd-nom')?.textContent).toBe('SCI DU PARC')
+    expect(choisie.querySelector('.rig-tcw__cmd-date')?.textContent).toBe('13/11')
+    expect(choisie.querySelector('td')!.getAttribute('title')).toBe('SCI DU PARC · IG-12399 · 13/11 · marches faites 3/3')
     expect(container.querySelector('tr.rig-ligne--valide .rig-lm-etat')!.textContent).toBe('Rejetée : doublon')
+    expect(container.querySelector('tr.rig-ligne--valide .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-rouge')
     expect(container.querySelector('.rig-tcw__statistiques')).toBeNull()
     // En tete du detail : la cause de l'automate, puis la consigne de l'escalier.
     const detail = container.querySelector('.rig-tcw__panneau .rig-tcw__detail')!
     expect(detail.firstElementChild!.textContent).toBe('Aucun débiteur trouvé — Retenez le débiteur dans le rapprochement pour rattacher la commande.')
     expect(detail.firstElementChild!.querySelector('b')!.textContent).toBe('Aucun débiteur trouvé')
     expect(detail.firstElementChild!.getAttribute('role')).toBe('note')
+  })
+
+  it('une ecriture de Jarvitel (« jarvitel-ecriture ») fait relire l\'ecran par sa session (« Relire ») : les nombres changent, sans clic (lot 8)', async () => {
+    // Jarvitel valide une commande a traiter, confirmee par l'agent dans sa barre : la fenetre pousse « jarvitel-ecriture » a sa page
+    // (MainWindow.xaml.cs). La session relit la base pour l'onglet, les filtres et la commande ouverte de l'ecran (EcranCommandesWebBase.cs),
+    // qui ne changent pas.
+    const { gestes, pont } = session(vueDeBase(), (v, geste) => {
+      if (geste === 'Relire') { v.tuiles[0]!.nombre = 5; v.tuiles[2]!.nombre = 1 }
+      return v
+    })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const nombre = (etat: string) => container.querySelector(`.rig-tcw__tuile--${etat} .rig-tcw__tuile-valeur`)!.textContent
+    expect([nombre('ATraiter'), nombre('Validee')]).toEqual(['6', '0'])
+    pont.pousser('jarvitel-ecriture', 'commandes-web-traiter')
+    await waitFor(() => expect([nombre('ATraiter'), nombre('Validee')]).toEqual(['5', '1']))
+    expect(gestes).toEqual([['Relire', null]])
+    // Les autres evenements de la porte (une demande qui attend l'agent, un refus) ne relisent rien : rien n'a ete ecrit.
+    pont.pousser('jarvitel-demandes', [])
+    await new Promise((r) => setTimeout(r, 20))
+    expect(gestes).toEqual([['Relire', null]])
   })
 
   it('« Lancer l\'automate » : la passe en cours, le bouton le dit, et l\'ecran la relit (« SuivreAutomate ») jusqu\'a sa fin', async () => {
@@ -350,16 +699,16 @@ describe('EcranCommandesWeb', () => {
   it('commande ouverte : une poignee ENTRE la liste et le panneau regle la largeur de la liste, sans rien remonter a la session', async () => {
     const { gestes } = session({ ...vueDeBase(), panneau: panneau() })
     const { container } = render(<EcranCommandesWeb />)
-    await screen.findByText('SCI DU PARC', { selector: '.rig-lm-identite__nom' })
+    await screen.findByText('SCI DU PARC', { selector: '.rig-tcw__cmd-nom' })
     const scene = container.querySelector('.rig-tcw__scene') as HTMLElement
-    expect([...scene.children].map((e) => e.className)).toEqual(['rig-tcw__liste', 'rig-tcw__poignee', 'rig-tcw__panneau'])
+    expect([...scene.children].map((e) => e.className)).toEqual(['rig-tcw__liste rig-panneau', 'rig-tcw__poignee', 'rig-tcw__panneau rig-panneau'])
     // jsdom ne mesure rien : la scene fait 1200 px, la liste 300, la poignee 8.
     const mesure = (el: Element, width: number) => { el.getBoundingClientRect = () => ({ width }) as DOMRect }
     mesure(scene, 1200)
     mesure(container.querySelector('.rig-tcw__liste')!, 300)
     const poignee = screen.getByRole('separator', { name: 'Largeur de la liste des commandes' })
     mesure(poignee, 8)
-    // Au repos : aucune largeur posee, la CSS garde ses 26 %.
+    // Au repos : aucune largeur posee, la CSS garde ses 35 % (maquette 6).
     expect(scene.style.getPropertyValue('--tcw-liste')).toBe('')
 
     fireEvent.pointerDown(poignee, { clientX: 310, button: 0, pointerId: 1 })
@@ -459,10 +808,62 @@ describe('EcranCommandesWeb', () => {
     } finally { style.remove() }
   })
 
+  it('fenetre etroite : la liste ne garde que la ligne ouverte et ses voisines, et se montre entiere quand la recherche l\'a filtree', async () => {
+    // jsdom n'evalue pas @container : la regle qui cache les lignes est lue dans rig-accueil.css et son selecteur joue sur le vrai
+    // DOM de l'ecran. Sans la ligne ouverte (une recherche l'a retiree, commandeSuivante le prevoit), elle cachait TOUTES les lignes.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const etroite = feuille.slice(feuille.indexOf('@container tcw (max-width: 640px) {'))
+    const regle = /\n\s*([^{}\n]*aria-current[^{}\n]*)\{\s*display:\s*none;\s*\}/.exec(etroite.slice(0, etroite.indexOf('\n}\n')))
+    expect(regle, 'regle des lignes cachees en fenetre etroite').not.toBeNull()
+    const cachees = (racine: Element) => [...racine.querySelectorAll(regle![1]!)].map((tr) => tr.querySelector('.rig-tcw__cmd-nom')!.textContent)
+
+    const cinq = vueDeBase()
+    cinq.lignes = ['A', 'B', 'C', 'D', 'E'].map((nom, i) => ({ ...cinq.lignes[0]!, id: 20 + i, rang: i + 1, nom }))
+    cinq.lignes[2]!.active = true
+    session({ ...cinq, panneau: { ...panneau(), id: 22 } })
+    const ouverte = render(<EcranCommandesWeb />)
+    await screen.findByText('C')
+    expect(cachees(ouverte.container)).toEqual(['A', 'E'])
+    ouverte.unmount()
+
+    // Commande ouverte absente de la liste filtree : aucune ligne cachee.
+    cinq.lignes[2]!.active = false
+    session({ ...cinq, panneau: { ...panneau(), id: 99 } })
+    const filtree = render(<EcranCommandesWeb />)
+    await screen.findByText('C')
+    expect(filtree.container.querySelector('.rig-tcw__scene--ouverte')).not.toBeNull()
+    expect(cachees(filtree.container)).toEqual([])
+  })
+
+  it('fenetre etroite : la scene defile entre le bandeau et les familles, aucune regle ne vise l\'ecran qui porte le container', async () => {
+    // Le bloc @container tcw interroge un container ANCETRE nomme tcw : .rig-tcw porte ce container et n'a aucun ancetre de ce nom, la
+    // regle ne le vise donc pas (Chrome 159, mesure du 18/12/2026 : overflow-y reste hidden). « .rig-tcw { overflow-y: auto } » y etait
+    // sans effet : a moins de 640 px, l'ecran restait coupe en bas et le menu
+    // des familles hors d'atteinte. Chaque regle du bloc est jouee sur le vrai DOM de l'ecran, commande ouverte.
+    const feuille = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8').replace(/\r\n/g, '\n')
+    const debut = feuille.indexOf('@container tcw (max-width: 640px) {')
+    const regles = [...feuille.slice(debut, feuille.indexOf('\n}\n', debut)).matchAll(/\n\s*([^{}\n]+)\{([^{}]*)\}/g)]
+      .map(([, selecteur, declarations]) => ({ selecteur: selecteur!.trim(), declarations: declarations! }))
+    expect(regles.length, 'regles du bloc de la fenetre etroite').toBeGreaterThan(5)
+
+    session({ ...vueDeBase(), panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByRole('button', { name: 'Fermer' })
+    const ecran = container.querySelector('.rig-tcw')!
+    expect(regles.filter((r) => ecran.matches(r.selecteur)).map((r) => r.selecteur)).toEqual([])
+
+    const scene = ecran.querySelector('.rig-tcw__scene')!
+    const defile = regles.filter((r) => scene.matches(r.selecteur) && /overflow(-y)?:\s*(hidden\s+)?auto\b/.test(r.declarations))
+    expect(defile.map((r) => r.selecteur), 'la scene est ce qui defile').toHaveLength(1)
+    expect(defile[0]!.declarations).not.toMatch(/flex:\s*none/)
+    // Les familles, soeur de la scene sous elle : hors de ce qui defile, elles restent en bas comme le dock de l'accueil.
+    expect(scene.nextElementSibling?.className).toBe('rig-tcw__etiquettes rig-panneau')
+  })
+
   it('la ligne de la commande ouverte reste visible dans la liste quand « Suivant » avance', async () => {
     const original = Element.prototype.scrollIntoView
     const montrees: string[] = []
-    Element.prototype.scrollIntoView = function (this: Element) { montrees.push(this.querySelector('.rig-lm-identite__nom')!.textContent!) }
+    Element.prototype.scrollIntoView = function (this: Element) { montrees.push(this.querySelector('.rig-tcw__cmd-nom')!.textContent!) }
     try {
       const depart = vueDeBase()
       depart.lignes[0]!.active = true
@@ -598,10 +999,14 @@ describe('EcranCommandesWeb', () => {
     const { container } = render(<EcranCommandesWeb />)
     await screen.findByText('TRANSNORD SA')
     const { copier, telecharger } = espionnerCopieExport()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la commande IG-12399' }))
+    const surlignees = () => [...container.querySelectorAll('.rig-tcw__tableau tbody tr.rig-lm-cochee')]
+    const caseParc = screen.getByRole('checkbox', { name: 'Cocher la commande IG-12399' })
+    fireEvent.click(caseParc)
+    expect(surlignees()).toEqual([caseParc.closest('tr')])
     expect(gestes.filter(([g]) => g === 'Choisir')).toEqual([])
     expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    expect(surlignees()).toHaveLength(2)
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
     fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
     await vi.waitFor(() => expect(copier).toHaveBeenCalledWith(
@@ -610,6 +1015,7 @@ describe('EcranCommandesWeb', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
     expect(telecharger).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
+    expect(surlignees()).toHaveLength(0)
     expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
     expect(container.querySelectorAll('.rig-tcw__liste .rig-lm-case--cochee')).toHaveLength(0)
   })
@@ -690,10 +1096,12 @@ describe('EcranCommandesWeb', () => {
     expect(valider.getAttribute('title')).toBe('Retenez un dossier avant de valider.')
     expect(valider.querySelector('.rig-tcw__valider-compte')!.textContent).toBe('2 / 3')
     expect(container.querySelector('.rig-tcw__blocage')!.textContent).toBe('Retenez un dossier avant de valider.')
-    expect(container.querySelector('.rig-tcw__pied-ligne > .rig-tcw__voyant')!.className).toBe('rig-tcw__voyant rig-tcw__voyant--fin ')
+    // Les marches sont en haut du panneau (maquette 6) : plus de bout de trait dans le pied, les decisions puis « Suivant ».
+    expect([...container.querySelector('.rig-tcw__pied-ligne')!.children].map((e) => e.className))
+      .toEqual(['rig-tcw__decisions', 'rig-bouton rig-tcw__bouton rig-tcw__suivant'])
   })
 
-  it('escalier : trois marches dans l\'ordre, voyant par marche ; le choix fait se replie, « Modifier » le rouvre', async () => {
+  it('escalier : trois marches EN LIGNE sous le titre, voyant par marche, la premiere a faire en cours ; leur contenu dessous ; le choix fait se replie, « Modifier » le rouvre', async () => {
     const { gestes } = session({ ...vueDeBase(), panneau: panneau() }, (v, geste) => {
       if (geste === 'Basculer') v.panneau!.choixDeplie = !v.panneau!.choixDeplie
       return v
@@ -704,11 +1112,17 @@ describe('EcranCommandesWeb', () => {
     expect(marches.map((m) => m.className)).toEqual([
       'rig-tcw__marche rig-tcw__marche--a-faire', 'rig-tcw__marche rig-tcw__marche--faite', 'rig-tcw__marche rig-tcw__marche--faite',
     ])
-    const voyants = marches.map((m) => m.querySelector(':scope > .rig-tcw__voyant')!)
+    // Les marches en ligne : dans la tete du panneau, juste sous le titre (maquette 6), numerotees, leur nom a cote.
+    const enLigne = container.querySelector('.rig-tcw__panneau-haut > .rig-tcw__titre + .rig-tcw__marches')!
+    const pas = [...enLigne.querySelectorAll(':scope > li')]
+    expect(pas.map((l) => l.className)).toEqual(['rig-tcw__pas rig-tcw__pas--en-cours', 'rig-tcw__pas rig-tcw__pas--fait', 'rig-tcw__pas rig-tcw__pas--fait'])
+    expect(pas.map((l) => l.querySelector('.rig-tcw__pas-nom')!.textContent)).toEqual(['Dossier concerné', 'Certificats', 'Édition'])
+    const voyants = pas.map((l) => l.querySelector(':scope > .rig-tcw__voyant')!)
+    expect(voyants.map((v) => v.textContent)).toEqual(['1', '2', '3'])
     expect(voyants.map((v) => v.getAttribute('aria-label'))).toEqual(['Dossier concerné : à faire', 'Certificats : fait', 'Édition : fait'])
     expect(voyants[0]!.getAttribute('title')).toBe('Retenez un dossier avant de valider.')
-    expect(voyants[0]!.querySelector('svg')).toBeNull()
-    expect(voyants[1]!.querySelector('svg')).not.toBeNull()
+    // Le voyant n'est plus dans la marche du detail.
+    expect(container.querySelector('.rig-tcw__escalier .rig-tcw__voyant')).toBeNull()
     // L'edition est la troisieme marche (elle n'est plus dans le pied).
     expect(marches[2]!.querySelector('details.rig-tcw__edition > summary')!.textContent).toBe('1 document à éditer')
     expect(container.querySelector('.rig-tcw__pied .rig-tcw__edition')).toBeNull()
@@ -790,7 +1204,7 @@ describe('EcranCommandesWeb', () => {
     expect(screen.queryByText('Replier')).toBeNull()
   })
 
-  it('escalier : Valider ouvert — le bout du trait passe au vert, le compte disparait', async () => {
+  it('escalier : Valider ouvert — les trois marches passent au vert, aucune en cours, le compte disparait', async () => {
     const p = panneau()
     p.pied = { ...p.pied!, blocage: null, avancement: '' }
     p.etapes = p.etapes.map((e) => ({ ...e, faite: true, manque: null }))
@@ -800,8 +1214,8 @@ describe('EcranCommandesWeb', () => {
     const valider = container.querySelector('.rig-tcw__valider') as HTMLButtonElement
     expect(valider.disabled).toBe(false)
     expect(valider.querySelector('.rig-tcw__valider-compte')!.textContent).toBe('')
-    expect(container.querySelector('.rig-tcw__pied-ligne > .rig-tcw__voyant')!.className)
-      .toBe('rig-tcw__voyant rig-tcw__voyant--fin rig-tcw__voyant--pret')
+    expect([...container.querySelectorAll('.rig-tcw__marches > li')].map((l) => l.className))
+      .toEqual(['rig-tcw__pas rig-tcw__pas--fait', 'rig-tcw__pas rig-tcw__pas--fait', 'rig-tcw__pas rig-tcw__pas--fait'])
     expect(container.querySelector('.rig-tcw__blocage')).toBeNull()
   })
 
@@ -898,30 +1312,43 @@ describe('EcranCommandesWeb', () => {
   // QUE FAIRE QUAND RIEN NE CORRESPOND (demande du 18/12/2026, conv-2765 : « j'ai des cases rouges et je sais pas quoi faire »). La regle
   // « rien ne correspond » et la phrase sous Valider viennent du pont (RapprochementCw.rienNeCorrespond, PiedCw.sortie), executees par
   // tests/CommandesWebCheck ; ici, l'encart, ses gestes, la copie pour RIG V2, et la phrase du pied a la place de la consigne.
-  it('rien ne correspond : l\'encart « Que faire ? » donne les sorties, copie pour RIG V2, et le pied dit la sortie', async () => {
-    const { copier } = espionnerCopieExport()
-    const rapprochement: RapprochementCw = {
+  /** Une commande que rien ne rattache (le SIREN 419 999 999 absent du greffe), avec « Créer le non-inscrit… » tel que le pont le rend. */
+  const consigneDebiteur = 'Retenez le débiteur dans le rapprochement pour rattacher la commande.'
+  const creationOfferte: CreationNonInscritCw = {
+    denomination: 'PERSONNE INCONNUE', siren: '419 999 999', adresse: '12 RUE DES LILAS 38000 GRENOBLE', motif: null, ouverte: false, refus: null,
+  }
+  function sansDossier(creation: CreationNonInscritCw | null = creationOfferte): RapprochementCw {
+    return {
       debiteur: true, faillite: false, aRetenue: false, deplie: false, traitee: false, retenue: null,
       rechSiren: '419999999', rechRaison: 'PERSONNE INCONNUE', tousDebiteurs: false, tousEtablissements: false,
-      // Le message que la recherche rend vraiment quand rien ne repond (Pont/EcranCommandesWebBase.cs, RechercherAsync).
-      message: 'Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.', resumeRapprochement: '',
+      // Le pont ote de la vue la phrase de la recherche qui redit l'encart (TraitementCommandes.AucunNeCorrespond) : il la rend nulle.
+      message: null, resumeRapprochement: '',
       commandeSiren: '419 999 999', commandeRaison: 'PERSONNE INCONNUE',
       commandeGestion: '—', rechercheOuverte: false, entites: [], face: null, propositions: [], texteDossier: '',
       pourquoi: 'L\'automate n\'a pas validé : le SIREN 419 999 999 n\'est dans aucun dossier ni non-inscrit du greffe.', rienNeCorrespond: true,
+      creation,
     }
-    const consigne = 'Retenez le débiteur dans le rapprochement pour rattacher la commande.'
-    const sortie = 'Ce débiteur n\'est pas connu du greffe : créez son non-inscrit dans RIG V2 puis cherchez à nouveau, ou rejetez la commande.'
+  }
+
+  it('rien ne correspond : l\'encart « Que faire ? » donne les sorties, copie pour RIG V2, et le pied dit la sortie', async () => {
+    const { copier } = espionnerCopieExport()
+    const rapprochement = sansDossier()
+    const consigne = consigneDebiteur
+    const sortie = 'Ce débiteur n\'est pas connu du greffe : créez le non-inscrit, ou rejetez la commande.'
     const pied = { ...panneau().pied!, blocage: consigne, sortie }
     const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement, pied } })
     const { container } = render(<EcranCommandesWeb />)
     const encart = await screen.findByRole('region', { name: 'Que faire ?' })
-    // L'encart dit deja que la personne n'est pas au greffe et ou creer le non-inscrit : la ligne bleue de la recherche se tait (doublon,
-    // conv-2765) ; une phrase discrete dit ce que fait « Suivant ».
+    // L'encart dit deja que la personne n'est pas au greffe et ou creer le non-inscrit : le pont ote la phrase de la recherche qui le
+    // redit (doublon, conv-2765), aucune ligne bleue ; une phrase discrete dit ce que fait « Suivant ».
     expect(container.querySelector('.rig-tcw__ligne-statut--info')).toBeNull()
     expect(container.textContent).not.toContain('Aucun dossier RCS ni non-inscrit ne correspond')
     expect(within(encart).getByText('Suivant passe à la commande d\'après sans rien décider.').className).toBe('rig-tcw__discret')
+    // « Créer le non-inscrit… » d'abord (lot 3 du plan-0bad6f9f), que le texte de l'encart nomme avant RIG V2.
     expect(within(encart).getAllByRole('button').map((b) => b.textContent))
-      .toEqual(['Chercher autrement', 'Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau', 'Rejeter…', 'Mettre en attente…'])
+      .toEqual(['Créer le non-inscrit…', 'Chercher autrement', 'Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau', 'Rejeter…', 'Mettre en attente…'])
+    expect(encart.textContent).toContain('Si la commande est juste, « Créer le non-inscrit… » le crée et le retient comme débiteur')
+    expect(encart.textContent!.indexOf('Créer le non-inscrit…')).toBeLessThan(encart.textContent!.indexOf('RIG V2'))
     fireEvent.click(within(encart).getByText('Chercher autrement'))
     fireEvent.click(within(encart).getByText('Copier pour RIG V2'))
     await waitFor(() => expect(copier).toHaveBeenCalledWith('419999999\r\nPERSONNE INCONNUE'))
@@ -938,14 +1365,105 @@ describe('EcranCommandesWeb', () => {
 
     // LE JUMEAU : un dossier est trouve (rienNeCorrespond faux) -- pas d'encart, le pied garde la consigne de l'escalier.
     cleanup()
-    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: { ...rapprochement, rienNeCorrespond: false }, pied: { ...pied, sortie: null } } })
+    const aucun = 'Aucun dossier RCS ni non-inscrit ne correspond. La création du non-inscrit se fait dans RIG V2.'
+    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: { ...rapprochement, rienNeCorrespond: false, message: aucun },
+                                         pied: { ...pied, sortie: null } } })
     const trouve = render(<EcranCommandesWeb />).container
     await screen.findByText('Débiteur — rapprochement')
     expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull()
     expect(trouve.querySelector('.rig-tcw__blocage')!.textContent).toBe(consigne)
     // Sans encart, la ligne bleue de la recherche reste (une recherche lancee a la main qui ne trouve rien, un dossier deja retenu).
-    expect(trouve.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe(rapprochement.message)
+    expect(trouve.querySelector('.rig-tcw__ligne-statut--info')!.textContent).toBe(aucun)
     expect(screen.queryByText('Suivant passe à la commande d\'après sans rien décider.')).toBeNull()
+  })
+
+  // L'ENCART NE TAIT QUE SON DOUBLON (objection du juge final du plan-0bad6f9f) : « Chercher autrement », champs vides ou SIREN mal tape,
+  // puis « Rechercher » -- le pont repond par la ligne bleue (EcranCommandesWebBase.cs, RechercherAsync) et l'encart reste. Taire toute la
+  // ligne tant que l'encart est la rendait ce clic muet.
+  it('rien ne correspond : sous l\'encart, la ligne bleue dit pourquoi une recherche à la main n\'a pas été faite', async () => {
+    for (const message of ['Saisissez un SIREN, une raison sociale ou une adresse (voie ou ville), puis lancez la recherche.',
+                           '« 12AB » n\'est pas un SIREN (9 chiffres au plus) : il n\'est pas utilisé.']) {
+      cleanup()
+      session({ ...vueDeBase(), panneau: { ...panneau(),
+        rapprochement: { ...sansDossier(), rechercheOuverte: true, rechSiren: message.startsWith('«') ? '12AB' : '', rechRaison: '', message } } })
+      const { container } = render(<EcranCommandesWeb />)
+      await screen.findByRole('region', { name: 'Que faire ?' })
+      expect(container.querySelector('.rig-tcw__ligne-statut--info')?.textContent).toBe(message)
+    }
+  })
+
+  // « CRÉER LE NON-INSCRIT… » (lot 3 du plan-0bad6f9f, comme « Créer NI » de NéoRIG, après confirmation). La regle (offert, desactive, cree,
+  // repris, refuse) et l'ecriture sont au pont et au serveur, executees par tests/CommandesWebCheck ; ici, ce que l'ecran montre et remonte.
+  it('« Créer le non-inscrit… » : la confirmation montre ce qui sera créé ; Annuler ne remonte aucune création ; Créer, il est retenu', async () => {
+    const pied = { ...panneau().pied!, blocage: consigneDebiteur, sortie: 'Ce débiteur n\'est pas connu du greffe : créez le non-inscrit, ou rejetez la commande.' }
+    const depart: VueCommandesWeb = { ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier(), pied } }
+    // Ce que le pont rend apres « Créer » : le non-inscrit retenu, plus d'encart, l'escalier passe a la marche suivante, et le message de
+    // NéoRIG au mot pres, sans numero (tests/CommandesWebCheck le lit du pont) : le numero se lit dans la ligne retenue.
+    const retenu: VueCommandesWeb = {
+      ...depart, message: { texte: 'Non-inscrit créé. Le non-inscrit créé est la cible du rattachement.', severite: 'succes' },
+      panneau: {
+        ...depart.panneau!,
+        rapprochement: { ...sansDossier(null), aRetenue: true, rienNeCorrespond: false, pourquoi: null,
+                         retenue: { code: '2026NI00001', designation: 'PERSONNE INCONNUE', radie: false, detail: 'SIÈGE · 12 RUE DES LILAS 38000 GRENOBLE', ecarts: [] } },
+        pied: { ...pied, blocage: null, sortie: null, avancement: '' },
+      },
+    }
+    const { gestes } = session(depart, (vue, geste) => {
+      if (geste === 'CreerNonInscrit') return structuredClone(retenu)
+      if (geste === 'OuvrirCreationNonInscrit' || geste === 'AnnulerCreationNonInscrit')
+        vue.panneau!.rapprochement!.creation!.ouverte = geste === 'OuvrirCreationNonInscrit'
+      return vue
+    })
+    const { container } = render(<EcranCommandesWeb />)
+    const encart = await screen.findByRole('region', { name: 'Que faire ?' })
+    const confirmation = () => within(encart).queryByRole('group', { name: 'Créer le non-inscrit' })
+    expect(confirmation()).toBeNull()
+
+    // Ouvrir : la confirmation dit la denomination, le SIREN et l'adresse de l'entreprise lus dans le flux ; elle porte Créer et Annuler.
+    fireEvent.click(within(encart).getByRole('button', { name: 'Créer le non-inscrit…' }))
+    await waitFor(() => expect(confirmation()).not.toBeNull())
+    const lus = [...confirmation()!.querySelectorAll('dt')].map((dt) => `${dt.textContent} : ${dt.nextElementSibling?.textContent}`)
+    expect(lus).toEqual(['Dénomination : PERSONNE INCONNUE', 'SIREN : 419 999 999', 'Adresse de l\'entreprise : 12 RUE DES LILAS 38000 GRENOBLE'])
+    expect(within(confirmation()!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Créer', 'Annuler'])
+
+    // Annuler : la confirmation se ferme, et aucun « CreerNonInscrit » n'est parti.
+    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(confirmation()).toBeNull())
+    expect(gestes).toEqual([['OuvrirCreationNonInscrit', null], ['AnnulerCreationNonInscrit', null]])
+
+    // Créer : le geste part UNE fois ; le non-inscrit est retenu, l'encart s'efface, la phrase sous Valider aussi, le message le dit.
+    fireEvent.click(within(encart).getByRole('button', { name: 'Créer le non-inscrit…' }))
+    await waitFor(() => expect(confirmation()).not.toBeNull())
+    fireEvent.click(within(confirmation()!).getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Que faire ?' })).toBeNull())
+    expect(gestes.filter(([g]) => g === 'CreerNonInscrit')).toEqual([['CreerNonInscrit', null]])
+    expect(screen.getByText('Non-inscrit créé. Le non-inscrit créé est la cible du rattachement.')).toBeTruthy()
+    expect(container.querySelector('.rig-tcw__retenue-code')!.textContent).toBe('2026NI00001')
+    expect(container.querySelector('.rig-tcw__blocage')).toBeNull()
+  })
+
+  it('« Créer le non-inscrit… » refusé : le message de NéoRIG dans l\'encart, RIG V2 reste la sortie ; sans adresse, bouton désactivé et motif en bulle', async () => {
+    const refus = 'Ce SIREN est déjà celui d\'un dossier RCS ou d\'une entreprise du greffe, sans non-inscrit : le non-inscrit n\'est pas créé.'
+    session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier({ ...creationOfferte, refus }) } })
+    render(<EcranCommandesWeb />)
+    const encart = await screen.findByRole('region', { name: 'Que faire ?' })
+    expect(within(encart).getByRole('alert').textContent).toBe(refus)
+    expect(within(encart).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(expect.arrayContaining(['Copier pour RIG V2', 'Je l\'ai créé : chercher à nouveau']))
+
+    // Sans adresse de l'entreprise dans le flux : desactive, le refus de NéoRIG en bulle ; l'encart renvoie a RIG V2.
+    cleanup()
+    const motif = 'La commande ne porte pas d\'adresse d\'entreprise : le non-inscrit ne peut pas être créé.'
+    const { gestes } = session({ ...vueDeBase(), panneau: { ...panneau(), rapprochement: sansDossier({ ...creationOfferte, adresse: '—', motif }) } })
+    render(<EcranCommandesWeb />)
+    const sansAdresse = await screen.findByRole('region', { name: 'Que faire ?' })
+    const bouton = within(sansAdresse).getByRole('button', { name: 'Créer le non-inscrit…' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    expect(bouton.title).toBe(motif)
+    fireEvent.click(bouton)
+    expect(gestes).toEqual([])
+    expect(sansAdresse.textContent).toContain('la commande ne porte pas d\'adresse d\'entreprise')
+    expect(within(sansAdresse).queryByRole('alert')).toBeNull()
   })
 
   it('un message se ferme par sa croix ; sa severite donne sa classe', async () => {
