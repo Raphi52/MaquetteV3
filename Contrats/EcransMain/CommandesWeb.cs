@@ -129,7 +129,10 @@ public sealed record MarcheValider(string Nom, string? Manque);
 /// </summary>
 public sealed record CommandePreparee(int Commande, string Reference, string Famille, int Candidats, EntrepriseLue? Dossier, bool Choisi,
                                       string[] Types, string[] Documents, EnvoiDocument[] Envois, string? Manque, MarcheValider[] Marches,
-                                      Dictionary<string, string>? Valeurs);
+                                      Dictionary<string, string>? Valeurs)
+{
+    public DecisionCommandeWebLue? Decision { get; init; }
+}
 
 /// <summary>Les commandes préparées, dans l'ordre demandé, et l'imprimante où leurs documents partent au courrier (nulle : la file du greffe
 /// ou l'émission immédiate décide).</summary>

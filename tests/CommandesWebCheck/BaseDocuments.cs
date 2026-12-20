@@ -232,6 +232,8 @@ internal static class BancDocuments
                 (3181005, 3180002, 3180905, 3180803, 'BETA RADIEE', '418000002', NULL);
             INSERT INTO v2.RADIATION_TOTALE VALUES (3181101, 3180905, '20220101');
             """);
+        await Sql(BancAutomate.SchemaCertificats);
+        await Sql("INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CERTIF_NON_RCS_RSAC_ACTIF','Certificats RCS et RSAC','1')");
         async Task Commande(int id, string reference, string siren)
             => await Sql("""
                 INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,

@@ -24,6 +24,7 @@
     <Compile Include="BaseDocuments.cs" />
     <Compile Include="BaseNonInscrits.cs" />
     <Compile Include="BaseAutomate.cs" />
+    <Compile Include="BaseDecisions.cs" />
     <Compile Include="BaseGuichet.cs" />
     <Compile Include="BaseAdresses.cs" />
     <Compile Include="BaseEnveloppes.cs" />

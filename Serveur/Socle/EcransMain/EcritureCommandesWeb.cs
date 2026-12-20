@@ -63,14 +63,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     demande d'édition puis une ligne DEMANDE_EDITION_EMAIL par document (RIG v2 l'envoie avec le PDF) ; l'imprimante choisie (sinon
 ///     REQUI_PRINTER_DEFAULT), la file d'impression du greffe (REQUI_EDITION) et son groupe (GROUPE_IMPRESSION), FileEdition.ResoudreAsync ;
 ///     la pseudo-variable « AUTRES INSCRIPTIONS », le débiteur et l'adresse de la commande d'état (EditionEtatEndettementRequi.cs:93-205) ;
-///   - UN ÉCHEC D'ÉDITION NE DÉFAIT PAS LA VALIDATION ET SE DIT : la V3 l'écrit dans la transaction du geste, derrière un point de
-///     sauvegarde -- un refus ou une erreur de la base y ramène, la validation reste écrite, et le message reprend celui de NéoRIG
-///     (EditionValidationErrors.NonEditable / EchecTechnique, IEditionValidationCommandeWeb.cs:99-116).
-/// NON REPRIS (nommés) : le certificat de faillite délivré à la place (sa maquette vient
-/// d'un paramètre du greffe, RegleSubstitutionCertificat) et celui de non-inscription au RCS d'un établissement (CETBNQ_1_IMP) :
-/// leur validation reste écrite, leur édition est dite non faite. REFUSÉS (rien d'écrit) : une commande saisie au guichet seule (elle se
-/// valide avec toute sa saisie et ses clients : GuichetCommandesWeb.cs, lot 3 du plan-d8defb72) et le certificat de non-opposition (le contrôle de délivrance, :416-425, que la V3 ne joue pas en
-/// base). REJETER s'écrit à part, avec sa notification à Infogreffe : RejetCommandesWeb.cs.
+///   - les certificats des familles 5 et 13 sont indivisibles de leur validation. Tout échec de leur édition
+///     refuse le geste entier. Les autres familles conservent leur point de sauvegarde et leur avertissement.
+///     Règles et modèles : DecisionsCommandesWeb.cs. Guichet et rejets gardent leur chemin dédié.
 /// TRACE : famille « demande », « a modifie ».
 /// </summary>
 // fix-ok: pas un correctif a l'aveugle -- lot 19 (plan-f4fb097f) ecrit l'edition de la validation en plusieurs passes. Cause mesuree :
@@ -96,9 +91,7 @@ public static partial class EcritureCommandesWeb
     public const string CibleNonRetenue = "Rattachez d'abord la commande à un dossier ou à un non-inscrit : l'état est édité sur ses inscriptions.";
     public const string CibleDisparue = "Le dossier retenu n'existe plus. Relancez la recherche et retenez une autre cible.";
 
-    /// <summary>Le certificat de non-opposition : NéoRIG rejoue le contrôle de délivrance avant d'écrire ; la V3 ne le joue pas en base.</summary>
-    public const string SansControleDelivrance = "Le certificat de non-opposition se délivre après le contrôle de délivrance (date de la "
-                                               + "dernière formalité du dossier), que RIG v3 ne reprend pas encore : rien n'est enregistré.";
+    public const string SansControleDelivrance = "Contrôle de délivrance manquant : vérifiez la commande sur le dossier retenu.";
 
     /// <summary>TraitementCommandeWebErrors.RienADelivrer (TraitementCommandeWeb.cs:160-162), au mot près : rien d'écrit.</summary>
     public const string RienADelivrer = "Aucun document à délivrer : mettez au moins un exemplaire, ou rejetez la commande.";
@@ -200,9 +193,40 @@ public static partial class EcritureCommandesWeb
         if (origine == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
         // EstAutorisee (:62-67) : A et T se valident ; V, R, S non.
         if (etat is not ("A" or "T")) return IssueGeste.Refuser(DejaTraitee);
-        if (famille == 13) return IssueGeste.Refuser(SansControleDelivrance);
-        // Les documents décrits font foi : rien à délivrer, rien d'écrit (TraiterCommandeWebService.cs:433-438).
-        var documents = Composer(valeurs, famille, nonInscrit);
+        DecisionsCommandesWeb.Calcul? decision = null;
+        List<DocumentValidation>? documents;
+        if (famille is 5 or 13)
+        {
+            if (geste.Demande.Ids.Length != 1) return IssueGeste.Refuser("Une seule commande par contrôle de certificat.");
+            decision = await DecisionsCommandesWeb.CalculerAsync(geste.Base, geste.Transaction, id, valeurs, geste.Maintenant, ct);
+            var controle = decision.Vue;
+            if (controle.Refus is not null) return IssueGeste.Refuser(controle.Refus);
+            bool automate = geste.Agent.CompteWindows == AutomateCommandesWeb.CompteWindows;
+            string? version = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Version);
+            if (version is null && (famille == 13 || controle.ConfirmationRequise || controle.FailliteAveree || automate
+                || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Etablissement)))
+                return IssueGeste.Refuser(SansControleDelivrance);
+            if (version is not null && version != controle.Version)
+                return IssueGeste.Refuser("Les données ou le choix ont changé. Relancez le contrôle de délivrance.");
+            if (controle.ConfirmationRequise && (automate || valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Confirmation) != "1"
+                || famille == 5 && !valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite)))
+                return IssueGeste.Refuser($"Confirmation explicite requise. {controle.Reserve}");
+            if (famille == 5 && !valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificats))
+                return IssueGeste.Refuser(RienADelivrer);
+            if (mails.Keys.Except(controle.Pieces.Select(p => p.Maquette)).Any())
+                return IssueGeste.Refuser("Le courriel désigne une pièce qui ne sera pas délivrée.");
+            var (sortie, erreur) = await EnvoisCommandesWeb.ResoudreAsync(geste, ct);
+            if (sortie is null) return IssueGeste.Refuser(erreur!);
+            documents = [.. decision.Pieces.Select(p => new DocumentValidation(p.Vue.Maquette, p.Vue.Exemplaires, [], p))];
+        }
+        else
+        {
+            if (valeurs.ContainsKey(ChampsDecisionCommandeWeb.Version) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Confirmation)
+                || valeurs.ContainsKey(ChampsDecisionCommandeWeb.SousTypes) || valeurs.ContainsKey(ChampsDecisionCommandeWeb.Opposition)
+                || valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificats) || valeurs.ContainsKey(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite))
+                return IssueGeste.Refuser("La commande ne correspond plus au certificat contrôlé.");
+            documents = Composer(valeurs, famille);
+        }
         if (documents is not null && documents.All(d => d.Maquette == MaquetteLettre)) return IssueGeste.Refuser(RienADelivrer);
 
         string gestion, designation, siren;
@@ -254,10 +278,14 @@ public static partial class EcritureCommandesWeb
         await geste.EcrireAsync("UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = @demande WHERE CMDWB_ID_CMDWB = @id", ct,
             new SqlParameter("@demande", demande.Id), new SqlParameter("@id", id));
 
-        // L'édition, APRÈS la validation et sans pouvoir la défaire (TraiterCommandeWebService.cs:160-170).
+        // Le socle annule toute la transaction sur Refus (EcrivainEcran.cs:627-633).
         var validee = new Validee(demande.Id, demande.Numero, nonInscrit ? null : idCible, gestion, entreprise, designation, siren, famille,
                                   flux is null ? null : FluxCommandeWeb.Lire(flux), operateur);
-        var (editees, echec) = await EditerAsync(geste, validee, documents, mails, ct);
+        var (editees, echec) = decision is null
+            ? await EditerAsync(geste, validee, documents, mails, ct)
+            : await EcrireEditionsAsync(geste, validee, documents!, mails, ct);
+        if (decision is not null && (echec is not null || !await EditionsConformesAsync(geste, demande.Id, decision.Pieces, ct)))
+            return IssueGeste.Refuser($"Certificats non édités : {echec ?? "pièce manquante"}. Aucune validation enregistrée.");
         // Le mail, APRÈS l'édition et sans pouvoir la défaire (TraiterCommandeWebService.cs:181-187) : EnvoisCommandesWeb.DemanderAsync.
         var echecMail = mails.Count == 0 ? null
             : echec is null ? await EnvoisCommandesWeb.DemanderAsync(geste, demande.Id, ct)
@@ -273,7 +301,9 @@ public static partial class EcritureCommandesWeb
             [new TraceGeste("demande", $"la commande web {nom}", id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Etat = etat, Demande = demandeReception },
                 new { Etat = "V", Dossier = gestion, Demande = demande.Numero, Editions = editees, EchecEdition = echec,
-                      Mails = mails.ToDictionary(m => m.Key, m => m.Value.Modele), EchecMail = echecMail })],
+                      Mails = mails.ToDictionary(m => m.Key, m => m.Value.Modele), EchecMail = echecMail,
+                      Controle = decision?.Vue, Projet = valeurs.GetValueOrDefault(ChampsDecisionCommandeWeb.Projet),
+                      Confirme = decision?.Vue.ConfirmationRequise })],
             [id.ToString(CultureInfo.InvariantCulture), demande.Numero])
         { Avertissement = echec is not null || echecMail is not null };
     }
@@ -295,42 +325,17 @@ public static partial class EcritureCommandesWeb
     private const string ParametreSignature = "NOM_FICHIER_SIGNATURE";
     private const string ParametreSceau = "NOM_FICHIER_SCEAU_ET_SIGNATURE";
 
-    /// <summary>Les certificats de la famille faillite sur un NON-INSCRIT (CodeModeleDocCertificat.Pour, cible non inscrite : « ACNF_2_IMP »,
-    /// « CNIRC_1_IMP » ; le registre des agents commerciaux n'a pas de variante). Celui de non-inscription au RCS ne demande pas
-    /// d'établissement ici : il s'édite.</summary>
-    private static readonly IReadOnlyDictionary<string, (string Maquette, string? NonRepris)> CertificatsNonInscrit =
-        new Dictionary<string, (string, string?)>(StringComparer.Ordinal)
-        {
-            ["NonFaillite"] = ("ACNF_2_IMP", null), ["NonRsac"] = ("CNIRC_2_IMP", null), ["NonRcs"] = ("CNIRC_1_IMP", null),
-        };
-
-    /// <summary>Les certificats de la famille faillite sur un dossier RCS (CodeModeleDocCertificat.Pour, cible inscrite), par nom de
-    /// certificat (RoutesTraitementCommandesWeb.ChampCertificats) ; le motif quand la V3 ne l'édite pas encore.</summary>
-    private static readonly IReadOnlyDictionary<string, (string Maquette, string? NonRepris)> Certificats =
-        new Dictionary<string, (string, string?)>(StringComparer.Ordinal)
-        {
-            ["NonFaillite"] = ("ACNF_1_IMP", null),
-            ["NonRsac"] = ("CNIRC_2_IMP", null),
-            ["NonRcs"] = ("CETBNQ_1_IMP", "le certificat de non-inscription au RCS d'un établissement (CETBNQ_1_IMP) n'est pas encore édité par RIG v3"),
-        };
-
-    /// <summary>Un document que la validation édite (DocumentProduit de NéoRIG) : sa maquette (vide pour un certificat substitué),
-    /// ses exemplaires, les codes TYPE_INSCRIPTION d'un état ; <c>NonRepris</c> : pourquoi la V3 ne l'édite pas encore.</summary>
-    internal sealed record DocumentValidation(string Maquette, int Exemplaires, IReadOnlyList<string> Types, string? NonRepris = null);
+    internal sealed record DocumentValidation(string Maquette, int Exemplaires, IReadOnlyList<string> Types,
+        DecisionsCommandesWeb.Piece? Certificat = null);
 
     /// <summary>Ce que l'édition sait de la validation écrite ; <c>Dossier</c> nul : un non-inscrit, <c>Gestion</c> est alors son numéro.</summary>
     private sealed record Validee(int Demande, string NumeroDemande, int? Dossier, string Gestion, int? Entreprise, string Designation,
                                   string Siren, int Famille, FluxCommandeWeb? Flux, int? Operateur);
 
-    /// <summary>
-    /// DocumentsValidation.Pour (DocumentsValidation.cs:240-280) sur le choix de l'agent : l'état d'endettement (familles 2, 11, 12 : des
-    /// types cochés et une quantité), les certificats commandés (famille 5), puis la lettre d'accompagnement. Null quand le geste ne
-    /// décrit aucun choix (l'appelant ne dit pas ce qu'il produit).
-    /// </summary>
-    internal static List<DocumentValidation>? Composer(IReadOnlyDictionary<string, string> valeurs, int famille, bool nonInscrit = false)
+    /// <summary>Les états d'endettement. Les certificats sont composés sur les données du greffe par DecisionsCommandesWeb.</summary>
+    internal static List<DocumentValidation>? Composer(IReadOnlyDictionary<string, string> valeurs, int famille)
     {
-        string[] champs = [RoutesTraitementCommandesWeb.ChampTypes, RoutesTraitementCommandesWeb.ChampQuantite,
-                           RoutesTraitementCommandesWeb.ChampCertificats, RoutesTraitementCommandesWeb.ChampCertificatDeFaillite];
+        string[] champs = [RoutesTraitementCommandesWeb.ChampTypes, RoutesTraitementCommandesWeb.ChampQuantite];
         if (!champs.Any(valeurs.ContainsKey)) return null;
         static int Entier(string? v) => int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
         var documents = new List<DocumentValidation>();
@@ -341,19 +346,6 @@ public static partial class EcritureCommandesWeb
                 .Select(t => t.ToUpperInvariant()).Distinct(StringComparer.Ordinal)];
             var quantite = Entier(valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampQuantite));
             if (types.Length > 0 && quantite > 0) documents.Add(new(MaquetteEtatEndettement, quantite, types));
-        }
-        else if (famille == 5)
-        {
-            var faillite = valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampCertificatDeFaillite) == "1";
-            if (faillite)
-                documents.Add(new("", 1, [], "le certificat de faillite délivré à la place n'est pas encore édité par RIG v3 (sa maquette vient "
-                                             + "d'un paramètre du greffe)"));
-            foreach (var part in (valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampCertificats) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var (cle, quantite) = (part.Split('=')[0].Trim(), Entier(part.Split('=').ElementAtOrDefault(1)?.Trim()));
-                if (quantite <= 0 || !(nonInscrit ? CertificatsNonInscrit : Certificats).TryGetValue(cle, out var certificat) || (faillite && cle == "NonFaillite")) continue;
-                documents.Add(new(certificat.Maquette, quantite, [], certificat.NonRepris));
-            }
         }
         documents.Add(new(MaquetteLettre, 1, []));
         return documents;
@@ -390,11 +382,11 @@ public static partial class EcritureCommandesWeb
                                                                                         IReadOnlyDictionary<string, EnvoisCommandesWeb.Mail> mails,
                                                                                         CancellationToken ct)
     {
-        var etat = documents.FirstOrDefault(d => d.Maquette == MaquetteEtatEndettement);
-        var lettre = documents.FirstOrDefault(d => d.Maquette == MaquetteLettre);
-        var certificats = documents.Where(d => d.Maquette is not (MaquetteEtatEndettement or MaquetteLettre)).ToList();
-        if (etat is null && lettre is null && certificats.Count == 0) return ([], "aucun document à éditer");
-        if (documents.FirstOrDefault(d => d.NonRepris is not null) is { NonRepris: { } nonRepris }) return ([], nonRepris);
+        var etat = documents.FirstOrDefault(d => d.Maquette == MaquetteEtatEndettement && d.Certificat is null);
+        var lettre = documents.FirstOrDefault(d => d.Maquette == MaquetteLettre && d.Certificat?.Fusion is null);
+        var certificats = documents.Where(d => d.Certificat is { Fusion: null, Vue.Lettre: false }).ToList();
+        var substitutions = documents.Where(d => d.Certificat?.Fusion is not null).ToList();
+        if (documents.Count == 0) return ([], "aucun document à éditer");
         // Saisie au guichet exclue plus haut : sans flux, pas de destinataire (EditionValidationDemandeEditionV2.cs:521-525).
         if (v.Flux is null) return ([], "aucun flux reçu");
         if (v.Entreprise is not { } entreprise) return ([], "l'entreprise du dossier rattaché est introuvable");
@@ -418,16 +410,20 @@ public static partial class EcritureCommandesWeb
         var imprimante = sortie.Imprimante;
 
         // Les certificats se composent depuis l'entité de la demande (EditionCertificatsRequi.cs:365-376) et portent leur date.
-        if (certificats.Count > 0)
+        if (certificats.Count > 0 || substitutions.Count > 0)
         {
-            if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_AUTRE"))
-                await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AUTRE = @e WHERE DMND_ID_DMND = @d", ct,
-                    new SqlParameter("@e", entreprise), new SqlParameter("@d", v.Demande));
-            await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+            if (!(await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE", ct)).Contains("DMND_ID_AUTRE"))
+                return ([], "rattachement de l'entreprise indisponible");
+            await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_ID_AUTRE = @e WHERE DMND_ID_DMND = @d", ct,
+                new SqlParameter("@e", entreprise), new SqlParameter("@d", v.Demande));
+            // NéoRIG 75b5223b3 EditionCertificatsRequi.cs:410-429. Le CNO ne porte pas DATE_CERTIFICAT.
+            async Task Variable(string nom, string valeur) => await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
             {
-                ["PSDVR_ID_DEMANDE"] = v.Demande, ["PSDVR_NOM_VARIABLE"] = "DATE_CERTIFICAT",
-                ["PSDVR_VALEUR_VARIABLE"] = geste.Maintenant.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                ["PSDVR_ID_DEMANDE"] = v.Demande, ["PSDVR_NOM_VARIABLE"] = nom, ["PSDVR_VALEUR_VARIABLE"] = valeur,
             }, ct);
+            if (v.Famille == 5 && certificats.Count > 0) await Variable("DATE_CERTIFICAT", geste.Maintenant.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+            if (certificats.Select(c => c.Certificat?.Etablissement).FirstOrDefault(id => id.HasValue) is { } site)
+                await Variable("ETBLS_PARUTION", EditionsV2.Texte(site));
         }
 
         var destinataire = Destinataire(v.Flux);
@@ -447,9 +443,29 @@ public static partial class EcritureCommandesWeb
         var rang = 0;
         foreach (var certificat in certificats)
         {
+            var champs = Sortir(certificat.Maquette);
+            champs["DMNED_AFF_AVANT_IMPRESSION"] = certificat.Certificat!.Vue.AvantImpression;
             await Lot1Async(geste, v, destinataire, idDestinataire, certificat.Maquette, libelles[certificat.Maquette], certificat.Exemplaires,
-                            sceau!, "SECURISE", ++rang, rectoVerso, imprimante, Sortir(certificat.Maquette), ct);
+                            sceau!, "SECURISE", ++rang, rectoVerso, imprimante, champs, ct);
             editees.Add(libelles[certificat.Maquette]);
+        }
+        // NéoRIG 75b5223b3, EditionCertificatsRequi.cs:472-545. La lettre dédiée précède son certificat.
+        foreach (var document in substitutions)
+        {
+            var piece = document.Certificat!;
+            var f = piece.Fusion!;
+            if (f.Procedure is { } idProcedure)
+                await TracerFailliteAsync(geste, idProcedure, ct);
+            await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(piece.Vue.Libelle, f.Generation),
+                piece.Vue.Libelle, f.Source, f.Identifiant, sortie.File, imprimante, ct,
+                Entete(v, destinataire, document.Exemplaires, f.RectoVerso, f.Papier,
+                    $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(Sortir(document.Maquette))
+                    {
+                        ["DMNED_CODE_MAQUETTE"] = document.Maquette, ["DMNED_CODE_PROCESSUS"] = f.Processus,
+                        ["DMNED_LIBELLE_SOURCE"] = v.NumeroDemande, ["DMNED_LES_NUMEROS"] = f.Numero ?? v.Gestion,
+                        ["DMNED_AFF_AVANT_IMPRESSION"] = piece.Vue.AvantImpression,
+                    }));
+            editees.Add(piece.Vue.Libelle);
         }
         if (etat is not null)
         {
@@ -479,6 +495,44 @@ public static partial class EcritureCommandesWeb
             editees.Add(LibelleEtat);
         }
         return (editees, null);
+    }
+
+    // Vérifier dans la transaction ce que le service d'édition trouvera réellement, y compris les exemplaires.
+    private static async Task<bool> EditionsConformesAsync(GesteEnCours geste, int demande, DecisionsCommandesWeb.Piece[] pieces, CancellationToken ct)
+    {
+        var attendues = pieces.Select(p => (p.Vue.Maquette, p.Vue.Exemplaires)).ToList();
+        await using var lignes = await geste.LireAsync("""
+            SELECT DMNED_CODE_MAQUETTE, DMNED_NOMBRE_EXEMPLAIRE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND=@demande
+            """, ct, new SqlParameter("@demande", demande));
+        while (await lignes.ReadAsync(ct))
+            if (lignes.IsDBNull(0) || lignes.IsDBNull(1) ||
+                !attendues.Remove((lignes.GetString(0).Trim(), Convert.ToInt32(lignes[1], CultureInfo.InvariantCulture))))
+                return false;
+        return attendues.Count == 0;
+    }
+
+    // NéoRIG 75b5223b3, src/RIG.Infrastructure/Edition/EditionCertificatsRequi.cs:523-545.
+    private static async Task TracerFailliteAsync(GesteEnCours geste, int procedure, CancellationToken ct)
+    {
+        int ordre;
+        string? type;
+        await using (var r = await geste.LireAsync("""
+            SELECT ISNULL(MAX(EVNPR_NUM_ORDRE),0)+1,
+                (SELECT R_CODEEVEPRO_TYPE_EVE_PRO FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR='CERTFAILL')
+            FROM v2.EVENEMENT_PROCEDURE WITH (UPDLOCK,HOLDLOCK) WHERE EVNPR_ID_PRCLL=@id
+            """, ct, new SqlParameter("@id", procedure)))
+        {
+            await r.ReadAsync(ct);
+            ordre = r.GetInt32(0);
+            type = r[1] as string;
+        }
+        await geste.InsererAsync("v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", new Dictionary<string, object?>
+        {
+            ["EVNPR_ID_PRCLL"] = procedure, ["EVNPR_NUM_ORDRE"] = checked((short)ordre),
+            ["EVNPR_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
+            ["EVNPR_CODE_EVE_PRO"] = "CERTFAILL", ["EVNPR_TYPE_EVE_PRO"] = type, ["EVNPR_DATE"] = geste.Maintenant.Date,
+            ["EVNPR_AUTEUR"] = geste.Agent.CompteWindows, ["EVNPR_TEXTE"] = $"Certificat de faillite délivré par {geste.Agent.CompteWindows}",
+        }, ct);
     }
 
     /// <summary>Une ligne lot un (LIGNE_EDITION) et la demande d'édition RIG_LOT_UN qui la désigne, sourcée sur le dossier

@@ -52,9 +52,6 @@ public enum SousTypeCno { ReductionCapital, TransmissionUniverselle, FusionSciss
 /// <summary>Les certificats de la famille faillite.</summary>
 public enum CertificatFaillite { NonFaillite, NonRcs, NonRsac }
 
-/// <summary>Issue du controle de delivrance d'un certificat de non-opposition.</summary>
-public enum IssueDelivrance { Delivrance, Reserve, Rejet }
-
 /// <summary>
 /// Une commande recue, avec ce que le greffier y a deja fait (etat, motif,
 /// dossier retenu, adresse corrigee). Mutable : la maquette traite en memoire.
@@ -129,10 +126,6 @@ public sealed record EntiteRapprochee(string Cle, string Gestion, string Designa
 /// lire le greffe (son message dit pourquoi) -- aucune entite ne veut alors PAS dire « rien ne correspond ».</summary>
 public sealed record ResultatRapprochement(IReadOnlyList<EntiteRapprochee> Entites, string? Message, bool EnPanne = false);
 
-/// <summary>Issue du controle de delivrance (DelivranceNonOpposition.Evaluer).</summary>
-public sealed record ControleDelivrance(IssueDelivrance Issue, DateOnly? DerniereFormalite, int? Jours,
-                                        string? Motif, int Seuil);
-
 /// <summary>Un document que la validation editera (aperçu « Edition &amp; impression »).</summary>
 public sealed record DocumentEdite(string Document, string Bac, int? Exemplaires, string Origine);
 
@@ -164,7 +157,7 @@ public static class TraitementCommandes
     public const int LongueurMaxMotif = 500;
 
     /// <summary>RegleDelivranceNonOpposition.SeuilJoursParDefaut.</summary>
-    public const int SeuilNonOppositionJours = 31;
+    public const int SeuilNonOppositionJours = EscalierCommande.SeuilNonOppositionJours;
 
     /// <summary>La plieuse n'imprime que 6 lignes de 34 caracteres (CoordonneesDestinataire).</summary>
     public const int LignesMaxAdresse = 6;
@@ -660,36 +653,8 @@ public static class TraitementCommandes
     public static ControleDelivrance ControlerNonOpposition(DateOnly dateTravail, DateOnly? dateCommande,
         string? siren, string? numeroAffaire, bool entrepriseTrouvee, DateOnly? derniereFormalite,
         int seuil = SeuilNonOppositionJours, bool cibleRetenue = false)
-    {
-        if (!cibleRetenue && string.IsNullOrWhiteSpace(siren) && string.IsNullOrWhiteSpace(numeroAffaire))
-            return new(IssueDelivrance.Rejet, null, null,
-                "Certificat non délivré : la commande ne porte ni SIREN ni n° d'affaire.", seuil);
-
-        int? jours = derniereFormalite is { } f ? dateTravail.DayNumber - f.DayNumber : null;
-
-        if (dateCommande is { } dc && dc > dateTravail)
-            return new(IssueDelivrance.Rejet, derniereFormalite, jours,
-                "Certificat non délivré : la date de la commande est postérieure à la date de travail.", seuil);
-
-        if (!entrepriseTrouvee)
-            return new(IssueDelivrance.Rejet, derniereFormalite, jours, cibleRetenue
-                ? "Certificat non délivré : le dossier retenu ne porte aucune entreprise. Choisissez un autre dossier."
-                : string.IsNullOrWhiteSpace(siren)
-                    ? "Certificat non délivré : la commande ne porte aucun SIREN, et l'entreprise ne peut pas être retrouvée autrement."
-                    : $"Certificat non délivré : aucune entreprise ne correspond au SIREN {siren.Trim()} de la commande.", seuil);
-
-        if (jours is not { } j)
-            return new(IssueDelivrance.Reserve, null, null,
-                "Aucune formalité n'est enregistrée sur cette entreprise : le délai d'opposition ne peut pas être vérifié.", seuil);
-
-        if (j < 0)
-            return new(IssueDelivrance.Reserve, derniereFormalite, j,
-                "La dernière formalité est postérieure à la date de travail du greffe.", seuil);
-
-        return j >= seuil
-            ? new(IssueDelivrance.Delivrance, derniereFormalite, j, null, seuil)
-            : new(IssueDelivrance.Reserve, derniereFormalite, j, "Le délai depuis la dernière formalité n'est pas écoulé.", seuil);
-    }
+        => EscalierCommande.ControlerNonOpposition(dateTravail, dateCommande, siren, numeroAffaire,
+            entrepriseTrouvee, derniereFormalite, seuil, cibleRetenue);
 
     /// <summary>
     /// Le controle tel que l'ecran le joue, a la date de travail : sur le

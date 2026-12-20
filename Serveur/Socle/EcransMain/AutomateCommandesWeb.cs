@@ -40,9 +40,8 @@ public sealed record PassageLu(long Id, DateTime InstantUtc, int Commande, strin
 ///   1. LE RAPPROCHEMENT DIRECT : la recherche du débiteur ou du dossier de l'écran (EcranCommandesWeb.RechercherAsync, le SIREN puis la
 ///      raison sociale, sur LectureEntreprisesRequi) ; un SEUL dossier trouvé est retenu (TraitementCommandes.EstRapprochementDirect),
 ///      aucun ou plusieurs : rien n'est retenu ;
-///   2. LES CHOIX PAR DÉFAUT de l'écran (SessionCommandesWeb.ChoixCommande.ParDefaut) : les types reçus cochés, une de chaque ; un
-///      certificat de non-faillite pour une commande de faillite (zéro s'il est bloqué sur le dossier retenu) ; les documents délivrés
-///      par mail au modèle du greffe quand il les envoie d'office (EscalierCommande.EnvoisParDefaut) ;
+///   2. Les types reçus cochés, une de chaque. Pour les certificats, DecisionsCommandesWeb relit le dossier et les modèles du greffe.
+///      Toute réserve laisse la main à l'agent. La passe n'envoie jamais de confirmation.
 ///   3. LA RÈGLE QUI FERME VALIDER, la même que l'écran (Metier/EscalierCommande.cs) : s'il manque quelque chose, la commande RESTE À
 ///      TRAITER et le passage est noté RATÉ avec ce qui manque, mot pour mot ; sinon il joue LA MÊME écriture que le geste Valider
 ///      (EcritureCommandesWeb.ValiderAsync, éditions et mails compris), dans la transaction et le journal des gestes du socle, au nom de
@@ -252,7 +251,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     /// </summary>
     private sealed record Preparation(CommandeWebLue Commande, string Famille, EntrepriseLue[] Trouves, EntrepriseLue? Cible, string[] Codes,
                                       string[] Documents, EnvoiDocument[] Envois, (string Nom, string? Manque)[] Marches, string? Manque,
-                                      Dictionary<string, string>? Valeurs);
+                                      Dictionary<string, string>? Valeurs, DecisionCommandeWebLue? Decision = null);
 
     /// <summary>
     /// LA PRÉPARATION D'UNE COMMANDE, la même pour la passe et pour Jarvitel (lot 2 du plan « Jarvitel agit dans RIG », 18/12/2026) : rien
@@ -260,7 +259,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     /// l'automate n'en choisit jamais (null).
     /// </summary>
     private static async Task<Preparation> PreparerAsync(SqlConnection cn, CommandeWebLue c, EnvoisCommandesWebLus envois, EntrepriseLue? choisi,
-                                                         CancellationToken ct)
+                                                         CancellationToken ct, DateTime? maintenant = null)
     {
         var groupe = EscalierCommande.GroupeFamille(c.Famille);
         var famille = EscalierCommande.LibelleFamille(c.Famille);
@@ -269,52 +268,44 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
         var trouves = choisi is not null ? [choisi] : await RapprocherAsync(cn, c.Siren, c.Denomination, ct);
         var cible = trouves.Length == 1 ? trouves[0] : null;
 
-        // 2. Les choix par défaut de l'écran : les types reçus (ceux qui ont une case), tous cochés, une de chaque ; un certificat de
-        //    non-faillite, à zéro s'il est bloqué sur le dossier retenu ; aucun sous-type de non-opposition (il n'est pas lu en base).
-        //    Le rapprochement direct ne trouve que des dossiers RCS (NonInscrit faux) : seul un choix de l'agent retient un non-inscrit.
         var codes = (c.Types ?? []).SelectMany(t => t.CodesRig).Where(code => EscalierCommande.CasePour(code) is not null)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var cases = codes.Select(code => EscalierCommande.CasePour(code)!).Distinct(StringComparer.Ordinal).Count();
-        var nonInscrit = cible?.NonInscrit ?? false;
-        var nonFailliteBloque = cible is not null
-            && EscalierCommande.BlocageNonFaillite(cible.ProcedureCollective, cible.Radie, nonInscrit, aSiege: true) is not null;
-        string[] documents = groupe switch
-        {
-            GroupeEscalier.EtatEndettement when cases > 0 => [EscalierCommande.DocumentEtat],
-            GroupeEscalier.Faillite when !nonFailliteBloque => [EscalierCommande.DocumentNonFaillite],
-            _ => [],
-        };
-
-        // 3. La règle qui ferme Valider.
-        var entree = new EntreeEscalier(groupe, DossierRetenu: cible is not null, Produits: documents.Length,
-            TypesCoches: cases, CertificatChoisi: groupe == GroupeEscalier.Faillite, CertificatDOpposition: false, SousTypesCoches: 0,
-            EnBase: true, c.FluxIllisible, TypesRecus: cases);
-        var manque = EscalierCommande.Manque(entree);
-        var marches = EscalierCommande.Marches(entree);
-        if (manque is not null) return new Preparation(c, famille, trouves, cible, codes, documents, [], marches, manque, null);
-
-        var valeurs = new Dictionary<string, string>
-        {
-            [nonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier]
-                = cible!.Id.ToString(CultureInfo.InvariantCulture),
-        };
+        var valeurs = new Dictionary<string, string>();
+        if (cible is not null)
+            valeurs[cible.NonInscrit ? RoutesTraitementCommandesWeb.ChampNonInscrit : RoutesTraitementCommandesWeb.ChampDossier]
+                = cible.Id.ToString(CultureInfo.InvariantCulture);
+        DecisionCommandeWebLue? decision = null;
+        string[] documents = [];
+        EnvoiDocument[] mails = [];
         if (groupe == GroupeEscalier.EtatEndettement)
         {
+            if (cases > 0) documents = [EscalierCommande.DocumentEtat];
             valeurs[RoutesTraitementCommandesWeb.ChampTypes] = string.Join(",", codes);
             valeurs[RoutesTraitementCommandesWeb.ChampQuantite] = "1";
+            mails = EscalierCommande.EnvoisParDefaut([.. documents, EscalierCommande.DocumentLettre], envois).ToArray();
         }
-        else
+        else if (cible is not null)
         {
-            valeurs[RoutesTraitementCommandesWeb.ChampCertificats] = "NonFaillite=1;NonRcs=0;NonRsac=0";
-            valeurs[RoutesTraitementCommandesWeb.ChampCertificatDeFaillite] = "0";
+            var calcul = await DecisionsCommandesWeb.CalculerAsync(cn, null, c.Id, valeurs, maintenant ?? DateTime.Now, ct);
+            decision = calcul.Vue;
+            valeurs = calcul.Choix;
+            documents = [.. decision.Pieces.Where(p => !p.Lettre).Select(p => p.Libelle)];
+            mails = [.. EscalierCommande.EnvoisCertificats(decision.Pieces, envois)];
         }
-        var mails = EscalierCommande.EnvoisParDefaut([.. documents, EscalierCommande.DocumentLettre], envois, nonInscrit).ToArray();
+        string? blocage = decision?.Refus ?? decision?.Reserve;
+        var entree = new EntreeEscalier(groupe, cible is not null, documents.Length, cases, groupe == GroupeEscalier.Faillite,
+            false, decision?.SousTypes.Length ?? 0, true, c.FluxIllisible, cases, ControleBase: () => blocage);
+        var marches = EscalierCommande.Marches(entree);
+        if (blocage is not null) marches[1] = (marches[1].Nom, blocage);
+        var manque = blocage ?? EscalierCommande.Manque(entree);
+        if (manque is not null) return new Preparation(c, famille, trouves, cible, codes, documents, [], marches, manque, null, decision);
         if (mails.Length > 0)
         {
             valeurs[RoutesEnvoisCommandesWeb.ChampAdresseMail] = c.Email.Trim();
             valeurs[RoutesEnvoisCommandesWeb.ChampEnvois] = JsonSerializer.Serialize(mails, Json);
         }
-        return new Preparation(c, famille, trouves, cible, codes, documents, mails, marches, null, valeurs);
+        return new Preparation(c, famille, trouves, cible, codes, documents, mails, marches, null, valeurs, decision);
     }
 
     /// <summary>
@@ -352,7 +343,8 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
             }
             var p = await PreparerAsync(cn, c, envois, choisi, ct);
             preparees.Add(new CommandePreparee(id, c.Reference, p.Famille, p.Trouves.Length, p.Cible, choisi is not null, p.Codes, p.Documents,
-                                               p.Envois, p.Manque, [.. p.Marches.Select(m => new MarcheValider(m.Nom, m.Manque))], p.Valeurs));
+                                               p.Envois, p.Manque, [.. p.Marches.Select(m => new MarcheValider(m.Nom, m.Manque))], p.Valeurs)
+                { Decision = p.Decision });
         }
         return new CommandesPreparees([.. preparees], envois.Imprimante);
     }
@@ -370,7 +362,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                                                             DistributeurNumeros numeros, DateTime maintenant, CancellationToken ct)
     {
         // 1 à 3 : le rapprochement direct, les choix par défaut, la règle qui ferme Valider (PreparerAsync, partagée avec Jarvitel).
-        var p = await PreparerAsync(cn, c, envois, choisi: null, ct);
+        var p = await PreparerAsync(cn, c, envois, choisi: null, ct, maintenant);
         var (famille, trouves) = (p.Famille, p.Trouves);
         if (p.Manque is { } manque) return await NoterRateAsync(cn, automate, c, famille, manque, trouves.Length, ct);
 
@@ -383,9 +375,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                 await NoterAsync(g.Base, g.Transaction, g.Agent, c, famille, true, fait.Message, trouves.Length, jeton);
             return issue;
         }, cn, geste, automate, maintenant, numeros, ct);
-        // Validée mais documents non édités (ou mail non demandé) : écrite comme chez l'agent, et l'avertissement de Valider gardé pour le bilan.
-        // fix-ok: mesure du 03/12/2026 (banc CommandesWebCheck, partie I2, rouge avant) -- une non-faillite sans flux : l'agent lit
-        // « ses documents n'ont pas été édités », l'automate ne lisait que resultat.Fait et rendait « 1 validée(s) » sans avertissement.
+        // Les certificats doivent être édités. Un échec du courriel reste signalé à part.
         if (resultat.Fait) return new PassageAutomate(c.Id, c.Reference, famille, true, resultat.Message, Avertissement: resultat.Avertissement);
         // Traitée entre-temps (ou disparue) : elle n'est plus à traiter, il n'y a rien à noter.
         if (resultat.Message is EcritureCommandesWeb.DejaTraitee or EcritureCommandesWeb.Introuvable) return null;

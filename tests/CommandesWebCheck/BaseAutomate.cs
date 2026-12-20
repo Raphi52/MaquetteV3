@@ -43,7 +43,7 @@ using RigV3Desktop.Pont;
 //     3190408 (sans types recus) : il validerait un etat vide ;
 //   - 3190405 (MAN) et 3190406 (T) sur le meme dossier unique : un filtre d'origine ou d'etat absent les validerait ;
 //   - la seconde passe : sans le controle du passage precedent, chaque ratee serait notee deux fois.
-internal static class BancAutomate
+internal static partial class BancAutomate
 {
     private const string Greffe = "9319", Agent = "banc.automate";
 
@@ -221,6 +221,7 @@ internal static class BancAutomate
             INSERT INTO v2.DEBITEUR_END VALUES (3191001, 3190001, 3190901, 3190801, 'ALPHA DESIGNATION', '419000001', 'ALPHA DEBITEUR');
             INSERT INTO v2.PROCEDURE_COLLECTIVE VALUES (3191201, 3190005, 0, NULL, 'O', NULL);
             """);
+        await Sql(SchemaCertificats);
         async Task Commande(int id, string origine, string reference, int famille, string etat, string? siren, string denomination, bool avecFlux)
             => await Sql("""
                 INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
@@ -679,24 +680,16 @@ internal static class BancAutomate
             + $"[{string.Join(" ; ", editionsFailliteAuto)}] « {etatFailliteAuto} », agent « {demandeFailliteAgent} » "
             + $"[{string.Join(" ; ", editionsFailliteAgent)}] « {etatFailliteAgent} »)");
 
-        // --- I2. UNE VALIDATION SANS SES DOCUMENTS NE PASSE PAS EN SILENCE : 3190414 (non-faillite, reçue SANS flux) se valide comme chez
-        //     l'agent -- la commande validee, ses documents non edites, « Éditez-les depuis RIG V2 » (EcritureCommandesWeb.NonEditable) --,
-        //     et la passe le DIT : son bilan passe en avertissement et compte la commande a part. Personne ne regarde l'ecran pendant une
-        //     passe : un greffe sans imprimante ou sans maquette parametree verrait sinon toutes ses commandes « validées » sans document.
-        //     L'ENTREE QUI LE REND ROUGE : 3190414 sans flux ; un automate qui ne lit que « Fait » de Valider la compte reussie, bilan propre.
-        // fix-ok: mesure du 03/12/2026 -- jumelles non-faillite sans flux : l'agent recoit « La commande est validée, mais ses documents n'ont
-        // pas été édités : aucun flux reçu » (avertissement), l'automate validait la meme commande sans aucune edition et rendait un bilan
-        // sans avertissement (AutomateCommandesWeb.TraiterAsync ne lisait que resultat.Fait).
+        // Une pièce obligatoire manque : l'automate doit laisser la commande à traiter sans aucune écriture de validation.
         await Commande(3190414, "IG", "IG-61203-AUTO14", 5, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: false);
         var (sI2, rI2) = await Lancer();
         var passageI2 = (await Passages()).FirstOrDefault(p => p.Commande == 3190414);
-        Exiger(sI2 == HttpStatusCode.OK && rI2 is { Fait: true, Avertissement: true }
-               && rI2.Message == "Automate des commandes web : 6 commande(s) à traiter examinée(s), 1 validée(s) (dont 1 sans ses documents ou "
-                                 + "son mail : à reprendre depuis RIG V2), 5 laissée(s) à traiter (dont 5 pour la même raison qu'au passage précédent)."
-               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190414") == "V" && (await Editions(3190414)).Count == 0
-               && passageI2 is { Reussi: true } && passageI2.Raison.Contains(EcritureCommandesWeb.NonEditable("aucun flux reçu"), StringComparison.Ordinal),
-            $"sans flux, 3190414 : validee comme chez l'agent, documents non edites, et la passe le dit ({(int)sI2} « {rI2?.Message} », "
-            + $"avertissement {rI2?.Avertissement}, passage « {passageI2?.Raison} »)");
+        Exiger(sI2 == HttpStatusCode.OK && rI2 is { Fait: true, Avertissement: false }
+               && rI2.Message == "Automate des commandes web : 6 commande(s) à traiter examinée(s), 0 validée(s), 6 laissée(s) à traiter (dont 5 pour la même raison qu'au passage précédent)."
+               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190414 AND CMDWB_ID_DMND IS NULL") == "A"
+               && (await Editions(3190414)).Count == 0 && passageI2 is { Reussi: false }
+               && passageI2.Raison.Contains("Livraison absente", StringComparison.Ordinal),
+            $"sans flux, 3190414 : aucune validation, aucune édition ({rI2?.Message}, {passageI2?.Raison})");
 
         // --- J. UNE RATEE TRAITEE A LA MAIN depuis son detail (point c du parcours) : 3190403, ratee par l'automate (« Plusieurs débiteurs
         //     possibles »). L'agent l'ouvre -- la cause en tete, Valider ferme par la marche « Débiteur » --, retient GAMMA SARL et valide :
@@ -836,6 +829,9 @@ internal static class BancAutomate
                 $"interrupteur : un agent sans le droit de modifier le greffe est refuse, le reglage reste « 0 » (« {refuse.Message?.Texte} »)");
         }
         finally { EcranCommandesWeb.Fermer(vueAgentL.Session); }
+
+        await Reglage("1");
+        await DecisionsAsync(greffe.Connexion, http, Sql, Valeur, Lancer, Exiger);
 
         // --- F. UNE SEULE SOURCE : la regle n'est plus recopiee dans le pont, l'automate l'appelle.
         var pont = File.ReadAllText(Path.Combine(racine, "Pont", "EcranCommandesWeb.cs"));

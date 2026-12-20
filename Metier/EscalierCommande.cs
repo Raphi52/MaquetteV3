@@ -30,7 +30,7 @@ internal enum GroupeEscalier { EtatEndettement, Faillite, NonOpposition }
 /// Appele seulement quand il decide (son calcul lit la demonstration).</param>
 internal sealed record EntreeEscalier(GroupeEscalier Groupe, bool DossierRetenu, int Produits, int TypesCoches, bool CertificatChoisi,
                                       bool CertificatDOpposition, int SousTypesCoches, bool EnBase, bool FluxIllisible, int TypesRecus,
-                                      Func<string?>? RejetControleDemo = null);
+                                      Func<string?>? RejetControleDemo = null, Func<string?>? ControleBase = null);
 
 internal static class EscalierCommande
 {
@@ -75,13 +75,7 @@ internal static class EscalierCommande
     /// <summary>La marche « Type de certificat de non-opposition » et le cadre du controle, tant qu'aucun type n'est coche.</summary>
     public const string SansTypeCoche = "Cochez un type de certificat pour lancer le contrôle de délivrance.";
 
-    /// <summary>La marche « Type de certificat de non-opposition » en base : le controle de delivrance (NeoRIG,
-    /// DelivranceNonOpposition.Evaluer) lit la date de la derniere formalite du dossier, que la V3 ne reprend pas ; joue sur la
-    /// demonstration, il rejetait a tort. Il n'est pas joue, et la marche le dit (le serveur refuse aussi :
-    /// EcritureCommandesWeb.SansControleDelivrance).</summary>
-    public const string SansControleDelivrance =
-        "Contrôle de délivrance non joué : il lit la date de la dernière formalité du dossier, que RIG v3 ne reprend pas encore. "
-        + "Le certificat de non-opposition ne se valide pas ici.";
+    public const string SansControleDelivrance = "Relancez le contrôle de délivrance sur le dossier retenu.";
 
     /// <summary>La marche « Types d'inscription commandés » en base, quand le flux XML de la commande n'en porte aucun
     /// (Inscriptions_Aucune de NeoRIG, Libelles.resx:425-427) : rien a cocher, l'etat d'endettement n'a rien a editer.</summary>
@@ -135,9 +129,48 @@ internal static class EscalierCommande
     {
         if (e.CertificatDOpposition) return null;
         if (e.SousTypesCoches == 0) return SansTypeCoche;
-        // En base, le controle chercherait l'entreprise dans la demonstration : son rejet serait faux.
-        if (e.EnBase) return SansControleDelivrance;
+        if (e.EnBase) return e.ControleBase is null ? SansControleDelivrance : e.ControleBase();
         return e.RejetControleDemo?.Invoke();
+    }
+
+    // NéoRIG 75b5223b3, RIG.Domain/Rcs/CommandesWeb/DelivranceNonOpposition.cs:72-92,111-173.
+    internal const int SeuilNonOppositionJours = 31;
+    /// <summary>
+    /// Le controle de delivrance d'un certificat de non-opposition, dans l'ordre
+    /// de DelivranceNonOpposition.Evaluer : refus d'abord, reserves ensuite.
+    /// </summary>
+    public static ControleDelivrance ControlerNonOpposition(DateOnly dateTravail, DateOnly? dateCommande,
+        string? siren, string? numeroAffaire, bool entrepriseTrouvee, DateOnly? derniereFormalite,
+        int seuil = SeuilNonOppositionJours, bool cibleRetenue = false)
+    {
+        if (!cibleRetenue && string.IsNullOrWhiteSpace(siren) && string.IsNullOrWhiteSpace(numeroAffaire))
+            return new(IssueDelivrance.Rejet, null, null,
+                "Certificat non délivré : la commande ne porte ni SIREN ni n° d'affaire.", seuil);
+
+        int? jours = derniereFormalite is { } f ? dateTravail.DayNumber - f.DayNumber : null;
+
+        if (dateCommande is { } dc && dc > dateTravail)
+            return new(IssueDelivrance.Rejet, derniereFormalite, jours,
+                "Certificat non délivré : la date de la commande est postérieure à la date de travail.", seuil);
+
+        if (!entrepriseTrouvee)
+            return new(IssueDelivrance.Rejet, derniereFormalite, jours, cibleRetenue
+                ? "Certificat non délivré : le dossier retenu ne porte aucune entreprise. Choisissez un autre dossier."
+                : string.IsNullOrWhiteSpace(siren)
+                    ? "Certificat non délivré : la commande ne porte aucun SIREN, et l'entreprise ne peut pas être retrouvée autrement."
+                    : $"Certificat non délivré : aucune entreprise ne correspond au SIREN {siren.Trim()} de la commande.", seuil);
+
+        if (jours is not { } j)
+            return new(IssueDelivrance.Reserve, null, null,
+                "Aucune formalité n'est enregistrée sur cette entreprise : le délai d'opposition ne peut pas être vérifié.", seuil);
+
+        if (j < 0)
+            return new(IssueDelivrance.Reserve, derniereFormalite, j,
+                "La dernière formalité est postérieure à la date de travail du greffe.", seuil);
+
+        return j >= seuil
+            ? new(IssueDelivrance.Delivrance, derniereFormalite, j, null, seuil)
+            : new(IssueDelivrance.Reserve, derniereFormalite, j, "Le délai depuis la dernière formalité n'est pas écoulé.", seuil);
     }
 
     // --------------------------------------------------------------- les certificats bloques
@@ -220,6 +253,16 @@ internal static class EscalierCommande
 
     private static ModeleMailLu? Trouver(EnvoisCommandesWebLus envois, string? type) => string.IsNullOrWhiteSpace(type) ? null
         : envois.Modeles.FirstOrDefault(m => string.Equals(m.Type.Trim(), type.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    internal static IEnumerable<EnvoiDocument> EnvoisCertificats(PieceCertificatLue[] pieces, EnvoisCommandesWebLus envois)
+    {
+        if (!envois.EnvoiParDefaut) yield break;
+        foreach (var piece in pieces.Where(p => !p.Lettre))
+        {
+            var modele = Trouver(envois, envois.ParMaquette.GetValueOrDefault(piece.Maquette)) ?? Trouver(envois, TypeRcs);
+            if (modele is not null) yield return new EnvoiDocument(piece.Maquette, piece.Libelle, modele.Type);
+        }
+    }
 
     /// <summary>RegleModeleMailParDefaut.DuGreffe : le modele de la maquette, sinon le modele RCS, s'ils sont proposes.</summary>
     public static string? ModeleDuGreffe(string document, EnvoisCommandesWebLus envois, bool nonInscrit = false)
