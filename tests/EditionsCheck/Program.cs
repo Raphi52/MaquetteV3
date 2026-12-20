@@ -63,7 +63,7 @@ internal static partial class Programme
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
         await CourrierLrarAsync(v3, v2);
-        if (Environment.GetCommandLineArgs().Contains("--lrar")) return Echecs.Count == 0 ? 0 : 1;
+        if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
         await AvisAdmissionAsync(v3, v2, sortie);
         await BordereauLrarAsync(v3, v2, dev.Greffe, sortie);

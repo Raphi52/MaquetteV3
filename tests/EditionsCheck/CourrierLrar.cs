@@ -73,11 +73,15 @@ internal static partial class Programme
             {
                 var pdfV2 = await WordProtege.ConvertirAsync(doc, ".doc");
                 await ComparerChamps(v3, e);
+                var numero = await NumeroAttribueAsync(v3, "v2");
                 var document = (await MoteurModelesHtml.DocumentAsync(v3, e, e.Creation, default))?.Contenu
                     ?? throw new InvalidDataException("Imprimé non produit.");
                 ComparerDocLrar(id, doc, document);
-                ComparerPdfLrar(id, pdfV2, await WordProtege.ConvertirAsync(document, ".doc"));
+                var pdfV3 = await WordProtege.ConvertirAsync(document, ".doc");
+                ComparerPdfLrar(id, pdfV2, pdfV3);
+                await LectureImprimeAsync(v3, v2, m, numero, pdfV2, pdfV3);
             }
+            else if (SeulementImprimeLrar) continue;
             // fix-ok: 4435276 perdait 111 caractères sur 701 avec le HTML direct.
             // 4427122 gardait son texte mais Word décalait 58 positions. Comparer les
             // DOC rouverts avec le moteur de chaque usage, sans tolérance géométrique.
@@ -127,10 +131,9 @@ internal static partial class Programme
                 $"LRAR {id} : {images.Length}/{recues.Length} images, contenu et emplacement");
             var horsPage = y.Letters.Where(l => l.Location.X < 0 || l.Location.X > y.Width
                 || l.Location.Y < 0 || l.Location.Y > y.Height).ToArray();
+            // L'imprimé : police, débordements et lecture du code jugés par LectureImprimeAsync.
             if (id == LettrePremium)
                 Exiger(horsPage.All(l => string.IsNullOrWhiteSpace(l.Value)), "LRAR : texte de la lettre dans la page");
-            else if (horsPage.Length != 0 || y.Letters.Any(l => l.FontName?.Contains("SymbolMT") == true))
-                Console.WriteLine($"LIMITE LRAR {id} : {horsPage.Length} caractères hors page, vérifier la police Code 128 amitel avant usage postal.");
             if (!texte || !geometrie)
             {
                 Console.WriteLine($"LRAR : {positions} positions et polices identiques sur {x.Letters.Count}.");
