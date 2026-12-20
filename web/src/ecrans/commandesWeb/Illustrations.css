@@ -1,0 +1,170 @@
+/* Même encre que les tranches de l'accueil, limitée aux dessins. */
+.rig-tcw .tcw-dessin {
+  --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
+  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
+  --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
+  display: block;
+  flex: none;
+  width: auto;
+  height: clamp(36px, 4.3cqi, 58px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Quatre compteurs et la passe en cours. */
+.rig-tcw .rig-tcw__bandeau { border-radius: 20px; }
+.rig-tcw .rig-tcw__tuiles { flex: 1 1 auto; }
+.rig-tcw .rig-tcw__tuile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-items: start;
+  gap: 2px 8px;
+  padding: 3px 14px 3px 8px;
+  border-radius: 15px;
+}
+.rig-tcw__tuile .tcw-dessin { grid-row: 1 / 3; }
+.rig-tcw .rig-tcw__tuile-nombre { align-self: end; font-size: 14px; }
+.rig-tcw .rig-tcw__tuile-libelle { align-self: start; font-weight: 600; }
+.rig-tcw .rig-tcw__tuile[aria-pressed="true"], .rig-tcw__pas--en-cours .tcw-etape {
+  background: color-mix(in srgb, var(--rig-accent) 10%, var(--rig-surface));
+}
+.rig-tcw .rig-tcw__tuile[aria-pressed="true"] { outline: 1px solid var(--rig-accent); outline-offset: -1px; }
+.rig-tcw .rig-tcw__tuile:focus-visible, .tcw-etape:focus-visible, .rig-tcw__documents .rig-tcw__doc:focus-visible {
+  outline: 2px solid var(--rig-focus);
+  outline-offset: 2px;
+}
+
+/* Les coins de la liste et de la fiche. Le titre reste libre sur deux lignes. */
+.rig-tcw__liste { container: tcw-liste / inline-size; }
+.rig-tcw .rig-tcw__liste-entete { padding-block: 4px; padding-left: 6px; }
+.rig-tcw__liste-titre .tcw-dessin { height: 48px; }
+.rig-tcw .rig-tcw__liste-titre { white-space: normal; min-width: 0; }
+.rig-tcw__panneau { container: tcw-fiche / inline-size; }
+.rig-tcw__panneau-tete:has(> .tcw-dessin) { position: relative; }
+.rig-tcw__panneau-tete:has(> .tcw-dessin),
+.rig-tcw__panneau-tete:has(> .tcw-dessin) + .rig-tcw__titre { padding-left: 50px; overflow-wrap: anywhere; }
+.rig-tcw__panneau-tete > .tcw-dessin { position: absolute; left: -12px; top: -2px; height: 56px; }
+
+/* La zone de travail tient compte de la place laissée par les onglets et les filtres.
+   Sur une fiche courte, le haut défile avec les données et le pied reste accessible. */
+.tcw-lecture { display: contents; }
+@container tcw (width > 640px) {
+  .rig-tcw__panneau:has(> .tcw-lecture) { container-type: size; }
+  .tcw-lecture { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+  .tcw-lecture .rig-tcw__detail { min-height: 130px; }
+}
+@container tcw-fiche (height < 460px) {
+  .tcw-lecture { display: block; }
+  .tcw-lecture .rig-tcw__detail { overflow: visible; }
+  .tcw-lecture .rig-tcw__panneau-haut { gap: 4px; padding-top: 8px; }
+  .tcw-lecture .tcw-etape .tcw-dessin, .tcw-lecture .rig-tcw__documents .tcw-dessin { height: 36px; }
+}
+@container tcw-fiche (width < 400px) {
+  .tcw-lecture .rig-tcw__panneau-tete { padding-right: 32px; }
+  .tcw-lecture .rig-tcw__fermer--rond { position: absolute; top: 0; right: 0; }
+}
+
+/* Les étapes restent des raccourcis vers le détail, indépendants du voyant métier. */
+.rig-tcw__marches .rig-tcw__pas { flex: 1 1 0; position: relative; }
+.rig-tcw__marches .rig-tcw__pas + .rig-tcw__pas::before {
+  position: absolute; right: 100%; width: 6px; min-width: 0;
+}
+.rig-tcw__marches .rig-tcw__voyant { position: absolute; left: 7px; pointer-events: none; }
+.tcw-etape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 6px;
+  padding: 2px 6px 2px 32px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+  border: none;
+  border-radius: 12px;
+}
+.tcw-etape .rig-tcw__pas-nom { white-space: normal; overflow-wrap: anywhere; }
+.tcw-etape:hover, .tcw-etape[aria-expanded="true"], .rig-tcw__doc[aria-describedby] {
+  background: color-mix(in srgb, var(--rig-accent) 12%, var(--rig-surface));
+  color: var(--rig-accent);
+}
+.tcw-etape[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--rig-accent); }
+@container tcw-fiche (width > 650px) and (height >= 590px) {
+  .tcw-etape { flex-direction: column; padding: 4px; gap: 30px; }
+  .tcw-etape .tcw-dessin { height: 66px; }
+  .rig-tcw__marches .rig-tcw__voyant { left: 50%; top: 74px; transform: translateX(-50%); z-index: 1; }
+  .rig-tcw__marches .rig-tcw__pas + .rig-tcw__pas::before {
+    width: calc(100% - 16px); top: 84px; right: calc(50% + 11px); pointer-events: none;
+  }
+}
+.tcw-resume:not([hidden]) {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 10px;
+  background: color-mix(in srgb, var(--rig-accent) 8%, transparent);
+  border-radius: 10px; font-size: 12px; overflow-wrap: anywhere;
+  max-height: 12vh; overflow-y: auto;
+}
+
+/* Un seul emplacement d'aperçu. Les boutons ne bougent pas sous le pointeur. */
+.rig-tcw .rig-tcw__documents { position: relative; flex-wrap: nowrap; align-items: center; margin: 0; gap: 10px; }
+.rig-tcw__documents > .tcw-dessin { height: clamp(48px, 9cqi, 72px); }
+.tcw-raccourcis { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.rig-tcw__documents .rig-tcw__doc { min-height: 26px; font-size: 12px; }
+.tcw-apercu {
+  position: absolute; z-index: 3; top: 100%; inset-inline: 0; margin-inline: auto; max-width: 60ch;
+  display: grid; gap: 3px; white-space: pre-line; overflow-wrap: anywhere;
+  font-size: 12px; line-height: 1.4; background: var(--rig-surface); color: var(--rig-texte);
+  border: 1px solid var(--rig-bord); border-radius: 10px; padding: 8px 12px; pointer-events: none;
+}
+.rig-tcw__etiquettes .rig-lm-vue__icone .tcw-dessin {
+  height: 54px; width: 56px; margin: -10px -6px 0;
+}
+.rig-tcw .rig-tcw__etiquettes { padding-top: 12px; }
+.rig-tcw__etiquettes .rig-lm-vue__compte { z-index: 1; }
+
+@container tcw-liste (width < 315px) {
+  .rig-tcw__liste-titre .tcw-dessin { height: 32px; }
+  .rig-tcw .rig-tcw__liste-entete { gap: 4px; padding-inline: 5px; }
+  .rig-tcw .rig-tcw__liste-titre { gap: 4px; font-size: 12px; }
+}
+@container tcw-fiche (width < 570px) {
+  .tcw-etape { flex-direction: column; padding: 3px; gap: 2px; font-size: 11px; }
+  .rig-tcw__marches .rig-tcw__voyant { left: 2px; top: 3px; }
+  .rig-tcw .rig-tcw__documents { gap: 5px; }
+  .rig-tcw__documents .rig-tcw__doc { font-size: 11px; padding-inline: 6px; }
+}
+@container tcw (width < 980px) {
+  .rig-tcw .rig-tcw__tuile { padding-inline: 4px 7px; gap: 3px; }
+  .rig-tcw .rig-tcw__tuile .tcw-dessin { height: 34px; }
+  .rig-tcw .rig-tcw__automate { gap: 4px; margin-inline: auto; }
+}
+@container tcw (width < 830px) {
+  .rig-tcw .rig-tcw__tuiles { flex-basis: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rig-tcw .rig-tcw__tuile { white-space: normal; font-size: 11px; text-align: left; }
+  .rig-tcw__bandeau > .rig-tcw__espace { display: none; }
+}
+@container tcw (width < 480px) {
+  .rig-tcw .rig-tcw__tuile { display: flex; flex-direction: column; align-self: stretch; }
+  .rig-tcw .rig-tcw__tuile :is(.rig-tcw__tuile-libelle, .rig-tcw__tuile-nombre) { align-self: center; text-align: center; }
+  .rig-tcw__etiquettes .rig-lm-vue__icone .tcw-dessin { height: 40px; width: 42px; margin: 0; }
+}
+
+@media (max-height: 720px) {
+  .rig-tcw :is(.rig-tcw__tuile, .rig-tcw__automate, .tcw-etape, .rig-tcw__documents) .tcw-dessin { height: 36px; }
+  .rig-tcw .rig-tcw__panneau-haut { gap: 4px; padding-top: 8px; }
+  .rig-tcw__panneau-tete > .tcw-dessin { height: 48px; top: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tcw-dessin g[class] { transition: transform .38s cubic-bezier(.15,.83,.3,1); }
+  .rig-tcw :is(button, .rig-tcw__liste-titre, .rig-tcw__panneau-tete, .rig-tcw__automate, .rig-tcw__documents):is(:hover, :focus-visible, :focus-within) {
+    & .tcw-leve { transform: translateY(-5px); }
+    & .tcw-loupe { transform: translate(-8px, -6px); }
+    & .tcw-sort { transform: translateY(6px); }
+    & .tcw-abaisse { transform: translateY(7px); }
+    & .tcw-balance { transform-origin: 66px 54px; transform: rotate(-12deg); }
+    & .tcw-incline { transform-origin: 65px 50px; transform: rotate(14deg); }
+  }
+  .rig-tcw__automate:has([aria-busy="true"]) .tcw-roue { animation: tcw-tri 1.4s linear infinite; }
+}
+@keyframes tcw-tri { to { transform: rotate(360deg); } }

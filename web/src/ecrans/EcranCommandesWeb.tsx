@@ -57,7 +57,8 @@
 // et les regles de l'ancien @code vivent dans Pont/EcranCommandesWeb.cs
 // (SessionCommandesWeb) ; cet ecran affiche la vue et remonte chaque geste.
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { Illustration, StyleIllustrations, type Motif } from './commandesWeb/Illustrations'
 import { BarreListe, Filtrer, type Jeton, type Offert } from '../composants/BarreListe'
 import { BarreChoixMultiples, copierTexte } from '../composants/ListeModerne'
 import { contientSansCasse } from '../criteres'
@@ -632,22 +633,37 @@ function Marche({ e, children }: { e: EtapeCw; children: ReactNode }) {
   )
 }
 
-/** Les trois marches EN LIGNE sous le titre de la commande (maquette 6) : un voyant numerote et le nom, relies par un trait. La
- *  premiere qui reste a faire est EN COURS (anneau qui luit) ; une marche faite prend le vert. Le voyant dit son etat aux lecteurs
- *  d'ecran et, au survol, ce qui manque. */
-function Marches({ etapes }: { etapes: EtapeCw[] }) {
-  const enCours = etapes.findIndex((e) => !e.faite)
-  return (
+const illustrationsEtapes = ['dossier', 'certificat', 'imprimante'] as const
+
+/** Ouvrir un résumé ne change ni l'étape à faire, ni les choix de l'agent. */
+function Marches({ p }: { p: PanneauCw }) {
+  const [ouverte, ouvrir] = useState<number | null>(null)
+  const id = useId()
+  const enCours = p.etapes.findIndex(e => !e.faite)
+  const etape = ouverte === null ? null : p.etapes[ouverte]
+  return <>
     <ol className="rig-tcw__marches" aria-label="Marches de la commande">
-      {etapes.map((e, i) => (
+      {p.etapes.map((e, i) => (
         <li key={e.nom} className={['rig-tcw__pas', e.faite && 'rig-tcw__pas--fait', i === enCours && 'rig-tcw__pas--en-cours'].filter(Boolean).join(' ')}>
           <span className="rig-tcw__voyant" role="img" aria-label={e.faite ? `${e.nom} : fait` : `${e.nom} : à faire`}
                 title={e.manque ?? e.nom}>{i + 1}</span>
-          <b className="rig-tcw__pas-nom">{e.nom}</b>
+          <button type="button" className="tcw-etape" aria-expanded={ouverte === i} aria-controls={id}
+                  title={e.manque ?? e.nom} onClick={() => ouvrir(ouverte === i ? null : i)}>
+            <Illustration motif={illustrationsEtapes[i] ?? 'dossier'} />
+            <b className="rig-tcw__pas-nom">{e.nom}</b>
+          </button>
         </li>
       ))}
     </ol>
-  )
+    <div id={id} className="tcw-resume" hidden={!etape}>
+      {etape && <>
+        {ouverte === 0 && <b>{p.rapprochement?.retenue?.designation ?? p.nom}</b>}
+        <span>{etape.manque || etape.resume || etape.nom}</span>
+        {ouverte === 2 && p.pied?.documents.map((d, i) =>
+          <span key={i}>{[d.document, d.bac, d.exemplaires && `× ${d.exemplaires}`].filter(Boolean).join(' · ')}</span>)}
+      </>}
+    </div>
+  </>
 }
 
 /** La commande sous celle qui est ouverte, dans l'ordre du tableau montre ; la premiere quand la commande ouverte n'y est plus (la
@@ -690,8 +706,10 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
   const [dossier, choix, edition] = p.etapes
   return (
     <section className="rig-tcw__panneau rig-panneau" aria-label={p.titre} inert={sortant}>
+      <div className="tcw-lecture">
       <div className="rig-tcw__panneau-haut">
         <div className="rig-tcw__panneau-tete">
+          <Illustration motif={p.rapprochement?.debiteur ? 'rapprochement' : p.guichet || p.saisie ? 'manuelles' : 'recu'} />
           <span className={`rig-tcw__type rig-tcw__rang-${p.rang}`}>{p.type}</span>
           {p.etat && (
             <span className="rig-tcw__etat"><span className={`rig-tcw__icone rig-tcw__icone--${p.etat.icone}`}></span>{p.etat.libelle}</span>
@@ -702,14 +720,8 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
         </div>
         <div className="rig-tcw__titre">{p.nom}</div>
         {/* Les memes conditions que l'escalier du detail : une commande a decider. */}
-        {pied && dossier && choix && edition && !p.traitee && !p.saisie && <Marches etapes={p.etapes} />}
-        <div className="rig-tcw__documents" style={{ position: 'relative' }}>
-          <button className="rig-tcw__doc" title="Consulter ou corriger l'adresse d'envoi de cette commande"
-                  onClick={() => geste('OuvrirCoordonnees')}>Coordonnées du destinataire</button>
-          <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'Kbis')}>Kbis</button>
-          <button className="rig-tcw__doc" onClick={() => geste('Consulter', 'EtatSynthese')}>État de synthèse</button>
-          {consultation.boutons}
-        </div>
+        {pied && dossier && choix && edition && !p.traitee && !p.saisie && <Marches p={p} />}
+        {consultation.boutons(geste)}
         {p.enveloppe && (
           <div className="rig-tcw__enveloppe">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
@@ -853,6 +865,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
           </>
         )}
       </div>
+      </div>
 
       {!pied ? (
         // Rien a decider (commande traitee, ou saisie en cours) : le pied ne garde que « Suivant ».
@@ -947,15 +960,8 @@ function Coordonnees({ d, geste }: { d: CoordonneesCw; geste: Geste }) {
 
 // ------------------------------------------------------------ tuiles de statut
 
-const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-
-/** Le sujet de chaque tableau, devant son titre en tete de la liste (dessins de l'accueil pour la corbeille, la coche et l'horloge ; le
- *  crayon de la saisie au guichet pour les commandes manuelles). */
-const IconeTuile: Record<string, ReactNode> = {
-  ATraiter: <svg viewBox="0 0 16 16"><path d="M2.5 9.5h3l1 2h3l1-2h3M3.5 4h9l1 5.5V13h-11V9.5z" {...trait} /></svg>,
-  EnAttente: <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" {...trait} /><path d="M8 4.8V8l2.2 1.6" {...trait} /></svg>,
-  Validee: <svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" {...trait} strokeWidth={1.8} /></svg>,
-  Manuelles: <svg viewBox="0 0 16 16"><path d="M10.5 2.8l2.7 2.7-7.4 7.4H3.1v-2.7z" {...trait} /></svg>,
+const motifTuile: Readonly<Record<string, Motif>> = {
+  ATraiter: 'web', EnAttente: 'attente', Validee: 'validee', Manuelles: 'manuelles',
 }
 
 /** Le libelle court d'une pastille, celui de la maquette 6 ; le libelle du pont reste dans l'infobulle. */
@@ -1020,6 +1026,7 @@ function Tuile({ t, deplacement, geste }: { t: TuileCw; deplacement: boolean; ge
                         roule !== null && 'rig-tcw__tuile--roule', roule?.luit && 'rig-tcw__tuile--hausse']
                          .filter(Boolean).join(' ')}
             onClick={() => geste('ChoisirOnglet', t.etat)}>
+      <Illustration motif={motifTuile[t.etat] ?? 'web'} />
       <b className="rig-tcw__tuile-nombre">
         {roule !== null && <span key={`avant-${roule.avant}`} className="rig-tcw__tuile-avant" aria-hidden="true">{roule.avant}</span>}
         <span key={`nombre-${t.nombre}`} className="rig-tcw__tuile-valeur">{t.nombre}</span>
@@ -1199,6 +1206,8 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
   )
 
   return (
+    <>
+    <StyleIllustrations />
     <div className="rig-tcw">
       {/* La barre des listes : chaque frappe filtre tuiles et liste. « Filtres » ouvre la recherche detaillee (type, periode…).
           L'infobulle de la loupe de NéoRIG (Filtre_Saisie_Infobulle, PR 1951), au mot près : la syntaxe est lue par
@@ -1263,7 +1272,7 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
           <div className="rig-tcw__liste-entete">
             {/* Le titre de la liste (maquette 6) : le tableau montre et son nombre, ceux de sa pastille. */}
             {tuileActive && (
-              <span className="rig-tcw__liste-titre">{IconeTuile[tuileActive.etat]}{tuileActive.libelle}
+              <span className="rig-tcw__liste-titre"><Illustration motif="portail" />{tuileActive.libelle}
                 <b className="rig-tcw__liste-nombre">{tuileActive.nombre}</b></span>
             )}
             {/* Au-dela du plafond de la lecture, l'ecran le dit : combien sont montrees, sur combien, et que la recherche atteint les autres. */}
@@ -1311,5 +1320,6 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
       {vue.coordonnees && <Coordonnees d={vue.coordonnees} geste={geste} />}
       {vue.panneau?.decision?.confirmation && <ConfirmationDecision p={vue.panneau} d={vue.panneau.decision} geste={geste} />}
     </div>
+    </>
   )
 }

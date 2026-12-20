@@ -270,6 +270,73 @@ describe('Consultation nationale depuis la commande', () => {
 })
 
 describe('EcranCommandesWeb', () => {
+  it('illustre les filtres, la machine et la commande choisie sans changer les gestes', async () => {
+    const v = vueDeBase()
+    v.etiquettes[2] = { famille: 'Faillite', libelle: 'Faillite', active: false, nombre: 1 }
+    const { gestes } = session(v, (vue, geste, valeur) => {
+      if (geste === 'Choisir') vue.panneau = valeur === 7 ? panneau() : { ...panneau(), id: 3, rapprochement: sansDossier() }
+      if (geste === 'LancerAutomate') vue.automateEnCours = true
+      return vue
+    })
+    const { container } = render(<EcranCommandesWeb />)
+    await screen.findByText('TRANSNORD SA')
+    const dessins = (zone: string) => [...container.querySelectorAll(`${zone} svg[data-dessin][aria-hidden="true"]`)]
+      .map(d => d.getAttribute('data-dessin'))
+    expect(dessins('.rig-tcw__tuiles')).toEqual(['web', 'attente', 'validee', 'manuelles'])
+    expect(dessins('.rig-tcw__automate')).toEqual(['automate'])
+    expect(dessins('.rig-tcw__etiquettes')).toEqual(['toutes', 'endettement', 'faillite'])
+    expect(dessins('.rig-tcw__liste-entete')).toEqual(['portail'])
+    fireEvent.click(screen.getByText('SCI DU PARC'))
+    await waitFor(() => expect(dessins('.rig-tcw__panneau-tete')).toEqual(['recu']))
+    expect(dessins('.rig-tcw__marches')).toEqual(['dossier', 'certificat', 'imprimante'])
+    fireEvent.click(screen.getByText('TRANSNORD SA'))
+    await waitFor(() => expect(dessins('.rig-tcw__panneau-tete')).toEqual(['rapprochement']))
+    fireEvent.click(screen.getByRole('button', { name: "Lancer l'automate" }))
+    const lancer = await screen.findByRole('button', { name: 'Passe en cours…' })
+    expect(lancer.getAttribute('aria-busy')).toBe('true')
+    expect(lancer.hasAttribute('disabled')).toBe(true)
+    expect(gestes).toEqual([['Choisir', 7], ['Choisir', 3], ['LancerAutomate', null]])
+  })
+
+  it('déplie le détail de chaque étape sans modifier la commande ni sa progression', async () => {
+    const { gestes } = session({ ...vueDeBase(), panneau: panneau() })
+    render(<EcranCommandesWeb />)
+    const marches = await screen.findByRole('list', { name: 'Marches de la commande' })
+    for (const [nom, texte] of [['Dossier concerné', 'Retenez un dossier'], ['Certificats', 'Certificat de non-faillite × 1'], ['Édition', 'Bac 1']] as const) {
+      const bouton = within(marches).getByRole('button', { name: nom })
+      fireEvent.click(bouton)
+      expect(bouton.getAttribute('aria-expanded')).toBe('true')
+      expect(document.getElementById(bouton.getAttribute('aria-controls')!)!.textContent).toContain(texte)
+      expect(marches.querySelectorAll('[aria-expanded="true"]')).toHaveLength(1)
+    }
+    fireEvent.click(within(marches).getByRole('button', { name: 'Édition' }))
+    expect(marches.querySelector('[aria-expanded="true"]')).toBeNull()
+    expect(marches.querySelector('.rig-tcw__pas--en-cours')!.textContent).toContain('Dossier concerné')
+    expect(gestes).toEqual([])
+  })
+
+  it('montre les cinq pièces au survol ou au clavier sans les demander, puis ouvre au clic', async () => {
+    const { gestes } = session({ ...vueDeBase(), panneau: panneau() })
+    const { container } = render(<EcranCommandesWeb />)
+    const piece = () => container.querySelector('.rig-tcw__documents svg[data-dessin]')?.getAttribute('data-dessin')
+    await screen.findByText('Kbis hors ressort')
+    expect(piece()).toBe('destinataire')
+    for (const [nom, dessin] of [['Kbis', 'kbis'], ['État de synthèse', 'synthese'], ['Kbis hors ressort', 'ressort'], ['Synthèse RNE', 'rne']] as const) {
+      const bouton = screen.getByRole('button', { name: nom })
+      fireEvent.mouseEnter(bouton)
+      expect(piece()).toBe(dessin)
+      fireEvent.mouseLeave(bouton)
+      fireEvent.focus(bouton)
+      expect(piece()).toBe(dessin)
+      fireEvent.keyDown(bouton, { key: 'Escape' })
+      expect(piece()).toBe('destinataire')
+      fireEvent.blur(bouton)
+    }
+    expect(gestes).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Kbis' }))
+    await waitFor(() => expect(gestes).toEqual([['Consulter', 'Kbis']]))
+  })
+
   it('la recherche en pilule ouvre l\'ecran, sans en-tete au-dessus (ni date, ni compte « à traiter »)', async () => {
     session(vueDeBase())
     const { container } = render(<EcranCommandesWeb />)
@@ -492,8 +559,7 @@ describe('EcranCommandesWeb', () => {
     const puces = [...container.querySelectorAll('.rig-tcw__etiquettes .rig-lm-vue')]
     expect(puces.map((p) => p.textContent)).toEqual(['Toutes 2', 'État d\'endettement 1', 'Non-opposition 1'])
     expect(puces.map((p) => p.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
-    // Le menu du bas (demande du 18/12/2026) : chaque famille a son icone dans une pastille ronde, au trait des icones du dock de
-    // l'accueil (accueil/IconeMenu.tsx), muette pour un lecteur d'ecran ; trois familles, trois dessins.
+    // Chaque famille a son illustration, muette pour un lecteur d'écran.
     const icones = puces.map((p) => p.querySelector(':scope > .rig-lm-vue__icone > svg.rig-tcw__famille-icone'))
     expect(icones.map((i) => i?.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true'])
     expect(new Set(icones.map((i) => i!.innerHTML)).size).toBe(3)
@@ -1313,7 +1379,7 @@ describe('EcranCommandesWeb', () => {
       destinataire: 'CABINET MARTIN', nomDocument, agrafage: false, coffreFort: false, tribunalDigital: false, envoiParMail,
       exemplaires: 1, imprimer: true, imprimante: 'IMP_A', fileImprimante: '', affAvantImpression: false, rectoVerso: false,
       fileDifferee: '', impressionSupplementaire: false, niveau: 0, estGroupe: false,
-      detail: { designation: 'CABINET MARTIN', attentionDe: '', adressePostale: '', typePapier: '', telephone: '', siren: '',
+      detail: { designation: 'CABINET MARTIN', attentionDe: '', adressePostale: 'CABINET MARTIN\n12 RUE DES LILAS', typePapier: '', telephone: '', siren: '',
                 natureCoffreFort: '', coffreFort: '', natureTribunalDigital: '', tribunalDigital: '', erreurTribunalDigital: '',
                 courriel: 'cabinet@exemple.fr', conserverPjOrigine: false, observation: '' },
       nouvelle: false, retiree: false, nonSupprimable: "Ce document vient du choix de la commande : il se retire à l'étape précédente.",
@@ -1329,6 +1395,11 @@ describe('EcranCommandesWeb', () => {
     const { gestes } = session({ ...vueDeBase(), panneau: p })
     const { container } = render(<EcranCommandesWeb />)
     const editions = await screen.findByRole('region', { name: 'Éditions' })
+    const destinataire = screen.getByRole('button', { name: 'Coordonnées du destinataire' })
+    fireEvent.focus(destinataire)
+    expect(screen.getByRole('tooltip').textContent).toContain('CABINET MARTIN\n12 RUE DES LILAS')
+    fireEvent.blur(destinataire)
+    expect(gestes).toEqual([])
     // Dans la troisieme marche, a la place du tableau des documents.
     const marches = [...container.querySelectorAll('.rig-tcw__escalier > .rig-tcw__marche')]
     expect(marches[2]!.contains(editions)).toBe(true)

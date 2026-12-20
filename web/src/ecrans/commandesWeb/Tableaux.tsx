@@ -18,7 +18,7 @@ import {
   BarreSelection, CartesChiffrees, CelluleCase, CelluleIdentite, EnteteCase, ListeModerne, Pastille, PiedListe, PointEtat, VuesListe,
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../../composants/ListeModerne'
-import { IconeMenu, type NomIcone } from '../../accueil/IconeMenu'
+import { Illustration, type Motif } from './Illustrations'
 import type { Geste } from '../../session'
 
 export interface EtiquetteCw { famille: string; libelle: string; nombre: number; active: boolean }
@@ -126,14 +126,13 @@ const Colonnes: Record<string, Colonne[]> = {
   ],
 }
 
-/** L'icone de chaque famille (FamilleCommande du pont), tiree des icones du dock de l'accueil ; une famille nouvelle prend la feuille. */
-const IconeFamille: Readonly<Record<string, NomIcone>> = {
-  '': 'calques',
-  EtatEndettement: 'pieces',
-  EtatEndettementNonInscrit: 'personne-loupe',
-  EtatEndettementRequisition: 'marteau',
-  Faillite: 'bouclier-coche',
-  NonOpposition: 'feuille-signee',
+const motifFamille: Readonly<Record<string, Motif>> = {
+  '': 'toutes',
+  EtatEndettement: 'endettement',
+  EtatEndettementNonInscrit: 'rapprochement',
+  EtatEndettementRequisition: 'dossier',
+  Faillite: 'faillite',
+  NonOpposition: 'certificat',
 }
 
 /** Le verbe du menu dont chaque famille prend la teinte (rig-accueil.css, .rig-tcw__famille--<verbe>), comme chaque pastille du dock de
@@ -167,7 +166,7 @@ export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; g
       <VuesListe etiquette="Familles" active={active} choisir={(famille) => geste('ChoisirFamille', famille)}
                  vues={etiquettes.map((e) => ({
                    cle: e.famille, libelle: e.libelle, compte: e.nombre,
-                   icone: <IconeMenu dessin={IconeFamille[e.famille] ?? 'feuille'} classe={'rig-tcw__famille-icone' + classeTeinte(e.famille)} />,
+                   icone: <Illustration motif={motifFamille[e.famille] ?? 'dossier'} classe={'rig-tcw__famille-icone' + classeTeinte(e.famille)} />,
                  }))} />
     </div>
   )
@@ -180,6 +179,7 @@ export function Etiquettes({ etiquettes, geste }: { etiquettes: EtiquetteCw[]; g
 export function Automate({ enCours, allume = null, geste }: { enCours: boolean; allume?: boolean | null; geste: Geste }) {
   return (
     <div className="rig-tcw__automate">
+      <Illustration motif="automate" />
       {allume !== null && (
         <button type="button" role="switch" aria-checked={allume} aria-label={`Automate : ${allume ? 'allumé' : 'éteint'}`}
                 className={'rig-bascule rig-tcw__interrupteur' + (allume ? ' rig-bascule--actif' : '')}

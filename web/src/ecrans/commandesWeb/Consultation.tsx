@@ -1,6 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { CadrePdf } from '../../composants/DocumentDetacheVue'
 import { appeler } from '../../pont'
+import type { Geste } from '../../session'
+import { Illustration } from './Illustrations'
 import type { PanneauCw } from '../EcranCommandesWeb'
 import type { DocumentFicheVue } from '../formes/commun'
 
@@ -15,41 +17,56 @@ export function useConsultation(session: string, p: PanneauCw, sortant: boolean)
   // LigneCommandeWeb.cs:193-199 et Resources/Rcs/CommandesWeb/Libelles.resx:788-799.
   const siren = p.sirenConsultation.trim()
   useEffect(() => { if (sortant || !siren) choisir(null) }, [sortant, siren])
-  if (!siren) return {
-    boutons: <span className="rig-tcw__discret">La commande ne porte aucun SIREN. Les documents nationaux sont indisponibles.</span>,
-    vue: null,
-  }
   return {
-    boutons: <BoutonsNationaux siren={siren} choisir={choisir} />,
-    vue: source && <Consultation session={session} p={p} source={source} retour={() => choisir(null)} />,
+    boutons: (geste: Geste) => <Pieces p={p} siren={siren} geste={geste} choisir={choisir} />,
+    vue: siren && source && <Consultation session={session} p={p} source={source} retour={() => choisir(null)} />,
   }
 }
 
-function BoutonsNationaux({ siren, choisir }: { siren: string; choisir: (source: Source) => void }) {
-  const [survole, montrer] = useState<Source | null>(null)
+const pieces = {
+  destinataire: 'Coordonnées du destinataire', kbis: 'Kbis', synthese: 'État de synthèse',
+  ressort: titres.KbisHorsRessort, rne: titres.SyntheseRne,
+}
+type Piece = keyof typeof pieces
+
+/** Le survol et le focus utilisent uniquement les données déjà reçues. La consultation part au clic. */
+function Pieces({ p, siren, geste, choisir }: { p: PanneauCw; siren: string; geste: Geste; choisir: (source: Source) => void }) {
+  const [survole, montrer] = useState<Piece | null>(null)
   const id = useId()
-  function bouton(source: Source) {
-    return <button className="rig-tcw__doc" aria-describedby={survole === source ? id : undefined}
-                   onMouseEnter={() => montrer(source)} onMouseLeave={() => montrer(null)}
-                   onFocus={() => montrer(source)} onBlur={() => montrer(null)}
+  const adresse = p.pied?.edition?.editions[0]?.detail?.adressePostale
+  function bouton(piece: Piece, ouvrir: () => void) {
+    return <button type="button" className="rig-tcw__doc" aria-describedby={survole === piece ? id : undefined}
+                   onMouseEnter={() => montrer(piece)} onMouseLeave={() => montrer(null)}
+                   onFocus={() => montrer(piece)} onBlur={() => montrer(null)}
                    onKeyDown={e => {
                      if (e.key === 'Escape' && survole) { e.stopPropagation(); montrer(null) }
                    }}
-                   onClick={() => choisir(source)}>{titres[source]}</button>
+                   onClick={() => { montrer(null); ouvrir() }}>{pieces[piece]}</button>
   }
-  return <>
-    {bouton('KbisHorsRessort')}
-    {bouton('SyntheseRne')}
-    {survole && (
-      <span id={id} role="tooltip" className="rig-tcw__ligne-statut rig-tcw__ligne-statut--info"
-            style={{ position: 'absolute', top: 'calc(100% + 4px)', insetInline: 0, marginInline: 'auto',
-                     maxWidth: '60ch', background: 'var(--rig-fond)', zIndex: 1, pointerEvents: 'none' }}>
-        {survole === 'KbisHorsRessort'
-          ? `Extrait RCS demandé pour le SIREN ${siren} au greffe qui détient l'immatriculation — à distinguer du Kbis du dossier de ce greffe.`
-          : `Fiche nationale au Registre National des Entreprises, demandée à l'INPI pour le SIREN ${siren} — à distinguer de l'état de synthèse du dossier de ce greffe.`}
-      </span>
-    )}
-  </>
+  return (
+    <div className="rig-tcw__documents">
+      <Illustration motif={survole ?? 'destinataire'} />
+      <div className="tcw-raccourcis">
+        {bouton('destinataire', () => geste('OuvrirCoordonnees'))}
+        {bouton('kbis', () => geste('Consulter', 'Kbis'))}
+        {bouton('synthese', () => geste('Consulter', 'EtatSynthese'))}
+        {siren ? <>
+          {bouton('ressort', () => choisir('KbisHorsRessort'))}
+          {bouton('rne', () => choisir('SyntheseRne'))}
+        </> : <span className="rig-tcw__discret">La commande ne porte aucun SIREN. Les documents nationaux sont indisponibles.</span>}
+      </div>
+      {survole && (
+        <span id={id} role="tooltip" className="tcw-apercu">
+          {survole === 'destinataire' && (adresse
+            ? <><b>Aperçu de l'enveloppe</b><span>{adresse}</span></>
+            : "Consulter ou corriger l'adresse d'envoi de cette commande")}
+          {(survole === 'kbis' || survole === 'synthese') && <><b>{pieces[survole]} · {p.nom}</b><span>{p.reference}</span></>}
+          {survole === 'ressort' && `Extrait RCS demandé pour le SIREN ${siren} au greffe qui détient l'immatriculation — à distinguer du Kbis du dossier de ce greffe.`}
+          {survole === 'rne' && `Fiche nationale au Registre National des Entreprises, demandée à l'INPI pour le SIREN ${siren} — à distinguer de l'état de synthèse du dossier de ce greffe.`}
+        </span>
+      )}
+    </div>
+  )
 }
 
 function Consultation({ session, p, source, retour }: {
