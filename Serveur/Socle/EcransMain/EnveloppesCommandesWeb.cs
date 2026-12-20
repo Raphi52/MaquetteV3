@@ -62,6 +62,7 @@ public static partial class EcritureCommandesWeb
         }
 
         var membres = new List<MembrePli>();
+        var destinations = new HashSet<string?>(StringComparer.Ordinal);
         await using var lecteur = await Lire($"""
             SELECT c.CMDWB_ID_CMDWB, c.CMDWB_ID_DMND, c.CMDWB_ORIGINE, c.CMDWB_REFERENCE_COMMANDE,
                    c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE, c.CMDWB_ETAT, a.Choix, d.DMND_ID_DSRCS,
@@ -69,7 +70,7 @@ public static partial class EcritureCommandesWeb
                    CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND=c.CMDWB_ID_DMND)
                         THEN 1 ELSE 0 END AS Editee,
                    CASE WHEN d.DMND_ETAT_DEMANDE='V' AND d.DMND_EN_COURS=0 AND d.DMND_ID_DMND_MERE IS NULL
-                        THEN 1 ELSE 0 END AS Valide
+                        THEN 1 ELSE 0 END AS Valide, c.CMDWB_FLUX
             FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
             LEFT JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
             LEFT JOIN rec.EditionCommandeWeb a ON a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND
@@ -81,12 +82,18 @@ public static partial class EcritureCommandesWeb
         while (await lecteur.ReadAsync(ct))
         {
             if (lecteur.GetString(2).Trim() != cle.Origine || (lecteur[3] as string ?? "") != cle.Reference) continue;
+            destinations.Add(FluxCommandeWeb.Lire(lecteur["CMDWB_FLUX"] as byte[]).CodeGreffe);
             membres.Add(new(lecteur.GetInt32(0), lecteur[1] as int?, lecteur.GetDateTime(4),
                 Convert.ToInt32(lecteur[5], CultureInfo.InvariantCulture), lecteur.GetString(6).Trim(),
                 lecteur.GetInt32(11) == 1, lecteur[7] as string, lecteur[8] as int?,
                 (lecteur[9] as string ?? "").Trim(), (lecteur[10] as string ?? "").Trim(), lecteur.GetInt32(12) == 1));
         }
-        return membres.Any(m => m.Id == id) ? (cle, membres) : (null, []);
+        await lecteur.CloseAsync();
+        // Ne pas faire disparaître un membre en conflit du décompte : on refuserait trop tard ou on
+        // libérerait le pli en oubliant une commande en attente. Relire le pli entier sous verrou à l'envoi.
+        if (!membres.Any(m => m.Id == id) ||
+            !await AdressesCommandesWeb.DestinationsValidesAsync(cn,geste,greffe,destinations,ct)) return (null, []);
+        return (cle, membres);
     }
 
     public static async Task<EnveloppeCommandeLue?> LireEnveloppeAsync(SqlConnection cn, Appelant agent, string greffe,
@@ -118,8 +125,9 @@ public static partial class EcritureCommandesWeb
         int? nonInscrit = int.TryParse(valeurs.GetValueOrDefault(RoutesTraitementCommandesWeb.ChampNonInscrit),
             NumberStyles.None, CultureInfo.InvariantCulture, out var ni) ? ni : null;
         ChoixPli choix;
+        string? destination;
         await using (var r = await geste.LireAsync("""
-            SELECT d.DMND_ID_DSRCS, d.DMND_NUM_INDICATIF, c.CMDWB_FAMILLE
+            SELECT d.DMND_ID_DSRCS, d.DMND_NUM_INDICATIF, c.CMDWB_FAMILLE, c.CMDWB_FLUX
             FROM v2.COMMANDE_WEB c WITH (UPDLOCK)
             JOIN v2.DEMANDE d ON d.DMND_ID_DMND=c.CMDWB_ID_DMND
             WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@g AND c.CMDWB_ETAT='V' AND c.CMDWB_ORIGINE<>'MAN'
@@ -129,6 +137,7 @@ public static partial class EcritureCommandesWeb
             """, ct, new("@id", id), new("@g", greffe), new("@demande", demande)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette commande n'attend pas de pièces.");
+            destination = FluxCommandeWeb.Lire(r["CMDWB_FLUX"] as byte[]).CodeGreffe;
             if (r.IsDBNull(0) != nonInscrit.HasValue) return IssueGeste.Refuser(CibleDisparue);
             int famille = Convert.ToInt32(r[2], CultureInfo.InvariantCulture);
             if (documents is null && famille is 2 or 11 or 12) documents = Composer(valeurs, famille);
@@ -138,6 +147,8 @@ public static partial class EcritureCommandesWeb
             choix = new(documents, mails, valeurs.GetValueOrDefault(RoutesEnvoisCommandesWeb.ChampImprimante),
                 r[0] as int?, nonInscrit, (r[1] as string ?? "").Trim(), famille);
         }
+        if (!await AdressesCommandesWeb.DestinationsValidesAsync(geste.Base,geste,greffe,[destination],ct))
+            return IssueGeste.Refuser(AdressesCommandesWeb.AccesRefuse);
         await geste.EcrireAsync("""
             INSERT INTO rec.EditionCommandeWeb (IdCommande, IdDemande, Choix) VALUES (@id,@d,@choix)
             """, ct, new("@id", id), new("@d", demande), new("@choix", JsonSerializer.Serialize(choix)));

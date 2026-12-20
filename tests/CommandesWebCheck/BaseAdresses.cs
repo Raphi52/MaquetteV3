@@ -29,6 +29,24 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
         return await cmd.ExecuteScalarAsync();
     }
 
+    // RigV3Desktop daf4571d, LectureCommandesWeb.cs:561-586. Seul l'objet commandé change de greffe.
+    private static byte[] Flux(string? greffe) => Encoding.UTF8.GetBytes($"""
+        <documentParIdentifiantCommande><identifiantDocument>{(greffe is null ? "" : $"<codeGreffe>{greffe}</codeGreffe>")}</identifiantDocument>
+        <coordonneesLivraison><adresseLigne1>NOM FLUX</adresseLigne1>
+        <adresseLigne2>ETAGE 1</adresseLigne2><adresseLigne3>2 RUE DU FLUX</adresseLigne3>
+        <codePostal>38000</codePostal><bureauDistributeur>GRENOBLE</bureauDistributeur>
+        <codePays>FR</codePays><adresseEmail>test@example.invalid</adresseEmail></coordonneesLivraison></documentParIdentifiantCommande>
+        """);
+
+    internal async Task AdresserAsync(int id, string? greffe)
+    {
+        await using var cn = await OuvrirAsync();
+        await using var cmd = new SqlCommand("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX=@flux WHERE CMDWB_ID_CMDWB=@id", cn);
+        cmd.Parameters.AddWithValue("@flux", Flux(greffe));
+        cmd.Parameters.AddWithValue("@id", id);
+        if (await cmd.ExecuteNonQueryAsync() != 1) throw new InvalidOperationException("Commande de test introuvable.");
+    }
+
     internal async Task<ResultatGeste> Jouer(int id, Func<GesteEnCours, CancellationToken, Task<IssueGeste>> action,
         Dictionary<string, string>? choix = null, Appelant? auteur = null)
     {
@@ -52,6 +70,13 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             INSERT soc.CompteRole (IdCompte, Role) SELECT Id,'BANC_LIV' FROM soc.Compte WHERE CompteWindows = 'banc.livraison';
             INSERT soc.Fonction (Code,Libelle,TypeV2) VALUES ('PROC_COMMANDES_WEB','Commandes web','V3');
             INSERT soc.RoleFonction (Role,Fonction) VALUES ('BANC_LIV','PROC_COMMANDES_WEB');
+            -- RigV3Desktop daf4571d, BaseNonInscrits.cs:61-66,148-163.
+            CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) PRIMARY KEY, R_CODEGREFFE_LIBELLE_ECRAN varchar(35),
+                R_CODEGREFFE_VILLE varchar(35), R_CODEGREFFE_ETAT varchar(1));
+            INSERT v2.CODE_GREFFE VALUES ('9321','Banc','Banc','1'),('9317','Ancien','Ancien','1'),
+                ('8305','Toulon','Toulon','1'),('9999','Recette','.','0');
+            CREATE TABLE v2.ANCIEN_CODE_GREFFE (ANCIEN_CODE varchar(4), NOUVEAU_CODE varchar(4));
+            INSERT v2.ANCIEN_CODE_GREFFE VALUES ('9317','9321'),('8305','9322');
             CREATE TABLE v2.COMMANDE_WEB (
                 CMDWB_ID_CMDWB int PRIMARY KEY, CMDWB_ID_DMND int, CMDWB_CODE_GREFFE varchar(4) NOT NULL,
                 CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
@@ -68,12 +93,7 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             INSERT v2.COMMANDE_WEB VALUES (1,101,'9321','IG','REF1','20261001',2,@flux,'NOM EDI',SCOPE_IDENTITY(),NULL,'A',NULL,GETDATE());
             SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.livraison';
             """, cn);
-        cmd.Parameters.AddWithValue("@flux", Encoding.UTF8.GetBytes("""
-            <documentParIdentifiantCommande><coordonneesLivraison><adresseLigne1>NOM FLUX</adresseLigne1>
-            <adresseLigne2>ETAGE 1</adresseLigne2><adresseLigne3>2 RUE DU FLUX</adresseLigne3>
-            <codePostal>38000</codePostal><bureauDistributeur>GRENOBLE</bureauDistributeur>
-            <codePays>FR</codePays><adresseEmail>test@example.invalid</adresseEmail></coordonneesLivraison></documentParIdentifiantCommande>
-            """));
+        cmd.Parameters.AddWithValue("@flux", Flux(Greffe));
         var id = (int)(await cmd.ExecuteScalarAsync())!;
         return new(b.Connexion, new Appelant(id, "banc.livraison", "TEST", false, false, false));
     }
@@ -107,6 +127,30 @@ internal static class BancAdresses
             "voie déjà choisie, aucune nouvelle proposition");
         exiger((await AdressesCommandesWeb.VoiesAsync(cn, db.Agent, g, new("38200","38185","liberte"), default)).Length == 0,
             "aucune suggestion sur commune et code incompatibles");
+        // NéoRIG 75b5223b3, ReferentielPostalRepository.cs:23-52. Seule la source postale est simulée.
+        await db.Sql("""
+            CREATE PROCEDURE dbo.RigChargerCodePostal @codePostal varchar(5), @codeGreffeRessort char(4) AS
+            SELECT * FROM (VALUES ('VILLE POSTALE (38000)','VILLE POSTALE','38186'),('AUTRE (38100)','AUTRE','38187'))
+                AS v(Libelle, Localite, CodeInsee) WHERE @codePostal='38000' AND @codeGreffeRessort IS NULL
+            """);
+        exiger(await AdressesCommandesWeb.LocalitesAsync(cn,db.Agent,g,new("38000"),default)
+            is [{ CodePostal:"38000", Localite:"VILLE POSTALE", CodeInsee:"38186" }],
+            "procédure postale, seule localité du code demandé, absente des communes locales");
+        await db.Sql("""
+            CREATE PROCEDURE dbo.RigChargerVoieDeLaCommune @codeINSEE varchar(6) AS
+            SELECT Mot, Genre, Nom, Libelle FROM (VALUES
+                (0,'','','',''), (1,'PLACE','PL','DES ÉTOILES','PLACE DES ÉTOILES'),
+                (2,'ÉTOILE','R','DE L ÉTOILE','RUE DE L ÉTOILE')) AS v(Ordre,Mot,Genre,Nom,Libelle)
+            WHERE @codeINSEE='38186' ORDER BY Ordre
+            """);
+        Task<VoieCommande[]> Proposer(string code, string saisie) =>
+            AdressesCommandesWeb.VoiesAsync(cn,db.Agent,g,new("38000",code,saisie),default);
+        exiger(await Proposer("38186","7B etoile") is [{ Saisie:"7B RUE DE L ÉTOILE" }, { Saisie:"7B PLACE DES ÉTOILES" }]
+            && await db.Sql("SELECT COUNT(*) FROM rec.Adresse WHERE CodeInsee='38186'") is 0,
+            "voie jamais saisie au greffe, mot directeur prioritaire et numéro conservé");
+        exiger(await Proposer("38187","etoile") is [] && await Proposer("38186","7B rue de l etoile") is []
+            && await AdressesCommandesWeb.LocalitesAsync(cn,db.Agent,g,new("38000","CHE"),default) is [],
+            "référentiel postal filtré par commune, voie déjà choisie et pays");
         var avant = (await Lire())!;
         exiger(avant is { Corrigee: false, Modifiable: true, Nom: "NOM EDI", Adresse.Voie: "18 rue EDI" }
             && avant.Destinataire.Lignes.SequenceEqual(["NOM FLUX","ETAGE 1","2 RUE DU FLUX"]), "fiche EDI distincte du destinataire du flux");
@@ -139,5 +183,19 @@ internal static class BancAdresses
         await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='V'");
         exiger((await Lire()) is { Modifiable:false } && !(await Sauver(etranger,adresse)).Fait && !(await Sauver(etranger,null)).Fait,
             "après traitement ni correction ni retour");
+        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='A'");
+        await db.AdresserAsync(1,"8305");
+        var refusCorrection = await Sauver(etranger,adresse);
+        var refusRetour = await Sauver(etranger,null);
+        exiger(await Lire() is null && !refusCorrection.Fait && !refusRetour.Fait &&
+            (int?)await db.Sql("SELECT CMDWB_ID_ADRBS_CORRIGEE FROM v2.COMMANDE_WEB") == etranger.IdCorrection,
+            "ligne du greffe, flux destiné à un autre greffe actif après lecture, aucune correction ni révocation");
+        foreach (var code in new string?[] { "9317", "9999", "4242", null })
+        {
+            await db.AdresserAsync(1,code);
+            var lue = await Lire();
+            exiger(lue is not null && (await Sauver(lue, lue.Corrigee ? null : adresse)).Fait,
+                $"greffe du flux fusionné, essai, inconnu ou absent accepté ({code ?? "sans code"})");
+        }
     }
 }

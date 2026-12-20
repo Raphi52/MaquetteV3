@@ -75,8 +75,15 @@ internal static class BancEnveloppes
     {
         await using var b = await BaseJetable.CreerAsync("CwEnveloppes");
         var db = await BaseLivraison.CreerAsync(b,racine);
-        await db.Sql(Jeu);
         const string g = BaseLivraison.Greffe;
+        await db.AdresserAsync(1,"9317");
+        var correction = new AdresseLivraison("BAT B","7 voie hors liste","LES PRES","42","38001","HORS LISTE","FRA");
+        exiger((await db.Jouer(1,(geste,ct) => AdressesCommandesWeb.CorrigerAsync(geste,g,new(1,null,correction),ct))).Fait,
+            "adresse corrigée avant validation pour le greffe fusionné");
+        await db.Sql(Jeu);
+        await db.AdresserAsync(2,"9999");
+        await db.AdresserAsync(3,"4242");
+        await db.AdresserAsync(4,null);
         Task<ResultatGeste> Envoyer(int id, string greffe = g, bool auto = false)
             => db.Jouer(id,(geste,ct) => EcritureCommandesWeb.EnvoyerEnveloppeAsync(geste,greffe,new(id),ct,attendreLeGroupe:auto));
         exiger(!(await Envoyer(1)).Fait && !(await Envoyer(11)).Fait, "sans choix validés ou au guichet, aucune mise en file");
@@ -122,10 +129,23 @@ internal static class BancEnveloppes
             WHERE e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP' AND d.DMND_ID_DMND IN (101,102)
             """) is 2 && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND_MERE IS NOT NULL") is 2,
             "une lettre sur la demande mère des deux seules commandes prêtes");
+        // RigV3Desktop daf4571d, EcritureCommandesWeb.cs:486-497,511-524,535-537.
+        exiger(await db.Sql("""
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION e
+            JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
+            JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
+            WHERE e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP' AND e.DMNED_DESIGNATION_DESTINATAIRE='NOM FLUX'
+              AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='NOM FLUX|BAT B|7 voie hors liste|LES PRES BP 42|38001 HORS LISTE'
+              AND i.INFDS_BLOC_ADRESSE=e.DMNED_BLOC_ADRESSE_DESTINATAIRE
+              AND i.INFDS_CODE_POSTAL='38001' AND i.INFDS_LOCALITE_POSTALE='HORS LISTE'
+            """) is 1, "adresse corrigée inscrite sur la lettre du groupe et sa fiche destinataire");
         exiger(await db.Sql("""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM'
-              AND DMNED_LOT='FILE_BANC' AND DMNED_NUM_GROUPE IS NOT NULL AND DMNED_BLOC_ADRESSE_DESTINATAIRE LIKE 'NOM FLUX|%'
-              AND ((DMNED_ID_DMND=101 AND DMNED_NOMBRE_EXEMPLAIRE=2) OR (DMNED_ID_DMND=102 AND DMNED_NOMBRE_EXEMPLAIRE=1))
+              AND DMNED_LOT='FILE_BANC' AND DMNED_NUM_GROUPE IS NOT NULL
+              AND ((DMNED_ID_DMND=101 AND DMNED_NOMBRE_EXEMPLAIRE=2
+                    AND DMNED_BLOC_ADRESSE_DESTINATAIRE='NOM FLUX|BAT B|7 voie hors liste|LES PRES BP 42|38001 HORS LISTE')
+                OR (DMNED_ID_DMND=102 AND DMNED_NOMBRE_EXEMPLAIRE=1
+                    AND DMNED_BLOC_ADRESSE_DESTINATAIRE='NOM FLUX|ETAGE 1|2 RUE DU FLUX|38000 GRENOBLE'))
             """) is 2 && await db.Sql("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION") is 1,
             "pièces, destinataire, quantités et groupe d'impression relus en base");
         exiger(await db.Sql("""
@@ -136,5 +156,27 @@ internal static class BancEnveloppes
         exiger(await db.Sql("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ETAT IN ('A','T','R')") is 3 &&
             await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande IN (8,10)") is 2,
             "ouverte, en attente, rejetée, autre origine et autre casse préservées");
+
+        // Les deux pièces restent à envoyer. Le deuxième flux change entre la lecture et l'envoi du premier.
+        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ORIGINE='IG', CMDWB_REFERENCE_COMMANDE='REF2' WHERE CMDWB_ID_CMDWB IN (8,10)");
+        exiger(await EcritureCommandesWeb.LireEnveloppeAsync(cn,db.Agent,g,8,default) is { Pretes:2, PeutEnvoyer:true },
+            "second pli prêt avant changement du flux");
+        await db.AdresserAsync(10,"8305");
+        var parLePremier = await Envoyer(8);
+        var parLeSecond = await Envoyer(10,auto:true);
+        exiger(!parLePremier.Fait && !parLeSecond.Fait &&
+            await EcritureCommandesWeb.LireEnveloppeAsync(cn,db.Agent,g,8,default) is null,
+            "conflit ligne et flux du second membre, pli refusé par les deux entrées, y compris en automatique");
+        exiger(await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE") is 12 &&
+            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 4 &&
+            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL") is 3 &&
+            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE WHERE DMND_ID_DMND IN (108,110) AND DMND_ID_DMND_MERE IS NULL") is 2 &&
+            await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande IN (8,10)") is 2,
+            "aucune mise en file indue, aucun rattachement, les deux choix restent intacts");
+        await db.AdresserAsync(7,"8305");
+        var retenue = await db.Jouer(7,(geste,ct) => EcritureCommandesWeb.RetenirEditionAsync(geste,g,7,107,ct),
+            new() { [RoutesTraitementCommandesWeb.ChampTypes]="N,V", [RoutesTraitementCommandesWeb.ChampQuantite]="1" });
+        exiger(!retenue.Fait && await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande=7") is 0,
+            "aucune pièce retenue pour le flux d'un autre greffe actif");
     }
 }

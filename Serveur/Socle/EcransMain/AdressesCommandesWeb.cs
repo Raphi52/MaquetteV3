@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -21,15 +22,44 @@ public static partial class AdressesCommandesWeb
     // même pour une commande affichée avant la désactivation du compte ou le retrait de son rôle.
     internal static async Task<bool> AutoriseAsync(SqlConnection cn, Appelant agent, string greffe, CancellationToken ct,
         GesteEnCours? geste = null)
+        => await GreffeAutoriseAsync(cn,agent,ct,geste) is { } code && code == greffe;
+
+    private static async Task<string?> GreffeAutoriseAsync(SqlConnection cn, Appelant agent, CancellationToken ct, GesteEnCours? geste)
     {
         const string sql = """
-            SELECT 1 FROM soc.Compte c JOIN soc.Droit d ON d.IdCompte=c.Id
-            WHERE c.Id=@id AND c.CompteWindows=@compte AND c.Desactive=0 AND c.CodeGreffe=@greffe
+            SELECT c.CodeGreffe FROM soc.Compte c JOIN soc.Droit d ON d.IdCompte=c.Id
+            WHERE c.Id=@id AND c.CompteWindows=@compte AND c.Desactive=0
               AND d.Fonction='PROC_COMMANDES_WEB'
             """;
-        SqlParameter[] p = [new("@id",agent.Id),new("@compte",agent.CompteWindows),new("@greffe",greffe)];
+        SqlParameter[] p = [new("@id",agent.Id),new("@compte",agent.CompteWindows)];
         await using var r = geste is null ? await LectureV2.LireAsync(cn,sql,ct,p) : await geste.LireAsync(sql,ct,p);
-        return await r.ReadAsync(ct);
+        return await r.ReadAsync(ct) ? Texte(r,"CodeGreffe") : null;
+    }
+
+    // RigV3Desktop daf4571d, LectureCommandesWeb.cs:321,336-355,561-584 et BaseNonInscrits.cs:148-163.
+    // Contrôler aussi les validées, sous le verrou des commandes en écriture. Un code absent, inconnu,
+    // de test ou fusionné dans CE greffe ne désigne pas un autre greffe actif.
+    internal static async Task<bool> DestinationsValidesAsync(SqlConnection cn, GesteEnCours? geste,
+        string greffe, IEnumerable<string?> codes, CancellationToken ct)
+    {
+        var aVerifier = codes.Where(c => c is not null && c != greffe).ToHashSet(StringComparer.Ordinal);
+        if (aVerifier.Count == 0) return true;
+        Task<SqlDataReader> Lire(string sql, params SqlParameter[] p) => geste is null
+            ? LectureV2.LireAsync(cn,sql,ct,p) : geste.LireAsync(sql,ct,p);
+        bool fusions;
+        await using (var tables = await Lire("SELECT OBJECT_ID('v2.ANCIEN_CODE_GREFFE')"))
+        {
+            await tables.ReadAsync(ct);
+            fusions = !tables.IsDBNull(0);
+        }
+        await using var r = await Lire($"""
+            SELECT g.R_CODEGREFFE_VALEUR FROM v2.CODE_GREFFE g
+            WHERE g.R_CODEGREFFE_VALEUR <> @greffe AND ISNULL(g.R_CODEGREFFE_ETAT,'') <> '0'
+              {(fusions ? "AND NOT EXISTS (SELECT 1 FROM v2.ANCIEN_CODE_GREFFE a WHERE a.ANCIEN_CODE=g.R_CODEGREFFE_VALEUR AND a.NOUVEAU_CODE=@greffe)" : "")}
+            """,new SqlParameter("@greffe",greffe));
+        while (await r.ReadAsync(ct))
+            if (aVerifier.Contains(r.GetString(0).Trim())) return false;
+        return true;
     }
 
     private static string? Vide(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -38,13 +68,32 @@ public static partial class AdressesCommandesWeb
     private static bool France(string? pays) => (Vide(pays)?.ToUpperInvariant() ?? "FRA") == "FRA";
     private static bool CodeComplet(string? cp) => cp is { Length:5 } && cp.All(char.IsAsciiDigit);
 
-    // CoordonneesDestinataireDialogue.cs:153-183, ReferentielPostal.cs:47-48. Le greffe V3 porte v2.COMMUNE
-    // (EcrivainInscriptionsEndettement.cs:2716-2732) et rec.Adresse, pas la base annexe MediaPoste de la V2.
+    // CoordonneesDestinataireDialogue.cs:153-183, ReferentielPostal.cs:9-22,47-48.
+    // Chaque procédure est facultative sur la copie V3. On reste sur la connexion du greffe.
     public static async Task<LocaliteCommande[]> LocalitesAsync(SqlConnection cn, Appelant agent, string greffe,
         RechercheLocalitesCommande recherche, CancellationToken ct)
     {
         var cp = Vide(recherche.CodePostal);
         if (!France(recherche.Pays) || !CodeComplet(cp) || !await AutoriseAsync(cn,agent,greffe,ct)) return [];
+        if (await LectureV2.ValeurAsync(cn,"SELECT OBJECT_ID('dbo.RigChargerCodePostal','P')",ct) is not null)
+        {
+            // ReferentielPostalRepository.cs:41-66, CodeGreffe.cs:16. Colonnes : libellé, localité, INSEE.
+            await using var cmd = new SqlCommand("dbo.RigChargerCodePostal",cn) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.Add("@codePostal",SqlDbType.VarChar,5).Value = cp;
+            cmd.Parameters.Add("@codeGreffeRessort",SqlDbType.Char,4).Value = DBNull.Value;
+            await using var lecteur = await cmd.ExecuteReaderAsync(ct);
+            var postales = new List<LocaliteCommande>();
+            while (await lecteur.ReadAsync(ct))
+            {
+                if (Vide(lecteur[0] as string) is not { } libelle || Vide(lecteur[1] as string) is not { } localite ||
+                    Vide(lecteur[2] as string) is not { } insee) continue;
+                int debut = libelle.LastIndexOf('('), fin = libelle.LastIndexOf(')');
+                if (debut >= 0 && fin > debut && libelle[(debut+1)..fin].Trim() == cp)
+                    postales.Add(new(cp!,localite,insee));
+            }
+            return [.. postales.Distinct()];
+        }
+        // RigV3Desktop daf4571d, EcrivainInscriptionsEndettement.cs:2716-2732.
         var liste = new List<LocaliteCommande>();
         await using var r = await LectureV2.LireAsync(cn, """
             SELECT DISTINCT COALESCE(NULLIF(RTRIM(R_COMMUNE_LOCALITE_POSTALE),''),R_COMMUNE_COMMUNE) AS Ville,
@@ -72,21 +121,33 @@ public static partial class AdressesCommandesWeb
         var localites = await LocalitesAsync(cn,agent,greffe,new(recherche.CodePostal,recherche.Pays),ct);
         if (!localites.Any(l => l.CodeInsee == insee)) return [];
         var voies = new List<(string Mot, string Libelle)>();
-        await using var r = await LectureV2.LireAsync(cn, """
-            SELECT DISTINCT a.NomVoie, COALESCE(t.R_TYPEVOIE_LIBELLE_ECRAN,a.TypeVoie) AS Genre
-            FROM rec.Adresse a LEFT JOIN v2.TYPE_VOIE t ON t.R_TYPEVOIE_VALEUR=a.TypeVoie
-            WHERE a.CodeInsee=@commune AND a.CodePostal=@cp AND (a.Pays IS NULL OR a.Pays='FRA')
-              AND a.NomVoie IS NOT NULL AND a.TypeVoie IS NOT NULL AND a.EstInconnue=0
-            ORDER BY a.NomVoie, Genre
-            """,ct,new SqlParameter("@commune",insee),new SqlParameter("@cp",recherche.CodePostal.Trim()));
-        while (await r.ReadAsync(ct))
-            if (Texte(r,"NomVoie") is { } nom) voies.Add((nom,Joindre(Texte(r,"Genre"),nom)));
-        // CoordonneesDestinataireDialogue.cs:188-209, ReferentielPostal.cs:94-98.
-        if (voies.Any(v => Comparable(v.Libelle) == cherche)) return [];
-        return [.. voies.Where(v => Comparable(v.Mot).StartsWith(cherche,StringComparison.Ordinal))
+        if (await LectureV2.ValeurAsync(cn,"SELECT OBJECT_ID('dbo.RigChargerVoieDeLaCommune','P')",ct) is not null)
+        {
+            // ReferentielPostalRepository.cs:23-38,55-66. Garder l'ordre du mot directeur et ignorer la ligne vide.
+            await using var cmd = new SqlCommand("dbo.RigChargerVoieDeLaCommune",cn) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("@codeINSEE",insee);
+            await using var r = await cmd.ExecuteReaderAsync(ct);
+            while (await r.ReadAsync(ct))
+                if (Vide(r[3] as string) is { } libelle) voies.Add((Vide(r[0] as string) ?? "",libelle));
+        }
+        else
+        {
+            await using var r = await LectureV2.LireAsync(cn, """
+                SELECT DISTINCT a.NomVoie, COALESCE(t.R_TYPEVOIE_LIBELLE_ECRAN,a.TypeVoie) AS Genre
+                FROM rec.Adresse a LEFT JOIN v2.TYPE_VOIE t ON t.R_TYPEVOIE_VALEUR=a.TypeVoie
+                WHERE a.CodeInsee=@commune AND a.CodePostal=@cp AND (a.Pays IS NULL OR a.Pays='FRA')
+                  AND a.NomVoie IS NOT NULL AND a.TypeVoie IS NOT NULL AND a.EstInconnue=0
+                ORDER BY a.NomVoie, Genre
+                """,ct,new SqlParameter("@commune",insee),new SqlParameter("@cp",recherche.CodePostal.Trim()));
+            while (await r.ReadAsync(ct))
+                if (Texte(r,"NomVoie") is { } nom) voies.Add((nom,Joindre(Texte(r,"Genre"),nom)));
+        }
+        // CoordonneesDestinataireDialogue.cs:188-209, ReferentielPostal.cs:84-98.
+        var proposees = voies.Where(v => Comparable(v.Mot).StartsWith(cherche,StringComparison.Ordinal))
             .Concat(voies.Where(v => Comparable(v.Libelle).Contains(cherche,StringComparison.Ordinal)))
-            .Select(v => v.Libelle).Distinct(StringComparer.OrdinalIgnoreCase).Take(10)
-            .Select(libelle => new VoieCommande(libelle,Joindre(numero,libelle)))];
+            .Select(v => v.Libelle).Distinct(StringComparer.OrdinalIgnoreCase).Take(10).ToArray();
+        if (proposees is [var seule] && Comparable(seule) == cherche) return [];
+        return [.. proposees.Select(libelle => new VoieCommande(libelle,Joindre(numero,libelle)))];
     }
 
     // CoordonneesDestinataireRepository.cs:19-53,92-101. L'adresse EDI sert à la saisie.
@@ -94,7 +155,7 @@ public static partial class AdressesCommandesWeb
     private sealed record Source(string Etat, int? Correction, string? Nom, AdresseLivraison Adresse,
         DestinataireCommande Effectif, FluxCommandeWeb Flux, bool FluxAbsent);
 
-    private static async Task<Source?> SourceAsync(SqlConnection cn, int id, string? greffe, GesteEnCours? geste, CancellationToken ct)
+    private static async Task<Source?> SourceAsync(SqlConnection cn, int id, string greffe, GesteEnCours? geste, CancellationToken ct)
     {
         var sql = $"""
             SELECT c.CMDWB_ETAT, c.CMDWB_NOM_REQUERANT, c.CMDWB_ID_ADRBS_CORRIGEE, c.CMDWB_FLUX,
@@ -105,11 +166,18 @@ public static partial class AdressesCommandesWeb
             LEFT JOIN rec.Adresse a ON a.Id=COALESCE(c.CMDWB_ID_ADRBS_CORRIGEE,c.CMDWB_ID_ADRBS)
             LEFT JOIN v2.TYPE_VOIE t ON t.R_TYPEVOIE_VALEUR=a.TypeVoie
             LEFT JOIN v2.PAYS p ON p.R_PAYS_VALEUR=a.Pays
-            WHERE c.CMDWB_ID_CMDWB=@id AND (@greffe IS NULL OR c.CMDWB_CODE_GREFFE=@greffe)
+            WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@greffe
             """;
-        SqlParameter[] p = [new("@id",id),new("@greffe",(object?)greffe ?? DBNull.Value)];
-        await using var r = geste is null ? await LectureV2.LireAsync(cn,sql,ct,p) : await geste.LireAsync(sql,ct,p);
-        if (!await r.ReadAsync(ct)) return null;
+        SqlParameter[] p = [new("@id",id),new("@greffe",greffe)];
+        Source? source;
+        await using (var r = geste is null ? await LectureV2.LireAsync(cn,sql,ct,p) : await geste.LireAsync(sql,ct,p))
+            source = await r.ReadAsync(ct) ? LireSource(r) : null;
+        if (source is null || !await DestinationsValidesAsync(cn,geste,greffe,[source.Flux.CodeGreffe],ct)) return null;
+        return source;
+    }
+
+    private static Source? LireSource(SqlDataReader r)
+    {
         var correction = r["CMDWB_ID_ADRBS_CORRIGEE"] as int?;
         if (correction.HasValue && r["Id"] is DBNull) return null;
         var brut = r["CMDWB_FLUX"] as byte[];
@@ -178,8 +246,9 @@ public static partial class AdressesCommandesWeb
     {
         if (!(await EditionsV2.ColonnesAsync(geste,"v2.COMMANDE_WEB",ct)).Contains("CMDWB_ID_ADRBS_CORRIGEE"))
             return (recu,null);
-        var s = await SourceAsync(geste.Base,id,null,geste,ct);
-        if (s is null || s.FluxAbsent || s.Flux.Illisible) return (null,"livraison absente ou illisible");
+        var greffe = await GreffeAutoriseAsync(geste.Base,geste.Agent,ct,geste);
+        if (greffe is null || await SourceAsync(geste.Base,id,greffe,geste,ct) is not { } s) return (null,AccesRefuse);
+        if (s.FluxAbsent || s.Flux.Illisible) return (null,"livraison absente ou illisible");
         // EditionsCommandeWebV2.cs:144-151. La correction reste autorisée pour un pays étranger.
         if (s.Effectif.CodePays is { Length: > 0 } pays && pays != "FR")
             return (null,"l'édition ne prend pas en charge une adresse à l'étranger");
