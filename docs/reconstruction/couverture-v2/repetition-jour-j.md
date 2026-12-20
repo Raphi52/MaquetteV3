@@ -1,7 +1,116 @@
 # Répétition du jour J sans la base V2
 
-Deux répétitions, la plus récente d'abord. Le résumé et la liste de ce qui casse sont dans `README.md` ; ici, le déroulé, les commandes et
+Trois répétitions, la plus récente d'abord. Le résumé et la liste de ce qui casse sont dans `README.md` ; ici, le déroulé, les commandes et
 les chiffres lus.
+
+# Passe 3 — 20/12/2026, 20:57 → 22:25 (lot 9 du plan-5c192605, fil conv-3021)
+
+La répétition de la passe 2 (plus bas), rejouée sur le **code réuni de la passe 3** (`a217d3f1`, égal à `main` au départ ; lots 1 à 8 et
+10 à 17 compris), avec la demande du chef : minutes REDA, lettre LRAR, plieuse de test, preuves et AR, annonce BODACC neuve, liasse INPI et PDF
+d'un dépôt, base V2 coupée ; puis les contrôles de la passe 2.
+
+## En bref
+
+| Étape | Commande | Code | Résultat lu |
+|---|---|---|---|
+| Compilation | `.\compiler.ps1` | **0** | application, serveur et écrans React |
+| SQL jetable | `docker run … -e MSSQL_COLLATION=French_CI_AS -e TZ=Europe/Paris -p 127.0.0.1:14319:1433 --name rigv3-sql-lot9p3 mcr.microsoft.com/mssql/server:2022-latest` | 0 | identité relue avant chaque bascule : `@@SERVERNAME = 84c4102db944`, port 14319, SQL 2022 CU28, French_CI_AS, heure de Paris ; le script de bascule refuse tout autre serveur |
+| Transfert **avec** les paramètres d'échange (REC-016) | `RigV3.Repetition donnees-dev --greffe 3801 --echanges …` | **1** | « REC-016 : RepriseCommune__CommunV2 doit designer une copie commune locale autorisee en lecture ». **Aucune copie de COMMUN_RIG** n'existe sur ce poste (sur 14330, seules des bases communes de banc ; RIG_DEV n'a pas `RIG_PARAMETRE`) : **référence manquante, rien d'injecté** |
+| Transfert sans `--echanges` | `RigV3.Repetition donnees-dev --greffe 3801 …` (20:58 → 21:07) | **0** | copie 219,2 s, 860 tables, 0 anomalie ; transfert 288,3 s, 859 tables dont **367 par une règle provisoire**, **999 157 lignes, 0 rejet** ; contrôle 24,4 s : 286 967 lignes comparées, **0 écart, 0 lien orphelin**, 0 ligne sans correspondance ; 41 modèles de courriel repris. `soc.Greffe.Serveur` de la commune = `127.0.0.1,14319` (le piège du lot 16, une copie qui vise 14330, est absent) |
+| Feu vert | `RigV3.Repetition feu --rapports` | **4 (ROUGE)** | mêmes 4 rouges qu'aux passes 1 et 2 : 1 base sur 40, copie réduite, **367 tables provisoires**, retard de recopie non mesuré ; tenus : fenêtre de nuit (**4 min 48 s**), chaque rejet a sa règle, contrôle sans écart. Aucune condition assouplie |
+| Gabarits REDA | `gabarits-reda --greffe 3801` | **1** | `C:\RIG\Reda\3801\Editions` absent de ce poste |
+| | `gabarits-reda --greffe 3801 --dossier C:\RIG\Reda\3899\Editions` | 0 | 10 lus, 10 ajoutés dans `soc.GabaritReda` : l'étape manuelle documentée du jour J, faite avec les gabarits de test 3899 (ceux des bancs) |
+| Bancs, base V2 en ligne | `.\tests.ps1 SansV2` | **0** | |
+| | `.\tests.ps1 Echanges` (`RIGV3_BODACC_REFERENCE` et `RIGV3_FORMALITES_REFERENCE` = RIG_DEV) | **0** | 350 contrôles OK, 195 s (détail plus bas) |
+| | `.\tests.ps1 Editions` (avant les gabarits) | 1 | 8 échecs sur 1 279 : 7 « Gabarit REDA absent pour ce greffe » (le transfert ne reprend pas les gabarits), 1 Kbis (ci-dessous) |
+| Base V2 de la copie **hors ligne** (21:29:31) | `ALTER DATABASE … SET OFFLINE` par le script qui vérifie l'identité | 0 | état relu `OFFLINE` ; base V3 et commune `ONLINE` |
+| | `.\tests.ps1 Editions` (21:29 → 21:46) | **1** | **1 414 OK, 1 échec** : le Kbis (ci-dessous). Les 7 REDA passent |
+| Serveur de la copie, base V2 hors ligne | `.\verifier-copie.ps1 -Compte ADMINISTRATEUR -Capture …` (passes c et d, 21:58 → 22:05) | **0** | serveur `http://127.0.0.1:5102` ; « copie V2 injoignable : le jeu en place sert tel quel » ; capture lue : « Correction d'instance » de la base 3801, 200 lignes sur 49 847 |
+| | balayage des lectures (277 appels) | — | **0 × 500** ; 195 × 200, 6 × 400, 4 × 403, 1 × 404, 69 × 405, 2 × 409 |
+| | route du « Visualiser » sur 3 demandes réelles | — | minute REDA 4432476, lettre LRAR 4427122, formulaire LRAR 4435276 : HTTP 200, documents fabriqués (ci-dessous) |
+| Base V2 remise en ligne | `ALTER DATABASE … SET ONLINE`, après chaque phase (sortie du script, même sur erreur) | 0 | état relu `ONLINE` à 21:58:25 puis à 22:04:55 |
+| Parcours complet | `.\tests.ps1 ParcoursComplet -Detail`, `RIGV3_SQL` = le conteneur (22:05 → 22:08) | 1 | **166 / 193** ; PROC_DCA « Creer fait, relu » ; **une ligne nouvellement rouge** (ci-dessous) |
+| Reprise, deux passages | `.\tests.ps1 RepriseCommune` puis `RecopieTransfert`, deux fois (22:09 → 22:22) | **0, 0, 0, 0** | |
+| Critères des lots 1 et 5 | `.\tests.ps1 EcransGeneresBase` puis `ApercuEdition` (22:23 → 22:27) | **0, 0** | 193 s et 50 s |
+| Inventaire | `.\tests.ps1 CouvertureV2 -Detail` | **0** | 1 rouge trouvé et corrigé (PROC_EPENATTENTE sans priorité, ci-dessous) |
+
+## Bout en bout, base V2 coupée
+
+- **Minutes REDA, sans pièces** : `EditionsCheck`, base V2 hors ligne, refait les 5 minutes de l'audience du 24/03/2026 (décisions 449665,
+  449917, 449920, 449921, 449922) et les compare à RIG v2 : corps caractère pour caractère, mots, 10 champs, DataMatrix module par module,
+  en-têtes, **sans écart**. Sur le serveur de la copie, la minute jamais produite 4432476 (décision 448842) rend son paquet par la route du
+  « Visualiser » : jugement, en-tête et fin Word (OLE), texte d'en-tête de page « 2025R00457 - 2609000015 / %PAGE% », 2 DataMatrix PNG,
+  `Annexes = null` — juste : la décision est « avec pièce numérisée » mais n'a **aucun lien** dans `v2.VIDIGED_DJ` (relu en SQL), et
+  `REDA_PRINT_PIECES_NUM = 1`. L'assemblage par le Word du poste est joué par `.\tests.ps1 ApercuEdition` (code 0), pas sur cette minute.
+- **Minutes REDA, avec pièces** : la copie n'a **aucune minute à produire qui ait des pièces** (1 seule minute à produire, ci-dessus).
+  Preuve par le banc seul : réglage 0 ou 1 respecté, pièce sans PDF refusée, et pour les décisions RIG v2 4427784 et 4428022 : 6 pages de
+  jugement puis 26 pages de pièces, **26 / 26 numéros identiques** à la V2 (le contenu des scans n'est pas comparé).
+- **Lettre LRAR depuis les données V3** : 4427122 — 16 champs sans écart, 19 / 19 paragraphes, 1 724 / 1 724 glyphes, 2 / 2 images ; lettre
+  seule, un pli EDT, un PDF identique (EditionsCheck) ; rouverte par la route du « Visualiser » du serveur coupé de la V2 : Word de 119 808
+  octets. Formulaire 4435276 : 6 champs, 701 / 701 glyphes, Word de 31 232 octets. **Code-barres non lisible des deux côtés** (0 / 3, police
+  Code 128 amitel absente du poste) : limite, pas un écart.
+- **PDF reçu une fois par la plieuse de test, puis preuve et AR** : `EchangesCheck` LRAR, 94 contrôles OK — plis importés dans la base
+  jetable de la plieuse de test, aucune remise réelle ; preuve de dépôt EDT0000001010 comparée au flux V2 ; pli perdu 1601 ; remise en file
+  sans second pli. **Joué sur les bases jetables du banc, pas sur la copie de répétition** (le serveur de la copie a ses échanges inactifs :
+  les activer demanderait une plieuse et des réglages fabriqués).
+- **Annonce BODACC neuve** : `EchangesCheck` BODACC, 146 contrôles OK — ITRCI, ITRCM, ITPCL et ITDPC : chacun un ZIP local, un avis neuf,
+  XSD DILA, 0 erreur ; A_PCL en saisie indépendante ; bordereau PCL à 2 après le dépôt local et à 3 après la seule confirmation ; reprise ;
+  second passage sans écart. Les 2 277 avis de la copie partagée ne sont pas touchés. Même réserve : bases du banc.
+- **Liasse INPI reçue, PDF d'un dépôt** : `EchangesCheck` INPI, 37 contrôles OK, dont « base V2 du témoin hors ligne, dossier de reprise
+  retiré et catalogue VidiGED vide » et « 24 mêmes actes, 1 zip » ; INPI_FORMA création 15 / 15 pièces, modification 12 / 12, 0 écart, PDF
+  fabriqués. Aucun export authentique de PDF de dépôt n'existe : la comparaison porte sur le PDF refait.
+- **Aucune sortie réelle** : aucun envoi, aucune impression, aucun paiement, aucune remise de courrier ; aucun accès à un greffe.
+
+## Contrôles de la passe 2 rejoués
+
+- **Parcours complet : 166 / 193, comme à la passe 2, mais pas les mêmes 27 rouges.** `PROC_FCLIENT` est devenu vert. **La ligne
+  « Formalités › Commandes web » (PROC_COMMANDES_WEB, `Pont/EcranCommandesWeb*.cs`) est nouvellement rouge** : « Valider 3700001 sur le
+  dossier 2001B00002 : « Commande inaccessible pour cet agent ou ce greffe. » » (`AdressesCommandesWeb.AccesRefuse`, contrôle d'accès de
+  `Serveur/Socle/EcransMain/EcritureCommandesWeb.cs:156-159` ou `:202`). La ligne Jarvitel, déjà rouge, reçoit le même refus (403). Ce
+  contrôle vient des commits « commandes web » du 20/12 (conv-2960 à conv-2999 : `e54a0c09`, `1f385ff7`, `d7b5d72c`, `b9521396`, `c58a036c`),
+  **hors de la passe 3** et hors des fichiers de ce lot : **non corrigé, signalé** à conv-2999 (message msg-24bd3666). Les 26 autres
+  rouges sont ceux des passes 1 et 2 (22 Expresso, OUVERTURE_DOSSIER, PROC_PREMIERS_PAS, PROC_TOUCHES, Jarvitel). Aucun ne vient de la base V2.
+- **PROC_DCA « Créer »** : vert, « Creer fait, relu ».
+- **Balayage** : comparé ligne à ligne à la passe 2 : 273 statuts identiques, **4 passent de 200 à 403** (`/recopie/{greffe}/ecarts`,
+  `/recopie/{greffe}/ecarts/alerte`, `/socle/{greffe}/comptes`, `/socle/{greffe}/droits/journal`). Cause : le compte. La passe 2 jouait
+  l'agent de l'utilisateur ; `verifier-copie.ps1` le refuse désormais, la passe 3 joue ADMINISTRATEUR, qui n'a ni la gestion des comptes
+  (`Serveur/Socle/Comptes/ModuleComptes.cs:71-75`, `RequireAuthorization(gestion)`) ni la désignation pour les écarts
+  (`Serveur/Recopie/ModuleConflits.cs:45-48`). Pas une régression.
+- **133 documents de la passe 2** : non refaits un par un sur la copie ; leurs modèles sont rejoués par `EditionsCheck` (1 414 contrôles OK,
+  base V2 coupée).
+
+## Contrôles impossibles à rejouer, et pourquoi
+
+1. **Kbis « Visualiser » d'une demande non produite** (`EditionsCheck`, 1 échec, base V2 en ligne ou non) : la demande que le banc cherche
+   n'existe que dans la base V3 de la copie partagée (créée là par la V3 au lot 3) ; une copie **neuve** de la V2 n'en a aucune (`0 non
+   produites`). La créer à la main contournerait l'échec : **rien n'est ajouté**. Les 14 Kbis comparés à RIG v2 passent.
+2. **REC-016** (`--echanges`) : pas de copie de COMMUN_RIG sur ce poste. Les paramètres d'échange ne sont donc pas repris dans cette copie ;
+   les bancs Echanges posent les leurs.
+3. **Plieuse, preuves et AR, BODACC, INPI sur la copie de répétition** : seulement sur les bases jetables des bancs (ci-dessus).
+4. **Gabarits REDA du greffe 3801** : absents du poste ; ceux de 3899 ont servi.
+5. **Lecture du code-barres de 3801_JLRAR** : police absente, 0 / 3 des deux côtés.
+6. **PDF authentique d'un dépôt INPI** : aucun export n'existe.
+7. **Minute REDA avec pièces sur une demande réelle** : aucune dans une copie neuve.
+
+## Ce que la répétition a trouvé
+
+1. **Une ligne « partiel » sans priorité sortait du reste** : PROC_EPENATTENTE, passée de « couvert » à « partiel » au lot 17, gardait la
+   priorité « — ». Le banc ne le voyait pas. Corrigé : priorité 9 (P1) (usage 3 : 3 070 demandes depuis 2025 × gravité 3) dans
+   `ecrans.md:183`, et contrôle ajouté à `tests/CouvertureV2Check/Program.cs` : rouge avant (code 1, « PROC_EPENATTENTE »), vert après (code 0).
+2. **Une copie neuve n'emporte pas tout ce que les bancs supposent** : les gabarits REDA (commande manuelle `gabarits-reda`, à faire au jour
+   J), la demande Kbis créée par la V3 (point 1 ci-dessus), les paramètres de COMMUN_RIG (REC-016).
+3. **La ligne `BodaccV2.cs` de `dependances-v2.md` était périmée** (« XML et bordereau faits par le VB6 ») : réécrite, elle reste « partiel ».
+4. **Le serveur de la copie a d'abord refusé de démarrer** (passe b, 21:50) : `FileNotFoundException` sur `RigV3.Contrats` ; le dossier de
+   sortie de ce démarrage n'avait que 62 fichiers, contre 78 pour celui bâti au même moment par un autre fil. Relancé tel quel à 21:58, il
+   a démarré (passes c et d). Cause non établie ; pas liée à la V2.
+
+## Fin et état du SQL isolé
+
+- Base V2 de la copie : `ONLINE`, relue à 22:04:55 (les trois bases de la copie `ONLINE`).
+- `.\verifier-copie.ps1 -Fermer` joué à la sortie de chaque phase.
+- Le conteneur `rigv3-sql-lot9p3` est arrêté en fin de lot (`docker stop`), ses bases gardées : `docker start rigv3-sql-lot9p3` le reprend,
+  `docker rm -f rigv3-sql-lot9p3` le supprime. Le SQL partagé (14330) n'a été que lu, en SELECT ; RIG_DEV n'a été que lu.
+- Rapports du transfert : `%TEMP%\lot9p3\rapports\repetition-20261220-205828.md` (et l'échec REC-016 `-205822`), hors du dépôt.
 
 # Passe 2 — 19/12/2026, 22:57 → 23:35 (lot 9 du plan-e9308773, fil conv-2910)
 

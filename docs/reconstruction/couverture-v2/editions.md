@@ -86,6 +86,8 @@ rangé, imprimé ni envoyé sans RIG v2.
 | Modèles de la table MAQUETTE | 1096 | 135 | 218 | 743 | 0 | 12,3 % |
 | Codes lot 1 demandés depuis 2025 | 59 | 2 | 10 | 47 | 0 | 3,4 % |
 
+Re-mesuré le 20/12/2026 sur le code réuni de la passe 3 (lot 9 du plan-5c192605, commit `a217d3f1`, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : mêmes chiffres ; reste 545 / 961 / 57, P1 1 / 583 / 57. REDA, 3801_JLRAR, PROC_EPENATTENTE et PROC_IMPLEG restent « partiel » (limites dans `repetition-jour-j.md`, passe 3).
+
 Chiffres recopiés de `.\tests.ps1 CouvertureV2 -Detail` (code 0), relancé au lot 14 du plan-e9308773 le 20/12/2026 sur le commit
 `83b1dc13` (tous les lots de la passe 2 réunis, lot 13 compris) et les homonymes alignés par le lot 14 (`BORDLRAR_LOT2` et
 `ETCREA_AVIS_3801` partiel → couvert, `EXPRESSO_RELCPTEPC_NET` absent → couvert, `ETCREA_BORD_3801` absent → partiel), bloc « MESURE ».

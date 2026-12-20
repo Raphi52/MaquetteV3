@@ -70,6 +70,10 @@ foreach (var (nom, tables) in inventaire)
         sansPreuve.AddRange(cites.Where(c => !File.Exists(Path.Combine(racine, c))).Select(c => $"{l.Cle} cite {c}, introuvable"));
     }
     Exiger(sansPreuve.Count == 0, $"{nom} : chaque ligne « couvert » cite un fichier V3 qui existe" + Exemples(sansPreuve));
+    // Lot 9 de la passe 3 : une ligne repassée « partiel » sans priorité (PROC_EPENATTENTE, « — » gardé du temps où elle était
+    // « couvert ») sortait du reste par priorité sans que le banc rougisse.
+    var sansPriorite = lignes.Where(l => l.Statut is "partiel" or "absent" && l.Priorite == "sans").Select(l => l.Cle).ToList();
+    Exiger(sansPriorite.Count == 0, $"{nom} : chaque ligne « partiel » ou « absent » porte sa priorité « (Pn) »" + Exemples(sansPriorite));
 }
 
 // --- 1. completude contre les sources V2.

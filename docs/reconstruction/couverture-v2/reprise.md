@@ -27,6 +27,8 @@ Mis à jour par le lot 5 (fil conv-2862), 19/12/2026 : règles définitives à l
 |---|---|---|---|---|---|---|
 | Tables de RIG_DEV | 863 | 492 | 370 | 0 | 1 | 57,1 % |
 
+Re-mesuré le 20/12/2026 sur le code réuni de la passe 3 (lot 9 du plan-5c192605, commit `a217d3f1`, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : mêmes chiffres. Le transfert de la répétition a gardé 367 tables sur règle provisoire (feu vert rouge). REC-016 (`--echanges`) refusé faute de copie locale de COMMUN_RIG : référence manquante, rien d'injecté.
+
 Règles déclarées pour des tables absentes de RIG_DEV (facultatives) : aucune.
 
 ## Lot 5 — règles définitives à la place des provisoires (19/12/2026)

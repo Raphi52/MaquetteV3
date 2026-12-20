@@ -45,6 +45,8 @@ dossier, elle ne l'envoie pas encore (envoi CFT : reste à faire). Détail, preu
 | Programmes des sources | 123 | 1 | 12 | 92 | 18 | 1,0 % |
 | Échanges par partenaire | 12 | 0 | 5 | 7 | 0 | 0,0 % |
 
+Re-mesuré le 20/12/2026 sur le code réuni de la passe 3 (lot 9 du plan-5c192605, commit `a217d3f1`, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : mêmes chiffres ; reste 104 programmes (38 / 14 / 49 / 3) et 12 échanges (11 / 1 / 0 / 0). Les lots 2 à 8 de la passe 3 ont enrichi les lignes BODACC, INPI / RNE et LRAR électroniques sans en couvrir aucune : envoi extérieur, retours et autres formalités restent à faire.
+
 Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 CouvertureV2 -Detail`, code 0), puis relancé au lot 13 le 20/12/2026 sur le commit `5cedd37f` (lots 11 et 12 compris) : mêmes chiffres, bloc « MESURE » ; bloc « RESTE PAR PRIORITÉ » (P1 / P2 / P3 / P4) : programmes 104 (38 / 14 / 49 / 3), partenaires 12 (11 / 1 / 0 / 0). Fin de la passe 1 : programmes 1 / 7 / 97 / 18, partenaires 0 / 1 / 11 / 0. Passés « partiel » à la passe 2 : EdiPlieuse et « LRAR électroniques » (lot 5), EdiBodacc et « BODACC » (lot 6), EdiINPISupDoubleOrig et « INPI / RNE » (lot 7), EdiFluxGenerique, EdiDematPjControle et « Dépôts dématérialisés » (lot 8).
 
 ## 1. Programmes de RIG v2
