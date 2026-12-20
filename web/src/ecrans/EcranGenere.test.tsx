@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere, type VueLignesEcran } from './EcranGenere'
+import { Annonce, ChampSaisie, TuileLue, ZoneLire, ZoneSaisir } from './formes/commun'
+import { contraste, meler } from '../accueil/nouveau/habits'
 import type { ChampEcranVue, DescripteurEcranVue, FormeEcranVue, LigneEcranVue, TypeChampVue } from '../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { cellulesDonnees, premiereDonnee } from '../test/cellules'
@@ -78,21 +80,6 @@ function sansEscalier(container: HTMLElement) {
   expect([...container.querySelectorAll('button')].some((b) => /\d+\/\d+/.test(b.textContent ?? ''))).toBe(false)
   expect(container.querySelector('.rig-tcw__escalier, .rig-tcw__valider-compte')).toBeNull()
 }
-
-describe('EcranGenere : l’aiguilleur monte le composant de la forme', () => {
-  const formes: FormeEcranVue[] = ['File', 'Consultation', 'Fiche', 'Saisie', 'Referentiel', 'Etat', 'Audience', 'Operation']
-  for (const forme of formes) {
-    it(`forme ${forme}`, async () => {
-      const partiel: Partial<DescripteurEcranVue> = forme === 'Saisie'
-        ? { forme, marches: descripteur().sections, sections: [] }
-        : forme === 'Referentiel' || forme === 'Etat' ? { forme, colonnes: [champ('Libellé'), champ('Montant', 'Montant')] }
-        : { forme }
-      const { forme: monte, container } = await monter(descripteur(partiel))
-      expect(monte()).toBe(forme)
-      sansEscalier(container)
-    })
-  }
-})
 
 describe('Forme File : une file de travail', () => {
   // Les gestes en lot sont dans la barre noire de selection sous la liste (ListeModerne.BarreSelection, conv-2427, 09/12/2026) : son
@@ -1280,7 +1267,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
 // L'HABIT DES REFERENCES (plan-72560f4a, lot 9, 19/12/2026 ; regle « Habit des ecrans » de web/README.md) : chaque forme suit Commandes web
 // et le nouvel accueil -- la peinture du theme derriere la racine (.rig-eg::before et ::after, rig-accueil.css), et chaque zone posee sous
 // elle en PANNEAU (.rig-panneau) que la portee de rig-panneaux.css, chargee la derniere, peint de la matiere choisie dans les reglages
-// (selon le theme, Clair, Sombre, Verre). Le juge final du plan l'a vu manquer aux quatre ecrans neufs ; leurs formes sont jouees ici.
+// (selon le theme, Clair, Sombre, Verre). On monte chaque forme avec ses donnees, y compris les deux listes de la saisie.
 // Les regles sont lues dans les feuilles et jouees sur le vrai DOM (src/test/feuille.ts), comme pour le dossier (Visionneuse.test.tsx).
 describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en panneaux (habit des references)', () => {
   const regles = ['wwwroot/rig-accueil.css', 'wwwroot/rig-listes.css', 'wwwroot/rig-ecrans-generes.css'].flatMap((f) => lireRegles(lireDepot(f)))
@@ -1288,18 +1275,27 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
   /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant la portee .rig-panneau. */
   const devant = (p: Element, liste = regles) =>
     auRepos(p, liste).filter((r) => PEINT.test(r.declarations) && !/^\.[\w-]+$/.test(r.selecteur)).map((r) => r.selecteur)
-  // Les formes des quatre ecrans neufs (Pont/EcransGeneres : Surveiller.cs, ModifierAffaire.cs, ModifierEnvois.cs), et leurs zones.
-  const quatre: [string, DescripteurEcranVue, string[]][] = [
-    ['File (Publicités en attente)', descripteur({ parametres: [champ('Date de publication', 'Date')] }), ['rig-criteres', 'rig-lm']],
-    ['Operation (Changer le juge-commissaire)', descripteur({ forme: 'Operation', valider: 'Changer le juge-commissaire' }), ['rig-criteres', 'rig-lm']],
-    ['Referentiel (Documents à transmettre)', descripteur({ forme: 'Referentiel', colonnes: [champ('Document'), champ('Reçu le', 'Date')] }), ['rig-lm']],
-    ['Audience (Impression légale)', descripteur({ forme: 'Audience', gestes: ['Imprimer'], parametres: [champ('Date d’audience', 'Date'), champ('Chambre')] }),
-      ['rig-criteres', 'rig-lm']],
-  ]
+  const criteresEtListe = ['rig-criteres', 'rig-lm']
+  const exemples = {
+    File: { parametres: [champ('Date de publication', 'Date')] },
+    Consultation: { criteres: ['SIREN', 'Dénomination'] },
+    Fiche: { valider: 'Enregistrer' },
+    Saisie: { marches: descripteur().sections, sections: [] },
+    Referentiel: { colonnes: [champ('Document'), champ('Reçu le', 'Date')] },
+    Etat: { parametres: [champ('Période', 'Periode')], colonnes: [champ('Libellé'), champ('Montant', 'Montant')] },
+    Audience: { gestes: ['Imprimer'], parametres: [champ('Date d’audience', 'Date'), champ('Chambre')] },
+    Operation: { valider: 'Changer le juge-commissaire' },
+  } satisfies Record<FormeEcranVue, Partial<DescripteurEcranVue>>
+  const formes = (Object.keys(exemples) as FormeEcranVue[]).map((forme) => ({
+    forme, d: descripteur({ forme, ...exemples[forme] }),
+    zones: forme === 'Saisie' ? ['rig-lm', 'rig-lm'] : forme === 'Referentiel' ? ['rig-lm'] : criteresEtListe,
+  }))
   const zone = (e: Element) => [...e.classList].find((c) => c === 'rig-criteres' || c === 'rig-lm') ?? e.className
 
-  it.each(quatre)('%s : sous la racine, chaque zone est un panneau ; rien d\'autre ne tombe sur la peinture', async (_, d, zones) => {
-    const { container } = await monter(d)
+  it.each(formes)('$forme : sous la racine, chaque zone est un panneau et un seul', async ({ forme, d, zones }) => {
+    const { container, forme: montee } = await monter(d)
+    expect(montee()).toBe(forme)
+    sansEscalier(container)
     const racine = container.querySelector('.rig-proc__corps.rig-eg')!
     expect([...racine.children].map(zone)).toEqual(zones)
     for (const e of racine.children) expect(e.classList.contains('rig-panneau'), e.className).toBe(true)
@@ -1307,7 +1303,7 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
     expect(racine.querySelectorAll('.rig-panneau .rig-panneau')).toHaveLength(0)
   })
 
-  it.each(quatre)('%s : seule une regle d\'une classe seule peut poser le fond, l\'ombre ou le flou d\'un panneau', async (_, d) => {
+  it.each(formes)('$forme : seule une regle d\'une classe seule peut poser le fond, l\'ombre ou le flou d\'un panneau', async ({ d }) => {
     const { container } = await monter(d)
     const panneaux = [...container.querySelectorAll('.rig-eg > .rig-panneau')]
     expect(panneaux.length).toBeGreaterThan(0)
@@ -1329,26 +1325,118 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
       expect(regles.find((r) => r.selecteur === `.rig-eg${p}`)!.declarations).toBe(regles.find((r) => r.selecteur === `.rig-tcw${p}`)!.declarations)
     }
     expect(regles.find((r) => r.selecteur === '.rig-eg::before')!.declarations).toContain('background: var(--rig-peinture)')
-    const { container } = await monter(quatre[3]![1])
+    const { container } = await monter(descripteur({ forme: 'Audience', ...exemples.Audience }))
     const racine = auRepos(container.querySelector('.rig-eg')!, regles).map((r) => r.declarations).join(';')
     expect(racine).toContain('position: relative; isolation: isolate; background: var(--rig-fond)')
   })
 
-  it.each(quatre)('%s : les couleurs que l\'habit pose dans les panneaux sont des jetons que le panneau re-declare', async (_, d) => {
+  const habit = lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css'))
+  const permis = jetonsDuPanneauCss()
+  it('la sélection garde la fiche ancrée au tableau sous les critères et au-dessus des actions', async () => {
+    const { container } = await monter(descripteur({ forme: 'Fiche' }))
+    fireEvent.click(container.querySelector('.rig-lm-criteres')!)
+    fireEvent.click(container.querySelector('tbody .rig-eg-case-cellule input')!)
+    fireEvent.click(container.querySelector('tbody .rig-lm-identite')!)
+    const cadre = container.querySelector('.rig-table-cadre')!
+    expect(container.querySelector('.rig-lm-selection')).not.toBeNull()
+    expect(container.querySelector('.rig-lm-fiche')).not.toBeNull()
+    expect(auRepos(cadre, regles).some((r) => r.declarations.includes('anchor-name: --rig-lm-tableau'))).toBe(true)
+  })
+
+  // jsdom ne charge pas les feuilles de l'application. Monter leurs règles avec le composant
+  // pour mesurer aussi les couleurs héritées quand le panneau inverse la lumière du thème.
+  const peau = [
+    ...regles.filter(({ selecteur }) => /^\.(rig-eg|rig-saisie-champ|rig-etat|rig-lm-titre)/.test(selecteur)),
+    ...lireRegles(lireDepot('wwwroot/rig-panneaux.css')),
+  ].map(({ selecteur, declarations }) => `${selecteur} {${declarations}}`).join('\n')
+  function hex(css: string) {
+    const nombres = css.match(/[\d.]+/g)!
+    const facteur = css.startsWith('color(srgb') ? 255 : 1
+    return '#' + nombres.slice(0, 3).map((v) => Math.round(Number(v) * facteur).toString(16).padStart(2, '0')).join('')
+  }
+  const couleur = (e: Element) => hex(getComputedStyle(e).color)
+  const inverses = [['porcelaine', 'sombre'], ['abysses', 'clair']] as const
+  function inverse(container: HTMLElement, theme: string, panneaux: string) {
+    if (!container.querySelector('style')) {
+      const style = document.createElement('style')
+      style.textContent = peau
+      container.append(style)
+    }
+    container.dataset.rigTheme = theme
+    container.dataset.rigPanneaux = panneaux
+  }
+
+  it.each(formes)('$forme : le titre et la provenance restent lisibles sur les deux panneaux inversés', async ({ d }) => {
     const { container } = await monter(d)
-    const feuille = lireDepot('wwwroot/rig-ecrans-generes.css')
-    const debut = feuille.indexOf('L\'HABIT DES REFERENCES')
-    const habit = lireRegles('/*' + feuille.slice(debut, feuille.indexOf('/* Une note discrete', debut)))
-    expect(habit.length).toBeGreaterThan(5)
-    const permis = jetonsDuPanneauCss()
+    const note = container.querySelector('.rig-eg-note')!
+    const liste = note.closest('.rig-panneau')!
+    for (const [theme, panneaux] of inverses) {
+      inverse(container, theme, panneaux)
+      const fond = getComputedStyle(liste).getPropertyValue('--rig-surface').trim()
+      expect(getComputedStyle(liste).colorScheme).toBe(panneaux === 'sombre' ? 'dark' : 'light')
+      expect(contraste(couleur(note), fond)).toBeGreaterThanOrEqual(4.5)
+      const titre = container.querySelector('.rig-lm-titre')!
+      expect(contraste(couleur(titre), fond)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it.each(inverses)('%s, panneau %s : libellés, badges et erreurs hors .rig-eg', (theme, panneaux) => {
+    const { container } = render(
+      <div className="rig-criteres rig-panneau">
+        <ZoneSaisir titre="Entreprise" nombre={2} requis={{ faits: 0, total: 1 }}>
+          <ChampSaisie champ={champ('Nom')} valeur="Alpha" changer={vi.fn()} />
+          <ChampSaisie champ={{ ...champ('Montant', 'Montant'), obligatoire: true }} valeur="?" changer={vi.fn()} erreur="Montant incorrect" />
+        </ZoneSaisir>
+        <ZoneLire titre="Entreprise" enRouge>
+          <TuileLue libelle="Compte" valeur="123" erreur="Compte inconnu" />
+          <TuileLue libelle="Solde"><span className="rig-etat rig-etat--attente">En attente</span></TuileLue>
+        </ZoneLire>
+        <Annonce texte={{ refus: 'Vérifier le compte' }} />
+      </div>,
+    )
+    inverse(container, theme, panneaux)
+    const panneau = container.querySelector('.rig-panneau')!
+    const palette = getComputedStyle(panneau)
+    const fond = palette.getPropertyValue('--rig-surface').trim()
+    const saisie = meler(fond, palette.getPropertyValue('--rig-accent').trim(), .06)
+    const invalide = panneau.querySelector<HTMLInputElement>('input[aria-invalid="true"]')!
+    invalide.focus()
+    expect(hex(getComputedStyle(invalide).borderColor)).toBe(palette.getPropertyValue('--rig-erreur').trim().toLowerCase())
+    expect(contraste(couleur(invalide), palette.getPropertyValue('--rig-champ').trim())).toBeGreaterThanOrEqual(4.5)
+    for (const s of ['.rig-saisie-champ__libelle', '.rig-saisie-champ__requis', '.rig-saisie-champ__erreur', '.rig-eg-zone__nom', '.rig-etat', '.rig-eg-lu__valeur']) {
+      const textes = panneau.querySelectorAll(s)
+      expect(textes.length, s).toBeGreaterThan(0)
+      for (const e of textes) {
+        expect(contraste(couleur(e), e.closest('.rig-eg-saisir') ? saisie : fond), e.textContent!).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+    expect(horsDuPanneau(panneau, habit, permis)).toEqual([])
+  })
+
+  it('Par lot : la grille, la saisie commune et la liste gardent exactement deux panneaux', async () => {
+    const { container, bouton } = await monter(descripteur({ forme: 'Saisie', ...exemples.Saisie }))
+    fireEvent.click(bouton('Par lot'))
+    const panneaux = container.querySelectorAll('.rig-eg > .rig-panneau')
+    expect(panneaux).toHaveLength(2)
+    expect(panneaux[0]!.querySelector('.rig-eg-parlot')).not.toBeNull()
+    expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
+    expect(horsDuPanneau(panneaux[0]!, habit, permis)).toEqual([])
+  })
+
+  it.each(formes)('$forme : les couleurs des listes, champs et sections suivent le panneau', async ({ d }) => {
+    const { container } = await monter(d)
     for (const p of container.querySelectorAll('.rig-eg > .rig-panneau')) expect(horsDuPanneau(p, habit, permis), p.className).toEqual([])
+  })
+
+  it('jumeau : une couleur du thème hors du panneau serait vue', async () => {
+    const { container } = await monter()
     // Jumeau : l'or du theme (que le panneau ne re-declare pas) pose par l'habit serait vu.
     const liste = container.querySelector('.rig-eg > .rig-lm')!
     expect(horsDuPanneau(liste, [{ selecteur: '.rig-eg .rig-lm-tete', declarations: 'box-shadow: inset 0 0 0 1px var(--rig-or);' }], permis)).toHaveLength(1)
   })
 
   it('les formes des references : panneaux a 18 px, recherche en pilule, geste premier cerclé d\'accent', async () => {
-    const { container } = await monter(quatre[2]![1])
+    const { container } = await monter(descripteur({ forme: 'Referentiel', ...exemples.Referentiel }))
     const posees = (e: Element) => auRepos(e, regles).map((r) => r.declarations).join(';')
     expect(posees(container.querySelector('.rig-eg > .rig-lm')!)).toContain('border-radius: 18px')
     expect(posees(container.querySelector('.rig-eg .rig-lm-tete')!)).toContain('border-radius: 999px')

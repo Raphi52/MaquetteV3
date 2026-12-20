@@ -105,9 +105,10 @@ export function Resultats({ d, lignes: lues, ouvrir, forme, invite, mode, annonc
                        cochees, cochable: () => true, toutes: () => selection.basculerToutes(),
                        basculer: (i) => { const l = visibles.find((x) => x.i === i); if (l) selection.basculer(cleDApercu(l)) },
                      }} />
+        {/* La fiche s'ancre au cadre du tableau adjacent, y compris quand une sélection affiche ses actions. */}
+        {ligne && <Apercu d={d} l={ligne} vue={vue} fermer={() => poserApercue(null)} ouvrir={() => ouvrir(ligne)} gestes={gestes} />}
         <BarreSelection nombre={selection.cochees.length} vider={selection.vider}
                         actions={actionsCopieLignes(d, () => visibles.filter((l) => selection.estCochee(cleDApercu(l))))} />
-        {ligne && <Apercu d={d} l={ligne} vue={vue} fermer={() => poserApercue(null)} ouvrir={() => ouvrir(ligne)} gestes={gestes} />}
         <PiedListe aide={invite}>
           {vue && <Provenance vue={vue} />}
           <NoteRecherche enBase={enBase} />

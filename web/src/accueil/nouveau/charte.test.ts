@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DEBUT, FIN, fondDePage, jetons, jetonsDuPanneau, PANNEAUX_DEBUT, PANNEAUX_FIN, PLEINES, section, sectionPanneaux, TABLEAUX } from './charte'
-import { contraste, hexa, palettePanneaux, PALETTES, rvb } from './habits'
+import { contraste, hexa, meler, palettePanneaux, PALETTES, rvb } from './habits'
 
 const lire = (fichier: string) => readFileSync(join(import.meta.dirname, '../../../..', fichier), 'utf8').replaceAll('\r\n', '\n')
 
@@ -61,7 +61,10 @@ describe('les panneaux clairs et sombres', () => {
   it.each(combinaisons)('%s en panneaux %s : texte, texte secondaire, accent et teintes se lisent sur le panneau', (theme, matiere) => {
     const j = jetonsDuPanneau(PALETTES[theme]!, matiere), surface = j.surface!
     const fonds: [string, string][] = [['surface', surface], ['champ', j.champ!], ['fond-2', sur(j['fond-2']!, surface)], ['zebre', sur(j.zebre!, surface)]]
+    const saisie = meler(surface, j.accent!, .06)
     const couples: [string, string, string, number][] = [
+      ['erreur sur la zone de saisie', j.erreur!, saisie, 4.5],
+      ['alerte sur la zone de saisie', j.alerte!, saisie, 4.5],
       ...fonds.flatMap(([ou, fond]): [string, string, string, number][] => [
         [`texte sur ${ou}`, j.texte!, fond, 7], [`texte-2 sur ${ou}`, j['texte-2']!, fond, 4.5], [`texte-3 sur ${ou}`, j['texte-3']!, fond, 4.5],
         [`accent sur ${ou}`, j.accent!, fond, 4.5],

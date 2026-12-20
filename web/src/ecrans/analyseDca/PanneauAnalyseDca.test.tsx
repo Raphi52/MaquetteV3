@@ -10,6 +10,7 @@ import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/re
 import { EcranGenere } from '../EcranGenere'
 import type { ChampEcranVue, DescripteurEcranVue, TypeChampVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { auRepos, lireDepot, lireRegles } from '../../test/feuille'
 import {
   Dca, PanneauAnalyseDca, fluxVise, groupes, isoDe, quand, type AnalyseDuFlux, type AnalyseEnregistree, type FluxDcaDuDossier, type FluxDuDossier,
   type ResultatControle, type VueAnalyseDca,
@@ -360,6 +361,12 @@ describe('dans l’écran des comptes annuels', () => {
     fireEvent.change(saisieDe(container, 'Date de clôture')!, { target: { value: '31/12/2025' } })
     fireEvent.click(etapeFrise(container, 'Pièces jointes'))
     await waitFor(() => expect(container.querySelector('[aria-label="Analyse du dépôt"]')?.textContent).toContain('À réclamer'))
+    const analyse = container.querySelector('.rig-adca')!
+    expect(analyse.closest('.rig-panneau')).toBe(container.querySelector('.rig-eg > .rig-lm'))
+    expect(analyse.querySelector('.rig-panneau')).toBeNull()
+    const regles = lireRegles(lireDepot('wwwroot/rig-analyse-dca.css'))
+    const fond = auRepos(analyse, regles).map((r) => r.declarations).join(';')
+    expect(fond).not.toMatch(/backdrop-filter:|background:\s*var\(--rig-surface\)/)
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Analyse du dépôt"] [aria-expanded]')!.getAttribute('aria-expanded')).toBe('true')
 
     fireEvent.click(bouton(container, 'Réclamer avec ces motifs'))

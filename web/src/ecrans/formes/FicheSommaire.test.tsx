@@ -14,6 +14,7 @@ import { FicheSommaire } from './FicheSommaire'
 import type { FicheVue } from './commun'
 import { EcranVisible } from '../../plan/visibilite'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
+import { horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../../test/feuille'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
@@ -69,6 +70,17 @@ const entree = (c: HTMLElement, titre: string) => entrees(c).find((b) => b.query
 const section = (c: HTMLElement, titre: string) => c.querySelector<HTMLElement>(`section.rig-eg-onglet[aria-label="${titre}"]`)!
 const montrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('section.rig-eg-onglet')].filter((s) => !s.hidden).map((s) => s.getAttribute('aria-label'))
 const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
+
+it('la fiche ouverte, son sommaire et les deux zones partagent les couleurs d’un seul panneau', async () => {
+  const { c } = await ouvrir()
+  const fiche = c.querySelector('.rig-eg-fiche')!
+  expect(fiche.closest('.rig-panneau')).toBe(c.querySelector('.rig-eg > .rig-lm'))
+  expect(fiche.querySelector('.rig-panneau')).toBeNull()
+  expect(fiche.querySelector('.rig-eg-saisir input')).not.toBeNull()
+  expect(fiche.querySelector('.rig-eg-lire .rig-eg-lu__valeur')).not.toBeNull()
+  const regles = lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css'))
+  expect(horsDuPanneau(fiche, regles, jetonsDuPanneauCss())).toEqual([])
+})
 
 describe('Fiche : passeport et une section a la fois', () => {
   it('le passeport porte l’objet ouvert, ses sections numerotees (requis, lignes lues), son etat, sa source et le bilan', async () => {

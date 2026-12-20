@@ -38,15 +38,26 @@
    ============================================================ */
 /* Le fond du theme SOUS la peinture : un theme sans peinture (fond calcule) n'est pas transparent. */
 .rig-proc__corps.rig-eg { position: relative; isolation: isolate; background: var(--rig-fond); }
-.rig-eg > .rig-panneau { border-radius: 18px; }
+.rig-eg > .rig-panneau {
+  border-radius: 18px;
+  /* Les cases et les lignes du socle des listes lisent l'or, y compris en theme inverse. */
+  --rig-or: var(--rig-accent);
+}
 /* L'en-tete du tableau colle au haut de la liste : le voile de la surface du panneau, celui de la liste de Commandes web. */
 .rig-eg > .rig-lm.rig-panneau { --rig-lm-fond: color-mix(in srgb, var(--rig-surface) 80%, transparent); }
 /* La recherche en pilule, comme celle de Commandes web (.rig-tcw > .rig-lm-tete). */
 .rig-eg .rig-lm-tete { border-radius: 999px; }
+.rig-eg .rig-lm--filtres > .rig-lm-tete { border-radius: 18px; }
+.rig-eg .rig-lm-tete .rig-lm-titre { font: 600 14px/1.35 var(--rig-font); color: var(--rig-accent); }
+.rig-eg .rig-lm-synthese b {
+  padding: 2px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--rig-texte) 8%, transparent); color: var(--rig-texte);
+}
 /* Les gestes et les champs d'une ligne en pilule ; le geste premier (« Ajouter », « Suivant », celui de la fiche, « Rechercher »)
    cerclé d'accent et rempli d'accent au survol, comme au pied des editions (.rig-impression.rig-panneau) ; les autres dans le texte. */
 .rig-eg .rig-lm-outil, .rig-eg .rig-criteres .rig-bouton { border-radius: 999px; }
-.rig-eg .rig-criteres :is(input, select).rig-saisie-champ__saisie { border-radius: 999px; padding-left: 12px; padding-right: 12px; }
+.rig-eg :is(input, select).rig-saisie-champ__saisie { border-radius: 999px; }
+.rig-eg .rig-criteres :is(input, select).rig-saisie-champ__saisie { padding-inline: 12px; }
 .rig-eg .rig-lm-outil--fort, .rig-eg .rig-criteres .rig-bouton--fort {
   border-color: transparent; background: transparent; color: var(--rig-accent); box-shadow: inset 0 0 0 1.5px var(--rig-accent);
 }
@@ -59,6 +70,7 @@
 /* Fenetre etroite : la fiche a droite d'une ligne se cale sur la FENETRE (position fixe, rig-listes.css), mais le flou d'un panneau fait
    de lui son repere -- elle prendrait la hauteur de toute la liste. Le temps qu'elle est ouverte, la liste garde sa matiere sans flou. */
 @media (max-width: 1100px) {
+  .rig-eg .rig-lm-tete { border-radius: 18px; }
   .rig-eg > .rig-lm.rig-panneau:has(.rig-lm-fiche) { backdrop-filter: none; }
 }
 
@@ -67,9 +79,13 @@
 .rig-eg-annonce {
   margin: 4px 14px 8px; padding: 7px 10px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--rig-or) 12%, var(--rig-surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 45%, transparent);
+  background: color-mix(in srgb, var(--rig-accent) 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 45%, transparent);
   font-size: 12.5px; color: var(--rig-texte);
+}
+.rig-eg-annonce[role="alert"] {
+  background: color-mix(in srgb, var(--rig-alerte) 9%, transparent);
+  box-shadow: inset 3px 0 0 var(--rig-alerte);
 }
 .rig-eg-espace { flex: 1 1 auto; }
 
@@ -83,7 +99,6 @@
 .rig-eg-table th.rig-eg-case-cellule, .rig-eg-table td.rig-eg-case-cellule { text-align: center; padding-left: 8px; padding-right: 0; }
 .rig-eg-table tr.rig-eg-ligne--ouvrable { cursor: pointer; }
 .rig-eg-table tr.rig-eg-ligne--ouvrable:hover td { background: color-mix(in srgb, var(--rig-texte) 3%, transparent); }
-.rig-eg-table tr.rig-eg-ligne--ouverte td { background: color-mix(in srgb, var(--rig-or) 9%, transparent); }
 /* Les precisions d'une ligne lue sans cellules (FormeReferentiel.tsx, CasesSansValeurs), etalees sous les colonnes :
    en gris, comme l'objet d'une cellule d'identite (.rig-lm-identite__objet, rig-listes.css). */
 .rig-eg-table .rig-eg-precisions { color: var(--rig-texte-3); }
@@ -94,7 +109,7 @@
 /* Les sections d'une fiche (Fiche, Consultation, Saisie, Operation) : une carte par section, ses champs en grille. */
 .rig-eg-sections { display: flex; flex-direction: column; gap: 10px; padding: 4px 14px 12px; }
 .rig-eg-section {
-  border-radius: 10px;
+  min-width: 0; border-radius: 10px;
   box-shadow: inset 0 0 0 1px var(--rig-bord-faible);
   padding: 10px 12px;
 }
@@ -120,15 +135,15 @@
 .rig-eg-saisie { border-top: 1px solid var(--rig-bord-faible); }
 .rig-eg-etape { display: flex; flex-direction: column; min-width: 0; }
 /* Le recapitulatif d'une saisie creee, en lecture seule (FormeSaisie.tsx, lot 5 du plan-0b5d53ce). */
-.rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px; font-size: 12.5px; color: var(--rig-texte); }
+.rig-eg-recap { display: flex; flex-direction: column; gap: 8px; padding: 6px 14px 10px; font-size: 12.5px; color: var(--rig-texte); }
 .rig-eg-recap__message { margin: 0; }
-.rig-eg-recap__saisies { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.rig-eg-recap__saisies { display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); overflow-wrap: anywhere; gap: 2px 12px; margin: 0; }
 .rig-eg-recap__saisie { display: contents; }
 /* Le document produit d'une edition, ouvert depuis le tableau des editions (lot 5 du plan-0b5d53ce). */
-.rig-eg-recap__document { width: 100%; min-height: 420px; border: 1px solid var(--rig-bord, #ccc); }
+.rig-eg-recap__document { width: 100%; min-height: 420px; border: 1px solid var(--rig-bord); }
 .rig-eg-recap__saisie dt { font-size: 11.5px; color: var(--rig-texte-3); }
 .rig-eg-recap__saisie dd { margin: 0; font-weight: 600; }
-.rig-eg-recap__editions { border-collapse: collapse; width: 100%; }
+.rig-eg-recap__editions { border-collapse: collapse; width: 100%; overflow-wrap: anywhere; }
 .rig-eg-recap__editions th, .rig-eg-recap__editions td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--rig-bord-faible); }
 .rig-eg-recap > .rig-lm-outil { align-self: flex-start; }
 /* Les trois temps d'une Operation, en tete. La frise horizontale partagee se colle au BAS de sa carte (margin-top: auto,
@@ -165,7 +180,7 @@
 
 /* La grille editable d'un referentiel : la ligne en cours de modification porte ses champs. */
 .rig-eg-grille td .rig-saisie-champ__saisie { padding: 3px 6px; font-size: 12px; }
-.rig-eg-grille tr.rig-eg-ligne--edition td { background: color-mix(in srgb, var(--rig-or) 8%, transparent); overflow: visible; }
+.rig-eg-grille tr.rig-eg-ligne--edition td { overflow: visible; }
 /* Sous une ligne lue sans cellules mise en modification : ses precisions, en lecture, sur toute la largeur. */
 .rig-eg-grille tr.rig-eg-edition-lu td { white-space: normal; color: var(--rig-texte-2); font-size: 12px; }
 .rig-eg-edition-actions { display: flex; gap: 4px; justify-content: flex-end; }
@@ -175,7 +190,6 @@
 .rig-eg-total { font-weight: 600; }
 
 /* Le recapitulatif d'une operation avant confirmation. */
-.rig-eg-recap { padding: 6px 14px 10px; font-size: 12.5px; }
 .rig-eg-recap ul { margin: 4px 0 8px; padding-left: 18px; }
 
 /* La fiche LUE dans la base (plan « RIG v3 100 % fonctionnel », lot 2) : un champ qui ne se saisit pas montre sa valeur,
@@ -248,17 +262,16 @@
 
 /* « À SAISIR / À LIRE » (/draft du 11/12/2026, conv-2477 : proposition 3 du tour 3, pour toutes les vues de saisie et de lecture ;
    web/src/ecrans/formes/commun.tsx, Sections). Chaque section se coupe en deux zones, chacune sous une bande titree en petites capitales :
-   « À saisir », les champs a remplir dans une tuile sombre habillee comme le menu de gauche (jetons --rig-rail-*, rig-charte.css :
-   fonce en clair et en sombre, blanc dans « Violet pilules » et « Petale », avec son schema de controles --rig-rail-schema), l'anneau
+   « À saisir », les champs a remplir avec l'anneau
    des champs requis au bout de la bande ; puis « À lire », chaque valeur lue dans une tuile grise. Couleurs par jetons du theme seulement. */
 .rig-eg-zone { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .rig-eg-zone + .rig-eg-zone, .rig-eg-zone__bande--rien + .rig-eg-zone { margin-top: 12px; }
-.rig-eg-zone__bande { display: flex; align-items: center; gap: 10px; min-height: 22px; }
+.rig-eg-zone__bande { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 22px; }
 .rig-eg-zone__bande--rien { margin-bottom: 4px; }
 .rig-eg-zone__nom {
   flex: none;
   font: 600 10px/1.2 var(--rig-font-mono); letter-spacing: .16em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--rig-or) 45%, var(--rig-texte));
+  color: var(--rig-accent);
 }
 .rig-eg-zone__detail { flex: none; font-size: 11px; color: var(--rig-texte-3); }
 .rig-eg-zone__trait { flex: 1 1 auto; height: 1px; background: var(--rig-bord-faible); }
@@ -273,38 +286,28 @@
   display: inline-flex; align-items: center; height: 16px; padding: 0 5px; border-radius: 4px;
   font: 9.5px/1 var(--rig-font-mono); box-shadow: inset 0 0 0 1px var(--rig-bord); color: var(--rig-texte-2);
 }
-/* L'anneau des champs requis : remplis sur exiges, le cercle or se ferme a mesure. */
+/* L'anneau des champs requis : remplis sur exiges, le cercle se ferme a mesure. */
 .rig-eg-requis { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 12px; color: var(--rig-texte-2); white-space: nowrap; }
 .rig-eg-requis b { font-family: var(--rig-font-mono); font-weight: 600; color: var(--rig-texte); }
 .rig-eg-requis svg { width: 16px; height: 16px; fill: none; stroke-width: 2.4; transform: rotate(-90deg); }
 .rig-eg-requis__fond { stroke: color-mix(in srgb, var(--rig-texte) 18%, transparent); }
-.rig-eg-requis__plein { stroke: var(--rig-or); stroke-linecap: round; }
+.rig-eg-requis__plein { stroke: var(--rig-accent); stroke-linecap: round; }
 /* La tuile « À saisir ». Deux classes pour passer devant la grille d'une colonne de .rig-champs en fenetre etroite (rig-accueil.css). */
 .rig-champs.rig-eg-saisir {
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
   gap: 10px 14px; max-width: none;
   padding: 14px 16px 15px;
   border-radius: 12px;
-  background: var(--rig-rail);
-  box-shadow: var(--rig-rail-ombre);
-  color: var(--rig-rail-texte);
-  color-scheme: var(--rig-rail-schema);
+  /* La zone partagée distingue la saisie des valeurs lues dans les couleurs du panneau, sans deuxième flou. */
+  background: color-mix(in srgb, var(--rig-accent) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-accent) 22%, transparent);
 }
-.rig-eg-saisir .rig-saisie-champ__libelle { color: var(--rig-rail-texte-2); }
-.rig-eg-saisir .rig-saisie-champ__requis { color: color-mix(in srgb, var(--rig-or-clair) 60%, var(--rig-rail-texte)); }
-.rig-eg-saisir .rig-saisie-champ__saisie {
-  background: color-mix(in srgb, var(--rig-rail-melange) 7%, transparent);
-  border-color: color-mix(in srgb, var(--rig-or) 55%, transparent);
-  color: var(--rig-rail-texte);
-}
-.rig-eg-saisir .rig-saisie-champ__saisie:focus { border-color: var(--rig-or-clair); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-or) 28%, transparent); }
+.rig-eg-saisir .rig-saisie-champ__libelle { color: var(--rig-texte-2); }
+.rig-eg-saisir .rig-saisie-champ__requis { color: var(--rig-alerte); }
+.rig-eg .rig-saisie-champ__saisie, .rig-eg-saisir .rig-saisie-champ__saisie { background: var(--rig-champ); color: var(--rig-texte); }
+.rig-eg .rig-frise__pas--complet:not(.rig-frise__pas--erreur) .rig-frise__pastille { background: var(--rig-accent); color: var(--rig-surface); }
 .rig-eg-saisir .rig-saisie-champ__saisie:disabled { opacity: .55; }
-.rig-eg-saisir .rig-eg-case, .rig-eg-saisir .rig-eg-periode { color: var(--rig-rail-texte-2); }
-.rig-eg-saisir .rig-eg-fichier__nom { color: var(--rig-rail-texte-2); }
-/* Un champ en rouge garde son cadre rouge dans la tuile : la regle doree ci-dessus, de meme poids et posee apres, passait devant celle des
-   CHAMPS EN ROUGE (fix-ok: relecture du 11/12/2026, run judge-implemente-3-saisir-lire-toutes-mxj6q9dg -- bord dore sur un champ refuse).
-   Son libelle et son message : 35 % de rouge dans le texte du panneau (4,5:1 dans les 9 themes, CharteCheck) ; le trait rouge du message
-   dit l'erreur la ou le rouge pur ne se lit pas (1,8:1 sur le panneau framboise du theme Barbie). */
+/* Le cadre d'erreur reste visible y compris au focus. */
 .rig-eg-saisir .rig-saisie-champ--erreur .rig-saisie-champ__saisie,
 .rig-eg-saisir .rig-saisie-champ__saisie[aria-invalid="true"] { border-color: var(--rig-erreur); box-shadow: inset 0 0 0 1px var(--rig-erreur); }
 .rig-eg-saisir .rig-saisie-champ--erreur .rig-saisie-champ__saisie:focus,
@@ -312,11 +315,10 @@
   border-color: var(--rig-erreur);
   box-shadow: inset 0 0 0 1px var(--rig-erreur), 0 0 0 3px color-mix(in srgb, var(--rig-erreur) 30%, transparent);
 }
-.rig-eg-saisir .rig-saisie-champ--erreur > .rig-saisie-champ__libelle,
-.rig-eg-saisir .rig-saisie-champ__erreur { color: color-mix(in srgb, var(--rig-erreur) 35%, var(--rig-rail-texte)); }
+.rig-eg-saisir .rig-saisie-champ--erreur > .rig-saisie-champ__libelle { color: var(--rig-erreur); }
 .rig-eg-saisir .rig-saisie-champ__erreur { padding-left: 7px; box-shadow: inset 2px 0 0 var(--rig-erreur); }
 /* Les tuiles « À lire » : le libelle en petit, la valeur en gras ; une sous-liste ou un texte long sur toute la largeur. */
-.rig-eg-lire { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 7px; }
+.rig-eg-lire { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 7px; }
 .rig-eg-lire[hidden] { display: none; }
 .rig-saisie-champ.rig-eg-tuile { gap: 3px; padding: 9px 12px 10px; border-radius: 10px; background: var(--rig-fond-2); }
 .rig-eg-tuile > .rig-saisie-champ__libelle { font-size: 10.5px; color: var(--rig-texte-2); }
@@ -332,38 +334,14 @@
 .rig-eg-saisir > .rig-criteres__paire, .rig-eg-groupe { grid-column: 1 / -1; min-width: 0; }
 .rig-eg-saisir > .rig-criteres__paire { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
 .rig-eg-groupe > .rig-kicker { margin-bottom: 4px; }
-/* Ce que la tuile sombre porte en plus des champs : titres de groupe, interrupteurs, boutons, indications, refus. */
-.rig-eg-saisir .rig-kicker { color: color-mix(in srgb, var(--rig-or-clair) 60%, var(--rig-rail-texte)); }
-.rig-eg-saisir .rig-saisie-champ__saisie::placeholder { color: var(--rig-rail-texte-3); }
+/* Les boutons et choix multiples retrouvent les couleurs du panneau comme les autres champs. */
 .rig-eg-saisir > .rig-bascule { grid-column: 1 / -1; }
-.rig-eg-saisir .rig-bascule { padding: 4px; color: var(--rig-rail-texte-2); }
-.rig-eg-saisir .rig-bascule--actif { color: var(--rig-rail-texte); }
-.rig-eg-saisir .rig-bascule:hover { background: color-mix(in srgb, var(--rig-rail-melange) 6%, transparent); color: var(--rig-rail-texte); }
-.rig-eg-saisir .rig-bascule:not(.rig-bascule--actif) .rig-bascule__temoin {
-  background: color-mix(in srgb, var(--rig-rail-melange) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rig-rail-melange) 38%, transparent);
-}
-.rig-eg-saisir .rig-bascule:not(.rig-bascule--actif) .rig-bascule__temoin::after { background: var(--rig-rail-texte-3); }
-.rig-eg-saisir .rig-bouton { border-color: color-mix(in srgb, var(--rig-rail-melange) 30%, transparent); background: transparent; color: var(--rig-rail-texte-2); }
-.rig-eg-saisir .rig-bouton:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-rail-melange) 10%, transparent); color: var(--rig-rail-texte); }
-/* « Filtrer… » et « Tout / Aucun » d'une liste a choix multiples (rig-listes.css, couleurs de page claire) : sur la tuile sombre, le
-   texte tape etait bleu nuit sur bleu nuit (captures du lot 10 du plan-d19f5870 : inscriptions de Requisitions, types de classement
-   admis d'Audiences). */
-.rig-eg-saisir .rig-choix-multiples__filtre {
-  color: var(--rig-rail-texte); border-bottom-color: color-mix(in srgb, var(--rig-rail-melange) 38%, transparent);
-}
-.rig-eg-saisir .rig-choix-multiples__filtre::placeholder { color: var(--rig-rail-texte-3); }
-.rig-eg-saisir .rig-choix-multiples__filtre:hover { border-color: var(--rig-rail-texte-3); }
-.rig-eg-saisir .rig-choix-multiples__filtre:focus { border-color: var(--rig-or-clair); box-shadow: inset 0 -1px 0 var(--rig-or-clair); }
-.rig-eg-saisir .rig-choix-multiples__tout { color: var(--rig-rail-texte-2); }
-.rig-eg-saisir .rig-choix-multiples__tout:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--rig-rail-melange) 10%, transparent); color: var(--rig-rail-texte);
-}
-.rig-eg-saisir .rig-saisie-champ--refuse .rig-saisie-champ__saisie { border-color: var(--rig-alerte); }
+.rig-eg-saisir .rig-bascule { padding: 4px; }
+.rig-eg-saisir .rig-saisie-champ--refuse .rig-saisie-champ__saisie:where(:not([aria-invalid="true"])) { border-color: var(--rig-alerte); }
 .rig-eg-saisir .rig-saisie-champ__refus {
   grid-column: 1 / -1; padding-left: 7px;
-  box-shadow: inset 2px 0 0 var(--rig-erreur);
-  color: color-mix(in srgb, var(--rig-erreur) 35%, var(--rig-rail-texte));
+  box-shadow: inset 2px 0 0 var(--rig-alerte);
+  color: var(--rig-alerte);
 }
 /* Une fiche ou un formulaire pose SOUS la liste (Enrolements, Documents judiciaires, Factures) : la liste garde son en-tete et deux lignes, la
    carte defile. fix-ok: capture du 16/12/2026 (conv-2576) -- une demande en attente ouverte a 900 px de haut, la grille (flex 1 1 auto,
@@ -373,16 +351,15 @@
 .rig-eg-saisir .rig-actualite__choix { background: var(--rig-surface); }
 
 /* LA FICHE EN « PASSEPORT ET ONGLETS » (meme /draft ; web/src/ecrans/formes/FicheSommaire.tsx, Fiche et Consultation ; il remplace le
-   sommaire sombre aux cartes de conv-2476). A gauche, le passeport, habille comme le menu de gauche (jetons --rig-rail-*) : retour,
+   sommaire sombre aux cartes de conv-2476). A gauche, le passeport, dans la teinte du panneau : retour,
    objet ouvert, sections numerotees, etat et source a son pied. Il reste en vue quand la section defile (sticky dans la carte .rig-lm,
-   qui defile). A droite, sur le fond de la page, la section montree : son rang, son titre en grand, sa consigne, ses deux zones.
+   qui defile). A droite, sur le fond du panneau, la section montree : son rang, son titre en grand, sa consigne, ses deux zones.
    Elle remplit la carte (flex 1, la carte est une colonne) : sinon, sous une section courte, le reste de la carte restait une grande
    zone blanche vide, avec le pied d'enregistrement colle en haut (capture de Raphael, conv-2480, 11/12/2026). */
 .rig-eg-fiche {
   flex: 1 0 auto;
   display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start;
   padding: 12px 14px 14px;
-  background: var(--rig-fond);
   border-top: 1px solid var(--rig-bord-faible); border-bottom: 1px solid var(--rig-bord-faible);
 }
 .rig-eg-fiche > .rig-eg-sections { padding: 2px 4px 0 0; gap: 0; }
@@ -390,60 +367,59 @@
   position: sticky; top: 0;
   display: flex; flex-direction: column; gap: 12px; min-width: 0;
   padding: 14px 10px 12px;
-  border-radius: var(--rig-rail-rayon);
-  background: var(--rig-rail);
-  box-shadow: var(--rig-rail-ombre);
-  color: var(--rig-rail-texte-2);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rig-texte) 5%, transparent);
+  color: var(--rig-texte-2);
 }
 .rig-eg-passeport__retour {
   align-self: flex-start; padding: 0 4px; border: 0; background: none; cursor: pointer;
-  font: inherit; font-size: 11.5px; font-weight: 600; color: var(--rig-rail-texte-2);
+  font: inherit; font-size: 11.5px; font-weight: 600; color: var(--rig-texte-2);
 }
-.rig-eg-passeport__retour:hover { color: var(--rig-rail-texte); }
-.rig-eg-passeport__retour:focus-visible { outline: 2px solid var(--rig-or-clair); outline-offset: 2px; border-radius: 4px; }
+.rig-eg-passeport__retour:hover { color: var(--rig-texte); }
+.rig-eg-passeport__retour:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 2px; border-radius: 4px; }
 .rig-eg-passeport__identite { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0 4px; }
 .rig-eg-passeport__procedure {
   font: 600 9.5px/1.2 var(--rig-font-mono); letter-spacing: .13em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--rig-or-clair) 60%, var(--rig-rail-texte));
+  color: var(--rig-accent);
 }
-.rig-eg-passeport__nom { font-size: 15px; font-weight: 650; line-height: 1.25; color: var(--rig-rail-texte); overflow-wrap: anywhere; }
-.rig-eg-passeport__precisions { font-size: 11px; color: var(--rig-rail-texte-3); overflow-wrap: anywhere; }
-.rig-eg-sommaire { display: flex; flex-direction: column; gap: 1px; padding-top: 10px; border-top: 1px solid var(--rig-rail-trait); }
+.rig-eg-passeport__nom { font-size: 15px; font-weight: 650; line-height: 1.25; color: var(--rig-texte); overflow-wrap: anywhere; }
+.rig-eg-passeport__precisions { font-size: 11px; color: var(--rig-texte-3); overflow-wrap: anywhere; }
+.rig-eg-sommaire { display: flex; flex-direction: column; gap: 1px; padding-top: 10px; border-top: 1px solid var(--rig-bord); }
 .rig-eg-sommaire__entree {
   display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0;
   padding: 5px 8px; border: 0; border-radius: 8px; background: transparent;
-  font: inherit; font-size: 12.5px; color: var(--rig-rail-texte-2); text-align: left; cursor: pointer;
+  font: inherit; font-size: 12.5px; color: var(--rig-texte-2); text-align: left; cursor: pointer;
 }
-.rig-eg-sommaire__entree:hover { background: color-mix(in srgb, var(--rig-rail-melange) 5%, transparent); color: var(--rig-rail-texte); }
-.rig-eg-sommaire__entree:focus-visible { outline: 2px solid var(--rig-or-clair); outline-offset: -2px; }
-.rig-eg-sommaire__rang { flex: none; width: 12px; font: 9.5px ui-monospace, Consolas, monospace; color: var(--rig-rail-texte-3); }
+.rig-eg-sommaire__entree:hover { background: color-mix(in srgb, var(--rig-texte) 5%, transparent); color: var(--rig-texte); }
+.rig-eg-sommaire__entree:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
+.rig-eg-sommaire__rang { flex: none; width: 12px; font: 9.5px ui-monospace, Consolas, monospace; color: var(--rig-texte-3); }
 .rig-eg-sommaire__titre { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rig-eg-sommaire__compte { flex: none; font: 10px ui-monospace, Consolas, monospace; color: var(--rig-rail-texte-3); }
-/* La section montree : voile clair, filet or a gauche, rang et compte en or. */
+.rig-eg-sommaire__compte { flex: none; font: 10px ui-monospace, Consolas, monospace; color: var(--rig-texte-3); }
+/* La section montree : filet, rang et compte dans l'accent. */
 .rig-eg-sommaire__entree--active {
-  background: color-mix(in srgb, var(--rig-rail-melange) 10%, transparent);
-  box-shadow: inset 3px 0 0 var(--rig-or);
-  color: var(--rig-rail-texte); font-weight: 600;
+  background: color-mix(in srgb, var(--rig-texte) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--rig-accent);
+  color: var(--rig-texte); font-weight: 600;
 }
 .rig-eg-sommaire__entree--active .rig-eg-sommaire__rang,
-.rig-eg-sommaire__entree--active .rig-eg-sommaire__compte { color: color-mix(in srgb, var(--rig-or-clair) 60%, var(--rig-rail-texte)); }
+.rig-eg-sommaire__entree--active .rig-eg-sommaire__compte { color: var(--rig-accent); }
 /* Une section qui porte un champ en rouge : un filet rouge dans le passeport (elle se montre d'elle-meme). */
 .rig-eg-sommaire__entree--erreur,
 .rig-eg-sommaire__entree--active.rig-eg-sommaire__entree--erreur { box-shadow: inset 3px 0 0 var(--rig-erreur); }
 .rig-eg-passeport__pied {
   display: flex; flex-direction: column; gap: 4px;
   padding: 9px 4px 0;
-  border-top: 1px solid var(--rig-rail-trait);
-  font-size: 10.5px; color: var(--rig-rail-texte-3);
+  border-top: 1px solid var(--rig-bord);
+  font-size: 10.5px; color: var(--rig-texte-3);
 }
-.rig-eg-passeport__pied .rig-lm-etat { color: var(--rig-rail-texte); font-size: 11.5px; }
-/* La section montree : pas de cadre, sur le fond de la page ; les autres restent dans la page, cachees (attribut hidden). */
+.rig-eg-passeport__pied .rig-lm-etat { color: var(--rig-texte); font-size: 11.5px; }
+/* La section montree : pas de cadre, sur le fond du panneau ; les autres restent dans la page, cachees (attribut hidden). */
 .rig-eg-section.rig-eg-onglet { display: flex; flex-direction: column; padding: 0; border-radius: 0; box-shadow: none; }
 .rig-eg-section.rig-eg-onglet[hidden] { display: none; }
 .rig-eg-onglet > .rig-eg-section__tete { flex-direction: column; align-items: flex-start; gap: 3px; }
 .rig-eg-onglet__rang {
   font: 600 9.5px/1.2 var(--rig-font-mono); letter-spacing: .14em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--rig-or) 45%, var(--rig-texte));
+  color: var(--rig-accent);
 }
 .rig-eg-onglet .rig-eg-section__titre { font-size: 22px; font-weight: 650; line-height: 1.15; letter-spacing: -.01em; }
 .rig-eg-onglet > .rig-eg-section__consigne { margin: 4px 0 12px; max-width: 72ch; font-size: 12px; }
@@ -452,8 +428,8 @@
 /* Le pied d'une fiche (FormeFiche.tsx) : Enregistrer et Vérifier, grands et a droite (demande d'un agent de greffe, 16/12/2026, conv-2632 :
    26 px de haut a gauche, ils se perdaient dans une barre vide). Les gestes nommes (« Supprimer la diligence ») gardent leur taille et restent
    a gauche, loin d'eux ; au clavier, Enregistrer reste le premier (order ne change que le dessin). */
-.rig-eg-principaux { display: flex; gap: 10px; order: 1; margin-left: auto; }
-.rig-eg-principaux > .rig-lm-outil { height: 38px; padding: 0 22px; border-radius: 9px; font-size: 14px; }
+.rig-eg-principaux { display: flex; flex-wrap: wrap; gap: 10px; order: 1; margin-left: auto; }
+.rig-eg-principaux > .rig-lm-outil { height: 38px; padding: 0 22px; font-size: 14px; }
 
 /* Fenetre etroite : le passeport passe au-dessus de la section -- son identite, ses sections en pastilles, son pied (etat, source, bilan) sur
    une ligne. fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg) -- le pied etait masque : l'etat de
@@ -462,7 +438,7 @@
   .rig-eg-fiche { grid-template-columns: minmax(0, 1fr); }
   .rig-eg-passeport { position: static; padding: 8px; gap: 8px; }
   .rig-eg-sommaire { flex-direction: row; flex-wrap: wrap; gap: 4px; padding-top: 8px; }
-  .rig-eg-sommaire__entree { width: auto; }
+  .rig-eg-sommaire__entree { width: auto; max-width: 100%; }
   .rig-eg-passeport__pied { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 7px; }
 }
 

@@ -59,7 +59,7 @@
   --rig-accent: #8A5E14;
   --rig-focus: #8A5E14;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #a36809;
   --rig-palier-haut: #D92D20;
@@ -86,7 +86,7 @@
   --rig-accent: #a88a58;
   --rig-focus: #a88a58;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f04e43;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #E08A00;
   --rig-palier-haut: #de5c54;
@@ -113,7 +113,7 @@
   --rig-accent: #7b6846;
   --rig-focus: #7b6846;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #896b18;
   --rig-palier-haut: #b9524b;
@@ -140,7 +140,7 @@
   --rig-accent: #D9B26A;
   --rig-focus: #D9B26A;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e43;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F5B912;
   --rig-palier-haut: #FF6B5E;
@@ -167,7 +167,7 @@
   --rig-accent: #5F4BEA;
   --rig-focus: #5F4BEA;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c21;
   --rig-palier-vide: #38815c;
   --rig-palier-moyen: #9d6120;
   --rig-palier-haut: #DB2F3A;
@@ -194,7 +194,7 @@
   --rig-accent: #9286ef;
   --rig-focus: #9286ef;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e43;
+  --rig-erreur: #f0594f;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #E88A1A;
   --rig-palier-haut: #e05d67;
@@ -221,7 +221,7 @@
   --rig-accent: #A34E08;
   --rig-focus: #A34E08;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c1f;
   --rig-palier-vide: #37805a;
   --rig-palier-moyen: #976410;
   --rig-palier-haut: #D92D20;
@@ -248,7 +248,7 @@
   --rig-accent: #ba7f50;
   --rig-focus: #ba7f50;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f04e43;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F59E0B;
   --rig-palier-haut: #dd5047;
@@ -274,8 +274,8 @@
   --rig-texte-3: #635A51;
   --rig-accent: #9C4220;
   --rig-focus: #9C4220;
-  --rig-alerte: #C2410C;
-  --rig-erreur: #cf2d20;
+  --rig-alerte: #b93f0d;
+  --rig-erreur: #c42c20;
   --rig-palier-vide: #397c57;
   --rig-palier-moyen: #92601f;
   --rig-palier-haut: #C2362A;
@@ -302,7 +302,7 @@
   --rig-accent: #ba816d;
   --rig-focus: #ba816d;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f0594f;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #DE8A1C;
   --rig-palier-haut: #cd635b;
@@ -329,7 +329,7 @@
   --rig-accent: #C8126F;
   --rig-focus: #C8126F;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2b20;
   --rig-palier-vide: #3a805b;
   --rig-palier-moyen: #a95f1e;
   --rig-palier-haut: #D3222A;
@@ -356,7 +356,7 @@
   --rig-accent: #da7db0;
   --rig-focus: #da7db0;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0594f;
+  --rig-erreur: #f06d66;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F08C1E;
   --rig-palier-haut: #dd6c74;
@@ -383,7 +383,7 @@
   --rig-accent: #A63E66;
   --rig-focus: #A63E66;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2c20;
   --rig-palier-vide: #3a815b;
   --rig-palier-moyen: #9f6629;
   --rig-palier-haut: #CF2F2A;
@@ -410,7 +410,7 @@
   --rig-accent: #c489a3;
   --rig-focus: #c489a3;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e43;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #E0902E;
   --rig-palier-haut: #d86968;
@@ -437,7 +437,7 @@
   --rig-accent: #C8125F;
   --rig-focus: #C8125F;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2b1f;
   --rig-palier-vide: #378059;
   --rig-palier-moyen: #a06419;
   --rig-palier-haut: #D6202B;
@@ -491,7 +491,7 @@
   --rig-accent: #8f5574;
   --rig-focus: #8f5574;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #8b6e26;
   --rig-palier-haut: #b9554e;
@@ -518,7 +518,7 @@
   --rig-accent: #FF8FC2;
   --rig-focus: #FF8FC2;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f1584e;
+  --rig-erreur: #f26c65;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F7BE2C;
   --rig-palier-haut: #FF6F62;
@@ -545,7 +545,7 @@
   --rig-accent: #B23A63;
   --rig-focus: #B23A63;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2c20;
   --rig-palier-vide: #3a815b;
   --rig-palier-moyen: #9f6629;
   --rig-palier-haut: #CF2B36;
@@ -572,7 +572,7 @@
   --rig-accent: #cb86a1;
   --rig-focus: #cb86a1;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0594f;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #E0902E;
   --rig-palier-haut: #d86670;
@@ -599,7 +599,7 @@
   --rig-accent: #6B45B8;
   --rig-focus: #6B45B8;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #ce2c21;
   --rig-palier-vide: #39815d;
   --rig-palier-moyen: #a26823;
   --rig-palier-haut: #C92F4B;
@@ -626,7 +626,7 @@
   --rig-accent: #a28dd2;
   --rig-focus: #a28dd2;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e43;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #D98A1E;
   --rig-palier-haut: #d4697f;
@@ -653,7 +653,7 @@
   --rig-accent: #B0483F;
   --rig-focus: #B0483F;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2c21;
   --rig-palier-vide: #3a825c;
   --rig-palier-moyen: #a16322;
   --rig-palier-haut: #C5262E;
@@ -680,7 +680,7 @@
   --rig-accent: #ca8f8c;
   --rig-focus: #ca8f8c;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0594f;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #E38A1C;
   --rig-palier-haut: #d46f76;
@@ -707,7 +707,7 @@
   --rig-accent: #A8481C;
   --rig-focus: #A8481C;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2c1f;
   --rig-palier-vide: #3a815a;
   --rig-palier-moyen: #9f6318;
   --rig-palier-haut: #C4281E;
@@ -734,7 +734,7 @@
   --rig-accent: #c1846b;
   --rig-focus: #c1846b;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f0594f;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #DE8B1A;
   --rig-palier-haut: #d1645f;
@@ -761,7 +761,7 @@
   --rig-accent: #0B6A93;
   --rig-focus: #0B6A93;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c21;
   --rig-palier-vide: #36825d;
   --rig-palier-moyen: #9c681c;
   --rig-palier-haut: #CC2A36;
@@ -788,7 +788,7 @@
   --rig-accent: #6aa2bd;
   --rig-focus: #6aa2bd;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0594f;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #D98612;
   --rig-palier-haut: #d66570;
@@ -815,7 +815,7 @@
   --rig-accent: #5A4E9C;
   --rig-focus: #5A4E9C;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #ce2c21;
   --rig-palier-vide: #39825e;
   --rig-palier-moyen: #9c6b28;
   --rig-palier-haut: #BF3350;
@@ -842,7 +842,7 @@
   --rig-accent: #9892c2;
   --rig-focus: #9892c2;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e43;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #D28A22;
   --rig-palier-haut: #cd6c82;
@@ -869,7 +869,7 @@
   --rig-accent: #866020;
   --rig-focus: #866020;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2c20;
   --rig-palier-vide: #397c56;
   --rig-palier-moyen: #96671b;
   --rig-palier-haut: #BE3A2C;
@@ -896,7 +896,7 @@
   --rig-accent: #b59f7a;
   --rig-focus: #b59f7a;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0635a;
+  --rig-erreur: #f06d66;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #D28D1C;
   --rig-palier-haut: #cf7c75;
@@ -923,7 +923,7 @@
   --rig-accent: #1F45B0;
   --rig-focus: #1F45B0;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c22;
   --rig-palier-vide: #37815e;
   --rig-palier-moyen: #986724;
   --rig-palier-haut: #C82A3A;
@@ -950,7 +950,7 @@
   --rig-accent: #8297d2;
   --rig-focus: #8297d2;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f0594f;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #D2881A;
   --rig-palier-haut: #d36573;
@@ -977,7 +977,7 @@
   --rig-accent: #80601A;
   --rig-focus: #80601A;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #ce2d20;
   --rig-palier-vide: #367d57;
   --rig-palier-moyen: #996d1e;
   --rig-palier-haut: #BE3B28;
@@ -1004,7 +1004,7 @@
   --rig-accent: #ae9c77;
   --rig-focus: #ae9c77;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0594f;
+  --rig-erreur: #f0635a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #CF8A1C;
   --rig-palier-haut: #cc7166;
@@ -1031,7 +1031,7 @@
   --rig-accent: #8A5A0C;
   --rig-focus: #8A5A0C;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cf2c1f;
   --rig-palier-vide: #3a8159;
   --rig-palier-moyen: #9d6510;
   --rig-palier-haut: #BC3020;
@@ -1058,7 +1058,7 @@
   --rig-accent: #ae9061;
   --rig-focus: #ae9061;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f0594f;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #CE8412;
   --rig-palier-haut: #cb6a61;
@@ -1085,7 +1085,7 @@
   --rig-accent: #7f6a40;
   --rig-focus: #7f6a40;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #8a6e2d;
   --rig-palier-haut: #b95147;
@@ -1112,7 +1112,7 @@
   --rig-accent: #E0B65E;
   --rig-focus: #E0B65E;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f1594d;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F6BE3A;
   --rig-palier-haut: #FF6A58;
@@ -1139,7 +1139,7 @@
   --rig-accent: #746346;
   --rig-focus: #746346;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #896b31;
   --rig-palier-haut: #b9544e;
@@ -1166,7 +1166,7 @@
   --rig-accent: #E4BD73;
   --rig-focus: #E4BD73;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f14f43;
+  --rig-erreur: #f2655a;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F4B942;
   --rig-palier-haut: #FF6E62;
@@ -1193,7 +1193,7 @@
   --rig-accent: #7a693c;
   --rig-focus: #7a693c;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #886d2f;
   --rig-palier-haut: #b9554b;
@@ -1220,7 +1220,7 @@
   --rig-accent: #D8B456;
   --rig-focus: #D8B456;
   --rig-alerte: #F5B912;
-  --rig-erreur: #ef594e;
+  --rig-erreur: #ef6f64;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F2BC3E;
   --rig-palier-haut: #FF6F5E;
@@ -1247,7 +1247,7 @@
   --rig-accent: #735f93;
   --rig-focus: #735f93;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #8a6d30;
   --rig-palier-haut: #b9545d;
@@ -1274,7 +1274,7 @@
   --rig-accent: #C9A2FF;
   --rig-focus: #C9A2FF;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e44;
+  --rig-erreur: #f1635b;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F6BC40;
   --rig-palier-haut: #FF6E78;
@@ -1301,7 +1301,7 @@
   --rig-accent: #8f5f3f;
   --rig-focus: #8f5f3f;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #8b6f30;
   --rig-palier-haut: #b95148;
@@ -1328,7 +1328,7 @@
   --rig-accent: #FFA15C;
   --rig-focus: #FFA15C;
   --rig-alerte: #F5B912;
-  --rig-erreur: #F04438;
+  --rig-erreur: #f1584d;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F8C040;
   --rig-palier-haut: #FF6A5A;
@@ -1355,7 +1355,7 @@
   --rig-accent: #746642;
   --rig-focus: #746642;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #886e30;
   --rig-palier-haut: #ab534a;
@@ -1382,7 +1382,7 @@
   --rig-accent: #E3C36A;
   --rig-focus: #E3C36A;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f0594d;
+  --rig-erreur: #f06f62;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F3BE3F;
   --rig-palier-haut: #FF7462;
@@ -1409,7 +1409,7 @@
   --rig-accent: #816442;
   --rig-focus: #816442;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #8c7035;
   --rig-palier-haut: #ab564a;
@@ -1436,7 +1436,7 @@
   --rig-accent: #FFBE6A;
   --rig-focus: #FFBE6A;
   --rig-alerte: #F5B912;
-  --rig-erreur: #ef645a;
+  --rig-erreur: #ee7a70;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F9C24A;
   --rig-palier-haut: #FF7A62;
@@ -1463,7 +1463,7 @@
   --rig-accent: #4d6d81;
   --rig-focus: #4d6d81;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #896e36;
   --rig-palier-haut: #ab5455;
@@ -1490,7 +1490,7 @@
   --rig-accent: #8FD3F5;
   --rig-focus: #8FD3F5;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04f44;
+  --rig-erreur: #ef645b;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F5BE4C;
   --rig-palier-haut: #FF7673;
@@ -1517,7 +1517,7 @@
   --rig-accent: #3e755c;
   --rig-focus: #3e755c;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #896e34;
   --rig-palier-haut: #ab5353;
@@ -1544,7 +1544,7 @@
   --rig-accent: #6FE3A4;
   --rig-focus: #6FE3A4;
   --rig-alerte: #F5B912;
-  --rig-erreur: #ef594e;
+  --rig-erreur: #ee6f64;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F4BF48;
   --rig-palier-haut: #FF7470;
@@ -1571,7 +1571,7 @@
   --rig-accent: #7a6858;
   --rig-focus: #7a6858;
   --rig-alerte: #C2410C;
-  --rig-erreur: #D92D20;
+  --rig-erreur: #cd2c20;
   --rig-palier-vide: #37815b;
   --rig-palier-moyen: #896d35;
   --rig-palier-haut: #ab5356;
@@ -1598,7 +1598,7 @@
   --rig-accent: #F0C79A;
   --rig-focus: #F0C79A;
   --rig-alerte: #F5B912;
-  --rig-erreur: #f04e44;
+  --rig-erreur: #f0635b;
   --rig-palier-vide: #7CC79A;
   --rig-palier-moyen: #F5BD4A;
   --rig-palier-haut: #FF7575;

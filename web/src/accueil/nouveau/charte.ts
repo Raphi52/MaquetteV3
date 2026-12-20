@@ -103,12 +103,15 @@ export function jetonsDuPanneau(p: Palette, matiere: MatierePleine): Record<stri
   // L'accent s'ecrit aussi sur la tuile grise (fond-2), plus claire que la surface la nuit, plus foncee le jour : il se regle sur elle.
   const tuile = nuit ? meler(s, eclat, .05) : meler(s, q.accent, .07)
   const second = teinte(q.second), accent = lisible(q.accent, tuile, q.texte, 4.8), [rcs, jud, surv, compta] = q.domaines
+  // Les champs requis et les erreurs se lisent aussi sur le fond teinté de .rig-eg-saisir.
+  const saisie = meler(s, accent, .06)
   return {
     surface: s, fond: nuit ? meler(s, '#000000', .22) : meler(s, q.texte, .05), 'fond-2': nuit ? voiler(eclat, .05) : tuile,
     champ: nuit ? meler(s, '#000000', .25) : '#FFFFFF',
     zebre: voiler(trait, nuit ? .03 : .035), 'survol-ligne': voiler(accent, .1), bord: voiler(trait, .13), 'bord-faible': voiler(trait, .07),
     texte: q.texte, 'texte-2': meler(q.texte, second, .55), 'texte-3': second, accent, focus: accent,
-    alerte: teinte(f.alerte), erreur: teinte(f.erreur), 'palier-vide': teinte(f.vide), 'palier-moyen': teinte(q.reprendre), 'palier-haut': teinte(q.relancer),
+    alerte: lisible(f.alerte, saisie, q.texte), erreur: lisible(f.erreur, saisie, q.texte),
+    'palier-vide': teinte(f.vide), 'palier-moyen': teinte(q.reprendre), 'palier-haut': teinte(q.relancer),
     'verbe-ouvrir': teinte(nuit ? rcs : q.metal[2]), 'verbe-trouver': teinte(jud), 'verbe-modifier': teinte(f.modifier),
     'verbe-surveiller': teinte(surv), 'verbe-facturer': teinte(compta), 'verbe-configurer': teinte(f.configurer),
   }
