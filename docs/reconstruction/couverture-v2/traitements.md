@@ -21,9 +21,18 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 - **Gravité** : 3 = obligation légale ou flux quotidien (BODACC, INPI, Infogreffe, Banque de France, RPVA, éditions, facturation), 2 = utile
   au greffe, 1 = outil ou bibliothèque. **Priorité** = usage (0 à 3) × gravité si absent au jour J (1 à 3) : P1 ≥ 6, P2 3 à 5, P3 1 à 2, P4 0. « — » : rien à faire (couvert ou sans objet).
 
-**Constat** : la V3 n'envoie et ne reçoit aucun flux extérieur. Elle prépare des données au format de RIG v2 (annonce BODACC, demandes
+**Constat** (premier relevé) : la V3 n'envoie et ne reçoit aucun flux extérieur. Elle prépare des données au format de RIG v2 (annonce BODACC, demandes
 FNIG, demandes d'édition, message Kbis) que les programmes de RIG v2 envoient ou fabriquent. Couper la base V2 arrête donc tous ces
 envois tant que la V3 n'a pas ses propres programmes.
+
+**Recalé au lot 13 du plan-e9308773 (20/12/2026), d'après les lignes de la section 2** : la V3 **construit depuis sa base et dépose**,
+sans les transmettre, les fichiers de trois échanges sortants -- avis RCS pour la Banque de France (lot 3 de la passe 1), annonces BODACC
+vers la DILA (lot 6), transmission des dépôts à l'INPI (lot 7) -- et elle **intègre dans la base du greffe** trois flux reçus -- statuts
+La Poste des LRAR Premium (lot 5, écritures par `Serveur/Socle/Echanges/FluxEntrants.cs` depuis le lot 12), comptes annuels déposés à
+l'INPI et réponses du contrôle des pièces (lot 8). Rien ne part : aucun envoi CFT ni appel à un service extérieur, et chaque échange n'est
+en service que pour les greffes de `Echanges:<Partenaire>:Greffes`, vide par défaut. Aucun partenaire n'est `couvert` : le reste de chaque
+échange (envoi LRAR vers la plieuse, XML des annonces BODACC, liasses CFE, récupération sur l'API de l'INPI…) est fait par RIG v2, écart
+nommé sur sa ligne.
 
 **Lot 3 (19/12/2026, fil conv-2860)** : premier échange refait par la V3 elle-même, les **avis RCS pour la Banque de France**
 (EDI « BDF_RCS ») : la V3 les extrait de sa base et construit le fichier de la V2 à l'octet près ; elle le **dépose** dans un
@@ -36,7 +45,7 @@ dossier, elle ne l'envoie pas encore (envoi CFT : reste à faire). Détail, preu
 | Programmes des sources | 123 | 1 | 12 | 92 | 18 | 1,0 % |
 | Échanges par partenaire | 12 | 0 | 5 | 7 | 0 | 0,0 % |
 
-Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 CouvertureV2 -Detail`, code 0). Fin de la passe 1 : programmes 1 / 7 / 97 / 18, partenaires 0 / 1 / 11 / 0. Passés « partiel » à la passe 2 : EdiPlieuse et « LRAR électroniques » (lot 5), EdiBodacc et « BODACC » (lot 6), EdiINPISupDoubleOrig et « INPI / RNE » (lot 7), EdiFluxGenerique, EdiDematPjControle et « Dépôts dématérialisés » (lot 8).
+Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 CouvertureV2 -Detail`, code 0), puis relancé au lot 13 le 20/12/2026 sur le commit `5cedd37f` (lots 11 et 12 compris) : mêmes chiffres, bloc « MESURE » ; bloc « RESTE PAR PRIORITÉ » (P1 / P2 / P3 / P4) : programmes 104 (38 / 14 / 49 / 3), partenaires 12 (11 / 1 / 0 / 0). Fin de la passe 1 : programmes 1 / 7 / 97 / 18, partenaires 0 / 1 / 11 / 0. Passés « partiel » à la passe 2 : EdiPlieuse et « LRAR électroniques » (lot 5), EdiBodacc et « BODACC » (lot 6), EdiINPISupDoubleOrig et « INPI / RNE » (lot 7), EdiFluxGenerique, EdiDematPjControle et « Dépôts dématérialisés » (lot 8).
 
 ## 1. Programmes de RIG v2
 

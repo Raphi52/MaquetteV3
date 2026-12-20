@@ -22,9 +22,46 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
   par son nom suivi de `_`). Usage 3 ≥ 1 000 depuis 2025, 2 = au moins une depuis 2025, 1 = plus ancienne, 0 = aucune ; gravité 3 = demandée
   depuis 2025, 2 = demandée avant, 1 = jamais. **Priorité** = usage (0 à 3) × gravité si absent au jour J (1 à 3) : P1 ≥ 6, P2 3 à 5, P3 1 à 2, P4 0. « — » : rien à faire (couvert ou sans objet).
 
-**Constat** (relevé du lot 1) : aucune édition n'est fabriquée par la V3. **Lot 4 (19/12/2026)** : la V3 fabrique en PDF, dans `Serveur/Socle/Editions/`, les trois maquettes Crystal les plus demandées qui ont un document V2 à comparer (les 4 maquettes Crystal demandées à DEMANDE_EDITION ; ETCREA_Bord n'a aucun document V2 lisible). `tests/EditionsCheck` compare chacune, champ par champ et mot à mot, au document que RIG v2 a produit sur la même affaire : l'avis d'admission (ETCREA_Avis, 6 avis), le bordereau LRAR (BordLRAR, 37 lettres) et le relevé de compte PC (Expresso_RelCptePC) sont fabriqués depuis la base V3 (copie de dev complétée de leurs affaires : `Outils/Repetition/DonneesDev.cs`, EditionsDeReference) et identiques (banc vert, 116 contrôles). Le reste ci-dessous reste vrai : Elle pose les demandes (`v2.DEMANDE_EDITION`, `v2.LIGNE_EDITION`) que le service
-d'édition de RIG v2 (`RIG_Service_Edition`, traitements.md) transforme en documents, puis elle sait les montrer (`Pont/ApercuEditionPlan.cs`).
-Sans RIG v2, plus aucun courrier, certificat, Kbis ni facture ne sort.
+**Constat** (recalé au lot 13 du plan-e9308773, 20/12/2026, sur la mesure de `.\tests.ps1 CouvertureV2 -Detail`, code 0, et sur les
+lignes de ce fichier ; au premier relevé, lot 1 du plan-72560f4a, la V3 ne fabriquait aucune édition).
+
+**Ce que la V3 fabrique aujourd'hui**, depuis SA base, chaque document comparé sans écart par un banc (`tests/EditionsCheck`) à celui que
+RIG v2 a produit sur la même affaire :
+- **3 maquettes Crystal** (section 1), en PDF (lot 4 du plan-72560f4a) : l'avis d'admission de créance `ETCREA_Avis`
+  (`Serveur/Socle/Editions/AvisAdmissionCreance.cs`, variante du greffe 3801 seulement), le bordereau LRAR `BordLRAR`
+  (`Serveur/Socle/Editions/BordereauLrar.cs`) et le relevé de compte PC `Expresso_RelCptePC` (`Serveur/Socle/Editions/ReleveComptePc.cs`) ;
+- **134 modèles de la table MAQUETTE** (section 2) :
+  - 130 modèles « RIG .html », fusionnés en archive web .doc par `Serveur/Socle/Editions/MoteurModelesHtml.cs` : 127 des processus
+    judiciaires (EDIT_EPI 46 dont `3801_CODE_BARRE`, EDIT_INS 36, EDIT_EP 26, EDIT_EPRI 19 ; lots 1 et 10) et 3 autres (`3801_DEPOT_PC`,
+    `LOT2_CDCA_CERTIF_DEP`, `LOT2_ENVOI_FORMA_RCS` ; lot 1) ;
+  - la facture `FACT_3_IMP`, en PDF à la mise en page de la maquette Commun (`Serveur/Socle/Editions/Facture.cs`, lot 2) ;
+  - l'extrait Kbis `KBISXML_1_PDF`, en PDF (`Serveur/Socle/Editions/Kbis.cs`, lot 3) ;
+  - le bordereau de numérisation `CDCA_2_IMP`, en .docx (`Serveur/Socle/Editions/BordereauNumerisation.cs`, lot 4) ;
+  - `Expresso_RelCptePC`, la maquette Crystal ci-dessus, qui a aussi sa fiche MAQUETTE.
+
+Elle les fabrique **à l'ouverture** : « Visualiser » d'une édition que RIG v2 n'a pas produite (`Serveur/Socle/Editions/MaquettesV3.cs`,
+appelé par `Serveur/Socle/EcransGeneres/EditionsV2.cs`) et deux routes de lecture (`Serveur/Socle/Editions/ModuleEditions.cs`). Aucun
+fichier de `Serveur/Socle/Editions/` n'écrit en base ni n'imprime (aucun INSERT, UPDATE ni appel d'impression, relu au lot 13) : la V3 ne
+range pas le document en GED, ne marque pas la demande produite, ne l'imprime pas et ne l'envoie pas. Ce circuit reste celui de RIG v2 :
+la V3 pose les demandes (`v2.DEMANDE_EDITION`, `v2.LIGNE_EDITION`) que le service d'édition de RIG v2 (`RIG_Service_Edition`,
+traitements.md) transforme en documents, puis elle sait les montrer (`Pont/ApercuEditionPlan.cs`).
+
+**Ce qu'elle ne fabrique pas** (même mesure ; reste = partiel + absent) :
+- **section 2 : 962 modèles sur 1 096** (584 P1, 29 P3, 349 P4). 219 `partiel` : 117 dont la fusion de la V3 rend le document de RIG v2
+  mot à mot mais dont les données restent extraites par RIG v2 (82 dont la V3 n'extrait pas encore les données, 35 du lot 10 dont
+  l'extraction garde un écart nommé), 62 dont la fusion diffère encore du document de RIG v2, 6 listes Aspose
+  (`Serveur/Socle/Editions/FusionAspose.cs`, comparées au seul flux de RIG v2), 33 que la V3 nomme sans les fabriquer (demande posée ou
+  état générique), et `BORDLRAR_LOT2` (lecture depuis la base V3 non jouée) ; 743 `absent`, que la V3 ne nomme nulle part ;
+- **section 1 : 545 maquettes Crystal sur 548** (1 P1, 544 P4 sans usage mesuré) ;
+- **section 3 : les 59 codes demandés sans fiche MAQUETTE** (tous P1). 9 sont `partiel` (la V3 pose la demande, RIG v2 fait le
+  document : ACNF_1_IMP, ACNF_2_IMP, CHISTO_1_IMP, CNIRC_1_IMP, EFORMA1_3_IMP, ETCREA_AVIS_3801, LDAS_1_IMP, LRNRBE_1_IMP, LRNRBE_3_IMP),
+  les 50 autres `absent`, dont **les minutes d'audience REDA** : la V3 ne les fabrique pas (lot 4 sous son critère ; décision du chef de
+  plan : rien ne reste à RIG v2, la V3 les fabriquera en passe 3, gabarits REDA repris en base V3) ;
+- parmi les couverts, des **écarts nommés** sur leur ligne : variantes de l'avis d'admission des autres greffes, maquettes de facture
+  propres à une dizaine de greffes, image du sceau du Kbis (décision attendue), `.docx` au lieu du `.doc` de RIG v2 pour le bordereau.
+
+**Au jour J sans RIG v2**, seuls ces documents sortent, et seulement quand un agent les ouvre ; aucun autre courrier, certificat, liste ou
+minute ne sort, et aucun document n'est rangé, imprimé ni envoyé sans RIG v2.
 
 **Lot 1 du plan-e9308773 (19/12/2026), modèles « RIG .html »** (690 des 717 modèles P1 de la section 2). Ce que fait RIG v2, relu dans ses sources : le modèle est une archive de `GED_RIG` (MAQUETTE.MQTT_NUM_DOCUMENT : `maquette.html`, sa forme compilée `maquette.ht2`, l'en-tête `maquette_fichiers/header.ht2` et ses images) ; les données sont un XML « DOCUMENT / ETAPE / OPERATION / ULT » posé en GED par l'extraction du processus (greffon C# de PROC_ProcessusEditionLot2 ou moteur C++ des processus) ; la fusion (RigEditionLot2\FusionOld\FusionRig.cs, FusionPartage.cs) répète `{~ étape ~}` et `{¤ opération ¤}` pour chaque occurrence du XML, remplace `[ult]`, les balises du greffe `(NomMin)`, `(Date)`…, les images `%%LOGO%%`, les balises spéciales `(=chemin)` et les DataMatrix `{# h, code #}` ; le HTML fusionné est passé en Word 97 par le service Word de RIG v2, rangé en GED, puis imprimé ou envoyé. La V3 refait la fusion à l'identique dans `Serveur/Socle/Editions/MoteurModelesHtml.cs` (rendu : une archive web .doc que le Word du poste ouvre, comme RIG v2 ouvrait son HTML) et en extrait les données de SA base pour quatre modèles (`Serveur/Socle/Editions/FluxModelesHtml.cs`) : LOT2_ENVOI_FORMA_RCS, LOT2_CDCA_CERTIF_DEP, 3801_CODE_BARRE et 3801_DEPOT_PC sont `couvert` (banc `tests/EditionsCheck/ModelesHtml.cs`, vert 194/194 : champ par champ contre le XML de RIG v2, mot à mot contre son document). « Visualiser » d'une édition que RIG v2 n'a pas produite rend désormais le document de la V3 pour ces quatre modèles (`Serveur/Socle/Editions/MaquettesV3.cs`, appelé par EditionsV2). **Banc en série** (`EditionsCheck.exe --serie`, même jour) : sur les 690 modèles P1, 375 ont un document V2 lisible produit par la fusion HTML et son XML dans RIG_DEV ; la fusion de la V3 sur ce XML donne un document **identique mot à mot pour 247 modèles** (dont les 4 couverts ; les 243 autres passent `partiel`, écart nommé : données encore extraites par RIG v2), un écart pour 62 (`partiel`, mots différents nommés sur la ligne ; causes relevées sur des exemples, non prouvées ligne par ligne : date d'un document de la GED régénéré après sa demande, ville du greffe d'édition passée de « Grenoble » à « . » sur RIG_DEV, montant « XXX€ » complété à la main dans Word, XML de données reposé après le document), 55 modèles ne sont pas refaits (code DataMatrix « {# … #} » : la V3 n'a pas de générateur DataMatrix, écart nommé, statut inchangé), 6 ne sont pas des fusions HTML (REPORT_SQL, BORDEREAU) et 5 modèles manquent à la base V3 de dev ; **315 modèles n'ont aucun document V2 lisible** (passés dans VidiGED, ou produits par la maquette .docx d'Aspose) : statut inchangé.
 
@@ -39,8 +76,13 @@ Sans RIG v2, plus aucun courrier, certificat, Kbis ni facture ne sort.
 | | Éléments | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
 | Maquettes Crystal des sources | 548 | 3 | 74 | 471 | 0 | 0,5 % |
-| Modèles de la table MAQUETTE | 1096 | 7 | 346 | 743 | 0 | 0,6 % |
+| Modèles de la table MAQUETTE | 1096 | 134 | 219 | 743 | 0 | 12,2 % |
 | Codes lot 1 demandés depuis 2025 | 59 | 0 | 9 | 50 | 0 | 0,0 % |
+
+Chiffres recopiés de `.\tests.ps1 CouvertureV2 -Detail` (code 0), relancé au lot 13 du plan-e9308773 le 20/12/2026 sur le commit
+`5cedd37f` (tous les lots de la passe 2 réunis, lots 11 et 12 compris), bloc « MESURE ». Même commande, bloc « RESTE PAR PRIORITÉ »
+(partiel + absent ; P1 / P2 / P3 / P4) : maquettes Crystal 545 (1 / 0 / 0 / 544), modèles MAQUETTE 962 (584 / 0 / 29 / 349), codes lot 1
+59 (59 / 0 / 0 / 0). L'ancien bilan (« 7 couverts, 346 partiels ») datait du lot 4, avant les lots 3 et 10.
 
 ## 1. Maquettes Crystal des sources V2
 

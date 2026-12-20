@@ -21,7 +21,7 @@ d'édition de chaque modèle passé « couvert » produit son document**, et **u
 | Journal d'erreurs du serveur | 9 lignes : 2 démarrages (version non contrôlée, dev), 4 La Poste et 1 INPI au 1er passage (paramètres communs absents), 2 INPI au 2e (VidiGED) ; **aucune ne cite la base V2** |
 | Balayage des lectures du serveur (277 appels) | sans la base V2 : 199 × 200, 69 × 405, 6 × 400, 1 × 404, 2 × 409, **0 × 500** ; avec la base V2 remise en ligne : **0 écart de statut** |
 | Capture de l'application, base V2 hors ligne | lue : l'accueil, 36 dossiers attendent ; le dépôt de comptes annuels reçu pendant la répétition y est (« SARL LANA 9000002 … DCA dématérialisé », « Arrivées du jour : 1 ») |
-| `.\tests.ps1 ParcoursComplet` (sur le SQL du lot) | **165 lignes vertes sur 193**, code 1 ; les 27 rouges de la passe 1, plus **PROC_DCA** (cause mesurée : `Invalid column name 'PRMED_VILLE_MAJ'`, README, « Ce que la répétition a trouvé », point 4) |
+| `.\tests.ps1 ParcoursComplet` (sur le SQL du lot) | **165 lignes vertes sur 193**, code 1 ; les 27 rouges de la passe 1, plus **PROC_DCA** (cause mesurée : `Invalid column name 'PRMED_VILLE_MAJ'`, README, « Ce que la répétition a trouvé », point 4). **Corrigé au lot 11, rejoué au lot 13 : 166 / 193** (« Après la répétition » ci-dessous) |
 | Base V2 remise en ligne (23:34) | `SET ONLINE`, état relu : les trois bases `ONLINE` |
 
 ## Où
@@ -94,6 +94,22 @@ du transfert (SELECT seul), et deux demandes d'édition y ont été cherchées e
     Rouges : 22 écrans Expresso, OUVERTURE_DOSSIER, PROC_FCLIENT, PROC_PREMIERS_PAS, PROC_TOUCHES, PROC_COMMANDES_WEB (les mêmes qu'à la
     passe 1), et PROC_DCA : rejoué seul (`RIGV3_PARCOURS=PROC_DCA`) avec l'exception du serveur affichée par une ligne temporaire du banc,
     retirée ensuite → `SqlException : Invalid column name 'PRMED_VILLE_MAJ'` (chaîne et correctif attendu : README).
+
+## Après la répétition : PROC_DCA rejoué (lot 13, 20/12/2026)
+
+Le lot 11 (conv-2911, commit `9a9420e9`) a corrigé PROC_DCA « Créer » (présence du bordereau testée en une requête, erreur après
+validation journalisée sans annuler le geste, `v2.PARAM_EDITIONS` complet dans les jeux) ; son compte rendu donne 166 / 193. Rejoué au
+lot 13 sur le commit `5cedd37f`, seul le parcours complet (pas la répétition entière) :
+
+1. SQL Server à soi : `docker run … -e MSSQL_COLLATION=French_CI_AS -e TZ=Europe/Paris -p 127.0.0.1:14313:1433
+   mcr.microsoft.com/mssql/server:2022-latest` (conteneur `rigv3-sql-lot13p2`), `GETDATE()` relu = heure de Paris.
+2. `RIGV3_SQL` = ce conteneur, `.\tests.ps1 ParcoursComplet` (00:51 → 00:54) → **166 / 193**, code 1 ; PROC_DCA « Creer fait, relu » ;
+   les 27 rouges sont ceux de la passe 1 (22 écrans Expresso, OUVERTURE_DOSSIER, PROC_FCLIENT, PROC_PREMIERS_PAS, PROC_TOUCHES,
+   PROC_COMMANDES_WEB).
+3. **Piège d'horloge** : un premier passage (00:46), sur le même conteneur sans `TZ`, donnait 165 / 193 : `PROC_ARTEDITTARIF` compare
+   le titre « Edition du tarif en vigueur le <date> » à `GETDATE()` du serveur SQL, qui en heure universelle était encore au 19/12
+   (`docker exec … date` : 23:50 UTC pour 00:50 à Paris). Entre minuit et 1 h (2 h l'été), un parcours sur un conteneur à l'heure
+   universelle rougit cette ligne sans défaut du code.
 
 ## Fin
 

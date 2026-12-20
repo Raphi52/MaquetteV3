@@ -2,16 +2,18 @@
 
 Relevé du 19/12/2026 (lot 1 du plan-72560f4a « Finir la V3 pour couper la base V2 — première passe mesurée », fil conv-2849), re-mesuré à la
 fin de la passe 1 (lots 7 et 10 de ce plan), puis **re-mesuré à la fin de la passe 2** par le lot 9 du plan-e9308773 « passe 2 : éditions et
-échanges » (fil conv-2910, 19/12/2026 au soir). But : savoir, élément par élément, ce que la V3 doit encore faire pour qu'on puisse couper la
-base V2 d'un greffe au jour J.
+échanges » (fil conv-2910, 19/12/2026 au soir), et **recalé par le lot 13** de ce plan (fil conv-2913, 20/12/2026) après les corrections des
+lots 11 (PROC_DCA) et 12 (retours La Poste, VidiGED). But : savoir, élément par élément, ce que la V3 doit encore faire pour qu'on puisse
+couper la base V2 d'un greffe au jour J.
 
 ## Les chiffres par famille : fin de passe 1 → fin de passe 2
 
-Les deux colonnes sortent de la **même commande, relancée dans ce lot** : `.\tests.ps1 CouvertureV2 -Detail` (code 0), bloc « MESURE ».
-« Fin de passe 2 » = le dépôt au commit `4092afe4` (tous les lots de la passe 2 réunis). « Fin de passe 1 » = la même commande, avec le même
-banc, sur le commit `ff45a86f` (le dernier avant le premier lot de la passe 2), jouée dans une copie séparée du dépôt, code 0 ; elle redonne
-exactement les chiffres « après » de l'ancienne version de ce fichier. Statuts : couvert / partiel / absent / sans objet ; % couvert hors
-« sans objet ». La ligne Total est la somme des lignes au-dessus.
+Les deux colonnes sortent de la **même commande, relancée au lot 13 le 20/12/2026** : `.\tests.ps1 CouvertureV2 -Detail` (code 0), bloc
+« MESURE ». « Fin de passe 2 » = le dépôt au commit `5cedd37f` (tous les lots de la passe 2 réunis, lots 11 et 12 compris). « Fin de
+passe 1 » = la même commande sur le commit `ff45a86f` (le dernier avant le premier lot de la passe 2), jouée dans une copie séparée du dépôt
+avec le banc du lot 9 (`tests/CouvertureV2Check` du commit `6a389028`, qui imprime le reste par priorité, sans la règle VidiGED du lot 12),
+code 0 ; elle redonne exactement les chiffres de la re-mesure du lot 9. Statuts : couvert / partiel / absent / sans objet ; % couvert hors
+« sans objet ». La ligne Total est la somme des lignes au-dessus, faite par script sur la sortie de la commande.
 
 | Famille | Fichier | Éléments | Fin passe 1 : c / p / a / so | % | Fin passe 2 : c / p / a / so | **%** | Ce qui a bougé |
 |---|---|---|---|---|---|---|---|
@@ -23,8 +25,8 @@ exactement les chiffres « après » de l'ancienne version de ce fichier. Statut
 | Éditions — modèles de la table MAQUETTE | `editions.md` | 1 096 | 1 / 61 / 1 034 / 0 | 0,1 % | 134 / 219 / 743 / 0 | **12,2 %** | +133 couverts (détail plus bas) ; 163 absents → partiels |
 | Éditions — codes « lot 1 » demandés depuis 2025 | `editions.md` | 59 | 0 / 9 / 50 / 0 | 0,0 % | 0 / 9 / 50 / 0 | **0,0 %** | — |
 | Reprise — tables de RIG_DEV | `reprise.md` | 863 | 492 / 370 / 0 / 1 | 57,1 % | 492 / 370 / 0 / 1 | **57,1 %** | — |
-| Dépendances à la base V2 | `dependances-v2.md` | 86 → 87 | 54 / 13 / 0 / 19 | 80,6 % | 54 / 14 / 0 / 19 | **79,4 %** | +1 endroit partiel : `LrarRetours.cs` (lot 5) lit COMMUN_RIG |
-| **Total** | | **3 726 → 3 727** | 684 / 698 / 2 262 / 82 | 18,8 % | 817 / 866 / 1 962 / 82 | **22,4 %** | **+133 couverts, tous des éditions** |
+| Dépendances à la base V2 | `dependances-v2.md` | 86 → 102 | 54 / 13 / 0 / 19 | 80,6 % | 59 / 24 / 0 / 19 | **71,1 %** | +16 endroits : `LrarRetours.cs` (lot 5, partiel, lit COMMUN_RIG) ; 15 par la règle VidiGED du lot 12 (10 partiel dont `InpiImr.cs`, 5 couvert). Le taux baisse par le relevé élargi, pas par un recul |
+| **Total** | | **3 726 → 3 742** | 684 / 698 / 2 262 / 82 | 18,8 % | 822 / 876 / 1 962 / 82 | **22,5 %** | **+138 couverts : 133 éditions, 5 dépendances (noms VidiGED)** |
 
 Les 133 éditions passées « couvert » (statut comparé ligne par ligne entre les deux commits) :
 - **128 absent → couvert** : 126 modèles « RIG .html » des processus judiciaires dont la V3 extrait les données de SA base (lot 10 :
@@ -32,20 +34,21 @@ Les 133 éditions passées « couvert » (statut comparé ligne par ligne entre 
 - **5 partiel → couvert** : `LOT2_ENVOI_FORMA_RCS` et `LOT2_CDCA_CERTIF_DEP` (lot 1), `FACT_3_IMP` (lot 2), `KBISXML_1_PDF` (lot 3),
   `CDCA_2_IMP` (lot 4).
 
-Le bilan écrit en tête d'`editions.md` (« 7 couverts, 346 partiels », lot 4) est antérieur aux lots 3 et 10 : la mesure du banc fait foi.
-Il n'est pas retouché ici, le fichier étant en cours de modification dans une autre copie de travail (run-1075fc3249eb-1). Les bilans de
-`traitements.md` et `dependances-v2.md` sont recalés sur la mesure.
+Les tableaux « Bilan » d'`editions.md`, `traitements.md` et `dependances-v2.md` portent ces chiffres, recopiés de la même commande au lot 13
+(celui d'`editions.md` annonçait encore « 7 couverts, 346 partiels », écrit au lot 4 avant les lots 3 et 10) ; le « Constat » d'`editions.md`
+dit désormais ce que la V3 fabrique et ce qu'elle ne fabrique pas.
 
 « couvert » est **mesuré, pas déclaré** : un écran l'est s'il est VERT au parcours complet de la V3 ; un traitement ou une édition si la V3
 le fait depuis SA base et qu'un banc le compare sans écart à ce que RIG v2 a produit ; une table si sa règle de transfert est déclarée dans le
 code ; une dépendance si l'endroit vit sans la base V2. Chaque fichier de famille écrit sa règle en tête. Famille par famille, **les écrans,
 les traitements et les échanges restent presque entièrement à faire** ; les éditions passent de 0,1 % à 12,2 % de leurs modèles.
 
-## Ce qui reste pour 100 % : 2 828 éléments, rangés par priorité
+## Ce qui reste pour 100 % : 2 838 éléments, rangés par priorité
 
-Même commande, bloc « RESTE PAR PRIORITÉ » (ajouté au banc par ce lot : `tests/CouvertureV2Check/Program.cs`, il range partiel + absent par
+Même commande, bloc « RESTE PAR PRIORITÉ » (ajouté au banc par le lot 9 : `tests/CouvertureV2Check/Program.cs`, il range partiel + absent par
 la colonne « Priorité » de chaque ligne ; aucune ligne n'est sans priorité). Priorité = usage mesuré sur RIG_DEV × gravité si absent au jour J :
-P1 ≥ 6, P2 3 à 5, P3 1 à 2, P4 0 (aucune trace d'usage). La colonne « fin passe 1 » est la même commande sur `ff45a86f`.
+P1 ≥ 6, P2 3 à 5, P3 1 à 2, P4 0 (aucune trace d'usage). La colonne « fin passe 1 » est la même commande sur `ff45a86f` (banc du lot 9),
+relancée au lot 13.
 
 | Famille | P1 | P2 | P3 | P4 | Reste | Fin passe 1 : P1 / reste |
 |---|---|---|---|---|---|---|
@@ -57,12 +60,13 @@ P1 ≥ 6, P2 3 à 5, P3 1 à 2, P4 0 (aucune trace d'usage). La colonne « fin p
 | Éditions — modèles MAQUETTE | 584 | 0 | 29 | 349 | 962 | 717 / 1 095 |
 | Éditions — codes lot 1 | 59 | 0 | 0 | 0 | 59 | 59 / 59 |
 | Reprise — tables | 26 | 79 | 222 | 43 | 370 | 26 / 370 |
-| Dépendances à la base V2 | 11 | 3 | 0 | 0 | 14 | 10 / 13 |
-| **Total** | **1 044** | **156** | **420** | **1 208** | **2 828** | **1 178 / 2 960** |
+| Dépendances à la base V2 | 20 | 4 | 0 | 0 | 24 | 10 / 13 |
+| **Total** | **1 053** | **157** | **420** | **1 208** | **2 838** | **1 178 / 2 960** |
 
 Les échanges restent à 11 P1 sur 12 : un partenaire « partiel » reste dans le reste. Côté programmes, P1 baisse de 2 parce que les lots 5, 7
 et 8 ont mesuré l'usage réel : EdiDemandeSaisieDCA, EdiDematDCA et EdiImrINPI passent P4 (aucun usage), EdiDocaPost P3 (dates d'immatriculation,
-pas des LRAR) ; EdiPlieuse et EdiINPISupDoubleOrig montent de P3 à P1.
+pas des LRAR) ; EdiPlieuse et EdiINPISupDoubleOrig montent de P3 à P1. Côté dépendances, P1 passe de 10 à 20 : `LrarRetours.cs` (lot 5),
+puis 9 endroits VidiGED relevés au lot 12 (le 10e est P2) ; ces endroits dépendaient déjà de VidiGED, la règle ne les voyait pas.
 
 ## La passe 2, famille par famille : fait, preuve, écarts, pas fait
 
@@ -106,9 +110,9 @@ celles de ce lot sont marquées « lot 9 ».
   (789 contrôles, 227 pour la section). **Écarts** : `.docx` au lieu du `.doc` de RIG v2 ; bordereau « ARRIVEE » non repris ; cas « dépôt
   annulé », « dématérialisé », « entrepreneur individuel » sans document comparable ; les 5 listes Aspose identiques sur le flux de RIG v2
   restent « partiel » (aucun banc ne compare le flux écrit par les écrans V3 ; SURVBOD : flux vides). **Pas fait** : les minutes d'audience
-  REDA (gabarits posés sur le poste, `.doc` non assemblable, variables REDA) — **décision attendue** ; PROC_IMPLEG reste partiel. Le lot
-  s'est déclaré « partiel ». **Lot 9** : son bordereau fait rougir le parcours complet sur PROC_DCA, voir « Ce que la répétition a
-  trouvé », point 4.
+  REDA (gabarits posés sur le poste, `.doc` non assemblable, variables REDA) ; PROC_IMPLEG reste partiel. Le lot s'est déclaré « partiel » :
+  **sous son critère**, voir « Sous le but ». **Lot 9** : son bordereau faisait rougir le parcours complet sur PROC_DCA ; **corrigé au
+  lot 11**, voir « Ce que la répétition a trouvé », point 4.
 - **Commun aux lots 1, 2, 3, 4 et 10** : leurs bancs lisent la **copie de dev partagée** (SQL du port 14330), qu'ils ont complétée
   (43, 553, 947, 180 et 15 914 lignes ajoutées, aucune modifiée) au lieu d'un SQL Server à soi comme le voulait la règle du plan. Écart de
   méthode, dit par chacun ; la répétition de ce lot (ci-dessous) a été jouée sur un SQL à soi.
@@ -121,8 +125,10 @@ celles de ce lot sont marquées « lot 9 ».
   compilé tel quel (6 fichiers), 0 écart sur 80 lignes et 4 passages de paramètres, 12 branches et 21 cas limites, défaut injecté → 8 échecs ;
   `.\tests.ps1 Echanges` = 0. **Écarts** : jeu de test fabriqué depuis le code V2 (la COMMUN_RIG de dev n'a pas ces tables, la base EDI 2025
   est refusée) ; le tri V2 n'est pas joué, il est comparé à une liste écrite à la main (preuve plus faible). **Pas fait** : l'envoi vers la
-  plieuse, les preuves de dépôt et AR numériques, le remboursement La Poste, le renvoi automatique d'un pli perdu. Le rouge de
-  `SocleSupervisionCheck` qu'il cite (`EcrivainEcran.cs:561`, `AutomateCommandesWeb.cs:222`) existait avant lui.
+  plieuse, les preuves de dépôt et AR numériques, le remboursement La Poste, le renvoi automatique d'un pli perdu : **sous son critère**,
+  voir « Sous le but ». Le rouge de `SocleSupervisionCheck` qu'il cite (`EcrivainEcran.cs:561`, `AutomateCommandesWeb.cs:222`) existait
+  avant lui. **Lot 12** : `LrarRetours.cs` écrivait lui-même dans `edi.FluxEntrant` ; il passe désormais par les écritures communes de
+  `FluxEntrants.cs` (voir plus bas).
 - **Lot 6 (conv-2903) — BODACC.** Fait : l'**envoi** vers la DILA (`BodaccAnnonces.cs`, classes des schémas régénérées depuis
   `\\ged2\Schema_RIG_XSD$\BODACC`), 0 écart contre le code V2 compilé sur 26 annonces réelles (4 fichiers, 25 flux) ; contre-épreuve rouge puis
   vert. **Écarts** : aucune procédure collective dans la copie (bordereau fabriqué) ; défaut V2 des PCL reproduit (le fichier part sans annonce,
@@ -143,6 +149,56 @@ celles de ce lot sont marquées « lot 9 ».
   l'INPI et accusé de réception, régularisations INPI_DCA_MAJ (118 579 fichiers en 2025, mises en erreur nommée), dépôt différé des pièces,
   notifications entre greffes (36 262 reçues et 35 796 envoyées en 2025).
 
+### Corrections de fin de passe (lots 11 et 12), sur objections du juge
+
+Relu dans leur compte rendu (`run-livrables` d'Autowin : run-c23836cb1ca0-1, run-94223156068a-1) et leur commit (`9a9420e9`, `ffac2a5a`).
+
+- **Lot 11 (conv-2911) — PROC_DCA « Créer »** (`BordereauNumerisation.cs`, `EcrivainEcran.cs`, `ModuleEcransGeneres.cs`, jeux
+  `PROC_DCA_RELANCE.sql`, `PROC_DEP.sql`, `Retires/PROC_GESTBOD.sql`). Fait : savoir si le bordereau est fabricable se fait en une requête
+  de présence, sans composer le document (plus de lecture de `PRMED_VILLE_MAJ`) ; une erreur en cherchant les documents à montrer, après
+  la validation, n'annule plus le geste : l'édition reste sans « Visualiser » et l'erreur va au journal technique ; les jeux créent
+  `v2.PARAM_EDITIONS` avec ses 17 colonnes de RIG v2. Preuve du lot : parcours complet 165 → **166 / 193**, contre-épreuve (jeux sans la
+  colonne) 166 / 193 sans « Rien n'est enregistré » ; `.\tests.ps1 EcransGeneresBase` = 0, `Editions` = 0 (1 065 contrôles). **Rejoué au
+  lot 13** : voir point 4 plus bas. **Écart** : une ligne ajoutée hors de sa liste (`ModuleEcransGeneres.cs`).
+- **Lot 12 (conv-2912) — retours La Poste et VidiGED** (`LrarRetours.cs`, `FluxEntrants.cs`, `tests/CouvertureV2Check/Program.cs`,
+  `dependances-v2.md`). Fait : `LrarRetours.cs` passe par `FluxEntrants.cs` (InscrireFluxAsync et RigIdsInscritsAsync ajoutés, AIntegrerAsync,
+  FinirFluxAsync, ModifierFluxAsync) ; la règle du banc relève VidiGED, 15 endroits de plus à l'inventaire dont `InpiImr.cs` (10 partiel,
+  5 couvert). Preuve du lot : `.\tests.ps1 Echanges -Detail` = 0 (117 contrôles), contre-épreuve sans la ligne `InpiImr.cs` → rouge puis
+  vert, `SansV2` = 0. **Relu au lot 13** : aucun ordre SQL sur `edi.FluxEntrant` dans `LrarRetours.cs` (grep vide), cinq appels à
+  `FluxEntrants` ; mesure 102 ; 59 / 24 / 0 / 19 ; 71,1 %. **Signalé, non corrigé** : `tests/EchangesCheck/Bodacc.cs:256` rougit un passage
+  qui traverse minuit (faux rouge).
+
+## Sous le but : les lots dont le critère n'est pas tenu
+
+Critère de chaque lot relu dans le plan déposé (plan-e9308773) ; état relu dans les fichiers de famille et le code. Ces lots sont marqués
+« faits » au plan, mais ce qui suit manque à leur critère ou au but (couper la base V2) :
+
+- **Lot 4 — minutes d'audience REDA non fabriquées.** Critère : « minutes d'audience fabriquées par la V3 et comparées aux minutes RIG v2
+  de la même audience (PROC_IMPLEG « couvert » seulement dans ce cas) ». Fait : `CDCA_2_IMP` couvert ; listes Aspose P1 en écart nommé.
+  Pas fait : aucun `Serveur/Socle/Editions/MinutesAudience.cs` sur main ; la ligne « Impression des minutes (REDA) » d'`editions.md`
+  est `absent`, PROC_IMPLEG reste `partiel` dans `ecrans.md`. **Décision du chef de plan** : rien ne reste à RIG v2, puisque le but est de
+  couper sa base ; la V3 fabriquera les minutes en passe 3 (gabarits REDA repris en base V3, technique d'assemblage au choix du lot qui
+  les fera). Un essai existe, non réuni, dans une copie séparée (run-1075fc3249eb-1 : `MinutesAudience.cs`, migration `SOC-064`, banc
+  `Minutes.cs`) : il n'est compté nulle part ici.
+- **Lot 5 — l'envoi LRAR n'est pas fait.** Critère : « lot d'envoi LRAR fabriqué par la V3 depuis sa base, identique au résultat du code
+  V2 sur les mêmes lettres ». Fait, sur choix du chef (chemin A) : les retours La Poste (statuts des plis), 0 écart. Pas fait : **l'envoi
+  vers la plieuse**, **les preuves de dépôt et les AR numériques**, **le remboursement** La Poste, **le renvoi automatique** d'un pli
+  perdu. Au jour J sans RIG v2, aucune LRAR Premium ne part.
+- **Lot 6 — BODACC : les annonces neuves ne partiraient pas.** Critère : flux fabriqué depuis la base V3, identique au code V2 sur
+  toutes les familles présentes, « BodaccV2.cs fermé dans dependances-v2.md ou écart nommé ». Fait : l'envoi vers la DILA, 0 écart sur 26 annonces réelles.
+  Écarts nommés : le XML de l'annonce et son bordereau restent faits par le VB6 de RIG v2 (`BodaccV2.cs` non fermé : la répétition n'a
+  envoyé que des annonces dont RIG v2 avait fait le XML) ; aucune procédure collective dans la copie (bordereau fabriqué) ; défaut V2 des
+  PCL reproduit (fichier parti sans annonce) ; retours DILA, envoi à Infogreffe, CFT et Polynésie absents.
+- **Lot 7 — INPI : seule la transmission des dépôts est refaite.** Critère : transmission IMR identique au code V2, « réception d'au
+  moins 5 liasses CFE intégrée comme RIG v2 l'a fait, ou écart nommé », « `PassageCfeV2.cs` fermé ou écart nommé ». Fait : la
+  transmission des dépôts (EdiINPISupDoubleOrig, la table nommée par la demande), 0 écart sur 14 dépôts réels. Écarts nommés : aucune
+  liasse CFE reçue (INPI_FORMA, 37 358 depuis 2025) ; émission CFE absente (`PassageCfeV2.cs` non fermé) ; le témoin relit les données
+  métier avec les mêmes requêtes que la V3 (preuve plus faible) ; le PDF de chaque acte est lu dans VidiGED, la GED de RIG v2 (à la
+  répétition, flux en erreur sans elle) ; réglages Extelia fabriqués ; dépôts de personnes physiques en erreur nommée.
+
+Les lots 6 et 7 tiennent leur critère à la lettre par ses « ou écart nommé », mais pas le but : sans RIG v2, une annonce BODACC neuve et
+une liasse CFE ne passent pas. Les autres lots (1, 2, 3, 8, 10, 11, 12) tiennent leur critère, écarts nommés à leur fiche ci-dessus.
+
 ## Répétition du jour J sans la base V2 — passe 2 (lot 9, 19/12/2026, 22:57 → 23:35)
 
 Déroulé, commandes et chiffres : `repetition-jour-j.md`. Jouée sur un SQL Server Docker créé pour ce lot (`rigv3-sql-lot9p2`,
@@ -157,8 +213,8 @@ Déroulé, commandes et chiffres : `repetition-jour-j.md`. Jouée sur un SQL Ser
   INPI (1 flux, 1 fichier **en erreur** : PDF dans VidiGED), comptes annuels (1 dépôt intégré), contrôle des pièces (1 réponse intégrée),
   retours La Poste (2 statuts intégrés). Aucune erreur du serveur ne cite la base V2.
 - Balayage des lectures du serveur (277 appels) : même statut sans et avec la base V2, 0 × 500 ; capture de l'accueil lue (le dépôt de
-  comptes annuels reçu pendant la répétition y est). Parcours complet : 165 lignes vertes sur 193 (166 à la passe 1). Base V2 remise en ligne,
-  état relu `ONLINE`.
+  comptes annuels reçu pendant la répétition y est). Parcours complet : 165 lignes vertes sur 193 (166 à la passe 1) ; **166 / 193 après
+  la correction du lot 11**, rejoué au lot 13 (point 4). Base V2 remise en ligne, état relu `ONLINE`.
 
 ### Ce que la répétition a trouvé
 
@@ -167,8 +223,10 @@ Déroulé, commandes et chiffres : `repetition-jour-j.md`. Jouée sur un SQL Ser
    (DELAI_VALIDATION_48_H_LRAR_PREMIUM) n'existe pas »), INPI refusé (« identifiant de versement »). Posés comme les bancs, ils passent. Au
    jour J : vérifier que REC-016 a bien repris ces paramètres de COMMUN_RIG.
 2. **L'envoi INPI dépend de VidiGED** (la GED de RIG v2) : le fichier part sans le PDF de l'acte et en erreur (« La base VidiGED DEPOT du
-   greffe 3801 n'est pas au catalogue commun.VIDIGED_BASE »). `InpiImr.cs` n'est pas à l'inventaire de `dependances-v2.md` : sa règle ne
-   cherche que la base V2, COMMUN_RIG et la numérotation, pas VidiGED (comme `TitreExecutoireV2.cs`, relevé par son seul nom).
+   greffe 3801 n'est pas au catalogue commun.VIDIGED_BASE »). `InpiImr.cs` n'était pas à l'inventaire de `dependances-v2.md` : sa règle ne
+   cherchait que la base V2, COMMUN_RIG et la numérotation, pas VidiGED (comme `TitreExecutoireV2.cs`, relevé par son seul nom). **Relevé
+   depuis par le lot 12** : la règle cherche aussi VidiGED ; `InpiImr.cs` et 14 autres endroits sont à l'inventaire (10 `partiel`, dont 9
+   P1, et 5 `couvert`). La dépendance elle-même reste : sans VidiGED, l'acte part sans son PDF.
 3. **Les nouvelles annonces BODACC du jour J ne partiraient pas** : leur XML est encore fait par le VB6 de RIG v2 (`BodaccV2.cs`). La
    répétition n'a envoyé que des annonces dont RIG v2 avait fait le XML ; la clôture des 2 277 annonces déjà envoyées (2 235 relevées par le
    lot 6) a été jouée.
@@ -179,17 +237,23 @@ Déroulé, commandes et chiffres : `repetition-jour-j.md`. Jouée sur un SQL Ser
    `v2.PARAM_EDITIONS.PRMED_VILLE_MAJ`) ; les bases de jeu du parcours créent `v2.PARAM_EDITIONS` sans cette colonne
    (`tests/EcransGeneresBaseCheck/Jeux/PROC_DEP.sql:236-237`, `PROC_DCA_RELANCE.sql:170-171`). Sur la copie de dev, la colonne existe. Mais
    une erreur levée **après** la validation fait répondre « Rien n'est enregistré » au pont : à corriger des deux côtés (jeu complet ; un
-   document non fabricable ne doit pas faire échouer le geste). Non corrigé ici (hors des fichiers de ce lot).
+   document non fabricable ne doit pas faire échouer le geste). Non corrigé par le lot 9 (hors de ses fichiers). **Corrigé au lot 11**
+   (conv-2911, commit `9a9420e9`) : présence testée en une requête sans composer le document, erreur après validation journalisée sans
+   annuler le geste, jeux complétés (17 colonnes de `v2.PARAM_EDITIONS`). **Rejoué au lot 13** (20/12/2026, commit `5cedd37f`) :
+   `.\tests.ps1 ParcoursComplet`, `RIGV3_SQL` = un SQL Server Docker à soi (`127.0.0.1,14313`, réglé à l'heure de Paris) → **166 / 193**,
+   code 1, PROC_DCA « Créer fait, relu » ; les 27 rouges sont ceux de la passe 1 (22 écrans Expresso, OUVERTURE_DOSSIER, PROC_FCLIENT,
+   PROC_PREMIERS_PAS, PROC_TOUCHES, PROC_COMMANDES_WEB). Un premier passage, sur un conteneur à l'heure universelle lancé à 00:46, a donné
+   165 / 193 : PROC_ARTEDITTARIF compare son titre à `GETDATE()` du serveur SQL, encore au 19/12 ; à l'heure de Paris, il est vert.
 
 ## Le plan suivant (passe 3), dans cet ordre
 
 Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 2025 » lus dans les fichiers de famille (relevés de RIG_DEV).
 
-0. **D'abord, le rouge PROC_DCA** (point 4 ci-dessus) : jeu `v2.PARAM_EDITIONS` complet et geste qui ne casse plus sur un document non
-   fabricable ; `.\tests.ps1 ParcoursComplet` revient à 166 / 193.
+0. **Le rouge PROC_DCA : fait au lot 11** (point 4 ci-dessus) : jeu `v2.PARAM_EDITIONS` complet et geste qui ne casse plus sur un document
+   non fabricable ; `.\tests.ps1 ParcoursComplet` revenu à 166 / 193, rejoué au lot 13. Reste au parcours : les 27 rouges de la passe 1.
 1. **Éditions restantes — 644 P1** (584 modèles MAQUETTE, 59 codes lot 1, 1 maquette Crystal). Par volume : `ETCREA_AVIS_3801` avis de
    créance (19 877, partiel), `3801_JLRAR` imprimé LRAR La Poste (9 170), `ARECLAREJ_7_IMP` lettre de réclamation DCA (8 189), impression des
-   minutes REDA (8 149, décision attendue), `LOT2_JC_COMCC_DR` (7 895), `G38DCARELANCE1` (7 669), `LOT2_JC_NOTIFCC_DR` (7 337),
+   minutes REDA (8 149 ; décision du chef : la V3 les fabrique, gabarits REDA repris en base V3, rien ne reste à RIG v2), `LOT2_JC_COMCC_DR` (7 895), `G38DCARELANCE1` (7 669), `LOT2_JC_NOTIFCC_DR` (7 337),
    `LOT2_JC_COMCC_PR` (6 109), `LOT2_ETAT_END_RSM` (5 943), `LOT2_JC_NOTIFCC_PR` (5 446), `IM_BORD_INS_ACC` (5 281), `3801_CODE_BARRE_DJ`
    (4 981). Par chemin : les extracteurs qui manquent sur la partie commune du lot 10 (EDIT_PC, ALL_INSCRIPTIONS_LOT2, EDIT_MESUR, EDIT_CMD,
    EDIT_BODAC…) ; les 35 partiels du lot 10 ; les 55 modèles à DataMatrix (`DataMatrix.cs` existe désormais) ; un banc des flux écrits par
@@ -198,8 +262,8 @@ Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 202
    manque, `EditionsV2.cs`, `EditionsRcsV2.cs`, `EditionsEvenementV2.cs`, `EditionsEtatsV2.cs` et `LignesEditionV2.cs` restent des fils P1.
 2. **Échanges restants — 11 partenaires P1**, un lot par partenaire, sur le chemin de la passe 2 (`Serveur/Socle/Echanges/`, flux en `edi.*`,
    témoin V2 compilé, `Echanges:<Partenaire>:Greffes`) :
-   - **LRAR** : l'envoi vers la plieuse (les PDF des 133 modèles existent maintenant), preuves de dépôt et AR numériques, remboursement,
-     renvoi d'un pli perdu ;
+   - **LRAR** : l'envoi vers la plieuse (la V3 fabrique maintenant 133 modèles, dont 130 en archive web .doc et non en PDF), preuves de
+     dépôt et AR numériques, remboursement, renvoi d'un pli perdu ;
    - **Banque de France** : le reste (jugements EDI_BDF 2 698, MOF/ROF 2 989, correctifs, envoi CFT) ;
    - **Infogreffe** : 3 409 fichiers EDI, 3 513 commandes web, le Kbis XML complet (ferme `MessagesBatchV2.cs`) ;
    - **BODACC** : XML de l'annonce et bordereau (ferme `BodaccV2.cs`), retours DILA, envoi à Infogreffe, CFT, Polynésie, défaut PCL ;
@@ -218,15 +282,19 @@ Rangé par ce qui empêche de couper la base V2 au jour J. Volumes « depuis 202
    `CFE_LOT_XML` 2,2 M, `LETTRAGE` 0,6 M) ; les 25 tables lues sans clé primaire, dont `PARAM_EDITIONS` ; **une répétition qui emporte
    COMMUN_RIG** (paramètres communs, point 1 de la répétition) ; puis 79 P2, 222 P3, 43 P4. Le feu vert refuse toute table encore
    provisoire (367).
-5. **Couper les derniers fils vers RIG v2 — 11 dépendances P1** : `Base/v2/pont-v3.sql` (numérotation d'un greffe en bêta, à retirer par
-   `Base/v2/fin-de-beta.sql`, à répéter sur un greffe en bêta) ; VidiGED (`TitreExecutoireV2.cs`, et `InpiImr.cs` hors inventaire) ;
-   `LrarRetours.cs` (COMMUN_RIG du centre d'impression) ; les cinq fils des éditions (point 1) ; `MessagesBatchV2.cs`, `BodaccV2.cs`,
-   `PassageCfeV2.cs` (point 2). En P2 : `EcritureScannerDefaut.cs`, `LectureScanners.cs`, `ModuleParametres.cs`.
-6. **P2 et P3 — 576 éléments** (156 + 420), mêmes chemins.
+5. **Couper les derniers fils vers RIG v2 — 20 dépendances P1** : `Base/v2/pont-v3.sql` (numérotation d'un greffe en bêta, à retirer par
+   `Base/v2/fin-de-beta.sql`, à répéter sur un greffe en bêta) ; VidiGED, 10 endroits : `TitreExecutoireV2.cs` (déjà compté à la passe 1)
+   et 9 relevés au lot 12 (`InpiImr.cs`, `DossierDuGreffePieces.cs`, `LecturePiecesDossier.cs`, `LectureDossierJudiciaire.cs`,
+   `EcrivainSuiviIp.cs`, `EcrivainSurveillanceIp.cs`, `EcrivainOrdonnancesASigner.cs`, `EcrivainSuiviDematerialisation.cs`,
+   `EcritureCloture.cs`) ; `LrarRetours.cs` (COMMUN_RIG du centre d'impression) ; les cinq fils des éditions (point 1) ;
+   `MessagesBatchV2.cs`, `BodaccV2.cs`, `PassageCfeV2.cs` (point 2). En P2 (4) : `EcritureScannerDefaut.cs`, `LectureScanners.cs`,
+   `ModuleParametres.cs`, `EcritureControleVidiged.cs`.
+6. **P2 et P3 — 577 éléments** (157 + 420), mêmes chemins.
 7. **P4 — 1 208 éléments sans aucune trace d'usage** (192 codes PROC_, 77 processus, 3 programmes, 544 maquettes Crystal, 349 modèles,
    43 tables) : à **statuer** plutôt qu'à porter — « sans objet » sur preuve (aucune demande sur RIG_DEV ni sur 2 ou 3 greffes en lecture).
 
-Décisions attendues, reprises des lots : l'image du sceau du Kbis (lot 3) ; la voie des minutes REDA (lot 4).
+Décision attendue, reprise des lots : l'image du sceau du Kbis (lot 3). La voie des minutes REDA (lot 4) est tranchée par le chef de plan :
+la V3 les fabrique en passe 3, rien ne reste à RIG v2 (voir « Sous le but »).
 
 ## Passe 1 : design des quatre écrans neufs
 
