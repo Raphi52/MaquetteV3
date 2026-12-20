@@ -295,6 +295,9 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Forme = FormeEcran.File,
             Recherche = "Rechercher un numéro de rôle, de PC, un nom…",
             Criteres = ["Date de l'audience", "Chambre"],
+            // La colonne « Impleg » de RIG v2 (OPE_LIST_EVE_PRO_EN_ATTENTE.cs:966-995) en saisie de l'action (conv-2904) : vide = ses cases d'office
+            // (decision « Révisé à rendre ») ; les valeurs : EcrivainPublicitesEnAttente.SelonDecision, .AussiRendues, .Aucune.
+            Parametres = [Champ.Liste("Impression légale", "Selon l'état de la décision", "Aussi les décisions rendues avant signature", "Aucune")],
             Valider = "Traiter les publicités", // PROC_EPENATTENTE : « Traite les évènements pro en attente » (PROC_EPENATTENTE.Designer.cs:44).
             Gestes = ["Traiter les publicités"],
             Confirmations = new Dictionary<string, string> { ["Traiter les publicités"] = "Traiter les publicités en attente : {lignes} ?" },
@@ -307,8 +310,8 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             [
                 Marche("Publicité", "Chaque ligne est un événement de procédure que le délibéré a mis en attente : sa date est celle de l'audience du prononcé, avec la date PACT, le texte de mention d'office, le texte BODACC et le journal d'annonces légales préparés au retour d'audience.", true,
                     "Numéro de rôle", "Numéro de PC", "Code de l'événement", "Date de l'événement", "Date PACT", "Texte de la mention d'office", "Texte BODACC", "Journal d'annonces légales"),
-                Marche("Traitement", "« Traiter les publicités » crée l'événement survenu sur l'instance et sur la procédure collective (s'il ne l'est pas déjà), la mention d'office, l'annonce BODACC et la publicité JAL, marque la publicité traitée et place les éditions des deux événements dans la file des éditions.", true,
-                    "Événement de l'instance", "Événement de la PC", "Éditions"),
+                Marche("Traitement", "« Traiter les publicités » crée l'événement survenu sur l'instance et sur la procédure collective (s'il ne l'est pas déjà), la mention d'office, l'annonce BODACC et la publicité JAL, marque la publicité traitée et place les éditions des deux événements dans la file des éditions. L'impression légale de la décision (d'office si elle est « Révisé à rendre », « Rendu avant signature » sur demande) pose sa minute, que « Visualiser » fait assembler par Word, et la passe « Rendu avant signature ».", true,
+                    "Événement de l'instance", "Événement de la PC", "Éditions", "Impression légale"),
             ],
             Lignes =
             [

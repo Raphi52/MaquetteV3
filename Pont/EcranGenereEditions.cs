@@ -49,7 +49,8 @@ public static partial class EcranGenere
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new VueDocumentEdition("erreur", "RIG n'est pas branché sur la base d'un greffe : aucun document à ouvrir.", null);
         DocumentEdition document;
-        try { document = await serveur.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition)); }
+        // Une minute REDA non produite arrive en paquet : le Word du poste l'assemble ici aussi (AssemblageMinuteReda.DocumentAssembleAsync).
+        try { document = await AssemblageMinuteReda.DocumentAssembleAsync(await serveur.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition))); }
         catch (ErreurServeur e) { return new VueDocumentEdition("erreur", MotifDuRefus(e) ?? Motif(e, serveur, greffe), null); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return new VueDocumentEdition("erreur", Motif(e, serveur, greffe), null); }
         if (document.Contenu is not { Length: > 0 } contenu) return new VueDocumentEdition("erreur", document.Motif ?? "Le document est vide.", null);

@@ -25,6 +25,29 @@ internal static class Programme
     /// <summary>Les motifs d'EditionsV2.DocumentAsync, au mot pres.</summary>
     private const string PasProduit = "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).";
     private const string PasEnGed = "Le document 8687741 n'est pas dans la GED du greffe (GED_RIG).";
+    /// <summary>Une minute REDA que le serveur envoie a assembler (MinutesAudience.DocumentAsync) : jugement et gabarits en RTF sans tableau.</summary>
+    private static readonly byte[] RtfSansTableau = Encoding.ASCII.GetBytes("{\\rtf1\\ansi Jugement du banc\\par}");
+    private static readonly byte[] PaquetSansTableau = new PaquetMinuteReda(1, "minute-banc.doc", RtfSansTableau, RtfSansTableau, RtfSansTableau,
+        "NUM_ROLE - NUM_MINUTE/%PAGE%", [], null, null, "2026B00001", [4, 1, 3]).EnJson();
+    /// <summary>Une minute que Word assemble (le cas normal, conv-2904) : un en-tete a tableau de deux lignes (la 2e a deux cellules), comme
+    /// « $edi_Entete_Minute.doc », un jugement sans tableau de tete (Word le cree) et une fin.</summary>
+    private const string MarqueJugement = "Jugement du banc ApercuEditionCheck";
+    private static readonly byte[] PaquetValide = new PaquetMinuteReda(2, "$doc_2_2.doc",
+        Encoding.ASCII.GetBytes($"{{\\rtf1\\ansi\\deff0{{\\fonttbl{{\\f0 Arial;}}}}\\f0 {MarqueJugement}\\par}}"),
+        Encoding.ASCII.GetBytes("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\trowd\\cellx9000\\pard\\intbl\\f0 TRIBUNAL DE COMMERCE\\cell\\row" +
+                                "\\trowd\\cellx3000\\cellx9000\\pard\\intbl\\f0 GREFFE\\cell\\pard\\intbl\\f0 DU 24 MARS 2026\\cell\\row\\pard\\par}"),
+        Encoding.ASCII.GetBytes("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Arial;}}\\f0 Le greffier\\par}"),
+        "2026B00002 - 2608300099/%PAGE%", [], null, null, "2026B00002", [4, 1, 3]).EnJson();
+    /// <summary>Des paquets bien formes mais INCOMPLETS (un serveur d'une autre version) : vide, tableau de tete a deux mesures au lieu de trois,
+    /// section sans lignes. Mesure avant la correction (20/12/2026) : le 1er faisait ecrire un jugement null (ArgumentNullException), le 2e
+    /// plantait dans le fil de Word (ArgumentOutOfRangeException), aucune des deux entrees de « Visualiser » ne les rattrapait ; le 3e passait
+    /// pour un document (un jugement qui porte la balise de cette section l'aurait fait planter sur une reference nulle).</summary>
+    private static readonly Dictionary<string, byte[]> PaquetsIncomplets = new()
+    {
+        ["24"] = "{}"u8.ToArray(),
+        ["25"] = (PaquetMinuteReda.DepuisJson(PaquetValide)! with { TableauDeTeteCm = [4, 1] }).EnJson(),
+        ["26"] = (PaquetMinuteReda.DepuisJson(PaquetValide)! with { Sections = [new SectionMinuteReda("ENTETE_EDITION", 1, 0, null!)] }).EnJson(),
+    };
 
     private static int Main() => Jouer().GetAwaiter().GetResult();
 
@@ -82,6 +105,25 @@ internal static class Programme
         var refuse = await Apercu(16);
         Exiger(refuse is { Pages: [], Motif: "Word refuse ce document." } && convertis is [".doc", ".rtf"],
             $"une conversion refusee dit pourquoi ({refuse.Motif})");
+
+        // 5. UNE MINUTE REDA QUE RIG v2 N'A PAS PRODUITE (lot 4 du plan-e9308773) : le serveur envoie son paquet (PaquetMinuteReda), le pont le
+        // fait assembler par le Word du poste (AssemblageMinuteReda, ApercuEditionPlan.LireDocumentAsync) avant tout apercu. Un paquet illisible :
+        // son motif ; un gabarit d'en-tete sans tableau : le refus de RIG v2, mot pour mot, par le VRAI Word du poste (sans Word : son absence).
+        // Aucun des deux ne part a la conversion. L'assemblage complet, compare a RIG v2 : tests\EditionsCheck\Minutes.cs.
+        var illisible = await Apercu(21);
+        Exiger(illisible is { Pages: [], Motif: "La minute reçue du serveur est illisible." } && convertis.Count == 2,
+            $"une minute au paquet illisible : « {illisible.Motif} », rien n'est converti ({convertis.Count})");
+        var sansTableau = await Apercu(22);
+        Exiger(sansTableau is { Pages: [] } && sansTableau.Motif is AssemblageMinuteReda.SansTableauEntete or AssemblageMinuteReda.SansWord && convertis.Count == 2,
+            $"une minute dont l'en-tête n'a pas de tableau : le Word du poste refuse avec le message de RIG v2 (« {sansTableau.Motif} »)");
+        // Un paquet bien forme mais incomplet : le meme motif que l'illisible, jamais une exception, et rien n'est converti.
+        foreach (var id in PaquetsIncomplets.Keys)
+        {
+            string resultat;
+            try { resultat = await Apercu(int.Parse(id)) is { Pages: [], Motif: var m } ? m ?? "(sans motif)" : "(des pages)"; }
+            catch (Exception e) { resultat = $"plantage {e.GetType().Name} : {e.Message}"; }
+            Exiger(resultat == AssemblageMinuteReda.Illisible && convertis.Count == 2, $"l'aperçu d'une minute au paquet incomplet ({id}) : « {resultat} »");
+        }
         var sansBase = await EcranGenere.ApercuEditionAsync(null, Greffe, 4435498, Convertir);
         var sansGreffe = await EcranGenere.ApercuEditionAsync(client, " ", 4435498, Convertir);
         Exiger(sansBase is { Pages: [] } && sansBase.Motif!.StartsWith("RIG n'est pas branché", StringComparison.Ordinal) && sansGreffe.Motif == sansBase.Motif,
@@ -184,6 +226,57 @@ internal static class Programme
         }
         finally { Directory.Delete(dossier, recursive: true); }
 
+        // 7. « VISUALISER » DU TABLEAU DES EDITIONS D'UN GESTE (EcranGenere.OuvrirEdition, web/src/ecrans/formes/TableauEditionsGeste.tsx) :
+        // une minute REDA non produite y arrive en paquet, comme a l'apercu ; elle doit passer par le Word du poste, jamais partir a l'ecran
+        // comme un PDF (le refus du controle final, conv-2904 : la ligne MINUTE ne montrait rien). Cas limites : paquet illisible, en-tete sans
+        // tableau ; puis le cas normal (le VRAI Word assemble la minute, ecrite en .doc et confiee a Word, comme RIG v2), deux fois.
+        var confies = new List<string>();
+        Task<VueDocumentEdition> Visualiser(int id) => EcranGenere.OuvrirEditionAsync(client, Greffe, id, confies.Add);
+        var vueIllisible = await Visualiser(21);
+        Exiger(vueIllisible is { Mode: "erreur", Message: "La minute reçue du serveur est illisible.", Document: null } && confies.Count == 0,
+            $"« Visualiser » d'une minute au paquet illisible : {vueIllisible.Mode}, « {vueIllisible.Message} », rien n'est ouvert ({confies.Count})");
+        var vueSansTableau = await Visualiser(22);
+        Exiger(vueSansTableau is { Mode: "erreur", Document: null } && vueSansTableau.Message is AssemblageMinuteReda.SansTableauEntete or AssemblageMinuteReda.SansWord
+               && confies.Count == 0, $"« Visualiser » d'une minute dont l'en-tête n'a pas de tableau : {vueSansTableau.Mode}, « {vueSansTableau.Message} »");
+        foreach (var id in PaquetsIncomplets.Keys)
+        {
+            string resultat;
+            try { resultat = await Visualiser(int.Parse(id)) is { Mode: "erreur", Document: null, Message: var m } ? m : "(un document)"; }
+            catch (Exception e) { resultat = $"plantage {e.GetType().Name} : {e.Message}"; }
+            Exiger(resultat == AssemblageMinuteReda.Illisible && confies.Count == 0, $"« Visualiser » d'une minute au paquet incomplet ({id}) : « {resultat} »");
+        }
+        if (Type.GetTypeFromProgID("Word.Application") is null)
+        {
+            var vueSansWord = await Visualiser(23);
+            Exiger(vueSansWord is { Mode: "erreur", Message: AssemblageMinuteReda.SansWord }, $"sans Word, la minute le dit : « {vueSansWord.Message} »");
+        }
+        else
+        {
+            var avantMinute = Process.GetProcessesByName("WINWORD").Select(p => p.Id).ToHashSet();
+            var vueMinute = await Visualiser(23);
+            var minute = confies.Count == 1 && File.Exists(confies[0]) ? File.ReadAllBytes(confies[0]) : [];
+            Exiger(vueMinute is { Mode: "word", Document: null } && confies is [var cheminMinute] && Path.GetFileName(cheminMinute) == "23-$doc_2_2.doc"
+                   && minute.AsSpan().StartsWith(DocOle.AsSpan(0, 8)) && ContientTexte(minute, MarqueJugement) && ContientTexte(minute, "DU 24 MARS 2026"),
+                $"« Visualiser » d'une minute non produite : le Word du poste l'assemble, un Word 97 .doc confié à Word ({vueMinute.Mode}, « {vueMinute.Message} », " +
+                $"{minute.Length} octets, {string.Join(", ", confies.Select(Path.GetFileName))})");
+            var vueEncore = await Visualiser(23);
+            var encore = confies.Count == 2 && File.Exists(confies[1]) ? File.ReadAllBytes(confies[1]) : [];
+            Exiger(vueEncore.Mode == "word" && encore.Length > 0 && ContientTexte(encore, MarqueJugement),
+                $"un second clic rassemble la même minute ({vueEncore.Mode}, {encore.Length} octets)");
+            var apercuMinute = await EcranGenere.ApercuEditionAsync(client, Greffe, 23, ConversionWord.EnPdfAsync);
+            Exiger(apercuMinute is { Type: "application/pdf", Pages: [var pdfMinute], Motif: null } && pdfMinute.AsSpan().StartsWith("%PDF-"u8),
+                $"l'aperçu de la même minute : assemblée puis convertie en PDF par Word ({apercuMinute.Type}, motif : {apercuMinute.Motif})");
+            int[] restesMinute = [];
+            for (var essai = 0; essai < 20; essai++)
+            {
+                restesMinute = [.. Process.GetProcessesByName("WINWORD").Where(p => !avantMinute.Contains(p.Id)).Select(p => p.Id)];
+                if (restesMinute.Length == 0) break;
+                await Task.Delay(500);
+            }
+            Exiger(restesMinute.Length == 0, $"aucun Word laissé ouvert par l'assemblage des minutes ({string.Join(", ", restesMinute)})");
+            foreach (var c in confies.Where(File.Exists)) File.Delete(c);
+        }
+
         // Le nom du logiciel, lu dans les associations de Windows du poste (sans rien ouvrir) ; une extension sans logiciel est refusee
         // avant tout lancement.
         var pourPdf = LogicielWindows.Nom(".pdf");
@@ -199,6 +292,10 @@ internal static class Programme
         Console.WriteLine(echecs.Count == 0 ? "ApercuEditionCheck : tout est vert." : $"ApercuEditionCheck : {echecs.Count} echec(s).");
         return echecs.Count == 0 ? 0 : 1;
     }
+
+    /// <summary>Le texte <paramref name="texte"/> dans un document Word 97 : son texte y est range en 8 bits (cp1252) ou en UTF-16.</summary>
+    private static bool ContientTexte(byte[] document, string texte)
+        => document.AsSpan().IndexOf(Encoding.Latin1.GetBytes(texte)) >= 0 || document.AsSpan().IndexOf(Encoding.Unicode.GetBytes(texte)) >= 0;
 
     /// <summary>Le serveur de RIG tel que le pont lit le document d'une edition (EditionsV2.DocumentAsync).</summary>
     private sealed class FauxServeur : HttpMessageHandler
@@ -226,6 +323,10 @@ internal static class Programme
                 "18" => new("facture", "application/pdf", Pdf),
                 "19" => new("releve.doc", "application/pdf", Pdf),
                 "20" => new("donnees", null, [1, 2, 3]),
+                "21" => new("minute.doc", PaquetMinuteReda.Type, Encoding.ASCII.GetBytes("{pas un paquet")),
+                "22" => new("minute.doc", PaquetMinuteReda.Type, PaquetSansTableau),
+                "23" => new("minute.doc", PaquetMinuteReda.Type, PaquetValide),
+                _ when PaquetsIncomplets.TryGetValue(id, out var incomplet) => new("minute.doc", PaquetMinuteReda.Type, incomplet),
                 _ => null,
             };
             return Task.FromResult(document is null

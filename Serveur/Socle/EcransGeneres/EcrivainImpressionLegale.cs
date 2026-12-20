@@ -24,13 +24,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     nommee de l'audience (DMND_NOM = MetierTitre, :396 : AudienceCabinet.MetierTitreBase, AudienceCabinet.cs:22-50 -- « Audience du mar.
 ///     10/02/2026 à 14h00 - Prononcé jugements PC », demande D2623800018 de RIG_DEV), puis une demande IMPLEG validee par instance cochee
 ///     (Demande.CreateDemande, :372-381 : son affaire, son nom courant, son role, le sequenceur 2J de l'instance ; D2623800019 et 20).
+///   - LES MINUTES (ImpressionREDA.TraiterImpression(ImpressionLegaleEnMasse), :367 ; lot 4 du plan-e9308773, 19/12/2026) : une demande
+///     d'edition JGTM par decision, sur la demande du processus, imprimee ou non selon REDA_MINUTE_IMPLEG, gardee comme RIG v2 la garde
+///     (Editions\MinutesAudience.cs, DemandeMinuteAsync) ; « Visualiser » la fait assembler par le Word du poste (MaquettesV3).
 /// Traces : famille « affaire », « a modifie », l'etat de redaction et le numero d'expertise avant et apres.
 ///
-/// NON REPRIS (nomme) : les editions de l'impression legale -- ImpressionREDA.TraiterImpression(ImpressionLegaleEnMasse) produit les
-/// documents REDA (Word) et leurs demandes d'edition, regroupees sous « Impression des minutes » (:364-404) : la V3 n'a pas le moteur
-/// REDA, RIEN N'EST IMPRIME (le message le dit) ; la regeneration des depens (case « dépens », :315-328) ; l'imprimante
-/// (REDA_IMPRIMANTE_IMPLEG) ; la creation d'une mesure absente (AddMesure, :411-415 -- « code à laisser temporairement ») : sans mesure,
-/// pas d'expertise a numeroter ; l'ecran recapitulatif des expertises (ETP_RECAP) : le message les donne.
+/// NON REPRIS (nomme) : les autres editions de l'impression legale (lettres de notification, grosses, copies, expeditions des destinataires,
+/// DocumentREDA.cs:1913-) ; aucune imprimante n'est appelee (REDA_IMPRIMANTE_IMPLEG est seulement ecrit sur la minute, l'imprimante choisie a l'ecran ne
+/// l'est pas) ; la regeneration des depens (case « dépens », :315-328) ; la creation d'une mesure absente (AddMesure, :411-415 -- « code à
+/// laisser temporairement ») : sans mesure, pas d'expertise a numeroter ; l'ecran recapitulatif des expertises (ETP_RECAP) : le message les donne.
 /// </summary>
 internal sealed class EcrivainImpressionLegale : IEcrivainEcran
 {
@@ -44,7 +46,8 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     /// <summary>Le code processus des demandes (MetierCodeProcessus ; DMND_CODE_PROSS des demandes IMPLEG de RIG_DEV).</summary>
     internal const string CodeProcessus = "IMPLEG";
 
-    private sealed record Decision(int Id, int IdInstance, string Role, string Etat, DateTime? Date, string TypeMesure, int? IdMesure, string NumeroMesure);
+    /// <summary>Une decision a l'impression legale (etat 3 ou 4, sur l'appel de son prononce), avec la mesure de son type de mesure lie.</summary>
+    internal sealed record Decision(int Id, int IdInstance, string Role, string Etat, DateTime? Date, string TypeMesure, int? IdMesure, string NumeroMesure);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -55,22 +58,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         var decisions = new List<Decision>();
         foreach (var id in ids)
         {
-            Decision? d = null;
-            if (int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
-                await using (var r = await geste.LireAsync("""
-                    SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
-                           td.R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
-                    FROM v2.DECISION_JUDICIAIRE AS d
-                    JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
-                    JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-                    JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-                    OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m
-                    WHERE d.DCJDC_ID_DCJDC = @id AND (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4')
-                    """, ct, new SqlParameter("@id", n)))
-                    if (await r.ReadAsync(ct))
-                        d = new Decision(n, Convert.ToInt32(r["DCJDC_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
-                            FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION"), FormeLigne.DateDe(r, "DateDecision"), FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE"),
-                            r["MSINS_ID_MSINS"] is DBNull ? null : Convert.ToInt32(r["MSINS_ID_MSINS"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "MSINS_NUM_MESURE"));
+            var d = int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? await DecisionAsync(geste, n, ct) : null;
             if (d is null) return IssueGeste.Refuser($"Décision introuvable parmi celles à imprimer de l'audience ({id}).");
             decisions.Add(d);
         }
@@ -79,34 +67,15 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         var expertises = new List<string>();
         foreach (var d in decisions)
         {
-            var numero = d.NumeroMesure;
-            if (d.TypeMesure.Length > 0 && d.IdMesure is { } mesure)
-            {
-                if (numero.Length == 0)
-                {
-                    var annee = (d.Date ?? geste.Maintenant).Year;
-                    var n = await geste.AttribuerNumeroAsync(new DemandeNumero("JMEXP", annee), ct);
-                    if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
-                        return IssueGeste.Refuser($"Numéro d'expertise JMEXP {annee} du rôle {d.Role} : {n.Message ?? "aucun numéro donné"} (code {n.Code}).");
-                    numero = n.Numero;
-                    expertises.Add($"{d.Role} : expertise {numero}");
-                }
-                await geste.EcrireAsync("UPDATE v2.MESURE SET MSINS_DATE_OUVERTURE = @date, MSINS_NUM_MESURE = @num WHERE MSINS_ID_MSINS = @m", ct,
-                    new SqlParameter("@date", (object?)d.Date ?? DBNull.Value), new SqlParameter("@num", numero), new SqlParameter("@m", mesure));
-            }
-            if (d.Etat == "3")
-            {
-                await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '4', DCJDC_ETAT_DIFFUSION = '2', DCJDC_ETAT_STABILITE = '2' WHERE DCJDC_ID_DCJDC = @id",
-                    ct, new SqlParameter("@id", d.Id));
-                await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
-                    new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
-            }
+            var (numero, expertise, refusExpertise) = await RendreAvantSignatureAsync(geste, d, ct);
+            if (refusExpertise is not null) return refusExpertise;
+            if (expertise is not null) expertises.Add(expertise);
             traces.Add(new TraceGeste("affaire", $"l'impression légale de la décision du rôle {d.Role}", d.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat(d.Etat, ""), Expertise = d.NumeroMesure },
                 new { EtatRedaction = LecteurImpressionLegale.LibelleEtat("4", ""), Expertise = numero }));
         }
         // Les demandes (en tete du fichier) : celle du processus d'abord (RIG v2 la cree a l'ouverture : son numero precede ceux des instances).
-        var (_, numeroProcessus, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, await TitreAudienceAsync(geste, decisions[0].Id, ct), ct);
+        var (idProcessus, numeroProcessus, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus, await TitreAudienceAsync(geste, decisions[0].Id, ct), ct);
         if (refusProcessus is not null) return IssueGeste.Refuser(refusProcessus);
         var demandes = new List<string> { numeroProcessus! };
         foreach (var idInstance in decisions.Select(d => d.IdInstance).Distinct())
@@ -124,12 +93,84 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
             demandes.Add(numero!);
         }
 
+        // Les minutes (ImpressionREDA.TraiterImpression(ImpressionLegaleEnMasse), :367) : une demande d'edition JGTM par decision, sur la demande
+        // du processus, comme RIG v2 la cree et la garde (MinutesAudience.DemandeMinuteAsync).
+        int minutes = 0, imprimees = 0;
+        foreach (var d in decisions)
+        {
+            var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, d.Id, ct);
+            if (!minute.Garder) continue;
+            await EditionsV2.DemandeEditionAsync(geste, idProcessus, EditionsV2.SansParametre(minute.Libelle, "REDA_EDITION"), minute.Libelle,
+                "DECISION_JUD", EditionsV2.Texte(d.Id), null, minute.Imprimante, ct, minute.Colonnes);
+            minutes++;
+            if (minute.Imprimer) imprimees++;
+        }
+
         var nombre = decisions.Count;
         var message = (nombre > 1 ? $"{nombre} décisions passées" : "Décision passée") + " « Impression légale effectuée »"
             + (expertises.Count == 0 ? "" : $" ; {string.Join(", ", expertises)}")
             + $" ; demandes {string.Join(", ", demandes)} validées"
-            + ". Rien n'est imprimé : la V3 n'a pas le moteur REDA de RIG v2 qui produit les documents.";
-        return IssueGeste.Ecrit(message, [.. decisions.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+            + (minutes == 0 ? " ; aucune minute à imprimer (réglage REDA_MINUTE_IMPLEG du greffe)"
+               : $" ; {minutes} minute{(minutes > 1 ? "s" : "")} au tableau des éditions, {imprimees} à imprimer")
+            + ". Aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste.";
+        // Le tableau des editions apres la validation (OPE_IMPLEG.cs:367-404 : ParametreEdition.ListeDemandesEdition), celles de la demande du
+        // processus : chaque minute y porte « Visualiser » (MaquettesV3).
+        return new IssueGeste.Fait(message, [.. traces], [.. decisions.Select(d => d.Id.ToString(CultureInfo.InvariantCulture))])
+        {
+            Editions = await EditionsV2.DuGesteAsync(geste, [idProcessus], ct),
+        };
+    }
+
+    /// <summary>La decision <paramref name="id"/> si elle est a l'impression legale (etat 3 « Révisé à rendre » ou 4 « Rendu avant signature »,
+    /// sur l'appel de son prononce) ; null sinon. Aussi lue par « Publicités en attente » (EcrivainPublicitesEnAttente, case « impression légale »).</summary>
+    internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
+                   td.R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
+            FROM v2.DECISION_JUDICIAIRE AS d
+            JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
+            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
+            JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m
+            WHERE d.DCJDC_ID_DCJDC = @id AND (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4')
+            """, ct, new SqlParameter("@id", id));
+        if (!await r.ReadAsync(ct)) return null;
+        return new Decision(id, Convert.ToInt32(r["DCJDC_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
+            FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION"), FormeLigne.DateDe(r, "DateDecision"), FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE"),
+            r["MSINS_ID_MSINS"] is DBNull ? null : Convert.ToInt32(r["MSINS_ID_MSINS"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "MSINS_NUM_MESURE"));
+    }
+
+    /// <summary>_ValidationSauver (OPE_IMPLEG.cs:405-447), aussi _ValidationSauverImpleg de « Publicités en attente »
+    /// (OPE_LIST_EVE_PRO_EN_ATTENTE.cs:1507-1545) : l'expertise liee recoit sa date d'ouverture et, sans numero, le numero JMEXP de l'annee de la
+    /// decision ; une decision « Révisé à rendre » passe « Rendu avant signature » (UpdateEtats) et son instance est centralisee. Rend le numero
+    /// d'expertise, ce que le message en dit (un numero attribue), ou le refus de la numerotation.</summary>
+    internal static async Task<(string Numero, string? Expertise, IssueGeste? Refus)> RendreAvantSignatureAsync(GesteEnCours geste, Decision d, CancellationToken ct)
+    {
+        var numero = d.NumeroMesure;
+        string? expertise = null;
+        if (d.TypeMesure.Length > 0 && d.IdMesure is { } mesure)
+        {
+            if (numero.Length == 0)
+            {
+                var annee = (d.Date ?? geste.Maintenant).Year;
+                var n = await geste.AttribuerNumeroAsync(new DemandeNumero("JMEXP", annee), ct);
+                if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
+                    return (numero, null, IssueGeste.Refuser($"Numéro d'expertise JMEXP {annee} du rôle {d.Role} : {n.Message ?? "aucun numéro donné"} (code {n.Code})."));
+                numero = n.Numero;
+                expertise = $"{d.Role} : expertise {numero}";
+            }
+            await geste.EcrireAsync("UPDATE v2.MESURE SET MSINS_DATE_OUVERTURE = @date, MSINS_NUM_MESURE = @num WHERE MSINS_ID_MSINS = @m", ct,
+                new SqlParameter("@date", (object?)d.Date ?? DBNull.Value), new SqlParameter("@num", numero), new SqlParameter("@m", mesure));
+        }
+        if (d.Etat == "3")
+        {
+            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '4', DCJDC_ETAT_DIFFUSION = '2', DCJDC_ETAT_STABILITE = '2' WHERE DCJDC_ID_DCJDC = @id",
+                ct, new SqlParameter("@id", d.Id));
+            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
+                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
+        }
+        return (numero, expertise, null);
     }
 
     private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");

@@ -39,10 +39,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - SES EDITIONS (CreateDemandeEdition, :676-718), sur la demande de l'instance : celles de l'evenement de l'instance (EditionsEvenement.
 ///     CreerAsync), puis celles de l'evenement de la PC (EditionsEvenement.CreerPcAsync), ses publicites JAL (PJAL) non imprimees (:691). Une
 ///     publicite dont les evenements etaient deja crees ne cree rien, mais ses editions sont posees (EpInstance et EpProcColl lus par leur id).
-/// TRACE : famille « affaire », « a modifie », une par publicite ; la demande de chaque instance.
+///   - L'IMPRESSION LEGALE DE SA DECISION (colonne « Impleg », :1458-1545 ; lot 4 du plan-e9308773, conv-2904, 20/12/2026) : la decision de la
+///     publicite (GetDJForEveProEnAttente, :929-949 : celle de l'instance aux memes appels du delibere ET du prononce, sinon a l'un des deux, la
+///     premiere) ; « Révisé à rendre » (3) : impression legale cochee d'office, « Rendu avant signature » (4) : sur demande, tout autre etat ou
+///     aucune decision : jamais (_CheckImplegForDJ, :1491-1500 ; UpdateRow, :966-995). La case de chaque ligne de RIG v2 est ici la saisie de
+///     l'action « Impression légale » (<see cref="ImpressionLegale"/>) : vide ou « Selon l'état de la décision » = les cases d'office de RIG v2 ;
+///     « Aussi les décisions rendues avant signature » coche aussi les « sur demande » ; « Aucune » les decoche toutes. Pour chaque decision retenue,
+///     ce que fait RIG v2 : LA MINUTE (TraiterImpression(ImpressionLegaleEnMasse) -> DocumentREDA._TraiterImpressionLégale, le meme code que
+///     l'ecran « Impression légale » : Editions\MinutesAudience.DemandeMinuteAsync, gardee et imprimee selon les memes reglages), posee sur la
+///     demande de l'instance, que « Visualiser » fait assembler par le Word du poste ; puis _ValidationSauverImpleg : l'expertise liee numerotee
+///     JMEXP (son numero ajoute aux numeros de la demande de l'instance, :1525-1531) et la decision « Révisé à rendre » passee « Rendu avant
+///     signature » (EcrivainImpressionLegale.RendreAvantSignatureAsync). Mesure (banc tests\EditionsCheck\Minutes.cs) : les minutes de RIG_DEV
+///     posees par cet ecran pour l'audience du 24/03/2026 (dont 4431442) sont egales sur 14 colonnes a celles de la V3.
+/// TRACE : famille « affaire », « a modifie », une par publicite ; la demande de chaque instance ; une par impression legale.
 ///
-/// NON REPRIS (nommes ; le message du geste le dit quand il s'applique) : L'IMPRESSION LEGALE de la decision (colonne Impleg, :1459-1545 : les
-/// documents REDA generes en masse et la mesure numerotee JMEXP, ImpressionREDA -- l'ecran PROC_IMPLEG est retire de la V3 depuis le 03/12/2026) ;
+/// NON REPRIS (nommes ; le message du geste le dit quand il s'applique) : de l'impression legale, les autres editions REDA (lettres de
+/// notification, grosses, copies, expeditions des destinataires, DocumentREDA.cs:1913-), la minute a pieces numerisees (REDA_NUMERISATION :
+/// la decision sans index VidiGED en rouge, :651-664, non reprise) et la creation d'une mesure absente (AddMesure) ; le choix de l'impression
+/// legale ligne par ligne (une saisie de l'action pour les lignes cochees) ;
 /// la modification a l'ecran du code, de la date PACT, des textes et du journal d'une ligne (:767-905 : la V3 traite les valeurs preparees au
 /// retour d'audience) ; le choix de l'audience du prononce (:854-887) ; le controle de la decision numerisee absente de la GED (DoVerifier
 /// :1131-1141, un avertissement) ; l'edition PRCS_MSUP d'une publicite dont les evenements etaient deja crees (:692-715). NUANCE : sans texte de
@@ -62,6 +76,12 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
     /// <summary>Le code du processus (PROC_EPENATTENTE.Designer.cs:42), celui de ses demandes.</summary>
     internal const string CodeProcessus = "EPENATTENTE";
 
+    /// <summary>La saisie de l'action qui tient la colonne « Impleg » de RIG v2 (Pont/EcransGeneres/Surveiller.cs), et ses valeurs.</summary>
+    internal const string ImpressionLegale = "Impression légale";
+    internal const string SelonDecision = "Selon l'état de la décision";
+    internal const string AussiRendues = "Aussi les décisions rendues avant signature";
+    internal const string Aucune = "Aucune";
+
     /// <summary>Une publicite cochee, lue dans la transaction.</summary>
     private sealed record Publicite(int Id, int IdInstance, string Role, int IdPc, string NumPc, string Code, DateTime? DateEp, DateTime? DatePact,
                                     string? TexteMof, string? TexteBodacc, string? NomJal, bool FuturPc, int? IdEveInstance, int? IdEvePc)
@@ -79,6 +99,12 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         if (geste.Demande.Nom != Traiter)
             return IssueGeste.Refuser($"« {geste.Demande.Nom} » n'est pas un geste de cet écran : seul « {Traiter} » s'enregistre.");
         if (geste.Demande.Ids.Length == 0) return IssueGeste.Refuser("Cochez au moins une publicité en attente.");
+        var choixImpleg = geste.Demande.Valeurs.GetValueOrDefault(ImpressionLegale)?.Trim() is { Length: > 0 } c ? c : SelonDecision;
+        if (choixImpleg is not (SelonDecision or AussiRendues or Aucune))
+        {
+            var motifChoix = $"« {choixImpleg} » n'est pas un choix d'impression légale : « {SelonDecision} », « {AussiRendues} » ou « {Aucune} ».";
+            return IssueGeste.Refuser(motifChoix, [new ChampEnErreur(ImpressionLegale, motifChoix)]);
+        }
 
         // 1. Les publicites cochees, et ce qui les ecarte (voir l'en-tete, CONTROLES).
         var refus = new List<ChampEnErreur>();
@@ -150,6 +176,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         var editions = 0;
         var nonRepris = new List<string>();
         var comptes = new List<string>();
+        var impressions = new List<string>();
+        int minutes = 0, imprimees = 0;
         foreach (var p in publicites)
         {
             var demande = demandes[p.IdInstance];
@@ -187,6 +215,30 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                 new { Traitee = geste.Maintenant.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), EvenementInstance = idInst, EvenementPc = idPc,
                       Demande = demande.Numero, Editions = posees }));
             comptes.Add($"{p.Role} ({ecrit})");
+
+            // 6. L'impression legale de sa decision (colonne « Impleg », voir l'en-tete).
+            var (decision, etat) = await DecisionDeLaPubliciteAsync(geste, p.Id, ct);
+            var cochee = choixImpleg != Aucune && (etat == "3" || (etat == "4" && choixImpleg == AussiRendues));
+            if (!cochee || decision is null || await EcrivainImpressionLegale.DecisionAsync(geste, decision.Value, ct) is not { } dj) continue;
+            var minute = await Editions.MinutesAudience.DemandeMinuteAsync(geste.Base, geste.Transaction, dj.Id, ct);
+            if (minute.Garder)
+            {
+                await EditionsV2.DemandeEditionAsync(geste, demande.Id, EditionsV2.SansParametre(minute.Libelle, "REDA_EDITION"), minute.Libelle,
+                    "DECISION_JUD", EditionsV2.Texte(dj.Id), null, minute.Imprimante, ct, minute.Colonnes);
+                minutes++;
+                if (minute.Imprimer) imprimees++;
+            }
+            var (numero, expertise, refusExpertise) = await EcrivainImpressionLegale.RendreAvantSignatureAsync(geste, dj, ct);
+            if (refusExpertise is not null) return refusExpertise;
+            if (expertise is not null)
+                await geste.EcrireAsync("""
+                    UPDATE v2.DEMANDE SET DMND_LES_NUMEROS = LTRIM(CONCAT(DMND_LES_NUMEROS, ' ', @num))
+                    WHERE DMND_ID_DMND = @d AND CHARINDEX(@num, ISNULL(DMND_LES_NUMEROS, '')) = 0
+                    """, ct, new SqlParameter("@num", numero), new SqlParameter("@d", demande.Id));
+            impressions.Add(expertise is null ? p.Role : $"{p.Role} (expertise {numero})");
+            traces.Add(new TraceGeste("affaire", $"l'impression légale de la décision du rôle {dj.Role}", EditionsV2.Texte(dj.Id), "a modifie",
+                new { EtatRedaction = LecteurImpressionLegale.LibelleEtat(dj.Etat, ""), Expertise = dj.NumeroMesure },
+                new { EtatRedaction = LecteurImpressionLegale.LibelleEtat("4", ""), Expertise = numero, Minute = minute.Garder ? minute.Libelle : null }));
         }
 
         var n = publicites.Count;
@@ -194,8 +246,35 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                       + (editions == 0 ? " ; aucune édition" : editions == 1 ? " ; 1 édition placée dans la file des éditions" : $" ; {editions} éditions placées dans la file des éditions")
                       + (nonRepris.Count == 0 ? "" : " ; éditions non reprises par la V3 : " + string.Join(" ; ", nonRepris.Distinct()))
                       + (refus.Count == 0 ? "" : $" ; {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} non traitée{(refus.Count > 1 ? "s" : "")} (en rouge)")
-                      + ". L'impression légale de la décision n'est pas reprise par la V3.";
-        return new IssueGeste.Fait(message, [.. traces], [.. publicites.Select(p => p.Cle)]) { Erreurs = [.. refus] };
+                      + (impressions.Count == 0 ? " ; aucune impression légale"
+                         : $" ; impression légale de {string.Join(", ", impressions)} : {minutes} minute{(minutes > 1 ? "s" : "")} au tableau des éditions, {imprimees} à imprimer"
+                           + " (aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste)")
+                      + ".";
+        // Le tableau des editions apres la validation (DoGenererLesEditions : ParametreEdition.ListeDemandesEdition), celles des demandes des
+        // instances : une minute y porte « Visualiser » (MaquettesV3).
+        return new IssueGeste.Fait(message, [.. traces], [.. publicites.Select(p => p.Cle)])
+        {
+            Erreurs = [.. refus],
+            Editions = await EditionsV2.DuGesteAsync(geste, [.. demandes.Values.Select(d => d.Id)], ct),
+        };
+    }
+
+    /// <summary>La decision de la publicite <paramref name="id"/> et son etat de redaction (GetDJForEveProEnAttente, :929-949) : celle de
+    /// l'instance de la publicite aux memes appels du delibere ET du prononce, sinon a l'un des deux, la premiere ; aucune si la publicite n'a pas
+    /// ses deux appels.</summary>
+    private static async Task<(int? Id, string Etat)> DecisionDeLaPubliciteAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) dj.DCJDC_ID_DCJDC, dj.DCJDC_ETAT_REDACTION
+            FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p
+            JOIN v2.APPEL_AFFAIRE AS ad ON ad.APPAF_ID_APPAF = p.EVNPA_ID_APPAF_DELIBERER
+            JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = ad.APPAF_ID_INSTN
+                 AND (dj.DCJDC_ID_APPAF_DELIBERER = p.EVNPA_ID_APPAF_DELIBERER OR dj.DCJDC_ID_APPAF_PRONONCER = p.EVNPA_ID_APPAF_PRONONCER)
+            WHERE p.EVNPA_ID_EVNPA = @id AND p.EVNPA_ID_APPAF_PRONONCER IS NOT NULL
+            ORDER BY CASE WHEN dj.DCJDC_ID_APPAF_DELIBERER = p.EVNPA_ID_APPAF_DELIBERER AND dj.DCJDC_ID_APPAF_PRONONCER = p.EVNPA_ID_APPAF_PRONONCER THEN 0 ELSE 1 END,
+                     dj.DCJDC_ID_DCJDC
+            """, ct, new SqlParameter("@id", id));
+        return await r.ReadAsync(ct) ? (Convert.ToInt32(r["DCJDC_ID_DCJDC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim()) : (null, "");
     }
 
     /// <summary>La publicite <paramref name="id"/> : null si la base ne la porte pas ; sa date de traitement si elle l'est deja ; Publicite null si

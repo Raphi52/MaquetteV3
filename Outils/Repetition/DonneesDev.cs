@@ -734,6 +734,77 @@ public static class PreparationDonneesDev
                 $"NODOMPM_ID_INSPM IN (SELECT p.INSPM_ID_INSPM FROM dbo.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS IN ({DossiersKbis}))", 50)];
     }
 
+    /// <summary>
+    /// LES MINUTES DE REFERENCE du banc tests\EditionsCheck (Minutes.cs ; lot 4 du plan-e9308773, 19/12/2026) : les cinq decisions prononcees a
+    /// l'audience 29028 du 24/03/2026 (449665, 449917, 449920, 449921, 449922), dont RIG v2 a range la minute (JGTM) le 20/03/2026 ; la copie du
+    /// 01/12 n'en avait qu'une, sans son document REDA ni son jugement redige (mesure sur la copie, lecture seule). Et la decision 448842, dont la
+    /// minute demandee le 25/05/2026 (edition 4432476) n'a jamais ete produite : « Visualiser » la fait fabriquer par la V3. Et les decisions 447081
+    /// et 447085 de l'impression legale D2623800018 (26/08/2026), dont RIG v2 a garde les minutes 4435282 et 4435283. Les decisions, leur
+    /// appel delibere et prononce, leur document REDA, le jugement redige de la GED, leurs annotations, l'edition 4432476 ; instances, audiences
+    /// et compositions suivent en parents.
+    /// </summary>
+    private static CasCopie[] MinutesDeReference()
+    {
+        const string decisions = "449665, 449917, 449920, 449921, 449922, 448842, 447081, 447085";
+        const string documents = $"SELECT DCMDS_NUM_DOCUMENT_1 FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({decisions})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_DCJDC IN ({decisions})", 8),
+            ("APPEL_AFFAIRE", $"APPAF_ID_APPAF IN (SELECT DCJDC_ID_APPAF_PRONONCER FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({decisions})) " +
+                              $"OR APPAF_ID_APPAF IN (SELECT DCJDC_ID_APPAF_DELIBERER FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({decisions}))", 16),
+            ("DOCUMENT_DOSSIER", $"DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({decisions})", 8),
+            ("GED_RIG", $"GDRG_NUM_DOCUMENT IN ({documents})", 8),
+            ("ANNOTATION", $"ANNOT_ID_DCJDC IN ({decisions})", 40),
+            ("DEMANDE", "DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4432476)", 1),
+            ("DEMANDE_EDITION", "DMNED_ID_DMNED = 4432476", 1),
+        ];
+        return [.. tables.Select(t => new CasCopie($"minutes de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LA PUBLICITE EN ATTENTE DE REFERENCE de « Publicités en attente » et de son impression legale (EcrivainPublicitesEnAttente ; conv-2904,
+    /// 20/12/2026) : la publicite 9926 de RIG_DEV (role 2026F00096, prononce du 31/03/2026), NON TRAITEE dans RIG_DEV, ses evenements deja crees,
+    /// et sa decision 449462 « Révisé à rendre », type PLJ.SAUV (nature Tribunal digital JUGEMENT), jugement redige en GED : « Traiter les
+    /// publicités » y pose sa minute, que « Visualiser » fait assembler par le Word du poste. Les publicites de l'audience du 24/03/2026 (minutes de
+    /// reference) sont toutes traitees dans RIG_DEV (5 sur 5, mesure du 20/12/2026) : leur geste ne se rejoue pas sans changer les donnees.
+    /// </summary>
+    private static CasCopie[] PubliciteEnAttenteDeReference()
+    {
+        const string jugement = "SELECT DCMDS_NUM_DOCUMENT_1 FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER = 449462";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL = 28277", 1),
+            ("INSTANCE", "INSTN_ID_INSTN = 494314", 1),
+            ("APPEL_AFFAIRE", "APPAF_ID_APPAF IN (436384, 439778)", 2),
+            ("EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR IN (1715035, 1715038)", 2),
+            ("EVENEMENT_PROCEDURE_EN_ATTENTE", "EVNPA_ID_EVNPA = 9926", 1),
+            ("DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC = 449462", 1),
+            ("DOCUMENT_DOSSIER", "DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER = 449462", 1),
+            ("GED_RIG", $"GDRG_NUM_DOCUMENT IN ({jugement})", 1),
+            ("ANNOTATION", "ANNOT_ID_DCJDC = 449462", 10),
+        ];
+        return [.. tables.Select(t => new CasCopie($"publicite en attente de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// LES PUBLICITES DE L'AUDIENCE DU 24/03/2026 (conv-2904, 20/12/2026 ; refus du controle final : « le geste d'impression produit les minutes de
+    /// l'audience du 24/03/2026 ») : les publicites 9959, 9986, 9987, 9988 et 9989 de RIG_DEV, une par decision de <see cref="MinutesDeReference"/>
+    /// (449665, 449917, 449920, 449921, 449922), traitees dans RIG_DEV le 24/03/2026 entre 13 h 57 et 14 h 16 par « Publicités en attente » (ses
+    /// minutes : 4431085, 4431219, 4431259, 4431329, 4431442), avec leurs PC, leurs instances et leurs evenements deja crees. Elles entrent TRAITEES,
+    /// comme dans RIG_DEV : la liste ne les montre pas. Pour rejouer le geste, une copie a soi les remet non traitees (mesure du 20/12/2026).
+    /// </summary>
+    private static CasCopie[] PublicitesDeLAudienceDu24Mars()
+    {
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL IN (27547, 27949, 27950, 27951, 28026)", 5),
+            ("INSTANCE", "INSTN_ID_INSTN IN (488571, 490036, 492595, 492612, 492622)", 5),
+            ("EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR IN (1716277, 1716280, 1716856, 1716857, 1716860, 1716861, 1716864, 1716865, 1716871, 1716873)", 10),
+            ("EVENEMENT_PROCEDURE_EN_ATTENTE", "EVNPA_ID_EVNPA IN (9959, 9986, 9987, 9988, 9989)", 5),
+        ];
+        return [.. tables.Select(t => new CasCopie($"publicites de l'audience du 24/03/2026 : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
     /// <summary>Les lignes liees de <see cref="ProcedureTemoin"/> (359 instances) et de <see cref="InscriptionTemoin"/>. Les instances, evenements,
     /// parties, juges et mandataires de la procedure suivent par les liens enfants de l'elargissement.</summary>
     private static CasCopie[] ProcedureEtInscription()
@@ -916,6 +987,9 @@ public static class PreparationDonneesDev
             .. FacturesDeReference(),
             .. BordereauxDeReference(),
             .. KbisDeReference(),
+            .. MinutesDeReference(),
+            .. PubliciteEnAttenteDeReference(),
+            .. PublicitesDeLAudienceDu24Mars(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
         ],

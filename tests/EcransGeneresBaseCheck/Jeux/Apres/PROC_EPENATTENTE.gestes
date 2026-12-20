@@ -11,14 +11,26 @@
 #      l'evenement, annonce « C » ; la publicite JAL au journal de la publicite, type JAL, etat 1, n° d'ordre 1 ;
 #    - BETA : rien de cree, ses evenements 7202201 et 7202202 gardes ;
 #    - les deux : traitees maintenant par l'agent du banc, une demande EPENATTENTE validee par instance (2J, 2P).
-#    La liste ne garde que GAMMA.
+#    - L'IMPRESSION LEGALE (colonne « Impleg », saisie de l'action vide = les cases d'office de RIG v2 ; decisions : Jeux/Apres/PROC_EPENATTENTE.sql) :
+#      la decision 7201941 d'ALPHA, « Révisé à rendre », recoit sa minute (JGTM, sur la demande de l'instance, sans document, a imprimer :
+#      REDA_MINUTE_IMPLEG absent du banc) et passe « Rendu avant signature » (4 / 2 / 2), l'instance centralisee ; celle de BETA (7201942), deja
+#      « Rendu avant signature », est « sur demande » : ni minute ni changement.
+#    La liste garde GAMMA et les quatre publicites du jeu Apres (evenements crees), l'audience du delibere la plus recente d'abord.
 geste: Agir Traiter les publicités
 ids: 7202301,7202302
 resultat: fait
 contient: 2 publicités traitées : 2025J72101 (EPA72 créé sur l'instance et sur la PC 1990P14105, annonce BODACC, publicité JAL JOURNAL DU BANC), 2025J72102 (événements déjà créés)
-contient: L'impression légale de la décision n'est pas reprise par la V3.
+contient: ; impression légale de 2025J72101 : 1 minute au tableau des éditions, 1 à imprimer (aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste).
 lignes:
 EPA GAMMA | Rôle 2025J72104 · PC 1990P14105 · événement EPA72 · Audience du {J-350} à 10:00 - | Publicités à traiter | AFaire | []
+EPA ZETA | Rôle 2025J72106 · PC 1990P14102 · événement EPA72 du {J-368} · événements créés · Audience du {J-370} à 09:30 - | Événements déjà créés | EnCours | [0]
+EPA ETA | Rôle 2025J72107 · PC 1990P14102 · événement EPA72 du {J-373} · événements créés · Audience du {J-375} à 09:30 - | Événements déjà créés | EnCours | [0]
+EPA THETA | Rôle 2025J72108 · PC 1990P14102 · événement EPA72 du {J-378} · événements créés · Audience du {J-380} à 09:30 - | Événements déjà créés | EnCours | [0]
+EPA IOTA | Rôle 2025J72109 · PC 1990P14102 · événement EPA72 du {J-383} · événements créés · Audience du {J-385} à 09:30 - | Événements déjà créés | EnCours | [0]
+controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', de.DMNED_LIBELLE_DOCUMENT, ' ', de.DMNED_LES_NUMEROS, ' ', de.DMNED_PHASE_TRAITEMENT, ' ', de.DMNED_TYPE_GENERATION, ' ', CAST(de.DMNED_IMPRESSION AS int), CAST(de.DMNED_READ_ONLY AS int), ' ', d.DMND_NUM_INDICATIF), ', ') WITHIN GROUP (ORDER BY de.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND d.DMND_CODE_PROSS = 'EPENATTENTE' => 7201941 2025J72101 MINUTE 2025J72101 2507250001 C REDA_EDITION 11 2025J72101
+controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 7201941 => 4 / 2 / 2
+controle: SELECT CONCAT(CAST(INSTN_TOP_EXPERIAN AS int), ' ', CASE WHEN INSTN_DATE_MAJ_INFOG IS NULL THEN 'sans date' ELSE 'centralisée' END) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 7202101 => 0 centralisée
+controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 7201942 => 4 / 1 / 2
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN (7202301, 7202302) AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 2
 controle: SELECT CASE WHEN p.EVNPA_ID_UTLST_TRAITEMENT = c.IdV2 THEN 'agent du banc' ELSE CONCAT('autre : ', p.EVNPA_ID_UTLST_TRAITEMENT) END FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p CROSS JOIN soc.Compte AS c WHERE c.CompteWindows = 'banc.ecrans' AND p.EVNPA_ID_EVNPA = 7202301 => agent du banc
 controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', 'J-', DATEDIFF(day, e.EVNPR_DATE, CONVERT(date, GETDATE())), '|', CONVERT(varchar(1), e.EVNPR_SURVENU)) FROM v2.EVENEMENT_PROCEDURE AS e JOIN v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p ON p.EVNPA_ID_EVNPR_INST = e.EVNPR_ID_EVNPR WHERE p.EVNPA_ID_EVNPA = 7202301 AND e.EVNPR_ID_INSTN = 7202101 => EPA72|J-390|1
@@ -36,3 +48,41 @@ geste: Agir Traiter les publicités
 ids: 7202301
 resultat: refuse
 contient: La publicité du rôle 2025J72101 est déjà traitée
+---
+# 5. L'IMPRESSION LEGALE, un choix hors de sa liste (« Toutes ») sur EPA IOTA : refuse, la saisie « Impression légale » en rouge, rien n'est
+#    ecrit (IOTA reste a traiter, sa decision « Révisé à rendre »). Jumeau : bloc 7, le choix « Aucune » sur la meme publicite.
+geste: Agir Traiter les publicités
+ids: 7201939
+valeur: Impression légale = Toutes
+resultat: refuse
+message: « Toutes » n'est pas un choix d'impression légale : « Selon l'état de la décision », « Aussi les décisions rendues avant signature » ou « Aucune ».
+erreur: Impression légale = « Toutes » n'est pas un choix d'impression légale : « Selon l'état de la décision », « Aussi les décisions rendues avant signature » ou « Aucune ».
+controle: SELECT CONCAT(COUNT(*), ' / ', MIN(d.DCJDC_ETAT_REDACTION)) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p CROSS JOIN v2.DECISION_JUDICIAIRE AS d WHERE p.EVNPA_ID_EVNPA = 7201939 AND p.EVNPA_DATE_TRAITEMENT IS NULL AND d.DCJDC_ID_DCJDC = 7201945 => 1 / 3
+---
+# 6. « Aussi les décisions rendues avant signature » (les cases « sur demande » de RIG v2 cochees) sur trois publicites aux evenements crees :
+#    - EPA ZETA, sa decision 7201943 « Rendu avant signature » : sa minute est posee sur la demande de son instance, son etat ne change pas
+#      (UpdateEtats ne joue que sur « Révisé à rendre ») ; son expertise 2000799 recoit le numero JMEXP 1991X00001 et la date de la decision,
+#      et ce numero s'ajoute aux numeros de la demande EPENATTENTE de l'instance (_ValidationSauverImpleg, :1525-1531) ;
+#    - EPA ETA, SANS decision (« Pas de DJ associée ») : traitee, aucune impression legale ;
+#    - EPA THETA, sa decision 7201944 a l'etat 1 (brouillon : la case de RIG v2 est grisee, meme demandee) : traitee, aucune impression legale.
+geste: Agir Traiter les publicités
+ids: 7201936,7201937,7201938
+valeur: Impression légale = Aussi les décisions rendues avant signature
+resultat: fait
+contient: 3 publicités traitées : 2025J72106 (événements déjà créés), 2025J72107 (événements déjà créés), 2025J72108 (événements déjà créés)
+contient: ; impression légale de 2025J72106 (expertise 1991X00001) : 1 minute au tableau des éditions, 1 à imprimer (aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste).
+controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', de.DMNED_LIBELLE_DOCUMENT, ' ', d.DMND_NUM_INDICATIF), ', ') WITHIN GROUP (ORDER BY de.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND d.DMND_CODE_PROSS = 'EPENATTENTE' => 7201941 2025J72101 MINUTE 2025J72101, 7201943 2025J72106 MINUTE 2025J72106
+controle: SELECT STRING_AGG(CONCAT(DCJDC_ID_DCJDC, ':', DCJDC_ETAT_REDACTION, '/', DCJDC_ETAT_DIFFUSION), ', ') WITHIN GROUP (ORDER BY DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN (7201943, 7201944) => 7201943:4/1, 7201944:1/1
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA IN (7201936, 7201937, 7201938) AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 3
+controle: SELECT MSINS_NUM_MESURE + ' / ' + CONVERT(varchar(10), MSINS_DATE_OUVERTURE, 103) FROM v2.MESURE WHERE MSINS_ID_MSINS = 2000799 => 1991X00001 / 14/05/1991
+controle: SELECT CASE WHEN DMND_LES_NUMEROS LIKE '% 1991X00001' THEN 'expertise ajoutée aux numéros' ELSE CONCAT('numéros : ', DMND_LES_NUMEROS) END FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'EPENATTENTE' AND DMND_NUM_INDICATIF = '2025J72106' => expertise ajoutée aux numéros
+---
+# 7. « Aucune » (toutes les cases de RIG v2 decochees) sur EPA IOTA, sa decision 7201945 « Révisé à rendre » : la publicite est traitee, ni
+#    minute ni changement d'etat. Le jumeau accepte du bloc 5.
+geste: Agir Traiter les publicités
+ids: 7201939
+valeur: Impression légale = Aucune
+resultat: fait
+contient: 1 publicité traitée : 2025J72109 (événements déjà créés) ; aucune édition ; aucune impression légale.
+controle: SELECT CONCAT(COUNT(*), ' / ', (SELECT DCJDC_ETAT_REDACTION + '/' + DCJDC_ETAT_DIFFUSION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 7201945)) FROM v2.DEMANDE_EDITION WHERE DMNED_TYPE_DOCUMENT = 'JGTM' AND DMNED_VALEUR_ID_SOURCE = '7201945' => 0 / 3/3
+controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE WHERE EVNPA_ID_EVNPA = 7201939 AND EVNPA_DATE_TRAITEMENT IS NOT NULL => 1

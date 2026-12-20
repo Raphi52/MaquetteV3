@@ -30,6 +30,8 @@ using RigV3.Repetition;
 //       depuis y sont jouees ; si l'elargissement
 //       a change, les lignes qu'il demande en plus y sont AJOUTEES (CompleterCopie.cs) ; --completer : les chercher dans tous les cas ;
 //       --essai : de meme, puis tout annuler.
+//   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
+//       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
@@ -126,6 +128,23 @@ switch (args.FirstOrDefault())
             Console.Error.WriteLine($"Donnees de developpement NON pretes : {e.Message}");
             return 1;
         }
+    }
+    case "gabarits-reda" when Opt("greffe") is { } greffeReda:
+    {
+        // Les gabarits d'en-tete et de fin des documents REDA (soc.GabaritReda, migration SOC-064 ; lot 4 du plan-e9308773) repris dans la base
+        // V3 depuis le dossier de RIG v2 du greffe (C:\RIG\Reda\<greffe>\Editions), ou --dossier ; --base : la chaine de la base V3, sinon celle
+        // de la copie de dev (donnees-dev.json). Un dossier absent n'ecrit rien et le dit ; les memes octets ne s'ajoutent pas deux fois.
+        var dossierReda = Opt("dossier") ?? RigV3.Serveur.Socle.Editions.GabaritsReda.DossierParDefaut(greffeReda);
+        var chaineReda = Opt("base");
+        if (chaineReda is null && PreparationDonneesDev.Lire(Opt("fichier") ?? PreparationDonneesDev.FichierParDefaut) is { } dev)
+            chaineReda = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(RigV3.Base.BaseJetable.ServeurDesBancs()) { InitialCatalog = dev.BaseV3 }.ConnectionString;
+        if (chaineReda is null) { Console.Error.WriteLine("Refuse : ni --base, ni copie de dev (donnees-dev.json) : aucune base V3 ou reprendre les gabarits."); return 2; }
+        await using var baseReda = new Microsoft.Data.SqlClient.SqlConnection(chaineReda);
+        await baseReda.OpenAsync();
+        var bilanReda = await RigV3.Serveur.Socle.Editions.GabaritsReda.ReprendreAsync(baseReda, dossierReda, CancellationToken.None);
+        Console.WriteLine($"Gabarits REDA du greffe {greffeReda} depuis {dossierReda} vers {baseReda.Database} : {bilanReda.Lus} lu(s), {bilanReda.Ajoutes} ajoute(s), {bilanReda.Inchanges} deja repris tel(s) quel(s).");
+        if (bilanReda.Motif is not null) Console.WriteLine(bilanReda.Motif);
+        return bilanReda.Lus > 0 ? 0 : 1;
     }
     case "supprimer" when Opt("base") is { } nomBase:
     {

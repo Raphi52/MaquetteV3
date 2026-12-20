@@ -7,18 +7,21 @@ geste: Decider Imprimer la sélection
 ids: 2000701,2000702
 resultat: fait
 contient: 2 décisions passées « Impression légale effectuée » ; 2026IL20701 : expertise 1990X00001 ; demandes D
-contient: validées. Rien n'est imprimé : la V3 n'a pas le moteur REDA de RIG v2 qui produit les documents.
+contient: validées ; 2 minutes au tableau des éditions, 2 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste.
 controle: SELECT CONCAT(COUNT(*), ' ', MIN(DMND_NOM)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'IMPLEG' AND DMND_ETAT_DEMANDE = 'V' AND DMND_NUM_INDICATIF IS NULL => 1 Audience du lun. 11/06/1990 à 10h00
 controle: SELECT STRING_AGG(CONCAT(d.DMND_NUM_INDICATIF, ' ', s.DSSDM_CODE_SEQUENCEUR, ' ', s.DSSDM_VALEUR_SEQUENCEUR), ', ') WITHIN GROUP (ORDER BY d.DMND_ID_DMND) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_CODE_PROSS = 'IMPLEG' AND d.DMND_ETAT_DEMANDE = 'V' => 2026IL20701 2J 2000701, 2026IL20702 2J 2000702
 controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000701 => 4 / 2 / 2
 controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000702 => 4 / 1
 controle: SELECT MSINS_NUM_MESURE + ' / ' + CONVERT(varchar(10), MSINS_DATE_OUVERTURE, 103) FROM v2.MESURE WHERE MSINS_ID_MSINS = 2000701 => 1990X00001 / 11/06/1990
+# Les minutes (lot 4 du plan-e9308773) : une demande d'edition JGTM par decision, sur la demande du processus, sans document (phase C, REDA_EDITION),
+# a imprimer (REDA_MINUTE_IMPLEG absent du banc = imprimer, DocumentREDA.cs:1883) ; « Visualiser » la fait assembler par le Word du poste.
+controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', de.DMNED_LIBELLE_DOCUMENT, ' ', de.DMNED_LES_NUMEROS, ' ', de.DMNED_PHASE_TRAITEMENT, ' ', de.DMNED_TYPE_GENERATION, ' ', CAST(de.DMNED_IMPRESSION AS int), CAST(de.DMNED_READ_ONLY AS int)), ', ') WITHIN GROUP (ORDER BY de.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND d.DMND_CODE_PROSS = 'IMPLEG' AND d.DMND_NUM_INDICATIF IS NULL => 2000701 2026IL20701 MINUTE 2026IL20701 9016200001 C REDA_EDITION 11, 2000702 2026IL20702 MINUTE 2026IL20702 9016200002 C REDA_EDITION 11
 ---
 # 2000706, la decision de la liste : elle passe « Impression légale effectuée », non diffusable (diffusion 2), a l'ecran.
 geste: Decider Imprimer la sélection
 ids: 2000706
 resultat: fait
 contient: Décision passée « Impression légale effectuée » ; demandes D
-contient: validées. Rien n'est imprimé : la V3 n'a pas le moteur REDA de RIG v2 qui produit les documents.
+contient: validées ; 1 minute au tableau des éditions, 1 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler la minute par le Word du poste.
 lignes:
 IMPLEG F | Rôle 2026IL20706 · Jugement du banc lot 10 · minute 9016400001 · Impression légale effectuée - ATTENTION - NON DIFFUSABLE · Audience du {J-1} à 11:00 | Décisions de l'audience | EnCours | []

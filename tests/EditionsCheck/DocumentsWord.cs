@@ -27,6 +27,7 @@ internal static partial class Programme
     {
         await BordereauxNumerisationAsync(v3, v2, sortie);
         await ListesAsposeAsync(v3, v2, sortie);
+        await MinutesAsync(v3, v2, sortie);
     }
 
     /// <summary>Les six listes Word FUSION_ASPOSE prioritaires (P1) d'editions.md et leurs editions de reference de RIG_DEV : les plus recentes dont
@@ -102,12 +103,15 @@ internal static partial class Programme
         return await cmd.ExecuteScalarAsync() as byte[];
     }
 
-    /// <summary>« --documents-word » : cette section seule.</summary>
+    /// <summary>« --documents-word » : cette section seule ; avec « --minutes » : les minutes REDA seules.</summary>
     private static bool SeulementDocumentsWord => Environment.GetCommandLineArgs().Any(a => a.Equals("--documents-word", StringComparison.OrdinalIgnoreCase));
+
+    private static bool SeulementMinutes => Environment.GetCommandLineArgs().Any(a => a.Equals("--minutes", StringComparison.OrdinalIgnoreCase));
 
     private static async Task<int> SeulementDocumentsWordAsync(SqlConnection v3, SqlConnection v2, string sortie)
     {
-        await DocumentsWordAsync(v3, v2, sortie);
+        if (SeulementMinutes) await MinutesAsync(v3, v2, sortie);
+        else await DocumentsWordAsync(v3, v2, sortie);
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0 ? $"VERT : {_controles} controles, 0 echec." : $"ROUGE : {Echecs.Count} echec(s) sur {_controles} controles.");
         return Echecs.Count == 0 ? 0 : 1;
@@ -277,6 +281,8 @@ internal static partial class Programme
                 word = Activator.CreateInstance(type)!;
                 word.Visible = false;
                 word.DisplayAlerts = 0;
+                // Les minutes REDA portent le projet VBA de leur modele (envoi de courriel, connexion SQL) : aucune macro ne s'execute a la lecture.
+                word.AutomationSecurity = 3;                            // msoAutomationSecurityForceDisable
                 dynamic d = word.Documents.Open(fichier, false, true, false);
                 var images = new List<ImageLue>();
                 string? copie = null;

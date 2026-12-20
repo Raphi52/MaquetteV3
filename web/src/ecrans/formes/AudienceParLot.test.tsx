@@ -153,3 +153,35 @@ describe('Audience : la synthèse montre la date choisie en jj/mm/aaaa', () => {
     expect(c.textContent).not.toContain('2026-05-20')
   })
 })
+
+// LES EDITIONS DU GESTE (lot 4 du plan-e9308773, 19/12/2026) : l'impression legale pose la minute de chaque decision ; le geste les rend
+// (ResultatGesteVue.editions) et la forme Audience les montre comme la File (TableauEditionsGeste), une minute fabricable avec « Visualiser ».
+describe('Audience : les éditions que le geste a mises dans la file s’affichent, avec « Visualiser »', () => {
+  const minute = (n: number) => ({ document: `2026J1700${n} MINUTE`, destinataire: 'Document interne', file: '', etat: 'à générer', idEdition: 4451390 + n, produite: true })
+  const editionsAffichees = (c: HTMLElement) => [...c.querySelectorAll('table[aria-label="Éditions mises dans la file"] tbody tr')].map((tr) => tr.textContent)
+
+  it('une affaire : la minute du geste unitaire, avec « Visualiser »', async () => {
+    const { pont, c } = await ouvrir({
+      'EcranGenere.Geste': () => ({ fait: true, message: 'Décision passée « Impression légale effectuée ».', sansEcrivain: false, ids: ['1700511'], editions: [minute(1)] }),
+    })
+    fireEvent.click(c.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')[0]!)
+    fireEvent.click(bouton(c, 'Renvoyer'))
+    await waitFor(() => expect(appelsA(pont, 'EcranGenere.Geste')).toHaveLength(1))
+    await waitFor(() => expect(editionsAffichees(c)).toEqual(['2026J17001 MINUTEDocument interneimmédiateà générerVisualiser']))
+  })
+
+  it('par lot : les minutes des affaires écrites seulement, la refusée n’en pose pas', async () => {
+    const { c } = await ouvrir({
+      'EcranGenere.Verifier': () => ({ fait: false, message: 'Contrôles passés : rien n’est écrit.', sansEcrivain: false, ids: [], controlesPasses: true }),
+      'EcranGenere.Lot': () => ({ lignes: [
+        { cle: '1700511', resultat: { fait: true, message: 'ok', sansEcrivain: false, ids: ['1700511'], editions: [minute(1)] } },
+        { cle: '1700512', resultat: { fait: true, message: 'ok', sansEcrivain: false, ids: ['1700512'], editions: [minute(2)] } },
+        { cle: '1700513', resultat: { fait: false, message: incompatible, sansEcrivain: false, ids: [], erreurs: [{ champ: '', message: incompatible, id: '1700513' }] } },
+      ] }),
+    })
+    for (const cb of c.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')) fireEvent.click(cb)
+    fireEvent.click(bouton(c, 'Renvoyer'))
+    await waitFor(() => expect(editionsAffichees(c)).toHaveLength(2))
+    expect(editionsAffichees(c)).toEqual(['2026J17001 MINUTEDocument interneimmédiateà générerVisualiser', '2026J17002 MINUTEDocument interneimmédiateà générerVisualiser'])
+  })
+})

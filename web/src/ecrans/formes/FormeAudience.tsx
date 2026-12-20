@@ -24,12 +24,13 @@ import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import {
   Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, envoyerGeste,
   erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes,
-  versLaBase, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
+  versLaBase, type EditionGesteVue, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
   actionsCopieLignes, useCocheesVisibles,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { lisible } from './FormeReferentiel'
 import type { ResultatLotVue } from './SaisieParLot'
+import { TableauEditionsGeste } from './TableauEditionsGeste'
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`
 
@@ -47,6 +48,9 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const [occupe, poserOccupe] = useState(false)
   // En rouge : les parametres de l'audience (par libelle) et les affaires refusees (par cleLigne).
   const rouges = useErreurs()
+  // Les editions que le geste a mises dans la file (ResultatGesteVue.editions), comme FormeFile : l'impression legale y montre les minutes,
+  // avec « Visualiser » (lot 4 du plan-e9308773 ; RIG v2 ouvre son tableau des editions apres l'impression legale, OPE_IMPLEG.cs:367-404).
+  const [editions, poserEditions] = useState<EditionGesteVue[]>([])
 
   // Les parametres choisissent le role dans la base ; a l'ecran, seul le texte filtre (une date ne se lit pas dans une ligne).
   const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, audience, { criteresALEcran: false })
@@ -60,6 +64,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   // UNE affaire (ou une procedure qui ne se traite pas par lot) : le geste unitaire, ses refus en rouge.
   const jouerUne = async (geste: string, visees: LigneTenue[]) => {
     const resultats = await enLot('Decider', geste, visees, audience, demonstration(geste), () => { poserCochees(new Set()); relire() })
+    poserEditions(resultats.flatMap((x) => x.resultat.editions ?? []))
     rouges.poser(Object.assign({}, erreursDeLignes(resultats), ...resultats.map((x) => erreursDeChamps(x.resultat))))
   }
 
@@ -71,6 +76,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
     const rougesLot: Record<string, string> = {}
     let faites = 0, refusees = 0, horsLot = 0
     const messages: string[] = []
+    const posees: EditionGesteVue[] = []
     poserOccupe(true)
     try {
       for (const groupe of enBaseGroupes) {
@@ -113,7 +119,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
         for (const l of aJouer) {
           const r: ResultatGesteVue | undefined = parCle.get(l.id ?? String(l.i))
           if (!r) continue
-          if (r.fait) { faites++; continue }
+          if (r.fait) { faites++; posees.push(...(r.editions ?? [])); continue }
           refusees++
           // Le message de la ligne, ou ceux de ses champs : sous l'affaire, en rouge.
           const detail = (r.erreurs ?? []).map((e) => e.message).join(' ') || r.message
@@ -125,6 +131,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
       poserOccupe(false)
     }
     rouges.poser(rougesLot as Erreurs)
+    poserEditions(posees)
     const enRouge = refusees + horsLot
     const texte = `« ${geste} » : ${pluriel(faites, 'affaire traitée', 'affaires traitées')}`
       + (enRouge > 0 ? ` ; ${pluriel(enRouge, 'affaire refusée', 'affaires refusées')}, en rouge, rien d’écrit pour ${enRouge > 1 ? 'elles' : 'elle'}` : '')
@@ -171,6 +178,7 @@ export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
         <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
                      detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                      cases={{ cochees, basculer, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter((l) => !figee(l.etat) && !l.erreur).map((l) => l.i)) : new Set()) }}
