@@ -14,6 +14,7 @@ using PdfSharp.Pdf.IO;
 using RigV3.Base;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
+using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
@@ -27,7 +28,7 @@ using RigV3.Serveur.Socle.Supervision;
 //      categorie et piece, avec identités PP fictives (aucun nom de personne à extraire de la copie) dans un monde
 //      jetable (base commune + base V3 du greffe, migrations du depot), remis « a envoyer » (dit tel) ; et des JUMEAUX refuses (meme
 //      depot, un critere de la selection change) ;
-//   2. la V3 extrait et construit PAR SA PLANIFICATION ; les PDF de VidiGED sont FABRIQUES (3 pages, la 1re marquee « garde ») ;
+//   2. reprise dans la GED V3 puis planification sans les sources ; PDF fournis ou fabriqués et décomptés séparément ;
 //   3. ce que la transmission doit etre, regle par regle de la V2 : la selection, la reference du flux, le bordereau et la demande
 //      d'archivage (valides par les schemas de la V2), la cle de demande, la transmission INPI_TRANS_DEPOT_IMR et l'etat de l'acte, le zip
 //      Extelia (noms, sequences, XML technique, page de garde otee) ; un second passage ne refait rien ; l'activation par greffe ;
@@ -107,6 +108,15 @@ internal static class BancInpi
                 SELECT *, ROW_NUMBER() OVER (PARTITION BY IIF(DossierPp IS NULL, 0, 1) ORDER BY Id DESC) AS Numero FROM t WHERE Rang = 1)
             SELECT Id, Cat, Piece, Garde, DossierPp FROM echantillon WHERE Numero <= 14 ORDER BY Id DESC
             """);
+        // Acte encore dû lors de la répétition du 19/12, en plus de l'échantillon historique.
+        var repetition = await Lignes(copieV2, """
+            SELECT a.ACTDP_ID_ACDPS, d.DPTRC_CATEGORIE_DEPOT, a.ACTDP_ABREGE_PIECE, a.ACTDP_PAGE_GARDE, NULL
+            FROM ACTE_DEPOSE a JOIN DEPOT_RCS d ON d.DPTRC_ID_DPTRC=a.ACTDP_ID_DPTRC
+            WHERE a.ACTDP_ID_ACDPS=1956558 AND a.ACTDP_GUID_VIDIGED IS NOT NULL
+            """);
+        Exiger(repetition.Count == 1, "acte 1956558 de la répétition présent dans la copie");
+        if (repetition.Count == 0) return;
+        if (!choisis.Any(c => (int)c[0]! == 1956558)) choisis.Add(repetition.Single());
         Console.WriteLine($"    échantillon de la copie : {choisis.Count(c => c[4] is null)} PM, {choisis.Count(c => c[4] is not null)} PP");
         var pm = choisis.Where(c => c[4] is null).ToList();
         Exiger(pm.Count >= 5 && pm.Any(c => (string)c[1]! == "B") && pm.Any(c => (string)c[1]! != "B") && pm.Any(c => true.Equals(c[3])),
@@ -164,7 +174,7 @@ internal static class BancInpi
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, v3 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
         foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "INSCRIT_PM", "INSCRIT_PP", "CIVILITE", "FORME_JURIDIQUE_UTI", "ETABLISSEMENT", "TYPE_VOIE", "INFO_GREFFE", "PAYS",
-                                  "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR" })
+                                  "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
             await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
         var depots = $"SELECT ACTDP_ID_DPTRC FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier})";
         var dossiers = $"SELECT IdDossier FROM rec.ActionRegistre WHERE IdDepot IN ({depots})";
@@ -279,7 +289,7 @@ internal static class BancInpi
                 """, ("@c", code), ("@n", "Greffe " + code + " du banc"), ("@s", instance), ("@v2", "RIG_BANC_" + code), ("@v3", nomBase));
         Console.WriteLine($"    bases jetables : {ids.Count} dépôts dont {pp.Count} PP fictives, {refus.Length} jumeaux refusés, 1 accepté");
 
-        // --- 3. La soiree, par la planification de la V3. Les PDF de VidiGED sont fabriques : 3 pages, la 1re « PAGE DE GARDE ».
+        // --- 3. La soirée, par la planification de la V3.
         var dossierSortie = Path.Combine(Path.GetTempPath(), "EchangesInpi_" + Guid.NewGuid().ToString("N")[..8]);
         IConfiguration Config(params (string Cle, string? Valeur)[] cles)
         {
@@ -292,11 +302,57 @@ internal static class BancInpi
         var baseCommune = new BaseRig(commune.Connexion);
         var catalogue = new CatalogueGreffes(baseCommune, configuration);
         var journal = new JournalErreurs(baseCommune, NullLogger<JournalErreurs>.Instance);
-        // Les PDF de VidiGED, fabriques UNE fois par GUID : la V3 les lit par sa fonction de lecture, la V2 dans un dossier (« GUID.pdf »).
-        var pdfs = (await Lignes(v3.Connexion, $"SELECT ACTDP_GUID_VIDIGED FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier}) AND ACTDP_GUID_VIDIGED IS NOT NULL"))
-            .Select(g => Convert.ToString(g[0], CultureInfo.InvariantCulture)!).Distinct().ToDictionary(g => g, g => Pdf(g), StringComparer.OrdinalIgnoreCase);
-        Task<byte[]?> LirePdf(string greffe, string guid, CancellationToken ct) => Task.FromResult(pdfs.TryGetValue(guid, out var p) ? p : null);
-        var envoi = new EnvoiDepotsInpi(catalogue, baseCommune, journal, new ReglagesSupervision(), configuration, NullLogger<EnvoiDepotsInpi>.Instance, null, LirePdf);
+        // Même export GUID.pdf pour la reprise V3 et le témoin V2. Une archive réelle reste prioritaire.
+        // On ne change taille et empreinte que pour les PDF fabriqués du banc, dans la base jetable.
+        var tmpTemoin = Path.Combine(Path.GetTempPath(), "EchangesInpi_V2_" + Guid.NewGuid().ToString("N")[..8]);
+        var dossierPdf = Path.Combine(tmpTemoin, Greffe, "DEPOT");
+        Directory.CreateDirectory(dossierPdf);
+        var source = Environment.GetEnvironmentVariable("RIGV3_PIECES_DEPOT");
+        var originaux = new HashSet<Guid>();
+        var pdfs = new Dictionary<Guid, byte[]>();
+        var liens = await Lignes(v3.Connexion, $"SELECT ACTDP_ID_ACDPS, ACTDP_GUID_VIDIGED FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous}) AND ACTDP_GUID_VIDIGED IS NOT NULL");
+        foreach (var guid in liens.Select(l => (Guid)l[1]!).Distinct())
+        {
+            var fichier = $"{guid:D}.pdf";
+            var copie = string.IsNullOrWhiteSpace(source) ? null : Path.Combine(source, Greffe, "DEPOT", fichier);
+            byte[] contenu;
+            if (File.Exists(copie))
+            {
+                contenu = await File.ReadAllBytesAsync(copie);
+                originaux.Add(guid);
+            }
+            else
+            {
+                contenu = Pdf(guid.ToString());
+                await Sql(v3.Connexion, """
+                    UPDATE v2.ACTE_DEPOSE SET ACTDP_EMPREINTE_MD5=@md5, ACTDP_VIDI_TAILLE_DOC=@taille
+                    WHERE ACTDP_GUID_VIDIGED=@guid
+                    """, ("@md5", Convert.ToHexString(MD5.HashData(contenu))), ("@taille", contenu.Length), ("@guid", guid));
+            }
+            pdfs.Add(guid, contenu);
+            await File.WriteAllBytesAsync(Path.Combine(dossierPdf, fichier), contenu);
+        }
+        var jourJ = (Guid)liens.Single(l => (int)l[0]! == 1956558)[1]!;
+        Console.WriteLine($"    acte 1956558 de la répétition : PDF {(originaux.Contains(jourJ) ? "historique fourni" : "FABRIQUÉ, original absent")}");
+        await using var greffeV3 = await catalogue.OuvrirBaseV3Async(Greffe, CancellationToken.None);
+        Task<ReprisePiecesDepot.Bilan> Reprendre() => ReprisePiecesDepot.ReprendreAsync(greffeV3, Greffe, tmpTemoin, CancellationToken.None);
+        var fichierJourJ = Path.Combine(dossierPdf, $"{jourJ:D}.pdf");
+        var autreGreffe = Directory.CreateDirectory(Path.Combine(tmpTemoin, Inactif, "DEPOT")).FullName;
+        var homonyme = Path.Combine(autreGreffe, Path.GetFileName(fichierJourJ));
+        File.Move(fichierJourJ, homonyme);
+        var incomplet = await Reprendre();
+        Exiger(incomplet.Absentes == 1, "sans le PDF de 1956558, son homonyme du greffe inactif ne sert pas");
+        File.Move(homonyme, fichierJourJ);
+        var premiere = await Reprendre();
+        var seconde = await Reprendre();
+        var requis = liens.Where(l => attendus.Contains((int)l[0]!)).Select(l => (Guid)l[1]!).ToHashSet();
+        Exiger(premiere.Ajoutees == 1 && premiere.DejaPresentes == incomplet.Ajoutees && seconde.DejaPresentes >= requis.Count && premiere.Absentes == 0 && seconde.Ajoutees == 0
+            && seconde.DejaPresentes == incomplet.Ajoutees + 1 && seconde.Absentes == 0
+            && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.GED_RIG"))! == seconde.DejaPresentes,
+            $"reprise de {seconde.DejaPresentes} PDF, dont {requis.Count} à transmettre ({requis.Count(originaux.Contains)} originaux), zéro ajout au 2e passage");
+        // Tous les noms sont identiques, les GUID et les contenus restent distincts.
+        await Sql(v3.Connexion, "UPDATE v2.GED_RIG SET GDRG_NOM_FICHIER='acte.pdf'");
+        var envoi = new EnvoiDepotsInpi(catalogue, baseCommune, journal, new ReglagesSupervision(), configuration, NullLogger<EnvoiDepotsInpi>.Instance);
         var paris = TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
         DateTime Utc(int h, int m) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(DateTime.Today.AddHours(h).AddMinutes(m), DateTimeKind.Unspecified), paris);
         var fiches = (await catalogue.ListerAsync()).ToDictionary(f => f.Code);
@@ -305,12 +361,30 @@ internal static class BancInpi
             "planification : rien à 19:59 ; à 20:00, « extraire » est dû pour un greffe actif qui a des dépôts à envoyer ; jumeau : rien pour un greffe inactif");
         var element = 0L;
         async Task Traiter(string charge) => await envoi.TraiterAsync(new ElementFile(++element, EnvoiDepotsInpi.NomTraitement, Greffe, charge, 0), CancellationToken.None);
-        await Traiter(EnvoiDepotsInpi.ChargeExtraire);
-        var refusIdentite = await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat = {EtatsFluxSortant.ErreurExtraction}");
-        Exiger(refusIdentite is 0, $"extraction des personnes physiques et morales : {refusIdentite} refus");
-        Exiger(await Dues(Greffe, 20, 5) == EnvoiDepotsInpi.ChargeConstruire && await Dues(Greffe, 20, 4) == "",
-            "planification : après l'extraction, « construire » est dû à 20:05, pas à 20:04 ; plus d'« extraire »");
-        await Traiter(EnvoiDepotsInpi.ChargeConstruire);
+        var repli = Path.Combine(tmpTemoin, "hors-ligne");
+        Directory.Move(dossierPdf, repli);
+        // Seule la base V2 jetable du témoin est arrêtée. Aucune base V2 n'est déclarée au catalogue V3.
+        await Sql(commune.Connexion, $"ALTER DATABASE [{v2.Nom}] SET OFFLINE WITH ROLLBACK IMMEDIATE");
+        try
+        {
+            Exiger(await Scalaire(commune.Connexion, $"SELECT state_desc FROM sys.databases WHERE name='{v2.Nom}'") is "OFFLINE"
+                   && !Directory.Exists(dossierPdf) && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM commun.VIDIGED_BASE") is 0,
+                "base V2 du témoin hors ligne, dossier de reprise retiré et catalogue VidiGED vide");
+            await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+            Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous}) AND ACTDP_INPI_ETAT = '2' AND ACTDP_ID_ACDPS <> {idsJumeaux[3]}") is 0
+                   && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR") is 1,
+                "avant le ZIP, aucun acte nouvellement envoyé, seule la transmission historique existe");
+            var refusIdentite = await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat = {EtatsFluxSortant.ErreurExtraction}");
+            Exiger(refusIdentite is 0, $"extraction des personnes physiques et morales : {refusIdentite} refus");
+            Exiger(await Dues(Greffe, 20, 5) == EnvoiDepotsInpi.ChargeConstruire && await Dues(Greffe, 20, 4) == "",
+                "planification : après l'extraction, « construire » est dû à 20:05, pas à 20:04 ; plus d'« extraire »");
+            await Traiter(EnvoiDepotsInpi.ChargeConstruire);
+        }
+        finally
+        {
+            await Sql(commune.Connexion, $"ALTER DATABASE [{v2.Nom}] SET ONLINE");
+            Directory.Move(repli, dossierPdf);
+        }
         Exiger(await Dues(Greffe, 20, 30) == "", "planification : une fois le zip construit, plus rien n'est dû");
         var journalEchange = await Lignes(commune.Connexion, $"SELECT Message FROM soc.ErreurTechnique WHERE Programme = 'traitement {EnvoiDepotsInpi.NomTraitement}'");
         Exiger(journalEchange.Count == 0, $"journal technique : {journalEchange.Count} erreur(s)");
@@ -321,7 +395,6 @@ internal static class BancInpi
             $"avant même la compilation du témoin : ZIP V3 sur disque identique à la base, pour {pp.Count} PP et {attendus.Count - pp.Count} PM");
 
         // --- 3 bis. La meme soiree jouee par le CODE DE LA V2, puis la comparaison des deux mondes, 0 ecart attendu.
-        var tmpTemoin = Path.Combine(Path.GetTempPath(), "EchangesInpi_V2_" + Guid.NewGuid().ToString("N")[..8]);
         var sortieTemoin = Path.Combine(tmpTemoin, "oracle") + Path.DirectorySeparatorChar;
         // La fin de Metier.cs (Windows-1252) contient IPersonnePhysique et PersonnePhysiqueEx. Compiler ces types
         // tels quels, sans les fonctions de session de la classe Metier qui précède et sans réécrire la règle dans le banc.
@@ -339,9 +412,6 @@ internal static class BancInpi
             "témoin compilé depuis les sources V2 non modifiées, dont PersonnePhysiqueEx et INPISupDoubleOrigBordereauXml"
             + (codeConstruction == 0 ? "" : " : " + Dernieres(journalConstruction)));
         if (codeConstruction != 0 || !File.Exists(exeTemoin)) return;
-        var dossierPdf = Path.Combine(tmpTemoin, "vidiged");
-        Directory.CreateDirectory(dossierPdf);
-        foreach (var (guid, octets) in pdfs) File.WriteAllBytes(Path.Combine(dossierPdf, guid + ".pdf"), octets);
         string[] ArgumentsTemoin() =>
         [
             "--edi", PourV2(v2Edi.Connexion), "--greffe", $"{Greffe}={PourV2(v2.Connexion)}", "--actifs", Greffe, "--tmp", tmpTemoin, "--pdf", dossierPdf,
@@ -357,7 +427,7 @@ internal static class BancInpi
         static string Cellule(object? o) => o switch { null => "NULL", byte[] b => N(Encoding.UTF8.GetString(b)), DateTime d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), _ => N(Convert.ToString(o, CultureInfo.InvariantCulture)!) };
         async Task<List<string>> Monde(string connexion, string sql) => [.. (await Lignes(connexion, sql)).Select(l => string.Join(" | ", l.Select(Cellule)))];
         static List<string> Zip(object? octets) => octets is not byte[] b ? ["(pas de zip)"]
-            : [.. Entrees(b).Select(e => N(e.Nom) + " : " + (e.Nom.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? Pages(e.Octets) : N(Encoding.UTF8.GetString(e.Octets)))).Order(StringComparer.Ordinal)];
+            : [.. Entrees(b).Select(e => N(e.Nom) + " : " + (e.Nom.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? Pages(e.Octets) : N(Encoding.UTF8.GetString(e.Octets))))];
         var zipV2 = (await Lignes(v2Edi.Connexion, "SELECT FICSOR_FICHIER FROM dbo.FICHIER_SORTANT ORDER BY FICSOR_ID_FICSOR")).Select(l => l[0]).FirstOrDefault();
         List<string> mondeV2 =
         [
@@ -385,7 +455,7 @@ internal static class BancInpi
         Exiger(ecarts == 0 && mondeV2.Count > 4 * attendus.Count,
             $"comparaison V3 / code V2 sur les mêmes dépôts : le zip (nom, état, partenaire, XML technique), chaque flux (état, ligne, référence, demande d'archivage), " +
             $"chaque pièce (nom, contenu du bordereau, référence VidiGED), les numéros de transmission, l'état de chaque acte, INPI_TRANS_DEPOT_IMR, le contenu du zip " +
-            $"(noms, XML hors horodatages, pages des PDF) -- {mondeV2.Count} lignes ; {ecarts} écart(s)");
+            $"(ordre, noms, XML hors horodatages, contenu des pages PDF) -- {mondeV2.Count} lignes ; {ecarts} écart(s)");
         try { Directory.Delete(tmpTemoin, true); } catch (IOException e) { Console.WriteLine("Nettoyage incomplet : " + e.Message); }
 
         // --- 4. Ce que la transmission doit etre, regle par regle de la V2.
@@ -428,10 +498,14 @@ internal static class BancInpi
         var entrees = Entrees((byte[])fichiers[0][5]!);
         var nomXmlt = (string)fichiers[0][6]!;
         var prefixe = nomZip[..nomZip.IndexOf('T')];
-        Exiger(entrees.Count == 1 + 2 * attendus.Count && entrees[0].Nom == nomXmlt && nomXmlt == $"{prefixe}TXMLTCS001PINPI.xml"
-               && entrees[0].Octets.SequenceEqual((byte[])fichiers[0][7]!),
-            $"le zip : le XML technique (séquence 1, gardé aussi à part) puis, par flux, son bordereau et son PDF ({entrees.Count} fichiers) ; déposé tel quel dans le dossier de sortie, rien n'est envoyé");
-        var technique = XDocument.Load(new MemoryStream(entrees[0].Octets));
+        // Le témoin V2 archive le répertoire par nom (SocleInpi.cs, AmiArchive.InsertDirectory).
+        // La séquence 001 du XML technique et sa position physique dans le ZIP sont distinctes.
+        var techniqueZip = entrees.Single(e => e.Nom == nomXmlt);
+        Exiger(entrees.Count == 1 + 2 * attendus.Count && nomXmlt == $"{prefixe}TXMLTCS001PINPI.xml"
+               && techniqueZip.Octets.SequenceEqual((byte[])fichiers[0][7]!)
+               && zipV2 is byte[] temoin && Entrees(temoin).Select(e => N(e.Nom)).SequenceEqual(entrees.Select(e => N(e.Nom))),
+            $"ZIP sur disque : même ordre des {entrees.Count} entrées que le témoin V2, XML technique de séquence 1 conservé à part");
+        var technique = XDocument.Load(new MemoryStream(techniqueZip.Octets));
         var demandes = technique.Root!.Elements("demandeArchivageCentralisation").ToList();
         var identites = pp.ToDictionary(p => p.Acte, p => p.Identite.Attendu);
         var ppConformes = 0;
@@ -463,21 +537,20 @@ internal static class BancInpi
                     ppConformes++;
             }
             var document = entrees.FirstOrDefault(e => e.Nom == pdf).Octets;
-            var lu = document is null ? null : PdfReader.Open(new MemoryStream(document), PdfDocumentOpenMode.Import);
-            var pages = lu is null ? -1 : lu.PageCount;
-            var sansGarde = lu is not null && lu.Pages.Cast<PdfPage>().All(p => Math.Round(p.Width.Point) == 595);
-            var pagesAttendues = true.Equals(a[7]) ? 2 : 3;
+            var original = pdfs[(Guid)a[9]!];
+            var avecGarde = true.Equals(a[7]);
+            var conforme = document is not null && (avecGarde ? Pages(document) == Pages(original, 1) : document.SequenceEqual(original));
             var cle = infoArchivage?.Element("signatureParDelegation")?.Element("cleDemande")?.Value;
             var cleAttendue = DepotsInpi.CleDemande("GRENOBLE-BANC", ((int)f[0]!).ToString(CultureInfo.InvariantCulture), "cle-du-banc-pas-un-secret");
             var ok = bordereau is not null && infoArchivage?.Element("fichierBordereauXml")?.Value == bdx && infoArchivage?.Element("fichierDocument")?.Value == pdf
-                     && pages == pagesAttendues && sansGarde == true.Equals(a[7]) && cle == cleAttendue && d!.Element("referenceCentralisation")?.Element("identifiantCentralisation")?.Value == ((int)f[0]!).ToString(CultureInfo.InvariantCulture);
-            if (!ok) problemes.Add($"séquence {sequence} : bordereau {(bordereau is null ? "absent" : "ok")}, pages {pages}/{pagesAttendues}, clé {(cle == cleAttendue ? "ok" : "invalide")}");
+                     && conforme && cle == cleAttendue && d!.Element("referenceCentralisation")?.Element("identifiantCentralisation")?.Value == ((int)f[0]!).ToString(CultureInfo.InvariantCulture);
+            if (!ok) problemes.Add($"séquence {sequence} : bordereau {(bordereau is null ? "absent" : "ok")}, PDF conforme {conforme}, clé {(cle == cleAttendue ? "ok" : "invalide")}");
             zipOk &= ok;
             sequence++;
         }
         Exiger(ppConformes == pp.Count, $"ZIP : {ppConformes}/{pp.Count} bordereaux PP avec dénomination exacte, nature A, forme vide et profil conforme");
         Exiger(zipOk && demandes.Count == attendus.Count,
-            $"par flux, dans l'ordre (séquences 2 à {sequence - 1}) : bordereau PIJTX…XML et PDF PIJTE…PDF nommés dans sa demande ; page de garde ôtée quand l'acte en a une (2 pages au lieu de 3) ; " +
+            $"par flux, dans l'ordre (séquences 2 à {sequence - 1}) : bordereau PIJTX…XML et PDF PIJTE…PDF nommés dans sa demande ; PDF identique ou mêmes pages après retrait de la garde ; " +
             $"cléDemande = SHA-256(identifiant + n° du flux + clé) ({string.Join(" ; ", problemes)})");
         var invalides = entrees.Where(e => e.Nom.EndsWith(".XML", StringComparison.OrdinalIgnoreCase))
             .Select(e => (e.Nom, Erreur: Valider(e.Octets, Path.Combine(schemas, e.Nom == nomXmlt ? "geid_demande_archivage_centralisation_document.xsd" : "dbor_bordereau.xsd"))))
@@ -486,7 +559,7 @@ internal static class BancInpi
         var pieces = await Lignes(commune.Connexion, "SELECT p.IdFlux, p.Nom, p.Type, p.BaseVidiged, p.GuidVidiged, p.GreffeBaseVidiged, CASE WHEN p.Contenu IS NULL THEN 0 ELSE 1 END FROM edi.PieceJointeSortant AS p ORDER BY p.Id");
         Exiger(pieces.Count == 2 * attendus.Count && pieces.Where(p => (string)p[2]! == "PDF").All(p => (string)p[3]! == "DEPOT" && (string)p[5]! == Greffe && (int)p[6]! == 0)
                && pieces.Where(p => (string)p[2]! == "XML").All(p => (int)p[6]! == 1) && pieces.All(p => entrees.Any(e => e.Nom == (string)p[1]!)),
-            "pièces de chaque flux : le bordereau (contenu) et la RÉFÉRENCE du PDF dans VidiGED (DEPOT, GUID, greffe ; sans contenu), renommées comme dans le zip");
+            "pièces de chaque flux : le bordereau (contenu) et la RÉFÉRENCE du PDF dans la GED du greffe (DEPOT, GUID, greffe ; sans contenu), renommées comme dans le zip");
         foreach (var e in entrees.Take(3)) Console.WriteLine($"      {e.Nom} ({e.Octets.Length} octets)");
 
         // --- 5. Un second soir sans depot nouveau : rien ; l'activation ; aucun envoi.
@@ -504,6 +577,47 @@ internal static class BancInpi
         catch (InvalidOperationException e) { sansDossier = e; }
         Exiger(!parDefaut.EstActif(Greffe) && tousActifs.EstActif(Inactif) && sansDossier?.Message.Contains(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie) == true,
             $"activation : sans réglage ({EnvoiDepotsInpi.CleGreffes} vide) aucun greffe ne part ; « * » les active tous ; actif sans dossier de sortie = refus au démarrage");
+        // Relance d'un acte sans garde et d'un autre avec garde, déjà comparés à la V2.
+        // On vérifie les échecs au même point d'entrée que le succès, en conservant l'historique.
+        var sansGardeId = attendus.First(id => !true.Equals(actes[id][7]));
+        var idGarde = 1956558;
+        var lien = (Guid)actes[sansGardeId][9]!;
+        await Sql(v3.Connexion, """
+            UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT='1' WHERE ACTDP_ID_ACDPS IN (@a,@b);
+            UPDATE v2.GED_RIG SET GDRG_BASE_VIDIGED='JUDICIAIRE' WHERE GDRG_GUID_VIDIGED=@guid;
+            UPDATE v2.GED_RIG SET GDRG_FICHIER=0x255044462D WHERE GDRG_GUID_VIDIGED=@garde;
+            """, ("@a", sansGardeId), ("@b", idGarde), ("@guid", lien), ("@garde", jourJ));
+        async Task VerifierRefus(string motif)
+        {
+            await Traiter(EnvoiDepotsInpi.ChargeConstruire);
+            Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({sansGardeId},{idGarde}) AND ACTDP_INPI_ETAT='1'") is 2
+                   && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count
+                   && await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat={EtatsFluxSortant.ErreurIntegration} AND IdFichier IS NULL AND Erreur IS NOT NULL") is 2
+                   && await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FichierSortant") is 1 && Directory.GetFiles(dossierSortie).Length == avant,
+                $"{motif} : deux actes à 1, refus tracés, aucune transmission, aucun ZIP même partiel");
+        }
+        await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+        await VerifierRefus("PDF absent sans garde (même GUID judiciaire), PDF tronqué avec garde");
+        await Sql(v3.Connexion, """
+            UPDATE v2.GED_RIG SET GDRG_BASE_VIDIGED='DEPOT', GDRG_FICHIER=@autre WHERE GDRG_GUID_VIDIGED=@guid;
+            UPDATE v2.GED_RIG SET GDRG_FICHIER=@original WHERE GDRG_GUID_VIDIGED=@garde;
+            """, ("@autre", pdfs[jourJ]), ("@guid", lien), ("@original", pdfs[jourJ]), ("@garde", jourJ));
+        await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+        await Sql(commune.Connexion, "UPDATE edi.PieceJointeSortant SET GreffeBaseVidiged=@g WHERE GuidVidiged=@guid AND IdFlux IN (SELECT Id FROM edi.FluxSortant WHERE IdFichier IS NULL)",
+            ("@g", Inactif), ("@guid", jourJ.ToString()));
+        await VerifierRefus("PDF homonyme d’un autre acte et référence d’un autre greffe");
+        await Sql(v3.Connexion, "UPDATE v2.GED_RIG SET GDRG_FICHIER=@pdf WHERE GDRG_GUID_VIDIGED=@guid", ("@pdf", pdfs[lien]), ("@guid", lien));
+        await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+        await Traiter(EnvoiDepotsInpi.ChargeConstruire);
+        await Traiter(EnvoiDepotsInpi.ChargeExtraire);
+        await Traiter(EnvoiDepotsInpi.ChargeConstruire);
+        Exiger((int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count + 2
+               && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxSortant"))! == flux.Count + 2
+               && await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({sansGardeId},{idGarde}) AND ACTDP_INPI_ETAT='2'") is 2
+               && Directory.GetFiles(dossierSortie).Length == avant + 1
+               && Entrees((byte[])(await Scalaire(commune.Connexion, "SELECT TOP 1 Contenu FROM edi.FichierSortant ORDER BY Id DESC"))!).Count == 5,
+            "après correction et deux relances, les deux flux repris donnent deux transmissions et un seul ZIP de cinq entrées");
+        avant = Directory.GetFiles(dossierSortie).Length;
         // Deux actes jamais transmis deviennent éligibles, mais sans aucun nom ou sans aucun prénom.
         // Le schéma d'une dénomination libre ne suffit pas pour refuser une identité partielle.
         var sansNom = invalidesPp[0];
@@ -542,17 +656,24 @@ internal static class BancInpi
             var page = document.AddPage();
             page.Width = XUnit.FromPoint(i == 1 ? 100 : 595);
             page.Height = XUnit.FromPoint(842);
+            using var dessin = XGraphics.FromPdfPage(page);
+            dessin.DrawLine(XPens.Black, 5, i * 10, 10 + Guid.Parse(guid).ToByteArray()[i], 30 + i);
         }
         using var ms = new MemoryStream();
         document.Save(ms, false);
         return ms.ToArray();
     }
 
-    /// <summary>Les pages d'un PDF : leur nombre et leur largeur (la page de garde fabriquee fait 100 points, les autres 595).</summary>
-    private static string Pages(byte[] pdf)
+    /// <summary>Comparer chaque page et ses flux graphiques dans leur ordre, sans les dates du conteneur PDF.</summary>
+    private static string Pages(byte[] pdf, int ignorer = 0)
     {
-        var d = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
-        return $"pages={d.PageCount} largeurs={string.Join(",", d.Pages.Cast<PdfPage>().Select(p => Math.Round(p.Width.Point).ToString(CultureInfo.InvariantCulture)))}";
+        using var d = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
+        return string.Join(";", d.Pages.Cast<PdfPage>().Skip(ignorer).Select(p =>
+            $"{p.Width.Point}x{p.Height.Point}:{p.Rotate}:" + string.Join(",", Enumerable.Range(0, p.Contents.Elements.Count)
+                // fix-ok: GetObject renvoie PdfObject (CS1061). Un flux de page est un dictionnaire avec un contenu binaire.
+                .Select(i => p.Contents.Elements.GetObject(i) is PdfDictionary { Stream: { } flux }
+                    ? Convert.ToHexString(SHA256.HashData(flux.Value))
+                    : throw new InvalidDataException("Flux de page PDF absent.")))));
     }
 
     private static int NombreEcarts(List<string> v2, List<string> v3)

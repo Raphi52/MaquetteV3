@@ -9,8 +9,8 @@ using System.Xml.Serialization;
 using Microsoft.Data.SqlClient;
 using PdfSharp.Pdf.IO;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Echanges.InpiXsd;
-using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -32,6 +32,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // La V3 fait les deux premieres etapes depuis la base V3 du greffe (v2.ACTE_DEPOSE, v2.DEPOT_RCS, rec.ActionRegistre, rec.DossierRcs,
 // v2.INSCRIT_PM, v2.INSCRIT_PP, v2.CIVILITE, v2.ETABLISSEMENT, rec.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
+// La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
 // NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
 // l'INPI (AR/CT, ETDOC) restent dans RIG v2.
 // ============================================================
@@ -99,6 +100,25 @@ public static class DepotsInpi
         return ids;
     }
 
+    // L'acte reste à 1 jusqu'au ZIP. Un flux prêt attend sa construction, sans seconde extraction.
+    internal static async Task<IReadOnlyList<int>> RestantsAsync(SqlConnection baseGreffe, SqlConnection commune,
+        string greffe, DateTime maintenant, CancellationToken ct)
+    {
+        var ids = await AExtraireAsync(baseGreffe, maintenant, ct);
+        if (ids.Count == 0) return ids;
+        await using var cmd = new SqlCommand("""
+            SELECT RigId FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g
+              AND Etat = @extrait AND IdFichier IS NULL AND RigId IS NOT NULL
+            """, commune);
+        cmd.Parameters.AddWithValue("@edi", CodeEdi);
+        cmd.Parameters.AddWithValue("@g", greffe);
+        cmd.Parameters.AddWithValue("@extrait", EtatsFluxSortant.Extrait);
+        var prets = new HashSet<int>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) prets.Add(r.GetInt32(0));
+        return [.. ids.Except(prets)];
+    }
+
     /// <summary>
     /// ExtraireRig(greffe) de la V2 (:23-40) : chaque acte a envoyer devient un flux (<see cref="ExtraireActeAsync"/>). Un acte en echec
     /// n'arrete pas les autres ; ses erreurs sont rendues (la V2 les journalise et les envoie par courriel a l'administrateur de l'EDI).
@@ -106,7 +126,7 @@ public static class DepotsInpi
     public static async Task<BilanDepotsInpi> ExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune,
                                                             string greffe, ReglagesDepotsInpi reglages, Func<DateTime> maintenant, CancellationToken ct)
     {
-        var ids = await AExtraireAsync(baseGreffe, maintenant(), ct);
+        var ids = await RestantsAsync(baseGreffe, commune, greffe, maintenant(), ct);
         var erreurs = new List<string>();
         var extraits = 0;
         foreach (var id in ids)
@@ -119,7 +139,7 @@ public static class DepotsInpi
     /// <summary>
     /// ExtraireRig(greffe, idActeDepose) de la V2 (:41-180), dans l'ordre : le flux (repris s'il en reste un d'un essai precedent, pieces
     /// effacees : FluxSortant.CreateFluxSortant), un numero de transmission, le bordereau valide par son schema, la reference du PDF, la
-    /// demande d'archivage dans le flux, puis -- tout etant valide -- la ligne INPI_TRANS_DEPOT_IMR et l'acte « envoye » (2). Une erreur
+    /// demande d'archivage dans le flux. La transmission attend le PDF et le ZIP valides. Une erreur
     /// est ECRITE dans le flux (etat 6, comme SetErreurExtraction) ; une exception annule tout (aucun flux), l'acte reste a envoyer.
     /// </summary>
     public static async Task<bool> ExtraireActeAsync(SqlConnection baseGreffe, SqlConnection commune, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune,
@@ -166,16 +186,7 @@ public static class DepotsInpi
                             var demande = Demande(acte, codes, reglages, idFlux, nomBordereau, nomPdf, greffe, maintenant());
                             var (flux, demandeInvalide) = DocumentDemandeFlux(demande, reglages.SchemaDemande);
                             await ExecuterAsync(commune, tx, "UPDATE edi.FluxSortant SET Flux = @x WHERE Id = @f;", ct, ("@x", flux), ("@f", idFlux));
-                            if (demandeInvalide is null)
-                            {
-                                // Mise a jour de Rig (:96-114) : la transmission et l'acte, dans la base du greffe.
-                                await using var txGreffe = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
-                                var idTransmission = await TransmissionAsync(baseGreffe, txGreffe, idActe, dateGeneration, ct);
-                                references.Fixer("Itdi", idTransmission.ToString(CultureInfo.InvariantCulture));
-                                await ExecuterAsync(baseGreffe, txGreffe, "UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '2' WHERE ACTDP_ID_ACDPS = @a;", ct, ("@a", idActe));
-                                await txGreffe.CommitAsync(ct);
-                            }
-                            else erreur = demandeInvalide;
+                            erreur = demandeInvalide;
                         }
                         else erreur = $"Erreur durant la création du document technique correspondant au flux sortant d'id. {idFlux} : {technique}";
                     }
@@ -208,27 +219,27 @@ public static class DepotsInpi
 
     /// <summary>
     /// ConstruireFichier(greffe) de la V2 (:283-442) : tant qu'il reste des flux extraits du greffe, un zip Extelia par paquet de
-    /// <see cref="FluxParFichier"/> : par flux (sequence 2, 3...), son bordereau et son PDF renommes, le PDF lu dans VidiGED et sa page de
+    /// <see cref="FluxParFichier"/> : par flux (sequence 2, 3...), son bordereau et son PDF de la GED du greffe, sa page de
     /// garde otee ; puis le XML technique (sequence 1) qui reunit les demandes ; le zip est inscrit, ses flux passent « dans un fichier »
     /// et il est depose dans <paramref name="dossierSortie"/>. Rien n'est envoye.
     /// </summary>
     public static async Task<IReadOnlyList<FichierInpiConstruit>> ConstruireAsync(SqlConnection baseGreffe, SqlConnection commune,
         Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe,
-        ReglagesDepotsInpi reglages, Func<string, CancellationToken, Task<byte[]?>> lirePdf, string? dossierSortie, Func<DateTime> maintenant, CancellationToken ct)
+        ReglagesDepotsInpi reglages, string? dossierSortie, Func<DateTime> maintenant, CancellationToken ct)
     {
         var fichiers = new List<FichierInpiConstruit>();
         while (true)
         {
             var flux = await AReunirAsync(commune, greffe, ct);
             if (flux.Count == 0) break;
-            fichiers.Add(await ConstruirePaquetAsync(baseGreffe, commune, ouvrirCommune, greffe, reglages, flux, lirePdf, dossierSortie, maintenant, ct));
+            fichiers.Add(await ConstruirePaquetAsync(baseGreffe, commune, ouvrirCommune, greffe, reglages, flux, dossierSortie, maintenant, ct));
         }
         return fichiers;
     }
 
     private static async Task<FichierInpiConstruit> ConstruirePaquetAsync(SqlConnection baseGreffe, SqlConnection commune,
         Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, string greffe, ReglagesDepotsInpi reglages,
-        IReadOnlyList<(int Id, int? RigId, byte[] Flux)> flux, Func<string, CancellationToken, Task<byte[]?>> lirePdf, string? dossierSortie,
+        IReadOnlyList<(int Id, int? RigId, byte[] Flux)> flux, string? dossierSortie,
         Func<DateTime> maintenant, CancellationToken ct)
     {
         var codes = Codes(reglages, greffe);
@@ -237,83 +248,91 @@ public static class DepotsInpi
         var dateGeneration = maintenant();
         var zip = NomExtelia(codes.CodeClient, codes.CodeAbonne, numero, dateGeneration, reglages.TypeFichier, -1, reglages.Plateforme, "zip");
         var entrees = new List<(string Nom, byte[] Octets)>();
-        var etats = new Dictionary<int, (int Etat, string? Erreur, DateTime? FichierLe)>();
+        var complets = new List<(int Flux, int Acte, Guid Guid)>();
+        var refus = new Dictionary<int, string>();
         var renommees = new List<(int IdPiece, string Nom)>();
         var demandes = new List<type_demandeArchivageCentralisation>();
-        var erreurs = new List<string>();
         var sequence = 2;
         foreach (var (idFlux, rigId, octetsFlux) in flux)
         {
             try
             {
-                string? nomBdxXml = null, nomBdxPdf = null;
-                foreach (var piece in await PiecesAsync(commune, idFlux, ct))
-                {
-                    string nom;
-                    if (piece.Type.Equals("XML", StringComparison.OrdinalIgnoreCase))
-                    {
-                        nomBdxXml = Sequence(zip, sequence, TypeBordereauXml, piece.Type);
-                        nomBdxPdf = Sequence(zip, sequence, TypePieceJointe, "PDF");
-                        nom = nomBdxXml;
-                    }
-                    else nom = Sequence(zip, sequence, TypePieceJointe, piece.Type);
-                    renommees.Add((piece.Id, nom));
-                    var octets = piece.Contenu ?? (piece.GuidVidiged is { } guid ? await lirePdf(guid, ct) : null);
-                    if (Path.GetExtension(nom).Equals(".pdf", StringComparison.OrdinalIgnoreCase) && rigId is int idActe && await PageDeGardeAsync(baseGreffe, idActe, ct))
-                        // FDDA 16218 : AmiAsposePdf.RemoveFirstPage (:358-364) ; sur un PDF absent, l'exception met le flux en erreur.
-                        octets = SansPremierePage(octets ?? throw new FileNotFoundException($"Le fichier {nom} (VidiGED {piece.GuidVidiged}) est introuvable."));
-                    if (octets is not null) entrees.Add((nom, octets));
-                    // Defaut de la V2, reproduit et dit : un PDF absent SANS page de garde ne leve rien, le flux part sans lui (:351-354).
-                    else erreurs.Add($"Flux sortant d'id. {idFlux} : la pièce {nom} est introuvable (VidiGED {piece.GuidVidiged}) ; comme RIG v2, le flux part sans elle.");
-                }
-                if (nomBdxXml is null) throw new InvalidOperationException("Object reference not set to an instance of an object.");   // ficBdxXml.NomFichier (:401)
+                var pieces = await PiecesAsync(commune, idFlux, ct);
+                if (rigId is not int idActe || pieces is not [{ Type: "XML", Contenu: { Length: > 0 } bordereau } xml,
+                        { Type: "PDF", Base: "DEPOT", Contenu: null } piece]
+                    || piece.Greffe != greffe || !Guid.TryParse(piece.GuidVidiged, out var guid))
+                    throw new InvalidDataException("Bordereau ou référence DEPOT du greffe absent ou incohérent.");
+                if (Valider(bordereau, reglages.SchemaBordereau) is { } motif)
+                    throw new InvalidDataException($"Bordereau invalide : {motif}");
+                var (original, garde) = await ReprisePiecesDepot.LireAsync(baseGreffe, idActe, guid, ct);
+                var pdf = garde ? SansPremierePage(original) : original;
+                var nomBdxXml = Sequence(zip, sequence, TypeBordereauXml, "XML");
+                var nomBdxPdf = Sequence(zip, sequence, TypePieceJointe, "PDF");
                 var demande = Lire<type_fichierDemandeArchivageCentralisationDocument>(octetsFlux).demandeArchivageCentralisation[0];
                 demande.infoArchivageCentralisation.infoArchivage.fichierBordereauXml = nomBdxXml;
                 demande.infoArchivageCentralisation.infoArchivage.fichierDocument = nomBdxPdf;
+                // Ne rien ajouter avant que la paire soit complète, même au milieu d'un paquet.
                 demandes.Add(demande);
-                etats[idFlux] = (EtatsFluxSortant.DansFichier, null, dateGeneration);
+                entrees.Add((nomBdxXml, bordereau));
+                entrees.Add((nomBdxPdf, pdf));
+                renommees.Add((xml.Id, nomBdxXml));
+                renommees.Add((piece.Id, nomBdxPdf));
+                complets.Add((idFlux, idActe, guid));
                 sequence++;
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException or NullReferenceException or IndexOutOfRangeException or PdfReaderException or SqlException)
+            catch (Exception e) when (e is InvalidDataException or IOException or XmlException or ArgumentException or InvalidOperationException or NullReferenceException or IndexOutOfRangeException or PdfReaderException or SqlException)
             {
                 var message = $"Erreur lors de l'intégration du flux sortant d'id. {idFlux} dans la construction du fichier sortant : {e.Message}";
-                etats[idFlux] = (EtatsFluxSortant.ErreurIntegration, message, null);
-                erreurs.Add(message);
+                refus[idFlux] = message;
             }
         }
+        foreach (var (id, message) in refus)
+            await ExecuterAsync(commune, null, """
+                UPDATE edi.FluxSortant SET Etat = @etat, Erreur = @message WHERE Id = @id AND IdFichier IS NULL;
+                """, ct, ("@etat", EtatsFluxSortant.ErreurIntegration), ("@message", message), ("@id", id));
+        if (complets.Count == 0) throw new InvalidDataException(string.Join(Environment.NewLine, refus.Values));
         document.demandeArchivageCentralisation = [.. demandes];
         var nomXmlt = Sequence(zip, 1, TypeXmlTechnique, "xml");
         var (xmlt, invalide) = DocumentTechnique(document, reglages.SchemaDemande);
-        entrees.Insert(0, (nomXmlt, xmlt));
-        var etatFichier = invalide is null ? EtatsFichierSortant.Construit : EtatsFichierSortant.ErreurConstruction;
-        string? erreurFichier = invalide is null ? null : $"Erreur d'enregistrement du document technique xml {nomXmlt} : {invalide}";
-        if (erreurFichier is not null) erreurs.Add(erreurFichier);
+        if (invalide is not null) throw new InvalidDataException($"XML technique {nomXmlt} invalide : {invalide}");
+        entrees.Add((nomXmlt, xmlt));
         var contenu = Zipper(entrees);
-        string? chemin = null;
-        if (dossierSortie is not null)
+        var chemin = dossierSortie is null ? null : Path.Combine(dossierSortie, zip);
+        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
+        await using var txGreffe = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
+        var idFichier = await FluxSortants.InscrireFichierAsync(commune, tx, CodeEdi, "ZIP", reglages.IdfCft, dateGeneration, ct);
+        await ExecuterAsync(commune, tx, """
+            UPDATE edi.FichierSortant SET Nom = @nom, Contenu = @contenu, Chemin = @chemin, Etat = @etat, NomXmlt = @nomXmlt, Xmlt = @xmlt WHERE Id = @id;
+            """, ct, ("@nom", zip), ("@contenu", contenu), ("@chemin", chemin), ("@etat", EtatsFichierSortant.Construit), ("@nomXmlt", nomXmlt),
+            ("@xmlt", xmlt), ("@id", idFichier));
+        foreach (var (idPiece, nom) in renommees)
+            await ExecuterAsync(commune, tx, "UPDATE edi.PieceJointeSortant SET Nom = @n WHERE Id = @p;", ct, ("@n", nom), ("@p", idPiece));
+        foreach (var (idFlux, idActe, guid) in complets)
         {
-            Directory.CreateDirectory(dossierSortie);
-            chemin = Path.Combine(dossierSortie, zip);
+            await ExecuterAsync(baseGreffe, txGreffe, """
+                UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '2'
+                WHERE ACTDP_ID_ACDPS = @a AND ACTDP_GUID_VIDIGED = @guid AND ACTDP_INPI_ETAT = '1';
+                IF @@ROWCOUNT <> 1 THROW 50001, 'Acte modifié depuis son extraction.', 1;
+                """, ct, ("@a", idActe), ("@guid", guid));
+            var transmission = await TransmissionAsync(baseGreffe, txGreffe, idActe, dateGeneration, ct);
+            await ExecuterAsync(commune, tx, """
+                UPDATE edi.FluxSortant SET Etat = @etat, Erreur = NULL, FichierLe = @le, IdFichier = @fichier,
+                       Reference = LEFT(CONCAT('Itdi=', @itdi, ';', Reference), @longueur)
+                WHERE Id = @f AND IdFichier IS NULL AND Etat = @extrait;
+                IF @@ROWCOUNT <> 1 THROW 50001, 'Flux déjà traité ou modifié.', 1;
+                """, ct, ("@etat", EtatsFluxSortant.DansFichier), ("@le", dateGeneration), ("@fichier", idFichier),
+                ("@itdi", transmission), ("@longueur", FluxEntrants.LongueurReference), ("@f", idFlux), ("@extrait", EtatsFluxSortant.Extrait));
+        }
+        if (chemin is not null)
+        {
+            Directory.CreateDirectory(dossierSortie!);
             var provisoire = chemin + ".tmp";
             await File.WriteAllBytesAsync(provisoire, contenu, ct);
             File.Move(provisoire, chemin, overwrite: true);
         }
-        await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
-        var idFichier = await FluxSortants.InscrireFichierAsync(commune, tx, CodeEdi, "ZIP", reglages.IdfCft, dateGeneration, ct);
-        await ExecuterAsync(commune, tx, """
-            UPDATE edi.FichierSortant SET Nom = @nom, Contenu = @contenu, Chemin = @chemin, Etat = @etat, Erreur = @err, NomXmlt = @nomXmlt, Xmlt = @xmlt WHERE Id = @id;
-            """, ct, ("@nom", zip), ("@contenu", contenu), ("@chemin", chemin), ("@etat", etatFichier), ("@err", erreurFichier), ("@nomXmlt", nomXmlt),
-            ("@xmlt", xmlt), ("@id", idFichier));
-        foreach (var (idPiece, nom) in renommees)
-            await ExecuterAsync(commune, tx, "UPDATE edi.PieceJointeSortant SET Nom = @n WHERE Id = @p;", ct, ("@n", nom), ("@p", idPiece));
-        foreach (var (idFlux, (etat, erreur, fichierLe)) in etats)
-            await ExecuterAsync(commune, tx, """
-                UPDATE edi.FluxSortant SET Etat = @etat, Erreur = @err, FichierLe = ISNULL(@le, FichierLe),
-                       IdFichier = CASE WHEN @etat = @dansFichier THEN @fichier ELSE IdFichier END
-                WHERE Id = @f;
-                """, ct, ("@etat", etat), ("@err", erreur), ("@le", fichierLe), ("@dansFichier", EtatsFluxSortant.DansFichier), ("@fichier", idFichier), ("@f", idFlux));
         await tx.CommitAsync(ct);
-        return new FichierInpiConstruit(idFichier, zip, flux.Count, chemin, erreurs);
+        await txGreffe.CommitAsync(ct);
+        return new FichierInpiConstruit(idFichier, zip, complets.Count, chemin, [.. refus.Values]);
     }
 
     /// <summary>FluxAConcatener(greffe, 100) : les flux extraits de l'EDI pour ce greffe, par date de creation.</summary>
@@ -869,17 +888,16 @@ public static class DepotsInpi
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
-    private sealed record Piece(int Id, string Nom, string Type, byte[]? Contenu, string? GuidVidiged);
+    private sealed record Piece(int Id, string Type, byte[]? Contenu, string? GuidVidiged, string? Base, string? Greffe);
 
     private static async Task<List<Piece>> PiecesAsync(SqlConnection commune, int idFlux, CancellationToken ct)
     {
         var pieces = new List<Piece>();
-        await using var cmd = new SqlCommand("SELECT Id, Nom, Type, Contenu, GuidVidiged FROM edi.PieceJointeSortant WHERE IdFlux = @f ORDER BY Id;", commune);
+        await using var cmd = new SqlCommand("SELECT Id, Type, Contenu, GuidVidiged, BaseVidiged, GreffeBaseVidiged FROM edi.PieceJointeSortant WHERE IdFlux = @f ORDER BY Id;", commune);
         cmd.Parameters.Add(new SqlParameter("@f", SqlDbType.Int) { Value = idFlux });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            pieces.Add(new Piece(r.GetInt32(0), r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(2) ? "" : r.GetString(2), r.IsDBNull(3) ? null : (byte[])r[3],
-                                 r.IsDBNull(4) ? null : r.GetString(4)));
+            pieces.Add(new Piece(r.GetInt32(0), r[1] as string ?? "", r[2] as byte[], r[3] as string, r[4] as string, r[5] as string));
         return pieces;
     }
 
@@ -889,9 +907,6 @@ public static class DepotsInpi
             INSERT INTO edi.PieceJointeSortant (IdFlux, Nom, Type, Contenu, BaseVidiged, GuidVidiged, GreffeBaseVidiged, ArchiveLe, CreeLe)
             VALUES (@f, @n, @t, CONVERT(varbinary(max), @c), @b, @g, @gr, @le, GETDATE());
             """, ct, ("@f", idFlux), ("@n", nom), ("@t", type), ("@c", contenu), ("@b", baseVidiged), ("@g", guid), ("@gr", greffeVidiged), ("@le", dateGeneration));
-
-    private static async Task<bool> PageDeGardeAsync(SqlConnection baseGreffe, int idActe, CancellationToken ct)
-        => await ExisteAsync(baseGreffe, "SELECT 1 FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = @d AND ACTDP_PAGE_GARDE = 1;", idActe, ct);
 
     /// <summary>AmiAsposePdf.RemoveFirstPage : le PDF sans sa premiere page (PDFsharp ; la V2 passe par Aspose, les octets different, les pages non).</summary>
     public static byte[] SansPremierePage(byte[] pdf)
@@ -909,7 +924,7 @@ public static class DepotsInpi
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
-            foreach (var (nom, octets) in entrees)
+            foreach (var (nom, octets) in entrees.OrderBy(e => e.Nom, StringComparer.Ordinal))
             {
                 using var flux = zip.CreateEntry(nom, CompressionLevel.Optimal).Open();
                 flux.Write(octets);
@@ -953,8 +968,7 @@ public static class DepotsInpi
 /// :Plateforme, :IdfCft, :Version, :CodeDestinataire, :Schemas (traitements.md, « Mise en service »).
 /// </summary>
 public sealed class EnvoiDepotsInpi(CatalogueGreffes catalogue, BaseRig commune, JournalErreurs journal, ReglagesSupervision supervision,
-                                    IConfiguration configuration, ILogger<EnvoiDepotsInpi> log, TimeProvider? horloge = null,
-                                    Func<string, string, CancellationToken, Task<byte[]?>>? lirePdf = null)
+                                    IConfiguration configuration, ILogger<EnvoiDepotsInpi> log, TimeProvider? horloge = null)
     : ITraitementDeFond, ITachePlanifiee
 {
     private readonly TimeProvider temps = horloge ?? TimeProvider.System;
@@ -1026,7 +1040,8 @@ public sealed class EnvoiDepotsInpi(CatalogueGreffes catalogue, BaseRig commune,
         if (Dans(local, heure, fin))
         {
             await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
-            if ((await DepotsInpi.AExtraireAsync(baseGreffe, Maintenant(), ct)).Count > 0) charges.Add(ChargeExtraire);
+            await using var cn = await commune.OuvrirAsync(ct);
+            if ((await DepotsInpi.RestantsAsync(baseGreffe, cn, greffe.Code, Maintenant(), ct)).Count > 0) charges.Add(ChargeExtraire);
         }
         if (Dans(local, heureFichier, fin))
         {
@@ -1052,8 +1067,7 @@ public sealed class EnvoiDepotsInpi(CatalogueGreffes catalogue, BaseRig commune,
             }
             else if (element.Charge == ChargeConstruire)
             {
-                Func<string, CancellationToken, Task<byte[]?>> pdf = lirePdf is null ? (guid, c) => LirePdfVidigedAsync(baseGreffe, greffe, guid, c) : (guid, c) => lirePdf(greffe, guid, c);
-                foreach (var f in await DepotsInpi.ConstruireAsync(baseGreffe, cn, commune.OuvrirAsync, greffe, Reglages(), pdf, dossierSortie, Maintenant, ct))
+                foreach (var f in await DepotsInpi.ConstruireAsync(baseGreffe, cn, commune.OuvrirAsync, greffe, Reglages(), dossierSortie, Maintenant, ct))
                 {
                     log.LogInformation("INPI : fichier {Nom} construit ({Flux} flux), déposé dans {Chemin}", f.Nom, f.Flux, f.Chemin);
                     erreurs.AddRange(f.Erreurs);
@@ -1069,66 +1083,5 @@ public sealed class EnvoiDepotsInpi(CatalogueGreffes catalogue, BaseRig commune,
             await journal.EcrireAsync(ErreurAEcrire.Depuis(e, Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Traitement, element.CodeGreffe, null,
                 supervision.Site, $"traitement {NomTraitement}"), CancellationToken.None);
         }
-    }
-
-    /// <summary>
-    /// Le PDF d'un acte dans la base VidiGED DEPOT du greffe (PieceJointeSortant.PIJOSO_PIECE_JOINTEGetFile -> EdiArchive.GetFileInVidiged) : le
-    /// catalogue commun.VIDIGED_BASE (Base\migrations\REC-013_vidiged-base.sql), puis l'emplacement du document dans son support -- la lecture
-    /// de Serveur\Socle\EcransGeneres\TitreExecutoireV2.cs (LirePdfAsync, base JUDICIAIRE), ici sur la base DEPOT. Null si absent.
-    /// </summary>
-    private static async Task<byte[]?> LirePdfVidigedAsync(SqlConnection baseGreffe, string greffe, string guid, CancellationToken ct)
-    {
-        string? serveur = null, nomBase = null, compte = null, motDePasse = null;
-        await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) VIDB_SERVEUR_BD, VIDB_NOMBASE_BD, VIDB_USER_DIRECT, VIDB_PWD_DIRECT FROM commun.VIDIGED_BASE
-            WHERE VIDB_CODE_GREFFE = @g AND VIDB_NOM = 'DEPOT' ORDER BY VIDB_ID_VIDB;
-            """, baseGreffe))
-        {
-            cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 16) { Value = greffe });
-            await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (await r.ReadAsync(ct))
-            {
-                serveur = r.GetString(0).Trim();
-                nomBase = r.GetString(1).Trim();
-                compte = r.IsDBNull(2) ? "" : r.GetString(2).Trim();
-                motDePasse = TitreExecutoireV2.Dechiffrer(r.IsDBNull(3) ? "" : r.GetString(3));
-            }
-        }
-        if (serveur is null) throw new InvalidOperationException($"La base VidiGED DEPOT du greffe {greffe} n'est pas au catalogue commun.VIDIGED_BASE.");
-        var cs = new SqlConnectionStringBuilder
-        {
-            DataSource = serveur, InitialCatalog = nomBase, UserID = compte, Password = motDePasse ?? "", ApplicationName = "Vidiged",
-            TrustServerCertificate = true, ConnectTimeout = 15,
-        };
-        string? chemin = null;
-        int offset = 0, longueur = 0;
-        var compression = false;
-        await using (var cn = new SqlConnection(cs.ConnectionString))
-        {
-            await cn.OpenAsync(ct);
-            await using var cmd = new SqlCommand("""
-                SELECT CODE_FORMAT_DOCUMENT.EXTENSION, CD.CHEMIN, FORMAT_DOCUMENT.COMPRESSION, FORMAT_DOCUMENT.OFFSET, FORMAT_DOCUMENT.LONGUEUR, DOCUMENT.NOM_DOC_SOURCE
-                FROM CD INNER JOIN FORMAT_DOCUMENT ON CD.ID_CD = FORMAT_DOCUMENT.ID_CD INNER JOIN [DOCUMENT] ON FORMAT_DOCUMENT.ID_DOC = [DOCUMENT].ID_DOC
-                INNER JOIN CODE_FORMAT_DOCUMENT ON FORMAT_DOCUMENT.CODE_FORMAT_DOCUMENT = CODE_FORMAT_DOCUMENT.CODE_FORMAT_DOCUMENT
-                WHERE [DOCUMENT].GUID = @guid ORDER BY ISNULL(DATE_SUPPRESSION, GETDATE() + 1) DESC;
-                """, cn);
-            cmd.Parameters.Add(new SqlParameter("@guid", SqlDbType.VarChar, 40) { Value = guid });
-            await using var r = await cmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct))
-            {
-                chemin = Convert.ToString(r["CHEMIN"], CultureInfo.InvariantCulture)?.Trim();
-                offset = Convert.ToInt32(r["OFFSET"], CultureInfo.InvariantCulture) + 71;
-                longueur = Convert.ToInt32(r["LONGUEUR"], CultureInfo.InvariantCulture) - 1;
-                compression = r["COMPRESSION"] is bool c ? c : Convert.ToInt32(r["COMPRESSION"], CultureInfo.InvariantCulture) != 0;
-                var source = Convert.ToString(r["NOM_DOC_SOURCE"], CultureInfo.InvariantCulture) ?? "";
-                if (string.Equals((Convert.ToString(r["EXTENSION"], CultureInfo.InvariantCulture) ?? "").Trim(), Path.GetExtension(source), StringComparison.OrdinalIgnoreCase)) break;
-            }
-        }
-        if (chemin is null || compression || longueur <= 0) return null;
-        await using var f = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        f.Seek(offset, SeekOrigin.Begin);
-        var octets = new byte[longueur];
-        await f.ReadExactlyAsync(octets, ct);
-        return octets;
     }
 }

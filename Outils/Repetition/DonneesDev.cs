@@ -83,6 +83,24 @@ public static class PreparationDonneesDev
         void Noter(string ligne) => o.Sortie?.WriteLine($"{DateTime.Now:HH:mm:ss} {ligne}");
         var serveur = BaseJetable.ServeurDesBancs();
         var chaine = (string nom) => new SqlConnectionStringBuilder(serveur) { InitialCatalog = nom }.ConnectionString;
+        // Export de test facultatif, indépendant de la copie commune REC-016. Aucune lecture au démarrage sans export.
+        async Task ReprendreDepotsAsync(string baseV3, string greffe)
+        {
+            var racine = Environment.GetEnvironmentVariable("RIGV3_PIECES_DEPOT");
+            if (o.Essai || string.IsNullOrWhiteSpace(racine)) return;
+            if (greffe != o.Greffe) throw new InvalidOperationException($"Le jeu appartient au greffe {greffe}, pas au greffe {o.Greffe}.");
+            await using var v3 = new SqlConnection(chaine(baseV3));
+            await v3.OpenAsync(ct);
+            try
+            {
+                var bilan = await ReprisePiecesDepot.ReprendreAsync(v3, greffe, racine, ct);
+                Noter($"DEPOT {greffe} : {bilan.Ajoutees} PDF ajoutés, {bilan.DejaPresentes} déjà en V3, {bilan.Absentes} absents.");
+            }
+            catch (Exception e) when (e is InvalidDataException or PdfSharp.Pdf.IO.PdfReaderException)
+            {
+                throw new InvalidOperationException($"Export DEPOT du greffe {greffe} refusé : {e.Message}", e);
+            }
+        }
         var precedentes = Lire(o.Fichier);
         if (precedentes is not null && !o.Refaire)
         {
@@ -111,12 +129,16 @@ public static class PreparationDonneesDev
                 if (await InjoignableAsync(chaine(precedentes.Copie), ct) is { } motif)
                 {
                     Noter($"ATTENTION : copie V2 {precedentes.Copie} injoignable ({motif}) : modeles de courriel et complement sautes ; le jeu en place sert tel quel");
-                    return precedentes;
                 }
-                // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
-                if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
-                    Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
-                await CompleterAsync(o, precedentes, chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
+                else
+                {
+                    // 5. Un jeu prepare avant le lot 20 : ses modeles de courriel, une fois (jamais recopies ensuite).
+                    if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
+                        Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
+                    await CompleterAsync(o, precedentes, chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
+                }
+                // Le complément peut lui-même ajouter des actes. L'export reste exploitable si la V2 est hors ligne.
+                await ReprendreDepotsAsync(precedentes.BaseV3, precedentes.Greffe);
                 return precedentes;
             }
             Noter($"la base {manque} du jeu precedent n'existe plus : le jeu est refait");
@@ -170,6 +192,7 @@ public static class PreparationDonneesDev
             Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
             if (o.MaxLignes is not null) await CompleterCopie.NoterAsync(chaine(b.Copie), Elargissement, ct);
 
+            await ReprendreDepotsAsync(b.BaseV3, o.Greffe);
             // 4. Le fichier, puis l'ancien jeu supprime.
             var pretes = new DonneesDev(new SqlConnectionStringBuilder(serveur).DataSource, b.Copie, b.BaseV3, commune, o.Greffe, nomGreffe,
                 compte, nomAgent, $"{new SqlConnectionStringBuilder(o.Source).DataSource} / {new SqlConnectionStringBuilder(o.Source).InitialCatalog}",
