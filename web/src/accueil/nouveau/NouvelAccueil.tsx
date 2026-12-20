@@ -78,7 +78,7 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
           </div>
         </div>
         <main className="na-milieu"><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} agir={agir} /></main>
-        <Dock vue={nouveau} couvert={couvert} agir={agir} />
+        <Dock vue={nouveau} interdites={menu.interdites} couvert={couvert} agir={agir} />
       </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />
     </div>

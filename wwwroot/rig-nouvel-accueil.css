@@ -664,3 +664,6 @@
   backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.3) brightness(.7);
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .4);
 }
+
+/* TRA-019 : un ecran interdit a l'agent reste visible, grise (l'opacite est posee par Dock.tsx) ; le clic remonte, le pont refuse. */
+.na-page .na-interdit { cursor: not-allowed; }

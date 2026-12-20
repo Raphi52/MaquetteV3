@@ -60,7 +60,8 @@ Banc : `.\tests.ps1 TransverseAccueil` (35 contrôles) ; écrans : `web\src\accu
 | TRA-018 | CA05 | la marque : nombre de non lues, couleur de la plus grave ; heure du jour ou date | banc |
 | TRA-019 | CA01 | chacun des 155 écrans du menu ouvre un écran porté (fait main ou généré), jamais « à venir » | banc |
 | TRA-019 | CA02 | le serveur dit ce que l'agent ouvre (soc.Droit) ; l'écran interdit est refusé avec le message de RIG v2 ; le permis s'ouvre et efface le refus ; un écran de la V3 hors catalogue des fonctions est ouvert à tous | banc |
-| TRA-019 | CA03 | le menu grise l'écran interdit (infobulle = refus), affiche le refus en tête ; le clic remonte au pont | banc, `Menu.test.tsx` |
+| TRA-019 | CA03 | le menu grise l'écran interdit (infobulle = refus), affiche le refus en tête ; le clic remonte au pont | banc, `Menu.test.tsx`, `nouveau\Dock.test.tsx` |
+| TRA-019 | CA04 | la barre du bas du nouvel accueil grise de même les écrans interdits (`menu.interdites`, même source que le menu ; infobulle = refus de RIG v2) ; une pastille dont tous les écrans sont interdits est grisée entière | `nouveau\Dock.test.tsx` (« TRA-019 CA03 », contre-épreuve : sans `interdites`, rouge) |
 | EXP-013 | CA01 | un passage compte chaque greffe dont la base V3 existe ; base muette notée, n'arrête pas les autres ; greffe sans base V3 non compté | banc |
 | EXP-013 | CA02 | la route sert les comptes calculés sans recompter (une demande ajoutée attend le passage suivant) ; le passage suivant la compte ; le pont reçoit comptes et date | banc |
 | EXP-013 | CA03 | une alerte réservée à d'autres greffes n'est ni calculée ni servie | banc |
@@ -97,7 +98,7 @@ Chaque fois, le code sain remis → VERT.
     jour », « Activité des utilisateurs », `Grille.tsx`), les écrans interdits grisés et le refus (`Menu.tsx`) ;
   - nouvel accueil : une cloche dans l'en-tête compte les non lues (couleur de la plus grave) et ouvre la même liste
     (`NouvelAccueil.tsx`) ; le widget Performance n'est plus marqué « exemple » quand il lit la base (`contenus.tsx`) ;
-    le refus d'un écran interdit s'affiche dans l'en-tête.
+    le refus d'un écran interdit s'affiche dans l'en-tête ; la barre du bas grise ces écrans (lot 21).
 
 ## Écarts à valider (règle 6 : coder comme la V2, le noter)
 
@@ -110,7 +111,7 @@ Chaque fois, le code sain remis → VERT.
 - **Les onglets du tableau de bord par service** (RCS, INS, JUD, ACC, FAC, `GetTabPages`) et le graphique de facturation
   (`BatonsTableauDeBord`, droit de pilotage) ne sont pas repris : les cinq jauges sont montrées à tous.
 - **Menu** : RIG v2 cache les 18 fonctions sans `PROCF_VISIBLE_SI_INTERDIT` ; la V3 ne garde pas ce drapeau
-  (`soc.Fonction`) et les grise toutes. Le nouvel accueil (dock) ne grise pas encore : il refuse au clic et le dit.
+  (`soc.Fonction`) et les grise toutes. Le nouvel accueil (dock) grise aussi (lot 21, `web\src\accueil\nouveau\Dock.tsx`, règle du menu réutilisée : `menu.interdites` et `refus` de `Menu.tsx`) ; le clic remonte, le pont refuse, le refus s'affiche en tête.
 - **Tuiles encore sur la démonstration** : « Mes tâches du jour » (constats calculés de la maquette, recettes de tâches)
   et « Activité des utilisateurs » de l'ancien accueil sont marquées « exemple » ; les brancher reste à faire (le
   nouvel accueil a déjà ses tâches lues dans la base, `LectureTaches.cs`).
@@ -136,3 +137,9 @@ déposées pour `arthur.lepley` (IdV2 275), une erreur et un avertissement, comm
 
 **Reste dans la copie de dev** (données de dev, jamais SQL-DEV ni la production) : les deux alertes d'`arthur.lepley`
 (l'une acquittée), leurs deux lignes du journal des gestes (en ajout seul), et le widget Performance ajouté à sa grille.
+
+## Lot 21 : la barre du bas grise les écrans interdits (TRA-019)
+
+- Test : `web\src\accueil\nouveau\Dock.test.tsx`, « TRA-019 CA03 » : écran interdit grisé (`aria-disabled`, infobulle = refus), permis intact (jumeau), clic remonté au pont. Contre-épreuve : sans la prop `interdites` donnée au dock, le test est rouge.
+- Captures (agent `grenoble_interim5`, bureau caché, `RIGV3_ETAT`) : `docs\reconstruction\captures\tra-019-dock-clair.png` et `tra-019-dock-sombre.png` : « Relances comptes annuels » grisé dans le volet DCA.
+- **Constat sur les données de dev** : `soc.Fonction` de RIG_DEV ne porte aucun code `PROC_…` (codes V2 sans préfixe : `DCA`, `A1_`…), alors que le menu de l'accueil envoie des codes `PROC_…`. Le serveur les dit « inconnus » et donc ouverts à tous : sur ces données, ni le menu ni le dock ne grisent personne. Pour la capture, la ligne `PROC_DCA_RELANCE` a été ajoutée à `soc.Fonction` de la base Docker de dev, puis supprimée. Correspondance codes du menu ↔ fonctions V2 : à valider avec le métier.

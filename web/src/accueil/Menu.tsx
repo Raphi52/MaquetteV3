@@ -29,7 +29,7 @@ function Chevron() {
 }
 
 /** Le refus de RIG v2 pour un ecran interdit (FORM_ACCUEIL._ExecuteProcessusFromMenu) : le meme que DroitsDuMenu.Refus cote C#. */
-const refus = (code: string) => `Vous n'êtes pas autorisé à exécuter le processus '${code}'.`
+export const refus = (code: string) => `Vous n'êtes pas autorisé à exécuter le processus '${code}'.`
 
 /** Un ecran : un clic l'ouvre dans SON onglet de la barre du haut. L'etoile est un bouton FRERE du
  *  lien, jamais imbrique : un bouton dans un bouton declencherait les deux gestes.
