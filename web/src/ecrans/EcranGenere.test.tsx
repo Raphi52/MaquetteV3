@@ -1320,6 +1320,15 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
     expect(regles.find((r) => r.selecteur === '.rig-lm:not(.rig-panneau):has(> .rig-lm-tete)')!.declarations).toContain('background: transparent')
   })
 
+  it('la barre de recherche et ses vues ne repeignent pas la surface pleine sur le verre de la liste (conv-3024)', async () => {
+    const { container } = await monter(descripteur())
+    const tete = container.querySelector('.rig-eg > .rig-lm.rig-panneau > .rig-lm-tete')!
+    // La brique commune peint la barre de la surface pleine ; dans l'ecran, une regle plus precise la rend au verre du panneau.
+    const fonds = auRepos(tete, regles).filter((r) => r.selecteur !== '.rig-lm-tete' && /(^|;)\s*background\s*:/.test(r.declarations))
+    expect(fonds.length).toBeGreaterThan(0)
+    for (const r of fonds) expect(r.declarations, r.selecteur).toMatch(/background:\s*transparent/)
+  })
+
   it('la peinture est celle de Commandes web et du dossier ; sous elle, le fond du theme (un theme sans peinture n\'est pas transparent)', async () => {
     for (const p of ['::before', '::after']) {
       expect(regles.find((r) => r.selecteur === `.rig-eg${p}`)!.declarations).toBe(regles.find((r) => r.selecteur === `.rig-tcw${p}`)!.declarations)

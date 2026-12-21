@@ -49,6 +49,9 @@
 .rig-eg[data-forme="File"] > .rig-lm > .rig-lm-selection { --rig-or-texte: var(--rig-surface); }
 /* La recherche en pilule, comme celle de Commandes web (.rig-tcw > .rig-lm-tete). */
 .rig-eg .rig-lm-tete { border-radius: 999px; }
+/* Dans la liste-panneau, la barre (recherche, vues, « Un dossier / Par lot ») reste sur le verre du panneau : la surface pleine de la
+   brique commune (rig-listes.css) en faisait une bande opaque en haut de la liste, quand celle de Commandes web est en verre (conv-3024). */
+.rig-eg > .rig-lm.rig-panneau > .rig-lm-tete { background: transparent; }
 .rig-eg .rig-lm--filtres > .rig-lm-tete { border-radius: 18px; }
 .rig-eg .rig-lm-tete .rig-lm-titre { font: 600 14px/1.35 var(--rig-font); color: var(--rig-accent); }
 .rig-eg .rig-lm-synthese b {
