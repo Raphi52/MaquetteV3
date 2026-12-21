@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Banc « lectures V2 » (lot 1 du plan-ed72ac5b, 21/12/2026 : modèle de données neuf, plus rien de l'organisation de RIG v2).
+       Il compte les lectures v2.<TABLE> du code (hors Serveur/Recopie, Outils et tests), les range par domaine d'après
+       docs/reconstruction/modele-v3/inventaire.md, et refuse qu'un domaine dépasse son plafond ou qu'une table de la copie de RIG_DEV
+       (Docker du poste, %LOCALAPPDATA%\RigV3\donnees-dev.json) manque à l'inventaire. En tête de Program.cs : ce que chaque contrôle prouve. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+  <!-- BaseJetable : la chaîne du SQL Server du poste (identifiants des bancs) et le refus de tout serveur qui n'est pas le poste. -->
+  <ItemGroup>
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+
+</Project>
