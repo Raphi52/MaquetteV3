@@ -69,6 +69,9 @@ internal static class CreationV2
                 ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
                 ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
             },
+            // Lot 3 du plan-2e5c5f29 (21/12/2026, sys.default_constraints de RIG_DEV) : CHFDM_MONNAIE DEFAULT ('EUR'). Le chef de demande d'une
+            // ordonnance du juge-commissaire (CHEF_DEMANDE 243730 de la MJUD D2606900627, code 30J0) porte EUR ; la V3 l'ecrivait NULL.
+            ["v2.CHEF_DEMANDE"] = new Dictionary<string, object> { ["CHFDM_MONNAIE"] = "EUR" },
             ["v2.DEPOT_RCS"] = new Dictionary<string, object>
             {
                 ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_ENVOI_INPI"] = false,

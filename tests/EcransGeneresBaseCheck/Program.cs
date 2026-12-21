@@ -2188,6 +2188,42 @@ File.Delete(supportVidiged);
     }
 }
 
+// ============================================================ 3i. LES ORDONNANCES DU JUGE-COMMISSAIRE, LA LISTE APRES LA SERIE (lot 3 du plan-2e5c5f29, 21/12/2026)
+// La regle « a rendre » de LecteurOrdonnancesJugeCommissaire (constat (a)), relue apres Apres/PROC_ORDOJC.gestes : chaque refus a son jumeau.
+// Les contestations du jeu (Apres/PROC_ORDOJC.sql) : 41, 42, 43 rendues aujourd'hui (Rendue) ; 44 refusee (verrou), toujours a rendre ; 45 rendue ;
+// 46 sans creance transitoire et 47 deja decidee (avant aujourd'hui, sans MJUD) ABSENTES, jumeaux 41 ; 48 cabinet passe (À rendre), jumeau 49
+// cabinet a venir (Cabinet à venir) ; 43 a 5 000,00 EUR declares en dernier ressort, jumeau 45 a 5 000,01 EUR en premier ressort. L'ordre : l'etat
+// (a rendre, cabinet a venir, rendue), le juge du cabinet, le cabinet le plus recent (45 au cabinet a venir avant 41-43), la PC (L3PC0010 avant
+// L3PC0011), le role. Les contestations integrees par Apres/PROC_INTEGCREANCE.gestes y sont aussi : non comparees.
+{
+    var ordojc = (await Lire("PROC_ORDOJC")).Lignes.Where(l => l.Id?.StartsWith("12950", StringComparison.Ordinal) == true).ToList();
+    string Court(LigneLue l) => $"{l.Id}:{(l.Groupe == "Dernier ressort (5 000 € et moins)" ? "dernier" : l.Groupe == "Premier ressort (plus de 5 000 €)" ? "premier" : l.Groupe)}:{l.Etat}";
+    var lu = string.Join(" / ", ordojc.Select(Court));
+    const string Attendu = "1295044:dernier:AFaire / 1295048:dernier:AFaire / 1295049:dernier:EnCours / 1295045:premier:Validee / " +
+                           "1295041:dernier:Validee / 1295042:dernier:Validee / 1295043:dernier:Validee";
+    Exiger(lu == Attendu, $"PROC_ORDOJC, la liste apres la serie : {lu} (attendu {Attendu})");
+    var precision41 = ordojc.FirstOrDefault(l => l.Id == "1295041")?.Precisions ?? "";
+    var attendu41 = $"Rôle L3JC00041 · PC L3PC0010 · DEBITEUR LOT B3 · 1 200,00 € déclarés · cabinet du {D(jour.AddDays(-7))} · juge-commissaire JCB3 · " +
+                    "OJC.DR rendue aujourd'hui";
+    Exiger(precision41 == attendu41 && ordojc.FirstOrDefault(l => l.Id == "1295041")?.Nom == "CREANCIER UN B3",
+        $"PROC_ORDOJC, la ligne de 1295041 nomme son creancier, son role, sa PC, son debiteur, sa creance, son cabinet et son juge : « {precision41} »");
+    // La recherche (« groupées par PC ou par juge-commissaire ») : une PC, un juge du cabinet, un texte -- chacun avec son jumeau.
+    async Task<string> ChercherOrdojc(string? texte, params (string Critere, string Valeur)[] criteres)
+    {
+        await using var cn = new SqlConnection(greffe.Connexion);
+        await cn.OpenAsync();
+        var lues = await ((IRechercheEcran)lecteurs.ParProcedure["PROC_ORDOJC"]).ChercherAsync(cn,
+            new RechercheEcran(texte, criteres.ToDictionary(c => c.Critere, c => c.Valeur)), jour, 200, CancellationToken.None);
+        return string.Join(",", lues.Lignes.Where(l => l.Id?.StartsWith("12950", StringComparison.Ordinal) == true).Select(l => l.Id)) + $" ({lues.Total})";
+    }
+    var (pc11, pc10, jcb3, autreJuge, huit) = (await ChercherOrdojc(null, ("Procédure collective", "L3PC0011")),
+        await ChercherOrdojc(null, ("Procédure collective", "DEBITEUR LOT")), await ChercherOrdojc(null, ("Juge-commissaire du cabinet", "JCB3")),
+        await ChercherOrdojc(null, ("Juge-commissaire du cabinet", "JUGEABSENT")), await ChercherOrdojc("CREANCIER HUIT"));
+    Exiger(pc11 == "1295048,1295049,1295045 (3)" && pc10 == "1295044,1295041,1295042,1295043 (4)" && jcb3.StartsWith("1295044,1295048,1295049,1295045,1295041,1295042,1295043 (", StringComparison.Ordinal)
+           && autreJuge == " (0)" && huit == "1295048 (1)",
+        $"PROC_ORDOJC, la recherche : PC L3PC0011 {pc11} ; debiteur « DEBITEUR LOT » {pc10} ; juge JCB3 {jcb3} ; jumeau juge inconnu {autreJuge} ; texte « CREANCIER HUIT » {huit}");
+}
+
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
 
 foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
@@ -2290,8 +2326,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && ecrivain.Gestes.All(g => GestesDeLaForme[d.Forme].Contains(g) || (d.Forme == FormeEcran.File && d.GesteAjout is not null && g == TypeGeste.Ajouter)),
         $"{code} : son ecrivain ({ecrivain.GetType().Name}) ecrit une procedure qui a son descripteur, des gestes de sa forme " +
         $"{d?.Forme} ({string.Join(", ", ecrivain.Gestes)})");
-    Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")),
-        $"{code} : son ecrivain a son jeu tests/EcransGeneresBaseCheck/Jeux/{code}.gestes (en-tete, 6)");
+    // Un jeu de Jeux/Apres en est un : la boucle des gestes le joue (plus haut). fix-ok: cause mesuree au lot 3 du plan-2e5c5f29 (21/12/2026) --
+    // cette regle datait d'avant Jeux/Apres (lot 16 du plan-0b5d53ce) ; PROC_ORDOJC, qui ecrit des demandes MJUD et ne se joue donc qu'apres
+    // les autres jeux, y sortait rouge sans que rien ne manque.
+    Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")) || File.Exists(Path.Combine(dossierApres, code + ".gestes")),
+        $"{code} : son ecrivain a son jeu tests/EcransGeneresBaseCheck/Jeux/{code}.gestes ou Jeux/Apres/{code}.gestes (en-tete, 6)");
 }
 
 // ============================================================ 6. L'APERCU KBIS D'UN VRAI DOSSIER (PROC_XEX, lot 13)

@@ -138,6 +138,8 @@ public static class DroitsDesGestes
         ["PROC_MPCS"] = new(["MPCS"], @"RIG\DLL\Processus\PROC_RETAUD\PROC_MPCS\PROC_MPCS.Designer.cs:266"),
         ["PROC_NONUTIL"] = new(["NONUTIL"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:925"),
         ["PROC_NPC"] = new(["NPC", "NPR"], @"RIG\DLL\Processus\PROC_NPC\PROC_NPC.Designer.cs:221"),
+        // Ecran neuf (lot 3 du plan-2e5c5f29) : les ordonnances du juge-commissaire que PROC_MJUD rend une a une -- sa fonction MJUD.
+        ["PROC_ORDOJC"] = new(["MJUD"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),
         ["PROC_ORDOSIGN"] = new(["ORDOSIGN", "ORDOSIGN_EXE"], @"RIG\DLL\Processus\PROC_ORDOSIGN\PROC_ORDOSIGN.Designer.cs:135"),
         ["PROC_PARAM"] = new(["PARAM"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:604"),
         ["PROC_PARAMEXPRESSO"] = new(["PARAMEXPRESSO"], @"menu"),

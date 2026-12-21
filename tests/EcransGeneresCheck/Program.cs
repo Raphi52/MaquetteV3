@@ -120,7 +120,8 @@ Exiger(MenuAccueil.VerbeDe("PROC_MJUD")?.Titre == "Affaires" && MenuAccueil.Tout
     "un ecran que plusieurs operations rangent prend, ouvert d'ailleurs, le nom et la pastille de son entree sans groupe (« Modifier une instance », Affaires)");
 // La liste des ecrans de Jarvitel (outil « ecrans ») nomme l'ecran par la meme entree, et garde toutes ses operations.
 var mjudJarvitel = OutilsJarvitelBase.TousLesEcrans().SingleOrDefault(e => e.Code == "PROC_MJUD");
-Exiger(mjudJarvitel is { Titre: "Modifier une instance", Operations: ["Affaires", ..] } && mjudJarvitel.Operations.Contains("Procédures collectives"),
+// Lot 3 du plan-2e5c5f29 : « Procédures collectives » ouvre desormais l'ecran par lot PROC_ORDOJC a la place ; « Injonctions de payer » garde son entree.
+Exiger(mjudJarvitel is { Titre: "Modifier une instance", Operations: ["Affaires", ..] } && mjudJarvitel.Operations.Contains("Injonctions de payer"),
     $"Jarvitel nomme PROC_MJUD par son entree sans groupe (« {mjudJarvitel?.Titre} » ; operations {string.Join(", ", mjudJarvitel?.Operations ?? [])})");
 Exiger(MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Formalités" && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA"
        && !MenuAccueil.Toutes.Any(e => e.Code.StartsWith("OPERATION_", StringComparison.Ordinal)),
@@ -322,34 +323,46 @@ try
     Agir("ouvrirEcran", new { code = "PROC_VDOSSIER", groupe = "Dossier RCS", id = "", nom = "Dossier" });
     Exiger(Proc() is { Code: "PROC_MMA" }, $"jumeau : une fiche sans identifiant n'ouvre rien ({Proc()?.Code})");
 
-    // UNE ENTREE A GROUPE (plan-2e5c5f29, lot 1 ; EntreeMenu.Groupe) : « Ordonnances du juge-commissaire » de « Procédures collectives » ouvre
-    // « Modifier une instance » filtre sur « Juge-commissaire », sous son libelle et la pastille de son operation, et seule elle s'allume au
+    // UNE ENTREE A GROUPE (plan-2e5c5f29, lot 1 ; EntreeMenu.Groupe) : « Ordonnances d'injonction de payer » d'« Injonctions de payer » ouvre
+    // « Modifier une instance » filtre sur « Injonctions de payer », sous son libelle et la pastille de son operation, et seule elle s'allume au
     // menu. Rouverte par la meme entree, l'ecran garde son etat (meme numero) ; par une autre entree a groupe, il repart sur l'autre groupe.
     // Jumeaux : ouvert d'ailleurs (son code) ou par son entree sans groupe, l'ecran entier, « Modifier une instance », pastille « Affaires ».
+    // Lot 3 du plan-2e5c5f29 : « Ordonnances du juge-commissaire » de « Procédures collectives », premiere entree a groupe de ce controle, ouvre
+    // desormais l'ecran par lot PROC_ORDOJC (huit ecrans au plus, il prend sa place) : le controle passe sur l'injonction de payer, et l'entree
+    // du juge-commissaire est controlee sur son nouvel ecran (ci-dessous).
     string? Onglet(string champ) => session.Vue().Onglets?.SingleOrDefault(o => o.Code == "PROC_MJUD") is { } o
         ? champ == "libelle" ? o.Libelle : o.Verbe?.Titre : null;
-    Accueil("moment", "Procédures collectives");
-    Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Procédures collectives" });
-    var groupeJc = Proc()?.Ecran.Groupe;
-    Exiger(Proc() is { Code: "PROC_MJUD", Ecran.Descripteur.Code: "PROC_MJUD" } && groupeJc is { Groupe: "Juge-commissaire" }
-           && Onglet("libelle") == "Ordonnances du juge-commissaire" && Onglet("verbe") == "Procédures collectives"
-           && Moment("Procédures collectives")!.Ecrans.SingleOrDefault(e => e.Actif) is { Libelle: "Ordonnances du juge-commissaire", Groupe: "Juge-commissaire" }
+    Accueil("moment", "Injonctions de payer");
+    Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Injonctions de payer" });
+    var groupeIp = Proc()?.Ecran.Groupe;
+    Exiger(Proc() is { Code: "PROC_MJUD", Ecran.Descripteur.Code: "PROC_MJUD" } && groupeIp is { Groupe: "Injonctions de payer" }
+           && Onglet("libelle") == "Ordonnances d'injonction de payer" && Onglet("verbe") == "Injonctions de payer"
+           && Moment("Injonctions de payer")!.Ecrans.SingleOrDefault(e => e.Actif) is { Libelle: "Ordonnances d'injonction de payer", Groupe: "Injonctions de payer" }
            && Moment("Affaires") is { Actif: false } && Moment("DCA") is { Actif: false },
-        $"« Ordonnances du juge-commissaire » ouvre « Modifier une instance » sur « {groupeJc?.Groupe} », onglet « {Onglet("libelle")} », pastille « {Onglet("verbe")} »");
-    Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Procédures collectives" });
-    Exiger(Proc()?.Ecran.Groupe is { } memeJc && memeJc == groupeJc, "rouverte par la meme entree, l'ecran garde son etat (meme groupe, meme numero)");
+        $"« Ordonnances d'injonction de payer » ouvre « Modifier une instance » sur « {groupeIp?.Groupe} », onglet « {Onglet("libelle")} », pastille « {Onglet("verbe")} »");
+    Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Injonctions de payer" });
+    Exiger(Proc()?.Ecran.Groupe is { } memeIp && memeIp == groupeIp, "rouverte par la meme entree, l'ecran garde son etat (meme groupe, meme numero)");
     Accueil("ouvrir", new { code = "PROC_MJUD", operation = "DCA" });
-    Exiger(Proc()?.Ecran.Groupe is { Groupe: "Ordonnances présidentielles" } op && op.Numero > groupeJc!.Numero
+    Exiger(Proc()?.Ecran.Groupe is { Groupe: "Ordonnances présidentielles" } op && op.Numero > groupeIp!.Numero
            && Onglet("libelle") == "Ordonnances présidentielles" && Onglet("verbe") == "DCA",
         $"« Ordonnances présidentielles » du DCA repart sur son groupe, pastille « {Onglet("verbe")} »");
     Agir("ouvrirCode", "PROC_MJUD");
     Exiger(Proc() is { Code: "PROC_MJUD", Ecran.Groupe: null } && Onglet("libelle") == "Modifier une instance" && Onglet("verbe") == "Affaires",
         $"jumeau : ouvert d'ailleurs (son code), l'ecran entier, « {Onglet("libelle")} », pastille « {Onglet("verbe")} » (pas le DCA)");
-    Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Procédures collectives" });
+    Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Injonctions de payer" });
     Accueil("ouvrir", new { code = "PROC_MJUD", operation = "Affaires" });
     Exiger(Proc() is { Code: "PROC_MJUD", Ecran.Groupe: null } && Onglet("libelle") == "Modifier une instance" && Onglet("verbe") == "Affaires"
-           && Moment("Procédures collectives") is { Actif: false },
-        "jumeau : son entree sans groupe (« Affaires ») l'ouvre entier, et « Procédures collectives » ne s'allume plus");
+           && Moment("Injonctions de payer") is { Actif: false },
+        "jumeau : son entree sans groupe (« Affaires ») l'ouvre entier, et « Injonctions de payer » ne s'allume plus");
+    // « Ordonnances du juge-commissaire » de « Procédures collectives » ouvre l'ecran par lot (lot 3 du plan-2e5c5f29), sous la pastille de son
+    // operation, et seule elle s'allume au menu.
+    Accueil("moment", "Procédures collectives");
+    Accueil("ouvrir", new { code = "PROC_ORDOJC", operation = "Procédures collectives" });
+    var ongletJc = session.Vue().Onglets?.SingleOrDefault(o => o.Code == "PROC_ORDOJC");
+    Exiger(Proc() is { Code: "PROC_ORDOJC", Ecran.Descripteur.Code: "PROC_ORDOJC", Ecran.Groupe: null }
+           && ongletJc is { Libelle: "Ordonnances du juge-commissaire", Verbe.Titre: "Procédures collectives" }
+           && Moment("Procédures collectives")!.Ecrans.SingleOrDefault(e => e.Actif) is { Libelle: "Ordonnances du juge-commissaire", Groupe: null },
+        $"« Ordonnances du juge-commissaire » ouvre l'ecran par lot PROC_ORDOJC ({Proc()?.Code}), onglet « {ongletJc?.Libelle} », pastille « {ongletJc?.Verbe?.Titre} »");
 
     // Un ecran genere s'ouvre seul, par son code ou par la recherche.
     Agir("ouvrirCode", "PROC_MMA");

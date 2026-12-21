@@ -253,6 +253,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_INTEGCREANCE: 'telechargement',
   PROC_CLOT: 'drapeau',
   PROC_CHM: 'echange',
+  // Lot 3 du plan-2e5c5f29 : les ordonnances du juge-commissaire rendues en serie.
+  PROC_ORDOJC: 'feuille-signee',
   // Injonctions de payer
   PROC_IPE: 'feuille-plus',
   PROC_SURVIP: 'sablier',

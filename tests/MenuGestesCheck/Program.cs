@@ -245,10 +245,12 @@ foreach (var (libelle, code) in toutesProcedures)
 // retiree le 03/12/2026) reprise pour les documents produits, avec la visionneuse qui fait pivoter les pages (Pont/EcranDocumentsProduits.cs).
 // PROC_IMPRESSIONS (« Impressions », plan-78e3a1ea lot 13, 21/12/2026) est NEUVE : elle reunit PROC_EDT_DIFF (imprimer une file), PROC_RELANCELOT,
 // PROC_IMP_WIN et PROC_PAPERCUT (ces trois retires le 03/12/2026), leurs regles au serveur (Pont/EcranImpressions.cs).
+// PROC_ORDOJC (« Ordonnances du juge-commissaire », plan-2e5c5f29 lot 3, 21/12/2026) est NEUVE : RIG v2 rend ces ordonnances une a une par PROC_MJUD
+// (43 % des MJUD depuis 2025) ; la V3 les rend en serie (Pont/EcransGeneres/OrdonnancesJugeCommissaire.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
                         "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
                         "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE", "PROC_RECOMMANDES", "PROC_DOCUMENTS_PRODUITS",
-                        "PROC_IMPRESSIONS" };
+                        "PROC_IMPRESSIONS", "PROC_ORDOJC" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec

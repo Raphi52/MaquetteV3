@@ -222,8 +222,9 @@ public static class MenuAccueil
                 new("Intégrer des créances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
                 new("Clôture",                "fermer une affaire terminée",        "PROC_CLOT"),
                 // Plan-2e5c5f29, lot 1 : les ordonnances du juge-commissaire (JRJC : 43 % des demandes MJUD depuis 2025, 97 % en series de 10 et
-                // plus) ; huit ecrans, le maximum : l'ecran par lot du lot 3 PRENDRA cette place.
-                new("Ordonnances du juge-commissaire", "admissions de créances, une à une", "PROC_MJUD", "Juge-commissaire")
+                // plus) ; huit ecrans, le maximum : l'ecran par lot du lot 3 PREND cette place (Pont/EcransGeneres/OrdonnancesJugeCommissaire.cs) --
+                // la serie cochee et rendue en un geste ; une instance a part s'ouvre de sa ligne dans « Modifier une instance » (Affaires).
+                new("Ordonnances du juge-commissaire", "contestations de créances, en série", "PROC_ORDOJC")
             ])
         ]),
         // IPE ; CINS et CINSM, les inscriptions d'endettement (Pont/EcransGeneres/Inscriptions.cs, lot 13 du plan-0b5d53ce).
