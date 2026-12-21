@@ -624,14 +624,11 @@ static string DroitsDesEcrans(params string[] procedures) => string.Join("\n", p
 // le banc s'arrete (code 3, gestes et section 4 non joues) et SUPPRIME ses bases (await using). Sans la variable : rien ne change.
 // RIGV3_BANC_GARDER_AVANT=<PROCEDURE> (lot 29 du plan-0b5d53ce) : la garde se prend AVANT les gestes de ce jeu, dans la boucle des gestes
 // (plus bas), et non ici : les jeux et les gestes qui le precedent sont joues comme dans le banc complet.
+// La garde se prend JUSTE AVANT les gestes (plus bas, « GARDE »), apres les donnees que les gestes lisent : la GED VidiGED reprise dans
+// v2.GED_RIG avec sa colonne GDRG_DATE_FICHIER_PDF, et les pieces LRAR des plis. Prise ici (avant le 21/12/2026), elle laissait au parcours
+// une GED sans cette colonne : « Appliquer les traitements » de PROC_SURVIP y rendait 500 (SqlException « Invalid column name
+// 'GDRG_DATE_FICHIER_PDF' », PiecesNumerisees.cs:31, lue depuis d00eac77 ; lot 26 du plan-78e3a1ea).
 var gardeAvant = Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER_AVANT");
-if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
-{
-    await File.WriteAllTextAsync(garde, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\n");
-    Console.WriteLine($"Bases gardees pour une preuve a l'ecran (commune {commune.Nom}) : supprimer {garde} pour les rendre.");
-    while (File.Exists(garde)) await Task.Delay(1000);
-    return 3;
-}
 
 // LE TITRE EXECUTOIRE (lot 20 du plan-0b5d53ce, Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs) : la base VidiGED JUDICIAIRE du greffe
 // et le fichier .bin de son support, tels que RIG v2 les lit (RigMetierService\Vidiged\VidiGedReadOnly.cs:57-111 : CD, FORMAT_DOCUMENT,
@@ -792,6 +789,14 @@ HttpClient ClientDe(string? agent)
         clientsParAgent[agent] = client;
     }
     return client;
+}
+// GARDE (RIGV3_BANC_GARDER sans RIGV3_BANC_GARDER_AVANT) : jeux et donnees des gestes poses, aucun geste joue.
+if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
+{
+    await File.WriteAllTextAsync(garde, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\n");
+    Console.WriteLine($"Bases gardees pour une preuve a l'ecran (commune {commune.Nom}) : supprimer {garde} pour les rendre.");
+    while (File.Exists(garde)) await Task.Delay(1000);
+    return 3;
 }
 // Jeux/Apres/<PROCEDURE>.gestes (lot 16 du plan-0b5d53ce, 04/12/2026) : des blocs joues APRES tous les autres .gestes, pour un geste qui
 // ecrit une facture ou une demande de plus -- elles decaleraient les numeros que les jeux suivants attendent (la facture de la citation,

@@ -74,6 +74,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
             ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_DATE_MODIFICATION datetime NOT NULL DEFAULT (getdate());
         IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_DMND') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_DMND int NULL;
         IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_FLUX varbinary(max) NULL;
+        IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_CODE_GREFFE') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_CODE_GREFFE varchar(4) NULL;
         IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_UTLST') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_UTLST int NULL;
 
         IF OBJECT_ID('v2.TYPE_INSCRIPTION') IS NULL
@@ -194,6 +195,8 @@ public sealed class SondeCommandesWeb : ISondeEcran
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)
     {
+        await c.Sql(Acces(c.Greffe));
+        foreach (var lot in Ressort(c.Greffe).Split("\nGO\n")) await c.Sql(lot);
         await PauseCaptureAsync(c);
         var faillite = await ValiderAsync(c, Id, "ACNF_1_IMP", _ => Task.FromResult<string?>(null));
         if (faillite is { Fait: false } or { Relu: false }) return faillite;
@@ -211,6 +214,67 @@ public sealed class SondeCommandesWeb : ISondeEcran
             ? new(true, true, $"{faillite.Detail} ; {etat.Detail} ; état commandé en base : types {types} (Z décoché), {exemplaires} exemplaires")
             : new(true, false, $"{etat.Detail} ; mais en base : COMMANDE_ETAT_ENDETTEMENT « {types} » (attendu N,V,Y,D), état en {exemplaires} exemplaire(s) (attendu 2)");
     }
+
+    /// <summary>
+    /// Le contrôle d'accès de NéoRIG (commit 53cce24f, 20/12/2026 : AdressesCommandesWeb.AutoriseAsync et CMDWB_CODE_GREFFE) : l'agent a le
+    /// droit PROC_COMMANDES_WEB sur SON greffe, la commande porte le code de ce greffe (NOT NULL dans RIG_DEV). Le jeu d'avant ne portait ni
+    /// l'un ni l'autre : Valider rendait 403 « Commande inaccessible pour cet agent ou ce greffe. » (lot 26 du plan-78e3a1ea ; même correction
+    /// que f430466f pour EcransMainBaseCheck, dont ParcoursLot7.cs prouve les deux refus). Le droit passe par les rôles des comptes du greffe,
+    /// comme pour l'agent du banc (rôle BANC) ; les commandes sans code reçoivent celui du greffe. Aussi joué par Sondes/JarvitelMains.cs.
+    /// </summary>
+    public static string Acces(string greffe) => $"""
+        IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'PROC_COMMANDES_WEB')
+            INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('PROC_COMMANDES_WEB', 'Commandes web', 'V3');
+        INSERT INTO soc.RoleFonction (Role, Fonction)
+        SELECT DISTINCT r.Role, 'PROC_COMMANDES_WEB' FROM soc.CompteRole AS r JOIN soc.Compte AS a ON a.Id = r.IdCompte
+        WHERE a.CodeGreffe = '{greffe}'
+          AND NOT EXISTS (SELECT 1 FROM soc.RoleFonction AS x WHERE x.Role = r.Role AND x.Fonction = 'PROC_COMMANDES_WEB');
+        UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE = '{greffe}' WHERE CMDWB_CODE_GREFFE IS NULL;
+        """;
+
+    /// <summary>
+    /// Le CONTRÔLE DE DÉLIVRANCE d'un certificat (DecisionsCommandesWeb.ControlerRessortAsync, commit 6ac61261, 20/12/2026 ; NéoRIG
+    /// CertificatsFailliteRepository.cs:121-183) lit le siège du dossier visé (v2.ETABLISSEMENT actif, son adresse rec.Adresse) et le
+    /// ressort de sa commune (v2.COMMUNE, v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE). Le dossier que la sonde vise (pris en base par son SIREN)
+    /// n'a pas de siège : Valider demandait alors à l'agent de confirmer « Adresse de l'établissement introuvable. Confirmez le certificat
+    /// choisi. », et la sonde lisait un message vide. Comme f430466f pour EcransMainBaseCheck : un siège SPM au Paradou (13520), commune posée
+    /// au ressort de CE greffe -- aucune réserve, aucune confirmation à demander. Pas Grenoble : la base des jeux l'a déjà au ressort de 3801
+    /// (PROC_CINS.sql), le siège y serait « hors ressort ». Un dossier qui a déjà un siège connu n'est pas touché.
+    /// </summary>
+    public static string Ressort(string greffe) => $"""
+        IF COL_LENGTH('v2.INFO_GREFFE', 'CODE_GREFFE_POURADRESSE') IS NULL ALTER TABLE v2.INFO_GREFFE ADD CODE_GREFFE_POURADRESSE varchar(4) NULL;
+        IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_INSEE') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_INSEE varchar(5) NULL;
+        IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_GREFFE') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_GREFFE varchar(4) NULL;
+        IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_PERIME') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_PERIME bit NULL;
+        IF COL_LENGTH('v2.TYPE_ADRESSE', 'R_TYPEADRESS_ANCIEN_ETABLISSEMENT') IS NULL ALTER TABLE v2.TYPE_ADRESSE ADD R_TYPEADRESS_ANCIEN_ETABLISSEMENT bit NULL;
+        IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_NINSC') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_NINSC int NULL;
+        """ + "\nGO\n" + $"""
+        IF NOT EXISTS (SELECT 1 FROM v2.TYPE_ADRESSE WHERE R_TYPEADRESS_VALEUR = 'SPM')
+            EXEC sp_executesql N'INSERT INTO v2.TYPE_ADRESSE (R_TYPEADRESS_VALEUR, R_TYPEADRESS_ANCIEN_ETABLISSEMENT) VALUES (''SPM'', 0)';
+        IF NOT EXISTS (SELECT 1 FROM v2.COMMUNE WHERE R_COMMUNE_COMMUNE = 'PARADOU' AND R_COMMUNE_CODE_POSTAL = '13520')
+            EXEC sp_executesql N'INSERT INTO v2.COMMUNE (R_COMMUNE_ID_COMMN, R_COMMUNE_COMMUNE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_CODE_INSEE,
+                R_COMMUNE_CODE_GREFFE, R_COMMUNE_CODE_PERIME) SELECT ISNULL(MAX(R_COMMUNE_ID_COMMN), 0) + 1, ''PARADOU'', ''13520'', ''13068'',
+                @g, 0 FROM v2.COMMUNE', N'@g varchar(4)', '{greffe}';
+        DECLARE @dossier int, @adresse int;
+        DECLARE sieges CURSOR LOCAL FAST_FORWARD FOR
+            SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rec.DossierRcs AS s ON s.Siren = w.CMDWB_SIREN
+            WHERE w.CMDWB_FAMILLE = 5 AND w.CMDWB_CODE_GREFFE = '{greffe}'
+              AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS e JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
+                              WHERE e.ETBLS_ID_DSRCS = s.Id AND e.ETBLS_SUPPRIME = 0 AND a.EstInconnue = 0);
+        OPEN sieges;
+        FETCH NEXT FROM sieges INTO @dossier;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            INSERT INTO rec.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo)
+            VALUES ('3', 'PL', 'DE LA SONDE', '13520', 'PARADOU', 'FRA', 'C');
+            SET @adresse = CAST(SCOPE_IDENTITY() AS int);
+            EXEC sp_executesql N'INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME)
+                SELECT ISNULL(MAX(ETBLS_ID_ETBLS), 0) + 1, @a, @d, NULL, ''SPM'', 0 FROM v2.ETABLISSEMENT', N'@a int, @d int', @adresse, @dossier;
+            FETCH NEXT FROM sieges INTO @dossier;
+        END
+        CLOSE sieges;
+        DEALLOCATE sieges;
+        """;
 
     /// <summary>L'état d'endettement 4900001 : ses types lus du flux, pré-cochés dans leurs cases, et le type sans case dit.</summary>
     private static Task<string?> TypesAsync((string Session, VueCommandesWeb Vue) choisie)
@@ -254,7 +318,9 @@ public sealed class SondeCommandesWeb : ISondeEcran
             await EcranCommandesWeb.AgirAsync(c.Client, c.Greffe, vue.Session, "Retenir", V(dossier.Cle));
             var apres = await EcranCommandesWeb.AgirAsync(c.Client, c.Greffe, vue.Session, "Decider", V("Valider"));
             if (apres.Message is not { Severite: "succes" } m || !m.Texte.Contains("document(s) dans la file des éditions", StringComparison.Ordinal))
-                return new(false, false, $"Valider {id} sur le dossier {dossier.Gestion} : « {apres.Message?.Texte} » (attendu : fait, documents dans la file des éditions)");
+                return new(false, false, $"Valider {id} sur le dossier {dossier.Gestion} : « {apres.Message?.Texte} »"
+                                       + (apres.Panneau?.Decision?.Reserve is { Length: > 0 } reserve ? $", réserve du contrôle de délivrance « {reserve} »" : "")
+                                       + " (attendu : fait, documents dans la file des éditions)");
 
             // Le contrôle SQL des éditions posées : la lettre d'accompagnement et le document, en phase C, sur la demande de la validation.
             var editions = await c.Valeur($"""
