@@ -11,8 +11,10 @@
 // la colonne de droite comprise. Depuis le
 // 03/12/2026 (conv-2338), le panneau des EDITIONS court SOUS ces quatre zones : une
 // barre qui se deplie vers le haut, a la hauteur glissee a sa poignee (Editions.tsx).
+// Depuis le 20/12/2026 (plan-78e3a1ea, lot 12, SED-013), la ZONE DOCUMENT se prete seule a un ecran : VisionneuseDocument (en fin de
+// fichier) montre un document produit -- un PDF ou une image -- page par page, et en fait pivoter les pages (Documents produits).
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MutableRefObject } from 'react'
 import { ClasseurArbre } from '../composants/ClasseurArbre'
 import { FicheInformationsDossier } from '../composants/FicheInformationsDossier'
@@ -376,6 +378,105 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                    greffe={d.scellement?.greffe ?? ''}
                    suivant={scellement.suivant} avecDocument={d.apercu !== null} />
       )}
+    </div>
+  )
+}
+
+// ============================================================ LA ZONE DOCUMENT, SEULE (SED-013, plan-78e3a1ea lot 12, 20/12/2026)
+// Un document produit ouvert dans un ecran (Documents produits, EcranDocumentsProduits.tsx), sous les memes classes que la zone document de
+// la visionneuse d'affaire (Apercu.tsx) : entete (type, pages, titre), actions en icones, pages dessous. RIG v2 : la visionneuse
+// (Outils\AmiDLL\AmiDocumentViewer, DocumentViewer.Rotate : 90° a chaque clic, horaire ou anti-horaire, a l'ecran seulement) et l'ecriture
+// des rotations dans le PDF (PROC_PDF_WRITER, OPE_ROTATION.cs : 90°, -90°, 180° sur les pages choisies). Ici : un PDF pivote PAGE PAR PAGE
+// et la rotation est ENREGISTREE par le serveur (pivoter) -- le document relu la montre ; une image pivote a l'ecran seulement.
+
+/** Le document que la zone montre : son type (« application/pdf », « image/png »...), son contenu en base64, ses pages. */
+export interface DocumentVisionneuse {
+  titre: string
+  origine?: string | null
+  type: string
+  contenu: string
+  pages: number
+}
+
+/** Les rotations d'OPE_ROTATION (degres, sens horaire), dans l'ordre de ses boutons. */
+export const ROTATIONS: { angle: number; libelle: string; trace: string }[] = [
+  { angle: 90, libelle: 'Pivoter la page de 90° (sens horaire)', trace: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5' },
+  { angle: -90, libelle: 'Pivoter la page de -90° (sens anti-horaire)', trace: 'M4 12a8 8 0 1 0 2.34-5.66M4 4v5h5' },
+  { angle: 180, libelle: 'Pivoter la page de 180°', trace: 'M7 4h10M7 20h10M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3' },
+]
+
+/** L'adresse locale (blob:) d'un contenu en base64 ; rendue au navigateur quand le contenu change ou que la zone se ferme. */
+function useAdresse(contenu: string, type: string): string | null {
+  const adresse = useMemo(() => {
+    try {
+      return URL.createObjectURL(new Blob([Uint8Array.from(atob(contenu), (c) => c.charCodeAt(0))], { type }))
+    } catch {
+      return null
+    }
+  }, [contenu, type])
+  useEffect(() => () => { if (adresse) URL.revokeObjectURL(adresse) }, [adresse])
+  return adresse
+}
+
+export function VisionneuseDocument({ document: d, pivoter, enCours = false, fermer }: {
+  document: DocumentVisionneuse
+  /** Enregistre la rotation d'une page d'un PDF (le serveur l'ecrit, puis le document relu la montre). */
+  pivoter: (page: number, angle: number) => void
+  /** Un geste est en cours : les rotations attendent. */
+  enCours?: boolean
+  fermer: () => void
+}) {
+  const pdf = d.type === 'application/pdf'
+  const pages = Math.max(1, d.pages)
+  const [page, setPage] = useState(1)
+  // Une image pivote a l'ecran seulement (la visionneuse de RIG v2 ne l'ecrit pas).
+  const [rotationImage, setRotationImage] = useState(0)
+  const adresse = useAdresse(d.contenu, d.type)
+  useEffect(() => { setPage((p) => Math.min(p, pages)) }, [pages])
+  useEffect(() => { setRotationImage(0) }, [d.contenu])
+  const tourner = (angle: number) => pdf ? pivoter(page, angle) : setRotationImage((r) => (r + angle + 360) % 360)
+  return (
+    <div className="rig-apercu" style={{ width: '100%', height: '100%', boxShadow: 'none' }} aria-label={`Document — ${d.titre}`}>
+      <div className="rig-apercu__entete">
+        <div>
+          <div className="rig-kicker">{pdf ? 'PDF' : 'Image'}{' · '}{pages}{pages > 1 ? ' pages' : ' page'}</div>{' '}
+          <div className="rig-apercu__titre" title={d.titre}>{d.titre}</div>
+          {d.origine && <div className="rig-guide__source">{d.origine}</div>}
+        </div>{' '}
+        <div className="rig-apercu__actions">
+          {pdf && pages > 1 && (
+            <>
+              <button type="button" className="rig-bouton rig-bouton--icone" title="Page précédente" aria-label="Page précédente"
+                      disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+              </button>
+              <span className="rig-kicker" role="status" style={{ alignSelf: 'center' }}>{`Page ${page} / ${pages}`}</span>
+              <button type="button" className="rig-bouton rig-bouton--icone" title="Page suivante" aria-label="Page suivante"
+                      disabled={page >= pages} onClick={() => setPage(page + 1)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+              </button>
+            </>
+          )}
+          {ROTATIONS.map((r) => (
+            <button key={r.angle} type="button" className="rig-bouton rig-bouton--icone" title={r.libelle} aria-label={r.libelle}
+                    disabled={enCours} onClick={() => tourner(r.angle)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={r.trace}></path></svg>
+            </button>
+          ))}
+          <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer le document" aria-label="Fermer le document" onClick={fermer}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
+          </button>
+        </div>
+      </div>
+      {!pdf && <div className="rig-apercu__message">Une image pivote à l'écran seulement, comme dans la visionneuse de RIG v2.</div>}
+      <div className={'rig-apercu__pages' + (pdf ? ' rig-apercu__pages--pdf' : '')}>
+        {adresse === null
+          ? <p className="rig-apercu__message" role="alert">Le document ne se lit pas.</p>
+          : pdf
+            // La cle force un nouveau chargement : le lecteur PDF ne suit pas un simple changement de #page (Apercu.tsx).
+            ? <iframe key={adresse + '#' + page} className="rig-apercu__pdf" src={adresse + '#page=' + page + '&view=FitH'} title={d.titre}></iframe>
+            : <img src={adresse} alt={d.titre} style={{ maxWidth: '100%', transform: `rotate(${rotationImage}deg)` }} />}
+      </div>
     </div>
   )
 }

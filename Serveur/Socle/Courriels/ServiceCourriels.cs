@@ -50,6 +50,27 @@ public sealed record CourrielCompose(
     string? Agent = null,
     string Application = ServiceCourriels.ApplicationParDefaut);
 
+/// <summary>
+/// Le courriel d'une ligne de la file des courriels d'edition (v2.DEMANDE_EDITION_EMAIL : objet, texte, expediteur, copie, destinataires, deja
+/// fixes a sa preparation) et les documents qu'il porte par lien : ce que EditionLot2EmettreMails remet a EmailEnvoye (DemandeEditionEmail.
+/// EnvoyerMail, DemandeEditionEmail.cs:629-647 : reponse nulle, liens des pieces). SED-008, lot 14 du plan-78e3a1ea.
+/// </summary>
+/// <param name="IdsLignesEdition">Les editions du courriel (« 12;13 »), gardees dans la trace comme RIG v2 (TraceIdsLigneEdition).</param>
+public sealed record CourrielDocuments(
+    string Type,
+    string? Expediteur,
+    string? Copie,
+    string Destinataires,
+    string Sujet,
+    string Corps,
+    bool CorpsHtml,
+    IReadOnlyList<DocumentCourriel> Documents,
+    string IdsLignesEdition,
+    string? Mode = null,
+    string? Origine = null,
+    string? Agent = null,
+    string Application = ServiceCourriels.ApplicationParDefaut);
+
 /// <summary>Ce qu'est devenu un envoi : son numero de suivi (sa trace), son etat (<see cref="EtatsCourriel"/>), le courriel
 /// enregistre s'il est parti, l'erreur sinon, et hors production le fichier de la boite de depot.</summary>
 public sealed record ResultatEnvoi(Guid Suivi, string Etat, int? IdCourriel, string? Erreur, string? FichierDepot);
@@ -134,6 +155,46 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
         // Le HTML est le corps remis (MailMessage.Body, toujours en HTML) ; soc.CourrielEnvoye garde le texte.
         var prepare = new CourrielPrepare(courriel.Type, expediteur, null, destinataires, null, courriel.Sujet, courriel.Texte, true,
                                           new RenduCourriel(courriel.Html, null, null, null, null, false));
+        return await RemettreAsync(code, cn, trace, prepare, ct);
+    }
+
+    /// <summary>
+    /// Envoie le courriel d'une ligne de la file des courriels d'edition (<see cref="CourrielDocuments"/>, SED-008) : ses adresses (etiquettes
+    /// [ADRESSE_…] du greffe remplacees, comme celles d'un modele), son texte rendu avec l'habillage du greffe et les liens de ses documents
+    /// (<see cref="HabillageCourriel.Rendre"/>), puis les etapes 3 et 4 d'<see cref="EnvoyerAsync"/> : remise, ou boite de depot hors production,
+    /// trace et soc.CourrielEnvoye. Sans expediteur ou sans destinataire une fois les etiquettes remplacees, rien n'est remis
+    /// (PREPARATION_ERREUR). Ne leve pas pour un echec d'envoi ; leve si la base du greffe ne s'ouvre pas.
+    /// </summary>
+    public async Task<ResultatEnvoi> EnvoyerDocumentsAsync(string code, CourrielDocuments courriel, CancellationToken ct = default)
+    {
+        await using var cn = await catalogue.OuvrirBaseV3Async(code, ct);
+        var documents = courriel.Documents;
+        var trace = new LigneTrace(Guid.NewGuid(), code, courriel.Application, courriel.Mode, EtapesCourriel.PreparationEmail, courriel.Type,
+                                   IdsLignesEdition: courriel.IdsLignesEdition, Origine: courriel.Origine, Agent: courriel.Agent, NbPieces: documents.Count,
+                                   Pieces: documents.Count == 0 ? null : string.Join(";", documents.Select(d => d.Fichier)),
+                                   Urls: documents.Count == 0 ? null : string.Join(";", documents.Select(d => d.Url)));
+        var valeurs = await LectureValeursGreffe.LireAsync(code, cn, commune, ct);
+        foreach (var manque in valeurs.Manques)
+            journal.LogWarning(EvenementValeurManquante, "Courriel {Modele} du greffe {Greffe} : {Manque}", courriel.Type, code, manque);
+        var inconnues = new List<string>();
+        string Adresses(string? liste) => HabillageCourriel.Nettoyer(LectureValeursGreffe.ResoudreAdresses(liste, valeurs.InfoGreffe, inconnues));
+        var expediteur = Adresses(courriel.Expediteur);
+        var destinataires = Adresses(courriel.Destinataires);
+        var copie = Adresses(courriel.Copie);
+        if (expediteur.Length == 0 || destinataires.Length == 0)
+        {
+            var etiquettes = inconnues.Count == 0 ? "" : $" ; etiquette(s) sans valeur dans INFO_GREFFE : {string.Join(", ", inconnues.Distinct())}";
+            var erreur = $"Courriel « {courriel.Type} » : {(expediteur.Length == 0 ? "aucun expediteur" : "aucun destinataire")}{etiquettes}.";
+            await TracesCourriels.EcrireAsync(cn, trace with
+            {
+                Etape = EtapesCourriel.PreparationErreur, Succes = false, ErreurType = nameof(PreparationImpossible), ErreurMessage = erreur,
+            }, journal, ct);
+            return new ResultatEnvoi(trace.Suivi, EtatsCourriel.Echec, null, erreur, null);
+        }
+        var rendu = HabillageCourriel.Rendre(courriel.Corps, courriel.CorpsHtml, documents, valeurs.Habillage, valeurs.Jetons, valeurs.Logo,
+            cause => journal.LogWarning(EvenementValeurManquante, "Courriel {Modele} du greffe {Greffe} : {Cause}", courriel.Type, code, cause));
+        var prepare = new CourrielPrepare(courriel.Type, expediteur, null, destinataires, copie.Length == 0 ? null : copie, courriel.Sujet,
+                                          courriel.Corps, courriel.CorpsHtml, rendu);
         return await RemettreAsync(code, cn, trace, prepare, ct);
     }
 
