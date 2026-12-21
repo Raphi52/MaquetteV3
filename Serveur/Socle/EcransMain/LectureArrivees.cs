@@ -30,10 +30,14 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   par _AddLigneDemat quand la case Numerisation est cochee, OPE_DEMANDE.cs:378-422) encore EN ATTENTE D'ARCHIVAGE en GED
 ///   (*_ARCHIVAGE_ETAT = '1', varchar(2) dans RIG_DEV ; eDematArchivageEtat.AttenteArchivage, Demat.cs:53-61 ; posee a la creation, Bug 16648, :393/:412) ;
 ///   « Attestation » : une demande de l'arrivee a une demande d'edition « Attestation provisoire de depot » (maquette
-///   LOT2_ATTES_PROV, PROC_ARRIVEE.cs:82 ; DMNED_VALEUR_ID_SOURCE = l'id de la demande, proc_arrivee.md:117-123).
+///   LOT2_ATTES_PROV, PROC_ARRIVEE.cs:82 ; DMNED_VALEUR_ID_SOURCE = l'id de la demande, proc_arrivee.md:117-123). La saisie d'un pli la
+///   pose sur la DEMANDE D'ARRIVÉE, mère des demandes saisies (PROC_ARRIVEE.cs:84-92 : DMNED_ID_DMND et DMNED_VALEUR_ID_SOURCE = la mère,
+///   DMNED_REFERENCE_DESTINATAIRE = le numéro de la demande saisie ; RIG_DEV, éditions 7029154 et 7029139 lues le 20/12/2026) : elle compte
+///   aussi pour le pli de cette demande (TRA-005, lot 6 du plan-78e3a1ea ; sans ce second cas, aucun pli de RIG v2 ne montrait son attestation).
 /// FILTRES (ceux de l'ecran, sur ces colonnes) : N arrivee ou N demande contient ; expediteur, references, case contient ;
 /// mode egal ; date d'arrivee du..au (jours entiers) ; paiement joint ; reste a numeriser. ORDRE : la plus recente en tete.
 /// </summary>
+// fix-ok: cause mesurée (TRA-005, lot 6) -- l'attestation d'un pli de RIG v2 est sur la demande d'arrivée (RIG_DEV, éditions 7029154/7029139) ; le nom de la demande est lu pour le registre ; une contre-épreuve restaurée à l'identique.
 public static class LectureArrivees
 {
     /// <summary>Le mode d'une arrivee teletransmise (MODE_ARRIVEE « EDI », RIG_DEV).</summary>
@@ -42,10 +46,11 @@ public static class LectureArrivees
     private const string Trouvees = """
         SELECT x.ARRV_NUM_ARRIVEE, x.ARRV_DATEHEURE, x.ARRV_MODE_ARRIVEE, x.ARRV_NOM, x.ARRV_REFERENCES, x.ARRV_CASE_COURRIER,
                x.ARRV_PAIEMENT_JOINT, x.Total, m.R_MODEARRIVE_LIBELLE_ECRAN AS ModeLibelle,
-               dm.DMND_NUM_DEMANDE, dm.DMND_LIBELLE_ECRAN, u.Nom AS UtilisateurNom, u.Prenom AS UtilisateurPrenom,
+               dm.DMND_NUM_DEMANDE, dm.DMND_LIBELLE_ECRAN, {1}, u.Nom AS UtilisateurNom, u.Prenom AS UtilisateurPrenom,
                CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d2
                                  JOIN v2.DEMANDE_EDITION AS ed ON ed.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), d2.DMND_ID_DMND)
                                  WHERE d2.DMND_ID_ARRV = x.ARRV_ID_ARRV AND ed.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
+        {2}
                     THEN 1 ELSE 0 END AS Attestation,
                CASE WHEN {0} THEN 1 ELSE 0 END AS ANumeriser
         FROM (SELECT TOP (@plafond) a.ARRV_ID_ARRV, a.ARRV_NUM_ARRIVEE, a.ARRV_DATEHEURE, a.ARRV_MODE_ARRIVEE, a.ARRV_NOM,
@@ -58,11 +63,19 @@ public static class LectureArrivees
 
               ORDER BY a.ARRV_DATEHEURE DESC, a.ARRV_ID_ARRV DESC) AS x
         LEFT JOIN v2.MODE_ARRIVEE AS m ON m.R_MODEARRIVE_VALEUR = x.ARRV_MODE_ARRIVEE
-        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE, d.DMND_LIBELLE_ECRAN, d.DMND_ID_UTLST FROM v2.DEMANDE AS d
+        OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE, d.DMND_LIBELLE_ECRAN, {0}d.DMND_ID_UTLST FROM v2.DEMANDE AS d
                      WHERE d.DMND_ID_ARRV = x.ARRV_ID_ARRV
                      ORDER BY CASE WHEN d.DMND_ID_DMND_MERE IS NULL THEN 1 ELSE 0 END, d.DMND_ID_DMND) AS dm
         LEFT JOIN soc.Compte AS u ON u.IdV2 = dm.DMND_ID_UTLST
         ORDER BY x.ARRV_DATEHEURE DESC, x.ARRV_ID_ARRV DESC
+        """;
+
+    /// <summary>L'attestation posee sur la demande d'arrivee, mere de la demande saisie (voir l'en-tete), quand DEMANDE_EDITION porte
+    /// DMNED_ID_DMND et DMNED_REFERENCE_DESTINATAIRE (toute base de greffe ; une base de banc partielle peut ne pas les avoir).</summary>
+    private const string AttestationSurLaMere = """
+                      OR EXISTS (SELECT 1 FROM v2.DEMANDE AS d3
+                                 JOIN v2.DEMANDE_EDITION AS ea ON ea.DMNED_ID_DMND = d3.DMND_ID_DMND_MERE AND ea.DMNED_REFERENCE_DESTINATAIRE = d3.DMND_NUM_DEMANDE
+                                 WHERE d3.DMND_ID_ARRV = x.ARRV_ID_ARRV AND ea.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
         """;
 
     /// <summary>Une demande de l'arrivee {0} a une ligne de dematerialisation en attente d'archivage (Demat.cs:59-61).</summary>
@@ -80,7 +93,21 @@ public static class LectureArrivees
                          "SELECT R_MODEARRIVE_VALEUR, R_MODEARRIVE_LIBELLE_ECRAN FROM v2.MODE_ARRIVEE ORDER BY R_MODEARRIVE_LIBELLE_ECRAN", ct))
             while (await lu.ReadAsync(ct)) modes.Add(new ModeArriveeLu(Chaine(lu, "R_MODEARRIVE_VALEUR"), Chaine(lu, "R_MODEARRIVE_LIBELLE_ECRAN")));
 
-        var sql = new StringBuilder(string.Format(CultureInfo.InvariantCulture, Trouvees, string.Format(CultureInfo.InvariantCulture, EnAttenteDArchivage, "x")));
+        // Les colonnes lues en plus par le lot 6 (attestation sur la mere, nom de la demande) : presentes dans toute base de greffe, lues
+        // seulement si la table les porte -- une base de banc partielle (jeux d'EcransMainBaseCheck, de la sonde PROC_ARRIVEE) ne les a pas.
+        bool avecMere, avecNom;
+        await using (var lu = await LectureV2.LireAsync(baseGreffe, """
+                         SELECT CASE WHEN COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NOT NULL
+                                      AND COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_REFERENCE_DESTINATAIRE') IS NOT NULL THEN 1 ELSE 0 END,
+                                CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NOT NULL THEN 1 ELSE 0 END
+                         """, ct))
+        {
+            await lu.ReadAsync(ct);
+            avecMere = lu.GetInt32(0) == 1;
+            avecNom = lu.GetInt32(1) == 1;
+        }
+        var sql = new StringBuilder(string.Format(CultureInfo.InvariantCulture, Trouvees, string.Format(CultureInfo.InvariantCulture, EnAttenteDArchivage, "x"),
+            avecNom ? "dm.DMND_NOM" : "CAST(NULL AS varchar(255)) AS DMND_NOM", avecMere ? AttestationSurLaMere.TrimEnd() : ""));
         var p = new List<SqlParameter> { new("@plafond", SqlDbType.Int) { Value = Math.Clamp(r.Plafond, 1, RoutesEcransMain.Plafond) } };
         if (!string.IsNullOrWhiteSpace(r.Numero))
         {
@@ -107,7 +134,7 @@ public static class LectureArrivees
         }
         if (r.PaiementJoint) sql.Append(" AND a.ARRV_PAIEMENT_JOINT = 1");
         if (r.NonNumerise) sql.Append(" AND " + string.Format(CultureInfo.InvariantCulture, EnAttenteDArchivage, "a"));
-        sql.Append(Affichage);
+        sql.Append(string.Format(CultureInfo.InvariantCulture, Affichage, avecNom ? "d.DMND_NOM, " : ""));
 
         var lignes = new List<ArriveeLue>();
         var total = 0;
@@ -124,7 +151,7 @@ public static class LectureArrivees
                     Chaine(lu, "DMND_NUM_DEMANDE"), Chaine(lu, "DMND_LIBELLE_ECRAN"),
                     string.Join(" ", new[] { Chaine(lu, "UtilisateurNom"), Chaine(lu, "UtilisateurPrenom") }.Where(m => m.Length > 0)),
                     Numerise: Convert.ToInt32(lu["ANumeriser"], CultureInfo.InvariantCulture) == 0,
-                    Attestation: Convert.ToInt32(lu["Attestation"], CultureInfo.InvariantCulture) == 1));
+                    Attestation: Convert.ToInt32(lu["Attestation"], CultureInfo.InvariantCulture) == 1) { NomDemande = Chaine(lu, "DMND_NOM") });
             }
         }
         return new ArriveesLues([.. lignes], total, lignes.Count(a => !a.Numerise), [.. modes]);

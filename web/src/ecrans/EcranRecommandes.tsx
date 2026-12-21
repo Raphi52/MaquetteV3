@@ -1,0 +1,350 @@
+// Ecran PROC_RECOMMANDES « Lettres recommandées » : ecran NEUF de la V3, « a maquetter » (plan-78e3a1ea, lot 8, 20/12/2026 ; mode d'emploi :
+// docs/reconstruction/transverse-recommandes.md). Il reunit quatre ecrans de RIG v2 : PROC_JLR (saisir une lettre recommandee et l'editer sur
+// l'imprime de La Poste, TRA-009), PROC_BORDLRAR (le bordereau des plis a remettre a La Poste, TRA-010), PROC_RETOURLRAR (le retour d'un pli,
+// TRA-011) et PROC_TraitementNpai (le courrier revenu « n'habite pas a l'adresse indiquee », TRA-012).
+//
+// A DROITE, la liste du jour : chaque lettre recommandee creee ce jour-la (toutes origines), son numero, la demande qui l'a creee, son imprime et
+// son retour ; les lignes cochees vont au bordereau. A GAUCHE, le jour et le geste a mener ; son panneau s'ouvre au-dessus de la liste, et le
+// resultat du serveur s'affiche tel quel (refus de RIG v2 champ par champ, documents produits a « Visualiser »).
+//
+// Le SERVEUR decide de tout (Pont/EcranRecommandes.cs, routes /socle/greffes/{greffe}/recommandes) : aucune regle n'est recopiee ici.
+
+import { useEffect, useState } from 'react'
+import { appeler } from '../pont'
+import {
+  CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, useSelectionListe,
+} from '../composants/ListeModerne'
+import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
+import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
+
+/** Une lettre recommandee du jour (Contrats/Socle/Recommandes.cs, LettreRecommandee). */
+export interface LettreRecommandeeVue {
+  idEdition: number
+  numero: string
+  type: string
+  destinataire: string
+  adresse: string
+  demande: string
+  processus: string
+  creee: string | null
+  phase: string
+  produite: boolean
+  retour: string | null
+  dateRetour: string | null
+}
+
+/** Ce que le pont rend (Pont/EcranRecommandes.cs, VueRecommandes) : le mode des ecrans faits main, la liste du jour. */
+export interface VueRecommandes {
+  mode: ModeLecture
+  message: string | null
+  jour: string
+  lettres: LettreRecommandeeVue[]
+  plageLrCommandee: boolean
+}
+
+/** Le courrier revenu flashe (Contrats CourrierRevenu) et sa vue (Pont VueCourrierRevenu). */
+export interface CourrierRevenuVue {
+  idDemande: number; numeroDemande: string; formalite: string; dossier: string | null; siege: string | null
+  dejaTraite: string | null; actions: string[]; sansAction: string | null
+}
+export interface VueCourrierRevenu { mode: ModeLecture | 'inconnu'; message: string | null; courrier: CourrierRevenuVue | null }
+
+/** Les gestes de l'ecran, un panneau chacun. */
+type Geste = 'saisir' | 'bordereau' | 'retour' | 'npai'
+const GESTES: { cle: Geste; libelle: string }[] = [
+  { cle: 'saisir', libelle: 'Saisir une lettre' },
+  { cle: 'bordereau', libelle: 'Bordereau La Poste' },
+  { cle: 'retour', libelle: 'Retour d\'un pli' },
+  { cle: 'npai', libelle: 'Courrier revenu (NPAI)' },
+]
+
+/** Les modalites de retour de RIG v2 (eTypeReceptionLrar), « Réception » par defaut. */
+export const MODALITES = ['Réception', 'NPAI', 'Non réclamé', 'Pli non envoyé', 'Refusé', 'Incomplet']
+
+/** Le libelle d'une action NPAI (getLibelleTypeNpai de RIG v2). */
+export const ACTIONS_NPAI: Record<string, string> = { Enreg: 'Enregistrement du NPAI', SiegeLR: 'Renvoi en LRAR au siège' }
+
+/** « 2C03473993350 » comme le bordereau l'imprime : « 2C 034 739 9335 0 ». */
+export function numeroLisible(n: string): string {
+  return n.length === 13 ? `${n.slice(0, 2)} ${n.slice(2, 5)} ${n.slice(5, 8)} ${n.slice(8, 12)} ${n.slice(12)}` : n
+}
+
+/** Le jour d'aujourd'hui, aaaa-mm-jj, a l'heure du poste. */
+function aujourdhui(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+interface DestinataireSaisi { designation: string; adresse: string; exemplaires: string }
+const DestinataireVide: DestinataireSaisi = { designation: '', adresse: '', exemplaires: '1' }
+
+export function EcranRecommandes() {
+  const [jour, setJour] = useState(aujourdhui())
+  const [vue, setVue] = useState<VueRecommandes | null>(null)
+  const [relire, setRelire] = useState(0)
+  const [geste, setGeste] = useState<Geste>('saisir')
+  const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const [erreurs, setErreurs] = useState<Record<string, string>>({})
+  const [editions, setEditions] = useState<EditionGesteVue[]>([])
+  const [envoi, setEnvoi] = useState(false)
+  // Les saisies des quatre panneaux.
+  const [type, setType] = useState<'LRAR' | 'LR'>('LRAR')
+  const [destinataires, setDestinataires] = useState<DestinataireSaisi[]>([DestinataireVide])
+  const [retour, setRetour] = useState({ numeros: '', modalite: 'Réception', date: aujourdhui(), sansDate: false })
+  const [courrier, setCourrier] = useState('')
+  const [revenu, setRevenu] = useState<VueCourrierRevenu | null>(null)
+
+  useEffect(() => {
+    let perime = false
+    void appeler<VueRecommandes>('EcranRecommandes.Lire', jour).then((v) => { if (!perime) setVue(v) })
+    return () => { perime = true }
+  }, [jour, relire])
+
+  const lettres = vue?.lettres ?? []
+  const [rapide, setRapide] = useState('')
+  const cherche = normaliser(rapide.trim())
+  const affichees = cherche === '' ? lettres
+    : lettres.filter((l) => normaliser(`${l.numero} ${l.destinataire} ${l.adresse} ${l.demande}`).includes(cherche))
+  const selection = useSelectionListe(affichees.map((l) => String(l.idEdition)))
+  const cochees = affichees.filter((l) => selection.estCochee(String(l.idEdition)))
+  const enAttente = lettres.filter((l) => l.retour === null).length
+
+  /** Joue un geste par le pont : son message (ou son refus, champ par champ), ses documents, puis la liste relue. */
+  async function jouer(methode: string, ...args: unknown[]) {
+    setEnvoi(true)
+    setAnnonce(null)
+    setErreurs({})
+    try {
+      const r = await appeler<ResultatGesteVue>(methode, ...args)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      setErreurs(Object.fromEntries((r.erreurs ?? []).filter((e) => e.champ !== '').map((e) => [e.champ, e.message])))
+      setEditions(r.editions ?? [])
+      if (r.fait) setRelire((n) => n + 1)
+      return r
+    } catch {
+      setAnnonce({ refus: 'Le pont n\'a pas répondu : rien n\'est enregistré.' })
+      return null
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  const saisir = async () => {
+    const r = await jouer('EcranRecommandes.Saisir', {
+      type,
+      destinataires: destinataires.map((d) => ({ designation: d.designation, adresse: d.adresse, exemplaires: Number.parseInt(d.exemplaires, 10) || null })),
+    })
+    if (r?.fait) setDestinataires([DestinataireVide])
+  }
+  const bordereau = () => void jouer('EcranRecommandes.Bordereau', jour, cochees.filter((l) => l.type === 'LRAR').map((l) => l.idEdition))
+  const enregistrerRetour = () => void jouer('EcranRecommandes.Retour', {
+    numeros: retour.numeros.split(/[\n,;]+/).map((n) => n.trim()).filter((n) => n !== ''),
+    modalite: retour.modalite, date: retour.sansDate ? null : retour.date, sansDate: retour.sansDate,
+  })
+  const flasher = async () => {
+    setAnnonce(null)
+    setEditions([])
+    setRevenu(await appeler<VueCourrierRevenu>('EcranRecommandes.Courrier', courrier))
+  }
+  const traiter = async (action: string) => {
+    const r = await jouer('EcranRecommandes.Npai', courrier, action)
+    if (r?.fait) setRevenu(await appeler<VueCourrierRevenu>('EcranRecommandes.Courrier', courrier))
+  }
+  const champ = (cle: string) => erreurs[cle] ? <span className="rig-saisie-champ__erreur" role="alert">{erreurs[cle]}</span> : null
+  const changer = (i: number, d: Partial<DestinataireSaisi>) => setDestinataires(destinataires.map((x, k) => (k === i ? { ...x, ...d } : x)))
+
+  return (
+    <div className="rig-proc__corps">
+      <aside className="rig-criteres rig-panneau">
+        <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Lettres recommandées</div>
+        <label className="rig-saisie-champ">
+          <span className="rig-saisie-champ__libelle">Jour</span>
+          <input className="rig-saisie-champ__saisie" type="date" aria-label="Jour des lettres" value={jour}
+                 onChange={(e) => setJour(e.target.value || aujourdhui())} />
+        </label>
+        <div className="rig-criteres__bloc">
+          <div className="rig-kicker">Geste</div>
+          {GESTES.map((g) => (
+            <button key={g.cle} className={`rig-bascule${geste === g.cle ? ' rig-bascule--actif' : ''}`} aria-pressed={geste === g.cle}
+                    onClick={() => { setGeste(g.cle); setAnnonce(null); setErreurs({}); setEditions([]) }}>
+              <span className="rig-bascule__temoin"></span>
+              <span>{g.libelle}</span>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <ListeModerne etiquette="Lettres recommandées">
+        <EnteteListe titre="Lettres recommandées"
+                     synthese={vue && <>{lettres.length}{' lettre(s) du jour'}{lettres.length > 0 && <>{' · '}<b>{enAttente}</b>{' sans retour'}</>}</>}
+                     filtre={{ valeur: rapide, changer: setRapide, indication: 'Chercher un numéro, un destinataire…', valider: () => {} }} />
+        {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Lettres recommandées" />}
+
+        <section className="rig-panneau rig-recommandes__geste" aria-label={GESTES.find((g) => g.cle === geste)?.libelle}>
+          {geste === 'saisir' && (
+            <>
+              <div role="radiogroup" aria-label="Type de lettre" style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+                {(['LRAR', 'LR'] as const).map((t) => (
+                  <button key={t} role="radio" aria-checked={type === t} className={`rig-bascule${type === t ? ' rig-bascule--actif' : ''}`}
+                          disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => setType(t)}>
+                    <span className="rig-bascule__temoin"></span>
+                    <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
+                  </button>
+                ))}
+              </div>
+              {vue?.plageLrCommandee === false && <p className="rig-eg-note">Impossible vous n'avez pas commandé de plage de LR</p>}
+              {champ('Lettre › Type de lettre')}
+              {destinataires.map((d, i) => (
+                <div key={i} className="rig-recommandes__destinataire" style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Désignation</span>
+                    <input className="rig-saisie-champ__saisie" aria-label={`Désignation du destinataire ${i + 1}`} value={d.designation}
+                           onChange={(e) => changer(i, { designation: e.target.value })} />
+                    {champ(`Destinataire ${i + 1} › Désignation`)}
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Adresse (3 lignes au plus)</span>
+                    <textarea className="rig-saisie-champ__saisie" rows={3} aria-label={`Adresse du destinataire ${i + 1}`} value={d.adresse}
+                              onChange={(e) => changer(i, { adresse: e.target.value })} />
+                    {champ(`Destinataire ${i + 1} › Adresse`)}
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Exemplaires</span>
+                    <input className="rig-saisie-champ__saisie" inputMode="numeric" style={{ width: 60 }} aria-label={`Exemplaires du destinataire ${i + 1}`}
+                           value={d.exemplaires} onChange={(e) => changer(i, { exemplaires: e.target.value.replace(/\D/g, '') })} />
+                  </label>
+                  {destinataires.length > 1 && (
+                    <button type="button" className="rig-bouton" aria-label={`Retirer le destinataire ${i + 1}`}
+                            onClick={() => setDestinataires(destinataires.filter((_, k) => k !== i))}>Retirer</button>
+                  )}
+                </div>
+              ))}
+              <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+                <button type="button" className="rig-bouton" disabled={destinataires.length >= 20}
+                        onClick={() => setDestinataires([...destinataires, DestinataireVide])}>Ajouter un destinataire</button>
+                <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void saisir()}>Éditer les lettres</button>
+              </div>
+            </>
+          )}
+          {geste === 'bordereau' && (
+            <>
+              <p className="rig-eg-note">
+                Le bordereau du {jour.split('-').reverse().join('/')} : les lettres avec accusé de réception émises ce jour-là
+                {cochees.length > 0 ? `, ${cochees.filter((l) => l.type === 'LRAR').length} cochée(s) seulement` : ', toutes (cochez des lignes pour n\'en garder que certaines)'}.
+              </p>
+              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={bordereau}>Éditer le bordereau</button>
+            </>
+          )}
+          {geste === 'retour' && (
+            <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Numéro du recommandé (scanné)</span>
+                <input className="rig-saisie-champ__saisie" aria-label="Numéro du recommandé" placeholder="2C 034 739 9335 0" value={retour.numeros}
+                       onChange={(e) => setRetour({ ...retour, numeros: e.target.value })} />
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Modalité de retour</span>
+                <select className="rig-saisie-champ__saisie" aria-label="Modalité de retour" value={retour.modalite}
+                        onChange={(e) => setRetour({ ...retour, modalite: e.target.value })}>
+                  {MODALITES.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date de réception</span>
+                <input className="rig-saisie-champ__saisie" type="date" aria-label="Date de réception" value={retour.date} disabled={retour.sansDate}
+                       onChange={(e) => setRetour({ ...retour, date: e.target.value })} />
+                {champ('Retour › Date de réception')}
+              </label>
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Date non renseignée</span>
+                <input type="checkbox" aria-label="Date non renseignée" checked={retour.sansDate}
+                       onChange={(e) => setRetour({ ...retour, sansDate: e.target.checked })} />
+              </label>
+              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={enregistrerRetour}>Enregistrer le retour</button>
+            </div>
+          )}
+          {geste === 'npai' && (
+            <>
+              <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', alignItems: 'flex-end' }}>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">N° de demande ou de recommandé du courrier revenu</span>
+                  <input className="rig-saisie-champ__saisie" aria-label="Courrier revenu" placeholder="D2635400001" value={courrier}
+                         onChange={(e) => setCourrier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void flasher() }} />
+                </label>
+                <button type="button" className="rig-bouton" onClick={() => void flasher()}>Rechercher</button>
+              </div>
+              {revenu && revenu.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{revenu.message}</p>}
+              {revenu?.courrier && (
+                <div className="rig-recommandes__courrier">
+                  <p style={{ whiteSpace: 'pre-line', margin: 0 }}>{revenu.courrier.formalite}</p>
+                  {revenu.courrier.dossier && <p style={{ margin: 0 }}>{revenu.courrier.dossier}{revenu.courrier.siege ? ` · siège : ${revenu.courrier.siege}` : ''}</p>}
+                  {(revenu.courrier.dejaTraite ?? revenu.courrier.sansAction) && (
+                    <p className="rig-eg-note" role="note"><PointEtat teinte="rouge">Aucune action</PointEtat>{' '}{revenu.courrier.dejaTraite ?? revenu.courrier.sansAction}</p>
+                  )}
+                  <div style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
+                    {revenu.courrier.actions.map((a) => (
+                      <button key={a} type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void traiter(a)}>
+                        {ACTIONS_NPAI[a] ?? a}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        <Annonce texte={annonce} />
+        <TableauEditionsGeste editions={editions} />
+
+        <div className="rig-table-cadre">
+          <table className="rig-table rig-lm-table">
+            <colgroup>
+              <col style={{ width: 34 }} /><col /><col style={{ width: '18%' }} /><col style={{ width: '16%' }} /><col style={{ width: '14%' }} /><col style={{ width: '18%' }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
+                <th>Destinataire</th>
+                <th>N° de recommandé</th>
+                <th>Demande</th>
+                <th>Imprimé</th>
+                <th>Retour</th>
+              </tr>
+            </thead>
+            <tbody>
+              {affichees.map((l) => {
+                const cle = String(l.idEdition)
+                const cochee = selection.estCochee(cle)
+                return (
+                  <tr key={cle} className={cochee ? 'rig-lm-cochee' : undefined}>
+                    <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher le recommandé ${l.numero}`} />
+                    <CelluleIdentite nom={l.destinataire} titre={`${l.destinataire} · ${l.adresse}`}
+                                     objet={<>{l.type === 'LRAR' ? 'avec AR' : 'simple'}{' · '}<span>{l.adresse}</span></>} />
+                    <td className="rig-table__mono">{numeroLisible(l.numero)}</td>
+                    <td className="rig-table__mono" title={l.processus}>{l.demande}{l.processus ? ` · ${l.processus}` : ''}</td>
+                    <td><PointEtat teinte={l.produite ? 'vert' : 'orange'}>{l.produite ? 'produit' : l.phase}</PointEtat></td>
+                    <td>{l.retour
+                      ? <PointEtat teinte={l.retour.startsWith('Reçu') ? 'vert' : 'rouge'}>{`${l.retour} ${l.dateRetour ? new Date(l.dateRetour).toLocaleDateString('fr-FR') : ''}`.trim()}</PointEtat>
+                      : <span className="rig-table__sans">sans retour</span>}</td>
+                  </tr>
+                )
+              })}
+              {vue && lettres.length === 0 && (
+                <tr><td colSpan={6} className="rig-table__vide">Aucune lettre recommandée ce jour-là.</td></tr>
+              )}
+              {lettres.length > 0 && affichees.length === 0 && (
+                <tr><td colSpan={6} className="rig-table__vide">{`Aucune des ${lettres.length} lettres ne contient « ${rapide.trim()} ».`}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <PiedListe aide="Cochez des lignes pour les mettre seules au bordereau.">
+          <span><b>{affichees.length}</b>{' lettre(s) affichée(s)'}</span>
+        </PiedListe>
+      </ListeModerne>
+    </div>
+  )
+}
