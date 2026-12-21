@@ -352,6 +352,24 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await Refus(agent, dernier, 403, "auteur désormais habilité");
         await Refus(externe, dernier, 403, "responsable d’un autre greffe");
         await Refus(externe, null, 403, "fiche hors greffe");
+        // Le code 9999 n'est pas « un autre greffe » : c'est celui d'un compte créé par Amitel (ServiceComptes.CodeGreffeAmitel), et celui
+        // de TOUS les services de la copie de RIG_DEV (conv-3046 : ADMINSINTES et les 102 comptes du 3801 y lisaient « Accès au dossier refusé »).
+        const string amitel = "banc.amitel", serviceAmitel = "banc.service9999";
+        await ExecuterAsync(cn, """
+            INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('9999','AMITEL','Amitel');
+            INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService)
+            SELECT 6, 'banc.amitel', 'BANC', 'Amitel', 'AMI', 'M.', '9999', Id FROM soc.Service WHERE Abrege='AMITEL'
+            UNION ALL SELECT 7, 'banc.service9999', 'BANC', 'Greffe', 'G9999', 'M.', @g, Id FROM soc.Service WHERE Abrege='AMITEL';
+            INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte WHERE IdV2 IN (6,7);
+            INSERT INTO soc.CompteFonction (IdCompte,Fonction,Origine) SELECT Id,'VDOSSIER','ancien' FROM soc.Compte WHERE IdV2 IN (6,7);
+            """, ("@g", Greffe));
+        foreach (var admis in new[] { amitel, serviceAmitel })
+        {
+            using var lu = await Appel(admis, route);
+            exiger(lu.IsSuccessStatusCode && (await lu.Content.ReadFromJsonAsync<InformationsDossierDemande>(json))?.Informations?.Id == 1,
+                $"{admis} (code 9999) lit la fiche du greffe : HTTP {(int)lu.StatusCode}");
+        }
+        await Refus(externe, null, 403, "autre greffe, toujours refusé à côté du code 9999");
         await Refus(agent, proposition, 409, "second dépôt pendant la vacance");
         var vacance = (await Relire()).Circuit!;
         exiger(vacance.Attente is { PeutDecider: false } && vacance.Attente.Id == dernier.Demande

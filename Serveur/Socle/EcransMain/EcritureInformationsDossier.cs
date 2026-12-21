@@ -191,12 +191,15 @@ internal static class EcritureInformationsDossier
     private sealed record Depot(int Id, string Version, int Auteur, int Destinataire, string De, string Pour,
                                 CorrectionDossier[] Corrections, bool? Accord, int? Responsable);
 
-    // SOC-001 et SOC-002 : compte admis, actif, rattaché à ce greffe, droits réels et non le nom du rôle.
-    private const string Agents = """
+    // SOC-001 et SOC-002 : compte admis, actif, rattaché à ce greffe, droits réels et non le nom du rôle. Le code 9999 n'est pas un autre
+    // greffe : c'est celui d'un compte créé par Amitel (ServiceComptes.CodeGreffeAmitel), et celui de tous les services repris de RIG_DEV.
+    // Sans lui, personne ne lisait la fiche sur la copie de RIG_DEV (conv-3046). Un compte d'un autre greffe reste refusé.
+    private const string Agents = $"""
         SELECT c.Id, correction.Fonction, c.CompteWindows
         FROM soc.Compte c JOIN soc.Service s ON s.Id=c.IdService
         LEFT JOIN soc.Droit correction ON correction.IdCompte=c.Id AND correction.Fonction IN ('XACORRI','XBCORRI')
-        WHERE c.Desactive=0 AND c.CodeGreffe=@g AND s.CodeGreffe=@g AND LTRIM(RTRIM(c.CompteWindows))<>''
+        WHERE c.Desactive=0 AND c.CodeGreffe IN (@g,'{ServiceComptes.CodeGreffeAmitel}') AND s.CodeGreffe IN (@g,'{ServiceComptes.CodeGreffeAmitel}')
+          AND LTRIM(RTRIM(c.CompteWindows))<>''
           AND EXISTS (SELECT 1 FROM soc.CompteRole r WHERE r.IdCompte=c.Id)
           AND EXISTS (SELECT 1 FROM soc.Droit d WHERE d.IdCompte=c.Id AND d.Fonction IN ('VDOSSIER','VGED'))
         """;
