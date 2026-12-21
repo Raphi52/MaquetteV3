@@ -60,7 +60,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
     // L'extrait d'UN dossier (@id) : une ligne, chaque table de RIG v2 par OUTER APPLY (absente : ses colonnes vides).
     private const string RequeteKbis = $"""
         SELECT s.Siren, s.DateImmatriculation, COALESCE(NULLIF(LTRIM(RTRIM(pm.INSPM_DENOMINATION_STATUT)), ''), {Designation}) AS Denomination,
-               COALESCE(fj.R_FORMEJURID_LIBELLE_ECRAN, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS Forme,
+               COALESCE(fj.LibelleEcran, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS Forme,
                cp.CPTL_MONTANT, cp.CPTL_VARIABLE, cp.CPTL_MONNAIE,
                et.ETBLS_CODE_GREFFE, et.ETBLS_DATE_DEBUT, {LecteurDossierRcs.Adresse} AS Adresse,
                COALESCE(ofd.R_ORIGINEFON_LIBELLE_ECRAN, et.ETBLS_ORIGINE_FONDS) AS Origine,
@@ -72,7 +72,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.INSPM_ID_INSPM, p.INSPM_DENOMINATION_STATUT, p.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS p
                      WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
-        LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
+        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
         OUTER APPLY (SELECT TOP (1) c.CPTL_MONTANT, c.CPTL_VARIABLE, c.CPTL_MONNAIE FROM v2.CAPITAL AS c
                      WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
         OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_DATE_DEBUT, x.ETBLS_ID_ADRBS, x.ETBLS_ORIGINE_FONDS, x.ETBLS_MODE_EXPLOITATION

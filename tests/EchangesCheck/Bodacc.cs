@@ -631,12 +631,13 @@ internal static class BancBodacc
         // Nouveau dépôt par l'écrivain de l'écran, sans importer d'annonce, de XML ni de bordereau.
         envoi = sansTransport;
         var baseNeuve = v3G1.Connexion;
-        foreach (var t in new[] { "AFFAIRE", "DEMANDE", "BODACC_RCS_XML", "BODACC_RCS_XML_DET", "DEPOT_RCS", "CODE_GREFFE",
-                                  "TYPE_GREFFE", "FORME_JURIDIQUE_UTI", "BODACC_CATEGORIE", "TYPE_VOIE", "COMMUNE", "PAYS",
+        foreach (var t in new[] { "AFFAIRE", "DEMANDE", "BODACC_RCS_XML", "BODACC_RCS_XML_DET", "DEPOT_RCS", "BODACC_CATEGORIE",
                                   "EVENEMENT_PROCEDURE", "PROCEDURE_COLLECTIVE", "INSCRIT_PM", "ETABLISSEMENT_PC" })
             await CopierStructure(copieV3, "v2." + t, baseNeuve, "v2." + t);
-        foreach (var t in new[] { "CODE_GREFFE", "TYPE_GREFFE", "FORME_JURIDIQUE_UTI", "BODACC_CATEGORIE", "TYPE_VOIE", "COMMUNE", "PAYS" })
-            await CopierLignes(copieV3, "v2." + t, baseNeuve, "v2." + t, "1 = 1");
+        await CopierLignes(copieV3, "v2.BODACC_CATEGORIE", baseNeuve, "v2.BODACC_CATEGORIE", "1 = 1");
+        // Les referentiels du modele neuf (REF-001, que les migrations ont crees), dans l'ordre de leurs cles etrangeres.
+        foreach (var t in new[] { "TypeGreffe", "Greffe", "FormeJuridique", "TypeVoie", "Departement", "Commune", "Pays" })
+            await CopierLignes(copieV3, "ref." + t, baseNeuve, "ref." + t, "1 = 1");
         await Sql(baseNeuve, $"""
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('RBOE', {aujourdhui.Year}, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', {aujourdhui.Year}, 'LAQC', 2, 'D', '', 5, 1);

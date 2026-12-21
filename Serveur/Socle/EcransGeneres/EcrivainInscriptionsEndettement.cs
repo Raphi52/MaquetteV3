@@ -2079,28 +2079,28 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return parts;
     }
 
-    /// <summary>L'abrégé d'édition de la forme juridique (FORME_JURIDIQUE_UTI.R_FORMEJURID_ABREGE_EDIT, la « SARL » de « Parts sociales de la SARL X »,
+    /// <summary>L'abrégé d'édition de la forme juridique (FORME_JURIDIQUE_UTI.EditionAbregee, la « SARL » de « Parts sociales de la SARL X »,
     /// OPEG_BIEN_CONCERNE.cs:211-216) ; null sans table, sans colonne ou sans abrégé.</summary>
     private static async Task<string?> FormeAbregeeAsync(GesteEnCours geste, string forme, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_ABREGE_EDIT", ct)) return null;
-        await using var r = await geste.LireAsync("SELECT R_FORMEJURID_ABREGE_EDIT FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f", ct,
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "EditionAbregee", ct)) return null;
+        await using var r = await geste.LireAsync("SELECT EditionAbregee FROM ref.FormeJuridique WHERE Code = @f", ct,
             new SqlParameter("@f", forme));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Vide(r.GetString(0).Trim()) : null;
     }
 
     /// <summary>Le code greffe de la commune de l'adresse <paramref name="idAdresse"/> (AdresseBase.Commune, AdresseBase.cs:821-828 : par son code INSEE, sinon par
-    /// sa localité et son code postal ; R_COMMUNE_CODE_GREFFE, OPE_PARTS_NANTIES.cs:129-132, FT 17168) ; null sans commune trouvée.</summary>
+    /// sa localité et son code postal ; CodeGreffe, OPE_PARTS_NANTIES.cs:129-132, FT 17168) ; null sans commune trouvée.</summary>
     private static async Task<string?> CodeGreffeAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
     {
-        foreach (var colonne in new[] { "R_COMMUNE_CODE_GREFFE", "R_COMMUNE_CODE_INSEE", "R_COMMUNE_COMMUNE", "R_COMMUNE_CODE_PERIME" })
-            if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.COMMUNE", colonne, ct)) return null;
+        foreach (var colonne in new[] { "CodeGreffe", "CodeInsee", "Nom", "EstPerime" })
+            if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Commune", colonne, ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) c.R_COMMUNE_CODE_GREFFE FROM rec.Adresse AS a
-            JOIN v2.COMMUNE AS c ON (a.CodeInsee IS NOT NULL AND c.R_COMMUNE_CODE_INSEE = a.CodeInsee)
-                                 OR (a.CodeInsee IS NULL AND c.R_COMMUNE_COMMUNE = a.Localite AND c.R_COMMUNE_CODE_POSTAL = a.CodePostal)
+            SELECT TOP (1) c.CodeGreffe FROM rec.Adresse AS a
+            JOIN ref.Commune AS c ON (a.CodeInsee IS NOT NULL AND c.CodeInsee = a.CodeInsee)
+                                 OR (a.CodeInsee IS NULL AND c.Nom = a.Localite AND c.CodePostal = a.CodePostal)
             WHERE a.Id = @a
-            ORDER BY CASE WHEN ISNULL(c.R_COMMUNE_CODE_PERIME, 0) = 0 THEN 1 ELSE 2 END, c.R_COMMUNE_CODE_POSTAL
+            ORDER BY CASE WHEN ISNULL(c.EstPerime, 0) = 0 THEN 1 ELSE 2 END, c.CodePostal
             """, ct, new SqlParameter("@a", idAdresse));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Vide(r.GetString(0).Trim()) : null;
     }
@@ -2713,7 +2713,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>CommandeEtatEndettement.EstHorsRessort (:610-638) : une adresse introuvable l'est ; une adresse française (pays FRA, vide dans la V3) à code
     /// postal l'est si sa commune n'est pas du ressort du greffe (<see cref="CodeGreffeAsync(GesteEnCours, int, CancellationToken)"/> : par son code INSEE, sinon sa
     /// localité et son code postal -- RIG v2 : CFE_CodeGeographique), ou, sans commune trouvée, si aucune commune de son code postal n'est du greffe (RIG v2 :
-    /// RigChargerCodePostal, sur le fichier des communes de La Poste, que la V3 lit dans v2.COMMUNE).</summary>
+    /// RigChargerCodePostal, sur le fichier des communes de La Poste, que la V3 lit dans ref.Commune).</summary>
     private static async Task<bool> HorsRessortAsync(GesteEnCours geste, int? idAdresse, CancellationToken ct)
     {
         if (idAdresse is not { } id) return true;
@@ -2727,8 +2727,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
         if (greffe is not { Length: > 0 }) return false;
         if (await CodeGreffeAsync(geste, id, ct) is { } commune) return commune != greffe;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.COMMUNE", "R_COMMUNE_CODE_POSTAL", ct)) return false;
-        await using var c = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.COMMUNE WHERE R_COMMUNE_CODE_POSTAL LIKE @cp + '%' AND R_COMMUNE_CODE_GREFFE = @g", ct,
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Commune", "CodePostal", ct)) return false;
+        await using var c = await geste.LireAsync("SELECT TOP (1) 1 FROM ref.Commune WHERE CodePostal LIKE @cp + '%' AND CodeGreffe = @g", ct,
             new SqlParameter("@cp", codePostal), new SqlParameter("@g", greffe));
         return !await c.ReadAsync(ct);
     }
@@ -2847,9 +2847,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Le tribunal du greffe (ParametresInfoGreffe.NOM_TGI et ADRESSE_TGI, FT 17809) ; vides si la base ne les a pas (RIG v2 les pose tels quels).</summary>
     private static async Task<(string Nom, string Adresse)> TribunalAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct);
-        if (!colonnes.Contains("NOM_TGI") || !colonnes.Contains("ADRESSE_TGI")) return ("", "");
-        await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(NOM_TGI), ''), ISNULL(RTRIM(ADRESSE_TGI), '') FROM v2.INFO_GREFFE", ct);
+        await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(NomTgi), N''), ISNULL(RTRIM(AdresseTgi), N'') FROM ref.InformationGreffe", ct);
         return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1)) : ("", "");
     }
 
@@ -3044,9 +3042,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         var code = CodeVille(saisie);
         if (code.Length == 0) return null;
         if (code.Length > 4) return $"« {ChampVilleRcs} » : {saisie} n'est pas un greffe de la liste (son code a 4 caractères, CREND_RCS_VILLE).";
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.CODE_GREFFE", ct)) return null;
+        if (!await DemandeClotureeV2.TableAsync(geste, "ref.Greffe", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.CODE_GREFFE WHERE RTRIM(R_CODEGREFFE_VALEUR) = @c AND ISNULL(R_CODEGREFFE_UTILISABLE_SAISIE, 0) = 1
+            SELECT TOP (1) 1 FROM ref.Greffe WHERE RTRIM(Code) = @c AND ISNULL(EstUtilisableEnSaisie, 0) = 1
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? null : $"« {ChampVilleRcs} » : {code} n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.";
     }

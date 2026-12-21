@@ -104,11 +104,11 @@ public static class ReleveComptePc
         await using var cmd = new SqlCommand("""
             SELECT TOP 1 ca.IdAdresse, ISNULL(ca.LigneAdresse, ''), ISNULL(ca.SuiteAdresse, ''), ISNULL(ca.CodePostal, ''), ISNULL(ca.Localite, ''),
                    ISNULL(ca.TypeAdresse, ''), ISNULL(a.TypeSpecial, ''), ISNULL(a.ValeurSpecial, ''), ISNULL(a.PreAdresse, ''),
-                   LTRIM(RTRIM(LTRIM(RTRIM(LTRIM(RTRIM(ISNULL(a.NumeroVoie, '') + ' ' + ISNULL(a.ComplementNumero, ''))) + ' ' + ISNULL(tv.R_TYPEVOIE_LIBELLE_ECRAN, ''))) + ' ' + ISNULL(a.NomVoie, ''))),
+                   LTRIM(RTRIM(LTRIM(RTRIM(LTRIM(RTRIM(ISNULL(a.NumeroVoie, '') + ' ' + ISNULL(a.ComplementNumero, ''))) + ' ' + ISNULL(tv.LibelleEcran, ''))) + ' ' + ISNULL(a.NomVoie, ''))),
                    ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, ''), ISNULL(a.CodePostal, '')
             FROM rec.ClientAdresse AS ca
             LEFT JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
-            LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = a.TypeVoie
+            LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
             WHERE ca.IdClient = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
             """, cn);
         cmd.Parameters.AddWithValue("@c", client);

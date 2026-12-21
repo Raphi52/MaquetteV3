@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     R_REGIMEPC_UTILISABLE_SAISIE = 1 se choisissent) ; visibles seulement sur une PC ouverte (date de sauvegarde ou d'ouverture, de
 ///     rétablissement ou de sortie de crise : RefreshVisibleAndAffichage :514-531) ; un régime d'ouverture saisi sur une PC qui n'en avait aucun
 ///     devient aussi le régime courant si celui-ci reste vide (ultCBRegimePCOuverture_ChangementValeur :672-679) ;
-///   - « Catégorie juridique » (ULT_COMBO_CATEGORIE_JURIDIQUE : CATEGORIE_JURIDIQUE, R_CATEGORIEJ_UTILISABLE_SAISIE = 1) ;
+///   - « Catégorie juridique » (ULT_COMBO_CATEGORIE_JURIDIQUE : CATEGORIE_JURIDIQUE, EstUtilisableEnSaisie = 1) ;
 ///   - « Inscrit au RM » et, s'il l'est, « Département immat. RM » (3 caractères, obligatoire, Designer:311-314), « N° au registre des métiers »
 ///     (10 caractères) et « RM dépendant » (DESTINATAIRE_INSTITUTIONNEL de type RM, DoChargerDonnees :125-126) ; décoché, les trois se vident
 ///     (ultChBInscritRM_ChangementValeur :646-653, DoPreparerSauvegarde :1065-1071) ;
@@ -99,26 +99,24 @@ internal static class ChampsPcV2
     {
         if (!p.Pc) return null;
         // Les tables facultatives (absentes d'une base de banc) : OBJECT_ID et COL_LENGTH, lus d'abord.
-        bool inscritPp = false, nonInscrit = false, dossier = false, nonInscritPc = false, greffe = false;
+        bool inscritPp = false, nonInscrit = false, dossier = false, nonInscritPc = false;
         const string Presence = """
             SELECT CASE WHEN OBJECT_ID(N'v2.INSCRIT_PP') IS NULL THEN 0 ELSE 1 END, CASE WHEN COL_LENGTH('v2.NON_INSCRIT', 'NINSC_PM') IS NULL THEN 0 ELSE 1 END,
                    CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_DSRCS') IS NULL THEN 0 ELSE 1 END,
-                   CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL THEN 0 ELSE 1 END,
-                   CASE WHEN COL_LENGTH('v2.INFO_GREFFE', 'CODE_GREFFE') IS NULL OR COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_TYPE_GREFFE') IS NULL THEN 0 ELSE 1 END
+                   CASE WHEN COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_NINSC') IS NULL THEN 0 ELSE 1 END
             """;
         LectureV2.ExigerLecture(Presence);
         await using (var t = new SqlCommand(Presence, cn, tx))
         await using (var r = await t.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
-                (inscritPp, nonInscrit, dossier, nonInscritPc, greffe) = (r.GetInt32(0) == 1, r.GetInt32(1) == 1, r.GetInt32(2) == 1, r.GetInt32(3) == 1, r.GetInt32(4) == 1);
+                (inscritPp, nonInscrit, dossier, nonInscritPc) = (r.GetInt32(0) == 1, r.GetInt32(1) == 1, r.GetInt32(2) == 1, r.GetInt32(3) == 1);
         var ei = new List<string>();
         if (inscritPp && dossier) ei.Add("EXISTS (SELECT 1 FROM v2.INSCRIT_PP AS pp WHERE pp.INSPP_ID_DSRCS = p.PRCLL_ID_DSRCS)");
         if (nonInscrit && nonInscritPc) ei.Add("EXISTS (SELECT 1 FROM v2.NON_INSCRIT AS ni WHERE ni.NINSC_ID_NINSC = p.PRCLL_ID_NINSC AND ISNULL(ni.NINSC_PM, 0) = 0)");
         var sql = Select
             .Replace("/*ei*/", ei.Count == 0 ? "0" : $"CASE WHEN {string.Join(" OR ", ei)} THEN 1 ELSE 0 END")
-            .Replace("/*greffe*/", greffe ? "(SELECT TOP (1) ig.CODE_GREFFE FROM v2.INFO_GREFFE AS ig)" : "CAST(NULL AS varchar(10))")
-            .Replace("/*type*/", greffe ? "(SELECT TOP (1) cg.R_CODEGREFFE_TYPE_GREFFE FROM v2.INFO_GREFFE AS ig JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE)"
-                                        : "CAST(NULL AS varchar(10))");
+            .Replace("/*greffe*/", "(SELECT TOP (1) ig.CodeGreffe FROM ref.InformationGreffe AS ig)")
+            .Replace("/*type*/", "(SELECT TOP (1) cg.TypeGreffe FROM ref.InformationGreffe AS ig JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe)");
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", p.Id);
@@ -223,7 +221,7 @@ internal static class ChampsPcV2
                                                                         (ChampRegimeCourant, "PRCLL_REGIME_PC", nouvCour, l.RegimeCourant) })
         {
             if (nouvelle == ancienne) continue;
-            if (nouvelle is not null && await RefusListeAsync(geste, "v2.REGIME_PC", "R_REGIMEPC", nouvelle, libelle, "un régime de PC", ct) is { } refus) return (null, refus);
+            if (nouvelle is not null && await RefusListeAsync(geste, ListeDeCodes.V2("v2.REGIME_PC", "R_REGIMEPC"), nouvelle, libelle, "un régime de PC", ct) is { } refus) return (null, refus);
             Changer(libelle, colonne, nouvelle, ancienne ?? "", nouvelle ?? "");
         }
 
@@ -233,7 +231,7 @@ internal static class ChampsPcV2
             var nouvelle = cat.Length == 0 ? null : cat;
             if (nouvelle != l.CategorieJuridique)
             {
-                if (nouvelle is not null && await RefusListeAsync(geste, "v2.CATEGORIE_JURIDIQUE", "R_CATEGORIEJ", nouvelle, ChampCategorieJuridique, "une catégorie juridique", ct) is { } refus)
+                if (nouvelle is not null && await RefusListeAsync(geste, ListeDeCodes.Referentiel("CATEGORIE_JURIDIQUE"), nouvelle, ChampCategorieJuridique, "une catégorie juridique", ct) is { } refus)
                     return (null, refus);
                 Changer(ChampCategorieJuridique, "PRCLL_CATEGORIE_JURIDIQUE", nouvelle, l.CategorieJuridique ?? "", nouvelle ?? "");
             }
@@ -282,7 +280,7 @@ internal static class ChampsPcV2
                 if (jur.Length == 0) return (null, Rouge(ChampJuridictionExterieure, $"« {ChampJuridictionExterieure} » est obligatoire pour une PC extérieure."));
                 if (jur != l.JuridictionExterieure)
                 {
-                    if (await RefusListeAsync(geste, "v2.JURIDICTION_EXTERIEURE", "R_JURIDICTIO", jur, ChampJuridictionExterieure, "une juridiction extérieure", ct) is { } refus) return (null, refus);
+                    if (await RefusListeAsync(geste, ListeDeCodes.V2("v2.JURIDICTION_EXTERIEURE", "R_JURIDICTIO"), jur, ChampJuridictionExterieure, "une juridiction extérieure", ct) is { } refus) return (null, refus);
                     Changer(ChampJuridictionExterieure, "PRCLL_JURIDICTION_EXTERIEURE", jur, l.JuridictionExterieure ?? "", jur);
                 }
             }
@@ -312,7 +310,7 @@ internal static class ChampsPcV2
             // un petit entier n'est pas dans la liste.
             if (modalite != l.Modalite && !byte.TryParse(modalite, NumberStyles.None, CultureInfo.InvariantCulture, out _))
                 return (null, Rouge(ChampModalite, $"« {modalite} » n'est pas une modalité d'insolvabilité de la base du greffe (MODALITE_INSOLVABILITE)."));
-            if (modalite != l.Modalite && await RefusListeAsync(geste, "v2.MODALITE_INSOLVABILITE", "R_MODALITE", byte.Parse(modalite, CultureInfo.InvariantCulture),
+            if (modalite != l.Modalite && await RefusListeAsync(geste, ListeDeCodes.V2("v2.MODALITE_INSOLVABILITE", "R_MODALITE"), byte.Parse(modalite, CultureInfo.InvariantCulture),
                     ChampModalite, "une modalité d'insolvabilité", ct) is { } refus)
                 return (null, refus);
         }
@@ -322,7 +320,7 @@ internal static class ChampsPcV2
                 return (null, Rouge(ChampModalite, $"« {ChampModalite} » ne se saisit que pour une procédure d'insolvabilité : cochez « {ChampInsolvabilite} »."));
             if (insolvable != l.Insolvabilite
                 && !(byte.TryParse(modalite, NumberStyles.None, CultureInfo.InvariantCulture, out var valeurModalite)
-                     && await DansListeAsync(geste, "v2.MODALITE_INSOLVABILITE", "R_MODALITE", valeurModalite, ct)))
+                     && await DansListeAsync(geste, ListeDeCodes.V2("v2.MODALITE_INSOLVABILITE", "R_MODALITE"), valeurModalite, ct)))
                 modalite = "1";
         }
         if (insolvable != l.Insolvabilite)
@@ -339,7 +337,7 @@ internal static class ChampsPcV2
                     return (null, Rouge(ChampPatrimoineEi, $"« {ChampPatrimoineEi} » ne se saisit que pour une entreprise individuelle : {p.EnMots} n'en est pas une."));
                 if (nouvelle is null)
                     return (null, Rouge(ChampPatrimoineEi, $"« {ChampPatrimoineEi} » est obligatoire : il était renseigné ({l.PatrimoineEi})."));
-                if (await RefusListeAsync(geste, "v2.TYPE_PATRIMOINE_EI", "R_TYPEPATEI", nouvelle, ChampPatrimoineEi, "un type de patrimoine EI", ct) is { } refus) return (null, refus);
+                if (await RefusListeAsync(geste, ListeDeCodes.V2("v2.TYPE_PATRIMOINE_EI", "R_TYPEPATEI"), nouvelle, ChampPatrimoineEi, "un type de patrimoine EI", ct) is { } refus) return (null, refus);
                 Changer(ChampPatrimoineEi, "PRCLL_TYPE_PATRIMOINE_EI", nouvelle, l.PatrimoineEi ?? "", nouvelle);
             }
         }
@@ -397,19 +395,19 @@ internal static class ChampsPcV2
     }
 
     /// <summary>Une valeur de liste refusée (son champ en rouge) si la table de référence ne la porte pas, ou ne la laisse plus choisir
-    /// (« {préfixe}_UTILISABLE_SAISIE » faux : Outils.makeSqlStandard, colonne SAISIE du combo). Null si elle est acceptée.</summary>
-    private static async Task<IssueGeste?> RefusListeAsync(GesteEnCours geste, string table, string prefixe, object valeur, string libelle, string nature, CancellationToken ct)
+    /// (sa colonne « utilisable en saisie » fausse : Outils.makeSqlStandard, colonne SAISIE du combo). Null si elle est acceptée.</summary>
+    private static async Task<IssueGeste?> RefusListeAsync(GesteEnCours geste, ListeDeCodes liste, object valeur, string libelle, string nature, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT TOP (1) CAST(ISNULL({prefixe}_UTILISABLE_SAISIE, 0) AS bit) FROM {table} WHERE {prefixe}_VALEUR = @v", ct,
+        await using var r = await geste.LireAsync($"SELECT TOP (1) CAST(ISNULL({liste.Saisie}, 0) AS bit) FROM {liste.Table} WHERE {liste.Code} = @v", ct,
             new SqlParameter("@v", valeur));
-        if (!await r.ReadAsync(ct)) return Rouge(libelle, $"« {valeur} » n'est pas {nature} de la base du greffe ({table[3..]}).");
-        return r.GetBoolean(0) ? null : Rouge(libelle, $"« {valeur} » n'est plus utilisable en saisie ({table[3..]}) : choisissez une autre valeur de la liste.");
+        if (!await r.ReadAsync(ct)) return Rouge(libelle, $"« {valeur} » n'est pas {nature} de la base du greffe ({liste.Nom}).");
+        return r.GetBoolean(0) ? null : Rouge(libelle, $"« {valeur} » n'est plus utilisable en saisie ({liste.Nom}) : choisissez une autre valeur de la liste.");
     }
 
     /// <summary>La valeur est-elle dans la liste (ValeurExiste du combo) ?</summary>
-    private static async Task<bool> DansListeAsync(GesteEnCours geste, string table, string prefixe, object valeur, CancellationToken ct)
+    private static async Task<bool> DansListeAsync(GesteEnCours geste, ListeDeCodes liste, object valeur, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {table} WHERE {prefixe}_VALEUR = @v", ct, new SqlParameter("@v", valeur));
+        await using var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {liste.Table} WHERE {liste.Code} = @v", ct, new SqlParameter("@v", valeur));
         return await r.ReadAsync(ct);
     }
 

@@ -206,11 +206,11 @@ internal static class ListePreparatoireXmlV2
     }
 
     /// <summary>
-    /// La sous-requête de l'abrégé d'édition d'une civilité (CIVILITE.R_CIVILITE_ABREGE_EDIT) : NULL si la civilité n'a pas de fiche, auquel cas
+    /// La sous-requête de l'abrégé d'édition d'une civilité (CIVILITE.EditionAbregee) : NULL si la civilité n'a pas de fiche, auquel cas
     /// <see cref="NomComplet"/> et <see cref="NomDestinataireDirigeant"/> reprennent le code, comme DirigeantPC.NomDestinataire (:36-40).
     /// </summary>
     internal static string AbregeCivilite(string colonneCivilite)
-        => $"(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = {colonneCivilite})";
+        => $"(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = {colonneCivilite})";
 
     /// <summary>
     /// Outils.FormerNomComplet (Outils.cs:663-669) : l'abrégé de la civilité, le nom, le complément (ou prénom), sans l'abrégé pour PM et ND.

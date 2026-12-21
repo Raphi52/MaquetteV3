@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 
 namespace RigV3.Serveur.Socle.Editions;
 
@@ -128,18 +129,22 @@ public static class FluxModelesHtml
     }
 
     /// <summary>Le libelle developpe d'un code de table de reference (ULT de type E4 du moteur C++ : R_&lt;table&gt;_DEVELOPPE_EDIT), ou E... ; vide si
-    /// le code est vide ou inconnu.</summary>
+    /// le code est vide ou inconnu. Une table du domaine des referentiels (CIVILITE, PAYS, TYPE_VOIE...) se lit dans sa table neuve (ref.*, lot 4
+    /// du plan-ed72ac5b), sa colonne par la correspondance de l'import ; les autres restent dans v2.* jusqu'a leur domaine.</summary>
     internal static async Task<string> DeveloppeAsync(SqlConnection cn, string table, string prefixe, string code, CancellationToken ct, string colonne = "DEVELOPPE_EDIT")
     {
         if (string.IsNullOrEmpty(code)) return "";
-        await using var cmd = new SqlCommand($"SELECT TOP (1) R_{prefixe}_{colonne} FROM v2.{table} WHERE R_{prefixe}_VALEUR = @c", cn);
+        var neuve = Referentiels.DeV2(table);
+        var sql = neuve is null ? $"SELECT TOP (1) R_{prefixe}_{colonne} FROM v2.{table} WHERE R_{prefixe}_VALEUR = @c"
+            : $"SELECT TOP (1) {neuve.ColonneV3($"R_{prefixe}_{colonne}") ?? throw new ArgumentException($"{table} : pas de colonne R_{prefixe}_{colonne}", nameof(colonne))} FROM {neuve.Cible} WHERE Code = @c";
+        await using var cmd = new SqlCommand(sql, cn);
         cmd.Parameters.AddWithValue("@c", code);
         return Texte(await cmd.ExecuteScalarAsync(ct));
     }
 
     /// <summary>Une adresse sur une ligne, comme l'ULT « Adresse Ligne » du moteur C++ (type FORMATADR, gabarit « [PRE_ADRESSE] [NUM_VOIE]
     /// [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] [SUITE_ADRESSE] [BOITE_POSTALE] [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] [PAYS] ») :
-    /// le type de voie en clair (R_TYPEVOIE_DEVELOPPE_EDIT : « HAM » → « hameau »), le pays seulement hors France, les champs vides sautes.
+    /// le type de voie en clair (EditionDeveloppee : « HAM » → « hameau »), le pays seulement hors France, les champs vides sautes.
     /// L'adresse est celle de la base V3 (rec.Adresse, l'ADRESSE_BASE de RIG v2).</summary>
     internal static async Task<string> AdresseLigneAsync(SqlConnection cn, int id, CancellationToken ct)
     {

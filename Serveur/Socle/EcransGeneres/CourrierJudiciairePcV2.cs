@@ -180,14 +180,11 @@ internal static class CourrierJudiciairePcV2
     internal static async Task<string> SignatureJudiciaireAsync(GesteEnCours geste, CancellationToken ct)
     {
         const string br = "<br />";
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct);
-        string Col(string c) => colonnes.Contains(c) ? $"ISNULL(CONVERT(nvarchar(400), ig.{c}), '')" : "N''";
         string ligne = "", cp = "", ville = "", site = "";
-        if (colonnes.Count > 0)
-        {
-            await using var r = await geste.LireAsync($"SELECT TOP (1) {Col("LIGNE_ADRESSE")}, {Col("CODE_POSTAL")}, {Col("VILLE")}, {Col("SITE_LOCAL")} FROM v2.INFO_GREFFE AS ig", ct);
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) ISNULL(ig.LigneAdresse, N''), ISNULL(ig.CodePostal, N''), ISNULL(ig.Ville, N''), ISNULL(ig.SiteLocal, N'') FROM ref.InformationGreffe AS ig
+            """, ct))
             if (await r.ReadAsync(ct)) (ligne, cp, ville, site) = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3));
-        }
         var signature = await DepotsPcV2.GreffeNomAsync(geste, ct) + ' ' + br + "Service judiciaire" + br + ligne + br + cp + ' ' + ville + br + "https://www.infogreffe.fr" + br;
         return site.Length > 0 ? signature + site + br : signature;
     }

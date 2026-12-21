@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.Courriels;
@@ -40,18 +41,21 @@ public sealed record ValeursGreffe(
 /// | {{NOM_GREFFIER}} | GREFFE_PARAMETRE.GRPAR_TPG_NOM_GREFFIER | soc.ParametreGreffe (SOC-003), base V3 du greffe |
 /// | logo | GRF_PATH_EDITION_LOT1 + code + \Images\logo.* (RigGreffe.cs:299-302, 1661-1677) | GRF_PATH_EDITION_LOT1 de soc.GreffeInfoV2 (SOC-003), base commune, memes regles de fichier |
 /// | {{VILLE_TRIBUNAL}} | PARAM_EDITIONS.PRMED_VILLE_MAJ | v2.PARAM_EDITIONS, copie telle quelle de la base V3 du greffe (transfert REC-001) |
-/// | [ETIQUETTE] des adresses | INFO_GREFFE (InfoGreffe.GetProperty) | v2.INFO_GREFFE, copie telle quelle de la base V3 du greffe (transfert REC-001) |
+/// | [ETIQUETTE] des adresses | INFO_GREFFE (InfoGreffe.GetProperty) | ref.InformationGreffe (REF-001, import a sens unique), ses colonnes sous leur nom V2 (l'etiquette est une donnee des modeles) |
 ///
 /// AUCUNE BASE V2 N'EST OUVERTE (lot 6 du plan-72560f4a, 19/12/2026 : la V3 vit sans la base V2 du greffe). Les deux tables se
 /// lisent dans la base V3, comme les autres ecrans les lisent deja (BodaccV2, ChampsPcV2, CourrierJudiciairePcV2...), et
-/// par <see cref="LectureV2"/> (un SELECT seul). Une base V3 que le transfert n'a pas encore remplie ne les a pas : le
-/// manque le dit, le courriel part sans ces valeurs (comme la V2 qui journalisait et mettait "").
+/// par <see cref="LectureV2"/> (un SELECT seul). Une base V3 que le transfert (PARAM_EDITIONS) ou l'import (INFO_GREFFE) n'a
+/// pas encore remplie ne les a pas : le manque le dit, le courriel part sans ces valeurs (comme la V2 qui journalisait et
+/// mettait "").
 /// </summary>
 public static partial class LectureValeursGreffe
 {
-    /// <summary>Les colonnes que l'on ne met jamais dans un courriel : les mots de passe d'INFO_GREFFE (PWD_SQL, PWD_GREFFE).
-    /// La V2 les aurait rendus pour une etiquette [PWD_SQL] ; la V3 les ecarte (ecart voulu, socle-courriels.md).</summary>
-    [GeneratedRegex("^PWD_", RegexOptions.IgnoreCase)] private static partial Regex ColonneSecrete();
+    /// <summary>La ligne du greffe sous les noms V2 de ses colonnes (ref.InformationGreffe, Serveur/Import/ReglesReferentiels.cs). Les mots de
+    /// passe d'INFO_GREFFE (PWD_SQL, PWD_GREFFE) n'y sont pas : l'import ne les reprend pas. La V2 les aurait rendus pour une etiquette
+    /// [PWD_SQL] ; la V3 ne les a plus (ecart voulu, socle-courriels.md).</summary>
+    private static readonly string RequeteInfoGreffe =
+        $"SELECT TOP (1) {Referentiels.DeV2("INFO_GREFFE")!.ColonnesSousNomsV2("i")} FROM ref.InformationGreffe AS i ORDER BY i.Id";
 
     [GeneratedRegex(@"\[([^[\]]*)\]")] private static partial Regex Etiquette();
 
@@ -76,16 +80,11 @@ public static partial class LectureValeursGreffe
         var ville = "";
         try
         {
-            if (!await TableAsync(baseV3, "INFO_GREFFE", ct)) manques.Add(TableAbsente("INFO_GREFFE"));
-            else
-            {
-                await using (var r = await LectureV2.LireAsync(baseV3, "SELECT * FROM v2.INFO_GREFFE", ct))
-                    if (await r.ReadAsync(ct))
-                        for (var i = 0; i < r.FieldCount; i++)
-                            if (!ColonneSecrete().IsMatch(r.GetName(i)))
-                                info[r.GetName(i)] = r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), System.Globalization.CultureInfo.InvariantCulture) ?? "";
-                if (info.Count == 0) manques.Add("INFO_GREFFE vide dans la base V3 du greffe (v2.INFO_GREFFE)");
-            }
+            await using (var r = await LectureV2.LireAsync(baseV3, RequeteInfoGreffe, ct))
+                if (await r.ReadAsync(ct))
+                    for (var i = 0; i < r.FieldCount; i++)
+                        info[r.GetName(i)] = r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            if (info.Count == 0) manques.Add("INFO_GREFFE vide dans la base V3 du greffe (ref.InformationGreffe, que l'import remplit)");
             if (!await TableAsync(baseV3, "PARAM_EDITIONS", ct)) manques.Add(TableAbsente("PARAM_EDITIONS"));
             else
             {

@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     LE MONTANT (RetournerMontantNotif :970-999) : le code tarif du type de notification, sauf s'il est dans « CodesTarifsHorsCorresp »
 //     (MetierFactory.GetCodeTarif, RigMetierCom\MetierFactory.cs:817-824, lu dans commun.RIG_PARAMETRE : la ligne du greffe, sinon la ligne
 //     commune), à sa correspondance de la date CFE (sinon la date d'arrivée de l'action) -- FacturationV2.CorrespondanceAsync --, puis l'article
-//     principal en vigueur AUJOURD'HUI (ARTICLE.ChargementSQL(CodeFinal, Now)) au TAUX DE TVA DU GREFFE DESTINATAIRE (R_CODEGREFFE_TAUX_TVA) :
+//     principal en vigueur AUJOURD'HUI (ARTICLE.ChargementSQL(CodeFinal, Now)) au TAUX DE TVA DU GREFFE DESTINATAIRE (TauxTva) :
 //     (HT + débours soumis) x (1 + TVA) + BODACC + INPI + débours, au centime (CalculerTTCArticleApresChargement, ARTICLE.cls:1064-1113 ; le
 //     calcul des charges est celui de l'édition des tarifs, LecteurEditionTarifs.Prix). Un titre, un code absent : 0 (gratuite).
 //     REGLE D'ETAT : à régler, rejetée ou supprimée et payante -> AFaire « À régler » (la rejetée en rouge : refusée par le greffe destinataire,
@@ -119,7 +119,7 @@ internal static class NotificationsLcV2
             SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.DMND_ID_AFFRE AS Affaire,
                    d.DMND_NUM_DEMANDE AS NumDemande, f.FACTU_NUMERO_FACTURE AS Facture, i.INSRC_NUM_CHRONO AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
                    s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.PSSGC_DATE_CFE AS DateCfe, cn.Abrege AS AbregeClient,
-                   cg.R_CODEGREFFE_LIBELLE_ECRAN AS Greffe, cg.R_CODEGREFFE_NOM_GREFFE AS NomGreffe, cg.R_CODEGREFFE_TAUX_TVA AS TauxTva,
+                   cg.LibelleEcran AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
                    d.DMND_NOM AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
                    CASE WHEN EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,
@@ -132,7 +132,7 @@ internal static class NotificationsLcV2
             INNER JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier AND s.Id = d.DMND_ID_DSRCS
             INNER JOIN v2.EXPRIMER AS x ON x.X_EXPRM_ID_DMND = d.DMND_ID_DMND
             INNER JOIN rec.Client AS cn ON cn.Id = x.X_EXPRM_ID_CLIEN
-            INNER JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = n.NTFXML_CODE_GREFFE
+            INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
             INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
             LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
@@ -240,8 +240,7 @@ internal static class NotificationsLcV2
     private static async Task<string> HorsCorrespondanceAsync(SqlConnection cnx, SqlTransaction? tx, CancellationToken ct)
     {
         if (!await LecteurArticles.TableAsync(cnx, tx, ArticlesInscriptionV2.Table, ct)) return "";
-        var duGreffe = await LecteurArticles.TableAsync(cnx, tx, "v2.INFO_GREFFE", ct)
-            ? "OR PARAM_CODE_GREFFE IN (SELECT CODE_GREFFE FROM v2.INFO_GREFFE)" : "";
+        const string duGreffe = "OR PARAM_CODE_GREFFE IN (SELECT CodeGreffe FROM ref.InformationGreffe)";
         await using var r = await LecteurArticles.Lire(cnx, tx, $"""
             SELECT TOP (1) ISNULL(PARAM_VALEUR_STRING, '') FROM {ArticlesInscriptionV2.Table}
             WHERE PARAM_NOM = 'CodesTarifsHorsCorresp' AND (PARAM_CODE_GREFFE IS NULL {duGreffe})
@@ -560,13 +559,13 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
 
         // L'adresse du greffe (CODE_GREFFE LEFT JOIN TYPE_VOIE) : la voie, le code postal, la localité (« CEDEX »), la suite, la boîte postale.
         string? numVoie = null, complement = null, typeVoie = null, nomVoie = null, cp = null, localite = null, suite = null, bp = null, ligne = " ", ville = "";
-        var typesVoie = await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "v2.TYPE_VOIE", ct);
+        var typesVoie = await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "ref.TypeVoie", ct);
         var trouve = false;
         await using (var r = await geste.LireAsync($"""
-            SELECT cg.R_CODEGREFFE_NUM_VOIE, cg.R_CODEGREFFE_COMPLEMENT_NO, cg.R_CODEGREFFE_TYPE_VOIE, cg.R_CODEGREFFE_NOM_VOIE, cg.R_CODEGREFFE_CODE_POSTAL,
-                   cg.R_CODEGREFFE_LOCALITE_POSTALE, cg.R_CODEGREFFE_CEDEX, cg.R_CODEGREFFE_SUITE_ADRESSE, cg.R_CODEGREFFE_BOITE_POSTALE,
-                   {(typesVoie ? "(SELECT TOP (1) tv.R_TYPEVOIE_LIBELLE_ECRAN FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = cg.R_CODEGREFFE_TYPE_VOIE)" : "CAST(NULL AS varchar(35))")} AS LibelleVoie
-            FROM v2.CODE_GREFFE AS cg WHERE cg.R_CODEGREFFE_VALEUR = @g
+            SELECT cg.NumeroVoie, cg.ComplementNumero, cg.TypeVoie, cg.NomVoie, cg.CodePostal,
+                   cg.LocalitePostale, cg.Cedex, cg.SuiteAdresse, cg.BoitePostale,
+                   {(typesVoie ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = cg.TypeVoie)" : "CAST(NULL AS varchar(35))")} AS LibelleVoie
+            FROM ref.Greffe AS cg WHERE cg.Code = @g
             """, ct, new SqlParameter("@g", n.CodeGreffe)))
             if (await r.ReadAsync(ct))
             {
@@ -656,13 +655,11 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         return string.Join("\r\n", lignes) + "\r\n ";
     }
 
-    /// <summary>La ville du greffe (g_Greffe_Ville, ModGeneral.bas:607-619 : R_CODEGREFFE_VILLE du code du greffe, INFO_GREFFE) ; vide sans elle.</summary>
+    /// <summary>La ville du greffe (g_Greffe_Ville, ModGeneral.bas:607-619 : Ville du code du greffe, INFO_GREFFE) ; vide sans elle.</summary>
     private static async Task<string> VilleGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await LecteurArticles.TableAsync(geste.Base, geste.Transaction, "v2.INFO_GREFFE", ct)
-            || !(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_VILLE")) return "";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(cg.R_CODEGREFFE_VILLE, '') FROM v2.INFO_GREFFE AS ig INNER JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
+            SELECT TOP (1) ISNULL(cg.Ville, N'') FROM ref.InformationGreffe AS ig INNER JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
             """, ct);
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
     }

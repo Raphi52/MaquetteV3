@@ -596,10 +596,10 @@ public static class MoteurModelesHtml
                 for (var i = 0; i < colonnes.Length; i++) g[colonnes[i].Cle] = r.GetString(i).Replace("|", "<BR>", StringComparison.Ordinal);
         var code = await GreffeEditions.CodeGreffeAsync(cn, ct, transaction);
         await using (var cmd = new SqlCommand("""
-            SELECT ISNULL(t.R_TYPEGREFFE_NOM_GREFFE_MIN, ''), ISNULL(t.R_TYPEGREFFE_NOM_GREFFE_MAJ, ''), ISNULL(t.R_TYPEGREFFE_NOM_TRIBUNAL_MIN, ''),
-                   ISNULL(t.R_TYPEGREFFE_NOM_TRIBUNAL_MAJ, '')
-            FROM v2.CODE_GREFFE AS g JOIN v2.TYPE_GREFFE AS t ON t.R_TYPEGREFFE_VALEUR = g.R_CODEGREFFE_TYPE_GREFFE
-            WHERE g.R_CODEGREFFE_VALEUR = @c
+            SELECT ISNULL(t.NomGreffeMinuscule, ''), ISNULL(t.NomGreffeMajuscule, ''), ISNULL(t.NomTribunalMinuscule, ''),
+                   ISNULL(t.NomTribunalMajuscule, '')
+            FROM ref.Greffe AS g JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe
+            WHERE g.Code = @c
             """, cn, transaction))
         {
             cmd.Parameters.AddWithValue("@c", code);

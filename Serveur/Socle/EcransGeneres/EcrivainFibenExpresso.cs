@@ -42,7 +42,7 @@ internal sealed class LecteurFibenExpresso : IRechercheEcran
     /// <summary>Le libellé du greffe de la colonne GREFFE de ##EDIFIBEN (frmEDI_FIBEN.frm m_InsererLigneGreffe, « Select Case CodeGreffe »
     /// :317-640, « OUI TOUT EN DUR CAR AUCUN SERVEUR AMITEL N'EST MULTI GREFFE » ; inséré :742) : le département et la ville de chaque greffe
     /// d'Amitel, recopiés de RIG v2. Un greffe que RIG v2 n'y nomme pas (« 3102 » est en commentaire) : les deux premiers chiffres de son code et
-    /// sa ville (CODE_GREFFE.R_CODEGREFFE_VILLE) en majuscules, sinon son code seul.</summary>
+    /// sa ville (CODE_GREFFE.Ville) en majuscules, sinon son code seul.</summary>
     internal static string LibelleGreffe(string code, string? ville)
     {
         if (LibellesGreffes.TryGetValue(code, out var libelle)) return libelle;
@@ -61,8 +61,8 @@ internal sealed class LecteurFibenExpresso : IRechercheEcran
         ["1304"] = "13 SALON", ["9721"] = "972 FORT-DE-FRANCE", ["5103"] = "51 REIMS", ["0101"] = "01 BOURG-EN-BRESSE", ["2903"] = "29 QUIMPER",
     };
 
-    /// <summary>La ville d'un code greffe (CODE_GREFFE.R_CODEGREFFE_VILLE), pour un greffe absent de la liste de RIG v2.</summary>
-    internal const string VilleGreffe = "SELECT TOP (1) R_CODEGREFFE_VILLE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @code";
+    /// <summary>La ville d'un code greffe (CODE_GREFFE.Ville), pour un greffe absent de la liste de RIG v2.</summary>
+    internal const string VilleGreffe = "SELECT TOP (1) Ville FROM ref.Greffe WHERE Code = @code";
 
     /// <summary>Le mois (le précédent par défaut) : son premier jour et le premier jour du mois suivant (strDateDebut, strDateFin :46-47).</summary>
     internal static (DateTime Debut, DateTime Fin) Mois(RechercheEcran r, DateTime aujourdhui)
@@ -102,14 +102,13 @@ internal sealed class LecteurFibenExpresso : IRechercheEcran
         await using (var r = await LectureV2.LireAsync(baseGreffe, Comptes, ct, new SqlParameter("@debut", debut), new SqlParameter("@fin", fin)))
             t = await LireAsync(r, ct);
         // Le code du greffe : celui de la base (INFO_GREFFE), à défaut celui de la reprise commune -- l'ordre de BodaccV2.CodeGreffeAsync, que
-        // l'écrivain lit (décision du lot 47 : INFO_GREFFE d'abord). LectureV2 n'admet qu'un SELECT seul : l'existence de la table d'abord.
+        // l'écrivain lit (décision du lot 47 : INFO_GREFFE d'abord, ref.InformationGreffe dans la base V3).
         var code = "";
-        if (await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID(N'v2.INFO_GREFFE')", ct) is int)
-            await using (var g = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) NULLIF(LTRIM(RTRIM(CODE_GREFFE)), '') FROM v2.INFO_GREFFE", ct))
-                code = await g.ReadAsync(ct) && !g.IsDBNull(0) ? g.GetString(0) : "";
+        await using (var g = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) NULLIF(LTRIM(RTRIM(CodeGreffe)), N'') FROM ref.InformationGreffe", ct))
+            code = await g.ReadAsync(ct) && !g.IsDBNull(0) ? g.GetString(0) : "";
         if (code.Length == 0) code = await RigV3.Serveur.Recopie.LectureCommune.GreffeAsync(baseGreffe, ct) ?? "";
         string? ville = null;
-        if (code.Length > 0 && await LectureV2.ValeurAsync(baseGreffe, "SELECT COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_VILLE')", ct) is not null)
+        if (code.Length > 0)
             await using (var v = await LectureV2.LireAsync(baseGreffe, VilleGreffe, ct, new SqlParameter("@code", code)))
                 ville = await v.ReadAsync(ct) && !v.IsDBNull(0) ? v.GetString(0) : null;
         var greffe = LibelleGreffe(code, ville);
@@ -162,7 +161,7 @@ internal sealed class EcrivainFibenExpresso : IEcrivainEcran
         // La colonne GREFFE : le libellé du greffe (« 38 GRENOBLE », LecteurFibenExpresso.LibelleGreffe), comme la ligne de l'écran.
         var code = await BodaccV2.CodeGreffeAsync(geste, ct) ?? "";
         string? ville = null;
-        if (code.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_VILLE"))
+        if (code.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.Greffe", ct)).Contains("Ville"))
             await using (var v = await geste.LireAsync(LecteurFibenExpresso.VilleGreffe, ct, new SqlParameter("@code", code)))
                 ville = await v.ReadAsync(ct) && !v.IsDBNull(0) ? v.GetString(0) : null;
         var greffe = LecteurFibenExpresso.LibelleGreffe(code, ville).Replace("'", "''", StringComparison.Ordinal);

@@ -198,7 +198,7 @@ internal static class CreationV2
     /// <summary>
     /// LE NOM D'UNE PARTIE PERSONNE MORALE, comme Outils.RecupNomAvecFormeJuridique (Source\Outils\DLL\RigMetier\JUDICIAIRE\Fonctions
     /// diverses\Outils.cs:35-136), que Partie.GenererNomPartie (Partie.cs:1196-1222) applique a la designation d'un dossier PM : la forme
-    /// juridique lue dans FORME_JURIDIQUE_UTI (genre, R_FORMEJURID_COMPTA_C = « GIE », abrege d'edition) ; un GIE prend toujours son article
+    /// juridique lue dans FORME_JURIDIQUE_UTI (genre, AComptaC = « GIE », abrege d'edition) ; un GIE prend toujours son article
     /// et sa forme ; sinon le reglage PRT_LA_SOCIETE du greffe (PARAMETRAGE, repris dans soc.Reglage) : « 1 » -> « la société X »
     /// (128 caracteres) ; « 3 » -> « X forme » si la forme n'est pas deja dans X ; autre -> « la forme X » (« le » au masculin, l'article
     /// seul si X commence deja par la forme), « la Société X » sans forme. <paramref name="majuscule"/> : l'article en majuscule
@@ -213,17 +213,17 @@ internal static class CreationV2
         var genreMasculin = false;
         var estGie = false;
         var forme = formeJuridique ?? "";
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct);
-        if (forme.Length > 0 && colonnes.Contains("R_FORMEJURID_ABREGE_EDIT") && colonnes.Contains("R_FORMEJURID_GENRE") && colonnes.Contains("R_FORMEJURID_COMPTA_C"))
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "ref.FormeJuridique", ct);
+        if (forme.Length > 0 && colonnes.Contains("EditionAbregee") && colonnes.Contains("EstMasculin") && colonnes.Contains("AComptaC"))
         {
             await using var r = await geste.LireAsync("""
-                SELECT R_FORMEJURID_GENRE, R_FORMEJURID_COMPTA_C, R_FORMEJURID_ABREGE_EDIT FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f
+                SELECT EstMasculin, AComptaC, EditionAbregee FROM ref.FormeJuridique WHERE Code = @f
                 """, ct, new SqlParameter("@f", forme));
             if (await r.ReadAsync(ct))
             {
-                genreMasculin = r["R_FORMEJURID_GENRE"] is true;
-                estGie = r["R_FORMEJURID_COMPTA_C"] is true;
-                forme = FormeLigne.Texte(r, "R_FORMEJURID_ABREGE_EDIT");
+                genreMasculin = r["EstMasculin"] is true;
+                estGie = r["AComptaC"] is true;
+                forme = FormeLigne.Texte(r, "EditionAbregee");
             }
         }
         string? laSociete;

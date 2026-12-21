@@ -252,7 +252,7 @@ public static class GestionCourriels
     /// <summary>
     /// Ce que le formulaire d'un modele propose pour le greffe <paramref name="code"/> : ses boites (<see cref="BoitesDuGreffe.Proposees"/>)
     /// par leur ADRESSE, lues ou la
-    /// V3 les lit aujourd'hui (v2.INFO_GREFFE de sa base V3, <see cref="LectureValeursGreffe.LireAsync"/>), et l'etat de son habillage.
+    /// V3 les lit aujourd'hui (ref.InformationGreffe de sa base V3, <see cref="LectureValeursGreffe.LireAsync"/>), et l'etat de son habillage.
     /// Une boite que le greffe n'a pas rend une adresse vide ; une table absente ou illisible, toutes (la cause va au journal, comme l'envoi).
     /// </summary>
     public static async Task<BoitesDuGreffe> BoitesAsync(string code, SqlConnection cn, BaseRig commune, CancellationToken ct)

@@ -197,8 +197,8 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     /// nom, Juge.NomCompletSansPrenom). Null sans audience.</summary>
     private static async Task<string?> TitreAudienceAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
     {
-        var civilite = (await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_ABREGE_EDIT")
-            ? "(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = jc.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))";
+        var civilite = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee")
+            ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = jc.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))";
         await using var r = await geste.LireAsync($"""
             SELECT a.AUDNC_AUDIENCE, a.AUDNC_DATE, a.AUDNC_HEURE, se.R_SECTION_LIBELLE_ECRAN AS Section, ch.R_CHAMBRE_LIBELLE_ECRAN AS Chambre,
                    jc.JUG_NOM, {civilite} AS Civilite

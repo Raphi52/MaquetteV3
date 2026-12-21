@@ -20,14 +20,7 @@ IF OBJECT_ID(N'v2.ETAT_CJN') IS NULL
 IF OBJECT_ID(N'v2.CODE_REJET') IS NULL
     CREATE TABLE v2.CODE_REJET (R_CODEREJET_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEREJET_LIBELLE_ECRAN varchar(100) NOT NULL);
 -- Les pays, a l'identique des jeux qui les creent plus loin (PROC_DBE_INJ.sql, PROC_DBE_RELANCE.sql).
-IF OBJECT_ID(N'v2.PAYS') IS NULL CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_PAYS_CEE bit NULL);
 -- Les communes : la table de PROC_BE.sql (joue avant), completee des colonnes que lisent 0GCOMINSEE et 0CJNPOSTE.
-IF OBJECT_ID(N'v2.COMMUNE') IS NULL
-    CREATE TABLE v2.COMMUNE (R_COMMUNE_ID_COMMN int NOT NULL PRIMARY KEY, R_COMMUNE_COMMUNE varchar(50) NULL, R_COMMUNE_CODE_POSTAL varchar(6) NOT NULL,
-        R_COMMUNE_DEPARTEMENT varchar(3) NULL);
-IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_INSEE') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_INSEE varchar(5) NULL;
-IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_ARRONDISSEMENT') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_ARRONDISSEMENT varchar(2) NULL;
-IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CJN_COURRIER') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CJN_COURRIER bit NULL;
 
 EXEC sp_executesql N'
 -- Les etats du casier et les codes rejet utilises, aux libelles de RIG_DEV (ETAT_CJN et CODE_REJET lus le 04/12/2026).
@@ -38,12 +31,14 @@ INSERT INTO v2.CODE_REJET (R_CODEREJET_VALEUR, R_CODEREJET_LIBELLE_ECRAN)
 SELECT v.v, v.l FROM (VALUES (''12'', ''nom patronymique alphabétique''), (''22'', ''ville étrangère alphabétique''),
     (''34'', ''code insee naissance inconnu''), (''40'', ''format date de naissance'')) AS v (v, l)
 WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_REJET AS c WHERE c.R_CODEREJET_VALEUR = v.v);
-INSERT INTO v2.PAYS (R_PAYS_VALEUR, R_PAYS_CEE)
-SELECT v.p, v.c FROM (VALUES (''FRA'', 1), (''AFG'', 0)) AS v (p, c) WHERE NOT EXISTS (SELECT 1 FROM v2.PAYS WHERE R_PAYS_VALEUR = v.p);
+INSERT INTO ref.Pays (Code, EstCee)
+SELECT v.p, v.c FROM (VALUES (''FRA'', 1), (''AFG'', 0)) AS v (p, c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.p);
 -- Les communes : TULLE (19), LYON 3e (69, arrondissement 03), FORT DE FRANCE (972, traitee par courrier par le casier national :
--- R_COMMUNE_CJN_COURRIER = 1), SAINT FLOUR (15) pour la recherche « ST » -> « SAINT ». Codes INSEE de RIG_DEV.
-INSERT INTO v2.COMMUNE (R_COMMUNE_ID_COMMN, R_COMMUNE_COMMUNE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_DEPARTEMENT, R_COMMUNE_CODE_INSEE,
-                        R_COMMUNE_ARRONDISSEMENT, R_COMMUNE_CJN_COURRIER) VALUES
+-- ACourrierCjn = 1), SAINT FLOUR (15) pour la recherche « ST » -> « SAINT ». Codes INSEE de RIG_DEV.
+INSERT INTO ref.Departement (Code) SELECT v.d FROM (VALUES (''19''), (''69''), (''972''), (''15'')) AS v (d)
+WHERE NOT EXISTS (SELECT 1 FROM ref.Departement WHERE Code = v.d);
+INSERT INTO ref.Commune (IdV2, Nom, CodePostal, Departement, CodeInsee,
+                        Arrondissement, ACourrierCjn) VALUES
     (1400001, ''TULLE'', ''19000'', ''19'', ''19272'', NULL, 0), (1400002, ''LYON'', ''69003'', ''69'', ''69383'', ''03'', 0),
     (1400003, ''FORT DE FRANCE'', ''97200'', ''972'', ''97209'', NULL, 1), (1400004, ''SAINT FLOUR'', ''15100'', ''15'', ''15187'', NULL, 0);
 INSERT INTO v2.CASIER_JUDICIAIRE (CSRJD_ID_CSRJD, CSRJD_NUM_ORDRE, CSRJD_SEXE, CSRJD_PATRONYME, CSRJD_PRENOMS_ETAT_CIVIL, CSRJD_NOM_USAGE,

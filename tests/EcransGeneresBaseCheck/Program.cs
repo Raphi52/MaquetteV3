@@ -51,7 +51,7 @@ using RigV3Desktop.Pont.EcransGeneres;
 //
 // LE SOCLE FONCTIONNEL (plan « RIG v3 100 % fonctionnel », lot 2, 26/11/2026) : la recherche, la fiche et les GESTES. Le
 // banc trouve aussi les ECRIVAINS (EcrivainEcran.cs) et les joue par la route POST, au nom de l'agent du banc :
-//   5. le socle : la garde d'ecriture (v2.*, rec.* et commun.* seulement), la route des gestes (401, 404, sans ecrivain =
+//   5. le socle : la garde d'ecriture (v2.*, rec.*, commun.* et ref.* seulement), la route des gestes (401, 404, sans ecrivain =
 //      Demonstration), le pont (geste, fiche, recherche) ;
 //   6. pour BRANCHER LES GESTES D'UN ECRAN, a cote de ses jeux de lecture, deux fichiers neufs (aucune ligne d'ici) :
 //      - <PROCEDURE>.gestes (obligatoire pour tout ecrivain) : des BLOCS separes par une ligne « --- », joues dans l'ordre,
@@ -531,14 +531,16 @@ Exiger(depots.Values.All(d => d.Length == 0),
 
 // ============================================================ 3c. LE SOCLE FONCTIONNEL : RECHERCHES, GESTES (en-tete, 5 et 6)
 
-// La garde d'ecriture : seules v2.*, rec.* et commun.* de la base du greffe (chaque refus a son jumeau accepte).
+// La garde d'ecriture : seules v2.*, rec.*, commun.* et ref.* (REF-001, lot 4 du plan-ed72ac5b) de la base du greffe (chaque refus a son
+// jumeau accepte).
 bool Ecrit(string sql) { try { GesteEnCours.ExigerEcritureV2(sql); return true; } catch (InvalidOperationException) { return false; } }
 Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INSTN = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
        && Ecrit("INSERT INTO rec.DossierRcs (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
        && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
        && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
+       && Ecrit("UPDATE ref.ParametreUtilisateur SET Valeur = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
        && !Ecrit("DROP TABLE v2.INSTANCE") && !Ecrit("SELECT 1"),
-    "socle : un ecrivain n'ecrit que v2.*, rec.* et commun.* (UPDATE v2 / rec et DELETE commun acceptes, soc et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
+    "socle : un ecrivain n'ecrit que v2.*, rec.*, commun.* et ref.* (UPDATE v2 / rec / ref et DELETE commun acceptes, soc, imp et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
 
 var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ServeurRig).Assembly);
 Exiger(ecrivains.ParProcedure.ContainsKey("PROC_MJUD"),
@@ -3236,7 +3238,9 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // ============================================================ 3j. LES DIRIGEANTS D'UN DEPOT PC, PAR LOT (PROC_DEP, lot 37 du plan-0b5d53ce, 09/12/2026)
 // La saisie des dirigeants (ETP_DIRIGEANTS_PC, DepotsPcV2.DirigeantsAsync) par la route /lots : L1 ajoute un dirigeant a CHM DELTA (1990P14104,
 // apres les blocs de Jeux/Apres/PROC_DEP.gestes : HOLDING DURAND seul, ordre 1) et s'ecrit, numerote 2 ; L2 saisit une fonction inconnue :
-// refusee sur SA ligne, la cellule « Organes et dirigeants › Dirigeants » en rouge, rien d'ecrit pour elle.
+// refusee sur SA ligne, la cellule « Organes et dirigeants › Dirigeants » en rouge, rien d'ecrit pour elle. L3 (lot 4 du plan-ed72ac5b, 21/12/2026) :
+// une civilite inconnue, refusee de meme -- la liste est lue dans ref.Civilite (ListeDeCodes) ; lue sous son ancien nom de colonne, le controle
+// ne refusait plus rien. Jumeau accepte : L1 (MR).
 // fix-ok: extension, pas un correctif (lot 37, 09/12/2026) -- cause mesuree : aucun cas du banc ne jouait un lot PROC_DEP ; ce bloc prouve la
 // saisie des dirigeants par lot et son refus champ par champ.
 {
@@ -3247,7 +3251,10 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         ["Événement survenu › Date"] = date, [CleDirigeants] = dirigeant,
     });
     var lotDep = new LotGestes(TypeGeste.Creer, new Dictionary<string, string>(),
-        [LigneDepot("L1", "2026-11-28", "GER18 ; MR ; MARTIN ; Paul ; naissance=02/02/1980 ; lieu=GRENOBLE"), LigneDepot("L2", "2026-11-29", "ZZZ ; MR ; BLANC ; Luc")]);
+        [LigneDepot("L1", "2026-11-28", "GER18 ; MR ; MARTIN ; Paul ; naissance=02/02/1980 ; lieu=GRENOBLE"), LigneDepot("L2", "2026-11-29", "ZZZ ; MR ; BLANC ; Luc"),
+         LigneDepot("L3", "2026-11-30", "GER18 ; ZZ ; NOIR ; Max")]);
+    const string EvenementsL3 = "SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261130'";
+    var evenementL3Avant = await Valeur(EvenementsL3);
     var dirigeantsAvant = await Valeur("SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104");
     var reponseDep = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(Greffe, "PROC_DEP"), lotDep, json);
     var lignesDep = reponseDep.IsSuccessStatusCode ? (await reponseDep.Content.ReadFromJsonAsync<ResultatLot>(json))?.Lignes : null;
@@ -3256,15 +3263,18 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104
         """);
     var evenementL2 = await Valeur("SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_PRCLL = 1400104 AND CONVERT(date, EVNPR_DATE) = '20261129'");
+    var evenementL3 = await Valeur(EvenementsL3);
     var detailDep = lignesDep is null ? "illisible"
         : string.Join(" | ", lignesDep.Select(l => $"{l.Cle} {(l.Resultat.Fait ? "fait" : "refusé")} « {l.Resultat.Message} » [{string.Join(" / ", l.Resultat.Erreurs.Select(e => $"{e.Champ} = {e.Message}"))}]"));
-    Exiger(reponseDep.IsSuccessStatusCode && lignesDep is { Length: 2 }
+    Exiger(reponseDep.IsSuccessStatusCode && lignesDep is { Length: 3 }
            && lignesDep[0].Resultat.Fait && lignesDep[0].Resultat.Message.Contains("dirigeant ajouté : GER18 MARTIN Paul", StringComparison.Ordinal)
            && !lignesDep[1].Resultat.Fait
            && lignesDep[1].Resultat.Erreurs.Any(e => e.Champ == CleDirigeants && e.Message.Contains("« ZZZ » n'est pas une fonction de dirigeant", StringComparison.Ordinal))
-           && dirigeantsAvant == "1" && dirigeantsApres == "1:HOLDING DURAND:,2:MARTIN:38" && evenementL2 == "0",
-        $"PROC_DEP, un lot de 2 lignes (un dirigeant ajouté, une fonction inconnue) : L1 écrite (dirigeants {dirigeantsAvant} -> {dirigeantsApres}), " +
-        $"L2 refusée sur sa cellule, son dépôt non écrit ({evenementL2}) -- {detailDep}");
+           && !lignesDep[2].Resultat.Fait
+           && lignesDep[2].Resultat.Erreurs.Any(e => e.Champ == CleDirigeants && e.Message.Contains("« ZZ » n'est pas une civilité", StringComparison.Ordinal))
+           && dirigeantsAvant == "1" && dirigeantsApres == "1:HOLDING DURAND:,2:MARTIN:38" && evenementL2 == "0" && evenementL3 == evenementL3Avant,
+        $"PROC_DEP, un lot de 3 lignes (un dirigeant ajouté, une fonction inconnue, une civilité inconnue) : L1 écrite (dirigeants {dirigeantsAvant} -> " +
+        $"{dirigeantsApres}), L2 et L3 refusées sur leur cellule, leurs dépôts non écrits ({evenementL2} ; {evenementL3Avant} -> {evenementL3}) -- {detailDep}");
 }
 
 // ============================================================ 3k. LES BALISES DE LA PC, TOUTES REMPLIES (PROC_DEP, lot 37 du plan-0b5d53ce, 09/12/2026)
@@ -3279,7 +3289,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Sql("""
         IF OBJECT_ID(N'v2.REGIME_PC') IS NULL CREATE TABLE v2.REGIME_PC (R_REGIMEPC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_REGIMEPC_DEVELOPPE_EDIT varchar(200) NULL);
         IF COL_LENGTH('v2.LIEN_PRINCIPALE', 'R_LIENPRINCI_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.LIEN_PRINCIPALE ADD R_LIENPRINCI_DEVELOPPE_EDIT varchar(200) NULL;
-        IF COL_LENGTH('v2.CATEGORIE_JURIDIQUE', 'R_CATEGORIEJ_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CATEGORIE_JURIDIQUE ADD R_CATEGORIEJ_DEVELOPPE_EDIT varchar(200) NULL;
         IF OBJECT_ID(N'v2.TYPE_PATRIMOINE_EI') IS NULL CREATE TABLE v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEPATEI_TEXTE_DE_LOI varchar(500) NULL);
         IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_REGIME_PC') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_REGIME_PC varchar(5) NULL;
         IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_ID_PRCLL_PC_JOINTE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_ID_PRCLL_PC_JOINTE int NULL;
@@ -3296,7 +3305,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Sql("""
         INSERT INTO v2.REGIME_PC (R_REGIMEPC_VALEUR, R_REGIMEPC_DEVELOPPE_EDIT) VALUES ('R15', 'régime général du banc');
         INSERT INTO v2.LIEN_PRINCIPALE (R_LIENPRINCI_VALEUR, R_LIENPRINCI_LIBELLE_ECRAN, R_LIENPRINCI_DEVELOPPE_EDIT) VALUES ('L15', 'Filiale du banc', 'filiale du banc');
-        INSERT INTO v2.CATEGORIE_JURIDIQUE (R_CATEGORIEJ_VALEUR, R_CATEGORIEJ_DEVELOPPE_EDIT) VALUES ('C15TT', 'entrepreneur individuel du banc');
+        INSERT INTO ref.CategorieJuridique (Code, EditionDeveloppee) VALUES ('C15TT', 'entrepreneur individuel du banc');
         INSERT INTO v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR, R_TYPEPATEI_TEXTE_DE_LOI) VALUES ('P15', 'patrimoine professionnel du banc (article L. 526-22)');
         INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_PM, NINSC_NUM_SIREN) VALUES (1515370, 0, '515370123');
         INSERT INTO rec.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA', '1');

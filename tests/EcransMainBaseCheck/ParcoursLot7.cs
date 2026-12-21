@@ -370,18 +370,12 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             IF OBJECT_ID('v2.ETABLISSEMENT') IS NULL
                 CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_ID_NINSC int NULL,
                     ETBLS_TYPE_ADRESSE varchar(5) NULL, ETBLS_SUPPRIME bit NULL, ETBLS_ID_ADRBS int NULL);
-            IF OBJECT_ID('v2.TYPE_ADRESSE') IS NULL
-                CREATE TABLE v2.TYPE_ADRESSE (R_TYPEADRESS_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEADRESS_ANCIEN_ETABLISSEMENT bit NULL);
-            IF OBJECT_ID('v2.INFO_GREFFE') IS NULL CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE_POURADRESSE varchar(4) NULL);
-            IF OBJECT_ID('v2.COMMUNE') IS NULL
-                CREATE TABLE v2.COMMUNE (R_COMMUNE_CODE_INSEE varchar(6) NULL, R_COMMUNE_COMMUNE varchar(70) NULL, R_COMMUNE_LOCALITE_POSTALE varchar(70) NULL,
-                    R_COMMUNE_CODE_POSTAL varchar(6) NULL, R_COMMUNE_CODE_GREFFE varchar(4) NULL, R_COMMUNE_CODE_PERIME bit NULL);
             IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
                 CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             IF OBJECT_ID('v2.PASSAGE_CFE') IS NULL CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_DATE_CFE datetime NULL);
             IF OBJECT_ID('v2.EVENEMENT_RCS') IS NULL
                 CREATE TABLE v2.EVENEMENT_RCS (EVNRC_ID_ACTRC int NULL, EVNRC_NUM_ORDRE smallint NULL, EVNRC_CODE_EVENEMENT_RCS varchar(5) NULL, EVNRC_DATE_EFFET datetime NULL);
-            INSERT INTO v2.TYPE_ADRESSE SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_ADRESSE WHERE R_TYPEADRESS_VALEUR = 'SPM');
+            INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
             INSERT INTO v2.CODE_MODELE_DOC SELECT v.c, v.l FROM (VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI'), ('ACNF_1_IMP', 'Certificat de non faillite'),
                 ('7CNO_6_IMP', 'Non opp réd. capital sans dépôt')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MODELE_DOC WHERE R_CODEMODELE_VALEUR = v.c);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT v.c, v.c, v.v FROM (VALUES ('NOM_FICHIER_SIGNATURE', 'Signature'),
@@ -420,8 +414,8 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             SET IDENTITY_INSERT rec.DossierRcs OFF;
             INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_ID_ADRBS)
             VALUES (3700501, 3700501, NULL, 'SPM', 0, 3700501);
-            INSERT INTO v2.COMMUNE (R_COMMUNE_CODE_INSEE, R_COMMUNE_COMMUNE, R_COMMUNE_LOCALITE_POSTALE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_CODE_GREFFE,
-                R_COMMUNE_CODE_PERIME) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', @g, 0);
+            INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe,
+                EstPerime) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', @g, 0);
             """);
         Task<string> Commande(int id) => Valeur($"SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '(null)'), '|', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '(null)')) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}");
         GesteEcran Attente(int id, string? motif) => new(TypeGeste.Decider, [id.ToString()],

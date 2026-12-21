@@ -54,11 +54,12 @@ internal static class BancConsultation
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC_CWB' FROM soc.Compte WHERE CompteWindows = @compte;
             INSERT INTO soc.Fonction (Code,Libelle,TypeV2) VALUES ('PROC_COMMANDES_WEB','Commandes web','V3');
             CREATE TABLE v2.DEMANDE (DMND_ID_DMND int PRIMARY KEY, DMND_NUM_DEMANDE varchar(11), DMND_NUM_INDICATIF varchar(14));
-            CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4), R_CODEGREFFE_VILLE varchar(40),
-                R_CODEGREFFE_LIBELLE_ECRAN varchar(40), R_CODEGREFFE_ETAT char(1));
-            INSERT INTO v2.CODE_GREFFE VALUES ('9361', 'Autre', 'Autre', '1'), ('9999', 'Essai', 'Essai', '0');
-            CREATE TABLE v2.ANCIEN_CODE_GREFFE (ANCIEN_CODE varchar(4), NOUVEAU_CODE varchar(4));
-            INSERT INTO v2.ANCIEN_CODE_GREFFE VALUES ('9359', @g);
+            
+            INSERT INTO ref.Greffe (Code, Ville, LibelleEcran, Etat) VALUES ('9361', 'Autre', 'Autre', '1'), ('9999', 'Essai', 'Essai', '0');
+            
+            -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
+            INSERT INTO ref.Greffe (Code, Etat) SELECT @g, '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = @g);
+            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9359', @g);
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int PRIMARY KEY, CMDWB_REFERENCE_COMMANDE varchar(100),
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL,
                 CMDWB_NUMERO_SUIVI varchar(100), CMDWB_SIREN varchar(9), CMDWB_ETAT char(1), CMDWB_FLUX varbinary(max),

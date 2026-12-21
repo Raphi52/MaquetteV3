@@ -453,8 +453,7 @@ internal static class DepotsPcV2
     /// colonne ou la valeur (la balise &lt;DENOMTGI&gt; est alors nommee dans la phrase de tete, comme RIG v2).</summary>
     internal static async Task<string?> NomTgiAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("NOM_TGI")) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(NOM_TGI), '') FROM v2.INFO_GREFFE", ct);
+        await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(NomTgi), N'') FROM ref.InformationGreffe", ct);
         return await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } nom ? nom : null;
     }
 
@@ -825,15 +824,15 @@ internal static class DepotsPcV2
                     creances = Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture);
                 }
 
-        // La monnaie du greffe (CODE_GREFFE.R_CODEGREFFE_MONNAIE, AnalyseCondition :3594) : le greffe de la reprise.
+        // La monnaie du greffe (CODE_GREFFE.Monnaie, AnalyseCondition :3594) : le greffe de la reprise.
         var xpf = false;
         string? greffe = null;
         await using (var r = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM commun.Reprise ORDER BY ReprisLe DESC, Id DESC", ct))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) greffe = r.GetString(0).Trim();
-        if (greffe is not null && (await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_MONNAIE"))
-            await using (var r = await geste.LireAsync("SELECT R_CODEGREFFE_MONNAIE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @g", ct,
+        if (greffe is not null && (await EditionsV2.ColonnesAsync(geste, "ref.Greffe", ct)).Contains("Monnaie"))
+            await using (var r = await geste.LireAsync("SELECT Monnaie FROM ref.Greffe WHERE Code = @g", ct,
                              new SqlParameter("@g", greffe)))
-                xpf = await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_CODEGREFFE_MONNAIE") == "XPF";
+                xpf = await r.ReadAsync(ct) && FormeLigne.Texte(r, "Monnaie") == "XPF";
 
         // DateReferenceFacturation (ProcedureCollective.cs:500-514) : la premiere saisine de ses instances, sinon ses dates.
         DateTime? saisine = null;
@@ -1231,20 +1230,17 @@ internal static class DepotsPcV2
     }
 
     /// <summary>Le nom du greffe des editions, RigGreffe.ParametresEdition.TypeEtNomGreffeMin (RigTools\TOOLS\RigGreffe.cs:1585) :
-    /// TYPE_GREFFE.R_TYPEGREFFE_NOM_GREFFE_MIN du CODE_GREFFE du greffe (INFO_GREFFE), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MIN (« | »
+    /// TYPE_GREFFE.NomGreffeMinuscule du CODE_GREFFE du greffe (INFO_GREFFE), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MIN (« | »
     /// devenus « &lt;BR&gt; », :1542) ; « Greffe du Tribunal de Commerce de Grenoble » dans RIG_DEV. Vide si la base n'a pas ces tables.</summary>
     internal static async Task<string> GreffeNomAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.TYPE_GREFFE", ct)).Contains("R_TYPEGREFFE_NOM_GREFFE_MIN")
-            || (await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Count == 0)
-            return "";
         var deNom = (await EditionsV2.ColonnesAsync(geste, "v2.PARAM_EDITIONS", ct)).Contains("PRMED_DE_NOM_MIN")
             ? "ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MIN, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '')" : "''";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) ISNULL(tg.R_TYPEGREFFE_NOM_GREFFE_MIN, '') + ' ' + {deNom}
-            FROM v2.INFO_GREFFE AS ig
-            JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
-            JOIN v2.TYPE_GREFFE AS tg ON tg.R_TYPEGREFFE_VALEUR = cg.R_CODEGREFFE_TYPE_GREFFE
+            SELECT TOP (1) ISNULL(tg.NomGreffeMinuscule, '') + ' ' + {deNom}
+            FROM ref.InformationGreffe AS ig
+            JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
+            JOIN ref.TypeGreffe AS tg ON tg.Code = cg.TypeGreffe
             """, ct);
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : "";
     }
@@ -1352,8 +1348,8 @@ internal static class DepotsPcV2
         // MNDPC_ADRESSE_MAIL, NomCoffre (vide avant MNDPC_DATE_DEMARRAGE_COFFRE, MandatairePC.cs:86-93).
         var mnd = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct);
         string M(string c) => mnd.Contains(c) ? $"m.{c}" : $"CAST(NULL AS nvarchar(255)) AS {c}";
-        var civilites = (await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_ABREGE_EDIT") && mnd.Contains("MNDPC_CIVILITE")
-            ? "(SELECT TOP (1) c.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS c WHERE c.R_CIVILITE_VALEUR = m.MNDPC_CIVILITE)" : "CAST(NULL AS varchar(10))";
+        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee") && mnd.Contains("MNDPC_CIVILITE")
+            ? "(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = m.MNDPC_CIVILITE)" : "CAST(NULL AS varchar(10))";
         var coffre = mnd.Contains("MNDPC_NOM_COFFRE")
             ? (mnd.Contains("MNDPC_DATE_DEMARRAGE_COFFRE")
                 ? "CASE WHEN m.MNDPC_DATE_DEMARRAGE_COFFRE > CAST(@aujourdhui AS date) THEN '' ELSE m.MNDPC_NOM_COFFRE END" : "m.MNDPC_NOM_COFFRE")
@@ -1672,9 +1668,9 @@ internal static class DepotsPcV2
         var suite = tete.Count == 4 && tete[3].Length > 0 ? tete[3] : null;
 
         // La fonction et la civilite : des valeurs de leur table (les listes de OPE_DIRIGEANTS_PC).
-        if (fonction.Length == 0 || await ValeurInconnueAsync(geste, "v2.FONCTION_DIRIGEANT", "R_FONCTIONDI", fonction, ct))
+        if (fonction.Length == 0 || await ValeurInconnueAsync(geste, ListeDeCodes.V2("v2.FONCTION_DIRIGEANT", "R_FONCTIONDI"), fonction, ct))
             return (null, $"« {tete[0]} » n'est pas une fonction de dirigeant de la base du greffe (FONCTION_DIRIGEANT) : « {ligne} ».");
-        if (civilite.Length == 0 || await ValeurInconnueAsync(geste, "v2.CIVILITE", "R_CIVILITE", civilite, ct))
+        if (civilite.Length == 0 || await ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("CIVILITE"), civilite, ct))
             return (null, $"« {tete[1]} » n'est pas une civilité de la base du greffe (CIVILITE : MR, MME, MLLE, PM…) : « {ligne} ».");
         var pm = civilite is "PM" or "ND";
         if (nom.Length == 0)
@@ -1713,7 +1709,7 @@ internal static class DepotsPcV2
             else if (departements.Count > 1)
                 return (null, $"La commune « {lieu} » existe dans plusieurs départements ({string.Join(", ", departements)}) : saisissez « département= » : « {ligne} ».");
         }
-        if (pays is not null && await ValeurInconnueAsync(geste, "v2.PAYS", "R_PAYS", pays, ct))
+        if (pays is not null && await ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("PAYS"), pays, ct))
             return (null, $"« {pays} » n'est pas un pays de la base du greffe (PAYS) : « {ligne} ».");
         if (pays == "FRA" && !pm)
         {
@@ -1731,7 +1727,7 @@ internal static class DepotsPcV2
             if (a < 1 || a > maxi) return (null, $"Arrondissement incohérent pour la ville de {lieu} (attendu entre 1 et {maxi}).");
         }
         var nationalite = Cle("nationalite")?.ToUpperInvariant();
-        if (nationalite is not null && await ValeurInconnueAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
+        if (nationalite is not null && await ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), nationalite, ct))
             return (null, $"« {nationalite} » n'est pas une nationalité de la base du greffe (NATIONALITE) : « {ligne} ».");
 
         // L'adresse « voie, code postal commune ».
@@ -1758,21 +1754,21 @@ internal static class DepotsPcV2
 
     /// <summary>La valeur <paramref name="valeur"/> manque-t-elle a la table de reference <paramref name="table"/> ? Une base sans la table (un banc
     /// qui ne la porte pas) ne refuse rien.</summary>
-    internal static async Task<bool> ValeurInconnueAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
+    internal static async Task<bool> ValeurInconnueAsync(GesteEnCours geste, ListeDeCodes liste, string valeur, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(prefixe + "_VALEUR")) return false;
-        return await RelancesRsurv.Scalaire(geste, $"SELECT COUNT(*) FROM {table} WHERE {prefixe}_VALEUR = @v", ct, new SqlParameter("@v", valeur)) is not int n || n == 0;
+        if (!(await EditionsV2.ColonnesAsync(geste, liste.Table, ct)).Contains(liste.Code)) return false;
+        return await RelancesRsurv.Scalaire(geste, $"SELECT COUNT(*) FROM {liste.Table} WHERE {liste.Code} = @v", ct, new SqlParameter("@v", valeur)) is not int n || n == 0;
     }
 
-    /// <summary>Les departements des communes de nom <paramref name="lieu"/> (COMMUNE, R_COMMUNE_DEPARTEMENT) ; null si la base n'a pas COMMUNE.</summary>
+    /// <summary>Les departements des communes de nom <paramref name="lieu"/> (COMMUNE, Departement) ; null si la base n'a pas COMMUNE.</summary>
     internal static async Task<List<string>?> DepartementsCommuneAsync(GesteEnCours geste, string lieu, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.COMMUNE", ct);
-        if (!colonnes.Contains("R_COMMUNE_DEPARTEMENT") || !colonnes.Contains("R_COMMUNE_COMMUNE")) return null;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "ref.Commune", ct);
+        if (!colonnes.Contains("Departement") || !colonnes.Contains("Nom")) return null;
         var liste = new List<string>();
         await using var r = await geste.LireAsync("""
-            SELECT DISTINCT RTRIM(R_COMMUNE_DEPARTEMENT) FROM v2.COMMUNE
-            WHERE UPPER(R_COMMUNE_COMMUNE) = @l AND ISNULL(R_COMMUNE_DEPARTEMENT, '') <> '' ORDER BY 1
+            SELECT DISTINCT RTRIM(Departement) FROM ref.Commune
+            WHERE UPPER(Nom) = @l AND ISNULL(Departement, '') <> '' ORDER BY 1
             """, ct, new SqlParameter("@l", lieu));
         while (await r.ReadAsync(ct)) liste.Add(r.GetString(0));
         return liste;

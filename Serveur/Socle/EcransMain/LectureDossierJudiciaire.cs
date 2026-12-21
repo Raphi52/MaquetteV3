@@ -63,7 +63,7 @@ public static class LectureDossierJudiciaire
         SELECT p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, p.PRCLL_DATE_OUVERTURE, p.PRCLL_DATE_CESS_PAIEMENT, p.PRCLL_DATE_SAUVEGARDE,
                p.PRCLL_DATE_ACTE, p.PRCLL_DATE_SOLUTION, p.PRCLL_DATE_CLOTURE, p.PRCLL_CODE_CLOTURE, p.PRCLL_ID_ADRBS,
                tp.R_TYPEPC_LIBELLE_ECRAN AS TypePc, so.R_CODESOLUTI_LIBELLE_ECRAN AS Solution, cl.R_CODECLOTUR_LIBELLE_ECRAN AS Cloture,
-               ro.R_REGIMEPC_LIBELLE_ECRAN AS RegimeOuverture, rg.R_REGIMEPC_LIBELLE_ECRAN AS Regime, cj.R_CATEGORIEJ_LIBELLE_ECRAN AS Categorie,
+               ro.R_REGIMEPC_LIBELLE_ECRAN AS RegimeOuverture, rg.R_REGIMEPC_LIBELLE_ECRAN AS Regime, cj.LibelleEcran AS Categorie,
                ap.R_CODEACTEPR_LIBELLE_ECRAN AS ActeSaisine, s.NumeroGestion, COALESCE(s.Siren, e.Siren) AS Siren, {Designation} AS Designation
         FROM v2.PROCEDURE_COLLECTIVE AS p
         LEFT JOIN v2.TYPE_PC AS tp ON tp.R_TYPEPC_VALEUR = p.PRCLL_TYPE_PC
@@ -71,7 +71,7 @@ public static class LectureDossierJudiciaire
         LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
         LEFT JOIN v2.REGIME_PC AS ro ON ro.R_REGIMEPC_VALEUR = p.PRCLL_REGIME_PC_OUV
         LEFT JOIN v2.REGIME_PC AS rg ON rg.R_REGIMEPC_VALEUR = p.PRCLL_REGIME_PC
-        LEFT JOIN v2.CATEGORIE_JURIDIQUE AS cj ON cj.R_CATEGORIEJ_VALEUR = p.PRCLL_CATEGORIE_JURIDIQUE
+        LEFT JOIN ref.CategorieJuridique AS cj ON cj.Code = p.PRCLL_CATEGORIE_JURIDIQUE
         LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = p.PRCLL_CODE_ACTE_PROCE
         LEFT JOIN rec.DossierRcs AS s ON s.Id = p.PRCLL_ID_DSRCS
         LEFT JOIN rec.Entreprise AS e ON e.Id = COALESCE(s.IdEntreprise, p.PRCLL_ID_RPRTR)
@@ -80,7 +80,7 @@ public static class LectureDossierJudiciaire
 
     // Les organes de la PC, mission en cours : les juges-commissaires puis les mandataires, dans l'ordre de OPE_PROCCOLL_READONLY.cs:233-277.
     private const string RequeteOrganes = """
-        SELECT o.Rang, o.Fonction, o.Civilite, o.Nom, o.Prenom, f.R_FONCTIONPC_LIBELLE_ECRAN AS Libelle, cv.R_CIVILITE_ABREGE_EDIT AS Abrege
+        SELECT o.Rang, o.Fonction, o.Civilite, o.Nom, o.Prenom, f.R_FONCTIONPC_LIBELLE_ECRAN AS Libelle, cv.EditionAbregee AS Abrege
         FROM (SELECT CASE j.ETJCM_FONCTION_PC WHEN 'JCT' THEN 1 WHEN 'JC' THEN 2 ELSE 3 END AS Rang, j.ETJCM_NUM_ORDRE AS Ordre, j.ETJCM_ID_ETJCM AS Id,
                      j.ETJCM_FONCTION_PC AS Fonction, g.JUG_CIVILITE AS Civilite, g.JUG_NOM AS Nom, g.JUG_PRENOM AS Prenom
               FROM v2.ETRE_JUGE_COMM AS j JOIN v2.JUGE AS g ON g.JUG_ID_JUG = j.ETJCM_ID_JUG
@@ -93,19 +93,19 @@ public static class LectureDossierJudiciaire
               WHERE m.GRRPC_ID_PRCLL = @id AND ISNULL(m.GRRPC_FIN_MISSION, 0) = 0
                 AND m.GRRPC_FONCTION_PC IN ('ADJ', 'RDC', 'LQJ', 'LIQ', 'MDJ', 'MJ', 'CEP', 'COP')) AS o
         LEFT JOIN v2.FONCTION_PC AS f ON f.R_FONCTIONPC_VALEUR = o.Fonction
-        LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = o.Civilite
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = o.Civilite
         ORDER BY o.Rang, o.Ordre, o.Id
         """;
 
     private const string RequeteInstance = """
         SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, i.INSTN_DATE_ACTE, i.INSTN_ID_PRCLL,
-               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, ap.R_CODEACTEPR_LIBELLE_ECRAN AS Acte, g.JUG_CIVILITE, cv.R_CIVILITE_ABREGE_EDIT AS Abrege,
+               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, ap.R_CODEACTEPR_LIBELLE_ECRAN AS Acte, g.JUG_CIVILITE, cv.EditionAbregee AS Abrege,
                g.JUG_NOM, g.JUG_PRENOM, p.PRCLL_NUM_PC
         FROM v2.INSTANCE AS i
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
         LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = i.INSTN_CODE_ACTE_PROCE
         LEFT JOIN v2.JUGE AS g ON g.JUG_ID_JUG = i.INSTN_ID_JUG
-        LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = g.JUG_CIVILITE
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = g.JUG_CIVILITE
         LEFT JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
         WHERE i.INSTN_ID_INSTN = @id
         """;
@@ -124,13 +124,13 @@ public static class LectureDossierJudiciaire
     // Les décisions des instances visées (/*instances*/ : la PC, ou l'instance elle-même), la plus récente d'abord.
     private const string RequeteDecisions = """
         SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, td.R_TYPEDECISI_LIBELLE_ECRAN AS Type,
-               i.INSTN_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, g.JUG_CIVILITE, cv.R_CIVILITE_ABREGE_EDIT AS Abrege, g.JUG_NOM, g.JUG_PRENOM
+               i.INSTN_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, g.JUG_CIVILITE, cv.EditionAbregee AS Abrege, g.JUG_NOM, g.JUG_PRENOM
         FROM v2.DECISION_JUDICIAIRE AS d
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
         LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
         LEFT JOIN v2.JUGE AS g ON g.JUG_ID_JUG = d.DCJDC_ID_JUG
-        LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = g.JUG_CIVILITE
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = g.JUG_CIVILITE
         WHERE /*instances*/
         ORDER BY COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, i.INSTN_NUM_ROLE DESC, d.DCJDC_NUM_ORDRE DESC, d.DCJDC_ID_DCJDC DESC
         """;

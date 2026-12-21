@@ -85,7 +85,7 @@ message: « Affaires du banc lot 4 » : Nombre de données extraites : 2 (résul
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' AND DMNED_CODE_PROCESSUS = 'REQUETES' => 2
 ---
 # LES FAVORIS (lot 16 du plan-0b5d53ce, 04/12/2026) : « Ajouter aux favoris » / « Retirer des favoris » (ultAddFavori, ultSuppFavoris,
-# OPE_REQUETE.cs:185-202) puis _SauveFavoris (:141-159) : « ProcRequetes_Fav_NN » = « id;REQ_NOM » dans v2.PARAMETRE_UTILISATEUR de
+# OPE_REQUETE.cs:185-202) puis _SauveFavoris (:141-159) : « ProcRequetes_Fav_NN » = « id;REQ_NOM » dans ref.ParametreUtilisateur (PARAMETRE_UTILISATEUR de RIG v2) de
 # l'utilisateur RIG v2 de l'agent (2000901). RIG_DEV n'a aucun favori de requete (lu le 04/12/2026) : la forme est celle du code et des
 # favoris de l'accueil de la meme table (ConsoleAccueil_Fav_NN = « P;RELCLI;RELCLI »).
 # Refus : retirer une requete qui n'est pas favorite (RIG v2 cache alors « Supprimer »). Jumeau accepte : le dernier bloc.
@@ -105,8 +105,8 @@ geste: Agir Ajouter aux favoris
 ids: 400001
 resultat: fait
 message: « Affaires du banc lot 4 » est ajoutée à vos favoris (1 favori).
-controle: SELECT STRING_AGG(PRMTR_NOM_PARAMETRE + '=' + PRMTR_VALEUR_PARAMETRE, ' | ') WITHIN GROUP (ORDER BY PRMTR_NOM_PARAMETRE) FROM v2.PARAMETRE_UTILISATEUR WHERE PRMTR_ID_UTLST = 2000901 => ConsoleAccueil_Fav_01=P;REQUETES;REQUETES | ProcRequetes_Fav_01=400001;Affaires du banc lot 4
-controle: SELECT STRING_AGG(PRMTR_NOM_PARAMETRE + '=' + PRMTR_VALEUR_PARAMETRE, ' | ') FROM v2.PARAMETRE_UTILISATEUR WHERE PRMTR_ID_UTLST = 2000902 => ProcRequetes_Fav_01=300001;Requete d'un autre agent
+controle: SELECT STRING_AGG(Nom + '=' + Valeur, ' | ') WITHIN GROUP (ORDER BY Nom) FROM ref.ParametreUtilisateur WHERE IdUtilisateurV2 = 2000901 => ConsoleAccueil_Fav_01=P;REQUETES;REQUETES | ProcRequetes_Fav_01=400001;Affaires du banc lot 4
+controle: SELECT STRING_AGG(Nom + '=' + Valeur, ' | ') FROM ref.ParametreUtilisateur WHERE IdUtilisateurV2 = 2000902 => ProcRequetes_Fav_01=300001;Requete d'un autre agent
 ---
 # Refus : la requete est deja favorite (RIG v2 cache alors « Ajouter »). Jumeau : le bloc precedent.
 geste: Agir Ajouter aux favoris
@@ -131,11 +131,11 @@ geste: Agir Ajouter aux favoris
 ids: 300001
 resultat: fait
 message: « Affaires ouvertes du jour » est ajoutée à vos favoris (3 favoris).
-controle: SELECT STRING_AGG(PRMTR_NOM_PARAMETRE + '=' + PRMTR_VALEUR_PARAMETRE, ' | ') WITHIN GROUP (ORDER BY PRMTR_NOM_PARAMETRE) FROM v2.PARAMETRE_UTILISATEUR WHERE PRMTR_ID_UTLST = 2000901 AND PRMTR_NOM_PARAMETRE LIKE 'ProcRequetes[_]Fav[_]%' => ProcRequetes_Fav_01=400001;Affaires du banc lot 4 | ProcRequetes_Fav_02=300002;Bilans deposes | ProcRequetes_Fav_03=300001;Affaires ouvertes du jour
+controle: SELECT STRING_AGG(Nom + '=' + Valeur, ' | ') WITHIN GROUP (ORDER BY Nom) FROM ref.ParametreUtilisateur WHERE IdUtilisateurV2 = 2000901 AND Nom LIKE 'ProcRequetes[_]Fav[_]%' => ProcRequetes_Fav_01=400001;Affaires du banc lot 4 | ProcRequetes_Fav_02=300002;Bilans deposes | ProcRequetes_Fav_03=300001;Affaires ouvertes du jour
 ---
 # FAIT : retirer le premier -- _SauveFavoris supprime le parametre en TROP (le dernier par nom, _03) et repose _01 et _02 dans l'ordre.
 geste: Agir Retirer des favoris
 ids: 400001
 resultat: fait
 message: « Affaires du banc lot 4 » est retirée de vos favoris (2 favoris).
-controle: SELECT STRING_AGG(PRMTR_NOM_PARAMETRE + '=' + PRMTR_VALEUR_PARAMETRE, ' | ') WITHIN GROUP (ORDER BY PRMTR_NOM_PARAMETRE) FROM v2.PARAMETRE_UTILISATEUR WHERE PRMTR_ID_UTLST = 2000901 AND PRMTR_NOM_PARAMETRE LIKE 'ProcRequetes[_]Fav[_]%' => ProcRequetes_Fav_01=300002;Bilans deposes | ProcRequetes_Fav_02=300001;Affaires ouvertes du jour
+controle: SELECT STRING_AGG(Nom + '=' + Valeur, ' | ') WITHIN GROUP (ORDER BY Nom) FROM ref.ParametreUtilisateur WHERE IdUtilisateurV2 = 2000901 AND Nom LIKE 'ProcRequetes[_]Fav[_]%' => ProcRequetes_Fav_01=300002;Bilans deposes | ProcRequetes_Fav_02=300001;Affaires ouvertes du jour

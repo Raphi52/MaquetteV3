@@ -44,7 +44,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// ÉCARTS ASSUMÉS (nommés) : le numéro RGNI est donné DANS la transaction du geste (DistributeurNumeros, NUM-001) -- un refus ne le consomme
 /// pas, là où NéoRIG le consomme (:20-22) ; l'adresse incomplète se refuse AVANT toute écriture (la règle de RigInsertAdresseBaseEx : sans ville,
 /// ou sans code postal en France), là où NéoRIG la découvre après le numéro : même refus, rien d'écrit dans les deux cas ; la date de travail
-/// WINS est celle de v2.DATE_TRAVAIL (active et non automatique, sinon le jour : RegleDatesTravail.Resoudre de NéoRIG), sans la cascade
+/// WINS est celle de ref.DateTravail (active et non automatique, sinon le jour : RegleDatesTravail.Resoudre de NéoRIG), sans la cascade
 /// domaine / activité de la catégorie (DatesTravailRepository.cs:23-44), qui ne joue que si la ligne WINS manque ; la demande naît close
 /// validée dans le même geste avec son arrivée et sa ligne du rapport (CreationV2.CreerDemandeAvecArriveeAsync, comme EcritureCommandesWeb.cs)
 /// là où NéoRIG la crée « Q » puis la clôt « V » dans la même transaction : même état final ; une erreur de la base n'est pas changée en
@@ -222,17 +222,15 @@ public static class CreationNonInscritCommandesWeb
     }
 
     /// <summary>
-    /// La date de travail WINS : celle de v2.DATE_TRAVAIL quand sa ligne est active et non automatique, sinon le jour du geste
+    /// La date de travail WINS : celle de ref.DateTravail quand sa ligne est active et non automatique, sinon le jour du geste
     /// (RegleDatesTravail.Resoudre de NéoRIG ; DateTravail._GetDateTravail de RIG v2, RigMetier\Divers\DateTravail.cs:19-44). Une base sans la
     /// table ou ses colonnes (un banc) : le jour.
     /// </summary>
     internal static async Task<DateTime> DateTravailAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DATE_TRAVAIL", ct);
-        if (!colonnes.Contains("DTTRV_DATE_TRAVAIL") || !colonnes.Contains("DTTRV_AUTOMATIQUE")) return geste.Maintenant.Date;
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) DTTRV_DATE_TRAVAIL FROM v2.DATE_TRAVAIL
-            WHERE DTTRV_CODE_DATE_TRAVAIL = @code AND DTTRV_AUTOMATIQUE = 0 {(colonnes.Contains("DTTRV_ACTIF") ? "AND DTTRV_ACTIF = 1" : "")}
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) DateTravail FROM ref.DateTravail
+            WHERE Code = @code AND EstAutomatique = 0 AND EstActif = 1
             """, ct, new SqlParameter("@code", DateTravail));
         return await r.ReadAsync(ct) && r[0] is DateTime d ? d.Date : geste.Maintenant.Date;
     }

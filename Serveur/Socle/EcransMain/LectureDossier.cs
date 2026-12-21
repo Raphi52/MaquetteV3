@@ -36,12 +36,12 @@ public static class LectureDossier
     private static readonly string Requete = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.NumeroAnterieur, s.DateCessation, s.DateRadiation, s.DateMaj,
                s.DatePremiereImmatriculation, s.ProvisoirementSans, s.Euid,
-               {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.R_FORMEJURID_LIBELLE_ECRAN, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS FormeEcran,
-               fj.R_FORMEJURID_SIEGE_ETRANGER, fj.R_FORMEJURID_INFOGREFFE AS CodeForme, fj.R_FORMEJURID_DEVELOPPE_EDIT AS Forme, cv.R_CIVILITE_LIBELLE_ECRAN,
+               {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.LibelleEcran, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS FormeEcran,
+               fj.SiegeEtranger, fj.CodeInfogreffe AS CodeForme, fj.EditionDeveloppee AS Forme, cv.LibelleEcran,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_SIGLE AS Sigle, pm.INSPM_NOM_COMMERCIAL, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_EXPIRATION_PM,
                pm.INSPM_ABSENCE_DUREE, pm.INSPM_CODE_DUREE_SOCIETE, dur.R_CODEDUREES_DEVELOPPE_EDIT AS Duree, pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_CARENCE_DIRI,
                pm.INSPM_ECO_SOCI_SOLI, pm.INSPM_SOCI_A_MISSION,
-               cp.CPTL_MONTANT, cp.CPTL_MINIMUM_STATUTAIRE, cp.CPTL_VARIABLE, mo.R_MONNAIE_INFOGREFFE AS CodeMonnaie, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
+               cp.CPTL_MONTANT, cp.CPTL_MINIMUM_STATUTAIRE, cp.CPTL_VARIABLE, mo.CodeInfogreffe AS CodeMonnaie, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE,
                pp.INSPP_ID_INSPP, pp.INSPP_PRENOM_USAGE, pp.INSPP_NOM_COMMERCIAL, pp.INSPP_FORAIN, pp.INSPP_CONJOINT_COLLABO, pp.INSPP_CONJOINT_SALARIE,
                {LectureExtraitKbis.Personne("pp", "INSPP_PATRONYME", "INSPP_PRENOMS_ETAT_CIVIL", "INSPP_NOM_USAGE", LectureExtraitKbis.Pseudonyme("pp.INSPP_PSEUDONYME", "pp.INSPP_PRENOM_PSEUDO"),
@@ -52,21 +52,21 @@ public static class LectureDossier
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.Id AND pm.INSPM_ID_INSPM IS NULL ORDER BY p.INSPP_ID_INSPP DESC) AS pp
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
-        LEFT JOIN v2.MONNAIE AS mo ON mo.R_MONNAIE_VALEUR = cp.CPTL_MONNAIE
+        LEFT JOIN ref.Monnaie AS mo ON mo.Code = cp.CPTL_MONNAIE
         LEFT JOIN v2.CODE_DUREE_SOCIETE AS dur ON dur.R_CODEDUREES_VALEUR = pm.INSPM_CODE_DUREE_SOCIETE
-        LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
-        LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL THEN 'PM' ELSE pp.INSPP_CIVILITE END
+        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL THEN 'PM' ELSE pp.INSPP_CIVILITE END
         {LectureExtraitKbis.JointuresPersonne("pp", "INSPP_DEPARTEMENT_NAISS", "INSPP_PAYS", "INSPP_NATIONALITE")}
         WHERE s.NumeroGestion = @numero
         ORDER BY s.Id DESC
         """;
 
     private const string RequeteAdresses = """
-        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, tv.R_TYPEVOIE_LIBELLE_ECRAN AS Voie, a.NomVoie,
-               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.R_PAYS_LIBELLE_ECRAN AS LibellePays
+        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, tv.LibelleEcran AS Voie, a.NomVoie,
+               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.LibelleEcran AS LibellePays
         FROM rec.Adresse AS a
-        LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = a.TypeVoie
-        LEFT JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = a.Pays
+        LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
+        LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
         WHERE a.Id IN (/*ids*/)
         """;
 
@@ -85,7 +85,7 @@ public static class LectureDossier
         var adresse = referent is { } a && (await AdressesAsync(baseGreffe, [a], ct)).TryGetValue(a, out var lue) ? lue.Texte : "";
         var registre = string.Concat(r.T("NumeroGestion").Where(char.IsAsciiLetter)) switch { "AC" => "RSAC", "I" => "RSEIRL", _ => "RCS" };
         return new DossierLu(r.N("Id")!.Value, r.T("NumeroGestion"), r.T("Siren"), nom.Length > 0 ? nom : r.T("NomEntreprise"), t.Physique,
-            new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("INSPM_NOM_COMMERCIAL", "INSPP_NOM_COMMERCIAL"), r.T("R_CIVILITE_LIBELLE_ECRAN"), adresse, r.T("NumeroAnterieur"),
+            new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("INSPM_NOM_COMMERCIAL", "INSPP_NOM_COMMERCIAL"), r.T("LibelleEcran"), adresse, r.T("NumeroAnterieur"),
                 r.D("DateImmatriculation"), r.D("DateCessation"), r.D("DateRadiation"), r.D("DateMaj")),
             new RegistreLu(new GreffeLu(t.Greffe.T("NomGreffe"), t.Greffe.T("VilleGreffe"), Ligne(t.Greffe.T)), registre, type.EndsWith('2')),
             FeuilleNationaleKbis.Rubriques(ComposeurExtraitKbis.Composer(t), DateTime.Today));

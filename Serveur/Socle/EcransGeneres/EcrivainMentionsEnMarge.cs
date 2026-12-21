@@ -621,10 +621,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>La date de travail des inscriptions (WINS, active) ; le jour du geste si la base n'en a pas.</summary>
     internal static async Task<DateTime> DateTravailAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using (var t = await geste.LireAsync("SELECT OBJECT_ID(N'v2.DATE_TRAVAIL')", ct))
-            if (!await t.ReadAsync(ct) || t.IsDBNull(0)) return geste.Maintenant.Date;
         await using var r = await geste.LireAsync(
-            "SELECT DTTRV_DATE_TRAVAIL FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = @code AND DTTRV_ACTIF = 1", ct,
+            "SELECT DateTravail FROM ref.DateTravail WHERE Code = @code AND EstActif = 1", ct,
             new SqlParameter("@code", DateTravailInscriptions));
         return await r.ReadAsync(ct) && r[0] is DateTime d ? d.Date : geste.Maintenant.Date;
     }

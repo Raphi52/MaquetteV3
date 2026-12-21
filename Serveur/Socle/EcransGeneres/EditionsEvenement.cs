@@ -239,7 +239,7 @@ internal static class EditionsEvenement
     /// <summary>
     /// Le bloc adresse d'une edition : AdresseBase.ReturnAdresseCompleteMinouMaj(0, false) (ADRESSE\AdresseBase.cs:928-986), lignes
     /// separees par « | » (AdresseMultiLignesPourEdition, :1087-1092 ; la forme des lignes de RIG_DEV, en tete). Lue dans rec.Adresse ;
-    /// le type de voie par son libelle ecran (v2.TYPE_VOIE, _loadTypeVoie), le pays par le sien (v2.PAYS, _loadPays) s'il n'est pas
+    /// le type de voie par son libelle ecran (ref.TypeVoie, _loadTypeVoie), le pays par le sien (ref.Pays, _loadPays) s'il n'est pas
     /// FRA. Vide si la base n'a pas la fiche, ou si l'adresse est introuvable.
     /// </summary>
     internal static async Task<string> BlocAdresseAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
@@ -260,13 +260,13 @@ internal static class EditionsEvenement
     {
         var col = await RelancesRsurv.ColonnesAsync(geste, "rec.Adresse", ct);
         if (!col.Contains("Id") || !col.Contains("NomVoie")) return null;
-        var colVoie = await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_VOIE", ct);
-        var colPays = await RelancesRsurv.ColonnesAsync(geste, "v2.PAYS", ct);
+        var colVoie = await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct);
+        var colPays = await RelancesRsurv.ColonnesAsync(geste, "ref.Pays", ct);
         string A(string c) => col.Contains(c) ? $"a.{c}" : "CAST(NULL AS nvarchar(100))";
-        var typeVoie = colVoie.Contains("R_TYPEVOIE_LIBELLE_ECRAN") && col.Contains("TypeVoie")
-            ? "(SELECT TOP (1) tv.R_TYPEVOIE_LIBELLE_ECRAN FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = a.TypeVoie)" : "CAST(NULL AS nvarchar(100))";
-        var pays = colPays.Contains("R_PAYS_LIBELLE_ECRAN") && col.Contains("Pays")
-            ? "(SELECT TOP (1) py.R_PAYS_LIBELLE_ECRAN FROM v2.PAYS AS py WHERE py.R_PAYS_VALEUR = a.Pays)" : "CAST(NULL AS nvarchar(100))";
+        var typeVoie = colVoie.Contains("LibelleEcran") && col.Contains("TypeVoie")
+            ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "CAST(NULL AS nvarchar(100))";
+        var pays = colPays.Contains("LibelleEcran") && col.Contains("Pays")
+            ? "(SELECT TOP (1) py.LibelleEcran FROM ref.Pays AS py WHERE py.Code = a.Pays)" : "CAST(NULL AS nvarchar(100))";
         await using var r = await geste.LireAsync($"""
             SELECT {A("TypeSpecial")} AS TypeSpecial, {A("ValeurSpecial")} AS ValeurSpecial, {A("PreAdresse")} AS PreAdresse,
                    {A("NumeroVoie")} AS NumeroVoie, {A("ComplementNumero")} AS ComplementNumero, {typeVoie} AS TypeVoie, a.NomVoie,

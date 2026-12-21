@@ -39,11 +39,6 @@ public sealed class SondeActeurs : ISondeEcran
             ("PRQTR_PRENOM", "varchar(20) NULL"), ("PRQTR_STATUT", "varchar(3) NULL"), ("PRQTR_ADRESSE_MAIL", "varchar(70) NULL"),
             ("PRQTR_ACTIF", "bit NOT NULL CONSTRAINT DF_P9_PRQ_ACTIF DEFAULT (1)"), ("PRQTR_ID_ADRBS", "int NULL"), ("PRQTR_TELEPHONE", "varchar(15) NULL"),
             ("PRQTR_FAX", "varchar(15) NULL"), ("PRQTR_TOP_EXPERIAN", "bit NOT NULL CONSTRAINT DF_P9_PRQ_TOP DEFAULT (0)"))}
-        {ColonnesLot9.Ajouter("GREFFIER_ASSERMENTE", ("GRASS_ABREGE", "varchar(16) NOT NULL CONSTRAINT DF_P9_GRA_ABR DEFAULT ('')"),
-            ("GRASS_CIVILITE", "varchar(7) NOT NULL CONSTRAINT DF_P9_GRA_CIV DEFAULT ('')"), ("GRASS_NOM", "varchar(35) NOT NULL CONSTRAINT DF_P9_GRA_NOM DEFAULT ('')"),
-            ("GRASS_PRENOM", "varchar(20) NULL"), ("GRASS_STATUT", "varchar(3) NULL"), ("GRASS_ADRESSE_MAIL", "varchar(70) NULL"),
-            ("GRASS_TELEPHONE", "varchar(15) NULL"), ("GRASS_FAX", "varchar(15) NULL"), ("GRASS_ACTIF", "bit NOT NULL CONSTRAINT DF_P9_GRA_ACTIF DEFAULT (1)"),
-            ("GRASS_ID_UTLST", "int NULL"), ("GRASS_TOP_EXPERIAN", "bit NOT NULL CONSTRAINT DF_P9_GRA_TOP DEFAULT (0)"))}
         {ColonnesLot9.Ajouter("INTERVENANT_PC_REPER", ("INTRPR_ABREGE", "varchar(16) NULL"),
             ("INTRPR_CIVILITE", "varchar(7) NOT NULL CONSTRAINT DF_P9_INT_CIV DEFAULT ('')"), ("INTRPR_NOM", "varchar(35) NOT NULL CONSTRAINT DF_P9_INT_NOM DEFAULT ('')"),
             ("INTRPR_COMPLEMENT_NOM", "varchar(35) NULL"), ("INTRPR_QUALIF_PROFESSION", "varchar(5) NOT NULL CONSTRAINT DF_P9_INT_QUAL DEFAULT ('')"),

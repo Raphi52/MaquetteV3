@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -45,7 +46,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LES FAVORIS (lot 16 du plan-0b5d53ce, 04/12/2026) : « Ajouter aux favoris » et « Retirer des favoris » (ultAddFavori, ultSuppFavoris,
 /// OPE_REQUETE.cs:185-202, apres la question de RIG v2, posee par l'ecran) sur LA requete a l'ecran ; la liste les montre
 /// (LecteurRequetesMetier, ILectureDeLAgent). Comme _DoChargerFavoris (:115-126) puis _SauveFavoris (:141-159) : les favoris de l'agent
-/// (v2.PARAMETRE_UTILISATEUR de son compte RIG v2, soc.Compte.IdV2, « ProcRequetes_Fav_ » tries par nom) relus, sans ceux dont la requete
+/// (ref.ParametreUtilisateur de son compte RIG v2, soc.Compte.IdV2, « ProcRequetes_Fav_ » tries par nom) relus, sans ceux dont la requete
 /// n'existe plus ; la requete ajoutee a la fin (« id;REQ_NOM ») ou retiree ; les parametres en TROP supprimes (les derniers par nom), puis
 /// « ProcRequetes_Fav_01 » a « _NN » poses dans l'ordre (SetParametre, Utilisateur.cs:170-180 : la valeur d'un nom deja la est remplacee ;
 /// CreateParametreUtilisateur, ParametreUtilisateur.cs:62-68 : nom et valeur tels quels). Refus de la V3, nommes : la requete deja favorite
@@ -169,7 +170,11 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         var avecTop = sql.Contains("#TOP#", StringComparison.Ordinal);
         if (avecTop) sql = sql.Replace("#TOP#", $" TOP({limite.ToString(CultureInfo.InvariantCulture)}) ", StringComparison.Ordinal);
         var lecture = avecTop || limite <= 0 ? int.MaxValue : limite;
-        sql = SchemaV2(sql, await TablesV2Async(geste, ct)).Trim();
+        // Les tables du domaine des referentiels (CIVILITE, CODE_GREFFE...) sont au modele neuf (ref.*, lot 4 du plan-ed72ac5b) : la requete les
+        // lit par une table commune a leur nom V2 (Referentiels.AvecTablesCommunes), les autres tables prennent « v2. ».
+        var tablesV2 = await TablesV2Async(geste, ct);
+        tablesV2.ExceptWith(Referentiels.Tables.Select(t => t.V2));
+        sql = Referentiels.AvecTablesCommunes(SchemaV2(sql, tablesV2).Trim());
         try { LectureV2.ExigerLecture(sql); }
         catch (InvalidOperationException) { return IssueGeste.Refuser(PasUnSelectSeul(nom)); }
 
@@ -225,12 +230,11 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         // chacun (_DoChargerFavoris : Requete.GetRequete, la requete disparue n'est pas rechargee, donc pas reecrite).
         var enBase = new List<(int Id, string Nom, string Valeur)>();
         await using (var r = await geste.LireAsync("""
-                         SELECT PRMTR_ID_PRMTR, PRMTR_NOM_PARAMETRE, PRMTR_VALEUR_PARAMETRE FROM v2.PARAMETRE_UTILISATEUR
-                         WHERE PRMTR_ID_UTLST = @u AND PRMTR_NOM_PARAMETRE LIKE 'ProcRequetes[_]Fav[_]%' ORDER BY PRMTR_NOM_PARAMETRE
+                         SELECT Id, Nom, Valeur FROM ref.ParametreUtilisateur
+                         WHERE IdUtilisateurV2 = @u AND Nom LIKE N'ProcRequetes[_]Fav[_]%' ORDER BY Nom
                          """, ct, new SqlParameter("@u", idV2.Value)))
             while (await r.ReadAsync(ct))
-                enBase.Add((Convert.ToInt32(r["PRMTR_ID_PRMTR"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "PRMTR_NOM_PARAMETRE"),
-                            r["PRMTR_VALEUR_PARAMETRE"] as string ?? ""));
+                enBase.Add((Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Nom"), r["Valeur"] as string ?? ""));
         var existantes = new HashSet<int>();
         await using (var r = await geste.LireAsync("SELECT REQ_ID_REQ FROM commun.REQUETE", ct))
             while (await r.ReadAsync(ct)) existantes.Add(Convert.ToInt32(r[0], CultureInfo.InvariantCulture));
@@ -251,7 +255,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
 
         // _SauveFavoris : les parametres en trop (les derniers par nom) supprimes, puis _01 a _NN poses dans l'ordre.
         for (var i = favoris.Count; i < enBase.Count; i++)
-            await geste.EcrireAsync("DELETE FROM v2.PARAMETRE_UTILISATEUR WHERE PRMTR_ID_PRMTR = @id", ct, new SqlParameter("@id", enBase[i].Id));
+            await geste.EcrireAsync("DELETE FROM ref.ParametreUtilisateur WHERE Id = @id", ct, new SqlParameter("@id", enBase[i].Id));
         var restants = enBase.Take(favoris.Count).ToList();
         for (var k = 0; k < favoris.Count; k++)
         {
@@ -259,12 +263,12 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
             var valeur = $"{favoris[k].Id.ToString(CultureInfo.InvariantCulture)};{favoris[k].Libelle}";
             var deja = restants.FindIndex(p => string.Equals(p.Nom, nomParametre, StringComparison.OrdinalIgnoreCase));
             if (deja < 0)
-                await geste.InsererAsync("v2.PARAMETRE_UTILISATEUR", "PRMTR_ID_PRMTR", new Dictionary<string, object?>
+                await geste.InsererAsync("ref.ParametreUtilisateur", "Id", new Dictionary<string, object?>
                 {
-                    ["PRMTR_ID_UTLST"] = idV2.Value, ["PRMTR_NOM_PARAMETRE"] = nomParametre, ["PRMTR_VALEUR_PARAMETRE"] = valeur,
+                    ["IdUtilisateurV2"] = idV2.Value, ["Nom"] = nomParametre, ["Valeur"] = valeur,
                 }, ct);
             else if (restants[deja].Valeur != valeur)
-                await geste.EcrireAsync("UPDATE v2.PARAMETRE_UTILISATEUR SET PRMTR_VALEUR_PARAMETRE = @v WHERE PRMTR_ID_PRMTR = @id", ct,
+                await geste.EcrireAsync("UPDATE ref.ParametreUtilisateur SET Valeur = @v WHERE Id = @id", ct,
                                         new SqlParameter("@v", valeur), new SqlParameter("@id", restants[deja].Id));
         }
         var apres = favoris.Select(f => $"{f.Id.ToString(CultureInfo.InvariantCulture)};{f.Libelle}").ToArray();

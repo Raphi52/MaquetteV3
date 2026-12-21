@@ -553,14 +553,14 @@ public static class Facture
         string NomVoie, string BoitePostale, string SuiteAdresse, string CodePostal, string Localite, string Cedex);
 
     /// <summary>L'adresse de base de la facture (ADRESSE_BASE de RIG v2, reprise en rec.Adresse sous le meme identifiant) ; le type de voie en
-    /// clair (TYPE_VOIE.R_TYPEVOIE_LIBELLE_ECRAN, rogne ; vide s'il n'existe pas).</summary>
+    /// clair (TYPE_VOIE.LibelleEcran, rogne ; vide s'il n'existe pas).</summary>
     private static async Task<AdresseBase?> AdresseAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT ISNULL(a.TypeSpecial, ''), ISNULL(a.ValeurSpecial, ''), ISNULL(a.PreAdresse, ''), ISNULL(a.NumeroVoie, ''), ISNULL(a.ComplementNumero, ''),
-                   ISNULL(LTRIM(RTRIM(t.R_TYPEVOIE_LIBELLE_ECRAN)), ''), ISNULL(a.NomVoie, ''), ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''),
+                   ISNULL(LTRIM(RTRIM(t.LibelleEcran)), ''), ISNULL(a.NomVoie, ''), ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''),
                    ISNULL(a.CodePostal, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, '')
-            FROM rec.Adresse AS a LEFT JOIN v2.TYPE_VOIE AS t ON t.R_TYPEVOIE_VALEUR = a.TypeVoie
+            FROM rec.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie
             WHERE a.Id = @id
             """, cn);
         cmd.Parameters.AddWithValue("@id", id);
@@ -644,7 +644,7 @@ public static class Facture
 
     private static async Task<string?> PaysAsync(SqlConnection cn, string code, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) R_PAYS_LIBELLE_ECRAN FROM v2.PAYS WHERE R_PAYS_VALEUR = @c", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) LibelleEcran FROM ref.Pays WHERE Code = @c", cn);
         cmd.Parameters.AddWithValue("@c", code);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
@@ -653,15 +653,15 @@ public static class Facture
     private static async Task<(string Symbole, string AdresseComplete)> CodeGreffeAsync(SqlConnection cn, string code, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(m.R_MONNAIE_SYMBOLE, ''), ISNULL(g.R_CODEGREFFE_NUM_VOIE, ''), ISNULL(g.R_CODEGREFFE_COMPLEMENT_NO, ''),
-                   ISNULL(t.R_TYPEVOIE_LIBELLE_ECRAN, ''), ISNULL(g.R_CODEGREFFE_NOM_VOIE, ''), ISNULL(g.R_CODEGREFFE_BOITE_POSTALE, ''),
-                   ISNULL(g.R_CODEGREFFE_SUITE_ADRESSE, ''), ISNULL(g.R_CODEGREFFE_CODE_POSTAL, ''), ISNULL(g.R_CODEGREFFE_LOCALITE_POSTALE, ''),
-                   ISNULL(g.R_CODEGREFFE_CEDEX, ''), ISNULL(g.R_CODEGREFFE_PAYS, ''), ISNULL(p.R_PAYS_LIBELLE_ECRAN, '')
-            FROM v2.CODE_GREFFE AS g
-            LEFT JOIN v2.MONNAIE AS m ON m.R_MONNAIE_VALEUR = g.R_CODEGREFFE_MONNAIE
-            LEFT JOIN v2.TYPE_VOIE AS t ON t.R_TYPEVOIE_VALEUR = g.R_CODEGREFFE_TYPE_VOIE
-            LEFT JOIN v2.PAYS AS p ON p.R_PAYS_VALEUR = g.R_CODEGREFFE_PAYS
-            WHERE g.R_CODEGREFFE_VALEUR = @c
+            SELECT ISNULL(m.Symbole, ''), ISNULL(g.NumeroVoie, ''), ISNULL(g.ComplementNumero, ''),
+                   ISNULL(t.LibelleEcran, ''), ISNULL(g.NomVoie, ''), ISNULL(g.BoitePostale, ''),
+                   ISNULL(g.SuiteAdresse, ''), ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, ''),
+                   ISNULL(g.Cedex, ''), ISNULL(g.Pays, ''), ISNULL(p.LibelleEcran, '')
+            FROM ref.Greffe AS g
+            LEFT JOIN ref.Monnaie AS m ON m.Code = g.Monnaie
+            LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie
+            LEFT JOIN ref.Pays AS p ON p.Code = g.Pays
+            WHERE g.Code = @c
             """, cn);
         cmd.Parameters.AddWithValue("@c", code);
         await using var r = await cmd.ExecuteReaderAsync(ct);

@@ -344,8 +344,8 @@ public static class InpiFormalites
                 // fix-ok: LectureV2.ExigerLecture refusait le point-virgule littéral de STRING_SPLIT dès la première création B1_C.
                 // Le séparateur est une donnée de la liste des formes juridiques.
                 await using var r = await g.LireAsync("""
-                    SELECT DISTINCT RTRIM(R_FORMEJURID_FILE_NUM_GESTION) FROM v2.FORME_JURIDIQUE_UTI
-                    CROSS APPLY STRING_SPLIT(R_FORMEJURID_VALEUR_NFEAI_RECEP,@separateur) c WHERE TRIM(c.value)=@forme
+                    SELECT DISTINCT RTRIM(FileNumeroGestion) FROM ref.FormeJuridique
+                    CROSS APPLY STRING_SPLIT(CodeNfeaiReception,@separateur) c WHERE TRIM(c.value)=@forme
                     """, ct, new SqlParameter("@separateur", SqlDbType.VarChar, 1) { Value = ";" }, new SqlParameter("@forme", m.Juridique ?? ""));
                 if (!await r.ReadAsync(ct) || r.IsDBNull(0)) throw new InvalidDataException("Forme juridique non reconnue.");
                 lettre = r.GetString(0);

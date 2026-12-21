@@ -188,7 +188,6 @@ internal static class BancDocuments
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
-            CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_DATE_FRAICHEUR datetime NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),
                 ('REQUI_PRINTER_DEFAULT', 'Imprimante par défaut', 'IMP_A'), ('REQUI_EDITION', 'Edition REQUI', '1'),
@@ -546,13 +545,12 @@ internal static class BancDocuments
         await Commande(3180412, "IG-60930-DOC12", "418000001");
         await Sql("""
             ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int;
-            CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(40));
-            CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) PRIMARY KEY, R_PAYS_CODE_PAYS_2C varchar(2),
-                R_PAYS_LIBELLE_ECRAN varchar(80), R_PAYS_UTILISABLE_SAISIE bit, R_PAYS_CEE bit);
-            INSERT v2.PAYS VALUES ('FRA','FR','France',1,1);
+            
+            
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, LibelleEcran, EstUtilisableEnSaisie, EstCee) VALUES ('FRA','FR','France',1,1);
             """);
         await Sql(SchemaPiece, ("@html",Encoding.UTF8.GetBytes(ModeleBanc)));
-        await Sql("UPDATE v2.INFO_GREFFE SET CODE_GREFFE=@g", ("@g", Greffe));
+        await Sql("IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code=@g) INSERT INTO ref.Greffe (Code) VALUES (@g); UPDATE ref.InformationGreffe SET CodeGreffe=@g", ("@g", Greffe));
         var initial = Validation(3180411,"IMP_A",Defaut,Etat("RCS"),Lettre("RCS_LETTRE"));
         GesteEcran Avec(GesteEcran initiale, params ChoixPieceCommande[] pieces) => initiale with {
             Valeurs = new Dictionary<string,string>(initiale.Valeurs) {
@@ -701,10 +699,6 @@ internal static class BancDocuments
         <p>Texte du banc</p></body></html>
         """;
     internal const string SchemaPiece = """
-        ALTER TABLE v2.INFO_GREFFE ADD CODE_GREFFE varchar(4);
-        ALTER TABLE v2.CODE_GREFFE ADD R_CODEGREFFE_TYPE_GREFFE varchar(4);
-        CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(4), R_TYPEGREFFE_NOM_GREFFE_MIN varchar(80),
-            R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(80), R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(80), R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(80));
         CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(80),PRMED_NOM_MAJ varchar(80),PRMED_DE_NOM_MIN varchar(80),
             PRMED_DE_NOM_MAJ varchar(80),PRMED_VILLE_MIN varchar(80),PRMED_VILLE_MAJ varchar(80),PRMED_DE_VILLE_MIN varchar(80),
             PRMED_DE_VILLE_MAJ varchar(80),PRMED_ABREGE_MIN varchar(80),PRMED_ABREGE_MAJ varchar(80),PRMED_ADRESSE_MIN varchar(80),

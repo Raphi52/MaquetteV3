@@ -75,7 +75,7 @@ internal static partial class MentionsOfficeV2
     /// Ce que ces balises lisent de la PC (ProcedureCollective) : le developpe de son regime (REGIME_PC) ; le nom de sa PC jointe
     /// (PRCLL_ID_PRCLL_PC_JOINTE, GetPCPrincipale) et le developpe de son lien (LIEN_PRINCIPALE), null sans eux ; inscrite au RM ; le SIREN formate
     /// (GetSiren :4672-4697 : le dossier, sinon son entreprise ; le non-inscrit, sinon son entreprise ; Siren.Format « 123 456 789 ») ; la ville du
-    /// greffe (CODE_GREFFE.R_CODEGREFFE_VILLE) ; un dossier RCS ; le developpe de sa categorie juridique ; son premier dirigeant mis en forme
+    /// greffe (CODE_GREFFE.Ville) ; un dossier RCS ; le developpe de sa categorie juridique ; son premier dirigeant mis en forme
     /// (PremierDirigeant, :4308-4336), null sans dirigeant ; son adresse (AdresseMultiLignesPourEcran et AdresseComplete) ; l'activite de son
     /// premier etablissement ; le nom du greffe (de la juridiction exterieure, sinon TypeEtNomGreffeMin) ; les noms de ses autres debiteurs et
     /// ceux que l'evenement ajoute, avec le developpe de leur lien (DebiteurToStringForMOF, :4770-4822) ; entrepreneur individuel (IsEI) ; son
@@ -203,7 +203,7 @@ internal static partial class MentionsOfficeV2
             jointe is { } j ? await Valeur(geste, "SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @v", j.ToString(CultureInfo.InvariantCulture), ct) : null,
             await DeveloppeAsync(geste, "v2.LIEN_PRINCIPALE", "R_LIENPRINCI", lien, ct),
             inscritRm, await SirenAsync(geste, dossier, nonInscrit, ct), await VilleGreffeAsync(geste, ct), dossier is not null,
-            await DeveloppeAsync(geste, "v2.CATEGORIE_JURIDIQUE", "R_CATEGORIEJ", categorie, ct) ?? "",
+            categorie.Length == 0 ? "" : await Valeur(geste, "SELECT EditionDeveloppee FROM ref.CategorieJuridique WHERE Code = @v", categorie, ct),
             await PremierDirigeantAsync(geste, idPc, dirigeants, ct),
             idAdresse is { } a ? (await EditionsEvenement.BlocAdresseAsync(geste, a, ct)).Replace("|", "\r\n", StringComparison.Ordinal) : "",
             idAdresse is { } a2 ? await EditionsEvenement.AdresseSurUneLigneAsync(geste, a2, ct) ?? "" : "",
@@ -264,13 +264,11 @@ internal static partial class MentionsOfficeV2
         return t.Length <= 3 ? t : t.Length <= 6 ? t[..3] + " " + t[3..] : t.Length < 9 ? t[..3] + " " + t[3..6] + " " + t[6..] : t[..3] + " " + t[3..6] + " " + t[6..9];
     }
 
-    /// <summary>La ville du greffe (GetGreffe, :4660-4664 : CODE_GREFFE.R_CODEGREFFE_VILLE du code du greffe, INFO_GREFFE) ; vide sans elle.</summary>
+    /// <summary>La ville du greffe (GetGreffe, :4660-4664 : CODE_GREFFE.Ville du code du greffe, INFO_GREFFE) ; vide sans elle.</summary>
     private static async Task<string> VilleGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_VILLE") || (await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Count == 0)
-            return "";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(cg.R_CODEGREFFE_VILLE, '') FROM v2.INFO_GREFFE AS ig JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
+            SELECT TOP (1) ISNULL(cg.Ville, N'') FROM ref.InformationGreffe AS ig JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
             """, ct);
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
     }
@@ -367,7 +365,7 @@ internal static partial class MentionsOfficeV2
 
     /// <summary>&lt;NomTC&gt; (EvenementProcedure.cs:4359-4377) : une PC exterieure, le nom du tribunal de sa juridiction
     /// (JURIDICTION_EXTERIEURE.R_JURIDICTIO_NOM_TRIBUNAL) ; sinon le tribunal du greffe, RigGreffe.ParametresEdition.TypeEtNomTribunalMin
-    /// (RigTools\TOOLS\RigGreffe.cs:1586) : TYPE_GREFFE.R_TYPEGREFFE_NOM_TRIBUNAL_MIN du CODE_GREFFE du greffe (INFO_GREFFE.CODE_GREFFE), une
+    /// (RigTools\TOOLS\RigGreffe.cs:1586) : TYPE_GREFFE.NomTribunalMinuscule du CODE_GREFFE du greffe (INFO_GREFFE.CODE_GREFFE), une
     /// espace, PARAM_EDITIONS.PRMED_DE_NOM_MIN (« | » devenus « &lt;BR&gt; », :1541). Vide : la balise manque.</summary>
     internal static async Task<string> TribunalAsync(GesteEnCours geste, bool exterieure, string juridiction, CancellationToken ct)
     {
@@ -378,16 +376,13 @@ internal static partial class MentionsOfficeV2
                 new SqlParameter("@j", juridiction));
             return await j.ReadAsync(ct) ? FormeLigne.Texte(j, "R_JURIDICTIO_NOM_TRIBUNAL").Trim() : "";
         }
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.TYPE_GREFFE", ct)).Contains("R_TYPEGREFFE_NOM_TRIBUNAL_MIN")
-            || (await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Count == 0)
-            return "";
         var deNom = (await EditionsV2.ColonnesAsync(geste, "v2.PARAM_EDITIONS", ct)).Contains("PRMED_DE_NOM_MIN")
             ? "ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MIN, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '')" : "''";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) ISNULL(tg.R_TYPEGREFFE_NOM_TRIBUNAL_MIN, '') + ' ' + {deNom}
-            FROM v2.INFO_GREFFE AS ig
-            JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
-            JOIN v2.TYPE_GREFFE AS tg ON tg.R_TYPEGREFFE_VALEUR = cg.R_CODEGREFFE_TYPE_GREFFE
+            SELECT TOP (1) ISNULL(tg.NomTribunalMinuscule, '') + ' ' + {deNom}
+            FROM ref.InformationGreffe AS ig
+            JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
+            JOIN ref.TypeGreffe AS tg ON tg.Code = cg.TypeGreffe
             """, ct);
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : "";
     }
@@ -446,9 +441,9 @@ internal static partial class MentionsOfficeV2
 
     private static async Task<string> CiviliteAsync(GesteEnCours geste, string civilite, CancellationToken ct)
     {
-        if (civilite.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_DEVELOPPE_EDIT")) return "";
-        await using var r = await geste.LireAsync("SELECT R_CIVILITE_DEVELOPPE_EDIT FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c", ct, new SqlParameter("@c", civilite));
-        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "R_CIVILITE_DEVELOPPE_EDIT").Trim() : "";
+        if (civilite.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionDeveloppee")) return "";
+        await using var r = await geste.LireAsync("SELECT EditionDeveloppee FROM ref.Civilite WHERE Code = @c", ct, new SqlParameter("@c", civilite));
+        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "EditionDeveloppee").Trim() : "";
     }
 
     private static async Task<string?> MissionAsync(GesteEnCours geste, string? mission, CancellationToken ct)
@@ -476,12 +471,12 @@ internal static partial class MentionsOfficeV2
             (typeVoie, nomVoie, suite, bp, cp) = (T(r, "TypeVoie").Trim(), T(r, "NomVoie"), T(r, "SuiteAdresse"), T(r, "BoitePostale"), T(r, "CodePostal"));
             (localite, cedex, pays, insee) = (T(r, "Localite"), T(r, "Cedex"), T(r, "Pays").Trim(), T(r, "CodeInsee").Trim());
         }
-        var developpeVoie = typeVoie.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_VOIE", ct)).Contains("R_TYPEVOIE_DEVELOPPE_EDIT")
-            ? await Valeur(geste, "SELECT R_TYPEVOIE_DEVELOPPE_EDIT FROM v2.TYPE_VOIE WHERE R_TYPEVOIE_VALEUR = @v", typeVoie, ct) : "";
-        var commune = insee.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "v2.COMMUNE", ct)).Contains("R_COMMUNE_COMMUNE_MIN")
-            ? await Valeur(geste, "SELECT TOP (1) R_COMMUNE_COMMUNE_MIN FROM v2.COMMUNE WHERE R_COMMUNE_CODE_INSEE = @v", insee, ct) : "";
-        var libellePays = pays.Length > 0 && pays != "FRA" && (await EditionsV2.ColonnesAsync(geste, "v2.PAYS", ct)).Contains("R_PAYS_LIBELLE_ECRAN")
-            ? await Valeur(geste, "SELECT R_PAYS_LIBELLE_ECRAN FROM v2.PAYS WHERE R_PAYS_VALEUR = @v", pays, ct) : "";
+        var developpeVoie = typeVoie.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeVoie", ct)).Contains("EditionDeveloppee")
+            ? await Valeur(geste, "SELECT EditionDeveloppee FROM ref.TypeVoie WHERE Code = @v", typeVoie, ct) : "";
+        var commune = insee.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.Commune", ct)).Contains("NomMinuscule")
+            ? await Valeur(geste, "SELECT TOP (1) NomMinuscule FROM ref.Commune WHERE CodeInsee = @v", insee, ct) : "";
+        var libellePays = pays.Length > 0 && pays != "FRA" && (await EditionsV2.ColonnesAsync(geste, "ref.Pays", ct)).Contains("LibelleEcran")
+            ? await Valeur(geste, "SELECT LibelleEcran FROM ref.Pays WHERE Code = @v", pays, ct) : "";
         return AdresseBodacc(special, valeurSpecial, pre, numero, complement, developpeVoie, nomVoie, suite, bp, cp, commune, localite, cedex, libellePays);
     }
 

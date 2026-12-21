@@ -489,9 +489,9 @@ internal static class CreancesPcV2
     /// (l'abrege d'edition de la civilite sauf PM et ND, Outils.FormerNomComplet) et son adresse.</summary>
     private static async Task<DestinataireAvis> CreancierAsync(GesteEnCours geste, int idCreancier, CancellationToken ct)
     {
-        var civilites = (await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_ABREGE_EDIT");
+        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee");
         string Abrege(string colonne) => civilites
-            ? $"(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = {colonne})" : "CAST(NULL AS varchar(10))";
+            ? $"(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = {colonne})" : "CAST(NULL AS varchar(10))";
         var mandataire = (await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE", ct)).Contains("MNDTR_NOM");
         string civ = "", abr = "", nom = "";
         int? idMandataire = null, idAdresse = null;

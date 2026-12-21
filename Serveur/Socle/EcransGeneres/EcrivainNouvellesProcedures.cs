@@ -530,9 +530,9 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         if (ouvertureSaisie.Length > 0 && ouverture is null)
             return Rouge(EtapePrevention, ChampOuverture, $"« {EtapePrevention} › {ChampOuverture} » : date illisible ({ouvertureSaisie}).");
         var categorie = S(EtapePrevention, ChampCategorie) is { Length: > 0 } c ? c : null;
-        if (categorie is not null && (await EditionsV2.ColonnesAsync(geste, "v2.CATEGORIE_JURIDIQUE", ct)).Contains("R_CATEGORIEJ_VALEUR"))
+        if (categorie is not null && (await EditionsV2.ColonnesAsync(geste, "ref.CategorieJuridique", ct)).Contains("Code"))
         {
-            await using var r = await geste.LireAsync("SELECT 1 FROM v2.CATEGORIE_JURIDIQUE WHERE R_CATEGORIEJ_VALEUR = @c", ct, new SqlParameter("@c", categorie));
+            await using var r = await geste.LireAsync("SELECT 1 FROM ref.CategorieJuridique WHERE Code = @c", ct, new SqlParameter("@c", categorie));
             if (!await r.ReadAsync(ct))
                 return Rouge(EtapePrevention, ChampCategorie, $"« {categorie} » n'est pas une catégorie juridique de la base du greffe (CATEGORIE_JURIDIQUE).");
         }

@@ -100,7 +100,7 @@ public static partial class LectureInformationsDossier
             {
                 // Accepter un code existant ou un libellé sans ambiguïté. Jamais un libellé écrit à la place du code.
                 var code = Citer(reference.Valeur);
-                await using var q = new SqlCommand($"SELECT DISTINCT TOP (2) {code} FROM v2.{Citer(reference.Table)} WHERE {code}=@v OR {Citer(reference.Libelle)}=@v", cn, tx);
+                await using var q = new SqlCommand($"SELECT DISTINCT TOP (2) {code} FROM {reference.Source} WHERE {code}=@v OR {Citer(reference.Libelle)}=@v", cn, tx);
                 q.Parameters.AddWithValue("@v", texte);
                 await using var r = await q.ExecuteReaderAsync(ct);
                 if (!await r.ReadAsync(ct)) return null;

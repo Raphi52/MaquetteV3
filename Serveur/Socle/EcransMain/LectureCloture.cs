@@ -102,7 +102,7 @@ public static class LectureCloture
         object Jour(DateOnly? d) => d is { } v ? v.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
         var lignes = new List<AffaireClotureLue>();
         var total = 0;
-        var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "v2.CIVILITE");
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "ref.Civilite");
         await using (var r = await LectureV2.LireAsync(baseGreffe, Requete(HuissierPc(colonnes, "p")), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
@@ -155,12 +155,12 @@ public static class LectureCloture
 
     /// <summary>
     /// NomDestinataire d'un intervenant (IntervenantPC.cs:28-45, IntervenantPCReper.cs:48-62) : PM et ND, le nom et son complément ; sinon
-    /// l'abrégé d'édition de la civilité (v2.CIVILITE, à défaut la civilité elle-même), le nom et son complément ; sans blancs autour.
+    /// l'abrégé d'édition de la civilité (ref.Civilite, à défaut la civilité elle-même), le nom et son complément ; sans blancs autour.
     /// </summary>
     internal static string NomDestinataire(HashSet<string> colonnes, string civilite, string nom, string complement)
     {
-        var abrege = colonnes.Contains("v2.CIVILITE.R_CIVILITE_ABREGE_EDIT") && colonnes.Contains("v2.CIVILITE.R_CIVILITE_VALEUR")
-            ? $"(SELECT TOP (1) c.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS c WHERE c.R_CIVILITE_VALEUR = {civilite})" : "CAST(NULL AS varchar(5))";
+        var abrege = colonnes.Contains("ref.Civilite.EditionAbregee") && colonnes.Contains("ref.Civilite.Code")
+            ? $"(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = {civilite})" : "CAST(NULL AS varchar(5))";
         return $"""
             LTRIM(RTRIM(CASE WHEN {civilite} IN ('PM', 'ND') THEN '' ELSE ISNULL({abrege}, ISNULL({civilite}, '')) + ' ' END
                         + ISNULL({nom}, '') + ' ' + ISNULL({complement}, '')))

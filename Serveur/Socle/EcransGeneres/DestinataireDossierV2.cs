@@ -60,8 +60,7 @@ internal static class DestinataireDossierV2
             if (!siege.Etranger) return siege.IdEtablissement is { } idSiege ? new Referent(idSiege, siege.IdAdresse) : null;
             etranger = true;
         }
-        var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_GREFFE", "CODE_GREFFE_POURADRESSE", ct)
-            ? "(et.ETBLS_CODE_GREFFE IS NULL OR et.ETBLS_CODE_GREFFE = (SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE))" : "1 = 1";
+        const string greffe = "(et.ETBLS_CODE_GREFFE IS NULL OR et.ETBLS_CODE_GREFFE = (SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe))";
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) et.ETBLS_ID_ETBLS, et.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS et
             WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_SUPPRIME = 0 AND et.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND {greffe}
@@ -74,7 +73,7 @@ internal static class DestinataireDossierV2
 
     /// <summary>
     /// Le siege (EtablissementSiege) et s'il est etranger, comme InscritPM.IsSiegeEtranger (_Dossier\InscritPM.cs:124-137) : la forme
-    /// juridique de l'inscrit PM le dit TOUJOURS (R_FORMEJURID_SIEGE_ETRANGER « 1 »), ou PARFOIS (« 2 ») quand le siege est au greffe
+    /// juridique de l'inscrit PM le dit TOUJOURS (SiegeEtranger « 1 »), ou PARFOIS (« 2 ») quand le siege est au greffe
     /// « 9999 » ou a une adresse hors de France (AdresseBase.isEtrangere, ADRESSE\AdresseBase.cs:842-846 : seul le pays « FRA » est la
     /// France ; un pays vide n'en est pas un, TableRef\PAYS.cs:32) ; jamais sans forme juridique.
     /// fix-ok: le pays seul decidait (« FRA », « FR », « FRANCE ») ; mesure au banc (PROC_DCA_INJ.gestes, bloc 10, 03/12/2026) : une forme
@@ -84,11 +83,11 @@ internal static class DestinataireDossierV2
     private static async Task<(int? IdEtablissement, int? IdAdresse, bool Etranger)> SiegeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
         string? formeEtrangere = null;
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_SIEGE_ETRANGER", ct)
+        if (await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "SiegeEtranger", ct)
             && await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_FORME_JURIDIQUE_UTI", ct))
             await using (var f = await geste.LireAsync("""
-                SELECT TOP (1) fj.R_FORMEJURID_SIEGE_ETRANGER FROM v2.INSCRIT_PM AS pm
-                JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+                SELECT TOP (1) fj.SiegeEtranger FROM v2.INSCRIT_PM AS pm
+                JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
                 WHERE pm.INSPM_ID_DSRCS = @d
                 """, ct, new SqlParameter("@d", idDossier)))
                 if (await f.ReadAsync(ct) && !f.IsDBNull(0)) formeEtrangere = f.GetValue(0).ToString();

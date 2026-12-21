@@ -352,12 +352,12 @@ internal static class ImportFichierCreances
     /// <summary>PAYS.GetPaysByMajusculeSansAccent (PAYS.cs:149-157) : le code du pays ecrit en toutes lettres ; null s'il n'est pas connu.</summary>
     private static async Task<string?> PaysAsync(GesteEnCours geste, string pays, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PAYS", ct);
-        if (!colonnes.Contains("R_PAYS_MAJUSCULE_SANS_ACCENT") || !colonnes.Contains("R_PAYS_VALEUR_NFEAI_EMIS")) return null;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "ref.Pays", ct);
+        if (!colonnes.Contains("MajusculeSansAccent") || !colonnes.Contains("CodeNfeaiEmission")) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) R_PAYS_VALEUR FROM v2.PAYS WHERE R_PAYS_MAJUSCULE_SANS_ACCENT = @p OR R_PAYS_VALEUR_NFEAI_EMIS = @p
+            SELECT TOP (1) Code FROM ref.Pays WHERE MajusculeSansAccent = @p OR CodeNfeaiEmission = @p
             """, ct, new SqlParameter("@p", SansAccents(pays).ToUpperInvariant()));
-        return await r.ReadAsync(ct) ? Nul(FormeLigne.Texte(r, "R_PAYS_VALEUR")) : null;
+        return await r.ReadAsync(ct) ? Nul(FormeLigne.Texte(r, "Code")) : null;
     }
 
     private static string SansAccents(string s)
@@ -397,8 +397,9 @@ internal static class ImportFichierCreances
     /// </summary>
     private static async Task<string?> NumeroPcAsync(GesteEnCours geste, string saisie, bool papeete, CancellationToken ct)
     {
-        // Les structures JPC/JPCEX : NUMERO_METIER de la V2, sinon num.Compteur, sa reprise dans la base V3 (NUM-001, NUM-005 : memes
-        // colonnes) -- mesure sur la base de dev le 03/12/2026 : v2.NUMERO_METIER n'y a aucune ligne JPC, le n° « 2023RJ21 » restait tel quel.
+        // Les structures JPC/JPCEX : num.Compteur, la reprise de NUMERO_METIER dans la base V3 (NUM-001, NUM-005 : memes colonnes) -- mesure
+        // sur la base de dev le 03/12/2026 : la copie de NUMERO_METIER n'y avait aucune ligne JPC, le n° « 2023RJ21 » restait tel quel. Sa
+        // lecture est retiree avec le domaine des referentiels (lot 4 du plan-ed72ac5b).
         var structures = new List<(string Structure, int Annee, string Lettre, int Chrono, string Separateur)>();
         async Task LireStructures(string sql)
         {
@@ -407,13 +408,7 @@ internal static class ImportFichierCreances
                 structures.Add((FormeLigne.Texte(r, "Structure"), CriteresConsultation.EntierDe(r, "CodageAnnee") ?? 0, FormeLigne.Texte(r, "Lettre"),
                     CriteresConsultation.EntierDe(r, "TailleChrono") ?? 0, FormeLigne.Texte(r, "Separateur")));
         }
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.NUMERO_METIER", ct)).Count > 0)
-            await LireStructures("""
-                SELECT DISTINCT NMMTR_STRUCTURE_NUMERO AS Structure, NMMTR_CODAGE_ANNEE AS CodageAnnee, NMMTR_LETTRE_CATEGORIE AS Lettre,
-                       NMMTR_TAILLE_CHRONO AS TailleChrono, NMMTR_SEPARATEUR AS Separateur
-                FROM v2.NUMERO_METIER WHERE NMMTR_TYPE_METIER IN ('JPC', 'JPCEX')
-                """);
-        if (structures.Count == 0 && (await EditionsV2.ColonnesAsync(geste, "num.Compteur", ct)).Count > 0)
+        if ((await EditionsV2.ColonnesAsync(geste, "num.Compteur", ct)).Count > 0)
             await LireStructures("""
                 SELECT DISTINCT Structure, CodageAnnee, Lettre, TailleChrono, Separateur FROM num.Compteur WHERE Type IN ('JPC', 'JPCEX')
                 """);

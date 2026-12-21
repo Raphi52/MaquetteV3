@@ -195,8 +195,6 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
         var reglages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using var cmd = new SqlCommand("""
             SELECT Code,Valeur FROM soc.Reglage WHERE Code LIKE 'DELAI[_]%' OR Code='LRAR_PREMIUM_LOT1_ACTIF';
-            IF OBJECT_ID('v2.PARAMETRAGE') IS NOT NULL
-              SELECT PARAM_CODE,PARAM_VALEUR FROM v2.PARAMETRAGE WHERE PARAM_CODE LIKE 'DELAI[_]%' OR PARAM_CODE='LRAR_PREMIUM_LOT1_ACTIF';
             """, cn, tx);
         await using (var rr = await cmd.ExecuteReaderAsync(ct))
         {

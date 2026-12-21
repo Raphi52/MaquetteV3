@@ -270,14 +270,14 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
     }
 
     /// <summary>Le greffier de l'agent : MetierSignJud.GreffierCourant (MetierSignJud.cs:206-217), GreffierAssermente.
-    /// GetGreffierAssermenteByIdUtilisateur (GreffierAssermente.cs:105-110 : GRASS_ID_UTLST = l'utilisateur RIG v2 de l'agent,
+    /// GetGreffierAssermenteByIdUtilisateur (GreffierAssermente.cs:105-110 : IdUtilisateurV2 = l'utilisateur RIG v2 de l'agent,
     /// soc.Compte.IdV2) ; null si l'agent n'est pas un greffier.</summary>
     private static async Task<(int Id, string Nom, string Abrege, int Utilisateur)?> GreffierConnecteAsync(GesteEnCours geste, int? utilisateur, CancellationToken ct)
     {
         if (utilisateur is null) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) GRASS_ID_GRASS, LTRIM(RTRIM(ISNULL(GRASS_NOM, '') + ' ' + ISNULL(GRASS_PRENOM, ''))) AS Nom, ISNULL(GRASS_ABREGE, '') AS Abrege
-            FROM v2.GREFFIER_ASSERMENTE WHERE GRASS_ID_UTLST = @u ORDER BY GRASS_ID_GRASS
+            SELECT TOP (1) IdV2, LTRIM(RTRIM(ISNULL(Nom, '') + ' ' + ISNULL(Prenom, ''))) AS Nom, ISNULL(Abrege, '') AS Abrege
+            FROM ref.GreffierAssermente WHERE IdUtilisateurV2 = @u ORDER BY IdV2
             """, ct, new SqlParameter("@u", utilisateur.Value));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Abrege"), utilisateur.Value) : null;
     }
@@ -295,19 +295,19 @@ internal sealed class EcrivainSignatureElectronique : IEcrivainEcran
     /// <summary>
     /// Le texte de la signature du greffier (TraiterDecisionsASignerParGreffier, MetierSignJud.cs:1044-1053) : « Signé électroniquement par
     /// <prenom nom> » (LibelleGreffier, :825 et :848), puis « , un greffier ayant assuré la mise à disposition » pour un greffier remplacant
-    /// (DOCUMENT_DOSSIER.DCMDS_POUR_LE_GREFFIER, :456, :784), sinon « , <statut developpe> » (STATUT.R_STATUT_DEVELOPPE_EDIT du GRASS_STATUT,
+    /// (DOCUMENT_DOSSIER.DCMDS_POUR_LE_GREFFIER, :456, :784), sinon « , <statut developpe> » (STATUT.EditionDeveloppee du Statut,
     /// :827 et :850) -- rien de plus sans statut connu (STATUT.GetSTATUT rend null, STATUT.cs:39-50). Le greffier est celui de la decision,
-    /// ou celui de l'agent (AvecGreffierConnecte) : le meme GRASS_ID_GRASS. Le document du dossier est le dernier, comme la liste
+    /// ou celui de l'agent (AvecGreffierConnecte) : le meme IdV2. Le document du dossier est le dernier, comme la liste
     /// (LecteurSignatureElectronique : DCMDS_POUR_LE_PRESIDENT).
     /// </summary>
     private static async Task<string> TexteSignatureGreffierAsync(GesteEnCours geste, Decision d, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(g.GRASS_PRENOM, '') + ' ' + ISNULL(g.GRASS_NOM, '') AS PrenomNom, s.R_STATUT_DEVELOPPE_EDIT AS Statut,
+            SELECT ISNULL(g.Prenom, '') + ' ' + ISNULL(g.Nom, '') AS PrenomNom, s.EditionDeveloppee AS Statut,
                    CONVERT(bit, ISNULL((SELECT TOP (1) dm.DCMDS_POUR_LE_GREFFIER FROM v2.DOCUMENT_DOSSIER AS dm
                                         WHERE dm.DCMDS_VALEUR_ID_METIER = @d ORDER BY dm.DCMDS_ID_DCMDS DESC), 0)) AS Remplacant
-            FROM v2.GREFFIER_ASSERMENTE AS g LEFT JOIN v2.STATUT AS s ON s.R_STATUT_VALEUR = g.GRASS_STATUT
-            WHERE g.GRASS_ID_GRASS = @g
+            FROM ref.GreffierAssermente AS g LEFT JOIN ref.Statut AS s ON s.Code = g.Statut
+            WHERE g.IdV2 = @g
             """, ct, new SqlParameter("@d", d.Id), new SqlParameter("@g", d.IdGreffier!.Value));
         // fix-ok: mesure -- RIG v2 ecrit OODDS_TEXT_SIGNATURE_GREFFIER et OODDS_GUID_DOSSIER_OO_GREFFIER avant CertSign (MetierSignJud.cs:1039-1053),
         // la V3 ne les ecrivait pas (UPDATE de « Signer les décisions » sans ces colonnes) : ecart releve par le controle du 8e passage.

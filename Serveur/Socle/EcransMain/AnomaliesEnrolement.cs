@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransMain;
@@ -178,12 +179,17 @@ public static class AnomaliesEnrolement
             string? anomalie = null;
             var colonnes = table.Replace("_", "", StringComparison.Ordinal);
             var prefixe = "R_" + colonnes[..Math.Min(colonnes.Length, 10)] + "_";
+            // Une table du domaine des referentiels (CIVILITE, PAYS, TYPE_VOIE...) se lit dans sa table neuve (ref.*, lot 4 du plan-ed72ac5b),
+            // ses colonnes par la correspondance de l'import ; les autres (CODE_AFFAIRE, DELIVRANCE) restent dans v2.* jusqu'a leur domaine.
+            var neuve = Referentiels.DeV2(table);
+            var (source, valeurCol, infogreffeCol) = neuve is null ? ($"v2.{table}", prefixe + "VALEUR", prefixe + "INFOGREFFE")
+                : (neuve.Cible, neuve.ColonneV3(prefixe + "VALEUR") ?? "Code", neuve.ColonneV3(prefixe + "INFOGREFFE") ?? "CodeInfogreffe");
             try
             {
                 var valeurs = new List<string>();
                 await using (var r = await LectureV2.LireAsync(cn, $"""
-                    SELECT TOP (2) {prefixe}VALEUR AS Valeur FROM v2.{table}
-                    WHERE @pv + {prefixe}INFOGREFFE + @pv LIKE @motif ORDER BY {prefixe}VALEUR
+                    SELECT TOP (2) {valeurCol} AS Valeur FROM {source}
+                    WHERE @pv + {infogreffeCol} + @pv LIKE @motif ORDER BY {valeurCol}
                     """, ct, new SqlParameter("@motif", "%;" + code + ";%"), new SqlParameter("@pv", ";")))
                     while (await r.ReadAsync(ct)) valeurs.Add(r["Valeur"] is string v ? v : "");
                 var valeur = code;

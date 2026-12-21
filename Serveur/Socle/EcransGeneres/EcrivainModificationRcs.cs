@@ -1455,15 +1455,15 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     }
 
     /// <summary>Vrai si l'adresse <paramref name="idAdresse"/> est dans un autre pays de la Communauté européenne (PaysCEE, modFctBodacc.bas:
-    /// 1130-1139 : ni vide ni la France, et R_PAYS_CEE de la table PAYS).</summary>
+    /// 1130-1139 : ni vide ni la France, et EstCee de la table PAYS).</summary>
     private static async Task<bool> PaysCeeAsync(GesteEnCours geste, int? idAdresse, CancellationToken ct)
     {
         if (idAdresse is null) return false;
         string pays;
         await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Pays), '') FROM rec.Adresse WHERE Id = @a", ct, new SqlParameter("@a", idAdresse)))
             pays = await r.ReadAsync(ct) ? r.GetString(0) : "";
-        if (pays.Length == 0 || pays == "FRA" || !await DemandeClotureeV2.ColonneAsync(geste, "v2.PAYS", "R_PAYS_CEE", ct)) return false;
-        await using var p = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(R_PAYS_CEE, 0)) FROM v2.PAYS WHERE R_PAYS_VALEUR = @p", ct, new SqlParameter("@p", pays));
+        if (pays.Length == 0 || pays == "FRA" || !await DemandeClotureeV2.ColonneAsync(geste, "ref.Pays", "EstCee", ct)) return false;
+        await using var p = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(EstCee, 0)) FROM ref.Pays WHERE Code = @p", ct, new SqlParameter("@p", pays));
         return await p.ReadAsync(ct) && p.GetBoolean(0);
     }
 

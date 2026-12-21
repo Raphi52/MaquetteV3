@@ -228,8 +228,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
             IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
             IF COL_LENGTH('v2.PARTIE', 'PRT_ID_RPRTR') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_RPRTR int NULL;
-            IF OBJECT_ID(N'v2.CIVILITE') IS NULL CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_ABREGE_EDIT') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_ABREGE_EDIT varchar(20) NULL;
             IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_ACTE_PROCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_ACTE_PROCE varchar(10) NULL;
             -- La requête numérisée (OPE_RESULTATS.cs:676-716) : le code affaire (ses évènements de création), l'acte et son lien d'entité PC,
             -- la pièce VIDIGED de l'évènement (VGIDX_ID_EVNPR) et sa ligne GED. Les colonnes que la base du banc n'a pas encore sont ajoutées.
@@ -340,8 +338,8 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                 (3500504, 3500206, 2, 'F', 'PM', N'DEBITEUR DE SA REQUETE', N'DEBITEUR DE SA REQUETE'),
                 (3500505, 3500207, 1, 'D', 'PM', N'Saisine d''office', N'Saisine d''office'),
                 (3500506, 3500207, 2, 'F', 'PM', N'PIECE SANS GUID', N'PIECE SANS GUID');
-            IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = 'PM')
-                INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES ('PM', 'PM');
+            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'PM')
+                INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES ('PM', 'PM');
             INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE)
                 VALUES (3500301, 3500203, 3500101, 'CLOTCONV3', @enrolement, 1, 0);
             -- Deux types propres au lot : un jugement de fond (J25) et une expertise (X25, R_TYPEDECISI_ADD_EXPERTISE = 1, colonne ajoutée ci-dessus).
@@ -510,10 +508,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // dans l'ordre NUM_ORDRE et non celui d'insertion), une adresse, deux juges en mission (JC avant JCT, le JC hors mission exclu), un
         // mandataire HORS mission (B, MDJ) que RIG v2 rend quand même dans Liquidateurs. Le schéma et les lignes s'ajoutent ici, avant 7a : la liste les lit dès 7a.
         await Sql("""
-            IF OBJECT_ID(N'v2.CIVILITE') IS NULL CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_ABREGE_EDIT') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_ABREGE_EDIT varchar(5) NULL;
-            IF OBJECT_ID(N'v2.TYPE_VOIE') IS NULL CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.TYPE_VOIE', 'R_TYPEVOIE_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.TYPE_VOIE ADD R_TYPEVOIE_LIBELLE_ECRAN varchar(35) NULL;
             IF OBJECT_ID(N'v2.JUGE') IS NULL CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY);
             IF COL_LENGTH('v2.JUGE', 'JUG_CIVILITE') IS NULL ALTER TABLE v2.JUGE ADD JUG_CIVILITE varchar(7) NULL;
             IF COL_LENGTH('v2.JUGE', 'JUG_NOM') IS NULL ALTER TABLE v2.JUGE ADD JUG_NOM varchar(35) NULL;
@@ -538,9 +532,9 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.GED_RIG', 'GDRG_NOM_FICHIER') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_NOM_FICHIER varchar(255) NULL;
             """, []);
         await Sql("""
-            INSERT INTO v2.TYPE_VOIE (R_TYPEVOIE_VALEUR, R_TYPEVOIE_LIBELLE_ECRAN) VALUES ('R', 'RUE');
-            IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = 'M.') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES ('M.', 'M');
-            IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = 'MLLE') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES ('MLLE', 'Mlle');
+            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R', 'RUE');
+            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'M.') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES ('M.', 'M');
+            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MLLE') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES ('MLLE', 'Mlle');
             SET IDENTITY_INSERT rec.Adresse ON;
             INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, EstInconnue)
                 VALUES (3500911, '12', 'R', 'DU BANC', '75001', 'PARIS', 'FRA', 'C', 0);

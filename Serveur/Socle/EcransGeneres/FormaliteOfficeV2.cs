@@ -77,7 +77,7 @@ internal static class FormaliteOfficeV2
 
     private static readonly string[] Tables =
         ["v2.INSCRIPTION_RCS", "v2.EVENEMENT_RCS", "v2.MENTION_OBSERVATION", "v2.OBSERVATION_RCS", "v2.PASSAGE_CFE", "v2.INFO_CFE", "v2.CODE_MENTION",
-         "v2.CODE_GREFFE", "v2.ETABLISSEMENT"];
+         "ref.Greffe", "v2.ETABLISSEMENT"];
 
     /// <summary>« Code mention 'X' introuvable. » (PROC_ROFSURV.cs:394-397).</summary>
     internal static string MentionIntrouvable(string code) => $"Code mention '{code}' introuvable.";
@@ -131,22 +131,22 @@ internal static class FormaliteOfficeV2
     private static async Task<Greffe?> GreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
         if (await BodaccV2.CodeGreffeAsync(geste, ct) is not { Length: > 0 } code) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "ref.Greffe", ct);
         string C(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         await using var r = await geste.LireAsync($"""
-            SELECT R_CODEGREFFE_LIBELLE_ECRAN, {C("R_CODEGREFFE_NUM_VOIE")}, {C("R_CODEGREFFE_COMPLEMENT_NO")}, {C("R_CODEGREFFE_TYPE_VOIE")},
-                   {C("R_CODEGREFFE_NOM_VOIE")}, {C("R_CODEGREFFE_CODE_POSTAL")}, {C("R_CODEGREFFE_LOCALITE_POSTALE")}, {C("R_CODEGREFFE_PAYS")},
-                   {C("R_CODEGREFFE_SUITE_ADRESSE")}, {C("R_CODEGREFFE_BOITE_POSTALE")}, {C("R_CODEGREFFE_CEDEX")}
-            FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c
+            SELECT LibelleEcran, {C("NumeroVoie")}, {C("ComplementNumero")}, {C("TypeVoie")},
+                   {C("NomVoie")}, {C("CodePostal")}, {C("LocalitePostale")}, {C("Pays")},
+                   {C("SuiteAdresse")}, {C("BoitePostale")}, {C("Cedex")}
+            FROM ref.Greffe WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         object? V(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
-        return new Greffe(FormeLigne.Texte(r, "R_CODEGREFFE_LIBELLE_ECRAN"), new Dictionary<string, object?>
+        return new Greffe(FormeLigne.Texte(r, "LibelleEcran"), new Dictionary<string, object?>
         {
-            ["NumeroVoie"] = V("R_CODEGREFFE_NUM_VOIE"), ["ComplementNumero"] = V("R_CODEGREFFE_COMPLEMENT_NO"), ["TypeVoie"] = V("R_CODEGREFFE_TYPE_VOIE"),
-            ["NomVoie"] = V("R_CODEGREFFE_NOM_VOIE"), ["CodePostal"] = V("R_CODEGREFFE_CODE_POSTAL"), ["Localite"] = V("R_CODEGREFFE_LOCALITE_POSTALE"),
-            ["Pays"] = V("R_CODEGREFFE_PAYS"), ["SuiteAdresse"] = V("R_CODEGREFFE_SUITE_ADRESSE"), ["BoitePostale"] = V("R_CODEGREFFE_BOITE_POSTALE"),
-            ["Cedex"] = V("R_CODEGREFFE_CEDEX"), ["EtatInfo"] = "1",
+            ["NumeroVoie"] = V("NumeroVoie"), ["ComplementNumero"] = V("ComplementNumero"), ["TypeVoie"] = V("TypeVoie"),
+            ["NomVoie"] = V("NomVoie"), ["CodePostal"] = V("CodePostal"), ["Localite"] = V("LocalitePostale"),
+            ["Pays"] = V("Pays"), ["SuiteAdresse"] = V("SuiteAdresse"), ["BoitePostale"] = V("BoitePostale"),
+            ["Cedex"] = V("Cedex"), ["EtatInfo"] = "1",
         });
     }
 

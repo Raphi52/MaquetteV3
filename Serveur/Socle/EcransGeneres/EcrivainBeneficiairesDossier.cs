@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      date de naissance, pays de naissance ; et le lieu de naissance, l'une ou l'autre de ses deux zones (la commune en
 ///      France, OPE_IDENTITE.cs:99 ; le lieu etranger, Designer :134 et OPE_IDENTITE.cs:113) ;
 ///   3. la commune de naissance (pays « FRA », lieu renseigne) : RIG v2 la retrouve dans COMMUNE par son nom
-///      (ULT_COMBO_COMMUNE_NAISSANCE._GetIdValeurFind, :52-76 : R_COMMUNE_COMMUNE, sans accents, tirets ni apostrophes,
+///      (ULT_COMBO_COMMUNE_NAISSANCE._GetIdValeurFind, :52-76 : R_COMMUNE_COMMUNE, ref.Commune.Nom, sans accents, tirets ni apostrophes,
 ///      AmiString.NoAccentPourCompareSql ; plusieurs homonymes -> la ville sans arrondissement 75000/69000/13000, sinon celle
 ///      du departement saisi). Saisie et retrouvee, elle s'enregistre sous son nom de la table (OPE_IDENTITE.cs:118-121) et,
 ///      le departement non saisi, le remplit (_SetDepartement, :132-139). Introuvable : le texte saisi s'enregistre tel quel
@@ -168,7 +168,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
 
         // 6. La nationalite changee, dans la liste de la V2.
         if (changes.GetValueOrDefault(ChampNationalite) is { Length: > 0 } nationalite
-            && !await UtilisableEnSaisieAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
+            && !await UtilisableEnSaisieAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), nationalite, ct))
             return IssueGeste.Refuser(Rouge(ChampNationalite, $"« {ChampNationalite} » : « {nationalite} » n'est pas dans la liste des nationalités utilisables du greffe."));
         if (ajout) return await AjouterAsync(geste, b, changes, valeurs, ct);
 
@@ -323,7 +323,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             "a cree", null, new { Demande = demande.Numero, Processus = "BE", Etat = "V" }), null);
     }
 
-    /// <summary>Une commune de la table COMMUNE de RIG v2 : son nom (R_COMMUNE_COMMUNE) et son departement.</summary>
+    /// <summary>Une commune de ref.Commune (COMMUNE de RIG v2) : son nom et son departement.</summary>
     private sealed record Commune(string Nom, string Departement);
 
     /// <summary>La commune nommee <paramref name="lieu"/>, retrouvee comme ULT_COMBO_COMMUNE_NAISSANCE._GetIdValeurFind (:52-76) ;
@@ -332,12 +332,12 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
     {
         var trouvees = new List<(Commune Commune, string CodePostal)>();
         await using (var r = await geste.LireAsync("""
-            SELECT R_COMMUNE_COMMUNE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_DEPARTEMENT FROM v2.COMMUNE
-            WHERE UPPER(R_COMMUNE_COMMUNE) = UPPER(@nom) ORDER BY R_COMMUNE_ID_COMMN
+            SELECT Nom, CodePostal, Departement FROM ref.Commune
+            WHERE UPPER(Nom) = UPPER(@nom) ORDER BY IdV2
             """, ct, new SqlParameter("@nom", NomCommune(lieu))))
             while (await r.ReadAsync(ct))
-                trouvees.Add((new Commune(FormeLigne.Texte(r, "R_COMMUNE_COMMUNE"), FormeLigne.Texte(r, "R_COMMUNE_DEPARTEMENT")),
-                              FormeLigne.Texte(r, "R_COMMUNE_CODE_POSTAL")));
+                trouvees.Add((new Commune(FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Departement")),
+                              FormeLigne.Texte(r, "CodePostal")));
         if (trouvees.Count == 1) return trouvees[0].Commune;
         if (trouvees.Count == 0) return null;
         // Plusieurs : la ville sans arrondissement (MetierAllowVilleSansArrond, OPE_IDENTITE.cs:44 ; :59-64), puis le
@@ -348,7 +348,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         return null;
     }
 
-    /// <summary>Le nom compare a R_COMMUNE_COMMUNE, ecrit comme RIG v2 l'ecrit (ULT_COMBO_COMMUNE_NAISSANCE.cs:86-88) : sans
+    /// <summary>Le nom compare a ref.Commune.Nom, ecrit comme RIG v2 l'ecrit (ULT_COMBO_COMMUNE_NAISSANCE.cs:86-88) : sans
     /// accents (AmiString.NoAccentPourCompareSql, :442-456 : lettres et chiffres gardes, le reste en espace), tirets et
     /// apostrophes en espaces.</summary>
     internal static string NomCommune(string lieu)
@@ -363,13 +363,11 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         return nom.ToString().Trim();
     }
 
-    /// <summary>La valeur <paramref name="valeur"/> est-elle dans la liste de la V2 de <paramref name="table"/>, parmi ses valeurs
-    /// utilisables en saisie (Outils.makeSqlStandard, RigComboBoxObjectMoteurCache.cs:69) ? (La nationalite.)
-    /// <paramref name="table"/> et <paramref name="prefixe"/> sont des constantes
-    /// du code, jamais une saisie.</summary>
-    internal static async Task<bool> UtilisableEnSaisieAsync(GesteEnCours geste, string table, string prefixe, string valeur, CancellationToken ct)
+    /// <summary>La valeur <paramref name="valeur"/> est-elle dans la liste <paramref name="liste"/>, parmi ses valeurs utilisables en saisie
+    /// (Outils.makeSqlStandard, RigComboBoxObjectMoteurCache.cs:69) ? (La nationalite.)</summary>
+    internal static async Task<bool> UtilisableEnSaisieAsync(GesteEnCours geste, ListeDeCodes liste, string valeur, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT COUNT(*) AS N FROM {table} WHERE {prefixe}_VALEUR = @valeur AND {prefixe}_UTILISABLE_SAISIE = 1",
+        await using var r = await geste.LireAsync($"SELECT COUNT(*) AS N FROM {liste.Table} WHERE {liste.Code} = @valeur AND {liste.Saisie} = 1",
                                                   ct, new SqlParameter("@valeur", valeur));
         return await r.ReadAsync(ct) && Convert.ToInt32(r["N"], CultureInfo.InvariantCulture) > 0;
     }

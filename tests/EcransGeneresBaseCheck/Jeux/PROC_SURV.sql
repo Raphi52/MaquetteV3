@@ -98,10 +98,10 @@ IF OBJECT_ID(N'v2.CHIFFRES_SEUILS') IS NULL
         CHPSL_N_SALARIES int NULL, CHPSL_TOTAL_CAPITAUX_PROPRES money NULL, CHPSL_CAPITAL_SOCIAL money NULL);
 IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_CHPSL') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_CHPSL int NULL;
 -- Les formes juridiques de SPERT : la requete retient DCA_OBLIGATOIRE 1 ou 2 (et 3 sans associe) ; SCI43 (0) est le jumeau ecarte.
-IF NOT EXISTS (SELECT 1 FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = 'SAS43')
-    INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_DCA_OBLIGATOIRE) VALUES ('SAS43', '1');
-IF NOT EXISTS (SELECT 1 FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = 'SCI43')
-    INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_DCA_OBLIGATOIRE) VALUES ('SCI43', '0');
+IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SAS43')
+    INSERT INTO ref.FormeJuridique (Code, DcaObligatoire) VALUES ('SAS43', '1');
+IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SCI43')
+    INSERT INTO ref.FormeJuridique (Code, DcaObligatoire) VALUES ('SCI43', '0');
 -- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant). Chaque dossier ecarte est le jumeau d'un dossier retenu sur UNE clause.
 SET IDENTITY_INSERT rec.Entreprise ON;
 INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)

@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// L'AGENT QUI LIT (ILectureDeLAgent, lot 16 du plan-0b5d53ce, 04/12/2026) :
 ///   - un agent d'Amitel voit toutes les requetes, desactivees comprises, de tous les greffes (Requete.GetRequetes(null, false) et
 ///     GetRequetesByDomaine(domaine, null), OPE_REQUETE.cs:299-303), avec la liste des greffes de chacune (ultVisibilityGreffes) ;
-///   - SES FAVORIS : les parametres utilisateur « ProcRequetes_Fav_NN » = « id;libellé » (v2.PARAMETRE_UTILISATEUR de son compte RIG v2,
+///   - SES FAVORIS : les parametres utilisateur « ProcRequetes_Fav_NN » = « id;libellé » (ref.ParametreUtilisateur de son compte RIG v2,
 ///     soc.Compte.IdV2 ; _DoChargerFavoris, :115-126), dans l'ordre de leur nom. Une requete favorite porte « (★) » apres son nom
 ///     (_DoChargerRequetes, :307-310) ; le critere « Favoris » = Oui montre ses seuls favoris, « ★ » et le libelle garde, dans leur ordre,
 ///     sans les requetes desactivees pour un agent du greffe (« Afficher vos requêtes favorites », _LoadFavoris, :127-140).
@@ -84,12 +84,11 @@ internal sealed class LecteurRequetesMetier : IRechercheEcran, ILectureDeLAgent
     internal static async Task<IReadOnlyList<(int Id, string Libelle)>> FavorisAsync(SqlConnection baseGreffe, string compte, CancellationToken ct)
     {
         var favoris = new List<(int Id, string Libelle)>();
-        if (await LectureV2.ValeurAsync(baseGreffe, "SELECT OBJECT_ID('v2.PARAMETRE_UTILISATEUR')", ct) is null or DBNull) return favoris;
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT p.PRMTR_VALEUR_PARAMETRE FROM v2.PARAMETRE_UTILISATEUR AS p
-            JOIN soc.Compte AS c ON c.IdV2 = p.PRMTR_ID_UTLST
-            WHERE c.CompteWindows = @c AND p.PRMTR_NOM_PARAMETRE LIKE 'ProcRequetes[_]Fav[_]%'
-            ORDER BY p.PRMTR_NOM_PARAMETRE
+            SELECT p.Valeur FROM ref.ParametreUtilisateur AS p
+            JOIN soc.Compte AS c ON c.IdV2 = p.IdUtilisateurV2
+            WHERE c.CompteWindows = @c AND p.Nom LIKE N'ProcRequetes[_]Fav[_]%'
+            ORDER BY p.Nom
             """, ct, new SqlParameter("@c", compte));
         while (await r.ReadAsync(ct))
         {

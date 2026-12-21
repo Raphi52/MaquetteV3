@@ -105,49 +105,36 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_ID_DSRCS int NULL, EXRCC_TYPE_EXERCICE varchar(1) NULL, EXRCC_DATE_CLOTURE datetime NULL);
         CREATE TABLE v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_FONCTIONDI_INFOGREFFE varchar(15) NULL, R_FONCTIONDI_DEVELOPPE_EDIT varchar(100) NULL);
         CREATE TABLE v2.ENGAGE_STE (R_ENGAGE_STE_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ENGAGE_STE_INFOGREFFE varchar(15) NULL);
-        CREATE TABLE v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_FORMEJURID_LIBELLE_ECRAN varchar(35) NULL, R_FORMEJURID_SIEGE_ETRANGER varchar(1) NULL,
-            R_FORMEJURID_INFOGREFFE varchar(15) NULL, R_FORMEJURID_DEVELOPPE_EDIT varchar(100) NULL);
-        CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_PAYS_LIBELLE_ECRAN varchar(35) NULL, R_PAYS_INFOGREFFE varchar(15) NULL, R_PAYS_DEVELOPPE_EDIT varchar(70) NULL, R_PAYS_CEE bit NULL);
-        CREATE TABLE v2.NATIONALITE (R_NATIONALIT_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_NATIONALIT_INFOGREFFE varchar(15) NULL, R_NATIONALIT_LIBELLE_1MAJ varchar(250) NULL);
-        CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY, R_CIVILITE_LIBELLE_ECRAN varchar(35) NULL, R_CIVILITE_TOUJOURS_PP bit NULL, R_CIVILITE_TOUJOURS_PM bit NULL);
-        CREATE TABLE v2.DEPARTEMENT (R_DEPARTEMEN_VALEUR varchar(3) NOT NULL PRIMARY KEY);
-        CREATE TABLE v2.MONNAIE (R_MONNAIE_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_MONNAIE_INFOGREFFE varchar(15) NULL, R_MONNAIE_LIBELLE_1MAJ varchar(250) NULL);
         CREATE TABLE v2.CODE_DUREE_SOCIETE (R_CODEDUREES_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEDUREES_DEVELOPPE_EDIT varchar(70) NULL);
         CREATE TABLE v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_JOURNALANN_DEVELOPPE_EDIT varchar(70) NULL);
         CREATE TABLE v2.ROLE_ENTOURAGE (R_ROLEENTOUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ROLEENTOUR_INFOGREFFE varchar(25) NULL, R_ROLEENTOUR_DEVELOPPE_EDIT varchar(255) NULL);
-        CREATE TABLE v2.COMMUNE (R_COMMUNE_ID_COMMN int NOT NULL PRIMARY KEY, R_COMMUNE_COMMUNE varchar(50) NULL, R_COMMUNE_COMMUNE_MIN varchar(50) NULL, R_COMMUNE_DEPARTEMENT varchar(3) NULL,
-            R_COMMUNE_CODE_POSTAL varchar(6) NULL, R_COMMUNE_CODE_PERIME bit NULL);
         CREATE TABLE v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ORIGINEFON_INFOGREFFE varchar(15) NULL, R_ORIGINEFON_DEVELOPPE_EDIT varchar(256) NULL);
         CREATE TABLE v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEEXPLOI_INFOGREFFE varchar(15) NULL, R_MODEEXPLOI_DEVELOPPE_EDIT varchar(70) NULL);
-        CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(35) NULL);
-        CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE varchar(4) NOT NULL PRIMARY KEY, CODE_GREFFE_POURADRESSE varchar(4) NULL);
-        CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_NOM_GREFFE varchar(100) NULL, R_CODEGREFFE_VILLE varchar(50) NULL,
-            R_CODEGREFFE_NUM_VOIE varchar(10) NULL, R_CODEGREFFE_COMPLEMENT_NO varchar(5) NULL, R_CODEGREFFE_TYPE_VOIE varchar(5) NULL, R_CODEGREFFE_NOM_VOIE varchar(50) NULL,
-            R_CODEGREFFE_BOITE_POSTALE varchar(7) NULL, R_CODEGREFFE_SUITE_ADRESSE varchar(50) NULL, R_CODEGREFFE_CODE_POSTAL varchar(10) NULL,
-            R_CODEGREFFE_LOCALITE_POSTALE varchar(50) NULL, R_CODEGREFFE_CEDEX varchar(5) NULL, R_CODEGREFFE_INFOGREFFE varchar(15) NULL);
         """;
 
     // Les dossiers (même identifiant que leur entreprise) : 1 société au siège ici ; 2 personne physique ; 3 immatriculation secondaire, siège à
     // Lyon ; 4 radié, sans établissement ; 5 agent commercial ; 6 société étrangère ; 7 sans inscrit. Une jumelle écartée le dit sur sa ligne.
     private const string Lignes = """
-        INSERT INTO v2.INFO_GREFFE VALUES ('9995', '9214');
-        INSERT INTO v2.CODE_GREFFE VALUES
+        -- Le greffe de la base (9995 dans RIG_DEV, inconnu de la liste) existe pour la cle etrangere de ref.InformationGreffe (REF-001) : inactif.
+        INSERT INTO ref.Greffe (Code, Etat) VALUES ('9995', '0');
+        INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9995', '9214');
+        INSERT INTO ref.Greffe (Code, NomGreffe, Ville, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, SuiteAdresse, CodePostal, LocalitePostale, Cedex, CodeInfogreffe) VALUES
             ('9214', 'Greffe du Tribunal de Commerce du Banc', 'Le Banc', NULL, NULL, 'PL', 'du Palais - CS 1', NULL, NULL, '38019', 'LE BANC', '1', '9214'),
             ('6901', 'Greffe du Tribunal de Commerce de Lyon', 'Lyon', '44', NULL, 'R', 'de Bonnel', NULL, NULL, '69433', 'LYON', '.', '6901');
-        INSERT INTO v2.TYPE_VOIE VALUES ('R', 'Rue'), ('PL', 'Place'), ('IMP', 'Impasse');
-        INSERT INTO v2.PAYS VALUES ('FRA', 'France', 'FR', 'France', 1), ('DZA', 'Algérie', 'DZ', 'Algérie', 0), ('GBR', 'Royaume-Uni', 'GB', 'Royaume-Uni', 0);
-        INSERT INTO v2.NATIONALITE VALUES ('DZA', 'DZ', 'Algérienne'), ('FRA', 'FR', 'Française');
-        INSERT INTO v2.CIVILITE VALUES ('PM', 'Personne Morale', 0, 1), ('MME', 'Madame', 1, 0), ('MR', 'Monsieur', 1, 0);
-        INSERT INTO v2.DEPARTEMENT VALUES ('38'), ('69');
-        INSERT INTO v2.COMMUNE VALUES (1, 'GRENOBLE', 'Ancienne Grenoble', '38', '38000', 1), (2, 'GRENOBLE', 'Grenoble', '38', '38000', 0),   -- la commune périmée ne passe pas devant
+        INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R', 'Rue'), ('PL', 'Place'), ('IMP', 'Impasse');
+        INSERT INTO ref.Pays (Code, LibelleEcran, CodeInfogreffe, EditionDeveloppee, EstCee) VALUES ('FRA', 'France', 'FR', 'France', 1), ('DZA', 'Algérie', 'DZ', 'Algérie', 0), ('GBR', 'Royaume-Uni', 'GB', 'Royaume-Uni', 0);
+        INSERT INTO ref.Nationalite (Code, CodeInfogreffe, LibelleMajuscule) VALUES ('DZA', 'DZ', 'Algérienne'), ('FRA', 'FR', 'Française');
+        INSERT INTO ref.Civilite (Code, LibelleEcran, EstToujoursPersonnePhysique, EstToujoursPersonneMorale) VALUES ('PM', 'Personne Morale', 0, 1), ('MME', 'Madame', 1, 0), ('MR', 'Monsieur', 1, 0);
+        INSERT INTO ref.Departement (Code) VALUES ('38'), ('42'), ('69');
+        INSERT INTO ref.Commune (IdV2, Nom, NomMinuscule, Departement, CodePostal, EstPerime) VALUES (1, 'GRENOBLE', 'Ancienne Grenoble', '38', '38000', 1), (2, 'GRENOBLE', 'Grenoble', '38', '38000', 0),   -- la commune périmée ne passe pas devant
             (3, 'SAINT MARTIN D HERES', 'Saint-Martin-d''Hères', '38', '38400', 0), (4, 'LYON', 'Lyon d''ailleurs', '42', '42000', 0), (5, 'LYON', 'Lyon', '69', '69002', 0);
-        INSERT INTO v2.MONNAIE VALUES ('EUR', 'EUR', 'Euros');
+        INSERT INTO ref.Monnaie (Code, CodeInfogreffe, LibelleMajuscule) VALUES ('EUR', 'EUR', 'Euros');
         INSERT INTO v2.CODE_DUREE_SOCIETE VALUES ('IL', 'Durée illimitée'), ('ND', 'durée non déclarée');
         INSERT INTO v2.JOURNAL_ANNONCES VALUES ('AFF', 'Les Affiches du Banc');
         INSERT INTO v2.ROLE_ENTOURAGE VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
             ('XX', 'IMPO', 'ne se transmet pas');
         INSERT INTO v2.ENGAGE_STE VALUES ('S', 'SEUL');
-        INSERT INTO v2.FORME_JURIDIQUE_UTI VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
+        INSERT INTO ref.FormeJuridique (Code, LibelleEcran, SiegeEtranger, CodeInfogreffe, EditionDeveloppee) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
             ('PP', 'Personne Physique', '0', NULL, NULL), ('SA', 'Sté anonyme', '0', 'SAh', 'Société anonyme'), ('RL', 'Sarl', '0', 'SARLh', 'Société à responsabilité limitée');
         INSERT INTO v2.ORIGINE_FONDS VALUES ('C', 'CRE', 'Création'), ('A', 'ACH', 'Achat');
         INSERT INTO v2.MODE_EXPLOITATION VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
@@ -404,14 +391,14 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
                CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL THEN pm.INSPM_DENOMINATION_USAGE
                     WHEN pp.INSPP_ID_INSPP IS NOT NULL THEN CONCAT(ISNULL(NULLIF(pp.INSPP_NOM_USAGE, ''), pp.INSPP_PATRONYME), ' ', ISNULL(NULLIF(pp.INSPP_PRENOM_USAGE, ''), pp.INSPP_PRENOMS_ETAT_CIVIL))
                     ELSE e.ENTRP_DESIGNATION END AS Nom,
-               ISNULL((SELECT f.R_FORMEJURID_LIBELLE_ECRAN FROM dbo.FORME_JURIDIQUE_UTI AS f WHERE f.R_FORMEJURID_VALEUR = ISNULL(pm.INSPM_FORME_JURIDIQUE_UTI, e.ENTRP_FORME_JURIDIQUE_UTI)), '') AS Forme,
-               ISNULL(CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL AND s.DSSRC_TYPE_RCS LIKE '_1' AND ISNULL(fj.R_FORMEJURID_SIEGE_ETRANGER, '0') = '0' THEN siege.Adresse ELSE premier.Adresse END, '') AS Adresse,
+               ISNULL((SELECT f.LibelleEcran FROM dbo.FORME_JURIDIQUE_UTI AS f WHERE f.Code = ISNULL(pm.INSPM_FORME_JURIDIQUE_UTI, e.ENTRP_FORME_JURIDIQUE_UTI)), '') AS Forme,
+               ISNULL(CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL AND s.DSSRC_TYPE_RCS LIKE '_1' AND ISNULL(fj.SiegeEtranger, '0') = '0' THEN siege.Adresse ELSE premier.Adresse END, '') AS Adresse,
                CONVERT(varchar(10), s.DSSRC_DATE_IMMAT, 103) AS Immatriculation, ISNULL(CONVERT(varchar(10), s.DSSRC_DATE_RADIATION, 103), '') AS Radiation
         FROM dbo.DOSSIER_RCS AS s
         LEFT JOIN dbo.ENTREPRISE AS e ON e.ENTRP_ID_RPRTR = s.DSSRC_ID_RPRTR
         OUTER APPLY (SELECT TOP (1) * FROM dbo.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) * FROM dbo.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.DSSRC_ID_DSRCS ORDER BY p.INSPP_ID_INSPP DESC) AS pp
-        LEFT JOIN dbo.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+        LEFT JOIN dbo.FORME_JURIDIQUE_UTI AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
         OUTER APPLY (SELECT TOP (1) ad.Adresse FROM dbo.ETABLISSEMENT AS x OUTER APPLY (/*adresse*/) AS ad
                      WHERE x.ETBLS_ID_DSRCS = s.DSSRC_ID_DSRCS AND x.ETBLS_SUPPRIME = 0 AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND pm.INSPM_ID_INSPM IS NOT NULL
                      ORDER BY x.ETBLS_ID_ETBLS) AS siege
@@ -423,11 +410,11 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         """;
 
     internal const string AdresseV2 = """
-        SELECT CONCAT_WS(' ', NULLIF(a.ADRBS_PRE_ADRESSE, ''), NULLIF(a.ADRBS_NUM_VOIE, ''), NULLIF(a.ADRBS_COMPLEMENT_NO, ''), NULLIF(v.R_TYPEVOIE_LIBELLE_ECRAN, ''), NULLIF(a.ADRBS_NOM_VOIE, ''),
+        SELECT CONCAT_WS(' ', NULLIF(a.ADRBS_PRE_ADRESSE, ''), NULLIF(a.ADRBS_NUM_VOIE, ''), NULLIF(a.ADRBS_COMPLEMENT_NO, ''), NULLIF(v.LibelleEcran, ''), NULLIF(a.ADRBS_NOM_VOIE, ''),
                       'BP ' + NULLIF(a.ADRBS_BOITE_POSTALE, ''), NULLIF(a.ADRBS_SUITE_ADRESSE, ''), NULLIF(a.ADRBS_CODE_POSTAL, ''), NULLIF(a.ADRBS_LOCALITE_POSTALE, ''),
                       'CEDEX' + CASE WHEN a.ADRBS_CEDEX = '.' THEN '' ELSE ' ' + NULLIF(a.ADRBS_CEDEX, '') END,
-                      CASE WHEN ISNULL(a.ADRBS_PAYS, '') NOT IN ('', 'FRA') THEN (SELECT p.R_PAYS_LIBELLE_ECRAN FROM dbo.PAYS AS p WHERE p.R_PAYS_VALEUR = a.ADRBS_PAYS) END) AS Adresse
-        FROM dbo.ADRESSE_BASE AS a LEFT JOIN dbo.TYPE_VOIE AS v ON v.R_TYPEVOIE_VALEUR = a.ADRBS_TYPE_VOIE WHERE a.ADRBS_ID_ADRBS = x.ETBLS_ID_ADRBS
+                      CASE WHEN ISNULL(a.ADRBS_PAYS, '') NOT IN ('', 'FRA') THEN (SELECT p.LibelleEcran FROM dbo.PAYS AS p WHERE p.Code = a.ADRBS_PAYS) END) AS Adresse
+        FROM dbo.ADRESSE_BASE AS a LEFT JOIN dbo.TYPE_VOIE AS v ON v.Code = a.ADRBS_TYPE_VOIE WHERE a.ADRBS_ID_ADRBS = x.ETBLS_ID_ADRBS
         """;
 
     private static readonly string[] Champs = ["Siren", "Nom", "Forme", "Adresse", "Immatriculation", "Radiation"];

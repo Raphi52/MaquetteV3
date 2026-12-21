@@ -8,7 +8,7 @@
 --   2265304 encaissé 25,00, sans demande ni facture : terminée, à rembourser 25,00 -- retenue ;
 --   2265305 encaissé 20,00, un article tarifé non facturé au client : pas terminée (VerifFinAffaire) -- ECARTEE, jumeau 2265304 ;
 --   2265306 encaissé 10,00, sans demande : à rembourser 10,00 -- retenue (le virement des gestes).
--- L'intitulé du greffe, payeur de l'encaissement de remboursement (g_Greffe_Intitule, ModGeneral.bas:606-624) : R_CODEGREFFE_NOM du greffe
+-- L'intitulé du greffe, payeur de l'encaissement de remboursement (g_Greffe_Intitule, ModGeneral.bas:606-624) : Nom du greffe
 -- 9201 d'INFO_GREFFE (PROC_DEP.sql), ajouté ici s'il manque.
 -- La banque de remboursement BQ22 (BANQU_POUR_LC = 1, mode L22RBT de type RBT, compteur 4500, modèle Expresso_LC_BQ22) ; la banque BQ22N
 -- (mode L22RBN, de type RBT aussi) n'est pas pour les lettres-chèques (BANQU_POUR_LC = 0) : elle n'est pas proposée (frmLCGroupees.frm:1824-1834).
@@ -32,11 +32,10 @@ IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_CREATION') IS NULL ALTER TABLE v2.FACTUR
 IF COL_LENGTH('v2.FACTURE', 'FACTU_REFERENCES_CLIENT') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_REFERENCES_CLIENT varchar(255) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_ARRV') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_ARRV int NULL;
-IF COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_NOM') IS NULL ALTER TABLE v2.CODE_GREFFE ADD R_CODEGREFFE_NOM varchar(100) NULL;
 IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUMERO_FACTURE varchar(25) NULL;
 
 EXEC sp_executesql N'
-UPDATE v2.CODE_GREFFE SET R_CODEGREFFE_NOM = ''Greffe du banc 22'' WHERE R_CODEGREFFE_VALEUR = ''9201'' AND ISNULL(R_CODEGREFFE_NOM, '''') = '''';
+UPDATE ref.Greffe SET Nom = ''Greffe du banc 22'' WHERE Code = ''9201'' AND ISNULL(Nom, '''') = '''';
 INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_TYPE, R_MODEPAIEME_REMIS_VISIBLE) VALUES
     (''L22RBT'', ''Remboursement LC (banc 22)'', 0, ''RBT'', 1),
     (''L22RBN'', ''Remboursement sans LC (banc 22)'', 0, ''RBT'', 1);

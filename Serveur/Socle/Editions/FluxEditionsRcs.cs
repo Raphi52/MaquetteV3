@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 
 namespace RigV3.Serveur.Socle.Editions;
 
@@ -112,13 +113,13 @@ internal static class FluxEditionsRcs
         if (d.IdDossier is not { } id) return null;
         var r = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_FORME_JURIDIQUE_UTI,
-                   ISNULL(fj.R_FORMEJURID_DEVELOPPE_EDIT, pm.INSPM_FORME_JURIDIQUE_UTI) AS FormeJuridique,
-                   pp.INSPP_ID_INSPP, pp.INSPP_PATRONYME, pp.INSPP_PRENOMS_ETAT_CIVIL, cv.R_CIVILITE_DEVELOPPE_EDIT AS CivilitePp
+                   ISNULL(fj.EditionDeveloppee, pm.INSPM_FORME_JURIDIQUE_UTI) AS FormeJuridique,
+                   pp.INSPP_ID_INSPP, pp.INSPP_PATRONYME, pp.INSPP_PRENOMS_ETAT_CIVIL, cv.EditionDeveloppee AS CivilitePp
             FROM rec.DossierRcs AS ds
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
-            LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
-            LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = pp.INSPP_CIVILITE
+            LEFT JOIN ref.Civilite AS cv ON cv.Code = pp.INSPP_CIVILITE
             WHERE ds.Id = @id
             """, ct, ("@id", id));
         if (r is null) return null;
@@ -133,7 +134,9 @@ internal static class FluxEditionsRcs
     private static async Task<Greffe> GreffeAsync(SqlConnection cn, CancellationToken ct)
     {
         var code = await GreffeEditions.CodeGreffeAsync(cn, ct);
-        var r = await FluxModelesHtml.LigneAsync(cn, "SELECT * FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c", ct, ("@c", code));
+        // ref.Greffe sous les noms de CODE_GREFFE (REF-001) : les cles R_CODEGREFFE_* que lit V restent celles de RIG v2.
+        var r = await FluxModelesHtml.LigneAsync(cn, $"SELECT {Referentiels.DeV2("CODE_GREFFE")!.ColonnesSousNomsV2("g")} FROM ref.Greffe AS g WHERE g.Code = @c",
+            ct, ("@c", code));
         string V(string col) => r is not null && r.TryGetValue("R_CODEGREFFE_" + col, out var v) ? FluxModelesHtml.Texte(v) : "";
         return new Greffe(code,
             V("LIGNE1_PIED_PAGE_DENOMINATION") + "|" + V("LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN") + "|" + V("LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE"),
@@ -206,10 +209,11 @@ internal static class FluxEditionsRcs
         else if (await ScalaireAsync(cn, "SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", d.Numero, ct) is { Length: > 0 } idClient)
             civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", int.Parse(idClient, CultureInfo.InvariantCulture), ct);
         if (civilite is "" or "PM") civilite = "ND";
-        var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT R_CIVILITE_DEVELOPPE_EDIT, R_CIVILITE_POLITESSE_SIMPLE FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c",
+        var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT EditionDeveloppee, PolitesseSimple FROM ref.Civilite WHERE Code = @c",
                                                   ct, ("@c", civilite));
-        etape.Operation("a l’attention de").Ult("R_CIVILITE_DEVELOPPE_EDIT", FluxModelesHtml.Texte(cv?["R_CIVILITE_DEVELOPPE_EDIT"]))
-            .Ult("R_CIVILITE_POLITESSE_SIMPLE", FluxModelesHtml.Texte(cv?["R_CIVILITE_POLITESSE_SIMPLE"]));
+        // Les noms des champs sont ceux des modeles de RIG v2 (des donnees : R_CIVILITE_...), lus dans ref.Civilite.
+        etape.Operation("a l’attention de").Ult("R_CIVILITE_DEVELOPPE_EDIT", FluxModelesHtml.Texte(cv?["EditionDeveloppee"]))
+            .Ult("R_CIVILITE_POLITESSE_SIMPLE", FluxModelesHtml.Texte(cv?["PolitesseSimple"]));
         // ObjetEnvoi : « Votre demande de <categorie> a été régularisée… » (« d' » devant une voyelle).
         // La categorie : DMND_ID_CTGR est le numero RIG v2 de la CATEGORIE (ReglesRecopie.NumerosV2) ; son type de demande V3 par rec.Correspondance
         // (Recopie\TypesDemande.TypeV3Async), a defaut (base nee dans la V3) le numero lui-meme.
@@ -278,8 +282,8 @@ internal static class FluxEditionsRcs
     {
         if (dossier.IdInscritPm is null || dossier.TypeRcs.Length < 2 || dossier.TypeRcs[1] != '1' || dossier.TypeRcs == "AC") return null;
         var etranger = await ScalaireAsync(cn, """
-            SELECT CONVERT(varchar(1), fj.R_FORMEJURID_SIEGE_ETRANGER) FROM v2.INSCRIT_PM AS pm
-            JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI WHERE pm.INSPM_ID_INSPM = @p
+            SELECT CONVERT(varchar(1), fj.SiegeEtranger) FROM v2.INSCRIT_PM AS pm
+            JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI WHERE pm.INSPM_ID_INSPM = @p
             """, dossier.IdInscritPm.Value, ct);
         if (etranger == "1") return null;
         var id = await ScalaireAsync(cn, """
@@ -295,8 +299,8 @@ internal static class FluxEditionsRcs
     private static async Task<string> AdresseMultiLignesAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         var a = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ad.*, tv.R_TYPEVOIE_LIBELLE_ECRAN AS LibelleVoie, py.R_PAYS_LIBELLE_ECRAN AS LibellePays
-            FROM rec.Adresse AS ad LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = ad.TypeVoie LEFT JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = ad.Pays
+            SELECT ad.*, tv.LibelleEcran AS LibelleVoie, py.LibelleEcran AS LibellePays
+            FROM rec.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
             WHERE ad.Id = @id
             """, ct, ("@id", id));
         if (a is null) return "";

@@ -131,8 +131,6 @@ await Sql("""
     CREATE TABLE v2.BODACC (BDCCR_ID_BDCRC int NOT NULL PRIMARY KEY, BDCCR_ID_EVNPR int NULL, BDCCR_ID_BRDRC int NULL, BDCCR_ETAT_BODACC varchar(2) NULL,
         BDCCR_NUMERO_ANNONCE int NULL, BDCCR_TYPE_ANNONCE varchar(1) NULL, BDCCR_DATE_ENVOI datetime NULL, BDCCR_NUM_BORDEREAU varchar(10) NULL,
         BDCCR_NUM_PARUTION varchar(8) NULL, BDCCR_DATE_PUBLICITE datetime NULL, BDCCR_NUM_FACTURE varchar(9) NULL, BDCCR_TEXTE_BODACC varchar(max) NULL);
-    CREATE TABLE v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_FORMEJURID_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_FORMEJURID_ABREGE_FRANCAIS varchar(16) NULL);
     """);
 
 // Deux dossiers et leurs entreprises ; deux clients ; les traitements (fiche soc.Fonction : une procedure DLL, EXE ou
@@ -160,7 +158,7 @@ await Sql("""
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('DCA', 'Depot des comptes annuels', 'DLL'), ('IMMAT', 'Immatriculation', 'EXE'),
         ('ANCIEN', 'Procedure VB6', 'PROCVB6'), ('XFONC', 'Une fonction', 'FONC'), ('VBFONC', 'Une fonction VB6', 'FONCVB6');
     INSERT INTO v2.ETAT_DEMANDE VALUES ('Q', 'Qualifiée'), ('A', 'Arrivée'), ('I', 'Interrompue'), ('V', 'Validée'), ('N', 'Réclamation');
-    INSERT INTO v2.FORME_JURIDIQUE_UTI VALUES ('RL', 'Société à responsabilité limitée', 'SARL');
+    INSERT INTO ref.FormeJuridique (Code, LibelleEcran, AbregeFrancais) VALUES ('RL', 'Société à responsabilité limitée', 'SARL');
     """);
 
 // ============================================================ 1a. DEMANDES (LectureDemandes.cs)
@@ -599,8 +597,6 @@ await Sql("""
     CREATE TABLE v2.CODE_CABINET (R_CODECABINE_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODECABINE_LIBELLE_ECRAN varchar(35) NOT NULL);
     CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_ABREGE varchar(16) NULL, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL,
         JUG_PRENOM varchar(20) NULL);
-    CREATE TABLE v2.GREFFIER_ASSERMENTE (GRASS_ID_GRASS int NOT NULL PRIMARY KEY, GRASS_ABREGE varchar(16) NOT NULL, GRASS_CIVILITE varchar(7) NOT NULL,
-        GRASS_NOM varchar(35) NOT NULL, GRASS_PRENOM varchar(20) NULL);
     CREATE TABLE v2.AUDIENCE_CABINET (AUDNC_ID_ADNC int NOT NULL PRIMARY KEY, AUDNC_AUDIENCE bit NOT NULL, AUDNC_TYPE_AUD_CAB varchar(5) NOT NULL,
         AUDNC_DATE datetime NULL, AUDNC_HEURE varchar(5) NULL, AUDNC_PUBLIQUE bit NOT NULL, AUDNC_CHAMBRE varchar(5) NULL, AUDNC_SECTION varchar(10) NULL,
         AUDNC_NON_DISPONIBLE_WEB bit NOT NULL);
@@ -621,7 +617,9 @@ await Sql("""
     INSERT INTO v2.TYPE_CLASSEMENT VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
     INSERT INTO v2.CODE_CABINET VALUES ('CAB79', 'Cabinet du banc 79');
     INSERT INTO v2.JUGE VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
-    INSERT INTO v2.GREFFIER_ASSERMENTE VALUES (1790301, 'GB79', 'Mme', 'DURAND', 'Anne');
+    -- La civilite du greffier existe (ref.GreffierAssermente.Civilite -> ref.Civilite, REF-001).
+    INSERT INTO ref.Civilite (Code) SELECT 'MME' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MME');
+    INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom) VALUES (1790301, 'GB79', 'Mme', 'DURAND', 'Anne');
     """);
 await Sql("""
     INSERT INTO v2.AUDIENCE_CABINET VALUES
@@ -768,12 +766,7 @@ await Sql("""
     ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_INFOGREFFE varchar(255) NULL;
     ALTER TABLE v2.NATURE_AFFAIRE ADD R_NATUREAFFA_ISO varchar(255) NULL, R_NATUREAFFA_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1,
         R_NATUREAFFA_SYNONYME varchar(16) NULL;
-    ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_INFOGREFFE varchar(255) NULL;
-    CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY, R_CIVILITE_INFOGREFFE varchar(255) NULL);
     CREATE TABLE v2.DELIVRANCE (R_DELIVRANCE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_DELIVRANCE_INFOGREFFE varchar(255) NULL);
-    CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPEVOIE_INFOGREFFE varchar(255) NULL);
-    CREATE TABLE v2.TYPE_COMPLEMENT_VOIE (R_TYPECOMPLE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPECOMPLE_INFOGREFFE varchar(255) NULL);
-    CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_PAYS_INFOGREFFE varchar(255) NULL);
     CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL, EXPCE_LIBELLE varchar(100) NOT NULL,
         EXPCE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1);
     CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_ABREGE varchar(16) NULL, MNDTR_NOM varchar(70) NULL,
@@ -781,9 +774,10 @@ await Sql("""
     """);
 await Sql("""
     INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_INFOGREFFE) VALUES ('CA64', 'JRCT', 'XX;AS64');
-    INSERT INTO v2.CIVILITE VALUES ('M', 'M'), ('MME', 'MME');
+    INSERT INTO ref.Civilite (Code) SELECT x.Code FROM (VALUES ('M'), ('MME')) AS x (Code) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite AS c WHERE c.Code = x.Code);
+    UPDATE ref.Civilite SET CodeInfogreffe = Code WHERE Code IN ('M', 'MME');
     INSERT INTO v2.DELIVRANCE VALUES ('D1', 'SIG1'), ('D2', 'XX;SIG1');
-    INSERT INTO v2.PAYS VALUES ('FRA', 'FR');
+    INSERT INTO ref.Pays (Code, CodeInfogreffe) VALUES ('FRA', 'FR');
     INSERT INTO v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE) VALUES ('FORME_JURIDIQUE_UTI', 'FJ99', 'Forme du banc');
     INSERT INTO v2.MANDATAIRE VALUES (1640301, 'MARTIN', 'MARTIN Paul', 1, 'CNBF64'), (1640302, 'DURAND', 'DURAND Pierre', 1, 'CNBF64'),
         (1640303, 'ANCIEN', 'ANCIEN Avocat', 0, 'CNBF64');
@@ -1025,10 +1019,9 @@ await Sql("""
     CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
     CREATE TABLE v2.DEBITEUR_END (DBEND_ID_DBEND int NOT NULL PRIMARY KEY, DBEND_ID_RPRTR int NULL, DBEND_ID_INSCR int NULL, DBEND_ID_ADRBS int NULL);
     CREATE TABLE v2.RADIATION_TOTALE (RDTTL_ID_RDTTL int NOT NULL PRIMARY KEY, RDTTL_ID_INSCR int NULL, RDTTL_DATE_RADIATION datetime NULL);
-    CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_DATE_FRAICHEUR datetime NULL);
     """);
 await Sql("""
-    INSERT INTO v2.DATE_TRAVAIL VALUES ('WBANC', '20260630');
+    INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur) VALUES ('WBANC', '20260630', '20260630');
     SET IDENTITY_INSERT rec.TypeDemande ON;
     INSERT INTO rec.TypeDemande (Id, Reference, Niveau, CodeDateTravail, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto,
         AffichageDistribution, PrioriteGroupe, RegistreArrivee) VALUES (1643101, 'ENDETT', 1, 'WBANC', 'Endettement banc', 0, 0, 0, 0, 0, 0);

@@ -1600,13 +1600,13 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         return (new ReeditionPrevue(new CertificatReedite(parametre, idDepot, numero, source, deposant)), null);
     }
 
-    /// <summary>La devise du greffe (v2.CODE_GREFFE.R_CODEGREFFE_MONNAIE) : celle d'une ligne de chiffres créée sans devise (ChiffresPc.Sauve, :235-238).
+    /// <summary>La devise du greffe (ref.Greffe.Monnaie) : celle d'une ligne de chiffres créée sans devise (ChiffresPc.Sauve, :235-238).
     /// Vide si le greffe n'en a pas ou si la colonne manque, comme RIG v2.</summary>
     internal static async Task<string?> DeviseGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
         if (await BodaccV2.CodeGreffeAsync(geste, ct) is not { } greffe) return null;
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_MONNAIE")) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) R_CODEGREFFE_MONNAIE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @g", ct,
+        if (!(await EditionsV2.ColonnesAsync(geste, "ref.Greffe", ct)).Contains("Monnaie")) return null;
+        await using var r = await geste.LireAsync("SELECT TOP (1) Monnaie FROM ref.Greffe WHERE Code = @g", ct,
             new SqlParameter("@g", greffe));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : null;
     }

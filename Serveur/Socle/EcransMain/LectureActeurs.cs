@@ -31,10 +31,12 @@ public static class LectureActeurs
          FROM rec.Adresse AS ad WHERE ad.Id = {colonne})
         """;
 
-    /// <summary>Une requete par type : (libelle de l'ecran, requete) ; colonnes au meme nom pour tous.</summary>
+    /// <summary>Une requete par type : (libelle de l'ecran, table lue, requete) ; colonnes au meme nom pour tous. Le greffier assermente est
+    /// dans le modele neuf (ref.GreffierAssermente, lot 4 du plan-ed72ac5b) : son numero est celui de RIG v2 (IdV2), que les autres tables
+    /// encore en v2.* visent.</summary>
     private static readonly (string Type, string Table, string Sql)[] Types =
     [
-        ("Juge", "JUGE", $"""
+        ("Juge", "v2.JUGE", $"""
             SELECT TOP (@plafond) a.JUG_ID_JUG AS Id, a.JUG_ABREGE AS Abrege, a.JUG_CIVILITE AS Civilite, a.JUG_NOM AS Nom, a.JUG_PRENOM AS Prenom,
                    '' AS ComplementNom, {Adresse("a.JUG_ID_ADRBS")} AS Adresse, a.JUG_TELEPHONE AS Telephone, a.JUG_FAX AS Fax,
                    a.JUG_ADRESSE_MAIL AS Mail, '' AS Qualification, a.JUG_STATUT AS Statut, a.JUG_CHAMBRE AS Chambre, a.JUG_SECTION AS Section,
@@ -42,7 +44,7 @@ public static class LectureActeurs
                    '' AS Siren, '' AS Utilisateur
             FROM v2.JUGE AS a ORDER BY a.JUG_ABREGE, a.JUG_ID_JUG
             """),
-        ("Mandataire", "MANDATAIRE_PC", $"""
+        ("Mandataire", "v2.MANDATAIRE_PC", $"""
             SELECT TOP (@plafond) a.MNDPC_ID_MNDPC AS Id, a.MNDPC_ABREGE AS Abrege, a.MNDPC_CIVILITE AS Civilite, a.MNDPC_NOM AS Nom, '' AS Prenom,
                    a.MNDPC_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.MNDPC_ID_ADRBS")} AS Adresse, a.MNDPC_TELEPHONE AS Telephone,
                    a.MNDPC_FAX AS Fax, a.MNDPC_ADRESSE_MAIL AS Mail, a.MNDPC_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
@@ -50,7 +52,7 @@ public static class LectureActeurs
                    CAST(a.MNDPC_ACTIF AS bit) AS Actif, a.MNDPC_SIREN AS Siren, '' AS Utilisateur
             FROM v2.MANDATAIRE_PC AS a ORDER BY a.MNDPC_ABREGE, a.MNDPC_ID_MNDPC
             """),
-        ("Parquetier", "PARQUETIER", $"""
+        ("Parquetier", "v2.PARQUETIER", $"""
             SELECT TOP (@plafond) a.PRQTR_ID_PRQTR AS Id, a.PRQTR_ABREGE AS Abrege, a.PRQTR_CIVILITE AS Civilite, a.PRQTR_NOM AS Nom,
                    a.PRQTR_PRENOM AS Prenom, '' AS ComplementNom, {Adresse("a.PRQTR_ID_ADRBS")} AS Adresse, a.PRQTR_TELEPHONE AS Telephone,
                    a.PRQTR_FAX AS Fax, a.PRQTR_ADRESSE_MAIL AS Mail, '' AS Qualification, a.PRQTR_STATUT AS Statut, '' AS Chambre, '' AS Section,
@@ -58,16 +60,16 @@ public static class LectureActeurs
                    '' AS Siren, '' AS Utilisateur
             FROM v2.PARQUETIER AS a ORDER BY a.PRQTR_ABREGE, a.PRQTR_ID_PRQTR
             """),
-        ("Greffier", "GREFFIER_ASSERMENTE", """
-            SELECT TOP (@plafond) a.GRASS_ID_GRASS AS Id, a.GRASS_ABREGE AS Abrege, a.GRASS_CIVILITE AS Civilite, a.GRASS_NOM AS Nom,
-                   a.GRASS_PRENOM AS Prenom, '' AS ComplementNom, '' AS Adresse, a.GRASS_TELEPHONE AS Telephone, a.GRASS_FAX AS Fax,
-                   a.GRASS_ADRESSE_MAIL AS Mail, '' AS Qualification, a.GRASS_STATUT AS Statut, '' AS Chambre, '' AS Section,
-                   CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, CAST(a.GRASS_ACTIF AS bit) AS Actif,
-                   '' AS Siren, CAST(a.GRASS_ID_UTLST AS varchar(12)) AS Utilisateur
-            FROM v2.GREFFIER_ASSERMENTE AS a ORDER BY a.GRASS_ABREGE, a.GRASS_ID_GRASS
+        ("Greffier", "ref.GreffierAssermente", """
+            SELECT TOP (@plafond) a.IdV2 AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Nom AS Nom,
+                   a.Prenom AS Prenom, '' AS ComplementNom, '' AS Adresse, a.Telephone AS Telephone, a.Fax AS Fax,
+                   a.Courriel AS Mail, '' AS Qualification, a.Statut AS Statut, '' AS Chambre, '' AS Section,
+                   CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, a.EstActif AS Actif,
+                   '' AS Siren, CAST(a.IdUtilisateurV2 AS varchar(12)) AS Utilisateur
+            FROM ref.GreffierAssermente AS a WHERE a.IdV2 IS NOT NULL ORDER BY a.Abrege, a.IdV2
             """),
         // L'intervenant PC n'a pas de colonne « actif » (INTERVENANT_PC_REPER.cs) : il est toujours propose, comme dans RIG v2.
-        ("Intervenant", "INTERVENANT_PC_REPER", $"""
+        ("Intervenant", "v2.INTERVENANT_PC_REPER", $"""
             SELECT TOP (@plafond) a.INTRPR_ID_INTRPR AS Id, a.INTRPR_ABREGE AS Abrege, a.INTRPR_CIVILITE AS Civilite, a.INTRPR_NOM AS Nom, '' AS Prenom,
                    a.INTRPR_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.INTRPR_ID_ADRBS")} AS Adresse, a.INTRPR_TELEPHONE AS Telephone,
                    a.INTRPR_FAX AS Fax, a.INTRPR_ADRESSE_MAIL AS Mail, a.INTRPR_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
@@ -75,7 +77,7 @@ public static class LectureActeurs
                    a.INTRPR_NOM_COFFRE AS NomCoffre, CAST(1 AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
             FROM v2.INTERVENANT_PC_REPER AS a ORDER BY a.INTRPR_ABREGE, a.INTRPR_ID_INTRPR
             """),
-        ("Expert", "EXPERT", $"""
+        ("Expert", "v2.EXPERT", $"""
             SELECT TOP (@plafond) a.EXPRT_ID_EXPRT AS Id, a.EXPRT_ABREGE AS Abrege, a.EXPRT_CIVILITE AS Civilite, a.EXPRT_NOM AS Nom, '' AS Prenom,
                    a.EXPRT_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.EXPRT_ID_ADRBS")} AS Adresse, a.EXPRT_TELEPHONE AS Telephone,
                    a.EXPRT_FAX AS Fax, a.EXPRT_ADRESSE_MAIL AS Mail, a.EXPRT_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
@@ -91,7 +93,7 @@ public static class LectureActeurs
         var lignes = new List<ActeurLu>();
         foreach (var (type, table, sql) in Types)
         {
-            await using (var o = await LectureV2.LireAsync(baseGreffe, "SELECT OBJECT_ID(@t)", ct, new SqlParameter("@t", $"v2.{table}")))
+            await using (var o = await LectureV2.LireAsync(baseGreffe, "SELECT OBJECT_ID(@t)", ct, new SqlParameter("@t", table)))
                 if (!await o.ReadAsync(ct) || o.IsDBNull(0)) continue;
             await using var r = await LectureV2.LireAsync(baseGreffe, sql, ct, new SqlParameter("@plafond", plafond));
             while (await r.ReadAsync(ct))

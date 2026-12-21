@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -46,7 +47,14 @@ public static class EcritureActeurs
 
     /// <summary>Un type d'acteur de RIG v2 : sa table, ses colonnes, ses obligatoires (colonne, titre du champ), et sa colonne Experian.</summary>
     private sealed record TypeActeur(string Type, string Libelle, string Table, string Cle, string Prefixe, int TailleMail,
-                                     (string Colonne, string Titre)[] Obligatoires, bool TopExperian);
+                                     (string Colonne, string Titre)[] Obligatoires, bool TopExperian)
+    {
+        /// <summary>La table neuve d'un type passe au modele neuf (le greffier : ref.GreffierAssermente, lot 4 du plan-ed72ac5b) ; null : v2.*.</summary>
+        public Referentiels.Table? Neuve { get; init; }
+
+        /// <summary>La colonne d'un champ de la fiche : « JUG_NOM » dans une table v2.* ; son nom V3 dans une table neuve (« Nom »).</summary>
+        public string Col(string champ) => Neuve?.ColonneV3($"{Prefixe}_{champ}") ?? $"{Prefixe}_{champ}";
+    }
 
     private static readonly (string, string) Civ = ("CIVILITE", "Civilité"), Nom = ("NOM", "Nom"), Abr = ("ABREGE", "Abrégé"),
                                               Qualif = ("QUALIF_PROFESSION", "Qualifiant profession");
@@ -57,7 +65,9 @@ public static class EcritureActeurs
         new("Juge", "le juge", "v2.JUGE", "JUG_ID_JUG", "JUG", 70, [Civ, Nom], true),
         new("Mandataire", "le mandataire PC", "v2.MANDATAIRE_PC", "MNDPC_ID_MNDPC", "MNDPC", 1000, [Civ, Abr, Nom], false),
         new("Parquetier", "le parquetier", "v2.PARQUETIER", "PRQTR_ID_PRQTR", "PRQTR", 70, [Civ, Abr, Nom], true),
-        new("Greffier", "le greffier assermenté", "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS", 70, [Civ, Abr, Nom], true),
+        // Le greffier : sa cle est le numero RIG v2 (IdV2) que LectureActeurs montre et que les tables encore en v2.* visent.
+        new("Greffier", "le greffier assermenté", "ref.GreffierAssermente", "IdV2", "GRASS", 70, [Civ, Abr, Nom], true)
+        { Neuve = Referentiels.DeV2("GREFFIER_ASSERMENTE") },
         new("Intervenant", "l'intervenant", "v2.INTERVENANT_PC_REPER", "INTRPR_ID_INTRPR", "INTRPR", 70, [Civ, Qualif, Abr, Nom], false),
         new("Expert", "l'expert", "v2.EXPERT", "EXPRT_ID_EXPRT", "EXPRT", 70, [Civ, Abr, Nom], false),
     ];
@@ -73,11 +83,11 @@ public static class EcritureActeurs
             return IssueGeste.Refuser($"Acteur introuvable dans la base du greffe ({cle}).");
 
         // La fiche de la base, verrouillée pour le geste.
-        var colonnes = t.Obligatoires.Select(o => $"{t.Prefixe}_{o.Colonne}").ToList();
+        var colonnes = t.Obligatoires.Select(o => t.Col(o.Colonne)).ToList();
         if (t.Type == "Juge") colonnes.AddRange(["JUG_ABREGE", "JUG_PRENOM", "JUG_DATE_DEBUT", "JUG_DATE_FIN"]);
         if (t.Type == "Intervenant") colonnes.AddRange(["INTRPR_NOM_COFFRE", "INTRPR_DATE_DEMARRAGE_COFFRE"]);
-        var mail = t.Prefixe == "EXPRT" ? "EXPRT_ADRESSE_MAIL" : $"{t.Prefixe}_ADRESSE_MAIL";
-        colonnes.AddRange([$"{t.Prefixe}_TELEPHONE", $"{t.Prefixe}_FAX", mail]);
+        var mail = t.Col("ADRESSE_MAIL");
+        colonnes.AddRange([t.Col("TELEPHONE"), t.Col("FAX"), mail]);
         var fiche = new Dictionary<string, object?>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync($"SELECT {string.Join(", ", colonnes.Distinct())} FROM {t.Table} WITH (UPDLOCK) WHERE {t.Cle} = @id",
                          ct, new SqlParameter("@id", id)))
@@ -86,7 +96,7 @@ public static class EcritureActeurs
             for (var i = 0; i < r.FieldCount; i++) fiche[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         }
         string Texte(string c) => fiche.GetValueOrDefault(c) is { } v ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";
-        var avant = new Coordonnees(Texte($"{t.Prefixe}_TELEPHONE"), Texte($"{t.Prefixe}_FAX"), Texte(mail));
+        var avant = new Coordonnees(Texte(t.Col("TELEPHONE")), Texte(t.Col("FAX")), Texte(mail));
 
         // Les coordonnées saisies (un champ absent garde la base) ; le courriel corrigé comme ULT_TEXT_MULTIMAIL.
         string Saisi(string champ, string base_) => geste.Demande.Valeurs.TryGetValue(champ, out var v) ? v?.Trim() ?? "" : base_;
@@ -97,7 +107,7 @@ public static class EcritureActeurs
 
         // Verifier, sur toute la fiche : les obligatoires, puis les contrôles propres au type, puis les formats.
         foreach (var (colonne, titre) in t.Obligatoires)
-            if (Texte($"{t.Prefixe}_{colonne}").Length == 0)
+            if (Texte(t.Col(colonne)).Length == 0)
                 return IssueGeste.Refuser($"{ControlesSaisieV2.ChampObligatoire} : {titre} (à compléter sur la fiche {De(t.Libelle)}).");
         if (t.Type == "Juge")
         {
@@ -125,11 +135,11 @@ public static class EcritureActeurs
             return IssueGeste.Refuser($"« {RoutesCoordonneesActeur.ChampMail} » : Courriel ({faux}) invalide.");
 
         await geste.EcrireAsync($"""
-            UPDATE {t.Table} SET {t.Prefixe}_TELEPHONE = @tel, {t.Prefixe}_FAX = @fax, {mail} = @mail{(t.TopExperian ? $", {t.Prefixe}_TOP_EXPERIAN = 0" : "")}
+            UPDATE {t.Table} SET {t.Col("TELEPHONE")} = @tel, {t.Col("FAX")} = @fax, {mail} = @mail{(t.TopExperian ? $", {t.Col("TOP_EXPERIAN")} = 0" : "")}
             WHERE {t.Cle} = @id
             """, ct, ControlesSaisieV2.OuNull("@tel", apres.Telephone), ControlesSaisieV2.OuNull("@fax", apres.Fax), ControlesSaisieV2.OuNull("@mail", apres.Mail),
             new SqlParameter("@id", id));
-        var nom = Texte($"{t.Prefixe}_NOM");
+        var nom = Texte(t.Col("NOM"));
         return IssueGeste.Ecrit($"Coordonnées {De(t.Libelle)} {nom} enregistrées.", [cle],
             new TraceGeste("reglage", $"{t.Libelle} {nom}", cle, "a modifie", avant, apres));
     }

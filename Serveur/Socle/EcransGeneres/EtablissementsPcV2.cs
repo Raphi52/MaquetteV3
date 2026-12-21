@@ -237,7 +237,8 @@ internal static class EtablissementsPcV2
             return (null, Rouge(ChampTypeAdresse, $"« {ChampTypeAdresse} » est obligatoire pour un établissement ajouté (RIG v2 : « Type d'adresse », champ obligatoire)."));
         if (type.Length > 0)
         {
-            if (await RefusListeAsync(geste, "v2.TYPE_ADRESSE", "R_TYPEADRESS", type, ChampTypeAdresse, "un type d'adresse", ct) is { } refus) return (null, refus);
+            if (await RefusListeAsync(geste, ListeDeCodes.Referentiel("TYPE_ADRESSE"), type, ChampTypeAdresse, "un type d'adresse", ct) is { } refus)
+                return (null, refus);
             Ajouter("ETBPC_TYPE_ADRESSE", ChampTypeAdresse, type, cible?.TypeAdresse ?? "", type);
         }
 
@@ -283,18 +284,18 @@ internal static class EtablissementsPcV2
         }
 
         // Les listes de référence (combos de RIG v2), saisies par leur code : chacune dans sa table, encore utilisable en saisie.
-        foreach (var (libelle, table, prefixe, nature, colonne, actuel, longueur) in new[]
+        foreach (var (libelle, listeSaisie, nature, colonne, actuel, longueur) in new[]
         {
-            (ChampNaf, "v2.CODE_NAF", "R_CODENAF", "un code NAF", "ETBPC_CODE_NAF", cible?.CodeNaf, 6),
-            (ChampOrigineFonds, "v2.ORIGINE_FONDS", "R_ORIGINEFON", "une origine des fonds", "ETBPC_ORIGINE_FONDS", cible?.OrigineFonds, 5),
-            (ChampModeExploitation, "v2.MODE_EXPLOITATION", "R_MODEEXPLOI", "un mode d'exploitation", "ETBPC_MODE_EXPLOITATION", cible?.ModeExploitation, 5),
-            (ChampCodeGreffe, "v2.CODE_GREFFE", "R_CODEGREFFE", "un code greffe", "ETBPC_CODE_GREFFE", cible?.CodeGreffe, 4),
+            (ChampNaf, ListeDeCodes.Referentiel("CODE_NAF"), "un code NAF", "ETBPC_CODE_NAF", cible?.CodeNaf, 6),
+            (ChampOrigineFonds, ListeDeCodes.V2("v2.ORIGINE_FONDS", "R_ORIGINEFON"), "une origine des fonds", "ETBPC_ORIGINE_FONDS", cible?.OrigineFonds, 5),
+            (ChampModeExploitation, ListeDeCodes.V2("v2.MODE_EXPLOITATION", "R_MODEEXPLOI"), "un mode d'exploitation", "ETBPC_MODE_EXPLOITATION", cible?.ModeExploitation, 5),
+            (ChampCodeGreffe, ListeDeCodes.Referentiel("CODE_GREFFE"), "un code greffe", "ETBPC_CODE_GREFFE", cible?.CodeGreffe, 4),
         })
         {
             var code = Saisie(libelle).ToUpperInvariant();
             if (code.Length == 0) continue;
             if (code.Length > longueur) return (null, Rouge(libelle, $"« {libelle} » : {longueur} caractères au plus ({code})."));
-            if (await RefusListeAsync(geste, table, prefixe, code, libelle, nature, ct) is { } refus) return (null, refus);
+            if (await RefusListeAsync(geste, listeSaisie, code, libelle, nature, ct) is { } refus) return (null, refus);
             Ajouter(colonne, libelle, code, actuel ?? "", code);
         }
 
@@ -429,13 +430,13 @@ internal static class EtablissementsPcV2
     }
 
     /// <summary>Une valeur de liste refusée (son champ en rouge) si la table de référence ne la porte pas, ou ne la laisse plus choisir
-    /// (« {préfixe}_UTILISABLE_SAISIE » faux, comme ChampsPcV2). Null si elle est acceptée.</summary>
-    private static async Task<IssueGeste?> RefusListeAsync(GesteEnCours geste, string table, string prefixe, string valeur, string libelle, string nature, CancellationToken ct)
+    /// (sa colonne « utilisable en saisie » fausse, comme ChampsPcV2). Null si elle est acceptée.</summary>
+    private static async Task<IssueGeste?> RefusListeAsync(GesteEnCours geste, ListeDeCodes liste, string valeur, string libelle, string nature, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT TOP (1) CAST(ISNULL({prefixe}_UTILISABLE_SAISIE, 0) AS bit) FROM {table} WHERE {prefixe}_VALEUR = @v", ct,
+        await using var r = await geste.LireAsync($"SELECT TOP (1) CAST(ISNULL({liste.Saisie}, 0) AS bit) FROM {liste.Table} WHERE {liste.Code} = @v", ct,
             new SqlParameter("@v", valeur));
-        if (!await r.ReadAsync(ct)) return Rouge(libelle, $"« {valeur} » n'est pas {nature} de la base du greffe ({table[3..]}).");
-        return r.GetBoolean(0) ? null : Rouge(libelle, $"« {valeur} » n'est plus utilisable en saisie ({table[3..]}) : choisissez une autre valeur de la liste.");
+        if (!await r.ReadAsync(ct)) return Rouge(libelle, $"« {valeur} » n'est pas {nature} de la base du greffe ({liste.Nom}).");
+        return r.GetBoolean(0) ? null : Rouge(libelle, $"« {valeur} » n'est plus utilisable en saisie ({liste.Nom}) : choisissez une autre valeur de la liste.");
     }
 
     /// <summary>L'adresse de l'annuaire (rec.Adresse) identique à la saisie : sa voie composée (numéro, type, nom), son code postal et sa commune.</summary>

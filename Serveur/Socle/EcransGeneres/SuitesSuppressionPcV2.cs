@@ -397,19 +397,19 @@ internal static class SuitesSuppressionPcV2
     {
         string? abrege = null;
         var ne = " né(e) ";
-        var col = await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct);
-        if (civilite.Length > 0 && col.Contains("R_CIVILITE_VALEUR"))
+        var col = await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct);
+        if (civilite.Length > 0 && col.Contains("Code"))
         {
             string V(string c, string type) => col.Contains(c) ? c : $"CAST(NULL AS {type}) AS {c}";
             await using var r = await geste.LireAsync($"""
-                SELECT {V("R_CIVILITE_ABREGE_EDIT", "varchar(20)")}, {V("R_CIVILITE_SEXE_MASCULIN", "bit")}, {V("R_CIVILITE_SEXE_FEMININ", "bit")}
-                FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c
+                SELECT {V("EditionAbregee", "varchar(20)")}, {V("EstSexeMasculin", "bit")}, {V("EstSexeFeminin", "bit")}
+                FROM ref.Civilite WHERE Code = @c
                 """, ct, new SqlParameter("@c", civilite));
             if (await r.ReadAsync(ct))
             {
                 // Une civilité lue : son abrégé puis une espace, l'abrégé vide pour PM et ND (AbregeEdit, CIVILITE.cs:63).
-                abrege = civilite is "PM" or "ND" ? "" : FormeLigne.Texte(r, "R_CIVILITE_ABREGE_EDIT");
-                ne = r["R_CIVILITE_SEXE_MASCULIN"] is true ? " né " : r["R_CIVILITE_SEXE_FEMININ"] is true ? " née " : " né(e) ";
+                abrege = civilite is "PM" or "ND" ? "" : FormeLigne.Texte(r, "EditionAbregee");
+                ne = r["EstSexeMasculin"] is true ? " né " : r["EstSexeFeminin"] is true ? " née " : " né(e) ";
             }
         }
         var nomUsage = usage.Length > 0 ? usage : patronyme;

@@ -24,7 +24,7 @@ using SocleCourrielsCheck;
 // refonte-rig\carnet\socle.json), qui cite son id ; tout refus a son jumeau accepte.
 //
 // OU IL ECRIT : le SQL Server LOCAL seulement (docker compose up -d) -- ses bases jetables (BaseJetable) : la base
-// commune (catalogue), la base V3 du greffe A (et ses copies v2.INFO_GREFFE, v2.PARAM_EDITIONS), une seconde base V3 pour la reprise
+// commune (catalogue), la base V3 du greffe A (et ses copies ref.InformationGreffe, v2.PARAM_EDITIONS), une seconde base V3 pour la reprise
 // d'un schema V2 « versionne », et une fausse base V2 du greffe A (ses modeles) ; un dossier temporaire (logo, habillage en fichier,
 // boite de depot) ; tout est supprime en sortie.
 // OU IL LIT : RIG_DEV sur SQL-DEV\DEV, par LectureV2 (un SELECT seul), pour la reprise des 40 modeles (CA01).
@@ -147,11 +147,10 @@ try
         IF SCHEMA_ID(N'v2') IS NULL EXEC (N'CREATE SCHEMA v2');
         """);
     await Executer(v3a.Connexion, """
-        CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE varchar(4) NOT NULL PRIMARY KEY, PWD_SQL varchar(16) NULL, PWD_GREFFE varchar(8) NULL,
-            ADRESSE_MAIL_RCS varchar(70) NULL, ADRESSE_MAIL_JUDICIAIRE varchar(70) NULL, ADRESSE_MAIL_NO_REPLY varchar(70) NULL,
-            ADRESSE_MAIL_ACCUSE_ENVOI_JUD varchar(150) NULL, ADRESSE_MAIL_COMPTABILITE varchar(70) NULL);
-        INSERT INTO v2.INFO_GREFFE VALUES ('3801', 'secret-sql-banc', 'secret', 'rcs@greffe-banc.example', 'judiciaire@greffe-banc.example',
-            'ne-pas-repondre@greffe-banc.example', 'accuse-jud@greffe-banc.example', NULL);
+        
+        INSERT INTO ref.Greffe (Code) VALUES ('3801');
+        INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse, CourrielAccuseEnvoiJudiciaire)
+        VALUES ('3801', 'rcs@greffe-banc.example', 'judiciaire@greffe-banc.example', 'ne-pas-repondre@greffe-banc.example', 'accuse-jud@greffe-banc.example');
         CREATE TABLE v2.PARAM_EDITIONS (PRMED_VILLE_MAJ varchar(35) NULL, PRMED_VILLE_MIN varchar(35) NULL);
         INSERT INTO v2.PARAM_EDITIONS VALUES ('GRENOBLE', 'Grenoble');
         """);
@@ -1136,7 +1135,7 @@ try
         $"SOC-006 T04 : un modele V2 a <font> re-enregistre tel quel par l'agent garde son texte de {sourceV2.InitialCatalog} octet pour " +
         $"octet ({string.Join(" ; ", reenregistres)})");
 
-    // Les boites du greffe par leur ADRESSE (v2.INFO_GREFFE de sa base V3, lue comme l'envoi), pour le formulaire d'un modele.
+    // Les boites du greffe par leur ADRESSE (ref.InformationGreffe de sa base V3, lue comme l'envoi), pour le formulaire d'un modele.
     var routeBoites = RoutesCourriels.Pour(RoutesCourriels.Boites, GreffeA);
     var boites = await Lire<BoitesDuGreffe>(routeBoites);
     string AdresseDe(BoitesDuGreffe b, string etiquette) => b.Boites.Single(x => x.Etiquette == etiquette).Adresse;

@@ -138,11 +138,10 @@ internal static partial class BancAutomate
                 DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL, DMND_CODE_PROSS varchar(40) NULL, DMND_ID_AFFRE int NULL,
                 DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
             ALTER TABLE v2.DEMANDE ADD DMND_ID_DMND_MERE int NULL;
-            CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) PRIMARY KEY, R_PAYS_CODE_PAYS_2C varchar(2),
-                R_PAYS_LIBELLE_ECRAN varchar(80), R_PAYS_UTILISABLE_SAISIE bit, R_PAYS_CEE bit);
-            INSERT v2.PAYS VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
-            CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(40));
-            INSERT v2.TYPE_VOIE VALUES ('R','Rue');
+            
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, LibelleEcran, EstUtilisableEnSaisie, EstCee) VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
+            
+            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R','Rue');
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9319',
@@ -195,7 +194,6 @@ internal static partial class BancAutomate
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
-            CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_DATE_FRAICHEUR datetime NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),
                 ('REQUI_PRINTER_DEFAULT', 'Imprimante par défaut', 'IMP_A'), ('REQUI_EDITION', 'Edition REQUI', '0');
@@ -233,7 +231,7 @@ internal static partial class BancAutomate
             """);
         await Sql(SchemaCertificats);
         await Sql("""
-            INSERT v2.COMMUNE VALUES ('38185','GRENOBLE',NULL,'38000',NULL,0),('38999','AUTRE',NULL,'38000',NULL,0),
+            INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('38185','GRENOBLE',NULL,'38000',NULL,0),('38999','AUTRE',NULL,'38000',NULL,0),
                 ('38998','AUTRE',NULL,'38000',NULL,0),('38185','GRENOBLE',NULL,'38100',NULL,0);
             """);
         async Task Commande(int id, string origine, string reference, int famille, string etat, string? siren, string denomination, bool avecFlux)
@@ -724,8 +722,9 @@ internal static partial class BancAutomate
         //     de faillite a la place) editerait autre chose que l'agent.
         // Siège dans le ressort réel de la base (distinct du code de connexion 9319), donc sans réserve.
         await Sql("""
-            INSERT INTO v2.INFO_GREFFE VALUES ('9311');
-            INSERT INTO v2.COMMUNE VALUES ('13001','PARADOU','PARADOU','13520','9311',0);
+            IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9311') INSERT INTO ref.Greffe (Code) VALUES ('9311');
+            INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9311', '9311');
+            INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13001','PARADOU','PARADOU','13520','9311',0);
             UPDATE rec.Adresse SET Pays='FRA' WHERE Id=3190801;
             INSERT INTO v2.ETABLISSEMENT VALUES (10,3190001,NULL,'SPM',0,3190801);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_1_IMP', 'Certificat de non faillite');
@@ -994,7 +993,7 @@ internal static partial class BancAutomate
             if (Environment.GetEnvironmentVariable("RIGV3_CAPTURE_COMMANDES") is { Length: > 0 } dossier)
             {
                 await Sql(BancDocuments.SchemaPiece, ("@html", Encoding.UTF8.GetBytes(BancDocuments.ModeleBanc)));
-                await Sql("UPDATE v2.INFO_GREFFE SET CODE_GREFFE=@g", ("@g", Greffe));
+                await Sql("IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code=@g) INSERT INTO ref.Greffe (Code) VALUES (@g); UPDATE ref.InformationGreffe SET CodeGreffe=@g", ("@g", Greffe));
                 await Groupe(3190611, "IG-PLI-CAPTURE");
                 await GestePli("Relire");
                 await ValiderPli(3190611);

@@ -28,8 +28,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « A relancer » = un tel dossier, Id « dossier:<id> ». La V3 n'execute pas le texte SQL d'un reglage (aucun SQL libre) : la
 /// requete de RIG_DEV est traduite ici, table par table (DossierARelancerSql). Ses conditions :
 ///   - le SqlSelect : dossier non radie ; une inscription PM (v2.INSCRIT_PM) non cotee en bourse (INSPM_SOCI_COTEE 0), de forme
-///     juridique a traiter (FORME_JURIDIQUE_UTI.R_FORMEJURID_TYPE_BEN <> 0) ; pas de siege (ETABLISSEMENT SPM) dans un pays de
-///     l'Union europeenne hors France (PAYS.R_PAYS_CEE) ; pas de demande SRBE, SRBE_RAPPEL ou SRBE_OLD validee ; pas de demande
+///     juridique a traiter (FORME_JURIDIQUE_UTI.TypeBeneficiaire <> 0) ; pas de siege (ETABLISSEMENT SPM) dans un pays de
+///     l'Union europeenne hors France (PAYS.EstCee) ; pas de demande SRBE, SRBE_RAPPEL ou SRBE_OLD validee ; pas de demande
 ///     DAS, DASBEN, %[MR][BCD]1% qualifiee, en attente, interrompue ou en reclamation (Q, W, I, N) ; pas de depot de categorie
 ///     « N » ni d'acte « BEN » ; pas d'instance d'injonction OPINJRBE dont le dossier est partie ; pas de formalite d'un
 ///     evenement BEN (CODE_EVENEMENT_RCS.R_CODEEVENEM_ISBENEF) ;
@@ -88,12 +88,12 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
     internal const string DossierARelancerSql = """
         s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'C1', 'D1') AND s.Eirl = 0 AND s.DateCessation IS NULL AND s.ProvisoirementSans = 0
         AND EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
-                    JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
-                    WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.R_FORMEJURID_TYPE_BEN <> 0
+                    JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
+                    WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.TypeBeneficiaire <> 0
                       AND pm.INSPM_DATE_DISSOLUTION IS NULL AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL))
         AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
                         JOIN rec.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
-                        JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = ad.Pays AND py.R_PAYS_CEE = 1
+                        JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
                         WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
         AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dr WHERE dr.DMND_ID_DSRCS = s.Id
                         AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND dr.DMND_ETAT_DEMANDE = 'V')

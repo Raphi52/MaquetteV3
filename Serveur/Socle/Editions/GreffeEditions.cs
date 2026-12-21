@@ -37,7 +37,7 @@ public static class GreffeEditions
     /// 07/10/2026 (releve 4436592 : la ville « . ») ; la copie de dev du 01/12/2026 l'a herite.</summary>
     public static async Task<string> CodeGreffeAsync(SqlConnection cn, CancellationToken ct, SqlTransaction? transaction = null)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(CODE_GREFFE, '') FROM v2.INFO_GREFFE", cn, transaction);
+        await using var cmd = new SqlCommand("SELECT TOP (1) CodeGreffe FROM ref.InformationGreffe", cn, transaction);
         return Convert.ToString(await cmd.ExecuteScalarAsync(ct))?.Trim() ?? "";
     }
 
@@ -51,17 +51,17 @@ public static class GreffeEditions
         codeGreffe ??= await CodeGreffeAsync(cn, ct);
         string raison = "", site = "", coclico = "", suivi = "", ligne = "", cp = "", localite = "";
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) ISNULL(LRAR_RAISON_SOCIALE, ''), ISNULL(LRAR_SITE_DEPOT, ''), ISNULL(LRAR_NUM_COCLICO, ''), ISNULL(LRAR_NUM_CPTE_SUIVI, '')
-            FROM v2.INFO_GREFFE
+            SELECT TOP (1) ISNULL(LrarRaisonSociale, N''), ISNULL(LrarSiteDepot, N''), ISNULL(LrarNumeroCoclico, N''), ISNULL(LrarNumeroCompteSuivi, N'')
+            FROM ref.InformationGreffe
             """, cn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct)) (raison, site, coclico, suivi) = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3));
         await using (var cmd = new SqlCommand("""
-            SELECT ISNULL(g.R_CODEGREFFE_NUM_VOIE + ' ', '') + ISNULL(g.R_CODEGREFFE_COMPLEMENT_NO + ' ', '') + ISNULL(t.R_TYPEVOIE_LIBELLE_ECRAN + ' ', '')
-                   + ISNULL(g.R_CODEGREFFE_NOM_VOIE + ' ', '') + ISNULL('BP ' + g.R_CODEGREFFE_BOITE_POSTALE, ''),
-                   ISNULL(g.R_CODEGREFFE_CODE_POSTAL, ''), ISNULL(g.R_CODEGREFFE_LOCALITE_POSTALE, '')
-            FROM v2.CODE_GREFFE AS g LEFT JOIN v2.TYPE_VOIE AS t ON t.R_TYPEVOIE_VALEUR = g.R_CODEGREFFE_TYPE_VOIE
-            WHERE g.R_CODEGREFFE_VALEUR = @code
+            SELECT ISNULL(g.NumeroVoie + ' ', '') + ISNULL(g.ComplementNumero + ' ', '') + ISNULL(t.LibelleEcran + ' ', '')
+                   + ISNULL(g.NomVoie + ' ', '') + ISNULL('BP ' + g.BoitePostale, ''),
+                   ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, '')
+            FROM ref.Greffe AS g LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie
+            WHERE g.Code = @code
             """, cn))
         {
             cmd.Parameters.AddWithValue("@code", codeGreffe);
@@ -72,7 +72,7 @@ public static class GreffeEditions
     }
 
     /// <summary>Le haut et le pied de page des etats de l'Expresso (EmisTropPercus.GetLstParam, DllRapportCrystal\RigCrystalFactu\
-    /// EmisTropPercus.cs:200-230) : GreffeNom = CODE_GREFFE.R_CODEGREFFE_NOM (sinon NOM_GREFFE), GreffeVille = R_CODEGREFFE_VILLE,
+    /// EmisTropPercus.cs:200-230) : GreffeNom = CODE_GREFFE.Nom (sinon NOM_GREFFE), GreffeVille = Ville,
     /// GreffeAdresseComplete = les trois lignes de pied de CODE_GREFFE si le reglage EXPRESSO_TYPE_PIED_PAGE vaut « CODE_GREFFE », sinon
     /// GRPAR_GREFFE_ADR_COMPLETE (dans la V3 : soc.ParametreGreffe, SOC-003) ; le greffe : <see cref="CodeGreffeAsync"/>.</summary>
     public sealed record PiedExpresso(string Nom, string Ville, string[] Adresse);
@@ -82,10 +82,10 @@ public static class GreffeEditions
         var code = await CodeGreffeAsync(cn, ct);
         string nom = "", ville = "", l1 = "", l2 = "", l3 = "";
         await using (var cmd = new SqlCommand("""
-            SELECT ISNULL(NULLIF(R_CODEGREFFE_NOM, ''), ISNULL(R_CODEGREFFE_NOM_GREFFE, '')), ISNULL(R_CODEGREFFE_VILLE, ''),
-                   ISNULL(R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION, ''), ISNULL(R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN, ''),
-                   ISNULL(R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE, '')
-            FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @code
+            SELECT ISNULL(NULLIF(Nom, ''), ISNULL(NomGreffe, '')), ISNULL(Ville, ''),
+                   ISNULL(PiedPageLigne1, ''), ISNULL(PiedPageLigne2, ''),
+                   ISNULL(PiedPageLigne3, '')
+            FROM ref.Greffe WHERE Code = @code
             """, cn))
         {
             cmd.Parameters.AddWithValue("@code", code);
@@ -102,19 +102,11 @@ public static class GreffeEditions
         return new PiedExpresso(nom.Trim(), ville.Trim(), [.. adresse.Split('|').Select(l => l.Trim())]);
     }
 
-    /// <summary>Un reglage du greffe : soc.Reglage (la reprise de PARAMETRAGE), sinon v2.PARAMETRAGE ; null s'il n'existe pas.</summary>
+    /// <summary>Un reglage du greffe : soc.Reglage (la reprise de PARAMETRAGE) ; null s'il n'existe pas.</summary>
     public static async Task<string?> ReglageAsync(SqlConnection cn, string code, CancellationToken ct)
     {
-        await using (var cmd = new SqlCommand("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @c", cn))
-        {
-            cmd.Parameters.AddWithValue("@c", code);
-            if (await cmd.ExecuteScalarAsync(ct) is { } v and not DBNull) return Convert.ToString(v)?.Trim();
-        }
-        await using (var cmd = new SqlCommand(
-            "IF OBJECT_ID(N'v2.PARAMETRAGE') IS NOT NULL SELECT TOP (1) PARAM_VALEUR FROM v2.PARAMETRAGE WHERE PARAM_CODE = @c", cn))
-        {
-            cmd.Parameters.AddWithValue("@c", code);
-            return await cmd.ExecuteScalarAsync(ct) is { } v and not DBNull ? Convert.ToString(v)?.Trim() : null;
-        }
+        await using var cmd = new SqlCommand("SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @c", cn);
+        cmd.Parameters.AddWithValue("@c", code);
+        return await cmd.ExecuteScalarAsync(ct) is { } v and not DBNull ? Convert.ToString(v)?.Trim() : null;
     }
 }

@@ -250,7 +250,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         int? idGreffier = null;
         if (S(EtapeDecision, ChampGreffier) is { Length: > 0 } abregeGreffier)
         {
-            idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", abregeGreffier, ct);
+            idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", abregeGreffier, ct);
             if (idGreffier is null)
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeDecision, ChampGreffier, $"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
         }

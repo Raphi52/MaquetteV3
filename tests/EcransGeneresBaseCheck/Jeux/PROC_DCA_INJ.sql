@@ -160,7 +160,6 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD')
     VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
 -- Le libelle de l'entite source de l'ordonnance (DemandeEdition.LibelleSource -> GetLibelleSource, DemandeEdition.cs:3350-3395) :
 -- ENTITE DECI_JUDICIAIRE de RIG_DEV, « Décision judiciaire » (lu le 03/12/2026) ; la table au schema de PROC_GDEST_INST.sql.
-IF OBJECT_ID(N'v2.ENTITE') IS NULL
-    CREATE TABLE v2.ENTITE (ENTT_CODE_ENTITE varchar(16) NOT NULL PRIMARY KEY, ENTT_LIBELLE varchar(32) NOT NULL);
-INSERT INTO v2.ENTITE (ENTT_CODE_ENTITE, ENTT_LIBELLE)
-SELECT 'DECI_JUDICIAIRE', N'Décision judiciaire' WHERE NOT EXISTS (SELECT 1 FROM v2.ENTITE WHERE ENTT_CODE_ENTITE = 'DECI_JUDICIAIRE');
+
+INSERT INTO ref.Entite (Code, Libelle)
+SELECT 'DECI_JUDICIAIRE', N'Décision judiciaire' WHERE NOT EXISTS (SELECT 1 FROM ref.Entite WHERE Code = 'DECI_JUDICIAIRE');
