@@ -235,26 +235,19 @@ public sealed class SondeCommandesWeb : ISondeEcran
     /// <summary>
     /// Le CONTRÔLE DE DÉLIVRANCE d'un certificat (DecisionsCommandesWeb.ControlerRessortAsync, commit 6ac61261, 20/12/2026 ; NéoRIG
     /// CertificatsFailliteRepository.cs:121-183) lit le siège du dossier visé (v2.ETABLISSEMENT actif, son adresse rec.Adresse) et le
-    /// ressort de sa commune (v2.COMMUNE, v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE). Le dossier que la sonde vise (pris en base par son SIREN)
+    /// ressort de sa commune (ref.Commune, ref.InformationGreffe.CodeGreffePourAdresse, ref.TypeAdresse : REF-001 d'origin, que main a rejoint
+    /// au lot 29 ; v2.COMMUNE, v2.INFO_GREFFE et v2.TYPE_ADRESSE avant). Le dossier que la sonde vise (pris en base par son SIREN)
     /// n'a pas de siège : Valider demandait alors à l'agent de confirmer « Adresse de l'établissement introuvable. Confirmez le certificat
     /// choisi. », et la sonde lisait un message vide. Comme f430466f pour EcransMainBaseCheck : un siège SPM au Paradou (13520), commune posée
     /// au ressort de CE greffe -- aucune réserve, aucune confirmation à demander. Pas Grenoble : la base des jeux l'a déjà au ressort de 3801
     /// (PROC_CINS.sql), le siège y serait « hors ressort ». Un dossier qui a déjà un siège connu n'est pas touché.
     /// </summary>
     public static string Ressort(string greffe) => $"""
-        IF COL_LENGTH('v2.INFO_GREFFE', 'CODE_GREFFE_POURADRESSE') IS NULL ALTER TABLE v2.INFO_GREFFE ADD CODE_GREFFE_POURADRESSE varchar(4) NULL;
-        IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_INSEE') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_INSEE varchar(5) NULL;
-        IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_GREFFE') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_GREFFE varchar(4) NULL;
-        IF COL_LENGTH('v2.COMMUNE', 'R_COMMUNE_CODE_PERIME') IS NULL ALTER TABLE v2.COMMUNE ADD R_COMMUNE_CODE_PERIME bit NULL;
-        IF COL_LENGTH('v2.TYPE_ADRESSE', 'R_TYPEADRESS_ANCIEN_ETABLISSEMENT') IS NULL ALTER TABLE v2.TYPE_ADRESSE ADD R_TYPEADRESS_ANCIEN_ETABLISSEMENT bit NULL;
         IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_ID_NINSC') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_ID_NINSC int NULL;
         """ + "\nGO\n" + $"""
-        IF NOT EXISTS (SELECT 1 FROM v2.TYPE_ADRESSE WHERE R_TYPEADRESS_VALEUR = 'SPM')
-            EXEC sp_executesql N'INSERT INTO v2.TYPE_ADRESSE (R_TYPEADRESS_VALEUR, R_TYPEADRESS_ANCIEN_ETABLISSEMENT) VALUES (''SPM'', 0)';
-        IF NOT EXISTS (SELECT 1 FROM v2.COMMUNE WHERE R_COMMUNE_COMMUNE = 'PARADOU' AND R_COMMUNE_CODE_POSTAL = '13520')
-            EXEC sp_executesql N'INSERT INTO v2.COMMUNE (R_COMMUNE_ID_COMMN, R_COMMUNE_COMMUNE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_CODE_INSEE,
-                R_COMMUNE_CODE_GREFFE, R_COMMUNE_CODE_PERIME) SELECT ISNULL(MAX(R_COMMUNE_ID_COMMN), 0) + 1, ''PARADOU'', ''13520'', ''13068'',
-                @g, 0 FROM v2.COMMUNE', N'@g varchar(4)', '{greffe}';
+        INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
+        IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE Nom = 'PARADOU' AND CodePostal = '13520')
+            INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', '{greffe}', 0);
         DECLARE @dossier int, @adresse int;
         DECLARE sieges CURSOR LOCAL FAST_FORWARD FOR
             SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rec.DossierRcs AS s ON s.Siren = w.CMDWB_SIREN
