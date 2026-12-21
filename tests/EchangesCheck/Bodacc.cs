@@ -895,8 +895,13 @@ internal static class BancBodacc
         try
         {
             var avant = temporaire.CreateSubdirectory("avant").FullName;
-            foreach (var m in Migrateur.Lire(migrations).Where(m => !m.Id.StartsWith("EDI-001_bodacc-", StringComparison.Ordinal)))
-                File.Copy(m.Chemin, Path.Combine(avant, Path.GetFileName(m.Chemin)));
+            // L'ancienne V3 n'a ni les migrations BODACC, ni celles qui les suivent nommément (« -- apres:
+            // EDI-001_bodacc-envois », SOC-008_noms-contraintes) : laissees seules, leur dependance serait inconnue.
+            // Lire rend l'ordre de jeu : une dependance est toujours vue avant ce qui la suit.
+            var plusTard = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var m in Migrateur.Lire(migrations))
+                if (m.Id.StartsWith("EDI-001_bodacc-", StringComparison.Ordinal) || m.Apres.Any(plusTard.Contains)) plusTard.Add(m.Id);
+                else File.Copy(m.Chemin, Path.Combine(avant, Path.GetFileName(m.Chemin)));
             foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, avant);
             var c = commune.Connexion;
             var g = greffe.Connexion;

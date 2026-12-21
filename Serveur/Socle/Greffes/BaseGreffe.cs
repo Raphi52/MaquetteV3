@@ -120,6 +120,10 @@ public static partial class BaseGreffe
         try
         {
             await ExecuterAsync(master, $"ALTER DATABASE {Crochets(nom)} SET RECOVERY {recuperation};", ct);
+            // Lecture sans attente, comme la V2 (docs/reconstruction/recopie.md:91) : une lecture voit la derniere
+            // version validee au lieu d'attendre la fin d'un geste qui ecrit (les listes qui cherchent dans le journal
+            // des gestes, que chaque geste allonge). La base vient d'etre creee : aucune autre connexion n'y est ouverte.
+            await ExecuterAsync(master, $"ALTER DATABASE {Crochets(nom)} SET READ_COMMITTED_SNAPSHOT ON;", ct);
             var connexionBase = new SqlConnectionStringBuilder(connexionInstance) { InitialCatalog = nom }.ConnectionString;
             await Migrateur.AppliquerAsync(connexionBase, dossierMigrations, null, ct);
             await using (var cn = await OuvrirAsync(connexionInstance, nom, ct))
@@ -260,7 +264,8 @@ public static partial class BaseGreffe
 
     /// <summary>
     /// Avant une repetition generale (T05) : la base existe, elle est vide de donnees (hors
-    /// journal des migrations), elle porte la derniere migration attendue et le schema livre.
+    /// journal des migrations), elle porte la derniere migration attendue et le schema livre,
+    /// et elle lit sans attente (READ_COMMITTED_SNAPSHOT, pose par <see cref="CreerAsync"/>).
     /// </summary>
     /// <param name="lignesLivrees">Les lignes de chaque table d'une base neuve a jour des migrations
     /// (<see cref="LignesAsync"/> sur la base de reference) : les donnees de reference que les
@@ -271,11 +276,20 @@ public static partial class BaseGreffe
                                                                string? derniereMigrationAttendue, CancellationToken ct = default)
     {
         var nom = new SqlConnectionStringBuilder(connexionBase).InitialCatalog;
+        bool lectureSansAttente;
         await using (var master = await OuvrirAsync(connexionBase, "master", ct))
+        {
             if (await ScalaireAsync(master, $"SELECT DB_ID(N'{Litteral(nom)}');", ct) is null)
                 return new VerificationBaseV3(false, false, 0, null, [$"la base {nom} n'existe pas"]);
+            lectureSansAttente = await ScalaireAsync(master,
+                $"SELECT CONVERT(int, is_read_committed_snapshot_on) FROM sys.databases WHERE name = N'{Litteral(nom)}';", ct) is 1;
+        }
 
         var problemes = new List<string>();
+        // Une base creee avant que CreerAsync ne le pose (21/12/2026), ou restauree d'ailleurs.
+        if (!lectureSansAttente)
+            problemes.Add($"lecture sans attente desactivee : ALTER DATABASE {Crochets(nom)} SET READ_COMMITTED_SNAPSHOT ON " +
+                          "(sans autre connexion a la base), comme la V2");
         var (jouees, derniere) = await EtatAsync(connexionBase, ct);
         if (derniere != derniereMigrationAttendue)
             problemes.Add($"version de schema : derniere migration {derniere ?? "(aucune)"}, attendue {derniereMigrationAttendue ?? "(aucune)"}");

@@ -274,6 +274,10 @@ try
     var recB = (string)(await Scalaire("master", $"SELECT recovery_model_desc FROM sys.databases WHERE name = N'{v3b}';"))!;
     Exiger(collA == BaseJetable.Collation && collB == "French_CI_AS" && recA == "SIMPLE" && recB == "FULL",
         $"SOC-008 T01 : la base V3 prend le classement et le mode de recuperation de SA base V2 ({collA}/{recA}, {collB}/{recB})");
+    var sansAttente = Convert.ToInt32(await Scalaire("master",
+        $"SELECT COUNT(*) FROM sys.databases WHERE name IN (N'{v3a}', N'{v3b}') AND is_read_committed_snapshot_on = 1;"));
+    Exiger(sansAttente == 2,
+        $"SOC-008 T01 : chaque base V3 est creee en lecture sans attente (READ_COMMITTED_SNAPSHOT), comme la V2 ({sansAttente}/2)");
     var tailleMo = Convert.ToInt32(await Scalaire("master",
         $"SELECT size * 8 / 1024 FROM sys.master_files WHERE database_id = DB_ID(N'{v3a}') AND type = 0;"));
     Exiger(tailleMo == 16, $"SOC-008 T01 : fichier de donnees a la taille initiale demandee ({tailleMo} Mo)");
@@ -310,6 +314,11 @@ try
     var verifA = await BaseGreffe.VerifierAsync(Chaine(v3a), livre, lignesLivrees, derniere);
     Exiger(verifA.Prete && verifA.Vide && verifA.MigrationsJouees == Migrateur.Lire(migrations).Count,
         $"SOC-008 T05 : avant repetition, la base V3 existe, est vide et porte la version livree ({verifA.MigrationsJouees} migrations, {verifA.DerniereMigration})");
+    // La reference est une base jetable, creee sans CreerAsync : meme schema, memes lignes, mais sans lecture sans attente.
+    var verifSansAttente = await BaseGreffe.VerifierAsync(referenceFr.Connexion, livreFr, lignesLivrees, derniere);
+    Exiger(!verifSansAttente.Prete && verifSansAttente.Problemes.Count == 1
+           && verifSansAttente.Problemes[0].Contains("READ_COMMITTED_SNAPSHOT"),
+        $"SOC-008 T05 (jumeau) : une base sans lecture sans attente est signalee, et seulement pour cela ({string.Join(" | ", verifSansAttente.Problemes)})");
     var verifB = await BaseGreffe.VerifierAsync(Chaine(v3b), livre, lignesLivrees, derniere);
     Exiger(!verifB.Prete && verifB.Problemes.Any(p => p.Contains("schema different") && p.Contains("French_CI_AS")),
         "SOC-008 CA02 (jumeau) : comparee a la version livree d'un autre classement, la base est signalee, le classement nomme");

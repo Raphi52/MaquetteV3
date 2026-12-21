@@ -22,7 +22,10 @@ using RigV3Desktop.Pont;
 //     schema du theme, journal, rejeu sans effet, refus d'une migration jouee
 //     puis modifiee, annulation complete d'une migration en echec, refus d'une
 //     dependance inconnue ou circulaire et d'un nom hors forme ;
-//  4. toutes les migrations du depot (Base/migrations) passent sur une base neuve ;
+//  4. toutes les migrations du depot (Base/migrations) passent sur une base neuve,
+//     et le schema qu'elles livrent tient ses regles : une cle primaire par table,
+//     aucun nom de contrainte invente par SQL Server, les journaux indexes la ou
+//     le serveur les cherche ;
 //  5. le serveur demarre en memoire sur cette base : /sante repond 200 et voit
 //     les migrations jouees ; le client de l'ecran (Pont/ClientServeur.cs) lit
 //     la meme chose ;
@@ -210,6 +213,65 @@ await using (var b = await BaseJetable.CreerAsync("ServeurCheck"))
         (reelles.Count == 0 ? " (aucune encore : le lot 1 ne pose que l'outil)" : $" ({string.Join(", ", rapportReel.Jouees)})") +
         $" ; les 3 d'essai sont signalees absentes du dossier, sans bloquer");
     var journalComplet = await Migrateur.JoueesAsync(b.Connexion);
+
+    // --- 4 bis. Les regles du schema livre (relecture de la base du 21/12/2026) -----------
+    // Sur la base que les migrations du depot viennent de construire ; le schema tst est
+    // celui des scripts d'essai de la section 3, pas une table livree.
+    async Task<List<string>> Lignes(string sql)
+    {
+        await using var cn = new SqlConnection(b.Connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand(sql, cn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        var lues = new List<string>();
+        while (await r.ReadAsync()) lues.Add(r.GetString(0));
+        return lues;
+    }
+
+    // Une table sans cle primaire : rien n'y designe une ligne, et un doublon y entre sans bruit.
+    var sansCle = await Lignes("""
+        SELECT s.name + '.' + t.name FROM sys.tables AS t JOIN sys.schemas AS s ON s.schema_id = t.schema_id
+        WHERE t.is_ms_shipped = 0 AND s.name <> 'tst'
+          AND NOT EXISTS (SELECT 1 FROM sys.key_constraints AS k WHERE k.parent_object_id = t.object_id AND k.type = 'PK')
+        ORDER BY 1;
+        """);
+    Exiger(sansCle.Count == 0, $"schema : chaque table livree a une cle primaire (sans : {string.Join(", ", sansCle)})");
+
+    // Un nom invente par SQL Server (« PK__BodaccAn__3B7C... ») change d'une base de greffe a l'autre : une
+    // migration qui voudra modifier la contrainte devrait d'abord la chercher. Ecrire CONSTRAINT <nom>.
+    var nomsInventes = await Lignes("""
+        SELECT s.name + '.' + OBJECT_NAME(c.parent_object_id) + ' : ' + c.type + ' ' + c.name
+        FROM (SELECT name, parent_object_id, schema_id, type COLLATE DATABASE_DEFAULT AS type FROM sys.key_constraints WHERE is_system_named = 1
+              UNION ALL SELECT name, parent_object_id, schema_id, type COLLATE DATABASE_DEFAULT FROM sys.foreign_keys WHERE is_system_named = 1
+              UNION ALL SELECT name, parent_object_id, schema_id, type COLLATE DATABASE_DEFAULT FROM sys.check_constraints WHERE is_system_named = 1
+              UNION ALL SELECT name, parent_object_id, schema_id, type COLLATE DATABASE_DEFAULT FROM sys.default_constraints WHERE is_system_named = 1) AS c
+        JOIN sys.schemas AS s ON s.schema_id = c.schema_id
+        WHERE s.name <> 'tst'
+        ORDER BY 1;
+        """);
+    Exiger(nomsInventes.Count == 0,
+        $"schema : chaque contrainte porte un nom choisi, aucun invente par SQL Server ({nomsInventes.Count} : {string.Join(" ; ", nomsInventes)})");
+
+    // Les colonnes que le serveur cherche dans les journaux, qui grossissent a chaque geste : sans index,
+    // chaque recherche relit le journal en entier (mesure : LecteurDiligencesRcs.cs, 13,7 s a 3 millions de gestes).
+    var indexParTable = (await Lignes("""
+        SELECT s.name + '.' + t.name + '(' + STRING_AGG(c.name, ',') WITHIN GROUP (ORDER BY ic.key_ordinal) + ')'
+        FROM sys.indexes AS i
+        JOIN sys.tables AS t ON t.object_id = i.object_id JOIN sys.schemas AS s ON s.schema_id = t.schema_id
+        JOIN sys.index_columns AS ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.key_ordinal > 0
+        JOIN sys.columns AS c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+        GROUP BY s.name, t.name, i.index_id;
+        """)).ToHashSet(StringComparer.Ordinal);
+    foreach (var (attendu, qui) in new[]
+    {
+        ("soc.Journal(Ecran,Verbe,IdObjet", "les listes « modifiee par cet ecran » et l'automate des commandes web"),
+        ("soc.Journal(IdAgent", "le controle « ce compte a-t-il agi ? » (ServiceComptes.AAgiAsync)"),
+        ("soc.JournalDroits(IdAuteur", "le meme controle"),
+        ("soc.EvenementTechnique(IdAuteur", "le meme controle"),
+        ("num.RepriseEcart(IdReprise", "le rapport d'une reprise (RepriseNumerotation.cs)"),
+    })
+        Exiger(indexParTable.Any(i => i.StartsWith(attendu + ",", StringComparison.Ordinal) || i == attendu + ")"),
+            $"schema : index {attendu}) pour {qui}");
 
     // --- 5. Le serveur en memoire, sur la base jetable ----------------------------------
     await using (var app = ServeurRig.Construire([], s =>
