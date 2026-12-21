@@ -87,6 +87,16 @@ describe('EcranGestionAudiences', () => {
       ['Date suppression', '02/09/2026'], ['Envoi suppression Infogreffe', 'Envoye'], ['Web (non dispo.)', 'non dispo.']])
   })
 
+  // conv-3050 : « il se passe rien quand je click sur un element de la liste » -- seul le chevron depliait la ligne.
+  it('un clic sur la ligne la deplie comme son chevron ; un second la replie', async () => {
+    const { container } = await ouvrir()
+    const premiere = rangees(container)[0]!
+    fireEvent.click(premiere.querySelectorAll('td')[2]!)
+    expect(premiere.nextElementSibling?.className).toBe('rig-lm-detail')
+    fireEvent.click(premiere.querySelectorAll('td')[2]!)
+    expect(container.querySelector('.rig-lm-detail')).toBeNull()
+  })
+
   it('hors mode cabinets, la colonne unique devient Section et Greffier disparait', async () => {
     const { container } = await ouvrir()
     fireEvent.click(screen.getByRole('button', { name: 'Recherche par cabinets' }))

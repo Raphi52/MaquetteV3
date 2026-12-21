@@ -43,6 +43,18 @@ describe('EcranControleVidiged', () => {
     expect((screen.getByRole('button', { name: 'Poursuivre' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // conv-3050 : « il se passe rien quand je click sur un element de la liste » -- seul le chevron depliait la ligne.
+  it('un clic sur la ligne la deplie comme son chevron ; un second la replie', async () => {
+    installerFauxPont({ 'EcranControleVidiged.Controles': (): VueControleVidiged => ({ mode: 'serveur', message: null, controles: lus() }) })
+    const { container } = render(<EcranControleVidiged />)
+    await waitFor(() => expect(rangees(container)).toHaveLength(2))
+    const premiere = rangees(container)[0]!
+    fireEvent.click(within(premiere as HTMLElement).getByText('6f1c1e2a-0000-4000-8000-000000300004'))
+    expect(premiere.nextElementSibling?.className).toBe('rig-lm-detail')
+    fireEvent.click(within(premiere as HTMLElement).getByText('6f1c1e2a-0000-4000-8000-000000300004'))
+    expect(container.querySelector('.rig-lm-detail')).toBeNull()
+  })
+
   it('« Actualiser » envoie les criteres coches ; « Reprendre de zero » joue le geste puis relit', async () => {
     let apres = false
     const pont = installerFauxPont({

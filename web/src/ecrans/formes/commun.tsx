@@ -1269,7 +1269,8 @@ export interface ProprietesTableLignes {
   } | undefined
   /** Le detail d'une ligne depliee (chevron) ; absent, pas de chevron. */
   detail?: ((l: LigneTenue) => ReactNode) | undefined
-  /** Clic sur la ligne : montrer sa fiche (Fiche, Consultation), rouvrir son document (Saisie). */
+  /** Clic sur la ligne : montrer sa fiche (Fiche, Consultation), rouvrir son document (Saisie). Absent : le clic deplie son detail, sinon
+   * coche sa case (voir TableLignes, « le clic sur la rangee »). */
   ouvrir?: ((l: LigneTenue) => void) | undefined
   /** Double-clic : la fiche entiere. */
   ouvrirEntiere?: ((l: LigneTenue) => void) | undefined
@@ -1304,6 +1305,15 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
     if (!apres.delete(i)) apres.add(i)
     return apres
   })
+  // LE CLIC SUR LA RANGEE (conv-3050, 21/12/2026 ; ClicLigne.test.tsx) : `ouvrir` d'abord (Fiche, Consultation, Saisie) ; sinon ce que fait
+  // son chevron, deplier son detail (File, Audience, Operation) ; sans detail, cocher sa case (formes par lot). Une rangee qu'aucun ne vise
+  // est inerte. fix-ok: cause lue -- seul `ouvrir` etait branche, que File, Audience, Operation et les formes par lot ne passent pas : la
+  // main et le voile du survol (.rig-table tbody tr, rig-accueil.css) promettaient un clic qui ne faisait rien.
+  const clicDe = (l: LigneTenue): (() => void) | undefined =>
+    ouvrir ? () => ouvrir(l)
+      : detail ? () => basculerDepliee(l.i)
+        : cases && cochable(l) ? () => cases.basculer(l.i)
+          : undefined
   const aucuneLigne = `Aucune ligne dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.`
   const videTable = (
     <tr>
@@ -1318,11 +1328,13 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
     const erreur = erreurDeLigne(l, erreurs)
     // « BANDE JAUNE · SIREN 984 398 883 » : le nom seul est en gras, ses numeros se lisent avec les precisions.
     const [nom = '', ...numeros] = l.nom.split(' · ')
-    const classes = [ouvrir ? 'rig-eg-ligne--ouvrable' : '', ouverte === l.i ? 'rig-eg-ligne--ouverte' : '', erreur ? 'rig-eg-ligne--erreur' : '']
+    const clic = clicDe(l)
+    const classes = [clic ? 'rig-eg-ligne--ouvrable' : ouvrirEntiere ? '' : 'rig-table__ligne--inerte',
+                     ouverte === l.i ? 'rig-eg-ligne--ouverte' : '', erreur ? 'rig-eg-ligne--erreur' : '']
     return [
       <tr key={l.i} className={classes.join(' ').trim() || undefined} tabIndex={erreur ? -1 : undefined}
           aria-current={ouverte === l.i ? 'true' : undefined}
-          onClick={ouvrir ? (e) => { if (e.detail < 2) ouvrir(l) } : undefined} onDoubleClick={ouvrirEntiere ? () => ouvrirEntiere(l) : undefined}>
+          onClick={clic ? (e) => { if (e.detail < 2) clic() } : undefined} onDoubleClick={ouvrirEntiere ? () => ouvrirEntiere(l) : undefined}>
         {cases && (
           <td className="rig-eg-case-cellule" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" aria-label={`Cocher ${l.nom}`} checked={cases.cochees.has(l.i)} disabled={!cochable(l)}

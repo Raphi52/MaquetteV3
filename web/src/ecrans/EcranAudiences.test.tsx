@@ -88,6 +88,18 @@ describe('EcranAudiences', () => {
     expect(screen.getByRole('note').textContent).toContain('Audiences de démonstration')
   })
 
+  // conv-3050 : « il se passe rien quand je click sur un element de la liste » -- seul le chevron depliait la ligne.
+  it('un clic sur la ligne la deplie comme son chevron ; un second la replie ; la case ne la deplie pas', async () => {
+    const { container } = await ouvrir()
+    const premiere = rangees(container)[0]!
+    fireEvent.click(within(premiere).getByText('15/09/2026'))
+    expect(premiere.nextElementSibling?.className).toBe('rig-lm-detail')
+    fireEvent.click(within(premiere).getByText('15/09/2026'))
+    expect(container.querySelector('.rig-lm-detail')).toBeNull()
+    fireEvent.click(within(premiere).getByRole('checkbox'))
+    expect(container.querySelector('.rig-lm-detail')).toBeNull()
+  })
+
   it('les bascules s\'allument et s\'eteignent : publique allumee, classement admis par defaut', async () => {
     await ouvrir()
     // « À saisir / À lire » (conv-2576).

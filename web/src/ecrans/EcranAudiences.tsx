@@ -308,12 +308,14 @@ export function EcranAudiences() {
             <tbody>
               {affichees.map((a, i) => {
                 const estOuverte = ouverte === a
+                // Un clic sur la ligne fait ce que fait son chevron (conv-3050) : la case et le chevron arretent le leur.
+                const deplier = () => setOuverte(estOuverte ? null : a)
                 return (
                   <Fragment key={i}>
-                  <tr className={estOuverte ? 'rig-lm-ouverte' : undefined}>
+                  <tr className={estOuverte ? 'rig-lm-ouverte' : undefined} onClick={deplier}>
                     <CelluleCase cochee={selection.estCochee(cleDe(a))} basculer={(plage) => selection.basculer(cleDe(a), plage)}
                                  libelle={`Cocher l'audience du ${dateCourte(a.date)} ${a.heure}`} />
-                    <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : a)} />
+                    <CelluleChevron ouverte={estOuverte} basculer={deplier} />
                     <td className="rig-table__mono">{dateCourte(a.date)}</td>
                     <td className="rig-table__mono">{a.heure}</td>
                     <td title={a.type}><Pastille teinte={TeinteType[a.type] ?? 'gris'}>{a.type}</Pastille></td>

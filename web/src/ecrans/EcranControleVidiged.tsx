@@ -290,11 +290,14 @@ export function EcranControleVidiged() {
                 const estOuverte = ouverte === l.id
                 const cle = String(l.id)
                 const cochee = selection.estCochee(cle)
+                // Un clic sur la ligne fait ce que fait son chevron (conv-3050) : la case et le chevron arretent le leur.
+                const deplier = () => setOuverte(estOuverte ? null : l.id)
                 return (
                   <Fragment key={l.id}>
-                    <tr className={[l.cd === '' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')}>
+                    <tr className={[l.cd === '' ? 'rig-table__ligne--alerte' : '', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')}
+                        onClick={deplier}>
                       <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher le contrôle ${l.guid}`} />
-                      <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : l.id)} />
+                      <CelluleChevron ouverte={estOuverte} basculer={deplier} />
                       <td className="rig-lm-droite">{l.rang}</td>
                       <td className="rig-table__mono">{dateHeure(l.dateArchivage)}</td>
                       <td><Pastille teinte={TeintesBase[l.base] ?? 'gris'}>{l.base}</Pastille></td>
