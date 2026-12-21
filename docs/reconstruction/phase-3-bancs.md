@@ -1,4 +1,4 @@
-<!-- fix-ok: notice écrite en plusieurs temps : passe 1 au lot 19, passe 2 (code) au lot 25 -->
+<!-- fix-ok: notice écrite en plusieurs temps : passe 1 au lot 19, passe 2 (code) au lot 25, bancs restants et état final au lot 26 (section écrite, puis la suite complète ajoutée à la fin de son passage) -->
 # Phase 3 — les bancs rouges d'avant le plan (lot 19, plan-78e3a1ea)
 
 18/12/2026, poste d'arthur.lepley, copie de `D:\Sources\MaquetteV3` sur `origin/main` (`d0f45599`), sans le travail
@@ -121,3 +121,91 @@ Rejoué sur `071de2a5`, un banc après l'autre :
 | `.\tests.ps1 SocleSupervisionCheck` | 0 | SOC-017 et SOC-011 |
 | `.\tests.ps1 SocleIdentiteCheck` | 1 | les 2 échecs SOC-001 CA08 et son jumeau (4 trouvées sur 2), et rien d'autre : le choix A/B/C ci-dessus, non tranché |
 | `npx vitest run src/accueil/nouveau/styles.test.ts src/accueil/nouveau/NouvelAccueil.test.tsx` (dans `web\`) | 0 | 22 tests ; le premier vient du lot 25, le second d'origin `133588a4` |
+
+## Passe 2 — les bancs restants (lot 26, 21/12/2026)
+
+Copie partie de main `c62d877d` (lot 28, qui contient origin `7648ba37`) : main était à jour au départ. Main `d512762f` (écran PROC_MJUD
+par métier) est fusionné avant la suite complète (`23e7ca78`), sans conflit (`git merge-tree --write-tree` d'abord). Les sorties citées
+sont celles des bancs de ce lot, rejoués un par un sur la copie.
+
+### Corrigés
+
+| Banc | Rouge avant (commande → sortie) | Cause prouvée | Correction | Après |
+|---|---|---|---|---|
+| ParcoursCompletCheck, PROC_SURVIP | `.\tests.ps1 ParcoursCompletCheck` → « Appliquer les traitements » : « Le serveur de RIG n'a pas rendu les lignes (500) ». Le banc rend maintenant l'exception du serveur : `SqlException : Invalid column name 'GDRG_DATE_FICHIER_PDF'` | `d00eac77` (R. VILAIN, 21/12) fait lire les pièces numérisées dans `v2.GED_RIG` (`Serveur\Socle\EcransGeneres\PiecesNumerisees.cs:31`). Le banc des jeux ajoute cette colonne et reprend la GED VidiGED **après** la garde qu'il prend pour le parcours (`RIGV3_BANC_GARDER`, `tests\EcransGeneresBaseCheck\Program.cs`, ancienne ligne 628) : le parcours jouait le titre exécutoire sur une GED sans la colonne. La présomption du juge sur `d00eac77` est juste ; `TitreExecutoireV2.cs` n'y est pour rien (inchangé) | la garde se prend juste avant les gestes, après la GED reprise et les pièces LRAR ; le parcours rend l'exception du serveur d'un geste d'écran généré (`tests\ParcoursCompletCheck\Program.cs`) | ligne verte ; `.\tests.ps1 EcransGeneresBaseCheck` code 0 (13 099 contrôles) |
+| ParcoursCompletCheck, PROC_COMMANDES_WEB (écran fait main) et porte de Jarvitel | 403 « Commande inaccessible pour cet agent ou ce greffe. » | les données des deux sondes précèdent trois changements voulus : contrôle d'accès `53cce24f` (droit PROC_COMMANDES_WEB, `CMDWB_CODE_GREFFE`) ; contrôle de délivrance `6ac61261` (siège du dossier dans le ressort, sinon Valider demande de confirmer « Adresse de l'établissement introuvable », puis « hors ressort » : Grenoble est au ressort de 3801 dans les jeux) ; la sonde Jarvitel cherchait « refusé par l'agent » dans le JSON brut, où le pont écrit `refus\u00E9 par l\u0027agent` | `Sondes\CommandesWeb.cs` : `Acces(greffe)` et `Ressort(greffe)` (même alignement que `f430466f` pour EcransMainBaseCheck ; siège au Paradou, 13520) ; `Sondes\JarvitelMains.cs` les joue et lit la raison dans le JSON lu | `RIGV3_PARCOURS=PROC_COMMANDES_WEB` : 2/2 lignes vertes |
+| ActualitesCheck | 1 échec « la tuile lit le dépôt partagé, et l'ensemence au premier démarrage » | banc figé sur une forme du code : depuis `918059d6` (conv-2907, 20/12) la lecture est `LireActualites()` (statique, contre les gels), même comportement | les mêmes exigences sur la forme actuelle | code 0 ; contre-épreuve : ensemencement retiré de `Pont\Accueil.cs` → code 1, même échec ; fichier remis |
+| EchangesCheck, envoi LRAR | ne se construisait plus : `OraclePlieuse.proj`, 8 `error CS` (`DecoupageEnveloppe`, `VerifieLongueurMax`, `GetNumeroReferenceCourrier`, `IENV_CIP_REF_CLIENT_LENGTH`) | la V3 de l'envoi LRAR (20/12) reproduit RigPlieuse d'avant deux évolutions de RIG v2 (B. BENIER), présentes dans `Release/2026.6.2` et `Development` : `ddc54e7cd` (04/11, référence du pli) et `4a5abbc7e` (28/10, découpage des demandes mères) | référence du pli portée dans la V3 (`Serveur\Socle\Echanges\LrarEnvoi.cs`, requête `Editions` : rôle, n° indicatif, n° de gestion du dossier RCS, n° de demande ; rognée à 35 caractères, jamais le « / » ni les initiales) et dans l'oracle (`ProgrammePlieuse.cs`, d'après `DemandeEdition.cs:1124-1158` et `Importation.cs:195-231`). Cas ajouté : demande sans rôle, n° indicatif blanc → `2020B00020/XX` | les 4 plis identiques V2/V3, référence comprise |
+| EditionsCheck et EchangesCheck : plantages | Editions : `Unhandled exception … LRAR 4435276 : extraction impossible` (code -532462766, aucune ligne ECHEC) ; Échanges : `KeyNotFoundException '1615738'` (`Demat.cs:135`) | une donnée absente de la copie de dev levait une exception qui arrêtait le banc et cachait la suite | Editions : une section qui lève est un échec nommé, les suivantes se jouent ; Échanges : la section démat s'arrête dès qu'un dépôt manque (l'échec reste) | Editions va au bout (684 contrôles) ; Échanges joue LRAR, BODACC et INPI |
+
+### La copie de dev Docker, complétée
+
+`dotnet run --project Outils\Repetition\RigV3.Repetition.csproj -- donnees-dev --fichier %LOCALAPPDATA%\RigV3\donnees-dev.json --completer`
+(l'étape « données » de `.\donnees-dev.ps1 -Completer`, sans relancer le serveur partagé) → code 0 : « 66 lignes ajoutées à la copie, 60 à la
+base V3, 6 rejetées de la base V3 » (871 s ; RIG_DEV lu en SELECT, rien écrit sur SQL-DEV). Cela ne suffit pas : la base V3 de dev a perdu
+des lignes que sa copie a, et la complétion ne reprend que ce qui manque à la copie (`Outils\Repetition\CompleterCopie.cs`, en-tête).
+Mesure sur 127.0.0.1,14330, lignes de `rigv3_rep_RIGDEV_20261204_110028` absentes de `rigv3_rep_RIGDEV_v3_20261204_110028` : EVENEMENT_PROCEDURE
+5 680, INSTANCE 1 519, DEMANDE 546, DEMANDE_EDITION 237, PROCEDURE_COLLECTIVE 69, LRAR_INFOS 44 ; aucune n'est dans `rec.Rejet`. Exemple :
+l'événement 1699317 dont l'imprimé LRAR 4435276 a besoin est dans la copie, pas dans la base V3.
+
+### Encore rouges sur main — état final
+
+Aucun n'est un défaut de l'application **prouvé et laissé** ; deux écarts à la V2 récente restent à porter (EchangesCheck), et 55 comparaisons
+d'EditionsCheck ne sont pas tranchées : ils sont dits tels quels.
+
+| Banc | Échecs | Cause (commande → sortie) | Nature | Qui peut la lever |
+|---|---|---|---|---|
+| ParcoursCompletCheck | 25 lignes (173/198 vertes) | **22 écrans Expresso** : `.\tests.ps1 EcransGeneresBaseCheck` → code 0 joue et relit leurs blocs dans sa séquence. Le parcours ne rejoue que le premier bloc « fait », hors séquence (limite écrite en tête de son `Program.cs`) : 13 écrans (COMPTA_EDIT, JTVA, EXPERTBALANCE, RELVEBOD, EDIFIBEN, STATS, STATINTERNES, VERIFBASE, PCETAT, PCREPART, COMPTA_IMPORT, CENTRAVOC, PCLENCAISS) agissent sans ligne de la base, « démonstration » (`Pont\EcranGenere.cs:229-230` ; l'écran État envoie les lignes de la base qu'il montre, `web\src\ecrans\formes\FormeEtat.tsx:104-112`) ; RELCPTEPC, PCCHANGEPYEUR, CREANCESREEDIT, RECAPPCPYEUR ont leurs blocs « fait » dans `Jeux\Apres` (joués après tous les autres) ; EXPERTECRITURES relit des lignes posées par la séquence ; CLIDIVSTATS et COMPTA_RECHERCHE ont un bloc « fait » qui ne déclare rien à relire ; CREANCESCLI et MOULINETTEPC n'ont aucun bloc « fait » (écriture non prouvée). **OUVERTURE_DOSSIER** : « Ouvrir » n'a pas de geste RIG v2 (la sonde le dit). **PROC_PREMIERS_PAS, PROC_TOUCHES** : écrans d'aide sans lecture du serveur ni sonde | jeux du banc (`tests\EcransGeneresBaseCheck\Jeux`) et règle du parcours, pas le code de l'application | les lots Expresso (jeux à compléter, plan-0b5d53ce) ; R. VILAIN et arthur.lepley : garder OUVERTURE_DOSSIER au menu, et une sonde ou une exception pour les écrans d'aide |
+| EchangesCheck | 5 | **démat** : « les 14 dépôts du jeu sont dans la copie de dev (trouvés : 12) », manquent 1615738 et 2700727 (`DEMAT_DCA` de la copie) ; **INPI** : « acte 1956558 de la répétition présent dans la copie », absent. Les deux jeux ont été tirés de la copie de dev d'un autre poste (19-20/12). **BODACC** (2) : l'oracle se construit désormais avec `BodaccCbcEdiSortant.cs` (V2 `df33255ff`, 13/11, PR 1641 : annonces CBC hors du fichier C) et la V3 diffère de la V2 actuelle (« ligne 21, caractère 31 ») ; `grep CBC Serveur\Socle\Echanges` : rien. **Retours LRAR** : l'oracle ne se construit pas sur la V2 depuis `1e3f39e7c` (07/10, PR 1227 « renvoi pli perdu », `LrarInfo.cs:396`) : la comparaison n'est pas jouée | démat, INPI : donnée de la copie de dev ; BODACC : **écart de code**, évolution V2 non reproduite ; retours : oracle à mettre à jour, reprise du renvoi non tranchée | démat, INPI : élargir `Outils\Repetition\DonneesDev.cs` à ces dépôts et cet acte puis `-Completer`, ou rejouer sur le poste de R. VILAIN ; BODACC et retours LRAR : R. VILAIN (plan-e9308773, lots 5 et 6) |
+| EditionsCheck | 353 sur 684 | 284 échecs disent « absent de la base V3 » (base V3 de dev, ci-dessus) ; 14 viennent du poste (`C:\RIG\Reda\3801\Editions` absent : « Gabarit REDA absent pour ce greffe » ; décision 449921 et facture de la demande absentes) ; **55 comparaisons V2/V3 non tranchées** : factures 17, bordereaux CDCA 16, `LOT2_ENVOI_FORMA_RCS` 15, Kbis 7 (exemple : bordereau 4448513, demande 7072426 et son dossier présents dans la base V3, « Personne » vide côté V3) | base de dev ; 55 non prouvées | refaire la base V3 de dev (`.\donnees-dev.ps1 -Refaire`, efface les préférences des agents de ce poste : décision d'arthur.lepley) puis rejouer ; les 55 restantes : plan des éditions (plan-e7d4ca9f, R. VILAIN) |
+| CouvertureV2Check | 3 | l'inventaire (relevé du 19/12, plan-72560f4a) ne connaît pas 33 codes PROC_, 2 projets, 77 maquettes Crystal des sources V2 de ce poste (serveur au 02/12). Première apparition dans `origin/Development` (`git log --diff-filter=A` / `-S`) : `Expresso_EtatTresor_NET.rpt` 14/09 (`9ad513147`), PROC_ARTCAT 30/09, PROC_DIAG_SDCA 09/10, PROC_BORCOR 30/10, PROC_CERTIF 10/11, EdiRsm et EdiSerpent 16/11, PROC_BORDLRAR 17/11, PROC_FIMP 24/11 : l'inventaire a été relevé sur une copie de RIG v2 antérieure au 14/09 | documentation, pas code | relever l'inventaire sur la V2 de référence (`Release/2026.6.2`) : R. VILAIN (plan-e7d4ca9f), après mise à jour de son `D:\RigApplication` |
+| NumerotationSeriesCheck | 1 | « le GENERER_NUMERO déployé dans RIG_DEV est celui de la source code_v2, au caractère près » : la source contient `e806f8fee` (11/09, « 1583 - Correctif NOCOUNT OFF après les SCOPE_IDENTITY », 5 lignes), présent dans `Release/2026.6.2` et `Development` (`git merge-base --is-ancestor` → 0) ; la procédure de RIG_DEV ne l'a pas | déploiement de RIG_DEV | DBA d'Amitel (ce poste n'écrit pas sur SQL-DEV) |
+| SoclePassageCheck | 1 | « SOC-022 CA01 : sur le carnet réel -- `C:\Users\raphael.vilain\Documents\Autowin\refonte-rig\carnet` est absent de ce poste ». Passage de ce lot : 5 échecs, dont 4 issus de SOC-025 CA04 « durées instables : 6901 (656,8 s contre 100,5 s en moyenne) » : 3e répétition en 21 min contre 2 min 49 pour la 1re, SQL de dev chargé par deux SoclePassageCheck (un autre fil, 16:30) et la complétion de la copie | carnet absent ; charge du poste | rejouer là où est le carnet (`RIGV3_CARNET`), seul sur le SQL de dev |
+| SocleIdentiteCheck | 2 | SOC-001 CA08 (`VIDB_PWD_BD`, `VIDB_PWD_DIRECT` de REC-013) | choix de sécurité du jour J | R. VILAIN et arthur.lepley (choix A/B/C, passe 2 ci-dessus) |
+
+Le découpage des demandes mères (`4a5abbc7e`) n'est pas reproduit par la V3 et ne rougit aucun banc : il ne joue que pour un greffe où le
+paramètre plieuse `IMPORT_LOT2_DECOUPAGE_MERE_ACTIF` vaut 1 (`DecoupageEnveloppe.cs:25-30`). Ce paramètre est dans `COMMUN_RIG`, que le
+garde-fou de ce poste traite comme une base de production : non lu ici. L'oracle le dit inactif et lèverait s'il était joué.
+
+### La suite complète (21/12/2026, sur `23e7ca78` puis `3008879f`)
+
+`.\tests.ps1` sur la copie à jour de main a été arrêté par la limite de 2 h des tâches de fond de ce poste, pendant SoclePassageCheck
+(92 bancs passés en 2 h). La fin de la liste (SoclePassageCheck à VisibiliteRechercheCheck, puis `.\tests.ps1 Vitest` et `.\tests.ps1 Node`)
+a été jouée banc par banc dans la foulée. Le SQL de dev était partagé tout du long avec d'autres fils (SoclePassageCheck de
+`run-5e8d65c29540-1`, RecopieTransfertCheck de `lot2-main`, RecopieRepriseCheck : `Get-Process *Check`, SQL Docker à 200-257 % de processeur).
+
+Elle a fait apparaître des rouges hors de la liste du bilan. Chacun est rejoué sur une copie propre de main `d512762f` (sans ce lot) :
+
+| Banc | Rouge (suite complète) | Sur main propre | Cause prouvée | Correction (ce lot) | Après |
+|---|---|---|---|---|---|
+| CharteCheck | 1 « le bloc de la fenêtre porte la roue « Paramètres », qui ouvre l'écran par le code du C# » | même échec | banc figé sur une forme du code : `f1da50b8` (lot 24, 21/12) écrit `EcranParametres.Code) { EcritureCourrier = … }` dans `Pont\PlanTravailVue.cs:401` ; le banc cherchait le texte `EcranParametres.Code);` | même exigence, les deux formes (`tests\CharteCheck\Program.cs`) | code 0 ; contre-épreuve (la vue passe un autre code) → rouge |
+| ApercuEditionCheck | 6 (« Visualiser » d'une minute : `pdf, 0 octets` …) | mêmes 6 | bisection sur origin : `ccaafea7` vert → `39734fc6` (fusion de **`58059fb3`**, plan-e7d4ca9f lot 5) rouge. Depuis ce commit, la minute assemblée par Word est renvoyée au serveur (POST, `Pont\EcranGenereEditions.cs`, `DocumentEditionAsync`) ; le faux serveur du banc répondait au POST par le paquet d'origine | le faux serveur rend la minute reçue, comme `ProductionV3.RangerMinuteAsync` ; contrôle ajouté : un POST pour l'édition 23 | code 0 (main propre et copie du lot) |
+| RecopieRepriseCheck | plantage `SqlException 515` « Cannot insert the value NULL into column 'Quand' … JOURNAL_SANS_CLE_REC008 » | — | le banc copie `TOP (1234)` arrivées de son extrait de RIG_DEV, sans ordre, dans sa colonne `NOT NULL` ; RIG_DEV a des arrivées sans `ARRV_DATEHEURE` (36 dans la copie du 04/12) | l'échantillon ne prend que des arrivées datées (`tests\RecopieRepriseCheck\Program.cs:537`) | code 0 sur main propre (885 s) |
+| LecturesV2Check | 7 plafonds dépassés (référentiels 216/206, dossiers RCS 824/787, procédures collectives 855/831, facturation 361/349, éditions et échanges 429/364, documents 103/81, lectures dynamiques 50/37) | mêmes 7 | banc né sur origin le 21/12 à 12:07 (`542fb7aa`, plan-ed72ac5b « la base V3 ne garde plus rien de l'organisation de RIG v2 ») : ses plafonds ont été mesurés sur origin, sans les lots de ce plan (TRA, SED), qui lisent le schéma v2 comme la règle 2 du plan le demande. Réunis dans main, chaque domaine dépasse | **non corrigé** : relever un plafond, c'est accepter ces lectures dans la dette du modèle neuf | R. VILAIN (plan-ed72ac5b) et le chef de ce plan : plafonds recalés sur main, ou lectures portées au modèle neuf |
+| GelsCheck | 1 « l'attente du minuteur porte le nom de son gestionnaire Tick » | vert | dépend de la charge : vert seul sur main propre et sur la copie du lot | aucune | code 0 (copie du lot, rejoué seul) |
+| RecopieTransfertCheck | 2, REC-001 CA06 (« -3422 écriture physique comptée par SQL Server ») | — | instabilité connue du plan (décision du lot 9 : compteurs d'index remis à zéro sous charge, vert au lancement suivant) | aucune | rejoué ci-dessous |
+| SoclePassageCheck, VisibiliteRechercheCheck | plantage : délai SQL dépassé à la création de la base jetable (`Base\BaseJetable.cs:100`) | — | SQL de dev saturé par les autres fils | aucune | rejoués ci-dessous |
+
+Bilan de la suite complète, bancs de ce lot compris :
+
+| | Code | Bancs |
+|---|---|---|
+| Rouges, cause prouvée hors du code de l'application | 1 | ParcoursCompletCheck 25, CouvertureV2Check 3, NumerotationSeriesCheck 1, SocleIdentiteCheck 2, LecturesV2Check 7 (plafonds, décision) |
+| Rouges, données de dev du poste | 1 | EditionsCheck 353 (dont 55 comparaisons non tranchées), EchangesCheck démat et INPI |
+| **Rouges, écart de code restant** | 1 | EchangesCheck BODACC (évolution V2 `df33255ff` non reproduite) ; retours LRAR (oracle à mettre à jour sur `1e3f39e7c`, reprise du renvoi non tranchée) |
+| Rouges d'environnement, rejoués | — | GelsCheck (vert seul), RecopieTransfertCheck, SoclePassageCheck, VisibiliteRechercheCheck (ci-dessous) |
+| Verts | 0 | tous les autres, dont ActualitesCheck, EcransGeneresBaseCheck, CharteCheck, ApercuEditionCheck, WebVitest, NodeOutils |
+
+Reprises des rouges d'environnement, une fois les autres fils partis (copie du lot, `3008879f`) :
+
+| Banc | Reprise | Résultat |
+|---|---|---|
+| VisibiliteRechercheCheck | `.\tests.ps1 VisibiliteRechercheCheck` à 20:0x (deux fois plantée sur le délai de `CREATE DATABASE`, `Base\BaseJetable.cs:100`, tant que d'autres bancs tournaient) | **code 0** (64 s) |
+| RecopieTransfertCheck | `.\tests.ps1 RecopieTransfertCheck`, 20:12-20:25 | code 1, **1 échec** REC-001 CA06 : « -1358 écriture physique comptée par SQL Server ». Le banc compte par `sys.dm_db_index_operational_stats` (`tests\RecopieTransfertCheck\Program.cs:261`), dont Microsoft écrit que les compteurs « sont remis à zéro chaque fois que les métadonnées du tas ou de l'arbre B sont rechargées dans le cache », « en particulier sous pression mémoire » (learn.microsoft.com, page de la vue, section « How the counters in the metadata cache are reset »). Un écart négatif ne prouve donc pas une écriture dans la V2 ; l'empreinte des 840 tables, elle, ne bouge pas. C'est l'instabilité déjà notée par le lot 9. Qui : le propriétaire de REC-001 (recopie), pour compter autrement (`sys.dm_db_index_usage_stats` que la même page recommande, ou l'empreinte seule) |
+| SoclePassageCheck | `.\tests.ps1 SoclePassageCheck` lancé seul à 20:25 | plus de 85 min sans fin au moment d'écrire (le passage de 16:24, sous charge, avait duré 48 min : 5 échecs, dont 1 carnet absent et 4 de durée instable) |
+
+Le critère « `.\tests.ps1` complet à 0 » n'est donc **pas tenu**, et le critère « seuls des rouges hors code » non plus pour EchangesCheck
+(BODACC) et pour 55 comparaisons d'EditionsCheck.
+
+Commits du lot : `636e2700` (parcours, Actualités, référence du pli, Editions), `5b37313a` (oracles BODACC et retours LRAR, démat),
+`23e7ca78` (fusion de main `d512762f`), `3008879f` (CharteCheck, ApercuEditionCheck, RecopieRepriseCheck).
