@@ -18,6 +18,8 @@ public sealed record OptionsComparaison(string ConnexionV2, string ConnexionV3)
 {
     /// <summary>Les tables V2 comparees ; null : les fiches partagees (<see cref="ComparaisonBases.TablesPartagees"/>).</summary>
     public IReadOnlyList<string>? Tables { get; init; }
+    /// <summary>Les regles du transfert, pour la cle declaree d'une table sans cle primaire (ClesDeclarees.cs) ; null : celles du serveur.</summary>
+    public IReadOnlyList<RegleTable>? ReglesTransfert { get; init; }
     /// <summary>Ecarts detailles (colonnes, relecture) par table et par genre ; au-dela, ils sont comptes.</summary>
     public int DetailMax { get; init; } = 1000;
     /// <summary>Les rapports plus vieux sont purges au debut de chaque controle (CA04 : 90 jours, duree proposee).</summary>
@@ -131,6 +133,8 @@ public static class ComparaisonBases
             await lv3.OpenAsync(ct);
             var catV2 = await CatalogueV2.LireAsync(lv2, ct);
             var catV3 = await CatalogueV2.LireAsync(lv3, ct);
+            // Une table sans cle primaire dans la V2 est comparee par la cle que sa regle de transfert declare, comme le transfert l'a ecrite.
+            ClesDeclarees.Appliquer(catV2, o.ReglesTransfert ?? Recopie.ReglesTransfert.Decouvrir().Regles);
             // Les fiches recopiees telles que la recopie les voit (memes regles, memes catalogues) : ce qu'elle garde egal
             // dans les deux bases, et seulement cela, est compare.
             // fix-ok: comparaison faite avec toutes les regles du serveur au lieu de celles de la mise en service (512 faux ecarts CLIEN_ID_UTLST mesures).

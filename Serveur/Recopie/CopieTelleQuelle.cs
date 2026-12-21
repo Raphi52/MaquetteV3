@@ -52,7 +52,7 @@ public static class CopieTelleQuelle
             $"{Sql.Q(c.Nom)} {c.TypeSql}" +
             (c.Collation is { } col && c.PorteClassement ? $" COLLATE {col}" : "") +
             (c.Identite ? $" IDENTITY({c.Graine ?? 1}, {c.Pas ?? 1})" : "") +
-            (c.AccepteNull ? " NULL" : " NOT NULL"));
+            (c.AccepteNull && !(t.CleDeclaree && t.ClePrimaire.Contains(c.Nom, StringComparer.OrdinalIgnoreCase)) ? " NULL" : " NOT NULL"));
         var pk = $"PK_v2_{t.Nom.Replace('.', '_')}";
         if (pk.Length > 128) pk = pk[..128];
         return t.ClePrimaire.Count == 0

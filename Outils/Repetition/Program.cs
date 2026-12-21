@@ -7,7 +7,7 @@ using RigV3.Repetition;
 //
 //   RigV3.Repetition repeter (--source <chaine V2> | --sources <fichier> | --copie <chaine copie>)
 //                    --rapport <dossier> [--accord <BASE>] [--max-lignes N] [--lot 50000]
-//                    [--migrations <dossier>] [--garder]
+//                    [--migrations <dossier>] [--garder] [--greffe <code>] [--echanges] [--gabarits-reda [<dossier>]]
 //       pour chaque base : copie telle quelle sur ce poste (la source est LUE ; vrais noms, vrais documents),
 //       transfert dans une base V3 neuve (regles provisoires pour les tables sans regle), controle des deux bases,
 //       mesures ; rapport repetition-<date>.json et .md dans le dossier. --sources : une chaine par ligne.
@@ -24,6 +24,8 @@ using RigV3.Repetition;
 //       supprime une base gardee par --garder, sur le serveur des bancs de ce poste seulement.
 //   RigV3.Repetition donnees-dev [--source <chaine V2> --accord <BASE>] [--max-lignes 200] [--greffe 3801] [--refaire | --completer | --essai] [--echanges]
 //       --echanges : exiger REC-016 depuis RepriseCommune__CommunV2 (copie locale), sans activer les echanges.
+//       --gabarits-reda [<dossier>] (repeter, donnees-dev) : le TRANSFERT reprend les gabarits REDA du greffe dans soc.GabaritReda (SOC-064) ;
+//                    sans dossier, C:\RIG\Reda\<greffe>\Editions ; un dossier sans gabarit arrete le transfert avant toute ecriture.
 //                    [--fichier <json>] [--rapport <dossier>]
 //       les donnees de developpement de l'app (DonneesDev.cs) : copie de RIG_DEV (par defaut), transferee dans une
 //       base V3, base commune avec le greffe au catalogue, agent choisi ; ecrit %LOCALAPPDATA%\RigV3\donnees-dev.json, que
@@ -33,6 +35,7 @@ using RigV3.Repetition;
 //       --essai : de meme, puis tout annuler.
 //   RigV3.Repetition gabarits-reda --greffe <code> [--dossier <C:\RIG\Reda\<greffe>\Editions>] [--base <chaine V3> | --fichier <json>]
 //       les gabarits d'en-tete et de fin des documents REDA repris dans la base V3 (soc.GabaritReda) ; 0 au moins un lu, 1 aucun.
+//       Pour une base deja transferee ; un transfert les reprend lui-meme avec --gabarits-reda.
 // Code de sortie : repeter 0 toutes les bases au bout, 1 sinon ; feu 0 vert, 4 rouge ; retour 0 vert, 1 rouge ; donnees-dev 0 pretes, 1 sinon ;
 // 2 commande mal formee.
 // ============================================================
@@ -44,6 +47,16 @@ for (var i = 1; i < args.Length; i++)
     o[args[i][2..]] = i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal) ? args[++i] : "";
 }
 string? Opt(string n) => o.GetValueOrDefault(n);
+// --gabarits-reda [<dossier>] : les gabarits REDA repris PAR LE TRANSFERT (SOC-064, lot 4 du plan-e7d4ca9f) ; sans dossier, celui de RIG v2 du
+// greffe (--greffe : C:\RIG\Reda\<greffe>\Editions). Absente : non repris.
+string? GabaritsReda(string? greffe) => !o.TryGetValue("gabarits-reda", out var d) ? null
+    : d.Length > 0 ? d : greffe is { Length: > 0 } ? RigV3.Serveur.Socle.Editions.GabaritsReda.DossierParDefaut(greffe)
+    : throw new ArgumentException("--gabarits-reda sans dossier exige --greffe");
+if (o.TryGetValue("gabarits-reda", out var sansDossier) && sansDossier.Length == 0 && Opt("greffe") is null && args.FirstOrDefault() != "donnees-dev")
+{
+    Console.Error.WriteLine("--gabarits-reda sans dossier exige --greffe (le dossier de RIG v2 du greffe).");
+    return 2;
+}
 
 switch (args.FirstOrDefault())
 {
@@ -60,6 +73,7 @@ switch (args.FirstOrDefault())
         {
             Sources = sources,
             GreffeEchanges = o.ContainsKey("echanges") ? Opt("greffe") : null,
+            DossierGabaritsReda = GabaritsReda(Opt("greffe")),
             Copies = Opt("copie") is { } c ? [c] : [],
             Accord = Opt("accord"),
             DossierRapport = dossier,
@@ -120,6 +134,7 @@ switch (args.FirstOrDefault())
                 MaxLignes = Opt("max-lignes") is { } m ? long.Parse(m, CultureInfo.InvariantCulture) : 200,
                 Greffe = Opt("greffe") ?? "3801",
                 Echanges = o.ContainsKey("echanges"),
+                DossierGabaritsReda = GabaritsReda(Opt("greffe") ?? "3801"),
                 DossierRapport = Opt("rapport") ?? Path.Combine(Path.GetDirectoryName(PreparationDonneesDev.FichierParDefaut)!, "donnees-dev-rapports"),
                 DossierMigrations = Opt("migrations") ?? Dossier("Base", "migrations"),
                 Fichier = Opt("fichier") ?? PreparationDonneesDev.FichierParDefaut,

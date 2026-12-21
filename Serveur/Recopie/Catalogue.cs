@@ -53,6 +53,8 @@ public sealed class TableV2(string schema, string nom)
     public string NomSql => $"{Sql.Q(Schema)}.{Sql.Q(NomSeul)}";
     public List<ColonneV2> Colonnes { get; } = [];
     public List<string> ClePrimaire { get; } = [];
+    /// <summary>La cle primaire vient de la regle de la table (ClesDeclarees.Appliquer), la base V2 n'en a pas.</summary>
+    public bool CleDeclaree { get; set; }
     public List<CleEtrangereV2> Cles { get; } = [];
     public List<DeclencheurV2> Declencheurs { get; } = [];
     public long Lignes { get; set; }

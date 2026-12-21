@@ -14,6 +14,13 @@ public static class LigneDeCommande
         try { options = Options(args.Skip(1)); }
         catch (ArgumentException e) { sortie.WriteLine(e.Message); return 3; }
         string? Option(string cle) => options.GetValueOrDefault(cle);
+        // SOC-064 : --gabarits-reda [<dossier>] (sans dossier : celui de RIG v2 du greffe, --greffe) ; repris par le transfert.
+        string? dossierReda = null;
+        if (options.TryGetValue("gabarits-reda", out var reda))
+        {
+            if (reda.Length == 0 && Option("greffe") is not { Length: > 0 }) { sortie.WriteLine("--gabarits-reda sans dossier exige --greffe"); return 3; }
+            dossierReda = reda.Length > 0 ? reda : RigV3.Serveur.Socle.Editions.GabaritsReda.DossierParDefaut(Option("greffe")!);
+        }
 
         RepriseCommune.Echanges? echanges = null;
         if (options.ContainsKey("echanges") && args.FirstOrDefault() is "transferer" or "commun")
@@ -37,6 +44,7 @@ public static class LigneDeCommande
                 {
                     TailleLot = lot,
                     Echanges = echanges,
+                    DossierGabaritsReda = dossierReda,
                     ReglesProvisoires = options.ContainsKey("provisoires"),
                     Suivre = e => sortie.WriteLine($"{e.Le:HH:mm:ss} {e.Genre,-10} {e.Message}"),
                 }, ct);
@@ -121,7 +129,7 @@ public static class LigneDeCommande
                 return 0;
             }
             default:
-                sortie.WriteLine("Usage : RigV3.Transfert transferer --v2 <chaine> --v3 <chaine> [--lot 50000] [--provisoires] [--exploitation] [--echanges --greffe <code>]");
+                sortie.WriteLine("Usage : RigV3.Transfert transferer --v2 <chaine> --v3 <chaine> [--lot 50000] [--provisoires] [--exploitation] [--echanges --greffe <code>] [--gabarits-reda [<dossier>]]");
                 sortie.WriteLine("        RigV3.Transfert rapport --v3 <chaine> | --liste <fichier> [--exploitation]");
                 sortie.WriteLine("        RigV3.Transfert commun --v3 <chaine> --greffe <code> [--exploitation | --echanges]   (sources : RepriseCommune__CommunV2...)");
                 sortie.WriteLine("        RigV3.Transfert inventaire --v2 <chaine> [--tables A,B]");

@@ -90,12 +90,17 @@ public sealed record RegleTable(string Table, SorteRegle Sorte, string Story, IR
     /// identifiants, memes controles de fin --, au lieu de sa copie v2.X. Null : copie telle quelle.</summary>
     public CibleFiche? Cible { get; init; }
 
+    /// <summary>Pour une table SANS cle primaire dans la V2 : les colonnes qui identifient une ligne, que le transfert et le controle
+    /// prennent pour sa cle (ClesDeclarees.cs, lot 4 du plan-e7d4ca9f). Null : la cle primaire de la base.</summary>
+    public IReadOnlyList<string>? CleDeclaree { get; init; }
+
     public string Libelle => Sorte switch
     {
         SorteRegle.TelleQuelle when Cible is { } c
             => $"colonne par colonne vers {c.TableV3} ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")})",
         SorteRegle.TelleQuelle
-            => $"{(Provisoire ? "PROVISOIRE, " : "")}telle quelle ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")})",
+            => $"{(Provisoire ? "PROVISOIRE, " : "")}telle quelle ({Story}, lien casse : {(SiLienCasse == SiLienCasse.Marquer ? "marquer" : "rejeter")}" +
+               $"{(CleDeclaree is { Count: > 0 } k ? $", cle declaree : {string.Join(", ", k)}" : "")})",
         SorteRegle.NonReprise => $"non reprise ({Story}) : {Preuve}",
         _ => $"reprise « {Reprise} » ({Story})",
     };

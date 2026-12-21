@@ -37,6 +37,10 @@ public sealed record OptionsTransfert(string ConnexionV2, string ConnexionV3)
     public IReadOnlyList<IRepriseTransfert>? Reprises { get; init; }
     /// <summary>REC-016 : selection du greffe lue dans la copie commune avant le transfert.</summary>
     public RepriseCommune.Echanges? Echanges { get; init; }
+    /// <summary>SOC-064 : le dossier des gabarits REDA du greffe (&lt;REDA_MAIN_PATH&gt;\&lt;greffe&gt;\Editions de RIG v2,
+    /// GabaritsReda.DossierParDefaut), repris dans soc.GabaritReda a la fin du transfert ; un dossier sans gabarit est refuse
+    /// avant toute ecriture. Null : non repris (lot 4 du plan-e7d4ca9f : avant, une commande a part, « RigV3.Repetition gabarits-reda »).</summary>
+    public string? DossierGabaritsReda { get; init; }
     /// <summary>Lignes par lot d'ecriture : un lot est une transaction et un point de reprise (REC-005).</summary>
     public int TailleLot { get; init; } = 50_000;
     public Action<EvenementTransfert>? Suivre { get; init; }
@@ -182,6 +186,11 @@ public static class MoteurTransfert
                     string.Join(", ", regles.Where(r => r.Provisoire).Select(r => r.Table).Take(40)) + (provisoires > 40 ? "..." : ""), ct);
             }
 
+            // La cle declaree des tables sans cle primaire dans la V2 (ClesDeclarees.cs) : posee sur le catalogue, verifiee dans l'instantane.
+            refus.AddRange(ClesDeclarees.Appliquer(catalogue, regles));
+            foreach (var t in catalogue.Tables.Values.Where(t => t.CleDeclaree).OrderBy(t => t.Nom, StringComparer.Ordinal))
+                if (await ClesDeclarees.ControlerAsync(lecture, t, ct) is { } motif) refus.Add(motif);
+
             // 3. Le schema reel contre la liste attendue (CA01) et les regles (T03).
             var parTable = regles.ToDictionary(r => r.Table, StringComparer.OrdinalIgnoreCase);
             foreach (var r in regles.OrderBy(r => r.Table, StringComparer.Ordinal))
@@ -207,6 +216,10 @@ public static class MoteurTransfert
                 refus.Add($"table sans regle : {t.Nom}");
             }
             foreach (var ligne in schema) await journal.EcrireAsync("schema", ligne, ct);
+            if (o.DossierGabaritsReda is { } dossierReda && !Socle.Editions.GabaritsReda.Types
+                    .SelectMany(type => new[] { "Entete", "Fin" }.Select(partie => Socle.Editions.GabaritsReda.NomFichier(partie, type)))
+                    .Any(f => File.Exists(Path.Combine(dossierReda, f))))
+                refus.Add($"gabarits REDA (SOC-064) : aucun gabarit ($edi_Entete_<Type>.doc, $edi_Fin_<Type>.doc) dans « {dossierReda} »");
 
             // Une reprise retrouve ce que les passages precedents ont fini (une ligne de rapport par table) et entame.
             var finies = reprise ? await TablesFiniesAsync(o.ConnexionV3, journal.Id, ct) : [];
@@ -304,6 +317,17 @@ public static class MoteurTransfert
                 await v3.OpenAsync(ct);
                 var p = await RepriseCommune.ReprendreEchangesAsync(echanges, v3, $"Transfert {journal.Id}", ct);
                 await journal.EcrireAsync("reprise", $"REC-016 {p.Table} : greffe {echanges.Greffe}, {p.Lues} lues, {p.Ecrites} ecrites et comparees", ct);
+            }
+
+            // SOC-064 : les gabarits REDA du greffe, hors de toute base V2 (fichiers du serveur REDA) : repris ici, plus par une commande a part.
+            if (o.DossierGabaritsReda is { } gabarits)
+            {
+                await using var v3 = new SqlConnection(o.ConnexionV3);
+                await v3.OpenAsync(ct);
+                var g = await Socle.Editions.GabaritsReda.ReprendreAsync(v3, gabarits, ct);
+                if (g.Lus == 0) throw new EcartTransfert($"gabarits REDA (SOC-064) : {g.Motif}");
+                await journal.EcrireAsync("reprise", $"SOC-064 gabarits REDA depuis {gabarits} : {g.Lus} lus, {g.Ajoutes} ajoutes, {g.Inchanges} deja repris tels quels " +
+                                                     "(soc.GabaritReda)", ct);
             }
 
             var totaux = Totaux();

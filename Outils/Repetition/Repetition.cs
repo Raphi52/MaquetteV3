@@ -15,6 +15,8 @@ public sealed record OptionsRepetition
     public IReadOnlyList<string> Sources { get; init; } = [];
     public IReadOnlyList<string> Copies { get; init; } = [];
     public string? GreffeEchanges { get; init; }
+    /// <summary>Le dossier des gabarits REDA du greffe, repris par le transfert (OptionsTransfert.DossierGabaritsReda) ; null : non repris.</summary>
+    public string? DossierGabaritsReda { get; init; }
     /// <summary>Une source hors de ce poste : son nom de base, l'accord donne pour CETTE base.</summary>
     public string? Accord { get; init; }
     public required string DossierRapport { get; init; }
@@ -161,8 +163,8 @@ public static class Repetition
                 await Migrateur.AppliquerAsync(v3, o.DossierMigrations, ct: ct);
                 var rt = await MoteurTransfert.TransfererAsync(new OptionsTransfert(copie, v3)
                 {
-                    ReglesProvisoires = true, TailleLot = o.TailleLot, Echanges = echanges,
-                    Suivre = e => { if (e.Message.StartsWith("REC-016 ", StringComparison.Ordinal)) Noter(e.Message); },
+                    ReglesProvisoires = true, TailleLot = o.TailleLot, Echanges = echanges, DossierGabaritsReda = o.DossierGabaritsReda,
+                    Suivre = e => { if (e.Message.StartsWith("REC-016 ", StringComparison.Ordinal) || e.Message.StartsWith("SOC-064 ", StringComparison.Ordinal)) Noter(e.Message); },
                 }, ct);
                 Noter($"{nomBase} : transfert {rt.IdTransfert} {rt.Etat.ToUpperInvariant()} en {rt.DureeMs / 1000.0:0.0} s — {rt.Tables.Count} tables, " +
                       $"{rt.Provisoires} par une regle PROVISOIRE{(rt.Motif is null ? "" : " — " + rt.Motif)}");
