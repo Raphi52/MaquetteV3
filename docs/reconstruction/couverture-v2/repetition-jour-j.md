@@ -1,7 +1,170 @@
 # Répétition du jour J sans la base V2
 
-Quatre répétitions, la plus récente d'abord. Le résumé et la liste de ce qui casse sont dans `README.md` ; ici, le déroulé, les commandes et
-les chiffres lus.
+Quatre passes depuis le 19 décembre. La quatrième a été jouée deux fois, d’abord par le lot 6 puis
+par le lot 7 sur le code réuni. Le [bilan de couverture](README.md) distingue les fonctions qui restent à
+terminer des résultats de ces essais.
+
+# Passe 4 — 21/12/2026, lot 7 de plan-e7d4ca9f (conv-3042)
+
+**Garder la base V2 en service.** Le test porte sur le greffe 3801. Seule la V2 de test du lot
+a été mise hors ligne. La recopie, la comparaison nocturne et le retour arrière du serveur partagé restent
+en place. Aucun envoi réel.
+
+## Conditions de l’essai
+
+- Code `39734fc6`, lots 1 à 6 réunis. `.\compiler.ps1` et `.\tests.ps1 CouvertureV2 -Detail` ont rendu **0**.
+  L’inventaire passe de 370 à 22 tables provisoires (26 à 0 en P1). Il reste 20 dépendances P1 sur 24
+  partielles. Les 367 tables provisoires mesurées le 20 décembre concernaient une copie plus ancienne.
+- SQL Server 2022 dans `rigv3-sql-lot7-e7d4`, `127.0.0.1,14347`, `French_CI_AS`, heure de Paris.
+  66,32 Go libres sur C avant la première copie. Les connexions de test visent cette seule instance.
+  Identité `fc98041637bd` vérifiée par Docker et par `@@SERVERNAME`. Les rapports des essais sont séparés.
+- `RIGV3_SQL` désigne cette instance et `RIGV3_DONNEES_DEV` le fichier produit par `--fichier` dans le
+  dossier temporaire du lot. Avant la coupure, relire la fiche du greffe et les trois bases.
+  Une copie restaurée qui garde le port 14330 doit être repointée avant toute opération.
+
+## Transfert et décision
+
+| Étape | Code | Constat |
+|---|---:|---|
+| `RigV3.Repetition donnees-dev --greffe 3801 --echanges` | **1** | REC-016 refusé. Il manque une copie locale autorisée de `COMMUN_RIG` pour `RepriseCommune__CommunV2`. Aucun paramètre ajouté à la main. |
+| Même commande sans `--echanges`, copie du 01/12 sur 14330 en lecture seule | **1** | 860 tables copiées en 321,1 s. Transfert refusé avant écriture en 2,5 s. Il manque `SIGNATURE_CREANCE_COMMERCIALE_INCONTESTEE`, `SIGNATURE_DOCUMENT` et `SIGNATURE_DOCUMENT_ETAT`, désormais exigées. |
+| `RigV3.Repetition donnees-dev --greffe 3801 --max-lignes 200 --gabarits-reda C:\RIG\Reda\3899\Editions --fichier <jeu> --rapport <dossier>` | **0** | 13:22:20 → 13:58:16. Source à jour `RIG_DEV` sur `SQL-DEV\DEV`, SELECT seul. Copie en 1 433,4 s, 863 tables, aucune anomalie. Les trois tables de signature figurent cette fois dans la copie. |
+| Transfert et contrôle inclus dans cette commande | **0** | 862 tables transférées dont **22 provisoires**, 1 017 752 lignes en 632,4 s, 0 rejet. Contrôle en 80,7 s sur 286 731 lignes, **0 écart, 0 orphelin et 0 ligne sans correspondance**. |
+| `RigV3.Repetition feu --rapports <dossier>` sur le seul rapport de la copie fraîche | **4** | **ROUGE** sur quatre points. Une base répétée sur 40, données réduites, 22 règles provisoires et retard de recopie non mesuré. Les trois autres critères passent (10 min 32 s dans la fenêtre de 10 h, rejets et contrôle). |
+
+La copie part de 200 lignes par table, avec les tables de référence entières, les cas de test et les lignes
+liées. Elle a ajouté 363 961 lignes parentes en 14 tours. Les 10 gabarits de test de 3899 ont été repris
+pendant le transfert et recomptés dans `soc.GabaritReda`. Ceux de 3801 sont absents sur ce poste.
+41 modèles de courriel ont été repris. Le contrôle final ne compare qu’une partie des lignes.
+La reprise de tous les documents reste à vérifier.
+
+**Mesuré directement dans la V3 transférée.** `commun.RIG_PARAMETRE` contient 0 ligne. Dans `v2.GED_RIG`,
+4 247 lignes ont un `GDRG_GUID_VIDIGED` non nul. Pour 4 219 d’entre elles, `GDRG_FICHIER` et
+`GDRG_FICHIER_PDF` sont tous deux nuls. Ce sont des lignes, plusieurs peuvent désigner le même document.
+La reprise `RigV3.Transfert pieces` et la comparaison aux originaux restent à faire sur une source autorisée.
+
+## Coupure de la copie
+
+Le greffe 3801 pointait bien sur `127.0.0.1,14347`. Le serveur partagé n’a servi qu’à lire l’ancienne
+copie. Avant la coupure, sauvegarde locale de la V2 de test avec `COPY_ONLY` et `CHECKSUM` (64,94 Go
+libres sur C) pour pouvoir distinguer la référence des échanges de la base utilisée par le greffe.
+
+Le terminal a refusé `sqlcmd` sur cette base temporaire non déclarée. Les scripts du dépôt ont été
+joués par `RigV3.Passage.ScriptSqlcmd.JouerAsync`, avec `BaseJetable.ServeurDesBancs()`, vérification
+du port, de l’instance, des noms de bases et de la fiche du greffe. Les variables `BaseV2` et `BaseV3`
+sont les noms du jeu, `CodeGreffe=3801`. Une exception SQL rend le code 1.
+
+| Geste sur le port 14347 | Code | Résultat relu |
+|---|---:|---|
+| Poser [le pont de numérotation](../../../Base/v2/pont-v3.sql) sur la V3 de test | **0** | Aucun pont à la sortie du transfert. Après pose, 4 objets et 0 écart dans `num.EcartsV2`. |
+| Jouer [la coupure](../../../Base/v2/coupure.sql) avec la V2 en ligne | **1** | Refus SQL **51024** attendu. Les 4 objets sont toujours là. |
+| `ALTER DATABASE [<copie V2>] SET OFFLINE WITH ROLLBACK IMMEDIATE` | **0** | À 13:59:52, V2 `OFFLINE`, V3 et commune `ONLINE`. |
+| Rejouer la coupure, puis la rejouer une seconde fois | **0 puis 0** | 4 objets retirés. Au second passage, « rien à faire ». 0 objet restant. |
+| Vider `soc.Greffe.BaseV2` du seul greffe 3801 dans la commune du lot | **0** | À 14:00:09, nom vide, port 14347, base V3 inchangée et ligne d’historique `repetition-lot7`. |
+| Démarrer le serveur de la copie après la coupure | **0** | `GET /sante` a rendu 200 sur la base commune du lot. `EnvoiAnnoncesBodacc.EstActif` a renvoyé vrai pour 3801 et pour un second code. Arrêt du serveur après le contrôle. |
+
+Pour le serveur de cet essai seulement, `Recopie:ComparaisonHeure` et `Recopie:OuvertureHeure`
+valaient toutes deux `06:00`. Cette plage vide ne convient pas à un serveur où d’autres greffes sont
+encore en recopie. Le lot 6 décrit ci-dessous les limites de l’arrêt par greffe.
+
+**BODACC.** Aucun programme V2 d’envoi ne tournait dans cette copie. Après la coupure seulement,
+le serveur V3 a démarré avec `Echanges:Bodacc:Greffes=*` et `Echanges:DossierSortie` dans le dossier
+temporaire du lot. Le contrôle a porté sur l’activation du service hors heure d’envoi. Aucun fichier
+n’a été déposé. Au basculement réel, arrêter l’émetteur V2 au même moment pour éviter un double envoi.
+
+## Bancs avec la V2 du greffe hors ligne
+
+Les commandes ci-dessous ont toutes utilisé `-Detail`, sans filtre de scénario. Les codes sont ceux de
+`.\tests.ps1`. Avant et après chaque banc, le contrôle du port, des trois bases et du catalogue a exigé
+une V2 hors ligne, une V3 et une commune en ligne et un nom de V2 vide pour 3801.
+
+| Commande | Code | Ce que le résultat prouve |
+|---|---:|---|
+| `.\tests.ps1 Editions` | **0** | 14:00 → 14:33. **1 466 contrôles, 0 échec**. Sur un double inscriptible de la V3 transférée, facture 4445880, Kbis 4450386 et minute REDA 4431442 archivés puis relus à l’octet près sans doublon. Le producteur inscrit en GED diffère. Référence RIG_DEV en lecture seule. |
+| `.\tests.ps1 Echanges` avec le fichier initial | **1** | 14:02 → 14:05. Arrêt SQL **4060** en ouvrant la base V2 hors ligne pour lire les dépôts de référence. Le programme s’est arrêté sur exception (code interne −532462766). Le « 0 échec » du résumé ne vaut pas succès. |
+| `.\tests.ps1 SansV2` | **0** | 14:05 → 14:07. Paramètres et messagerie fonctionnent sur les jeux du banc. VidiGED inaccessible, PDF repris identique octet par octet et réponse 404 pour le cas non repris. |
+| `.\tests.ps1 ParcoursComplet` | **1** | 14:07 → 14:18. **165 / 193**, 28 échecs. Même résultat avant la coupure, code **1** à 13:29. |
+| `.\tests.ps1 Echanges` avec référence distincte | **1** | 14:20 → 14:23. 11 dépôts retrouvés sur 14, puis exception sur la clé 1615738 lors de la reconstitution des fichiers (code interne −532462766). |
+| `.\tests.ps1 Echanges` sur la paire complétée à part | **0** | 14:43 → 14:52. 350 contrôles. La contre-épreuve ci-dessous précise les ajouts nécessaires. |
+
+**Pourquoi deux essais des échanges.** Le premier s’arrête dans [Demat.cs, lignes 58 à 66](../../../tests/EchangesCheck/Demat.cs#L58).
+Le test demande à la fois la base V3 et les données de RIG v2 pour comparer le résultat. Cette lecture précède
+la comparaison des dépôts. Elle ne démontre pas à elle seule une lecture de la base du greffe par le serveur.
+
+À 14:20, restauration de la sauvegarde locale sous le nom distinct `rigv3_temoin_lot7_e7d4`
+(65,95 Go libres avant restauration), puis passage en lecture seule. 863 tables et 1 059 814 lignes
+des deux côtés. Pour ce seul second essai, `RIGV3_DONNEES_DEV` désigne un fichier avec les mêmes
+`serveur`, `baseV3`, `commune` et `greffe`, et `copie` désigne le témoin. Il n’est jamais inscrit
+au catalogue. Pour les deux essais, `RIGV3_BODACC_REFERENCE` et `RIGV3_FORMALITES_REFERENCE`
+valent `RIG_DEV`. Les paramètres des partenaires n’ont pas été importés sur la base de répétition.
+
+**Parcours.** Le test lance son propre serveur et ses propres bases de scénarios sur 14347.
+Comparaison des deux tableaux exportés par `RIGV3_PARCOURS_TABLEAU` sur résultat, entrée du menu et
+code de l’écran, **0 différence sur 193 lignes**. Aucune nouvelle panne observée sur ces cas.
+Les deux entrées des commandes web (écran et Jarvitel) rencontrent déjà un refus d’accès avant la coupure.
+`PROC_SURVIP` rend 500 dès le premier passage. La colonne `GDRG_DATE_FICHIER_PDF` est ajoutée au jeu
+[après sa remise au parcours](../../../tests/EcransGeneresBaseCheck/Program.cs#L619) (lignes 619–625 et 710).
+Elle existe bien sur la V3 transférée (`COL_LENGTH` = 8). Voir le diagnostic du lot 6 ci-dessous.
+
+## Ce qui manque au jeu de comparaison des échanges
+
+Les mêmes identifiants du [jeu de 14 dépôts](../../../tests/EchangesCheck/Demat/recus-3801.json)
+ont été recherchés par jointure entre `DEMAT_DCA`, `DEMANDE` et `AFFAIRE`. L’acte INPI a été
+contrôlé séparément dans `ACTE_DEPOSE` et `DEPOT_RCS`.
+
+| Données relues | Dépôts avec demande et affaire | Acte 1956558 avec identifiant VidiGED |
+|---|---:|---:|
+| RIG_DEV en lecture seule | 14 | 1 |
+| Copie du 01/12 sur 14330 en lecture seule | 14 | 1 |
+| Témoin de la V2 réduite du 21/12 | 11 | 0 |
+| V3 issue de ce transfert | 11 | 0 |
+
+Les demandes de dépôt `1615738`, `2700727` et `2748080` manquent dès la copie réduite.
+Le contrôle sans écart entre les deux bases ne détecte pas ce qui est absent des deux côtés.
+[Le test](../../../tests/EchangesCheck/Demat.cs#L72) signale le nombre insuffisant, puis accède
+à la clé manquante ligne 136. La préparation des données doit inclure les cas du jeu et l’acte
+[exigé par le contrôle INPI](../../../tests/EchangesCheck/Inpi.cs#L112).
+
+Les sections que l’exception empêche de jouer ont été lancées séparément sur le témoin en lecture seule.
+`EchangesCheck.exe --lrar` a rendu **0** (68 contrôles), `--plieuse` **0** (26 contrôles,
+jeu fabriqué faute de PDF AMIJUD local), `--bodacc` **0** (146 contrôles, dont l’activation avec dossier
+et le refus sans dossier), `--inpi` **1** (acte 1956558 absent).
+
+## Contre-épreuve sur deux copies complétées
+
+La V2 du greffe est restée hors ligne. Cette contre-épreuve sert à vérifier les cas manquants,
+elle ne remplace ni la répétition ci-dessus ni son feu rouge.
+
+1. Restaurer la sauvegarde de la V2 de test sous un autre nom local. Restaurer aussi sa V3 sous
+   un nouveau nom ne suffit pas. [CompleterCopie](../../../Outils/Repetition/CompleterCopie.cs#L249)
+   a refusé la paire renommée, car le dernier transfert fini désignait encore la première copie.
+2. Sur le port 14347, refaire un vrai transfert depuis la seconde V2 avec
+   `RigV3.Repetition repeter --copie <connexion locale> --garder --greffe 3801 --max-lignes 200 --gabarits-reda C:\RIG\Reda\3899\Editions --rapport <dossier séparé>`.
+   **Code 0** à 14:41. Même contrôle sur 286 731 lignes sans écart, toujours 22 règles provisoires.
+3. Sur cette paire uniquement, appel temporaire de `CompleterCopie.CompleterAsync` avec
+   `OptionsCompleter.Elargir.Cas` (source `RIG_DEV`, lecture seule). Sélectionner les 14 `idRequest`
+   du jeu dans `DEMAT_DCA` (origine `INPI_DCA`) et leurs `INSCRIT_PM` par SIREN, l’acte 1956558
+   dans `ACTE_DEPOSE`, son `ACTION_RCS` et son `INSCRIT_PM`. L’outil ajoute les lignes parentes.
+   **Code 0**, 48 lignes de 15 tables ajoutées de chaque côté, 0 refus. Relecture dans chacune des bases
+   des 14 dépôts avec demande et affaire, des 16 contrôles de pièces et de l’acte avec son identifiant
+   VidiGED. La présence de cette ligne ne prouve pas la disponibilité du PDF d’origine.
+4. Mettre la deuxième V2 en lecture seule. Donner les noms des deux bases complétées au seul test dans
+   un autre fichier `RIGV3_DONNEES_DEV`, avec le même port et les mêmes références externes.
+   `.\tests.ps1 Echanges -Detail` a rendu **0** de 14:43 à 14:52 (575 s, **350 contrôles**).
+
+Les 14 dépôts sont comparés, dont 7 entièrement, nom de la demande compris. Le PDF de l’acte 1956558
+est reconstitué. La plieuse utilise le jeu fabriqué, faute de PDF AMIJUD archivé localement.
+**Le test complet passe avec des références préparées séparément.** Il échoue avec le fichier initial
+ou avec le témoin réduit seul. Ces données supplémentaires ne sont pas incluses automatiquement dans
+`donnees-dev`. Les deux bases de la répétition initiale n’ont reçu aucune des 48 lignes de ce complément.
+
+## Fin de l’essai du lot 7
+
+À 14:52, la V2 de test était toujours hors ligne, son nom vide au catalogue et les deux témoins V2 en
+lecture seule. À 14:53, `docker stop` puis `docker rm` sur le seul conteneur du lot ont rendu **0**.
+Relecture après retrait, aucun conteneur à cet identifiant et aucun service en écoute sur 14347.
+Le serveur partagé sur 14330 est resté en service. Les rapports de transfert, journaux de commandes
+et tableaux des deux parcours restent dans le dossier temporaire `run-c68ce017298c-1` du poste.
 
 # Passe 4 — 21/12/2026, 12:07 → 12:55 (lot 6 du plan-e7d4ca9f, fil conv-3040) : la V3 coupée de la V2, catalogue compris
 
