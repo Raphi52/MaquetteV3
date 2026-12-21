@@ -12,6 +12,8 @@
 // Le SERVEUR decide de tout (Pont/EcranDocumentsProduits.cs, routes /socle/greffes/{greffe}/editions/suivi) : aucune regle n'est recopiee ici.
 // fix-ok: troisieme retouche sur cause mesuree le 21/12/2026 -- web/src/regles.test.ts (« chaque liste en tableau se filtre et se coche en
 // entier ») exige <EnteteCase>, <CelluleCase> et useSelectionListe sur toute table rig-lm-table ; la ligne cliquee garde ses gestes.
+// fix-ok: lot 14 (SED-008), le courriel de chaque document ajoute en plusieurs retouches (types, colonne « Courriel », panneau et ses trois
+// gestes) ; la derniere sur cause vue a l'ecran (bureau cache, 21/12/2026) : le compte rendu d'un geste restait affiche sous un autre document.
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -42,6 +44,32 @@ export interface DocumentProduitVue {
   auteurSuppression: string | null
   dateSuppression: string | null
   motifNonSupprimable: string | null
+  /** L'envoi du document par courriel (SED-008, lot 14) ; absent ou null pour une supprimee. */
+  courriel?: CourrielDuDocumentVue | null
+}
+
+/** Le courriel d'un document (Contrats/Socle/EnvoiDocuments.cs, CourrielDuDocument) : son etat et le motif de chacun de ses trois gestes
+ * (null : le geste se fait), decides par le serveur avec les regles memes des gestes. */
+export interface CourrielDuDocumentVue {
+  etat: 'aucun' | 'a-envoyer' | 'envoye' | 'erreur' | 'annule'
+  libelle: string
+  erreur: string | null
+  envoyeLe: string | null
+  destinataires: string | null
+  motifNonEnvoyable: string | null
+  motifNonRelancable: string | null
+  motifNonAnnulable: string | null
+}
+
+/** La question de RIG v2 avant d'annuler un envoi (MessagesEnvoiDocuments.QuestionAnnuler, OPE_POOL.cs:700-701). */
+export const QUESTION_ANNULER = 'Annuler définitivement l\'envoi de ce courriel ? Il sera retiré de la file d\'expédition et ne pourra plus être renvoyé.'
+
+/** La teinte de l'etat du courriel (OPE_POOL.GetItem) : en file orange, en erreur rouge, annule gris, parti vert. */
+export function teinteCourriel(c: CourrielDuDocumentVue): Teinte {
+  if (c.etat === 'erreur') return 'rouge'
+  if (c.etat === 'a-envoyer') return 'orange'
+  if (c.etat === 'annule') return 'gris'
+  return 'vert'
 }
 
 /** Ce que le pont rend (Pont/EcranDocumentsProduits.cs, VueDocumentsProduits). */
@@ -88,6 +116,8 @@ export function EcranDocumentsProduits() {
   const [confirmer, setConfirmer] = useState(false)
   const [ouvert, setOuvert] = useState<{ id: number; document: DocumentVisionneuse } | null>(null)
   const [rapide, setRapide] = useState('')
+  const [adresse, setAdresse] = useState('')
+  const [confirmerAnnulation, setConfirmerAnnulation] = useState(false)
 
   useEffect(() => {
     let perime = false
@@ -115,7 +145,7 @@ export function EcranDocumentsProduits() {
   const voir = (d: DocumentProduitVue) => { setAnnonce(null); void ouvrir(d.idEdition, d.libelle) }
 
   /** Joue un geste par le pont : son message ou son refus, puis la liste relue. */
-  async function jouer(geste: { action: string; id: number; modeReprise?: string; remplacer?: boolean; page?: number; angle?: number }) {
+  async function jouer(geste: { action: string; id: number; modeReprise?: string; remplacer?: boolean; page?: number; angle?: number; adresse?: string | null }) {
     setEnvoi(true)
     setAnnonce(null)
     try {
@@ -168,6 +198,22 @@ export function EcranDocumentsProduits() {
     if (!ligne) return
     const r = await jouer({ action: 'restaurer', id: ligne.idEdition })
     if (r?.fait) setChoisi(Number(r.ids?.[0] ?? ligne.idEdition))
+  }
+  /** Les gestes du courriel (SED-008) : l'adresse saisie part si elle differe de celle du document, sinon le serveur garde la sienne. */
+  const courriel = async (action: 'courriel-envoyer' | 'courriel-relancer' | 'courriel-annuler') => {
+    if (!ligne) return
+    setConfirmerAnnulation(false)
+    const saisie = adresse.trim()
+    const changee = saisie !== '' && saisie !== (ligne.courriel?.destinataires ?? '').trim()
+    await jouer(action === 'courriel-annuler' ? { action, id: ligne.idEdition } : { action, id: ligne.idEdition, adresse: changee ? saisie : null })
+  }
+  const choisir = (d: DocumentProduitVue) => {
+    // Le compte rendu d'un geste parle de SON document : il ne reste pas sous un autre (vu a l'ecran, lot 14).
+    if (d.idEdition !== choisi) setAnnonce(null)
+    setChoisi(d.idEdition)
+    setConfirmer(false)
+    setConfirmerAnnulation(false)
+    setAdresse(d.courriel?.destinataires ?? '')
   }
   const pivoter = async (page: number, angle: number) => {
     if (!ouvert) return
@@ -261,6 +307,42 @@ export function EcranDocumentsProduits() {
                   <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void reediter()}>Rééditer</button>
                 </div>
               )}
+              {!ligne.supprimee && ligne.courriel && (
+                <div role="group" aria-label="Courriel du document" style={{ display: 'grid', gap: 'var(--rig-esp-2)' }}>
+                  <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className="rig-kicker">Courriel</span>
+                    {ligne.courriel.libelle
+                      ? <PointEtat teinte={teinteCourriel(ligne.courriel)}>{ligne.courriel.libelle}</PointEtat>
+                      : <span className="rig-eg-note">Aucun courriel envoyé pour ce document.</span>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                    <label className="rig-saisie-champ" style={{ minWidth: 260, flex: '1 1 260px' }}>
+                      <span className="rig-saisie-champ__libelle">Adresse du destinataire</span>
+                      <input className="rig-saisie-champ__saisie" aria-label="Adresse du destinataire" value={adresse} placeholder="nom@domaine.fr ; ou une liste de diffusion"
+                             onChange={(e) => setAdresse(e.target.value)} />
+                    </label>
+                    <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || ligne.courriel.motifNonEnvoyable !== null}
+                            title={ligne.courriel.motifNonEnvoyable ?? 'Envoyer le document produit par courriel, maintenant'}
+                            onClick={() => void courriel('courriel-envoyer')}>Envoyer par courriel</button>
+                    <button type="button" className="rig-bouton" disabled={envoi || ligne.courriel.motifNonRelancable !== null}
+                            title={ligne.courriel.motifNonRelancable ?? 'Renvoyer le courriel en erreur, à l\'adresse saisie'}
+                            onClick={() => void courriel('courriel-relancer')}>Relancer l'envoi</button>
+                    <button type="button" className="rig-bouton" disabled={envoi || ligne.courriel.motifNonAnnulable !== null}
+                            title={ligne.courriel.motifNonAnnulable ?? 'Retirer le courriel de la file d\'expédition'}
+                            onClick={() => setConfirmerAnnulation(true)}>Annuler l'envoi</button>
+                  </div>
+                  {ligne.courriel.etat === 'erreur' && ligne.courriel.motifNonRelancable === null && (
+                    <p className="rig-eg-note" role="note">Corrigez l'adresse si besoin, puis « Relancer l'envoi » : le courriel repart aussitôt.</p>
+                  )}
+                  {confirmerAnnulation && (
+                    <div role="alertdialog" aria-label="Confirmer l'annulation de l'envoi" style={{ display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span>{QUESTION_ANNULER}</span>
+                      <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void courriel('courriel-annuler')}>Oui, annuler l'envoi</button>
+                      <button type="button" className="rig-bouton" onClick={() => setConfirmerAnnulation(false)}>Non</button>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           ) : <span className="rig-eg-note">Choisissez un document dans la liste.</span>}
         </section>
@@ -288,33 +370,34 @@ export function EcranDocumentsProduits() {
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
-            <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: '14%' }} /><col style={{ width: '20%' }} /><col style={{ width: '12%' }} /><col style={{ width: '16%' }} /></colgroup>
+            <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: '13%' }} /><col style={{ width: '16%' }} /><col style={{ width: '18%' }} /><col style={{ width: '10%' }} /><col style={{ width: '12%' }} /></colgroup>
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
-                <th>Document</th><th>Demande</th><th>État</th><th>Créé le</th><th>Réédition</th>
+                <th>Document</th><th>Demande</th><th>État</th><th>Courriel</th><th>Créé le</th><th>Réédition</th>
               </tr>
             </thead>
             <tbody>
               {affiches.map((d) => (
                 <tr key={cle(d)} aria-selected={d.idEdition === choisi}
                     className={d.idEdition === choisi ? 'rig-lm-cochee' : undefined} style={{ cursor: 'pointer' }}
-                    onClick={() => { setChoisi(d.idEdition); setConfirmer(false) }}
+                    onClick={() => choisir(d)}
                     onDoubleClick={() => { if (!d.supprimee) voir(d) }}>
                   <CelluleCase cochee={selection.estCochee(cle(d))} basculer={(plage) => selection.basculer(cle(d), plage)} libelle={`Cocher l'édition ${d.idEdition}`} />
                   <CelluleIdentite nom={d.libelle} titre={`${d.libelle} · ${d.destinataire}`}
                                    objet={<>{d.destinataire || 'document interne'}{d.pages ? ` · ${d.pages} page(s)` : ''}</>} />
                   <td className="rig-table__mono">{d.demande}</td>
                   <td><PointEtat teinte={teinte(d)}>{d.supprimee ? `Supprimée le ${date(d.dateSuppression)}${d.auteurSuppression ? ` par ${d.auteurSuppression}` : ''}` : d.etat}</PointEtat></td>
+                  <td title={d.courriel?.erreur ?? undefined}>{d.courriel?.libelle ? <PointEtat teinte={teinteCourriel(d.courriel)}>{d.courriel.libelle}</PointEtat> : ''}</td>
                   <td>{date(d.creee)}</td>
                   <td>{d.reedition}</td>
                 </tr>
               ))}
               {vue && documents.length === 0 && (
-                <tr><td colSpan={6} className="rig-table__vide">Aucun document produit ne répond à ces critères.</td></tr>
+                <tr><td colSpan={7} className="rig-table__vide">Aucun document produit ne répond à ces critères.</td></tr>
               )}
               {documents.length > 0 && affiches.length === 0 && (
-                <tr><td colSpan={6} className="rig-table__vide">{`Aucun des ${documents.length} documents ne contient « ${rapide.trim()} ».`}</td></tr>
+                <tr><td colSpan={7} className="rig-table__vide">{`Aucun des ${documents.length} documents ne contient « ${rapide.trim()} ».`}</td></tr>
               )}
             </tbody>
           </table>

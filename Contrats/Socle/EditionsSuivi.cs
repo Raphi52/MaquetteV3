@@ -69,9 +69,12 @@ public sealed record CriteresSuivi(string? Numero, string? Libelle, string? Dest
 /// <param name="Reedition">« Originale », « Réédition », suivie de « Rééditée » quand une autre la reedite (PoolEdition.cs:1507-1514).</param>
 /// <param name="Type">« application/pdf », « image/png »... : ce que la visionneuse ouvre ; vide quand le format ne s'affiche pas (un .doc).</param>
 /// <param name="MotifNonSupprimable">Le refus de RIG v2 au mot pres ; null : elle se supprime (une supprimee : null, elle se restaure).</param>
+/// <param name="Courriel">L'envoi du document par courriel et ses gestes (SED-008, lot 14 : Contrats/Socle/EnvoiDocuments.cs) ; null pour une
+/// supprimee.</param>
 public sealed record DocumentProduit(int IdEdition, string Demande, string Libelle, string Destinataire, string Phase, string Etat, DateTime? Creee,
                                      DateTime? Emise, string Utilisateur, string Reedition, int? IdReeditee, int? IdReeditrice, int? Pages, string Type,
-                                     bool Supprimee, string? AuteurSuppression, DateTime? DateSuppression, string? MotifNonSupprimable);
+                                     bool Supprimee, string? AuteurSuppression, DateTime? DateSuppression, string? MotifNonSupprimable,
+                                     CourrielDuDocument? Courriel = null);
 
 /// <summary>La lecture : au plus <see cref="RoutesEditionsSuivi.Plafond"/> documents ; <paramref name="Total"/> ceux qui repondent.</summary>
 public sealed record DocumentsProduits(DocumentProduit[] Documents, int Total);

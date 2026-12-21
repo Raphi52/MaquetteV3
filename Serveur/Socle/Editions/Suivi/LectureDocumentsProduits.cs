@@ -76,10 +76,13 @@ internal static class LectureDocumentsProduits
         var actives = lus.Where(d => !d.Supprimee).Select(d => d.IdEdition).ToArray();
         var motifs = await LecteurEditionsAttente.MotifsSuppressionAsync(cn, actives, ct);
         var courriels = await AvecCourrielPrepareAsync(cn, actives, ct);
+        // L'envoi par courriel de chaque document et ses gestes (SED-008, lot 14) : les memes regles que les gestes eux-memes.
+        var envois = await EnvoiDocuments.CourrielsDesDocuments.LireAsync(cn, actives, ct);
         var documents = lus.Select(d => d.Supprimee ? d : d with
         {
             MotifNonSupprimable = motifs.TryGetValue(d.IdEdition, out var m) ? m ?? (courriels.Contains(d.IdEdition) ? EcrivainEditionsAttente.CourrielPrepare(d.Libelle) : null)
                                                                               : SansDemande,
+            Courriel = envois.GetValueOrDefault(d.IdEdition),
         }).ToArray();
         return new DocumentsProduits(documents, total);
     }

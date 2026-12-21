@@ -7,6 +7,9 @@ using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
 
+// fix-ok: lot 14 (SED-008) : trois actions de courriel ajoutees, fins de ligne CRLF rendues apres une reecriture, puis le corps renomme
+// EnvoiParCourriel sur cause mesuree (CommandesWebCheck, error CS0104 : EnvoiDocument existait deja dans RigV3.Contrats.EcransMain).
+
 // ============================================================
 // « DOCUMENTS PRODUITS » (PROC_DOCUMENTS_PRODUITS) : ecran NEUF de la V3, « a maquetter » (lot 12 du plan-78e3a1ea, 20/12/2026 ; mode d'emploi :
 // docs/reconstruction/editions-suivi.md). SED-003 : suivre, reediter, supprimer ou restaurer un document deja produit -- la « File des éditions »
@@ -16,6 +19,8 @@ namespace RigV3Desktop.Pont;
 // Le SERVEUR decide de tout (Serveur/Socle/Editions/Suivi, routes RoutesEditionsSuivi ; le document par RoutesEcransGeneres.DocumentEdition) :
 // les regles de RIG v2, le droit POOL_EDIT, le moteur commun des documents, le journal des gestes. Ce pont ne recopie aucune regle : il rend la
 // liste, ou le resultat d'un geste tel que le serveur l'a dit. Sans serveur : rien a montrer, rien ne s'ecrit (« demo »).
+// SED-008 (lot 14, 21/12/2026 ; docs/reconstruction/editions-envoi.md) : envoyer le document par courriel, relancer un envoi en echec, annuler un
+// envoi -- les trois gestes de la File des editions de RIG v2 sur les courriels, decides par le serveur (Serveur/Socle/EnvoiDocuments).
 // ============================================================
 
 /// <summary>Ce que l'agent cherche, tel que l'ecran le saisit (dates aaaa-mm-jj).</summary>
@@ -27,8 +32,11 @@ public sealed record CriteresDocumentsVue(string? Numero, string? Libelle, strin
 public sealed record VueDocumentsProduits(string Mode, string? Message, DocumentProduit[] Documents, int Total);
 
 /// <summary>Un geste de l'ecran : <paramref name="Action"/> « reediter » (<paramref name="ModeReprise"/>, <paramref name="Remplacer"/>),
-/// « supprimer », « restaurer » ou « pivoter » (<paramref name="Page"/>, <paramref name="Angle"/>) sur l'edition <paramref name="Id"/>.</summary>
-public sealed record GesteDocumentVue(string Action, int Id, string? ModeReprise = null, bool Remplacer = false, int Page = 1, int Angle = 90);
+/// « supprimer », « restaurer » ou « pivoter » (<paramref name="Page"/>, <paramref name="Angle"/>) sur l'edition <paramref name="Id"/> ; et, SED-008
+/// (lot 14), « courriel-envoyer », « courriel-relancer » (<paramref name="Adresse"/> : l'adresse saisie, null pour garder celle de l'edition) ou
+/// « courriel-annuler ».</summary>
+public sealed record GesteDocumentVue(string Action, int Id, string? ModeReprise = null, bool Remplacer = false, int Page = 1, int Angle = 90,
+                                      string? Adresse = null);
 
 /// <summary>Le document ouvert : « document » (il s'affiche, <paramref name="Document"/> et ses <paramref name="Pages"/>), « word » (ouvert par
 /// Windows), « erreur » (le motif).</summary>
@@ -46,6 +54,9 @@ public static class EcranDocumentsProduits
 
     /// <summary>Les actions de <see cref="GesteDocumentVue"/>.</summary>
     public const string Reediter = "reediter", Supprimer = "supprimer", Restaurer = "restaurer", Pivoter = "pivoter";
+
+    /// <summary>Les actions de l'envoi par courriel (SED-008, lot 14 : routes RoutesEnvoiDocuments, Serveur/Socle/EnvoiDocuments).</summary>
+    public const string EnvoyerCourriel = "courriel-envoyer", RelancerCourriel = "courriel-relancer", AnnulerCourriel = "courriel-annuler";
 
     [JSInvokable("EcranDocumentsProduits.Lire")]
     public static Task<VueDocumentsProduits> Lire(CriteresDocumentsVue? criteres) => LireAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, criteres);
@@ -99,6 +110,12 @@ public static class EcranDocumentsProduits
                                                                                        new DocumentSuivi(geste.Id)),
                 Pivoter => await serveur.EnvoyerAsync<RotationPage, ResultatGeste>(RoutesEditionsSuivi.Pour(RoutesEditionsSuivi.Pivoter, greffe),
                                                                                     new RotationPage(geste.Id, geste.Page, geste.Angle)),
+                EnvoyerCourriel => await serveur.EnvoyerAsync<EnvoiParCourriel, ResultatGeste>(RoutesEnvoiDocuments.Pour(RoutesEnvoiDocuments.Envoyer, greffe),
+                                                                                             new EnvoiParCourriel(geste.Id, geste.Adresse)),
+                RelancerCourriel => await serveur.EnvoyerAsync<EnvoiParCourriel, ResultatGeste>(RoutesEnvoiDocuments.Pour(RoutesEnvoiDocuments.Relancer, greffe),
+                                                                                              new EnvoiParCourriel(geste.Id, geste.Adresse)),
+                AnnulerCourriel => await serveur.EnvoyerAsync<EnvoiParCourriel, ResultatGeste>(RoutesEnvoiDocuments.Pour(RoutesEnvoiDocuments.Annuler, greffe),
+                                                                                             new EnvoiParCourriel(geste.Id)),
                 _ => new ResultatGeste(false, $"« {geste.Action} » n'est pas un geste de l'écran : rien n'est enregistré."),
             };
         }

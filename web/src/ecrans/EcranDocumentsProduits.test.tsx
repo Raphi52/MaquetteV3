@@ -2,7 +2,9 @@
 // le faux pont rendait le meme PDF apres rotation (en vrai, le PDF pivote a d'autres octets, donc une autre adresse).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { EcranDocumentsProduits, type DocumentProduitVue, type VueDocumentsProduits } from './EcranDocumentsProduits'
+import {
+  EcranDocumentsProduits, QUESTION_ANNULER, type CourrielDuDocumentVue, type DocumentProduitVue, type VueDocumentsProduits,
+} from './EcranDocumentsProduits'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 // Les regles (verdict de suppression de RIG v2, reprise, restauration, rotation ecrite dans le PDF, droit POOL_EDIT) sont celles du serveur,
@@ -156,6 +158,67 @@ describe('EcranDocumentsProduits', () => {
     expect(await screen.findByText(/1 édition\(s\) supprimée\(s\)\. Lettre au débiteur \(n° 12\) : Vous ne pouvez pas supprimer/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Restaurer les 1 éditions' }))
     await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranDocumentsProduits.Agir', { action: 'restaurer', id: 13 }))
+  })
+
+  // SED-008 (lot 14) : les regles de l'envoi (file, relance, regroupement, annulation, droit) sont jouees par tests/EditionsEnvoiCheck ; ici,
+  // l'ecran MONTRE l'etat du courriel que le pont rend et le motif de chaque geste grise, et ENVOIE au pont le geste choisi.
+  const envoi = (c: Partial<CourrielDuDocumentVue>): CourrielDuDocumentVue => ({
+    etat: 'aucun', libelle: '', erreur: null, envoyeLe: null, destinataires: 'maitre@etude.example', motifNonEnvoyable: null,
+    motifNonRelancable: 'Cette édition ne peut être renvoyée par courriel', motifNonAnnulable: 'Aucun courriel n\'est rattaché à cette édition.', ...c,
+  })
+  const listeCourriels: VueDocumentsProduits = {
+    mode: 'serveur', message: null, total: 2,
+    documents: [
+      doc({ idEdition: 21, libelle: 'Certificat envoyé', courriel: envoi({ etat: 'envoye', libelle: 'Envoyé le 21/12/2026 10:00 à maitre@etude.example',
+            motifNonAnnulable: 'Ce courriel est déjà parti : son envoi ne peut plus être annulé.' }) }),
+      doc({ idEdition: 22, libelle: 'Avis en erreur', courriel: envoi({ etat: 'erreur', libelle: 'En erreur : Envoie Mail : dépôt impossible',
+            erreur: 'Envoie Mail : dépôt impossible', motifNonRelancable: null, motifNonAnnulable: null,
+            motifNonEnvoyable: 'Le courriel de « Avis en erreur » est en erreur : relancez-le (« Relancer l\'envoi »), il repartira à l\'adresse que vous corrigez.' }) }),
+    ],
+  }
+
+  it('SED-008 CA11 : l\'état du courriel de chaque document, ses trois gestes grisés avec le motif du serveur ; relancer part avec l\'adresse corrigée', async () => {
+    const faux = installerFauxPont({
+      'EcranDocumentsProduits.Lire': () => listeCourriels,
+      'EcranDocumentsProduits.Agir': () => fait('Le courriel de « Avis en erreur » est parti à greffe@nouvelle.example.', ['22']),
+    })
+    render(<EcranDocumentsProduits />)
+    const envoye = (await screen.findAllByText('Certificat envoyé'))[0]!.closest('tr')!
+    expect(within(envoye).getByText('Envoyé le 21/12/2026 10:00 à maitre@etude.example')).toBeTruthy()
+    expect(within(screen.getAllByText('Avis en erreur')[0]!.closest('tr')!).getByText('En erreur : Envoie Mail : dépôt impossible')).toBeTruthy()
+    fireEvent.click(screen.getAllByText('Certificat envoyé')[0]!)
+    const annulerParti = screen.getByRole('button', { name: 'Annuler l\'envoi' }) as HTMLButtonElement
+    expect(annulerParti.disabled).toBe(true)
+    expect(annulerParti.title).toBe('Ce courriel est déjà parti : son envoi ne peut plus être annulé.')
+    expect((screen.getByRole('button', { name: 'Relancer l\'envoi' }) as HTMLButtonElement).title).toBe('Cette édition ne peut être renvoyée par courriel')
+    fireEvent.click(screen.getAllByText('Avis en erreur')[0]!)
+    const envoyer = screen.getByRole('button', { name: 'Envoyer par courriel' }) as HTMLButtonElement
+    expect(envoyer.disabled).toBe(true)
+    expect(envoyer.title).toContain('est en erreur : relancez-le')
+    expect((screen.getByLabelText('Adresse du destinataire') as HTMLInputElement).value).toBe('maitre@etude.example')
+    fireEvent.change(screen.getByLabelText('Adresse du destinataire'), { target: { value: 'greffe@nouvelle.example' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Relancer l\'envoi' }))
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranDocumentsProduits.Agir',
+      { action: 'courriel-relancer', id: 22, adresse: 'greffe@nouvelle.example' }))
+    expect(await screen.findByText(/est parti à greffe@nouvelle\.example/)).toBeTruthy()
+  })
+
+  it('SED-008 CA10 : « Annuler l\'envoi » pose d\'abord la question de RIG v2 ; « Non » n\'envoie rien, « Oui » part au pont', async () => {
+    const faux = installerFauxPont({
+      'EcranDocumentsProduits.Lire': () => listeCourriels,
+      'EcranDocumentsProduits.Agir': () => fait('L\'envoi du courriel de « Avis en erreur » est annulé : il ne partira plus.', ['22']),
+    })
+    render(<EcranDocumentsProduits />)
+    fireEvent.click((await screen.findAllByText('Avis en erreur'))[0]!)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler l\'envoi' }))
+    const question = screen.getByRole('alertdialog', { name: 'Confirmer l\'annulation de l\'envoi' })
+    expect(within(question).getByText(QUESTION_ANNULER)).toBeTruthy()
+    fireEvent.click(within(question).getByRole('button', { name: 'Non' }))
+    expect(faux.appels.mock.calls.some(([n]) => n === 'EcranDocumentsProduits.Agir')).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler l\'envoi' }))
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Confirmer l\'annulation de l\'envoi' })).getByRole('button', { name: 'Oui, annuler l\'envoi' }))
+    await waitFor(() => expect(faux.appels).toHaveBeenCalledWith('EcranDocumentsProduits.Agir', { action: 'courriel-annuler', id: 22 }))
+    expect(await screen.findByText(/est annulé : il ne partira plus/)).toBeTruthy()
   })
 
   it('sans serveur : la démonstration est dite, aucune ligne', async () => {
