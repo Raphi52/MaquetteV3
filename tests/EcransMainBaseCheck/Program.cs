@@ -54,6 +54,11 @@ if (args is ["alertes-copie", ..]) return await BancAlertes.ComparerCopieAsync(r
 if (args is ["judiciaire-copie", ..]) return await BancJudiciaire.ComparerCopieAsync(args[1..]);   // PC, instance, inscription, et les tâches des agents (DossierJudiciaire.cs)
 if (args is ["volume", ..]) return await BancVolume.JouerAsync(racine, args[1..]);   // l'accueil et la page du dossier au volume de RIG_DEV, sans puis avec leurs index (VolumeLectures.cs)
 
+// TOUT le banc est dans ce try, bases jetables comprises (leur suppression, a la sortie du bloc, peut lever) : aucune exception ne
+// sort de Main. Le catch, a la fin du fichier, dit pourquoi. Le corps n'est pas decale d'un cran : 1 850 lignes reindentees
+// noieraient l'historique du banc.
+try
+{
 // ============================================================ 0. LES BASES, LE GREFFE, LES AGENTS
 
 await using var commune = await BaseJetable.CreerAsync("EcrMainCommune");
@@ -1901,3 +1906,21 @@ Console.WriteLine();
 if (echecs.Count == 0) { Console.WriteLine("Ecrans faits main branches sur la base : VERT."); return 0; }
 Console.WriteLine(echecs.Count + " echec(s) : " + string.Join(" | ", echecs));
 return 1;
+}
+catch (Exception e)
+{
+    // Pas avalee : le banc est rouge et la cause s'affiche (meme regle que SocleGreffesCheck et NumerotationV2Check).
+    // fix-ok: une exception qui SORTAIT de Main figeait le processus au lieu de l'arreter. Mesure du 21/12/2026 (plan-1a31064e, lot 3) :
+    // le DROP DATABASE de la base des alertes depasse ses 30 s (Base/BaseJetable.cs:148, SqlException « delai d'execution expire »),
+    // l'exception remonte BancAlertes.JouerAsync (Alertes.cs:117, await using) et Main, les bases du greffe et la commune sont supprimees,
+    // puis le runtime (.NET 10.0.13) ne termine jamais : fil principal arrete dans la repartition de l'exception non rattrapee
+    // (EH.DispatchEx / RhpSfiNext, mode cooperatif), fil du GC d'arriere-plan a 100 % d'un coeur, dotnet-stack sans reponse.
+    // 17 min ainsi a 12:20 (passage tests.ps1 de conv-3028). Reproduit sur un SQL jetable, ce DROP retenu 40 s : sortie du banc capturee
+    // par PowerShell comme dans tests.ps1, 3 passages figes sur 3 ; sortie vers des fichiers, 2 plantages sur 2 (code 0xE0434352).
+    // Rattrapee ici : 3 passages sur 3 finissent a l'instant du delai depasse, code 1, cause affichee.
+    Exiger(false, $"le banc s'est arrete : {e.GetType().Name} : {e.Message}");
+    Console.WriteLine(e);
+    Console.WriteLine();
+    Console.WriteLine(echecs.Count + " echec(s) : " + string.Join(" | ", echecs));
+    return 1;
+}
