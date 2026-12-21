@@ -1,7 +1,93 @@
 # Répétition du jour J sans la base V2
 
-Trois répétitions, la plus récente d'abord. Le résumé et la liste de ce qui casse sont dans `README.md` ; ici, le déroulé, les commandes et
+Quatre répétitions, la plus récente d'abord. Le résumé et la liste de ce qui casse sont dans `README.md` ; ici, le déroulé, les commandes et
 les chiffres lus.
+
+# Passe 4 — 21/12/2026, 12:07 → 12:55 (lot 6 du plan-e7d4ca9f, fil conv-3040) : la V3 coupée de la V2, catalogue compris
+
+Pour la première fois, **les trois gestes de la coupure** sur une copie à part : base V2 de la copie **hors ligne**, `Base/v2/coupure.sql`
+joué, **`soc.Greffe.BaseV2` du greffe 3801 vidé** dans la base commune de la copie, **comparaison de nuit arrêtée**. Puis le serveur et
+l'application de la copie (`verifier-copie.ps1`, agent ADMINISTRATEUR, port 5102), un balayage, le parcours complet et le banc SansV2.
+Code de `main` au départ (`ab86a810`, lots 1 et 2 de la passe 4 compris). Le SQL partagé (14330) n'a été que lu (source du transfert).
+
+## En bref
+
+| Étape | Commande | Code | Résultat lu |
+|---|---|---|---|
+| Compilation | `.\compiler.ps1` | **0** | application, serveur, écrans React |
+| SQL jetable | `docker run … -e MSSQL_COLLATION=French_CI_AS -e TZ=Europe/Paris -p 127.0.0.1:14346:1433 --name rigv3-sql-lot6-e7d4 …2022-latest` | 0 | relu avant chaque geste : `@@SERVERNAME = 0ef890043dc6`, French_CI_AS, SQL 2022 CU28, heure de Paris ; le script d'accès refuse tout autre serveur |
+| Transfert | `RigV3.Repetition donnees-dev --source "…14330;Database=rigv3_rep_RIGDEV_20261201_195429;…ApplicationIntent=ReadOnly" --max-lignes 100000000 --fichier … --rapport …` (12:07 → 12:22) | **0** | copie 359,7 s, 860 tables, 0 anomalie ; transfert 516,9 s, 859 tables dont 367 provisoires ; contrôle : 286 967 lignes, **0 écart, 0 orphelin** ; `soc.Greffe.Serveur = 127.0.0.1,14346` (pas 14330) |
+| Témoin, base V2 **en ligne** | `verifier-copie.ps1 -Compte ADMINISTRATEUR` puis balayage | 0 | 277 appels : 195 × 200, 6 × 400, 4 × 403, 1 × 404, 69 × 405, 2 × 409, **0 × 500** |
+| `coupure.sql`, base V2 encore en ligne | `coupure.sql -v BaseV2=… BaseV3=… CodeGreffe=3801` | **1** | refus **51024** « la base V2 … est encore en ligne » : le garde-fou du lot 2 tient |
+| Base V2 hors ligne (12:28:31) | `ALTER DATABASE … SET OFFLINE WITH ROLLBACK IMMEDIATE` | 0 | relu `OFFLINE` ; base V3 et commune `ONLINE` |
+| `coupure.sql` | même commande | **0** | « n'a pas (ou plus) de pont vers la V2 ; rien à faire » : la copie n'est pas en bêta, aucun déclencheur de `pont-v3.sql` (0 objet avant, 0 après) |
+| Catalogue (12:28:38) | `UPDATE soc.Greffe SET BaseV2 = '' … WHERE CodeGreffe = '3801'` (base commune de la copie) | 0 | fiche relue `3801 \| 127.0.0.1,14346 \| [] \| …_v3_…` ; `soc.GreffeHistorique` : ligne « M repetition-lot6 [] » |
+| Comparaison de nuit arrêtée | `Recopie:ComparaisonHeure = Recopie:OuvertureHeure = 06:00` au démarrage du serveur | — | aucune heure due : rien déposé (aucun interrupteur par greffe n'existe, ci-dessous) |
+| Serveur et application, **V2 coupée** | `verifier-copie.ps1 -Compte ADMINISTRATEUR -Fil conv-3040 -Capture …` | **0** | serveur `http://127.0.0.1:5102` ; capture lue (ci-dessous) |
+| Balayage, V2 coupée | 149 écrans générés + 128 routes (liste de la passe 3) | — | **277 appels, mêmes 277 statuts que le témoin**, **0 × 500** ; sondes : scanners 200, recherche nationale (greffes, « SARL ») 200, historique 400, retour 409, supervision 403 — identiques au témoin |
+| Journal d'erreurs (`soc.ErreurTechnique`) | lu après chaque passage | — | 4 lignes, les mêmes deux fois : version non contrôlée (dev) et une route mal formée du balayage (`/clients/enregistrer`) ; **aucune ne cite la base V2** |
+| Banc SansV2 | `.\tests.ps1 SansV2`, `RIGV3_SQL` = le conteneur | **0** | VERT, 45 s |
+| Parcours complet | `.\tests.ps1 ParcoursComplet -Detail`, `RIGV3_SQL` = le conteneur (12:38 → 12:43) | 1 | **165 / 193** ; les 27 rouges de la passe 3, plus **PROC_SURVIP** (500, cause ci-dessous, **pas la V2**) |
+| Fin | `verifier-copie.ps1 -Fermer` (× 2), `donnees-dev.ps1 -Arreter -Port 5103`, `docker rm -f rigv3-sql-lot6-e7d4` | 0 | aucun serveur du lot sur 5102 ni 5103 ; conteneur supprimé |
+
+**Capture, V2 coupée** (`%TEMP%\lot6e7d4\capture-coupe.png`, lue) : l'accueil du greffe 3801, rempli depuis la base V3 — « 35 dossiers
+attendent », Délais à tenir 6, Ordonnances à signer 33 (COSTA ALBANO, La SAS EASY PREST…), Actualités 1, Audiences « Contentieux général,
+18 févr. » ; barre des modules complète (Formalités 2, DCA 21, DAS 10).
+
+## Ce qui casse sans la V2
+
+Aucun écran ni aucune route du balayage ne rend 500. Le parcours complet a un seul nouveau 500, sans lien avec la V2. Mais vider le
+nom de la base V2 dans le catalogue fait apparaître **deux défauts de la coupure** et un outil de dev qui bute :
+
+1. **Vider `soc.Greffe.BaseV2` ne marche que pour un greffe par instance SQL.** La colonne est `NOT NULL` et unique par serveur
+   (`UQ_Greffe_BaseV2 UNIQUE (Serveur, BaseV2)`, `Base/migrations/SOC-007_catalogue.sql:22` et `:39`). Mesuré sur la commune de la copie,
+   dans une transaction annulée : un second greffe sur la même instance, vidé à son tour, lève **2627 « Violation of UNIQUE KEY constraint
+   'UQ_Greffe_BaseV2' … (127.0.0.1,14346, ) »**. Au jour J, SQL-PROD\PROD porte plusieurs greffes : la coupure du deuxième échouerait.
+   Il faut une autre marque de « V2 coupée » : `BaseV2` nullable avec un index unique filtré, ou un état à part. C'est une migration
+   neuve, hors des fichiers de ce lot.
+2. **La comparaison de nuit n'a pas d'arrêt par greffe.** `ComparaisonNocturne.ChargesDuesAsync` (`Serveur/Recopie/ComparaisonNocturne.cs:51-63`)
+   ne regarde que la base V3 créée et un transfert fini, jamais la base V2. Seul arrêt possible : les heures, qui valent pour **tout** le
+   serveur (`Recopie:ComparaisonHeure`, `Recopie:OuvertureHeure`). Mesuré en ne l'arrêtant pas (serveur 5103, fenêtre 00:00 → 23:59,
+   dernier contrôle reculé d'un jour) : la charge est déposée, le contrôle 2 finit « **arrete** : La chaine de la base V2 ne nomme pas sa
+   base (Database=...) » (`Serveur/Recopie/Instantane.cs:43`), une erreur va au journal technique (`ComparaisonNocturne`,
+   `InvalidOperationException`). Comme un contrôle arrêté déclenche une alerte d'exploitation (`Serveur/Recopie/AlertesRecopie.cs:102-104`),
+   il y aurait **une fausse alerte chaque nuit** pour chaque greffe coupé. Il faut que `ChargesDuesAsync` saute le greffe dont la base V2
+   est vide ou absente.
+3. **`donnees-dev.ps1` ne met plus à jour un jeu en place.** Avec la copie V2 hors ligne, `DonneesDev.MettreAJourAsync` lit la V2 pour
+   compléter les fonctions (`Outils/Repetition/DonneesDev.cs:235`, `RepriseDroits.CompleterFonctionsAsync`). Il échoue « Cannot open
+   database … », et l'étape suivante, les index des lectures (`:238`), est sautée. Le serveur démarre quand même, sur le jeu tel quel. Les
+   migrations, jouées avant, passent. Cela touche l'outillage de dev, pas le serveur.
+
+Lus dans le code, sans effet sur cette copie :
+
+- **Recherche nationale** : le nom du greffe dans l'index est `BaseV2` sans « RIG_ » (`Serveur/Socle/RechercheNationale/VisibiliteNationale.cs:38`).
+  S'il est vide, le greffe se cherche sous le nom « » et ne trouve rien, **sans erreur**. En dev, `appsettings.Development.json:9`
+  (`NomDansIndex: { "3801": "DEV" }`) le masque, d'où le 200 mesuré. En production, il faut poser `RechercheNationale:NomDansIndex:<code>`
+  pour chaque greffe coupé.
+- **Reprise du catalogue** : `RepriseCatalogue.ReprendreAsync` (`Serveur/Socle/Greffes/RepriseCatalogue.cs:44-46`) réécrit `BaseV2`
+  depuis `COMMUN_RIG.dbo.GREFFE`. Si on la rejoue après la coupure, le nom de la V2 revient.
+- **Aiguillage d'un greffe en bêta** (`Serveur/Socle/Aiguillage/ModuleAiguillage.cs:54`) : avec `BaseV2` vide, `RetourBeta.RevenuDepuisAsync`
+  ne retrouve plus un retour à RIG v2. C'est sans objet après la fin de bêta.
+- Scanners (`ModuleParametres.cs:45`, `:90`) : base V2 introuvable, la fiche V2 n'est pas lue, 200 mesuré. Supervision des échecs
+  d'écriture V2 (`Surveillant.cs:528`) : 0 échec. Droits recopiés (`DroitsRecopies.cs`) : recopie seulement, inactive après la coupure.
+
+## Le 500 du parcours complet : PROC_SURVIP, pas la V2
+
+« Injonctions de payer › Appliquer les traitements » rend « Le serveur de RIG n'a pas rendu les lignes (500) » (2 passages sur 2).
+Cause : la lecture des pièces numérisées du lot 1 (`Serveur/Socle/EcransGeneres/PiecesNumerisees.cs:29-34`, commit `d00eac77`) lit
+`v2.GED_RIG.GDRG_DATE_FICHIER_PDF`. La GED réduite des jeux (`tests/EcransGeneresBaseCheck/Jeux/PROC_DCA_RELANCE.sql:162-168`) n'a pas
+cette colonne. Le banc des écrans l'ajoute à `tests/EcransGeneresBaseCheck/Program.cs:710`, mais **après** le point où le parcours garde
+ses bases (`:619-625`, `RIGV3_BANC_GARDER`, sortie 3). Rejouée sur la forme de la table du jeu, la requête lève **207 « Invalid column
+name 'GDRG_DATE_FICHIER_PDF' »**. La copie transférée a la colonne (`COL_LENGTH` = 8), ce qui explique que le balayage n'y voit rien.
+Correctif attendu : déplacer l'`ALTER` de `Program.cs:710` dans le jeu SQL, près de `PROC_DCA_RELANCE.sql:168`. C'est un fichier du
+banc du lot 1, hors de ce lot : **non corrigé, signalé**.
+
+## Où
+
+Fichiers de travail hors dépôt : `%TEMP%\lot6e7d4\` (scripts `sql.ps1` et `sqlscript.ps1`, qui refusent tout autre serveur que le
+conteneur ; `phase.sh`, `couper.sh` ; balayages `balayage-temoin.tsv` et `balayage-coupe.tsv` ; `parcours-complet.md` ; journaux dans
+`logs\`). Le terminal d'Autowin refuse `sqlcmd` vers une base non déclarée : `coupure.sql` a donc été joué par `sqlscript.ps1`
+(lots `GO`, variables `$(…)`, lecture UTF-8, arrêt au premier lot en erreur).
 
 # Passe 3 — 20/12/2026, 20:57 → 22:25 (lot 9 du plan-5c192605, fil conv-3021)
 
