@@ -104,7 +104,8 @@
 
 /* ---------- Un tableau vivant derriere la page (conv-2681) ----------
    Une peinture se regarde : la page se fait un sixieme plus petite, s'ecarte
-   des bords, et ses deux barres deviennent du verre.
+   des bords, et son dock devient du verre. La recherche garde le fond des
+   widgets (conv-3043, plus bas).
    Les autres fonds sont des matieres, ils gardent la page pleine. */
 .rig-na--tableau .na-page {
   --na-u: min(100cqw / 84, 100cqh / 49, 26px);
@@ -114,7 +115,6 @@
 .rig-na--tableau .na-page::before { height: calc(var(--na-u) * 10.5); background: linear-gradient(rgba(var(--na-voile), .64), rgba(var(--na-voile), .72) 62%, rgba(var(--na-voile), .42) 84%, rgba(var(--na-voile), 0)); }
 .rig-na--tableau.rig-na--nuit .na-page::before { background: linear-gradient(rgba(var(--na-voile), .58), rgba(var(--na-voile), .58) 62%, rgba(var(--na-voile), .32) 84%, rgba(var(--na-voile), 0)); }
 .rig-na--tableau .na-milieu { margin-top: calc(var(--na-u) * 1.3); }
-.rig-na--tableau .na-tete .rig-recherche--fixe::before,
 .rig-na--tableau .na-dock { background: color-mix(in srgb, var(--na-surface) 76%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.25) brightness(1.18); }
 /* En sombre, les widgets prennent ce verre du dock, prefere a leur propre fond (conv-3025). */
 .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before,
@@ -130,7 +130,6 @@
   border: 0;
   border-radius: calc(var(--na-u) * 1.2);
   font-size: calc(var(--na-u) * 1.36);
-  background: color-mix(in srgb, var(--na-surface) 94%, transparent);
   box-shadow: 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .12);
 }
 /* Le lisere du dock (plus bas) se fait plus epais et prend l'accent quand on tape. */
@@ -349,9 +348,10 @@
   border-radius: calc(var(--na-u) * 2.7);
   box-shadow: 0 calc(var(--na-u) * .7) calc(var(--na-u) * 2) rgba(var(--na-ombre), .24);
 }
-/* Sa couleur, que les widgets prennent aussi en sombre (conv-3025). */
+/* Sa couleur, que les widgets (conv-3025) et la recherche (conv-3043) prennent aussi en sombre. */
 .na-dock,
-.rig-na--nuit .na-w { background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent)); }
+.rig-na--nuit .na-w,
+.rig-na--nuit .na-tete .rig-recherche--fixe { background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent)); }
 /* Son lisere d'or : un trait, pour que le socle puisse devenir du verre. Il entoure aussi les widgets, la
    recherche et les onglets du haut (conv-3025) ; les onglets recoivent les metaux du theme par StyleDessinsBarre
    (commandesWeb/Illustrations.tsx), hors de l'accueil. Un or uni trace en ombre interieure, celui du « + » choisi
@@ -518,10 +518,17 @@
   padding: calc(var(--na-u) * .85) calc(var(--na-u) * 1.05) 0 calc(var(--na-u) * var(--na-gauche));
   cursor: grab;
   touch-action: none;
-  background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
   box-shadow: 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.9) rgba(var(--na-ombre), .2);
   transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1), box-shadow .2s, opacity .2s;
   animation: na-arriver .4s cubic-bezier(.2, .8, .25, 1) backwards;
+}
+/* Le fond des widgets, que la barre de recherche prend aussi (demande du 21/12/2026, conv-3043 : elle avait sa propre
+   couleur). Sur un tableau, la barre ne se peint pas elle-meme : son calque ::before porte ce fond (plus bas). Les
+   variantes de nuit, de tableau de nuit, de Nature morte et de verre servent elles aussi les deux a la fois. */
+.na-w,
+.na-tete .rig-recherche--fixe,
+.rig-na--tableau .na-tete .rig-recherche--fixe::before {
+  background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
 }
 .na-w__dessin, .na-w__feuillet {
   position: absolute;

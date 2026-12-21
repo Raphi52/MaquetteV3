@@ -66,3 +66,19 @@ describe('le lisere et la couleur du dock', () => {
     expect(plein?.corps).toContain('backdrop-filter: none;')
   })
 })
+
+// Demande du 21/12/2026 (conv-3043) : « la barre de recherche doit prendre la couleur du fond des widgets (le parametre
+// de theme) ». Sur un tableau ou en verre, la barre ne se peint pas elle-meme : son calque ::before porte le fond.
+describe('la recherche a le fond des widgets', () => {
+  it.each([
+    ['jour', '.na-w', '.na-tete .rig-recherche--fixe'],
+    ['nuit', '.rig-na--nuit .na-w', '.rig-na--nuit .na-tete .rig-recherche--fixe'],
+    ['tableau de jour', '.na-w', '.rig-na--tableau .na-tete .rig-recherche--fixe::before'],
+    ['tableau de nuit', '.rig-na--tableau.rig-na--nuit .na-w', '.rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before'],
+    ['verre', ':root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste)', ':root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before'],
+    ['verre de nuit', ':root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste)', ':root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before'],
+  ])('%s', (_, widget, recherche) => {
+    expect(fond(widget)).toBeTruthy()
+    expect(fond(recherche)).toBe(fond(widget))
+  })
+})
