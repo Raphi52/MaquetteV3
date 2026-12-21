@@ -1090,6 +1090,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// libelle : le catalogue <see cref="Groupes"/> reste la seule source.</summary>
     private void OuvrirCode(string code)
     {
+        // Ouvert d'ailleurs que par une entree a groupe (Pont/MenuAccueil.cs, EntreeMenu.Groupe) : l'ecran entier, sous son entree sans groupe
+        // et la pastille de son operation (MenuAccueil.VerbeDe).
+        GroupesDesEcrans.Remove(code);
+        OperationsDesOnglets.Remove(code);
         // La page « Recherche » n'est pas au menu : son onglet se rouvre quand meme
         // au redemarrage (RejouerOnglets).
         if (code == CodePageRecherche) { OuvrirPageRecherche(); return; }
@@ -2842,7 +2846,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// <summary>Ce que seul le plan de travail sait, passe a la vue de l'accueil.</summary>
     private Pont.ContexteAccueil ContexteDeLAccueil()
     {
-        return new(AccueilRecouvert, ProcOuverte?.Code);
+        return new(AccueilRecouvert, ProcOuverte?.Code) { OperationOuverte = ProcOuverte is { } p ? VerbeDeLOnglet(p.Code)?.Titre : null };
     }
 
     /// <summary>Un geste de la barre ou de l'accueil : la session l'applique ; ce
@@ -2855,7 +2859,10 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (demande is null) return;
         switch (demande.Quoi)
         {
-            case Pont.DemandeAccueil.OuvrirCode: OuvrirCode(demande.Valeur); break;
+            case Pont.DemandeAccueil.OuvrirCode:
+                if (demande.Operation is { } operation) OuvrirEntree(operation, demande.Valeur);
+                else OuvrirCode(demande.Valeur);
+                break;
             case Pont.DemandeAccueil.OuvrirAlerte: OuvrirAlerte(demande.Alerte!); break;
             case Pont.DemandeAccueil.OuvrirNumero: OuvrirParNumero(demande.Valeur); break;
             case Pont.DemandeAccueil.OuvrirPalette: OuvrirPalette(demande.Valeur, ancree: true); break;

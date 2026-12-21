@@ -91,10 +91,13 @@ Exiger(etapesTsx.Contains("rig-accordeon__requis") && etapesTsx.Contains("rig-ac
 Exiger(vue.Contains("private List<Defaut> TousLesDefauts()")
        && Regex.IsMatch(calculVue, @"var defauts = TousLesDefauts\(\);\s*return new RecapVue\(false, defauts\.Count,"),
     "le controle final rassemble les defauts des 7 etapes");
-Exiger(Regex.IsMatch(etapesTsx, @"const n = recap\.nombre[\s\S]{0,1500}?disabled=\{n > 0\}\s*onClick=\{\(\) => plan\('valider'\)\}"),
+// Depuis le scellement (07/12/2026, conv-2396), le clic passe par onValider (web/src/plan/ScellementCire.tsx, qui joue
+// plan('valider') apres le sceau) quand la visionneuse le donne : le bouton reste eteint de la meme facon.
+Exiger(Regex.IsMatch(etapesTsx, @"const n = recap\.nombre[\s\S]{0,1500}?disabled=\{n > 0\}\s*onClick=\{\(\) => \(onValider \? onValider\(\) : plan\('valider'\)\)\}"),
     "le bouton Valider est eteint tant qu il reste un defaut");
-// Le bouton desactive ne suffit pas : la methode doit refuser d elle-meme.
-Exiger(Regex.IsMatch(vue, @"ValiderDossier\(\)\s*\{\s*(//[^\r\n]*\r?\n\s*)*if \(TousLesDefauts\(\)\.Count > 0\) return;"),
+// Le bouton desactive ne suffit pas : la methode doit refuser d elle-meme. Depuis le dossier reel (17/12/2026, conv-2703),
+// elle refuse aussi un dossier du greffe, qui n'a pas de saisie ici (Reel(CleAffaire)).
+Exiger(Regex.IsMatch(vue, @"ValiderDossier\(\)\s*\{\s*(//[^\r\n]*\r?\n\s*)*if \((Reel\(CleAffaire\) is not null \|\| )?TousLesDefauts\(\)\.Count > 0\) return;"),
     "ValiderDossier refuse aussi de lui-meme, sans dependre du bouton");
 Exiger(vue.Contains("Etat.Valides.Add(CleAffaire)") && vue.Contains("Etat.Enregistrer();"),
     "une validation est conservee, pas seulement affichee");

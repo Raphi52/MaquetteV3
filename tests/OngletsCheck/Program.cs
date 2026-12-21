@@ -102,8 +102,7 @@ internal static class Programme
 
         // ---------- 3 bis. La pastille de l'operation (19/11/2026, « Onglet fondu » n°3).
         // L'onglet porte la pastille de l'operation du menu qui range sa vue (le geste, avant
-        // le 02/12/2026 : le menu n'a plus que les operations). Ce que la compilation ne verrait
-        // pas : une teinte sans regle CSS donnerait une pastille grise, sans erreur nulle part.
+        // le 02/12/2026 : le menu n'a plus que les operations) ; c'est un dessin depuis le 20/12/2026.
         Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_AUDIENCE") is { Titre: "Audiences", Teinte: "jud", Signe: "R" },
             "les audiences portent la pastille « R » de l'operation Audiences");
         Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_LISTE_DELIBERES") is { Titre: "Audiences" },
@@ -111,11 +110,22 @@ internal static class Programme
         Exiger(RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_ARRIVEE") is null
                && RigV3Desktop.Pont.MenuAccueil.VerbeDe("PROC_TACHES_LOT") is null,
             "une vue hors operation (le courrier du jour, les taches en lot ouvertes par une alerte) n'a pas de pastille");
-        var css = File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "../../../../../wwwroot/rig-accueil.css")));
+        // Depuis 0c7ca71e (conv-3004, 20/12/2026), la pastille coloree est remplacee par le DESSIN de
+        // l'operation (web/src/plan/Onglets.tsx) : cleOnglet prend le dessin nomme par le titre de
+        // l'operation, sinon par son domaine (« compta »), sinon la feuille. Ce que la compilation ne
+        // verrait pas : une operation sans dessin tomberait sur la feuille, sans erreur nulle part.
+        string Source(string chemin) => File.ReadAllText(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "../../../../../", chemin)));
+        var onglets = Source("web/src/plan/Onglets.tsx");
+        var dessins = Source("web/src/accueil/nouveau/illustrationsBarre.tsx");
+        Exiger(onglets.Contains("cleOnglet(onglet.verbe)"),
+            "l'onglet prend le dessin de son operation (cleOnglet, Onglets.tsx)");
+        bool ADessin(string cle) => System.Text.RegularExpressions.Regex.IsMatch(dessins,
+            @"^\s*'" + System.Text.RegularExpressions.Regex.Escape(cle) + "': <>",
+            System.Text.RegularExpressions.RegexOptions.Multiline);
         foreach (var verbe in RigV3Desktop.Pont.MenuAccueil.Moments)
-            Exiger(css.Contains(".rig-vonglet__verbe--" + verbe.Teinte),
-                $"la pastille d'onglet de « {verbe.Titre} » a sa couleur (.rig-vonglet__verbe--{verbe.Teinte})");
+            Exiger(ADessin(verbe.Titre) || ADessin(verbe.Teinte),
+                $"l'onglet de « {verbe.Titre} » a son dessin (DESSINS_HAUT['{verbe.Titre}'] ou ['{verbe.Teinte}'], illustrationsBarre.tsx)");
 
         // ---------- 4. L'agencement survit au redemarrage.
         var temporaire = Path.Combine(Path.GetTempPath(),

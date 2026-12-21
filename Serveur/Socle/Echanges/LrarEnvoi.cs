@@ -142,9 +142,11 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
                d.DMND_ID_AFFRE,d.DMND_ID_DSRCS,e.DMNED_LOT,e.DMNED_NUM_LRAR,e.DMNED_DESIGNATION_DESTINATAIRE,
                e.DMNED_BLOC_ADRESSE_DESTINATAIRE,e.DMNED_MODE_ENVOI,e.DMNED_CODE_MAQUETTE,e.DMNED_NUM_DOCUMENT_EDITION,
                e.DMNED_NOMBRE_EXEMPLAIRE,e.DMNED_RECTO_VERSO,e.DMNED_TYPE_PAPIER,e.DMNED_IMPRESSION,NULL,0,0,
-               CONCAT(i.INSTN_NUM_ROLE+'/',UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))),e.DMNED_CODE_PROCESSUS
+               LEFT(CONCAT(LEFT(ref.Valeur,IIF(34-LEN(ref.Initiales)<0,0,34-LEN(ref.Initiales))),'/',ref.Initiales),35),
+               e.DMNED_CODE_PROCESSUS
         FROM pretes e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
         LEFT JOIN soc.Compte u ON u.IdV2=d.DMND_ID_UTLST
+        LEFT JOIN rec.DossierRcs s ON s.Id=d.DMND_ID_DSRCS
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
         -- soc.Compte ne reprend pas UTLST_INITIALES. Même convention que les courriers V3.
         OUTER APPLY (
@@ -158,6 +160,16 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
                     WHERE ev.EVNPR_NUMERO_SOURCE=e.DMNED_VALEUR_ID_SOURCE AND ev.EVNPR_ID_INSTN=inst.INSTN_ID_INSTN))
             ORDER BY inst.INSTN_ID_INSTN
         ) i
+        -- La référence imprimée sous l'expéditeur : « référence/initiales », 35 caractères (Importation.cs:107-108,195-231 et
+        -- DemandeEdition.GetNumeroReferenceCourrier, DemandeEdition.cs:1124-1158, V2 ddc54e7cd du 04/11/2026). La référence descend du
+        -- rôle de l'entité mère au n° indicatif, au n° de gestion du dossier RCS (DossierRCS.NumeroRole) puis au n° de demande ; elle est
+        -- rognée, jamais le « / » ni les initiales. Avant ce correctif (lot 26 du plan-78e3a1ea), la V3 suivait la V2 d'avant le 04/11 :
+        -- sans rôle, ni « / » ni référence.
+        CROSS APPLY (
+            SELECT ISNULL(UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1)),'') Initiales,
+                   LTRIM(RTRIM(COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_NUM_ROLE)),''),NULLIF(LTRIM(RTRIM(d.DMND_NUM_INDICATIF)),''),
+                                        NULLIF(LTRIM(RTRIM(s.NumeroGestion)),''),d.DMND_NUM_DEMANDE,''))) Valeur
+        ) ref
         CROSS APPLY (
             SELECT COUNT(*) attendues FROM v2.DEMANDE_EDITION x
             WHERE x.DMNED_ID_DMND=e.DMNED_ID_DMND AND x.DMNED_LOT=e.DMNED_LOT AND x.DMNED_LOT LIKE 'AMI%'

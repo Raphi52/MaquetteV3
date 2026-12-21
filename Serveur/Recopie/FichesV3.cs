@@ -178,6 +178,7 @@ internal sealed class ReglesFichesV3 : IReglesRecopie, IReglesTransfert
             ("DateExpiration", "CNEND_DATE_EXPIRATION"), ("Duree", "CNEND_DUREE"), ("DateEcheance", "CNEND_DATE_ECHEANCE"),
             ("SaufMemoire", "CNEND_SAUF_MEMOIRE"), ("CreancesFutures", "CNEND_CREANCES_FUTURES"), ("Article244", "CNEND_ARTICLE_244"),
             ("DispositionsParticulieres", "CNEND_DISPOSITIONS_PARTICULIERES"), ("AlienableChosesFongibles", "CNEND_ALIENABLE_CHOSES_FONGIBLES"),
+            ("DeplacableChosesFongibles", "CNEND_DEPLACABLE_CHOSES_FONGIBLES"),   // REC-014_creance-deplacable.sql (lot 19 du plan-78e3a1ea)
             ("AlienablePartsSociales", "CNEND_ALIENABLE_PARTS_SOCIALES"), ("ActionResolutoire", "CNEND_ACTION_RESOLUTOIRE"),
             ("PacteCommissoire", "CNEND_PACTE_COMMISSOIRE"), ("MarqueBrevetDessinModele", "CNEND_MARQUE_BREVET_DESSIN_MODELE"))),
         new FicheV3(FicheV3.Fiche("BATEAU", "rec.Bateau", "REC-014", "bateau", "Id",

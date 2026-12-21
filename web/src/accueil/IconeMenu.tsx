@@ -179,6 +179,8 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
 export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   // Formalités
   PROC_DEMANDE: 'corbeille-arrivee',
+  // Lot 12 du plan-78e3a1ea : suivre, rééditer, supprimer, restaurer, voir et pivoter un document produit.
+  PROC_DOCUMENTS_PRODUITS: 'feuilles',
   PROC_IMMAT: 'immeuble',
   PROC_COMMANDES_WEB: 'chariot',
   OUVERTURE_DOSSIER: 'chemise-plus',
@@ -191,6 +193,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_MDIL: 'liste-cochee',
   PROC_REPRIPM: 'reprise',
   PROC_IMMATSEC: 'tour',
+  PROC_RCS_RAPP: 'echange',
   // DCA
   PROC_DCA: 'calculatrice',
   PROC_DCA_RELANCE: 'cloche',
@@ -250,6 +253,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_INTEGCREANCE: 'telechargement',
   PROC_CLOT: 'drapeau',
   PROC_CHM: 'echange',
+  // Lot 3 du plan-2e5c5f29 : les ordonnances du juge-commissaire rendues en serie.
+  PROC_ORDOJC: 'feuille-signee',
   // Injonctions de payer
   PROC_IPE: 'feuille-plus',
   PROC_SURVIP: 'sablier',
@@ -260,6 +265,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_VNOTIF: 'echange',
   PROC_FNIG: 'interdit',
   PROC_RETOURLRAR: 'enveloppe-cochee',
+  // Lot 8 du plan-78e3a1ea : saisir une lettre recommandee, le bordereau, les retours, les NPAI.
+  PROC_RECOMMANDES: 'enveloppe',
   PROC_COFFRE_FORT: 'coffre',
   PROC_REQUETES: 'base',
   PROC_TRANSDOC: 'avion-papier',

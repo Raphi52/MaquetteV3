@@ -1875,14 +1875,15 @@ valeur: Instances liées › Instance à ouvrir = 2027J99999
 resultat: refuse
 erreur: Instances liées › Instance à ouvrir = Aucune instance « 2027J99999 » n'est liée à la PC 2027P16103 : cochez-en une dans le tableau.
 ---
-# 181. Jumeau accepte : l'instance 2027J16303 cochee seule ouvre sa fiche « Instance judiciaire » (PROC_MJUD ; sans code affaire : groupe « Au fond »), rien d'ecrit
+# 181. Jumeau accepte : l'instance 2027J16303 cochee seule ouvre sa fiche « Modifier une instance » (PROC_MJUD ; sans code affaire : groupe « Contentieux »,
+#      celui des instances au fond, LecteurInstanceJudiciaire.GroupeDe), rien d'ecrit
 #      hors du journal des gestes (« a ouvert »). Ses parties, appels, decision, chef de demande et reponse du defendeur s'y modifient (PROC_MPC.cs:194-306).
 geste: Enregistrer
 ids: P-1316103
 valeur: Instances liées › Instance à ouvrir = 2027J16303
 resultat: fait
-contient: Instance 2027J16303 (MPC GAMMA) ouverte dans l'onglet « Instance judiciaire »
-ouvre: PROC_MJUD = Au fond › 1316303 › MPC GAMMA
+contient: Instance 2027J16303 (MPC GAMMA) ouverte dans l'onglet « Modifier une instance »
+ouvre: PROC_MJUD = Contentieux › 1316303 › MPC GAMMA
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = '1316303' AND Verbe = 'a ouvert' => 1
 ---
 # 182. L'instance cochee AVEC une autre saisie (une note) : la note s'enregistre, puis la fiche de l'instance s'ouvre.
@@ -1891,6 +1892,6 @@ ids: P-1316103
 valeur: Instances liées › Instance à ouvrir = 2027J16303
 valeur: Notes › Texte de la note = note du lot 48 avant l'instance
 resultat: fait
-contient: instance MPC GAMMA ouverte dans l'onglet « Instance judiciaire »
-ouvre: PROC_MJUD = Au fond › 1316303 › MPC GAMMA
+contient: instance MPC GAMMA ouverte dans l'onglet « Modifier une instance »
+ouvre: PROC_MJUD = Contentieux › 1316303 › MPC GAMMA
 controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_TEXTE_NOTE = 'note du lot 48 avant l''instance' => 1
