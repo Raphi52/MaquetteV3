@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- L'OUTIL QUI RÉÉCRIT LE SQL DU CODE C# QUAND UNE TABLE V2 PASSE À SA TABLE V3 (lot 14 du plan-ed72ac5b, 21/12/2026).
+       Il lit le C# avec Roslyn et le SQL avec ScriptDom (l'analyseur T-SQL de Microsoft), jamais par expressions régulières.
+       Ligne de commande : en tête de Program.cs. Banc : tests/ReecritureCheck. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RigV3.Reecriture</RootNamespace>
+    <AssemblyName>RigV3.Reecriture</AssemblyName>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- La correspondance V2 -> V3 de l'import (ModeleNeuf.Tables), LIÉE et pas recopiée : la table qu'un domaine y ajoute est
+         connue ici sans rien changer. Liée plutôt que référencée par le projet du serveur : l'outil sert pendant qu'un domaine
+         migre, quand le serveur ne compile pas encore. -->
+    <Compile Include="../../Serveur/Import/CarteTable.cs;../../Serveur/Import/Regles*.cs" LinkBase="Correspondance" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Dernières versions stables au 2026-12-21, licence MIT toutes les deux
+         (api.nuget.org/v3-flatcontainer/microsoft.codeanalysis.csharp et /microsoft.sqlserver.transactsql.scriptdom, index.json). -->
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
+    <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.154.0" />
+  </ItemGroup>
+
+</Project>
