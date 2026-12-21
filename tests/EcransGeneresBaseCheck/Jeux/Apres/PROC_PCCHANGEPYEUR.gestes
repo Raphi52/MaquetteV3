@@ -37,6 +37,7 @@ controle: SELECT CONCAT((SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMER
 ---
 # 4. Sans le droit EXPCOMPTA, seule la facture de 26RJ7408 au payeur TPG change (Apres/PROC_FACTPCMASSE.gestes en saisit une à TPG) ; les trois au payeur
 # L14A ne changent pas (« Vous ne pouvez changer que les écritures affectées au compte d'ATTENTE ou au compte TPG », :838-841 ; cmdChangePayeur_Click :443).
+# L'agent a l'écran par son menu d'Expresso, PAYEURCHANGE, sans EXPCOMPTA (Apres/PROC_PCCHANGEPYEUR.sql, lot 20 du plan-78e3a1ea).
 geste: Agir Passer les factures non soldées à
 agent: banc.l4.sansdroit
 valeur: N° PC = 26RJ7408

@@ -28,11 +28,12 @@ public sealed record ComptesAlertes(string Mode, string? Message, string? Greffe
     public static Task<LectureEcranMain<AlertesLues>> LireAsync(ClientServeur? serveur, string? greffe)
         => LectureEcransMain.LireAsync(serveur, greffe, "les dossiers en attente", (s, g) => s.LireAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, g)));
 
-    /// <summary>L'état après la lecture <paramref name="lu"/>. Un serveur qui ne répond plus ne retire pas les comptes déjà lus dans ce greffe.</summary>
+    /// <summary>L'état après la lecture <paramref name="lu"/>. Un serveur qui ne répond plus ne retire pas les comptes déjà lus dans ce greffe.
+    /// Les comptes datent de leur calcul par le serveur (EXP-013, AlertesLues.CalculesLe), sinon de leur lecture.</summary>
     public ComptesAlertes Apres(LectureEcranMain<AlertesLues> lu, DateTime maintenant)
         => lu.Mode == "erreur" && Lus is not null && lu.Greffe == Greffe
             ? this with { Mode = lu.Mode, Message = lu.Message }
-            : new(lu.Mode, lu.Message, lu.Greffe, lu.Valeur, maintenant);
+            : new(lu.Mode, lu.Message, lu.Greffe, lu.Valeur, lu.Valeur?.CalculesLe?.ToLocalTime() ?? maintenant);
 
     public bool Demo => Mode == LectureEcransMain.Demo;
 

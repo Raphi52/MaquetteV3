@@ -189,6 +189,7 @@ export function Grille({ tuiles, repliee, signal, geste }: ProprietesGrille) {
               {/* Un widget metier porte DEJA son titre complet dans son propre
                   en-tete : le redire ici l'ecrivait DEUX FOIS. */}
               {t.avecTitre && <span className="rig-widget__titre">{t.titre}</span>}
+              {t.exemple && <small className="rig-widget__exemple" title="Des données d'exemple, pas celles du greffe">exemple</small>}
               <button className={'rig-widget__reglages ' + (t.reglagesOuverts ? 'rig-widget__reglages--ouvert' : '')}
                       title="Reglages de la tuile"
                       onClick={() => geste('reglagesTuile', t.id)}
