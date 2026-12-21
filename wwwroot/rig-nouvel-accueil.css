@@ -583,14 +583,12 @@
   --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
   box-shadow: 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
 }
-/* Nature morte : le verre laisse passer les fleurs. Seule la peinture sous le
-   verre est assombrie, les textes et les couleurs d'alerte restent nets. */
-[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-vide, .na-dock, .na-menu__liste),
+/* Nature morte en sombre : des panneaux pleins, a la couleur du dock, sans verre (demande du 21/12/2026, conv-3025 :
+   « ils doivent pas etre transparents »). Le verre ne vient plus que du choix « Verre » des panneaux. */
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-dock),
 [data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before {
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--na-metal-2) 9%, transparent), transparent 38%, transparent 76%, color-mix(in srgb, var(--na-texte) 4%, transparent)),
-    color-mix(in srgb, var(--na-surface) 42%, transparent);
-  backdrop-filter: blur(calc(var(--na-u) * .72)) saturate(.65) brightness(.56);
+  background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent));
+  backdrop-filter: none;
 }
 /* Le flou du champ reste sous la saisie. Sur le parent, il empêcherait la
    liste déroulante de flouter elle-même les widgets qui se trouvent dessous. */

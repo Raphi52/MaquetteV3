@@ -55,4 +55,12 @@ describe('le lisere et la couleur du dock', () => {
       .toEqual([fond('.na-dock'), fond('.rig-na--tableau.rig-na--nuit .na-dock')])
     expect(fond('.na-dock')).toBeTruthy()
   })
+
+  // Demande du 21/12/2026 (conv-3025) : « pour nature morte en mode sombre [...] ils doivent pas etre transparents ».
+  it('Nature morte en sombre : widgets, dock et recherche pleins, a la couleur du dock, sans verre', () => {
+    const plein = regles.find((r) => r.selecteurs.includes('[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-dock)'))
+    expect(plein?.selecteurs).toContain('[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before')
+    expect(plein?.corps).toContain(`background: ${fond('.na-dock')};`)
+    expect(plein?.corps).toContain('backdrop-filter: none;')
+  })
 })
