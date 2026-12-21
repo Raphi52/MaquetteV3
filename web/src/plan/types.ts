@@ -234,6 +234,9 @@ export interface EcranProcVue {
   /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
    *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
   ouverture?: OuvertureEcranVue | null
+  /** Le groupe sur lequel une entree du menu a ouvert cet ecran genere (Pont EcranProcVue.Groupe, EntreeMenu.Groupe) ; numero : un autre
+   *  groupe remonte l'ecran a neuf. Absent ou null : ouvert par son entree sans groupe, ou d'ailleurs. */
+  groupe?: GroupeEcranVue | null
   /** La page « Hors du greffe » ; absente ou null pour les autres ecrans. */
   horsGreffe?: HorsGreffeVue | null
 }
@@ -241,6 +244,8 @@ export interface EcranProcVue {
 export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }
 /** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la fiche a ouvrir, et son numero. */
 export interface OuvertureEcranVue extends FicheAOuvrirVue { numero: number }
+/** Le groupe sur lequel une entree du menu ouvre un ecran genere (Pont GroupeEcranVue, plan-2e5c5f29 lot 1), et son numero. */
+export interface GroupeEcranVue { groupe: string; numero: number }
 /** Le contexte d'une affaire transmis a l'ecran ouvert pour elle (Pont/PlanTravailActions.cs). */
 export interface ContexteDossierVue {
   numero: string

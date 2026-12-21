@@ -120,6 +120,11 @@ export const OuvrirEcran = createContext<((o: OuvrirEcranVue) => void) | null>(n
 /** La fiche sur laquelle un geste a ouvert CET ecran (Pont EcranProcVue.Ouverture) ; null : ouvert d'ailleurs. */
 export const OuvertureEcran = createContext<FicheAOuvrirVue | null>(null)
 
+/** Le groupe sur lequel une entree du menu a ouvert CET ecran (Pont EcranProcVue.Groupe, EntreeMenu.Groupe : « Ordonnances du juge-commissaire »
+ *  ouvre « Modifier une instance » sur « Juge-commissaire ») : la puce de ce groupe est posee d'office dans la barre de la liste (facettes.ts),
+ *  que l'agent peut retirer. Null : toute la liste. */
+export const GroupeOuvert = createContext<string | null>(null)
+
 /**
  * La fiche qu'un geste a fait ouvrir dans CET ecran (OuvertureEcran), en ligne a ouvrir aussitot -- lue par sa route des fiches (useFiche),
  * sans recherche, comme RIG v2 ouvre l'objet de la ligne -- jusqu'a ce que l'agent la ferme (« ← Résultats ») ; la page remonte l'ecran a

@@ -141,3 +141,48 @@ describe('Menu : les ecrans interdits a l\'agent (TRA-019)', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("Vous n'êtes pas autorisé à exécuter le processus 'PROC_DCA_RELANCE'.")
   })
 })
+
+// LES ENTREES A GROUPE (plan-2e5c5f29, lot 1 ; EntreeMenu.Groupe, Pont/MenuAccueil.cs) : « Ordonnances du juge-commissaire » ouvre
+// « Modifier une instance » filtre sur « Juge-commissaire ». Son clic renvoie son operation avec le code, ou que la ligne soit montree
+// (operation depliee, recherche du menu) ; une entree ordinaire ne renvoie que son code (jumeau), et un favori prend la lettre de
+// l'operation de son entree SANS groupe.
+describe('Menu : les entrees qui ouvrent un ecran sur un groupe', () => {
+  const instance = { code: 'PROC_MJUD', libelle: 'Modifier une instance', detail: 'parties, dates', actif: false, favori: true }
+  const jc = { code: 'PROC_MJUD', libelle: 'Ordonnances du juge-commissaire', detail: 'une à une', actif: false, favori: true, groupe: 'Juge-commissaire' }
+  const clot = { code: 'PROC_CLOT', libelle: 'Clôture', detail: 'fermer', actif: false, favori: false }
+  const menu = (favorisOuverts = false): MenuVue => ({
+    favorisOuverts, favoris: [{ code: 'PROC_MJUD', libelle: 'Modifier une instance', detail: 'parties, dates', actif: false }],
+    moments: [
+      { titre: 'Procédures collectives', teinte: 'jud', signe: 'P', compte: 2, ouvert: true, actif: false, ecrans: [clot, jc] },
+      { titre: 'Affaires', teinte: 'jud', signe: 'J', compte: 1, ouvert: false, actif: false, ecrans: [] },
+    ],
+    ecrans: [{ ...clot, operation: 'Procédures collectives' }, { ...jc, operation: 'Procédures collectives' }, { ...instance, operation: 'Affaires' }],
+    interdites: [], refus: null,
+  })
+  const lien = (conteneur: HTMLElement, libelle: string) =>
+    [...conteneur.querySelectorAll<HTMLButtonElement>('.rig-menu__lien')].find((b) => b.textContent?.includes(libelle))!
+
+  it('l\'entree a groupe renvoie son code ET son operation ; l\'entree ordinaire, son code seul (jumeau)', () => {
+    const geste = vi.fn()
+    const { container } = render(<Menu menu={menu()} reduit={false} geste={geste} />)
+    fireEvent.click(lien(container, 'Ordonnances du juge-commissaire'))
+    fireEvent.click(lien(container, 'Clôture'))
+    expect(geste.mock.calls).toEqual([['ouvrir', { code: 'PROC_MJUD', operation: 'Procédures collectives' }], ['ouvrir', 'PROC_CLOT']])
+  })
+
+  it('trouvee par la recherche du menu, puis Entree : la meme operation part avec le code', () => {
+    const geste = vi.fn()
+    const { container } = render(<Menu menu={menu()} reduit={false} geste={geste} />)
+    const champ = container.querySelector<HTMLInputElement>('.rig-menu__cherche input')!
+    fireEvent.change(champ, { target: { value: 'juge-commissaire' } })
+    fireEvent.click(lien(container, 'Ordonnances du juge-commissaire'))
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    expect(geste.mock.calls).toEqual([['ouvrir', { code: 'PROC_MJUD', operation: 'Procédures collectives' }],
+                                      ['ouvrir', { code: 'PROC_MJUD', operation: 'Procédures collectives' }]])
+  })
+
+  it('un favori prend la lettre de l\'operation de son entree sans groupe (Affaires), pas de la premiere qui range le code', () => {
+    const { container } = render(<Menu menu={menu(true)} reduit={false} geste={() => {}} />)
+    expect(container.querySelector('.rig-menu__liste--favoris .rig-menu__lettre')?.textContent).toBe('J')
+  })
+})

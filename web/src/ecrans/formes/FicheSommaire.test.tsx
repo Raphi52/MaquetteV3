@@ -20,10 +20,10 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 
 const champ = (libelle: string, type = 'Texte', obligatoire = false) => ({ libelle, type, options: [], ...(obligatoire ? { obligatoire } : {}) })
 const instance = {
-  code: 'PROC_MJUD', titre: 'Instance judiciaire', forme: 'Fiche', sujet: 'instances judiciaires', recherche: 'Rechercher…', criteres: [],
+  code: 'PROC_MJUD', titre: 'Modifier une instance', forme: 'Fiche', sujet: 'instances judiciaires', recherche: 'Rechercher…', criteres: [],
   valider: 'Valider', rang: 2,
   etats: [{ code: 'AFaire', libelle: 'À modifier', icone: 'a-faire' }],
-  groupes: ['Au fond'], marches: [], parametres: [], gestes: [], lignes: [], colonnes: [],
+  groupes: ['Ordonnances présidentielles'], marches: [], parametres: [], gestes: [], lignes: [], colonnes: [],
   sections: [
     { titre: 'Instance', consigne: 'La saisine du tribunal ne dépasse pas l’enrôlement.', obligatoire: false,
       champs: [champ('Numéro de rôle'), champ('Date de l’acte', 'Date', true), champ('Saisine tribunal', 'Date', true)] },
@@ -33,7 +33,7 @@ const instance = {
   ],
 } as unknown as DescripteurEcranVue
 
-const ligne: LigneEcranVue = { nom: 'DURAND c/ MARTIN', precisions: 'Rôle 2026OP01716', groupe: 'Au fond', etat: 'AFaire', faites: [], id: '1716' }
+const ligne: LigneEcranVue = { nom: 'DURAND c/ MARTIN', precisions: 'Rôle 2026OP01716', groupe: 'Ordonnances présidentielles', etat: 'AFaire', faites: [], id: '1716' }
 const lu = (libelle: string, valeur: string, modifiable = true) => ({ libelle, valeur, modifiable, colonnes: [], lignes: [] })
 const liste = (libelle: string, lignes: string[][]) => ({ libelle, valeur: '', modifiable: false, colonnes: ['Désignation'], lignes })
 
@@ -93,7 +93,7 @@ describe('Fiche : passeport et une section a la fois', () => {
   it('le passeport porte l’objet ouvert, ses sections numerotees (requis, lignes lues), son etat, sa source et le bilan', async () => {
     const { c } = await ouvrir()
     const p = passeport(c)
-    expect(p.querySelector('.rig-eg-passeport__procedure')!.textContent).toBe('Instance judiciaire')
+    expect(p.querySelector('.rig-eg-passeport__procedure')!.textContent).toBe('Modifier une instance')
     expect(p.querySelector('.rig-eg-passeport__nom')!.textContent).toBe('DURAND c/ MARTIN')
     expect(p.querySelector('.rig-eg-passeport__precisions')!.textContent).toBe('Rôle 2026OP01716')
     expect(entrees(c).map((b) => [b.querySelector('.rig-eg-sommaire__rang')!.textContent, b.querySelector('.rig-eg-sommaire__titre')!.textContent]))
@@ -199,7 +199,7 @@ describe('Fiche : le passeport et l’anneau comptent les memes champs requis', 
     ] }] } as unknown as FicheVue
     const { container: c } = render(
       <FicheSommaire sections={sections} saisies={{}} changer={() => {}} lecture={false} fiche={fiche} erreurs={{}} etiquette="X"
-                     passeport={{ procedure: 'Instance judiciaire', nom: 'X', retour: () => {}, etat: null }} />)
+                     passeport={{ procedure: 'Modifier une instance', nom: 'X', retour: () => {}, etat: null }} />)
     expect(c.querySelector('section[aria-label="Instance"] .rig-eg-requis')!.textContent).toBe('Champs requis 1 / 1')
     expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('1 requis')
     expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('1 section · 1 champ requis')

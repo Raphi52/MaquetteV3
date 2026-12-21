@@ -27,7 +27,7 @@
 
 import { HabitDesListes } from '../composants/ListeModerne'
 import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
-import { OuvertureEcran, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
+import { GroupeOuvert, OuvertureEcran, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -45,15 +45,20 @@ export interface ProprietesEcranGenere {
   ouvrir?: ((o: OuvrirEcranVue) => void) | undefined
   /** La fiche sur laquelle un geste a ouvert cet ecran ; absente : ouvert d'ailleurs. La page remonte l'ecran a chaque ouverture. */
   ouverture?: FicheAOuvrirVue | null | undefined
+  /** Le groupe sur lequel une entree du menu a ouvert cet ecran (EntreeMenu.Groupe) : sa liste s'ouvre filtree sur lui ; absent, toute la
+   *  liste. La page remonte l'ecran quand il change. */
+  groupe?: string | null | undefined
 }
 
-export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: ProprietesEcranGenere) {
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, groupe = null }: ProprietesEcranGenere) {
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
       <OuvertureEcran.Provider value={ouverture}>
-        <HabitDesListes.Provider value="rig-panneau">
-          <RepliLireEcran><Forme d={d} /></RepliLireEcran>
-        </HabitDesListes.Provider>
+        <GroupeOuvert.Provider value={groupe}>
+          <HabitDesListes.Provider value="rig-panneau">
+            <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+          </HabitDesListes.Provider>
+        </GroupeOuvert.Provider>
       </OuvertureEcran.Provider>
     </OuvrirEcran.Provider>
   )

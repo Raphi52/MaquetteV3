@@ -34,8 +34,13 @@ namespace RigV3Desktop.Pont;
 /// l'outil. « Procedure » est un mot de l'architecture de RIG v2 : l'agent ne
 /// cherche pas « PROC_ARRIVEE », il cherche le courrier arrive ce matin.
 /// <paramref name="Detail"/> dit ce qu'on y trouve, pour qu'on n'ait pas a
-/// ouvrir pour savoir.</summary>
-public sealed record EntreeMenu(string Libelle, string Detail, string Code);
+/// ouvrir pour savoir.
+/// <paramref name="Groupe"/> (plan-2e5c5f29, lot 1, 21/12/2026) : un groupe du descripteur de l'ecran
+/// (Pont/EcransGeneres/) ; l'entree ouvre alors l'ecran DEJA FILTRE sur ce groupe -- « Ordonnances du
+/// juge-commissaire » ouvre « Modifier une instance » sur ses roles JC. Un ecran est au plus UNE fois sans
+/// groupe dans les operations (EcransGeneresCheck) : son entree sans groupe le nomme et donne sa pastille
+/// quand il est ouvert d'ailleurs (<see cref="MenuAccueil.VerbeDe"/>).</summary>
+public sealed record EntreeMenu(string Libelle, string Detail, string Code, string? Groupe = null);
 
 /// <summary>Une OPERATION du terrain (« DCA »). <paramref name="Teinte"/> nomme la couleur du
 /// groupe (le CSS porte les valeurs), <paramref name="Signe"/> le symbole de sa pastille.
@@ -105,7 +110,10 @@ public static class MenuAccueil
                 new("Relances comptes annuels", "DCA en retard",                    "PROC_DCA_RELANCE"),
                 new("Injonctions comptes annuels", "passer à l'injonction",         "PROC_DCA_INJ"),
                 new("Bilans en rejet",        "comptes annuels refusés",            "PROC_REJETS_BILANS"),
-                new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES")
+                new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES"),
+                // Plan-2e5c5f29, lot 1 : les ordonnances presidentielles (JROP : 26 % des demandes MJUD depuis 2025, G38DCAORDRETDEP), faites en
+                // series ; l'ecran « Modifier une instance » ouvert sur leur groupe.
+                new("Ordonnances présidentielles", "ordonnances du président, une à une", "PROC_MJUD", "Ordonnances présidentielles")
             ])
         ]),
         // DBE.
@@ -119,7 +127,9 @@ public static class MenuAccueil
                 new("Rappels RBE",            "registre des bénéficiaires",         "PROC_SRBE_RAPPEL"),
                 new("Divergences BEN",        "alertes de cohérence",               "PROC_DBEN_ALERT"),
                 new("Bénéficiaires d'un dossier", "les BE d'une société",           "PROC_BE"),
-                new("Rechercher un bénéficiaire", "consultation BEN",               "PROC_BEN")
+                new("Rechercher un bénéficiaire", "consultation BEN",               "PROC_BEN"),
+                // Plan-2e5c5f29, lot 1 : les ordonnances presidentielles du DBE (G38DBEORDRETNPAI, G38DBEINJREQUETE), comme au DCA.
+                new("Ordonnances présidentielles", "ordonnances du président, une à une", "PROC_MJUD", "Ordonnances présidentielles")
             ])
         ]),
         // DAS.
@@ -152,9 +162,11 @@ public static class MenuAccueil
             new("",
             [
                 new("Dossier judiciaire",     "instance, PC ou prévention",         "PROC_VJUD"),
-                new("Correction d'instance",  "corriger une instance existante",    "PROC_XAFF"),
+                // Plan-2e5c5f29, lot 1 : la correction (PROC_XAFF) change ce que la modification ne change pas (OPE_CORRECT_INSTANCE) ;
+                // « Modifier une instance » (PROC_MJUD) tient le reste, tous metiers confondus -- son entree sans groupe, sa pastille.
+                new("Correction d'instance",  "code affaire, nature, acte",         "PROC_XAFF"),
                 new("Enrôlement judiciaire",  "mettre l'affaire au rôle",           "PROC_CJUD"),
-                new("Instance judiciaire",    "corriger une instance",              "PROC_MJUD"),
+                new("Modifier une instance",  "parties, dates, événements, décision", "PROC_MJUD"),
                 new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
                 new("Documents judiciaires",  "la GED du judiciaire",               "PROC_GEDJUD"),
                 new("Tribunal digital",       "ce qui vient du portail",            "PROC_VTRID")
@@ -208,7 +220,10 @@ public static class MenuAccueil
                 // remplacé dans toutes ses PC, une ordonnance du président par PC (Pont/EcransGeneres/ModifierAffaire.cs).
                 new("Changer le juge-commissaire", "en masse, dans toutes ses PC",  "PROC_CHM"),
                 new("Intégrer des créances",  "reprise en lot",                     "PROC_INTEGCREANCE"),
-                new("Clôture",                "fermer une affaire terminée",        "PROC_CLOT")
+                new("Clôture",                "fermer une affaire terminée",        "PROC_CLOT"),
+                // Plan-2e5c5f29, lot 1 : les ordonnances du juge-commissaire (JRJC : 43 % des demandes MJUD depuis 2025, 97 % en series de 10 et
+                // plus) ; huit ecrans, le maximum : l'ecran par lot du lot 3 PRENDRA cette place.
+                new("Ordonnances du juge-commissaire", "admissions de créances, une à une", "PROC_MJUD", "Juge-commissaire")
             ])
         ]),
         // IPE ; CINS et CINSM, les inscriptions d'endettement (Pont/EcransGeneres/Inscriptions.cs, lot 13 du plan-0b5d53ce).
@@ -219,7 +234,9 @@ public static class MenuAccueil
                 new("Injonction de payer",    "créer une IP",                       "PROC_IPE"),
                 new("Injonctions de payer",   "les IP en attente",                  "PROC_SURVIP"),
                 new("Suivi des injonctions de payer", "signification, opposition, provision", "PROC_IPSUIVI"),
-                new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS")
+                new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
+                // Plan-2e5c5f29, lot 1 : les instances d'injonction de payer (JRIP) dans « Modifier une instance ».
+                new("Ordonnances d'injonction de payer", "les instances d'IP, une à une", "PROC_MJUD", "Injonctions de payer")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
@@ -582,16 +599,28 @@ public static class MenuAccueil
         "PROC_SUPERVISION", // Supervision
     };
 
-    /// <summary>Toutes les entrees : les ecrans des operations, puis les ecrans hors operation.
-    /// C'est ce qu'on cherche par son code (nom d'un ecran, favori, palette) ; le menu affiche,
+    /// <summary>Toutes les entrees : les ecrans des operations, puis les ecrans hors operation, puis les
+    /// entrees qui ouvrent un ecran sur un groupe (<see cref="EntreeMenu.Groupe"/>). C'est ce qu'on cherche
+    /// par son code (nom d'un ecran, favori, palette) : la premiere entree d'un code est celle SANS groupe,
+    /// qui nomme l'ecran (« Modifier une instance », pas « Ordonnances présidentielles »). Le menu affiche,
     /// lui, <see cref="Moments"/>.</summary>
     public static readonly EntreeMenu[] Toutes =
-        [.. Moments.SelectMany(m => m.Ecrans), .. HorsOperations];
+        [.. Moments.SelectMany(m => m.Ecrans).Where(e => e.Groupe is null), .. HorsOperations,
+         .. Moments.SelectMany(m => m.Ecrans).Where(e => e.Groupe is not null)];
 
     /// <summary>L'OPERATION du menu (« DCA ») qui range un ecran, ou null pour un ecran hors
     /// operation (<see cref="HorsOperations"/>, PROC_TACHES_LOT ouvert par une alerte de lot).
     /// L'onglet de l'ecran en porte la pastille (19/11/2026) : on reconnait d'un coup d'oeil ce
-    /// qu'on est venu y faire, aux couleurs du menu.</summary>
+    /// qu'on est venu y faire, aux couleurs du menu. Un ecran que plusieurs operations rangent
+    /// (« Modifier une instance ») prend celle de son entree SANS groupe (« Affaires ») : ouvert
+    /// d'ailleurs que par une entree a groupe, il n'est pas une instance du DCA. L'onglet ouvert par
+    /// une entree a groupe garde, lui, la pastille de l'operation de cette entree (Pont/PlanTravail.cs).</summary>
     public static MomentMenu? VerbeDe(string code)
-        => Moments.FirstOrDefault(m => m.Ecrans.Any(e => e.Code == code));
+        => Moments.FirstOrDefault(m => m.Ecrans.Any(e => e.Code == code && e.Groupe is null))
+           ?? Moments.FirstOrDefault(m => m.Ecrans.Any(e => e.Code == code));
+
+    /// <summary>L'entree de l'operation <paramref name="operation"/> qui porte le code <paramref name="code"/>
+    /// (une operation ne range pas deux fois le meme ecran, MenuGestesCheck), ou null.</summary>
+    public static EntreeMenu? EntreeDe(string operation, string code)
+        => Moments.FirstOrDefault(m => m.Titre == operation)?.Ecrans.FirstOrDefault(e => e.Code == code);
 }
