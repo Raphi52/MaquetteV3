@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using RigV3.Contrats.Socle;
 using RigV3Desktop.Pont.EcransGeneres;
 
 namespace RigV3Desktop.Pont;
@@ -35,7 +36,11 @@ public sealed record VueApplication(string Theme, string Panneaux, int Geste, bo
                                     OngletBarreVue[]? Onglets, int FinsDeGlisse, ProcVue? Proc,
                                     DossierVue? Dossier, ImpressionVue? Impression, EnvoiMailVue? EnvoiMail,
                                     NouveauVue? Nouveau, MenuNoeudVue? MenuNoeud,
-                                    int Pagination, DefilementVue? Defilement, PaletteVue? Palette, string EcranParametres);
+                                    int Pagination, DefilementVue? Defilement, PaletteVue? Palette, string EcranParametres)
+{
+    /// <summary>La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24, SessionPlanTravail.VueEcritureCourrier) ; null fermee.</summary>
+    public EcritureCourrierVue? EcritureCourrier { get; init; }
+}
 
 /// <summary>Un geste de la page pour le plan de travail, numerote par la page.</summary>
 public sealed record GestePlan(string Nom, JsonElement Valeur, int Numero);
@@ -298,6 +303,11 @@ public sealed record ImpressionVue(string Libelle, string[] Imprimantes, string[
                                    bool RectoVerso);
 public sealed record EnvoiMailVue(string Libelle, string[] Destinataires, string[] Messages, int Message,
                                   string Corps, string Destinataire, bool PeutEnvoyer);
+/// <summary>La fenetre « Écrire » d'un courrier de la barre (lot 24) : le courrier et son dossier, le destinataire, le texte d'un courrier libre,
+/// le canal (RoutesCourriers.CanalCourrier ou CanalCourriel) et, par courriel, l'adresse et le modele choisi parmi ceux du greffe.</summary>
+/// <param name="Numero">Change a chaque nouvelle saisie : la page y recale ses champs.</param>
+public sealed record EcritureCourrierVue(int Numero, string Libelle, string Dossier, bool Libre, string Destinataire, string Adresse, string Texte,
+                                         string Canal, string Courriel, string ModeleCourriel, ModeleCourrielEdition[] ModelesCourriel);
 public sealed record NouveauVue(string Cible, NatureVue[] Natures);
 public sealed record NatureVue(string Code, string Titre, string Extension);
 /// <summary>Le menu du clic droit sur un noeud du classeur (SessionPlanTravail.VueMenuNoeud).</summary>
@@ -380,7 +390,10 @@ public sealed partial class SessionPlanTravail
             Pagination,
             Defilement,
             VuePalette(),
-            EcranParametres.Code);
+            EcranParametres.Code)
+        {
+            EcritureCourrier = VueEcritureCourrier(),
+        };
     }
 
     private ProcVue? VueProc()
@@ -1067,6 +1080,16 @@ public sealed partial class SessionPlanTravail
                 if (int.TryParse(Texte(valeur), out var message)) MailMessageIndex = message;
                 break;
             case "envoyerMail": EnvoyerMail(); break;
+
+            // ---- La fenetre « Écrire » d'un courrier de la barre (lot 24) ----
+            case "courrierDestinataire": ChangerSaisieCourrier("destinataire", Texte(valeur)); break;
+            case "courrierAdresse": ChangerSaisieCourrier("adresse", Texte(valeur)); break;
+            case "courrierTexte": ChangerSaisieCourrier("texte", Texte(valeur)); break;
+            case "courrierCanal": ChangerSaisieCourrier("canal", Texte(valeur)); break;
+            case "courrierCourriel": ChangerSaisieCourrier("courriel", Texte(valeur)); break;
+            case "courrierModeleCourriel": ChangerSaisieCourrier("modeleCourriel", Texte(valeur)); break;
+            case "courrierEcrire": ValiderSaisieCourrier(); break;
+            case "fermerCourrier": FermerSaisieCourrier(); break;
 
             // ---- Nouvel element ----
             case "fermerNouveau": NouveauOuvert = false; break;

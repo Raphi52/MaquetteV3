@@ -22,13 +22,17 @@ internal sealed class ModuleCourriers : IModuleServeur
 {
     public void Brancher(IEndpointRouteBuilder routes)
     {
-        routes.MapGet(RoutesCourriers.Modeles, (string greffe, string? entite, string? id, CatalogueGreffes c, CancellationToken ct)
+        routes.MapGet(RoutesCourriers.Modeles, (string greffe, string? entite, string? id, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
+                                                BaseRig commune, CancellationToken ct)
                => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
                {
                    var (dossier, refus) = await CourriersDuDossier.DossierAsync(cn, null, entite, id, ct);
                    if (dossier is null) return Refus(refus!);
+                   // Les modeles de courriel du canal « courriel » (lot 24) : ceux du tableau des editions, sans ceux d'Amitel pour un autre agent.
+                   var amitel = await droits.AppelantAsync(http, commune, cn, ct) is { EstAmitel: true };
                    return Results.Ok(new CourriersProposes(dossier.Entite, dossier.Id, dossier.Libelle,
-                                                            await CourriersDuDossier.ModelesAsync(cn, null, dossier, ct)));
+                                                            await CourriersDuDossier.ModelesAsync(cn, null, dossier, ct),
+                                                            await LecteurEditionsAttente.ModelesCourrielAsync(cn, amitel, ct)));
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 

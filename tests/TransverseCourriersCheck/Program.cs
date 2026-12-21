@@ -72,7 +72,7 @@ return echecs.Count == 0 ? 0 : 1;
 internal static class Banc
 {
     private const string Greffe = "9391", Agent = "banc.courriers", TypeSeul = "banc.typeseul", Lecteur = "banc.lecteur";
-    private const int Instance = 3950101, InstancePrevention = 3950102, InstanceSansPartie = 3950103, DossierRcs = 3950201;
+    private const int Instance = 3950101, InstancePrevention = 3950102, InstanceSansPartie = 3950103, DossierRcs = 3950201, AffaireInstance = 3955001;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static string Texte(UglyToad.PdfPig.Content.Page page) => string.Join(" ", page.GetWords().Select(w => w.Text));
@@ -150,10 +150,11 @@ internal static class Banc
             SELECT Id, CASE CompteWindows WHEN @a THEN 'BANC_COURRIERS' WHEN @t THEN 'BANC_TYPE' ELSE 'BANC_LECTURE' END FROM soc.Compte;
             INSERT INTO soc.Fonction (Code, Libelle, TypeV2)
             SELECT v.Code, v.Libelle, 'DLL' FROM (VALUES ('COURRIER', 'Edition - Courrier vide'), ('COURRIER_D', 'Edition - Courriers divers'),
-                ('JREG', 'Editer registres et étiquettes du judiciaire'), ('RETIQ1', 'Edition des étiquettes des inscriptions du RCS')) v (Code, Libelle)
+                ('JREG', 'Editer registres et étiquettes du judiciaire'), ('RETIQ1', 'Edition des étiquettes des inscriptions du RCS'),
+                ('POOL_EDIT', 'File des éditions')) v (Code, Libelle)
             WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
             INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC_COURRIERS', 'COURRIER'), ('BANC_COURRIERS', 'COURRIER_D'),
-                ('BANC_COURRIERS', 'JREG'), ('BANC_COURRIERS', 'RETIQ1'), ('BANC_TYPE', 'COURRIER_D');
+                ('BANC_COURRIERS', 'JREG'), ('BANC_COURRIERS', 'RETIQ1'), ('BANC_COURRIERS', 'POOL_EDIT'), ('BANC_TYPE', 'COURRIER_D');
             """, ("@g", Greffe), ("@a", Agent), ("@t", TypeSeul), ("@l", Lecteur));
         var serveurBancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         await Executer(commune.Connexion,
@@ -183,7 +184,26 @@ internal static class Banc
             CREATE TABLE v2.COURRIER_JUDICIAIRE (COUJU_ID_COUJU int IDENTITY(1, 1) NOT NULL PRIMARY KEY, COUJU_CODE varchar(40) NOT NULL,
                 COUJU_LIBELLE varchar(255) NULL, COUJU_CODE_PRMED varchar(40) NULL, COUJU_WITH_DEST bit NULL, COUJU_ACTIF bit NULL,
                 COUJU_TYPE_ENTITE varchar(50) NULL);
-            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_NUM_DEMANDE varchar(11) NOT NULL);
+            -- La demande COURRIER du courrier (lot 24) : v2.DEMANDE, son arrivee et la ligne du rapport, aux types de RIG_DEV (ceux du banc
+            -- TransverseArriveesCheck), et les compteurs DMD et ARRD.
+            CREATE TABLE v2.DEMANDE (DMND_ID_DMND int IDENTITY(3952000, 1) NOT NULL PRIMARY KEY, DMND_ID_CTGR int NULL, DMND_ID_UTLST int NULL,
+                DMND_ID_ARRV int NULL, DMND_ID_DSRCS int NULL, DMND_ID_INSCR int NULL, DMND_ID_DMND_INHIBITRICE int NULL, DMND_ID_AFFRE int NULL,
+                DMND_ID_DMND_MERE int NULL, DMND_ID_AUTRE int NULL, DMND_ID_ADRBS int NULL, DMND_ID_ACTRC int NULL, DMND_NUM_DEMANDE varchar(11) NOT NULL,
+                DMND_NOM varchar(255) NULL, DMND_NUM_INDICATIF varchar(14) NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_EN_COURS bit NOT NULL DEFAULT (0),
+                DMND_CODE_PROSS varchar(40) NULL, DMND_LIBELLE varchar(70) NULL, DMND_LIBELLE_ECRAN varchar(35) NULL, DMND_NUM_LIAISON varchar(14) NULL,
+                DMND_NOM_UTILISATEUR varchar(255) NULL, DMND_LES_NUMEROS varchar(128) NULL, DMND_INHIBEE bit NOT NULL DEFAULT (0),
+                DMND_DATE_VALIDATION datetime NULL, DMND_DATE_CREATION datetime NULL DEFAULT (getdate()), DMND_DATE_MODIFICATION datetime NULL,
+                DMND_INTERROMPU varchar(max) NULL, DMND_ARRIVEE_SAISIE bit NOT NULL DEFAULT (0), DMND_EDITION bit NOT NULL DEFAULT (0),
+                DMND_ETAT_PROSS varchar(3) NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);
+            CREATE TABLE v2.ARRIVEE (ARRV_ID_ARRV int IDENTITY(3953000, 1) NOT NULL PRIMARY KEY, ARRV_NUM_ARRIVEE varchar(11) NULL,
+                ARRV_MODE_ARRIVEE varchar(5) NOT NULL, ARRV_DATEHEURE datetime NULL, ARRV_NOM varchar(255) NULL, ARRV_REFERENCES varchar(35) NULL,
+                ARRV_PAIEMENT_JOINT bit NOT NULL DEFAULT (0), ARRV_CASE_COURRIER varchar(10) NULL);
+            CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_LRPGN int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL,
+                LRPGN_DATE_EFFECTIVE datetime NOT NULL, LRPGN_NUM_LIGNE int NOT NULL, LRPGN_HEURE_DEBUT_SAISIE datetime NULL, LRPGN_HEURE_FIN datetime NULL,
+                LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NOT NULL, LRPGN_SERVEUR_APPLI varchar(255) NULL);
+            INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
+            INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
+            VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), N'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
             CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3950501, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
                 DMNED_DATE_CREATION datetime NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL,
                 DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
@@ -191,7 +211,29 @@ internal static class Banc
                 DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
                 DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_LIBELLE_SOURCE varchar(255) NULL, DMNED_IMPRESSION bit NULL,
                 DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL,
-                DMNED_UTILISATEUR varchar(32) NULL, DMNED_ENVOI_PAR_MAIL bit NULL);
+                DMNED_UTILISATEUR varchar(32) NULL, DMNED_ENVOI_PAR_MAIL bit NULL,
+                -- Le canal courriel (lot 24) et ce que la liste « Documents produits » et son verdict de suppression lisent (bancs des lots 12 et 14).
+                DMNED_EMAIL_TYPE varchar(40) NULL, DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(max) NULL, DMNED_EMAIL_SUJET varchar(200) NULL,
+                DMNED_EMAIL_CORPS varchar(4000) NULL, DMNED_ID_EMAIL_ENVOYE int NULL, DMNED_TYPE_PAPIER varchar(50) NULL, DMNED_NUM_GROUPE varchar(40) NULL,
+                DMNED_NUM_ORDRE_GROUPE int NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_ID_INFDS int NULL,
+                DMNED_ENVOI_AU_COFFRE bit NULL, DMNED_MODE_ENVOI int NULL, DMNED_NOM_COFFRE_FORT varchar(255) NULL, DMNED_CODE_CFECP varchar(20) NULL,
+                DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL, DMNED_TYPE_DOCUMENT varchar(10) NULL, DMNED_NUM_LRAR varchar(50) NULL,
+                DMNED_ID_DMNED_REEDITEE int NULL, DMNED_DATE_PRE_EMISSION datetime NULL, DMNED_DATE_PRE_GENERATION datetime NULL,
+                DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL);
+            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(3954001, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL,
+                DMEEE_TYPE varchar(40) NULL, DMEEE_SUJET varchar(200) NULL, DMEEE_CORPS varchar(4000) NULL, DMEEE_FROM varchar(200) NULL,
+                DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
+                DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_RETRY int NULL, DMEEE_DATE_RETRY datetime NULL,
+                DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL, DMEEE_DATE_ANNULATION datetime NULL, DMEEE_AUTEUR_ANNULATION varchar(50) NULL);
+            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(50) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL);
+            CREATE TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DETD_ID_DMNED int NOT NULL,
+                DETD_SIREN varchar(9) NULL, DETD_IDENUM_ID varchar(50) NULL);
+            CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GEIDEDE_ID_DMNED int NOT NULL);
+            CREATE TABLE v2.DEMAT_CFEC (CFEC_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, CFEC_GUID_DOCUMENT uniqueidentifier NULL);
+            CREATE TABLE v2.LRAR_INFOS (LRARI_NUM_LRAR varchar(50) NOT NULL PRIMARY KEY, LRARI_TYPE_DATE varchar(20) NULL, LRARI_DATE_RECEPTION datetime NULL);
+            -- Les modeles de courriel du greffe (v2.EMAIL_MODEL, ceux du tableau des editions), dont un reserve a Amitel.
+            CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(255) NULL, EMAILMOD_ONLY_AMITEL bit NULL);
+            INSERT INTO v2.EMAIL_MODEL VALUES ('COURRIER_RCS', 'Courrier du registre', 0), ('AMITEL_SEUL', 'Réservé à Amitel', 1);
             CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(30) NULL, INSTN_NOM_COURANT varchar(512) NULL,
                 INSTN_DATE_ENROLEMENT datetime NULL, INSTN_NUM_REP_GENERAL varchar(30) NULL, INSTN_ID_PREVE int NULL);
             CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_CIVILITE varchar(100) NULL, MNDTR_NOM varchar(512) NULL);
@@ -353,6 +395,9 @@ internal static class Banc
             SELECT 3950900 + n, 'F26/0010' + RIGHT('0' + CONVERT(varchar(2), n), 2), 'M', DATEADD(minute, n, CONVERT(datetime, '20261215 08:00'))
             FROM (SELECT TOP (25) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.objects) AS x;
             """);
+        // L'affaire de l'instance (lot 24) : la demande COURRIER d'un courrier de l'instance y est rattachee, comme ses demandes judiciaires.
+        await Executer(b.Greffe.Connexion, "ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL;");
+        await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@i", Instance));
     }
 
     private static async Task<int> CompterAsync(Bases b, string table)
@@ -464,7 +509,8 @@ internal static class Banc
                $"TRA-013 CA03 : l'édition porte le libellé du modèle, la source INSTANCE, la maquette du paramètre, le bloc adresse « | », la file du paramètre et passe « P » prête à imprimer ({string.Join(" ; ", ligne.Where(kv => kv.Key is "DMNED_LIBELLE_DOCUMENT" or "DMNED_PHASE_TRAITEMENT" or "DMNED_LOT" or "DMNED_BLOC_ADRESSE_DESTINATAIRE").Select(kv => kv.Key + "=" + kv.Value))})");
         var verbes = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(Verbe, ',') WITHIN GROUP (ORDER BY Id) FROM soc.Journal WHERE Id > @avant AND Ecran = 'PROC_COURRIER'",
                                      ("@avant", long.Parse(journalAvant, CultureInfo.InvariantCulture)));
-        exiger(verbes == "a cree,a modifie", $"TRA-013 CA03 : le geste va au journal des gestes : l'édition créée, puis son document produit ({verbes})");
+        exiger(verbes == "a cree,a cree,a modifie",
+               $"TRA-013 CA03 : le geste va au journal des gestes : la demande COURRIER créée (lot 24), l'édition créée, puis son document produit ({verbes})");
 
         // CA04 : le courrier LIBRE -- son texte exige, puis imprime tel quel.
         var (sSansTexte, cSansTexte) = await EcrireAsync(http, new DemandeCourrier("INSTANCE", "3950101", "COU_LIBRE", "Maître Paul POSTULANT", "3 rue du Palais"));
@@ -536,6 +582,7 @@ internal static class Banc
         exiger(s404 == HttpStatusCode.NotFound && s400 == HttpStatusCode.BadRequest && c400.Contains("dossiers repris"),
                $"TRA-013 CA07 : un dossier absent rend 404, une entité non reprise 400 avec la liste des dossiers repris ({(int)s404}/{(int)s400})");
 
+        await DemandeEtCanalAsync(exiger, http, b);
         await BarreDuPlanAsync(exiger, app, b);
 
         Console.WriteLine("TRA-014 : éditer des étiquettes pour les déclarations et les instances");
@@ -639,6 +686,104 @@ internal static class Banc
         }
     }
 
+    /// <summary>Les documents produits du greffe (« Documents produits », lot 12) : leur verdict de suppression et leur envoi par courriel (lot 14).</summary>
+    private static async Task<DocumentsProduits?> DocumentsProduitsAsync(HttpClient http)
+        => await http.GetFromJsonAsync<DocumentsProduits>(RoutesEditionsSuivi.Pour(RoutesEditionsSuivi.Liste, Greffe), Json);
+
+    /// <summary>La demande sur laquelle l'edition <paramref name="edition"/> est posee : processus, etat, en cours, dossier RCS, affaire, indicatif,
+    /// nom, validee, arrivee, numero (vide : aucune).</summary>
+    private static Task<string> DemandeDeLEditionAsync(Bases b, int edition) => Valeur(b.Greffe.Connexion, """
+        SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CONVERT(int, d.DMND_EN_COURS), '|', d.DMND_ID_DSRCS, '|', d.DMND_ID_AFFRE, '|',
+                      d.DMND_NUM_INDICATIF, '|', d.DMND_NOM, '|', CASE WHEN d.DMND_DATE_VALIDATION IS NULL THEN 'non validee' ELSE 'validee' END, '|',
+                      CASE WHEN d.DMND_ID_ARRV IS NULL THEN 'sans arrivee' ELSE 'arrivee' END, '|', d.DMND_NUM_DEMANDE)
+        FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = @e
+        """, ("@e", edition));
+
+    /// <summary>
+    /// TRA-013, LOT 24 (decision du chef, regle 6 : comme RIG v2) -- LA DEMANDE COURRIER et LE CANAL du courrier. Dans RIG v2, PROC_COURRIER cree
+    /// la demande COURRIER rattachee au dossier (_RattacherDemande, PROC_COURRIER.cs:128-147) et son tableau d'edition lot 2 propose le canal a la
+    /// validation. Sans la demande, le courrier n'etait ni dans l'« Historique des pièces » du dossier, ni supprimable (« La suppression ne se
+    /// vérifie pas ») ; sans le canal, « Envoyer par courriel » restait grise (phase-3-bilan.md § 3.2).
+    /// </summary>
+    private static async Task DemandeEtCanalAsync(Action<bool, string> exiger, HttpClient http, Bases b)
+    {
+        Console.WriteLine("TRA-013 (lot 24) : la demande COURRIER du courrier et son canal");
+        const string Rcs = "12 RUE DU BANC\n38000 GRENOBLE";
+
+        // CA08 (CONTROLE CLE du lot 24) : le courrier d'un dossier RCS est pose sur SA demande COURRIER, close, rattachee au dossier.
+        var demandesAvant = await CompterAsync(b, "v2.DEMANDE");
+        var (s8, c8) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs));
+        var r8 = Resultat(c8);
+        var e8 = r8?.Editions.FirstOrDefault()?.IdEdition ?? 0;
+        var demande8 = await DemandeDeLEditionAsync(b, e8);
+        var numero8 = demande8.Split('|').Last();
+        exiger(s8 == HttpStatusCode.OK && demande8.StartsWith("COURRIER|V|0|3950201||2020B09002|BANC RCS|validee|arrivee|D", StringComparison.Ordinal)
+               && await CompterAsync(b, "v2.DEMANDE") == demandesAvant + 1
+               && r8!.Message.Contains($"demande {numero8} rattachée à 2020B09002 BANC RCS", StringComparison.Ordinal),
+               $"TRA-013 CA08 (contrôle clé) : le courrier d'un dossier RCS crée la demande COURRIER, close (« V », plus en cours, validée, son arrivée), rattachée au dossier (DMND_ID_DSRCS, n° de gestion, nom), et son édition est posée sur elle ({demande8} ; « {r8?.Message} »)");
+        // L'« Historique des pièces » du dossier liste les editions des demandes du dossier (LecturePiecesDossier.RequeteEditions : DMND_ID_DSRCS,
+        // hors inscription) ; la « File des éditions » relit la demande de l'edition pour son verdict de suppression (lot 12).
+        var historique = await Valeur(b.Greffe.Connexion, """
+            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS x
+            WHERE x.DMNED_ID_DMNED = @e AND x.DMNED_ID_DMND IN (SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = @id AND d.DMND_ID_INSCR IS NULL)
+            """, ("@e", e8), ("@id", DossierRcs));
+        var suivi = await DocumentsProduitsAsync(http);
+        var doc8 = suivi?.Documents.FirstOrDefault(d => d.IdEdition == e8);
+        exiger(historique == "1" && doc8 is { MotifNonSupprimable: null } && doc8.Demande == numero8,
+               $"TRA-013 CA08 : le courrier est dans les éditions des demandes du dossier (l'« Historique des pièces ») et « Documents produits » le dit supprimable, sous sa demande ({historique} ; {doc8?.Demande} ; « {doc8?.MotifNonSupprimable} »)");
+
+        // CA09 : le CANAL. Les modeles de courriel du greffe sont proposes (sans ceux d'Amitel pour un autre agent) ; par courriel, les regles du
+        // tableau des editions de RIG v2 (OPE_TAB_LOT3._VerifierLot2, :644-660) refusent champ par champ, rien n'est ecrit.
+        var proposes = await ModelesAsync(http, "DOSSIER_RCS", DossierRcs);
+        exiger(proposes?.ModelesCourriel?.Select(m => m.Type + "/" + m.Libelle).SequenceEqual(["COURRIER_RCS/Courrier du registre"]) == true,
+               $"TRA-013 CA09 : la barre propose les modèles de courriel du greffe, sans celui réservé à Amitel ({string.Join(", ", proposes?.ModelesCourriel?.Select(m => m.Type) ?? [])})");
+        var editionsAvant = await CompterAsync(b, "v2.DEMANDE_EDITION");
+        demandesAvant = await CompterAsync(b, "v2.DEMANDE");
+        string[] Champs(string corps) => Resultat(corps)?.Erreurs.Select(e => e.Champ + " : " + e.Message).ToArray() ?? [];
+        var (sFaux, cFaux) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs,
+                                                                          Canal: "courriel", Courriel: "pas une adresse"));
+        var (sInconnu, cInconnu) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs,
+                                                                                Canal: "courriel", Courriel: "greffe@exemple.invalid", ModeleCourriel: "INCONNU"));
+        var (sVide, cVide) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs,
+                                                                          Canal: "courriel", Courriel: " ; ", ModeleCourriel: "COURRIER_RCS"));
+        var (sInterne, cInterne) = await EcrireAsync(http, new DemandeCourrier("INSTANCE", "3950101", "FICHE_INST", Canal: "courriel",
+                                                                                Courriel: "greffe@exemple.invalid", ModeleCourriel: "COURRIER_RCS"));
+        var (sFax, cFax) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs, Canal: "fax"));
+        exiger(sFaux == HttpStatusCode.UnprocessableEntity
+               && Champs(cFaux).SequenceEqual([GesteEcran.Cle("Courrier", "Adresse du courriel") + " : " + "Le courriel (pas une adresse) n'est pas correct.",
+                   GesteEcran.Cle("Courrier", "Modèle du courriel") + " : " + "L'envoi par courriel nécessite le type de message à envoyer. Le modèle de courriel  n'est pas correct."])
+               && sInconnu == HttpStatusCode.UnprocessableEntity
+               && Champs(cInconnu).SequenceEqual([GesteEcran.Cle("Courrier", "Modèle du courriel") + " : " + "Le modèle de courriel « INCONNU » n'existe pas dans les modèles du greffe."])
+               && sVide == HttpStatusCode.UnprocessableEntity
+               && Champs(cVide).SequenceEqual([GesteEcran.Cle("Courrier", "Adresse du courriel") + " : " + "L'envoi par courriel nécessite un courriel valide et le type de message à envoyer. Le courriel  n'est pas correct."])
+               && sInterne == HttpStatusCode.UnprocessableEntity && Champs(cInterne).Single().StartsWith(GesteEcran.Cle("Courrier", "Canal") + " : Le courrier « Fiche Instance » va au document interne", StringComparison.Ordinal)
+               && sFax == HttpStatusCode.UnprocessableEntity && Champs(cFax).Single().Contains("Canal « fax » inconnu", StringComparison.Ordinal)
+               && await CompterAsync(b, "v2.DEMANDE_EDITION") == editionsAvant && await CompterAsync(b, "v2.DEMANDE") == demandesAvant,
+               $"TRA-013 CA09 : par courriel, une adresse fausse ou vide, un modèle manquant ou inconnu, un document interne, un canal inconnu sont refusés champ par champ, aux mots de RIG v2 ; ni demande ni édition écrite ({string.Join(" / ", Champs(cFaux).Concat(Champs(cInconnu)).Concat(Champs(cVide)).Concat(Champs(cInterne)).Concat(Champs(cFax)))})");
+        var (s9, c9) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs,
+                                                                    Canal: "courriel", Courriel: " greffe@exemple.invalid ; compta@exemple.invalid ;", ModeleCourriel: "COURRIER_RCS"));
+        var r9 = Resultat(c9);
+        var e9 = r9?.Editions.FirstOrDefault()?.IdEdition ?? 0;
+        var ligne9 = await EditionAsync(b, e9);
+        exiger(s9 == HttpStatusCode.OK && ligne9.GetValueOrDefault("DMNED_ENVOI_PAR_MAIL") == "True"
+               && ligne9.GetValueOrDefault("DMNED_ADRESSE_MAIL_DESTINATAIRE") == "greffe@exemple.invalid;compta@exemple.invalid"
+               && ligne9.GetValueOrDefault("DMNED_EMAIL_TYPE") == "COURRIER_RCS" && ligne9.GetValueOrDefault("DMNED_IMPRESSION") == "False"
+               && ligne9.GetValueOrDefault("DMNED_PHASE_TRAITEMENT") == "E" && (await DemandeDeLEditionAsync(b, e9)).StartsWith("COURRIER|V|0|3950201|", StringComparison.Ordinal)
+               && r9!.Message.Contains("Envoi par courriel à greffe@exemple.invalid;compta@exemple.invalid (modèle COURRIER_RCS)", StringComparison.Ordinal),
+               $"TRA-013 CA09 : par courriel, l'édition porte l'envoi, les adresses nettoyées et le modèle choisi, n'est pas imprimée (« E ») et reste posée sur sa demande COURRIER ({string.Join(" ; ", ligne9.Where(kv => kv.Key is "DMNED_ENVOI_PAR_MAIL" or "DMNED_ADRESSE_MAIL_DESTINATAIRE" or "DMNED_EMAIL_TYPE" or "DMNED_IMPRESSION" or "DMNED_PHASE_TRAITEMENT").Select(kv => kv.Key + "=" + kv.Value))} ; « {r9?.Message} »)");
+        suivi = await DocumentsProduitsAsync(http);
+        var envoi9 = suivi?.Documents.FirstOrDefault(d => d.IdEdition == e9)?.Courriel;
+        var envoi8 = suivi?.Documents.FirstOrDefault(d => d.IdEdition == e8)?.Courriel;
+        exiger(envoi9 is { MotifNonEnvoyable: null } && envoi8?.MotifNonEnvoyable == MessagesEnvoiDocuments.SansModele("Courrier Divers RCS"),
+               $"TRA-013 CA09 : dans « Documents produits », « Envoyer par courriel » est accepté pour le courrier écrit par courriel ; le jumeau écrit par courrier reste sans modèle, comme RIG v2 (« {envoi9?.MotifNonEnvoyable} » ; « {envoi8?.MotifNonEnvoyable} »)");
+
+        // CA08 aussi pour une INSTANCE : la demande est rattachee a l'affaire de l'instance, son role en indicatif, sans dossier RCS.
+        var (sI, cI) = await EcrireAsync(http, new DemandeCourrier("INSTANCE", "3950101", "DEM_PROVI", "Maître Paul POSTULANT", "3 rue du Palais\n38000 GRENOBLE"));
+        var demandeI = await DemandeDeLEditionAsync(b, Resultat(cI)?.Editions.FirstOrDefault()?.IdEdition ?? 0);
+        exiger(sI == HttpStatusCode.OK && demandeI.StartsWith($"COURRIER|V|0||{AffaireInstance}|2025R09001|La SAS BANC DEMANDE # Monsieur Jean DUPONT|validee|", StringComparison.Ordinal),
+               $"TRA-013 CA08 : le courrier d'une instance crée sa demande COURRIER close, rattachée à l'affaire de l'instance, son n° de rôle en indicatif ({demandeI})");
+    }
+
     /// <summary>
     /// TRA-013 depuis la BARRE « ÉCRIRE » de la page d'un dossier du greffe (Pont/PlanTravailActions.cs) : la vraie session du plan de travail,
     /// ses gestes et sa vue, comme la page les joue. Un clic sur un courrier le fait ecrire par le serveur (CourriersDuDossier.EcrireAsync), son
@@ -680,6 +825,14 @@ internal static class Banc
                 await s.LectureDuDocument;
                 return s.Vue().Dossier?.Apercu?.Apercu;
             }
+            // La fenetre « Écrire » (lot 24) : un courrier a destinataire s'ecrit au geste « courrierEcrire », apres sa saisie.
+            static async Task<ApercuVue?> ValiderAsync(SessionPlanTravail s)
+            {
+                Agir(s, "courrierEcrire", "");
+                await s.EcritureDuCourrier;
+                await s.LectureDuDocument;
+                return s.Vue().Dossier?.Apercu?.Apercu;
+            }
             static ActionDossierVue[] Ecrire(SessionPlanTravail s)
                 => s.Vue().Dossier?.Actions.FirstOrDefault(v => v.Verbe == RigV3Desktop.ActionsDossier.Ecrire)?.Actions ?? [];
             static string PdfAffiche(ApercuVue? a)
@@ -702,6 +855,11 @@ internal static class Banc
             var journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
             var editions = await CompterAsync(b, "v2.DEMANDE_EDITION");
             Agir(plan, "actionDossier", "courrier:COURRIER_DIV");
+            var saisie = plan.Vue().EcritureCourrier;
+            exiger(saisie is { Libelle: "Courrier Divers RCS", Destinataire: "BANC RCS", Canal: "courrier", Libre: false } && saisie.Adresse.Contains("12 RUE DU BANC", StringComparison.Ordinal)
+                   && saisie.ModelesCourriel.Select(m => m.Type).SequenceEqual(["COURRIER_RCS"]) && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions,
+                   $"TRA-013 CA09 : un clic sur le courrier de la barre ouvre d'abord la fenêtre « Écrire » : la société et l'adresse de sa page, le canal courrier, les modèles de courriel du greffe ; rien n'est écrit avant « Écrire » ({saisie?.Destinataire} ; {saisie?.Adresse} ; {saisie?.Canal})");
+            Agir(plan, "courrierEcrire", "");
             var enCours = plan.Vue().Dossier?.Apercu?.Apercu;
             await plan.EcritureDuCourrier;
             await plan.LectureDuDocument;
@@ -710,8 +868,8 @@ internal static class Banc
             exiger(enCours is { Libelle: "Courrier Divers RCS - 2020B09002" } && (enCours.Document?.Etat is "lecture" || enCours.Pdf)
                    && lettre is { Libelle: "Courrier Divers RCS - 2020B09002", Pdf: true, Editable: false } && lettre.Message.Contains("produit pour BANC RCS", StringComparison.Ordinal)
                    && texte.Contains(Serre("BANC RCS")) && texte.Contains(Serre("418 900 002")) && texte.Contains(Serre("2020B09002"))
-                   && texte.Contains(Serre("12 RUE DU BANC")) && texte.Contains(Serre("RCS GRENOBLE")),
-                   $"TRA-013 CA06 : un clic sur le courrier de la barre ouvre la colonne du document, puis y montre le PDF produit par le serveur : dénomination, SIREN, gestion, adresse du siège ({lettre?.Message} ; {lettre?.Fichier})");
+                   && texte.Contains(Serre("12 RUE DU BANC")) && texte.Contains(Serre("RCS GRENOBLE")) && plan.Vue().EcritureCourrier is null,
+                   $"TRA-013 CA06 : « Écrire » ferme la fenêtre, ouvre la colonne du document, puis y montre le PDF produit par le serveur : dénomination, SIREN, gestion, adresse du siège ({lettre?.Message} ; {lettre?.Fichier})");
             var ligne = await DerniereEditionAsync("DMNED_CODE_ENTITE_SOURCE, '|', DMNED_VALEUR_ID_SOURCE, '|', DMNED_DESIGNATION_DESTINATAIRE, '|', DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', DMNED_PHASE_TRAITEMENT");
             var rangee = await Valeur(b.Greffe.Connexion, """
                 SELECT COUNT(*) FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
@@ -719,8 +877,27 @@ internal static class Banc
                 """);
             var verbes = await JournalApres(journal);
             exiger(await CompterAsync(b, "v2.DEMANDE_EDITION") == editions + 1 && ligne == "DOSSIER_RCS|3950201|BANC RCS|12 RUE DU BANC 38000 GRENOBLE|P"
-                   && rangee == "1" && verbes == "a cree,a modifie",
+                   && rangee == "1" && verbes == "a cree,a cree,a modifie",
                    $"TRA-013 CA03 : depuis la barre, une édition du dossier RCS au destinataire de sa fiche, son PDF rangé dans la GED, le geste au journal ({ligne} ; GED {rangee} ; journal {verbes})");
+            var demandeBarre = await Valeur(b.Greffe.Connexion, """
+                SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', d.DMND_ID_DSRCS) FROM v2.DEMANDE AS d
+                WHERE d.DMND_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = (SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION))
+                """);
+            exiger(demandeBarre == "COURRIER|V|3950201",
+                   $"TRA-013 CA08 : depuis la barre aussi, le courrier est posé sur la demande COURRIER close du dossier ({demandeBarre})");
+
+            // ---- Le CANAL COURRIEL choisi dans la fenetre (CA09) : l'edition part avec son adresse et son modele.
+            Agir(plan, "actionDossier", "courrier:COURRIER_DIV");
+            Agir(plan, "courrierCanal", "courriel");
+            Agir(plan, "courrierCourriel", "greffe@exemple.invalid");
+            Agir(plan, "courrierModeleCourriel", "COURRIER_RCS");
+            var parCourriel = plan.Vue().EcritureCourrier;
+            var lettreCourriel = await ValiderAsync(plan);
+            var ligneCourriel = await DerniereEditionAsync("DMNED_ENVOI_PAR_MAIL, '|', DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', DMNED_EMAIL_TYPE, '|', DMNED_PHASE_TRAITEMENT");
+            exiger(parCourriel is { Canal: "courriel", Courriel: "greffe@exemple.invalid", ModeleCourriel: "COURRIER_RCS" } && lettreCourriel is { Pdf: true }
+                   && lettreCourriel.Message.Contains("Envoi par courriel à greffe@exemple.invalid (modèle COURRIER_RCS)", StringComparison.Ordinal)
+                   && ligneCourriel == "1|greffe@exemple.invalid|COURRIER_RCS|E",
+                   $"TRA-013 CA09 : le canal courriel choisi dans la fenêtre « Écrire » est posé sur l'édition : envoi, adresse, modèle, non imprimée ({ligneCourriel} ; « {lettreCourriel?.Message} »)");
 
             // ---- Une INSTANCE du greffe : la barre n'a que ses courriers, ceux de son type, par libellé ; ceux que la V3 ne produit pas le disent.
             await OuvrirAsync(plan, NumeroInstance);
@@ -737,18 +914,40 @@ internal static class Banc
             var ligneFiche = await DerniereEditionAsync("DMNED_CODE_ENTITE_SOURCE, '|', DMNED_VALEUR_ID_SOURCE, '|', DMNED_DESIGNATION_DESTINATAIRE, '|', DMNED_PHASE_TRAITEMENT");
             var verbesFiche = await JournalApres(journal);
             exiger(fiche is { Libelle: "Fiche Instance - 2025R09001", Pdf: true } && texteFiche.Contains(Serre("2025R09001")) && !texteFiche.Contains(Serre("Document interne"))
-                   && ligneFiche == "INSTANCE|3950101|Document interne|E" && verbesFiche == "a cree,a modifie",
+                   && ligneFiche == "INSTANCE|3950101|Document interne|E" && verbesFiche == "a cree,a cree,a modifie",
                    $"TRA-013 CA03 (contrôle clé) : un clic sur « Fiche Instance » : son PDF (document interne) dans la colonne du document, l'édition de l'instance, le geste au journal ({fiche?.Message} ; {ligneFiche} ; journal {verbesFiche})");
 
             // ---- Les REFUS du serveur se disent dans la colonne du document ; rien n'est ecrit.
             editions = await CompterAsync(b, "v2.DEMANDE_EDITION");
-            var sansDest = await CliquerAsync(plan, "courrier:DEM_PROVI");
+            Agir(plan, "actionDossier", "courrier:DEM_PROVI");
+            var saisieInstance = plan.Vue().EcritureCourrier;
+            var sansDest = await ValiderAsync(plan);
             var crystal = await CliquerAsync(plan, "courrier:CRYSTAL");
             exiger(sansDest is { Libelle: "Demande de Provision - 2025R09001", Pdf: false, Document: { Etat: "absent", Titre: "Courrier non écrit" } }
                    && sansDest.Message.Contains("exige un destinataire", StringComparison.Ordinal) && sansDest.Message.Contains("adresse du destinataire est obligatoire", StringComparison.Ordinal)
                    && crystal is { Document.Etat: "absent" } && crystal.Message.Contains("FUSION_CRYSTAL", StringComparison.Ordinal)
-                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions,
-                   $"TRA-013 CA05, CA02 : depuis la barre, un modèle qui exige un destinataire, ou que la V3 ne produit pas, est refusé par le serveur, qui le dit ; rien n'est écrit (« {sansDest?.Message} » ; « {crystal?.Message} »)");
+                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions && saisieInstance is { Destinataire: "", Adresse: "" },
+                   $"TRA-013 CA05, CA02 : depuis la barre, un modèle qui exige un destinataire écrit sans lui, ou que la V3 ne produit pas, est refusé par le serveur, qui le dit ; rien n'est écrit (« {sansDest?.Message} » ; « {crystal?.Message} »)");
+
+            // CA10 : une INSTANCE -- le destinataire se CHOISIT dans la fenetre (RIG v2 le fait choisir) ; « Demande de Provision » s'ecrit alors,
+            // a ce destinataire, sur la demande COURRIER rattachee a l'affaire de l'instance. La saisie refusee est rouverte telle quelle.
+            Agir(plan, "actionDossier", "courrier:DEM_PROVI");
+            var rouverte = plan.Vue().EcritureCourrier;
+            Agir(plan, "courrierDestinataire", "Maître Paul POSTULANT");
+            Agir(plan, "courrierAdresse", "3 rue du Palais\n38000 GRENOBLE");
+            var provision = await ValiderAsync(plan);
+            var texteProvision = Serre(PdfAffiche(provision));
+            var ligneProvision = await DerniereEditionAsync("DMNED_DESIGNATION_DESTINATAIRE, '|', DMNED_BLOC_ADRESSE_DESTINATAIRE");
+            var demandeProvision = await Valeur(b.Greffe.Connexion, """
+                SELECT CONCAT(d.DMND_CODE_PROSS, '|', d.DMND_ID_AFFRE, '|', d.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS d
+                WHERE d.DMND_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = (SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION))
+                """);
+            exiger(rouverte is { Libelle: "Demande de Provision" } && provision is { Pdf: true } && texteProvision.Contains(Serre("Maître Paul POSTULANT"))
+                   && texteProvision.Contains(Serre("3 rue du Palais")) && texteProvision.Contains(Serre("DEMANDE DE PROVISION"))
+                   && ligneProvision == "Maître Paul POSTULANT|3 rue du Palais|38000 GRENOBLE" && demandeProvision == $"COURRIER|{AffaireInstance}|2025R09001"
+                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions + 1,
+                   $"TRA-013 CA10 : depuis la page d'une instance, « Demande de Provision » s'écrit au destinataire choisi dans la fenêtre « Écrire » : PDF à son nom et adresse, demande COURRIER rattachée à l'affaire de l'instance ({ligneProvision} ; {demandeProvision} ; « {provision?.Message} »)");
+            editions = await CompterAsync(b, "v2.DEMANDE_EDITION");
             var lecteur = Session(Lecteur);
             await OuvrirAsync(lecteur, NumeroInstance);
             var interdit = await CliquerAsync(lecteur, "courrier:FICHE_INST");

@@ -4,6 +4,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Editions;
 
 namespace RigV3.Serveur.Socle.Courriers;
@@ -29,8 +30,12 @@ namespace RigV3.Serveur.Socle.Courriers;
 /// (ExtracteursCourriers.cs, ExtracteurProcedureCollective du lot 1).
 /// ECARTS NOMMES (a valider) : la V3 produit un PDF, que l'agent ne complete pas dans Word -- le texte du courrier libre est donc saisi a l'ecran et
 /// va dans le flux (etape « Courrier », ULT « Texte », champ « Courrier-Courrier-Texte ») ; la maquette LOT2_COURRIER_LIBRE de RIG_DEV n'a pas ce
-/// champ : son corps reste vide tant que le greffe ne l'y ajoute pas. L'edition est posee sans la demande du processus (COURRIER, COURRIER_D),
-/// comme les etats et registres judiciaires (EditionsEtatsV2) : sa trace est le journal des gestes.
+/// champ : son corps reste vide tant que le greffe ne l'y ajoute pas.
+/// LA DEMANDE ET LE CANAL (lot 24, 21/12/2026 ; decision du chef, regle 6 : comme RIG v2) : l'edition est posee sur la demande COURRIER du
+/// courrier, close et rattachee au dossier (DemandeAsync) -- sans elle, le courrier n'etait ni dans l'« Historique des pièces » du dossier
+/// (LecturePiecesDossier.RequeteEditions), ni supprimable (« Documents produits », lot 12) ; et le canal (courrier ou courriel et son modele) est
+/// choisi avant d'ecrire, comme le tableau d'edition lot 2 de RIG v2 le propose a la validation (CanalAsync) -- sans lui, « Envoyer par courriel »
+/// restait grise (ReglesEnvoi.MotifNonEnvoyable : pas de modele). Mode d'emploi : docs/reconstruction/transverse-courriers.md.
 /// </summary>
 internal static class CourriersDuDossier
 {
@@ -199,6 +204,8 @@ internal static class CourriersDuDossier
         }
         if (modele.Libre && string.IsNullOrWhiteSpace(demande.Texte))
             erreurs.Add(IssueGeste.Champ(Section, ChampTexte, "Le texte du courrier libre est obligatoire."));
+        var (canal, refusCanal) = await CanalAsync(geste, modele, demande, ct);
+        erreurs.AddRange(refusCanal);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         if (!modele.AvecDestinataire)
         {
@@ -214,13 +221,26 @@ internal static class CourriersDuDossier
             if (xml is null) return IssueGeste.Refuser(motif!);
             flux = xml;
         }
+        // LA DEMANDE DU COURRIER (lot 24), comme PROC_COURRIER de RIG v2 : creee au code COURRIER (MetierCodeProcessus), rattachee au dossier
+        // (_RattacherDemande, PROC_COURRIER.cs:128-147 : DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_NOM) et close par le moteur a la validation.
+        var (demandeEcrite, traceDemande, refusDemande) = await DemandeAsync(geste, d, modele, ct);
+        if (demandeEcrite is null) return IssueGeste.Refuser(refusDemande!);
         var autres = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["DMNED_LIBELLE_DOCUMENT"] = modele.Libelle, ["DMNED_DESIGNATION_DESTINATAIRE"] = designation,
             ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_LIBELLE_SOURCE"] = designation,
             ["DMNED_CODE_ENTITE_SOURCE"] = d.Entite, ["DMNED_VALEUR_ID_SOURCE"] = d.Id,
         };
-        var (id, refus) = await EditionsV2.DemandeEditionWordAsync(geste, null, modele.Parametre, ct, autres, flux);
+        // LE CANAL choisi avant d'ecrire (le tableau d'edition lot 2 de RIG v2, MetierTableauEdition de PROC_COURRIER) : par courriel, l'edition
+        // porte l'envoi, son adresse et son modele (ceux que le batch d'envoi relit, EditionLot2EnvoieMail.cs:104-114), et n'est pas imprimee.
+        if (canal is { } courriel)
+        {
+            autres["DMNED_ENVOI_PAR_MAIL"] = true;
+            autres["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = courriel.Adresse;
+            autres["DMNED_EMAIL_TYPE"] = courriel.Modele;
+            autres["DMNED_IMPRESSION"] = false;
+        }
+        var (id, refus) = await EditionsV2.DemandeEditionWordAsync(geste, demandeEcrite.Id, modele.Parametre, ct, autres, flux);
         if (refus is not null) return IssueGeste.Refuser(refus);
         var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
         if (production.Edition is null || production.Trace is null)
@@ -228,12 +248,113 @@ internal static class CourriersDuDossier
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         var objet = $"le courrier « {modele.Libelle} » de {d.Libelle} pour {designation}";
         var creation = new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, idTexte, "a cree", null,
-            new { Courrier = modele.Code, modele.Parametre, d.Entite, Dossier = d.Id, Destinataire = designation, modele.Libre });
-        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation} ({production.Pages} page{(production.Pages > 1 ? "s" : "")}).",
-                                   [creation, production.Trace], [idTexte])
+            new { Courrier = modele.Code, modele.Parametre, d.Entite, Dossier = d.Id, Destinataire = designation, modele.Libre,
+                  Demande = demandeEcrite.Numero, Canal = canal is null ? RoutesCourriers.CanalCourrier : RoutesCourriers.CanalCourriel,
+                  Courriel = canal?.Adresse, ModeleCourriel = canal?.Modele });
+        var suite = canal is { } c
+            ? $" Envoi par courriel à {c.Adresse} (modèle {c.Modele}) : « Envoyer par courriel » dans « Documents produits »."
+            : "";
+        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation} ({production.Pages} page{(production.Pages > 1 ? "s" : "")}) : " +
+                                   $"demande {demandeEcrite.Numero} rattachée à {d.Libelle}.{suite}",
+                                   [traceDemande!, creation, production.Trace], [idTexte])
         {
             Editions = [production.Edition],
         };
+    }
+
+    /// <summary>L'envoi par courriel choisi : les adresses nettoyees (« ; ») et le type de modele de v2.EMAIL_MODEL.</summary>
+    internal sealed record Courriel(string Adresse, string Modele);
+
+    /// <summary>Le champ du canal et ceux du courriel, pour les refus champ par champ.</summary>
+    internal const string ChampCanal = "Canal", ChampCourriel = "Adresse du courriel", ChampModeleCourriel = "Modèle du courriel";
+
+    /// <summary>
+    /// LE CANAL du courrier (lot 24), controle avant toute ecriture : <see cref="RoutesCourriers.CanalCourrier"/> (ou rien) = imprime, aucun
+    /// courriel (null) ; <see cref="RoutesCourriers.CanalCourriel"/> = les regles du tableau d'edition lot 2 de RIG v2 sur une edition par
+    /// courriel, au mot pres (OPE_TAB_LOT3._VerifierLot2, :644-660, celles du panneau Éditions : EcrivainEditionsAttente) -- chaque adresse suit
+    /// RegEx.Email, une adresse au moins, un modele de courriel du greffe. Un document interne n'a pas de destinataire : il ne part pas par
+    /// courriel (RIG v2 n'en propose pas pour « DI », OPE_COURRIER_RECLAMATION.cs:208-210).
+    /// </summary>
+    private static async Task<(Courriel? Courriel, List<ChampEnErreur> Erreurs)> CanalAsync(GesteEnCours geste, ModeleCourrierLu modele, DemandeCourrier demande,
+                                                                                         CancellationToken ct)
+    {
+        var erreurs = new List<ChampEnErreur>();
+        var canal = demande.Canal?.Trim().ToLowerInvariant() ?? "";
+        if (canal.Length == 0 || canal == RoutesCourriers.CanalCourrier) return (null, erreurs);
+        if (canal != RoutesCourriers.CanalCourriel)
+        {
+            erreurs.Add(IssueGeste.Champ(Section, ChampCanal,
+                $"Canal « {demande.Canal} » inconnu : {RoutesCourriers.CanalCourrier} ou {RoutesCourriers.CanalCourriel}."));
+            return (null, erreurs);
+        }
+        if (!modele.AvecDestinataire)
+        {
+            erreurs.Add(IssueGeste.Champ(Section, ChampCanal,
+                $"Le courrier « {modele.Libelle} » va au document interne, sans destinataire : il ne part pas par courriel."));
+            return (null, erreurs);
+        }
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        if (new[] { "DMNED_ENVOI_PAR_MAIL", "DMNED_ADRESSE_MAIL_DESTINATAIRE", "DMNED_EMAIL_TYPE" }.Where(c => !colonnes.Contains(c)).ToArray() is { Length: > 0 } manque)
+        {
+            erreurs.Add(IssueGeste.Champ(Section, ChampCanal,
+                $"La base du greffe ne porte pas l'envoi d'une édition par courriel (v2.DEMANDE_EDITION sans {string.Join(", ", manque)})."));
+            return (null, erreurs);
+        }
+        var adresse = AdresseCourriel.Nettoyer(demande.Courriel);
+        var type = demande.ModeleCourriel?.Trim() ?? "";
+        if (AdresseCourriel.PremiereFausse(adresse) is { } faux) erreurs.Add(IssueGeste.Champ(Section, ChampCourriel, EcrivainEditionsAttente.CourrielIncorrect(faux)));
+        if (adresse.Length == 0) erreurs.Add(IssueGeste.Champ(Section, ChampCourriel, EcrivainEditionsAttente.CourrielVide(adresse)));
+        if (type.Length == 0) erreurs.Add(IssueGeste.Champ(Section, ChampModeleCourriel, EcrivainEditionsAttente.SansModeleCourriel(type)));
+        else if (!await EcrivainEditionsAttente.ModeleExisteAsync(geste, type, ct))
+            erreurs.Add(IssueGeste.Champ(Section, ChampModeleCourriel, EcrivainEditionsAttente.ModeleCourrielInconnu(type)));
+        return (erreurs.Count == 0 ? new Courriel(adresse, type) : null, erreurs);
+    }
+
+    /// <summary>
+    /// ECRIT LA DEMANDE COURRIER du courrier (lot 24) : close (DemandeClotureeV2 : numero DMD, arrivee AUT, categorie, ligne du rapport), au nom du
+    /// dossier, rattachee comme RIG v2 rattache la demande d'un courrier. Un dossier RCS : DMND_ID_DSRCS et son numero de gestion
+    /// (PROC_COURRIER._RattacherDemande, :134-139 ; le VB6 le faisait sur 66 069 des 66 107 demandes COURRIER de recette, contexte.md). Une
+    /// instance ou une procedure collective : l'affaire de l'entite (DMND_ID_AFFRE, la ou la V3 retrouve les demandes judiciaires :
+    /// LectureAffaires) et son numero (role, numero de PC) en indicatif -- ecart nomme : RIG v2 n'ecrit ce courrier que dans la demande du
+    /// processus judiciaire ouvert (MJUD, CJUD...), la barre de la V3 n'en a pas. Rend la demande, sa trace « a cree », ou le refus.
+    /// </summary>
+    private static async Task<(DemandeClotureeV2.Ecrite? Demande, TraceGeste? Trace, string? Refus)> DemandeAsync(GesteEnCours geste, Dossier d,
+        ModeleCourrierLu modele, CancellationToken ct)
+    {
+        int? affaire = null;
+        var (table, colonneAffaire, colonneId) = d.Entite switch
+        {
+            RoutesCourriers.EntiteInstance => ("v2.INSTANCE", "INSTN_ID_AFFRE", "INSTN_ID_INSTN"),
+            RoutesCourriers.EntiteProcedureCollective => ("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_AFFRE", "PRCLL_ID_PRCLL"),
+            _ => ("", "", ""),
+        };
+        if (table.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, table, colonneAffaire, ct))
+        {
+            await using var r = await geste.LireAsync($"SELECT {colonneAffaire} FROM {table} WHERE {colonneId} = @id", ct,
+                                                      new SqlParameter("@id", int.Parse(d.Id, CultureInfo.InvariantCulture)));
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) affaire = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
+        }
+        var nom = d.Nom.Length > 0 ? d.Nom : d.Numero;
+        var (ecrite, refus) = await DemandeClotureeV2.EcrireAsync(geste, RoutesCourriers.ProcessusCourrier, nom, affaire, ct);
+        if (ecrite is null) return (null, null, refus);
+        var rattachement = new List<string>();
+        var parametres = new List<SqlParameter> { new("@d", ecrite.Id) };
+        if (d.Entite == RoutesCourriers.EntiteDossierRcs && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_ID_DSRCS", ct))
+        {
+            rattachement.Add("DMND_ID_DSRCS = @dossier");
+            parametres.Add(new SqlParameter("@dossier", int.Parse(d.Id, CultureInfo.InvariantCulture)));
+        }
+        if (d.Numero.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_NUM_INDICATIF", ct))
+        {
+            rattachement.Add("DMND_NUM_INDICATIF = @indicatif");
+            parametres.Add(new SqlParameter("@indicatif", d.Numero.Length > 14 ? d.Numero[..14] : d.Numero));
+        }
+        if (rattachement.Count > 0)
+            await geste.EcrireAsync($"UPDATE v2.DEMANDE SET {string.Join(", ", rattachement)} WHERE DMND_ID_DMND = @d", ct, [.. parametres]);
+        var objet = $"la demande {ecrite.Numero} du courrier « {modele.Libelle} » de {d.Libelle}";
+        return (ecrite, new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, ecrite.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                                       new { ecrite.Numero, Processus = RoutesCourriers.ProcessusCourrier, d.Entite, Dossier = d.Id, Affaire = affaire,
+                                             Indicatif = d.Numero, Etat = "V" }), null);
     }
 
     /// <summary>

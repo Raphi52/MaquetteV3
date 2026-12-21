@@ -16,11 +16,12 @@ public static class RoutesCourriers
     public const string Modeles = "/socle/greffes/{greffe}/courriers/modeles";
 
     /// <summary>
-    /// POST, corps <see cref="DemandeCourrier"/> : ECRIRE le courrier -- la demande PROC_COURRIER du dossier, l'edition du modele
-    /// (v2.DEMANDE_EDITION, son parametre d'edition) avec son destinataire et, pour le courrier libre, le texte saisi, puis son document
-    /// produit en PDF par le moteur commun (GED_RIG). Rend un ResultatGeste : Editions[0].IdEdition ouvre le document
-    /// (RoutesEcransGeneres.DocumentEdition). 422 refus (rien d'ecrit), 403 sans la fonction de RIG v2 (<see cref="FonctionLibre"/> ou
-    /// <see cref="FonctionType"/>).
+    /// POST, corps <see cref="DemandeCourrier"/> : ECRIRE le courrier -- la demande <see cref="ProcessusCourrier"/> close, rattachee au dossier
+    /// (lot 24 : comme PROC_COURRIER de RIG v2), l'edition du modele posee sur elle (v2.DEMANDE_EDITION, son parametre d'edition) avec son
+    /// destinataire, son canal (<see cref="CanalCourrier"/> ou <see cref="CanalCourriel"/> et son modele de courriel) et, pour le courrier
+    /// libre, le texte saisi, puis son document produit en PDF par le moteur commun (GED_RIG). Rend un ResultatGeste : Editions[0].IdEdition
+    /// ouvre le document (RoutesEcransGeneres.DocumentEdition). 422 refus (rien d'ecrit), 403 sans la fonction de RIG v2
+    /// (<see cref="FonctionLibre"/> ou <see cref="FonctionType"/>).
     /// </summary>
     public const string Ecrire = "/socle/greffes/{greffe}/courriers";
 
@@ -59,6 +60,14 @@ public static class RoutesCourriers
     /// <summary>Les entites dont la V3 ecrit les courriers (<see cref="DemandeCourrier.Entite"/>) : les codes d'entite source de RIG v2.</summary>
     public const string EntiteInstance = "INSTANCE", EntiteProcedureCollective = "PROC_COLL", EntiteDossierRcs = "DOSSIER_RCS";
 
+    /// <summary>Le code processus de la demande d'un courrier : PROC_COURRIER de RIG v2 la cree au code COURRIER, pour le courrier vide comme
+    /// pour le courrier divers (MetierCodeProcessus, PROC_COURRIER.Designer.cs:91).</summary>
+    public const string ProcessusCourrier = "COURRIER";
+
+    /// <summary>Les canaux d'un courrier (<see cref="DemandeCourrier.Canal"/>), ceux que le tableau d'edition lot 2 de RIG v2 propose a la
+    /// validation : imprime et poste, ou envoye par courriel (DMNED_ENVOI_PAR_MAIL, son adresse et son modele de courriel).</summary>
+    public const string CanalCourrier = "courrier", CanalCourriel = "courriel";
+
     /// <summary>L'adresse de <see cref="Modeles"/> pour ce dossier.</summary>
     public static string ModelesPour(string greffe, string entite, string id)
         => Modeles.Replace("{greffe}", Uri.EscapeDataString(greffe)) + $"?entite={Uri.EscapeDataString(entite)}&id={Uri.EscapeDataString(id)}";
@@ -73,7 +82,10 @@ public static class RoutesCourriers
 /// <summary>Les courriers d'un dossier : son entite et son numero lisible, puis les modeles proposes.</summary>
 /// <param name="Entite">L'entite source de RIG v2 : INSTANCE, PROC_COLL, PREVENTION, MESURE ou DOSSIER_RCS.</param>
 /// <param name="Dossier">Le numero et le nom du dossier, tels que le courrier les reprend.</param>
-public sealed record CourriersProposes(string Entite, string IdSource, string Dossier, ModeleCourrierLu[] Modeles);
+/// <param name="ModelesCourriel">Les modeles de courriel du greffe que le canal <see cref="RoutesCourriers.CanalCourriel"/> propose (lot 24) :
+/// ceux du tableau des editions (LecteurEditionsAttente.ModelesCourrielAsync, sans ceux reserves a Amitel pour un autre agent).</param>
+public sealed record CourriersProposes(string Entite, string IdSource, string Dossier, ModeleCourrierLu[] Modeles,
+                                       ModeleCourrielEdition[]? ModelesCourriel = null);
 
 /// <summary>Un courrier qu'on peut ecrire a partir du dossier.</summary>
 /// <param name="Code">COUJU_CODE (ou COURRIER_DIV pour un dossier RCS).</param>
@@ -92,8 +104,11 @@ public sealed record ModeleCourrierLu(string Code, string Libelle, string Parame
 /// <param name="Destinataire">Sa designation (exigee si le modele a un destinataire).</param>
 /// <param name="Adresse">Son adresse, une ligne par ligne (« \n ») : exigee avec un destinataire.</param>
 /// <param name="Texte">Le corps du courrier libre (exige pour lui, ignore pour un courrier type).</param>
+/// <param name="Canal"><see cref="RoutesCourriers.CanalCourrier"/> (null : celui-ci) ou <see cref="RoutesCourriers.CanalCourriel"/> -- alors
+/// <paramref name="Courriel"/> (les adresses, separees par « ; ») et <paramref name="ModeleCourriel"/> (un type de v2.EMAIL_MODEL) sont exiges,
+/// par les regles du tableau des editions de RIG v2.</param>
 public sealed record DemandeCourrier(string Entite, string IdSource, string Modele, string? Destinataire = null, string? Adresse = null,
-                                     string? Texte = null);
+                                     string? Texte = null, string? Canal = null, string? Courriel = null, string? ModeleCourriel = null);
 
 /// <summary>Les etiquettes a editer.</summary>
 /// <param name="Nature"><see cref="RoutesCourriers.NatureInstances"/> ou <see cref="RoutesCourriers.NatureDeclarations"/>.</param>
