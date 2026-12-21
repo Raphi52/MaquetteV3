@@ -10,6 +10,7 @@
 // Maquette : D:\AutoWinOS\.autowin-tmp\conv-2477\generer3.mjs (v3) ; preuve : FicheSommaire.test.tsx.
 
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ListeModerne } from '../../composants/ListeModerne'
 import { EcranVisible } from '../../plan/visibilite'
 import type { MarcheEcranVue } from '../../plan/types'
 import { Sections, champLu, requisDeSection, type Erreurs, type FicheVue, type Saisies } from './commun'
@@ -31,12 +32,20 @@ export interface Passeport {
   source?: string | null | undefined
 }
 
-export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, tourRouges = 0, passeport }: {
+// DEUX PANNEAUX, COMME COMMANDES WEB (demande du 21/12/2026, conv-3024, sur « Correction d'instance ») : le passeport et la section ne
+// partagent plus une seule carte. Rendus en fragment, ils tombent DIRECTEMENT sous la racine de la forme (.rig-eg) : le passeport en
+// aside.rig-panneau, la section dans la liste moderne, que HabitDesListes habille en panneau ; ce qui va au-dessus de la section (notes,
+// gestes) vient par entete, ce qui va dessous (annonce, pied Enregistrer / Vérifier) par children.
+export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, tourRouges = 0, passeport, etiquette, entete, children }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture: boolean
   fiche: FicheVue | null; erreurs: Erreurs
   /** Le compte des poses de rouges (useErreurs().tour) : un refus ou un controle, jamais un retrait pendant la frappe. */
   tourRouges?: number
   passeport: Passeport
+  /** Le nom du panneau de la section, pour les lecteurs d'ecran. */
+  etiquette: string
+  entete?: ReactNode
+  children?: ReactNode
 }) {
   const [active, poserActive] = useState<string | undefined>(sections[0]?.titre)
   const enRouge = (titre: string | undefined) => titre !== undefined && Object.keys(erreurs).some((k) => k === titre || k.startsWith(`${titre} › `))
@@ -85,8 +94,8 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
   const requis = sections.reduce((n, s) => n + requisDe(s), 0)
 
   return (
-    <div className="rig-eg-fiche" ref={racine}>
-      <aside className="rig-eg-passeport" aria-label="Passeport de la fiche">
+    <>
+      <aside className="rig-eg-passeport rig-panneau" aria-label="Passeport de la fiche">
         <button type="button" className="rig-eg-passeport__retour" onClick={passeport.retour}>← Résultats</button>
         <div className="rig-eg-passeport__identite">
           <span className="rig-eg-passeport__procedure">{passeport.procedure}</span>
@@ -122,8 +131,14 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
           </span>
         </div>
       </aside>
-      <Sections sections={sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={erreurs} changer={changer}
-                onglets={{ montree: active }} />
-    </div>
+      <ListeModerne etiquette={etiquette}>
+        {entete}
+        <div className="rig-eg-fiche" ref={racine}>
+          <Sections sections={sections} saisies={saisies} lecture={lecture} fiche={fiche} erreurs={erreurs} changer={changer}
+                    onglets={{ montree: active }} />
+        </div>
+        {children}
+      </ListeModerne>
+    </>
   )
 }

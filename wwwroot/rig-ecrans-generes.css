@@ -383,23 +383,21 @@
 
 /* LA FICHE EN « PASSEPORT ET ONGLETS » (meme /draft ; web/src/ecrans/formes/FicheSommaire.tsx, Fiche et Consultation ; il remplace le
    sommaire sombre aux cartes de conv-2476). A gauche, le passeport, dans la teinte du panneau : retour,
-   objet ouvert, sections numerotees, etat et source a son pied. Il reste en vue quand la section defile (sticky dans la carte .rig-lm,
-   qui defile). A droite, sur le fond du panneau, la section montree : son rang, son titre en grand, sa consigne, ses deux zones.
+   objet ouvert, sections numerotees, etat et source a son pied. Il reste en vue quand la section defile (son propre panneau, hors de
+   la carte .rig-lm qui defile). A droite, sur le fond du panneau, la section montree : son rang, son titre en grand, sa consigne, ses deux zones.
    Elle remplit la carte (flex 1, la carte est une colonne) : sinon, sous une section courte, le reste de la carte restait une grande
    zone blanche vide, avec le pied d'enregistrement colle en haut (capture de Raphael, conv-2480, 11/12/2026). */
-.rig-eg-fiche {
-  flex: 1 0 auto;
-  display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 16px; align-items: start;
-  padding: 12px 14px 14px;
-  border-top: 1px solid var(--rig-bord-faible); border-bottom: 1px solid var(--rig-bord-faible);
-}
+/* DEUX PANNEAUX, COMME COMMANDES WEB (conv-3024, 21/12/2026) : le passeport et la carte de la section sont deux zones .rig-panneau
+   cote a cote sous la racine (.rig-eg > .rig-panneau : coins de 18 px), separees par le fond peint ; la matiere des panneaux vient de
+   rig-panneaux.css, jamais d'ici (web/README.md, « Habit des ecrans », regle 3). Le passeport defile seul s'il depasse. */
+.rig-proc__corps.rig-eg:has(> .rig-eg-passeport) { grid-template-columns: 252px minmax(0, 1fr); }
+.rig-eg-fiche { flex: 1 0 auto; padding: 16px 18px 14px; }
 .rig-eg-fiche > .rig-eg-sections { padding: 2px 4px 0 0; gap: 0; }
 .rig-eg-passeport {
-  position: sticky; top: 0;
-  display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0;
+  align-self: start; max-height: calc(100% - 2 * var(--rig-esp-3)); overflow: auto;
+  margin: var(--rig-esp-3) 0 var(--rig-esp-3) var(--rig-esp-3);
   padding: 14px 10px 12px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--rig-texte) 5%, transparent);
   color: var(--rig-texte-2);
 }
 .rig-eg-passeport__retour {
@@ -466,8 +464,8 @@
    une ligne. fix-ok: relecture du 11/12/2026 (run judge-implemente-3-saisir-lire-toutes-mxj6q9dg) -- le pied etait masque : l'etat de
    l'objet et « Fiche lue dans la base » disparaissaient sous 900 px, quand l'ancienne barre d'outils les montrait toujours. */
 @media (max-width: 900px) {
-  .rig-eg-fiche { grid-template-columns: minmax(0, 1fr); }
-  .rig-eg-passeport { position: static; padding: 8px; gap: 8px; }
+  .rig-proc__corps.rig-eg:has(> .rig-eg-passeport) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .rig-eg-passeport { margin: var(--rig-esp-3) var(--rig-esp-3) 0; padding: 8px; gap: 8px; }
   .rig-eg-sommaire { flex-direction: row; flex-wrap: wrap; gap: 4px; padding-top: 8px; }
   .rig-eg-sommaire__entree { width: auto; max-width: 100%; }
   .rig-eg-passeport__pied { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding-top: 7px; }

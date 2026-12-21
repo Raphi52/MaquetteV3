@@ -8,7 +8,7 @@
 // ouvert et ses sections numerotees dans le passeport, une section a la fois, ses valeurs en tuiles « À lire ».
 
 import { useState } from 'react'
-import { ListeModerne, PointEtat } from '../../composants/ListeModerne'
+import { PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { Resultats } from './Resultats'
 import { FicheSommaire } from './FicheSommaire'
@@ -40,26 +40,27 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const retour = () => { fermerOuverteParGeste(); poserOuverte(null); annoncer(null) }
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Consultation">
-      <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
-        {gestes.length > 0 && <div className="rig-lm-outils">
-          <span className="rig-eg-espace" />
-          {/* Le bouton de la fiche quand c'est un geste (Exporter, Signaler, Archiver...) ; « Valider » ou « Rechercher »
-              n'en sont pas sur une fiche en lecture. fix-ok: mesure (releve des 11 descripteurs Consultation) -- aucun
-              ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : d.gestes seul
-              n'affichait rien. */}
-          {gestes.map((g) => (
-            <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g, sel)}>{g}</button>
-          ))}
-        </div>}
-        <Annonce texte={annonce} />
-        {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
-        <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null}
-                       erreurs={AUCUN_ROUGE} passeport={{
-                         procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour,
-                         etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
-                         source: fiche?.fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
-                       }} />
-      </ListeModerne>
+      {/* Le passeport et la section en deux panneaux, comme la Fiche (FicheSommaire.tsx). */}
+      <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={{}} changer={() => {}} lecture fiche={fiche?.fiche ?? null}
+                     erreurs={AUCUN_ROUGE} etiquette={`${d.titre} — ${sel.nom}`} passeport={{
+                       procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour,
+                       etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
+                       source: fiche?.fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
+                     }}
+                     entete={<>
+                       {gestes.length > 0 && <div className="rig-lm-outils">
+                         <span className="rig-eg-espace" />
+                         {/* Le bouton de la fiche quand c'est un geste (Exporter, Signaler, Archiver...) ; « Valider » ou « Rechercher »
+                             n'en sont pas sur une fiche en lecture. fix-ok: mesure (releve des 11 descripteurs Consultation) -- aucun
+                             ne declare de Gestes, leur geste V2 est leur bouton Valider (« Exporter », « Signaler »...) : d.gestes seul
+                             n'affichait rien. */}
+                         {gestes.map((g) => (
+                           <button key={g} type="button" className="rig-lm-outil" onClick={() => agir(g, sel)}>{g}</button>
+                         ))}
+                       </div>}
+                       <Annonce texte={annonce} />
+                       {fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
+                     </>} />
     </div>
   )
 }

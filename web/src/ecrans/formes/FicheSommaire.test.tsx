@@ -71,11 +71,18 @@ const section = (c: HTMLElement, titre: string) => c.querySelector<HTMLElement>(
 const montrees = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('section.rig-eg-onglet')].filter((s) => !s.hidden).map((s) => s.getAttribute('aria-label'))
 const bouton = (c: HTMLElement, texte: string) => [...c.querySelectorAll('button')].find((b) => b.textContent === texte)!
 
-it('la fiche ouverte, son sommaire et les deux zones partagent les couleurs d’un seul panneau', async () => {
+it('la fiche ouverte : le passeport et la section sont deux panneaux côte à côte, comme Commandes web', async () => {
   const { c } = await ouvrir()
   const fiche = c.querySelector('.rig-eg-fiche')!
+  // Deux zones sous la racine, chacune son panneau (web/README.md, « Habit des écrans ») ; rien d'autre n'y tombe sur la peinture.
+  expect([...c.querySelectorAll('.rig-eg > *')].map((e) => [e.tagName, e.classList.contains('rig-panneau')]))
+    .toEqual([['ASIDE', true], ['SECTION', true]])
+  expect(passeport(c).parentElement).toBe(c.querySelector('.rig-eg'))
   expect(fiche.closest('.rig-panneau')).toBe(c.querySelector('.rig-eg > .rig-lm'))
   expect(fiche.querySelector('.rig-panneau')).toBeNull()
+  expect(passeport(c).querySelector('.rig-panneau')).toBeNull()
+  expect(c.querySelector('.rig-eg > .rig-lm .rig-eg-principaux')).not.toBeNull()
+  expect(horsDuPanneau(passeport(c), lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css')), jetonsDuPanneauCss())).toEqual([])
   expect(fiche.querySelector('.rig-eg-saisir input')).not.toBeNull()
   expect(fiche.querySelector('.rig-eg-lire .rig-eg-lu__valeur')).not.toBeNull()
   const regles = lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css'))
@@ -191,7 +198,7 @@ describe('Fiche : le passeport et l’anneau comptent les memes champs requis', 
       lu('Date de l’acte', '2026-10-06'), lu('Avec délai', ''), lu('Délai', ''), lu('Clos', 'oui'), lu('Motif', ''),
     ] }] } as unknown as FicheVue
     const { container: c } = render(
-      <FicheSommaire sections={sections} saisies={{}} changer={() => {}} lecture={false} fiche={fiche} erreurs={{}}
+      <FicheSommaire sections={sections} saisies={{}} changer={() => {}} lecture={false} fiche={fiche} erreurs={{}} etiquette="X"
                      passeport={{ procedure: 'Instance judiciaire', nom: 'X', retour: () => {}, etat: null }} />)
     expect(c.querySelector('section[aria-label="Instance"] .rig-eg-requis')!.textContent).toBe('Champs requis 1 / 1')
     expect(entree(c, 'Instance').querySelector('.rig-eg-sommaire__compte')!.textContent).toBe('1 requis')

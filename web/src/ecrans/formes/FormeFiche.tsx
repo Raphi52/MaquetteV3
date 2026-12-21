@@ -29,7 +29,7 @@
 // en champs a saisir et valeurs a lire -- FicheSommaire.tsx et Sections (commun.tsx).
 
 import { useState } from 'react'
-import { ListeModerne, PiedListe, PointEtat } from '../../composants/ListeModerne'
+import { PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { FicheParLot } from './FicheParLot'
 import { FicheSommaire } from './FicheSommaire'
@@ -167,19 +167,20 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const gestes = lecture ? [] : d.gestes
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
-      <ListeModerne etiquette={`${d.titre} — ${sel.nom}`}>
-        {fiche?.lectureSeule && fiche.motif
-          ? <p className="rig-eg-note" role="note">Fiche en lecture seule : {fiche.motif}.</p>
-          : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
-        {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
-        {/* Le passeport et une section a la fois (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
-        <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
-                       erreurs={rouges.erreurs} tourRouges={rouges.tour} changer={changer}
-                       passeport={{
-                         procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour: fermer,
-                         etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
-                         source: fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
-                       }} />
+      {/* Le passeport et une section a la fois, en deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
+      <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
+                     erreurs={rouges.erreurs} tourRouges={rouges.tour} changer={changer} etiquette={`${d.titre} — ${sel.nom}`}
+                     passeport={{
+                       procedure: d.titre, nom: sel.nom, precisions: sel.precisions, retour: fermer,
+                       etat: <PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? sel.etat}</PointEtat>,
+                       source: fiche ? `Fiche lue dans la base du greffe${vue?.greffe ? ` ${vue.greffe}` : ''}.` : null,
+                     }}
+                     entete={<>
+                       {fiche?.lectureSeule && fiche.motif
+                         ? <p className="rig-eg-note" role="note">Fiche en lecture seule : {fiche.motif}.</p>
+                         : lecture && !fiche && <p className="rig-eg-note" role="note">Fiche figée ({etat?.libelle ?? sel.etat}) : elle s’ouvre en lecture seule.</p>}
+                       {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
+                     </>}>
         <Annonce texte={annonce} />
         {(enregistrable || gestes.length > 0) && (
           <PiedListe>
@@ -195,7 +196,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
             ))}
           </PiedListe>
         )}
-      </ListeModerne>
+      </FicheSommaire>
     </div>
   )
 }
