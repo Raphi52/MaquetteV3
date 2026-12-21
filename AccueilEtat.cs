@@ -27,15 +27,17 @@ public static class ThemesRig
 
     public static readonly IReadOnlyList<ThemeRig> Tous =
     [
-        new("clair",     "Clair",            "#EEF0F4"),
-        new("sombre",    "Sombre",           "#1E1E1E"),
-        new("violet",    "Violet pilules",   "#F3F4F8"),
-        new("orange",    "Noir et orange",   "#EFEFF0"),
-        new("argile",    "Argile et corail", "#E6E1DB"),
-        new("barbie",    "Barbie",           "#FFF0F7"),
-        new("petale",    "Pétale poudré",    "#FAF1F2"),
-        new("rosenoir",  "Rose et noir",     "#F6EFF0"),
-        new("framboise", "Nuit framboise",   "#221A1F"),
+        // Les neuf matieres portent le nom de leur fond, comme les tableaux (21/12/2026). Avant : Clair, Sombre,
+        // Violet pilules, Noir et orange, Argile et corail, Barbie, Petale poudre, Rose et noir, Nuit framboise.
+        new("clair",     "Marbre blanc",     "#EEF0F4"),
+        new("sombre",    "Soie bleu nuit",   "#1E1E1E"),
+        new("violet",    "Encre bleue",      "#F3F4F8"),
+        new("orange",    "Prairie",          "#EFEFF0"),
+        new("argile",    "Papier découpé",   "#E6E1DB"),
+        new("barbie",    "Lagon rose",       "#FFF0F7"),
+        new("petale",    "Marbre rose",      "#FAF1F2"),
+        new("rosenoir",  "Encre rose",       "#F6EFF0"),
+        new("framboise", "Soie framboise",   "#221A1F"),
 
         // Les vingt tableaux vivants (17/12/2026, conv-2681) : dix de jour, dix de nuit. Leur fond est calcule (npm run charte).
         new("sakura",    "Cerisier",        "#FCF4F6"),

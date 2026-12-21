@@ -9,7 +9,6 @@ import { arreter, type GesteAccueil, type MatierePanneaux, type PanneauTuilesVue
 // Une seule image pour toutes les vignettes, dans l'ordre de FONDS : « npm run fonds -- --vignettes » la refait depuis les
 // vrais fonds. Seul le fond choisi occupe la carte graphique.
 const vignettes = Object.keys(FONDS)
-const nomsCourts: Record<string, string> = { petale: 'Pétale', framboise: 'Framboise' }
 const estTableau = (code: string) => FONDS[code]?.matiere === 'tableau'
 
 function Apercus({ titre, themes, panneau, geste }: { titre: string, themes: PanneauTuilesVue['themes'], panneau: PanneauTuilesVue, geste: GesteAccueil }) {
@@ -21,7 +20,7 @@ function Apercus({ titre, themes, panneau, geste }: { titre: string, themes: Pan
         {themes.map(({ code, libelle }) => (
           <button type="button" key={code} aria-pressed={panneau.theme === code} onClick={() => geste('theme', code)}>
             <span aria-hidden="true"><i style={{ backgroundPositionY: `${100 * vignettes.indexOf(code) / (vignettes.length - 1)}%` }} /></span>
-            {nomsCourts[code] ?? libelle}
+            {libelle}
           </button>
         ))}
       </div>
