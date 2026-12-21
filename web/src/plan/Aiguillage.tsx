@@ -204,7 +204,7 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       if (ecran.descripteur)
         return <EcranGenere key={ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code} descripteur={ecran.descripteur}
                             ouverture={ecran.ouverture ?? null}
-                            ouvrir={(o) => plan('ouvrirEcran', o)} />
+                            ouvrir={(o) => plan('ouvrirEcran', o)} ouvrirDossier={ouvrirParNumero} />
       return <EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />
   }
 }

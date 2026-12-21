@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { EcranGenere } from '../EcranGenere'
-import { TableLignes, type LigneTenue } from './commun'
+import { TableLignes, dossierDeLigne, type LigneTenue } from './commun'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 
@@ -76,5 +76,83 @@ describe('Un clic sur une ligne d’écran généré fait quelque chose', () => 
   it('ni détail, ni case, ni ouverture : la ligne est inerte (ni main ni voile au survol)', () => {
     const { container } = render(<TableLignes d={d} vue={null} lignes={[tenue(axe, 0)]} total={1} />)
     expect(rangee(container, 'AXE SAS').className).toContain('rig-table__ligne--inerte')
+  })
+})
+
+// L'OUVERTURE DU DOSSIER (conv-3050, suite : « une liste et on consulte et c tout ? » -- « ouai fais ca ») : dans la page, un clic sur une
+// ligne de file ouvre le dossier qu'elle nomme -- par son numero de gestion, ou par son SIREN que la base traduit (EcranGenere.Dossier).
+describe('File : un clic sur une ligne ouvre le dossier qu’elle nomme', () => {
+  const parSiren: LigneEcranVue = { ...axe, nom: 'PALEOTIME · SIREN 491 934 055' }
+  const parGestion: LigneEcranVue = { ...sldi, nom: 'EPSILON SARL · 2001 B 00005' }
+  const sansNumero: LigneEcranVue = { ...sldi, nom: 'Pli 12', id: 'pli:12' }
+  const lignesDeLaBase = (lignes: LigneEcranVue[]) => () => ({ mode: 'base', message: null, greffe: '3801', lignes, exemples: [] })
+
+  it('par son SIREN : la base donne son numéro de gestion, la page ouvre ce dossier', async () => {
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': lignesDeLaBase([parSiren]),
+      'EcranGenere.Dossier': () => ({ numero: '2008B00417', message: null }),
+    })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranGenere descripteur={relances} ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(rangee(container, 'PALEOTIME')).toBeTruthy())
+    fireEvent.click(within(rangee(container, 'PALEOTIME')).getByText('PALEOTIME'))
+    await waitFor(() => expect(ouvrirDossier).toHaveBeenCalledWith('2008B00417'))
+    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Dossier', '491 934 055')
+    // Le clic ouvre le dossier : il ne deplie plus la ligne (le chevron garde l'explication de la procedure).
+    expect(container.querySelector('.rig-eg-detail')).toBeNull()
+    expect(container.textContent).toContain('Un clic ouvre le dossier')
+  })
+
+  it('par son numéro de gestion : ouvert tout de suite, sans chercher ; aussi par « Ouvrir le dossier » du menu « … »', async () => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': lignesDeLaBase([parGestion]) })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranGenere descripteur={relances} ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(rangee(container, 'EPSILON SARL')).toBeTruthy())
+    fireEvent.click(within(rangee(container, 'EPSILON SARL')).getByText('EPSILON SARL'))
+    expect(ouvrirDossier).toHaveBeenCalledWith('2001B00005')
+    fireEvent.click(within(rangee(container, 'EPSILON SARL')).getByRole('button', { name: /^Actions/ }))
+    fireEvent.click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Ouvrir le dossier')!)
+    expect(ouvrirDossier).toHaveBeenCalledTimes(2)
+    expect(pont.appels).not.toHaveBeenCalledWith('EcranGenere.Dossier', expect.anything())
+  })
+
+  it('un SIREN sans dossier dans la base : le motif en refus, rien ne s’ouvre', async () => {
+    installerFauxPont({
+      'EcranGenere.Lignes': lignesDeLaBase([parSiren]),
+      'EcranGenere.Dossier': () => ({ numero: null, message: 'Aucun dossier RCS au SIREN 491 934 055 dans la base du greffe 3801.' }),
+    })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranGenere descripteur={relances} ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(rangee(container, 'PALEOTIME')).toBeTruthy())
+    fireEvent.click(within(rangee(container, 'PALEOTIME')).getByText('PALEOTIME'))
+    await waitFor(() => expect(container.querySelector('.rig-eg-annonce')?.textContent)
+      .toBe('Refus Aucun dossier RCS au SIREN 491 934 055 dans la base du greffe 3801.'))
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+  })
+
+  it('une ligne qui ne nomme aucun dossier, ou une ligne d’exemple : le clic déplie son détail, comme avant', async () => {
+    installerFauxPont({ 'EcranGenere.Lignes': lignesDeLaBase([sansNumero]) })
+    const ouvrirDossier = vi.fn()
+    const { container, unmount } = render(<EcranGenere descripteur={relances} ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(rangee(container, 'Pli 12')).toBeTruthy())
+    fireEvent.click(within(rangee(container, 'Pli 12')).getByText('Pli 12'))
+    expect(container.querySelector('.rig-eg-detail')).not.toBeNull()
+    unmount()
+    retirerFauxPont()
+
+    installerFauxPont({ 'EcranGenere.Lignes': () => ({ mode: 'exemple', message: null, greffe: null, lignes: [parSiren], exemples: ['DBE non déposée'] }) })
+    const exemple = render(<EcranGenere descripteur={relances} ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(rangee(exemple.container, 'PALEOTIME')).toBeTruthy())
+    fireEvent.click(within(rangee(exemple.container, 'PALEOTIME')).getByText('PALEOTIME'))
+    expect(exemple.container.querySelector('.rig-eg-detail')).not.toBeNull()
+    expect(ouvrirDossier).not.toHaveBeenCalled()
+  })
+
+  it('dossierDeLigne : le numéro de gestion d’abord, collé ; sinon le SIREN tel qu’affiché ; sinon rien', () => {
+    expect(dossierDeLigne('BANDE JAUNE · SIREN 984 398 883')).toEqual({ siren: '984 398 883' })
+    expect(dossierDeLigne('EPSILON SARL · 2001 B 00005')).toEqual({ gestion: '2001B00005' })
+    expect(dossierDeLigne('ALEX K · 2000B00131 · SIREN 429 460 983')).toEqual({ gestion: '2000B00131' })
+    expect(dossierDeLigne('Pli 12')).toBeNull()
+    expect(dossierDeLigne('Facture BODACC 2026-000123 · Annonces')).toBeNull()
   })
 })

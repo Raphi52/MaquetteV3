@@ -485,8 +485,9 @@ public sealed partial class SessionPlanTravail
     public Task RechercheDossierRcs { get; private set; } = Task.CompletedTask;
 
     /// <summary>Un dossier RCS lu dans la base : son numero de gestion tel que la base l'ecrit, son SIREN en chiffres, sa
-    /// denomination.</summary>
-    private sealed record DossierRcsLu(string Numero, string Siren, string Denomination);
+    /// denomination, et s'il est radie (l'etat « Validee » de sa ligne, regle d'etat de LecteurDossierRcs.cs) : un SIREN peut porter
+    /// un dossier radie et un dossier vivant, l'ouverture depuis une ligne de liste prend le vivant (EcranGenere.Dossier, conv-3050).</summary>
+    internal sealed record DossierRcsLu(string Numero, string Siren, string Denomination, bool Radie = false);
 
     /// <summary>Ce que la base a rendu pour chaque numero cherche (cle : greffe et numero plie) ; null tant que sa reponse
     /// n'est pas arrivee.</summary>
@@ -544,24 +545,28 @@ public sealed partial class SessionPlanTravail
     }
 
     /// <summary>Les dossiers RCS que porte <paramref name="numero"/> dans la base du greffe <paramref name="greffe"/> : la
-    /// recherche de l'ecran « Dossier RCS » par son critere « Numéro », puis la fiche de chaque dossier trouve.</summary>
-    private static async Task<DossierRcsLu[]> DossiersRcsAsync(ClientServeur serveur, string greffe, string numero)
+    /// recherche de l'ecran « Dossier RCS » par son critere « Numéro », puis la fiche de chaque dossier trouve. Partagee avec
+    /// l'ouverture du dossier d'une ligne de liste (EcranGenere.Dossier, conv-3050).</summary>
+    internal static async Task<DossierRcsLu[]> DossiersRcsAsync(ClientServeur serveur, string greffe, string numero)
     {
         var recherche = new RechercheEcran(null, new Dictionary<string, string> { [CritereNumeroDossier] = numero });
         var lignes = await serveur.LireAsync<LignesEcran>(RoutesEcransGeneres.Pour(greffe, ProcDossierRcs, recherche));
         var lus = new List<DossierRcsLu>();
-        foreach (var id in lignes.Lignes.Where(l => l.Groupe == GroupeDossierRcs).Select(l => l.Id).OfType<string>().Take(MaxDossiersRcs))
+        foreach (var ligne in lignes.Lignes.Where(l => l.Groupe == GroupeDossierRcs && l.Id is not null).Take(MaxDossiersRcs))
         {
-            var fiche = await serveur.LireAsync<FicheEcran>(RoutesEcransGeneres.FichePour(greffe, ProcDossierRcs, id));
+            var fiche = await serveur.LireAsync<FicheEcran>(RoutesEcransGeneres.FichePour(greffe, ProcDossierRcs, ligne.Id!));
             var identite = fiche.Sections.FirstOrDefault(s => s.Titre == SectionIdentite)?.Champs ?? [];
             string Champ(string libelle) => identite.FirstOrDefault(c => c.Libelle == libelle)?.Valeur.Trim() ?? "";
             var gestion = GestionDeLaBase(Champ(ChampGestion));
             if (gestion.Length == 0) continue;
             lus.Add(new DossierRcsLu(gestion, AffairesOuvertes.SirenNormalise(Champ(ChampSiren)),
-                                     Champ(ChampDenomination) is { Length: > 0 } nom ? nom : fiche.Nom));
+                                     Champ(ChampDenomination) is { Length: > 0 } nom ? nom : fiche.Nom, Radie: ligne.Etat == EtatRadie));
         }
         return [.. lus];
     }
+
+    /// <summary>L'etat d'une ligne « Dossier RCS » radiee (LecteurDossierRcs.cs, regle d'etat : radie -> Validee « Radié »).</summary>
+    private const string EtatRadie = "Validee";
 
     /// <summary>Le numero de gestion tel que la base l'ecrit : la fiche l'espace comme le registre (« 2000 B 00131 », regle
     /// FormeLigne.NumeroGestion du serveur), la base et la route des editions en attente le comparent colle (« 2000B00131 »).</summary>

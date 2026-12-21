@@ -39,7 +39,7 @@ import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
-  actionsCopieLignes, useCocheesVisibles,
+  actionsCopieLignes, useCocheesVisibles, useOuvrirDossier,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
@@ -63,6 +63,8 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   const [etatChoisi, poserEtatChoisi] = useState<string | null>(null)
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [annonce, annoncer] = useAnnonce()
+  // Un clic sur une ligne ouvre le dossier qu'elle nomme (conv-3050) ; une ligne qui n'en nomme aucun deplie son detail.
+  const dossier = useOuvrirDossier(vue, annoncer)
   const [piece, consulter] = useState<PieceLrar>()
   const [saisies, poserSaisies] = useState<Saisies>({})
   const [criteres, poserCriteres] = useState<Saisies>({})
@@ -226,6 +228,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         <TableauEditionsGeste editions={editions} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
+                     ouvrir={dossier?.ouvrir} ouvrable={dossier?.peut}
                      cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}
                      detail={() => {
                        return (
@@ -240,7 +243,10 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                        )
                      }}
                      actions={(l) => {
-                       const actions: ActionLigne[] = gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) }))
+                       const actions: ActionLigne[] = [
+                         ...(dossier?.peut(l) ? [{ libelle: 'Ouvrir le dossier', agir: () => dossier.ouvrir(l) }] : []),
+                         ...gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) })),
+                       ]
                        const id = l.id
                        if (id && !enExemple(vue, l)) for (const nature of l.piecesLrar ?? []) {
                          actions.push({ libelle: titresLrar[nature], agir: () => consulter({ id, nature }) })
@@ -257,7 +263,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                           return { libelle: g, fort: k === 0, desactive: visees.length === 0, agir: () => demander(g, visees),
                                    titre: visees.length === 0 ? pourquoiGrise(g) : undefined }
                         }), ...actionsCopieLignes(d, () => choisies)]} />
-        <PiedListe aide="Cochez des lignes, puis choisissez l’action.">
+        <PiedListe aide={dossier ? 'Un clic ouvre le dossier ; cochez des lignes, puis choisissez l’action.' : 'Cochez des lignes, puis choisissez l’action.'}>
           {/* Le geste qui ajoute a la file ne vise aucune ligne cochee : il reste au pied, sans selection. */}
           {gesteAjout && <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>}
           <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>

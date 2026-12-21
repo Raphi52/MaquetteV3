@@ -45,6 +45,11 @@ public sealed record VueLignesEcran(string Mode, string? Message, string? Greffe
 /// <param name="Fiche">La fiche lue ; null hors du mode « base ».</param>
 public sealed record VueFicheEcran(string Mode, string? Message, FicheEcran? Fiche);
 
+/// <summary>Le dossier qu'une ligne de liste designe par son SIREN (EcranGenere.Dossier).</summary>
+/// <param name="Numero">Son numero de gestion, tel que la base l'ecrit (« 2000B00131 ») ; null : aucun dossier trouve.</param>
+/// <param name="Message">Pourquoi rien ne s'ouvre ; null si le dossier est trouve.</param>
+public sealed record DossierDeLigne(string? Numero, string? Message);
+
 /// <summary>
 /// Pont des ecrans generes (web/src/ecrans/EcranGenere.tsx et ses formes). Le descripteur (Pont/EcransGeneres/) donne la
 /// mise en page et des lignes d'exemple ; les vraies lignes, la fiche d'une ligne et les gestes viennent du serveur,
@@ -68,6 +73,31 @@ public static partial class EcranGenere
     [JSInvokable("EcranGenere.Fiche")]
     public static Task<VueFicheEcran> Fiche(string code, string groupe, string? id)
         => FicheAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, code, groupe, id);
+
+    /// <summary>Le numero de gestion du dossier RCS au SIREN <paramref name="siren"/> : la ligne d'une file ne montre que le SIREN de son
+    /// entreprise, la page ouvre son dossier par ce numero (geste « ouvrirNumero »). Voir <see cref="DossierAsync"/>.</summary>
+    [JSInvokable("EcranGenere.Dossier")]
+    public static Task<DossierDeLigne> Dossier(string siren) => DossierAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, siren);
+
+    /// <summary>
+    /// LE DOSSIER D'UNE LIGNE DE LISTE (conv-3050, 21/12/2026 : « une liste et on consulte et c tout ? ») : le SIREN cherche dans la base
+    /// comme Ctrl K le cherche (<see cref="SessionPlanTravail.DossiersRcsAsync"/>, l'ecran « Dossier RCS ») ; le dossier vivant d'abord, un
+    /// radie s'il n'y a que lui. Aucun dossier, sans serveur ou serveur en panne : le motif, rien ne s'ouvre.
+    /// </summary>
+    public static async Task<DossierDeLigne> DossierAsync(ClientServeur? serveur, string? greffe, string siren)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return new(null, "Sans serveur : le dossier ne se cherche pas dans la base du greffe.");
+        try
+        {
+            var lus = await SessionPlanTravail.DossiersRcsAsync(serveur, greffe, siren.Replace(" ", "", StringComparison.Ordinal));
+            var lu = lus.FirstOrDefault(d => !d.Radie) ?? lus.FirstOrDefault();
+            return lu is not null ? new(lu.Numero, null) : new(null, $"Aucun dossier RCS au SIREN {siren} dans la base du greffe {greffe}.");
+        }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
+        {
+            return new(null, Motif(e, serveur, greffe));
+        }
+    }
 
     /// <summary>Un geste de l'ecran sur les lignes <paramref name="ids"/> du groupe <paramref name="groupe"/>.</summary>
     [JSInvokable("EcranGenere.Geste")]

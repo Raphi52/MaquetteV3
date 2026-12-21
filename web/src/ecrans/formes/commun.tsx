@@ -116,6 +116,49 @@ export interface OuvrirEcranVue extends FicheAOuvrirVue { code: string }
  *  null hors de la page (un banc qui monte l'ecran seul) -- le geste dit alors ce qu'il aurait ouvert, rien ne s'ouvre. */
 export const OuvrirEcran = createContext<((o: OuvrirEcranVue) => void) | null>(null)
 
+/** Ouvre la page d'un dossier par son numero (le geste « ouvrirNumero » de la page, OuvrirParNumero de Pont/PlanTravail.cs) : fourni par
+ *  EcranGenere ; null hors de la page (un banc qui monte l'ecran seul) -- aucune ligne ne s'ouvre alors sur son dossier. */
+export const OuvrirDossier = createContext<((numero: string) => void) | null>(null)
+
+/**
+ * Le dossier RCS qu'une ligne designe dans son nom (LigneLue.Nom : « la denomination et le SIREN ou le numero de gestion ») : son numero
+ * de gestion, colle comme la base l'ecrit (« 2000 B 00131 » -> « 2000B00131 »), sinon son SIREN tel qu'il est affiche ; null : aucun.
+ */
+export function dossierDeLigne(nom: string): { gestion: string } | { siren: string } | null {
+  const gestion = /\b(\d{4}) ?([A-Z]) ?(\d{5})\b/.exec(nom)
+  if (gestion) return { gestion: `${gestion[1]}${gestion[2]}${gestion[3]}` }
+  const siren = /\bSIREN (\d{3}) ?(\d{3}) ?(\d{3})\b/.exec(nom)
+  return siren ? { siren: `${siren[1]} ${siren[2]} ${siren[3]}` } : null
+}
+
+/** Le dossier qu'un SIREN designe dans la base du greffe (EcranGenere.Dossier, record DossierDeLigne de Pont/EcranGenere.cs). */
+interface DossierDeLigneVue { numero: string | null; message: string | null }
+
+/**
+ * OUVRIR LE DOSSIER D'UNE LIGNE (conv-3050, 21/12/2026 : « une liste et on consulte et c tout ? ») : une ligne de la base qui nomme son
+ * dossier ouvre sa page, par son numero de gestion, ou par son SIREN que la base traduit (la recherche de Ctrl K). Rien a ouvrir : le motif
+ * dans le bandeau de l'ecran. Null hors de la page ; une ligne d'exemple, ou qui ne nomme aucun dossier, ne s'ouvre pas (peut : faux).
+ */
+export function useOuvrirDossier(vue: VueLignesEcran | null, annoncer: (texte: CompteRendu) => void): {
+  peut: (l: LigneTenue) => boolean; ouvrir: (l: LigneTenue) => void
+} | null {
+  const ouvrirNumero = useContext(OuvrirDossier)
+  if (ouvrirNumero === null) return null
+  const deLaBaseDuGreffe = (l: LigneTenue) => vue !== null && (vue.mode === 'base' || vue.mode === 'mixte') && !vue.exemples.includes(l.groupe)
+  const cle = (l: LigneTenue) => (deLaBaseDuGreffe(l) ? dossierDeLigne(l.nom) : null)
+  return {
+    peut: (l) => cle(l) !== null,
+    ouvrir: (l) => {
+      const c = cle(l)
+      if (c === null) return
+      if ('gestion' in c) { ouvrirNumero(c.gestion); return }
+      void appeler<DossierDeLigneVue>('EcranGenere.Dossier', c.siren).then(
+        (r) => { if (r.numero) ouvrirNumero(r.numero); else annoncer({ refus: r.message ?? `Aucun dossier RCS au SIREN ${c.siren}.` }) },
+        () => annoncer({ refus: `Le dossier au SIREN ${c.siren} n’a pas pu être cherché dans la base du greffe.` }))
+    },
+  }
+}
+
 /** La fiche sur laquelle un geste a ouvert CET ecran (Pont EcranProcVue.Ouverture) ; null : ouvert d'ailleurs. */
 export const OuvertureEcran = createContext<FicheAOuvrirVue | null>(null)
 
@@ -1272,6 +1315,8 @@ export interface ProprietesTableLignes {
   /** Clic sur la ligne : montrer sa fiche (Fiche, Consultation), rouvrir son document (Saisie). Absent : le clic deplie son detail, sinon
    * coche sa case (voir TableLignes, « le clic sur la rangee »). */
   ouvrir?: ((l: LigneTenue) => void) | undefined
+  /** Les lignes que `ouvrir` sait ouvrir (File : celles qui nomment leur dossier) ; absent, toutes. Les autres font ce que fait leur chevron. */
+  ouvrable?: ((l: LigneTenue) => boolean) | undefined
   /** Double-clic : la fiche entiere. */
   ouvrirEntiere?: ((l: LigneTenue) => void) | undefined
   /** La liste au clavier, une fois le curseur dessus (un clic l'y met) : fleches, Entree, et Echap tant qu'une fiche est montree. */
@@ -1293,7 +1338,7 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
  * elle ne se coche pas (CanSignature de RIG v2). L'etat a la largeur de son contenu (rig-eg-ajuste), l'identite prend le reste
  * (rig-eg-lignes, wwwroot/rig-ecrans-generes.css). Deux colonnes se lisent sans titre : l'en-tete n'est montre que s'il porte « Tout cocher ».
  */
-export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrirEntiere, clavier, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrable, ouvrirEntiere, clavier, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
   const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (actions ? 1 : 0)
@@ -1305,12 +1350,13 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
     if (!apres.delete(i)) apres.add(i)
     return apres
   })
-  // LE CLIC SUR LA RANGEE (conv-3050, 21/12/2026 ; ClicLigne.test.tsx) : `ouvrir` d'abord (Fiche, Consultation, Saisie) ; sinon ce que fait
-  // son chevron, deplier son detail (File, Audience, Operation) ; sans detail, cocher sa case (formes par lot). Une rangee qu'aucun ne vise
-  // est inerte. fix-ok: cause lue -- seul `ouvrir` etait branche, que File, Audience, Operation et les formes par lot ne passent pas : la
-  // main et le voile du survol (.rig-table tbody tr, rig-accueil.css) promettaient un clic qui ne faisait rien.
+  // LE CLIC SUR LA RANGEE (conv-3050, 21/12/2026 ; ClicLigne.test.tsx) : `ouvrir` d'abord (Fiche, Consultation, Saisie ; File, sur le
+  // dossier de la ligne qui le nomme) ; sinon ce que fait son chevron, deplier son detail (File, Audience, Operation) ; sans detail, cocher
+  // sa case (formes par lot). Une rangee qu'aucun ne vise est inerte. fix-ok: cause lue -- seul `ouvrir` etait branche, que File, Audience,
+  // Operation et les formes par lot ne passaient pas : la main et le voile du survol (.rig-table tbody tr, rig-accueil.css) promettaient un
+  // clic qui ne faisait rien.
   const clicDe = (l: LigneTenue): (() => void) | undefined =>
-    ouvrir ? () => ouvrir(l)
+    ouvrir && (ouvrable?.(l) ?? true) ? () => ouvrir(l)
       : detail ? () => basculerDepliee(l.i)
         : cases && cochable(l) ? () => cases.basculer(l.i)
           : undefined

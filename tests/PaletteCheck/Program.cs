@@ -36,7 +36,7 @@ internal static class Programme
         var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
         var etatBanc = Path.Combine(Path.GetTempPath(), "rigv3-palette-" + Guid.NewGuid().ToString("N") + ".json");
         Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
-        try { Jouer(); JouerDossiersDeLaBase(); JouerTousLesGreffes(); }
+        try { Jouer(); JouerDossiersDeLaBase(); JouerDossierDUneLigne(); JouerTousLesGreffes(); }
         finally
         {
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
@@ -648,6 +648,32 @@ internal static class Programme
         AffairesOuvertes.Oublier();
     }
 
+    // ============================================================ LE DOSSIER D'UNE LIGNE DE LISTE (conv-3050, 21/12/2026)
+    // La ligne d'une file (Relances bénéficiaires...) ne montre que le SIREN de son entreprise : un clic l'ouvre par son numero de
+    // gestion, trouve par la recherche de Ctrl K (EcranGenere.DossierAsync -> SessionPlanTravail.DossiersRcsAsync). Un SIREN qui porte un
+    // dossier radie ET un vivant ouvre le vivant ; rien a ouvrir, sans serveur ou en panne : le motif, aucun numero.
+
+    private static void JouerDossierDUneLigne()
+    {
+        var serveur = new FauxServeurDossiers();
+        var client = new ClientServeur(new Uri("http://faux-serveur/"), serveur);
+        DossierDeLigne Dossier(ClientServeur? c, string siren) => EcranGenere.DossierAsync(c, Greffe, siren).GetAwaiter().GetResult();
+
+        var vivant = Dossier(client, "412 000 777");
+        Exiger(vivant is { Numero: "2015B00042", Message: null },
+            $"un SIREN a deux dossiers, le radie en premier : le vivant s'ouvre, par son numero colle (rendu : {vivant})");
+        Exiger(serveur.Requetes.Contains("GET /ecrans-generes/3801/PROC_VDOSSIER/lignes?critere=Numéro=412000777"),
+            "le SIREN affiche « 412 000 777 » part colle, comme Ctrl K l'envoie");
+        Exiger(Dossier(client, "429 460 983") is { Numero: "2000B00131" }, "un SIREN a un seul dossier : le sien");
+        var seulRadie = Dossier(client, "412 000 888");
+        Exiger(seulRadie is { Numero: "2001B00001" }, $"un SIREN dont le seul dossier est radie l'ouvre quand meme (rendu : {seulRadie})");
+        var aucun = Dossier(client, "412 000 999");
+        Exiger(aucun is { Numero: null, Message: "Aucun dossier RCS au SIREN 412 000 999 dans la base du greffe 3801." },
+            $"aucun dossier : le motif, rien a ouvrir (rendu : {aucun})");
+        Exiger(Dossier(null, "412 000 777") is { Numero: null, Message: { Length: > 0 } }, "sans serveur : le motif, rien a ouvrir");
+        Exiger(Dossier(client, "200 100 251") is { Numero: null, Message: { Length: > 0 } }, "serveur en panne : le motif, rien a ouvrir");
+    }
+
     // ============================================================ DANS TOUS LES GREFFES (pilote plan-d1422f81, lot 3)
     // Avec le serveur, la frappe posee (« paletteNationale », envoye par la page 250 ms apres la derniere touche) part vers
     // la route /recherche/nationale/{greffe de la session} ; la section « Dans tous les greffes » de la palette et de la page
@@ -906,6 +932,10 @@ internal static class Programme
             ["D-4645"] = ("ALEX K", "2000 B 00131", "429 460 983"),
             ["D-22101"] = ("CRYOPLANTES", "1994 B 00167", "347 841 520"),
             ["D-900"] = ("HOMONYME REEL", "2026 B 01067", "999 999 999"),
+            // Le dossier d'une ligne de liste (JouerDossierDUneLigne) : un SIREN a deux dossiers, l'ancien radie, et un SIREN radie seul.
+            ["D-70"] = ("ANCIENNE SARL", "2001 B 00070", "412 000 777"),
+            ["D-71"] = ("NOUVELLE SARL", "2015 B 00042", "412 000 777"),
+            ["D-88"] = ("RADIEE SEULE", "2001 B 00001", "412 000 888"),
         };
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
@@ -923,8 +953,9 @@ internal static class Programme
                     new SectionFiche("Documents", []),
                 ]));
             if (chemin != "/ecrans-generes/3801/PROC_VDOSSIER/lignes") return new HttpResponseMessage(HttpStatusCode.NotFound);
-            static LigneLue Ligne(string id, string groupe)
-                => new(Dossiers.TryGetValue(id, out var x) ? x.Nom : id, "", groupe, "AFaire", []) { Id = id };
+            // L'etat d'une ligne « Dossier RCS » radiee est « Validee » (LecteurDossierRcs.cs, regle d'etat).
+            static LigneLue Ligne(string id, string groupe, string etat = "AFaire")
+                => new(Dossiers.TryGetValue(id, out var x) ? x.Nom : id, "", groupe, etat, []) { Id = id };
             LigneLue[] lignes;
             switch (question)
             {
@@ -934,6 +965,10 @@ internal static class Programme
                     lignes = [Ligne("N-77", "Non-inscrit"), Ligne("D-22101", "Dossier RCS")];
                     break;
                 case "?critere=Numéro=2026B01067": lignes = [Ligne("D-900", "Dossier RCS")]; break;
+                case "?critere=Numéro=412000777": lignes = [Ligne("D-70", "Dossier RCS", "Validee"), Ligne("D-71", "Dossier RCS")]; break;
+                case "?critere=Numéro=412000888": lignes = [Ligne("D-88", "Dossier RCS", "Validee")]; break;
+                case "?critere=Numéro=200100251":
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"base muette\"}") };
                 case "?critere=Numéro=2001B00251":
                     return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"base muette\"}") };
                 default: lignes = []; break;

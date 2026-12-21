@@ -27,7 +27,7 @@
 
 import { HabitDesListes } from '../composants/ListeModerne'
 import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
-import { OuvertureEcran, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
+import { OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -45,16 +45,20 @@ export interface ProprietesEcranGenere {
   ouvrir?: ((o: OuvrirEcranVue) => void) | undefined
   /** La fiche sur laquelle un geste a ouvert cet ecran ; absente : ouvert d'ailleurs. La page remonte l'ecran a chaque ouverture. */
   ouverture?: FicheAOuvrirVue | null | undefined
+  /** Ouvre la page d'un dossier par son numero (geste « ouvrirNumero ») : le clic sur une ligne de file (conv-3050) ; absent hors de la page. */
+  ouvrirDossier?: ((numero: string) => void) | undefined
 }
 
-export function EcranGenere({ descripteur: d, ouvrir, ouverture = null }: ProprietesEcranGenere) {
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDossier }: ProprietesEcranGenere) {
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
-      <OuvertureEcran.Provider value={ouverture}>
-        <HabitDesListes.Provider value="rig-panneau">
-          <RepliLireEcran><Forme d={d} /></RepliLireEcran>
-        </HabitDesListes.Provider>
-      </OuvertureEcran.Provider>
+      <OuvrirDossier.Provider value={ouvrirDossier ?? null}>
+        <OuvertureEcran.Provider value={ouverture}>
+          <HabitDesListes.Provider value="rig-panneau">
+            <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+          </HabitDesListes.Provider>
+        </OuvertureEcran.Provider>
+      </OuvrirDossier.Provider>
     </OuvrirEcran.Provider>
   )
 }
