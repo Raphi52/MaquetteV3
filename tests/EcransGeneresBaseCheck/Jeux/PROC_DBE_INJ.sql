@@ -6,17 +6,6 @@
 -- ajoutee dans ce lot d'instructions n'existe pas encore quand SQL Server le compile).
 -- Les jumeaux qui restent des RELANCES (delai expirant aujourd'hui, dossier radie, relance IDBE sans instance) sont
 -- dans PROC_DBE_RELANCE.sql (206, 207, 208) : un jeu ne pose pas de ligne dans l'ecran d'un autre.
-IF OBJECT_ID(N'v2.DILIGENCE_RCS') IS NULL
-    CREATE TABLE v2.DILIGENCE_RCS (DLGRC_ID_DLGRC int NOT NULL PRIMARY KEY, DLGRC_ID_ACTRC int NULL,
-        DLGRC_NATURE_DILIGENCE varchar(10) NOT NULL, DLGRC_ETAT_DILIGENCE varchar(1) NULL, DLGRC_ETAT_RELANCE varchar(1) NULL);
-IF COL_LENGTH('v2.DILIGENCE_RCS', 'DLGRC_DATE_REGULARISATION') IS NULL
-    ALTER TABLE v2.DILIGENCE_RCS ADD DLGRC_DATE_REGULARISATION datetime NULL;
-IF OBJECT_ID(N'v2.RELANCE_RCS') IS NULL
-    CREATE TABLE v2.RELANCE_RCS (RLCRC_ID_RLCRC int NOT NULL PRIMARY KEY, RLCRC_ID_DLGRC int NULL, RLCRC_NUM_ORDRE smallint NOT NULL,
-        RLCRC_DATE_RELANCE datetime NOT NULL, RLCRC_DATE_LIMITE datetime NULL);
-IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_TYPE_RELANCE') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_TYPE_RELANCE varchar(16) NULL;
-IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_ID_INSTN') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_ID_INSTN int NULL;
-IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_FACTURE') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_FACTURE bit NULL;
 
 -- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant), 106 radie, et l'action de chaque diligence.
 SET IDENTITY_INSERT rec.Entreprise ON;
@@ -41,8 +30,8 @@ FROM (VALUES (1100101), (1100102), (1100103), (1100104), (1100105), (1100106), (
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 
 EXEC sp_executesql N'
-INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE,
-    DLGRC_DATE_REGULARISATION) VALUES
+INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+    DateRegularisation) VALUES
     (1100101, 1100101, ''SDBE'', ''1'', ''2'', NULL),   -- relance 1 expiree hier : a enjoindre
     (1100102, 1100102, ''SDBE'', ''1'', ''2'', NULL),   -- relance 1 expiree depuis deux mois : a enjoindre
     (1100103, 1100103, ''SDBE'', ''1'', ''4'', NULL),   -- injonction emise (IDBE avec instance), en cours
@@ -50,8 +39,8 @@ INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIG
     (1100105, 1100105, ''SDBE'', ''8'', ''4'', NULL),   -- injonction, close non regularisee
     (1100106, 1100106, ''SDBE'', ''1'', ''4'', NULL),   -- injonction sur un dossier RADIE : reste a suivre
     (1100107, 1100107, ''SASSOSCI'', ''1'', ''2'', NULL); -- autre surveillance, relance expiree : ecartee (jumeau de 101)
-INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE,
-    RLCRC_TYPE_RELANCE, RLCRC_ID_INSTN, RLCRC_FACTURE) VALUES
+INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
+    TypeRelance, IdInstance, EstFacturee) VALUES
     (1100121, 1100101, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0),
     (1100122, 1100102, 1, DATEADD(DAY, -90, @aujourdhui), DATEADD(DAY, -60, @aujourdhui), ''S'', NULL, 0),
     (1100123, 1100103, 1, DATEADD(DAY, -80, @aujourdhui), DATEADD(DAY, -50, @aujourdhui), ''S'', NULL, 0),
@@ -77,11 +66,6 @@ INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLC
 -- Les references sont communes aux deux injonctions (SDBE ici, SDCA dans PROC_DCA_RELANCE.sql) : UN cabinet de liquidation
 -- d'astreinte (un seul cabinet ce jour-la, chambre CB18), son juge et son greffier, les codes affaire, actes, types de decision,
 -- evenements et chef de demande, les reglages ISURV des deux natures (ceux de RIG_DEV, codes renommes au lot), les compteurs.
-IF OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM') IS NULL
-    CREATE TABLE v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP int NOT NULL PRIMARY KEY, NADIP_NATURE_DILIGENCE varchar(10) NOT NULL,
-        NADIP_CODE_PROCESSUS varchar(64) NULL, NADIP_NUM_ORDRE int NULL, NADIP_CODE_PARAM varchar(128) NOT NULL,
-        NADIP_VALEUR_PARAM varchar(max) NOT NULL);
-IF COL_LENGTH('v2.NATURE_DILIGENCE_PARAM', 'NADIP_TYPE_PARAM') IS NULL ALTER TABLE v2.NATURE_DILIGENCE_PARAM ADD NADIP_TYPE_PARAM varchar(32) NULL;
 IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
     CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
         PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
@@ -133,14 +117,6 @@ IF OBJECT_ID(N'v2.CHEF_DEMANDE') IS NULL
 IF COL_LENGTH('v2.CHEF_DEMANDE', 'CHFDM_NUM_ORDRE') IS NULL ALTER TABLE v2.CHEF_DEMANDE ADD CHFDM_NUM_ORDRE smallint NULL;
 IF COL_LENGTH('v2.CHEF_DEMANDE', 'CHFDM_CODE_CHEF') IS NULL ALTER TABLE v2.CHEF_DEMANDE ADD CHFDM_CODE_CHEF varchar(10) NULL;
 IF COL_LENGTH('v2.CHEF_DEMANDE', 'CHFDM_TEXTE_LIBRE') IS NULL ALTER TABLE v2.CHEF_DEMANDE ADD CHFDM_TEXTE_LIBRE varchar(1000) NULL;
-IF OBJECT_ID(N'v2.DILIGENCE_RCS_PARAMETRE') IS NULL
-    CREATE TABLE v2.DILIGENCE_RCS_PARAMETRE (DLGPA_ID_DLGPA int NOT NULL PRIMARY KEY, DLGPA_EDITIONS_DIFFEREES bit NULL, DLGPA_NON_DISTRIBUE varchar(32) NULL,
-        DLGPA_ASTREINTE bit NULL, DLGPA_TAUX_ASTREINTE float NULL, DLGPA_NPAI varchar(32) NULL, DLGPA_RETRAIT_ROLE varchar(32) NULL,
-        DLGPA_RETRAIT_ROLE_MENTION_NPAI varchar(10) NULL, DLGPA_RETRAIT_ROLE_MENTION_DEPOT varchar(10) NULL, DLGPA_RETRAIT_ROLE_ORDO_NPAI varchar(10) NULL,
-        DLGPA_RETRAIT_ROLE_ORDO_DEPOT varchar(10) NULL, DLGPA_TARIFER bit NULL);
-IF COL_LENGTH('v2.DILIGENCE_RCS', 'DLGRC_ID_DLGPA') IS NULL ALTER TABLE v2.DILIGENCE_RCS ADD DLGRC_ID_DLGPA int NULL;
-IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_AUTEUR') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_AUTEUR varchar(1) NULL;
-IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_INTERVENANT') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_INTERVENANT varchar(1) NULL;
 IF COL_LENGTH('v2.AUDIENCE_CABINET', 'AUDNC_ID_JUG') IS NULL ALTER TABLE v2.AUDIENCE_CABINET ADD AUDNC_ID_JUG int NULL;
 IF COL_LENGTH('v2.AUDIENCE_CABINET', 'AUDNC_ID_GRASS') IS NULL ALTER TABLE v2.AUDIENCE_CABINET ADD AUDNC_ID_GRASS int NULL;
 IF COL_LENGTH('v2.AUDIENCE_CABINET', 'AUDNC_TYPE_CLASSEMENT_ADMIS') IS NULL ALTER TABLE v2.AUDIENCE_CABINET ADD AUDNC_TYPE_CLASSEMENT_ADMIS varchar(255) NULL;
@@ -179,11 +155,13 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
 
 EXEC sp_executesql N'
+-- Les natures que les reglages visent (cle etrangere de rcs.ParametreNatureDiligence, modele neuf : lot 5 du plan-ed72ac5b).
+INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
 -- Les reglages ISURV de RIG_DEV (NATURE_DILIGENCE_PARAM, CritereMetier, sans numero, lus le 26/11/2026), codes du lot. SDBE : pas de
 -- chef de demande (CodeChef vide), editions differees ; SDCA : chef INJDEP (ici INJ18), facture forfaitaire. 1800040 : le code affaire
 -- d''un AUTRE processus (RSURV) pour SDBE, ignore -- jumeau retenu 1800001 (ISURV).
-INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_CODE_PROCESSUS, NADIP_NUM_ORDRE, NADIP_TYPE_PARAM,
-    NADIP_CODE_PARAM, NADIP_VALEUR_PARAM) VALUES
+INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
+    CodeParametre, Valeur) VALUES
     (1800001, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''CodeAffaire'', ''INJ18''),
     (1800002, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''NatureAffaire'', ''INJ18''),
     (1800003, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''ActeSaisine'', ''QP8''),
@@ -266,10 +244,10 @@ INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ET
     (1800111, NULL, 1100101, ''SPM'', 0);
 
 -- 1800101 : relance 1 echue comme 1100101, mais sans representant legal (refus du geste).
-INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE)
+INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
     VALUES (1800101, 1800101, ''SDBE'', ''1'', ''2'');
-INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE,
-    RLCRC_ID_INSTN, RLCRC_FACTURE) VALUES (1800121, 1800101, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0);',
+INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+    IdInstance, EstFacturee) VALUES (1800121, 1800101, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0);',
     N'@aujourdhui datetime', @aujourdhui;
 
 SET IDENTITY_INSERT rec.Entreprise ON;
@@ -315,10 +293,10 @@ INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire) VALUES (''SAI18'', 1), (
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
 SELECT v.Id, CASE WHEN v.Id = 1800103 THEN ''SNB18'' ELSE ''SAI18'' END, CASE WHEN v.Id = 1800102 THEN 1 ELSE 0 END
 FROM (VALUES (1100101), (1100102), (1800101), (1800102), (1800103)) AS v (Id);
-INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES
+INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
     (1800102, 1800102, ''SDBE'', ''1'', ''2''), (1800103, 1800103, ''SDBE'', ''1'', ''2'');
-INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE,
-    RLCRC_ID_INSTN, RLCRC_FACTURE) VALUES
+INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+    IdInstance, EstFacturee) VALUES
     (1800122, 1800102, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0),
     (1800123, 1800103, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0);',
     N'@aujourdhui datetime', @aujourdhui;
@@ -369,10 +347,10 @@ EXEC sp_executesql N'
 INSERT INTO ref.Pays (Code, EstCee) SELECT ''DEU'', 1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''DEU'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
 SELECT v.Id, ''SAI18'', 0 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
-INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE)
+INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
 SELECT v.Id, v.Id, ''SDBE'', ''1'', ''2'' FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
-INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_DATE_LIMITE, RLCRC_TYPE_RELANCE,
-    RLCRC_ID_INSTN, RLCRC_FACTURE)
+INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+    IdInstance, EstFacturee)
 SELECT v.Id + 20, v.Id, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0
 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES
@@ -410,8 +388,8 @@ INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, Dat
 VALUES (1100109, 1100109, 'B1', '2018B00109', '511000109', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 EXEC sp_executesql N'
-INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_CODE_PROCESSUS, NADIP_NUM_ORDRE, NADIP_TYPE_PARAM,
-    NADIP_CODE_PARAM, NADIP_VALEUR_PARAM) VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'');
+INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
+    CodeParametre, Valeur) VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE) VALUES (1100109, ''SAI18'', 0);
 INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT, DRGNT_NUM_SIREN) VALUES
     (1100181, 1100109, 1, 0, ''GER18'', ''123456789'');

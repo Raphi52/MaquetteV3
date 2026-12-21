@@ -16,10 +16,6 @@ IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_NUM_REPERTOIRE') IS NULL ALTER TA
 IF OBJECT_ID(N'v2.TYPE_DECISION') IS NULL
     CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEDECISI_LIBELLE_ECRAN varchar(100) NOT NULL);
 IF COL_LENGTH('v2.TYPE_DECISION', 'R_TYPEDECISI_NUM_REPERTOIRE') IS NULL ALTER TABLE v2.TYPE_DECISION ADD R_TYPEDECISI_NUM_REPERTOIRE varchar(6) NULL;
-IF OBJECT_ID(N'v2.RELANCE_RCS') IS NULL
-    CREATE TABLE v2.RELANCE_RCS (RLCRC_ID_RLCRC int NOT NULL PRIMARY KEY, RLCRC_ID_DLGRC int NULL, RLCRC_NUM_ORDRE smallint NOT NULL,
-        RLCRC_DATE_RELANCE datetime NOT NULL, RLCRC_DATE_LIMITE datetime NULL);
-IF COL_LENGTH('v2.RELANCE_RCS', 'RLCRC_ID_INSTN') IS NULL ALTER TABLE v2.RELANCE_RCS ADD RLCRC_ID_INSTN int NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
 IF OBJECT_ID(N'v2.DOSSIER_DEMANDE') IS NULL
@@ -29,29 +25,23 @@ IF OBJECT_ID(N'v2.ETAT_DEMANDE') IS NULL
     CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
 -- Les natures de diligence et leurs codes affaire (NATURE_DILIGENCE_PARAM, CritereMetier CodeAffaire) : SDCA, SDBE, et une du groupe
 -- JugeCommis. NATURE_DILIGENCE vient de PROC_MDIL.sql (joue avant) ; le groupe s'ajoute ici.
-IF OBJECT_ID(N'v2.NATURE_DILIGENCE') IS NULL
-    CREATE TABLE v2.NATURE_DILIGENCE (R_NATUREDILI_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_NATUREDILI_LIBELLE_ECRAN varchar(100) NULL);
-IF COL_LENGTH('v2.NATURE_DILIGENCE', 'R_NATUREDILI_ID_NDILGRP') IS NULL ALTER TABLE v2.NATURE_DILIGENCE ADD R_NATUREDILI_ID_NDILGRP int NULL;
-IF OBJECT_ID(N'v2.NATURE_DILIGENCE_GROUPE') IS NULL
-    CREATE TABLE v2.NATURE_DILIGENCE_GROUPE (NDILGRP_ID_NDILGRP int NOT NULL PRIMARY KEY, NDILGRP_CODE varchar(50) NOT NULL, NDILGRP_LIBELLE varchar(255) NULL);
-IF OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM') IS NULL
-    CREATE TABLE v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP int NOT NULL PRIMARY KEY, NADIP_NATURE_DILIGENCE varchar(10) NOT NULL,
-        NADIP_CODE_PROCESSUS varchar(64) NULL, NADIP_NUM_ORDRE int NULL, NADIP_CODE_PARAM varchar(128) NOT NULL,
-        NADIP_VALEUR_PARAM varchar(max) NOT NULL);
 -- Le type du parametre (CritereMetier...), que PROC_DCA_RELANCE.sql (qui cree la table) ne pose pas : NVARCHAR(32) de RIG_DEV.
-IF COL_LENGTH('v2.NATURE_DILIGENCE_PARAM', 'NADIP_TYPE_PARAM') IS NULL ALTER TABLE v2.NATURE_DILIGENCE_PARAM ADD NADIP_TYPE_PARAM varchar(32) NULL;
 -- (sp_executesql : les colonnes ajoutees ci-dessus ne sont connues qu'apres la compilation de ce lot.)
 EXEC sp_executesql N'
-INSERT INTO v2.NATURE_DILIGENCE_GROUPE (NDILGRP_ID_NDILGRP, NDILGRP_CODE, NDILGRP_LIBELLE) VALUES (2000002, ''JugeCommis'', ''Surveillances Juge Commis'');
-INSERT INTO v2.NATURE_DILIGENCE (R_NATUREDILI_VALEUR, R_NATUREDILI_LIBELLE_ECRAN, R_NATUREDILI_ID_NDILGRP) VALUES (''SJC20'', ''Surveillance juge commis du banc'', 2000002);
-INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_TYPE_PARAM, NADIP_CODE_PARAM, NADIP_VALEUR_PARAM)
+-- Le groupe a sa gestion (cle etrangere obligatoire du modele neuf, lot 5 du plan-ed72ac5b) : 1 « Injonctions », comme PROC_RNSURVDEMAT.sql.
+INSERT INTO rcs.GestionDiligence (Id, TypeGestion, Libelle)
+SELECT 1, ''INJ'', ''Injonctions'' WHERE NOT EXISTS (SELECT 1 FROM rcs.GestionDiligence WHERE Id = 1);
+INSERT INTO rcs.GroupeDiligence (Id, IdGestionDiligence, Code, Libelle, NumeroOrdre) VALUES (2000002, 1, ''JugeCommis'', ''Surveillances Juge Commis'', 2000002);
+INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
+INSERT INTO rcs.NatureDiligence (Code, LibelleEcran, IdGroupeDiligence) VALUES (''SJC20'', ''Surveillance juge commis du banc'', 2000002);
+INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, TypeParametre, CodeParametre, Valeur)
 SELECT v.i, v.n, ''CritereMetier'', v.c, v.v FROM (VALUES
     (2000001, ''SDCA'', ''CodeAffaire'', ''POP20''), (2000002, ''SDBE'', ''CodeAffaire'', ''INJRBE20''),
     (2000003, ''SJC20'', ''CodeAffaire'', ''JCOM20''), (2000004, ''SDCA'', ''NatureAffaire'', ''OPIDC'')) AS v (i, n, c, v)
 -- RIG_DEV n''a qu''un code affaire par nature (SDCA : POP5, SDBE : INJRBE, processus ISURV) : celui que PROC_DBE_INJ.sql (lot 8, joue
 -- avant) pose deja n''est pas double -- les instances ORDO N, O et T prennent plus bas le code reglé, le premier que lit le lecteur.
-WHERE NOT EXISTS (SELECT 1 FROM v2.NATURE_DILIGENCE_PARAM AS x WHERE x.NADIP_NATURE_DILIGENCE = v.n AND x.NADIP_CODE_PARAM = v.c
-                  AND x.NADIP_TYPE_PARAM = ''CritereMetier'' AND x.NADIP_NUM_ORDRE IS NULL);';
+WHERE NOT EXISTS (SELECT 1 FROM rcs.ParametreNatureDiligence AS x WHERE x.NatureDiligence = v.n AND x.CodeParametre = v.c
+                  AND x.TypeParametre = ''CritereMetier'' AND x.NumeroOrdre IS NULL);';
 
 -- Les bornes de la recherche (PARAMETRAGE ORDOSIGN_DATE_DEBUT_*, repris dans soc.Reglage) et le code affaire du changement de juge.
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
@@ -103,9 +93,9 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (2000120, ''2026OS20120'', ''ORDO T'', ''RP'', ''INJRBE20'', ''2021-04-30'', ''2020-01-01'', NULL, NULL);
 -- Le code affaire SDCA / SDBE reglé dans la base du banc (le 1er CritereMetier CodeAffaire de la nature, celui que le lecteur lit,
 -- comme NatureDiligence.GetParametre de RIG v2) : POP20 / INJRBE20 seuls, ou ceux de PROC_DBE_INJ.sql s''il passe avant.
-UPDATE v2.INSTANCE SET INSTN_CODE_AFFAIRE = (SELECT TOP (1) p.NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM AS p
-        WHERE p.NADIP_NATURE_DILIGENCE = CASE WHEN INSTN_ID_INSTN = 2000114 THEN ''SDCA'' ELSE ''SDBE'' END AND p.NADIP_CODE_PARAM = ''CodeAffaire''
-          AND p.NADIP_TYPE_PARAM = ''CritereMetier'' AND p.NADIP_NUM_ORDRE IS NULL ORDER BY p.NADIP_ID_NADIP)
+UPDATE v2.INSTANCE SET INSTN_CODE_AFFAIRE = (SELECT TOP (1) p.Valeur FROM rcs.ParametreNatureDiligence AS p
+        WHERE p.NatureDiligence = CASE WHEN INSTN_ID_INSTN = 2000114 THEN ''SDCA'' ELSE ''SDBE'' END AND p.CodeParametre = ''CodeAffaire''
+          AND p.TypeParametre = ''CritereMetier'' AND p.NumeroOrdre IS NULL ORDER BY p.Id)
 WHERE INSTN_ID_INSTN IN (2000114, 2000115, 2000120);';
 
 -- Les decisions, une par instance (prevues dans l'ordre des roles). 2000104 rendue l'an dernier, 2000105 rendue le jour du banc ;
@@ -121,7 +111,7 @@ FROM v2.INSTANCE WHERE INSTN_ID_INSTN BETWEEN 2000101 AND 2000120;', N'@aujourdh
 -- 2000113 a une relance RCS (« on exclu toutes les instances liées à une relance », :787) ; 2000103 est verrouillee par une demande en
 -- cours de RIG v2 (DOSSIER_DEMANDE 2J).
 EXEC sp_executesql N'
-INSERT INTO v2.RELANCE_RCS (RLCRC_ID_RLCRC, RLCRC_ID_DLGRC, RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_ID_INSTN) VALUES (2000113, NULL, 1, ''2020-02-01'', 2000113);
+INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, IdInstance, TypeRelance) VALUES (2000113, NULL, 1, ''2020-02-01'', 2000113, ''S'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION, DMND_EN_COURS, DMND_NOM_UTILISATEUR)
 VALUES (2000103, ''26000200103'', ''W'', ''MJUD'', ''2026-01-05'', 1, ''BANC LOT10'');
 INSERT INTO v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM, DSSDM_ID_DMND, DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR) VALUES (2000103, 2000103, ''2J'', ''2000103'');';

@@ -24,6 +24,8 @@ using RigV3.Serveur.Import;
 //      de la V3) : rejetees au journal avec leur motif, ecart sur le nombre de lignes, import refuse.
 //   F. Gardes de declaration : un montant sans controle de somme, une table sans IdV2, un domaine inconnu, le journal absent, un serveur
 //      hors du poste, une commande mal formee : refuses avant toute ecriture.
+//   G. Un domaine qui grandit (migre par sous-domaines, lot 5) : donnees-dev importe sa table nouvelle seule, liee a une table deja
+//      importee ; puis plus rien a faire ; un import explicite sans --refaire est refuse.
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
 
@@ -62,6 +64,8 @@ await Executer(v2.Connexion, """
     CREATE TABLE dbo.FACTURE (FACT_ID int NOT NULL PRIMARY KEY, FACT_NUMERO varchar(20) NOT NULL, FACT_CLIENT int NULL,
                               FACT_MONTANT money NOT NULL, FACT_DATE datetime NOT NULL);
     INSERT INTO dbo.CLIENT VALUES (1, 'Dupont SARL'), (2, 'Société Générale des Eaux'), (3, 'Müller GmbH'), (4, 'O''Brien & fils'), (5, 'Client sans facture');
+    CREATE TABLE dbo.NOTE (NOTE_ID int NOT NULL PRIMARY KEY, NOTE_TEXTE varchar(50) NOT NULL, NOTE_CLIENT int NULL);
+    INSERT INTO dbo.NOTE VALUES (1, 'Relancé', 1), (2, 'Payé', 2), (3, 'Sans client', NULL);
     DECLARE @i int = 1;
     WHILE @i <= 20
     BEGIN
@@ -88,6 +92,13 @@ await Executer(v3.Connexion, """
     CREATE INDEX IX_Facture_IdClient ON ess.Facture (IdClient);
     CREATE UNIQUE INDEX UX_Facture_IdV2 ON ess.Facture (IdV2) WHERE IdV2 IS NOT NULL;
     CREATE TABLE ess.SansIdV2 (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_SansIdV2 PRIMARY KEY, Nom nvarchar(60) NOT NULL);
+    CREATE TABLE ess.Note (
+        Id        int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Note PRIMARY KEY,
+        IdV2      int NULL,
+        Texte     nvarchar(50) NOT NULL,
+        IdClient  int NULL CONSTRAINT FK_Note_Client REFERENCES ess.Client (Id));
+    CREATE INDEX IX_Note_IdClient ON ess.Note (IdClient);
+    CREATE UNIQUE INDEX UX_Note_IdV2 ON ess.Note (IdV2) WHERE IdV2 IS NOT NULL;
     """);
 Console.WriteLine($"Bases : V2 {v2.Nom} (dbo.CLIENT 5, dbo.FACTURE 20), V3 {v3.Nom} (migrations jouees, schema ess)");
 
@@ -221,6 +232,25 @@ Exiger(code == 3 && sortie.Contains("n'est pas le serveur de ce poste"), $"F. un
 (code, _) = await Outil(Bases("--inconnue"));
 var (codeSans, _) = await Outil("--v2", v2.Connexion);
 Exiger(code == 3 && codeSans == 3, $"F. commande mal formee (option inconnue, --v3 absent) : code 3 ({code}, {codeSans})");
+// --- G. Un domaine qui grandit (migre par sous-domaines, lot 5 du plan-ed72ac5b) ----------------------------------------------------------
+// Le domaine importe declare une table de plus (ess.Note, liee a ess.Client deja importe) : donnees-dev importe ELLE SEULE, sans toucher les
+// autres ; un second passage n'a plus rien a faire ; un import explicite sans --refaire est refuse (tout est importe). Jumeau : le meme
+// domaine sans la table nouvelle n'a rien a faire (B).
+DomaineEssai.AvecNote = true;
+avant = await DernierImport();
+var grandi = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new DomaineEssai()] });
+Exiger(grandi is { Etat: "Fini", IdImport: not null } && grandi.Tables.Select(t => t.TableV3).SequenceEqual(["ess.Note"])
+       && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(n.IdV2, ':', n.Texte, ':', c.IdV2), '|') WITHIN GROUP (ORDER BY n.IdV2) FROM ess.Note AS n LEFT JOIN ess.Client AS c ON c.Id = n.IdClient;")
+          == "1:Relancé:1|2:Payé:2|3:Sans client:" && await Etat() == etatBon,
+       $"G. donnees-dev sur un domaine qui a grandi : la table nouvelle seule est importee, ses liens vers une table deja importee traduits, le reste intact ({grandi.Etat}, {grandi.Motif})");
+var rien = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new DomaineEssai()] });
+Exiger(rien is { Etat: "Fini", IdImport: null }, $"G. second passage de donnees-dev : rien de nouveau ({rien.Motif})");
+(code, sortie) = await Outil(Bases());
+Exiger(code == 2 && sortie.Contains("deja importe"), $"G. import explicite sans --refaire d'un domaine entierement importe : refuse (code {code}, attendu 2)");
+(code, sortie) = await Outil(Bases("--controle-seul"));
+Exiger(code == 0 && sortie.Contains("controles : 7, ecarts : 0"), $"G. --controle-seul : les trois tables, 7 controles, aucun ecart (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
        "fin : aucun instantane laisse, la base V3 egale a la V2 (controle seul sans ecart)");
@@ -263,6 +293,9 @@ public sealed class DomaineEssai : IReglesImport
 {
     public static Defaut? Defaut { get; set; }
 
+    /// <summary>Le domaine grandi (section G) : une table de plus, ess.Note.</summary>
+    public static bool AvecNote { get; set; }
+
     public string Domaine => "ess";
 
     public IEnumerable<TableImport> Tables
@@ -281,6 +314,11 @@ public sealed class DomaineEssai : IReglesImport
                 Numeros = [new ControleColonne("NumeroFacture", "SELECT FACT_NUMERO FROM dbo.FACTURE")],
                 Liens = [new LienImport("IdClient", "SELECT FACT_ID, FACT_CLIENT FROM dbo.FACTURE")],
             };
+            if (AvecNote)
+                yield return new TableImport("ess.Note", "SELECT NOTE_ID AS IdV2, NOTE_TEXTE AS Texte, NOTE_CLIENT AS IdClient FROM dbo.NOTE", "SELECT COUNT(*) FROM dbo.NOTE")
+                {
+                    Liens = [new LienImport("IdClient", "SELECT NOTE_ID, NOTE_CLIENT FROM dbo.NOTE")],
+                };
             if (Defaut == global::Defaut.SansIdV2)
                 yield return new TableImport("ess.SansIdV2", "SELECT CLI_NOM AS Nom FROM dbo.CLIENT", "SELECT COUNT(*) FROM dbo.CLIENT");
         }

@@ -434,14 +434,14 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT i.INSTN_NUM_ROLE, l.LRARI_TYPE_DATE, s.Id AS IdDossier, s.NumeroGestion, i.INSTN_NUMERO_SOURCE, i.INSTN_NATURE_AFFAIRE,
                    i.INSTN_NAT_AFF_PART, i.INSTN_CODE_ACTE_PROCE, i.INSTN_ID_AFFRE, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_NOM_COURANT,
-                   i.INSTN_NUM_REP_GENERAL, CONVERT(bit, ISNULL(p.DLGPA_TARIFER, 0)) AS Tarifer
+                   i.INSTN_NUM_REP_GENERAL, CONVERT(bit, ISNULL(p.EstTarifee, 0)) AS Tarifer
             FROM v2.INSTANCE AS i WITH (UPDLOCK, HOLDLOCK)
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @edition
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            LEFT JOIN v2.RELANCE_RCS AS rr ON rr.RLCRC_ID_RLCRC = @relance
-            LEFT JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = rr.RLCRC_ID_DLGRC
-            LEFT JOIN v2.DILIGENCE_RCS_PARAMETRE AS p ON p.DLGPA_ID_DLGPA = g.DLGRC_ID_DLGPA
-            LEFT JOIN rec.ActionRegistre AS ar ON ar.Id = g.DLGRC_ID_ACTRC
+            LEFT JOIN rcs.Relance AS rr ON rr.Id = @relance
+            LEFT JOIN rcs.Diligence AS g ON g.Id = rr.IdDiligence
+            LEFT JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence
+            LEFT JOIN rec.ActionRegistre AS ar ON ar.Id = g.IdActionRcs
             LEFT JOIN rec.DossierRcs AS s ON s.Id = ar.IdDossier
             WHERE i.INSTN_ID_INSTN = @instance
             """, ct, new SqlParameter("@instance", instance), new SqlParameter("@edition", edition), new SqlParameter("@relance", relance));

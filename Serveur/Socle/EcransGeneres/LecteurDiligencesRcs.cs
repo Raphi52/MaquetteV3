@@ -62,8 +62,8 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
 
     // Le dossier de la diligence : par son action, sinon par un exercice (DiligenceRcs.cs:224-233).
     internal const string Dossier = """
-        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
-        OUTER APPLY (SELECT TOP (1) ex.EXRCC_ID_DSRCS FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC
+        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
+        OUTER APPLY (SELECT TOP (1) ex.EXRCC_ID_DSRCS FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id
                      ORDER BY ex.EXRCC_ID_EXRCC) AS x
         JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
@@ -80,30 +80,30 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
     // de gestes, 13,7 a 15,5 s avant, 0,89 a 0,92 s apres ; les 200 lignes et le total (156 699) identiques, aucun ecart. L'ancienne requete
     // croissait avec le journal, que chaque geste de chaque agent allonge. La fiche d'UNE diligence garde la jointure Dossier (une ligne).
     private const string DossierListe = """
-        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         LEFT JOIN (SELECT ex.EXRCC_ID_DLGRC, MIN(ex.EXRCC_ID_EXRCC) AS Premier FROM v2.EXERCICE AS ex
-                   WHERE ex.EXRCC_ID_DLGRC IS NOT NULL GROUP BY ex.EXRCC_ID_DLGRC) AS px ON px.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC
+                   WHERE ex.EXRCC_ID_DLGRC IS NOT NULL GROUP BY ex.EXRCC_ID_DLGRC) AS px ON px.EXRCC_ID_DLGRC = g.Id
         LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = px.Premier
         JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         """;
 
     private const string Requete = $"""
-        SELECT TOP (@plafond) g.DLGRC_ID_DLGRC, g.DLGRC_NATURE_DILIGENCE, n.R_NATUREDILI_LIBELLE_ECRAN, ed.R_ETATDILIGE_LIBELLE_ECRAN,
-               er.R_ETATRELANC_LIBELLE_ECRAN, s.NumeroGestion, s.Siren, e.Denomination, ISNULL(rel.Relances, 0) AS Relances,
+        SELECT TOP (@plafond) g.Id, g.NatureDiligence, n.LibelleEcran AS LibelleNature, ed.LibelleEcran AS LibelleEtatDiligence,
+               er.LibelleEcran AS LibelleEtatRelance, s.NumeroGestion, s.Siren, e.Denomination, ISNULL(rel.Relances, 0) AS Relances,
                CASE WHEN jm.IdObjet IS NULL THEN 0 ELSE 1 END AS Modifiee,
                COUNT(*) OVER () AS Total
-        FROM v2.DILIGENCE_RCS AS g
+        FROM rcs.Diligence AS g
         {DossierListe}
-        LEFT JOIN v2.NATURE_DILIGENCE AS n ON n.R_NATUREDILI_VALEUR = g.DLGRC_NATURE_DILIGENCE
-        LEFT JOIN v2.ETAT_DILIGENCE AS ed ON ed.R_ETATDILIGE_VALEUR = g.DLGRC_ETAT_DILIGENCE
-        LEFT JOIN v2.ETAT_RELANCE AS er ON er.R_ETATRELANC_VALEUR = g.DLGRC_ETAT_RELANCE
-        LEFT JOIN (SELECT r.RLCRC_ID_DLGRC, COUNT(*) AS Relances FROM v2.RELANCE_RCS AS r GROUP BY r.RLCRC_ID_DLGRC) AS rel
-               ON rel.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
+        LEFT JOIN rcs.NatureDiligence AS n ON n.Code = g.NatureDiligence
+        LEFT JOIN rcs.EtatDiligence AS ed ON ed.Code = g.EtatDiligence
+        LEFT JOIN rcs.EtatRelance AS er ON er.Code = g.EtatRelance
+        LEFT JOIN (SELECT r.IdDiligence, COUNT(*) AS Relances FROM rcs.Relance AS r GROUP BY r.IdDiligence) AS rel
+               ON rel.IdDiligence = g.Id
         LEFT JOIN (SELECT DISTINCT j.IdObjet FROM soc.Journal AS j WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie') AS jm
-               ON jm.IdObjet = CONVERT(varchar(40), g.DLGRC_ID_DLGRC)
+               ON jm.IdObjet = CONVERT(varchar(40), g.Id)
         WHERE 1 = 1 /*recherche*/
-        ORDER BY s.NumeroGestion DESC, g.DLGRC_ID_DLGRC
+        ORDER BY s.NumeroGestion DESC, g.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -127,12 +127,12 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         }
         if (recherche.Critere(CritereNature) is { } nature)
         {
-            filtres.Add("(g.DLGRC_NATURE_DILIGENCE LIKE @nature OR n.R_NATUREDILI_LIBELLE_ECRAN LIKE @nature)");
+            filtres.Add("(g.NatureDiligence LIKE @nature OR n.LibelleEcran LIKE @nature)");
             parametres.Add(new SqlParameter("@nature", FormeLigne.Contient(nature)));
         }
         if (recherche.Critere(CritereRelance) is { } relance)
         {
-            filtres.Add("(g.DLGRC_ETAT_RELANCE LIKE @relance OR er.R_ETATRELANC_LIBELLE_ECRAN LIKE @relance)");
+            filtres.Add("(g.EtatRelance LIKE @relance OR er.LibelleEcran LIKE @relance)");
             parametres.Add(new SqlParameter("@relance", FormeLigne.Contient(relance)));
         }
         var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres));
@@ -142,15 +142,15 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var relances = r["Relances"] is int k ? k : 0;
-        var nature = FormeLigne.Texte(r, "R_NATUREDILI_LIBELLE_ECRAN") is { Length: > 0 } libelle ? libelle : FormeLigne.Texte(r, "DLGRC_NATURE_DILIGENCE");
+        var nature = FormeLigne.Texte(r, "LibelleNature") is { Length: > 0 } libelle ? libelle : FormeLigne.Texte(r, "NatureDiligence");
         var precisions = FormeLigne.Joindre(
             $"Dossier RCS {FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"))}", nature,
-            FormeLigne.Texte(r, "R_ETATDILIGE_LIBELLE_ECRAN"),
+            FormeLigne.Texte(r, "LibelleEtatDiligence"),
             relances == 0 ? "non relancée" : $"{relances} relance{(relances > 1 ? "s" : "")}");
         var modifiee = Convert.ToInt32(r["Modifiee"], CultureInfo.InvariantCulture) == 1;
         return new LigneLue(FormeRelance.NomDossier(r), precisions, relances > 0 ? AvecRelance : SansRelance, modifiee ? "Validee" : "AFaire", [])
         {
-            Id = FormeLigne.Texte(r, "DLGRC_ID_DLGRC"),
+            Id = FormeLigne.Texte(r, "Id"),
         };
     }
 
@@ -175,22 +175,22 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
     internal static async Task<DiligenceLue?> LireDiligenceAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var sql = $"""
-            SELECT g.DLGRC_ORIGINE_INFO, g.DLGRC_NATURE_DILIGENCE, g.DLGRC_MOTIF_DILIGENCE, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_ETAT_RELANCE,
-                   g.DLGRC_DATE_REGULARISATION, g.DLGRC_VALEUR_ATTENDUE, g.DLGRC_ID_DLGPA, s.NumeroGestion,
+            SELECT g.OrigineInformation, g.NatureDiligence, g.MotifDiligence, g.EtatDiligence, g.EtatRelance,
+                   g.DateRegularisation, g.ValeurAttendue, g.IdParametreDiligence, s.NumeroGestion,
                    a.Id AS IdAction, a.CodeProcessus, a.EtatAction
-            FROM v2.DILIGENCE_RCS AS g {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
+            FROM rcs.Diligence AS g {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             {Dossier}
-            WHERE g.DLGRC_ID_DLGRC = @id
+            WHERE g.Id = @id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
-        return new DiligenceLue(id, FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion")), FormeLigne.Texte(r, "DLGRC_ORIGINE_INFO"),
-            FormeLigne.Texte(r, "DLGRC_NATURE_DILIGENCE"), FormeLigne.Texte(r, "DLGRC_MOTIF_DILIGENCE"), FormeLigne.Texte(r, "DLGRC_ETAT_DILIGENCE"),
-            FormeLigne.Texte(r, "DLGRC_ETAT_RELANCE"), FormeLigne.DateDe(r, "DLGRC_DATE_REGULARISATION"),
-            r["DLGRC_VALEUR_ATTENDUE"] is string v ? v : "", r["DLGRC_ID_DLGPA"] is int p ? p : null,
+        return new DiligenceLue(id, FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion")), FormeLigne.Texte(r, "OrigineInformation"),
+            FormeLigne.Texte(r, "NatureDiligence"), FormeLigne.Texte(r, "MotifDiligence"), FormeLigne.Texte(r, "EtatDiligence"),
+            FormeLigne.Texte(r, "EtatRelance"), FormeLigne.DateDe(r, "DateRegularisation"),
+            r["ValeurAttendue"] is string v ? v : "", r["IdParametreDiligence"] is int p ? p : null,
             r["IdAction"] is int a ? a : null, FormeLigne.Texte(r, "CodeProcessus"), FormeLigne.Texte(r, "EtatAction"));
     }
 
@@ -221,17 +221,17 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         if (idParametre is { } idp)
         {
             await using var r = await LectureV2.LireAsync(cn, """
-                SELECT DLGPA_NON_DISTRIBUE, DLGPA_ASTREINTE, DLGPA_TAUX_ASTREINTE, DLGPA_NPAI, DLGPA_EDITIONS_DIFFEREES
-                FROM v2.DILIGENCE_RCS_PARAMETRE WHERE DLGPA_ID_DLGPA = @id
+                SELECT NonDistribue, AAstreinte, CONVERT(float, TauxAstreinte) AS TauxAstreinte, Npai, AEditionsDifferees
+                FROM rcs.ParametreDiligence WHERE Id = @id
                 """, ct, new SqlParameter("@id", idp));
             if (await r.ReadAsync(ct))
             {
                 string Ouinon(string c) => r[c] is true ? "oui" : r[c] is false ? "non" : FormeLigne.Texte(r, c);
-                lignes.Add(["Si non réclamé, refusé ou incomplet", Ouinon("DLGPA_NON_DISTRIBUE")]);
-                lignes.Add(["Avec astreinte", Ouinon("DLGPA_ASTREINTE")]);
-                lignes.Add(["Taux d'astreinte", FormeLigne.Texte(r, "DLGPA_TAUX_ASTREINTE")]);
-                lignes.Add(["Traitement NPAI", Ouinon("DLGPA_NPAI")]);
-                lignes.Add(["Editions en différé", Ouinon("DLGPA_EDITIONS_DIFFEREES")]);
+                lignes.Add(["Si non réclamé, refusé ou incomplet", Ouinon("NonDistribue")]);
+                lignes.Add(["Avec astreinte", Ouinon("AAstreinte")]);
+                lignes.Add(["Taux d'astreinte", FormeLigne.Texte(r, "TauxAstreinte")]);
+                lignes.Add(["Traitement NPAI", Ouinon("Npai")]);
+                lignes.Add(["Editions en différé", Ouinon("AEditionsDifferees")]);
             }
         }
         return new ChampFiche(ChampParametres, "") { Colonnes = ["Paramètre", "Valeur"], Lignes = [.. lignes] };
@@ -242,12 +242,12 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
     {
         var lignes = new List<string[]>();
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT RLCRC_NUM_ORDRE, RLCRC_DATE_RELANCE, RLCRC_TYPE_RELANCE, RLCRC_DATE_LIMITE
-            FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @id ORDER BY RLCRC_NUM_ORDRE, RLCRC_ID_RLCRC
+            SELECT NumeroOrdre, DateRelance, TypeRelance, DateLimite
+            FROM rcs.Relance WHERE IdDiligence = @id ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@id", id));
         while (await r.ReadAsync(ct))
-            lignes.Add([FormeLigne.Texte(r, "RLCRC_NUM_ORDRE"), FormeLigne.Date(FormeLigne.DateDe(r, "RLCRC_DATE_RELANCE")),
-                        FormeLigne.Texte(r, "RLCRC_TYPE_RELANCE"), FormeLigne.Date(FormeLigne.DateDe(r, "RLCRC_DATE_LIMITE"))]);
+            lignes.Add([FormeLigne.Texte(r, "NumeroOrdre"), FormeLigne.Date(FormeLigne.DateDe(r, "DateRelance")),
+                        FormeLigne.Texte(r, "TypeRelance"), FormeLigne.Date(FormeLigne.DateDe(r, "DateLimite"))]);
         return new ChampFiche(ChampRelances, "") { Colonnes = ["N° ordre", "Date relance", "Type relance", "Date limite"], Lignes = [.. lignes] };
     }
 }

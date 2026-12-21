@@ -365,38 +365,38 @@ public static partial class RetoursLrar
     /// </summary>
     private const string RequeteSurveillance = """
         SELECT IdDiligence FROM (
-        SELECT DISTINCT(DLGRC_ID_DLGRC) as IdDiligence
+        SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN v2.EVENEMENT_PROCEDURE ON v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE = v2.EVENEMENT_PROCEDURE.EVNPR_NUMERO_SOURCE AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
             INNER JOIN v2.INSTANCE ON v2.INSTANCE.INSTN_ID_INSTN = v2.EVENEMENT_PROCEDURE.EVNPR_ID_INSTN
-            INNER JOIN v2.RELANCE_RCS ON v2.RELANCE_RCS.RLCRC_ID_INSTN = v2.INSTANCE.INSTN_ID_INSTN
-            INNER JOIN v2.DILIGENCE_RCS ON v2.RELANCE_RCS.RLCRC_ID_DLGRC = v2.DILIGENCE_RCS.DLGRC_ID_DLGRC
+            INNER JOIN rcs.Relance ON rcs.Relance.IdInstance = v2.INSTANCE.INSTN_ID_INSTN
+            INNER JOIN rcs.Diligence ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             WHERE LRARI_NUM_LRAR = @n
         UNION
-        SELECT DISTINCT(DLGRC_ID_DLGRC) as IdDiligence
+        SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE ON v2.DEMANDE_EDITION.DMNED_ID_DMND = v2.DEMANDE.DMND_ID_DMND
             INNER JOIN rec.ActionRegistre AS ACTION_RCS ON v2.DEMANDE.DMND_ID_ACTRC = ACTION_RCS.Id
-            INNER JOIN v2.DILIGENCE_RCS ON ACTION_RCS.Id = v2.DILIGENCE_RCS.DLGRC_ID_ACTRC
-            INNER JOIN v2.RELANCE_RCS ON v2.RELANCE_RCS.RLCRC_ID_DLGRC = v2.DILIGENCE_RCS.DLGRC_ID_DLGRC
+            INNER JOIN rcs.Diligence ON ACTION_RCS.Id = rcs.Diligence.IdActionRcs
+            INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             INNER JOIN rec.DossierRcs AS DOSSIER_RCS ON ACTION_RCS.IdDossier = DOSSIER_RCS.Id
             WHERE LRARI_NUM_LRAR = @n
         UNION
-        SELECT DISTINCT(DLGRC_ID_DLGRC) as IdDiligence
+        SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE ON v2.DEMANDE_EDITION.DMNED_ID_DMND = v2.DEMANDE.DMND_ID_DMND
             INNER JOIN rec.DossierRcs AS DOSSIER_RCS ON v2.DEMANDE.DMND_ID_DSRCS = DOSSIER_RCS.Id
-            INNER JOIN v2.DILIGENCE_RCS ON v2.DILIGENCE_RCS.DLGRC_ID_DLGRC =
+            INNER JOIN rcs.Diligence ON rcs.Diligence.Id =
                 (SELECT CASE WHEN ISNUMERIC(REPLACE(SUBSTRING(DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ), len(DMND_TEXTE_PARAMETRE) - len(CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ))), 'IdDiligenceRcs=', '')) = 1
                     THEN REPLACE(SUBSTRING(DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ), len(DMND_TEXTE_PARAMETRE) - len(CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ))), 'IdDiligenceRcs=', '')
                     ELSE -1
                     END
                 FROM v2.DEMANDE as dmndRel
                 WHERE dmndRel.DMND_ID_DMND = v2.DEMANDE_EDITION.DMNED_ID_DMND)
-            INNER JOIN v2.RELANCE_RCS ON v2.RELANCE_RCS.RLCRC_ID_DLGRC = v2.DILIGENCE_RCS.DLGRC_ID_DLGRC
+            INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             WHERE LRARI_NUM_LRAR = @n
         ) as lrars;
         """;

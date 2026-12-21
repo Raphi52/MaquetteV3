@@ -329,14 +329,14 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     private static async Task<bool> SurveillanceAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         var evenements = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
-        var relances = await EditionsV2.ColonnesAsync(geste, "v2.RELANCE_RCS", ct);
+        var relances = await EditionsV2.ColonnesAsync(geste, "rcs.Relance", ct);
         var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!evenements.Contains("EVNPR_NUMERO_SOURCE") || !evenements.Contains("EVNPR_ID_INSTN") || !relances.Contains("RLCRC_ID_INSTN")
+        if (!evenements.Contains("EVNPR_NUMERO_SOURCE") || !evenements.Contains("EVNPR_ID_INSTN") || !relances.Contains("IdInstance")
             || !editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return false;
         await using var r = await geste.LireAsync("""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de
             INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.EVNPR_NUMERO_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN v2.RELANCE_RCS AS rr ON rr.RLCRC_ID_INSTN = ev.EVNPR_ID_INSTN
+            INNER JOIN rcs.Relance AS rr ON rr.IdInstance = ev.EVNPR_ID_INSTN
             WHERE de.DMNED_NUM_LRAR = @n
             """, ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;

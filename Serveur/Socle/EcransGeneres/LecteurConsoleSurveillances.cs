@@ -44,41 +44,41 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
 
     /// <summary>Les surveillances de la console (en tete), la nature, sa gestion, son groupe et ses parametres ; @nature : une seule (l'ecrivain).</summary>
     internal const string SurveillancesSql = """
-        SELECT n.R_NATUREDILI_VALEUR AS Nature, n.R_NATUREDILI_LIBELLE_ECRAN AS Libelle, g.NDILGRP_ID_NDILGRP AS IdGroupe, g.NDILGRP_CODE AS CodeGroupe,
-               g.NDILGRP_LIBELLE AS Groupe, g.NDILGRP_NUM_ORDRE, ge.NDILGEST_TYPE_GESTION AS Gestion,
-               ind.Nb AS NbIndicateurs, i.NDILIND_DATEHEURE, i.NDILIND_NB_DOSSIERS_A_RELANCER, i.NDILIND_NB_DOSSIERS_A_ENJOINDRE,
-               i.NDILIND_NB_DOSSIERS_A_RADIER, i.NDILIND_DATE_LAST_RELANCE, i.NDILIND_DATE_LAST_INJONCTION, i.NDILIND_DATE_LAST_RADIATION,
+        SELECT n.Code AS Nature, n.LibelleEcran AS Libelle, g.Id AS IdGroupe, g.Code AS CodeGroupe,
+               g.Libelle AS Groupe, g.NumeroOrdre, ge.TypeGestion AS Gestion,
+               ind.Nb AS NbIndicateurs, i.DateHeure, i.NombreARelancer, i.NombreAEnjoindre,
+               i.NombreARadier, i.DerniereRelanceLe, i.DerniereInjonctionLe, i.DerniereRadiationLe,
                CASE WHEN LTRIM(RTRIM(sr.Valeur)) IN ('1', 'true', 'True', 'TRUE') THEN 1 ELSE 0 END AS SansRelance,
                CASE WHEN LTRIM(RTRIM(sx.Valeur)) IN ('1', 'true', 'True', 'TRUE') THEN 1 ELSE 0 END AS SansRadiation,
                TRY_CAST(dr.Valeur AS int) AS DelaiRelance, TRY_CAST(di.Valeur AS int) AS DelaiInjonction, TRY_CAST(dx.Valeur AS int) AS DelaiRadiation,
                TRY_CAST(nb.Valeur AS int) AS NbMax
-        FROM v2.NATURE_DILIGENCE AS n
-        JOIN v2.NATURE_DILIGENCE_GROUPE AS g ON g.NDILGRP_ID_NDILGRP = n.R_NATUREDILI_ID_NDILGRP AND g.NDILGRP_ENABLED = 1
-        JOIN v2.NATURE_DILIGENCE_GESTION AS ge ON ge.NDILGEST_ID_NDILGEST = n.R_NATUREDILI_ID_NDILGEST
-        OUTER APPLY (SELECT COUNT(*) AS Nb FROM v2.NATURE_DILIGENCE_INDICATEURS AS x WHERE x.NDILIND_NATURE_DILIGENCE = n.R_NATUREDILI_VALEUR) AS ind
-        OUTER APPLY (SELECT TOP (1) x.* FROM v2.NATURE_DILIGENCE_INDICATEURS AS x WHERE x.NDILIND_NATURE_DILIGENCE = n.R_NATUREDILI_VALEUR
-                     ORDER BY x.NDILIND_ID_NDILIND) AS i
-        OUTER APPLY (SELECT TOP (1) p.NADIP_VALEUR_PARAM AS Valeur FROM v2.NATURE_DILIGENCE_PARAM AS p WHERE p.NADIP_NATURE_DILIGENCE = n.R_NATUREDILI_VALEUR
-                     AND p.NADIP_CODE_PARAM = 'SansRelance' AND p.NADIP_NUM_ORDRE IS NULL ORDER BY p.NADIP_ID_NADIP) AS sr
-        OUTER APPLY (SELECT TOP (1) p.NADIP_VALEUR_PARAM AS Valeur FROM v2.NATURE_DILIGENCE_PARAM AS p WHERE p.NADIP_NATURE_DILIGENCE = n.R_NATUREDILI_VALEUR
-                     AND p.NADIP_CODE_PARAM = 'SansRadiation' AND p.NADIP_NUM_ORDRE IS NULL ORDER BY p.NADIP_ID_NADIP) AS sx
-        OUTER APPLY (SELECT TOP (1) q.NDILGRPP_VALEUR_PARAM AS Valeur FROM v2.NATURE_DILIGENCE_GROUPE_PARAM AS q
-                     WHERE q.NDILGRPP_ID_NDILGRP = g.NDILGRP_ID_NDILGRP AND q.NDILGRPP_CODE_PARAM = 'DelaiDateLastRelance') AS dr
-        OUTER APPLY (SELECT TOP (1) q.NDILGRPP_VALEUR_PARAM AS Valeur FROM v2.NATURE_DILIGENCE_GROUPE_PARAM AS q
-                     WHERE q.NDILGRPP_ID_NDILGRP = g.NDILGRP_ID_NDILGRP AND q.NDILGRPP_CODE_PARAM = 'DelaiDateLastInjonction') AS di
-        OUTER APPLY (SELECT TOP (1) q.NDILGRPP_VALEUR_PARAM AS Valeur FROM v2.NATURE_DILIGENCE_GROUPE_PARAM AS q
-                     WHERE q.NDILGRPP_ID_NDILGRP = g.NDILGRP_ID_NDILGRP AND q.NDILGRPP_CODE_PARAM = 'DelaiDateLastRadiation') AS dx
-        OUTER APPLY (SELECT TOP (1) q.NDILGRPP_VALEUR_PARAM AS Valeur FROM v2.NATURE_DILIGENCE_GROUPE_PARAM AS q
-                     WHERE q.NDILGRPP_ID_NDILGRP = g.NDILGRP_ID_NDILGRP AND q.NDILGRPP_CODE_PARAM = 'NbRelancesMaxARechercher') AS nb
-        WHERE n.R_NATUREDILI_UTILISABLE_SAISIE = 1
-          AND NOT EXISTS (SELECT 1 FROM v2.NATURE_DILIGENCE_PARAM AS v WHERE v.NADIP_NATURE_DILIGENCE = n.R_NATUREDILI_VALEUR
-                          AND v.NADIP_CODE_PARAM = 'VisibleConsole' AND v.NADIP_NUM_ORDRE IS NULL
-                          AND LTRIM(RTRIM(v.NADIP_VALEUR_PARAM)) IN ('0', 'false', 'False', 'FALSE'))
+        FROM rcs.NatureDiligence AS n
+        JOIN rcs.GroupeDiligence AS g ON g.Id = n.IdGroupeDiligence AND g.EstActif = 1
+        JOIN rcs.GestionDiligence AS ge ON ge.Id = n.IdGestionDiligence
+        OUTER APPLY (SELECT COUNT(*) AS Nb FROM rcs.IndicateurNatureDiligence AS x WHERE x.NatureDiligence = n.Code) AS ind
+        OUTER APPLY (SELECT TOP (1) x.* FROM rcs.IndicateurNatureDiligence AS x WHERE x.NatureDiligence = n.Code
+                     ORDER BY x.Id) AS i
+        OUTER APPLY (SELECT TOP (1) p.Valeur AS Valeur FROM rcs.ParametreNatureDiligence AS p WHERE p.NatureDiligence = n.Code
+                     AND p.CodeParametre = 'SansRelance' AND p.NumeroOrdre IS NULL ORDER BY p.Id) AS sr
+        OUTER APPLY (SELECT TOP (1) p.Valeur AS Valeur FROM rcs.ParametreNatureDiligence AS p WHERE p.NatureDiligence = n.Code
+                     AND p.CodeParametre = 'SansRadiation' AND p.NumeroOrdre IS NULL ORDER BY p.Id) AS sx
+        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ParametreGroupeDiligence AS q
+                     WHERE q.IdGroupeDiligence = g.Id AND q.CodeParametre = 'DelaiDateLastRelance') AS dr
+        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ParametreGroupeDiligence AS q
+                     WHERE q.IdGroupeDiligence = g.Id AND q.CodeParametre = 'DelaiDateLastInjonction') AS di
+        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ParametreGroupeDiligence AS q
+                     WHERE q.IdGroupeDiligence = g.Id AND q.CodeParametre = 'DelaiDateLastRadiation') AS dx
+        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ParametreGroupeDiligence AS q
+                     WHERE q.IdGroupeDiligence = g.Id AND q.CodeParametre = 'NbRelancesMaxARechercher') AS nb
+        WHERE n.EstUtilisableEnSaisie = 1
+          AND NOT EXISTS (SELECT 1 FROM rcs.ParametreNatureDiligence AS v WHERE v.NatureDiligence = n.Code
+                          AND v.CodeParametre = 'VisibleConsole' AND v.NumeroOrdre IS NULL
+                          AND LTRIM(RTRIM(v.Valeur)) IN ('0', 'false', 'False', 'FALSE'))
         """;
 
     private const string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total FROM ({SurveillancesSql}) AS l
-        ORDER BY l.NDILGRP_NUM_ORDRE, l.IdGroupe, l.Nature
+        ORDER BY l.NumeroOrdre, l.IdGroupe, l.Nature
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -114,27 +114,27 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
             if (sansRelance) morceaux.Add("relance NC");
             else
             {
-                morceaux.Add(Nombre("NDILIND_NB_DOSSIERS_A_RELANCER", "à relancer"));
-                morceaux.Add(Date("NDILIND_DATE_LAST_RELANCE", "dernière relance", "DelaiRelance", true));
-                aTraiter |= Compte("NDILIND_NB_DOSSIERS_A_RELANCER") > 0;
+                morceaux.Add(Nombre("NombreARelancer", "à relancer"));
+                morceaux.Add(Date("DerniereRelanceLe", "dernière relance", "DelaiRelance", true));
+                aTraiter |= Compte("NombreARelancer") > 0;
             }
             if (gestion == EcrivainConsoleSurveillances.GestionInjonction)
             {
-                morceaux.Add(Nombre("NDILIND_NB_DOSSIERS_A_ENJOINDRE", "à enjoindre"));
-                morceaux.Add(Date("NDILIND_DATE_LAST_INJONCTION", "dernière injonction", "DelaiInjonction", codeGroupe != "Greffe"));
-                aTraiter |= Compte("NDILIND_NB_DOSSIERS_A_ENJOINDRE") > 0;
+                morceaux.Add(Nombre("NombreAEnjoindre", "à enjoindre"));
+                morceaux.Add(Date("DerniereInjonctionLe", "dernière injonction", "DelaiInjonction", codeGroupe != "Greffe"));
+                aTraiter |= Compte("NombreAEnjoindre") > 0;
             }
             else if (gestion == EcrivainConsoleSurveillances.GestionRelanceRadiation)
             {
                 if (sansRelance) morceaux.Add("radiation NC");
                 else
                 {
-                    morceaux.Add(Nombre("NDILIND_NB_DOSSIERS_A_RADIER", "à radier"));
-                    morceaux.Add(Date("NDILIND_DATE_LAST_RADIATION", "dernière radiation", "DelaiRadiation", codeGroupe == "Greffe"));
-                    aTraiter |= !sansRadiation && Compte("NDILIND_NB_DOSSIERS_A_RADIER") > 0;
+                    morceaux.Add(Nombre("NombreARadier", "à radier"));
+                    morceaux.Add(Date("DerniereRadiationLe", "dernière radiation", "DelaiRadiation", codeGroupe == "Greffe"));
+                    aTraiter |= !sansRadiation && Compte("NombreARadier") > 0;
                 }
             }
-            if (FormeLigne.DateDe(r, "NDILIND_DATEHEURE") is { } calcul)
+            if (FormeLigne.DateDe(r, "DateHeure") is { } calcul)
                 morceaux.Add($"calcul du {FormeLigne.Date(calcul)} {calcul.ToString("HH:mm", CultureInfo.InvariantCulture)}");
         }
         var etat = enErreur ? EtatEnErreur : aTraiter ? "AFaire" : "Validee";

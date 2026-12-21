@@ -96,11 +96,11 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     // La diligence d'une ligne qui n'est pas un dossier a relancer : son dossier, pour le message du refus.
     private const string Diligence = """
         SELECT s.NumeroGestion, s.Siren, e.Denomination
-        FROM v2.DILIGENCE_RCS AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        FROM rcs.Diligence AS g
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        WHERE g.DLGRC_ID_DLGRC = @id AND g.DLGRC_NATURE_DILIGENCE = 'SDBE'
+        WHERE g.Id = @id AND g.NatureDiligence = 'SDBE'
         """;
 
     /// <summary>Le dossier a relancer : son nom a l'ecran, et la designation de RIG v2 (civilite et denomination,
@@ -209,15 +209,15 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
             }, ct);
             var diligence = new Dictionary<string, object?>
             {
-                ["DLGRC_ID_ACTRC"] = action, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = Nature, ["DLGRC_MOTIF_DILIGENCE"] = "NP",
-                ["DLGRC_ETAT_DILIGENCE"] = ecarter ? "8" : "1", ["DLGRC_ETAT_RELANCE"] = "2",
+                ["IdActionRcs"] = action, ["OrigineInformation"] = "G", ["NatureDiligence"] = Nature, ["MotifDiligence"] = "NP",
+                ["EtatDiligence"] = ecarter ? "8" : "1", ["EtatRelance"] = "2",
             };
-            if (envoiEdi) diligence["DLGRC_ETAT_EDI"] = "1";
-            var idDiligence = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", diligence, ct);
-            await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+            if (envoiEdi) diligence["EtatEdi"] = "1";
+            var idDiligence = await geste.InsererAsync("rcs.Diligence", "Id", diligence, ct);
+            await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
             {
-                ["RLCRC_ID_DLGRC"] = idDiligence, ["RLCRC_NUM_ORDRE"] = (short)1, ["RLCRC_AUTEUR"] = "3", ["RLCRC_INTERVENANT"] = "1",
-                ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = reglages.Type, ["RLCRC_DATE_LIMITE"] = limite, ["RLCRC_FACTURE"] = false,
+                ["IdDiligence"] = idDiligence, ["NumeroOrdre"] = (short)1, ["Auteur"] = "3", ["Intervenant"] = "1",
+                ["DateRelance"] = jour, ["TypeRelance"] = reglages.Type, ["DateLimite"] = limite, ["EstFacturee"] = false,
             }, ct);
 
             var parametres = $"NumRelance=1;NatureDiligence={Nature};IdDiligenceRcs={idDiligence}";
@@ -293,11 +293,11 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     /// relance, sinon celui sans numero) : EnvoiEdi (l. 193), DestinataireRelance (:398), EditionListAspose et CodeParamEditionListAspose
     /// (:290, :486). Null sans reglage.</summary>
     private static async Task<string?> ParametreAsync(GesteEnCours geste, string code, CancellationToken ct, int? relance = null)
-        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is not DBNull and not null
+        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is not DBNull and not null
            && await RelancesRsurv.Scalaire(geste, $"""
-               SELECT TOP (1) NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
-               WHERE NADIP_NATURE_DILIGENCE = @nature AND NADIP_CODE_PROCESSUS = 'RSURV' AND NADIP_CODE_PARAM = @code
-                     AND {(relance is null ? "NADIP_NUM_ORDRE IS NULL" : "(NADIP_NUM_ORDRE = @num OR NADIP_NUM_ORDRE IS NULL) ORDER BY CASE WHEN NADIP_NUM_ORDRE IS NULL THEN 1 ELSE 0 END")}
+               SELECT TOP (1) Valeur FROM rcs.ParametreNatureDiligence
+               WHERE NatureDiligence = @nature AND CodeProcessus = 'RSURV' AND CodeParametre = @code
+                     AND {(relance is null ? "NumeroOrdre IS NULL" : "(NumeroOrdre = @num OR NumeroOrdre IS NULL) ORDER BY CASE WHEN NumeroOrdre IS NULL THEN 1 ELSE 0 END")}
                """, ct, new SqlParameter("@nature", Nature), new SqlParameter("@code", code), new SqlParameter("@num", relance ?? 0)) is string v
             ? v.Trim() : null;
 }

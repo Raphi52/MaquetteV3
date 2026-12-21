@@ -44,7 +44,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
     internal const string SansEffet = "Relance restée sans effet", ASuivre = "Injonction à suivre";
 
     private const string Injonction =
-        "i.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC AND i.RLCRC_TYPE_RELANCE = 'IDBE' AND i.RLCRC_ID_INSTN IS NOT NULL";
+        "i.IdDiligence = g.Id AND i.TypeRelance = 'IDBE' AND i.IdInstance IS NOT NULL";
 
     /// <summary>
     /// Les exclusions de la requete de reglage NATURE_DILIGENCE_PARAM SDBE / ISURV / 1 (SqlSelect de RIG_DEV, relu le 27/11/2026),
@@ -83,51 +83,51 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
     /// condition : une relance est a un seul ecran -- une relance echue sur un dossier que l'injonction ecarte (societe cotee...)
     /// y reste « Relancee ».</summary>
     internal const string RelanceSansEffet = $"""
-        g.DLGRC_ETAT_DILIGENCE = '1' AND g.DLGRC_ETAT_RELANCE = '2' AND s.DateRadiation IS NULL
-                AND EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS r1 WHERE r1.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC AND r1.RLCRC_NUM_ORDRE = 1
-                            AND r1.RLCRC_DATE_LIMITE < CAST(@aujourdhui AS date))
-                AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS i WHERE {Injonction})
+        g.EtatDiligence = '1' AND g.EtatRelance = '2' AND s.DateRadiation IS NULL
+                AND EXISTS (SELECT 1 FROM rcs.Relance AS r1 WHERE r1.IdDiligence = g.Id AND r1.NumeroOrdre = 1
+                            AND r1.DateLimite < CAST(@aujourdhui AS date))
+                AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE {Injonction})
                 AND {ExclusionsIsurv}
         """;
 
     /// <summary>Le dossier s n'a aucune diligence SDBE en cours (la condition que IgnorerExistenceRelance leve, NatureDiligence.parametre.cs:784).</summary>
     internal const string SansDiligenceSdbe = """
-        NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS AS gx JOIN rec.ActionRegistre AS ax ON ax.Id = gx.DLGRC_ID_ACTRC
-                    WHERE ax.IdDossier = s.Id AND gx.DLGRC_NATURE_DILIGENCE = 'SDBE' AND gx.DLGRC_ETAT_DILIGENCE = '1')
+        NOT EXISTS (SELECT 1 FROM rcs.Diligence AS gx JOIN rec.ActionRegistre AS ax ON ax.Id = gx.IdActionRcs
+                    WHERE ax.IdDossier = s.Id AND gx.NatureDiligence = 'SDBE' AND gx.EtatDiligence = '1')
         """;
 
     // Lot 7 du plan-0b5d53ce : les dossiers SANS relance que la recherche d'injonction de RIG v2 propose quand le reglage
     // IgnorerExistenceRelance (SDBE / ISURV) vaut 1 -- Id « dossier:<id> », l'ecrivain leur cree la relance avant l'injonction.
     private const string SansRelance = $"""
-        SELECT TOP (@plafond) CAST(0 AS bit) AS Injonction, CAST(NULL AS int) AS DLGRC_ID_DLGRC, CAST(NULL AS varchar(1)) AS DLGRC_ETAT_DILIGENCE,
-               CAST(NULL AS datetime) AS DLGRC_DATE_REGULARISATION, rb.Rappel AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
+        SELECT TOP (@plafond) CAST(0 AS bit) AS Injonction, CAST(NULL AS int) AS Id, CAST(NULL AS varchar(1)) AS EtatDiligence,
+               CAST(NULL AS datetime) AS DateRegularisation, rb.Rappel AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
                s.NumeroGestion, s.Siren, e.Denomination, s.Id AS IdDossier, COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT MAX(dr.DMND_DATE_VALIDATION) AS Rappel FROM v2.DEMANDE AS dr
                      WHERE dr.DMND_ID_DSRCS = s.Id AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
-        WHERE EXISTS (SELECT 1 FROM v2.NATURE_DILIGENCE_PARAM AS np WHERE np.NADIP_NATURE_DILIGENCE = 'SDBE' AND np.NADIP_CODE_PROCESSUS = 'ISURV'
-                      AND np.NADIP_NUM_ORDRE IS NULL AND np.NADIP_CODE_PARAM = 'IgnorerExistenceRelance' AND LTRIM(RTRIM(np.NADIP_VALEUR_PARAM)) = '1')
+        WHERE EXISTS (SELECT 1 FROM rcs.ParametreNatureDiligence AS np WHERE np.NatureDiligence = 'SDBE' AND np.CodeProcessus = 'ISURV'
+                      AND np.NumeroOrdre IS NULL AND np.CodeParametre = 'IgnorerExistenceRelance' AND LTRIM(RTRIM(np.Valeur)) = '1')
               AND s.DateRadiation IS NULL AND {SansDiligenceSdbe} AND {ExclusionsIsurv}
         ORDER BY rb.Rappel DESC, s.NumeroGestion
         """;
 
     private const string Requete = $"""
-        SELECT TOP (@plafond) CAST(CASE WHEN j.RLCRC_DATE_RELANCE IS NULL THEN 0 ELSE 1 END AS bit) AS Injonction,
-               g.DLGRC_ID_DLGRC, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_DATE_REGULARISATION,
-               COALESCE(j.RLCRC_DATE_RELANCE, r.RLCRC_DATE_RELANCE) AS DateRelance, r.RLCRC_DATE_LIMITE AS DateLimite,
+        SELECT TOP (@plafond) CAST(CASE WHEN j.DateRelance IS NULL THEN 0 ELSE 1 END AS bit) AS Injonction,
+               g.Id, g.EtatDiligence, g.DateRegularisation,
+               COALESCE(j.DateRelance, r.DateRelance) AS DateRelance, r.DateLimite AS DateLimite,
                s.NumeroGestion, s.Siren, e.Denomination, COUNT(*) OVER () AS Total
-        FROM v2.DILIGENCE_RCS AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        FROM rcs.Diligence AS g
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        OUTER APPLY (SELECT TOP (1) i.RLCRC_DATE_RELANCE FROM v2.RELANCE_RCS AS i WHERE {Injonction}
-                     ORDER BY i.RLCRC_NUM_ORDRE DESC, i.RLCRC_ID_RLCRC DESC) AS j
-        OUTER APPLY (SELECT TOP (1) rn.RLCRC_DATE_RELANCE, rn.RLCRC_DATE_LIMITE FROM v2.RELANCE_RCS AS rn
-                     WHERE rn.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC AND rn.RLCRC_NUM_ORDRE = 1 ORDER BY rn.RLCRC_ID_RLCRC DESC) AS r
-        WHERE g.DLGRC_NATURE_DILIGENCE = 'SDBE' AND (j.RLCRC_DATE_RELANCE IS NOT NULL OR ({RelanceSansEffet}))
-        ORDER BY CASE WHEN j.RLCRC_DATE_RELANCE IS NULL THEN 0 WHEN g.DLGRC_ETAT_DILIGENCE = '1' THEN 1 ELSE 2 END,
-                 DateRelance DESC, g.DLGRC_ID_DLGRC DESC
+        OUTER APPLY (SELECT TOP (1) i.DateRelance FROM rcs.Relance AS i WHERE {Injonction}
+                     ORDER BY i.NumeroOrdre DESC, i.Id DESC) AS j
+        OUTER APPLY (SELECT TOP (1) rn.DateRelance, rn.DateLimite FROM rcs.Relance AS rn
+                     WHERE rn.IdDiligence = g.Id AND rn.NumeroOrdre = 1 ORDER BY rn.Id DESC) AS r
+        WHERE g.NatureDiligence = 'SDBE' AND (j.DateRelance IS NOT NULL OR ({RelanceSansEffet}))
+        ORDER BY CASE WHEN j.DateRelance IS NULL THEN 0 WHEN g.EtatDiligence = '1' THEN 1 ELSE 2 END,
+                 DateRelance DESC, g.Id DESC
         """;
 
     public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -142,7 +142,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
 
     private static async Task<bool> NatureParamAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM') IS NULL THEN 0 ELSE 1 END", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'rcs.ParametreNatureDiligence') IS NULL THEN 0 ELSE 1 END", baseGreffe);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 1;
     }
 
@@ -158,20 +158,20 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
     private static LigneLue Ligne(SqlDataReader r)
     {
         var injonction = r["Injonction"] is true;
-        var etatDiligence = FormeLigne.Texte(r, "DLGRC_ETAT_DILIGENCE");
+        var etatDiligence = FormeLigne.Texte(r, "EtatDiligence");
         var (etat, faites) = Etat(injonction, etatDiligence);
         var date = FormeLigne.Date(FormeLigne.DateDe(r, "DateRelance"));
         var precisions = injonction
             ? FormeLigne.Joindre($"Injonction du {date}", etatDiligence switch
               {
-                  "9" => $"régularisée le {FormeLigne.Date(FormeLigne.DateDe(r, "DLGRC_DATE_REGULARISATION"))}",
+                  "9" => $"régularisée le {FormeLigne.Date(FormeLigne.DateDe(r, "DateRegularisation"))}",
                   "8" => "close sans régularisation",
                   _ => null,
               })
             : $"Relance du {date} · délai expiré le {FormeLigne.Date(FormeLigne.DateDe(r, "DateLimite"))}";
         // Id = la diligence SDBE : l'injonction s'ecrit sur elle (EcrivainInjonctionsBeneficiaires, CreerRelanceInjonctionDBE).
         return new LigneLue(FormeRelance.NomDossier(r), precisions, injonction ? ASuivre : SansEffet, etat, faites)
-            { Id = Convert.ToString(r["DLGRC_ID_DLGRC"], System.Globalization.CultureInfo.InvariantCulture) };
+            { Id = Convert.ToString(r["Id"], System.Globalization.CultureInfo.InvariantCulture) };
     }
 
     /// <summary>La regle d'etat (en tete du fichier) : etat du descripteur et marches franchies.</summary>

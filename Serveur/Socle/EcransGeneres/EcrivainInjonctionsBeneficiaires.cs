@@ -47,11 +47,11 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
     // La diligence cochee, son dossier, et si sa relance est restee sans effet.
     private const string Diligence = $"""
         SELECT s.Id, s.NumeroGestion, s.Siren, e.Denomination, CASE WHEN {RelanceSansEffet} THEN 1 ELSE 0 END AS AEnjoindre
-        FROM v2.DILIGENCE_RCS AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        FROM rcs.Diligence AS g
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        WHERE g.DLGRC_ID_DLGRC = @id AND g.DLGRC_NATURE_DILIGENCE = 'SDBE'
+        WHERE g.Id = @id AND g.NatureDiligence = 'SDBE'
         """;
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -134,10 +134,10 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
 
     /// <summary>Le reglage IgnorerExistenceRelance de la nature SDBE pour ISURV (NATURE_DILIGENCE_PARAM, sans numero) vaut « 1 ».</summary>
     private static async Task<bool> IgnorerExistenceRelanceAsync(GesteEnCours geste, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is not DBNull and not null
+        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is not DBNull and not null
            && await RelancesRsurv.Scalaire(geste, """
-               SELECT TOP (1) NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
-               WHERE NADIP_NATURE_DILIGENCE = 'SDBE' AND NADIP_CODE_PROCESSUS = 'ISURV' AND NADIP_NUM_ORDRE IS NULL AND NADIP_CODE_PARAM = 'IgnorerExistenceRelance'
+               SELECT TOP (1) Valeur FROM rcs.ParametreNatureDiligence
+               WHERE NatureDiligence = 'SDBE' AND CodeProcessus = 'ISURV' AND NumeroOrdre IS NULL AND CodeParametre = 'IgnorerExistenceRelance'
                """, ct) is string v && v.Trim() == "1";
 
     /// <summary>La ligne « dossier:<id> » : un dossier sans diligence SDBE en cours, que la recherche ISURV retient (ExclusionsIsurv, non
@@ -181,15 +181,15 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
             ["IdDossier"] = d.Id, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = date, ["CodeProcessus"] = "RDBE",
             ["EtatInfo"] = "1", ["EtatAction"] = "2", ["SurNotification"] = false,
         }, ct);
-        var diligence = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", new Dictionary<string, object?>
+        var diligence = await geste.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>
         {
-            ["DLGRC_ID_ACTRC"] = action, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = "SDBE", ["DLGRC_MOTIF_DILIGENCE"] = "NP",
-            ["DLGRC_ETAT_DILIGENCE"] = "1", ["DLGRC_ETAT_RELANCE"] = "2",
+            ["IdActionRcs"] = action, ["OrigineInformation"] = "G", ["NatureDiligence"] = "SDBE", ["MotifDiligence"] = "NP",
+            ["EtatDiligence"] = "1", ["EtatRelance"] = "2",
         }, ct);
-        await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+        await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
         {
-            ["RLCRC_ID_DLGRC"] = diligence, ["RLCRC_NUM_ORDRE"] = (short)1, ["RLCRC_AUTEUR"] = "3", ["RLCRC_INTERVENANT"] = "1",
-            ["RLCRC_TYPE_RELANCE"] = "S", ["RLCRC_DATE_RELANCE"] = date, ["RLCRC_DATE_LIMITE"] = date.AddMonths(1), ["RLCRC_FACTURE"] = false,
+            ["IdDiligence"] = diligence, ["NumeroOrdre"] = (short)1, ["Auteur"] = "3", ["Intervenant"] = "1",
+            ["TypeRelance"] = "S", ["DateRelance"] = date, ["DateLimite"] = date.AddMonths(1), ["EstFacturee"] = false,
         }, ct);
         var demande = await RelancesRsurv.DemandeAsync(geste, d.Id, $"Relance RBE {d.Designation}", d.NumeroGestion, lot, null, action, ct, "RDBE");
         if (demande.Refus is not null) return (null, null, demande.Refus);

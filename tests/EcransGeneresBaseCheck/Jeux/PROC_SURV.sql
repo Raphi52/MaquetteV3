@@ -5,41 +5,33 @@
 -- groupe 1 et gestion 1 poses ici comme pour SAGREM, NON lus de RIG_DEV ; ses parametres de recherche, eux, en fin de fichier). Les libelles de
 -- SDCA et SDBE restent vides : « Diligences RCS » (PROC_MDIL.attendu) les montre par leur code. Aucun autre ecran ne lit les indicateurs
 -- ni les parametres de groupe. Tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 04/12/2026).
-IF OBJECT_ID(N'v2.NATURE_DILIGENCE_INDICATEURS') IS NULL
-    CREATE TABLE v2.NATURE_DILIGENCE_INDICATEURS (NDILIND_ID_NDILIND int NOT NULL PRIMARY KEY, NDILIND_NATURE_DILIGENCE varchar(10) NOT NULL,
-        NDILIND_DATEHEURE datetime NOT NULL, NDILIND_NB_DOSSIERS_A_RELANCER int NULL, NDILIND_NB_DOSSIERS_A_ENJOINDRE int NULL,
-        NDILIND_NB_DOSSIERS_A_RADIER int NULL, NDILIND_DATE_LAST_RELANCE datetime NULL, NDILIND_DATE_LAST_INJONCTION datetime NULL,
-        NDILIND_DATE_LAST_RADIATION datetime NULL);
-IF OBJECT_ID(N'v2.NATURE_DILIGENCE_GROUPE_PARAM') IS NULL
-    CREATE TABLE v2.NATURE_DILIGENCE_GROUPE_PARAM (NDILGRPP_ID_NDILGRPP int NOT NULL PRIMARY KEY, NDILGRPP_ID_NDILGRP int NOT NULL,
-        NDILGRPP_CODE_PARAM varchar(128) NOT NULL, NDILGRPP_VALEUR_PARAM varchar(max) NOT NULL);
 
 EXEC sp_executesql N'
 -- SDBE (PROC_DBE_RELANCE.sql) : une surveillance du president, a injonction, utilisable en saisie.
-UPDATE v2.NATURE_DILIGENCE SET R_NATUREDILI_ID_NDILGEST = 1, R_NATUREDILI_UTILISABLE_SAISIE = 1 WHERE R_NATUREDILI_VALEUR = ''SDBE'';
+UPDATE rcs.NatureDiligence SET IdGestionDiligence = 1, EstUtilisableEnSaisie = 1 WHERE Code = ''SDBE'';
 -- SDCA (president), SDUREE (juge commis), S123-124 (greffe, sans relance) ; SNONVIS, que son parametre VisibleConsole cache, et
 -- SNOSAI, non utilisable en saisie : ecartees -- jumeaux retenus SDCA et SDUREE.
-INSERT INTO v2.NATURE_DILIGENCE (R_NATUREDILI_VALEUR, R_NATUREDILI_LIBELLE_ECRAN, R_NATUREDILI_ID_NDILGRP, R_NATUREDILI_ID_NDILGEST,
-                                 R_NATUREDILI_UTILISABLE_SAISIE)
+INSERT INTO rcs.NatureDiligence (Code, LibelleEcran, IdGroupeDiligence, IdGestionDiligence,
+                                 EstUtilisableEnSaisie)
 SELECT v.n, v.l, v.g, v.ge, v.u FROM (VALUES (''SDCA'', NULL, 1, 1, 1), (''SPERT'', NULL, 1, 1, 1), (''SDUREE'', ''Durée de la société expirée'', 2, 1, 1),
     (''S123-124'', ''Commerçant décédé'', 3, 2, 1), (''SNONVIS'', ''Surveillance cachée du banc 14'', 1, 1, 1),
     (''SNOSAI'', ''Surveillance hors saisie du banc 14'', 2, 1, 0)) AS v (n, l, g, ge, u)
-WHERE NOT EXISTS (SELECT 1 FROM v2.NATURE_DILIGENCE AS x WHERE x.R_NATUREDILI_VALEUR = v.n);
-UPDATE v2.NATURE_DILIGENCE SET R_NATUREDILI_ID_NDILGRP = 1, R_NATUREDILI_ID_NDILGEST = 1, R_NATUREDILI_UTILISABLE_SAISIE = 1
-WHERE R_NATUREDILI_VALEUR = ''SDCA'';
+WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.n);
+UPDATE rcs.NatureDiligence SET IdGroupeDiligence = 1, IdGestionDiligence = 1, EstUtilisableEnSaisie = 1
+WHERE Code = ''SDCA'';
 -- Les parametres des natures (NATURE_DILIGENCE_PARAM de RIG_DEV) : S123-124 sans relance, S123-125 sans radiation (comme RIG_DEV),
 -- SNONVIS cachee de la console, SDCA visible (le jumeau).
-INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_CODE_PROCESSUS, NADIP_NUM_ORDRE, NADIP_TYPE_PARAM,
-                                       NADIP_CODE_PARAM, NADIP_VALEUR_PARAM) VALUES
+INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
+                                       CodeParametre, Valeur) VALUES
     (1400301, ''S123-124'', NULL, NULL, ''Metier'', ''SansRelance'', ''1''), (1400302, ''S123-125'', NULL, NULL, ''Metier'', ''SansRadiation'', ''1''),
     (1400303, ''SNONVIS'', ''SURV'', NULL, ''ParamMetier'', ''VisibleConsole'', ''0''), (1400304, ''SDCA'', ''SURV'', NULL, ''ParamMetier'', ''VisibleConsole'', ''1'');
 -- Les parametres des groupes (NATURE_DILIGENCE_GROUPE_PARAM de RIG_DEV) : delais de 90 jours ; pas de delai de radiation au greffe.
-INSERT INTO v2.NATURE_DILIGENCE_GROUPE_PARAM (NDILGRPP_ID_NDILGRPP, NDILGRPP_ID_NDILGRP, NDILGRPP_CODE_PARAM, NDILGRPP_VALEUR_PARAM) VALUES
+INSERT INTO rcs.ParametreGroupeDiligence (Id, IdGroupeDiligence, CodeParametre, Valeur) VALUES
     (1400311, 1, ''DelaiDateLastRelance'', ''90''), (1400312, 1, ''DelaiDateLastInjonction'', ''90''), (1400313, 1, ''NbRelancesMaxARechercher'', ''500''),
     (1400314, 2, ''DelaiDateLastRelance'', ''90''), (1400315, 2, ''DelaiDateLastInjonction'', ''90''), (1400316, 3, ''DelaiDateLastRelance'', ''90'');
 -- Les indicateurs du calcul de nuit (un par nature ; SAGREM n''en a pas : « < Erreur > »).
-INSERT INTO v2.NATURE_DILIGENCE_INDICATEURS (NDILIND_ID_NDILIND, NDILIND_NATURE_DILIGENCE, NDILIND_DATEHEURE, NDILIND_NB_DOSSIERS_A_RELANCER,
-    NDILIND_NB_DOSSIERS_A_ENJOINDRE, NDILIND_NB_DOSSIERS_A_RADIER, NDILIND_DATE_LAST_RELANCE, NDILIND_DATE_LAST_INJONCTION, NDILIND_DATE_LAST_RADIATION) VALUES
+INSERT INTO rcs.IndicateurNatureDiligence (Id, NatureDiligence, DateHeure, NombreARelancer,
+    NombreAEnjoindre, NombreARadier, DerniereRelanceLe, DerniereInjonctionLe, DerniereRadiationLe) VALUES
     (1400321, ''SDBE'', ''20260324 12:35:06'', 169, 5799, NULL, DATEADD(DAY, -100, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), NULL),
     (1400322, ''SDCA'', ''20260324 12:35:35'', 0, 0, NULL, DATEADD(DAY, -5, @aujourdhui), DATEADD(DAY, -5, @aujourdhui), NULL),
     (1400323, ''SDUREE'', ''20260324 12:35:39'', 7, 13, NULL, DATEADD(DAY, -60, @aujourdhui), NULL, NULL),
@@ -56,8 +48,8 @@ INSERT INTO v2.NATURE_DILIGENCE_INDICATEURS (NDILIND_ID_NDILIND, NDILIND_NATURE_
 -- (injonctions) ne sont pas repris : la console n'enjoint pas ces natures. Les deux parametres d'edition que ces natures nomment
 -- (SURV_REGUL_123100, le courrier ; LRNJUGCOM_1_LIST_IMP, la liste) n'ont PAS ete lus dans RIG_DEV : leurs libelles sont ceux du banc, leurs
 -- types de generation ceux des parametres de meme role de PROC_DBE_RELANCE.sql (FUSION_RIG, FUSION_ASPOSE).
-INSERT INTO v2.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP, NADIP_NATURE_DILIGENCE, NADIP_CODE_PROCESSUS, NADIP_NUM_ORDRE, NADIP_TYPE_PARAM,
-                                       NADIP_CODE_PARAM, NADIP_VALEUR_PARAM) VALUES
+INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
+                                       CodeParametre, Valeur) VALUES
     (1430301, 'SAGREM', NULL, NULL, 'CritereRecherche', 'AfficherDelaiSupp', '1'),
     (1430302, 'SAGREM', 'RSURV', 1, 'Maquette', 'CodeParamEdition', 'SURV_REGUL_123100'),
     (1430303, 'SAGREM', 'RSURV', NULL, 'Maquette', 'CodeParamEditionListAspose', 'LRNJUGCOM_1_LIST_IMP'),
@@ -124,7 +116,7 @@ EXEC sp_executesql N'
 INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE, MNTOB_DATE_MENTION) VALUES
     (1430401, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui)), (1430402, ''AAAAC'', 1, NULL), (1430403, ''ASCS'', 1, DATEADD(DAY, -20, @aujourdhui)),
     (1430404, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui)), (1430405, ''ASCS'', 0, DATEADD(DAY, -60, @aujourdhui));
-INSERT INTO v2.DILIGENCE_RCS_EXCLUE (DLGEX_ID_DLGEX, DLGEX_ID_DSRCS, DLGEX_NATURE_DILIGENCE) VALUES (1430421, 1430404, ''SAGREM'');
+INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, ExclueLe, IdUtilisateur) VALUES (1430421, 1430404, ''SAGREM'', @aujourdhui, 1);
 -- SPERT : une personne morale dont les deux derniers exercices deposes ont des capitaux propres sous la moitie du capital. Retenu : 1430406.
 -- Ecartes : 1430407 (avant-dernier exercice a 60 000 pour 100 000 de capital), 1430408 (forme juridique sans depot des comptes), 1430409
 -- (dissoute : AfficherOpeEntreprise pose « dossier.INSPM_DATE_DISSOLUTION is null »). Exercices clos les 30/06 : le banc compte a part les

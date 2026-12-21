@@ -168,15 +168,15 @@ internal static class InjonctionsIsurv
     /// <summary>Les reglages, la saisie, le code affaire et le type de decision ; un refus nomme ce qui manque, rien n'est ecrit.</summary>
     internal static async Task<(Contexte? Contexte, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null)
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null)
             return (null, IssueGeste.Refuser("Les réglages des injonctions (table NATURE_DILIGENCE_PARAM) sont absents de la base du greffe : rien n'est enjoint."));
         var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using (var r = await geste.LireAsync("""
-            SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
-            WHERE NADIP_NATURE_DILIGENCE = @nature AND NADIP_CODE_PROCESSUS = 'ISURV' AND NADIP_NUM_ORDRE IS NULL AND NADIP_TYPE_PARAM = 'CritereMetier'
-            ORDER BY NADIP_ID_NADIP
+            SELECT CodeParametre, Valeur FROM rcs.ParametreNatureDiligence
+            WHERE NatureDiligence = @nature AND CodeProcessus = 'ISURV' AND NumeroOrdre IS NULL AND TypeParametre = 'CritereMetier'
+            ORDER BY Id
             """, ct, new SqlParameter("@nature", nature)))
-            while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "NADIP_CODE_PARAM"), FormeLigne.Texte(r, "NADIP_VALEUR_PARAM"));
+            while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "CodeParametre"), FormeLigne.Texte(r, "Valeur"));
         var reglages = new Reglages(valeurs);
         var manquants = new[] { "CodeAffaire", "NatureAffaire", "ActeSaisine", "TypeDecision", "DesignationDemandeur", "CiviliteDemandeur" }
             .Where(c => reglages[c] is null).ToArray();
@@ -567,27 +567,27 @@ internal static class InjonctionsIsurv
             }
 
         // La relance d'injonction sur la diligence, et ses parametres.
-        var idParametre = await geste.InsererAsync("v2.DILIGENCE_RCS_PARAMETRE", "DLGPA_ID_DLGPA", new Dictionary<string, object?>
+        var idParametre = await geste.InsererAsync("rcs.ParametreDiligence", "Id", new Dictionary<string, object?>
         {
-            ["DLGPA_EDITIONS_DIFFEREES"] = reglages["ForcerDiffere"] == "1", ["DLGPA_NON_DISTRIBUE"] = reglages["ApresAvise"],
-            ["DLGPA_ASTREINTE"] = reglages["Astreinte"] == "1", ["DLGPA_TAUX_ASTREINTE"] = 0d, ["DLGPA_NPAI"] = reglages["TraitementNpai"],
-            ["DLGPA_RETRAIT_ROLE"] = reglages["ModaliteRetraitRole"], ["DLGPA_RETRAIT_ROLE_MENTION_NPAI"] = reglages["RetraitRoleMentionNPAI"],
-            ["DLGPA_RETRAIT_ROLE_MENTION_DEPOT"] = reglages["RetraitRoleMentionDepot"], ["DLGPA_RETRAIT_ROLE_ORDO_NPAI"] = reglages["RetraitRoleOrdoNPAI"],
-            ["DLGPA_RETRAIT_ROLE_ORDO_DEPOT"] = reglages["RetraitRoleOrdoDepot"], ["DLGPA_TARIFER"] = reglages["ModeFactu"] == "T",
+            ["AEditionsDifferees"] = reglages["ForcerDiffere"] == "1", ["NonDistribue"] = reglages["ApresAvise"],
+            ["AAstreinte"] = reglages["Astreinte"] == "1", ["TauxAstreinte"] = 0d, ["Npai"] = reglages["TraitementNpai"],
+            ["RetraitRole"] = reglages["ModaliteRetraitRole"], ["RetraitRoleMentionNpai"] = reglages["RetraitRoleMentionNPAI"],
+            ["RetraitRoleMentionDepot"] = reglages["RetraitRoleMentionDepot"], ["RetraitRoleOrdonnanceNpai"] = reglages["RetraitRoleOrdoNPAI"],
+            ["RetraitRoleOrdonnanceDepot"] = reglages["RetraitRoleOrdoDepot"], ["EstTarifee"] = reglages["ModeFactu"] == "T",
         }, ct);
-        var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @g", ct,
+        var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = @g", ct,
                                                                      new SqlParameter("@g", idDiligence)), CultureInfo.InvariantCulture) + 1;
         var typeRelance = c.Nature switch { "SDBE" => "IDBE", "SDCA" => "IDCA", _ => "I" + c.Nature };
         // fix-ok: mesure du lot 47 (plan-0b5d53ce, 11/12/2026, copie de dev) -- l'injonction du dossier 214724 tombait en erreur 515 : la relance
         // d'injonction s'ecrivait sans RLCRC_FACTURE, colonne NOT NULL de RIG_DEV ; RIG v2 la pose a faux (DBBool par defaut false,
         // RigBaseGreffe\GREFFE\RELANCE_RCS.cs:104-109 ; RelanceRcs.CreateRelanceRcs appele par Exercice.CreerRelanceInjonctionDCA, Exercice.cs:355).
-        await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+        await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
         {
-            ["RLCRC_ID_DLGRC"] = idDiligence, ["RLCRC_NUM_ORDRE"] = (short)relances, ["RLCRC_AUTEUR"] = "4", ["RLCRC_INTERVENANT"] = "1",
-            ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = typeRelance, ["RLCRC_ID_INSTN"] = idInstance, ["RLCRC_FACTURE"] = false,
+            ["IdDiligence"] = idDiligence, ["NumeroOrdre"] = (short)relances, ["Auteur"] = "4", ["Intervenant"] = "1",
+            ["DateRelance"] = jour, ["TypeRelance"] = typeRelance, ["IdInstance"] = idInstance, ["EstFacturee"] = false,
         }, ct);
         var etatRelance = (relances * 2).ToString(CultureInfo.InvariantCulture);
-        await geste.EcrireAsync("UPDATE v2.DILIGENCE_RCS SET DLGRC_ID_DLGPA = @p, DLGRC_ETAT_RELANCE = @etat WHERE DLGRC_ID_DLGRC = @g", ct,
+        await geste.EcrireAsync("UPDATE rcs.Diligence SET IdParametreDiligence = @p, EtatRelance = @etat WHERE Id = @g", ct,
             new SqlParameter("@p", idParametre), new SqlParameter("@etat", etatRelance), new SqlParameter("@g", idDiligence));
         if (idExercice is { } x)
             await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_ETAT_DCA = @etat WHERE EXRCC_ID_EXRCC = @x", ct,

@@ -463,12 +463,12 @@ public static partial class ReglesDca
             return Ok(new Preuve(paye, srcPaye, Rien, Source.DeChamp(d.ChampDossier("v2.EXERCICE.EXRCC_ID_DLGRC"))),
                       exercice is null ? $"aucun exercice clos le {Jour(cloture)} au registre : aucune relance pour non-dépôt ne le vise"
                                        : $"l'exercice {exercice.Id} n'a jamais été relancé pour non-dépôt (aucune diligence)");
-        var srcDil = Source.DeChamp(d.ChampDossier($"v2.RELANCE_RCS de la diligence {dil.Id} (exercice {exercice.Id}, clos le {Jour(cloture)})"));
+        var srcDil = Source.DeChamp(d.ChampDossier($"rcs.Relance de la diligence {dil.Id} (exercice {exercice.Id}, clos le {Jour(cloture)})"));
         var arrivee = d.Flux.DateCreation;
         var relances = dil.Relances.Select((r, rang) => (r, rang)).Where(x => arrivee is null || x.r.Date is null || x.r.Date <= arrivee).ToList();
         if (relances.Count == 0)
             return dil.Relances.Count == 0 && dil.EtatRelance is "2" or "4" or "6" or "8"
-                ? NeSaitPas($"la diligence {dil.Id} dit une relance faite (état de relance {dil.EtatRelance}) mais la base n'en garde aucune (v2.RELANCE_RCS)")
+                ? NeSaitPas($"la diligence {dil.Id} dit une relance faite (état de relance {dil.EtatRelance}) mais la base n'en garde aucune (rcs.Relance)")
                 : Ok(new Preuve(paye, srcPaye, Rien, srcDil), $"aucune relance de la diligence {dil.Id} avant l'arrivée du flux");
         var cloturee = dil.DateRegularisation is { } reg && arrivee is { } a && reg >= a ? dil.DateRegularisation : null;
         var dues = new List<string>();

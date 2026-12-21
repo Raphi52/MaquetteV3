@@ -75,16 +75,16 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
     private static readonly (string Table, string Colonne)[] Detachees =
     [
         ("v2.DEMANDE", "DMND_ID_ACTRC"), ("v2.EVENEMENT_RCS", "EVNRC_ID_ACTRC"), ("v2.NOTE_ACTION_RCS", "NACRC_ID_ACTRC"),
-        ("v2.DILIGENCE_RCS", "DLGRC_ID_ACTRC"), ("v2.DIVERGENCE", "DIVER_ID_ACTRC"),
+        ("rcs.Diligence", "IdActionRcs"), ("v2.DIVERGENCE", "DIVER_ID_ACTRC"),
     ];
 
     /// <summary>Les champs ecrits : leur section, leur colonne de v2.DILIGENCE_RCS et sa taille dans RIG_DEV (0 : sans borne).</summary>
     private static readonly (string Section, string Champ, string Colonne, int Taille)[] Colonnes =
     [
-        (SectionDiligence, ChampOrigine, "DLGRC_ORIGINE_INFO", 3), (SectionDiligence, ChampNature, "DLGRC_NATURE_DILIGENCE", 10),
-        (SectionDiligence, ChampMotif, "DLGRC_MOTIF_DILIGENCE", 5), (SectionEtat, ChampEtatDiligence, "DLGRC_ETAT_DILIGENCE", 1),
-        (SectionEtat, ChampEtatRelance, "DLGRC_ETAT_RELANCE", 1), (SectionRegularisation, ChampDateRegularisation, "DLGRC_DATE_REGULARISATION", 0),
-        (SectionRegularisation, ChampValeurAttendue, "DLGRC_VALEUR_ATTENDUE", 0),
+        (SectionDiligence, ChampOrigine, "OrigineInformation", 3), (SectionDiligence, ChampNature, "NatureDiligence", 10),
+        (SectionDiligence, ChampMotif, "MotifDiligence", 5), (SectionEtat, ChampEtatDiligence, "EtatDiligence", 1),
+        (SectionEtat, ChampEtatRelance, "EtatRelance", 1), (SectionRegularisation, ChampDateRegularisation, "DateRegularisation", 0),
+        (SectionRegularisation, ChampValeurAttendue, "ValeurAttendue", 0),
     ];
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -153,7 +153,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         }
         if (affectations.Count > 0)
         {
-            var touchees = await geste.EcrireAsync($"UPDATE v2.DILIGENCE_RCS SET {string.Join(", ", affectations)} WHERE DLGRC_ID_DLGRC = @id",
+            var touchees = await geste.EcrireAsync($"UPDATE rcs.Diligence SET {string.Join(", ", affectations)} WHERE Id = @id",
                                                    ct, [.. parametres]);
             if (touchees != 1) throw new InvalidOperationException($"Diligence {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
         }
@@ -185,7 +185,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         // une diligence SDCA voisine perdait son action, donc son dossier dans la liste (LecteurDiligencesRcs.Dossier).
         var actionPartagee = false;
         if (d.IdAction is { } actionLue)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_ACTRC = @a AND DLGRC_ID_DLGRC <> @d", ct,
+            await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM rcs.Diligence WHERE IdActionRcs = @a AND Id <> @d", ct,
                              new SqlParameter("@a", actionLue), new SqlParameter("@d", d.Id)))
                 actionPartagee = await r.ReadAsync(ct);
         // Une action qu'une autre table cite encore : la base de RIG v2 refuserait sa suppression (cle etrangere NO ACTION).
@@ -204,12 +204,12 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.EXERCICE", "EXRCC_ID_DLGRC", ct))
             await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_DATE_RELANCE = NULL, EXRCC_ETAT_DCA = '00', EXRCC_ID_DLGRC = NULL WHERE EXRCC_ID_DLGRC = @id", ct,
                 new SqlParameter("@id", d.Id));
-        var relances = await DemandeClotureeV2.TableAsync(geste, "v2.RELANCE_RCS", ct)
-            ? await geste.EcrireAsync("DELETE FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @id", ct, new SqlParameter("@id", d.Id)) : 0;
-        var supprimees = await geste.EcrireAsync("DELETE FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = @id", ct, id);
+        var relances = await DemandeClotureeV2.TableAsync(geste, "rcs.Relance", ct)
+            ? await geste.EcrireAsync("DELETE FROM rcs.Relance WHERE IdDiligence = @id", ct, new SqlParameter("@id", d.Id)) : 0;
+        var supprimees = await geste.EcrireAsync("DELETE FROM rcs.Diligence WHERE Id = @id", ct, id);
         if (supprimees != 1) throw new InvalidOperationException($"Diligence {d.Id} : {supprimees} ligne(s) supprimée(s) au lieu d'une.");
         if (d.IdParametre is { } parametre)
-            await geste.EcrireAsync("DELETE FROM v2.DILIGENCE_RCS_PARAMETRE WHERE DLGPA_ID_DLGPA = @p", ct, new SqlParameter("@p", parametre));
+            await geste.EcrireAsync("DELETE FROM rcs.ParametreDiligence WHERE Id = @p", ct, new SqlParameter("@p", parametre));
         if (d.IdAction is { } idAction && !actionPartagee)
         {
             foreach (var (table, colonne) in Detachees)

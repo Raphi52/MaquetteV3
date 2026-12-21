@@ -883,16 +883,16 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     {
         if (c.IdAffaire is not { } affaire) return (null, null);
         string? nature = null;
-        if (await TableAsync(geste, "v2.RELANCE_RCS", ct) && await TableAsync(geste, "v2.DILIGENCE_RCS", ct)
-            && (await EditionsV2.ColonnesAsync(geste, "v2.RELANCE_RCS", ct)).Contains("RLCRC_ID_INSTN"))
+        if (await TableAsync(geste, "rcs.Relance", ct) && await TableAsync(geste, "rcs.Diligence", ct)
+            && (await EditionsV2.ColonnesAsync(geste, "rcs.Relance", ct)).Contains("IdInstance"))
             nature = (await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) g.DLGRC_NATURE_DILIGENCE FROM v2.RELANCE_RCS AS r LEFT JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = r.RLCRC_ID_DLGRC
-                WHERE r.RLCRC_ID_INSTN = @i ORDER BY r.RLCRC_ID_RLCRC
+                SELECT TOP (1) g.NatureDiligence FROM rcs.Relance AS r LEFT JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence
+                WHERE r.IdInstance = @i ORDER BY r.Id
                 """, ct, new SqlParameter("@i", o.IdInstance)) as string)?.Trim();
-        if (nature == "SDCA" && await CreationPcV2.ParametreAsync(geste, "SURV_NO_FACT_BY_TYPE_DEC", ct) == "1" && await TableAsync(geste, "v2.NATURE_DILIGENCE_PARAM", ct)
+        if (nature == "SDCA" && await CreationPcV2.ParametreAsync(geste, "SURV_NO_FACT_BY_TYPE_DEC", ct) == "1" && await TableAsync(geste, "rcs.ParametreNatureDiligence", ct)
             && await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) 1 FROM v2.NATURE_DILIGENCE_PARAM AS p JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = @d
-                WHERE p.NADIP_TYPE_PARAM = 'CritereMetier' AND p.NADIP_CODE_PARAM = 'TypeDecision' AND p.NADIP_VALEUR_PARAM = d.DCJDC_TYPE_DECISION
+                SELECT TOP (1) 1 FROM rcs.ParametreNatureDiligence AS p JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = @d
+                WHERE p.TypeParametre = 'CritereMetier' AND p.CodeParametre = 'TypeDecision' AND p.Valeur = d.DCJDC_TYPE_DECISION
                 """, ct, new SqlParameter("@d", o.Id)) is not (null or DBNull))
             return (null, null);
         // :2747-2763 : des articles tarifes non factures d'un client.

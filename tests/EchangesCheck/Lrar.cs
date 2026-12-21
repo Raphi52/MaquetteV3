@@ -92,6 +92,14 @@ internal static partial class BancLrar
             CREATE TABLE dbo.RIG_PARAMETRE (PARAM_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PARAM_NOM varchar(80) NOT NULL, PARAM_CODE_GREFFE varchar(40) NULL,
                 PARAM_VALEUR_STRING varchar(1000) NULL, PARAM_VALEUR_INT int NULL, PARAM_VALEUR_BOOL bit NULL);
             """;
+        // Les diligences, relances et reglages des natures : tables V2 (dbo) de RIG v2 ; dans la V3, rcs.* de la migration RCS-001 (lot 5 du
+        // plan-ed72ac5b, modele neuf), remplies plus bas.
+        const string DiligencesV2 = """
+            CREATE TABLE dbo.RELANCE_RCS (RLCRC_ID_RLCRC int NOT NULL PRIMARY KEY, RLCRC_ID_INSTN int NULL, RLCRC_ID_DLGRC int NULL);
+            CREATE TABLE dbo.DILIGENCE_RCS (DLGRC_ID_DLGRC int NOT NULL PRIMARY KEY, DLGRC_ID_ACTRC int NULL, DLGRC_NATURE_DILIGENCE varchar(10));
+            CREATE TABLE dbo.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP int IDENTITY PRIMARY KEY,NADIP_NATURE_DILIGENCE varchar(10),
+                NADIP_CODE_PARAM varchar(80), NADIP_TYPE_PARAM varchar(40), NADIP_NUM_ORDRE int, NADIP_VALEUR_PARAM varchar(100));
+            """;
         const string TablesGreffe = """
             CREATE TABLE {0}.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(15) NOT NULL,
                 LRARI_DATE_RECEPTION_NPAI_X datetime NULL, LRARI_DATE_NON_RECLAMEE_X datetime NULL, LRARI_DATE_PAS_ENVOYE_X datetime NULL,
@@ -107,10 +115,6 @@ internal static partial class BancLrar
                 DMNED_CODE_ENTITE_SOURCE varchar(20) NULL, DMNED_ID_DMND int NULL);
             CREATE TABLE {0}.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL);
             CREATE TABLE {0}.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY);
-            CREATE TABLE {0}.RELANCE_RCS (RLCRC_ID_RLCRC int NOT NULL PRIMARY KEY, RLCRC_ID_INSTN int NULL, RLCRC_ID_DLGRC int NULL);
-            CREATE TABLE {0}.DILIGENCE_RCS (DLGRC_ID_DLGRC int NOT NULL PRIMARY KEY, DLGRC_ID_ACTRC int NULL, DLGRC_NATURE_DILIGENCE varchar(10));
-            CREATE TABLE {0}.NATURE_DILIGENCE_PARAM (NADIP_ID_NADIP int IDENTITY PRIMARY KEY,NADIP_NATURE_DILIGENCE varchar(10),
-                NADIP_CODE_PARAM varchar(80), NADIP_TYPE_PARAM varchar(40), NADIP_NUM_ORDRE int, NADIP_VALEUR_PARAM varchar(100));
             CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
                 GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
             CREATE TABLE {0}.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);
@@ -124,7 +128,7 @@ internal static partial class BancLrar
         foreach (var m in mondes)
             foreach (var g in new[] { G1, G2 })
                 await Sql(m.Base(g), string.Format(CultureInfo.InvariantCulture, TablesGreffe, m.Schema) + (m.EstV2
-                    ? "CREATE TABLE dbo.ACTION_RCS (ACTRC_ID_ACTRC int NOT NULL PRIMARY KEY, ACTRC_ID_DSRCS int NULL); CREATE TABLE dbo.DOSSIER_RCS (DSSRC_ID_DSRCS int NOT NULL PRIMARY KEY);"
+                    ? DiligencesV2 + "CREATE TABLE dbo.ACTION_RCS (ACTRC_ID_ACTRC int NOT NULL PRIMARY KEY, ACTRC_ID_DSRCS int NULL); CREATE TABLE dbo.DOSSIER_RCS (DSSRC_ID_DSRCS int NOT NULL PRIMARY KEY);"
                     : ""));
         Console.WriteLine($"LRAR : bases {v2Commun.Nom}, {v2Edi.Nom}, {v2G1.Nom}, {v2G2.Nom} (V2) ; {v3Plieuse.Nom}, {v3Commune.Nom}, {v3G1.Nom}, {v3G2.Nom} (V3)");
 
@@ -261,13 +265,18 @@ internal static partial class BancLrar
         foreach (var m in mondes)
         {
             var s = m.Schema;
+            var diligences = m.EstV2
+                ? "INSERT INTO dbo.RELANCE_RCS VALUES (1, 50, 70), (2, NULL, 71), (3, NULL, 7); " +
+                  "INSERT INTO dbo.DILIGENCE_RCS VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE');"
+                : "INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence) VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE'); " +
+                  "INSERT INTO rcs.Relance (Id, IdInstance, IdDiligence, NumeroOrdre, DateRelance, TypeRelance) " +
+                  "VALUES (1, 50, 70, 1, '20260101', 'S'), (2, NULL, 71, 1, '20260101', 'S'), (3, NULL, 7, 1, '20260101', 'S');";
             await Sql(m.BaseG1, $"""
                 INSERT INTO {s}.DEMANDE_EDITION VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
                     (4, '{Num(1001)}', 901, 'EVT_PROC', NULL);
                 INSERT INTO {s}.EVENEMENT_PROCEDURE VALUES (1, 900, 50), (2, 901, 51);
                 INSERT INTO {s}.INSTANCE VALUES (50), (51);
-                INSERT INTO {s}.RELANCE_RCS VALUES (1, 50, 70), (2, NULL, 71), (3, NULL, 7);
-                INSERT INTO {s}.DILIGENCE_RCS VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE');
+                {diligences}
                 ALTER TABLE {s}.DEMANDE_EDITION ADD DMNED_LOT varchar(50),DMNED_NUM_GROUPE varchar(40),DMNED_MODE_ENVOI int,DMNED_ID_DSRCS int;
                 INSERT INTO {s}.DEMANDE VALUES (1000, 300, NULL, NULL), (1001, NULL, 400, 'IdDiligenceRcs=72');
                 """);
@@ -678,8 +687,9 @@ internal static partial class BancLrar
             """);
         foreach (var m in mondes)
             await Sql(m.BaseG1, $"""
-                INSERT INTO {m.Schema}.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM)
-                    VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');
+                {(m.EstV2
+                    ? "INSERT INTO dbo.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM) VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');"
+                    : "INSERT INTO rcs.NatureDiligence (Code) VALUES ('SDCA'); INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeParametre, TypeParametre, Valeur) VALUES (1, 'SDCA', 'RenvoiPliPerduAutomatique', 'Maquette', '1');")}
                 INSERT INTO {m.Schema}.DEMANDE_EDITION VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400),
                     (6,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',65,401), (7,@autre,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
                 INSERT INTO {m.Schema}.GROUPE_IMPRESSION VALUES ('G2','AMIJUD','I',GETDATE(),NULL);

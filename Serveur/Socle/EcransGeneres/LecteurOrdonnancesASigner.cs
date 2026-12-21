@@ -116,7 +116,7 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
                      WHEN i.INSTN_TYPE_INSTANCE = 'IP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIp THEN 4
                      WHEN i.INSTN_TYPE_INSTANCE = 'JC' AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dJc THEN 5
                      WHEN i.INSTN_TYPE_INSTANCE = 'RC' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIp
-                          AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS rr WHERE rr.RLCRC_ID_INSTN = i.INSTN_ID_INSTN) THEN 6
+                          AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rr WHERE rr.IdInstance = i.INSTN_ID_INSTN) THEN 6
                    END AS Rang
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
@@ -203,23 +203,23 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         string? dca = null, rbe = null;
         var jugeCommis = new List<string>();
         bool existe;
-        await using (var r = await lire("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM') IS NOT NULL AND OBJECT_ID(N'v2.NATURE_DILIGENCE') IS NOT NULL AND OBJECT_ID(N'v2.NATURE_DILIGENCE_GROUPE') IS NOT NULL THEN 1 ELSE 0 END)", []))
+        await using (var r = await lire("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'rcs.ParametreNatureDiligence') IS NOT NULL AND OBJECT_ID(N'rcs.NatureDiligence') IS NOT NULL AND OBJECT_ID(N'rcs.GroupeDiligence') IS NOT NULL THEN 1 ELSE 0 END)", []))
             existe = await r.ReadAsync(ct) && r.GetBoolean(0);
         if (existe)
         {
             await using var r = await lire("""
-                SELECT p.NADIP_NATURE_DILIGENCE, p.NADIP_VALEUR_PARAM,
-                       CONVERT(bit, CASE WHEN g.NDILGRP_CODE = 'JugeCommis' THEN 1 ELSE 0 END) AS JugeCommis
-                FROM v2.NATURE_DILIGENCE_PARAM AS p
-                LEFT JOIN v2.NATURE_DILIGENCE AS n ON n.R_NATUREDILI_VALEUR = p.NADIP_NATURE_DILIGENCE
-                LEFT JOIN v2.NATURE_DILIGENCE_GROUPE AS g ON g.NDILGRP_ID_NDILGRP = n.R_NATUREDILI_ID_NDILGRP
-                WHERE p.NADIP_TYPE_PARAM = 'CritereMetier' AND p.NADIP_CODE_PARAM = 'CodeAffaire' AND p.NADIP_VALEUR_PARAM <> ''
-                ORDER BY p.NADIP_ID_NADIP
+                SELECT p.NatureDiligence, p.Valeur,
+                       CONVERT(bit, CASE WHEN g.Code = 'JugeCommis' THEN 1 ELSE 0 END) AS JugeCommis
+                FROM rcs.ParametreNatureDiligence AS p
+                LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.NatureDiligence
+                LEFT JOIN rcs.GroupeDiligence AS g ON g.Id = n.IdGroupeDiligence
+                WHERE p.TypeParametre = 'CritereMetier' AND p.CodeParametre = 'CodeAffaire' AND p.Valeur <> ''
+                ORDER BY p.Id
                 """, []);
             while (await r.ReadAsync(ct))
             {
-                var nature = FormeLigne.Texte(r, "NADIP_NATURE_DILIGENCE");
-                var code = FormeLigne.Texte(r, "NADIP_VALEUR_PARAM");
+                var nature = FormeLigne.Texte(r, "NatureDiligence");
+                var code = FormeLigne.Texte(r, "Valeur");
                 if (nature == "SDCA") dca ??= code;
                 if (nature == "SDBE") rbe ??= code;
                 if (r["JugeCommis"] is true && !jugeCommis.Contains(code)) jugeCommis.Add(code);

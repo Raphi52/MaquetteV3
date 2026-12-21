@@ -242,11 +242,13 @@ partial class Program
     /// LES PLAFONDS : lectures (fichier, table) du code relevées le 21/12/2026 (lot 1), par domaine. Un domaine qui passe au modèle neuf
     /// retire ses lectures et baisse son plafond dans la même livraison, jusqu'à 0. Ne jamais en monter un : une lecture de plus du schéma
     /// v2 est une dépendance de plus à l'ancienne organisation. Référentiels : 0 depuis le lot 4 (schéma ref, REF-001 ; 206 au relevé).
+    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé) : les 15 tables des diligences et relances sont dans rcs (RCS-001) ; le reste du
+    /// domaine est à migrer (docs/reconstruction/modele-v3/dossiers-rcs.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
-        ["dossiers RCS"] = 787,
+        ["dossiers RCS"] = 706,
         ["procédures collectives et audiences"] = 831,
         ["facturation"] = 349,
         ["éditions et échanges"] = 364,

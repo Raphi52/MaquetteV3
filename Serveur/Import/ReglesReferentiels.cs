@@ -28,57 +28,10 @@ public static class Referentiels
 {
     public const string Schema = "ref";
 
-    /// <param name="V2">La table de RIG v2 (CIVILITE).</param>
-    /// <param name="V3">La table neuve, sans son schema (Civilite).</param>
-    /// <param name="CleV2">La colonne V2 de la cle de la ligne : elle devient IdV2.</param>
-    /// <param name="Colonnes">Chaque colonne reprise : (colonne V2, colonne V3).</param>
-    public sealed record Table(string V2, string V3, string CleV2, (string V2, string V3)[] Colonnes)
+    /// <summary>Une table du domaine des referentiels (sa carte : <see cref="CarteTable"/>).</summary>
+    public sealed record Table(string V2, string V3, string CleV2, (string V2, string V3)[] Colonnes) : CarteTable(V2, V3, CleV2, Colonnes)
     {
-        /// <summary>Les colonnes V3 a cle etrangere vers une autre table du domaine : elles rendent le code V2 de la ligne visee.</summary>
-        public string[] Liens { get; init; } = [];
-
-        /// <summary>Les colonnes V2 converties a la lecture (real, float -> decimal : regles.md § 1).</summary>
-        public Dictionary<string, string> Conversions { get; init; } = [];
-
-        /// <summary>« ref.Civilite »</summary>
-        public string Cible => $"{Schema}.{V3}";
-
-        /// <summary>La colonne V3 d'une colonne V2 (R_CIVILITE_LIBELLE_ECRAN -> LibelleEcran) ; null si elle n'est pas reprise.</summary>
-        public string? ColonneV3(string colonneV2)
-            => Colonnes.FirstOrDefault(c => string.Equals(c.V2, colonneV2, StringComparison.OrdinalIgnoreCase)).V3;
-
-        /// <summary>
-        /// Les colonnes de la table neuve sous leur NOM V2 (« x.LibelleEcran AS [R_CIVILITE_LIBELLE_ECRAN], ... ») : pour une donnee qui
-        /// nomme une colonne V2 (les etiquettes [ADRESSE_MAIL_JUDICIAIRE] des modeles de courriel, ValeursGreffe.cs), jamais pour une
-        /// lecture qui choisit ses colonnes. <paramref name="alias"/> : l'alias de la table neuve dans la requete.
-        /// </summary>
-        public string ColonnesSousNomsV2(string alias)
-            => string.Join(", ", (Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
-                                 .Concat(Colonnes.Select(c => $"{alias}.{c.V3} AS [{c.V2}]")));
-
-        /// <summary>La table commune qui rend la table neuve sous son nom et ses colonnes V2 : « CIVILITE AS (SELECT f.Code AS [R_CIVILITE_VALEUR],
-        /// ... FROM ref.Civilite AS f) ». Pour un texte SQL de RIG v2 range en donnee (requete metier, requete de surveillance) : il garde ses noms,
-        /// la table neuve est lue.</summary>
-        public string TableCommuneV2 => $"{V2} AS (SELECT {ColonnesSousNomsV2("f")} FROM {Cible} AS f)";
-
-        /// <summary>La table V2 sous les noms V3 : chaque colonne V2 sous son nom V3, la cle sous IdV2 (la source de l'import, et ce que lit
-        /// une requete ecrite pour la V3 quand elle part dans une base RIG v2 elle-meme : DossierDca.Sql).</summary>
-        public string SourceV2
-        {
-            get
-            {
-                string Lue(string v2) => Conversions.TryGetValue(v2, out var type) ? $"CAST({v2} AS {type})" : v2;
-                return $"SELECT {CleV2} AS IdV2, {string.Join(", ", Colonnes.Select(c => $"{Lue(c.V2)} AS {c.V3}"))} FROM dbo.{V2}";
-            }
-        }
-
-        internal TableImport Regle()
-        {
-            return new TableImport(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
-            {
-                Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {Colonnes.First(c => c.V3 == l).V2} FROM dbo.{V2}"))],
-            };
-        }
+        public override string Schema => Referentiels.Schema;
     }
 
     /// <summary>La table neuve d'une table V2 du domaine (casse ignoree) ; null si la table V2 n'en est pas.</summary>
@@ -86,25 +39,6 @@ public static class Referentiels
 
     /// <summary>La table du domaine d'un nom V3 sans schema (« Civilite ») ; null si elle n'en est pas.</summary>
     public static Table? DeV3(string tableV3) => Tables.FirstOrDefault(t => string.Equals(t.V3, tableV3, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Les tables du domaine qu'un texte SQL de RIG v2 nomme : le nom V2 en mot entier, sans point devant (« x.PAYS » est une colonne).</summary>
-    public static IReadOnlyList<Table> NommeesDans(string sqlV2)
-        => [.. Tables.Where(t => System.Text.RegularExpressions.Regex.IsMatch(sqlV2, $@"(?<![\w.$@#]){t.V2}(?![\w$#])",
-                                                                           System.Text.RegularExpressions.RegexOptions.IgnoreCase))];
-
-    /// <summary>
-    /// Un texte SQL de RIG v2 (un SELECT seul, ou WITH ... SELECT) precede des tables communes des tables du domaine qu'il nomme
-    /// (<see cref="Table.TableCommuneV2"/>) ; « dbo.CIVILITE » devient « CIVILITE ». Sans table du domaine : le texte tel quel.
-    /// </summary>
-    public static string AvecTablesCommunes(string sqlV2)
-    {
-        var nommees = NommeesDans(sqlV2);
-        if (nommees.Count == 0) return sqlV2;
-        var sql = System.Text.RegularExpressions.Regex.Replace(sqlV2, $@"\bdbo\.(?=(?:{string.Join("|", nommees.Select(t => t.V2))})\b)", "",
-                                                               System.Text.RegularExpressions.RegexOptions.IgnoreCase).TrimStart();
-        var communes = string.Join(",\r\n", nommees.Select(t => t.TableCommuneV2));
-        return sql.StartsWith("WITH ", StringComparison.OrdinalIgnoreCase) ? $"WITH {communes},\r\n{sql[5..]}" : $"WITH {communes}\r\n{sql}";
-    }
 
     public static readonly Table[] Tables =
     [

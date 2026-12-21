@@ -43,7 +43,7 @@ contient: : modalité changée de « Réception » en « Incomplet », mention d
 contient: aucun établissement à fermer
 controle: SELECT d.DMND_NOM + '|' + d.DMND_LES_NUMEROS + '|' + m.DMND_NOM FROM v2.DEMANDE AS d JOIN v2.DEMANDE AS m ON m.DMND_ID_DMND = d.DMND_ID_DMND_MERE WHERE d.DMND_ID_DSRCS = 1400408 AND d.DMND_CODE_PROSS = 'MOF' => NPAI - Mention d'office|2C1400000010;1999B00408|LRAR Incomplet 2C1400000010
 controle: SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = 1400408 AND MNTOB_CODE_MENTION = 'CES40' AND MNTOB_DIFFUSABLE = 1 => 1
-controle: SELECT s.EtatDossier + '|' + g.DLGRC_ETAT_DILIGENCE FROM rec.DossierRcs AS s CROSS JOIN v2.DILIGENCE_RCS AS g WHERE s.Id = 1400408 AND g.DLGRC_ID_DLGRC = 1400428 => 2|1
+controle: SELECT s.EtatDossier + '|' + g.EtatDiligence FROM rec.DossierRcs AS s CROSS JOIN rcs.Diligence AS g WHERE s.Id = 1400408 AND g.Id = 1400428 => 2|1
 ---
 # NPAI d'une INJONCTION SAGREM (OPE_RETOURLRAR_SURVEILLANCES.cs:296-328 ; DoPreparationObjetsBeforeOperation :386-399) : l'evenement
 # RETOURNOT ; la CES40 (TraitementNpai « MENTION », DLGPA_NPAI « MENTION ») et sa facture MOF (FacturerMofNpai 1) -- impossible ici, le dossier

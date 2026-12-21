@@ -72,15 +72,15 @@ internal static partial class RechercheSurveillancesV2
     {
         var parametres = new List<Parametre>();
         await using (var r = await geste.LireAsync("""
-            SELECT NADIP_CODE_PROCESSUS, NADIP_TYPE_PARAM, NADIP_CODE_PARAM, NADIP_NUM_ORDRE, NADIP_VALEUR_PARAM
-            FROM v2.NATURE_DILIGENCE_PARAM WHERE NADIP_NATURE_DILIGENCE = @n ORDER BY NADIP_ID_NADIP
+            SELECT CodeProcessus, TypeParametre, CodeParametre, NumeroOrdre, Valeur
+            FROM rcs.ParametreNatureDiligence WHERE NatureDiligence = @n ORDER BY Id
             """, ct, new SqlParameter("@n", code)))
             while (await r.ReadAsync(ct))
                 parametres.Add(new Parametre(r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2),
                     r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture), r.IsDBNull(4) ? "" : r.GetString(4)));
         var gestion = await RelancesRsurv.Scalaire(geste, """
-            SELECT ge.NDILGEST_TYPE_GESTION FROM v2.NATURE_DILIGENCE AS n
-            JOIN v2.NATURE_DILIGENCE_GESTION AS ge ON ge.NDILGEST_ID_NDILGEST = n.R_NATUREDILI_ID_NDILGEST WHERE n.R_NATUREDILI_VALEUR = @n
+            SELECT ge.TypeGestion FROM rcs.NatureDiligence AS n
+            JOIN rcs.GestionDiligence AS ge ON ge.Id = n.IdGestionDiligence WHERE n.Code = @n
             """, ct, new SqlParameter("@n", code)) as string;
         return new Nature(code, gestion?.Trim(), parametres);
     }
@@ -387,8 +387,9 @@ internal static partial class RechercheSurveillancesV2
             var colonnes = r.Correspondance!.Select(c => $"f.[{c.V3}] AS [{c.V2}]").Prepend($"f.[{r.CleV3 ?? "Id"}] AS [{cle}]");
             tables.Add($"{r.TableV2} AS (SELECT {string.Join(", ", colonnes)} FROM {r.TableV3} AS f)");
         }
-        // Les tables du domaine des referentiels : leur table neuve (ref.*, lot 4 du plan-ed72ac5b) sous les noms V2 de leurs colonnes.
-        foreach (var t in Referentiels.Tables.Where(t => mots.Remove(t.V2)))
+        // Les tables des domaines passes au modele neuf : leur table neuve (ref.*, lot 4 du plan-ed72ac5b ; rcs.*, lot 5) sous les noms V2 de
+        // leurs colonnes.
+        foreach (var t in ModeleNeuf.Tables.Where(t => mots.Remove(t.V2)))
             tables.Add(t.TableCommuneV2);
         foreach (var nom in tablesV2.Where(t => mots.Contains(t.ToUpperInvariant())).Order(StringComparer.Ordinal))
             tables.Add($"{nom} AS (SELECT * FROM v2.[{nom}])");
@@ -449,8 +450,8 @@ internal static partial class RechercheSurveillancesV2
     /// <summary>La divergence remontee est liee a une diligence de la nature (:1268-1274), sinon RIG v2 l'ignore.</summary>
     private static async Task<bool> DivergenceDeLaNatureAsync(GesteEnCours geste, int idDivergence, string nature, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-            SELECT 1 FROM v2.DIVERGENCE AS d JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_ACTRC = d.DIVER_ID_ACTRC
-            WHERE d.DIVER_ID_DIVER = @d AND g.DLGRC_NATURE_DILIGENCE = @n
+            SELECT 1 FROM v2.DIVERGENCE AS d JOIN rcs.Diligence AS g ON g.IdActionRcs = d.DIVER_ID_ACTRC
+            WHERE d.DIVER_ID_DIVER = @d AND g.NatureDiligence = @n
             """, ct, new SqlParameter("@d", idDivergence), new SqlParameter("@n", nature)) is not null;
 
     /// <summary>Parametrage.GetValeursParametrage("CodeMentionLeveeRadiation") : les codes, separes par des points-virgules (:1127-1129).</summary>

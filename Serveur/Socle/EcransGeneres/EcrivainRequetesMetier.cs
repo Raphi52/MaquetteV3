@@ -170,11 +170,11 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         var avecTop = sql.Contains("#TOP#", StringComparison.Ordinal);
         if (avecTop) sql = sql.Replace("#TOP#", $" TOP({limite.ToString(CultureInfo.InvariantCulture)}) ", StringComparison.Ordinal);
         var lecture = avecTop || limite <= 0 ? int.MaxValue : limite;
-        // Les tables du domaine des referentiels (CIVILITE, CODE_GREFFE...) sont au modele neuf (ref.*, lot 4 du plan-ed72ac5b) : la requete les
-        // lit par une table commune a leur nom V2 (Referentiels.AvecTablesCommunes), les autres tables prennent « v2. ».
+        // Les tables des domaines passes au modele neuf (CIVILITE, CODE_GREFFE... en ref.*, lot 4 du plan-ed72ac5b ; DILIGENCE_RCS, RELANCE_RCS...
+        // en rcs.*, lot 5) : la requete les lit par une table commune a leur nom V2 (ModeleNeuf.AvecTablesCommunes), les autres tables prennent « v2. ».
         var tablesV2 = await TablesV2Async(geste, ct);
-        tablesV2.ExceptWith(Referentiels.Tables.Select(t => t.V2));
-        sql = Referentiels.AvecTablesCommunes(SchemaV2(sql, tablesV2).Trim());
+        tablesV2.ExceptWith(ModeleNeuf.Tables.Select(t => t.V2));
+        sql = ModeleNeuf.AvecTablesCommunes(SchemaV2(sql, tablesV2).Trim());
         try { LectureV2.ExigerLecture(sql); }
         catch (InvalidOperationException) { return IssueGeste.Refuser(PasUnSelectSeul(nom)); }
 

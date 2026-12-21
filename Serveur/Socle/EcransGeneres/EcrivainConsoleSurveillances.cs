@@ -156,13 +156,13 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
             FROM rec.DossierRcs AS s
             WHERE EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE {LecteurRelancesComptesAnnuels.ExerciceRelance1Sql})
             UNION ALL
-            SELECT 1, g.DLGRC_ID_DLGRC, CONVERT(varchar(12), g.DLGRC_ID_DLGRC)
-            FROM v2.DILIGENCE_RCS AS g
-            JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+            SELECT 1, g.Id, CONVERT(varchar(12), g.Id)
+            FROM rcs.Diligence AS g
+            JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
             JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-            WHERE g.DLGRC_NATURE_DILIGENCE = 'SDCA'
-              AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS i WHERE i.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-                              AND i.RLCRC_TYPE_RELANCE = 'IDCA' AND i.RLCRC_ID_INSTN IS NOT NULL)
+            WHERE g.NatureDiligence = 'SDCA'
+              AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
+                              AND i.TypeRelance = 'IDCA' AND i.IdInstance IS NOT NULL)
               AND ({LecteurRelancesComptesAnnuels.RelanceDueSql}) IS NOT NULL
         ) AS c
         ORDER BY c.Rang, c.Tri
@@ -183,12 +183,12 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         """;
 
     private const string InjonctionsSdbe = $"""
-        SELECT TOP (@nbMax) CONVERT(varchar(12), g.DLGRC_ID_DLGRC) AS Id
-        FROM v2.DILIGENCE_RCS AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        SELECT TOP (@nbMax) CONVERT(varchar(12), g.Id) AS Id
+        FROM rcs.Diligence AS g
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        WHERE g.DLGRC_NATURE_DILIGENCE = 'SDBE' AND ({LecteurInjonctionsBeneficiaires.RelanceSansEffet})
-        ORDER BY g.DLGRC_ID_DLGRC DESC
+        WHERE g.NatureDiligence = 'SDBE' AND ({LecteurInjonctionsBeneficiaires.RelanceSansEffet})
+        ORDER BY g.Id DESC
         """;
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -379,18 +379,18 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                 }, ct);
                 var diligence = new Dictionary<string, object?>
                 {
-                    ["DLGRC_ID_ACTRC"] = action, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = nature, ["DLGRC_MOTIF_DILIGENCE"] = "NP",
-                    ["DLGRC_ETAT_DILIGENCE"] = "1", ["DLGRC_ETAT_RELANCE"] = "2",
+                    ["IdActionRcs"] = action, ["OrigineInformation"] = "G", ["NatureDiligence"] = nature, ["MotifDiligence"] = "NP",
+                    ["EtatDiligence"] = "1", ["EtatRelance"] = "2",
                 };
-                if (envoiEdi) diligence["DLGRC_ETAT_EDI"] = "1";
+                if (envoiEdi) diligence["EtatEdi"] = "1";
                 string? valeurAttendue = null;
                 if (nature == "SPERT" && d.IdExercice1 is { } n1 && d.IdExercice2 is { } n2)
-                    diligence["DLGRC_VALEUR_ATTENDUE"] = valeurAttendue = await RechercheSurveillancesV2.InfosCourrierSpertAsync(geste, n1, n2, ct);
-                var idDiligence = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", diligence, ct);
-                await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+                    diligence["ValeurAttendue"] = valeurAttendue = await RechercheSurveillancesV2.InfosCourrierSpertAsync(geste, n1, n2, ct);
+                var idDiligence = await geste.InsererAsync("rcs.Diligence", "Id", diligence, ct);
+                await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
                 {
-                    ["RLCRC_ID_DLGRC"] = idDiligence, ["RLCRC_NUM_ORDRE"] = (short)relance, ["RLCRC_AUTEUR"] = "3", ["RLCRC_INTERVENANT"] = "1",
-                    ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = reglages.Type, ["RLCRC_DATE_LIMITE"] = limite, ["RLCRC_FACTURE"] = false,
+                    ["IdDiligence"] = idDiligence, ["NumeroOrdre"] = (short)relance, ["Auteur"] = "3", ["Intervenant"] = "1",
+                    ["DateRelance"] = jour, ["TypeRelance"] = reglages.Type, ["DateLimite"] = limite, ["EstFacturee"] = false,
                 }, ct);
 
                 // La demande du dossier (GenererLesEditionsRelance, :677-686 ; parametres :223-226) et son courrier (:701-745).
@@ -563,10 +563,10 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         {
             var ids = new List<int>();
             await using var r = await geste.LireAsync($"""
-                SELECT g.DLGRC_ID_DLGRC FROM v2.DILIGENCE_RCS AS g JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
-                WHERE a.IdDossier = @d AND g.DLGRC_NATURE_DILIGENCE = @n AND g.DLGRC_ETAT_DILIGENCE = '1'
-                {(recommandee ? "AND EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS x WHERE x.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC AND x.RLCRC_TYPE_RELANCE = 'A')" : "")}
-                ORDER BY g.DLGRC_ID_DLGRC
+                SELECT g.Id FROM rcs.Diligence AS g JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
+                WHERE a.IdDossier = @d AND g.NatureDiligence = @n AND g.EtatDiligence = '1'
+                {(recommandee ? "AND EXISTS (SELECT 1 FROM rcs.Relance AS x WHERE x.IdDiligence = g.Id AND x.TypeRelance = 'A')" : "")}
+                ORDER BY g.Id
                 """, ct, new SqlParameter("@d", d.Id), new SqlParameter("@n", nature));
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
             return ids;
@@ -590,22 +590,22 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                     ["IdDossier"] = d.Id, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = geste.Maintenant.Date, ["CodeProcessus"] = nature, ["EtatInfo"] = "1",
                     ["EtatAction"] = "2", ["SurNotification"] = false,
                 }, ct);
-                idDiligence = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", new Dictionary<string, object?>
+                idDiligence = await geste.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>
                 {
-                    ["DLGRC_ID_ACTRC"] = action, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = nature, ["DLGRC_MOTIF_DILIGENCE"] = "NP",
-                    ["DLGRC_ETAT_DILIGENCE"] = "1", ["DLGRC_ETAT_RELANCE"] = "2",
+                    ["IdActionRcs"] = action, ["OrigineInformation"] = "G", ["NatureDiligence"] = nature, ["MotifDiligence"] = "NP",
+                    ["EtatDiligence"] = "1", ["EtatRelance"] = "2",
                 }, ct);
                 creee = true;
             }
         }
-        var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @g", ct,
+        var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = @g", ct,
             new SqlParameter("@g", idDiligence.Value)), CultureInfo.InvariantCulture);
-        await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+        await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
         {
-            ["RLCRC_ID_DLGRC"] = idDiligence.Value, ["RLCRC_NUM_ORDRE"] = (short)(relances + 1), ["RLCRC_AUTEUR"] = "4", ["RLCRC_INTERVENANT"] = "1",
-            ["RLCRC_DATE_RELANCE"] = geste.Maintenant.Date, ["RLCRC_TYPE_RELANCE"] = "ROF", ["RLCRC_FACTURE"] = false,
+            ["IdDiligence"] = idDiligence.Value, ["NumeroOrdre"] = (short)(relances + 1), ["Auteur"] = "4", ["Intervenant"] = "1",
+            ["DateRelance"] = geste.Maintenant.Date, ["TypeRelance"] = "ROF", ["EstFacturee"] = false,
         }, ct);
-        await geste.EcrireAsync("UPDATE v2.DILIGENCE_RCS SET DLGRC_ETAT_RELANCE = @etat WHERE DLGRC_ID_DLGRC = @g", ct,
+        await geste.EcrireAsync("UPDATE rcs.Diligence SET EtatRelance = @etat WHERE Id = @g", ct,
             new SqlParameter("@etat", ((relances + 1) * 2).ToString(CultureInfo.InvariantCulture)), new SqlParameter("@g", idDiligence.Value));
         return ($"relance de radiation {relances + 1} de la diligence {nature} {idDiligence}{(creee ? " (créée)" : "")}", null);
     }

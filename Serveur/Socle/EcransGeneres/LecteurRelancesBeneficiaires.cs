@@ -111,9 +111,9 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                         JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = ai.Id
                         JOIN v2.CODE_EVENEMENT_RCS AS ce ON ce.R_CODEEVENEM_VALEUR = ev.EVNRC_CODE_EVENEMENT_RCS AND ce.R_CODEEVENEM_ISBENEF = 1
                         WHERE ai.IdDossier = s.Id)
-        AND NOT EXISTS (SELECT 1 FROM rec.ActionRegistre AS aa JOIN v2.DILIGENCE_RCS AS dd ON dd.DLGRC_ID_ACTRC = aa.Id
-                        WHERE aa.IdDossier = s.Id AND dd.DLGRC_NATURE_DILIGENCE = 'SDBE' AND dd.DLGRC_ETAT_DILIGENCE = '1'
-                          AND TRY_CAST(dd.DLGRC_ETAT_RELANCE AS int) > 0)
+        AND NOT EXISTS (SELECT 1 FROM rec.ActionRegistre AS aa JOIN rcs.Diligence AS dd ON dd.IdActionRcs = aa.Id
+                        WHERE aa.IdDossier = s.Id AND dd.NatureDiligence = 'SDBE' AND dd.EtatDiligence = '1'
+                          AND TRY_CAST(dd.EtatRelance AS int) > 0)
         AND ((NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)
               AND ISNULL(LTRIM(RTRIM(s.ProcedureCollective)), '') = ''
               AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS mo
@@ -128,37 +128,37 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                                  JOIN v2.CODE_CLOTURE AS cc ON cc.R_CODECLOTUR_VALEUR = pc.PRCLL_CODE_CLOTURE
                                       AND cc.R_CODECLOTUR_SURVEILLANCE_RCS = 0
                                  WHERE pc.PRCLL_ID_DSRCS = s.Id)))
-        AND NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS_EXCLUE AS dx WHERE dx.DLGEX_ID_DSRCS = s.Id AND dx.DLGEX_NATURE_DILIGENCE = 'SDBE')
+        AND NOT EXISTS (SELECT 1 FROM rcs.DiligenceExclue AS dx WHERE dx.IdDossier = s.Id AND dx.NatureDiligence = 'SDBE')
         """;
 
     // Les dossiers a relancer (Rang 0), puis les diligences SDBE : sans relance envoyee (1), relancees en cours (2), closes (3).
     private const string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (
-            SELECT 0 AS Rang, s.Id AS IdDossierARelancer, CAST(NULL AS int) AS DLGRC_ID_DLGRC,
-                   CAST(NULL AS varchar(1)) AS DLGRC_ETAT_DILIGENCE, CAST(NULL AS varchar(1)) AS DLGRC_ETAT_RELANCE,
-                   CAST(NULL AS datetime) AS DLGRC_DATE_REGULARISATION, s.NumeroGestion, s.Siren, e.Denomination,
-                   CAST(NULL AS smallint) AS RLCRC_NUM_ORDRE, CAST(NULL AS varchar(16)) AS RLCRC_TYPE_RELANCE,
-                   CAST(NULL AS datetime) AS RLCRC_DATE_RELANCE, CAST(NULL AS datetime) AS RLCRC_DATE_LIMITE
+            SELECT 0 AS Rang, s.Id AS IdDossierARelancer, CAST(NULL AS int) AS Id,
+                   CAST(NULL AS varchar(1)) AS EtatDiligence, CAST(NULL AS varchar(1)) AS EtatRelance,
+                   CAST(NULL AS datetime) AS DateRegularisation, s.NumeroGestion, s.Siren, e.Denomination,
+                   CAST(NULL AS smallint) AS NumeroOrdre, CAST(NULL AS varchar(16)) AS TypeRelance,
+                   CAST(NULL AS datetime) AS DateRelance, CAST(NULL AS datetime) AS DateLimite
             FROM rec.DossierRcs AS s
             LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
             WHERE {DossierARelancerSql} /*recherche*/
             UNION ALL
-            SELECT CASE WHEN NOT {FormeRelance.EnvoyeeSql} THEN 1 WHEN g.DLGRC_ETAT_DILIGENCE = '1' THEN 2 ELSE 3 END,
-                   NULL, g.DLGRC_ID_DLGRC, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_ETAT_RELANCE, g.DLGRC_DATE_REGULARISATION,
+            SELECT CASE WHEN NOT {FormeRelance.EnvoyeeSql} THEN 1 WHEN g.EtatDiligence = '1' THEN 2 ELSE 3 END,
+                   NULL, g.Id, g.EtatDiligence, g.EtatRelance, g.DateRegularisation,
                    s.NumeroGestion, s.Siren, e.Denomination,
-                   der.RLCRC_NUM_ORDRE, der.RLCRC_TYPE_RELANCE, der.RLCRC_DATE_RELANCE, der.RLCRC_DATE_LIMITE
-            FROM v2.DILIGENCE_RCS AS g
-            JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+                   der.NumeroOrdre, der.TypeRelance, der.DateRelance, der.DateLimite
+            FROM rcs.Diligence AS g
+            JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
             JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
             LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
             {FormeRelance.DerniereRelance}
-            WHERE g.DLGRC_NATURE_DILIGENCE = 'SDBE'
-              AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS i WHERE i.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-                              AND i.RLCRC_TYPE_RELANCE = 'IDBE' AND i.RLCRC_ID_INSTN IS NOT NULL)
+            WHERE g.NatureDiligence = 'SDBE'
+              AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
+                              AND i.TypeRelance = 'IDBE' AND i.IdInstance IS NOT NULL)
               AND NOT ({LecteurInjonctionsBeneficiaires.RelanceSansEffet}) /*recherche*/
         ) AS l
-        ORDER BY l.Rang, l.IdDossierARelancer, l.RLCRC_DATE_RELANCE DESC, l.DLGRC_ID_DLGRC DESC
+        ORDER BY l.Rang, l.IdDossierARelancer, l.DateRelance DESC, l.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -192,19 +192,19 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
         if (r["IdDossierARelancer"] is int dossier)
             return new LigneLue(FormeRelance.NomDossier(r), "Relance 1 due", NonDeposee, "AFaire", [])
             { Id = PrefixeDossier + dossier.ToString(CultureInfo.InvariantCulture) };
-        var etatDiligence = FormeLigne.Texte(r, "DLGRC_ETAT_DILIGENCE");
-        var etatRelance = FormeLigne.Texte(r, "DLGRC_ETAT_RELANCE");
+        var etatDiligence = FormeLigne.Texte(r, "EtatDiligence");
+        var etatRelance = FormeLigne.Texte(r, "EtatRelance");
         var (etat, faites) = Etat(etatDiligence, envoyee: FormeRelance.Envoyee(r, etatRelance));
         var suite = etatDiligence switch
         {
-            "9" => $"régularisée le {FormeLigne.Date(FormeLigne.DateDe(r, "DLGRC_DATE_REGULARISATION"))}",
+            "9" => $"régularisée le {FormeLigne.Date(FormeLigne.DateDe(r, "DateRegularisation"))}",
             "8" => "close sans régularisation",
             _ => null,
         };
         // Un etat relance « A faire ... » (1, 3, 5) d'une diligence en cours garde son libelle de ETAT_RELANCE.
         var relance = FormeRelance.Relance(r, etatRelance, etatDiligence == "1" && etatRelance is "1" or "3" or "5" ? "AFaire" : etat);
         return new LigneLue(FormeRelance.NomDossier(r), FormeLigne.Joindre(relance, suite), NonDeposee, etat, faites)
-        { Id = FormeLigne.Texte(r, "DLGRC_ID_DLGRC") };
+        { Id = FormeLigne.Texte(r, "Id") };
     }
 
     /// <summary>La regle d'etat d'une DILIGENCE (en tete du fichier ; un dossier a relancer est AFaire) : etat et marches.</summary>

@@ -93,15 +93,15 @@ public sealed record DossierDca
     /// <summary>La diligence pour non-depot de chaque exercice du dossier (EXRCC_ID_DLGRC) et ses relances, dans leur ordre (RLCRC_NUM_ORDRE) ;
     /// l'injonction de deposer (IDCA) porte son instance et son numero de role.</summary>
     private const string RequeteRelances = """
-        SELECT x.EXRCC_ID_EXRCC, g.DLGRC_ID_DLGRC, g.DLGRC_NATURE_DILIGENCE, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_ETAT_RELANCE, g.DLGRC_DATE_REGULARISATION,
-               r.RLCRC_ID_RLCRC, r.RLCRC_NUM_ORDRE, r.RLCRC_DATE_RELANCE, r.RLCRC_TYPE_RELANCE, CONVERT(bit, ISNULL(r.RLCRC_FACTURE, 0)) AS Facturee,
-               r.RLCRC_ID_INSTN, i.INSTN_NUM_ROLE
+        SELECT x.EXRCC_ID_EXRCC, g.Id AS IdDiligence, g.NatureDiligence, g.EtatDiligence, g.EtatRelance, g.DateRegularisation,
+               r.Id AS IdRelance, r.NumeroOrdre, r.DateRelance, r.TypeRelance, CONVERT(bit, ISNULL(r.EstFacturee, 0)) AS Facturee,
+               r.IdInstance, i.INSTN_NUM_ROLE
         FROM v2.EXERCICE AS x
-        JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = x.EXRCC_ID_DLGRC
-        LEFT JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.RLCRC_ID_INSTN
+        JOIN rcs.Diligence AS g ON g.Id = x.EXRCC_ID_DLGRC
+        LEFT JOIN rcs.Relance AS r ON r.IdDiligence = g.Id
+        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
         WHERE x.EXRCC_ID_DSRCS = @dossier
-        ORDER BY x.EXRCC_ID_EXRCC, r.RLCRC_NUM_ORDRE, r.RLCRC_ID_RLCRC
+        ORDER BY x.EXRCC_ID_EXRCC, r.NumeroOrdre, r.Id
         """;
 
     /// <summary>Les articles de relance (RCSDCA1, 26-RCSDCA2...) factures par la demande du flux : facturees a sa validation, ces relances
@@ -190,17 +190,19 @@ public sealed record DossierDca
     /// <summary>
     /// La requete <paramref name="requete"/> (ecrite pour une base V3) telle qu'elle part dans le schema <paramref name="schema"/> : pour
     /// une base RIG v2, les tables v2.* sont les dbo.* de meme nom, les tables V3 leurs tables d'origine (<see cref="TablesV3"/>), et les
-    /// tables du domaine des referentiels (ref.*, lot 4 du plan-ed72ac5b) leur table V2 sous les noms V3 (<see cref="Referentiels.Table.SourceV2"/>).
+    /// tables des domaines passes au modele neuf (ref.*, lot 4 du plan-ed72ac5b ; rcs.*, lot 5) leur table V2 sous les noms V3
+    /// (<see cref="CarteTable.SourceV2"/>).
     /// Leve si une table V3 reste sans equivalent : une requete ajoutee ici sans sa table d'origine ne part pas dans RIG v2 a moitie traduite.
     /// </summary>
     internal static string Sql(string requete, SchemaDca schema)
     {
         if (schema == SchemaDca.V3) return requete;
         var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal));
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"\bref\.(\w+)",
-            m => Referentiels.DeV3(m.Groups[1].Value) is { } t ? $"({t.SourceV2})" : m.Value).Replace("v2.", "dbo.", StringComparison.Ordinal);
-        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\bref\.")
-            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, Referentiels) :\n{s}")
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs)\.(\w+)",
+            m => ModeleNeuf.Tables.FirstOrDefault(t => t.Schema == m.Groups[1].Value && t.V3 == m.Groups[2].Value) is { } t ? $"({t.SourceV2})" : m.Value)
+            .Replace("v2.", "dbo.", StringComparison.Ordinal);
+        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs)\.")
+            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
             : s;
     }
 
@@ -662,16 +664,16 @@ public sealed record DiligenceDca
     internal static DiligenceDca De(IReadOnlyList<Rangee> lignes, IReadOnlyList<string> articlesFactures)
     {
         var d = lignes[0];
-        var relances = lignes.Where(r => r.N("RLCRC_ID_RLCRC") is not null).Select((r, i) => new RelanceDca
+        var relances = lignes.Where(r => r.N("IdRelance") is not null).Select((r, i) => new RelanceDca
         {
-            NumOrdre = r.N("RLCRC_NUM_ORDRE") ?? 0, Date = r.D("RLCRC_DATE_RELANCE"), Type = r.T("RLCRC_TYPE_RELANCE"), Facturee = r.B("Facturee"),
-            IdInstance = r.N("RLCRC_ID_INSTN"), NumeroRole = r.T("INSTN_NUM_ROLE"),
+            NumOrdre = r.N("NumeroOrdre") ?? 0, Date = r.D("DateRelance"), Type = r.T("TypeRelance"), Facturee = r.B("Facturee"),
+            IdInstance = r.N("IdInstance"), NumeroRole = r.T("INSTN_NUM_ROLE"),
             FactureeParLaDemande = articlesFactures.Any(a => a.EndsWith($"RCSDCA{i + 1}", StringComparison.OrdinalIgnoreCase)),
         }).ToList();
         return new DiligenceDca
         {
-            Id = d.N("DLGRC_ID_DLGRC") ?? 0, Nature = d.T("DLGRC_NATURE_DILIGENCE"), Etat = d.T("DLGRC_ETAT_DILIGENCE"), EtatRelance = d.T("DLGRC_ETAT_RELANCE"),
-            DateRegularisation = d.D("DLGRC_DATE_REGULARISATION"), Relances = relances,
+            Id = d.N("IdDiligence") ?? 0, Nature = d.T("NatureDiligence"), Etat = d.T("EtatDiligence"), EtatRelance = d.T("EtatRelance"),
+            DateRegularisation = d.D("DateRegularisation"), Relances = relances,
         };
     }
 }

@@ -522,7 +522,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                 new SqlParameter("@n", depot.NumeroDepot), new SqlParameter("@id", precedent.Id));
         // La diligence close regularisee (ETP_EXERCICES.cs:563-567) ; le flux archive (:547-551) ; la reclamation repondue.
         if (cible?.IdDiligence is { } aRegulariser)
-            await geste.EcrireAsync("UPDATE v2.DILIGENCE_RCS SET DLGRC_DATE_REGULARISATION = @m, DLGRC_ETAT_DILIGENCE = '9' WHERE DLGRC_ID_DLGRC = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Diligence SET DateRegularisation = @m, EtatDiligence = '9' WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", aRegulariser));
         if (s.Flux is not null)
             await geste.EcrireAsync("UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ID_DMTDCA = @id", ct, new SqlParameter("@id", s.Flux.IdDemat));
@@ -555,7 +555,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         }
         // ETP_EXERCICES.cs:481-515 (ft 17596) : la demande facturee, les relances facturees sont marquees.
         foreach (var r in relances)
-            await geste.EcrireAsync("UPDATE v2.RELANCE_RCS SET RLCRC_FACTURE = 1 WHERE RLCRC_ID_RLCRC = @id", ct, new SqlParameter("@id", r.Id));
+            await geste.EcrireAsync("UPDATE rcs.Relance SET EstFacturee = 1 WHERE Id = @id", ct, new SqlParameter("@id", r.Id));
 
         // Les editions : la facture au client facture, le reste au client d'expedition, dans la file du reglage DCA_EDITION.
         // Les references du client saisies a la facturation vont sur la lettre d'envoi (et le certificat, qui partage son destinataire),
@@ -1248,17 +1248,17 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// </summary>
     private static async Task<int> DiligenceAvertissementAsync(GesteEnCours geste, int idAction, CancellationToken ct)
     {
-        var diligences = await EditionsV2.ColonnesAsync(geste, "v2.DILIGENCE_RCS", ct);
-        var diligence = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", new Dictionary<string, object?>
+        var diligences = await EditionsV2.ColonnesAsync(geste, "rcs.Diligence", ct);
+        var diligence = await geste.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>
         {
-            ["DLGRC_ID_ACTRC"] = idAction, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = "ADCA", ["DLGRC_MOTIF_DILIGENCE"] = "NP",
-            ["DLGRC_ETAT_DILIGENCE"] = "1", ["DLGRC_ETAT_RELANCE"] = "2",
+            ["IdActionRcs"] = idAction, ["OrigineInformation"] = "G", ["NatureDiligence"] = "ADCA", ["MotifDiligence"] = "NP",
+            ["EtatDiligence"] = "1", ["EtatRelance"] = "2",
         }.Where(v => diligences.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-        var relances = await EditionsV2.ColonnesAsync(geste, "v2.RELANCE_RCS", ct);
-        await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+        var relances = await EditionsV2.ColonnesAsync(geste, "rcs.Relance", ct);
+        await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
         {
-            ["RLCRC_ID_DLGRC"] = diligence, ["RLCRC_NUM_ORDRE"] = (short)1, ["RLCRC_AUTEUR"] = "3", ["RLCRC_INTERVENANT"] = "1",
-            ["RLCRC_TYPE_RELANCE"] = "S", ["RLCRC_DATE_RELANCE"] = geste.Maintenant.Date, ["RLCRC_FACTURE"] = false,
+            ["IdDiligence"] = diligence, ["NumeroOrdre"] = (short)1, ["Auteur"] = "3", ["Intervenant"] = "1",
+            ["TypeRelance"] = "S", ["DateRelance"] = geste.Maintenant.Date, ["EstFacturee"] = false,
         }.Where(v => relances.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return diligence;
     }
@@ -1340,17 +1340,17 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         var relances = new List<RelanceFacturee>();
         if (await FacturationV2.ReglageAsync(geste, "SDCA_FACTURER_RELANCE", ct) != "1"
-            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.RELANCE_RCS", "RLCRC_FACTURE", ct))
+            || !await DemandeClotureeV2.ColonneAsync(geste, "rcs.Relance", "EstFacturee", ct))
             return relances;
         await using var r = await geste.LireAsync("""
-            SELECT x.RLCRC_ID_RLCRC, x.RLCRC_NUM_ORDRE, x.RLCRC_DATE_RELANCE
+            SELECT x.Id, x.NumeroOrdre, x.DateRelance
             FROM (VALUES (1), (2), (3)) AS o (Ordre)
-            CROSS APPLY (SELECT TOP (1) rr.RLCRC_ID_RLCRC, rr.RLCRC_NUM_ORDRE, rr.RLCRC_DATE_RELANCE, rr.RLCRC_FACTURE FROM v2.RELANCE_RCS AS rr
-                         JOIN v2.DILIGENCE_RCS AS dl ON dl.DLGRC_ID_DLGRC = rr.RLCRC_ID_DLGRC AND dl.DLGRC_NATURE_DILIGENCE = 'SDCA'
-                         WHERE rr.RLCRC_ID_DLGRC = @d AND rr.RLCRC_NUM_ORDRE = o.Ordre AND (o.Ordre = 1 OR ISNULL(rr.RLCRC_TYPE_RELANCE, '') <> 'IDCA')
-                         ORDER BY rr.RLCRC_DATE_RELANCE DESC) AS x
-            WHERE x.RLCRC_FACTURE = 0
-            ORDER BY x.RLCRC_NUM_ORDRE
+            CROSS APPLY (SELECT TOP (1) rr.Id, rr.NumeroOrdre, rr.DateRelance, rr.EstFacturee FROM rcs.Relance AS rr
+                         JOIN rcs.Diligence AS dl ON dl.Id = rr.IdDiligence AND dl.NatureDiligence = 'SDCA'
+                         WHERE rr.IdDiligence = @d AND rr.NumeroOrdre = o.Ordre AND (o.Ordre = 1 OR ISNULL(rr.TypeRelance, '') <> 'IDCA')
+                         ORDER BY rr.DateRelance DESC) AS x
+            WHERE x.EstFacturee = 0
+            ORDER BY x.NumeroOrdre
             """, ct, new SqlParameter("@d", diligence));
         while (await r.ReadAsync(ct))
             relances.Add(new RelanceFacturee(r.GetInt32(0), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), r.GetDateTime(2)));

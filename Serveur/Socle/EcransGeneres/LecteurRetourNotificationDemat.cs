@@ -57,19 +57,19 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
 
     /// <summary>Les plis a valider (en tete) ; /*pli*/ : un pli et sa diligence (l'ecrivain, @numero et @diligence).</summary>
     private const string PlisSql = $"""
-        SELECT p.*, n.R_NATUREDILI_LIBELLE_ECRAN AS LibelleNature, ge.NDILGEST_TYPE_GESTION AS Gestion, e.Denomination,
+        SELECT p.*, n.LibelleEcran AS LibelleNature, ge.TypeGestion AS Gestion, e.Denomination,
                pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE, li2.LRARI_ID_ENVELOPPE,
                (SELECT COUNT(*) FROM v2.EXERCICE AS x WHERE x.EXRCC_ID_DLGRC = p.IdDiligence) AS Exercices,
                CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS rt WHERE rt.EVNPR_ID_INSTN = p.IdInstance
                                  AND rt.EVNPR_CODE_EVE_PRO LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
-               (SELECT TOP (1) q.NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM AS q WHERE q.NADIP_NATURE_DILIGENCE = p.Nature
-                AND q.NADIP_CODE_PARAM = 'ModaliteRetraitRole' AND q.NADIP_TYPE_PARAM = 'CritereMetier' AND q.NADIP_NUM_ORDRE IS NULL ORDER BY q.NADIP_ID_NADIP) AS ModaliteRetraitRole,
-               (SELECT TOP (1) q.NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM AS q WHERE q.NADIP_NATURE_DILIGENCE = p.Nature
-                AND q.NADIP_CODE_PARAM = 'TraitementNpai' AND q.NADIP_TYPE_PARAM = 'CritereMetier' AND q.NADIP_NUM_ORDRE IS NULL ORDER BY q.NADIP_ID_NADIP) AS TraitementNpai,
-               (SELECT TOP (1) q.NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM AS q WHERE q.NADIP_NATURE_DILIGENCE = p.Nature
-                AND q.NADIP_CODE_PARAM = 'ApresAvise' AND q.NADIP_TYPE_PARAM = 'CritereMetier' AND q.NADIP_NUM_ORDRE IS NULL ORDER BY q.NADIP_ID_NADIP) AS ApresAvise
+               (SELECT TOP (1) q.Valeur FROM rcs.ParametreNatureDiligence AS q WHERE q.NatureDiligence = p.Nature
+                AND q.CodeParametre = 'ModaliteRetraitRole' AND q.TypeParametre = 'CritereMetier' AND q.NumeroOrdre IS NULL ORDER BY q.Id) AS ModaliteRetraitRole,
+               (SELECT TOP (1) q.Valeur FROM rcs.ParametreNatureDiligence AS q WHERE q.NatureDiligence = p.Nature
+                AND q.CodeParametre = 'TraitementNpai' AND q.TypeParametre = 'CritereMetier' AND q.NumeroOrdre IS NULL ORDER BY q.Id) AS TraitementNpai,
+               (SELECT TOP (1) q.Valeur FROM rcs.ParametreNatureDiligence AS q WHERE q.NatureDiligence = p.Nature
+                AND q.CodeParametre = 'ApresAvise' AND q.TypeParametre = 'CritereMetier' AND q.NumeroOrdre IS NULL ORDER BY q.Id) AS ApresAvise
         FROM (
-            SELECT i.INSTN_ID_INSTN AS IdInstance, s.Id AS IdDossier, g.DLGRC_ID_DLGRC AS IdDiligence, g.DLGRC_NATURE_DILIGENCE AS Nature,
+            SELECT i.INSTN_ID_INSTN AS IdInstance, s.Id AS IdDossier, g.Id AS IdDiligence, g.NatureDiligence AS Nature,
                    i.INSTN_NUM_ROLE AS Role, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
                    li.LRARI_TYPE_DATE AS TypeDate
             FROM v2.LRAR_INFOS AS li
@@ -77,41 +77,41 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             INNER JOIN v2.EVENEMENT_PROCEDURE AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.EVNPR_NUMERO_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
             INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.EVNPR_ID_INSTN
-            INNER JOIN v2.RELANCE_RCS AS rr ON rr.RLCRC_ID_INSTN = i.INSTN_ID_INSTN
-            INNER JOIN v2.DILIGENCE_RCS AS g ON rr.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-            INNER JOIN rec.ActionRegistre AS a ON g.DLGRC_ID_ACTRC = a.Id
+            INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.INSTN_ID_INSTN
+            INNER JOIN rcs.Diligence AS g ON rr.IdDiligence = g.Id
+            INNER JOIN rec.ActionRegistre AS a ON g.IdActionRcs = a.Id
             INNER JOIN rec.DossierRcs AS s ON a.IdDossier = s.Id
             WHERE {Communs}
             UNION
-            SELECT NULL, s.Id, g.DLGRC_ID_DLGRC, g.DLGRC_NATURE_DILIGENCE, NULL, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR,
+            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR,
                    li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE AS d ON de.DMNED_ID_DMND = d.DMND_ID_DMND
             INNER JOIN rec.ActionRegistre AS a ON d.DMND_ID_ACTRC = a.Id
-            INNER JOIN v2.DILIGENCE_RCS AS g ON a.Id = g.DLGRC_ID_ACTRC
-            INNER JOIN v2.RELANCE_RCS AS rr ON rr.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
+            INNER JOIN rcs.Diligence AS g ON a.Id = g.IdActionRcs
+            INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
             INNER JOIN rec.DossierRcs AS s ON a.IdDossier = s.Id
             WHERE {Communs}
             UNION
-            SELECT NULL, s.Id, g.DLGRC_ID_DLGRC, g.DLGRC_NATURE_DILIGENCE, NULL, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR,
+            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR,
                    li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE AS d ON de.DMNED_ID_DMND = d.DMND_ID_DMND
             INNER JOIN rec.DossierRcs AS s ON d.DMND_ID_DSRCS = s.Id
-            INNER JOIN v2.DILIGENCE_RCS AS g ON CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND g.DLGRC_ID_DLGRC = {DiligenceDesParametres}
-            INNER JOIN v2.RELANCE_RCS AS rr ON rr.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
+            INNER JOIN rcs.Diligence AS g ON CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND g.Id = {DiligenceDesParametres}
+            INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
             WHERE {Communs}
         ) AS p
         JOIN v2.LRAR_INFOS AS li2 ON li2.LRARI_NUM_LRAR = p.Numero
         LEFT JOIN rec.Entreprise AS e ON e.Id = p.IdEntreprise
-        LEFT JOIN v2.NATURE_DILIGENCE AS n ON n.R_NATUREDILI_VALEUR = p.Nature
-        LEFT JOIN v2.NATURE_DILIGENCE_GESTION AS ge ON ge.NDILGEST_ID_NDILGEST = n.R_NATUREDILI_ID_NDILGEST
+        LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.Nature
+        LEFT JOIN rcs.GestionDiligence AS ge ON ge.Id = n.IdGestionDiligence
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = p.TypeDate
         """;
 
-    internal static readonly string PliSql = PlisSql.Replace("/*pli*/", "AND li.LRARI_NUM_LRAR = @numero AND g.DLGRC_ID_DLGRC = @diligence", StringComparison.Ordinal);
+    internal static readonly string PliSql = PlisSql.Replace("/*pli*/", "AND li.LRARI_NUM_LRAR = @numero AND g.Id = @diligence", StringComparison.Ordinal);
 
     // NodeRetourLRAR.cs:79-89 et TreeViewInstancesInjonction.cs:89-118. Le menu V2
     // appelle aussi « Preuve de dépôt » l'avis classé dans la GED. Distinguer les deux PDF.

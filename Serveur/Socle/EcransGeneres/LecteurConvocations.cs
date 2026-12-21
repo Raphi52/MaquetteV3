@@ -46,13 +46,13 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
     // Une sous-requete dans le FROM (la garde de LectureEcran n'admet qu'une requete qui commence par SELECT : pas de WITH) :
     // les lignes distinctes de RIG v2 (son GROUP BY de tous les champs), puis la LRAR, la citation et la signification.
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) v.INSTN_ID_INSTN, v.DMNED_ID_DMNED, v.RLCRC_ID_RLCRC, v.EXRCC_ID_EXRCC, v.INSTN_NUM_ROLE, v.INSTN_NOM_COURANT,
+        SELECT TOP (@plafond) v.INSTN_ID_INSTN, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC, v.INSTN_NUM_ROLE, v.INSTN_NOM_COURANT,
                v.DSSRC_NUM_GESTION, v.LRARI_NUM_LRAR, v.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
                cit.EVNPR_DATE AS DateCitation, sig.EVNPR_TEXTE AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM (
             SELECT DISTINCT a.AUDNC_ID_ADNC, i.INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
-                   g.DLGRC_ID_DLGRC, r.RLCRC_ID_RLCRC, e.EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.EXRCC_ID_EXRCC, ex.EXRCC_DATE_CLOTURE,
-                   g.DLGRC_NATURE_DILIGENCE, i.INSTN_NUM_ROLE, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
+                   g.Id AS IdDiligence, r.Id AS IdRelance, e.EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.EXRCC_ID_EXRCC, ex.EXRCC_DATE_CLOTURE,
+                   g.NatureDiligence, i.INSTN_NUM_ROLE, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
                    l.LRARI_NUM_LRAR, de.DMNED_DATE_CREATION, i.INSTN_NOM_COURANT
             FROM v2.AUDIENCE_CABINET AS a
             JOIN v2.APPEL_AFFAIRE AS aa ON aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
@@ -62,10 +62,10 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
                 (SELECT TOP (1) dd.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS dd JOIN v2.LRAR_INFOS AS ll ON dd.DMNED_NUM_LRAR = ll.LRARI_NUM_LRAR
                  WHERE dd.DMNED_VALEUR_ID_SOURCE = e.EVNPR_NUMERO_SOURCE AND dd.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_INSTN = i.INSTN_ID_INSTN
-            JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = r.RLCRC_ID_DLGRC
-            LEFT JOIN v2.EXERCICE AS ex ON ex.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC
-            LEFT JOIN rec.ActionRegistre AS ar ON ar.Id = g.DLGRC_ID_ACTRC
+            JOIN rcs.Relance AS r ON r.IdInstance = i.INSTN_ID_INSTN
+            JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence
+            LEFT JOIN v2.EXERCICE AS ex ON ex.EXRCC_ID_DLGRC = g.Id
+            LEFT JOIN rec.ActionRegistre AS ar ON ar.Id = g.IdActionRcs
             LEFT JOIN rec.DossierRcs AS s ON s.Id = ar.IdDossier
             {{AudiencesV2.Jointures}}
             WHERE /*filtre*/) AS v
@@ -77,7 +77,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
         OUTER APPLY (SELECT TOP (1) c.EVNPR_TEXTE FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = v.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO = @signification
                      ORDER BY c.EVNPR_NUM_ORDRE, c.EVNPR_ID_EVNPR) AS sig
         {{AudiencesV2.Jointures}}
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC, v.INSTN_NUM_ROLE, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.RLCRC_ID_RLCRC, v.EXRCC_ID_EXRCC
+        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC, v.INSTN_NUM_ROLE, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -137,7 +137,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
             FormeLigne.Texte(r, "Signification") is { Length: > 0 } sig ? $"signification : {sig}" : null,
             FormeLigne.Texte(r, "Audience"));
         var nom = FormeLigne.Texte(r, "INSTN_NOM_COURANT") is { Length: > 0 } nc ? nc : $"Instance n° {role}";
-        var id = string.Join("-", FormeLigne.Texte(r, "INSTN_ID_INSTN"), FormeLigne.Texte(r, "DMNED_ID_DMNED"), FormeLigne.Texte(r, "RLCRC_ID_RLCRC"),
+        var id = string.Join("-", FormeLigne.Texte(r, "INSTN_ID_INSTN"), FormeLigne.Texte(r, "DMNED_ID_DMNED"), FormeLigne.Texte(r, "IdRelance"),
                                   FormeLigne.Texte(r, "EXRCC_ID_EXRCC"));
         return new LigneLue(nom, precisions, groupe, etat, []) { Id = id };
     }

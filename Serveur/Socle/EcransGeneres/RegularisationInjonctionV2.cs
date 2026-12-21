@@ -85,7 +85,7 @@ internal static class RegularisationInjonctionV2
         int? idInstance = null;
         var trouvee = false;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) RLCRC_ID_INSTN FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @d AND RLCRC_TYPE_RELANCE = @t ORDER BY RLCRC_NUM_ORDRE, RLCRC_ID_RLCRC
+            SELECT TOP (1) IdInstance FROM rcs.Relance WHERE IdDiligence = @d AND TypeRelance = @t ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@d", idDiligence), new SqlParameter("@t", "I" + nature[1..])))
             if (await r.ReadAsync(ct)) { trouvee = true; idInstance = r.IsDBNull(0) ? null : r.GetInt32(0); }
         if (!trouvee) return (null, false, null);
@@ -187,14 +187,14 @@ internal static class RegularisationInjonctionV2
     private static async Task<ParametresDiligence> DiligenceAsync(GesteEnCours geste, int idDiligence, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT p.DLGPA_RETRAIT_ROLE, p.DLGPA_RETRAIT_ROLE_MENTION_DEPOT, p.DLGPA_RETRAIT_ROLE_MENTION_NPAI, p.DLGPA_RETRAIT_ROLE_ORDO_DEPOT,
-                   p.DLGPA_RETRAIT_ROLE_ORDO_NPAI, CONVERT(bit, ISNULL(p.DLGPA_TARIFER, 0)) AS Tarifer
-            FROM v2.DILIGENCE_RCS AS g JOIN v2.DILIGENCE_RCS_PARAMETRE AS p ON p.DLGPA_ID_DLGPA = g.DLGRC_ID_DLGPA WHERE g.DLGRC_ID_DLGRC = @d
+            SELECT p.RetraitRole, p.RetraitRoleMentionDepot, p.RetraitRoleMentionNpai, p.RetraitRoleOrdonnanceDepot,
+                   p.RetraitRoleOrdonnanceNpai, CONVERT(bit, ISNULL(p.EstTarifee, 0)) AS Tarifer
+            FROM rcs.Diligence AS g JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence WHERE g.Id = @d
             """, ct, new SqlParameter("@d", idDiligence));
         if (!await r.ReadAsync(ct)) return new ParametresDiligence("", "", "", "", "", false);
-        return new ParametresDiligence(FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE"), FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_MENTION_DEPOT"),
-            FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_MENTION_NPAI"), FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_ORDO_DEPOT"),
-            FormeLigne.Texte(r, "DLGPA_RETRAIT_ROLE_ORDO_NPAI"), r["Tarifer"] is true);
+        return new ParametresDiligence(FormeLigne.Texte(r, "RetraitRole"), FormeLigne.Texte(r, "RetraitRoleMentionDepot"),
+            FormeLigne.Texte(r, "RetraitRoleMentionNpai"), FormeLigne.Texte(r, "RetraitRoleOrdonnanceDepot"),
+            FormeLigne.Texte(r, "RetraitRoleOrdonnanceNpai"), r["Tarifer"] is true);
     }
 
     private sealed record ModaliteLue(Modalite Modalite, string? Code, string? Type, int? IdEvenement, int? IdDecision, string? Existant, string? Refus);
@@ -486,13 +486,13 @@ internal static class RegularisationInjonctionV2
     private static async Task<Dictionary<string, string>> ReglagesNatureAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null) return valeurs;
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null) return valeurs;
         await using var r = await geste.LireAsync("""
-            SELECT NADIP_CODE_PARAM, NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
-            WHERE NADIP_NATURE_DILIGENCE = @n AND NADIP_CODE_PROCESSUS = 'ISURV' AND NADIP_NUM_ORDRE IS NULL AND NADIP_TYPE_PARAM = 'CritereMetier'
-            ORDER BY NADIP_ID_NADIP
+            SELECT CodeParametre, Valeur FROM rcs.ParametreNatureDiligence
+            WHERE NatureDiligence = @n AND CodeProcessus = 'ISURV' AND NumeroOrdre IS NULL AND TypeParametre = 'CritereMetier'
+            ORDER BY Id
             """, ct, new SqlParameter("@n", nature));
-        while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "NADIP_CODE_PARAM"), FormeLigne.Texte(r, "NADIP_VALEUR_PARAM").Trim());
+        while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "CodeParametre"), FormeLigne.Texte(r, "Valeur").Trim());
         return valeurs;
     }
 
@@ -500,10 +500,10 @@ internal static class RegularisationInjonctionV2
     /// SDCA, COMMANDERCS sans lui.</summary>
     private static async Task<string> FileAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.NATURE_DILIGENCE_PARAM')", ct) is DBNull or null) return "COMMANDERCS";
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null) return "COMMANDERCS";
         return await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) NADIP_VALEUR_PARAM FROM v2.NATURE_DILIGENCE_PARAM
-            WHERE NADIP_NATURE_DILIGENCE = @n AND NADIP_CODE_PROCESSUS = 'Depot' AND NADIP_CODE_PARAM = 'FileImpression' ORDER BY NADIP_ID_NADIP
+            SELECT TOP (1) Valeur FROM rcs.ParametreNatureDiligence
+            WHERE NatureDiligence = @n AND CodeProcessus = 'Depot' AND CodeParametre = 'FileImpression' ORDER BY Id
             """, ct, new SqlParameter("@n", nature == "SDBE" ? "SDBE" : "SDCA")) is string f && f.Trim().Length > 0 ? f.Trim() : "COMMANDERCS";
     }
 

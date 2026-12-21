@@ -53,6 +53,24 @@ internal sealed class JournalImport
         return importes;
     }
 
+    /// <summary>Les tables neuves deja importees dans cette base V3 (leur nom de regle, TableImport.Nom), par un import dont le domaine a fini :
+    /// un domaine migre par sous-domaines (lot 5 du plan-ed72ac5b, rcs) recoit ses tables nouvelles sans refaire les autres.</summary>
+    public static async Task<HashSet<string>> TablesImporteesAsync(string connexionV3, CancellationToken ct)
+    {
+        var tables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        await using var cn = new SqlConnection(connexionV3);
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand("""
+            SELECT DISTINCT t.TableV3 FROM imp.ImportTable t
+            JOIN imp.ImportDomaine d ON d.IdImport = t.IdImport AND d.Domaine = t.Domaine
+            JOIN imp.Import i ON i.Id = t.IdImport
+            WHERE i.Mode = N'Import' AND d.Etat = N'Fini';
+            """, cn);
+        await using var l = await cmd.ExecuteReaderAsync(ct);
+        while (await l.ReadAsync(ct)) tables.Add(l.GetString(0));
+        return tables;
+    }
+
     public static async Task<JournalImport> OuvrirAsync(string connexionV3, string mode, string baseV2, string serveurV2, IReadOnlyList<string> domaines,
                                                        bool refaire, Action<string>? suivre, CancellationToken ct)
     {

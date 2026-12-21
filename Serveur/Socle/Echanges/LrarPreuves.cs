@@ -144,10 +144,10 @@ public static partial class RetoursLrar
         int diligence, DateTime date, CancellationToken ct)
     {
         await using var param = new SqlCommand("""
-            SELECT TOP (1) p.NADIP_VALEUR_PARAM FROM v2.DILIGENCE_RCS d
-            JOIN v2.NATURE_DILIGENCE_PARAM p ON TRIM(p.NADIP_NATURE_DILIGENCE)=TRIM(d.DLGRC_NATURE_DILIGENCE)
-            WHERE d.DLGRC_ID_DLGRC=@d AND TRIM(p.NADIP_TYPE_PARAM)='Maquette' AND p.NADIP_NUM_ORDRE IS NULL
-              AND TRIM(p.NADIP_CODE_PARAM)='RenvoiPliPerduAutomatique' ORDER BY p.NADIP_ID_NADIP
+            SELECT TOP (1) p.Valeur FROM rcs.Diligence d
+            JOIN rcs.ParametreNatureDiligence p ON TRIM(p.NatureDiligence)=TRIM(d.NatureDiligence)
+            WHERE d.Id=@d AND TRIM(p.TypeParametre)='Maquette' AND p.NumeroOrdre IS NULL
+              AND TRIM(p.CodeParametre)='RenvoiPliPerduAutomatique' ORDER BY p.Id
             """, bg, tx);
         param.Parameters.AddWithValue("@d", diligence);
         var valeur = await param.ExecuteScalarAsync(ct) as string;

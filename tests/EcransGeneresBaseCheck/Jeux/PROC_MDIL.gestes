@@ -40,7 +40,7 @@ Diligence › Motif de la diligence = ABCDE
 Diligence › Origine de l'information = GRF
 Régularisation › Date de régularisation = 2026-03-31
 Régularisation › Valeur attendue = Deux extraits Kbis
-controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313101 AND DLGRC_NATURE_DILIGENCE = 'RIMBS' AND DLGRC_DATE_REGULARISATION = '20260331' => 1
+controle: SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313101 AND NatureDiligence = 'RIMBS' AND DateRegularisation = '20260331' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Diligences RCS' AND IdObjet = '1313101' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
 ---
 # 5. Les etats et l'origine, puis la date videe (une date n'est pas obligatoire).
@@ -54,7 +54,7 @@ message: Diligence JMOAP du dossier 2027 B 13002 enregistrée dans la base du gr
 fiche: 1313102
 État › État de la diligence = 9
 Régularisation › Date de régularisation =
-controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313102 AND DLGRC_DATE_REGULARISATION IS NULL AND DLGRC_ORIGINE_INFO = 'TRB' => 1
+controle: SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313102 AND DateRegularisation IS NULL AND OrigineInformation = 'TRB' => 1
 ---
 # 6. Les relances sont une sous-liste en lecture.
 geste: Enregistrer
@@ -119,7 +119,7 @@ geste: Enregistrer Supprimer la diligence
 ids: 1313102
 resultat: fait
 message: Diligence JMOAP du dossier 2027 B 13002 supprimée de la base du greffe, avec 0 relance ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313102 => 0
+controle: SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313102 => 0
 controle: SELECT CONCAT(ISNULL(CONVERT(varchar(10), EXRCC_ID_DLGRC), 'sans'), '|', EXRCC_ETAT_DCA, '|', ISNULL(CONVERT(varchar(10), EXRCC_DATE_RELANCE, 23), 'sans')) FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = 1313401 => sans|00|sans
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Diligences RCS' AND IdObjet = '1313102' AND Famille = 'dossier' AND Verbe = 'a supprime' => 1
 ---
@@ -130,14 +130,14 @@ geste: Enregistrer Supprimer la diligence
 ids: 1313104
 resultat: fait
 message: Diligence JMOAP du dossier 2027 B 13005 supprimée de la base du greffe, avec 0 relance ; son action RCS, qui porte d'autres diligences, est gardée ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313104), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313004), '|', (SELECT DLGRC_ID_ACTRC FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313105)) => 0|1|1313004
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313104), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313004), '|', (SELECT IdActionRcs FROM rcs.Diligence WHERE Id = 1313105)) => 0|1|1313004
 ---
 # 13 ter (lot 56). La DERNIERE diligence de l'action 1313004 : elle l'emporte (ActionRcs.Delete).
 geste: Enregistrer Supprimer la diligence
 ids: 1313105
 resultat: fait
 message: Diligence JMOAP du dossier 2027 B 13005 supprimée de la base du greffe, avec 0 relance et son action RCS ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313105), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313004)) => 0|0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313105), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313004)) => 0|0
 ---
 # 14. SUPPRIMER la diligence 1313101 et tout ce qui la suit : ses deux relances, ses parametres (apres elle : DLGRC_ID_DLGPA est sa cle
 #     etrangere dans RIG_DEV), puis son action RCS (ActionRcs.Delete, ActionRcs.cs:798-836).
@@ -145,4 +145,4 @@ geste: Enregistrer Supprimer la diligence
 ids: 1313101
 resultat: fait
 message: Diligence RIMBS du dossier 2027 B 13001 supprimée de la base du greffe, avec 2 relances, ses paramètres et son action RCS ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DILIGENCE_RCS WHERE DLGRC_ID_DLGRC = 1313101), '|', (SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = 1313101), '|', (SELECT COUNT(*) FROM v2.DILIGENCE_RCS_PARAMETRE WHERE DLGPA_ID_DLGPA = 1313301), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313001)) => 0|0|0|0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313101), '|', (SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = 1313101), '|', (SELECT COUNT(*) FROM rcs.ParametreDiligence WHERE Id = 1313301), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313001)) => 0|0|0|0

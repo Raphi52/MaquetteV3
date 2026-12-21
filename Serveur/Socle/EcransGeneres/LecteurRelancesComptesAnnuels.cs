@@ -108,9 +108,9 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         AND s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'D1') AND (s.Eirl = 0 OR @critEirl = 1)
         AND (s.DateCessation IS NULL OR @critCessation = 2
              OR (@critCessation = 1 AND s.DateCessation > xd.EXRCC_DATE_CLOTURE
-                 AND NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS AS dc JOIN rec.ActionRegistre AS ac ON ac.Id = dc.DLGRC_ID_ACTRC
-                                 WHERE ac.IdDossier = s.Id AND dc.DLGRC_NATURE_DILIGENCE = 'SCES421' AND dc.DLGRC_ETAT_DILIGENCE = '1'
-                                   AND TRY_CAST(dc.DLGRC_ETAT_RELANCE AS int) > 0)
+                 AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS dc JOIN rec.ActionRegistre AS ac ON ac.Id = dc.IdActionRcs
+                                 WHERE ac.IdDossier = s.Id AND dc.NatureDiligence = 'SCES421' AND dc.EtatDiligence = '1'
+                                   AND TRY_CAST(dc.EtatRelance AS int) > 0)
                  AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS mc WHERE mc.MNTOB_ID_DSRCS = s.Id AND mc.MNTOB_CODE_MENTION = 'CES40')))
         AND (s.ProvisoirementSans = 0 OR @critProvisoirement = 1)
         AND (@clotureDu IS NULL OR xd.EXRCC_DATE_CLOTURE >= @clotureDu) AND (@clotureAu IS NULL OR xd.EXRCC_DATE_CLOTURE <= @clotureAu)
@@ -150,8 +150,8 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                                  JOIN v2.CODE_CLOTURE AS cc ON cc.R_CODECLOTUR_VALEUR = pc.PRCLL_CODE_CLOTURE
                                       AND cc.R_CODECLOTUR_SURVEILLANCE_DCA = 0
                                  WHERE pc.PRCLL_ID_DSRCS = s.Id)))
-        AND NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS_EXCLUE AS dx WHERE dx.DLGEX_ID_DSRCS = s.Id AND dx.DLGEX_NATURE_DILIGENCE = 'SDCA'
-                        AND (dx.DLGEX_ID_EXRCC IS NULL OR dx.DLGEX_ID_EXRCC = xd.EXRCC_ID_EXRCC))
+        AND NOT EXISTS (SELECT 1 FROM rcs.DiligenceExclue AS dx WHERE dx.IdDossier = s.Id AND dx.NatureDiligence = 'SDCA'
+                        AND (dx.IdExercice IS NULL OR dx.IdExercice = xd.EXRCC_ID_EXRCC))
         """;
 
     /// <summary>
@@ -162,8 +162,8 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
     internal const string ExerciceRelance1Sql = $"""
         {ExerciceRechercheSql}
         AND xd.EXRCC_ETAT_DCA LIKE '0%'
-        AND NOT EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS AS da WHERE da.DLGRC_ID_DLGRC = xd.EXRCC_ID_DLGRC
-                        AND da.DLGRC_NATURE_DILIGENCE = 'SDCA' AND da.DLGRC_ETAT_DILIGENCE = '1' AND TRY_CAST(da.DLGRC_ETAT_RELANCE AS int) > 0)
+        AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS da WHERE da.Id = xd.EXRCC_ID_DLGRC
+                        AND da.NatureDiligence = 'SDCA' AND da.EtatDiligence = '1' AND TRY_CAST(da.EtatRelance AS int) > 0)
         """;
 
     /// <summary>Un exercice xd, du dossier s, de la diligence g a relancer : les requetes SDCA / RSURV / 2 et 3 de RIG_DEV (non depose,
@@ -173,7 +173,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
     /// <see cref="ExerciceRechercheSql"/> -- et l'etat DCA de la relance faite (parametre.cs:880-884). Parametre : @aujourdhui.</summary>
     internal const string ExerciceARelancerSql = $"""
         {ExerciceRechercheSql}
-        AND xd.EXRCC_ETAT_DCA LIKE g.DLGRC_ETAT_RELANCE + '%'
+        AND xd.EXRCC_ETAT_DCA LIKE g.EtatRelance + '%'
         """;
 
     /// <summary>
@@ -181,22 +181,22 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
     /// (requetes SDCA / RSURV / 2 et 3 de RIG_DEV). Parametre : @aujourdhui. L'ecrivain la relit dans la transaction du geste.
     /// </summary>
     internal const string RelanceDueSql = $"""
-        CASE WHEN g.DLGRC_ETAT_DILIGENCE = '1' AND g.DLGRC_ETAT_RELANCE IN ('2', '4')
-                  AND EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS p WHERE p.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-                              AND p.RLCRC_NUM_ORDRE = CAST(g.DLGRC_ETAT_RELANCE AS int) / 2 AND p.RLCRC_DATE_LIMITE < @aujourdhui)
-                  AND EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE xd.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC AND {ExerciceARelancerSql})
-             THEN CAST(g.DLGRC_ETAT_RELANCE AS int) / 2 + 1 END
+        CASE WHEN g.EtatDiligence = '1' AND g.EtatRelance IN ('2', '4')
+                  AND EXISTS (SELECT 1 FROM rcs.Relance AS p WHERE p.IdDiligence = g.Id
+                              AND p.NumeroOrdre = CAST(g.EtatRelance AS int) / 2 AND p.DateLimite < @aujourdhui)
+                  AND EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE xd.EXRCC_ID_DLGRC = g.Id AND {ExerciceARelancerSql})
+             THEN CAST(g.EtatRelance AS int) / 2 + 1 END
         """;
 
     // Les dossiers de la relance 1 (Rang 0, apres les relances dues : ils n'ont pas de date de relance), puis les diligences SDCA.
     private const string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (
-        SELECT 0 AS Rang, s.Id AS IdDossierARelancer, CAST(NULL AS int) AS DLGRC_ID_DLGRC,
-               CAST(NULL AS varchar(1)) AS DLGRC_ETAT_DILIGENCE, CAST(NULL AS varchar(1)) AS DLGRC_ETAT_RELANCE,
-               CAST(NULL AS datetime) AS DLGRC_DATE_REGULARISATION, s.NumeroGestion, s.Siren, e.Denomination,
-               CAST(NULL AS smallint) AS RLCRC_NUM_ORDRE, CAST(NULL AS varchar(16)) AS RLCRC_TYPE_RELANCE,
-               CAST(NULL AS datetime) AS RLCRC_DATE_RELANCE, CAST(NULL AS datetime) AS RLCRC_DATE_LIMITE,
+        SELECT 0 AS Rang, s.Id AS IdDossierARelancer, CAST(NULL AS int) AS Id,
+               CAST(NULL AS varchar(1)) AS EtatDiligence, CAST(NULL AS varchar(1)) AS EtatRelance,
+               CAST(NULL AS datetime) AS DateRegularisation, s.NumeroGestion, s.Siren, e.Denomination,
+               CAST(NULL AS smallint) AS NumeroOrdre, CAST(NULL AS varchar(16)) AS TypeRelance,
+               CAST(NULL AS datetime) AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
                r1.Exercices, r1.Cloture, CAST(NULL AS int) AS Reclamation, CAST(NULL AS int) AS Facturee,
                CAST(NULL AS datetime) AS DateRefus, CAST(NULL AS int) AS RelanceDue
         FROM rec.DossierRcs AS s
@@ -206,32 +206,32 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         WHERE r1.Exercices > 0
         UNION ALL
         SELECT CASE WHEN du.RelanceDue IS NOT NULL THEN 0
-                    WHEN NOT {FormeRelance.EnvoyeeSql} OR (g.DLGRC_ETAT_DILIGENCE = '1' AND x.Reclamation IS NOT NULL) THEN 1
-                    WHEN g.DLGRC_ETAT_DILIGENCE = '1' THEN 2
+                    WHEN NOT {FormeRelance.EnvoyeeSql} OR (g.EtatDiligence = '1' AND x.Reclamation IS NOT NULL) THEN 1
+                    WHEN g.EtatDiligence = '1' THEN 2
                     ELSE 3 END,
-               NULL, g.DLGRC_ID_DLGRC, g.DLGRC_ETAT_DILIGENCE, g.DLGRC_ETAT_RELANCE, g.DLGRC_DATE_REGULARISATION,
+               NULL, g.Id, g.EtatDiligence, g.EtatRelance, g.DateRegularisation,
                s.NumeroGestion, s.Siren, e.Denomination,
-               der.RLCRC_NUM_ORDRE, der.RLCRC_TYPE_RELANCE, der.RLCRC_DATE_RELANCE, der.RLCRC_DATE_LIMITE,
+               der.NumeroOrdre, der.TypeRelance, der.DateRelance, der.DateLimite,
                x.Exercices, x.Cloture, x.Reclamation, f.Facturee, o.DateRefus, du.RelanceDue
-        FROM v2.DILIGENCE_RCS AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        FROM rcs.Diligence AS g
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         {FormeRelance.DerniereRelance}
         OUTER APPLY (SELECT COUNT(*) AS Exercices, MAX(ex.EXRCC_DATE_CLOTURE) AS Cloture, MAX(ex.EXRCC_ID_DMND_RECLA) AS Reclamation
-                     FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC) AS x
+                     FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id) AS x
         {FormeRelance.Facturee}
         OUTER APPLY (SELECT MAX(d.DMND_DATE_CREATION) AS DateRefus FROM v2.DEMANDE AS d
                      WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE = 'O'
-                       AND d.DMND_DATE_CREATION >= (SELECT MIN(r1.RLCRC_DATE_RELANCE) FROM v2.RELANCE_RCS AS r1
-                                                     WHERE r1.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC)) AS o
+                       AND d.DMND_DATE_CREATION >= (SELECT MIN(r1.DateRelance) FROM rcs.Relance AS r1
+                                                     WHERE r1.IdDiligence = g.Id)) AS o
         CROSS APPLY (SELECT {RelanceDueSql} AS RelanceDue) AS du
-        WHERE g.DLGRC_NATURE_DILIGENCE = 'SDCA'
-          AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS i WHERE i.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-                          AND i.RLCRC_TYPE_RELANCE = 'IDCA' AND i.RLCRC_ID_INSTN IS NOT NULL)
+        WHERE g.NatureDiligence = 'SDCA'
+          AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
+                          AND i.TypeRelance = 'IDCA' AND i.IdInstance IS NOT NULL)
         ) AS l
         WHERE 1 = 1 /*filtres*/
-        ORDER BY l.Rang, l.RLCRC_DATE_RELANCE DESC, l.DLGRC_ID_DLGRC DESC, l.IdDossierARelancer
+        ORDER BY l.Rang, l.DateRelance DESC, l.Id DESC, l.IdDossierARelancer
         """;
 
     /// <summary>Les criteres de l'etape de recherche de RIG v2 (CriteresRelance.Libelles : dates, cases entreprise), aussi Parametres de
@@ -271,8 +271,8 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         if (r["IdDossierARelancer"] is int dossier)
             return new LigneLue(FormeRelance.NomDossier(r), FormeLigne.Joindre(Exercices(r), "Relance 1 due"), SansReponse, "AFaire", [])
             { Id = PrefixeDossier + dossier.ToString(CultureInfo.InvariantCulture) };
-        var etatDiligence = FormeLigne.Texte(r, "DLGRC_ETAT_DILIGENCE");
-        var etatRelance = FormeLigne.Texte(r, "DLGRC_ETAT_RELANCE");
+        var etatDiligence = FormeLigne.Texte(r, "EtatDiligence");
+        var etatRelance = FormeLigne.Texte(r, "EtatRelance");
         var envoyee = FormeRelance.Envoyee(r, etatRelance);
         var dateRefus = FormeLigne.DateDe(r, "DateRefus");
         var reclamation = r["Reclamation"] is not DBNull;
@@ -282,7 +282,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
 
         var reponse = groupe switch
         {
-            DepotTardif => $"régularisé le {FormeLigne.Date(FormeLigne.DateDe(r, "DLGRC_DATE_REGULARISATION"))}",
+            DepotTardif => $"régularisé le {FormeLigne.Date(FormeLigne.DateDe(r, "DateRegularisation"))}",
             Reclamation => "réclamation reçue",
             Refus => $"refus du {FormeLigne.Date(dateRefus)}",
             _ => etatDiligence == "8" ? "close sans régularisation" : null,
@@ -295,7 +295,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         return new LigneLue(FormeRelance.NomDossier(r),
                             FormeLigne.Joindre(Exercices(r), due is { } d ? $"Relance {d} due" : null, relance, reponse),
                             groupe, etat, faites)
-        { Id = FormeLigne.Texte(r, "DLGRC_ID_DLGRC") };
+        { Id = FormeLigne.Texte(r, "Id") };
     }
 
     /// <summary>La regle d'etat (en tete du fichier) : etat du descripteur et parties franchies.</summary>
@@ -334,26 +334,26 @@ internal static class FormeRelance
 {
     /// <summary>La derniere relance de la diligence g (numero d'ordre le plus haut) : alias der.</summary>
     internal const string DerniereRelance = """
-        OUTER APPLY (SELECT TOP (1) rl.RLCRC_NUM_ORDRE, rl.RLCRC_TYPE_RELANCE, rl.RLCRC_DATE_RELANCE, rl.RLCRC_DATE_LIMITE
-                     FROM v2.RELANCE_RCS AS rl WHERE rl.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-                     ORDER BY rl.RLCRC_NUM_ORDRE DESC, rl.RLCRC_ID_RLCRC DESC) AS der
+        OUTER APPLY (SELECT TOP (1) rl.NumeroOrdre, rl.TypeRelance, rl.DateRelance, rl.DateLimite
+                     FROM rcs.Relance AS rl WHERE rl.IdDiligence = g.Id
+                     ORDER BY rl.NumeroOrdre DESC, rl.Id DESC) AS der
         """;
 
     /// <summary>Une relance est envoyee : la diligence en a une (der), ou son etat relance est « ... faite » (2, 4, 6, 8,
     /// ETAT_RELANCE) -- la copie de dev ne garde que 200 lignes de RELANCE_RCS, l'etat de la diligence fait foi.</summary>
     internal static bool Envoyee(SqlDataReader r, string etatRelance)
-        => r["RLCRC_NUM_ORDRE"] is not DBNull || etatRelance is "2" or "4" or "6" or "8";
+        => r["NumeroOrdre"] is not DBNull || etatRelance is "2" or "4" or "6" or "8";
 
     /// <summary>La condition SQL jumelle de <see cref="Envoyee"/> (diligence g, derniere relance der).</summary>
     // fix-ok: mesure sur la copie de dev (route PROC_DCA_RELANCE, 25/11/2026) -- les 274 diligences SDCA closes sortaient
     // « En cours · aucune relance envoyee » : RELANCE_RCS y est tronquee a 200 lignes, DLGRC_ETAT_RELANCE dit « faite ».
     internal const string EnvoyeeSql =
-        "(der.RLCRC_NUM_ORDRE IS NOT NULL OR ISNULL(g.DLGRC_ETAT_RELANCE, '') IN ('2', '4', '6', '8'))";
+        "(der.NumeroOrdre IS NOT NULL OR ISNULL(g.EtatRelance, '') IN ('2', '4', '6', '8'))";
 
     /// <summary>1 si une relance de la diligence g est facturee (RLCRC_FACTURE) : alias f, colonne Facturee.</summary>
     internal const string Facturee = """
-        OUTER APPLY (SELECT MAX(CAST(rf.RLCRC_FACTURE AS int)) AS Facturee FROM v2.RELANCE_RCS AS rf
-                     WHERE rf.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC) AS f
+        OUTER APPLY (SELECT MAX(CAST(rf.EstFacturee AS int)) AS Facturee FROM rcs.Relance AS rf
+                     WHERE rf.IdDiligence = g.Id) AS f
         """;
 
     /// <summary>La designation du dossier et son SIREN, sinon son numero de gestion.</summary>
@@ -373,7 +373,7 @@ internal static class FormeRelance
     {
         if (etat == "AFaire")
             return etatRelance switch { "1" => "1re relance à faire", "3" => "2e relance à faire", _ => "3e phase à faire" };
-        if (r["RLCRC_NUM_ORDRE"] is DBNull)
+        if (r["NumeroOrdre"] is DBNull)
             return etatRelance switch
             {
                 "2" => "1re relance faite",
@@ -382,14 +382,14 @@ internal static class FormeRelance
                 "8" => "4e phase faite",
                 _ => "aucune relance envoyée",
             };
-        var nom = FormeLigne.Texte(r, "RLCRC_TYPE_RELANCE") switch
+        var nom = FormeLigne.Texte(r, "TypeRelance") switch
         {
             "SMD" => "Mise en demeure",
             "APRQ" => "Avis au parquet",
-            _ => $"Relance {FormeLigne.Texte(r, "RLCRC_NUM_ORDRE")}",
+            _ => $"Relance {FormeLigne.Texte(r, "NumeroOrdre")}",
         };
-        var limite = FormeLigne.DateDe(r, "RLCRC_DATE_LIMITE");
-        return FormeLigne.Joindre($"{nom} du {FormeLigne.Date(FormeLigne.DateDe(r, "RLCRC_DATE_RELANCE"))}",
+        var limite = FormeLigne.DateDe(r, "DateLimite");
+        return FormeLigne.Joindre($"{nom} du {FormeLigne.Date(FormeLigne.DateDe(r, "DateRelance"))}",
                                   limite is null ? null : $"limite {FormeLigne.Date(limite)}");
     }
 }

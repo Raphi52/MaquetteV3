@@ -88,27 +88,27 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
     // La diligence cochee, son dossier et sa relance due (la regle du lecteur) ; une diligence passee a l'injonction en est
     // exclue, comme de la liste.
     private const string Diligence = $"""
-        SELECT g.DLGRC_ID_DLGRC, g.DLGRC_ETAT_RELANCE, g.DLGRC_ID_ACTRC, s.Id AS IdDossier, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination,
+        SELECT g.Id, g.EtatRelance, g.IdActionRcs, s.Id AS IdDossier, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination,
                {RelanceDueSql} AS RelanceDue
-        FROM v2.DILIGENCE_RCS AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        FROM rcs.Diligence AS g
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        WHERE g.DLGRC_ID_DLGRC = @id AND g.DLGRC_NATURE_DILIGENCE = 'SDCA'
-          AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS i WHERE i.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC
-                          AND i.RLCRC_TYPE_RELANCE = 'IDCA' AND i.RLCRC_ID_INSTN IS NOT NULL)
+        WHERE g.Id = @id AND g.NatureDiligence = 'SDCA'
+          AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
+                          AND i.TypeRelance = 'IDCA' AND i.IdInstance IS NOT NULL)
         """;
 
     // Les exercices a relancer de la diligence (la regle du lecteur).
     private const string Exercices = $"""
         SELECT xd.EXRCC_ID_EXRCC, xd.EXRCC_DATE_CLOTURE, xd.EXRCC_LIMITE_DEPOT
-        FROM v2.EXERCICE AS xd JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = xd.EXRCC_ID_DLGRC
+        FROM v2.EXERCICE AS xd JOIN rcs.Diligence AS g ON g.Id = xd.EXRCC_ID_DLGRC
         JOIN rec.DossierRcs AS s ON s.Id = xd.EXRCC_ID_DSRCS
-        WHERE g.DLGRC_ID_DLGRC = @id AND {ExerciceARelancerSql}
+        WHERE g.Id = @id AND {ExerciceARelancerSql}
         ORDER BY xd.EXRCC_DATE_CLOTURE, xd.EXRCC_ID_EXRCC
         """;
 
-    private const string RelanceExistante = "SELECT COUNT(*) FROM v2.RELANCE_RCS WHERE RLCRC_ID_DLGRC = @id AND RLCRC_NUM_ORDRE = @num";
+    private const string RelanceExistante = "SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = @id AND NumeroOrdre = @num";
 
     // Le dossier coche pour la relance 1, et ses exercices dans la recherche de la relance 1 (la regle du lecteur).
     private const string DossierRelance1 = """
@@ -206,7 +206,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 if (await r.ReadAsync(ct))
                 {
                     denominations[(int)r["IdDossier"]] = FormeLigne.Texte(r, "Denomination");
-                    l = new Ligne(idDiligence, FormeLigne.Texte(r, "DLGRC_ETAT_RELANCE"), (int)r["DLGRC_ID_ACTRC"], (int)r["IdDossier"],
+                    l = new Ligne(idDiligence, FormeLigne.Texte(r, "EtatRelance"), (int)r["IdActionRcs"], (int)r["IdDossier"],
                                   FormeLigne.Texte(r, "NumeroGestion"), FormeRelance.NomDossier(r),
                                   string.Join(' ', new[] { FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination") }.Where(x => x.Length > 0)),
                                   r["RelanceDue"] is int n ? n : 0);
@@ -277,15 +277,15 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
                 {
                     if (diligenceAvant is not null)
                         avertissements.Add($"L'exercice {FormeLigne.Date(cloture)} du dossier {d.NumeroGestion} est déjà lié à une diligence.");
-                    derniere = await geste.InsererAsync("v2.DILIGENCE_RCS", "DLGRC_ID_DLGRC", new Dictionary<string, object?>
+                    derniere = await geste.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>
                     {
-                        ["DLGRC_ID_ACTRC"] = action, ["DLGRC_ORIGINE_INFO"] = "G", ["DLGRC_NATURE_DILIGENCE"] = "SDCA", ["DLGRC_MOTIF_DILIGENCE"] = "NP",
-                        ["DLGRC_ETAT_DILIGENCE"] = "1", ["DLGRC_ETAT_RELANCE"] = "2", ["DLGRC_ETAT_EDI"] = "1",
+                        ["IdActionRcs"] = action, ["OrigineInformation"] = "G", ["NatureDiligence"] = "SDCA", ["MotifDiligence"] = "NP",
+                        ["EtatDiligence"] = "1", ["EtatRelance"] = "2", ["EtatEdi"] = "1",
                     }, ct);
-                    await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+                    await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
                     {
-                        ["RLCRC_ID_DLGRC"] = derniere, ["RLCRC_NUM_ORDRE"] = (short)1, ["RLCRC_AUTEUR"] = "3", ["RLCRC_INTERVENANT"] = "1",
-                        ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = reglages1.Type, ["RLCRC_DATE_LIMITE"] = limite1, ["RLCRC_FACTURE"] = false,
+                        ["IdDiligence"] = derniere, ["NumeroOrdre"] = (short)1, ["Auteur"] = "3", ["Intervenant"] = "1",
+                        ["DateRelance"] = jour, ["TypeRelance"] = reglages1.Type, ["DateLimite"] = limite1, ["EstFacturee"] = false,
                     }, ct);
                     await geste.EcrireAsync("""
                         UPDATE v2.EXERCICE SET EXRCC_ID_DLGRC = @dlg, EXRCC_DATE_RELANCE = @jour, EXRCC_ETAT_DCA = '22' WHERE EXRCC_ID_EXRCC = @id
@@ -320,12 +320,12 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
             var etatRelance = (l.Relance * 2).ToString(CultureInfo.InvariantCulture);
             var limite = RelancesRsurv.Limite(reglages.Delai, jour);
 
-            await geste.EcrireAsync("UPDATE v2.DILIGENCE_RCS SET DLGRC_ETAT_RELANCE = @etat, DLGRC_ETAT_EDI = '1' WHERE DLGRC_ID_DLGRC = @id", ct,
+            await geste.EcrireAsync("UPDATE rcs.Diligence SET EtatRelance = @etat, EtatEdi = '1' WHERE Id = @id", ct,
                 new SqlParameter("@etat", etatRelance), new SqlParameter("@id", l.Id));
-            await geste.InsererAsync("v2.RELANCE_RCS", "RLCRC_ID_RLCRC", new Dictionary<string, object?>
+            await geste.InsererAsync("rcs.Relance", "Id", new Dictionary<string, object?>
             {
-                ["RLCRC_ID_DLGRC"] = l.Id, ["RLCRC_NUM_ORDRE"] = (short)l.Relance, ["RLCRC_AUTEUR"] = "4", ["RLCRC_INTERVENANT"] = "1",
-                ["RLCRC_DATE_RELANCE"] = jour, ["RLCRC_TYPE_RELANCE"] = reglages.Type, ["RLCRC_DATE_LIMITE"] = limite, ["RLCRC_FACTURE"] = false,
+                ["IdDiligence"] = l.Id, ["NumeroOrdre"] = (short)l.Relance, ["Auteur"] = "4", ["Intervenant"] = "1",
+                ["DateRelance"] = jour, ["TypeRelance"] = reglages.Type, ["DateLimite"] = limite, ["EstFacturee"] = false,
             }, ct);
             foreach (var (idExercice, _) in exercices)
                 await geste.EcrireAsync("UPDATE v2.EXERCICE SET EXRCC_DATE_RELANCE = @jour, EXRCC_ETAT_DCA = @etatDca WHERE EXRCC_ID_EXRCC = @id", ct,

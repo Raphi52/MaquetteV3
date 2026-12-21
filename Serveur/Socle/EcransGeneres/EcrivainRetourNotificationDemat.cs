@@ -254,10 +254,10 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             {
                 // CloreDiligence, sans injonction.
                 await geste.EcrireAsync("""
-                    UPDATE v2.RELANCE_RCS SET RLCRC_FACTURE = 1 WHERE RLCRC_ID_DLGRC = @g AND ISNULL(RLCRC_FACTURE, 0) = 0 AND RLCRC_ID_INSTN IS NULL
+                    UPDATE rcs.Relance SET EstFacturee = 1 WHERE IdDiligence = @g AND ISNULL(EstFacturee, 0) = 0 AND IdInstance IS NULL
                     """, ct, new SqlParameter("@g", p.IdDiligence));
                 await geste.EcrireAsync("""
-                    UPDATE v2.DILIGENCE_RCS SET DLGRC_DATE_REGULARISATION = @quand, DLGRC_ETAT_DILIGENCE = '9' WHERE DLGRC_ID_DLGRC = @g
+                    UPDATE rcs.Diligence SET DateRegularisation = @quand, EtatDiligence = '9' WHERE Id = @g
                     """, ct, new SqlParameter("@quand", geste.Maintenant), new SqlParameter("@g", p.IdDiligence));
                 dit.Add("surveillance S123-125 close régularisée");
             }
@@ -313,9 +313,9 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     /// <summary>Le parametre NPAI de la diligence (DiligenceRcsParametre.DLGPA_NPAI, :366) ; vide sans lui.</summary>
     private static async Task<string> NpaiDiligenceAsync(GesteEnCours geste, int idDiligence, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.DILIGENCE_RCS_PARAMETRE", ct)).Contains("DLGPA_NPAI")) return "";
+        if (!(await EditionsV2.ColonnesAsync(geste, "rcs.ParametreDiligence", ct)).Contains("Npai")) return "";
         return (await RelancesRsurv.Scalaire(geste, """
-            SELECT p.DLGPA_NPAI FROM v2.DILIGENCE_RCS AS g JOIN v2.DILIGENCE_RCS_PARAMETRE AS p ON p.DLGPA_ID_DLGPA = g.DLGRC_ID_DLGPA WHERE g.DLGRC_ID_DLGRC = @d
+            SELECT p.Npai FROM rcs.Diligence AS g JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence WHERE g.Id = @d
             """, ct, new SqlParameter("@d", idDiligence)) as string)?.Trim() ?? "";
     }
 

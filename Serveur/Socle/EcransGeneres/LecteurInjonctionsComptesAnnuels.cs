@@ -67,12 +67,12 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
     internal const string ExerciceAEnjoindreSql = $"""
         {LecteurRelancesComptesAnnuels.ExerciceRechercheSql}
         AND xd.EXRCC_ETAT_DCA LIKE '2%'
-        AND EXISTS (SELECT 1 FROM v2.DILIGENCE_RCS AS gi WHERE gi.DLGRC_ID_DLGRC = xd.EXRCC_ID_DLGRC AND gi.DLGRC_NATURE_DILIGENCE = 'SDCA'
-                    AND gi.DLGRC_ETAT_DILIGENCE = '1' AND gi.DLGRC_ETAT_RELANCE = '2'
-                    AND EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS ri WHERE ri.RLCRC_ID_DLGRC = gi.DLGRC_ID_DLGRC AND ri.RLCRC_NUM_ORDRE = 1
-                                AND ri.RLCRC_DATE_LIMITE < @aujourdhui))
-        AND NOT EXISTS (SELECT 1 FROM v2.RELANCE_RCS AS rj WHERE rj.RLCRC_ID_DLGRC = xd.EXRCC_ID_DLGRC AND rj.RLCRC_TYPE_RELANCE = 'IDCA'
-                        AND rj.RLCRC_ID_INSTN IS NOT NULL)
+        AND EXISTS (SELECT 1 FROM rcs.Diligence AS gi WHERE gi.Id = xd.EXRCC_ID_DLGRC AND gi.NatureDiligence = 'SDCA'
+                    AND gi.EtatDiligence = '1' AND gi.EtatRelance = '2'
+                    AND EXISTS (SELECT 1 FROM rcs.Relance AS ri WHERE ri.IdDiligence = gi.Id AND ri.NumeroOrdre = 1
+                                AND ri.DateLimite < @aujourdhui))
+        AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rj WHERE rj.IdDiligence = xd.EXRCC_ID_DLGRC AND rj.TypeRelance = 'IDCA'
+                        AND rj.IdInstance IS NOT NULL)
         """;
 
     private const string Requete = $"""
@@ -87,15 +87,15 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.EXRCC_DATE_CLOTURE) AS Cloture FROM v2.EXERCICE AS xd WHERE {ExerciceAEnjoindreSql}) AS x
         WHERE x.Exercices > 0
         UNION ALL
-        SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.RLCRC_DATE_RELANCE, i.INSTN_NUM_ROLE,
-               NULL, (SELECT MAX(ex.EXRCC_DATE_CLOTURE) FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.DLGRC_ID_DLGRC), r.RLCRC_ID_RLCRC
-        FROM v2.RELANCE_RCS AS r
-        JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_DLGRC = r.RLCRC_ID_DLGRC AND g.DLGRC_NATURE_DILIGENCE = 'SDCA' AND g.DLGRC_ETAT_DILIGENCE = '1'
-        JOIN rec.ActionRegistre AS a ON a.Id = g.DLGRC_ID_ACTRC
+        SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.DateRelance, i.INSTN_NUM_ROLE,
+               NULL, (SELECT MAX(ex.EXRCC_DATE_CLOTURE) FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id), r.Id
+        FROM rcs.Relance AS r
+        JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = 'SDCA' AND g.EtatDiligence = '1'
+        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.RLCRC_ID_INSTN
-        WHERE r.RLCRC_TYPE_RELANCE = 'IDCA' AND r.RLCRC_ID_INSTN IS NOT NULL
+        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
+        WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
         SELECT CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 1
                     WHEN d.DMND_ETAT_DEMANDE = 'N' THEN 4
@@ -106,13 +106,13 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         FROM v2.DEMANDE AS d
         JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        CROSS APPLY (SELECT MAX(r.RLCRC_DATE_RELANCE) AS DateInjonction
+        CROSS APPLY (SELECT MAX(r.DateRelance) AS DateInjonction
                      FROM rec.ActionRegistre AS a
-                     JOIN v2.DILIGENCE_RCS AS g ON g.DLGRC_ID_ACTRC = a.Id AND g.DLGRC_NATURE_DILIGENCE = 'SDCA'
-                     JOIN v2.RELANCE_RCS AS r ON r.RLCRC_ID_DLGRC = g.DLGRC_ID_DLGRC AND r.RLCRC_TYPE_RELANCE = 'IDCA'
-                                              AND r.RLCRC_ID_INSTN IS NOT NULL
-                     WHERE a.IdDossier = s.Id AND r.RLCRC_DATE_RELANCE <= d.DMND_DATE_CREATION
-                       AND (g.DLGRC_DATE_REGULARISATION IS NULL OR d.DMND_DATE_CREATION <= g.DLGRC_DATE_REGULARISATION)) AS inj
+                     JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = 'SDCA'
+                     JOIN rcs.Relance AS r ON r.IdDiligence = g.Id AND r.TypeRelance = 'IDCA'
+                                              AND r.IdInstance IS NOT NULL
+                     WHERE a.IdDossier = s.Id AND r.DateRelance <= d.DMND_DATE_CREATION
+                       AND (g.DateRegularisation IS NULL OR d.DMND_DATE_CREATION <= g.DateRegularisation)) AS inj
         WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE <> 'X' AND inj.DateInjonction IS NOT NULL
         ) AS l
         ORDER BY l.Rang, CASE WHEN l.Rang = 0 THEN l.IdDossier END, COALESCE(l.DMND_DATE_CREATION, l.DateInjonction) DESC, l.IdDemande DESC

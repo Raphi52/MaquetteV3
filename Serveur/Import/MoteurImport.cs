@@ -22,7 +22,8 @@ public sealed record OptionsImport(string ConnexionV2, string ConnexionV3)
     public bool Refaire { get; init; }
 
     /// <summary>Pour les bases de dev en place (donnees-dev.ps1) : les domaines deja importes sont SAUTES au lieu d'etre refuses, et sans
-    /// domaine nouveau rien n'est fait ni journalise.</summary>
+    /// domaine nouveau rien n'est fait ni journalise. Un domaine importe qui declare des tables nouvelles (migre par sous-domaines) recoit
+    /// celles-la seules.</summary>
     public bool SeulementNouveaux { get; init; }
 
     /// <summary>Les regles ; null : celles du serveur (<see cref="DomainesImport.Decouvrir"/>).</summary>
@@ -42,7 +43,8 @@ public sealed record OptionsImport(string ConnexionV2, string ConnexionV3)
 ///  1. Les regles : chaque domaine les declare dans SES fichiers (<see cref="IReglesImport"/>, trouvees par reflexion) ; une faute de
 ///     declaration est un refus.
 ///  2. Le journal (imp.Import, IMP-001) est ouvert sous le verrou de la base V3 (un import a la fois). Un domaine deja importe est REFUSE,
-///     sauf <see cref="OptionsImport.Refaire"/> (demande explicite) ; une base V3 qui a deja recu une autre base V2 aussi.
+///     sauf <see cref="OptionsImport.Refaire"/> (demande explicite) ; une base V3 qui a deja recu une autre base V2 aussi. Un domaine
+///     importe qui declare depuis des tables nouvelles (migre par sous-domaines, lot 5) importe ses tables nouvelles seules (imp.ImportTable).
 ///  3. Un instantane de la base V2 (Serveur/Recopie/Instantane.cs) : tout est lu dans cet etat fige, sans bloquer la V2.
 ///  4. Le catalogue de la base V3 juge chaque table neuve AVANT toute ecriture : presente (sa migration jouee), une colonne IdV2 tenue par un
 ///     index unique (regles.md R9), une somme declaree pour chaque montant decimal(19,4), chaque lien sur une vraie cle etrangere (R5).
@@ -87,9 +89,14 @@ public static class MoteurImport
         await using var verrou = await VerrouAsync(o.ConnexionV3, ct);
         if (verrou is not null) await JournalImport.CloreLesPerdusAsync(o.ConnexionV3, ct);
         var importes = await JournalImport.ImportesAsync(o.ConnexionV3, ct);
+        // Un domaine importe qui declare depuis des tables nouvelles (migre par sous-domaines, lot 5 du plan-ed72ac5b) n'est pas « deja
+        // importe » : ses tables nouvelles seules sont importees, les autres restent telles quelles (sauf --refaire, qui les refait toutes).
+        var tablesImportees = await JournalImport.TablesImporteesAsync(o.ConnexionV3, ct);
+        bool Importe(string d) => importes.Any(i => i.Domaine == d);
+        bool Complet(string d) => Importe(d) && regles.Where(r => r.Domaine == d).All(r => tablesImportees.Contains(r.Table.Nom));
         if (o.SeulementNouveaux && !o.ControleSeul && verrou is not null)
         {
-            demandes = [.. demandes.Where(d => !importes.Any(i => i.Domaine == d))];
+            demandes = [.. demandes.Where(d => !Complet(d))];
             if (demandes.Count == 0)
                 return Rapport("Fini", declares.Count == 0 ? "aucun domaine declare : rien a importer"
                                                           : $"rien de nouveau : domaine(s) {string.Join(", ", declares)} deja importe(s)");
@@ -118,7 +125,10 @@ public static class MoteurImport
             var horsRegles = catalogue.Values.SelectMany(t => t.Cles).Select(k => k.Visee).Where(v => !catalogue.ContainsKey(v)).ToList();
             foreach (var (nom, t) in await CatalogueImport.LireAsync(o.ConnexionV3, horsRegles, ct)) catalogue[nom] = t;
 
-            var selection = regles.Where(r => demandes.Contains(r.Domaine)).ToList();
+            var selection = regles.Where(r => demandes.Contains(r.Domaine)
+                                              && (o.Refaire || o.ControleSeul || !Importe(r.Domaine) || !tablesImportees.Contains(r.Table.Nom))).ToList();
+            foreach (var d in demandes.Where(d => !o.Refaire && !o.ControleSeul && Importe(d) && !Complet(d)))
+                journal.Dire("domaine", $"{d} deja importe : ses tables nouvelles seules ({string.Join(", ", selection.Where(r => r.Domaine == d).Select(r => r.Table.Nom))})");
             refus.AddRange(Verifier(selection, catalogue));
             var plan = refus.Count == 0 ? Ordonner(selection, regles, catalogue, refus) : [];
             if (!o.ControleSeul && refus.Count == 0)
@@ -129,7 +139,7 @@ public static class MoteurImport
                         foreach (var k in catalogue[r.Table.Cible].Cles)
                             if (domaineDe.TryGetValue(k.Visee, out var e) && e != d && !demandes.Contains(e) && !importes.Any(i => i.Domaine == e))
                                 refus.Add($"le domaine {d} vise le domaine {e} ({r.Table.Cible}.{k.Colonne} -> {k.Visee}), ni importe ni demande : importer {e} d'abord, ou ensemble (--domaines {e},{d})");
-                foreach (var d in demandes.Where(d => !o.Refaire && importes.Any(i => i.Domaine == d)))
+                foreach (var d in demandes.Where(d => !o.Refaire && Complet(d)))
                     if (importes.Last(i => i.Domaine == d) is var deja)
                         refus.Add($"le domaine {d} est deja importe dans cette base V3 (import {deja.IdImport} du {deja.Fin:yyyy-MM-dd HH:mm}, depuis {deja.BaseV2}) : " +
                                   "--refaire pour le remplacer (demande explicite)");
