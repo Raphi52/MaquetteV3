@@ -92,9 +92,11 @@ du jour J.
 
 | | Commande | Résultat |
 |---|---|---|
-| Bancs du lot | `.\tests.ps1 <banc>`, un par un, sur l'état final | GedCheck 0, SaisieCheck 0, SimuEdiCheck 0, EcransMainBaseCheck 0, OngletsCheck 0, SocleSupervisionCheck 0 ; SocleIdentiteCheck 1 (choix ci-dessus) |
-| Compilation | `.\compiler.ps1` | code 0 (application, serveur, TypeScript) |
+| Bancs du lot | `.\tests.ps1 <banc>`, un par un, sur l'état final (`f0f172bc` : main `f1da50b8` et origin `1e3c4d07` fusionnés) | GedCheck 0, SaisieCheck 0, SimuEdiCheck 0, EcransMainBaseCheck 0, OngletsCheck 0, SocleSupervisionCheck 0 ; SocleIdentiteCheck 1 (les 2 échecs CA08 ci-dessus, choix ci-dessus) |
+| Compilation | `.\compiler.ps1`, même état | code 0 (application, serveur, TypeScript) |
+| Contre-épreuves rejouées | copie séparée de `decd5f94` : clé `compta` renommée et `cleOnglet` retiré de `Onglets.tsx` ; délégué de `ModuleEcransGeneres.cs:152` vidé | OngletsCheck code 1, 16 échecs ; SocleSupervisionCheck code 1, endroit `EcrivainEcran.cs:565` nommé |
 
-Commits du lot : `64080f34` (fusion de main), `e27e6519` (Ged, Saisie, SimuEdi), `6b2f059b` (Onglets), `cda77850` (Supervision).
-La ligne de bilan de `dependances-v2.md` reprend les chiffres de main (105 ; 62 / 24 / 0 / 19). Sur le fichier fusionné,
-`CouvertureV2Check` mesure 110 ; 63 / 27 / 0 / 20 (code 1, à cause de ses inventaires). Ce banc est celui du lot suivant.
+Commits du lot : `64080f34` (fusion de main), `e27e6519` (Ged, Saisie, SimuEdi), `6b2f059b` (Onglets), `cda77850` (Supervision),
+`decd5f94` (reprise sur origin `1e3c4d07`, sans conflit), `f0f172bc` (fusion de main `f1da50b8`, lot 24, avant de rendre).
+`dependances-v2.md` : le conflit de `64080f34` est revenu à la fusion de `f1da50b8`. Il était déjà tranché dans main par le lot 24
+(`9a62679a`, re-mesure 110 ; 63 / 27 / 0 / 20) : version de main prise telle quelle. `CouvertureV2Check` est le banc du lot suivant.
