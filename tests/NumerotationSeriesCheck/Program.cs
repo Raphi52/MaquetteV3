@@ -17,7 +17,8 @@ using RigV3.Serveur.Numerotation.Series;
 //  2. ses tables de numerotation sont recopiees dans une base jetable locale « V2 », avec le texte de
 //     GENERER_NUMERO tel qu'il est deploye dans RIG_DEV (OBJECT_DEFINITION) ;
 //  3. num.Reprendre recopie cette base V2 dans une base jetable V3 (toutes les migrations du depot) ;
-//  4. pour chacun des 142 types, GENERER_NUMERO de la copie V2 dit ce que la V2 aurait donne, et
+//  4. pour chacun des types de RIG_DEV (143 le 2026-12-21, chacun range dans sa story : tableau familles),
+//     GENERER_NUMERO de la copie V2 dit ce que la V2 aurait donne, et
 //     num.Attribuer de la V3, demande par la V3 puis par la V2, doit donner la meme chose, au meme format.
 //
 // Il lui faut le SQL Server de developpement (docker compose up -d) et l'acces en lecture a RIG_DEV
@@ -413,7 +414,7 @@ await using (var v3min = await BaseJetable.CreerAsync("NumerotationSeriesMin"))
 // ====================================================================================================
 var familles = new (string Story, string Nom, string[] Types)[]
 {
-    ("NUM-009", "repertoire general, roles, repertoire des decisions", ["6", "JGAFF", "JGDJ", "JGJC", "JGOP", "JRCT", "JRDD", "JRDSJ", "JRIP", "JRJC", "JRMC", "JRMDE", "JROP", "JRORC", "JRPC", "JRPR", "JRREF"]),
+    ("NUM-009", "repertoire general, roles, repertoire des decisions", ["6", "JGAFF", "JGDJ", "JGJC", "JGOP", "JRCI", "JRCT", "JRDD", "JRDSJ", "JRIP", "JRJC", "JRMC", "JRMDE", "JROP", "JRORC", "JRPC", "JRPR", "JRREF"]),
     ("NUM-010", "depots au dossier des procedures collectives", ["JD13", "JD31", "JD40", "JD69", "JDCAS", "JDCCC", "JDCCO", "JDCIA", "JDCOL", "JDCS", "JDDCP", "JDDIL", "JDDIV", "JDEC", "JDETA", "JDETM", "JDEX", "JDEXT", "JDHUI", "JDIMP", "JDINV", "JDOCP", "JDOFF", "JDPLA", "JDPLI", "JDPVC", "JDPVR", "JDRAN", "JDRAP", "JDRCP", "JDRED", "JDREP", "JDRFM", "JDRIP", "JDSAI", "JDSAN"]),
     ("NUM-011", "procedures collectives, preventions, expertises, taxes", ["JMEXP", "JPC", "JPCEX", "JPRV", "OTIJ", "PREV", "TPG"]),
     ("NUM-012", "numero de gestion RCS", ["RGA", "RGAC", "RGB", "RGC", "RGD", "RGI", "RGNI"]),
