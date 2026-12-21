@@ -47,7 +47,9 @@ describe('le lisere et la couleur du dock', () => {
   it('le meme lisere entoure le dock, les widgets, la recherche et les onglets', () => {
     const lisere = regles.find((r) => r.selecteurs.includes('.na-dock::before'))
     expect(lisere?.selecteurs).toEqual(expect.arrayContaining(['.na-w::before', '.na-tete .rig-recherche--fixe::after', '.rig-vonglet::before']))
-    expect(lisere?.corps).toContain('linear-gradient(100deg, var(--na-metal-1)')
+    // L'or uni du « + », trace en ombre interieure : le degrade decoupe par un masque sortait trouble (conv-3027).
+    expect(lisere?.corps).toContain('box-shadow: inset 0 0 0 var(--na-lisere, calc(var(--na-u) * .1)) var(--na-metal-3)')
+    expect(lisere?.corps).not.toMatch(/mask|gradient/)
   })
 
   it('en sombre, les widgets ont la couleur du dock', () => {
