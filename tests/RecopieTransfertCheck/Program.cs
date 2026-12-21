@@ -24,6 +24,8 @@ using RigV3.Transfert;
 //     changements donne exactement ce que la recopie continue (REC-003) devra rejouer.
 //  E. Un ecart pendant l'ecriture (une colonne convertie en silence dans la V3) : ARRET PROPRE.
 //  C. Schema different (CA01, T03) : table en plus sans regle, puis table attendue absente -> refus avant toute ecriture.
+//  F. Lot 4 du plan-e7d4ca9f (21/12/2026) : la cle DECLAREE d'une table sans cle primaire (acceptee, puis refusee en double ou vide, jumeau
+//     sans cle refuse) et les gabarits REDA repris par le transfert (dossier sans gabarit refuse).
 //  Lot 5 du plan-72560f4a (19/12/2026) : les regles definitives des tables lues par la V3 (ReglesLuesParLaV3.cs) passent dans A comme
 //     toute table telle quelle ; les tables mortes (ReglesNonReprises.cs) ne sont pas copiees, leur ligne « non reprise » compte leurs
 //     lignes laissees dans la V2, aucun code de la V3 ne les nomme, et absentes d'une base elles ne la font pas refuser (C).
@@ -315,10 +317,15 @@ foreach (var t in tellesQuelles)
     var r = parTableA[t];
     var lues = Convert.ToInt64(r["Lues"]); var ecrites = Convert.ToInt64(r["Ecrites"]); var rejetees = Convert.ToInt64(r["Rejetees"]);
     // L'identifiant attendu, ecrit ici et non pris au moteur : les colonnes de la cle dans leur ordre, jointes par « | » (recopie.md :
-    // date en ISO 8601, binaire en hexadecimal) ; depuis le lot 5 du plan-72560f4a, des cles a plusieurs colonnes et de type texte.
-    var pk = (await Lire(v2.Connexion, $"SELECT c.name, TYPE_NAME(c.system_type_id) FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id " +
+    // date en ISO 8601, binaire en hexadecimal) ; depuis le lot 5 du plan-72560f4a, des cles a plusieurs colonnes et de type texte. Une table sans cle
+    // primaire dans la V2 : la cle que sa regle declare (lot 4 du plan-e7d4ca9f, une colonne), lue dans la V2 par son nom. Les colonnes
+    // dans l'ordre de la cle (key_ordinal, comme Catalogue.cs) : sans ce tri, COMPOSITION_MODELE et CFE_GPMDL_MDL sortaient dans le desordre.
+    var declaree = reglesServeur.Regles.First(x => x.Table == t).CleDeclaree is { Count: 1 } k ? k[0].Replace("'", "''") : "";
+    var pk = (await Lire(v2.Connexion, $"SELECT c.name, TYPE_NAME(c.system_type_id), ic.key_ordinal FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id " +
                                        $"AND i.index_id = ic.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id " +
-                                       $"WHERE i.is_primary_key = 1 AND i.object_id = OBJECT_ID('dbo.{t}') ORDER BY ic.key_ordinal")).Rows.Cast<DataRow>()
+                                       $"WHERE i.is_primary_key = 1 AND i.object_id = OBJECT_ID('dbo.{t}') " +
+                                       $"UNION ALL SELECT c.name, TYPE_NAME(c.system_type_id), 1 FROM sys.columns c WHERE c.object_id = OBJECT_ID('dbo.{t}') AND c.name = N'{declaree}' " +
+                                       $"AND NOT EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = c.object_id AND i.is_primary_key = 1) ORDER BY 3")).Rows.Cast<DataRow>()
         .Select(r => (string)r[1] switch
         {
             "date" or "datetime" or "datetime2" or "smalldatetime" => $"CONVERT(nvarchar(200), x.[{r[0]}], 126)",
@@ -735,6 +742,75 @@ Exiger(codeC2 == 2 && (string)rapportC2[0] == "refuse" && ((string)rapportC2[1])
     $"REC-001 CA01 : une base au schema different est lue dans son catalogue ; l'outil imprime la table attendue absente (INSCRIPTION), la colonne en plus " +
     $"(UTILISATEUR) et la colonne absente (ADRESSE_BASE), puis s'arrete AVANT toute ecriture (code 2 ; {ecritC2}) ; jumeau du lot 5 : la table « non reprise » " +
     $"{morteAbsente}, absente elle aussi, est seulement imprimee (facultative), le refus ne la cite pas");
+
+// ====================================================================================================
+// F. La cle DECLAREE d'une table sans cle primaire, et les gabarits REDA repris par le transfert (lot 4 du plan-e7d4ca9f, 21/12/2026)
+// ====================================================================================================
+// LETTRAGE, LETTRE_RECOMMANDEE, VIDIGED_HISTO... n'ont pas de cle primaire dans RIG_DEV : leur regle definitive declare les colonnes qui
+// identifient une ligne (RegleTable.CleDeclaree, ClesDeclarees.cs). Une base a une seule table de ce genre, ses regles a elle.
+await using (var v2F = await BaseJetable.CreerAsync("RecopieTransfertF"))
+{
+    await Executer(v2F.Connexion, """
+        CREATE TABLE dbo.SANS_CLE_REC001 (Code nvarchar(20) NULL, Texte varchar(20) NULL, Montant money NULL);
+        INSERT INTO dbo.SANS_CLE_REC001 VALUES (N'A1', 'un', 1.5), (N'B2', 'deux', NULL), (N'C3', NULL, 3);
+        """);
+    var regleF = RegleTable.TelleQuelle("SANS_CLE_REC001", "REC-001", "Code", "Texte", "Montant") with { CleDeclaree = ["Code"] };
+    OptionsTransfert OptionsF(BaseJetable v3, RegleTable regle) => new(v2F.Connexion, v3.Connexion) { Regles = [regle], Reprises = [] };
+
+    // Jumeau refuse : la meme table sans cle declaree n'a pas de regle definitive possible.
+    var v3F0 = await NouvelleV3("RecopieTransfertF0");
+    var rapportF0 = await MoteurTransfert.TransfererAsync(OptionsF(v3F0, regleF with { CleDeclaree = null }));
+    Exiger(rapportF0.Etat == "refuse" && rapportF0.Motif!.Contains("SANS_CLE_REC001 n'a pas de cle primaire") && await Ecrit(v3F0) == RienEcrit,
+        $"lot 4 : une table sans cle primaire et sans cle declaree est refusee par une regle definitive, rien n'est ecrit (« {rapportF0.Motif} »)");
+
+    // Accepte : la cle declaree devient la cle de v2.SANS_CLE_REC001 (NOT NULL), une correspondance par ligne, controle des deux bases sans ecart.
+    var v3F = await NouvelleV3("RecopieTransfertF1");
+    var rapportF = await MoteurTransfert.TransfererAsync(OptionsF(v3F, regleF));
+    var cleF = (string?)await Valeur(v3F.Connexion, """
+        SELECT STRING_AGG(c.name + CASE WHEN c.is_nullable = 1 THEN '?' ELSE '' END, ',') FROM sys.indexes i
+        JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+        WHERE i.object_id = OBJECT_ID('v2.SANS_CLE_REC001') AND i.is_primary_key = 1
+        """);
+    var corrF = await Nombre(v3F.Connexion, "SELECT COUNT(*) FROM rec.Correspondance WHERE TableV2 = 'SANS_CLE_REC001' AND IdV2 IN ('A1', 'B2', 'C3') AND IdV3 = IdV2");
+    var compF = await ComparaisonBases.ComparerAsync(new OptionsComparaison(v2F.Connexion, v3F.Connexion) { Tables = ["SANS_CLE_REC001"], ReglesTransfert = [regleF] });
+    var diffF = await Nombre(v3F.Connexion, $"SELECT COUNT(*) FROM (SELECT Code, Texte, Montant FROM [{v2F.Nom}].dbo.SANS_CLE_REC001 EXCEPT SELECT Code, Texte, Montant FROM v2.SANS_CLE_REC001) d");
+    var ligneF = rapportF.Tables.SingleOrDefault(t => t.TableV2 == "SANS_CLE_REC001");
+    Exiger(rapportF.Etat == "fini" && ligneF is { Lues: 3, Ecrites: 3, Rejetees: 0 } && cleF == "Code" && corrF == 3 && diffF == 0
+           && compF.Etat == "fini" && compF.Tables.Single().Comparees == 3 && compF.Ecarts == 0,
+        $"lot 4 : avec sa cle declaree (Code), la table est transferee par une regle definitive : 3 lues = 3 ecrites, cle primaire V3 « {cleF} » (NOT NULL), " +
+        $"{corrF} correspondances, valeurs identiques ({diffF} difference), controle des deux bases : {compF.Tables.Single().Comparees} lignes comparees, {compF.Ecarts} ecart");
+
+    // Refus avant toute ecriture : une valeur en double, puis une cle vide (aucune ligne n'est choisie ni ecartee en silence).
+    await Executer(v2F.Connexion, "INSERT INTO dbo.SANS_CLE_REC001 VALUES (N'a1', 'doublon sans casse', 9);");
+    var v3F2 = await NouvelleV3("RecopieTransfertF2");
+    var rapportF2 = await MoteurTransfert.TransfererAsync(OptionsF(v3F2, regleF));
+    await Executer(v2F.Connexion, "DELETE FROM dbo.SANS_CLE_REC001 WHERE Texte = 'doublon sans casse'; INSERT INTO dbo.SANS_CLE_REC001 VALUES (NULL, 'cle vide', 4);");
+    var v3F3 = await NouvelleV3("RecopieTransfertF3");
+    var rapportF3 = await MoteurTransfert.TransfererAsync(OptionsF(v3F3, regleF));
+    Exiger(rapportF2.Etat == "refuse" && rapportF2.Motif!.Contains("0 ligne(s) a cle vide, 1 valeur(s) en double") && await Ecrit(v3F2) == RienEcrit
+           && rapportF3.Etat == "refuse" && rapportF3.Motif!.Contains("1 ligne(s) a cle vide, 0 valeur(s) en double") && await Ecrit(v3F3) == RienEcrit,
+        $"lot 4 : une cle declaree en double (« A1 » et « a1 », classement sans casse) ou vide refuse le transfert avant toute ecriture : « {rapportF2.Motif} » ; « {rapportF3.Motif} »");
+    await Executer(v2F.Connexion, "DELETE FROM dbo.SANS_CLE_REC001 WHERE Code IS NULL;");
+
+    // Les gabarits REDA (SOC-064) : repris PAR LE TRANSFERT, plus par une commande a part. Un dossier sans gabarit refuse avant toute ecriture.
+    var dossierReda = Directory.CreateTempSubdirectory("rec001-reda-").FullName;
+    try
+    {
+        var v3R0 = await NouvelleV3("RecopieTransfertR0");
+        var rapportR0 = await MoteurTransfert.TransfererAsync(OptionsF(v3R0, regleF) with { DossierGabaritsReda = dossierReda });
+        await File.WriteAllBytesAsync(Path.Combine(dossierReda, "$edi_Entete_Minute.doc"), [1, 2, 3]);
+        await File.WriteAllBytesAsync(Path.Combine(dossierReda, "$edi_Fin_Minute.doc"), [4, 5]);
+        var v3R = await NouvelleV3("RecopieTransfertR1");
+        var rapportR = await MoteurTransfert.TransfererAsync(OptionsF(v3R, regleF) with { DossierGabaritsReda = dossierReda });
+        var gabarits = await Nombre(v3R.Connexion, "SELECT COUNT(*) FROM soc.GabaritReda WHERE TypeEdition = 'Minute' AND Version = 1 AND DATALENGTH(Fichier) IN (2, 3)");
+        var journalR = await Nombre(v3R.Connexion, $"SELECT COUNT(*) FROM rec.TransfertEvenement WHERE IdTransfert = {rapportR.IdTransfert} AND Message LIKE N'SOC-064 gabarits REDA%2 lus, 2 ajoutes%'");
+        Exiger(rapportR0.Etat == "refuse" && rapportR0.Motif!.Contains("gabarits REDA (SOC-064) : aucun gabarit") && await Ecrit(v3R0) == RienEcrit
+               && rapportR.Etat == "fini" && gabarits == 2 && journalR == 1,
+            $"lot 4 : le transfert reprend les gabarits REDA du dossier du greffe dans soc.GabaritReda ({gabarits} sur 2, journal {journalR}) ; jumeau : un dossier " +
+            $"sans gabarit le refuse avant toute ecriture (« {rapportR0.Motif} »)");
+    }
+    finally { Directory.Delete(dossierReda, true); }
+}
 
 // L'outil refuse un serveur qui n'est pas ce poste, sans s'y connecter ; le meme sur ce poste est accepte (transfert A).
 var sortieGarde = new StringWriter();

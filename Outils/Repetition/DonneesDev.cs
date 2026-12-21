@@ -31,6 +31,8 @@ public sealed record OptionsDonneesDev
     public bool Essai { get; init; }
     /// <summary>Exiger les parametres LRAR et INPI de la copie commune (REC-016).</summary>
     public bool Echanges { get; init; }
+    /// <summary>Le dossier des gabarits REDA que le transfert reprend (OptionsTransfert.DossierGabaritsReda) ; null : non repris.</summary>
+    public string? DossierGabaritsReda { get; init; }
     public TextWriter? Sortie { get; init; }
 }
 
@@ -149,6 +151,7 @@ public static class PreparationDonneesDev
         {
             Sources = [o.Source],
             GreffeEchanges = o.Echanges ? o.Greffe : null,
+            DossierGabaritsReda = o.DossierGabaritsReda,
             Accord = o.Accord,
             DossierRapport = o.DossierRapport,
             DossierMigrations = o.DossierMigrations,
