@@ -13,7 +13,7 @@ export function tuile(id: string, partiel: Partial<TuileVue> = {}): TuileVue {
     colonne: 1, ligne: 1, largeur: 3, hauteur: 2, rang: 1,
     avecTitre: !id.startsWith('metier-'), reglagesOuverts: false, reglages: null,
     performance: null, alertes: null, alertesBis: null, taches: null, nouveautes: null,
-    actualites: null, activite: null, metier: null,
+    actualites: null, activite: null, metier: null, exemple: false,
     ...partiel,
   }
 }
@@ -69,6 +69,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
     equipe: [{ agent: 'C. Martin', verbe: 'a validé', objet: 'le dossier 004151', depuis: 'il y a 5 min' }],
     actualites: [{ filet: 'act-fraude', type: 'Fraude', titre: 'Alerte fraude', message: 'Ne pas traiter sans validation.', auteur: 'Amitel', horodatage: '08:30' }],
     mesures: [{ libelle: 'Dossiers traités', valeur: '4 / 11', part: 36, statut: 'alerte', objectif: 82, objectifTexte: 'obj. 9', atteinte: 44 }],
+    mesuresExemple: true,
     widgets: widgets(),
     panneaux: 'theme',
     ...partiel,
@@ -98,6 +99,8 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
         { operation: 'Audiences', code: 'CODE_ROLE', libelle: 'Rôle d\'audience', detail: 'preparer l\'audience', actif: false, favori: false },
         { operation: 'Audiences', code: 'CODE_RENVOIS', libelle: 'Renvois', detail: 'affaires renvoyees', actif: false, favori: false },
       ],
+      interdites: [],
+      refus: null,
     },
     entete: {
       date: 'jeudi 19 novembre', utilisateur: 'Raphael',
@@ -111,6 +114,7 @@ export function vuePlan(partiel: Partial<VuePlanAccueil> = {}): VuePlanAccueil {
     chiffres: {
       deplie: null, arrivees: 66, detail1: '22 : DAS', titreDetail1: 'DAS', anneau1: 'var(--rig-anneau-piste)',
       cible2: 44, valeur2: '4 / 11', objectif2: 'obj. 9', alerte3: true, cible3: 30, valeur3: '2', objectif3: 'obj. 0',
+      note: null, detailNote: null, alertes: null,
     },
     proue: null,
     tuiles: [

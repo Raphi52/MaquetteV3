@@ -14,8 +14,10 @@ namespace RigV3Desktop;
 //   - soit un ECRAN, ouvert dans un onglet « pour ce dossier »
 //     (Pont/PlanTravailActions.cs) : l'onglet retient l'affaire et y ramene ;
 //   - soit la FAMILLE des courriers (lot 9) : la barre la remplace par un bouton par
-//     modele de courrier divers qui vaut pour l'affaire (Metier/CourriersDivers.cs), qui
-//     produit le courrier rempli dans la colonne du document ; aucun modele, rien.
+//     modele de courrier qui vaut pour l'affaire, qui produit le courrier dans la colonne
+//     du document ; aucun modele, rien. Un dossier du greffe : les modeles que le serveur
+//     propose et produit en PDF (TRA-013, lot 23 du plan-78e3a1ea, Pont/PlanTravailActions.cs) ;
+//     une affaire de la demonstration : ceux de Metier/CourriersDivers.cs.
 //     Elle ouvrait l'ecran PROC_COURRIER_DIVERS, le CATALOGUE des modeles : un ecran
 //     de parametrage, qui reste au menu de l'accueil.
 //
@@ -113,7 +115,9 @@ public static class ActionsDossier
             "Les reglements de ce dossier (nouvel onglet)"),
 
         // ---- Ecrire ----
-        new(Courriers, Ecrire, "Courriers divers", 'C', null, Jud,
+        // Un dossier RCS a aussi le sien : le courrier divers de PROC_COURRIER (COURRIER_DIV), que le serveur propose (lot 23 du
+        // plan-78e3a1ea). La demonstration n'a aucun modele RCS : ses dossiers RCS n'en montrent toujours aucun.
+        new(Courriers, Ecrire, "Courriers divers", 'C', null, Tous,
             "Les courriers types qui valent pour la nature de l'affaire", Frequente: true),
         new("redaction", Ecrire, "Redaction d'une decision", 'R', "PROC_REDA", Jud,
             "Rédiger une décision pour cette affaire (nouvel onglet)"),
@@ -157,9 +161,10 @@ public static class ActionsDossier
     /// place d'action frequente (<see cref="ActionDossier.Frequente"/>) ; les
     /// suivants, la premiere lettre de leur libelle qu'aucune autre action de l'affaire
     /// (<paramref name="prises"/>) ni un modele precedent ne porte, a defaut la premiere libre
-    /// de l'alphabet (une affaire montre bien moins de 26 actions).
+    /// de l'alphabet (une affaire montre bien moins de 26 actions). Un modele que RIG V3 ne
+    /// produit pas (<see cref="ModeleDeLaBarre.NonProduit"/>) le dit dans son infobulle.
     /// </summary>
-    public static ActionDossier[] DesCourriers(IEnumerable<ModeleCourrier> modeles, IEnumerable<char?> prises)
+    public static ActionDossier[] DesCourriers(IEnumerable<ModeleDeLaBarre> modeles, IEnumerable<char?> prises)
     {
         var famille = DeCode(Courriers)!;
         var lettres = prises.OfType<char>().ToHashSet();
@@ -169,7 +174,12 @@ public static class ActionsDossier
                 .First(c => char.IsAsciiLetterUpper(c) && !lettres.Contains(c));
             lettres.Add(touche);
             return new ActionDossier(PrefixeCourrier + m.Code, Ecrire, m.Libelle, touche, null, famille.Types,
-                "Écrit ce courrier pour l'affaire et l'affiche dans la colonne du document", Frequente: i == 0 && famille.Frequente);
+                m.NonProduit is { } motif ? $"RIG V3 ne produit pas ce courrier : {motif}"
+                                          : "Écrit ce courrier pour l'affaire et l'affiche dans la colonne du document",
+                Frequente: i == 0 && famille.Frequente);
         }).ToArray();
     }
 }
+
+/// <summary>Un modele de courrier propose par la barre : son code, son libelle, et ce qui empeche RIG V3 de le produire (null : il se produit).</summary>
+public sealed record ModeleDeLaBarre(string Code, string Libelle, string? NonProduit = null);
