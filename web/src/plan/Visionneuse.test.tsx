@@ -380,7 +380,9 @@ describe('Visionneuse : la saisie guidee en accordeon, numeros en colonne, contr
   it('l\'oeil descend dans le pied, a cote de la croix', () => {
     const { container, gestes } = rendre(dossier({ etapes: etapes({ oeil: true }) }))
     const outils = container.querySelector('.rig-guide__controle .rig-guide__outils')!
-    expect(morceaux(outils)).toEqual(['<button>', '<button>'])
+    // « Interrompre » (TRA-021, lot 2 de la phase 3) precede l'oeil et la croix.
+    expect(morceaux(outils)).toEqual(['<span>', '<button>', '<button>'])
+    expect(outils.querySelector('.rig-guide__interrompre button')?.textContent).toBe('Interrompre')
     fireEvent.click(outils.querySelector('[aria-label="Afficher le document"]')!)
     expect(gestes()).toEqual([['afficherDocument', null]])
   })

@@ -12,6 +12,12 @@
 //     la V3 : le bouton le dit, grise.
 // Colonnes de la grille de RIG v2 (OPE_RESULTATS.cs:40-48) : Count, Date, Date d'archivage, Type, GuidVidiged, CD, Info, Taille (Ko).
 //
+// LE STOCKAGE DES DOCUMENTS DE RIG v3 (lot 15 du plan-78e3a1ea, 21/12/2026 : SED-011). La V3 n'a pas VidiGED : sa GED est dans la base du
+// greffe (Serveur/Socle/Ged). Le bloc « Stockage des documents de RIG v3 » la controle : chaque document range est-il present, intact
+// (meme empreinte qu'au rangement) et lisible ? « Poursuivre » reprend apres le dernier document controle, « Reprendre de zéro » repart du
+// premier, comme le traitement de RIG v2 ; « Reprendre la GED de RIG v2 » range d'abord ce que RIG v2 a laisse dans la base. Le dernier
+// controle et ses anomalies (absent, illisible, altere, encore dans VidiGED) restent affiches (Pont/EcranControleVidiged.cs, Stockage).
+//
 // LISTE MODERNE : tete (badge et somme des tailles, « Aller a un controle… » filtre la page sur place par guid ou info), tableau a
 // une ligne par controle (le chevron deplie Date, greffe et identifiant du CD), pied. Sans serveur : des controles de demonstration,
 // marques « exemple » (ProvenanceEcran), filtres par la meme regle que le serveur.
@@ -95,6 +101,120 @@ const Exemples: ControleVidigedLu[] = [
   { id: 2, rang: 0, guid: 'b77c0104-2026-4000-8000-000000000002', greffe: '9999', base: 'INSCRIPTION', cd: 'CD-2026-015', idCd: 733, date: '2026-08-27T08:30:00', dateArchivage: '2026-08-28T00:00:00', tailleOctets: 1_027_000_000, info: '' },
   { id: 1, rang: 0, guid: 'c12d0110-2026-4000-8000-000000000001', greffe: '9999', base: 'REQUISITION', cd: '', idCd: 0, date: '2026-09-01T16:20:00', dateArchivage: '2026-09-02T00:00:00', tailleOctets: 213_000_000, info: 'GED judiciaire' },
 ]
+
+/** Une anomalie du controle du stockage (Contrats/Socle/Ged.cs, AnomalieGed). */
+export interface AnomalieGedVue { idDocument: number; numero: string; libelle: string; nature: string; detail: string }
+
+/** Le dernier controle du stockage (ControleGedLu) ; id 0 : aucun encore. */
+export interface ControleGedVue {
+  id: number; le: string | null; par: string; documents: number; presents: number; lisibles: number; dernierDocument: number; reste: boolean
+  documentsRanges: number; anomalies: AnomalieGedVue[]
+}
+
+/** Ce que rend le pont (VueStockageGed). */
+export interface VueStockageGed { mode: ModeLecture; message: string | null; controle: ControleGedVue | null }
+
+/** Le libelle et la teinte d'une nature d'anomalie (AnomaliesGed). */
+const NaturesAnomalie: Record<string, { libelle: string; teinte: Teinte }> = {
+  ABSENT: { libelle: 'Absent', teinte: 'rouge' },
+  ILLISIBLE: { libelle: 'Illisible', teinte: 'rouge' },
+  ALTERE: { libelle: 'Altéré', teinte: 'orange' },
+  VIDIGED: { libelle: 'Dans VidiGED', teinte: 'gris' },
+}
+
+/**
+ * « Stockage des documents de RIG v3 » (SED-011) : le dernier controle, « Poursuivre », « Reprendre de zéro », « Reprendre la GED de RIG v2 »,
+ * et les anomalies du dernier controle. Sans serveur : rien a controler, le bloc le dit.
+ */
+export function StockageV3() {
+  const [vue, setVue] = useState<VueStockageGed | null>(null)
+  const [relecture, setRelecture] = useState(0)
+  const [annonce, setAnnonce] = useState<{ texte: string; refus: boolean } | null>(null)
+  const [envoi, setEnvoi] = useState(false)
+  useEffect(() => {
+    let perime = false
+    void appeler<VueStockageGed>('EcranControleVidiged.Stockage').then((v) => { if (!perime) setVue(v) }).catch(() => { /* pas de pont */ })
+    return () => { perime = true }
+  }, [relecture])
+
+  async function agir(nom: string, ...args: unknown[]) {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>(nom, ...args)
+      setAnnonce({ texte: r.message, refus: !r.fait && !r.sansEcrivain })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ texte: "Le pont n'a pas répondu : rien n'est contrôlé.", refus: true })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  const c = vue?.controle ?? null
+  const enBase = vue?.mode === 'serveur' && c !== null
+  // Les anomalies se cochent pour etre copiees ou exportees (le suivi d'un controle se fait dans un tableur), comme toute liste en tableau.
+  const anomalies = enBase ? c.anomalies : []
+  const cleAnomalie = (a: AnomalieGedVue) => `${a.idDocument}-${a.nature}`
+  const selection = useSelectionListe(anomalies.map(cleAnomalie))
+  const cochees = anomalies.filter((a) => selection.estCochee(cleAnomalie(a)))
+  return (
+    <section className="rig-criteres__bloc" aria-label="Stockage des documents de RIG v3" style={{ padding: 'var(--rig-esp-3)' }}>
+      <div className="rig-kicker">Stockage des documents de RIG v3</div>
+      {vue !== null && vue.mode !== 'serveur' && (
+        <p className="rig-nonmaq__texte">{vue.mode === 'demo' ? 'Sans serveur, aucun document rangé à contrôler.' : vue.message ?? 'Le contrôle ne se lit pas.'}</p>
+      )}
+      {enBase && (
+        <p className="rig-nonmaq__texte">
+          {c.id === 0
+            ? <>{nombre(c.documentsRanges, 0)}{' document(s) rangé(s) dans la GED du greffe, jamais contrôlés.'}</>
+            : <>{'Dernier contrôle le '}{dateHeure(c.le)}{' par '}{c.par}{' : '}<b>{nombre(c.documents, 0)}</b>{' document(s) lu(s), '}<b>{nombre(c.lisibles, 0)}</b>
+                {' présent(s) et lisible(s), '}<b>{nombre(c.anomalies.length, 0)}</b>{' anomalie(s)'}{c.reste ? ' — d\'autres documents restent à contrôler.' : '.'}
+                {' '}{nombre(c.documentsRanges, 0)}{' document(s) rangé(s) en tout.'}</>}
+        </p>
+      )}
+      <div className="rig-criteres__actions">
+        <button className="rig-bouton rig-bouton--fort" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.Controler', false)}
+                title="Contrôle les documents rangés après le dernier contrôlé (tous la première fois)">Poursuivre le contrôle</button>{' '}
+        <button className="rig-bouton" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.Controler', true)}
+                title="Contrôle à nouveau toute la GED, depuis le premier document">Reprendre le contrôle de zéro</button>{' '}
+        <button className="rig-bouton rig-bouton--plat" disabled={envoi || !enBase} onClick={() => void agir('EcranControleVidiged.ReprendreGed')}
+                title="Range dans la GED de RIG v3 les documents que RIG v2 a laissés dans la base du greffe">Reprendre la GED de RIG v2</button>
+      </div>
+      {annonce !== null && (
+        <div className="rig-alerte" role="status">
+          <span className={`rig-filet-v rig-filet-v--${annonce.refus ? 'alerte' : 'ok'}`}></span>
+          <span className="rig-alerte__corps"><span className="rig-alerte__detail">{annonce.texte}</span></span>
+        </div>
+      )}
+      {anomalies.length > 0 && (
+        <div className="rig-table-cadre">
+          <table className="rig-table rig-lm-table" aria-label="Anomalies du stockage">
+            <thead><tr>
+              <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} />
+              <th>Document</th><th>Anomalie</th><th>Détail</th>
+            </tr></thead>
+            <tbody>
+              {anomalies.map((a) => (
+                <tr key={cleAnomalie(a)}>
+                  <CelluleCase cochee={selection.estCochee(cleAnomalie(a))} basculer={(plage) => selection.basculer(cleAnomalie(a), plage)}
+                               libelle={`Cocher l'anomalie de ${a.libelle || a.numero}`} />
+                  <td title={a.numero}>{a.libelle || a.numero}</td>
+                  <td><PointEtat teinte={NaturesAnomalie[a.nature]?.teinte ?? 'gris'}>{NaturesAnomalie[a.nature]?.libelle ?? a.nature}</PointEtat></td>
+                  <td title={a.detail}>{a.detail}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
+        fichier: 'anomalies-stockage-selection.csv',
+        entetes: ['Document', 'Numero', 'Anomalie', 'Detail'],
+        lignes: () => cochees.map((a) => [a.libelle, a.numero, NaturesAnomalie[a.nature]?.libelle ?? a.nature, a.detail]),
+      })} />
+    </section>
+  )
+}
 
 /** « Actualiser » sur les controles de demonstration : la regle du serveur (LectureControleVidiged.cs). */
 export function actualiserDemo(c: CriteresVidiged): ControlesVidigedLus {
@@ -261,6 +381,7 @@ export function EcranControleVidiged() {
       </aside>
 
       <ListeModerne etiquette="Controles">
+        <StockageV3 />
         <EnteteListe titre="Resultats"
                      synthese={<><b>{lus?.lignes.length ?? 0}</b>{' / '}{lus?.total ?? 0}{' résultats · '}<b>{resumeTaille(lus?.sommeOctets ?? 0)}</b></>}
                      filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un controle…' }} />
