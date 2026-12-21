@@ -88,7 +88,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total
         FROM (
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_TYPE_INSTANCE, td.R_TYPEDECISI_LIBELLE_ECRAN,
-                   COALESCE(d.DCJDC_DATE, apr.AUDNC_DATE, d.DCJDC_DATE_PREVUE, ade.AUDNC_DATE) AS DATE_DECISION, d.DCJDC_DATE_PREVUE, d.DCJDC_DATE,
+                   COALESCE(d.DCJDC_DATE, apr.DateAudience, d.DCJDC_DATE_PREVUE, ade.DateAudience) AS DATE_DECISION, d.DCJDC_DATE_PREVUE, d.DCJDC_DATE,
                    CONVERT(bit, CASE WHEN dd.DCMDS_VALEUR_ID_METIER IS NULL THEN 0 ELSE 1 END) AS Reda, d.DCJDC_ETAT_REDACTION,
                    o.OODDS_ETAT, oe.OODDS_LIBELLE, o.OODDS_ID_OODDS, CONVERT(varchar(36), o.OODDS_GUID_DOSSIER_OO_JUGE) AS GuidJuge, o.OODDS_MOTIF_REJET,
                    COALESCE(jr.JUG_ID_JUG, jd.JUG_ID_JUG) AS IdJuge,
@@ -114,10 +114,10 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-            LEFT JOIN v2.APPEL_AFFAIRE AS ape ON ape.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_DELIBERER
-            LEFT JOIN v2.AUDIENCE_CABINET AS ade ON ade.AUDNC_ID_ADNC = ape.APPAF_ID_ADNC
-            LEFT JOIN v2.APPEL_AFFAIRE AS app ON app.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
-            LEFT JOIN v2.AUDIENCE_CABINET AS apr ON apr.AUDNC_ID_ADNC = app.APPAF_ID_ADNC
+            LEFT JOIN pcol.AppelAffaire AS ape ON ape.Id = d.DCJDC_ID_APPAF_DELIBERER
+            LEFT JOIN pcol.Audience AS ade ON ade.Id = ape.IdAudience
+            LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
+            LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
             LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = i.INSTN_CODE_ACTE_PROCE
             OUTER APPLY (SELECT TOP (1) dm.DCMDS_VALEUR_ID_METIER, dm.DCMDS_ID_JUG, dm.DCMDS_ID_GRASS, dm.DCMDS_POUR_LE_PRESIDENT FROM v2.DOCUMENT_DOSSIER AS dm
                          WHERE dm.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
@@ -163,8 +163,8 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
     /// <summary>Le champ date de « Type de date » (MetierSignJud.cs:522-526) : prevue (par defaut), deliberee, prononcee.</summary>
     private static string ChampDate(string? type) => (type ?? "").Trim().ToLowerInvariant() switch
     {
-        var t when t.StartsWith("déli", StringComparison.Ordinal) || t.StartsWith("deli", StringComparison.Ordinal) => "ade.AUDNC_DATE",
-        var t when t.StartsWith("pron", StringComparison.Ordinal) => "apr.AUDNC_DATE",
+        var t when t.StartsWith("déli", StringComparison.Ordinal) || t.StartsWith("deli", StringComparison.Ordinal) => "ade.DateAudience",
+        var t when t.StartsWith("pron", StringComparison.Ordinal) => "apr.DateAudience",
         _ => "COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE)",
     };
 
@@ -194,10 +194,10 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
         var audience = AudiencesV2.Date(recherche.Critere(CritereAudience));
         if (audience is { } jourAudience)
         {
-            var chambre = recherche.Critere(CritereChambre) is { } c ? " AND (au.AUDNC_CHAMBRE = @chambre OR au.AUDNC_SECTION = @chambre)" : "";
+            var chambre = recherche.Critere(CritereChambre) is { } c ? " AND (au.Chambre = @chambre OR au.Section = @chambre)" : "";
             filtres.Add($"""
-                EXISTS (SELECT 1 FROM v2.AUDIENCE_CABINET AS au WHERE au.AUDNC_ID_ADNC IN (ade.AUDNC_ID_ADNC, apr.AUDNC_ID_ADNC)
-                        AND au.AUDNC_DATE >= @audience AND au.AUDNC_DATE < @audienceLendemain{chambre})
+                EXISTS (SELECT 1 FROM pcol.Audience AS au WHERE au.Id IN (ade.Id, apr.Id)
+                        AND au.DateAudience >= @audience AND au.DateAudience < @audienceLendemain{chambre})
                 """);
             parametres.Add(new SqlParameter("@audience", jourAudience));
             parametres.Add(new SqlParameter("@audienceLendemain", jourAudience.AddDays(1)));
@@ -314,8 +314,8 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             // Une audience cherchee : l'ordre de son appel (NUM_ORDRE_TRI, MetierSignJud.cs:602-604), puis le role.
             if (audience)
                 sql = sql.Replace("/*tri*/", """
-                    , (SELECT MIN(aa.APPAF_NUM_APPEL) FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS ac ON ac.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-                       WHERE aa.APPAF_ID_INSTN = i.INSTN_ID_INSTN AND ac.AUDNC_DATE >= @audience AND ac.AUDNC_DATE < @audienceLendemain) AS NumAppel
+                    , (SELECT MIN(aa.NumeroAppel) FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS ac ON ac.Id = aa.IdAudience
+                       WHERE aa.IdInstance = i.INSTN_ID_INSTN AND ac.DateAudience >= @audience AND ac.DateAudience < @audienceLendemain) AS NumAppel
                     """, StringComparison.Ordinal)
                          .Replace("ORDER BY x.Onglet, x.DATE_DECISION", "ORDER BY x.Onglet, x.NumAppel, x.DATE_DECISION", StringComparison.Ordinal);
         }

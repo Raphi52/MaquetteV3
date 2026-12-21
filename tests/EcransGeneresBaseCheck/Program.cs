@@ -529,7 +529,8 @@ Exiger(depots.Values.All(d => d.Length == 0),
 
 // ============================================================ 3c. LE SOCLE FONCTIONNEL : RECHERCHES, GESTES (en-tete, 5 et 6)
 
-// La garde d'ecriture : seules v2.*, rec.*, commun.* et ref.* (REF-001, lot 4 du plan-ed72ac5b) de la base du greffe (chaque refus a son
+// La garde d'ecriture : seules v2.*, rec.*, commun.*, ref.* (REF-001, lot 4 du plan-ed72ac5b), rcs.* (lot 5) et pcol.* (PCOL-001, lot 6) de la
+// base du greffe (chaque refus a son
 // jumeau accepte).
 bool Ecrit(string sql) { try { GesteEnCours.ExigerEcritureV2(sql); return true; } catch (InvalidOperationException) { return false; } }
 Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INSTN = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
@@ -537,8 +538,9 @@ Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INS
        && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
        && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
        && Ecrit("UPDATE ref.ParametreUtilisateur SET Valeur = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
+       && Ecrit("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE Id = @id") && !Ecrit("UPDATE pcolx.AppelAffaire SET HeureAppel = @h WHERE Id = @id")
        && !Ecrit("DROP TABLE v2.INSTANCE") && !Ecrit("SELECT 1"),
-    "socle : un ecrivain n'ecrit que v2.*, rec.*, commun.* et ref.* (UPDATE v2 / rec / ref et DELETE commun acceptes, soc, imp et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
+    "socle : un ecrivain n'ecrit que v2.*, rec.*, commun.*, ref.* et pcol.* (UPDATE v2 / rec / ref / pcol et DELETE commun acceptes, soc, imp, pcolx et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
 
 var ecrivains = EcrivainsEcrans.Decouvrir(typeof(ServeurRig).Assembly);
 Exiger(ecrivains.ParProcedure.ContainsKey("PROC_MJUD"),

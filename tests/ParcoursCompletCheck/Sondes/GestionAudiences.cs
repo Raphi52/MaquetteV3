@@ -21,37 +21,26 @@ public sealed class SondeGestionAudiences : ISondeEcran
     public string Code => "PROC_GESTAUDS";
 
     public string? Jeu => $"""
-        IF OBJECT_ID('v2.AUDIENCE_CABINET_SUPPRIMEE') IS NULL
-            CREATE TABLE v2.AUDIENCE_CABINET_SUPPRIMEE (AUDNCS_ID_AUDNCS int NOT NULL PRIMARY KEY, AUDNCS_ID_AUDNC int NOT NULL, AUDNCS_AUDIENCE bit NOT NULL,
-                AUDNCS_TYPE_AUD_CAB varchar(5) NOT NULL, AUDNCS_TYPE_CLASSEMENT_ADMIS varchar(128) NULL, AUDNCS_DATE datetime NULL, AUDNCS_HEURE varchar(5) NULL,
-                AUDNCS_NOMBRE_APPELS smallint NOT NULL, AUDNCS_NUM_APPEL_ATTRIB bit NOT NULL, AUDNCS_PUBLIQUE bit NOT NULL, AUDNCS_CHAMBRE varchar(5) NULL,
-                AUDNCS_SECTION varchar(10) NULL, AUDNCS_ETAT_AUDIENCE varchar(5) NULL, AUDNCS_ID_JUG int NULL, AUDNCS_ID_GRASS int NULL,
-                AUDNCS_CODE_CABINET varchar(10) NULL, AUDNCS_ETAT_CABINET varchar(1) NULL, AUDNCS_NON_DISPONIBLE_WEB bit NOT NULL, AUDNCS_TOP_DIFFUSION bit NOT NULL,
-                AUDNCS_DATE_DIFFUSION datetime NULL, AUDNCS_AUTEUR_SUPPRESSION varchar(255) NOT NULL, AUDNCS_DATE_SUPPRESSION datetime NOT NULL);
-        IF OBJECT_ID('v2.CODE_CABINET') IS NULL
-            CREATE TABLE v2.CODE_CABINET (R_CODECABINE_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODECABINE_LIBELLE_ECRAN varchar(35) NOT NULL);
-        IF OBJECT_ID('v2.CHAMBRE') IS NULL
-            CREATE TABLE v2.CHAMBRE (R_CHAMBRE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CHAMBRE_LIBELLE_ECRAN varchar(35) NOT NULL);
         IF OBJECT_ID('v2.JUGE') IS NULL
             CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL);
         {ColonnesLot9.Ajouter("JUGE", ("JUG_ABREGE", "varchar(16) NULL"), ("JUG_PRENOM", "varchar(20) NULL"))}
         EXEC sp_executesql N'
-        INSERT INTO v2.CHAMBRE (R_CHAMBRE_VALEUR, R_CHAMBRE_LIBELLE_ECRAN) VALUES (''K39G'', ''Chambre G de la sonde 39''), (''K39H'', ''Chambre H de la sonde 39'');
-        INSERT INTO v2.CODE_CABINET (R_CODECABINE_VALEUR, R_CODECABINE_LIBELLE_ECRAN) VALUES (''C39G'', ''Cabinet G de la sonde 39'');
+        INSERT INTO pcol.Chambre (Code, LibelleEcran) VALUES (''K39G'', ''Chambre G de la sonde 39''), (''K39H'', ''Chambre H de la sonde 39'');
+        INSERT INTO pcol.Cabinet (Code, LibelleEcran) VALUES (''C39G'', ''Cabinet G de la sonde 39'');
         INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (3900601, ''S39J1'', ''M.'', ''JUGE GESTAUDS'', ''Un''),
             (3900602, ''S39J2'', ''Mme'', ''JUGE AUTRE'', ''Deux'');
         INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom) VALUES (3900611, ''S39G1'', ''Mme'', ''GREFFIER GESTAUDS'', ''Anne'');
-        INSERT INTO v2.AUDIENCE_CABINET_SUPPRIMEE (AUDNCS_ID_AUDNCS, AUDNCS_ID_AUDNC, AUDNCS_AUDIENCE, AUDNCS_TYPE_AUD_CAB, AUDNCS_TYPE_CLASSEMENT_ADMIS,
-            AUDNCS_DATE, AUDNCS_HEURE, AUDNCS_NOMBRE_APPELS, AUDNCS_NUM_APPEL_ATTRIB, AUDNCS_PUBLIQUE, AUDNCS_CHAMBRE, AUDNCS_SECTION, AUDNCS_ID_JUG,
-            AUDNCS_ID_GRASS, AUDNCS_CODE_CABINET, AUDNCS_NON_DISPONIBLE_WEB, AUDNCS_TOP_DIFFUSION, AUDNCS_DATE_DIFFUSION, AUDNCS_AUTEUR_SUPPRESSION,
-            AUDNCS_DATE_SUPPRESSION) VALUES
+        INSERT INTO pcol.AudienceSupprimee (Id, IdAudience, EstAudience, TypeAudience, TypesClassementAdmis,
+            DateAudience, Heure, NombreAppels, ANumerosAppelAttribues, EstPublique, Chambre, Section, IdJuge,
+            IdGreffierAssermente, Cabinet, EstNonDisponibleWeb, EstDiffusee, DiffuseeLe, SupprimeePar,
+            SupprimeeLe) VALUES
             -- retenue ; jumelles : une autre chambre, une autre date (avril), un autre classement (X39G seul)
             (3900501, 3909501, 1, ''AU39G'', ''R39G;X39G'', ''20260310'', ''09:00'', 0, 0, 1, ''K39G'', ''K39G.A'', NULL, NULL, NULL, 0, 0, ''20260312'', ''sonde.parcours'', ''20260311''),
             (3900502, 3909502, 1, ''AU39G'', ''R39G'', ''20260310'', ''09:30'', 0, 0, 1, ''K39H'', ''K39G.A'', NULL, NULL, NULL, 0, 0, NULL, ''sonde.parcours'', ''20260311''),
             (3900503, 3909503, 1, ''AU39G'', ''R39G'', ''20260410'', ''09:00'', 0, 0, 1, ''K39G'', ''K39G.A'', NULL, NULL, NULL, 0, 0, NULL, ''sonde.parcours'', ''20260411''),
             (3900504, 3909504, 1, ''AU39G'', ''X39G'', ''20260310'', ''10:00'', 0, 0, 1, ''K39G'', ''K39G.A'', NULL, NULL, NULL, 0, 0, NULL, ''sonde.parcours'', ''20260311''),
             -- cabinet retenu ; jumeau : un autre juge
-            (3900511, 3909511, 0, ''CB39G'', NULL, ''20260310'', ''14:00'', 0, 0, 0, NULL, NULL, 3900601, 3900611, ''C39G'', 0, 0, NULL, ''sonde.parcours'', ''20260311''),
+            (3900511, 3909511, 0, ''CB39G'', NULL, ''20260310'', ''14:00'', 0, 0, 0, NULL, NULL, 3900601, (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 3900611), ''C39G'', 0, 0, NULL, ''sonde.parcours'', ''20260311''),
             (3900512, 3909512, 0, ''CB39G'', NULL, ''20260310'', ''15:00'', 0, 0, 0, NULL, NULL, 3900602, NULL, ''C39G'', 0, 0, NULL, ''sonde.parcours'', ''20260311'');';
         """;
 

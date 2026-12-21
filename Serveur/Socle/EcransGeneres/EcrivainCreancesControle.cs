@@ -587,7 +587,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
     /// <summary>Ce qui dépend d'une instance et que RIG v2 supprime avec elle (:614-648), quand la table existe dans la base.</summary>
     private static readonly (string Table, string Sql)[] Dependances =
     [
-        ("v2.APPEL_AFFAIRE", "DELETE FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @i"),
+        ("pcol.AppelAffaire", "DELETE FROM pcol.AppelAffaire WHERE IdInstance = @i"),
         ("v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE", "DELETE FROM v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE WHERE MDAUD_ID_MDPCI IN (SELECT MDPCI_ID_MDPCI FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i)"),
         ("v2.RIG_MOTS_DIRECTEUR_PCINST", "DELETE FROM v2.RIG_MOTS_DIRECTEUR_PCINST WHERE MDPCI_ID_INSTN = @i"),
         ("v2.DESTINATAIRES_EDITIONS_LOT2", "DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i"),

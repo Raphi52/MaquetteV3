@@ -262,38 +262,38 @@ internal sealed class ExtractionJudiciaire
 
         // Les audiences de l'instance (scripts « audience future », « audience future sans le jour », « audience future jour mois », « 1re audience »).
         const string jours = """
-            CASE DATENAME(WEEKDAY, CONVERT(datetime, AUDNC_DATE, 103)) WHEN 'Sunday' THEN 'Dimanche' WHEN 'Monday' THEN 'Lundi' WHEN 'Tuesday' THEN 'Mardi'
+            CASE DATENAME(WEEKDAY, CONVERT(datetime, DateAudience, 103)) WHEN 'Sunday' THEN 'Dimanche' WHEN 'Monday' THEN 'Lundi' WHEN 'Tuesday' THEN 'Mardi'
                  WHEN 'Wednesday' THEN 'Mercredi' WHEN 'Thursday' THEN 'Jeudi' WHEN 'Friday' THEN 'Vendredi' WHEN 'Saturday' THEN 'Samedi' END
             """;
-        const string heure = "CASE WHEN APPAF_HEURE_APPEL IS NULL OR APPAF_HEURE_APPEL = '' THEN REPLACE(AUDNC_HEURE, ':', 'h') ELSE REPLACE(APPAF_HEURE_APPEL, ':', 'h') END";
+        const string heure = "CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END";
         const string derniere = """
-             FROM v2.APPEL_AFFAIRE INNER JOIN v2.AUDIENCE_CABINET ON APPAF_ID_ADNC = AUDNC_ID_ADNC LEFT OUTER JOIN v2.CHAMBRE ON AUDNC_CHAMBRE = R_CHAMBRE_VALEUR
-             LEFT OUTER JOIN v2.JUGE ON AUDNC_ID_JUG = JUG_ID_JUG WHERE APPAF_ID_INSTN = @i ORDER BY AUDNC_DATE DESC, AUDNC_HEURE DESC
+             FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT OUTER JOIN pcol.Chambre AS c ON a.Chambre = c.Code
+             LEFT OUTER JOIN v2.JUGE ON a.IdJuge = JUG_ID_JUG WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
             """;
         op.Ult("audience future", FluxModelesHtml.Texte(await Scalaire($"""
-            SELECT TOP 1 CASE AUDNC_AUDIENCE
-                WHEN 1 THEN 'à l''audience du ' + {jours} + ' ' + CONVERT(varchar(10), AUDNC_DATE, 103) + ' à ' + {heure} + ', ' + R_CHAMBRE_DEVELOPPE_EDIT
-                ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + {jours} + ' ' + CONVERT(varchar(10), AUDNC_DATE, 103) + ' à ' + {heure}
+            SELECT TOP 1 CASE EstAudience
+                WHEN 1 THEN 'à l''audience du ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + EditionDeveloppee
+                ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
             END {derniere}
             """, ("@i", id))));
         op.Ult("audience future sans le jour", FluxModelesHtml.Texte(await Scalaire($"""
-            SELECT TOP 1 CASE AUDNC_AUDIENCE
-                WHEN 1 THEN 'à l''audience du ' + CONVERT(varchar(10), AUDNC_DATE, 103) + ' à ' + {heure} + ', ' + R_CHAMBRE_DEVELOPPE_EDIT
-                ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + CONVERT(varchar(10), AUDNC_DATE, 103) + ' à ' + {heure}
+            SELECT TOP 1 CASE EstAudience
+                WHEN 1 THEN 'à l''audience du ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + EditionDeveloppee
+                ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
             END {derniere}
             """, ("@i", id))));
         op.Ult("audience future jour mois", FluxModelesHtml.Texte(await Scalaire($"""
-            SELECT TOP 1 LOWER({jours}) + ' ' + DATENAME(DAY, CONVERT(datetime, AUDNC_DATE, 103)) + ' '
-                + CASE DATENAME(MONTH, CONVERT(datetime, AUDNC_DATE, 103)) WHEN 'January' THEN 'janvier' WHEN 'February' THEN 'février' WHEN 'March' THEN 'mars'
+            SELECT TOP 1 LOWER({jours}) + ' ' + DATENAME(DAY, CONVERT(datetime, DateAudience, 103)) + ' '
+                + CASE DATENAME(MONTH, CONVERT(datetime, DateAudience, 103)) WHEN 'January' THEN 'janvier' WHEN 'February' THEN 'février' WHEN 'March' THEN 'mars'
                        WHEN 'April' THEN 'avril' WHEN 'May' THEN 'mai' WHEN 'June' THEN 'juin' WHEN 'July' THEN 'juillet' WHEN 'August' THEN 'août'
                        WHEN 'September' THEN 'septembre' WHEN 'October' THEN 'octobre' WHEN 'November' THEN 'novembre' WHEN 'December' THEN 'décembre' END
-                + ' ' + DATENAME(YEAR, CONVERT(datetime, AUDNC_DATE, 103)) + ' à ' + {heure} {derniere}
+                + ' ' + DATENAME(YEAR, CONVERT(datetime, DateAudience, 103)) + ' à ' + {heure} {derniere}
             """, ("@i", id))));
         op.Ult("1re audience", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT TOP 1 CONVERT(varchar(10), a.AUDNC_DATE, 103) + ', ' + c.R_CHAMBRE_LIBELLE_ECRAN
-            FROM v2.APPEL_AFFAIRE AS p INNER JOIN v2.AUDIENCE_CABINET AS a ON p.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-            LEFT OUTER JOIN v2.CHAMBRE AS c ON a.AUDNC_CHAMBRE = c.R_CHAMBRE_VALEUR
-            WHERE a.AUDNC_AUDIENCE = 1 AND p.APPAF_ID_INSTN = @i ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE
+            SELECT TOP 1 CONVERT(varchar(10), a.DateAudience, 103) + ', ' + c.LibelleEcran
+            FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+            LEFT OUTER JOIN pcol.Chambre AS c ON a.Chambre = c.Code
+            WHERE a.EstAudience = 1 AND p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
             """, ("@i", id))));
         op.Ult("num PC", FluxModelesHtml.Texte(await Scalaire("""
             SELECT p.PRCLL_NUM_PC FROM v2.INSTANCE AS i INNER JOIN v2.PROCEDURE_COLLECTIVE AS p ON i.INSTN_ID_PRCLL = p.PRCLL_ID_PRCLL WHERE i.INSTN_ID_INSTN = @i
@@ -303,12 +303,12 @@ internal sealed class ExtractionJudiciaire
             """, ("@i", id))));
         op.Ult("Date Decision", FluxModelesHtml.Texte(await Scalaire("SELECT MAX(DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ("@i", id))));
         op.Ult("juge du cabinet futur", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT TOP 1 ISNULL(JUG_CIVILITE + ' ', '') + JUG_NOM FROM v2.APPEL_AFFAIRE INNER JOIN v2.AUDIENCE_CABINET ON APPAF_ID_ADNC = AUDNC_ID_ADNC
-            INNER JOIN v2.JUGE ON AUDNC_ID_JUG = JUG_ID_JUG WHERE APPAF_ID_INSTN = @i ORDER BY AUDNC_DATE DESC, AUDNC_HEURE DESC
+            SELECT TOP 1 ISNULL(JUG_CIVILITE + ' ', '') + JUG_NOM FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+            INNER JOIN v2.JUGE ON a.IdJuge = JUG_ID_JUG WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
             """, ("@i", id))));
         op.Ult("date 1er appel", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT TOP 1 CONVERT(varchar(10), a.AUDNC_DATE, 103) FROM v2.APPEL_AFFAIRE AS p INNER JOIN v2.AUDIENCE_CABINET AS a ON p.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-            WHERE p.APPAF_ID_INSTN = @i ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE
+            SELECT TOP 1 CONVERT(varchar(10), a.DateAudience, 103) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+            WHERE p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
             """, ("@i", id))));
         op.Ult("code affaire dev", await Reference("CODE_AFFAIRE", "CODEAFFAIR", T(i, "INSTN_CODE_AFFAIRE"))).Ult("texte acte introductif", T(i, "INSTN_TEXTE_ACTE"));
     }
@@ -568,21 +568,21 @@ internal sealed class ExtractionJudiciaire
         if (idInstance is int id)
         {
             a = await Ligne("""
-                SELECT TOP 1 p.APPAF_ID_APPAF, a.AUDNC_ID_ADNC, a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_AUDIENCE,
-                       CASE WHEN p.APPAF_HEURE_APPEL IS NULL OR p.APPAF_HEURE_APPEL = '' THEN REPLACE(a.AUDNC_HEURE, ':', 'h') ELSE REPLACE(p.APPAF_HEURE_APPEL, ':', 'h') END AS HEURE_APPEL
-                FROM v2.APPEL_AFFAIRE AS p INNER JOIN v2.AUDIENCE_CABINET AS a ON p.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-                WHERE p.APPAF_ID_INSTN = @i ORDER BY a.AUDNC_DATE DESC
+                SELECT TOP 1 p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience,
+                       CASE WHEN p.HeureAppel IS NULL OR p.HeureAppel = '' THEN REPLACE(a.Heure, ':', 'h') ELSE REPLACE(p.HeureAppel, ':', 'h') END AS HEURE_APPEL
+                FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
+                WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC
                 """, ("@i", id));
             derniere = await Scalaire("""
-                SELECT MAX(a.AUDNC_DATE) FROM v2.APPEL_AFFAIRE AS p INNER JOIN v2.AUDIENCE_CABINET AS a ON p.APPAF_ID_ADNC = a.AUDNC_ID_ADNC WHERE p.APPAF_ID_INSTN = @i
+                SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id WHERE p.IdInstance = @i
                 """, ("@i", id));
         }
-        etape.Operation("Infos AA").Ult("2J9 appel_affaire", T(a, "APPAF_ID_APPAF"));
-        var date = a?.GetValueOrDefault("AUDNC_DATE") as DateTime?;
-        etape.Operation("Infos AC").Ult("2J91 audience_cabinet", T(a, "AUDNC_ID_ADNC"))
-            .Ult("libellé", a is null ? "" : T(a, "AUDNC_AUDIENCE") == "1" ? "audience" : "cabinet")
-            .Ult("date", T(a, "AUDNC_DATE")).Ult("Date dernier AA", FluxModelesHtml.Texte(derniere))
-            .Ult("Date dernier AA Claire", DateClaire(date ?? Maintenant)).Ult("heure", T(a, "AUDNC_HEURE")).Ult("Heure dernier AA", T(a, "HEURE_APPEL"));
+        etape.Operation("Infos AA").Ult("2J9 appel_affaire", T(a, "IdAppel"));
+        var date = a?.GetValueOrDefault("DateAudience") as DateTime?;
+        etape.Operation("Infos AC").Ult("2J91 audience_cabinet", T(a, "IdAudience"))
+            .Ult("libellé", a is null ? "" : T(a, "EstAudience") == "1" ? "audience" : "cabinet")
+            .Ult("date", T(a, "DateAudience")).Ult("Date dernier AA", FluxModelesHtml.Texte(derniere))
+            .Ult("Date dernier AA Claire", DateClaire(date ?? Maintenant)).Ult("heure", T(a, "Heure")).Ult("Heure dernier AA", T(a, "HEURE_APPEL"));
     }
 
     // ------------------------------------------------------------------------------------------------------------- PROCEDURE COLLECTIVE

@@ -839,24 +839,24 @@ internal static class EtapesInstanceV2
     /// <summary>Les appels de l'instance dans l'ordre de RIG v2 (Instance.ListeAppelAffaire, Instance.cs:1900-1915 : par date d'audience).</summary>
     private static async Task<List<AppelLu>> AppelsAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var colA = await RelancesRsurv.ColonnesAsync(geste, "v2.APPEL_AFFAIRE", ct);
-        var colC = await RelancesRsurv.ColonnesAsync(geste, "v2.AUDIENCE_CABINET", ct);
+        var colA = await RelancesRsurv.ColonnesAsync(geste, "pcol.AppelAffaire", ct);
+        var colC = await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct);
         var colD = await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
         string A(string c) => colA.Contains(c) ? "aa." + c : "NULL";
         string C(string c) => colC.Contains(c) ? "a." + c : "NULL";
         var decision = colD.Contains("DCJDC_ID_APPAF_PRONONCER") && colD.Contains("DCJDC_ID_APPAF_DELIBERER")
-            ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_APPAF_PRONONCER = aa.APPAF_ID_APPAF OR d.DCJDC_ID_APPAF_DELIBERER = aa.APPAF_ID_APPAF) THEN 1 ELSE 0 END)"
+            ? "CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_APPAF_PRONONCER = aa.Id OR d.DCJDC_ID_APPAF_DELIBERER = aa.Id) THEN 1 ELSE 0 END)"
             : "CONVERT(bit, 0)";
         var l = new List<AppelLu>();
         await using var r = await geste.LireAsync($"""
-            SELECT aa.APPAF_ID_APPAF, a.AUDNC_DATE, {C("AUDNC_HEURE")} AS Heure, {C("AUDNC_CHAMBRE")} AS Chambre, {A("APPAF_TYPE_CLASSEMENT")} AS Classement,
-                   {A("APPAF_CODE_PLUMITIF")} AS Plumitif, {decision} AS Decision, {A("APPAF_HEURE_APPEL")} AS HeureAppel,
-                   {A("APPAF_NOTE_AUDIENCE")} AS Note
-            FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-            WHERE aa.APPAF_ID_INSTN = @i ORDER BY a.AUDNC_DATE, {C("AUDNC_HEURE")}, aa.APPAF_NUM_ORDRE, aa.APPAF_ID_APPAF
+            SELECT aa.Id, a.DateAudience, {C("Heure")} AS Heure, {C("Chambre")} AS Chambre, {A("TypeClassement")} AS Classement,
+                   {A("CodePlumitif")} AS Plumitif, {decision} AS Decision, {A("HeureAppel")} AS HeureAppel,
+                   {A("NoteAudience")} AS Note
+            FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+            WHERE aa.IdInstance = @i ORDER BY a.DateAudience, {C("Heure")}, aa.NumeroOrdre, aa.Id
             """, ct, new SqlParameter("@i", idInstance));
         while (await r.ReadAsync(ct))
-            l.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "AUDNC_DATE"), FormeLigne.Texte(r, "Heure"), FormeLigne.Texte(r, "Chambre"),
+            l.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "DateAudience"), FormeLigne.Texte(r, "Heure"), FormeLigne.Texte(r, "Chambre"),
                       FormeLigne.Texte(r, "Classement"), FormeLigne.Texte(r, "Plumitif"), r["Decision"] is true, FormeLigne.Texte(r, "HeureAppel"),
                       FormeLigne.Texte(r, "Note")));
         return l;
@@ -916,13 +916,13 @@ internal static class EtapesInstanceV2
                     erreurs.Add(Erreur(S, ChampTypeClassement, $"« {ChampTypeClassement} » : « {classementModifie} » n'est pas un type de classement proposé à la saisie (table TYPE_CLASSEMENT)."));
                 if (erreurs.Count > n0) return;
                 var majAppel = new Dictionary<string, object?>();
-                if (classementModifie != a.Classement) majAppel["APPAF_TYPE_CLASSEMENT"] = classementModifie;
-                if (s.ContainsKey(ChampHeureAppel) && heureAppel != a.HeureAppel) majAppel["APPAF_HEURE_APPEL"] = Nul(heureAppel);
-                if (s.ContainsKey(ChampCommentaireAudience) && commentaire != a.Commentaire) majAppel["APPAF_NOTE_AUDIENCE"] = Nul(commentaire);
+                if (classementModifie != a.Classement) majAppel["TypeClassement"] = classementModifie;
+                if (s.ContainsKey(ChampHeureAppel) && heureAppel != a.HeureAppel) majAppel["HeureAppel"] = Nul(heureAppel);
+                if (s.ContainsKey(ChampCommentaireAudience) && commentaire != a.Commentaire) majAppel["NoteAudience"] = Nul(commentaire);
                 if (majAppel.Count == 0) return;
                 plan.Actions.Add(async (g, e, c) =>
                 {
-                    await MettreAJourAsync(g, "v2.APPEL_AFFAIRE", "APPAF_ID_APPAF", a.Id, majAppel, c);
+                    await MettreAJourAsync(g, "pcol.AppelAffaire", "Id", a.Id, majAppel, c);
                     e.Precisions.Add($"appel n° {k} modifié");
                     e.Traces.Add(new("affaire", $"l'appel n° {k} de l'instance {role}", a.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                         new { TypeClassement = a.Classement, a.HeureAppel, Commentaire = a.Commentaire },
@@ -939,7 +939,7 @@ internal static class EtapesInstanceV2
             plan.AppelsChanges = true;
             plan.Actions.Add(async (g, e, c) =>
             {
-                await g.EcrireAsync("DELETE FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = @id", c, new SqlParameter("@id", a.Id));
+                await g.EcrireAsync("DELETE FROM pcol.AppelAffaire WHERE Id = @id", c, new SqlParameter("@id", a.Id));
                 e.Precisions.Add($"appel n° {k} supprimé");
                 e.Traces.Add(new("affaire", $"l'appel n° {k} de l'instance {role}", a.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                     new { Date = FormeLigne.DateFiche(a.Date), a.Heure, a.Chambre, a.Classement }, null));
@@ -998,21 +998,21 @@ internal static class EtapesInstanceV2
             var trace = await EcrivainRetourAudience.InsererAppelAsync(g, i.Id, role, appels.Count + 1, audience.Id, composition, classement, libelle, c);
             e.Traces.Add(trace);
             if (heureAppel.Length > 0 || commentaire.Length > 0)
-                await MettreAJourAsync(g, "v2.APPEL_AFFAIRE", "APPAF_ID_APPAF", int.Parse(trace.IdObjet!, CultureInfo.InvariantCulture),
-                    new Dictionary<string, object?> { ["APPAF_HEURE_APPEL"] = Nul(heureAppel), ["APPAF_NOTE_AUDIENCE"] = Nul(commentaire) }, c);
+                await MettreAJourAsync(g, "pcol.AppelAffaire", "Id", int.Parse(trace.IdObjet!, CultureInfo.InvariantCulture),
+                    new Dictionary<string, object?> { ["HeureAppel"] = Nul(heureAppel), ["NoteAudience"] = Nul(commentaire) }, c);
             e.Precisions.Add($"appel ajouté à l'{libelle}{(heureAppel.Length > 0 ? $", appelé à {heureAppel}" : "")}");
         });
     }
 
     private static async Task<List<(int Id, string Heure)>> AudiencesAsync(GesteEnCours geste, DateTime jour, string chambre, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.AUDIENCE_CABINET", ct);
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct);
         var l = new List<(int, string)>();
-        if (!col.Contains("AUDNC_CHAMBRE")) return l;
-        var audience = col.Contains("AUDNC_AUDIENCE") ? " AND AUDNC_AUDIENCE = 1" : "";
+        if (!col.Contains("Chambre")) return l;
+        var audience = col.Contains("EstAudience") ? " AND EstAudience = 1" : "";
         await using var r = await geste.LireAsync($"""
-            SELECT AUDNC_ID_ADNC, ISNULL(AUDNC_HEURE, '') FROM v2.AUDIENCE_CABINET
-            WHERE AUDNC_DATE >= @j AND AUDNC_DATE < DATEADD(day, 1, @j) AND AUDNC_CHAMBRE = @c{audience} ORDER BY AUDNC_HEURE, AUDNC_ID_ADNC
+            SELECT Id, ISNULL(Heure, '') FROM pcol.Audience
+            WHERE DateAudience >= @j AND DateAudience < DATEADD(day, 1, @j) AND Chambre = @c{audience} ORDER BY Heure, Id
             """, ct, new SqlParameter("@j", jour.Date), new SqlParameter("@c", chambre));
         while (await r.ReadAsync(ct)) l.Add((r.GetInt32(0), r.GetString(1)));
         return l;
@@ -1024,16 +1024,16 @@ internal static class EtapesInstanceV2
     {
         var appels = await AppelsAsync(geste, idInstance, ct);
         var ordres = new Dictionary<int, int>();
-        await using (var r = await geste.LireAsync("SELECT APPAF_ID_APPAF, APPAF_NUM_ORDRE FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @i", ct,
+        await using (var r = await geste.LireAsync("SELECT Id, NumeroOrdre FROM pcol.AppelAffaire WHERE IdInstance = @i", ct,
                          new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct)) ordres[r.GetInt32(0)] = Convert.ToInt32(r[1], CultureInfo.InvariantCulture);
         foreach (var (a, n) in appels.Select((a, n) => (a, n + 1)))
             if (ordres.GetValueOrDefault(a.Id) != n)
-                await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_NUM_ORDRE = @o WHERE APPAF_ID_APPAF = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET NumeroOrdre = @o WHERE Id = @id", ct,
                     new SqlParameter("@o", (short)(n + 100)), new SqlParameter("@id", a.Id));
         foreach (var (a, n) in appels.Select((a, n) => (a, n + 1)))
             if (ordres.GetValueOrDefault(a.Id) != n)
-                await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_NUM_ORDRE = @o WHERE APPAF_ID_APPAF = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET NumeroOrdre = @o WHERE Id = @id", ct,
                     new SqlParameter("@o", (short)n), new SqlParameter("@id", a.Id));
         if (appels.FirstOrDefault()?.Date is { } premiere && (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_PREMIERE_AUDIENCE"))
             await geste.EcrireAsync("""
@@ -1727,21 +1727,21 @@ internal static class EtapesInstanceV2
     /// le type de classement, sinon la premiere dans les jours de recherche (et la section s'il y en a une).</summary>
     private static async Task<(int Id, DateTime Date)?> AudienceCalendrierAsync(GesteEnCours geste, EtapeCodee x, DateTime date, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.AUDIENCE_CABINET", ct);
-        if (!col.Contains("AUDNC_CHAMBRE") || !col.Contains("AUDNC_AUDIENCE")) return null;
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct);
+        if (!col.Contains("Chambre") || !col.Contains("EstAudience")) return null;
         // « ';' + ISNULL(AUDNC_TYPE_CLASSEMENT_ADMIS, type) + ';' LIKE '%;type;%' » : le separateur passe en parametre (la garde de lecture
         // refuse un « ; » dans une requete).
-        var admis = col.Contains("AUDNC_TYPE_CLASSEMENT_ADMIS") ? " AND (@sep + ISNULL(AUDNC_TYPE_CLASSEMENT_ADMIS, @t) + @sep LIKE '%' + @sep + @t + @sep + '%')" : "";
-        var section = x.Section.Length > 0 && col.Contains("AUDNC_SECTION") ? " AND AUDNC_SECTION = @s" : "";
+        var admis = col.Contains("TypesClassementAdmis") ? " AND (@sep + ISNULL(TypesClassementAdmis, @t) + @sep LIKE '%' + @sep + @t + @sep + '%')" : "";
+        var section = x.Section.Length > 0 && col.Contains("Section") ? " AND Section = @s" : "";
         foreach (var (borne, avecSection) in new[] { (0, false), (x.JoursRecherche, true) })
         {
             await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) AUDNC_ID_ADNC, AUDNC_DATE FROM v2.AUDIENCE_CABINET
-                WHERE AUDNC_DATE >= @d AND AUDNC_DATE < DATEADD(day, @b + 1, @d) AND AUDNC_AUDIENCE = 1 AND AUDNC_CHAMBRE = @c{admis}{(avecSection ? section : "")}
-                ORDER BY AUDNC_ID_ADNC
+                SELECT TOP (1) Id, DateAudience FROM pcol.Audience
+                WHERE DateAudience >= @d AND DateAudience < DATEADD(day, @b + 1, @d) AND EstAudience = 1 AND Chambre = @c{admis}{(avecSection ? section : "")}
+                ORDER BY Id
                 """, ct, new SqlParameter("@d", date.Date), new SqlParameter("@b", borne), new SqlParameter("@c", x.Chambre),
                 new SqlParameter("@t", x.Classement), new SqlParameter("@s", x.Section), new SqlParameter("@sep", ";"));
-            if (await r.ReadAsync(ct)) return (r.GetInt32(0), FormeLigne.DateDe(r, "AUDNC_DATE")!.Value.Date);
+            if (await r.ReadAsync(ct)) return (r.GetInt32(0), FormeLigne.DateDe(r, "DateAudience")!.Value.Date);
         }
         return null;
     }
@@ -1754,7 +1754,7 @@ internal static class EtapesInstanceV2
         var libelle = $"audience du {FormeLigne.Date(date)} (chambre {chambre})";
         if (appels.LastOrDefault() is { } dernier && Futur(dernier.Date, dernier.Heure, geste.Maintenant))
         {
-            await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_ID_ADNC = @a, APPAF_TYPE_CLASSEMENT = @t WHERE APPAF_ID_APPAF = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET IdAudience = @a, TypeClassement = @t WHERE Id = @id", ct,
                 new SqlParameter("@a", idAudience), new SqlParameter("@t", classement), new SqlParameter("@id", dernier.Id));
             await AppelsRenumerotesAsync(geste, i.Id, ct);
             return new("affaire", $"l'appel du rôle {i.Role} à l'{libelle}", dernier.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -1990,8 +1990,8 @@ internal static class EtapesInstanceV2
 
         // Une base de banc partielle n'a pas toutes les colonnes : une colonne absente se lit vide.
         var colP = await ColonnesAsync(cn, "v2.PARTIE", ct);
-        var colA = await ColonnesAsync(cn, "v2.APPEL_AFFAIRE", ct);
-        var colC = await ColonnesAsync(cn, "v2.AUDIENCE_CABINET", ct);
+        var colA = await ColonnesAsync(cn, "pcol.AppelAffaire", ct);
+        var colC = await ColonnesAsync(cn, "pcol.Audience", ct);
         var colD = await ColonnesAsync(cn, "v2.DECISION_JUDICIAIRE", ct);
         var colE = await ColonnesAsync(cn, "v2.EVENEMENT_PROCEDURE", ct);
         static string C(HashSet<string> cols, string alias, string col) => cols.Contains(col) ? $"{alias}.{col}" : "NULL";
@@ -2021,12 +2021,12 @@ internal static class EtapesInstanceV2
 
         // Appels.
         var appels = await LignesAsync(cn, $"""
-            SELECT a.AUDNC_DATE, ISNULL(a.AUDNC_HEURE, '') AS H, {C(colC, "a", "AUDNC_CHAMBRE")} AS C, {C(colA, "aa", "APPAF_TYPE_CLASSEMENT")} AS T
-            FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-            WHERE aa.APPAF_ID_INSTN = @id ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, aa.APPAF_NUM_ORDRE, aa.APPAF_ID_APPAF
+            SELECT a.DateAudience, ISNULL(a.Heure, '') AS H, {C(colC, "a", "Chambre")} AS C, {C(colA, "aa", "TypeClassement")} AS T
+            FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+            WHERE aa.IdInstance = @id ORDER BY a.DateAudience, a.Heure, aa.NumeroOrdre, aa.Id
             """, i.Id, r =>
         {
-            var date = FormeLigne.DateDe(r, "AUDNC_DATE");
+            var date = FormeLigne.DateDe(r, "DateAudience");
             var heure = FormeLigne.Texte(r, "H");
             return [FormeLigne.Date(date), heure, FormeLigne.Texte(r, "C"), FormeLigne.Texte(r, "T"), Futur(date, heure, maintenant) ? "futur" : "passé",
                     FormeLigne.DateFiche(date)];

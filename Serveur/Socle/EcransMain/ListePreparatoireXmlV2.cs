@@ -165,16 +165,16 @@ internal static class ListePreparatoireXmlV2
         if (idInstance is { } i)
         {
             await using (var r = await geste.LireAsync("""
-                SELECT i.INSTN_NUM_ROLE, a.AUDNC_DATE, a.AUDNC_HEURE FROM v2.INSTANCE AS i
-                OUTER APPLY (SELECT TOP (1) au.AUDNC_DATE, au.AUDNC_HEURE FROM v2.APPEL_AFFAIRE AS ap JOIN v2.AUDIENCE_CABINET AS au ON au.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC
-                             WHERE ap.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY ap.APPAF_NUM_ORDRE, ap.APPAF_ID_APPAF) AS a
+                SELECT i.INSTN_NUM_ROLE, a.DateAudience, a.Heure FROM v2.INSTANCE AS i
+                OUTER APPLY (SELECT TOP (1) au.DateAudience, au.Heure FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS au ON au.Id = ap.IdAudience
+                             WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY ap.NumeroOrdre, ap.Id) AS a
                 WHERE i.INSTN_ID_INSTN = @i
                 """, ct, new SqlParameter("@i", i)))
                 if (await r.ReadAsync(ct))
                 {
                     numInstance = Lire(r, "INSTN_NUM_ROLE")?.Trim() ?? "";
-                    if (FormeLigne.DateDe(r, "AUDNC_DATE") is { } jour)
-                        dateAudience = $"{jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} à {Convert.ToString(r["AUDNC_HEURE"], CultureInfo.InvariantCulture)?.Trim()}";
+                    if (FormeLigne.DateDe(r, "DateAudience") is { } jour)
+                        dateAudience = $"{jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} à {Convert.ToString(r["Heure"], CultureInfo.InvariantCulture)?.Trim()}";
                 }
             await using (var r = await geste.LireAsync($"""
                 SELECT p.PRT_CIVILITE, p.PRT_DESIGNATION, {AbregeCivilite("p.PRT_CIVILITE")} AS Abrege FROM v2.PARTIE AS p

@@ -23,6 +23,10 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// son identifiant), que le moteur traduit par l'IdV2 de la table visee.</summary>
     public string[] Liens { get; init; } = [];
 
+    /// <summary>Les colonnes V3 de date (le jour d'une audience, d'un jugement) dont le controle relit chaque ligne : le jour V3 est celui de
+    /// la V2, et la V2 n'avait pas d'heure qu'une colonne date perdrait (<see cref="TableImport.Jours"/>).</summary>
+    public string[] Jours { get; init; } = [];
+
     /// <summary>Les colonnes V2 converties a la lecture (real, float -> decimal : regles.md § 1).</summary>
     public Dictionary<string, string> Conversions { get; init; } = [];
 
@@ -58,11 +62,12 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
         }
     }
 
-    /// <summary>La regle d'import : la source, le nombre de lignes V2, et un controle par lien.</summary>
+    /// <summary>La regle d'import : la source, le nombre de lignes V2, un controle par lien et un par colonne de jour.</summary>
     internal TableImport Regle()
         => new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
         {
             Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {Colonnes.First(c => c.V3 == l).V2} FROM dbo.{V2}"))],
+            Jours = [.. Jours.Select(j => new ControleColonne(j, $"SELECT {CleV2}, {Colonnes.First(c => c.V3 == j).V2} FROM dbo.{V2}"))],
         };
 }
 
@@ -73,8 +78,9 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 /// </summary>
 public static class ModeleNeuf
 {
-    /// <summary>Les tables neuves des domaines migres : referentiels (ref, lot 4), diligences et relances du RCS (rcs, lot 5).</summary>
-    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables];
+    /// <summary>Les tables neuves des domaines migres : referentiels (ref, lot 4), diligences et relances du RCS (rcs, lot 5), audiences et
+    /// roles (pcol, lot 6).</summary>
+    public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));

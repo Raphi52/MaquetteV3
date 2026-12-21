@@ -588,52 +588,41 @@ Exiger((await EcranDepotsJud.VueAsync(client, GreffeAbsent)) is { Mode: "erreur"
 // « Gestion des audiences » (PROC_GESTAUDS) : AUDIENCE_CABINET_SUPPRIMEE, cabinets et audiences, date puis heure
 // (OPE_RECHERCHE_GESTAUDS.cs:170, :285-290, :352-357). Identifiants 1 790 0xx (lot 7 : 1 700 000 a 1 799 999).
 await Sql("""
-    CREATE TABLE v2.TYPE_AUD_CAB (R_TYPEAUDCAB_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEAUDCAB_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_TYPEAUDCAB_UTILISABLE_SAISIE bit NOT NULL, R_TYPEAUDCAB_AUDIENCE bit NOT NULL);
-    CREATE TABLE v2.CHAMBRE (R_CHAMBRE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CHAMBRE_LIBELLE_ECRAN varchar(35) NOT NULL, R_CHAMBRE_UTILISABLE_SAISIE bit NOT NULL);
-    CREATE TABLE v2.SECTION (R_SECTION_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_SECTION_LIBELLE_ECRAN varchar(35) NOT NULL, R_SECTION_UTILISABLE_SAISIE bit NOT NULL);
     CREATE TABLE v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPECLASSE_LIBELLE_ECRAN varchar(35) NOT NULL,
         R_TYPECLASSE_UTILISABLE_SAISIE bit NOT NULL);
-    CREATE TABLE v2.CODE_CABINET (R_CODECABINE_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODECABINE_LIBELLE_ECRAN varchar(35) NOT NULL);
     CREATE TABLE v2.JUGE (JUG_ID_JUG int NOT NULL PRIMARY KEY, JUG_ABREGE varchar(16) NULL, JUG_CIVILITE varchar(7) NOT NULL, JUG_NOM varchar(35) NOT NULL,
         JUG_PRENOM varchar(20) NULL);
-    CREATE TABLE v2.AUDIENCE_CABINET (AUDNC_ID_ADNC int NOT NULL PRIMARY KEY, AUDNC_AUDIENCE bit NOT NULL, AUDNC_TYPE_AUD_CAB varchar(5) NOT NULL,
-        AUDNC_DATE datetime NULL, AUDNC_HEURE varchar(5) NULL, AUDNC_PUBLIQUE bit NOT NULL, AUDNC_CHAMBRE varchar(5) NULL, AUDNC_SECTION varchar(10) NULL,
-        AUDNC_NON_DISPONIBLE_WEB bit NOT NULL);
-    CREATE TABLE v2.APPEL_AFFAIRE (APPAF_ID_APPAF int NOT NULL PRIMARY KEY, APPAF_ID_ADNC int NULL);
-    CREATE TABLE v2.AUDIENCE_CABINET_SUPPRIMEE (AUDNCS_ID_AUDNCS int NOT NULL PRIMARY KEY, AUDNCS_ID_AUDNC int NOT NULL, AUDNCS_AUDIENCE bit NOT NULL,
-        AUDNCS_TYPE_AUD_CAB varchar(5) NOT NULL, AUDNCS_TYPE_CLASSEMENT_ADMIS varchar(128) NULL, AUDNCS_DATE datetime NULL, AUDNCS_HEURE varchar(5) NULL,
-        AUDNCS_PUBLIQUE bit NOT NULL, AUDNCS_CHAMBRE varchar(5) NULL, AUDNCS_SECTION varchar(10) NULL, AUDNCS_ID_JUG int NULL, AUDNCS_ID_GRASS int NULL,
-        AUDNCS_CODE_CABINET varchar(10) NULL, AUDNCS_NON_DISPONIBLE_WEB bit NOT NULL, AUDNCS_DATE_DIFFUSION datetime NULL,
-        AUDNCS_AUTEUR_SUPPRESSION varchar(255) NOT NULL, AUDNCS_DATE_SUPPRESSION datetime NOT NULL);
     """);
 // Listes : un type de CABINET (R_TYPEAUDCAB_AUDIENCE = 0) et une valeur non utilisable en saisie, ecartes (jumeaux des retenus).
 // Audiences : 1790001 aujourd'hui (borne : retenue, 2 affaires), 1790002 dans 10 jours (non disponible web), 1790003 hier (ecartee),
 // 1790004 un CABINET dans 5 jours (ecarte), 1790005 dans 10 jours a 08:30 (avant 1790002 : l'heure ordonne a date egale).
 await Sql("""
-    INSERT INTO v2.TYPE_AUD_CAB VALUES ('AC79', 'Audience contentieuse 79', 1, 1), ('AX79', 'Audience hors saisie 79', 0, 1), ('CB79', 'Cabinet 79', 1, 0);
-    INSERT INTO v2.CHAMBRE VALUES ('C179', 'Chambre un 79', 1), ('C979', 'Chambre close 79', 0);
-    INSERT INTO v2.SECTION VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
+    INSERT INTO pcol.TypeAudience (Code, LibelleEcran, EstUtilisableEnSaisie, EstAudience) VALUES
+        ('AC79', 'Audience contentieuse 79', 1, 1), ('AX79', 'Audience hors saisie 79', 0, 1), ('CB79', 'Cabinet 79', 1, 0);
+    INSERT INTO pcol.Chambre (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES ('C179', 'Chambre un 79', 1), ('C979', 'Chambre close 79', 0);
+    INSERT INTO pcol.Section (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
     INSERT INTO v2.TYPE_CLASSEMENT VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
-    INSERT INTO v2.CODE_CABINET VALUES ('CAB79', 'Cabinet du banc 79');
+    INSERT INTO pcol.Cabinet (Code, LibelleEcran) VALUES ('CAB79', 'Cabinet du banc 79');
     INSERT INTO v2.JUGE VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
     -- La civilite du greffier existe (ref.GreffierAssermente.Civilite -> ref.Civilite, REF-001).
     INSERT INTO ref.Civilite (Code) SELECT 'MME' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MME');
     INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom) VALUES (1790301, 'GB79', 'Mme', 'DURAND', 'Anne');
     """);
 await Sql("""
-    INSERT INTO v2.AUDIENCE_CABINET VALUES
+    INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre, Section, EstNonDisponibleWeb) VALUES
         (1790001, 1, 'AC79', @j0, '14:00', 1, 'C179', 'S179', 0),
         (1790002, 1, 'AC79', @j10, '09:00', 0, 'C179', NULL, 1),
         (1790003, 1, 'AC79', @jm1, '09:00', 1, 'C179', 'S179', 0),
         (1790004, 0, 'CB79', @j5, '10:00', 0, NULL, NULL, 0),
         (1790005, 1, 'AC79', @j10, '08:30', 1, 'C179', 'S179', 0);
-    INSERT INTO v2.APPEL_AFFAIRE VALUES (1790101, 1790001), (1790102, 1790001), (1790103, 1790003);
-    INSERT INTO v2.AUDIENCE_CABINET_SUPPRIMEE (AUDNCS_ID_AUDNCS, AUDNCS_ID_AUDNC, AUDNCS_AUDIENCE, AUDNCS_TYPE_AUD_CAB, AUDNCS_TYPE_CLASSEMENT_ADMIS,
-        AUDNCS_DATE, AUDNCS_HEURE, AUDNCS_PUBLIQUE, AUDNCS_CHAMBRE, AUDNCS_SECTION, AUDNCS_ID_JUG, AUDNCS_ID_GRASS, AUDNCS_CODE_CABINET,
-        AUDNCS_NON_DISPONIBLE_WEB, AUDNCS_DATE_DIFFUSION, AUDNCS_AUTEUR_SUPPRESSION, AUDNCS_DATE_SUPPRESSION) VALUES
+    INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
+        (1790101, 1790001, 1, 'RE79'), (1790102, 1790001, 2, 'RE79'), (1790103, 1790003, 3, 'RE79');
+    INSERT INTO pcol.AudienceSupprimee (Id, IdAudience, EstAudience, TypeAudience, TypesClassementAdmis,
+        DateAudience, Heure, EstPublique, Chambre, Section, IdJuge, IdGreffierAssermente, Cabinet,
+        EstNonDisponibleWeb, DiffuseeLe, SupprimeePar, SupprimeeLe) VALUES
         (1790401, 1790091, 1, 'AC79', 'RE79', '20260305', '14:00', 1, 'C179', 'S179', NULL, NULL, NULL, 1, '20260307', 'agent.y', '20260306'),
-        (1790402, 1790092, 0, 'CB79', NULL, '20260303', '09:00', 0, NULL, NULL, 1790201, 1790301, 'CAB79', 0, NULL, 'agent.x', '20260304'),
+        (1790402, 1790092, 0, 'CB79', NULL, '20260303', '09:00', 0, NULL, NULL, 1790201,
+         (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 1790301), 'CAB79', 0, NULL, 'agent.x', '20260304'),
         (1790403, 1790093, 0, 'CB79', NULL, '20260303', '08:00', 0, NULL, NULL, 1790202, NULL, NULL, 0, NULL, 'agent.z', '20260304');
     """, ("@j0", jour), ("@j10", jour.AddDays(10)), ("@jm1", jour.AddDays(-1)), ("@j5", jour.AddDays(5)));
 await using (var cn = new SqlConnection(greffe.Connexion))
@@ -1283,9 +1272,11 @@ await Sql("""
     INSERT INTO v2.AVANT_DIRE_DROIT VALUES ('0', 'Non (banc)');
     INSERT INTO v2.CONTRADICTOIRE VALUES ('1', 'Contradictoire (banc)');
     INSERT INTO v2.EXECUTION_PROVISOIRE VALUES ('1', 'De droit (banc)');
-    INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_TYPE_AUD_CAB, AUDNC_DATE, AUDNC_HEURE, AUDNC_PUBLIQUE, AUDNC_CHAMBRE,
-        AUDNC_NON_DISPONIBLE_WEB) VALUES (2000401, 1, 'AUD', '19900220', '14:00', 1, '2', 0), (2000402, 1, 'AUD', '19900101', NULL, 1, NULL, 0);
-    INSERT INTO v2.APPEL_AFFAIRE (APPAF_ID_APPAF, APPAF_ID_ADNC) VALUES (2000301, 2000401), (2000302, NULL), (2000303, 2000402);
+    INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre,
+        EstNonDisponibleWeb) VALUES (2000401, 1, 'AUD', '19900220', '14:00', 1, '2', 0), (2000402, 1, 'AUD', '19900101', NULL, 1, NULL, 0);
+    -- Un appel vise toujours une audience (FK_AppelAffaire_Audience, PCOL-001 ; RIG v2 l'exigeait aussi) : 2000302 est sur 2000402.
+    INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
+        (2000301, 2000401, 1, 'RE'), (2000302, 2000402, 2, 'RE'), (2000303, 2000402, 3, 'RE');
     INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_TYPE_DECISION, DCJDC_SENS_GENERAL, DCJDC_RESSORT, DCJDC_AVANT_DIRE_DROIT,
         DCJDC_CONTRADICTOIRE, DCJDC_EXECUTION_PROVISOIRE, DCJDC_DATE, DCJDC_DATE_PREVUE, DCJDC_DECISION_PUBLIQUE, DCJDC_DEBAT_PUBLIC,
         DCJDC_ID_APPAF_DELIBERER, DCJDC_ID_APPAF_PRONONCER) VALUES
@@ -1318,10 +1309,10 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         + $"mesures par numero d'ordre ({alpha})");
     var sansAudience = reda.Lignes.Single(d => d.Id == 2000204);
     var sansRien = reda.Lignes.Single(d => d.Id == 2000202);
-    Exiger(sansAudience is { Prononce: LectureRedaction.AppelSansAudience, MiseEnDelibere: "", Ressort: "9", MesureInstruction: false, Documents: 0, Mesures.Length: 0 }
+    Exiger(sansAudience is { Prononce: "01/01/1990", MiseEnDelibere: "", Ressort: "9", MesureInstruction: false, Documents: 0, Mesures.Length: 0 }
            && reda.Lignes.Single(d => d.Id == 2000205) is { Prononce: "01/01/1990", Documents: 1 }
            && sansRien is { TypeDecision: "", Ressort: "", ExecutionProvisoire: "0", MiseEnDelibere: "", Prononce: "" },
-        "redaction : appel sans audience -> le titre de RIG v2 ; audience sans heure ni chambre -> la date seule ; code sans libelle -> le code ; "
+        "redaction : audience sans heure ni chambre -> la date seule (un appel sans audience n'existe plus : cle etrangere) ; code sans libelle -> le code ; "
         + "sans appel -> vide");
     var redaDeux = await LectureRedaction.LireAsync(cn, CancellationToken.None, plafond: 2);
     Exiger(redaDeux.Lignes.Length == 2 && redaDeux.Total == 6, $"redaction : plafond 2 -> deux decisions, total 6 ({redaDeux.Lignes.Length}, {redaDeux.Total})");
@@ -1394,11 +1385,12 @@ await Sql("""
         (1911003, '1971R00003', '19710315', NULL, NULL), (1911004, '1971J00004', '19710401', NULL, NULL),
         (1911005, '1971IP0005', '19710305', NULL, NULL), (1911006, '1971OP0006', '19700101', '9S2', NULL),
         (1911007, '1971JC0007', '19700101', '9S1', NULL), (1911008, '1970IP0008', '19700101', NULL, NULL);
-    INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_TYPE_AUD_CAB, AUDNC_DATE, AUDNC_PUBLIQUE, AUDNC_NON_DISPONIBLE_WEB) VALUES
+    INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, EstPublique, EstNonDisponibleWeb) VALUES
         (1911201, 1, 'B9', '19710320', 1, 0), (1911202, 1, 'B9', '19710301', 1, 0), (1911203, 1, 'B9', '19710321', 1, 0),
         (1911204, 1, 'B9', '19710322', 1, 0), (1911205, 1, 'B9', '19710402', 1, 0), (1911206, 1, 'B9', '19710325', 1, 0);
-    INSERT INTO v2.APPEL_AFFAIRE (APPAF_ID_APPAF, APPAF_ID_ADNC) VALUES
-        (1911301, 1911201), (1911302, 1911202), (1911303, 1911203), (1911304, 1911204), (1911305, 1911205), (1911306, 1911206);
+    INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
+        (1911301, 1911201, 1, 'RE'), (1911302, 1911202, 2, 'RE'), (1911303, 1911203, 3, 'RE'), (1911304, 1911204, 4, 'RE'),
+        (1911305, 1911205, 5, 'RE'), (1911306, 1911206, 6, 'RE');
     INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_TYPE_DECISION, DCJDC_ID_APPAF_PRONONCER, DCJDC_ID_APPAF_DELIBERER,
         DCJDC_DATE, DCJDC_DATE_PREVUE) VALUES
         (1911101, 1911001, 'JF', 1911301, 1911302, NULL, NULL), (1911102, 1911002, 'JF', 1911303, 1911303, NULL, NULL),

@@ -475,12 +475,12 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, d.DCJDC_ETAT_REDACTION,
                    d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, td.R_TYPEDECISI_NUM_REPERTOIRE, td.R_TYPEDECISI_CODE_EVE_PRO, doc.DCMDS_CODE_MODELE_DOCUMENT,
-                   d.DCJDC_ID_APPAF_DELIBERER, d.DCJDC_ID_APPAF_PRONONCER, apr.AUDNC_DATE AS Prononce, {modeleType} AS ModeleType
+                   d.DCJDC_ID_APPAF_DELIBERER, d.DCJDC_ID_APPAF_PRONONCER, apr.DateAudience AS Prononce, {modeleType} AS ModeleType
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
             LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-            LEFT JOIN v2.APPEL_AFFAIRE AS app ON app.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
-            LEFT JOIN v2.AUDIENCE_CABINET AS apr ON apr.AUDNC_ID_ADNC = app.APPAF_ID_ADNC
+            LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
+            LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
             OUTER APPLY (SELECT TOP (1) x.DCMDS_CODE_MODELE_DOCUMENT FROM v2.DOCUMENT_DOSSIER AS x
                          WHERE x.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC AND x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' ORDER BY x.DCMDS_ID_DCMDS DESC) AS doc
             WHERE d.DCJDC_ID_DCJDC = @id AND d.DCJDC_ETAT_REDACTION IN ('0', '1', '2', '3') AND d.DCJDC_TYPE_DECISION IS NOT NULL
@@ -561,8 +561,8 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
     {
         var trouves = new List<int>();
         await using (var r = await geste.LireAsync("""
-            SELECT ap.APPAF_ID_APPAF FROM v2.APPEL_AFFAIRE AS ap JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC
-            WHERE ap.APPAF_ID_INSTN = @i AND CONVERT(date, a.AUDNC_DATE) = @jour ORDER BY ap.APPAF_ID_APPAF
+            SELECT ap.Id FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
+            WHERE ap.IdInstance = @i AND CONVERT(date, a.DateAudience) = @jour ORDER BY ap.Id
             """, ct, new SqlParameter("@i", d.IdInstance), new SqlParameter("@jour", jour)))
             while (await r.ReadAsync(ct)) trouves.Add(Convert.ToInt32(r[0], CultureInfo.InvariantCulture));
         return trouves.Count switch

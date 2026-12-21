@@ -70,7 +70,9 @@ internal static partial class StatistiquesInternes
         return (du, au, volet, niveau);
     }
 
-    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(PROCEDURE_COLLECTIVE|INSTANCE|CODE_ACTE_PROCE|EVENEMENT_PROCEDURE|NATURE_AFFAIRE|DECISION_JUDICIAIRE|SOUS_RUBRIQUE_NAF|ETABLISSEMENT_PC|EQUIV_NAF|CODE_CLOTURE|APPEL_AFFAIRE|AUDIENCE_CABINET|CHIFFRES_PC)\b",
+    // Les tables du SQL de RIG v2 encore dans le schema v2 (prefixees « v2. » a la lecture). Les appels et les audiences sont au modele neuf
+    // (pcol.AppelAffaire, pcol.Audience : lot 6 du plan-ed72ac5b) : Jugements les nomme sous leurs noms V3.
+    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(PROCEDURE_COLLECTIVE|INSTANCE|CODE_ACTE_PROCE|EVENEMENT_PROCEDURE|NATURE_AFFAIRE|DECISION_JUDICIAIRE|SOUS_RUBRIQUE_NAF|ETABLISSEMENT_PC|EQUIV_NAF|CODE_CLOTURE|CHIFFRES_PC)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TablesV2();
 
@@ -83,7 +85,7 @@ internal static partial class StatistiquesInternes
     private const string Fj = "(INSTN_NUM_ROLE LIKE '[0-9][0-9][0-9][0-9][F,J][0-9]%')";
     private const string Enroles = "SELECT COUNT(distinct INSTN_ID_INSTN) AS NB FROM INSTANCE WITH (NOLOCK) WHERE (INSTN_DATE_ENROLEMENT BETWEEN {DU} AND {AU}) AND ";
     private const string Jugements = "SELECT COUNT(DISTINCT INSTANCE.INSTN_ID_INSTN) AS NB FROM INSTANCE WITH (NOLOCK) INNER JOIN DECISION_JUDICIAIRE WITH (NOLOCK) ON INSTN_ID_INSTN = DCJDC_ID_INSTN INNER JOIN " +
-        "APPEL_AFFAIRE WITH (NOLOCK) ON DCJDC_ID_APPAF_PRONONCER = APPAF_ID_APPAF INNER JOIN AUDIENCE_CABINET WITH (NOLOCK) ON APPAF_ID_ADNC = AUDNC_ID_ADNC WHERE ";
+        "pcol.AppelAffaire AS ap WITH (NOLOCK) ON DCJDC_ID_APPAF_PRONONCER = ap.Id INNER JOIN pcol.Audience AS au WITH (NOLOCK) ON ap.IdAudience = au.Id WHERE ";
     private const string Decisions = "SELECT COUNT(DISTINCT INSTANCE.INSTN_ID_INSTN) AS NB FROM INSTANCE WITH (NOLOCK) INNER JOIN DECISION_JUDICIAIRE WITH (NOLOCK) ON INSTN_ID_INSTN = DCJDC_ID_INSTN WHERE ";
     private const string Pcs = "SELECT COUNT(DISTINCT PRCLL_ID_PRCLL) as NB FROM PROCEDURE_COLLECTIVE WITH (NOLOCK) WHERE ";
     private const string SansLiji = " AND (PRCLL_CODE_SOLUTION IS NULL OR NOT (PRCLL_CODE_SOLUTION LIKE 'LIJI%')) AND (PRCLL_CODE_SOLUTION_2 IS NULL OR PRCLL_CODE_SOLUTION_2 NOT LIKE 'LIJI%')";
@@ -105,10 +107,10 @@ internal static partial class StatistiquesInternes
         (SJ, "Affaires en file R enrôlées", Enroles + "(INSTN_NUM_ROLE LIKE '%[0-9][R][0-9]%')"),
         (SJ, "Affaires en file J enrôlées", Enroles + "(INSTN_NUM_ROLE LIKE '%[0-9][J][0-9]%')"),
         (SJ, "Affaires en file F enrôlées", Enroles + "(INSTN_NUM_ROLE LIKE '%[0-9][F][0-9]%')"),
-        (SJ, "Jugement après instruction", Jugements + Fj + " AND (DCJDC_TYPE_DECISION IN ({INSTR})) AND (DCJDC_ID_APPAF_PRONONCER <> DCJDC_ID_APPAF_DELIBERER) AND (AUDNC_DATE BETWEEN {DU} AND {AU})"),
-        (SJ, "Jugement sur siège", Jugements + Fj + " AND (DCJDC_TYPE_DECISION IN ({SIEGE})) AND (DCJDC_ID_APPAF_PRONONCER = DCJDC_ID_APPAF_DELIBERER) AND (AUDNC_DATE BETWEEN {DU} AND {AU})"),
-        (SJ, "Autres", Jugements + Fj + " AND (DCJDC_TYPE_DECISION NOT IN ({INSTR},{SIEGE})) AND (AUDNC_DATE BETWEEN {DU} AND {AU})"),
-        (SJ, "Ordonnances de référé", Jugements + "(INSTN_NUM_ROLE LIKE '[0-9][0-9][0-9][0-9][R][0-9]%') AND (AUDNC_DATE BETWEEN {DU} AND {AU})"),
+        (SJ, "Jugement après instruction", Jugements + Fj + " AND (DCJDC_TYPE_DECISION IN ({INSTR})) AND (DCJDC_ID_APPAF_PRONONCER <> DCJDC_ID_APPAF_DELIBERER) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
+        (SJ, "Jugement sur siège", Jugements + Fj + " AND (DCJDC_TYPE_DECISION IN ({SIEGE})) AND (DCJDC_ID_APPAF_PRONONCER = DCJDC_ID_APPAF_DELIBERER) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
+        (SJ, "Autres", Jugements + Fj + " AND (DCJDC_TYPE_DECISION NOT IN ({INSTR},{SIEGE})) AND (au.DateAudience BETWEEN {DU} AND {AU})"),
+        (SJ, "Ordonnances de référé", Jugements + "(INSTN_NUM_ROLE LIKE '[0-9][0-9][0-9][0-9][R][0-9]%') AND (au.DateAudience BETWEEN {DU} AND {AU})"),
         (SJ, "Injonctions de payer", Decisions + "(INSTN_NUM_ROLE LIKE '[0-9][0-9][0-9][0-9]IP[0-9]%') AND (IsNull(DCJDC_DATE,DCJDC_DATE_PREVUE) BETWEEN {DU} AND {AU})"),
         (SJ, "Ordonnances sur requête", Decisions + "(INSTN_NUM_ROLE LIKE '[0-9][0-9][0-9][0-9]OP[0-9]%') AND (IsNull(DCJDC_DATE,DCJDC_DATE_PREVUE) BETWEEN {DU} AND {AU})"),
         (PC, "Ouvertures de procédures RJ", Pcs + "(PRCLL_EXTERIEUR = 0) AND (PRCLL_DATE_OUVERTURE BETWEEN {DU} AND {AU}) AND (PRCLL_DATE_SAUVEGARDE IS NULL)" + SansLiji),

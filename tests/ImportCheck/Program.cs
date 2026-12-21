@@ -26,6 +26,8 @@ using RigV3.Serveur.Import;
 //      hors du poste, une commande mal formee : refuses avant toute ecriture.
 //   G. Un domaine qui grandit (migre par sous-domaines, lot 5) : donnees-dev importe sa table nouvelle seule, liee a une table deja
 //      importee ; puis plus rien a faire ; un import explicite sans --refaire est refuse.
+//   H. Le controle des jours (lot 6) : chaque date relue ligne a ligne ; un jour decale et une heure perdue sont des ecarts nommes ; un
+//      controle de jour sur une colonne de texte est refuse.
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
 
@@ -251,6 +253,38 @@ Exiger(code == 2 && sortie.Contains("deja importe"), $"G. import explicite sans 
 Exiger(code == 0 && sortie.Contains("controles : 7, ecarts : 0"), $"G. --controle-seul : les trois tables, 7 controles, aucun ecart (code {code})");
 if (code != 0) Console.WriteLine(sortie);
 
+// --- H. Le controle des jours (lot 6 : le jour d'une audience, d'un jugement) ---------------------------------------------------------------
+// TableImport.Jours relit chaque ligne : (IdV2, date). Jumeau accepte : les dates V2 (a 3 ms pres de minuit) egales dans la V3 datetime2(3).
+// Rouges : un jour decale d'une ligne ; une heure perdue (la date V3 ramenee au jour, ce que ferait une colonne date sur une date V2 qui
+// porte une heure) ; et la declaration d'un controle de jour sur une colonne de texte, refusee avant toute lecture.
+DomaineEssai.AvecJours = true;
+(code, sortie) = await Outil(Bases("--controle-seul"));
+Exiger(code == 0 && sortie.Contains("controles : 8, ecarts : 0"), $"H. controle des jours sur les dates gardees (jumeau accepte) : 8 controles, aucun ecart (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+foreach (var (alterer, retablir, nom, attendu) in new[]
+{
+    ("UPDATE ess.Facture SET DateFacture = DATEADD(day, 1, DateFacture) WHERE IdV2 = 7;", "UPDATE ess.Facture SET DateFacture = DATEADD(day, -1, DateFacture) WHERE IdV2 = 7;",
+     "un jour decale", "« 7 -> 2026-01-09 00:00:00.0030000 »"),
+    ("UPDATE ess.Facture SET DateFacture = CAST(DateFacture AS date) WHERE IdV2 = 7;", "UPDATE ess.Facture SET DateFacture = DATEADD(millisecond, 3, DateFacture) WHERE IdV2 = 7;",
+     "une heure perdue (ramenee au jour)", "« 7 -> 2026-01-08 »"),
+})
+{
+    await Executer(v3.Connexion, alterer);
+    (code, sortie) = await Outil(Bases("--controle-seul"));
+    Exiger(code == 1 && sortie.Contains("ess.Facture — jours DateFacture :") && sortie.Contains(attendu),
+           $"H. contre-epreuve « {nom} » doit etre ROUGE : code {code} (attendu 1), ecart « ess.Facture — jours DateFacture » citant {attendu}");
+    Montrer(sortie, "ess.Facture — jours DateFacture");
+    await Executer(v3.Connexion, retablir);
+}
+DomaineEssai.Defaut = Defaut.JourSurTexte;
+(code, sortie) = await Outil(Bases("--controle-seul"));
+DomaineEssai.Defaut = null;
+Exiger(code == 2 && sortie.Contains("ess.Facture.NumeroFacture : controle de jour sur une colonne nvarchar"),
+       $"H. un controle de jour declare sur une colonne de texte : refuse avant toute lecture (code {code}, attendu 2)");
+(code, sortie) = await Outil(Bases("--controle-seul"));
+Exiger(code == 0 && sortie.Contains("controles : 8, ecarts : 0") && await Etat() == etatBon, $"H. dates retablies : de nouveau aucun ecart (code {code})");
+DomaineEssai.AvecJours = false;
+
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
        "fin : aucun instantane laisse, la base V3 egale a la V2 (controle seul sans ecart)");
@@ -282,7 +316,7 @@ static async Task<object?> Valeur(string connexion, string sql)
 static async Task<string> Texte(string connexion, string sql) => Convert.ToString(await Valeur(connexion, sql), System.Globalization.CultureInfo.InvariantCulture) ?? "";
 
 /// <summary>Les defauts que le banc reinjecte dans la regle d'essai (contre-epreuves) ; null : la regle juste.</summary>
-public enum Defaut { LignePerdue, MontantChange, NumeroChange, SansSomme, SansIdV2 }
+public enum Defaut { LignePerdue, MontantChange, NumeroChange, SansSomme, SansIdV2, JourSurTexte }
 
 /// <summary>
 /// LE DOMAINE D'ESSAI « ess », declare ici et nulle part ailleurs : exemple complet d'une declaration de domaine
@@ -295,6 +329,9 @@ public sealed class DomaineEssai : IReglesImport
 
     /// <summary>Le domaine grandi (section G) : une table de plus, ess.Note.</summary>
     public static bool AvecNote { get; set; }
+
+    /// <summary>Le controle des jours de la date des factures (section H).</summary>
+    public static bool AvecJours { get; set; }
 
     public string Domaine => "ess";
 
@@ -313,6 +350,7 @@ public sealed class DomaineEssai : IReglesImport
                 Sommes = Defaut == global::Defaut.SansSomme ? [] : [new ControleColonne("MontantTtc", "SELECT SUM(FACT_MONTANT) FROM dbo.FACTURE")],
                 Numeros = [new ControleColonne("NumeroFacture", "SELECT FACT_NUMERO FROM dbo.FACTURE")],
                 Liens = [new LienImport("IdClient", "SELECT FACT_ID, FACT_CLIENT FROM dbo.FACTURE")],
+                Jours = !AvecJours ? [] : [new ControleColonne(Defaut == global::Defaut.JourSurTexte ? "NumeroFacture" : "DateFacture", "SELECT FACT_ID, FACT_DATE FROM dbo.FACTURE")],
             };
             if (AvecNote)
                 yield return new TableImport("ess.Note", "SELECT NOTE_ID AS IdV2, NOTE_TEXTE AS Texte, NOTE_CLIENT AS IdClient FROM dbo.NOTE", "SELECT COUNT(*) FROM dbo.NOTE")

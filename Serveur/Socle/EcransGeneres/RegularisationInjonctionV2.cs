@@ -450,12 +450,12 @@ internal static class RegularisationInjonctionV2
         int? appel = null;
         string? noteAppel = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) aa.APPAF_ID_APPAF, aa.APPAF_NOTE_AUDIENCE FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS c ON c.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-            WHERE aa.APPAF_ID_INSTN = @i AND c.AUDNC_DATE >= @jour ORDER BY c.AUDNC_DATE DESC, aa.APPAF_ID_APPAF DESC
+            SELECT TOP (1) aa.Id, aa.NoteAudience FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS c ON c.Id = aa.IdAudience
+            WHERE aa.IdInstance = @i AND c.DateAudience >= @jour ORDER BY c.DateAudience DESC, aa.Id DESC
             """, ct, new SqlParameter("@i", p.IdInstance), new SqlParameter("@jour", geste.Maintenant.Date)))
-            if (await r.ReadAsync(ct)) { appel = r.GetInt32(0); noteAppel = FormeLigne.Texte(r, "APPAF_NOTE_AUDIENCE"); }
+            if (await r.ReadAsync(ct)) { appel = r.GetInt32(0); noteAppel = FormeLigne.Texte(r, "NoteAudience"); }
         if (appel is not { } a) return;
-        await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_TYPE_CLASSEMENT = 'RET', APPAF_CODE_PLUMITIF = @p WHERE APPAF_ID_APPAF = @id", ct,
+        await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET TypeClassement = 'RET', CodePlumitif = @p WHERE Id = @id", ct,
             new SqlParameter("@p", plumitif), new SqlParameter("@id", a));
         var note = p.Origine == Origine.Npai ? "Retrait du rôle suite à retour NPAI " : "Retrait du rôle suite à dépôt dans le délai " + p.Nature;
         var ajout = noteAppel is { Length: > 0 } n ? n + ". " + note : note;

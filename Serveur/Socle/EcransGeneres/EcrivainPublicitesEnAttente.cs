@@ -267,8 +267,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) dj.DCJDC_ID_DCJDC, dj.DCJDC_ETAT_REDACTION
             FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p
-            JOIN v2.APPEL_AFFAIRE AS ad ON ad.APPAF_ID_APPAF = p.EVNPA_ID_APPAF_DELIBERER
-            JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = ad.APPAF_ID_INSTN
+            JOIN pcol.AppelAffaire AS ad ON ad.Id = p.EVNPA_ID_APPAF_DELIBERER
+            JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = ad.IdInstance
                  AND (dj.DCJDC_ID_APPAF_DELIBERER = p.EVNPA_ID_APPAF_DELIBERER OR dj.DCJDC_ID_APPAF_PRONONCER = p.EVNPA_ID_APPAF_PRONONCER)
             WHERE p.EVNPA_ID_EVNPA = @id AND p.EVNPA_ID_APPAF_PRONONCER IS NOT NULL
             ORDER BY CASE WHEN dj.DCJDC_ID_APPAF_DELIBERER = p.EVNPA_ID_APPAF_DELIBERER AND dj.DCJDC_ID_APPAF_PRONONCER = p.EVNPA_ID_APPAF_PRONONCER THEN 0 ELSE 1 END,
@@ -284,13 +284,13 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT p.EVNPA_ID_EVNPA, p.EVNPA_CODE_EVE_PRO, p.EVNPA_TEXTE_MOF, p.EVNPA_TEXTE_BODACC, p.EVNPA_NOM_JAL, p.EVNPA_DATE_TRAITEMENT,
                    p.EVNPA_EP_FUTUR_PC_A_CREER, p.EVNPA_DATE_PACT, p.EVNPA_ID_EVNPR_INST, p.EVNPA_ID_EVNPR_PC,
-                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, pc.PRCLL_ID_PRCLL, pc.PRCLL_NUM_PC, ap.AUDNC_DATE AS DateEp
+                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, pc.PRCLL_ID_PRCLL, pc.PRCLL_NUM_PC, ap.DateAudience AS DateEp
             FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p WITH (UPDLOCK)
-            JOIN v2.APPEL_AFFAIRE AS ad ON ad.APPAF_ID_APPAF = p.EVNPA_ID_APPAF_DELIBERER
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.APPAF_ID_INSTN
+            JOIN pcol.AppelAffaire AS ad ON ad.Id = p.EVNPA_ID_APPAF_DELIBERER
+            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.IdInstance
             LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-            LEFT JOIN v2.APPEL_AFFAIRE AS apr ON apr.APPAF_ID_APPAF = p.EVNPA_ID_APPAF_PRONONCER
-            LEFT JOIN v2.AUDIENCE_CABINET AS ap ON ap.AUDNC_ID_ADNC = apr.APPAF_ID_ADNC
+            LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.EVNPA_ID_APPAF_PRONONCER
+            LEFT JOIN pcol.Audience AS ap ON ap.Id = apr.IdAudience
             WHERE p.EVNPA_ID_EVNPA = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;

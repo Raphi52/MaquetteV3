@@ -50,13 +50,13 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
                v.DSSRC_NUM_GESTION, v.LRARI_NUM_LRAR, v.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
                cit.EVNPR_DATE AS DateCitation, sig.EVNPR_TEXTE AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM (
-            SELECT DISTINCT a.AUDNC_ID_ADNC, i.INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
+            SELECT DISTINCT a.Id, i.INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
                    g.Id AS IdDiligence, r.Id AS IdRelance, e.EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.EXRCC_ID_EXRCC, ex.EXRCC_DATE_CLOTURE,
                    g.NatureDiligence, i.INSTN_NUM_ROLE, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
                    l.LRARI_NUM_LRAR, de.DMNED_DATE_CREATION, i.INSTN_NOM_COURANT
-            FROM v2.AUDIENCE_CABINET AS a
-            JOIN v2.APPEL_AFFAIRE AS aa ON aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
+            FROM pcol.Audience AS a
+            JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
+            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
             JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED =
                 (SELECT TOP (1) dd.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS dd JOIN v2.LRAR_INFOS AS ll ON dd.DMNED_NUM_LRAR = ll.LRARI_NUM_LRAR
@@ -69,7 +69,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
             LEFT JOIN rec.DossierRcs AS s ON s.Id = ar.IdDossier
             {{AudiencesV2.Jointures}}
             WHERE /*filtre*/) AS v
-        JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = v.AUDNC_ID_ADNC
+        JOIN pcol.Audience AS a ON a.Id = v.Id
         JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = v.LRARI_NUM_LRAR
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = l.LRARI_TYPE_DATE
         OUTER APPLY (SELECT TOP (1) c.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = v.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO = @citation
@@ -77,7 +77,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
         OUTER APPLY (SELECT TOP (1) c.EVNPR_TEXTE FROM v2.EVENEMENT_PROCEDURE AS c WHERE c.EVNPR_ID_INSTN = v.INSTN_ID_INSTN AND c.EVNPR_CODE_EVE_PRO = @signification
                      ORDER BY c.EVNPR_NUM_ORDRE, c.EVNPR_ID_EVNPR) AS sig
         {{AudiencesV2.Jointures}}
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC, v.INSTN_NUM_ROLE, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
+        ORDER BY a.DateAudience, a.Heure, a.Id, v.INSTN_NUM_ROLE, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

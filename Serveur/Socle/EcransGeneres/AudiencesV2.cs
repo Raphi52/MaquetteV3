@@ -30,21 +30,21 @@ internal static class AudiencesV2
     /// <summary>Le libelle d'une audience (GetInfosAudience, AudienceCabinet.cs:1105-1129), en SQL : les alias a (AUDIENCE_CABINET),
     /// ch (CHAMBRE), se (SECTION), jc (JUGE du cabinet) doivent etre joints par <see cref="Jointures"/>.</summary>
     internal const string Libelle = """
-        CASE WHEN a.AUDNC_AUDIENCE = 0
-             THEN 'Cabinet du ' + ISNULL(CONVERT(varchar(10), a.AUDNC_DATE, 103), '') + ' à ' + ISNULL(a.AUDNC_HEURE, '') + ' - '
+        CASE WHEN a.EstAudience = 0
+             THEN 'Cabinet du ' + ISNULL(CONVERT(varchar(10), a.DateAudience, 103), '') + ' à ' + ISNULL(a.Heure, '') + ' - '
                   + ISNULL(LTRIM(RTRIM(jc.JUG_NOM + ISNULL(' ' + jc.JUG_PRENOM, ''))), '')
-             ELSE 'Audience du ' + ISNULL(CONVERT(varchar(10), a.AUDNC_DATE, 103), '') + ' à ' + ISNULL(a.AUDNC_HEURE, '') + ' - '
-                  + CASE WHEN se.R_SECTION_VALEUR IS NOT NULL THEN 'Section ' + se.R_SECTION_LIBELLE_ECRAN + ' (' + a.AUDNC_SECTION + ')'
-                         WHEN ch.R_CHAMBRE_VALEUR IS NOT NULL THEN 'Chambre ' + ch.R_CHAMBRE_LIBELLE_ECRAN + ' (' + a.AUDNC_CHAMBRE + ')'
+             ELSE 'Audience du ' + ISNULL(CONVERT(varchar(10), a.DateAudience, 103), '') + ' à ' + ISNULL(a.Heure, '') + ' - '
+                  + CASE WHEN se.Code IS NOT NULL THEN 'Section ' + se.LibelleEcran + ' (' + a.Section + ')'
+                         WHEN ch.Code IS NOT NULL THEN 'Chambre ' + ch.LibelleEcran + ' (' + a.Chambre + ')'
                          ELSE '' END
         END
         """;
 
     /// <summary>Les jointures du libelle (alias a = AUDIENCE_CABINET).</summary>
     internal const string Jointures = """
-        LEFT JOIN v2.CHAMBRE AS ch ON ch.R_CHAMBRE_VALEUR = a.AUDNC_CHAMBRE
-        LEFT JOIN v2.SECTION AS se ON se.R_SECTION_VALEUR = a.AUDNC_SECTION
-        LEFT JOIN v2.JUGE AS jc ON jc.JUG_ID_JUG = a.AUDNC_ID_JUG
+        LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
+        LEFT JOIN pcol.Section AS se ON se.Code = a.Section
+        LEFT JOIN v2.JUGE AS jc ON jc.JUG_ID_JUG = a.IdJuge
         """;
 
     /// <summary>Le mode « Audience » (AUDNC_AUDIENCE = 1) ou « Cabinet » (0) d'un critere saisi ; null s'il n'est ni l'un ni l'autre.</summary>
@@ -95,13 +95,13 @@ internal static class AudiencesV2
         var jour = Date(recherche?.Critere(critereDate));
         parametres.Add(new SqlParameter("@du", jour ?? du));
         parametres.Add(new SqlParameter("@au", (jour ?? au).AddDays(1)));
-        filtres.Add("a.AUDNC_DATE >= @du AND a.AUDNC_DATE < @au");
+        filtres.Add("a.DateAudience >= @du AND a.DateAudience < @au");
         var mode = critereMode is null ? null : Mode(recherche?.Critere(critereMode));
         parametres.Add(new SqlParameter("@mode", mode ?? modeParDefaut));
-        filtres.Add("a.AUDNC_AUDIENCE = @mode");
+        filtres.Add("a.EstAudience = @mode");
         if (critereChambre is not null && recherche?.Critere(critereChambre) is { } chambre)
         {
-            filtres.Add("(a.AUDNC_CHAMBRE = @chambre OR a.AUDNC_SECTION = @chambre OR ch.R_CHAMBRE_LIBELLE_ECRAN LIKE @chambreLike OR se.R_SECTION_LIBELLE_ECRAN LIKE @chambreLike)");
+            filtres.Add("(a.Chambre = @chambre OR a.Section = @chambre OR ch.LibelleEcran LIKE @chambreLike OR se.LibelleEcran LIKE @chambreLike)");
             parametres.Add(new SqlParameter("@chambre", chambre));
             parametres.Add(new SqlParameter("@chambreLike", FormeLigne.Contient(chambre)));
         }

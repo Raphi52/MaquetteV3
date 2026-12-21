@@ -45,29 +45,29 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
     // Les appels de l'audience choisie (le filtre se pose a la place de /*filtre*/, dans les deux branches). Pas de WITH : la porte de
     // lecture V2 n'admet qu'une requete qui commence par SELECT (LectureV2.ExigerLecture).
     private const string Appels = $$"""
-        (SELECT a.AUDNC_ID_ADNC, a.AUDNC_DATE, {{AudiencesV2.Libelle}} AS Audience, ap.APPAF_ID_APPAF, ap.APPAF_ID_INSTN, ap.APPAF_NUM_APPEL,
+        (SELECT a.Id AS IdAudience, a.DateAudience, {{AudiencesV2.Libelle}} AS Audience, ap.Id, ap.IdInstance, ap.NumeroAppel,
                 CONVERT(bit, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0)) AS Prononce
-         FROM v2.AUDIENCE_CABINET AS a
+         FROM pcol.Audience AS a
          {{AudiencesV2.Jointures}}
-         JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-         LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ap.APPAF_TYPE_CLASSEMENT
+         JOIN pcol.AppelAffaire AS ap ON ap.IdAudience = a.Id
+         LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ap.TypeClassement
          WHERE /*filtre*/)
         """;
 
     private const string Requete = $$"""
-        SELECT TOP (@plafond) u.DCJDC_ID_DCJDC, u.Audience, u.APPAF_NUM_APPEL, d.DCJDC_ETAT_REDACTION, d.DCJDC_CAT_DECISION, d.DCJDC_NUM_REPERTOIRE,
+        SELECT TOP (@plafond) u.DCJDC_ID_DCJDC, u.Audience, u.NumeroAppel, d.DCJDC_ETAT_REDACTION, d.DCJDC_CAT_DECISION, d.DCJDC_NUM_REPERTOIRE,
                d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, td.R_TYPEDECISI_LIBELLE_ECRAN, er.R_ETATREDACT_LIBELLE_ECRAN,
                COUNT(*) OVER () AS Total
         FROM (
-            SELECT dj.*, ROW_NUMBER() OVER (PARTITION BY dj.DCJDC_ID_DCJDC ORDER BY dj.AUDNC_DATE, dj.Prononce DESC, dj.APPAF_NUM_APPEL) AS Rang
+            SELECT dj.*, ROW_NUMBER() OVER (PARTITION BY dj.DCJDC_ID_DCJDC ORDER BY dj.DateAudience, dj.Prononce DESC, dj.NumeroAppel) AS Rang
             FROM (
                 SELECT ap.*, d.DCJDC_ID_DCJDC FROM {{Appels}} AS ap
-                JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_APPAF_PRONONCER = ap.APPAF_ID_APPAF
+                JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_APPAF_PRONONCER = ap.Id
                 WHERE d.DCJDC_ETAT_REDACTION IN ('0', '1', '2', '3') AND d.DCJDC_TYPE_DECISION IS NOT NULL
-                  AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_APPAF_PRONONCER = ap.APPAF_ID_APPAF) = 1
+                  AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_APPAF_PRONONCER = ap.Id) = 1
                 UNION ALL
                 SELECT ap.*, d.DCJDC_ID_DCJDC FROM {{Appels}} AS ap
-                JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_INSTN = ap.APPAF_ID_INSTN AND d.DCJDC_ID_APPAF_PRONONCER IS NULL
+                JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_INSTN = ap.IdInstance AND d.DCJDC_ID_APPAF_PRONONCER IS NULL
                 JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION AND t.R_TYPEDECISI_DECISION_AVEC_REDACTION = 1
             ) AS dj
         ) AS u
@@ -76,7 +76,7 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
         LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
         LEFT JOIN v2.ETAT_REDACTION AS er ON er.R_ETATREDACT_VALEUR = d.DCJDC_ETAT_REDACTION
         WHERE u.Rang = 1 /*texte*/
-        ORDER BY u.AUDNC_DATE, u.AUDNC_ID_ADNC, u.Prononce DESC, u.APPAF_NUM_APPEL, d.DCJDC_ID_DCJDC
+        ORDER BY u.DateAudience, u.IdAudience, u.Prononce DESC, u.NumeroAppel, d.DCJDC_ID_DCJDC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -99,7 +99,7 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
     {
         var etat = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION");
         var minute = FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE");
-        var appel = FormeLigne.Texte(r, "APPAF_NUM_APPEL");
+        var appel = FormeLigne.Texte(r, "NumeroAppel");
         var precisions = FormeLigne.Joindre($"Rôle {FormeLigne.Texte(r, "INSTN_NUM_ROLE")}", FormeLigne.Texte(r, "R_TYPEDECISI_LIBELLE_ECRAN"),
             FormeLigne.Texte(r, "R_ETATREDACT_LIBELLE_ECRAN") is { Length: > 0 } e ? e : $"état de rédaction {etat}",
             minute.Length > 0 ? $"minute {minute}" : null, FormeLigne.Texte(r, "Audience").TrimEnd(' ', '-'), appel.Length > 0 ? $"appel {appel}" : null);

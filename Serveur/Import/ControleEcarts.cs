@@ -68,6 +68,16 @@ internal static class ControleEcarts
                 if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
                     Ecart($"liens {l.Colonne}", $"{l2.Count} lien(s)", $"{l3.Count} lien(s)", d + $" (paire : IdV2 de la ligne -> IdV2 de la ligne visee dans {visee.Nom})");
             }
+
+            // Les jours : chaque ligne garde sa date, au jour pres, sans heure perdue (ValeurImport.Jour).
+            foreach (var j in r.Table.Jours)
+            {
+                controles++;
+                var l2 = await ListeV2Async(v2, j.SourceV2, 2, ct, ValeurImport.Jour);
+                var l3 = await ListeV3Async(v3, tx, $"SELECT IdV2, {TableV3.Q(j.Colonne)} FROM {t.NomSql} WHERE {filtre};", tableV2, 2, ct, ValeurImport.Jour);
+                if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
+                    Ecart($"jours {j.Colonne}", $"{l2.Count} date(s)", $"{l3.Count} date(s)", d + " (paire : IdV2 de la ligne -> sa date)");
+            }
         }
         return (ecarts, controles);
     }
@@ -108,22 +118,24 @@ internal static class ControleEcarts
         return v is DBNull ? null : v;
     }
 
-    private static async Task<List<string?>> ListeV2Async(SqlConnection v2, string sql, int colonnes, CancellationToken ct)
+    private static async Task<List<string?>> ListeV2Async(SqlConnection v2, string sql, int colonnes, CancellationToken ct, Func<object?, string?>? seconde = null)
     {
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, v2) { CommandTimeout = 0 };
-        return await LireAsync(cmd, colonnes, ct);
+        return await LireAsync(cmd, colonnes, seconde ?? ValeurImport.Cle, ct);
     }
 
-    private static async Task<List<string?>> ListeV3Async(SqlConnection v3, SqlTransaction? tx, string sql, string? tableV2, int colonnes, CancellationToken ct)
+    private static async Task<List<string?>> ListeV3Async(SqlConnection v3, SqlTransaction? tx, string sql, string? tableV2, int colonnes, CancellationToken ct,
+        Func<object?, string?>? seconde = null)
     {
         await using var cmd = new SqlCommand(sql, v3, tx) { CommandTimeout = 0 };
         if (tableV2 is not null) cmd.Parameters.Add(new SqlParameter("@tableV2", System.Data.SqlDbType.NVarChar, 128) { Value = tableV2 });
-        return await LireAsync(cmd, colonnes, ct);
+        return await LireAsync(cmd, colonnes, seconde ?? ValeurImport.Cle, ct);
     }
 
-    /// <summary>Une colonne : la valeur exacte. Deux : « cle -> cle visee » (cles comparees comme SQL Server les joint).</summary>
-    private static async Task<List<string?>> LireAsync(SqlCommand cmd, int colonnes, CancellationToken ct)
+    /// <summary>Une colonne : la valeur exacte. Deux : « cle -> seconde valeur » (cle comparee comme SQL Server la joint ; la seconde par
+    /// <paramref name="seconde"/> : une cle visee, ou un jour).</summary>
+    private static async Task<List<string?>> LireAsync(SqlCommand cmd, int colonnes, Func<object?, string?> seconde, CancellationToken ct)
     {
         var valeurs = new List<string?>();
         await using var l = await cmd.ExecuteReaderAsync(ct);
@@ -131,7 +143,7 @@ internal static class ControleEcarts
             throw new RefusImport([$"le controle doit rendre {colonnes} colonne(s), il en rend {l.FieldCount} : {cmd.CommandText}"]);
         while (await l.ReadAsync(ct))
             valeurs.Add(colonnes == 1 ? ValeurImport.Exacte(l.GetValue(0))
-                                      : $"{ValeurImport.Cle(l.GetValue(0)) ?? "NULL"} -> {ValeurImport.Cle(l.GetValue(1)) ?? "NULL"}");
+                                      : $"{ValeurImport.Cle(l.GetValue(0)) ?? "NULL"} -> {seconde(l.GetValue(1)) ?? "NULL"}");
         return valeurs;
     }
 
@@ -150,6 +162,17 @@ internal static class ValeurImport
         string s => s.TrimEnd(' '),
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => v.ToString(),
+    };
+
+    /// <summary>Une date du controle des jours : « 2023-05-17 » si elle n'a pas d'heure, sinon l'instant entier (« 2023-05-17 14:30:00.000 ») --
+    /// une date V2 qui porte une heure ne se lit donc jamais egale a un jour V3 (type date) qui l'a perdue.</summary>
+    public static string? Jour(object? v) => v switch
+    {
+        null or DBNull => null,
+        DateTime d => d.TimeOfDay == TimeSpan.Zero ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : d.ToString("yyyy-MM-dd HH:mm:ss.fffffff", CultureInfo.InvariantCulture),
+        DateTimeOffset o => o.ToString("O", CultureInfo.InvariantCulture),
+        DateOnly j => j.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        _ => $"(pas une date : {Exacte(v)})",
     };
 
     /// <summary>Une valeur exacte (numero legal) : telle quelle, blancs compris.</summary>

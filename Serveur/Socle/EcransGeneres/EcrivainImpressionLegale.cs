@@ -142,10 +142,10 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.APPAF_ID_ADNC, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.IdAudience, i.INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
                    td.R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
+            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
             JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
             JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
             OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m
@@ -155,7 +155,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         return new Decision(id, Convert.ToInt32(r["DCJDC_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
             FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION"), FormeLigne.DateDe(r, "DateDecision"), FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE"),
             r["MSINS_ID_MSINS"] is DBNull ? null : Convert.ToInt32(r["MSINS_ID_MSINS"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "MSINS_NUM_MESURE"),
-            Convert.ToInt32(r["APPAF_ID_ADNC"], CultureInfo.InvariantCulture));
+            Convert.ToInt32(r["IdAudience"], CultureInfo.InvariantCulture));
     }
 
     /// <summary>_ValidationSauver (OPE_IMPLEG.cs:405-447), aussi _ValidationSauverImpleg de « Publicités en attente »
@@ -200,18 +200,18 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         var civilite = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee")
             ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = jc.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))";
         await using var r = await geste.LireAsync($"""
-            SELECT a.AUDNC_AUDIENCE, a.AUDNC_DATE, a.AUDNC_HEURE, se.R_SECTION_LIBELLE_ECRAN AS Section, ch.R_CHAMBRE_LIBELLE_ECRAN AS Chambre,
+            SELECT a.EstAudience, a.DateAudience, a.Heure, se.LibelleEcran AS Section, ch.LibelleEcran AS Chambre,
                    jc.JUG_NOM, {civilite} AS Civilite
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
-            JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC
+            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
+            JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
             {AudiencesV2.Jointures}
             WHERE d.DCJDC_ID_DCJDC = @d
             """, ct, new SqlParameter("@d", idDecision));
-        if (!await r.ReadAsync(ct) || FormeLigne.DateDe(r, "AUDNC_DATE") is not { } date) return null;
-        var heure = FormeLigne.Texte(r, "AUDNC_HEURE").Replace(':', 'h');
+        if (!await r.ReadAsync(ct) || FormeLigne.DateDe(r, "DateAudience") is not { } date) return null;
+        var heure = FormeLigne.Texte(r, "Heure").Replace(':', 'h');
         var jour = date.ToString("ddd dd/MM/yyyy", Francais);
-        if (r["AUDNC_AUDIENCE"] is not DBNull && Convert.ToBoolean(r["AUDNC_AUDIENCE"], CultureInfo.InvariantCulture))
+        if (r["EstAudience"] is not DBNull && Convert.ToBoolean(r["EstAudience"], CultureInfo.InvariantCulture))
             return $"Audience du {jour}" + (heure.Trim().Length > 0 ? $" à {heure}" : "")
                    + (FormeLigne.Texte(r, "Section") is { Length: > 0 } section ? $" - {section}" : FormeLigne.Texte(r, "Chambre") is { Length: > 0 } chambre ? $" - {chambre}" : "");
         var juge = $"{FormeLigne.Texte(r, "Civilite")} {FormeLigne.Texte(r, "JUG_NOM")}".Trim();

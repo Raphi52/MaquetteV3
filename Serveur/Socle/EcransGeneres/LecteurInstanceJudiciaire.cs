@@ -274,7 +274,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                    ca.R_CODEAFFAIR_LIBELLE_ECRAN, na.R_NATUREAFFA_LIBELLE_ECRAN, ac.R_CODEACTEPR_LIBELLE_ECRAN, ac.R_CODEACTEPR_ISO,
                    i.INSTN_DATE_ACTE, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ENROLEMENT, dl.R_DELIVRANCE_LIBELLE_ECRAN,
                    i.INSTN_IP_EUROPEENNE, i.INSTN_NOTE_AUDIENCE,
-                   (SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN = i.INSTN_ID_INSTN) AS NbAppels,
+                   (SELECT COUNT(*) FROM pcol.AppelAffaire AS a WHERE a.IdInstance = i.INSTN_ID_INSTN) AS NbAppels,
                    (SELECT MIN(p.PRT_DATE_ACTE) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%') AS ActeDefendeurs
             FROM v2.INSTANCE AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE

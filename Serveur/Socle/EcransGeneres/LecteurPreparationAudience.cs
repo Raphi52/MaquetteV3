@@ -58,14 +58,14 @@ internal sealed class LecteurPreparationAudience : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre, CritereMode];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) a.AUDNC_ID_ADNC AS Id, a.AUDNC_AUDIENCE AS EstAudience, {{AudiencesV2.Libelle}} AS Audience,
-               CONVERT(bit, ISNULL(a.AUDNC_NUM_APPEL_ATTRIB, 0)) AS NumerosAttribues,
-               (SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS aa WHERE aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC) AS Affaires,
+        SELECT TOP (@plafond) a.Id AS Id, a.EstAudience AS EstAudience, {{AudiencesV2.Libelle}} AS Audience,
+               CONVERT(bit, ISNULL(a.ANumerosAppelAttribues, 0)) AS NumerosAttribues,
+               (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires,
                COUNT(*) OVER () AS Total
-        FROM v2.AUDIENCE_CABINET AS a
+        FROM pcol.Audience AS a
         {{AudiencesV2.Jointures}}
         WHERE /*filtre*/
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+        ORDER BY a.DateAudience, a.Heure, a.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

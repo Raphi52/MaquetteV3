@@ -44,13 +44,13 @@ internal sealed class LecteurImpressionLegale : IRechercheEcran
                d.DCJDC_DATE_PREVUE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, td.R_TYPEDECISI_LIBELLE_ECRAN, td.R_TYPEDECISI_TYPE_MESURE_LIE,
                {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM v2.DECISION_JUDICIAIRE AS d
-        JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
+        JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
         JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-        JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC
+        JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
         {{AudiencesV2.Jointures}}
         WHERE (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4') AND /*filtre*/
-        ORDER BY a.AUDNC_DATE, a.AUDNC_ID_ADNC, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC
+        ORDER BY a.DateAudience, a.Id, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -62,7 +62,7 @@ internal sealed class LecteurImpressionLegale : IRechercheEcran
         // La recherche d'audience de RIG v2 : J-3 a J+3, audiences et cabinets confondus (FORM_RECHERCHE_AUDCAB, ParamImpleg) -- le mode
         // n'est pas un critere : AUDNC_AUDIENCE est lu tel quel (« modeParDefaut » n'est pas applique, ci-dessous).
         var filtre = AudiencesV2.Filtre(recherche, CritereDate, CritereChambre, null, true, aujourdhui.Date.AddDays(-3), aujourdhui.Date.AddDays(3), parametres)
-                                .Replace(" AND a.AUDNC_AUDIENCE = @mode", "", StringComparison.Ordinal);
+                                .Replace(" AND a.EstAudience = @mode", "", StringComparison.Ordinal);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
             filtre += " AND (i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)";

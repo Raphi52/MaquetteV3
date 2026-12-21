@@ -228,7 +228,7 @@ valeur: Appels d'affaire › Heure = 16:00
 valeur: Appels d'affaire › Type de classement = PL42
 resultat: fait
 contient: appel ajouté à l'audience du 15/06/2099 à 16:00 (chambre CH42) ; demande D{QUANTIEME}
-controle: SELECT CONCAT(APPAF_NUM_ORDRE, '|', APPAF_TYPE_CLASSEMENT, '|', APPAF_ETAT_RETOUR, '|', APPAF_ETAT_PREPARATION) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1200001 AND APPAF_ID_ADNC = 1200412 => 3|PL42|A|0
+controle: SELECT CONCAT(NumeroOrdre, '|', TypeClassement, '|', EtatRetour, '|', EtatPreparation) FROM pcol.AppelAffaire WHERE IdInstance = 1200001 AND IdAudience = 1200412 => 3|PL42|A|0
 controle: SELECT CONVERT(char(8), INSTN_PREMIERE_AUDIENCE, 112) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => 20200302
 ---
 # 42-7. Une decision d'un type que la base n'a pas : le type en rouge. Jumeau : 42-8.
@@ -285,7 +285,7 @@ resultat: fait
 contient: appel de l'étape 1 à l'audience du 15/06/2099 (chambre CH42) ; calendrier CAL42 créé au 30/05/2099 (2 étapes) ; événement EV12 du 30/05/2099
 controle: SELECT STRING_AGG(CONCAT(ETPCA_NUM_ORDRE, ':', ETPCA_CODE_ETAPE_CALENDRIER, ':', CONVERT(char(8), ETPCA_DATE, 112)), ',') WITHIN GROUP (ORDER BY ETPCA_NUM_ORDRE) FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = 1200001 => 1:CONCL:20990615,2:PLAID:20990706
 controle: SELECT CONCAT(INSTN_CALENDRIER, '|', CONVERT(char(8), INSTN_DATE_DEBUT_CAL, 112), '|', INSTN_NUM_ETAPE_CAL) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 => CAL42|20990530|1
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1200001 AND APPAF_ID_ADNC = 1200411 AND APPAF_TYPE_CLASSEMENT = 'PL42' => 1
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = 1200001 AND IdAudience = 1200411 AND TypeClassement = 'PL42' => 1
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV12' AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20990530' => 1
 ---
 # 42-13. Un evenement d'un code que RIG v2 ne propose pas a la saisie (EV12F : R_CODEEVEPRO_UTILISABLE_SAISIE vide) : en rouge. Jumeau : 42-14.
@@ -396,7 +396,7 @@ valeur: Appels d'affaire › Commentaire pour l'audience = Commentaire du banc
 valeur: Appels d'affaire › Type de classement = PL42
 resultat: fait
 contient: appel n° 2 modifié ; demande D{QUANTIEME}
-controle: SELECT CONCAT(APPAF_HEURE_APPEL, '|', APPAF_NOTE_AUDIENCE, '|', APPAF_TYPE_CLASSEMENT) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1200502 => 09:30|Commentaire du banc|PL42
+controle: SELECT CONCAT(HeureAppel, '|', NoteAudience, '|', TypeClassement) FROM pcol.AppelAffaire WHERE Id = 1200502 => 09:30|Commentaire du banc|PL42
 ---
 # 42-21. Une voie de recours APL42 sans date de l'acte : le controle CNG de sa rubrique (CNG_RUBRIQUE_CONTROLE_RIG, obligatoire ; ControlerSaisie,
 #        OPE_VOIE_RECOURS.cs:200-294 : message et synonyme du type) met la date en rouge, rien n'est ecrit. Jumeau : 42-22.
