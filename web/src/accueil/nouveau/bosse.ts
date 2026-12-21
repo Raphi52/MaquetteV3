@@ -41,12 +41,6 @@ export function planDe(large: number, haut: number, lettre = 1): Plan {
   }
 }
 
-/** Le plus grand dessin de cette proportion (largeur sur hauteur) qui tient dans le cadran : [largeur, hauteur]. */
-export function tailleDessin(ratio: number, rayon: number): [number, number] {
-  const h = Math.min(3.3, 2 * (rayon - 1.12) / Math.hypot(1, ratio))
-  return [h * ratio, h]
-}
-
 /**
  * Le contour, d'un seul trait : la carte de `l` × `h` pixels et sa bosse de rayon `r`, centrée à `c` du coin. `u` : l'unité en
  * pixels. L'origine est au coin des calques, à AUTOUR de celui de la carte.

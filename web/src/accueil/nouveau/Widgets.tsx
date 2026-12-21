@@ -22,7 +22,7 @@ import { createPortal } from 'react-dom'
 import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
-import { arcs, AUTOUR, contour, planDe, tailleDessin } from './bosse'
+import { arcs, AUTOUR, contour, planDe } from './bosse'
 import { permis, WIDGETS, type Part } from './contenus'
 import { DESSINS } from './dessins'
 import type { Action } from './operations'
@@ -257,7 +257,7 @@ interface ProprietesCadre {
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
 const Cadre = memo(function Cadre({ ou, large, haut, u, lettre, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const { id } = ou, w = WIDGETS[id]!, { dessin, ratio } = DESSINS[id]!, plan = planDe(large, haut, lettre), [dl, dh] = tailleDessin(ratio, plan.rayon)
+  const { id } = ou, w = WIDGETS[id]!, { dessin } = DESSINS[id]!, plan = planDe(large, haut, lettre)
   const carte = useRef<HTMLElement>(null), corps = useRef<HTMLDivElement>(null)
   useContour(carte, u)
   const parts = w.parts?.(vue, heure) ?? [], { visee, gardee, survol, choisir } = useVisee(parts, corps)
@@ -271,7 +271,7 @@ const Cadre = memo(function Cadre({ ou, large, haut, u, lettre, vue, heure, pris
   const rond = <><Cadran parts={parts} rayon={plan.rayon} visee={visee} />{dessin}</>
   return (
     <section ref={carte} className={'na-w' + (plan.empile ? ' na-w--empile' : '') + (prise ? ` na-w--${prise}` : '')} data-widget={id} data-vise={visee?.cle} aria-label={w.nom}
-             style={{ ...place(ou), '--na-rayon': plan.rayon, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut, '--na-dl': dl, '--na-dh': dh } as CSSProperties}>
+             style={{ ...place(ou), '--na-rayon': plan.rayon, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut } as CSSProperties}>
       <svg className="na-w__ombre" aria-hidden="true"><path /></svg>
       <svg className="na-w__decoupe" width="0" height="0" aria-hidden="true"><mask id={`bosse-${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="9999" height="9999"><path /></mask></svg>
       <div className="na-w__fond" style={{ mask: `url(#bosse-${id})` }}><i className="na-w__lueur" /></div>

@@ -3,7 +3,7 @@
 
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DESSINS_DOCK } from './illustrationsDock'
+import { OBJETS_DOCK } from './illustrationsDock'
 import { StyleDessinsBarre } from '../../ecrans/commandesWeb/Illustrations'
 import { cleOnglet, DESSINS_HAUT, IconeHaut } from './illustrationsBarre'
 
@@ -11,7 +11,7 @@ afterEach(cleanup)
 
 describe('IconeHaut : la barre du haut', () => {
   it('chaque bouton de la barre du bas a son objet en haut, la maison et Jarvitel aussi, tous distincts', () => {
-    const cles = [...Object.keys(DESSINS_DOCK), 'Accueil', 'Jarvitel']
+    const cles = [...Object.keys(OBJETS_DOCK), 'Accueil', 'Jarvitel']
     expect(cles.filter((c) => !DESSINS_HAUT[c])).toEqual([])
     const traces = cles.map((c) => render(<IconeHaut cle={c} />).container.innerHTML)
     expect(new Set(traces).size).toBe(cles.length)

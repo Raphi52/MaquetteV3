@@ -98,24 +98,15 @@ describe('la grille de widgets', () => {
     expect(w('equipe')).not.toBeNull()
   })
 
-  it('chaque carte du catalogue a son propre dessin, dans son rond', () => {
+  it('chaque carte du catalogue a son propre objet, dans son rond', () => {
     const { menu, poses, w } = rendre(), ids = Object.keys(WIDGETS)
     for (const id of ids.filter((id) => !poses().includes(id))) {
       fireEvent.click(menu('Ajouter').find((b) => b.textContent === WIDGETS[id]!.nom)!)
     }
     expect(poses()).toEqual(ids.sort())
-    const motifs = new Set<string>()
-    for (const id of ids) {
-      const carte = w(id), dessins = carte.querySelectorAll('.na-w__rond > svg.na-w__dessin')
-      expect(dessins, id).toHaveLength(1)
-      const dessin = dessins[0]!
-      expect(dessin.getAttribute('aria-hidden'), id).toBe('true')
-      expect(dessin.querySelector('[tabindex], a'), id).toBeNull()
-      const traces = [...dessin.querySelectorAll('path')].map((p) => p.getAttribute('d')).join(' ')
-      expect(traces, id).not.toBe('')
-      expect(motifs.has(traces), id).toBe(false)
-      motifs.add(traces)
-    }
+    const objets = ids.map((id) => [...w(id).querySelectorAll<HTMLImageElement>('.na-w__rond > img.na-w__dessin')].map((i) => i.src))
+    expect(objets.map((l) => l.length)).toEqual(ids.map(() => 1))
+    expect(new Set(objets.flat()).size).toBe(ids.length)
   })
 
   it('le contenu garde sa place à droite du rond, et passe dessous quand la carte est étroite', () => {
@@ -142,11 +133,9 @@ describe('ce que montre chaque widget', () => {
     expect(gestes()[0]?.[0]).toBe('rediger')
   })
 
-  it('associe le balancier aux calendriers et le stylo aux actes, sans changer les dates ni leur action', () => {
-    const { w, gestes, tous, redessiner } = rendre()
+  it('les dates sur un calendrier, les actes sur un feuillet signé, sans changer ni les dates ni leur action', () => {
+    const { gestes, tous, redessiner } = rendre()
     const feuillets = (id: string) => tous(`[data-widget=${id}] .na-w__ligne > em`)
-    expect(w('delais').querySelector('.na-w__rond .na-w__balancier')).not.toBeNull()
-    expect(w('ordonnances').querySelector('.na-w__rond .na-w__plume')).not.toBeNull()
     expect(feuillets('delais').map((e) => e.textContent)).toEqual(['+4 j', 'ce soir', '3 j'])
     expect(feuillets('ordonnances').map((e) => e.textContent)).toEqual(['hier', '18 déc.'])
     expect(tous('.na-w__feuillet')).toHaveLength(5)

@@ -419,35 +419,22 @@
   /* La loupe grossit par crans (Dock.tsx, PALIER) : l'icone saute d'un cran a l'autre, sans glisser. */
   transition: transform .12s steps(2, jump-end);
 }
-/* Les icones du dock (illustrationsDock.tsx), dessinees comme celles de Commandes web : papier, laque et metaux du
-   theme, la meme encre que les widgets (.na-w). */
+/* L'objet d'or du bouton (illustrationsDock.tsx) : il deborde de son cadre, qui donne sa mesure a la loupe, et se penche
+   un peu quand on le vise. Son ombre est dans l'image, un cinquieme plus large que lui. */
 .na-touche__rond .na-dessin {
-  --na-encre: rgb(var(--na-ombre));
-  --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
-  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
-  --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
-  --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
-  width: calc(var(--na-u) * 2.85); height: calc(var(--na-u) * 2.85);
-  overflow: visible;
-  filter: drop-shadow(0 calc(var(--na-u) * .12) calc(var(--na-u) * .18) rgba(var(--na-ombre), .35));
+  position: absolute;
+  left: -20.8%;
+  top: -16.5%;
+  width: 141.6%;
+  height: 141.6%;
+  pointer-events: none;
 }
-.rig-na--nuit .na-touche__rond .na-dessin {
-  --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
-  --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
-}
-/* Sous la souris, l'objet bouge comme ceux de Commandes web (Illustrations.css). */
 @media (prefers-reduced-motion: no-preference) {
-  .na-dessin g[class], .na-dessin circle[class] { transition: transform .38s cubic-bezier(.15, .83, .3, 1); }
-  .na-touche:is(:hover, :focus-visible, .na-touche--visee) .na-dessin {
-    & .tcw-leve { transform: translateY(-5px); }
-    & .tcw-loupe { transform: translate(-6px, -5px); }
-    & .tcw-sort { transform: translateY(6px); }
-    & .tcw-balance { transform-origin: 50px 30px; transform: rotate(-8deg); }
-    & .tcw-incline { transform-origin: 50px 46px; transform: rotate(14deg); }
-  }
+  .na-touche__rond .na-dessin { transition: transform .38s cubic-bezier(.15, .83, .3, 1); }
+  .na-touche:is(:hover, :focus-visible, .na-touche--visee) .na-dessin { transform: translateY(-4%) rotate(-7deg); }
 }
 /* Le compteur, cerne a la teinte de l'etat le plus pressant (l'anneau de la pastille le disait avant). */
-.na-touche__rond b { position: absolute; left: 66%; top: calc(var(--na-u) * -.45); min-width: calc(var(--na-u) * 1.5); padding: 0 calc(var(--na-u) * .32); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .88); font-weight: 700; line-height: calc(var(--na-u) * 1.34); color: var(--na-surface); background: var(--na-texte); box-shadow: 0 0 0 calc(var(--na-u) * .14) var(--na-c, var(--na-surface)); }
+.na-touche__rond b { position: absolute; left: 76%; top: calc(var(--na-u) * -.45); min-width: calc(var(--na-u) * 1.5); padding: 0 calc(var(--na-u) * .32); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .88); font-weight: 700; line-height: calc(var(--na-u) * 1.34); color: var(--na-surface); background: var(--na-texte); box-shadow: 0 0 0 calc(var(--na-u) * .14) var(--na-c, var(--na-surface)); }
 /* A la taille normale, un nom sur deux lignes remplit deja le socle : il rapetisse avec les textes, sans grandir. */
 .na-touche > span { font-size: calc(1em * min(1, var(--na-lettre))); }
 .na-touche--visee { z-index: 3; }
@@ -540,7 +527,6 @@
 .na-w {
   --na-encre: rgb(var(--na-ombre));
   --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
-  --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
   --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
   --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
   /* L'ombre, la matière et le trait se glissent sous le contenu. */
@@ -592,7 +578,7 @@
 .rig-na--nuit .na-w__lueur { background: radial-gradient(closest-side, color-mix(in srgb, var(--na-metal-3) 30%, transparent), color-mix(in srgb, var(--na-metal-3) 12%, transparent) 55%, transparent); }
 .na-w:has(> .na-w__rond:hover, > .na-w__rond:focus-visible, .na-w__titre:is(:hover, :focus-visible)) .na-w__lueur { width: calc(var(--na-u) * var(--na-rayon) * 2.1); height: calc(var(--na-u) * var(--na-rayon) * 2.1); }
 
-/* Le rond : son tour compte les dossiers, son dessin s'anime comme avant. */
+/* Le rond : son tour compte les dossiers. */
 .na-page .na-w__rond {
   position: absolute;
   z-index: 3;
@@ -633,28 +619,24 @@
 .rig-na--tableau .na-tete .rig-recherche--fixe::before {
   background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
 }
-.na-w__dessin, .na-w__feuillet {
+.na-w__feuillet {
   pointer-events: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* L'objet d'or (/draft conv-3057) : il remplit son cadran, en deborde un peu, et se dresse vers nous quand on vise la carte.
+   Sa taille suit celle du rond : l'objet en prend 79,5 %, l'image un cinquieme de plus pour son ombre (decouper-objets.py) ;
+   un drop-shadow ici se recalculerait a chaque pas d'une carte qu'on deplace. */
 .na-w__dessin {
-  /* La boîte serre le motif au repos ; ce qui bouge au survol en sort librement. */
-  position: relative;
-  width: calc(var(--na-u) * var(--na-dl));
-  height: calc(var(--na-u) * var(--na-dh));
-  overflow: visible;
-  filter: drop-shadow(0 calc(var(--na-u) * .16) calc(var(--na-u) * .22) rgba(var(--na-ombre), .38));
+  position: absolute;
+  left: 2.3%;
+  top: -1.7%;
+  width: 95.4%;
+  height: 95.4%;
+  pointer-events: none;
   transition: transform .45s cubic-bezier(.3, 1.9, .5, 1);
 }
-.rig-na--nuit .na-w__dessin { filter: drop-shadow(0 calc(var(--na-u) * .16) calc(var(--na-u) * .25) rgba(0, 0, 0, .6)); }
-.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__dessin { transform: scale(1.07); }
-.na-w__balancier { transform-origin: 29px 52px; transform: rotate(6deg); }
-.na-w__plume { transform: translateY(-13px); }
-.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__mobile { transform: var(--na-geste); }
-.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__balancier { transform: rotate(-6deg); }
-.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__aiguille { transform: rotate(40deg); }
-.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__plume { transform: translateY(1px); }
+.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__dessin { transform: perspective(calc(var(--na-u) * 12)) translateY(-3%) scale(1.14) rotateX(9deg) rotateY(-18deg); }
 
 /* La largeur suit la date, qui peut porter aussi l'année. La hauteur reste
    celle de la ligne calculée par la liste, même quand deux lignes tiennent juste. */
@@ -684,7 +666,7 @@
 .na-w__ligne:is(:has(em:hover), :focus-visible) .na-w__page { transform: translateY(-2px) rotate(3deg); }
 .na-w__ligne:is(:has(em:hover), :focus-visible) .na-w__pointe { transform: translate(-1px, 1px) rotate(-14deg); }
 @media (prefers-reduced-motion: no-preference) {
-  .na-w__mobile, .na-w__balancier, .na-w__aiguille, .na-w__plume, .na-w__page, .na-w__pointe {
+  .na-w__page, .na-w__pointe {
     transition: transform .47s cubic-bezier(.18, .79, .24, 1);
   }
 }

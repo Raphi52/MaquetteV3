@@ -8,7 +8,7 @@
 //   clic dans un volet              ouvre l'ecran, ou directement un type de dossiers ; l'etoile le met en favori
 //
 // La loupe et la place des volets s'ecrivent a meme les elements : rien ne se redessine a chaque pas de souris.
-// Les pastilles portent les icones dessinees comme celles de Commandes web (illustrationsDock.tsx) et grossissent par crans.
+// Les pastilles portent les objets d'or de l'accueil (illustrationsDock.tsx) et grossissent par crans.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { IconeMenu } from '../IconeMenu'
@@ -194,7 +194,7 @@ export function Dock({ vue, couvert, agir }: {
           <button key={b.cle} type="button" data-cle={b.cle} className={`na-touche na-teinte--${b.domaine}${b.cle === cle ? ' na-touche--visee' : ''}`}
                   aria-expanded={b.cle === cle} onClick={() => cliquer(b.cle)}>
             <i className="na-touche__rond">
-              <IconeDock cle={b.cle} classe="na-icone" />
+              <IconeDock cle={b.cle} />
               {b.morceaux.length > 0 && <Nombre morceaux={b.morceaux} />}
             </i>
             <Nom nom={b.nom} />
