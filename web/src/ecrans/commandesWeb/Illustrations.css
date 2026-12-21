@@ -48,13 +48,13 @@
 .rig-tcw__panneau-tete:has(> .tcw-dessin) + .rig-tcw__titre { padding-left: 50px; overflow-wrap: anywhere; }
 .rig-tcw__panneau-tete > .tcw-dessin { position: absolute; left: -12px; top: -2px; height: 56px; }
 
-/* La zone de travail tient compte de la place laissée par les onglets et les filtres.
-   Sur une fiche courte, le haut défile avec les données et le pied reste accessible. */
+/* Toute la fiche défile d'un bloc (en-tête, étapes, documents et données) ; seul le pied reste en bas (conv-3023 : le haut figé
+   prenait plus de la moitié de l'écran et le détail défilait dans le quart restant). */
 .tcw-lecture { display: contents; }
 @container tcw (width > 640px) {
   .rig-tcw__panneau:has(> .tcw-lecture) { container-type: size; }
   .tcw-lecture { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
-  .tcw-lecture .rig-tcw__detail { min-height: 130px; }
+  .tcw-lecture .rig-tcw__detail { flex: none; overflow: visible; }
 }
 @container tcw-fiche (height < 460px) {
   .tcw-lecture { display: block; }
@@ -95,10 +95,10 @@
 .tcw-etape[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--rig-accent); }
 @container tcw-fiche (width > 650px) and (height >= 590px) {
   .tcw-etape { flex-direction: column; padding: 4px; gap: 30px; }
-  .tcw-etape .tcw-dessin { height: 66px; }
-  .rig-tcw__marches .rig-tcw__voyant { left: 50%; top: 74px; transform: translateX(-50%); z-index: 1; }
+  .tcw-etape .tcw-dessin { height: 40px; }
+  .rig-tcw__marches .rig-tcw__voyant { left: 50%; top: 48px; transform: translateX(-50%); z-index: 1; }
   .rig-tcw__marches .rig-tcw__pas + .rig-tcw__pas::before {
-    width: calc(100% - 16px); top: 84px; right: calc(50% + 11px); pointer-events: none;
+    width: calc(100% - 16px); top: 58px; right: calc(50% + 11px); pointer-events: none;
   }
 }
 .tcw-resume:not([hidden]) {
@@ -110,7 +110,7 @@
 
 /* Un seul emplacement d'aperçu. Les boutons ne bougent pas sous le pointeur. */
 .rig-tcw .rig-tcw__documents { position: relative; flex-wrap: nowrap; align-items: center; margin: 0; gap: 10px; }
-.rig-tcw__documents > .tcw-dessin { height: clamp(48px, 9cqi, 72px); }
+.rig-tcw__documents > .tcw-dessin { height: clamp(32px, 6cqi, 44px); }
 .tcw-raccourcis { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .rig-tcw__documents .rig-tcw__doc { min-height: 26px; font-size: 12px; }
 .tcw-apercu {
