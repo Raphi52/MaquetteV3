@@ -481,6 +481,9 @@ public static class MenuAccueil
         new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),
         // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la roue dentee de la barre des onglets.
         new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
+        // Ecran NEUF de la V3 (lot 13 du plan-78e3a1ea, SED-004 a SED-007) : files, lots, imprimantes du greffe, impressions retenues
+        // (Pont/EcranImpressions.cs). Hors des operations : « Formalités », « Décisions » et « Suivis » ont leurs 8 ecrans (MenuGestesCheck).
+        new("Impressions",                       "files, lots, imprimantes, en attente",    "PROC_IMPRESSIONS"),
         // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche
         // « Dans tous les greffes ». Pres des reglages : « Reglages du greffe » (PROC_REGLAGES_GREFFE) est retire depuis le 03/12/2026.
         new("Qui voit quoi",                     "la recherche dans les autres greffes",    "PROC_VISIBILITE_RECHERCHE")

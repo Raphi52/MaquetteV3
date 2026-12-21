@@ -54,7 +54,9 @@ public static class CatalogueEcrans
             // Ecran NEUF de la V3 (lot 8 du plan-78e3a1ea, TRA-009 a TRA-012) : saisir une lettre recommandee, le bordereau, les retours, les NPAI.
             new("PROC_RECOMMANDES",      "Lettres recommandées"),
             // Ecran NEUF de la V3 (lot 12 du plan-78e3a1ea, SED-003 et SED-013) : suivre, rééditer, supprimer, restaurer, voir et pivoter un document produit.
-            new("PROC_DOCUMENTS_PRODUITS", "Documents produits")
+            new("PROC_DOCUMENTS_PRODUITS", "Documents produits"),
+            // Ecran NEUF de la V3 (lot 13 du plan-78e3a1ea, SED-004 a SED-007) : files et lots d'impression, imprimantes du greffe, impressions retenues.
+            new("PROC_IMPRESSIONS",        "Impressions")
         ]),
         new("FAC", "Facturation", "ok",
         [

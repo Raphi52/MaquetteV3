@@ -57,6 +57,7 @@ import { EcranVerrous } from '../ecrans/EcranVerrous'
 import { EcranVisibiliteRecherche } from '../ecrans/EcranVisibiliteRecherche'
 import { EcranRecommandes } from '../ecrans/EcranRecommandes'
 import { EcranDocumentsProduits } from '../ecrans/EcranDocumentsProduits'
+import { EcranImpressions } from '../ecrans/EcranImpressions'
 import type { GestePlan, ProcVue } from './types'
 
 export interface ProprietesAiguillage {
@@ -194,6 +195,11 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       // Ecran NEUF de la V3 (« a maquetter », SED-003 et SED-013, plan-78e3a1ea lot 12) : la « File des éditions » de RIG v2 reprise pour les
       // documents produits -- suivre, rééditer, supprimer, restaurer -- et la visionneuse qui en fait pivoter les pages (Pont/EcranDocumentsProduits.cs).
       return <EcranDocumentsProduits />
+
+    case 'PROC_IMPRESSIONS':
+      // Ecran NEUF de la V3 (« a maquetter », SED-004 a SED-007, plan-78e3a1ea lot 13) : accumuler dans une file et l'imprimer en une fois, les
+      // lots et leur relance, les imprimantes du greffe, les impressions retenues a liberer (Pont/EcranImpressions.cs).
+      return <EcranImpressions />
 
     case 'PROC_TACHES_LOT':
       // Traitement EN LOT : la meme recette sur plusieurs affaires. La session

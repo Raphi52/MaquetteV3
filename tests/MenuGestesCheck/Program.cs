@@ -235,9 +235,12 @@ foreach (var (libelle, code) in toutesProcedures)
 // PROC_TraitementNpai, quatre ecrans de RIG v2 (Pont/EcranRecommandes.cs).
 // PROC_DOCUMENTS_PRODUITS (« Documents produits », plan-78e3a1ea lot 12, 20/12/2026) est NEUVE : la « File des éditions » de RIG v2 (PROC_POOLEDITION,
 // retiree le 03/12/2026) reprise pour les documents produits, avec la visionneuse qui fait pivoter les pages (Pont/EcranDocumentsProduits.cs).
+// PROC_IMPRESSIONS (« Impressions », plan-78e3a1ea lot 13, 21/12/2026) est NEUVE : elle reunit PROC_EDT_DIFF (imprimer une file), PROC_RELANCELOT,
+// PROC_IMP_WIN et PROC_PAPERCUT (ces trois retires le 03/12/2026), leurs regles au serveur (Pont/EcranImpressions.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
                         "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
-                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE", "PROC_RECOMMANDES", "PROC_DOCUMENTS_PRODUITS" };
+                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE", "PROC_RECOMMANDES", "PROC_DOCUMENTS_PRODUITS",
+                        "PROC_IMPRESSIONS" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
