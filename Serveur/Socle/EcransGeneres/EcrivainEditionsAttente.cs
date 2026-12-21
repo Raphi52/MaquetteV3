@@ -685,8 +685,8 @@ internal static class EcrivainEditionsAttente
 
     /// <summary>Le modele <paramref name="type"/> est un des modeles de courriel du greffe (v2.EMAIL_MODEL, la liste dont RIG v2 tire le
     /// modele choisi, TreeviewDestinataire.ModeleEmail) ; une base sans la table n'en a aucun (cherchee avant : un SELECT sur une table
-    /// absente echoue, et la lecture V2 n'admet qu'un SELECT seul).</summary>
-    private static async Task<bool> ModeleExisteAsync(GesteEnCours geste, string type, CancellationToken ct)
+    /// absente echoue, et la lecture V2 n'admet qu'un SELECT seul). Aussi le canal courriel de la barre « Écrire » (CourriersDuDossier, lot 24).</summary>
+    internal static async Task<bool> ModeleExisteAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
         if (!(await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)).Contains("EMAILMOD_TYPE")) return false;
         await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @type", ct, new SqlParameter("@type", type));

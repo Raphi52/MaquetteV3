@@ -35,7 +35,9 @@ les écrans touchés avec la base V2 du greffe absente.
 
 | | Fichiers | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Endroits relevés | 105 | 62 | 24 | 0 | 19 | 72,1 % |
+| Endroits relevés | 110 | 63 | 27 | 0 | 20 | 70,0 % |
+
+Re-mesuré le 21/12/2026 à la fusion de main dans la copie du lot 24 du plan-78e3a1ea (les deux côtés avaient chacun leur ligne : 104 et 105) : `.\tests.ps1 CouvertureV2 -Detail`, bloc « MESURE » 110 ; 63 / 27 / 0 / 20 ; 70,0 %, reste 27 (20 P1, 7 P2).
 
 Re-mesuré le 21/12/2026 au lot 2 du plan-e7d4ca9f (`.\tests.ps1 CouvertureV2 -Detail`, code 0) : 104 ; 60 / 24 / 0 / 20 ; 71,4 % ; reste 24 (20 P1, 4 P2). `Base/v2/pont-v3.sql` passe « couvert » (retiré de la base V3 par le nouveau `Base/v2/coupure.sql`, ligne « sans objet ») ; `BodaccV2.cs`, `PassageCfeV2.cs` et `MessagesBatchV2.cs` restent « partiel » : leur suite (envoi BODACC éteint par défaut et retours DILA, liasse CFE REGENT et EdiCfe, Kbis XML complet et corrections internes) n'est pas refaite par ce lot.
 

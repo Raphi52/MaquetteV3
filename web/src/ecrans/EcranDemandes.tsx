@@ -551,9 +551,15 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
           </table>
         </div>
 
+        {/* « Rattacher à une affaire… » : une fenetre au-dessus de la liste (lot 24 du plan-78e3a1ea). Glissee dans la liste, elle la tassait a
+            trois lignes et son titre chevauchait la troisieme (capture phase-3-parcours-05). Un clic sur le voile la ferme, comme « Fermer ». */}
         {aRattacher && (
-          <RechercheAffaire demande={aRattacher} fermer={() => setARattacher(null)}
-                            rattachee={(message) => { setAnnonce(message); setRelecture((n) => n + 1) }} />
+          <div className="rig-voile rig-voile--haut" onClick={() => setARattacher(null)}>
+            <div className="rig-impression rig-impression--rattacher rig-panneau" onClick={(e) => e.stopPropagation()}>
+              <RechercheAffaire demande={aRattacher} fermer={() => setARattacher(null)}
+                                rattachee={(message) => { setAnnonce(message); setRelecture((n) => n + 1) }} />
+            </div>
+          </div>
         )}
 
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[

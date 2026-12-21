@@ -1,11 +1,13 @@
 # Courriers d'un dossier (TRA-013) et étiquettes des déclarations et des instances (TRA-014)
 
-<!-- fix-ok: notice écrite en plusieurs temps (création au lot 9, preuves rejouées sur main f99aaaa8, puis la barre « Écrire » au lot 23), pas un correctif : les seuls rouges du banc sont ses contre-épreuves voulues (lot 9 : code 1, 4 échecs ; lot 23 : code 1, 2 échecs), et le rouge RecopieTransfertCheck est mesuré hors lot (section Preuves). -->
+<!-- fix-ok: notice écrite en plusieurs temps (création au lot 9, preuves rejouées sur main f99aaaa8, la barre « Écrire » au lot 23, la demande COURRIER et le canal au lot 24), pas un correctif : les seuls rouges du banc sont ses contre-épreuves voulues (lot 9 : code 1, 4 échecs ; lot 23 : code 1, 2 échecs ; lot 24 : code 1, 6 échecs), et le rouge RecopieTransfertCheck est mesuré hors lot (section Preuves). -->
 
 Lot 9 du plan-78e3a1ea (« Reconstruction de RIG — phase 3 », fil chef conv-892), 20/12/2026, puis lot 23 (la barre « Écrire » du plan de
-travail branchée sur ces routes). Stories TRA-013 et TRA-014 de `R\carnet\socle-transverse.json`.
+travail branchée sur ces routes), puis lot 24 (21/12/2026 : le courrier sur sa demande `COURRIER`, son canal et son destinataire choisis
+avant d'écrire, comme RIG v2 ; le parcours de bout en bout rejoué sur un même dossier). Stories TRA-013 et TRA-014 de
+`R\carnet\socle-transverse.json`.
 
-> **Le carnet n'est pas sur ce poste** (décision du chef : ne plus le chercher). Les critères cités par le banc (`TRA-013 CA01` à `CA07`,
+> **Le carnet n'est pas sur ce poste** (décision du chef : ne plus le chercher). Les critères cités par le banc (`TRA-013 CA01` à `CA10`,
 > `TRA-014 CA01` à `CA04`) sont numérotés par ce lot d'après le comportement de RIG v2 décrit ici : **à recaler sur les CAxx du carnet**.
 > La mesure `avancement_carnet.py --fichier socle-transverse.json --reste` reste à jouer sur un poste qui a le carnet.
 
@@ -15,7 +17,8 @@ travail branchée sur ces routes). Stories TRA-013 et TRA-014 de `R\carnet\socle
 | --- | --- |
 | Les courriers proposés pour un dossier | `GET /socle/greffes/{greffe}/courriers/modeles?entite=&id=` (`RoutesCourriers.Modeles`) → `CourriersProposes` |
 | Écrire un courrier (libre ou type) | `POST /socle/greffes/{greffe}/courriers` (`RoutesCourriers.Ecrire`, corps `DemandeCourrier`) → `ResultatGeste` ; `Editions[0].IdEdition` ouvre le PDF par `RoutesEcransGeneres.DocumentEdition` |
-| Dans votre propre geste | `CourriersDuDossier.DossierAsync` puis `ModelesAsync` puis `EcrireAsync(geste, greffe, dossier, modele, demande, ct)` (`Serveur\Socle\Courriers\CourriersDuDossier.cs`) |
+| Dans votre propre geste | `CourriersDuDossier.DossierAsync` puis `ModelesAsync` puis `EcrireAsync(geste, greffe, dossier, modele, demande, ct)` (`Serveur\Socle\Courriers\CourriersDuDossier.cs`) : la demande `COURRIER` close et rattachée au dossier est écrite avec l'édition (lot 24) |
+| Écrire par courriel | `DemandeCourrier.Canal = RoutesCourriers.CanalCourriel`, `Courriel` (adresses « ; ») et `ModeleCourriel` (un type de `v2.EMAIL_MODEL`, ceux de `CourriersProposes.ModelesCourriel`) : l'édition porte l'envoi, « Envoyer par courriel » des « Documents produits » l'accepte (lot 24) |
 | Lire les modèles de `v2.COURRIER_JUDICIAIRE` (une étape courrier d'une fiche) | `CourriersDuDossier.ModelesAsync(cn, tx, types, ct, code)` : **la seule lecture** de ces modèles (lot 23) ; les actifs des types donnés, ou un modèle par son code quel que soit son état |
 | Les entités dont la V3 écrit les courriers | `RoutesCourriers.EntiteInstance`, `EntiteProcedureCollective`, `EntiteDossierRcs` (`Contrats\Socle\Courriers.cs`) |
 | Une planche d'étiquettes | `POST /socle/greffes/{greffe}/etiquettes` (`RoutesCourriers.Etiquettes`, corps `DemandeEtiquettes`) → `PlancheEtiquettes` (le PDF) |
@@ -43,6 +46,9 @@ maquette `LOT2_COURRIER_LIBRE`) : RIG v2 l'affiche avant impression et l'agent e
 | CA05 | destinataire et adresse exigés (refus champ par champ) pour un modèle qui en a un ; sinon « Document interne », ni nom ni adresse dans le PDF | 2 contrôles + 1 depuis la barre |
 | CA06 | dossier RCS : le PDF de `COURRIER_DIV` (vraie maquette `LOT1_CDIV`) porte dénomination, SIREN, n° de gestion, adresse du siège, « RCS <ville> » ; l'adresse est celle de l'établissement référent, la fiche entreprise seulement sans lui (RIG v2 `OPE_DOSSIER_RCS.cs:122-127` ; corrigé au lot 18 : un siège transféré imprimait l'ancienne adresse, `phase-3-bilan.md`) | 3 contrôles + 2 depuis la barre |
 | CA07 | droits de RIG v2 : `COURRIER` (« Edition - Courrier vide ») pour le libre, `COURRIER_D` (« Edition - Courriers divers ») pour un type, refus au mot près de RIG v2 ; dossier absent 404, entité non reprise 400 | 3 contrôles + 1 depuis la barre |
+| CA08 (clé du lot 24) | le courrier est posé sur **sa demande `COURRIER`**, écrite dans le même geste et close (« V », plus en cours, date de validation, arrivée `AUT`, ligne du rapport : `DemandeClotureeV2.EcrireAsync`) ; un dossier RCS : rattachée par `DMND_ID_DSRCS`, son n° de gestion en indicatif et son nom (`PROC_COURRIER._RattacherDemande`, :128-147) ; une instance : l'affaire de l'instance et son n° de rôle. Le courrier est alors dans les éditions des demandes du dossier (l'« Historique des pièces ») et « Documents produits » le dit supprimable | 4 contrôles + 1 depuis la barre |
+| CA09 | le **canal** choisi avant d'écrire (le tableau d'édition lot 2 de RIG v2) : par courriel, l'édition porte l'envoi, les adresses nettoyées et le modèle de courriel, n'est pas imprimée (« E ») ; « Envoyer par courriel » l'accepte, le jumeau écrit par courrier reste « sans modèle » ; adresse fausse ou vide, modèle manquant ou inconnu (règles et mots de `OPE_TAB_LOT3._VerifierLot2`, :644-660), document interne ou canal inconnu : refus champ par champ, ni demande ni édition. La barre propose les modèles du greffe (sans ceux d'Amitel pour un autre agent) et ouvre une fenêtre « Écrire » avant tout envoi | 5 contrôles + 2 depuis la barre |
+| CA10 | depuis la page d'une **instance**, le destinataire se choisit dans la fenêtre « Écrire » (RIG v2 le fait choisir) : « Demande de Provision » s'écrit à ce destinataire, sur la demande `COURRIER` rattachée à l'affaire de l'instance ; la saisie refusée se rouvre telle quelle | 1 contrôle depuis la barre |
 
 ### Depuis la barre « Écrire » de la page d'un dossier (lot 23)
 
@@ -69,6 +75,75 @@ famille « Courriers divers » ne valait que pour le judiciaire, et la page d'un
   un dossier du greffe, est retiré ;
 - **un seul calcul des courriers** : les trois lectures SQL de `v2.COURRIER_JUDICIAIRE` (celle du lot 9, l'étape courrier de la fiche PC
   `CourrierJudiciairePcV2.cs` et celle de l'instance `EtapesMjudV2.cs`) n'en font plus qu'une, `CourriersDuDossier.ModelesAsync`.
+
+### La demande, le canal, le destinataire : comme RIG v2 (lot 24)
+
+**Le défaut** (juge final du plan, `phase-3-bilan.md` § 3.2) : sur 2026B00914, le courrier écrit par la barre ne partait pas par courriel
+(bouton grisé, pas de modèle), ne se supprimait pas (« La suppression ne se vérifie pas ») et n'était pas dans l'« Historique des pièces ».
+**La cause** : l'édition était posée sans demande (`DemandeEditionWordAsync(geste, null, …)`, lots 9 et 23), et rien ne choisissait le canal.
+
+**Décision du chef** (règle 6, voies A + B) : comme `PROC_COURRIER` de RIG v2
+(`RIG\DLL\Processus\PROC_COURRIER\contexte.md`, `PROC_COURRIER.cs:128-147`, `PROC_COURRIER.Designer.cs:91-94`).
+
+- **(A) La demande** (`CourriersDuDossier.DemandeAsync`) : écrite au code `COURRIER` (celui de `PROC_COURRIER` pour le courrier vide comme
+  pour le courrier divers), close par `DemandeClotureeV2.EcrireAsync` (numéro DMD, arrivée AUT, catégorie, ligne du rapport, date de
+  validation), au nom du dossier ; rattachée comme `_RattacherDemande` (dossier RCS : `DMND_ID_DSRCS` et n° de gestion) ; l'édition est
+  posée sur elle. Trace au journal : « a créé la demande Dxxxx du courrier… », puis l'édition, puis son document.
+- **(B) Le canal** (`CourriersDuDossier.CanalAsync`) : `courrier` (imprimé, le paramètre d'édition décide) ou `courriel` — l'adresse et un
+  modèle de `v2.EMAIL_MODEL`, contrôlés par les règles du panneau Éditions (`EcrivainEditionsAttente.CourrielIncorrect`, `CourrielVide`,
+  `SansModeleCourriel`, `ModeleCourrielInconnu`, `ModeleExisteAsync` : la même règle, pas une copie) ; posés sur l'édition
+  (`DMNED_ENVOI_PAR_MAIL`, `DMNED_ADRESSE_MAIL_DESTINATAIRE`, `DMNED_EMAIL_TYPE`), que l'envoi du lot 14 relit.
+- **(C) Le destinataire** : la barre ouvre une **fenêtre « Écrire »** (`web\src\plan\Modales.tsx`, `EcritureCourrier` ; pont
+  `Pont\PlanTravailActions.cs`, gestes « courrier… » de `Pont\PlanTravailVue.cs`) pour tout courrier que la V3 produit et qui a un
+  destinataire : la société et l'adresse de la page pour un dossier RCS (modifiables), à saisir pour une instance ; le texte d'un courrier
+  libre ; le canal, puis l'adresse et le modèle de courriel. Un document interne s'écrit au clic, comme avant. Après un courrier écrit, la
+  page d'un dossier RCS relit ses pièces : le courrier rejoint l'« Historique des pièces » sans rouvrir le dossier.
+- **(D) Écran « Demandes »** : « Rattacher à une affaire… » s'ouvre en fenêtre au-dessus de la liste (`web\src\ecrans\EcranDemandes.tsx`,
+  `wwwroot\rig-accueil.css` `.rig-impression--rattacher`) ; glissé dans la liste, il la tassait à trois lignes sous un titre qui chevauchait
+  la troisième.
+
+**Le parcours de bout en bout, rejoué sur un même dossier** (21/12/2026). `.\verifier-copie.ps1 -Compte arthur.lepley -Id
+run-run-6f23b52926c5-1` : l'application **et le serveur de cette copie** (port 5101) sur la copie de dev Docker
+(`rigv3_rep_RIGDEV_v3_20261204_110028`, greffe 3801), bureau caché, réglages copiés (`RIGV3_ETAT`), agent de test `arthur.lepley` (pas
+`ADMINSINTES`, l'agent de l'utilisateur). Il porte déjà `COURRIER`, `COURRIER_D`, `POOL_EDIT`, `RECHAFF`, `ARRIVEE` (`soc.RoleFonction`, lu) :
+**aucun droit ajouté ni retiré**. Chaque étape photographiée puis relue (`captures\phase-3-parcours2-*.png`), la base relue en lecture seule.
+
+| # | Geste | Ce que l'écran a dit | Relu en base | Capture |
+| --- | --- | --- | --- | --- |
+| 1 | « Arrivée du courrier » → « Enregistrer un pli » : Poste, « Dépôt des comptes annuels », dossier 2026B00914 | « Pli n°A2635500006 enregistré (Poste, 21/12/2026) : demande D2635500006 créée, demande d'arrivée D2635500005. » | D2635500006 : DCA, Q, dossier 215737 | `-01`, `-02` |
+| 2 | « Demandes » → la demande cochée → « Rattacher à une affaire… » | la fenêtre s'ouvre **au-dessus** de la liste, qui garde ses lignes (D) | — | `-03`, `-04` |
+| 3 | n° de demande D2634856103 → « Rechercher » → « Rattacher » → « Oui » | « 1 affaire trouvée » (5516327) ; « Demande D2635500006 rattachée à l'affaire 5516327 (elle était dans l'affaire 5516344). » | `DMND_ID_AFFRE` 5516327 ; journal 31473 | `-05`, `-06`, `-07` |
+| 4 | « Ouvrir le dossier » → page de 2026B00914 LOT56D GRILLE CONSEIL | « Historique des pièces » **26** | — | `-08` |
+| 5 | barre : « Courrier Divers RCS » | la fenêtre « Écrire » : LOT56D GRILLE CONSEIL, 25 Avenue Félix Viallet 38000 GRENOBLE, canal « Courrier (imprimé) » | rien d'écrit | `-09` |
+| 6 | canal « Courriel », `parcours.lot24@exemple.invalid`, modèle « ES RCS » → « Écrire » | « Courrier « Courrier Divers RCS » produit pour LOT56D GRILLE CONSEIL (1 page) : demande D2635500007 rattachée à 2026B00914 LOT56D GRILLE CONSEIL. Envoi par courriel à parcours.lot24@exemple.invalid (modèle ES RCS) : « Envoyer par courriel » dans « Documents produits ». » ; le PDF au « 25 AV Félix Viallet » | D2635500007 : `COURRIER`, V, plus en cours, validée 14:50:25, `DMND_ID_DSRCS` 215737, indicatif 2026B00914, arrivée A2635500007 ; édition 4454835 sur elle, `ES RCS`, adresse posée, non imprimée, phase E ; GED n°4 (DOSSIER_RCS 215737) ; journal 31474-31476 | `-10`, `-11` |
+| 7 | (relecture du dossier) | « Historique des pièces » **27** : « LOT56D GRILLE CONSEIL Courrier Divers RCS — Édition pour LOT56D GRILLE CONSEIL, demande D2635500007 », qui ouvre le PDF | — | `-12`, `-13` |
+| 8 | « Documents produits » → le courrier | « Envoyer par courriel » **actif**, l'adresse reprise ; « Supprimer » actif | — | `-14` |
+| 9 | « Envoyer par courriel » | « Le courriel de « Courrier Divers RCS » est parti à parcours.lot24@exemple.invalid (hors production : rangé dans la boîte de dépôt, …\RigV3\courriels\81deacba-….eml). » ; colonne « **Envoyé le 21/12/2026 14:53** à parcours.lot24@… » ; « Supprimer » se grise alors avec la règle de RIG v2 (« un courriel y est préparé, et il en garde la trace ») | file SED-008 `v2.DEMANDE_EDITION_EMAIL` 2443 (édition 4454835, type ES RCS, préparée et passée à 14:53:29 par `EnvoiDesDocuments.EnvoyerAsync`) ; `sed.CourrielDocument` lié ; `.eml` relu (To, objet « RCS ») ; journal 31477 | `-15` |
+| 10 | dossier → « Courrier Divers RCS » → canal courrier → « Écrire » | « … demande D2635500008 rattachée à 2026B00914 … » ; l'historique passe à **28** sans rouvrir le dossier | D2635500008 : `COURRIER`, V, dossier 215737 ; édition 4454836 ; GED n°5 ; journal 31478-31480 | `-16` |
+| 11 | « Documents produits » → D2635500008 → « Supprimer » → « Oui, supprimer » | « Supprimer » actif (le verdict se vérifie), « Envoyer par courriel » grisé (écrit par courrier) ; puis « L'édition « Courrier Divers RCS » est supprimée : elle se restaure en cochant « Inclure les supprimées ». » | édition 4454836 dans `v2.DEMANDE_EDITION_SUPPRIMEE` (sa demande 7088270), plus dans `v2.DEMANDE_EDITION` ; journal 31481 | `-17`, `-18`, `-19` |
+| 12 | (C) instance 2025R00406 → « Demande de Provision » → destinataire « Maître Test PARCOURS LOT24 », 3 rue du Palais / 38000 GRENOBLE → « Écrire » | « Courrier « Demande de Provision » produit pour Maître Test PARCOURS LOT24 (1 page) : demande D2635500009 rattachée à 2025R00406 … » ; le PDF à ce destinataire | D2635500009 : `COURRIER`, V, affaire 5381509 (= `INSTN_ID_AFFRE`), indicatif 2025R00406 ; édition 4454837 ; GED n°6 (INSTANCE 489949) ; `v2.VIDIGED_INDEX` 278397 | `-20`, `-21` |
+
+L'« Historique des pièces » à 27 (`-12`) est lu après une relance de l'application (le correctif de relecture des pièces est venu après
+l'étape 6) ; la relecture dans la session est prouvée à l'étape 10 (26 → 27 → **28** sans rouvrir). **Aucun courriel n'a quitté le poste** :
+le serveur de dev n'a pas `Courriels:Production`, l'adresse est en `.invalid`.
+
+**Ce qui reste dans la copie de dev** (données de dev, jamais SQL-DEV ni la production) : arrivées A2635500005 à A2635500008 et demandes
+D2635500005 à D2635500009 (`DMND_ID_DMND` 7088267 à 7088271), le rattachement de D2635500006 à l'affaire 5516327, les éditions 4454835 et
+4454837 (4454836 supprimée, dans `DEMANDE_EDITION_SUPPRIMEE`), les documents GED 4 à 6 et l'index VidiGED 278397, le courriel 2443 et son lien,
+les lignes 31470 à 31484 du journal (le journal ne s'efface pas, par conception : SOC-016 CA04). Aucun droit n'a été touché.
+
+### Preuves du lot 24 (21/12/2026, copie partie d'origin, `main` réuni au départ 9a62679a)
+
+- `.\tests.ps1 TransverseCourriers` : **51 contrôles, 0 échec, code 0** (39 d'avant + 12 du lot 24 : `TRA-013 CA08` ×5, `CA09` ×6, `CA10`).
+  Les contrôles d'avant qui comptaient le journal à deux lignes en comptent trois (la demande, l'édition, son document).
+- **Contre-épreuve rouge** sur la création de la demande : `DemandeClotureeV2.EcrireAsync` remplacé dans `CourriersDuDossier.DemandeAsync` par
+  une demande non écrite → **code 1, 6 échecs** (`CA08` clé, `CA08` historique avec « La suppression ne se vérifie pas : l'édition n'est rattachée
+  à aucune demande de la base du greffe. », `CA09` sur la demande, `CA08` de l'instance et de la barre, `CA10`). Fichier remis à l'identique
+  (`cmp`), banc revenu vert (51/0).
+- Bancs voisins **verts, code 0** : `PlanTravailCheck`, `NomMetierCheck`, `DossierReelCheck`, `EditionsSuiviCheck`, `EditionsEnvoiCheck`,
+  `TransverseAffairesCheck`, `TransverseDemandesCheck` ; `.\tests.ps1 Vitest` : **2 179 tests, code 0** (dont la fenêtre « Écrire »,
+  `web\src\plan\Modales.test.tsx`, et « Rattacher » en fenêtre, `web\src\ecrans\EcranDemandes.test.tsx`).
+- `.\compiler.ps1` : **code 0** (application, serveur, écrans React).
 
 ## TRA-014 — éditer des étiquettes pour les déclarations et les instances
 
@@ -151,9 +226,11 @@ une trentaine d'écrivains d'écran. Ce lot n'a donc rien retiré : retirer l'un
 | Écart | Pourquoi |
 | --- | --- |
 | Courrier libre : RIG v2 fait écrire le corps dans Word, la V3 le fait saisir à l'écran | la V3 produit un PDF. Le texte va dans le flux (étape « Courrier », champ `Courrier-Courrier-Texte`). La maquette `LOT2_COURRIER_LIBRE` de RIG_DEV n'a pas ce champ : son corps reste vide tant que le greffe ne l'y ajoute pas (le banc le prouve avec une maquette qui l'a) |
-| L'édition d'un courrier est posée sans la demande du processus (`COURRIER`, `COURRIER_D`) | comme les états et registres judiciaires (`EditionsEtatsV2`) : la trace est le journal des gestes. Le courrier n'est donc pas retrouvé par l'écran Demandes |
-| Barre « Écrire » d'un dossier RCS : le destinataire est la société, à l'adresse de sa fiche | RIG v2 le fait saisir (`OPE_DESTINATAIRE`). Un clic de la barre n'a pas de quoi le saisir : la V3 prend la société du dossier à l'adresse de son siège ; un dossier sans adresse est refusé par le serveur (« L'adresse du destinataire est obligatoire. ») |
-| Barre « Écrire » d'une instance ou d'une procédure collective : aucun destinataire à choisir | RIG v2 le choisit dans la liste de l'affaire (PC_ALL, parties). La barre n'envoie aucun destinataire : un modèle qui en exige un est refusé en le disant ; un modèle sans destinataire (Fiche Instance, Fiche PC…) est produit. Le courrier libre, dont le texte se saisit, est refusé de même |
+| ~~L'édition d'un courrier est posée sans la demande du processus~~ — **levé au lot 24** | le courrier est posé sur sa demande `COURRIER` close, rattachée au dossier (CA08) |
+| Courrier d'une instance ou d'une procédure collective : sa demande `COURRIER` est rattachée à l'affaire de l'entité, son numéro en indicatif (lot 24) | RIG v2 écrit ce courrier dans la demande du processus judiciaire ouvert (MJUD, CJUD… : l'étape « Courrier Divers (Dont Réclamation) ») ; la barre de la V3 n'en ouvre aucun. À valider : garder `COURRIER`, ou un code du judiciaire |
+| Le canal est un choix unique : par courriel, l'édition n'est pas imprimée (lot 24) | le tableau d'édition lot 2 de RIG v2 a des cases indépendantes (impression, courriel, coffre) ; la barre propose l'un **ou** l'autre, pour qu'un courriel ne parte pas aussi en impression. LRAR, LR et le mode premium de `PROC_COURRIER` (`OPE_ENVOI`) ne sont pas dans la barre : la lettre recommandée se fait par l'écran du lot 8 |
+| Barre « Écrire » d'un dossier RCS : la société, à l'adresse de sa page, proposée dans la fenêtre « Écrire » (modifiable) | RIG v2 propose l'entreprise (adresse de la fiche, `ENTRP_ID_ADRBS`) ou le représentant légal (`OPE_DESTINATAIRE`) ; la V3 prend l'établissement référent (lot 18). Le représentant légal n'est pas proposé |
+| Barre « Écrire » d'une instance : le destinataire se saisit (désignation, adresse) dans la fenêtre « Écrire » (lot 24) | RIG v2 le choisit dans la liste de l'instance (INS_ALL : parties, postulants, plaidants) ou « Autre destinataire » saisi ; la V3 n'offre que la saisie libre (l'« Autre destinataire »), la liste de l'instance n'est lue que dans un geste (`EditionsEvenementV2.ListeAsync`) |
 | Page d'une affaire judiciaire du greffe : ses seuls courriers dans la barre | ses écrans (dépôts, rôle, audiences…) ne s'ouvrent pas encore pour elle (plan-000b8029, lot 6) ; ses courriers, eux, passent par le serveur |
 | Étiquettes : état Crystal ou maquette lot 1 HTML dans RIG v2, planche Word de la V3 | la V3 n'a ni Crystal ni moteur lot 1. La mise en page est celle de la V3 (deux colonnes), pas celle de l'étiquette d'origine |
 | ETIQ1 : options « actions RCS » et « séquence W » non reprises | toutes les inscriptions du jour sont étiquetées |
@@ -164,8 +241,10 @@ une trentaine d'écrivains d'écran. Ce lot n'a donc rien retiré : retirer l'un
 
 ## Ce qui reste
 
-- **Choisir le destinataire depuis la barre** (la liste de l'affaire, comme RIG v2), et saisir le texte du courrier libre : sans eux, un
-  modèle qui exige un destinataire n'est écrit depuis la barre que pour un dossier RCS.
+- **Proposer la liste de l'affaire** dans la fenêtre « Écrire » d'une instance ou d'une PC (parties, postulants, mandataires, comme RIG v2) :
+  le destinataire s'y saisit aujourd'hui librement (lot 24). Le représentant légal d'un dossier RCS de même.
+- **Rouvrir la fenêtre sur un refus** : un courrier refusé par le serveur le dit dans la colonne du document ; un nouveau clic rouvre la
+  saisie telle qu'elle était (lot 24), mais la fenêtre ne reste pas ouverte d'elle-même.
 - **Les étiquettes depuis la page d'une instance** : la route existe (`RoutesCourriers.Etiquettes`), aucune action de la barre ne l'appelle.
 - **Les autres actions de la page d'une affaire judiciaire du greffe** : décision du plan-000b8029 (aucune aujourd'hui, hors ses courriers).
 - Ce qui ne se fait pas depuis ce poste : la mesure `avancement_carnet.py` (carnet absent).

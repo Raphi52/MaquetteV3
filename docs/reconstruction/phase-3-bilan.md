@@ -127,6 +127,10 @@ la fiche entreprise) est le contrôle CA06 existant, resté vert. À l'écran, r
 
 ### 3.2 Non comblé — choix produit : le courrier écrit depuis la barre d'un dossier RCS
 
+> **Comblé au lot 24** (21/12/2026, voies A + B décidées par le chef, et C, D) : le courrier est posé sur sa demande `COURRIER` close,
+> rattachée au dossier ; son canal et son destinataire se choisissent avant d'écrire ; le parcours a été rejoué sur 2026B00914 jusqu'à
+> « Envoyé le » et une suppression. Détail et preuves : `transverse-courriers.md`, section « La demande, le canal, le destinataire ».
+
 Écrit par la barre « Écrire » (lots 9 et 23), le courrier est produit **sans demande** : c'est l'écart que le lot 9 a nommé
 (`CourriersDuDossier.cs`, « L'édition est posée sans la demande du processus (COURRIER, COURRIER_D) »). Le parcours en montre le prix,
 sur trois lots :

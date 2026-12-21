@@ -293,6 +293,29 @@ describe('EcranDemandes en liste moderne', () => {
     }
   })
 
+  // Lot 24 du plan-78e3a1ea : « Rattacher à une affaire… » s'ouvre en fenetre AU-DESSUS de la liste. Glissee dans la liste (ListeModerne), elle la
+  // tassait a trois lignes et son titre chevauchait la troisieme (capture phase-3-parcours-05) ; le voile la ferme, « Fermer » aussi.
+  it('« Rattacher à une affaire… » s\'ouvre en fenetre au-dessus de la liste, pas dans la liste ; le voile la ferme', async () => {
+    installerFauxPont({
+      'EcranDemandes.Trouver': (): VueDemandes => ({
+        traitements: ['PROC_DEMANDE'], etats: [], total: 2, libellesTraitements: ['Demandes'],
+        lignes: ['D1', 'D2'].map((n) => ligne(n, `00${n}`, false)),
+      }),
+    })
+    const { container } = render(<EcranDemandes valides={[]} ouvrir={() => {}} />)
+    await screen.findByText('Demande D2')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la demande D2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rattacher à une affaire…' }))
+    const panneau = screen.getByRole('region', { name: 'Rattacher la demande D2 à une affaire' })
+    const fenetre = panneau.closest('.rig-impression')
+    expect(fenetre?.className).toBe('rig-impression rig-impression--rattacher rig-panneau')
+    expect(fenetre?.parentElement?.className).toBe('rig-voile rig-voile--haut')
+    fireEvent.click(fenetre!)
+    expect(screen.queryByRole('region', { name: 'Rattacher la demande D2 à une affaire' })).not.toBeNull()
+    fireEvent.click(container.querySelector('.rig-voile')!)
+    expect(screen.queryByRole('region', { name: 'Rattacher la demande D2 à une affaire' })).toBeNull()
+  })
+
   it('une demande se lit par sa societe, son objet et son numero', () => {
     expect(identiteDemande('Modification - SCI DU PARC')).toEqual({ societe: 'SCI DU PARC', objet: 'Modification' })
     expect(identiteDemande('Demande D2')).toEqual({ societe: 'Demande D2', objet: '' })
