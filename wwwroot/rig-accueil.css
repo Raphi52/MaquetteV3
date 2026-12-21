@@ -4144,6 +4144,18 @@
 .rig-tcw__raison .rig-lm-montant__barre { flex: 0 0 140px; }
 .rig-tcw__raison .rig-lm-montant__texte { flex: 0 0 2.5em; text-align: right; }
 .rig-tcw__raison-texte { min-width: 0; color: var(--rig-texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* PLUS DE PLACE AUX COMMANDES (demande du 21/12/2026, conv-3023 : « je me retrouve a scroll et chercher les elements importants dans
+   1/4 de mon ecran ») : les raisons s'alignent en colonnes au lieu d'une ligne chacune, et, liste fermee, les statistiques DEFILENT avec
+   les commandes -- la liste entiere est le seul defilement, l'en-tete du tableau reste colle en haut (thead sticky de .rig-table). */
+.rig-tcw__statistiques { padding-top: 6px; }
+.rig-tcw__raisons { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 24px; padding-bottom: 8px; }
+.rig-tcw__raisons > .rig-lm-carte__titre { grid-column: 1 / -1; }
+.rig-tcw__raison .rig-lm-montant__barre { flex-basis: 70px; }
+.rig-tcw__scene:not(.rig-tcw__scene--ouverte) .rig-tcw__liste { overflow: auto; }
+.rig-tcw__scene:not(.rig-tcw__scene--ouverte) .rig-tcw__liste > * { flex: none; }
+.rig-tcw__scene:not(.rig-tcw__scene--ouverte) .rig-tcw__liste :is(.rig-lm, .rig-table-cadre) { overflow: visible; flex: none; }
+/* Les lignes passent sous l'en-tete colle : son fond plein (le voile a 80 % de --rig-lm-fond les laissait lire au travers). */
+.rig-tcw__scene:not(.rig-tcw__scene--ouverte) .rig-tcw__liste .rig-tcw__tableau { --rig-lm-fond: var(--rig-surface); }
 /* Le cadre exterieur contient deja les statistiques et l'action de saisie. Seule la grille defile. */
 .rig-tcw__liste > .rig-lm { margin: 0; background: transparent; box-shadow: none; }
 .rig-tcw__liste .rig-tcw__tableau { min-height: 0; --rig-lm-fond: color-mix(in srgb, var(--rig-surface) 80%, transparent); }
