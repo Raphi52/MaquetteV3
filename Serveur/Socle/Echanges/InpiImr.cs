@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   - CONSTRUIRE (:296-442) : par paquets de 100 flux, un zip Extelia (le XML technique, puis par flux son bordereau et son PDF, page de
 //     garde otee) ; ENVOYER (:444-455) : CFT.
 // La V3 fait les deux premieres etapes depuis la base V3 du greffe (v2.ACTE_DEPOSE, v2.DEPOT_RCS, rec.ActionRegistre, rec.DossierRcs,
-// v2.INSCRIT_PM, v2.INSCRIT_PP, v2.CIVILITE, v2.ETABLISSEMENT, rec.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
+// v2.INSCRIT_PM, v2.INSCRIT_PP, ref.Civilite, v2.ETABLISSEMENT, rec.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
 // La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
 // NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
@@ -412,9 +412,9 @@ public static class DepotsInpi
     {
         await using var cmd = new SqlCommand("""
             SELECT p.INSPP_NOM_USAGE, p.INSPP_PATRONYME, p.INSPP_PRENOM_USAGE, p.INSPP_PRENOMS_ETAT_CIVIL,
-                   c.R_CIVILITE_VALEUR, c.R_CIVILITE_ABREGE_EDIT, c.R_CIVILITE_SEXE_MASCULIN, c.R_CIVILITE_SEXE_FEMININ
+                   c.Code, c.EditionAbregee, c.EstSexeMasculin, c.EstSexeFeminin
             FROM v2.INSCRIT_PP AS p
-            LEFT JOIN v2.CIVILITE AS c ON c.R_CIVILITE_VALEUR = NULLIF(p.INSPP_CIVILITE, '')
+            LEFT JOIN ref.Civilite AS c ON c.Code = NULLIF(p.INSPP_CIVILITE, '')
             WHERE p.INSPP_ID_DSRCS = @d;
             """, baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Int) { Value = idDossier });
@@ -439,9 +439,9 @@ public static class DepotsInpi
         var fjConnue = false;
         var estPm = false;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) i.INSPM_DENOMINATION_USAGE, f.R_FORMEJURID_INFOGREFFE, f.R_FORMEJURID_DEVELOPPE_EDIT, f.R_FORMEJURID_SIEGE_ETRANGER,
-                   CASE WHEN f.R_FORMEJURID_VALEUR IS NULL THEN 0 ELSE 1 END
-            FROM v2.INSCRIT_PM AS i LEFT JOIN v2.FORME_JURIDIQUE_UTI AS f ON f.R_FORMEJURID_VALEUR = i.INSPM_FORME_JURIDIQUE_UTI
+            SELECT TOP (1) i.INSPM_DENOMINATION_USAGE, f.CodeInfogreffe, f.EditionDeveloppee, f.SiegeEtranger,
+                   CASE WHEN f.Code IS NULL THEN 0 ELSE 1 END
+            FROM v2.INSCRIT_PM AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.INSPM_FORME_JURIDIQUE_UTI
             WHERE i.INSPM_ID_DSRCS = @d;
             """, baseGreffe))
         {
@@ -489,11 +489,11 @@ public static class DepotsInpi
         return trouve;
     }
 
-    /// <summary>_LoadEtablissementPremierEtblsRessort (DossierRCS.cs:934-950), sa requete telle quelle sur v2.ETABLISSEMENT et v2.INFO_GREFFE.</summary>
+    /// <summary>_LoadEtablissementPremierEtblsRessort (DossierRCS.cs:934-950), sa requete telle quelle sur v2.ETABLISSEMENT et ref.InformationGreffe.</summary>
     private static Task<(int? IdAdresse, string? CodeGreffe)?> PremierEtablissementRessortAsync(SqlConnection baseGreffe, int idDossier, CancellationToken ct)
         => EtablissementAsync(baseGreffe, """
             SELECT TOP 1 ETBLS_ID_ADRBS, ETBLS_CODE_GREFFE FROM v2.ETABLISSEMENT WHERE ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM')
-            AND ETBLS_SUPPRIME = 0 AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE))
+            AND ETBLS_SUPPRIME = 0 AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT CodeGreffePourAdresse FROM ref.InformationGreffe))
             AND ETBLS_ID_DSRCS = @d
             ORDER BY CASE WHEN ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, ETBLS_NUM_ORDRE;
             """, idDossier, ct);
@@ -501,15 +501,15 @@ public static class DepotsInpi
     /// <summary>AdresseBase.isEtrangere (AdresseBase.cs:842-846) : un pays connu autre que la France (le pays vide est la France).</summary>
     private static async Task<bool> AdresseEtrangereAsync(SqlConnection baseGreffe, int idAdresse, CancellationToken ct)
         => !await ExisteAsync(baseGreffe, """
-            SELECT 1 FROM rec.Adresse AS a JOIN v2.PAYS AS p ON p.R_PAYS_VALEUR = a.Pays WHERE a.Id = @d AND (p.R_PAYS_VALEUR = 'FRA' OR p.R_PAYS_VALEUR = '');
+            SELECT 1 FROM rec.Adresse AS a JOIN ref.Pays AS p ON p.Code = a.Pays WHERE a.Id = @d AND (p.Code = 'FRA' OR p.Code = '');
             """, idAdresse, ct);
 
     private static async Task<AdresseV2?> AdresseAsync(SqlConnection baseGreffe, int idAdresse, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT a.NumeroVoie, a.ComplementNumero, a.TypeVoie, t.R_TYPEVOIE_LIBELLE_ECRAN, CASE WHEN t.R_TYPEVOIE_VALEUR IS NULL THEN 0 ELSE 1 END,
+            SELECT a.NumeroVoie, a.ComplementNumero, a.TypeVoie, t.LibelleEcran, CASE WHEN t.Code IS NULL THEN 0 ELSE 1 END,
                    a.NomVoie, a.BoitePostale, a.SuiteAdresse, a.Localite, a.Cedex, a.CodePostal, a.Pays
-            FROM rec.Adresse AS a LEFT JOIN v2.TYPE_VOIE AS t ON t.R_TYPEVOIE_VALEUR = a.TypeVoie WHERE a.Id = @a;
+            FROM rec.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie WHERE a.Id = @a;
             """, baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = idAdresse });
         await using var r = await cmd.ExecuteReaderAsync(ct);

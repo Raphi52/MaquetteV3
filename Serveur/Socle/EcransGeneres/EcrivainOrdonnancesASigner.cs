@@ -169,7 +169,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         await using var reglage = await geste.LireAsync("""
             SELECT TOP (1) PARAM_VALEUR_BOOL FROM commun.RIG_PARAMETRE
             WHERE PARAM_NOM='MODE_ENVOI_LRAR_ACTIF'
-              AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE=(SELECT TOP (1) CODE_GREFFE FROM v2.INFO_GREFFE))
+              AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE=(SELECT TOP (1) CodeGreffe FROM ref.InformationGreffe))
             ORDER BY PARAM_CODE_GREFFE DESC, PARAM_ID DESC
             """, ct);
         var actif = await reglage.ReadAsync(ct) && reglage[0] is true;
@@ -1179,12 +1179,12 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 if (await r.ReadAsync(ct)) rolePc = FormeLigne.Texte(r, "PRCLL_NUM_PC");
         if (rolePc is null) return (null, $"Impossible de trouver la procédure collective pour le changements de juges commissaires en attente {role}");
 
-        var civilite = await CompteAsync(geste, "SELECT CASE WHEN COL_LENGTH(@a, 'R_CIVILITE_ABREGE_EDIT') IS NULL THEN 0 ELSE 1 END", "v2.CIVILITE", ct) == 1;
+        var civilite = await CompteAsync(geste, "SELECT CASE WHEN COL_LENGTH(@a, 'EditionAbregee') IS NULL THEN 0 ELSE 1 END", "ref.Civilite", ct) == 1;
         async Task<string> NomAsync(int? idJuge)
         {
             if (idJuge is null) return "";
             await using var r = await geste.LireAsync($"""
-                SELECT j.JUG_CIVILITE, {(civilite ? "(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = j.JUG_CIVILITE)" : "CAST(NULL AS varchar(40))")} AS Abrege,
+                SELECT j.JUG_CIVILITE, {(civilite ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = j.JUG_CIVILITE)" : "CAST(NULL AS varchar(40))")} AS Abrege,
                        j.JUG_NOM, j.JUG_PRENOM FROM v2.JUGE AS j WHERE j.JUG_ID_JUG = @j
                 """, ct, new SqlParameter("@j", idJuge.Value));
             if (!await r.ReadAsync(ct)) return "";
@@ -1464,14 +1464,14 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     {
         var colMandataire = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
         var colPartie = await EditionsV2.ColonnesAsync(geste, "v2.PARTIE", ct);
-        var civilites = await TableAsync(geste, "v2.CIVILITE", ct);
+        var civilites = await TableAsync(geste, "ref.Civilite", ct);
         string M(string c) => colMandataire.Contains(c) ? $"m.{c}" : "NULL";
         string P(string c) => colPartie.Contains(c) ? $"p.{c}" : "NULL";
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) {P("PRT_ID_DSRCS")} AS IdDossier, p.PRT_DESIGNATION, {P("PRT_ID_ADRBS")} AS AdressePartie, {P("PRT_NUMERO_SOURCE")} AS Source,
                    {M("MNDTR_ID_MNDTR")} AS IdMandataire, {M("MNDTR_CIVILITE")} AS Civilite, {M("MNDTR_NOM")} AS NomMandataire,
                    {M("MNDTR_ID_ADRBS")} AS AdresseMandataire,
-                   {(civilites ? "(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = m.MNDTR_CIVILITE)" : "NULL")} AS Abrege
+                   {(civilites ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = m.MNDTR_CIVILITE)" : "NULL")} AS Abrege
             FROM v2.PARTIE AS p
             {(colMandataire.Contains("MNDTR_ID_MNDTR") && colPartie.Contains("PRT_ID_MNDTR_POS") ? "LEFT JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS" : "OUTER APPLY (SELECT CAST(NULL AS int) AS MNDTR_ID_MNDTR) AS m")}
             WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE = 'D' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
@@ -1536,15 +1536,15 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var pieces = new List<string>();
         if (await TableAsync(geste, "v2.ABREGE_PIECE_DEFAUT", ct))
         {
-            var avecForme = await TableAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct)
-                            && (await EditionsV2.ColonnesAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct)).Contains("R_FORMEJURID_COMPA_PIECE");
+            var avecForme = await TableAsync(geste, "ref.FormeJuridique", ct)
+                            && (await EditionsV2.ColonnesAsync(geste, "ref.FormeJuridique", ct)).Contains("CompatibilitePiece");
             await using var r = await geste.LireAsync($"""
                 SELECT a.R_ABREGEPIEC_CODE_ABREGE_PIECE FROM v2.ABREGE_PIECE_DEFAUT AS a
                 WHERE a.R_ABREGEPIEC_VALEUR = @e AND (ISNULL(a.R_ABREGEPIEC_FORME_JURIDIQUE, '') = ''
                       {(avecForme ? """
-                      OR a.R_ABREGEPIEC_FORME_JURIDIQUE = (SELECT TOP (1) f.R_FORMEJURID_COMPA_PIECE FROM rec.DossierRcs AS d
+                      OR a.R_ABREGEPIEC_FORME_JURIDIQUE = (SELECT TOP (1) f.CompatibilitePiece FROM rec.DossierRcs AS d
                                                            JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-                                                           JOIN v2.FORME_JURIDIQUE_UTI AS f ON f.R_FORMEJURID_VALEUR = e.FormeJuridique WHERE d.Id = @d)
+                                                           JOIN ref.FormeJuridique AS f ON f.Code = e.FormeJuridique WHERE d.Id = @d)
                       """ : "")})
                 ORDER BY a.R_ABREGEPIEC_NO_ORDRE, a.R_ABREGEPIEC_CODE_ABREGE_PIECE
                 """, ct, new SqlParameter("@e", evenement), new SqlParameter("@d", idDossier));

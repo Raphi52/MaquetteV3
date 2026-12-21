@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
@@ -34,7 +35,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///
 /// UNE VALEUR CODÉE se lit dans la table de référence qui porte le NOM de sa colonne, sans « _2 » ni « _3 » : c'est la règle des écrans de
 /// RIG v2 (ULT_3CDD.cls:155-164, « à partir de l'attribut de cette ult, qui correspond à une table de référence ») ; son libellé d'écran est celui
-/// que lisent déjà les autres lectures de la V3. Sans table ou sans ligne : le code tel quel.
+/// que lisent déjà les autres lectures de la V3. Sans table ou sans ligne : le code tel quel. Une table de codes du domaine des référentiels
+/// (CIVILITE, PAYS, CODE_GREFFE...) se lit dans sa table neuve (ref.*, lot 4 du plan-ed72ac5b : Code et LibelleEcran), les autres dans v2.*.
 ///
 /// Chaque table v2.* est parcourue UNE fois : la base V3 n'y a que les clés primaires.
 /// </summary>
@@ -57,7 +59,9 @@ public static partial class LectureInformationsDossier
     /// <summary>Une table de la fiche : ses lignes dans l'ordre de l'écran, et le nom de chacune une fois les codes traduits.</summary>
     internal sealed record Bloc(string Table, IEnumerable<Ligne> Lignes, Func<Ligne, string> Nom);
 
-    internal sealed record TableDeReference(string Table, string Valeur, string Libelle);
+    /// <summary>Une table de codes : son nom V2 (celui de la colonne qui porte le code), la table SQL qui la porte (ref.Civilite, [v2].[X]),
+    /// et ses colonnes du code et du libellé d'écran.</summary>
+    internal sealed record TableDeReference(string Table, string Source, string Valeur, string Libelle);
 
     /// <summary>Les informations du dossier <paramref name="numero"/> (blancs retirés) ; null si la base n'a pas ce numéro. Le même dossier que
     /// LectureDossier.LireAsync : le plus récent, si deux portent le numéro.</summary>
@@ -222,8 +226,11 @@ public static partial class LectureInformationsDossier
         {
             var table = r.GetString(0);
             tables.Add(table);
-            if (!r.IsDBNull(1) && !r.IsDBNull(2)) references[table] = new(table, r.GetString(1), r.GetString(2));
+            if (!r.IsDBNull(1) && !r.IsDBNull(2)) references[table] = new(table, $"[v2].[{table.Replace("]", "]]")}]", r.GetString(1), r.GetString(2));
         }
+        // Les tables de codes du domaine des référentiels sont au modèle neuf : leur table neuve, à la place de leur copie v2.* (que le lot 10 retire).
+        foreach (var t in Referentiels.Tables.Where(t => t.Colonnes.Any(c => c.V3 == "Code") && t.Colonnes.Any(c => c.V3 == "LibelleEcran")))
+            references[t.V2] = new(t.V2, t.Cible, "Code", "LibelleEcran");
         return (tables, references);
     }
 
@@ -290,7 +297,7 @@ public static partial class LectureInformationsDossier
             var p = new List<SqlParameter>();
             string Parametre(string code) { p.Add(new SqlParameter("@c" + p.Count.ToString(CultureInfo.InvariantCulture), code)); return p[^1].ParameterName; }
             var requete = string.Join("\nUNION ALL ", codes.Select(g =>
-                $"SELECT '{g.Key.Table}' AS NomTable, RTRIM(x.{g.Key.Valeur}) AS Code, x.{g.Key.Libelle} AS Libelle FROM v2.{g.Key.Table} AS x WHERE x.{g.Key.Valeur} IN ({string.Join(", ", g.Select(Parametre))})"));
+                $"SELECT '{g.Key.Table}' AS NomTable, RTRIM(x.{g.Key.Valeur}) AS Code, x.{g.Key.Libelle} AS Libelle FROM {g.Key.Source} AS x WHERE x.{g.Key.Valeur} IN ({string.Join(", ", g.Select(Parametre))})"));
             await using var r = await LectureV2.LireAsync(baseGreffe, tx, requete, ct, [.. p]);
             while (await r.ReadAsync(ct))
                 if (FormeLigne.Texte(r, "Libelle").Trim() is { Length: > 0 } libelle) Libelles.TryAdd((FormeLigne.Texte(r, "NomTable"), Cle(FormeLigne.Texte(r, "Code"))), libelle);

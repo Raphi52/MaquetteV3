@@ -195,7 +195,7 @@ INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChr
 -- ============================================================ LOT 8 (suite) : LE TEXTE NARRATIF, LA MENTION D'OFFICE ET L'ENVOI BANQUE DE FRANCE
 -- (MentionsOfficeV2.cs, 03/12/2026). Colonnes et tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lus le 03/12/2026),
 -- nullables ici : PROC_FIBEN.sql, joue apres, insere dans EDI_BDF sans les colonnes de ce lot. Le tribunal du greffe
--- (RigGreffe.TypeEtNomTribunalMin = TYPE_GREFFE.R_TYPEGREFFE_NOM_TRIBUNAL_MIN + ' ' + PARAM_EDITIONS.PRMED_DE_NOM_MIN) : INFO_GREFFE,
+-- (RigGreffe.TypeEtNomTribunalMin = TYPE_GREFFE.NomTribunalMinuscule + ' ' + PARAM_EDITIONS.PRMED_DE_NOM_MIN) : INFO_GREFFE,
 -- CODE_GREFFE, TYPE_GREFFE et PARAM_EDITIONS a la forme et aux valeurs de PROC_GESTBOD.sql (joue apres : ses insertions « si absent » n'y
 -- changent rien), plus les deux colonnes du tribunal. Les codes a mention : D15MOF (type C, liquidation : tribunal, date, developpe,
 -- liquidateur, cessation ; code BDF LJ1), D15MOFPA (une balise <DatePA> que la V3 ne saisit pas : le texte reste a completer). Leurs gestes :
@@ -225,14 +225,7 @@ IF COL_LENGTH('v2.EDI_BDF', 'EDIBDF_DATE_CESS_PAIEMENT') IS NULL ALTER TABLE v2.
 IF COL_LENGTH('v2.EDI_BDF', 'EDIBDF_NUM_PC') IS NULL ALTER TABLE v2.EDI_BDF ADD EDIBDF_NUM_PC varchar(10) NULL;
 IF COL_LENGTH('v2.EDI_BDF', 'EDIBDF_NARRATIF_JGT') IS NULL ALTER TABLE v2.EDI_BDF ADD EDIBDF_NARRATIF_JGT varchar(2000) NULL;
 IF COL_LENGTH('v2.EDI_BDF', 'EDIBDF_CODE_EVE_PRO_RIG') IS NULL ALTER TABLE v2.EDI_BDF ADD EDIBDF_CODE_EVE_PRO_RIG varchar(10) NULL;
-IF OBJECT_ID(N'v2.INFO_GREFFE') IS NULL CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE varchar(4) NULL);
-IF OBJECT_ID(N'v2.CODE_GREFFE') IS NULL
-    CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL);
-IF OBJECT_ID(N'v2.TYPE_GREFFE') IS NULL
-    CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL);
-IF COL_LENGTH('v2.TYPE_GREFFE', 'R_TYPEGREFFE_NOM_TRIBUNAL_MIN') IS NULL ALTER TABLE v2.TYPE_GREFFE ADD R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL;
 -- Le nom du greffe des editions (RigGreffe.TypeEtNomGreffeMin, GreffeNom de la liste des depots PC en masse, PROC_DEPPCM.cs:45).
-IF COL_LENGTH('v2.TYPE_GREFFE', 'R_TYPEGREFFE_NOM_GREFFE_MIN') IS NULL ALTER TABLE v2.TYPE_GREFFE ADD R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL;
 -- fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesuree : le banc SRBE tombait sur « Invalid column name PRMED_DE_VILLE_MAJ » ; la fixture
 -- PARAM_EDITIONS etait incomplete par rapport a RIG_DEV, qui porte cette colonne (lue en lecture seule). Meme cause le 19/12/2026 pour
 -- PRMED_VILLE_MAJ (PROC_DCA « Créer » en 500, lot 11 du plan-e9308773) : la table a desormais les 17 colonnes de la copie de dev, aux types de
@@ -246,13 +239,14 @@ IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL
         PRMED_ADRESSE_MAJ varchar(max) NULL, PRMED_ADRESSE_ENTETE1 varchar(max) NULL, PRMED_ADRESSE_ENTETE2 varchar(max) NULL,
         PRMED_TELEPHONE varchar(30) NULL, PRMED_TELECOPIE varchar(30) NULL, PRMED_ADRESSE_TRIBUNAL varchar(max) NULL);
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.INFO_GREFFE) INSERT INTO v2.INFO_GREFFE (CODE_GREFFE) VALUES (''9201'');
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = ''9201'')
-    INSERT INTO v2.CODE_GREFFE (R_CODEGREFFE_VALEUR, R_CODEGREFFE_TYPE_GREFFE) VALUES (''9201'', ''C'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_GREFFE WHERE R_TYPEGREFFE_VALEUR = ''C'')
-    INSERT INTO v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR, R_TYPEGREFFE_NOM_GREFFE_MAJ) VALUES (''C'', ''GREFFE DU TRIBUNAL DE COMMERCE'');
-UPDATE v2.TYPE_GREFFE SET R_TYPEGREFFE_NOM_TRIBUNAL_MIN = ''Tribunal de Commerce'', R_TYPEGREFFE_NOM_GREFFE_MIN = ''Greffe du Tribunal de Commerce''
-WHERE R_TYPEGREFFE_VALEUR = ''C'';
+-- Ordre des cles etrangeres du modele neuf (REF-001) : le type, le greffe, puis le greffe de la base.
+IF NOT EXISTS (SELECT 1 FROM ref.TypeGreffe WHERE Code = ''C'')
+    INSERT INTO ref.TypeGreffe (Code, NomGreffeMajuscule) VALUES (''C'', ''GREFFE DU TRIBUNAL DE COMMERCE'');
+IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'')
+    INSERT INTO ref.Greffe (Code, TypeGreffe) VALUES (''9201'', ''C'');
+IF NOT EXISTS (SELECT 1 FROM ref.InformationGreffe) INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES (''9201'');
+UPDATE ref.TypeGreffe SET NomTribunalMinuscule = ''Tribunal de Commerce'', NomGreffeMinuscule = ''Greffe du Tribunal de Commerce''
+WHERE Code = ''C'';
 IF NOT EXISTS (SELECT 1 FROM v2.PARAM_EDITIONS) INSERT INTO v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ) VALUES (''DU BANC|ONZE'');
 UPDATE v2.PARAM_EDITIONS SET PRMED_DE_NOM_MIN = ''du Banc'';
 UPDATE v2.PARAM_EDITIONS SET PRMED_DE_VILLE_MAJ = ''DE BANC'' WHERE PRMED_DE_VILLE_MAJ IS NULL;
@@ -352,17 +346,16 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'JAL_ENVOIE_EDI')
 
 -- Lot 37 (plan-0b5d53ce, 08/12/2026, suite) : LES DIRIGEANTS DU DEPOT (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC) ET LES BALISES DE LA PC
 -- (GetValeurTagMOF). La civilite MME developpee « Madame » (CIVILITE de RIG_DEV, lue le 08/12/2026) ; la commune GRENOBLE (38) ; la ville du
--- greffe 9201 (R_CODEGREFFE_VILLE, « . » pour 9995 dans la copie de dev) ; D15BAL, un code a masque SANS mention (type vide : le texte
+-- greffe 9201 (Ville, « . » pour 9995 dans la copie de dev) ; D15BAL, un code a masque SANS mention (type vide : le texte
 -- narratif seul, ni EDI_MOF ni EDI_BDF) dont les balises lisent la PC : le premier dirigeant, le RCS, le nom du greffe, et celles que
 -- CHM DELTA laisse vides (regime, categorie, activite, adresse, RM, patrimoine EI) ; D15BALJ : <NOMDEBETENDUAVECTYPEJONC>, sans valeur
 -- sur un depot (RIG v2 ne lit que les debiteurs que l'evenement ajoute, EvenementProcedure.cs:4797-4822).
-IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_DEVELOPPE_EDIT varchar(70) NULL;
-IF COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_VILLE') IS NULL ALTER TABLE v2.CODE_GREFFE ADD R_CODEGREFFE_VILLE varchar(35) NULL;
 EXEC sp_executesql N'
-UPDATE v2.CIVILITE SET R_CIVILITE_DEVELOPPE_EDIT = ''Madame'' WHERE R_CIVILITE_VALEUR = ''MME'' AND R_CIVILITE_DEVELOPPE_EDIT IS NULL;
-UPDATE v2.CODE_GREFFE SET R_CODEGREFFE_VILLE = ''BANC'' WHERE R_CODEGREFFE_VALEUR = ''9201'' AND R_CODEGREFFE_VILLE IS NULL;
-IF NOT EXISTS (SELECT 1 FROM v2.COMMUNE WHERE R_COMMUNE_ID_COMMN = 1510391)
-    INSERT INTO v2.COMMUNE (R_COMMUNE_ID_COMMN, R_COMMUNE_COMMUNE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_DEPARTEMENT) VALUES (1510391, ''GRENOBLE'', ''38000'', ''38'');
+UPDATE ref.Civilite SET EditionDeveloppee = ''Madame'' WHERE Code = ''MME'' AND EditionDeveloppee IS NULL;
+UPDATE ref.Greffe SET Ville = ''BANC'' WHERE Code = ''9201'' AND Ville IS NULL;
+IF NOT EXISTS (SELECT 1 FROM ref.Departement WHERE Code = ''38'') INSERT INTO ref.Departement (Code) VALUES (''38'');
+IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE IdV2 = 1510391)
+    INSERT INTO ref.Commune (IdV2, Nom, CodePostal, Departement) VALUES (1510391, ''GRENOBLE'', ''38000'', ''38'');
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
     R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF,
     R_CODEEVEPRO_MASQUE_NARRATIF) VALUES
@@ -373,9 +366,8 @@ INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_
 -- Lot 37 (plan-0b5d53ce, 09/12/2026) : <DENOMTGI> du texte JAL (IPubliciteJudiciaire.cs:340-353 : INFO_GREFFE.NOM_TGI, « de » ou « d' »). Le
 -- type P0025 et le code 4COL de RIG_DEV (« L'état de collocation... tribunal judiciaire <DENOMTGI>. », le seul masque a balise d'un code avec
 -- depot PC, lu le 09/12/2026 sur la copie de dev) : D15COL, type P0025 du banc ; NOM_TGI « Grenoble » comme INFO_GREFFE de la copie de dev.
-IF COL_LENGTH('v2.INFO_GREFFE', 'NOM_TGI') IS NULL ALTER TABLE v2.INFO_GREFFE ADD NOM_TGI varchar(50) NULL;
 EXEC sp_executesql N'
-UPDATE v2.INFO_GREFFE SET NOM_TGI = ''Grenoble'' WHERE NOM_TGI IS NULL;
+UPDATE ref.InformationGreffe SET NomTgi = ''Grenoble'' WHERE NomTgi IS NULL;
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
     R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_AVEC_PUB_RESSORT, R_CODEEVEPRO_TYPE_PUB_RESSORT,
     R_CODEEVEPRO_TYPE_JAL) VALUES (''D15COL'', ''Etat de collocation du banc'', ''1'', ''S15'', 1, 0, ''1'', ''JAL'', ''P0025'');

@@ -46,16 +46,10 @@ public static partial class AdressesCommandesWeb
         if (aVerifier.Count == 0) return true;
         Task<SqlDataReader> Lire(string sql, params SqlParameter[] p) => geste is null
             ? LectureV2.LireAsync(cn,sql,ct,p) : geste.LireAsync(sql,ct,p);
-        bool fusions;
-        await using (var tables = await Lire("SELECT OBJECT_ID('v2.ANCIEN_CODE_GREFFE')"))
-        {
-            await tables.ReadAsync(ct);
-            fusions = !tables.IsDBNull(0);
-        }
-        await using var r = await Lire($"""
-            SELECT g.R_CODEGREFFE_VALEUR FROM v2.CODE_GREFFE g
-            WHERE g.R_CODEGREFFE_VALEUR <> @greffe AND ISNULL(g.R_CODEGREFFE_ETAT,'') <> '0'
-              {(fusions ? "AND NOT EXISTS (SELECT 1 FROM v2.ANCIEN_CODE_GREFFE a WHERE a.ANCIEN_CODE=g.R_CODEGREFFE_VALEUR AND a.NOUVEAU_CODE=@greffe)" : "")}
+        await using var r = await Lire("""
+            SELECT g.Code FROM ref.Greffe g
+            WHERE g.Code <> @greffe AND ISNULL(g.Etat,'') <> '0'
+              AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe a WHERE a.AncienCode=g.Code AND a.NouveauCode=@greffe)
             """,new SqlParameter("@greffe",greffe));
         while (await r.ReadAsync(ct))
             if (aVerifier.Contains(r.GetString(0).Trim())) return false;
@@ -96,9 +90,9 @@ public static partial class AdressesCommandesWeb
         // RigV3Desktop daf4571d, EcrivainInscriptionsEndettement.cs:2716-2732.
         var liste = new List<LocaliteCommande>();
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT DISTINCT COALESCE(NULLIF(RTRIM(R_COMMUNE_LOCALITE_POSTALE),''),R_COMMUNE_COMMUNE) AS Ville,
-                R_COMMUNE_CODE_INSEE AS Insee FROM v2.COMMUNE
-            WHERE R_COMMUNE_CODE_POSTAL=@cp AND ISNULL(R_COMMUNE_CODE_PERIME,0)=0 ORDER BY Ville,Insee
+            SELECT DISTINCT COALESCE(NULLIF(RTRIM(LocalitePostale),''),Nom) AS Ville,
+                CodeInsee AS Insee FROM ref.Commune
+            WHERE CodePostal=@cp AND ISNULL(EstPerime,0)=0 ORDER BY Ville,Insee
             """,ct,new SqlParameter("@cp",cp));
         while (await r.ReadAsync(ct))
             if (Texte(r,"Ville") is { } ville && Texte(r,"Insee") is { } code) liste.Add(new(cp!,ville,code));
@@ -133,8 +127,8 @@ public static partial class AdressesCommandesWeb
         else
         {
             await using var r = await LectureV2.LireAsync(cn, """
-                SELECT DISTINCT a.NomVoie, COALESCE(t.R_TYPEVOIE_LIBELLE_ECRAN,a.TypeVoie) AS Genre
-                FROM rec.Adresse a LEFT JOIN v2.TYPE_VOIE t ON t.R_TYPEVOIE_VALEUR=a.TypeVoie
+                SELECT DISTINCT a.NomVoie, COALESCE(t.LibelleEcran,a.TypeVoie) AS Genre
+                FROM rec.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
                 WHERE a.CodeInsee=@commune AND a.CodePostal=@cp AND (a.Pays IS NULL OR a.Pays='FRA')
                   AND a.NomVoie IS NOT NULL AND a.TypeVoie IS NOT NULL AND a.EstInconnue=0
                 ORDER BY a.NomVoie, Genre
@@ -160,12 +154,12 @@ public static partial class AdressesCommandesWeb
         var sql = $"""
             SELECT c.CMDWB_ETAT, c.CMDWB_NOM_REQUERANT, c.CMDWB_ID_ADRBS_CORRIGEE, c.CMDWB_FLUX,
                    a.Id, a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.PreAdresse, a.SuiteAdresse,
-                   a.BoitePostale, a.CodePostal, a.Localite, a.Pays, t.R_TYPEVOIE_LIBELLE_ECRAN AS Genre,
-                   p.R_PAYS_CODE_PAYS_2C AS Iso2
+                   a.BoitePostale, a.CodePostal, a.Localite, a.Pays, t.LibelleEcran AS Genre,
+                   p.CodeDeuxLettres AS Iso2
             FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
             LEFT JOIN rec.Adresse a ON a.Id=COALESCE(c.CMDWB_ID_ADRBS_CORRIGEE,c.CMDWB_ID_ADRBS)
-            LEFT JOIN v2.TYPE_VOIE t ON t.R_TYPEVOIE_VALEUR=a.TypeVoie
-            LEFT JOIN v2.PAYS p ON p.R_PAYS_VALEUR=a.Pays
+            LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
+            LEFT JOIN ref.Pays p ON p.Code=a.Pays
             WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@greffe
             """;
         SqlParameter[] p = [new("@id",id),new("@greffe",greffe)];
@@ -230,11 +224,11 @@ public static partial class AdressesCommandesWeb
         if (!await AutoriseAsync(cn,agent,greffe,ct) || await SourceAsync(cn,id,greffe,null,ct) is not { } s) return null;
         var pays = new List<PaysLivraison>();
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT R_PAYS_VALEUR, R_PAYS_LIBELLE_ECRAN, R_PAYS_CEE, R_PAYS_CODE_PAYS_2C FROM v2.PAYS
-            WHERE R_PAYS_UTILISABLE_SAISIE=1 AND R_PAYS_LIBELLE_ECRAN IS NOT NULL ORDER BY R_PAYS_LIBELLE_ECRAN
+            SELECT Code, LibelleEcran, EstCee, CodeDeuxLettres FROM ref.Pays
+            WHERE EstUtilisableEnSaisie=1 AND LibelleEcran IS NOT NULL ORDER BY LibelleEcran
             """,ct);
         while (await r.ReadAsync(ct))
-            pays.Add(new(r.GetString(0).Trim(),r.GetString(1).Trim(),r[2] is true,Texte(r,"R_PAYS_CODE_PAYS_2C")));
+            pays.Add(new(r.GetString(0).Trim(),r.GetString(1).Trim(),r[2] is true,Texte(r,"CodeDeuxLettres")));
         var adresse = s.Adresse;
         if (adresse.Pays is null or { Length:2 })
             adresse = adresse with { Pays = adresse.Pays is null ? "FRA" : pays.Find(x => x.Iso2 == adresse.Pays)?.Code ?? adresse.Pays };
@@ -290,7 +284,7 @@ public static partial class AdressesCommandesWeb
             if (!France(a.Pays))
             {
                 await using var pays = await geste.LireAsync("""
-                    SELECT 1 FROM v2.PAYS WHERE R_PAYS_VALEUR=@p AND R_PAYS_UTILISABLE_SAISIE=1 AND R_PAYS_LIBELLE_ECRAN IS NOT NULL
+                    SELECT 1 FROM ref.Pays WHERE Code=@p AND EstUtilisableEnSaisie=1 AND LibelleEcran IS NOT NULL
                     """,ct,new SqlParameter("@p",a.Pays));
                 if (!await pays.ReadAsync(ct)) return IssueGeste.Refuser("Ce pays n'est pas dans le référentiel des pays.");
             }

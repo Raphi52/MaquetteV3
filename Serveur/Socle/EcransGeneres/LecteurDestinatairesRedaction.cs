@@ -145,7 +145,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
 
     /// <summary>Les tables que lit la famille des references (une base de banc n'en porte qu'une partie, une base de greffe toutes).</summary>
     private static readonly string[] TablesReferences =
-        ["v2.INSTANCE", "v2.PREVENTION", "v2.PROCEDURE_COLLECTIVE", "v2.INTERVENANT_PC", "v2.CIVILITE", "v2.MESURE", "v2.PARTICIPANT"];
+        ["v2.INSTANCE", "v2.PREVENTION", "v2.PROCEDURE_COLLECTIVE", "v2.INTERVENANT_PC", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
 
     /// <summary>
     /// Les destinataires « references » de l'instance que les supplements du document nomment, comme RIG v2 les ajoute a la grille
@@ -173,9 +173,9 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         string Adresse(string table, string alias, string colonne) => c.Contains($"{table}.{colonne}") ? AdresseDe($"{alias}.{colonne}") : "CAST(NULL AS varchar(1))";
         // dbo.UniqueSpace : les espaces repetes reduits a un, aux bords retires.
         static string Espaces(string e) => $"LTRIM(RTRIM(REPLACE(REPLACE(REPLACE({e}, ' ', ' ' + CHAR(1)), CHAR(1) + ' ', ''), CHAR(1), '')))";
-        // dbo.FirstUpper(R_CIVILITE_DEVELOPPE_EDIT) + ' ' (premiere lettre en majuscule, le reste en minuscules, comme OrganesPc).
-        var civilite = A("v2.CIVILITE", "R_CIVILITE_DEVELOPPE_EDIT")
-            ? "ISNULL(UPPER(LEFT(cv.R_CIVILITE_DEVELOPPE_EDIT, 1)) + LOWER(SUBSTRING(cv.R_CIVILITE_DEVELOPPE_EDIT, 2, 4000)) + ' ', '')" : "''";
+        // dbo.FirstUpper(EditionDeveloppee) + ' ' (premiere lettre en majuscule, le reste en minuscules, comme OrganesPc).
+        var civilite = A("ref.Civilite", "EditionDeveloppee")
+            ? "ISNULL(UPPER(LEFT(cv.EditionDeveloppee, 1)) + LOWER(SUBSTRING(cv.EditionDeveloppee, 2, 4000)) + ' ', '')" : "''";
         var prevention = A("v2.INSTANCE", "INSTN_ID_PREVE") && A("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NOM_AFFAIRE");
         var pc = A("v2.INSTANCE", "INSTN_ID_PRCLL") && A("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL");
         var aPrevention = prevention ? "EXISTS (SELECT 1 FROM v2.PREVENTION AS p0 WHERE p0.PREVE_ID_PREVE = ri.INSTN_ID_PREVE)" : "1 = 0";
@@ -186,20 +186,20 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                 SELECT 'PRV', {Espaces("pv.PREVE_NOM_AFFAIRE")}, {Adresse("v2.PREVENTION", "pv", "PREVE_ID_ADRBS")}
                 FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = ri.INSTN_ID_PREVE
                 """);
-        if (pc && A("v2.INTERVENANT_PC", "INTRP_ID_PRCLL", "INTRP_FONCTION_PC", "INTRP_CIVILITE", "INTRP_NOM") && A("v2.CIVILITE", "R_CIVILITE_VALEUR"))
+        if (pc && A("v2.INTERVENANT_PC", "INTRP_ID_PRCLL", "INTRP_FONCTION_PC", "INTRP_CIVILITE", "INTRP_NOM") && A("ref.Civilite", "Code"))
             familles.Add($"""
                 SELECT CASE WHEN ip.INTRP_FONCTION_PC = 'EXP' THEN 'EXPPC' ELSE ip.INTRP_FONCTION_PC END,
                        {Espaces($"{civilite} + ip.INTRP_NOM + ' ' + ISNULL({Ou("v2.INTERVENANT_PC", "ip", "INTRP_COMPLEMENT_NOM")}, '')")},
                        {Adresse("v2.INTERVENANT_PC", "ip", "INTRP_ID_ADRBS")}
-                FROM v2.INTERVENANT_PC AS ip JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = ip.INTRP_CIVILITE
+                FROM v2.INTERVENANT_PC AS ip JOIN ref.Civilite AS cv ON cv.Code = ip.INTRP_CIVILITE
                 WHERE ip.INTRP_ID_PRCLL = ri.INSTN_ID_PRCLL AND NOT {aPrevention} AND {aPc}
                 """);
         if (A("v2.PARTICIPANT", "PRTCP_ID_MSINS", "PRTCP_NOM", "PRTCP_COMPLEMENT_NOM", "PRTCP_CIVILITE") && A("v2.MESURE", "MSINS_ID_MSINS", "MSINS_ID_DCJDC", "MSINS_NUM_MESURE")
-            && A("v2.CIVILITE", "R_CIVILITE_VALEUR"))
+            && A("ref.Civilite", "Code"))
             // « PRTCP_NOM + ' ' + PRTCP_COMPLEMENT_NOM » sans ISNULL, comme RIG v2 (:177) : un complement vide rend le libelle vide.
             familles.Add($"""
                 SELECT 'EXP', {Espaces($"{civilite} + pa.PRTCP_NOM + ' ' + pa.PRTCP_COMPLEMENT_NOM")}, {Adresse("v2.PARTICIPANT", "pa", "PRTCP_ID_ADRBS")}
-                FROM v2.PARTICIPANT AS pa JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = pa.PRTCP_CIVILITE
+                FROM v2.PARTICIPANT AS pa JOIN ref.Civilite AS cv ON cv.Code = pa.PRTCP_CIVILITE
                 WHERE pa.PRTCP_ID_MSINS = (SELECT TOP (1) m.MSINS_ID_MSINS FROM v2.MESURE AS m JOIN v2.DECISION_JUDICIAIRE AS d3 ON d3.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC
                                            WHERE d3.DCJDC_ID_INSTN = ri.INSTN_ID_INSTN ORDER BY m.MSINS_NUM_MESURE DESC)
                   AND NOT {aPrevention} AND NOT {aPc}

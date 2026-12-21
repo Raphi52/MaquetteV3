@@ -65,9 +65,8 @@ public static class LectureCommandesWeb
         var (ligne, flux, _) = lues[0];
         if (flux.Illisible) return (ligne, false);
         if (flux.CodeGreffe is not { } code || code == greffe) return (ligne, true);
-        if (!b.AnciensGreffes) return (ligne, false);
         await using var ancien = await LectureV2.LireAsync(cn,
-            "SELECT 1 FROM v2.ANCIEN_CODE_GREFFE WHERE ANCIEN_CODE = @code AND NOUVEAU_CODE = @greffe",
+            "SELECT 1 FROM ref.AncienCodeGreffe WHERE AncienCode = @code AND NouveauCode = @greffe",
             ct, new SqlParameter("@code", code), new SqlParameter("@greffe", greffe));
         return (ligne, await ancien.ReadAsync(ct));
     }
@@ -86,9 +85,7 @@ public static class LectureCommandesWeb
                COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
                CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rec.DossierRcs') IS NOT NULL
                          AND OBJECT_ID('rec.Entreprise') IS NOT NULL THEN 1 END AS Dossier,
-               OBJECT_ID('v2.NON_INSCRIT') AS NonInscrits,
-               CASE WHEN COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_VILLE') IS NOT NULL AND COL_LENGTH('v2.CODE_GREFFE', 'R_CODEGREFFE_ETAT') IS NOT NULL
-                    THEN 1 END AS Greffes, OBJECT_ID('v2.ANCIEN_CODE_GREFFE') AS AnciensGreffes
+               OBJECT_ID('v2.NON_INSCRIT') AS NonInscrits
         """;
 
     /// <summary>Le nom du dossier retenu par la demande (DMND_ID_DSRCS, posé par « Valider ») : celui de la recherche du débiteur
@@ -107,7 +104,7 @@ public static class LectureCommandesWeb
     private const string EnAttenteEnvoi = "c.CMDWB_ETAT='V' AND EXISTS (SELECT 1 FROM rec.EditionCommandeWeb a WHERE a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND)";
 
     /// <summary>Ce que la sonde a trouvé dans la base.</summary>
-    private sealed record Portee(bool Flux, bool Types, bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Greffes, bool AnciensGreffes, bool Correction);
+    private sealed record Portee(bool Flux, bool Types, bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Correction);
 
     /// <summary>Les commandes de la base qui répondent à <paramref name="filtre"/> (une condition sur <c>c</c>), dans l'ordre
     /// <paramref name="ordre"/>, au plus @plafond quand <paramref name="plafonnee"/> ; Total : toutes celles du filtre.</summary>
@@ -201,7 +198,7 @@ public static class LectureCommandesWeb
                                                   new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
                                                   new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = (object?)greffe ?? DBNull.Value },
                                                   new SqlParameter("@etat", SqlDbType.Char, 1) { Value = (object?)etat ?? DBNull.Value });
-        var autres = greffe is not null && b.Flux && b.Greffes ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : null;
+        var autres = greffe is not null && b.Flux ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : null;
         var lignes = await CompleterAsync(baseGreffe, b, lues, ct, autres);
         return new CommandesWebLues(lignes, total, await PassagesAsync(baseGreffe, b, lignes, ct));
     }
@@ -232,7 +229,7 @@ public static class LectureCommandesWeb
         // sur le greffe de la ligne donne accès à l'adresse corrigée.
         if (!corrections) b = b with { Correction = false };
         var criteres = new CriteresSql(r);
-        var autresGreffes = b.Flux && b.Greffes ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : [];
+        var autresGreffes = b.Flux ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : [];
         var parGreffe = autresGreffes.Count > 0;
 
         var comptes = new List<CompteCommandesWebLu>();
@@ -300,7 +297,7 @@ public static class LectureCommandesWeb
         await using var s = await LectureV2.LireAsync(baseGreffe, Sonde, ct);
         await s.ReadAsync(ct);
         return new Portee(s["Flux"] is not DBNull, s["Types"] is not DBNull, s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull,
-                          s["NonInscrits"] is not DBNull, s["Greffes"] is not DBNull, s["AnciensGreffes"] is not DBNull, s["Correction"] is not DBNull);
+                          s["NonInscrits"] is not DBNull, s["Correction"] is not DBNull);
     }
 
     /// <summary>Les lignes de <paramref name="requete"/> (<see cref="Requete"/>), leur flux et leur demande ; le Total de la requête.</summary>
@@ -367,10 +364,10 @@ public static class LectureCommandesWeb
     {
         var autres = new Dictionary<string, string>(StringComparer.Ordinal);
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT g.R_CODEGREFFE_VALEUR AS Code, COALESCE(NULLIF(LTRIM(RTRIM(g.R_CODEGREFFE_VILLE)), ''), g.R_CODEGREFFE_LIBELLE_ECRAN) AS Ville
-            FROM v2.CODE_GREFFE AS g
-            WHERE g.R_CODEGREFFE_VALEUR <> @greffe AND ISNULL(g.R_CODEGREFFE_ETAT, '') <> '0'
-              {(b.AnciensGreffes ? "AND NOT EXISTS (SELECT 1 FROM v2.ANCIEN_CODE_GREFFE AS a WHERE a.ANCIEN_CODE = g.R_CODEGREFFE_VALEUR AND a.NOUVEAU_CODE = @greffe)" : "")}
+            SELECT g.Code AS Code, COALESCE(NULLIF(LTRIM(RTRIM(g.Ville)), ''), g.LibelleEcran) AS Ville
+            FROM ref.Greffe AS g
+            WHERE g.Code <> @greffe AND ISNULL(g.Etat, '') <> '0'
+              AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe AS a WHERE a.AncienCode = g.Code AND a.NouveauCode = @greffe)
             """, ct, new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = greffe });
         while (await r.ReadAsync(ct))
         {

@@ -91,7 +91,7 @@ internal static class BodaccV2
 
     /// <summary>
     /// Le descriptif CBC pre-rempli (OPE_BODACC._DescriptifBodaccCbc, OPE_BODACC.cs:129-143) : la localite postale de l'adresse du siege du dossier,
-    /// son SIREN en groupes de trois (Siren.Format), la ville du greffe (CODE_GREFFE.R_CODEGREFFE_VILLE du code du greffe). Une donnee introuvable
+    /// son SIREN en groupes de trois (Siren.Format), la ville du greffe (CODE_GREFFE.Ville du code du greffe). Une donnee introuvable
     /// reste vide, comme RIG v2 (« l'agent la complète à la saisie »).
     /// </summary>
     internal static async Task<string> DescriptifRapportImpotAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, CancellationToken ct)
@@ -115,9 +115,9 @@ internal static class BodaccV2
                 siren = chiffres.Length == 9 ? $"{chiffres[..3]} {chiffres[3..6]} {chiffres[6..]}" : chiffres;
             }
         }
-        if (await CodeGreffeAsync(geste, ct) is { Length: > 0 } code && await DemandeClotureeV2.ColonneAsync(geste, "v2.CODE_GREFFE", "R_CODEGREFFE_VILLE", ct))
+        if (await CodeGreffeAsync(geste, ct) is { Length: > 0 } code && await DemandeClotureeV2.ColonneAsync(geste, "ref.Greffe", "Ville", ct))
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) R_CODEGREFFE_VILLE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c", ct, new SqlParameter("@c", code));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Ville FROM ref.Greffe WHERE Code = @c", ct, new SqlParameter("@c", code));
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) villeGreffe = r.GetString(0).Trim();
         }
         return string.Format(CultureInfo.InvariantCulture, DescriptifRapportImpotBenefices, ville, siren, villeGreffe);
@@ -543,9 +543,8 @@ internal static class BodaccV2
     /// </summary>
     internal static async Task<string?> CodeGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Contains("CODE_GREFFE"))
-            await using (var r = await geste.LireAsync("SELECT TOP (1) ISNULL(RTRIM(CODE_GREFFE), '') FROM v2.INFO_GREFFE", ct))
-                if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) RTRIM(CodeGreffe) FROM ref.InformationGreffe", ct))
+            if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code) return code;
         if (await EditionsV2.ColonnesAsync(geste, "commun.Reprise", ct) is not { Count: > 0 }) return null;
         await using (var r = await geste.LireAsync("SELECT TOP (1) rp.CodeGreffe FROM commun.Reprise AS rp ORDER BY rp.ReprisLe DESC, rp.Id DESC", ct))
             return await r.ReadAsync(ct) ? Opt(r, "CodeGreffe") : null;

@@ -30,9 +30,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      ouverte par le socle. L'ecrivain lit par geste.LireAsync / ValeurAsync et ecrit par geste.EcrireAsync, qui
 //      REFUSE toute ecriture hors des tables de l'ancien RIG recopiees (v2.*), des fiches reprises (rec.*) et des tables
 //      des bases communes V2 reprises dans la base du greffe (commun.*, Base\migrations\REC-001_base-commune.sql : la file
-//      PaperCut, les travaux d'impression... que leurs ecrans RIG v2 ecrivent) : jamais soc.*, jamais une autre base. Un
-//      UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias. Une ligne
-//      NEUVE passe par geste.InsererAsync (table v2.*, rec.* ou commun.*, rend son identifiant : l'IDENTITY de la base, ou MAX + 1
+//      PaperCut, les travaux d'impression... que leurs ecrans RIG v2 ecrivent) et des tables des domaines passes au modele neuf (ref.*,
+//      lot 4 du plan-ed72ac5b : les favoris des requetes, ref.ParametreUtilisateur ; chaque domaine migre ajoute son schema a
+//      SchemasEcrits) : jamais soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias.
+//      Une ligne NEUVE passe par geste.InsererAsync (une table de ces schemas, rend son identifiant : l'IDENTITY de la base, ou MAX + 1
 //      sous verrou dans une table qui n'en a pas). Un NUMERO (role, depot, PC, demande...) passe par
 //      geste.AttribuerNumeroAsync, et un numero rendu par geste.RestituerNumeroAsync : les programmes num.Attribuer et
 //      num.Restituer de la base V3 (Base\migrations\NUM-001_compteurs.sql), les SEULS appels de programme permis, dans la
@@ -246,7 +247,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 
     /// <summary>
     /// Une ecriture (INSERT, UPDATE, DELETE, MERGE) dans la transaction du geste ; rend le nombre de lignes touchees.
-    /// Leve si une table ecrite n'est pas v2.*, rec.* ou commun.* (mode d'emploi, point 3).
+    /// Leve si une table ecrite n'est pas dans un schema de <see cref="SchemasEcrits"/> (mode d'emploi, point 3).
     /// </summary>
     public async Task<int> EcrireAsync(string sql, CancellationToken ct, params SqlParameter[] parametres)
     {
@@ -258,7 +259,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     }
 
     /// <summary>
-    /// Ajoute UNE ligne a <paramref name="table"/> (v2.*, rec.* ou commun.*) avec <paramref name="valeurs"/> (colonne -> valeur, null =
+    /// Ajoute UNE ligne a <paramref name="table"/> (un schema de <see cref="SchemasEcrits"/>) avec <paramref name="valeurs"/> (colonne -> valeur, null =
     /// NULL) et rend son identifiant <paramref name="colonneId"/>. La base V3 du greffe recopie l'IDENTITY de RIG_DEV sur les
     /// cles des tables V2 (INSTANCE, PARTIE, PROCEDURE_COLLECTIVE...) : la base donne l'id, comme a la V2. Une table qui n'en a
     /// pas (DEMANDE dans RIG_DEV, ou les tables que creent les jeux des bancs) recoit MAX + 1, lu sous verrou (UPDLOCK,
@@ -456,7 +457,11 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         }
     }
 
-    /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans v2.*, rec.* ou commun.*, ou change la structure de la base.</summary>
+    /// <summary>Les schemas qu'un ecrivain d'ecran ecrit : l'ancien RIG recopie (v2), les fiches reprises (rec), les bases communes V2
+    /// reprises (commun), et les domaines passes au modele neuf (ref, lot 4 du plan-ed72ac5b). Jamais soc, num, dbo.</summary>
+    public static readonly IReadOnlyList<string> SchemasEcrits = ["v2", "rec", "commun", "ref"];
+
+    /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans un schema de <see cref="SchemasEcrits"/>, ou change la structure de la base.</summary>
     // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
     // « Supprimer » (PROC_SUIVI_IMPRESSION) ecrivent commun.PAPERCUT et commun.TRAVAIL_IMPRESSION, que cette garde refusait (mesure :
     // banc du parcours, « aucun ecrivain ») ; soc.* et dbo.* restent refuses (banc EcransGeneresBaseCheck, section 3c).
@@ -467,13 +472,12 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         var cibles = Cible().Matches(sql).Select(m => m.Groups["table"].Value.Replace("[", "").Replace("]", "")).ToList();
         if (cibles.Count == 0)
             throw new InvalidOperationException($"Geste refuse par le socle : aucune table ecrite reconnue (INSERT INTO, UPDATE, DELETE FROM, MERGE INTO) dans « {Couper(sql)} ».");
-        var interdites = cibles.Where(t => !t.StartsWith("v2.", StringComparison.OrdinalIgnoreCase) && !t.StartsWith("rec.", StringComparison.OrdinalIgnoreCase)
-                                           && !t.StartsWith("commun.", StringComparison.OrdinalIgnoreCase)).ToList();
+        var interdites = cibles.Where(t => !SchemasEcrits.Any(s => t.StartsWith(s + ".", StringComparison.OrdinalIgnoreCase))).ToList();
         if (interdites.Count > 0)
-            throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que v2.*, rec.* et commun.* de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
+            throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que {string.Join(", ", SchemasEcrits.Select(s => s + ".*"))} de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
     }
 
-    [GeneratedRegex(@"^(v2|rec|commun)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(v2|rec|commun|ref)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
     private static partial Regex TableEcrite();
 
     [GeneratedRegex(@"^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]

@@ -9,16 +9,15 @@
 --   2545205 DI45E  M. ZYGOMAR45 Xavier, actif, modifié le 06/05/2020 ;
 --   2545206 DI45G  M. QWERTZ45 Yves (un nom très différent de celui de DI45A : sa fusion est refusée sans la case, puis faite avec elle).
 -- Les civilités de la liste (CIVILITE utilisable en saisie, Form_Load :2785-2791) : M., MME, PM -- « XX » n'y est pas. La table, si elle manque :
--- la définition de PROC_GCONV.sql, et la colonne R_CIVILITE_UTILISABLE_SAISIE de RIG_DEV.
-IF OBJECT_ID(N'v2.CIVILITE') IS NULL
-    CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY, R_CIVILITE_ABREGE_EDIT varchar(5) NOT NULL);
-IF COL_LENGTH('v2.CIVILITE', 'R_CIVILITE_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.CIVILITE ADD R_CIVILITE_UTILISABLE_SAISIE bit NULL;
+-- la définition de PROC_GCONV.sql, et la colonne EstUtilisableEnSaisie de RIG_DEV.
+
+
 
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = ''M.'') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES (''M.'', ''M.'');
-IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = ''MME'') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES (''MME'', ''Mme'');
-IF NOT EXISTS (SELECT 1 FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = ''PM'') INSERT INTO v2.CIVILITE (R_CIVILITE_VALEUR, R_CIVILITE_ABREGE_EDIT) VALUES (''PM'', '''');
-UPDATE v2.CIVILITE SET R_CIVILITE_UTILISABLE_SAISIE = 1 WHERE R_CIVILITE_VALEUR IN (''M.'', ''MME'', ''PM'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''M.'', ''M.'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MME'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''MME'', ''Mme'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''PM'', '''');
+UPDATE ref.Civilite SET EstUtilisableEnSaisie = 1 WHERE Code IN (''M.'', ''MME'', ''PM'');
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES
     (2545201, ''DI45A'', ''41100100'', ''BANCQCINQ'', ''Jean'', ''M.'', ''D'', ''A'', 0, 0, ''2020-05-04T10:00:00''),

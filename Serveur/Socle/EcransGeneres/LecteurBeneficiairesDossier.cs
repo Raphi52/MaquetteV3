@@ -21,7 +21,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// GROUPES (descripteur) : le type de declaration du dossier (DossierRCS.TypeDeclarationBe, DossierRCS.cs:1866-1872 ;
 /// InscritPM.TypeDeclarationBe) : forme juridique de la personne morale (INSCRIT_PM.INSPM_FORME_JURIDIQUE_UTI) dont
-/// FORME_JURIDIQUE_UTI.R_FORMEJURID_TYPE_BEN vaut 3 -> « Placement collectif » (FORME_JURIDIQUE_UTI.GetTypeBe : 1 societe,
+/// FORME_JURIDIQUE_UTI.TypeBeneficiaire vaut 3 -> « Placement collectif » (FORME_JURIDIQUE_UTI.GetTypeBe : 1 societe,
 /// 2 GIE, 3 placement collectif) ; tout autre (societe, GIE ou association, aucune) -> « Déclaration standard ».
 ///
 /// REGLE D'ETAT : « Déclaré » (Validee) quand cet ecran a enregistre le beneficiaire (geste « a modifie » au journal des
@@ -68,18 +68,18 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDossier, CritereNom, CritereType];
 
-    // Le dossier du beneficiaire et son type de declaration (R_FORMEJURID_TYPE_BEN = 3 : placement collectif).
+    // Le dossier du beneficiaire et son type de declaration (TypeBeneficiaire = 3 : placement collectif).
     internal const string Dossier = """
         JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        OUTER APPLY (SELECT TOP (1) fj.R_FORMEJURID_TYPE_BEN FROM v2.INSCRIT_PM AS pm
-                     JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+        OUTER APPLY (SELECT TOP (1) fj.TypeBeneficiaire FROM v2.INSCRIT_PM AS pm
+                     JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
                      WHERE pm.INSPM_ID_DSRCS = s.Id ORDER BY pm.INSPM_ID_INSPM) AS t
         """;
 
     private const string Requete = $"""
         SELECT TOP (@plafond) b.BENEF_ID_BENEF, b.BENEF_PATRONYME, b.BENEF_PRENOM_ETAT_CIVIL, b.BENEF_DATE_NAISSANCE,
-               s.NumeroGestion, s.Siren, e.Denomination, t.R_FORMEJURID_TYPE_BEN,
+               s.NumeroGestion, s.Siren, e.Denomination, t.TypeBeneficiaire,
                CASE WHEN EXISTS (SELECT 1 FROM soc.Journal AS j
                                  WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), b.BENEF_ID_BENEF))
                     THEN 1 ELSE 0 END AS Declaree,
@@ -119,7 +119,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
         {
             bool Trouve(string groupe) => CultureInfo.InvariantCulture.CompareInfo.IndexOf(groupe, type.Trim(),
                 CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
-            var placement = "ISNULL(t.R_FORMEJURID_TYPE_BEN, 0) = 3";
+            var placement = "ISNULL(t.TypeBeneficiaire, 0) = 3";
             filtres.Add((Trouve(Standard), Trouve(PlacementCollectif)) switch
             {
                 (true, true) => "1 = 1",
@@ -146,7 +146,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var placement = r["R_FORMEJURID_TYPE_BEN"] is not DBNull && Convert.ToInt32(r["R_FORMEJURID_TYPE_BEN"], CultureInfo.InvariantCulture) == 3;
+        var placement = r["TypeBeneficiaire"] is not DBNull && Convert.ToInt32(r["TypeBeneficiaire"], CultureInfo.InvariantCulture) == 3;
         var naissance = FormeLigne.DateDe(r, "BENEF_DATE_NAISSANCE");
         var precisions = FormeLigne.Joindre(
             $"Dossier RCS {FormeLigne.NumeroGestion(FormeLigne.Texte(r, "NumeroGestion"))}", FormeLigne.Texte(r, "Denomination"));

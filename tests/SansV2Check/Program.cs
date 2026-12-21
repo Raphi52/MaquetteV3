@@ -204,9 +204,10 @@ await Executer(greffe.Connexion, $"""
     CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL CONSTRAINT PK_v2_IMPRIMANTE_EDITION PRIMARY KEY,
                                         IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL);
     INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('Amitel Plieuse12', 'Amitel Plieuse12', 0);
-    CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE varchar(4) NOT NULL CONSTRAINT PK_v2_INFO_GREFFE PRIMARY KEY, PWD_SQL varchar(16) NULL, PWD_GREFFE varchar(8) NULL,
-                                 ADRESSE_MAIL_RCS varchar(70) NULL, ADRESSE_MAIL_JUDICIAIRE varchar(70) NULL, ADRESSE_MAIL_NO_REPLY varchar(70) NULL);
-    INSERT INTO v2.INFO_GREFFE VALUES ('3801', 'secret-sql', 'secret', 'rcs@sansv2.example', 'judiciaire@sansv2.example', 'ne-pas-repondre@sansv2.example');
+    
+    INSERT INTO ref.Greffe (Code) VALUES ('3801');
+    INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse)
+    VALUES ('3801', 'rcs@sansv2.example', 'judiciaire@sansv2.example', 'ne-pas-repondre@sansv2.example');
     CREATE TABLE v2.PARAM_EDITIONS (PRMED_VILLE_MAJ varchar(35) NULL, PRMED_VILLE_MIN varchar(35) NULL);
     INSERT INTO v2.PARAM_EDITIONS VALUES ('GRENOBLE', 'Grenoble');
     INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur, Reponse) VALUES
@@ -314,7 +315,7 @@ await Amitel(greffe.Connexion, false);
 var boites = await http.GetFromJsonAsync<BoitesDuGreffe>(RoutesCourriels.Pour(RoutesCourriels.Boites, Greffe), json);
 Exiger(boites is not null && boites.Boites.Single(b => b.Etiquette == "ADRESSE_MAIL_JUDICIAIRE").Adresse == "judiciaire@sansv2.example"
        && boites.Boites.Single(b => b.Etiquette == "ADRESSE_MAIL_NANTISSEMENTS").Adresse == "",
-    "Messagerie sans base V2 : les boites du greffe par leur adresse, lues dans v2.INFO_GREFFE de la base V3 ; une boite que le greffe n'a pas -> vide (jumeau)");
+    "Messagerie sans base V2 : les boites du greffe par leur adresse, lues dans ref.InformationGreffe de la base V3 ; une boite que le greffe n'a pas -> vide (jumeau)");
 var apercu = await http.GetFromJsonAsync<ApercuModele>(RoutesCourriels.PourModele(Greffe, "SANSV2"), json);
 Exiger(apercu is not null && apercu.Expediteur.Contains("judiciaire@sansv2.example") && apercu.Reponse == "ne-pas-repondre@sansv2.example"
        && apercu.Rendu.Contains("Tribunal de commerce de GRENOBLE") && apercu.Rendu.Contains("Maître Banc, greffier")
@@ -324,13 +325,17 @@ Exiger(apercu is not null && apercu.Expediteur.Contains("judiciaire@sansv2.examp
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
     await cn.OpenAsync();
-    await using var renommer = new SqlCommand("EXEC sp_rename N'v2.INFO_GREFFE', N'INFO_GREFFE_CACHEE';", cn);
-    await renommer.ExecuteNonQueryAsync();
+    // La table existe des la migration REF-001 ; une base que l'import n'a pas encore remplie a la table vide.
+    await using var vider = new SqlCommand("DELETE FROM ref.InformationGreffe;", cn);
+    await vider.ExecuteNonQueryAsync();
     var sansCopie = await LectureValeursGreffe.LireAsync(Greffe, cn, new BaseRig(commune.Connexion), CancellationToken.None);
-    await using var remettre = new SqlCommand("EXEC sp_rename N'v2.INFO_GREFFE_CACHEE', N'INFO_GREFFE';", cn);
+    await using var remettre = new SqlCommand("""
+        INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse)
+        VALUES ('3801', 'rcs@sansv2.example', 'judiciaire@sansv2.example', 'ne-pas-repondre@sansv2.example');
+        """, cn);
     await remettre.ExecuteNonQueryAsync();
-    Exiger(sansCopie.InfoGreffe.Count == 0 && sansCopie.Manques.Contains(LectureValeursGreffe.TableAbsente("INFO_GREFFE")) && sansCopie.VilleTribunal == "GRENOBLE",
-        "Messagerie (jumeau) : une base V3 sans v2.INFO_GREFFE (pas encore transferee) -> aucune adresse, le manque le dit, la ville lue quand meme");
+    Exiger(sansCopie.InfoGreffe.Count == 0 && sansCopie.Manques.Any(m => m.StartsWith("INFO_GREFFE vide", StringComparison.Ordinal)) && sansCopie.VilleTribunal == "GRENOBLE",
+        "Messagerie (jumeau) : une base V3 dont ref.InformationGreffe est vide (import pas encore fait) -> aucune adresse, le manque le dit, la ville lue quand meme");
 }
 Exiger(!await BaseExiste(baseV2), $"apres les ecrans : la base RIG v2 du greffe ({baseV2}) n'existe toujours pas -- rien ne l'a creee ni ouverte");
 

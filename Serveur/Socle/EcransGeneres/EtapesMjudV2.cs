@@ -411,8 +411,8 @@ internal static class EtapesMjudV2
     {
         var col = await EditionsV2.ColonnesAsync(geste, "v2.PARTIE", ct);
         string C(string c, string type = "int") => col.Contains(c) ? $"p.{c}" : $"CAST(NULL AS {type})";
-        var abrege = (await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_ABREGE_EDIT")
-            ? "(SELECT TOP (1) c.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS c WHERE c.R_CIVILITE_VALEUR = p.PRT_CIVILITE)" : "CAST(NULL AS varchar(10))";
+        var abrege = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee")
+            ? "(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = p.PRT_CIVILITE)" : "CAST(NULL AS varchar(10))";
         int? postulant, adresse;
         string source, civilite, designation, abregeCiv, courriel;
         await using (var r = await geste.LireAsync($"""

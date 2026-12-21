@@ -46,8 +46,8 @@ public static class LectureGestionAudiences
                CASE WHEN ISNULL(s.AUDNCS_CODE_CABINET, '') = '' THEN '' ELSE s.AUDNCS_CODE_CABINET + ' - ' + ISNULL(cc.R_CODECABINE_LIBELLE_ECRAN, '') END AS CodeCabinet,
                CASE WHEN ISNULL(j.JUG_NOM, '') = '' THEN ''
                     ELSE ISNULL(j.JUG_ABREGE, '') + ' - ' + ISNULL(j.JUG_CIVILITE, '') + ' ' + j.JUG_NOM + ' ' + ISNULL(j.JUG_PRENOM, '') END AS Juge,
-               CASE WHEN ISNULL(g.GRASS_NOM, '') = '' THEN ''
-                    ELSE ISNULL(g.GRASS_ABREGE, '') + ' - ' + ISNULL(g.GRASS_CIVILITE, '') + ' ' + g.GRASS_NOM + ' ' + ISNULL(g.GRASS_PRENOM, '') END AS Greffier,
+               CASE WHEN ISNULL(g.Nom, '') = '' THEN ''
+                    ELSE ISNULL(g.Abrege, '') + ' - ' + ISNULL(g.Civilite, '') + ' ' + g.Nom + ' ' + ISNULL(g.Prenom, '') END AS Greffier,
                CASE WHEN ISNULL(s.AUDNCS_CHAMBRE, '') = '' THEN '' ELSE s.AUDNCS_CHAMBRE + ' - ' + ISNULL(ch.R_CHAMBRE_LIBELLE_ECRAN, '') END AS Chambre,
                s.AUDNCS_SECTION, s.AUDNCS_TYPE_CLASSEMENT_ADMIS, CONVERT(bit, ISNULL(s.AUDNCS_PUBLIQUE, 0)) AS Publique, s.AUDNCS_AUTEUR_SUPPRESSION,
                s.AUDNCS_DATE_SUPPRESSION, s.AUDNCS_DATE_DIFFUSION, CONVERT(bit, ISNULL(s.AUDNCS_NON_DISPONIBLE_WEB, 0)) AS NonDisponibleWeb,
@@ -56,7 +56,7 @@ public static class LectureGestionAudiences
         FROM v2.AUDIENCE_CABINET_SUPPRIMEE AS s
         LEFT JOIN v2.CODE_CABINET AS cc ON cc.R_CODECABINE_VALEUR = s.AUDNCS_CODE_CABINET
         LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.AUDNCS_ID_JUG
-        LEFT JOIN v2.GREFFIER_ASSERMENTE AS g ON g.GRASS_ID_GRASS = s.AUDNCS_ID_GRASS
+        LEFT JOIN ref.GreffierAssermente AS g ON g.IdV2 = s.AUDNCS_ID_GRASS
         LEFT JOIN v2.CHAMBRE AS ch ON ch.R_CHAMBRE_VALEUR = s.AUDNCS_CHAMBRE
         WHERE 1 = 1{where}
         ORDER BY s.AUDNCS_DATE, s.AUDNCS_HEURE, s.AUDNCS_ID_AUDNCS

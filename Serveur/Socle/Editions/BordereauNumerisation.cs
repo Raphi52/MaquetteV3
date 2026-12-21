@@ -207,14 +207,14 @@ public static class BordereauNumerisation
             """, ct, ("@id", idDepot));
         var dossier = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, en.Prenom, en.Patronyme, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE,
-                   fj.R_FORMEJURID_LIBELLE_ECRAN AS FormeJuridique, ISNULL(fj.R_FORMEJURID_SIEGE_ETRANGER, 0) AS SiegeEtranger,
+                   fj.LibelleEcran AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
                    pp.INSPP_ID_INSPP, pp.INSPP_NOM_USAGE, pp.INSPP_PATRONYME, pp.INSPP_PRENOM_USAGE, pp.INSPP_PRENOMS_ETAT_CIVIL,
-                   cv.R_CIVILITE_SEXE_MASCULIN AS Masculin, cv.R_CIVILITE_SEXE_FEMININ AS Feminin
+                   cv.EstSexeMasculin AS Masculin, cv.EstSexeFeminin AS Feminin
             FROM rec.DossierRcs AS ds LEFT JOIN rec.Entreprise AS en ON en.Id = ds.IdEntreprise
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
-            LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+            LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
-            LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = pp.INSPP_CIVILITE
+            LEFT JOIN ref.Civilite AS cv ON cv.Code = pp.INSPP_CIVILITE
             WHERE ds.Id = @id
             """, ct, ("@id", idDossier));
         if (depot is null || dossier is null) return null;
@@ -263,7 +263,7 @@ public static class BordereauNumerisation
             : """
               SELECT TOP (1) ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT
               WHERE ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND ETBLS_SUPPRIME = 0
-                AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE)) AND ETBLS_ID_DSRCS = @id
+                AND (ETBLS_CODE_GREFFE IS NULL OR ETBLS_CODE_GREFFE = (SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe)) AND ETBLS_ID_DSRCS = @id
               ORDER BY CASE WHEN ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN ETBLS_TYPE_ADRESSE = 'EC' THEN 2 ELSE 3 END, ETBLS_NUM_ORDRE
               """, ct, ("@id", idDossier));
         if (adresse?["ETBLS_ID_ADRBS"] is int idAdresse && await AdresseCompleteAsync(cn, idAdresse, ct) is { } complete) champs["Adresse"] = complete;
@@ -311,9 +311,9 @@ public static class BordereauNumerisation
         var p = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) PRMED_VILLE_MAJ, PRMED_NOM_MIN, PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS", ct);
         var code = await GreffeEditions.CodeGreffeAsync(cn, ct);
         var c = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION AS L1, R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN AS L2,
-                   R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE AS L3
-            FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c
+            SELECT PiedPageLigne1 AS L1, PiedPageLigne2 AS L2,
+                   PiedPageLigne3 AS L3
+            FROM ref.Greffe WHERE Code = @c
             """, ct, ("@c", code));
         string V(Dictionary<string, object?>? l, string col) => l is null ? "" : FluxModelesHtml.Texte(l[col]);
         return new Greffe(V(p, "PRMED_VILLE_MAJ"), V(p, "PRMED_NOM_MIN"), V(p, "PRMED_DE_NOM_MIN"), V(c, "L1") + "\n" + V(c, "L2") + "\n" + V(c, "L3"));
@@ -334,8 +334,8 @@ public static class BordereauNumerisation
     internal static async Task<string?> AdresseCompleteAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         var a = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ad.*, tv.R_TYPEVOIE_LIBELLE_ECRAN AS LibelleVoie, py.R_PAYS_LIBELLE_ECRAN AS LibellePays
-            FROM rec.Adresse AS ad LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = ad.TypeVoie LEFT JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = ad.Pays
+            SELECT ad.*, tv.LibelleEcran AS LibelleVoie, py.LibelleEcran AS LibellePays
+            FROM rec.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
             WHERE ad.Id = @id
             """, ct, ("@id", id));
         if (a is null) return null;

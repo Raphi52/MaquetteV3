@@ -510,7 +510,7 @@ public static class EcritureCloture
         // (sonde Cloture, jumelle 2 bis : enrolement fait malgre l'autre debiteur, rouge ; vert avec ce nom).
         var autresDebiteurs = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEBITEUR_AUTRE')", ct) is int;
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "v2.CIVILITE" })
+        foreach (var table in new[] { "v2.INTERVENANT_PC", "v2.INTERVENANT_PC_REPER", "ref.Civilite" })
             foreach (var colonne in await RelancesRsurv.ColonnesAsync(geste, table, ct)) colonnes.Add($"{table}.{colonne}");
         string ColHui(string colonne) => LectureCloture.Colonne(colonnes, "v2.INTERVENANT_PC", "h", colonne);
         var aEnroler = new List<PcAEnroler>();
@@ -656,10 +656,10 @@ public static class EcritureCloture
 
         // Les civilités, ôtées du début de la désignation du défendeur (Instance.cs:1451-1457).
         var civilites = new List<string>();
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CIVILITE')", ct) is int)
-            await using (var r = await geste.LireAsync("SELECT R_CIVILITE_DEVELOPPE_EDIT, R_CIVILITE_SIMPLIFIE_EDIT FROM v2.CIVILITE ORDER BY R_CIVILITE_VALEUR", ct))
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'ref.Civilite')", ct) is int)
+            await using (var r = await geste.LireAsync("SELECT EditionDeveloppee, EditionSimplifiee FROM ref.Civilite ORDER BY Code", ct))
                 while (await r.ReadAsync(ct))
-                    foreach (var c in new[] { FormeLigne.Texte(r, "R_CIVILITE_DEVELOPPE_EDIT"), FormeLigne.Texte(r, "R_CIVILITE_SIMPLIFIE_EDIT") })
+                    foreach (var c in new[] { FormeLigne.Texte(r, "EditionDeveloppee"), FormeLigne.Texte(r, "EditionSimplifiee") })
                         if (c.Length > 0) civilites.Add(c);
 
         var jour = geste.Maintenant.Date;
@@ -1241,11 +1241,11 @@ public static class EcritureCloture
     {
         var retour = new List<PartieRequete>();
         var civilites = new List<string>();
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.CIVILITE", ct)) is var colonnesCivilite && colonnesCivilite.Contains("R_CIVILITE_DEVELOPPE_EDIT")
-            && colonnesCivilite.Contains("R_CIVILITE_SIMPLIFIE_EDIT"))
-            await using (var r = await geste.LireAsync("SELECT R_CIVILITE_DEVELOPPE_EDIT, R_CIVILITE_SIMPLIFIE_EDIT FROM v2.CIVILITE ORDER BY R_CIVILITE_VALEUR", ct))
+        if ((await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)) is var colonnesCivilite && colonnesCivilite.Contains("EditionDeveloppee")
+            && colonnesCivilite.Contains("EditionSimplifiee"))
+            await using (var r = await geste.LireAsync("SELECT EditionDeveloppee, EditionSimplifiee FROM ref.Civilite ORDER BY Code", ct))
                 while (await r.ReadAsync(ct))
-                    foreach (var c in new[] { FormeLigne.Texte(r, "R_CIVILITE_DEVELOPPE_EDIT"), FormeLigne.Texte(r, "R_CIVILITE_SIMPLIFIE_EDIT") })
+                    foreach (var c in new[] { FormeLigne.Texte(r, "EditionDeveloppee"), FormeLigne.Texte(r, "EditionSimplifiee") })
                         if (c.Length > 0) civilites.Add(c);
         string SansCivilite(string designation)
         {
@@ -1377,7 +1377,7 @@ public static class EcritureCloture
                                       entreprise, siren, null, "dossier"), null);
         }
         var morceaux = saisi.Split(' ', 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (morceaux.Length == 2 && await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) R_CIVILITE_VALEUR FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c", ct,
+        if (morceaux.Length == 2 && await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Code FROM ref.Civilite WHERE Code = @c", ct,
                                                                  new SqlParameter("@c", morceaux[0])) is string valeur)
             return (new PartieRequete(valeur.Trim(), morceaux[1], null, null, null, null, null, null, "saisi"), null);
         return (null, $"« {saisi} » n'est ni le n° de gestion d'un dossier RCS de la base, ni « civilité désignation » (la civilité en tête : M, MME, PM…).");

@@ -210,17 +210,17 @@ public static class MinutesAudience
                 INNER JOIN v2.JUGE ON SGR_ID_JUG = JUG_ID_JUG
                 INNER JOIN v2.APPEL_AFFAIRE ON CMPST_ID_CMAUD = APPAF_ID_CMAUD
                 INNER JOIN v2.DECISION_JUDICIAIRE ON APPAF_ID_APPAF = DCJDC_ID_APPAF_DELIBERER
-                LEFT OUTER JOIN v2.CIVILITE ON JUG_CIVILITE = R_CIVILITE_VALEUR
+                LEFT OUTER JOIN ref.Civilite AS cv ON JUG_CIVILITE = cv.Code
                 WHERE DCJDC_ID_DCJDC = @dj AND SGR_TITRE_SIEGEANT = 'PAU'
             ELSE
                 SELECT NULL AS Prenom, DCMDS_SIGNATAIRE_1 AS Nom, CAST(0 AS bit) AS Siege FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
             """),
         ["SIGNATAIRE_2"] = new("3f4ddd89dbfc623d", """
             IF (SELECT ISNULL(DCMDS_SIGNATAIRE_2, '') FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd) = ''
-                SELECT GRASS_PRENOM AS Prenom, GRASS_NOM AS Nom, CAST(1 AS bit) AS Siege
-                FROM v2.GREFFIER_ASSERMENTE
-                INNER JOIN v2.CIVILITE ON GRASS_CIVILITE = R_CIVILITE_VALEUR
-                INNER JOIN v2.COMPOSITION ON GRASS_ID_GRASS = CMPST_ID_GRASS
+                SELECT ga.Prenom AS Prenom, ga.Nom AS Nom, CAST(1 AS bit) AS Siege
+                FROM ref.GreffierAssermente AS ga
+                INNER JOIN ref.Civilite AS cv ON cv.Code = ga.Civilite
+                INNER JOIN v2.COMPOSITION ON ga.IdV2 = CMPST_ID_GRASS
                 INNER JOIN v2.APPEL_AFFAIRE ON CMPST_ID_CMAUD = APPAF_ID_CMAUD
                 INNER JOIN v2.DECISION_JUDICIAIRE ON APPAF_ID_APPAF = DCJDC_ID_APPAF_DELIBERER
                 WHERE DCJDC_ID_DCJDC = @dj
@@ -544,7 +544,6 @@ public static class MinutesAudience
         var reglages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("""
             IF OBJECT_ID(N'soc.Reglage') IS NOT NULL SELECT Code, Valeur FROM soc.Reglage WHERE Code LIKE 'REDA[_]%' ELSE SELECT CAST(NULL AS varchar(50)) AS Code, CAST(NULL AS varchar(50)) AS Valeur WHERE 1 = 0;
-            IF OBJECT_ID(N'v2.PARAMETRAGE') IS NOT NULL SELECT PARAM_CODE, PARAM_VALEUR FROM v2.PARAMETRAGE WHERE PARAM_CODE LIKE 'REDA[_]%' ELSE SELECT CAST(NULL AS varchar(50)), CAST(NULL AS varchar(50)) WHERE 1 = 0;
             """, cn, tx))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             do

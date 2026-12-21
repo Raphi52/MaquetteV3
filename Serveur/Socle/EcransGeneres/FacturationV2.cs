@@ -1681,9 +1681,9 @@ internal static class FacturationV2
             SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
             WHERE i.INSTN_ID_INSTN = @i AND ISNULL(p.PRCLL_FORFAIT_FACTURE, 0) = 0
             """, ct, new SqlParameter("@i", idInstance)) is int h && h > 0;
-        var calendrier = col.Contains("INSTN_CALENDRIER") && await DemandeClotureeV2.TableAsync(geste, "v2.CALENDRIER", ct)
+        var calendrier = col.Contains("INSTN_CALENDRIER") && await DemandeClotureeV2.TableAsync(geste, "ref.Calendrier", ct)
             && await RelancesRsurv.Scalaire(geste, """
-            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN v2.CALENDRIER AS c ON c.R_CALENDRIER_VALEUR = i.INSTN_CALENDRIER WHERE i.INSTN_ID_INSTN = @i
+            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN ref.Calendrier AS c ON c.Code = i.INSTN_CALENDRIER WHERE i.INSTN_ID_INSTN = @i
             """, ct, new SqlParameter("@i", idInstance)) is int k && k > 0;
         var parties = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is int n ? n : 0;
         return new FaitsInstance(horsForfait, calendrier, parties > 2);

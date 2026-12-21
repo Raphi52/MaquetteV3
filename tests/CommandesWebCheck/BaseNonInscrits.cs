@@ -51,8 +51,6 @@ internal static class BancNonInscrits
             CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int NOT NULL PRIMARY KEY, NINSC_ID_RPRTR int NULL, NINSC_NUM_SIREN varchar(9) NULL,
                 NINSC_NUM_NON_INSCRIT varchar(11) NULL, NINSC_DATE_RADIATION datetime NULL, NINSC_ID_ADRBS int NULL);
             INSERT INTO v2.NON_INSCRIT VALUES (3180001, 3186001, NULL, '2026NI00186', NULL, 3186001), (3186002, 3186002, NULL, '2026NI00187', NULL, NULL);
-            INSERT INTO v2.INFO_GREFFE VALUES ('9318');
-            INSERT INTO v2.COMMUNE VALUES ('38185','GRENOBLE','GRENOBLE','38000','9318',0);
             INSERT INTO v2.ETABLISSEMENT VALUES (1,NULL,3180001,'NQS',0,3186001);
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion)
@@ -61,12 +59,12 @@ internal static class BancNonInscrits
             INSERT INTO v2.DEBITEUR_END VALUES (3186901, 3186001, 3186901, 3186001, 'GAMBIER CLEMENT', '527600017', NULL);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_2_IMP', 'Certificat non faillite NI'), ('CNIRC_1_IMP', 'Certificat non inscrit RCS');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau', 'Sceau');
-            CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_LIBELLE_ECRAN varchar(35) NULL,
-                R_CODEGREFFE_VILLE varchar(35) NULL, R_CODEGREFFE_ETAT varchar(1) NULL);
-            INSERT INTO v2.CODE_GREFFE VALUES ('9318', 'GTC Banc', 'Banc', '1'), ('9317', 'GTC Ancien', 'Ancien', '1'), ('9999', 'GTC RECETTE', '.', '0'),
+            
+            INSERT INTO ref.Greffe (Code, LibelleEcran, Ville, Etat) VALUES ('9318', 'GTC Banc', 'Banc', '1'), ('9317', 'GTC Ancien', 'Ancien', '1'), ('9999', 'GTC RECETTE', '.', '0'),
                 ('8305', 'GTC Toulon', 'Toulon', '1'), ('7606', 'GTC Le Havre', 'Le Havre', '1');
-            CREATE TABLE v2.ANCIEN_CODE_GREFFE (ANCIEN_CODE varchar(4) NULL, NOUVEAU_CODE varchar(4) NULL);
-            INSERT INTO v2.ANCIEN_CODE_GREFFE VALUES ('9317', '9318');
+            INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9318', '9318');
+            INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('38185','GRENOBLE','GRENOBLE','38000','9318',0);
+            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9317', '9318');
             """, []);
         async Task Commande(int id, int famille, string produit, string siren, string nom, string? codeGreffe)
             => await sql("""

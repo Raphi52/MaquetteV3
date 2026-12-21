@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   2. le SIREN (ULT_ALABRONE\ULT_G1SIR02.cls:61-125 : longueur 9, chiffres, cle de Luhn, au mot pres) et qu'aucun dossier du greffe ne le porte
 ///      deja (RDOS_1C « TITREROUGE Siren disponible ») ; la date d'immatriculation (RDOS_1C 5DTW, le jour si vide) pas apres le jour ;
 ///   3. l'entreprise : denomination et forme juridique obligatoires (RIPM_RL 1AP21, 1CD02), la forme connue de FORME_JURIDIQUE_UTI ; le capital
-///      (ULT_MLALISSE_LOT1\ULT_VERIFCAPS.cls:61-160, au mot pres : numerique, positif, renseigne quand R_FORMEJURID_VERIF_CAPITAL l'exige sauf
+///      (ULT_MLALISSE_LOT1\ULT_VERIFCAPS.cls:61-160, au mot pres : numerique, positif, renseigne quand AVerificationCapital l'exige sauf
 ///      capital variable) ; la duree, de 1 a 99 ans ;
 ///   4. le siege : voie, code postal (cinq chiffres en France) et commune (ETB_SIEGE S6EF01 « adresse », obligatoire) ; la date de debut
 ///      d'activite (ETB_PCPEC 1DT01, obligatoire) ; l'activite declaree (RPAC_1C 1TL01, obligatoire) ;

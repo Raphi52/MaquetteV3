@@ -322,16 +322,16 @@ public static class DecisionsCommandesWeb
         private async Task ControlerRessortAsync()
         {
             var adresse = (await Lire($"""
-                SELECT TOP (1) e.ETBLS_ID_ETBLS,e.ETBLS_TYPE_ADRESSE,t.R_TYPEADRESS_ANCIEN_ETABLISSEMENT,
+                SELECT TOP (1) e.ETBLS_ID_ETBLS,e.ETBLS_TYPE_ADRESSE,t.EstAncienEtablissement,
                        a.Id,a.CodePostal,a.Localite,a.Pays,a.EstInconnue,
                        a.NumeroVoie,a.ComplementNumero,a.TypeVoie,a.NomVoie,a.PreAdresse,a.SuiteAdresse,
                        a.BoitePostale,a.Cedex,a.CodeInsee,a.LieuRattache,a.DivisionTerritoriale,a.TypeSpecial,a.ValeurSpecial
                 FROM v2.ETABLISSEMENT AS e WITH (HOLDLOCK)
                 JOIN rec.Adresse AS a WITH (HOLDLOCK) ON a.Id=e.ETBLS_ID_ADRBS
-                LEFT JOIN v2.TYPE_ADRESSE AS t WITH (HOLDLOCK) ON t.R_TYPEADRESS_VALEUR=e.ETBLS_TYPE_ADRESSE
+                LEFT JOIN ref.TypeAdresse AS t WITH (HOLDLOCK) ON t.Code=e.ETBLS_TYPE_ADRESSE
                 WHERE e.{(ni ? "ETBLS_ID_NINSC" : "ETBLS_ID_DSRCS")}=@id AND e.ETBLS_SUPPRIME=0
-                ORDER BY CASE WHEN t.R_TYPEADRESS_ANCIEN_ETABLISSEMENT=1 THEN 2
-                              WHEN t.R_TYPEADRESS_VALEUR IN ('HRM','SPM','NQS') THEN 0 ELSE 1 END,e.ETBLS_ID_ETBLS
+                ORDER BY CASE WHEN t.EstAncienEtablissement=1 THEN 2
+                              WHEN t.Code IN ('HRM','SPM','NQS') THEN 0 ELSE 1 END,e.ETBLS_ID_ETBLS
                 """, r => new { Site=r.GetInt32(0), Type=Texte(r,1), Ancien=r[2] as bool?, Id=r.GetInt32(3),
                     Postal=Texte(r,4), Localite=Texte(r,5), Pays=Texte(r,6), Inconnue=r.GetBoolean(7),
                     Details=Enumerable.Range(8,r.FieldCount-8).Select(i => Texte(r,i)).ToArray() }, ("@id",cible))).SingleOrDefault();
@@ -345,26 +345,26 @@ public static class DecisionsCommandesWeb
 
             // GreffeDeLaBase.cs:29-38 : greffe réel de la base, à défaut celui de la connexion.
             var ressort = (await Lire("""
-                SELECT TOP (1) CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE WITH (HOLDLOCK)
+                SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe WITH (HOLDLOCK)
                 """, r => Texte(r,0))).SingleOrDefault();
             if (string.IsNullOrEmpty(ressort)) ressort = greffe;
 
-            // CFE_CodeGeographique puis RigChargerCodePostal : la V3 utilise v2.COMMUNE
+            // CFE_CodeGeographique puis RigChargerCodePostal : la V3 utilise ref.Commune
             // (EcrivainInscriptionsEndettement.cs:2093-2105,2715-2733). Ne pas choisir entre deux ressorts.
             var communes = await Lire("""
-                SELECT DISTINCT R_COMMUNE_CODE_INSEE,R_COMMUNE_COMMUNE,R_COMMUNE_CODE_POSTAL,R_COMMUNE_CODE_GREFFE
-                FROM v2.COMMUNE WITH (HOLDLOCK)
-                WHERE ISNULL(R_COMMUNE_CODE_PERIME,0)=0 AND LEFT(R_COMMUNE_CODE_POSTAL,3)=@departement
-                  AND @ville<>'' AND R_COMMUNE_COMMUNE=@ville
-                ORDER BY R_COMMUNE_CODE_INSEE,R_COMMUNE_COMMUNE,R_COMMUNE_CODE_POSTAL,R_COMMUNE_CODE_GREFFE
+                SELECT DISTINCT CodeInsee,Nom,CodePostal,CodeGreffe
+                FROM ref.Commune WITH (HOLDLOCK)
+                WHERE ISNULL(EstPerime,0)=0 AND LEFT(CodePostal,3)=@departement
+                  AND @ville<>'' AND Nom=@ville
+                ORDER BY CodeInsee,Nom,CodePostal,CodeGreffe
                 """, r => new { Insee=Texte(r,0), Ville=Texte(r,1), Postal=Texte(r,2), Greffe=Texte(r,3) },
                 ("@departement",adresse.Postal[..3]), ("@ville",adresse.Localite));
             var codes = communes.Select(c => c.Greffe).Where(c => c.Length > 0).Distinct().ToList();
             if (codes.Count == 0)
                 codes = await Lire("""
-                    SELECT DISTINCT R_COMMUNE_CODE_GREFFE FROM v2.COMMUNE WITH (HOLDLOCK)
-                    WHERE ISNULL(R_COMMUNE_CODE_PERIME,0)=0 AND R_COMMUNE_CODE_POSTAL=@cp
-                    ORDER BY R_COMMUNE_CODE_GREFFE
+                    SELECT DISTINCT CodeGreffe FROM ref.Commune WITH (HOLDLOCK)
+                    WHERE ISNULL(EstPerime,0)=0 AND CodePostal=@cp
+                    ORDER BY CodeGreffe
                     """, r => Texte(r,0), ("@cp",adresse.Postal));
             if (codes.Count > 1 && codes.Contains(ressort))
                 reserves.Add("Ressort de l'établissement incertain. Confirmez le certificat choisi.");

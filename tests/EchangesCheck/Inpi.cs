@@ -173,8 +173,7 @@ internal static class BancInpi
         await using var v3 = await BaseJetable.CreerAsync("InpiV3G" + Greffe);
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, v3 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
-        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "INSCRIT_PM", "INSCRIT_PP", "CIVILITE", "FORME_JURIDIQUE_UTI", "ETABLISSEMENT", "TYPE_VOIE", "INFO_GREFFE", "PAYS",
-                                  "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
+        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "INSCRIT_PM", "INSCRIT_PP", "ETABLISSEMENT", "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
             await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
         var depots = $"SELECT ACTDP_ID_DPTRC FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier})";
         var dossiers = $"SELECT IdDossier FROM rec.ActionRegistre WHERE IdDepot IN ({depots})";
@@ -187,8 +186,10 @@ internal static class BancInpi
         await CopierLignes(copieV3, "rec.Adresse", v3.Connexion, "rec.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
         await CopierLignes(copieV3, "v2.EXERCICE", v3.Connexion, "v2.EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))");
         await CopierLignes(copieV3, "v2.EVENEMENT_RCS", v3.Connexion, "v2.EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT Id FROM rec.ActionRegistre WHERE IdDepot IN ({depots}))");
-        foreach (var t in new[] { "FORME_JURIDIQUE_UTI", "CIVILITE", "TYPE_VOIE", "INFO_GREFFE", "PAYS", "ABREGE_PIECE" })
-            await CopierLignes(copieV3, "v2." + t, v3.Connexion, "v2." + t, "1 = 1");
+        await CopierLignes(copieV3, "v2.ABREGE_PIECE", v3.Connexion, "v2.ABREGE_PIECE", "1 = 1");
+        // Les referentiels du modele neuf (REF-001, que les migrations ont crees), dans l'ordre de leurs cles etrangeres.
+        foreach (var t in new[] { "FormeJuridique", "Civilite", "TypeVoie", "TypeGreffe", "Greffe", "InformationGreffe", "Pays" })
+            await CopierLignes(copieV3, "ref." + t, v3.Connexion, "ref." + t, "1 = 1");
         var parametre = await Lignes(copieV3, $"SELECT PARAM_CODE_GREFFE, PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = '{DepotsInpi.ParametreVersement}'");
         if (parametre.Count > 0) await CopierLignes(copieV3, "commun.RIG_PARAMETRE", v3.Connexion, "commun.RIG_PARAMETRE", $"PARAM_NOM = '{DepotsInpi.ParametreVersement}'");
         else await Sql(v3.Connexion, "INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_INT) VALUES (@n, NULL, 38);", ("@n", DepotsInpi.ParametreVersement));

@@ -230,10 +230,10 @@ internal static class CreationPcV2
     internal static async Task<int?> AdressePreventionAsync(GesteEnCours geste, Debiteur d, CancellationToken ct)
     {
         if ((await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct)).Count == 0
-            || !(await EditionsV2.ColonnesAsync(geste, "v2.TYPE_ADRESSE", ct)).Contains("R_TYPEADRESS_ANCIEN_ETABLISSEMENT")) return null;
+            || !(await EditionsV2.ColonnesAsync(geste, "ref.TypeAdresse", ct)).Contains("EstAncienEtablissement")) return null;
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) e.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS e
-            JOIN v2.TYPE_ADRESSE AS t ON t.R_TYPEADRESS_VALEUR = e.ETBLS_TYPE_ADRESSE AND ISNULL(t.R_TYPEADRESS_ANCIEN_ETABLISSEMENT, 0) = 0
+            JOIN ref.TypeAdresse AS t ON t.Code = e.ETBLS_TYPE_ADRESSE AND ISNULL(t.EstAncienEtablissement, 0) = 0
             WHERE e.ETBLS_ID_{(d.EstDossier ? "DSRCS" : "NINSC")} = @d AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0 AND e.ETBLS_TYPE_ADRESSE <> 'XPP'
             ORDER BY e.ETBLS_TYPE_ADRESSE DESC, e.ETBLS_ID_ETBLS
             """, ct, new SqlParameter("@d", d.Id));
@@ -412,7 +412,7 @@ internal static class CreationPcV2
         var etablissements = 0;
         var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct);
         var colSource = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-        if (colEtab.Count > 0 && colSource.Count > 0 && (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_ADRESSE", ct)).Contains("R_TYPEADRESS_ANCIEN_ETABLISSEMENT"))
+        if (colEtab.Count > 0 && colSource.Count > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeAdresse", ct)).Contains("EstAncienEtablissement"))
         {
             string? sigle = null;
             await using (var r = await geste.LireAsync("SELECT Sigle FROM rec.Entreprise WHERE Id = @e", ct, new SqlParameter("@e", d.IdEntreprise)))
@@ -432,7 +432,7 @@ internal static class CreationPcV2
                        e.ETBLS_NIC, e.ETBLS_ID_ADRBS, e.ETBLS_CODE_GREFFE, e.ETBLS_ENSEIGNE, e.ETBLS_NOM_COMMERCIAL, e.ETBLS_NUM_GESTION,
                        {(activites ? "a.ACTVT_ACTIVITE_DECLAREE, a.ACTVT_CODE_NAF" : "CAST(NULL AS varchar(1)) AS ACTVT_ACTIVITE_DECLAREE, NULL AS ACTVT_CODE_NAF")}
                 FROM v2.ETABLISSEMENT AS e
-                JOIN v2.TYPE_ADRESSE AS t ON t.R_TYPEADRESS_VALEUR = e.ETBLS_TYPE_ADRESSE AND ISNULL(t.R_TYPEADRESS_ANCIEN_ETABLISSEMENT, 0) = 0
+                JOIN ref.TypeAdresse AS t ON t.Code = e.ETBLS_TYPE_ADRESSE AND ISNULL(t.EstAncienEtablissement, 0) = 0
                 {(activites ? "LEFT JOIN v2.ACTIVITE AS a ON a.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT" : "")}
                 WHERE e.ETBLS_ID_{lien} = @d AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0 AND e.ETBLS_TYPE_ADRESSE <> 'XPP'
                 ORDER BY e.ETBLS_TYPE_ADRESSE DESC, e.ETBLS_ID_ETBLS
@@ -505,15 +505,10 @@ internal static class CreationPcV2
     private static object? Val(SqlDataReader r, string colonne) => r[colonne] is DBNull ? null : r[colonne] is string t ? (t.Trim().Length == 0 ? null : t) : r[colonne];
 
     /// <summary>La valeur du parametrage <paramref name="code"/> du greffe : PARAMETRAGE de RIG v2, repris dans soc.Reglage (SOC-003,
-    /// FacturationV2.ReglageAsync), sinon v2.PARAMETRAGE s'il existe ; null s'il n'existe pas. fix-ok: lu le 03/12/2026 (lot 8) -- la base V3
-    /// range PARAMETRAGE dans soc.Reglage : la seule lecture de v2.PARAMETRAGE ne trouvait rien hors d'un banc.</summary>
+    /// FacturationV2.ReglageAsync) ; null s'il n'existe pas. fix-ok: lu le 03/12/2026 (lot 8) -- la base V3 range PARAMETRAGE dans soc.Reglage ;
+    /// le repli sur v2.PARAMETRAGE, qu'un seul jeu de banc creait, est retire avec le domaine des referentiels (lot 4 du plan-ed72ac5b).</summary>
     internal static async Task<string?> ParametreAsync(GesteEnCours geste, string code, CancellationToken ct)
-    {
-        if (await FacturationV2.ReglageAsync(geste, code, ct) is { } reglage) return reglage;
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRAGE", ct)).Count == 0) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) PARAM_VALEUR FROM v2.PARAMETRAGE WHERE PARAM_CODE = @c", ct, new SqlParameter("@c", code));
-        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "PARAM_VALEUR").Trim() : null;
-    }
+        => await FacturationV2.ReglageAsync(geste, code, ct);
 
     /// <summary>Insere <paramref name="ligne"/> dans <paramref name="table"/>, restreinte aux colonnes que la table porte (<paramref name="colonnes"/>).</summary>
     internal static Task<int> InsererPresentesAsync(GesteEnCours geste, string table, string colonneId, IReadOnlySet<string> colonnes,
@@ -543,7 +538,7 @@ internal static class CreationPcV2
     /// Client.AddClientAdresse : l'adresse <paramref name="idAdresse"/> (rec.Adresse) devient l'adresse par defaut du client
     /// <paramref name="idClient"/>. CreateClientAdresse (ClientAdresse.cs:22-47) : ligne = numero, complement, type de voie, nom de voie
     /// (« . » si vide), puis « BP » ; localite suivie de « CEDEX » ; type P ; la premiere adresse d'un client est celle par defaut. Le
-    /// libelle du type de voie vient de v2.TYPE_VOIE (R_TYPEVOIE_LIBELLE_ECRAN) quand la base la porte, sinon son code. Partage avec le
+    /// libelle du type de voie vient de ref.TypeVoie (LibelleEcran) quand la base la porte, sinon son code. Partage avec le
     /// client divers de la facture d'un depot (FacturationV2.cs).
     /// </summary>
     // fix-ok: extraction, pas un correctif -- l'adresse du client de CreerClientAsync sortie telle quelle (memes colonnes, meme ordre)
@@ -561,10 +556,10 @@ internal static class CreationPcV2
     internal static async Task<Dictionary<string, object?>> AdresseClientAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
     {
         var typesVoie = false;
-        await using (var t = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.TYPE_VOIE') IS NULL THEN 0 ELSE 1 END)", ct))
+        await using (var t = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'ref.TypeVoie') IS NULL THEN 0 ELSE 1 END)", ct))
             if (await t.ReadAsync(ct)) typesVoie = t.GetBoolean(0);
         var libelleVoie = typesVoie
-            ? "(SELECT TOP (1) tv.R_TYPEVOIE_LIBELLE_ECRAN FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = a.TypeVoie)"
+            ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)"
             : "a.TypeVoie";
         Dictionary<string, object?> adresse;
         await using (var r = await geste.LireAsync($"""

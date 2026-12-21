@@ -652,14 +652,11 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     /// « de la République. Tribunal Judiciaire de <NOM_TGI> », a l'adresse ADRESSE_TGI du greffe (INFO_GREFFE).</summary>
     private static async Task<DestinataireDossierV2.Destinataire> ProcureurAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct);
-        if (!colonnes.Contains("CIVILITE_TGI") || !colonnes.Contains("NOM_TGI") || !colonnes.Contains("ADRESSE_TGI"))
-            return new DestinataireDossierV2.Destinataire(" de la République. Tribunal Judiciaire de ", "");
-        await using var r = await geste.LireAsync("SELECT TOP (1) CIVILITE_TGI, NOM_TGI, ADRESSE_TGI FROM v2.INFO_GREFFE", ct);
+        await using var r = await geste.LireAsync("SELECT TOP (1) CiviliteTgi, NomTgi, AdresseTgi FROM ref.InformationGreffe", ct);
         if (!await r.ReadAsync(ct)) return new DestinataireDossierV2.Destinataire(" de la République. Tribunal Judiciaire de ", "");
-        var civilite = FormeLigne.Texte(r, "CIVILITE_TGI") switch { "MR" => "Monsieur le Procureur", "MME" => "Madame la Procureure", var c => c };
-        return new DestinataireDossierV2.Destinataire($"{civilite} de la République. Tribunal Judiciaire de {FormeLigne.Texte(r, "NOM_TGI")}",
-            FormeLigne.Texte(r, "ADRESSE_TGI"));
+        var civilite = FormeLigne.Texte(r, "CiviliteTgi") switch { "MR" => "Monsieur le Procureur", "MME" => "Madame la Procureure", var c => c };
+        return new DestinataireDossierV2.Destinataire($"{civilite} de la République. Tribunal Judiciaire de {FormeLigne.Texte(r, "NomTgi")}",
+            FormeLigne.Texte(r, "AdresseTgi"));
     }
 
     /// <summary>Les surveillances de la console du greffe (LecteurConsoleSurveillances.SurveillancesSql), par type.</summary>

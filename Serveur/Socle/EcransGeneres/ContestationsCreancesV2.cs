@@ -219,8 +219,8 @@ internal static class ContestationsCreancesV2
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » est introuvable (son abrégé, actif)."));
             else if (!await JugeEnMissionAsync(geste, pc.Id, idJuge.Value, ct))
                 erreurs.Add(new ChampEnErreur(ChampJuge, $"Le juge « {a.Juge} » n'est pas en mission sur la PC {pc.Numero} : seuls les juges en mission se choisissent."));
-            if (a.Greffier.Length > 0 && (idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS",
-                    "GRASS_ABREGE", "GRASS_ACTIF", a.Greffier, ct)) is null)
+            if (a.Greffier.Length > 0 && (idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "IdV2",
+                    "Abrege", "EstActif", a.Greffier, ct)) is null)
                 erreurs.Add(new ChampEnErreur(ChampGreffier, $"Le greffier « {a.Greffier} » est introuvable (son abrégé, actif)."));
         }
 

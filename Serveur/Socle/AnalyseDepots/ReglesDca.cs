@@ -377,7 +377,7 @@ public static partial class ReglesDca
 
     /// <summary>
     /// Le greffe qui recoit le flux est-il competent (motif INITG de RIG v2, « Incompétence territoriale du greffe ») ? La base seule, jamais
-    /// la piece : le dossier RCS du depot et le ressort du greffe de la base (v2.INFO_GREFFE). Le dossier se rattache au greffe par son siege
+    /// la piece : le dossier RCS du depot et le ressort du greffe de la base (ref.InformationGreffe). Le dossier se rattache au greffe par son siege
     /// (SPM dans le ressort, HRM hors ressort : TablesExtrait.Siege), sinon, sans siege (personne physique, agent commercial), par son
     /// etablissement principal.
     ///   - Aucun dossier de la base ne porte ce SIREN ni n'est rattache a la demande : la societe n'est pas immatriculee a ce greffe -- Non
@@ -390,9 +390,9 @@ public static partial class ReglesDca
     /// </summary>
     private static Regle RegleGreffe(DossierDca d)
     {
-        if (d.Greffe is not { Code.Length: > 0 } greffe) return NeSaitPas("le greffe de la base (v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE) n'est pas lu : rien à comparer");
+        if (d.Greffe is not { Code.Length: > 0 } greffe) return NeSaitPas("le greffe de la base (ref.InformationGreffe.CodeGreffePourAdresse) n'est pas lu : rien à comparer");
         var ici = $"greffe {greffe.Code}{(greffe.Ville.Length > 0 ? $" ({greffe.Ville})" : "")}";
-        var srcIci = Source.DeChamp("v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE (le greffe de la base qui reçoit le flux)");
+        var srcIci = Source.DeChamp("ref.InformationGreffe.CodeGreffePourAdresse (le greffe de la base qui reçoit le flux)");
         // Le guichet unique adresse-t-il ce depot a ce greffe ?
         var payes = d.Inpi.Paiements.SelectMany(x => x.Lignes).Select(l => l.Destinataire.Trim())
                      .Where(x => x.Length > 1 && x[0] == 'G').Select(x => x[1..]).Distinct(StringComparer.Ordinal).ToList();
@@ -1042,7 +1042,7 @@ public static partial class ReglesDca
     private static Regle RegleFormeJuridique(DossierDca d, Pieces p)
     {
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : forme juridique inconnue");
-        var srcRegistre = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_FORME_JURIDIQUE_UTI (v2.FORME_JURIDIQUE_UTI)"));
+        var srcRegistre = Source.DeChamp(d.ChampDossier("v2.INSCRIT_PM.INSPM_FORME_JURIDIQUE_UTI (ref.FormeJuridique)"));
         if (!p.Disponibles) return NeSaitPas(p.Raison);
         // La forme du registre n'est cherchee qu'une fois une forme lue : sans mention imprimee, il n'y a rien a comparer (mesure dca-1.4.0 :
         // 13 « registre non reconnu » sur 167 depots, des dossiers de la copie de dev sans v2.INSCRIT_PM ni forme de l'entreprise).
@@ -1138,7 +1138,7 @@ public static partial class ReglesDca
         };
     }
 
-    /// <summary>La famille de la forme du registre : son libelle (v2.FORME_JURIDIQUE_UTI.R_FORMEJURID_LIBELLE_ECRAN), sinon son code
+    /// <summary>La famille de la forme du registre : son libelle (ref.FormeJuridique.LibelleEcran), sinon son code
     /// (INSPM_FORME_JURIDIQUE_UTI : « AS » = SAS, « RL » = SARL, les codes des dossiers de la copie de dev). Null : non reconnue.</summary>
     internal static string? FamilleDuRegistre(string forme, string code)
         => FamilleDe(forme) ?? code.Trim().ToUpperInvariant() switch { "AS" => "SAS", "RL" => "SARL", _ => null };

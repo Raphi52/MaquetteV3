@@ -267,8 +267,6 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, 
 -- a l'identique de PROC_MDIL.sql (qui passe apres ce jeu). Les tables INSCRIT_PM, FORME_JURIDIQUE_UTI, CODE_MENTION et
 -- DILIGENCE_RCS_EXCLUE sont deja creees par PROC_BE.sql et PROC_DBE_RELANCE.sql (avant ce jeu, ordre des noms).
 IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DSRCS') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DSRCS int NULL;
-IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_DCA_OBLIGATOIRE') IS NULL
-    ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_DCA_OBLIGATOIRE varchar(1) NULL;
 IF COL_LENGTH('v2.CODE_SOLUTION', 'R_CODESOLUTI_SURVEILLANCE_DCA') IS NULL ALTER TABLE v2.CODE_SOLUTION ADD R_CODESOLUTI_SURVEILLANCE_DCA bit NULL;
 IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_SURVEILLANCE_DCA') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_SURVEILLANCE_DCA bit NULL;
 IF COL_LENGTH('v2.DILIGENCE_RCS_EXCLUE', 'DLGEX_ID_EXRCC') IS NULL ALTER TABLE v2.DILIGENCE_RCS_EXCLUE ADD DLGEX_ID_EXRCC int NULL;
@@ -306,9 +304,9 @@ FROM (VALUES (1800501, 'B1'), (1800502, 'D1'), (1800503, 'B1'), (1800504, 'B1'),
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 
 EXEC sp_executesql N'
--- Formes juridiques (R_FORMEJURID_DCA_OBLIGATOIRE : 0 jamais, 1 toujours, 3 selon les associes) ; TYPE_BEN NULL : ces dossiers
+-- Formes juridiques (DcaObligatoire : 0 jamais, 1 toujours, 3 selon les associes) ; TYPE_BEN NULL : ces dossiers
 -- n''entrent pas dans la relance des beneficiaires (qui exige TYPE_BEN <> 0).
-INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN, R_FORMEJURID_DCA_OBLIGATOIRE) VALUES
+INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire) VALUES
     (''D18A'', NULL, ''1''), (''D18S'', NULL, ''3''), (''D18Z'', NULL, ''0'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
 SELECT v.Id, v.Fj, CASE WHEN v.Id = 1800512 THEN DATEADD(MONTH, -3, @aujourdhui) END
@@ -420,9 +418,6 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 --   - 605 a enjoindre (comme 601) : la designation d'usage de son inscrit PM, « INJ EPSILON », remplace celle de la fiche (« INJ EPSILON
 --     SAS ») ; son siege SPM 1800695 (adresse 1800696) est l'adresse du defendeur ; le cabinet de son injonction est CREE (aucun cabinet
 --     le 16/02/2099 : PROC_DCA_INJ.gestes, blocs 6, 7 et 8).
-IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_ABREGE_EDIT') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_ABREGE_EDIT varchar(25) NULL;
-IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_GENRE') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_GENRE bit NULL;
-IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_COMPTA_C') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_COMPTA_C bit NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(512) NULL;
 SET IDENTITY_INSERT rec.Entreprise ON;
 INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1800605, '518006605', '', N'INJ EPSILON SAS', 'C', 0);
@@ -437,7 +432,7 @@ SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1800605, 1800605, NULL, 'SDCA', '1', '2', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 EXEC sp_executesql N'
-UPDATE v2.FORME_JURIDIQUE_UTI SET R_FORMEJURID_ABREGE_EDIT = ''SAS'', R_FORMEJURID_GENRE = 0, R_FORMEJURID_COMPTA_C = 0 WHERE R_FORMEJURID_VALEUR = ''D18A'';
+UPDATE ref.FormeJuridique SET EditionAbregee = ''SAS'', EstMasculin = 0, AComptaC = 0 WHERE Code = ''D18A'';
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES (1800605, ''D18A'', NULL, ''INJ EPSILON'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800695, 1800696, 1800605, ''SPM'', 0);
 INSERT INTO v2.DILIGENCE_RCS (DLGRC_ID_DLGRC, DLGRC_ID_ACTRC, DLGRC_NATURE_DILIGENCE, DLGRC_ETAT_DILIGENCE, DLGRC_ETAT_RELANCE) VALUES (1800665, 1800605, ''SDCA'', ''1'', ''2'');
@@ -452,13 +447,12 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
     N'@aujourdhui datetime', @aujourdhui;
 -- Lot 5 du plan-0b5d53ce (03/12/2026, objection du controle : le defendeur a siege etranger, personne physique ou de type 2 n'etait pas
 -- teste) :
---   - 606 a enjoindre (comme 601) : forme D18E « siege etranger » TOUJOURS (R_FORMEJURID_SIEGE_ETRANGER '1' : InscritPM.IsSiegeEtranger,
+--   - 606 a enjoindre (comme 601) : forme D18E « siege etranger » TOUJOURS (SiegeEtranger '1' : InscritPM.IsSiegeEtranger,
 --     _Dossier\InscritPM.cs:124-137), meme si son siege SPM 1800697 a une adresse en France ('FRA') : l'etablissement referent est le
 --     premier du ressort (DossierRCS.cs:884), l'EC 1800698 (adresse 1800698), pas le siege ; PROC_DCA_INJ.gestes, bloc 10 ;
 --   - 607 (personne physique, A1) et 608 (personne morale de type 2, B2), relance 1 echue et exercice en retard chacun : la recherche
 --     SDCA de RIG_DEV les ecarte (TypeDossier « B,D » de type 1, inscrit PM : LecteurRelancesComptesAnnuels.ExerciceRechercheSql),
 --     ni relances ni enjoints (PROC_DCA_INJ.gestes, bloc 9).
-IF COL_LENGTH('v2.FORME_JURIDIQUE_UTI', 'R_FORMEJURID_SIEGE_ETRANGER') IS NULL ALTER TABLE v2.FORME_JURIDIQUE_UTI ADD R_FORMEJURID_SIEGE_ETRANGER varchar(1) NULL;
 SET IDENTITY_INSERT rec.Entreprise ON;
 INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
     (1800606, '518006606', '', N'INJ ZETA SA', NULL, NULL, 'C', 0),
@@ -483,8 +477,8 @@ INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1800698, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT ZETA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
 SET IDENTITY_INSERT rec.Adresse OFF;
 EXEC sp_executesql N'
-INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN, R_FORMEJURID_DCA_OBLIGATOIRE, R_FORMEJURID_ABREGE_EDIT, R_FORMEJURID_GENRE,
-    R_FORMEJURID_COMPTA_C, R_FORMEJURID_SIEGE_ETRANGER) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
+INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, EditionAbregee, EstMasculin,
+    AComptaC, SiegeEtranger) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
     (1800606, ''D18E'', NULL, ''INJ ZETA''), (1800608, ''D18A'', NULL, ''INJ THETA'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE) VALUES
@@ -546,8 +540,8 @@ INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1800787, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT MU', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
 SET IDENTITY_INSERT rec.Adresse OFF;
 EXEC sp_executesql N'
-INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN, R_FORMEJURID_DCA_OBLIGATOIRE, R_FORMEJURID_ABREGE_EDIT, R_FORMEJURID_GENRE,
-    R_FORMEJURID_COMPTA_C, R_FORMEJURID_SIEGE_ETRANGER) VALUES (''D18F'', NULL, ''1'', ''SA'', 0, 0, ''2'');
+INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, EditionAbregee, EstMasculin,
+    AComptaC, SiegeEtranger) VALUES (''D18F'', NULL, ''1'', ''SA'', 0, 0, ''2'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
     (1800609, ''D18F'', NULL, ''INJ IOTA''), (1800610, ''D18F'', NULL, ''INJ KAPPA''), (1800611, ''D18A'', NULL, ''INJ LAMBDA''),
     (1800612, ''D18F'', NULL, ''INJ MU'');

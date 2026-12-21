@@ -8,17 +8,10 @@ IF OBJECT_ID(N'v2.BENEFICIAIRE_EFFECTIF') IS NULL
 IF COL_LENGTH('v2.BENEFICIAIRE_EFFECTIF', 'BENEF_LIEU_NAISSANCE') IS NULL ALTER TABLE v2.BENEFICIAIRE_EFFECTIF ADD BENEF_LIEU_NAISSANCE varchar(50) NULL;
 IF COL_LENGTH('v2.BENEFICIAIRE_EFFECTIF', 'BENEF_NATIONALITE') IS NULL ALTER TABLE v2.BENEFICIAIRE_EFFECTIF ADD BENEF_NATIONALITE varchar(50) NULL;
 IF COL_LENGTH('v2.BENEFICIAIRE_EFFECTIF', 'BENEF_ID_ADRBS') IS NULL ALTER TABLE v2.BENEFICIAIRE_EFFECTIF ADD BENEF_ID_ADRBS int NULL;
-IF OBJECT_ID(N'v2.NATIONALITE') IS NULL
-    CREATE TABLE v2.NATIONALITE (R_NATIONALIT_VALEUR varchar(35) NOT NULL PRIMARY KEY, R_NATIONALIT_UTILISABLE_SAISIE bit NULL);
-IF OBJECT_ID(N'v2.COMMUNE') IS NULL
-    CREATE TABLE v2.COMMUNE (R_COMMUNE_ID_COMMN int NOT NULL PRIMARY KEY, R_COMMUNE_COMMUNE varchar(50) NULL, R_COMMUNE_CODE_POSTAL varchar(6) NOT NULL,
-        R_COMMUNE_DEPARTEMENT varchar(3) NULL);
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL;
-IF OBJECT_ID(N'v2.FORME_JURIDIQUE_UTI') IS NULL
-    CREATE TABLE v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_FORMEJURID_TYPE_BEN int NULL);
 
 -- Les formes juridiques : type 1 (societe) et 3 (placement collectif, FORME_JURIDIQUE_UTI.GetTypeBe).
-INSERT INTO v2.FORME_JURIDIQUE_UTI (R_FORMEJURID_VALEUR, R_FORMEJURID_TYPE_BEN) VALUES ('SAS13', 1), ('SIC13', 3);
+INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire) VALUES ('SAS13', 1), ('SIC13', 3);
 
 -- Les dossiers : 1314001 une societe (« Déclaration standard »), 1314002 un placement collectif.
 SET IDENTITY_INSERT rec.Entreprise ON;
@@ -33,14 +26,17 @@ SELECT v.Id, v.Id, 'B1', '2027B' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Siren, 
 FROM (VALUES (1314001, '513140001'), (1314002, '513140002')) AS v (Id, Siren);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 
--- Les communes, comme RIG_DEV les ecrit (R_COMMUNE_COMMUNE en majuscules, sans accent ni tiret, ULT_COMBO_COMMUNE_NAISSANCE.cs:86-88) :
+-- Les communes, comme RIG_DEV les ecrit (Nom en majuscules, sans accent ni tiret, ULT_COMBO_COMMUNE_NAISSANCE.cs:86-88) :
 -- NICE (06) ; deux SAINT DENIS, en Seine-Saint-Denis (93) et a La Reunion (974), que seul le departement departage.
-INSERT INTO v2.COMMUNE (R_COMMUNE_ID_COMMN, R_COMMUNE_COMMUNE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_DEPARTEMENT) VALUES
+-- Leurs departements d'abord : la commune y renvoie (FK_Commune_Departement, REF-001).
+INSERT INTO ref.Departement (Code) SELECT v.d FROM (VALUES ('06'), ('93'), ('974')) AS v (d)
+WHERE NOT EXISTS (SELECT 1 FROM ref.Departement WHERE Code = v.d);
+INSERT INTO ref.Commune (IdV2, Nom, CodePostal, Departement) VALUES
     (1314901, 'NICE', '06000', '06'), (1314902, 'SAINT DENIS', '93200', '93'), (1314903, 'SAINT DENIS', '97400', '974');
 
 -- Les nationalites, aux valeurs de RIG_DEV (NATIONALITE lue le 26/11/2026) : FRA et ITA utilisables en saisie, ZZZ « autre »
--- qui ne l'est plus (R_NATIONALIT_UTILISABLE_SAISIE = 0). Le Répertoire s'en sert aussi (PROC_MODIF_REPER.sql, joue apres).
-INSERT INTO v2.NATIONALITE (R_NATIONALIT_VALEUR, R_NATIONALIT_UTILISABLE_SAISIE) VALUES ('FRA', 1), ('ITA', 1), ('ZZZ', 0);
+-- qui ne l'est plus (EstUtilisableEnSaisie = 0). Le Répertoire s'en sert aussi (PROC_MODIF_REPER.sql, joue apres).
+INSERT INTO ref.Nationalite (Code, EstUtilisableEnSaisie) VALUES ('FRA', 1), ('ITA', 1), ('ZZZ', 0);
 
 -- Les beneficiaires. 1314101 ne en France (75, a PARIS : absente de COMMUNE, aucun controle de compatibilite), francais, a
 -- l'adresse rec.Adresse 1312501 (posee par PROC_PARTIES.sql, joue apres ce jeu, avant les gestes) ; 1314102 sans pays

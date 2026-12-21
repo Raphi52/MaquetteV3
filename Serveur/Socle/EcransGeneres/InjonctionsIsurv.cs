@@ -268,7 +268,7 @@ internal static class InjonctionsIsurv
         var greffier = greffierCabinet;
         if (S(ParametreGreffier) is { Length: > 0 } abregeGreffier)
         {
-            greffier = await PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", abregeGreffier, ct);
+            greffier = await PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", abregeGreffier, ct);
             if (greffier is null)
                 return Rouge($"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).",
                              ParametreGreffier);
@@ -615,7 +615,7 @@ internal static class InjonctionsIsurv
             {
                 edition.SansListeDestinataires = true;
                 edition.Courriel = null;
-                edition.LibelleSource = await RelancesRsurv.Scalaire(geste, "SELECT ENTT_LIBELLE FROM v2.ENTITE WHERE ENTT_CODE_ENTITE = 'DECI_JUDICIAIRE'", ct)
+                edition.LibelleSource = await RelancesRsurv.Scalaire(geste, "SELECT Libelle FROM ref.Entite WHERE Code = 'DECI_JUDICIAIRE'", ct)
                                         as string ?? "Aucune source";                            // GetLibelleSource, DemandeEdition.cs:3394
                 await EditionsEvenementV2.DeposerAsync(geste, demande.Id, edition, ct);
                 ordonnance = edition.Libelle;

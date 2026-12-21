@@ -188,24 +188,24 @@ internal static class DirigeantsV2
 
     // ------------------------------------------------------------------ LE REFERENTIEL ET L'ADRESSE
 
-    /// <summary>La forme juridique simplifiee de RIG v2 (R_FORMEJURID_SIMPLIFIE_EDIT : « SAS », celle des phrases BODACC), sinon le code.</summary>
+    /// <summary>La forme juridique simplifiee de RIG v2 (EditionSimplifiee : « SAS », celle des phrases BODACC), sinon le code.</summary>
     internal static async Task<string> FormeSimplifieeAsync(GesteEnCours geste, string forme, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct)) return forme;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_SIMPLIFIE_EDIT", ct)) return forme;
-        await using var r = await geste.LireAsync("SELECT R_FORMEJURID_SIMPLIFIE_EDIT FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f", ct,
+        if (!await DemandeClotureeV2.TableAsync(geste, "ref.FormeJuridique", ct)) return forme;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "EditionSimplifiee", ct)) return forme;
+        await using var r = await geste.LireAsync("SELECT EditionSimplifiee FROM ref.FormeJuridique WHERE Code = @f", ct,
             new SqlParameter("@f", forme));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() is { Length: > 0 } simplifie ? simplifie : forme;
     }
 
-    /// <summary>La forme juridique <paramref name="forme"/> de FORME_JURIDIQUE_UTI : vrai si elle exige un capital (R_FORMEJURID_VERIF_CAPITAL,
+    /// <summary>La forme juridique <paramref name="forme"/> de FORME_JURIDIQUE_UTI : vrai si elle exige un capital (AVerificationCapital,
     /// ULT_VERIFCAPS.cls:52-55), faux sinon ; null si elle n'existe pas. Une base sans la table (un banc) admet toute forme, sans exiger de capital.</summary>
     internal static async Task<bool?> FormeAsync(GesteEnCours geste, string forme, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FORME_JURIDIQUE_UTI", ct)) return false;
-        var verif = await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_VERIF_CAPITAL", ct);
+        if (!await DemandeClotureeV2.TableAsync(geste, "ref.FormeJuridique", ct)) return false;
+        var verif = await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "AVerificationCapital", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT {(verif ? "CONVERT(bit, ISNULL(R_FORMEJURID_VERIF_CAPITAL, 0))" : "CONVERT(bit, 0)")} FROM v2.FORME_JURIDIQUE_UTI WHERE R_FORMEJURID_VALEUR = @f
+            SELECT {(verif ? "CONVERT(bit, ISNULL(AVerificationCapital, 0))" : "CONVERT(bit, 0)")} FROM ref.FormeJuridique WHERE Code = @f
             """, ct, new SqlParameter("@f", forme));
         return await r.ReadAsync(ct) ? r.GetBoolean(0) : null;
     }

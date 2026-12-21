@@ -342,15 +342,15 @@ public static class Kbis
 
     // ================================================================================================= DEPUIS LA BASE DE LA V3
 
-    /// <summary>L'adresse du greffe <paramref name="codeGreffe"/> (v2.CODE_GREFFE), comme CODE_GREFFE.cs:184-204 l'ecrit.</summary>
+    /// <summary>L'adresse du greffe <paramref name="codeGreffe"/> (ref.Greffe), comme CODE_GREFFE.cs:184-204 l'ecrit.</summary>
     public static async Task<AdresseGreffe> AdresseGreffeAsync(SqlConnection cn, string codeGreffe, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(g.R_CODEGREFFE_NUM_VOIE, ''), ISNULL(g.R_CODEGREFFE_COMPLEMENT_NO, ''), COALESCE(t.R_TYPEVOIE_LIBELLE_ECRAN, g.R_CODEGREFFE_TYPE_VOIE, ''),
-                   ISNULL(g.R_CODEGREFFE_NOM_VOIE, ''), ISNULL(g.R_CODEGREFFE_BOITE_POSTALE, ''), ISNULL(g.R_CODEGREFFE_SUITE_ADRESSE, ''),
-                   ISNULL(g.R_CODEGREFFE_CODE_POSTAL, ''), ISNULL(g.R_CODEGREFFE_LOCALITE_POSTALE, ''), ISNULL(g.R_CODEGREFFE_CEDEX, '')
-            FROM v2.CODE_GREFFE AS g LEFT JOIN v2.TYPE_VOIE AS t ON t.R_TYPEVOIE_VALEUR = g.R_CODEGREFFE_TYPE_VOIE
-            WHERE g.R_CODEGREFFE_VALEUR = @g
+            SELECT ISNULL(g.NumeroVoie, ''), ISNULL(g.ComplementNumero, ''), COALESCE(t.LibelleEcran, g.TypeVoie, ''),
+                   ISNULL(g.NomVoie, ''), ISNULL(g.BoitePostale, ''), ISNULL(g.SuiteAdresse, ''),
+                   ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, ''), ISNULL(g.Cedex, '')
+            FROM ref.Greffe AS g LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie
+            WHERE g.Code = @g
             """, cn);
         cmd.Parameters.AddWithValue("@g", codeGreffe);
         await using var r = await cmd.ExecuteReaderAsync(ct);

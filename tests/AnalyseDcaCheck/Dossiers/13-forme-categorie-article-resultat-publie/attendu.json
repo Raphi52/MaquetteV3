@@ -174,7 +174,7 @@
       "trouve": "siège SPM au greffe 3801 (GRENOBLE), dossier 2015B00042 de type B1",
       "source": "v2.ETABLISSEMENT.ETBLS_CODE_GREFFE (siège SPM), rec.DossierRcs.TypeRcs (dossier 2015B00042)",
       "attendu": "siège dans le ressort du greffe 3801 (GRENOBLE)",
-      "sourceAttendue": "v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE (le greffe de la base qui reçoit le flux)",
+      "sourceAttendue": "ref.InformationGreffe.CodeGreffePourAdresse (le greffe de la base qui reçoit le flux)",
       "raison": "le siège de la société est dans le ressort du greffe qui reçoit le dépôt"
     },
     "verification_frais_dca": {

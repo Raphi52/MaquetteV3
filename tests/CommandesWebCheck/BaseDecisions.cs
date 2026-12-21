@@ -17,11 +17,10 @@ internal static partial class BancAutomate
             PRCLL_NUMERO_SOURCE varchar(40), PRCLL_NUM_PC varchar(20);
         CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int PRIMARY KEY, ETBLS_ID_DSRCS int, ETBLS_ID_NINSC int,
             ETBLS_TYPE_ADRESSE varchar(5), ETBLS_SUPPRIME bit, ETBLS_ID_ADRBS int);
-        CREATE TABLE v2.TYPE_ADRESSE (R_TYPEADRESS_VALEUR varchar(5) PRIMARY KEY, R_TYPEADRESS_ANCIEN_ETABLISSEMENT bit);
-        INSERT INTO v2.TYPE_ADRESSE VALUES ('SPM',0),('NQS',0),('EPM',0),('ASM',1);
-        CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE_POURADRESSE varchar(4));
-        CREATE TABLE v2.COMMUNE (R_COMMUNE_CODE_INSEE varchar(6), R_COMMUNE_COMMUNE varchar(70),
-            R_COMMUNE_LOCALITE_POSTALE varchar(70), R_COMMUNE_CODE_POSTAL varchar(6), R_COMMUNE_CODE_GREFFE varchar(4), R_COMMUNE_CODE_PERIME bit);
+        
+        INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) VALUES ('SPM',0),('NQS',0),('EPM',0),('ASM',1);
+        
+        
         CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS int,MNTOB_ID_OBSRC int,MNTOB_CODE_MENTION varchar(10),MNTOB_DIFFUSABLE bit);
         CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(10), R_CODEMENTIO_TYPE_MENTION varchar(10));
         """;
@@ -256,7 +255,7 @@ internal static partial class BancAutomate
             INSERT INTO rec.Adresse (Id,NomVoie,CodePostal,Localite,Pays,EtatInfo)
             VALUES (3190806,'DU SIEGE','13520','AILLEURS','FRA','C');
             SET IDENTITY_INSERT rec.Adresse OFF;
-            INSERT INTO v2.COMMUNE VALUES ('13002','AILLEURS','AILLEURS','13520','9312',0);
+            INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13002','AILLEURS','AILLEURS','13520','9312',0);
             INSERT INTO v2.ETABLISSEMENT VALUES (3,3190001,NULL,'EPM',0,3190801),(12,3190001,NULL,'SPM',0,3190806);
             """);
         await VerifierReserveAdresse(3190517, "hors ressort", demenagement:true);
@@ -342,7 +341,7 @@ internal static partial class BancAutomate
         var incertain = await Lire(3190518,negatif);
         exiger(incertain is { ConfirmationRequise:true, FaillitePossible:false, Refus:null }
             && !await Valider(3190518,temoin,verifier:true), "deux greffes pour le code postal sans commune reconnue : aucun choix imposé");
-        await Sql("UPDATE v2.COMMUNE SET R_COMMUNE_CODE_PERIME=1 WHERE R_COMMUNE_CODE_GREFFE='9312'");
+        await Sql("UPDATE ref.Commune SET EstPerime=1 WHERE CodeGreffe='9312'");
         exiger((await Lire(3190518,negatif)) is { ConfirmationRequise:false, Refus:null },
             "code postal de la cible : repli sur le seul ressort actuel");
         await Sql("UPDATE rec.Adresse SET Localite='PARADOU' WHERE Id=3190801");
@@ -365,11 +364,12 @@ internal static partial class BancAutomate
             && await Comptes()==compte, "greffe de la ligne différent : préparation et validation refusées");
         await Sql("""
             UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9319' WHERE CMDWB_ID_CMDWB=3190518;
-            CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) PRIMARY KEY, R_CODEGREFFE_ETAT varchar(1),
-                R_CODEGREFFE_VILLE varchar(40), R_CODEGREFFE_LIBELLE_ECRAN varchar(40));
-            INSERT INTO v2.CODE_GREFFE VALUES ('9312','1','Autre','Autre'),('9317','1','Ancien','Ancien'),('9999','0','Essai','Essai');
-            CREATE TABLE v2.ANCIEN_CODE_GREFFE (ANCIEN_CODE varchar(4), NOUVEAU_CODE varchar(4));
-            INSERT INTO v2.ANCIEN_CODE_GREFFE VALUES ('9317','9319');
+            
+            INSERT INTO ref.Greffe (Code, Etat, Ville, LibelleEcran) VALUES ('9312','1','Autre','Autre'),('9317','1','Ancien','Ancien'),('9999','0','Essai','Essai');
+            
+            -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
+            INSERT INTO ref.Greffe (Code, Etat) SELECT '9319', '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9319');
+            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9317','9319');
             """);
         foreach (var code in new[] { "9312", "9317", "9999", "4242" })
         {

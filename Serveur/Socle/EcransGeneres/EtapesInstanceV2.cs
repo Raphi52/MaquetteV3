@@ -77,7 +77,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///    cs:119-133) ; la premiere etape a chambre et type de classement recoit l'appel de la premiere audience admise dans ses jours de
 ///    recherche (AudienceCabinet.GetAudienceCabinetByEtapeCalendrier, AudienceCabinet.cs:946-963 ; :136-164 : l'appel futur existant est
 ///    remplace, sinon un appel s'ajoute ; sans audience, RIG v2 previent et cree le calendrier sans appel) ; INSTN_NUM_ETAPE_CAL = 1 ;
-///    l'evenement survenu de creation du calendrier (R_CALENDRIER_CODE_EVE_PRO_CREATION) au point de depart (:190-202), avec son futur lie
+///    l'evenement survenu de creation du calendrier (CodeEvenementProcedureCreation) au point de depart (:190-202), avec son futur lie
 ///    et ses editions. « Supprimer le calendrier » efface ses etapes et ses zones (:249-300 ; Instance.Sauve, :3982-3989).
 /// 6. LES EVENEMENTS (ETP_EVENEMENT_INSTANCE_SURVENU et _FUTUR ; OPE_EVENEMENT : Code évènement de procédure obligatoire, Designer :360 ; Date
 ///    :169 ; Pour le :267, Au plus tôt le :278, Au plus tard le :289) : un survenu date (EvenementsProcedureV2.SurvenuAsync, avec le futur lie
@@ -510,7 +510,7 @@ internal static class EtapesInstanceV2
         foreach (var (champ, valeur) in new[] { (ChampCivilite, civilite), (ChampDesignation, designation), (ChampRepresentation, representation),
                                                  (ChampQualifiant, qualifiant) })
             if (valeur.Length == 0) erreurs.Add(Erreur(S, champ, CreationV2.Obligatoire(champ)));
-        if (civilite.Length > 0 && !await ExisteAsync(geste, "v2.CIVILITE", "R_CIVILITE_VALEUR", civilite, ct))
+        if (civilite.Length > 0 && !await ExisteAsync(geste, "ref.Civilite", "Code", civilite, ct))
             erreurs.Add(Erreur(S, ChampCivilite, $"« {ChampCivilite} » : « {civilite} » n'est pas une civilité de la table CIVILITE."));
         if (representation.Length > 0 && !await ExisteAsync(geste, "v2.MODE_PRESENTATION", "R_MODEPRESEN_VALEUR", representation, ct, "R_MODEPRESEN_UTILISABLE_SAISIE"))
             erreurs.Add(Erreur(S, ChampRepresentation, $"« {ChampRepresentation} » : « {representation} » n'est pas un mode de représentation proposé à la saisie (table MODE_PRESENTATION)."));
@@ -532,7 +532,7 @@ internal static class EtapesInstanceV2
             erreurs.Add(Erreur(S, ChampDateNaissance, "La date de naissance ne peut pas être supérieure à la date du jour."));
         if (lieu.Length > 50) erreurs.Add(Erreur(S, ChampLieuNaissance, $"« {ChampLieuNaissance} » : 50 caractères au plus ({lieu.Length} saisis)."));
         if (departement.Length > 3) erreurs.Add(Erreur(S, ChampDepartementNaissance, $"« {ChampDepartementNaissance} » : 3 caractères au plus ({departement})."));
-        if (pays.Length > 0 && s.ContainsKey(ChampPaysNaissance) && !await ExisteAsync(geste, "v2.PAYS", "R_PAYS_VALEUR", pays, ct))
+        if (pays.Length > 0 && s.ContainsKey(ChampPaysNaissance) && !await ExisteAsync(geste, "ref.Pays", "Code", pays, ct))
             erreurs.Add(Erreur(S, ChampPaysNaissance, $"« {ChampPaysNaissance} » : « {pays} » n'est pas un pays de la table PAYS."));
         var personnePhysique = civilite.Length > 0 && await CiviliteToujoursPpAsync(geste, civilite, ct);
         if (!personnePhysique) (lieu, departement, arrondissement, pays) = ("", "", "", "");
@@ -695,14 +695,14 @@ internal static class EtapesInstanceV2
         });
     }
 
-    /// <summary>R_CIVILITE_TOUJOURS_PP de la civilite (isPersonnePhysique, OPE_PARTIE.cs:2131-2133, :2298) ; une base sans la colonne : une
+    /// <summary>EstToujoursPersonnePhysique de la civilite (isPersonnePhysique, OPE_PARTIE.cs:2131-2133, :2298) ; une base sans la colonne : une
     /// civilite autre que PM.</summary>
     private static async Task<bool> CiviliteToujoursPpAsync(GesteEnCours geste, string civilite, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CIVILITE')", ct) is null or DBNull
-            || !(await RelancesRsurv.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_TOUJOURS_PP"))
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'ref.Civilite')", ct) is null or DBNull
+            || !(await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EstToujoursPersonnePhysique"))
             return civilite != "PM";
-        await using var r = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(R_CIVILITE_TOUJOURS_PP, 0)) FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c", ct,
+        await using var r = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(EstToujoursPersonnePhysique, 0)) FROM ref.Civilite WHERE Code = @c", ct,
             new SqlParameter("@c", civilite));
         return await r.ReadAsync(ct) && r.GetBoolean(0);
     }
@@ -1184,7 +1184,7 @@ internal static class EtapesInstanceV2
         if (s.TryGetValue(ChampGreffier, out var gs))
         {
             if (gs.Length == 0) greffier = null;
-            else if (await IdParAbregeAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", Code(gs), ct) is { } idGreffier)
+            else if (await IdParAbregeAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", Code(gs), ct) is { } idGreffier)
                 greffier = idGreffier;
             else erreurs.Add(Erreur(S, ChampGreffier, $"« {ChampGreffier} » : « {Code(gs)} » n'est pas un greffier assermenté actif (table GREFFIER_ASSERMENTE)."));
         }
@@ -1661,9 +1661,9 @@ internal static class EtapesInstanceV2
         if (erreurs.Count > n0) return;
         string? eveCreation = null;
         var existe = false;
-        var colCal = await RelancesRsurv.ColonnesAsync(geste, "v2.CALENDRIER", ct);
+        var colCal = await RelancesRsurv.ColonnesAsync(geste, "ref.Calendrier", ct);
         await using (var r = await geste.LireAsync($"""
-            SELECT {(colCal.Contains("R_CALENDRIER_CODE_EVE_PRO_CREATION") ? "R_CALENDRIER_CODE_EVE_PRO_CREATION" : "NULL")} AS Eve FROM v2.CALENDRIER WHERE R_CALENDRIER_VALEUR = @c
+            SELECT {(colCal.Contains("CodeEvenementProcedureCreation") ? "CodeEvenementProcedureCreation" : "NULL")} AS Eve FROM ref.Calendrier WHERE Code = @c
             """, ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct)) { existe = true; eveCreation = FormeLigne.Texte(r, "Eve") is { Length: > 0 } ev ? ev : null; }
         if (!existe) { erreurs.Add(Erreur(S, ChampCalendrier, $"« {ChampCalendrier} » : « {code} » n'est pas un calendrier de la table CALENDRIER.")); return; }

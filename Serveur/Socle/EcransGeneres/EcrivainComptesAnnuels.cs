@@ -65,7 +65,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     - l'exercice : neuf (numero d'ordre 1, type « 1 » pour le premier exercice du dossier sinon « 2 » -- regle 01EREXE --, etat DCA « 00 »,
 ///       etat info « 1 »), ou celui de la grille ; dates limites d'AGO (cloture + delai de tenue) et de depot (+ 2 mois) au dernier jour du mois,
 ///       depose, plus de demande de reclamation. Delai de tenue (InscritPM.GetDelaiTenueAgo, InscritPM.cs:537-539) : 6 mois pour une personne
-///       physique, sinon INSPM_DELAI_TENUE_AGO si la forme juridique a R_FORMEJURID_DELAI_TENUE_AGO_VARIABLE, sinon 6 ;
+///       physique, sinon INSPM_DELAI_TENUE_AGO si la forme juridique a ADelaiTenueAgoVariable, sinon 6 ;
 ///     - le depot (DepotsRcsV2.EcrireAsync) : action du registre « DCA » ou « DCADEMAT » (AddActionRcs, DossierRCS.cs:227), depot numerote lie a
 ///       l'exercice, saisie simplifiee, etat VAX « 0101 », confidentialites et presentation simplifiee, son DEMAT_DCA (DPTRC_ID_DMTDCA,
 ///       ActionRcs.cs:239) ; il ANNULE le dernier depot du meme evenement (DCA ou DCACO) de l'exercice, qui le REMPLACE ; les pieces BILA (1),
@@ -1202,7 +1202,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>
     /// La lettre d'avertissement (ExerciceDca.LettreAvertissement, PROC_DCA\Classes\ExerciceDca.cs:56 : un exercice non depose a la date
     /// de cloture EN ERREUR) -- Exercice.ErreurDateCloture (RigMetier Depot\Exercice.cs:481-509, regle UTL_9VERICLOT) : un dossier B1 ou D1
-    /// dont la forme juridique de l'inscrit PM a le depot des comptes obligatoire (R_FORMEJURID_DCA_OBLIGATOIRE = 1), un exercice qui n'est
+    /// dont la forme juridique de l'inscrit PM a le depot des comptes obligatoire (DcaObligatoire = 1), un exercice qui n'est
     /// pas le premier (type 1) ni en derogation de cloture, clos un autre jour que la cloture statutaire (INSPM_CLOTURE_STATUTAIRE, « jjmm »),
     /// sauf deux fins de fevrier. L'exercice neuf prend le type que la V3 lui ecrit (1 pour le premier du dossier, sinon 2).
     /// </summary>
@@ -1210,13 +1210,13 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         DateTime cloture, CancellationToken ct)
     {
         if (dossier.TypeRcs is not ("B1" or "D1")) return false;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FORME_JURIDIQUE_UTI", "R_FORMEJURID_DCA_OBLIGATOIRE", ct)
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "DcaObligatoire", ct)
             || !await DemandeClotureeV2.ColonneAsync(geste, "v2.INSCRIT_PM", "INSPM_CLOTURE_STATUTAIRE", ct))
             return false;
         string statutaire;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(pm.INSPM_CLOTURE_STATUTAIRE, '') AS Statutaire, ISNULL(fj.R_FORMEJURID_DCA_OBLIGATOIRE, '') AS Obligatoire
-            FROM v2.INSCRIT_PM AS pm LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+            SELECT TOP (1) ISNULL(pm.INSPM_CLOTURE_STATUTAIRE, '') AS Statutaire, ISNULL(fj.DcaObligatoire, '') AS Obligatoire
+            FROM v2.INSCRIT_PM AS pm LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM
             """, ct, new SqlParameter("@d", dossier.Id)))
         {
@@ -1396,8 +1396,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     {
         if (dossier.PersonnePhysique) return 6;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) pm.INSPM_DELAI_TENUE_AGO, CONVERT(bit, ISNULL(fj.R_FORMEJURID_DELAI_TENUE_AGO_VARIABLE, 0)) AS Variable
-            FROM v2.INSCRIT_PM AS pm LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
+            SELECT TOP (1) pm.INSPM_DELAI_TENUE_AGO, CONVERT(bit, ISNULL(fj.ADelaiTenueAgoVariable, 0)) AS Variable
+            FROM v2.INSCRIT_PM AS pm LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             WHERE pm.INSPM_ID_DSRCS = @d ORDER BY pm.INSPM_ID_INSPM
             """, ct, new SqlParameter("@d", dossier.Id));
         return await r.ReadAsync(ct) && r["Variable"] is true && r["INSPM_DELAI_TENUE_AGO"] is not DBNull

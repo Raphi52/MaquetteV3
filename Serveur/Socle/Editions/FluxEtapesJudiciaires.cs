@@ -194,36 +194,36 @@ internal sealed class ExtractionJudiciaire
         // (« MinusculeSaufP ») ou en minuscules avec « economique » accentue.
         var code = await CodeGreffeAsync();
         var g = await Ligne("""
-            SELECT g.R_CODEGREFFE_SUITE_ADRESSE, g.R_CODEGREFFE_NUM_VOIE, g.R_CODEGREFFE_COMPLEMENT_NO, g.R_CODEGREFFE_TYPE_VOIE, g.R_CODEGREFFE_NOM_VOIE,
-                   g.R_CODEGREFFE_BOITE_POSTALE, g.R_CODEGREFFE_CODE_POSTAL, g.R_CODEGREFFE_LOCALITE_POSTALE, g.R_CODEGREFFE_CEDEX,
-                   g.R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION, g.R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN,
-                   g.R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE, g.R_CODEGREFFE_VILLE,
-                   t.R_TYPEGREFFE_NOM_GREFFE_MIN, t.R_TYPEGREFFE_NOM_GREFFE_MAJ, t.R_TYPEGREFFE_NOM_TRIBUNAL_MIN, t.R_TYPEGREFFE_NOM_TRIBUNAL_MAJ
-            FROM v2.CODE_GREFFE AS g LEFT JOIN v2.TYPE_GREFFE AS t ON t.R_TYPEGREFFE_VALEUR = g.R_CODEGREFFE_TYPE_GREFFE
-            WHERE g.R_CODEGREFFE_VALEUR = @c
+            SELECT g.SuiteAdresse, g.NumeroVoie, g.ComplementNumero, g.TypeVoie, g.NomVoie,
+                   g.BoitePostale, g.CodePostal, g.LocalitePostale, g.Cedex,
+                   g.PiedPageLigne1, g.PiedPageLigne2,
+                   g.PiedPageLigne3, g.Ville,
+                   t.NomGreffeMinuscule, t.NomGreffeMajuscule, t.NomTribunalMinuscule, t.NomTribunalMajuscule
+            FROM ref.Greffe AS g LEFT JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe
+            WHERE g.Code = @c
             """, ("@c", code));
         static string Min(string s) => s.ToLower(FluxModelesHtml.Fr).Replace("economique", "économique", StringComparison.Ordinal);
-        op.Ult("GTMC majuscule", T(g, "R_TYPEGREFFE_NOM_GREFFE_MAJ")).Ult("GTMC minuscule sauf premiere lettre", T(g, "R_TYPEGREFFE_NOM_GREFFE_MIN"))
-          .Ult("GTMC minuscule", Min(T(g, "R_TYPEGREFFE_NOM_GREFFE_MIN"))).Ult("TMC majuscule", T(g, "R_TYPEGREFFE_NOM_TRIBUNAL_MAJ"))
-          .Ult("TMC minuscule sauf premiere lettre", T(g, "R_TYPEGREFFE_NOM_TRIBUNAL_MIN")).Ult("TMC minuscule", Min(T(g, "R_TYPEGREFFE_NOM_TRIBUNAL_MIN")));
+        op.Ult("GTMC majuscule", T(g, "NomGreffeMajuscule")).Ult("GTMC minuscule sauf premiere lettre", T(g, "NomGreffeMinuscule"))
+          .Ult("GTMC minuscule", Min(T(g, "NomGreffeMinuscule"))).Ult("TMC majuscule", T(g, "NomTribunalMajuscule"))
+          .Ult("TMC minuscule sauf premiere lettre", T(g, "NomTribunalMinuscule")).Ult("TMC minuscule", Min(T(g, "NomTribunalMinuscule")));
 
         // ULT_ADREXPPLI : l'adresse d'expediteur de la plieuse, « suite|numero complement type voie BP n|code postal localite Cedex n ».
         string Champ(string c, string avant = "", string apres = " ") => g is null || g.GetValueOrDefault(c) is null ? "" : avant + T(g, c) + apres;
-        var expediteur = g is null ? "" : Champ("R_CODEGREFFE_SUITE_ADRESSE", "", "|") + Champ("R_CODEGREFFE_NUM_VOIE") + Champ("R_CODEGREFFE_COMPLEMENT_NO")
-            + Champ("R_CODEGREFFE_TYPE_VOIE") + Champ("R_CODEGREFFE_NOM_VOIE") + Champ("R_CODEGREFFE_BOITE_POSTALE", "BP ", "") + "|"
-            + Champ("R_CODEGREFFE_CODE_POSTAL", "", "") + " " + Champ("R_CODEGREFFE_LOCALITE_POSTALE", "", "") + " " + Champ("R_CODEGREFFE_CEDEX", "Cedex ", "");
+        var expediteur = g is null ? "" : Champ("SuiteAdresse", "", "|") + Champ("NumeroVoie") + Champ("ComplementNumero")
+            + Champ("TypeVoie") + Champ("NomVoie") + Champ("BoitePostale", "BP ", "") + "|"
+            + Champ("CodePostal", "", "") + " " + Champ("LocalitePostale", "", "") + " " + Champ("Cedex", "Cedex ", "");
         op.Ult("Adresse expediteur plieuse", expediteur.Trim());
 
         // ULT_PIEDPAGJUD : les trois lignes de pied de page du greffe separees par « | », sinon l'en-tete 2 de PARAM_EDITIONS.
-        var pied = string.Join("|", new[] { "R_CODEGREFFE_LIGNE1_PIED_PAGE_DENOMINATION", "R_CODEGREFFE_LIGNE2_PIED_PAGE_NOM_RCS_NUM_SIREN",
-                                            "R_CODEGREFFE_LIGNE3_PIED_PAGE_TELEPHONE_SITE_INFOGREFFE" }.Select(c => T(g, c)).Where(x => x.Length > 0));
+        var pied = string.Join("|", new[] { "PiedPageLigne1", "PiedPageLigne2",
+                                            "PiedPageLigne3" }.Select(c => T(g, c)).Where(x => x.Length > 0));
         if (g is not null && pied.Trim().Length == 0) pied = T(p, "PRMED_ADRESSE_ENTETE2");
         op.Ult("Pied de page", g is null ? "" : pied.Trim());
 
         // ULT_NOTIFPCEXT : pour un etablissement exterieur destinataire, la mention de la notification par voie electronique si son greffe la recoit.
         var notification = "";
         if (CodeDestination == "ETSEXT" && ValeurDestination.Length > 0
-            && await Scalaire("SELECT R_CODEGREFFE_EDI_NOTIF_PC FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c", ("@c", ValeurDestination)) is true)
+            && await Scalaire("SELECT ANotificationEdiPc FROM ref.Greffe WHERE Code = @c", ("@c", ValeurDestination)) is true)
             notification = "ATTENTION : cette notification a été transmise par voie électronique.";
         op.Ult("Texte notification HR papier ou EDI", notification);
     }
@@ -390,8 +390,8 @@ internal sealed class ExtractionJudiciaire
         etape.Operation("Infos destinataires").Ult("civilité abrégé", civilite)
             .Ult("civilité développée", formules?.Developpee ?? developpee).Ult("civilité Mon cher Maître", formules?.Cher ?? "")
             .Ult("Votre bien dévoué", formules?.Politesse ?? politesse).Ult("Lettre recommandée avec AR", lrar).Ult("références", await ReferencesDestinataireAsync());
-        var info = await Ligne("SELECT TOP (1) NOM_COMPLET_COUR_APPEL, ADRESSE_COUR_APPEL FROM v2.INFO_GREFFE");
-        etape.Operation("cour appel").Ult("nom complet cour appel", T(info, "NOM_COMPLET_COUR_APPEL")).Ult("adresse cour appel", T(info, "ADRESSE_COUR_APPEL"));
+        var info = await Ligne("SELECT TOP (1) NomCompletCourAppel, AdresseCourAppel FROM ref.InformationGreffe");
+        etape.Operation("cour appel").Ult("nom complet cour appel", T(info, "NomCompletCourAppel")).Ult("adresse cour appel", T(info, "AdresseCourAppel"));
     }
 
     private bool Est(string codes) => codes.Contains(';' + CodeDestination + ';', StringComparison.Ordinal);
@@ -524,8 +524,8 @@ internal sealed class ExtractionJudiciaire
     public async Task DecisionsAsync(int? idInstance)
     {
         var colonnes = """
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION, j.JUG_NOM, j.JUG_PRENOM, g.GRASS_NOM, g.GRASS_PRENOM
-            FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN v2.GREFFIER_ASSERMENTE AS g ON g.GRASS_ID_GRASS = d.DCJDC_ID_GRASS
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION, j.JUG_NOM, j.JUG_PRENOM, g.Nom, g.Prenom
+            FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.IdV2 = d.DCJDC_ID_GRASS
             WHERE d.DCJDC_ID_INSTN = @i
             """;
         var decisions = idInstance is int id ? await Lignes(colonnes + " ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : [];
@@ -540,7 +540,7 @@ internal sealed class ExtractionJudiciaire
             .Ult("date ou date prévue", date.Length > 0 ? date : T(derniere, "DCJDC_DATE_PREVUE"))
             .Ult("type décision exhaustif edition", await Reference("TYPE_DECISION", "TYPEDECISI", T(derniere, "DCJDC_TYPE_DECISION"), "EXHAUSTIF_EDIT"))
             .Ult("NomJuge", T(derniere, "JUG_NOM")).Ult("PrenomJuge", T(derniere, "JUG_PRENOM"))
-            .Ult("NomGreffier", T(derniere, "GRASS_NOM")).Ult("PrenomGreffier", T(derniere, "GRASS_PRENOM"));
+            .Ult("NomGreffier", T(derniere, "Nom")).Ult("PrenomGreffier", T(derniere, "Prenom"));
     }
 
     /// <summary>Etape « chef demande décision » (0 a n) : une etape par chef de demande de l'instance (2J2), et ses chefs de decision (2J21).</summary>
@@ -612,7 +612,7 @@ internal sealed class ExtractionJudiciaire
             // « Gestion juridiction exterieur » : une PC d'une juridiction exterieure porte son nom apres le numero, et le jugement de son tribunal.
             var numPc = T(pc, "PRCLL_NUM_PC");
             string jugement = "", nomGreffe = "", nomTribunal = "";
-            var phrase = "Jugement du " + FluxModelesHtml.Texte(await Scalaire("SELECT R_CODEGREFFE_NOM_TRIBUNAL FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c",
+            var phrase = "Jugement du " + FluxModelesHtml.Texte(await Scalaire("SELECT NomTribunal FROM ref.Greffe WHERE Code = @c",
                                                                                 ("@c", await CodeGreffeAsync())));
             if (T(pc, "PRCLL_JURIDICTION_EXTERIEURE").Length > 0
                 && await Ligne("SELECT R_JURIDICTIO_LIBELLE_ECRAN, R_JURIDICTIO_NOM_TRIBUNAL FROM v2.JURIDICTION_EXTERIEURE WHERE R_JURIDICTIO_VALEUR = @j",
@@ -657,7 +657,7 @@ internal sealed class ExtractionJudiciaire
         var dossier = pc?.GetValueOrDefault("PRCLL_ID_DSRCS") is int idD
             ? await Ligne("SELECT Id, NumeroGestion FROM rec.DossierRcs WHERE Id = @id", ("@id", idD)) : null;
         var code = await CodeGreffeAsync();
-        var ville = FluxModelesHtml.Texte(await Scalaire("SELECT R_CODEGREFFE_VILLE FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @c", ("@c", code)));
+        var ville = FluxModelesHtml.Texte(await Scalaire("SELECT Ville FROM ref.Greffe WHERE Code = @c", ("@c", code)));
         var gestion = T(dossier, "NumeroGestion");
         var formate = siren.Length > 8 ? Siren(siren) : siren;
         string rcs, rcs2;

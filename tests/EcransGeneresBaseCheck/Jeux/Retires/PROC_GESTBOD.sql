@@ -75,14 +75,7 @@ IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_DATE_DEMARRAGE_COFFRE') IS NULL ALTER T
 -- La reference du mandataire sur le certificat (REFERENCE_DESTINATAIRE = GRRPC_NUMERO_INTERNE, DestinatairesEditionsLot2.cs:1647 ;
 -- reprise 7) ; varchar(15) dans RIG_DEV (lu le 27/11/2026).
 IF COL_LENGTH('v2.GERER_PC', 'GRRPC_NUMERO_INTERNE') IS NULL ALTER TABLE v2.GERER_PC ADD GRRPC_NUMERO_INTERNE varchar(15) NULL;
-IF OBJECT_ID(N'v2.TYPE_VOIE') IS NULL
-    CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(35) NOT NULL);
 -- Le nom du greffe de l'etat (RigGreffe.TypeEtNomGreffeMaj : EcrivainPublicationsBodacc.GreffeNomAsync), le greffe 9201 du banc.
-IF OBJECT_ID(N'v2.INFO_GREFFE') IS NULL CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE varchar(4) NULL);
-IF OBJECT_ID(N'v2.CODE_GREFFE') IS NULL
-    CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL);
-IF OBJECT_ID(N'v2.TYPE_GREFFE') IS NULL
-    CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL);
 -- PARAM_EDITIONS a la forme de la copie de dev, comme PROC_DCA_RELANCE.sql et PROC_DEP.sql (lot 11 du plan-e9308773) : ses 17 colonnes aux types
 -- de RIG v2 (D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\PARAM_EDITIONS.sql).
 IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL
@@ -95,18 +88,19 @@ IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_DOCUMENT') IS NULL ALTER TABLE
 IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_IMPRESSION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_IMPRESSION bit NULL;
 
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.INFO_GREFFE) INSERT INTO v2.INFO_GREFFE (CODE_GREFFE) VALUES (''9201'');
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = ''9201'')
-    INSERT INTO v2.CODE_GREFFE (R_CODEGREFFE_VALEUR, R_CODEGREFFE_TYPE_GREFFE) VALUES (''9201'', ''C'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_GREFFE WHERE R_TYPEGREFFE_VALEUR = ''C'')
-    INSERT INTO v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR, R_TYPEGREFFE_NOM_GREFFE_MAJ) VALUES (''C'', ''GREFFE DU TRIBUNAL DE COMMERCE'');
+-- Ordre des cles etrangeres du modele neuf (REF-001) : le type, le greffe, puis le greffe de la base.
+IF NOT EXISTS (SELECT 1 FROM ref.TypeGreffe WHERE Code = ''C'')
+    INSERT INTO ref.TypeGreffe (Code, NomGreffeMajuscule) VALUES (''C'', ''GREFFE DU TRIBUNAL DE COMMERCE'');
+IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'')
+    INSERT INTO ref.Greffe (Code, TypeGreffe) VALUES (''9201'', ''C'');
+IF NOT EXISTS (SELECT 1 FROM ref.InformationGreffe) INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES (''9201'');
 -- « | » : la V2 le change en « <BR> » (RigGreffe.cs:1543).
 IF NOT EXISTS (SELECT 1 FROM v2.PARAM_EDITIONS) INSERT INTO v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ) VALUES (''DU BANC|ONZE'');
 INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_LIBELLE_ECRAN)
 SELECT v, l FROM (VALUES (''P1'', N''Jgt ouverture du banc''), (''P2'', N''Jgt rectifié du banc'')) AS t(v, l)
 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC AS x WHERE x.R_TYPEBODACC_VALEUR = t.v);
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_VOIE WHERE R_TYPEVOIE_VALEUR = ''AV11'')
-    INSERT INTO v2.TYPE_VOIE (R_TYPEVOIE_VALEUR, R_TYPEVOIE_LIBELLE_ECRAN) VALUES (''AV11'', ''avenue'');
+IF NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = ''AV11'')
+    INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES (''AV11'', ''avenue'');
 -- Les quatre reglages d''edition de RIG_DEV (PARAMETRE_EDITION, lus le 27/11/2026), leur liste telle quelle.
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_IMPRESSION, PRMED_CODE_DOCUMENT)
 SELECT v.Code, v.Libelle, v.Liste, v.Maquette, v.TypeGen, 1, v.Doc FROM (VALUES
@@ -121,7 +115,7 @@ SELECT v.Code, v.Libelle, v.Liste, v.Maquette, v.TypeGen, 1, v.Doc FROM (VALUES
     AS v (Code, Libelle, Maquette, TypeGen, Doc, Liste)
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
 -- Le pays BEL (ADRBS_PAYS, :1643) distingue le PAYS du certificat du defaut FRA d''ENTITE ; la base du banc n''a pas de libelle de
--- pays (v2.PAYS des jeux PROC_DBE_*, sans R_PAYS_LIBELLE_ECRAN) : le bloc adresse n''a pas de ligne de pays (BlocAdresseAsync).
+-- pays (ref.Pays des jeux PROC_DBE_*, sans LibelleEcran) : le bloc adresse n''a pas de ligne de pays (BlocAdresseAsync).
 SET IDENTITY_INSERT rec.Adresse ON;
 INSERT INTO rec.Adresse (Id, TypeSpecial, ValeurSpecial, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, CodePostal,
                          Localite, Cedex, Pays, EtatInfo) VALUES

@@ -42,7 +42,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      de COMMUNE au nom normalise -- majuscules, « - » et « ' » en blanc --, au debut de code postal du departement et a l'arrondissement
 ///      saisi ; sinon « ST » en « SAINT », sans arrondissement ; sinon le seul nom ; « 00000 » a l'etranger ou introuvable ; 2A et 2B en
 ///      20) ; CSRJD_ETAT_CJN : « 0 » (a envoyer par la poste) quand l'etat est vide ou « 1 » et que la commune de naissance est traitee
-///      par courrier (ULT 0CJNPOSTE, ULT_0CJNPOSTE.cls:44-59 : R_COMMUNE_CJN_COURRIER de la commune du lieu dont LEFT(code postal, 3) = le departement, au mot pres
+///      par courrier (ULT 0CJNPOSTE, ULT_0CJNPOSTE.cls:44-59 : ACourrierCjn de la commune du lieu dont LEFT(code postal, 3) = le departement, au mot pres
 ///      de sa requete) ;
 ///   - v2.DEMANDE : la demande CJRECT validee (MDETP_SI_VALIDER), avec son affaire (CreationV2.CreerDemandeAsync) ; DMND_ID_AUTRE = le
 ///      casier (ULT_E_CJN_ENT.cls:33 : UPDATE DEMANDE SET DMND_ID_AUTRE = l'Id du casier), DMND_NUM_INDICATIF = son numero,
@@ -191,7 +191,7 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
         var dateNc = V(EtapeNaissance, ChampDateNc);
         var caseNc = S(EtapeNaissance, ChampCaseNc) is "true" or "1" or "oui" or "Oui" || (dateSaisie.Length == 0 && dateNc.Length > 0);
         if (pays.Length == 0) Erreur(EtapeNaissance, ChampPays, CreationV2.Obligatoire(ChampPays));
-        else if (!await ExisteAsync(geste, "SELECT COUNT(*) FROM v2.PAYS WHERE R_PAYS_VALEUR = @v", pays, ct)) Erreur(EtapeNaissance, ChampPays, RejetPays);
+        else if (!await ExisteAsync(geste, "SELECT COUNT(*) FROM ref.Pays WHERE Code = @v", pays, ct)) Erreur(EtapeNaissance, ChampPays, RejetPays);
         if (dateSaisie.Length > 0 && date is null) Erreur(EtapeNaissance, ChampDate, "format date de naissance");
         else if (date > geste.Maintenant.Date) Erreur(EtapeNaissance, ChampDate, RejetDateFuture);
         else if (date is null && (france || !caseNc)) Erreur(EtapeNaissance, ChampDate, CreationV2.Obligatoire(ChampDate));
@@ -220,7 +220,7 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
         // Le code INSEE (0GCOMINSEE) : un lieu francais introuvable est rejete par le casier national (34). Il ne se cherche qu'avec un
         // lieu, un departement et un arrondissement lisibles (sinon leur champ est deja en rouge).
         // fix-ok: fichier neuf du lot 14 (retouches de construction) -- 0GCOMINSEE filtre la commune sur l'arrondissement saisi
-        // (R_COMMUNE_ARRONDISSEMENT = Format(arr, "00")) : un arrondissement hors 1-20 ne trouve aucune commune et mettait aussi le lieu
+        // (Arrondissement = Format(arr, "00")) : un arrondissement hors 1-20 ne trouve aucune commune et mettait aussi le lieu
         // en rouge (34) pour une seule faute (casier 1400107 de PROC_CJRECT.sql, LYON arrondissement 25).
         var lieuComplet = france && lieu.Length > 0 && departement.Length > 0 && arrondissementLu;
         var insee = lieuComplet ? await InseeAsync(geste, lieu, departement, arrondissement, ct) : "00000";
@@ -307,20 +307,20 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
         }
         // 1. le nom, le debut du code postal et l'arrondissement saisi ; 2. « ST » en « SAINT », sans arrondissement ; 3. le seul nom.
         var code = await Premier("""
-            SELECT TOP (1) R_COMMUNE_CODE_INSEE FROM v2.COMMUNE WHERE R_COMMUNE_COMMUNE = @v AND LEFT(R_COMMUNE_CODE_POSTAL, @l) = @d
-              AND (@a IS NULL OR R_COMMUNE_ARRONDISSEMENT = @a) ORDER BY R_COMMUNE_CODE_INSEE
+            SELECT TOP (1) CodeInsee FROM ref.Commune WHERE Nom = @v AND LEFT(CodePostal, @l) = @d
+              AND (@a IS NULL OR Arrondissement = @a) ORDER BY CodeInsee
             """, ville);
         if (code is null)
         {
             var saint = (" " + ville + " ").Replace(" STE ", " SAINTE ", StringComparison.Ordinal).Replace(" STS ", " SAINTS ", StringComparison.Ordinal)
                                          .Replace(" ST ", " SAINT ", StringComparison.Ordinal).Trim();
             code = await Premier("""
-                SELECT TOP (1) R_COMMUNE_CODE_INSEE FROM v2.COMMUNE WHERE R_COMMUNE_COMMUNE = @v AND LEFT(R_COMMUNE_CODE_POSTAL, @l) = @d
-                  AND R_COMMUNE_ARRONDISSEMENT IS NULL ORDER BY R_COMMUNE_CODE_INSEE
+                SELECT TOP (1) CodeInsee FROM ref.Commune WHERE Nom = @v AND LEFT(CodePostal, @l) = @d
+                  AND Arrondissement IS NULL ORDER BY CodeInsee
                 """, saint)
                 ?? await Premier("""
-                SELECT TOP (1) R_COMMUNE_CODE_INSEE FROM v2.COMMUNE WHERE R_COMMUNE_COMMUNE = @v AND R_COMMUNE_ARRONDISSEMENT IS NULL
-                ORDER BY R_COMMUNE_CODE_INSEE
+                SELECT TOP (1) CodeInsee FROM ref.Commune WHERE Nom = @v AND Arrondissement IS NULL
+                ORDER BY CodeInsee
                 """, saint);
         }
         return (code ?? "00000").Replace("2A", "20", StringComparison.Ordinal).Replace("2B", "20", StringComparison.Ordinal);
@@ -330,7 +330,7 @@ internal sealed partial class EcrivainCorrectionCasier : IEcrivainEcran
     private static async Task<bool> CourrierAsync(GesteEnCours geste, string lieu, string departement, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) CAST(R_COMMUNE_CJN_COURRIER AS int) FROM v2.COMMUNE WHERE R_COMMUNE_COMMUNE = @v AND LEFT(R_COMMUNE_CODE_POSTAL, 3) = @d
+            SELECT TOP (1) CAST(ACourrierCjn AS int) FROM ref.Commune WHERE Nom = @v AND LEFT(CodePostal, 3) = @d
             """, ct, new SqlParameter("@v", lieu), new SqlParameter("@d", departement));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetInt32(0) == 1;
     }

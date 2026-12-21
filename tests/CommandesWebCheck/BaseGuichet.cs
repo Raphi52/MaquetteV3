@@ -123,9 +123,6 @@ internal static class BancGuichet
                 INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_REFERENCES_CLIENT varchar(35) NULL,
                 INFDS_ALATTENTION varchar(35) NULL, INFDS_ID_ADRBS int NULL, INFDS_ID_CLIEN int NULL, INFDS_TYPE_ADRESSE varchar(1) NULL,
                 INFDS_LOT_PRET bit NULL, INFDS_LOT_TRANSMIS bit NULL);
-            CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(35) NULL);
-            CREATE TABLE v2.CIVILITE (R_CIVILITE_VALEUR varchar(7) NOT NULL PRIMARY KEY, R_CIVILITE_LIBELLE_ECRAN varchar(35) NULL,
-                R_CIVILITE_UTILISABLE_SAISIE bit NULL);
             CREATE TABLE v2.DIRIGEANT (DRGNT_ID_DRGNT int NOT NULL PRIMARY KEY, DRGNT_ID_DSRCS int NULL, DRGNT_NUM_ORDRE int NOT NULL,
                 DRGNT_SUPPRIME bit NOT NULL, DRGNT_ID_ADRBS int NULL);
             CREATE TABLE v2.DIRIGEANT_PP (DRGPP_ID_DRGPP int NOT NULL PRIMARY KEY, DRGPP_ID_DRGNT int NOT NULL, DRGPP_CIVILITE varchar(7) NULL,
@@ -162,15 +159,14 @@ internal static class BancGuichet
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_ID_RPRTR int NULL, PRCLL_NON_DIFFUSABLE bit NULL,
                 PRCLL_ID_NINSC int NULL, PRCLL_ETAT_PC varchar(1) NULL, PRCLL_CODE_CLOTURE varchar(5) NULL);
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NULL);
-            CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_DATE_FRAICHEUR datetime NULL);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, CodeGreffe, Debut,
                                       Chrono, GestionRendus, Redirection, TableCible, ColonneCible)
             VALUES ('FACV3', YEAR(GETDATE()), 0, 'Factures de la V3 (NUM-020)', 'LA-C', 2, 'V3-', NULL, 6, NULL, 1, NULL, 0, NULL, 'FACTURE', 'NUMERO_FACTURE');
             INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES ('GRPAR_COMPTE_CLT_DIVERS', CAST('41100999' AS varchar(15)), 'varchar');
-            INSERT INTO v2.TYPE_VOIE VALUES ('RUE', 'rue'), ('PL', 'place');
-            INSERT INTO v2.CIVILITE VALUES ('PM', 'Personne morale', 1), ('M', 'Monsieur', 1), ('MME', 'Madame', 1), ('VVE', 'Veuve', 0);
+            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('RUE', 'rue'), ('PL', 'place');
+            INSERT INTO ref.Civilite (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES ('PM', 'Personne morale', 1), ('M', 'Monsieur', 1), ('MME', 'Madame', 1), ('VVE', 'Veuve', 0);
             """);
 
         // Les dossiers, leurs adresses et dirigeants, les clients existants, les tarifs (taux 20 %).

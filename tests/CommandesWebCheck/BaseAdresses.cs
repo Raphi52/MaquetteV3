@@ -71,23 +71,23 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             INSERT soc.Fonction (Code,Libelle,TypeV2) VALUES ('PROC_COMMANDES_WEB','Commandes web','V3');
             INSERT soc.RoleFonction (Role,Fonction) VALUES ('BANC_LIV','PROC_COMMANDES_WEB');
             -- RigV3Desktop daf4571d, BaseNonInscrits.cs:61-66,148-163.
-            CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) PRIMARY KEY, R_CODEGREFFE_LIBELLE_ECRAN varchar(35),
-                R_CODEGREFFE_VILLE varchar(35), R_CODEGREFFE_ETAT varchar(1));
-            INSERT v2.CODE_GREFFE VALUES ('9321','Banc','Banc','1'),('9317','Ancien','Ancien','1'),
+            
+            INSERT INTO ref.Greffe (Code, LibelleEcran, Ville, Etat) VALUES ('9321','Banc','Banc','1'),('9317','Ancien','Ancien','1'),
                 ('8305','Toulon','Toulon','1'),('9999','Recette','.','0');
-            CREATE TABLE v2.ANCIEN_CODE_GREFFE (ANCIEN_CODE varchar(4), NOUVEAU_CODE varchar(4));
-            INSERT v2.ANCIEN_CODE_GREFFE VALUES ('9317','9321'),('8305','9322');
+            
+            -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
+            INSERT INTO ref.Greffe (Code, Etat) SELECT '9322', '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9322');
+            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9317','9321'),('8305','9322');
             CREATE TABLE v2.COMMANDE_WEB (
                 CMDWB_ID_CMDWB int PRIMARY KEY, CMDWB_ID_DMND int, CMDWB_CODE_GREFFE varchar(4) NOT NULL,
                 CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
                 CMDWB_FAMILLE tinyint NOT NULL, CMDWB_FLUX varbinary(max), CMDWB_NOM_REQUERANT varchar(255),
                 CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int, CMDWB_ETAT char(1) NOT NULL,
                 CMDWB_ID_UTLST int, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            CREATE TABLE v2.PAYS (R_PAYS_VALEUR varchar(3) PRIMARY KEY, R_PAYS_CODE_PAYS_2C varchar(2),
-                R_PAYS_LIBELLE_ECRAN varchar(80), R_PAYS_UTILISABLE_SAISIE bit, R_PAYS_CEE bit);
-            INSERT v2.PAYS VALUES ('FRA','FR','France',1,1), ('CHE','CH','Suisse',1,0), ('ZZZ','ZZ','Inactif',0,0);
-            CREATE TABLE v2.TYPE_VOIE (R_TYPEVOIE_VALEUR varchar(4) PRIMARY KEY, R_TYPEVOIE_LIBELLE_ECRAN varchar(40));
-            INSERT v2.TYPE_VOIE VALUES ('R','Rue');
+            
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, LibelleEcran, EstUtilisableEnSaisie, EstCee) VALUES ('FRA','FR','France',1,1), ('CHE','CH','Suisse',1,0), ('ZZZ','ZZ','Inactif',0,0);
+            
+            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R','Rue');
             INSERT rec.Adresse (NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo)
                 VALUES ('18','R','EDI','38000','GRENOBLE','38185','FRA','1');
             INSERT v2.COMMANDE_WEB VALUES (1,101,'9321','IG','REF1','20261001',2,@flux,'NOM EDI',SCOPE_IDENTITY(),NULL,'A',NULL,GETDATE());
@@ -107,9 +107,8 @@ internal static class BancAdresses
         var db = await BaseLivraison.CreerAsync(b, racine);
         const string g = BaseLivraison.Greffe;
         await db.Sql("""
-            CREATE TABLE v2.COMMUNE (R_COMMUNE_CODE_POSTAL varchar(5), R_COMMUNE_COMMUNE varchar(70),
-                R_COMMUNE_LOCALITE_POSTALE varchar(70), R_COMMUNE_CODE_INSEE varchar(6), R_COMMUNE_CODE_PERIME bit);
-            INSERT v2.COMMUNE VALUES ('38000','GRENOBLE',NULL,'38185',0),('38000','AUTRE',NULL,'38999',0),
+            
+            INSERT INTO ref.Commune (CodePostal, Nom, LocalitePostale, CodeInsee, EstPerime) VALUES ('38000','GRENOBLE',NULL,'38185',0),('38000','AUTRE',NULL,'38999',0),
                 ('38000','PERIMEE',NULL,'38180',1),('38100','GRENOBLE',NULL,'38185',0);
             INSERT rec.Adresse (NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo) VALUES
                 ('3','R','DE LA LIBERTÉ','38000','GRENOBLE','38185','FRA','1'),

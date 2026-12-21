@@ -117,10 +117,8 @@ internal static class BancCreationNonInscrit
                 ETBLS_ID_DSRCS int NULL, ETBLS_NUM_ORDRE int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL, ETBLS_ACTIVITE_IDEM bit NOT NULL,
                 ETBLS_ETAT_INFO varchar(1) NOT NULL, ETBLS_COMMERCIAL bit NOT NULL, ETBLS_SUPPRIME bit NOT NULL, ETBLS_1ER_OUVERT_EN_FRANCE bit NOT NULL,
                 ETBLS_AMBULANT bit NOT NULL, ETBLS_ATTENTE_PIECE bit NOT NULL);
-            CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_LIBELLE varchar(70) NULL,
-                DTTRV_DATE_TRAVAIL datetime NOT NULL, DTTRV_DATE_FRAICHEUR datetime NULL, DTTRV_AUTOMATIQUE bit NOT NULL, DTTRV_ACTIF bit NOT NULL,
-                DTTRV_AUTOMATIQUE_FRAICHEUR bit NOT NULL);
-            INSERT INTO v2.DATE_TRAVAIL VALUES ('WINS', 'Inscriptions', '20251230', NULL, 0, 1, 0), ('WRCS', 'RCS', '20240102', NULL, 0, 1, 0);
+            
+            INSERT INTO ref.DateTravail (Code, Libelle, DateTravail, DateFraicheur, EstAutomatique, EstActif, EstAutomatiqueFraicheur) VALUES ('WINS', 'Inscriptions', '20251230', NULL, 0, 1, 0), ('WRCS', 'RCS', '20240102', NULL, 0, 1, 0);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             -- RGNI (docs\reconstruction\numerotation-series.md, NUM-012 : ALC, 4, « NI », 5) : 262 numeros deja donnes en 2025.
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut, Chrono) VALUES ('RGNI', 2025, 'ALC', 4, 'NI', 5, 1, 262);

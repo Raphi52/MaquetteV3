@@ -365,7 +365,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             || CreationV2.Saisi(geste, SectionParametres, ChampModeFacturation) is { Length: > 0 } modeEnvoye && modeEnvoye != mode)
             return (null, "Les paramètres du processus (code affaire, mode de facturation) se changent dans l'étape Paramètres de RIG v2 : la V3 prend ceux du greffe.");
         if (civilite.Length == 0) return (null, "La civilité du demandeur n'est pas paramétré dans le processus 'PARAMJUD'.");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.CIVILITE WHERE R_CIVILITE_VALEUR = @c", ct, new SqlParameter("@c", civilite)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM ref.Civilite WHERE Code = @c", ct, new SqlParameter("@c", civilite)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0) return (null, "La civilité du demandeur n'existe pas dans la table de référence 'CIVILITE'.");
         if (designation.Length == 0) return (null, "La désignation du demandeur n'est pas paramétré dans le processus 'PARAMJUD'.");
         if (code.Length == 0) return (null, "Le code affaire n'est pas paramétré dans le processus 'CHJCM'.");
@@ -525,8 +525,8 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     private static async Task<List<Defendeur>> DefendeursAsync(GesteEnCours geste, Pc pc, CancellationToken ct)
     {
         var civilites = new List<(string Developpe, string Simplifie)>();
-        await using (var r = await geste.LireAsync("SELECT R_CIVILITE_DEVELOPPE_EDIT, R_CIVILITE_SIMPLIFIE_EDIT FROM v2.CIVILITE", ct))
-            while (await r.ReadAsync(ct)) civilites.Add((FormeLigne.Texte(r, "R_CIVILITE_DEVELOPPE_EDIT"), FormeLigne.Texte(r, "R_CIVILITE_SIMPLIFIE_EDIT")));
+        await using (var r = await geste.LireAsync("SELECT EditionDeveloppee, EditionSimplifiee FROM ref.Civilite", ct))
+            while (await r.ReadAsync(ct)) civilites.Add((FormeLigne.Texte(r, "EditionDeveloppee"), FormeLigne.Texte(r, "EditionSimplifiee")));
         // La designation sans sa civilite (Instance.cs:1449-1455) : la premiere civilite qui la commence, developpee puis simplifiee.
         string SansCivilite(string designation)
         {

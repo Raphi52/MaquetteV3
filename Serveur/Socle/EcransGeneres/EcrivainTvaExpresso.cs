@@ -67,7 +67,7 @@ internal sealed class CalculTvaV2
     {
         var lu = (await FacturationV2.ReglageAsync(geste, "EXPRESSO_TX_TVA_PRINCIPAL", ct))?.Trim().Replace(',', '.');
         var taux = double.TryParse(lu, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) ? t : 20;
-        var ntf = await DemandeClotureeV2.TableAsync(geste, "v2.NOTIFICATION_RCS_XML", ct) && await DemandeClotureeV2.TableAsync(geste, "v2.CODE_GREFFE", ct);
+        var ntf = await DemandeClotureeV2.TableAsync(geste, "v2.NOTIFICATION_RCS_XML", ct) && await DemandeClotureeV2.TableAsync(geste, "ref.Greffe", ct);
         return new CalculTvaV2(geste, ct, taux, await BodaccV2.CodeGreffeAsync(geste, ct) == "3902", ntf);
     }
 
@@ -132,7 +132,7 @@ internal sealed class CalculTvaV2
     private static DateTime Fin(DateTime d) => d.Date.AddSeconds(86399);
     internal static DateTime DernierJour(DateTime mois) => new DateTime(mois.Year, mois.Month, 1).AddMonths(1).AddDays(-1);
 
-    /// <summary>Un taux lu en real (ARTUT_TAUX_TVA, R_CODEGREFFE_TAUX_TVA) devenu chaîne puis nombre, comme CStr(Single) puis CDbl de VB.</summary>
+    /// <summary>Un taux lu en real (ARTUT_TAUX_TVA, TauxTva) devenu chaîne puis nombre, comme CStr(Single) puis CDbl de VB.</summary>
     private static double TauxTexte(object o) => o is DBNull ? 0 : double.Parse(Convert.ToSingle(o, CultureInfo.InvariantCulture).ToString("G7", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
 
     /// <summary>Le taux d'une facture (Charger_*, :265-269) : le Single lu comparé en double au taux principal et à 18,6, 19,6, 20,6 ; sinon le principal.</summary>
@@ -392,8 +392,8 @@ internal sealed class CalculTvaV2
     {
         if (!notifications) return null;
         var lus = await LireAsync("""
-            SELECT TOP (1) cg.R_CODEGREFFE_TAUX_TVA FROM v2.ENCAISSEMENT AS e INNER JOIN v2.NOTIFICATION_RCS_XML AS n ON n.NTFXML_ID_ENCMT = e.ENCMT_ID_ENCMT
-            INNER JOIN v2.CODE_GREFFE AS cg ON n.NTFXML_CODE_GREFFE = cg.R_CODEGREFFE_VALEUR WHERE e.ENCMT_ORIGINE = 'NTF' AND e.ENCMT_ID_ENCMT = @id
+            SELECT TOP (1) cg.TauxTva FROM v2.ENCAISSEMENT AS e INNER JOIN v2.NOTIFICATION_RCS_XML AS n ON n.NTFXML_ID_ENCMT = e.ENCMT_ID_ENCMT
+            INNER JOIN ref.Greffe AS cg ON n.NTFXML_CODE_GREFFE = cg.Code WHERE e.ENCMT_ORIGINE = 'NTF' AND e.ENCMT_ID_ENCMT = @id
             """, new SqlParameter("@id", idEncaissement));
         return lus.Count == 0 ? null : lus[0][0];
     }
@@ -1205,10 +1205,8 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
     /// <summary>La ville du greffe (g_Greffe_Ville de RIG v2 : CODE_GREFFE de INFO_GREFFE), pour le titre et le nom du classeur.</summary>
     private static async Task<string> VilleGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct)).Contains("R_CODEGREFFE_VILLE") || (await EditionsV2.ColonnesAsync(geste, "v2.INFO_GREFFE", ct)).Count == 0)
-            return "";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(cg.R_CODEGREFFE_VILLE, '') FROM v2.INFO_GREFFE AS ig JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
+            SELECT TOP (1) ISNULL(cg.Ville, N'') FROM ref.InformationGreffe AS ig JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
             """, ct);
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
     }

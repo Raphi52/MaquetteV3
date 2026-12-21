@@ -238,10 +238,10 @@ public static class LectureAlertes
         // Les demandes interrompues d'un traitement que le menu de RIG v2 range dans l'onglet RCS.
         new(38, """
             FROM v2.DEMANDE AS d
-            WHERE d.DMND_ETAT_DEMANDE = 'I' AND EXISTS (SELECT 1 FROM soc.Fonction
-                INNER JOIN v2.MENU_SOUSMENU_PROCESSUS ON MSMP_PROCF_CODE_PROC = Code INNER JOIN v2.MENU_SOUSMENU ON MSSMNU_NOM = MSMP_MSSMNU_NOM
-                INNER JOIN v2.MENU_ONGLET_SOUSMENU ON MOSM_MSSMNU_NOM = MSSMNU_NOM INNER JOIN v2.MENU_ONGLET ON MONGL_NOM = MOSM_MONGL_NOM
-                WHERE Code = d.DMND_CODE_PROSS AND MONGL_NOM = 'RCS')
+            WHERE d.DMND_ETAT_DEMANDE = 'I' AND EXISTS (SELECT 1 FROM soc.Fonction AS fo
+                INNER JOIN ref.MenuSousMenuProcessus AS msp ON msp.CodeProcessus = fo.Code INNER JOIN ref.MenuSousMenu AS ms ON ms.Code = msp.CodeSousMenu
+                INNER JOIN ref.MenuOngletSousMenu AS mos ON mos.CodeSousMenu = ms.Code INNER JOIN ref.MenuOnglet AS mo ON mo.Code = mos.CodeOnglet
+                WHERE fo.Code = d.DMND_CODE_PROSS AND mo.Code = 'RCS')
             """),
         // Un par courriel en erreur : jamais parti, ou parti puis relancé sans être à renvoyer.
         new(252, """

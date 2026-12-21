@@ -750,13 +750,13 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             // La liste des experts liés à la mesure (:933-946), « qualification : nom / ... ».
             var experts = new List<string>();
             await using (var r = await geste.LireAsync("""
-                SELECT q.R_QUALIFPROF_LIBELLE_ECRAN, p.PRTCP_CIVILITE, p.PRTCP_NOM FROM v2.PARTICIPANT AS p
-                LEFT JOIN v2.QUALIF_PROFESSION AS q ON q.R_QUALIFPROF_VALEUR = p.PRTCP_QUALIF_PROFESSION
+                SELECT q.LibelleEcran, p.PRTCP_CIVILITE, p.PRTCP_NOM FROM v2.PARTICIPANT AS p
+                LEFT JOIN ref.QualificationProfession AS q ON q.Code = p.PRTCP_QUALIF_PROFESSION
                 WHERE p.PRTCP_ID_MSINS = @m AND p.PRTCP_TYPE_PARTICIPANT LIKE 'EXP%'
                 """, ct, new SqlParameter("@m", m.Id)))
                 while (await r.ReadAsync(ct))
                 {
-                    var q = FormeLigne.Texte(r, "R_QUALIFPROF_LIBELLE_ECRAN");
+                    var q = FormeLigne.Texte(r, "LibelleEcran");
                     experts.Add((q.Length > 0 ? q + " : " : "") + Expertises.Nom(FormeLigne.Texte(r, "PRTCP_CIVILITE"), FormeLigne.Texte(r, "PRTCP_NOM")));
                 }
             var titre = $"Etat du compte de la mesure n° {m.Numero} - instance n° {m.Role}\r\n{m.Nom}";

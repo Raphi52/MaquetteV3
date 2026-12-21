@@ -241,11 +241,11 @@ partial class Program
     /// <summary>
     /// LES PLAFONDS : lectures (fichier, table) du code relevées le 21/12/2026 (lot 1), par domaine. Un domaine qui passe au modèle neuf
     /// retire ses lectures et baisse son plafond dans la même livraison, jusqu'à 0. Ne jamais en monter un : une lecture de plus du schéma
-    /// v2 est une dépendance de plus à l'ancienne organisation.
+    /// v2 est une dépendance de plus à l'ancienne organisation. Référentiels : 0 depuis le lot 4 (schéma ref, REF-001 ; 206 au relevé).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
-        ["référentiels"] = 206,
+        ["référentiels"] = 0,
         ["dossiers RCS"] = 787,
         ["procédures collectives et audiences"] = 831,
         ["facturation"] = 349,
@@ -258,8 +258,9 @@ partial class Program
     /// (Serveur/Socle/Editions/MoteurModelesHtml.cs), table de la base commune que REC-016 recopie dans le schéma v2.</summary>
     const int PlafondHorsInventaire = 1;
 
-    /// <summary>Occurrences du schéma v2 nommé sans sa table (v2.{table}, préfixe "v2." passé à une requête), relevées le 21/12/2026.</summary>
-    const int PlafondDynamiques = 37;
+    /// <summary>Occurrences du schéma v2 nommé sans sa table (v2.{table}, préfixe "v2." passé à une requête), relevées le 21/12/2026 (37) ;
+    /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*).</summary>
+    const int PlafondDynamiques = 35;
 }
 
 /// <summary>Le relevé des lectures du schéma v2 dans le code du dépôt.</summary>

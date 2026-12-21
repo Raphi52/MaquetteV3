@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -386,6 +387,9 @@ internal static partial class RechercheSurveillancesV2
             var colonnes = r.Correspondance!.Select(c => $"f.[{c.V3}] AS [{c.V2}]").Prepend($"f.[{r.CleV3 ?? "Id"}] AS [{cle}]");
             tables.Add($"{r.TableV2} AS (SELECT {string.Join(", ", colonnes)} FROM {r.TableV3} AS f)");
         }
+        // Les tables du domaine des referentiels : leur table neuve (ref.*, lot 4 du plan-ed72ac5b) sous les noms V2 de leurs colonnes.
+        foreach (var t in Referentiels.Tables.Where(t => mots.Remove(t.V2)))
+            tables.Add(t.TableCommuneV2);
         foreach (var nom in tablesV2.Where(t => mots.Contains(t.ToUpperInvariant())).Order(StringComparer.Ordinal))
             tables.Add($"{nom} AS (SELECT * FROM v2.[{nom}])");
         return "WITH " + string.Join(",\r\n", tables.Append(sqlV2));
@@ -451,8 +455,7 @@ internal static partial class RechercheSurveillancesV2
 
     /// <summary>Parametrage.GetValeursParametrage("CodeMentionLeveeRadiation") : les codes, separes par des points-virgules (:1127-1129).</summary>
     private static async Task<IReadOnlyList<string>> CodesLeveeRadiationAsync(GesteEnCours geste, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRAGE')", ct) is DBNull or null ? []
-           : (await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) PARAM_VALEUR FROM v2.PARAMETRAGE WHERE PARAM_CODE = 'CodeMentionLeveeRadiation'", ct) as string ?? "")
+        => (await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'CodeMentionLeveeRadiation'", ct) as string ?? "")
                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>

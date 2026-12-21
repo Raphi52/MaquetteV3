@@ -216,7 +216,7 @@ internal sealed partial class BancInformations
     }
 
     /// <summary>L'extrait Kbis et la fiche du même dossier ne se contredisent pas : chaque valeur imprimée est celle d'une ligne de la fiche. Chacun garde
-    /// ses mots, ceux de RIG v2 : l'extrait imprime « Société par actions simplifiée » et « Grenoble » (R_..._DEVELOPPE_EDIT, R_COMMUNE_COMMUNE_MIN), la
+    /// ses mots, ceux de RIG v2 : l'extrait imprime « Société par actions simplifiée » et « Grenoble » (R_..._DEVELOPPE_EDIT, NomMinuscule), la
     /// fiche montre « Sté par actions simplifiée » et « GRENOBLE » (R_..._LIBELLE_ECRAN, l'adresse saisie).</summary>
     private static async Task<List<string>> FaceAuKbisAsync(SqlConnection v3, string greffe, string numero, Dictionary<(string Table, int Ligne, string Colonne), string> fiche)
     {
@@ -224,8 +224,8 @@ internal sealed partial class BancInformations
         // Le libellé d'écran d'un code et ce que l'extrait en imprime.
         var imprimes = new Dictionary<(string Colonne, string Ecran), string>();
         await using (var cmd = new SqlCommand("""
-            SELECT 'FORME_JURIDIQUE_UTI', R_FORMEJURID_LIBELLE_ECRAN, R_FORMEJURID_DEVELOPPE_EDIT FROM v2.FORME_JURIDIQUE_UTI
-            UNION ALL SELECT 'NATIONALITE', R_NATIONALIT_LIBELLE_ECRAN, R_NATIONALIT_LIBELLE_1MAJ FROM v2.NATIONALITE
+            SELECT 'FORME_JURIDIQUE_UTI', LibelleEcran, EditionDeveloppee FROM ref.FormeJuridique
+            UNION ALL SELECT 'NATIONALITE', LibelleEcran, LibelleMajuscule FROM ref.Nationalite
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())
             while (await r.ReadAsync())

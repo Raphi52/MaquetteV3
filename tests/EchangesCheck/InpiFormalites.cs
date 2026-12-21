@@ -128,10 +128,11 @@ internal static partial class BancDemat
         var catalogue = new CatalogueGreffes(baseCommune, new ConfigurationBuilder().AddInMemoryCollection(valeurs).Build());
         var fiche = (await catalogue.ListerAsync()).Single(x => x.Code == Greffe);
         foreach (var t in new[] { "AFFAIRE", "DEMANDE", "ARRIVEE", "LIGNE_RAPP_GENE", "DEMAT_LIASSE_CFE", "DEMAT_MAJFO",
-            "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "ABREGE_PIECE", "FORME_JURIDIQUE_UTI", "AVISIR", "DEMAT_DAS", "ETAT_DEMANDE", "FACTURE" })
+            "DEMAT_CREFO_PJ", "TYPE_PJ_CREFO", "ABREGE_PIECE", "AVISIR", "DEMAT_DAS", "ETAT_DEMANDE", "FACTURE" })
             await CopierStructure(copie, cn, "v2." + t);
-        foreach (var t in new[] { "TYPE_PJ_CREFO", "ABREGE_PIECE", "FORME_JURIDIQUE_UTI", "ETAT_DEMANDE" })
+        foreach (var t in new[] { "TYPE_PJ_CREFO", "ABREGE_PIECE", "ETAT_DEMANDE" })
             await CopierLignes(copie, cn, "v2." + t, "1=1");
+        await CopierLignes(copie, cn, "ref.FormeJuridique", "1=1");  // REF-001, creee par les migrations
         await CopierLignes(copie, cn, "soc.Compte", "CompteWindows='AMISERVICE'");
         await Sql(cn, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);

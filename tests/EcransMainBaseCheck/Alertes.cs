@@ -15,6 +15,7 @@ using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3Desktop;
@@ -89,8 +90,13 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
     /// <param name="source">« » : les lignes de cette base ; « [base]. » : celles d'une autre, qui n'est que lue.</param>
     private static async Task PoserNomsDeRigV2Async(SqlConnection cn, string racine, string source)
     {
+        // Les tables du domaine des referentiels sont au modele neuf (ref.*, REF-001) : une vue a leur nom V2, colonnes V2 (ReglesReferentiels.cs),
+        // a la place de leur copie v2.* (qu'une base de dev porte encore, jusqu'au lot 10).
+        var referentiels = string.Join(", ", Referentiels.Tables.Select(t => $"'{t.V2}'"));
         await ExecuterAsync(cn, $"DECLARE @s nvarchar(max) = N''; SELECT @s += N'CREATE SYNONYM dbo.' + QUOTENAME(t.name) + N' FOR {source}v2.' + QUOTENAME(t.name) + N';' "
-            + $"FROM {source}sys.tables AS t INNER JOIN {source}sys.schemas AS c ON c.schema_id = t.schema_id WHERE c.name = 'v2'; EXEC sp_executesql @s;");
+            + $"FROM {source}sys.tables AS t INNER JOIN {source}sys.schemas AS c ON c.schema_id = t.schema_id WHERE c.name = 'v2' AND t.name NOT IN ({referentiels}); EXEC sp_executesql @s;");
+        foreach (var t in Referentiels.Tables)
+            await ExecuterAsync(cn, $"CREATE VIEW dbo.{t.V2} AS SELECT {t.ColonnesSousNomsV2("x")} FROM {source}{t.Cible} AS x");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.DOSSIER_RCS AS SELECT Id AS DSSRC_ID_DSRCS, NumeroGestion AS DSSRC_NUM_GESTION, Siren AS DSSRC_SIREN, TypeRcs AS DSSRC_TYPE_RCS, DateImmatriculation AS DSSRC_DATE_IMMAT, DateRadiation AS DSSRC_DATE_RADIATION FROM {source}rec.DossierRcs");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.ACTION_RCS AS SELECT Id AS ACTRC_ID_ACTRC, IdDossier AS ACTRC_ID_DSRCS, IdDepot AS ACTRC_ID_DPTRC, IdPassageCfe AS ACTRC_ID_PSSCF FROM {source}rec.ActionRegistre");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.PARAMETRAGE AS SELECT Code AS PARAM_CODE, Valeur AS PARAM_VALEUR FROM {source}soc.Reglage");

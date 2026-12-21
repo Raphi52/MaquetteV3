@@ -49,18 +49,18 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
     /// <summary>
     /// Les exclusions de la requete de reglage NATURE_DILIGENCE_PARAM SDBE / ISURV / 1 (SqlSelect de RIG_DEV, relu le 27/11/2026),
     /// sur le dossier s : une inscription PM non cotee (INSPM_SOCI_COTEE 0) de forme juridique a declaration de beneficiaires
-    /// (R_FORMEJURID_TYPE_BEN <> 0) ; pas de siege dans un pays de l'Union europeenne hors France ; aucun depot de categorie « N »
+    /// (TypeBeneficiaire <> 0) ; pas de siege dans un pays de l'Union europeenne hors France ; aucun depot de categorie « N »
     /// avec acte, ni acte « BEN » ; aucune formalite d'un evenement BEN (R_CODEEVENEM_ISBENEF) ; aucune demande DAS, DASBEN,
     /// %[MR][BCD]1% qualifiee, en attente, interrompue ou en reclamation (Q, W, I, N) ; aucune instance OPINJRBE dont le dossier est
     /// partie. Les memes fragments que LecteurRelancesBeneficiaires.DossierARelancerSql (la requete RSURV les porte aussi).
     /// </summary>
     internal const string ExclusionsIsurv = """
         EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
-                JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
-                WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.R_FORMEJURID_TYPE_BEN <> 0)
+                JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
+                WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.TypeBeneficiaire <> 0)
                 AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
                                 JOIN rec.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
-                                JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = ad.Pays AND py.R_PAYS_CEE = 1
+                                JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
                                 WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
                 AND NOT EXISTS (SELECT 1 FROM rec.ActionRegistre AS ab
                                 JOIN v2.DEPOT_RCS AS dp ON dp.DPTRC_ID_DPTRC = ab.IdDepot

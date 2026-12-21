@@ -46,9 +46,6 @@ public sealed class SondeRequisitions : ISondeEcran
         IF OBJECT_ID('v2.CODE_CLOTURE') IS NULL
             CREATE TABLE v2.CODE_CLOTURE (R_CODECLOTUR_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODECLOTUR_ARRET_DIFF_INFO bit NOT NULL DEFAULT (0));
         IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_ARRET_DIFF_INFO') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_ARRET_DIFF_INFO bit NULL;
-        IF OBJECT_ID('v2.DATE_TRAVAIL') IS NULL
-            CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_DATE_FRAICHEUR datetime NULL);
-        IF COL_LENGTH('v2.DATE_TRAVAIL', 'DTTRV_DATE_FRAICHEUR') IS NULL ALTER TABLE v2.DATE_TRAVAIL ADD DTTRV_DATE_FRAICHEUR datetime NULL;
         -- Ce que « Terminer » ecrit (Serveur/Socle/EcransMain/EcritureRequisitions.cs), aux types de RIG_DEV (RigDatabase\dbo\Tables\
         -- AFFAIRE.sql, DEMANDE.sql, COMMANDE.sql, PSEUDO_VARIABLE.sql, LIGNE_EDITION.sql).
         IF OBJECT_ID('v2.AFFAIRE') IS NULL
@@ -118,7 +115,7 @@ public sealed class SondeRequisitions : ISondeEcran
                           ('rec.TypeDemande','Id'),('rec.TypeDemande','IdDomaine'),('rec.TypeDemande','IdActivite'),('rec.TypeDemande','CodeDateTravail'),('rec.TypeDemande','Reference'),
                           ('rec.DossierRcs','DateRadiation'),('rec.Entreprise','Patronyme'),('rec.Entreprise','Prenom'),('rec.Entreprise','IdAdresse'),('rec.Entreprise','FormeJuridique'),
                           ('v2.DEBITEUR_END','DBEND_ID_INSCR'),('v2.RADIATION_TOTALE','RDTTL_ID_RDTTL'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
-                          ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('v2.DATE_TRAVAIL','DTTRV_DATE_FRAICHEUR')) AS x(t, c)
+                          ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)
                         WHERE COL_LENGTH(x.t, x.c) IS NULL
                         """));
         }

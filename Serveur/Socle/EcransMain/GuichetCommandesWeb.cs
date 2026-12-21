@@ -593,11 +593,11 @@ public static class GuichetCommandesWeb
     /// </summary>
     private static async Task<(int? Id, bool Toque)> DestinataireAsync(GesteEnCours geste, ClientChoisiGuichet client, CancellationToken ct)
     {
-        var typesVoie = (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_VOIE", ct)).Contains("R_TYPEVOIE_LIBELLE_ECRAN");
+        var typesVoie = (await EditionsV2.ColonnesAsync(geste, "ref.TypeVoie", ct)).Contains("LibelleEcran");
         Dictionary<string, object?>? valeurs = null;
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, a.Id AS IdAdresse, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero,
-                   {(typesVoie ? "(SELECT TOP (1) tv.R_TYPEVOIE_LIBELLE_ECRAN FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = a.TypeVoie)" : "a.TypeVoie")} AS LibelleVoie,
+                   {(typesVoie ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "a.TypeVoie")} AS LibelleVoie,
                    a.NomVoie, a.SuiteAdresse, a.BoitePostale, a.CodePostal, a.Localite, a.Cedex, a.Pays
             FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.Id = @c ORDER BY ca.Id
@@ -949,8 +949,8 @@ public static class GuichetCommandesWeb
     {
         var civilites = new List<CiviliteLue>();
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT RTRIM(R_CIVILITE_VALEUR), ISNULL(NULLIF(RTRIM(R_CIVILITE_LIBELLE_ECRAN), ''), RTRIM(R_CIVILITE_VALEUR)) FROM v2.CIVILITE
-            WHERE R_CIVILITE_UTILISABLE_SAISIE = 1 ORDER BY R_CIVILITE_VALEUR
+            SELECT RTRIM(Code), ISNULL(NULLIF(RTRIM(LibelleEcran), ''), RTRIM(Code)) FROM ref.Civilite
+            WHERE EstUtilisableEnSaisie = 1 ORDER BY Code
             """, ct))
             while (await r.ReadAsync(ct)) civilites.Add(new CiviliteLue(r.GetString(0), r.GetString(1)));
         if (dossier is not { } d) return new(null, null, [.. civilites]);

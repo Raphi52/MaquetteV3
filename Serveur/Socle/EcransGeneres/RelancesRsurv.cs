@@ -353,24 +353,23 @@ internal static class RelancesRsurv
         (await ParamEditionAsync(geste, "PRMED_ADRESSE_MIN", ct)).Replace("|", " - ").Replace("<BR>", " - ");
 
     /// <summary>RigGreffe.ParametresEdition.TypeEtNomGreffeMaj (RigTools\TOOLS\RigGreffe.cs:1576-1586) : le type du greffe en majuscules
-    /// (TYPE_GREFFE.R_TYPEGREFFE_NOM_GREFFE_MAJ du CODE_GREFFE du greffe), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MAJ (« | » devenus
+    /// (TYPE_GREFFE.NomGreffeMajuscule du CODE_GREFFE du greffe), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MAJ (« | » devenus
     /// « &lt;BR&gt; », :1543) ; vide sans type trouve. Le code du greffe : INFO_GREFFE.CODE_GREFFE, comme l'etat du bordereau LR de RIG v2
     /// (MetierProcBordlr.cs). Null : une de ces tables manque a la base. Venue d'EcrivainPublicationsBodacc, supprime de main (4beff5fb) :
     /// l'en-tete de la liste des dossiers relances en est le seul lecteur.</summary>
     private static async Task<string?> GreffeNomAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using (var t = await geste.LireAsync("""
-            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.INFO_GREFFE') IS NULL OR OBJECT_ID(N'v2.CODE_GREFFE') IS NULL
-                                       OR OBJECT_ID(N'v2.TYPE_GREFFE') IS NULL OR OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN 0 ELSE 1 END)
+            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN 0 ELSE 1 END)
             """, ct))
             if (!await t.ReadAsync(ct) || !t.GetBoolean(0)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) CASE WHEN tg.R_TYPEGREFFE_VALEUR IS NULL THEN ''
-                                ELSE ISNULL(tg.R_TYPEGREFFE_NOM_GREFFE_MAJ, '') + ' '
+            SELECT TOP (1) CASE WHEN tg.Code IS NULL THEN ''
+                                ELSE ISNULL(tg.NomGreffeMajuscule, '') + ' '
                                    + ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MAJ, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '') END
-            FROM v2.INFO_GREFFE AS ig
-            LEFT JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
-            LEFT JOIN v2.TYPE_GREFFE AS tg ON tg.R_TYPEGREFFE_VALEUR = cg.R_CODEGREFFE_TYPE_GREFFE
+            FROM ref.InformationGreffe AS ig
+            LEFT JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
+            LEFT JOIN ref.TypeGreffe AS tg ON tg.Code = cg.TypeGreffe
             """, ct);
         return await r.ReadAsync(ct) ? (r.IsDBNull(0) ? "" : r.GetString(0)) : "";
     }

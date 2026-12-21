@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 
@@ -24,7 +25,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     compte pas comme un depot anterieur de son propre exercice ; et HORS les depots dates APRES l'arrivee du flux (DMTDCA_DATE_CREATION,
 ///     lot 8) : un depot posterieur n'en fait pas un doublon -- c'est l'autre qui le serait. Mesure : flux 89201 de RIG_DEV, bloque a tort
 ///     en dca-1.1.0 par un depot du 03/12/2026 que seule la copie V3 de dev porte, un mois apres l'arrivee du flux ;
-///   - le greffe de la base (lot 10, verification_greffe) : la requete de LectureExtraitKbis.RequeteGreffe (v2.INFO_GREFFE, le ressort) ; le
+///   - le greffe de la base (lot 10, verification_greffe) : la requete de LectureExtraitKbis.RequeteGreffe (ref.InformationGreffe, le ressort) ; le
 ///     siege du dossier, l'etablissement SPM ou HRM vivant de TablesExtrait.Siege (DossierRCS.cs:909) ;
 ///   - les relances pour non-depot de chaque exercice (lot 10, verification_frais_dca) : sa diligence (EXRCC_ID_DLGRC, v2.DILIGENCE_RCS) et
 ///     ses relances (v2.RELANCE_RCS, l'injonction IDCA porte son instance, v2.INSTANCE), comme Exercice.DiligenceRcs de RIG v2
@@ -42,7 +43,7 @@ public sealed record DossierDca
     public DossierRcsDca? Dossier { get; init; }
     public IReadOnlyList<DirigeantDca> Dirigeants { get; init; } = [];
     public IReadOnlyList<ExerciceDca> Exercices { get; init; } = [];
-    /// <summary>Le greffe de la base qui recoit le flux : son ressort (v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE) et sa ville. Null : non lu.</summary>
+    /// <summary>Le greffe de la base qui recoit le flux : son ressort (ref.InformationGreffe.CodeGreffePourAdresse) et sa ville. Null : non lu.</summary>
     public GreffeDca? Greffe { get; init; }
     /// <summary>Le reglage SDCA_FACTURER_RELANCE du greffe (« 1 » : les relances pour non-depot sont facturees au depot, Exercice.cs:339-340) :
     /// sa valeur, ou null s'il n'existe pas. <see cref="ReglageIllisible"/> non nul : il n'a pas pu etre lu, et pourquoi.</summary>
@@ -85,8 +86,8 @@ public sealed record DossierDca
 
     /// <summary>Le greffe de la base : son ressort et sa ville (LectureExtraitKbis.RequeteGreffe).</summary>
     private const string RequeteGreffe = """
-        SELECT TOP (1) i.CODE_GREFFE_POURADRESSE AS Ressort, g.R_CODEGREFFE_VILLE AS Ville
-        FROM v2.INFO_GREFFE AS i LEFT JOIN v2.CODE_GREFFE AS g ON g.R_CODEGREFFE_VALEUR = i.CODE_GREFFE_POURADRESSE
+        SELECT TOP (1) i.CodeGreffePourAdresse AS Ressort, g.Ville AS Ville
+        FROM ref.InformationGreffe AS i LEFT JOIN ref.Greffe AS g ON g.Code = i.CodeGreffePourAdresse
         """;
 
     /// <summary>La diligence pour non-depot de chaque exercice du dossier (EXRCC_ID_DLGRC) et ses relances, dans leur ordre (RLCRC_NUM_ORDRE) ;
@@ -113,33 +114,33 @@ public sealed record DossierDca
     /// PARAMETRAGE dans une base RIG v2.</summary>
     private static string RequeteReglage(SchemaDca schema) => schema == SchemaDca.V3
         ? "SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = @code"
-        : Sql("SELECT TOP (1) PARAM_VALEUR AS Valeur FROM v2.PARAMETRAGE WHERE PARAM_CODE = @code", schema);
+        : "SELECT TOP (1) PARAM_VALEUR AS Valeur FROM dbo.PARAMETRAGE WHERE PARAM_CODE = @code";
 
     public const string ReglageFacturerRelances = "SDCA_FACTURER_RELANCE";
 
     private static readonly string RequeteDossier = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.DateRadiation,
                {LecteurKbisInterne.Designation} AS NomEntreprise, e.CodeNaf AS NafEntreprise,
-               COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.R_FORMEJURID_LIBELLE_ECRAN AS Forme,
+               COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.LibelleEcran AS Forme,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
-               pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.R_MONNAIE_LIBELLE_1MAJ AS Monnaie,
+               pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
-        OUTER APPLY (SELECT TOP (1) et.ETBLS_TYPE_ADRESSE AS SiegeType, et.ETBLS_CODE_GREFFE AS SiegeGreffe, gs.R_CODEGREFFE_VILLE AS SiegeVille,
+        OUTER APPLY (SELECT TOP (1) et.ETBLS_TYPE_ADRESSE AS SiegeType, et.ETBLS_CODE_GREFFE AS SiegeGreffe, gs.Ville AS SiegeVille,
                             et.ETBLS_DATE_DEBUT AS SiegeDebut
-                     FROM v2.ETABLISSEMENT AS et LEFT JOIN v2.CODE_GREFFE AS gs ON gs.R_CODEGREFFE_VALEUR = et.ETBLS_CODE_GREFFE
+                     FROM v2.ETABLISSEMENT AS et LEFT JOIN ref.Greffe AS gs ON gs.Code = et.ETBLS_CODE_GREFFE
                      WHERE et.ETBLS_ID_DSRCS = s.Id AND ISNULL(et.ETBLS_SUPPRIME, 0) = 0 AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM')
                      ORDER BY et.ETBLS_ID_ETBLS) AS sg
         OUTER APPLY (SELECT TOP (1) ep.ETBLS_TYPE_ADRESSE AS PrincipalType, ep.ETBLS_CODE_GREFFE AS PrincipalGreffe
                      FROM v2.ETABLISSEMENT AS ep
                      WHERE ep.ETBLS_ID_DSRCS = s.Id AND ISNULL(ep.ETBLS_SUPPRIME, 0) = 0 AND ep.ETBLS_TYPE_ADRESSE IN ('EPP', 'EPM', 'ESM', 'APA', 'EC')
                      ORDER BY CASE ep.ETBLS_TYPE_ADRESSE WHEN 'EC' THEN 2 ELSE 1 END, ep.ETBLS_NUM_ORDRE, ep.ETBLS_ID_ETBLS) AS pr
-        LEFT JOIN v2.MONNAIE AS mo ON mo.R_MONNAIE_VALEUR = cp.CPTL_MONNAIE
-        LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
+        LEFT JOIN ref.Monnaie AS mo ON mo.Code = cp.CPTL_MONNAIE
+        LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
         WHERE /*critere*/
         ORDER BY s.Id DESC
         """;
@@ -188,15 +189,18 @@ public sealed record DossierDca
 
     /// <summary>
     /// La requete <paramref name="requete"/> (ecrite pour une base V3) telle qu'elle part dans le schema <paramref name="schema"/> : pour
-    /// une base RIG v2, les tables v2.* sont les dbo.* de meme nom et les tables V3 leurs tables d'origine (<see cref="TablesV3"/>). Leve si
-    /// une table V3 reste sans equivalent : une requete ajoutee ici sans sa table d'origine ne part pas dans RIG v2 a moitie traduite.
+    /// une base RIG v2, les tables v2.* sont les dbo.* de meme nom, les tables V3 leurs tables d'origine (<see cref="TablesV3"/>), et les
+    /// tables du domaine des referentiels (ref.*, lot 4 du plan-ed72ac5b) leur table V2 sous les noms V3 (<see cref="Referentiels.Table.SourceV2"/>).
+    /// Leve si une table V3 reste sans equivalent : une requete ajoutee ici sans sa table d'origine ne part pas dans RIG v2 a moitie traduite.
     /// </summary>
     internal static string Sql(string requete, SchemaDca schema)
     {
         if (schema == SchemaDca.V3) return requete;
-        var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal)).Replace("v2.", "dbo.", StringComparison.Ordinal);
-        return s.Contains("rec.", StringComparison.Ordinal)
-            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3) :\n{s}")
+        var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal));
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\bref\.(\w+)",
+            m => Referentiels.DeV3(m.Groups[1].Value) is { } t ? $"({t.SourceV2})" : m.Value).Replace("v2.", "dbo.", StringComparison.Ordinal);
+        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\bref\.")
+            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, Referentiels) :\n{s}")
             : s;
     }
 
@@ -537,7 +541,7 @@ public sealed record DemandeDca
     public string Numero { get; init; } = "";
 }
 
-/// <summary>Le greffe de la base qui recoit le flux : son code de ressort (v2.INFO_GREFFE.CODE_GREFFE_POURADRESSE) et sa ville.</summary>
+/// <summary>Le greffe de la base qui recoit le flux : son code de ressort (ref.InformationGreffe.CodeGreffePourAdresse) et sa ville.</summary>
 public sealed record GreffeDca
 {
     public string Code { get; init; } = "";

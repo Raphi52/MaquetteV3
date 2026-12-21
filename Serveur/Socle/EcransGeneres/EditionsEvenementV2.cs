@@ -1041,8 +1041,8 @@ internal static class EditionsEvenementV2
     private static bool Toutes(HashSet<string> col, params string[] colonnes) => colonnes.All(col.Contains);
 
     private static async Task<string> AbregeAsync(GesteEnCours geste, string civilite, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_ABREGE_EDIT")
-            ? $"(SELECT TOP (1) cv.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = {civilite})" : "CAST(NULL AS varchar(40))";
+        => (await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee")
+            ? $"(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = {civilite})" : "CAST(NULL AS varchar(40))";
 
     /// <summary>
     /// La liste des destinataires d'une PROCEDURE COLLECTIVE (RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1936),
@@ -1237,22 +1237,22 @@ internal static class EditionsEvenementV2
     /// CODE_GREFFE.cs:273-291) et le pays du greffe.</summary>
     private static async Task EtablissementsExterieursAsync(GesteEnCours geste, List<Destinataire> liste, string lien, int id, CancellationToken ct)
     {
-        var (colEtb, colCg, colTv) = (await RelancesRsurv.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_GREFFE", ct),
-                                      await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_VOIE", ct));
+        var (colEtb, colCg, colTv) = (await RelancesRsurv.ColonnesAsync(geste, "v2.ETABLISSEMENT_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "ref.Greffe", ct),
+                                      await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct));
         if (!Toutes(colEtb, "ETBPC_ID_" + lien, "ETBPC_ID_ETBPC", "ETBPC_CODE_GREFFE")
-            || !Toutes(colCg, "R_CODEGREFFE_VALEUR", "R_CODEGREFFE_NOM_GREFFE", "R_CODEGREFFE_NOM_VOIE", "R_CODEGREFFE_CODE_POSTAL", "R_CODEGREFFE_LOCALITE_POSTALE"))
+            || !Toutes(colCg, "Code", "NomGreffe", "NomVoie", "CodePostal", "LocalitePostale"))
             return;
         string Cg(string c) => $"ISNULL({Ou(colCg, c, "cg")}, '')";
-        var typeVoie = colTv.Contains("R_TYPEVOIE_SIMPLIFIE_EDIT") && colCg.Contains("R_CODEGREFFE_TYPE_VOIE")
-            ? "ISNULL((SELECT TOP (1) tv.R_TYPEVOIE_SIMPLIFIE_EDIT FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = cg.R_CODEGREFFE_TYPE_VOIE), ISNULL(cg.R_CODEGREFFE_TYPE_VOIE, ''))"
-            : Cg("R_CODEGREFFE_TYPE_VOIE");
+        var typeVoie = colTv.Contains("EditionSimplifiee") && colCg.Contains("TypeVoie")
+            ? "ISNULL((SELECT TOP (1) tv.EditionSimplifiee FROM ref.TypeVoie AS tv WHERE tv.Code = cg.TypeVoie), ISNULL(cg.TypeVoie, ''))"
+            : Cg("TypeVoie");
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
-            ["Code"] = "'ETSEXT'", ["Valeur"] = "e.ETBPC_CODE_GREFFE", ["P1"] = "cg.R_CODEGREFFE_NOM_GREFFE", ["Pays"] = Ou(colCg, "R_CODEGREFFE_PAYS", "cg"),
-            ["Adresse"] = $"LTRIM(RTRIM({Cg("R_CODEGREFFE_NUM_VOIE")} + ' ' + {Cg("R_CODEGREFFE_COMPLEMENT_NO")} + ' ' + {typeVoie} + ' ' + {Cg("R_CODEGREFFE_NOM_VOIE")})) + CHAR(13) + CHAR(10) + LTRIM(RTRIM({Cg("R_CODEGREFFE_CODE_POSTAL")} + ' ' + {Cg("R_CODEGREFFE_LOCALITE_POSTALE")}))",
+            ["Code"] = "'ETSEXT'", ["Valeur"] = "e.ETBPC_CODE_GREFFE", ["P1"] = "cg.NomGreffe", ["Pays"] = Ou(colCg, "Pays", "cg"),
+            ["Adresse"] = $"LTRIM(RTRIM({Cg("NumeroVoie")} + ' ' + {Cg("ComplementNumero")} + ' ' + {typeVoie} + ' ' + {Cg("NomVoie")})) + CHAR(13) + CHAR(10) + LTRIM(RTRIM({Cg("CodePostal")} + ' ' + {Cg("LocalitePostale")}))",
             ["Cle"] = $"'ETABLISSEMENT_PC_' + e.ETBPC_CODE_GREFFE + '_' + ISNULL(CONVERT(varchar(20), {Ou(colEtb, "ETBPC_ID_ADRBS", "e", "int")}), '')",
         }, $"""
-           FROM v2.ETABLISSEMENT_PC AS e JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = e.ETBPC_CODE_GREFFE
+           FROM v2.ETABLISSEMENT_PC AS e JOIN ref.Greffe AS cg ON cg.Code = e.ETBPC_CODE_GREFFE
            WHERE e.ETBPC_ID_{lien} = @id AND ISNULL(e.ETBPC_CODE_GREFFE, '') NOT IN ('', @greffe){(colEtb.Contains("ETBPC_TYPE_ADRESSE") ? " AND e.ETBPC_TYPE_ADRESSE IS NOT NULL" : "")}
            ORDER BY {(colEtb.Contains("ETBPC_NUM_ORDRE") ? "e.ETBPC_NUM_ORDRE, " : "")}e.ETBPC_ID_ETBPC
            """, ct, [new("@id", id), new("@greffe", await BodaccV2.CodeGreffeAsync(geste, ct) ?? "")]);
@@ -1302,11 +1302,11 @@ internal static class EditionsEvenementV2
         var (colVr, colJe, colDj) = (await RelancesRsurv.ColonnesAsync(geste, "v2.VOIE_RECOURS", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.JURIDICTION_EXTERIEURE", ct),
                                      await RelancesRsurv.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct));
         if (!Toutes(colVr, "VRCRS_JURIDICTION_EXTERIEURE", "VRCRS_ID_DCJDC", "VRCRS_ID_VRCRS") || !Toutes(colDj, "DCJDC_ID_DCJDC", "DCJDC_ID_INSTN")) return liste;
-        var colTv = await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_VOIE", ct);
+        var colTv = await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct);
         var avecJe = colJe.Contains("R_JURIDICTIO_VALEUR");
         string J(string c) => avecJe ? Ou(colJe, "R_JURIDICTIO_" + c, "je") : "CAST(NULL AS nvarchar(400))";
-        var typeVoie = avecJe && colTv.Contains("R_TYPEVOIE_LIBELLE_ECRAN") && colJe.Contains("R_JURIDICTIO_TYPE_VOIE")
-            ? $"ISNULL((SELECT TOP (1) tv.R_TYPEVOIE_LIBELLE_ECRAN FROM v2.TYPE_VOIE AS tv WHERE tv.R_TYPEVOIE_VALEUR = je.R_JURIDICTIO_TYPE_VOIE), je.R_JURIDICTIO_TYPE_VOIE)"
+        var typeVoie = avecJe && colTv.Contains("LibelleEcran") && colJe.Contains("R_JURIDICTIO_TYPE_VOIE")
+            ? $"ISNULL((SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = je.R_JURIDICTIO_TYPE_VOIE), je.R_JURIDICTIO_TYPE_VOIE)"
             : J("TYPE_VOIE");
         var lus = new List<(string Valeur, string Cle, string Libelle, string[] P)>();
         await using (var r = await geste.LireAsync($"""
@@ -1406,11 +1406,11 @@ internal static class EditionsEvenementV2
         var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         if (colPrt.Count == 0) return [];
         var avecMandataires = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is not (null or DBNull);
-        var avecCivilites = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CIVILITE')", ct) is not (null or DBNull);
+        var avecCivilites = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'ref.Civilite')", ct) is not (null or DBNull);
         var colMnd = avecMandataires ? await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct) : [];
         string Col(string col, string type = "varchar(128)") => colPrt.Contains(col) ? $"p.{col}" : $"CAST(NULL AS {type})";
         string Abrege(string civilite) => avecCivilites
-            ? $"(SELECT TOP (1) c.R_CIVILITE_ABREGE_EDIT FROM v2.CIVILITE AS c WHERE c.R_CIVILITE_VALEUR = {civilite})"
+            ? $"(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = {civilite})"
             : "CAST(NULL AS varchar(5))";
         string Jointure(string colonne, string alias) => avecMandataires && colPrt.Contains(colonne) && colMnd.Contains("MNDTR_CIVILITE")
             ? $"LEFT JOIN v2.MANDATAIRE AS {alias} ON {alias}.MNDTR_ID_MNDTR = p.{colonne}" : "";

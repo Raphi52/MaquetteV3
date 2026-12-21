@@ -329,23 +329,23 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
 
     /// <summary>DossierRCS.PremierDirigeantRepresentantLegalVivant (DossierRCS.cs:1254-1262 : fonction representant legal, non supprime,
     /// par numero d'ordre) et son Dirigeant.NomDestinataire (Dirigeant.cs:403-420) : une PM, sa denomination d'usage et son nom
-    /// commercial ; une PP, l'abrege d'edition de sa civilite (CIVILITE.R_CIVILITE_ABREGE_EDIT, sinon le code), son nom et son prenom
+    /// commercial ; une PP, l'abrege d'edition de sa civilite (CIVILITE.EditionAbregee, sinon le code), son nom et son prenom
     /// d'usage. Null sans dirigeant.</summary>
     private static async Task<Dirigeant?> PremierDirigeantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.DIRIGEANT", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.FONCTION_DIRIGEANT", ct))
             return null;
-        var civilites = await DemandeClotureeV2.TableAsync(geste, "v2.CIVILITE", ct);
+        var civilites = await DemandeClotureeV2.TableAsync(geste, "ref.Civilite", ct);
         var commercial = await DemandeClotureeV2.ColonneAsync(geste, "v2.DIRIGEANT_PM", "DRGPM_NOM_COMMERCIAL", ct);
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PRENOM_USAGE,
                    pm.DRGPM_ID_DRGPM, pm.DRGPM_DENOMINATION_USAGE, {(commercial ? "pm.DRGPM_NOM_COMMERCIAL" : "NULL")} AS Commercial,
-                   {(civilites ? "c.R_CIVILITE_ABREGE_EDIT" : "NULL")} AS Abrege
+                   {(civilites ? "c.EditionAbregee" : "NULL")} AS Abrege
             FROM v2.DIRIGEANT AS dg
             JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
             LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT
             LEFT JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = dg.DRGNT_ID_DRGNT
-            {(civilites ? "LEFT JOIN v2.CIVILITE AS c ON c.R_CIVILITE_VALEUR = pp.DRGPP_CIVILITE" : "")}
+            {(civilites ? "LEFT JOIN ref.Civilite AS c ON c.Code = pp.DRGPP_CIVILITE" : "")}
             WHERE dg.DRGNT_ID_DSRCS = @d AND dg.DRGNT_SUPPRIME = 0
             ORDER BY dg.DRGNT_NUM_ORDRE, dg.DRGNT_ID_DRGNT
             """, ct, new SqlParameter("@d", idDossier));

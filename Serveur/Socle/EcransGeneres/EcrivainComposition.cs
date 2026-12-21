@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     a été sélectionné 2 fois pour une composition » (:108) ; un juge se choisit dans la liste ULT_COMBO_JUGE (abrege non vide,
 ///     utilisable en saisie = JUG_ACTIF : ULT_COMBO_JUGE.cs:128-132, Juge.cs:88) ;
 ///   - le greffier : un seul, obligatoire (:249-250) ; « Le greffier est obligatoire » (:137) ; liste ULT_COMBO_GREFFIER
-///     (GRASS_ABREGE non vide, utilisable en saisie = GRASS_ACTIF, ULT_COMBO_GREFFIER.cs:18-25) ;
+///     (Abrege non vide, utilisable en saisie = EstActif, ULT_COMBO_GREFFIER.cs:18-25) ;
 ///   - le parquetier : zero ou un (:256-257) ; liste ULT_COMBO_PARQUETIER (PRQTR_ABREGE non vide, PRQTR_ACTIF,
 ///     ULT_COMBO_PARQUETIER.cs:18-25) ;
 ///   - l'ecriture (DoPreparerSauvegarde, ETP_COMPO_AUDIENCE.cs:299-343 ; Composition.Sauve, Composition.cs:348-383) : sans
@@ -95,7 +95,7 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         var saisiGreffier = d.Valeurs.TryGetValue(ParametreGreffier, out var g) ? g.Trim() : "";
         if (saisiGreffier.Length == 0) return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, "Le greffier est obligatoire"));
         if (Liste(saisiGreffier).Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, "Une composition n'a qu'un greffier."));
-        if (await PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", saisiGreffier, ct) is not { } greffier)
+        if (await PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", saisiGreffier, ct) is not { } greffier)
             return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, $"Le greffier « {saisiGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
 
         // LE PARQUETIER, facultatif (:256-257).

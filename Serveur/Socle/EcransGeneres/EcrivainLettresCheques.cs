@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     affaire qui n'est plus terminée, ou plus en trop-perçu, est refusée en rouge et ne part pas.
 //   - L'ÉCRITURE (Solde_Factures :1665-1752, appelé par VerifImpression :1611-1649 quand l'impression s'est bien passée, et directement pour
 //     le virement :1514-1525) : UN ENCAISSEMENT -- date du jour (sans heure, Format(Now, "DD-MM-YYYY")), banque = nom de la banque, payeur
-//     = l'intitulé du greffe (g_Greffe_Intitule : R_CODEGREFFE_NOM, sinon R_CODEGREFFE_NOM_GREFFE, ModGeneral.bas:606-624), l'utilisateur,
+//     = l'intitulé du greffe (g_Greffe_Intitule : Nom, sinon NomGreffe, ModGeneral.bas:606-624), l'utilisateur,
 //     l'arrivée d'une demande de la première affaire cochée (sinon la première arrivée), montant = MOINS le total, numéro de titre = le
 //     numéro de la lettre-chèque (rien pour un virement), le mode de la banque choisie (recup_mode_paiement :1754-1768, « RBT » par défaut)
 //     -- puis UNE VENTILATION par affaire (moins son trop-perçu, l'affaire, le client divers, date du jour). Le compteur de la banque passe
@@ -249,18 +249,13 @@ internal sealed class EcrivainLettresChequesGroupees : IEcrivainEcran
         return await premiere.ReadAsync(ct) ? Convert.ToInt32(premiere.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
 
-    /// <summary>L'intitulé du greffe (g_Greffe_Intitule, ModGeneral.bas:606-624) : R_CODEGREFFE_NOM, sinon R_CODEGREFFE_NOM_GREFFE, du code du greffe
+    /// <summary>L'intitulé du greffe (g_Greffe_Intitule, ModGeneral.bas:606-624) : Nom, sinon NomGreffe, du code du greffe
     /// (INFO_GREFFE) ; vide si la base n'a pas ces tables (RIG v2 écrit alors NULL : DQ("")).</summary>
     internal static async Task<string?> IntituleGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.INFO_GREFFE", ct)) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CODE_GREFFE", ct);
-        var noms = new[] { "R_CODEGREFFE_NOM", "R_CODEGREFFE_NOM_GREFFE" }.Where(colonnes.Contains)
-            .Select(c => $"NULLIF(LTRIM(RTRIM(cg.{c})), '')").ToList();
-        if (noms.Count == 0) return null;
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) COALESCE({string.Join(", ", noms)}, '')
-            FROM v2.INFO_GREFFE AS ig INNER JOIN v2.CODE_GREFFE AS cg ON cg.R_CODEGREFFE_VALEUR = ig.CODE_GREFFE
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) COALESCE(NULLIF(LTRIM(RTRIM(cg.Nom)), N''), NULLIF(LTRIM(RTRIM(cg.NomGreffe)), N''), N'')
+            FROM ref.InformationGreffe AS ig INNER JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
             """, ct);
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() is { Length: > 0 } t ? t : null;
     }

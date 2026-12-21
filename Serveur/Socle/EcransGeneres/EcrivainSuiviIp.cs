@@ -270,7 +270,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                     return Rouge(SectionOptions, ChampJuge, $"Le juge « {Saisie(ChampJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 if (Saisie(ChampGreffier) is { Length: > 0 } abregeGreffier)
                 {
-                    idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "v2.GREFFIER_ASSERMENTE", "GRASS_ID_GRASS", "GRASS_ABREGE", "GRASS_ACTIF", abregeGreffier, ct);
+                    idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", abregeGreffier, ct);
                     if (idGreffier is null)
                         return Rouge(SectionOptions, ChampGreffier, $"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 }
@@ -931,12 +931,11 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             }
         if (inst is null) return (liste, null);
         // La liste des destinataires de l'evenement (_EntiteParente.destinataireEditionLot2 : les parties et les institutionnels) et ses
-        // acteurs, les codes de tete de ENTITE (ENTT_TETE_DE_BRANCHE nul, Entite.GetTousLesCodesPourArticles).
+        // acteurs, les codes de tete de ENTITE (ENTT_TETE_DE_BRANCHE nul, Entite.GetTousLesCodesPourArticles ; ref.Entite.TeteDeBranche).
         var destinataires = await EditionsEvenementV2.ListeAsync(geste, inst, new EditionsEvenementV2.Acteurs(Parties: true), ct);
         var codesTete = new HashSet<string>(StringComparer.Ordinal);
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.ENTITE", ct)).Contains("ENTT_TETE_DE_BRANCHE"))
-            await using (var r = await geste.LireAsync("SELECT ENTT_CODE_ENTITE FROM v2.ENTITE WHERE ENTT_TETE_DE_BRANCHE IS NULL", ct))
-                while (await r.ReadAsync(ct)) codesTete.Add(FormeLigne.Texte(r, "ENTT_CODE_ENTITE").Trim());
+        await using (var r = await geste.LireAsync("SELECT Code FROM ref.Entite WHERE TeteDeBranche IS NULL", ct))
+            while (await r.ReadAsync(ct)) codesTete.Add(FormeLigne.Texte(r, "Code").Trim());
         var acteurs = destinataires.Select(d => d.Code).Where(codesTete.Contains).ToList();
         var typesInstitutionnels = await EditionsEvenementV2.TypesInstitutionnelsAsync(geste, ct);
         foreach (var (article, condition, nombre) in lignes)

@@ -76,13 +76,13 @@ public static class LectureEntreprisesRequi
         FROM {fiches} AS s
         JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         LEFT JOIN rec.Adresse AS a ON a.Id = {adresse}
-        CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DTTRV_DATE_FRAICHEUR, da.DTTRV_DATE_FRAICHEUR, dd.DTTRV_DATE_FRAICHEUR)
+        CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DateFraicheur, da.DateFraicheur, dd.DateFraicheur)
                                      FROM rec.TypeDemande AS t
                                      LEFT JOIN rec.TypeDemande AS td ON td.Id = t.IdDomaine
                                      LEFT JOIN rec.TypeDemande AS ta ON ta.Id = t.IdActivite
-                                     LEFT JOIN v2.DATE_TRAVAIL AS db ON db.DTTRV_CODE_DATE_TRAVAIL = t.CodeDateTravail
-                                     LEFT JOIN v2.DATE_TRAVAIL AS da ON da.DTTRV_CODE_DATE_TRAVAIL = ta.CodeDateTravail
-                                     LEFT JOIN v2.DATE_TRAVAIL AS dd ON dd.DTTRV_CODE_DATE_TRAVAIL = td.CodeDateTravail
+                                     LEFT JOIN ref.DateTravail AS db ON db.Code = t.CodeDateTravail
+                                     LEFT JOIN ref.DateTravail AS da ON da.Code = ta.CodeDateTravail
+                                     LEFT JOIN ref.DateTravail AS dd ON dd.Code = td.CodeDateTravail
                                      WHERE t.Reference = 'ENDETT'), GETDATE()) AS Jour) AS f
         WHERE (@raison = '' OR {Nom} LIKE '%' + @raison + '%')
           AND (@siren = '' OR s.Siren = @siren)

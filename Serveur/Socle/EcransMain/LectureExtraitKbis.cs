@@ -72,7 +72,7 @@ internal sealed class TablesExtrait
 
     /// <summary>InscritPM.IsSiegeEtranger (InscritPM.cs:124-137) : la forme juridique l'a toujours (1), ou parfois (2) quand le siège est au greffe
     /// « 9999 » ou hors de France.</summary>
-    public bool SiegeEtranger => Dossier.T("R_FORMEJURID_SIEGE_ETRANGER") switch
+    public bool SiegeEtranger => Dossier.T("SiegeEtranger") switch
     {
         "1" => true,
         "2" => Siege is { } s && (s.T("Greffe") == "9999" || (s.N("IdAdresse") is { } a && Adresses.TryGetValue(a, out var lieu) && lieu.T("Pays") != "FRA")),
@@ -132,40 +132,40 @@ internal static class LectureExtraitKbis
     internal static string Personne(string t, string patronyme, string prenoms, string nomUsage, string pseudonyme, string naissance, string annee, string lieu,
                                     string arrondissement, string adresse) => $"""
         {t}.{patronyme} AS Patronyme, {t}.{prenoms} AS Prenoms, {t}.{nomUsage} AS NomUsage, {pseudonyme} AS Pseudonyme,
-               {t}.{naissance} AS Naissance, {annee} AS AnneeNaissance, {t}.{lieu} AS LieuNaissance, dpn.R_DEPARTEMEN_VALEUR AS DepartementNaissance,
-               {t}.{arrondissement} AS ArrondissementNaissance, pyn.R_PAYS_INFOGREFFE AS CodePaysNaissance, pyn.R_PAYS_DEVELOPPE_EDIT AS PaysNaissance,
-               nat.R_NATIONALIT_INFOGREFFE AS CodeNationalite, nat.R_NATIONALIT_LIBELLE_1MAJ AS Nationalite, {adresse} AS IdAdresse
+               {t}.{naissance} AS Naissance, {annee} AS AnneeNaissance, {t}.{lieu} AS LieuNaissance, dpn.Code AS DepartementNaissance,
+               {t}.{arrondissement} AS ArrondissementNaissance, pyn.CodeInfogreffe AS CodePaysNaissance, pyn.EditionDeveloppee AS PaysNaissance,
+               nat.CodeInfogreffe AS CodeNationalite, nat.LibelleMajuscule AS Nationalite, {adresse} AS IdAdresse
         """;
 
     /// <summary>Le pseudonyme de RIG v2 (DossierXml.cs:95) : son prénom seul n'en est pas un.</summary>
     internal static string Pseudonyme(string nom, string prenom) => $"CASE WHEN ISNULL({nom}, '') <> '' THEN CONCAT({nom}, ' ', {prenom}) END";
 
     internal static string JointuresPersonne(string t, string departement, string pays, string nationalite) => $"""
-        LEFT JOIN v2.DEPARTEMENT AS dpn ON dpn.R_DEPARTEMEN_VALEUR = {t}.{departement}
-        LEFT JOIN v2.PAYS AS pyn ON pyn.R_PAYS_VALEUR = {t}.{pays}
-        LEFT JOIN v2.NATIONALITE AS nat ON nat.R_NATIONALIT_VALEUR = {t}.{nationalite}
+        LEFT JOIN ref.Departement AS dpn ON dpn.Code = {t}.{departement}
+        LEFT JOIN ref.Pays AS pyn ON pyn.Code = {t}.{pays}
+        LEFT JOIN ref.Nationalite AS nat ON nat.Code = {t}.{nationalite}
         """;
 
     // La forme juridique et le greffe d'une personne morale, aux mêmes noms quelle que soit sa table.
     private const string Morale = """
-        fju.R_FORMEJURID_INFOGREFFE AS CodeForme, fju.R_FORMEJURID_DEVELOPPE_EDIT AS Forme,
-               grf.R_CODEGREFFE_VALEUR AS Greffe, grf.R_CODEGREFFE_INFOGREFFE AS CodeGreffe, grf.R_CODEGREFFE_VILLE AS VilleGreffe
+        fju.CodeInfogreffe AS CodeForme, fju.EditionDeveloppee AS Forme,
+               grf.Code AS Greffe, grf.CodeInfogreffe AS CodeGreffe, grf.Ville AS VilleGreffe
         """;
 
     private static string JointuresMorale(string t, string forme, string greffe) => $"""
-        LEFT JOIN v2.FORME_JURIDIQUE_UTI AS fju ON fju.R_FORMEJURID_VALEUR = {t}.{forme}
-        LEFT JOIN v2.CODE_GREFFE AS grf ON grf.R_CODEGREFFE_VALEUR = {t}.{greffe}
+        LEFT JOIN ref.FormeJuridique AS fju ON fju.Code = {t}.{forme}
+        LEFT JOIN ref.Greffe AS grf ON grf.Code = {t}.{greffe}
         """;
 
     private const string RequeteGreffe = """
-        SELECT g.R_CODEGREFFE_VALEUR AS Greffe, g.R_CODEGREFFE_INFOGREFFE AS CodeGreffe, g.R_CODEGREFFE_NOM_GREFFE AS NomGreffe, g.R_CODEGREFFE_VILLE AS VilleGreffe,
-               g.R_CODEGREFFE_NUM_VOIE AS NumeroVoie, g.R_CODEGREFFE_COMPLEMENT_NO AS ComplementNumero, tv.R_TYPEVOIE_LIBELLE_ECRAN AS Voie,
-               g.R_CODEGREFFE_NOM_VOIE AS NomVoie, g.R_CODEGREFFE_BOITE_POSTALE AS BoitePostale, g.R_CODEGREFFE_SUITE_ADRESSE AS SuiteAdresse,
-               g.R_CODEGREFFE_CODE_POSTAL AS CodePostal, g.R_CODEGREFFE_LOCALITE_POSTALE AS Localite, g.R_CODEGREFFE_CEDEX AS Cedex,
-               (SELECT TOP (1) i.CODE_GREFFE_POURADRESSE FROM v2.INFO_GREFFE AS i) AS Ressort
-        FROM v2.CODE_GREFFE AS g
-        LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = g.R_CODEGREFFE_TYPE_VOIE
-        WHERE g.R_CODEGREFFE_VALEUR = @greffe
+        SELECT g.Code AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.NomGreffe AS NomGreffe, g.Ville AS VilleGreffe,
+               g.NumeroVoie AS NumeroVoie, g.ComplementNumero AS ComplementNumero, tv.LibelleEcran AS Voie,
+               g.NomVoie AS NomVoie, g.BoitePostale AS BoitePostale, g.SuiteAdresse AS SuiteAdresse,
+               g.CodePostal AS CodePostal, g.LocalitePostale AS Localite, g.Cedex AS Cedex,
+               (SELECT TOP (1) i.CodeGreffePourAdresse FROM ref.InformationGreffe AS i) AS Ressort
+        FROM ref.Greffe AS g
+        LEFT JOIN ref.TypeVoie AS tv ON tv.Code = g.TypeVoie
+        WHERE g.Code = @greffe
         """;
 
     private static readonly string RequeteDirigeants = $"""
@@ -188,14 +188,14 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteRepresentants = $"""
-        SELECT r.RPPM_ID_DRGPM, r.RPPM_ADRESSE_OCCULTEE AS Occultee, ISNULL(cv.R_CIVILITE_TOUJOURS_PM, 0) AS EstMorale,
+        SELECT r.RPPM_ID_DRGPM, r.RPPM_ADRESSE_OCCULTEE AS Occultee, ISNULL(cv.EstToujoursPersonneMorale, 0) AS EstMorale,
                {Personne("r", "RPPM_PATRONYME", "RPPM_PRENOMS_ETAT_CIVIL", "RPPM_NOM_USAGE", "NULL", "RPPM_DATE_NAISSANCE", "NULL", "RPPM_LIEU_NAISSANCE",
                          "RPPM_ARROND_NAISSANCE", "r.RPPM_ID_ADRBS")},
                r.RPPM_DENOMINATION AS Denomination, r.RPPM_NUM_SIREN AS Siren, {Morale}
         FROM v2.DIRIGEANT AS d
         INNER JOIN v2.DIRIGEANT_PM AS pm ON pm.DRGPM_ID_DRGNT = d.DRGNT_ID_DRGNT
         INNER JOIN v2.REPRESENTANT_PM AS r ON r.RPPM_ID_DRGPM = pm.DRGPM_ID_DRGPM
-        LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = r.RPPM_CIVILITE
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = r.RPPM_CIVILITE
         {JointuresPersonne("r", "RPPM_DEPARTEMENT_NAISS", "RPPM_PAYS", "RPPM_NATIONALITE")}
         {JointuresMorale("r", "RPPM_FORME_JURIDIQUE_UTI", "RPPM_CODE_GREFFE")}
         WHERE d.DRGNT_ID_DSRCS = @id AND d.DRGNT_SUPPRIME = 0 AND r.RPPM_SUPPRIME = 0
@@ -226,17 +226,17 @@ internal static class LectureExtraitKbis
     private static readonly string RequeteEtablissements = $"""
         SELECT et.ETBLS_ID_ETBLS AS Id, et.ETBLS_TYPE_ADRESSE AS TypeAdresse, et.ETBLS_NUM_ORDRE AS Ordre, et.ETBLS_SUPPRIME AS Supprime, et.ETBLS_NUM_INFOGREFFE,
                et.ETBLS_ID_ADRBS AS IdAdresse, et.ETBLS_DATE_DEBUT AS Debut, et.ETBLS_NOM_COMMERCIAL AS NomCommercial, et.ETBLS_ENSEIGNE AS Enseigne,
-               et.ETBLS_STATUT_LOCAL, et.ETBLS_DOMICILIATAIRE, et.ETBLS_SIREN_DOMICI, gd.R_CODEGREFFE_INFOGREFFE AS CodeGreffeDomiciliation, gd.R_CODEGREFFE_VILLE AS VilleDomiciliation,
+               et.ETBLS_STATUT_LOCAL, et.ETBLS_DOMICILIATAIRE, et.ETBLS_SIREN_DOMICI, gd.CodeInfogreffe AS CodeGreffeDomiciliation, gd.Ville AS VilleDomiciliation,
                et.ETBLS_TEXTE_ORIGINE AS TexteOrigine, et.ETBLS_TEXTE_EXPLOITATION AS TexteExploitation, et.ETBLS_ID_MTFND AS IdMutation, et.ETBLS_ID_LOI56 AS IdLocation,
                et.ETBLS_ATTENTE_PIECE AS AttentePiece, et.ETBLS_NOM_DOMAINE, et.ETBLS_COMMERCIAL, et.ETBLS_CATEGORIE_ETBLS_CFE, et.ETBLS_ID_ACTRC_FIN, et.ETBLS_AMBULANT,
                et.ETBLS_NUM_ETRANGER, et.ETBLS_LIEU_ETRANGER, et.ETBLS_CODE_REGISTRE_BRIS,
-               et.ETBLS_CODE_GREFFE AS Greffe, gr.R_CODEGREFFE_INFOGREFFE AS CodeGreffe, gr.R_CODEGREFFE_VILLE AS VilleGreffe,
+               et.ETBLS_CODE_GREFFE AS Greffe, gr.CodeInfogreffe AS CodeGreffe, gr.Ville AS VilleGreffe,
                ac.ACTVT_ID_ACTVT AS IdActivite, ac.ACTVT_ACTIVITE_DECLAREE AS Activite, ac.ACTVT_ACTIVITE_AMBULANTE AS Ambulante, ac.ACTVT_SAISONNIERE AS Saisonniere,
                {ColonnesExploitation}
         FROM v2.ETABLISSEMENT AS et
         LEFT JOIN v2.ACTIVITE AS ac ON ac.ACTVT_ID_ACTVT = et.ETBLS_ID_ACTVT
-        LEFT JOIN v2.CODE_GREFFE AS gr ON gr.R_CODEGREFFE_VALEUR = et.ETBLS_CODE_GREFFE
-        LEFT JOIN v2.CODE_GREFFE AS gd ON gd.R_CODEGREFFE_VALEUR = et.ETBLS_CODE_GREFFE_2
+        LEFT JOIN ref.Greffe AS gr ON gr.Code = et.ETBLS_CODE_GREFFE
+        LEFT JOIN ref.Greffe AS gd ON gd.Code = et.ETBLS_CODE_GREFFE_2
         {Exploitation("et", "ETBLS_ORIGINE_FONDS", "ETBLS_MODE_EXPLOITATION")}
         WHERE et.ETBLS_ID_DSRCS = @id
         ORDER BY et.ETBLS_ID_ETBLS
@@ -282,7 +282,7 @@ internal static class LectureExtraitKbis
     private static readonly string RequeteEntourages = $"""
         SELECT e.ENTRG_ID_ENTRG AS Id, e.ENTRG_ID_ETBLS AS IdEtablissement, e.ENTRG_ID_ANACT AS IdBranche, e.ENTRG_ROLE_ENTOURAGE AS Role,
                ro.R_ROLEENTOUR_INFOGREFFE AS CodeRole, ro.R_ROLEENTOUR_DEVELOPPE_EDIT AS LibelleRole, e.ENTRG_TEXTE_ENTOURAGE AS Complement,
-               ISNULL(cv.R_CIVILITE_TOUJOURS_PP, 0) AS EstPhysique,
+               ISNULL(cv.EstToujoursPersonnePhysique, 0) AS EstPhysique,
                CASE WHEN e.ENTRG_SUPPRIME = 0 AND (ISNULL(CONVERT(varchar(30), e.ENTRG_DENOMINATION), '') <> '' OR ISNULL(e.ENTRG_PATRONYME, '') <> '' OR ISNULL(e.ENTRG_NOM_USAGE, '') <> '')
                     THEN CONVERT(bit, 1) ELSE CONVERT(bit, 0) END AS Propre,
                {Personne("e", "ENTRG_PATRONYME", "ENTRG_PRENOMS", "ENTRG_NOM_USAGE", "NULL", "ENTRG_DATE_NAISSANCE", "NULL", "ENTRG_LIEU_NAISSANCE",
@@ -294,7 +294,7 @@ internal static class LectureExtraitKbis
               UNION SELECT i.Id FROM {Dans("@ids")} AS i (Id)) AS k
         INNER JOIN v2.ENTOURAGE AS e ON e.ENTRG_ID_ENTRG = k.Id
         LEFT JOIN v2.ROLE_ENTOURAGE AS ro ON ro.R_ROLEENTOUR_VALEUR = e.ENTRG_ROLE_ENTOURAGE
-        LEFT JOIN v2.CIVILITE AS cv ON cv.R_CIVILITE_VALEUR = e.ENTRG_CIVILITE
+        LEFT JOIN ref.Civilite AS cv ON cv.Code = e.ENTRG_CIVILITE
         {JointuresPersonne("e", "ENTRG_DEPARTEMENT_NAISS", "ENTRG_PAYS", "ENTRG_NATIONALITE")}
         {JointuresMorale("e", "ENTRG_FORME_JURIDIQUE_UTI", "ENTRG_CODE_GREFFE")}
         ORDER BY e.ENTRG_NUM_ORDRE, e.ENTRG_ID_ENTRG
@@ -316,11 +316,11 @@ internal static class LectureExtraitKbis
 
     private const string RequeteHorsRessort = """
         SELECT h.HRRSS_TYPE_RCS, h.HRRSS_SUPPRIME AS Supprime, h.HRRSS_ID_ADRBS AS IdAdresse, h.HRRSS_ACTIVITE, h.HRRSS_NUM_ETRANGER, h.HRRSS_LIEU_REGISTRE, h.HRRSS_CODE_REGISTRE_BRIS,
-               h.HRRSS_CODE_GREFFE AS Greffe, g.R_CODEGREFFE_INFOGREFFE AS CodeGreffe, g.R_CODEGREFFE_VILLE AS VilleGreffe,
-               p.R_PAYS_INFOGREFFE AS CodePays, p.R_PAYS_DEVELOPPE_EDIT AS Pays, ISNULL(p.R_PAYS_CEE, 0) AS Europe
+               h.HRRSS_CODE_GREFFE AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.Ville AS VilleGreffe,
+               p.CodeInfogreffe AS CodePays, p.EditionDeveloppee AS Pays, ISNULL(p.EstCee, 0) AS Europe
         FROM v2.HORS_RESSORT AS h
-        LEFT JOIN v2.CODE_GREFFE AS g ON g.R_CODEGREFFE_VALEUR = h.HRRSS_CODE_GREFFE
-        LEFT JOIN v2.PAYS AS p ON p.R_PAYS_VALEUR = h.HRRSS_PAYS
+        LEFT JOIN ref.Greffe AS g ON g.Code = h.HRRSS_CODE_GREFFE
+        LEFT JOIN ref.Pays AS p ON p.Code = h.HRRSS_PAYS
         WHERE h.HRRSS_ID_DSRCS = @id
         ORDER BY h.HRRSS_NUM_ORDRE, h.HRRSS_ID_HRRSS
         """;
@@ -353,19 +353,19 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteAdresses = $"""
-        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, COALESCE(tv.R_TYPEVOIE_LIBELLE_ECRAN, a.TypeVoie) AS Voie, a.NomVoie,
-               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.R_PAYS_LIBELLE_ECRAN AS LibellePays,
-               py.R_PAYS_INFOGREFFE AS CodePaysKbis, py.R_PAYS_DEVELOPPE_EDIT AS PaysKbis
+        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, COALESCE(tv.LibelleEcran, a.TypeVoie) AS Voie, a.NomVoie,
+               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.LibelleEcran AS LibellePays,
+               py.CodeInfogreffe AS CodePaysKbis, py.EditionDeveloppee AS PaysKbis
         FROM rec.Adresse AS a
-        LEFT JOIN v2.TYPE_VOIE AS tv ON tv.R_TYPEVOIE_VALEUR = a.TypeVoie
-        LEFT JOIN v2.PAYS AS py ON py.R_PAYS_VALEUR = a.Pays
+        LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
+        LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
         WHERE a.Id IN {Dans("@ids")}
         """;
 
     private const string RequeteCommunes = """
-        SELECT c.R_COMMUNE_COMMUNE AS Nom, c.R_COMMUNE_COMMUNE_MIN AS NomMinuscule, c.R_COMMUNE_DEPARTEMENT AS Departement, c.R_COMMUNE_CODE_POSTAL AS CodePostal
-        FROM v2.COMMUNE AS c WHERE c.R_COMMUNE_COMMUNE IN (SELECT x.value FROM STRING_SPLIT(@noms, '|') AS x)
-        ORDER BY CASE WHEN c.R_COMMUNE_CODE_PERIME = 0 THEN 1 ELSE 2 END, c.R_COMMUNE_ID_COMMN
+        SELECT c.Nom AS Nom, c.NomMinuscule AS NomMinuscule, c.Departement AS Departement, c.CodePostal AS CodePostal
+        FROM ref.Commune AS c WHERE c.Nom IN (SELECT x.value FROM STRING_SPLIT(@noms, '|') AS x)
+        ORDER BY CASE WHEN c.EstPerime = 0 THEN 1 ELSE 2 END, c.IdV2
         """;
 
     /// <summary>Les tables de l'extrait du dossier <paramref name="dossier"/> (la ligne de LectureDossier.cs).</summary>

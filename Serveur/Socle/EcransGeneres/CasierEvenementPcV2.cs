@@ -17,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     un inscrit personne physique (INSCRIT_PP du dossier PRCLL_ID_DSRCS) ou un non-inscrit (PRCLL_ID_NINSC) : le premier casier d'une action RCS
 ///     d'un dossier de l'entreprise (:186-193, recopié par RecopierFromCasier : identité, naissance, filiation, état info, nationalité, rang) ; sinon,
 ///     sans débiteur autre (DEBITEUR_AUTRE), l'identité de l'inscrit PP (:203-219) ou du non-inscrit (:220-236), son sexe par sa civilité
-///     (R_CIVILITE_SEXE_MASCULIN « M », _FEMININ « F ») et son adresse (CSRJD_ID_ADRBS). Pour un évènement déjà enregistré (un évènement à venir passé
+///     (EstSexeMasculin « M », _FEMININ « F ») et son adresse (CSRJD_ID_ADRBS). Pour un évènement déjà enregistré (un évènement à venir passé
 ///     en survenu), RIG v2 montre le bouton « Remplir le casier » (:175-180) qui fait ce même calcul : la V3 le fait d'office ;
 ///   - LA SAISIE de l'agent (DoInitZoneSaisie, :50-78) : chaque champ saisi remplace le proposé ;
 ///   - LE MODE FNIG des codes 4ECJNS, 5IG*, 5FP* (_AfficherFNIG, :108-150) : l'état FNIG « AEnvoyer » (le premier de la liste,
@@ -106,7 +106,7 @@ internal static class CasierEvenementPcV2
         if (pays.Length > 0)
         {
             valeurs["CSRJD_PAYS"] = pays;
-            if (await DepotsPcV2.ValeurInconnueAsync(geste, "v2.PAYS", "R_PAYS", pays, ct))
+            if (await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("PAYS"), pays, ct))
                 return (null, Rouge(ChampPays, $"« {ChampPays} » : le pays « {pays} » n'existe pas dans la base du greffe (PAYS)."));
         }
         if (pays.Length > 0 && pays != "FRA") { valeurs["CSRJD_DEPARTEMENT_NAISS"] = null; departement = ""; }
@@ -124,7 +124,7 @@ internal static class CasierEvenementPcV2
         if (Texte("CSRJD_NATIONALITE").ToUpperInvariant() is { Length: > 0 } nationalite)
         {
             valeurs["CSRJD_NATIONALITE"] = nationalite;
-            if (await DepotsPcV2.ValeurInconnueAsync(geste, "v2.NATIONALITE", "R_NATIONALIT", nationalite, ct))
+            if (await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("NATIONALITE"), nationalite, ct))
                 return (null, Rouge(ChampNationalite, $"« {ChampNationalite} » : la nationalité « {nationalite} » n'existe pas dans la base du greffe (NATIONALITE)."));
         }
 
@@ -222,8 +222,8 @@ internal static class CasierEvenementPcV2
             ($"{prefixe}_ARROND_NAISSANCE", "CSRJD_ARROND_NAISSANCE"), ($"{prefixe}_PAYS", "CSRJD_PAYS"), ($"{prefixe}_NATIONALITE", "CSRJD_NATIONALITE"),
             ($"{prefixe}_ID_ADRBS", "CSRJD_ID_ADRBS"),
         }.Where(c => col.Contains(c.Source)).ToList();
-        var sexe = col.Contains($"{prefixe}_CIVILITE") && (await EditionsV2.ColonnesAsync(geste, "v2.CIVILITE", ct)).Contains("R_CIVILITE_SEXE_MASCULIN")
-            ? $"(SELECT TOP (1) CASE WHEN cv.R_CIVILITE_SEXE_MASCULIN = 1 THEN 'M' WHEN cv.R_CIVILITE_SEXE_FEMININ = 1 THEN 'F' END FROM v2.CIVILITE AS cv WHERE cv.R_CIVILITE_VALEUR = x.{prefixe}_CIVILITE)"
+        var sexe = col.Contains($"{prefixe}_CIVILITE") && (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EstSexeMasculin")
+            ? $"(SELECT TOP (1) CASE WHEN cv.EstSexeMasculin = 1 THEN 'M' WHEN cv.EstSexeFeminin = 1 THEN 'F' END FROM ref.Civilite AS cv WHERE cv.Code = x.{prefixe}_CIVILITE)"
             : "CAST(NULL AS varchar(1))";
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) {string.Join(", ", correspondance.Select(c => $"x.{c.Source}").Append($"{sexe} AS Sexe"))}

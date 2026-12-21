@@ -109,13 +109,13 @@ internal static class BodaccBordereau
 
     private const string Tribunal = """
         SELECT b.BDCCR_IDENTIFIANT_CLIENT, b.BDCCR_COUT_BODACC, b.BDCCR_MONNAIE,
-            g.R_CODEGREFFE_CODE_GREFFE_BODACC AS Numero, g.R_CODEGREFFE_VILLE AS Ville,
-            t.R_TYPEGREFFE_TYPE_TRIBUNAL_BODACC AS Tribunal,
+            g.CodeGreffeBodacc AS Numero, g.Ville AS Ville,
+            t.TypeTribunalBodacc AS Tribunal,
             d.Siren, d.AutoEntrepreneur,
         """;
     private const string Greffe = """
-        JOIN v2.CODE_GREFFE g ON g.R_CODEGREFFE_VALEUR=@g
-        JOIN v2.TYPE_GREFFE t ON t.R_TYPEGREFFE_VALEUR=g.R_CODEGREFFE_TYPE_GREFFE
+        JOIN ref.Greffe g ON g.Code=@g
+        JOIN ref.TypeGreffe t ON t.Code=g.TypeGreffe
         WHERE b.BDCCR_ID_BDCRC=@id
         """;
 
@@ -124,7 +124,7 @@ internal static class BodaccBordereau
 
             x.*, a.DateArrivee, i.INSRC_DATE_FORMALITE AS Formalite, p.DPTRC_DATE AS Depot,
             c.R_BODACCCATE_EXHAUSTIF_EDIT AS Categorie, c.R_BODACCCATE_TYPE_CATEGORIE AS Nature,
-            fj.R_FORMEJURID_EXHAUSTIF_EDIT AS Forme, gi.R_CODEGREFFE_VILLE AS Immat
+            fj.EditionExhaustive AS Forme, gi.Ville AS Immat
         FROM v2.BODACC b
         JOIN v2.BODACC_RCS_XML x ON x.BDCRCX_ID_BDCRC=b.BDCCR_ID_BDCRC
         JOIN rec.ActionRegistre a ON a.IdAnnonceBodacc=b.BDCCR_ID_BDCRC
@@ -132,8 +132,8 @@ internal static class BodaccBordereau
         LEFT JOIN v2.INSCRIPTION_RCS i ON i.INSRC_ID_INSRC=a.IdInscriptionRegistre
         LEFT JOIN v2.DEPOT_RCS p ON p.DPTRC_ID_DPTRC=a.IdDepot
         LEFT JOIN v2.BODACC_CATEGORIE c ON c.R_BODACCCATE_VALEUR=x.BDCRCX_BODACC_CATEGORIE
-        LEFT JOIN v2.FORME_JURIDIQUE_UTI fj ON fj.R_FORMEJURID_VALEUR=x.BDCRCX_FORME_JURIDIQUE_UTI
-        LEFT JOIN v2.CODE_GREFFE gi ON gi.R_CODEGREFFE_VALEUR=x.BDCRCX_CODE_GREFFE
+        LEFT JOIN ref.FormeJuridique fj ON fj.Code=x.BDCRCX_FORME_JURIDIQUE_UTI
+        LEFT JOIN ref.Greffe gi ON gi.Code=x.BDCRCX_CODE_GREFFE
 
         """ + Greffe;
 
@@ -141,14 +141,14 @@ internal static class BodaccBordereau
     private const string Judiciaire = Tribunal + """
 
             b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, d.TypeRcs,
-            pm.INSPM_DENOMINATION_USAGE AS Denomination, pm.INSPM_SIGLE AS Sigle, fj.R_FORMEJURID_EXHAUSTIF_EDIT AS Forme,
+            pm.INSPM_DENOMINATION_USAGE AS Denomination, pm.INSPM_SIGLE AS Sigle, fj.EditionExhaustive AS Forme,
             e.ETBPC_ID_ADRBS AS Adresse, e.ETBPC_ACTIVITE AS Activite, e.ETBPC_ENSEIGNE AS Enseigne
         FROM v2.BODACC b
         JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=b.BDCCR_ID_EVNPR
         JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=ev.EVNPR_ID_PRCLL
         JOIN rec.DossierRcs d ON d.Id=pc.PRCLL_ID_DSRCS
         JOIN v2.INSCRIT_PM pm ON pm.INSPM_ID_DSRCS=d.Id
-        JOIN v2.FORME_JURIDIQUE_UTI fj ON fj.R_FORMEJURID_VALEUR=pm.INSPM_FORME_JURIDIQUE_UTI
+        JOIN ref.FormeJuridique fj ON fj.Code=pm.INSPM_FORME_JURIDIQUE_UTI
         JOIN v2.ETABLISSEMENT_PC e ON e.ETBPC_ID_PRCLL=pc.PRCLL_ID_PRCLL AND e.ETBPC_NUM_ORDRE=1
         AND pc.PRCLL_JURIDICTION_EXTERIEURE IS NULL AND ISNULL(pc.PRCLL_INSCRIT_REGISTRE_METIER,0)=0
 
@@ -292,14 +292,14 @@ internal static class BodaccBordereau
         if (id is not int cle) return null;
         var r = await LigneAsync(geste, """
             SELECT a.NumeroVoie, a.ComplementNumero, a.NomVoie, a.SuiteAdresse, a.PreAdresse, a.BoitePostale,
-                a.CodePostal, a.Cedex, a.Localite, a.Pays, p.R_PAYS_LIBELLE_ECRAN AS LibellePays,
-                t.R_TYPEVOIE_DEVELOPPE_EDIT AS Voie, t.R_TYPEVOIE_LIBELLE_ECRAN AS Libelle,
-                (SELECT TOP (1) R_COMMUNE_COMMUNE_MIN FROM v2.COMMUNE
-                 WHERE R_COMMUNE_CODE_POSTAL LIKE LEFT(a.CodePostal,2)+'%'
-                   AND (R_COMMUNE_COMMUNE=a.Localite OR R_COMMUNE_COMMUNE_MAJ=a.Localite)
-                 ORDER BY CASE WHEN R_COMMUNE_CODE_POSTAL=a.CodePostal THEN 0 ELSE 1 END,R_COMMUNE_COMMUNE_MIN) AS Commune
-            FROM rec.Adresse a LEFT JOIN v2.TYPE_VOIE t ON t.R_TYPEVOIE_VALEUR=a.TypeVoie
-            LEFT JOIN v2.PAYS p ON p.R_PAYS_VALEUR=a.Pays WHERE a.Id=@id
+                a.CodePostal, a.Cedex, a.Localite, a.Pays, p.LibelleEcran AS LibellePays,
+                t.EditionDeveloppee AS Voie, t.LibelleEcran AS Libelle,
+                (SELECT TOP (1) NomMinuscule FROM ref.Commune
+                 WHERE CodePostal LIKE LEFT(a.CodePostal,2)+'%'
+                   AND (Nom=a.Localite OR NomMajuscule=a.Localite)
+                 ORDER BY CASE WHEN CodePostal=a.CodePostal THEN 0 ELSE 1 END,NomMinuscule) AS Commune
+            FROM rec.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
+            LEFT JOIN ref.Pays p ON p.Code=a.Pays WHERE a.Id=@id
             """, cle, "", ct);
         string T(string cle) => r[cle].ToString()!.Trim();
         static string Limite(string s, int max) => s[..Math.Min(max, s.Length)];
