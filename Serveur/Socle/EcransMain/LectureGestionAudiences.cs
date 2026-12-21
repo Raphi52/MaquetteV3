@@ -41,25 +41,25 @@ public static class LectureGestionAudiences
 
     /// <summary>La liste de PROC_GESTAUDS : <paramref name="where"/> (« AND ... ») filtre AUDIENCE_CABINET_SUPPRIMEE (alias s).</summary>
     private static string Requete(string where) => $"""
-        SELECT TOP (@plafond) CONVERT(bit, CASE WHEN s.AUDNCS_AUDIENCE = 0 THEN 1 ELSE 0 END) AS Cabinet, s.AUDNCS_DATE, s.AUDNCS_HEURE,
-               s.AUDNCS_TYPE_AUD_CAB,
-               CASE WHEN ISNULL(s.AUDNCS_CODE_CABINET, '') = '' THEN '' ELSE s.AUDNCS_CODE_CABINET + ' - ' + ISNULL(cc.R_CODECABINE_LIBELLE_ECRAN, '') END AS CodeCabinet,
+        SELECT TOP (@plafond) CONVERT(bit, CASE WHEN s.EstAudience = 0 THEN 1 ELSE 0 END) AS Cabinet, s.DateAudience, s.Heure,
+               s.TypeAudience,
+               CASE WHEN ISNULL(s.Cabinet, '') = '' THEN '' ELSE s.Cabinet + ' - ' + ISNULL(cc.LibelleEcran, '') END AS CodeCabinet,
                CASE WHEN ISNULL(j.JUG_NOM, '') = '' THEN ''
                     ELSE ISNULL(j.JUG_ABREGE, '') + ' - ' + ISNULL(j.JUG_CIVILITE, '') + ' ' + j.JUG_NOM + ' ' + ISNULL(j.JUG_PRENOM, '') END AS Juge,
                CASE WHEN ISNULL(g.Nom, '') = '' THEN ''
                     ELSE ISNULL(g.Abrege, '') + ' - ' + ISNULL(g.Civilite, '') + ' ' + g.Nom + ' ' + ISNULL(g.Prenom, '') END AS Greffier,
-               CASE WHEN ISNULL(s.AUDNCS_CHAMBRE, '') = '' THEN '' ELSE s.AUDNCS_CHAMBRE + ' - ' + ISNULL(ch.R_CHAMBRE_LIBELLE_ECRAN, '') END AS Chambre,
-               s.AUDNCS_SECTION, s.AUDNCS_TYPE_CLASSEMENT_ADMIS, CONVERT(bit, ISNULL(s.AUDNCS_PUBLIQUE, 0)) AS Publique, s.AUDNCS_AUTEUR_SUPPRESSION,
-               s.AUDNCS_DATE_SUPPRESSION, s.AUDNCS_DATE_DIFFUSION, CONVERT(bit, ISNULL(s.AUDNCS_NON_DISPONIBLE_WEB, 0)) AS NonDisponibleWeb,
-               s.AUDNCS_CHAMBRE AS CodeChambre, s.AUDNCS_CODE_CABINET AS CodeCabinetSeul, s.AUDNCS_ID_JUG AS IdJuge,
+               CASE WHEN ISNULL(s.Chambre, '') = '' THEN '' ELSE s.Chambre + ' - ' + ISNULL(ch.LibelleEcran, '') END AS Chambre,
+               s.Section, s.TypesClassementAdmis, CONVERT(bit, ISNULL(s.EstPublique, 0)) AS Publique, s.SupprimeePar,
+               s.SupprimeeLe, s.DiffuseeLe, CONVERT(bit, ISNULL(s.EstNonDisponibleWeb, 0)) AS NonDisponibleWeb,
+               s.Chambre AS CodeChambre, s.Cabinet AS CodeCabinetSeul, s.IdJuge AS IdJuge,
                COUNT(*) OVER () AS Total
-        FROM v2.AUDIENCE_CABINET_SUPPRIMEE AS s
-        LEFT JOIN v2.CODE_CABINET AS cc ON cc.R_CODECABINE_VALEUR = s.AUDNCS_CODE_CABINET
-        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.AUDNCS_ID_JUG
-        LEFT JOIN ref.GreffierAssermente AS g ON g.IdV2 = s.AUDNCS_ID_GRASS
-        LEFT JOIN v2.CHAMBRE AS ch ON ch.R_CHAMBRE_VALEUR = s.AUDNCS_CHAMBRE
+        FROM pcol.AudienceSupprimee AS s
+        LEFT JOIN pcol.Cabinet AS cc ON cc.Code = s.Cabinet
+        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.IdJuge
+        LEFT JOIN ref.GreffierAssermente AS g ON g.Id = s.IdGreffierAssermente
+        LEFT JOIN pcol.Chambre AS ch ON ch.Code = s.Chambre
         WHERE 1 = 1{where}
-        ORDER BY s.AUDNCS_DATE, s.AUDNCS_HEURE, s.AUDNCS_ID_AUDNCS
+        ORDER BY s.DateAudience, s.Heure, s.Id
         """;
 
     /// <summary>Les audiences et cabinets supprimes, au plus <paramref name="plafond"/>.</summary>
@@ -90,40 +90,40 @@ public static class LectureGestionAudiences
         if (!((audAu is null || audDu <= audAu) || (supAu is null || supDu <= supAu)))
             return new AudiencesSupprimeesLues([], 0) { Message = "La date de début ne peut être vide" };
 
-        var where = new StringBuilder($" AND s.AUDNCS_AUDIENCE = {(r.Cabinets ? 0 : 1)}");
+        var where = new StringBuilder($" AND s.EstAudience = {(r.Cabinets ? 0 : 1)}");
         var p = new List<SqlParameter>();
         void Ajouter(string sql, string nom, object valeur) { where.Append(sql); p.Add(new SqlParameter(nom, valeur)); }
         if (audDu is { } ad)
         {
             if (audAu is { } aa)
             {
-                where.Append(" AND ((s.AUDNCS_DATE >= @audDu AND s.AUDNCS_DATE <= @audAu) OR s.AUDNCS_DATE IS NULL)");
+                where.Append(" AND ((s.DateAudience >= @audDu AND s.DateAudience <= @audAu) OR s.DateAudience IS NULL)");
                 p.Add(Date("@audAu", aa, finDeJour: true));
             }
-            else where.Append(" AND s.AUDNCS_DATE = @audDu");
+            else where.Append(" AND s.DateAudience = @audDu");
             p.Add(Date("@audDu", ad, finDeJour: false));
         }
         if (supDu is { } sd)
         {
-            where.Append(" AND ((s.AUDNCS_DATE_SUPPRESSION >= @supDu AND s.AUDNCS_DATE_SUPPRESSION <= @supAu) OR s.AUDNCS_DATE_SUPPRESSION IS NULL)");
+            where.Append(" AND ((s.SupprimeeLe >= @supDu AND s.SupprimeeLe <= @supAu) OR s.SupprimeeLe IS NULL)");
             p.Add(Date("@supDu", sd, finDeJour: false));
             p.Add(Date("@supAu", supAu ?? sd, finDeJour: true));
         }
-        if (Rempli(r.Type) is { } type) Ajouter(" AND s.AUDNCS_TYPE_AUD_CAB = @type", "@type", type);
+        if (Rempli(r.Type) is { } type) Ajouter(" AND s.TypeAudience = @type", "@type", type);
         if (r.Cabinets)
         {
-            if (Rempli(r.CodeCabinet) is { } code) Ajouter(" AND s.AUDNCS_CODE_CABINET = @code", "@code", code);
-            if (r.Juge is { } juge and not 0) Ajouter(" AND s.AUDNCS_ID_JUG = @juge", "@juge", juge);
+            if (Rempli(r.CodeCabinet) is { } code) Ajouter(" AND s.Cabinet = @code", "@code", code);
+            if (r.Juge is { } juge and not 0) Ajouter(" AND s.IdJuge = @juge", "@juge", juge);
         }
         else
         {
-            if (Rempli(r.Chambre) is { } chambre) Ajouter(" AND s.AUDNCS_CHAMBRE = @chambre", "@chambre", chambre);
-            if (Rempli(r.Section) is { } section) Ajouter(" AND s.AUDNCS_SECTION = @section", "@section", section);
+            if (Rempli(r.Chambre) is { } chambre) Ajouter(" AND s.Chambre = @chambre", "@chambre", chambre);
+            if (Rempli(r.Section) is { } section) Ajouter(" AND s.Section = @section", "@section", section);
         }
         if (Rempli(r.TypeClassement) is { } c)
         {
-            where.Append(" AND (s.AUDNCS_TYPE_CLASSEMENT_ADMIS LIKE @cl1 OR s.AUDNCS_TYPE_CLASSEMENT_ADMIS LIKE @cl2"
-                         + " OR s.AUDNCS_TYPE_CLASSEMENT_ADMIS LIKE @cl3 OR s.AUDNCS_TYPE_CLASSEMENT_ADMIS = @cl)");
+            where.Append(" AND (s.TypesClassementAdmis LIKE @cl1 OR s.TypesClassementAdmis LIKE @cl2"
+                         + " OR s.TypesClassementAdmis LIKE @cl3 OR s.TypesClassementAdmis = @cl)");
             var echappe = c.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
             p.AddRange([new("@cl1", echappe + ";%"), new("@cl2", "%;" + echappe + ";%"), new("@cl3", "%;" + echappe), new("@cl", c)]);
         }
@@ -146,10 +146,10 @@ public static class LectureGestionAudiences
         while (await lu.ReadAsync(ct))
         {
             total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-            lignes.Add(new AudienceSupprimeeLue(lu["Cabinet"] is true, lu["AUDNCS_DATE"] as DateTime?, Chaine(lu, "AUDNCS_HEURE"),
-                Chaine(lu, "AUDNCS_TYPE_AUD_CAB"), Chaine(lu, "CodeCabinet"), Chaine(lu, "Juge"), Chaine(lu, "Greffier"), Chaine(lu, "Chambre"),
-                Chaine(lu, "AUDNCS_SECTION"), Chaine(lu, "AUDNCS_TYPE_CLASSEMENT_ADMIS"), lu["Publique"] is true, Chaine(lu, "AUDNCS_AUTEUR_SUPPRESSION"),
-                lu["AUDNCS_DATE_SUPPRESSION"] as DateTime?, lu["AUDNCS_DATE_DIFFUSION"] as DateTime?, lu["NonDisponibleWeb"] is true)
+            lignes.Add(new AudienceSupprimeeLue(lu["Cabinet"] is true, lu["DateAudience"] as DateTime?, Chaine(lu, "Heure"),
+                Chaine(lu, "TypeAudience"), Chaine(lu, "CodeCabinet"), Chaine(lu, "Juge"), Chaine(lu, "Greffier"), Chaine(lu, "Chambre"),
+                Chaine(lu, "Section"), Chaine(lu, "TypesClassementAdmis"), lu["Publique"] is true, Chaine(lu, "SupprimeePar"),
+                lu["SupprimeeLe"] as DateTime?, lu["DiffuseeLe"] as DateTime?, lu["NonDisponibleWeb"] is true)
             {
                 CodeChambre = Chaine(lu, "CodeChambre"), CodeCabinetSeul = Chaine(lu, "CodeCabinetSeul"), IdJuge = lu["IdJuge"] as int?,
             });

@@ -66,13 +66,13 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         string libelle;
         bool audience;
         await using (var r = await geste.LireAsync($$"""
-            SELECT a.AUDNC_AUDIENCE, {{AudiencesV2.Libelle}} AS Libelle
-            FROM v2.AUDIENCE_CABINET AS a WITH (UPDLOCK, HOLDLOCK) {{AudiencesV2.Jointures}}
-            WHERE a.AUDNC_ID_ADNC = @id
+            SELECT a.EstAudience, {{AudiencesV2.Libelle}} AS Libelle
+            FROM pcol.Audience AS a WITH (UPDLOCK, HOLDLOCK) {{AudiencesV2.Jointures}}
+            WHERE a.Id = @id
             """, ct, new SqlParameter("@id", idAudience)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"L'audience « {idAudience} » n'est pas dans la base du greffe.");
-            audience = r["AUDNC_AUDIENCE"] is true;
+            audience = r["EstAudience"] is true;
             libelle = FormeLigne.Texte(r, "Libelle");
         }
         // Un cabinet n'a pas de composition (PROC_COMPO.cs:134 ; proc_retaud.md:406).

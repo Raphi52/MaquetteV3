@@ -235,13 +235,17 @@ internal static class InjonctionsIsurv
         var (idCabinet, libelle) = cabinets.Count == 1 ? cabinets[0] : (0, "");
         int? jugeCabinet = null, greffierCabinet = null;
         var admis = "";
-        await using (var r = await geste.LireAsync("SELECT AUDNC_ID_JUG, AUDNC_ID_GRASS, AUDNC_TYPE_CLASSEMENT_ADMIS FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = @id",
-                         ct, new SqlParameter("@id", idCabinet)))
+        // Le greffier de l'audience porte l'Id V3 de ref.GreffierAssermente (cle etrangere, PCOL-001) ; la saisie et la decision (encore en v2)
+        // le designent par son identifiant V2 (IdV2), comme la liste des greffiers (PersonneAsync).
+        await using (var r = await geste.LireAsync("""
+                         SELECT a.IdJuge, g.IdV2 AS IdGreffierV2, a.TypesClassementAdmis
+                         FROM pcol.Audience AS a LEFT JOIN ref.GreffierAssermente AS g ON g.Id = a.IdGreffierAssermente WHERE a.Id = @id
+                         """, ct, new SqlParameter("@id", idCabinet)))
             if (await r.ReadAsync(ct))
             {
-                jugeCabinet = r["AUDNC_ID_JUG"] is DBNull ? null : Convert.ToInt32(r["AUDNC_ID_JUG"], CultureInfo.InvariantCulture);
-                greffierCabinet = r["AUDNC_ID_GRASS"] is DBNull ? null : Convert.ToInt32(r["AUDNC_ID_GRASS"], CultureInfo.InvariantCulture);
-                admis = FormeLigne.Texte(r, "AUDNC_TYPE_CLASSEMENT_ADMIS");
+                jugeCabinet = r["IdJuge"] is DBNull ? null : Convert.ToInt32(r["IdJuge"], CultureInfo.InvariantCulture);
+                greffierCabinet = r["IdGreffierV2"] is DBNull ? null : Convert.ToInt32(r["IdGreffierV2"], CultureInfo.InvariantCulture);
+                admis = FormeLigne.Texte(r, "TypesClassementAdmis");
             }
         var heure = S(ParametreHeure) is { Length: > 0 } h ? h : null;
         if (heure is { Length: > 5 }) return Rouge($"« {ParametreHeure} » : cinq caractères au plus (« 09:30 »).", ParametreHeure);
@@ -286,14 +290,14 @@ internal static class InjonctionsIsurv
 
         // Le cabinet a creer : les controles de la creation de PROC_CABINET (EcrivainCabinets.cs, en tete), rien n'est ecrit ici.
         bool? codeExige;
-        await using (var r = await geste.LireAsync("SELECT R_TYPEAUDCAB_PARAMETRAGE_CABINET FROM v2.TYPE_AUD_CAB WHERE R_TYPEAUDCAB_VALEUR = @t", ct,
+        await using (var r = await geste.LireAsync("SELECT AParametrageCabinet FROM pcol.TypeAudience WHERE Code = @t", ct,
                          new SqlParameter("@t", typeACreer!)))
             codeExige = await r.ReadAsync(ct) ? !r.IsDBNull(0) && r.GetBoolean(0) : null;
         if (codeExige is null) return Rouge($"« {ParametreTypeCabinet} » : « {typeACreer} » n'est pas un type de cabinet de la liste.", ParametreTypeCabinet);
         if (codeExige == true && chambre is null)
             return Rouge($"« {ParametreCabinet} » est obligatoire pour créer un cabinet de type {typeACreer} (RIG v2 l'exige pour ce type).", ParametreCabinet);
         if (chambre is not null)
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.CODE_CABINET WHERE R_CODECABINE_VALEUR = @c", ct, new SqlParameter("@c", chambre)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.Cabinet WHERE Code = @c", ct, new SqlParameter("@c", chambre)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                     return Rouge($"« {ParametreCabinet} » : « {chambre} » n'est pas un code cabinet de la liste.", ParametreCabinet);
         if (heure is null) return Rouge(CreationV2.Obligatoire(ParametreHeure) + " C'est l'heure du cabinet à créer.", ParametreHeure);
@@ -314,28 +318,32 @@ internal static class InjonctionsIsurv
         if (saisie.Creation is not { } cr) return (saisie.IdCabinet, saisie.LibelleCabinet, null);
         int? id = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) AUDNC_ID_ADNC FROM v2.AUDIENCE_CABINET
-            WHERE AUDNC_AUDIENCE = 0 AND ISNULL(AUDNC_CODE_CABINET, '') = @code AND AUDNC_DATE = @date AND AUDNC_HEURE = @heure AND AUDNC_ID_JUG = @juge
-            ORDER BY AUDNC_ID_ADNC
+            SELECT TOP (1) Id FROM pcol.Audience
+            WHERE EstAudience = 0 AND ISNULL(Cabinet, '') = @code AND DateAudience = @date AND Heure = @heure AND IdJuge = @juge
+            ORDER BY Id
             """, ct, new SqlParameter("@code", cr.Code ?? ""), new SqlParameter("@date", cr.Date), new SqlParameter("@heure", cr.Heure),
             new SqlParameter("@juge", cr.Juge)))
             if (await r.ReadAsync(ct)) id = r.GetInt32(0);
         TraceGeste? trace = null;
         if (id is null)
         {
-            id = await geste.InsererAsync("v2.AUDIENCE_CABINET", "AUDNC_ID_ADNC", new Dictionary<string, object?>
+            // Le greffier saisi est un identifiant V2 (IdV2 de ref.GreffierAssermente) : l'audience porte son Id V3 (cle etrangere).
+            int? greffier = null;
+            await using (var r = await geste.LireAsync("SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = @g", ct, new SqlParameter("@g", cr.Greffier)))
+                if (await r.ReadAsync(ct)) greffier = r.GetInt32(0);
+            id = await geste.InsererAsync("pcol.Audience", "Id", new Dictionary<string, object?>
             {
-                ["AUDNC_AUDIENCE"] = false, ["AUDNC_TYPE_AUD_CAB"] = cr.Type, ["AUDNC_CODE_CABINET"] = cr.Code, ["AUDNC_DATE"] = cr.Date,
-                ["AUDNC_HEURE"] = cr.Heure, ["AUDNC_ID_JUG"] = cr.Juge, ["AUDNC_ID_GRASS"] = cr.Greffier, ["AUDNC_NOMBRE_APPELS"] = (short)0,
-                ["AUDNC_NUM_APPEL_ATTRIB"] = false, ["AUDNC_PUBLIQUE"] = true, ["AUDNC_ETAT_AUDIENCE"] = "1", ["AUDNC_ETAT_CABINET"] = "1",
-                ["AUDNC_TOP_DIFFUSION"] = false, ["AUDNC_NON_DISPONIBLE_WEB"] = false,
+                ["EstAudience"] = false, ["TypeAudience"] = cr.Type, ["Cabinet"] = cr.Code, ["DateAudience"] = cr.Date,
+                ["Heure"] = cr.Heure, ["IdJuge"] = cr.Juge, ["IdGreffierAssermente"] = greffier, ["NombreAppels"] = (short)0,
+                ["ANumerosAppelAttribues"] = false, ["EstPublique"] = true, ["EtatAudience"] = "1", ["EtatCabinet"] = "1",
+                ["EstDiffusee"] = false, ["EstNonDisponibleWeb"] = false,
             }, ct);
             var texte = id.Value.ToString(CultureInfo.InvariantCulture);
             trace = new TraceGeste("reglage", $"le cabinet du {FormeLigne.Date(cr.Date)} à {cr.Heure}", texte, "a cree", null, cr);
         }
         string libelle;
         await using (var r = await geste.LireAsync($$"""
-            SELECT {{AudiencesV2.Libelle}} AS Libelle FROM v2.AUDIENCE_CABINET AS a {{AudiencesV2.Jointures}} WHERE a.AUDNC_ID_ADNC = @id
+            SELECT {{AudiencesV2.Libelle}} AS Libelle FROM pcol.Audience AS a {{AudiencesV2.Jointures}} WHERE a.Id = @id
             """, ct, new SqlParameter("@id", id.Value)))
             libelle = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "Libelle") : saisie.LibelleCabinet;
         return (id.Value, libelle, trace);
@@ -535,7 +543,7 @@ internal static class InjonctionsIsurv
         var appel = await EcrivainRetourAudience.InsererAppelAsync(geste, idInstance, role, 1, idCabinet, null, c.Saisie.TypeClassement,
                                                                    libelleCabinet, ct);
         if (c.Saisie.Heure is { } heure)
-            await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_HEURE_APPEL = @h WHERE APPAF_ID_APPAF = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE Id = @id", ct,
                 new SqlParameter("@h", heure), new SqlParameter("@id", int.Parse(appel.IdObjet!, CultureInfo.InvariantCulture)));
 
         // La decision d'injonction.

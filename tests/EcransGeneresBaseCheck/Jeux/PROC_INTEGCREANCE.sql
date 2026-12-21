@@ -207,9 +207,9 @@ IF NOT EXISTS (SELECT 1 FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 22021
         DATEADD(DAY, -30, CAST(GETDATE() AS date)), 1, 0, 'AMITEL', '2 RUE DU FACTURE', '38000', 'GRENOBLE');
 
 -- Le cabinet de la contestation : sa chambre CJDIV, a J+30 a 12:00 (AUDNC_AUDIENCE = 0 : un cabinet, pas une audience tenue).
-IF NOT EXISTS (SELECT 1 FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = 990101)
-    INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_CODE_CABINET, AUDNC_DATE, AUDNC_HEURE)
-    VALUES (990101, 0, 'CJDIV', '2099-01-15', '12:00');
+IF NOT EXISTS (SELECT 1 FROM pcol.Audience WHERE Id = 990101)
+    INSERT INTO pcol.Audience (Id, EstAudience, Cabinet, DateAudience, Heure, TypeAudience)
+    VALUES (990101, 0, 'CJDIV', '2099-01-15', '12:00', 'CAB');
 
 -- La creance contestee 2202104 a une adresse de creancier (lignes), comme une creance importee : sans elle, RIG v2 la refuse (HasAddress).
 UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_LIGNE_ADRESSE_CR = '1 RUE DU PORT', CRTRA_CP_CR = '38000', CRTRA_VILLE_CR = 'GRENOBLE'

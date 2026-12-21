@@ -63,24 +63,24 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
 
     // La date de delibere d'une instance (getDerniereDateDelib, :139-144), au plus tard a @ref.
     private const string DateDelib = """
-        (SELECT MAX(a.AUDNC_DATE) FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-         JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.APPAF_CODE_PLUMITIF
-         WHERE aa.APPAF_ID_INSTN = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0 AND a.AUDNC_DATE <= @ref)
+        (SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+         JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.CodePlumitif
+         WHERE aa.IdInstance = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0 AND a.DateAudience <= @ref)
         """;
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) i.INSTN_ID_INSTN AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomAffaire, d.DateDelib,
                DATEDIFF(day, d.DateDelib, @ref) AS Duree, LTRIM(RTRIM(j.JUG_NOM + ISNULL(' ' + j.JUG_PRENOM, ''))) AS Juge,
-               (SELECT TOP (1) cp.R_CODEPLUMIT_VALEUR FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-                JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.APPAF_CODE_PLUMITIF
-                WHERE aa.APPAF_ID_INSTN = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0
-                  AND a.AUDNC_DATE <= @ref ORDER BY a.AUDNC_DATE DESC) AS CodePlumitif,
+               (SELECT TOP (1) cp.R_CODEPLUMIT_VALEUR FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+                JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.CodePlumitif
+                WHERE aa.IdInstance = i.INSTN_ID_INSTN AND cp.R_CODEPLUMIT_DELIBERE = 1 AND cp.R_CODEPLUMIT_DELIBERE_REPOUSSE = 0
+                  AND a.DateAudience <= @ref ORDER BY a.DateAudience DESC) AS CodePlumitif,
                STUFF((SELECT ',' + x.INSTN_NUM_ROLE FROM v2.INSTANCE AS x
                       WHERE x.INSTN_ID_INSTN_INSTANCE_PRINCIPA = i.INSTN_ID_INSTN OR x.INSTN_ID_INSTN = i.INSTN_ID_INSTN_INSTANCE_PRINCIPA
                       ORDER BY x.INSTN_ID_INSTN FOR XML PATH('')), 1, 1, '') AS Joints,
                dj.TypeDj, dj.DateDj, dj.Localisation,
-               (SELECT TOP (1) a.AUDNC_DATE FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-                WHERE aa.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY a.AUDNC_DATE DESC) AS DerniereAudience,
+               (SELECT TOP (1) a.DateAudience FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+                WHERE aa.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC) AS DerniereAudience,
                CASE WHEN dj.IdDj IS NULL THEN 0 ELSE 1 END AS AvecDj,
                COUNT(*) OVER () AS Total
         FROM v2.INSTANCE AS i

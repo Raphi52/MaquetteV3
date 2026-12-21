@@ -76,14 +76,14 @@ public static partial class EcritureAudiences
         string libelleType;
         bool chambreExigee;
         await using (var r = await geste.LireAsync("""
-            SELECT R_TYPEAUDCAB_LIBELLE_ECRAN, R_TYPEAUDCAB_PARAMETRAGE_CHAMBRE FROM v2.TYPE_AUD_CAB
-            WHERE R_TYPEAUDCAB_VALEUR = @t AND R_TYPEAUDCAB_AUDIENCE = 1 AND R_TYPEAUDCAB_UTILISABLE_SAISIE = 1
+            SELECT LibelleEcran, AParametrageChambre FROM pcol.TypeAudience
+            WHERE Code = @t AND EstAudience = 1 AND EstUtilisableEnSaisie = 1
             """, ct, new SqlParameter("@t", type)))
         {
             if (!await r.ReadAsync(ct))
                 return IssueGeste.Refuser($"« {RoutesCreationAudience.ChampType} » : « {type} » n'est pas un type d'audience de la liste (TYPE_AUD_CAB).");
-            libelleType = FormeLigne.Texte(r, "R_TYPEAUDCAB_LIBELLE_ECRAN");
-            chambreExigee = r["R_TYPEAUDCAB_PARAMETRAGE_CHAMBRE"] is true;
+            libelleType = FormeLigne.Texte(r, "LibelleEcran");
+            chambreExigee = r["AParametrageChambre"] is true;
         }
 
         var chambre = Valeur(geste, RoutesCreationAudience.ChampChambre);
@@ -96,25 +96,25 @@ public static partial class EcritureAudiences
         else
         {
             await using var r = await geste.LireAsync("""
-                SELECT R_CHAMBRE_LIBELLE_ECRAN, R_CHAMBRE_PARAMETRAGE_SECTION FROM v2.CHAMBRE WHERE R_CHAMBRE_VALEUR = @c AND R_CHAMBRE_UTILISABLE_SAISIE = 1
+                SELECT LibelleEcran, AParametrageSection FROM pcol.Chambre WHERE Code = @c AND EstUtilisableEnSaisie = 1
                 """, ct, new SqlParameter("@c", chambre));
             if (!await r.ReadAsync(ct))
                 return IssueGeste.Refuser($"« {RoutesCreationAudience.ChampChambre} » : « {chambre} » n'est pas une chambre de la liste (CHAMBRE).");
-            libelleChambre = FormeLigne.Texte(r, "R_CHAMBRE_LIBELLE_ECRAN");
-            sectionExigee = r["R_CHAMBRE_PARAMETRAGE_SECTION"] is true;
+            libelleChambre = FormeLigne.Texte(r, "LibelleEcran");
+            sectionExigee = r["AParametrageSection"] is true;
         }
 
         // Les sections de la chambre : leur code contient celui de la chambre (OPE_CREATION_AUDIENCE.cs:84-98).
         var section = Valeur(geste, RoutesCreationAudience.ChampSection);
         var sectionsDeLaChambre = chambre.Length == 0 ? 0 : await CompterAsync(geste,
-            "SELECT COUNT(*) FROM v2.SECTION WHERE R_SECTION_UTILISABLE_SAISIE = 1 AND CHARINDEX(@c, R_SECTION_VALEUR) > 0", ct,
+            "SELECT COUNT(*) FROM pcol.Section WHERE EstUtilisableEnSaisie = 1 AND CHARINDEX(@c, Code) > 0", ct,
             new SqlParameter("@c", chambre));
         if (section.Length == 0)
         {
             if (sectionExigee && sectionsDeLaChambre > 0) return Obligatoire(RoutesCreationAudience.ChampSection);
         }
         else if (chambre.Length == 0 || await CompterAsync(geste, """
-                     SELECT COUNT(*) FROM v2.SECTION WHERE R_SECTION_VALEUR = @s AND R_SECTION_UTILISABLE_SAISIE = 1 AND CHARINDEX(@c, R_SECTION_VALEUR) > 0
+                     SELECT COUNT(*) FROM pcol.Section WHERE Code = @s AND EstUtilisableEnSaisie = 1 AND CHARINDEX(@c, Code) > 0
                      """, ct, new SqlParameter("@s", section), new SqlParameter("@c", chambre)) == 0)
             return IssueGeste.Refuser(chambre.Length == 0
                 ? $"« {RoutesCreationAudience.ChampSection} » : une section se choisit dans celles de la chambre ; aucune chambre n'est choisie."
@@ -129,7 +129,7 @@ public static partial class EcritureAudiences
                 return IssueGeste.Refuser($"{ClassementIntrouvable} ({c})");
         var admis = classements.Length == 0 ? null : string.Join(";", classements);
         if (admis is { Length: > 128 })
-            return IssueGeste.Refuser($"« {RoutesCreationAudience.ChampClassements} » : {admis.Length} caractères, la colonne en porte 128 (AUDNC_TYPE_CLASSEMENT_ADMIS).");
+            return IssueGeste.Refuser($"« {RoutesCreationAudience.ChampClassements} » : {admis.Length} caractères, la colonne en porte 128 (TypesClassementAdmis).");
 
         var publique = Oui(Valeur(geste, RoutesCreationAudience.ChampPublique), parDefaut: true);
         var nonWeb = Oui(Valeur(geste, RoutesCreationAudience.ChampNonDisponibleWeb), parDefaut: false);
@@ -140,29 +140,29 @@ public static partial class EcritureAudiences
 
         // Le doublon : AudienceCabinet.GetAudience(chambre, date, heure, section), une valeur vide = NULL (DBString, :881-905).
         if (await CompterAsync(geste, """
-                SELECT COUNT(*) FROM v2.AUDIENCE_CABINET WITH (UPDLOCK, HOLDLOCK)
-                WHERE AUDNC_AUDIENCE = 1 AND ISNULL(AUDNC_CHAMBRE, '') = @c AND AUDNC_DATE = @d AND ISNULL(AUDNC_HEURE, '') = @h
-                  AND ISNULL(AUDNC_SECTION, '') = @s
+                SELECT COUNT(*) FROM pcol.Audience WITH (UPDLOCK, HOLDLOCK)
+                WHERE EstAudience = 1 AND ISNULL(Chambre, '') = @c AND DateAudience = @d AND ISNULL(Heure, '') = @h
+                  AND ISNULL(Section, '') = @s
                 """, ct, new SqlParameter("@c", chambre), new SqlParameter("@d", s.Date), new SqlParameter("@h", heure),
                 new SqlParameter("@s", section)) > 0)
             return IssueGeste.Refuser(AudienceExistante);
 
-        var id = await geste.InsererAsync("v2.AUDIENCE_CABINET", "AUDNC_ID_ADNC", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("pcol.Audience", "Id", new Dictionary<string, object?>
         {
-            ["AUDNC_AUDIENCE"] = true,
-            ["AUDNC_TYPE_AUD_CAB"] = s.Type,
-            ["AUDNC_TYPE_CLASSEMENT_ADMIS"] = s.Classements,
-            ["AUDNC_DATE"] = s.Date,
-            ["AUDNC_HEURE"] = s.Heure,
-            ["AUDNC_NOMBRE_APPELS"] = (short)0,
-            ["AUDNC_NUM_APPEL_ATTRIB"] = false,
-            ["AUDNC_PUBLIQUE"] = s.Publique,
-            ["AUDNC_CHAMBRE"] = s.Chambre,
-            ["AUDNC_SECTION"] = s.Section,
-            ["AUDNC_ETAT_AUDIENCE"] = "1",
-            ["AUDNC_ETAT_CABINET"] = "1",
-            ["AUDNC_TOP_DIFFUSION"] = false,
-            ["AUDNC_NON_DISPONIBLE_WEB"] = s.NonDisponibleWeb,
+            ["EstAudience"] = true,
+            ["TypeAudience"] = s.Type,
+            ["TypesClassementAdmis"] = s.Classements,
+            ["DateAudience"] = s.Date,
+            ["Heure"] = s.Heure,
+            ["NombreAppels"] = (short)0,
+            ["ANumerosAppelAttribues"] = false,
+            ["EstPublique"] = s.Publique,
+            ["Chambre"] = s.Chambre,
+            ["Section"] = s.Section,
+            ["EtatAudience"] = "1",
+            ["EtatCabinet"] = "1",
+            ["EstDiffusee"] = false,
+            ["EstNonDisponibleWeb"] = s.NonDisponibleWeb,
         }, ct);
         var texteId = id.ToString(CultureInfo.InvariantCulture);
         var quoi = $"l'audience du {FormeLigne.Date(s.Date)} à {s.Heure}";

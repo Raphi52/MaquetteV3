@@ -96,7 +96,7 @@ valeur: Type de décision = T17
 valeur: Date prévue = 2001-10-01
 resultat: fait
 message: Résultat M17P posé sur 2 affaires ; 2 décisions T17 créées.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, ':', APPAF_CODE_PLUMITIF, ':', APPAF_ETAT_RETOUR), ',') WITHIN GROUP (ORDER BY APPAF_ID_APPAF) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF IN (1705521, 1705522) => 1705521:M17P:P,1705522:M17P:P
+controle: SELECT STRING_AGG(CONCAT(Id, ':', CodePlumitif, ':', EtatRetour), ',') WITHIN GROUP (ORDER BY Id) FROM pcol.AppelAffaire WHERE Id IN (1705521, 1705522) => 1705521:M17P:P,1705522:M17P:P
 controle: SELECT STRING_AGG(CONCAT(DCJDC_ID_INSTN, ':', DCJDC_NUM_ORDRE, ':', DCJDC_TYPE_DECISION, ':', CONVERT(varchar(10), DCJDC_DATE_PREVUE, 23), ':', DCJDC_CAT_DECISION, ':', CAST(DCJDC_REDIGEE_GREFFE AS int), ':', DCJDC_ETAT_REDACTION, ':', CASE WHEN LEN(DCJDC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DCJDC_ID_INSTN, DCJDC_NUM_ORDRE) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN IN (1705021, 1705022) AND DCJDC_ID_DCJDC <> 1705402 => 1705021:1:T17:2001-10-01:I:1:0:guid,1705022:4:T17:2001-10-01:I:1:0:guid
 # T17 n'a pas de réglage d'édition (R_TYPEDECISI_PARAMETRE_EDITION vide, DecisionJudiciaire.cs:1661) : aucune édition, donc aucune
 # demande MPCS (le journal des gestes la remplace). Jumeau : bloc 27 (T17E, réglage ED17DJ).
@@ -117,7 +117,7 @@ valeur: Résultat = M17N
 valeur: Type de décision = T17
 resultat: fait
 message: Résultat M17N posé sur 1 affaire ; aucune décision ajoutée (déjà délibérées).
-controle: SELECT CONCAT(APPAF_CODE_PLUMITIF, ':', APPAF_ETAT_RETOUR) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1705526 => M17N:M
+controle: SELECT CONCAT(CodePlumitif, ':', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1705526 => M17N:M
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1705026 => 1
 # La fiche de l'affaire dépliée (FichesAudienceV2.cs) : le résultat posé, et la décision déjà délibérée à cet appel (1705401,
 # DecisionsJudiciairesDeliberés, AppelAffaire.cs:315-322 ; sans date ni date prévue). L'instance n'a pas de PC dans le jeu.
@@ -149,13 +149,13 @@ resultat: refuse
 message: L'audience du rôle 2026P17532 n'a pas de composition n° 2.
 ---
 # 17. La composition n° 1 sur deux audiences : chaque appel reçoit celle de SON audience (AffectComposition, :1547-1555 :
-#     APPAF_ID_CMAUD), 1705131 et 1705133 ; aucun résultat, l'appel reste non traité.
+#     IdComposition), 1705131 et 1705133 ; aucun résultat, l'appel reste non traité.
 geste: Decider Valider la décision
 ids: 1705531,1705532
 valeur: Composition = 1
 resultat: fait
 message: Composition n° 1 posée sur 2 affaires.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, ':', APPAF_ID_CMAUD, ':', ISNULL(APPAF_CODE_PLUMITIF, '-'), ':', APPAF_ETAT_RETOUR), ',') WITHIN GROUP (ORDER BY APPAF_ID_APPAF) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF IN (1705531, 1705532) => 1705531:1705131:-:A,1705532:1705133:-:A
+controle: SELECT STRING_AGG(CONCAT(Id, ':', IdComposition, ':', ISNULL(CodePlumitif, '-'), ':', EtatRetour), ',') WITHIN GROUP (ORDER BY Id) FROM pcol.AppelAffaire WHERE Id IN (1705531, 1705532) => 1705531:1705131:-:A,1705532:1705133:-:A
 # Relu dans la fiche : la composition n° 1 de l'audience (la colonne « Compo. », OPE_LIST_APPEL_AFFAIRE.cs:583) ; pas encore de
 # prochain appel ni de décision délibérée. Jumeau : bloc 25 (le prochain appel posé).
 fiche: 1705531
@@ -171,13 +171,13 @@ valeur: Type de classement = TM17
 resultat: refuse
 message: « Prochaine audience » n'est pas une date : « pas une date ».
 ---
-# 19. Une prochaine audience sans type de classement : APPAF_TYPE_CLASSEMENT est NOT NULL (APPEL_AFFAIRE.sql:7), RIG v2 le saisit
+# 19. Une prochaine audience sans type de classement : TypeClassement est NOT NULL (APPEL_AFFAIRE.sql:7), RIG v2 le saisit
 #     avec l'appel (OPE_APP_AFFAIRE). Jumeau : bloc 25.
 geste: Decider Valider la décision
 ids: 1705531
 valeur: Prochaine audience = 2001-10-17
 resultat: refuse
-message: « Type de classement » est obligatoire pour le prochain appel (APPEL_AFFAIRE.APPAF_TYPE_CLASSEMENT).
+message: « Type de classement » est obligatoire pour le prochain appel (APPEL_AFFAIRE.TypeClassement).
 ---
 # 20. Un type de classement absent de la base du greffe (la liste de OPE_APP_AFFAIRE lit TYPE_CLASSEMENT). Jumeau : bloc 25 (TM17).
 geste: Decider Valider la décision
@@ -229,8 +229,8 @@ valeur: Prochaine audience = 2001-10-17
 valeur: Type de classement = TM17
 resultat: fait
 message: 1 prochain appel à l'Audience du 17/10/2001 à 09:00 - Chambre Chambre PC libre (M17B), 1 déjà appelée à une audience à venir.
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1705031 AND APPAF_ID_ADNC = 1705124 AND APPAF_NUM_ORDRE = 2 AND APPAF_TYPE_CLASSEMENT = 'TM17' AND APPAF_ETAT_RETOUR = 'A' AND APPAF_ETAT_PREPARATION = '0' AND APPAF_ID_CMAUD IS NULL AND APPAF_CODE_PLUMITIF IS NULL => 1
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1705033 => 2
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = 1705031 AND IdAudience = 1705124 AND NumeroOrdre = 2 AND TypeClassement = 'TM17' AND EtatRetour = 'A' AND EtatPreparation = '0' AND IdComposition IS NULL AND CodePlumitif IS NULL => 1
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = 1705033 => 2
 # Relu dans la fiche de 1705531 : le prochain appel posé, le 17/10/2001 (jumeau du bloc 17, où il était vide).
 fiche: 1705531
 Prochain appel › Prochain appel = 17/10/2001

@@ -227,8 +227,10 @@ public static class MoteurImport
             foreach (var c in t.Colonnes.Where(c => c.EstMontant && !r.Table.Sommes.Any(s => Egal(s.Colonne, c.Nom))))
                 refus.Add($"{t.Nom}.{c.Nom} : montant (decimal(19,4)) sans controle de somme (TableImport.Sommes)");
             foreach (var c in r.Table.Sommes.Select(s => s.Colonne).Concat(r.Table.Numeros.Select(n => n.Colonne)).Concat(r.Table.Liens.Select(l => l.Colonne))
-                                .Where(c => t.Colonne(c) is null))
+                                .Concat(r.Table.Jours.Select(j => j.Colonne)).Where(c => t.Colonne(c) is null))
                 refus.Add($"{r.Table.Nom} : controle sur la colonne « {c} », absente de {t.Nom}");
+            foreach (var j in r.Table.Jours.Select(j => t.Colonne(j.Colonne)).OfType<ColonneV3>().Where(c => c.Type is not ("date" or "datetime2")))
+                refus.Add($"{t.Nom}.{j.Nom} : controle de jour sur une colonne {j.Type} (attendu date ou datetime2 : regles.md § 1)");
             foreach (var l in r.Table.Liens.Where(l => t.Colonne(l.Colonne) is not null))
             {
                 var cle = t.Cles.FirstOrDefault(k => Egal(k.Colonne, l.Colonne));

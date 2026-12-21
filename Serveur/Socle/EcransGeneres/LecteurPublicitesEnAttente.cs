@@ -43,23 +43,23 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) p.EVNPA_ID_EVNPA AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant, pc.PRCLL_NUM_PC AS NumPc,
-               p.EVNPA_CODE_EVE_PRO AS Code, ap.AUDNC_DATE AS DateEp, p.EVNPA_DATE_PACT AS DatePact,
+               p.EVNPA_CODE_EVE_PRO AS Code, ap.DateAudience AS DateEp, p.EVNPA_DATE_PACT AS DatePact,
                CONVERT(bit, CASE WHEN p.EVNPA_TEXTE_MOF IS NULL THEN 0 ELSE 1 END) AS Mof,
                CONVERT(bit, CASE WHEN p.EVNPA_TEXTE_BODACC IS NULL THEN 0 ELSE 1 END) AS Bodacc, p.EVNPA_NOM_JAL AS Jal,
                CONVERT(bit, CASE WHEN p.EVNPA_ID_EVNPR_INST IS NULL AND p.EVNPA_ID_EVNPR_PC IS NULL THEN 0 ELSE 1 END) AS Cree,
-               ad.APPAF_CODE_PLUMITIF AS Resultat, {{AudiencesV2.Libelle}} AS Audience,
+               ad.CodePlumitif AS Resultat, {{AudiencesV2.Libelle}} AS Audience,
                COUNT(*) OVER () AS Total
         FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS p
-        JOIN v2.APPEL_AFFAIRE AS ad ON ad.APPAF_ID_APPAF = p.EVNPA_ID_APPAF_DELIBERER
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.APPAF_ID_INSTN
+        JOIN pcol.AppelAffaire AS ad ON ad.Id = p.EVNPA_ID_APPAF_DELIBERER
+        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.IdInstance
         JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-        JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = ad.APPAF_ID_ADNC
-        LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ad.APPAF_TYPE_CLASSEMENT
-        LEFT JOIN v2.APPEL_AFFAIRE AS apr ON apr.APPAF_ID_APPAF = p.EVNPA_ID_APPAF_PRONONCER
-        LEFT JOIN v2.AUDIENCE_CABINET AS ap ON ap.AUDNC_ID_ADNC = apr.APPAF_ID_ADNC
+        JOIN pcol.Audience AS a ON a.Id = ad.IdAudience
+        LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ad.TypeClassement
+        LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.EVNPA_ID_APPAF_PRONONCER
+        LEFT JOIN pcol.Audience AS ap ON ap.Id = apr.IdAudience
         {{AudiencesV2.Jointures}}
         WHERE p.EVNPA_DATE_TRAITEMENT IS NULL /*filtre*/
-        ORDER BY a.AUDNC_DATE DESC, a.AUDNC_ID_ADNC, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0), ad.APPAF_NUM_APPEL, i.INSTN_NUM_ROLE, p.EVNPA_ID_EVNPA
+        ORDER BY a.DateAudience DESC, a.Id, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0), ad.NumeroAppel, i.INSTN_NUM_ROLE, p.EVNPA_ID_EVNPA
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -72,13 +72,13 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
         // Le jour de l'audience : celle du delibere ou celle du prononce (la publicite est montree aux deux audiences par RIG v2, :442-443).
         if (AudiencesV2.Date(recherche.Critere(CritereDate)) is { } jour)
         {
-            filtre += " AND ((a.AUDNC_DATE >= @du AND a.AUDNC_DATE < @au) OR (ap.AUDNC_DATE >= @du AND ap.AUDNC_DATE < @au))";
+            filtre += " AND ((a.DateAudience >= @du AND a.DateAudience < @au) OR (ap.DateAudience >= @du AND ap.DateAudience < @au))";
             parametres.Add(new SqlParameter("@du", jour.Date));
             parametres.Add(new SqlParameter("@au", jour.Date.AddDays(1)));
         }
         if (recherche.Critere(CritereChambre) is { Length: > 0 } chambre)
         {
-            filtre += " AND (a.AUDNC_CHAMBRE = @chambre OR a.AUDNC_SECTION = @chambre OR ch.R_CHAMBRE_LIBELLE_ECRAN LIKE @chambreLike OR se.R_SECTION_LIBELLE_ECRAN LIKE @chambreLike)";
+            filtre += " AND (a.Chambre = @chambre OR a.Section = @chambre OR ch.LibelleEcran LIKE @chambreLike OR se.LibelleEcran LIKE @chambreLike)";
             parametres.Add(new SqlParameter("@chambre", chambre));
             parametres.Add(new SqlParameter("@chambreLike", FormeLigne.Contient(chambre)));
         }

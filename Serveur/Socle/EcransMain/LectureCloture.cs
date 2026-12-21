@@ -239,7 +239,7 @@ public static class LectureCloture
         SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, i.INSTN_DATE_ENROLEMENT,
                ISNULL(ap.R_CODEACTEPR_LIBELLE_ECRAN, ISNULL(i.INSTN_CODE_ACTE_PROCE, '')) AS Acte, dem.Designation AS Demandeur,
                CASE WHEN def.Nombre > 1 THEN '[' + CONVERT(varchar(10), def.Nombre) + '] ' ELSE '' END + ISNULL(def.Designation, '') AS Defendeur,
-               app.AUDNC_DATE, app.AUDNC_HEURE, app.AUDNC_CHAMBRE, app.APPAF_TYPE_CLASSEMENT, app.APPAF_HEURE_APPEL,
+               app.DateAudience, app.Heure, app.Chambre, app.TypeClassement, app.HeureAppel,
                conv.EVNPR_CODE_EVE_PRO AS Convocation, conv.EVNPR_DATE AS DateConvocation, {huissier} AS HuissierConvocation,
                (SELECT MAX(e.EVNPR_DATE) FROM v2.EVENEMENT_PROCEDURE AS e
                 WHERE e.EVNPR_ID_PRCLL = p.PRCLL_ID_PRCLL AND e.EVNPR_CODE_EVE_PRO LIKE '4CLO%' AND e.EVNPR_SURVENU = 1) AS ExamenSurvenu,
@@ -251,9 +251,9 @@ public static class LectureCloture
                      WHERE pr.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pr.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS dem
         OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation, COUNT(*) OVER () AS Nombre FROM v2.PARTIE AS pr
                      WHERE pr.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pr.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS def
-        OUTER APPLY (SELECT TOP (1) a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_CHAMBRE, aa.APPAF_TYPE_CLASSEMENT, aa.APPAF_HEURE_APPEL
-                     FROM v2.APPEL_AFFAIRE AS aa LEFT JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-                     WHERE aa.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY aa.APPAF_NUM_ORDRE, aa.APPAF_ID_APPAF) AS app
+        OUTER APPLY (SELECT TOP (1) a.DateAudience, a.Heure, a.Chambre, aa.TypeClassement, aa.HeureAppel
+                     FROM pcol.AppelAffaire AS aa LEFT JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+                     WHERE aa.IdInstance = i.INSTN_ID_INSTN ORDER BY aa.NumeroOrdre, aa.Id) AS app
         OUTER APPLY (SELECT TOP (1) e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE FROM v2.EVENEMENT_PROCEDURE AS e
                      WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_SURVENU = 1 AND e.EVNPR_CODE_EVE_PRO IN (@conv1, @conv2, @conv3)
                      ORDER BY e.EVNPR_DATE DESC, e.EVNPR_ID_EVNPR DESC) AS conv
@@ -307,8 +307,8 @@ public static class LectureCloture
             string T(string c) => FormeLigne.Texte(r, c).Trim();
             lignes.Add(new EnrolementClotureLu(Convert.ToInt32(r["INSTN_ID_INSTN"], CultureInfo.InvariantCulture), T("INSTN_NUM_ROLE"),
                 T("INSTN_NUM_REP_GENERAL"), Convert.ToInt32(r["PRCLL_ID_PRCLL"], CultureInfo.InvariantCulture), T("PRCLL_NUM_PC"), T("Demandeur"),
-                T("Defendeur"), T("Acte"), FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"), FormeLigne.DateDe(r, "AUDNC_DATE"), T("AUDNC_HEURE"),
-                T("AUDNC_CHAMBRE"), T("APPAF_TYPE_CLASSEMENT"), T("APPAF_HEURE_APPEL"), T("Convocation"), FormeLigne.DateDe(r, "DateConvocation"),
+                T("Defendeur"), T("Acte"), FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"), FormeLigne.DateDe(r, "DateAudience"), T("Heure"),
+                T("Chambre"), T("TypeClassement"), T("HeureAppel"), T("Convocation"), FormeLigne.DateDe(r, "DateConvocation"),
                 FormeLigne.DateDe(r, "ExamenSurvenu"), T("HuissierConvocation")));
         }
         return new EnrolementsClotureLus([.. lignes], total);

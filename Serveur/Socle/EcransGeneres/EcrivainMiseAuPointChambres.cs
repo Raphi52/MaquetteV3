@@ -185,7 +185,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         {
             if (AudiencesV2.Date(saisiProchaine) is not { } jour) return IssueGeste.Refuser(new ChampEnErreur(ParametreProchaine, $"« {ParametreProchaine} » n'est pas une date : « {saisiProchaine} »."));
             if (saisiClassement.Length == 0)
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreClassement, $"« {ParametreClassement} » est obligatoire pour le prochain appel (APPEL_AFFAIRE.APPAF_TYPE_CLASSEMENT)."));
+                return IssueGeste.Refuser(new ChampEnErreur(ParametreClassement, $"« {ParametreClassement} » est obligatoire pour le prochain appel (APPEL_AFFAIRE.TypeClassement)."));
             if (!await ClassementExisteAsync(geste, saisiClassement, ct))
                 return IssueGeste.Refuser(new ChampEnErreur(ParametreClassement, $"Le type de classement « {saisiClassement} » n'est pas dans la base du greffe."));
             var trouvees = await EcrivainRetourAudience.AudiencesDuJourAsync(geste, jour, audience: true, chambre: null, ct);
@@ -316,9 +316,9 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     private static async Task<TraceGeste> PoserCompositionAsync(GesteEnCours geste, Appel a, int idComposition, CancellationToken ct)
     {
         int? avant;
-        await using (var r = await geste.LireAsync("SELECT APPAF_ID_CMAUD FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = @id", ct, new SqlParameter("@id", a.Id)))
+        await using (var r = await geste.LireAsync("SELECT IdComposition FROM pcol.AppelAffaire WHERE Id = @id", ct, new SqlParameter("@id", a.Id)))
             avant = await r.ReadAsync(ct) && r.GetValue(0) is not DBNull ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
-        await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_ID_CMAUD = @c WHERE APPAF_ID_APPAF = @id", ct,
+        await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET IdComposition = @c WHERE Id = @id", ct,
             new SqlParameter("@c", idComposition), new SqlParameter("@id", a.Id));
         return new TraceGeste("affaire", $"l'appel du rôle {a.Role}", a.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
             new { Composition = avant }, new { Composition = idComposition });
@@ -338,7 +338,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
                                                              CancellationToken ct)
     {
         int ordre;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(APPAF_NUM_ORDRE), 0) + 1 FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @i", ct,
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(NumeroOrdre), 0) + 1 FROM pcol.AppelAffaire WHERE IdInstance = @i", ct,
                          new SqlParameter("@i", a.IdInstance)))
         {
             await r.ReadAsync(ct);
@@ -355,7 +355,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     private static async Task<TraceGeste> PoserResultatAsync(GesteEnCours geste, Appel a, EcrivainRetourAudience.CodePlumitif code, CancellationToken ct)
     {
         var etat = code.Prononce ? "P" : "M";
-        await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_CODE_PLUMITIF = @code, APPAF_ETAT_RETOUR = @etat WHERE APPAF_ID_APPAF = @id", ct,
+        await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET CodePlumitif = @code, EtatRetour = @etat WHERE Id = @id", ct,
             new SqlParameter("@code", code.Code), new SqlParameter("@etat", etat), new SqlParameter("@id", a.Id));
         return new TraceGeste("affaire", $"l'appel du rôle {a.Role}", a.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
             new { Resultat = a.CodePlumitif, EtatRetour = a.EtatRetour }, new { Resultat = code.Code, EtatRetour = etat });
@@ -467,22 +467,22 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT aa.APPAF_ID_APPAF, aa.APPAF_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_TYPE_INSTANCE,
-                   CONVERT(bit, CASE WHEN i.INSTN_ID_PRCLL IS NULL THEN 0 ELSE 1 END) AS AvecPc, aa.APPAF_CODE_PLUMITIF, aa.APPAF_ETAT_RETOUR,
-                   a.AUDNC_ID_ADNC, a.AUDNC_DATE, a.AUDNC_HEURE, CONVERT(bit, ISNULL(ch.R_CHAMBRE_AVEC_COMPO, 0)) AS AvecCompo,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Compositions,
-                   (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.APPAF_ID_APPAF) AS Deliberees
-            FROM v2.APPEL_AFFAIRE AS aa WITH (UPDLOCK, HOLDLOCK)
-            JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
-            LEFT JOIN v2.CHAMBRE AS ch ON ch.R_CHAMBRE_VALEUR = a.AUDNC_CHAMBRE
-            WHERE aa.APPAF_ID_APPAF = @id
+            SELECT aa.Id, aa.IdInstance, i.INSTN_NUM_ROLE, i.INSTN_TYPE_INSTANCE,
+                   CONVERT(bit, CASE WHEN i.INSTN_ID_PRCLL IS NULL THEN 0 ELSE 1 END) AS AvecPc, aa.CodePlumitif, aa.EtatRetour,
+                   a.Id AS IdAudience, a.DateAudience, a.Heure, CONVERT(bit, ISNULL(ch.AComposition, 0)) AS AvecCompo,
+                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions,
+                   (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.Id) AS Deliberees
+            FROM pcol.AppelAffaire AS aa WITH (UPDLOCK, HOLDLOCK)
+            JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
+            WHERE aa.Id = @id
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
-        return new Appel(n, Convert.ToInt32(r["APPAF_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
-            FormeLigne.Texte(r, "INSTN_TYPE_INSTANCE"), r["AvecPc"] is true, Opt("APPAF_CODE_PLUMITIF"), FormeLigne.Texte(r, "APPAF_ETAT_RETOUR"),
-            Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture), FormeLigne.DateDe(r, "AUDNC_DATE"), Opt("AUDNC_HEURE"), r["AvecCompo"] is true,
+        return new Appel(n, Convert.ToInt32(r["IdInstance"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
+            FormeLigne.Texte(r, "INSTN_TYPE_INSTANCE"), r["AvecPc"] is true, Opt("CodePlumitif"), FormeLigne.Texte(r, "EtatRetour"),
+            Convert.ToInt32(r["IdAudience"], CultureInfo.InvariantCulture), FormeLigne.DateDe(r, "DateAudience"), Opt("Heure"), r["AvecCompo"] is true,
             Convert.ToInt32(r["Compositions"], CultureInfo.InvariantCulture), Convert.ToInt32(r["Deliberees"], CultureInfo.InvariantCulture));
     }
 }

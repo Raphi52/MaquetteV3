@@ -29,9 +29,9 @@ internal static class FluxLrar
             LEFT JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=CASE WHEN ev.EVNPR_ID_INSTN IS NULL THEN ev.EVNPR_ID_PRCLL ELSE i.INSTN_ID_PRCLL END
             LEFT JOIN v2.PREVENTION pr ON pr.PREVE_ID_PREVE=CASE WHEN ev.EVNPR_ID_INSTN IS NULL THEN ev.EVNPR_ID_PREVE ELSE i.INSTN_ID_PREVE END
             LEFT JOIN v2.MESURE m ON m.MSINS_ID_MSINS=ev.EVNPR_ID_MSINS
-            OUTER APPLY (SELECT TOP (1) CONVERT(varchar(10),c.AUDNC_DATE,103)+ISNULL(' (ch. '+c.AUDNC_CHAMBRE+')','') Audience
-                         FROM v2.APPEL_AFFAIRE p JOIN v2.AUDIENCE_CABINET c ON c.AUDNC_ID_ADNC=p.APPAF_ID_ADNC
-                         WHERE p.APPAF_ID_INSTN=i.INSTN_ID_INSTN ORDER BY c.AUDNC_DATE DESC) a
+            OUTER APPLY (SELECT TOP (1) CONVERT(varchar(10),c.DateAudience,103)+ISNULL(' (ch. '+c.Chambre+')','') Audience
+                         FROM pcol.AppelAffaire p JOIN pcol.Audience c ON c.Id=p.IdAudience
+                         WHERE p.IdInstance=i.INSTN_ID_INSTN ORDER BY c.DateAudience DESC) a
             WHERE de.DMNED_ID_DMNED=@id
             """, ct, ("@id", e.Id), ("@evenement", evenement));
         if (ligne is null) return null;

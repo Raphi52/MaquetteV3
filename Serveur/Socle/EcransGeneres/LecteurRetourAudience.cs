@@ -44,24 +44,24 @@ internal sealed class LecteurRetourAudience : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre, CritereMode];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) aa.APPAF_ID_APPAF AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant,
-               aa.APPAF_NUM_APPEL AS NumAppel, aa.APPAF_TYPE_CLASSEMENT AS TypeClassement, aa.APPAF_CODE_PLUMITIF AS Resultat,
+        SELECT TOP (@plafond) aa.Id AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant,
+               aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, aa.CodePlumitif AS Resultat,
                CONVERT(bit, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0)) AS Prononce, {{AudiencesV2.Libelle}} AS Audience,
-               (SELECT TOP (1) a2.AUDNC_DATE FROM v2.APPEL_AFFAIRE AS aa2
-                JOIN v2.AUDIENCE_CABINET AS a2 ON a2.AUDNC_ID_ADNC = aa2.APPAF_ID_ADNC AND a2.AUDNC_DATE > a.AUDNC_DATE
-                WHERE aa2.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY a2.AUDNC_DATE) AS ProchainAppel,
+               (SELECT TOP (1) a2.DateAudience FROM pcol.AppelAffaire AS aa2
+                JOIN pcol.Audience AS a2 ON a2.Id = aa2.IdAudience AND a2.DateAudience > a.DateAudience
+                WHERE aa2.IdInstance = i.INSTN_ID_INSTN ORDER BY a2.DateAudience) AS ProchainAppel,
                {{Composition}} AS Compo,
                CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS e
-                                 WHERE e.EVNPA_ID_APPAF_DELIBERER = aa.APPAF_ID_APPAF OR e.EVNPA_ID_APPAF_PRONONCER = aa.APPAF_ID_APPAF)
+                                 WHERE e.EVNPA_ID_APPAF_DELIBERER = aa.Id OR e.EVNPA_ID_APPAF_PRONONCER = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
                COUNT(*) OVER () AS Total
-        FROM v2.AUDIENCE_CABINET AS a
-        JOIN v2.APPEL_AFFAIRE AS aa ON aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
-        JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.APPAF_TYPE_CLASSEMENT
+        FROM pcol.Audience AS a
+        JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
+        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+        JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.TypeClassement
         {{AudiencesV2.Jointures}}
         WHERE /*filtre*/
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC, aa.APPAF_NUM_APPEL, i.INSTN_NUM_ROLE, aa.APPAF_ID_APPAF
+        ORDER BY a.DateAudience, a.Heure, a.Id, aa.NumeroAppel, i.INSTN_NUM_ROLE, aa.Id
         """;
 
     // fix-ok: mesure du 27/11/2026 (copie de dev, serveur 5221) -- apres « Valider la décision » avec « Composition » = 3 sur
@@ -72,7 +72,7 @@ internal sealed class LecteurRetourAudience : IRechercheEcran, IFicheEcran
     /// de l'appel, pour une audience seulement (la colonne est masquee pour un cabinet, :543). Lue aussi par la mise au point des
     /// chambres, dont les lignes sont celles de la meme grille.</summary>
     internal const string Composition =
-        "CASE WHEN a.AUDNC_AUDIENCE = 1 THEN (SELECT TOP (1) cmp.CMPST_NUM_ORDRE FROM v2.COMPOSITION AS cmp WHERE cmp.CMPST_ID_CMAUD = aa.APPAF_ID_CMAUD) END";
+        "CASE WHEN a.EstAudience = 1 THEN (SELECT TOP (1) cmp.CMPST_NUM_ORDRE FROM v2.COMPOSITION AS cmp WHERE cmp.CMPST_ID_CMAUD = aa.IdComposition) END";
 
     /// <summary>« composition n° 2 » quand l'appel en a une (la colonne <see cref="Composition"/>, lue sous le nom Compo).</summary>
     internal static string? TexteComposition(SqlDataReader r) => r["Compo"] is DBNull ? null : $"composition n° {r["Compo"]}";

@@ -37,17 +37,17 @@ internal sealed class LecteurMiseAuPointChambres : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) aa.APPAF_ID_APPAF AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant,
-               aa.APPAF_NUM_APPEL AS NumAppel, aa.APPAF_TYPE_CLASSEMENT AS TypeClassement, pc.PRCLL_NUM_PC AS NumeroPc,
+        SELECT TOP (@plafond) aa.Id AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant,
+               aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, pc.PRCLL_NUM_PC AS NumeroPc,
                {{AudiencesV2.Libelle}} AS Audience, {{LecteurRetourAudience.Composition}} AS Compo, COUNT(*) OVER () AS Total
-        FROM v2.AUDIENCE_CABINET AS a
-        JOIN v2.APPEL_AFFAIRE AS aa ON aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
-        JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.APPAF_TYPE_CLASSEMENT
+        FROM pcol.Audience AS a
+        JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
+        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+        JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.TypeClassement
         LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
         {{AudiencesV2.Jointures}}
-        WHERE i.INSTN_ID_PRCLL IS NOT NULL AND aa.APPAF_CODE_PLUMITIF IS NULL AND /*filtre*/
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC, aa.APPAF_NUM_APPEL, i.INSTN_NUM_ROLE, aa.APPAF_ID_APPAF
+        WHERE i.INSTN_ID_PRCLL IS NOT NULL AND aa.CodePlumitif IS NULL AND /*filtre*/
+        ORDER BY a.DateAudience, a.Heure, a.Id, aa.NumeroAppel, i.INSTN_NUM_ROLE, aa.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

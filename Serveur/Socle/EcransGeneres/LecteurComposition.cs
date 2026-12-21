@@ -37,18 +37,18 @@ internal sealed class LecteurComposition : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) a.AUDNC_ID_ADNC AS Id, {{AudiencesV2.Libelle}} AS Audience,
-               (SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS aa WHERE aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC) AS Affaires,
-               (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Compositions,
-               (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC
+        SELECT TOP (@plafond) a.Id AS Id, {{AudiencesV2.Libelle}} AS Audience,
+               (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires,
+               (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions,
+               (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id
                   AND NOT EXISTS (SELECT 1 FROM v2.SIEGER AS s WHERE s.SGR_ID_CMAUD = c.CMPST_ID_CMAUD)) AS SansJuge,
                (SELECT COUNT(*) FROM v2.COMPOSITION AS c JOIN v2.SIEGER AS s ON s.SGR_ID_CMAUD = c.CMPST_ID_CMAUD
-                WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Juges,
+                WHERE c.CMPST_ID_ADNC = a.Id) AS Juges,
                COUNT(*) OVER () AS Total
-        FROM v2.AUDIENCE_CABINET AS a
+        FROM pcol.Audience AS a
         {{AudiencesV2.Jointures}}
         WHERE /*filtre*/
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+        ORDER BY a.DateAudience, a.Heure, a.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

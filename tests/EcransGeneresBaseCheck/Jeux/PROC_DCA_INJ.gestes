@@ -141,7 +141,7 @@ resultat: refuse
 message: « Type du cabinet à créer » : « ZZ18 » n'est pas un type de cabinet de la liste.
 erreur: Type du cabinet à créer = « Type du cabinet à créer » : « ZZ18 » n'est pas un type de cabinet de la liste.
 ---
-# 8. FAIT : le cabinet du 16/02/2099 a 10:00 est CREE (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 : AUDNC_AUDIENCE 0, type L14T2,
+# 8. FAIT : le cabinet du 16/02/2099 a 10:00 est CREE (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 : EstAudience 0, type L14T2,
 #    code L14C2, juge JGB18, greffier GRI18) et l'injonction y est appelee. Le defendeur porte la designation d'usage de son inscrit PM
 #    avec sa forme (« la SAS INJ EPSILON ») et l'adresse de son siege SPM (1800696, l'etablissement referent).
 geste: Agir Générer les injonctions
@@ -156,8 +156,8 @@ valeur: Date prévue = 2099-02-16
 valeur: Type du cabinet à créer = L14T2
 resultat: fait
 message: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP00006 · cabinet L14T2 du 16/02/2099 à 10:00 (créé) · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
-controle: SELECT COUNT(*) FROM v2.AUDIENCE_CABINET WHERE AUDNC_AUDIENCE = 0 AND AUDNC_DATE = '20990216' AND AUDNC_HEURE = '10:00' AND AUDNC_CODE_CABINET = 'L14C2' AND AUDNC_TYPE_AUD_CAB = 'L14T2' AND AUDNC_ID_JUG = 1800062 AND AUDNC_ID_GRASS = 1800071 => 1
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a JOIN v2.AUDIENCE_CABINET AS c ON c.AUDNC_ID_ADNC = a.APPAF_ID_ADNC JOIN rcs.Relance AS r ON r.IdInstance = a.APPAF_ID_INSTN WHERE r.IdDiligence = 1800665 AND c.AUDNC_DATE = '20990216' AND a.APPAF_TYPE_CLASSEMENT = 'CJ' => 1
+controle: SELECT COUNT(*) FROM pcol.Audience WHERE EstAudience = 0 AND DateAudience = '20990216' AND Heure = '10:00' AND Cabinet = 'L14C2' AND TypeAudience = 'L14T2' AND IdJuge = 1800062 AND IdGreffierAssermente = (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 1800071) => 1
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire AS a JOIN pcol.Audience AS c ON c.Id = a.IdAudience JOIN rcs.Relance AS r ON r.IdInstance = a.IdInstance WHERE r.IdDiligence = 1800665 AND c.DateAudience = '20990216' AND a.TypeClassement = 'CJ' => 1
 controle: SELECT p.PRT_DESIGNATION + '|' + CAST(p.PRT_ID_ADRBS AS varchar(10)) FROM v2.PARTIE AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1800665 AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ EPSILON|1800696
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT + ':' + ISNULL(e.DMNED_LOT, '-') + ':' + CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '%LISTE[_]ENTITE[_]DESTINATION%' THEN 'liste' ELSE 'sans liste' END, ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE d.DMND_ID_DSRCS = 1800605 => ORDONNANCE INJONCTION DCA 18:-:sans liste / AVIS INJONCTION DCA 18:-:sans liste
 ---

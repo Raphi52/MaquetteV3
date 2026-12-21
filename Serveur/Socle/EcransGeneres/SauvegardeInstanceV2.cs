@@ -101,12 +101,12 @@ internal static class SauvegardeInstanceV2
         if (touchees != 1) throw new InvalidOperationException($"Instance {idInstance} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
 
         // Le reste du declencheur : les audiences des appels de l'instance repartent a la diffusion.
-        if (majInfog && (await RelancesRsurv.ColonnesAsync(geste, "v2.AUDIENCE_CABINET", ct)).Contains("AUDNC_TOP_DIFFUSION")
-            && (await RelancesRsurv.ColonnesAsync(geste, "v2.APPEL_AFFAIRE", ct)).Count > 0)
-            // Sans alias : la garde d'ecriture du socle lit la table ecrite apres UPDATE (v2.* seulement).
+        if (majInfog && (await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct)).Contains("EstDiffusee")
+            && (await RelancesRsurv.ColonnesAsync(geste, "pcol.AppelAffaire", ct)).Count > 0)
+            // Sans alias : la garde d'ecriture du socle lit la table ecrite apres UPDATE (schemas de EcrivainEcran.SchemasEcrits).
             await geste.EcrireAsync("""
-                UPDATE v2.AUDIENCE_CABINET SET AUDNC_TOP_DIFFUSION = 0
-                WHERE AUDNC_TOP_DIFFUSION <> 0 AND AUDNC_ID_ADNC IN (SELECT APPAF_ID_ADNC FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @id)
+                UPDATE pcol.Audience SET EstDiffusee = 0
+                WHERE EstDiffusee <> 0 AND Id IN (SELECT p.IdAudience FROM pcol.AppelAffaire AS p WHERE p.IdInstance = @id)
                 """, ct, new SqlParameter("@id", idInstance));
 
         // MAJNomInstance : le nom courant vide ou « aucune partie » se refait des parties.

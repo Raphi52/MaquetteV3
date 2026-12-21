@@ -54,8 +54,8 @@ public static class LectureRedaction
                ISNULL(co.R_CONTRADICT_LIBELLE_ECRAN, ISNULL(d.DCJDC_CONTRADICTOIRE, '')) AS Contradictoire,
                ISNULL(ep.R_EXECUTIONP_LIBELLE_ECRAN, ISNULL(d.DCJDC_EXECUTION_PROVISOIRE, '')) AS ExecutionProvisoire,
                d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, td.R_TYPEDECISI_TYPE_MESURE_LIE,
-               d.DCJDC_ID_APPAF_DELIBERER, aud.AUDNC_ID_ADNC AS AudienceDelibere, aud.AUDNC_DATE AS DateDelibere, aud.AUDNC_HEURE AS HeureDelibere, aud.AUDNC_CHAMBRE AS ChambreDelibere,
-               d.DCJDC_ID_APPAF_PRONONCER, aup.AUDNC_ID_ADNC AS AudiencePrononce, aup.AUDNC_DATE AS DatePrononce, aup.AUDNC_HEURE AS HeurePrononce, aup.AUDNC_CHAMBRE AS ChambrePrononce,
+               d.DCJDC_ID_APPAF_DELIBERER, aud.Id AS AudienceDelibere, aud.DateAudience AS DateDelibere, aud.Heure AS HeureDelibere, aud.Chambre AS ChambreDelibere,
+               d.DCJDC_ID_APPAF_PRONONCER, aup.Id AS AudiencePrononce, aup.DateAudience AS DatePrononce, aup.Heure AS HeurePrononce, aup.Chambre AS ChambrePrononce,
                (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS v WHERE v.VGDDJ_ID_DCJDC = d.DCJDC_ID_DCJDC) AS Documents,
                COUNT(*) OVER () AS Total
         FROM v2.DECISION_JUDICIAIRE AS d
@@ -67,10 +67,10 @@ public static class LectureRedaction
         LEFT JOIN v2.AVANT_DIRE_DROIT AS ad ON ad.R_AVANTDIRED_VALEUR = d.DCJDC_AVANT_DIRE_DROIT
         LEFT JOIN v2.CONTRADICTOIRE AS co ON co.R_CONTRADICT_VALEUR = d.DCJDC_CONTRADICTOIRE
         LEFT JOIN v2.EXECUTION_PROVISOIRE AS ep ON ep.R_EXECUTIONP_VALEUR = d.DCJDC_EXECUTION_PROVISOIRE
-        LEFT JOIN v2.APPEL_AFFAIRE AS apd ON apd.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_DELIBERER
-        LEFT JOIN v2.AUDIENCE_CABINET AS aud ON aud.AUDNC_ID_ADNC = apd.APPAF_ID_ADNC
-        LEFT JOIN v2.APPEL_AFFAIRE AS app ON app.APPAF_ID_APPAF = d.DCJDC_ID_APPAF_PRONONCER
-        LEFT JOIN v2.AUDIENCE_CABINET AS aup ON aup.AUDNC_ID_ADNC = app.APPAF_ID_ADNC
+        LEFT JOIN pcol.AppelAffaire AS apd ON apd.Id = d.DCJDC_ID_APPAF_DELIBERER
+        LEFT JOIN pcol.Audience AS aud ON aud.Id = apd.IdAudience
+        LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
+        LEFT JOIN pcol.Audience AS aup ON aup.Id = app.IdAudience
         WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{Series}}
         ORDER BY CASE WHEN COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) IS NULL THEN 0 ELSE 1 END,
                  COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC DESC

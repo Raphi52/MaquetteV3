@@ -723,7 +723,7 @@ public static class EcritureCloture
             traces.Add(await EcrivainRetourAudience.InsererAppelAsync(geste, instance, role, 1, audience.Id,
                                                                      audience.Compositions == 1 ? audience.Composition : null, ligne.Classement, audience.Libelle, ct));
             if (ligne.HeureAppel is not null)
-                await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_HEURE_APPEL = @h WHERE APPAF_ID_INSTN = @i AND APPAF_NUM_ORDRE = 1", ct,
+                await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE IdInstance = @i AND NumeroOrdre = 1", ct,
                     new SqlParameter("@h", ligne.HeureAppel), new SqlParameter("@i", instance));
             var convocation = await EvenementsProcedureV2.SurvenuAsync(geste, instance, codeEve, jour, avecFutur: true, ct);
             foreach (var (sequenceur, valeur) in new[] { (LecteurProceduresCollectives.SequenceurPc, EditionsV2.Texte(pc.Id)),
@@ -1135,7 +1135,7 @@ public static class EcritureCloture
             traces.Add(await EcrivainRetourAudience.InsererAppelAsync(geste, instance, role, 1, audience.Id, audience.Compositions == 1 ? audience.Composition : null,
                                                                      classement, audience.Libelle, ct));
             if (heureAppel is not null)
-                await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_HEURE_APPEL = @h WHERE APPAF_ID_INSTN = @i AND APPAF_NUM_ORDRE = 1", ct,
+                await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE IdInstance = @i AND NumeroOrdre = 1", ct,
                     new SqlParameter("@h", heureAppel), new SqlParameter("@i", instance));
         }
 
@@ -1390,15 +1390,15 @@ public static class EcritureCloture
     {
         var audiences = new List<AudienceChoisie>();
         await using var r = await geste.LireAsync($"""
-            SELECT a.AUDNC_ID_ADNC, {AudiencesV2.Libelle} AS Libelle,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Compositions,
-                   (SELECT MIN(c.CMPST_ID_CMAUD) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.AUDNC_ID_ADNC) AS Composition
-            FROM v2.AUDIENCE_CABINET AS a {AudiencesV2.Jointures}
-            WHERE a.AUDNC_DATE >= @jour AND a.AUDNC_DATE < DATEADD(day, 1, @jour) AND a.AUDNC_AUDIENCE = 1 AND (@heure IS NULL OR a.AUDNC_HEURE = @heure)
-            ORDER BY a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+            SELECT a.Id, {AudiencesV2.Libelle} AS Libelle,
+                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions,
+                   (SELECT MIN(c.CMPST_ID_CMAUD) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Composition
+            FROM pcol.Audience AS a {AudiencesV2.Jointures}
+            WHERE a.DateAudience >= @jour AND a.DateAudience < DATEADD(day, 1, @jour) AND a.EstAudience = 1 AND (@heure IS NULL OR a.Heure = @heure)
+            ORDER BY a.Heure, a.Id
             """, ct, new SqlParameter("@jour", date), new SqlParameter("@heure", (object?)heure ?? DBNull.Value));
         while (await r.ReadAsync(ct))
-            audiences.Add(new AudienceChoisie(Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle"),
+            audiences.Add(new AudienceChoisie(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle"),
                                               Convert.ToInt32(r["Compositions"], CultureInfo.InvariantCulture), EntierOuNul(r, "Composition")));
         return audiences;
     }

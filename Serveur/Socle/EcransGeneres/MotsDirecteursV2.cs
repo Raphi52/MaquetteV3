@@ -291,11 +291,11 @@ internal static partial class MotsDirecteursV2
         DateTime? audience = null;
         var appels = new List<(DateTime Date, string? Chambre)>();
         await using (var r = await geste.LireAsync("""
-            SELECT c.AUDNC_DATE, ISNULL(c.AUDNC_CHAMBRE, c.AUDNC_CODE_CABINET) AS Chambre FROM v2.APPEL_AFFAIRE AS aa
-            JOIN v2.AUDIENCE_CABINET AS c ON c.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC WHERE aa.APPAF_ID_INSTN = @i ORDER BY aa.APPAF_ID_APPAF
+            SELECT c.DateAudience, ISNULL(c.Chambre, c.Cabinet) AS Chambre FROM pcol.AppelAffaire AS aa
+            JOIN pcol.Audience AS c ON c.Id = aa.IdAudience WHERE aa.IdInstance = @i ORDER BY aa.Id
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct))
-                if (FormeLigne.DateDe(r, "AUDNC_DATE") is { } d) appels.Add((d, FormeLigne.Texte(r, "Chambre") is { Length: > 0 } ch ? ch : null));
+                if (FormeLigne.DateDe(r, "DateAudience") is { } d) appels.Add((d, FormeLigne.Texte(r, "Chambre") is { Length: > 0 } ch ? ch : null));
         if (appels.Count > 0) audience = appels.Max(a => a.Date);
         DateTime? dateDecision = null;
         string? jugeDecision = null;

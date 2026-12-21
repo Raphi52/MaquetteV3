@@ -31,7 +31,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      REFUSE toute ecriture hors des tables de l'ancien RIG recopiees (v2.*), des fiches reprises (rec.*) et des tables
 //      des bases communes V2 reprises dans la base du greffe (commun.*, Base\migrations\REC-001_base-commune.sql : la file
 //      PaperCut, les travaux d'impression... que leurs ecrans RIG v2 ecrivent) et des tables des domaines passes au modele neuf (ref.*,
-//      lot 4 du plan-ed72ac5b : les favoris des requetes, ref.ParametreUtilisateur ; rcs.*, lot 5 : les diligences et relances ; chaque
+//      lot 4 du plan-ed72ac5b : les favoris des requetes, ref.ParametreUtilisateur ; rcs.*, lot 5 : les diligences et relances ; pcol.*, lot 6 :
+//      les audiences et leurs roles ; chaque
 //      domaine migre ajoute son schema a SchemasEcrits) : jamais soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias.
 //      Une ligne NEUVE passe par geste.InsererAsync (une table de ces schemas, rend son identifiant : l'IDENTITY de la base, ou MAX + 1
 //      sous verrou dans une table qui n'en a pas). Un NUMERO (role, depot, PC, demande...) passe par
@@ -458,9 +459,9 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     }
 
     /// <summary>Les schemas qu'un ecrivain d'ecran ecrit : l'ancien RIG recopie (v2), les fiches reprises (rec), les bases communes V2
-    /// reprises (commun), et les domaines passes au modele neuf (ref, lot 4 du plan-ed72ac5b ; rcs, lot 5 : diligences et relances).
-    /// Jamais soc, num, dbo.</summary>
-    public static readonly IReadOnlyList<string> SchemasEcrits = ["v2", "rec", "commun", "ref", "rcs"];
+    /// reprises (commun), et les domaines passes au modele neuf (ref, lot 4 du plan-ed72ac5b ; rcs, lot 5 : diligences et relances ; pcol,
+    /// lot 6 : audiences et roles). Jamais soc, num, dbo.</summary>
+    public static readonly IReadOnlyList<string> SchemasEcrits = ["v2", "rec", "commun", "ref", "rcs", "pcol"];
 
     /// <summary>Leve si <paramref name="sql"/> ecrit ailleurs que dans un schema de <see cref="SchemasEcrits"/>, ou change la structure de la base.</summary>
     // fix-ok: pas un correctif -- lot 6 du plan-a07e514f (29/11/2026) : « Imprimer », « Vider » (PROC_PAPERCUT) et « Relancer »,
@@ -478,7 +479,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
             throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que {string.Join(", ", SchemasEcrits.Select(s => s + ".*"))} de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
     }
 
-    [GeneratedRegex(@"^(v2|rec|commun|ref|rcs)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(v2|rec|commun|ref|rcs|pcol)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
     private static partial Regex TableEcrite();
 
     [GeneratedRegex(@"^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]

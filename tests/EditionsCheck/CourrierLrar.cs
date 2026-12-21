@@ -173,6 +173,7 @@ internal static partial class Programme
         await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "../../../../../Base/migrations/REC-018_pli-ordonnance.sql")));
         await Sql("CREATE SCHEMA commun");
         await Sql("CREATE SCHEMA ref");
+        await Sql("CREATE SCHEMA pcol");   // les audiences et les appels (PCOL-001, lot 6 du plan-ed72ac5b), lus par le flux judiciaire
         // Le greffe de la base : ref.InformationGreffe (REF-001, rempli par l'import du domaine des referentiels), recopie pour etre change.
         await Sql($"""
             SELECT TOP (0) * INTO v2.DEMANDE_EDITION FROM {baseV3}.v2.DEMANDE_EDITION;
@@ -190,6 +191,7 @@ internal static partial class Programme
             FROM {baseV3}.sys.tables t JOIN {baseV3}.sys.schemas s ON s.schema_id=t.schema_id
             WHERE (s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS'))
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
+               OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
                OR (s.name='rec' AND t.name IN ('Adresse','Client','DossierRcs','Entreprise'));
             -- L'extraction résout aussi les références par nom de table. Une seule

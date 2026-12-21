@@ -51,6 +51,13 @@ public sealed record TableImport(string Cible, string Source, string Lignes)
     /// <summary>Liens : (colonne de cle etrangere de la cible, SELECT de deux colonnes sur la V2 : IdV2 de la ligne, IdV2 de la ligne visee).</summary>
     public IReadOnlyList<LienImport> Liens { get; init; } = [];
 
+    /// <summary>
+    /// Jours (le jour d'une audience, d'un jugement, d'un evenement) : (colonne de date de la cible, SELECT de deux colonnes sur la V2 : IdV2
+    /// de la ligne, sa date). Chaque ligne est relue : la date V3 doit etre celle de la V2, au jour pres et SANS heure perdue -- une date V2
+    /// qui porte une heure ne se compare egale qu'a un instant V3 qui la garde (datetime2), jamais a un jour (date) qui l'aurait tronquee.
+    /// </summary>
+    public IReadOnlyList<ControleColonne> Jours { get; init; } = [];
+
     /// <summary>Le nom de la regle dans les messages : la cible, et sa table V2 s'il y en a plusieurs.</summary>
     public string Nom => TableV2 is null ? Cible : $"{Cible} ({TableV2})";
 }
@@ -108,7 +115,7 @@ public static class DomainesImport
                 if (string.IsNullOrWhiteSpace(t.Source)) fautes.Add($"{classe} : {t.Nom} sans source V2");
                 if (string.IsNullOrWhiteSpace(t.Lignes)) fautes.Add($"{classe} : {t.Nom} sans controle du nombre de lignes");
                 foreach (var (sorte, colonnes) in new[] { ("somme", t.Sommes.Select(s => s.Colonne)), ("numeros", t.Numeros.Select(n => n.Colonne)),
-                                                         ("lien", t.Liens.Select(l => l.Colonne)) })
+                                                         ("lien", t.Liens.Select(l => l.Colonne)), ("jours", t.Jours.Select(j => j.Colonne)) })
                     foreach (var d in colonnes.GroupBy(c => c, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                         fautes.Add($"{classe} : {t.Nom}, controle « {sorte} {d.Key} » declare {d.Count()} fois");
                 lues.Add(new RegleImport(domaine, t, classe));

@@ -56,8 +56,8 @@ geste: Decider Marquer les décisions comme rendues
 ids: 1700511,1700512
 resultat: fait
 message: 2 décisions marquées comme rendues.
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700511 => J/P
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700512 => O/P
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700511 => J/P
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700512 => O/P
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700011 AND EVNPR_CODE_EVE_PRO = 'EV17J' AND EVNPR_SURVENU = 1 AND EVNPR_DELAI_EXPIRE = 0 AND EVNPR_DATE = '20010315' AND EVNPR_TYPE_EVE_PRO = 'S' AND EVNPR_NUM_ORDRE = 1 AND LEN(EVNPR_NUMERO_SOURCE) = 36 => 1
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700012 => 0
 ---
@@ -133,8 +133,8 @@ valeur: Résultat = R17
 valeur: Prochaine audience = 2001-04-12
 resultat: fait
 message: 1 affaire renvoyée (R17) à l'Audience du 12/04/2001 à 09:00 - Chambre Première du banc (C17).
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700514 => R17/M
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1700014 AND APPAF_ID_ADNC = 1700111 AND APPAF_NUM_ORDRE = 2 AND APPAF_TYPE_CLASSEMENT = 'TC17' AND APPAF_ETAT_RETOUR = 'A' AND APPAF_ETAT_PREPARATION = '0' AND APPAF_ID_CMAUD = 1700204 AND APPAF_CODE_PLUMITIF IS NULL => 1
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700514 => R17/M
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = 1700014 AND IdAudience = 1700111 AND NumeroOrdre = 2 AND TypeClassement = 'TC17' AND EtatRetour = 'A' AND EtatPreparation = '0' AND IdComposition = 1700204 AND CodePlumitif IS NULL => 1
 ---
 # 14. Un renvoi sans prochain appel (R17S : ni audience ni cabinet), sur une audience passée sans composition mais dont la chambre
 #     ne l'impose pas (C17B : jumeau accepté du bloc 3).
@@ -143,8 +143,8 @@ ids: 1700517
 valeur: Résultat = R17S
 resultat: fait
 message: 1 affaire renvoyée (R17S).
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700517 => R17S/M
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1700017 => 1
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700517 => R17S/M
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = 1700017 => 1
 ---
 # 15. Un « Type de décision » sur un renvoi simple (R17S) : RIG v2 masque et vide l'étape décision (OPE_RESULTAT.cs:472-473,
 #     :488-497), aucune décision ne s'écrit. Jumeau : bloc 19 (R17P, renvoi prononcé).
@@ -191,11 +191,11 @@ valeur: Type de décision = JGT17R
 valeur: Date prévue = 2001-04-19
 resultat: fait
 message: 2 affaires renvoyées (R17P) ; 1 décision JGT17R créée, 1 déjà délibérée.
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700519 => R17P/P
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700520 => R17P/P
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700519 => R17P/P
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700520 => R17P/P
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1700019 AND DCJDC_TYPE_DECISION = 'JGT17R' AND DCJDC_DATE_PREVUE = '20010419' AND DCJDC_NUM_ORDRE = 1 AND DCJDC_CAT_DECISION = 'I' AND LEN(DCJDC_NUMERO_SOURCE) = 36 AND DCJDC_ID_APPAF_DELIBERER IS NULL AND DCJDC_ETAT_VALIDITE = '0' AND DCJDC_REDIGEE_GREFFE = 1 => 1
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1700020 => 1
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (1700019, 1700020) => 2
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance IN (1700019, 1700020) => 2
 # Relu dans la fiche de l'affaire dépliée : le résultat posé ; pas de prochaine audience (R17P n'en crée pas).
 fiche: 1700519
 Résultat par affaire › Résultat = R17P
@@ -229,9 +229,9 @@ valeur: Résultat = R17
 valeur: Prochaine audience = 2001-03-16
 resultat: fait
 message: 2 affaires renvoyées (R17) à l'Audience du 16/03/2001 à 14:00 - Chambre Sans composition (C17B) ; sans nouvel appel, déjà appelée à une audience à venir : 2026J17022.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, ':', APPAF_CODE_PLUMITIF, ':', APPAF_ETAT_RETOUR), ',') WITHIN GROUP (ORDER BY APPAF_ID_APPAF) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF IN (1700522, 1700523) => 1700522:R17:M,1700523:R17:M
-controle: SELECT COUNT(*) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1700023 AND APPAF_ID_ADNC = 1700113 AND APPAF_NUM_ORDRE = 2 AND APPAF_TYPE_CLASSEMENT = 'TC17' AND APPAF_ETAT_RETOUR = 'A' AND APPAF_ID_CMAUD IS NULL AND APPAF_CODE_PLUMITIF IS NULL => 1
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, ':', APPAF_ID_ADNC), ',') WITHIN GROUP (ORDER BY APPAF_ID_APPAF) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_INSTN = 1700022 => 1700522:1700117,1700525:1700118
+controle: SELECT STRING_AGG(CONCAT(Id, ':', CodePlumitif, ':', EtatRetour), ',') WITHIN GROUP (ORDER BY Id) FROM pcol.AppelAffaire WHERE Id IN (1700522, 1700523) => 1700522:R17:M,1700523:R17:M
+controle: SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = 1700023 AND IdAudience = 1700113 AND NumeroOrdre = 2 AND TypeClassement = 'TC17' AND EtatRetour = 'A' AND IdComposition IS NULL AND CodePlumitif IS NULL => 1
+controle: SELECT STRING_AGG(CONCAT(Id, ':', IdAudience), ',') WITHIN GROUP (ORDER BY Id) FROM pcol.AppelAffaire WHERE IdInstance = 1700022 => 1700522:1700117,1700525:1700118
 # Relu dans la fiche de l'affaire dépliée : le résultat R17 et la prochaine audience de la grille de RIG v2 (la première audience
 # POSTÉRIEURE où l'instance est appelée, OPE_LIST_APPEL_AFFAIRE.cs:581) -- le 15/01/2099.
 fiche: 1700522
@@ -295,7 +295,7 @@ valeur: Résultat = R17A
 resultat: refuse
 message: Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
 erreur: ligne 1700530 = Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-controle: SELECT CONCAT(ISNULL(APPAF_CODE_PLUMITIF, '-'), '/', APPAF_ETAT_RETOUR) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700530 => -/A
+controle: SELECT CONCAT(ISNULL(CodePlumitif, '-'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1700530 => -/A
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 0
 controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 0
 ---
@@ -310,7 +310,7 @@ verifier: oui
 resultat: refuse
 message: Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
 erreur: ligne 1700530 = Le destinataire « D » de l'édition ED17A n'est pas repris par RIG v3 : rien n'est enregistré, faire le renvoi dans RIG v2.
-controle: SELECT CONCAT(ISNULL(APPAF_CODE_PLUMITIF, '-'), '/', APPAF_ETAT_RETOUR) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700530 => -/A
+controle: SELECT CONCAT(ISNULL(CodePlumitif, '-'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1700530 => -/A
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1700029 => 0
 controle: SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700029' => 0
 ---
@@ -370,7 +370,7 @@ valeur: Résultat = R17Q
 valeur: Type de décision = JGT17E
 resultat: fait
 message: 1 affaire renvoyée (R17Q) ; 1 décision JGT17E créée ; 3 éditions placées dans la file des éditions.
-controle: SELECT APPAF_CODE_PLUMITIF + '/' + APPAF_ETAT_RETOUR FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_APPAF = 1700533 => R17Q/P
+controle: SELECT CodePlumitif + '/' + EtatRetour FROM pcol.AppelAffaire WHERE Id = 1700533 => R17Q/P
 controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1700033 AND DCJDC_TYPE_DECISION = 'JGT17E' AND LEN(DCJDC_NUMERO_SOURCE) = 36 => 1
 controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ETAT_DEMANDE, ':', d.DMND_NUM_INDICATIF) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => MJUDS:V:2026J17033
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN dj.DCJDC_ID_DCJDC IS NOT NULL THEN 'decision ' + dj.DCJDC_TYPE_DECISION WHEN ev.EVNPR_ID_EVNPR IS NOT NULL THEN ev.EVNPR_CODE_EVE_PRO ELSE '-' END, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_GROUPAGE_AUTOMATIQUE AS int), '|', e.DMNED_PHASE_TRAITEMENT), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = 1700033 AND dj.DCJDC_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE LEFT JOIN v2.EVENEMENT_PROCEDURE AS ev ON ev.EVNPR_ID_INSTN = 1700033 AND ev.EVNPR_NUMERO_SOURCE = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700033') => JUGEMENT DE RENVOI 17|DECI_JUDICIAIRE|decision JGT17E|JGT17E|1|C,AVIS DE RENVOI 17V|EVT_PROC|EV17V|EV17V - 22/03/2001 (EP n° 1)|0|C,RAPPEL AVIS 17W|EVT_PROC|EV17W|EV17W (EP n° 2)|0|C

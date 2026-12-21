@@ -587,19 +587,19 @@ public static class AnomaliesEnrolement
                 if (noeud.SelectSingleNode("numeroAudience") is { } numero && int.TryParse(numero.InnerXml, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
                 {
                     parNumero = true;
-                    filtre = "AUDNC_ID_ADNC = @id";
+                    filtre = "Id = @id";
                     parametres.Add(new SqlParameter("@id", id));
                 }
                 else
                 {
-                    filtre = (date is null ? "AUDNC_DATE IS NULL" : "AUDNC_DATE = @date") + (heure is null ? " AND AUDNC_HEURE IS NULL" : " AND AUDNC_HEURE = @heure")
-                             + " AND AUDNC_AUDIENCE = 1";
+                    filtre = (date is null ? "DateAudience IS NULL" : "DateAudience = @date") + (heure is null ? " AND Heure IS NULL" : " AND Heure = @heure")
+                             + " AND EstAudience = 1";
                     if (date is { } jour) parametres.Add(new SqlParameter("@date", jour));
                     if (heure is not null) parametres.Add(new SqlParameter("@heure", heure));
                 }
                 var lues = new List<(DateTime? Date, string Heure)>();
-                await using (var r = await LectureV2.LireAsync(cn, $"SELECT TOP (2) AUDNC_DATE, AUDNC_HEURE FROM v2.AUDIENCE_CABINET WHERE {filtre}", ct, [.. parametres]))
-                    while (await r.ReadAsync(ct)) lues.Add((r["AUDNC_DATE"] as DateTime?, r["AUDNC_HEURE"] as string ?? ""));
+                await using (var r = await LectureV2.LireAsync(cn, $"SELECT TOP (2) DateAudience, Heure FROM pcol.Audience WHERE {filtre}", ct, [.. parametres]))
+                    while (await r.ReadAsync(ct)) lues.Add((r["DateAudience"] as DateTime?, r["Heure"] as string ?? ""));
                 var criteres = "\r\n Date Audience : " + (date ?? DateTime.MinValue).ToString("d", Francais) + " Heure audience : " + heure
                                + " Chambre : " + chambre + " Section : " + section;
                 if (lues.Count > 1) return "Plusieurs audiences correspondent au(x) critère(s)." + criteres;

@@ -183,14 +183,14 @@ public static class MinutesAudience
     {
         ["ENTETE_EDITION"] = new("518316361f614342", """
             SELECT dj.DCJDC_NUM_REPERTOIRE AS [$NumMinute], pe.PRMED_NOM_MAJ AS [$VilleGreffe], td.R_TYPEDECISI_NOM_DECISION AS [$NomDecision],
-                   CONVERT(varchar(10), a.AUDNC_DATE, 103) AS [$DateEntete], CONVERT(varchar(10), a.AUDNC_DATE, 103) AS [$DateEnteteEnLettres]
+                   CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEntete], CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEnteteEnLettres]
             FROM v2.DECISION_JUDICIAIRE AS dj
-            INNER JOIN v2.APPEL_AFFAIRE AS ap ON dj.DCJDC_ID_APPAF_PRONONCER = ap.APPAF_ID_APPAF
-            INNER JOIN v2.AUDIENCE_CABINET AS a ON ap.APPAF_ID_ADNC = a.AUDNC_ID_ADNC
+            INNER JOIN pcol.AppelAffaire AS ap ON dj.DCJDC_ID_APPAF_PRONONCER = ap.Id
+            INNER JOIN pcol.Audience AS a ON ap.IdAudience = a.Id
             INNER JOIN v2.TYPE_DECISION AS td ON dj.DCJDC_TYPE_DECISION = td.R_TYPEDECISI_VALEUR
             CROSS JOIN v2.PARAM_EDITIONS AS pe
             WHERE dj.DCJDC_ID_DCJDC = @dj
-            GROUP BY a.AUDNC_DATE, pe.PRMED_NOM_MAJ, dj.DCJDC_NUM_REPERTOIRE, td.R_TYPEDECISI_NOM_DECISION
+            GROUP BY a.DateAudience, pe.PRMED_NOM_MAJ, dj.DCJDC_NUM_REPERTOIRE, td.R_TYPEDECISI_NOM_DECISION
             """),
         ["FIN_EDITION"] = new("d090c11f9b3e693e", """
             SELECT (SELECT PRMED_VILLE_MAJ FROM v2.PARAM_EDITIONS) AS [$VilleGreffe],
@@ -208,8 +208,8 @@ public static class MinutesAudience
                 FROM v2.SIEGER
                 INNER JOIN v2.COMPOSITION ON SGR_ID_CMAUD = CMPST_ID_CMAUD
                 INNER JOIN v2.JUGE ON SGR_ID_JUG = JUG_ID_JUG
-                INNER JOIN v2.APPEL_AFFAIRE ON CMPST_ID_CMAUD = APPAF_ID_CMAUD
-                INNER JOIN v2.DECISION_JUDICIAIRE ON APPAF_ID_APPAF = DCJDC_ID_APPAF_DELIBERER
+                INNER JOIN pcol.AppelAffaire AS aa ON CMPST_ID_CMAUD = aa.IdComposition
+                INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
                 LEFT OUTER JOIN ref.Civilite AS cv ON JUG_CIVILITE = cv.Code
                 WHERE DCJDC_ID_DCJDC = @dj AND SGR_TITRE_SIEGEANT = 'PAU'
             ELSE
@@ -221,8 +221,8 @@ public static class MinutesAudience
                 FROM ref.GreffierAssermente AS ga
                 INNER JOIN ref.Civilite AS cv ON cv.Code = ga.Civilite
                 INNER JOIN v2.COMPOSITION ON ga.IdV2 = CMPST_ID_GRASS
-                INNER JOIN v2.APPEL_AFFAIRE ON CMPST_ID_CMAUD = APPAF_ID_CMAUD
-                INNER JOIN v2.DECISION_JUDICIAIRE ON APPAF_ID_APPAF = DCJDC_ID_APPAF_DELIBERER
+                INNER JOIN pcol.AppelAffaire AS aa ON CMPST_ID_CMAUD = aa.IdComposition
+                INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
                 WHERE DCJDC_ID_DCJDC = @dj
             ELSE
                 SELECT NULL AS Prenom, DCMDS_SIGNATAIRE_2 AS Nom, CAST(0 AS bit) AS Siege FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
@@ -459,9 +459,9 @@ public static class MinutesAudience
         var ids = new List<int>();
         await using var cmd = new SqlCommand("""
             SELECT DISTINCT dj.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS dj
-            JOIN v2.APPEL_AFFAIRE AS ap ON ap.APPAF_ID_APPAF = dj.DCJDC_ID_APPAF_PRONONCER
+            JOIN pcol.AppelAffaire AS ap ON ap.Id = dj.DCJDC_ID_APPAF_PRONONCER
             JOIN v2.DOCUMENT_DOSSIER AS dd ON dd.DCMDS_CODE_ENTITE = @e AND dd.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC
-            WHERE ap.APPAF_ID_ADNC = @a ORDER BY dj.DCJDC_ID_DCJDC
+            WHERE ap.IdAudience = @a ORDER BY dj.DCJDC_ID_DCJDC
             """, cn);
         cmd.Parameters.AddWithValue("@e", CodeEntite);
         cmd.Parameters.AddWithValue("@a", idAudience);

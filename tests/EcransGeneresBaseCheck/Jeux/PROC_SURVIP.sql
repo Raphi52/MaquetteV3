@@ -260,11 +260,11 @@ UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_TYPE_CLASSEMENT = ''ANL'' WHERE R_CODEAF
 INSERT INTO v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_PRONONCE)
 SELECT v.c, v.l, 0 FROM (VALUES (''ANL'', ''affaires nouvelles''), (''TC18'', ''Classement IP du banc'')) AS v (c, l)
 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_CLASSEMENT AS x WHERE x.R_TYPECLASSE_VALEUR = v.c);
-INSERT INTO v2.CHAMBRE (R_CHAMBRE_VALEUR, R_CHAMBRE_LIBELLE_ECRAN, R_CHAMBRE_AVEC_COMPO) VALUES
+INSERT INTO pcol.Chambre (Code, LibelleEcran, AComposition) VALUES
     (''CH18A'', ''Contentieux IP du banc'', 0), (''CH18B'', ''Seconde chambre IP du banc'', 0);
-INSERT INTO v2.AUDIENCE_CABINET (AUDNC_ID_ADNC, AUDNC_AUDIENCE, AUDNC_DATE, AUDNC_HEURE, AUDNC_CHAMBRE) VALUES
-    (1802001, 1, ''20990216'', ''09:00'', ''CH18A''), (1802002, 1, ''20990217'', ''09:00'', ''CH18A''),
-    (1802003, 1, ''20990217'', ''14:00'', ''CH18B''), (1802004, 1, ''20010216'', ''09:00'', ''CH18A'');';
+INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
+    (1802001, 1, ''20990216'', ''09:00'', ''CH18A'', ''AUD''), (1802002, 1, ''20990217'', ''09:00'', ''CH18A'', ''AUD''),
+    (1802003, 1, ''20990217'', ''14:00'', ''CH18B'', ''AUD''), (1802004, 1, ''20010216'', ''09:00'', ''CH18A'', ''AUD'');';
 
 -- Lot 9 (plan-0b5d53ce, 03/12/2026) : les PIECES SCANNEES du suivi des IP (EcrivainSuiviIp.DocumentScanneAsync), ici parce que
 -- DOCUMENT_OCERISE, ses tags et VIDIGED_INDEX_TMP_OCR sont crees par Retires/PROC_NUM.sql (trie apres PROC_IPSUIVI.sql). 1801995 :

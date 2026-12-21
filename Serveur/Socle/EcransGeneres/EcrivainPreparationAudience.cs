@@ -99,9 +99,9 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
             var tries = Trier(a, appels, renumeroter);
             Numeroter(a, tries);
             foreach (var x in tries.Where(x => x.NouveauNumero != x.Numero))
-                await geste.EcrireAsync("UPDATE v2.APPEL_AFFAIRE SET APPAF_NUM_APPEL = @n WHERE APPAF_ID_APPAF = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET NumeroAppel = @n WHERE Id = @id", ct,
                     new SqlParameter("@n", x.NouveauNumero), new SqlParameter("@id", x.Id));
-            await geste.EcrireAsync("UPDATE v2.AUDIENCE_CABINET SET AUDNC_NUM_APPEL_ATTRIB = 1 WHERE AUDNC_ID_ADNC = @id", ct, new SqlParameter("@id", a.Id));
+            await geste.EcrireAsync("UPDATE pcol.Audience SET ANumerosAppelAttribues = 1 WHERE Id = @id", ct, new SqlParameter("@id", a.Id));
             total += tries.Count;
             traces.Add(new TraceGeste("affaire", a.Libelle, a.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { NumerosAttribues = a.Attribues, Numeros = tries.Select(x => $"{x.Role}={x.Numero}").ToArray() },
@@ -179,23 +179,23 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
         LecteurPreparationAudience.ModePc(id, out var audience);
         if (!int.TryParse(audience, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         await using var r = await geste.LireAsync($$"""
-            SELECT a.AUDNC_ID_ADNC, {{AudiencesV2.Libelle}} AS Libelle, CONVERT(bit, ISNULL(a.AUDNC_AUDIENCE, 1)) AS EstAudience,
-                   CONVERT(bit, ISNULL(a.AUDNC_NUM_APPEL_ATTRIB, 0)) AS Attribues, a.AUDNC_HEURE, a.AUDNC_TYPE_CLASSEMENT_ADMIS,
-                   CONVERT(bit, CASE WHEN a.AUDNC_AUDIENCE = 0 THEN ISNULL(cc.R_CODECABINE_CALCUL_NUM_APPEL, 0)
-                                     WHEN se.R_SECTION_VALEUR IS NOT NULL THEN ISNULL(se.R_SECTION_CALCUL_NUM_APPEL, 0)
-                                     ELSE ISNULL(ch.R_CHAMBRE_CALCUL_NUM_APPEL, 0) END) AS ParType,
-                   CONVERT(bit, CASE WHEN a.AUDNC_AUDIENCE = 0 THEN ISNULL(cc.R_CODECABINE_PREAUD_INS_ASC, 0)
-                                     WHEN se.R_SECTION_VALEUR IS NOT NULL THEN ISNULL(se.R_SECTION_PREAUD_INS_ASC, 0)
-                                     ELSE ISNULL(ch.R_CHAMBRE_PREAUD_INS_ASC, 0) END) AS Croissant
-            FROM v2.AUDIENCE_CABINET AS a WITH (UPDLOCK, HOLDLOCK)
+            SELECT a.Id, {{AudiencesV2.Libelle}} AS Libelle, CONVERT(bit, ISNULL(a.EstAudience, 1)) AS EstAudience,
+                   CONVERT(bit, ISNULL(a.ANumerosAppelAttribues, 0)) AS Attribues, a.Heure, a.TypesClassementAdmis,
+                   CONVERT(bit, CASE WHEN a.EstAudience = 0 THEN ISNULL(cc.ACalculNumeroAppel, 0)
+                                     WHEN se.Code IS NOT NULL THEN ISNULL(se.ACalculNumeroAppel, 0)
+                                     ELSE ISNULL(ch.ACalculNumeroAppel, 0) END) AS ParType,
+                   CONVERT(bit, CASE WHEN a.EstAudience = 0 THEN ISNULL(cc.APreaudienceOrdreCroissant, 0)
+                                     WHEN se.Code IS NOT NULL THEN ISNULL(se.APreaudienceOrdreCroissant, 0)
+                                     ELSE ISNULL(ch.APreaudienceOrdreCroissant, 0) END) AS Croissant
+            FROM pcol.Audience AS a WITH (UPDLOCK, HOLDLOCK)
             {{AudiencesV2.Jointures}}
-            LEFT JOIN v2.CODE_CABINET AS cc ON cc.R_CODECABINE_VALEUR = a.AUDNC_CODE_CABINET
-            WHERE a.AUDNC_ID_ADNC = @id
+            LEFT JOIN pcol.Cabinet AS cc ON cc.Code = a.Cabinet
+            WHERE a.Id = @id
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         string? Opt(string col) => FormeLigne.Texte(r, col) is { Length: > 0 } s ? s : null;
-        return new Audience(n, FormeLigne.Texte(r, "Libelle"), r["EstAudience"] is true, r["Attribues"] is true, Opt("AUDNC_HEURE"),
-                            Opt("AUDNC_TYPE_CLASSEMENT_ADMIS"), r["ParType"] is true, r["Croissant"] is true);
+        return new Audience(n, FormeLigne.Texte(r, "Libelle"), r["EstAudience"] is true, r["Attribues"] is true, Opt("Heure"),
+                            Opt("TypesClassementAdmis"), r["ParType"] is true, r["Croissant"] is true);
     }
 
     /// <summary>Les appels de l'audience, avec le role de l'instance principale quand elle est au role de la meme audience.</summary>
@@ -203,22 +203,22 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
     {
         var appels = new List<Appel>();
         await using var r = await geste.LireAsync("""
-            SELECT aa.APPAF_ID_APPAF, i.INSTN_NUM_ROLE, aa.APPAF_TYPE_CLASSEMENT, aa.APPAF_NUM_APPEL, aa.APPAF_HEURE_APPEL,
-                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.TYPE_CLASSEMENT AS tc WHERE tc.R_TYPECLASSE_VALEUR = aa.APPAF_TYPE_CLASSEMENT)
+            SELECT aa.Id, i.INSTN_NUM_ROLE, aa.TypeClassement, aa.NumeroAppel, aa.HeureAppel,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.TYPE_CLASSEMENT AS tc WHERE tc.R_TYPECLASSE_VALEUR = aa.TypeClassement)
                                      THEN 1 ELSE 0 END) AS TypeConnu,
                    ISNULL(i.INSTN_ID_INSTN_INSTANCE_PRINCIPA, 0) AS IdPrincipale,
                    (SELECT p.INSTN_NUM_ROLE FROM v2.INSTANCE AS p WHERE p.INSTN_ID_INSTN = i.INSTN_ID_INSTN_INSTANCE_PRINCIPA
-                      AND EXISTS (SELECT 1 FROM v2.APPEL_AFFAIRE AS ap WHERE ap.APPAF_ID_INSTN = p.INSTN_ID_INSTN AND ap.APPAF_ID_ADNC = aa.APPAF_ID_ADNC)) AS RolePrincipale
-            FROM v2.APPEL_AFFAIRE AS aa WITH (UPDLOCK, HOLDLOCK)
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
-            WHERE aa.APPAF_ID_ADNC = @id
-            ORDER BY aa.APPAF_ID_APPAF
+                      AND EXISTS (SELECT 1 FROM pcol.AppelAffaire AS ap WHERE ap.IdInstance = p.INSTN_ID_INSTN AND ap.IdAudience = aa.IdAudience)) AS RolePrincipale
+            FROM pcol.AppelAffaire AS aa WITH (UPDLOCK, HOLDLOCK)
+            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            WHERE aa.IdAudience = @id
+            ORDER BY aa.Id
             """, ct, new SqlParameter("@id", a.Id));
         while (await r.ReadAsync(ct))
         {
             string? Opt(string col) => FormeLigne.Texte(r, col) is { Length: > 0 } s ? s : null;
-            appels.Add(new Appel(Convert.ToInt32(r["APPAF_ID_APPAF"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
-                Opt("APPAF_TYPE_CLASSEMENT"), r["TypeConnu"] is true, FormeLigne.Texte(r, "APPAF_NUM_APPEL"), Opt("APPAF_HEURE_APPEL"),
+            appels.Add(new Appel(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
+                Opt("TypeClassement"), r["TypeConnu"] is true, FormeLigne.Texte(r, "NumeroAppel"), Opt("HeureAppel"),
                 Convert.ToInt32(r["IdPrincipale"], CultureInfo.InvariantCulture), Opt("RolePrincipale")));
         }
         return appels;

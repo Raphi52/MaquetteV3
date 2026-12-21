@@ -4,7 +4,7 @@
 # 1. L'audience du 18/07/1990, par appel : la decision prononcee seule a l'appel, etat 0 a 3 (GetDJForRedaMasse, :590-597), et
 #    l'ordonnance sans prononce, type « avec rédaction », de l'instance de l'appel 6 (:600-605). Ecartees : 2000805 et 2000806, prononcees
 #    toutes deux a l'appel 5 (« 1 seul prononcé ») ; jumeau 2000801, seule a l'appel 1. L'appel 10 (2000812, lot 10 du plan-0b5d53ce) se
-#    range apres l'appel 1 : son numero est un texte (APPAF_NUM_APPEL varchar).
+#    range apres l'appel 1 : son numero est un texte (NumeroAppel varchar).
 critere: Date de l'audience = 1990-07-18
 lignes:
 REDA A | Rôle 2026RM20801 · Jugement rédigé du banc · brouillon · Audience du 18/07/1990 à 09:30 · appel 1 | Jugements | EnCours | []

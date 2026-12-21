@@ -28,16 +28,16 @@ public static class LectureAudiences
     public const int Plafond = 200;
 
     private const string Requete = """
-        SELECT TOP (@plafond) a.AUDNC_DATE, a.AUDNC_HEURE, COALESCE(t.R_TYPEAUDCAB_LIBELLE_ECRAN, a.AUDNC_TYPE_AUD_CAB) AS Type,
-               COALESCE(ch.R_CHAMBRE_LIBELLE_ECRAN, a.AUDNC_CHAMBRE) AS Chambre, COALESCE(se.R_SECTION_LIBELLE_ECRAN, a.AUDNC_SECTION) AS Section,
-               CONVERT(bit, ISNULL(a.AUDNC_PUBLIQUE, 0)) AS Publique, CONVERT(bit, ISNULL(a.AUDNC_NON_DISPONIBLE_WEB, 0)) AS NonDisponibleWeb,
-               (SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS aa WHERE aa.APPAF_ID_ADNC = a.AUDNC_ID_ADNC) AS Affaires, COUNT(*) OVER () AS Total
-        FROM v2.AUDIENCE_CABINET AS a
-        LEFT JOIN v2.TYPE_AUD_CAB AS t ON t.R_TYPEAUDCAB_VALEUR = a.AUDNC_TYPE_AUD_CAB
-        LEFT JOIN v2.CHAMBRE AS ch ON ch.R_CHAMBRE_VALEUR = a.AUDNC_CHAMBRE
-        LEFT JOIN v2.SECTION AS se ON se.R_SECTION_VALEUR = a.AUDNC_SECTION
-        WHERE a.AUDNC_AUDIENCE = 1 AND a.AUDNC_DATE >= @jour
-        ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+        SELECT TOP (@plafond) a.DateAudience, a.Heure, COALESCE(t.LibelleEcran, a.TypeAudience) AS Type,
+               COALESCE(ch.LibelleEcran, a.Chambre) AS Chambre, COALESCE(se.LibelleEcran, a.Section) AS Section,
+               CONVERT(bit, ISNULL(a.EstPublique, 0)) AS Publique, CONVERT(bit, ISNULL(a.EstNonDisponibleWeb, 0)) AS NonDisponibleWeb,
+               (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires, COUNT(*) OVER () AS Total
+        FROM pcol.Audience AS a
+        LEFT JOIN pcol.TypeAudience AS t ON t.Code = a.TypeAudience
+        LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
+        LEFT JOIN pcol.Section AS se ON se.Code = a.Section
+        WHERE a.EstAudience = 1 AND a.DateAudience >= @jour
+        ORDER BY a.DateAudience, a.Heure, a.Id
         """;
 
     /// <summary>Les audiences a venir a partir de <paramref name="aujourdhui"/>, et les listes de la creation.</summary>
@@ -50,22 +50,22 @@ public static class LectureAudiences
             while (await lu.ReadAsync(ct))
             {
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-                lignes.Add(new AudienceProgrammeeLue(lu["AUDNC_DATE"] as DateTime?, Chaine(lu, "AUDNC_HEURE"), Chaine(lu, "Type"), Chaine(lu, "Chambre"),
+                lignes.Add(new AudienceProgrammeeLue(lu["DateAudience"] as DateTime?, Chaine(lu, "Heure"), Chaine(lu, "Type"), Chaine(lu, "Chambre"),
                     Chaine(lu, "Section"), lu["Publique"] is true, lu["NonDisponibleWeb"] is true,
                     Convert.ToInt32(lu["Affaires"], CultureInfo.InvariantCulture)));
             }
         var options = new List<OptionAudience>();
         var types = await ListeAsync(baseGreffe, OptionAudience.Types, """
-            SELECT R_TYPEAUDCAB_VALEUR AS C, R_TYPEAUDCAB_LIBELLE_ECRAN AS L FROM v2.TYPE_AUD_CAB
-            WHERE R_TYPEAUDCAB_AUDIENCE = 1 AND R_TYPEAUDCAB_UTILISABLE_SAISIE = 1 ORDER BY R_TYPEAUDCAB_LIBELLE_ECRAN, R_TYPEAUDCAB_VALEUR
+            SELECT Code AS C, LibelleEcran AS L FROM pcol.TypeAudience
+            WHERE EstAudience = 1 AND EstUtilisableEnSaisie = 1 ORDER BY LibelleEcran, Code
             """, options, ct);
         var chambres = await ListeAsync(baseGreffe, OptionAudience.Chambres, """
-            SELECT R_CHAMBRE_VALEUR AS C, R_CHAMBRE_LIBELLE_ECRAN AS L FROM v2.CHAMBRE WHERE R_CHAMBRE_UTILISABLE_SAISIE = 1
-            ORDER BY R_CHAMBRE_LIBELLE_ECRAN, R_CHAMBRE_VALEUR
+            SELECT Code AS C, LibelleEcran AS L FROM pcol.Chambre WHERE EstUtilisableEnSaisie = 1
+            ORDER BY LibelleEcran, Code
             """, options, ct);
         var sections = await ListeAsync(baseGreffe, OptionAudience.Sections, """
-            SELECT R_SECTION_VALEUR AS C, R_SECTION_LIBELLE_ECRAN AS L FROM v2.SECTION WHERE R_SECTION_UTILISABLE_SAISIE = 1
-            ORDER BY R_SECTION_LIBELLE_ECRAN, R_SECTION_VALEUR
+            SELECT Code AS C, LibelleEcran AS L FROM pcol.Section WHERE EstUtilisableEnSaisie = 1
+            ORDER BY LibelleEcran, Code
             """, options, ct);
         var classements = await ListeAsync(baseGreffe, OptionAudience.Classements, """
             SELECT R_TYPECLASSE_VALEUR AS C, R_TYPECLASSE_LIBELLE_ECRAN AS L FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_UTILISABLE_SAISIE = 1

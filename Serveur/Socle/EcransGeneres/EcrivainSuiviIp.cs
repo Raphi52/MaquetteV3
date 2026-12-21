@@ -655,7 +655,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var heureAppel = saisie(ChampHeureAppel) is { Length: > 0 } ha ? ha : null;
         if (heureAppel is { Length: > 5 }) return Refus(ChampHeureAppel, $"« {Nom(ChampHeureAppel)} » : cinq caractères au plus (« 09:30 »).");
         var commentaire = saisie(ChampCommentaire) is { Length: > 0 } com ? com : null;
-        if (commentaire is { Length: > 4000 }) return Refus(ChampCommentaire, $"« {Nom(ChampCommentaire)} » : 4 000 caractères au plus (APPAF_NOTE_AUDIENCE varchar(4000)).");
+        if (commentaire is { Length: > 4000 }) return Refus(ChampCommentaire, $"« {Nom(ChampCommentaire)} » : 4 000 caractères au plus (NoteAudience varchar(4000)).");
         var typeAudience = saisie(ChampTypeAudience) is { Length: > 0 } ta ? ta : null;
         var classement = saisie(ChampClassement) is { Length: > 0 } tc ? tc : code.TypeClassement ?? "";
         if (classement.Length == 0) return Refus(ChampClassement, CreationV2.Obligatoire(Nom(ChampClassement)));
@@ -665,11 +665,11 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
         var trouvees = new List<(int Id, string Libelle)>();
         await using (var r = await geste.LireAsync($$"""
-            SELECT a.AUDNC_ID_ADNC AS Id, {{AudiencesV2.Libelle}} AS Libelle
-            FROM v2.AUDIENCE_CABINET AS a {{AudiencesV2.Jointures}}
-            WHERE a.AUDNC_DATE >= @jour AND a.AUDNC_DATE < DATEADD(day, 1, @jour) AND a.AUDNC_AUDIENCE = 1
-              AND (@heure IS NULL OR a.AUDNC_HEURE = @heure) AND (@chambre IS NULL OR a.AUDNC_CHAMBRE = @chambre)
-            ORDER BY a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+            SELECT a.Id AS Id, {{AudiencesV2.Libelle}} AS Libelle
+            FROM pcol.Audience AS a {{AudiencesV2.Jointures}}
+            WHERE a.DateAudience >= @jour AND a.DateAudience < DATEADD(day, 1, @jour) AND a.EstAudience = 1
+              AND (@heure IS NULL OR a.Heure = @heure) AND (@chambre IS NULL OR a.Chambre = @chambre)
+            ORDER BY a.Heure, a.Id
             """, ct, new SqlParameter("@jour", date), new SqlParameter("@heure", (object?)heure ?? DBNull.Value),
             new SqlParameter("@chambre", (object?)chambre ?? DBNull.Value)))
             while (await r.ReadAsync(ct)) trouvees.Add((Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Libelle")));
@@ -698,14 +698,14 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// depuis 2024 ont toutes leur appel n° 1 (type ANL, celui de TIP1).</summary>
     private static async Task<TraceGeste> InsererAppelAsync(GesteEnCours geste, int idInstance, string role, AppelAuFond appel, CancellationToken ct)
     {
-        var colApp = await RelancesRsurv.ColonnesAsync(geste, "v2.APPEL_AFFAIRE", ct);
+        var colApp = await RelancesRsurv.ColonnesAsync(geste, "pcol.AppelAffaire", ct);
         var valeurs = new Dictionary<string, object?>
         {
-            ["APPAF_ID_INSTN"] = idInstance, ["APPAF_NUM_ORDRE"] = (short)1, ["APPAF_ID_ADNC"] = appel.IdAudience,
-            ["APPAF_TYPE_CLASSEMENT"] = appel.TypeClassement, ["APPAF_HEURE_APPEL"] = appel.HeureAppel, ["APPAF_NOTE_AUDIENCE"] = appel.Commentaire,
-            ["APPAF_ETAT_PREPARATION"] = "0", ["APPAF_ETAT_RETOUR"] = "0",
+            ["IdInstance"] = idInstance, ["NumeroOrdre"] = (short)1, ["IdAudience"] = appel.IdAudience,
+            ["TypeClassement"] = appel.TypeClassement, ["HeureAppel"] = appel.HeureAppel, ["NoteAudience"] = appel.Commentaire,
+            ["EtatPreparation"] = "0", ["EtatRetour"] = "0",
         };
-        var id = await geste.InsererAsync("v2.APPEL_AFFAIRE", "APPAF_ID_APPAF",
+        var id = await geste.InsererAsync("pcol.AppelAffaire", "Id",
             valeurs.Where(v => v.Value is not null && colApp.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return new TraceGeste("affaire", $"l'appel du rôle {role} à l'{appel.Libelle}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                               new { Instance = role, Audience = appel.Libelle, appel.TypeClassement, appel.HeureAppel, appel.Commentaire, NumOrdre = 1 });

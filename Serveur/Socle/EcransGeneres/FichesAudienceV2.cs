@@ -31,12 +31,12 @@ internal static class FichesAudienceV2
     private static async Task<Audience?> AudienceAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(cn, $$"""
-            SELECT a.AUDNC_DATE, CONVERT(bit, ISNULL(a.AUDNC_AUDIENCE, 1)) AS EstAudience, {{AudiencesV2.Libelle}} AS Libelle
-            FROM v2.AUDIENCE_CABINET AS a
+            SELECT a.DateAudience, CONVERT(bit, ISNULL(a.EstAudience, 1)) AS EstAudience, {{AudiencesV2.Libelle}} AS Libelle
+            FROM pcol.Audience AS a
             {{AudiencesV2.Jointures}}
-            WHERE a.AUDNC_ID_ADNC = @id
+            WHERE a.Id = @id
             """, ct, new SqlParameter("@id", id));
-        return await r.ReadAsync(ct) ? new Audience(FormeLigne.Texte(r, "Libelle"), FormeLigne.DateDe(r, "AUDNC_DATE"), r["EstAudience"] is true) : null;
+        return await r.ReadAsync(ct) ? new Audience(FormeLigne.Texte(r, "Libelle"), FormeLigne.DateDe(r, "DateAudience"), r["EstAudience"] is true) : null;
     }
 
     private static bool Entier(string texte, out int n) => int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out n);
@@ -116,8 +116,8 @@ internal static class FichesAudienceV2
         var lignes = new List<string[]>();
         var pcs = new List<int?>();
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, aa.APPAF_HEURE_APPEL, aa.APPAF_TYPE_CLASSEMENT, aa.APPAF_NUM_APPEL, i.INSTN_ID_PRCLL,
-                   CASE WHEN ch.R_CHAMBRE_VALEUR IS NOT NULL AND a.AUDNC_SECTION = 'CPC.S'
+            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, aa.HeureAppel, aa.TypeClassement, aa.NumeroAppel, i.INSTN_ID_PRCLL,
+                   CASE WHEN ch.Code IS NOT NULL AND a.Section = 'CPC.S'
                         THEN (SELECT TOP (1) CASE WHEN mp.MNDPC_CIVILITE IN ('ND', 'PM') THEN mp.MNDPC_CIVILITE ELSE '' END + ISNULL(mp.MNDPC_NOM, '')
                               FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
                               WHERE g.GRRPC_ID_PRCLL = i.INSTN_ID_PRCLL AND g.GRRPC_FONCTION_PC IN ('LIQ', 'RDC', 'LQJ', 'MDJ', 'MJ')
@@ -128,17 +128,17 @@ internal static class FichesAudienceV2
                               FROM v2.ETRE_JUGE_COMM AS ej JOIN v2.JUGE AS j ON j.JUG_ID_JUG = ej.ETJCM_ID_JUG
                               WHERE ej.ETJCM_ID_PRCLL = i.INSTN_ID_PRCLL AND ej.ETJCM_FONCTION_PC IN ('JCT', 'JC') AND ej.ETJCM_FIN_MISSION = 0
                               ORDER BY CASE ej.ETJCM_FONCTION_PC WHEN 'JCT' THEN 0 ELSE 1 END, ej.ETJCM_NUM_ORDRE) END AS Juge
-            FROM v2.APPEL_AFFAIRE AS aa
-            JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-            LEFT JOIN v2.CHAMBRE AS ch ON ch.R_CHAMBRE_VALEUR = a.AUDNC_CHAMBRE
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
-            WHERE aa.APPAF_ID_ADNC = @id
-            ORDER BY aa.APPAF_ID_APPAF
+            FROM pcol.AppelAffaire AS aa
+            JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+            LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
+            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            WHERE aa.IdAudience = @id
+            ORDER BY aa.Id
             """, ct, new SqlParameter("@id", n)))
             while (await r.ReadAsync(ct))
             {
                 lignes.Add([FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "Juge"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"),
-                            FormeLigne.Texte(r, "APPAF_HEURE_APPEL"), FormeLigne.Texte(r, "APPAF_TYPE_CLASSEMENT"), FormeLigne.Texte(r, "APPAF_NUM_APPEL")]);
+                            FormeLigne.Texte(r, "HeureAppel"), FormeLigne.Texte(r, "TypeClassement"), FormeLigne.Texte(r, "NumeroAppel")]);
                 pcs.Add(r["INSTN_ID_PRCLL"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_PRCLL"], CultureInfo.InvariantCulture));
             }
         if (modePc)
@@ -169,8 +169,8 @@ internal static class FichesAudienceV2
             SELECT g.GRRPC_ID_PRCLL, g.GRRPC_FONCTION_PC, mp.MNDPC_NOM, mp.MNDPC_COMPLEMENT_NOM
             FROM v2.GERER_PC AS g JOIN v2.MANDATAIRE_PC AS mp ON mp.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
             WHERE ISNULL(g.GRRPC_FIN_MISSION, 0) = 0
-              AND g.GRRPC_ID_PRCLL IN (SELECT i.INSTN_ID_PRCLL FROM v2.APPEL_AFFAIRE AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
-                                       WHERE aa.APPAF_ID_ADNC = @id)
+              AND g.GRRPC_ID_PRCLL IN (SELECT i.INSTN_ID_PRCLL FROM pcol.AppelAffaire AS aa JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+                                       WHERE aa.IdAudience = @id)
             ORDER BY g.GRRPC_ID_PRCLL, g.GRRPC_FONCTION_PC DESC, g.GRRPC_NUM_ORDRE, g.GRRPC_ID_GRRPC
             """, ct, new SqlParameter("@id", idAudience));
         while (await r.ReadAsync(ct))
@@ -238,13 +238,13 @@ internal static class FichesAudienceV2
 
         var cabinets = new List<(string Libelle, DateTime? Date)>();
         await using (var r = await LectureV2.LireAsync(cn, $$"""
-            SELECT a.AUDNC_DATE, {{AudiencesV2.Libelle}} AS Libelle
-            FROM v2.APPEL_AFFAIRE AS aa JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
+            SELECT a.DateAudience, {{AudiencesV2.Libelle}} AS Libelle
+            FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
             {{AudiencesV2.Jointures}}
-            WHERE aa.APPAF_ID_INSTN = @instance AND a.AUDNC_AUDIENCE = 0
-            ORDER BY a.AUDNC_DATE, a.AUDNC_HEURE, a.AUDNC_ID_ADNC
+            WHERE aa.IdInstance = @instance AND a.EstAudience = 0
+            ORDER BY a.DateAudience, a.Heure, a.Id
             """, ct, new SqlParameter("@instance", instance)))
-            while (await r.ReadAsync(ct)) cabinets.Add((FormeLigne.Texte(r, "Libelle"), FormeLigne.DateDe(r, "AUDNC_DATE")));
+            while (await r.ReadAsync(ct)) cabinets.Add((FormeLigne.Texte(r, "Libelle"), FormeLigne.DateDe(r, "DateAudience")));
 
         int editions = 0, kbis = 0;
         await using (var r = await LectureV2.LireAsync(cn, """
@@ -288,16 +288,16 @@ internal static class FichesAudienceV2
                                 string Deliberee, bool Publicite, decimal? Solde);
 
     private static readonly string RequeteAppel = $$"""
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, pc.PRCLL_NUM_PC, aa.APPAF_NUM_APPEL,
-               aa.APPAF_TYPE_CLASSEMENT, aa.APPAF_CODE_PLUMITIF, CONVERT(bit, ISNULL(a.AUDNC_AUDIENCE, 1)) AS EstAudience,
+        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, pc.PRCLL_NUM_PC, aa.NumeroAppel,
+               aa.TypeClassement, aa.CodePlumitif, CONVERT(bit, ISNULL(a.EstAudience, 1)) AS EstAudience,
                {{AudiencesV2.Libelle}} AS Audience,
-               (SELECT TOP (1) a2.AUDNC_DATE FROM v2.APPEL_AFFAIRE AS aa2
-                JOIN v2.AUDIENCE_CABINET AS a2 ON a2.AUDNC_ID_ADNC = aa2.APPAF_ID_ADNC AND a2.AUDNC_DATE > a.AUDNC_DATE
-                WHERE aa2.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY a2.AUDNC_DATE) AS ProchainAppel,
+               (SELECT TOP (1) a2.DateAudience FROM pcol.AppelAffaire AS aa2
+                JOIN pcol.Audience AS a2 ON a2.Id = aa2.IdAudience AND a2.DateAudience > a.DateAudience
+                WHERE aa2.IdInstance = i.INSTN_ID_INSTN ORDER BY a2.DateAudience) AS ProchainAppel,
                {{LecteurRetourAudience.Composition}} AS Compo,
                jp.Modele, jp.Minute, dl.DCJDC_TYPE_DECISION AS TypeDeliberee, dl.R_TYPEDECISI_LIBELLE_ECRAN AS LibelleDeliberee, dl.Quand AS QuandDeliberee,
                CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE_EN_ATTENTE AS e
-                                 WHERE e.EVNPA_ID_APPAF_DELIBERER = aa.APPAF_ID_APPAF OR e.EVNPA_ID_APPAF_PRONONCER = aa.APPAF_ID_APPAF)
+                                 WHERE e.EVNPA_ID_APPAF_DELIBERER = aa.Id OR e.EVNPA_ID_APPAF_PRONONCER = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
                CASE WHEN EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS cl ON cl.Id = au.ARTUT_ID_CLIEN AND cl.Type = 'C'
                                  WHERE au.ARTUT_ID_AFFRE = i.INSTN_ID_AFFRE)
@@ -307,19 +307,19 @@ internal static class FichesAudienceV2
                     ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = i.INSTN_ID_AFFRE), 0)
                        - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = i.INSTN_ID_AFFRE), 0)
                END AS Solde
-        FROM v2.APPEL_AFFAIRE AS aa
-        JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = aa.APPAF_ID_ADNC
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.APPAF_ID_INSTN
+        FROM pcol.AppelAffaire AS aa
+        JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
+        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
         LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
         OUTER APPLY (SELECT TOP (1) dc.DCMDS_CODE_MODELE_DOCUMENT AS Modele, dj.DCJDC_NUM_REPERTOIRE AS Minute
                      FROM v2.DECISION_JUDICIAIRE AS dj
                      JOIN v2.DOCUMENT_DOSSIER AS dc ON dc.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC AND dc.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
-                     WHERE dj.DCJDC_ID_APPAF_PRONONCER = aa.APPAF_ID_APPAF ORDER BY dj.DCJDC_NUM_ORDRE) AS jp
+                     WHERE dj.DCJDC_ID_APPAF_PRONONCER = aa.Id ORDER BY dj.DCJDC_NUM_ORDRE) AS jp
         OUTER APPLY (SELECT TOP (1) dj.DCJDC_TYPE_DECISION, t.R_TYPEDECISI_LIBELLE_ECRAN, ISNULL(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) AS Quand
                      FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
-                     WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.APPAF_ID_APPAF ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS dl
+                     WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS dl
         {{AudiencesV2.Jointures}}
-        WHERE aa.APPAF_ID_APPAF = @id
+        WHERE aa.Id = @id
         """;
 
     private static async Task<Appel?> AppelAsync(SqlConnection cn, int id, CancellationToken ct)
@@ -332,8 +332,8 @@ internal static class FichesAudienceV2
             : "";
         return new Appel(Convert.ToInt32(r["INSTN_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
             FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"), FormeLigne.Texte(r, "PRCLL_NUM_PC"),
-            LecteurRetourAudience.NumeroAppel(FormeLigne.Texte(r, "APPAF_NUM_APPEL"), FormeLigne.Texte(r, "APPAF_TYPE_CLASSEMENT")),
-            FormeLigne.Texte(r, "APPAF_CODE_PLUMITIF"), FormeLigne.DateDe(r, "ProchainAppel"), LecteurRetourAudience.TexteComposition(r),
+            LecteurRetourAudience.NumeroAppel(FormeLigne.Texte(r, "NumeroAppel"), FormeLigne.Texte(r, "TypeClassement")),
+            FormeLigne.Texte(r, "CodePlumitif"), FormeLigne.DateDe(r, "ProchainAppel"), LecteurRetourAudience.TexteComposition(r),
             FormeLigne.Texte(r, "Audience"), r["EstAudience"] is true, FormeLigne.Texte(r, "Modele"), FormeLigne.Texte(r, "Minute"), deliberee,
             Convert.ToInt32(r["Publicite"], CultureInfo.InvariantCulture) == 1,
             r["Solde"] is DBNull ? null : Convert.ToDecimal(r["Solde"], CultureInfo.InvariantCulture));

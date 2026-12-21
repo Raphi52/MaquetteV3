@@ -23,8 +23,8 @@ geste: Decider Valider
 ids: 1703120
 resultat: fait
 message: Numéros d'appel attribués : 4 affaires sur 1 audience. Le plumitif n'est pas généré : RIG v3 n'a pas l'état Crystal qui le produit dans RIG v2.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, '=', APPAF_NUM_APPEL), ',') WITHIN GROUP (ORDER BY APPAF_NUM_APPEL) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_ADNC = 1703120 => 1703523=01_001,1703522=01_002,1703524=02_001,1703521=02_002
-controle: SELECT CAST(AUDNC_NUM_APPEL_ATTRIB AS int) FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = 1703120 => 1
+controle: SELECT STRING_AGG(CONCAT(Id, '=', NumeroAppel), ',') WITHIN GROUP (ORDER BY NumeroAppel) FROM pcol.AppelAffaire WHERE IdAudience = 1703120 => 1703523=01_001,1703522=01_002,1703524=02_001,1703521=02_002
+controle: SELECT CAST(ANumerosAppelAttribues AS int) FROM pcol.Audience WHERE Id = 1703120 => 1
 # La fiche de l'audience dépliée (FichesAudienceV2.cs) : une audience, pas un cabinet. L'ordre des affaires y est une sous-liste
 # (N° rôle, Nom, Heure, Type, N° appel : OPE_ORDRE_INSTANCE.cs:50-59), que ce format ne compare pas : les numéros relus sont au
 # contrôle ci-dessus.
@@ -38,7 +38,7 @@ geste: Decider Valider
 ids: 1703121,1703124
 resultat: fait
 message: Numéros d'appel attribués : 5 affaires sur 2 audiences. Le plumitif n'est pas généré : RIG v3 n'a pas l'état Crystal qui le produit dans RIG v2.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, '=', APPAF_NUM_APPEL), ',') WITHIN GROUP (ORDER BY APPAF_ID_ADNC, APPAF_NUM_APPEL) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_ADNC IN (1703121, 1703124) => 1703532=01_001,1703531=01_002,1703533=01_003,1703562=01_001,1703561=01_002
+controle: SELECT STRING_AGG(CONCAT(Id, '=', NumeroAppel), ',') WITHIN GROUP (ORDER BY IdAudience, NumeroAppel) FROM pcol.AppelAffaire WHERE IdAudience IN (1703121, 1703124) => 1703532=01_001,1703531=01_002,1703533=01_003,1703562=01_001,1703561=01_002
 ---
 # 5. Le jumeau du bloc 2 : « Recalculer les n° d'appel » coché, l'ordre se refait (rôles décroissants) et les numéros avec.
 geste: Decider Valider
@@ -46,7 +46,7 @@ ids: 1703122
 valeur: Recalculer les n° d'appel = oui
 resultat: fait
 message: Numéros d'appel attribués : 2 affaires sur 1 audience. Le plumitif n'est pas généré : RIG v3 n'a pas l'état Crystal qui le produit dans RIG v2.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, '=', APPAF_NUM_APPEL), ',') WITHIN GROUP (ORDER BY APPAF_NUM_APPEL) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_ADNC = 1703122 => 1703542=01_001,1703541=01_002
+controle: SELECT STRING_AGG(CONCAT(Id, '=', NumeroAppel), ',') WITHIN GROUP (ORDER BY NumeroAppel) FROM pcol.AppelAffaire WHERE IdAudience = 1703122 => 1703542=01_001,1703541=01_002
 ---
 # 6. Numéros attribués mais un appel sans numéro, sans recalcul (DoPreparerSauvegarde, OPE_EDIT_PLUMITIF.cs:291-300) : l'ordre des
 #    numéros existants est gardé, l'appel sans numéro passe dernier (« 0021 », AudienceCabinet.cs:1660-1667).
@@ -54,7 +54,7 @@ geste: Decider Valider
 ids: 1703123
 resultat: fait
 message: Numéros d'appel attribués : 3 affaires sur 1 audience. Le plumitif n'est pas généré : RIG v3 n'a pas l'état Crystal qui le produit dans RIG v2.
-controle: SELECT STRING_AGG(CONCAT(APPAF_ID_APPAF, '=', APPAF_NUM_APPEL), ',') WITHIN GROUP (ORDER BY APPAF_NUM_APPEL) FROM v2.APPEL_AFFAIRE WHERE APPAF_ID_ADNC = 1703123 => 1703552=01_001,1703551=01_002,1703553=01_003
+controle: SELECT STRING_AGG(CONCAT(Id, '=', NumeroAppel), ',') WITHIN GROUP (ORDER BY NumeroAppel) FROM pcol.AppelAffaire WHERE IdAudience = 1703123 => 1703552=01_001,1703551=01_002,1703553=01_003
 ---
 # 7. LA COLONNE « JUGE » de l'ordre des affaires (OPE_ORDRE_INSTANCE.cs:69-107 ; données : fin de PROC_PREAUD.sql). Les numéros
 #    de 1703130 sont attribués : sans recalcul, « Valider » refuse sans rien écrire (jumeau : bloc 5), puis la fiche se relit. Hors
@@ -69,7 +69,7 @@ Ordre des affaires › Affaires dans l'ordre d'appel › 1 = 2026J17671 | M. TIT
 Ordre des affaires › Affaires dans l'ordre d'appel › 2 = 2026J17672 | COLLEGE | PREP JUGE C |  |  | 01_002
 Ordre des affaires › Affaires dans l'ordre d'appel › 3 = 2026J17673 |  | PREP SANS PC |  |  | 01_003
 ---
-# 8. En SECTION SANCTION (AUDNC_SECTION « CPC.S » d'une audience qui a une chambre, :69-73) : le premier mandataire en mission
+# 8. En SECTION SANCTION (Section « CPC.S » d'une audience qui a une chambre, :69-73) : le premier mandataire en mission
 #    parmi LIQ, RDC, LQJ, MDJ, MJ -- l'administrateur ADJ et le MDJ en fin de mission sont écartés, le JCT de la PC aussi --, sa
 #    civilité PM collée à son nom, comme RIG v2 l'écrit (:96-100). Jumeau : bloc 9 (même PC, sans chambre : son JCT).
 #    Le « premier » est celui de la liste de la PC (MandatairePC_PC.cs:257 : fonction décroissante, rang, identifiant) : pour

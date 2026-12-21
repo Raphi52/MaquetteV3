@@ -156,13 +156,13 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
             {
                 var parNumero = int.TryParse(cabinet, NumberStyles.None, CultureInfo.InvariantCulture, out var n);
                 await using var r = await geste.LireAsync(parNumero
-                    ? "SELECT TOP (1) AUDNC_ID_ADNC, AUDNC_HEURE FROM v2.AUDIENCE_CABINET WHERE AUDNC_ID_ADNC = @n"
-                    : "SELECT TOP (1) AUDNC_ID_ADNC, AUDNC_HEURE FROM v2.AUDIENCE_CABINET WHERE AUDNC_AUDIENCE = 0 AND ISNULL(AUDNC_CODE_CABINET, '') = @c AND AUDNC_DATE = @d ORDER BY AUDNC_ID_ADNC",
+                    ? "SELECT TOP (1) Id, Heure FROM pcol.Audience WHERE Id = @n"
+                    : "SELECT TOP (1) Id, Heure FROM pcol.Audience WHERE EstAudience = 0 AND ISNULL(Cabinet, '') = @c AND DateAudience = @d ORDER BY Id",
                     ct, new SqlParameter("@n", n), new SqlParameter("@c", cabinet), new SqlParameter("@d", (object?)dateCabinet ?? DBNull.Value));
                 if (await r.ReadAsync(ct))
                 {
                     idCabinet = r.GetInt32(0);
-                    if (heure.Length == 0) heure = FormeLigne.Texte(r, "AUDNC_HEURE").Trim();
+                    if (heure.Length == 0) heure = FormeLigne.Texte(r, "Heure").Trim();
                 }
                 else Erreur(EtapeAudience, ChampCabinet, parNumero ? $"Aucun cabinet n° {cabinet} dans la base du greffe." :
                     dateCabinet is null ? "Le cabinet se désigne par son numéro, ou par son code et la « Date du cabinet »." : $"Aucun cabinet « {cabinet} » le {dateCabinet:dd/MM/yyyy}.");

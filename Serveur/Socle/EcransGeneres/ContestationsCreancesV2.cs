@@ -135,14 +135,14 @@ internal static class ContestationsCreancesV2
         else if (a.DateCabinet is { } jour)
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) AUDNC_ID_ADNC, AUDNC_HEURE FROM v2.AUDIENCE_CABINET
-                WHERE AUDNC_AUDIENCE = 0 AND ISNULL(AUDNC_CODE_CABINET, '') = @code AND AUDNC_DATE = @date
-                ORDER BY AUDNC_ID_ADNC
+                SELECT TOP (1) Id, Heure FROM pcol.Audience
+                WHERE EstAudience = 0 AND ISNULL(Cabinet, '') = @code AND DateAudience = @date
+                ORDER BY Id
                 """, ct, new SqlParameter("@code", a.Cabinet), new SqlParameter("@date", jour));
             if (await r.ReadAsync(ct))
             {
-                idCabinet = Convert.ToInt32(r["AUDNC_ID_ADNC"], CultureInfo.InvariantCulture);
-                if (heure.Length == 0) heure = FormeLigne.Texte(r, "AUDNC_HEURE").Trim();
+                idCabinet = Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture);
+                if (heure.Length == 0) heure = FormeLigne.Texte(r, "Heure").Trim();
             }
             else
             {
@@ -360,13 +360,13 @@ internal static class ContestationsCreancesV2
         // L'appel au cabinet (contestation) : le cabinet de la saisie, le classement, l'heure ; etat « A » a la creation (AppelAffaire.cs:684).
         if (!p.Defaut && p.IdCabinet is { } cabinet)
         {
-            var colApp = await RelancesRsurv.ColonnesAsync(geste, "v2.APPEL_AFFAIRE", ct);
+            var colApp = await RelancesRsurv.ColonnesAsync(geste, "pcol.AppelAffaire", ct);
             var appel = new Dictionary<string, object?>
             {
-                ["APPAF_ID_INSTN"] = idInstance, ["APPAF_NUM_ORDRE"] = (short)1, ["APPAF_ID_ADNC"] = cabinet,
-                ["APPAF_TYPE_CLASSEMENT"] = p.Classement, ["APPAF_HEURE_APPEL"] = p.Heure, ["APPAF_ETAT_PREPARATION"] = "0", ["APPAF_ETAT_RETOUR"] = "A",
+                ["IdInstance"] = idInstance, ["NumeroOrdre"] = (short)1, ["IdAudience"] = cabinet,
+                ["TypeClassement"] = p.Classement, ["HeureAppel"] = p.Heure, ["EtatPreparation"] = "0", ["EtatRetour"] = "A",
             };
-            var idAppel = await geste.InsererAsync("v2.APPEL_AFFAIRE", "APPAF_ID_APPAF", appel.Where(v => colApp.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var idAppel = await geste.InsererAsync("pcol.AppelAffaire", "Id", appel.Where(v => colApp.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             traces.Add(new TraceGeste("affaire", $"l'appel du rôle {instance.NumRole} au cabinet {p.Classement} à {p.Heure}", idAppel.ToString(CultureInfo.InvariantCulture),
                 "a cree", null, new { Cabinet = cabinet, p.Classement, p.Heure, p.Lieu }));
         }
