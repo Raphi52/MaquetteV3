@@ -45,6 +45,7 @@ import { EcranFicheClient } from '../ecrans/EcranFicheClient'
 import { EcranGedJud } from '../ecrans/EcranGedJud'
 import { EcranGestionAudiences } from '../ecrans/EcranGestionAudiences'
 import { EcranMessagerie } from '../ecrans/EcranMessagerie'
+import { EcranModelesCourriers } from '../ecrans/EcranModelesCourriers'
 import { EcranNonMaquette } from '../ecrans/EcranNonMaquette'
 import { EcranGenere } from '../ecrans/EcranGenere'
 import { EcranOuvertureDossier } from '../ecrans/EcranOuvertureDossier'
@@ -172,6 +173,11 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
 
     case 'PROC_GESTEMAIL':
       return <EcranMessagerie />
+
+    case 'PROC_MODELES_COURRIERS':
+      // Ecran NEUF de la V3, EN ESSAI (21/12/2026, conv-3050) : l'editeur des courriers sans Word ; modele et dossiers d'exemple, rien
+      // n'est ecrit en base.
+      return <EcranModelesCourriers />
 
     case 'PROC_PARAMETRES':
       // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent, ceux qui ne marcheront pas en rouge avec la raison ;

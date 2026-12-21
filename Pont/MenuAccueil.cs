@@ -467,6 +467,9 @@ public static class MenuAccueil
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
+        // Ecran NEUF de la V3, EN ESSAI (demande du 21/12/2026, conv-3050) : modifier le texte des courriers sans Word -- champs en pastilles,
+        // passage commun a plusieurs modeles, essai sur des dossiers, versions. Rien n'est ecrit en base (web/src/ecrans/EcranModelesCourriers.tsx).
+        new("Modèles de courriers",              "modifier un courrier sans Word (essai)",  "PROC_MODELES_COURRIERS"),
         // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la roue dentee de la barre des onglets.
         new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
         // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche

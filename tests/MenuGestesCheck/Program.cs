@@ -231,9 +231,11 @@ foreach (var (libelle, code) in toutesProcedures)
 // (MODELE_PROCESSUS 967 de RIG_DEV, 28 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 // PROC_VISIBILITE_RECHERCHE (« Qui voit quoi », plan-d1422f81 lot 4, 10/12/2026) est NEUVE : RIG v2 ne cherche pas dans les autres greffes
 // (Pont/EcranVisibiliteRecherche.cs).
+// PROC_MODELES_COURRIERS (« Modèles de courriers », 21/12/2026, conv-3050) est NEUVE, en essai : RIG v2 faisait modifier le texte des
+// maquettes dans Word (web/src/ecrans/EcranModelesCourriers.tsx).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
                         "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
-                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE" };
+                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE", "PROC_MODELES_COURRIERS" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec

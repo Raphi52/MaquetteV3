@@ -70,6 +70,7 @@ public static class CatalogueEcrans
             new("PROC_TACHES_LOT",    "Taches en lot"),
             new("PROC_VERROUS",       "Dossiers verrouilles"),
             new("PROC_GESTEMAIL",     "Messagerie"),
+            new("PROC_MODELES_COURRIERS", "Modèles de courriers"),
             new("PROC_PARAMETRES",    "Paramètres"),
             new("PROC_VISIBILITE_RECHERCHE", "Qui voit quoi")
         ])
