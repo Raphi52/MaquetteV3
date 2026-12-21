@@ -575,8 +575,8 @@ public static class MoteurPassage
         {
             await using var cmd = new SqlCommand(
                 "UPDATE soc.Greffe SET PassageLocal = NULL, ModifiePar = @a, ModifieLe = SYSDATETIME() WHERE CodeGreffe = @c AND PassageLocal = @p;", cn);
-            cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.VarChar, 128) { Value = o.Auteur });
-            cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = fiche.Code });
+            cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.NVarChar, 128) { Value = o.Auteur });
+            cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = fiche.Code });
             cmd.Parameters.Add(new SqlParameter("@p", SqlDbType.DateTime2) { Value = passage });
             return await cmd.ExecuteNonQueryAsync(ct) == 1;
         }

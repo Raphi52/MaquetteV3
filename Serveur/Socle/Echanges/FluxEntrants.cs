@@ -57,15 +57,15 @@ public static class FluxEntrants
             VALUES (@edi, @etat, @nom, @type, @contenu, @le, @origine, @idf, @idt);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """, commune, tx);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
-        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 128) { Value = Couper(nom, 128) });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 128) { Value = Couper(nom, 128) });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 3) { Value = type });
         cmd.Parameters.Add(new SqlParameter("@contenu", SqlDbType.VarBinary, -1) { Value = contenu });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = creeLe });
         cmd.Parameters.Add(new SqlParameter("@origine", SqlDbType.NVarChar, 400) { Value = (object?)origine ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@idf", SqlDbType.VarChar, 128) { Value = (object?)Couper(idfCft, 128) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@idt", SqlDbType.VarChar, 128) { Value = (object?)Couper(idtCft, 128) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@idf", SqlDbType.NVarChar, 128) { Value = (object?)Couper(idfCft, 128) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@idt", SqlDbType.NVarChar, 128) { Value = (object?)Couper(idtCft, 128) ?? DBNull.Value });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
@@ -80,10 +80,10 @@ public static class FluxEntrants
             """, commune, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFichier });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = traiteLe });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = traiteLe });
         cmd.Parameters.Add(new SqlParameter("@xmlt", SqlDbType.VarBinary, -1) { Value = (object?)xmlt ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@nomXmlt", SqlDbType.VarChar, 128) { Value = (object?)nomXmlt ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@nomXmlt", SqlDbType.NVarChar, 128) { Value = (object?)nomXmlt ?? DBNull.Value });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -96,15 +96,15 @@ public static class FluxEntrants
             VALUES (@edi, @g, @etat, @flux, @type, @rig, @ref, @fichier, @le);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """, commune, tx);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = EtatsFluxEntrant.Extrait });
         cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.VarBinary, -1) { Value = (object?)flux ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 3) { Value = type });
         cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = (object?)rigId ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.NVarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@fichier", SqlDbType.Int) { Value = idFichier });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = creeLe });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
@@ -116,11 +116,11 @@ public static class FluxEntrants
             INSERT INTO edi.PieceJointeEntrant (IdFlux, Nom, Type, Reference, Contenu, CreeLe) VALUES (@flux, @nom, @type, @ref, @contenu, @le);
             """, commune, tx);
         cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.Int) { Value = idFlux });
-        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 128) { Value = Couper(nom, 128) });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, 128) { Value = (object?)Couper(reference, 128) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 128) { Value = Couper(nom, 128) });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.NVarChar, 128) { Value = (object?)Couper(reference, 128) ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@contenu", SqlDbType.VarBinary, -1) { Value = contenu });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = creeLe });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -133,8 +133,8 @@ public static class FluxEntrants
             """, commune, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFlux });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = (object?)etat ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.NVarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -149,9 +149,9 @@ public static class FluxEntrants
             SELECT Id, RigId, Reference, Flux FROM edi.FluxEntrant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g ORDER BY CreeLe, Id;
             """, commune))
         {
-            cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+            cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
             cmd.Parameters.Add(new SqlParameter("@extrait", SqlDbType.Int) { Value = EtatsFluxEntrant.Extrait });
-            cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+            cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
                 flux.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetString(2), r.IsDBNull(3) ? null : (byte[])r[3]));
@@ -177,9 +177,9 @@ public static class FluxEntrants
         await using var cmd = new SqlCommand("""
             SELECT CASE WHEN EXISTS (SELECT 1 FROM edi.FluxEntrant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g) THEN 1 ELSE 0 END;
             """, commune);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
         cmd.Parameters.Add(new SqlParameter("@extrait", SqlDbType.Int) { Value = EtatsFluxEntrant.Extrait });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
 
@@ -196,9 +196,9 @@ public static class FluxEntrants
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFlux });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
         cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = (object?)rigId ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = integreLe });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.NVarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = integreLe });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -216,15 +216,15 @@ public static class FluxEntrants
             VALUES (@edi, @g, @etat, @flux, @type, @rig, @ref, NULL, @le, @err);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """, commune, tx);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
         cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.VarBinary, -1) { Value = (object?)flux ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 3) { Value = type });
         cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = (object?)rigId ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.NVarChar, LongueurReference) { Value = (object?)Couper(reference, LongueurReference) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 
@@ -236,7 +236,7 @@ public static class FluxEntrants
     public static async Task<HashSet<int>> RigIdsInscritsAsync(SqlConnection commune, string codeEdi, int premier, int dernier, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT RigId FROM edi.FluxEntrant WHERE CodeEdi = @edi AND RigId BETWEEN @de AND @a;", commune);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
         cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.Int) { Value = premier });
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = dernier });
         var inscrits = new HashSet<int>();

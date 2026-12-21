@@ -99,7 +99,7 @@ public sealed class DistributeurNumeros(int delaiVerrouMs = DistributeurNumeros.
             "       c.DerniereAttribution, " +
             "       (SELECT COUNT(*) FROM num.NumeroRendu r WHERE r.Serie = c.Type AND r.Annee = c.Annee AND r.Jour = c.Jour) " +
             "FROM num.Compteur c WHERE (@type IS NULL OR c.Type = @type) ORDER BY c.Type, c.Annee, c.Jour;", cn);
-        cmd.Parameters.Add("@type", SqlDbType.VarChar, 5).Value = (object?)type ?? DBNull.Value;
+        cmd.Parameters.Add("@type", SqlDbType.NVarChar, 5).Value = (object?)type ?? DBNull.Value;
         var compteurs = new List<CompteurNumeros>();
         await using var l = await cmd.ExecuteReaderAsync(ct);
         while (await l.ReadAsync(ct))

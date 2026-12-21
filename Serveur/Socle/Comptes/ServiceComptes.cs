@@ -83,12 +83,12 @@ public sealed class ServiceComptes
                 VALUES (@login, @nom, @prenom, @abrege, @civilite, @greffe, @service, 0, GETDATE());
                 SELECT Id FROM @ids;
                 """, cn, tx);
-            cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.VarChar, 35) { Value = login });
-            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 35) { Value = d.Nom.Trim() });
-            cmd.Parameters.Add(new SqlParameter("@prenom", SqlDbType.VarChar, 35) { Value = d.Prenom.Trim() });
-            cmd.Parameters.Add(new SqlParameter("@abrege", SqlDbType.VarChar, 16) { Value = Abrege(login) });
-            cmd.Parameters.Add(new SqlParameter("@civilite", SqlDbType.VarChar, 7) { Value = d.Civilite.Trim() });
-            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 4) { Value = codeGreffe });
+            cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.NVarChar, 35) { Value = login });
+            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 35) { Value = d.Nom.Trim() });
+            cmd.Parameters.Add(new SqlParameter("@prenom", SqlDbType.NVarChar, 35) { Value = d.Prenom.Trim() });
+            cmd.Parameters.Add(new SqlParameter("@abrege", SqlDbType.NVarChar, 16) { Value = Abrege(login) });
+            cmd.Parameters.Add(new SqlParameter("@civilite", SqlDbType.NVarChar, 7) { Value = d.Civilite.Trim() });
+            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 4) { Value = codeGreffe });
             cmd.Parameters.Add(new SqlParameter("@service", SqlDbType.Int) { Value = d.IdService!.Value });
             id = (int)(await cmd.ExecuteScalarAsync(ct))!;
         }
@@ -131,11 +131,11 @@ public sealed class ServiceComptes
                 WHERE Id = @id;
                 """, cn, tx);
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
-            cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.VarChar, 35) { Value = login });
-            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 35) { Value = apres.Nom });
-            cmd.Parameters.Add(new SqlParameter("@prenom", SqlDbType.VarChar, 35) { Value = apres.Prenom });
-            cmd.Parameters.Add(new SqlParameter("@civilite", SqlDbType.VarChar, 7) { Value = apres.Civilite });
-            cmd.Parameters.Add(new SqlParameter("@abrege", SqlDbType.VarChar, 16) { Value = apres.Abrege });
+            cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.NVarChar, 35) { Value = login });
+            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 35) { Value = apres.Nom });
+            cmd.Parameters.Add(new SqlParameter("@prenom", SqlDbType.NVarChar, 35) { Value = apres.Prenom });
+            cmd.Parameters.Add(new SqlParameter("@civilite", SqlDbType.NVarChar, 7) { Value = apres.Civilite });
+            cmd.Parameters.Add(new SqlParameter("@abrege", SqlDbType.NVarChar, 16) { Value = apres.Abrege });
             cmd.Parameters.Add(new SqlParameter("@service", SqlDbType.Int) { Value = d.IdService!.Value });
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -224,7 +224,7 @@ public sealed class ServiceComptes
             : "DELETE FROM soc.CompteRole WHERE IdCompte = @id AND Role = @role;", cn, tx))
         {
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = compte.Id });
-            cmd.Parameters.Add(new SqlParameter("@role", SqlDbType.VarChar, 40) { Value = role });
+            cmd.Parameters.Add(new SqlParameter("@role", SqlDbType.NVarChar, 40) { Value = role });
             await cmd.ExecuteNonQueryAsync(ct);
         }
         await JournalGestes.EcrireDroitAsync(cn, tx, appelant, ecran, compte.Id, compte.CompteWindows, role, ajouter, ct);
@@ -237,7 +237,7 @@ public sealed class ServiceComptes
             SELECT TOP (5) f.Code FROM soc.RoleFonction rf JOIN soc.Fonction f ON f.Code = rf.Fonction
             WHERE rf.Role = @role AND f.Comptabilite = 1 ORDER BY f.Code;
             """, cn, tx);
-        compta.Parameters.Add(new SqlParameter("@role", SqlDbType.VarChar, 40) { Value = role });
+        compta.Parameters.Add(new SqlParameter("@role", SqlDbType.NVarChar, 40) { Value = role });
         var fonctions = new List<string>();
         await using (var l = await compta.ExecuteReaderAsync(ct))
             while (await l.ReadAsync(ct)) fonctions.Add(l.GetString(0));
@@ -301,7 +301,7 @@ public sealed class ServiceComptes
     private static async Task<CompteAgent?> CompteParLoginAsync(SqlConnection cn, SqlTransaction? tx, string login, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT Id FROM soc.Compte WHERE CompteWindows = @login;", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.VarChar, 35) { Value = login });
+        cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.NVarChar, 35) { Value = login });
         return await cmd.ExecuteScalarAsync(ct) is int id ? (await LireComptesAsync(cn, tx, id, ct)).FirstOrDefault() : null;
     }
 

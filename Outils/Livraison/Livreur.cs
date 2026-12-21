@@ -277,7 +277,7 @@ public sealed class Livreur(CatalogueGreffes catalogue, Action<string>? journal 
             "INSERT INTO soc.EvenementTechnique (Code, Libelle, Detail, IdAuteur, Auteur) " +
             "VALUES (@code, @libelle, @detail, NULL, LEFT(N'Livraison ' + SUSER_SNAME(), 80));", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.SmallInt) { Value = majeure ? VersionV3.CodeMajeure : VersionV3.CodeMineure });
-        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.VarChar, 120) { Value = majeure ? VersionV3.LibelleMajeure : VersionV3.LibelleMineure });
+        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 120) { Value = majeure ? VersionV3.LibelleMajeure : VersionV3.LibelleMineure });
         cmd.Parameters.Add(new SqlParameter("@detail", SqlDbType.NVarChar, 1000)
         {
             Value = $"Version {paquet.Version} livree (vague {Vagues.Libelle(vague)}, version precedente {avant ?? "aucune"}, " +

@@ -241,9 +241,9 @@ public static class StockageAnalyses
             INSERT INTO soc.AnalyseDepot (IdFlux, VersionMoteur, EmpreinteFlux, EmpreintePieces, Etat, LanceePar)
             OUTPUT {string.Join(", ", Colonnes.Split(", ").Select(c => "INSERTED." + c))}
             VALUES (@flux, @version, @flux_e, @pieces_e, 'EnCours', @agent);
-            """, ct, Entier("@flux", idFlux), new SqlParameter("@version", SqlDbType.VarChar, 20) { Value = MoteurAnalyse.Version },
-            new SqlParameter("@flux_e", SqlDbType.Char, 64) { Value = etat.EmpreinteFlux }, new SqlParameter("@pieces_e", SqlDbType.Char, 64) { Value = etat.EmpreintePieces },
-            new SqlParameter("@agent", SqlDbType.VarChar, 35) { Value = agent });
+            """, ct, Entier("@flux", idFlux), new SqlParameter("@version", SqlDbType.NVarChar, 20) { Value = MoteurAnalyse.Version },
+            new SqlParameter("@flux_e", SqlDbType.NChar, 64) { Value = etat.EmpreinteFlux }, new SqlParameter("@pieces_e", SqlDbType.NChar, 64) { Value = etat.EmpreintePieces },
+            new SqlParameter("@agent", SqlDbType.NVarChar, 35) { Value = agent });
         await tx.CommitAsync(ct);
         return (nouvelle!, true);
     }
@@ -279,12 +279,12 @@ public static class StockageAnalyses
             WHERE Id = @id AND Etat = 'EnCours';
             """, cn);
         cmd.Parameters.Add(Entier("@id", id));
-        cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.VarChar, 10) { Value = etat });
+        cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.NVarChar, 10) { Value = etat });
         cmd.Parameters.Add(new SqlParameter("@raison", SqlDbType.NVarChar, -1) { Value = (object?)raison ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@synthese", SqlDbType.VarChar, 12) { Value = (object?)synthese ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@synthese", SqlDbType.NVarChar, 12) { Value = (object?)synthese ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@texte", SqlDbType.NVarChar, -1) { Value = (object?)texte ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@resultats", SqlDbType.NVarChar, -1) { Value = (object?)resultats ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@version", SqlDbType.VarChar, 20) { Value = (object?)version ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@version", SqlDbType.NVarChar, 20) { Value = (object?)version ?? DBNull.Value });
         return await cmd.ExecuteNonQueryAsync(ct) == 1;
     }
 
@@ -308,11 +308,11 @@ public static class StockageAnalyses
             """, cn, tx))
         {
             cmd.Parameters.Add(Entier("@a", idAnalyse));
-            cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 80) { Value = controle });
+            cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 80) { Value = controle });
             cmd.Parameters.Add(new SqlParameter("@accord", SqlDbType.Bit) { Value = dAccord });
             cmd.Parameters.Add(new SqlParameter("@commentaire", SqlDbType.NVarChar, LongueurCommentaire) { Value = string.IsNullOrWhiteSpace(commentaire) ? DBNull.Value : commentaire.Trim() });
             cmd.Parameters.Add(Entier("@compte", agent.Id));
-            cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.VarChar, 35) { Value = agent.CompteWindows });
+            cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.NVarChar, 35) { Value = agent.CompteWindows });
             cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 80) { Value = agent.NomAffiche.Length <= 80 ? agent.NomAffiche : agent.NomAffiche[..80] });
             await cmd.ExecuteNonQueryAsync(ct);
         }

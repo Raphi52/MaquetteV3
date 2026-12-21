@@ -82,11 +82,14 @@ public static partial class RetoursLrar
             || (!string.IsNullOrWhiteSpace(lettre.PliCip) && lettre.PliCip.TrimEnd() != cip))
             throw new InvalidDataException("Aucune LRAR Premium correspondant à l’enveloppe et au pli CIP.");
 
+        // @date est un datetime (AddWithValue) : il sert aussi v2.LRAR_INFOS. edi.PieceLrar.DatePiece est en datetime2(3)
+        // (EDI-900_regles-modele) : comparé tel quel, un datetime se lit au 1/300 s (.0033333) et ne retrouve plus la valeur
+        // qu'il a lui-même inscrite (.003). La comparaison se fait donc à la précision de la colonne.
         await using var sauver = new SqlCommand("""
             IF EXISTS (SELECT 1 FROM edi.PieceLrar WITH (UPDLOCK,HOLDLOCK) WHERE IdEnveloppe=@id AND Nature=@nature)
             BEGIN
                 IF NOT EXISTS (SELECT 1 FROM edi.PieceLrar WHERE IdEnveloppe=@id AND Nature=@nature AND Numero=@n
-                    AND DatePiece=@date AND DATALENGTH(Contenu)=DATALENGTH(@pdf) AND Contenu=@pdf)
+                    AND DatePiece=CONVERT(datetime2(3),@date) AND DATALENGTH(Contenu)=DATALENGTH(@pdf) AND Contenu=@pdf)
                     THROW 51004, 'Une pièce différente existe déjà pour ce pli.', 1;
             END
             ELSE

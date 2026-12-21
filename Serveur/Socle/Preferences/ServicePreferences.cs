@@ -78,9 +78,9 @@ public static class ServicePreferences
                 SELECT @n;
                 """, cn, tx);
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idCompte });
-            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, LongueurNom) { Value = nom });
+            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, LongueurNom) { Value = nom });
             cmd.Parameters.Add(new SqlParameter("@valeur", SqlDbType.NVarChar, -1) { Value = valeur });
-            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.VarChar, 64) { Value = (object?)Borne(serveur, 64) ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 64) { Value = (object?)Borne(serveur, 64) ?? DBNull.Value });
             changees += Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
         }
         await tx.CommitAsync(ct);

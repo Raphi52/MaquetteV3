@@ -343,9 +343,9 @@ public static class DepotsInpi
             SELECT TOP (@n) Id, RigId, Flux FROM edi.FluxSortant WHERE CodeEdi = @edi AND Etat = @extrait AND CodeGreffe = @g ORDER BY CreeLe, Id;
             """, commune);
         cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.Int) { Value = FluxParFichier });
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = CodeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = CodeEdi });
         cmd.Parameters.Add(new SqlParameter("@extrait", SqlDbType.Int) { Value = EtatsFluxSortant.Extrait });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) lus.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? [] : (byte[])r[2]));
         return lus;
@@ -628,8 +628,8 @@ public static class DepotsInpi
             SELECT TOP (1) PARAM_VALEUR_INT FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = @n AND (PARAM_CODE_GREFFE = @g OR PARAM_CODE_GREFFE IS NULL)
             ORDER BY CASE WHEN PARAM_CODE_GREFFE = @g THEN 0 ELSE 1 END, PARAM_ID;
             """, baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 80) { Value = ParametreVersement });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 40) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 80) { Value = ParametreVersement });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 40) { Value = greffe });
         var v = await cmd.ExecuteScalarAsync(ct);
         if (v is null) return "";
         return (v is DBNull ? "0" : Convert.ToString(v, CultureInfo.InvariantCulture)) + idActe.ToString(CultureInfo.InvariantCulture);
@@ -861,8 +861,8 @@ public static class DepotsInpi
             COMMIT;
             SELECT @n;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = code });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
     }
 

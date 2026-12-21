@@ -91,16 +91,16 @@ public static class FluxSortants
                 WHERE Id = @id;
             SELECT @id;
             """, commune, tx);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         cmd.Parameters.Add(new SqlParameter("@rig", SqlDbType.Int) { Value = rigId });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = etat });
         cmd.Parameters.Add(new SqlParameter("@dansFichier", SqlDbType.Int) { Value = EtatsFluxSortant.DansFichier });
         cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.VarBinary, -1) { Value = (object?)flux ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
-        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.VarChar, 1024) { Value = (object?)reference ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@ref", SqlDbType.NVarChar, 1024) { Value = (object?)reference ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = (object?)erreur ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = creeLe });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
@@ -135,9 +135,9 @@ public static class FluxSortants
               AND f.CodeGreffe IN (SELECT value FROM STRING_SPLIT(@greffes, ','))
             ORDER BY f.CodeGreffe, f.CreeLe, f.Id;
             """, commune, tx);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
         cmd.Parameters.Add(new SqlParameter("@extrait", SqlDbType.Int) { Value = EtatsFluxSortant.Extrait });
-        cmd.Parameters.Add(new SqlParameter("@greffes", SqlDbType.VarChar, -1) { Value = string.Join(',', greffes) });
+        cmd.Parameters.Add(new SqlParameter("@greffes", SqlDbType.NVarChar, -1) { Value = string.Join(',', greffes) });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
         {
@@ -161,11 +161,11 @@ public static class FluxSortants
             INSERT INTO edi.FichierSortant (CodeEdi, Etat, Type, CreeLe, IdfCft) VALUES (@edi, @etat, @type, @le, @idf);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """, commune, tx);
-        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = codeEdi });
+        cmd.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = codeEdi });
         cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = EtatsFichierSortant.Construit });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 3) { Value = type });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = creeLe });
-        cmd.Parameters.Add(new SqlParameter("@idf", SqlDbType.VarChar, 128) { Value = (object?)idfCft ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 3) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = creeLe });
+        cmd.Parameters.Add(new SqlParameter("@idf", SqlDbType.NVarChar, 128) { Value = (object?)idfCft ?? DBNull.Value });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
@@ -180,12 +180,16 @@ public static class FluxSortants
             WHERE Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@flux, ',')) AND Etat <> @erreur;
             """, commune, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFichier });
-        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 128) { Value = nom });
+        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 128) { Value = nom });
         cmd.Parameters.Add(new SqlParameter("@contenu", SqlDbType.VarBinary, -1) { Value = contenu });
         cmd.Parameters.Add(new SqlParameter("@chemin", SqlDbType.NVarChar, 400) { Value = (object?)chemin ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@dansFichier", SqlDbType.Int) { Value = EtatsFluxSortant.DansFichier });
         cmd.Parameters.Add(new SqlParameter("@erreur", SqlDbType.Int) { Value = EtatsFluxSortant.ErreurIntegration });
-        cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.VarChar, -1) { Value = string.Join(',', flux) });
+        cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.NVarChar, -1) { Value = string.Join(',', flux) });
+        // datetime et non datetime2, bien que FichierLe soit en datetime2(3) (EDI-900_regles-modele) : la MEME date de generation
+        // est ecrite dans les avis encore en V2 (v2.EDI_BDF_RCS.DBDRC_DATE_ENVOI, datetime, AvisRcsBanqueDeFrance). Arrondie une
+        // seule fois au 1/300 s, elle se relit egale des deux cotes ; en datetime2, la milliseconde du flux et le 1/300 s de
+        // l'avis different (EchangesCheck, « V3 = V2 »). A passer en DateTime2 quand les avis quittent v2 (lot 8).
         cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = genereLe });
         await cmd.ExecuteNonQueryAsync(ct);
     }

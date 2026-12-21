@@ -89,11 +89,11 @@ public sealed class VisibiliteGreffes(BaseRig commune)
                 : $"UPDATE soc.VisibiliteRecherche SET {poses}, ModifiePar = @par, ModifieLe = SYSUTCDATETIME() WHERE QuiCherche = @q AND Vu = @v;",
                 cn, tx))
             {
-                cmd.Parameters.Add(new SqlParameter("@q", SqlDbType.VarChar, 128) { Value = r.QuiCherche });
-                cmd.Parameters.Add(new SqlParameter("@v", SqlDbType.VarChar, 128) { Value = r.Vu });
+                cmd.Parameters.Add(new SqlParameter("@q", SqlDbType.NVarChar, 128) { Value = r.QuiCherche });
+                cmd.Parameters.Add(new SqlParameter("@v", SqlDbType.NVarChar, 128) { Value = r.Vu });
                 foreach (var (type, colonne) in Colonnes)
                     cmd.Parameters.Add(new SqlParameter("@" + colonne, SqlDbType.Bit) { Value = types.Contains(type) });
-                cmd.Parameters.Add(new SqlParameter("@par", SqlDbType.VarChar, 80) { Value = agent.NomAffiche.Length > 80 ? agent.NomAffiche[..80] : agent.NomAffiche });
+                cmd.Parameters.Add(new SqlParameter("@par", SqlDbType.NVarChar, 80) { Value = agent.NomAffiche.Length > 80 ? agent.NomAffiche[..80] : agent.NomAffiche });
                 await cmd.ExecuteNonQueryAsync(ct);
             }
             // soc.Journal.IdObjet tient 40 caracteres : la paire y est quand elle y tient, l'objet la nomme toujours en entier.
@@ -113,8 +113,8 @@ public sealed class VisibiliteGreffes(BaseRig commune)
             $"SELECT QuiCherche, Vu, {ListeColonnes}, ModifiePar, ModifieLe FROM soc.VisibiliteRecherche" +
             (tx is null ? "" : " WITH (UPDLOCK, HOLDLOCK)") +
             " WHERE (@q IS NULL OR QuiCherche = @q) AND (@v IS NULL OR Vu = @v) ORDER BY QuiCherche, Vu;", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@q", SqlDbType.VarChar, 128) { Value = (object?)quiCherche ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@v", SqlDbType.VarChar, 128) { Value = (object?)vu ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@q", SqlDbType.NVarChar, 128) { Value = (object?)quiCherche ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@v", SqlDbType.NVarChar, 128) { Value = (object?)vu ?? DBNull.Value });
         await using var lecteur = await cmd.ExecuteReaderAsync(ct);
         var regles = new List<RegleVisibilite>();
         while (await lecteur.ReadAsync(ct))

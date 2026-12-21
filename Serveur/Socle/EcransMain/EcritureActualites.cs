@@ -245,15 +245,15 @@ public static class EcritureActualites
 
     private static SqlParameter[] ParametresVersion(Version s, GesteEnCours geste) =>
     [
-        new("@type", SqlDbType.VarChar, 20) { Value = Couper(s.Type, 20) },
-        new("@debut", SqlDbType.DateTime) { Value = s.Debut },
-        new("@fin", SqlDbType.DateTime) { Value = (object?)s.Fin ?? DBNull.Value },
+        new("@type", SqlDbType.NVarChar, 20) { Value = Couper(s.Type, 20) },
+        new("@debut", SqlDbType.DateTime2) { Value = s.Debut },
+        new("@fin", SqlDbType.DateTime2) { Value = (object?)s.Fin ?? DBNull.Value },
         new("@actif", SqlDbType.Bit) { Value = s.Activee },
-        new("@titre", SqlDbType.VarChar, 150) { Value = s.Libelle },
-        new("@description", SqlDbType.VarChar, -1) { Value = s.Description },
-        new("@lien", SqlDbType.VarChar, 250) { Value = s.Lien.Length == 0 ? DBNull.Value : s.Lien },
-        new("@auteur", SqlDbType.VarChar, 40) { Value = Couper(geste.Agent.CompteWindows, 40) },
-        new("@jour", SqlDbType.DateTime) { Value = geste.Maintenant.Date },
+        new("@titre", SqlDbType.NVarChar, 150) { Value = s.Libelle },
+        new("@description", SqlDbType.NVarChar, -1) { Value = s.Description },
+        new("@lien", SqlDbType.NVarChar, 250) { Value = s.Lien.Length == 0 ? DBNull.Value : s.Lien },
+        new("@auteur", SqlDbType.NVarChar, 40) { Value = Couper(geste.Agent.CompteWindows, 40) },
+        new("@jour", SqlDbType.DateTime2) { Value = geste.Maintenant.Date },
     ];
 
     private static Dictionary<string, string?> Champs(Version s) => new()

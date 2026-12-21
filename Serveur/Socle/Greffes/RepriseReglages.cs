@@ -67,9 +67,9 @@ public static class RepriseReglages
         {
             await using var ins = new SqlCommand(
                 "INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES (@c, @v, @t);", v3, tx);
-            ins.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 128) { Value = colonne });
+            ins.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 128) { Value = colonne });
             ins.Parameters.Add(new SqlParameter("@v", SqlDbType.Variant) { Value = valeur ?? DBNull.Value });
-            ins.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 40) { Value = type });
+            ins.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 40) { Value = type });
             await ins.ExecuteNonQueryAsync(ct);
         }
 
@@ -269,7 +269,7 @@ public static class RepriseReglages
     private static (string Condition, SqlParameter[] Parametres) HorsReglagesV3()
     {
         var parametres = ReglagesV3.Tous
-            .Select((r, i) => new SqlParameter($"@v3_{i}", SqlDbType.VarChar, 100) { Value = r.Code })
+            .Select((r, i) => new SqlParameter($"@v3_{i}", SqlDbType.NVarChar, 100) { Value = r.Code })
             .ToArray();
         return (parametres.Length == 0 ? "1 = 1" : $"Code NOT IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})", parametres);
     }

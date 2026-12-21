@@ -20,7 +20,7 @@ public static class NumerosManquants
             WHERE (@serie IS NULL OR Serie = @serie) AND (@annee IS NULL OR Annee = @annee)
             ORDER BY Serie, Annee, Chrono, Numero;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@serie", SqlDbType.VarChar, 5) { Value = (object?)serie ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@serie", SqlDbType.NVarChar, 5) { Value = (object?)serie ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@annee", SqlDbType.Int) { Value = (object?)annee ?? DBNull.Value });
         var lus = new List<NumeroManquant>();
         await using var lecteur = await cmd.ExecuteReaderAsync(ct);

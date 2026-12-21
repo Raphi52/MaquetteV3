@@ -297,7 +297,9 @@ try
         var enTrop = r.Correspondance!.Where(c => !t2.Colonnes.Any(x => string.Equals(x.Nom, c.V2, StringComparison.OrdinalIgnoreCase))).Select(c => c.V2).ToList();
         var v3Seules = t3.Colonnes.Select(c => c.Nom).Where(n => !r.Correspondance!.Any(c => string.Equals(c.V3, n, StringComparison.OrdinalIgnoreCase))
                                                                && !string.Equals(n, r.CleV3, StringComparison.OrdinalIgnoreCase)).ToList();
-        var memesTypes = r.Correspondance!.All(c => c.Traduction is not null || t2.Colonne(c.V2).TypeSql == t3.Colonne(c.V3).TypeSql);
+        // Le meme type, ou celui que les regles du modele neuf donnent au type V2 (SOC-900_regles-modele : soc.Compte en nvarchar) :
+        // la regle de FichesRecopiees.MemeType, celle que le serveur applique a la recopie.
+        var memesTypes = r.Correspondance!.All(c => c.Traduction is not null || FichesRecopiees.MemeType(t2.Colonne(c.V2), t3.Colonne(c.V3)));
         if (!laissees.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(attendues) || enTrop.Count > 0 || !memesTypes)
             completude.Add($"{r.TableV2} : laissees a la V2 [{string.Join(", ", laissees)}], attendues [{string.Join(", ", attendues)}], inconnues de RIG_DEV [{string.Join(", ", enTrop)}], types {(memesTypes ? "egaux" : "DIFFERENTS")}");
         Info($"{r.TableV2} -> {r.TableV3} : {r.Correspondance!.Count} colonnes en correspondance, {laissees.Count} laissees a la V2 ({string.Join(", ", laissees)})" +

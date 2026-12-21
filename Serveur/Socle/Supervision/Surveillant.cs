@@ -117,11 +117,11 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
                 WHEN NOT MATCHED THEN INSERT (CodeGreffe, Sante, Detail, MigrationsJouees, DerniereMigration, Echecs, PremierEchec, DernierEchec, EchecsDetail, VerifieLe)
                      VALUES (@code, @sante, @detail, @jouees, @derniere, @echecs, @premier, @dernier, @echecsDetail, @le);
                 """, cnC, tx);
-            cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 20) { Value = f.Code });
-            cmd.Parameters.Add(new SqlParameter("@sante", SqlDbType.VarChar, 22) { Value = s.Etat });
+            cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 20) { Value = f.Code });
+            cmd.Parameters.Add(new SqlParameter("@sante", SqlDbType.NVarChar, 22) { Value = s.Etat });
             cmd.Parameters.Add(new SqlParameter("@detail", SqlDbType.NVarChar, 1000) { Value = (object?)Couper(s.Detail, 1000) ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@jouees", SqlDbType.Int) { Value = (object?)s.Jouees ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@derniere", SqlDbType.VarChar, 200) { Value = (object?)Couper(s.Derniere, 200) ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@derniere", SqlDbType.NVarChar, 200) { Value = (object?)Couper(s.Derniere, 200) ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@echecs", SqlDbType.Int) { Value = (object?)e.Nombre ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@premier", SqlDbType.DateTime2) { Value = (object?)e.Premier ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@dernier", SqlDbType.DateTime2) { Value = (object?)e.Dernier ?? DBNull.Value });
@@ -182,10 +182,10 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
                 INSERT INTO soc.EtatTraitementHistorique (Serveur, Traitement, CodeGreffe, Etat, EnCours, EnAttente, EnErreur, Message, PublieLe)
                 VALUES (@serveur, @traitement, @greffe, @etat, @enCours, @enAttente, @enErreur, @message, @le);
                 """, cn, tx);
-            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.VarChar, 120) { Value = Couper(reglages.Site, 120) });
-            cmd.Parameters.Add(new SqlParameter("@traitement", SqlDbType.VarChar, 100) { Value = Couper(e.Traitement, 100) });
-            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 20) { Value = (object?)e.CodeGreffe ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.VarChar, 20) { Value = e.Etat });
+            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 120) { Value = Couper(reglages.Site, 120) });
+            cmd.Parameters.Add(new SqlParameter("@traitement", SqlDbType.NVarChar, 100) { Value = Couper(e.Traitement, 100) });
+            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 20) { Value = (object?)e.CodeGreffe ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.NVarChar, 20) { Value = e.Etat });
             cmd.Parameters.Add(new SqlParameter("@enCours", SqlDbType.Int) { Value = e.EnCours });
             cmd.Parameters.Add(new SqlParameter("@enAttente", SqlDbType.Int) { Value = e.EnAttente });
             cmd.Parameters.Add(new SqlParameter("@enErreur", SqlDbType.Int) { Value = e.EnErreur });
@@ -286,10 +286,10 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
                   INSERT INTO soc.AlerteExploitation (Cle, Regle, CodeGreffe, Traitement, Erreur, OuverteLe)
                   VALUES (@cle, @regle, @greffe, @traitement, @erreur, @le);
                   """, cn);
-            cmd.Parameters.Add(new SqlParameter("@cle", SqlDbType.VarChar, 240) { Value = Couper(c.Cle, 240) });
-            cmd.Parameters.Add(new SqlParameter("@regle", SqlDbType.VarChar, 30) { Value = c.Regle });
-            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 20) { Value = (object?)c.Greffe ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@traitement", SqlDbType.VarChar, 100) { Value = Couper(c.Traitement, 100) });
+            cmd.Parameters.Add(new SqlParameter("@cle", SqlDbType.NVarChar, 240) { Value = Couper(c.Cle, 240) });
+            cmd.Parameters.Add(new SqlParameter("@regle", SqlDbType.NVarChar, 30) { Value = c.Regle });
+            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 20) { Value = (object?)c.Greffe ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@traitement", SqlDbType.NVarChar, 100) { Value = Couper(c.Traitement, 100) });
             cmd.Parameters.Add(new SqlParameter("@erreur", SqlDbType.NVarChar, 1000) { Value = Couper(c.Erreur, 1000) });
             cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = maintenant });
             try
@@ -334,7 +334,7 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
                 ? "UPDATE soc.AlerteExploitation SET EnvoyeeLe = SYSUTCDATETIME(), Canal = @canal, EnvoiRate = NULL WHERE Id = @id;"
                 : "UPDATE soc.AlerteExploitation SET EnvoiRate = @rate WHERE Id = @id;", cn);
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = alerte.Id });
-            cmd.Parameters.Add(new SqlParameter("@canal", SqlDbType.VarChar, 40) { Value = Couper(canal.Nom, 40) });
+            cmd.Parameters.Add(new SqlParameter("@canal", SqlDbType.NVarChar, 40) { Value = Couper(canal.Nom, 40) });
             cmd.Parameters.Add(new SqlParameter("@rate", SqlDbType.NVarChar, 500) { Value = (object?)Couper(rate, 500) ?? DBNull.Value });
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -411,7 +411,7 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
             FROM soc.EtatTraitement ORDER BY Serveur, CASE WHEN Traitement = @serveur THEN 0 ELSE 1 END, Traitement;
             """, cn))
         {
-            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.VarChar, 100) { Value = TraitementServeur });
+            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 100) { Value = TraitementServeur });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
                 traitements.Add(new EtatTraitement(r.GetString(0), r.GetString(1), r.GetString(2), r.GetInt32(3), r.GetInt32(4),

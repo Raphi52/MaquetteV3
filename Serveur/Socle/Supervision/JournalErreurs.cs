@@ -207,15 +207,15 @@ public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repl
                 INSERT INTO soc.ErreurTechnique (Suivi, Instant, Niveau, Origine, CodeGreffe, Compte, Serveur, Programme, Type, Message, Pile)
                 VALUES (@suivi, @instant, @niveau, @origine, @greffe, @compte, @serveur, @programme, @type, @message, @pile);
                 """, cn);
-            cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.Char, 9) { Value = e.Suivi });
+            cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.NChar, 9) { Value = e.Suivi });
             cmd.Parameters.Add(new SqlParameter("@instant", SqlDbType.DateTime2) { Value = e.Instant });
-            cmd.Parameters.Add(new SqlParameter("@niveau", SqlDbType.VarChar, 13) { Value = e.Niveau });
-            cmd.Parameters.Add(new SqlParameter("@origine", SqlDbType.VarChar, 10) { Value = e.Origine });
-            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 20) { Value = (object?)Borne(e.CodeGreffe, 20) ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = (object?)Borne(e.Compte, 35) ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.VarChar, 120) { Value = Borne(e.Serveur, 120) ?? "?" });
-            cmd.Parameters.Add(new SqlParameter("@programme", SqlDbType.VarChar, 200) { Value = Borne(e.Programme, 200) ?? "?" });
-            cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 200) { Value = (object?)Borne(e.Type, 200) ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@niveau", SqlDbType.NVarChar, 13) { Value = e.Niveau });
+            cmd.Parameters.Add(new SqlParameter("@origine", SqlDbType.NVarChar, 10) { Value = e.Origine });
+            cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 20) { Value = (object?)Borne(e.CodeGreffe, 20) ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = (object?)Borne(e.Compte, 35) ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 120) { Value = Borne(e.Serveur, 120) ?? "?" });
+            cmd.Parameters.Add(new SqlParameter("@programme", SqlDbType.NVarChar, 200) { Value = Borne(e.Programme, 200) ?? "?" });
+            cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 200) { Value = (object?)Borne(e.Type, 200) ?? DBNull.Value });
             cmd.Parameters.Add(new SqlParameter("@message", SqlDbType.NVarChar, 2000) { Value = message });
             cmd.Parameters.Add(new SqlParameter("@pile", SqlDbType.NVarChar, -1) { Value = (object?)pile ?? DBNull.Value });
             if (transmettre)
@@ -254,10 +254,10 @@ public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repl
               AND (@au IS NULL OR Instant < DATEADD(day, 1, @au))
             ORDER BY Instant DESC, Id DESC;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.Char, 9) { Value = (object?)Suivis.Normaliser(suivi) ?? (string.IsNullOrWhiteSpace(suivi) ? DBNull.Value : "?????????") });
-        cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 20) { Value = (object?)Borne(Vide(greffe), 20) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = (object?)Borne(Vide(compte), 35) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@programme", SqlDbType.VarChar, 200) { Value = (object?)Borne(Vide(programme), 200) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.NChar, 9) { Value = (object?)Suivis.Normaliser(suivi) ?? (string.IsNullOrWhiteSpace(suivi) ? DBNull.Value : "?????????") });
+        cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 20) { Value = (object?)Borne(Vide(greffe), 20) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = (object?)Borne(Vide(compte), 35) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@programme", SqlDbType.NVarChar, 200) { Value = (object?)Borne(Vide(programme), 200) ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@du", SqlDbType.DateTime2) { Value = du is { } d ? d.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@au", SqlDbType.DateTime2) { Value = au is { } a ? a.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         var lignes = new List<ErreurTechnique>();

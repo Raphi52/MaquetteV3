@@ -123,8 +123,8 @@ public sealed class PlanificateurNocturne(IEnumerable<ITachePlanifiee> taches, C
                 WHERE Traitement = @t AND CodeGreffe = @g AND Charge = @c
                   AND (Etat <> 'fait' OR DeposeLe > DATEADD(SECOND, -@pause, SYSUTCDATETIME()))) THEN 1 ELSE 0 END;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 100) { Value = traitement });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 100) { Value = traitement });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
         cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, -1) { Value = charge });
         cmd.Parameters.Add(new SqlParameter("@pause", SqlDbType.Int) { Value = (int)reglages.Pause.TotalSeconds });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 1;

@@ -43,12 +43,12 @@ internal sealed class ModuleCertification : IModuleServeur
                     VALUES (@logiciel, @organisme, @accreditation, @numero, @referentiel, @version, @delivre, @valide, @par);
                     """, cn, tx))
                 {
-                    cmd.Parameters.Add(new SqlParameter("@logiciel", SqlDbType.VarChar, 10) { Value = c.Logiciel });
+                    cmd.Parameters.Add(new SqlParameter("@logiciel", SqlDbType.NVarChar, 10) { Value = c.Logiciel });
                     cmd.Parameters.Add(new SqlParameter("@organisme", SqlDbType.NVarChar, 200) { Value = c.Organisme.Trim() });
                     cmd.Parameters.Add(new SqlParameter("@accreditation", SqlDbType.NVarChar, 100) { Value = c.Accreditation.Trim() });
                     cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.NVarChar, 100) { Value = c.Numero.Trim() });
                     cmd.Parameters.Add(new SqlParameter("@referentiel", SqlDbType.NVarChar, 100) { Value = c.Referentiel.Trim() });
-                    cmd.Parameters.Add(new SqlParameter("@version", SqlDbType.VarChar, 20) { Value = c.VersionCouverte.Trim() });
+                    cmd.Parameters.Add(new SqlParameter("@version", SqlDbType.NVarChar, 20) { Value = c.VersionCouverte.Trim() });
                     cmd.Parameters.Add(new SqlParameter("@delivre", SqlDbType.Date) { Value = c.DelivreLe.ToDateTime(TimeOnly.MinValue) });
                     cmd.Parameters.Add(new SqlParameter("@valide", SqlDbType.Date) { Value = c.ValideJusquau.ToDateTime(TimeOnly.MinValue) });
                     cmd.Parameters.Add(new SqlParameter("@par", SqlDbType.NVarChar, 80) { Value = auteur.NomAffiche });
@@ -80,7 +80,7 @@ internal sealed class ModuleCertification : IModuleServeur
             FROM soc.CertificatLogiciel WHERE Logiciel = @logiciel
             ORDER BY EnregistreLe DESC, Id DESC;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@logiciel", SqlDbType.VarChar, 10) { Value = RoutesCertification.LogicielV3 });
+        cmd.Parameters.Add(new SqlParameter("@logiciel", SqlDbType.NVarChar, 10) { Value = RoutesCertification.LogicielV3 });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return (null, null);
         return (new Certificat(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5),

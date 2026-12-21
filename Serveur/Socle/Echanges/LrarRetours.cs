@@ -489,8 +489,8 @@ public static partial class RetoursLrar
             WHERE PARAM_NOM = @nom AND (PARAM_CODE_GREFFE = @g OR PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE = '')
             ORDER BY CASE WHEN PARAM_CODE_GREFFE = @g THEN 0 ELSE 1 END, PARAM_ID;
             """, baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 80) { Value = nom });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 40) { Value = greffe });
+        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 80) { Value = nom });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 40) { Value = greffe });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) throw new InvalidOperationException("Le parametre (" + nom + ") n'existe pas");
         return (r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? null : r.GetBoolean(1));
@@ -506,7 +506,7 @@ public static partial class RetoursLrar
             SELECT TOP (1) ISNULL(PARAM_VALEUR_STRING, '') FROM commun.RIG_PARAMETRE
             WHERE PARAM_NOM = @nom AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE = '') ORDER BY PARAM_ID;
             """, baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 80) { Value = ParametreCodesConserves });
+        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 80) { Value = ParametreCodesConserves });
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
 

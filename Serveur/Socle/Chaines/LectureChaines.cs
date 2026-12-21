@@ -126,7 +126,7 @@ public static class LectureChaines
             ORDER BY 1 DESC, 11 DESC;
             """, cn))
         {
-            cmd.Parameters.Add(ServiceChaines.P("@chaine", SqlDbType.VarChar, 3, string.IsNullOrWhiteSpace(chaine) ? null : chaine.Trim().ToUpperInvariant()));
+            cmd.Parameters.Add(ServiceChaines.P("@chaine", SqlDbType.NVarChar, 3, string.IsNullOrWhiteSpace(chaine) ? null : chaine.Trim().ToUpperInvariant()));
             await using var l = await cmd.ExecuteReaderAsync(ct);
             while (await l.ReadAsync(ct))
             {

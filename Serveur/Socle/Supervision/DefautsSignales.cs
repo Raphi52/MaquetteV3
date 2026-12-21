@@ -83,16 +83,16 @@ public sealed class DefautsSignales(BaseRig commune)
             OUTPUT inserted.Id
             VALUES (@suivi, @instant, @greffe, @compte, @poste, @ecran, @code, @version, @heure, @derniere, @phrase);
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.Char, 9) { Value = suivi });
+        cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.NChar, 9) { Value = suivi });
         cmd.Parameters.Add(new SqlParameter("@instant", SqlDbType.DateTime2) { Value = instant });
-        cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 20) { Value = (object?)Borne(Vide(s.CodeGreffe), 20) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = (object?)Borne(compte, 35) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.VarChar, 120) { Value = poste });
+        cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 20) { Value = (object?)Borne(Vide(s.CodeGreffe), 20) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = (object?)Borne(compte, 35) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@poste", SqlDbType.NVarChar, 120) { Value = poste });
         cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.NVarChar, 200) { Value = ecran });
-        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 60) { Value = (object?)Borne(Vide(s.CodeEcran), 60) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@version", SqlDbType.VarChar, 30) { Value = (object?)Borne(Vide(s.Version), 30) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 60) { Value = (object?)Borne(Vide(s.CodeEcran), 60) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@version", SqlDbType.NVarChar, 30) { Value = (object?)Borne(Vide(s.Version), 30) ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@heure", SqlDbType.DateTimeOffset) { Value = (object?)s.HeurePoste ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@derniere", SqlDbType.Char, 9) { Value = (object?)derniere ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@derniere", SqlDbType.NChar, 9) { Value = (object?)derniere ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@phrase", SqlDbType.NVarChar, RoutesSupervision.PhraseAuPlus) { Value = phrase });
         var id = (long)(await cmd.ExecuteScalarAsync(ct))!;
         return new DefautSignale(id, suivi, instant, Vide(s.CodeGreffe), compte, poste, ecran, Vide(s.CodeEcran), Vide(s.Version),
@@ -117,9 +117,9 @@ public sealed class DefautsSignales(BaseRig commune)
             WHERE (@suivi IS NULL OR Suivi = @suivi) AND (@greffe IS NULL OR CodeGreffe = @greffe)
             ORDER BY Instant DESC, Id DESC;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.Char, 9)
+        cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.NChar, 9)
             { Value = (object?)Suivis.Normaliser(suivi) ?? (string.IsNullOrWhiteSpace(suivi) ? DBNull.Value : "?????????") });
-        cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.VarChar, 20) { Value = (object?)Borne(Vide(greffe), 20) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 20) { Value = (object?)Borne(Vide(greffe), 20) ?? DBNull.Value });
         var lignes = new List<DefautSignale>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))

@@ -78,8 +78,8 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
             INSERT INTO soc.FileTraitement (Traitement, CodeGreffe, Charge, DeposeLe, Etat)
             OUTPUT inserted.Id VALUES (@t, @g, @c, SYSUTCDATETIME(), 'en attente');
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 100) { Value = traitements[traitement].Nom });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = (object?)greffe ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 100) { Value = traitements[traitement].Nom });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = (object?)greffe ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, -1) { Value = charge });
         var id = (long)(await cmd.ExecuteScalarAsync(ct))!;
         reveil.Release();
@@ -159,14 +159,14 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
         await using (var cmd = new SqlCommand(
             "UPDATE soc.FileTraitement SET Etat = 'en attente' WHERE Traitement = @t AND Etat = 'en cours';", cn, tx))
         {
-            cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 100) { Value = traitement.Nom });
+            cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 100) { Value = traitement.Nom });
             await cmd.ExecuteNonQueryAsync(ct);
         }
         int enFile;
         await using (var cmd = new SqlCommand(
             "SELECT COUNT(*) FROM soc.FileTraitement WHERE Traitement = @t AND Etat = 'en attente';", cn, tx))
         {
-            cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 100) { Value = traitement.Nom });
+            cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 100) { Value = traitement.Nom });
             enFile = (int)(await cmd.ExecuteScalarAsync(ct))!;
         }
         var resultat = new ResultatRelance(traitement.Nom, avant, EtatsTraitement.EnMarche, enFile);
@@ -219,7 +219,7 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
                 await using var cmd = new SqlCommand(
                     $"UPDATE soc.FileTraitement SET Etat = 'en attente' WHERE Etat = 'en cours' AND Traitement IN ({string.Join(", ", traitements.Keys.Select((_, i) => "@t" + i))});", cn);
                 var i = 0;
-                foreach (var nom in traitements.Keys) cmd.Parameters.Add(new SqlParameter("@t" + i++, SqlDbType.VarChar, 100) { Value = nom });
+                foreach (var nom in traitements.Keys) cmd.Parameters.Add(new SqlParameter("@t" + i++, SqlDbType.NVarChar, 100) { Value = nom });
                 await cmd.ExecuteNonQueryAsync(ct);
             }
             catch (SqlException e)
@@ -262,7 +262,7 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
             UPDATE Prochain SET Etat = 'en cours', Essais = Essais + 1
             OUTPUT inserted.Id, inserted.Traitement, inserted.CodeGreffe, inserted.Charge, inserted.Essais;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 100) { Value = nom });
+        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 100) { Value = nom });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct)
             ? new ElementFile(r.GetInt64(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.GetString(3), r.GetInt32(4))

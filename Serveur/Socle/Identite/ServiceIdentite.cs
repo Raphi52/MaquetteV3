@@ -104,7 +104,7 @@ public sealed class ServiceIdentite(CatalogueGreffes catalogue)
             LEFT JOIN soc.Service s ON s.Id = c.IdService
             WHERE c.CompteWindows = @compte;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, LongueurCompte) { Value = compte });
+        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, LongueurCompte) { Value = compte });
         await using var lecteur = await cmd.ExecuteReaderAsync(ct);
         LigneCompte? ligne = null;
         if (await lecteur.ReadAsync(ct))

@@ -361,7 +361,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         string typeV2;
         await using (var lire = new SqlCommand("SELECT Valeur, TypeV2 FROM soc.ParametreGreffe WITH (UPDLOCK) WHERE Colonne = @c", Base, Transaction))
         {
-            lire.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 128) { Value = colonne });
+            lire.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 128) { Value = colonne });
             await using var r = await lire.ExecuteReaderAsync(ct);
             if (!await r.ReadAsync(ct)) return null;
             avant = r.IsDBNull(0) ? null : r.GetValue(0);
@@ -378,9 +378,9 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         await using (var ecrire = new SqlCommand($"UPDATE soc.ParametreGreffe SET Valeur = {(type is null ? "@v" : $"CAST(@v AS {type})")}, AuteurModif = @a, DateModif = @d WHERE Colonne = @c", Base, Transaction))
         {
             ecrire.Parameters.Add(new SqlParameter("@v", System.Data.SqlDbType.Variant) { Value = valeur ?? DBNull.Value });
-            ecrire.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.VarChar, 50) { Value = auteur.Length > 50 ? auteur[..50] : auteur });
-            ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.DateTime) { Value = Maintenant });
-            ecrire.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 128) { Value = colonne });
+            ecrire.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.NVarChar, 50) { Value = auteur.Length > 50 ? auteur[..50] : auteur });
+            ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = Maintenant });
+            ecrire.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 128) { Value = colonne });
             await ecrire.ExecuteNonQueryAsync(ct);
         }
         return (avant, new TraceGeste("reglage", $"le paramètre du greffe {colonne}", colonne, "a modifie", new { Valeur = avant }, new { Valeur = valeur }));
@@ -421,7 +421,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         {
             await using (var lire = new SqlCommand("SELECT TypeV2, Comptabilite, ReserveAmitel, ReserveAdministrateur FROM soc.Fonction WHERE Code = @f", Base, Transaction))
             {
-                lire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.VarChar, 40) { Value = m.Fonction });
+                lire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.NVarChar, 40) { Value = m.Fonction });
                 await using var r = await lire.ExecuteReaderAsync(ct);
                 if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refuse par le socle : la fonction {m.Fonction} n'existe pas (soc.Fonction).");
                 if (RepriseDroits.EstFonctionVb6(r.GetString(0)))
@@ -438,8 +438,8 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
                 : "DELETE FROM soc.CompteFonction WHERE IdCompte = @id AND Fonction = @f AND Origine = 'comptabilite';", Base, Transaction))
             {
                 ecrire.Parameters.Add(new SqlParameter("@id", System.Data.SqlDbType.Int) { Value = idCompte });
-                ecrire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.VarChar, 40) { Value = m.Fonction });
-                ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.VarChar, 80) { Value = m.Detail.Length > 80 ? m.Detail[..80] : m.Detail });
+                ecrire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.NVarChar, 40) { Value = m.Fonction });
+                ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.NVarChar, 80) { Value = m.Detail.Length > 80 ? m.Detail[..80] : m.Detail });
                 if (await ecrire.ExecuteNonQueryAsync(ct) != 1)
                     throw new InvalidOperationException($"Geste refuse par le socle : le compte {compte} {(m.Ajouter ? "a deja" : "n'a pas")} le droit direct « {m.Fonction} ».");
             }

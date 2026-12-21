@@ -63,10 +63,10 @@ public static class EcritureControleVidiged
         {
             controles += await geste.EcrireAsync(
                 $"DELETE FROM commun.CONTROLE_VIDIGED WHERE CTRVD_GREFFE = @g AND CTRVD_TYPE = @b AND CTRVD_INFO IS {(obsoletes ? "" : "NOT ")}NULL", ct,
-                new SqlParameter("@g", SqlDbType.VarChar, 16) { Value = g }, new SqlParameter("@b", SqlDbType.VarChar, 100) { Value = b });
+                new SqlParameter("@g", SqlDbType.NVarChar, 16) { Value = g }, new SqlParameter("@b", SqlDbType.NVarChar, 100) { Value = b });
             enCours += await geste.EcrireAsync("DELETE FROM commun.CONTROLE_VIDIGED_EN_COURS WHERE CTRVE_GREFFE = @g AND CTRVE_TYPE = @t", ct,
-                new SqlParameter("@g", SqlDbType.VarChar, 16) { Value = g },
-                new SqlParameter("@t", SqlDbType.VarChar, 100) { Value = b + (obsoletes ? "Obsolete" : "") });
+                new SqlParameter("@g", SqlDbType.NVarChar, 16) { Value = g },
+                new SqlParameter("@t", SqlDbType.NVarChar, 100) { Value = b + (obsoletes ? "Obsolete" : "") });
         }
         var portee = $"{string.Join(", ", greffes)} / {string.Join(", ", bases)}{(obsoletes ? " (obsolètes)" : "")}";
         return IssueGeste.Ecrit($"Reprise de zéro : {controles} contrôle(s) et {enCours} traitement(s) en cours effacés ({portee}). {Poursuivre}", [],

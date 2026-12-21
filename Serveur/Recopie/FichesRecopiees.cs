@@ -294,6 +294,22 @@ public sealed class FichesRecopiees
     }
 
     /// <summary>
+    /// Le meme type, ou celui que les regles du modele neuf donnent au type V2 (docs/reconstruction/modele-v3/regles.md ;
+    /// SOC-900_regles-modele a mis soc.Compte en nvarchar) : varchar(n) -> nvarchar(n) (nvarchar(max) au-dela de 4000),
+    /// char(n) -> nchar(n), datetime -> datetime2(3), smalldatetime -> datetime2(0). Une valeur V2 y entre telle quelle ;
+    /// dans l'autre sens, un caractere hors de la page 1252 devient « ? » dans la V2, comme une saisie faite dans la V2.
+    /// La recopie part au lot 10 du plan plan-ed72ac5b ; d'ici la, elle tient sur les tables mises aux regles.
+    /// </summary>
+    public static bool MemeType(ColonneV2 v2, ColonneV2 v3) => v2.TypeSql == v3.TypeSql || (v2.TypeBase, v3.TypeBase) switch
+    {
+        ("varchar", "nvarchar") => v2.Longueur < 0 || v2.Longueur > 4000 ? v3.Longueur < 0 : v3.Longueur == 2 * v2.Longueur,
+        ("char", "nchar") => v3.Longueur == 2 * v2.Longueur,
+        ("datetime", "datetime2") => v3.Echelle == 3,
+        ("smalldatetime", "datetime2") => v3.Echelle == 0,
+        _ => false,
+    };
+
+    /// <summary>
     /// Une fiche qui a sa table dans la V3 (REC-012 a REC-019) : chaque colonne de sa correspondance doit exister des deux
     /// cotes, au meme type (sauf traduite) ; la cle est celle de chaque table (une colonne, meme type). Les colonnes propres
     /// sont celles de la V2 seule (etat de transmission) : la V3 n'en a pas, elle ne les lit ni ne les ecrit.
@@ -309,7 +325,7 @@ public sealed class FichesRecopiees
         }
         var cle = t2.Colonne(t2.ClePrimaire[0]);
         var cleV3 = t3.Colonne(t3.ClePrimaire[0]);
-        if (cle.TypeSql != cleV3.TypeSql) { problemes.Add($"{r.TableV2} : la cle {cle.Nom} et {r.TableV3}.{cleV3.Nom} n'ont pas le meme type"); return null; }
+        if (!MemeType(cle, cleV3)) { problemes.Add($"{r.TableV2} : la cle {cle.Nom} et {r.TableV3}.{cleV3.Nom} n'ont pas le meme type"); return null; }
         var colonnes = new List<ColonneV2>();
         var v3 = new Dictionary<string, ColonneV2>(StringComparer.OrdinalIgnoreCase);
         foreach (var m in r.Correspondance!)
@@ -319,7 +335,7 @@ public sealed class FichesRecopiees
             // Deux bases du meme logiciel n'ont pas le meme schema : une colonne absente de CETTE base V2 n'est pas recopiee.
             if (c2 is null) continue;
             if (c3 is null) { problemes.Add($"{r.TableV2}.{m.V2} : sa colonne V3 {r.TableV3}.{m.V3} n'existe pas (migration a jouer)"); continue; }
-            if (m.Traduction is null && c2.TypeSql != c3.TypeSql)
+            if (m.Traduction is null && !MemeType(c2, c3))
             {
                 problemes.Add($"{r.TableV2}.{m.V2} ({c2.TypeSql}) et {r.TableV3}.{m.V3} ({c3.TypeSql}) n'ont pas le meme type");
                 continue;

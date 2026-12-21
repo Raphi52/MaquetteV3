@@ -59,7 +59,7 @@ public sealed record LectureReglage(string Code, string SiAbsent, string SourceV
     public async Task<string> LireTexteAsync(SqlConnection baseGreffe, CancellationToken ct = default)
     {
         await using var cmd = new SqlCommand("SELECT Valeur FROM soc.Reglage WHERE Code = @c;", baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 100) { Value = Code });
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 100) { Value = Code });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return SiAbsent;
         return r.IsDBNull(0) ? "" : r.GetString(0);
