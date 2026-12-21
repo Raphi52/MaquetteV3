@@ -41,11 +41,7 @@ internal static class FichierGed
         try
         {
             using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
-            // Le repertoire racine de l'archive decompressee : ses fichiers, dans l'ordre de Directory.GetFiles (alphabetique, sans casse).
-            var racine = zip.Entries.Where(e => e.Name.Length > 0 && e.FullName == e.Name)
-                                    .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            var choisi = (nomFichier.Trim().Length > 0 ? racine.FirstOrDefault(e => e.Name.Equals(nomFichier.Trim(), StringComparison.OrdinalIgnoreCase)) : null)
-                         ?? Motifs.Select(m => racine.FirstOrDefault(e => Repond(e.Name, m))).FirstOrDefault(e => e is not null);
+            var choisi = Choisi(zip, nomFichier);
             if (choisi is null)
             {
                 motif = "Aucun fichier trouvé dans le .zip";
@@ -61,6 +57,38 @@ internal static class FichierGed
             motif = $"L'archive du document est illisible ({e.Message}).";
             return null;
         }
+    }
+
+    /// <summary>
+    /// L'archive <paramref name="archive"/> dont le fichier que <see cref="Extraire"/> choisit est remplace par <paramref name="fichier"/>, les autres
+    /// gardes tels quels ; un fichier qui n'est pas une archive est remplace entier. Null : <paramref name="motif"/> dit pourquoi (memes cas
+    /// qu'Extraire). Le suivi des documents produits y ecrit une page pivotee (SED-013, Serveur/Socle/Editions/Suivi).
+    /// </summary>
+    internal static byte[]? Remplacer(byte[] archive, string nomFichier, byte[] fichier, out string? motif)
+    {
+        if (Extraire(archive, nomFichier, out motif) is null) return null;
+        if (!Commence(archive, "PK\x03\x04"u8) && !Commence(archive, "PK\x05\x06"u8)) return fichier;
+        var copie = new MemoryStream();
+        copie.Write(archive);
+        using (var zip = new ZipArchive(copie, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var choisi = Choisi(zip, nomFichier)!;
+            var nom = choisi.FullName;
+            choisi.Delete();
+            using var flux = zip.CreateEntry(nom, CompressionLevel.Optimal).Open();
+            flux.Write(fichier);
+        }
+        return copie.ToArray();
+    }
+
+    /// <summary>Le fichier que GedRig.FindFile choisit dans le repertoire racine de l'archive (ordre de Directory.GetFiles : alphabetique, sans
+    /// casse) : celui de GDRG_NOM_FICHIER, sinon le premier qui repond aux <see cref="Motifs"/> ; null s'il n'y en a aucun.</summary>
+    private static ZipArchiveEntry? Choisi(ZipArchive zip, string nomFichier)
+    {
+        var racine = zip.Entries.Where(e => e.Name.Length > 0 && e.FullName == e.Name)
+                                .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return (nomFichier.Trim().Length > 0 ? racine.FirstOrDefault(e => e.Name.Equals(nomFichier.Trim(), StringComparison.OrdinalIgnoreCase)) : null)
+               ?? Motifs.Select(m => racine.FirstOrDefault(e => Repond(e.Name, m))).FirstOrDefault(e => e is not null);
     }
 
     /// <summary>Le type MIME d'un fichier, reconnu a ses premiers octets ; null pour un format qu'aucune visionneuse n'ouvre.</summary>

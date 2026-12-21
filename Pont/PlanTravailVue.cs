@@ -549,7 +549,8 @@ public sealed partial class SessionPlanTravail
             SuiviReplie, Etat.TriClasseur == AccueilEtat.TriClasseurParDossier
                 ? AccueilEtat.TriClasseurParDossier : AccueilEtat.TriClasseurParDate,
             ModeFenetreVue,
-            reel is null or { Etat: EtatDuGreffe.Lu } ? VueActions(d) : [], reel is null ? VueEnCours(d) : new EnCoursDossierVue([], 0, []), Editions, EditionsReplie, HauteurEditions,
+            // Une affaire judiciaire du greffe : ses seuls courriers (ActionsDisponibles, PlanTravailActions.cs).
+            reel is null or { Etat: EtatDuGreffe.Lu or EtatDuGreffe.Judiciaire } ? VueActions(d) : [], reel is null ? VueEnCours(d) : new EnCoursDossierVue([], 0, []), Editions, EditionsReplie, HauteurEditions,
             ErreursEditions(), FigeesEditions(), VideEditions, AvisEditions, SuggestionsDesEditions(d),
             DestinatairesProposables(d), DocumentsProposables(d))
         {

@@ -12,8 +12,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { IconeMenu } from '../IconeMenu'
+import { refus } from '../Menu'
 import type { NouvelAccueilVue } from '../types'
-import { boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type LigneDock, type Morceau } from './operations'
+import { boutonsDuDock, compte, etats, insecable, somme, TEINTE_ETAT, type Action, type BoutonDock, type LigneDock, type Morceau } from './operations'
 import { IconeDock } from './illustrationsDock'
 
 /** Le temps d'arret qui ouvre un bouton, qui passe au suivant volets ouverts, et celui qui les referme. */
@@ -28,6 +29,14 @@ const CRAN = 60
 const TYPES_AU_PLUS = 5
 const borner = (min: number, x: number, max: number) => Math.min(max, Math.max(min, x))
 
+/** TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir reste au dock, grise comme au menu (meme source : `menu.interdites`) ;
+ *  le clic remonte quand meme, le pont le refuse et NouvelAccueil montre le refus dans l'en-tete. */
+const MARQUE_INTERDIT = { 'aria-disabled': 'true' as const, style: { opacity: 0.5 } }
+const droit = (interdites: string[], l: LigneDock): { code?: string | undefined, className?: string, title?: string, 'aria-disabled'?: 'true', style?: { opacity: number } } => {
+  const code = l.ouvrir?.geste === 'ouvrir' ? l.ouvrir.valeur : undefined
+  return code !== undefined && interdites.includes(code) ? { code, ...MARQUE_INTERDIT, title: refus(code), className: 'na-interdit' } : { code }
+}
+
 /** Le compteur, a la teinte de l'etat le plus pressant. */
 const Nombre = ({ morceaux }: { morceaux: Morceau[] }) => <b className={`na-${TEINTE_ETAT[etats(morceaux)[0]?.[0] ?? 1]}`}>{somme(morceaux)}</b>
 
@@ -38,7 +47,7 @@ function Nom({ nom }: { nom: string }) {
 }
 
 /** Le second volet : ce qui attend dans l'ecran vise ; pour une operation de la comptabilite, ses ecrans. */
-function Detail({ ligne, faire, agir }: { ligne: LigneDock, /** Ferme les volets, puis agit. */ faire: (a: Action) => void, agir: (a: Action) => void }) {
+function Detail({ ligne, interdites, faire, agir }: { ligne: LigneDock, interdites: string[], /** Ferme les volets, puis agit. */ faire: (a: Action) => void, agir: (a: Action) => void }) {
   const { ouvrir, morceaux, ecrans, favori } = ligne
   const types = morceaux.length > TYPES_AU_PLUS ? morceaux.slice(0, TYPES_AU_PLUS - 1) : morceaux, reste = morceaux.slice(types.length)
   return (
@@ -62,14 +71,16 @@ function Detail({ ligne, faire, agir }: { ligne: LigneDock, /** Ferme les volets
         </>
       )}
       {ecrans
-        ? <div className="na-volet__lignes">{ecrans.map((e) => <button key={e.cle} type="button" onClick={() => e.ouvrir && faire(e.ouvrir)}><span>{e.nom}</span>{e.morceaux.length > 0 && <Nombre morceaux={e.morceaux} />}</button>)}</div>
+        ? <div className="na-volet__lignes">{ecrans.map((e) => { const { code: _, ...marque } = droit(interdites, e); return <button key={e.cle} type="button" {...marque} onClick={() => e.ouvrir && faire(e.ouvrir)}><span>{e.nom}</span>{e.morceaux.length > 0 && <Nombre morceaux={e.morceaux} />}</button> })}</div>
         : !morceaux.length && <p>Rien en attente ici.</p>}
-      {ouvrir && <button type="button" className="na-volet__ouvrir" onClick={() => faire(ouvrir)}>Ouvrir l'écran</button>}
+      {ouvrir && <button type="button" {...(({ code: _, className: c, ...m }) => ({ ...m, className: 'na-volet__ouvrir' + (c ? ' ' + c : '') }))(droit(interdites, ligne))} onClick={() => faire(ouvrir)}>Ouvrir l'écran</button>}
     </div>
   )
 }
 
-export function Dock({ vue, couvert, agir }: {
+export function Dock({ vue, interdites = [], couvert, agir }: {
+  /** `menu.interdites` : les ecrans que l'agent n'a pas le droit d'ouvrir. */
+  interdites?: string[]
   vue: NouvelAccueilVue
   /** Un ecran est ouvert par-dessus : les volets se referment. */
   couvert: boolean
@@ -112,6 +123,10 @@ export function Dock({ vue, couvert, agir }: {
   useEffect(() => { if (couvert) fermer() }, [couvert, fermer])
 
   const nombre = lignes.length
+  /** Une pastille dont chaque ecran est interdit : elle ne mene nulle part, elle est grisee entiere. */
+  const toutInterdit = (b: BoutonDock) => { const e = b.lignes.flatMap((l) => l.ecrans ?? [l]); return e.length > 0 && e.every((l) => droit(interdites, l).className) }
+  /** Les attributs de grisage d'une ligne (sans `code` ni `className`, que l'appelant compose). */
+  const marque = (l: LigneDock) => { const { code: _, className: __, ...m } = droit(interdites, l); return m }
   const choisir = useCallback((sens: 1 | -1) => poser((o) => o && nombre ? { ...o, choix: o.choix < 0 ? (sens > 0 ? 0 : nombre - 1) : (o.choix + sens + nombre) % nombre } : o), [nombre])
   // La molette : un ecouteur a nous, celui de React ne peut pas retenir le defilement.
   useEffect(() => {
@@ -191,8 +206,8 @@ export function Dock({ vue, couvert, agir }: {
       <span className="na-barre__voile" aria-hidden="true" />
       <div ref={dock} className="na-dock" onPointerMove={suivre} onFocus={auClavier}>
         {boutons.map((b) => (
-          <button key={b.cle} type="button" data-cle={b.cle} className={`na-touche na-teinte--${b.domaine}${b.cle === cle ? ' na-touche--visee' : ''}`}
-                  aria-expanded={b.cle === cle} onClick={() => cliquer(b.cle)}>
+          <button key={b.cle} type="button" data-cle={b.cle} className={`na-touche na-teinte--${b.domaine}${b.cle === cle ? ' na-touche--visee' : ''}${toutInterdit(b) ? ' na-interdit' : ''}`}
+                  {...(toutInterdit(b) ? MARQUE_INTERDIT : {})} aria-expanded={b.cle === cle} onClick={() => cliquer(b.cle)}>
             <i className="na-touche__rond">
               <IconeDock cle={b.cle} classe="na-icone" />
               {b.morceaux.length > 0 && <Nombre morceaux={b.morceaux} />}
@@ -210,13 +225,13 @@ export function Dock({ vue, couvert, agir }: {
             </p>
             <div className={'na-ecrans__liste' + (nombre > 8 ? ' na-ecrans__liste--double' : '')}>
               {lignes.map((l, i) => (
-                <button key={l.cle} type="button" data-rang={i} className={i === choix ? 'na-ecran--vise' : i === montree ? 'na-ecran--montre' : ''} onClick={() => l.ouvrir ? faire(l.ouvrir) : poser({ cle, choix: i, garde: true })}>
+                <button key={l.cle} type="button" data-rang={i} {...marque(l)} className={(i === choix ? 'na-ecran--vise' : i === montree ? 'na-ecran--montre' : '') + (droit(interdites, l).className ? ' na-interdit' : '')} onClick={() => l.ouvrir ? faire(l.ouvrir) : poser({ cle, choix: i, garde: true })}>
                   <IconeMenu {...l.icone} classe="na-icone" /><span>{l.nom}</span>{l.morceaux.length > 0 && <Nombre morceaux={l.morceaux} />}
                 </button>
               ))}
             </div>
           </div>
-          <Detail ligne={ligne} faire={faire} agir={agir} />
+          <Detail ligne={ligne} interdites={interdites} faire={faire} agir={agir} />
         </div>
       )}
     </nav>
