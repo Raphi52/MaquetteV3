@@ -140,8 +140,11 @@ public static class OutilsJarvitelBase
     {
         var construits = CatalogueEcrans.Familles.SelectMany(f => f.Ecrans).ToDictionary(e => e.Code, e => e.Libelle, StringComparer.Ordinal);
         var parCode = new Dictionary<string, (EntreeMenu Entree, List<string> Operations)>(StringComparer.Ordinal);
+        // L'entree SANS groupe d'abord (EntreeMenu.Groupe, plan-2e5c5f29 lot 1) : elle nomme l'ecran (« Modifier une instance »), les entrees a groupe
+        // (« Ordonnances présidentielles ») n'ajoutent que leur operation. OrderBy est stable : l'ordre du menu reste.
         foreach (var (entree, operation) in MenuAccueil.Moments.SelectMany(m => m.Ecrans.Select(e => (e, (string?)m.Titre)))
-                                            .Concat(MenuAccueil.HorsOperations.Select(e => (e, (string?)null))))
+                                            .Concat(MenuAccueil.HorsOperations.Select(e => (e, (string?)null)))
+                                            .OrderBy(x => x.e.Groupe is null ? 0 : 1))
         {
             if (!parCode.TryGetValue(entree.Code, out var connu)) parCode[entree.Code] = connu = (entree, []);
             if (operation is not null && !connu.Operations.Contains(operation)) connu.Operations.Add(operation);

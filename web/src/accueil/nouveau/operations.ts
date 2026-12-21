@@ -4,7 +4,9 @@
 import type { AttenteVue, EcranAttendVue, NouvelAccueilVue, OperationVue } from '../types'
 
 /** Un clic remonte un geste a la session (Pont/Accueil.cs, Agir). */
-export interface Action { geste: string, valeur?: string }
+/** L'entree d'une operation qui ouvre son ecran sur un groupe (EntreeMenu.Groupe) : son code et son operation. */
+export interface EntreeOuverte { code: string, operation: string }
+export interface Action { geste: string, valeur?: string | EntreeOuverte }
 
 /** Un type de dossiers en attente. `gravite` : 3 a relancer, 2 a reprendre, 1 a traiter. */
 export interface Morceau { id: string, nom: string, nombre: number, gravite: number }
@@ -50,7 +52,11 @@ export const totalEnAttente = (vue: NouvelAccueilVue) => vue.familles.reduce((s,
 const morceaux = (attentes: readonly AttenteVue[]): Morceau[] => attentes.map((a) => ({ id: a.id, nom: a.nom, nombre: a.nombre, gravite: a.gravite }))
 const attendus = (o: OperationVue) => morceaux(o.ecrans.flatMap((e) => e.attentes))
 
-const ligneEcran = (e: EcranAttendVue): LigneDock => ({ cle: e.code, nom: e.nom, detail: majuscule(e.detail), icone: { ecran: e.code }, morceaux: morceaux(e.attentes), ouvrir: { geste: 'ouvrir', valeur: e.code }, favori: e.favori })
+// Une entree a groupe (« Ordonnances du juge-commissaire », EntreeMenu.Groupe) renvoie son operation avec le code : l'ecran s'ouvre filtre.
+const ligneEcran = (e: EcranAttendVue): LigneDock => ({
+  cle: e.code, nom: e.nom, detail: majuscule(e.detail), icone: { ecran: e.code }, morceaux: morceaux(e.attentes),
+  ouvrir: { geste: 'ouvrir', valeur: e.operation ? { code: e.code, operation: e.operation } : e.code }, favori: e.favori,
+})
 
 /** Une operation par bouton ; un domaine trop fourni en a un seul, dont les lignes sont ses operations. */
 export function boutonsDuDock(vue: NouvelAccueilVue): BoutonDock[] {

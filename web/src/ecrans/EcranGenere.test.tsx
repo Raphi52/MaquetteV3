@@ -759,7 +759,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
 // sans ecrivain, la demonstration. Le faux pont joue le C# (Pont/EcranGenere.cs).
 describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
   const instance: DescripteurEcranVue = descripteur({
-    forme: 'Fiche', titre: 'Instance judiciaire', groupes: ['Au fond'],
+    forme: 'Fiche', titre: 'Modifier une instance', groupes: ['Contentieux'],
     sections: [
       { titre: 'Instance', consigne: '', obligatoire: false,
         champs: [champ('Numéro de rôle'), champ('Saisine tribunal', 'Date'), champ('Note sur l’affaire', 'Zone')] },
@@ -768,7 +768,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     ],
   })
   const ligneBase = (): LigneEcranVue =>
-    ({ nom: 'DUPONT c/ MARTIN', precisions: 'Rôle 2026J01201', groupe: 'Au fond', etat: 'AFaire', faites: [], id: '1200001' })
+    ({ nom: 'DUPONT c/ MARTIN', precisions: 'Rôle 2026J01201', groupe: 'Contentieux', etat: 'AFaire', faites: [], id: '1200001' })
   const fiche = (saisine: string, partiel: Record<string, unknown> = {}) => ({
     mode: 'base', message: null,
     fiche: {
@@ -803,7 +803,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
 
   it('la fiche lue : chaque champ porte sa valeur, seul le champ que l’ecrivain enregistre se saisit, un champ non lu le dit', async () => {
     const { container, pont } = await ouvrir({ 'EcranGenere.Fiche': () => fiche('2026-03-10') })
-    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Fiche', 'ECRAN_TEST', 'Au fond', '1200001')
+    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Fiche', 'ECRAN_TEST', 'Contentieux', '1200001')
     expect(saisine(container)!.value).toBe('2026-03-10')
     expect(container.querySelector('input[aria-label="Numéro de rôle"]')).toBeNull()
     expect(container.querySelector('[aria-label="Numéro de rôle"]')!.textContent).toBe('2026J01201')
@@ -826,7 +826,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     // Le succes garde role="status", sans badge « Refus » (jumeau du refus ci-dessous).
     expect(container.querySelector('.rig-eg-annonce')!.getAttribute('role')).toBe('status')
     expect(container.querySelector('.rig-eg-annonce .rig-etat--alerte')).toBeNull()
-    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Geste', 'ECRAN_TEST', 'Au fond', 'Enregistrer', null, ['1200001'],
+    expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Geste', 'ECRAN_TEST', 'Contentieux', 'Enregistrer', null, ['1200001'],
       { 'Instance › Saisine tribunal': '2026-02-01' })
     await waitFor(() => expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Fiche')).toHaveLength(2))
     expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Lignes')).toHaveLength(2)
@@ -886,10 +886,10 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
   })
 
   it('la recherche part dans la base quand le lecteur sait chercher ; ses lignes ne sont pas refiltrees a l’ecran', async () => {
-    const trouvee: LigneEcranVue = { nom: 'SANS LE MOT', precisions: 'Rôle 2026J09999', groupe: 'Au fond', etat: 'AFaire', faites: [], id: '1200099' }
+    const trouvee: LigneEcranVue = { nom: 'SANS LE MOT', precisions: 'Rôle 2026J09999', groupe: 'Contentieux', etat: 'AFaire', faites: [], id: '1200099' }
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligneBase()], exemples: [], recherche: true }),
-      'EcranGenere.Chercher': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [trouvee], exemples: [], recherche: true, cherchees: ['Au fond'] }),
+      'EcranGenere.Chercher': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [trouvee], exemples: [], recherche: true, cherchees: ['Contentieux'] }),
     })
     const { container } = render(<EcranGenere descripteur={instance} />)
     const o = outils(container)

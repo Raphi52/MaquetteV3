@@ -15,6 +15,9 @@ internal sealed class ModuleGedJud : IModuleServeur
         routes.MapGet(ModificationDocumentGed.Etats, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await EcritureGedJud.EtatsAsync(cn, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+        routes.MapGet(ModificationDocumentGed.Natures, (string greffe, CatalogueGreffes c, CancellationToken ct)
+            => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn => Results.Ok(await EcritureGedJud.NaturesAsync(cn, ct))))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         GesteFaitMain.Publier(routes, ModificationDocumentGed.Modifier, EcritureGedJud.Ecran, nameof(EcritureGedJud), EcritureGedJud.Gestes, EcritureGedJud.JouerAsync);
     }
 }

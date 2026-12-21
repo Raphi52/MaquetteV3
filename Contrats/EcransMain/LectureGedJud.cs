@@ -15,7 +15,23 @@ public static class RoutesGedJud
 /// rejet ; le nombre de décisions judiciaires liées (VIDIGED_DJ) et la date rendue et prévue de la première.
 /// </summary>
 public sealed record DocumentGedLu(int Id, string Libelle, string TypeEntite, string Entite, string Nature, string CodeEtat, string Etat,
-    DateTime? Reception, string Commentaire, string MotifRejet, int DecisionsLiees, DateTime? DateDecision, DateTime? DatePrevue);
+    DateTime? Reception, string Commentaire, string MotifRejet, int DecisionsLiees, DateTime? DateDecision, DateTime? DatePrevue)
+{
+    /// <summary>Son numero dans la GED du greffe (sed.DocumentGed, lot 15 : SED-009) ; null tant qu'il n'y est pas range (reprise de la GED de
+    /// RIG v2 a faire). C'est par lui qu'il s'ouvre, se lie et se diffuse (RigV3.Contrats.Socle.RoutesGed).</summary>
+    public string? Document { get; init; }
+
+    /// <summary>Son fichier est encore dans VidiGED (repris de RIG v2 sans son contenu) : il ne s'ouvre pas.</summary>
+    public bool DansVidiged { get; init; }
+
+    /// <summary>Le code de son type d'entite (VGIDX_TYPE_ENTITE, en capitales : INSTANCE, PROCEDURE_COLLECTIVE...) et son id.</summary>
+    public string CodeTypeEntite { get; init; } = "";
+
+    public int? IdEntite { get; init; }
+
+    /// <summary>Le code de sa nature (VGIDX_NATURE_DOC), celui de la liste « Nature doc GED ».</summary>
+    public string CodeNature { get; init; } = "";
+}
 
 /// <summary>Les documents lus (au plus le plafond), les plus récemment reçus d'abord, et leur total.</summary>
 public sealed record DocumentsGedLus(DocumentGedLu[] Lignes, int Total);
@@ -41,4 +57,12 @@ public static class ModificationDocumentGed
     public const string MotifRejet = "Motif rejet";
     public const string SectionCommentaire = "Commentaire";
     public const string Commentaire = "Libellé";
+
+    /// <summary>La nature du document (operation « Gestion doc GED », champ « Nature doc GED », OPE_GESTION_DOC_GED.Designer.cs:101 ; liste
+    /// VIDIGED_PARAMETRAGE de type NATURE_DOC) : le CLASSEMENT de SED-010 (lot 15).</summary>
+    public const string SectionNature = "Gestion doc GED";
+    public const string Nature = "Nature doc GED";
+
+    /// <summary>GET, les natures de la liste « Nature doc GED » (VIDIGED_PARAMETRAGE de type NATURE_DOC) : <see cref="EtatGedLu"/>[] (code, libelle).</summary>
+    public const string Natures = "/ecrans-main/{greffe}/ged-judiciaire/natures";
 }

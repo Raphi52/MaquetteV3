@@ -22,7 +22,12 @@ public sealed record AttenteVue(string Id, string Nom, int Nombre, int Gravite);
 public sealed record FamilleVue(string Code, string Nom, AttenteVue[] Attentes);
 
 /// <summary>Un ecran du menu, avec ce qui attend dedans (les alertes dont il est la destination).</summary>
-public sealed record EcranAttendVue(string Code, string Nom, string Detail, bool Favori, AttenteVue[] Attentes);
+public sealed record EcranAttendVue(string Code, string Nom, string Detail, bool Favori, AttenteVue[] Attentes)
+{
+    /// <summary>L'operation d'une entree qui ouvre son ecran sur un groupe (EntreeMenu.Groupe, plan-2e5c5f29 lot 1) : son clic la renvoie
+    /// avec le code. Null pour une entree ordinaire et pour un favori.</summary>
+    public string? Operation { get; init; }
+}
 
 /// <summary>Une operation du terrain et ses ecrans visibles pour ce login.</summary>
 /// <param name="Domaine">La teinte du menu (rcs, jud, surv, compta) : la couleur de sa pastille.</param>
@@ -35,6 +40,10 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
 {
     /// <summary>La grille de l'agent et ce que lisent ses widgets (WidgetsAccueil.cs) ; null hors de SessionAccueil.</summary>
     public WidgetsVue? Widgets { get; init; }
+
+    /// <summary>Les mesures de la performance sont celles de la démonstration (sans serveur) : le widget le dit ; branché, elles sont celles de
+    /// la base du greffe (TRA-003, Pont/ChiffresAccueil.cs). Vrai hors de SessionAccueil, comme avant.</summary>
+    public bool MesuresExemple { get; init; } = true;
 
     /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
     public string Panneaux { get; init; } = "theme";
@@ -109,16 +118,19 @@ public static class NouvelAccueil
         ActualiteVue[] actualites, MesureVue[] mesures)
     {
         var codesFavoris = favoris.Select(f => f.Code).ToHashSet(StringComparer.Ordinal);
-        EcranAttendVue Ecran(EntreeMenu e)
-            => new(e.Code, e.Libelle, e.Detail, codesFavoris.Contains(e.Code), Attentes(alertes.Where(a => a.Cible == e.Code)));
+        // Les alertes d'un ecran attendent sous son entree sans groupe : une entree a groupe (« Ordonnances du juge-commissaire ») ne les
+        // compte pas une seconde fois dans son operation.
+        EcranAttendVue Ecran(EntreeMenu e, string? operation)
+            => new(e.Code, e.Libelle, e.Detail, codesFavoris.Contains(e.Code), e.Groupe is null ? Attentes(alertes.Where(a => a.Cible == e.Code)) : [])
+               { Operation = e.Groupe is null ? null : operation };
 
         return new NouvelAccueilVue(
             Familles.Select(f => new FamilleVue(f.Code, f.Nom, Attentes(alertes.Where(a => a.Categorie == f.Categorie))))
                     .Where(f => f.Attentes.Length > 0)
                     .OrderByDescending(f => f.Attentes.Sum(a => a.Nombre))
                     .ToArray(),
-            operations.Select(o => new OperationVue(o.Titre, o.Teinte, ecransVisibles(o).Select(Ecran).ToArray())).ToArray(),
-            favoris.Select(Ecran).ToArray(),
+            operations.Select(o => new OperationVue(o.Titre, o.Teinte, ecransVisibles(o).Select(e => Ecran(e, o.Titre)).ToArray())).ToArray(),
+            favoris.Select(e => Ecran(e, null)).ToArray(),
             equipe, actualites,
             mesures.Select(m => m with { Libelle = NomsMesures.GetValueOrDefault(m.Libelle, m.Libelle) }).ToArray());
     }
