@@ -211,7 +211,9 @@ foreach (var (nom, texte) in feuilles)
     // La roue « Parametres » (demande du 11/12/2026 : « mets y le bouton pour la vue scanners imprimantes ») : premiere du bloc de
     // la fenetre, elle ouvre l'ecran depuis n'importe quel ecran par le code que le C# donne.
     Exiger(Regex.IsMatch(fenetreTsx, @"<div className=""rig-fenetre"">\s*<button className=""rig-barre__parametres""[^>]*\n[^>]*onClick=\{\(\) => plan\('ouvrirCode', ecranParametres\)\}")
-           && File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")).Contains("EcranParametres.Code);"),
+           // Le code est le DERNIER argument de la vue du plan ; depuis f1da50b8 (lot 24 du plan-78e3a1ea, 21/12/2026) la vue a un
+           // initialiseur (« EcranParametres.Code) { EcritureCourrier = ... } ») : même exigence, les deux formes (lot 26).
+           && Regex.IsMatch(File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")), @"EcranParametres\.Code\)\s*(;|\{)"),
         "le bloc de la fenetre porte la roue « Parametres », qui ouvre l'ecran par le code du C#");
     // Les boutons de la fenetre au bout de la ligne de Jarvitel, la premiere de la fenetre (demande du 14/12/2026, conv-2544),
     // dans cet ordre : champ, « Conversations » (conv-2674) des que Jarvitel peut repondre, greffier compris (plan-9741df71,
