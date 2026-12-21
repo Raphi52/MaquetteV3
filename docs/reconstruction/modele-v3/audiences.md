@@ -11,7 +11,7 @@ table ensemble (méthode de `pilote.md` § 5, décisions de `dossiers-rcs.md` §
 |---|---|
 | Migration : 7 tables `pcol.*` | `Base/migrations/PCOL-001_audiences.sql` (après `IMP-001_journal-import`, `REF-001_referentiels`) |
 | Règles d'import et de contrôle | `Serveur/Import/ReglesAudiences.cs` (`IReglesImport`, domaine `pcol`), tables ajoutées à `ModeleNeuf.Tables` (`CarteTable.cs`) |
-| Contrôle des jours (neuf) | `TableImport.Jours`, `CarteTable.Jours`, `ControleEcarts` (`ValeurImport.Jour`), refus d'un jour sur une colonne qui n'est pas une date (`MoteurImport`) ; banc `tests/ImportCheck`, section H |
+| Contrôle des jours | depuis le lot 15, toutes les dates sont relues avec toutes les valeurs (`ControleValeurs.cs`, `regles.md` § 14) : `TableImport.Jours` et `CarteTable.Jours` n'existent plus ; banc `tests/ImportCheck`, sections C et D |
 | Garde d'écriture des écrans | `EcrivainEcran.SchemasEcrits` et `TableEcrite` : `v2`, `rec`, `commun`, `ref`, `rcs`, `pcol` |
 | Plafond | `tests/LecturesV2Check/Program.cs` : `["procédures collectives et audiences"] = 743` (était 831) |
 
@@ -38,7 +38,7 @@ filtré sur l'instance renseignée). Aucun montant `decimal(19,4)` ni numéro l�
 
 ## 2. Décisions
 
-1. **Le jour exact, contrôlé.** `TableImport.Jours` relit chaque ligne : la paire (IdV2, date) de la V3 doit être celle de la V2. Une
+1. **Le jour exact, contrôlé.** L'import relit chaque ligne : la paire (IdV2, date) de la V3 doit être celle de la V2. Une
    date V2 sans heure se lit « 2023-01-19 », une date qui porte une heure se lit en entier : une heure que le type `date` aurait perdue
    est un écart nommé, pas une troncature muette. Jumeau accepté et deux rouges (un jour décalé, une heure perdue) dans `ImportCheck`.
    Mesuré sur la copie : aucune des 1 405 audiences ni des 200 audiences supprimées n'avait d'heure dans `AUDNC_DATE`.

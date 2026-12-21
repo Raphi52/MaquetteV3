@@ -18,9 +18,9 @@ internal sealed class JournalImport
 
     private JournalImport(int id, string connexion, Action<string>? suivre) => (Id, Connexion, Suivre) = (id, connexion, suivre);
 
-    /// <summary>La base V3 a-t-elle le journal (IMP-001) ?</summary>
+    /// <summary>La base V3 a-t-elle le journal (IMP-001) et la correspondance des lignes (IMP-002) ?</summary>
     public static async Task<bool> PresentAsync(string connexionV3, CancellationToken ct)
-        => await ValeurAsync(connexionV3, "SELECT CASE WHEN OBJECT_ID(N'imp.ImportRejet', N'U') IS NULL THEN 0 ELSE 1 END;", ct) is 1;
+        => await ValeurAsync(connexionV3, "SELECT CASE WHEN OBJECT_ID(N'imp.ImportRejet', N'U') IS NULL OR OBJECT_ID(N'imp.Correspondance', N'U') IS NULL THEN 0 ELSE 1 END;", ct) is 1;
 
     /// <summary>Un passage « en cours » trouve sous le verrou est celui d'un processus disparu : il est dit interrompu (ses
     /// transactions de donnees sont annulees par SQL Server avec sa session). Rend leur nombre.</summary>

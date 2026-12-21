@@ -1,10 +1,14 @@
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Import;
 using RigV3.Serveur.Import;
+using RigV3.Serveur.Numerotation.Compteur;
+using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 // ============================================================
-// BANC DE L'IMPORT A SENS UNIQUE d'une base RIG v2 dans le modele neuf de la base V3 (lot 3 du plan plan-ed72ac5b, 21/12/2026).
+// BANC DE L'IMPORT A SENS UNIQUE d'une base RIG v2 dans le modele neuf de la base V3 (lots 3 et 15 du plan plan-ed72ac5b, 21/12/2026).
 // Le moteur : Serveur/Import/MoteurImport.cs ; l'outil : Outils/Import (appele ici par sa ligne de commande, sans processus a part).
 //
 // Le domaine d'essai « ess » (DomaineEssai, en bas de ce fichier) est declare DANS LE BANC : la decouverte par reflexion le trouve sans
@@ -16,9 +20,10 @@ using RigV3.Serveur.Import;
 //      restee fiable apres SqlBulkCopy ; instantane supprime.
 //   B. base deja importee : refusee (code 2), rien ne change ; --controle-seul : aucun ecart (code 0) ; donnees-dev (SeulementNouveaux) :
 //      rien a faire, rien de journalise.
-//   C. CONTRE-EPREUVES A L'IMPORT (--refaire, une regle d'essai fautive) : ligne perdue, montant change, numero legal change. Chacune
-//      doit donner un ECART NOMME (« ess.Facture — lignes », « — somme MontantTtc », « — numeros NumeroFacture ») et le code 1, et l'import
-//      precedent doit rester intact (le retrait du --refaire est annule avec le domaine).
+//   C. CONTRE-EPREUVES A L'IMPORT (--refaire, une source fautive, la carte juste) : ligne perdue, montant change, numero legal change, texte
+//      tronque, date decalee d'un jour, deux colonnes inversees, heure perdue, blanc de fin perdu, conversion non declaree, oui/non illisible.
+//      Chacune doit donner un ECART NOMME (« ess.Facture — lignes », « ess.Client — valeurs Nom »...) et le code 1, et l'import precedent doit
+//      rester intact (le retrait du --refaire est annule avec le domaine).
 //   D. CONTRE-EPREUVES DU CONTROLE SEUL (la V3 alteree a la main) : les memes trois defauts, chacun un ecart nomme et le code 1.
 //   E. Rejets avec motif : une facture V2 sans son client (lien vers une ligne absente) et une au montant negatif (refusee par le CHECK
 //      de la V3) : rejetees au journal avec leur motif, ecart sur le nombre de lignes, import refuse.
@@ -26,8 +31,15 @@ using RigV3.Serveur.Import;
 //      hors du poste, une commande mal formee : refuses avant toute ecriture.
 //   G. Un domaine qui grandit (migre par sous-domaines, lot 5) : donnees-dev importe sa table nouvelle seule, liee a une table deja
 //      importee ; puis plus rien a faire ; un import explicite sans --refaire est refuse.
-//   H. Le controle des jours (lot 6) : chaque date relue ligne a ligne ; un jour decale et une heure perdue sont des ecarts nommes ; un
-//      controle de jour sur une colonne de texte est refuse.
+//   H. Le grand volume : 25 000 lignes, une empreinte par tranche d'IdV2 ; une ligne alteree est retrouvee seule, trente le sont avec dix citees.
+//   I. Les identifiants automatiques : l'identifiant V2 repris, le compteur apres le dernier numero de la V2 (sa ligne supprimee comprise), un
+//      numero jamais redonne ; contre-epreuve : compteur ramene en arriere. Liens d'une table vers elle-meme, boucle de tables, boucle de
+//      domaines : poses en second passage ; boucle de liens obligatoires : refusee. Une ligne d'ecran (EcrivainEcran.InsererAsync) ne prend plus
+//      MAX + 1 dans une table du modele neuf.
+//   J. Les fusions : une table V2 repartie entre deux tables neuves, deux tables V2 reunies dans une, une ligne V2 reunie a une autre (les liens
+//      la suivent), une source de plus dans une table deja remplie, une ligne et une colonne ecartees avec leur raison. Contre-epreuves : ligne
+//      perdue dans la fusion, ligne perdue ou comptee deux fois dans la repartition, ligne reunie ecrite quand meme, colonne laissee de cote.
+//   K. Une liste de codes (cle Code, sans Id ni IdV2), et les gardes de la carte (sans origine, colonne inconnue, source hors carte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
 
@@ -62,17 +74,20 @@ Exiger(fautesServeur.Count == 0, "les regles d'import du serveur sont bien decla
 await using var v2 = await BaseJetable.CreerAsync("ImportCheckV2");
 await using var v3 = await BaseJetable.CreerAsync("ImportCheckV3");
 await Executer(v2.Connexion, """
-    CREATE TABLE dbo.CLIENT (CLI_ID int NOT NULL PRIMARY KEY, CLI_NOM varchar(60) NOT NULL);
+    CREATE TABLE dbo.CLIENT (CLI_ID int NOT NULL PRIMARY KEY, CLI_NOM varchar(60) NOT NULL, CLI_VILLE varchar(40) NOT NULL, CLI_PAYS varchar(40) NOT NULL,
+                             CLI_ACTIF char(1) NULL, CLI_NOTE varchar(20) NULL);
     CREATE TABLE dbo.FACTURE (FACT_ID int NOT NULL PRIMARY KEY, FACT_NUMERO varchar(20) NOT NULL, FACT_CLIENT int NULL,
-                              FACT_MONTANT money NOT NULL, FACT_DATE datetime NOT NULL);
-    INSERT INTO dbo.CLIENT VALUES (1, 'Dupont SARL'), (2, 'Société Générale des Eaux'), (3, 'Müller GmbH'), (4, 'O''Brien & fils'), (5, 'Client sans facture');
+                              FACT_MONTANT money NOT NULL, FACT_DATE datetime NOT NULL, FACT_ECHEANCE datetime NOT NULL);
+    INSERT INTO dbo.CLIENT VALUES (1, 'Dupont SARL', 'Grenoble', 'France', 'O', 'à rappeler '), (2, 'Société Générale des Eaux', 'Lyon', 'France', 'N', ''),
+                                  (3, 'Müller GmbH', 'Köln', 'Allemagne', 'O', NULL), (4, 'O''Brien & fils', 'Dublin', 'Irlande', ' ', 'vip'),
+                                  (5, 'Client sans facture', 'Paris', 'France', NULL, NULL);
     CREATE TABLE dbo.NOTE (NOTE_ID int NOT NULL PRIMARY KEY, NOTE_TEXTE varchar(50) NOT NULL, NOTE_CLIENT int NULL);
     INSERT INTO dbo.NOTE VALUES (1, 'Relancé', 1), (2, 'Payé', 2), (3, 'Sans client', NULL);
     DECLARE @i int = 1;
     WHILE @i <= 20
     BEGIN
         INSERT INTO dbo.FACTURE VALUES (@i, 'F2026-' + RIGHT('0000' + CAST(@i AS varchar(4)), 4), CASE WHEN @i = 13 THEN NULL ELSE @i % 4 + 1 END,
-                                        CAST(@i * 12.3456 AS money), DATEADD(millisecond, 3, DATEADD(day, @i, CAST('2026-01-01' AS datetime))));
+                                        CAST(@i * 12.3456 AS money), DATEADD(millisecond, 3, DATEADD(day, @i, CAST('2026-01-01' AS datetime))), DATEADD(day, @i, CAST('2026-02-01' AS datetime)));
         SET @i += 1;
     END
     """);
@@ -82,7 +97,11 @@ await Executer(v3.Connexion, """
     CREATE TABLE ess.Client (
         Id    int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Client PRIMARY KEY,
         IdV2  int NULL,
-        Nom   nvarchar(60) NOT NULL);
+        Nom   nvarchar(60) NOT NULL,
+        Ville nvarchar(40) NOT NULL,
+        Pays  nvarchar(40) NOT NULL,
+        EstActif bit NULL,
+        Note  nvarchar(20) NULL);
     CREATE UNIQUE INDEX UX_Client_IdV2 ON ess.Client (IdV2) WHERE IdV2 IS NOT NULL;
     CREATE TABLE ess.Facture (
         Id             int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Facture PRIMARY KEY,
@@ -90,7 +109,8 @@ await Executer(v3.Connexion, """
         NumeroFacture  nvarchar(20) NOT NULL CONSTRAINT UQ_Facture_NumeroFacture UNIQUE,
         IdClient       int NULL CONSTRAINT FK_Facture_Client REFERENCES ess.Client (Id),
         MontantTtc     decimal(19, 4) NOT NULL CONSTRAINT CK_Facture_MontantTtc CHECK (MontantTtc >= 0),
-        DateFacture    datetime2(3) NOT NULL);
+        DateFacture    datetime2(3) NOT NULL,
+        Echeance       date NOT NULL);
     CREATE INDEX IX_Facture_IdClient ON ess.Facture (IdClient);
     CREATE UNIQUE INDEX UX_Facture_IdV2 ON ess.Facture (IdV2) WHERE IdV2 IS NOT NULL;
     CREATE TABLE ess.SansIdV2 (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_SansIdV2 PRIMARY KEY, Nom nvarchar(60) NOT NULL);
@@ -113,13 +133,16 @@ async Task<(int Code, string Sortie)> Outil(params string[] args)
 string[] Bases(params string[] plus) => ["--v2", v2.Connexion, "--v3", v3.Connexion, .. plus];
 async Task<string> Etat() => await Texte(v3.Connexion, """
     SELECT CONCAT((SELECT COUNT(*) FROM ess.Client), '/', (SELECT COUNT(*) FROM ess.Facture), '/',
-                  (SELECT CHECKSUM_AGG(CHECKSUM(Id, IdV2, Nom)) FROM ess.Client), '/',
-                  (SELECT CHECKSUM_AGG(CHECKSUM(Id, IdV2, NumeroFacture, IdClient, MontantTtc, DateFacture)) FROM ess.Facture));
+                  (SELECT CHECKSUM_AGG(CHECKSUM(Id, IdV2, Nom, Ville, Pays, EstActif, Note)) FROM ess.Client), '/',
+                  (SELECT CHECKSUM_AGG(CHECKSUM(Id, IdV2, NumeroFacture, IdClient, MontantTtc, DateFacture, Echeance)) FROM ess.Facture));
     """);
 async Task<int> DernierImport() => Convert.ToInt32(await Valeur(v3.Connexion, "SELECT MAX(Id) FROM imp.Import;"));
 void Montrer(string sortie, string debut) { foreach (var l in sortie.Split('\n').Where(l => l.TrimStart().StartsWith(debut, StringComparison.Ordinal))) Console.WriteLine("      " + l.Trim()); }
 
 // --- A. L'import --------------------------------------------------------------------------------------------------------------------------
+// Controles : Client 8 (lignes, 5 colonnes, compteur, colonnes V2 toutes placees), Facture 11 (lignes, somme, numeros, liens, 5 colonnes, compteur,
+// colonnes V2), Note 6 (lignes, liens, 2 colonnes, compteur, colonnes V2).
+const int ControlesEssai = 19, ControlesNote = 6;
 var (code, sortie) = await Outil(Bases());
 Exiger(code == 0, $"A. import du domaine d'essai : code {code} (attendu 0)");
 if (code != 0) Console.WriteLine(sortie);
@@ -138,6 +161,12 @@ var v3Lignes = await Texte(v3.Connexion, """
     """);
 Exiger(v2Lignes == v3Lignes && v3Lignes.Contains("Société Générale des Eaux") && v3Lignes.Contains("|13:F2026-0013:160.4928:2026-01-14T00:00:00.003:-|"),
        "A. ligne par ligne, chaque facture V3 a le numero, le montant, la date et le client (lien traduit par IdV2, NULL garde) de sa facture V2");
+Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(IdV2, ':', ISNULL(CAST(EstActif AS nvarchar(1)), N'-'), ':', ISNULL(Note + N'.', N'-')), '|') WITHIN GROUP (ORDER BY IdV2) FROM ess.Client;")
+       == "1:1:à rappeler .|2:0:-|3:1:-|4:-:vip.|5:-:-",
+       "A. les conversions declarees : oui/non en bit (O, N, vide, NULL), valeur vide en NULL ; un blanc de fin est garde");
+Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(TableV3, '<', TableV2, ':', Sort, '=', n), ',') WITHIN GROUP (ORDER BY TableV3) FROM (SELECT TableV3, TableV2, Sort, COUNT(*) AS n FROM imp.Correspondance GROUP BY TableV3, TableV2, Sort) x;")
+       == "ess.Client<CLIENT:Reprise=5,ess.Facture<FACTURE:Reprise=20",
+       "A. imp.Correspondance : chaque ligne V2 dit la ligne V3 qui vient d'elle (5 clients, 20 factures reprises)");
 Exiger(await Texte(v3.Connexion, $"""
     SELECT CONCAT(Mode, '/', Etat, '/', CASE WHEN Debut IS NOT NULL AND Fin >= Debut THEN 'dates' END, '/', Lues, '/', Ecrites, '/', Rejetees, '/', Ecarts, '/',
                   (SELECT STRING_AGG(CONCAT(TableV3, '=', Lues, ':', Ecrites, ':', Rejetees), ',') WITHIN GROUP (ORDER BY Rang, TableV3) FROM imp.ImportTable WHERE IdImport = {id}), '/',
@@ -157,8 +186,8 @@ var etatBon = await Etat();
 Exiger(code == 2 && sortie.Contains("deja importe") && sortie.Contains("--refaire") && await Etat() == etatBon,
        $"B. une base V3 deja importee est refusee sans --refaire (code {code}, attendu 2), rien ne change");
 (code, sortie) = await Outil(Bases("--controle-seul"));
-Exiger(code == 0 && sortie.Contains("controles : 5, ecarts : 0"),
-       $"B. --controle-seul apres l'import : 5 controles (lignes x2, somme, numeros, liens), aucun ecart (code {code})");
+Exiger(code == 0 && sortie.Contains($"controles : {ControlesEssai}, ecarts : 0"),
+       $"B. --controle-seul apres l'import : {ControlesEssai} controles (lignes, somme, numeros, liens, chaque colonne, compteurs), aucun ecart (code {code})");
 if (code != 0) Console.WriteLine(sortie);
 var avant = await DernierImport();
 var nouveaux = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new DomaineEssai()] });
@@ -167,24 +196,46 @@ Exiger(nouveaux is { Etat: "Fini", IdImport: null } && await DernierImport() == 
 
 // --- C. Contre-epreuves a l'import -------------------------------------------------------------------------------------------------------
 var rouges = new List<string>();
-foreach (var (defaut, controle, nom) in new[] { (Defaut.LignePerdue, "lignes", "ligne perdue"), (Defaut.MontantChange, "somme MontantTtc", "montant change"),
-                                               (Defaut.NumeroChange, "numeros NumeroFacture", "numero legal change") })
+foreach (var (defaut, table, controle, cite, nom) in new[]
+{
+    (Defaut.LignePerdue, "ess.Facture", "lignes", "1 perdue(s)", "ligne perdue"),
+    (Defaut.MontantChange, "ess.Facture", "somme MontantTtc", "(difference 0.01)", "montant change"),
+    (Defaut.NumeroChange, "ess.Facture", "numeros NumeroFacture", "« F2026-0007B »", "numero legal change"),
+    (Defaut.TexteTronque, "ess.Client", "valeurs Nom", "IdV2 2 : V2 « Société Générale des Eaux », V3 « Société Gé »", "texte tronque"),
+    (Defaut.DateDecalee, "ess.Facture", "valeurs Echeance", "IdV2 7 : V2 « 2026-02-08 », V3 « 2026-02-09 »", "date decalee d'un jour"),
+    (Defaut.HeurePerdue, "ess.Facture", "valeurs DateFacture", "IdV2 7 : V2 « 2026-01-08 00:00:00.003 », V3 « 2026-01-08 »", "heure perdue"),
+    (Defaut.ColonnesInversees, "ess.Client", "valeurs Ville", "INVERSION : ess.Client.Ville porte les valeurs de CLIENT.CLI_PAYS", "deux colonnes inversees"),
+    (Defaut.ColonnesInversees, "ess.Client", "valeurs Pays", "INVERSION : ess.Client.Pays porte les valeurs de CLIENT.CLI_VILLE", "deux colonnes inversees (l'autre)"),
+    (Defaut.BlancPerdu, "ess.Client", "valeurs Note", "IdV2 1 : V2 « à rappeler  », V3 « à rappeler »", "blanc de fin perdu"),
+    (Defaut.ConversionNonDeclaree, "ess.Client", "valeurs Note", "IdV2 2 : V2 «  », V3 NULL", "valeur vide en NULL sans le dire dans la carte"),
+})
 {
     DomaineEssai.Defaut = defaut;
     (code, sortie) = await Outil(Bases("--refaire"));
     DomaineEssai.Defaut = null;
-    var ecartNomme = await Valeur(v3.Connexion, $"SELECT COUNT(*) FROM imp.ImportEcart WHERE IdImport = {await DernierImport()} AND TableV3 = N'ess.Facture' AND Controle = N'{controle}';") is 1;
-    Exiger(code == 1 && ecartNomme && sortie.Contains($"ess.Facture — {controle} :"),
-           $"C. contre-epreuve « {nom} » a l'import doit etre ROUGE : code {code} (attendu 1), ecart nomme « ess.Facture — {controle} » attendu");
-    Montrer(sortie, $"ess.Facture — {controle}");
+    var ecartNomme = await Valeur(v3.Connexion, $"SELECT COUNT(*) FROM imp.ImportEcart WHERE IdImport = {await DernierImport()} AND TableV3 = N'{table}' AND Controle = N'{controle}';") is 1;
+    Exiger(code == 1 && ecartNomme && sortie.Contains($"{table} — {controle} :") && sortie.Contains(cite),
+           $"C. contre-epreuve « {nom} » a l'import doit etre ROUGE : code {code} (attendu 1), ecart nomme « {table} — {controle} », citant {cite}");
+    Montrer(sortie, $"{table} — {controle}");
     Exiger(await Etat() == etatBon, $"C. « {nom} » : rien n'est garde, l'import precedent est intact (le retrait du --refaire est annule avec le domaine)");
     rouges.Add($"{nom} (code {code})");
 }
+// Un oui/non que la conversion ne sait pas lire : la carte la declare, la valeur reste un ecart (elle deviendrait NULL sans bruit).
+await Executer(v2.Connexion, "UPDATE dbo.CLIENT SET CLI_ACTIF = '?' WHERE CLI_ID = 3;");
+(code, sortie) = await Outil(Bases("--refaire"));
+Exiger(code == 1 && sortie.Contains("ess.Client — valeurs EstActif :") && sortie.Contains("IdV2 3 : V2 « (la conversion ne sait pas lire) ? », V3 NULL") && await Etat() == etatBon,
+       $"C. contre-epreuve « oui/non illisible » : ROUGE (code {code}), la valeur V2 est citee, rien n'est garde");
+Montrer(sortie, "ess.Client — valeurs EstActif");
+await Executer(v2.Connexion, "UPDATE dbo.CLIENT SET CLI_ACTIF = 'O' WHERE CLI_ID = 3;");
 
 // --- D. Contre-epreuves du controle seul ---------------------------------------------------------------------------------------------------
 foreach (var (alterer, retablir, controle, nom) in new[]
 {
     ("UPDATE ess.Facture SET MontantTtc = MontantTtc + 0.01 WHERE IdV2 = 7;", "UPDATE ess.Facture SET MontantTtc = MontantTtc - 0.01 WHERE IdV2 = 7;", "somme MontantTtc", "montant change"),
+    // Deux montants echanges : la somme, le nombre de lignes, les numeros et les liens restent justes -- seule la valeur le voit.
+    ("UPDATE f SET MontantTtc = g.MontantTtc FROM ess.Facture f JOIN ess.Facture g ON g.IdV2 = 15 - f.IdV2 WHERE f.IdV2 IN (7, 8);",
+     "UPDATE f SET MontantTtc = g.MontantTtc FROM ess.Facture f JOIN ess.Facture g ON g.IdV2 = 15 - f.IdV2 WHERE f.IdV2 IN (7, 8);", "valeurs MontantTtc", "deux montants echanges (somme juste)"),
+    ("UPDATE ess.Facture SET DateFacture = DATEADD(day, 1, DateFacture) WHERE IdV2 = 7;", "UPDATE ess.Facture SET DateFacture = DATEADD(day, -1, DateFacture) WHERE IdV2 = 7;", "valeurs DateFacture", "un jour decale"),
     ("UPDATE ess.Facture SET NumeroFacture = N'F2026-0007 ' WHERE IdV2 = 7;", "UPDATE ess.Facture SET NumeroFacture = N'F2026-0007' WHERE IdV2 = 7;", "numeros NumeroFacture", "numero legal change (un blanc ajoute)"),
     ("DELETE FROM ess.Facture WHERE IdV2 = 7;", null, "lignes", "ligne perdue"),
 })
@@ -203,7 +254,7 @@ if (code != 0) Console.WriteLine(sortie);
 etatBon = await Etat();
 
 // --- E. Rejets avec motif ------------------------------------------------------------------------------------------------------------------
-await Executer(v2.Connexion, "INSERT INTO dbo.FACTURE VALUES (21, 'F2026-0021', 999, 10, '2026-02-01'), (22, 'F2026-0022', 1, -5, '2026-02-02');");
+await Executer(v2.Connexion, "INSERT INTO dbo.FACTURE VALUES (21, 'F2026-0021', 999, 10, '2026-02-01', '2026-03-01'), (22, 'F2026-0022', 1, -5, '2026-02-02', '2026-03-02');");
 (code, sortie) = await Outil(Bases("--refaire"));
 var idRejets = await DernierImport();
 var motifs = await Texte(v3.Connexion, $"SELECT STRING_AGG(CONCAT(IdV2, ' : ', Motif), ' || ') WITHIN GROUP (ORDER BY IdV2) FROM imp.ImportRejet WHERE IdImport = {idRejets};");
@@ -250,40 +301,307 @@ Exiger(rien is { Etat: "Fini", IdImport: null }, $"G. second passage de donnees-
 (code, sortie) = await Outil(Bases());
 Exiger(code == 2 && sortie.Contains("deja importe"), $"G. import explicite sans --refaire d'un domaine entierement importe : refuse (code {code}, attendu 2)");
 (code, sortie) = await Outil(Bases("--controle-seul"));
-Exiger(code == 0 && sortie.Contains("controles : 7, ecarts : 0"), $"G. --controle-seul : les trois tables, 7 controles, aucun ecart (code {code})");
+Exiger(code == 0 && sortie.Contains($"controles : {ControlesEssai + ControlesNote}, ecarts : 0"), $"G. --controle-seul : les trois tables, {ControlesEssai + ControlesNote} controles, aucun ecart (code {code})");
 if (code != 0) Console.WriteLine(sortie);
+DomaineEssai.AvecNote = false;
 
-// --- H. Le controle des jours (lot 6 : le jour d'une audience, d'un jugement) ---------------------------------------------------------------
-// TableImport.Jours relit chaque ligne : (IdV2, date). Jumeau accepte : les dates V2 (a 3 ms pres de minuit) egales dans la V3 datetime2(3).
-// Rouges : un jour decale d'une ligne ; une heure perdue (la date V3 ramenee au jour, ce que ferait une colonne date sur une date V2 qui
-// porte une heure) ; et la declaration d'un controle de jour sur une colonne de texte, refusee avant toute lecture.
-DomaineEssai.AvecJours = true;
-(code, sortie) = await Outil(Bases("--controle-seul"));
-Exiger(code == 0 && sortie.Contains("controles : 8, ecarts : 0"), $"H. controle des jours sur les dates gardees (jumeau accepte) : 8 controles, aucun ecart (code {code})");
-if (code != 0) Console.WriteLine(sortie);
-foreach (var (alterer, retablir, nom, attendu) in new[]
+// --- H. Le grand volume : une empreinte par tranche d'IdV2 -----------------------------------------------------------------------------------
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.MESURE (MES_ID int NOT NULL PRIMARY KEY, MES_TEXTE varchar(30) NOT NULL, MES_LE datetime NULL);
+    INSERT INTO dbo.MESURE SELECT TOP (25000) n, CONCAT('mesure ', n), DATEADD(minute, n, '2020-01-01')
+    FROM (SELECT ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS n FROM sys.all_columns a CROSS JOIN sys.all_columns b) x;
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA fus;");
+await Executer(v3.Connexion, """
+    CREATE TABLE fus.Mesure (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Mesure PRIMARY KEY, IdV2 int NULL, Texte nvarchar(30) NOT NULL, Le datetime2(3) NULL);
+    CREATE UNIQUE INDEX UX_Mesure_IdV2 ON fus.Mesure (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+async Task<(int Code, string Sortie)> Essai(IReglesImport[] regles, params string[] plus)
 {
-    ("UPDATE ess.Facture SET DateFacture = DATEADD(day, 1, DateFacture) WHERE IdV2 = 7;", "UPDATE ess.Facture SET DateFacture = DATEADD(day, -1, DateFacture) WHERE IdV2 = 7;",
-     "un jour decale", "« 7 -> 2026-01-09 00:00:00.0030000 »"),
-    ("UPDATE ess.Facture SET DateFacture = CAST(DateFacture AS date) WHERE IdV2 = 7;", "UPDATE ess.Facture SET DateFacture = DATEADD(millisecond, 3, DateFacture) WHERE IdV2 = 7;",
-     "une heure perdue (ramenee au jour)", "« 7 -> 2026-01-08 »"),
+    var w = new StringWriter();
+    var c = await LigneDeCommande.ExecuterAsync(Bases(plus), w, regles);
+    return (c, w.ToString());
+}
+var mesures = new TableImport("fus.Mesure", "SELECT MES_ID AS IdV2, MES_TEXTE AS Texte, MES_LE AS Le FROM dbo.MESURE", "SELECT COUNT(*) FROM dbo.MESURE")
+    { Origine = new OrigineV2("MESURE", "MES_ID", [new("MES_TEXTE", "Texte"), new("MES_LE", "Le")]) };
+(code, sortie) = await Essai([new Domaine("fus", mesures)]);
+Exiger(code == 0, $"H. 25 000 lignes importees et controlees valeur par valeur : code {code}");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v3.Connexion, "UPDATE fus.Mesure SET Texte = N'mesure 12346' WHERE IdV2 = 12345;");
+(code, sortie) = await Essai([new Domaine("fus", mesures)], "--controle-seul");
+Exiger(code == 1 && sortie.Contains("ecarts : 1") && sortie.Contains("fus.Mesure — valeurs Texte : MESURE.MES_TEXTE : 1 ligne(s) differente(s) sur 10000 comparee(s) : IdV2 12345 : V2 « mesure 12345 », V3 « mesure 12346 »"),
+       $"H. une seule ligne alteree sur 25 000 : ROUGE (code {code}), retrouvee seule, dans la seule tranche qui differe (10 000 lignes relues)");
+Montrer(sortie, "fus.Mesure — valeurs");
+await Executer(v3.Connexion, "UPDATE fus.Mesure SET Texte = N'mesure 12345' WHERE IdV2 = 12345; UPDATE fus.Mesure SET Le = DATEADD(day, 1, Le) WHERE IdV2 BETWEEN 9990 AND 10019;");
+(code, sortie) = await Essai([new Domaine("fus", mesures)], "--controle-seul");
+var ligneEcart = sortie.Split('\n').FirstOrDefault(l => l.Contains("fus.Mesure — valeurs Le :")) ?? "";
+Exiger(code == 1 && ligneEcart.Contains("30 ligne(s) differente(s)") && ligneEcart.Split("IdV2 ").Length - 1 == 10,
+       $"H. trente lignes decalees d'un jour, a cheval sur deux tranches : ROUGE (code {code}), trente comptees, dix citees");
+await Executer(v3.Connexion, "UPDATE fus.Mesure SET Le = DATEADD(day, -1, Le) WHERE IdV2 BETWEEN 9990 AND 10019;");
+(code, sortie) = await Essai([new Domaine("fus", mesures)], "--controle-seul");
+Exiger(code == 0, $"H. valeurs retablies : de nouveau aucun ecart (code {code})");
+
+// --- I. Identifiants automatiques, liens en second passage -------------------------------------------------------------------------------------
+// La V2 a donne le numero 5 a un dossier, supprime depuis : la V3 ne doit pas le redonner. Le dossier 1 a pour parent le 3 (ecrit apres lui) ;
+// chaque dossier vise son dernier acte, et chaque acte son dossier : une boucle.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.DOSSIER (DOS_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DOS_NUM varchar(12) NOT NULL, DOS_PARENT int NULL, DOS_DERNIER_ACTE int NULL);
+    CREATE TABLE dbo.ACTE (ACT_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ACT_DOSSIER int NOT NULL, ACT_LIBELLE varchar(40) NOT NULL);
+    INSERT INTO dbo.DOSSIER VALUES ('2026B00001', 3, 11), ('2026B00002', NULL, NULL), ('2026B00003', NULL, 12), ('2026B00004', 1, NULL), ('2026B00005', NULL, NULL);
+    DELETE FROM dbo.DOSSIER WHERE DOS_ID = 5;
+    SET IDENTITY_INSERT dbo.ACTE ON;
+    INSERT INTO dbo.ACTE (ACT_ID, ACT_DOSSIER, ACT_LIBELLE) VALUES (10, 1, 'Statuts'), (11, 1, 'PV'), (12, 3, 'Comptes');
+    SET IDENTITY_INSERT dbo.ACTE OFF;
+    CREATE TABLE dbo.OEUF (OEU_ID int NOT NULL PRIMARY KEY, OEU_POULE int NOT NULL);
+    CREATE TABLE dbo.POULE (POU_ID int NOT NULL PRIMARY KEY, POU_OEUF int NOT NULL);
+    CREATE TABLE dbo.ALPHA (ALP_ID int NOT NULL PRIMARY KEY, ALP_BETA int NULL);
+    CREATE TABLE dbo.BETA (BET_ID int NOT NULL PRIMARY KEY, BET_ALPHA int NOT NULL);
+    INSERT INTO dbo.ALPHA VALUES (1, 20), (2, NULL);
+    INSERT INTO dbo.BETA VALUES (20, 1), (21, 2);
+    CREATE TABLE dbo.GAMMA (GAM_ID int NOT NULL PRIMARY KEY, GAM_ALPHA int NOT NULL);
+    INSERT INTO dbo.GAMMA VALUES (30, 2);
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA alph;");
+await Executer(v3.Connexion, "CREATE SCHEMA beta;");
+await Executer(v3.Connexion, "CREATE SCHEMA gama;");
+await Executer(v3.Connexion, """
+    CREATE TABLE fus.Dossier (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Dossier PRIMARY KEY, IdV2 int NULL, Numero nvarchar(12) NOT NULL,
+        IdParent int NULL CONSTRAINT FK_Dossier_Parent REFERENCES fus.Dossier (Id), IdDernierActe int NULL);
+    CREATE UNIQUE INDEX UX_Dossier_IdV2 ON fus.Dossier (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.Acte (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Acte PRIMARY KEY, IdV2 int NULL, IdDossier int NOT NULL CONSTRAINT FK_Acte_Dossier REFERENCES fus.Dossier (Id),
+        Libelle nvarchar(40) NOT NULL);
+    CREATE UNIQUE INDEX UX_Acte_IdV2 ON fus.Acte (IdV2) WHERE IdV2 IS NOT NULL;
+    ALTER TABLE fus.Dossier ADD CONSTRAINT FK_Dossier_DernierActe FOREIGN KEY (IdDernierActe) REFERENCES fus.Acte (Id);
+    CREATE TABLE fus.Oeuf (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Oeuf PRIMARY KEY, IdV2 int NULL, IdPoule int NOT NULL);
+    CREATE UNIQUE INDEX UX_Oeuf_IdV2 ON fus.Oeuf (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.Poule (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Poule PRIMARY KEY, IdV2 int NULL, IdOeuf int NOT NULL CONSTRAINT FK_Poule_Oeuf REFERENCES fus.Oeuf (Id));
+    CREATE UNIQUE INDEX UX_Poule_IdV2 ON fus.Poule (IdV2) WHERE IdV2 IS NOT NULL;
+    ALTER TABLE fus.Oeuf ADD CONSTRAINT FK_Oeuf_Poule FOREIGN KEY (IdPoule) REFERENCES fus.Poule (Id);
+    CREATE TABLE fus.SansNumero (Id int NOT NULL CONSTRAINT PK_SansNumero PRIMARY KEY, IdV2 int NULL, Libelle nvarchar(40) NOT NULL);
+    CREATE UNIQUE INDEX UX_SansNumero_IdV2 ON fus.SansNumero (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE alph.Alpha (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Alpha PRIMARY KEY, IdV2 int NULL, IdBeta int NULL);
+    CREATE UNIQUE INDEX UX_Alpha_IdV2 ON alph.Alpha (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE beta.Beta (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Beta PRIMARY KEY, IdV2 int NULL, IdAlpha int NOT NULL CONSTRAINT FK_Beta_Alpha REFERENCES alph.Alpha (Id));
+    CREATE UNIQUE INDEX UX_Beta_IdV2 ON beta.Beta (IdV2) WHERE IdV2 IS NOT NULL;
+    ALTER TABLE alph.Alpha ADD CONSTRAINT FK_Alpha_Beta FOREIGN KEY (IdBeta) REFERENCES beta.Beta (Id);
+    CREATE TABLE gama.Gamma (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Gamma PRIMARY KEY, IdV2 int NULL, IdAlpha int NOT NULL CONSTRAINT FK_Gamma_Alpha REFERENCES alph.Alpha (Id));
+    CREATE UNIQUE INDEX UX_Gamma_IdV2 ON gama.Gamma (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE rcs.EssaiNumero (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_EssaiNumero PRIMARY KEY, Libelle nvarchar(20) NOT NULL);
+    CREATE TABLE rcs.EssaiSansNumero (Id int NOT NULL CONSTRAINT PK_EssaiSansNumero PRIMARY KEY, Libelle nvarchar(20) NOT NULL);
+    IF SCHEMA_ID(N'v2') IS NULL EXEC (N'CREATE SCHEMA v2');
+    CREATE TABLE v2.ESSAI_SANS_NUMERO (ESS_ID int NOT NULL PRIMARY KEY, ESS_LIBELLE varchar(20) NOT NULL);
+    """);
+var dossiers = new TableImport("fus.Dossier", "SELECT DOS_ID AS Id, DOS_ID AS IdV2, DOS_NUM AS Numero, DOS_PARENT AS IdParent, DOS_DERNIER_ACTE AS IdDernierActe FROM dbo.DOSSIER", "SELECT COUNT(*) FROM dbo.DOSSIER")
+{
+    Origine = new OrigineV2("DOSSIER", "DOS_ID", [new("DOS_ID", "Id"), new("DOS_NUM", "Numero"), new("DOS_PARENT", "IdParent"), new("DOS_DERNIER_ACTE", "IdDernierActe")]),
+    Numeros = [new ControleColonne("Numero", "SELECT DOS_NUM FROM dbo.DOSSIER")],
+    Liens = [new LienImport("IdParent", "SELECT DOS_ID, DOS_PARENT FROM dbo.DOSSIER"), new LienImport("IdDernierActe", "SELECT DOS_ID, DOS_DERNIER_ACTE FROM dbo.DOSSIER")],
+};
+var actes = new TableImport("fus.Acte", "SELECT ACT_ID AS Id, ACT_ID AS IdV2, ACT_DOSSIER AS IdDossier, ACT_LIBELLE AS Libelle FROM dbo.ACTE", "SELECT COUNT(*) FROM dbo.ACTE")
+{
+    Origine = new OrigineV2("ACTE", "ACT_ID", [new("ACT_ID", "Id"), new("ACT_DOSSIER", "IdDossier"), new("ACT_LIBELLE", "Libelle")]),
+    Liens = [new LienImport("IdDossier", "SELECT ACT_ID, ACT_DOSSIER FROM dbo.ACTE")],
+};
+var bouclee = new Domaine("fus", mesures, actes, dossiers);
+(code, sortie) = await Essai([bouclee], "--refaire");
+Exiger(code == 0 && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Id, ':', Numero, ':', IdParent, ':', IdDernierActe), '|') WITHIN GROUP (ORDER BY Id) FROM fus.Dossier;")
+           == "1:2026B00001:3:11|2:2026B00002::|3:2026B00003::12|4:2026B00004:1:"
+       && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Id, ':', IdDossier), '|') WITHIN GROUP (ORDER BY Id) FROM fus.Acte;") == "10:1|11:1|12:3",
+       $"I. l'identifiant V2 est repris dans la colonne IDENTITY ; le parent (meme table) et la boucle dossier <-> dernier acte sont poses en second passage (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE SCHEMA_NAME(schema_id) = N'fus' AND (is_not_trusted = 1 OR is_disabled = 1);") is 0, "I. les cles etrangeres restent fiables apres le second passage");
+var neuf = await Texte(v3.Connexion, "INSERT INTO fus.Dossier (Numero) OUTPUT inserted.Id VALUES (N'2026B00006');");
+await Executer(v3.Connexion, $"DELETE FROM fus.Dossier WHERE Id = {neuf};");
+var suivant = await Texte(v3.Connexion, "INSERT INTO fus.Dossier (Numero) OUTPUT inserted.Id VALUES (N'2026B00007');");
+await Executer(v3.Connexion, $"DELETE FROM fus.Dossier WHERE Id = {suivant};");
+Exiger(neuf == "6" && suivant == "7", $"I. la premiere ligne creee en V3 recoit 6, pas le 5 que la V2 a donne puis supprime ; supprimee, son numero n'est pas redonne ({neuf}, puis {suivant})");
+(code, sortie) = await Essai([bouclee], "--controle-seul");
+Exiger(code == 0, $"I. controle seul apres ces deux lignes : le compteur est devant le dernier numero, aucun ecart (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v3.Connexion, "DBCC CHECKIDENT (N'fus.Dossier', RESEED, 4) WITH NO_INFOMSGS;");
+(code, sortie) = await Essai([bouclee], "--controle-seul");
+Exiger(code == 1 && sortie.Contains("fus.Dossier — compteur Id : la prochaine ligne de fus.Dossier recevrait le numero 5, deja donne : dernier numero de la V2 5"),
+       $"I. contre-epreuve « numero redonne apres suppression » (compteur a MAX(Id)) : ROUGE (code {code}, attendu 1)");
+Montrer(sortie, "fus.Dossier — compteur");
+rouges.Add($"numero redonne apres suppression (code {code})");
+await Executer(v3.Connexion, "DBCC CHECKIDENT (N'fus.Dossier', RESEED, 7) WITH NO_INFOMSGS;");
+// Un lien differe dont la ligne visee n'existe pas : la ligne est la, son lien manque, le controle le dit.
+await Executer(v2.Connexion, "UPDATE dbo.DOSSIER SET DOS_PARENT = 999 WHERE DOS_ID = 2;");
+(code, sortie) = await Essai([bouclee], "--refaire");
+Exiger(code == 1 && sortie.Contains("fus.Dossier — liens IdParent") && sortie.Contains("ecrite sans son lien (second passage) : lien IdParent : aucune ligne de fus.Dossier n'a l'IdV2 999"),
+       $"I. un lien du second passage vers une ligne absente : ROUGE (code {code}), motif au journal, ecart sur les liens");
+await Executer(v2.Connexion, "UPDATE dbo.DOSSIER SET DOS_PARENT = NULL WHERE DOS_ID = 2;");
+(code, sortie) = await Essai([bouclee], "--refaire");
+Exiger(code == 0, $"I. --refaire d'une boucle : ses lignes retirees puis reecrites (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+// Une boucle entre deux domaines : importes ensemble, dans une transaction.
+IReglesImport[] deuxDomaines =
+[
+    new Domaine("alph", new TableImport("alph.Alpha", "SELECT ALP_ID AS IdV2, ALP_BETA AS IdBeta FROM dbo.ALPHA", "SELECT COUNT(*) FROM dbo.ALPHA")
+        { Origine = new OrigineV2("ALPHA", "ALP_ID", [new("ALP_BETA", "IdBeta")]), Liens = [new LienImport("IdBeta", "SELECT ALP_ID, ALP_BETA FROM dbo.ALPHA")] }),
+    new Domaine("beta", new TableImport("beta.Beta", "SELECT BET_ID AS IdV2, BET_ALPHA AS IdAlpha FROM dbo.BETA", "SELECT COUNT(*) FROM dbo.BETA")
+        { Origine = new OrigineV2("BETA", "BET_ID", [new("BET_ALPHA", "IdAlpha")]), Liens = [new LienImport("IdAlpha", "SELECT BET_ID, BET_ALPHA FROM dbo.BETA")] }),
+];
+(code, sortie) = await Essai(deuxDomaines);
+Exiger(code == 0 && await Texte(v3.Connexion, "SELECT CONCAT((SELECT STRING_AGG(CONCAT(a.IdV2, '>', b.IdV2), ',') WITHIN GROUP (ORDER BY a.IdV2) FROM alph.Alpha a LEFT JOIN beta.Beta b ON b.Id = a.IdBeta), '/', (SELECT STRING_AGG(CONCAT(b.IdV2, '>', a.IdV2), ',') WITHIN GROUP (ORDER BY b.IdV2) FROM beta.Beta b JOIN alph.Alpha a ON a.Id = b.IdAlpha));")
+           == "1>20,2>/20>1,21>2" && sortie.Contains("Domaine alph : Fini") && sortie.Contains("Domaine beta : Fini"),
+       $"I. deux domaines qui se visent l'un l'autre sont importes ensemble (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+// Un troisieme domaine vise le premier : refaire l'un sans l'autre est refuse avant de rien retirer, refaire les trois passe.
+IReglesImport[] troisDomaines = [.. deuxDomaines, new Domaine("gama", new TableImport("gama.Gamma", "SELECT GAM_ID AS IdV2, GAM_ALPHA AS IdAlpha FROM dbo.GAMMA", "SELECT COUNT(*) FROM dbo.GAMMA")
+    { Origine = new OrigineV2("GAMMA", "GAM_ID", [new("GAM_ALPHA", "IdAlpha")]), Liens = [new LienImport("IdAlpha", "SELECT GAM_ID, GAM_ALPHA FROM dbo.GAMMA")] })];
+(code, sortie) = await Essai(troisDomaines, "--domaines", "gama");
+var (codeSeul, sortieSeul) = await Essai(troisDomaines, "--refaire", "--domaines", "alph,beta");
+var (codeTous, sortieTous) = await Essai(troisDomaines, "--refaire");
+Exiger(code == 0 && codeSeul == 2 && sortieSeul.Contains("--refaire alph : le domaine gama, deja importe, le vise (gama.Gamma.IdAlpha -> alph.Alpha)") && codeTous == 0
+       && await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(g.IdV2, '>', a.IdV2), ',') FROM gama.Gamma g JOIN alph.Alpha a ON a.Id = g.IdAlpha;") == "30>2",
+       $"I. --refaire d'un domaine que vise un autre, deja importe : refuse seul (code {codeSeul}), fait avec lui (code {codeTous})");
+if (codeTous != 0) Console.WriteLine(sortieTous);
+(code, sortie) = await Essai([new Domaine("fus",
+    new TableImport("fus.Oeuf", "SELECT OEU_ID AS IdV2, OEU_POULE AS IdPoule FROM dbo.OEUF", "SELECT COUNT(*) FROM dbo.OEUF")
+        { Origine = new OrigineV2("OEUF", "OEU_ID", [new("OEU_POULE", "IdPoule")]), Liens = [new LienImport("IdPoule", "SELECT OEU_ID, OEU_POULE FROM dbo.OEUF")] },
+    new TableImport("fus.Poule", "SELECT POU_ID AS IdV2, POU_OEUF AS IdOeuf FROM dbo.POULE", "SELECT COUNT(*) FROM dbo.POULE")
+        { Origine = new OrigineV2("POULE", "POU_ID", [new("POU_OEUF", "IdOeuf")]), Liens = [new LienImport("IdOeuf", "SELECT POU_ID, POU_OEUF FROM dbo.POULE")] })], "--refaire");
+Exiger(code == 2 && sortie.Contains("boucle de liens obligatoires entre fus.oeuf, fus.poule"), $"I. une boucle dont tous les liens sont NOT NULL : refusee avant toute ecriture, ses colonnes nommees (code {code})");
+(code, sortie) = await Essai([new Domaine("fus", new TableImport("fus.SansNumero", "SELECT ACT_ID AS Id, ACT_ID AS IdV2, ACT_LIBELLE AS Libelle FROM dbo.ACTE", "SELECT COUNT(*) FROM dbo.ACTE")
+    { Origine = new OrigineV2("ACTE", "ACT_ID", [new("ACT_ID", "Id"), new("ACT_LIBELLE", "Libelle")]) })], "--refaire");
+Exiger(code == 2 && sortie.Contains("fus.SansNumero.Id : cle primaire entiere sans IDENTITY"), $"I. une table neuve sans identifiant automatique : refusee a l'import (code {code})");
+
+// Une ligne creee par un ecran (EcrivainEcran.InsererAsync) : l'IDENTITY de la base, jamais MAX + 1 dans une table du modele neuf.
+await using (var cn = new SqlConnection(v3.Connexion))
+{
+    await cn.OpenAsync();
+    await using var tx = (SqlTransaction)await cn.BeginTransactionAsync();
+    var geste = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()), new Appelant(1, "banc", "Banc", false, false, false), DateTime.Now, new DistributeurNumeros());
+    async Task<int> Creer(string table, string id, string libelle) => await geste.InsererAsync(table, id, new Dictionary<string, object?> { [libelle] = "essai" }, CancellationToken.None);
+    var premier = await Creer("rcs.EssaiNumero", "Id", "Libelle");
+    var second = await Creer("rcs.EssaiNumero", "Id", "Libelle");
+    await geste.EcrireAsync("DELETE FROM rcs.EssaiNumero WHERE Id = @id", CancellationToken.None, new SqlParameter("@id", second));
+    var troisieme = await Creer("rcs.EssaiNumero", "Id", "Libelle");
+    Exiger((premier, second, troisieme) == (1, 2, 3), $"I. InsererAsync sur une table neuve : 1, 2, puis 3 une fois la ligne 2 supprimee ({premier}, {second}, {troisieme}) ; MAX + 1 aurait redonne 2");
+    string? refusee = null;
+    try { await Creer("rcs.EssaiSansNumero", "Id", "Libelle"); } catch (InvalidOperationException e) { refusee = e.Message; }
+    Exiger(refusee?.Contains("rcs.EssaiSansNumero.Id n'est pas une colonne IDENTITY") == true, $"I. InsererAsync refuse une table du modele neuf sans IDENTITY ({refusee ?? "acceptee"})");
+    Exiger(await Creer("v2.ESSAI_SANS_NUMERO", "ESS_ID", "ESS_LIBELLE") == 1, "I. jumeau accepte : une ancienne table (v2) sans IDENTITY garde MAX + 1 jusqu'a son retrait");
+}
+
+// --- J. Les fusions ------------------------------------------------------------------------------------------------------------------------------
+// PERSONNE se repartit : les physiques dans fus.Personne, les morales dans fus.Societe, la ligne vide (type X) ecartee ; son adresse part dans
+// fus.Adresse (complement). CONTACT rejoint fus.Personne ; le contact 1 est la personne 1 (lien ecrit dans la V2) : reuni, et la fiche qui le
+// visait vise cette personne.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.PERSONNE (PRS_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, PRS_TYPE char(1) NOT NULL, PRS_NOM varchar(60) NOT NULL, PRS_PRENOM varchar(40) NULL, PRS_RUE varchar(60) NULL,
+                               PRS_ANCIEN varchar(10) NULL);
+    INSERT INTO dbo.PERSONNE VALUES ('P', 'Martin', 'Jeanne', '1 rue du Palais', NULL), ('M', 'ACME SA', NULL, '2 quai du Drac', 'AG-12'), ('P', 'Durand', 'Paul', NULL, NULL), ('X', '', NULL, NULL, NULL);
+    CREATE TABLE dbo.CONTACT (CTC_ID int NOT NULL PRIMARY KEY, CTC_NOM varchar(60) NOT NULL, CTC_PRENOM varchar(40) NULL, CTC_ID_PRS int NULL);
+    INSERT INTO dbo.CONTACT VALUES (1, 'Martin', 'Jeanne', 1), (2, 'Petit', 'Luc', NULL);
+    CREATE TABLE dbo.COULEUR (COU_VALEUR varchar(3) NOT NULL PRIMARY KEY, COU_LIBELLE varchar(20) NOT NULL);
+    INSERT INTO dbo.COULEUR VALUES ('R', 'Rouge'), ('V', 'Vert');
+    CREATE TABLE dbo.FICHE (FCH_ID int NOT NULL PRIMARY KEY, FCH_CONTACT int NOT NULL, FCH_COULEUR varchar(3) NULL);
+    INSERT INTO dbo.FICHE VALUES (1, 1, 'V'), (2, 2, 'r'), (3, 1, NULL);
+    """);
+await Executer(v3.Connexion, """
+    CREATE TABLE fus.Personne (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Personne PRIMARY KEY, IdV2 int NULL, TableV2 nvarchar(128) NULL, Nom nvarchar(60) NOT NULL, Prenom nvarchar(40) NULL);
+    CREATE UNIQUE INDEX UX_Personne_IdV2 ON fus.Personne (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.Societe (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Societe PRIMARY KEY, IdV2 int NULL, Denomination nvarchar(60) NOT NULL);
+    CREATE UNIQUE INDEX UX_Societe_IdV2 ON fus.Societe (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.Adresse (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Adresse PRIMARY KEY, IdV2 int NULL, TableV2 nvarchar(128) NULL, Rue nvarchar(60) NOT NULL);
+    CREATE UNIQUE INDEX UX_Adresse_IdV2 ON fus.Adresse (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.Couleur (Code nvarchar(3) NOT NULL CONSTRAINT PK_Couleur PRIMARY KEY, Libelle nvarchar(20) NOT NULL);
+    CREATE TABLE fus.Fiche (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Fiche PRIMARY KEY, IdV2 int NULL, IdPersonne int NOT NULL CONSTRAINT FK_Fiche_Personne REFERENCES fus.Personne (Id),
+        Couleur nvarchar(3) NULL CONSTRAINT FK_Fiche_Couleur REFERENCES fus.Couleur (Code));
+    CREATE UNIQUE INDEX UX_Fiche_IdV2 ON fus.Fiche (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+// Une source faite de son origine : ses lignes et ses colonnes. Les contre-epreuves changent l'une ou l'autre.
+static TableImport Tiree(string cible, OrigineV2 o, string ou, string? tableV2 = null) => new(cible,
+    $"SELECT {o.ExpressionCle} AS IdV2, {string.Join(", ", o.Colonnes.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.{o.Table} WHERE {ou}", $"SELECT COUNT(*) FROM dbo.{o.Table} WHERE {ou}")
+    { Origine = o, TableV2 = tableV2 };
+ColonneEcartee ancien = new("PRS_ANCIEN", "numero de l'ancien logiciel, lu par personne", "{0} LIKE 'AG-%'");
+var physiques = new OrigineV2("PERSONNE", "PRS_ID", [new("PRS_ID", "Id"), new("PRS_NOM", "Nom"), new("PRS_PRENOM", "Prenom")])
+    { Filtre = "PRS_TYPE <> 'M'", Ecartees = [new("PRS_TYPE = 'X'", "ligne vide, sans nom")], ColonnesEcartees = [new("PRS_TYPE", "dit par la table neuve", ColonneEcartee.Toutes), ancien] };
+var morales = new OrigineV2("PERSONNE", "PRS_ID", [new("PRS_NOM", "Denomination")]) { Filtre = "PRS_TYPE = 'M'" };
+var adresses = new OrigineV2("PERSONNE", "PRS_ID", [new("PRS_RUE", "Rue")]) { Filtre = "PRS_RUE IS NOT NULL", EstComplement = true };
+var contacts = new OrigineV2("CONTACT", "CTC_ID", [new("CTC_NOM", "Nom"), new("CTC_PRENOM", "Prenom")])
+{
+    Reunions = [new Reunion("SELECT CTC_ID, CTC_ID_PRS FROM dbo.CONTACT WHERE CTC_ID_PRS IS NOT NULL", "le contact nomme sa personne (CTC_ID_PRS)") { TableV2Gardee = "PERSONNE" }],
+    ColonnesEcartees = [new("CTC_ID_PRS", "devenu la reunion", ColonneEcartee.Toutes)],
+};
+TableImport Physiques(OrigineV2? o = null) => Tiree("fus.Personne", o ?? physiques, "PRS_TYPE = 'P'", "PERSONNE");
+TableImport Morales(string type = "= 'M'", OrigineV2? o = null) => Tiree("fus.Societe", o ?? morales with { Filtre = "PRS_TYPE " + type }, "PRS_TYPE " + type);
+TableImport Contacts(string ou = "CTC_ID_PRS IS NULL") => Tiree("fus.Personne", contacts, ou, "CONTACT") with { Lignes = "SELECT COUNT(*) FROM dbo.CONTACT WHERE CTC_ID_PRS IS NULL" };
+var adressesPersonne = Tiree("fus.Adresse", adresses, "PRS_RUE IS NOT NULL", "PERSONNE");
+var couleurs = new TableImport("fus.Couleur", "SELECT COU_VALEUR AS Code, COU_LIBELLE AS Libelle FROM dbo.COULEUR", "SELECT COUNT(*) FROM dbo.COULEUR")
+    { Origine = new OrigineV2("COULEUR", "COU_VALEUR", [new("COU_LIBELLE", "Libelle")]) };
+var fiches = Tiree("fus.Fiche", new OrigineV2("FICHE", "FCH_ID", [new("FCH_CONTACT", "IdPersonne"), new("FCH_COULEUR", "Couleur")]), "1 = 1") with
+{
+    Liens = [new LienImport("IdPersonne", "SELECT FCH_ID, FCH_CONTACT FROM dbo.FICHE") { TableV2Visee = "CONTACT" }, new LienImport("Couleur", "SELECT FCH_ID, FCH_COULEUR FROM dbo.FICHE")],
+};
+(code, sortie) = await Essai([new Domaine("fus", mesures, actes, dossiers, Physiques(), Morales(), adressesPersonne)], "--refaire");
+Exiger(code == 0, $"J. une table V2 repartie entre fus.Personne, fus.Societe et fus.Adresse, une ligne et une colonne ecartees : code {code}");
+if (code != 0) Console.WriteLine(sortie);
+// Une source de plus (CONTACT) pour fus.Personne deja remplie, une liste de codes et une table qui la vise : donnees-dev les prend seules.
+TableImport[] TouteFusion(TableImport? physique = null, TableImport? morale = null, TableImport? contact = null) =>
+    [mesures, actes, dossiers, physique ?? Physiques(), morale ?? Morales(), adressesPersonne, contact ?? Contacts(), couleurs, fiches];
+var ajout = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fus", TouteFusion())] });
+Exiger(ajout.Etat == "Fini" && ajout.Tables.Select(t => t.TableV3).Order(StringComparer.Ordinal).SequenceEqual(["fus.Couleur", "fus.Fiche", "fus.Personne (CONTACT)"]),
+       $"J. une source de plus pour une table deja remplie est importee seule, avec les tables nouvelles ({ajout.Etat}, {ajout.Motif})");
+async Task<string> Fusion() => await Texte(v3.Connexion, """
+    SELECT CONCAT((SELECT STRING_AGG(CONCAT(Id, ':', TableV2, ':', IdV2, ':', Nom), ',') WITHIN GROUP (ORDER BY Id) FROM fus.Personne), '/',
+                  (SELECT STRING_AGG(CONCAT(IdV2, ':', Denomination), ',') FROM fus.Societe), '/',
+                  (SELECT STRING_AGG(CONCAT(f.IdV2, '>', p.Nom, ':', f.Couleur), ',') WITHIN GROUP (ORDER BY f.IdV2) FROM fus.Fiche f JOIN fus.Personne p ON p.Id = f.IdPersonne), '/',
+                  (SELECT STRING_AGG(CONCAT(TableV2, ' ', IdV2, '>', TableV3, ' ', IdV3, ' ', Sort), ',') WITHIN GROUP (ORDER BY TableV2, IdV2) FROM imp.Correspondance WHERE TableV3 = N'fus.Personne'));
+    """);
+var fusion = await Fusion();
+Exiger(fusion == "1:PERSONNE:1:Martin,3:PERSONNE:3:Durand,5:CONTACT:2:Petit/2:ACME SA/1>Martin:V,2>Petit:R,3>Martin:/CONTACT 1>fus.Personne 1 Reunie,CONTACT 2>fus.Personne 5 Reprise,PERSONNE 1>fus.Personne 1 Reprise,PERSONNE 3>fus.Personne 3 Reprise,PERSONNE 4>fus.Personne  Ecartee",
+       "J. le contact 1 est reuni a la personne 1 et ses fiches la visent ; le contact 2 recoit un numero libre (5, apres les 4 de la V2) ; la ligne vide est ecartee, avec sa raison");
+Console.WriteLine("      " + fusion);
+(code, sortie) = await Essai([new Domaine("fus", TouteFusion())], "--controle-seul");
+Exiger(code == 0, $"J. controle seul de la fusion : aucun ecart (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+foreach (var (tables, attendu, nom) in new (TableImport[], string, string)[]
+{
+    (TouteFusion(contact: Contacts("CTC_ID_PRS IS NULL AND CTC_ID <> 2")), "fus.Personne (CONTACT) — lignes par IdV2 : 1 ligne(s) de CONTACT sans ligne V3 : IdV2 2", "ligne perdue dans une fusion"),
+    (TouteFusion(contact: Contacts("1 = 1")), "fus.Personne (CONTACT) — lignes par IdV2 : 1 ligne(s) V3 sans ligne de CONTACT : IdV2 1", "ligne reunie, ecrite quand meme"),
+    (TouteFusion(morale: Morales("= 'Z'")), "repartition PERSONNE : 1 ligne(s) de PERSONNE PERDUE(S), qu'aucune regle ne prend ni n'ecarte (fus.Personne (PERSONNE), fus.Societe) : IdV2 2", "ligne qu'aucune table neuve ne prend"),
+    (TouteFusion(morale: Morales("IN ('M', 'P')")), "repartition PERSONNE : 2 ligne(s) de PERSONNE COMPTEE(S) DEUX FOIS", "lignes comptees deux fois"),
+    (TouteFusion(physique: Physiques(physiques with { ColonnesEcartees = [physiques.ColonnesEcartees[0]] })), "colonne PRS_ANCIEN : PERSONNE.PRS_ANCIEN porte 1 valeur(s) et n'est ni reprise ni ecartee", "colonne laissee de cote"),
+    (TouteFusion(physique: Physiques(physiques with { ColonnesEcartees = [physiques.ColonnesEcartees[0], ancien with { Prevues = null }] })), "PERSONNE.PRS_ANCIEN est ecartee (numero de l'ancien logiciel, lu par personne), mais elle porte 1 valeur(s) que la carte n'a pas prevues", "colonne ecartee, pleine dans ce greffe"),
 })
 {
-    await Executer(v3.Connexion, alterer);
-    (code, sortie) = await Outil(Bases("--controle-seul"));
-    Exiger(code == 1 && sortie.Contains("ess.Facture — jours DateFacture :") && sortie.Contains(attendu),
-           $"H. contre-epreuve « {nom} » doit etre ROUGE : code {code} (attendu 1), ecart « ess.Facture — jours DateFacture » citant {attendu}");
-    Montrer(sortie, "ess.Facture — jours DateFacture");
-    await Executer(v3.Connexion, retablir);
+    (code, sortie) = await Essai([new Domaine("fus", tables)], "--refaire");
+    Exiger(code == 1 && sortie.Contains(attendu) && await Fusion() == fusion, $"J. contre-epreuve « {nom} » : ROUGE (code {code}, attendu 1), « {attendu} », rien n'est garde");
+    if (!sortie.Contains(attendu)) Console.WriteLine(sortie);
+    rouges.Add($"{nom} (code {code})");
 }
-DomaineEssai.Defaut = Defaut.JourSurTexte;
-(code, sortie) = await Outil(Bases("--controle-seul"));
-DomaineEssai.Defaut = null;
-Exiger(code == 2 && sortie.Contains("ess.Facture.NumeroFacture : controle de jour sur une colonne nvarchar"),
-       $"H. un controle de jour declare sur une colonne de texte : refuse avant toute lecture (code {code}, attendu 2)");
-(code, sortie) = await Outil(Bases("--controle-seul"));
-Exiger(code == 0 && sortie.Contains("controles : 8, ecarts : 0") && await Etat() == etatBon, $"H. dates retablies : de nouveau aucun ecart (code {code})");
-DomaineEssai.AvecJours = false;
+(code, sortie) = await Essai([new Domaine("fus", TouteFusion(contact: Contacts() with { Origine = contacts with { Reunions = [contacts.Reunions[0] with { TableV2Gardee = "CONTACT" }] } }))], "--refaire");
+Exiger(code == 2 && sortie.Contains("1 ligne(s) de CONTACT a reunir, 0 seulement a une ligne qui est dans fus.Personne (CONTACT)") && await Fusion() == fusion,
+       $"J. une reunion a une ligne qui n'est pas dans la V3 : refusee, rien n'est garde (code {code})");
+(code, sortie) = await Essai([new Domaine("fus", TouteFusion(contact: Contacts() with { Source = "SELECT CTC_ID AS Id, CTC_ID AS IdV2, CTC_NOM AS Nom, CTC_PRENOM AS Prenom FROM dbo.CONTACT WHERE CTC_ID_PRS IS NULL",
+    Origine = contacts with { Colonnes = [new("CTC_ID", "Id"), .. contacts.Colonnes] } }))], "--refaire");
+Exiger(code == 2 && sortie.Contains("fus.Personne : PERSONNE et CONTACT y reprennent toutes deux leur identifiant V2"), $"J. deux sources qui gardent leur identifiant V2 dans la meme table : refusees (code {code})");
+
+// --- K. Une liste de codes, et les gardes de la carte -------------------------------------------------------------------------------------------
+Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Code, '=', Libelle), ',') WITHIN GROUP (ORDER BY Code) FROM fus.Couleur;") == "R=Rouge,V=Vert"
+       && await Valeur(v3.Connexion, "SELECT COUNT(*) FROM imp.Correspondance WHERE TableV3 = N'fus.Couleur';") is 0,
+       "K. une liste de codes (cle Code, sans Id ni IdV2) : importee et visee par son code ; le code « r » d'une fiche rejoint « R » comme SQL Server le joint");
+await Executer(v3.Connexion, "UPDATE fus.Couleur SET Libelle = N'Vert ' WHERE Code = N'V';");
+(code, sortie) = await Essai([new Domaine("fus", TouteFusion())], "--controle-seul");
+Exiger(code == 1 && sortie.Contains("fus.Couleur — valeurs Libelle : COULEUR.COU_LIBELLE : 1 ligne(s) differente(s) sur 1 comparee(s) : IdV2 V : V2 « Vert », V3 « Vert  »"),
+       $"K. un libelle altere dans une liste de codes (cle en texte) : ROUGE (code {code}), la ligne est citee par son code");
+Montrer(sortie, "fus.Couleur — valeurs");
+await Executer(v3.Connexion, "UPDATE fus.Couleur SET Libelle = N'Vert' WHERE Code = N'V';");
+foreach (var (table, motif, nom) in new[]
+{
+    (couleurs with { Origine = null }, "fus.Couleur sans origine V2 (TableImport.Origine) : ses valeurs ne seraient pas controlees", "sans origine"),
+    (couleurs with { Origine = couleurs.Origine! with { Colonnes = [] } }, "la source ecrit « Libelle », que la carte ne nomme pas", "colonne ecrite, absente de la carte"),
+    (couleurs with { Origine = couleurs.Origine! with { Colonnes = [new("COU_LIBELE", "Libelle")] } }, "la carte nomme COULEUR.COU_LIBELE, absente de la base V2", "colonne V2 inconnue"),
+    (couleurs with { Origine = couleurs.Origine! with { Colonnes = [new("COU_LIBELLE", "Libelle"), new("COU_LIBELLE", "Abrege")] } }, "la carte remplit la colonne « Abrege », absente de fus.Couleur", "colonne V3 inconnue"),
+})
+{
+    (code, sortie) = await Essai([new Domaine("fus", table)], "--refaire");
+    Exiger(code == 2 && sortie.Contains(motif) && await Fusion() == fusion, $"K. carte « {nom} » : refusee avant toute ecriture (code {code})");
+    if (!sortie.Contains(motif)) Console.WriteLine(sortie);
+}
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
@@ -292,7 +610,7 @@ Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE sour
 Console.WriteLine();
 Console.WriteLine($"Contre-epreuves rouges a l'import : {string.Join(", ", rouges)}.");
 Console.WriteLine(echecs.Count == 0
-    ? $"ImportCheck : {controles} controles, 0 echec — import, controle des ecarts, et ses contre-epreuves rouges (ligne perdue, montant change, numero legal change)."
+    ? $"ImportCheck : {controles} controles, 0 echec — import, controle des ecarts, et ses contre-epreuves rouges ({string.Join(", ", rouges.Select(r => r.Split(" (code")[0]).Distinct())})."
     : $"ImportCheck : {echecs.Count} ECHEC(S) sur {controles} controles.");
 return echecs.Count == 0 ? 0 : 1;
 
@@ -315,13 +633,25 @@ static async Task<object?> Valeur(string connexion, string sql)
 
 static async Task<string> Texte(string connexion, string sql) => Convert.ToString(await Valeur(connexion, sql), System.Globalization.CultureInfo.InvariantCulture) ?? "";
 
-/// <summary>Les defauts que le banc reinjecte dans la regle d'essai (contre-epreuves) ; null : la regle juste.</summary>
-public enum Defaut { LignePerdue, MontantChange, NumeroChange, SansSomme, SansIdV2, JourSurTexte }
+/// <summary>Un domaine d'essai compose sur place (sections H a K). Une structure : la decouverte par reflexion ne prend que des classes.</summary>
+public readonly record struct Domaine(string Schema, params TableImport[] Regles) : IReglesImport
+{
+    string IReglesImport.Domaine => Schema;
+    IEnumerable<TableImport> IReglesImport.Tables => Regles;
+}
+
+/// <summary>Les defauts que le banc reinjecte dans la regle d'essai (contre-epreuves) ; null : la regle juste. Tous sont dans la SOURCE de l'import
+/// (la carte reste juste), sauf SansSomme et SansIdV2.</summary>
+public enum Defaut
+{
+    LignePerdue, MontantChange, NumeroChange, TexteTronque, DateDecalee, HeurePerdue, ColonnesInversees, BlancPerdu, ConversionNonDeclaree, SansSomme, SansIdV2,
+}
 
 /// <summary>
 /// LE DOMAINE D'ESSAI « ess », declare ici et nulle part ailleurs : exemple complet d'une declaration de domaine
 /// (Serveur/Import/ReglesImport.cs). La source rend les colonnes de la cible par leur nom (alias), IdV2 compris ; le lien IdClient rend
-/// l'IdV2 du client, que le moteur traduit ; chaque controle relit la V2 par son propre SELECT.
+/// l'IdV2 du client, que le moteur traduit ; l'origine nomme la colonne V2 de chaque colonne, et ses conversions voulues ; chaque controle relit
+/// la V2 par son propre SELECT.
 /// </summary>
 public sealed class DomaineEssai : IReglesImport
 {
@@ -330,35 +660,51 @@ public sealed class DomaineEssai : IReglesImport
     /// <summary>Le domaine grandi (section G) : une table de plus, ess.Note.</summary>
     public static bool AvecNote { get; set; }
 
-    /// <summary>Le controle des jours de la date des factures (section H).</summary>
-    public static bool AvecJours { get; set; }
-
     public string Domaine => "ess";
 
     public IEnumerable<TableImport> Tables
     {
         get
         {
-            yield return new TableImport("ess.Client", "SELECT CLI_ID AS IdV2, CLI_NOM AS Nom FROM dbo.CLIENT", "SELECT COUNT(*) FROM dbo.CLIENT");
-            var numero = Defaut == global::Defaut.NumeroChange ? "CASE WHEN FACT_ID = 7 THEN FACT_NUMERO + 'B' ELSE FACT_NUMERO END" : "FACT_NUMERO";
-            var montant = Defaut == global::Defaut.MontantChange ? "CASE WHEN FACT_ID = 7 THEN FACT_MONTANT + 0.01 ELSE FACT_MONTANT END" : "FACT_MONTANT";
-            var filtre = Defaut == global::Defaut.LignePerdue ? " WHERE FACT_ID <> 7" : "";
+            static string Si(Defaut defaut, string faux, string juste) => Defaut == defaut ? faux : juste;
+            var nom = Si(global::Defaut.TexteTronque, "LEFT(CLI_NOM, 10)", "CLI_NOM");
+            var ville = Si(global::Defaut.ColonnesInversees, "CLI_PAYS", "CLI_VILLE");
+            var pays = Si(global::Defaut.ColonnesInversees, "CLI_VILLE", "CLI_PAYS");
+            var note = Si(global::Defaut.BlancPerdu, "RTRIM(NULLIF(CLI_NOTE, ''))", Conversion.VideEnNull.Sql("CLI_NOTE"));
+            yield return new TableImport("ess.Client",
+                $"SELECT CLI_ID AS IdV2, {nom} AS Nom, {ville} AS Ville, {pays} AS Pays, {Conversion.OuiNon.Sql("CLI_ACTIF")} AS EstActif, {note} AS Note FROM dbo.CLIENT",
+                "SELECT COUNT(*) FROM dbo.CLIENT")
+            {
+                Origine = new OrigineV2("CLIENT", "CLI_ID",
+                [
+                    new("CLI_NOM", "Nom"), new("CLI_VILLE", "Ville"), new("CLI_PAYS", "Pays"), new("CLI_ACTIF", "EstActif", Conversion.OuiNon),
+                    new("CLI_NOTE", "Note", Defaut == global::Defaut.ConversionNonDeclaree ? null : Conversion.VideEnNull),
+                ]),
+            };
+            var numero = Si(global::Defaut.NumeroChange, "CASE WHEN FACT_ID = 7 THEN FACT_NUMERO + 'B' ELSE FACT_NUMERO END", "FACT_NUMERO");
+            var montant = Si(global::Defaut.MontantChange, "CASE WHEN FACT_ID = 7 THEN FACT_MONTANT + 0.01 ELSE FACT_MONTANT END", "FACT_MONTANT");
+            var date = Si(global::Defaut.HeurePerdue, "CAST(FACT_DATE AS date)", "FACT_DATE");
+            var echeance = Si(global::Defaut.DateDecalee, "DATEADD(day, 1, FACT_ECHEANCE)", "FACT_ECHEANCE");
             yield return new TableImport("ess.Facture",
-                $"SELECT FACT_ID AS IdV2, {numero} AS NumeroFacture, FACT_CLIENT AS IdClient, {montant} AS MontantTtc, FACT_DATE AS DateFacture FROM dbo.FACTURE{filtre}",
+                $"SELECT FACT_ID AS IdV2, {numero} AS NumeroFacture, FACT_CLIENT AS IdClient, {montant} AS MontantTtc, {date} AS DateFacture, {echeance} AS Echeance " +
+                $"FROM dbo.FACTURE{Si(global::Defaut.LignePerdue, " WHERE FACT_ID <> 7", "")}",
                 "SELECT COUNT(*) FROM dbo.FACTURE")
             {
+                Origine = new OrigineV2("FACTURE", "FACT_ID",
+                    [new("FACT_NUMERO", "NumeroFacture"), new("FACT_CLIENT", "IdClient"), new("FACT_MONTANT", "MontantTtc"), new("FACT_DATE", "DateFacture"), new("FACT_ECHEANCE", "Echeance")]),
                 Sommes = Defaut == global::Defaut.SansSomme ? [] : [new ControleColonne("MontantTtc", "SELECT SUM(FACT_MONTANT) FROM dbo.FACTURE")],
                 Numeros = [new ControleColonne("NumeroFacture", "SELECT FACT_NUMERO FROM dbo.FACTURE")],
                 Liens = [new LienImport("IdClient", "SELECT FACT_ID, FACT_CLIENT FROM dbo.FACTURE")],
-                Jours = !AvecJours ? [] : [new ControleColonne(Defaut == global::Defaut.JourSurTexte ? "NumeroFacture" : "DateFacture", "SELECT FACT_ID, FACT_DATE FROM dbo.FACTURE")],
             };
             if (AvecNote)
                 yield return new TableImport("ess.Note", "SELECT NOTE_ID AS IdV2, NOTE_TEXTE AS Texte, NOTE_CLIENT AS IdClient FROM dbo.NOTE", "SELECT COUNT(*) FROM dbo.NOTE")
                 {
+                    Origine = new OrigineV2("NOTE", "NOTE_ID", [new("NOTE_TEXTE", "Texte"), new("NOTE_CLIENT", "IdClient")]),
                     Liens = [new LienImport("IdClient", "SELECT NOTE_ID, NOTE_CLIENT FROM dbo.NOTE")],
                 };
             if (Defaut == global::Defaut.SansIdV2)
-                yield return new TableImport("ess.SansIdV2", "SELECT CLI_NOM AS Nom FROM dbo.CLIENT", "SELECT COUNT(*) FROM dbo.CLIENT");
+                yield return new TableImport("ess.SansIdV2", "SELECT CLI_NOM AS Nom FROM dbo.CLIENT", "SELECT COUNT(*) FROM dbo.CLIENT")
+                    { Origine = new OrigineV2("CLIENT", "CLI_ID", [new("CLI_NOM", "Nom")]) { EstComplement = true } };
         }
     }
 }

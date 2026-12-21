@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Numerotation;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Greffes;
@@ -34,8 +35,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      lot 4 du plan-ed72ac5b : les favoris des requetes, ref.ParametreUtilisateur ; rcs.*, lot 5 : les diligences et relances ; pcol.*, lot 6 :
 //      les audiences et leurs roles ; chaque
 //      domaine migre ajoute son schema a SchemasEcrits) : jamais soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias.
-//      Une ligne NEUVE passe par geste.InsererAsync (une table de ces schemas, rend son identifiant : l'IDENTITY de la base, ou MAX + 1
-//      sous verrou dans une table qui n'en a pas). Un NUMERO (role, depot, PC, demande...) passe par
+//      Une ligne NEUVE passe par geste.InsererAsync (une table de ces schemas, rend son identifiant : l'IDENTITY de la base ; MAX + 1 sous
+//      verrou dans une ancienne table qui n'en a pas, jamais dans une table du modele neuf). Un NUMERO (role, depot, PC, demande...) passe par
 //      geste.AttribuerNumeroAsync, et un numero rendu par geste.RestituerNumeroAsync : les programmes num.Attribuer et
 //      num.Restituer de la base V3 (Base\migrations\NUM-001_compteurs.sql), les SEULS appels de programme permis, dans la
 //      transaction du geste (Serveur/Numerotation/Compteur/DistributeurNumeros.cs) -- un geste annule ne consomme aucun
@@ -262,9 +263,11 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     /// <summary>
     /// Ajoute UNE ligne a <paramref name="table"/> (un schema de <see cref="SchemasEcrits"/>) avec <paramref name="valeurs"/> (colonne -> valeur, null =
     /// NULL) et rend son identifiant <paramref name="colonneId"/>. La base V3 du greffe recopie l'IDENTITY de RIG_DEV sur les
-    /// cles des tables V2 (INSTANCE, PARTIE, PROCEDURE_COLLECTIVE...) : la base donne l'id, comme a la V2. Une table qui n'en a
-    /// pas (DEMANDE dans RIG_DEV, ou les tables que creent les jeux des bancs) recoit MAX + 1, lu sous verrou (UPDLOCK,
-    /// HOLDLOCK) dans la transaction du geste : deux gestes au meme instant passent l'un apres l'autre.
+    /// cles des tables V2 (INSTANCE, PARTIE, PROCEDURE_COLLECTIVE...) : la base donne l'id, comme a la V2. Une ANCIENNE table (v2, rec) qui
+    /// n'en a pas (DEMANDE dans RIG_DEV, ou les tables que creent les jeux des bancs) recoit MAX + 1, lu sous verrou (UPDLOCK,
+    /// HOLDLOCK) dans la transaction du geste : deux gestes au meme instant passent l'un apres l'autre. Une table du MODELE NEUF sans
+    /// IDENTITY est refusee : MAX + 1 y redonnerait le numero d'une ligne supprimee (regles.md R13). Seules y echappent, jusqu'au lot 16, les
+    /// treize tables de <see cref="TablesEnAttente.SansIdentite"/>.
     /// </summary>
     public async Task<int> InsererAsync(string table, string colonneId, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
     {
@@ -284,6 +287,8 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
                     System.Globalization.CultureInfo.InvariantCulture);
             }
         }
+        if (!AncienneTable().IsMatch(table) && !TablesEnAttente.SansIdentite.Contains(table))
+            throw new InvalidOperationException($"Geste refuse par le socle : {table}.{colonneId} n'est pas une colonne IDENTITY ; MAX + 1 redonnerait le numero d'une ligne supprimee (regles.md R13).");
         int id;
         await using (var max = await LireAsync($"SELECT ISNULL(MAX({colonneId}), 0) + 1 FROM {table} WITH (UPDLOCK, HOLDLOCK)", ct))
         {
@@ -481,6 +486,10 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
 
     [GeneratedRegex(@"^(v2|rec|commun|ref|rcs|pcol)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
     private static partial Regex TableEcrite();
+
+    /// <summary>La copie de la V2, sa recopie et la base commune : les tables d'avant le modele neuf.</summary>
+    [GeneratedRegex(@"^(v2|rec|commun)\.", RegexOptions.CultureInvariant)]
+    private static partial Regex AncienneTable();
 
     [GeneratedRegex(@"^[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
     private static partial Regex Identifiant();

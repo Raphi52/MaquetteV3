@@ -108,6 +108,11 @@ domaines déclarés que leur base V3 n'a pas encore reçus.
 4. INFO_GREFFE portait des secrets (`USER_SQL`, `PWD_SQL`, `ADMIN_GREFFE`, `PWD_GREFFE`) et des noms de serveur et de
    base : **non repris**. `ValeursGreffe` ne les cherche plus.
 
+**Trouvé après coup, par le contrôle des valeurs (lot 15, 22/12/2026 ; le contrôle d'origine disait 0 écart) :**
+`INFO_GREFFE.CERTIF_NF525` est un `bit` en V2 et un texte en V3 : la V3 portait `True` au lieu de `1`. Conversion déclarée dans
+`ReglesReferentiels.cs` ; le jeu de dev en place garde `True` jusqu'au lot 16 (aucun code ne lit cette colonne). Les six colonnes
+de connexion du point 4 sont maintenant déclarées écartées : pleines dans un vrai greffe, elles auraient arrêté l'import.
+
 **Dans le code (trouvés par les bancs) :**
 
 5. Les champs de fusion des modèles d'édition (`[R_CIVILITE_DEVELOPPE_EDIT]`, `[R_CIVILITE_POLITESSE_SIMPLE]`) avaient été
@@ -161,29 +166,55 @@ Mesuré :
 
 ## 5. Méthode pour les domaines suivants
 
-1. **La carte du domaine** : pour chaque table de `inventaire.md`, le DDL V2 (`D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\<TABLE>.sql`)
-   donne colonnes, types et tailles ; on écrit le nom V3 de la table et de chaque colonne, la clé métier, les clés
-   étrangères. On compte les NULL et les orphelins dans la copie de RIG_DEV avant de poser `NOT NULL` ou une clé
-   étrangère. Une table que la V3 a déjà ailleurs (`soc`, `num`, `rec`) ne se recrée pas : on le note.
-2. **Migration et règles générées de la carte**, un fichier de règles par domaine (`Serveur/Import/Regles<Domaine>.cs`,
-   modèle : `ReglesReferentiels.cs`, avec sa classe de correspondance).
-3. **Essai sur base jetable jusqu'à 0 écart** (`RigV3.Import --v2 <copie> --v3 <jetable> --domaines <d>`), et seulement
-   ensuite la base de dev partagée : une migration jouée ne se modifie plus.
-4. **Lecteurs et écrivains** : remplacer `v2.<TABLE>` par la table neuve et chaque colonne par son nom V3, table par table
-   (les préfixes `R_<X>_` changent d'une table à l'autre). Puis chercher les noms de colonnes V2 restés seuls (ils ne
-   contiennent pas `v2.`), les lectures dynamiques par nom de table, et les requêtes qui joignent deux tables neuves aux
-   colonnes de même nom (`Code`, `LibelleEcran`) : toujours qualifier par l'alias.
-5. **Ne pas renommer les contrats de données** : champs de fusion des modèles, étiquettes de courriel, SQL rangé en base.
-   Les exposer sous leurs noms V2 (`ColonnesSousNomsV2`, `TableCommuneV2`).
-6. **Pendant la transition**, une table neuve se joint aux tables `v2` encore là par `IdV2`.
-7. **Jeux d'essai** : retirer les `CREATE TABLE v2.<TABLE>` du domaine (les migrations créent les tables neuves), poser
-   les parents des clés étrangères, respecter les tailles V2. Attention aux apostrophes dans les commentaires à l'intérieur
-   d'un `sp_executesql N'…'` : elles ferment la chaîne et tout le jeu tombe.
-8. **Plafond du domaine à 0** dans `LecturesV2Check`, et baisser celui des lectures dynamiques s'il a baissé.
-9. **Garder les fins de ligne CRLF** des fichiers réécrits par script.
-10. **Chercher les noms construits par morceaux** : `"R_<PREFIXE>"` passé en argument, `"R_<PREFIXE>_" + colonne`,
-    `{prefixe}_VALEUR`. Un contrôle qui « ne refuse rien quand la colonne manque » devient muet sans erreur : il faut le
-    faire échouer exprès (une valeur inconnue) avant de le croire.
+Réécrite au lot 15 (22/12/2026). Le pilote a renommé des tables V2 une pour une ; **à partir du lot 16, on refond** : le modèle
+part de l'objet métier. `modele-cible.md` dit quelles tables et ce qu'est une ligne ; il prime sur les § 1 à 4 de ce document.
+
+1. **Partir de la table neuve, pas de la table V2.** `modele-cible.tsv` donne, pour chaque table V2 du lot, son sort et ses
+   tables d'arrivée ; `modele-cible.md` donne la clé métier, les liens et les statuts. Le DDL V2
+   (`D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\<TABLE>.sql`) donne les types et les tailles. Compter les
+   `NULL`, les orphelins et les codes hors liste dans la copie de RIG_DEV avant de poser `NOT NULL`, une clé étrangère ou un
+   `CHECK`.
+2. **Trier les colonnes.** Une colonne V2 sans lecteur ni valeur : on ne la reprend pas, sans rien écrire. Sans lecteur mais avec
+   des valeurs : on tranche, et `ColonnesEcartees` porte la raison. Une colonne neuve que rien ne nomme est refusée
+   (`regles.md` R14).
+3. **La migration, à la main** (`regles.md` § 10) : `Id int IDENTITY(1,1)`, sauf une liste de codes (clé `Code`, sans `Id` ni
+   `IdV2`) ; `TableV2` dès la première migration d'une table que plusieurs sources rempliront, même un lot plus tard ; une
+   colonne prise dans une boucle de liens accepte `NULL`.
+4. **Une règle par source** (`Serveur/Import/Regles<Domaine>.cs`) : la requête, et la carte à côté (`Origine`, `regles.md` § 14).
+   - Une table V2 va dans plusieurs tables : une règle par table, avec son `Filtre`, ou `EstComplement` si elle prend d'autres
+     colonnes des mêmes lignes.
+   - Plusieurs tables V2 vont dans une : une règle par source, avec `TableV2`. Une seule garde son identifiant V2 dans `Id`.
+   - Deux lignes V2 sont la même chose : `Reunions`. Une ligne ne se reprend pas : `Ecartees`. Chacune avec sa raison.
+   - Une valeur change : `Conversion`. Sinon le contrôle en fait un écart, et il a raison.
+   - `CarteTable` reste commode pour une table V2 reprise telle quelle ; elle ne sait dire ni une réunion ni un découpage.
+5. **Essai sur base jetable jusqu'à 0 écart**, et seulement ensuite la base de dev partagée : une migration jouée ne se modifie
+   plus. L'écart cite dix lignes et les deux valeurs : corriger la requête ou la carte, jamais le contrôle.
+   ```
+   RigV3.Import --v2 <copie de RIG_DEV> --v3 <base jetable> --domaines <d>      # importe, puis contrôle chaque valeur
+   RigV3.Import --v2 <copie de RIG_DEV> --v3 <base> --controle-seul             # n'écrit rien, liste les écarts
+   ```
+6. **Lecteurs et écrivains** : la carte et la migration d'abord, puis `Outils/Reecriture` (lot 14 : `--tables T1,T2` à l'essai,
+   `--ecrire` applique), puis à la main ce que son rapport liste. Ensuite chercher les noms V2 restés seuls (ils ne contiennent
+   pas `v2.`), les noms construits par morceaux (`"R_<PREFIXE>_" + colonne`, `{prefixe}_VALEUR`) et les lectures par nom de
+   table. Qualifier par l'alias quand deux tables neuves ont une colonne de même nom.
+7. **Pendant la transition**, une table `v2` encore là vise une table neuve par `IdV2`, jamais par `Id` : une table qui réunit
+   plusieurs sources n'y garde pas les identifiants V2 de toutes. Quand deux sources peuvent porter le même `IdV2`, joindre aussi
+   sur `TableV2` ; quand une ligne V2 a été réunie, passer par `imp.Correspondance`.
+8. **Une ligne neuve** d'un écran passe par `EcrivainEcran.InsererAsync`, qui lit le numéro donné par la base. Ajouter le schéma du
+   domaine à ses **deux** listes, `SchemasEcrits` et l'expression `TableEcrite` : sans la seconde, l'insertion rend une erreur 500.
+9. **Plus de noms V2 dans le SQL.** `ColonnesSousNomsV2` et `TableCommuneV2` servent encore les tables des lots 4 à 6 ; ils
+   partent au lot 10, et une table refondue n'a plus un nom V2 par colonne à leur donner : le SQL rangé en base se réécrit. Les
+   **contrats de données** gardent leur nom : champs de fusion des modèles Word, étiquettes de courriel (`AS [R_CIVILITE_…]` dans
+   la requête qui les sert).
+10. **Jeux d'essai** : retirer les `CREATE TABLE v2.<TABLE>` du domaine, poser les parents des clés étrangères, respecter les
+    tailles V2. Une apostrophe dans un commentaire à l'intérieur d'un `sp_executesql N'…'` ferme la chaîne, et tout le jeu tombe.
+    Un contrôle qui « ne refuse rien quand la colonne manque » devient muet sans erreur : le faire échouer exprès (une valeur
+    inconnue) avant de le croire.
+11. **Les gardes, avant de rendre le lot** : `ModeleV3Check` (types, clés, identifiants, colonnes mortes, table d'arrivée),
+    `ImportCheck`, `LecturesV2Check` avec le plafond du domaine baissé. On ne relève jamais un plafond : une lecture légitime
+    arrivée d'un autre plan s'inscrit nommément, avec son commit (`Inscrites`). Une exception s'inscrit avec sa raison ; périmée,
+    elle est refusée.
+12. **Garder les fins de ligne CRLF** des fichiers réécrits par script.
 
 ### Décisions laissées au chef
 

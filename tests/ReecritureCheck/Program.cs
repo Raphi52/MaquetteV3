@@ -30,7 +30,7 @@ var cartes = new CarteTable[]
     [
         ("ALPHA_ID_ALPHA", "Id"), ("ALPHA_CODE", "Code"), ("ALPHA_LIBELLE", "Libelle"), ("ALPHA_DATE", "DateAlpha"), ("ALPHA_ID_BETA", "IdBeta"),
         ("ALPHA_TAUX", "Taux"), ("ALPHA_POURCENT", "Percent"), ("ALPHA_ID_GAMMA", "IdGamma"),
-    ]) { Conversions = new() { ["ALPHA_TAUX"] = "decimal(9,4)" } },
+    ]) { Conversions = new() { ["ALPHA_TAUX"] = Conversion.EnType("decimal(9,4)") } },
     new CarteEssai("TABLE_B", "Beta", "R_BETA_VALEUR", [("R_BETA_VALEUR", "Code"), ("R_BETA_LIBELLE", "Libelle"), ("R_BETA_ORDRE", "NumeroOrdre")]),
     // Sa clé V2 n'est pas reprise par la carte.
     new CarteEssai("TABLE_C", "Gamma", "GAMMA_ID_GAMMA", [("GAMMA_NOM", "Nom")]),

@@ -35,7 +35,9 @@ les écrans touchés avec la base V2 du greffe absente.
 
 | | Fichiers | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Endroits relevés | 104 | 60 | 24 | 0 | 20 | 71,4 % |
+| Endroits relevés | 108 | 60 | 24 | 0 | 24 | 71,4 % |
+
+Re-mesuré le 22/12/2026 au lot 15 du plan-ed72ac5b (`.\tests.ps1 CouvertureV2 -Detail`, code 0) : 108 ; 60 / 24 / 0 / 24 ; 71,4 %. Quatre endroits de plus, tous « sans objet » : l'import à sens unique (`Serveur/Import/`), qui lit la base V2 une fois, à la bascule, comme la reprise au passage. Trois manquaient depuis le lot 3 de ce plan et tenaient ce banc et `SansV2Check` rouges.
 
 Re-mesuré le 21/12/2026 au lot 2 du plan-e7d4ca9f (`.\tests.ps1 CouvertureV2 -Detail`, code 0) : 104 ; 60 / 24 / 0 / 20 ; 71,4 % ; reste 24 (20 P1, 4 P2). `Base/v2/pont-v3.sql` passe « couvert » (retiré de la base V3 par le nouveau `Base/v2/coupure.sql`, ligne « sans objet ») ; `BodaccV2.cs`, `PassageCfeV2.cs` et `MessagesBatchV2.cs` restent « partiel » : leur suite (envoi BODACC éteint par défaut et retours DILA, liasse CFE REGENT et EdiCfe, Kbis XML complet et corrections internes) n'est pas refaite par ce lot.
 
@@ -78,6 +80,10 @@ Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 Couvert
 | Pont/EcransGeneres/Configurer.cs | accès nommé à la V2 (BaseV2, COMMUN_RIG ou programme de numérotation V2) | couvert | `Pont/EcransGeneres/Configurer.cs` : COMMUN_RIG cité dans les libellés d'exemple ; le catalogue des requêtes est repris au schéma commun | à chaque geste ou lecture de l'écran qui l'appelle | — | a |
 | Pont/InventaireTouchesV2.cs | nom *V2.cs | couvert | `Pont/InventaireTouchesV2.cs` : inventaire généré des raccourcis clavier de RIG v2 ; aucune base | à chaque geste ou lecture de l'écran qui l'appelle | — | — |
 | Pont/OutilsJarvitelEcransMain.cs | nomme VidiGED, la GED de RIG v2 | couvert | `Pont/OutilsJarvitelEcransMain.cs` : catalogue des outils de Jarvitel, entrée « Contrôle VidiGED » ; aucune base | à chaque geste ou lecture de l'écran qui l'appelle | — | — |
+| Serveur/Import/JournalImport.cs | accès nommé à la V2 (BaseV2, COMMUN_RIG ou programme de numérotation V2) | sans objet | `Serveur/Import/JournalImport.cs` : le nom de la base V2 importée, au journal (`imp.Import`) ; aucun accès à elle | au passage ou pendant la bêta | — | — |
+| Serveur/Import/MoteurImport.cs | accès nommé à la V2 (BaseV2, COMMUN_RIG ou programme de numérotation V2) | sans objet | `Serveur/Import/MoteurImport.cs` : l'import à sens unique d'une base V2 dans le modèle neuf : lue dans un instantané, une fois, à la bascule ; jamais écrite | au passage ou pendant la bêta | — | — |
+| Serveur/Import/OrigineV2.cs | nom *V2.cs | sans objet | `Serveur/Import/OrigineV2.cs` : la carte d'une règle d'import (quelle colonne V2 donne quelle colonne neuve) ; aucun accès à une base | au passage ou pendant la bêta | — | — |
+| Serveur/Import/RapportImport.cs | accès nommé à la V2 (BaseV2, COMMUN_RIG ou programme de numérotation V2) | sans objet | `Serveur/Import/RapportImport.cs` : le nom de la base V2 dans le rapport de l'import ; aucun accès à elle | au passage ou pendant la bêta | — | — |
 | Serveur/Numerotation/Series/FinitionV2.cs | nom *V2.cs | couvert | `Serveur/Numerotation/Series/FinitionV2.cs` : refait en V3 la finition des numéros que la DLL V2 faisait après GENERER_NUMERO ; n'ouvre pas la base V2 | à chaque geste ou lecture de l'écran qui l'appelle | — | a |
 | Serveur/Numerotation/Series/RepriseNumerotation.cs | accès nommé à la V2 (BaseV2, COMMUN_RIG ou programme de numérotation V2) | sans objet | `Serveur/Numerotation/Series/RepriseNumerotation.cs` : reprise des compteurs de la V2 (passage) | à chaque geste ou lecture de l'écran qui l'appelle | — | — |
 | Serveur/Socle/Aiguillage/ModuleAiguillage.cs | accès nommé à la V2 (BaseV2, COMMUN_RIG ou programme de numérotation V2) | sans objet | `Serveur/Socle/Aiguillage/ModuleAiguillage.cs` : aiguillage V2/V3 des affaires pendant la bêta (RetourBeta) : coexistence gardée par le plan | à chaque geste ou lecture de l'écran qui l'appelle | — | — |

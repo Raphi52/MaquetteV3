@@ -127,8 +127,7 @@ acceptée ou rejetée quand et pourquoi. Un partenaire de plus = des lignes, pas
   vide ici peut être pleine ailleurs (`BATEAU`, vide à Grenoble, a toutes les chances de servir dans un greffe côtier : non mesuré). La carte de chaque table liste ses colonnes écartées ; l'import
   s'arrête et les nomme si l'une d'elles porte une valeur que la carte n'a pas prévue.
 - **Une clé étrangère vers une table d'un lot suivant** se pose dans ce lot suivant (déjà la règle du lot 5).
-- **Une colonne `date` ne garde qu'un jour.** Le contrôle des jours du lot 6 (`TableImport.Jours`) se pose sur chaque date de décision, d'événement, de dépôt et de facture : une
-  heure perdue est un écart.
+- **Une colonne `date` ne garde qu'un jour.** L'import relit chaque date de chaque ligne (`regles.md` § 14, lot 15) : une heure perdue est un écart, sans rien déclarer.
 
 ## 3. Mesures
 

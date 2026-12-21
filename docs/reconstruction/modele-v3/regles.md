@@ -14,14 +14,22 @@ n'y sont pas soumis : ils disparaissent domaine par domaine, puis au lot 10.
 | R2 — une clé primaire sur chaque table | banc `tests/ModeleV3Check` |
 | R3 — clés étrangères fiables (ni `NOCHECK`, ni désactivées) | banc `tests/ModeleV3Check` |
 | R4 — chaque clé étrangère a son index | banc `tests/ModeleV3Check` |
-| R5 — des clés étrangères partout où une colonne désigne une ligne d'une autre table | relecture (un banc ne devine pas qu'`IdDossier` vise `rcs.Dossier`) |
+| R5 — des clés étrangères partout où une colonne désigne une ligne d'une autre table | relecture (un banc ne devine pas qu'`IdDossier` vise `rcs.Dossier`) ; un lien déclaré sans clé étrangère est refusé à l'import |
 | R6 — statuts bornés par `CHECK` (ou par une table de référence) | relecture |
 | R7 — nommage français, PascalCase, singulier ; contraintes nommées | relecture ; noms inventés par SQL Server refusés par `tests/ServeurCheck` |
 | R8 — un schéma SQL par domaine | `Base/Migrateur.cs` (le schéma est le préfixe de la migration) |
-| R9 — colonne `IdV2` sur chaque table importée | relecture ; contrôle de l'import (lot 3) |
-| R10 — numéros légaux inchangés | contrôle de l'import (lot 3) |
+| R9 — colonne `IdV2` sur chaque table importée (sauf une liste de codes) | l'import refuse la table (`Serveur/Import/MoteurImport.cs`) |
+| R10 — numéros légaux inchangés | contrôle de l'import |
 | R11 — migrations écrites à la main, jamais modifiées une fois jouées | `Base/Migrateur.cs` (empreinte SHA-256 au journal `rigv3.Migration`) |
 | R12 — documents dans la base | relecture (§ 11) |
+| R13 — un identifiant automatique (`IDENTITY`) sur chaque clé entière ; un numéro n'est jamais redonné | banc `tests/ModeleV3Check` ; l'import et `EcrivainEcran.InsererAsync` refusent la table |
+| R14 — aucune colonne que rien ne lit ni n'écrit | banc `tests/ModeleV3Check` |
+| R15 — chaque table V2 va là où `modele-cible.tsv` l'envoie | banc `tests/ModeleV3Check` |
+| R16 — chaque valeur reprise est égale à la V2, sauf conversion déclarée | contrôle de l'import (§ 14), banc `tests/ImportCheck` |
+
+Les tables livrées avant R13 à R15 (`ref`, `rcs`, `pcol`, lots 4 à 6) sont dans une **liste d'attente** que le lot 16 vide
+(`EnAttente` de `tests/ModeleV3Check/Program.cs`, `Serveur/Import/TablesEnAttente.cs`). Elle est fermée : le banc refuse
+une table que `REF-001`, `RCS-001` ou `PCOL-001` n'ont pas créée, et un nom qui n'attend plus rien.
 
 ## 1. Types (R1)
 
@@ -103,13 +111,27 @@ n'y sont pas soumis : ils disparaissent domaine par domaine, puis au lot 10.
 - `varbinary(max)` pour un contenu binaire (jamais `image`) ; `binary(32)` pour une empreinte SHA-256.
 - `int IDENTITY(1,1)` pour une clé de substitution ; `bigint` pour un journal à fort volume.
 
-## 2. Une clé primaire sur chaque table (R2)
+## 2. Une clé primaire sur chaque table (R2), et un numéro jamais redonné (R13)
 
 - **Raison.** 100 des 827 tables V2 recopiées n'en ont pas : rien n'y empêche deux lignes identiques, et l'import ne peut
   pas comparer la V2 et la V3 ligne à ligne (lot 3). Une clé primaire est aussi ce qui permet de corriger une ligne sans
   toucher sa jumelle.
 - **Exemple.** `Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Dossier PRIMARY KEY`, la clé métier à côté :
   `CONSTRAINT UQ_Dossier_NumeroGestion UNIQUE (NumeroGestion)`.
+
+**L'identifiant est automatique.** Toute clé primaire entière d'une seule colonne est `IDENTITY(1,1)`.
+
+- **Raison.** Sans elle, le code prenait `MAX(Id) + 1` : la ligne 12 supprimée, la suivante s'appelle encore 12, et tout ce
+  qui gardait ce numéro (un journal, une trace, un lien resté en texte) parle d'une autre chose. `IDENTITY` ne redonne jamais
+  un numéro, même supprimé.
+- **L'import garde l'identifiant V2** quand la source rend `Id` : la ligne l'écrit elle-même (`SET IDENTITY_INSERT`), puis le
+  compteur repart (`DBCC CHECKIDENT`) **après le dernier numéro que la V2 a donné**, pas après le plus grand encore en place :
+  la V2 a pu en donner un et supprimer la ligne. Le contrôle le vérifie (« compteur Id »).
+- **Un écran** crée ses lignes par `EcrivainEcran.InsererAsync`, qui lit le numéro que la base donne. `MAX + 1` n'y sert plus
+  que pour les anciennes tables (`v2`, `rec`), et, jusqu'au lot 16, pour les treize tables en attente.
+- **Trois exceptions.** Une **liste de codes** : sa clé est `Code` (`nvarchar`), sans `Id` ni `IdV2` (`modele-cible.md` § 2.3).
+  Un **prolongement un-à-un** : sa clé est aussi la clé étrangère vers sa table (`rcs.DossierMorale.IdDossier`). Une clé
+  **fixée ailleurs** (code légal, ligne unique) : inscrite avec sa raison dans `Refonte.ClesSansIdentite` du banc.
 
 ## 3. Des clés étrangères partout, et fiables (R3, R5)
 
@@ -179,8 +201,17 @@ qui partent : `v2` (domaine par domaine, lots 4 à 9) et `rec` (lot 10).
 
 - Chaque table remplie par l'import porte `IdV2` : l'identifiant de la ligne V2 d'où elle vient. Type : celui de la clé V2
   quand elle est un seul entier (`int`, `bigint`) ; sinon `nvarchar(n)`, les valeurs de la clé V2 dans son ordre, séparées
-  par `|`. `NULL` pour une ligne créée en V3 après la bascule. Un index unique filtré la tient.
-- Une table V3 qui réunit plusieurs tables V2 ajoute `TableV2 nvarchar(128)` : `IdV2` n'est unique qu'avec elle.
+  par `|`. `NULL` pour une ligne créée en V3 après la bascule. Un index unique filtré la tient. Une liste de codes n'en a
+  pas : son `Code` est l'identifiant V2.
+- Une table V3 qui réunit plusieurs sources ajoute `TableV2 nvarchar(128)`, **dès sa première migration** : `IdV2` n'est
+  unique qu'avec elle. Elle porte le nom de la table V2, ou `TABLE:Role` quand une ligne V2 en donne plusieurs
+  (`DOSSIER_RCS:Siege`, `DOSSIER_RCS:Postale`). Une source de plus, déclarée par un lot suivant, s'importe seule dans la
+  table déjà remplie.
+- **Une seule source garde son identifiant V2** dans `Id` ; les autres reçoivent un numéro libre, après le dernier de celle-là.
+- **`imp.Correspondance`** (`IMP-002`) dit où est passée **chaque** ligne V2 : `Reprise` (la ligne V3 vient d'elle), `Reunie`
+  (elle a rejoint la ligne V3 d'une autre ligne V2), `Ecartee` (non reprise, avec sa raison). `IdV2` ne nomme qu'une ligne V2 :
+  sans cette table, une personne issue de deux fiches V2 perdrait les liens de la seconde. Le moteur suit les réunions quand
+  il traduit un lien.
 - **Raison.** L'import est rejouable et contrôlable (lot 3 : chaque ligne V3 retrouve sa ligne V2) ; il traduit les liens
   V2 en clés étrangères V3 par `IdV2` ; après la bascule, un écart signalé se remonte jusqu'à la ligne V2 d'origine.
 - **Exemple.** `IdV2 int NULL` (depuis `DOSSIER_RCS.DSRCS_ID_DSRCS`) et
@@ -274,11 +305,89 @@ schéma `commun` aux classes V2 passées par la même conversion.
 
 `.\tests.ps1 ModeleV3Check` joue toutes les migrations de `Base/migrations` sur une base jetable, puis refuse, dans tous
 les schémas sauf `v2`, `rec` et `rigv3` (une liste d'exclusion : un schéma de domaine neuf est contrôlé dès sa première
-migration) : R1 (par le type d'origine, un type alias sur `varchar` est refusé), R2, R3 et R4. Il fait ensuite sa
+migration) : R1 (par le type d'origine, un type alias sur `varchar` est refusé), R2, R3, R4 et R13. Il fait ensuite sa
 contre-épreuve sur une seconde base jetable : une migration d'essai viole chaque règle une fois, à côté de son jumeau
-conforme et de tables `v2`/`rec` ; le banc doit trouver exactement les 18 violations posées, ni plus ni moins.
+conforme et de tables `v2`/`rec` ; le banc doit trouver exactement les 19 violations posées, ni plus ni moins.
+
+Deux gardes lisent aussi le dépôt (lot 15) :
+
+- **R14, une colonne que rien ne nomme.** Chaque colonne doit être nommée, **dans un fichier qui nomme aussi sa table**, par
+  `Serveur`, `Pont` ou `Metier` (commentaires retirés), ou par une procédure de la base. Les cartes de l'import ne comptent
+  pas : elles nomment tout ce qu'elles remplissent. `Libelle` vu dans un fichier qui ne parle jamais de la table est la
+  colonne d'une autre. Une colonne gardée quand même s'inscrit avec sa raison (`Refonte.ColonnesInscrites` : sept au
+  22/12/2026, dont cinq dates posées par la base). `IdV2` et `TableV2` sont hors de cette règle ; `commun` aussi, jusqu'à la
+  reprise de son domaine. **Raison** : la V2 a 15 616 colonnes, dont 7 476 remplies et jamais lues par la V3
+  (`modele-cible.md` § 3.1) ; les 62 tables des lots 4 à 6 en ont repris 1 128.
+- **R15, la bonne table d'arrivée.** Chaque règle d'import (table V2 → table neuve) est confrontée à `modele-cible.tsv`
+  (lot 12) : la table neuve doit être dans `TablesV3`, et une table `archive` ne s'importe pas.
+
+Une exception périmée (la colonne est lue, la clé est devenue automatique) est refusée comme une exception qui manque : les
+listes ne peuvent que raccourcir.
 
 Mesuré le 21/12/2026 : vert sur les 60 migrations (code 0) ; rouge sans les quatre migrations de ce lot (423 écarts :
 404 types interdits — `commun` 92, `edi` 57, `num` 43, `soc` 212 — et 19 clés étrangères sans index, code 1) ; rouge avec
 une migration d'essai `SOC-999` qui crée `soc.EssaiVarchar (Libelle varchar(20))` (`R1-type soc.EssaiVarchar.Libelle :
 varchar`, code 1), retirée ensuite.
+
+## 14. L'import : chaque valeur est contrôlée (R16)
+
+Jusqu'au lot 15, « 0 écart » voulait dire : même nombre de lignes, mêmes sommes, mêmes numéros, mêmes liens. Un texte
+tronqué, une date décalée, deux colonnes inversées passaient sans bruit. Première prise du nouveau contrôle, le 22/12/2026,
+sur le jeu de dev importé « sans écart » la veille : `INFO_GREFFE.CERTIF_NF525` vaut `1` en V2 et `True` en V3.
+
+### La carte (`TableImport.Origine`, `Serveur/Import/OrigineV2.cs`)
+
+Chaque règle dit **d'où vient chaque colonne** : la table V2, sa clé, et pour chaque colonne neuve la colonne V2 qui la donne.
+Le contrôle relit la valeur **dans la colonne que la carte nomme**, jamais dans la requête de l'import : une erreur ne se
+contrôle pas avec elle-même. Une règle sans carte, ou une requête qui écrit une colonne absente de la carte, est refusée avant
+toute écriture.
+
+```csharp
+Origine = new OrigineV2("PERSONNE", "PRS_ID", [new("PRS_ID", "Id"), new("PRS_NOM", "Nom"), new("PRS_ACTIF", "EstActif", Conversion.OuiNon)])
+{
+    Filtre = "PRS_TYPE = 'P'",                                                  // les lignes dont cette règle répond ; absent : toutes
+    Ecartees = [new("PRS_NOM = ''", "fiche vide")],                             // lignes non reprises, avec leur raison
+    ColonnesEcartees = [new("PRS_AGORA", "numéro de l'ancien logiciel", ColonneEcartee.Toutes)],
+}
+```
+
+### Ce qui est comparé (`ControleValeurs.cs`)
+
+- **Chaque colonne reprise, ligne par ligne, par `IdV2`**, à la précision du type V3 : un texte caractère pour caractère,
+  blancs de fin et casse compris ; une date à la fraction de seconde de sa colonne, et **une heure perdue par une colonne
+  `date` est un écart** ; un nombre à l'échelle de sa colonne ; un lien par la ligne visée ; un fichier par son empreinte.
+- **Pour le volume** : une empreinte par tranche de 10 000 `IdV2`, calculée par SQL Server de chaque côté, puis le détail des
+  seules tranches qui diffèrent. Mesuré le 22/12/2026 sur le SQL Server du poste : 2 000 000 lignes de deux colonnes
+  contrôlées en 15 s, importées et contrôlées en 54 s.
+- **Un écart cite** la table, la colonne, le nombre de lignes, et dix d'entre elles avec leurs deux valeurs.
+- **L'inversion** : si une autre colonne V2 du même type porte exactement les valeurs de la colonne V3, l'écart la nomme
+  (« INVERSION : ref.Pays.LibelleEcran porte les valeurs de … »).
+- Ce contrôle remplace `TableImport.Jours` et `CarteTable.Jours` du lot 6 : toutes les dates sont relues, sans rien déclarer.
+
+### Une conversion voulue se déclare (`Conversion`)
+
+`Conversion.OuiNon` (oui/non en `bit`), `VideEnNull` (valeur vide en `NULL`), `JourSeul` (le jour d'une date dont l'heure ne
+veut rien dire), `EnType("decimal(19,4)")`, ou la sienne : `new Conversion("motif", "expression SQL sur {0}")`. Sans elle, une
+valeur changée est un écart. Une valeur que la conversion ne sait pas lire (un oui/non écrit « ? ») est un écart aussi : elle
+deviendrait `NULL` sans bruit. `Vides` dit les valeurs qui deviennent `NULL` à dessein.
+
+### Plusieurs tables vers une, une table vers plusieurs (`ControleOrigines.cs`)
+
+| Cas | Déclaration | Contrôle |
+|---|---|---|
+| Plusieurs tables V2 dans une table neuve | une règle par source, même cible, `TableV2` | lignes et valeurs de chaque source |
+| Une table V2 dans plusieurs tables neuves, lignes réparties | `Filtre` sur chaque règle | chaque ligne V2 prise **une** fois : ni perdue, ni comptée deux fois, toutes règles et tous domaines réunis |
+| Les mêmes lignes, d'autres colonnes (l'adresse d'une personne) | `EstComplement = true` | hors du compte des lignes ; ses valeurs sont contrôlées |
+| Des lignes V2 non reprises | `Ecartees`, avec la raison | comptées, inscrites à `imp.Correspondance` |
+| Deux lignes V2, une ligne V3 | `Reunions` : la requête (ligne réunie, ligne gardée) et la raison | la ligne gardée existe ; les liens vers la ligne réunie la suivent |
+| Une colonne V2 non reprise | rien si elle est vide ; `ColonnesEcartees`, avec la raison, si elle porte des valeurs | recompté **dans chaque greffe** : une colonne vide ici peut être pleine ailleurs |
+
+Une réunion de personnes ne se fait que par un lien écrit dans la V2, ou par un SIREN valide **et** une identité qui ne le
+contredit pas (`modele-cible.md` § 2.1). Jamais sur une ressemblance.
+
+### L'ordre, les boucles, refaire
+
+L'ordre vient des clés étrangères. Un lien d'une table vers elle-même, ou pris dans une boucle de tables, est écrit vide puis
+posé en **second passage** : sa colonne doit accepter `NULL`. Une boucle de liens tous obligatoires est refusée, ses colonnes
+nommées. Des domaines en boucle s'importent dans une même transaction. `--refaire` traite ensemble les domaines liés, et refuse
+d'en refaire un seul quand un autre, déjà importé, le vise.

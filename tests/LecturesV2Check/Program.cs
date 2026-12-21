@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 
 // BANC « LECTURES V2 » (lot 1 du plan-ed72ac5b, 21/12/2026 : la base V3 ne garde plus rien de l'organisation des données de RIG v2 ;
@@ -15,6 +16,8 @@ using RigV3.Base;
 //      dans tout le C# du dépôt hors tests/, Outils/ et Serveur/Recopie/ (la recopie et les outils de reprise lisent la V2 par nature ;
 //      le lot 10 les retire). Leur nombre par domaine ne dépasse pas le plafond du domaine (Plafonds ci-dessous) : aucune nouvelle
 //      lecture de l'ancienne organisation. Un domaine qui en retire baisse son plafond dans la même livraison (le banc dit à combien).
+//      Une lecture arrivée APRÈS le relevé par le travail d'un autre plan est inscrite nommément avec son commit (Inscrites ci-dessous) : elle ne
+//      compte pas dans le plafond, qui ne bouge pas, et ne laisse de place à aucune autre. Retirée du code, elle se retire de la liste.
 //   4. NON REPRISE : une table « non reprise » n'est lue nulle part (plafond 0 : son domaine dit qu'elle n'a ni lecture V3 ni usage).
 //   5. LES LECTURES DYNAMIQUES : le schéma v2 nommé sans sa table (v2.{table}, v2.[{nom}], un préfixe "v2." passé à une requête,
 //      SCHEMA_ID(N'v2')) ne se range dans aucun domaine ; leur nombre d'occurrences a son propre plafond.
@@ -122,6 +125,11 @@ var horsReleve = couples.Where(c => !releveInventaire.Contains(c)).Select(c => $
 if (horsReleve.Count > 0)
     Console.WriteLine($"     (information) {horsReleve.Count} lectures absentes de la colonne « Lue par » de l'inventaire : {string.Join(", ", horsReleve.Take(15))}");
 
+var perimees = Inscrites.Keys.Where(i => !couples.Contains(i)).Select(i => $"{i.Table} dans {i.Fichier}").Order(StringComparer.Ordinal).ToList();
+Exiger(perimees.Count == 0, $"chaque lecture inscrite nommément existe encore dans le code (à retirer d'Inscrites : {(perimees.Count == 0 ? "aucune" : string.Join(", ", perimees))})");
+foreach (var ((fichier, table), commit) in Inscrites)
+    Console.WriteLine($"     (inscrite) {table} dans {fichier} : commit {commit}, jusqu'à la migration du domaine « {domaineDe.GetValueOrDefault(table, "?")} »");
+
 Console.WriteLine();
 Console.WriteLine("Reste à migrer, par domaine (une lecture = un fichier qui nomme v2.<TABLE>) :");
 var resume = new List<string>();
@@ -132,12 +140,14 @@ foreach (var domaine in Domaines)
     var tablesLues = siens.Select(c => c.Table).Distinct().Count();
     var fichiers = siens.Select(c => c.Fichier).Distinct().Count();
     var plafond = Plafonds.GetValueOrDefault(domaine);
-    Console.WriteLine($"  {domaine,-37} {tables,4} tables, {tablesLues,4} lues ; {siens.Count,5} lectures (plafond {plafond,5}) dans {fichiers,4} fichiers");
-    Exiger(siens.Count <= plafond, domaine == NonReprise
+    var comptees = siens.Where(c => !Inscrites.ContainsKey(c)).ToList();
+    var enPlus = siens.Count - comptees.Count;
+    Console.WriteLine($"  {domaine,-37} {tables,4} tables, {tablesLues,4} lues ; {siens.Count,5} lectures (plafond {plafond,5}{(enPlus == 0 ? "" : $" + {enPlus} inscrite(s)")}) dans {fichiers,4} fichiers");
+    Exiger(comptees.Count <= plafond, domaine == NonReprise
         ? $"aucune table « non reprise » n'est lue ({string.Join(", ", siens.Select(c => $"{c.Table} dans {c.Fichier}").Take(10))})"
-        : $"{domaine} : {siens.Count} lectures, plafond {plafond}{(siens.Count > plafond ? " — nouvelles lectures de l'ancienne organisation : " + Nouvelles(siens) : "")}");
-    if (siens.Count < plafond)
-        Console.WriteLine($"     (à baisser) {domaine} : plafond {plafond} -> {siens.Count} dans tests/LecturesV2Check/Program.cs");
+        : $"{domaine} : {comptees.Count} lectures{(enPlus == 0 ? "" : $" et {enPlus} inscrite(s)")}, plafond {plafond}{(comptees.Count > plafond ? " — nouvelles lectures de l'ancienne organisation : " + Nouvelles(comptees) : "")}");
+    if (comptees.Count < plafond)
+        Console.WriteLine($"     (à baisser) {domaine} : plafond {plafond} -> {comptees.Count} dans tests/LecturesV2Check/Program.cs");
     if (domaine != NonReprise) resume.Add($"{domaine} {fichiers} f./{siens.Count} l.");
 }
 var dynamiques = lectures.Dynamiques.Values.Sum();
@@ -258,6 +268,19 @@ partial class Program
         [NonReprise] = 0,
     };
 
+    /// <summary>
+    /// LES LECTURES INSCRITES NOMMÉMENT : arrivées après le relevé du 21/12/2026 avec le travail d'un autre plan, légitimes tant que leur domaine n'est
+    /// pas au modèle neuf. (fichier, table) -> le commit qui les a posées. Elles ne relèvent aucun plafond : la lecture suivante, non inscrite, est
+    /// refusée. Le lot qui migre leur table les retire du code ET d'ici (le banc refuse une inscription périmée). Plan-e7d4ca9f : lot 1 (d00eac77),
+    /// les pièces numérisées de RIG v2 lues dans la GED de la base V3 ; lot 5 (58059fb3), la V3 y range ses documents, liés à leur demande.
+    /// </summary>
+    static readonly Dictionary<(string Fichier, string Table), string> Inscrites = new()
+    {
+        [("Serveur/Socle/Editions/ProductionV3.cs", "DEMANDE_EDITION")] = "58059fb3",
+        [("Serveur/Socle/Editions/ProductionV3.cs", "GED_RIG")] = "58059fb3",
+        [("Serveur/Socle/EcransGeneres/PiecesNumerisees.cs", "GED_RIG")] = "d00eac77",
+    };
+
     /// <summary>Lectures (fichier, table) d'une table du schéma v2 absente de l'inventaire, relevées le 21/12/2026 : v2.RIG_PARAMETRE
     /// (Serveur/Socle/Editions/MoteurModelesHtml.cs), table de la base commune que REC-016 recopie dans le schéma v2.</summary>
     const int PlafondHorsInventaire = 1;
@@ -298,7 +321,7 @@ sealed class Lectures
             var relatif = Path.GetRelativePath(depot, chemin).Replace('\\', '/');
             if (HorsChamp(relatif)) continue;
             l.FichiersLus++;
-            var code = SansCommentaires(File.ReadAllText(chemin));
+            var code = CodeCSharp.SansCommentaires(File.ReadAllText(chemin));
             foreach (Match m in Nommee.Matches(code))
             {
                 var t = m.Groups["t"].Value;
@@ -322,182 +345,5 @@ sealed class Lectures
             }
         }
         return l;
-    }
-
-    // ------------------------------------------------------------ Les commentaires C# retirés, chaînes gardées telles quelles
-    // Une chaîne (ordinaire, verbatim @"", interpolée $"" avec ses trous, brute """ ou $$""") se recopie entière : un « // » ou un « -- »
-    // dans du SQL reste du SQL. Un commentaire « // » ou « /* */ » du C# disparaît (ses retours à la ligne restent).
-
-    public static string SansCommentaires(string s)
-    {
-        var o = new StringBuilder(s.Length);
-        var i = 0;
-        Code(s, ref i, o, dansTrou: false);
-        return o.ToString();
-    }
-
-    /// <summary>Du code jusqu'à la fin, ou (dans un trou d'interpolation) jusqu'à l'accolade fermante du trou, non consommée.</summary>
-    private static void Code(string s, ref int i, StringBuilder o, bool dansTrou)
-    {
-        var profondeur = 0;
-        while (i < s.Length)
-        {
-            var c = s[i];
-            var suivant = i + 1 < s.Length ? s[i + 1] : '\0';
-            if (c == '/' && suivant == '/')
-            {
-                while (i < s.Length && s[i] != '\n') i++;
-                continue;
-            }
-            if (c == '/' && suivant == '*')
-            {
-                i += 2;
-                while (i < s.Length && !(s[i] == '*' && i + 1 < s.Length && s[i + 1] == '/'))
-                {
-                    if (s[i] == '\n') o.Append('\n');
-                    i++;
-                }
-                i = Math.Min(i + 2, s.Length);
-                o.Append(' ');
-                continue;
-            }
-            if (c == '\'')
-            {
-                Caractere(s, ref i, o);
-                continue;
-            }
-            if (c is '"' or '@' or '$' && Chaine(s, ref i, o)) continue;
-            if (dansTrou)
-            {
-                if (c == '{') profondeur++;
-                else if (c == '}')
-                {
-                    if (profondeur == 0) return;
-                    profondeur--;
-                }
-            }
-            o.Append(c);
-            i++;
-        }
-    }
-
-    private static void Caractere(string s, ref int i, StringBuilder o)
-    {
-        var debut = i++;
-        i += i < s.Length && s[i] == '\\' ? 2 : 1;
-        while (i < s.Length && s[i] != '\'' && s[i] != '\n') i++;
-        if (i < s.Length && s[i] == '\'') i++;
-        o.Append(s, debut, i - debut);
-    }
-
-    /// <summary>Une chaîne qui commence en <paramref name="i"/> (préfixe $ / @ compris) ; faux si ce n'est pas une chaîne.</summary>
-    private static bool Chaine(string s, ref int i, StringBuilder o)
-    {
-        var j = i;
-        var dollars = 0;
-        var verbatim = false;
-        while (j < s.Length && s[j] is '$' or '@')
-        {
-            if (s[j] == '$') dollars++;
-            else verbatim = true;
-            j++;
-        }
-        if (j >= s.Length || s[j] != '"') return false;
-        o.Append(s, i, j - i);
-        var n = 0;
-        while (j + n < s.Length && s[j + n] == '"') n++;
-        if (!verbatim && n >= 3)
-        {
-            o.Append('"', n);
-            i = j + n;
-            while (i < s.Length)
-            {
-                if (s[i] == '"')
-                {
-                    var q = 0;
-                    while (i + q < s.Length && s[i + q] == '"') q++;
-                    o.Append('"', q);
-                    i += q;
-                    if (q >= n) return true;
-                    continue;
-                }
-                if (dollars > 0 && s[i] == '{')
-                {
-                    var b = 0;
-                    while (i + b < s.Length && s[i + b] == '{') b++;
-                    o.Append('{', b);
-                    i += b;
-                    if (b >= dollars)
-                    {
-                        Trou(s, ref i, o);
-                        for (var k = 1; k < dollars && i < s.Length && s[i] == '}'; k++)
-                        {
-                            o.Append('}');
-                            i++;
-                        }
-                    }
-                    continue;
-                }
-                o.Append(s[i]);
-                i++;
-            }
-            return true;
-        }
-        o.Append('"');
-        i = j + 1;
-        while (i < s.Length)
-        {
-            var c = s[i];
-            if (verbatim && c == '"')
-            {
-                if (i + 1 < s.Length && s[i + 1] == '"')
-                {
-                    o.Append("\"\"");
-                    i += 2;
-                    continue;
-                }
-                o.Append('"');
-                i++;
-                return true;
-            }
-            if (!verbatim && c == '\\' && i + 1 < s.Length)
-            {
-                o.Append(s, i, 2);
-                i += 2;
-                continue;
-            }
-            if (!verbatim && c is '"' or '\n')
-            {
-                o.Append(c);
-                i++;
-                return true;
-            }
-            if (dollars > 0 && c == '{')
-            {
-                if (i + 1 < s.Length && s[i + 1] == '{')
-                {
-                    o.Append("{{");
-                    i += 2;
-                    continue;
-                }
-                o.Append('{');
-                i++;
-                Trou(s, ref i, o);
-                continue;
-            }
-            o.Append(c);
-            i++;
-        }
-        return true;
-    }
-
-    private static void Trou(string s, ref int i, StringBuilder o)
-    {
-        Code(s, ref i, o, dansTrou: true);
-        if (i < s.Length)
-        {
-            o.Append('}');
-            i++;
-        }
     }
 }

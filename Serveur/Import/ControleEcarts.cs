@@ -5,27 +5,33 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Import;
 
 /// <summary>
-/// LE CONTROLE DES ECARTS (lot 3 du plan plan-ed72ac5b) : pour chaque table neuve, ce que sa regle declare egal a la V2 est relu des
-/// deux cotes et compare. Cote V2 : le SELECT de la regle, dans l'instantane. Cote V3 : les lignes importees de la cible
-/// (<c>IdV2 IS NOT NULL</c>, et sa <c>TableV2</c>), dans la transaction de l'import s'il y en a une (le controle voit ce qui va etre
-/// valide, ou annule). Un ecart nomme la table, le controle, les deux valeurs, et pour un ensemble ce qui manque et ce qui est en trop.
+/// LE CONTROLE DES ECARTS (lots 3 et 15 du plan plan-ed72ac5b) : pour chaque table neuve, ce que sa regle declare egal a la V2 est relu des
+/// deux cotes et compare : le nombre de lignes, les sommes, les numeros legaux, les liens, CHAQUE VALEUR de chaque colonne reprise
+/// (<see cref="ControleValeurs"/>), le compteur des identifiants ; puis, depuis la table V2, que chacune de ses lignes et de ses colonnes a une
+/// place (<see cref="ControleOrigines"/>). Cote V2 : l'instantane. Cote V3 : les lignes importees de la cible (sa cle de reprise renseignee, et sa
+/// <c>TableV2</c>), dans la transaction de l'import s'il y en a une (le controle voit ce qui va etre valide, ou annule). Un ecart nomme la
+/// table, le controle, les deux valeurs, et pour un ensemble ce qui manque et ce qui est en trop.
 /// </summary>
 internal static class ControleEcarts
 {
     /// <summary>Valeurs citees par ecart d'ensemble (numeros, liens) ; le nombre total est toujours dit.</summary>
     private const int Citees = 10;
 
-    public static async Task<(List<Ecart> Ecarts, int Controles)> ControlerAsync(SqlConnection v2, SqlConnection v3, SqlTransaction? tx, string domaine,
-        IReadOnlyList<RegleImport> regles, IReadOnlyDictionary<string, TableV3> catalogue, CancellationToken ct)
+    /// <param name="regles">Les regles controlees ; <paramref name="toutes"/> : toutes les regles declarees (une ligne V2 peut etre prise ailleurs).</param>
+    /// <returns>Les ecarts, et le nombre de controles faits par domaine.</returns>
+    public static async Task<(List<Ecart> Ecarts, Dictionary<string, int> Controles)> ControlerAsync(SqlConnection v2, SqlConnection v3, SqlTransaction? tx,
+        IReadOnlyList<RegleImport> regles, IReadOnlyList<RegleImport> toutes, IReadOnlyDictionary<string, TableV3> catalogue,
+        IReadOnlyDictionary<string, Dictionary<string, ColonneV2>> catalogueV2, CancellationToken ct)
     {
         var ecarts = new List<Ecart>();
-        var controles = 0;
+        var parDomaine = regles.Select(r => r.Domaine).Distinct().ToDictionary(d => d, _ => 0);
         foreach (var r in regles)
         {
+            var controles = 0;
             var t = catalogue[r.Table.Cible];
             var tableV2 = r.Table.TableV2;
-            var filtre = "IdV2 IS NOT NULL" + (tableV2 is null ? "" : " AND TableV2 = @tableV2");
-            void Ecart(string controle, string? valeurV2, string? valeurV3, string detail) => ecarts.Add(new Ecart(domaine, r.Table.Nom, controle, valeurV2, valeurV3, detail));
+            var filtre = t.Importees(tableV2 is not null);
+            void Ecart(string controle, string? valeurV2, string? valeurV3, string detail) => ecarts.Add(new Ecart(r.Domaine, r.Table.Nom, controle, valeurV2, valeurV3, detail));
 
             // Le nombre de lignes.
             controles++;
@@ -40,7 +46,7 @@ internal static class ControleEcarts
             {
                 controles++;
                 var s2 = Decimal(await ValeurV2Async(v2, s.SourceV2, ct));
-                var s3 = Decimal(await ValeurV3Async(v3, tx, $"SELECT SUM({TableV3.Q(s.Colonne)}) FROM {t.NomSql} WHERE {filtre};", tableV2, ct));
+                var s3 = Decimal(await ValeurV3Async(v3, tx, $"SELECT SUM({SqlNom.Q(s.Colonne)}) FROM {t.NomSql} WHERE {filtre};", tableV2, ct));
                 if (s2 != s3)
                     Ecart($"somme {s.Colonne}", Texte(s2), Texte(s3), $"somme V2 {Texte(s2)}, somme V3 {Texte(s3)} (difference {Texte(s3 - s2)})");
             }
@@ -50,36 +56,90 @@ internal static class ControleEcarts
             {
                 controles++;
                 var l2 = await ListeV2Async(v2, n.SourceV2, 1, ct);
-                var l3 = await ListeV3Async(v3, tx, $"SELECT {TableV3.Q(n.Colonne)} FROM {t.NomSql} WHERE {filtre};", tableV2, 1, ct);
+                var l3 = await ListeV3Async(v3, tx, $"SELECT {SqlNom.Q(n.Colonne)} FROM {t.NomSql} WHERE {filtre};", tableV2, 1, ct);
                 if (Difference(l2, l3, StringComparer.Ordinal) is { } d)
                     Ecart($"numeros {n.Colonne}", $"{l2.Count} numero(s)", $"{l3.Count} numero(s)", d);
             }
 
-            // Les liens : chaque ligne vise, dans la V3 par sa cle etrangere, la ligne dont l'IdV2 est celle que la V2 designe.
+            // Les liens : chaque ligne vise, dans la V3 par sa cle etrangere, la ligne dont l'IdV2 est celle que la V2 designe (ou celle a laquelle
+            // cette ligne V2 a ete reunie).
             foreach (var l in r.Table.Liens)
             {
                 controles++;
                 var cle = t.Cles.First(k => string.Equals(k.Colonne, l.Colonne, StringComparison.OrdinalIgnoreCase));
                 var visee = catalogue[cle.Visee];
-                var l2 = await ListeV2Async(v2, l.SourceV2, 2, ct);
+                var gardees = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (ControleValeurs.LiensReunis(l, t, toutes) is { } reunions)
+                    await LirePairesAsync(v2, $"SELECT reu.IdReunie, reu.IdGardee FROM ({reunions}) AS reu (IdReunie, IdGardee)", gardees, ct);
+                var l2 = await ListeV2Async(v2, l.SourceV2, 2, ct, v => ValeurImport.Cle(v) is { } k ? gardees.GetValueOrDefault(k, k) : null);
                 var l3 = await ListeV3Async(v3, tx,
-                    $"SELECT e.IdV2, p.IdV2 FROM {t.NomSql} e LEFT JOIN {visee.NomSql} p ON p.{TableV3.Q(cle.ColonneVisee)} = e.{TableV3.Q(cle.Colonne)} " +
-                    $"WHERE e.IdV2 IS NOT NULL{(tableV2 is null ? "" : " AND e.TableV2 = @tableV2")};", tableV2, 2, ct);
+                    $"SELECT e.{t.SqlReprise}, p.{visee.SqlReprise} FROM {t.NomSql} e LEFT JOIN {visee.NomSql} p ON p.{SqlNom.Q(cle.ColonneVisee)} = e.{SqlNom.Q(cle.Colonne)} " +
+                    $"WHERE {t.Importees(tableV2 is not null, "e.")};", tableV2, 2, ct);
                 if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
                     Ecart($"liens {l.Colonne}", $"{l2.Count} lien(s)", $"{l3.Count} lien(s)", d + $" (paire : IdV2 de la ligne -> IdV2 de la ligne visee dans {visee.Nom})");
             }
 
-            // Les jours : chaque ligne garde sa date, au jour pres, sans heure perdue (ValeurImport.Jour).
-            foreach (var j in r.Table.Jours)
+            // Les reunions : chaque ligne V2 reunie a une autre est inscrite avec la ligne V3 qui porte celle-ci (imp.Correspondance).
+            if (r.Table.Origine!.Reunions.Count > 0)
             {
                 controles++;
-                var l2 = await ListeV2Async(v2, j.SourceV2, 2, ct, ValeurImport.Jour);
-                var l3 = await ListeV3Async(v3, tx, $"SELECT IdV2, {TableV3.Q(j.Colonne)} FROM {t.NomSql} WHERE {filtre};", tableV2, 2, ct, ValeurImport.Jour);
+                var l2 = await ListeV2Async(v2, $"SELECT reu.IdReunie, reu.IdGardee FROM ({r.Table.Origine.SourceReunions}) AS reu (IdReunie, IdGardee)", 2, ct);
+                var l3 = await ListeV3Async(v3, tx,
+                    $"SELECT c.IdV2, e.{t.SqlReprise} FROM imp.Correspondance c LEFT JOIN {t.NomSql} e ON e.{SqlNom.Q(t.ClePrimaire!)} = c.IdV3 " +
+                    "WHERE c.TableV3 = @cible AND c.TableV2 = @tableV2 AND c.Sort = N'Reunie';", r.Table.Etiquette, 2, ct, cible: r.Table.Cible);
                 if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
-                    Ecart($"jours {j.Colonne}", $"{l2.Count} date(s)", $"{l3.Count} date(s)", d + " (paire : IdV2 de la ligne -> sa date)");
+                    Ecart("reunions", $"{l2.Count} ligne(s)", $"{l3.Count} ligne(s)", d + " (paire : IdV2 de la ligne reunie -> IdV2 de la ligne gardee)");
             }
+
+            // Chaque valeur de chaque colonne reprise.
+            controles += await ControleValeurs.ControlerAsync(v2, v3, tx, r, toutes, catalogue, catalogueV2[r.Table.Origine.Table], Ecart, ct);
+
+            // Le compteur : le prochain identifiant automatique n'a jamais servi, ni en V3 ni en V2 (la V2 a pu en donner un, puis supprimer la ligne).
+            if (t.Identite is { } id)
+            {
+                controles++;
+                var plusGrand = Entier(await ValeurV3Async(v3, tx, $"SELECT MAX({SqlNom.Q(id.Nom)}) FROM {t.NomSql};", null, ct));
+                var dernierV2 = r.Table.ReprendIdentifiant ? await DernierIdentifiantV2Async(v2, r.Table.Origine, id.Nom, ct) : 0;
+                var prochain = Entier(await ValeurV3Async(v3, tx, ProchainIdentifiant(t), null, ct));
+                if (prochain <= Math.Max(plusGrand, dernierV2))
+                    Ecart($"compteur {id.Nom}", Math.Max(plusGrand, dernierV2).ToString(CultureInfo.InvariantCulture), prochain.ToString(CultureInfo.InvariantCulture),
+                          $"la prochaine ligne de {t.Nom} recevrait le numero {prochain}, deja donne : dernier numero {(dernierV2 > plusGrand ? $"de la V2 {dernierV2} (sa ligne a pu etre supprimee)" : $"en place {plusGrand}")}");
+            }
+            parDomaine[r.Domaine] += controles;
         }
-        return (ecarts, controles);
+
+        // Depuis la V2 : aucune ligne perdue ni comptee deux fois entre plusieurs tables neuves, aucune colonne qui porte une valeur laissee de cote.
+        foreach (var g in regles.GroupBy(r => r.Domaine))
+            parDomaine[g.Key] += await ControleOrigines.ControlerAsync(v2, [.. g], toutes, catalogueV2, (table, controle, valeurV2, valeurV3, detail)
+                => ecarts.Add(new Ecart(g.Key, table, controle, valeurV2, valeurV3, detail)), ct);
+        return (ecarts, parDomaine);
+    }
+
+    /// <summary>Le numero que recevrait la prochaine ligne de la table : une table qui n'en a jamais donne donne sa graine, les autres la suivante.</summary>
+    internal static string ProchainIdentifiant(TableV3 t)
+        => $"SELECT IDENT_CURRENT(N'{t.Nom}') + CASE WHEN (SELECT last_value FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'{t.Nom}')) IS NULL THEN 0 ELSE IDENT_INCR(N'{t.Nom}') END;";
+
+    /// <summary>Le dernier numero que la V2 a donne dans la colonne reprise comme identifiant, meme si sa ligne a ete supprimee depuis ; 0 si la
+    /// colonne V2 n'est pas numerotee par SQL Server.</summary>
+    internal static async Task<long> DernierIdentifiantV2Async(SqlConnection v2, OrigineV2 origine, string identifiant, CancellationToken ct)
+    {
+        var colonne = origine.Colonnes.First(c => string.Equals(c.V3, identifiant, StringComparison.OrdinalIgnoreCase)).V2;
+        const string sql = "SELECT CAST(last_value AS bigint) FROM sys.identity_columns WHERE object_id = OBJECT_ID(@table) AND name = @colonne";
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, v2);
+        cmd.Parameters.Add(new SqlParameter("@table", System.Data.SqlDbType.NVarChar, 300) { Value = origine.De });
+        cmd.Parameters.Add(new SqlParameter("@colonne", System.Data.SqlDbType.NVarChar, 128) { Value = colonne });
+        return Entier(await cmd.ExecuteScalarAsync(ct));
+    }
+
+    private static long Entier(object? v) => v is null or DBNull ? 0 : Convert.ToInt64(v, CultureInfo.InvariantCulture);
+
+    private static async Task LirePairesAsync(SqlConnection v2, string sql, Dictionary<string, string> paires, CancellationToken ct)
+    {
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, v2) { CommandTimeout = 0 };
+        await using var l = await cmd.ExecuteReaderAsync(ct);
+        while (await l.ReadAsync(ct)) paires[ValeurImport.Cle(l.GetValue(0))!] = ValeurImport.Cle(l.GetValue(1))!;
     }
 
     /// <summary>« 2 absent(s) de la V3 : « A », « B » ; 1 en trop dans la V3 : « C » », ou null si les deux ensembles sont egaux
@@ -126,15 +186,15 @@ internal static class ControleEcarts
     }
 
     private static async Task<List<string?>> ListeV3Async(SqlConnection v3, SqlTransaction? tx, string sql, string? tableV2, int colonnes, CancellationToken ct,
-        Func<object?, string?>? seconde = null)
+        string? cible = null)
     {
         await using var cmd = new SqlCommand(sql, v3, tx) { CommandTimeout = 0 };
         if (tableV2 is not null) cmd.Parameters.Add(new SqlParameter("@tableV2", System.Data.SqlDbType.NVarChar, 128) { Value = tableV2 });
-        return await LireAsync(cmd, colonnes, seconde ?? ValeurImport.Cle, ct);
+        if (cible is not null) cmd.Parameters.Add(new SqlParameter("@cible", System.Data.SqlDbType.NVarChar, 128) { Value = cible });
+        return await LireAsync(cmd, colonnes, ValeurImport.Cle, ct);
     }
 
-    /// <summary>Une colonne : la valeur exacte. Deux : « cle -> seconde valeur » (cle comparee comme SQL Server la joint ; la seconde par
-    /// <paramref name="seconde"/> : une cle visee, ou un jour).</summary>
+    /// <summary>Une colonne : la valeur exacte. Deux : « cle -> cle visee », chacune comparee comme SQL Server la joint (<paramref name="seconde"/>).</summary>
     private static async Task<List<string?>> LireAsync(SqlCommand cmd, int colonnes, Func<object?, string?> seconde, CancellationToken ct)
     {
         var valeurs = new List<string?>();
@@ -162,17 +222,6 @@ internal static class ValeurImport
         string s => s.TrimEnd(' '),
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => v.ToString(),
-    };
-
-    /// <summary>Une date du controle des jours : « 2023-05-17 » si elle n'a pas d'heure, sinon l'instant entier (« 2023-05-17 14:30:00.000 ») --
-    /// une date V2 qui porte une heure ne se lit donc jamais egale a un jour V3 (type date) qui l'a perdue.</summary>
-    public static string? Jour(object? v) => v switch
-    {
-        null or DBNull => null,
-        DateTime d => d.TimeOfDay == TimeSpan.Zero ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : d.ToString("yyyy-MM-dd HH:mm:ss.fffffff", CultureInfo.InvariantCulture),
-        DateTimeOffset o => o.ToString("O", CultureInfo.InvariantCulture),
-        DateOnly j => j.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-        _ => $"(pas une date : {Exacte(v)})",
     };
 
     /// <summary>Une valeur exacte (numero legal) : telle quelle, blancs compris.</summary>

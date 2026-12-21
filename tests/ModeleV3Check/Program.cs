@@ -1,5 +1,8 @@
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
+using RigV3.Serveur.Import;
 
 // ============================================================
 // BANC DES REGLES DU MODELE NEUF de la base V3 (lot 2 du plan plan-ed72ac5b, 2026-12-21).
@@ -15,7 +18,18 @@ using RigV3.Base;
 //   R4  toute cle etrangere est indexee : un index actif dont les PREMIERES colonnes
 //       de cle sont exactement les siennes (dans n'importe quel ordre). Un index ou
 //       elle n'arrive qu'en deuxieme position ne sert ni la jointure ni la
-//       suppression du parent : il ne compte pas.
+//       suppression du parent : il ne compte pas ;
+//   R13 toute cle primaire entiere d'une colonne est IDENTITY, sauf si elle est
+//       aussi une cle etrangere (un prolongement un-a-un), ou inscrite avec sa
+//       raison (Refonte.ClesSansIdentite). Sans IDENTITY, une ligne neuve prend
+//       MAX + 1 : le numero d'une ligne supprimee.
+// Et les gardes de la REFONTE (lot 15, 22/12/2026), qui lisent aussi le depot :
+//   R14 toute colonne est nommee, avec sa table, par un fichier de Serveur, Pont ou
+//       Metier (commentaires retires, cartes de l'import exclues) ou une procedure
+//       de la base ; sinon elle est inscrite avec sa raison (ColonnesInscrites) ;
+//   R15 chaque table V2 est importee la ou docs/reconstruction/modele-v3/
+//       modele-cible.tsv (lot 12) l'envoie.
+// Les 61 tables livrees avant ces trois gardes attendent le lot 16 (EnAttente).
 //
 // LE CHAMP. Tous les schemas que creent les migrations, SAUF :
 //   v2     la copie telle quelle des tables de RIG v2, remplacee domaine par domaine
@@ -72,8 +86,60 @@ await using (var b = await BaseJetable.CreerAsync("ModeleV3Check"))
     foreach (var regle in bilan.Ecarts.GroupBy(e => e.Regle).OrderBy(g => g.Key))
         Console.WriteLine($"    {regle.Key} : {regle.Count()} ecart(s) -- " +
             string.Join(", ", regle.GroupBy(e => e.Schema).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")));
-    Exiger(bilan.Ecarts.Count == 0,
-        $"toutes les migrations : aucun type interdit, aucune table sans cle primaire, aucune cle etrangere non fiable ou non indexee ({bilan.Ecarts.Count} ecart(s))");
+    var sansIdentite = bilan.Ecarts.Where(e => e.Regle == RegleModele.CleSansIdentite).ToList();
+    var ecarts = bilan.Ecarts.Except(sansIdentite).ToList();
+    Exiger(ecarts.Count == 0,
+        $"toutes les migrations : aucun type interdit, aucune table sans cle primaire, aucune cle etrangere non fiable ou non indexee ({ecarts.Count} ecart(s))");
+
+    // --- R13 : les identifiants automatiques. Une exception perimee est refusee comme une exception qui manque.
+    var cles = sansIdentite.Select(e => $"{e.Schema}.{e.Table}.{e.Objet}").ToList();
+    var refusees = cles.Where(c => !Refonte.ClesSansIdentite.ContainsKey(c) && !TablesEnAttente.SansIdentite.Contains(c[..c.LastIndexOf('.')])).ToList();
+    Exiger(refusees.Count == 0, $"R13 : aucune cle entiere sans IDENTITY, hors {Refonte.ClesSansIdentite.Count} inscrites et {TablesEnAttente.SansIdentite.Count} en attente du lot 16{Liste(refusees)}");
+    var clesPerimees = Refonte.ClesSansIdentite.Keys.Where(c => !cles.Contains(c, StringComparer.OrdinalIgnoreCase))
+        .Concat(TablesEnAttente.SansIdentite.Where(t => !cles.Any(c => c.StartsWith(t + ".", StringComparison.OrdinalIgnoreCase)))).ToList();
+    Exiger(clesPerimees.Count == 0, $"R13 : aucune exception perimee (a retirer de Refonte.ClesSansIdentite ou de TablesEnAttente.SansIdentite){Liste(clesPerimees)}");
+
+    // --- R14 : les colonnes que rien ne nomme.
+    var code = Refonte.Code(racine.FullName);
+    var modules = await Refonte.ModulesAsync(b.Connexion);
+    var colonnes = await Refonte.ColonnesAsync(b.Connexion);
+    var mortes = Refonte.ColonnesMortes(colonnes, [.. code.Values, .. modules.Values]);
+    static string TableDe(string colonne) => colonne[..colonne.LastIndexOf('.')];
+    var mortesEnAttente = mortes.Where(c => EnAttente.Tables.Contains(TableDe(c))).ToList();
+    var mortesNeuves = mortes.Except(mortesEnAttente).Where(c => !Refonte.ColonnesInscrites.ContainsKey(c)).ToList();
+    Console.WriteLine($"Code lu : {code.Count} fichiers de Serveur, Pont et Metier, {modules.Count} modules SQL ; {colonnes.Count} colonnes, {mortes.Count} que rien ne nomme avec leur table " +
+                      $"({mortesEnAttente.Count} dans les tables en attente du lot 16, {Refonte.ColonnesInscrites.Count} inscrites)");
+    Exiger(mortesNeuves.Count == 0, $"R14 : chaque colonne est nommee par le code avec sa table, ou inscrite avec sa raison{Liste(mortesNeuves)}");
+    var colonnesPerimees = Refonte.ColonnesInscrites.Keys.Where(c => !mortes.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
+    Exiger(colonnesPerimees.Count == 0, $"R14 : aucune inscription perimee (la colonne est nommee, ou n'existe plus){Liste(colonnesPerimees)}");
+
+    // --- R15 : chaque table V2 importee la ou le modele cible l'envoie.
+    var (regles, fautes) = DomainesImport.Lire(DomainesImport.Decouvrir());
+    Exiger(fautes.Count == 0, $"les regles d'import du serveur se lisent{Liste(fautes)}");
+    var fichierCible = Path.Combine(racine.FullName, "docs", "reconstruction", "modele-v3", "modele-cible.tsv");
+    var detournees = new List<(string Cible, string Motif)>();
+    var cibleConnue = File.Exists(fichierCible);
+    if (!cibleConnue) Console.WriteLine("R15 : modele-cible.tsv absent (lot 12), garde sans objet");
+    else
+    {
+        var lignes = File.ReadAllLines(fichierCible);
+        Exiger(lignes.Length > 1 && lignes[0] == Refonte.EnTeteCible, $"R15 : modele-cible.tsv a son en-tete attendu ({lignes.Length - 1} tables V2)");
+        detournees = Refonte.Detournees(regles, Refonte.LireCible(lignes));
+        var ailleurs = detournees.Where(d => !EnAttente.Tables.Contains(d.Cible)).Select(d => d.Motif).ToList();
+        Exiger(ailleurs.Count == 0, $"R15 : chaque table V2 est importee la ou modele-cible.tsv l'envoie, hors {detournees.Count - ailleurs.Count} table(s) en attente du lot 16{Liste(ailleurs)}");
+        foreach (var d in detournees.Where(d => EnAttente.Tables.Contains(d.Cible))) Console.WriteLine($"    (en attente) {d.Motif}");
+    }
+
+    // --- La liste d'attente : fermee (les tables des trois migrations livrees), et sans nom qui n'attend plus rien.
+    var livrees = EnAttente.MigrationsLivrees.SelectMany(m => Regex.Matches(File.ReadAllText(Path.Combine(migrations, m + ".sql")), @"^CREATE TABLE (\w+\.\w+)", RegexOptions.Multiline))
+        .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    var intruses = EnAttente.Tables.Concat(TablesEnAttente.SansIdentite).Where(t => !livrees.Contains(t)).Distinct().ToList();
+    Exiger(intruses.Count == 0, $"liste d'attente du lot 16 : aucune autre table que celles de {string.Join(", ", EnAttente.MigrationsLivrees)} n'y entre{Liste(intruses)}");
+    // Sans le modele cible, un nom qui n'attend que sa bonne table d'arrivee ne se juge pas.
+    var quittes = !cibleConnue ? [] : EnAttente.Tables.Where(t => !mortesEnAttente.Any(c => string.Equals(TableDe(c), t, StringComparison.OrdinalIgnoreCase))
+                                              && !detournees.Any(d => string.Equals(d.Cible, t, StringComparison.OrdinalIgnoreCase)) && !TablesEnAttente.SansIdentite.Contains(t)).ToList();
+    Exiger(quittes.Count == 0, $"liste d'attente du lot 16 : chaque nom y attend encore quelque chose (a retirer d'EnAttente.Tables){Liste(quittes)}");
+    Console.WriteLine($"Liste d'attente du lot 16 : {EnAttente.Tables.Count} tables, {mortesEnAttente.Count} colonnes que rien ne nomme, {TablesEnAttente.SansIdentite.Count} cles sans IDENTITY");
 }
 
 // --- 2. Contre-epreuve : chaque regle violee une fois, a cote de son jumeau conforme ----
@@ -102,13 +168,40 @@ finally
     try { Directory.Delete(dossierEssai, recursive: true); } catch (IOException) { }
 }
 
+// --- 3. Contre-epreuves de R14 et R15, sur du code et un modele cible d'essai ----------
+{
+    HashSet<string>[] code =
+    [
+        // Le fichier qui lit la table : il nomme Id, Utile ; Morte n'y est que dans un commentaire.
+        Refonte.Mots(CodeCSharp.SansCommentaires("var sql = \"SELECT Id, Utile FROM essai.Fiche\"; // Morte : jamais lue")),
+        // Un autre fichier nomme une colonne Homonyme, d'une table a lui.
+        Refonte.Mots("var sql = \"SELECT Homonyme FROM essai.Autre\";"),
+    ];
+    var mortes = Refonte.ColonnesMortes(["essai.Fiche.Id", "essai.Fiche.IdV2", "essai.Fiche.Utile", "essai.Fiche.Morte", "essai.Fiche.Homonyme"], code);
+    Exiger(mortes.SequenceEqual(["essai.Fiche.Morte", "essai.Fiche.Homonyme"]),
+        $"contre-epreuve R14 : refuse une colonne morte (nommee dans un commentaire seul, ou dans un fichier qui ne parle pas de sa table), accepte la colonne lue et la cle de reprise ({string.Join(", ", mortes)})");
+    Exiger(Refonte.EstCarte("public sealed class ReglesX : IReglesImport { }") && Refonte.EstCarte("public sealed record Table(string V2) : CarteTable(V2);") && !Refonte.EstCarte("class Y { IReglesImport r; }"),
+        "contre-epreuve R14 : une carte de l'import ne compte pas comme un usage, un fichier qui la lit compte");
+
+    TableImport Regle(string v2, string cible) => new(cible, "SELECT 1", "SELECT 1") { Origine = new OrigineV2(v2, "ID", []) };
+    var cible = Refonte.LireCible([Refonte.EnTeteCible, "CLIENT\tfusion\tessai.Personne;essai.Adresse\t99\tmotif", "VIEILLE\tarchive\t-\t99\tmotif"]);
+    var fautes = Refonte.Detournees(new[] { Regle("CLIENT", "essai.Personne"), Regle("CLIENT", "essai.Adresse"), Regle("CLIENT", "essai.Client"), Regle("VIEILLE", "essai.Vieille"), Regle("INCONNUE", "essai.Inconnue") }
+        .Select(t => new RegleImport("essai", t, "banc")), cible).Select(d => d.Motif).ToList();
+    Exiger(fautes.SequenceEqual(["CLIENT -> essai.Client : modele-cible.tsv l'envoie dans essai.Personne, essai.Adresse", "VIEILLE -> essai.Vieille : modele-cible.tsv ne l'importe pas (archive)",
+                                 "INCONNUE -> essai.Inconnue : INCONNUE n'est pas dans modele-cible.tsv"]),
+        $"contre-epreuve R15 : refuse une table importee ailleurs, une archive importee, une table inconnue ; accepte les deux tables prevues ({string.Join(" ; ", fautes)})");
+}
+
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0
-    ? "TOUT VERT : les migrations tiennent les regles du modele neuf (types, cles primaires, cles etrangeres fiables et indexees)."
+    ? "TOUT VERT : les migrations tiennent les regles du modele neuf (types, cles primaires, cles etrangeres fiables et indexees, identifiants automatiques), aucune colonne neuve n'est morte, chaque table importee est a sa place."
     : $"{echecs.Count} ECHEC(S).");
 return echecs.Count == 0 ? 0 : 1;
 
-/// <summary>Un ecart a une regle. <see cref="Objet"/> : la colonne (R1) ou la cle etrangere (R3, R4) ; vide pour R2.</summary>
+// « -- 12 : a, b, c... » : ce qu'un controle rouge nomme ; rien s'il est vert.
+static string Liste(IReadOnlyCollection<string> noms) => noms.Count == 0 ? "" : $" -- {noms.Count} : {string.Join(", ", noms.Take(60))}{(noms.Count > 60 ? "..." : "")}";
+
+/// <summary>Un ecart a une regle. <see cref="Objet"/> : la colonne (R1, R13) ou la cle etrangere (R3, R4) ; vide pour R2.</summary>
 sealed record Ecart(string Regle, string Schema, string Table, string Objet, string Detail)
 {
     public string Cle => $"{Regle} {Schema}.{Table}{(Objet.Length > 0 ? "." + Objet : "")}";
@@ -126,6 +219,9 @@ static class RegleModele
     /// <summary>Types refuses (R1), par leur type systeme d'origine.</summary>
     public static readonly string[] TypesInterdits =
         ["varchar", "char", "text", "ntext", "datetime", "smalldatetime", "money", "smallmoney", "float", "real", "image"];
+
+    /// <summary>R13 : une cle primaire entiere d'une colonne, ni IDENTITY ni cle etrangere.</summary>
+    public const string CleSansIdentite = "R13-identifiant";
 
     public static async Task<Bilan> ControlerAsync(string connexion)
     {
@@ -198,6 +294,19 @@ static class RegleModele
             """, r => ecarts.Add(new Ecart("R4-cle-etrangere-indexee", r.GetString(0), r.GetString(1), r.GetString(2),
                 $"aucun index ne commence par ({r.GetString(3)})")));
 
+        // R13 -- une cle primaire d'une seule colonne entiere, que ni IDENTITY ni une autre table ne numerote.
+        await Lire($"""
+            SELECT s.name, t.name, c.name
+            FROM sys.key_constraints k
+            JOIN sys.tables t ON t.object_id = k.parent_object_id
+            JOIN sys.schemas s ON s.schema_id = t.schema_id
+            JOIN sys.index_columns ic ON ic.object_id = t.object_id AND ic.index_id = k.unique_index_id AND ic.key_ordinal = 1
+            JOIN sys.columns c ON c.object_id = t.object_id AND c.column_id = ic.column_id
+            WHERE {champ} AND k.type = 'PK' AND c.is_identity = 0 AND TYPE_NAME(c.system_type_id) IN (N'int', N'bigint', N'smallint', N'tinyint')
+              AND NOT EXISTS (SELECT 1 FROM sys.index_columns x WHERE x.object_id = t.object_id AND x.index_id = k.unique_index_id AND x.key_ordinal > 1)
+              AND NOT EXISTS (SELECT 1 FROM sys.foreign_key_columns f WHERE f.parent_object_id = t.object_id AND f.parent_column_id = c.column_id);
+            """, r => ecarts.Add(new Ecart(CleSansIdentite, r.GetString(0), r.GetString(1), r.GetString(2), "cle entiere sans IDENTITY : une ligne neuve reprendrait le numero d'une ligne supprimee")));
+
         ecarts.Sort((a, b) => string.CompareOrdinal(a.Cle, b.Cle));
         return new Bilan(controles, horsChamp, ecarts);
 
@@ -219,7 +328,7 @@ static class RegleModele
         GO
         -- R1 refuse : chaque type interdit, et un type alias sur varchar.
         CREATE TABLE essai.Interdit (
-            Id           int            NOT NULL CONSTRAINT PK_Interdit PRIMARY KEY,
+            Id           int            IDENTITY(1,1) NOT NULL CONSTRAINT PK_Interdit PRIMARY KEY,
             Texte        varchar(20)    NULL,
             Code         char(2)        NULL,
             Note         text           NULL,
@@ -234,7 +343,7 @@ static class RegleModele
             Libelle      essai.LibelleCourt);
         -- R1 accepte : le jumeau.
         CREATE TABLE essai.Permis (
-            Id       int            NOT NULL CONSTRAINT PK_Permis PRIMARY KEY,
+            Id       int            IDENTITY(1,1) NOT NULL CONSTRAINT PK_Permis PRIMARY KEY,
             Texte    nvarchar(20)   NULL,
             Code     nchar(2)       NULL,
             Note     nvarchar(max)  NULL,
@@ -247,48 +356,53 @@ static class RegleModele
         -- R2 refuse / accepte.
         CREATE TABLE essai.SansCle (Id int NOT NULL, Libelle nvarchar(20) NULL);
         CREATE TABLE essai.Parent (
-            Id   int NOT NULL CONSTRAINT PK_Parent PRIMARY KEY,
+            Id   int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Parent PRIMARY KEY,
             Rang int NOT NULL,
             CONSTRAINT UQ_Parent_Id_Rang UNIQUE (Id, Rang));
         -- R4 accepte : index sur la colonne ; cle primaire qui est la cle etrangere ; index compose dans l'autre ordre.
         CREATE TABLE essai.EnfantIndexe (
-            Id int NOT NULL CONSTRAINT PK_EnfantIndexe PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantIndexe PRIMARY KEY,
             ParentId int NOT NULL CONSTRAINT FK_EnfantIndexe_Parent REFERENCES essai.Parent (Id),
             INDEX IX_EnfantIndexe_ParentId (ParentId));
         CREATE TABLE essai.Prolongement (
             ParentId int NOT NULL CONSTRAINT PK_Prolongement PRIMARY KEY
                                   CONSTRAINT FK_Prolongement_Parent REFERENCES essai.Parent (Id));
         CREATE TABLE essai.EnfantCompose (
-            Id int NOT NULL CONSTRAINT PK_EnfantCompose PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantCompose PRIMARY KEY,
             ParentId int NOT NULL, ParentRang int NOT NULL,
             CONSTRAINT FK_EnfantCompose_Parent FOREIGN KEY (ParentId, ParentRang) REFERENCES essai.Parent (Id, Rang),
             INDEX IX_EnfantCompose_ParentRang_ParentId (ParentRang, ParentId));
         -- R4 refuse : aucun index ; index ou la cle n'arrive qu'en deuxieme ; index desactive.
         CREATE TABLE essai.EnfantSansIndex (
-            Id int NOT NULL CONSTRAINT PK_EnfantSansIndex PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantSansIndex PRIMARY KEY,
             ParentId int NOT NULL CONSTRAINT FK_EnfantSansIndex_Parent REFERENCES essai.Parent (Id));
         CREATE TABLE essai.EnfantIndexSecond (
-            Id int NOT NULL CONSTRAINT PK_EnfantIndexSecond PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantIndexSecond PRIMARY KEY,
             Autre int NOT NULL,
             ParentId int NOT NULL CONSTRAINT FK_EnfantIndexSecond_Parent REFERENCES essai.Parent (Id),
             INDEX IX_EnfantIndexSecond_Autre_ParentId (Autre, ParentId));
         CREATE TABLE essai.EnfantIndexDesactive (
-            Id int NOT NULL CONSTRAINT PK_EnfantIndexDesactive PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantIndexDesactive PRIMARY KEY,
             ParentId int NOT NULL CONSTRAINT FK_EnfantIndexDesactive_Parent REFERENCES essai.Parent (Id),
             INDEX IX_EnfantIndexDesactive_ParentId (ParentId));
         ALTER INDEX IX_EnfantIndexDesactive_ParentId ON essai.EnfantIndexDesactive DISABLE;
         -- R3 refuse : cle posee WITH NOCHECK ; cle desactivee (toutes deux indexees : seule R3 les refuse).
         CREATE TABLE essai.EnfantNonFiable (
-            Id int NOT NULL CONSTRAINT PK_EnfantNonFiable PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantNonFiable PRIMARY KEY,
             ParentId int NOT NULL,
             INDEX IX_EnfantNonFiable_ParentId (ParentId));
         ALTER TABLE essai.EnfantNonFiable WITH NOCHECK
             ADD CONSTRAINT FK_EnfantNonFiable_Parent FOREIGN KEY (ParentId) REFERENCES essai.Parent (Id);
         CREATE TABLE essai.EnfantDesactive (
-            Id int NOT NULL CONSTRAINT PK_EnfantDesactive PRIMARY KEY,
+            Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_EnfantDesactive PRIMARY KEY,
             ParentId int NOT NULL CONSTRAINT FK_EnfantDesactive_Parent REFERENCES essai.Parent (Id),
             INDEX IX_EnfantDesactive_ParentId (ParentId));
         ALTER TABLE essai.EnfantDesactive NOCHECK CONSTRAINT FK_EnfantDesactive_Parent;
+        -- R13 refuse : une cle entiere que rien ne numerote. Accepte : IDENTITY (toutes les autres), une cle en texte, une cle composee, et
+        -- essai.Prolongement, dont la cle est celle de sa table parente.
+        CREATE TABLE essai.SansNumero (Id int NOT NULL CONSTRAINT PK_SansNumero PRIMARY KEY, Libelle nvarchar(20) NULL);
+        CREATE TABLE essai.ListeDeCodes (Code nvarchar(10) NOT NULL CONSTRAINT PK_ListeDeCodes PRIMARY KEY, Libelle nvarchar(200) NOT NULL);
+        CREATE TABLE essai.CleComposee (Annee smallint NOT NULL, Rang int NOT NULL, CONSTRAINT PK_CleComposee PRIMARY KEY (Annee, Rang));
         -- Hors champ : v2 et rec gardent la forme V2 jusqu'a leur retrait.
         IF SCHEMA_ID(N'v2') IS NULL EXEC (N'CREATE SCHEMA [v2]');
         IF SCHEMA_ID(N'rec') IS NULL EXEC (N'CREATE SCHEMA [rec]');
@@ -302,6 +416,7 @@ static class RegleModele
     /// <summary>Exactement ce que la contre-epreuve doit refuser (<see cref="Ecart.Cle"/>).</summary>
     public static readonly string[] EcartsAttendus =
     [
+        "R13-identifiant essai.SansNumero.Id",
         "R1-type essai.Interdit.Texte", "R1-type essai.Interdit.Code", "R1-type essai.Interdit.Note",
         "R1-type essai.Interdit.NoteU", "R1-type essai.Interdit.Le", "R1-type essai.Interdit.LePetit",
         "R1-type essai.Interdit.Montant", "R1-type essai.Interdit.MontantPetit", "R1-type essai.Interdit.Taux",
@@ -313,4 +428,146 @@ static class RegleModele
         "R4-cle-etrangere-indexee essai.EnfantIndexSecond.FK_EnfantIndexSecond_Parent",
         "R4-cle-etrangere-indexee essai.EnfantIndexDesactive.FK_EnfantIndexDesactive_Parent",
     ];
+}
+
+/// <summary>
+/// LES TABLES EN ATTENTE DU LOT 16 : livrées avant les gardes R13 à R15 par les lots 4 à 6 (REF-001, RCS-001, PCOL-001), table V2 par table V2, avec
+/// des colonnes que rien ne lit et, pour treize d'entre elles, sans identifiant automatique (RigV3.Serveur.Import.TablesEnAttente). Le lot 16 les met
+/// au modèle cible et les retire d'ici. AUCUNE AUTRE N'Y ENTRE : le banc refuse un nom que ces trois migrations n'ont pas créé, et un nom qui n'a
+/// plus rien à attendre.
+/// </summary>
+static class EnAttente
+{
+    public static readonly string[] MigrationsLivrees = ["REF-001_referentiels", "RCS-001_diligences", "PCOL-001_audiences"];
+
+    public static readonly HashSet<string> Tables = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ref.AncienCodeGreffe", "ref.Calendrier", "ref.CategorieJuridique", "ref.Civilite", "ref.CodeApe", "ref.CodeNaf", "ref.CodeSituation",
+        "ref.Commune", "ref.DateTravail", "ref.Departement", "ref.Entite", "ref.EtatInformation", "ref.FormeJuridique", "ref.Greffe",
+        "ref.GreffierAssermente", "ref.InformationGreffe", "ref.Localisation", "ref.MenuOnglet", "ref.MenuOngletSousMenu", "ref.MenuSousMenu",
+        "ref.Monnaie", "ref.Nationalite", "ref.ParametreReference", "ref.ParametreUtilisateur", "ref.Partenaire",
+        "ref.Pays", "ref.PieceIdentite", "ref.QualificationProfession", "ref.SensDateEntourage", "ref.Statut", "ref.StatutLocal", "ref.TitreSiegeant",
+        "ref.TrancheEffectifInsee", "ref.TypeAdresse", "ref.TypeComplementVoie", "ref.TypeGreffe", "ref.TypeLiaisonSecondeAdresse", "ref.TypeMot",
+        "ref.TypeVoie",
+        "rcs.Diligence", "rcs.DiligenceExclue", "rcs.EtatDiligence", "rcs.EtatRelance", "rcs.GestionDiligence", "rcs.GroupeDiligence",
+        "rcs.IndicateurNatureDiligence", "rcs.MotifDiligence", "rcs.NatureDiligence", "rcs.ParametreDiligence", "rcs.ParametreGestionDiligence",
+        "rcs.ParametreGroupeDiligence", "rcs.ParametreNatureDiligence", "rcs.Relance", "rcs.TypeRelance",
+        "pcol.AppelAffaire", "pcol.Audience", "pcol.AudienceSupprimee", "pcol.Cabinet", "pcol.Chambre", "pcol.Section", "pcol.TypeAudience",
+    };
+}
+
+/// <summary>Les gardes de la refonte (lot 15 du plan-ed72ac5b, 22/12/2026) : ce que le catalogue SQL ne dit pas seul.</summary>
+static class Refonte
+{
+    /// <summary>R13 -- les clés entières sans IDENTITY voulues, chacune avec sa raison.</summary>
+    public static readonly Dictionary<string, string> ClesSansIdentite = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["edi.BodaccApplication.IdFichier"] = "le numéro du fichier BODACC, donné par la base commune (edi.BodaccTransmission) : cette table est dans la base du greffe, sans clé étrangère possible",
+        ["soc.Certification.Id"] = "une seule ligne, toujours 1 (CK_Certification_Une)",
+        ["soc.CodeEvenement.Code"] = "le code légal de l'événement technique (JET), fixé par la certification NF525",
+    };
+
+    /// <summary>R14 -- les colonnes qu'aucun code ne nomme avec leur table, gardées quand même, chacune avec sa raison.</summary>
+    public static readonly Dictionary<string, string> ColonnesInscrites = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["edi.BodaccAnterieur.ReleveLe"] = "date du relevé, posée par la base (DEFAULT) : trace d'une reprise faite une fois",
+        ["num.Compteur.CreeLe"] = "date de création du compteur, posée par la base (DEFAULT) : trace d'un compteur légal",
+        ["num.NumeroRendu.RenduLe"] = "date où le numéro a été rendu, posée par la base (DEFAULT) : trace d'un numéro légal",
+        ["soc.ArchiveFiscale.ProduiteLe"] = "date de production de l'archive, posée par la base (DEFAULT) : trace exigée d'une archive fiscale",
+        ["soc.GabaritReda.ReprisLe"] = "date de reprise du gabarit, posée par la base (DEFAULT) : trace de l'import",
+        ["soc.FamilleJournal.Libelle"] = "le nom lisible de la famille, écrit par les migrations pour qui relit le journal en base",
+        ["soc.FamilleJournal.Facturation"] = "lue par la contrainte CK_FamilleJournal_Facturation : une famille de facturation se garde six ans au moins",
+    };
+
+    /// <summary>Les colonnes de la reprise : l'import les écrit pour toute table, sous un nom que son moteur compose (regles.md § 8).</summary>
+    private static readonly HashSet<string> Reprise = new(StringComparer.OrdinalIgnoreCase) { "IdV2", "TableV2" };
+
+    /// <summary>
+    /// LE CODE QUI PEUT NOMMER UNE COLONNE : chaque fichier de Serveur, Pont et Metier, commentaires retirés. Sauf Serveur/Recopie (retirée au lot 10),
+    /// et les CARTES de l'import (IReglesImport, CarteTable) : elles nomment toute colonne qu'elles remplissent, ce n'est pas un usage.
+    /// </summary>
+    public static Dictionary<string, HashSet<string>> Code(string depot)
+    {
+        var mots = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var dossier in new[] { "Serveur", "Pont", "Metier" })
+            foreach (var chemin in Directory.EnumerateFiles(Path.Combine(depot, dossier), "*.cs", SearchOption.AllDirectories))
+            {
+                var relatif = Path.GetRelativePath(depot, chemin).Replace('\\', '/');
+                if (relatif.StartsWith("Serveur/Recopie/", StringComparison.Ordinal) || relatif.Split('/').Any(p => p is "bin" or "obj" || p.StartsWith("binverif", StringComparison.Ordinal))) continue;
+                var code = CodeCSharp.SansCommentaires(File.ReadAllText(chemin));
+                if (!EstCarte(code)) mots[relatif] = Mots(code);
+            }
+        return mots;
+    }
+
+    /// <summary>Un fichier qui déclare la carte d'un domaine : une classe IReglesImport, ou un enregistrement dérivé de CarteTable.</summary>
+    public static bool EstCarte(string code) => Regex.IsMatch(code, @"\bclass\s+\w+[^{;]*:\s*[^{;]*\bIReglesImport\b|\brecord\s+\w+[^{;]*:\s*CarteTable\b");
+
+    public static HashSet<string> Mots(string code) => Regex.Matches(code, @"\w+").Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Le corps des procédures, vues, fonctions et déclencheurs de la base (num.Attribuer lit num.Compteur) : du code aussi, commentaires retirés.</summary>
+    public static async Task<Dictionary<string, HashSet<string>>> ModulesAsync(string connexion)
+    {
+        var mots = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand("SELECT OBJECT_SCHEMA_NAME(object_id) + N'.' + OBJECT_NAME(object_id), definition FROM sys.sql_modules WHERE definition IS NOT NULL;", cn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync())
+            mots["module " + r.GetString(0)] = Mots(Regex.Replace(r.GetString(1), @"/\*.*?\*/|--[^\n]*", " ", RegexOptions.Singleline));
+        return mots;
+    }
+
+    /// <summary>Les colonnes (schema.Table.Colonne) des schémas contrôlés. commun en est absent : la base commune garde les tables et les noms de
+    /// COMMUN_RIG jusqu'à la reprise de son domaine (regles.md § 6).</summary>
+    public static async Task<List<string>> ColonnesAsync(string connexion)
+    {
+        var colonnes = new List<string>();
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        var exclus = string.Join(", ", RegleModele.SchemasExclus.Append("commun").Select(s => $"N'{s}'"));
+        await using var cmd = new SqlCommand($"""
+            SELECT s.name + N'.' + t.name + N'.' + c.name FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id JOIN sys.schemas s ON s.schema_id = t.schema_id
+            WHERE t.is_ms_shipped = 0 AND s.name NOT IN ({exclus}) ORDER BY s.name, t.name, c.column_id;
+            """, cn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) colonnes.Add(r.GetString(0));
+        return colonnes;
+    }
+
+    /// <summary>
+    /// R14 : les colonnes qu'aucun fichier ne nomme AVEC leur table. Un nom vu seulement dans des fichiers qui ne parlent jamais de la table
+    /// (« Libelle », « Ordre ») est celui d'une autre colonne.
+    /// </summary>
+    public static List<string> ColonnesMortes(IEnumerable<string> colonnes, IReadOnlyCollection<HashSet<string>> code)
+        => [.. colonnes.Where(c =>
+        {
+            var p = c.Split('.');
+            return !Reprise.Contains(p[2]) && !code.Any(mots => mots.Contains(p[2]) && mots.Contains(p[1]));
+        })];
+
+    public const string EnTeteCible = "TableV2\tSort\tTablesV3\tLot\tMotif";
+
+    /// <summary>modele-cible.tsv (lot 12) : table V2 -> ses tables neuves (vide : archive, elle n'est pas importée).</summary>
+    public static Dictionary<string, HashSet<string>> LireCible(IEnumerable<string> lignes)
+    {
+        var cible = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in lignes.Skip(1).Where(l => l.Length > 0).Select(l => l.Split('\t')))
+            cible[c[0]] = c.Length < 3 || c[2] == "-" ? [] : c[2].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return cible;
+    }
+
+    /// <summary>R15 : les tables importées ailleurs que là où le modèle cible les envoie : (table neuve, le motif).</summary>
+    public static List<(string Cible, string Motif)> Detournees(IEnumerable<RegleImport> regles, IReadOnlyDictionary<string, HashSet<string>> cible)
+    {
+        var fautes = new List<(string, string)>();
+        foreach (var r in regles)
+        {
+            var v2 = r.Table.Origine!.Table;
+            if (!cible.TryGetValue(v2, out var tables)) fautes.Add((r.Table.Cible, $"{v2} -> {r.Table.Cible} : {v2} n'est pas dans modele-cible.tsv"));
+            else if (!tables.Contains(r.Table.Cible))
+                fautes.Add((r.Table.Cible, $"{v2} -> {r.Table.Cible} : modele-cible.tsv {(tables.Count == 0 ? "ne l'importe pas (archive)" : $"l'envoie dans {string.Join(", ", tables)}")}"));
+        }
+        return fautes;
+    }
 }

@@ -25,22 +25,35 @@ public interface IReglesImport
 /// <see cref="Source"/> : un SELECT seul sur la base V2 (lu dans son instantane), dont chaque colonne porte le NOM d'une colonne de
 /// <see cref="Cible"/> (alias), <c>IdV2</c> compris (regles.md § 8 : la cle V2 de la ligne ; plusieurs colonnes : leurs valeurs jointes
 /// par « | »). Les conversions de valeur se font la (oui/non V2 en bit, texte en date...). Une colonne de <see cref="Liens"/> rend l'IdV2
-/// de la ligne VISEE : le moteur la traduit en cle V3 par l'IdV2 de la table visee (sa cle etrangere dans la base V3).
+/// de la ligne VISEE : le moteur la traduit en cle V3 par l'IdV2 de la table visee (sa cle etrangere dans la base V3). Une source qui rend
+/// l'identifiant automatique de la cible (Id) y reprend l'identifiant V2, et le compteur repart apres le dernier numero que la V2 a donne.
 ///
 /// Ce qui doit etre egal a la V2 (le CONTROLE DES ECARTS, regles.md R9 et R10), chaque fois par un SELECT sur la V2 ecrit A PART de
 /// <see cref="Source"/> (une erreur de la source ne se controle pas avec elle-meme) :
+///  - <see cref="Origine"/> : la carte des colonnes ; CHAQUE valeur de chaque colonne reprise, ligne par ligne ; obligatoire ;
 ///  - <see cref="Lignes"/> : le nombre de lignes V2 que la cible doit porter (SELECT COUNT(*)...) ; obligatoire ;
 ///  - <see cref="Sommes"/> : la somme de chaque montant (toute colonne decimal(19,4) de la cible doit en avoir une, sinon refus) ;
 ///  - <see cref="Numeros"/> : l'ensemble des numeros legaux (RCS, gestion, facture...), compares tels quels, caractere pour caractere ;
-///  - <see cref="Liens"/> : les paires (IdV2 de la ligne, IdV2 de la ligne visee), relues dans la V3 par sa cle etrangere.
+///  - <see cref="Liens"/> : les paires (IdV2 de la ligne, IdV2 de la ligne visee), relues dans la V3 par sa cle etrangere. Un lien vers sa
+///    propre table, ou pris dans une boucle de tables, est pose en second passage : sa colonne doit accepter NULL.
 /// Cote V3, le moteur ne compte que les lignes importees (<c>IdV2 IS NOT NULL</c>, et <c>TableV2</c> s'il y a lieu).
 /// </summary>
 /// <param name="Cible">La table neuve, schema compris : « ref.FormeJuridique ». Son schema est le <see cref="IReglesImport.Domaine"/>.</param>
 public sealed record TableImport(string Cible, string Source, string Lignes)
 {
-    /// <summary>La table V2 d'origine, quand la cible en reunit plusieurs (regles.md § 8 : colonne <c>TableV2</c>, ecrite par le moteur ;
-    /// une regle par table V2, meme cible).</summary>
+    /// <summary>La carte : la table V2, sa cle, chaque colonne reprise (<see cref="OrigineV2"/>). Une regle sans elle est refusee.</summary>
+    public OrigineV2? Origine { get; init; }
+
+    /// <summary>L'origine de la ligne, quand la cible reunit plusieurs sources (regles.md § 8 : colonne <c>TableV2</c>, ecrite par le moteur ;
+    /// une regle par source, meme cible) : le nom de la table V2, ou « TABLE:Role » quand une ligne V2 en donne plusieurs (l'adresse du siege et
+    /// l'adresse postale d'un dossier). Une source de plus, declaree apres coup, s'importe seule dans la table deja remplie.</summary>
     public string? TableV2 { get; init; }
+
+    /// <summary>La source rend l'identifiant de la cible : il est celui de la V2. Une seule source par cible peut le faire.</summary>
+    internal bool ReprendIdentifiant => Origine?.Colonnes.Any(c => string.Equals(c.V3, "Id", StringComparison.OrdinalIgnoreCase)) == true;
+
+    /// <summary>Le nom de l'origine a imp.Correspondance.</summary>
+    internal string Etiquette => TableV2 ?? Origine?.Table ?? Cible;
 
     /// <summary>Somme de chaque montant : (colonne de la cible, SELECT d'une valeur sur la V2).</summary>
     public IReadOnlyList<ControleColonne> Sommes { get; init; } = [];
@@ -50,13 +63,6 @@ public sealed record TableImport(string Cible, string Source, string Lignes)
 
     /// <summary>Liens : (colonne de cle etrangere de la cible, SELECT de deux colonnes sur la V2 : IdV2 de la ligne, IdV2 de la ligne visee).</summary>
     public IReadOnlyList<LienImport> Liens { get; init; } = [];
-
-    /// <summary>
-    /// Jours (le jour d'une audience, d'un jugement, d'un evenement) : (colonne de date de la cible, SELECT de deux colonnes sur la V2 : IdV2
-    /// de la ligne, sa date). Chaque ligne est relue : la date V3 doit etre celle de la V2, au jour pres et SANS heure perdue -- une date V2
-    /// qui porte une heure ne se compare egale qu'a un instant V3 qui la garde (datetime2), jamais a un jour (date) qui l'aurait tronquee.
-    /// </summary>
-    public IReadOnlyList<ControleColonne> Jours { get; init; } = [];
 
     /// <summary>Le nom de la regle dans les messages : la cible, et sa table V2 s'il y en a plusieurs.</summary>
     public string Nom => TableV2 is null ? Cible : $"{Cible} ({TableV2})";
@@ -114,8 +120,19 @@ public static class DomainesImport
                     fautes.Add($"{classe} : la cible {t.Cible} n'est pas dans le schema de son domaine « {domaine} » (regles.md R8)");
                 if (string.IsNullOrWhiteSpace(t.Source)) fautes.Add($"{classe} : {t.Nom} sans source V2");
                 if (string.IsNullOrWhiteSpace(t.Lignes)) fautes.Add($"{classe} : {t.Nom} sans controle du nombre de lignes");
+                if (t.Origine is not { } o) fautes.Add($"{classe} : {t.Nom} sans origine V2 (TableImport.Origine) : ses valeurs ne seraient pas controlees");
+                else
+                {
+                    if (o.Cles.Count == 0) fautes.Add($"{classe} : {t.Nom}, origine {o.Table} sans cle V2");
+                    foreach (var c in o.Colonnes.Where(c => c.V2.Length == 0 && c.Conversion is null))
+                        fautes.Add($"{classe} : {t.Nom}.{c.V3} ne nomme ni colonne V2 ni conversion : d'ou vient sa valeur ?");
+                    foreach (var l in t.Liens.Where(l => !o.Colonnes.Any(c => string.Equals(c.V3, l.Colonne, StringComparison.OrdinalIgnoreCase))))
+                        fautes.Add($"{classe} : le lien {t.Nom}.{l.Colonne} n'est pas dans l'origine (TableImport.Origine) : il ne serait pas controle ligne a ligne");
+                    foreach (var raison in o.Ecartees.Select(e => e.Raison).Concat(o.Reunions.Select(x => x.Raison)).Concat(o.ColonnesEcartees.Select(x => x.Raison)).Where(string.IsNullOrWhiteSpace))
+                        fautes.Add($"{classe} : {t.Nom}, une ligne ou une colonne non reprise sans sa raison");
+                }
                 foreach (var (sorte, colonnes) in new[] { ("somme", t.Sommes.Select(s => s.Colonne)), ("numeros", t.Numeros.Select(n => n.Colonne)),
-                                                         ("lien", t.Liens.Select(l => l.Colonne)), ("jours", t.Jours.Select(j => j.Colonne)) })
+                                                         ("lien", t.Liens.Select(l => l.Colonne)), ("valeurs", (t.Origine?.Colonnes ?? []).Select(c => c.V3)) })
                     foreach (var d in colonnes.GroupBy(c => c, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
                         fautes.Add($"{classe} : {t.Nom}, controle « {sorte} {d.Key} » declare {d.Count()} fois");
                 lues.Add(new RegleImport(domaine, t, classe));
@@ -125,6 +142,9 @@ public static class DomainesImport
             fautes.Add($"{d.First().Table.Nom} declaree {d.Count()} fois : {string.Join(", ", d.Select(x => x.Declaree))}");
         foreach (var c in lues.GroupBy(l => l.Table.Cible, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1 && g.Any(x => x.Table.TableV2 is null)))
             fautes.Add($"{c.Key} : plusieurs regles, dont une sans TableV2 (une cible qui reunit plusieurs tables V2 les nomme toutes : regles.md § 8)");
+        foreach (var c in lues.Where(l => l.Table.ReprendIdentifiant).GroupBy(l => l.Table.Cible, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            fautes.Add($"{c.Key} : {string.Join(" et ", c.Select(x => x.Table.TableV2))} y reprennent toutes deux leur identifiant V2, qui se chevauchent : une seule le garde, " +
+                       "les autres recoivent un identifiant neuf (regles.md § 8)");
         return (lues, fautes);
     }
 }

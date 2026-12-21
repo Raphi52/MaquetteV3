@@ -23,12 +23,12 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// son identifiant), que le moteur traduit par l'IdV2 de la table visee.</summary>
     public string[] Liens { get; init; } = [];
 
-    /// <summary>Les colonnes V3 de date (le jour d'une audience, d'un jugement) dont le controle relit chaque ligne : le jour V3 est celui de
-    /// la V2, et la V2 n'avait pas d'heure qu'une colonne date perdrait (<see cref="TableImport.Jours"/>).</summary>
-    public string[] Jours { get; init; } = [];
+    /// <summary>Les colonnes V2 converties a dessein (real, float -> decimal ; oui/non -> bit ; vide -> NULL) : <see cref="Conversion"/>. Sans
+    /// declaration ici, une valeur qui change entre la V2 et la V3 est un ecart.</summary>
+    public Dictionary<string, Conversion> Conversions { get; init; } = [];
 
-    /// <summary>Les colonnes V2 converties a la lecture (real, float -> decimal : regles.md § 1).</summary>
-    public Dictionary<string, string> Conversions { get; init; } = [];
+    /// <summary>Les colonnes V2 non reprises, chacune avec sa raison (<see cref="OrigineV2.ColonnesEcartees"/>).</summary>
+    public ColonneEcartee[] Ecartees { get; init; } = [];
 
     /// <summary>« ref.Civilite »</summary>
     public string Cible => $"{Schema}.{V3}";
@@ -57,17 +57,19 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     {
         get
         {
-            string Lue(string v2) => Conversions.TryGetValue(v2, out var type) ? $"CAST({v2} AS {type})" : v2;
+            string Lue(string v2) => Conversions.TryGetValue(v2, out var conversion) ? conversion.Sql(v2) : v2;
             return $"SELECT {CleV2} AS IdV2, {string.Join(", ", Colonnes.Select(c => $"{Lue(c.V2)} AS {c.V3}"))} FROM dbo.{V2}";
         }
     }
 
-    /// <summary>La regle d'import : la source, le nombre de lignes V2, un controle par lien et un par colonne de jour.</summary>
+    /// <summary>La regle d'import : la source, le nombre de lignes V2, un controle par lien, et l'origine de chaque colonne (chaque valeur est
+    /// relue dans la colonne V2 que cette carte nomme).</summary>
     internal TableImport Regle()
         => new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
         {
+            Origine = new OrigineV2(V2, CleV2, [.. Colonnes.Select(c => new ColonneReprise(c.V2, c.V3, Conversions.GetValueOrDefault(c.V2)))])
+                { ColonnesEcartees = Ecartees },
             Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {Colonnes.First(c => c.V3 == l).V2} FROM dbo.{V2}"))],
-            Jours = [.. Jours.Select(j => new ControleColonne(j, $"SELECT {CleV2}, {Colonnes.First(c => c.V3 == j).V2} FROM dbo.{V2}"))],
         };
 }
 

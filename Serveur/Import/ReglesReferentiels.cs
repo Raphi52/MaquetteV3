@@ -103,7 +103,7 @@ public static class Referentiels
             ("R_CODEGREFFE_SITE_INTERNET", "SiteInternet"), ("R_CODEGREFFE_EDI_NOTIF_PC", "ANotificationEdiPc"),
             ("R_CODEGREFFE_CODE_GREFFE_BODACC", "CodeGreffeBodacc"), ("R_CODEGREFFE_CODE_GREFFE_JAL", "CodeGreffeJal"),
             ("R_CODEGREFFE_MONNAIE", "Monnaie")
-        ]) { Liens = ["TypeGreffe"], Conversions = new() { ["R_CODEGREFFE_TAUX_TVA"] = "decimal(9,4)" } },
+        ]) { Liens = ["TypeGreffe"], Conversions = new() { ["R_CODEGREFFE_TAUX_TVA"] = Conversion.EnType("decimal(9,4)") } },
         new("FORME_JURIDIQUE_UTI", "FormeJuridique", "R_FORMEJURID_VALEUR",
         [
             ("R_FORMEJURID_VALEUR", "Code"), ("R_FORMEJURID_LIBELLE_ECRAN", "LibelleEcran"), ("R_FORMEJURID_ISO", "CodeIso"),
@@ -373,7 +373,18 @@ public static class Referentiels
             ("TVA_INTRA", "TvaIntracommunautaire"), ("SIRET", "Siret"), ("CERTIF_NF525", "CertificatNf525"),
             ("DATE_ACTIVATION_CERTIF_NF525", "ActivationCertificatNf525Le"), ("FORME_JURIDIQUE", "FormeJuridique"),
             ("VILLE_RCS", "VilleRcs")
-        ]) { Liens = ["CodeGreffe"], Conversions = new() { ["NIVEAU_ROMPU"] = "decimal(38,12)" } },
+        ])
+        {
+            Liens = ["CodeGreffe"],
+            // CERTIF_NF525 est un bit dans la V2 et un texte ici : sans conversion, .NET ecrivait « True » la ou la V2 dit 1 (trouve par le controle des
+            // valeurs, 22/12/2026).
+            Conversions = new() { ["NIVEAU_ROMPU"] = Conversion.EnType("decimal(38,12)"), ["CERTIF_NF525"] = Conversion.EnType("nvarchar(50)") },
+            Ecartees =
+            [
+                .. new[] { "USER_SQL", "PWD_SQL", "ADMIN_GREFFE", "PWD_GREFFE" }.Select(c => new ColonneEcartee(c, "identifiant de connexion de l'ancien logiciel : un secret ne se recopie pas", ColonneEcartee.Toutes)),
+                .. new[] { "SERVEUR_GREFFE", "BASE_GREFFE" }.Select(c => new ColonneEcartee(c, "adresse de la base de l'ancien logiciel, sans objet dans la V3", ColonneEcartee.Toutes)),
+            ],
+        },
         new("GREFFIER_ASSERMENTE", "GreffierAssermente", "GRASS_ID_GRASS",
         [
             ("GRASS_ABREGE", "Abrege"), ("GRASS_CIVILITE", "Civilite"), ("GRASS_NOM", "Nom"), ("GRASS_PRENOM", "Prenom"),

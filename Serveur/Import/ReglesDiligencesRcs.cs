@@ -97,7 +97,7 @@ public static class DiligencesRcs
             ("DLGPA_RETRAIT_ROLE", "RetraitRole"), ("DLGPA_RETRAIT_ROLE_MENTION_NPAI", "RetraitRoleMentionNpai"),
             ("DLGPA_RETRAIT_ROLE_MENTION_DEPOT", "RetraitRoleMentionDepot"), ("DLGPA_RETRAIT_ROLE_ORDO_NPAI", "RetraitRoleOrdonnanceNpai"),
             ("DLGPA_RETRAIT_ROLE_ORDO_DEPOT", "RetraitRoleOrdonnanceDepot"), ("DLGPA_TARIFER", "EstTarifee")
-        ]) { Conversions = new() { ["DLGPA_TAUX_ASTREINTE"] = "decimal(38,12)" } },
+        ]) { Conversions = new() { ["DLGPA_TAUX_ASTREINTE"] = Conversion.EnType("decimal(38,12)") } },
         new("DILIGENCE_RCS", "Diligence", "DLGRC_ID_DLGRC",
         [
             ("DLGRC_ID_DLGRC", "Id"), ("DLGRC_ID_ACTRC", "IdActionRcs"), ("DLGRC_ORIGINE_INFO", "OrigineInformation"),

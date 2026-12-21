@@ -113,7 +113,7 @@ static class PreuveLot5
                 [.. colonnes.DescendantNodes().OfType<TupleExpressionSyntax>().Select(t => (Texte(t.Arguments[0].Expression), Texte(t.Arguments[1].Expression)))])
             {
                 Conversions = c.Initializer?.Expressions.OfType<AssignmentExpressionSyntax>().Where(a => a.Left.ToString() == "Conversions")
-                    .SelectMany(a => a.DescendantNodes().OfType<AssignmentExpressionSyntax>()).ToDictionary(a => Texte(a.Left.DescendantNodes().OfType<LiteralExpressionSyntax>().First()), a => Texte(a.Right)) ?? [],
+                    .SelectMany(a => a.DescendantNodes().OfType<AssignmentExpressionSyntax>()).ToDictionary(a => Texte(a.Left.DescendantNodes().OfType<LiteralExpressionSyntax>().First()), a => RigV3.Serveur.Import.Conversion.EnType(Texte(a.Right))) ?? [],
             });
         }
         return cartes;

@@ -9,8 +9,8 @@ namespace RigV3.Serveur.Import;
 ///
 /// Les tables a identifiant gardent l'identifiant V2 comme cle (colonne V2 -> Id, et la meme sous IdV2) : des tables encore en v2 les
 /// visent par lui (DECISION_JUDICIAIRE.DCJDC_ID_APPAF_PRONONCER). Les listes ont leur code unique, comme ref. Le controle compte les lignes
-/// de chaque table V2, relit chaque lien (l'appel -> son audience ; l'audience -> son greffier, dans ref) et le JOUR de chaque audience
-/// (<see cref="CarteTable.Jours"/>). Aucun montant (decimal(19,4)) ni numero legal dans ce sous-domaine.
+/// de chaque table V2, relit chaque lien (l'appel -> son audience ; l'audience -> son greffier, dans ref) et chaque valeur, dont le JOUR de
+/// chaque audience (<see cref="ControleValeurs"/>). Aucun montant (decimal(19,4)) ni numero legal dans ce sous-domaine.
 /// Ce qui a ete decide et mesure : docs/reconstruction/modele-v3/audiences.md.
 /// </summary>
 public sealed class ReglesAudiences : IReglesImport
@@ -156,7 +156,7 @@ public static class Audiences
             ("AUDNC_ID_JUG", "IdJuge"), ("AUDNC_ID_PRQTR", "IdParquetier"), ("AUDNC_ID_GRASS", "IdGreffierAssermente"),
             ("AUDNC_CODE_CABINET", "Cabinet"), ("AUDNC_ETAT_CABINET", "EtatCabinet"), ("AUDNC_TOP_DIFFUSION", "EstDiffusee"),
             ("AUDNC_DATE_DIFFUSION", "DiffuseeLe"), ("AUDNC_NON_DISPONIBLE_WEB", "EstNonDisponibleWeb")
-        ]) { Liens = ["IdGreffierAssermente"], Jours = ["DateAudience"] },
+        ]) { Liens = ["IdGreffierAssermente"] },
         new("AUDIENCE_CABINET_SUPPRIMEE", "AudienceSupprimee", "AUDNCS_ID_AUDNCS",
         [
             ("AUDNCS_ID_AUDNCS", "Id"), ("AUDNCS_ID_AUDNC", "IdAudience"), ("AUDNCS_AUDIENCE", "EstAudience"),
@@ -169,7 +169,7 @@ public static class Audiences
             ("AUDNCS_DATE_DIFFUSION_CENTRALISATION_AUDIENCE", "CentraliseeLe"), ("AUDNCS_NON_DISPONIBLE_WEB", "EstNonDisponibleWeb"),
             ("AUDNCS_TOP_DIFFUSION", "EstDiffusee"), ("AUDNCS_DATE_DIFFUSION", "DiffuseeLe"),
             ("AUDNCS_AUTEUR_SUPPRESSION", "SupprimeePar"), ("AUDNCS_DATE_SUPPRESSION", "SupprimeeLe")
-        ]) { Liens = ["IdGreffierAssermente"], Jours = ["DateAudience"] },
+        ]) { Liens = ["IdGreffierAssermente"] },
         new("APPEL_AFFAIRE", "AppelAffaire", "APPAF_ID_APPAF",
         [
             ("APPAF_ID_APPAF", "Id"), ("APPAF_ID_INSTN", "IdInstance"), ("APPAF_NUM_ORDRE", "NumeroOrdre"),
