@@ -1,3 +1,4 @@
+<!-- fix-ok: notice écrite en plusieurs temps : passe 1 au lot 19, passe 2 (code) au lot 25 -->
 # Phase 3 — les bancs rouges d'avant le plan (lot 19, plan-78e3a1ea)
 
 18/12/2026, poste d'arthur.lepley, copie de `D:\Sources\MaquetteV3` sur `origin/main` (`d0f45599`), sans le travail
@@ -44,3 +45,56 @@ ou la source qu'il relit aujourd'hui, et son contrôle garde sa force (contre-é
 - Écrire sur SQL-DEV (déployer `GENERER_NUMERO`) : interdit par le plan.
 - Le carnet `R\carnet` : absent (décision du chef) ; JRCI est à y ranger dans NUM-009.
 - La lecture de `EDI_GREFFE` (NUM-021) reste refusée au compte de ce poste, comme le dit déjà le banc (« RESTE »).
+
+## Passe 2 — code (lot 25, 21/12/2026)
+
+Le juge final du plan a refusé : `.\tests.ps1` complet rendait 1 sur main avec 14 bancs rouges. Ce lot traite les 7 qui viennent du
+code ; les autres (ParcoursComplet, Actualites, CouvertureV2, Echanges, Editions, NumerotationSeries, SoclePassage) sont au lot suivant.
+Copie partie d'`origin/main` (`39734fc6`), main (`84639461`) fusionné au départ (`64080f34` ; seul conflit :
+`docs\reconstruction\couverture-v2\dependances-v2.md`, ligne de bilan de main et paragraphe de re-mesure d'origin gardés tous les deux).
+Bisections jouées dans une copie séparée sur main, de `ee802df2` (réunion du lot 22, bancs verts) à `84639461`, une ligne
+`ECHEC` du banc par signature.
+
+| Banc | Rouge avant (commande, code, échecs) | Cause prouvée | Commit fautif | Correction | Vert après, contre-épreuve |
+|---|---|---|---|---|---|
+| GedCheck, SimuEdiCheck | `dotnet build tests\<banc>\<banc>.csproj` : code 1, `error CS0246` `Pont\FicheInformationsDossier.cs(329,16)` `ErreurServeur` introuvable | la fiche attrape `ErreurServeur` (défini dans `Pont\ClientServeur.cs:33`), fichier absent des deux `.csproj` | `731bbf4d` (conv-2937, origin), seul commit qui ajoute `catch (ErreurServeur erreur)` (`git log -S`) | `Pont\ClientServeur.cs` lié dans les deux `.csproj`, code de l'application inchangé | `.\tests.ps1 GedCheck` code 0 (avec EditionsGed et PersistanceGed), `.\tests.ps1 SimuEdiCheck` code 0 |
+| SaisieCheck | même `CS0246` ; une fois compilé, code 1, **3 échecs** que la panne cachait | (a) « chaque saisie passe par l'historique » : 306 caractères entre `case "saisir":` et l'appel à `Saisir(` (choix du bloc sur la ligne principale), fenêtre du banc 300 ; (b, c) l'écran non maquetté posé dans un panneau : titre `rig-nonmaq__titre rig-zone__titre`, texte `{motif?.trim() ? motif : "Cet ecran n'est pas encore disponible."}` | (a) `731bbf4d` ; (b, c) `4f34b24f` (conv-2917, origin) — changements voulus | `ClientServeur.cs` lié ; `tests\SaisieCheck\Program.cs` : l'appel à `Saisir` cherché dans le corps du `case` (jusqu'au `case` suivant) ; les deux contrôles lisent le balisage du panneau, mêmes exigences | code 0. Contre-épreuves : `Saisir` remplacé par `Modifier` dans le `case` → rouge ; libellé remplacé par le code et motif par « ? » dans `EcranNonMaquette.tsx` → rouge 2 |
+| EcransMainBaseCheck | sur main `84639461` : `.\tests.ps1 EcransMainBaseCheck` code 1, **9 échecs** (Commandes web : « Commande inaccessible pour cet agent ou ce greffe », « Contrôle impossible : la base du greffe ne fournit pas toutes les données nécessaires aux certificats ») | les données du banc précèdent deux règles voulues de NéoRIG : le contrôle de délivrance des certificats lit des tables que le jeu n'avait pas ; le contrôle d'accès exige le droit `PROC_COMMANDES_WEB` de l'agent et le greffe de la commande (`CMDWB_CODE_GREFFE`) | bisection : `daf4571d` vert → **`d814751b`** (conv-2961) 2 échecs ; `1f385ff7` 2 → **`53cce24f`** (conv-2961) 8 « Commande inaccessible » | déjà faite côté origin par **`f430466f`** (Raphaël VILAIN, 21/12, lot 1 plan-1a31064e : agent avec le droit, greffe de chaque commande, tables du contrôle de délivrance), absente de main ; elle y entre par ce lot. Aucun changement ici | copie du lot (main + origin) : code 0, 90 s |
+| OngletsCheck | `.\tests.ps1 OngletsCheck` code 1, **27 échecs** « la pastille d'onglet de … a sa couleur (.rig-vonglet__verbe--…) » | la pastille colorée de l'onglet est remplacée par le dessin de son opération ; les règles `.rig-vonglet__verbe--<teinte>` sont retirées de `wwwroot\rig-accueil.css`, et `web\src\plan\Onglets.test.tsx` est réécrit dans le même commit : changement voulu, banc périmé | bisection : `4e6b0850` vert → **`0c7ca71e`** (conv-3004) rouge 27 | `tests\OngletsCheck\Program.cs` : chaque opération du menu (`MenuAccueil.Moments`) a son dessin dans `DESSINS_HAUT` (`web\src\accueil\nouveau\illustrationsBarre.tsx`, par son titre ou son domaine, règle de `cleOnglet`), et l'onglet passe par `cleOnglet(onglet.verbe)` | code 0. Contre-épreuve : clé `compta` renommée et `cleOnglet` retiré de `Onglets.tsx` → rouge 16 |
+| SocleSupervisionCheck | `.\tests.ps1 SocleSupervisionCheck` code 1, **1 échec** SOC-017 CA03 sur 3 endroits : `BodaccAnnonces.cs:1028`, `EcrivainEcran.cs:565`, `AutomateCommandesWeb.cs:221` | les 8 `catch` de l'analyse DCA du lot 19 ne sont plus relevés (fichiers repris par le plan DCA le 19/12, dernier : `cb0c52be`). Les 3 restants ne perdent pas l'erreur : les deux premiers la passent au délégué `signaler` de l'appelant, qui fait `LogError` (`ModuleEcransGeneres.cs:152`, `AutomateCommandesWeb.cs:169`) ; le troisième la garde dans `erreurs`, écrite au journal technique après la boucle (`BodaccAnnonces.cs:1038-1040`). Le détecteur ne suivait pas ces détours | détecteur ; l'endroit BODACC vient de `731bbf4d` | `tests\SocleSupervisionCheck\Program.cs` (`Avalement`) : il suit l'erreur jusqu'au journal. (1) Délégué : chaque appel de la méthode passe à cette place un délégué qui journalise. (2) Liste : une boucle, dans sa portée et après le `catch`, journalise chaque élément. Deux témoins acceptés, deux jumeaux sans journal refusés | code 0. Contre-épreuve dans le code : les deux délégués vidés et la boucle BODACC sur `erreurs.Take(0)` → les 3 endroits nommés, rouge |
+| SocleIdentiteCheck | `.\tests.ps1 SocleIdentiteCheck` code 1, **2 échecs** : SOC-001 CA08 et son jumeau (4 trouvées sur 2) | `Base\migrations\REC-013_vidiged-base.sql:26` et `:30` (`VIDB_PWD_BD`, `VIDB_PWD_DIRECT`), seules colonnes de mot de passe des migrations (`grep` sur `Base\migrations`) | `REC-013` (lot 20 du plan-0b5d53ce, 04/12) | **choix hors de ce lot, non corrigé** : voir ci-dessous | reste rouge |
+
+### SocleIdentiteCheck : le choix à faire, et par qui
+
+Constat (commandes de ce lot) :
+- `grep -rln VIDB_PWD Serveur Pont Metier Contrats Outils Lanceur` → un seul lecteur : `Serveur\Recopie\ReprisePiecesNumerisees.cs:166`
+  (`CatalogueAsync`, mot de passe déchiffré à la clé de RIG v2). Il n'est appelé que par la commande du jour J
+  `RigV3.Transfert pieces --v3 … --greffe … --exploitation` (`Outils\Transfert\LigneDeCommande.cs:127`) et par deux bancs.
+- À l'exécution, la V3 ne lit plus VidiGED : `Serveur\Socle\EcransGeneres\TitreExecutoireV2.cs` ne cite le catalogue qu'en commentaire
+  (lignes 21-23), depuis le lot 1 du plan-e7d4ca9f.
+- Ce lecteur a été écrit aujourd'hui par ce plan (`d00eac77`, Raphaël VILAIN, 21/12), qui est encore en cours (`f430466f`, `57758081`,
+  `58059fb3` le même jour). Le catalogue est recopié de `COMMUN_RIG` par `RigV3.Transfert commun` (`Serveur\Recopie\RepriseCommune.cs`).
+
+Retirer les deux colonnes, c'est décider **où la reprise des pièces prend le compte VidiGED au jour J** :
+- **A** : `RigV3.Transfert pieces` lit le catalogue dans `COMMUN_RIG` de la V2 au moment du transfert. La V3 ne garde rien. Il faut une
+  migration qui retire `VIDB_PWD_BD` et `VIDB_PWD_DIRECT`, `RepriseCommune` sans ces colonnes, et les jeux de `EcransGeneresBaseCheck`
+  (`Program.cs:707`) et `SansV2Check` (`Program.cs:491`) à revoir. C'est du code seul.
+- **B** : le compte Windows du service de transfert lit VidiGED, sans mot de passe nulle part. Le droit est à poser par l'exploitation
+  d'Amitel sur chaque serveur VidiGED. Les colonnes sont retirées comme en A.
+- **C** : le catalogue chiffré reste dans la V3 jusqu'à la reprise des pièces, puis `Base\v2\coupure.sql` l'efface. CA08 reste alors
+  un écart accepté sur une base neuve, à écrire dans le banc avec sa date de fin.
+
+Qui décide : Raphaël VILAIN (reprise V2→V3 et plan-e7d4ca9f, dont c'est le code du jour), avec arthur.lepley. En cas de B, l'exploitation
+d'Amitel pose le droit. Ce lot ne l'a pas tranché : le code visé change aujourd'hui sous un autre plan, et A comme C engagent la sécurité
+du jour J.
+
+### Après
+
+| | Commande | Résultat |
+|---|---|---|
+| Bancs du lot | `.\tests.ps1 <banc>`, un par un, sur l'état final | GedCheck 0, SaisieCheck 0, SimuEdiCheck 0, EcransMainBaseCheck 0, OngletsCheck 0, SocleSupervisionCheck 0 ; SocleIdentiteCheck 1 (choix ci-dessus) |
+| Compilation | `.\compiler.ps1` | code 0 (application, serveur, TypeScript) |
+
+Commits du lot : `64080f34` (fusion de main), `e27e6519` (Ged, Saisie, SimuEdi), `6b2f059b` (Onglets), `cda77850` (Supervision).
+La ligne de bilan de `dependances-v2.md` reprend les chiffres de main (105 ; 62 / 24 / 0 / 19). Sur le fichier fusionné,
+`CouvertureV2Check` mesure 110 ; 63 / 27 / 0 / 20 (code 1, à cause de ses inventaires). Ce banc est celui du lot suivant.
