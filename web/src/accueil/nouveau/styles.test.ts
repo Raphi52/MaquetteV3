@@ -32,3 +32,27 @@ describe('la feuille du nouvel accueil', () => {
     expect(lues.filter((c) => !posees.includes(c) && !locales.includes(c) && !['visee', 'bec'].includes(c))).toEqual([])
   })
 })
+
+/** Les regles de la feuille : leurs selecteurs (coupes aux virgules hors parentheses) et leur corps. */
+const regles = [...feuille.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, tete, corps]) => ({
+  selecteurs: tete!.split(/,(?![^(]*\))/).map((s) => s.replace(/\s+/g, ' ').trim()),
+  corps: corps!.replace(/\s+/g, ' '),
+}))
+/** Le dernier fond pose sur ce selecteur exact. */
+const fond = (selecteur: string) => regles.filter((r) => r.selecteurs.includes(selecteur)).map((r) => /(?:^|;)\s*background:([^;]+)/.exec(r.corps)?.[1]?.trim()).filter(Boolean).at(-1)
+
+// Demande du 21/12/2026 (conv-3025) : le lisere du dock autour des widgets, de la recherche et des onglets, et en sombre
+// les widgets a la couleur du dock plutot qu'a leur propre fond.
+describe('le lisere et la couleur du dock', () => {
+  it('le meme lisere entoure le dock, les widgets, la recherche et les onglets', () => {
+    const lisere = regles.find((r) => r.selecteurs.includes('.na-dock::before'))
+    expect(lisere?.selecteurs).toEqual(expect.arrayContaining(['.na-w::before', '.na-tete .rig-recherche--fixe::after', '.rig-vonglet::before']))
+    expect(lisere?.corps).toContain('linear-gradient(100deg, var(--na-metal-1)')
+  })
+
+  it('en sombre, les widgets ont la couleur du dock', () => {
+    expect([fond('.rig-na--nuit .na-w'), fond('.rig-na--tableau.rig-na--nuit .na-w')])
+      .toEqual([fond('.na-dock'), fond('.rig-na--tableau.rig-na--nuit .na-dock')])
+    expect(fond('.na-dock')).toBeTruthy()
+  })
+})

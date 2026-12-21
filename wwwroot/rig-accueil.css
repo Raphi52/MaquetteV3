@@ -3383,7 +3383,8 @@
   border-radius: 15px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 66%, transparent), color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 52%, transparent));
   backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: inset 0 1px 0 var(--rig-verre-spec, rgba(255, 255, 255, .45)), inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 24%, var(--rig-bord)), 0 4px 11px var(--rig-verre-ombre, rgba(20, 24, 35, .12));
+  /* Son bord : le lisere du dock (rig-nouvel-accueil.css, .rig-vonglet::before, conv-3025). */
+  box-shadow: 0 4px 11px var(--rig-verre-ombre, rgba(20, 24, 35, .12));
   color: var(--rig-texte-2);
   font-size: var(--rig-fs-dense); cursor: pointer;
   user-select: none; touch-action: none; white-space: nowrap;
@@ -3392,13 +3393,13 @@
 .rig-vonglet:hover {
   color: var(--rig-texte);
   background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 86%, transparent), color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 74%, transparent));
-  box-shadow: inset 0 1px 0 var(--rig-verre-spec, rgba(255, 255, 255, .6)), inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 52%, var(--rig-bord)), 0 5px 14px var(--rig-verre-ombre, rgba(20, 24, 35, .16));
+  box-shadow: 0 5px 14px var(--rig-verre-ombre, rgba(20, 24, 35, .16));
 }
-/* L'onglet actif brille en galet nacre lumineux cercle d'or (1,5 px) avec aura douce. */
+/* L'onglet actif brille en galet nacre lumineux avec aura douce ; son lisere est celui de tous les onglets. */
 .rig-vonglet--actif,
 .rig-vonglet--actif:hover {
   background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 95%, transparent), color-mix(in srgb, var(--rig-or-clair) 24%, color-mix(in srgb, var(--rig-verre-surf, var(--rig-surface)) 92%, transparent)));
-  box-shadow: inset 0 1px 0 var(--rig-verre-spec, rgba(255, 255, 255, .75)), inset 0 0 0 1.5px var(--rig-or), 0 5px 16px color-mix(in srgb, var(--rig-or) 30%, transparent);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--rig-or) 30%, transparent);
   color: var(--rig-texte);
   height: 30px;
   z-index: 1;
@@ -3412,7 +3413,7 @@
    il passe au-dessus des autres et ne s anime pas, sinon il trainerait. */
 .rig-vonglet--suit {
   position: relative; z-index: 2; transition: none; cursor: grabbing;
-  box-shadow: inset 0 0 0 1.5px var(--rig-or), 0 10px 24px rgba(0, 0, 0, .28);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .28);
 }
 .rig-vonglet__titre {
   flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;

@@ -31,10 +31,11 @@ export const StyleIllustrations = memo(function StyleIllustrations() {
   return <style>{tons('.rig-tcw .tcw-dessin', habit) + styles}</style>
 })
 
-/** Les memes couleurs pour les dessins de la barre du haut (onglets, maison, Jarvitel : conv-3004), hors de l'accueil. */
+/** Les memes couleurs pour les dessins de la barre du haut (onglets, maison, Jarvitel : conv-3004), hors de l'accueil,
+ *  et pour le lisere du dock autour de chaque onglet (.rig-vonglet::before, conv-3025). */
 export const StyleDessinsBarre = memo(function StyleDessinsBarre() {
   const habit = useSyncExternalStore(suivreTheme, palette)
-  return <style>{tons('.rig-dessin-barre', habit)}</style>
+  return <style>{tons('.rig-dessin-barre,.rig-vonglet', habit)}</style>
 })
 
 export const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'

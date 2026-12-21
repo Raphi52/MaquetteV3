@@ -36,7 +36,8 @@ describe('IconeHaut : la barre du haut', () => {
     expect(inconnu!.dataset.dessin).toBe('feuille')
     const css = render(<StyleDessinsBarre />).container.querySelector('style')!.textContent!
     for (const nom of ['--na-metal-3:', '--na-encre:', '--na-papier:']) expect(css, nom).toContain(nom)
-    expect(css.startsWith('.rig-dessin-barre{')).toBe(true)
+    // Les onglets aussi : le lisere du dock les entoure avec les metaux du theme (conv-3025).
+    expect(css.startsWith('.rig-dessin-barre,.rig-vonglet{')).toBe(true)
   })
 
   it('un onglet prend le dessin du bouton qui range son operation, ou celui de son domaine regroupe', () => {

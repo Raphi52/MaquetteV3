@@ -116,8 +116,10 @@
 .rig-na--tableau .na-milieu { margin-top: calc(var(--na-u) * 1.3); }
 .rig-na--tableau .na-tete .rig-recherche--fixe::before,
 .rig-na--tableau .na-dock { background: color-mix(in srgb, var(--na-surface) 76%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.25) brightness(1.18); }
+/* En sombre, les widgets prennent ce verre du dock, prefere a leur propre fond (conv-3025). */
 .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before,
-.rig-na--tableau.rig-na--nuit .na-dock { background: color-mix(in srgb, var(--na-surface) 66%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.2) brightness(.62); }
+.rig-na--tableau.rig-na--nuit .na-dock,
+.rig-na--tableau.rig-na--nuit .na-w { background: color-mix(in srgb, var(--na-surface) 66%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.2) brightness(.62); }
 
 /* ---------- La recherche : la barre de l'accueil, a la taille des widgets ---------- */
 .na-tete { position: relative; z-index: 8; flex: none; }
@@ -129,9 +131,11 @@
   border-radius: calc(var(--na-u) * 1.2);
   font-size: calc(var(--na-u) * 1.36);
   background: color-mix(in srgb, var(--na-surface) 94%, transparent);
-  box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet), 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .12);
+  box-shadow: 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .12);
 }
-.na-tete .rig-recherche--fixe:focus-within { box-shadow: inset 0 0 0 calc(var(--na-u) * .16) var(--na-accent), 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .18); }
+/* Le lisere du dock (plus bas) se fait plus epais et prend l'accent quand on tape. */
+.na-tete .rig-recherche--fixe:focus-within { box-shadow: 0 calc(var(--na-u) * .5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .18); }
+.na-tete .rig-recherche--fixe:focus-within::after { padding: calc(var(--na-u) * .16); background: var(--na-accent); }
 .na-tete .rig-recherche--fixe > span:first-child { font-size: calc(var(--na-u) * 1.9) !important; color: var(--na-accent-texte) !important; }
 .na-tete .rig-recherche__saisie { font-size: inherit; color: var(--na-texte); }
 .na-tete .rig-recherche__saisie::placeholder { color: var(--na-second); opacity: 1; }
@@ -343,11 +347,18 @@
   display: flex;
   padding: 0 calc(var(--na-u) * 1.4);
   border-radius: calc(var(--na-u) * 2.7);
-  background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent));
   box-shadow: 0 calc(var(--na-u) * .7) calc(var(--na-u) * 2) rgba(var(--na-ombre), .24);
 }
-/* Son lisere de nacre : un trait, pour que le socle puisse devenir du verre. */
-.na-dock::before {
+/* Sa couleur, que les widgets prennent aussi en sombre (conv-3025). */
+.na-dock,
+.rig-na--nuit .na-w { background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent)); }
+/* Son lisere de nacre : un trait, pour que le socle puisse devenir du verre. Il entoure aussi les widgets, la
+   recherche et les onglets du haut (conv-3025) ; les onglets recoivent les metaux du theme par StyleDessinsBarre
+   (commandesWeb/Illustrations.tsx), hors de l'accueil. */
+.na-dock::before,
+.na-w::before,
+.na-tete .rig-recherche--fixe::after,
+.rig-vonglet::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -357,6 +368,10 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
+/* Sous les dessins qui mordent sur le bord du widget. */
+.na-w::before { z-index: -1; }
+/* Hors de l'accueil, pas d'unite --na-u : le trait des onglets (30 px de haut) se donne en pixels. */
+.rig-vonglet::before { padding: 1.5px; }
 .na-page .na-touche { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; width: min-content; min-width: calc(var(--na-u) * 3.5); padding: calc(var(--na-u) * .2) 0 0; font-size: calc(var(--na-u) * .98); line-height: 1.02; text-align: center; white-space: nowrap; transition: transform .14s cubic-bezier(.2, .8, .3, 1); }
 .na-page .na-touche:focus-visible { outline: 0; }
 .na-touche:focus-visible .na-touche__rond { outline: calc(var(--na-u) * .2) solid var(--na-accent); outline-offset: calc(var(--na-u) * .15); border-radius: calc(var(--na-u) * .5); }
@@ -504,7 +519,7 @@
   cursor: grab;
   touch-action: none;
   background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
-  box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-1) 45%, transparent), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.9) rgba(var(--na-ombre), .2);
+  box-shadow: 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.9) rgba(var(--na-ombre), .2);
   transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1), box-shadow .2s, opacity .2s;
   animation: na-arriver .4s cubic-bezier(.2, .8, .25, 1) backwards;
 }
@@ -566,8 +581,7 @@
 .rig-na--nuit .na-w {
   --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
   --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
-  background: radial-gradient(90% 100% at 25% 20%, color-mix(in srgb, var(--na-metal-2) 7%, transparent), transparent 80%), var(--na-surface);
-  box-shadow: inset 0 0 0 calc(var(--na-u) * .09) color-mix(in srgb, var(--na-metal-3) 34%, transparent), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
+  box-shadow: 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
 }
 /* Nature morte : le verre laisse passer les fleurs. Seule la peinture sous le
    verre est assombrie, les textes et les couleurs d'alerte restent nets. */
