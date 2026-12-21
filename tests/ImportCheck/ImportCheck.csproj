@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Banc de l'IMPORT A SENS UNIQUE d'une base RIG v2 dans le modele neuf de la base V3 (lot 3 du plan plan-ed72ac5b, 21/12/2026) :
+       un domaine d'essai declare dans le banc, une base V2 jetable fabriquee par le banc, l'import et son controle des ecarts, et les
+       contre-epreuves (ligne perdue, montant change, numero legal change : chacune un ecart nomme et un code non nul).
+       Il lui faut le SQL Server du poste (docker compose up -d, racine du depot). En tete de Program.cs : ce que chaque controle prouve. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ImportCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Outils/Import/RigV3.Import.csproj" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+
+</Project>
