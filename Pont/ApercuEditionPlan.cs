@@ -121,8 +121,8 @@ public static partial class EcranGenere
     private static async Task<DocumentEdition> LireDocumentAsync(ClientServeur serveur, string greffe, int idEdition, string effet, CancellationToken ct)
     {
         // Une minute REDA que RIG v2 n'a pas produite : le serveur envoie de quoi l'assembler, le Word du poste en fait le .doc
-        // (Pont\AssemblageMinuteReda.cs ; lot 4 du plan-e9308773).
-        try { return await AssemblageMinuteReda.DocumentAssembleAsync(await serveur.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition), ct), ct); }
+        // (Pont\AssemblageMinuteReda.cs ; lot 4 du plan-e9308773) et le serveur la range en GED (lot 5 du plan-e7d4ca9f).
+        try { return await DocumentEditionAsync(serveur, greffe, idEdition, ct); }
         catch (ErreurServeur e) { return new DocumentEdition("", null, null, MotifDuRefus(e) ?? $"Le serveur de RIG n'a pas rendu le document ({e.CodeHttp})."); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {

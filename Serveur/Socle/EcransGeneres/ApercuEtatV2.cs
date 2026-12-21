@@ -90,8 +90,11 @@ internal static class ApercuEtatV2
             etat = Lire(r.IsDBNull(0) ? null : r.GetString(0), liste);
         }
         if (etat is null) return null;
-        // Une maquette que la V3 fabrique elle-meme (Socle/Editions, lot 4 du plan-72560f4a) : le vrai document plutot que le tableau generique.
-        if (await Editions.MaquettesV3.DocumentAsync(baseGreffe, liste, ct) is { } document) return document;
+        // Une maquette que la V3 fabrique elle-meme (Socle/Editions, lot 4 du plan-72560f4a) : le vrai document plutot que le tableau generique ;
+        // range en GED et lie a l'edition, comme le service d'edition de RIG v2 range l'etat genere (lot 5 du plan-e7d4ca9f, ProductionV3). Le
+        // tableau generique, lui, n'est qu'un apercu de la V3 : il n'entre pas en GED.
+        if (await Editions.MaquettesV3.DocumentAsync(baseGreffe, liste, ct) is { } document)
+            return await Editions.ProductionV3.RangerFabriqueAsync(baseGreffe, idEdition, document, ct);
         var nom = NomFichier(etat.Titre, idEdition);
         if (!EstUneLecture(etat.Requete)) return new DocumentEdition(nom, null, null, PasUneLecture);
         var (colonnes, lignes, tronque) = await LignesAsync(baseGreffe, etat.Requete, ct);

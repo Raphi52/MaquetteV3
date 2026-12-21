@@ -14,7 +14,9 @@ using UglyToad.PdfPig;
 //     archive ZIP decompressee ; un PDF lu mot a mot avec ses positions, un Word .doc par son texte) ;
 //   - le banc compare CHAMP PAR CHAMP (les valeurs que l'edition imprime, lues au meme endroit dans les deux documents), puis MOT A MOT (le
 //     multi-ensemble des mots des deux documents : un mot de trop ou de moins, de l'un ou de l'autre cote, est un ecart nomme).
-// Les PDF de la V3 sont ecrits dans %TEMP%\EditionsCheck pour les regarder.
+// Les PDF de la V3 sont ecrits dans %TEMP%\EditionsCheck\<instant>-<processus> pour les regarder.
+// Puis le CIRCUIT DU DOCUMENT (Production.cs, lot 5 du plan-e7d4ca9f) : une facture, un Kbis et une minute produits par la V3 sont ranges en GED, lies a
+// leur demande comme RIG v2, et relus par « Visualiser » sans refabrication, sur une copie ecrivable de la base V3 (RIGV3_SQL).
 // Il lui faut le SQL Server Docker et la copie de dev completee des affaires de reference (Outils\Repetition\DonneesDev.cs, EditionsDeReference ;
 // « .\donnees-dev.ps1 -Completer »), et l'acces en lecture a RIG_DEV. Sans eux : rouge, avec la raison. 0 = vert.
 
@@ -43,7 +45,10 @@ internal static partial class Programme
             Console.WriteLine("ECHEC : copie de dev absente (RIGV3_DONNEES_DEV ou %LOCALAPPDATA%\\RigV3\\donnees-dev.json).");
             return 1;
         }
-        var sortie = Path.Combine(Path.GetTempPath(), "EditionsCheck");
+        // Un dossier par passage : un Word d'automatisation reste ouvert d'un passage coupe (ou un passage voisin) tient ses fichiers, et le passage
+        // suivant mourait sur « being used by another process » (mesure le 21/12/2026 : aspose-4427164-v3.docx, trois WINWORD /Automation des 20 et
+        // 21/12 encore vivants).
+        var sortie = Path.Combine(Path.GetTempPath(), "EditionsCheck", $"{DateTime.Now:yyyyMMdd-HHmmss}-{Environment.ProcessId}");
         Directory.CreateDirectory(sortie);
         await using var v3 = new SqlConnection(dev.Connexion);
         await using var v2 = new SqlConnection(Rigdev);
@@ -62,6 +67,7 @@ internal static partial class Programme
         if (SeulementDocumentsWord) return await SeulementDocumentsWordAsync(v3, v2, sortie);
         if (SerieProcessus) return await SerieProcessusAsync(v3, v2, sortie);
         if (SeulementKbis) { await KbisAsync(v3, v2, sortie); return Echecs.Count == 0 ? 0 : 1; }
+        if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
         await CourrierLrarAsync(v3, v2);
         if (Environment.GetCommandLineArgs().Contains("--lrar") || SeulementImprimeLrar) return Echecs.Count == 0 ? 0 : 1;
 
@@ -73,7 +79,15 @@ internal static partial class Programme
         await DocumentsWordAsync(v3, v2, sortie);
         await ModelesHtmlProcessusAsync(v3, v2, sortie);
         await KbisAsync(v3, v2, sortie);
+        await ProductionAsync(dev, v2, sortie);
+        return Bilan();
+    }
 
+    /// <summary>Le circuit du document seul (Production.cs) : « --production ».</summary>
+    private static bool SeulementProduction => Environment.GetCommandLineArgs().Any(a => a.Equals("--production", StringComparison.OrdinalIgnoreCase));
+
+    private static int Bilan()
+    {
         Console.WriteLine();
         Console.WriteLine(Echecs.Count == 0 ? $"VERT : {_controles} controles, 0 echec." : $"ROUGE : {Echecs.Count} echec(s) sur {_controles} controles.");
         return Echecs.Count == 0 ? 0 : 1;

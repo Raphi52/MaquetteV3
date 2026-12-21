@@ -46,20 +46,37 @@ public static partial class EcranGenere
     /// <summary>Le document lu sur <paramref name="serveur"/> ; un format qu'aucune visionneuse n'ouvre part a <paramref name="ouvrir"/>
     /// (le fichier ecrit sur le poste).</summary>
     public static Task<VueDocumentEdition> OuvrirEditionAsync(ClientServeur? serveur, string? greffe, int idEdition, Action<string> ouvrir)
-        => OuvrirAsync(serveur, greffe, g => RoutesEcransGeneres.DocumentEditionPour(g, idEdition), idEdition.ToString(CultureInfo.InvariantCulture), ouvrir);
+        => OuvrirAsync(serveur, greffe, (s, g) => DocumentEditionAsync(s, g, idEdition), idEdition.ToString(CultureInfo.InvariantCulture), ouvrir);
+
+    /// <summary>
+    /// Le document de l'edition <paramref name="idEdition"/> tel que le poste le montre : celui du serveur, ou -- une minute REDA non produite,
+    /// envoyee en paquet -- la minute que le Word du poste assemble (AssemblageMinuteReda.DocumentAssembleAsync), RENVOYEE au serveur qui la range
+    /// dans la GED et la lie a l'edition, comme le service d'edition de RIG v2 (POST RoutesEcransGeneres.DocumentEdition, ProductionV3.RangerMinuteAsync ;
+    /// lot 5 du plan-e7d4ca9f) : le prochain « Visualiser » la relit sans la refaire. Les deux entrees de « Visualiser » y passent (le tableau des
+    /// editions et l'apercu, Pont\ApercuEditionPlan.cs). Un refus du serveur leve <see cref="ErreurServeur"/>, comme la lecture.
+    /// </summary>
+    internal static async Task<DocumentEdition> DocumentEditionAsync(ClientServeur serveur, string greffe, int idEdition, CancellationToken ct = default)
+    {
+        var route = RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition);
+        var lu = await serveur.LireAsync<DocumentEdition>(route, ct);
+        var document = await AssemblageMinuteReda.DocumentAssembleAsync(lu, ct);
+        if (lu.Type != PaquetMinuteReda.Type || document.Contenu is not { Length: > 0 }) return document;
+        return await serveur.EnvoyerAsync<DocumentEdition, DocumentEdition>(route, document, ct);
+    }
 
     /// <summary>Le fichier de la piece numerisee <paramref name="guid"/>, lu dans la GED de RIG V3 (lot 1 du plan-e7d4ca9f) ; ouvert comme
     /// le document d'une edition.</summary>
     public static Task<VueDocumentEdition> OuvrirPieceNumeriseeAsync(ClientServeur? serveur, string? greffe, Guid guid, Action<string> ouvrir)
-        => OuvrirAsync(serveur, greffe, g => RoutesEcransGeneres.DocumentNumeriseePour(g, guid), guid.ToString("N"), ouvrir);
+        => OuvrirAsync(serveur, greffe, (s, g) => s.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentNumeriseePour(g, guid)), guid.ToString("N"), ouvrir);
 
-    private static async Task<VueDocumentEdition> OuvrirAsync(ClientServeur? serveur, string? greffe, Func<string, string> route, string prefixe, Action<string> ouvrir)
+    private static async Task<VueDocumentEdition> OuvrirAsync(ClientServeur? serveur, string? greffe, Func<ClientServeur, string, Task<DocumentEdition>> lire,
+                                                            string prefixe, Action<string> ouvrir)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new VueDocumentEdition("erreur", "RIG n'est pas branché sur la base d'un greffe : aucun document à ouvrir.", null);
         DocumentEdition document;
-        // Une minute REDA non produite arrive en paquet : le Word du poste l'assemble ici aussi (AssemblageMinuteReda.DocumentAssembleAsync).
-        try { document = await AssemblageMinuteReda.DocumentAssembleAsync(await serveur.LireAsync<DocumentEdition>(route(greffe))); }
+        // Une minute REDA non produite arrive en paquet : le Word du poste l'assemble et le serveur la range (DocumentEditionAsync).
+        try { document = await lire(serveur, greffe); }
         catch (ErreurServeur e) { return new VueDocumentEdition("erreur", MotifDuRefus(e) ?? Motif(e, serveur, greffe), null); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return new VueDocumentEdition("erreur", Motif(e, serveur, greffe), null); }
         if (document.Contenu is not { Length: > 0 } contenu) return new VueDocumentEdition("erreur", document.Motif ?? "Le document est vide.", null);
