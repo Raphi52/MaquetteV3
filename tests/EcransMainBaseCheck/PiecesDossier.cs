@@ -264,6 +264,15 @@ internal static class BancPieces
             $"pièces : chacune dit son dépôt, sa formalité ou sa demande ({Un("jointe-62").Origine} ; {Un("edition-200").Origine})");
         exiger(Un("edition-200").Document is { Edition: 200, Extension: "pdf" } && Un("edition-201").Document is { Edition: null } && Un("bodacc-50").Document!.Adresse == "https://www.bodacc.fr/annonce/1",
             "pièces : seul un document dont le fichier est dans la base s'ouvre par son identifiant");
+        // Son jumeau : la pièce de l'édition 201, reprise dans la GED de la base V3 (une ligne qui porte son fichier sous le même GUID,
+        // PiecesNumerisees.ResoudreAsync), est en base et s'ouvre par son édition. La ligne est retirée aussitôt : la route et le pont
+        // ci-dessous relisent l'arbre d'avant.
+        await Executer(b.Connexion, """
+            INSERT INTO v2.GED_RIG SELECT 'DOC201R', 'PDF', NULL, @p, 'reprise.pdf', 2, GDRG_GUID_VIDIGED FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'DOC201';
+            """, ("@p", pdf));
+        var repris = (await LecturePiecesDossier.LireAsync(cn, "2022B00001", CancellationToken.None))!.SelectMany(Tous).Single(e => e.Cle == "edition-201").Document;
+        await Executer(b.Connexion, "DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'DOC201R';");
+        exiger(repris is { Etat: EtatDocument.Base, Edition: 201 }, $"pièces : une pièce numérisée reprise dans la GED de RIG V3 s'ouvre par son édition (vu : {repris?.Etat} / {repris?.Edition})");
         exiger(await LecturePiecesDossier.LireAsync(cn, "2022B00003", CancellationToken.None) is { Length: 5 } vide && vide.All(r => r.Elements.Length == 0), "un dossier sans pièce : ses cinq rubriques, vides");
         exiger(await LecturePiecesDossier.LireAsync(cn, "2026B09999", CancellationToken.None) is null, "un numéro que la base n'a pas : aucune pièce");
 

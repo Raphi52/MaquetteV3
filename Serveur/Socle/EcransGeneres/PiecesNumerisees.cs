@@ -105,7 +105,9 @@ public static class PiecesNumerisees
     /// <summary>
     /// Les pieces des lectures de dossier (LecturePiecesDossier, LectureDossierJudiciaire) que RIG v2 a numerisees (<see
     /// cref="EtatDocument.VidiGed"/>, leur GUID dans <see cref="DocumentLu.Numerisee"/>) : celles dont la GED de la base V3 porte le fichier
-    /// passent <see cref="EtatDocument.Base"/> et s'ouvrent par leur GUID ; les autres restent nommees comme non reprises.
+    /// passent <see cref="EtatDocument.Base"/> et s'ouvrent par leur GUID (une edition, par son id : EditionsV2.DocumentAsync) ; les autres
+    /// restent nommees comme non reprises, sans id d'edition : <see cref="DocumentLu.Edition"/> n'existe que pour un fichier en base
+    /// (tests/EcransMainBaseCheck/PiecesDossier.cs, « seul un document dont le fichier est dans la base s'ouvre par son identifiant »).
     /// </summary>
     public static async Task<ElementLu[]> ResoudreAsync(SqlConnection baseGreffe, ElementLu[] elements, CancellationToken ct)
     {
@@ -114,10 +116,11 @@ public static class PiecesNumerisees
                                   .Select(d => d!.Numerisee!.Value).ToList();
         if (guids.Count == 0) return elements;
         var enGed = await EnGedAsync(baseGreffe, guids, ct);
-        if (enGed.Count == 0) return elements;
         ElementLu Changer(ElementLu e) => e with
         {
-            Document = e.Document is { Etat: EtatDocument.VidiGed, Numerisee: { } g } d && enGed.Contains(g) ? d with { Etat = EtatDocument.Base } : e.Document,
+            Document = e.Document is { Etat: EtatDocument.VidiGed, Numerisee: { } g } d
+                ? enGed.Contains(g) ? d with { Etat = EtatDocument.Base } : d with { Edition = null }
+                : e.Document,
             Elements = [.. e.Elements.Select(Changer)],
         };
         return [.. elements.Select(Changer)];

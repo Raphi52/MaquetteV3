@@ -40,7 +40,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                                         string Connexion, ClientServeur Client, HttpClient Http, JsonSerializerOptions Json, string Greffe,
                                         DateTime Jour)
 {
-    private Task Sql(string sql) => ExecuterSql(sql, [("@aujourdhui", Jour)]);
+    private Task Sql(string sql) => ExecuterSql(sql, [("@aujourdhui", Jour), ("@g", Greffe)]);
 
     private void Exiger(bool ok, string quoi) => Verifier(ok, quoi);
 
@@ -53,6 +53,22 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     }
 
     private Task<string> Journal() => Valeur("SELECT COUNT(*) FROM soc.Journal");
+
+    /// <summary>Le flux XML recu avec une commande de certificat, au format de RIG_DEV (tests/CommandesWebCheck/BaseAutomate.cs) : la
+    /// livraison des documents (sans elle, le controle de delivrance refuse : « Livraison absente ou illisible »), le produit et le SIREN.</summary>
+    private static byte[] Flux(string reference, string produit, string siren) => System.Text.Encoding.UTF8.GetBytes($"""
+        <?xml version="1.0" encoding="utf-8"?>
+        <documentParIdentifiantCommande>
+          <identifiantCommande><referenceCommande>{reference}</referenceCommande></identifiantCommande>
+          <coordonneesLivraison>
+            <adresseLigne1>ETUDE PARCOURS L7</adresseLigne1><adresseLigne3>7 RUE DU PARCOURS</adresseLigne3>
+            <codePostal>13520</codePostal><bureauDistributeur>PARADOU</bureauDistributeur><codePays>FR</codePays>
+          </coordonneesLivraison>
+          <document><identifiantSuiviCommande>{reference}-1</identifiantSuiviCommande>
+            <identifiantDocument><typeDeProduit>{produit}</typeDeProduit><siren>{siren}</siren></identifiantDocument><nbExemplaires>1</nbExemplaires>
+          </document>
+        </documentParIdentifiantCommande>
+        """);
 
     private async Task<(HttpStatusCode Statut, ResultatGeste? R)> Route(string route, GesteEcran geste)
     {
@@ -72,25 +88,34 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     // Sur le dossier 2700001 « ALPHA BASE SARL » de Program.cs. Les tables que le geste ecrit, aux types de RIG_DEV ; le compteur DMD
     // des jeux (PROC_CNI.sql). L'entree qui rend la section rouge si l'ecriture etait fausse : la commande SANS la case « Guichet »
     // (frmGestionImprimante.cs:221-224) -- sans cette garde, elle serait ecrite sans client ni lettre d'envoi.
+    //
+    // Les tables d'edition qu'ecrivent Terminer (D) et la validation d'un certificat (C, qui joue avant D), aux types de RIG_DEV : la
+    // premiere section jouee les cree, une seule definition pour les deux.
+    private const string TablesEdition = """
+        IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AUTRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AUTRE int NULL;
+        IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
+            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
+                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
+        IF OBJECT_ID('v2.LIGNE_EDITION') IS NULL
+            CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
+                LGEDT_ID_UTLST int NULL, LGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, LGEDT_TRANSMISSION varchar(20) NOT NULL,
+                LGEDT_DESTINATION_PHYSIQUE varchar(50) NULL, LGEDT_NUM_ORDRE smallint NOT NULL, LGEDT_NOMBRE smallint NOT NULL,
+                LGEDT_SCEAU varchar(255) NULL, LGEDT_IMP_BAC varchar(10) NULL, LGEDT_RECTO_VERSO bit NOT NULL);
+        -- Les etats d'une ligne, que l'ecrivain des lignes d'edition pose toujours (LignesEditionV2.cs:48-56), et son destinataire.
+        IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ETAT_EDT') IS NULL
+            ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_ID_INFDS int NULL;
+        """;
     private async Task RequisitionsAsync()
     {
+        await Sql(TablesEdition);
         await Sql("""
             IF COL_LENGTH('v2.AFFAIRE', 'AFFRE_ID_UTLST_CREATION') IS NULL ALTER TABLE v2.AFFAIRE ADD AFFRE_ID_UTLST_CREATION int NULL;
             IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AFFRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AFFRE int NULL;
-            IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_AUTRE') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_AUTRE int NULL;
             IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
             IF OBJECT_ID('v2.COMMANDE') IS NULL
                 CREATE TABLE v2.COMMANDE (CMMDE_ID_CMMDE int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, CMMDE_DATE datetime NOT NULL,
                     CMMDE_TYPE varchar(10) NULL, CMMDE_QTE smallint NULL, CMMDE_ID_DMND int NULL, CMMDE_ID_DSRCS int NULL, CMMDE_ID_NINSC int NULL,
                     CMMDE_PROVENANCE varchar(10) NULL, CMMDE_GUICHET bit NULL);
-            IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
-                CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-                    PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
-            IF OBJECT_ID('v2.LIGNE_EDITION') IS NULL
-                CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
-                    LGEDT_ID_UTLST int NULL, LGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, LGEDT_TRANSMISSION varchar(20) NOT NULL,
-                    LGEDT_DESTINATION_PHYSIQUE varchar(50) NULL, LGEDT_NUM_ORDRE smallint NOT NULL, LGEDT_NOMBRE smallint NOT NULL,
-                    LGEDT_SCEAU varchar(255) NULL, LGEDT_IMP_BAC varchar(10) NULL, LGEDT_RECTO_VERSO bit NOT NULL);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
             """);
@@ -307,7 +332,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
 
     // ============================================================ C. METTRE EN ATTENTE ET VALIDER UNE COMMANDE WEB (EcritureCommandesWeb.cs)
     // Apres Lot20.cs (qui cree COMMANDE_WEB sans les colonnes du traitement) : 3700401 et 3700404 a traiter (A), 3700402 deja en attente
-    // (T), 3700403 validee (V) ; 3700407, un certificat de non-faillite (famille 5) d'ALPHA BASE SARL (dossier 2700001 de Program.cs), a
+    // (T), 3700403 validee (V) ; 3700407, un certificat de non-faillite (famille 5) de L7 OMEGA WEB SARL (dossier 3700501, sans procedure collective), a
     // valider par l'ecran. Ce que Valider ecrit (CMDWB_ID_DMND, DEMANDE et AFFAIRE, compteur DMD), aux types de RIG_DEV.
     private async Task CommandesWebAsync()
     {
@@ -321,14 +346,82 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
             """);
+        // Le CONTROLE DE DELIVRANCE des certificats, rejoue par le serveur avant Valider (DecisionsCommandesWeb.cs, commit 6ac61261) : ce
+        // qu'il lit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, 21/12/2026). Sans une de ces tables ou colonnes, il
+        // refuse tout certificat (« Contrôle impossible : la base du greffe ne fournit pas toutes les données... »). Les reglages et les
+        // maquettes sont ceux de RIG_DEV (PARAMETRAGE et CODE_MODELE_DOC lus le 21/12/2026).
+        // fix-ok: causes mesurees le 21/12/2026 (banc rouge de 9 echecs) -- le controle d'acces du 20/12 (53cce24f : droit PROC_COMMANDES_WEB,
+        // CMDWB_CODE_GREFFE) masquait ce controle de delivrance (6ac61261) ; les donnees du banc ne portaient ni l'un ni l'autre.
+        await Sql(TablesEdition);
+        await Sql("""
+            IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_FLUX varbinary(max) NULL;
+            IF OBJECT_ID('v2.INFO_DESTINATAIRE') IS NULL
+                CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
+                    INFDS_DATE_EN_TETE datetime NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL,
+                    INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CODE_POSTAL varchar(9) NULL, INFDS_LOCALITE_POSTALE varchar(35) NULL, INFDS_CLIENT bit NULL);
+            IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PROCEDURE_COLLECTIVE ADD PRCLL_NUMERO_SOURCE varchar(40) NULL;
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(30) NULL;
+            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(30) NULL;
+            IF OBJECT_ID('v2.MENTION_OBSERVATION') IS NULL
+                CREATE TABLE v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS int NULL, MNTOB_ID_OBSRC int NULL, MNTOB_CODE_MENTION varchar(10) NULL, MNTOB_DIFFUSABLE bit NULL);
+            IF OBJECT_ID('v2.CODE_MENTION') IS NULL
+                CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEMENTIO_TYPE_MENTION varchar(10) NULL);
+            IF OBJECT_ID('v2.ETABLISSEMENT') IS NULL
+                CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NULL, ETBLS_ID_NINSC int NULL,
+                    ETBLS_TYPE_ADRESSE varchar(5) NULL, ETBLS_SUPPRIME bit NULL, ETBLS_ID_ADRBS int NULL);
+            IF OBJECT_ID('v2.TYPE_ADRESSE') IS NULL
+                CREATE TABLE v2.TYPE_ADRESSE (R_TYPEADRESS_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEADRESS_ANCIEN_ETABLISSEMENT bit NULL);
+            IF OBJECT_ID('v2.INFO_GREFFE') IS NULL CREATE TABLE v2.INFO_GREFFE (CODE_GREFFE_POURADRESSE varchar(4) NULL);
+            IF OBJECT_ID('v2.COMMUNE') IS NULL
+                CREATE TABLE v2.COMMUNE (R_COMMUNE_CODE_INSEE varchar(6) NULL, R_COMMUNE_COMMUNE varchar(70) NULL, R_COMMUNE_LOCALITE_POSTALE varchar(70) NULL,
+                    R_COMMUNE_CODE_POSTAL varchar(6) NULL, R_COMMUNE_CODE_GREFFE varchar(4) NULL, R_COMMUNE_CODE_PERIME bit NULL);
+            IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
+                CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
+            IF OBJECT_ID('v2.PASSAGE_CFE') IS NULL CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_DATE_CFE datetime NULL);
+            IF OBJECT_ID('v2.EVENEMENT_RCS') IS NULL
+                CREATE TABLE v2.EVENEMENT_RCS (EVNRC_ID_ACTRC int NULL, EVNRC_NUM_ORDRE smallint NULL, EVNRC_CODE_EVENEMENT_RCS varchar(5) NULL, EVNRC_DATE_EFFET datetime NULL);
+            INSERT INTO v2.TYPE_ADRESSE SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_ADRESSE WHERE R_TYPEADRESS_VALEUR = 'SPM');
+            INSERT INTO v2.CODE_MODELE_DOC SELECT v.c, v.l FROM (VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI'), ('ACNF_1_IMP', 'Certificat de non faillite'),
+                ('7CNO_6_IMP', 'Non opp réd. capital sans dépôt')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MODELE_DOC WHERE R_CODEMODELE_VALEUR = v.c);
+            INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT v.c, v.c, v.v FROM (VALUES ('NOM_FICHIER_SIGNATURE', 'Signature'),
+                ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'sceau-et-signature'), ('CMDWEB_MAQUETTE_CNO_RC_SANS_OPERATION', '7CNO_6_IMP'),
+                ('REQUI_EDITION', '0')) AS v (c, v)
+            WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = v.c);
+            """);
         await Sql("""
             INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
-                CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT)
-            VALUES (3700401, 'L7-CW-1', 'L7-CW-1-1', DATEADD(hour, 8, @aujourdhui), 2, 'ET-CP', 'IG', '437000001', 'L7 ALPHA WEB', NULL, 'A', NULL, NULL),
-                   (3700402, 'L7-CW-2', 'L7-CW-2-1', DATEADD(hour, 7, @aujourdhui), 2, 'ET-CP', 'IG', '437000002', 'L7 BETA WEB', NULL, 'T', 'Deja', NULL),
-                   (3700403, 'L7-CW-3', 'L7-CW-3-1', DATEADD(hour, 6, @aujourdhui), 2, 'ET-CP', 'IG', '437000003', 'L7 GAMMA WEB', NULL, 'V', NULL, @aujourdhui),
-                   (3700404, 'L7-CW-4', 'L7-CW-4-1', DATEADD(hour, 5, @aujourdhui), 2, 'ET-CP', 'IG', '437000004', 'L7 DELTA WEB', NULL, 'A', NULL, NULL),
-                   (3700407, 'IG-L7CW7', 'L7-CW-7-1', DATEADD(hour, 9, @aujourdhui), 5, 'FA-CF', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL);
+                CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_CODE_GREFFE)
+            VALUES (3700401, 'L7-CW-1', 'L7-CW-1-1', DATEADD(hour, 8, @aujourdhui), 2, 'ET-CP', 'IG', '437000001', 'L7 ALPHA WEB', NULL, 'A', NULL, NULL, @g),
+                   (3700402, 'L7-CW-2', 'L7-CW-2-1', DATEADD(hour, 7, @aujourdhui), 2, 'ET-CP', 'IG', '437000002', 'L7 BETA WEB', NULL, 'T', 'Deja', NULL, @g),
+                   (3700403, 'L7-CW-3', 'L7-CW-3-1', DATEADD(hour, 6, @aujourdhui), 2, 'ET-CP', 'IG', '437000003', 'L7 GAMMA WEB', NULL, 'V', NULL, @aujourdhui, @g),
+                   (3700404, 'L7-CW-4', 'L7-CW-4-1', DATEADD(hour, 5, @aujourdhui), 2, 'ET-CP', 'IG', '437000004', 'L7 DELTA WEB', NULL, 'A', NULL, NULL, @g),
+                   (3700407, 'IG-L7CW7', 'L7-CW-7-1', DATEADD(hour, 9, @aujourdhui), 5, 'FA-CF', 'IG', '437000501', 'L7 OMEGA WEB SARL', NULL, 'A', NULL, NULL, @g);
+            """);
+        await ExecuterSql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700407;", [("@x", Flux("IG-L7CW7", "FA-CF", "437000501"))]);
+        // Le certificat de non-faillite de 3700407 vise L7 OMEGA WEB SARL (dossier 3700501), SANS procedure collective : le dossier 2700001
+        // de Program.cs en porte trois (2700201-2700203), et le controle de delivrance de NeoRIG y refuse ce certificat (« Rattachement ou
+        // diffusion de la procédure collective à vérifier. », mesure le 21/12/2026). Son siege (SPM) est dans le ressort du greffe (COMMUNE) :
+        // aucune reserve, donc aucune confirmation a demander a l'agent.
+        await Sql("""
+            SET IDENTITY_INSERT rec.Adresse ON;
+            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo)
+            VALUES (3700501, '7', 'RUE', 'DU PARCOURS L7', '13520', 'PARADOU', 'FRA', 'C');
+            SET IDENTITY_INSERT rec.Adresse OFF;
+            SET IDENTITY_INSERT rec.Entreprise ON;
+            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire)
+            VALUES (3700501, '437000501', '', 'L7 OMEGA WEB SARL', 'RL', 'C', 0);
+            SET IDENTITY_INSERT rec.Entreprise OFF;
+            SET IDENTITY_INSERT rec.DossierRcs ON;
+            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
+                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
+                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
+            VALUES (3700501, 3700501, 'B1', '2020B37050', '437000501', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_ID_ADRBS)
+            VALUES (3700501, 3700501, NULL, 'SPM', 0, 3700501);
+            INSERT INTO v2.COMMUNE (R_COMMUNE_CODE_INSEE, R_COMMUNE_COMMUNE, R_COMMUNE_LOCALITE_POSTALE, R_COMMUNE_CODE_POSTAL, R_COMMUNE_CODE_GREFFE,
+                R_COMMUNE_CODE_PERIME) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', @g, 0);
             """);
         Task<string> Commande(int id) => Valeur($"SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '(null)'), '|', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '(null)')) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}");
         GesteEcran Attente(int id, string? motif) => new(TypeGeste.Decider, [id.ToString()],
@@ -387,24 +480,30 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                    && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3000401") == "A" && await Journal() == journalSans,
                 $"pont Commandes web, etat d'endettement au debiteur retenu : la marche « Débiteur » est faite, Valider reste ferme par les types (flux XML non lu), rien d'ecrit (« {sansTypes.Message?.Texte} »)");
 
-            // 3700407, un certificat de non-faillite : son dossier concerne (2700001, par le SIREN), le certificat pre-coche, l'edition ;
+            // 3700407, un certificat de non-faillite : son dossier concerne (3700501, par le SIREN), le certificat pre-coche, l'edition ;
             // Valider part au serveur, la liste relue n'a plus la commande a traiter.
             var faillite = await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Choisir", V(3700407));
-            Exiger(faillite.Panneau?.Rapprochement is { Debiteur: false, Entites: [{ Gestion: "2019B27001" }] },
+            Exiger(faillite.Panneau?.Rapprochement is { Debiteur: false, Entites: [{ Gestion: "2020B37050" }] },
                 $"pont Commandes web : le dossier concerne de 3700407 est lu en base ({faillite.Panneau?.Rapprochement?.Message})");
-            await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Retenir", V(SessionCommandesWeb.CleDossier(2700001)));
+            await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Retenir", V(SessionCommandesWeb.CleDossier(3700501)));
             var validee = await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Decider", V("Valider"));
-            // Validee, mais ses documents non edites (aucun flux recu) : AVERTISSEMENT, pas succes (CommandesWebViewModel.cs:2377-2383 de NéoRIG ;
-            // lot 2 du plan-d8defb72, 03/12/2026 -- ce controle attendait le vert que NéoRIG ne donne pas).
-            Exiger(validee.Message is { Severite: "avertissement", Texte: var texteValide } && texteValide.StartsWith("Commande IG-L7CW7 validée et rattachée au dossier 2019B27001", StringComparison.Ordinal)
-                   && texteValide.Contains("ses documents n'ont pas été édités", StringComparison.Ordinal)
+            // Un certificat se valide AVEC ses documents, ou pas du tout : sans eux, « Certificats non édités : ... Aucune validation enregistrée. »
+            // (EcritureCommandesWeb.cs:341-342, commit d814751b du 20/12/2026, NéoRIG 75b5223b3). L'ancienne attente de ce controle, « validee,
+            // mais ses documents n'ont pas ete edites (aucun flux recu) » en avertissement (lot 2 du plan-d8defb72), decrit un cas qui n'existe
+            // plus : sans flux, le controle de delivrance refuse avant (« Livraison absente ou illisible »). Valider rend donc le succes, la
+            // lettre d'envoi et le certificat en file d'edition, un exemplaire chacun, sur la demande CMD_WEB validee.
+            Exiger(validee.Message is { Severite: "succes", Texte: var texteValide } && texteValide.StartsWith("Commande IG-L7CW7 validée et rattachée au dossier 2020B37050", StringComparison.Ordinal)
+                   && texteValide.Contains("2 document(s) dans la file des éditions : lettre d'envoi REQUI, Certificat de non faillite.", StringComparison.Ordinal)
                    && await Valeur("""
                        SELECT CONCAT(c.CMDWB_ETAT, '|', d.DMND_CODE_PROSS, '|', d.DMND_ETAT_DEMANDE, '|', CAST(d.DMND_EN_COURS AS int), '|', d.DMND_ID_DSRCS, '|',
-                                     d.DMND_NUM_INDICATIF, '|', d.DMND_NOM)
+                                     d.DMND_NUM_INDICATIF, '|', d.DMND_NOM, '|',
+                                     (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_NOMBRE_EXEMPLAIRE), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)
+                                      FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.DMND_ID_DMND))
                        FROM v2.COMMANDE_WEB AS c JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700407
-                       """) == $"V|CMD_WEB|V|0|2700001|2019B27001|Infogreffe - N° L7CW7 du {Jour:dd/MM/yyyy}"
+                       """) == $"V|CMD_WEB|V|0|3700501|2020B37050|Infogreffe - N° L7CW7 du {Jour:dd/MM/yyyy}|EFORMA1_3_IMP:1,ACNF_1_IMP:1"
                    && validee.Lignes.All(l => l.Id != 3700407),
-                $"pont Commandes web, Valider : ecrit par le serveur sur le dossier retenu (demande CMD_WEB validee, dossier 2700001, nom sans le prefixe IG-), la liste relue n'a plus la commande a traiter (« {validee.Message?.Texte} »)");
+                $"pont Commandes web, Valider : ecrit par le serveur sur le dossier retenu (demande CMD_WEB validee, dossier 3700501, nom sans le prefixe IG-, "
+                + $"lettre et certificat en file d'edition), la liste relue n'a plus la commande a traiter (« {validee.Message?.Texte} »)");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }
 
@@ -415,10 +514,12 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS) VALUES (3700402, 'L7RECEP', 'Q', 1, 'CMD_WEB');
             UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = 3700402 WHERE CMDWB_ID_CMDWB = 3700402;
             INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
-                CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT)
-            VALUES (3700405, 'L7-CW-5', 'L7-CW-5-1', DATEADD(hour, 4, @aujourdhui), 2, 'ET-CP', 'MAN', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL),
-                   (3700406, 'L7-CW-6', 'L7-CW-6-1', DATEADD(hour, 3, @aujourdhui), 13, 'CNO', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL);
+                CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_CODE_GREFFE)
+            VALUES (3700405, 'L7-CW-5', 'L7-CW-5-1', DATEADD(hour, 4, @aujourdhui), 2, 'ET-CP', 'MAN', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, @g),
+                   (3700406, 'L7-CW-6', 'L7-CW-6-1', DATEADD(hour, 3, @aujourdhui), 13, 'CNO-RC', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, @g),
+                   (3700408, 'L7-CW-8', 'L7-CW-8-1', DATEADD(hour, 2, @aujourdhui), 2, 'ET-CP', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, '9218');
             """);
+        await ExecuterSql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700406;", [("@x", Flux("L7-CW-6", "CNO-RC", "412700001"))]);
         GesteEcran Validation(int id, string? dossier) => new(TypeGeste.Decider, [id.ToString()],
             dossier is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier }) { Nom = "Valider" };
         Task<string> Validation3700402() => Valeur("""
@@ -443,6 +544,15 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // elle est refusee au mot pres de NeoRIG (CommandesWebErrors.SaisieAuGuichet, TraiterCommandeWebService.cs:422-425).
         await RefusValider("saisie au guichet 3700405 seule", 3700405, "2700001", RejetCommandesWeb.SaisieAuGuichet);
         await RefusValider("certificat de non-opposition 3700406", 3700406, "2700001", EcritureCommandesWeb.SansControleDelivrance);
+        // Le controle d'acces (AdressesCommandesWeb.AutoriseAsync et CMDWB_CODE_GREFFE, commit 53cce24f) : l'agent du banc SANS le droit
+        // PROC_COMMANDES_WEB (retire de son role le temps du geste), puis une commande adressee a un AUTRE greffe (3700408, code 9218),
+        // sont refuses au mot pres, rien d'ecrit. Leur jumeau accepte suit : 3700402 sur le dossier 2700001, droit rendu, ce greffe.
+        const string AccesRefuse = "Commande inaccessible pour cet agent ou ce greffe.";
+        await Sql("DELETE FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = 'PROC_COMMANDES_WEB';");
+        try { await RefusValider("commande 3700402 par un agent sans le droit PROC_COMMANDES_WEB", 3700402, "2700001", AccesRefuse); }
+        finally { await Sql("INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'PROC_COMMANDES_WEB');"); }
+        await RefusValider("commande 3700408 d'un autre greffe (9218)", 3700408, "2700001", AccesRefuse);
+        await Sql("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3700408;");
         var jValider = await Journal();
         var (sValide, rValide) = await Route(RoutesTraitementCommandesWeb.Valider, Validation(3700402, "2700001"));
         var lue = await Validation3700402();
@@ -459,10 +569,12 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             var panneau = (await EcranCommandesWeb.AgirAsync(Client, Greffe, relue.Session, "Choisir", V(3700401))).Panneau;
             Exiger(panneau is { MotifAttente: "Piece manquante L7" },
                 $"pont Commandes web : relue dans une session neuve, la commande 3700401 est sous « En attente » avec son motif ({panneau?.MotifAttente ?? "absente"})");
-            await EcranCommandesWeb.AgirAsync(Client, Greffe, relue.Session, "ChoisirOnglet", V("Validee"));
-            var validee = (await EcranCommandesWeb.AgirAsync(Client, Greffe, relue.Session, "Choisir", V(3700407))).Panneau;
+            // Absente de l'onglet, la session refuse de la choisir (ArgumentException) : le controle echoue sans arreter le banc.
+            var ongletValidees = await EcranCommandesWeb.AgirAsync(Client, Greffe, relue.Session, "ChoisirOnglet", V("Validee"));
+            var validee = ongletValidees.Lignes.Any(l => l.Id == 3700407)
+                ? (await EcranCommandesWeb.AgirAsync(Client, Greffe, relue.Session, "Choisir", V(3700407))).Panneau : null;
             Exiger(validee is { Etat.Libelle: "Validée", Traitee: { Rejetee: false, Rattachement: { } rattachement } }
-                   && rattachement.StartsWith("Rattachée au dossier 2019B27001 · demande n° ", StringComparison.Ordinal) && rattachement.Length > "Rattachée au dossier 2019B27001 · demande n° ".Length,
+                   && rattachement.StartsWith("Rattachée au dossier 2020B37050 · demande n° ", StringComparison.Ordinal) && rattachement.Length > "Rattachée au dossier 2020B37050 · demande n° ".Length,
                 $"pont Commandes web : relue dans une session neuve, 3700407 est « Validée », rattachee au dossier par la demande de sa validation ({validee?.Traitee?.Rattachement ?? "absente"})");
         }
         finally { EcranCommandesWeb.Fermer(relue.Session); }

@@ -640,7 +640,9 @@ public sealed partial class SessionCommandesWeb
             choix.CertificatDOpposition, choix.SousTypes.Count, EnBase, FluxIllisibles.Contains(c.Id), c.TypesRecus.Length,
             // Hors base seulement : le controle de delivrance lit la demonstration (TraitementCommandes.Entites).
             () => TraitementCommandes.ControlerNonOpposition(c) is { Issue: IssueDelivrance.Rejet } controle ? controle.Motif : null,
-            ControleBase: () => c == Selection && decision is not null ? decision.Refus : SansControleDelivrance));
+            // La meme raison que le cadre « Controle de delivrance » (VueNonOpposition) : sans dossier retenu, le controle n'a rien a lire.
+            ControleBase: () => c == Selection && decision is not null ? decision.Refus
+                : retenue is null ? EscalierCommande.DossierNonRetenu : SansControleDelivrance));
         if (SurCertificat(c) && retenue is not null)
         {
             var refus = c != Selection || decision is null ? SansControleDelivrance : decision.Refus;
