@@ -1,13 +1,133 @@
 # Couverture de RIG v2 par la V3 — inventaire rejouable
 
-Relevé du 19/12/2026 (lot 1 du plan-72560f4a « Finir la V3 pour couper la base V2 — première passe mesurée », fil conv-2849), re-mesuré à la
-fin de la passe 1 (lots 7 et 10 de ce plan), puis **re-mesuré à la fin de la passe 2** par le lot 9 du plan-e9308773 « passe 2 : éditions et
-échanges » (fil conv-2910, 19/12/2026 au soir), et **recalé par le lot 13** de ce plan (fil conv-2913, 20/12/2026) après les corrections des
-lots 11 (PROC_DCA) et 12 (retours La Poste, VidiGED), puis **re-mesuré à la fin de la passe 3** par le lot 9 du plan-5c192605
-« passe 3, minutes REDA et LRAR » (fil conv-3021, 20/12/2026 au soir). But : savoir, élément par élément, ce que la V3 doit encore faire pour qu'on puisse
-couper la base V2 d'un greffe au jour J.
+## Passe 4 du 21/12/2026 — peut-on couper la base V2 ?
 
-## Les chiffres par famille : fin de passe 1 → fin de passe 2 → fin de passe 3
+<!-- fix-ok: chiffres de la passe 4 remesurés par `.\tests.ps1 CouvertureV2 -Detail` (code 0, 21/12/2026) : reprise 22 restantes dont 0 P1, dépendances 24 restantes dont 20 P1, total P1 1 025 ; feu vert code 4 lu dans repetition-jour-j.md (lot 7). -->
+
+**Non. La coupure est refusée (code 4).** Les 26 tables prioritaires ont maintenant une règle définitive.
+Il reste 22 tables provisoires. La reprise des paramètres d’échange a été refusée. Les 20 dépendances
+prioritaires ne sont pas toutes des connexions à l’ancienne base. Certaines correspondent à des fonctions
+encore assurées par RIG v2 ou à une comparaison qui manque.
+
+[Déroulé et codes de sortie de la répétition](repetition-jour-j.md) · [Dépendances](dependances-v2.md) ·
+[Règles de transfert](reprise.md) · [Écrans](ecrans.md) · [Traitements](traitements.md) · [Éditions](editions.md)
+
+### Couverture mesurée
+
+`.\tests.ps1 CouvertureV2 -Detail` a rendu **0** sur `39734fc6` (lots 1 à 6 de `plan-e7d4ca9f`, fil conv-3042).
+Ce code valide la cohérence de l’inventaire. La décision de coupure dépend aussi du transfert et des essais.
+Le taux exclut les éléments sans objet. Pour un traitement ou une édition, « couvert » exige que la V3
+produise le résultat depuis sa base et le compare sans écart à RIG v2 sur la même affaire.
+
+| Famille | Éléments | Couvert | Partiel | Absent | Sans objet | Taux | Couverts en passe 3 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Écrans — codes PROC_ | 437 | 93 | 104 | 196 | 44 | 23,7 % | 93 |
+| Écrans — processus du catalogue | 502 | 39 | 60 | 403 | 0 | 7,8 % | 39 |
+| Traitements — programmes | 123 | 1 | 12 | 92 | 18 | 1,0 % | 1 |
+| Traitements — échanges | 12 | 0 | 5 | 7 | 0 | 0,0 % | 0 |
+| Éditions — maquettes Crystal | 548 | 3 | 74 | 471 | 0 | 0,5 % | 3 |
+| Éditions — modèles MAQUETTE | 1 096 | 135 | 218 | 743 | 0 | 12,3 % | 135 |
+| Éditions — codes lot 1 | 59 | 2 | 10 | 47 | 0 | 3,4 % | 2 |
+| Reprise — tables | 863 | 840 | 22 | 0 | 1 | 97,4 % | 492 |
+| Dépendances à la base V2 | 104 | 60 | 24 | 0 | 20 | 71,4 % | 59 |
+| **Total** | **3 744** | **1 173** | **529** | **1 959** | **83** | **32,0 %** | **824** |
+
+Le taux passe de **22,5 % à 32,0 %**. Les 349 lignes couvertes en plus sont les 348 règles de transfert et
+le pont de numérotation. Deux lignes ont rejoint l’inventaire, le lecteur `PiecesNumerisees.cs` (partiel)
+et le script `coupure.sql` (sans objet en fonctionnement courant).
+
+### Ce qui reste à terminer
+
+Le reste additionne les lignes « partiel » et « absent ». P1 désigne les usages les plus critiques
+(usage × gravité ≥ 6), P2 les scores de 3 à 5, P3 ceux de 1 à 2 et P4 ceux sans usage observé.
+Les neuf familles ont toutes leurs priorités renseignées.
+
+| Famille | P1 | P2 | P3 | P4 | Reste | P1 / reste en passe 3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Écrans — codes PROC_ | 74 | 7 | 27 | 192 | 300 | 74 / 300 |
+| Écrans — processus du catalogue | 241 | 52 | 93 | 77 | 463 | 241 / 463 |
+| Traitements — programmes | 38 | 14 | 49 | 3 | 104 | 38 / 104 |
+| Traitements — échanges | 11 | 1 | 0 | 0 | 12 | 11 / 12 |
+| Éditions — maquettes Crystal | 1 | 0 | 0 | 544 | 545 | 1 / 545 |
+| Éditions — modèles MAQUETTE | 583 | 0 | 29 | 349 | 961 | 583 / 961 |
+| Éditions — codes lot 1 | 57 | 0 | 0 | 0 | 57 | 57 / 57 |
+| Reprise — tables | 0 | 3 | 6 | 13 | 22 | 26 / 370 |
+| Dépendances à la base V2 | 20 | 4 | 0 | 0 | 24 | 20 / 24 |
+| **Total** | **1 025** | **81** | **204** | **1 178** | **2 488** | **1 051 / 2 836** |
+
+**Dépendances P1, 20 → 20.** Le pont `pont-v3.sql` est désormais retiré à la coupure. Le nouveau lecteur
+`PiecesNumerisees.cs` compte en P1 tant que la reprise de pièces réelles reste à comparer. Le détail explique
+pourquoi le retrait des lectures directes de VidiGED ne change pas le total.
+
+| Fonctions encore partielles | P1 | Ce qu’il reste à prouver ou à réaliser |
+|---|---:|---|
+| Pièces numérisées | 10 | Les écrans lisent désormais la GED de la V3. Reprendre les fichiers VidiGED et comparer les scans sur les mêmes affaires. |
+| Actes INPI | 1 | Le PDF se lit en V3. L’original du dépôt 1956558 manque pour la comparaison. |
+| Éditions | 5 | « Visualiser » range les documents fabriqués en GED et les relie à leur demande. D’autres modèles, l’impression et l’envoi restent à terminer. |
+| BODACC, CFE, messages de traitement | 3 | Retours DILA et autres destinataires, émission de la liasse REGENT, Kbis XML complet et corrections. |
+| Retours LRAR | 1 | Les paramètres sont lus dans `commun.RIG_PARAMETRE` de la V3, vide sur la copie répétée faute de REC-016. Les statuts La Poste viennent encore de la base commune du centre d’impression. |
+| **Total** | **20** | |
+
+### Répétition du jour J sur le port 14347
+
+Le transfert depuis une copie fraîche de `RIG_DEV` a rendu **0** sans les paramètres d’échange.
+Les 862 tables transférées représentent 1 017 752 lignes, sans rejet. Le contrôle a comparé 286 731 lignes
+sans écart. **Le feu vert reste rouge (code 4)**, avec une seule base sur 40, une copie réduite,
+22 règles provisoires et aucun retard de recopie mesuré. Avec `--echanges`, le transfert rend **1** (REC-016).
+
+La V2 d’essai a été mise hors ligne, les quatre objets de numérotation retirés et le nom de la V2 vidé
+au catalogue. Le serveur a répondu 200, BODACC activé en sortie locale uniquement. Aucun envoi réel.
+
+- **Éditions 0** (1 466 contrôles) et **SansV2 0**. La facture, le Kbis et la minute REDA sont archivés
+  et relus sans doublon. Les 10 gabarits de test de 3899 ont été repris au transfert, ceux de 3801 manquent.
+- **ParcoursComplet 1** sur les jeux du test. Avant et après la coupure, **165 réussites sur 193**
+  et les mêmes 28 échecs.
+- **Échanges 1** sur la copie coupée. Le test lit la V2 comme référence. Sur le témoin séparé en lecture seule,
+  **code 1** aussi, avec 11 dépôts sur 14 et l’acte INPI 1956558 absent. Après complément des seules
+  bases de comparaison, **code 0** (350 contrôles). Le PDF de cet acte est reconstitué et la plieuse utilise un jeu fabriqué.
+
+### Ce qui empêche encore de couper la base V2
+
+- **Reprise incomplète.** Les 22 tables provisoires sont bloquantes même sans P1. La copie du 1er décembre
+  n’a que 860 tables. Elle est désormais refusée faute des trois tables de signature. Toute répétition doit
+  partir d’une source à jour. La reprise des paramètres d’échange (REC-016) exige en plus une copie locale
+  autorisée de `COMMUN_RIG`. La base commune neuve de la V3 ne fournit pas cette référence.
+  La table `commun.RIG_PARAMETRE` est vide sur la V3 obtenue. Dans la GED de cette copie réduite,
+  4 219 des 4 247 lignes portant un identifiant VidiGED n’ont ni fichier ni PDF. Il reste à reprendre
+  et à vérifier les pièces originales.
+- **Arrêt par greffe.** Le lot 6 a mesuré l’erreur 2627 dès le deuxième greffe dont on vide `BaseV2` sur
+  un même serveur. La comparaison nocturne continue aussi de programmer les greffes coupés et produit une
+  fausse alerte. L’arrêt par horaires du serveur de test affecterait tous les greffes d’un serveur partagé.
+- **Fonctions manquantes.** Les 1 025 P1 comprennent 641 éditions, 315 écrans, 38 programmes, 11 échanges et
+  20 dépendances. Aucun des 12 partenaires n’est entièrement couvert. Une archive rangée en GED ne prouve
+  ni l’impression, ni l’envoi, ni la réception par le partenaire.
+
+### Priorités de la passe 5
+
+1. **Rendre la coupure possible greffe par greffe.** Garder un état de coupure distinct du nom de la base,
+   exclure les greffes coupés de la comparaison de nuit, vérifier la recherche nationale et la réimportation
+   du catalogue. Prouver la coupure de deux greffes sur une instance tout en laissant un troisième en recopie.
+2. **Finir la reprise.** Traiter d’abord les trois P2 (`CHANTIER`, `DICO_RIG`, `PARAM_EDITIONS`), puis les
+   six P3 et les treize P4. Vérifier les clés sur des données non vides. Obtenir une copie autorisée de
+   `COMMUN_RIG`, rejouer REC-016, reprendre les pièces VidiGED et les gabarits du greffe. Mesurer les
+   40 bases entières et le retard de recopie avant de décider l’arrêt.
+3. **Éditions P1 (641).** Comparer les pièces des minutes REDA, rendre le code-barres `3801_JLRAR` lisible,
+   traiter `ARECLAREJ_7_IMP`, `LOT2_JC_COMCC_DR` et `G38DCARELANCE1`. Prouver l’impression et l’envoi après archivage.
+4. **Écrans P1 (315).** Traiter les refus des commandes web et corriger le jeu de pièces de `PROC_SURVIP`
+   avant de rejouer les 28 échecs. Vérifier « Visualiser » depuis `PROC_EPENATTENTE`, puis les usages
+   fréquents `CMD_WEB`, `PROC_RSURV`, `LPLURI` et `INS_M`.
+5. **Échanges et traitements.** Préparer le témoin V2 indépendamment du catalogue, inclure les 14 dépôts
+   et l’acte INPI dans les copies de test. Vérifier les retours LRAR, BODACC et INPI, l’émission CFE et le Kbis XML,
+   puis les autres partenaires. Garder un seul émetteur BODACC au basculement.
+6. **Autres priorités.** Statuer sur les 81 P2, 204 P3 et 1 178 P4, toutes familles confondues.
+   Ne classer une ligne « sans objet » que sur preuve.
+
+## Historique des passes 1 à 3
+
+Les tableaux et comptes rendus suivants décrivent le code de chaque passe à sa date. Les chiffres en vigueur
+et les priorités de la passe 5 figurent ci-dessus.
+
+### Chiffres historiques par famille, de la passe 1 à la passe 3
 
 Colonne « Fin passe 3 » : `.\tests.ps1 CouvertureV2 -Detail`, code 0, relancé par le lot 9 du plan-5c192605 le 20/12/2026 sur le code
 réuni de la passe 3 (`a217d3f1`, lots 1 à 8 et 10 à 17), après la correction de PROC_EPENATTENTE (priorité posée). Sommes refaites à la main
@@ -43,16 +163,7 @@ Les 136 éditions passées « couvert » (statut comparé ligne par ligne entre 
   `BORDLRAR_LOT2` (partiel → couvert, jumelle `BordLRAR.rpt`), `ETCREA_AVIS_3801` (partiel → couvert, jumelle `ETCREA_Avis.rpt`, variante
   3801 seule) et `EXPRESSO_RELCPTEPC_NET` (absent → couvert, jumelle `Expresso_RelCptePC.rpt`).
 
-Les tableaux « Bilan » d'`editions.md`, `traitements.md` et `dependances-v2.md` portent ces chiffres, recopiés de la même commande aux lots 13 et 14
-(celui d'`editions.md` annonçait encore « 7 couverts, 346 partiels », écrit au lot 4 avant les lots 3 et 10) ; le « Constat » d'`editions.md`
-dit désormais ce que la V3 fabrique et ce qu'elle ne fabrique pas.
-
-« couvert » est **mesuré, pas déclaré** : un écran l'est s'il est VERT au parcours complet de la V3 ; un traitement ou une édition si la V3
-le fait depuis SA base et qu'un banc le compare sans écart à ce que RIG v2 a produit ; une table si sa règle de transfert est déclarée dans le
-code ; une dépendance si l'endroit vit sans la base V2. Chaque fichier de famille écrit sa règle en tête. Famille par famille, **les écrans,
-les traitements et les échanges restent presque entièrement à faire** ; les éditions passent de 0,1 % à 12,3 % de leurs modèles.
-
-## Ce qui reste pour 100 % : 2 836 éléments, rangés par priorité (fin de passe 3)
+### Reste à la fin de la passe 3 et comparaison avec les passes 1 et 2
 
 Même commande, bloc « RESTE PAR PRIORITÉ » (ajouté au banc par le lot 9 : `tests/CouvertureV2Check/Program.cs`, il range partiel + absent par
 la colonne « Priorité » de chaque ligne ; aucune ligne n'est sans priorité). Priorité = usage mesuré sur RIG_DEV × gravité si absent au jour J :
@@ -76,7 +187,7 @@ Fin de passe 3 (lot 9 du plan-5c192605, même commande, code 0) : +1 P1, PROC_EP
 élément n'est sorti du reste à la passe 3 : ses lots ont fait avancer des lignes déjà « partiel » (REDA, LRAR, BODACC, INPI, reprise
 REC-016) sans en fermer aucune.
 
-Les échanges restent à 11 P1 sur 12 : un partenaire « partiel » reste dans le reste. Côté programmes, P1 baisse de 2 parce que les lots 5, 7
+Entre les passes 1 et 2, les échanges restent à 11 P1 sur 12. Côté programmes, P1 baisse de 2 parce que les lots 5, 7
 et 8 ont mesuré l'usage réel : EdiDemandeSaisieDCA, EdiDematDCA et EdiImrINPI passent P4 (aucun usage), EdiDocaPost P3 (dates d'immatriculation,
 pas des LRAR) ; EdiPlieuse et EdiINPISupDoubleOrig montent de P3 à P1. Côté dépendances, P1 passe de 10 à 20 : `LrarRetours.cs` (lot 5),
 puis 9 endroits VidiGED relevés au lot 12 (le 10e est P2) ; ces endroits dépendaient déjà de VidiGED, la règle ne les voyait pas.
@@ -119,44 +230,13 @@ chaque bascule, base V2 de la copie remise en ligne et relue après chaque phase
   commandes web ajouté le 20/12 hors de la passe 3 ; signalé à conv-2999), compensée par PROC_FCLIENT devenu vert.
 - `.\tests.ps1 CouvertureV2 -Detail` a d'abord laissé passer une ligne « partiel » sans priorité (PROC_EPENATTENTE) : banc durci, ligne corrigée.
 
-## Ce qui empêche encore de couper la base V2 (fin de passe 3)
-
-**Décision : la base V2 ne peut pas être coupée.** Raisons mesurées, chacune suffit :
-
-1. **Feu vert ROUGE** (code 4) : **367 tables** encore sur règle provisoire ; une seule base répétée sur 40 ; copie réduite ; retard de recopie non mesuré.
-2. **1 051 éléments P1** restent « partiel » ou « absent » (2 836 au total) : 641 éditions (583 modèles, 57 codes lot 1, 1 Crystal),
-   315 écrans (74 codes PROC_, 241 processus), 38 programmes, 11 partenaires d'échange sur 12, 26 tables, 20 dépendances.
-3. **Aucun partenaire d'échange n'est « couvert »** : LRAR, BODACC et INPI fabriquent leurs fichiers en local, mais aucun envoi réel, aucun
-   retour DILA ou INPI, et les services sont inactifs par défaut.
-4. **REC-016 non répété** sur une copie réelle : pas de copie de COMMUN_RIG ; au jour J, les paramètres d'échange seraient vides.
-5. **20 dépendances P1** au code ou à la GED de RIG v2 (VidiGED 10, fils des éditions 5, `BodaccV2.cs`, `PassageCfeV2.cs`,
-   `MessagesBatchV2.cs`, `LrarRetours.cs`, `pont-v3.sql`).
-6. **Le circuit du document** (GED, impression, envoi) n'est pas fait : la V3 fabrique au « Visualiser » seulement.
-
-## Priorités suivantes, reclassées (ce qui est terminé est retiré)
-
-Retirés depuis la passe 2 : le rouge PROC_DCA (vert), le XML et le bordereau BODACC (faits sans VB6), la remise à une plieuse de test et
-les preuves et AR (faits en local), la réception des créations et modifications INPI_FORMA, le PDF de l'acte INPI sans VidiGED, la
-fabrication des minutes REDA sans pièces.
-
-1. **Reprise jusqu'au feu vert** : 367 tables provisoires à rendre définitives (26 P1 : 19,4 M lignes), une copie de COMMUN_RIG pour rejouer
-   REC-016, la reprise des gabarits REDA dans le transfert (aujourd'hui commande manuelle), puis une répétition sur 40 bases.
-2. **Le circuit du document** : ranger en GED, imprimer, envoyer — il ferme les 5 fils P1 des éditions et conditionne LRAR.
-3. **Éditions P1 (641)** : par volume `3801_JLRAR` (9 170, code-barres), `ARECLAREJ_7_IMP` (8 189), minutes REDA avec pièces (scans à
-   comparer), `LOT2_JC_COMCC_DR` (7 895), `G38DCARELANCE1` (7 669)…
-4. **Échanges à brancher pour de vrai** (11 P1) : envoi réel et retours pour LRAR, BODACC (DILA, Infogreffe, Polynésie), INPI (autres
-   formalités, émission CFE, retours) ; puis Banque de France, Infogreffe, dépôts dématérialisés, RPVA, tribunal digital.
-5. **Écrans P1 (315)** : `CMD_WEB` (27 557), `PROC_RSURV`, `LPLURI`, `INS_M`… ; PROC_EPENATTENTE (Visualiser à prouver par l'écran) ;
-   la ligne « Commandes web » redevenue rouge au parcours (à revoir par les fils des commandes web).
-6. **Dépendances P1 (20)** : VidiGED (10 endroits), puis `BodaccV2.cs` (jouer par SansV2), `PassageCfeV2.cs`, `MessagesBatchV2.cs`.
-7. **P2 / P3 (577)** puis **P4 (1 208)** à statuer « sans objet » sur preuve.
 
 ## La passe 2, famille par famille : fait, preuve, écarts, pas fait
 
 Relu dans le compte rendu de chaque lot (`run-livrables` d'Autowin) et dans son commit. Les preuves citées sont celles que le lot a rejouées ;
 celles de ce lot sont marquées « lot 9 ».
 
-### Éditions (lots 1, 2, 3, 4 et 10) — 133 modèles passés « couvert »
+### Éditions des lots 1, 2, 3, 4 et 10 — 133 modèles avant les trois homonymes du lot 14
 
 - **Lot 1 (conv-2895) — moteur des modèles « RIG .html »** (`Serveur/Socle/Editions/MoteurModelesHtml.cs`, données par
   `FluxModelesHtml.cs`). Fait : la fusion de RIG v2 refaite (étapes, opérations, balises du greffe, images, balises spéciales) ; 4 modèles
@@ -289,7 +369,7 @@ Déroulé, commandes et chiffres : `repetition-jour-j.md`. Jouée sur un SQL Ser
 
 - **Transfert** de la copie de dev : fini, 859 tables (367 par une règle provisoire), 998 625 lignes, 0 rejet, 198,2 s ; contrôle des deux
   bases : 286 852 lignes, 0 écart. **Feu vert : ROUGE, code 4** (1 base sur 40, copie réduite, 367 provisoires, retard de recopie non mesuré).
-- **Base V2 hors ligne**, serveur de la copie démarré : **133 demandes d'édition, une par modèle passé « couvert » à la passe 2, rendent
+- **Base V2 hors ligne**, serveur de la copie démarré : **133 demandes d'édition des lots 1 à 4 et 10 rendent
   133 documents fabriqués par la V3** (130 archives web des modèles HTML, 0 balise de fusion restante ; 2 PDF : facture, Kbis ; 1 `.docx` :
   bordereau de numérisation).
 - **Un flux de chaque partenaire refait est déposé**, base V2 hors ligne : Banque de France (1 flux, 1 fichier), BODACC (3 flux, 2 fichiers),
@@ -395,10 +475,9 @@ panneau (la liste commune d'une soixantaine d'écrans) ; captures en fenêtre é
   ci-dessus). Contre-épreuve du 19/12/2026 : une ligne retirée de `ecrans.md` → rouge (code 1) ; remise → vert (code 0).
 - Un lot qui comble un trou met à jour **sa** ligne dans **son** fichier de famille (statut, preuve), jamais ce README : la re-mesure
   reprend les chiffres du banc.
-- La répétition sans la base V2, sur un SQL Server à soi : `RIGV3_SQL` (le serveur) et `RIGV3_DONNEES_DEV` (le fichier du jeu) pour
-  `donnees-dev.ps1` et `verifier-copie.ps1` ; pas à pas dans `repetition-jour-j.md`. Sur une copie neuve, poser les gabarits REDA
-  (`RigV3.Repetition gabarits-reda --greffe <g> [--dossier <d>]`) avant `.\tests.ps1 Editions` ; son contrôle « Kbis non produit » y reste
-  rouge (la demande n'existe que dans une base V3 où la V3 l'a créée).
+- Pour rejouer la [coupure sur une copie](repetition-jour-j.md), diriger `RIGV3_SQL` et `RIGV3_DONNEES_DEV` vers
+  le même serveur isolé. Vérifier aussi `soc.Greffe.Serveur`. Passer `--gabarits-reda` au transfert.
+  Depuis le lot 18 de la passe 3, le test Kbis crée puis retire la demande manquante sur une copie neuve.
 - Les volumes d'usage viennent de RIG_DEV (SQL-DEV\DEV, lecture seule, 19/12/2026) : `DEMANDE` groupée par `DMND_CODE_PROSS` ;
   `DEMANDE_EDITION` par `DMND_CODE_MAQUETTE` ; `PROCESSUS_ET_FONCTIONALITE` et `MENU_SOUSMENU_PROCESSUS` ; `MAQUETTE` ; `sys.tables` et
   `sys.partitions` pour les volumes ; tables d'échange (BODACC, INPI_TRANS_DEPOT_IMR, DEMAT_*, LRAR_DEMAT, EDI_*…) pour la dernière date et
