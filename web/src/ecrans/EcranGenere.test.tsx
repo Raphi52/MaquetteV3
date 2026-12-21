@@ -715,6 +715,8 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     const { noms } = outils(container)
     expect(noms()).toEqual([])
     expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Lecture des lignes…')
+    // Une roue tourne tant que la base n'a pas repondu (conv-3052 : « ya pas de spinner alors qu'elle tourne »).
+    expect(container.querySelector('.rig-table__vide [role="status"] .rig-roue')).not.toBeNull()
     await act(async () => { repondre({ mode: 'base', message: null, greffe: '3801', lignes: lignesDeLaBase, exemples: [] }) })
     expect(noms()).toHaveLength(2)
   })

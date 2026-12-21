@@ -39,7 +39,7 @@ import {
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot, useLignes,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
-  actionsCopieLignes, useCocheesVisibles, useOuvrirDossier,
+  actionsCopieLignes, partAuServeur, useCocheesVisibles, useOuvrirDossier,
 } from './commun'
 import { useRechercheEtFacettes } from './facettes'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
@@ -123,22 +123,31 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // montrait que le message (r12\c3.png) : elle ne lisait pas ResultatGesteVue.editions.
   const [editions, poserEditions] = useState<EditionGesteVue[]>([])
   const editionsDe = (resultats: ResultatsParGroupe) => poserEditions(resultats.flatMap((x) => x.resultat.editions ?? []))
+  // L'ACTION EN COURS (conv-3052, 21/12/2026 : « ya pas de spinner alors qu'elle tourne ») : son libelle, jusqu'a la reponse du serveur --
+  // la barre noire montre sa roue a la place des actions, et aucune action ne repart entre-temps (ni de la barre, ni du menu « … », ni
+  // du pied). Une action sur des lignes d'exemple ne part pas au serveur (partAuServeur) : rien a attendre, pas de roue. fix-ok: cause lue -- jouer et ajouter envoyaient le geste sans rien retenir : rien a l'ecran pendant la generation des
+  // courriers, et ses boutons restaient cliquables (un second envoi possible).
+  const [enCours, poserEnCours] = useState<string | null>(null)
   // Refuse : chaque ligne et chaque saisie que l'ecrivain refuse passe en rouge ; ecrit, plus rien ne l'est.
-  const jouer = (geste: string, visees: LigneTenue[]) => void enLot('Agir', geste, visees, saisies,
-    (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
-    () => { poserCochees(new Set()); relire() })
-    .then((resultats) => {
-      editionsDe(resultats)
-      const parLigne = erreursDeLignes(resultats)
-      const parChamp = Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))
-      rouges.poser(Object.assign({}, parLigne, parChamp))
-      // Les saisies de l'action vivent dans le panneau « Filtres », replie pour la session : un champ rouge l'ouvre (une ligne rouge, non).
-      if (Object.keys(parChamp).length > 0) rouvrirCriteres()
-      // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
-      // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.
-      poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined)
-        .map((l, k) => ({ ...l, i: -(k + 1), etat: '', erreur: parLigne[cleLigne(l)] ?? null })))
-    })
+  const jouer = (geste: string, visees: LigneTenue[]) => {
+    if (partAuServeur(d, vue, 'Agir', geste, visees, saisies)) poserEnCours(geste)
+    void enLot('Agir', geste, visees, saisies,
+      (n) => refus(geste, `sur ${n} ligne${n > 1 ? 's' : ''} : aucune n’est modifiée dans la base`),
+      () => { poserCochees(new Set()); relire() })
+      .then((resultats) => {
+        editionsDe(resultats)
+        const parLigne = erreursDeLignes(resultats)
+        const parChamp = Object.assign({}, ...resultats.map((x) => erreursDeChamps(x.resultat)))
+        rouges.poser(Object.assign({}, parLigne, parChamp))
+        // Les saisies de l'action vivent dans le panneau « Filtres », replie pour la session : un champ rouge l'ouvre (une ligne rouge, non).
+        if (Object.keys(parChamp).length > 0) rouvrirCriteres()
+        // Les lignes cochees que l'ecrivain refuse : gardees a l'ecran, rouges, si la relecture ne les rend plus. Hors de la liste, elle n'est
+        // plus « a relancer » : son etat est vide (aucune tuile d'etat ne la compte, elle ne se coche pas), son message est sa ligne rouge.
+        poserRefusees(visees.filter((l) => parLigne[cleLigne(l)] !== undefined)
+          .map((l, k) => ({ ...l, i: -(k + 1), etat: '', erreur: parLigne[cleLigne(l)] ?? null })))
+      })
+      .finally(() => poserEnCours(null))
+  }
   // La question de RIG v2 avant le geste, remplie ; null : aucune (le geste part aussitot), ou une saisie citee est vide.
   const questionDe = (geste: string, visees: LigneTenue[]): string | null => {
     const modele = d.confirmations?.[geste]
@@ -152,6 +161,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
     return vide ? null : texte.trim()
   }
   const demander = (geste: string, visees: LigneTenue[]) => {
+    if (enCours !== null) return
     // Les saisies de l'action d'abord : une fautive en rouge, rien ne part (ni question, ni geste).
     const fautives = controlerChamps(champs, saisies)
     rouges.poser(fautives)
@@ -164,9 +174,11 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // saisies de l'action ; ecrit, les saisies se vident et la file est relue. Lot 8 du plan-0b5d53ce (03/12/2026).
   const gesteAjout = d.gesteAjout ?? null
   const ajouter = (geste: string) => {
+    if (enCours !== null) return
     const fautives = controlerChamps(champs, saisies)
     rouges.poser(fautives)
     if (Object.keys(fautives).length > 0) { annoncer({ refus: aCorriger(Object.keys(fautives).length) }); return }
+    if (partAuServeur(d, vue, 'Ajouter', geste, [], saisies)) poserEnCours(geste)
     void enLot('Ajouter', geste, [], saisies, () => refus(geste, 'n’est pas envoyé : rien n’est ajouté dans la base'),
       () => { poserSaisies({}); relire() })
       .then((resultats) => {
@@ -176,6 +188,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         if (Object.keys(parChamp).length > 0) rouvrirCriteres()
         poserRefusees([])
       })
+      .finally(() => poserEnCours(null))
   }
   const confirmer = () => {
     if (aConfirmer === null) return
@@ -228,7 +241,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         <TableauEditionsGeste editions={editions} />
 
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs}
-                     ouvrir={dossier?.ouvrir} ouvrable={dossier?.peut}
+                     ouvrir={dossier?.ouvrir} ouvrable={dossier?.peut} occupee={dossier?.cherche}
                      cases={{ cochees, basculer, cochable, toutes: (cocher) => poserCochees(cocher ? new Set(visibles.filter(cochable).map((l) => l.i)) : new Set()) }}
                      detail={() => {
                        return (
@@ -245,7 +258,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                      actions={(l) => {
                        const actions: ActionLigne[] = [
                          ...(dossier?.peut(l) ? [{ libelle: 'Ouvrir le dossier', agir: () => dossier.ouvrir(l) }] : []),
-                         ...gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l), agir: () => demander(g, [l]) })),
+                         ...gestes.map((g) => ({ libelle: g, desactive: !vaut(g, l) || enCours !== null, agir: () => demander(g, [l]) })),
                        ]
                        const id = l.id
                        if (id && !enExemple(vue, l)) for (const nature of l.piecesLrar ?? []) {
@@ -256,7 +269,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
         {/* Les gestes en lot, dans la barre noire de selection sous la liste (decision du 09/12/2026 avec le chef du plan-0b5d53ce,
             conv-2427 : elle remplace la barre d'actions en haut) : sur les lignes cochees -- une ligne qu'aucun geste ne vise ne se coche
             pas. La question d'un geste que RIG v2 fait confirmer y prend leur place jusqu'a la reponse, meme posee par le menu d'une ligne. */}
-        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())}
+        <BarreSelection nombre={choisies.length} vider={() => poserCochees(new Set())} enCours={enCours}
                         question={aConfirmer && { geste: aConfirmer.geste, texte: aConfirmer.question, oui: confirmer, non: () => poserAConfirmer(null) }}
                         actions={[...gestes.map((g, k): ActionLigne => {
                           const visees = portee(g)
@@ -265,7 +278,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
                         }), ...actionsCopieLignes(d, () => choisies)]} />
         <PiedListe aide={dossier ? 'Un clic ouvre le dossier ; cochez des lignes, puis choisissez l’action.' : 'Cochez des lignes, puis choisissez l’action.'}>
           {/* Le geste qui ajoute a la file ne vise aucune ligne cochee : il reste au pied, sans selection. */}
-          {gesteAjout && <button type="button" className="rig-lm-outil" onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>}
+          {gesteAjout && <button type="button" className="rig-lm-outil" disabled={enCours !== null} onClick={() => ajouter(gesteAjout)}>{gesteAjout}</button>}
           <span><b>{visibles.length}</b> affichée{visibles.length > 1 ? 's' : ''}</span>
           <span>Cochées <b>{choisies.length}</b></span>
         </PiedListe>

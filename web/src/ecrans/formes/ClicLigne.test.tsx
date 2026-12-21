@@ -130,6 +130,32 @@ describe('File : un clic sur une ligne ouvre le dossier qu’elle nomme', () => 
     expect(ouvrirDossier).not.toHaveBeenCalled()
   })
 
+  // LA ROUE (conv-3052, 21/12/2026 : « ya pas de spinner alors qu'elle tourne ») : le SIREN se cherche au serveur -- la recherche « Dossier
+  // RCS » puis la fiche de chaque dossier trouve (PlanTravailPalette.DossiersRcsAsync) -- et rien ne bougeait a l'ecran pendant ce temps.
+  it('pendant la recherche par SIREN : une roue sur la ligne, un second clic ne relance rien, la roue part à la réponse', async () => {
+    let repondre: (v: unknown) => void = () => {}
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': lignesDeLaBase([parSiren]),
+      'EcranGenere.Dossier': () => new Promise((r) => { repondre = r }),
+    })
+    const ouvrirDossier = vi.fn()
+    const { container } = render(<EcranGenere descripteur={relances} ouvrirDossier={ouvrirDossier} />)
+    await waitFor(() => expect(rangee(container, 'PALEOTIME')).toBeTruthy())
+    fireEvent.click(within(rangee(container, 'PALEOTIME')).getByText('PALEOTIME'))
+    const ligne = rangee(container, 'PALEOTIME')
+    expect(ligne.getAttribute('aria-busy')).toBe('true')
+    expect(within(ligne).getByRole('status').textContent).toBe('Ouverture du dossier…')
+    expect(ligne.querySelector('[role="status"] .rig-roue')).not.toBeNull()
+    fireEvent.click(within(ligne).getByText('PALEOTIME'))
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Dossier', '491 934 055'))
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranGenere.Dossier')).toHaveLength(1)
+    repondre({ numero: '2008B00417', message: null })
+    await waitFor(() => expect(ouvrirDossier).toHaveBeenCalledWith('2008B00417'))
+    expect(ouvrirDossier).toHaveBeenCalledTimes(1)
+    expect(rangee(container, 'PALEOTIME').getAttribute('aria-busy')).toBeNull()
+    expect(container.querySelector('.rig-roue')).toBeNull()
+  })
+
   it('une ligne qui ne nomme aucun dossier, ou une ligne d’exemple : le clic déplie son détail, comme avant', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': lignesDeLaBase([sansNumero]) })
     const ouvrirDossier = vi.fn()
@@ -154,5 +180,37 @@ describe('File : un clic sur une ligne ouvre le dossier qu’elle nomme', () => 
     expect(dossierDeLigne('ALEX K · 2000B00131 · SIREN 429 460 983')).toEqual({ gestion: '2000B00131' })
     expect(dossierDeLigne('Pli 12')).toBeNull()
     expect(dossierDeLigne('Facture BODACC 2026-000123 · Annonces')).toBeNull()
+  })
+})
+
+// L'ACTION EN COURS (conv-3052, 21/12/2026 : « ya pas de spinner alors qu'elle tourne ») : « Générer les courriers de relance » part au
+// serveur ; tant qu'il n'a pas repondu, la barre noire montre l'action et sa roue a la place des boutons, et rien ne repart.
+describe('File : une action en cours se voit', () => {
+  it('la barre montre l’action et sa roue jusqu’à la réponse ; ni la barre ni le menu « … » ne la relancent', async () => {
+    let repondre: (v: unknown) => void = () => {}
+    const pont = installerFauxPont({
+      'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [axe, sldi], exemples: [] }),
+      'EcranGenere.Geste': () => new Promise((r) => { repondre = r }),
+    })
+    const { container } = render(<EcranGenere descripteur={relances} />)
+    await waitFor(() => expect(rangee(container, 'AXE SAS')).toBeTruthy())
+    const action = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Générer les courriers de relance')
+    const gestes = () => pont.appels.mock.calls.filter(([nom]) => nom === 'EcranGenere.Geste')
+    fireEvent.click(rangee(container, 'AXE SAS').querySelector('input[type=checkbox]')!)
+    fireEvent.click(action()!)
+    await waitFor(() => expect(gestes()).toHaveLength(1))
+    const attente = container.querySelector('.rig-lm-selection [role="status"]')
+    expect(attente?.textContent).toBe('Générer les courriers de relance…')
+    expect(attente?.querySelector('.rig-roue')).not.toBeNull()
+    expect(action()).toBeUndefined()
+    fireEvent.click(within(rangee(container, 'SLDI')).getByRole('button', { name: /^Actions/ }))
+    const duMenu = action()!
+    expect(duMenu.disabled).toBe(true)
+    fireEvent.click(duMenu)
+    expect(gestes()).toHaveLength(1)
+    repondre({ fait: true, message: 'Courriers générés : 1.', sansEcrivain: false, ids: ['1'] })
+    await waitFor(() => expect(container.querySelector('.rig-eg-annonce')?.textContent).toBe('Courriers générés : 1.'))
+    expect(container.querySelector('.rig-lm-selection [role="status"]')).toBeNull()
+    expect(container.querySelector('.rig-roue')).toBeNull()
   })
 })

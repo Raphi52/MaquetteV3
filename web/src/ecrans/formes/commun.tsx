@@ -31,7 +31,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { appeler } from '../../pont'
 import { EcranVisible } from '../../plan/visibilite'
 import {
-  AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser,
+  AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnCours, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser,
   telechargerTexte, useSelectionListe, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
@@ -141,20 +141,39 @@ interface DossierDeLigneVue { numero: string | null; message: string | null }
  */
 export function useOuvrirDossier(vue: VueLignesEcran | null, annoncer: (texte: CompteRendu) => void): {
   peut: (l: LigneTenue) => boolean; ouvrir: (l: LigneTenue) => void
+  /** Vrai tant que le dossier de cette ligne se cherche par son SIREN : sa roue tourne (TableLignes, `occupee`). */
+  cherche: (l: LigneTenue) => boolean
 } | null {
   const ouvrirNumero = useContext(OuvrirDossier)
+  // LA ROUE (conv-3052, 21/12/2026 : « ya pas de spinner alors qu'elle tourne ») : la ligne dont le SIREN se cherche au serveur (cleLigne),
+  // plusieurs secondes sans rien a l'ecran avant. Un second clic sur elle ne relance rien ; un clic sur une autre ligne prend la main, la
+  // reponse de la premiere est alors ignoree ; l'ecran ferme entre-temps, rien ne s'ouvre.
+  const [cherchee, poserCherchee] = useState<string | null>(null)
+  const enCours = useRef<string | null>(null)
+  const vivant = useRef(true)
+  useEffect(() => { vivant.current = true; return () => { vivant.current = false } }, [])
   if (ouvrirNumero === null) return null
   const deLaBaseDuGreffe = (l: LigneTenue) => vue !== null && (vue.mode === 'base' || vue.mode === 'mixte') && !vue.exemples.includes(l.groupe)
   const cle = (l: LigneTenue) => (deLaBaseDuGreffe(l) ? dossierDeLigne(l.nom) : null)
+  const attendre = (k: string | null) => { enCours.current = k; poserCherchee(k) }
   return {
     peut: (l) => cle(l) !== null,
+    cherche: (l) => cherchee === cleLigne(l),
     ouvrir: (l) => {
       const c = cle(l)
       if (c === null) return
-      if ('gestion' in c) { ouvrirNumero(c.gestion); return }
+      if ('gestion' in c) { attendre(null); ouvrirNumero(c.gestion); return }
+      const k = cleLigne(l)
+      if (enCours.current === k) return
+      attendre(k)
+      const finir = (agir: () => void) => {
+        if (!vivant.current || enCours.current !== k) return
+        attendre(null)
+        agir()
+      }
       void appeler<DossierDeLigneVue>('EcranGenere.Dossier', c.siren).then(
-        (r) => { if (r.numero) ouvrirNumero(r.numero); else annoncer({ refus: r.message ?? `Aucun dossier RCS au SIREN ${c.siren}.` }) },
-        () => annoncer({ refus: `Le dossier au SIREN ${c.siren} n’a pas pu être cherché dans la base du greffe.` }))
+        (r) => finir(() => { if (r.numero) ouvrirNumero(r.numero); else annoncer({ refus: r.message ?? `Aucun dossier RCS au SIREN ${c.siren}.` }) }),
+        () => finir(() => annoncer({ refus: `Le dossier au SIREN ${c.siren} n’a pas pu être cherché dans la base du greffe.` })))
     },
   }
 }
@@ -446,6 +465,14 @@ export function useGesteEnLot(d: DescripteurEcranVue, vue: VueLignesEcran | null
     if (ecrit) apres?.()
     return resultats
   }
+}
+
+/** Le geste en lot part-il au serveur (useGesteEnLot) : au moins un groupe de lignes de la base. Sinon la demonstration, aussitot :
+ *  rien a attendre, pas de roue (FormeFile, l'action en cours). */
+export function partAuServeur(d: DescripteurEcranVue, vue: VueLignesEcran | null, type: TypeGesteVue, nom: string, visees: LigneTenue[],
+                              valeurs: Saisies): boolean {
+  const groupes = visees.length > 0 ? [...new Set(visees.map((l) => l.groupe))] : [d.titre]
+  return groupes.some((g) => versLaBase(vue, { type, nom, groupe: g, ids: visees.filter((l) => l.groupe === g).map((l) => l.id), valeurs }))
 }
 
 /** Ce qu'un geste en lot a rendu, groupe par groupe (useGesteEnLot). */
@@ -1317,6 +1344,8 @@ export interface ProprietesTableLignes {
   ouvrir?: ((l: LigneTenue) => void) | undefined
   /** Les lignes que `ouvrir` sait ouvrir (File : celles qui nomment leur dossier) ; absent, toutes. Les autres font ce que fait leur chevron. */
   ouvrable?: ((l: LigneTenue) => boolean) | undefined
+  /** La ligne dont l'ouverture attend une reponse (File : son dossier se cherche par SIREN) : une roue apres son nom, aria-busy. */
+  occupee?: ((l: LigneTenue) => boolean) | undefined
   /** Double-clic : la fiche entiere. */
   ouvrirEntiere?: ((l: LigneTenue) => void) | undefined
   /** La liste au clavier, une fois le curseur dessus (un clic l'y met) : fleches, Entree, et Echap tant qu'une fiche est montree. */
@@ -1338,7 +1367,7 @@ const erreurDeLigne = (l: LigneTenue, erreurs: Erreurs) => erreurs[cleLigne(l)] 
  * elle ne se coche pas (CanSignature de RIG v2). L'etat a la largeur de son contenu (rig-eg-ajuste), l'identite prend le reste
  * (rig-eg-lignes, wwwroot/rig-ecrans-generes.css). Deux colonnes se lisent sans titre : l'en-tete n'est montre que s'il porte « Tout cocher ».
  */
-export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrable, ouvrirEntiere, clavier, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
+export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvrable, occupee, ouvrirEntiere, clavier, ouverte, actions, erreurs = {} }: ProprietesTableLignes) {
   const [depliees, poserDepliees] = useState<ReadonlySet<number>>(() => new Set())
   const avecGroupe = d.groupes.length > 1
   const nbColonnes = (cases ? 1 : 0) + (detail ? 1 : 0) + 2 + (actions ? 1 : 0)
@@ -1364,7 +1393,7 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
   const videTable = (
     <tr>
       <td colSpan={nbColonnes} className="rig-table__vide">
-        {vue === null ? 'Lecture des lignes…' : total === 0 ? aucuneLigne : 'Rien ne correspond à la recherche.'}
+        {vue === null ? <EnCours>Lecture des lignes…</EnCours> : total === 0 ? aucuneLigne : 'Rien ne correspond à la recherche.'}
       </td>
     </tr>
   )
@@ -1375,11 +1404,12 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
     // « BANDE JAUNE · SIREN 984 398 883 » : le nom seul est en gras, ses numeros se lisent avec les precisions.
     const [nom = '', ...numeros] = l.nom.split(' · ')
     const clic = clicDe(l)
+    const attend = occupee?.(l) ?? false
     const classes = [clic ? 'rig-eg-ligne--ouvrable' : ouvrirEntiere ? '' : 'rig-table__ligne--inerte',
-                     ouverte === l.i ? 'rig-eg-ligne--ouverte' : '', erreur ? 'rig-eg-ligne--erreur' : '']
+                     ouverte === l.i ? 'rig-eg-ligne--ouverte' : '', erreur ? 'rig-eg-ligne--erreur' : '', attend ? 'rig-eg-ligne--occupee' : '']
     return [
       <tr key={l.i} className={classes.join(' ').trim() || undefined} tabIndex={erreur ? -1 : undefined}
-          aria-current={ouverte === l.i ? 'true' : undefined}
+          aria-current={ouverte === l.i ? 'true' : undefined} aria-busy={attend ? 'true' : undefined}
           onClick={clic ? (e) => { if (e.detail < 2) clic() } : undefined} onDoubleClick={ouvrirEntiere ? () => ouvrirEntiere(l) : undefined}>
         {cases && (
           <td className="rig-eg-case-cellule" onClick={(e) => e.stopPropagation()}>
@@ -1390,7 +1420,8 @@ export function TableLignes({ d, vue, lignes, total, cases, detail, ouvrir, ouvr
         )}
         {detail && <CelluleChevron ouverte={ouverteIci} basculer={() => basculerDepliee(l.i)} />}
         <CelluleIdentite nom={nom} objet={[...numeros, l.precisions, avecGroupe ? l.groupe : ''].filter((t) => t !== '').join(' · ')}
-                         apres={avecGroupe && enExemple(vue, l) && <Exemple />} titre={`${l.nom} — ${l.precisions}`} />
+                         apres={<>{avecGroupe && enExemple(vue, l) && <Exemple />}{attend && <EnCours>Ouverture du dossier…</EnCours>}</>}
+                         titre={`${l.nom} — ${l.precisions}`} />
         <td className="rig-eg-ajuste"><PointEtat teinte={teinteEtat(etat)}>{etat?.libelle ?? l.etat}</PointEtat></td>
         {actions && <td className="rig-lm-cellule-menu"><MenuLigne actions={actions(l)} libelle={`Actions — ${l.nom}`} /></td>}
       </tr>,

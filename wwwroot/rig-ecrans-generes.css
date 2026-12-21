@@ -127,6 +127,8 @@
 .rig-eg-table th.rig-eg-case-cellule, .rig-eg-table td.rig-eg-case-cellule { text-align: center; padding-left: 8px; padding-right: 0; }
 .rig-eg-table tr.rig-eg-ligne--ouvrable { cursor: pointer; }
 .rig-eg-table tr.rig-eg-ligne--ouvrable:hover td { background: color-mix(in srgb, var(--rig-texte) 3%, transparent); }
+/* La ligne dont le dossier se cherche (TableLignes, `occupee` ; sa roue : EnCours, rig-listes.css). */
+.rig-eg-table tr.rig-eg-ligne--occupee { cursor: progress; }
 /* Les precisions d'une ligne lue sans cellules (FormeReferentiel.tsx, CasesSansValeurs), etalees sous les colonnes :
    en gris, comme l'objet d'une cellule d'identite (.rig-lm-identite__objet, rig-listes.css). */
 .rig-eg-table .rig-eg-precisions { color: var(--rig-texte-3); }

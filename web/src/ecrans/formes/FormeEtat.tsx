@@ -19,7 +19,7 @@
 
 import { useState } from 'react'
 import {
-  BarreSelection, CelluleCase, EnteteCase, EnteteListe, ListeModerne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
+  BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
 } from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -196,7 +196,7 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
               ))}
               {visibles.length === 0 && (
                 <tr><td colSpan={d.colonnes.length + 1} className="rig-table__vide">
-                  {vue === null ? 'Lecture des lignes…' : lignes.length === 0 ? 'Aucune ligne dans la base du greffe.' : 'Rien pour ces paramètres.'}
+                  {vue === null ? <EnCours>Lecture des lignes…</EnCours> : lignes.length === 0 ? 'Aucune ligne dans la base du greffe.' : 'Rien pour ces paramètres.'}
                 </td></tr>
               )}
             </tbody>

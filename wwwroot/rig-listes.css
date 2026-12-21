@@ -884,6 +884,21 @@
 .rig-lm-selection__action--fort { background: var(--rig-or); color: var(--rig-or-texte); }
 .rig-lm-selection__action--fort:hover:not(:disabled) { background: color-mix(in srgb, var(--rig-or) 85%, var(--rig-surface)); }
 .rig-lm-selection__question { padding: 0 6px 0 9px; font-weight: 600; }
+/* Une action en cours (BarreSelection, `enCours`) : sa roue et son libelle a la place des actions, jusqu'a la reponse. */
+.rig-lm-selection--attente { padding: 5px 14px; cursor: progress; }
+.rig-lm-selection .rig-attente { color: inherit; font-weight: 600; }
+
+/* L'attente qui se voit (EnCours, ListeModerne.tsx ; conv-3052, 21/12/2026 : « ya pas de spinner alors qu'elle tourne ») : la lecture
+   des lignes, l'ouverture du dossier d'une ligne, une action en cours. La roue ne tourne que le temps de l'attente, jamais en fond (une
+   animation sans fin tenait 42 % d'un coeur, CLAUDE.md). Pas de garde prefers-reduced-motion : le poste reel l'a actif, la roue n'y
+   tournerait pas (meme choix, rig-accueil.css). */
+.rig-attente { display: inline-flex; align-items: center; gap: 7px; flex: none; color: var(--rig-texte-3); font-weight: 400; }
+.rig-roue {
+  width: 12px; height: 12px; flex: none; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: var(--rig-or);
+  animation: rig-roue-tourner .8s linear infinite;
+}
+@keyframes rig-roue-tourner { to { transform: rotate(1turn); } }
 .rig-lm-selection__note { opacity: .7; white-space: normal; }
 .rig-lm-selection__action:disabled { opacity: .45; cursor: default; }
 .rig-lm-selection__action svg,

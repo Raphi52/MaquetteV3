@@ -44,7 +44,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
-  BarreSelection, CelluleCase, EnteteCase, EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
+  BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
@@ -391,7 +391,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
               ))}
               {visibles.length === 0 && edition?.cle !== 'nouvelle' && (
                 <tr><td colSpan={nbColonnes} className="rig-table__vide">
-                  {vue === null ? 'Lecture des lignes…' : lignes.length === 0 && !filtre ? 'Aucune ligne dans la table du greffe.' : 'Rien ne correspond à la recherche.'}
+                  {vue === null ? <EnCours>Lecture des lignes…</EnCours> : lignes.length === 0 && !filtre ? 'Aucune ligne dans la table du greffe.' : 'Rien ne correspond à la recherche.'}
                 </td></tr>
               )}
             </tbody>

@@ -1027,17 +1027,31 @@ export interface QuestionSelection {
 }
 
 /**
+ * Une attente qui se voit (conv-3052, 21/12/2026 : « ya pas de spinner alors qu'elle tourne ») : une roue (.rig-roue, rig-listes.css)
+ * et ce qu'on attend, annonce aux lecteurs d'ecran -- la lecture des lignes, l'ouverture du dossier d'une ligne, une action en cours.
+ */
+export function EnCours({ children }: { children: ReactNode }) {
+  return <span className="rig-attente" role="status"><span className="rig-roue" aria-hidden="true" />{children}</span>
+}
+
+/**
  * La barre noire des actions sur les lignes cochees, sous la liste : leur nombre, les actions de l'ecran (la forte en
  * accent), la croix qui vide la selection, puis children (une note). Rien quand aucune ligne n'est cochee, sauf une
- * question a confirmer : un geste du menu « … » d'une seule ligne la pose aussi, sans rien cocher.
+ * question a confirmer : un geste du menu « … » d'une seule ligne la pose aussi, sans rien cocher. Une action en cours
+ * (`enCours`, son libelle) prend la place de tout jusqu'a sa reponse, cochee ou lancee du menu « … » : sa roue tourne,
+ * rien ne se relance (conv-3052 : l'action partait sans rien montrer, et ses boutons restaient cliquables).
  */
-export function BarreSelection({ nombre, actions, vider, question, children }: {
+export function BarreSelection({ nombre, actions, vider, question, enCours, children }: {
   nombre: number
   actions: ActionLigne[]
   vider: () => void
   question?: QuestionSelection | null | undefined
+  enCours?: string | null | undefined
   children?: ReactNode
 }) {
+  if (enCours) {
+    return <div className="rig-lm-selection rig-lm-selection--attente"><EnCours>{enCours}…</EnCours></div>
+  }
   if (question) {
     return (
       <div className="rig-lm-selection" role="alertdialog" aria-label={`Confirmer « ${question.geste} »`}>
