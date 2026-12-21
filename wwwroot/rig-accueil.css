@@ -3464,11 +3464,12 @@
   padding: 0; justify-content: center; font: inherit;
 }
 .rig-vonglet--maison .rig-dessin-barre { width: 21px; height: 21px; }
-/* LE « + », dernier galet : il ouvre l'accueil sans fermer les onglets. */
+/* LE « + », dernier galet : il ouvre l'accueil sans fermer les onglets. Un vrai rond (30 px, la hauteur
+   des onglets) : a 32 x 30 et 14 px d'arrondi, le lisere dore le dessinait en carre aux bords plats (conv-3027). */
 .rig-vonglet--plus {
-  width: 32px; flex: none; align-self: center;
+  width: 30px; flex: none; align-self: center;
   padding: 0; justify-content: center; font: inherit;
-  border-radius: 14px;
+  border-radius: 50%;
   color: var(--rig-accent);
 }
 .rig-vonglet--plus svg { width: 15px; height: 15px; display: block; }
