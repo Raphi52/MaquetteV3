@@ -421,10 +421,16 @@ internal static class EditionsV2
         string? numero = null, nom = "", extension = "";
         byte[]? archive = null, versionPdf = null;
         var aLaGed = false;
-        await using (var cmd = new SqlCommand("""
+        Guid? numerisee = null;
+        // GDRG_GUID_VIDIGED : une GED de RIG v2 qui ne l'aurait pas (jeux reduits des bancs) n'a aucune piece numerisee a pointer.
+        bool avecGuid;
+        await using (var col = new SqlCommand("SELECT COL_LENGTH('v2.GED_RIG', 'GDRG_GUID_VIDIGED')", baseGreffe))
+            avecGuid = await col.ExecuteScalarAsync(ct) is not (null or DBNull);
+        await using (var cmd = new SqlCommand($"""
             SELECT CONVERT(varchar(64), de.DMNED_NUM_DOCUMENT_EDITION) AS Numero, g.GDRG_FICHIER, g.GDRG_FICHIER_PDF,
                    ISNULL(g.GDRG_NOM_FICHIER, '') AS NomFichier, ISNULL(g.GDRG_EXTENSION, '') AS Extension,
-                   CONVERT(bit, CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN 0 ELSE 1 END) AS ALaGed
+                   CONVERT(bit, CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN 0 ELSE 1 END) AS ALaGed,
+                   {(avecGuid ? "TRY_CONVERT(uniqueidentifier, g.GDRG_GUID_VIDIGED)" : "CONVERT(uniqueidentifier, NULL)")} AS Numerisee
             FROM v2.DEMANDE_EDITION AS de LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION
             WHERE de.DMNED_ID_DMNED = @id
             """, baseGreffe))
@@ -438,6 +444,7 @@ internal static class EditionsV2
             nom = r.GetString(3).Trim();
             extension = r.GetString(4).Trim().ToLowerInvariant();
             aLaGed = r["ALaGed"] is true;
+            numerisee = r["Numerisee"] is Guid g ? g : null;
         }
         var nomFichier = nom.Length > 0 ? Path.GetFileName(nom) : $"edition-{idEdition.ToString(CultureInfo.InvariantCulture)}.{(extension.Length > 0 ? extension : "doc")}";
         // Un ETAT que la V3 a pose (EditionsEtatsV2.PoserAsync) n'est jamais produit par le service d'edition : la V3 l'affiche elle-meme, comme
@@ -446,6 +453,16 @@ internal static class EditionsV2
             return await ApercuEtatV2.DocumentAsync(baseGreffe, idEdition, ct)
                    ?? await Editions.MaquettesV3.DocumentEditionAsync(baseGreffe, idEdition, ct)
                    ?? new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
+        // Une ligne de GED qui ne fait que pointer une piece numerisee (GDRG_GUID_VIDIGED, sans fichier) : RIG v2 lit le fichier dans VidiGED
+        // (ServiceFichiers\METIER\GedRig.cs:86-96) ; la V3 le lit dans sa GED, ou la reprise des pieces numerisees l'a copie (lot 1 du
+        // plan-e7d4ca9f, PiecesNumerisees).
+        if (aLaGed && archive is null && versionPdf is null && numerisee is { } guid)
+        {
+            var piece = await PiecesNumerisees.LireAsync(baseGreffe, null, guid, ct);
+            if (piece.Fichier is { } octets) return new DocumentEdition(nomFichier, FichierGed.Type(octets), octets);
+            return new DocumentEdition(nomFichier, null, null, piece.Motif
+                ?? $"La pièce numérisée {guid:D} du document {numero} n'est pas dans la GED de RIG V3 : elle n'a pas été reprise (RigV3.Transfert pieces).");
+        }
         if (!aLaGed || (archive is null && versionPdf is null))
             return new DocumentEdition(nomFichier, null, null, $"Le document {numero} n'est pas dans la GED du greffe (GED_RIG).");
         string? motif = null;

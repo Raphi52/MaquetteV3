@@ -84,6 +84,13 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." })))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // Le fichier d'une piece numerisee de RIG v2, lu dans la GED de la base V3 (lot 1 du plan-e7d4ca9f, PiecesNumerisees) : lecture seule.
+        routes.MapGet(RoutesEcransGeneres.DocumentNumerisee, async (string greffe, Guid guid, CatalogueGreffes c, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn => await PiecesNumerisees.DocumentAsync(cn, guid, ct) is { } document
+                ? Results.Ok(document)
+                : Results.NotFound(new { motif = $"La pièce numérisée {guid:D} n'est pas dans la GED de RIG V3 du greffe {greffe} : elle n'a pas été reprise." })))
+            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
+
         routes.MapGet(RoutesEcransGeneres.PieceLrar, async (string greffe, string id, string nature, CatalogueGreffes c, CancellationToken ct) =>
             await SurLaBase(c, greffe, ct, async cn => await LecteurRetourNotificationDemat.PieceAsync(cn, id, nature, ct) is { } piece
                 ? Results.Ok(piece)

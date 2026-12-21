@@ -43,6 +43,14 @@ public static class RoutesEcransGeneres
     /// plan-0b5d53ce.</summary>
     public const string DocumentEdition = "/ecrans-generes/{greffe}/editions/{id}/document";
 
+    /// <summary>GET : le fichier de la piece numerisee {guid} (<see cref="DocumentEdition"/>), lu dans la GED de la base V3 ou la reprise
+    /// des pieces numerisees de RIG v2 l'a copie ; 404 si elle n'y est pas. Lot 1 du plan-e7d4ca9f.</summary>
+    public const string DocumentNumerisee = "/ecrans-generes/{greffe}/pieces-numerisees/{guid}/document";
+
+    /// <summary>L'adresse du fichier de la piece numerisee <paramref name="guid"/>.</summary>
+    public static string DocumentNumeriseePour(string greffe, Guid guid)
+        => DocumentNumerisee.Replace("{greffe}", Uri.EscapeDataString(greffe)).Replace("{guid}", guid.ToString("D"));
+
     public const string PieceLrar = "/ecrans-generes/{greffe}/retours-demat/{id}/pieces/{nature}";
 
     public static string PieceLrarPour(string greffe, string id, string nature)

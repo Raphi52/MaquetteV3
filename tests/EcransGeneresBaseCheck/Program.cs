@@ -701,6 +701,26 @@ var supportVidiged = Path.Combine(Path.GetTempPath(), $"vidiged-banc-{Guid.NewGu
             (@g, 'DEPOT', 'VIDIGED_DEPOT', '0.0.0.0,1', 'piege', 'piege', 0, 'piege', 'piege'),
             (@g, 'JUDICIAIRE', @b, @s, @u, @p, 0, @u, @p);
         """, ("@g", Greffe), ("@b", vcs.InitialCatalog), ("@s", vcs.DataSource), ("@u", vcs.UserID), ("@p", Crypter(vcs.Password)));
+
+    // La V3 ne lit plus VidiGED au geste (lot 1 du plan-e7d4ca9f) : la reprise des pieces numerisees copie ces documents dans v2.GED_RIG
+    // de la base V3, puis le catalogue est rendu INJOIGNABLE -- un geste qui relirait VidiGED refuserait le titre (base injoignable),
+    // ou le perdrait (document absent). Les quatre documents sont relus dans la GED de la V3 et compares octet par octet a ceux de VidiGED.
+    // La GED reduite des jeux (PROC_DCA_RELANCE.sql) n'a pas la date du cache PDF que la table de la V3 porte (Serveur/Recopie/
+    // ReglesLuesParLaV3.cs, GED_RIG) et que PiecesNumerisees lit, comme FichierGed.
+    await Sql("IF COL_LENGTH('v2.GED_RIG', 'GDRG_DATE_FICHIER_PDF') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_DATE_FICHIER_PDF datetime NULL;");
+    await using (var cnReprise = new SqlConnection(greffe.Connexion))
+    {
+        await cnReprise.OpenAsync();
+        var reprise = await RigV3.Serveur.Recopie.ReprisePiecesNumerisees.ReprendreAsync(cnReprise, Greffe, CancellationToken.None);
+        var relus = new List<string>();
+        foreach (var d in documentsVidiged)
+            if ((await PiecesNumerisees.LireAsync(cnReprise, null, Guid.Parse(d.Guid), CancellationToken.None)).Fichier is { } f && f.AsSpan().SequenceEqual(d.Octets))
+                relus.Add(d.Guid);
+        Exiger(reprise.Ajoutees >= documentsVidiged.Length && relus.Count == documentsVidiged.Length,
+            $"reprise des pieces numerisees : les {documentsVidiged.Length} documents de VidiGED sont dans la GED de la base V3, identiques octet par octet " +
+            $"({reprise.Ajoutees} copiees, {relus.Count} identiques ; refus : {string.Join(" ; ", reprise.Refus)})");
+    }
+    await Sql("UPDATE commun.VIDIGED_BASE SET VIDB_SERVEUR_BD = '0.0.0.0,1', VIDB_PWD_DIRECT = 'piege' WHERE VIDB_CODE_GREFFE = @g;", ("@g", Greffe));
 }
 
 // Les GESTES (<PROCEDURE>.gestes), joues par la route POST, dans l'ordre, au nom de l'agent du banc : admis, ni Amitel ni administrateur

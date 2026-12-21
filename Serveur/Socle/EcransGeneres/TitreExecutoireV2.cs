@@ -23,7 +23,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      CLE_CRYPTAGE_VIDIGED, RigVidiged.cs:18) -- dans la V3 : commun.VIDIGED_BASE (Base\migrations\REC-013_vidiged-base.sql) ; puis la
 ///      requete CD / FORMAT_DOCUMENT / DOCUMENT / CODE_FORMAT_DOCUMENT du GUID (les non detruits d'abord, la ligne dont l'extension est
 ///      celle du fichier source), et le fichier du support CD.CHEMIN lu a OFFSET + 71 sur LONGUEUR - 1 octets ; une ligne compressee ou
-///      illisible : null (« je ne connais pas la compression ») ;
+///      illisible : null (« je ne connais pas la compression ») -- DANS LA V3 (lot 1 du plan-e7d4ca9f) : ce lecteur n'est plus que dans la
+///      reprise (Serveur/Recopie/ReprisePiecesNumerisees.cs, qui copie le PDF dans v2.GED_RIG de la base V3) ; au geste, le PDF est relu
+///      dans la GED de la base V3 par son GUID (PiecesNumerisees), aucune base de la GED de RIG v2 n'est ouverte ;
 ///   3. LA FORMULE ET LE SCEAU (AmiAsposePdf.TagPdfAllPage, AmiDLL\AmiAspose\AmiAsposePdf.Tag.cs:52-330, iTextSharp) : sur la page de
 ///      l'ordonnance, le texte en pied a gauche (marge 6 mm, Arial demande mais non enregistre dans iTextSharp : Times Roman,
 ///      AmiAsposePdf.FormuleExecutoire.cs:20-23 ; 10 pt ramenes a l'A4), coupe aux espaces a la largeur laissee par le sceau
@@ -53,9 +55,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class TitreExecutoireV2
 {
-    /// <summary>CLE_CRYPTAGE_VIDIGED de RIG v2 (RigTools\TOOLS\RigVidiged.cs:18 ; RigMetierService\Vidiged\VidiGedReadOnly.cs:14).</summary>
-    private const string CleCryptageVidiged = "Az5y2b9u3j4q4z1d54f5";
-
     /// <summary>RIGVIDIGED.eBaseVidiged.JUDICIAIRE (FichierVidiged.GetFichier, VidigedIndex.cs:336).</summary>
     internal const string BaseJudiciaire = "JUDICIAIRE";
 
@@ -288,101 +287,21 @@ internal static class TitreExecutoireV2
                 $"Seconde copie conforme revêtue de la formule exécutoire délivrée le {jour}.", null);
     }
 
-    // ------------------------------------------------------------------------------------------------------------- LE PDF DANS VIDIGED
+    // ------------------------------------------------------------------------------------------------------------- LE PDF EN GED V3
 
-    /// <summary>Le PDF du document <paramref name="guid"/> de la base VidiGED JUDICIAIRE du greffe : (octets, -, -), ou (null, absent, -)
-    /// s'il n'y est pas, ou (null, -, refus) si la base ne peut pas etre lue.</summary>
+    /// <summary>Le PDF de l'ordonnance numerisee <paramref name="guid"/>, lu dans la GED de la base V3 (PiecesNumerisees, la copie que la
+    /// reprise des pieces numerisees y a posee) : (octets, -, -), ou (null, absent, -) s'il n'y est pas -- RIG v2 traite alors l'IP sans
+    /// titre (FichierNonTrouve) --, ou (null, -, refus) si sa copie est illisible ou n'est pas un PDF. La V3 n'ouvre aucune base de la GED
+    /// de RIG v2 (lot 1 du plan-e7d4ca9f) ; le lecteur de RIG v2 est repris dans Serveur/Recopie/ReprisePiecesNumerisees.cs.</summary>
     internal static async Task<(byte[]? Pdf, bool Absent, string? Refus)> LirePdfAsync(GesteEnCours geste, string guid, CancellationToken ct)
     {
-        var greffe = await BodaccV2.CodeGreffeAsync(geste, ct);
-        if (greffe is null)
-            return (null, false, "Le greffe de la base est inconnu (aucune reprise des bases communes, commun.Reprise) : RIG v3 ne sait pas quelle base VidiGED lire.");
-        if ((await EditionsV2.ColonnesAsync(geste, "commun.VIDIGED_BASE", ct)).Count == 0)
-            return (null, false, "Le catalogue des bases VidiGED (commun.VIDIGED_BASE, Base\\migrations\\REC-013_vidiged-base.sql) est absent de la base du greffe : jouez ses migrations.");
-        string? serveur = null, nomBase = null, compte = null, motDePasse = null;
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) VIDB_SERVEUR_BD, VIDB_NOMBASE_BD, VIDB_USER_DIRECT, VIDB_PWD_DIRECT FROM commun.VIDIGED_BASE
-            WHERE VIDB_CODE_GREFFE = @g AND VIDB_NOM = @n ORDER BY VIDB_ID_VIDB
-            """, ct, new SqlParameter("@g", greffe), new SqlParameter("@n", BaseJudiciaire)))
-            if (await r.ReadAsync(ct))
-            {
-                serveur = FormeLigne.Texte(r, "VIDB_SERVEUR_BD").Trim();
-                nomBase = FormeLigne.Texte(r, "VIDB_NOMBASE_BD").Trim();
-                compte = FormeLigne.Texte(r, "VIDB_USER_DIRECT").Trim();
-                motDePasse = Dechiffrer(FormeLigne.Texte(r, "VIDB_PWD_DIRECT"));
-            }
-        if (serveur is null)
-            return (null, false, $"La base VidiGED {BaseJudiciaire} du greffe {greffe} n'est pas au catalogue commun.VIDIGED_BASE (repris de COMMUN_RIG) : RIG v3 ne sait pas où lire l'ordonnance numérisée.");
-
-        string? chemin = null;
-        int offset = 0, longueur = 0;
-        bool compression = false;
-        var cs = new SqlConnectionStringBuilder
-        {
-            DataSource = serveur, InitialCatalog = nomBase, UserID = compte, Password = motDePasse ?? "", ApplicationName = "Vidiged",
-            TrustServerCertificate = true, ConnectTimeout = 15,
-        };
-        try
-        {
-            await using var cn = new SqlConnection(cs.ConnectionString);
-            await cn.OpenAsync(ct);
-            await using var cmd = new SqlCommand("""
-                SELECT CODE_FORMAT_DOCUMENT.EXTENSION, CD.CHEMIN, FORMAT_DOCUMENT.COMPRESSION, FORMAT_DOCUMENT.OFFSET, FORMAT_DOCUMENT.LONGUEUR,
-                       DOCUMENT.NOM_DOC_SOURCE
-                FROM CD
-                INNER JOIN FORMAT_DOCUMENT ON CD.ID_CD = FORMAT_DOCUMENT.ID_CD
-                INNER JOIN [DOCUMENT] ON FORMAT_DOCUMENT.ID_DOC = [DOCUMENT].ID_DOC
-                INNER JOIN CODE_FORMAT_DOCUMENT ON FORMAT_DOCUMENT.CODE_FORMAT_DOCUMENT = CODE_FORMAT_DOCUMENT.CODE_FORMAT_DOCUMENT
-                WHERE [DOCUMENT].GUID = @guid
-                ORDER BY ISNULL(DATE_SUPPRESSION, GETDATE() + 1) DESC
-                """, cn);
-            // Un texte simple, comme le litteral de RIG v2 (DBString.ToSQL) : un nvarchar convertirait la colonne de DOCUMENT, ligne par ligne.
-            cmd.Parameters.Add(new SqlParameter("@guid", System.Data.SqlDbType.VarChar, 40) { Value = guid });
-            await using var r = await cmd.ExecuteReaderAsync(ct);
-            // VidiGedReadOnly.cs:80-96 : la derniere ligne lue, sauf celle dont l'extension est celle du fichier source, qui arrete la lecture.
-            while (await r.ReadAsync(ct))
-            {
-                chemin = Convert.ToString(r["CHEMIN"], CultureInfo.InvariantCulture)?.Trim();
-                offset = Convert.ToInt32(r["OFFSET"], CultureInfo.InvariantCulture) + 71;
-                longueur = Convert.ToInt32(r["LONGUEUR"], CultureInfo.InvariantCulture) - 1;
-                compression = r["COMPRESSION"] is bool c ? c : Convert.ToInt32(r["COMPRESSION"], CultureInfo.InvariantCulture) != 0;
-                var source = Convert.ToString(r["NOM_DOC_SOURCE"], CultureInfo.InvariantCulture) ?? "";
-                if (string.Equals((Convert.ToString(r["EXTENSION"], CultureInfo.InvariantCulture) ?? "").Trim(), Path.GetExtension(source), StringComparison.OrdinalIgnoreCase)) break;
-            }
-        }
-        catch (SqlException e)
-        {
-            return (null, false, $"La base VidiGED {BaseJudiciaire} du greffe ({serveur}, {nomBase}) n'a pas pu être lue : {e.Message}");
-        }
-        if (chemin is null || compression || longueur <= 0) return (null, true, null);
-        byte[] octets;
-        try
-        {
-            await using var f = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            f.Seek(offset, SeekOrigin.Begin);
-            octets = new byte[longueur];
-            await f.ReadExactlyAsync(octets, ct);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or EndOfStreamException)
-        {
-            return (null, true, null);                                                           // « Erreur de lecture » : null (:103-106)
-        }
+        if (!Guid.TryParse(guid, out var id)) return (null, true, null);
+        var lu = await PiecesNumerisees.LireAsync(geste, id, ct);
+        if (lu.Absent) return (null, true, null);
+        if (lu.Fichier is not { } octets) return (null, false, $"L'ordonnance numérisée {guid} : {lu.Motif}");
         if (!octets.AsSpan().StartsWith("%PDF"u8))
-            return (null, false, $"Le document VidiGED {guid} n'est pas un PDF : RIG v2 ne sait pas le passer en PDF (TranformationFormat.cs:283-289).");
+            return (null, false, $"Le document numérisé {guid} n'est pas un PDF : RIG v2 ne sait pas le passer en PDF (TranformationFormat.cs:283-289).");
         return (octets, false, null);
-    }
-
-    /// <summary>RigStringTools.RigDecrypter (RigTools\TOOLS\RigStringTools.cs:79-96) : chaque paire hexadecimale, XOR la cle.</summary>
-    internal static string? Dechiffrer(string chiffre)
-    {
-        if (string.IsNullOrEmpty(chiffre)) return null;
-        var clair = new System.Text.StringBuilder(chiffre.Length / 2);
-        for (int i = 0, k = 0; i + 1 < chiffre.Length; i += 2, k++)
-        {
-            if (k == CleCryptageVidiged.Length) k = 0;
-            clair.Append((char)(Convert.ToInt32(chiffre.Substring(i, 2), 16) ^ CleCryptageVidiged[k]));
-        }
-        return clair.ToString();
     }
 
     // ------------------------------------------------------------------------------------------------------------- LE SCEAU
