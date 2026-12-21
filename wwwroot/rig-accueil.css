@@ -3472,6 +3472,12 @@
   border-radius: 50%;
   color: var(--rig-accent);
 }
+/* Son lisere : une ombre interieure doree, comme la roue des Parametres (rig-jarvitel.css), et pas le masque des
+   autres onglets (.rig-vonglet::before, rig-nouvel-accueil.css) : sur un cercle de 30 px, ce masque laissait un
+   bord trouble et grise sur le fond (conv-3027). Specificite doublee : rig-nouvel-accueil.css se charge apres. */
+.rig-vonglet.rig-vonglet--plus::before { content: none; }
+.rig-vonglet--plus { box-shadow: inset 0 0 0 1.5px var(--na-metal-3), 0 4px 11px var(--rig-verre-ombre, rgba(20, 24, 35, .12)); }
+.rig-vonglet--plus:hover { box-shadow: inset 0 0 0 1.5px var(--na-metal-3), 0 5px 14px var(--rig-verre-ombre, rgba(20, 24, 35, .16)); }
 .rig-vonglet--plus svg { width: 15px; height: 15px; display: block; }
 .rig-vonglet--plus:focus-visible { outline: 2px solid var(--rig-focus, var(--rig-or)); outline-offset: -2px; }
 
