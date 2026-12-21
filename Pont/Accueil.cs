@@ -31,7 +31,12 @@ namespace RigV3Desktop.Pont;
 /// <param name="Recouvert">Un ecran de procedure ou une affaire recouvre l'accueil :
 /// son titre, et le rond de profil avec lui, ne se voient plus.</param>
 /// <param name="CodeOuvert">Le code de l'ecran de procedure ouvert (lien actif du menu).</param>
-public sealed record ContexteAccueil(bool Recouvert, string? CodeOuvert);
+public sealed record ContexteAccueil(bool Recouvert, string? CodeOuvert)
+{
+    /// <summary>L'operation de l'onglet ouvert (sa pastille) : un ecran que plusieurs operations rangent n'allume que l'entree de celle-ci
+    /// (« Ordonnances du juge-commissaire », pas « Modifier une instance »). Null : toute entree de <see cref="CodeOuvert"/>.</summary>
+    public string? OperationOuverte { get; init; }
+}
 
 /// <summary>Ce que l'accueil demande au plan de travail apres un geste.</summary>
 /// <param name="Quoi">Une des constantes de <see cref="DemandeAccueil"/>.</param>
@@ -39,6 +44,10 @@ public sealed record ContexteAccueil(bool Recouvert, string? CodeOuvert);
 /// <param name="Alerte">L'alerte cliquee (<see cref="OuvrirAlerte"/>).</param>
 public sealed record DemandeAccueil(string Quoi, string Valeur = "", AlerteGreffe? Alerte = null)
 {
+    /// <summary>L'operation du menu dont l'entree a ete cliquee (<see cref="OuvrirCode"/>) : l'entree qui porte un groupe ouvre son ecran
+    /// filtre et garde sa pastille (EntreeMenu.Groupe). Null : ouvert d'ailleurs (favori, recherche du menu sans operation).</summary>
+    public string? Operation { get; init; }
+
     public const string OuvrirCode = "ouvrirCode";
     public const string OuvrirAlerte = "ouvrirAlerte";
     public const string OuvrirNumero = "ouvrirNumero";
@@ -82,7 +91,11 @@ public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
 /// <summary>Un ecran du menu avec le titre de son operation (« DCA ») : la recherche du menu les filtre
 /// tous, l'onglet Favoris y lit l'operation de chaque favori (sa lettre, sa teinte).</summary>
-public sealed record EcranMenuVue(string Operation, string Code, string Libelle, string Detail, bool Actif, bool Favori);
+public sealed record EcranMenuVue(string Operation, string Code, string Libelle, string Detail, bool Actif, bool Favori)
+{
+    /// <summary>Le groupe sur lequel l'entree ouvre son ecran (EntreeMenu.Groupe) ; null pour une entree ordinaire.</summary>
+    public string? Groupe { get; init; }
+}
 /// <summary>Une operation du terrain (« DCA ») au menu, en accordeon : un clic la deplie sur ses ecrans,
 /// un clic sur un ecran l'ouvre dans son propre onglet.</summary>
 /// <param name="Compte">Le nombre d'ecrans de l'operation que le login voit.</param>
@@ -91,7 +104,12 @@ public sealed record EcranMenuVue(string Operation, string Code, string Libelle,
 /// <param name="Ecrans">Ses ecrans visibles pour ce login, seulement quand elle est depliee.</param>
 public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, bool Actif, EntreeVue[] Ecrans);
 /// <summary>Un ecran d'une operation depliee. <paramref name="Actif"/> : c'est l'onglet montre.</summary>
-public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori);
+public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori)
+{
+    /// <summary>Le groupe sur lequel l'entree ouvre son ecran (EntreeMenu.Groupe) : son clic renvoie alors son operation avec le code.
+    /// Null pour une entree ordinaire.</summary>
+    public string? Groupe { get; init; }
+}
 
 // fix-ok: lot 10 -- le greffe passe a cote de l'agent, pas en dernier : un 7e argument apres Profil() cassait le controle
 // tests/CharteCheck/Program.cs:198-200 (« ctx.Recouvert ? null : Profil()); », mesure au banc du 21/11/2026).
@@ -1292,7 +1310,13 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "favorisOuverts": FavorisOuverts = !FavorisOuverts; return null;
             case "moment": BasculerMoment(Exiger(valeur)); return null;
             // TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir est refuse avec le message de RIG v2 (Donnees.Refus).
-            case "ouvrir": return Donnees.PeutOuvrir(Exiger(valeur)) ? new(DemandeAccueil.OuvrirCode, Exiger(valeur)) : null;
+            // Une entree d'operation envoie son code ET son operation ({ code, operation }) : l'entree a groupe (EntreeMenu.Groupe) s'y retrouve.
+            case "ouvrir":
+            {
+                var code = valeur.ValueKind == JsonValueKind.Object ? Champ(valeur, "code") : Exiger(valeur);
+                var operation = valeur.ValueKind == JsonValueKind.Object && valeur.TryGetProperty("operation", out var o) ? Texte(o) : null;
+                return Donnees.PeutOuvrir(code) ? new(DemandeAccueil.OuvrirCode, code) { Operation = operation } : null;
+            }
             case "favori": BasculerFavori(Exiger(valeur)); return null;
             // --- Entete : panneau des tuiles
             case "panneauTuiles": BasculerPanneauTuiles(); return null;
@@ -1521,16 +1545,18 @@ public sealed class SessionAccueil : IAsyncDisposable
     {
         var favoris = EntreesFavorites()
             .Select(e => new FavoriVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code)).ToArray();
+        // L'entree montree : celle de l'ecran ouvert, dans l'operation de son onglet quand plusieurs operations le rangent.
+        bool Montree(MomentMenu m, EntreeMenu e) => ctx.CodeOuvert == e.Code && (ctx.OperationOuverte is null || ctx.OperationOuverte == m.Titre);
         var moments = MomentsVisibles.Select(m =>
         {
             var ecrans = EcransVisibles(m);
             var ouvert = MomentsOuverts.Contains(m.Titre);
-            return new MomentVue(m.Titre, m.Teinte, m.Signe, ecrans.Length, ouvert, ecrans.Any(e => e.Code == ctx.CodeOuvert),
-                !ouvert ? [] : [.. ecrans.Select(e => new EntreeVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code,
-                                                                     Etat.EstFavori(e.Code)))]);
+            return new MomentVue(m.Titre, m.Teinte, m.Signe, ecrans.Length, ouvert, ecrans.Any(e => Montree(m, e)),
+                !ouvert ? [] : [.. ecrans.Select(e => new EntreeVue(e.Code, e.Libelle, e.Detail, Montree(m, e),
+                                                                     Etat.EstFavori(e.Code)) { Groupe = e.Groupe })]);
         }).ToArray();
         var ecrans = MomentsVisibles.SelectMany(m => EcransVisibles(m).Select(e =>
-            new EcranMenuVue(m.Titre, e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code, Etat.EstFavori(e.Code)))).ToArray();
+            new EcranMenuVue(m.Titre, e.Code, e.Libelle, e.Detail, Montree(m, e), Etat.EstFavori(e.Code)) { Groupe = e.Groupe })).ToArray();
         return new MenuVue(FavorisOuverts, favoris, moments, ecrans, Donnees.Interdites, Donnees.Refus);
     }
 

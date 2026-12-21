@@ -33,7 +33,8 @@ const borner = (min: number, x: number, max: number) => Math.min(max, Math.max(m
  *  le clic remonte quand meme, le pont le refuse et NouvelAccueil montre le refus dans l'en-tete. */
 const MARQUE_INTERDIT = { 'aria-disabled': 'true' as const, style: { opacity: 0.5 } }
 const droit = (interdites: string[], l: LigneDock): { code?: string | undefined, className?: string, title?: string, 'aria-disabled'?: 'true', style?: { opacity: number } } => {
-  const code = l.ouvrir?.geste === 'ouvrir' ? l.ouvrir.valeur : undefined
+  const valeur = l.ouvrir?.geste === 'ouvrir' ? l.ouvrir.valeur : undefined
+  const code = typeof valeur === 'object' ? valeur.code : valeur
   return code !== undefined && interdites.includes(code) ? { code, ...MARQUE_INTERDIT, title: refus(code), className: 'na-interdit' } : { code }
 }
 

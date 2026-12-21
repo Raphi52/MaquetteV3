@@ -36,14 +36,16 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Suivis | Requêtes métier | exécuter une requête préparée | `PROC_REQUETES` | a venir |
 | Recherche (Ctrl K) | Messagerie | les envois automatiques | `PROC_GESTEMAIL` | dans la V3 |
 
-## Judiciaire — 33 entrée(s) propres au métier
+## Judiciaire — 39 entrée(s) propres au métier
 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
+| DCA | Ordonnances présidentielles | ordonnances du président, une à une | `PROC_MJUD` | a venir |
+| DBE | Ordonnances présidentielles | ordonnances du président, une à une | `PROC_MJUD` | a venir |
 | Affaires | Dossier judiciaire | instance, PC ou prévention | `PROC_VJUD` | a venir |
-| Affaires | Correction d'instance | corriger une instance existante | `PROC_XAFF` | a venir |
+| Affaires | Correction d'instance | code affaire, nature, acte | `PROC_XAFF` | a venir |
 | Affaires | Enrôlement judiciaire | mettre l'affaire au rôle | `PROC_CJUD` | dans la V3 |
-| Affaires | Instance judiciaire | corriger une instance | `PROC_MJUD` | a venir |
+| Affaires | Modifier une instance | parties, dates, événements, décision | `PROC_MJUD` | a venir |
 | Affaires | Mesure provisoire | inscrire une mesure en instance | `PROC_MESIN` | a venir |
 | Affaires | Documents judiciaires | la GED du judiciaire | `PROC_GEDJUD` | dans la V3 |
 | Audiences | Rôles et cabinets | organiser les audiences à venir | `PROC_GESTAUDS` | dans la V3 |
@@ -59,14 +61,18 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Décisions | Destinataires | à qui part la décision | `PROC_DEST_REDA` | a venir |
 | Décisions | Signature électronique | signer les décisions | `PROC_SIGNJUD` | a venir |
 | Décisions | Ordonnances à signer | la pile à signer | `PROC_ORDOSIGN` | a venir |
+| Décisions | Impression légale | les décisions d'une audience | `PROC_IMPLEG` | a venir |
 | Procédures collectives | Nouvelle proc. collective | PC ou prévention | `PROC_NPC` | a venir |
 | Procédures collectives | Dépôts d'événement PC | événement de PC ou prévention | `PROC_DEP` | a venir |
 | Procédures collectives | Dépôts PC en masse | traiter un lot de dépôts | `PROC_DEPPCM` | a venir |
 | Procédures collectives | Procédure collective | corriger une PC ou prévention | `PROC_MPC` | a venir |
+| Procédures collectives | Changer le juge-commissaire | en masse, dans toutes ses PC | `PROC_CHM` | a venir |
 | Procédures collectives | Intégrer des créances | reprise en lot | `PROC_INTEGCREANCE` | a venir |
+| Procédures collectives | Ordonnances du juge-commissaire | admissions de créances, une à une | `PROC_MJUD` | a venir |
 | Injonctions de payer | Injonction de payer | créer une IP | `PROC_IPE` | a venir |
 | Injonctions de payer | Injonctions de payer | les IP en attente | `PROC_SURVIP` | a venir |
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
+| Injonctions de payer | Ordonnances d'injonction de payer | les instances d'IP, une à une | `PROC_MJUD` | a venir |
 | Suivis | Suivi dématérialisation | ce qui est parti au JAL/BODACC | `PROC_SDEMATJUD` | a venir |
 | Suivis | Requêtes métier | exécuter une requête préparée | `PROC_REQUETES` | a venir |
 | Recherche (Ctrl K) | Dépôts au tribunal | les dépôts judiciaires | `PROC_DEPOTJUD` | dans la V3 |
@@ -93,28 +99,33 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Recherche (Ctrl K) | Modifier une créance | corriger une déclaration | `PROC_MODCREANCE` | a venir |
 
-## Tous les métiers — 118 entrée(s) communes (courrier, documents, comptabilité, réglages)
+## Tous les métiers — 125 entrée(s) communes (courrier, documents, comptabilité, réglages)
 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
 | Formalités | Demandes reçues | ce qu'on attend de moi | `PROC_DEMANDE` | dans la V3 |
+| Formalités | Documents produits | suivre, rééditer, voir, pivoter | `PROC_DOCUMENTS_PRODUITS` | dans la V3 |
 | Formalités | Immatriculation d'une société | une société naît au registre | `PROC_IMMAT` | a venir |
 | Formalités | Immatriculation d'un commerçant | un commerçant naît au registre | `PROC_IMMATPP` | a venir |
 | Dossiers RCS | Modification d'une société | dirigeants, siège, capital | `PROC_MB1` | a venir |
 | Dossiers RCS | Reprise d'une personne morale | reprendre un dossier PM au registre | `PROC_REPRIPM` | a venir |
 | Dossiers RCS | Immatriculation secondaire d'une société | l'établissement d'une société d'un autre greffe | `PROC_IMMATSEC` | a venir |
+| Dossiers RCS | Rapprocher des entreprises | doublons à fusionner, dossiers à séparer | `PROC_RCS_RAPP` | a venir |
 | DAS | Actes numérisés | ce que le scanner a produit | `PROC_ACTES_NUM` | dans la V3 |
 | Surveillances | Console des surveillances | relancer et enjoindre par lot | `PROC_SURV` | a venir |
 | Surveillances | Retour de notification démat | LRAR électroniques revenus | `PROC_RNSURVDEMAT` | a venir |
 | Surveillances | Correction du casier judiciaire | rejets du casier national | `PROC_CJRECT` | a venir |
 | Affaires | Tribunal digital | ce qui vient du portail | `PROC_VTRID` | a venir |
+| Décisions | Publicités en attente | publier ce que le délibéré a rendu | `PROC_EPENATTENTE` | a venir |
 | Décisions | Éditions différées | ce qui partira plus tard | `PROC_EDT_DIFF` | a venir |
 | Procédures collectives | Clôture | fermer une affaire terminée | `PROC_CLOT` | dans la V3 |
 | Injonctions de payer | Inscriptions d'endettement | saisir une inscription ou un lot | `PROC_CINS` | a venir |
 | Suivis | Notifications | échanges entre greffes | `PROC_VNOTIF` | a venir |
 | Suivis | Demandes FNIG | alimenter le fichier des interdits | `PROC_FNIG` | a venir |
 | Suivis | Retours LRAR | accusés de réception | `PROC_RETOURLRAR` | a venir |
+| Suivis | Lettres recommandées | saisir, bordereau, retours, NPAI | `PROC_RECOMMANDES` | dans la V3 |
 | Suivis | Coffre-fort | les pièces mises à l'abri | `PROC_COFFRE_FORT` | dans la V3 |
+| Suivis | Documents à transmettre | tribunal digital et coffre-fort | `PROC_TRANSDOC` | a venir |
 | Tarifs | Articles tarifaires | prix et TVA de chaque article | `PROC_ARTICLE` | a venir |
 | Tarifs | Catégories d'articles | les catégories des articles | `PROC_ARTCAT` | a venir |
 | Tarifs | Groupes d'articles | TVA et compte de vente des articles | `PROC_ARTGROUPE` | a venir |
@@ -213,5 +224,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Recherche (Ctrl K) | Actualités | les messages de l'accueil | `PROC_ACTUALITES` | dans la V3 |
 | Recherche (Ctrl K) | Premiers pas | les gestes principaux de la V3 | `PROC_PREMIERS_PAS` | dans la V3 |
 | Recherche (Ctrl K) | Ancienne touche, nouvelle touche | les raccourcis de l'ancien RIG | `PROC_TOUCHES` | dans la V3 |
+| Recherche (Ctrl K) | Dates de travail | la date du greffe | `PROC_GESTDATE` | a venir |
 | Recherche (Ctrl K) | Paramètres | le scanner de l'agent | `PROC_PARAMETRES` | dans la V3 |
+| Recherche (Ctrl K) | Impressions | files, lots, imprimantes, en attente | `PROC_IMPRESSIONS` | dans la V3 |
 | Recherche (Ctrl K) | Qui voit quoi | la recherche dans les autres greffes | `PROC_VISIBILITE_RECHERCHE` | dans la V3 |

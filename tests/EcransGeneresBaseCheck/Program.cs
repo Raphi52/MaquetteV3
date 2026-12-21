@@ -500,8 +500,9 @@ foreach (var jeu in jeux)
 }
 // UN PLAFOND PAR GROUPE (LignesEcran.TotalParGroupe) : les lecteurs qui plafonnent chaque groupe a part (« Editions differees »,
 // « Suivi dematerialisation ») rendent, au plafond 1, la premiere ligne de chaque groupe et le total de chacun. (Les exemples
-// d'avant, « Registres judiciaires » et « Tables de reference », sont retires de la V3 le 03/12/2026.)
-foreach (var code in new[] { "PROC_EDT_DIFF", "PROC_SDEMATJUD" })
+// d'avant, « Registres judiciaires » et « Tables de reference », sont retires de la V3 le 03/12/2026.) « Modifier une instance » (PROC_MJUD)
+// aussi depuis ses groupes par metier (plan-2e5c5f29, lot 1) : dans l'ordre de RIG v2, les referes masquaient les roles JC.
+foreach (var code in new[] { "PROC_EDT_DIFF", "PROC_SDEMATJUD", "PROC_MJUD" })
 {
     var complets = await Lire(code);
     var plafond1 = await Lire(code, plafond: 1);

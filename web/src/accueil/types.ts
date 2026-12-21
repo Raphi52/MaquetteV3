@@ -30,7 +30,9 @@ export interface ProfilVue {
 
 export interface FavoriVue { code: string, libelle: string, detail: string, actif: boolean }
 /** Un ecran d'une operation depliee. `actif` : c'est l'onglet montre. */
-export interface EntreeVue { code: string, libelle: string, detail: string, actif: boolean, favori: boolean }
+/** `groupe` : l'entree ouvre son ecran filtre sur ce groupe (EntreeMenu.Groupe, Pont/MenuAccueil.cs) ; son clic renvoie alors son
+ *  operation avec le code. Absent ou null : une entree ordinaire, dont le clic ne renvoie que le code. */
+export interface EntreeVue { code: string, libelle: string, detail: string, actif: boolean, favori: boolean, groupe?: string | null }
 /** Une operation du terrain (« DCA ») au menu, en accordeon : un clic la deplie (`ouvert`), un clic sur un de ses
  *  `ecrans` (vides tant qu'elle est repliee) l'ouvre dans son onglet. `compte` : ses ecrans que le login voit.
  *  `actif` : l'ecran montre est l'un des siens. */
@@ -202,7 +204,8 @@ export interface TuileVue {
 /** Le nouvel accueil (Pont/NouvelAccueil.cs). Un type de dossiers en attente : le geste « alerte » ouvre son ecran. */
 export interface AttenteVue { id: string, nom: string, nombre: number, gravite: number }
 export interface FamilleVue { code: string, nom: string, attentes: AttenteVue[] }
-export interface EcranAttendVue { code: string, nom: string, detail: string, favori: boolean, attentes: AttenteVue[] }
+/** `operation` : celle d'une entree qui ouvre son ecran sur un groupe (EntreeMenu.Groupe), renvoyee avec le code ; null sinon. */
+export interface EcranAttendVue { code: string, nom: string, detail: string, favori: boolean, attentes: AttenteVue[], operation?: string | null }
 export interface OperationVue { nom: string, domaine: string, ecrans: EcranAttendVue[] }
 /** Une ligne d'un widget. `numero` : le dossier qu'un clic ouvre ; `heure` : 10.25 = 10 h 15, une audience du jour. */
 export interface LigneWidgetVue { nom: string, detail: string, repere: string, gravite: number, numero: string | null, heure: number | null, nombre: number, /** Ce qui reconnait une tache, pour la cocher. */ id: string, /** L'ecran d'une ligne sans dossier ; null : celui du widget. */ ecran: string | null }

@@ -84,6 +84,10 @@ public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string
     /// le dossier du depot ; lot 19 du plan-0b5d53ce) ; null pour un ecran ouvert d'ailleurs.</summary>
     public OuvertureEcranVue? Ouverture { get; init; }
 
+    /// <summary>Le groupe sur lequel une entree du menu a ouvert cet ecran genere (« Ordonnances du juge-commissaire ») ; null : ouvert par
+    /// son entree sans groupe, ou d'ailleurs.</summary>
+    public GroupeEcranVue? Groupe { get; init; }
+
     /// <summary>La page « Hors du greffe » (Pont/PlanTravailHorsGreffe.cs) ; null pour les autres ecrans.</summary>
     public HorsGreffeVue? HorsGreffe { get; init; }
 }
@@ -92,6 +96,10 @@ public sealed record EcranProcVue(string[] Valides, string? SirenDemande, string
 /// nom ; Contrats OuvertureEcran), et son numero -- chaque ouverture remonte l'ecran a neuf (web/src/plan/Aiguillage.tsx), meme sur la meme
 /// fiche.</summary>
 public sealed record OuvertureEcranVue(string Groupe, string Id, string Nom, int Numero);
+
+/// <summary>Le groupe sur lequel une entree du menu a ouvert un ecran genere (EntreeMenu.Groupe, Pont/MenuAccueil.cs ; plan-2e5c5f29, lot 1) :
+/// sa liste s'ouvre filtree sur lui, et l'agent peut retirer le filtre. Son numero remonte l'ecran a neuf quand le groupe change.</summary>
+public sealed record GroupeEcranVue(string Groupe, int Numero);
 
 /// <summary>Le contexte d'une affaire transmis a l'ecran ouvert pour elle.</summary>
 /// <param name="Nom">La denomination (fiche sommaire), sinon l'objet de l'affaire.</param>
@@ -362,7 +370,7 @@ public sealed partial class SessionPlanTravail
                 ? Onglets.Onglets.Select(o => new OngletBarreVue(
                       o.Code, o.Libelle, ReferenceEquals(Onglets.Actuel, o), o.Detache,
                       GlisseEnCours && GlisseCode == o.Code,
-                      MenuAccueil.VerbeDe(o.Code) is { } v ? new VerbeOngletVue(v.Titre, v.Teinte) : null)).ToArray()
+                      VerbeDeLOnglet(o.Code) is { } v ? new VerbeOngletVue(v.Titre, v.Teinte) : null)).ToArray()
                 : null,
             FinsDeGlisse,
             proc,
@@ -411,6 +419,7 @@ public sealed partial class SessionPlanTravail
                 CatalogueGenere.Descripteur(p.Code))
             {
                 Ouverture = OuverturesDesEcrans.GetValueOrDefault(p.Code),
+                Groupe = GroupesDesEcrans.GetValueOrDefault(p.Code),
                 HorsGreffe = p.Code == CodeHorsGreffe ? VueHorsGreffe() : null,
             });
     }
@@ -826,6 +835,34 @@ public sealed partial class SessionPlanTravail
         OuverturesDesEcrans[g.Code] = new OuvertureEcranVue(g.Groupe, g.Id, g.Nom, ++NumeroOuverture);
         OuvrirCode(g.Code);
     }
+
+    /// <summary>Les ecrans generes ouverts par une entree du menu a groupe (EntreeMenu.Groupe), avec ce groupe, par code ; et l'operation de
+    /// cette entree, dont l'onglet porte la pastille (plan-2e5c5f29, lot 1). Vides pour un ecran ouvert d'ailleurs (OuvrirCode).</summary>
+    private readonly Dictionary<string, GroupeEcranVue> GroupesDesEcrans = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> OperationsDesOnglets = new(StringComparer.Ordinal);
+
+    /// <summary>Le clic sur une entree de l'operation <paramref name="operation"/> : une entree qui porte un groupe (« Ordonnances du
+    /// juge-commissaire ») ouvre l'onglet de son ecran DEJA FILTRE sur ce groupe, sous son libelle, avec la pastille de son operation ;
+    /// l'ecran se remonte quand le groupe change. Toute autre entree ouvre l'ecran comme d'ailleurs (OuvrirCode).</summary>
+    private void OuvrirEntree(string operation, string code)
+    {
+        if (MenuAccueil.EntreeDe(operation, code) is not { Groupe: { } groupe } entree || CatalogueGenere.Descripteur(code) is null)
+        {
+            OuvrirCode(code);
+            return;
+        }
+        if (GroupesDesEcrans.GetValueOrDefault(code)?.Groupe != groupe)
+            GroupesDesEcrans[code] = new GroupeEcranVue(groupe, ++NumeroOuverture);
+        OperationsDesOnglets[code] = operation;
+        OuvrirProc(new Proc(code, entree.Libelle));
+    }
+
+    /// <summary>L'operation dont l'onglet de <paramref name="code"/> porte la pastille : celle de l'entree a groupe qui l'a ouvert, sinon celle
+    /// qui range l'ecran (MenuAccueil.VerbeDe : son entree sans groupe) ; null pour un ecran hors operation.</summary>
+    private MomentMenu? VerbeDeLOnglet(string code)
+        => OperationsDesOnglets.TryGetValue(code, out var operation) && MenuAccueil.Moments.FirstOrDefault(m => m.Titre == operation) is { } m
+            ? m : MenuAccueil.VerbeDe(code);
+
     private sealed record GesteDefaut(int Etape, int Fiche);
     private sealed record GesteSaisie(string Etape, string Colonne, string? Valeur);
 
