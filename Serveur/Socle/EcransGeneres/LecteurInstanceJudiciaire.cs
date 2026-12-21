@@ -26,8 +26,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// colonnes ; la V3 cherche dans les colonnes elles-memes, INSTN_NUM_ROLE et INSTN_NOM_COURANT (LIKE, sans casse, blancs du
 /// numero retires comme FormateNumRole, FormRechercheInstance.cs:996). Le champ de recherche cherche l'un OU l'autre.
 ///
-/// GROUPES (descripteur) : « En référé » = type de numero JRREF (NUMERO_METIER : « n° de rôle des référés ») ; les sept
-/// autres types -> « Au fond ».
+/// GROUPES (descripteur), un par METIER (plan-2e5c5f29, lot 1, 21/12/2026), par le type du numero de role de l'instance
+/// (CODE_AFFAIRE.R_CODEAFFAIR_TYPE_NUM_ROLE, <see cref="GroupeDuType"/>) : « Juge-commissaire » (JRJC), « Ordonnances présidentielles »
+/// (JROP), « Contentieux » (JRCT, JRORC, JRDD), « Référés » (JRREF), « Injonctions de payer » (JRIP), « Instances de PC » (JRPC). Ils
+/// remplacent « Au fond » / « En référé » : sur les 15 964 demandes MJUD validees depuis le 01/01/2025 (RIG_DEV), 43 % sont des ordonnances
+/// du juge-commissaire et 26 % des ordonnances presidentielles, faites a la chaine -- deux metiers que « Au fond » melait au contentieux.
+/// LE PLAFOND VAUT PAR GROUPE (LecteurEcran.cs, point 5 ; LignesLues.TotalParGroupe) : dans l'ordre de RIG v2 (role decroissant), les 200
+/// premieres instances de RIG_DEV sont 110 referes, 71 OP et 19 ORC, sans aucun role JC (mesure du 21/12/2026) -- un groupe long masquait
+/// les autres, et l'ecran ouvert sur « Juge-commissaire » par le menu (Pont/MenuAccueil.cs) aurait ete vide. Cout mesure sur RIG_DEV
+/// (489 000 instances) : 0,95 s au lieu de 0,04 s, le rang et le total de chaque groupe se calculant sur toutes les instances de MJUD.
 ///
 /// REGLE D'ETAT :
 ///   - « Verrouillée » (EnAttente) : une autre demande tient l'instance (VerrouDemandeV2, sequenceur 2J) -- la V2 n'entre
@@ -51,8 +58,22 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_MJUD";
 
-    /// <summary>Les groupes du descripteur, au mot pres.</summary>
-    internal const string AuFond = "Au fond", EnRefere = "En référé";
+    /// <summary>Les groupes du descripteur, au mot pres (Pont/EcransGeneres/ModifierAffaire.cs), dans son ordre.</summary>
+    internal const string JugeCommissaire = "Juge-commissaire", OrdonnancesPresidentielles = "Ordonnances présidentielles",
+                          Contentieux = "Contentieux", Referes = "Référés", InjonctionsDePayer = "Injonctions de payer", InstancesDePc = "Instances de PC";
+    internal static readonly string[] Groupes = [JugeCommissaire, OrdonnancesPresidentielles, Contentieux, Referes, InjonctionsDePayer, InstancesDePc];
+
+    /// <summary>Le groupe de chaque type de numero de role de MJUD (PROC_MJUD.Designer.cs:271 ; NUMERO_METIER : JRORC et JRDD sont des roles
+    /// du contentieux, sans demande MJUD depuis 2025 dans RIG_DEV).</summary>
+    internal static readonly IReadOnlyDictionary<string, string> GroupeDuType = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["JRJC"] = JugeCommissaire, ["JROP"] = OrdonnancesPresidentielles, ["JRCT"] = Contentieux, ["JRORC"] = Contentieux, ["JRDD"] = Contentieux,
+        ["JRREF"] = Referes, ["JRIP"] = InjonctionsDePayer, ["JRPC"] = InstancesDePc,
+    };
+
+    /// <summary>Le groupe d'une instance par le type de son numero de role. Un type hors de MJUD -- une instance sans code affaire, liee a une
+    /// PC et ouverte par sa fiche (EcrivainProceduresCollectives) -- va au contentieux, le groupe des instances au fond.</summary>
+    internal static string GroupeDe(string? typeRole) => GroupeDuType.GetValueOrDefault((typeRole ?? "").Trim(), Contentieux);
 
     /// <summary>Les criteres du descripteur cherches dans la base.</summary>
     internal const string CritereRole = "Numéro de rôle", CritereNom = "Nom courant";
@@ -152,10 +173,16 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     // Les types de numero de role de MJUD (PROC_MJUD.Designer.cs:271).
     private const string TypesMjud = "('JROP', 'JRIP', 'JRCT', 'JRPC', 'JRREF', 'JRJC', 'JRORC', 'JRDD')";
 
-    // Le verrou (VerrouDemandeV2, Demande.cs:1290-1297) et la modification deja faite, ligne par ligne.
+    // Le rang du groupe d'une instance dans la requete, par la meme table (GroupeDuType) : la partition du plafond par groupe.
+    private static readonly string RangGroupe = "CASE ca.R_CODEAFFAIR_TYPE_NUM_ROLE "
+        + string.Concat(GroupeDuType.Select(g => $"WHEN '{g.Key}' THEN {Array.IndexOf(Groupes, g.Value)} "))
+        + $"ELSE {Array.IndexOf(Groupes, Contentieux)} END";
+
+    // Les instances retenues d'abord (le rang dans leur groupe et le total du groupe), puis, pour elles seules, le verrou
+    // (VerrouDemandeV2, Demande.cs:1290-1297) et la modification deja faite, ligne par ligne.
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
-               ca.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, v.DMND_NUM_DEMANDE AS Verrou,
+        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
+               l.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, v.DMND_NUM_DEMANDE AS Verrou,
                CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
                                  WHERE dd.DSSDM_CODE_SEQUENCEUR = '{{VerrouDemandeV2.SequenceurInstance}}'
                                    AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
@@ -163,9 +190,14 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
                                  WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), i.INSTN_ID_INSTN))
                     THEN 1 ELSE 0 END AS Modifiee,
-               COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
+               l.TotalGroupe
+        FROM (SELECT i.INSTN_ID_INSTN, ca.R_CODEAFFAIR_TYPE_NUM_ROLE,
+                     ROW_NUMBER() OVER (PARTITION BY {{RangGroupe}} ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC) AS Rang,
+                     COUNT(*) OVER (PARTITION BY {{RangGroupe}}) AS TotalGroupe
+              FROM v2.INSTANCE AS i
+              JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
+              WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{TypesMjud}} /*recherche*/) AS l
+        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = l.INSTN_ID_INSTN
         LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
         OUTER APPLY (SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
                      JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND
@@ -173,13 +205,28 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                        AND dd.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(100), i.INSTN_ID_INSTN)
                        AND (d.DMND_EN_COURS = 1 OR d.DMND_ETAT_DEMANDE IN ('W', 'I', 'N'))
                      ORDER BY d.DMND_ID_DMND) AS v
-        WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {{TypesMjud}} /*recherche*/
+        WHERE l.Rang <= @plafond
         ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*recherche*/", ""), Ligne, ct,
+        => LireParGroupeAsync(baseGreffe, Requete.Replace("/*recherche*/", ""), ct,
             new SqlParameter("@plafond", plafond), new SqlParameter("@ecran", EcrivainInstanceJudiciaire.NomEcran));
+
+    /// <summary>Les lignes et le total de CHAQUE groupe (LignesLues.TotalParGroupe) ; Total en est la somme.</summary>
+    private static async Task<LignesLues> LireParGroupeAsync(SqlConnection baseGreffe, string sql, CancellationToken ct, params SqlParameter[] parametres)
+    {
+        var lignes = new List<LigneLue>();
+        var totaux = new Dictionary<string, int>(StringComparer.Ordinal);
+        await using var r = await LectureV2.LireAsync(baseGreffe, sql, ct, parametres);
+        while (await r.ReadAsync(ct))
+        {
+            var ligne = Ligne(r);
+            totaux[ligne.Groupe] = Convert.ToInt32(r["TotalGroupe"], CultureInfo.InvariantCulture);
+            lignes.Add(ligne);
+        }
+        return new LignesLues(lignes, totaux.Values.Sum()) { TotalParGroupe = totaux };
+    }
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
@@ -204,7 +251,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             parametres.Add(new SqlParameter("@nom", FormeLigne.Contient(nom)));
         }
         var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres));
-        return LectureEcran.LireAsync(baseGreffe, sql, Ligne, ct, [.. parametres]);
+        return LireParGroupeAsync(baseGreffe, sql, ct, [.. parametres]);
     }
 
     private static LigneLue Ligne(SqlDataReader r)
@@ -220,7 +267,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             FormeLigne.Texte(r, "R_NATUREAFFA_LIBELLE_ECRAN"),
             enrolement is null ? null : $"enrôlée le {FormeLigne.Date(enrolement)}",
             verrou.Length > 0 ? $"bloquée par la demande {verrou}" : null);
-        var groupe = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE") == "JRREF" ? EnRefere : AuFond;
+        var groupe = GroupeDe(FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE"));
         var nom = nomCourant.Length > 0 ? nomCourant : $"Instance n° {(role.Length > 0 ? role : FormeLigne.Texte(r, "INSTN_ID_INSTN"))}";
         return new LigneLue(nom, precisions, groupe, etat, []) { Id = FormeLigne.Texte(r, "INSTN_ID_INSTN") };
     }

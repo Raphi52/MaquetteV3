@@ -8,10 +8,13 @@ les gestes au clavier sont dans la fiche « Ancienne touche, nouvelle touche » 
 
 | Procédure V2 | Nom dans RIG V2 | Nom dans la V3 |
 |---|---|---|
-| `PROC_ACTREJ` | Actes rejetes par Infogreffe | Actes rejetes |
+| `PROC_ACTREJ` | Actes rejetes par Infogreffe | Actes rejetés |
 | `PROC_ACTREJ_CMD_WEB` | Commandes web rejetees | Actes web non transmis |
-| `PROC_BEN` | Beneficiaires effectifs | Rechercher un beneficiaire |
+| `PROC_BEN` | Beneficiaires effectifs | Rechercher un bénéficiaire |
 | `PROC_FACTURE` | Facture | Factures |
 | `PROC_FCLIENT` | Fiche client | Fiches clients |
+| `PROC_FIMP` | Relance des factures impayees | Factures impayées |
 | `PROC_GCLIENT` | Gestion des clients | Clients en compte |
+| `PROC_GCOM` | Gestion des commandes | Gestion commerciale |
+| `PROC_IPSUIVI` | Suivi des preventions | Suivi des injonctions de payer |
 | `PROC_REQUI` | Requisitions | Requisitions - commande de documents |

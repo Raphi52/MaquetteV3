@@ -31,7 +31,12 @@ namespace RigV3Desktop.Pont;
 /// <param name="Recouvert">Un ecran de procedure ou une affaire recouvre l'accueil :
 /// son titre, et le rond de profil avec lui, ne se voient plus.</param>
 /// <param name="CodeOuvert">Le code de l'ecran de procedure ouvert (lien actif du menu).</param>
-public sealed record ContexteAccueil(bool Recouvert, string? CodeOuvert);
+public sealed record ContexteAccueil(bool Recouvert, string? CodeOuvert)
+{
+    /// <summary>L'operation de l'onglet ouvert (sa pastille) : un ecran que plusieurs operations rangent n'allume que l'entree de celle-ci
+    /// (« Ordonnances du juge-commissaire », pas « Modifier une instance »). Null : toute entree de <see cref="CodeOuvert"/>.</summary>
+    public string? OperationOuverte { get; init; }
+}
 
 /// <summary>Ce que l'accueil demande au plan de travail apres un geste.</summary>
 /// <param name="Quoi">Une des constantes de <see cref="DemandeAccueil"/>.</param>
@@ -39,6 +44,10 @@ public sealed record ContexteAccueil(bool Recouvert, string? CodeOuvert);
 /// <param name="Alerte">L'alerte cliquee (<see cref="OuvrirAlerte"/>).</param>
 public sealed record DemandeAccueil(string Quoi, string Valeur = "", AlerteGreffe? Alerte = null)
 {
+    /// <summary>L'operation du menu dont l'entree a ete cliquee (<see cref="OuvrirCode"/>) : l'entree qui porte un groupe ouvre son ecran
+    /// filtre et garde sa pastille (EntreeMenu.Groupe). Null : ouvert d'ailleurs (favori, recherche du menu sans operation).</summary>
+    public string? Operation { get; init; }
+
     public const string OuvrirCode = "ouvrirCode";
     public const string OuvrirAlerte = "ouvrirAlerte";
     public const string OuvrirNumero = "ouvrirNumero";
@@ -76,11 +85,17 @@ public sealed record VuePlanAccueil(bool MenuReduit, MenuVue Menu, EnteteVue Ent
 
 /// <param name="FavorisOuverts">L'onglet « Favoris » du menu est montre, au lieu de « Tout ».</param>
 /// <param name="Ecrans">Tous les ecrans du menu que le login voit, a plat avec leur operation, depliee ou non.</param>
-public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments, EcranMenuVue[] Ecrans);
+/// <param name="Interdites">Les ecrans que l'agent n'a pas le droit d'ouvrir (TRA-019) : grises, refuses au clic ; vide sans serveur.</param>
+/// <param name="Refus">Le refus du dernier ecran demande (« Vous n'êtes pas autorisé à exécuter le processus 'X'. ») ; null sans.</param>
+public sealed record MenuVue(bool FavorisOuverts, FavoriVue[] Favoris, MomentVue[] Moments, EcranMenuVue[] Ecrans, string[] Interdites, string? Refus);
 public sealed record FavoriVue(string Code, string Libelle, string Detail, bool Actif);
 /// <summary>Un ecran du menu avec le titre de son operation (« DCA ») : la recherche du menu les filtre
 /// tous, l'onglet Favoris y lit l'operation de chaque favori (sa lettre, sa teinte).</summary>
-public sealed record EcranMenuVue(string Operation, string Code, string Libelle, string Detail, bool Actif, bool Favori);
+public sealed record EcranMenuVue(string Operation, string Code, string Libelle, string Detail, bool Actif, bool Favori)
+{
+    /// <summary>Le groupe sur lequel l'entree ouvre son ecran (EntreeMenu.Groupe) ; null pour une entree ordinaire.</summary>
+    public string? Groupe { get; init; }
+}
 /// <summary>Une operation du terrain (« DCA ») au menu, en accordeon : un clic la deplie sur ses ecrans,
 /// un clic sur un ecran l'ouvre dans son propre onglet.</summary>
 /// <param name="Compte">Le nombre d'ecrans de l'operation que le login voit.</param>
@@ -89,7 +104,12 @@ public sealed record EcranMenuVue(string Operation, string Code, string Libelle,
 /// <param name="Ecrans">Ses ecrans visibles pour ce login, seulement quand elle est depliee.</param>
 public sealed record MomentVue(string Titre, string Teinte, string Signe, int Compte, bool Ouvert, bool Actif, EntreeVue[] Ecrans);
 /// <summary>Un ecran d'une operation depliee. <paramref name="Actif"/> : c'est l'onglet montre.</summary>
-public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori);
+public sealed record EntreeVue(string Code, string Libelle, string Detail, bool Actif, bool Favori)
+{
+    /// <summary>Le groupe sur lequel l'entree ouvre son ecran (EntreeMenu.Groupe) : son clic renvoie alors son operation avec le code.
+    /// Null pour une entree ordinaire.</summary>
+    public string? Groupe { get; init; }
+}
 
 // fix-ok: lot 10 -- le greffe passe a cote de l'agent, pas en dernier : un 7e argument apres Profil() cassait le controle
 // tests/CharteCheck/Program.cs:198-200 (« ctx.Recouvert ? null : Profil()); », mesure au banc du 21/11/2026).
@@ -112,9 +132,12 @@ public sealed record DispositionVue(string Id, string Titre, string Aide, bool A
 
 /// <summary>Les trois tuiles chiffrees. Les styles des anneaux sont ecrits ici, en
 /// culture invariante (un « 33,3% » casserait le degrade).</summary>
+/// <param name="Note">« exemple » sans serveur, la lecture en cours, une panne ou l'heure des derniers chiffres (TRA-003) ; null : ceux de la base.</param>
+/// <param name="Alertes">Les alertes adressees a l'agent (TRA-018) ; null sans serveur.</param>
 public sealed record ChiffresVue(int? Deplie, int? Arrivees, string Detail1, string? TitreDetail1, string Anneau1,
                                  int Cible2, string Valeur2, string? Objectif2,
-                                 bool Alerte3, int Cible3, string Valeur3, string? Objectif3);
+                                 bool Alerte3, int Cible3, string Valeur3, string? Objectif3,
+                                 string? Note, string? DetailNote, AlertesAgentVue? Alertes);
 
 /// <summary>La liste du chiffre deplie, puis les tuiles en resume d'une ligne.</summary>
 /// <param name="Compte">Le nombre en gras du titre de la liste.</param>
@@ -138,7 +161,11 @@ public sealed record TuileVue(string Id, string Titre, bool Maitresse, bool Deva
                               bool AvecTitre, bool ReglagesOuverts, ReglagesVue? Reglages,
                               MesureVue[]? Performance, AlertesTuileVue? Alertes, AlertesBisVue? AlertesBis,
                               AlerteLigneVue[]? Taches, NouveauteVue[]? Nouveautes,
-                              ActualitesTuileVue? Actualites, ActiviteTuileVue? Activite, MetierVue? Metier);
+                              ActualitesTuileVue? Actualites, ActiviteTuileVue? Activite, MetierVue? Metier)
+{
+    /// <summary>Son contenu est un exemple, pas la base du greffe : sa tete le dit (« exemple »).</summary>
+    public bool Exemple { get; init; }
+}
 
 /// <summary>« Proue » : la tuile a amener dans la vue et a entourer d'or.
 /// <paramref name="Numero"/> change a chaque demande, meme pour la meme tuile.</summary>
@@ -244,6 +271,18 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     private ComptesAlertes Comptes = ComptesAlertes.EnLecture;
 
+    /// <summary>Les chiffres cles (TRA-003), les alertes de l'agent (TRA-018) et les droits du menu (TRA-019), lus dans la base du greffe
+    /// (Pont/ChiffresAccueil.cs) au demarrage puis chaque minute ; un banc y branche les siens.</summary>
+    public DonneesAccueil Donnees { get; init; } = new();
+
+    /// <summary>Le dernier geste sur une alerte de l'agent (lire, marquer, acquitter) : la vue suit a sa fin.</summary>
+    public Task GesteAlertes { get; private set; } = Task.CompletedTask;
+
+    private bool DonneesBranchees;
+
+    /// <summary>Les codes de tous les ecrans du menu, dont le serveur dit ceux que l'agent peut ouvrir.</summary>
+    private static readonly string[] CodesMenu = [.. MenuAccueil.Toutes.Select(e => e.Code).Distinct(StringComparer.Ordinal)];
+
     /// <summary>Lit l'alerte au serveur. Le clic mene a la liste (l'ecran « Fiches en conflit »). Sans ecart a revoir, pas de
     /// ligne. Serveur injoignable : l'alerte garde son dernier etat, la releve suivante (une minute) reessaie.</summary>
     private async Task RelireConflitsAsync()
@@ -313,6 +352,11 @@ public sealed class SessionAccueil : IAsyncDisposable
 
     internal void TerminerOuverture()
     {
+        if (!DonneesBranchees)
+        {
+            DonneesBranchees = true;
+            Donnees.Change += () => { RelevePerf(); Change?.Invoke(); };
+        }
         ReleverAlertesServeur();
 
         // La disposition d'origine a change (tuiles « Reprendre » et « Ma file »
@@ -359,6 +403,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             // Les fiches en conflit vivent sur le serveur : une minute suffit aussi (la releve previent la vue a sa fin).
             ReleveConflits = RelireConflitsAsync();
             ReleveComptes = RelireComptesAsync();
+            Donnees.Relever(CodesMenu);
             Change?.Invoke();
         }, null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
     }
@@ -687,9 +732,11 @@ public sealed class SessionAccueil : IAsyncDisposable
     public MesurePerf[] Mesures { get; private set; } = [];
     private Timer? MinuteurPerf;
 
+    /// <summary>Les mesures : celles de la base du greffe (TRA-003) ; sans serveur, la demonstration de MesuresPerf, que l'accueil marque
+    /// « exemple » ; en panne sans chiffres lus, aucune.</summary>
     public void RelevePerf()
     {
-        Mesures = Sonde.Relever();
+        Mesures = Donnees.Mesures(Sonde.Relever);
     }
 
     private bool MesureActive(string libelle)
@@ -727,6 +774,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     {
         ReleveConflits = RelireConflitsAsync();
         ReleveComptes = RelireComptesAsync();
+        Donnees.Relever(CodesMenu);
     }
 
     /// <summary>
@@ -1261,7 +1309,14 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "menu": BasculerMenu(); return null;
             case "favorisOuverts": FavorisOuverts = !FavorisOuverts; return null;
             case "moment": BasculerMoment(Exiger(valeur)); return null;
-            case "ouvrir": return new(DemandeAccueil.OuvrirCode, Exiger(valeur));
+            // TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir est refuse avec le message de RIG v2 (Donnees.Refus).
+            // Une entree d'operation envoie son code ET son operation ({ code, operation }) : l'entree a groupe (EntreeMenu.Groupe) s'y retrouve.
+            case "ouvrir":
+            {
+                var code = valeur.ValueKind == JsonValueKind.Object ? Champ(valeur, "code") : Exiger(valeur);
+                var operation = valeur.ValueKind == JsonValueKind.Object && valeur.TryGetProperty("operation", out var o) ? Texte(o) : null;
+                return Donnees.PeutOuvrir(code) ? new(DemandeAccueil.OuvrirCode, code) { Operation = operation } : null;
+            }
             case "favori": BasculerFavori(Exiger(valeur)); return null;
             // --- Entete : panneau des tuiles
             case "panneauTuiles": BasculerPanneauTuiles(); return null;
@@ -1282,6 +1337,10 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "numero": return new(DemandeAccueil.OuvrirNumero, Exiger(valeur));
             case "alerte": return new(DemandeAccueil.OuvrirAlerte, Alerte: Trouver(Alertes, Exiger(valeur)));
             case "tache": return new(DemandeAccueil.OuvrirAlerte, Alerte: Trouver(Taches, Exiger(valeur)));
+            // --- Les alertes adressees a l'agent (TRA-018) : l'ouvrir la lit, la marquer lue / non lue, la marquer traitee
+            case "alerteAgent": GesteAlertes = Donnees.OuvrirAlerteAsync(Entier(valeur)); return null;
+            case "alerteAgentLue": GesteAlertes = Donnees.BasculerLueAsync(Entier(valeur)); return null;
+            case "alerteAgentTraitee": GesteAlertes = Donnees.AcquitterAsync(Entier(valeur)); return null;
             // --- Grille
             case "poser":
                 PoserTuile(Champ(valeur, "id"), ChampEntier(valeur, "colonne"), ChampEntier(valeur, "ligne"));
@@ -1388,8 +1447,9 @@ public sealed class SessionAccueil : IAsyncDisposable
         var chiffreEnTete = chiffreArrivees.OrderByDescending(a => a.Nombre).FirstOrDefault();
         var chiffreTraites = MesureNommee(MesuresPerf.LibelleTraites);
         var chiffreHorsDelai = MesureNommee(MesuresPerf.LibelleHorsDelai);
-        var horsDelaiNombre = chiffreHorsDelai is null ? 0 : JeuDemo.DemandesHorsDelai().Length;
+        var horsDelaiNombre = chiffreHorsDelai is null ? 0 : Donnees.NombreHorsDelai ?? 0;
         var comptes = Comptes.Vue();
+        var (noteChiffres, detailChiffres) = Donnees.NoteChiffres();
 
         var entete = new EnteteVue(DateDuJour, Utilisateur, SessionAgent.Greffe?.Libelle,
             new PhraseVue(chiffreHorsDelai is not null, horsDelaiNombre, comptes.Connus ? chiffreArriveesTotal : null, chiffreTraites?.Valeur),
@@ -1407,7 +1467,8 @@ public sealed class SessionAccueil : IAsyncDisposable
             !comptes.Connus ? "" : chiffreEnTete is null ? "rien a traiter" : $"{chiffreEnTete.Nombre} : {chiffreEnTete.Titre}",
             chiffreEnTete?.Titre, AnneauArrivees(chiffreArrivees),
             Math.Clamp(chiffreTraites?.Atteinte ?? 0, 0, 100), chiffreTraites?.Valeur ?? "-", chiffreTraites?.ObjectifTexte,
-            horsDelaiNombre > 0, chiffreHorsDelai?.Part ?? 0, chiffreHorsDelai?.Valeur ?? "-", chiffreHorsDelai?.ObjectifTexte);
+            horsDelaiNombre > 0, chiffreHorsDelai?.Part ?? 0, chiffreHorsDelai?.Valeur ?? "-", chiffreHorsDelai?.ObjectifTexte,
+            noteChiffres, detailChiffres, Donnees.AlertesVue(DateTime.Now));
 
         ProueVue? proue = null;
         if (ChiffreDeplie is int deplie)
@@ -1456,7 +1517,11 @@ public sealed class SessionAccueil : IAsyncDisposable
                 corps == "nouveautes" ? NouveautesVues() : null,
                 corps == "actualites" ? ActualitesTuile() : null,
                 corps == "activite" ? ActiviteTuile() : null,
-                corps is not null && corps.StartsWith("metier-") ? Metier(def) : null));
+                corps is not null && corps.StartsWith("metier-") ? Metier(def) : null)
+            {
+                // « Mes taches du jour » et « Activite des utilisateurs » sont calculees sur JeuDemo, la performance aussi sans serveur.
+                Exemple = def.Id is "taches" or "activite" || (def.Id == "performance" && Donnees.Demo)
+            });
         }
 
         return [.. tuiles];
@@ -1467,32 +1532,32 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), Panneaux = Etat.Panneaux };
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {
-        var horsDelai = JeuDemo.DemandesHorsDelai();
-        return new ProueVue(3, horsDelai.Length.ToString(), TuileVisible("taches"), [], [],
-            horsDelai.Select(d => new HorsDelaiVue(d.Dossier, d.Nom, JeuDemo.JoursDepuis(d), d.Numero, d.Creation))
-                     .ToArray(),
-            resumes);
+        // Celles de la base du greffe (TRA-003), les plus anciennes ; sans serveur, la demonstration.
+        var horsDelai = Donnees.HorsDelai();
+        return new ProueVue(3, (Donnees.NombreHorsDelai ?? horsDelai.Length).ToString(), TuileVisible("taches"), [], [], horsDelai, resumes);
     }
 
     private MenuVue Menu(ContexteAccueil ctx)
     {
         var favoris = EntreesFavorites()
             .Select(e => new FavoriVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code)).ToArray();
+        // L'entree montree : celle de l'ecran ouvert, dans l'operation de son onglet quand plusieurs operations le rangent.
+        bool Montree(MomentMenu m, EntreeMenu e) => ctx.CodeOuvert == e.Code && (ctx.OperationOuverte is null || ctx.OperationOuverte == m.Titre);
         var moments = MomentsVisibles.Select(m =>
         {
             var ecrans = EcransVisibles(m);
             var ouvert = MomentsOuverts.Contains(m.Titre);
-            return new MomentVue(m.Titre, m.Teinte, m.Signe, ecrans.Length, ouvert, ecrans.Any(e => e.Code == ctx.CodeOuvert),
-                !ouvert ? [] : [.. ecrans.Select(e => new EntreeVue(e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code,
-                                                                     Etat.EstFavori(e.Code)))]);
+            return new MomentVue(m.Titre, m.Teinte, m.Signe, ecrans.Length, ouvert, ecrans.Any(e => Montree(m, e)),
+                !ouvert ? [] : [.. ecrans.Select(e => new EntreeVue(e.Code, e.Libelle, e.Detail, Montree(m, e),
+                                                                     Etat.EstFavori(e.Code)) { Groupe = e.Groupe })]);
         }).ToArray();
         var ecrans = MomentsVisibles.SelectMany(m => EcransVisibles(m).Select(e =>
-            new EcranMenuVue(m.Titre, e.Code, e.Libelle, e.Detail, ctx.CodeOuvert == e.Code, Etat.EstFavori(e.Code)))).ToArray();
-        return new MenuVue(FavorisOuverts, favoris, moments, ecrans);
+            new EcranMenuVue(m.Titre, e.Code, e.Libelle, e.Detail, Montree(m, e), Etat.EstFavori(e.Code)) { Groupe = e.Groupe })).ToArray();
+        return new MenuVue(FavorisOuverts, favoris, moments, ecrans, Donnees.Interdites, Donnees.Refus);
     }
 
     private static AlerteLigneVue Ligne(AlerteGreffe a)

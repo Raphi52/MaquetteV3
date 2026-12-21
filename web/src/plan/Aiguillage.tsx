@@ -55,6 +55,9 @@ import { EcranTachesLot } from '../ecrans/EcranTachesLot'
 import { EcranTeletransmission } from '../ecrans/EcranTeletransmission'
 import { EcranVerrous } from '../ecrans/EcranVerrous'
 import { EcranVisibiliteRecherche } from '../ecrans/EcranVisibiliteRecherche'
+import { EcranRecommandes } from '../ecrans/EcranRecommandes'
+import { EcranDocumentsProduits } from '../ecrans/EcranDocumentsProduits'
+import { EcranImpressions } from '../ecrans/EcranImpressions'
 import type { GestePlan, ProcVue } from './types'
 
 export interface ProprietesAiguillage {
@@ -183,6 +186,21 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       // greffes », une ligne par greffe qui cherche, une colonne par greffe vu ; ouvert par la recherche (Ctrl K).
       return <EcranVisibiliteRecherche />
 
+    case 'PROC_RECOMMANDES':
+      // Ecran NEUF de la V3 (« a maquetter », TRA-009 a TRA-012, plan-78e3a1ea lot 8) : saisir une lettre recommandee et produire son imprime,
+      // le bordereau a remettre a La Poste, le retour d'un pli et le traitement d'un courrier revenu NPAI (Pont/EcranRecommandes.cs).
+      return <EcranRecommandes />
+
+    case 'PROC_DOCUMENTS_PRODUITS':
+      // Ecran NEUF de la V3 (« a maquetter », SED-003 et SED-013, plan-78e3a1ea lot 12) : la « File des éditions » de RIG v2 reprise pour les
+      // documents produits -- suivre, rééditer, supprimer, restaurer -- et la visionneuse qui en fait pivoter les pages (Pont/EcranDocumentsProduits.cs).
+      return <EcranDocumentsProduits />
+
+    case 'PROC_IMPRESSIONS':
+      // Ecran NEUF de la V3 (« a maquetter », SED-004 a SED-007, plan-78e3a1ea lot 13) : accumuler dans une file et l'imprimer en une fois, les
+      // lots et leur relance, les imprimantes du greffe, les impressions retenues a liberer (Pont/EcranImpressions.cs).
+      return <EcranImpressions />
+
     case 'PROC_TACHES_LOT':
       // Traitement EN LOT : la meme recette sur plusieurs affaires. La session
       // est ouverte par le C# avec l'etat vivant de l'accueil (Pont/PlanTravailVue.cs).
@@ -200,10 +218,13 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       // Un ecran GENERIQUE (Pont/EcransGeneres/) : sa procedure porte son descripteur, que
       // EcranGenere met en page. Sans descripteur, l'ecran est « a venir ». Ouvert par le geste d'un autre ecran (ecran.ouverture,
       // « Envoyer au VGED »), il est monte a neuf sur sa fiche (cle : le numero de l'ouverture) ; ses gestes ouvrent un autre ecran sur une
-      // fiche par « ouvrirEcran » (lot 19 du plan-0b5d53ce).
+      // fiche par « ouvrirEcran » (lot 19 du plan-0b5d53ce). Ouvert par une entree du menu a groupe (ecran.groupe, « Ordonnances du
+      // juge-commissaire »), sa liste s'ouvre filtree sur ce groupe ; un autre groupe le remonte a neuf (plan-2e5c5f29, lot 1).
       if (ecran.descripteur)
-        return <EcranGenere key={ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code} descripteur={ecran.descripteur}
+        return <EcranGenere key={`${ecran.ouverture ? `${proc.code}#${ecran.ouverture.numero}` : proc.code}${ecran.groupe ? `@${ecran.groupe.numero}` : ''}`}
+                            descripteur={ecran.descripteur}
                             ouverture={ecran.ouverture ?? null}
+                            groupe={ecran.groupe?.groupe ?? null}
                             ouvrir={(o) => plan('ouvrirEcran', o)} />
       return <EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />
   }

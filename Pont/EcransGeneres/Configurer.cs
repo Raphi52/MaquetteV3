@@ -100,5 +100,41 @@ public sealed class DomaineConfigurer : IDomaineEcrans
                 new LigneEcran("Décisions par juge", "domaine JUDICIAIRE · 1 critère : Juge · exemple : catalogue des requêtes de COMMUN_RIG, lu quand le serveur répond", "Requêtes à critères", "AFaire", []) { Valeurs = ["Décisions par juge", "JUDICIAIRE", "Juge", ""] },
             ],
         },
+
+        new DescripteurEcran
+        {
+            Code = "PROC_GESTDATE", Titre = "Dates de travail", Sujet = "dates de travail",
+            // Retire le 03/12/2026 (4beff5fb), REMIS au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) tel qu'en 4beff5fb^ : la story exige une
+            // date de travail changee a l'ecran puis relue. Les dates ACTIVES de DATE_TRAVAIL (DateTravail.cs:48) et les champs de leur bloc V2
+            // (OPE_DATE_TRAVAIL.cs:40-44). Lignes : LecteurDatesTravail.cs ; gestes (Modifier seul, la V2 n'ajoute ni ne supprime) :
+            // EcrivainDatesTravail.cs, qui joue la regle de la route des dates de travail (Serveur/Socle/Reglages/DatesTravail.cs). Groupes et
+            // etats : le controle de la V2, pour WINS et DATW seulement (DoVerifier).
+            Forme = FormeEcran.Referentiel, Ajout = false, Suppression = false,
+            Colonnes = ["Code", "Libellé", Champ.Date("Date de travail"), Champ.Date("Date de fraîcheur"), Champ.Case("Date de travail automatique"),
+                        Champ.Case("Date de fraîcheur automatique"), Champ.Date("Ancienne date de travail")],
+            Recherche = "Rechercher une date de travail…",
+            Criteres = ["Code", "Libellé"],
+            // Bouton final cite par la fiche v2 : bouton VALIDER (proc_gestdate.md, Detail OPE)
+            Valider = "Valider",
+            Rang = 7,
+            Etats = EtatsEcran.Trois("Date à corriger", "Fraîcheur à vérifier", "À jour"),
+            Groupes = ["RCS et endettement", "Autres dates"],
+            Sections =
+            [
+                new MarcheEcran("Date de travail", "Il faut la fonction « GESTDATE » pour modifier. Pour le RCS et l'endettement (WINS, DATW), une date postérieure à aujourd'hui est une erreur bloquante. Si la date change, l'ancienne est archivée. « Automatique » : la date prend la date du jour et ne se saisit plus.", true,
+                    ["Code", "Libellé", Champ.Date("Date de travail"), Champ.Case("Date de travail automatique"), Champ.Date("Ancienne date de travail")]),
+                new MarcheEcran("Date de fraîcheur", "Pour le RCS et l'endettement, une date postérieure à aujourd'hui donne un avertissement (« très dangereux ») : l'enregistrement reste possible. « Automatique » : elle suit la date de travail et ne se saisit plus ; la cocher avertit d'un risque (un néant délivré à la date de travail).", true,
+                    [Champ.Date("Date de fraîcheur"), Champ.Case("Date de fraîcheur automatique")]),
+            ],
+            Lignes =
+            [
+                new LigneEcran("Inscriptions", "code WINS · travail 12/03/2026 · fraîcheur 11/03/2026", "RCS et endettement", "Validee", []),
+                new LigneEcran("RCS", "code DATW · travail 13/03/2026 · fraîcheur 20/03/2026", "RCS et endettement", "EnCours", []),
+                new LigneEcran("Judiciaire", "code DATJ · travail 13/03/2026 · fraîcheur non renseignée", "Autres dates", "Validee", []),
+                new LigneEcran("Bilans", "code DATB · travail 12/03/2026 · fraîcheur 11/03/2026 · automatique", "Autres dates", "Validee", []),
+                new LigneEcran("Registre des sûretés", "code DATS · travail 11/03/2026 · fraîcheur 10/03/2026", "Autres dates", "Validee", []),
+                new LigneEcran("RCS (saisie future)", "code DATW · travail 31/12/2026 · fraîcheur non renseignée", "RCS et endettement", "AFaire", []),
+            ],
+        },
     ];
 }

@@ -83,11 +83,17 @@ var gestes = new List<(string Titre, string Teinte, List<(string Verbe, List<(st
 
 var reGeste = new Regex(@"^        new\(""([^""]+)"", ""([a-z]+)"", ""[^""]*"",\s*$");
 var reVerbe = new Regex(@"^            new\(""([^""]*)"",\s*$");
-var reEntree = new Regex(@"^                new\(""([^""]+)"",\s*""[^""]*"",\s*""(PROC_[A-Z0-9_]+)""\),?\s*$");
+// Un ecran : libelle, detail, code, puis un GROUPE facultatif (EntreeMenu.Groupe, plan-2e5c5f29 lot 1 : « Ordonnances du juge-commissaire »
+// ouvre PROC_MJUD sur « Juge-commissaire »). fix-ok: cause mesuree le 21/12/2026 -- l'expression sans 4e argument ignorait EN SILENCE les
+// entrees a groupe (lu : DCA 5, DBE 7, Procedures collectives 7 au lieu de 6, 8, 8) ; une ligne d'ecran illisible est desormais un echec.
+// Le code : PROC_* de RIG v2, ou un ecran fait main de la V3 (OUVERTURE_DOSSIER, « Ouvrir un dossier ») -- celui-ci n'etait pas compte avant.
+var reEntree = new Regex(@"^                new\(""([^""]+)"",\s*""[^""]*"",\s*""((?:PROC_)?[A-Z][A-Z0-9_]+)""(?:,\s*""([^""]+)"")?\),?\s*$");
+var illisibles = new List<string>();
 
 foreach (var ligne in bloc.Split('\n'))
 {
     var l = ligne.TrimEnd('\r');
+    if (l.StartsWith("                new(", StringComparison.Ordinal) && !reEntree.IsMatch(l)) illisibles.Add(l.Trim());
 
     var g = reGeste.Match(l);
     if (g.Success)
@@ -109,6 +115,8 @@ foreach (var ligne in bloc.Split('\n'))
 }
 
 Exiger(gestes.Count >= 10, $"le menu porte les operations du terrain (lu : {gestes.Count})");
+Exiger(illisibles.Count == 0, "chaque ligne d'ecran du tableau se lit (libelle, detail, code, groupe facultatif)"
+    + (illisibles.Count == 0 ? "" : $" -- illisibles : {string.Join(" / ", illisibles)}"));
 
 // ---- Les ecrans hors operation : une entree par ligne, a 8 espaces ------
 var debutHors = texte.IndexOf("public static readonly EntreeMenu[] HorsOperations =", StringComparison.Ordinal);
@@ -231,9 +239,16 @@ foreach (var (libelle, code) in toutesProcedures)
 // (MODELE_PROCESSUS 967 de RIG_DEV, 28 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).
 // PROC_VISIBILITE_RECHERCHE (« Qui voit quoi », plan-d1422f81 lot 4, 10/12/2026) est NEUVE : RIG v2 ne cherche pas dans les autres greffes
 // (Pont/EcranVisibiliteRecherche.cs).
+// PROC_RECOMMANDES (« Lettres recommandées », plan-78e3a1ea lot 8, 20/12/2026) est NEUVE : elle reunit PROC_JLR, PROC_BORDLRAR, PROC_RETOURLRAR et
+// PROC_TraitementNpai, quatre ecrans de RIG v2 (Pont/EcranRecommandes.cs).
+// PROC_DOCUMENTS_PRODUITS (« Documents produits », plan-78e3a1ea lot 12, 20/12/2026) est NEUVE : la « File des éditions » de RIG v2 (PROC_POOLEDITION,
+// retiree le 03/12/2026) reprise pour les documents produits, avec la visionneuse qui fait pivoter les pages (Pont/EcranDocumentsProduits.cs).
+// PROC_IMPRESSIONS (« Impressions », plan-78e3a1ea lot 13, 21/12/2026) est NEUVE : elle reunit PROC_EDT_DIFF (imprimer une file), PROC_RELANCELOT,
+// PROC_IMP_WIN et PROC_PAPERCUT (ces trois retires le 03/12/2026), leurs regles au serveur (Pont/EcranImpressions.cs).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
                         "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",
-                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE" };
+                        "PROC_IMMATSEC", "PROC_VISIBILITE_RECHERCHE", "PROC_RECOMMANDES", "PROC_DOCUMENTS_PRODUITS",
+                        "PROC_IMPRESSIONS" };
 
 var fiches = @"D:\RigApplication\Documentation\reference\proc";
 // PROC_SURV (« Console des surveillances », Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV), PROC_RNSURVDEMAT (PROC_RETOURLRAR lance avec
@@ -255,6 +270,11 @@ sansFiche = [.. sansFiche, "PROC_CLIBALANCE"];
 // Source\RIG\DLL\Processus\PROC_RETAUD\PROC_EPENATTENTE (code EPENATTENTE, PROC_EPENATTENTE.Designer.cs:42), lance par PROC_LIVAUD.cs:102-126, 9 331
 // demandes EPENATTENTE dans RIG_DEV. Écran : Pont/EcransGeneres/Surveiller.cs.
 sansFiche = [.. sansFiche, "PROC_EPENATTENTE"];
+// « Rapprocher des entreprises » (PROC_RCS_RAPP, TRA-015, lot 10 du plan-78e3a1ea, 20/12/2026) : trois processus VB6 de RIG v2 SANS fiche
+// (proc_rcs_rapp.md, proc_rcs_diss.md, proc_xentrep.md absentes) -- RCS_RAPP, RCS_DISS et XENTREP de PROCESSUS_ET_FONCTIONALITE (PROCVB6),
+// ULT_RAPP_VERIF.cls, ULT_1RAPPROCHE.cls, ULT_9DISS.cls (VB6\Bin Ult\ULT_CMEUNIER\ULT_CMEUNIER_GENERIQ) et ULT_XENTREP.cls (ULT_JCORRADI_RCS).
+// Écran : Pont/EcransGeneres/RapprocherEntreprises.cs.
+sansFiche = [.. sansFiche, "PROC_RCS_RAPP"];
 // fix-ok: cause mesurée au banc MenuGestesCheck (10/12/2026 : « Factures impayées (PROC_FIMP) existe bien dans RIG v2 » rouge) : fonction de RIG v2
 // SANS fiche. PROCESSUS_ET_FONCTIONALITE de RIG_DEV (SQL-DEV\DEV) porte PROCF_CODE_PROC = FIMP, PROCF_TYPE = DLL, PROCF_DLL = PROC_FIMP.dll,
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
@@ -327,6 +347,9 @@ sansFiche = [.. sansFiche, "PROC_CPTPLAN", "PROC_COMPTA_JOURNAUX", "PROC_COMPTA_
 // frmComptaModele (PROC_COMPTA_MODELES), frmComptaRecherche (PROC_COMPTA_RECHERCHE), frmComptaImport (PROC_COMPTA_IMPORT), frmComptaLCFournisseurs
 // (PROC_COMPTA_LCFOURN) et FrmTraitement (menu MOULINETTEPC, frmLeft.frm:977-980, PROC_MOULINETTEPC) : ni dossier PROC_* ni fiche proc_*.md.
 sansFiche = [.. sansFiche, "PROC_COMPTA_PIECES", "PROC_COMPTA_MODELES", "PROC_COMPTA_RECHERCHE", "PROC_COMPTA_IMPORT", "PROC_COMPTA_LCFOURN", "PROC_MOULINETTEPC"];
+// « Ouvrir un dossier » (OUVERTURE_DOSSIER, Pont/CatalogueEcrans.cs) est un ecran fait main de la V3 (EcranOuvertureDossier.tsx ;
+// docs/reconstruction/operations-terrain.md, Formalités) : pas un PROC de RIG v2. Compte par ce banc depuis le 21/12/2026 (plan-2e5c5f29, lot 1).
+sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
 
 if (Directory.Exists(fiches))
 {

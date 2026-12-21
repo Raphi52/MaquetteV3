@@ -16,7 +16,7 @@ import { BarreRig } from './BarreRig'
 import { ThemeRig } from './ThemeRig'
 import type { GesteIle } from '../accueil/types'
 import { ecouterEchap } from '../plan/clavier'
-import { EnvoiMail, Impression, MenuNoeud, Nouveau } from '../plan/Modales'
+import { EcritureCourrier, EnvoiMail, Impression, MenuNoeud, Nouveau } from '../plan/Modales'
 import { Palette } from './Palette'
 import { SignalementDefaut, type EcranOuvert } from './SignalementDefaut'
 import { appeler } from '../pont'
@@ -155,10 +155,11 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
       {v.dossier && (
         <Visionneuse dossier={v.dossier} pagination={v.pagination} defilement={v.defilement}
                      defilementJoue={defilementJoue} plan={gestePlan}
-                     clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud)} />
+                     clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier)} />
       )}
       {v.impression && <Impression vue={v.impression} plan={gestePlan} />}
       {v.envoiMail && <EnvoiMail vue={v.envoiMail} plan={gestePlan} />}
+      {v.ecritureCourrier && <EcritureCourrier vue={v.ecritureCourrier} plan={gestePlan} />}
       {v.nouveau && <Nouveau vue={v.nouveau} plan={gestePlan} />}
       {v.menuNoeud && <MenuNoeud vue={v.menuNoeud} plan={gestePlan} />}
       {/* LA PALETTE Ctrl K, par-dessus tout le reste (sauf accrochee a la barre de l'accueil). */}
