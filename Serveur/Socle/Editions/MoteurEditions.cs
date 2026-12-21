@@ -88,6 +88,8 @@ internal static class MoteurEditions
         if (fabrication.FluxCompose is { } flux)
             numeroFlux = await EditionsV2.FluxAsync(geste, DonneesEdition.Texte(flux), ct);
         var numero = await RangerAsync(geste, fabrication.Pdf, fabrication.Pages, ct);
+        // SED-009 (lot 15) : le document produit est range dans la GED du greffe, avec son affaire, dans la meme transaction.
+        await Ged.GedGreffe.RangerProduitAsync(geste, id, e.Libelle, e.EntiteSource, e.IdSource, numero, fabrication.Pages, fabrication.Pdf.Length, ct);
         var phase = e.AfficherAvantImpression ? "G" : e.Impression ? "P" : "E";
         var ecrites = await geste.EcrireAsync("""
             UPDATE v2.DEMANDE_EDITION
