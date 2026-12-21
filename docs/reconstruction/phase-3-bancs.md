@@ -212,3 +212,38 @@ Le critère « `.\tests.ps1` complet à 0 » n'est donc **pas tenu**, et le crit
 
 Commits du lot : `636e2700` (parcours, Actualités, référence du pli, Editions), `5b37313a` (oracles BODACC et retours LRAR, démat),
 `23e7ca78` (fusion de main `d512762f`), `3008879f` (CharteCheck, ApercuEditionCheck, RecopieRepriseCheck).
+
+### Intégration dans main (lot 29, 21/12/2026)
+
+Le contrôle final d'Autowin avait refusé le lot 26 pour les reprises de cette notice : son travail est resté sur
+`autowin/recovery/run-2537bdd274fc-1` (`1563d3ba`). Le lot 29 le fait entrer sans retoucher ses commits. Copie partie d'origin `93396e37`
+(règle d'Autowin quand main et origin divergent) : quatre commits de plus qu'au lot 28, dont `114904f0` (REF-001, référentiels au schéma
+`ref`) et `529e1817` (RCS-001), de R. VILAIN. Fusion de main `e67b938f` : **`3d530dcb`**, trois conflits tranchés par contenu, les deux côtés
+gardés (`Pont\MenuAccueil.cs`, `tests\MenuGestesCheck\Program.cs`, `Serveur\Socle\EcransGeneres\DestinataireDossierV2.cs` : signature
+`(cn, tx)` de main, tables `ref` d'origin). Puis fusion de `1563d3ba` : **`076d3a02`**, sans conflit (`git merge-tree --write-tree` d'abord).
+Contrôle : `git merge-base --is-ancestor 1563d3ba HEAD` → 0.
+
+Réunir REF-001 et main a cassé trois lignes de bancs, corrigées à leur cause sans toucher aux commits du lot 26 :
+- `a67de1ac` : l'écran « Dates de travail » (lot 5) lisait et écrivait `v2.DATE_TRAVAIL`, que REF-001 remplace par `ref.DateTravail`, la
+  table que lisent les traitements (`EcrivainMentionsEnMarge`, `CreationNonInscritCommandesWeb`, `LectureEntreprisesRequi`). Portés :
+  `DatesTravail.cs`, `LecteurDatesTravail.cs`, `PROC_GESTDATE.gestes`, `TransverseReglagesCheck`. Le jeu `Apres\PROC_ORDOJC` (main
+  `e67b938f`) pose son greffier dans `ref.GreffierAssermente` ;
+- `13a51567` : la sonde Commandes web du lot 26 posait le ressort du siège dans `v2.INFO_GREFFE`, `v2.COMMUNE` et `v2.TYPE_ADRESSE` ; le
+  serveur lit `ref.InformationGreffe`, `ref.Commune` et `ref.TypeAdresse`.
+
+Rejoué un banc après l'autre, seul sur le SQL de dev (`Get-Process *Check` avant chacun) :
+
+| Commande | Code | Détail |
+|---|---|---|
+| `.\compiler.ps1` | 0 | sur `076d3a02`, `a67de1ac` et `13a51567` |
+| `.\tests.ps1 ActualitesCheck` | 0 | `076d3a02` |
+| `.\tests.ps1 CharteCheck` | 0 | `076d3a02` |
+| `.\tests.ps1 EcransGeneresBaseCheck` | 0 | `a67de1ac`, 217 s. Avant : plantage « Invalid object name 'v2.DATE_TRAVAIL' », puis 4 échecs PROC_ORDOJC (`v2.GREFFIER_ASSERMENTE`) |
+| `.\tests.ps1 TransverseReglagesCheck` | 0 | TRA-017 sur `ref.DateTravail` |
+| `.\tests.ps1 ParcoursCompletCheck` | 1 | `13a51567` : 173 lignes vertes sur **200** (29 rouges avant `13a51567`). Les 25 rouges de la liste ci-dessus ; PROC_SURVIP et les deux lignes Commandes web vertes. Deux lignes nées après la mesure du lot 26, rouges par la règle du parcours : PROC_MODELES_COURRIERS (origin `93396e37`, conv-3050, écran en essai sans pont C# ni sonde, comme PROC_PREMIERS_PAS) et PROC_ORDOJC (main `e67b938f`, plan-2e5c5f29 lot 3 : son jeu n'est que dans `Jeux\Apres\`, le parcours exige `Jeux\PROC_ORDOJC.gestes`, `tests\ParcoursCompletCheck\Program.cs:409`) |
+| `.\tests.ps1 ApercuEditionCheck` | -532462766 | plantage, deux fois ici (22:16 et 22:52) et une fois chez le chef sur `1563d3ba` : `MissingMemberException` « Could not get dispatch ID for Close (0x800706BA) », `Pont\AssemblageMinuteReda.cs:153`. **Word du poste plante** : journal Windows Application, événement 1000, `WINWORD.EXE`, module `wwlib.dll`, code 0xc0000005, décalage 0x6857ce, à 22:11:17, 22:26:32 et 22:56:57, un par passage (aucun les trois jours d'avant). Le code compilé par ce banc est celui de `3008879f`, vert à 19:03 (seul `Contrats\EcransGeneres\FicheEcran.cs` diffère, 5 lignes) ; Office, ses compléments et OneDrive n'ont pas changé aujourd'hui. Défaut vu en chemin, non corrigé ici : `Assembler` (`:153-156`) et `AssemblerAsync` (`:116`) n'attrapent pas `MissingMemberException` ; quand Word meurt, l'exception sort au lieu de « Word n'a pas assemblé la minute » |
+
+Reste : Word de ce poste (Word lancé à la main, ou rejeu sur un autre poste, puis `.\tests.ps1 ApercuEditionCheck`) ; une sonde ou une exception
+pour PROC_MODELES_COURRIERS (R. VILAIN et arthur.lepley, comme les écrans d'aide) ; un jeu `Jeux\PROC_ORDOJC.gestes` (plan-2e5c5f29). Les autres
+lectures de main sur des tables qu'origin a portées vérifient d'abord que la table existe et ne plantent pas (`DescriptionGreffe.cs`,
+`DonneesEdition.cs`, `ReferencesCommunes.cs`) : à porter avec les lectures de `LecturesV2Check` (décision de R. VILAIN, ci-dessus).
