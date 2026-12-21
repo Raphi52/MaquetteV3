@@ -202,7 +202,10 @@ Reprises des rouges d'environnement, une fois les autres fils partis (copie du l
 |---|---|---|
 | VisibiliteRechercheCheck | `.\tests.ps1 VisibiliteRechercheCheck` à 20:0x (deux fois plantée sur le délai de `CREATE DATABASE`, `Base\BaseJetable.cs:100`, tant que d'autres bancs tournaient) | **code 0** (64 s) |
 | RecopieTransfertCheck | `.\tests.ps1 RecopieTransfertCheck`, 20:12-20:25 | code 1, **1 échec** REC-001 CA06 : « -1358 écriture physique comptée par SQL Server ». Le banc compte par `sys.dm_db_index_operational_stats` (`tests\RecopieTransfertCheck\Program.cs:261`), dont Microsoft écrit que les compteurs « sont remis à zéro chaque fois que les métadonnées du tas ou de l'arbre B sont rechargées dans le cache », « en particulier sous pression mémoire » (learn.microsoft.com, page de la vue, section « How the counters in the metadata cache are reset »). Un écart négatif ne prouve donc pas une écriture dans la V2 ; l'empreinte des 840 tables, elle, ne bouge pas. C'est l'instabilité déjà notée par le lot 9. Qui : le propriétaire de REC-001 (recopie), pour compter autrement (`sys.dm_db_index_usage_stats` que la même page recommande, ou l'empreinte seule) |
-| SoclePassageCheck | `.\tests.ps1 SoclePassageCheck` lancé seul à 20:25 | plus de 85 min sans fin au moment d'écrire (le passage de 16:24, sous charge, avait duré 48 min : 5 échecs, dont 1 carnet absent et 4 de durée instable) |
+| SoclePassageCheck | `.\tests.ps1 SoclePassageCheck` lancé seul à 20:25 | **pas de résultat** : arrêté par moi après 96 min (son propre processus) pour libérer le SQL de dev, où il faisait échouer la création des bases du parcours. Le seul passage complet de ce lot (16:24, sous charge, 48 min) : 5 échecs, 1 carnet absent et 4 de durée instable |
+
+Après la fusion de main `72ae96be` (`.\compiler.ps1` code 0), `.\tests.ps1 ParcoursCompletCheck` : 173/198 lignes vertes, les 25 rouges de la
+liste ci-dessus ; PROC_SURVIP et les deux lignes Commandes web restent vertes.
 
 Le critère « `.\tests.ps1` complet à 0 » n'est donc **pas tenu**, et le critère « seuls des rouges hors code » non plus pour EchangesCheck
 (BODACC) et pour 55 comparaisons d'EditionsCheck.
