@@ -41,7 +41,7 @@ maquette `LOT2_COURRIER_LIBRE`) : RIG v2 l'affiche avant impression et l'agent e
 | CA03 (clé) | un courrier **type** : l'édition au libellé du modèle, source le dossier, bloc adresse « \| », file du paramètre (`USER` remplacé), puis son PDF produit par le moteur (phase `P`, `G` ou `E` selon le paramètre) ; deux lignes au journal des gestes (« a créé », « a modifié ») | 4 contrôles, la vraie maquette `LOT2_DMDE_PROVISION` ; 2 depuis la barre |
 | CA04 | le courrier **libre** : son texte est exigé, puis imprimé tel quel (« + », « % », « € », lignes) ; son flux est rangé dans la GED | 3 contrôles |
 | CA05 | destinataire et adresse exigés (refus champ par champ) pour un modèle qui en a un ; sinon « Document interne », ni nom ni adresse dans le PDF | 2 contrôles + 1 depuis la barre |
-| CA06 | dossier RCS : le PDF de `COURRIER_DIV` (vraie maquette `LOT1_CDIV`) porte dénomination, SIREN, n° de gestion, adresse du siège, « RCS <ville> » | 2 contrôles + 2 depuis la barre |
+| CA06 | dossier RCS : le PDF de `COURRIER_DIV` (vraie maquette `LOT1_CDIV`) porte dénomination, SIREN, n° de gestion, adresse du siège, « RCS <ville> » ; l'adresse est celle de l'établissement référent, la fiche entreprise seulement sans lui (RIG v2 `OPE_DOSSIER_RCS.cs:122-127` ; corrigé au lot 18 : un siège transféré imprimait l'ancienne adresse, `phase-3-bilan.md`) | 3 contrôles + 2 depuis la barre |
 | CA07 | droits de RIG v2 : `COURRIER` (« Edition - Courrier vide ») pour le libre, `COURRIER_D` (« Edition - Courriers divers ») pour un type, refus au mot près de RIG v2 ; dossier absent 404, entité non reprise 400 | 3 contrôles + 1 depuis la barre |
 
 ### Depuis la barre « Écrire » de la page d'un dossier (lot 23)

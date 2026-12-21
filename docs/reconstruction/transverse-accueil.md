@@ -60,8 +60,8 @@ Banc : `.\tests.ps1 TransverseAccueil` (35 contrôles) ; écrans : `web\src\accu
 | TRA-018 | CA05 | la marque : nombre de non lues, couleur de la plus grave ; heure du jour ou date | banc |
 | TRA-019 | CA01 | chacun des 155 écrans du menu ouvre un écran porté (fait main ou généré), jamais « à venir » | banc |
 | TRA-019 | CA02 | le serveur dit ce que l'agent ouvre (soc.Droit) ; l'écran interdit est refusé avec le message de RIG v2 ; le permis s'ouvre et efface le refus ; un écran de la V3 hors catalogue des fonctions est ouvert à tous | banc |
-| TRA-019 | CA03 | le menu grise l'écran interdit (infobulle = refus), affiche le refus en tête ; le clic remonte au pont | banc, `Menu.test.tsx`, `nouveau\Dock.test.tsx` |
-| TRA-019 | CA04 | la barre du bas du nouvel accueil grise de même les écrans interdits (`menu.interdites`, même source que le menu ; infobulle = refus de RIG v2) ; une pastille dont tous les écrans sont interdits est grisée entière | `nouveau\Dock.test.tsx` (« TRA-019 CA03 », contre-épreuve : sans `interdites`, rouge) |
+| TRA-019 | CA03 | le menu grise l'écran interdit (infobulle = refus), affiche le refus en tête ; le clic remonte au pont | banc, `Menu.test.tsx` |
+| TRA-019 | CA04 | la barre du bas du nouvel accueil grise de même les écrans interdits (`menu.interdites`, même source que le menu ; infobulle = refus de RIG v2) ; une pastille dont tous les écrans sont interdits est grisée entière | `nouveau\Dock.test.tsx` (deux tests « TRA-019 CA04 » ; contre-épreuves : sans `interdites`, rouge ; pastille entière jamais grisée, rouge — lot 18) |
 | EXP-013 | CA01 | un passage compte chaque greffe dont la base V3 existe ; base muette notée, n'arrête pas les autres ; greffe sans base V3 non compté | banc |
 | EXP-013 | CA02 | la route sert les comptes calculés sans recompter (une demande ajoutée attend le passage suivant) ; le passage suivant la compte ; le pont reçoit comptes et date | banc |
 | EXP-013 | CA03 | une alerte réservée à d'autres greffes n'est ni calculée ni servie | banc |
@@ -140,6 +140,7 @@ déposées pour `arthur.lepley` (IdV2 275), une erreur et un avertissement, comm
 
 ## Lot 21 : la barre du bas grise les écrans interdits (TRA-019)
 
-- Test : `web\src\accueil\nouveau\Dock.test.tsx`, « TRA-019 CA03 » : écran interdit grisé (`aria-disabled`, infobulle = refus), permis intact (jumeau), clic remonté au pont. Contre-épreuve : sans la prop `interdites` donnée au dock, le test est rouge.
+- Test : `web\src\accueil\nouveau\Dock.test.tsx`, « TRA-019 CA04 » : écran interdit grisé (`aria-disabled`, infobulle = refus), permis intact (jumeau), clic remonté au pont. Contre-épreuve : sans la prop `interdites` donnée au dock, le test est rouge.
+- Lot 18 (bilan) : le test citait « TRA-019 CA03 » (le menu) pour ce que le tableau appelle CA04 ; la mesure lisait donc CA04 sans preuve. Il cite maintenant CA04, et un second test « TRA-019 CA04 » prouve la pastille grisée entière quand tous ses écrans sont interdits (jumeau : un écran permis la laisse ouvrable). Contre-épreuve : la classe `na-interdit` retirée de la pastille dans `Dock.tsx` → 1 échec sur 13, fichier restauré.
 - Captures (agent `grenoble_interim5`, bureau caché, `RIGV3_ETAT`) : `docs\reconstruction\captures\tra-019-dock-clair.png` et `tra-019-dock-sombre.png` : « Relances comptes annuels » grisé dans le volet DCA.
 - **Constat sur les données de dev** : `soc.Fonction` de RIG_DEV ne porte aucun code `PROC_…` (codes V2 sans préfixe : `DCA`, `A1_`…), alors que le menu de l'accueil envoie des codes `PROC_…`. Le serveur les dit « inconnus » et donc ouverts à tous : sur ces données, ni le menu ni le dock ne grisent personne. Pour la capture, la ligne `PROC_DCA_RELANCE` a été ajoutée à `soc.Fonction` de la base Docker de dev, puis supprimée. Correspondance codes du menu ↔ fonctions V2 : à valider avec le métier.

@@ -194,10 +194,10 @@ describe('le dock : les ecrans interdits a l\'agent (TRA-019)', () => {
     const pastille = [...container.querySelectorAll<HTMLElement>('.na-touche')].find((b) => b.querySelector(':scope > span')!.textContent === 'DCA')!
     act(() => { pastille.dispatchEvent(new MouseEvent('pointermove', { bubbles: true })) }); act(() => { vi.advanceTimersByTime(90) })
     const ligne = (nom: string) => [...container.querySelectorAll<HTMLButtonElement>('.na-ecrans__liste button')].find((b) => b.querySelector('span')!.textContent === nom)!
-    return { ligne, geste }
+    return { ligne, geste, pastille }
   }
 
-  it('TRA-019 CA03 : grise l\'ecran interdit (infobulle = refus de RIG v2), le permis reste ouvrable ; le clic remonte au pont qui refuse', () => {
+  it('TRA-019 CA04 : grise l\'ecran interdit (infobulle = refus de RIG v2), le permis reste ouvrable ; le clic remonte au pont qui refuse', () => {
     const { ligne, geste } = rendreAvec(['CODE_RELANCES'])
     const interdit = ligne('Relances comptes annuels'), permis = ligne('Comptes annuels')
     expect(interdit.getAttribute('aria-disabled')).toBe('true')
@@ -206,5 +206,11 @@ describe('le dock : les ecrans interdits a l\'agent (TRA-019)', () => {
     expect(permis.title).toBe('')
     fireEvent.click(interdit)
     expect(geste.mock.calls.map(([g]) => [g.nom, g.valeur])).toEqual([['ouvrir', 'CODE_RELANCES']])
+  })
+
+  it('TRA-019 CA04 : une pastille dont chaque ecran est interdit est grisee entiere ; un seul ecran permis la laisse ouvrable (jumeau)', () => {
+    expect(rendreAvec(['CODE_RELANCES', 'CODE_COMPTES']).pastille.classList.contains('na-interdit')).toBe(true)
+    cleanup()
+    expect(rendreAvec(['CODE_RELANCES']).pastille.classList.contains('na-interdit')).toBe(false)
   })
 })

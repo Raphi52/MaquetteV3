@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Editions;
 using static RigV3.Serveur.Socle.Editions.DonneesEdition;
 
@@ -41,7 +42,10 @@ internal sealed class ExtracteurInstance : IExtracteurEdition
 /// L'entite DOSSIER_RCS, un DOSSIER DU REGISTRE (DMNED_VALEUR_ID_SOURCE = rec.DossierRcs.Id, la fiche V3 de DSSRC_ID_DSRCS) : l'etape « Info sur
 /// le Dossier RCS » que lit le courrier divers RCS de RIG_DEV (maquette LOT1_CDIV du parametre COURRIER_DIV, lue le 20/12/2026 :
 /// « InfosurleDossierRCS-InfosurleDossierRCS-Denomination », « -Adresse », « -SIREN - N° SIREN », « -RCS Ville », « -Num gestion »).
-/// L'adresse est celle du siege (rec.Entreprise.IdAdresse), une ligne par ligne d'adresse comme le bloc de RIG v2 (« | »).
+/// L'adresse est celle de l'ETABLISSEMENT REFERENT du dossier, la fiche entreprise (rec.Entreprise.IdAdresse) seulement sans lui, comme l'etape de
+/// RIG v2 (OPE_DOSSIER_RCS.cs:122-127, FDDA 14179 ; DestinataireDossierV2.ReferentAsync) ; une ligne par ligne d'adresse comme le bloc de RIG v2 (« | »).
+/// fix-ok: la fiche entreprise seule imprimait l'ancienne adresse d'un siege transfere -- mesure au parcours du lot 18 (plan-78e3a1ea, 21/12/2026) :
+/// 2026B00914, PDF au « 11 RUE des Grilles » quand sa page et son Kbis disent « 25 Avenue Felix Viallet » ; banc TRA-013 CA06 (siege transfere).
 /// </summary>
 internal sealed class ExtracteurDossierRcs : IExtracteurEdition
 {
@@ -52,15 +56,18 @@ internal sealed class ExtracteurDossierRcs : IExtracteurEdition
         if (!int.TryParse(idSource.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return (null, $"Le dossier RCS « {idSource} » n'est pas un identifiant de la base (DSSRC_ID_DSRCS).");
         var parametres = await ParametresEditionAsync(cn, tx, ct);
+        var referent = await DestinataireDossierV2.ReferentAsync(cn, tx, id, ct);
         await using var cmd = new SqlCommand("""
             SELECT d.Id, d.NumeroGestion, ISNULL(e.Siren, d.Siren), e.Denomination,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite
             FROM rec.DossierRcs AS d
             LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-            LEFT JOIN rec.Adresse AS a ON a.Id = e.IdAdresse
+            LEFT JOIN rec.Adresse AS a ON a.Id = CASE WHEN @referent = 1 THEN @adresse ELSE e.IdAdresse END
             WHERE d.Id = @id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@referent", referent is not null);
+        cmd.Parameters.Add(new SqlParameter("@adresse", System.Data.SqlDbType.Int) { Value = (object?)referent?.IdAdresse ?? DBNull.Value });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return (null, $"Le dossier RCS {id} n'est pas dans la base du greffe.");
         string S(int i) => r.IsDBNull(i) ? "" : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture)!.Trim();

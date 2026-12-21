@@ -326,17 +326,23 @@ internal static class Banc
             INSERT INTO v2.TYPE_INS_RCS VALUES ('I', 'immatriculation'), ('M', 'modification');
             SET IDENTITY_INSERT rec.Adresse ON;
             INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-                (3950401, '12', 'RUE', 'DU BANC', '38000', 'GRENOBLE', 'FRA', 'C');
+                (3950401, '12', 'RUE', 'DU BANC', '38000', 'GRENOBLE', 'FRA', 'C'),
+                (3950402, '1', 'RUE', 'ANCIENNE', '38000', 'GRENOBLE', 'FRA', 'C'), (3950403, '5', 'AV', 'DU SIEGE', '38100', 'GRENOBLE', 'FRA', 'C');
             SET IDENTITY_INSERT rec.Adresse OFF;
             SET IDENTITY_INSERT rec.Entreprise ON;
             INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-                (3950301, 3950401, '418900002', '', 'BANC RCS', 'SAS', 'C', 0);
+                (3950301, 3950401, '418900002', '', 'BANC RCS', 'SAS', 'C', 0), (3950302, 3950402, '418900010', '', 'BANC SIEGE', 'SAS', 'C', 0);
             SET IDENTITY_INSERT rec.Entreprise OFF;
+            -- Un siege transfere (lot 18) : la fiche entreprise garde l'ancienne adresse, l'etablissement siege (SPM) porte la nouvelle.
+            CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL,
+                ETBLS_SUPPRIME bit NOT NULL, ETBLS_ID_ADRBS int NULL, ETBLS_NUM_ORDRE int NULL);
+            INSERT INTO v2.ETABLISSEMENT VALUES (3951001, 3950202, 'SPM', 0, 3950403, 1), (3951002, 3950202, 'SPM', 1, 3950402, 0);
             SET IDENTITY_INSERT rec.DossierRcs ON;
             INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
                 CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
                 AutoEntrepreneurRegularise) VALUES
-                (3950201, 3950301, 'B1', '2020B09002', '418900002', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+                (3950201, 3950301, 'B1', '2020B09002', '418900002', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
+                (3950202, 3950302, 'B1', '2020B09003', '418900010', '20200116', 'C', 0, 0, '20200116', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
             SET IDENTITY_INSERT rec.DossierRcs OFF;
             INSERT INTO v2.INSCRIPTION_RCS VALUES (3950801, 'F26/000002', 'M', '20261214 15:10'), (3950802, 'F26/000001', 'I', '20261214 09:00'),
                 (3950803, 'F26/000099', 'M', '20261213 17:00');
@@ -509,6 +515,14 @@ internal static class Banc
         exiger(sRcs == HttpStatusCode.OK && texteRcs.Contains(Serre("BANC RCS")) && texteRcs.Contains(Serre("418 900 002"))
                && texteRcs.Contains(Serre("2020B09002")) && texteRcs.Contains(Serre("12 RUE DU BANC")) && texteRcs.Contains(Serre("RCS GRENOBLE")),
                $"TRA-013 CA06 : le PDF du courrier divers RCS porte la dénomination, le SIREN, le n° de gestion, l'adresse du siège et « RCS GRENOBLE » ({(int)sRcs} « {rRcs?.Message} »)");
+        // Le dossier au siege transfere (lot 18, parcours de bout en bout) : RIG v2 prend l'adresse de l'ETABLISSEMENT REFERENT, la fiche
+        // entreprise seulement sans lui (OPE_DOSSIER_RCS.cs:122-127, FDDA 14179). Le jumeau, sans etablissement, est le controle au-dessus.
+        var (sSiege, cSiege) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950202", "COURRIER_DIV", "BANC SIEGE", "5 AV DU SIEGE\n38100 GRENOBLE"));
+        var pdfSiege = Resultat(cSiege)?.Editions.FirstOrDefault() is { } es ? await DocumentAsync(http, es.IdEdition) : null;
+        var texteSiege = pdfSiege is null ? "" : Serre(TexteDuPdf(pdfSiege));
+        exiger(sSiege == HttpStatusCode.OK && texteSiege.Contains(Serre("5 AV DU SIEGE")) && texteSiege.Contains(Serre("38100 GRENOBLE"))
+               && !texteSiege.Contains(Serre("RUE ANCIENNE")),
+               $"TRA-013 CA06 : un dossier dont le siège a été transféré reçoit son courrier à l'adresse de son établissement siège, pas à l'ancienne adresse de sa fiche entreprise ({(int)sSiege} ; {(texteSiege.Contains(Serre("RUE ANCIENNE")) ? "ancienne adresse imprimée" : "")})");
 
         // CA07 : les droits de RIG v2 et les dossiers inconnus.
         var (s403Libre, c403Libre) = await EcrireAsync(typeSeul, new DemandeCourrier("INSTANCE", "3950101", "COU_LIBRE", "Maître X", "1 rue X", "Texte"));
