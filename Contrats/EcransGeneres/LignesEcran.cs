@@ -40,7 +40,9 @@ public static class RoutesEcransGeneres
     public const string EditionsDemande = "/ecrans-generes/{greffe}/demandes/{id}/editions";
 
     /// <summary>GET : le document produit de l'edition {id} (<see cref="DocumentEdition"/>) ; 404 si l'edition n'existe pas. Lot 5 du
-    /// plan-0b5d53ce.</summary>
+    /// plan-0b5d53ce. Un document que la V3 fabrique y est range en GED au premier appel (lot 5 du plan-e7d4ca9f).
+    /// POST : la minute REDA que le Word du poste a assemblee (<see cref="DocumentEdition"/>), rangee en GED et liee a l'edition ; rend le
+    /// document range, 400 avec le motif sinon.</summary>
     public const string DocumentEdition = "/ecrans-generes/{greffe}/editions/{id}/document";
 
     /// <summary>GET : le fichier de la piece numerisee {guid} (<see cref="DocumentEdition"/>), lu dans la GED de la base V3 ou la reprise

@@ -24,6 +24,7 @@
     <Compile Include="Kbis.cs" />
     <Compile Include="Minutes.cs" />
     <Compile Include="AnnexesMinuteReda.cs" />
+    <Compile Include="Production.cs" />
     <!-- Même assemblage Word et PDF que dans Visualiser. -->
     <Compile Include="../../Pont/AssemblageMinuteReda.cs" Link="AssemblageMinuteReda.cs" />
     <Compile Include="../../Pont/AnnexesMinuteReda.cs" Link="PdfMinuteReda.cs" />

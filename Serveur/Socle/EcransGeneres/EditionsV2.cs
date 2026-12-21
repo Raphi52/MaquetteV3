@@ -449,9 +449,11 @@ internal static class EditionsV2
         var nomFichier = nom.Length > 0 ? Path.GetFileName(nom) : $"edition-{idEdition.ToString(CultureInfo.InvariantCulture)}.{(extension.Length > 0 ? extension : "doc")}";
         // Un ETAT que la V3 a pose (EditionsEtatsV2.PoserAsync) n'est jamais produit par le service d'edition : la V3 l'affiche elle-meme, comme
         // RIG v2 l'ouvre a l'ecran (ApercuEtatV2 ; decision du chef pour le lot 47 du plan-0b5d53ce).
+        // Un document que la V3 fabrique est RANGE dans la GED et lie a l'edition a ce premier « Visualiser », comme le service d'edition de RIG v2
+        // a la generation : les suivants le relisent ci-dessous, sans le refaire (Editions.ProductionV3, lot 5 du plan-e7d4ca9f).
         if (numero is null)
             return await ApercuEtatV2.DocumentAsync(baseGreffe, idEdition, ct)
-                   ?? await Editions.MaquettesV3.DocumentEditionAsync(baseGreffe, idEdition, ct)
+                   ?? await Editions.ProductionV3.ProduireAsync(baseGreffe, idEdition, ct)
                    ?? new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
         // Une ligne de GED qui ne fait que pointer une piece numerisee (GDRG_GUID_VIDIGED, sans fichier) : RIG v2 lit le fichier dans VidiGED
         // (ServiceFichiers\METIER\GedRig.cs:86-96) ; la V3 le lit dans sa GED, ou la reprise des pieces numerisees l'a copie (lot 1 du
