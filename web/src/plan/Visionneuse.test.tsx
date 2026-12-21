@@ -177,6 +177,15 @@ describe('Visionneuse : l\'historique des pieces, dans l\'onglet Suivi', () => {
     expect(gestes()).toEqual([['ouvrirNumero', '004176']])
   })
 
+  it('un dossier du greffe : l\'avis de la colonne des donnees se ferme, comme la fiche qu\'il remplace', () => {
+    const avis = { etat: 'panne' as const, titre: 'Informations non lues', texte: 'Accès au dossier refusé.', relire: true }
+    const { container, gestes } = rendre(dossier({ etapes: null, fiche: null, avis }))
+    const croix = container.querySelector('.rig-vged__milieu .rig-vged__avis-tete button[aria-label="Fermer"]')!
+    expect(croix.textContent).toBe('×')
+    fireEvent.click(croix)
+    expect(gestes()).toEqual([['ficheFermer', null]])
+  })
+
   it('aucune piece datee : pas d\'historique', () => {
     const { container, rerender, plan } = rendre(dossier({ historique: dossier().historique.slice(0, 2) }))
     expect(container.querySelectorAll('.rig-chrono__piece')).toHaveLength(2)

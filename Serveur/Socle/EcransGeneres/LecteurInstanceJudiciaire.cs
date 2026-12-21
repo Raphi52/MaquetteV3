@@ -49,7 +49,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// saisissables d'EtapesInstanceV2 (lot 42 du plan-0b5d53ce, 09/12/2026 : Parties, Appels d'affaire, Décision judiciaire, Chef de demande,
 /// Calendrier de procédure, Événements -- chacune sa liste puis les champs d'un element), Note sur l'instance (NOTE_PROCEDURE : 188 811
 /// notes d'instance dans RIG_DEV le 04/12/2026) et Réponse du défendeur (REPONSE_DEFENDEUR, 43 825), puis Facturation. PartiesAsync,
-/// DecisionsAsync et EvenementsAsync restent ici pour la fiche d'audience (FichesAudienceV2), en lecture.
+/// DecisionsAsync et EvenementsAsync restent ici pour la fiche d'audience (FichesAudienceV2), en lecture. La fiche dit aussi les sections dont
+/// le metier de l'instance se sert, mesurees (LES SECTIONS UTILES PAR METIER) : l'ecran replie les autres sous « Autres étapes ».
 /// </summary>
 // fix-ok: ajout, pas un correctif a l'aveugle (lot 16 du plan-0b5d53ce, 04/12/2026) -- cause mesuree : l'objection du juge (2 des 20 etapes
 // de PROC_MJUD faites) ; la note et la reponse du defendeur n'etaient ni lues ni saisissables, banc Apres\PROC_MJUD.gestes blocs 4 a 14
@@ -74,6 +75,94 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     /// <summary>Le groupe d'une instance par le type de son numero de role. Un type hors de MJUD -- une instance sans code affaire, liee a une
     /// PC et ouverte par sa fiche (EcrivainProceduresCollectives) -- va au contentieux, le groupe des instances au fond.</summary>
     internal static string GroupeDe(string? typeRole) => GroupeDuType.GetValueOrDefault((typeRole ?? "").Trim(), Contentieux);
+
+    // ------------------------------------------------------------------ LES SECTIONS UTILES PAR METIER
+    //
+    // La fiche montre d'abord les sections dont le metier de l'instance se sert, et replie les autres sous « Autres étapes »
+    // (FicheEcran.SectionsUtiles, web/src/ecrans/formes/FicheSommaire.tsx) ; aucune n'est retiree (plan-2e5c5f29, lot 2, 21/12/2026).
+    // Regle : une section touchee par moins de 5 % des MJUD d'un type est repliee pour ce type ; « Instance », l'objet lui-meme, reste en tete.
+    //
+    // MESURE (RIG_DEV en lecture seule : sqlcmd -S SQL-DEV\DEV -d RIG_DEV -E -C, le 21/12/2026). Les demandes, leur instance et son type :
+    //   SELECT d.DMND_ID_DMND id, d.DMND_NUM_DEMANDE num, CAST(d.DMND_DATE_CREATION AS date) du, CAST(d.DMND_DATE_VALIDATION AS date) au,
+    //          d.DMND_FACTURE fact, i.INSTN_ID_INSTN instn, CAST(i.INSTN_DATE_ENROLEMENT AS date) enrol, ca.R_CODEAFFAIR_TYPE_NUM_ROLE typ INTO #m
+    //   FROM DEMANDE d JOIN DOSSIER_DEMANDE j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
+    //   JOIN INSTANCE i ON i.INSTN_ID_INSTN = TRY_CONVERT(int, j.DSSDM_VALEUR_SEQUENCEUR) JOIN CODE_AFFAIRE ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
+    //   WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_DATE_VALIDATION >= '20250101'
+    //   -- 15 935 des 15 964 demandes (les 29 autres : l'instance de leur dossier 2J n'existe plus) ; JRORC et JRDD : aucune.
+    // Une demande TOUCHE une section quand (dossiers par DOSSIER_DEMANDE.DSSDM_ID_DMND, editions par DEMANDE_EDITION.DMNED_ID_DMND = id) :
+    //   - Décision judiciaire : un dossier 2W, ou une DECISION_JUDICIAIRE creee sur l'instance pendant la demande (horloge, ci-dessous) ;
+    //   - Événements : un dossier 2V, une edition de source EVT_PROC, ou un EVENEMENT_PROCEDURE cree pendant la demande ;
+    //   - Facturation : fact = 1, ou une FACTURE de FACTU_NUM_DEMANDE = num ;
+    //   - Courrier : une edition de source INSTANCE autre que la facture (DMNED_CODE_MAQUETTE FACT_3_IMP) et la lettre de reclamation ;
+    //   - Réclamation ou refus : une edition MJUD_RECL% (et aucune MJUD en reclamation depuis 2025 : etats V 15 964, Q 76, X 28, I 2) ;
+    //   - Tribunal digital : une ligne DEMAT_TRIBUNAL_DIGITAL_CREFO de la demande (DTDCREFO_ID_DMND = id) ;
+    //   - Note sur l'instance : une NOTE_PROCEDURE de l'instance datee (NTPRC_DATE) entre du et au, ou creee pendant la demande ;
+    //   - Parties, Appels d'affaire, Chef de demande, Calendrier de procédure (ETAPE_CALENDRIER), Réponse du défendeur : une ligne de
+    //     l'instance creee pendant la demande ; pour Parties, aussi une ADRESSE_BASE neuve d'une partie (un changement d'adresse en insere une) ;
+    //   - Coffre-fort : jamais, RIG v2 n'y ecrit rien (EtapesInstanceV2.CoffreFortAsync).
+    // « Creee pendant la demande » : ces tables n'ont ni date de creation ni demande, et AUDIT ne suit que FACTURE, ENCAISSEMENT, VENTILATION
+    // et ARTICLE_UTILISE. Une HORLOGE date chaque ligne par la plus recente date d'enrolement des instances des lignes d'id inferieur ou egal
+    // de la meme table (les id croissent avec le temps, une instance est enrolee avant ses lignes) :
+    //   SELECT t.<ID_INSTN> instn, CAST(MAX(a.ne) OVER (ORDER BY t.<ID> ROWS UNBOUNDED PRECEDING) AS date) h FROM <TABLE> t
+    //   LEFT JOIN (SELECT INSTN_ID_INSTN instn, CASE WHEN INSTN_DATE_ENROLEMENT > GETDATE() THEN NULL ELSE INSTN_DATE_ENROLEMENT END ne FROM INSTANCE) a ON a.instn = t.<ID_INSTN>
+    //   -- touchee : EXISTS (une ligne de l'instance de la demande, h BETWEEN du AND au AND h > enrol)
+    // C'est une borne basse : des 1 161 evenements lies par 2V a ces MJUD, aucun n'a son horloge apres sa demande, 954 (82 %) le jour meme, 86
+    // de 1 a 3 jours avant. « h > enrol » ecarte les lignes de l'enrolement. Controle en JC : les chefs touches sont des codes de dispositif
+    // (30J0 dans 2 060 demandes, DAC 748, DEB 184, ABD 167, DEF2 164), crees le jour de la MJUD, seule demande de l'instance ce jour-la.
+    // LIMITE : modifier une partie, un appel ou un chef deja la (hors adresse) ne laisse aucune trace datee ; ces parts sont des minimums.
+    //
+    // RESULTAT (% des MJUD du type ; « Instance » toujours montree, « Coffre-fort » 0) :
+    //            n      Décision Événements Parties Appels Chefs Calendrier Réponses Notes Facturation Courrier Réclamation Tribunal
+    //   JRJC   6 850      93,5      5,1      0,1     1,5   55,9     0,0       0,0     0,7      0,0       0,0       0,0        0,0
+    //   JROP   4 171      57,2     16,6      0,3     1,8    0,0     0,0       0,0     8,2     54,1       0,0       0,0        0,0
+    //   JRCT   2 774      10,6     42,3      2,8    19,2    2,5     0,1       0,0     0,3     12,4       6,8       0,0        0,0
+    //   JRREF    942       9,6     74,1      1,5     7,6   26,6     0,0       0,0     0,3      1,6       2,2       0,0        0,0
+    //   JRIP     916      41,8     35,3      0,0     0,0    0,8     0,0       0,0     0,0      0,1       2,5       0,0        0,0
+    //   JRPC     282      14,2     50,4      1,8    20,6    8,2     0,4       0,0     0,0      7,4       9,9       0,0        0,0
+    // Avec une fenetre large [du - 3 jours, au] (le retard de l'horloge), aucune section ne change de cote du seuil (la plus proche : Chef de
+    // demande en JRCT, 4,0 %). Les editions portant une nature de document du tribunal digital (DMNED_TRIBUNAL_DIGITAL_NATURE_DOC) : 4,9 % en
+    // JROP au plus, sous le seuil aussi. Les modeles les plus edites : JRJC 3801_ORDO_JC1_DR (3 786 demandes) et 3801_ORDO_JC1 (2 491), de
+    // la decision ; JROP FACT_3_IMP (1 621, la facture) puis G38DCAORDRETDEP (944) et G38DBEORDRETNPAI (207), de la decision.
+    // L'HYPOTHESE DU PLAN CORRIGEE : le juge-commissaire se sert du Chef de demande (55,9 %), pas de la Note (0,7 %) ; les ordonnances
+    // presidentielles de la Note (8,2 %), pas du Courrier (0,0 % : leurs editions sont la decision et la facture) ; les injonctions de payer
+    // ne touchent pas les Parties (0,0 %) ; le litige (contentieux, referes, PC) se sert des evenements, appels et decisions, peu des parties
+    // (moins de 3,1 %).
+
+    /// <summary>Le seuil : une section touchee par moins de 5 % des MJUD d'un type se replie pour ce type.</summary>
+    internal const double SeuilUtile = 5.0;
+
+    /// <summary>La part (%) des MJUD du groupe qui touche chaque section repliable, dans l'ordre du descripteur (la mesure ci-dessus) : le
+    /// type mesure de chaque groupe -- JRCT pour « Contentieux », JRORC et JRDD n'ayant aucune demande.</summary>
+    internal static readonly IReadOnlyDictionary<string, (string Section, double Part)[]> PartParSection =
+        new Dictionary<string, (string, double)[]>(StringComparer.Ordinal)
+        {
+            [JugeCommissaire] = Parts(decision: 93.5, evenements: 5.1, parties: 0.1, appels: 1.5, chefs: 55.9, calendrier: 0.0, reponses: 0.0, notes: 0.7,
+                                      facturation: 0.0, courrier: 0.0, reclamation: 0.0, tribunal: 0.0),
+            [OrdonnancesPresidentielles] = Parts(decision: 57.2, evenements: 16.6, parties: 0.3, appels: 1.8, chefs: 0.0, calendrier: 0.0, reponses: 0.0,
+                                                 notes: 8.2, facturation: 54.1, courrier: 0.0, reclamation: 0.0, tribunal: 0.0),
+            [Contentieux] = Parts(decision: 10.6, evenements: 42.3, parties: 2.8, appels: 19.2, chefs: 2.5, calendrier: 0.1, reponses: 0.0, notes: 0.3,
+                                  facturation: 12.4, courrier: 6.8, reclamation: 0.0, tribunal: 0.0),
+            [Referes] = Parts(decision: 9.6, evenements: 74.1, parties: 1.5, appels: 7.6, chefs: 26.6, calendrier: 0.0, reponses: 0.0, notes: 0.3,
+                              facturation: 1.6, courrier: 2.2, reclamation: 0.0, tribunal: 0.0),
+            [InjonctionsDePayer] = Parts(decision: 41.8, evenements: 35.3, parties: 0.0, appels: 0.0, chefs: 0.8, calendrier: 0.0, reponses: 0.0, notes: 0.0,
+                                         facturation: 0.1, courrier: 2.5, reclamation: 0.0, tribunal: 0.0),
+            [InstancesDePc] = Parts(decision: 14.2, evenements: 50.4, parties: 1.8, appels: 20.6, chefs: 8.2, calendrier: 0.4, reponses: 0.0, notes: 0.0,
+                                    facturation: 7.4, courrier: 9.9, reclamation: 0.0, tribunal: 0.0),
+        };
+
+    private static (string, double)[] Parts(double decision, double evenements, double parties, double appels, double chefs, double calendrier,
+                                            double reponses, double notes, double facturation, double courrier, double reclamation, double tribunal) =>
+    [
+        (EtapesMjudV2.EtapeTribunalDigital, tribunal), (EtapesInstanceV2.SectionParties, parties), (EtapesInstanceV2.SectionAppels, appels),
+        (EtapesInstanceV2.SectionDecision, decision), (EtapesInstanceV2.SectionChef, chefs), (EtapesInstanceV2.SectionCalendrier, calendrier),
+        (SectionReponse, reponses), (EtapesInstanceV2.SectionEvenements, evenements), (FacturationV2.Etape, facturation),
+        (EtapesInstanceV2.SectionCoffreFort, 0.0), (CourrierJudiciairePcV2.Section, courrier), (ReclamationRefusV2.Etape, reclamation), (SectionNote, notes),
+    ];
+
+    /// <summary>Les sections utiles d'une instance du <paramref name="groupe"/> (FicheEcran.SectionsUtiles) : « Instance », puis celles que
+    /// <see cref="SeuilUtile"/> % au moins de ses MJUD touchent.</summary>
+    internal static string[] SectionsUtilesDe(string groupe) =>
+        [SectionInstance, .. PartParSection[groupe].Where(p => p.Part >= SeuilUtile).Select(p => p.Section)];
 
     /// <summary>Les criteres du descripteur cherches dans la base.</summary>
     internal const string CritereRole = "Numéro de rôle", CritereNom = "Nom courant";
@@ -279,6 +368,9 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                                        string Acte, bool Assignation, DateTime? DateActe, DateTime? Saisine, DateTime? Enrolement,
                                        string Delivrance, bool IpEuropeenne, string? Note, int NbAppels, DateTime? DateActeDefendeurs)
     {
+        /// <summary>Le type du numero de role (CODE_AFFAIRE.R_CODEAFFAIR_TYPE_NUM_ROLE) : le metier de l'instance (<see cref="GroupeDe"/>).</summary>
+        public string TypeRole { get; init; } = "";
+
         /// <summary>
         /// Les champs que la V2 laisse saisir sur CETTE instance en modification (OPE_INSTANCE.MAJControleSuivantLesCas) :
         ///   - Saisine tribunal : toujours (Designer :180, obligatoire) ;
@@ -318,7 +410,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     {
         var sql = $"""
             SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_TYPE_INSTANCE, i.INSTN_CODE_AFFAIRE,
-                   ca.R_CODEAFFAIR_LIBELLE_ECRAN, na.R_NATUREAFFA_LIBELLE_ECRAN, ac.R_CODEACTEPR_LIBELLE_ECRAN, ac.R_CODEACTEPR_ISO,
+                   ca.R_CODEAFFAIR_LIBELLE_ECRAN, ca.R_CODEAFFAIR_TYPE_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN, ac.R_CODEACTEPR_LIBELLE_ECRAN, ac.R_CODEACTEPR_ISO,
                    i.INSTN_DATE_ACTE, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ENROLEMENT, dl.R_DELIVRANCE_LIBELLE_ECRAN,
                    i.INSTN_IP_EUROPEENNE, i.INSTN_NOTE_AUDIENCE,
                    (SELECT COUNT(*) FROM v2.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN = i.INSTN_ID_INSTN) AS NbAppels,
@@ -344,7 +436,10 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             FormeLigne.DateDe(r, "INSTN_DATE_ACTE"), FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"), FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"),
             FormeLigne.Texte(r, "R_DELIVRANCE_LIBELLE_ECRAN"), r["INSTN_IP_EUROPEENNE"] is true,
             r["INSTN_NOTE_AUDIENCE"] is string note ? note : null,
-            Convert.ToInt32(r["NbAppels"], CultureInfo.InvariantCulture), FormeLigne.DateDe(r, "ActeDefendeurs"));
+            Convert.ToInt32(r["NbAppels"], CultureInfo.InvariantCulture), FormeLigne.DateDe(r, "ActeDefendeurs"))
+        {
+            TypeRole = FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE"),
+        };
     }
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -414,6 +509,9 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         {
             LectureSeule = verrou is not null && reprise is null,
             Motif = verrou,
+            // Le metier de l'instance montre ses sections d'abord, les autres se replient (LES SECTIONS UTILES PAR METIER, plus haut). Une
+            // demande reclamee a reprendre ne se reprend que dans « Réclamation ou refus », seule section saisissable : elle reste montree.
+            SectionsUtiles = reprise is null ? SectionsUtilesDe(GroupeDe(i.TypeRole)) : [.. SectionsUtilesDe(GroupeDe(i.TypeRole)), ReclamationRefusV2.Etape],
         };
     }
 

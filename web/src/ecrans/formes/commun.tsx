@@ -80,6 +80,9 @@ export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
 /** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
   procedure: string; id: string; nom: string; sections: SectionFicheVue[]; lectureSeule: boolean; motif: string | null
+  /** Les sections dont le metier de l'objet se sert (Contrats/EcransGeneres/FicheEcran.cs, SectionsUtiles) : montrees d'abord, les autres
+   *  repliees sous « Autres étapes » (FicheSommaire.tsx). Absent ou null : toutes. */
+  sectionsUtiles?: string[] | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }

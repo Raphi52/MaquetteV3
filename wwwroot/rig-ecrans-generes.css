@@ -438,6 +438,18 @@
 /* Une section qui porte un champ en rouge : un filet rouge dans le passeport (elle se montre d'elle-meme). */
 .rig-eg-sommaire__entree--erreur,
 .rig-eg-sommaire__entree--active.rig-eg-sommaire__entree--erreur { box-shadow: inset 3px 0 0 var(--rig-erreur); }
+/* Les sections dont le metier de l'objet se sert peu, repliees sous « Autres étapes » (FicheSommaire.tsx, plan-2e5c5f29 lot 2). */
+.rig-eg-sommaire__autres { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rig-bord); }
+.rig-eg-sommaire__pli {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; list-style: none;
+  font-size: 11.5px; font-weight: 600; color: var(--rig-texte-2); cursor: pointer;
+}
+.rig-eg-sommaire__pli::-webkit-details-marker { display: none; }
+/* Le chevron tient la place du rang des entrees : les titres restent alignes. */
+.rig-eg-sommaire__pli::before { content: '▸'; flex: none; width: 12px; font-size: 10px; }
+.rig-eg-sommaire__autres[open] > .rig-eg-sommaire__pli::before { content: '▾'; }
+.rig-eg-sommaire__pli:hover { background: color-mix(in srgb, var(--rig-texte) 5%, transparent); color: var(--rig-texte); }
+.rig-eg-sommaire__pli:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 .rig-eg-passeport__pied {
   display: flex; flex-direction: column; gap: 4px;
   padding: 9px 4px 0;

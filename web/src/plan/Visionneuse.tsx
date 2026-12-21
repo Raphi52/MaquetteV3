@@ -315,10 +315,14 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
             dans la colonne de droite, sous le fil. */}
         {(d.fiche || d.etapes || d.avis) && (
           <div className="rig-vged__milieu rig-panneau">
-            {/* Un dossier du greffe : ou en est la lecture de ses informations (Pont/DossierDuGreffe.cs). */}
+            {/* Un dossier du greffe : ou en est la lecture de ses informations (Pont/DossierDuGreffe.cs).
+                Sa croix ferme la colonne, comme celle de la fiche qu'il remplace (« ficheFermer »). */}
             {d.avis && (
               <div key="avis" className={'rig-vged__avis rig-vged__avis--' + d.avis.etat} role={d.avis.etat === 'panne' ? 'alert' : 'status'}>
-                <div className="rig-kicker">{d.avis.titre}</div>
+                <div className="rig-vged__avis-tete">
+                  <div className="rig-kicker">{d.avis.titre}</div>
+                  <button type="button" className="rig-guide__fermer" title="Fermer" aria-label="Fermer" onClick={() => plan('ficheFermer')}>&times;</button>
+                </div>
                 <p>{d.avis.texte}</p>
                 {d.avis.relire && (
                   <button type="button" className="rig-bouton" onClick={() => plan('ouvrirNumero', d.numero)}>Réessayer</button>

@@ -1173,6 +1173,63 @@ Exiger(ficheParPont is { Mode: "base", Fiche: { LectureSeule: false } } && fiche
        && ficheExemple.Mode == "exemple",
     $"pont, fiches : une instance lue dans la base ({ficheParPont.Mode}), une verrouillee en lecture seule avec le message de RIG v2 " +
     $"({ficheVerrouParPont.Fiche?.Motif}), une procedure sans lecteur de fiche en exemple ({ficheExemple.Message})");
+// LES SECTIONS UTILES PAR METIER (plan-2e5c5f29, lot 2, 21/12/2026) : la fiche d'une instance dit les sections dont son metier se sert
+// (FicheEcran.SectionsUtiles), l'ecran replie les autres sous « Autres étapes » (FicheSommaire.tsx). Les listes ATTENDUES sont celles de la
+// mesure sur RIG_DEV (en tete de LecteurInstanceJudiciaire.cs, « LES SECTIONS UTILES PAR METIER » : 5 % des MJUD du type au moins) : une
+// section utile d'un type que le code replierait (seuil, part ou table changes) fait echouer ce controle ; une section sous le seuil montree
+// aussi (jumeau). Chaque groupe est lu par la route, sur une fiche reelle : la liste de son groupe, toutes ses sections lues (aucune retiree).
+var utilesAttendues = new Dictionary<string, string[]>
+{
+    ["Juge-commissaire"] = ["Instance", "Décision judiciaire", "Chef de demande", "Événements"],
+    ["Ordonnances présidentielles"] = ["Instance", "Décision judiciaire", "Événements", "Facturation", "Note sur l'instance"],
+    ["Contentieux"] = ["Instance", "Appels d'affaire", "Décision judiciaire", "Événements", "Facturation", "Courrier"],
+    ["Référés"] = ["Instance", "Appels d'affaire", "Décision judiciaire", "Chef de demande", "Événements"],
+    ["Injonctions de payer"] = ["Instance", "Décision judiciaire", "Événements"],
+    ["Instances de PC"] = ["Instance", "Appels d'affaire", "Décision judiciaire", "Chef de demande", "Événements", "Facturation", "Courrier"],
+};
+var titresMjud = corriger.Sections.Select(s => s.Titre).ToHashSet(StringComparer.Ordinal);
+const string EtapeReclamation = "Réclamation ou refus";
+Exiger(utilesAttendues.Keys.ToHashSet().SetEquals(corriger.Groupes) && utilesAttendues.Values.All(v => v.All(titresMjud.Contains)) && titresMjud.Contains(EtapeReclamation),
+    $"« {titreMjud} » : une liste attendue par groupe du descripteur ({string.Join(", ", corriger.Groupes)}), aux titres de ses sections");
+// Une instance par groupe : celles des jeux -- 1200001 contentieux, 1200007 injonction, 1200002 refere (verrouillee : la liste ne depend pas
+// du verrou), 1400301 PC et 1400306 OP (Jeux/Retires/PROC_JOIN.sql) -- et, aucun jeu n'ayant de role JC, 1200009, une copie de 1200001 sur un
+// code affaire JRJC, posee pour ce controle et retiree apres. 1200008 : une demande MJUD reclamee la tient, elle ne se reprend que dans
+// « Réclamation ou refus », qui reste montree (jumeau : 1200001, sans reclamation, la replie).
+await Sql("""
+    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE)
+    VALUES ('JC12', 'Juge-commissaire du banc', 'JRJC', 'JC');
+    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE,
+        INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ENROLEMENT, INSTN_DELIVRANCE, INSTN_IP_EUROPEENNE, INSTN_NOTE_AUDIENCE,
+        INSTN_TYPE_INSTANCE, INSTN_TOP_EXPERIAN, INSTN_DATE_MAJ_INFOG, INSTN_NUMERO_SOURCE)
+    SELECT 1200009, '2026JC12009', 'OMEGA BANC (JC)', 'JC12', INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE,
+           INSTN_DATE_ENROLEMENT, INSTN_DELIVRANCE, INSTN_IP_EUROPEENNE, NULL, 'JC', INSTN_TOP_EXPERIAN, NULL, NULL
+    FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001;
+    """);
+var fichesDesGroupes = new List<(string Id, string Groupe, FicheEcran? Fiche)>();
+try
+{
+    foreach (var (id, groupe) in new[] { ("1200009", "Juge-commissaire"), ("1400306", "Ordonnances présidentielles"), ("1200001", "Contentieux"),
+                                         ("1200002", "Référés"), ("1200007", "Injonctions de payer"), ("1400301", "Instances de PC"), ("1200008", "Contentieux") })
+        fichesDesGroupes.Add((id, groupe, await http.GetFromJsonAsync<FicheEcran>(RoutesEcransGeneres.FichePour(Greffe, corriger.Code, id), json)));
+}
+finally
+{
+    await Sql("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200009; DELETE FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'JC12';");
+}
+foreach (var (id, groupe, lue) in fichesDesGroupes)
+{
+    var utiles = lue?.SectionsUtiles ?? [];
+    string[] attendues = id == "1200008" ? [.. utilesAttendues[groupe], EtapeReclamation] : utilesAttendues[groupe];
+    var replieesATort = attendues.Where(t => !utiles.Contains(t)).ToList();
+    var montreesATort = utiles.Where(t => !attendues.Contains(t)).ToList();
+    Exiger(lue?.SectionsUtiles is not null && replieesATort.Count == 0 && montreesATort.Count == 0 && utiles.Distinct().Count() == utiles.Length
+           && lue.Sections.Select(s => s.Titre).ToHashSet().SetEquals(titresMjud),
+        $"« {titreMjud} », fiche {id} ({groupe}) par la route : sections utiles {(lue?.SectionsUtiles is null ? "absentes" : string.Join(", ", utiles))} ; " +
+        $"repliees a tort : {(replieesATort.Count == 0 ? "aucune" : string.Join(", ", replieesATort))} ; montrees sous le seuil : " +
+        $"{(montreesATort.Count == 0 ? "aucune" : string.Join(", ", montreesATort))} ; les {lue?.Sections.Length} sections de la fiche lues, aucune retiree");
+}
+Exiger(ficheParPont.Fiche?.SectionsUtiles is { } utilesParPont && utilesParPont.ToHashSet().SetEquals(utilesAttendues["Contentieux"]),
+    $"pont, « {titreMjud} » : la fiche 1200001 garde ses sections utiles a travers le pont ({string.Join(", ", ficheParPont.Fiche?.SectionsUtiles ?? ["aucune"])})");
 var chercheeParPont = await EcranGenere.LignesAsync(client, Greffe, corriger.Code, new RechercheEcran("12003", new Dictionary<string, string>()));
 Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
        && chercheeParPont.Recherche && chercheeParPont.Cherchees.SequenceEqual(corriger.Groupes)

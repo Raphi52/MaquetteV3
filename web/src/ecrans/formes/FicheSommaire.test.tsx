@@ -37,11 +37,12 @@ const ligne: LigneEcranVue = { nom: 'DURAND c/ MARTIN', precisions: 'Rôle 2026O
 const lu = (libelle: string, valeur: string, modifiable = true) => ({ libelle, valeur, modifiable, colonnes: [], lignes: [] })
 const liste = (libelle: string, lignes: string[][]) => ({ libelle, valeur: '', modifiable: false, colonnes: ['Désignation'], lignes })
 
-const installerPont = (geste?: () => unknown) => installerFauxPont({
+/** sectionsUtiles : celles que la fiche lue dit utiles au metier de l'objet (FicheEcran.SectionsUtiles) ; absent, toutes. */
+const installerPont = (geste?: () => unknown, sectionsUtiles?: string[]) => installerFauxPont({
     'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligne], exemples: [] }),
     'EcranGenere.Fiche': () => ({
       mode: 'base', message: null,
-      fiche: { procedure: 'PROC_MJUD', id: '1716', nom: ligne.nom, lectureSeule: false, motif: null, sections: [
+      fiche: { procedure: 'PROC_MJUD', id: '1716', nom: ligne.nom, lectureSeule: false, motif: null, ...(sectionsUtiles ? { sectionsUtiles } : {}), sections: [
         { titre: 'Instance', champs: [lu('Numéro de rôle', '2026OP01716', false), lu('Date de l’acte', '2026-10-06'), lu('Saisine tribunal', '2026-10-06')] },
         { titre: 'Parties', champs: [liste('Demandeurs', [['ME DURAND']]), liste('Défendeurs', [['MR MARTIN'], ['MME MARTIN']])] },
         { titre: 'Note sur l’instance', champs: [lu('Texte de la note', '')] },
@@ -57,8 +58,8 @@ async function ouvrirFiche(c: HTMLElement) {
   await waitFor(() => expect(c.textContent).toContain('Fiche lue dans la base du greffe 3801.'))
 }
 
-async function ouvrir(geste?: () => unknown) {
-  const pont = installerPont(geste)
+async function ouvrir(geste?: () => unknown, sectionsUtiles?: string[]) {
+  const pont = installerPont(geste, sectionsUtiles)
   const c = render(<EcranGenere descripteur={instance} />).container
   await ouvrirFiche(c)
   return { c, pont }
@@ -182,6 +183,75 @@ describe('Fiche : passeport et une section a la fois', () => {
     fireEvent.click(bouton(passeport(c), '← Résultats'))
     await waitFor(() => expect(c.querySelector('aside.rig-eg-passeport')).toBeNull())
     expect(c.querySelector('.rig-lm-identite__nom')!.textContent).toBe('DURAND c/ MARTIN')
+  })
+})
+
+// LES SECTIONS UTILES D'ABORD (plan-2e5c5f29, lot 2, 21/12/2026) : la fiche lue dit les sections dont le metier de l'instance se sert
+// (LecteurInstanceJudiciaire.SectionsUtilesDe, mesure sur RIG_DEV ; le banc EcransGeneresBaseCheck tient la liste de chaque type). Ici :
+// Note sur l'instance n'est pas utile (comme pour le juge-commissaire, 0,7 % des MJUD) ; aucune section n'est retiree.
+describe('Fiche : les sections utiles du metier d’abord, les autres sous « Autres étapes »', () => {
+  const utilesSansNote = ['Instance', 'Parties']
+  const pli = (c: HTMLElement) => c.querySelector<HTMLDetailsElement>('nav.rig-eg-sommaire details.rig-eg-sommaire__autres')
+  const repliees = (c: HTMLElement) => [...(pli(c)?.querySelectorAll('.rig-eg-sommaire__entree .rig-eg-sommaire__titre') ?? [])].map((t) => t.textContent)
+  const depliees = (c: HTMLElement) => entrees(c).filter((b) => !b.closest('details')).map((b) => b.querySelector('.rig-eg-sommaire__titre')!.textContent)
+
+  it('les sections utiles sont numerotees d’abord, hors du pli ; les autres sont dans le pli, ferme ; aucune n’est retiree', async () => {
+    const { c } = await ouvrir(undefined, utilesSansNote)
+    expect(depliees(c)).toEqual(['Instance', 'Parties'])
+    expect(repliees(c)).toEqual(['Note sur l’instance'])
+    expect(pli(c)!.open).toBe(false)
+    expect(pli(c)!.querySelector('summary')!.textContent).toBe('Autres étapes1')
+    expect(entrees(c).map((b) => b.querySelector('.rig-eg-sommaire__rang')!.textContent)).toEqual(['1', '2', '3'])
+    // Repliee, la section reste dans la fiche avec ses champs, et le bilan la compte.
+    expect(section(c, 'Note sur l’instance').querySelector('textarea[aria-label="Texte de la note"]')).not.toBeNull()
+    expect(c.querySelector('.rig-eg-sommaire__bilan')!.textContent).toBe('3 sections · 2 champs requis')
+    expect(montrees(c)).toEqual(['Instance'])
+  })
+
+  it('une section utile n’est jamais dans le pli, quel que soit son rang dans le descripteur', async () => {
+    // Note sur l'instance, derniere du descripteur, utile ; Parties, avant elle, repliee : Note passe avant Parties.
+    const { c } = await ouvrir(undefined, ['Instance', 'Note sur l’instance'])
+    expect(depliees(c)).toEqual(['Instance', 'Note sur l’instance'])
+    expect(repliees(c)).toEqual(['Parties'])
+    fireEvent.keyDown(window, { key: '2', ctrlKey: true })
+    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    expect(section(c, 'Note sur l’instance').querySelector('.rig-eg-onglet__rang')!.textContent).toBe('2 · Note sur l’instance')
+  })
+
+  it('une section repliee s’atteint : un clic sur son entree, ou Ctrl+chiffre, la montre et ouvre le pli', async () => {
+    const { c } = await ouvrir(undefined, utilesSansNote)
+    fireEvent.keyDown(window, { key: '3', ctrlKey: true })
+    expect(montrees(c)).toEqual(['Note sur l’instance'])
+    expect(section(c, 'Note sur l’instance').querySelector('.rig-eg-onglet__rang')!.textContent).toBe('3 · Note sur l’instance')
+    expect(pli(c)!.open).toBe(true)
+    expect(entree(c, 'Note sur l’instance').getAttribute('aria-current')).toBe('true')
+    fireEvent.click(entree(c, 'Instance'))
+    fireEvent.click(entree(c, 'Note sur l’instance'))
+    expect(montrees(c)).toEqual(['Note sur l’instance'])
+  })
+
+  it('un champ rouge dans une section repliee ouvre le pli, montre la section, et l’agent est amene au champ', async () => {
+    const motif = '« Texte de la note » : 100 caractères au plus.'
+    const { c } = await ouvrir(() => ({ fait: false, message: motif, sansEcrivain: false, ids: [],
+      erreurs: [{ champ: 'Note sur l’instance › Texte de la note', message: motif }] }), utilesSansNote)
+    fireEvent.change(c.querySelector('textarea[aria-label="Texte de la note"]')!, { target: { value: 'x'.repeat(120) } })
+    expect(pli(c)!.open).toBe(false)
+    fireEvent.click(bouton(c, 'Enregistrer'))
+    await waitFor(() => expect(montrees(c)).toEqual(['Note sur l’instance']))
+    expect(pli(c)!.open).toBe(true)
+    expect(entree(c, 'Note sur l’instance').className).toContain('rig-eg-sommaire__entree--erreur')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Texte de la note')
+  })
+
+  it('sans sections utiles dans la fiche lue (tout autre ecran), aucun pli : toutes les sections dans l’ordre du descripteur', async () => {
+    const { c } = await ouvrir()
+    expect(pli(c)).toBeNull()
+    expect(depliees(c)).toEqual(['Instance', 'Parties', 'Note sur l’instance'])
+  })
+
+  it('le pli est habille avec les jetons du panneau, comme les entrees du passeport', async () => {
+    const { c } = await ouvrir(undefined, utilesSansNote)
+    expect(horsDuPanneau(passeport(c), lireRegles(lireDepot('wwwroot/rig-ecrans-generes.css')), jetonsDuPanneauCss())).toEqual([])
   })
 })
 
