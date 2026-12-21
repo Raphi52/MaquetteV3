@@ -277,6 +277,19 @@ RETOURS (statut « partiel » des lignes EdiPlieuse et « LRAR électroniques »
 - **Reste (passe 3)** : l'ENVOI vers la plieuse (il faut les PDF des éditions, lots 1 à 4 de la passe 2, et un lien V3 →
   centre d'impression) ; les preuves de dépôt et AR numériques (POSTE_PREUVE_DEPOT, CmdPlieuseRetourLaPostePreuveDepotEtAREntrant.cs).
   **Au jour J** : retirer le greffe des greffes actifs de POSTE_STATUTS côté V2 avant de l'ajouter à Echanges:Lrar:Greffes.
+- **Passe 4, lot 3 (21/12/2026, plan-e7d4ca9f) — ce qui lit encore COMMUN_RIG, et pourquoi REC-016 n'est pas répété** :
+  - les PARAMÈTRES (DELAI_VALIDATION_48_H_LRAR_PREMIUM, IGNORER_STATUT_LRAR_PREMIUM, CODE_STATUT_CONSERVE_LA_POSTE_RIG) se lisent
+    déjà dans commun.RIG_PARAMETRE de la base V3 (`Serveur/Socle/Echanges/LrarRetours.cs`, ParametreAsync et CodesConservesAsync) :
+    aucun changement à faire là ;
+  - ce que `LrarRetours.cs` lit encore dans COMMUN_RIG n'est pas un paramètre : ce sont les STATUTS que La Poste renvoie au centre
+    d'impression d'Amitel (SUIVI_ENVELOPPE, IMP_ENVELOPPE, SUIVI_ENVELOPPE_CODE_STATUT, par Echanges:Lrar:BasePlieuse). Aucune
+    base V3 ne les reçoit : une reprise ne les remplace pas, il faut que le centre d'impression écrive ailleurs (décision à prendre,
+    hors de ce lot). Les autres lectures de COMMUN_RIG du serveur sont des reprises ponctuelles (`Serveur/Socle/Greffes/
+    RepriseCatalogue.cs`, `Serveur/Recopie/RepriseCommune.cs`) et l'acheminement des messages batch (`MessagesBatchV2.cs`, lot 2) ;
+  - REC-016 non répété : `sqlcmd -S "SQL-DEV\DEV" -E -d COMMUN_RIG -K ReadOnly` est refusé au terminal des agents (« base
+    commun_rig refusé : elle n'est pas déclarée non-prod »). Il faut que l'utilisateur déclare COMMUN_RIG de SQL-DEV\DEV hors
+    production pour en faire une copie. Aucune donnée n'a été fabriquée. Mesures plus anciennes : cette base n'a ni
+    SUIVI_ENVELOPPE ni ETAT_SERVICE (19/12 et 21/11/2026) ; la présence de RIG_PARAMETRE n'y a jamais été mesurée.
 
 ## Dépôts dématérialisés : refait par le lot 8 de la passe 2 (19/12/2026)
 
