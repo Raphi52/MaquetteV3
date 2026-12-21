@@ -7,9 +7,10 @@ namespace RigV3.Serveur.Socle.Reglages;
 
 /// <summary>
 /// LES DATES DE TRAVAIL ET DE FRAICHEUR DU GREFFE (TRA-017, lot 5 du plan-78e3a1ea) : les lire, dire celles qu'un traitement prend
-/// aujourd'hui, et les modifier comme l'ecran « Dates de travail » de RIG v2. La table est v2.DATE_TRAVAIL de la base V3 du greffe,
-/// recopiee telle quelle (docs/reconstruction/recopie.md) : la V3 la lit et l'ecrit a la meme place que les fonctions qui s'en servent
-/// deja (CreationNonInscritCommandesWeb, LectureEntreprisesRequi, EcrivainMentionsEnMarge).
+/// aujourd'hui, et les modifier comme l'ecran « Dates de travail » de RIG v2. La table est ref.DateTravail de la base V3 du greffe
+/// (DATE_TRAVAIL de RIG v2 importee par REF-001, Serveur/Import/ReglesReferentiels.cs) : la V3 la lit et l'ecrit a la meme place que
+/// les fonctions qui s'en servent deja (CreationNonInscritCommandesWeb, LectureEntreprisesRequi, EcrivainMentionsEnMarge). Ecrite au
+/// lot 5 du plan-78e3a1ea sur v2.DATE_TRAVAIL, portee ici au lot 29 quand main a rejoint origin (REF-001 y a deplace ces trois-la).
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_GESTDATE.
 ///   - LA LISTE : ETP_CATEGORIE.cs:18 -- DateTravail.GetAllDateTravailActive, « SELECT * FROM DATE_TRAVAIL WHERE DTTRV_ACTIF = 1 »
@@ -51,12 +52,12 @@ public static class DatesTravail
 
     private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>Une ligne de v2.DATE_TRAVAIL.</summary>
+    /// <summary>Une ligne de ref.DateTravail.</summary>
     internal sealed record Ligne(string Code, string Libelle, DateTime Date, DateTime? Fraicheur, bool Auto, bool AutoFraicheur, DateTime? Ancienne, bool Actif);
 
     private const string Colonnes = """
-        DTTRV_CODE_DATE_TRAVAIL, ISNULL(DTTRV_LIBELLE, ''), DTTRV_DATE_TRAVAIL, DTTRV_DATE_FRAICHEUR, DTTRV_AUTOMATIQUE,
-        DTTRV_AUTOMATIQUE_FRAICHEUR, DTTRV_ANCIENNE_DATE_TRAVA, DTTRV_ACTIF
+        Code, ISNULL(Libelle, N''), DateTravail, DateFraicheur, EstAutomatique,
+        EstAutomatiqueFraicheur, AncienneDateTravail, EstActif
         """;
 
     private static Ligne Lire(SqlDataReader r) => new(
@@ -65,7 +66,7 @@ public static class DatesTravail
 
     private static async Task<bool> TableAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'v2.DATE_TRAVAIL') IS NULL THEN 0 ELSE 1 END", cn, tx);
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'ref.DateTravail') IS NULL THEN 0 ELSE 1 END", cn, tx);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
 
@@ -74,7 +75,7 @@ public static class DatesTravail
     public static async Task<DateTravailGreffe[]> ListeAsync(SqlConnection cn, SqlTransaction? tx, DateTime aujourdhui, CancellationToken ct)
     {
         if (!await TableAsync(cn, tx, ct)) return [];
-        await using var cmd = new SqlCommand($"SELECT {Colonnes} FROM v2.DATE_TRAVAIL WHERE DTTRV_ACTIF = 1 ORDER BY DTTRV_CODE_DATE_TRAVAIL", cn, tx);
+        await using var cmd = new SqlCommand($"SELECT {Colonnes} FROM ref.DateTravail WHERE EstActif = 1 ORDER BY Code", cn, tx);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var liste = new List<DateTravailGreffe>();
         while (await r.ReadAsync(ct)) liste.Add(Vue(Lire(r), aujourdhui.Date));
@@ -92,8 +93,8 @@ public static class DatesTravail
     {
         var jour = aujourdhui.Date;
         if (string.IsNullOrEmpty(code) || !await TableAsync(cn, tx, ct)) return (jour, jour);
-        await using var cmd = new SqlCommand($"SELECT {Colonnes} FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = @c", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 10) { Value = code });
+        await using var cmd = new SqlCommand($"SELECT {Colonnes} FROM ref.DateTravail WHERE Code = @c", cn, tx);
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 10) { Value = code });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? EnVigueur(Lire(r), jour) : (jour, jour);
     }
@@ -120,25 +121,25 @@ public static class DatesTravail
     internal sealed record Issue(bool Absente, bool Fait, string Message, string? Avertissement, DateTravailGreffe? Avant, DateTravailGreffe? Apres);
 
     /// <summary>La relecture d'une date sous verrou, avant de la modifier (un SELECT seul : l'ecran la passe a GesteEnCours.LireAsync).</summary>
-    internal const string LectureVerrouillee = $"SELECT {Colonnes} FROM v2.DATE_TRAVAIL WITH (UPDLOCK) WHERE DTTRV_CODE_DATE_TRAVAIL = @c";
+    internal const string LectureVerrouillee = $"SELECT {Colonnes} FROM ref.DateTravail WITH (UPDLOCK) WHERE Code = @c";
 
     /// <summary>L'ecriture d'une date modifiee (DoSauve, :109-117), ses parametres par <see cref="ParametresEcriture"/>.</summary>
     internal const string Ecriture = """
-        UPDATE v2.DATE_TRAVAIL SET DTTRV_DATE_TRAVAIL = @date, DTTRV_DATE_FRAICHEUR = @fraicheur, DTTRV_AUTOMATIQUE = @auto,
-            DTTRV_AUTOMATIQUE_FRAICHEUR = @autoFraicheur, DTTRV_ANCIENNE_DATE_TRAVA = @ancienne
-        WHERE DTTRV_CODE_DATE_TRAVAIL = @code
+        UPDATE ref.DateTravail SET DateTravail = @date, DateFraicheur = @fraicheur, EstAutomatique = @auto,
+            EstAutomatiqueFraicheur = @autoFraicheur, AncienneDateTravail = @ancienne
+        WHERE Code = @code
         """;
 
-    internal static SqlParameter ParametreCode(string code) => new("@c", System.Data.SqlDbType.VarChar, 10) { Value = code };
+    internal static SqlParameter ParametreCode(string code) => new("@c", System.Data.SqlDbType.NVarChar, 10) { Value = code };
 
     internal static SqlParameter[] ParametresEcriture(Ligne l) =>
     [
-        new("@date", System.Data.SqlDbType.DateTime) { Value = l.Date },
-        new("@fraicheur", System.Data.SqlDbType.DateTime) { Value = (object?)l.Fraicheur ?? DBNull.Value },
+        new("@date", System.Data.SqlDbType.DateTime2) { Value = l.Date },
+        new("@fraicheur", System.Data.SqlDbType.DateTime2) { Value = (object?)l.Fraicheur ?? DBNull.Value },
         new("@auto", System.Data.SqlDbType.Bit) { Value = l.Auto },
         new("@autoFraicheur", System.Data.SqlDbType.Bit) { Value = l.AutoFraicheur },
-        new("@ancienne", System.Data.SqlDbType.DateTime) { Value = (object?)l.Ancienne ?? DBNull.Value },
-        new("@code", System.Data.SqlDbType.VarChar, 10) { Value = l.Code },
+        new("@ancienne", System.Data.SqlDbType.DateTime2) { Value = (object?)l.Ancienne ?? DBNull.Value },
+        new("@code", System.Data.SqlDbType.NVarChar, 10) { Value = l.Code },
     ];
 
     /// <summary>Une ligne relue par <see cref="LectureVerrouillee"/>.</summary>

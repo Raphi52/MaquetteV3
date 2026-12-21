@@ -21,7 +21,7 @@ message: Mise à jour RCS : Date travail 31/12/2099 => 01/02/2026;
 fiche: DATW
 Date de travail › Date de travail = 2026-02-01
 Date de travail › Ancienne date de travail = 2099-12-31
-controle: SELECT CONCAT(CONVERT(varchar(10), DTTRV_DATE_TRAVAIL, 23), '/', CONVERT(varchar(10), DTTRV_ANCIENNE_DATE_TRAVA, 23)) FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'DATW' => 2026-02-01/2099-12-31
+controle: SELECT CONCAT(CONVERT(varchar(10), DateTravail, 23), '/', CONVERT(varchar(10), AncienneDateTravail, 23)) FROM ref.DateTravail WHERE Code = 'DATW' => 2026-02-01/2099-12-31
 ---
 # Refus : un agent sans la fonction GESTDATE (FORM_ACCUEIL.cs:1606-1626), comme la route PUT. Jumeau accepte : bloc 2 (agent du banc).
 geste: Modifier
@@ -68,7 +68,7 @@ ids: DATW
 valeur: Date de travail automatique = oui
 resultat: fait
 message: Mise à jour RCS : Date travail 01/02/2026 => {J+0}; Date de travail automatique 0 => 1; Attention : Il est très dangereux que la date de fraîcheur soit supérieure à la date de travail.
-controle: SELECT CONCAT(CAST(DTTRV_AUTOMATIQUE AS int), '/', CONVERT(varchar(10), DTTRV_ANCIENNE_DATE_TRAVA, 23), '/', CASE WHEN DTTRV_DATE_TRAVAIL = '{J+0:iso}' THEN 'jour' ELSE 'autre' END) FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'DATW' => 1/2026-02-01/jour
+controle: SELECT CONCAT(CAST(EstAutomatique AS int), '/', CONVERT(varchar(10), AncienneDateTravail, 23), '/', CASE WHEN DateTravail = '{J+0:iso}' THEN 'jour' ELSE 'autre' END) FROM ref.DateTravail WHERE Code = 'DATW' => 1/2026-02-01/jour
 ---
 # Refus : une date de travail automatique ne se saisit pas (RIG v2 rend le champ en lecture seule, :438) -- L14F est automatique.
 # Jumeau accepte : bloc 10 (L14P, non automatique).
@@ -98,7 +98,7 @@ ids: DATW
 valeur: Date de fraîcheur automatique = oui
 resultat: fait
 message: Mise à jour RCS : Date fraicheur 01/01/2099 => {J+0}; Date de fraicheur automatique 0 => 1; Attention, cette solution comporte des risques (Délivrance d'un Néant à la date de travail).
-controle: SELECT CONCAT(CASE WHEN DTTRV_DATE_FRAICHEUR = '{J+0:iso}' THEN 'jour' ELSE 'autre' END, '/', CAST(DTTRV_AUTOMATIQUE_FRAICHEUR AS int)) FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'DATW' => jour/1
+controle: SELECT CONCAT(CASE WHEN DateFraicheur = '{J+0:iso}' THEN 'jour' ELSE 'autre' END, '/', CAST(EstAutomatiqueFraicheur AS int)) FROM ref.DateTravail WHERE Code = 'DATW' => jour/1
 ---
 # Refus : une fraicheur automatique ne se saisit pas. Jumeau accepte : bloc 6 (DATW, fraicheur encore non automatique).
 geste: Modifier

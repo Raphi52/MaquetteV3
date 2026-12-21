@@ -75,15 +75,14 @@ const string Comptes = """
     IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'GESTDATE')
         INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('GESTDATE', 'Gestion des dates de travail', 'DLL');
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'GESTDATE');
-    -- DATE_TRAVAIL.sql (RigDatabase), sans ses DEFAULT, comme la recopie telle quelle.
-    CREATE TABLE v2.DATE_TRAVAIL (DTTRV_CODE_DATE_TRAVAIL varchar(10) NOT NULL PRIMARY KEY, DTTRV_LIBELLE varchar(70) NULL,
-        DTTRV_DATE_TRAVAIL datetime NOT NULL, DTTRV_ANCIENNE_DATE_TRAVA datetime NULL, DTTRV_DATE_FRAICHEUR datetime NULL,
-        DTTRV_AUTOMATIQUE bit NOT NULL, DTTRV_ACTIF bit NOT NULL, DTTRV_AUTOMATIQUE_FRAICHEUR bit NOT NULL);
     """;
+// Les dates de travail : ref.DateTravail, creee par la migration REF-001 (DATE_TRAVAIL de RIG v2 importee, ReglesReferentiels.cs) ; le
+// lot 29 du plan-78e3a1ea y a porte la regle (DatesTravail.cs), qui lisait v2.DATE_TRAVAIL quand main n'avait pas encore rejoint origin.
+const string ColonnesDates = "(Code, Libelle, DateTravail, AncienneDateTravail, DateFraicheur, EstAutomatique, EstActif, EstAutomatiqueFraicheur)";
 await Sql(b1.Connexion, Comptes, ("@g", "T001"));
 await Sql(b2.Connexion, Comptes, ("@g", "T002"));
-await Sql(b1.Connexion, """
-    INSERT INTO v2.DATE_TRAVAIL VALUES
+await Sql(b1.Connexion, $"""
+    INSERT INTO ref.DateTravail {ColonnesDates} VALUES
         ('WINS', 'Inscriptions', '20260210', NULL, '20260209', 0, 1, 0),
         ('DATW', 'RCS', '20260105', NULL, NULL, 0, 1, 0),
         ('AUTO', 'Automatique', '20250101', NULL, '20240101', 1, 1, 1),
@@ -91,7 +90,7 @@ await Sql(b1.Connexion, """
         ('AUTR', 'Autre date', '20260105', NULL, NULL, 0, 1, 0),
         ('INAC', 'Inactive', '20260105', NULL, NULL, 0, 0, 0);
     """);
-await Sql(b2.Connexion, "INSERT INTO v2.DATE_TRAVAIL VALUES ('WINS', 'Inscriptions T002', '20260302', NULL, '20260301', 0, 1, 0);");
+await Sql(b2.Connexion, $"INSERT INTO ref.DateTravail {ColonnesDates} VALUES ('WINS', 'Inscriptions T002', '20260302', NULL, '20260301', 0, 1, 0);");
 
 // Le catalogue (base commune = b1) : T001 sur b1, T002 sur b2. Chaque greffe du catalogue a une vraie base : le planificateur nocturne
 // du serveur les ouvre toutes au demarrage (PlanificateurNocturne.PasserAsync).
@@ -148,9 +147,9 @@ Task<(HttpStatusCode Code, ResultatDateTravail? R, string Brut)> Modifier(string
     => Appeler<ResultatDateTravail>(HttpMethod.Put, RoutesReglages.Pour(RoutesReglages.DateTravail, greffe, date), s, compte);
 async Task<string> Ligne(string code, string connexion)
     => await Val(connexion, """
-        SELECT CONCAT_WS('|', CONVERT(varchar(8), DTTRV_DATE_TRAVAIL, 112), ISNULL(CONVERT(varchar(8), DTTRV_DATE_FRAICHEUR, 112), '-'),
-                         DTTRV_AUTOMATIQUE, DTTRV_AUTOMATIQUE_FRAICHEUR, ISNULL(CONVERT(varchar(8), DTTRV_ANCIENNE_DATE_TRAVA, 112), '-'))
-        FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = @c
+        SELECT CONCAT_WS('|', CONVERT(varchar(8), DateTravail, 112), ISNULL(CONVERT(varchar(8), DateFraicheur, 112), '-'),
+                         CAST(EstAutomatique AS int), CAST(EstAutomatiqueFraicheur AS int), ISNULL(CONVERT(varchar(8), AncienneDateTravail, 112), '-'))
+        FROM ref.DateTravail WHERE Code = @c
         """, ("@c", code));
 async Task<int> Journal(string connexion, string famille) => int.Parse(await Val(connexion, "SELECT COUNT(*) FROM soc.Journal WHERE Famille = @f", ("@f", famille)), CultureInfo.InvariantCulture);
 
