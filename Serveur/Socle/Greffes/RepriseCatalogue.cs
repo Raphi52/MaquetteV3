@@ -48,21 +48,21 @@ public static class RepriseCatalogue
                 "  INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) " +
                 "  VALUES (@c, @nom, @srv, @b2, @b3, @beta, @om, @fuseau, @a, SYSDATETIME());", communeV3, tx))
             {
-                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = l.Code });
-                cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 80) { Value = l.Nom });
-                cmd.Parameters.Add(new SqlParameter("@srv", SqlDbType.VarChar, 128) { Value = l.Serveur });
-                cmd.Parameters.Add(new SqlParameter("@b2", SqlDbType.VarChar, 128) { Value = l.Base });
-                cmd.Parameters.Add(new SqlParameter("@b3", SqlDbType.VarChar, 128) { Value = CatalogueGreffes.NomBaseV3(l.Base!) });
+                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = l.Code });
+                cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 80) { Value = l.Nom });
+                cmd.Parameters.Add(new SqlParameter("@srv", SqlDbType.NVarChar, 128) { Value = l.Serveur });
+                cmd.Parameters.Add(new SqlParameter("@b2", SqlDbType.NVarChar, 128) { Value = l.Base });
+                cmd.Parameters.Add(new SqlParameter("@b3", SqlDbType.NVarChar, 128) { Value = CatalogueGreffes.NomBaseV3(l.Base!) });
                 cmd.Parameters.Add(new SqlParameter("@beta", SqlDbType.Bit) { Value = l.EstBeta });
                 cmd.Parameters.Add(new SqlParameter("@om", SqlDbType.Bit) { Value = l.EstOutreMer });
-                cmd.Parameters.Add(new SqlParameter("@fuseau", SqlDbType.VarChar, 64)
+                cmd.Parameters.Add(new SqlParameter("@fuseau", SqlDbType.NVarChar, 64)
                     { Value = (object?)Fuseaux.ParDefaut(l.Code, l.EstOutreMer) ?? DBNull.Value });
-                cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.VarChar, 128) { Value = auteur });
+                cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.NVarChar, 128) { Value = auteur });
                 await cmd.ExecuteNonQueryAsync(ct);
             }
             await using (var del = new SqlCommand("DELETE FROM soc.GreffeInfoV2 WHERE CodeGreffe = @c;", communeV3, tx))
             {
-                del.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = l.Code });
+                del.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = l.Code });
                 await del.ExecuteNonQueryAsync(ct);
             }
             foreach (var (colonne, valeur, type) in l.Colonnes)
@@ -72,11 +72,11 @@ public static class RepriseCatalogue
                 await using var ins = new SqlCommand(
                     "INSERT INTO soc.GreffeInfoV2 (CodeGreffe, Colonne, Valeur, Texte, TypeV2, ReprisLe) " +
                     "VALUES (@c, @col, @v, @t, @type, SYSDATETIME());", communeV3, tx);
-                ins.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = l.Code });
-                ins.Parameters.Add(new SqlParameter("@col", SqlDbType.VarChar, 128) { Value = colonne });
+                ins.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = l.Code });
+                ins.Parameters.Add(new SqlParameter("@col", SqlDbType.NVarChar, 128) { Value = colonne });
                 ins.Parameters.Add(new SqlParameter("@v", SqlDbType.Variant) { Value = texteLong || valeur is null ? DBNull.Value : valeur });
                 ins.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, -1) { Value = texteLong && valeur is not null ? Convert.ToString(valeur)! : DBNull.Value });
-                ins.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = type });
+                ins.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = type });
                 await ins.ExecuteNonQueryAsync(ct);
             }
         }
@@ -104,7 +104,7 @@ public static class RepriseCatalogue
             await using (var cmd = new SqlCommand(
                 "SELECT Nom, Serveur, BaseV2, EstBeta, EstOutreMer FROM soc.Greffe WHERE CodeGreffe = @c;", communeV3))
             {
-                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = l.Code });
+                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = l.Code });
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 if (!await r.ReadAsync(ct))
                 {
@@ -123,7 +123,7 @@ public static class RepriseCatalogue
             await using (var cmd = new SqlCommand(
                 "SELECT Colonne, Valeur, Texte, TypeV2 FROM soc.GreffeInfoV2 WHERE CodeGreffe = @c;", communeV3))
             {
-                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = l.Code });
+                cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = l.Code });
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 while (await r.ReadAsync(ct))
                     repris[r.GetString(0)] = (!r.IsDBNull(1) ? r.GetValue(1) : r.IsDBNull(2) ? null : r.GetString(2), r.GetString(3));

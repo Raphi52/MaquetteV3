@@ -152,7 +152,7 @@ public static partial class LectureValeursGreffe
         await using var cn = await commune.OuvrirAsync(ct);
         await using var cmd = new SqlCommand(
             "SELECT COALESCE(Texte, CONVERT(nvarchar(4000), Valeur)) FROM soc.GreffeInfoV2 WHERE CodeGreffe = @c AND Colonne = 'GRF_PATH_EDITION_LOT1';", cn);
-        cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.VarChar, 20) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@c", SqlDbType.NVarChar, 20) { Value = code });
         return await cmd.ExecuteScalarAsync(ct) is string s && s.Trim().Length > 0 ? s.Trim() : null;
     }
 }

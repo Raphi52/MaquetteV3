@@ -463,9 +463,9 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     private static async Task<PassageLu[]> LirePassagesAsync(SqlConnection cn, SqlTransaction? tx, int? commande, CancellationToken ct)
     {
         await using var cmd = new SqlCommand(commande is null ? RequetePassages : RequetePassageDe, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.VarChar, 80) { Value = Ecran });
+        cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.NVarChar, 80) { Value = Ecran });
         if (commande is { } vise)
-            cmd.Parameters.Add(new SqlParameter("@commande", SqlDbType.VarChar, 40) { Value = vise.ToString(CultureInfo.InvariantCulture) });
+            cmd.Parameters.Add(new SqlParameter("@commande", SqlDbType.NVarChar, 40) { Value = vise.ToString(CultureInfo.InvariantCulture) });
         var lus = new List<PassageLu>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -485,7 +485,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
     internal static async Task<bool> AllumeAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT Valeur FROM soc.Reglage WHERE Code = @code", cn);
-        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 100) { Value = Reglage.Code });
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 100) { Value = Reglage.Code });
         return await cmd.ExecuteScalarAsync(ct) is string valeur && valeur.Trim() == RoutesTraitementCommandesWeb.AutomateAllume;
     }
 
@@ -500,7 +500,7 @@ public sealed class AutomateCommandesWeb(CatalogueGreffes catalogue, Distributeu
                 VALUES (NULL, @compte, 'des commandes web', 'Automate', 'AUTOMATE', '', NULL, NULL, 1);
             SELECT Id FROM soc.Compte WHERE CompteWindows = @compte;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = CompteWindows });
+        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = CompteWindows });
         var id = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
         return new Appelant(id, CompteWindows, Ecran, EstAmitel: false, MarqueAdministrateur: false, GereLesDroits: false);
     }

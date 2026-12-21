@@ -30,7 +30,7 @@ public static class ModeleCourriel
     public static async Task<string> LireAsync(SqlConnection baseGreffe, string code, CancellationToken ct = default)
     {
         await using var cmd = new SqlCommand("SELECT Contenu FROM soc.ModeleCourriel WHERE Code = @c;", baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 40) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 40) { Value = code });
         var v = await cmd.ExecuteScalarAsync(ct);
         return v is string s ? s : "";
     }

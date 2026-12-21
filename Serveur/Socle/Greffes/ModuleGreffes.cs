@@ -176,7 +176,7 @@ internal sealed class ModuleGreffes : IModuleServeur
         await using var cmd = new SqlCommand(
             "SELECT Code, Libelle, Valeur, Utilisation, AuteurCreation, DateCreation, AuteurModif, DateModif FROM soc.Reglage " +
             (code is null ? "ORDER BY Code;" : "WHERE Code = @c;"), cn, tx);
-        if (code is not null) cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 100) { Value = code });
+        if (code is not null) cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 100) { Value = code });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var liste = new List<ReglageGreffe>();
         string? Texte(int i) => r.IsDBNull(i) ? null : r.GetString(i);

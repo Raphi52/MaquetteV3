@@ -128,7 +128,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
                          SELECT r.REQ_NOM, r.REQ_SQL FROM commun.REQUETE AS r
                          WHERE r.REQ_ID_REQ = @id
                            AND (@g IS NULL OR r.REQ_CODE_GREFFE IS NULL OR CHARINDEX(@g, r.REQ_CODE_GREFFE COLLATE Latin1_General_BIN2) > 0)
-                         """, ct, new SqlParameter("@id", id), new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = (object?)greffe ?? DBNull.Value }))
+                         """, ct, new SqlParameter("@id", id), new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = (object?)greffe ?? DBNull.Value }))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(Introuvable(ids[0]));
             nom = FormeLigne.Texte(r, "REQ_NOM");

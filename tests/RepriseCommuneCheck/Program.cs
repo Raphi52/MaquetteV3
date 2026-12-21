@@ -113,14 +113,30 @@ else
         var fichier = Classe(t);
         if (!File.Exists(fichier)) { Exiger(false, $"schema {t.Nom} : classe V2 introuvable ({fichier})"); continue; }
         var v2 = Regex.Matches(File.ReadAllText(fichier, Encoding.Latin1), @"Champs (\w+) de type (.+?) (NOT NULL|NULL) dans la BD")
-            .Select(m => (Nom: m.Groups[1].Value, Type: m.Groups[2].Value.Trim(), Null: m.Groups[3].Value == "NULL"))
+            .Select(m => (Nom: m.Groups[1].Value, Type: AuxRegles(m.Groups[2].Value.Trim()), Null: m.Groups[3].Value == "NULL"))
             .OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
         var enV3 = (await Colonnes(schemaV3.Connexion, "commun", t.Nom)).OrderBy(c => c.Nom, StringComparer.Ordinal).ToList();
         var ecarts = v2.Except(enV3).Select(c => $"V2 {c.Nom} {c.Type} {(c.Null ? "NULL" : "NOT NULL")}")
             .Concat(enV3.Except(v2).Select(c => $"V3 {c.Nom} {c.Type} {(c.Null ? "NULL" : "NOT NULL")}")).ToList();
         Exiger(v2.Count > 0 && ecarts.Count == 0,
-            $"schema {t.Nom} : {enV3.Count} colonnes, chacune du nom, du type et du NULL de sa classe V2 ({Path.GetFileName(fichier)}) {string.Join(" ; ", ecarts)}");
+            $"schema {t.Nom} : {enV3.Count} colonnes, chacune du nom, du NULL et du type de sa classe V2 mis aux regles du modele neuf ({Path.GetFileName(fichier)}) {string.Join(" ; ", ecarts)}");
     }
+
+// Le type V2 tel que SOC-901_regles-modele-commun l'a mis aux regles (docs/reconstruction/modele-v3/regles.md), ecrit comme Colonnes l'ecrit.
+static string AuxRegles(string typeV2)
+{
+    var m = Regex.Match(typeV2, @"^(?<t>\w+)(?:\((?<n>max|\d+)\))?$");
+    var (t, n) = (m.Groups["t"].Value, m.Groups["n"].Value);
+    return t switch
+    {
+        "varchar" => n == "max" || (int.TryParse(n, out var l) && l > 4000) ? "nvarchar(max)" : $"nvarchar({n})",
+        "char" => $"nchar({n})",
+        "text" or "ntext" => "nvarchar(max)",
+        "datetime" or "smalldatetime" => "datetime2",
+        "float" or "real" or "money" or "smallmoney" => "decimal",
+        _ => typeV2,
+    };
+}
 
 // ============================================================ 2. LA REPRISE, DEPUIS DES BASES V2 D'ESSAI DESIGNEES PAR REGLAGE
 
@@ -192,6 +208,8 @@ async Task<List<string>> Comparer(string source, string v3, TableCommune t)
             var egal = (a[i][j], b[i][j]) switch
             {
                 (byte[] x, byte[] y) => x.AsSpan().SequenceEqual(y),
+                // float de la source, decimal(38,12) dans commun (SOC-901_regles-modele-commun) : a l'echelle de la colonne V3.
+                (double x, decimal y) => decimal.Round((decimal)x, y.Scale) == y,
                 var (x, y) => Equals(x, y),
             };
             if (!egal) ecarts.Add($"ligne {i}, colonne {j}");

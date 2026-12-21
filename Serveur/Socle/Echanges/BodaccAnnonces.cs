@@ -109,10 +109,10 @@ public static class AnnoncesBodacc
               AND NOT EXISTS (SELECT 1 FROM edi.BodaccEnAttenteDeReprise h
                               WHERE h.IdFlux = f.Id AND h.JustificatifNonEnvoi IS NOT NULL);
             """, commune);
-        deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = f.CodeEdi });
-        deja.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = greffe });
-        deja.Parameters.Add(new SqlParameter("@debut", SqlDbType.DateTime) { Value = (object?)debutSoiree ?? DBNull.Value });
-        deja.Parameters.Add(new SqlParameter("@ids", SqlDbType.VarChar, -1) { Value = string.Join(',', ids) });
+        deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = f.CodeEdi });
+        deja.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = greffe });
+        deja.Parameters.Add(new SqlParameter("@debut", SqlDbType.DateTime2) { Value = (object?)debutSoiree ?? DBNull.Value });
+        deja.Parameters.Add(new SqlParameter("@ids", SqlDbType.NVarChar, -1) { Value = string.Join(',', ids) });
         var traites = new HashSet<int>();
         await using (var r = await deja.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) traites.Add(r.GetInt32(0));
@@ -243,7 +243,7 @@ public static class AnnoncesBodacc
                 {
                     var message = erreur(idFlux);
                     await using var maj = new SqlCommand("UPDATE edi.FluxSortant SET Erreur = @err WHERE Id = @id;", commune, tx);
-                    maj.Parameters.Add(new SqlParameter("@err", SqlDbType.VarChar, -1) { Value = message.Length == 0 ? DBNull.Value : message });   // DBString : vide = null
+                    maj.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = message.Length == 0 ? DBNull.Value : message });   // DBString : vide = null
                     maj.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFlux });
                     await maj.ExecuteNonQueryAsync(ct);
                     erreurs.Add($"{Classe(f)}.ExtraireRig : {message}");

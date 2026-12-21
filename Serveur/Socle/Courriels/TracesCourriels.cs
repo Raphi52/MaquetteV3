@@ -363,7 +363,7 @@ public static class TracesCourriels
     private static string? Couper(string? s, int taille) => s is not null && taille > 0 && s.Length > taille ? s[..taille] : s;
 
     private static SqlParameter Texte(string nom, string? valeur, int taille)
-        => new(nom, SqlDbType.VarChar, taille) { Value = (object?)Couper(valeur, taille) ?? DBNull.Value };
+        => new(nom, SqlDbType.NVarChar, taille) { Value = (object?)Couper(valeur, taille) ?? DBNull.Value };
 
     private static SqlParameter Entier(string nom, int? valeur) => new(nom, SqlDbType.Int) { Value = (object?)valeur ?? DBNull.Value };
 }

@@ -65,7 +65,7 @@ internal sealed class EcrivainDroitsExpresso : IEcrivainEcran
             int? idModele = null;
             await using (var cmd = new SqlCommand("SELECT Id, CompteWindows FROM soc.Compte WHERE CompteWindows = @c", geste.Base, geste.Transaction))
             {
-                cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 35) { Value = saisi });
+                cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 35) { Value = saisi });
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 if (await r.ReadAsync(ct)) (idModele, modele) = (r.GetInt32(0), r.GetString(1));
             }

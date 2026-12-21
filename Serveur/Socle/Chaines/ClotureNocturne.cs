@@ -149,6 +149,6 @@ public sealed class ClotureNocturne(ServiceChaines chaines, CatalogueGreffes cat
         var jour = DateOnly.ParseExact(demande.Date!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         return await ServiceChaines.ScalaireAsync<int>(cn, null,
             "SELECT COUNT(*) FROM soc.GrandTotalFactures WHERE Type + ':' + Periode = @cle;", ct,
-            new SqlParameter("@cle", System.Data.SqlDbType.VarChar, 20) { Value = Cle(demande.Periode!, jour) }) > 0;
+            new SqlParameter("@cle", System.Data.SqlDbType.NVarChar, 20) { Value = Cle(demande.Periode!, jour) }) > 0;
     }
 }

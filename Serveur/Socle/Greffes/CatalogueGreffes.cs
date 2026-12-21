@@ -89,7 +89,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
     internal static async Task<FicheGreffe?> LireAsync(SqlConnection cn, SqlTransaction? tx, string code, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"SELECT {Colonnes} FROM soc.Greffe WHERE CodeGreffe = @c;", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 20) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 20) { Value = code });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? Fiche(r) : null;
     }
@@ -101,7 +101,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
         await using var cmd = new SqlCommand(
             "SELECT IdHistorique, Operation, ModifiePar, ModifieLe, BaseV3, EstBeta, EstOutreMer, Fuseau, PassageLocal " +
             "FROM soc.GreffeHistorique WHERE CodeGreffe = @c ORDER BY IdHistorique DESC;", cn);
-        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 20) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 20) { Value = code });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var liste = new List<ModificationGreffe>();
         while (await r.ReadAsync(ct))
@@ -146,7 +146,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
         if (fiche.PassageFait)
             throw new InvalidOperationException($"Le passage du greffe {code} est fait : son fuseau ne change plus.");
         await ModifierAsync(cn, tx, code, auteur, "Fuseau = @v",
-            new SqlParameter("@v", System.Data.SqlDbType.VarChar, 64) { Value = fuseau }, ct);
+            new SqlParameter("@v", System.Data.SqlDbType.NVarChar, 64) { Value = fuseau }, ct);
         return await TerminerAsync(cn, tx, code, fiche, journal, ct);
     }
 
@@ -166,7 +166,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
         await using var cn = await commune.OuvrirAsync(ct);
         _ = await LireAsync(cn, null, code, ct) ?? throw new GreffeInconnu(code);
         await ModifierAsync(cn, null, code, auteur, "BaseV3 = @v, BaseV3CreeeLe = SYSDATETIME()",
-            new SqlParameter("@v", System.Data.SqlDbType.VarChar, 128) { Value = baseV3 }, ct);
+            new SqlParameter("@v", System.Data.SqlDbType.NVarChar, 128) { Value = baseV3 }, ct);
     }
 
     private static async Task ModifierAsync(SqlConnection cn, SqlTransaction? tx, string code, string auteur, string affectation,
@@ -176,8 +176,8 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
         await using var cmd = new SqlCommand(
             $"UPDATE soc.Greffe SET {affectation}, ModifiePar = @auteur, ModifieLe = SYSDATETIME() WHERE CodeGreffe = @c;", cn, tx);
         cmd.Parameters.Add(valeur);
-        cmd.Parameters.Add(new SqlParameter("@auteur", System.Data.SqlDbType.VarChar, 128) { Value = auteur });
-        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 20) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@auteur", System.Data.SqlDbType.NVarChar, 128) { Value = auteur });
+        cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 20) { Value = code });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

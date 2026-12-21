@@ -62,14 +62,14 @@ internal static class EcritureReglage
               IF @@ROWCOUNT = 0 UPDATE soc.Reglage SET Valeur = @v, AuteurModif = @a, DateModif = GETDATE() WHERE Code = @c;
               """, cn, tx))
         {
-            cmd.Parameters.Add(new SqlParameter("@v", System.Data.SqlDbType.VarChar, LongueurMax) { Value = (object?)valeur ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@v", System.Data.SqlDbType.NVarChar, LongueurMax) { Value = (object?)valeur ?? DBNull.Value });
             // varchar(50) comme PARAM_AUTEUR_MODIF : la V2 coupe aussi ses textes a la taille de la colonne.
-            cmd.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.VarChar, 50) { Value = auteur.Length > 50 ? auteur[..50] : auteur });
-            cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.VarChar, 100) { Value = ecrit });
+            cmd.Parameters.Add(new SqlParameter("@a", System.Data.SqlDbType.NVarChar, 50) { Value = auteur.Length > 50 ? auteur[..50] : auteur });
+            cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 100) { Value = ecrit });
             if (propre is not null)
             {
-                cmd.Parameters.Add(new SqlParameter("@l", System.Data.SqlDbType.VarChar, 1000) { Value = propre.Libelle });
-                cmd.Parameters.Add(new SqlParameter("@u", System.Data.SqlDbType.VarChar, 500) { Value = propre.Utilisation });
+                cmd.Parameters.Add(new SqlParameter("@l", System.Data.SqlDbType.NVarChar, 1000) { Value = propre.Libelle });
+                cmd.Parameters.Add(new SqlParameter("@u", System.Data.SqlDbType.NVarChar, 500) { Value = propre.Utilisation });
             }
             await cmd.ExecuteNonQueryAsync(ct);
         }

@@ -135,8 +135,8 @@ public sealed class ServiceDroits(ServiceIdentite identites, CatalogueGreffes ca
                        CASE WHEN EXISTS (SELECT 1 FROM soc.CompteRole r WHERE r.IdCompte = c.Id AND r.Role = @gestion) THEN 1 ELSE 0 END
                 FROM soc.Compte c WHERE c.CompteWindows = @compte;
                 """, cn);
-            cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = agent.CompteWindows });
-            cmd.Parameters.Add(new SqlParameter("@gestion", SqlDbType.VarChar, 40) { Value = RoutesDroits.RoleGestionDesDroits });
+            cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = agent.CompteWindows });
+            cmd.Parameters.Add(new SqlParameter("@gestion", SqlDbType.NVarChar, 40) { Value = RoutesDroits.RoleGestionDesDroits });
             await using var lecteur = await cmd.ExecuteReaderAsync(ct);
             if (await lecteur.ReadAsync(ct))
                 appelant = new Appelant(lecteur.GetInt32(0), agent.CompteWindows, agent.NomAffiche,
@@ -191,7 +191,7 @@ public sealed class ServiceDroits(ServiceIdentite identites, CatalogueGreffes ca
                 WHERE f.Code = @fonction;
                 """, cn);
             cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.Int) { Value = idCompte });
-            cmd.Parameters.Add(new SqlParameter("@fonction", SqlDbType.VarChar, 40) { Value = fonction });
+            cmd.Parameters.Add(new SqlParameter("@fonction", SqlDbType.NVarChar, 40) { Value = fonction });
             await using var lecteur = await cmd.ExecuteReaderAsync(ct);
             if (!await lecteur.ReadAsync(ct))
                 return new VerificationDroit(fonction, false, OriginesDroit.FonctionInconnue, "fonction absente du catalogue");

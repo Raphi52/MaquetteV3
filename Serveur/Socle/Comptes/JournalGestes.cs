@@ -55,18 +55,18 @@ public static class JournalGestes
             INSERT INTO soc.Journal (Source, IdAgent, Agent, CompteV2, Ecran, Famille, Objet, IdObjet, Verbe, Avant, Apres, Jarvitel)
             VALUES (@source, @idAgent, @agent, @compteV2, @ecran, @famille, @objet, @idObjet, @verbe, @avant, @apres, @jarvitel);
             """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@source", SqlDbType.VarChar, 10) { Value = source });
+        cmd.Parameters.Add(new SqlParameter("@source", SqlDbType.NVarChar, 10) { Value = source });
         cmd.Parameters.Add(new SqlParameter("@idAgent", SqlDbType.Int) { Value = (object?)idAgent ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.VarChar, 80) { Value = (object?)Borne(agent, 80) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@compteV2", SqlDbType.VarChar, 35) { Value = (object?)compteV2 ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.VarChar, 80) { Value = (object?)Borne(ecran, 80) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@famille", SqlDbType.VarChar, 30) { Value = famille });
-        cmd.Parameters.Add(new SqlParameter("@objet", SqlDbType.VarChar, 120) { Value = Borne(objet, 120) });
-        cmd.Parameters.Add(new SqlParameter("@idObjet", SqlDbType.VarChar, 40) { Value = (object?)idObjet ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@verbe", SqlDbType.VarChar, 20) { Value = verbe });
+        cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.NVarChar, 80) { Value = (object?)Borne(agent, 80) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@compteV2", SqlDbType.NVarChar, 35) { Value = (object?)compteV2 ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.NVarChar, 80) { Value = (object?)Borne(ecran, 80) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@famille", SqlDbType.NVarChar, 30) { Value = famille });
+        cmd.Parameters.Add(new SqlParameter("@objet", SqlDbType.NVarChar, 120) { Value = Borne(objet, 120) });
+        cmd.Parameters.Add(new SqlParameter("@idObjet", SqlDbType.NVarChar, 40) { Value = (object?)idObjet ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@verbe", SqlDbType.NVarChar, 20) { Value = verbe });
         cmd.Parameters.Add(new SqlParameter("@avant", SqlDbType.NVarChar, -1) { Value = avant is null ? DBNull.Value : JsonSerializer.Serialize(avant, Json) });
         cmd.Parameters.Add(new SqlParameter("@apres", SqlDbType.NVarChar, -1) { Value = apres is null ? DBNull.Value : JsonSerializer.Serialize(apres, Json) });
-        cmd.Parameters.Add(new SqlParameter("@jarvitel", SqlDbType.VarChar, 20) { Value = (object?)RoutesIdentite.FilJarvitel(jarvitel) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@jarvitel", SqlDbType.NVarChar, 20) { Value = (object?)RoutesIdentite.FilJarvitel(jarvitel) ?? DBNull.Value });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -82,12 +82,12 @@ public static class JournalGestes
             VALUES (@idVise, @vise, @role, @sens, @idAuteur, @auteur, @ecran);
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@idVise", SqlDbType.Int) { Value = idCompteVise });
-        cmd.Parameters.Add(new SqlParameter("@vise", SqlDbType.VarChar, 35) { Value = compteVise });
-        cmd.Parameters.Add(new SqlParameter("@role", SqlDbType.VarChar, 40) { Value = role });
-        cmd.Parameters.Add(new SqlParameter("@sens", SqlDbType.VarChar, 7) { Value = ajout ? "ajout" : "retrait" });
+        cmd.Parameters.Add(new SqlParameter("@vise", SqlDbType.NVarChar, 35) { Value = compteVise });
+        cmd.Parameters.Add(new SqlParameter("@role", SqlDbType.NVarChar, 40) { Value = role });
+        cmd.Parameters.Add(new SqlParameter("@sens", SqlDbType.NVarChar, 7) { Value = ajout ? "ajout" : "retrait" });
         cmd.Parameters.Add(new SqlParameter("@idAuteur", SqlDbType.Int) { Value = auteur.Id });
-        cmd.Parameters.Add(new SqlParameter("@auteur", SqlDbType.VarChar, 80) { Value = Borne(auteur.NomAffiche, 80) });
-        cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.VarChar, 80) { Value = (object?)Borne(ecran, 80) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@auteur", SqlDbType.NVarChar, 80) { Value = Borne(auteur.NomAffiche, 80) });
+        cmd.Parameters.Add(new SqlParameter("@ecran", SqlDbType.NVarChar, 80) { Value = (object?)Borne(ecran, 80) ?? DBNull.Value });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -103,10 +103,10 @@ public static class JournalGestes
             VALUES (@code, @libelle, @detail, @idAuteur, @auteur);
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.SmallInt) { Value = code });
-        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.VarChar, 120) { Value = libelle });
+        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 120) { Value = libelle });
         cmd.Parameters.Add(new SqlParameter("@detail", SqlDbType.NVarChar, 1000) { Value = Borne(detail, 1000) });
         cmd.Parameters.Add(new SqlParameter("@idAuteur", SqlDbType.Int) { Value = (object?)auteur?.Id ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@auteur", SqlDbType.VarChar, 80) { Value = auteur?.NomAffiche ?? "Reprise de la V2" });
+        cmd.Parameters.Add(new SqlParameter("@auteur", SqlDbType.NVarChar, 80) { Value = auteur?.NomAffiche ?? "Reprise de la V2" });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -129,8 +129,8 @@ public static class JournalGestes
             """, cn);
         cmd.Parameters.Add(new SqlParameter("@tout", SqlDbType.Bit) { Value = toutLeGreffe });
         cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.Int) { Value = appelant.Id });
-        cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.VarChar, 80) { Value = Filtre(agent) });
-        cmd.Parameters.Add(new SqlParameter("@objet", SqlDbType.VarChar, 120) { Value = Filtre(objet) });
+        cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.NVarChar, 80) { Value = Filtre(agent) });
+        cmd.Parameters.Add(new SqlParameter("@objet", SqlDbType.NVarChar, 120) { Value = Filtre(objet) });
         cmd.Parameters.Add(new SqlParameter("@du", SqlDbType.Date) { Value = du is { } d ? d.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@au", SqlDbType.Date) { Value = au is { } a ? a.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         var lignes = new List<LigneJournal>();
@@ -170,8 +170,8 @@ public static class JournalGestes
               AND (@au IS NULL OR Instant < DATEADD(day, 1, @au))
             ORDER BY Instant DESC, Id DESC;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = Filtre(compte) });
-        cmd.Parameters.Add(new SqlParameter("@role", SqlDbType.VarChar, 40) { Value = Filtre(role) });
+        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = Filtre(compte) });
+        cmd.Parameters.Add(new SqlParameter("@role", SqlDbType.NVarChar, 40) { Value = Filtre(role) });
         cmd.Parameters.Add(new SqlParameter("@du", SqlDbType.Date) { Value = du is { } d ? d.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@au", SqlDbType.Date) { Value = au is { } a ? a.ToDateTime(TimeOnly.MinValue) : DBNull.Value });
         var lignes = new List<LigneJournalDroits>();

@@ -83,11 +83,11 @@ public static class DocumentsAgents
             OUTPUT inserted.Id
             SELECT c.Id, @nature, @titre, @fichier, @par FROM soc.Compte c WHERE c.CompteWindows = @compte;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.VarChar, 35) { Value = compte });
-        cmd.Parameters.Add(new SqlParameter("@nature", SqlDbType.VarChar, 10) { Value = nature });
+        cmd.Parameters.Add(new SqlParameter("@compte", SqlDbType.NVarChar, 35) { Value = compte });
+        cmd.Parameters.Add(new SqlParameter("@nature", SqlDbType.NVarChar, 10) { Value = nature });
         cmd.Parameters.Add(new SqlParameter("@titre", SqlDbType.NVarChar, 200) { Value = titre });
         cmd.Parameters.Add(new SqlParameter("@fichier", SqlDbType.NVarChar, 400) { Value = fichier });
-        cmd.Parameters.Add(new SqlParameter("@par", SqlDbType.VarChar, 80) { Value = deposePar });
+        cmd.Parameters.Add(new SqlParameter("@par", SqlDbType.NVarChar, 80) { Value = deposePar });
         return await cmd.ExecuteScalarAsync(ct) is int id
             ? id
             : throw new InvalidOperationException($"Aucun compte « {compte} » dans la base de ce greffe : le document n'est pas depose.");
@@ -131,7 +131,7 @@ public static class DocumentsAgents
     private static void Parametres(SqlCommand cmd, int idCompte, string serveur, string session)
     {
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idCompte });
-        cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.VarChar, 64) { Value = serveur });
-        cmd.Parameters.Add(new SqlParameter("@session", SqlDbType.VarChar, 64) { Value = session });
+        cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 64) { Value = serveur });
+        cmd.Parameters.Add(new SqlParameter("@session", SqlDbType.NVarChar, 64) { Value = session });
     }
 }

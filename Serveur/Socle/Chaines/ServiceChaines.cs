@@ -107,8 +107,8 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
             INSERT INTO soc.EtatChaine (Chaine) VALUES ('FAC'), ('ENC'), ('GTF'), ('GTE'), ('DUP'), ('JNP');
             """, cn, tx))
         {
-            cmd.Parameters.Add(P("@greffe", SqlDbType.VarChar, 20, codeGreffe.Trim()));
-            cmd.Parameters.Add(P("@fuseau", SqlDbType.VarChar, 64, fuseau));
+            cmd.Parameters.Add(P("@greffe", SqlDbType.NVarChar, 20, codeGreffe.Trim()));
+            cmd.Parameters.Add(P("@fuseau", SqlDbType.NVarChar, 64, fuseau));
             cmd.Parameters.Add(P("@auteur", SqlDbType.NVarChar, 128, Borne(auteur, 128)));
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -151,13 +151,13 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                 SELECT CAST(SCOPE_IDENTITY() AS bigint);
                 """, cn, tx))
             {
-                cmd.Parameters.Add(P("@numero", SqlDbType.VarChar, 25, f.Numero));
-                cmd.Parameters.Add(P("@nature", SqlDbType.VarChar, 7, f.Nature));
+                cmd.Parameters.Add(P("@numero", SqlDbType.NVarChar, 25, f.Numero));
+                cmd.Parameters.Add(P("@nature", SqlDbType.NVarChar, 7, f.Nature));
                 cmd.Parameters.Add(new SqlParameter("@emise", SqlDbType.DateTime2) { Scale = 0, Value = emise });
                 cmd.Parameters.Add(Montant("@montant", f.MontantTtc));
                 cmd.Parameters.Add(P("@client", SqlDbType.NVarChar, 100, f.Client));
-                cmd.Parameters.Add(P("@cp", SqlDbType.VarChar, 10, f.CodePostal));
-                cmd.Parameters.Add(P("@tva", SqlDbType.VarChar, 15, f.TvaIntra));
+                cmd.Parameters.Add(P("@cp", SqlDbType.NVarChar, 10, f.CodePostal));
+                cmd.Parameters.Add(P("@tva", SqlDbType.NVarChar, 15, f.TvaIntra));
                 AjouterSignature(cmd, seq, signature, ctx.IdCle);
                 id = (long)(await cmd.ExecuteScalarAsync(ct))!;
             }
@@ -193,7 +193,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                 INSERT INTO soc.EncaissementSigne (Numero, EncaisseLe, Montant, Seq, Signature, IdCle)
                 VALUES (@numero, @le, @montant, @seq, @signature, @cle);
                 """, cn, tx);
-            cmd.Parameters.Add(P("@numero", SqlDbType.VarChar, 32, e.Numero));
+            cmd.Parameters.Add(P("@numero", SqlDbType.NVarChar, 32, e.Numero));
             cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Scale = 0, Value = le });
             cmd.Parameters.Add(Montant("@montant", e.Montant));
             AjouterSignature(cmd, seq, signature, ctx.IdCle);
@@ -215,10 +215,10 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
         var ctx = await ContexteAsync(cn, tx, ct);
         await VerrouAsync(cn, tx, ChainesSignees.Duplicatas, ct);
         var signatureFacture = await ScalaireOuNulAsync<string>(cn, tx, "SELECT Signature FROM soc.FactureSignee WHERE Numero = @n;", ct,
-            P("@n", SqlDbType.VarChar, 25, d.NumeroFacture))
+            P("@n", SqlDbType.NVarChar, 25, d.NumeroFacture))
             ?? throw new RefusChaines($"La facture {d.NumeroFacture} n'est pas signee dans la V3 : son duplicata ne s'y signe pas.");
         var rang = await ScalaireAsync<int>(cn, tx, "SELECT COUNT(*) + 1 FROM soc.DuplicataSigne WHERE NumeroFacture = @n;", ct,
-            P("@n", SqlDbType.VarChar, 25, d.NumeroFacture));
+            P("@n", SqlDbType.NVarChar, 25, d.NumeroFacture));
         var (seq, precedente) = await ProchainAsync(cn, tx, ChainesSignees.Duplicatas, "soc.DuplicataSigne", ct);
         var le = ALaSeconde(d.ImprimeLe);
         var signature = Signatures.Signer(ctx.Cle, Preimages.Duplicata(seq, precedente, d.NumeroFacture, signatureFacture, rang, le, d.Motif, d.Compte));
@@ -228,7 +228,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                 INSERT INTO soc.DuplicataSigne (NumeroFacture, Rang, ImprimeLe, Motif, Compte, Seq, Signature, IdCle)
                 VALUES (@facture, @rang, @le, @motif, @compte, @seq, @signature, @cle);
                 """, cn, tx);
-            cmd.Parameters.Add(P("@facture", SqlDbType.VarChar, 25, d.NumeroFacture));
+            cmd.Parameters.Add(P("@facture", SqlDbType.NVarChar, 25, d.NumeroFacture));
             cmd.Parameters.Add(new SqlParameter("@rang", SqlDbType.Int) { Value = rang });
             cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Scale = 0, Value = le });
             cmd.Parameters.Add(P("@motif", SqlDbType.NVarChar, 200, d.Motif));
@@ -263,7 +263,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
         cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.SmallInt) { Value = code });
         cmd.Parameters.Add(P("@detail", SqlDbType.NVarChar, 1000, Borne(detail, 1000)));
         cmd.Parameters.Add(new SqlParameter("@idAuteur", SqlDbType.Int) { Value = (object?)idAuteur ?? DBNull.Value });
-        cmd.Parameters.Add(P("@auteur", SqlDbType.VarChar, 80, Borne(string.IsNullOrWhiteSpace(auteur) ? Signataire : auteur, 80)));
+        cmd.Parameters.Add(P("@auteur", SqlDbType.NVarChar, 80, Borne(string.IsNullOrWhiteSpace(auteur) ? Signataire : auteur, 80)));
         return (long)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
@@ -317,7 +317,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                     IF NOT EXISTS (SELECT 1 FROM soc.EtatChaine WHERE Chaine = @c AND Exercice = @x)
                         INSERT INTO soc.EtatChaine (Chaine, Exercice) VALUES (@c, @x);
                     SELECT DerniereSeq FROM soc.EtatChaine WHERE Chaine = @c AND Exercice = @x;
-                    """, ct, P("@c", SqlDbType.VarChar, 3, chaine), new SqlParameter("@x", SqlDbType.SmallInt) { Value = cleEtat }) + 1;
+                    """, ct, P("@c", SqlDbType.NVarChar, 3, chaine), new SqlParameter("@x", SqlDbType.SmallInt) { Value = cleEtat }) + 1;
                 // Le journal purgeable repart a chaque exercice (SP_HashJETR19_P) : une purge retire un exercice entier, la
                 // chaine ne doit pas dependre d'un exercice anterieur.
                 var precedente = await ScalaireOuNulAsync<string>(cn, tx, chaine == ChainesSignees.JournalNonPurgeable
@@ -333,7 +333,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                         SET Chaine = @c, Exercice = @x, Seq = @seq, Signature = @signature, IdCle = @cle, SigneLe = SYSUTCDATETIME()
                         WHERE Id = @id AND Seq IS NULL;
                         """, cn, tx);
-                    maj.Parameters.Add(P("@c", SqlDbType.VarChar, 3, chaine));
+                    maj.Parameters.Add(P("@c", SqlDbType.NVarChar, 3, chaine));
                     maj.Parameters.Add(new SqlParameter("@x", SqlDbType.SmallInt) { Value = (short)exercice });
                     maj.Parameters.Add(new SqlParameter("@id", SqlDbType.BigInt) { Value = e.Id });
                     AjouterSignature(maj, seq, signature, ctx.IdCle);
@@ -365,7 +365,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
         var cle = coffre.CleDuGreffe(greffe);
         var spki = cle.ExportSubjectPublicKeyInfo();
         var empreinte = Signatures.Empreinte(spki);
-        var id = await ScalaireOuNulAsync<int?>(cn, tx, "SELECT Id FROM soc.CleSignature WHERE Empreinte = @e;", ct, P("@e", SqlDbType.Char, 64, empreinte));
+        var id = await ScalaireOuNulAsync<int?>(cn, tx, "SELECT Id FROM soc.CleSignature WHERE Empreinte = @e;", ct, P("@e", SqlDbType.NChar, 64, empreinte));
         if (id is null)
         {
             var premiere = await ScalaireAsync<int>(cn, tx, "SELECT COUNT(*) FROM soc.CleSignature;", ct) == 0;
@@ -374,9 +374,9 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                 SELECT CAST(SCOPE_IDENTITY() AS int);
                 """, cn, tx))
             {
-                ins.Parameters.Add(P("@e", SqlDbType.Char, 64, empreinte));
+                ins.Parameters.Add(P("@e", SqlDbType.NChar, 64, empreinte));
                 ins.Parameters.Add(new SqlParameter("@spki", SqlDbType.VarBinary, 400) { Value = spki });
-                ins.Parameters.Add(P("@algo", SqlDbType.VarChar, 30, Signatures.Algorithme));
+                ins.Parameters.Add(P("@algo", SqlDbType.NVarChar, 30, Signatures.Algorithme));
                 ins.Parameters.Add(P("@conteneur", SqlDbType.NVarChar, 128, coffre.Conteneur(greffe)));
                 id = (int)(await ins.ExecuteScalarAsync(ct))!;
             }
@@ -391,7 +391,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     private static async Task<(long Seq, string? Precedente)> ProchainAsync(SqlConnection cn, SqlTransaction tx, string chaine, string table, CancellationToken ct)
     {
         var seq = await ScalaireAsync<long>(cn, tx, "SELECT DerniereSeq FROM soc.EtatChaine WHERE Chaine = @c AND Exercice = 0;", ct,
-            P("@c", SqlDbType.VarChar, 3, chaine)) + 1;
+            P("@c", SqlDbType.NVarChar, 3, chaine)) + 1;
         var precedente = await ScalaireOuNulAsync<string>(cn, tx, $"SELECT TOP (1) Signature FROM {table} WHERE Seq < @s ORDER BY Seq DESC;", ct,
             new SqlParameter("@s", SqlDbType.BigInt) { Value = seq });
         return (seq, precedente);
@@ -403,7 +403,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     {
         await using var cmd = new SqlCommand(
             "UPDATE soc.EtatChaine SET DerniereSeq = @s, MisAJourLe = SYSUTCDATETIME() WHERE Chaine = @c AND Exercice = @x AND DerniereSeq = @s - 1;", cn, tx);
-        cmd.Parameters.Add(P("@c", SqlDbType.VarChar, 3, chaine));
+        cmd.Parameters.Add(P("@c", SqlDbType.NVarChar, 3, chaine));
         cmd.Parameters.Add(new SqlParameter("@x", SqlDbType.SmallInt) { Value = exercice });
         cmd.Parameters.Add(new SqlParameter("@s", SqlDbType.BigInt) { Value = seq });
         if (await cmd.ExecuteNonQueryAsync(ct) != 1)
@@ -449,7 +449,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     private static void AjouterSignature(SqlCommand cmd, long seq, string signature, int idCle)
     {
         cmd.Parameters.Add(new SqlParameter("@seq", SqlDbType.BigInt) { Value = seq });
-        cmd.Parameters.Add(P("@signature", SqlDbType.VarChar, 120, signature));
+        cmd.Parameters.Add(P("@signature", SqlDbType.NVarChar, 120, signature));
         cmd.Parameters.Add(new SqlParameter("@cle", SqlDbType.Int) { Value = idCle });
     }
 

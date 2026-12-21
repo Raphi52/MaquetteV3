@@ -454,7 +454,7 @@ public static class LectureCommandesWeb
         /// <summary>Des paramètres neufs pour une requête ; <paramref name="journal"/> : avec l'écran des passages de l'automate.</summary>
         public SqlParameter[] Parametres(bool journal = false)
             => [.. valeurs.Select(v => new SqlParameter(v.Nom, v.Type) { Size = v.Taille, Value = v.Valeur }),
-                .. journal ? [new SqlParameter("@ecran", SqlDbType.VarChar, 80) { Value = AutomateCommandesWeb.Ecran }] : Array.Empty<SqlParameter>()];
+                .. journal ? [new SqlParameter("@ecran", SqlDbType.NVarChar, 80) { Value = AutomateCommandesWeb.Ecran }] : Array.Empty<SqlParameter>()];
 
         private void Poser(string condition, string nom, SqlDbType type, int taille, object valeur)
         {

@@ -330,7 +330,7 @@ public static class GestionCourriels
             await using (var cmd = new SqlCommand("UPDATE soc.ModeleMessage SET UtilisableEnSaisie = @actif WHERE Type = @type;", cn, tx))
             {
                 cmd.Parameters.Add(new SqlParameter("@actif", SqlDbType.Bit) { Value = saisie.Actif });
-                cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = avant.Type });
+                cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = avant.Type });
                 await cmd.ExecuteNonQueryAsync(ct);
             }
             await JournalGestes.EcrireAsync(cn, tx, moi, saisie.Ecran, Famille, ObjetModele(avant.Type), avant.Type,
@@ -349,7 +349,7 @@ public static class GestionCourriels
         // Parmi TOUTES les listes du greffe, celles des collegues comprises (ListeDistributionMail.GetListeDistributionMail(code)).
         await using (var existe = new SqlCommand("SELECT COUNT(*) FROM soc.ListeDiffusion WITH (UPDLOCK, HOLDLOCK) WHERE Code = @code;", cn, tx))
         {
-            existe.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 35) { Value = l.Code });
+            existe.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 35) { Value = l.Code });
             if ((int)(await existe.ExecuteScalarAsync(ct))! > 0)
                 throw new RefusGestionCourriels(StatusCodes.Status400BadRequest, $"Le code de la liste de distribution existe déjà : « {l.Code} ».");
         }
@@ -440,7 +440,7 @@ public static class GestionCourriels
             FROM soc.ModeleMessage WITH (UPDLOCK, HOLDLOCK) WHERE Type = @type;
             SELECT IdListe FROM soc.ModeleMessageListe WHERE TypeModele = @type ORDER BY IdListe;
             """, cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = type });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         string? T(int i) => r.IsDBNull(i) ? null : r.GetString(i);
@@ -463,8 +463,8 @@ public static class GestionCourriels
     private static async Task<HashSet<int>> ListesACocherAsync(SqlConnection cn, SqlTransaction tx, Appelant moi, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT Id FROM soc.ListeDiffusion WHERE (Prive = @moi OR Prive = @publique) AND Actif = 1;", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.VarChar, 200) { Value = moi.CompteWindows });
-        cmd.Parameters.Add(new SqlParameter("@publique", SqlDbType.VarChar, 200) { Value = RoutesCourriels.ListePublique });
+        cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.NVarChar, 200) { Value = moi.CompteWindows });
+        cmd.Parameters.Add(new SqlParameter("@publique", SqlDbType.NVarChar, 200) { Value = RoutesCourriels.ListePublique });
         var ids = new HashSet<int>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
@@ -490,7 +490,7 @@ public static class GestionCourriels
         var liens = new List<(int Id, int IdListe)>();
         await using (var cmd = new SqlCommand("SELECT Id, IdListe FROM soc.ModeleMessageListe WHERE TypeModele = @type;", cn, tx))
         {
-            cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = type });
+            cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = type });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) liens.Add((r.GetInt32(0), r.GetInt32(1)));
         }
@@ -503,7 +503,7 @@ public static class GestionCourriels
         foreach (var idListe in voulues.Where(v => !liens.Any(l => l.IdListe == v)))
         {
             await using var cmd = new SqlCommand("INSERT INTO soc.ModeleMessageListe (TypeModele, IdListe) VALUES (@type, @liste);", cn, tx);
-            cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = type });
+            cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = type });
             cmd.Parameters.Add(new SqlParameter("@liste", SqlDbType.Int) { Value = idListe });
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -535,33 +535,33 @@ public static class GestionCourriels
     private static void Parametres(SqlCommand cmd, ModeleAEcrire m)
     {
         object Ou(string? v) => (object?)v ?? DBNull.Value;
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = m.Type });
-        cmd.Parameters.Add(new SqlParameter("@sujet", SqlDbType.VarChar, 200) { Value = m.Sujet });
-        cmd.Parameters.Add(new SqlParameter("@corps", SqlDbType.VarChar, 4000) { Value = m.Corps });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = m.Type });
+        cmd.Parameters.Add(new SqlParameter("@sujet", SqlDbType.NVarChar, 200) { Value = m.Sujet });
+        cmd.Parameters.Add(new SqlParameter("@corps", SqlDbType.NVarChar, 4000) { Value = m.Corps });
         cmd.Parameters.Add(new SqlParameter("@html", SqlDbType.Bit) { Value = m.CorpsHtml });
-        cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.VarChar, 200) { Value = m.Expediteur });
-        cmd.Parameters.Add(new SqlParameter("@reponse", SqlDbType.VarChar, 200) { Value = Ou(m.Reponse) });
-        cmd.Parameters.Add(new SqlParameter("@copie", SqlDbType.VarChar, 200) { Value = Ou(m.Copie) });
+        cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.NVarChar, 200) { Value = m.Expediteur });
+        cmd.Parameters.Add(new SqlParameter("@reponse", SqlDbType.NVarChar, 200) { Value = Ou(m.Reponse) });
+        cmd.Parameters.Add(new SqlParameter("@copie", SqlDbType.NVarChar, 200) { Value = Ou(m.Copie) });
         cmd.Parameters.Add(new SqlParameter("@lot1", SqlDbType.Bit) { Value = m.Lot1 });
         cmd.Parameters.Add(new SqlParameter("@lot2", SqlDbType.Bit) { Value = m.Lot2 });
         cmd.Parameters.Add(new SqlParameter("@amitel", SqlDbType.Bit) { Value = m.ReserveAmitel });
-        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.VarChar, 100) { Value = Ou(m.LibelleEcran) });
+        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 100) { Value = Ou(m.LibelleEcran) });
         cmd.Parameters.Add(new SqlParameter("@ins", SqlDbType.Bit) { Value = m.Inscription });
         cmd.Parameters.Add(new SqlParameter("@cpt", SqlDbType.Bit) { Value = m.Comptabilite });
-        cmd.Parameters.Add(new SqlParameter("@dest", SqlDbType.VarChar, 200) { Value = Ou(m.DestinataireDefaut) });
+        cmd.Parameters.Add(new SqlParameter("@dest", SqlDbType.NVarChar, 200) { Value = Ou(m.DestinataireDefaut) });
         cmd.Parameters.Add(new SqlParameter("@auto", SqlDbType.Bit) { Value = m.EnvoiAutomatique });
         cmd.Parameters.Add(new SqlParameter("@sigActive", SqlDbType.Bit) { Value = m.SignatureActive });
-        cmd.Parameters.Add(new SqlParameter("@sig", SqlDbType.VarChar, 2000) { Value = Ou(m.Signature) });
+        cmd.Parameters.Add(new SqlParameter("@sig", SqlDbType.NVarChar, 2000) { Value = Ou(m.Signature) });
     }
 
     private static void ParametresListe(SqlCommand cmd, ListeAEcrire l, string? prive)
     {
-        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 35) { Value = l.Code });
-        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.VarChar, 200) { Value = l.Libelle });
-        cmd.Parameters.Add(new SqlParameter("@adresses", SqlDbType.VarChar, 7000) { Value = l.Adresses });
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 35) { Value = l.Code });
+        cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 200) { Value = l.Libelle });
+        cmd.Parameters.Add(new SqlParameter("@adresses", SqlDbType.NVarChar, -1) { Value = l.Adresses });
         cmd.Parameters.Add(new SqlParameter("@rcs", SqlDbType.Bit) { Value = l.Rcs });
         cmd.Parameters.Add(new SqlParameter("@jud", SqlDbType.Bit) { Value = l.Judiciaire });
-        cmd.Parameters.Add(new SqlParameter("@prive", SqlDbType.VarChar, 200) { Value = (object?)prive ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@prive", SqlDbType.NVarChar, 200) { Value = (object?)prive ?? DBNull.Value });
     }
 
     private static T Controle<T>((T? Valeur, List<string> Erreurs) controle) where T : class

@@ -239,15 +239,15 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
             OUTPUT inserted.Id
             VALUES (@sujet, @corps, @html, @de, @reponse, @copie, @a, GETDATE(), @suivi, @modele);
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@sujet", SqlDbType.VarChar, 200) { Value = Couper(c.Sujet, 200) });
-        cmd.Parameters.Add(new SqlParameter("@corps", SqlDbType.VarChar, 4000) { Value = Couper(c.Corps, 4000) });
+        cmd.Parameters.Add(new SqlParameter("@sujet", SqlDbType.NVarChar, 200) { Value = Couper(c.Sujet, 200) });
+        cmd.Parameters.Add(new SqlParameter("@corps", SqlDbType.NVarChar, 4000) { Value = Couper(c.Corps, 4000) });
         cmd.Parameters.Add(new SqlParameter("@html", SqlDbType.Bit) { Value = c.CorpsHtml });
-        cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.VarChar, 200) { Value = Couper(c.Expediteur, 200) });
-        cmd.Parameters.Add(new SqlParameter("@reponse", SqlDbType.VarChar, 200) { Value = (object?)Couper(c.Reponse, 200) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@copie", SqlDbType.VarChar, 200) { Value = (object?)Couper(c.Copie, 200) ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.VarChar, 2000) { Value = Couper(c.Destinataires, 2000) });
+        cmd.Parameters.Add(new SqlParameter("@de", SqlDbType.NVarChar, 200) { Value = Couper(c.Expediteur, 200) });
+        cmd.Parameters.Add(new SqlParameter("@reponse", SqlDbType.NVarChar, 200) { Value = (object?)Couper(c.Reponse, 200) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@copie", SqlDbType.NVarChar, 200) { Value = (object?)Couper(c.Copie, 200) ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.NVarChar, 2000) { Value = Couper(c.Destinataires, 2000) });
         cmd.Parameters.Add(new SqlParameter("@suivi", SqlDbType.UniqueIdentifier) { Value = suivi });
-        cmd.Parameters.Add(new SqlParameter("@modele", SqlDbType.VarChar, 40) { Value = c.TypeModele });
+        cmd.Parameters.Add(new SqlParameter("@modele", SqlDbType.NVarChar, 40) { Value = c.TypeModele });
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
@@ -258,7 +258,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
             SELECT Type, Sujet, Corps, CorpsHtml, Expediteur, Reponse, Copie, DestinataireDefaut, ReserveAmitel, SignatureActive, Signature
             FROM soc.ModeleMessage WHERE Type = @t;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 40) { Value = type });
+        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 40) { Value = type });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         return new ModeleComplet(r.GetString(0), r.GetString(1), r.GetString(2), r.GetBoolean(3),
@@ -279,7 +279,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
             FROM soc.ModeleMessage WHERE (@amitel = 1 OR ReserveAmitel = 0) AND (@type IS NULL OR Type = @type) ORDER BY Type;
             """, cn);
         cmd.Parameters.Add(new SqlParameter("@amitel", SqlDbType.Bit) { Value = estAmitel });
-        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.VarChar, 40) { Value = (object?)type ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@type", SqlDbType.NVarChar, 40) { Value = (object?)type ?? DBNull.Value });
         var modeles = new List<ModeleMessage>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -304,9 +304,9 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
               AND (@modele IS NULL OR EXISTS (SELECT 1 FROM soc.ModeleMessageListe ml WHERE ml.IdListe = l.Id AND ml.TypeModele = @modele))
             ORDER BY l.Code;
             """, cn);
-        cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.VarChar, 200) { Value = compte });
-        cmd.Parameters.Add(new SqlParameter("@publique", SqlDbType.VarChar, 200) { Value = RoutesCourriels.ListePublique });
-        cmd.Parameters.Add(new SqlParameter("@modele", SqlDbType.VarChar, 40) { Value = (object?)typeModele ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@moi", SqlDbType.NVarChar, 200) { Value = compte });
+        cmd.Parameters.Add(new SqlParameter("@publique", SqlDbType.NVarChar, 200) { Value = RoutesCourriels.ListePublique });
+        cmd.Parameters.Add(new SqlParameter("@modele", SqlDbType.NVarChar, 40) { Value = (object?)typeModele ?? DBNull.Value });
         var listes = new List<ListeDiffusion>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))

@@ -52,7 +52,7 @@ public sealed partial class ServiceChaines
         await VerrouAsync(cn, tx, ChainesSignees.TotauxFactures, ct);
         await VerrouAsync(cn, tx, ChainesSignees.TotauxEncaissements, ct);
         var deja = await ScalaireOuNulAsync<DateTime?>(cn, tx, "SELECT CalculeLe FROM soc.GrandTotalFactures WHERE Type = @t AND Periode = @p;", ct,
-            P("@t", SqlDbType.VarChar, 5, type), P("@p", SqlDbType.VarChar, 8, idPeriode));
+            P("@t", SqlDbType.NVarChar, 5, type), P("@p", SqlDbType.NVarChar, 8, idPeriode));
         if (deja is { } le)
             throw new RefusChaines($"{Majuscule(nom)} est déjà clos (le {le:dd/MM/yyyy HH:mm} UTC) : ses grands totaux sont signés et ne changent plus.");
 
@@ -110,7 +110,7 @@ public sealed partial class ServiceChaines
         decimal reelAvant = 0, absoluAvant = 0;
         await using (var cmd = new SqlCommand($"SELECT TOP (1) CumulReel, CumulAbsolu FROM {table} WHERE Type = @t ORDER BY Seq DESC;", cn, tx))
         {
-            cmd.Parameters.Add(P("@t", SqlDbType.VarChar, 5, type));
+            cmd.Parameters.Add(P("@t", SqlDbType.NVarChar, 5, type));
             await using var l = await cmd.ExecuteReaderAsync(ct);
             if (await l.ReadAsync(ct)) (reelAvant, absoluAvant) = (l.GetDecimal(0), l.GetDecimal(1));
         }
@@ -128,8 +128,8 @@ public sealed partial class ServiceChaines
                 SELECT CAST(SCOPE_IDENTITY() AS bigint);
                 """, cn, tx))
             {
-                cmd.Parameters.Add(P("@type", SqlDbType.VarChar, 5, type));
-                cmd.Parameters.Add(P("@periode", SqlDbType.VarChar, 8, idPeriode));
+                cmd.Parameters.Add(P("@type", SqlDbType.NVarChar, 5, type));
+                cmd.Parameters.Add(P("@periode", SqlDbType.NVarChar, 8, idPeriode));
                 cmd.Parameters.Add(Montant("@total", total));
                 cmd.Parameters.Add(Montant("@reel", reel));
                 cmd.Parameters.Add(Montant("@absolu", cumulAbsolu));
@@ -195,11 +195,11 @@ public sealed partial class ServiceChaines
               FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES);
             """, cn, tx))
         {
-            cmd.Parameters.Add(P("@greffe", SqlDbType.VarChar, 20, ctx.Greffe));
+            cmd.Parameters.Add(P("@greffe", SqlDbType.NVarChar, 20, ctx.Greffe));
             cmd.Parameters.Add(new SqlParameter("@exercice", SqlDbType.SmallInt) { Value = (short)exercice });
             cmd.Parameters.Add(new SqlParameter("@debut", SqlDbType.DateTime2) { Value = debut });
             cmd.Parameters.Add(new SqlParameter("@fin", SqlDbType.DateTime2) { Value = fin });
-            cmd.Parameters.Add(P("@prefixe", SqlDbType.VarChar, 9, exercice.ToString(CultureInfo.InvariantCulture) + "%"));
+            cmd.Parameters.Add(P("@prefixe", SqlDbType.NVarChar, 9, exercice.ToString(CultureInfo.InvariantCulture) + "%"));
             json = (string)(await cmd.ExecuteScalarAsync(ct))!;
         }
         var nbPieces = await ScalaireAsync<int>(cn, tx, """
@@ -231,8 +231,8 @@ public sealed partial class ServiceChaines
             cmd.Parameters.Add(P("@par", SqlDbType.NVarChar, 128, Borne(auteur, 128)));
             cmd.Parameters.Add(P("@fichier", SqlDbType.NVarChar, 260, fichier));
             cmd.Parameters.Add(new SqlParameter("@contenu", SqlDbType.VarBinary, -1) { Value = contenu });
-            cmd.Parameters.Add(P("@empreinte", SqlDbType.Char, 64, empreinte));
-            cmd.Parameters.Add(P("@sceau", SqlDbType.VarChar, 120, sceau));
+            cmd.Parameters.Add(P("@empreinte", SqlDbType.NChar, 64, empreinte));
+            cmd.Parameters.Add(P("@sceau", SqlDbType.NVarChar, 120, sceau));
             cmd.Parameters.Add(new SqlParameter("@cle", SqlDbType.Int) { Value = ctx.IdCle });
             cmd.Parameters.Add(new SqlParameter("@nb", SqlDbType.Int) { Value = nbPieces });
             cmd.Parameters.Add(new SqlParameter("@jnp", SqlDbType.BigInt) { Value = seqJnp });

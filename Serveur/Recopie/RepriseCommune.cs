@@ -195,7 +195,7 @@ public static class RepriseCommune
                     THROW 51016, 'Greffe different de la reprise', 1;
                 DELETE FROM commun.RIG_PARAMETRE WHERE {LectureCommune.FiltreEchanges}
                 """, v3, tx);
-            del.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = jeu.Greffe });
+            del.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = jeu.Greffe });
             await del.ExecuteNonQueryAsync(ct);
             using var copie = Copie(v3, tx, table, jeu.Lignes.Columns.Cast<DataColumn>().Select(c => c.ColumnName));
             await copie.WriteToServerAsync(jeu.Lignes, ct);
@@ -353,6 +353,9 @@ public static class RepriseCommune
         (null, null) => true,
         (byte[] x, byte[] y) => x.AsSpan().SequenceEqual(y),
         (string x, string y) => string.Equals(x, y, StringComparison.Ordinal),
+        // Un float de la source (RIG_PARAMETRE.PARAM_VALEUR_FLOAT) est un decimal dans commun (SOC-901_regles-modele-commun,
+        // aucun float dans le modele neuf) : compare a l'echelle de la colonne V3, celle ou la copie l'a range.
+        (double x, decimal y) => decimal.Round((decimal)x, y.Scale) == y,
         _ => Equals(a, b),
     };
 
@@ -384,12 +387,12 @@ public static class RepriseCommune
         await using var cmd = new SqlCommand(
             "INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur) " +
             "VALUES (@t, @s, @g, @l, @e, @i, @d, @a);", v3, tx);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.VarChar, 128) { Value = t.Table });
+        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 128) { Value = t.Table });
         cmd.Parameters.Add(new SqlParameter("@s", SqlDbType.NVarChar, 300) { Value = (object?)source ?? DBNull.Value });
-        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 20) { Value = codeGreffe });
+        cmd.Parameters.Add(new SqlParameter("@g", SqlDbType.NVarChar, 20) { Value = codeGreffe });
         cmd.Parameters.Add(new SqlParameter("@l", SqlDbType.Int) { Value = t.Lues });
         cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.Int) { Value = t.Ecrites });
-        cmd.Parameters.Add(new SqlParameter("@i", SqlDbType.VarChar, 20) { Value = t.Issue });
+        cmd.Parameters.Add(new SqlParameter("@i", SqlDbType.NVarChar, 20) { Value = t.Issue });
         cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.NVarChar, -1) { Value = (object?)t.Detail ?? DBNull.Value });
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.NVarChar, 128) { Value = auteur });
         await cmd.ExecuteNonQueryAsync(ct);

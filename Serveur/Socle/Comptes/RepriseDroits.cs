@@ -224,8 +224,8 @@ public static class RepriseDroits
                 UPDATE soc.Role SET Libelle = @libelle, ReserveAmitel = @amitel, ReserveAdministrateur = @admin WHERE Nom = @nom;
                 IF @@ROWCOUNT = 0 INSERT INTO soc.Role (Nom, Libelle, ReserveAmitel, ReserveAdministrateur) VALUES (@nom, @libelle, @amitel, @admin);
                 """, cn, tx);
-            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 40) { Value = r.Nom });
-            cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.VarChar, 80) { Value = r.Libelle });
+            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 40) { Value = r.Nom });
+            cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 80) { Value = r.Libelle });
             cmd.Parameters.Add(new SqlParameter("@amitel", SqlDbType.Bit) { Value = r.ReserveAmitel });
             cmd.Parameters.Add(new SqlParameter("@admin", SqlDbType.Bit) { Value = r.ReserveAdministrateur });
             await cmd.ExecuteNonQueryAsync(ct);

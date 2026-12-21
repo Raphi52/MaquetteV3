@@ -168,7 +168,7 @@ public static class LectureCommune
                        AND (n.NEWSR_DATE_FIN >= @jour OR n.NEWSR_DATE_FIN IS NULL)
                        AND (n.NEWSR_DATE_DEBUT <= @jour OR n.NEWSR_DATE_DEBUT IS NULL)))
             ORDER BY n.NEWSR_DATE_DEBUT DESC, n.NEWSR_ID_NEWS_ORIGINE, n.NEWSR_ID_NEWS_RIG
-            """, ct, Texte("@g", codeGreffe), new SqlParameter("@jour", SqlDbType.DateTime) { Value = aujourdhui.Date });
+            """, ct, Texte("@g", codeGreffe), new SqlParameter("@jour", SqlDbType.DateTime2) { Value = aujourdhui.Date });
 
     /// <summary>Les greffes d'une actualite (NEWS_RIG_GREFFE de NEWSR_ID_NWSRG, NewsRig.cs:251), par code.</summary>
     public static Task<IReadOnlyList<LigneCommune>> GreffesActualiteAsync(SqlConnection baseGreffe, int idActualite, CancellationToken ct = default)
@@ -229,7 +229,7 @@ public static class LectureCommune
     }
 
     private static SqlParameter Texte(string nom, string? v)
-        => new(nom, SqlDbType.VarChar, 8000) { Value = (object?)v ?? DBNull.Value };
+        => new(nom, SqlDbType.NVarChar, 4000) { Value = (object?)v ?? DBNull.Value };
 
     private static (string Dans, SqlParameter[] Parametres) Parmi(string prefixe, IReadOnlyCollection<string> valeurs)
     {

@@ -71,8 +71,8 @@ public static class DematComptesAnnuels
     {
         await using (var deja = new SqlCommand("SELECT TOP (1) Id FROM edi.FichierEntrant WHERE CodeEdi = @edi AND Nom = @nom AND Etat <> 0 ORDER BY Id;", commune))
         {
-            deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.VarChar, 20) { Value = CodeEdi });
-            deja.Parameters.Add(new SqlParameter("@nom", SqlDbType.VarChar, 128) { Value = nom });
+            deja.Parameters.Add(new SqlParameter("@edi", SqlDbType.NVarChar, 20) { Value = CodeEdi });
+            deja.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, 128) { Value = nom });
             if (await deja.ExecuteScalarAsync(ct) is int idDeja)
                 return new BilanReceptionDemat(nom, null, 0, $"Le fichier \"{nom}\" a déjà été réceptionné (fichier entrant d'id {idDeja}) : il n'est pas repris.");
         }

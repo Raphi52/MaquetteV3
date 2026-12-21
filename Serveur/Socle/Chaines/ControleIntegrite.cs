@@ -255,7 +255,7 @@ public static class ControleIntegrite
             SELECT Seq, Signature, IdCle, Id, Exercice, Instant, Code, Libelle, Detail, Auteur
             FROM soc.EvenementTechnique WHERE Chaine = @c;
             """, cn);
-        cmd.Parameters.Add(ServiceChaines.P("@c", SqlDbType.VarChar, 3, chaine));
+        cmd.Parameters.Add(ServiceChaines.P("@c", SqlDbType.NVarChar, 3, chaine));
         await using var l = await cmd.ExecuteReaderAsync(ct);
         while (await l.ReadAsync(ct))
         {

@@ -83,7 +83,7 @@ public sealed class BoiteJarvitel(BaseRig commune, TimeProvider horloge)
                 INSERT INTO soc.EchangeJarvitel (Agent, Greffe, SessionApp) OUTPUT inserted.Id VALUES (@agent, @greffe, @session);
                 """);
             Agent(ouvrir, agent, greffe);
-            ouvrir.Parameters.Add("@session", SqlDbType.VarChar, RoutesBoiteJarvitel.SessionAuPlus).Value = session;
+            ouvrir.Parameters.Add("@session", SqlDbType.NVarChar, RoutesBoiteJarvitel.SessionAuPlus).Value = session;
             idEchange = (long)(await ouvrir.ExecuteScalarAsync(ct))!;
         }
 
@@ -198,7 +198,7 @@ public sealed class BoiteJarvitel(BaseRig commune, TimeProvider horloge)
             SELECT @poses, (SELECT COUNT(*) FROM soc.EchangeJarvitel WHERE Id = @e);
             """);
         poser.Parameters.Add("@e", SqlDbType.BigInt).Value = echange;
-        poser.Parameters.Add("@fil", SqlDbType.VarChar, 17).Value = fil;
+        poser.Parameters.Add("@fil", SqlDbType.NVarChar, 17).Value = fil;
         try
         {
             await using var l = await poser.ExecuteReaderAsync(ct);
@@ -242,7 +242,7 @@ public sealed class BoiteJarvitel(BaseRig commune, TimeProvider horloge)
     {
         await using var cn = await commune.OuvrirAsync(ct);
         await using var lire = Commande(cn, null, "SELECT Id, Agent, Greffe, SessionApp, FilAutowin, OuvertLe FROM soc.EchangeJarvitel WHERE FilAutowin = @fil;");
-        lire.Parameters.Add("@fil", SqlDbType.VarChar, 17).Value = fil;
+        lire.Parameters.Add("@fil", SqlDbType.NVarChar, 17).Value = fil;
         await using var l = await lire.ExecuteReaderAsync(ct);
         return await l.ReadAsync(ct)
             ? new EchangeEnBase(l.GetInt64(0), l.GetString(1), l.GetString(2), l.GetString(3), l.GetString(4), DateTime.SpecifyKind(l.GetDateTime(5), DateTimeKind.Utc))
@@ -275,8 +275,8 @@ public sealed class BoiteJarvitel(BaseRig commune, TimeProvider horloge)
 
     private static void Agent(SqlCommand cmd, string agent, string greffe)
     {
-        cmd.Parameters.Add("@agent", SqlDbType.VarChar, 35).Value = agent;
-        cmd.Parameters.Add("@greffe", SqlDbType.VarChar, 20).Value = greffe;
+        cmd.Parameters.Add("@agent", SqlDbType.NVarChar, 35).Value = agent;
+        cmd.Parameters.Add("@greffe", SqlDbType.NVarChar, 20).Value = greffe;
     }
 
     /// <summary>Un reveil pour toutes les attentes en cours : <see cref="Lever"/> les libere, la suivante attend le prochain.</summary>
