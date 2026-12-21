@@ -1,22 +1,34 @@
 // LE COURRIER DE L'ECRAN « MODELES DE COURRIERS » (EcranModelesCourriers.tsx), ecran NEUF de la V3, EN ESSAI (21/12/2026, conv-3050) :
-// l'editeur de courriers sans Word demande par les greffes (« Word ca les fait chier »). Ce fichier tient la partie sans affichage :
-// le modele (des paragraphes de texte et de champs), sa lecture dans la zone editable, son remplissage avec un dossier, l'essai sur
-// plusieurs dossiers et les differences entre deux versions.
+// l'editeur de courriers sans Word demande par les greffes. Ce fichier tient la partie sans affichage : la PAGE du modele (format, marges,
+// police, place de chaque bloc), le modele lui-meme (des paragraphes de texte et de champs), sa lecture dans la zone editable, son
+// remplissage avec un dossier, l'essai sur plusieurs dossiers et les differences entre deux versions.
 //
-// D'ou viennent les donnees : le texte du courrier reprend, abrege, la relance pour non depot des comptes annuels lue dans la base de test
-// (RIG_DEV) ; « 179 » est le nombre de modeles de cette base qui finissent par la meme formule et la mention « Président du Tribunal »
-// (compte du 21/12/2026). Les DOSSIERS sont des exemples : aucun n'est lu en base. Rien n'est enregistre : le rangement des modeles dans
-// la base V3 n'est pas encore decide.
+// L'ecran EST la feuille imprimee (demande du 21/12/2026 : « ce que j'ai a l'ecran doit ressembler exactement a ce qui va sortir de
+// l'imprimante ») : la page se dessine en points, a la taille et aux marges du modele, et l'impression rend la MEME feuille par le meme
+// moteur (Pont/EcranModelesCourriers.cs).
+//
+// D'ou viennent les donnees :
+//  - la page, la police et la place des blocs : le modele G38DCARELANCE1 de la base de test (« G38 DCA RELANCE RDCA », 7 669 editions
+//    depuis 2025), lu le 21/12/2026 dans v2.MAQUETTE / v2.GED_RIG de la copie de dev : maquette.html (@page WordSection1, p.MsoNormal, styles
+//    du corps) et maquette_fichiers/header.html (en-tete de la premiere page, fh1 : ses deux zones de texte) ;
+//  - le texte : celui du corps de ce modele, sans le bordereau de depot de sa page 2 ; ni sceau ni signature (des images de personnes
+//    reelles, jamais recopiees dans le code) ;
+//  - « 179 » : les modeles de la base de test qui finissent par la meme formule et « Président du Tribunal » (compte du 21/12/2026) ;
+//  - les DOSSIERS et l'adresse du greffe sont des exemples : rien n'est lu en base, rien n'est enregistre (le rangement des modeles dans la
+//    base V3 n'est pas encore decide).
 
 /** Un morceau d'un paragraphe : du texte, ou un champ rempli par le dossier (une pastille qu'on ne peut pas casser en tapant). */
 export type Jeton = { texte: string } | { champ: string }
 
-/** Un paragraphe du modele. <c>partage</c> : le code du passage commun a plusieurs modeles dont il fait partie. */
+/** Un paragraphe du modele. <c>zone</c> : la fenetre d'adresse de l'enveloppe, sinon le corps de la lettre. <c>partage</c> : le code du
+ *  passage commun a plusieurs modeles dont il fait partie. */
 export interface Paragraphe {
   id: string
   jetons: Jeton[]
+  zone?: 'destinataire'
   partage?: string
   aDroite?: boolean
+  gras?: boolean
 }
 
 export interface Champ { code: string; libelle: string }
@@ -27,6 +39,34 @@ export interface Dossier {
 }
 
 export interface PassageCommun { code: string; libelle: string; modeles: number; source: string }
+
+// ------------------------------------------------------------------ la page du modele, en points (1 pt = 1/72 de pouce)
+
+/** La feuille de G38DCARELANCE1 (@page WordSection1 : size 595.3pt 841.9pt ; margin 55.15pt 70.85pt 70.85pt 2.0cm). */
+export const Page = { largeur: 595.3, hauteur: 841.9, haut: 55.15, droite: 70.85, bas: 70.85, gauche: 56.7 } as const
+
+/** La fenetre d'adresse de l'enveloppe : la zone de texte du premier en-tete (margin-left 322.85pt, margin-top 141.75pt, 257.4 x 113.1 pt),
+ *  avec la marge interieure d'une zone de texte Word (7,2 pt a gauche et a droite, 3,6 pt en haut et en bas). */
+export const Fenetre = { x: 322.85, y: 141.75, largeur: 257.4, hauteur: 113.1 } as const
+
+/** Le cadre des references du meme en-tete (margin-left -5.6pt par rapport a la marge, margin-top 156.95pt, 195.8 x 76.3 pt). */
+export const References = { x: Page.gauche - 5.6, y: 156.95, largeur: 195.8, hauteur: 76.3 } as const
+
+/** Le corps de la lettre : sous la fenetre d'adresse (une ligne d'ecart), jusqu'a la marge du bas ; le pied du greffe est dans cette marge. */
+export const Corps = {
+  x: Page.gauche,
+  y: Fenetre.y + Fenetre.hauteur + 12,
+  largeur: Page.largeur - Page.gauche - Page.droite,
+  fin: Page.hauteur - Page.bas,
+} as const
+
+/** Les points en pixels CSS (96 par pouce) : ce que mesure la page. */
+export const pixels = (points: number) => (points * 96) / 72
+
+/** La police du corps du modele (styles du corps : Times 11 pt, justifie, 6 pt avant et apres ; « Times » est Times New Roman sous Windows). */
+export const Police = { famille: '"Times New Roman", Times, serif', taille: 11, interligne: 1.15 } as const
+
+// ------------------------------------------------------------------ les champs et les passages communs
 
 /** Les champs que l'agent peut inserer, dans l'ordre de la liste. */
 export const Champs: readonly Champ[] = [
@@ -55,29 +95,38 @@ export function passage(code: string | undefined): PassageCommun | undefined {
   return code ? Passages.find((p) => p.code === code) : undefined
 }
 
+// ------------------------------------------------------------------ le modele et les dossiers d'exemple
+
 const t = (texte: string): Jeton => ({ texte })
 const c = (champ: string): Jeton => ({ champ })
 
-/** La relance pour non depot des comptes annuels, abregee (voir l'en-tete). */
+/** La relance pour non depot des comptes annuels (corps de G38DCARELANCE1, sans le bordereau de sa page 2). */
 export const CourrierInitial: readonly Paragraphe[] = [
+  { id: 'd1', zone: 'destinataire', jetons: [c('DENOMINATION')] },
+  { id: 'd2', zone: 'destinataire', jetons: [t("À l'attention de "), c('REPRESENTANT')] },
+  { id: 'd3', zone: 'destinataire', jetons: [c('ADRESSE')] },
+  { id: 'd4', zone: 'destinataire', jetons: [c('CP_VILLE')] },
   { id: 'p1', aDroite: true, jetons: [c('VILLE_GREFFE'), t(', le '), c('DATE_JOUR')] },
-  { id: 'p2', jetons: [c('DENOMINATION')] },
-  { id: 'p3', jetons: [t("À l'attention de "), c('REPRESENTANT')] },
-  { id: 'p4', jetons: [c('ADRESSE')] },
-  { id: 'p5', jetons: [c('CP_VILLE')] },
-  { id: 'p6', jetons: [t('Réf. : dossier '), c('NUMERO_GESTION'), t(' — SIREN '), c('SIREN')] },
-  { id: 'p7', jetons: [t("Objet : non dépôt des comptes annuels de l'exercice clos le "), c('DATE_CLOTURE')] },
-  { id: 'p8', jetons: [t('Madame, Monsieur,')] },
-  { id: 'p9', jetons: [t('Votre société est soumise à l’obligation de dépôt de ses comptes annuels au Greffe du Tribunal de Commerce, '
+  { id: 'p2', gras: true, jetons: [t('Objet : non dépôt des comptes annuels de l’exercice clos le '), c('DATE_CLOTURE')] },
+  { id: 'p3', jetons: [t('Madame, Monsieur,')] },
+  { id: 'p4', jetons: [t('Votre société est soumise à l’obligation de dépôt de ses comptes annuels au Greffe du Tribunal de Commerce, '
     + 'par application des articles L.232-21 à L.232-23 du Code de Commerce.')] },
-  { id: 'p10', jetons: [t('Après vérification, il apparaît que votre société n’a pas déposé au greffe les documents comptables de '
+  { id: 'p5', jetons: [t('Après vérification, il apparaît que votre société n’a pas déposé au greffe les documents comptables de '
     + 'l’exercice clos le '), c('DATE_CLOTURE'), t('.')] },
-  { id: 'p11', jetons: [t('Faute de régularisation dans un délai de 15 jours à compter de la présente, nous pourrons engager des poursuites.')] },
-  { id: 'p12', partage: 'FORMULE_FIN', jetons: [t('Veuillez agréer, Madame, Monsieur, nos salutations distinguées.')] },
-  { id: 'p13', partage: 'FORMULE_FIN', aDroite: true, jetons: [t('Le Président du Tribunal de Commerce')] },
+  { id: 'p6', jetons: [t('Nous vous rappelons que le non dépôt des comptes annuels est puni d’une contravention de cinquième classe de '
+    + '1500 € pouvant être portée à 3000 € en cas de récidive (article R.247-3 du code de commerce) et peut faire l’objet d’une '
+    + 'condamnation sous astreinte (article L.611-2 du code de commerce).')] },
+  { id: 'p7', jetons: [t('Faute de régularisation de votre situation dans un délai de 30 jours à compter de la présente, nous vous '
+    + 'informons que nous pourrons être amenés à engager à votre encontre des poursuites afin d’obtenir l’exécution forcée du dépôt de '
+    + 'vos comptes.')] },
+  { id: 'p8', jetons: [t('Pour rappel, depuis le 1er janvier 2025, vous avez la possibilité de déposer les comptes annuels en ligne sur '
+    + 'le site du Guichet Unique (https://formalites.entreprises.gouv.fr) ou en papier au greffe.')] },
+  { id: 'p9', partage: 'FORMULE_FIN', jetons: [t('Veuillez agréer, Madame, Monsieur, nos salutations distinguées.')] },
+  { id: 'p10', partage: 'FORMULE_FIN', aDroite: true, jetons: [t('Le Président du Tribunal de Commerce')] },
 ]
 
-const greffe = { VILLE_GREFFE: 'Grenoble', DATE_JOUR: '21/12/2026' }
+/** Le greffe des dossiers d'exemple : sa ville, la date du jour et son adresse (exemple, imprimee au pied). */
+const greffe = { VILLE_GREFFE: 'Grenoble', DATE_JOUR: '21/12/2026', ADRESSE_GREFFE: 'Greffe du Tribunal de Commerce de Grenoble · adresse du greffe (exemple)' }
 
 /** Huit dossiers D'EXEMPLE (aucun n'est lu en base), choisis pour que l'essai ait quelque chose a montrer : un representant absent, une
  *  date de cloture absente, une adresse et une raison sociale trop longues pour la fenetre de l'enveloppe. */
@@ -116,8 +165,9 @@ function ajouterTexte(sortie: Jeton[], texte: string) {
   else sortie.push({ texte })
 }
 
-/** Lit les jetons d'une zone editable (ou d'un morceau copie d'elle) : le texte, et chaque pastille par son champ. Le navigateur peut
- *  envelopper la saisie dans d'autres balises ou poser un <br> dans une zone vide : seuls comptent le texte et les pastilles. */
+/** Lit les jetons d'une zone editable (ou d'un morceau copie d'elle) : le texte, et chaque pastille par son champ (jamais par la valeur
+ *  qu'elle montre). Le navigateur peut envelopper la saisie dans d'autres balises ou poser un <br> dans une zone vide : seuls comptent le
+ *  texte et les pastilles. */
 export function lireJetons(racine: Node): Jeton[] {
   const sortie: Jeton[] = []
   const parcourir = (n: Node) => {
@@ -134,19 +184,30 @@ export function lireJetons(racine: Node): Jeton[] {
   return sortie
 }
 
+/** Ce qu'une pastille montre : la valeur du dossier, telle qu'elle s'imprime ; un champ vide ne prend aucune place (espace de largeur
+ *  nulle, pour que la pastille reste un element qu'on peut viser). */
+export function textePastille(code: string, dossier: Dossier): string {
+  return dossier.valeurs[code] || '\u200B'
+}
+
+export function titrePastille(code: string, dossier: Dossier): string {
+  return dossier.valeurs[code] ? `Champ : ${libelleChamp(code)}` : `Champ : ${libelleChamp(code)} — vide dans ce dossier`
+}
+
 /** La pastille d'un champ dans la zone editable : non editable, elle part en entier sous Retour arriere. */
-export function creerPastille(code: string): HTMLSpanElement {
+export function creerPastille(code: string, dossier: Dossier): HTMLSpanElement {
   const s = document.createElement('span')
   s.setAttribute('contenteditable', 'false')
   s.dataset.champ = code
-  s.className = 'rig-mc-pastille'
-  s.textContent = libelleChamp(code)
+  s.className = dossier.valeurs[code] ? 'rig-mc-pastille' : 'rig-mc-pastille rig-mc-pastille--vide'
+  s.title = titrePastille(code, dossier)
+  s.textContent = textePastille(code, dossier)
   return s
 }
 
-/** Pose les jetons dans une zone editable (ouverture, version retablie, paragraphe coupe). */
-export function poserJetons(zone: HTMLElement, jetons: readonly Jeton[]) {
-  zone.replaceChildren(...jetons.map((j) => ('champ' in j ? creerPastille(j.champ) : document.createTextNode(j.texte))))
+/** Pose les jetons dans une zone editable (ouverture, dossier change, version retablie, paragraphe coupe). */
+export function poserJetons(zone: HTMLElement, jetons: readonly Jeton[], dossier: Dossier) {
+  zone.replaceChildren(...jetons.map((j) => ('champ' in j ? creerPastille(j.champ, dossier) : document.createTextNode(j.texte))))
 }
 
 /** Deux paragraphes recolles (Retour arriere en debut de paragraphe) : le texte de la jointure ne fait qu'un jeton. */
@@ -164,29 +225,7 @@ export function longueur(jetons: readonly Jeton[]): number {
   return jetons.reduce((n, j) => n + ('champ' in j ? 1 : j.texte.length), 0)
 }
 
-// ------------------------------------------------------------------ le remplissage et l'essai
-
-/** Un morceau de la lettre remplie : du texte, ou la valeur d'un champ (vide si le dossier ne la donne pas). */
-export type Morceau = { texte: string } | { champ: string; valeur: string }
-
-export function remplir(jetons: readonly Jeton[], dossier: Dossier): Morceau[] {
-  return jetons.map((j) => ('champ' in j ? { champ: j.champ, valeur: dossier.valeurs[j.champ] ?? '' } : j))
-}
-
-export function texteRempli(jetons: readonly Jeton[], dossier: Dossier): string {
-  return remplir(jetons, dossier).map((m) => ('champ' in m ? m.valeur : m.texte)).join('')
-}
-
-/** Ce qui tient dans une page, en lignes estimees : l'en-tete du greffe en prend huit, chaque paragraphe ses lignes de 85 caracteres et
- *  une demi-ligne d'espace. Une ESTIMATION, dite comme telle a l'ecran : le rendu reel n'est pas encore branche. */
-export const LignesParPage = 36
-const LignesEntete = 8
-const CaracteresParLigne = 85
-
-export function lignesEstimees(paragraphes: readonly Paragraphe[], dossier: Dossier): number {
-  return paragraphes.reduce((n, p) => n + Math.max(1, Math.ceil(texteRempli(p.jetons, dossier).length / CaracteresParLigne)) + 0.5,
-    LignesEntete)
-}
+// ------------------------------------------------------------------ l'essai
 
 /** Une ligne d'adresse tient en 38 caracteres dans la fenetre de l'enveloppe (norme postale NF Z10-011). */
 export const CaracteresFenetre = 38
@@ -195,8 +234,11 @@ const ChampsDeLAdresse = ['DENOMINATION', 'ADRESSE', 'CP_VILLE']
 export interface ResultatEssai { dossier: Dossier; problemes: string[] }
 
 /** Remplit le modele avec chaque dossier et dit ce qui cloche : un champ du modele que le dossier laisse vide, une ligne d'adresse trop
- *  longue pour la fenetre, une lettre qui passe sur deux pages. Seuls comptent les champs que le modele utilise vraiment. */
-export function essayer(paragraphes: readonly Paragraphe[], dossiers: readonly Dossier[]): ResultatEssai[] {
+ *  longue pour la fenetre, une lettre qui ne tient pas sur la page. Seuls comptent les champs que le modele utilise vraiment.
+ *  <c>debords</c> : pour chaque dossier, ce qui depasse la page en points, MESURE sur la feuille rendue (l'ecran la mesure, voir
+ *  EcranModelesCourriers) ; absent ou nul = la lettre tient. */
+export function essayer(paragraphes: readonly Paragraphe[], dossiers: readonly Dossier[],
+                        debords: ReadonlyMap<string, number> = new Map()): ResultatEssai[] {
   const utilises = [...new Set(paragraphes.flatMap((p) => p.jetons.flatMap((j) => ('champ' in j ? [j.champ] : []))))]
   return dossiers.map((dossier) => {
     const problemes: string[] = []
@@ -206,7 +248,8 @@ export function essayer(paragraphes: readonly Paragraphe[], dossiers: readonly D
       else if (ChampsDeLAdresse.includes(champ) && valeur.length > CaracteresFenetre)
         problemes.push(`${libelleChamp(champ)} trop longue pour la fenêtre de l’enveloppe (${valeur.length} caractères, ${CaracteresFenetre} au plus)`)
     }
-    if (lignesEstimees(paragraphes, dossier) > LignesParPage) problemes.push('La lettre passe sur deux pages')
+    const depasse = debords.get(dossier.numero) ?? 0
+    if (depasse > 0) problemes.push(`La lettre dépasse la page de ${Math.ceil(depasse)} pt : la fin partirait sur une page 2`)
     return { dossier, problemes }
   })
 }
@@ -221,7 +264,7 @@ export interface Version {
   paragraphes: Paragraphe[]
 }
 
-const empreinte = (p: Paragraphe) => JSON.stringify([p.jetons, p.partage ?? '', p.aDroite ?? false])
+const empreinte = (p: Paragraphe) => JSON.stringify([p.jetons, p.zone ?? '', p.partage ?? '', p.aDroite ?? false, p.gras ?? false])
 
 /** Les paragraphes de <c>apres</c> qui ne sont pas a l'identique dans <c>avant</c> (changes ou nouveaux), et le nombre de retires. */
 export function differences(avant: readonly Paragraphe[], apres: readonly Paragraphe[]): { changes: Set<string>; retires: number } {
