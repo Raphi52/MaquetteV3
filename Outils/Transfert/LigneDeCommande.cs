@@ -105,6 +105,24 @@ public static class LigneDeCommande
                     sortie.WriteLine($"  {t.Table,-28} {t.Issue,-13} {t.Lues,8} {t.Ecrites,8}  {t.Detail}");
                 return bilan.SansEcart ? 0 : 1;
             }
+            case "pieces" when Option("v3") is { } v3 && Option("greffe") is { Length: > 0 } greffe:
+            {
+                // Les pieces numerisees de RIG v2 copiees de sa GED (VidiGED, bases au catalogue commun.VIDIGED_BASE de la base V3) dans la
+                // GED de la base V3 (Serveur/Recopie/ReprisePiecesNumerisees.cs ; lot 1 du plan-e7d4ca9f) : la V3 ne les lit plus que la.
+                if (!options.ContainsKey("exploitation") && !BaseJetable.EstServeurLocal(v3))
+                {
+                    sortie.WriteLine($"Refuse : {new SqlConnectionStringBuilder(v3).DataSource} n'est pas le serveur de ce poste (--exploitation chez Amitel).");
+                    return 3;
+                }
+                await using var cn = new SqlConnection(v3);
+                await cn.OpenAsync(ct);
+                var bilan = await ReprisePiecesNumerisees.ReprendreAsync(cn, greffe, ct);
+                sortie.WriteLine($"Pieces numerisees de {cn.Database} (greffe {greffe}) : {bilan.Ajoutees} copiees et relues, {bilan.DejaPresentes} deja en GED, " +
+                                 $"{bilan.Absentes.Count} absentes de la GED de RIG v2, {bilan.Refus.Count} refus");
+                foreach (var a in bilan.Absentes) sortie.WriteLine($"  absente : {a}");
+                foreach (var r in bilan.Refus) sortie.WriteLine($"  REFUS : {r}");
+                return bilan.SansEcart ? 0 : 1;
+            }
             case "inventaire" when Option("v2") is { } v2:
             {
                 var tables = Option("tables") is { } t
@@ -124,6 +142,7 @@ public static class LigneDeCommande
                 sortie.WriteLine("Usage : RigV3.Transfert transferer --v2 <chaine> --v3 <chaine> [--lot 50000] [--provisoires] [--exploitation] [--echanges --greffe <code>]");
                 sortie.WriteLine("        RigV3.Transfert rapport --v3 <chaine> | --liste <fichier> [--exploitation]");
                 sortie.WriteLine("        RigV3.Transfert commun --v3 <chaine> --greffe <code> [--exploitation | --echanges]   (sources : RepriseCommune__CommunV2...)");
+                sortie.WriteLine("        RigV3.Transfert pieces --v3 <chaine> --greffe <code> [--exploitation]   (pieces numerisees de RIG v2 -> GED V3)");
                 sortie.WriteLine("        RigV3.Transfert inventaire --v2 <chaine> [--tables A,B]");
                 return 3;
         }

@@ -130,7 +130,7 @@ internal static partial class Programme
 
         // ---- 3. CE QUI NE S'AFFICHE PAS LE DIT.
         var conserve = Cliquer(plan, "Procès-verbal d'assemblée");
-        Exiger(conserve is { Pdf: false, Feuilles.Length: 0, Document: { Etat: "absent", Bouton: null }, Pages: 10, Date: "11/06/2025", Refus: { Detacher: not null, Sauvegarder: not null } } && conserve.Document!.Texte.Contains("VidiGED", StringComparison.Ordinal),
+        Exiger(conserve is { Pdf: false, Feuilles.Length: 0, Document: { Etat: "absent", Bouton: null }, Pages: 10, Date: "11/06/2025", Refus: { Detacher: not null, Sauvegarder: not null } } && conserve.Document!.Texte.Contains("RigV3.Transfert pieces", StringComparison.Ordinal),
             $"un acte numérisé dans VidiGED : « {conserve.Document?.Texte} »");
         Agir(plan, "detacher");
         Exiger(D(plan).Apercu!.Apercu!.Message == conserve.Refus!.Detacher, "détacher, demandé autrement que par son bouton grisé, ne sort aucune fenêtre et dit pourquoi");

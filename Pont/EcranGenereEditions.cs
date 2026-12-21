@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;   // HttpRequestException : un projet WPF n'importe pas System.Net.Http d'office.
 using RigV3.Contrats.EcransGeneres;
@@ -44,20 +45,28 @@ public static partial class EcranGenere
 
     /// <summary>Le document lu sur <paramref name="serveur"/> ; un format qu'aucune visionneuse n'ouvre part a <paramref name="ouvrir"/>
     /// (le fichier ecrit sur le poste).</summary>
-    public static async Task<VueDocumentEdition> OuvrirEditionAsync(ClientServeur? serveur, string? greffe, int idEdition, Action<string> ouvrir)
+    public static Task<VueDocumentEdition> OuvrirEditionAsync(ClientServeur? serveur, string? greffe, int idEdition, Action<string> ouvrir)
+        => OuvrirAsync(serveur, greffe, g => RoutesEcransGeneres.DocumentEditionPour(g, idEdition), idEdition.ToString(CultureInfo.InvariantCulture), ouvrir);
+
+    /// <summary>Le fichier de la piece numerisee <paramref name="guid"/>, lu dans la GED de RIG V3 (lot 1 du plan-e7d4ca9f) ; ouvert comme
+    /// le document d'une edition.</summary>
+    public static Task<VueDocumentEdition> OuvrirPieceNumeriseeAsync(ClientServeur? serveur, string? greffe, Guid guid, Action<string> ouvrir)
+        => OuvrirAsync(serveur, greffe, g => RoutesEcransGeneres.DocumentNumeriseePour(g, guid), guid.ToString("N"), ouvrir);
+
+    private static async Task<VueDocumentEdition> OuvrirAsync(ClientServeur? serveur, string? greffe, Func<string, string> route, string prefixe, Action<string> ouvrir)
     {
         if (serveur is null || string.IsNullOrWhiteSpace(greffe))
             return new VueDocumentEdition("erreur", "RIG n'est pas branché sur la base d'un greffe : aucun document à ouvrir.", null);
         DocumentEdition document;
         // Une minute REDA non produite arrive en paquet : le Word du poste l'assemble ici aussi (AssemblageMinuteReda.DocumentAssembleAsync).
-        try { document = await AssemblageMinuteReda.DocumentAssembleAsync(await serveur.LireAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(greffe, idEdition))); }
+        try { document = await AssemblageMinuteReda.DocumentAssembleAsync(await serveur.LireAsync<DocumentEdition>(route(greffe))); }
         catch (ErreurServeur e) { return new VueDocumentEdition("erreur", MotifDuRefus(e) ?? Motif(e, serveur, greffe), null); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { return new VueDocumentEdition("erreur", Motif(e, serveur, greffe), null); }
         if (document.Contenu is not { Length: > 0 } contenu) return new VueDocumentEdition("erreur", document.Motif ?? "Le document est vide.", null);
         if (document.Type is { } type) return new VueDocumentEdition("pdf", null, new DocumentFiche(type, [contenu]));
         var dossier = Path.Combine(Path.GetTempPath(), "RigV3", "Editions");
         Directory.CreateDirectory(dossier);
-        var chemin = Path.Combine(dossier, $"{idEdition}-{Path.GetFileName(document.Nom)}");
+        var chemin = Path.Combine(dossier, $"{prefixe}-{Path.GetFileName(document.Nom)}");
         await File.WriteAllBytesAsync(chemin, contenu);
         ouvrir(chemin);
         return new VueDocumentEdition("word", $"« {document.Nom} » est ouvert dans son logiciel (Word pour un document .doc, comme RIG v2).", null);

@@ -28,14 +28,17 @@ public sealed record ElementLu(string Cle, string Libelle, DateTime? Date, strin
 /// <param name="Extension">« pdf », « doc » ; vide quand il n'y a pas de fichier.</param>
 /// <param name="Edition">L'édition dont le serveur rend le fichier (<see cref="EtatDocument.Base"/>).</param>
 /// <param name="Adresse">La page qui le publie (<see cref="EtatDocument.Web"/>).</param>
-public sealed record DocumentLu(EtatDocument Etat, string Extension = "", int? Pages = null, int? Edition = null, string? Adresse = null);
+/// <param name="Numerisee">Le GUID d'une pièce numérisée par RIG v2 : son fichier se lit dans la GED de RIG V3 par
+/// RoutesEcransGeneres.DocumentNumerisee quand il y a été repris (<see cref="EtatDocument.Base"/>).</param>
+public sealed record DocumentLu(EtatDocument Etat, string Extension = "", int? Pages = null, int? Edition = null, string? Adresse = null,
+                                Guid? Numerisee = null);
 
 [JsonConverter(typeof(JsonStringEnumConverter<EtatDocument>))]
 public enum EtatDocument
 {
     /// <summary>Son fichier est dans la base du greffe : il s'ouvre.</summary>
     Base,
-    /// <summary>Numérisé ou archivé dans VidiGED, que RIG V3 ne lit pas.</summary>
+    /// <summary>Numérisé ou archivé par RIG v2 dans sa GED (VidiGED), et pas encore repris dans la GED de RIG V3 : il ne s'ouvre pas.</summary>
     VidiGed,
     /// <summary>Pas encore numérisé.</summary>
     NonNumerise,

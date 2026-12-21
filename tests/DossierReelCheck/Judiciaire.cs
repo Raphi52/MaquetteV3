@@ -90,7 +90,7 @@ internal static partial class Programme
             $"une pièce ouverte va jusqu'au fil, sans colonne vide à sa droite ({D(plan).StyleCorps})");
         plan.Agir("arbreRubrique", Valeur(Noeud(D(plan), "Documents de la GED judiciaire")!.Id));
         plan.Agir("arbreActiver", Valeur(Noeud(D(plan), "Divers — juge GONON")!.Id));
-        Exiger(D(plan).Apercu?.Apercu?.Document is { Etat: "absent", Titre: "Document conservé dans VidiGED" }, $"un document de la GED judiciaire : conservé dans VidiGED, et dit ({D(plan).Apercu?.Apercu?.Document?.Titre})");
+        Exiger(D(plan).Apercu?.Apercu?.Document is { Etat: "absent", Titre: "Pièce numérisée non reprise" }, $"un document de la GED judiciaire : numérisé par RIG v2, non repris dans la GED V3, et dit ({D(plan).Apercu?.Apercu?.Document?.Titre})");
         rienDeLaDemonstration(D(plan), "2023RJ0021, une pièce ouverte");
 
         // Le lien ouvre le dossier RCS du débiteur.

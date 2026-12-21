@@ -13,6 +13,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Courriels;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3Desktop;
@@ -88,6 +89,42 @@ Exiger(cheminKbis.All(c => lignesKbis.Any(l => l.Rel == c)) && fautesKbis.Count 
        && LignesDeCode(racine).Any(l => l.Rel == "Serveur/Socle/Editions/MaquettesV3.cs" && l.Texte.Contains("Kbis.DocumentAsync", StringComparison.Ordinal)),
     "le Kbis se compose depuis la base V3, sans la recomposition de RIG v2 : ni Kbis.cs ni sa composition ne lisent la base V2, la file des messages " +
     $"batch (MessagesBatchV2, KBisXML2PDF) ou le Kbis XML de RIG v2 (KBIS_XML) ; « Visualiser » passe par Kbis.DocumentAsync ({string.Join(", ", fautesKbis)})");
+
+// LES PIECES NUMERISEES SANS LA GED DE RIG v2 (lot 1 du plan-e7d4ca9f, 21/12/2026). Les 10 endroits P1 de dependances-v2.md qui passaient par
+// VidiGED ne l'ouvrent plus : aucune ligne de code n'y nomme son catalogue (VIDIGED_BASE, VIDB_*), ses tables (FORMAT_DOCUMENT, CD.CHEMIN)
+// ni son lecteur (ReprisePiecesNumerisees, seul dans Serveur/Recopie/) ; chacun passe par la GED de la base V3 (sa marque). La preuve en
+// marche, base de la GED de RIG v2 SUPPRIMEE, est la section 6.
+var ouvreVidiged = new Regex(@"\bVIDIGED_BASE\b|\bVIDB_[A-Z_]+|\bFORMAT_DOCUMENT\b|\bCD\.CHEMIN\b|ReprisePiecesNumerisees|ApplicationName\s*=\s*""Vidiged""",
+                             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+(string Fichier, string Marque)[] endroitsVidiged =
+[
+    ("Serveur/Socle/Echanges/InpiImr.cs", "ReprisePiecesDepot.LireAsync"),
+    ("Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs", "PiecesNumerisees.LireAsync"),
+    ("Serveur/Socle/EcransGeneres/EcrivainSuiviIp.cs", "TitreExecutoireV2.LireAsync"),
+    ("Serveur/Socle/EcransGeneres/EcrivainSurveillanceIp.cs", "TitreExecutoireV2.LireAsync"),
+    ("Serveur/Socle/EcransGeneres/EcrivainOrdonnancesASigner.cs", "TitreExecutoireV2.LireAsync"),
+    ("Serveur/Socle/EcransGeneres/EcrivainSuiviDematerialisation.cs", "\"GDRG_GUID_VIDIGED\""),
+    ("Serveur/Socle/EcransMain/EcritureCloture.cs", "\"GDRG_GUID_VIDIGED\""),
+    ("Serveur/Socle/EcransMain/LecturePiecesDossier.cs", "PiecesNumerisees.ResoudreAsync"),
+    ("Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs", "PiecesNumerisees.ResoudreAsync"),
+    ("Pont/DossierDuGreffePieces.cs", "OuvrirPieceNumeriseeAsync"),
+];
+var lignesVidiged = LignesDeCode(racine).Where(l => endroitsVidiged.Any(e => e.Fichier == l.Rel)).ToList();
+foreach (var (fichier, marque) in endroitsVidiged)
+{
+    var siennes = lignesVidiged.Where(l => l.Rel == fichier).ToList();
+    var fautes = siennes.Where(l => ouvreVidiged.IsMatch(l.Texte)).Select(l => $"{l.Numero}: {l.Texte.Trim()}").ToList();
+    Exiger(siennes.Count > 0 && fautes.Count == 0 && siennes.Any(l => l.Texte.Contains(marque, StringComparison.Ordinal))
+           && rangements.ContainsKey(fichier),
+        $"VidiGED : {fichier} n'ouvre pas la GED de RIG v2 et passe par la GED de la base V3 ({marque}) " +
+        $"({(siennes.Count == 0 ? "fichier absent" : fautes.Count > 0 ? "relit VidiGED : " + string.Join(" | ", fautes) : "marque " + (siennes.Any(l => l.Texte.Contains(marque, StringComparison.Ordinal)) ? "presente" : "ABSENTE"))})");
+}
+// Les deux lecteurs communs de la GED V3 : l'edition qui pointe une piece numerisee la relit par PiecesNumerisees, et PiecesNumerisees
+// elle-meme ne lit que v2.GED_RIG.
+var lecteursGed = LignesDeCode(racine).Where(l => l.Rel is "Serveur/Socle/EcransGeneres/EditionsV2.cs" or "Serveur/Socle/EcransGeneres/PiecesNumerisees.cs").ToList();
+Exiger(lecteursGed.Any(l => l.Rel.EndsWith("EditionsV2.cs") && l.Texte.Contains("PiecesNumerisees.LireAsync", StringComparison.Ordinal))
+       && lecteursGed.Where(l => l.Rel.EndsWith("PiecesNumerisees.cs")).All(l => !ouvreVidiged.IsMatch(l.Texte) && !l.Texte.Contains("new SqlConnection", StringComparison.Ordinal)),
+    "VidiGED : le document d'une edition qui pointe une piece numerisee se lit par PiecesNumerisees, qui n'ouvre que la base V3 (v2.GED_RIG)");
 
 // ============================================================ 1. LES BASES : LA BASE V2 DU GREFFE EST ABSENTE
 
@@ -384,6 +421,149 @@ try
         $"le scanner choisi -> {(int)choixHl.StatusCode}, rien a ecrire (« {defautHl?.Motif} »)");
 }
 finally { await Executer(master, $"ALTER DATABASE [{rigV2.Nom}] SET ONLINE;"); }
+
+// 6. LES PIECES NUMERISEES SANS LA GED DE RIG v2 (lot 1 du plan-e7d4ca9f, 21/12/2026). Une base VidiGED de banc (celle de RIG v2 : CD,
+// FORMAT_DOCUMENT, DOCUMENT, CODE_FORMAT_DOCUMENT et le fichier .bin de son support, lus a OFFSET + 71 sur LONGUEUR - 1 octets,
+// VidiGedReadOnly.cs:57-111) porte trois PDF : l'ordonnance d'une IP (v2.VIDIGED_INDEX : titre executoire, surveillance et suivi des IP,
+// signature des ordonnances), une requete que la cloture, la signature ou le suivi de la dematerialisation ont rangee en GED SANS fichier
+// (une edition qui la pointe), et un acte DEPOT transmis a l'INPI (son export de greffe a cote). La reprise les copie dans la GED de la
+// base V3 ; puis la base VidiGED est SUPPRIMEE et le fichier de son support efface : un endroit qui la relirait echouerait. Chaque document
+// est relu par le chemin de son endroit et compare octet par octet a celui que RIG v2 lit dans VidiGED (lu AVANT la coupure).
+// « Vg » : VIDB_NOMBASE_BD fait 40 caracteres, le nom d'une base jetable en ajoute 36 (meme piege que EcransGeneresBaseCheck).
+await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
+{
+    static byte[] Pdf(string titre)
+    {
+        using var doc = new PdfSharp.Pdf.PdfDocument();
+        doc.Info.Title = titre;
+        for (var n = 0; n < 2; n++)
+        {
+            var page = doc.AddPage();
+            using var gfx = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+            gfx.DrawRectangle(PdfSharp.Drawing.XBrushes.Gray, 60, 60 + 40 * n, 300, 14);
+        }
+        using var flux = new MemoryStream();
+        doc.Save(flux, false);
+        return flux.ToArray();
+    }
+    var ordonnance = Guid.Parse("5A0E0000-0000-4000-8000-000002800901");
+    var requete = Guid.Parse("5A0E0000-0000-4000-8000-000002800902");
+    var acteDepot = Guid.Parse("5A0E0000-0000-4000-8000-000002800903");
+    var nonRepris = Guid.Parse("5A0E0000-0000-4000-8000-000002800999");
+    var documents = new (Guid Guid, byte[] Octets)[] { (ordonnance, Pdf("ordonnance IP")), (requete, Pdf("requete numerisee")), (acteDepot, Pdf("acte DEPOT")) };
+    var support = Path.Combine(Path.GetTempPath(), $"sansv2-vidiged-{Guid.NewGuid():N}.bin");
+    using (var bin = new MemoryStream())
+    {
+        bin.Write(new byte[71]);
+        var places = new List<(int Offset, int Longueur)>();
+        foreach (var d in documents) { places.Add(((int)bin.Position - 71, d.Octets.Length + 1)); bin.Write(d.Octets); bin.WriteByte(0); }
+        await File.WriteAllBytesAsync(support, bin.ToArray());
+        await Executer(vidiged.Connexion, """
+            CREATE TABLE dbo.CD (ID_CD int NOT NULL PRIMARY KEY, CHEMIN varchar(260) NOT NULL);
+            CREATE TABLE dbo.CODE_FORMAT_DOCUMENT (CODE_FORMAT_DOCUMENT varchar(10) NOT NULL PRIMARY KEY, EXTENSION varchar(10) NOT NULL);
+            CREATE TABLE dbo.[DOCUMENT] (ID_DOC int NOT NULL PRIMARY KEY, GUID varchar(40) NOT NULL, NOM_DOC_SOURCE varchar(260) NULL, DATE_SUPPRESSION datetime NULL);
+            CREATE TABLE dbo.FORMAT_DOCUMENT (ID_DOC int NOT NULL, ID_CD int NOT NULL, CODE_FORMAT_DOCUMENT varchar(10) NOT NULL, COMPRESSION bit NOT NULL,
+                OFFSET int NOT NULL, LONGUEUR int NOT NULL);
+            INSERT INTO dbo.CODE_FORMAT_DOCUMENT VALUES ('PDF', '.pdf');
+            """);
+        await Executer(vidiged.Connexion, "INSERT INTO dbo.CD VALUES (1, @c)", ("@c", support));
+        foreach (var ((guid, _), (offset, longueur), i) in documents.Zip(places, Enumerable.Range(1, documents.Length)))
+            await Executer(vidiged.Connexion, """
+                INSERT INTO dbo.[DOCUMENT] VALUES (@id, @g, @s, NULL);
+                INSERT INTO dbo.FORMAT_DOCUMENT VALUES (@id, 1, 'PDF', 0, @o, @l);
+                """, ("@id", i), ("@g", guid.ToString("D")), ("@s", $"piece{i}.pdf"), ("@o", offset), ("@l", longueur));
+    }
+    // Ce que RIG v2 lit dans VidiGED, AVANT la coupure : la reference de chaque comparaison.
+    var deRigV2 = new Dictionary<Guid, byte[]>();
+    await using (var cnVg = new SqlConnection(vidiged.Connexion))
+    {
+        await cnVg.OpenAsync();
+        foreach (var d in documents) deRigV2[d.Guid] = (await ReprisePiecesNumerisees.LireAsync(cnVg, d.Guid, CancellationToken.None)).Fichier ?? [];
+    }
+    Exiger(documents.All(d => deRigV2[d.Guid].AsSpan().SequenceEqual(d.Octets)),
+        "VidiGED (prealable) : la base de banc rend les trois PDF tels que RIG v2 les lit (OFFSET + 71, LONGUEUR - 1)");
+
+    // La base V3 du greffe : le catalogue de la GED de RIG v2, sa GED, l'index des pieces judiciaires, l'edition qui pointe la requete,
+    // l'acte DEPOT a transmettre (aux types de RIG_DEV).
+    var vcs = new SqlConnectionStringBuilder(vidiged.Connexion);
+    static string Crypter(string s) => string.Concat(s.Select((c, i) => ((int)(c ^ "Az5y2b9u3j4q4z1d54f5"[i % 20])).ToString("X2")));
+    await Executer(greffe.Connexion, """
+        INSERT INTO commun.VIDIGED_BASE (VIDB_CODE_GREFFE, VIDB_NOM, VIDB_NOMBASE_BD, VIDB_SERVEUR_BD, VIDB_USER_BD, VIDB_PWD_BD, VIDB_WRITABLE,
+            VIDB_USER_DIRECT, VIDB_PWD_DIRECT) VALUES (@g, 'JUDICIAIRE', @b, @s, @u, @p, 0, @u, @p);
+        CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(1,1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(40) NOT NULL,
+            GDRG_GUID_VIDIGED uniqueidentifier NULL, GDRG_BASE_VIDIGED varchar(20) NULL, GDRG_EXTENSION varchar(10) NULL, GDRG_NOM_FICHIER varchar(255) NULL,
+            GDRG_FICHIER image NULL, GDRG_FICHIER_PDF image NULL, GDRG_DATE_FICHIER_PDF datetime NULL, GDRG_DATE_ARCHIVAGE datetime NULL,
+            GDRG_LOGIN_NT_ARCHIVAGE varchar(35) NULL, GDRG_VIDIGED_X bit NULL, GDRG_REFERENCE varchar(200) NULL, GDRG_NB_PAGE int NULL);
+        CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_GUID_DOCUMENT uniqueidentifier NULL);
+        CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL);
+        CREATE TABLE v2.ACTE_DEPOSE (ACTDP_ID_ACDPS int NOT NULL PRIMARY KEY, ACTDP_GUID_VIDIGED uniqueidentifier NULL, ACTDP_INPI_ETAT char(1) NULL,
+            ACTDP_COMMANDABLE bit NULL, ACTDP_VIDI_TAILLE_DOC bigint NULL, ACTDP_EMPREINTE_MD5 varchar(32) NULL, ACTDP_PAGE_GARDE bit NULL);
+        INSERT INTO v2.VIDIGED_INDEX VALUES (2800901, @ordonnance), (2800999, @nonRepris);
+        INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_GUID_VIDIGED, GDRG_BASE_VIDIGED, GDRG_EXTENSION, GDRG_DATE_ARCHIVAGE, GDRG_VIDIGED_X, GDRG_REFERENCE)
+            VALUES ('SANSV2-REQUETE-2800902', @requete, 'JUDICIAIRE', 'pdf', GETDATE(), 0, 'DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION');
+        INSERT INTO v2.DEMANDE_EDITION VALUES (2800902, 'SANSV2-REQUETE-2800902');
+        INSERT INTO v2.ACTE_DEPOSE VALUES (2800903, @acte, '1', 1, @taille, NULL, 0);
+        """, ("@g", Greffe), ("@b", vcs.InitialCatalog), ("@s", vcs.DataSource), ("@u", vcs.UserID), ("@p", Crypter(vcs.Password)),
+        ("@ordonnance", ordonnance), ("@nonRepris", nonRepris), ("@requete", requete), ("@acte", acteDepot), ("@taille", (long)documents[2].Octets.Length));
+    var exportDepot = Path.Combine(Path.GetTempPath(), $"sansv2-depot-{Guid.NewGuid():N}");
+    Directory.CreateDirectory(Path.Combine(exportDepot, Greffe, "DEPOT"));
+    await File.WriteAllBytesAsync(Path.Combine(exportDepot, Greffe, "DEPOT", $"{acteDepot:D}.pdf"), deRigV2[acteDepot]);
+
+    // La reprise (seul endroit de la V3 qui lit VidiGED), puis la COUPURE : la base supprimee, le support efface.
+    ReprisePiecesNumerisees.Bilan reprise;
+    ReprisePiecesDepot.Bilan repriseDepot;
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        reprise = await ReprisePiecesNumerisees.ReprendreAsync(cn, Greffe, CancellationToken.None);
+        repriseDepot = await ReprisePiecesDepot.ReprendreAsync(cn, Greffe, exportDepot, CancellationToken.None);
+    }
+    Exiger(reprise is { Ajoutees: 2, Refus.Count: 0 } && reprise.Absentes.SequenceEqual([$"JUDICIAIRE {nonRepris:D}"]) && repriseDepot.Ajoutees == 1,
+        $"VidiGED : la reprise copie l'ordonnance et la requete dans la GED de la base V3, nomme la piece que VidiGED n'a pas ; l'acte DEPOT vient de l'export " +
+        $"({reprise.Ajoutees} copiees, absentes : {string.Join(", ", reprise.Absentes)} ; refus : {string.Join(" ; ", reprise.Refus)} ; DEPOT : {repriseDepot.Ajoutees})");
+    await vidiged.DisposeAsync();
+    File.Delete(support);
+    Directory.Delete(exportDepot, true);
+    Exiger(!await BaseExiste(vcs.InitialCatalog) && !File.Exists(support), $"VidiGED coupee : la base {vcs.InitialCatalog} n'existe plus, son support est efface");
+
+    bool PareilQueV2(Guid g, byte[]? lu) => lu is not null && lu.AsSpan().SequenceEqual(deRigV2[g]);
+    await using (var cn = new SqlConnection(greffe.Connexion))
+    {
+        await cn.OpenAsync();
+        // InpiImr.cs : le PDF de l'acte transmis a l'INPI (ReprisePiecesDepot.LireAsync, son seul lecteur).
+        var (pdfInpi, _) = await ReprisePiecesDepot.LireAsync(cn, 2800903, acteDepot, CancellationToken.None);
+        Exiger(PareilQueV2(acteDepot, pdfInpi), "VidiGED coupee, InpiImr.cs : le PDF de l'acte DEPOT se lit dans la GED de la base V3, identique a celui de RIG v2");
+        // TitreExecutoireV2.cs (et par lui EcrivainSuiviIp, EcrivainSurveillanceIp, EcrivainOrdonnancesASigner) : l'ordonnance numerisee.
+        var lu = await PiecesNumerisees.LireAsync(cn, null, ordonnance, CancellationToken.None);
+        var jumeau = await PiecesNumerisees.LireAsync(cn, null, nonRepris, CancellationToken.None);
+        Exiger(PareilQueV2(ordonnance, lu.Fichier) && jumeau.Absent,
+            "VidiGED coupee, TitreExecutoireV2.cs (suivi et surveillance des IP, signature des ordonnances) : l'ordonnance se lit dans la GED de la base V3, " +
+            "identique a celle de RIG v2 ; une piece non reprise est absente (l'IP se traite sans titre, comme RIG v2), sans erreur");
+        // LecturePiecesDossier.cs, LectureDossierJudiciaire.cs : une piece reprise passe « Base », une autre reste nommee non reprise.
+        ElementLu[] arbre = [new("rubrique", "Pieces", null, "", null,
+            [new("piece-reprise", "Ordonnance", null, "", new DocumentLu(EtatDocument.VidiGed, "pdf", 2, Numerisee: ordonnance), []),
+             new("piece-non-reprise", "Requete", null, "", new DocumentLu(EtatDocument.VidiGed, "pdf", 1, Numerisee: nonRepris), [])])];
+        var resolu = await PiecesNumerisees.ResoudreAsync(cn, arbre, CancellationToken.None);
+        Exiger(resolu[0].Elements[0].Document is { Etat: EtatDocument.Base, Numerisee: var g1 } && g1 == ordonnance
+               && resolu[0].Elements[1].Document is { Etat: EtatDocument.VidiGed },
+            "VidiGED coupee, LecturePiecesDossier.cs et LectureDossierJudiciaire.cs : une piece numerisee reprise s'ouvre (Base, par son GUID) ; " +
+            "son jumeau non repris reste « VidiGed », nomme non repris");
+    }
+    // Les routes du vrai serveur : la piece par son GUID (la visionneuse) et l'edition qui pointe la requete (cloture, signature, suivi demat).
+    var parGuid = await http.GetFromJsonAsync<RigV3.Contrats.EcransGeneres.DocumentEdition>(RigV3.Contrats.EcransGeneres.RoutesEcransGeneres.DocumentNumeriseePour(Greffe, ordonnance), json);
+    using var inconnue = await http.GetAsync(RigV3.Contrats.EcransGeneres.RoutesEcransGeneres.DocumentNumeriseePour(Greffe, nonRepris));
+    Exiger(parGuid is { Type: "application/pdf" } && PareilQueV2(ordonnance, parGuid.Contenu) && inconnue.StatusCode == HttpStatusCode.NotFound,
+        $"VidiGED coupee, route de la piece numerisee : le PDF de RIG v2 octet pour octet ; jumeau non repris -> {(int)inconnue.StatusCode}");
+    var edition = await http.GetFromJsonAsync<RigV3.Contrats.EcransGeneres.DocumentEdition>(RigV3.Contrats.EcransGeneres.RoutesEcransGeneres.DocumentEditionPour(Greffe, 2800902), json);
+    Exiger(edition is { Type: "application/pdf" } && PareilQueV2(requete, edition.Contenu),
+        $"VidiGED coupee, EcritureCloture.cs, EcrivainOrdonnancesASigner.cs, EcrivainSuiviDematerialisation.cs : l'edition dont la GED pointe la requete " +
+        $"numerisee s'ouvre depuis la GED de la base V3, identique a celle de RIG v2 ({edition?.Motif ?? "ouverte"})");
+    // Pont/DossierDuGreffePieces.cs : l'apercu ouvre la piece par le pont, branche sur ce serveur.
+    var vueNumerisee = await EcranGenere.OuvrirPieceNumeriseeAsync(client, Greffe, ordonnance, _ => { });
+    var vueNonReprise = await EcranGenere.OuvrirPieceNumeriseeAsync(client, Greffe, nonRepris, _ => { });
+    Exiger(vueNumerisee is { Mode: "pdf", Document.Pages: [var page] } && PareilQueV2(ordonnance, page) && vueNonReprise.Mode == "erreur",
+        $"VidiGED coupee, Pont/DossierDuGreffePieces.cs : le pont ouvre la piece reprise (le PDF de RIG v2) ; la non reprise -> {vueNonReprise.Mode} ({vueNonReprise.Message})");
+}
 
 await app.StopAsync();
 Console.WriteLine();

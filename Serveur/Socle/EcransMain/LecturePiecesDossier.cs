@@ -224,7 +224,7 @@ public static class LecturePiecesDossier
         // ---- Les dépôts, leurs actes, les pièces jointes des actions.
         var depots = new Dictionary<int, Chemise>();
         var depotDeLAction = new Dictionary<int, Chemise>();
-        var bordereaux = new List<(Chemise Depot, int Id, int? Pages)>();
+        var bordereaux = new List<(Chemise Depot, int Id, int? Pages, Guid Guid)>();
         await PourChaque(RequeteDepots, r =>
         {
             var idDepot = Entier(r, "DPTRC_ID_DPTRC");
@@ -234,7 +234,7 @@ public static class LecturePiecesDossier
                 var du = FormeLigne.DateDe(r, "DPTRC_DATE");
                 var origine = FormeLigne.Joindre($"Dépôt n°{T(r, "DPTRC_NUM_DEPOT")} du {FormeLigne.Date(du)}", MentionsDuDepot(r));
                 depots[idDepot] = depot = (bilan ? comptes : actes).Ranger(new Chemise($"depot-{idDepot}", TitreDuDepot(r, bilan), du, origine));
-                if (r["DPTRC_GUID_VIDIGED_BordereauMandataire"] is Guid) bordereaux.Add((depot, idDepot, CriteresConsultation.EntierDe(r, "DPTRC_VIDI_NB_PAGE")));
+                if (r["DPTRC_GUID_VIDIGED_BordereauMandataire"] is Guid gb) bordereaux.Add((depot, idDepot, CriteresConsultation.EntierDe(r, "DPTRC_VIDI_NB_PAGE"), gb));
             }
             depotDeLAction.TryAdd(Entier(r, "IdAction"), depot);
         });
@@ -243,9 +243,9 @@ public static class LecturePiecesDossier
             var depot = depots[Entier(r, "ACTDP_ID_DPTRC")];
             var (cle, du) = ($"acte-{Entier(r, "ACTDP_ID_ACDPS")}", FormeLigne.DateDe(r, "ACTDP_DATE"));
             depot.Ranger(cle, T(r, "Libelle"), du, Numerise(r, "ACTDP_GUID_VIDIGED", "ACTDP_NBR_PAGES", Entier(r, "SansDocument") == 1));
-            if (r["ACTDP_GUID_VIDIGED_BordereauMandataire"] is Guid) depot.Ranger(cle + "-bordereau", NonDiffusable, du, new DocumentLu(EtatDocument.VidiGed, "pdf"));
+            if (r["ACTDP_GUID_VIDIGED_BordereauMandataire"] is Guid ga) depot.Ranger(cle + "-bordereau", NonDiffusable, du, new DocumentLu(EtatDocument.VidiGed, "pdf", Numerisee: ga));
         });
-        foreach (var (depot, idDepot, pages) in bordereaux) depot.Ranger($"depot-{idDepot}-bordereau", NonDiffusable, null, new DocumentLu(EtatDocument.VidiGed, "pdf", pages));
+        foreach (var (depot, idDepot, pages, gb) in bordereaux) depot.Ranger($"depot-{idDepot}-bordereau", NonDiffusable, null, new DocumentLu(EtatDocument.VidiGed, "pdf", pages, Numerisee: gb));
         await PourChaque(RequeteJointes, r =>
         {
             var rangement = T(r, "TypePiece").Length > 0 ? depotDeLAction.GetValueOrDefault(Entier(r, "ACRGA_ID_ACTRC"), jointes) : jointes;
@@ -343,7 +343,9 @@ public static class LecturePiecesDossier
                              $"Édition{(destinataire.Length > 0 ? " pour " + destinataire : "")}, demande {T(r, "DMND_NUM_DEMANDE")}");
         });
 
-        return [.. new[] { jointes, actes, comptes, formalites, inscriptions }.Concat(new[] { signalements, surveillances, requisitions }.Where(c => !c.Vide)).Select(c => c.Lu())];
+        // Une piece numerisee par RIG v2 s'ouvre si la GED de la base V3 en a le fichier (lot 1 du plan-e7d4ca9f, PiecesNumerisees).
+        return await PiecesNumerisees.ResoudreAsync(baseGreffe,
+            [.. new[] { jointes, actes, comptes, formalites, inscriptions }.Concat(new[] { signalements, surveillances, requisitions }.Where(c => !c.Vide)).Select(c => c.Lu())], ct);
     }
 
     /// <summary>DocBordereauMandataire.Libelle : « ce n'est pas forcément un bordereau mandataire ».</summary>
@@ -380,14 +382,18 @@ public static class LecturePiecesDossier
     /// <summary>Le document d'une pièce que RIG v2 range dans VidiGED : il y est, ou pas encore, ou jamais.</summary>
     private static DocumentLu Numerise(SqlDataReader r, string guid, string pages, bool sansDocument = false)
     {
-        var etat = r[guid] is Guid ? EtatDocument.VidiGed : sansDocument ? EtatDocument.NonNumerisable : EtatDocument.NonNumerise;
-        return new DocumentLu(etat, etat == EtatDocument.VidiGed ? "pdf" : "", CriteresConsultation.EntierDe(r, pages));
+        var numerisee = r[guid] as Guid?;
+        var etat = numerisee is not null ? EtatDocument.VidiGed : sansDocument ? EtatDocument.NonNumerisable : EtatDocument.NonNumerise;
+        return new DocumentLu(etat, etat == EtatDocument.VidiGed ? "pdf" : "", CriteresConsultation.EntierDe(r, pages), Numerisee: numerisee);
     }
 
     private static DocumentLu DocumentDeLEdition(SqlDataReader r)
     {
-        var etat = Entier(r, "EnBase") == 1 ? EtatDocument.Base : r["Guid"] is Guid ? EtatDocument.VidiGed : EtatDocument.Absent;
-        return new DocumentLu(etat, T(r, "Extension").ToLowerInvariant(), CriteresConsultation.EntierDe(r, "Pages"), etat == EtatDocument.Base ? Entier(r, "IdEdition") : null);
+        // Une edition dont la GED pointe une piece numerisee : sa route la lit dans la GED de la base V3 (EditionsV2.DocumentAsync).
+        var numerisee = r["Guid"] as Guid?;
+        var etat = Entier(r, "EnBase") == 1 ? EtatDocument.Base : numerisee is not null ? EtatDocument.VidiGed : EtatDocument.Absent;
+        return new DocumentLu(etat, T(r, "Extension").ToLowerInvariant(), CriteresConsultation.EntierDe(r, "Pages"), etat == EtatDocument.Absent ? null : Entier(r, "IdEdition"),
+                              Numerisee: etat == EtatDocument.VidiGed ? numerisee : null);
     }
 
     private static string T(SqlDataReader r, string colonne) => FormeLigne.Texte(r, colonne).Trim();

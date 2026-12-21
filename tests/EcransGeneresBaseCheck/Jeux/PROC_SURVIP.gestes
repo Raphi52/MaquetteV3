@@ -119,7 +119,7 @@ geste: Agir Appliquer les traitements
 ids: 1801482
 valeur: Juge = JIP18
 resultat: refuse
-message: Traitements interrompus. Problème récupération de l'ordonnance pour le titre exécutoire pour l'instance 2026IP81410 : Le document VidiGED b20a0000-0000-4000-8000-000001801998 n'est pas un PDF : RIG v2 ne sait pas le passer en PDF (TranformationFormat.cs:283-289).
-erreur: ligne 1801482 = Traitements interrompus. Problème récupération de l'ordonnance pour le titre exécutoire pour l'instance 2026IP81410 : Le document VidiGED b20a0000-0000-4000-8000-000001801998 n'est pas un PDF : RIG v2 ne sait pas le passer en PDF (TranformationFormat.cs:283-289).
+message: Traitements interrompus. Problème récupération de l'ordonnance pour le titre exécutoire pour l'instance 2026IP81410 : Le document numérisé b20a0000-0000-4000-8000-000001801998 n'est pas un PDF : RIG v2 ne sait pas le passer en PDF (TranformationFormat.cs:283-289).
+erreur: ligne 1801482 = Traitements interrompus. Problème récupération de l'ordonnance pour le titre exécutoire pour l'instance 2026IP81410 : Le document numérisé b20a0000-0000-4000-8000-000001801998 n'est pas un PDF : RIG v2 ne sait pas le passer en PDF (TranformationFormat.cs:283-289).
 controle: SELECT CAST(CAST(EVNPR_DELAI_EXPIRE AS int) AS varchar(1)) + CAST(CAST(EVNPR_SURVENU AS int) AS varchar(1)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = 1801482 => 00
 controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS dd ON dd.DSSDM_ID_DMND = d.DMND_ID_DMND AND dd.DSSDM_CODE_SEQUENCEUR = '2J' WHERE d.DMND_CODE_PROSS = 'SURVIP' AND dd.DSSDM_VALEUR_SEQUENCEUR = '1801410' => 0

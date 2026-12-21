@@ -222,12 +222,14 @@ public static class LectureDossierJudiciaire
         var n = new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) };
         if ((await Rangee.ToutesAsync(baseGreffe, RequeteNature, ct, n)).FirstOrDefault() is not { } trouve) return null;
         var id = trouve.N("Id")!.Value;
-        return trouve.T("Nature") switch
+        var affaire = trouve.T("Nature") switch
         {
             NaturesAffaire.ProcedureCollective => await ProcedureAsync(baseGreffe, id, ct),
             NaturesAffaire.Instance => await InstanceAsync(baseGreffe, id, ct),
             _ => await InscriptionAsync(baseGreffe, id, ct),
         };
+        // Une piece numerisee par RIG v2 s'ouvre si la GED de la base V3 en a le fichier (lot 1 du plan-e7d4ca9f).
+        return affaire is null ? null : affaire with { Documents = await PiecesNumerisees.ResoudreAsync(baseGreffe, affaire.Documents, ct) };
     }
 
     // ================= La procédure collective =================
@@ -355,7 +357,8 @@ public static class LectureDossierJudiciaire
 
     /// <summary>Un document de VidiGED : il y est (son identifiant), ou pas encore numérisé.</summary>
     private static DocumentLu Numerise(string guid, string extension, int? pages)
-        => guid.Length > 0 ? new DocumentLu(EtatDocument.VidiGed, extension.Length > 0 ? extension : "pdf", pages) : new DocumentLu(EtatDocument.NonNumerise);
+        => guid.Length > 0 ? new DocumentLu(EtatDocument.VidiGed, extension.Length > 0 ? extension : "pdf", pages, Numerisee: Guid.TryParse(guid, out var g) ? g : null)
+                           : new DocumentLu(EtatDocument.NonNumerise);
 
     /// <summary>Outils.FormerNomComplet (Outils.cs:663-669) : la civilité abrégée, le nom, le prénom ; sans civilité pour une personne morale (PM, ND).</summary>
     private static string NomComplet(string civilite, string abrege, string nom, string prenom)

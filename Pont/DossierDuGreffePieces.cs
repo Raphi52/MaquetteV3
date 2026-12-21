@@ -131,7 +131,7 @@ public sealed partial class SessionPlanTravail
         return DocumentsDesPieces.GetValueOrDefault(greffe + "|" + n.Cle)?.Etat switch
         {
             EtatDocument.Base => EnLecture,
-            EtatDocument.VidiGed => new("absent", "Document conservé dans VidiGED", "Son fichier n'est pas dans la base du greffe : il a été numérisé dans VidiGED, que RIG V3 ne lit pas encore. Il s'ouvre dans RIG v2."),
+            EtatDocument.VidiGed => new("absent", "Pièce numérisée non reprise", "Son fichier n'est pas encore dans la GED de RIG V3 : il a été numérisé par RIG v2 et n'a pas été repris (RigV3.Transfert pieces)."),
             EtatDocument.NonNumerise => new("absent", "Pièce pas encore numérisée", "La base du greffe n'a aucun document pour cette pièce."),
             EtatDocument.NonNumerisable => new("absent", "Pièce sans document", "Le greffe l'a déclarée non numérisable."),
             EtatDocument.Web => new("web", "Annonce publiée au BODACC", "Elle se lit sur le site du BODACC.", Bouton: "Ouvrir l'annonce"),
@@ -146,19 +146,21 @@ public sealed partial class SessionPlanTravail
     {
         if (n.Cle.Length == 0 || Base() is not (var serveur, var greffe)) return;
         var cle = greffe + "|" + n.Cle;
-        if (DocumentsDesPieces.GetValueOrDefault(cle) is not { Etat: EtatDocument.Base, Edition: { } edition }
+        // Une edition par son id ; une piece numerisee par RIG v2, reprise dans la GED de RIG V3, par son GUID (lot 1 du plan-e7d4ca9f).
+        if (DocumentsDesPieces.GetValueOrDefault(cle) is not { Etat: EtatDocument.Base } document || document is { Edition: null, Numerisee: null }
             || FichiersDemandes.GetValueOrDefault(cle) is { Document.Etat: not "panne" }) return;
         FichiersDemandes[cle] = new(EnLecture);
-        LectureDuDocument = LireLeDocumentAsync(serveur, greffe, cle, edition);
+        LectureDuDocument = LireLeDocumentAsync(serveur, greffe, cle, document.Edition, document.Numerisee);
     }
 
-    private async Task LireLeDocumentAsync(ClientServeur serveur, string greffe, string cle, int edition)
+    private async Task LireLeDocumentAsync(ClientServeur serveur, string greffe, string cle, int? edition, Guid? numerisee)
     {
         FichierDemande lu;
         try
         {
             var surLePoste = "";
-            var vue = await EcranGenere.OuvrirEditionAsync(serveur, greffe, edition, chemin => surLePoste = chemin);
+            var vue = edition is { } id ? await EcranGenere.OuvrirEditionAsync(serveur, greffe, id, chemin => surLePoste = chemin)
+                                        : await EcranGenere.OuvrirPieceNumeriseeAsync(serveur, greffe, numerisee!.Value, chemin => surLePoste = chemin);
             lu = vue switch
             {
                 { Mode: "word" } => new(new("externe", NomDuFormat(surLePoste), "Il ne s'affiche pas dans cette page.", Bouton: "Ouvrir dans son logiciel"), surLePoste),
