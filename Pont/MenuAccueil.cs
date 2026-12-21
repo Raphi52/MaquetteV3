@@ -67,6 +67,10 @@ public static class MenuAccueil
             new("",
             [
                 new("Demandes reçues",        "ce qu'on attend de moi",             "PROC_DEMANDE"),
+                // Ecran NEUF de la V3 (lot 12 du plan-78e3a1ea, SED-003 et SED-013) : la « File des éditions » de RIG v2 (PROC_POOLEDITION, retiree),
+                // que la console d'accueil des demandes ouvre (POOL_EDIT, RigConsoleAccueil.cs:35), reprise pour les documents produits -- suivre,
+                // rééditer, supprimer, restaurer, voir et pivoter (Pont/EcranDocumentsProduits.cs). Pas dans « Suivis » : 8 écrans au plus (MenuGestesCheck).
+                new("Documents produits",     "suivre, rééditer, voir, pivoter",    "PROC_DOCUMENTS_PRODUITS"),
                 new("Immatriculation d'une société", "une société naît au registre", "PROC_IMMAT"),
                 new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes reçues",       "PROC_COMMANDES_WEB"),

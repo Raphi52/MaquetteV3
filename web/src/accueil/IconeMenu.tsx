@@ -179,6 +179,8 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
 export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   // Formalités
   PROC_DEMANDE: 'corbeille-arrivee',
+  // Lot 12 du plan-78e3a1ea : suivre, rééditer, supprimer, restaurer, voir et pivoter un document produit.
+  PROC_DOCUMENTS_PRODUITS: 'feuilles',
   PROC_IMMAT: 'immeuble',
   PROC_COMMANDES_WEB: 'chariot',
   OUVERTURE_DOSSIER: 'chemise-plus',

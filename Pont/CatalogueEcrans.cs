@@ -52,7 +52,9 @@ public static class CatalogueEcrans
             new("PROC_COFFRE_FORT",      "Coffre-fort"),
             new("PROC_TELETRANS",        "Teletransmissions (EDI)"),
             // Ecran NEUF de la V3 (lot 8 du plan-78e3a1ea, TRA-009 a TRA-012) : saisir une lettre recommandee, le bordereau, les retours, les NPAI.
-            new("PROC_RECOMMANDES",      "Lettres recommandées")
+            new("PROC_RECOMMANDES",      "Lettres recommandées"),
+            // Ecran NEUF de la V3 (lot 12 du plan-78e3a1ea, SED-003 et SED-013) : suivre, rééditer, supprimer, restaurer, voir et pivoter un document produit.
+            new("PROC_DOCUMENTS_PRODUITS", "Documents produits")
         ]),
         new("FAC", "Facturation", "ok",
         [
