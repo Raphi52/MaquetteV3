@@ -166,7 +166,7 @@ function Audiences({ liste, large, haut, heure, agir }: ProprietesContenu & { li
   }
   // Une seule ligne : la prochaine audience, son heure à droite.
   if (haut < BAS) return <Liste lignes={suivante ? vues.slice(liste.lignes.indexOf(suivante)) : vues} large={large} haut={haut} />
-  if (!jour.length) return <><p className="na-w__phrase"><b>Aucune aujourd'hui.</b>{haut > 4.4 && ' Les suivantes :'}</p><Liste lignes={vues} large={large} haut={haut - 1.75} /></>
+  if (!jour.length) return <><p className="na-w__phrase"><b>Aucune aujourd'hui.</b>{haut > 4.4 && large > 17 && ' Les suivantes :'}</p><Liste lignes={vues} large={large} haut={haut - 1.75} /></>
   const bande = <Bande heures={jour.map((l) => l.heure!)} heure={heure} large={large} />
   if (haut < 7.5) return <><p className="na-w__phrase">{suivante ? <><b>{suivante.nom}</b> dans {enDuree(suivante.heure! - heure)}</> : <b>Plus d'audience aujourd'hui</b>}</p>{bande}</>
   return haut < 11.4 ? <Liste lignes={vues} large={large} haut={haut} /> : <><Liste lignes={vues} large={large} haut={haut - 3.9} />{bande}</>

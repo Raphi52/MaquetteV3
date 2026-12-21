@@ -226,6 +226,8 @@ export interface NouvelAccueilVue {
   widgets: WidgetsVue
   /** La matiere des panneaux, choisie a cote du theme (AccueilEtat.Panneaux). */
   panneaux: MatierePanneaux
+  /** La taille des textes, en pour cent de la taille normale (AccueilEtat.TailleTextes). */
+  tailleTextes: number
 }
 
 /** « theme » garde les panneaux du theme ; les autres l'imposent, quel que soit le theme (conv-2845). */

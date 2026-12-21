@@ -311,6 +311,15 @@ try
     Agir("panneaux", "plomb");
     Exiger(AccueilEtat.Charger().Panneaux == "theme", "un code inconnu revient aux panneaux du theme");
 
+    // --- La taille des textes, a la jauge des reglages (conv-3058)
+    Exiger(Vue().Nouveau!.TailleTextes == 100, "par defaut, les textes ont leur taille normale");
+    Agir("tailleTextes", 80);
+    Exiger(Vue().Nouveau!.TailleTextes == 80 && AccueilEtat.Charger().TailleTextes == 80
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.TailleTextes)), "80 % est montre, retenu, et suit l'agent d'un poste a l'autre");
+    Agir("tailleTextes", 5);
+    Exiger(AccueilEtat.Charger().TailleTextes == 60, "une taille hors de la jauge s'arrete a son bout");
+    Agir("tailleTextes", 100);
+
     if (args is ["--vue", var fichier])
     {
         Agir("favori", "PROC_COMMANDES_WEB");

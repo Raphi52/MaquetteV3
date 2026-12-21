@@ -38,6 +38,9 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
 
     /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
     public string Panneaux { get; init; } = "theme";
+
+    /// <summary>La taille des textes, en pour cent de la taille normale (AccueilEtat.TailleTextes).</summary>
+    public int TailleTextes { get; init; } = 100;
 }
 
 public static class NouvelAccueil

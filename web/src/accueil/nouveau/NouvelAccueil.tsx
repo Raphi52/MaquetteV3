@@ -5,7 +5,7 @@
 // Le contenu vient de Pont/NouvelAccueil.cs et Pont/WidgetsAccueil.cs ; chaque theme a ses couleurs (habits.ts) et son
 // fond (../fond/).
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
 import { FondTheme } from '../FondTheme'
@@ -19,6 +19,7 @@ import { EnAttente } from './EnAttente'
 import { habitDe } from './habits'
 import type { Action } from './operations'
 import { Reglages } from './Reglages'
+import { useTailleTextes } from './tailleTextes'
 import { BoutonsGrille, Sonnerie, useGrille, useMaintenant, useNote, Widgets } from './Widgets'
 
 export interface ProprietesNouvelAccueil {
@@ -34,6 +35,7 @@ export interface ProprietesNouvelAccueil {
 
 export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
   const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
+  const [taille, changerTaille] = useTailleTextes(nouveau.tailleTextes, geste), lettre = taille / 100
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
   const gesteCourant = useRef(geste)
@@ -46,7 +48,7 @@ export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couver
   if (!couvert && !dejaAffiche) marquerAffiche(true)
 
   return (
-    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={habit.style}>
+    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={{ ...habit.style, '--na-lettre': lettre } as CSSProperties}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
       {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
       {dejaAffiche && <div className="na-page">
@@ -57,16 +59,16 @@ export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couver
             <div className="na-droite">
               <BoutonsGrille grille={grille} />
               <span className="na-outils">
-                <button type="button" className={'na-outil' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Réglages de l'accueil : thème, ancien accueil" aria-label="Réglages de l'accueil"
+                <button type="button" className={'na-outil' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Réglages de l'accueil : thème, taille des textes, ancien accueil" aria-label="Réglages de l'accueil"
                         aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="curseurs" classe="na-icone" /></button>
-                {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} ancien={false} geste={geste} />}
+                {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} taille={taille} changerTaille={changerTaille} geste={geste} />}
                 <button type="button" className="na-outil" title="Signaler un défaut à Amitel (Ctrl Maj D)" aria-label="Signaler un défaut" onClick={() => demanderSignalement()} onMouseDown={arreter}><IconeMenu dessin="drapeau" classe="na-icone" /></button>
                 {entete.profil && <RondProfil profil={entete.profil} geste={geste} />}
               </span>
             </div>
           </div>
         </div>
-        <main className="na-milieu"><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} agir={agir} /></main>
+        <main className="na-milieu"><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} lettre={lettre} agir={agir} /></main>
         <Dock vue={nouveau} couvert={couvert} agir={agir} />
       </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />

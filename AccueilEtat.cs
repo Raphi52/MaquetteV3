@@ -260,6 +260,17 @@ public sealed class AccueilEtat
     private string panneaux = "theme";
 
     /// <summary>
+    /// La taille des textes du nouvel accueil, en pour cent de la taille normale (la jauge de ses reglages,
+    /// 21/12/2026, conv-3058). Bornee comme la jauge (web/src/accueil/nouveau/tailleTextes.ts).
+    /// </summary>
+    public int TailleTextes
+    {
+        get => tailleTextes ?? 100;
+        set => tailleTextes = Math.Clamp(value, 60, 120);
+    }
+    private int? tailleTextes;
+
+    /// <summary>
     /// Ancien reglage oui/non (avant le 18/11/2026). Relu une seule fois par
     /// <see cref="Charger"/> pour qu'un poste reste en sombre apres la mise a
     /// jour, puis efface : il n'est plus jamais ecrit.
@@ -812,7 +823,7 @@ public sealed class AccueilEtat
     /// <summary>Les proprietes de cet etat qui sont des preferences de l'agent (nom = nom de la propriete).</summary>
     public static readonly IReadOnlyList<string> Preferences =
     [
-        nameof(Theme), nameof(Panneaux), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
+        nameof(Theme), nameof(Panneaux), nameof(TailleTextes), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
         nameof(OngletsVue), nameof(OngletActif), nameof(VuesDetachees), nameof(AffairesDesOnglets),
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),

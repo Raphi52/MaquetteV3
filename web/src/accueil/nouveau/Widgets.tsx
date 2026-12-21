@@ -242,6 +242,8 @@ interface ProprietesCadre {
   large: number
   haut: number
   u: number
+  /** La taille des textes (1 : normale). Le cadre et le cadran n'en dependent pas : l'interieur en montre plus, ou moins. */
+  lettre: number
   vue: NouvelAccueilVue
   heure: number
   /** Ce qu'on lui fait : on le deplace, on tire son bord, on vient de le lacher (il rebondit sur sa case), ou rien. */
@@ -254,14 +256,16 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ ou, large, haut, u, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const { id } = ou, w = WIDGETS[id]!, { dessin, ratio } = DESSINS[id]!, plan = planDe(large, haut), [dl, dh] = tailleDessin(ratio, plan.rayon)
+const Cadre = memo(function Cadre({ ou, large, haut, u, lettre, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+  const { id } = ou, w = WIDGETS[id]!, { dessin, ratio } = DESSINS[id]!, plan = planDe(large, haut, lettre), [dl, dh] = tailleDessin(ratio, plan.rayon)
   const carte = useRef<HTMLElement>(null), corps = useRef<HTMLDivElement>(null)
   useContour(carte, u)
   const parts = w.parts?.(vue, heure) ?? [], { visee, gardee, survol, choisir } = useVisee(parts, corps)
-  const mini = large < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, exemple = !mini && w.exemple?.(vue)
+  const mini = large / lettre < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, ligne = (large - plan.titre - 1.05) / lettre
+  // « exemple » s'efface quand il ne resterait plus assez de ligne pour le titre.
+  const exemple = !mini && w.exemple?.(vue) && w.court.length * .5 + (nombre === null ? 0 : 2.2) + 4.1 <= ligne
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
-  const nom = w.nom.length * .59 > large - plan.titre - 1.05 - (nombre === null ? 0 : 2.8) - (exemple ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
+  const nom = w.nom.length * .59 > ligne - (nombre === null ? 0 : 2.8) - (exemple ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
   // Sous le rond, les comptes ; s'ils ne tiennent pas tous, les plus pressants.
   const comptes = w.comptes === false ? [] : parts.slice(0, plan.comptes.place), detail = parts.map((p) => `${p.nombre} ${p.nom}`).join(', ')
   const rond = <><Cadran parts={parts} rayon={plan.rayon} visee={visee} />{dessin}</>
@@ -375,7 +379,7 @@ class Rangement extends Component<{ ordre: string, zone: RefObject<HTMLDivElemen
   override render() { return this.props.children }
 }
 
-export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir }: { vue: NouvelAccueilVue, grille: GestesGrille, note: GestesNote, maintenant: Date, agir: (a: Action) => void }) {
+export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lettre, agir }: { vue: NouvelAccueilVue, grille: GestesGrille, note: GestesNote, maintenant: Date, lettre: number, agir: (a: Action) => void }) {
   const zone = useRef<HTMLDivElement>(null), taille = useTaille(zone), vueDe = useVuesStables(vue)
   const [prise, prendre] = useState<Prise | null>(null), arreter = useRef<() => void>(() => undefined)
   // Celui qu'on vient de lacher : il reste devant ses voisins le temps de rebondir.
@@ -443,7 +447,7 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir
       {lecture.map(({ id }) => {
         const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
         return (
-          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} u={taille.u} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} u={taille.u} lettre={lettre} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,

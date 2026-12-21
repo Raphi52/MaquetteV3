@@ -1,10 +1,12 @@
-// LES REGLAGES communs aux deux accueils (conv-2630) : le theme -- il donne au nouvel accueil son fond et ses couleurs --
-// et l'interrupteur « Ancien accueil ». Le nouvel accueil les ouvre dans ce panneau ; l'ancien les a en tete du sien
+// LES REGLAGES des deux accueils (conv-2630) : le theme -- il donne au nouvel accueil son fond et ses couleurs --, les
+// panneaux et l'interrupteur « Ancien accueil ». Le nouvel accueil les ouvre dans ce panneau, ou les vignettes choisissent le
+// theme et une jauge la taille des textes (conv-3058) ; l'ancien, sans vignettes, a la liste des themes en tete du sien
 // (Entete.tsx), au-dessus de ses tuiles. Memes classes que ce panneau-la (rig-accueil.css).
 
 import { Liste } from '../Liste'
 import { FONDS } from '../fond/themes'
 import { arreter, type GesteAccueil, type MatierePanneaux, type PanneauTuilesVue } from '../types'
+import { TAILLE } from './tailleTextes'
 
 // Une seule image pour toutes les vignettes, dans l'ordre de FONDS : « npm run fonds -- --vignettes » la refait depuis les
 // vrais fonds. Seul le fond choisi occupe la carte graphique.
@@ -37,6 +39,7 @@ function ApercusThemes({ panneau, geste }: { panneau: PanneauTuilesVue, geste: G
   )
 }
 
+/** La liste des themes, pour l'ancien accueil. */
 export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, geste: GesteAccueil }) {
   return (
     <label className="rig-saisie-champ rig-tuiles-panneau__theme">
@@ -45,6 +48,26 @@ export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, gest
         {panneau.themes.map((t) => <option key={t.code} value={t.code}>{t.libelle}</option>)}
       </Liste>
     </label>
+  )
+}
+
+const CRANS = Array.from({ length: (TAILLE.max - TAILLE.min) / TAILLE.pas + 1 }, (_, i) => TAILLE.min + i * TAILLE.pas)
+
+/** La jauge de la taille des textes : des barres qui montent, du petit « A » au grand. On la tire, on clique une barre, ou les
+ *  fleches ; pendant qu'on la tire, le reste du panneau s'efface pour laisser voir les widgets (rig-nouvel-accueil.css). */
+function JaugeTextes({ taille, changer }: { taille: number, changer: (taille: number) => void }) {
+  return (
+    <div className="na-taille">
+      <span className="rig-saisie-champ__libelle" id="rig-taille-titre">Taille des textes</span>
+      <b aria-hidden="true">A</b>
+      <span className="na-taille__jauge">
+        {CRANS.map((c, i) => <i key={c} className={c === taille ? 'na-taille__pleine na-taille__ici' : c < taille ? 'na-taille__pleine' : ''} style={{ height: `${30 + 70 * i / (CRANS.length - 1)}%` }} aria-hidden="true" />)}
+        <input type="range" min={TAILLE.min} max={TAILLE.max} step={TAILLE.pas} value={taille} aria-labelledby="rig-taille-titre" aria-valuetext={`${taille} %`}
+               onChange={(e) => changer(Number(e.target.value))} />
+      </span>
+      <b aria-hidden="true">A</b>
+      <button type="button" title="Revenir à la taille normale" disabled={taille === TAILLE.normale} onClick={() => changer(TAILLE.normale)}>{taille} %</button>
+    </div>
   )
 }
 
@@ -81,7 +104,7 @@ export function BasculeAccueil({ ancien, geste }: { ancien: boolean, geste: Gest
   )
 }
 
-export function Reglages({ panneau, ancien, geste }: { panneau: PanneauTuilesVue, ancien: boolean, geste: GesteAccueil }) {
+export function Reglages({ panneau, taille, changerTaille, geste }: { panneau: PanneauTuilesVue, taille: number, changerTaille: (taille: number) => void, geste: GesteAccueil }) {
   return (
     <>
       {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
@@ -89,9 +112,9 @@ export function Reglages({ panneau, ancien, geste }: { panneau: PanneauTuilesVue
       <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Réglages de l'accueil" onMouseDown={arreter}>
         <ApercusThemes panneau={panneau} geste={geste} />
         <div className="na-options">
-          <ChoixTheme panneau={panneau} geste={geste} />
+          <JaugeTextes taille={taille} changer={changerTaille} />
           <ChoixPanneaux panneau={panneau} geste={geste} />
-          <BasculeAccueil ancien={ancien} geste={geste} />
+          <BasculeAccueil ancien={false} geste={geste} />
         </div>
       </div>
     </>

@@ -60,7 +60,7 @@ describe('le nouvel accueil', () => {
     expect(un('.na-attente')).toBeNull()
   })
 
-  it('les reglages : le theme, et « Ancien accueil » qui rend l\'ancien ; l\'ancien a le meme interrupteur', () => {
+  it('les reglages : la jauge a la place de la liste des themes, et « Ancien accueil » qui rend l\'ancien ; l\'ancien a la liste et le meme interrupteur', () => {
     const ouverte = (nouveau: VuePlanAccueil['nouveau']) => {
       const vue = vuePlan({ nouveau: nouveau ?? null })
       vue.entete.panneauOuvert = true
@@ -68,15 +68,40 @@ describe('le nouvel accueil', () => {
       return vue
     }
     const { un, gestes, redessiner } = rendre('clair', ouverte(nouvelAccueil()))
-    fireEvent.change(un('#rig-choix-theme'), { target: { value: 'sombre' } })
+    expect([un('#rig-choix-theme'), un('.na-taille') !== null]).toEqual([null, true])
     expect(un('.rig-tuiles-panneau').textContent).not.toContain('Activite')
     const bascule = () => [...un('.rig-tuiles-panneau').querySelectorAll<HTMLElement>('.rig-bascule')].find((b) => b.textContent!.includes('Ancien accueil'))!
     expect(bascule().getAttribute('aria-pressed')).toBe('false')
     fireEvent.click(bascule())
     redessiner(ouverte(null))
     expect(bascule().getAttribute('aria-pressed')).toBe('true')
+    expect([un('#rig-choix-theme') !== null, un('.na-taille')]).toEqual([true, null])
     fireEvent.click(bascule())
-    expect(gestes()).toEqual([['theme', 'sombre'], ['ancienAccueil', null], ['ancienAccueil', null]])
+    expect(gestes()).toEqual([['ancienAccueil', null], ['ancienAccueil', null]])
+  })
+
+  it('la jauge de la taille des textes : la page la prend tout de suite, le choix part, et le nombre ramene a 100 %', () => {
+    const vue = (tailleTextes: number) => {
+      const v = vuePlan({ nouveau: nouvelAccueil({ tailleTextes }) })
+      v.entete.panneauOuvert = true
+      v.entete.panneau = panneauTuiles()
+      return v
+    }
+    const { container, un, gestes, redessiner } = rendre('clair', vue(100))
+    const jauge = un('.na-taille input') as HTMLInputElement, retour = un('.na-taille button') as HTMLButtonElement
+    const lettre = () => un('.rig-na').style.getPropertyValue('--na-lettre'), pleines = () => container.querySelectorAll('.na-taille__pleine').length
+    expect([jauge.min, jauge.max, jauge.step, jauge.value, jauge.getAttribute('aria-valuetext')]).toEqual(['60', '120', '5', '100', '100 %'])
+    expect([container.querySelectorAll('.na-taille__jauge i').length, pleines(), lettre(), retour.disabled]).toEqual([13, 9, '1', true])
+    fireEvent.change(jauge, { target: { value: '75' } })
+    expect([lettre(), pleines(), retour.textContent, gestes()]).toEqual(['0.75', 4, '75 %', [['tailleTextes', 75]]])
+    // Une vue partie avant le choix ne le defait pas ; celle qui le porte le confirme, et la suivante a la main.
+    redessiner(vue(100))
+    expect(lettre()).toBe('0.75')
+    redessiner(vue(75))
+    redessiner(vue(90))
+    expect(lettre()).toBe('0.9')
+    fireEvent.click(retour)
+    expect([lettre(), gestes().at(-1)]).toEqual(['1', ['tailleTextes', 100]])
   })
 
   it('les panneaux se choisissent a cote du theme : le choix part, il est montre, et le verre habille l\'accueil', () => {

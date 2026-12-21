@@ -71,6 +71,7 @@ export function nouvelAccueil(partiel: Partial<NouvelAccueilVue> = {}): NouvelAc
     mesures: [{ libelle: 'Dossiers traités', valeur: '4 / 11', part: 36, statut: 'alerte', objectif: 82, objectifTexte: 'obj. 9', atteinte: 44 }],
     widgets: widgets(),
     panneaux: 'theme',
+    tailleTextes: 100,
     ...partiel,
   }
 }

@@ -1253,6 +1253,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "fermer": return new(DemandeAccueil.Fermer);
             case "theme": ChoisirTheme(Texte(valeur)); return new(DemandeAccueil.ThemeChange, Theme);
             case "panneaux": Etat.Panneaux = Texte(valeur) ?? "theme"; Etat.Enregistrer(); return null;
+            case "tailleTextes": Etat.TailleTextes = Entier(valeur); Etat.Enregistrer(); return null;
             // --- Rond de profil
             case "profil": PanneauProfilOuvert = !PanneauProfilOuvert; return null;
             case "fermerProfil": PanneauProfilOuvert = false; return null;
@@ -1467,7 +1468,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), Panneaux = Etat.Panneaux };
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), Panneaux = Etat.Panneaux, TailleTextes = Etat.TailleTextes };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {
