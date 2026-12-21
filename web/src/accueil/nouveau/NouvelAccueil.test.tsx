@@ -32,6 +32,14 @@ describe('le nouvel accueil', () => {
     expect(container.querySelector('.rig-fond-theme')).toBe(fond)
   })
 
+  it('couvert par un écran, l’accueil le dit à sa feuille (la peinture passe sous les onglets)', () => {
+    const vue = vuePlan({ nouveau: nouvelAccueil() }), geste = vi.fn()
+    const { container, rerender } = render(<Accueil vue={vue} geste={geste} couvert />)
+    expect(container.querySelector('.rig-na')!.classList.contains('rig-na--couvert')).toBe(true)
+    rerender(<Accueil vue={vue} geste={geste} couvert={false} />)
+    expect(container.querySelector('.rig-na')!.classList.contains('rig-na--couvert')).toBe(false)
+  })
+
   it('remplace le menu de gauche et les tuiles ; sans lui, l\'ancien accueil revient', () => {
     const { un, titre, redessiner } = rendre()
     expect([un('.rig-menu'), un('.rig-plan')]).toEqual([null, null])

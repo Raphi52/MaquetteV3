@@ -74,6 +74,10 @@
 .rig-barre ~ .rig-na.rig-na--tableau.rig-na--nuit .na-page::before {
   background: linear-gradient(rgba(var(--na-voile), .08), rgba(var(--na-voile), .38) var(--rig-bandeau-h), rgba(var(--na-voile), .54) calc(var(--rig-bandeau-h) + var(--na-u) * 6), rgba(var(--na-voile), .28) calc(var(--rig-bandeau-h) + var(--na-u) * 8.6), rgba(var(--na-voile), 0));
 }
+/* Un ecran ouvert couvre l'accueil sous le bandeau (86 px de Jarvitel et des onglets) : sa toile vivante s'arrete, et
+   sa seule couleur unie y faisait une bande pleine au-dessus de Commandes web, de Correction d'instance... (conv-3024).
+   La peinture du theme y reste, calee sur la fenetre comme celle de l'ecran (rig-accueil.css) ; sans peinture, la couleur. */
+.rig-na.rig-na--couvert { background: var(--rig-peinture) 50% 50% / cover no-repeat fixed, rgb(var(--na-voile)); }
 /* Sans poids (:where) : un bouton venu d'ailleurs (la palette, les reglages) garde sa propre ecriture. */
 :where(.na-page) button { font: inherit; color: inherit; border: 0; background: none; text-align: inherit; cursor: pointer; }
 .na-page button:focus-visible { outline: calc(var(--na-u) * .18) solid var(--na-accent); outline-offset: calc(var(--na-u) * .15); }

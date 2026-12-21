@@ -46,7 +46,7 @@ export function NouvelAccueil({ vue: { entete, comptes }, nouveau, theme, couver
   if (!couvert && !dejaAffiche) marquerAffiche(true)
 
   return (
-    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}`} style={habit.style}>
+    <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={habit.style}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
       {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
       {dejaAffiche && <div className="na-page">

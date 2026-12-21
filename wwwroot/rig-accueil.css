@@ -3791,7 +3791,9 @@
 .rig-tcw::before, .rig-vged::before, .rig-eg::before, .rig-fenetre-peinte::before,
 .rig-proc:not(:has(> :is(.rig-tcw, .rig-eg, .rig-vged)))::before {
   content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
-  background: var(--rig-peinture) 50% 50% / cover no-repeat;
+  /* Calee sur la FENETRE (fixed), comme celle que l'accueil couvert garde sous Jarvitel et les onglets (.rig-na--couvert,
+     rig-nouvel-accueil.css) : les deux se raccordent sans couture a la lisiere du bandeau (21/12/2026, conv-3024). */
+  background: var(--rig-peinture) 50% 50% / cover no-repeat fixed;
 }
 /* Le reflet et la trame fine posee sur la peinture (maquette 6), dans la surface du theme ; le bas s'assombrit dans son texte. */
 .rig-tcw::after, .rig-vged::after, .rig-eg::after, .rig-fenetre-peinte::after,

@@ -96,4 +96,13 @@ describe('Onglets : le dessin de l\'operation', () => {
     expect(nouvelAccueilCss).toContain('.rig-barre ~ .rig-na')
     expect(nouvelAccueilCss).toContain('margin-top: calc(var(--rig-bandeau-h) * -1)')
   })
+
+  it('un écran ouvert garde la peinture du thème derrière Jarvitel et les onglets, alignée sur celle de l’écran', () => {
+    const accueilCss = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
+    const nouvelAccueilCss = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-nouvel-accueil.css'), 'utf8')
+    // L'accueil couvert ne laisse plus sa couleur unie sous le bandeau : il y pose la peinture.
+    expect(nouvelAccueilCss).toMatch(/\.rig-na--couvert\s*\{[^}]*var\(--rig-peinture\)[^}]*fixed/)
+    // Les deux peintures se calent sur la fenêtre, pas sur leur boîte : aucune couture sous les onglets.
+    expect(accueilCss).toMatch(/background: var\(--rig-peinture\) 50% 50% \/ cover no-repeat fixed;/)
+  })
 })
