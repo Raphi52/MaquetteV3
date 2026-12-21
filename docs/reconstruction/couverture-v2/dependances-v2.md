@@ -35,7 +35,9 @@ les écrans touchés avec la base V2 du greffe absente.
 
 | | Fichiers | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Endroits relevés | 102 | 59 | 24 | 0 | 19 | 71,1 % |
+| Endroits relevés | 104 | 60 | 24 | 0 | 20 | 71,4 % |
+
+Re-mesuré le 21/12/2026 au lot 2 du plan-e7d4ca9f (`.\tests.ps1 CouvertureV2 -Detail`, code 0) : 104 ; 60 / 24 / 0 / 20 ; 71,4 % ; reste 24 (20 P1, 4 P2). `Base/v2/pont-v3.sql` passe « couvert » (retiré de la base V3 par le nouveau `Base/v2/coupure.sql`, ligne « sans objet ») ; `BodaccV2.cs`, `PassageCfeV2.cs` et `MessagesBatchV2.cs` restent « partiel » : leur suite (envoi BODACC éteint par défaut et retours DILA, liasse CFE REGENT et EdiCfe, Kbis XML complet et corrections internes) n'est pas refaite par ce lot.
 
 Re-mesuré le 20/12/2026 sur le code réuni de la passe 3 (lot 9 du plan-5c192605, commit `a217d3f1`, `.\tests.ps1 CouvertureV2 -Detail`, code 0) : mêmes chiffres, reste 24 (20 P1, 4 P2). La ligne `BodaccV2.cs` est réécrite (XML et bordereau faits par la V3 depuis le lot 5 de la passe 3) et reste « partiel ».
 
@@ -55,11 +57,12 @@ Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 Couvert
 |---|---|---|---|---|---|---|
 | Base/v2/bascule.sql | script de la base V2 | sans objet | `Base/v2/bascule.sql` : bascule de la numérotation d'un greffe vers la V3 (bêta) | au passage ou pendant la bêta | — | — |
 | Base/v2/CHERCHER_NUMERO.sql | script de la base V2 | sans objet | `Base/v2/CHERCHER_NUMERO.sql` : corps posé dans la base V2 (bêta) | au passage ou pendant la bêta | — | — |
+| Base/v2/coupure.sql | script de la base V2 | sans objet | `Base/v2/coupure.sql` : coupure de la base V2 côté V3 (lot 2 du plan-e7d4ca9f) : retire de la base V3 le pont de pont-v3.sql (déclencheurs, vue num.EcartsV2, synonyme num.NumeroMetierV2) quand la base V2 est hors ligne ou absente ; refuse (51024) tant qu'elle est en ligne | au passage ou pendant la bêta | — | — |
 | Base/v2/echecs.sql | script de la base V2 | sans objet | `Base/v2/echecs.sql` : relevé des échecs de numérotation (lecture seule) | au passage ou pendant la bêta | — | — |
 | Base/v2/fin-de-beta.sql | script de la base V2 | sans objet | `Base/v2/fin-de-beta.sql` : fin de la bêta : rend ses programmes à la V2 | au passage ou pendant la bêta | — | — |
 | Base/v2/GENERER_NUMERO.sql | script de la base V2 | sans objet | `Base/v2/GENERER_NUMERO.sql` : corps posé dans la base V2 : la V2 demande ses numéros à la V3 (bêta) | au passage ou pendant la bêta | — | — |
 | Base/v2/pont-v2.sql | script de la base V2 | sans objet | `Base/v2/pont-v2.sql` : pont côté V2 (schéma rigv3 de la base V2, bêta) | au passage ou pendant la bêta | — | — |
-| Base/v2/pont-v3.sql | script de la base V2 | partiel | `Base/v2/pont-v3.sql` : pont côté V3 : chaque numéro attribué par la V3 est recopié dans la base V2, même transaction (NUM-006) ; à retirer (fin-de-beta.sql) avant de couper la base V2 | à chaque numéro attribué par la V3 | 9 (P1) | — |
+| Base/v2/pont-v3.sql | script de la base V2 | couvert | `Base/v2/pont-v3.sql` : pont côté V3 posé par bascule.sql : chaque numéro attribué par la V3 est recopié dans NUMERO_METIER de la base V2, même transaction (NUM-006), tant que la V2 vit. Base V2 coupée, ses déclencheurs faisaient échouer chaque attribution de la V3 (erreur 942, mesuré) et rien ne les retirait hors retour arrière (fin-de-beta.sql ne touche que la base V2). Depuis le lot 2 du plan-e7d4ca9f, `Base/v2/coupure.sql` les retire de la base V3 une fois la base V2 hors ligne ou supprimée (refus 51024 tant qu'elle est en ligne) : la V3 numérote alors sans la base V2 et pont-v3.sql n'est plus appelé. Preuve : `tests/NumerotationV2Check/Program.cs` section « coupure » (refus en ligne, échec 942 sans coupure, numéro donné après, rejeu sans effet), `.\tests.ps1 NumerotationV2` = 0 le 21/12/2026. Reste au jour J : jouer coupure.sql juste après la mise hors ligne de chaque base V2 (lot 6/7) | au passage ou pendant la bêta ; jusqu'à la coupure | — | — |
 | Base/v2/recopie-v2.sql | script de la base V2 | sans objet | `Base/v2/recopie-v2.sql` : préparation de la base V2 pour la recopie continue (gardée par le plan) | au passage ou pendant la bêta | — | — |
 | Base/v2/releve-appelants.sql | script de la base V2 | sans objet | `Base/v2/releve-appelants.sql` : relevé des appelants de CHERCHER_NUMERO (lecture seule) | au passage ou pendant la bêta | — | — |
 | Base/v2/RESTITUER_NUMERO.sql | script de la base V2 | sans objet | `Base/v2/RESTITUER_NUMERO.sql` : corps posé dans la base V2 (bêta) | au passage ou pendant la bêta | — | — |

@@ -1166,6 +1166,38 @@ try
         $"meme fin de beta repoussee (« {refusArchive2?.Message} ») ; la V2 continue de demander a la V3");
     Reste("NUM-022 T02 / NUM-002 T04 : jouer bascule.sql sur les 40 bases au passage de chacune, fin-de-beta.sql sur les 3 bases beta le jour J -- " +
           "hors poste (pas de droit d'ecriture sur les serveurs des greffes)");
+
+    // =================================================================================================
+    // COUPURE DE LA BASE V2 (lot 2 du plan-e7d4ca9f, 21/12/2026) : Base\v2\coupure.sql retire le pont de pont-v3.sql
+    // =================================================================================================
+    // Apres la fin de la beta, les declencheurs de pont-v3.sql ecrivent toujours dans NUMERO_METIER de la V2 a chaque
+    // attribution de la V3. Refus tant que la V2 est en ligne (jumeau : accepte hors ligne) ; base V2 coupee sans le
+    // script, la V3 ne numerote plus (la dependance) ; apres le script, elle numerote sans la V2 ; rejoue, rien a faire.
+    const string attribuer = "DECLARE @n varchar(40); EXEC num.Attribuer @Type = 'RC1', @Numero = @n OUTPUT, @Annee = 2026; SELECT @n;";
+    const string objetsPont = "SELECT COUNT(*) FROM sys.objects WHERE name IN ('TR_Compteur_RecopieV2', 'TR_NumeroRendu_RecopieV2', 'NumeroMetierV2', 'EcartsV2');";
+    var coupureEnLigne = await ScriptRefuse("coupure.sql", Variables());
+    var pontApresRefus = await Valeur<int>(cxV3, objetsPont);
+    var avantCoupure = await Valeur<string>(cxV3, attribuer);
+    SqlConnection.ClearAllPools();
+    await Executer(cxMaster, $"ALTER DATABASE [{v2.Nom}] SET OFFLINE WITH ROLLBACK IMMEDIATE;");
+    string? sansCoupure = null;
+    try { await Valeur<string>(cxV3, attribuer); }
+    catch (SqlException e) { sansCoupure = $"{e.Number} {e.Message}"; }
+    var coupure = await Script("coupure.sql", Variables());
+    var pontApres = await Valeur<int>(cxV3, objetsPont);
+    var apresCoupure = await Valeur<string>(cxV3, attribuer);
+    var coupureRejouee = await Script("coupure.sql", Variables());
+    Exiger(coupureEnLigne?.Number == 51024 && coupureEnLigne.Message.Contains("encore en ligne") && pontApresRefus == 4 && avantCoupure is { Length: > 0 },
+        $"coupure.sql refusee (51024) tant que la base V2 est en ligne, pont intact ({pontApresRefus}/4), la V3 numerote et recopie ({avantCoupure}) : " +
+        $"« {coupureEnLigne?.Message} »");
+    Exiger(sansCoupure is not null,
+        $"la dependance : base V2 hors ligne et pont de pont-v3.sql en place, num.Attribuer de la V3 echoue (« {sansCoupure} »)");
+    Exiger(pontApres == 0 && apresCoupure is { Length: > 0 } && apresCoupure != avantCoupure
+           && coupure.Messages.Any(m => m.StartsWith("Coupure faite : 4 objet(s)"))
+           && coupureRejouee.Messages.Any(m => m.Contains("rien à faire")),
+        $"coupure.sql, base V2 hors ligne : le pont est retire ({pontApres} objet restant), la V3 numerote sans la base V2 ({apresCoupure}) ; " +
+        $"rejouee : « {coupureRejouee.Messages.FirstOrDefault()} »");
+    await Executer(cxMaster, $"ALTER DATABASE [{v2.Nom}] SET ONLINE;");
 }
 catch (Exception e)
 {
@@ -1181,6 +1213,7 @@ finally
     {
         await Executer(cxMaster,
             $"IF DATABASEPROPERTYEX(N'{v3.Nom}', 'Status') = 'OFFLINE' ALTER DATABASE [{v3.Nom}] SET ONLINE; " +
+            $"IF DATABASEPROPERTYEX(N'{v2.Nom}', 'Status') = 'OFFLINE' ALTER DATABASE [{v2.Nom}] SET ONLINE; " +
             $"IF DATABASEPROPERTYEX(N'{v3.Nom}', 'Status') = 'RESTORING' RESTORE DATABASE [{v3.Nom}] WITH RECOVERY; " +
             $"IF DATABASEPROPERTYEX(N'{v3.Nom}', 'UserAccess') <> 'MULTI_USER' ALTER DATABASE [{v3.Nom}] SET MULTI_USER WITH ROLLBACK IMMEDIATE;");
     }
