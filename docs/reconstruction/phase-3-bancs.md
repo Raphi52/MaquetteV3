@@ -100,3 +100,24 @@ Commits du lot : `64080f34` (fusion de main), `e27e6519` (Ged, Saisie, SimuEdi),
 `decd5f94` (reprise sur origin `1e3c4d07`, sans conflit), `f0f172bc` (fusion de main `f1da50b8`, lot 24, avant de rendre).
 `dependances-v2.md` : le conflit de `64080f34` est revenu à la fusion de `f1da50b8`. Il était déjà tranché dans main par le lot 24
 (`9a62679a`, re-mesure 110 ; 63 / 27 / 0 / 20) : version de main prise telle quelle. `CouvertureV2Check` est le banc du lot suivant.
+
+### Intégration dans main (lot 28, 21/12/2026)
+
+Le contrôle final d'Autowin avait refusé le lot 25 à tort : son travail est resté sur `autowin/recovery/run-2acb3fbadf24-1`
+(`c992eee2`). Le lot 28 le fait entrer tel quel, sans retoucher ses commits. Copie partie d'origin `7648ba37` (3 commits de plus
+qu'en `1e3c4d07` : `dc78ff1e`, `133588a4`, `7648ba37`), puis fusion **`071de2a5`** de `c992eee2`, qui contient main `f1da50b8`.
+Aucun conflit (`git merge-tree --write-tree` d'abord, puis la fusion). Contrôle : `git merge-base --is-ancestor c992eee2 HEAD` → 0.
+
+Rejoué sur `071de2a5`, un banc après l'autre :
+
+| Commande | Code | Détail |
+|---|---|---|
+| `.\compiler.ps1` | 0 | application, serveur, TypeScript |
+| `.\tests.ps1 GedCheck` | 0 | EditionsGedCheck 31 contrôles, GedCheck, PersistanceGedCheck |
+| `.\tests.ps1 SaisieCheck` | 0 | |
+| `.\tests.ps1 SimuEdiCheck` | 0 | |
+| `.\tests.ps1 EcransMainBaseCheck` | 0 | 745 OK, 0 échec, 119 s |
+| `.\tests.ps1 OngletsCheck` | 0 | |
+| `.\tests.ps1 SocleSupervisionCheck` | 0 | SOC-017 et SOC-011 |
+| `.\tests.ps1 SocleIdentiteCheck` | 1 | les 2 échecs SOC-001 CA08 et son jumeau (4 trouvées sur 2), et rien d'autre : le choix A/B/C ci-dessus, non tranché |
+| `npx vitest run src/accueil/nouveau/styles.test.ts src/accueil/nouveau/NouvelAccueil.test.tsx` (dans `web\`) | 0 | 22 tests ; le premier vient du lot 25, le second d'origin `133588a4` |
