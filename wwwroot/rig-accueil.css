@@ -2128,6 +2128,7 @@
 .rig-vged__milieu > .rig-vged__donnees { flex: 1 1 0; min-height: 0; }
 /* Un dossier du greffe dont les informations ne sont pas (encore) lues : la colonne le dit. */
 .rig-vged__avis { padding: var(--rig-esp-4); display: flex; flex-direction: column; align-items: flex-start; gap: var(--rig-esp-2); }
+.rig-vged__avis-tete { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: var(--rig-esp-2); }
 .rig-vged__avis p { margin: 0; max-width: 60ch; color: var(--rig-texte-2); }
 .rig-vged__avis--panne p, .rig-vged__avis--inconnu p { color: var(--rig-texte); }
 /* L'HISTORIQUE DES PIECES (web/src/plan/Historique.tsx), le second panneau de la colonne de suivi, sous le fil : la
@@ -5863,7 +5864,8 @@ button.rig-int__tete:hover .rig-int__onglet,
    un troisieme dessin. */
 .rig-vged .rig-apercu__actions .rig-bouton,
 .rig-vged .rig-guide__entete .rig-guide__fermer,
-.rig-vged .rig-guide__controle .rig-guide__fermer {
+.rig-vged .rig-guide__controle .rig-guide__fermer,
+.rig-vged .rig-vged__avis-tete .rig-guide__fermer {
   height: 28px; min-width: 28px; box-sizing: border-box; margin: 0; padding: 0 10px;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
   border: 1px solid var(--rig-bord-faible); border-radius: 8px; box-shadow: none;
@@ -5871,11 +5873,13 @@ button.rig-int__tete:hover .rig-int__onglet,
 }
 .rig-vged .rig-apercu__actions .rig-bouton--icone,
 .rig-vged .rig-guide__entete .rig-guide__fermer,
-.rig-vged .rig-guide__controle .rig-guide__fermer { width: 28px; padding: 0; font-size: 16px; }
+.rig-vged .rig-guide__controle .rig-guide__fermer,
+.rig-vged .rig-vged__avis-tete .rig-guide__fermer { width: 28px; padding: 0; font-size: 16px; }
 .rig-vged .rig-apercu__actions .rig-bouton--icone svg { width: 16px; height: 16px; }
 .rig-vged .rig-apercu__actions .rig-bouton:hover,
 .rig-vged .rig-guide__entete .rig-guide__fermer:hover,
-.rig-vged .rig-guide__controle .rig-guide__fermer:hover { background: var(--rig-fond-2); color: var(--rig-texte); border-color: var(--rig-bord); }
+.rig-vged .rig-guide__controle .rig-guide__fermer:hover,
+.rig-vged .rig-vged__avis-tete .rig-guide__fermer:hover { background: var(--rig-fond-2); color: var(--rig-texte); border-color: var(--rig-bord); }
 /* Imprimer reste l'action premiere du document : il prend l'accent. */
 .rig-vged .rig-apercu__actions .rig-bouton--fort {
   color: var(--rig-accent); border-color: color-mix(in srgb, var(--rig-accent) 55%, transparent);
