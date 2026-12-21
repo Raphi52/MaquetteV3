@@ -1,8 +1,7 @@
 using System.Globalization;
-using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
-using RigV3.Contrats.Numerotation;
+using RigV3.Serveur.Socle.Arrivees;
 using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransMain;
@@ -27,10 +26,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     le refuse (RIG v2 n'a pas de message : la valeur n'est pas dans la liste).
 /// LA DATE : celle de la saisie à minuit quand l'agent en choisit une autre que le jour (le Ult_Date de RIG v2 porte une date seule,
 /// :52, :67-75) ; le jour même, l'instant de la création (CreateArrivee, :33). Le numéro est toujours celui du jour de la saisie (:34).
-/// NON REPRIS (nommés, compte rendu du lot 7) : la DEMANDE du processus ARRIVEE et l'AFFAIRE créée au chargement (OPE_ARRIVEE.cs:55-56,
-/// PROC_ARRIVEE._SauverDemandeArrivee :171-176), puis les demandes saisies sous l'arrivée (OPE_DEMANDE, jusqu'à 99) et leurs éditions
-/// (attestation provisoire de dépôt, bordereau de numérisation : PROC_ARRIVEE.DoGenererLesDemandesEditions :77-130) : ce geste
-/// enregistre l'arrivée seule, comme la V2 l'écrit au chargement de la saisie.
+/// L'ARRIVÉE SEULE : la demande du processus ARRIVEE, l'affaire du pli, les demandes saisies sous l'arrivée et leurs éditions sont le
+/// geste « Enregistrer un pli » (TRA-004, lot 6 du plan-78e3a1ea : Serveur/Socle/Arrivees/PlisArrivee.cs, route RoutesArrivees.Plis), que
+/// l'écran emploie ; ce geste-ci reste pour ses bancs (EcransMainBaseCheck lot 7, sonde PROC_ARRIVEE du parcours complet) et partage
+/// avec le pli le mode, la date et le numéro (PlisArrivee.ModeAsync, Instant, CreerArriveeAsync).
 /// TRACE : famille « demande », « a cree ».
 /// </summary>
 public static class EcritureArrivee
@@ -50,46 +49,26 @@ public static class EcritureArrivee
     /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Creer];
 
-    /// <summary>Enregistre l'arrivée du mode et de la date saisis (Valeurs du geste).</summary>
+    /// <summary>Enregistre l'arrivée du mode et de la date saisis (Valeurs du geste), par les règles du pli (Socle/Arrivees/PlisArrivee.cs :
+    /// mode, date, numéro ARRD du jour) -- la saisie complète, avec ses demandes, est RoutesArrivees.Plis (TRA-004).</summary>
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var mode = (Valeur(geste, RoutesArrivee.ChampMode) is { Length: > 0 } m ? m : ModeParDefaut).ToUpperInvariant();
-        DateTime? date = null;
+        DateOnly? date = null;
         if (Valeur(geste, RoutesArrivee.ChampDate) is { Length: > 0 } texte)
         {
-            if (!DateTime.TryParseExact(texte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
+            if (!DateOnly.TryParseExact(texte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
                 return IssueGeste.Refuser($"« {RoutesArrivee.ChampDate} » n'est pas une date : {texte}.");
             date = d;
         }
+        var (mode, libelle, refus) = await PlisArrivee.ModeAsync(geste, Valeur(geste, RoutesArrivee.ChampMode), ct);
+        if (refus is not null) return IssueGeste.Refuser(refus);
+        var instant = PlisArrivee.Instant(geste.Maintenant, date);
+        var (arrivee, refusNumero) = await PlisArrivee.CreerArriveeAsync(geste, mode!, instant, ct);
+        if (arrivee is null) return IssueGeste.Refuser(refusNumero!);
 
-        string libelle;
-        await using (var r = await geste.LireAsync(
-            "SELECT R_MODEARRIVE_LIBELLE_ECRAN FROM v2.MODE_ARRIVEE WHERE R_MODEARRIVE_VALEUR = @mode AND R_MODEARRIVE_UTILISABLE_SAISIE = 1",
-            ct, new SqlParameter("@mode", mode)))
-        {
-            if (!await r.ReadAsync(ct))
-                return IssueGeste.Refuser($"Le mode d'arrivée « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_ARRIVEE).");
-            libelle = FormeLigne.Texte(r, "R_MODEARRIVE_LIBELLE_ECRAN").Trim();
-        }
-
-        var maintenant = geste.Maintenant;
-        var n = await geste.AttribuerNumeroAsync(new DemandeNumero(Serie, maintenant.Year, maintenant.DayOfYear), ct);
-        if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
-            return IssueGeste.Refuser($"Numérotation {Serie} : {n.Message ?? "aucun numéro donné"} (code {n.Code}). L'arrivée n'est pas enregistrée.");
-
-        var instant = date is { } jour && jour.Date != maintenant.Date ? jour.Date : maintenant;
-        var id = await geste.InsererAsync("v2.ARRIVEE", "ARRV_ID_ARRV", new Dictionary<string, object?>
-        {
-            ["ARRV_NUM_ARRIVEE"] = n.Numero,
-            ["ARRV_MODE_ARRIVEE"] = mode,
-            ["ARRV_DATEHEURE"] = instant,
-            ["ARRV_CASE_COURRIER"] = CaseCourrier,
-            ["ARRV_PAIEMENT_JOINT"] = false,
-        }, ct);
-
-        var apres = new { Numero = n.Numero, Mode = mode, DateHeure = instant.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture), Case = CaseCourrier };
-        return IssueGeste.Ecrit($"Arrivée n°{n.Numero} enregistrée ({libelle}, {instant:dd/MM/yyyy}).", [n.Numero],
-            new TraceGeste("demande", $"l'arrivée {n.Numero}", id.ToString(CultureInfo.InvariantCulture), "a cree", null, apres));
+        var apres = new { arrivee.Numero, Mode = mode, DateHeure = instant.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture), Case = CaseCourrier };
+        return IssueGeste.Ecrit($"Arrivée n°{arrivee.Numero} enregistrée ({libelle}, {instant:dd/MM/yyyy}).", [arrivee.Numero],
+            new TraceGeste("demande", $"l'arrivée {arrivee.Numero}", arrivee.Id.ToString(CultureInfo.InvariantCulture), "a cree", null, apres));
     }
 
     private static string? Valeur(GesteEnCours geste, string cle)

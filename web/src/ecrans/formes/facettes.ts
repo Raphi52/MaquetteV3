@@ -6,11 +6,13 @@
 // Un etat, un groupe, une nature filtrent les lignes a l'ecran, comme les tuiles d'une File ; la liste etant plafonnee (« les 200 premieres
 // lignes sur 712 », dit au pied), une ANNEE part en plus chercher dans la base tant qu'aucun texte ne s'y cherche : « 2023 » ecrit dans le
 // champ y trouvait deja tous les dossiers de 2023. Une base qui ne cherche pas dans les numeros ne rend rien : l'annee reste a l'ecran.
+// L'ECRAN OUVERT SUR UN GROUPE (GroupeOuvert, une entree du menu a groupe ; plan-2e5c5f29, lot 1) : la puce de ce groupe est posee d'office,
+// l'agent la retire comme une autre. Un groupe que le descripteur ne porte pas n'est pas pose.
 
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { normaliser, type Facette } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
-import { etatDe, teinteEtat, teinteGroupe, useRecherche, type LignesTenues, type LigneTenue, type Saisies } from './commun'
+import { GroupeOuvert, etatDe, teinteEtat, teinteGroupe, useRecherche, type LignesTenues, type LigneTenue, type Saisies } from './commun'
 
 type Genre = 'etat' | 'groupe' | 'annee' | 'nature'
 
@@ -50,7 +52,9 @@ export function useRechercheEtFacettes(d: DescripteurEcranVue, lues: LignesTenue
   facettes: Facette[]
 } {
   const { vue, cherchee } = lues
-  const [poses, poser] = useState<Partial<Record<Genre, string>>>({})
+  const groupeOuvert = useContext(GroupeOuvert)
+  const [poses, poser] = useState<Partial<Record<Genre, string>>>(() =>
+    groupeOuvert !== null && d.groupes.includes(groupeOuvert) ? { groupe: groupeOuvert } : {})
   const [anneeAuDehors, poserAnneeAuDehors] = useState(false)
   const annee = poses.annee
   const anneeEnBase = annee !== undefined && vue?.recherche === true && texte.trim() === '' && !anneeAuDehors

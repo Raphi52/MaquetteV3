@@ -1,0 +1,110 @@
+# « Ordonnances du juge-commissaire » (PROC_ORDOJC, lot 3 du plan-2e5c5f29, 21/12/2026) : rendre une SERIE d'ordonnances du juge-commissaire en un geste.
+# Donnees : Apres/PROC_ORDOJC.sql (posees juste avant ces gestes). Constats (a), (b), (c) et sources : en tete de
+# Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs. Joue dans Jeux/Apres : les demandes MJUD ecrites ici decaleraient les
+# numeros des jeux ordinaires.
+#
+# LA FORME RIG v2 COMPAREE (bloc 5) -- la MJUD D2606900627 de RIG_DEV (RIGAPP23/melanie.santos, 10/03/2026, serie de 12), lue ligne a ligne :
+#   DECISION 449252 : 1|OJC.DR|2026-03-10|<date 2026-03-10>|-|BAZES|SANTOS|I|0|2|0|-|0000|01|0|36|1|ORDJC|JUGE|<3071>|-|0|000
+#     (format du controle « decision » ci-dessous ; entre < > : pose a la SIGNATURE de l'ordonnance -- EJC_USE_ORDOSIGN = 1, la date et le
+#     deposant ne sont pas de la MJUD, constat (b) -- donc vides ici, « - » ; la minute de OJC.DR est vide dans RIG_DEV aussi : le type n'a pas
+#     de serie) ;
+#   CHEF_DEMANDE 243730 : 1|30J0|EUR|-|- ;
+#   DEMANDE_EDITION : 3801_ORDO_JC1_DR|Ordo JC adm. creance défaut rep|DECI_JUDICIAIRE|la décision|OJC.DR|ENTITE|Document interne|0|FUSION_RIG|N|1|EDIT_DJ
+#     (une seule par demande ; ses parametres sont reecrits a la generation, phase E : non compares) ;
+#   DEMANDE : MJUD|V|CCI TMF GRENOBLE # LE GASTELIER|2026JC00608|2026JC00608 2026001639|affaire de l'instance|0|0 ; ses dossiers 2J:instance,2P:PC,2W:décision.
+# Les memes colonnes, ecrites par la V3 pour chacune des trois instances de la serie, doivent etre egales (juge, greffier, noms et numeros :
+# ceux du banc).
+
+# 1. Le type d'ordonnance n'est pas choisi : obligatoire (OPE_PREP_DECISION.Designer.cs:225, CboTypeDecision.MetierObligatoire) ; le champ en
+#    rouge, rien n'est ecrit. Jumeau : bloc 5.
+geste: Agir Valider les ordonnances
+ids: 1295041,1295042
+valeur: Motif de l'ordonnance = 30J0 · Attendu que le mandataire judiciaire… (défaut de réponse)
+valeur: Juge-commissaire = JCB3
+resultat: refuse
+message: « Type d'ordonnance » est obligatoire.
+erreur: Type d'ordonnance = « Type d'ordonnance » est obligatoire.
+---
+# 2. Un juge-commissaire inconnu, refuse sur TOUTES les instances cochees : c'est la saisie qui est fausse, son champ en rouge, rien n'est ecrit
+#    (EtapesInstanceV2 : un juge actif par son abrege, OPE_PREP_DECISION.cs:452-464). Jumeau : bloc 5 (JCB3).
+geste: Agir Valider les ordonnances
+ids: 1295041,1295042
+valeur: Type d'ordonnance = OJC.DR · Ordo juge commissaire défaut réponse Dernier ressort
+valeur: Juge-commissaire = JCINCONNU
+resultat: refuse
+message: « Juge » : « JCINCONNU » n'est pas un juge actif (table JUGE).
+erreur: Juge-commissaire = « Juge » : « JCINCONNU » n'est pas un juge actif (table JUGE).
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN IN (1295041, 1295042) => 0
+---
+# 3. Une requete au juge-commissaire SANS creance transitoire (1295046) : hors de la regle « a rendre » (constat (a)), seule cochee -- en rouge,
+#    rien n'est ecrit. Jumeau : 1295041 (sa transitoire), rendue au bloc 5.
+geste: Agir Valider les ordonnances
+ids: 1295046
+valeur: Type d'ordonnance = OJC.DR · Ordo juge commissaire défaut réponse Dernier ressort
+resultat: refuse
+message: Instance L3JC00046 : ce n'est pas une contestation de créance née de l'intégration des créances : son ordonnance se rend dans « Modifier une instance ».
+erreur: ligne 1295046 = Instance L3JC00046 : ce n'est pas une contestation de créance née de l'intégration des créances : son ordonnance se rend dans « Modifier une instance ».
+---
+# 4. Une contestation qui a DEJA sa decision (1295047) : son ordonnance est rendue -- en rouge, rien n'est ecrit. Jumeau : 1295041 (sans decision).
+geste: Agir Valider les ordonnances
+ids: 1295047
+valeur: Type d'ordonnance = OJC.DR · Ordo juge commissaire défaut réponse Dernier ressort
+resultat: refuse
+message: Instance L3JC00047 : elle a déjà sa décision (OJC.DR) : son ordonnance est rendue ; un cas particulier se reprend dans « Modifier une instance ».
+erreur: ligne 1295047 = Instance L3JC00047 : elle a déjà sa décision (OJC.DR) : son ordonnance est rendue ; un cas particulier se reprend dans « Modifier une instance ».
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1295047 => 1
+---
+# 5. LA SERIE : quatre instances de la PC L3PC0010 cochees, OJC.DR, motif 30J0, prevue le 10/03/2026, juge JCB3 (qui signe « JC » en
+#    dematerialise), greffier GRB3. 1295041, 1295042 et 1295043 sont rendues EN UNE FOIS ; 1295044, tenue par la MJUD en cours d'un collegue
+#    (1295090), passe SEULE en rouge au message de RIG v2 (VerrouDemandeV2, PROC_MJUD.cs:126-133) et rien n'est ecrit pour elle.
+#    Pour chacune des trois, les lignes ecrites sont celles de la MJUD D2606900627 de RIG_DEV (en-tete) : la decision, son chef, son edition non
+#    imprimee, la demande MJUD validee au nom des parties avec ses dossiers 2J, 2P et 2W.
+geste: Agir Valider les ordonnances
+ids: 1295041,1295042,1295043,1295044
+valeur: Type d'ordonnance = OJC.DR · Ordo juge commissaire défaut réponse Dernier ressort
+valeur: Motif de l'ordonnance = 30J0 · Attendu que le mandataire judiciaire… (défaut de réponse)
+valeur: Date prévue = 2026-03-10
+valeur: Juge-commissaire = JCB3
+valeur: Greffier = GRB3
+resultat: fait
+contient: 3 ordonnances OJC.DR, motif 30J0 rendues dans la base du greffe : L3JC00041 (demande D{QUANTIEME}
+contient: validée, 1 édition de décision) ; L3JC00042 (demande D{QUANTIEME}
+contient: L3JC00043 (demande D{QUANTIEME}
+contient: 1 instance refusée en rouge : rien n'est écrit pour elle.
+erreur: ligne 1295044 = Instance bloquée (D2695300090), demande "En cours" : MJUD par COLLEGUE B3
+controle: SELECT STRING_AGG(CONCAT(d.DCJDC_ID_INSTN, '=', d.DCJDC_NUM_ORDRE, '|', d.DCJDC_TYPE_DECISION, '|', CONVERT(varchar(10), d.DCJDC_DATE_PREVUE, 23), '|', ISNULL(CONVERT(varchar(10), d.DCJDC_DATE, 23), '-'), '|', ISNULL(d.DCJDC_NUM_REPERTOIRE, '-'), '|', j.JUG_ABREGE, '|', g.GRASS_ABREGE, '|', d.DCJDC_CAT_DECISION, '|', d.DCJDC_AVANT_DIRE_DROIT, '|', d.DCJDC_RESSORT, '|', d.DCJDC_CONTRADICTOIRE, '|', ISNULL(d.DCJDC_SENS_GENERAL, '-'), '|', d.DCJDC_ETAT_VALIDITE, d.DCJDC_ETAT_REDACTION, d.DCJDC_ETAT_STABILITE, d.DCJDC_ETAT_DIFFUSION, '|', CAST(d.DCJDC_POST_DECISION AS int), CAST(d.DCJDC_REDIGEE_GREFFE AS int), '|', d.DCJDC_EXECUTION_PROVISOIRE, '|', LEN(d.DCJDC_NUMERO_SOURCE), '|', CAST(d.DCJDC_AVEC_PIECE_NUMERISE AS int), '|', d.DCJDC_NATURE_DOC_GED, '|', d.DCJDC_TYPE_DEPOSANT_GED, '|', ISNULL(CAST(d.DCJDC_ID_DEPOSANT_GED AS varchar(20)), '-'), '|', ISNULL(d.DCJDC_NOM_DEPOSANT_GED, '-'), '|', d.DCJDC_NB_COPIE_FACT_INTERV, '|', CAST(d.DCJDC_COPIE_EXECUTOIRE_DEMANDEUR AS int), CAST(d.DCJDC_DECISION_PUBLIQUE AS int), CAST(d.DCJDC_DEBAT_PUBLIC AS int)), ' / ') WITHIN GROUP (ORDER BY d.DCJDC_ID_INSTN) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG JOIN v2.GREFFIER_ASSERMENTE AS g ON g.GRASS_ID_GRASS = d.DCJDC_ID_GRASS WHERE d.DCJDC_ID_INSTN IN (1295041, 1295042, 1295043, 1295044) => 1295041=1|OJC.DR|2026-03-10|-|-|JCB3|GRB3|I|0|2|0|-|0000|01|0|36|1|ORDJC|JUGE|-|-|0|000 / 1295042=1|OJC.DR|2026-03-10|-|-|JCB3|GRB3|I|0|2|0|-|0000|01|0|36|1|ORDJC|JUGE|-|-|0|000 / 1295043=1|OJC.DR|2026-03-10|-|-|JCB3|GRB3|I|0|2|0|-|0000|01|0|36|1|ORDJC|JUGE|-|-|0|000
+controle: SELECT STRING_AGG(CONCAT(c.CHFDM_ID_INSTN, '=', c.CHFDM_NUM_ORDRE, '|', c.CHFDM_CODE_CHEF, '|', ISNULL(c.CHFDM_MONNAIE, '-'), '|', ISNULL(c.CHFDM_TEXTE_DEMANDE, '-'), '|', ISNULL(CAST(c.CHFDM_SOMME AS varchar(20)), '-')), ' / ') WITHIN GROUP (ORDER BY c.CHFDM_ID_INSTN) FROM v2.CHEF_DEMANDE AS c WHERE c.CHFDM_ID_INSTN IN (1295041, 1295042, 1295043, 1295044) => 1295041=1|30J0|EUR|-|- / 1295042=1|30J0|EUR|-|- / 1295043=1|30J0|EUR|-|-
+controle: SELECT STRING_AGG(x.v, ' / ') WITHIN GROUP (ORDER BY x.i) FROM (SELECT d.DCJDC_ID_INSTN AS i, CONCAT(d.DCJDC_ID_INSTN, '=', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = d.DCJDC_NUMERO_SOURCE THEN 'la décision' ELSE e.DMNED_VALEUR_ID_SOURCE END, '|', e.DMNED_LIBELLE_SOURCE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_ETAT_EMISSION, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', e.DMNED_CODE_PROCESSUS) AS v FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.DOSSIER_DEMANDE AS w ON w.DSSDM_CODE_SEQUENCEUR = '2W' AND w.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), d.DCJDC_ID_DCJDC) JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = w.DSSDM_ID_DMND WHERE d.DCJDC_ID_INSTN IN (1295041, 1295042, 1295043, 1295044)) AS x => 1295041=3801_ORDO_JC1_DR|Ordo JC adm. creance défaut rep|DECI_JUDICIAIRE|la décision|OJC.DR|ENTITE|Document interne|0|FUSION_RIG|N|1|EDIT_DJ / 1295042=3801_ORDO_JC1_DR|Ordo JC adm. creance défaut rep|DECI_JUDICIAIRE|la décision|OJC.DR|ENTITE|Document interne|0|FUSION_RIG|N|1|EDIT_DJ / 1295043=3801_ORDO_JC1_DR|Ordo JC adm. creance défaut rep|DECI_JUDICIAIRE|la décision|OJC.DR|ENTITE|Document interne|0|FUSION_RIG|N|1|EDIT_DJ
+controle: SELECT STRING_AGG(CONCAT(i.INSTN_ID_INSTN, '=', dm.DMND_CODE_PROSS, '|', dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NOM, '|', dm.DMND_NUM_INDICATIF, '|', dm.DMND_LES_NUMEROS, '|', CASE WHEN dm.DMND_ID_AFFRE = i.INSTN_ID_AFFRE THEN 'affaire de l''instance' ELSE '?' END, '|', CAST(dm.DMND_FACTURE AS int), '|', CAST(dm.DMND_EN_COURS AS int)), ' / ') WITHIN GROUP (ORDER BY i.INSTN_ID_INSTN) FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' WHERE i.INSTN_ID_INSTN IN (1295041, 1295042, 1295043, 1295044) => 1295041=MJUD|V|CREANCIER UN B3 # DEBITEUR LOT B3|L3JC00041|L3JC00041 2695300041|affaire de l'instance|0|0 / 1295042=MJUD|V|CREANCIER DEUX B3 # DEBITEUR LOT B3|L3JC00042|L3JC00042 2695300042|affaire de l'instance|0|0 / 1295043=MJUD|V|CREANCIER TROIS B3 # DEBITEUR LOT B3|L3JC00043|L3JC00043 2695300043|affaire de l'instance|0|0
+controle: SELECT STRING_AGG(CONCAT(i.INSTN_ID_INSTN, '=', y.DSSDM_CODE_SEQUENCEUR, ':', CASE WHEN y.DSSDM_CODE_SEQUENCEUR = '2J' AND y.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) THEN 'instance' WHEN y.DSSDM_CODE_SEQUENCEUR = '2P' AND y.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_PRCLL) THEN 'PC' WHEN y.DSSDM_CODE_SEQUENCEUR = '2W' AND y.DSSDM_VALEUR_SEQUENCEUR = dec.Id THEN 'décision' ELSE y.DSSDM_VALEUR_SEQUENCEUR END), ',') WITHIN GROUP (ORDER BY i.INSTN_ID_INSTN, y.DSSDM_ID_DSSDM) FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' JOIN v2.DOSSIER_DEMANDE AS y ON y.DSSDM_ID_DMND = dm.DMND_ID_DMND CROSS APPLY (SELECT CONVERT(varchar(20), MAX(z.DCJDC_ID_DCJDC)) AS Id FROM v2.DECISION_JUDICIAIRE AS z WHERE z.DCJDC_ID_INSTN = i.INSTN_ID_INSTN) AS dec WHERE i.INSTN_ID_INSTN IN (1295041, 1295042, 1295043, 1295044) => 1295041=2J:instance,1295041=2P:PC,1295041=2W:décision,1295042=2J:instance,1295042=2P:PC,1295042=2W:décision,1295043=2J:instance,1295043=2P:PC,1295043=2W:décision
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1295044), '|', (SELECT COUNT(*) FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = 1295044), '|', (SELECT COUNT(*) FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1295044')) => 0|0|1
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Ordonnances du juge-commissaire' AND Famille = 'demande' AND Verbe = 'a cree' => 3
+---
+# 6. « Ouvrir l'instance » sur deux lignes : une instance a la fois. Jumeau : bloc 7, une ligne.
+geste: Agir Ouvrir l'instance
+ids: 1295048,1295049
+resultat: refuse
+message: « Ouvrir l'instance » ouvre une instance à la fois : cochez-en une seule.
+---
+# 7. « Ouvrir l'instance » sur 1295048 (un cas particulier) : sa fiche s'ouvre dans « Modifier une instance » (PROC_MJUD), sur le groupe
+#    « Juge-commissaire » de son type de role JRJC ; rien n'est ecrit (l'instance reste a rendre, sans decision).
+geste: Agir Ouvrir l'instance
+ids: 1295048
+resultat: fait
+message: Instance L3JC00048 (CREANCIER HUIT B3) ouverte dans l'onglet « Modifier une instance » : sa décision, son chef de demande, ses parties, ses appels et ses événements s'y modifient.
+ouvre: PROC_MJUD = Juge-commissaire › 1295048 › CREANCIER HUIT B3
+controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1295048 => 0
+---
+# 8. 1295045, cabinet A VENIR (RIG v2 laisse rendre avant : 697 MJUD KCC7 depuis 2025) et PREMIER RESSORT (5 000,01 EUR), rendue seule : JCCREACCP,
+#    motif DAC, juge JCB3P qui ne signe PAS « JC » en dematerialise -- son edition 3801_ORDO_JC1 est imprimee (le jumeau du bloc 5 : 45 des 6 270
+#    editions de RIG_DEV a 1 ; D2606900589 pour la forme JCCREACCP : ressort 1, edition ordonnance JC 1, minute JGJC posee a la signature).
+geste: Agir Valider les ordonnances
+ids: 1295045
+valeur: Type d'ordonnance = JCCREACCP · Ordo. JC admission créance acceptée premier ressort
+valeur: Motif de l'ordonnance = DAC · Attendu que les intéressés Nous rapportent…
+valeur: Date prévue = 2026-03-10
+valeur: Juge-commissaire = JCB3P
+valeur: Greffier = GRB3
+resultat: fait
+contient: 1 ordonnance JCCREACCP, motif DAC rendue dans la base du greffe : L3JC00045 (demande D{QUANTIEME}
+controle: SELECT CONCAT(d.DCJDC_TYPE_DECISION, '|', d.DCJDC_RESSORT, '|', ISNULL(d.DCJDC_NUM_REPERTOIRE, '-'), '|', j.JUG_ABREGE, '|', c.CHFDM_CODE_CHEF, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', CAST(e.DMNED_IMPRESSION AS int)) FROM v2.DECISION_JUDICIAIRE AS d JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG JOIN v2.CHEF_DEMANDE AS c ON c.CHFDM_ID_INSTN = d.DCJDC_ID_INSTN JOIN v2.DOSSIER_DEMANDE AS w ON w.DSSDM_CODE_SEQUENCEUR = '2W' AND w.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), d.DCJDC_ID_DCJDC) JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = w.DSSDM_ID_DMND WHERE d.DCJDC_ID_INSTN = 1295045 => JCCREACCP|1|-|JCB3P|DAC|3801_ORDO_JC1|ordonnance JC 1|1

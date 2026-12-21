@@ -98,12 +98,25 @@ NOMS = {
     'PROC_VNOTIF': 'Notifications',
     'PROC_VTRID': 'Tribunal digital',
     'PROC_WIKI': 'Aide du greffe (wiki)',
+    # Ecrans de la V2 arrives avec la recuperation de son historique (D:\RigApplication, 02/12/2026) ; nom releve le 18/12/2026
+    # (lot 19 du plan-78e3a1ea) : libelle de la fonction dans RIG_DEV (PROCESSUS_ET_FONCTIONALITE), sinon titre de la fenetre V2.
+    'PROC_BORDLRAR': 'Edition bordereau LR',  # RIG_DEV BORDLR ; FORM_BORDLRAR.Designer.cs (Text)
+    'PROC_CERTIF': 'Certification NF525',  # RIG_DEV CERTIF
+    'PROC_CJNREJ': 'Rejets des casiers judiciaires',  # RIG_DEV CJNREJ
+    'PROC_FIMP': 'Relance des factures impayees',  # RIG_DEV FIMP
+    'PROC_GPCCP': 'Gestion comptes PC',  # code processus GPC (FORM_GPCCP) ; RIG_DEV GPC
+    'PROC_IA_DCA': "Liste des demats DCA analyses par l'IA",  # FORM_IA_DCA (Text)
+    'PROC_ORDOTPG': 'Gestion des ordonnances au tresor',  # code processus OTPG (FORM_ORDOTPG) ; RIG_DEV OTPG
+    'PROC_PARAMETRE': 'Liste des parametres',  # code PARAMETRE, absent de RIG_DEV ; OPE_RECHERCHE_PARAM (Text)
 }
 
 # Ce que fait la touche, lu dans les lignes qui suivent sa comparaison : le premier motif reconnu gagne.
 # fix-ok: six touches sortaient « autre » (mesure du 2026-11-21) : Echap sans effet de REQUI (frmREQUI.cs:460),
 # arret du chargement de l'arbre (OPE_VGED.cs:282, CancelAsync), et trois recherches dont l'appel tombe au-dela de
 # 8 lignes (OPE_RECHERCHE_DJ.cs:277) ou passe par _handlesEnterKey / ope.GetValues : motifs ajoutes, fenetre a 10.
+# fix-ok: deux touches des ecrans arrives le 02/12/2026 sortaient « autre » (mesure du 2026-12-18, lot 19 du plan-78e3a1ea) : F5 de
+# PROC_IA_DCA recharge la liste (ChargerValidesAuto, OPE_VALIDES_AUTO.cs:53-56 ; ActualiserAvancement, OPE_DCA_EXCLUS.cs:48-50) ; Entree de PROC_ORDOTPG lance la recherche de
+# l'onglet (HandlesEnterKey puis FORM_ORDOTPG_KeyUp, FORM_ORDOTPG.cs:130-157) : motifs ajoutes.
 ACTIONS = [
     ('sans-effet', r'Keys\.Escape: break'),
     ('arreter-chargement', r'CancelAsync'),
@@ -121,8 +134,8 @@ ACTIONS = [
     ('essai-developpeur', r'rgbTest|_styleDisplayBtnEtapes'),
     ('ouvrir-ligne', r'VoirLigneSelected|_ExecuteAlerte|_ExecuteProcessusFromMenu|_DisplayNews|ModifierNews|_Modifier\(\)|OnKeyEnterDataGridView|GetValueRowSelected|_GoToSaisie|IsClickToExpand|OnButtonClick\(TypeButtonRigToolBar\.EDITER'),
     ('fermer', r'Close\(\)|Annuler\(\)|_Annuler|fullScreen = false|MaximizeOrRestore'),
-    ('actualiser', r'_Actualiser|_Reload|LoadNavigationPage|ReloadVidigedBases|_PoursuivreChargement|ChargerBateaux|ChargerDonnees\(\); // actualisation|_opeConfigLot1|_opeLstImp|page\.Reload|GetAllDestinataires'),
-    ('rechercher', r'[Rr]echerch|Refresh|ChargerDonnees|Search|_Charger|LancerRechercher|Initialiser\("SELECT|RemplirDest|processusSearch|utilisateurSearch|_actualiserLv|MotCle_Validated|_OnKeyEnterInTxtSearch|bRech_Click|GetDemandeByDatamatrix|FocusNumLRAR|_handlesEnterKey|ope\.GetValues\(ope\.VerifUlt'),
+    ('actualiser', r'_Actualiser|_Reload|LoadNavigationPage|ReloadVidigedBases|ChargerValidesAuto|ActualiserAvancement|_PoursuivreChargement|ChargerBateaux|ChargerDonnees\(\); // actualisation|_opeConfigLot1|_opeLstImp|page\.Reload|GetAllDestinataires'),
+    ('rechercher', r'[Rr]echerch|Refresh|ChargerDonnees|Search|_Charger|LancerRechercher|Initialiser\("SELECT|RemplirDest|processusSearch|utilisateurSearch|_actualiserLv|MotCle_Validated|_OnKeyEnterInTxtSearch|bRech_Click|GetDemandeByDatamatrix|FocusNumLRAR|_?[Hh]andlesEnterKey|ope\.GetValues\(ope\.VerifUlt'),
 ]
 TOUCHE = {'Enter': 'Entree', 'Return': 'Entree', 'Escape': 'Echap'}
 
@@ -150,12 +163,17 @@ LUES_A_LA_MAIN = {
     ('OPE_RECHERCHE_GESTAUDS.cs', 120): 'valider-saisie',
     ('OPE_EDI_RPJC_INS_RECHERCHE_MANDATAIRE.cs', 42): 'valider-saisie',
     ('OPE_EDI_RPJC_INS_RECHERCHE_MANDATAIRE.cs', 43): 'valider-saisie',
-    ('FORM_GCOM.cs', 94): 'rechercher',            # arme la recherche sur Entree (faite l. 103)
+    ('FORM_GCOM.cs', 101): 'rechercher',           # arme la recherche sur Entree (faite l. 110) ; l. 94 avant le 02/12/2026
     ('BodaccToSendRigDataGridView.cs', 28): 'liste-entree',
     ('RigMediaPlayer.cs', 258): 'fermer',           # quitte le plein ecran de la video
     ('frmREQUI.cs', 435): 'ouvrir-ligne',           # F10 : la ligne choisie, comme un double-clic
     ('frmREQUI.cs', 444): 'ouvrir-ligne',           # F11 : idem, avec un Kbis
-    ('TreeViewTabLot2.cs', 1250): 'annuler-modifications',
+    ('TreeViewTabLot2.cs', 1494): 'annuler-modifications',   # l. 1250 avant le 02/12/2026
+    # PROC_ORDOTPG : « entree pour valider la ligne selectionee » (commentaire de la V2) -- coche la case ou ouvre la cellule
+    # de la ventilation (l. 174-188) ; la lecture automatique n'y voit aucun motif. Lot 19 du plan-78e3a1ea, 18/12/2026.
+    ('ULT_GRIDVIEW_TPG_VENTILATIONS.cs', 174): 'valider-ligne',
+    ('FORM_RELCLI.cs', 36): 'rechercher',          # « Entree dans un champ des criteres = Rechercher, comme dans GCOM » (l. 33-37)
+    ('FORM_GPCCP.cs', 184): 'rechercher',          # _EstToucheDeRecherche : « Entree, F5 et F7 lancent la recherche » (l. 183-190)
 }
 
 

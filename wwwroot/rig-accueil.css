@@ -806,6 +806,10 @@
   font: inherit; cursor: pointer;
 }
 .rig-alerte--lien:last-child { border-bottom: 0; }
+/* Les alertes adressees a l'agent (TRA-018, Chiffres.tsx) : la ligne n'est pas un bouton, son libelle l'est (le lire) ; les gestes
+   « Marquer comme lue / traitee » sont ses voisins. */
+.rig-alerte-agent__lire { flex: 1; min-width: 0; padding: 0; text-align: left; background: none; color: inherit; border: 0; font: inherit; cursor: pointer; }
+.rig-alerte-agent { align-items: center; }
 .rig-alerte--lien:hover,
 .rig-alerte--lien:focus-visible { background: rgba(255, 255, 255, .05); }
 .rig-alerte__vers {
@@ -2461,6 +2465,15 @@
   padding: 10px 14px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--rig-texte) 5%, transparent);
 }
 .rig-impression.rig-panneau > .rig-impression__pied { justify-content: flex-end; padding-top: 2px; }
+/* Une zone de plusieurs lignes (l'adresse et le texte de la fenetre « Écrire » d'un courrier, lot 24 du plan-78e3a1ea) : pas une pilule de
+   34 px qui couperait l'adresse a sa premiere ligne -- sa hauteur suit ses lignes, ses coins ceux de l'encart du message. */
+.rig-impression.rig-panneau textarea.rig-saisie-champ__saisie {
+  height: auto; padding: 8px 14px; border-radius: 14px; resize: vertical; font-family: inherit; line-height: 1.4;
+}
+/* « Rattacher à une affaire… » de l'écran Demandes (lot 24 du plan-78e3a1ea) : une fenetre au-dessus de la liste, et non plus un bloc
+   glisse dans la liste, qui la tassait a trois lignes sous un titre qui chevauchait la troisieme (capture phase-3-parcours-05). Assez large
+   pour le tableau des affaires trouvees ; au-dela de la hauteur de l'ecran, elle defile en elle-meme. */
+.rig-impression--rattacher { width: min(1040px, 94vw); max-height: 88vh; overflow: auto; }
 /* Les gestes du pied, ceux du pied de la commande ouverte (.rig-tcw__decisions) : des pilules du texte, l'action premiere
    (Imprimer, Envoyer) cerclee d'accent, pleine d'accent au survol. Passe d'ensemble du 19/12/2026 (lot 5) : Annuler gardait
    l'accent de la charte (.rig-bouton) et Imprimer le texte -- le geste second ressortait plus que le premier. */

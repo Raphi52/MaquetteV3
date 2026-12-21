@@ -23,6 +23,11 @@ public sealed record FicheEcran(string Procedure, string Id, string Nom, Section
 
     /// <summary>Pourquoi la fiche est en lecture seule ; null sinon.</summary>
     public string? Motif { get; init; }
+
+    /// <summary>Les titres des sections dont le METIER de l'objet se sert (plan-2e5c5f29, lot 2, 21/12/2026 : « Modifier une instance »,
+    /// LecteurInstanceJudiciaire.SectionsUtilesDe, choix mesure sur RIG_DEV) : l'ecran les montre d'abord, et replie les autres sous
+    /// « Autres étapes », toujours atteignables (web/src/ecrans/formes/FicheSommaire.tsx). Null : toutes les sections sont utiles.</summary>
+    public string[]? SectionsUtiles { get; init; }
 }
 
 /// <summary>Une section de la fiche : son titre (celui du descripteur) et ses champs lus.</summary>

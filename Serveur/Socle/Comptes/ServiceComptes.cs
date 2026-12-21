@@ -273,10 +273,13 @@ public sealed class ServiceComptes
     private static ResultatCompte Refus(string message, CompteAgent? compte = null) => new(false, message, compte);
 
     private static ResultatCompte RefusIntrouvable()
-        => new(false, "Ce compte n'existe pas, ou il est géré par Amitel.", null);
+        => new(false, MessageIntrouvable, null);
+
+    /// <summary>Le refus d'un compte absent ou que l'appelant ne gere pas (aussi pour les postes de TRA-016, PostesAgents).</summary>
+    internal const string MessageIntrouvable = "Ce compte n'existe pas, ou il est géré par Amitel.";
 
     /// <summary>Le compte, s'il existe et si l'appelant peut le gerer (regles Amitel de la V2) ; sinon null.</summary>
-    private static async Task<CompteAgent?> CompteGerableAsync(SqlConnection cn, Appelant appelant, int id, CancellationToken ct)
+    internal static async Task<CompteAgent?> CompteGerableAsync(SqlConnection cn, Appelant appelant, int id, CancellationToken ct)
     {
         var lus = await LireComptesAsync(cn, null, id, ct);
         if (lus.Length == 0) return null;

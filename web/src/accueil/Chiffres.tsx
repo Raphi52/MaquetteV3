@@ -8,10 +8,60 @@
 //
 // Porte en React (lot 1 du plan « finir le passage a React ») depuis les
 // blocs .rig-chiffres et .rig-proue-* de Home.razor.
+//
+// TRA-003 (lot 3 du plan-78e3a1ea, 18/12/2026) : « Dossiers traites » et « Hors delai legal » sont lus dans la base du greffe
+// (Pont/ChiffresAccueil.cs) ; sans serveur ce sont des exemples, et la note le dit au-dessus des chiffres. TRA-018 : les alertes
+// adressees a l'agent (AlertesAgent) passent avant les chiffres ; le nouvel accueil les montre sous sa cloche.
 
 import type { CSSProperties } from 'react'
 import { Performance } from './Tuiles'
-import type { ChiffresVue, GesteAccueil, ProueVue, ResumeSpanVue } from './types'
+import type { AlertesAgentVue, ChiffresVue, GesteAccueil, ProueVue, ResumeSpanVue } from './types'
+
+/** La couleur du filet d'une alerte de l'agent, selon son niveau (rig-charte.css). */
+const FILET: Record<string, string> = { erreur: 'alerte', avertissement: 'action', information: 'attente' }
+
+/**
+ * Les alertes adressees a l'agent (TRA-018), la plus recente d'abord. Une alerte non lue est en gras, comme dans RIG v2 ; un clic la
+ * lit et deplie son texte ; « Marquer comme lue / non lue » et « Marquer comme traitee » sont les deux gestes du menu des alertes de
+ * l'accueil de RIG v2. Traitee, elle quitte la liste.
+ */
+export function AlertesAgent({ vue, geste }: { vue: AlertesAgentVue, geste: GesteAccueil }) {
+  return (
+    <section className="rig-alertes-agent" aria-label="Mes alertes">
+      <header className="rig-proue-liste__tete">
+        <span className="rig-proue-liste__titre">{'Mes alertes · '}<b>{vue.nonLues}</b>{vue.nonLues > 1 ? ' non lues' : ' non lue'}</span>
+      </header>
+      {vue.note && <div className="rig-vide" role="status">{vue.note}</div>}
+      {vue.lignes.length === 0 && !vue.note && <div className="rig-vide">Aucune alerte ne vous attend.</div>}
+      {vue.lignes.map((a) => (
+        <div key={a.id} className={'rig-alerte rig-alerte-agent rig-alerte-agent--' + a.niveau + (a.lue ? '' : ' rig-alerte-agent--non-lue')}
+             data-alerte={a.id}>
+          <span className={'rig-filet-v rig-filet-v--' + (FILET[a.niveau] ?? 'attente')}></span>
+          {' '}
+          <button type="button" className="rig-alerte__corps rig-alerte-agent__lire" aria-expanded={a.ouverte ? 'true' : 'false'}
+                  title={a.ouverte ? 'Replier' : 'Lire cette alerte'} onClick={() => geste('alerteAgent', a.id)}>
+            <span className="rig-alerte__titre">{a.lue ? a.libelle : <b>{a.libelle}</b>}</span>
+            {a.ouverte && a.texte && (
+              <>
+                <br />
+                <span className="rig-alerte__detail">{a.texte}</span>
+              </>
+            )}
+          </button>
+          {' '}
+          {/* L'heure reste lisible : « rig-alerte__vers » ne se montre qu'au survol d'une ligne-lien. */}
+          <span className="rig-alerte__detail rig-alerte-agent__quand">{a.quand}</span>
+          {' '}
+          <button type="button" className="rig-proue-liste__lien" onClick={() => geste('alerteAgentLue', a.id)}>
+            {a.lue ? 'Marquer comme non lue' : 'Marquer comme lue'}
+          </button>
+          {' '}
+          <button type="button" className="rig-proue-liste__lien" onClick={() => geste('alerteAgentTraitee', a.id)}>Marquer comme traitée</button>
+        </div>
+      ))}
+    </section>
+  )
+}
 
 function cible(valeur: number): CSSProperties {
   return { '--rig-anneau-cible': valeur } as CSSProperties
@@ -24,6 +74,9 @@ function bouton(rang: number, deplie: number | null): string {
 export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil }) {
   const d = vue.deplie
   return (
+    <>
+    {vue.alertes && (vue.alertes.lignes.length > 0 || vue.alertes.note) && <AlertesAgent vue={vue.alertes} geste={geste} />}
+    {vue.note && <div className="rig-vide rig-chiffres__note" title={vue.detailNote ?? undefined}>{vue.note}</div>}
     <div className="rig-chiffres">
       <button type="button" className={bouton(1, d)}
               aria-expanded={d === 1 ? 'true' : 'false'}
@@ -92,6 +145,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
         </span>
       </button>
     </div>
+    </>
   )
 }
 

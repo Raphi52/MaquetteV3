@@ -119,7 +119,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (PROC_MPC.cs:517-522, :905-913 ; OPE_NOTIF_JUD_INFO.cs:150-165). Le contrôle d'après validation de RIG v2 (VerifEtapeEvementEdiMof, une alerte
 ///     qui ne bloque pas) et le rangement en GED des pièces jointes de la notification (_ValidationSauverGED, :176-235 : fichiers du flux EDI entrant,
 ///     que la V3 ne reçoit pas) ne sont pas faits ;
-///   - L'INSTANCE LIÉE (lot 48, 10/12/2026) : la ligne cochée du tableau des instances de la PC ouvre sa fiche « Instance judiciaire » (PROC_MJUD), où ses
+///   - L'INSTANCE LIÉE (lot 48, 10/12/2026) : la ligne cochée du tableau des instances de la PC ouvre sa fiche « Modifier une instance » (PROC_MJUD), où ses
 ///     étapes (parties, appels, décision, chef de demande, réponse du défendeur, évènements, note, coffre-fort : PROC_MPC.cs:194-306) s'écrivent par
 ///     EcrivainInstanceJudiciaire et EtapesInstanceV2 ; dans RIG v2 elles s'écrivent sous la demande MPC, dans la V3 sous la demande MJUD de l'instance ;
 ///   Trace : famille « affaire », « a modifie », avant et apres de la date (et de l'etat ou du type PC, et des mots directeurs, s'ils changent) ;
@@ -491,7 +491,8 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
 
         // 3 b. L'instance liée à ouvrir (lot 48 du 10/12/2026) : la ligne cochée du tableau « Instances de la procédure ». Ses parties, appels d'affaire, décision,
         //    chef de demande, réponse du défendeur, évènements, note et coffre-fort -- les étapes que RIG v2 montre quand MPC s'ouvre sur une instance
-        //    (PROC_MPC.cs:194-306) -- se modifient dans sa fiche « Instance judiciaire » (PROC_MJUD, EcrivainInstanceJudiciaire), que le geste ouvre.
+        //    (PROC_MPC.cs:194-306) -- se modifient dans sa fiche « Modifier une instance » (PROC_MJUD, EcrivainInstanceJudiciaire), que le geste ouvre,
+        //    sur le groupe de son type de rôle (LecteurInstanceJudiciaire.GroupeDe).
         OuvertureEcran? ouverture = null;
         TraceGeste? traceOuverture = null;
         var instanceSaisie = (geste.Valeur(SectionInstancesLiees, ChampInstanceAOuvrir) ?? "").Trim();
@@ -503,11 +504,11 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     : $"Aucune instance « {instanceSaisie} » n'est liée à {p.EnMots} : cochez-en une dans le tableau.");
             var nomInstance = instance.Nom.Length > 0 ? instance.Nom : $"Instance n° {instance.Choix}";
             var idInstance = instance.Id.ToString(CultureInfo.InvariantCulture);
-            ouverture = new OuvertureEcran("PROC_MJUD", instance.Refere ? LecteurInstanceJudiciaire.EnRefere : LecteurInstanceJudiciaire.AuFond, idInstance, nomInstance);
+            ouverture = new OuvertureEcran("PROC_MJUD", instance.Groupe, idInstance, nomInstance);
             traceOuverture = new TraceGeste("affaire", $"l'instance {instance.Choix} de {p.Numero}", idInstance, "a ouvert", null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { ["Écran ouvert"] = "Instance judiciaire", ["Instance"] = instance.Choix });
             if (saisies.All(c => c == ClefInstanceAOuvrir))
-                return IssueGeste.OuvrirEcran($"Instance {instance.Choix} ({nomInstance}) ouverte dans l'onglet « Instance judiciaire » : ses parties, appels " +
+                return IssueGeste.OuvrirEcran($"Instance {instance.Choix} ({nomInstance}) ouverte dans l'onglet « Modifier une instance » : ses parties, appels " +
                                               "d'affaire, décision, chef de demande et réponse du défendeur s'y modifient.",
                     [$"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}"], ouverture, traceOuverture);
         }
@@ -1449,9 +1450,9 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         }
 
         var idEcran = $"{(p.Pc ? 'P' : 'R')}-{p.Id.ToString(CultureInfo.InvariantCulture)}";
-        // L'instance cochée avec d'autres saisies (lot 48) : la modification s'écrit, puis sa fiche « Instance judiciaire » s'ouvre.
+        // L'instance cochée avec d'autres saisies (lot 48) : la modification s'écrit, puis sa fiche « Modifier une instance » s'ouvre.
         IssueGeste.Fait Ouvrir(IssueGeste.Fait f) => ouverture is null ? f
-            : f with { Ouvrir = ouverture, Traces = [.. f.Traces, traceOuverture!], Message = f.Message.TrimEnd('.') + $" ; instance {ouverture.Nom} ouverte dans l'onglet « Instance judiciaire »." };
+            : f with { Ouvrir = ouverture, Traces = [.. f.Traces, traceOuverture!], Message = f.Message.TrimEnd('.') + $" ; instance {ouverture.Nom} ouverte dans l'onglet « Modifier une instance »." };
         // Les champs ecrits : la date modifiable, sauf quand seuls l'ouverture ou le forfait d'une PC changent (sa date de cessation n'est pas saisie).
         var champs = new List<string>();
         // Les autres champs de la PC qui changent (lot 30 du 08/12/2026) : les trois dates, puis ceux de ChampsPcV2.
