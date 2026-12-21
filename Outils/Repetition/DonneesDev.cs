@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Outils.Copie;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Courriels;
@@ -64,6 +65,8 @@ public sealed record DonneesDev(
 ///  5. Les modeles de courriel du greffe (<see cref="ReprendreCourrielsAsync"/>, plan « RIG v3 complet », lot 20, 28/11/2026) : ni le
 ///     transfert ni ses reprises ne les copient (RepriseCourriels n'etait appelee que par son banc, tests/SocleCourrielsCheck), la
 ///     messagerie de la copie n'en avait donc aucun. Ils sont repris de la copie, avec leurs listes de diffusion.
+///  6. L'import a sens unique (<see cref="ImporterAsync"/>, lot 3 du plan-ed72ac5b), EN PLUS du transfert : les domaines du modele neuf que
+///     la base V3 n'a pas encore recus y sont importes depuis la copie, au fil des lots qui les declarent ; jamais refaits.
 /// Deja pretes (fichier lu, ses trois bases presentes) et sans <see cref="OptionsDonneesDev.Refaire"/> : rien n'est refait. La base V3 et la
 /// base commune recoivent les migrations ecrites depuis (<see cref="MettreAJourAsync"/>) ; les modeles de courriel d'un jeu prepare avant
 /// le lot 20 (sa base V3 n'a aucun modele de la V2) sont repris une fois. Et quand
@@ -138,6 +141,8 @@ public static class PreparationDonneesDev
                     if (await ReprendreCourrielsAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), seulementSiAbsents: true, ct) is { } bilan)
                         Noter($"modeles de courriel repris de la copie : {Bilan(bilan)}");
                     await CompleterAsync(o, precedentes, chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
+                    // 6. Les domaines du modele neuf declares depuis la preparation : importes dans la base en place, sans la refaire.
+                    if (!o.Essai) await ImporterAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), Noter, ct);
                 }
                 // Le complément peut lui-même ajouter des actes. L'export reste exploitable si la V2 est hors ligne.
                 await ReprendreDepotsAsync(precedentes.BaseV3, precedentes.Greffe);
@@ -195,6 +200,8 @@ public static class PreparationDonneesDev
             Noter($"modeles de courriel repris de la copie : {(courriels is null ? "aucun dans la copie" : Bilan(courriels))}");
             if (o.MaxLignes is not null) await CompleterCopie.NoterAsync(chaine(b.Copie), Elargissement, ct);
 
+            // 6. L'import a sens unique des domaines du modele neuf, en plus du transfert.
+            await ImporterAsync(chaine(b.Copie), chaine(b.BaseV3), Noter, ct);
             await ReprendreDepotsAsync(b.BaseV3, o.Greffe);
             // 4. Le fichier, puis l'ancien jeu supprime.
             var pretes = new DonneesDev(new SqlConnectionStringBuilder(serveur).DataSource, b.Copie, b.BaseV3, commune, o.Greffe, nomGreffe,
@@ -245,6 +252,37 @@ public static class PreparationDonneesDev
         {
             noter($"ATTENTION : bases NON mises a jour ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
         }
+    }
+
+    /// <summary>
+    /// L'IMPORT A SENS UNIQUE (Serveur/Import/MoteurImport.cs, lot 3 du plan-ed72ac5b) dans la base V3 du jeu, EN PLUS du transfert : les
+    /// domaines declares (IReglesImport) que cette base n'a pas encore recus y sont importes depuis la copie, tables neuves remplies puis
+    /// controlees contre la copie. Un domaine deja importe est saute (jamais refait), sans domaine nouveau rien n'est fait ni journalise : la
+    /// base en place est completee au fil des lots qui declarent les domaines, jamais refaite. Un ecart ou un refus annule le domaine en entier
+    /// (sa transaction) ; il est dit avec ses ecarts et n'empeche pas d'ouvrir le jeu en place, le prochain appel recommence.
+    /// </summary>
+    public static async Task ImporterAsync(string copie, string baseV3, Action<string> noter, CancellationToken ct)
+    {
+        BaseJetable.ExigerServeurLocal(copie);
+        BaseJetable.ExigerServeurLocal(baseV3);
+        RapportImport r;
+        try { r = await MoteurImport.ImporterAsync(new OptionsImport(copie, baseV3) { SeulementNouveaux = true }, ct); }
+        catch (SqlException e)
+        {
+            noter($"ATTENTION : import a sens unique NON fait ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
+            return;
+        }
+        if (r.IdImport is null && r.Etat == "Fini")
+        {
+            noter($"import a sens unique (Serveur/Import) : {r.Motif}");
+            return;
+        }
+        noter(r.Etat == "Fini"
+            ? $"import a sens unique (Serveur/Import), imp.Import n° {r.IdImport} : {string.Join(", ", r.Domaines.Select(d => d.Domaine))} importe(s) et controle(s), " +
+              $"{r.Tables.Sum(t => t.Ecrites)} lignes dans {r.Tables.Count} table(s) neuve(s)"
+            : $"ATTENTION : import a sens unique {r.Etat} (imp.Import n° {r.IdImport}) : {r.Motif} ; le jeu en place sert tel quel, le prochain appel recommencera");
+        foreach (var e in r.Ecarts.Take(20)) noter("  ecart : " + e.Texte);
+        foreach (var x in r.Rejets.Take(10)) noter($"  rejet : {x.TableV3} IdV2 {x.IdV2} : {x.Motif}");
     }
 
     /// <summary>Un jeu deja pret recoit ce que l'elargissement du jour demande en plus (CompleterCopie.cs). Une copie entiere n'a rien a recevoir ;
