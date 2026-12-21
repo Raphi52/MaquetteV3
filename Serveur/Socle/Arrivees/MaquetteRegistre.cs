@@ -57,31 +57,32 @@ internal static class MaquetteRegistre
         return Paquet(corps.ToString(), pied);
     }
 
-    private static string Cellule(int largeur, string contenu) => $"<w:tc><w:tcPr><w:tcW w:w=\"{largeur}\" w:type=\"dxa\"/></w:tcPr>{P(contenu)}</w:tc>";
+    // Les aides qui suivent ecrivent aussi la maquette du registre chronologique (SED-018, lot 16 : Chronologique\MaquetteRegistreChronologique.cs).
+    internal static string Cellule(int largeur, string contenu) => $"<w:tc><w:tcPr><w:tcW w:w=\"{largeur}\" w:type=\"dxa\"/></w:tcPr>{P(contenu)}</w:tc>";
 
-    private static string P(string contenu, string? alignement = null)
+    internal static string P(string contenu, string? alignement = null)
         => "<w:p>" + (alignement is null ? "" : $"<w:pPr><w:jc w:val=\"{alignement}\"/></w:pPr>") + contenu + "</w:p>";
 
-    private static string R(string texte, bool gras = false, int? taille = null)
+    internal static string R(string texte, bool gras = false, int? taille = null)
     {
         var proprietes = (gras ? "<w:b/>" : "") + (taille is { } t ? $"<w:sz w:val=\"{t}\"/>" : "");
         return "<w:r>" + (proprietes.Length > 0 ? $"<w:rPr>{proprietes}</w:rPr>" : "") + $"<w:t xml:space=\"preserve\">{Xml(texte)}</w:t></w:r>";
     }
 
     /// <summary>Un champ de fusion complexe (« MERGEFIELD nom »), comme ceux des maquettes de RIG v2.</summary>
-    private static string Champ(string nom)
+    internal static string Champ(string nom)
         => "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>"
            + $"<w:r><w:instrText xml:space=\"preserve\"> MERGEFIELD {Xml(nom)} \\* MERGEFORMAT </w:instrText></w:r>"
            + "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>"
            + $"<w:r><w:t>«{Xml(nom)}»</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
 
-    private static string Page(string code)
+    internal static string Page(string code)
         => "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r>" + $"<w:r><w:instrText xml:space=\"preserve\"> {code} </w:instrText></w:r>"
            + "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
 
     private static string Xml(string s) => SecurityElement.Escape(s) ?? "";
 
-    private static byte[] Paquet(string corps, string pied)
+    internal static byte[] Paquet(string corps, string pied)
     {
         using var memoire = new MemoryStream();
         using (var zip = new ZipArchive(memoire, ZipArchiveMode.Create, leaveOpen: true))
