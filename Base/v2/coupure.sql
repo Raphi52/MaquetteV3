@@ -16,6 +16,10 @@
 -- V3 refuse de numéroter (l'erreur annule tout, aucun numéro n'est perdu ni doublé). Le script REFUSE (51024) tant
 -- que la base V2 est en ligne : retirer le pont d'une V2 vivante laisserait NUMERO_METIER en retard sur la V3, et la
 -- V2 relirait des compteurs faux. Rejoué après coup, il ne fait rien et le dit.
+-- 3. Annonces BODACC (décision utilisateur du 21/12/2026, lot 2) : à la coupure, et pas avant, la V3 les envoie.
+-- Régler Echanges:Bodacc:Greffes=* (avec Echanges:DossierSortie) dans la configuration du serveur V3 et arrêter
+-- l'envoi BODACC du programme de RIG v2. Avant la coupure, ce réglage reste vide : le programme V2 lit les mêmes
+-- annonces le même soir, elles partiraient deux fois à la DILA.
 -- ============================================================================================
 :on error exit
 SET XACT_ABORT ON;
