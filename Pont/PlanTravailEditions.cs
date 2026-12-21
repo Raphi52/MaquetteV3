@@ -462,7 +462,8 @@ public sealed partial class SessionPlanTravail
 
     /// <summary>Poste les changements, dit le message du serveur dans la barre et, s'ils sont enregistres, relit la file.
     /// Un refus garde les changements de l'agent, a corriger.</summary>
-    private async Task EnvoyerEditionsAsync(ClientServeur serveur, string greffe, Dossier affaire, ChangementsEditionsAttente demande)
+    private async Task EnvoyerEditionsAsync(ClientServeur serveur, string greffe, Dossier affaire, ChangementsEditionsAttente demande,
+                                            EditionAttenteLue[] lues)
     {
         var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'enregistrement des éditions", async (s, g) =>
         {
@@ -482,13 +483,34 @@ public sealed partial class SessionPlanTravail
             if (resultat.Fait) EnvoisReussis++;
             else EnvoiEditions = null;
         });
-        if (!resultat.Fait) return;
-        try { await LireFileAsync(serveur, greffe, affaire); }
+        // SED-002 : apres l'enregistrement des choix -- ou sans aucune retouche, que le serveur refuse d'enregistrer (« Aucun changement ») --,
+        // le moteur commun (SED-001) produit les documents qui l'attendent, comme « Valider » de RIG v2 met la file au service d'edition. Un
+        // vrai refus ne produit rien et ne relit pas la file (les changements de l'agent restent a corriger).
+        // fix-ok: cause mesuree (bureau cache, 18/12/2026) -- Envoyer sans retouche rendait « Aucun changement : rien n'est enregistré. » et la
+        // production, accrochee a un enregistrement reussi, n'etait jamais demandee : l'edition 4454829 restait en phase C sans document.
+        var sansChangement = demande.Changements.Length == 0 && (demande.Ajouts?.Length ?? 0) == 0 && (demande.Suppressions?.Length ?? 0) == 0;
+        if (!resultat.Fait && !sansChangement) return;
+        try
+        {
+            // Enregistree, la file se relit une fois : ses editions (une ligne ajoutee y est, une retiree n'y est plus) disent quoi produire ;
+            // sans retouche, la file deja lue fait foi.
+            var relue = resultat.Fait
+                ? await LectureEcransMain.LireAsync(serveur, greffe, "les éditions en attente",
+                      (s, g) => s.LireAsync<EditionsAttenteLues>(RoutesEditionsAttente.Pour(g, affaire.Numero, affaire.Siren)))
+                : null;
+            var produits = await ProductionALaValidation.ProduireAsync(serveur, greffe, relue is null ? lues : relue.Valeur?.Lignes ?? []);
+            if (produits is not null)
+            {
+                Planifier(() => { if (AffaireChargee?.Numero == affaire.Numero) AvisEditions = $"{resultat.Message} {produits}"; });
+                await LireFileAsync(serveur, greffe, affaire);
+            }
+            else if (relue is not null) Planifier(() => PoserLecture(affaire.Numero, relue));
+        }
         finally { Planifier(() => EnvoiEditions = null); }
     }
 
     /// <summary>Le refus de RIG v2 (422) : le ResultatGeste du corps ; null s'il est illisible.</summary>
-    private static ResultatGeste? RefusDuServeur(string? corps)
+    internal static ResultatGeste? RefusDuServeur(string? corps)
     {
         if (string.IsNullOrWhiteSpace(corps)) return null;
         try { return JsonSerializer.Deserialize<ResultatGeste>(corps, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
@@ -575,7 +597,7 @@ public sealed partial class SessionPlanTravail
         EnvoiEditions = d.Numero;
         AvisEditions = AvisEnvoi;
         EchangeEditions = EnvoyerEditionsAsync(file.Serveur, file.Greffe, file.Affaire,
-            new ChangementsEditionsAttente(file.Affaire.Numero, file.Affaire.Siren, ChangementsEditions(lues), ajouts, retraits));
+            new ChangementsEditionsAttente(file.Affaire.Numero, file.Affaire.Siren, ChangementsEditions(lues), ajouts, retraits), lues);
     }
 
     /// <summary>Un changement dans une case du tableau (geste « editionModifier ») : la ligne, par sa
@@ -794,3 +816,44 @@ public sealed record CatalogueEditions(EntreeCatalogue[] Imp, EntreeCatalogue[] 
 /// coffre-fort ; vide pour une imprimante) ; le titre de son <paramref name="Groupe"/> (« Imprimantes du greffe », « Installées sur ce
 /// poste » ; null sans groupe) ; et, quand elle ne se choisit pas, pourquoi (<paramref name="Ecart"/>, montre en rouge).</summary>
 public sealed record EntreeCatalogue(string Valeur, string Detail, string? Groupe = null, string? Ecart = null);
+
+// ================= LA PRODUCTION A LA VALIDATION (SED-002, lot 1 du plan-78e3a1ea, 18/12/2026) =================
+// RIG v2 : « Valider » du tableau des editions (PROC_TABLEAU_LOT3) ecrit les editions choisies -- document, destinataire, canaux -- dans
+// la file, et le service d'edition en produit les documents (extraction C, fusion I : RigEditionLot2). ICI : « Envoyer » enregistre les
+// choix (SessionPlanTravail.EnvoyerEditionsAsync), puis demande au moteur commun (POST RoutesEditions.Produire,
+// Serveur/Socle/Editions/MoteurEditions.cs) les documents des editions de l'affaire qui attendent d'etre produites ; la barre dit combien
+// sont produits et, sinon, pourquoi (le motif de chaque edition, celui de RIG v2). Publique pour son banc (tests/EditionsMoteurCheck).
+// fix-ok: pas un correctif -- la production a la validation (SED-002), ecrite en trois pas (branchement, aide, extraction pour le banc).
+public static class ProductionALaValidation
+{
+    /// <summary>Les phases d'une edition dont le document est a produire : a extraire, a fusionner, et leurs erreurs (le service d'edition de
+    /// RIG v2 ne prend qu'elles).</summary>
+    public static readonly string[] PhasesAProduire = ["C", "I", "CZ", "IZ", "GZ"];
+
+    /// <summary>La reponse d'un serveur qui n'a pas la route de production (404).</summary>
+    private static readonly ResultatGeste RouteAbsente = new(false, "");
+
+    /// <summary>Les editions lues a produire : pas en cours de traitement, dans une phase de <see cref="PhasesAProduire"/>.</summary>
+    public static int[] AProduire(IEnumerable<EditionAttenteLue> lues)
+        => [.. lues.Where(l => !l.EnCours && PhasesAProduire.Contains(l.Phase.Trim(), StringComparer.OrdinalIgnoreCase)).Select(l => l.Id)];
+
+    /// <summary>Fait produire les documents des editions <paramref name="lues"/> qui l'attendent ; rend ce que la barre en dit (null : rien a
+    /// produire).</summary>
+    public static async Task<string?> ProduireAsync(ClientServeur serveur, string greffe, IEnumerable<EditionAttenteLue> lues)
+    {
+        var ids = AProduire(lues);
+        if (ids.Length == 0) return null;
+        var production = await LectureEcransMain.LireAsync(serveur, greffe, "la production des documents", async (s, g) =>
+        {
+            try { return await s.EnvoyerAsync<DemandeProduction, ResultatGeste>(RoutesEditions.ProduirePour(g), new DemandeProduction(ids)); }
+            catch (ErreurServeur e) when (e.CodeHttp == 422 && SessionPlanTravail.RefusDuServeur(e.Corps) is { } refus) { return refus; }
+            // Un serveur d'avant ce lot n'a pas la route : il ne produit rien, comme avant -- Envoyer garde son seul message.
+            catch (ErreurServeur e) when (e.CodeHttp == 404) { return RouteAbsente; }
+        });
+        if (ReferenceEquals(production.Valeur, RouteAbsente)) return null;
+        if (production.Valeur is not { } r) return $"Documents non produits : {production.Message}";
+        var motifs = string.Join(" ", r.Erreurs.Select(x => x.Message.TrimEnd('.') + "."));
+        return r.Fait ? (r.Erreurs.Length == 0 ? r.Message : $"{r.Message} {motifs}")
+                      : $"Aucun document produit : {(motifs.Length > 0 ? motifs : r.Message)}";
+    }
+}

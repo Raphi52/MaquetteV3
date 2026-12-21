@@ -608,6 +608,15 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
         $"{code} : la route rend les criteres cherches du lecteur ({string.Join(", ", chercheur.Criteres)}), pas « {string.Join(", ", parRouteSans!.CriteresCherches)} »");
 }
 
+// Lot 20 du plan-78e3a1ea (20/12/2026) : la route exige en plus la fonction RIG v2 de l'ecran (DroitsDesGestes.cs). Le role BANC la recoit
+// ici, dans la base du banc, apres les jeux (un jeu .sql qui a deja pose une fonction garde la sienne) et avant la garde (ParcoursCompletCheck joue les gestes sur la base gardee) ; banc.l4.sansdroit reste sans fonction.
+await Sql(DroitsDesEcrans([.. DroitsDesGestes.ParProcedure.Keys]));
+// La premiere fonction de chaque ecran (celle que nomme le refus) au role BANC, au catalogue (soc.Fonction) si aucun jeu ne l'y a mise.
+static string DroitsDesEcrans(params string[] procedures) => string.Join("\n", procedures
+    .Where(DroitsDesGestes.ParProcedure.ContainsKey).Select(p => DroitsDesGestes.ParProcedure[p].Fonctions[0]).Distinct(StringComparer.Ordinal)
+    .Select(f => $"IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = '{f}') INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('{f}', '{f}', 'DLL');\n" +
+                 $"IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = '{f}') INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', '{f}');"));
+
 // PREUVE A L'ECRAN SUR LES JEUX (plan-676a4b19, lot 11, accord du chef du 27/11/2026 : « une copie jetable, servie par ton propre
 // serveur ») : RIGV3_BANC_GARDER = un chemin de fichier. Les jeux sont joues, leurs gestes PAS encore : le banc y ecrit sa base
 // commune, son greffe et son agent, puis attend que ce fichier disparaisse. Un serveur lance a part sur cette base commune
@@ -823,9 +832,14 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             ? luesIds[n - 1].Id ?? id : id;
         var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => IdLigne(Dates(i))).ToArray() };
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
-        var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
+        // Lot 20 du plan-78e3a1ea : l'agent sans la fonction de l'ecran est refuse PAR LA ROUTE, avant l'ecrivain (403, { motif }) ; le bloc
+        // qui attend ce refus (son message nomme la fonction de l'ecran, DroitsDesGestes.cs) l'attend en 403, tout autre refus en 422.
+        var r = reponse.StatusCode == HttpStatusCode.Forbidden
+            ? new ResultatGeste(false, (await reponse.Content.ReadFromJsonAsync<RefusGreffe>(json))?.Motif ?? "")
+            : await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
-        var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
+        var refusDuDroit = DroitsDesGestes.ParProcedure.TryGetValue(code, out var droitEcran) && bloc.Message == DroitsDesGestes.NonAutorise(droitEcran.Fonctions[0]);
+        var statut = obtenu == "refuse" ? (refusDuDroit ? HttpStatusCode.Forbidden : HttpStatusCode.UnprocessableEntity) : HttpStatusCode.OK;
         // Le message attendu porte, comme les lignes, les dates relatives au jour du banc ({J-20}) : le tableau recapitulatif du suivi des
         // IP (EcrivainSuiviIp) cite la date de l'IP, posee relativement au jour par son jeu (lot 9 du plan-0b5d53ce). Les morceaux
         // « contient: » aussi : « demande D{QUANTIEME} » d'un jeu de Jeux/Apres, dont le rang de la demande suit les jeux joues avant (lot 16).
@@ -1985,6 +1999,7 @@ File.Delete(supportVidiged);
             SELECT 59099, @a, 'BANC', 'Ecrans', 'BANCECR', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
             """, ("@g", Greffe5902), ("@a", Agent));
+        await S(DroitsDesEcrans("PROC_FIGER_EXP"));   // la fonction de l'ecran (lot 20 du plan-78e3a1ea, DroitsDesGestes.cs)
         // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
         string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "DEMANDE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
                              "COMPTA_JOURNAL", "COMPTA_COMPTEUR", "COMPTA_LIGNE_ECRITURE", "FILE_TRAITEMENT"];

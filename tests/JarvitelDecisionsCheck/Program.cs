@@ -147,6 +147,18 @@ try
         (await autreAgent.GetFromJsonAsync<EchangeJarvitel>(autreLien))!.Messages is [{ Texte: autreTexte }] &&
         !(await autreAgent.GetStringAsync(RoutesJarvitel.Pour(info.Greffe))).Contains("Jour puis mois"),
         "Aucune décision interne ni échange croisé entre les reçus.");
+    // Le pont du déclarant (Pont/FilJarvitel.cs) relit cette route et rend ce qu'il a lu à l'écran, qui suit chaque fil par son
+    // suivi et son état (web/src/composants/FilJarvitel.tsx). Son type de lecture doit être ce contrat : du 17 au 18/12/2026, un
+    // second EchangeJarvitel dans Pont (l'historique des conversations, Pont/HistoriqueJarvitel.cs) le remplaçait sans erreur, et
+    // l'écran recevait des fils sans suivi ni état (lot 19 du plan-78e3a1ea).
+    var typeDuPont = typeof(FilJarvitel).GetMethod(nameof(FilJarvitel.MesEchanges))!.ReturnType.GetGenericArguments()[0];
+    var luParLePont = JsonSerializer.Deserialize(await agent.GetStringAsync(RoutesJarvitel.Pour(info.Greffe)), typeDuPont, Repartiteur.Json);
+    var vuParLEcran = JsonSerializer.SerializeToElement(luParLePont, typeDuPont, Repartiteur.Json);
+    Exiger(vuParLEcran.ValueKind == JsonValueKind.Array && vuParLEcran.EnumerateArray().Any(e =>
+            e.TryGetProperty("suivi", out var s) && s.GetString() == premierRecu &&
+            e.TryGetProperty("etat", out var etat) && etat.ValueKind == JsonValueKind.String &&
+            e.TryGetProperty("revision", out var revision) && revision.GetInt32() > 0),
+        $"Le pont du déclarant rend à l'écran le fil {premierRecu} avec son suivi, son état et sa révision ({typeDuPont.FullName}).");
 
     var publicRoute = RoutesJarvitel.Pour(info.Greffe, suivi);
     var decision = new DecisionJarvitel(suivi, 1, Trancher, "Conserver les lignes.");

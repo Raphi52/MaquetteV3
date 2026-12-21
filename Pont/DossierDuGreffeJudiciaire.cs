@@ -28,6 +28,9 @@ public sealed partial class SessionPlanTravail
     {
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "cette affaire", (s, g) => s.LireAsync<AffaireDemandee>(RoutesDossierJudiciaire.Pour(g, numero)));
         Planifier(() => PoserAffaireJudiciaire(greffe, numero, lu));
+        // Ses courriers (PlanTravailActions.cs), une fois l'affaire trouvée : une instance ou une procédure collective ; une inscription n'en a pas.
+        if (lu is { DuServeur: true, Valeur.Affaire: { } affaire } && EntiteDesCourriers(affaire) is { } entite)
+            await LireCourriersAsync(serveur, greffe, numero, entite, affaire.Id);
     }
 
     private void PoserAffaireJudiciaire(string greffe, string numero, LectureEcranMain<AffaireDemandee> lu)
