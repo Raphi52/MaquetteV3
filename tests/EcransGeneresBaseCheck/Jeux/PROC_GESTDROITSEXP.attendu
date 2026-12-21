@@ -6,6 +6,7 @@
 # Regle d'etat : au moins un menu direct -> « Avec droits Expresso » (l15.caisse, quatre menus dont deux sous leur ancien nom) ; aucun ->
 # « Sans droit Expresso » (l15.nouveau, son jumeau).
 Ecrans BANC | banc.ecrans · aucun menu Expresso · rôles BANC | Comptes du greffe | AFaire | []
+Banc RAPP | banc.l10.rapp · aucun menu Expresso · rôles BANC_L10 | Comptes du greffe | AFaire | []
 Alice CAISSE | banc.l13.caisse1 · aucun menu Expresso | Comptes du greffe | AFaire | []
 Bruno GUICHET | banc.l13.caisse2 · aucun menu Expresso | Comptes du greffe | AFaire | []
 Carla VENDEUR | banc.l13.vente1 · aucun menu Expresso | Comptes du greffe | AFaire | []

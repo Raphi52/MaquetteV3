@@ -1,0 +1,143 @@
+# « Dates de travail » (EcrivainDatesTravail), en grille : « Modifier » seul (OPE_DATE_TRAVAIL : DoVerifier :78-102 ; cases
+# « automatique » :429-442, :496-505 ; DoSauve :109-137). La V2 n'ajoute ni ne supprime de date de travail. Lignes : PROC_GESTDATE.sql.
+# Ecran remis au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : ses regles sont celles de la route des dates de travail
+# (Serveur/Socle/Reglages/DatesTravail.Decider), prouvees aussi par tests/TransverseReglagesCheck. Le message : le nom de la demande V2.
+# WINS n'est modifiee par aucun bloc fait : PROC_MMA.gestes lit sa date de travail (10/02/2026).
+
+# Refus : DATW (controle « RCS et Endett »), une date de travail encore future (:78-90). Jumeau accepte : bloc 2.
+geste: Modifier
+ids: DATW
+valeur: Date de travail = 2099-11-30
+resultat: refuse
+message: La date de travail ne peut pas être supérieure à la date du jour
+---
+# DATW revient a une date passee : l'ancienne date de travail est gardee (:112-114) ; le message reprend le nom de la demande V2
+# (« ancien => nouveau; », :122-137). Relue par la fiche et en base.
+geste: Modifier
+ids: DATW
+valeur: Date de travail = 2026-02-01
+resultat: fait
+message: Mise à jour RCS : Date travail 31/12/2099 => 01/02/2026;
+fiche: DATW
+Date de travail › Date de travail = 2026-02-01
+Date de travail › Ancienne date de travail = 2099-12-31
+controle: SELECT CONCAT(CONVERT(varchar(10), DTTRV_DATE_TRAVAIL, 23), '/', CONVERT(varchar(10), DTTRV_ANCIENNE_DATE_TRAVA, 23)) FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'DATW' => 2026-02-01/2099-12-31
+---
+# Refus : un agent sans la fonction GESTDATE (FORM_ACCUEIL.cs:1606-1626), comme la route PUT. Jumeau accepte : bloc 2 (agent du banc).
+geste: Modifier
+agent: banc.l4.sansdroit
+ids: DATW
+valeur: Date de travail = 2026-01-15
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'GESTDATE'.
+---
+# « Vérifier » d'une date future de DATW : le refus, rien d'ecrit. Jumeau : bloc 5, un « Vérifier » qui passe.
+geste: Modifier
+verifier: oui
+ids: DATW
+valeur: Date de travail = 2099-01-01
+resultat: refuse
+message: La date de travail ne peut pas être supérieure à la date du jour
+---
+# « Vérifier » d'une date valable : les controles passent, rien n'est ecrit (l'ecrivain ecrit par GesteEnCours.EcrireAsync, que
+# « Vérifier » arrete).
+geste: Modifier
+verifier: oui
+ids: L14P
+valeur: Date de travail = 2026-01-06
+resultat: verifie
+---
+# DATW : une fraicheur passee, sans avertissement (jumeau du bloc 7).
+geste: Modifier
+ids: DATW
+valeur: Date de fraîcheur = 2026-01-15
+resultat: fait
+message: Mise à jour RCS : Date fraicheur vide => 15/01/2026;
+---
+# DATW : une fraicheur future n'est qu'un AVERTISSEMENT (:91-100) -- l'enregistrement passe, et le message le dit apres le nom de la demande.
+geste: Modifier
+ids: DATW
+valeur: Date de fraîcheur = 2099-01-01
+resultat: fait
+message: Mise à jour RCS : Date fraicheur 15/01/2026 => 01/01/2099; Attention : Il est très dangereux que la date de fraîcheur soit supérieure à la date de travail.
+---
+# Cocher « Date de travail automatique » : la date prend le jour (:437) et l'ancienne est gardee ; la fraicheur reste future, l'avertissement
+# revient.
+geste: Modifier
+ids: DATW
+valeur: Date de travail automatique = oui
+resultat: fait
+message: Mise à jour RCS : Date travail 01/02/2026 => {J+0}; Date de travail automatique 0 => 1; Attention : Il est très dangereux que la date de fraîcheur soit supérieure à la date de travail.
+controle: SELECT CONCAT(CAST(DTTRV_AUTOMATIQUE AS int), '/', CONVERT(varchar(10), DTTRV_ANCIENNE_DATE_TRAVA, 23), '/', CASE WHEN DTTRV_DATE_TRAVAIL = '{J+0:iso}' THEN 'jour' ELSE 'autre' END) FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'DATW' => 1/2026-02-01/jour
+---
+# Refus : une date de travail automatique ne se saisit pas (RIG v2 rend le champ en lecture seule, :438) -- L14F est automatique.
+# Jumeau accepte : bloc 10 (L14P, non automatique).
+geste: Modifier
+ids: L14F
+valeur: Date de travail = 2099-07-15
+resultat: refuse
+message: La date de travail automatique ne se saisit pas : elle vaut la date du jour (RIG v2 la montre en lecture seule).
+---
+# Hors WINS / DATW, une date future passe (jumeau du bloc 1).
+geste: Modifier
+ids: L14P
+valeur: Date de travail = 2099-07-15
+resultat: fait
+message: Mise à jour DATE BANC PASSEE : Date travail 05/01/2026 => 15/07/2099;
+---
+# Refus : la meme valeur ne change rien. Jumeau accepte : bloc 10.
+geste: Modifier
+ids: L14P
+valeur: Date de travail = 2099-07-15
+resultat: refuse
+message: Rien à enregistrer : aucune valeur ne change.
+---
+# Cocher « Date de fraîcheur automatique » : la fraicheur prend la date de travail (:430, :501), donc le jour, et RIG v2 avertit du risque (:503).
+geste: Modifier
+ids: DATW
+valeur: Date de fraîcheur automatique = oui
+resultat: fait
+message: Mise à jour RCS : Date fraicheur 01/01/2099 => {J+0}; Date de fraicheur automatique 0 => 1; Attention, cette solution comporte des risques (Délivrance d'un Néant à la date de travail).
+controle: SELECT CONCAT(CASE WHEN DTTRV_DATE_FRAICHEUR = '{J+0:iso}' THEN 'jour' ELSE 'autre' END, '/', CAST(DTTRV_AUTOMATIQUE_FRAICHEUR AS int)) FROM v2.DATE_TRAVAIL WHERE DTTRV_CODE_DATE_TRAVAIL = 'DATW' => jour/1
+---
+# Refus : une fraicheur automatique ne se saisit pas. Jumeau accepte : bloc 6 (DATW, fraicheur encore non automatique).
+geste: Modifier
+ids: DATW
+valeur: Date de fraîcheur = 2026-01-01
+resultat: refuse
+message: La date de fraîcheur automatique ne se saisit pas : elle suit la date de travail (RIG v2 la montre en lecture seule).
+---
+# Refus : le code ne se modifie pas (titre du bloc, l. 40). Jumeau accepte : bloc 2.
+geste: Modifier
+ids: WINS
+valeur: Code = XXXX
+resultat: refuse
+message: Le code et le libellé d'une date de travail ne se modifient pas (RIG v2 les montre en titre).
+---
+# Refus : la date de travail est obligatoire (colonne NOT NULL). Jumeau accepte : bloc 10.
+geste: Modifier
+ids: L14P
+valeur: Date de travail =
+resultat: refuse
+message: « Date de travail » est obligatoire.
+---
+# Refus : une date qui ne se lit pas. Jumeau accepte : bloc 10.
+geste: Modifier
+ids: L14P
+valeur: Date de travail = 31/02/2026
+resultat: refuse
+message: « Date de travail » : une date (jj/mm/aaaa) (31/02/2026).
+---
+# Refus : l'ancienne date ne se saisit pas (DoSauve l'ecrit, :112-114). Jumeau accepte : bloc 2.
+geste: Modifier
+ids: L14P
+valeur: Ancienne date de travail = 2025-01-01
+resultat: refuse
+message: L'ancienne date de travail ne se saisit pas : RIG v2 l'écrit quand la date de travail change.
+---
+# Refus : une date inactive n'est pas dans l'ecran (GetAllDateTravailActive). Jumeau accepte : bloc 10.
+geste: Modifier
+ids: L14I
+valeur: Date de travail = 2026-01-06
+resultat: refuse
+message: Date de travail introuvable dans la base du greffe (L14I).

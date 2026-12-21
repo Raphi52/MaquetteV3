@@ -17,7 +17,7 @@ export interface MessageEchange {
   resultat?: string | null
 }
 
-/** Un echange passe (Pont/HistoriqueJarvitel.cs, EchangeJarvitel). */
+/** Un echange passe (Pont/HistoriqueJarvitel.cs, ConversationJarvitel). */
 export interface EchangeJarvitel {
   fil: string
   /** Le numero de la conversation de l'agent : 1 pour sa premiere. */
