@@ -46,6 +46,9 @@ public static class JarvitelMains
     public static async Task<PreuveSonde> JouerAsync(ContexteSonde c, string agent, ClientServeur lecteur)
     {
         await c.Sql(Jeu);
+        // Droit et greffe des commandes (contrôle d'accès, 53cce24f), siège du dossier visé (contrôle de délivrance, 6ac61261) : Sondes/CommandesWeb.cs.
+        await c.Sql(SondeCommandesWeb.Acces(c.Greffe));
+        foreach (var lot in SondeCommandesWeb.Ressort(c.Greffe).Split("\nGO\n")) await c.Sql(lot);
         var poses = await c.Valeur($"SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB IN ({AValider}, {AVoir}) AND CMDWB_ETAT = 'A'");
         if (poses != "2")
             return new(false, false, $"commandes du jour non posées ({poses}/2 à traiter) : la commande 3700001 de Sondes/CommandesWeb.cs manque à la base");
@@ -79,7 +82,10 @@ public static class JarvitelMains
         var refus = await AgirAsync(porte, parametres, accepte: false);
         if (refus.Echec is { } e1) return new(false, false, $"refus : {e1}");
         var (comptesRefus, journalRefus) = (await Comptes(), await c.Journal());
-        if (refus.Code != 5 || !refus.Sortie.Contains("refusé par l'agent", StringComparison.Ordinal))
+        // La raison se lit dans le JSON LU : le pont écrit ses réponses avec l'encodeur par défaut (Repartiteur.Json), qui échappe « é » et
+        // l'apostrophe (« refus\u00E9 par l\u0027agent ») ; chercher le texte dans le JSON brut ne le trouvait jamais (lot 26 du plan-78e3a1ea).
+        static string? Raison(string corps) { try { using var j = JsonDocument.Parse(corps); return j.RootElement.TryGetProperty("raison", out var r) ? r.GetString() : null; } catch (JsonException) { return null; } }
+        if (refus.Code != 5 || Raison(refus.Sortie)?.StartsWith(PorteJarvitel.RaisonRefus, StringComparison.Ordinal) != true)
             return new(false, false, $"refus : la demande a rendu {refus.Code} (attendu 5, « refusé par l'agent ») : {Court(refus.Sortie)}");
         if (comptesRefus != comptesAvant || journalRefus != journalAvant)
             return new(false, false, $"refus : la base a changé (commandes {comptesAvant} -> {comptesRefus}, journal {journalAvant} -> {journalRefus})");
