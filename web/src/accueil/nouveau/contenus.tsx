@@ -5,7 +5,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { IconeMenu, type NomIcone } from '../IconeMenu'
 import type { LigneWidgetVue, ListeWidgetVue, NouvelAccueilVue, WidgetsVue } from '../types'
-import { TRANCHES } from './dessins'
+import { BAS, ETROIT } from './bosse'
+import { DESSINS } from './dessins'
 import { insecable, majuscule, somme, TEINTE_ETAT, type Action } from './operations'
 
 export interface ProprietesContenu {
@@ -18,6 +19,17 @@ export interface ProprietesContenu {
   agir: (a: Action) => void
 }
 
+/** Une couleur du cadran, et le nombre qu'elle compte. */
+export interface Part {
+  /** Ce que portent les lignes comptées (data-etat) : viser la part efface les autres. */
+  cle: string
+  nombre: number
+  nom: string
+  /** La couleur de l'arc, et celle du nombre écrit. */
+  teinte: string
+  texte: string
+}
+
 export interface Widget {
   nom: string
   /** Le nom quand la place manque. */
@@ -27,22 +39,34 @@ export interface Widget {
   ouvrir?: (vue: NouvelAccueilVue) => Action
   /** Le compteur a cote du titre. */
   nombre?: (vue: NouvelAccueilVue) => number | null
-  /** Place à préserver pour que le dessin ne fasse pas basculer le contenu en compteur. */
-  largeurLecture?: (haut: number) => number
+  /** Ce que compte le tour du rond, le plus pressant d'abord. Sans compte, le tour est un simple filet d'or. */
+  parts?: (vue: NouvelAccueilVue, heure: number) => Part[]
+  /** Faux : le contenu détaille déjà ces comptes, rien ne s'écrit sous le rond. */
+  comptes?: false
   /** Ces lignes sont des exemples, pas les donnees du greffe. */
   exemple?: (vue: NouvelAccueilVue) => boolean
   permis?: (vue: NouvelAccueilVue) => boolean
   Corps: (p: ProprietesContenu) => ReactNode
 }
 
-/** En dessous de cette largeur, un nombre vaut mieux qu'une liste coupee. */
-export const ETROIT = 12.5
-const largeurArticle = (haut: number) => haut < 8 ? 18 : ETROIT
+const largeurArticle = (haut: number) => haut < 8 ? 15 : ETROIT
 /** La hauteur d'une ligne de deux textes : au moins, et au plus quand il y a de la place. */
 const LIGNE = 2.5, LIGNE_HAUTE = 3.05
 
 const teinte = (gravite: number) => gravite > 0 ? ` na-${TEINTE_ETAT[gravite]}` : ''
 const pluriel = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
+
+// ---------------- Le cadran ----------------
+
+const part = (etat: number, nombre: number, nom: string): Part => ({ cle: String(etat), nombre, nom, teinte: `var(--na-${TEINTE_ETAT[etat]})`, texte: `var(--na-${TEINTE_ETAT[etat]}-texte)` })
+/** Ce qui compte sans presser : les audiences passees, les taches que la liste ne montre pas. */
+const neutre = (nombre: number, nom: string): Part => ({ cle: '0', nombre, nom, teinte: 'color-mix(in srgb, var(--na-second) 45%, transparent)', texte: 'var(--na-second)' })
+const compter = (l: readonly { gravite: number }[], gravite: number) => l.filter((x) => x.gravite === gravite).length
+/** Les trois etats d'une liste ; un etat sans dossier n'a pas de couleur. */
+const parEtat = (l: readonly { gravite: number }[], presse: (n: number) => string = () => 'bientôt', reste = 'à faire'): Part[] =>
+  [part(3, compter(l, 3), 'en retard'), part(2, compter(l, 2), presse(compter(l, 2))), part(1, compter(l, 1), reste)].filter((p) => p.nombre > 0)
+/** La teinte d'un mode d'arrivee, du plus frequent au plus rare. */
+const teinteMode = (i: number) => `color-mix(in srgb, var(--na-accent) ${[100, 62, 34][i] ?? 20}%, var(--na-surface))`
 
 // ---------------- Les morceaux communs ----------------
 
@@ -56,7 +80,7 @@ function Petit({ nombre, texte, presse, noms, haut }: { nombre: ReactNode, texte
   return (
     <>
       <Gros nombre={nombre} texte={texte} {...(presse ? { presse } : {})} />
-      {place > 0 && noms.length > 0 && <div className="na-w__noms">{noms.slice(0, place).map(([nom, gravite], i) => <p key={i} className={teinte(gravite)}>{nom}</p>)}</div>}
+      {place > 0 && noms.length > 0 && <div className="na-w__noms">{noms.slice(0, place).map(([nom, gravite], i) => <p key={i} className={teinte(gravite)} data-etat={gravite}>{nom}</p>)}</div>}
     </>
   )
 }
@@ -82,19 +106,22 @@ function Ligne({ nom, detail, repere, gravite = 0, calme, passe, avatar, icone, 
     </>
   )
   const classe = `na-w__ligne${teinte(gravite)}${passe ? ' na-w__ligne--passee' : ''}`
-  return ouvrir ? <button type="button" className={classe} title={titre ?? [nom, detail].filter(Boolean).join(', ')} onClick={ouvrir}>{dedans}</button> : <div className={classe} title={[nom, detail].filter(Boolean).join(', ')}>{dedans}</div>
+  return ouvrir ? <button type="button" className={classe} title={titre ?? [nom, detail].filter(Boolean).join(', ')} data-etat={gravite} onClick={ouvrir}>{dedans}</button> : <div className={classe} data-etat={gravite} title={[nom, detail].filter(Boolean).join(', ')}>{dedans}</div>
 }
 
 // ---------------- Les widgets lus dans la base ----------------
 
 type Lecture = keyof WidgetsVue['lectures']
 const enPanne = (l: ListeWidgetVue) => !['serveur', 'demo', 'lecture'].includes(l.mode)
+/** La liste quand elle est lue : null pendant la lecture, en panne, ou sans droit. */
+const connue = (l: ListeWidgetVue | null) => (l && !enPanne(l) && l.mode !== 'lecture' ? l : null)
 
 /** Le contenu d'un widget lu dans la base ; pendant la lecture et en panne, il le dit. */
 const lu = (quoi: Lecture, Dessin: (p: ProprietesContenu & { liste: ListeWidgetVue }) => ReactNode): Partial<Widget> & Pick<Widget, 'Corps'> => ({
   ouvrir: ({ widgets }) => ({ geste: 'ouvrir', valeur: widgets.lectures[quoi]?.ecran ?? '' }),
   permis: ({ widgets }) => widgets.lectures[quoi] !== null,
-  nombre: ({ widgets }) => { const l = widgets.lectures[quoi]; return l && !enPanne(l) && l.mode !== 'lecture' ? l.total : null },
+  nombre: ({ widgets }) => connue(widgets.lectures[quoi])?.total ?? null,
+  parts: ({ widgets }) => parEtat(connue(widgets.lectures[quoi])?.lignes ?? []),
   exemple: ({ widgets }) => widgets.lectures[quoi]?.mode === 'demo',
   Corps: (p) => {
     const liste = p.vue.widgets.lectures[quoi]
@@ -124,17 +151,21 @@ function Bande({ heures, heure, large }: { heures: number[], heure: number, larg
   )
 }
 
+const passee = (l: LigneWidgetVue, heure: number) => l.heure !== null && l.heure + 1 < heure
+
 function Audiences({ liste, large, haut, heure, agir }: ProprietesContenu & { liste: ListeWidgetVue }) {
   const jour = liste.lignes.filter((l) => l.heure !== null), suivante = jour.find((l) => l.heure! > heure), vers = () => agir({ geste: 'ouvrir', valeur: liste.ecran })
   const vues = liste.lignes.map((l, i) => {
-    const passee = l.heure !== null && l.heure + 1 < heure
-    return <Ligne key={i} nom={l.nom} detail={l.detail} repere={l.repere} gravite={passee ? 0 : l.gravite} calme={passee || l.gravite < 2} passe={passee} ouvrir={vers} />
+    const finie = passee(l, heure)
+    return <Ligne key={i} nom={l.nom} detail={l.detail} repere={l.repere} gravite={finie ? 0 : l.gravite} calme={finie || l.gravite < 2} passe={finie} ouvrir={vers} />
   })
   if (!vues.length) return large < ETROIT ? <Gros nombre={0} texte="à venir" /> : <Vide>Aucune audience à venir.</Vide>
   if (large < ETROIT) {
-    const noms = liste.lignes.map((l): [string, number] => [`${l.repere}, ${l.nom.toLowerCase()}`, l.gravite > 1 ? l.gravite : 0])
+    const noms = liste.lignes.map((l): [string, number] => [`${l.repere}, ${l.nom.toLowerCase()}`, l.heure === null || passee(l, heure) ? 0 : l.gravite])
     return suivante ? <Petit nombre={suivante.repere} texte={suivante.nom} noms={noms} haut={haut} /> : <Petit nombre={jour.length} texte={jour.length ? pluriel(jour.length, 'passée', 'passées') : "aujourd'hui"} noms={noms} haut={haut} />
   }
+  // Une seule ligne : la prochaine audience, son heure à droite.
+  if (haut < BAS) return <Liste lignes={suivante ? vues.slice(liste.lignes.indexOf(suivante)) : vues} large={large} haut={haut} />
   if (!jour.length) return <><p className="na-w__phrase"><b>Aucune aujourd'hui.</b>{haut > 4.4 && ' Les suivantes :'}</p><Liste lignes={vues} large={large} haut={haut - 1.75} /></>
   const bande = <Bande heures={jour.map((l) => l.heure!)} heure={heure} large={large} />
   if (haut < 7.5) return <><p className="na-w__phrase">{suivante ? <><b>{suivante.nom}</b> dans {enDuree(suivante.heure! - heure)}</> : <b>Plus d'audience aujourd'hui</b>}</p>{bande}</>
@@ -149,7 +180,7 @@ function Barres({ heures, heure }: { heures: number[], heure: number }) {
 
 function Arrivees({ liste, large, haut, heure }: ProprietesContenu & { liste: ListeWidgetVue }) {
   const texte = liste.total ? 'depuis ce matin' : "aujourd'hui", barres = liste.total > 0 && <Barres heures={liste.heures} heure={heure} />
-  if (large < ETROIT) {
+  if (large < ETROIT || haut < BAS) {
     if (haut < 8) return <div className="na-w__rangee"><Gros nombre={liste.total} texte={liste.total ? '' : texte} />{barres}</div>
     return <><Gros nombre={liste.total} texte={texte} /><div className="na-w__rangee" style={{ height: `calc(var(--na-u) * ${Math.min(haut - 6, 9).toFixed(2)})` }}>{barres}</div></>
   }
@@ -157,7 +188,7 @@ function Arrivees({ liste, large, haut, heure }: ProprietesContenu & { liste: Li
   return (
     <>
       <div className="na-w__rangee na-w__rangee--large" style={{ height: `calc(var(--na-u) * ${(haut - modes.length * 2 - (modes.length ? .6 : .1)).toFixed(2)})` }}><Gros nombre={liste.total} texte={texte} />{barres}</div>
-      {modes.map((m) => <p key={m.nom} className="na-w__mode"><span>{m.nom}</span><b>{m.nombre}</b></p>)}
+      {modes.map((m, i) => <p key={m.nom} className="na-w__mode"><i style={{ background: teinteMode(i) }} /><span>{m.nom}</span><b>{m.nombre}</b></p>)}
     </>
   )
 }
@@ -170,7 +201,7 @@ const COCHE = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6.4 5 8.
 const liste = (quoi: Lecture, mots: { vide: string, petit: (l: ListeWidgetVue) => [number, string, boolean?], avatar?: boolean }) => lu(quoi, ({ liste: l, large, haut, agir }) => {
   if (large < ETROIT) { const [n, texte, presse] = mots.petit(l); return <Petit nombre={n} texte={texte} {...(presse ? { presse } : {})} noms={l.lignes.map((x) => [x.nom, x.gravite])} haut={haut} /> }
   if (!l.lignes.length) return <Vide>{mots.vide}</Vide>
-  const feuillet = TRANCHES[quoi]?.feuillet
+  const feuillet = DESSINS[quoi]?.feuillet
   return <Liste large={large} haut={haut} lignes={l.lignes.map((ligne, i) => (
     <Ligne key={i} nom={ligne.nom} detail={ligne.detail} gravite={ligne.gravite} calme={!feuillet && ligne.gravite < 2}
            repere={feuillet && ligne.repere ? <>{ligne.repere}{feuillet}</> : ligne.repere}
@@ -179,8 +210,9 @@ const liste = (quoi: Lecture, mots: { vide: string, petit: (l: ListeWidgetVue) =
 })
 
 /** Les taches pas encore cochees ; null pendant la lecture et en panne. */
-function aFaire({ widgets: { lectures: { taches }, cochees } }: NouvelAccueilVue) {
-  return !taches || enPanne(taches) || taches.mode === 'lecture' ? null : taches.total - taches.lignes.filter((l) => cochees.includes(l.id)).length
+function aFaire({ widgets: { lectures, cochees } }: NouvelAccueilVue) {
+  const taches = connue(lectures.taches)
+  return taches && taches.total - taches.lignes.filter((l) => cochees.includes(l.id)).length
 }
 
 export const WIDGETS: Readonly<Record<string, Widget>> = {
@@ -191,7 +223,7 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
       if (large < ETROIT) return <Petit nombre={aFaire(vue)} texte="à faire" noms={reste.map((l) => [l.nom, l.gravite])} haut={haut} />
       if (!liste.lignes.length) return <Vide>Rien ne t'attend.</Vide>
       return <Liste large={large} haut={haut} lignes={liste.lignes.map((l) => (
-        <div key={l.id} className={`na-w__ligne${teinte(l.gravite)}${faite(l.id) ? ' na-w__ligne--faite' : ''}`}>
+        <div key={l.id} className={`na-w__ligne${teinte(l.gravite)}${faite(l.id) ? ' na-w__ligne--faite' : ''}`} data-etat={faite(l.id) ? 'faite' : l.gravite}>
           <button type="button" className="na-w__case" role="checkbox" aria-checked={faite(l.id)} aria-label={`Fait : ${l.nom}`} title={faite(l.id) ? 'Remettre à faire' : "Cocher pour aujourd'hui"} onClick={() => agir({ geste: 'cocher', valeur: l.id })}>{COCHE}</button>
           <button type="button" className="na-w__texte" title={`Ouvrir : ${l.nom}, ${l.detail}`} onClick={ouvrirLigne(agir, liste.ecran, l)}><b>{insecable(l.nom)}</b>{insecable(l.detail)}</button>
           <em className={l.gravite < 2 || faite(l.id) ? 'na-w__calme' : ''}>{l.repere}</em>
@@ -199,21 +231,41 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
       ))} />
     }),
     nombre: aFaire,
+    parts: ({ widgets: { lectures, cochees } }) => {
+      const l = connue(lectures.taches)
+      if (!l) return []
+      const cachees = l.total - l.lignes.length
+      return [...parEtat(l.lignes.filter((x) => !cochees.includes(x.id)), (n) => pluriel(n, 'urgente', 'urgentes')), ...(cachees > 0 ? [neutre(cachees, 'de plus')] : [])]
+    },
   },
   delais: {
     nom: 'Délais à tenir', court: 'Délais', icone: 'reveil',
     ...liste('delais', { vide: 'Aucune demande à traiter.', petit: (l) => { const n = l.lignes.filter((x) => x.gravite === 3).length; return n ? [n, 'hors délai', true] : [l.total, 'à traiter'] } }),
   },
-  audiences: { nom: 'Audiences du jour', court: 'Audiences', icone: 'marteau', ...lu('audiences', Audiences) },
+  audiences: {
+    nom: 'Audiences du jour', court: 'Audiences', icone: 'marteau', ...lu('audiences', Audiences),
+    parts: ({ widgets }, heure) => {
+      const jour = connue(widgets.lectures.audiences)?.lignes.filter((l) => l.heure !== null) ?? [], finies = jour.filter((l) => passee(l, heure)).length
+      return [...parEtat(jour.filter((l) => !passee(l, heure)), undefined, 'à venir'), ...(finies ? [neutre(finies, pluriel(finies, 'passée', 'passées'))] : [])]
+    },
+  },
   ordonnances: { nom: 'Ordonnances à signer', court: 'À signer', icone: 'signature', ...liste('ordonnances', { vide: 'Rien à signer.', petit: (l) => [l.total, 'à signer'] }) },
   collegues: {
     nom: 'Ouverts par un collègue', court: 'Collègues', icone: 'cadenas',
     ...liste('collegues', { vide: "Aucun dossier n'est tenu par un collègue.", petit: (l) => [l.total, pluriel(l.total, 'ouvert', 'ouverts')], avatar: true }),
   },
-  arrivees: { nom: 'Arrivées du jour', court: 'Arrivées', icone: 'corbeille-arrivee', ...lu('arrivees', Arrivees), nombre: () => null },
+  arrivees: { nom: 'Arrivées du jour', court: 'Arrivées', icone: 'corbeille-arrivee', ...lu('arrivees', Arrivees), comptes: false,
+    parts: ({ widgets }) => {
+      const modes = connue(widgets.lectures.arrivees)?.lignes.filter((m) => m.nombre > 0) ?? [], autres = somme(modes.slice(3))
+      return [...modes.slice(0, 3), ...(autres ? [{ nom: 'Autres', nombre: autres }] : [])].map((m, i) => ({ cle: `mode-${i}`, nombre: m.nombre, nom: m.nom, teinte: teinteMode(i), texte: 'var(--na-accent-texte)' }))
+    },
+  },
   actualites: {
     nom: 'Actualités du greffe', court: 'Actualités', icone: 'megaphone', ouvrir: () => ({ geste: 'rediger' }), nombre: (vue) => vue.actualites.length,
-    largeurLecture: largeurArticle,
+    parts: ({ actualites }) => {
+      const alertes = actualites.filter((a) => a.filet === 'act-fraude').length, autres = actualites.length - alertes
+      return [part(3, alertes, pluriel(alertes, 'alerte', 'alertes')), part(1, autres, 'à lire')].filter((p) => p.nombre > 0)
+    },
     Corps: ({ vue: { actualites }, large, haut, agir }) => {
       const [une] = actualites, alerte = actualites.some((a) => a.filet === 'act-fraude'), lire = () => agir({ geste: 'rediger' })
       if (large < largeurArticle(haut)) return <Gros nombre={actualites.length} texte={alerte ? 'alerte fraude' : pluriel(actualites.length, 'actualité', 'actualités')} presse={alerte} />
@@ -226,11 +278,15 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
   note: { nom: 'Pense-bête', court: 'Pense-bête', icone: 'plume', Corps: () => null },
   performance: {
     nom: 'Performance', court: 'Performance', icone: 'jauge', exemple: () => true,
+    parts: ({ mesures }) => {
+      const tenus = mesures.filter((m) => m.statut === 'ok').length, reste = mesures.length - tenus
+      return [part(2, reste, 'en cours'), part(1, tenus, pluriel(tenus, 'tenu', 'tenus'))].filter((p) => p.nombre > 0)
+    },
     Corps: ({ vue: { mesures }, large, haut }) => {
       const [premiere] = mesures, tenue = (m: { statut: string }) => m.statut === 'ok', part = (n: number) => `${Math.min(100, n)}%`
       if (large < ETROIT) return <Petit nombre={premiere ? insecable(premiere.valeur) : 0} texte="traités" noms={mesures.slice(1).map((m) => [`${m.valeur} ${m.libelle.toLowerCase()}`, tenue(m) ? 1 : 2])} haut={haut} />
       return <Liste large={large} haut={haut} lignes={mesures.map((m) => (
-        <div key={m.libelle} className={`na-w__mesure${tenue(m) ? ' na-w__mesure--tenue' : ''}`} title={`${m.libelle} : ${m.objectifTexte.replace(/^obj\. ?/, 'objectif ').replace('<=', '≤')}, ${tenue(m) ? 'tenu' : 'pas encore'}`}><span>{m.libelle}</span><b>{insecable(m.valeur)}</b><p><i style={{ width: part(m.part) }} /><u style={{ left: part(m.objectif) }} /></p></div>
+        <div key={m.libelle} className={`na-w__mesure${tenue(m) ? ' na-w__mesure--tenue' : ''}`} data-etat={tenue(m) ? 1 : 2} title={`${m.libelle} : ${m.objectifTexte.replace(/^obj\. ?/, 'objectif ').replace('<=', '≤')}, ${tenue(m) ? 'tenu' : 'pas encore'}`}><span>{m.libelle}</span><b>{insecable(m.valeur)}</b><p><i style={{ width: part(m.part) }} /><u style={{ left: part(m.objectif) }} /></p></div>
       ))} />
     },
   },

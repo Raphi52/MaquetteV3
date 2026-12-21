@@ -46,21 +46,23 @@ const fond = (selecteur: string) => regles.filter((r) => r.selecteurs.includes(s
 describe('le lisere et la couleur du dock', () => {
   it('le meme lisere entoure le dock, les widgets, la recherche et les onglets', () => {
     const lisere = regles.find((r) => r.selecteurs.includes('.na-dock::before'))
-    expect(lisere?.selecteurs).toEqual(expect.arrayContaining(['.na-w::before', '.na-tete .rig-recherche--fixe::after', '.rig-vonglet::before']))
+    expect(lisere?.selecteurs).toEqual(expect.arrayContaining(['.na-tete .rig-recherche--fixe::after', '.rig-vonglet::before']))
     // L'or uni du « + », trace en ombre interieure : le degrade decoupe par un masque sortait trouble (conv-3027).
     expect(lisere?.corps).toContain('box-shadow: inset 0 0 0 var(--na-lisere, calc(var(--na-u) * .1)) var(--na-metal-3)')
     expect(lisere?.corps).not.toMatch(/mask|gradient/)
+    // Les widgets le tracent autour de leur bosse (conv-3056).
+    expect(regles.find((r) => r.selecteurs.includes('.na-w__trait path'))?.corps).toContain('stroke: var(--na-metal-3)')
   })
 
   it('en sombre, les widgets ont la couleur du dock', () => {
-    expect([fond('.rig-na--nuit .na-w'), fond('.rig-na--tableau.rig-na--nuit .na-w')])
+    expect([fond('.rig-na--nuit .na-w__fond'), fond('.rig-na--tableau.rig-na--nuit .na-w__fond')])
       .toEqual([fond('.na-dock'), fond('.rig-na--tableau.rig-na--nuit .na-dock')])
     expect(fond('.na-dock')).toBeTruthy()
   })
 
   // Demande du 21/12/2026 (conv-3025) : « pour nature morte en mode sombre [...] ils doivent pas etre transparents ».
   it('Nature morte en sombre : widgets, dock et recherche pleins, a la couleur du dock, sans verre', () => {
-    const plein = regles.find((r) => r.selecteurs.includes('[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-dock)'))
+    const plein = regles.find((r) => r.selecteurs.includes('[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w__fond, .na-dock)'))
     expect(plein?.selecteurs).toContain('[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before')
     expect(plein?.corps).toContain(`background: ${fond('.na-dock')};`)
     expect(plein?.corps).toContain('backdrop-filter: none;')
@@ -71,12 +73,12 @@ describe('le lisere et la couleur du dock', () => {
 // de theme) ». Sur un tableau ou en verre, la barre ne se peint pas elle-meme : son calque ::before porte le fond.
 describe('la recherche a le fond des widgets', () => {
   it.each([
-    ['jour', '.na-w', '.na-tete .rig-recherche--fixe'],
-    ['nuit', '.rig-na--nuit .na-w', '.rig-na--nuit .na-tete .rig-recherche--fixe'],
-    ['tableau de jour', '.na-w', '.rig-na--tableau .na-tete .rig-recherche--fixe::before'],
-    ['tableau de nuit', '.rig-na--tableau.rig-na--nuit .na-w', '.rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before'],
-    ['verre', ':root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste)', ':root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before'],
-    ['verre de nuit', ':root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste)', ':root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before'],
+    ['jour', '.na-w__fond', '.na-tete .rig-recherche--fixe'],
+    ['nuit', '.rig-na--nuit .na-w__fond', '.rig-na--nuit .na-tete .rig-recherche--fixe'],
+    ['tableau de jour', '.na-w__fond', '.rig-na--tableau .na-tete .rig-recherche--fixe::before'],
+    ['tableau de nuit', '.rig-na--tableau.rig-na--nuit .na-w__fond', '.rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before'],
+    ['verre', ':root .rig-na.rig-na--verre :is(.na-w__fond, .na-dock, .na-vide, .na-menu__liste)', ':root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before'],
+    ['verre de nuit', ':root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w__fond, .na-dock, .na-vide, .na-menu__liste)', ':root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before'],
   ])('%s', (_, widget, recherche) => {
     expect(fond(widget)).toBeTruthy()
     expect(fond(recherche)).toBe(fond(widget))

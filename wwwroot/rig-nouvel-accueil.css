@@ -119,7 +119,7 @@
 /* En sombre, les widgets prennent ce verre du dock, prefere a leur propre fond (conv-3025). */
 .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before,
 .rig-na--tableau.rig-na--nuit .na-dock,
-.rig-na--tableau.rig-na--nuit .na-w { background: color-mix(in srgb, var(--na-surface) 66%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.2) brightness(.62); }
+.rig-na--tableau.rig-na--nuit .na-w__fond { background: color-mix(in srgb, var(--na-surface) 66%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.2) brightness(.62); }
 
 /* ---------- La recherche : la barre de l'accueil, a la taille des widgets ---------- */
 .na-tete { position: relative; z-index: 8; flex: none; }
@@ -264,8 +264,10 @@
 @container (max-width: 540px) { .na-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---------- Le milieu : la grille de widgets ---------- */
-.na-milieu { position: relative; flex: 1 1 auto; display: flex; min-height: 0; margin: calc(var(--na-u) * .25) 0 calc(var(--na-u) * 1); }
-@keyframes na-arriver { from { opacity: 0; transform: translateY(calc(var(--na-u) * 1.1)) scale(.985); } }
+/* En haut, la place des bosses de la premiere rangee, qui depassent de .82 unite. */
+.na-milieu { position: relative; flex: 1 1 auto; display: flex; min-height: 0; margin: calc(var(--na-u) * 1.05) 0 calc(var(--na-u) * 1); }
+@keyframes na-monter { from { transform: translateY(calc(var(--na-u) * 1.1)) scale(.985); } }
+@keyframes na-paraitre { from { opacity: 0; } }
 
 /* Les trois etats : a relancer, a reprendre, a traiter. */
 .na-relancer { --na-c: var(--na-relancer); --na-c-texte: var(--na-relancer-texte); }
@@ -350,15 +352,14 @@
 }
 /* Sa couleur, que les widgets (conv-3025) et la recherche (conv-3043) prennent aussi en sombre. */
 .na-dock,
-.rig-na--nuit .na-w,
+.rig-na--nuit .na-w__fond,
 .rig-na--nuit .na-tete .rig-recherche--fixe { background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent)); }
-/* Son lisere d'or : un trait, pour que le socle puisse devenir du verre. Il entoure aussi les widgets, la
-   recherche et les onglets du haut (conv-3025) ; les onglets recoivent les metaux du theme par StyleDessinsBarre
+/* Son lisere d'or : un trait, pour que le socle puisse devenir du verre. Il entoure aussi la recherche et les
+   onglets du haut, et les widgets en suivant leur bosse (.na-w__trait) (conv-3025) ; les onglets recoivent les metaux du theme par StyleDessinsBarre
    (commandesWeb/Illustrations.tsx), hors de l'accueil. Un or uni trace en ombre interieure, celui du « + » choisi
    le 21/12/2026 (conv-3027) : le degrade de nacre decoupe par un masque laissait un bord trouble et grise sur le
    fond. Sur un calque a part, et non dans l'ombre de l'element, que les themes « verre » et « bouquet » remplacent. */
 .na-dock::before,
-.na-w::before,
 .na-tete .rig-recherche--fixe::after,
 .rig-vonglet::before {
   content: "";
@@ -368,8 +369,6 @@
   box-shadow: inset 0 0 0 var(--na-lisere, calc(var(--na-u) * .1)) var(--na-metal-3);
   pointer-events: none;
 }
-/* Sous les dessins qui mordent sur le bord du widget. */
-.na-w::before { z-index: -1; }
 /* Hors de l'accueil, pas d'unite --na-u : le trait des onglets (30 px de haut) se donne en pixels. */
 .rig-vonglet::before { --na-lisere: 1.5px; }
 .na-page .na-touche { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; width: min-content; min-width: calc(var(--na-u) * 3.5); padding: calc(var(--na-u) * .2) 0 0; font-size: calc(var(--na-u) * .98); line-height: 1.02; text-align: center; white-space: nowrap; transition: transform .14s cubic-bezier(.2, .8, .3, 1); }
@@ -504,7 +503,6 @@
   top: calc((100% + var(--na-u)) / 6 * var(--na-py));
   width: calc((100% + var(--na-u)) / 12 * var(--na-pl) - var(--na-u));
   height: calc((100% + var(--na-u)) / 6 * var(--na-ph) - var(--na-u));
-  border-radius: calc(var(--na-u) * 1.2);
 }
 .na-w {
   --na-encre: rgb(var(--na-ombre));
@@ -512,46 +510,118 @@
   --na-reflet: color-mix(in srgb, var(--na-domaine-jud-texte) 38%, var(--na-encre));
   --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
   --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
-  /* Le dessin se glisse entre le fond et le contenu et mord sur la gouttière
-     sans toucher au cadre mesuré par la grille ni à ses poignées. */
+  /* L'ombre, la matière et le trait se glissent sous le contenu. */
   isolation: isolate;
-  padding: calc(var(--na-u) * .85) calc(var(--na-u) * 1.05) 0 calc(var(--na-u) * var(--na-gauche));
   cursor: grab;
   touch-action: none;
-  box-shadow: 0 calc(var(--na-u) * .8) calc(var(--na-u) * 1.9) rgba(var(--na-ombre), .2);
-  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1), box-shadow .2s, opacity .2s;
-  animation: na-arriver .4s cubic-bezier(.2, .8, .25, 1) backwards;
+  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1);
+  animation: na-monter .4s cubic-bezier(.2, .8, .25, 1) backwards;
 }
+/* La transparence se pose sur les calques, jamais sur la carte : elle priverait la matière de verre de ce qu'il y a dessous. */
+.na-w > * { animation: na-paraitre .4s cubic-bezier(.2, .8, .25, 1) backwards; }
+
+/* LA BOSSE (/draft conv-3056, « Cadran ») : le coin s'arrondit autour du dessin. L'ombre, la matière et le trait sont trois
+   calques au même tracé, que Widgets.tsx (useContour) refait à chaque taille. La matière se découpe par un masque : une
+   découpe (clip-path) laisse le flou du verre déborder en rectangle (mesuré le 21/12/2026). */
+.na-w__ombre, .na-w__fond, .na-w__trait {
+  position: absolute;
+  left: calc(var(--na-u) * -1.2);
+  top: calc(var(--na-u) * -1.2);
+  width: calc(100% + var(--na-u) * 2.4);
+  height: calc(100% + var(--na-u) * 2.4);
+  overflow: visible;
+  pointer-events: none;
+}
+/* Leur propre calque graphique, le temps d'un rangement : une carte qui glisse ne redessine ni son flou ni son masque (95 %
+   des images sous 20 ms au lieu de 35, mesuré le 21/12/2026). Pas au repos : le fond animé les recomposerait sans arrêt. */
+.na-grille--bouge :is(.na-w__ombre, .na-w__fond) { will-change: transform; }
+.na-w__ombre { z-index: -3; filter: blur(calc(var(--na-u) * .8)); }
+.na-w__ombre path { fill: rgba(var(--na-ombre), .42); transform: translateY(calc(var(--na-u) * .75)); transition: fill .2s, transform .2s; }
+.rig-na--nuit .na-w__ombre path { fill: rgba(0, 0, 0, .6); }
+.na-w__decoupe { position: absolute; }
+.na-w__decoupe mask { mask-type: alpha; }
+.na-w__fond { z-index: -2; transition: opacity .2s; }
+/* Le lisere du dock, a cheval sur le bord. */
+.na-w__trait { z-index: -1; }
+.na-w__trait path { fill: none; stroke: var(--na-metal-3); stroke-width: calc(var(--na-u) * .13); transition: stroke .2s, stroke-width .2s; }
+/* La lumière se pose dans la bosse ; sa taille est celle de la bosse, qui gonfle un peu quand on vise la carte. */
+.na-w__lueur {
+  position: absolute;
+  left: calc(var(--na-u) * (var(--na-rayon) + .38));
+  top: calc(var(--na-u) * (var(--na-rayon) + .38));
+  width: calc(var(--na-u) * var(--na-rayon) * 2);
+  height: calc(var(--na-u) * var(--na-rayon) * 2);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--na-metal-2) 85%, transparent), color-mix(in srgb, var(--na-metal-2) 45%, transparent) 55%, transparent);
+  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.3, 1.9, .5, 1), height .42s cubic-bezier(.3, 1.9, .5, 1);
+}
+.rig-na--nuit .na-w__lueur { background: radial-gradient(closest-side, color-mix(in srgb, var(--na-metal-3) 30%, transparent), color-mix(in srgb, var(--na-metal-3) 12%, transparent) 55%, transparent); }
+.na-w:has(> .na-w__rond:hover, > .na-w__rond:focus-visible, .na-w__titre:is(:hover, :focus-visible)) .na-w__lueur { width: calc(var(--na-u) * var(--na-rayon) * 2.1); height: calc(var(--na-u) * var(--na-rayon) * 2.1); }
+
+/* Le rond : son tour compte les dossiers, son dessin s'anime comme avant. */
+.na-page .na-w__rond {
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--na-u) * -.7);
+  top: calc(var(--na-u) * -.7);
+  display: grid;
+  place-items: center;
+  width: calc(var(--na-u) * (var(--na-rayon) - .12) * 2);
+  height: calc(var(--na-u) * (var(--na-rayon) - .12) * 2);
+  padding: 0;
+  border-radius: 50%;
+  transition: width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1);
+}
+.na-w__cadran { position: absolute; inset: 0; width: 100%; height: 100%; }
+.na-w__cadran :is(circle, path) { fill: none; stroke-width: .5; stroke-linecap: round; }
+.na-w__cadran circle { stroke: var(--na-filet); }
+.na-w__cadran--vide circle { stroke: color-mix(in srgb, var(--na-metal-3) 62%, transparent); stroke-width: .16; }
+.na-w__cadran path { pointer-events: stroke; transition: opacity .25s, stroke-width .25s; }
+.na-w__cadran .na-w__visee { stroke-width: .78; }
+.na-w__pale { opacity: .28; }
+.na-w :is([data-etat], .na-w__comptes > *) { transition: opacity .25s; }
+/* Viser une couleur efface les autres lignes. */
+.na-w[data-vise="3"] [data-etat]:not([data-etat="3"]),
+.na-w[data-vise="2"] [data-etat]:not([data-etat="2"]),
+.na-w[data-vise="1"] [data-etat]:not([data-etat="1"]),
+.na-w[data-vise="0"] [data-etat]:not([data-etat="0"]) { opacity: .22; }
+/* Les comptes, sous le rond. */
+.na-w__comptes { position: absolute; left: 0; top: calc(var(--na-u) * var(--na-comptes)); width: calc(var(--na-u) * 4.9); display: flex; flex-direction: column; align-items: center; gap: calc(var(--na-u) * .5); }
+.na-page .na-w__comptes > * { display: block; max-width: 100%; padding: calc(var(--na-u) * .1) calc(var(--na-u) * .2); border-radius: calc(var(--na-u) * .5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: calc(var(--na-u) * .98); line-height: 1.15; color: var(--na-second); }
+.na-w__comptes b { display: block; font: 680 calc(var(--na-u) * 1.9)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.na-w__comptes--grands { gap: calc(var(--na-u) * 1.1); }
+.na-w__comptes--grands b { font-size: calc(var(--na-u) * 2.5); }
 /* Le fond des widgets, que la barre de recherche prend aussi (demande du 21/12/2026, conv-3043 : elle avait sa propre
    couleur). Sur un tableau, la barre ne se peint pas elle-meme : son calque ::before porte ce fond (plus bas). Les
    variantes de nuit, de tableau de nuit, de Nature morte et de verre servent elles aussi les deux a la fois. */
-.na-w,
+.na-w__fond,
 .na-tete .rig-recherche--fixe,
 .rig-na--tableau .na-tete .rig-recherche--fixe::before {
   background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
 }
 .na-w__dessin, .na-w__feuillet {
-  position: absolute;
-  z-index: -1;
   pointer-events: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.na-w__tranche {
-  /* Le même coin pour tous : sommet commun, même part de chaque dessin hors du bord.
-     La boîte serre le motif au repos ; ce qui bouge au survol en sort librement. */
-  top: calc(var(--na-u) * .4);
-  left: calc(var(--na-u) * var(--na-dx));
+.na-w__dessin {
+  /* La boîte serre le motif au repos ; ce qui bouge au survol en sort librement. */
+  position: relative;
   width: calc(var(--na-u) * var(--na-dl));
   height: calc(var(--na-u) * var(--na-dh));
   overflow: visible;
+  filter: drop-shadow(0 calc(var(--na-u) * .16) calc(var(--na-u) * .22) rgba(var(--na-ombre), .38));
+  transition: transform .45s cubic-bezier(.3, 1.9, .5, 1);
 }
+.rig-na--nuit .na-w__dessin { filter: drop-shadow(0 calc(var(--na-u) * .16) calc(var(--na-u) * .25) rgba(0, 0, 0, .6)); }
+.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__dessin { transform: scale(1.07); }
 .na-w__balancier { transform-origin: 29px 52px; transform: rotate(6deg); }
 .na-w__plume { transform: translateY(-13px); }
-.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__mobile { transform: var(--na-geste); }
-.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__balancier { transform: rotate(-6deg); }
-.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__aiguille { transform: rotate(40deg); }
-.na-w:has(.na-w__titre:is(:hover, :focus-visible)) .na-w__plume { transform: translateY(1px); }
+.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__mobile { transform: var(--na-geste); }
+.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__balancier { transform: rotate(-6deg); }
+.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__aiguille { transform: rotate(40deg); }
+.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__plume { transform: translateY(1px); }
 
 /* La largeur suit la date, qui peut porter aussi l'année. La hauteur reste
    celle de la ligne calculée par la liste, même quand deux lignes tiennent juste. */
@@ -571,7 +641,7 @@
   padding: 0 1.85em .12em .65em;
   font-size: calc(var(--na-u) * .97);
 }
-.na-w__feuillet { inset: 0; width: 100%; height: 100%; }
+.na-w__feuillet { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
 /* Laisser le contour du clavier dans la zone visible, même aux extrémités de la liste. */
 .na-page .na-w__ligne:focus-visible {
   outline-offset: calc(var(--na-u) * -.18);
@@ -588,11 +658,10 @@
 .rig-na--nuit .na-w {
   --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
   --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
-  box-shadow: 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .45);
 }
 /* Nature morte en sombre : des panneaux pleins, a la couleur du dock, sans verre (demande du 21/12/2026, conv-3025 :
    « ils doivent pas etre transparents »). Le verre ne vient plus que du choix « Verre » des panneaux. */
-[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-dock),
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w__fond, .na-dock),
 [data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent));
   backdrop-filter: none;
@@ -610,31 +679,35 @@
   border-radius: inherit;
   pointer-events: none;
 }
-[data-rig-theme="bouquet"] .rig-na :is(.na-w, .na-menu__liste) {
+[data-rig-theme="bouquet"] .rig-na .na-menu__liste {
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--na-metal-2) 38%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--na-metal-3) 42%, transparent),
     0 calc(var(--na-u) * .55) calc(var(--na-u) * 1.4) rgba(var(--na-ombre), .32);
 }
 /* Tenu, il se souleve (et penche s'il voyage) ; il suit la souris sans retard. */
-.na-w--deplace, .na-w--tire { z-index: 3; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s; box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent), 0 calc(var(--na-u) * 1.4) calc(var(--na-u) * 2.8) rgba(var(--na-ombre), .36) !important; }
-.na-w--deplace { cursor: grabbing; opacity: .94; transform: scale(1.045) rotate(-1.6deg); }
+.na-w--deplace, .na-w--tire { z-index: 3; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1); }
+:is(.na-w--deplace, .na-w--tire) .na-w__trait path { stroke: var(--na-accent); stroke-width: calc(var(--na-u) * .22); }
+:is(.na-w--deplace, .na-w--tire) .na-w__ombre path { transform: translateY(calc(var(--na-u) * 1.5)); }
+.na-w--deplace { cursor: grabbing; transform: scale(1.045) rotate(-1.6deg); }
+.na-w--deplace .na-w__fond { opacity: .94; }
 .na-w--tire { transform: scale(1.015); }
 /* Lache, il reste devant le temps de rebondir sur sa case et de se reposer a plat. */
-.na-w--pose { z-index: 3; transition: left .46s cubic-bezier(.3, 1.9, .5, 1), top .46s cubic-bezier(.3, 1.9, .5, 1), width .46s cubic-bezier(.3, 1.9, .5, 1), height .46s cubic-bezier(.3, 1.9, .5, 1), transform .46s cubic-bezier(.3, 1.9, .5, 1), box-shadow .3s, opacity .2s; }
+.na-w--pose { z-index: 3; transition: left .46s cubic-bezier(.3, 1.9, .5, 1), top .46s cubic-bezier(.3, 1.9, .5, 1), width .46s cubic-bezier(.3, 1.9, .5, 1), height .46s cubic-bezier(.3, 1.9, .5, 1), transform .46s cubic-bezier(.3, 1.9, .5, 1); }
 .na-grille--prise .na-w__corps { pointer-events: none; }
 .na-vide { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: calc(var(--na-u) * 1) calc(var(--na-u) * 2); border-radius: calc(var(--na-u) * 1.2); font-size: calc(var(--na-u) * 1.4); background: color-mix(in srgb, var(--na-surface) 88%, transparent); }
 /* Ou le widget tenu se posera. */
-.na-grille__place { z-index: 1; border: calc(var(--na-u) * .18) dashed var(--na-accent); background: color-mix(in srgb, var(--na-accent) 16%, transparent); pointer-events: none; transition: left .24s cubic-bezier(.34, 1.32, .64, 1), top .24s cubic-bezier(.34, 1.32, .64, 1), width .24s cubic-bezier(.34, 1.32, .64, 1), height .24s cubic-bezier(.34, 1.32, .64, 1); }
+.na-grille__place { z-index: 1; border-radius: calc(var(--na-u) * 1.2); border: calc(var(--na-u) * .18) dashed var(--na-accent); background: color-mix(in srgb, var(--na-accent) 16%, transparent); pointer-events: none; transition: left .24s cubic-bezier(.34, 1.32, .64, 1), top .24s cubic-bezier(.34, 1.32, .64, 1), width .24s cubic-bezier(.34, 1.32, .64, 1), height .24s cubic-bezier(.34, 1.32, .64, 1); }
 
-.na-w header { display: flex; align-items: center; gap: calc(var(--na-u) * .5); height: calc(var(--na-u) * 1.6); white-space: nowrap; }
-.na-page .na-w__titre { display: flex; align-items: center; gap: calc(var(--na-u) * .5); min-width: 0; margin: 0 calc(var(--na-u) * -.3); padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * .5); font-size: calc(var(--na-u) * 1.08); cursor: inherit; color: var(--na-accent-texte); }
-.na-w__titre .na-icone { width: calc(var(--na-u) * 1.3); height: calc(var(--na-u) * 1.3); }
-.na-w__titre strong { overflow: hidden; text-overflow: ellipsis; font-weight: 640; line-height: calc(var(--na-u) * 1.6); }
+.na-w header { position: absolute; left: calc(var(--na-u) * var(--na-titre)); right: calc(var(--na-u) * .6); top: calc(var(--na-u) * .75); display: flex; align-items: center; gap: calc(var(--na-u) * .55); height: calc(var(--na-u) * 1.6); white-space: nowrap; }
+.na-page .na-w__titre { min-width: 0; margin: 0 calc(var(--na-u) * -.3); padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * .5); font-size: calc(var(--na-u) * 1.16); cursor: inherit; color: var(--na-accent-texte); }
+.na-page .na-w--empile .na-w__titre { font-size: calc(var(--na-u) * 1.08); }
+.na-w__titre strong { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 640; line-height: calc(var(--na-u) * 1.6); }
 .na-w__titre--ouvre:hover strong { text-decoration: underline; text-decoration-thickness: calc(var(--na-u) * .1); text-underline-offset: calc(var(--na-u) * .2); }
 .na-w header em { padding: 0 calc(var(--na-u) * .5); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .98); font-weight: 660; line-height: calc(var(--na-u) * 1.4); font-variant-numeric: tabular-nums; background: var(--na-filet); }
 .na-w header small { font-size: calc(var(--na-u) * .95); color: var(--na-second); }
-.na-w__corps { position: absolute; left: calc(var(--na-u) * var(--na-gauche)); right: calc(var(--na-u) * 1.05); top: calc(var(--na-u) * 2.75); bottom: calc(var(--na-u) * .6); overflow: hidden; }
+.na-w__choix { flex: none; font-size: calc(var(--na-u) * .98); font-weight: 660; animation: na-paraitre .2s; }
+.na-w__corps { position: absolute; left: calc(var(--na-u) * var(--na-gauche)); right: calc(var(--na-u) * 1.05); top: calc(var(--na-u) * var(--na-haut)); bottom: calc(var(--na-u) * .5); overflow: hidden; }
 
 /* La croix et les huit poignees ; seul le coin du bas se voit, les bords s'allument sous la souris. */
 .na-page .na-w__oter { position: absolute; right: calc(var(--na-u) * .55); top: calc(var(--na-u) * .75); z-index: 6; width: calc(var(--na-u) * 1.8); height: calc(var(--na-u) * 1.8); padding: 0; border-radius: 50%; font-size: calc(var(--na-u) * .95); line-height: calc(var(--na-u) * 1.8); text-align: center; color: var(--na-second); background: var(--na-surface); opacity: 0; transition: opacity .12s; }
@@ -642,17 +715,21 @@
 .na-page .na-w__oter:hover { color: var(--na-surface); background: var(--na-relancer-texte); }
 .na-page .na-grille--prise .na-w__oter { opacity: 0; }
 .na-w:hover header { padding-right: calc(var(--na-u) * 1.6); }
+/* Etroite, la carte garde son titre entier : la croix passe dessous, a droite du rond. */
+.na-w--empile:hover header { padding-right: 0; }
+.na-page .na-w--empile .na-w__oter { top: calc(var(--na-u) * 2.45); }
 .na-w__poignee { position: absolute; z-index: 4; }
+/* Celles du haut et de la gauche partent apres la bosse ; celle de son coin en suit le bord. */
 .na-w__poignee--n, .na-w__poignee--s { left: calc(var(--na-u) * 1.2); right: calc(var(--na-u) * 1.2); height: calc(var(--na-u) * .6); cursor: ns-resize; }
 .na-w__poignee--e, .na-w__poignee--o { top: calc(var(--na-u) * 1.2); bottom: calc(var(--na-u) * 1.2); width: calc(var(--na-u) * .6); cursor: ew-resize; }
-.na-w__poignee--n { top: 0; }
+.na-w__poignee--n { top: 0; left: calc(var(--na-u) * (var(--na-rayon) * 2 - .42)); }
 .na-w__poignee--s { bottom: 0; }
 .na-w__poignee--e { right: 0; }
-.na-w__poignee--o { left: 0; }
+.na-w__poignee--o { left: 0; top: calc(var(--na-u) * (var(--na-rayon) * 2 - .42)); }
 :is(.na-w__poignee--n, .na-w__poignee--s, .na-w__poignee--e, .na-w__poignee--o):hover { background: color-mix(in srgb, var(--na-accent) 34%, transparent); }
 :is(.na-w__poignee--ne, .na-w__poignee--no, .na-w__poignee--se, .na-w__poignee--so) { z-index: 5; width: calc(var(--na-u) * 1.5); height: calc(var(--na-u) * 1.5); }
 .na-w__poignee--ne { right: 0; top: 0; cursor: nesw-resize; }
-.na-w__poignee--no { left: 0; top: 0; cursor: nwse-resize; }
+.na-w__poignee--no { left: calc(var(--na-u) * -.75); top: calc(var(--na-u) * -.75); width: calc(var(--na-u) * 1.1); height: calc(var(--na-u) * 1.1); cursor: nwse-resize; }
 .na-w__poignee--so { left: 0; bottom: 0; cursor: nesw-resize; }
 .na-w__poignee--se { right: 0; bottom: 0; cursor: nwse-resize; }
 .na-w__poignee--se::after { content: ""; position: absolute; right: calc(var(--na-u) * .4); bottom: calc(var(--na-u) * .4); width: calc(var(--na-u) * .75); height: calc(var(--na-u) * .75); border: solid var(--na-accent-texte); border-width: 0 calc(var(--na-u) * .18) calc(var(--na-u) * .18) 0; border-radius: 0 0 calc(var(--na-u) * .55); opacity: .45; transition: all .14s; }
@@ -679,7 +756,10 @@
 .na-w__ligne--faite b { font-weight: 400; text-decoration: line-through; color: var(--na-second); }
 .na-w__gros { font-size: calc(var(--na-u) * 1.14); line-height: 1.2; white-space: nowrap; color: var(--na-second); }
 .na-w__gros b { display: block; font: 660 calc(var(--na-u) * 3.5)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: var(--na-c-texte, var(--na-texte)); }
-.na-w__noms { margin-top: calc(var(--na-u) * .5); }
+/* Une carte etroite et basse : le nombre et son mot sur une ligne. */
+.na-w--empile .na-w__corps > .na-w__gros:only-child { display: flex; align-items: baseline; gap: calc(var(--na-u) * .5); font-size: calc(var(--na-u) * 1.06); }
+.na-w--empile .na-w__corps > .na-w__gros:only-child b { font-size: calc(var(--na-u) * 2.5); }
+.na-w__noms { margin-top: calc(var(--na-u) * .35); }
 .na-w__noms p { height: calc(var(--na-u) * 1.8); padding-left: calc(var(--na-u) * .75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--na-u) * 1.02); line-height: calc(var(--na-u) * 1.8); background: linear-gradient(var(--na-c, var(--na-filet)), var(--na-c, var(--na-filet))) 0 50% / calc(var(--na-u) * .28) calc(var(--na-u) * 1.1) no-repeat; }
 .na-w__vide { padding: calc(var(--na-u) * .4) 0; font-size: calc(var(--na-u) * 1.08); color: var(--na-second); }
 .na-page .na-w__phrase { height: calc(var(--na-u) * 1.75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--na-u) * 1.14); line-height: calc(var(--na-u) * 1.5); color: var(--na-second); }
@@ -692,14 +772,17 @@
 .na-w__bande small { position: absolute; top: calc(var(--na-u) * 1.5); transform: translateX(-50%); font-size: calc(var(--na-u) * .96); white-space: nowrap; color: var(--na-second); }
 .na-w__bande small:first-of-type { transform: none; }
 .na-w__bande small:last-of-type { transform: translateX(-100%); }
-.na-w__rangee { display: flex; align-items: flex-end; gap: calc(var(--na-u) * 1); height: calc(var(--na-u) * 4.6); }
+.na-w__rangee { display: flex; align-items: flex-end; gap: calc(var(--na-u) * 1); height: calc(var(--na-u) * 4.6); max-height: 100%; }
 .na-w__rangee--large { gap: min(6%, calc(var(--na-u) * 1.6)); }
 /* Sur trois colonnes le dessin et la légende laissent peu de largeur au graphique.
    L'espacement entre les heures rétrécit avec lui. */
 .na-w__barres { display: flex; align-items: flex-end; gap: min(2.5%, calc(var(--na-u) * .32)); flex: 1; height: 100%; min-height: calc(var(--na-u) * 2); }
 .na-w__barres i { flex: 1; border-radius: calc(var(--na-u) * .3) calc(var(--na-u) * .3) calc(var(--na-u) * .1) calc(var(--na-u) * .1); background: linear-gradient(var(--na-accent), color-mix(in srgb, var(--na-accent) 62%, var(--na-surface))); }
 .na-w__barres .na-w__rien { height: calc(var(--na-u) * .25); background: var(--na-filet); }
-.na-page .na-w__mode { display: flex; justify-content: space-between; height: calc(var(--na-u) * 2); font-size: calc(var(--na-u) * 1.1); line-height: calc(var(--na-u) * 2); border-top: calc(var(--na-u) * .08) solid var(--na-filet); }
+.na-page .na-w__mode { display: flex; align-items: center; gap: calc(var(--na-u) * .5); height: calc(var(--na-u) * 2); font-size: calc(var(--na-u) * 1.1); line-height: calc(var(--na-u) * 2); border-top: calc(var(--na-u) * .08) solid var(--na-filet); }
+/* Sa pastille est la couleur de son arc. */
+.na-w__mode i { flex: none; width: calc(var(--na-u) * .7); height: calc(var(--na-u) * .7); border-radius: 50%; }
+.na-w__mode span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .na-w__mode b { font-weight: 660; font-variant-numeric: tabular-nums; }
 .na-page .na-w__article { display: block; width: 100%; font-size: calc(var(--na-u) * 1.1); line-height: 1.4; color: var(--na-second); }
 .na-w__article b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(var(--na-u) * 1.2); font-weight: 660; color: var(--na-texte); }
@@ -731,19 +814,26 @@
    La surface ne garde qu'un voile de sa couleur : le fond se devine dessous, floute. Les textes et les couleurs d'alerte
    restent ceux du theme. En fin de feuille, et `:root` en tete, pour passer devant les reglages propres a un theme
    (bouquet, tableaux). */
-:root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre :is(.na-w__fond, .na-dock, .na-vide, .na-menu__liste),
 :root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 46%, rgba(255, 255, 255, .16)),
     color-mix(in srgb, var(--na-surface) 52%, transparent);
   backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.45);
+}
+/* L'ombre des widgets suit leur bosse : elle a son calque (.na-w__ombre). */
+:root .rig-na.rig-na--verre :is(.na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before {
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .5), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 2) rgba(var(--na-ombre), .18);
 }
-:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w__fond, .na-dock, .na-vide, .na-menu__liste),
 :root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 46%, rgba(255, 255, 255, .06)),
     color-mix(in srgb, var(--na-surface) 46%, transparent);
   backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.3) brightness(.7);
+}
+:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .4);
 }

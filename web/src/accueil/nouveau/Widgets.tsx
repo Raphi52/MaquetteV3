@@ -8,18 +8,23 @@
 //   un clic sur son titre  ouvre son ecran, quand il en a un
 //
 // Le mouvement fait ressort (/draft conv-2894, « Gravure et ressort ») : le widget tenu se souleve et penche, les voisins
-// et le widget lache depassent un peu leur place puis s'y posent. Chaque widget porte son dessin sur la tranche (dessins.tsx).
-// outils/gestes-ressort.json le mesure image par image a la vraie souris.
+// et le widget lache depassent un peu leur place puis s'y posent. outils/gestes-ressort.json le mesure image par image a la
+// vraie souris.
+//
+// Chaque widget loge son dessin dans une bosse de son coin (/draft conv-3056, « Cadran » ; bosse.ts). Le tour du rond compte
+// ses dossiers par etat : viser une couleur, ou son nombre dessous, efface les autres lignes ; un clic la garde ; un clic sur
+// le dessin passe a la suivante, puis les remontre toutes.
 //
 // Le rangement est calcule ici (grille.ts), le C# ne fait que le retenir (geste « grille », Pont/WidgetsAccueil.cs).
 
-import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as EvenementPointeur, type ReactNode, type RefObject } from 'react'
+import { Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as EvenementPointeur, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
-import { ETROIT, permis, WIDGETS } from './contenus'
-import { LARGEUR_TRANCHE, TRANCHES } from './dessins'
+import { arcs, AUTOUR, contour, planDe, tailleDessin } from './bosse'
+import { permis, WIDGETS, type Part } from './contenus'
+import { DESSINS } from './dessins'
 import type { Action } from './operations'
 
 // ---------------- La grille de l'agent ----------------
@@ -166,35 +171,77 @@ export function Sonnerie({ note: { note, noter }, maintenant, style }: { note: G
 const POIGNEES: Poignee[] = ['n', 's', 'e', 'o', 'ne', 'no', 'so', 'se']
 const place = (p: Place) => ({ '--na-px': p.x, '--na-py': p.y, '--na-pl': p.l, '--na-ph': p.h }) as CSSProperties
 
-const MARGE = 1.05
-/** La hauteur commune des dessins, en unités de la page : celle du stylo, le plus élancé (dessins.tsx). */
-const DESSIN = 4.8
-/** Chaque dessin dépasse du bord gauche de 30 % de sa largeur ; le texte commence à ECART à droite du plus large. */
-const DEBORD = .3, ECART = .55
-/** Où commence le texte, par unité de hauteur commune. */
-const PENTE = LARGEUR_TRANCHE * (1 - DEBORD)
+/**
+ * L'ombre, la matiere et le trait d'une carte partagent un seul trace, refait a chaque taille que le navigateur lui donne :
+ * il suit donc la carte image par image pendant le ressort, qui reste celui de la feuille (.na-w, transition). La lueur donne
+ * la bosse, son centre et son rayon : elle gonfle un peu quand on vise le dessin ou le titre. Le rond, lui, change d'element
+ * quand ses comptes arrivent (un bouton des qu'il trie) : le suivre laissait la bosse sur l'ancien (vu dans l'application).
+ */
+function useContour(carte: RefObject<HTMLElement | null>, u: number) {
+  useLayoutEffect(() => {
+    const e = carte.current, lueur = e?.querySelector<HTMLElement>('.na-w__lueur')
+    if (!e || !lueur || typeof ResizeObserver === 'undefined') return
+    const ombre = e.querySelector<SVGElement>('.na-w__ombre')!, traces = e.querySelectorAll('.na-w__ombre path, .na-w__decoupe path, .na-w__trait path')
+    const tailles = new Map<Element, ResizeObserverSize>(), marge = 10 * u
+    const observer = new ResizeObserver((mesures) => {
+      for (const { target, borderBoxSize: [b] } of mesures) if (b) tailles.set(target, b)
+      const { inlineSize: l, blockSize: h } = tailles.get(e)!, d = contour(l, h, parseFloat(getComputedStyle(lueur).left) - AUTOUR * u, tailles.get(lueur)!.inlineSize / 2, u)
+      for (const t of traces) t.setAttribute('d', d)
+      // L'ombre ne passe pas sous la carte : elle salirait le verre.
+      ombre.style.clipPath = `path(evenodd, "M${-marge} ${-marge}H${l + 2 * marge}V${h + 2 * marge}H${-marge}Z${d}")`
+    })
+    observer.observe(e)
+    observer.observe(lueur)
+    return () => observer.disconnect()
+  }, [carte, u])
+}
 
-/** Ce que la carte accorde au dessin.
- * commun : la hauteur commune qu'elle supporte, un cinquième de sa largeur et trois cinquièmes de sa hauteur ; la grille prend la plus petite.
- * lecture : où son texte doit commencer au plus tard pour garder les dossiers ou l'article ; seule cette carte réduit alors son dessin. */
-function mesurerCadre(ou: Place, caseL: number, caseH: number) {
-  const large = Math.round((ou.l * caseL - 1) * 10) / 10, haut = Math.round((ou.h * caseH - 1) * 10) / 10
-  const hautUtile = haut - 3.35, minimum = WIDGETS[ou.id]!.largeurLecture?.(hautUtile) ?? ETROIT
-  const disponible = large - MARGE
+const cleVisee = (e: SyntheticEvent) => (e.target as Element).closest<HTMLElement>('[data-cle]')?.dataset.cle ?? null
+
+/** Viser une part : la souris la montre, un clic la garde. Une part disparue (plus rien en retard) ne filtre plus rien. */
+function useVisee(parts: readonly Part[], corps: RefObject<HTMLDivElement | null>) {
+  const [survolee, survoler] = useState<string | null>(null), [gardee, garder] = useState<string | null>(null)
+  const visee = parts.find((p) => p.cle === survolee) ?? parts.find((p) => p.cle === gardee) ?? null, cle = visee?.cle ?? null
+  // La liste descend au premier dossier vise, puis revient ou on la lisait.
+  const lue = useRef<number | null>(null)
+  useEffect(() => {
+    const liste = corps.current?.querySelector<HTMLElement>('.na-w__liste'), debut = liste?.firstElementChild as HTMLElement | null | undefined
+    const premier = cle === null ? null : liste?.querySelector<HTMLElement>(`[data-etat="${cle}"]`)
+    if (!liste || !debut || (cle === null && lue.current === null)) return
+    lue.current ??= liste.scrollTop
+    if (premier || cle === null) liste.scrollTo?.({ top: premier ? premier.offsetTop - debut.offsetTop : lue.current, behavior: 'smooth' })
+    if (cle === null) lue.current = null
+  }, [cle, corps])
   return {
-    ou, large, hautUtile,
-    commun: Math.min((disponible / 5 - ECART) / PENTE, haut * .6),
-    lecture: large - 2 * MARGE < minimum ? Infinity : disponible - minimum,
+    visee, gardee,
+    survol: { onPointerOver: (e: EvenementPointeur) => survoler(cleVisee(e)), onPointerLeave: () => survoler(null) },
+    /** Une couleur se garde ou se lache ; ailleurs, le clic passe a la suivante, puis a toutes. */
+    choisir: (e: SyntheticEvent) => {
+      const c = cleVisee(e), tour = [null, ...parts.map((p) => p.cle)]
+      garder(c === null ? tour[(tour.indexOf(gardee) + 1) % tour.length]! : c === gardee ? null : c)
+    },
   }
+}
+
+const EPAISSEUR = .42
+
+/** Le tour du rond. */
+function Cadran({ parts, rayon, visee }: { parts: readonly Part[], rayon: number, visee: Part | null }) {
+  const bord = rayon - .12, r = bord - EPAISSEUR, traces = arcs(parts.map((p) => p.nombre), r)
+  return (
+    <svg className={'na-w__cadran' + (parts.length ? '' : ' na-w__cadran--vide')} viewBox={`${-bord} ${-bord} ${2 * bord} ${2 * bord}`} aria-hidden="true">
+      <circle r={r} />
+      {parts.map((p, i) => <path key={p.cle} data-cle={p.cle} d={traces[i]} className={visee === p ? 'na-w__visee' : visee ? 'na-w__pale' : ''} style={{ stroke: p.teinte }} />)}
+    </svg>
+  )
 }
 
 interface ProprietesCadre {
   ou: Place
+  /** La carte, en unites de la page, et l'unite en pixels. */
   large: number
-  hautUtile: number
-  /** Où commence le texte, et la hauteur commune de son dessin, en unités de la page. */
-  gauche: number
-  dessin: number
+  haut: number
+  u: number
   vue: NouvelAccueilVue
   heure: number
   /** Ce qu'on lui fait : on le deplace, on tire son bord, on vient de le lacher (il rebondit sur sa case), ou rien. */
@@ -207,24 +254,47 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ ou, large, hautUtile, gauche, dessin, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const { id } = ou, w = WIDGETS[id]!, tranche = TRANCHES[id]!, etroit = large - 2 * MARGE < ETROIT
-  const utile = large - MARGE - gauche, nombre = etroit ? null : w.nombre?.(vue) ?? null
+const Cadre = memo(function Cadre({ ou, large, haut, u, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+  const { id } = ou, w = WIDGETS[id]!, { dessin, ratio } = DESSINS[id]!, plan = planDe(large, haut), [dl, dh] = tailleDessin(ratio, plan.rayon)
+  const carte = useRef<HTMLElement>(null), corps = useRef<HTMLDivElement>(null)
+  useContour(carte, u)
+  const parts = w.parts?.(vue, heure) ?? [], { visee, gardee, survol, choisir } = useVisee(parts, corps)
+  const mini = large < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, exemple = !mini && w.exemple?.(vue)
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
-  const nom = w.nom.length * .56 > utile - (nombre === null ? 2.4 : 4.6) - (w.exemple?.(vue) && !etroit ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
+  const nom = w.nom.length * .59 > large - plan.titre - 1.05 - (nombre === null ? 0 : 2.8) - (exemple ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
+  // Sous le rond, les comptes ; s'ils ne tiennent pas tous, les plus pressants.
+  const comptes = w.comptes === false ? [] : parts.slice(0, plan.comptes.place), detail = parts.map((p) => `${p.nombre} ${p.nom}`).join(', ')
+  const rond = <><Cadran parts={parts} rayon={plan.rayon} visee={visee} />{dessin}</>
   return (
-    <section className={'na-w' + (prise ? ` na-w--${prise}` : '')} data-widget={id} aria-label={w.nom} style={{ ...place(ou), '--na-gauche': gauche, '--na-dx': -DEBORD * tranche.largeur * dessin, '--na-dl': tranche.largeur * dessin, '--na-dh': tranche.hauteur * dessin } as CSSProperties}>
-      {tranche.dessin}
+    <section ref={carte} className={'na-w' + (plan.empile ? ' na-w--empile' : '') + (prise ? ` na-w--${prise}` : '')} data-widget={id} data-vise={visee?.cle} aria-label={w.nom}
+             style={{ ...place(ou), '--na-rayon': plan.rayon, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut, '--na-dl': dl, '--na-dh': dh } as CSSProperties}>
+      <svg className="na-w__ombre" aria-hidden="true"><path /></svg>
+      <svg className="na-w__decoupe" width="0" height="0" aria-hidden="true"><mask id={`bosse-${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="9999" height="9999"><path /></mask></svg>
+      <div className="na-w__fond" style={{ mask: `url(#bosse-${id})` }}><i className="na-w__lueur" /></div>
+      <svg className="na-w__trait" aria-hidden="true"><path /></svg>
+      {parts.length > 1
+        ? <button type="button" className="na-w__rond" title={`${detail}. Clique une couleur pour ne garder qu'elle.`} aria-label={`${w.nom} : ${detail}. Ne garder qu'un état`} aria-pressed={gardee !== null && visee?.cle === gardee} {...survol} onClick={choisir}>{rond}</button>
+        : <span className="na-w__rond" title={detail}>{rond}</span>}
       <header>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}
                 onClick={() => w.ouvrir && agir(w.ouvrir(vue))} onKeyDown={(e) => auClavier(e, id)}>
-          <IconeMenu dessin={w.icone} classe="na-icone" /><strong>{nom}</strong>
+          <strong>{nom}</strong>
         </button>
-        {nombre !== null && <em>{nombre}</em>}
-        {!etroit && w.exemple?.(vue) && <small title="Des données d'exemple, pas celles du greffe">exemple</small>}
-        {!etroit && enTete}
+        {/* Etroite, la carte n'a pas la place du total et du compte vise a cote du titre. */}
+        {nombre !== null && !(visee && plan.empile) && <em>{nombre}</em>}
+        {exemple && <small title="Des données d'exemple, pas celles du greffe">exemple</small>}
+        {visee && !mini && <span className="na-w__choix" style={{ color: visee.texte }}>{visee.nombre} {visee.nom}</span>}
+        {!mini && enTete}
       </header>
-      <div className="na-w__corps">{children ?? <w.Corps vue={vue} large={utile} haut={hautUtile} heure={heure} agir={agir} />}</div>
+      {comptes.length > 0 && (
+        <div className={'na-w__comptes' + (plan.comptes.grands(comptes.length) && comptes.every((p) => p.nombre < 1000) ? ' na-w__comptes--grands' : '')} style={{ '--na-comptes': plan.comptes.haut } as CSSProperties} {...survol}>
+          {comptes.map((p) => {
+            const dedans = <><b style={{ color: p.texte }}>{p.nombre}</b>{p.nom}</>, classe = visee && visee !== p ? 'na-w__pale' : ''
+            return parts.length > 1 ? <button key={p.cle} type="button" data-cle={p.cle} className={classe} aria-pressed={gardee === p.cle} onClick={choisir}>{dedans}</button> : <span key={p.cle}>{dedans}</span>
+          })}
+        </div>
+      )}
+      <div ref={corps} className="na-w__corps">{children ?? <w.Corps vue={vue} large={plan.large} haut={plan.hauteur} heure={heure} agir={agir} />}</div>
       <button type="button" className="na-w__oter" title="Retirer ce widget" aria-label={`Retirer : ${w.nom}`} onClick={() => oter(id)}>✕</button>
       {POIGNEES.map((c) => <i key={c} className={`na-w__poignee na-w__poignee--${c}`} data-poignee={c} aria-hidden="true" />)}
     </section>
@@ -255,16 +325,16 @@ const SEUIL = 5
 const REBOND = 600
 interface Prise { id: string, poignee: Poignee | null, /** Au pixel, sous la souris. */ flottante: Place, /** Ou chacun ira. */ places: Place[] }
 
-/** La taille de la grille, en unites de la page ; celle de la maquette tant que rien n'est mesure (jsdom). */
+/** La taille de la grille, en unites de la page, et l'unite en pixels ; celles de la maquette tant que rien n'est mesure (jsdom). */
 function useTaille(zone: React.RefObject<HTMLDivElement | null>) {
-  const [taille, mesurer] = useState({ large: 67.2, haut: 28 })
+  const [taille, mesurer] = useState({ large: 67.2, haut: 28, u: 16 })
   useEffect(() => {
     const e = zone.current
     if (!e || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
       // La marge entre deux widgets vaut une unite : c'est elle qui donne l'unite en pixels.
       const u = parseFloat(getComputedStyle(e).columnGap) || 0
-      if (u > 0 && e.clientWidth > 0) mesurer({ large: Math.round(e.clientWidth / u * 10) / 10, haut: Math.round(e.clientHeight / u * 10) / 10 })
+      if (u > 0 && e.clientWidth > 0) mesurer({ large: Math.round(e.clientWidth / u * 10) / 10, haut: Math.round(e.clientHeight / u * 10) / 10, u })
     })
     observer.observe(e)
     return () => observer.disconnect()
@@ -275,7 +345,7 @@ function useTaille(zone: React.RefObject<HTMLDivElement | null>) {
 const FLECHES: Readonly<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 /** Ce que le mouvement d'un widget porte, tel qu'il est a l'ecran. */
-const releverUn = (e: HTMLElement): Keyframe => { const s = getComputedStyle(e); return { left: s.left, top: s.top, width: s.width, height: s.height, transform: s.transform, opacity: s.opacity, boxShadow: s.boxShadow } }
+const releverUn = (e: HTMLElement): Keyframe => { const s = getComputedStyle(e); return { left: s.left, top: s.top, width: s.width, height: s.height, transform: s.transform } }
 type Releve = Map<string, Keyframe>
 
 /**
@@ -293,10 +363,10 @@ class Rangement extends Component<{ ordre: string, zone: RefObject<HTMLDivElemen
 
   override componentDidUpdate(_: unknown, __: unknown, releve: Releve | null) {
     for (const e of releve ? this.props.zone.current?.querySelectorAll<HTMLElement>('[data-widget]') ?? [] : []) {
-      // Detache, il rejoue son arrivee (sa seule animation CSS, .na-w) ; reste en place, son mouvement continue tout seul.
-      const de = releve!.get(e.dataset.widget!), arrivee = e.getAnimations?.().find((a) => 'animationName' in a)
-      if (!de || !arrivee) continue
-      arrivee.finish()
+      // Detache, il rejoue son arrivee (ses seules animations CSS, .na-w) ; reste en place, son mouvement continue tout seul.
+      const de = releve!.get(e.dataset.widget!), arrivee = e.getAnimations?.({ subtree: true }).filter((a) => 'animationName' in a) ?? []
+      if (!de || !arrivee.length) continue
+      for (const a of arrivee) a.finish()
       const lache = e.dataset.widget === this.props.pose
       e.animate([de, releverUn(e)], { duration: lache ? 460 : 420, easing: lache ? 'cubic-bezier(.3, 1.9, .5, 1)' : 'cubic-bezier(.34, 1.32, .64, 1)' })
     }
@@ -365,18 +435,15 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, agir
   const heure = maintenant.getHours() + maintenant.getMinutes() / 60
   // L'ordre de lecture, du haut a gauche au bas a droite : celui de la touche Tab.
   const lecture = [...places].sort((a, b) => a.y - b.y || a.x - b.x)
-  const cadres = lecture.map(({ id }) => mesurerCadre(prise?.id === id ? prise.flottante : vues.find((p) => p.id === id)!, caseL, caseH))
-  const hauteur = Math.max(0, Math.min(DESSIN, ...cadres.map((c) => c.commun))), texte = hauteur * PENTE + ECART
+  const arrondi = (n: number) => Math.round(n * 10) / 10
   return (
-    <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '')} onPointerDown={appuyer}>
+    <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '') + (prise || pose ? ' na-grille--bouge' : '')} onPointerDown={appuyer}>
       {visee && <s className="na-grille__place" style={place(visee)} aria-hidden="true" />}
       <Rangement ordre={lecture.map((p) => p.id).join()} zone={zone} pose={pose}>
-      {cadres.map(({ ou, large, hautUtile, lecture }) => {
-        const { id } = ou, tenu = prise?.id === id
-        // Le texte s'aligne d'une carte à l'autre ; la borne de lecture reste exacte, le dessin s'en déduit.
-        const gauche = Math.min(texte, lecture), dessin = gauche < texte ? Math.max(0, (gauche - ECART) / PENTE) : hauteur
+      {lecture.map(({ id }) => {
+        const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
         return (
-          <Cadre key={id} ou={ou} large={large} hautUtile={hautUtile} gauche={gauche} dessin={dessin} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} u={taille.u} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,

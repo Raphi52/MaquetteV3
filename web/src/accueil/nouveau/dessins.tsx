@@ -1,4 +1,4 @@
-// Un objet du greffe par carte, à cheval sur le coin haut gauche (conv-2900, « Sur la tranche »).
+// Un objet du greffe par carte (conv-2900), logé dans la bosse du coin haut gauche (bosse.ts).
 // L'encre, la laque, le papier et les trois tons de métal suivent le thème.
 // Les dates des délais et des ordonnances reprennent aussi le motif dans la liste.
 
@@ -299,33 +299,22 @@ const acte = (
   </svg>
 )
 
-/** Le dessin et la place qu'il prend, en part de la hauteur commune (Widgets.tsx).
- * La boîte est celle du motif au repos, traits compris, mesurée au pixel : la marge vient de la carte, pas du dessin.
- * Tous gardent la même surface ; seul un motif plus élancé que AIRE, le stylo, plafonne à la hauteur commune. */
-function surLaTranche([x, y, l, h]: readonly [number, number, number, number], motif: ReactElement, feuillet?: ReactElement) {
-  const hauteur = Math.min(1, Math.sqrt(AIRE * h / l))
-  return {
-    hauteur, largeur: hauteur * l / h, feuillet,
-    dessin: <svg className="na-w__dessin na-w__tranche" viewBox={`${x} ${y} ${l} ${h}`} aria-hidden="true">{motif}</svg>,
-  }
+/** Le dessin, sa proportion (largeur sur hauteur) et le feuillet de ses lignes.
+ * La boîte est celle du motif au repos, traits compris, mesurée au pixel : ce qui bouge au survol en sort librement. */
+function objet([x, y, l, h]: readonly [number, number, number, number], motif: ReactElement, feuillet?: ReactElement) {
+  return { ratio: l / h, feuillet, dessin: <svg className="na-w__dessin" viewBox={`${x} ${y} ${l} ${h}`} aria-hidden="true">{motif}</svg> }
 }
 
-/** La surface commune, en carré de la hauteur commune : le plus trapu, le compteur, garde 72 % de cette hauteur. */
-const AIRE = .31
-
-export const TRANCHES: Readonly<Record<string, ReturnType<typeof surLaTranche>>> = {
-  taches: surLaTranche([2, 0, 60.7, 109], planchette),
-  delais: surLaTranche([1.4, 3.5, 55.2, 164.3], horloge, calendrier),
-  audiences: surLaTranche([2.3, .1, 77.8, 154.9], balance),
-  ordonnances: surLaTranche([1.5, 5.5, 33, 151.5], <g transform="translate(-11 0)">{stylo}</g>, acte),
-  collegues: surLaTranche([2, 4, 56, 108.5], cadenas),
-  arrivees: surLaTranche([1.7, 5.8, 62.6, 108.5], courrier),
-  actualites: surLaTranche([3, 5, 57, 113.1], gazette),
-  note: surLaTranche([1.7, 4.2, 54.6, 143.1], encrier),
-  performance: surLaTranche([1.7, 3.7, 66.6, 111.3], compteur),
-  favoris: surLaTranche([1, 7, 56, 124.7], signet),
-  equipe: surLaTranche([2.5, 3.5, 59, 133.3], equipe),
+export const DESSINS: Readonly<Record<string, ReturnType<typeof objet>>> = {
+  taches: objet([2, 0, 60.7, 109], planchette),
+  delais: objet([1.4, 3.5, 55.2, 164.3], horloge, calendrier),
+  audiences: objet([2.3, .1, 77.8, 154.9], balance),
+  ordonnances: objet([1.5, 5.5, 33, 151.5], <g transform="translate(-11 0)">{stylo}</g>, acte),
+  collegues: objet([2, 4, 56, 108.5], cadenas),
+  arrivees: objet([1.7, 5.8, 62.6, 108.5], courrier),
+  actualites: objet([3, 5, 57, 113.1], gazette),
+  note: objet([1.7, 4.2, 54.6, 143.1], encrier),
+  performance: objet([1.7, 3.7, 66.6, 111.3], compteur),
+  favoris: objet([1, 7, 56, 124.7], signet),
+  equipe: objet([2.5, 3.5, 59, 133.3], equipe),
 }
-
-/** La largeur du plus large, en part de la hauteur commune : elle fixe où commence le texte de toutes les cartes. */
-export const LARGEUR_TRANCHE = Math.max(...Object.values(TRANCHES).map((t) => t.largeur))
