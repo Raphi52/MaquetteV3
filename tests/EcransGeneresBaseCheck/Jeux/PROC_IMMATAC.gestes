@@ -1,0 +1,6 @@
+# Les refus et les vérifications de « Immatriculation d'un agent commercial » (PROC_IMMATAC, IAC) : rien d'écrit. Leurs jumeaux validés : Apres/PROC_IMMATAC.gestes.
+# 2. Une demande d'un autre écran : l'A1_C D2629001001 est nommée avec le sien, en rouge.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2629001001
+resultat: refuse
+erreur: Demande reçue › N° de la demande = La demande D2629001001 est l'immatriculation d'un commerçant (A1_C) : elle se valide à l'écran « Immatriculation d'un commerçant ».

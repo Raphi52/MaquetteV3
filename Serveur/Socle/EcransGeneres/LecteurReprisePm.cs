@@ -4,7 +4,7 @@ using RigV3.Contrats.EcransGeneres;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Reprise d'une personne morale » (PROC_REPRIPM, processus REPRIPM de RIG v2) : les demandes de reprise d'un dossier personne morale,
+/// « Reprise d'un ancien dossier » (PROC_REPRIPM, processus REPRIPM, REPRIPM2 et REPRIPP de RIG v2, ces deux-là au lot 3 du plan-9ec7f16d) : les demandes de reprise d'un dossier personne morale,
 /// à valider (qualifiées) d'abord, puis les reprises validées, la plus récente en tête. Mode d'emploi des lecteurs : LecteurEcran.cs.
 /// Plan-0b5d53ce, lot 35 (07/12/2026). Le geste : EcrivainReprisePm.cs.
 ///
@@ -19,24 +19,24 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// UNE LIGNE = une demande : son nom est la dénomination de l'entreprise du dossier, à défaut le numéro de la demande. Cochée pour « Par lot »,
 /// elle apporte le numéro de sa demande à la ligne du lot (LigneLue.Saisies, « Demande reçue › N° de la demande »).
-/// GROUPE : « Reprises de personnes morales ».
+/// GROUPE : « Reprises de personnes morales » (REPRIPM, REPRIPM2) ou « Reprises de personnes physiques » (REPRIPP).
 /// </summary>
 internal sealed class LecteurReprisePm : IRechercheEcran
 {
     public string Procedure => "PROC_REPRIPM";
 
-    internal const string Groupe = "Reprises de personnes morales";
+    internal const string Groupe = "Reprises de personnes morales", GroupePhysique = "Reprises de personnes physiques";
     internal const string CritereDemande = "N° de la demande", CritereNumero = "Numéro de gestion du dossier RCS";
 
     /// <summary>Les états de demande de la liste : Q (à valider) et V (validée). Un filtre de recherche s'ajoute à la place de /*filtres*/.</summary>
     private const string Requete = """
         SELECT TOP (@plafond)
-               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
+               d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
                s.NumeroGestion, s.DateRadiation, e.Denomination, COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        WHERE d.DMND_CODE_PROSS = 'REPRIPM' AND d.DMND_ETAT_DEMANDE IN ('Q', 'V') /*filtres*/
+        WHERE d.DMND_CODE_PROSS IN ('REPRIPM', 'REPRIPM2', 'REPRIPP') AND d.DMND_ETAT_DEMANDE IN ('Q', 'V') /*filtres*/
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE = 'Q' THEN 0 ELSE 1 END,
                  d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC
         """;
@@ -92,7 +92,7 @@ internal sealed class LecteurReprisePm : IRechercheEcran
         // Une reprise validée a son dossier fait (marche 1) ; une reprise à valider n'a encore aucune marche.
         // Cochée pour « Par lot », la ligne apporte le numéro de SA demande (LigneLue.Saisies, lot 19) : l'écrivain en prend le dossier. Sans lui,
         // la ligne du lot restait vide (l'écran ne reconnaît ni « D2600731 » ni « 2018 B 70006 », blancs compris, comme un numéro à reprendre).
-        return new LigneLue(nom, precisions, Groupe, etat, validee ? [1] : [])
+        return new LigneLue(nom, precisions, FormeLigne.Texte(r, "DMND_CODE_PROSS") == EcrivainReprisePm.CodePersonnePhysique ? GroupePhysique : Groupe, etat, validee ? [1] : [])
         {
             Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
             Saisies = new Dictionary<string, string> { [GesteEcran.Cle(EcrivainReprisePm.SectionDemande, EcrivainReprisePm.ChampDemande)] = numeroDemande },

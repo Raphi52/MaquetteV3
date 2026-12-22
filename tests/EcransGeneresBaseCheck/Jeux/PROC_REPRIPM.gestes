@@ -19,6 +19,8 @@ REPRISE ZETA SAS | Dossier 2018 B 70006 · Demande D2600731 · à valider depuis
 REPRISE DELTA SCI | Dossier 2018 B 70004 · Demande D2600706 · à valider depuis le 03/12/2026 | Reprises de personnes morales | AFaire | []
 REPRISE GAMMA SARL | Dossier 2018 B 70003 · Demande D2600703 · radié le 30/06/2020 · à valider depuis le 02/12/2026 | Reprises de personnes morales | AFaire | []
 REPRISE ETA SAS | Dossier 2018 B 70007 · Demande D2600707 · à valider depuis le 30/11/2026 | Reprises de personnes morales | AFaire | []
+REPRISE Louise | Dossier 2018 A 90021 · Demande D2690300021 · à valider depuis le 25/11/2026 | Reprises de personnes physiques | AFaire | []
+REPRISE SECONDAIRE SAS | Dossier 2018 B 90022 · Demande D2690300022 · à valider depuis le 24/11/2026 | Reprises de personnes morales | AFaire | []
 REPRISE ALPHA SARL | Dossier 2018 B 70001 · Demande D2600701 · validée le {J+0} | Reprises de personnes morales | Validee | [1]
 REPRISE BETA SAS | Dossier 2018 B 70002 · Demande D2600702 · validée le 20/11/2026 | Reprises de personnes morales | Validee | [1]
 ---
@@ -43,19 +45,20 @@ resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
 erreur: Dossier RCS › Numéro de gestion = Aucun dossier RCS ne porte ce numéro de gestion dans le greffe.
 ---
-# Refus 4 : un dossier de type A1 (commercant), pas une personne morale. Jumeau accepte : bloc 1 (un dossier B1, sans demande : Jeux/Apres).
+# Refus 4 : un dossier de type A2 (etablissement secondaire d'un commercant), qu'aucune reprise de l'ecran ne prend. Jumeaux acceptes : un dossier B1, sans
+# demande (Jeux/Apres), et un dossier A1 (bloc REPRIPP, plus bas).
 geste: Creer
-valeur: Dossier RCS › Numéro de gestion = 2018 B 70004
+valeur: Dossier RCS › Numéro de gestion = 2018 A 90023
 resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
-erreur: Dossier RCS › Numéro de gestion = Le dossier n'est pas de type B1, C1 ou D1.
+erreur: Dossier RCS › Numéro de gestion = Un dossier de type A2 ne se reprend pas : une reprise porte sur une personne morale (B1, C1, D1, B2, C2, D2) ou physique (A1, I1).
 ---
 # Refus 5 : la demande saisie n'est pas une reprise de personne morale (une demande de diligences MDIL). Jumeau accepte : bloc 1.
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2600704
 resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
-erreur: Demande reçue › N° de la demande = Cette demande n'est pas une reprise de personne morale (REPRIPM).
+erreur: Demande reçue › N° de la demande = Cette demande n'est pas la reprise d'un ancien dossier (REPRIPM, REPRIPM2 ou REPRIPP).
 ---
 # Refus 6 : la reprise est deja validee : elle n'est plus a valider. Jumeau accepte : bloc 1.
 geste: Creer
@@ -96,3 +99,21 @@ valeur: Demande reçue › N° de la demande = D2600707
 resultat: refuse
 message: Reprise non validée : corrigez les champs en rouge. Rien n'est enregistré.
 erreur: Demande reçue › N° de la demande = Cette demande porte 1 bénéficiaire(s) de l'historique RBE : leur chargement n'est pas encore repris par la V3, la valider ici les perdrait. Validez-la dans RIG v2.
+---
+# REPRIPP (lot 3 du plan-9ec7f16d) : la reprise d'un commerçant, comparée aux 1 322 REPRIPP validées de RIG_DEV depuis 2025 (référence 7029384) : la demande
+# validée (date de modification = validation, indicatif = numéro de gestion), les trois dates du dossier, la lettre et UN extrait KBISXML_1_PDF au rang 2.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300021
+resultat: fait
+contient: Reprise du dossier 2018A90021 validée : demande D2690300021
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_CODE_PROSS, '|', d.DMND_NUM_INDICATIF, '|', CASE WHEN d.DMND_DATE_MODIFICATION = d.DMND_DATE_VALIDATION THEN 'oui' ELSE 'non' END, '|', CASE WHEN s.DateMaj = CAST(GETDATE() AS date) AND s.DateMajInfogreffe = s.DateMaj AND s.DateMajIntergreffe = s.DateMaj THEN 'oui' ELSE 'non' END, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS d JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS WHERE d.DMND_ID_DMND = 9030021 => V|REPRIPP|2018A90021|oui|oui|0
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC, '|', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030021 => EFORMA1_1_IMP|1|1|signature|NORMAL|0,KBISXML_1_PDF|2|1|sceau-et-signature|SB|0
+controle: SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 9030021' => 1
+---
+# REPRIPM2 : la reprise d'une société secondaire (B2), comparée aux 212 REPRIPM2 validées depuis 2025 (référence 7062129) ; sans lettre d'envoi ici.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300022
+valeur: Éditions › Sans lettre d'envoi = true
+resultat: fait
+contient: Reprise du dossier 2018B90022 validée : demande D2690300022
+controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', d.DMND_CODE_PROSS, '|', (SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.DMND_ID_DMND)) FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = 9030022 => V|REPRIPM2|KBISXML_1_PDF:2

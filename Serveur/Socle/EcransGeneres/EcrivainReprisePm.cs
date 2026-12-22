@@ -5,7 +5,7 @@ using RigV3.Serveur.Socle.EcransMain;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Reprise d'une personne morale » (PROC_REPRIPM, processus REPRIPM de RIG v2) : « Valider la reprise » valide la demande REPRIPM d'un
+/// « Reprise d'un ancien dossier » (PROC_REPRIPM ; processus REPRIPM de RIG v2, puis REPRIPM2 et REPRIPP : voir LES AUTRES REPRISES) : « Valider la reprise » valide la demande REPRIPM d'un
 /// dossier RCS existant, reçue (à valider, état Q) ou créée à la volée. Mode d'emploi : EcrivainEcran.cs ; lignes : LecteurReprisePm.cs.
 /// Plan-0b5d53ce, lot 35 (07/12/2026 ; règles relues le 08/12/2026).
 ///
@@ -73,21 +73,45 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// pour les demandes depuis 2025) ; la V3 non plus. Pas de BODACC, de réclamation ni de refus non plus : RIG v2 n'en a aucun pour cette
 /// procédure (0 depuis 2025). Un refus de la V3 ne crée rien et met son champ en rouge.
 ///
+/// LES AUTRES REPRISES (lot 3 du plan-9ec7f16d, 22/12/2026) : REPRIPP « Reprendre un ancien dossier personne physique 1 » (MODELE_PROCESSUS 1325) et
+/// REPRIPM2 « Reprendre un dossier personne morale 2 » (1322), non facturées elles non plus. Mesuré sur leurs 1 322 et 212 demandes validées depuis
+/// 2025 : la même validation, au mot près (date de modification = date de validation et indicatif = numéro de gestion sur toutes ; aucune facture, aucune
+/// mention, aucune annonce ; les trois dates du dossier au jour de la validation ou plus tard) ; le type du dossier : A1 (1 320) ou I1 (2) pour REPRIPP,
+/// B2 (210), B1 et D2 (1 et 1) pour REPRIPM2 ; un seul extrait, KBISXML_1_PDF au rang 2 -- un exemplaire pour 1 286 et 134 d'entre elles --, avec la
+/// lettre EFORMA1_1_IMP au choix de l'agent (778 sur 1 322, 169 sur 212). Le code de la reprise se déduit du type du dossier (<see cref="CodeDuType"/>) :
+/// l'agent ne choisit pas entre trois écrans. ÉCART : plus strict que RIG v2 sur le type, comme REPRIPM.
+///
 /// NON REPRIS (nommés ; le refus du contrôle 4 le dit à l'agent quand sa demande est concernée) :
 ///   - le CHARGEMENT DES BÉNÉFICIAIRES RBE (ULT_RBEHISTO.cs:41-96) : RIG v2 recopie les lignes RBE_DATA de la demande dans l'étape des
 ///     bénéficiaires, que l'agent valide. RBE_DATA est alimentée par le flux entrant RBE_HISTO (Edi\DLL\EdiMetier\EdiRbeHisto\RBE_HISTOEdiEntrant.cs).
 ///     Hors du lot 35 (décision du chef du plan, 08/12/2026). RIG_DEV n'a aucune ligne RBE pour les demandes depuis 2025 (2 367 lignes rattachées
 ///     à 1 454 demandes d'avant 2025). Une demande qui en porte est refusée (contrôle 4), jamais validée sans ses bénéficiaires ;
+///   - la CORRECTION DU DOSSIER pendant la reprise : dans RIG v2, les étapes 2RIPP_S ou 2RIPM_2, ETB_PCPECX, 2RMOBR2 et FINREPRI rouvrent l'identité,
+///     les établissements, les observations et les notes du dossier, que l'agent peut corriger avant de valider. La V3 valide le dossier tel qu'il est.
+///     72 % des REPRIPP (952 sur 1 322) sont validées en moins d'une minute, sans rien corriger ; pour les autres, la correction reste à
+///     faire hors de la reprise ;
 ///   - les PDF des éditions : non produits ici ; les lignes restent à l'état « I » (à imprimer).
 /// </summary>
 internal sealed class EcrivainReprisePm : IEcrivainEcran
 {
     public string Procedure => "PROC_REPRIPM";
-    public string Ecran => "Reprise d'une personne morale";
+    public string Ecran => "Reprise d'un ancien dossier";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
 
     /// <summary>Le code processus de RIG v2 (MODELE_PROCESSUS 1321).</summary>
     internal const string CodeProcessus = "REPRIPM";
+
+    /// <summary>Les deux autres reprises (MODELE_PROCESSUS 1325 et 1322) : voir LES AUTRES REPRISES.</summary>
+    internal const string CodePersonnePhysique = "REPRIPP", CodeMoraleSecondaire = "REPRIPM2";
+
+    /// <summary>La reprise d'un dossier de type <paramref name="type"/> ; null pour un type que RIG v2 ne reprend pas ainsi (A2, AC, I2...).</summary>
+    internal static string? CodeDuType(string type) => type.Trim() switch
+    {
+        "B1" or "C1" or "D1" => CodeProcessus,
+        "B2" or "C2" or "D2" => CodeMoraleSecondaire,
+        "A1" or "I1" => CodePersonnePhysique,
+        _ => null,
+    };
     internal const string SectionDemande = "Demande reçue", ChampDemande = "N° de la demande";
     internal const string SectionDossier = "Dossier RCS", ChampNumero = "Numéro de gestion";
 
@@ -95,7 +119,15 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
     internal const string SansDossier = "Indiquez le numéro de gestion du dossier RCS : une reprise porte sur un dossier existant.";
     internal const string DossierInconnu = "Aucun dossier RCS ne porte ce numéro de gestion dans le greffe.";
     internal const string PasPm = "Le dossier n'est pas de type B1, C1 ou D1.";
-    internal const string PasREPRIPM = "Cette demande n'est pas une reprise de personne morale (REPRIPM).";
+    /// <summary>Le refus d'un dossier dont le type n'est pas celui de la reprise reçue (<paramref name="code"/>), ou qu'aucune reprise ne prend.</summary>
+    internal static string MauvaisType(string? code, string type) => code switch
+    {
+        CodeProcessus => PasPm,
+        CodeMoraleSecondaire => "Le dossier n'est pas de type B2, C2 ou D2.",
+        CodePersonnePhysique => "Le dossier n'est pas de type A1 ou I1.",
+        _ => $"Un dossier de type {type.Trim()} ne se reprend pas : une reprise porte sur une personne morale (B1, C1, D1, B2, C2, D2) ou physique (A1, I1).",
+    };
+    internal const string PasREPRIPM = "Cette demande n'est pas la reprise d'un ancien dossier (REPRIPM, REPRIPM2 ou REPRIPP).";
     internal const string SansDemande = "Aucune demande ne porte ce numéro.";
     /// <summary>Le refus d'une demande qui porte un historique RBE (contrôle 4) : RIG v2 en charge les bénéficiaires, la V3 pas encore.</summary>
     internal static string AvecHistoriqueRbe(int lignes) =>
@@ -111,6 +143,9 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
 
     /// <summary>Les extraits Kbis « lot un » d'une reprise validée (RIG_DEV, 3 238 sur 3 238) : code, rang. Un exemplaire, bac SB, recto verso.</summary>
     internal static readonly (string Code, short Rang)[] Editions = [("KBISXML_2_PDF", 1), ("KBISXML_1_PDF", 2)];
+
+    /// <summary>L'extrait des deux autres reprises : KBISXML_1_PDF seul, au rang 2 (REPRIPP : 1 319 sur 1 322 ; REPRIPM2 : 209 sur 212).</summary>
+    internal static readonly (string Code, short Rang)[] EditionsSeules = [("KBISXML_1_PDF", 2)];
 
     /// <summary>Une demande REPRIPM lue dans la base : son identifiant, son numéro, son état et le dossier qu'elle porte.</summary>
     internal sealed record DemandeReprise(int Id, string Numero, string Code, string Etat, string? NumeroGestion);
@@ -130,7 +165,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         {
             recue = await LireDemandeAsync(geste, numeroDemande, ct);
             if (recue is null) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, SansDemande));
-            else if (recue.Code != CodeProcessus) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, PasREPRIPM));
+            else if (recue.Code is not (CodeProcessus or CodePersonnePhysique or CodeMoraleSecondaire)) erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, PasREPRIPM));
             else if (recue.Etat != "Q") erreurs.Add(IssueGeste.Champ(SectionDemande, ChampDemande, $"Cette reprise n'est pas à valider : elle est {LibelleEtat(recue.Etat)}."));
             else if (numeroSaisi.Length > 0 && recue.NumeroGestion is { } portee && portee != numeroSaisi)
                 erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, $"Ce n'est pas le dossier de cette demande ({portee})."));
@@ -144,12 +179,14 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         DossierReprise? dossier = null;
         if (numero.Length == 0) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, SansDossier));
         else if ((dossier = await LireDossierAsync(geste, numero, ct)) is null) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, DossierInconnu));
-        else if (!EstPm(dossier.Type)) erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, PasPm));
+        else if (CodeDuType(dossier.Type) is not { } duType || (recue is { Code: CodeProcessus or CodePersonnePhysique or CodeMoraleSecondaire } && recue.Code != duType))
+            erreurs.Add(IssueGeste.Champ(SectionDossier, ChampNumero, MauvaisType(recue?.Code, dossier.Type)));
         if (erreurs.Count > 0 || dossier is null) return IssueGeste.Refuser(MessageRefus, erreurs);
 
         // Le Kbis XML se demande à RIG v2 avec le code du greffe (commun.Reprise, BodaccV2.CodeGreffeAsync) : sans lui, rien n'est écrit.
         if (string.IsNullOrWhiteSpace(await BodaccV2.CodeGreffeAsync(geste, ct))) return IssueGeste.Refuser(SansCodeGreffe);
 
+        var codeReprise = CodeDuType(dossier.Type)!;
         // Première écriture : la demande, puis le dossier et les éditions. Aucun contrôle après (EcrivainEcran.cs). Une demande reçue (Q) est
         // validée telle quelle ; sans numéro, la demande est créée à l'état Q, comme le moteur de RIG v2 (Demande.CreateDemandeAutomate), puis
         // validée dans le même geste : sa ligne du rapport, ouverte à la création, se ferme à V (une seule ligne, comme dans RIG_DEV).
@@ -162,7 +199,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         }
         else
         {
-            var (creee, refusCreation) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, CodeProcessus, CreationV2.EtatQualifiee, ct);
+            var (creee, refusCreation) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, codeReprise, CreationV2.EtatQualifiee, ct);
             if (creee is not { } demande) return IssueGeste.Refuser(refusCreation ?? MessageRefus);
             idDemande = demande.Id;
             numeroEcrit = demande.Numero;
@@ -182,7 +219,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             await LignesEditionV2.AjouterAsync(geste, idDemande, CodeLettre, 1, null, SceauLettre, ct, 1, "NORMAL", true);
             noms.Add(CodeLettre);
         }
-        foreach (var (code, rang) in Editions)
+        foreach (var (code, rang) in codeReprise == CodeProcessus ? Editions : EditionsSeules)
         {
             await LignesEditionV2.AjouterAsync(geste, idDemande, code, rang, null, SceauKbis, ct, 1, "SB", true);
             noms.Add(code);
@@ -194,7 +231,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         if (idKbis is not { } numeroKbis) throw new InvalidOperationException(refusKbis ?? "Message Kbis sans numéro.");
 
         var trace = new TraceGeste("dossier", $"la reprise du dossier {dossier.NumeroGestion}", dossier.Id.ToString(), "a cree", null,
-            new { Demande = numeroEcrit, Processus = CodeProcessus, Dossier = dossier.NumeroGestion, Editions = noms.ToArray(), Kbis = numeroKbis });
+            new { Demande = numeroEcrit, Processus = codeReprise, Dossier = dossier.NumeroGestion, Editions = noms.ToArray(), Kbis = numeroKbis });
         var message = $"Reprise du dossier {dossier.NumeroGestion} validée : demande {numeroEcrit} ; {EcrivainBeneficiairesDossier.KbisDemande(numeroKbis)}. "
             + $"Éditions : {string.Join(", ", noms)}.";
         var ids = new[] { idDemande.ToString() };
@@ -205,9 +242,6 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
             };
         return IssueGeste.Ecrit(message, ids, trace);
     }
-
-    /// <summary>Le type d'un dossier qui se reprend par une reprise de personne morale : B1, C1 ou D1 (ULT_RBEHISTO, isPM1).</summary>
-    internal static bool EstPm(string type) => type.Trim() is "B1" or "C1" or "D1";
 
     /// <summary>Le numéro d'indicatif d'une demande : le numéro de gestion, tronqué comme la colonne (14 caractères).</summary>
     internal static string Indicatif(string numeroGestion) => numeroGestion.Length > 14 ? numeroGestion[..14] : numeroGestion;

@@ -1,0 +1,62 @@
+# Les gestes qui ÉCRIVENT de « Immatriculation d'un agent commercial » (PROC_IMMATAC, IAC ; lot 3 du plan-9ec7f16d, 22/12/2026).
+# 0. La même saisie que le bloc A, vérifiée : les contrôles passent, la facture est calculée comme 26-019162 de RIG_DEV.
+geste: Creer
+verifier: oui
+valeur: Demande reçue › N° de la demande = D2690300005
+valeur: Dossier RCS › SIREN = 290100015
+valeur: Dossier RCS › Micro-entrepreneur = true
+valeur: Agent commercial › Civilité = MR
+valeur: Agent commercial › Nom = Negoce
+valeur: Agent commercial › Prénoms = Paul Henri
+valeur: Agent commercial › Nom d'usage = Negoce-Ventes
+valeur: Agent commercial › Date de naissance = 1991-09-16
+valeur: Agent commercial › Lieu de naissance = CAGNES SUR MER
+valeur: Agent commercial › Domicile — voie = 38 rue de Metz
+valeur: Agent commercial › Domicile — code postal = 38000
+valeur: Agent commercial › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Agent commercial en immobilier.
+valeur: Activité › Code NAF = 6831Z
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: verifie
+---
+# A. L'immatriculation, comparée à l'IAC 7028020 de RIG_DEV (D2608200938, dossier 2026AC0095, F26/000174, facture 26-019162 de 23,21 EUR) : dossier AC de
+#    la série RGAC, chronologique de la série RC6, caduc cinq ans après, sans première immatriculation ; évènement IAC sans dépôt et mention IAC ; adresse
+#    APA non commerciale ; l'activité du dossier avec son texte ; casier au motif IRAC ; aucune annonce ; 26-RCIAC « PP <nom d'usage> », 26-61, 26-63 x 5, 803,
+#    dus par un micro-entrepreneur ; extrait au rang 5, quatre exemplaires. Son SIREN est celui d'un commerçant EN COURS du greffe (2026 A 02800) : 93 des 429
+#    agents commerciaux ont un autre dossier ici, RIG v2 les immatricule.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300005
+valeur: Dossier RCS › SIREN = 290100015
+valeur: Dossier RCS › Micro-entrepreneur = true
+valeur: Agent commercial › Civilité = MR
+valeur: Agent commercial › Nom = Negoce
+valeur: Agent commercial › Prénoms = Paul Henri
+valeur: Agent commercial › Nom d'usage = Negoce-Ventes
+valeur: Agent commercial › Date de naissance = 1991-09-16
+valeur: Agent commercial › Lieu de naissance = CAGNES SUR MER
+valeur: Agent commercial › Domicile — voie = 38 rue de Metz
+valeur: Agent commercial › Domicile — code postal = 38000
+valeur: Agent commercial › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-23
+valeur: Activité › Activité déclarée = Agent commercial en immobilier.
+valeur: Activité › Code NAF = 6831Z
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: de NEGOCE Paul (SIREN 290 100 015)
+contient: aucune annonce BODACC
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.MotifImmatriculation, '|', DATEDIFF(year, d.DateImmatriculation, d.DateMajCaducite), '|', ISNULL(CONVERT(varchar(10), d.DatePremiereImmatriculation, 23), '-'), '|', m.DMND_LES_NUMEROS, '|', a.ACTVT_ACTIVITE_DECLAREE, '|', ISNULL(CONVERT(varchar(12), ac.IdAnnonceBodacc), '-')) FROM v2.DEMANDE AS m JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS JOIN v2.ACTIVITE AS a ON a.ACTVT_ID_DSRCS = d.Id JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC WHERE m.DMND_ID_DMND = 9030005 => AC|2026AC0098|1|5|-|F26/000178-|Agent commercial en immobilier.|-
+controle: SELECT CONCAT(e.EVNRC_CODE_EVENEMENT_RCS, '|', CONVERT(int, e.EVNRC_OBJET_DEPOT), '|', e.EVNRC_TEXTE_EVENEMENT, '|', o.MNTOB_CODE_MENTION, '|', CONVERT(int, o.MNTOB_DIFFUSABLE), '|', c.CSRJD_CODE_MOTIF, '|', t.ETBLS_TYPE_ADRESSE, '|', CONVERT(int, t.ETBLS_COMMERCIAL), '|', ISNULL(t.ETBLS_MODE_EXPLOITATION, '-')) FROM v2.DEMANDE AS m JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = m.DMND_ID_ACTRC JOIN v2.MENTION_OBSERVATION AS o ON o.MNTOB_ID_ACTRC = m.DMND_ID_ACTRC JOIN v2.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_ACTRC = m.DMND_ID_ACTRC JOIN v2.ETABLISSEMENT AS t ON t.ETBLS_ID_ACTRC = m.DMND_ID_ACTRC WHERE m.DMND_ID_DMND = 9030005 => IAC|0|Immatriculation d'un agent commercial du 23/11/2026|IAC|0|IRAC|APA|0|-
+controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = f.FACTU_NUM_DEMANDE)) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = 'D2690300005' => 23.21|3.87|26-RCIAC:1:[PP NEGOCE-VENTES ],26-61:1:-,26-63:5:-,803:1:-
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030005 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:5:4
+---
+# B. La réclamation : sous le code IAC, sa lettre à lui (ARECLAREJ_10_IMP : 723 sur 723), sans facture.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300006
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = 9LIB
+valeur: Réclamation ou refus › Motif = Contrat d'agence manquant.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: demande D2690300006 en réclamation
+controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', a.CodeProcessus, '|', l.LGEDT_CODE_MODELE_DOC) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS a ON a.Id = m.DMND_ID_ACTRC JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = m.DMND_ID_DMND WHERE m.DMND_ID_DMND = 9030006 => N|IAC|ARECLAREJ_10_IMP

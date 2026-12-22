@@ -65,3 +65,20 @@ IF OBJECT_ID('v2.RBE_DATA') IS NULL CREATE TABLE v2.RBE_DATA (ID int IDENTITY(1,
     numGestion varchar(10) NULL, idDmnd int NULL, numDemande varchar(11) NULL);
 EXEC sp_executesql N'INSERT INTO v2.RBE_DATA (Siren, NomPatronymiqueBeneficiaireEffectif, DateDepot, CodeRetour, idDsrcs, numGestion, idDmnd, numDemande)
     VALUES (''523007070'', ''BENEFICIAIRE ETA'', ''20210615'', ''0'', 2300707, ''2018B70007'', 2300718, ''D2600707'');';
+-- ================================================================ REPRIPP ET REPRIPM2 (lot 3 du plan-9ec7f16d, 22/12/2026)
+-- Un commercant (A1 : D2690300021 a valider), une societe secondaire (B2 : D2690300022), et un dossier A2 qu'aucune reprise ne prend (2018A90023).
+SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9030021, 'Physique'), (9030022, 'Morale'), (9030023, 'Physique'); SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (9030021, 9030021, '903000212', NULL, N'REPRISE Louise'),
+    (9030022, 9030022, '903000220', NULL, N'REPRISE SECONDAIRE SAS'), (9030023, 9030023, '903000238', NULL, N'REPRISE Annexe');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rec.DossierRcs ON;
+INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier,
+    EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
+    (9030021, 9030021, 'A1', '2018A90021', '903000212', '20180101', '1', 0, 0, '20180101', '1', '1', 0, 0, 0, 0, 0, 0, 0),
+    (9030022, 9030022, 'B2', '2018B90022', '903000220', '20180101', '5', 0, 0, '20180101', '1', '1', 0, 0, 0, 0, 0, 0, 0),
+    (9030023, 9030023, 'A2', '2018A90023', '903000238', '20180101', '1', 0, 0, '20180101', '1', '1', 0, 0, 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rec.DossierRcs OFF;
+EXEC sp_executesql N'INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_DSRCS, DMND_DATE_CREATION, DMND_NOM, DMND_NUM_INDICATIF) VALUES
+    (9030021, ''D2690300021'', ''Q'', ''REPRIPP'', 9030021, ''20261125 09:00'', ''REPRISE Louise'', ''2018A90021''),
+    (9030022, ''D2690300022'', ''Q'', ''REPRIPM2'', 9030022, ''20261124 09:00'', ''REPRISE SECONDAIRE SAS'', ''2018B90022'');';

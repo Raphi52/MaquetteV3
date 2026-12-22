@@ -362,7 +362,7 @@ internal static class BodaccV2
     /// <summary>Ce que l'annonce d'une IMMATRICULATION publie en plus (lot 11 du plan-0b5d53ce) : le capital, l'activite, le debut
     /// d'activite et une phrase par dirigeant (<see cref="PhraseDirigeant"/>).</summary>
     internal sealed record Immatriculation(decimal? Capital, string? Monnaie, bool CapitalVariable, string? Activite, DateTime? DebutActivite,
-                                           IReadOnlyList<string> Administration);
+                                           IReadOnlyList<string> Administration, string? NomCommercial = null);
 
     /// <summary>Ce que l'annonce de l'immatriculation d'un COMMERCANT (A0010, A1_C ; lot 29 du plan-0b5d53ce) publie a la place du siege et de la
     /// denomination : son identite, son nom commercial et l'adresse de son etablissement principal. Lu dans RIG_DEV le 08/12/2026 (BODACC 743901 de
@@ -415,7 +415,7 @@ internal static class BodaccV2
                 ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
                 ["BDCRCX_MONTANT"] = i.Capital, ["BDCRCX_MONNAIE"] = i.Capital is null ? null : i.Monnaie, ["BDCRCX_VARIABLE"] = i.CapitalVariable,
                 ["BDCRCX_ACTIVITE_DECLAREE"] = i.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = i.DebutActivite, ["BDCRCX_RADIATION"] = false,
-                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_DESCRIPTIF"] = descriptif,
+                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_DESCRIPTIF"] = descriptif, ["BDCRCX_NOM_COMMERCIAL"] = i.NomCommercial,
             };
             // Un commerçant (lot 29) : son identité, son nom commercial et l'adresse de son établissement principal, sans siège.
             if (commercant is not null)

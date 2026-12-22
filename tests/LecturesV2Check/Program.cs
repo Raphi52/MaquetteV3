@@ -279,6 +279,10 @@ partial class Program
         [("Serveur/Socle/Editions/ProductionV3.cs", "DEMANDE_EDITION")] = "58059fb3",
         [("Serveur/Socle/Editions/ProductionV3.cs", "GED_RIG")] = "58059fb3",
         [("Serveur/Socle/EcransGeneres/PiecesNumerisees.cs", "GED_RIG")] = "d00eac77",
+        [("Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Commercant.cs", "ACTE_DEPOSE")] = "plan-9ec7f16d, lot 3",
+        [("Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Commercant.cs", "DEPOT_RCS")] = "plan-9ec7f16d, lot 3",
+        [("Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Mentions.cs", "CODE_MENTION")] = "plan-9ec7f16d, lot 3",
+        [("Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Mentions.cs", "OBSERVATION_RCS")] = "plan-9ec7f16d, lot 3",
     };
 
     /// <summary>Lectures (fichier, table) d'une table du schéma v2 absente de l'inventaire, relevées le 21/12/2026 : v2.RIG_PARAMETRE

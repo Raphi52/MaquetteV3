@@ -140,3 +140,101 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Mise en attente de l'immatriculation de PETIT Jean enregistrée dans la base du greffe : demande D2629001008 en attente
 controle: SELECT CONCAT(m.DMND_ETAT_DEMANDE, '|', ac.CodeProcessus, '|', d.EVATDT_ETAT_DEMANDE, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.ActionRegistre AS ac ON ac.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_ATTENDU AS e ON e.EVNAT_ID_DMND = m.DMND_ID_DMND JOIN v2.EVENEMENT_ATTENDU_DETAIL AS d ON d.EVATDT_ID_EVNAT = e.EVNAT_ID_EVNAT WHERE m.DMND_NUM_DEMANDE = 'D2629001008' => W|A1_C|W|0
+---
+# A1_T. LE TRANSFERT (lot 3 du plan-9ec7f16d, 22/12/2026), validé sur le seul numéro de la demande du guichet unique, la notification et le client.
+#    Comparé à l'A1_T 7027124 de RIG_DEV (D2607903261, micro-entrepreneuse, facture 26-019090) : dossier A1 de motif T, première immatriculation d'origine ;
+#    évènement et mention diffusable ITRCA ; AEPP clos (rang 100001, greffe d'origine, CFE T) et EPP sans état CFE au NIC 00027 ; ni casier, ni activité du
+#    dossier ; annonce A0022 avec son seul descriptif ; la taxe 832 (70 EUR) seule après le titre, au nom d'usage ; Kbis au rang 3, ANOTIF au rang 6, tout de suite.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300003
+valeur: Transfert depuis un autre ressort › Notification au greffe d'origine = PTM — transfert, ancien principal maintenu
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: de VOYAGE Elsa
+contient: évènement ITRCA ;
+contient: notification au greffe d'origine
+controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation, '|', CONVERT(char(10), d.DatePremiereImmatriculation, 23), '|', CONVERT(int, d.AutoEntrepreneur), '|', (SELECT COUNT(*) FROM v2.ACTIVITE WHERE ACTVT_ID_DSRCS = d.Id), '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = 9030003)) FROM v2.DEMANDE AS m JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9030003 => A1|T|2020-09-05|1|0|0
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', a.Localite, ':', ISNULL(e.ETBLS_CODE_GREFFE, '-'), ':', ISNULL(e.ETBLS_NIC, '-'), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-')), '|') WITHIN GROUP (ORDER BY e.ETBLS_TYPE_ADRESSE) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_ID_DMND = 9030003 => AEPP:100001:LA ROCHELLE:1704:-:T|EPP:1:MONTAUD:9201:00027:-
+controle: SELECT CONCAT(e.EVNRC_CODE_EVENEMENT_RCS, '|', e.EVNRC_TEXTE_EVENEMENT, '|', o.MNTOB_CODE_MENTION, '|', CONVERT(int, o.MNTOB_DIFFUSABLE)) FROM v2.EVENEMENT_RCS AS e JOIN v2.MENTION_OBSERVATION AS o ON o.MNTOB_ID_ACTRC = e.EVNRC_ID_ACTRC WHERE e.EVNRC_ID_ACTRC = 9030003 => ITRCA|Immatriculation principale d'une personne physique suite à transfert du 18/11/2026|ITRCA|1
+controle: SELECT (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = f.FACTU_NUM_DEMANDE) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = 'D2690300003' => 26-RCIPP:[PP VOYAGE-DEPART ],832:-
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030003 => EFORMA1_1_IMP:1:1:1,FACT_3_IMP:2:1:1,KBISXML_1_PDF:3:1:1,ANOTIF_1_IMP:6:1:0
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF, '|', ISNULL(x.BDCRCX_ACTIVITE_DECLAREE, '-')) FROM rec.ActionRegistre AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 9030003 => A0022|IPPT|Immatriculation suite au transfert de l'établissement principal hors ressort.|-
+---
+# I1. L'EIRL D'UN NON-COMMERÇANT, au guichet. Comparée à la seule I1 validée de RIG_DEV depuis 2025 (6607823, dossier 2025I00001, F25/000001, facture
+#    25-020400) : dossier I1 de la série RGI, chronologique de sa série RC5, évènement et mention IEIRL ; ni casier, ni annonce ; 26-I1 « PP … » et 26-78.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300004
+valeur: Dossier RCS › SIREN = 903000040
+valeur: Commerçant › Civilité = MR
+valeur: Commerçant › Nom = Conseil
+valeur: Commerçant › Prénoms = Luc
+valeur: Commerçant › Date de naissance = 1983-12-26
+valeur: Commerçant › Lieu de naissance = LYON
+valeur: Commerçant › Domicile — voie = 35 rue des Arts
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-02
+valeur: Activité › Activité déclarée = Conseil en systèmes informatiques.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: dossier 2026 I 00001 de CONSEIL Luc
+contient: aucune annonce BODACC
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(int, d.Eirl), '|', m.DMND_LES_NUMEROS, '|', e.EVNRC_CODE_EVENEMENT_RCS, '|', e.EVNRC_TEXTE_EVENEMENT, '|', ISNULL(CONVERT(varchar(12), a.IdAnnonceBodacc), '-'), '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = a.Id), '|', (SELECT STRING_AGG(u.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY u.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUM_DEMANDE = m.DMND_NUM_DEMANDE)) FROM v2.DEMANDE AS m JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS JOIN rec.ActionRegistre AS a ON a.Id = m.DMND_ID_ACTRC JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = a.Id WHERE m.DMND_ID_DMND = 9030004 => I1|2026I00001|1|F26/000001-|IEIRL|Immatriculation d'une EIRL du 02/11/2026|-|0|26-I1,26-78
+---
+# LA REPRISE APRES CESSATION d'une commerçante dont l'ancien dossier (2015 A 09007) est RADIE ici : RIG v2 l'immatricule (515 A1_C sur 3 787 ont un autre
+#    dossier du même SIREN), la V3 la refusait (« déjà porté par le dossier »). Jumeau refusé : le bloc 5 du jeu principal (un dossier A1 en cours).
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2690300007
+valeur: Dossier RCS › SIREN = 903000073
+valeur: Dossier RCS › Motif = Reprise après cessation
+valeur: Dossier RCS › Micro-entrepreneur = true
+valeur: Commerçant › Civilité = MME
+valeur: Commerçant › Nom = Retour
+valeur: Commerçant › Prénoms = Nadia
+valeur: Commerçant › Date de naissance = 1980-06-06
+valeur: Commerçant › Lieu de naissance = GRENOBLE
+valeur: Commerçant › Domicile — voie = 2 rue des Commerçants
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Établissement principal › Date de début d'activité = 2026-11-02
+valeur: Activité › Activité déclarée = Vente de fleurs.
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: évènement IRCRE
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN DateRadiation IS NULL THEN 1 ELSE 0 END)) FROM rec.DossierRcs WHERE Siren = '903000073' => 2|1
+---
+# LE CONJOINT INFORME, LA DOMICILIATION ET LA MENTION (lot 3 du plan-9ec7f16d, 22/12/2026), comparés aux A1_C 7016565 et 7008791 de RIG_DEV : le dépôt D (série
+#    RD2) de l'attestation ACONJ et son article 26-52, dus même par un micro-entrepreneur ; le certificat de dépôt ; l'évènement ACONJ au rang 2 ; le
+#    domiciliataire et son SIREN sur l'établissement ; le texte de la mention ICRE (CODE_MENTION, jetons remplacés) puis l'observation AIRM saisie.
+geste: Creer
+valeur: Dossier RCS › SIREN = 903000065
+valeur: Dossier RCS › Micro-entrepreneur = true
+valeur: Commerçant › Civilité = MME
+valeur: Commerçant › Nom = Biens
+valeur: Commerçant › Prénoms = Lucie
+valeur: Commerçant › Date de naissance = 1985-07-07
+valeur: Commerçant › Lieu de naissance = ALGER
+valeur: Commerçant › Pays de naissance = DZA
+valeur: Commerçant › Prénoms du père = Karim
+valeur: Commerçant › Nom de la mère = Saada
+valeur: Commerçant › Prénoms de la mère = Nour
+valeur: Commerçant › Domicile — voie = 2 rue des Commerçants
+valeur: Commerçant › Domicile — code postal = 38000
+valeur: Commerçant › Domicile — commune = Grenoble
+valeur: Commerçant › Conjoint commun en biens informé = true
+valeur: Commerçant › Attestation d'information du conjoint, date = 2026-11-20
+valeur: Établissement principal › Date de début d'activité = 2026-11-23
+valeur: Établissement principal › Statut du local = D — contrat de domiciliation
+valeur: Établissement principal › Domiciliataire = DOMI DU BANC
+valeur: Établissement principal › SIREN du domiciliataire = 111 001 004
+valeur: Activité › Activité déclarée = Couture.
+valeur: Activité › Observations au registre = [{"Mention": "AIRM"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: évènement ICRE
+contient: articles 26-RCIPP, 26-52
+contient: certificat de dépôt des actes
+controle: SELECT CONCAT(LEFT(p.DPTRC_NUM_DEPOT, 1), '|', p.DPTRC_CATEGORIE_DEPOT, '|', CONVERT(int, p.DPTRC_GRATUIT), '|', c.ACTDP_ABREGE_PIECE, '|', RIGHT(c.ACTDP_DESCRIPTION, 13)) FROM v2.DEPOT_RCS AS p JOIN v2.ACTE_DEPOSE AS c ON c.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier WHERE d.Siren = '903000065' => D|D|0|ACONJ|du 20/11/2026
+controle: SELECT STRING_AGG(CONCAT(e.EVNRC_NUM_ORDRE, ':', e.EVNRC_CODE_EVENEMENT_RCS, ':', e.EVNRC_TEXTE_EVENEMENT), '|') WITHIN GROUP (ORDER BY e.EVNRC_NUM_ORDRE) FROM v2.EVENEMENT_RCS AS e JOIN rec.ActionRegistre AS a ON a.Id = e.EVNRC_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier WHERE d.Siren = '903000065' => 1:ICRE:Immatriculation d'une personne physique (création) du 23/11/2026|2:ACONJ:Information donnée au conjoint commun en biens du 23/11/2026
+controle: SELECT STRING_AGG(CONCAT(m.MNTOB_NUM_ORDRE, ':', m.MNTOB_CODE_MENTION, ':', REPLACE(REPLACE(o.OBSRC_TEXTE_MENTION, CHAR(13), ''), CHAR(10), '/')), '|') WITHIN GROUP (ORDER BY m.MNTOB_NUM_ORDRE) FROM v2.MENTION_OBSERVATION AS m JOIN v2.OBSERVATION_RCS AS o ON o.OBSRC_ID_OBSRC = m.MNTOB_ID_OBSRC JOIN rec.DossierRcs AS d ON d.Id = m.MNTOB_ID_DSRCS WHERE d.Siren = '903000065' => 1:ICRE:Immatriculation principale d'une personne physique :/Etablissement principal : 2 rue des Commerçants 38000 GRENOBLE/à compter du 23/11/2026|2:AIRM:Activité inscrite sous réserve de sa validation.
+controle: SELECT CONCAT(e.ETBLS_DOMICILIATAIRE, '|', e.ETBLS_SIREN_DOMICI, '|', c.CSRJD_PRENOMS_PERE, '|', c.CSRJD_NOM_MERE, '|', c.CSRJD_PRENOMS_MERE) FROM v2.ETABLISSEMENT AS e JOIN v2.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_ACTRC = e.ETBLS_ID_ACTRC JOIN rec.DossierRcs AS d ON d.Id = e.ETBLS_ID_DSRCS WHERE d.Siren = '903000065' => DOMI DU BANC|111001004|Karim|Saada|Nour

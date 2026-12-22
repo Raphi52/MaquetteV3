@@ -94,9 +94,11 @@ public static class MenuAccueil
                 new("Dossier RCS",            "voir un dossier du registre",        "PROC_VDOSSIER"),
                 new("Modification d'une société", "dirigeants, siège, capital",      "PROC_MB1"),
                 new("Diligences RCS",         "les diligences d'un dossier",        "PROC_MDIL"),
-                new("Reprise d'une personne morale", "reprendre un dossier PM au registre", "PROC_REPRIPM"),
+                new("Reprise d'un ancien dossier", "personne morale ou physique",  "PROC_REPRIPM"),
                 // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
                 new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC"),
+                // Lot 3 du plan-9ec7f16d : IAC de RIG v2 ; « Formalités » a ses huit écrans (MenuGestesCheck).
+                new("Immatriculation d'un agent commercial", "le registre des agents commerciaux", "PROC_IMMATAC"),
                 // TRA-015 (lot 10 du plan-78e3a1ea) : RCS_RAPP, RCS_DISS et XENTREP de RIG v2, l'entreprise d'un dossier du registre.
                 new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP"),
                 // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS, « Administration du RCS » (ADMI_RCS de

@@ -106,7 +106,7 @@ internal sealed partial class EcrivainImmatriculation
             .. new[] { ChampGreffePrincipal, ChampSiegeVoie, ChampSiegeCp, ChampSiegeCommune }.Select(c => GesteEcran.Cle(EtapePrincipale, c)),
             .. new[] { ChampOrigine, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampDebut, ChampEnseigne,
                        ChampNomCommercial }.Select(c => GesteEcran.Cle(EtapeEtablissement, c)),
-            .. new[] { ChampActivite, ChampNaf }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
+            .. new[] { ChampActivite, ChampNaf, ChampNature }.Select(c => GesteEcran.Cle(EtapeActivite, c)),
             .. Facturation.Select(c => GesteEcran.Cle(FacturationV2.Etape, c)),
             .. EditionsRcsV2.Saisies([SansLettre, SansFacture, SansKbis]),
             .. ReclamationRefusV2.Saisies,
@@ -198,7 +198,7 @@ internal sealed partial class EcrivainImmatriculation
             var siren = S(EtapeDossier, ChampSiren).Replace(" ", "", StringComparison.Ordinal);
             if (siren.Length == 0) Rouge(EtapeDossier, ChampSiren, Obligatoire($"{EtapeDossier} › {ChampSiren}"));
             else if (ControleSiren(siren) is { } refusSiren) Rouge(EtapeDossier, ChampSiren, refusSiren);
-            else if (await DossierDuSirenAsync(geste, siren, ct) is { } existant)
+            else if (await DossierDuSirenAsync(geste, siren, ct, ["B1", "B2"]) is { } existant)
                 Rouge(EtapeDossier, ChampSiren, $"Le SIREN {FormeLigne.Siren(siren)} est déjà porté par le dossier {FormeLigne.NumeroGestion(existant)} du greffe : une immatriculation secondaire crée un dossier neuf ; un établissement de plus d'un dossier du greffe est une modification.");
             var immat = S(EtapeDossier, ChampImmat).Length > 0 ? LireDate(EtapeDossier, ChampImmat, false) : jour;
             if (immat > jour) Rouge(EtapeDossier, ChampImmat, "La date d'immatriculation doit être antérieure ou égale à la date du jour.");
@@ -242,6 +242,8 @@ internal sealed partial class EcrivainImmatriculation
             var commune = Requis(EtapeEtablissement, ChampCommune);
             var debut = LireDate(EtapeEtablissement, ChampDebut, true);
             var activite = Requis(EtapeActivite, ChampActivite);
+            var nature = CodeDeListe(S(EtapeActivite, ChampNature), CodesNature, "une nature d'activité", out var refusNature);
+            if (refusNature is not null) Rouge(EtapeActivite, ChampNature, refusNature);
             var naf = NulSiVide(S(EtapeActivite, ChampNaf).ToUpperInvariant());
             // L'annonce BODACC des évènements écrits (ISCRB, OETSC), par la règle de RIG v2 : leur type pour un dossier B2 (ULT_GERBODIMR.cls:505).
             foreach (var (evenement, type) in await AnnoncesB2Async(geste, [EvenementSecondaire, EvenementOuverture], ct))
@@ -316,8 +318,8 @@ internal sealed partial class EcrivainImmatriculation
             // L'activité de l'établissement (le dossier B2 n'en porte pas : aucune pour le dossier 214673).
             var idActivite = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(await EditionsV2.ColonnesAsync(geste, "v2.ACTIVITE", ct), new Dictionary<string, object?>
             {
-                ["ACTVT_ID_DSRCS"] = null, ["ACTVT_ACTIVITE_DECLAREE"] = activite, ["ACTVT_CODE_NAF"] = naf, ["ACTVT_ACTIVITE_AMBULANTE"] = false,
-                ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_PERMANENTE"] = true,
+                ["ACTVT_ID_DSRCS"] = null, ["ACTVT_ACTIVITE_DECLAREE"] = activite, ["ACTVT_NATURE_ACTIVITES"] = nature, ["ACTVT_CODE_NAF"] = naf, ["ACTVT_ACTIVITE_AMBULANTE"] = false,
+                ["ACTVT_ACTIVITE_FORAINE"] = false, ["ACTVT_ACTIVITE_REGLEMENTEE"] = false, ["ACTVT_ETAT_INFO"] = "1", ["ACTVT_PERMANENTE"] = false,
                 ["ACTVT_SAISONNIERE"] = false,
             }), ct);
 
@@ -354,17 +356,9 @@ internal sealed partial class EcrivainImmatriculation
                     ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = ordre, ["EVNRC_CODE_EVENEMENT_RCS"] = code, ["EVNRC_DATE_EFFET"] = debut,
                     ["EVNRC_OBJET_DEPOT"] = objet, ["EVNRC_TEXTE_EVENEMENT"] = texte,
                 }, ct);
-            if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
-            {
-                var colMention = await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct);
-                foreach (var (ordre, code) in new[] { ((short)1, EvenementSecondaire), ((short)2, EvenementOuverture) })
-                    await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(colMention, new Dictionary<string, object?>
-                    {
-                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = ordre,
-                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = code, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
-                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
-                    }), ct);
-            }
+            var jetons = new Dictionary<string, string> { ["[ADR_ETAB_MOD]"] = await AdresseSurUneLigneAsync(geste, adresseEtablissement, ct), ["[DATE_EFFET]"] = DateMention(debut) };
+            foreach (var (ordre, code) in new[] { (1, EvenementSecondaire), (2, EvenementOuverture) })
+                await EcrireMentionAsync(geste, idDossier, idAction, code, ordre, false, chrono, jour, jetons, null, ct);
 
             // Le siège hors ressort HRM (au greffe principal, sans action) et l'établissement secondaire EC (au greffe, créé par l'action).
             var colEtab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
@@ -377,7 +371,7 @@ internal sealed partial class EcrivainImmatriculation
             await InsererAsync(geste, "v2.ETABLISSEMENT", "ETBLS_ID_ETBLS", Present(colEtab, new Dictionary<string, object?>
             {
                 ["ETBLS_ID_DSRCS"] = idDossier, ["ETBLS_ID_ADRBS"] = adresseEtablissement, ["ETBLS_ID_ACTRC"] = idAction, ["ETBLS_NUM_ORDRE"] = 1,
-                ["ETBLS_TYPE_ADRESSE"] = "EC", ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
+                ["ETBLS_TYPE_ADRESSE"] = "EC", ["ETBLS_CODE_ADRESSE_BODACC"] = "SEC" /* 279 EC sur 285 */, ["ETBLS_ACTIVITE_IDEM"] = false, ["ETBLS_ETAT_INFO"] = "1", ["ETBLS_ADRESSE_IDEM"] = false,
                 ["ETBLS_COMMERCIAL"] = true, ["ETBLS_SUPPRIME"] = false, ["ETBLS_CODE_GREFFE"] = greffe, ["ETBLS_ETAT_ETBLS_CFE"] = "O",
                 ["ETBLS_CATEGORIE_ETBLS_CFE"] = "ES", ["ETBLS_PERMANENT"] = true, ["ETBLS_ID_ACTVT"] = idActivite, ["ETBLS_DATE_DEBUT"] = debut,
                 ["ETBLS_ORIGINE_FONDS"] = "C", ["ETBLS_MODE_EXPLOITATION"] = "D", ["ETBLS_ENSEIGNE"] = NulSiVide(S(EtapeEtablissement, ChampEnseigne)),
@@ -386,6 +380,7 @@ internal sealed partial class EcrivainImmatriculation
 
             // La demande validée (« F26/009789- » : le chronologique, sans dépôt), avec son affaire ; son arrivée, sa catégorie et son rapport général.
             var idAffaire = await AffaireAsync(geste, demande, ct);
+            await ModifieeAsync(geste, demande.Id, ct);
             await geste.EcrireAsync("""
                 UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'V', DMND_EN_COURS = 0, DMND_ID_DSRCS = @dossier, DMND_ID_ACTRC = @action,
                        DMND_NUM_INDICATIF = @gestion, DMND_LES_NUMEROS = LEFT(@numeros, 128), DMND_DATE_VALIDATION = @maintenant,
@@ -415,7 +410,7 @@ internal sealed partial class EcrivainImmatriculation
                 if (sans.Length == 0 || !Coche(Saisi(geste, EditionsRcsV2.Etape, sans)))
                 {
                     var notification = code == EditionNotification;
-                    var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordre, null, sceau, ct, nombre, bac, rectoVerso: true, differe: !notification);
+                    var idLigne = await LignesEditionV2.AjouterAsync(geste, demande.Id, code, ordre, null, sceau, ct, nombre, bac, rectoVerso: !notification, differe: !notification);
                     if (notification) await NotificationGreffeAsync(geste, idLigne, ct);
                     editions.Add(libelle);
                 }

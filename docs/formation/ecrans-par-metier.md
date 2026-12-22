@@ -99,7 +99,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Injonctions de payer | Suivi des injonctions de payer | signification, opposition, provision | `PROC_IPSUIVI` | a venir |
 | Recherche (Ctrl K) | Modifier une créance | corriger une déclaration | `PROC_MODCREANCE` | a venir |
 
-## Tous les métiers — 125 entrée(s) communes (courrier, documents, comptabilité, réglages)
+## Tous les métiers — 126 entrée(s) communes (courrier, documents, comptabilité, réglages)
 
 | Opération | Écran | Ce qu'on y trouve | Procédure V2 | Écran |
 |---|---|---|---|---|
@@ -108,8 +108,9 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | Formalités | Immatriculation d'une société | une société naît au registre | `PROC_IMMAT` | a venir |
 | Formalités | Immatriculation d'un commerçant | un commerçant naît au registre | `PROC_IMMATPP` | a venir |
 | Dossiers RCS | Modification d'une société | dirigeants, siège, capital | `PROC_MB1` | a venir |
-| Dossiers RCS | Reprise d'une personne morale | reprendre un dossier PM au registre | `PROC_REPRIPM` | a venir |
+| Dossiers RCS | Reprise d'un ancien dossier | personne morale ou physique | `PROC_REPRIPM` | a venir |
 | Dossiers RCS | Immatriculation secondaire d'une société | l'établissement d'une société d'un autre greffe | `PROC_IMMATSEC` | a venir |
+| Dossiers RCS | Immatriculation d'un agent commercial | le registre des agents commerciaux | `PROC_IMMATAC` | a venir |
 | Dossiers RCS | Rapprocher des entreprises | doublons à fusionner, dossiers à séparer | `PROC_RCS_RAPP` | a venir |
 | DAS | Actes numérisés | ce que le scanner a produit | `PROC_ACTES_NUM` | dans la V3 |
 | Surveillances | Console des surveillances | relancer et enjoindre par lot | `PROC_SURV` | a venir |
