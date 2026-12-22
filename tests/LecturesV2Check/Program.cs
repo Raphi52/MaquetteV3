@@ -273,12 +273,21 @@ partial class Program
     /// pas au modèle neuf. (fichier, table) -> le commit qui les a posées. Elles ne relèvent aucun plafond : la lecture suivante, non inscrite, est
     /// refusée. Le lot qui migre leur table les retire du code ET d'ici (le banc refuse une inscription périmée). Plan-e7d4ca9f : lot 1 (d00eac77),
     /// les pièces numérisées de RIG v2 lues dans la GED de la base V3 ; lot 5 (58059fb3), la V3 y range ses documents, liés à leur demande.
+    /// Plan-78e3a1ea, lot 4 (ffdb7776) : « Tables de référence » tient les états de PC (et leurs collections) et les types de dépôt AJMJ, qui n'ont
+    /// pas de table neuve ; le lot 40 a porté les listes communes dans ref et nommé ces tables, lues jusque-là par « v2.{table} » (des lectures
+    /// dynamiques : 48 -> 41).
     /// </summary>
     static readonly Dictionary<(string Fichier, string Table), string> Inscrites = new()
     {
         [("Serveur/Socle/Editions/ProductionV3.cs", "DEMANDE_EDITION")] = "58059fb3",
         [("Serveur/Socle/Editions/ProductionV3.cs", "GED_RIG")] = "58059fb3",
         [("Serveur/Socle/EcransGeneres/PiecesNumerisees.cs", "GED_RIG")] = "d00eac77",
+        [("Serveur/Socle/References/CatalogueReferences.cs", "PC_ETAT")] = "ffdb7776",
+        [("Serveur/Socle/References/CatalogueReferences.cs", "DEMAT_CFEC_AJMJ_TYPE_DEPOT")] = "ffdb7776",
+        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_HISTO")] = "ffdb7776",
+        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_SUIVANT")] = "ffdb7776",
+        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_DJ_EP")] = "ffdb7776",
+        [("Serveur/Socle/References/TenueReferences.cs", "PC_ETAT_SAISIE")] = "ffdb7776",
     };
 
     /// <summary>Lectures (fichier, table) d'une table du schéma v2 absente de l'inventaire, relevées le 21/12/2026 : v2.RIG_PARAMETRE
