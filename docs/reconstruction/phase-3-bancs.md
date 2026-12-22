@@ -270,3 +270,92 @@ Ce qui change depuis le lot 29 :
 - **Effet de la suite sur la copie de dev partagée** : `AnalyseDcaStockageCheck` y a joué REF-002, RCS-002 à 004, PCOL-002, TRA-017,
   SED-900, TRA-900 et SOC-029 (11:02) ; `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` y sont à 0 ligne jusqu'au
   prochain import de `donnees-dev.ps1` (geste d'arthur.lepley).
+
+## LecturesV2Check : les lectures v2 du plan inscrites, aucun plafond monté (lot 41, 22/12/2026)
+
+Sur `main` 0812f3d4 (lots 39 et 40 dedans), `.\tests.ps1 LecturesV2Check` : **avant**, code 1, 6 échecs (dossiers RCS 748/706, procédures
+collectives et audiences 782/743, facturation 362/349, éditions et échanges 428/364, documents 101/81, lectures dynamiques 41/35) ;
+**après**, code 1, **1 échec** : les lectures dynamiques (41/35), arrêtées selon la règle du chef (dernière sous-section). Les cinq domaines
+et les tables hors inventaire sont verts. `.\compiler.ps1` = 0.
+
+Méthode. 191 lectures (fichier, table) du code manquent à la colonne « Lue par » de `docs\reconstruction\modele-v3\inventaire.md`
+(relevé `LecturesV2Check --lecteurs`), dont 9 déjà inscrites. Pour chacune : sa table V3 (`modele-v3\modele-cible.tsv`), l'existence de
+celle-ci dans `Base\migrations`, et le plus ancien commit qui pose `v2.<TABLE>` dans le fichier (`git log -S`), contrôlé pour les 191 : son
+diff ajoute la lecture, son parent ne l'a pas.
+
+### Lectures portées : aucune
+
+Aucune des 78 tables lues n'a sa table V3 remplie par l'import. Les cibles (rcs.Demande, rcs.Affaire, pcol.Instance,
+pcol.ProcedureCollective, pcol.Decision, edi.Edition, edi.Imprimante, doc.Document, fac.Facture…) ne sont créées par aucune migration. Les
+quatre qui existent ne reçoivent pas ces tables : soc.CourrielEnvoye (DEMANDE_EDITION_EMAIL, DEMANDE_EMAIL) et soc.Reglage (WEB_PARAMETRAGE)
+n'ont pas de règle d'import ; soc.LigneSupprimee ne reçoit que les audiences (`Serveur\Import\ReglesLignesSupprimees.cs`) ;
+ref.InformationGreffe vient d'INFO_GREFFE, pas de PARAM_EDITIONS (`Serveur\Import\ReglesReferentiels.cs:414`). rcs.Personne, Identite et
+Adresse ne sont qu'une part de DEBITEUR_END, EXPRIMER, JUGE, MANDATAIRE et PARTIE, dont la table principale manque (rcs.PartieSurete,
+rcs.Demande, pcol.Magistrat, pcol.Mandataire, pcol.Partie). SED-008 et SED-009 gardent par choix le fichier dans v2.GED_RIG et le classement
+judiciaire dans v2.VIDIGED_* (`Base\migrations\SED-009_ged-greffe.sql`, en tête). Pas de banc de fichier porté à rejouer.
+
+### Lectures inscrites : 182, par domaine et par commit
+
+| Commit | Plan, lot | RCS | PCOL | Fact. | Éd. | Doc. | Total | Tables |
+|---|---|--:|--:|--:|--:|--:|--:|---|
+| `5e62f6ae` | plan-78e3a1ea, lot 1 (SED-001, moteur commun des documents) | 1 | 4 |  | 3 | 2 | 10 | CODE_CLOTURE, CODE_SOLUTION, DEMANDE, DEMANDE_EDITION, GED_RIG, MAQUETTE, PARAM_EDITIONS, PROCEDURE_COLLECTIVE, TYPE_PC |
+| `cfbaa5d3` | plan-78e3a1ea, lot 2 (TRA-001, TRA-002, TRA-021, demandes) | 6 |  | 2 | 5 |  | 13 | AFFAIRE, DEMANDE, DEMAT_CFEC_AJMJ, DEMAT_DAS, DEMAT_DCA, DEMAT_LIASSE_CFE, DEMAT_TRIBUNAL_DIGITAL_CREFO, ENCAISSEMENT, ETAT_DEMANDE, LIGNE_RAPP_GENE, VENTILATION |
+| `95605c6b` | plan-78e3a1ea, lot 3 (TRA-003, chiffres de l'accueil) | 4 |  |  |  |  | 4 | DEMANDE, DEPOT_RCS, INSCRIPTION_RCS, LIGNE_RAPP_GENE |
+| `ffdb7776` | plan-78e3a1ea, lot 4 (TRA-022, listes de référence) |  | 1 |  |  |  | 1 | PC_ETAT |
+| `24255910` | plan-78e3a1ea, lot 5 (TRA-017, dates de travail) |  | 1 |  | 2 |  | 3 | NATURE_AFFAIRE, PARAM_EDITIONS, WEB_PARAMETRAGE |
+| `2c9928e2` | plan-78e3a1ea, lot 6 (TRA-004, arrivées) | 4 |  |  | 3 | 1 | 8 | AFFAIRE, ARRIVEE, DEMANDE, DEMAT_DAS, DEMAT_LIASSE_CFE, GED_RIG, MAQUETTE, MODE_ARRIVEE |
+| `fe9825c5` | plan-78e3a1ea, lot 7 (TRA-006, affaires) | 7 | 2 | 6 |  |  | 15 | AFFAIRE, ARTICLE_UTILISE, DEMANDE, ENCAISSEMENT, EXPRIMER, FACTURE, INSTANCE, PROCEDURE_COLLECTIVE, VENTILATION |
+| `f1f92e18` | plan-78e3a1ea, lot 8 (TRA-009, lettres recommandées) | 3 |  |  | 6 |  | 9 | DEMANDE, DEMANDE_EDITION, LRAR_INFOS, MODELE_PROCESSUS, PARAM_LRAR_INFOS |
+| `a89bb706` | plan-78e3a1ea, lot 9 (TRA-013, courriers) | 2 | 8 |  | 2 | 1 | 13 | COURRIER_JUDICIAIRE, GED_RIG, INSCRIPTION_RCS, INSTANCE, MANDATAIRE, MAQUETTE, MODE_PRESENTATION, PARAMETRE_EDITION, PARTIE, PROCEDURE_COLLECTIVE, TYPE_INS_RCS |
+| `0188c0fe` | plan-78e3a1ea, lot 10 (TRA-015, entreprises et postes) | 3 |  |  |  | 2 | 5 | AVOIR_INSCRIPTION, DEBITEUR_END, DEMANDE, SCANNER |
+| `d6989d61` | plan-78e3a1ea, lot 12 (SED-003, documents produits) | 1 |  |  | 6 | 2 | 9 | DEMANDE, DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_SUPPRIMEE, GED_RIG |
+| `3fb8b385` | plan-78e3a1ea, lot 13 (SED-004, impression) |  |  |  | 17 | 1 | 18 | DEMANDE_EDITION, GED_RIG, GROUPE_IMPRESSION, IMPRIMANTE_EDITION, IMPRIMANTE_PS, LOT, TAG_POSTSCRIPT |
+| `97ef877f` | plan-78e3a1ea, lot 14 (SED-008, envoi par courriel) |  |  |  | 4 | 1 | 5 | DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, GED_RIG |
+| `ec428ec6` | plan-78e3a1ea, lot 15 (SED-009, GED du greffe) |  | 10 |  | 2 | 8 | 20 | DECISION_JUDICIAIRE, DEMANDE_EDITION, DEMANDE_EDITION_EMAIL, GED_RIG, INSTANCE, MESURE, PREVENTION, PROCEDURE_COLLECTIVE, TYPE_DECISION, VIDIGED_DJ, VIDIGED_HISTO, VIDIGED_INDEX, VIDIGED_PARAMETRAGE |
+| `c6eb09d9` | plan-78e3a1ea, lot 16 (SED-017, lettres à facturer) | 4 |  | 1 | 1 | 1 | 7 | DEMANDE, GED_RIG, INSCRIPTION_RCS, MAQUETTE, RECLAMATION_REFUS_A_FACTURER, REGISTRE_AUTHENTIQUE, TYPE_INS_RCS |
+| `e67579a7` | plan-78e3a1ea, lot 17 (SED-015, SED-016, outre-mer et purge) | 3 |  | 3 | 12 | 1 | 19 | ARTICLE_UTILISE, BORDEREAU, DEMANDE, DEMANDE_EDITION, DEMANDE_EMAIL, DEMAT_CFEC_AJMJ, DEMAT_CFEC_AJMJ_VIDIGED, DEMAT_DAS, DEMAT_DCA, DEMAT_LIASSE_CFE, DEMAT_NOTIF, DEMAT_RSM, EVENEMENT_ATTENDU, EVENEMENT_ATTENDU_DETAIL, FACTURE, GED_RIG, INFO_DESTINATAIRE, LIGNE_EDITION, VENTILATION |
+| `f1da50b8` | plan-78e3a1ea, lot 24 (TRA-013, courrier de la barre) | 1 |  |  | 1 |  | 2 | DEMANDE, DEMANDE_EDITION |
+| `e67b938f` | plan-2e5c5f29, lot 3 (ordonnances du juge-commissaire) | 3 | 10 |  |  |  | 13 | CHEF_DEMANDE, CODE_AFFAIRE, CREANCE_TRANSITOIRE, DECISION_JUDICIAIRE, DEMANDE, DOSSIER_DEMANDE, INSTANCE, JUGE, PARTIE, PROCEDURE_COLLECTIVE |
+| `95359899` | plan-2e5c5f29, lot 4 (ordonnances présidentielles) | 2 | 4 |  |  |  | 6 | DECISION_JUDICIAIRE, DEMANDE, DOSSIER_DEMANDE, INSTANCE, TYPE_DECISION |
+| `2762c94e` | plan-2e5c5f29, lot 5 |  | 1 |  |  |  | 1 | NATURE_AFFAIRE |
+| `025c4238` | plan-2e5c5f29, lot 7 |  |  | 1 |  |  | 1 | FACTURE |
+| **total** | | **44** | **41** | **13** | **64** | **20** | **182** | |
+
+Avec les 9 d'avant (plan-e7d4ca9f, lots 4 et 40 de ce plan) : 191 inscrites (RCS 44, PCOL 46, facturation 13, éditions et échanges 66,
+documents 22). La liste nominative (fichier, table) -> commit est `Inscrites` dans `tests\LecturesV2Check\Program.cs`. **Écart à la
+demande** : 21 des 182 ne viennent pas de ce plan mais du plan-2e5c5f29 (MJUD par métier, ordonnances par lot, fil chef conv-931), arrivées
+sur main les 21 et 22/12, après le relevé. Elles sont inscrites avec leur vrai commit, comme l'en-tête du banc le prévoit pour le travail d'un
+autre plan ; sans elles, les procédures collectives restaient rouges (741 + 15).
+
+### Plafonds baissés
+
+| Plafond | Avant | Après | Pourquoi |
+|---|--:|--:|---|
+| dossiers RCS | 706 | 704 | le lot 6 a sorti ARRIVEE et MODE_ARRIVEE de `EcritureArrivee.cs` (vers `PlisArrivee.cs`, inscrites) |
+| procédures collectives et audiences | 743 | 741 | le lot 23 a sorti COURRIER_JUDICIAIRE de `CourrierJudiciairePcV2.cs` et `EtapesMjudV2.cs` (vers `CourriersDuDossier.cs`, inscrite) |
+| facturation, éditions et échanges, documents | 349, 364, 81 | inchangés | |
+| lectures dynamiques, tables hors inventaire | 35, 1 | inchangés | |
+
+Aucun plafond monté : le diff de `Plafonds`, `PlafondDynamiques` et `PlafondHorsInventaire` ne porte que ces deux baisses. Contre-épreuve :
+l'inscription (`PlisArrivee.cs`, ARRIVEE) retirée, le banc rend `ECHEC : dossiers RCS : 705 lectures et 43 inscrite(s), plafond 704 —
+nouvelles lectures de l'ancienne organisation : ARRIVEE dans Serveur/Socle/Arrivees/PlisArrivee.cs` (code 1) ; le fichier est restitué à
+l'octet près (`cmp`).
+
+### Lectures dynamiques : 41 pour 35, arrêté ici
+
+Relevé du banc sur `90b3b15a` (origin, dernier état du banc vert à 35, sans le code de ce plan) contre `main` : 6 occurrences de plus, toutes
+de ce plan, aucune portable. Les quatre fichiers que nommait la demande du lot (`ValeursGreffe.cs` 2, `EcrivainRequetesMetier.cs` 3,
+`LecteurEditionsAttente.cs` 3, `EcrivainEditionsAttente.cs` 2) ont le même compte sur `90b3b15a` : ils sont dans les 35, non touchés.
+
+| Fichier:ligne | Forme | Tables visées | Table V3 du modèle cible | Commit |
+|---|---|---|---|---|
+| `Serveur\Socle\Exploitation\PurgeDemandes.cs:314` | `DELETE FROM v2.{table}` (`Effacer`) | RECLAMATION_REFUS_A_FACTURER, INDUIRE, PARAPHE, PRECISER_SELECTION, REGISTRE_AUTHENTIQUE, LIGNE_EDITION, LIGNE_RAPP_GENE, EXPRIMER, EVENEMENT_ATTENDU, DEMAT_CFEC_DMNED, DEMANDE_EDITION_HISTO, DEMANDE_EDITION_EMAIL, DEMANDE_EDITION_EMAIL_HISTO, DEMAT_CFEC_AJMJ_VIDIGED, DEMANDE_EDITION_TRIBUNAL_DIGITAL, LETTRE_RECOMMANDEE, DEMANDE_EDITION | fac.FraisAFacturer, rcs.LienDemande, rcs.Paraphe, archive, rcs.RegistreAuthentique, edi.Edition, rcs.DemandePassage, rcs.Demande, rcs.Reclamation, edi.EnvoiCoffreEdition, edi.EditionSuivi, soc.CourrielEnvoye (non importée), edi.EditionCourriel, edi.PieceDepot, edi.EnvoiTribunalDigital, edi.LettreRecommandee : aucune créée | `e67579a7` (lot 17) |
+| `PurgeDemandes.cs:355` | `FROM v2.{r.Table}` (`ReferencesGed`) | DEMANDE_EDITION, DEMANDE_EDITION_SUPPRIMEE, DOCUMENT_DOSSIER, MAQUETTE, ELEMENT_FUSION, FACTURE, SIREN_EN_LIGNE, VIDIGED_INDEX_TMP_OCR | edi.Edition, soc.LigneSupprimee (audiences seules), doc.Minute, edi.Maquette, edi.ElementFusion, fac.Facture, edi.DemandeSiren, doc.DocumentReconnu | `e67579a7` |
+| `PurgeDemandes.cs:383` | `SCHEMA_ID(N'v2')` | colonnes de toutes les tables v2, pour savoir lesquelles purger | — | `e67579a7` |
+| `Serveur\Socle\Entreprises\LectureEntreprises.cs:164` | `OBJECT_ID("v2." + table)` | PROCEDURE_COLLECTIVE, PREVENTION, PARTIE, DEBITEUR_END, NON_INSCRIT, AVOIR_INSCRIPTION, EDI_IS_DEBITEUR, EDI_IM_DEBITEUR | pcol.ProcedureCollective, pcol.Prevention, pcol.Partie, rcs.PartieSurete, rcs.Dossier, edi.DebiteurSurveille, edi.DebiteurRecu : aucune créée | `0188c0fe` (lot 10) |
+| `LectureEntreprises.cs:173` | `COUNT(*) FROM v2.[{table}]` | PROCEDURE_COLLECTIVE, PREVENTION, PARTIE, DEBITEUR_END, NON_INSCRIT, AVOIR_INSCRIPTION | idem | `0188c0fe`, réécrite par `65d62ed7` (lot 39) |
+| `Serveur\Socle\Entreprises\GestesEntreprises.cs:257` | `UPDATE v2.[{table}]` (`ReporterV2Async`) | PROCEDURE_COLLECTIVE, PREVENTION, PARTIE, DEBITEUR_END, EDI_IS_DEBITEUR, EDI_IM_DEBITEUR | idem | `0188c0fe` |
+
+Rien n'est inscrit pour elles (ce ne sont pas des lectures (fichier, table)) et le plafond de 35 ne bouge pas. Décision demandée au chef
+(conv-892) : les écrire en clair dans le code, comme le lot 40 (des lectures (fichier, table) inscrites avec `e67579a7` et `0188c0fe`), ou
+les laisser au-dessus jusqu'aux migrations des domaines pcol, sûretés de rcs, edi et fac.
