@@ -63,8 +63,10 @@ s'afficherait par-dessus son travail et se disputerait le verrou d'instance.
 
 **En une commande, depuis ta copie de travail** (vérifié le 2026-12-17, conv-2689) :
 `.\verifier-copie.ps1 -Compte arthur.lepley -Capture a.png`, puis `.\verifier-copie.ps1 -Fermer`.
-Il compile l'application ET le serveur de ta copie, les lance à part (port libre, réglages
-copiés, bureau caché) et refuse l'agent de l'utilisateur. Ce qui suit est ce qu'il fait,
+Il compile l'application ET le serveur de ta copie, les lance à part (port réservé à la copie
+dans `%TEMP%\rigv3-ports\`, réglages copiés, bureau caché) et refuse l'agent de l'utilisateur.
+`-Fermer` n'arrête que le serveur que cette copie a lancé, et l'application n'est pas lancée si
+le serveur du port n'est pas sur sa base commune (2026-12-22 : deux copies avaient pris le 5101). Ce qui suit est ce qu'il fait,
 à la main, et pourquoi.
 
 Utilise le bureau caché d'Autowin, avec l'identifiant `-Id` que tes consignes

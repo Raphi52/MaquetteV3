@@ -341,6 +341,7 @@ if ($sante -and $sante.base -eq $d.commune) {
 $env:RIGV3_SERVEUR = $adresse
 $env:RIGV3_COMPTE = $d.compte
 $env:RIGV3_GREFFES = $d.greffe
+$env:RIGV3_COMMUNE = $d.commune   # verifier-copie.ps1 la compare a celle du serveur avant de lancer l'application
 Ecrire "Greffe $($d.greffe) ($($d.nomGreffe)), agent $($d.compte) ($($d.nomAgent)) -- donnees du $($d.prepareesLe)." Cyan
 
 if ($Lancer) {
