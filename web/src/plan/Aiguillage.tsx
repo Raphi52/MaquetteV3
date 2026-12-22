@@ -8,7 +8,10 @@
 //
 // Un ecran qui « ouvre un dossier » remonte le NUMERO : la page
 // (SessionPlanTravail.OuvrirParNumero) retrouve l'affaire et ouvre la
-// visionneuse ; les ecrans n'ont rien a savoir de la visionneuse.
+// visionneuse ; les ecrans n'ont rien a savoir de la visionneuse. L'ecran des
+// arrivees remonte, lui, le numero d'une DEMANDE (« ouvrirDemande », lot 48 du
+// plan-78e3a1ea) : la page ouvre l'ecran Demandes sur elle (ecran.ouverture,
+// Pont/PlanTravailVue.cs OuvrirDemande), monte a neuf a chaque ouverture.
 //
 // Dans l'autre sens, un ecran ouvert DEPUIS une affaire (barre d'actions de sa
 // page, Pont/PlanTravailActions.cs) en recoit le contexte (ecran.dossier) et
@@ -77,6 +80,7 @@ export interface ProprietesAiguillage {
 
 export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
   const ouvrirParNumero = (numero: string) => plan('ouvrirNumero', numero)
+  const ouvrirDemande = (numero: string) => plan('ouvrirDemande', numero)
   const ecran = proc.ecran
   // L'affaire d'ou l'ecran a ete ouvert, et sa cle de montage (voir l'en-tete).
   const dossier = ecran.dossier
@@ -86,14 +90,16 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       return <EcranActes ouvrirDossier={ouvrirParNumero} />
 
     case 'PROC_ARRIVEE':
-      return <EcranArrivee ouvrirDossier={ouvrirParNumero} />
+      return <EcranArrivee ouvrirDemande={ouvrirDemande} />
 
     case 'OUVERTURE_DOSSIER':
       // La cle change avec le SIREN : l'ecran est RECONSTRUIT (le @key du .razor).
       return <EcranOuvertureDossier key={ecran.cleOuverture} sirenDemande={ecran.sirenDemande} />
 
     case 'PROC_DEMANDE':
-      return <EcranDemandes key={cle} valides={ecran.valides} ouvrir={ouvrirParNumero} dossier={dossier} />
+      // Ouvert sur une demande (une arrivee, la palette) : monte a neuf a chaque ouverture, sur elle.
+      return <EcranDemandes key={ecran.ouverture ? `demande#${ecran.ouverture.numero}` : cle} valides={ecran.valides} ouvrir={ouvrirParNumero}
+                            dossier={dossier} demande={ecran.ouverture?.id ?? null} />
 
     case 'PROC_REQUI':
       return <EcranRequisitions key={cle} dossier={dossier} />

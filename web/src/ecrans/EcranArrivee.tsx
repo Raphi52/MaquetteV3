@@ -6,7 +6,7 @@
 //
 // Porte depuis Components/Ecrans/EcranArrivee.razor (lot 3) : meme balisage,
 // memes classes CSS. Le filtre est fait par Pont/EcranArrivee.cs sur
-// JeuDemo.Arrivees ; la coquille .razor monte cet ecran et recoit ouvrirDossier.
+// JeuDemo.Arrivees ; l'aiguillage (plan/Aiguillage.tsx) monte cet ecran et recoit ouvrirDemande.
 //
 // BASE DU GREFFE (plan « RIG v3 100 % fonctionnel », lot 17, 26/11/2026) : branche au serveur, le pont lit le courrier dans
 // la base du greffe (Pont/EcranArriveeBase.cs, colonnes de RIG v2 citees dans Serveur/Socle/EcransMain/LectureArrivees.cs) ;
@@ -19,6 +19,11 @@
 // tableau passe a UNE ligne par arrivee (Expediteur, Mode, N Demande, Numerisation, Date et heure) ; N Arrivee,
 // References, Case, Paiement, Type de demande, Utilisateur designe et Attestation sont dans la ligne depliee.
 // Le clic qui ouvre la demande, la ligne inerte sans demande et la ligne en alerte ne changent pas.
+//
+// OUVRIR SA DEMANDE (lot 48 du plan-78e3a1ea, TRA-005 CA06, 22/12/2026) : le clic sur une arrivee, son action « Ouvrir la demande » et
+// Entree sur la seule restante remontent le n° de sa DEMANDE (ouvrirDemande, geste « ouvrirDemande » du plan de travail). Avec le serveur,
+// l'ecran Demandes s'ouvre sur elle, sa fiche depliee (TRA-001) ; sans serveur, le dossier de la demonstration, comme avant. Jusqu'ici le
+// numero de demande partait vers l'ouverture d'un DOSSIER, et la page disait « Dossier introuvable ». Sans demande, la ligne reste inerte.
 //
 // ENREGISTRER UNE ARRIVEE (plan « RIG v3 complet, mesure par le banc du parcours complet », lot 7, 28/11/2026) : le bouton de la
 // barre ouvre la saisie d'OPE_ARRIVEE de RIG v2 (son mode, PTT propose, et sa date, vide = aujourd'hui) ; le pont la fait ecrire par
@@ -78,8 +83,8 @@ export interface VueArrivee {
 }
 
 export interface ProprietesEcranArrivee {
-  /** Remonte le numero de dossier a ouvrir. */
-  ouvrirDossier: (numero: string) => void
+  /** Remonte le numero de la DEMANDE a ouvrir (Pont/PlanTravailVue.cs, OuvrirDemande) : jamais un numero de dossier. */
+  ouvrirDemande: (numero: string) => void
 }
 
 /** Les criteres de gauche, tels que saisis. « Nombre maxi. » n'en est pas : c'est une limite d'affichage. */
@@ -168,7 +173,7 @@ const ligneArriveeCsv = (a: LigneArrivee) => [
   a.numDemande, a.typeDemande, a.utilisateur, a.numerise ? 'faite' : 'a faire', a.attestation ? 'oui' : '',
 ]
 
-export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
+export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
   const [critNumArrivee, setCritNumArrivee] = useState('')
   const [critNomArrivee, setCritNomArrivee] = useState('')
   const [critReferences, setCritReferences] = useState('')
@@ -250,7 +255,7 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
    */
   function ouvrir(a: LigneArrivee) {
     if (a.numDemande.trim() === '') return
-    ouvrirDossier(a.numDemande)
+    ouvrirDemande(a.numDemande)
   }
 
   function effacer() {
@@ -545,7 +550,7 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
                 const cochee = selection.estCochee(cle)
                 const classe = [a.numerise ? '' : 'rig-table__ligne--alerte', liee ? '' : 'rig-table__ligne--inerte',
                                 estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter((c) => c !== '').join(' ')
-                const ouvrirDemande: ActionLigne = { libelle: 'Ouvrir la demande', fort: true, desactive: !liee, agir: () => ouvrir(a) }
+                const actionDemande: ActionLigne = { libelle: 'Ouvrir la demande', fort: true, desactive: !liee, agir: () => ouvrir(a) }
                 return (
                   <Fragment key={cle}>
                   <tr className={classe || undefined}
@@ -563,14 +568,14 @@ export function EcranArrivee({ ouvrirDossier }: ProprietesEcranArrivee) {
                     <td className="rig-table__mono">{a.horodatage}</td>
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions de l'arrivee ${a.numero}`} actions={[
-                        ouvrirDemande,
+                        actionDemande,
                         { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                       ]} />
                     </td>
                   </tr>
                   {estOuverte && (
                     <LigneDetail nom={a.nom} precisions={a.numero} fermer={() => setOuverte(null)}
-                                 colonnes={NbColonnes} actions={[ouvrirDemande]} champs={[
+                                 colonnes={NbColonnes} actions={[actionDemande]} champs={[
                       { libelle: 'N Arrivee', valeur: a.numero },
                       { libelle: 'References', valeur: a.references },
                       { libelle: 'Case', valeur: a.case },

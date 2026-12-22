@@ -1784,6 +1784,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // GENERAL. Le menu reprenait l'onglet ouvert pour 004151, sa facture et son bloc
         // « Pour le dossier » (parcours du lot 6) ; OuvrirProcDepuisAffaire le rend a l'affaire.
         AffaireDesEcrans.Remove(proc.Code);
+        // De meme, l'ecran « Demandes » ouvert sur une demande (OuvrirDemande, PlanTravailVue.cs) redevient la liste entiere.
+        if (proc.Code == ProcDemandes) DemandeOuverte = null;
         DossierOuvert = null;
         RetenirAgencement();
     }
@@ -2098,14 +2100,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     /// dossier, la page se charge de retrouver l affaire et d ouvrir la
     /// visionneuse. Les ecrans n ont ainsi rien a savoir de la visionneuse.
     /// </summary>
-    /// <param name="exemple">L'affaire de demonstration choisie dans la recherche, meme si le greffe a un dossier a ce numero.</param>
-    private void OuvrirParNumero(string numeroDossier, bool exemple = false)
+    private void OuvrirParNumero(string numeroDossier)
     {
         if (string.IsNullOrWhiteSpace(numeroDossier)) return;
 
         // Avec le serveur, un numero du greffe s'ouvre depuis sa base (Pont/DossierDuGreffe.cs), jamais sur la demonstration.
-        if (!exemple && VientDuGreffe(numeroDossier)) { OuvrirDossierDuGreffe(numeroDossier); return; }
-        if (exemple) OublierDuGreffe(numeroDossier);
+        if (VientDuGreffe(numeroDossier)) { OuvrirDossierDuGreffe(numeroDossier); return; }
 
         var connu = AffaireDeDemonstration(numeroDossier);
 

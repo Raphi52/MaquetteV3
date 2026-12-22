@@ -44,7 +44,7 @@ rejoué à l'écran sur `main` 7f9d4ac9** (lot 46 dedans), sur un dossier dont l
   au lot 45, les mêmes lignes qu'au lot 42 (EditionsCheck, 353) et qu'au lot 38 (EchangesCheck, 5).
 - Mesure : `python -I docs\reconstruction\phase-3-mesure.py` → **code 1** : 46 stories, **44 faites**, 2 restantes (SED-012, SED-014) ;
   **256 critères déclarés, 256 cités** par un banc ; TRA-015 est faite sur des bancs verts depuis le lot 39 (§ 2) ; même résultat aux lots 42
-  et 45 (6afe2d88). Le script ne lit plus les binaires des bancs (`binverif`), même résultat (§ 2).
+  et 45 (6afe2d88) ; au lot 48, **257 et 257** (TRA-005 CA06 ajouté). Le script ne lit plus les binaires des bancs (`binverif`), même résultat (§ 2).
 - Lots 32 à 37 (réunion d'origin, modèle `sed`/`tra`, identité du greffe, heure du greffe, verrous, étiquettes) livrés avec leurs preuves
   (§ 3) ; 197 captures de ce plan au dépôt (§ 5).
 - **Le parcours de bout en bout, rejoué à l'écran au lot 47 sur `main` 7f9d4ac9** (lot 46 dedans ; application et serveur de cette copie,
@@ -55,6 +55,9 @@ rejoué à l'écran sur `main` 7f9d4ac9** (lot 46 dedans), sur un dossier dont l
   courriel » (hors production : `.eml` dans la boîte de dépôt, aucun courriel n'a quitté le poste) ; 14 captures lues, base relue à chaque
   étape (§ 4.0). Les parcours d'avant (lots 18, 24, 31 : § 4.1 à 4.3) l'ont été sur 2026B00914, avant d3fe8fcf ; ce dossier n'a plus
   d'adresse depuis (cause au § 4.0).
+- **Le premier pas du parcours, relevé par le juge, est corrigé (lot 48, § 4.0 bis)** : serveur branché, le clic sur une arrivée ouvre SA
+  demande (écran « Demandes » sur elle, sa fiche TRA-001 dépliée) au lieu de « Dossier introuvable », et la palette trouve un n° de demande
+  et l'ouvre au même endroit. TRA-005 CA06, bancs et Vitest verts, contre-épreuves rouges, 5 captures lues.
 - **La copie de dev partagée est prête à l'emploi** (lot 42, § 1.5) : `rcs.Personne` 11 564, `rcs.Identite` 11 578, `rcs.Adresse`
   61 642, `rcs.ReglageDiligence` 228 ; `ref.DateTravail` 12 lignes, avec les 7 libellés que porte RIG_DEV ; l'outil d'import en contrôle
   seul : `ref` sans écart, entreprises, adresses et personnes sans écart. Le banc qui la défaisait (`AnalyseDcaStockageCheck`) ne joue
@@ -327,7 +330,7 @@ source) ; `binverif` rejoint `bin`, `obj` et `node_modules` dans ses exclusions.
 | TRA-002 | 6 | 6 | FAIT | | SED-002 | 4 | 4 | FAIT |
 | TRA-003 | 5 | 5 | FAIT | | SED-003 | 8 | 8 | FAIT |
 | TRA-004 | 8 | 8 | FAIT | | SED-004 | 5 | 5 | FAIT |
-| TRA-005 | 5 | 5 | FAIT | | SED-005 | 5 | 5 | FAIT |
+| TRA-005 | 6 | 6 | FAIT | | SED-005 | 5 | 5 | FAIT |
 | TRA-006 | 8 | 8 | FAIT | | SED-006 | 5 | 5 | FAIT |
 | TRA-007 | 6 | 6 | FAIT | | SED-007 | 5 | 5 | FAIT |
 | TRA-008 | 5 | 5 | FAIT | | SED-008 | 11 | 11 | FAIT |
@@ -350,8 +353,9 @@ source) ; `binverif` rejoint `bin`, `obj` et `node_modules` dans ses exclusions.
 | TRA-025 | 5 | 5 | FAIT | | | | | |
 | TRA-026 | 6 | 6 | FAIT | | | | | |
 
-Sortie : « 46 stories, faites : 44, restantes : 2 (SED-012, SED-014) » ; « critères déclarés : 256, cités par un banc : 256 » ; aucune ligne
-de critère sans story ; aucune story hors du plan citée. 252 au lot 31 ; +1 au lot 36 (TRA-007 CA06) ; +3 au lot 37 (TRA-014 CA05 à CA07).
+Sortie : « 46 stories, faites : 44, restantes : 2 (SED-012, SED-014) » ; « critères déclarés : 257, cités par un banc : 257 » ; aucune ligne
+de critère sans story ; aucune story hors du plan citée. 252 au lot 31 ; +1 au lot 36 (TRA-007 CA06) ; +3 au lot 37 (TRA-014 CA05 à CA07) ;
++1 au lot 48 (TRA-005 CA06, rejoué le 22/12 à 21:50 : code 1, même tableau, TRA-005 6/6).
 
 Le code de sortie a été prouvé des deux côtés au lot 27 sur un dépôt fictif (`%TEMP%\lot27\fixture`) : tout cité → 0 ; « SED-014 CA02 »
 retiré du banc → 1 (« RESTE CA02 ») ; citation remise → 0 ; une ligne `| CA09 |` sous un titre qui nomme deux stories → 1. Le bilan du lot
@@ -449,14 +453,47 @@ les fiches que la V3 a écrites dans `rec.*`, ou décider qu'une copie de dev re
 sur une copie neuve). Rien n'est corrigé ni écrit en dur ici.
 
 **Vus en chemin, non corrigés** (hors du critère de ce lot) :
-- « Arrivée du courrier » dit « Clic sur une arrivee pour ouvrir sa demande. » ; le clic ouvre un onglet « D2635600005 » : « Dossier introuvable
-  — Aucun dossier RCS, aucune procédure collective, instance ou inscription ne porte le numéro D2635600005 dans la base de ce greffe. »
-  `web\src\ecrans\EcranArrivee.tsx:251-254` passe le n° de demande à `ouvrirDossier`, qui cherche un dossier RCS, une procédure collective,
-  une instance ou une inscription, pas une demande (code du 19/11, be4a85fa, avant ce plan). À confier au chef (arrivées, TRA-004).
-- La palette, dont le champ dit « … un n° de demande… », ne trouve pas D2635600005 (« Aucun résultat ») : le reste nommé au lot 46 (aucune
-  route ne sert les demandes à la palette, `transverse-affaires.md`).
 - Sur un écran de liste (« Demandes »), Ctrl+K va au champ de recherche de la liste (`web\src\composants\BarreListe.tsx:134`) : la palette
   s'ouvre par Ctrl+K depuis l'accueil ou un dossier.
+
+Les deux autres vus en chemin -- le clic sur une arrivée qui affichait « Dossier introuvable » pour D2635600005, et la palette qui ne
+trouvait pas un n° de demande -- sont **corrigés au lot 48** (§ 4.0 bis).
+
+### 4.0 bis Lot 48 (22/12/2026, 21:38-21:43) : une arrivée et la palette ouvrent la demande
+
+**Le défaut** (relevé par le juge du plan au premier pas du parcours, vu par le lot 47) : « Arrivée du courrier » dit « Clic sur une arrivee
+pour ouvrir sa demande. », et le clic ouvrait un onglet « D2635600005 » : « Dossier introuvable — Aucun dossier RCS… ». Cause :
+`web\src\ecrans\EcranArrivee.tsx` (`ouvrir`) passait le n° de la DEMANDE à `ouvrirDossier` (geste « ouvrirNumero »), qui ne cherche que des
+dossiers (`Pont\DossierDuGreffe.cs`, `VientDuGreffe`). La palette proposait « un n° de demande » mais ne cherchait que des dossiers.
+
+**La correction**, sans écran ni moteur neuf (`transverse-arrivees.md`, « Une arrivée ouvre sa demande ») : l'écran remonte le n° de la
+demande (« ouvrirDemande ») ; avec le serveur, la page ouvre l'écran « Demandes » sur elle, sa ligne dépliée sur sa fiche (TRA-001,
+`RoutesSocleDemandes.Fiche`) ; sans serveur, le dossier de la démonstration, comme avant ; une arrivée sans demande reste sans action. La
+palette cherche un n° de demande tapé en entier par la même route, Entrée l'ouvre au même endroit, un n° inconnu donne « Aucun resultat »,
+rien de la démonstration ne revient. Le commentaire périmé de `Pont\DossierDuGreffe.cs` (« OuvrirParNumero, exemple: true ») est récrit,
+et le paramètre `exemple` qu'il décrivait, que plus aucun appel ne passait depuis le lot 46, est retiré avec `OublierDuGreffe`.
+
+**Preuves** : `.\compiler.ps1` 0. `TransverseArriveesCheck` 0 (TRA-005 CA06, 4 contrôles, vrai serveur en mémoire) ; `PaletteCheck` 0
+(8 contrôles) ; contre-épreuve `OuvrirDemande` rendu à `OuvrirParNumero` : les deux à 1 (« dossier « D2635600002 » Dossier non lu »,
+5 échecs palette). Vitest : `EcranArrivee.test.tsx` (le clic monté par l'aiguillage réel) rouge avec l'ancien `ouvrir` (« 'ouvrirNumero' »
+reçu au lieu de « 'ouvrirDemande' »), suite complète 179 fichiers, 2 449 tests, 0. `TransverseDemandesCheck` 0 ; `SaisieCheck`, qui figeait
+l'ancien câblage dans le texte du code, mis au nouveau : 0 ; `TransverseAffairesCheck`, `DossierReelCheck`, `PlanTravailCheck`,
+`EcransMainBaseCheck` et 10 autres bancs qui lisent ces fichiers (`AlertesCheck`, `NomMetierCheck`, `MotifCheck`, `OuvertureCheck`,
+`ClavierCheck`, `SoclePreferencesCheck`, `SimuEdiCheck`, `RequiCheck`, `CommandesWebCheck`, `EtapesInfoCheck`) : 0 ; `ParcoursCompletCheck` : les 27 mêmes lignes rouges qu'au lot 45
+(noms comparés), lignes PROC_ARRIVEE et PROC_DEMANDE vertes.
+
+**À l'écran** : `.\verifier-copie.ps1 -Compte adminjouguet -Fil conv-974 -Id run-run-392302d71376-1 -Theme clair` (copie du lot 48 sur
+`main` 671b1409, serveur de la copie sur le port 5101, base `rigv3_rep_dev_commun_20261204_111846`, greffe 3801, bureau caché,
+`RIGV3_ETAT` copié, agent `adminjouguet`, rien d'écrit en base), page rendue à 1 600 × 1 000 et pilotée par le port de débogage du
+WebView2, comme au lot 47 :
+
+| Pas | Geste | Vu | Capture |
+| --- | --- | --- | --- |
+| 1 | widget « Arrivées » → « Arrivée du courrier » | A2635600005, « DCA dépôt des comptes annuels », Poste, N Demande D2635600005 ; pied « Clic sur une arrivee pour ouvrir sa demande. » | [01](captures/lot48-01-arrivee-a-cliquer.png) |
+| 2 | clic sur l'arrivée A2635600005 | onglet « Demandes », filtre « Demande : D2635600005 », 1 demande « parcours lot 47 », Qualifiée ; fiche « Modifier la demande » dépliée : BANDE JAUNE comptes 2025 - parcours lot 47, dossier 2024B00408, Dépôt de comptes annuels ; « introuvable » absent de la page | [02](captures/lot48-02-demande-ouverte.png) |
+| 3 | accueil, barre de recherche, « D2635600005 » | palette : « D2635600005 BANDE JAUNE comptes 2025 - parcours lot 47 · Demande du 22/12/2026 · Dépôt de comptes annuels · Dossier 2024B00408 », Qualifiée ; gestes « Ouvrir la demande » (Entrée), « Copier le n° », pas de « M'attribuer » | [03](captures/lot48-03-palette-numero-demande.png) |
+| 4 | Entrée | la même demande, au même endroit que le clic du pas 2 | [04](captures/lot48-04-palette-entree-ouvre-la-demande.png) |
+| 5 | « D2635699999 » | « Aucun resultat pour « D2635699999 » » | [05](captures/lot48-05-palette-demande-inconnue.png) |
 
 ### 4.1 Lot 31 (22/12/2026, 04:00-05:30) : sur les données de dev au modèle de REF-001
 
@@ -531,7 +568,7 @@ dev n'a pas l'inscrit de ce dossier, et RIG v2 refuse de même.
 
 ## 5. Les captures, au dépôt
 
-`docs\reconstruction\captures\` : 204 images au lot 47, dont **197 de ce plan** (les 7 `mjud-*` sont du plan-2e5c5f29). Contrôle du lot 38 : chaque
+`docs\reconstruction\captures\` : 210 images au lot 48, dont **203 de ce plan** (204 et 197 au lot 47) (les 7 `mjud-*` sont du plan-2e5c5f29). Contrôle du lot 38 : chaque
 lien relatif `captures/….png` des notices mène à un fichier présent ; aucune notice de ce plan ne renvoie plus une image vers `%TEMP%`.
 
 | Lot | Notice | Captures |
@@ -563,6 +600,7 @@ lien relatif `captures/….png` des notices mène à un fichier présent ; aucun
 | 42 | ce bilan, § 1.5 | 10 (`lot42-01` à `-05` en clair, `lot42-06` à `-10` en sombre) |
 | 46 | `transverse-affaires.md` | 7 (`lot46-1` à `-7`) |
 | 47 | ce bilan, § 4.0 | 15 (`lot47-parcours-01` à `-14`, `lot47-2026B00914-adresse-vide`) |
+| 48 | ce bilan, § 4.0 bis ; `transverse-arrivees.md` | 5 (`lot48-01` à `-05`) |
 
 Les lots 16, 17, 20, 25 à 30 et 32 à 35 n'ont pas d'écran neuf : leur preuve est un banc (§ 3 et leurs notices). Le lot 9 a complété
 l'écran des courriers, antérieur au plan (20/11) ; ses gestes sont montrés par les captures des lots 23, 24 et 37. Les notices d'autres

@@ -273,14 +273,17 @@ foreach (var mode in new[] { "Accueil", "e-Mail", "Edi", "Fax", "Poste", "Recomm
 {
     Exiger(sources.Contains(mode), $"le mode d arrivee « {mode} » est celui de dbo.MODE_ARRIVEE");
 }
-// --- 7. Une arrivee mene a SA demande, sauf quand il n y en a pas
+// --- 7. Une arrivee mene a SA demande, sauf quand il n y en a pas. Le n° de la DEMANDE remonte par « ouvrirDemande », jamais par
+// l'ouverture d'un dossier (« ouvrirNumero ») : serveur branche, celle-ci cherchait la demande parmi les dossiers et disait « Dossier
+// introuvable » (lot 48 du plan-78e3a1ea ; le geste est joue par TransverseArriveesCheck et EcranArrivee.test.tsx, TRA-005 CA06).
 var courrierSaisie = RigV3Desktop.Pont.EcranArrivee.Exemple(
     new("", "", "", "", "", null, null, false, false, 500)).Lignes;
-Exiger(tsxArrivee.Contains("ouvrirDossier(a.numDemande)")
-       && aiguillage.Contains("<EcranArrivee ouvrirDossier={ouvrirParNumero} />")
+Exiger(tsxArrivee.Contains("ouvrirDemande(a.numDemande)")
+       && aiguillage.Contains("const ouvrirDemande = (numero: string) => plan('ouvrirDemande', numero)")
+       && aiguillage.Contains("<EcranArrivee ouvrirDemande={ouvrirDemande} />")
        && courrierSaisie.Any(a => a.NumDemande.Length > 0),
     "la ligne d arrivee ouvre la demande liee");
-Exiger(Regex.IsMatch(tsxArrivee, @"function ouvrir\(a: LigneArrivee\) \{\s*if \(a\.numDemande\.trim\(\) === ''\) return\s+ouvrirDossier")
+Exiger(Regex.IsMatch(tsxArrivee, @"function ouvrir\(a: LigneArrivee\) \{\s*if \(a\.numDemande\.trim\(\) === ''\) return\s+ouvrirDemande")
        && courrierSaisie.Any(a => a.NumDemande.Trim() == ""),
     "une arrivee sans demande ne mene nulle part");
 Exiger(vue2.Contains("rig-table__ligne--inerte"),

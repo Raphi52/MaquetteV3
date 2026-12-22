@@ -36,7 +36,7 @@ internal static class Programme
         var etatAvant = Environment.GetEnvironmentVariable("RIGV3_ETAT");
         var etatBanc = Path.Combine(Path.GetTempPath(), "rigv3-palette-" + Guid.NewGuid().ToString("N") + ".json");
         Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
-        try { Jouer(); JouerDossiersDeLaBase(); JouerDossierDUneLigne(); JouerTousLesGreffes(); JouerSansLaDemonstration(); }
+        try { Jouer(); JouerDossiersDeLaBase(); JouerDossierDUneLigne(); JouerTousLesGreffes(); JouerSansLaDemonstration(); JouerDemandesDeLaBase(); }
         finally
         {
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatAvant);
@@ -653,6 +653,89 @@ internal static class Programme
         AffairesOuvertes.Oublier();
     }
 
+    // ============================================================ UN N° DE DEMANDE (lot 48 du plan-78e3a1ea, TRA-005 CA06, 22/12/2026)
+    // La saisie de la palette propose « un n° de demande » ; branchee au serveur, elle repondait « Aucun resultat » : la recherche ne connaissait
+    // que les dossiers. Un n° de demande tape en entier se cherche par la route de la fiche d'une demande (TRA-001, RoutesSocleDemandes.Fiche),
+    // et Entree l'ouvre la ou l'ouvre le clic sur une arrivee : l'ecran Demandes sur elle (OuvrirDemande), jamais un dossier. Le faux serveur
+    // rend, a la route et au format du vrai (Contrats/Socle/Demandes.cs), la demande D2635600005 du parcours du lot 47 (phase-3-bilan.md).
+    // Contre-epreuve : OuvrirDemande rendu a OuvrirParNumero (l'ancien ouvrir), la section C rougit.
+
+    private static void JouerDemandesDeLaBase()
+    {
+        AffairesOuvertes.Relire();
+        var serveur = new FauxServeurDossiers();
+        serveur.Liberer.SetResult();
+        var client = new ClientServeur(new Uri("http://faux-serveur/"), serveur);
+        var sans = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (null, Greffe) };
+        var plan = new SessionPlanTravail(null, null) { BaseDuGreffe = () => (client, Greffe) };
+        try
+        {
+            void Agir(string geste, object? valeur = null) => plan.Agir(geste, Valeur(valeur));
+            PaletteVue P() => plan.Vue().Palette ?? throw new InvalidOperationException("palette fermee");
+
+            // --- A. Sans serveur : rien ne part ; Entree sur une demande du jeu ouvre son dossier, comme avant.
+            sans.Initialiser();
+            sans.Agir("paletteOuvrir", Valeur(null));
+            sans.Agir("paletteTexte", Valeur("D2635600005"));
+            Exiger(serveur.Requetes.Count == 0 && sans.RechercheDemande.IsCompleted && sans.Vue().Palette!.Travail.Length == 0,
+                "sans serveur : un n° de demande tape ne part nulle part et ne trouve rien");
+            sans.Agir("paletteTexte", Valeur("004176"));
+            var duJeu = sans.Vue().Palette!.Travail.FirstOrDefault(t => t.Nature == "dem" && t.Numero == "004176");
+            sans.Agir("paletteAller", Valeur(new { nature = "dem", cle = duJeu?.Cle ?? "?" }));
+            Exiger(duJeu is not null && sans.Vue() is { Proc: null, Dossier.Numero: "004176" },
+                $"TRA-005 CA06 jumeau : sans serveur, Entree sur une demande du jeu ouvre son dossier, comme avant ({sans.Vue().Proc?.Code} {sans.Vue().Dossier?.Numero})");
+
+            // --- B. Avec le serveur : un numero tape a moitie ne part pas ; en entier (espaces, minuscule), la fiche de la demande.
+            plan.Initialiser();
+            Agir("paletteOuvrir");
+            Agir("paletteTexte", "D26356");
+            Exiger(serveur.Requetes.Count == 0, "un n° de demande tape a moitie ne part pas vers la base");
+            Agir("paletteTexte", "d 26356 00005");
+            plan.RechercheDemande.GetAwaiter().GetResult();
+            var trouvee = P().Travail.SingleOrDefault(t => t.Numero == "D2635600005");
+            Exiger(trouvee is { Nature: "dem", Cle: "D2635600005", Ecran: "PROC_DEMANDE", Titre: "BANDE JAUNE comptes 2025 - parcours lot 47",
+                                Etat: "Qualifiée", Attribuable: false, Qui: null, Delai: null }
+                   && trouvee.Detail == "Demande du 22/12/2026 · DCA depot des comptes annuels · Dossier 2024B00408",
+                $"TRA-005 CA06 : avec le serveur, le n° de demande tape trouve CETTE demande, sans « M'attribuer » ({trouvee?.Nature} {trouvee?.Numero} « {trouvee?.Titre} » · {trouvee?.Detail} · {trouvee?.Etat} · attribuable {trouvee?.Attribuable})");
+            Exiger(serveur.Requetes.SequenceEqual(["POST /socle/greffes/3801/demandes/fiche D2635600005"]),
+                $"TRA-005 CA06 : par la route de la fiche d'une demande (TRA-001), une fois ({string.Join(" | ", serveur.Requetes)})");
+            Agir("paletteTexte", "D2635600005");
+            Exiger(serveur.Requetes.Count == 1 && P().Travail.Count(t => t.Numero == "D2635600005") == 1, "un n° de demande deja cherche ne repart pas vers la base");
+
+            // --- C. Entree : l'ecran Demandes sur elle, la ou l'ouvre le clic sur une arrivee -- jamais l'ouverture d'un dossier.
+            Agir("paletteAller", new { nature = "dem", cle = "D2635600005" });
+            var vue = plan.Vue();
+            Exiger(vue.Palette is null && vue.Proc is { Code: "PROC_DEMANDE" } p && p.Ecran.Ouverture?.Id == "D2635600005" && vue.Dossier is null,
+                $"TRA-005 CA06 : Entree ouvre l'ecran Demandes sur la demande, aucun dossier (ecran {vue.Proc?.Code} sur « {vue.Proc?.Ecran.Ouverture?.Id} », dossier « {vue.Dossier?.Numero} » {vue.Dossier?.Avis?.Titre})");
+            var premiere = vue.Proc?.Ecran.Ouverture?.Numero;
+            Agir("ouvrirDemande", "D2635600005");
+            Exiger(plan.Vue().Proc?.Ecran.Ouverture is { Id: "D2635600005" } o && o.Numero != premiere,
+                "TRA-005 CA06 : le clic sur une arrivee l'ouvre au meme endroit, monte a neuf (nouvelle ouverture)");
+
+            // --- D. Une demande inconnue de la base (404) : rien de propose, « Aucun resultat » ; c'est une reponse, retenue.
+            Agir("paletteOuvrir");
+            Agir("paletteTexte", "D2635699999");
+            plan.RechercheDemande.GetAwaiter().GetResult();
+            Exiger(P() is { Travail.Length: 0, Pieces.Length: 0, Elements.Length: 0 } && serveur.Requetes.Count == 2,
+                $"TRA-005 CA06 jumeau : une demande inconnue de la base ne propose rien, « Aucun resultat » ({P().Travail.Length} ligne(s), {serveur.Requetes.Count} appel(s))");
+            Agir("paletteTexte", "D2635699999");
+            Exiger(serveur.Requetes.Count == 2, "une demande inconnue ne repart pas vers la base");
+
+            // --- E. La base ne repond pas : rien de propose, et retaper le numero relance la recherche.
+            Agir("paletteTexte", "D2635600500");
+            plan.RechercheDemande.GetAwaiter().GetResult();
+            Agir("paletteTexte", "D263560050");
+            Agir("paletteTexte", "D2635600500");
+            plan.RechercheDemande.GetAwaiter().GetResult();
+            Exiger(P().Travail.Length == 0 && serveur.Requetes.Count == 4, $"un serveur en panne : rien de propose, et le retaper relance la recherche ({serveur.Requetes.Count} appels)");
+        }
+        finally
+        {
+            foreach (var s in new[] { sans, plan }) s.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            AffairesOuvertes.Oublier();
+        }
+    }
+
     // ============================================================ TRA-008 CA05 : BRANCHEE A LA BASE, RIEN DE LA DEMONSTRATION
     // (lot 46 du plan-78e3a1ea, 22/12/2026). Le juge du plan a vu la palette, branchee au vrai serveur, proposer « 004151 Depot de
     // bilan - TRANSNORD SA » et « Raphael a valide… » : le fonds ajoutait toujours les affaires du jeu (Pont/PlanTravail.cs, Fonds),
@@ -1062,6 +1145,21 @@ internal static class Programme
             var chemin = requete.RequestUri!.AbsolutePath;
             var question = Uri.UnescapeDataString(requete.RequestUri.Query);
             Requetes.Add($"{requete.Method} {chemin}{question}");
+            // La fiche d'une demande (TRA-001, RoutesSocleDemandes.Fiche ; lot 48) : D2635600005 connue, D2635600500 en panne, toute autre absente.
+            if (requete.Method == HttpMethod.Post && chemin == RoutesSocleDemandes.Pour(RoutesSocleDemandes.Fiche, "3801"))
+            {
+                var numero = JsonSerializer.Deserialize<DemandeVisee>(await requete.Content!.ReadAsStringAsync(ct), Json)?.Numero ?? "";
+                Requetes[^1] += " " + numero;
+                return numero switch
+                {
+                    "D2635600005" => Reponse(new FicheDemande("D2635600005", "BANDE JAUNE comptes 2025 - parcours lot 47", "", "", "2024B00408", "", "DCA",
+                        "DCA depot des comptes annuels", "Q", "Qualifiée", false, "", "", new DateTime(2026, 12, 22, 10, 5, 0), null,
+                        [new EtatPossible("Q", "Qualifiée")], true, false, "e", false)),
+                    "D2635600500" => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = new StringContent("{\"motif\":\"base muette\"}") },
+                    _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+                         { Content = new StringContent($"{{\"motif\":\"Demande introuvable dans la base du greffe ({numero}).\"}}") },
+                };
+            }
             if (requete.Method != HttpMethod.Get) return new HttpResponseMessage(HttpStatusCode.MethodNotAllowed);
             const string Fiches = "/ecrans-generes/3801/PROC_VDOSSIER/fiches/";
             if (chemin.StartsWith(Fiches, StringComparison.Ordinal) && Dossiers.TryGetValue(chemin[Fiches.Length..], out var f))

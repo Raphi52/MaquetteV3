@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
 
 namespace RigV3Desktop.Pont;
 
@@ -127,7 +128,7 @@ public sealed partial class SessionPlanTravail
         PaletteOuverte = !ModeFenetreVue;
         PaletteTexte = texte;
         PaletteAncree = ancree;
-        ChercherDossierRcs(texte);
+        ChercherDansLaBase(texte);
     }
 
     /// <summary>Echap ferme d'abord la palette, la couche la plus haute.</summary>
@@ -149,7 +150,7 @@ public sealed partial class SessionPlanTravail
             // comme un clic dans la barre ; par-dessus un ecran, elle flotte.
             case "paletteOuvrir": OuvrirPalette(ancree: !AccueilRecouvert); break;
             case "paletteFermer": PaletteOuverte = false; break;
-            case "paletteTexte": PaletteTexte = Texte(valeur); ChercherDossierRcs(PaletteTexte); break;
+            case "paletteTexte": PaletteTexte = Texte(valeur); ChercherDansLaBase(PaletteTexte); break;
             // « Ouvrir en page » : la meme recherche, dans un onglet, avec la liseuse.
             case "paletteEnPage":
                 PageRechercheTexte = PaletteTexte;
@@ -159,7 +160,7 @@ public sealed partial class SessionPlanTravail
             case "rechercheTexte":
                 PageRechercheTexte = Texte(valeur);
                 AvisPageRecherche = null;
-                ChercherDossierRcs(PageRechercheTexte);
+                ChercherDansLaBase(PageRechercheTexte);
                 break;
             // La frappe s'est posee (la page attend 250 ms) : la recherche nationale part (RechercheNationale.cs).
             case "paletteNationale": ChercherNationale(Texte(valeur)); break;
@@ -208,6 +209,10 @@ public sealed partial class SessionPlanTravail
                 {
                     case "ecran": OuvrirCode(g.Cle); break;
                     case "siren": OuvrirUnDossierPour(g.Cle); break;
+                    // Une demande : la ou l'ouvre le clic sur une arrivee (OuvrirDemande). Avec le serveur, sa cle est son numero (une demande
+                    // de la base, DemandesTrouvees) ; sans, la cle d'une demande du jeu est son dossier, que OuvrirDemande ouvre comme avant
+                    // (OuvrirParNumero).
+                    case "dem": OuvrirDemande(g.Cle); break;
                     default:
                         // Un dossier RCS rendu par la base est d'abord retenu : il rejoint alors le fonds, ou
                         // OuvrirParNumero le trouve avec son SIREN et sa denomination. Avec le serveur, la palette ne propose que
@@ -269,7 +274,7 @@ public sealed partial class SessionPlanTravail
 
         var trouve = RecherchePalette.Travail(texte,
             Fonds.Select(d => new AffairePalette(d.Numero, d.Objet, d.Siren, d.Type, d.Statut)).Concat(DossiersRcsTrouves(texte)),
-            EstValide, demonstration);
+            EstValide, demonstration, DemandesTrouvees(texte));
         var filtres = RecherchePalette.Filtres
             .Select(f => new FiltrePaletteVue(f.Code, f.Libelle, RecherchePalette.Filtrer(trouve, f.Code, moi).Count()))
             .ToArray();
@@ -326,7 +331,8 @@ public sealed partial class SessionPlanTravail
                 t.Qui.Length > 0 ? Agent(t.Qui) : null,
                 t.Qui == moi,
                 t.EnCours,
-                RecherchePalette.Attribuable(t, moi),
+                // Avec le serveur, aucune route n'attribue une demande (lot 46) : une demande de la base n'offre pas « M'attribuer ».
+                demonstration && RecherchePalette.Attribuable(t, moi),
                 t.Delai, t.Jours, t.Delai is null ? 0 : JeuDemo.DelaiLegalJours, t.Siren,
                 // Le journal de la tuile Activite est celui du jeu (JournalActions) : avec le serveur, aucune activite.
                 demonstration ? [.. RecherchePalette.Activite(t.Cle, compte)
@@ -647,6 +653,70 @@ public sealed partial class SessionPlanTravail
         var lus = DossiersDuGreffe.Values.Where(d => d.Greffe == greffe && d.Etat == EtatDuGreffe.Lu).Select(d => d.Affaire).ToList();
         var retenus = AffairesOuvertes.DeLaBase(greffe).Select(a => new Dossier(a.Numero, a.Objet, a.Siren, a.Type, a.Statut)).ToList();
         return retenus.Concat(lus.Where(d => retenus.All(r => r.Numero != d.Numero)));
+    }
+
+    // ================= Une demande de la base du greffe (lot 48 du plan-78e3a1ea, TRA-005 CA06, 22/12/2026) =================
+    //
+    // La saisie propose « un n° de demande » : avec le serveur, la palette repondait « Aucun resultat », la recherche ne connaissait que les
+    // dossiers. Un numero de demande tape EN ENTIER (« D2635600005 », « d 26356 00005 » : D, l'annee sur deux chiffres, le jour de l'annee sur
+    // trois, le rang sur cinq -- serie DMD de la numerotation, docs/reconstruction/numerotation-series.md, NUM-016) est cherche par la route qui
+    // lit la fiche d'une demande (TRA-001, RoutesSocleDemandes.Fiche, celle du panneau « Modifier la demande » de l'ecran Demandes). Trouvee,
+    // elle est une ligne « dem » de « Mon travail » ; Entree l'ouvre la ou l'ouvre le clic sur une arrivee (OuvrirDemande, PlanTravailVue.cs).
+    // Inconnue de la base (404), rien n'est propose : « Aucun resultat ». Sans reponse (panne, refus), le numero est oublie et le retaper relance
+    // la recherche. Sans serveur ou sans greffe, rien n'est cherche : la palette est la demonstration, rien n'en est remis avec le serveur (lot 46).
+
+    /// <summary>La derniere recherche de demande partie vers la base : un banc l'attend avant de relire la vue.</summary>
+    public Task RechercheDemande { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Ce que la base a rendu pour chaque numero de demande cherche (cle : greffe et numero plie) : sa fiche, ou aucune (inconnue) ;
+    /// null tant que sa reponse n'est pas arrivee.</summary>
+    private readonly Dictionary<string, FicheDemande[]?> DemandesCherchees = new(StringComparer.Ordinal);
+
+    /// <summary>Le numero de demande tape EN ENTIER, plie (« D2635600005 ») ; null pour tout autre texte, qui ne part pas vers la base.</summary>
+    private static string? NumeroDeDemande(string texte)
+    {
+        var plie = RecherchePalette.Plier(texte);
+        return Regex.IsMatch(plie, @"^D\d{10}$") ? plie : null;
+    }
+
+    /// <summary>Ce qui est tape part vers la base s'il est un numero de dossier RCS, ou de demande, pas encore cherche.</summary>
+    private void ChercherDansLaBase(string texte)
+    {
+        ChercherDossierRcs(texte);
+        ChercherDemande(texte);
+    }
+
+    /// <summary>Lance la lecture de la fiche de la demande tapee, si ce n'est pas deja fait.</summary>
+    private void ChercherDemande(string texte)
+    {
+        if (Base() is not (var serveur, var greffe) || NumeroDeDemande(texte) is not { } numero) return;
+        var cle = greffe + "|" + numero;
+        if (DemandesCherchees.ContainsKey(cle)) return;
+        DemandesCherchees[cle] = null;
+        RechercheDemande = LireDemandeAsync(serveur, greffe, numero, cle);
+    }
+
+    /// <summary>Lit la fiche de la demande, puis rejoue la reponse sur le fil de la page, qui redessine la palette.</summary>
+    private async Task LireDemandeAsync(ClientServeur serveur, string greffe, string numero, string cle)
+    {
+        FicheDemande[]? lues;
+        try { lues = [await serveur.EnvoyerAsync<DemandeVisee, FicheDemande>(RoutesSocleDemandes.Pour(RoutesSocleDemandes.Fiche, greffe), new DemandeVisee(numero))]; }
+        // 404 : « Demande introuvable dans la base du greffe » (ModuleDemandes.Absente) -- une reponse, retenue : « Aucun resultat ».
+        catch (ErreurServeur e) when (e.CodeHttp == 404) { lues = []; }
+        catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException) { lues = null; }
+        Planifier(() =>
+        {
+            if (lues is null) DemandesCherchees.Remove(cle);
+            else DemandesCherchees[cle] = lues;
+        });
+    }
+
+    /// <summary>La demande que la base a rendue pour ce qui est tape, vue comme une demande de la palette ; aucune sinon.</summary>
+    private IEnumerable<DemandePalette> DemandesTrouvees(string texte)
+    {
+        if (Base() is not (_, var greffe) || NumeroDeDemande(texte) is not { } numero
+            || DemandesCherchees.GetValueOrDefault(greffe + "|" + numero) is not { } lues) return [];
+        return lues.Select(f => new DemandePalette(f.Numero, f.Nom, f.Dossier, f.ProcessusLibelle, f.Etat, f.EtatLibelle, f.Creation));
     }
 
 }

@@ -39,6 +39,10 @@
 // la ligne porte « Modifier la demande » (TRA-001, MDEMANDE), « Rapport de la demande » (TRA-002, RAP_DEM) et « Traiter » (TRA-021, la
 // reprise la ou on l'a laissee) du menu de la grille de RIG v2 (OPE_RESULTATS.cs:380-404) ; chacun s'ouvre dans la ligne depliee. Le
 // bouton « Activité des agents » des filtres ouvre le controle d'activite (TRA-002, CTRLACT) au-dessus des resultats.
+//
+// OUVERT SUR UNE DEMANDE (lot 48 du plan-78e3a1ea, TRA-005 CA06, 22/12/2026) : le clic sur une arrivee et la palette (un n° de demande)
+// ouvrent cet ecran sur ELLE (propriete demande, Pont/PlanTravailVue.cs OuvrirDemande) : le critere « Demande » la cherche, et des que la
+// liste la montre, sa ligne se deplie une fois sur sa fiche (« Modifier la demande », lue par EcranDemandes.Fiche). Aucun ecran a part.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -98,6 +102,8 @@ export interface ProprietesEcranDemandes {
   ouvrir: (numero: string) => void
   /** L'affaire d'ou l'ecran a ete ouvert (page du dossier) ; absent ou null depuis l'accueil. */
   dossier?: ContexteDossierVue | null
+  /** La demande sur laquelle l'ecran a ete ouvert (une arrivee, la palette) ; absente ou null sinon. */
+  demande?: string | null
 }
 
 /** Les criteres de gauche, tels que saisis. « Nombre maxi. » n'en est pas : c'est une limite d'affichage. */
@@ -175,11 +181,12 @@ export function identiteDemande(nom: string): { societe: string; objet: string }
 /** Les colonnes de la carte : case, Etat, Demande, Traitement, Creation (et utilisateur), actions, chevron. */
 const NbColonnes = 7
 
-export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcranDemandes) {
+export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null }: ProprietesEcranDemandes) {
   // Ouvert depuis une affaire : ses demandes, cherchees par son numero dans le
   // critere « Demande » (une demande RCS porte le numero de son dossier,
-  // JeuDemo.Demandes), sans saisie. « Effacer » le vide, comme tout critere.
-  const [critDemande, setCritDemande] = useState(dossier?.numero ?? '')
+  // JeuDemo.Demandes), sans saisie. Ouvert sur une demande : elle, par son numero.
+  // « Effacer » le vide, comme tout critere.
+  const [critDemande, setCritDemande] = useState(demande ?? dossier?.numero ?? '')
   const [critClient, setCritClient] = useState('')
   const [critProcessus, setCritProcessus] = useState('')
   const [critDu, setCritDu] = useState('')
@@ -317,6 +324,15 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
     const ecart = ValeurDeTri[tri.cle](a).localeCompare(ValeurDeTri[tri.cle](b))
     return tri.ascendant ? ecart : -ecart
   })
+
+  // Ouvert sur une demande : sa ligne se deplie sur sa fiche des que la liste la montre, une seule fois (l'agent replie ensuite a sa guise).
+  const [demandeMontree, setDemandeMontree] = useState(false)
+  const rangDemande = demande === null || demandeMontree ? -1 : rangees.findIndex((d) => d.numero === demande)
+  useEffect(() => {
+    if (demande === null || rangDemande < 0) return
+    setDemandeMontree(true)
+    ouvrirTraitement(`${rangDemande}:${demande}`, demande, 'modifier')
+  }, [demande, rangDemande])
 
   // Les demandes cochees, dans l'ordre affiche.
   const selection = useSelectionListe(rangees.map((d) => d.numero))
