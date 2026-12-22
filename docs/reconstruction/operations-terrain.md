@@ -276,9 +276,17 @@ d'un collègue, refusé seul en rouge ; la ligne facturée recochée, refusée. 
   | 487557 (DBE) | D2635600202 MJUD V, facturée | V3-26-000003 | 8,89 € | = le rôle | NULL | NULL | 24-DBEINJF_DEPO, 24-23, 801 | FACT_3_IMP |
 
   RIG_DEV (lecture seule), les 3 dernières factures MJUD des mêmes ordonnances : références = le rôle, commentaire et « à l'attention de »
-  NULL, client divers (DI00…) comme ici ; OPRETDBE : 24-DBEINJF_DEPO, 24-23, 801 (identique) ; OPDCAASTRE : 24-12 **x 1**, quand la composition
-  du jour de RIG_DEV (ARTICLE_COMPOSITION de 24-DCAINJF_ASTR) dit 24-12 x 2 — l'écart déjà noté au lot 4 (`Jeux\Apres\PROC_DCA_INJ.sql`), non
-  tranché ici. Le premier article porte « rôle nom courant », comme RIG_DEV.
+  NULL, client divers (DI00…) comme ici ; OPRETDBE : 24-DBEINJF_DEPO, 24-23, 801 (identique). Le premier article porte « rôle nom courant »,
+  comme RIG_DEV.
+
+  **24-12 x 2 sur la facture DCA : c'est ce que RIG v2 écrit depuis le 19/03/2026** (tranché après l'objection du juge du plan-2e5c5f29,
+  22/12/2026, RIG_DEV en lecture seule). La composition de 24-DCAINJF_ASTR est passée à 24-12 x 2 par la demande ARTICLE D2607801279
+  « Modification de la composition de l'article 24-DCAINJF_ASTR (id 6171) », le 19/03/2026 à 15:33 (21- et 26- dans la même minute,
+  D2607801278 et D2607801280). Les 815 factures du titre jusqu'au 06/03/2026 portent 24-12 x 1 : elles ont été faites **avant** ce changement.
+  Les 18 factures MJUD qui le suivent (26-018367 à 26-018387, le 19/03/2026, série d'un même agent, 23,42 € chacune) portent 26-12 x 2 —
+  18 sur 18, jusqu'à la fin de la copie de production (24/03/2026). RIG v2 lit la composition du jour (Facture.cs:1031-1034,
+  Article.LitComposition) ; la V3 aussi (FacturationV2.TarifierLignesAsync). La « date d'application » 01/01/2023 du titre n'est pas la date
+  de sa composition. Le banc pose donc la composition de RIG_DEV, x 2 (`Jeux\Apres\PROC_DCA_INJ.sql`), et contrôle 24-12 x 2 (bloc 6).
 
   **Trois défauts vus en jouant le geste, corrigés :**
   - **La règle lisait une table supprimée.** RCS-002 (main d224b6df, après ef1888e8) remplace `rcs.ParametreNatureDiligence` par

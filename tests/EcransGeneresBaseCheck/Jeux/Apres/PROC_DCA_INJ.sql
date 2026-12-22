@@ -54,8 +54,12 @@ VALUES (2601654, 'DCAI18', 'I', '26-2', '1', NULL, 1);
 --   1296045 : astreinte deja facturee par une MJUD (1296095) -- refus « deja facturee » (bloc 5).
 -- Comme RIG_DEV (OrdonnancesPresidentV2.cs, constats) : le president en demandeur (sans adresse), la societe en defenderesse avec son
 -- client (celui de l'injonction) et l'adresse de son siege ; saisine du 15/10/2025 (tarif 24-). Les tarifs de la facture d'astreinte de
--- RIG_DEV (lus le 21/12/2026) : le titre 24-DCAINJF_ASTR « Procédure injonction dca : liquidation astreinte » (TI, 0), compose de 24-12 (x 1 sur les 347 factures OPDCAASTRE ; x 2 dans la table du jour),
--- 24-23, 24-35, 24-53, 24-9 ; correspondances 21- -> 24- (01/05/2024, periode 5) -> 26- (02/03/2026, periode 6). 24-12, 24-35 (PROC_GCONV.sql),
+-- RIG_DEV (lus le 21/12/2026) : le titre 24-DCAINJF_ASTR « Procédure injonction dca : liquidation astreinte » (TI, 0), compose de 24-12 x 2,
+-- 24-23, 24-35, 24-53, 24-9. Le x 2 date de la demande ARTICLE D2607801279 « Modification de la composition de l'article 24-DCAINJF_ASTR
+-- (id 6171) » du 19/03/2026 15:33 (21- et 26- dans la meme minute, D2607801278 et D2607801280) : les 815 factures du titre jusqu'au
+-- 06/03/2026 portent 24-12 x 1, les 18 factures MJUD qui suivent (26-018367 a 26-018387, 19/03/2026, jusqu'a la fin de la copie le
+-- 24/03/2026) portent 26-12 x 2. RIG v2 applique la composition du jour (Facture.cs:1031-1034, Article.LitComposition) : le banc pose
+-- celle de RIG_DEV, x 2, pour que la quantite du composant soit vraiment controlee (bloc 6) ; correspondances 21- -> 24- (01/05/2024, periode 5) -> 26- (02/03/2026, periode 6). 24-12, 24-35 (PROC_GCONV.sql),
 -- 24-9 (1313704) et 801 (PROC_DCA.sql) sont deja la.
 -- Le reglage d'edition de la facture : PROC_CINS.sql le pose en colonnes, SANS sa liste PRMED_LISTE, que RIG_DEV porte et que la V3 lit
 -- (EditionsEvenementV2.ReglageAsync : CODE_MAQUETTE, CODE_PROCESSUS...) ; la liste de RIG_DEV (PARAMETRE_EDITION LOT2_FACTURE, lue le 21/12/2026).
@@ -75,7 +79,7 @@ IF NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '24-23')
         ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
     VALUES (1296863, '24-23', N'Ordonnances autres que référés et injonctions de payer.', 6.36, 'PR', '20230101', 'A', '24-23', 2300191);
 INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE)
-SELECT 1296862, a.ARTCL_ID_ARTCL, c.q FROM (VALUES ('24-12', 1), ('24-23', 1), ('24-35', 1), ('24-53', 1), ('24-9', 1)) AS c(code, q)
+SELECT 1296862, a.ARTCL_ID_ARTCL, c.q FROM (VALUES ('24-12', 2), ('24-23', 1), ('24-35', 1), ('24-53', 1), ('24-9', 1)) AS c(code, q)
 CROSS APPLY (SELECT TOP (1) ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = c.code ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL) AS a;
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
     (1296871, '21-DCAINJF_ASTR', '24-DCAINJF_ASTR', '20240501', 'R-21-DCAINJF_ASTR', 5), (1296872, '24-DCAINJF_ASTR', '26-DCAINJF_ASTR', '20260302', 'R-21-DCAINJF_ASTR', 6);
