@@ -667,9 +667,13 @@ internal static class Banc
     {
         private const string Dossiers = "/ecrans-main/" + Greffe + "/dossiers/", Affaires = "/ecrans-main/" + Greffe + "/affaires/";
 
+        /// <summary>Les planches d'etiquettes demandees au serveur (TRA-014, lot 37) : un bouton grise n'en demande aucune.</summary>
+        public int Planches { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
             var chemin = requete.RequestUri!.AbsolutePath;
+            if (chemin == RoutesCourriers.EtiquettesPour(Greffe)) Planches++;
             object? lu = chemin switch
             {
                 Dossiers + NumeroRcs => new DossierDemande(new DossierLu(DossierRcs, NumeroRcs, "418900002", "BANC RCS", false,
@@ -903,11 +907,12 @@ internal static class Banc
             await OuvrirAsync(plan, NumeroInstance);
             var inst = Ecrire(plan);
             var autres = plan.Vue().Dossier?.Actions.Where(v => v.Verbe != RigV3Desktop.ActionsDossier.Ecrire).SelectMany(v => v.Actions).Count() ?? -1;
+            // Puis, depuis le lot 37 (TRA-014 CA05), ses étiquettes en dernier : rien d'autre.
             exiger(inst.Select(a => a.Code).SequenceEqual(["courrier:COU_LIBRE", "courrier:DEM_PROVI", "courrier:CRYSTAL", "courrier:FICHE_INST", "courrier:ABSENT",
-                                                           "courrier:SANSDOCX", "courrier:SANSPARAM"]) && autres == 0
+                                                           "courrier:SANSDOCX", "courrier:SANSPARAM", RigV3Desktop.ActionsDossier.EtiquettesInstance]) && autres == 0
                    && inst.Single(a => a.Code == "courrier:CRYSTAL").Detail.Contains("FUSION_CRYSTAL", StringComparison.Ordinal)
                    && inst.Single(a => a.Code == "courrier:FICHE_INST").Detail.StartsWith("Écrit ce courrier", StringComparison.Ordinal),
-                   $"TRA-013 CA01 : la barre d'une instance du greffe propose ses modèles actifs, rangés par libellé, et rien d'autre ; un modèle non produit le dit dans son infobulle ({string.Join(", ", inst.Select(a => a.Code))} ; {autres} autre(s))");
+                   $"TRA-013 CA01 : la barre d'une instance du greffe propose ses modèles actifs, rangés par libellé, puis ses seules étiquettes, et rien d'autre ; un modèle non produit le dit dans son infobulle ({string.Join(", ", inst.Select(a => a.Code))} ; {autres} autre(s))");
             journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
             var fiche = await CliquerAsync(plan, "courrier:FICHE_INST");
             var texteFiche = Serre(PdfAffiche(fiche));
@@ -954,6 +959,89 @@ internal static class Banc
             exiger(interdit is { Pdf: false, Document.Etat: "absent" } && interdit.Message.Contains("processus 'COURRIER_D'", StringComparison.Ordinal)
                    && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions,
                    $"TRA-013 CA07 : sans la fonction COURRIER_D de RIG v2, le clic est refusé avec le message de RIG v2 ; rien n'est écrit (« {interdit?.Message} »)");
+
+            // ================= TRA-014 depuis l'interface (lot 37) : les étiquettes d'une instance depuis sa page, celles des déclarations d'un jour.
+            Console.WriteLine("TRA-014 : les étiquettes depuis l'interface (barre d'une instance, écran des déclarations)");
+            const string Jreg = "Vous n'êtes pas autorisé à exécuter le processus 'JREG'.", Retiq1 = "Vous n'êtes pas autorisé à exécuter le processus 'RETIQ1'.";
+            static async Task<ApercuVue?> EtiquettesAsync(SessionPlanTravail s)
+            {
+                Agir(s, "actionDossier", RigV3Desktop.ActionsDossier.EtiquettesInstance);
+                await s.EditionDesEtiquettes;
+                return s.Vue().Dossier?.Apercu?.Apercu;
+            }
+
+            // CA05 (CONTROLE CLE) : depuis la page d'une instance, « Étiquettes des parties » (barre « Écrire », après ses courriers) ; un clic fait
+            // produire la planche par la route des étiquettes et la colonne du document montre son PDF -- une étiquette par partie, rien d'écrit.
+            journal = await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal");
+            editions = await CompterAsync(b, "v2.DEMANDE_EDITION");
+            await OuvrirAsync(plan, NumeroInstance);
+            var barreInstance = Ecrire(plan);
+            var bouton = barreInstance.FirstOrDefault(a => a.Code == RigV3Desktop.ActionsDossier.EtiquettesInstance);
+            var planchesAvant = transport.Planches;
+            var planche = await EtiquettesAsync(plan);
+            var textePlanche = Serre(PdfAffiche(planche));
+            exiger(bouton is { Libelle: "Étiquettes des parties", Ecran: false, Refus: null } && barreInstance[^1] == bouton
+                   && bouton.Touche is { Length: 1 } toucheEtiquettes && barreInstance.Count(a => a.Touche == toucheEtiquettes) == 1
+                   && planche is { Libelle: "Étiquettes des parties - 2025R09001", Pdf: true } && transport.Planches == planchesAvant + 1
+                   && textePlanche.Contains(Serre("Rôle n° 2025R09001")) && textePlanche.Contains(Serre("La SAS BANC DEMANDE"))
+                   && textePlanche.Contains(Serre("Monsieur Jean DUPONT")) && textePlanche.Contains(Serre("Postulant : Maître Paul POSTULANT"))
+                   && !textePlanche.Contains(Serre("SANS MODE")) && planche.Message.StartsWith("2 étiquettes sur 1 page(s) pour l'instance 2025R09001", StringComparison.Ordinal)
+                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions && await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal") == journal,
+                   $"TRA-014 CA05 (contrôle clé) : depuis la page d'une instance, « Étiquettes des parties » (barre « Écrire », touche {bouton?.Touche}) produit la planche par la route "
+                   + $"des étiquettes ; la colonne du document montre son PDF, une étiquette par partie ; rien d'écrit (« {planche?.Message} » ; {planche?.Fichier})");
+
+            // CA06 : sans la fonction JREG, le bouton est grisé avec le motif du serveur, avant tout clic ; le clic le dit sans rien demander. Jumeau :
+            // l'agent qui a JREG a le bouton actif (ci-dessus, Refus null).
+            var sansJreg = Session(Lecteur);
+            await OuvrirAsync(sansJreg, NumeroInstance);
+            var grise = Ecrire(sansJreg).FirstOrDefault(a => a.Code == RigV3Desktop.ActionsDossier.EtiquettesInstance);
+            planchesAvant = transport.Planches;
+            var refusee = await EtiquettesAsync(sansJreg);
+            exiger(grise is { Refus: Jreg } && refusee is { Pdf: false, Document: { Etat: "absent", Titre: "Étiquettes non éditées" } } && refusee.Message == Jreg
+                   && transport.Planches == planchesAvant,
+                   $"TRA-014 CA06 : sans la fonction JREG de RIG v2, « Étiquettes des parties » est grisée avec le motif du serveur (« {grise?.Refus} ») ; le clic le dit, "
+                   + $"sans rien demander au serveur ({transport.Planches - planchesAvant} appel)");
+
+            // CA06 : le droit retiré entre l'ouverture et le clic -- le serveur refuse (403) : la colonne du document dit son motif, le bouton se grise avec lui.
+            await Executer(b.Greffe.Connexion, "DELETE FROM soc.RoleFonction WHERE Role = 'BANC_COURRIERS' AND Fonction = 'JREG';");
+            try
+            {
+                var retire = await EtiquettesAsync(plan);
+                var apres = Ecrire(plan).FirstOrDefault(a => a.Code == RigV3Desktop.ActionsDossier.EtiquettesInstance);
+                exiger(retire is { Pdf: false, Document.Etat: "absent" } && retire.Message.Contains("processus 'JREG'", StringComparison.Ordinal)
+                       && apres?.Refus?.Contains("processus 'JREG'", StringComparison.Ordinal) == true,
+                       $"TRA-014 CA06 : refusé au clic par le serveur (403), le motif du serveur est affiché dans la colonne du document et grise le bouton (« {retire?.Message} »)");
+            }
+            finally
+            {
+                await Executer(b.Greffe.Connexion, "INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC_COURRIERS', 'JREG');");
+            }
+
+            // CA07 : l'écran « Étiquettes des déclarations » (PROC_RETIQ1, menu « Dossiers RCS », comme RETIQ1 au menu RCS de RIG v2) -- le jour, puis la
+            // planche du serveur ; un jour sans inscription : « Aucun élément trouvé » ; sans RETIQ1, le bouton grisé avec le motif du serveur.
+            Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Agent);
+            var pontAgent = new ClientServeur(new Uri("http://banc-courriers/"), transport);
+            Environment.SetEnvironmentVariable(ClientServeur.VariableCompte, Lecteur);
+            var pontLecteur = new ClientServeur(new Uri("http://banc-courriers/"), transport);
+            var ecran = await EcranEtiquettes.LireAsync(pontAgent, Greffe);
+            var ecranLecteur = await EcranEtiquettes.LireAsync(pontLecteur, Greffe);
+            var declarations = await EcranEtiquettes.EditerAsync(pontAgent, Greffe, "2026-12-14");
+            var texteDeclarations = declarations.Planche is { } pd ? Serre(TexteDuPdf(pd.Pdf)) : "";
+            var jourVide = await EcranEtiquettes.EditerAsync(pontAgent, Greffe, "2026-12-01");
+            var declarationsLecteur = await EcranEtiquettes.EditerAsync(pontLecteur, Greffe, "2026-12-14");
+            exiger(ecran is { Mode: EcranEtiquettes.Serveur, Refus: null } && ecran.Jour == DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                   && declarations is { Mode: EcranEtiquettes.Serveur, Planche: { Etiquettes: 2, Pages: 1 } }
+                   && texteDeclarations.Contains(Serre("Inscription n° F26/000001 du 14/12/2026")) && texteDeclarations.Contains(Serre("Gestion 2020B09002 — RCS 418 900 002"))
+                   && MenuAccueil.EntreeDe("Dossiers RCS", EcranEtiquettes.Code) is { Libelle: "Étiquettes des déclarations" }
+                   && CatalogueEcrans.Nom(EcranEtiquettes.Code) == EcranEtiquettes.NomEcran,
+                   $"TRA-014 CA07 : l'écran « Étiquettes des déclarations » du menu propose le jour même et édite par le pont la planche du jour choisi : 2 étiquettes, "
+                   + $"chrono, date, gestion, SIREN ({declarations.Mode} « {declarations.Message} »)");
+            exiger(jourVide is { Mode: EcranEtiquettes.Rejete, Planche: null } && jourVide.Message?.Contains("Aucun élément trouvé", StringComparison.Ordinal) == true
+                   && ecranLecteur is { Mode: EcranEtiquettes.Serveur, Refus: Retiq1 } && declarationsLecteur is { Mode: EcranEtiquettes.Refuse, Planche: null }
+                   && declarationsLecteur.Message?.Contains("processus 'RETIQ1'", StringComparison.Ordinal) == true
+                   && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions && await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal") == journal,
+                   $"TRA-014 CA07 : un jour sans inscription rend « Aucun élément trouvé » ; sans RETIQ1, l'écran grise le bouton avec le motif du serveur et le refus "
+                   + $"403 est rendu tel quel (« {ecranLecteur.Refus} » ; « {declarationsLecteur.Message} ») ; rien d'écrit");
         }
         finally
         {

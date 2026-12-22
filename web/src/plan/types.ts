@@ -605,6 +605,9 @@ export interface ActionDossierVue {
   ecran: boolean
   /** Le texte qu'elle copie dans le presse-papiers, sans remonter au C# ; null sinon. */
   copie: string | null
+  /** L'agent n'a pas le droit de RIG v2 qu'elle demande : le motif du serveur (« Vous n'êtes pas autorisé à exécuter le processus 'JREG'. »).
+   *  La barre la montre grisee, ce motif en infobulle, et ne la joue pas (TRA-014, lot 37). Absent ou null : permise. */
+  refus?: string | null
 }
 export interface PieceHistoriqueVue {
   id: string

@@ -130,6 +130,7 @@ const lectures = {
   'EcranImpressions.Lire': () => ({ mode: 'serveur', message: null, files: { mode: 'serveur', message: null, valeur: { files: [], lotsDifferes: [], imprimantes: [] } },
     lots: { mode: 'serveur', message: null, valeur: { lots: [], erreurs: 0, travaux: [] } }, imprimantes: { mode: 'serveur', message: null, valeur: { imprimantes: [], aDeclarer: [] } },
     attente: { mode: 'serveur', message: null, valeur: { actif: false, motif: 'Papercut n\'est pas actif pour le moment.', imprimantes: [], impressions: [] } } }),
+  'EcranEtiquettes.Lire': () => ({ mode: 'serveur', message: null, jour: '2026-12-22', refus: null }),
   'EcranTachesLot.Vue': () => ({ session: 'S', lots: [], recette: null, dossiers: [], dernierMessage: '' }),
   'EcranRequisitions.Ouvrir': () => ({ session: 'S', nbATraiter: 0, commandesWeb: [], criteres: { limiteDossiers: 500 },
     volet: 'resultats', nbPanier: 0, trouvees: [], panier: [], articles: null }),

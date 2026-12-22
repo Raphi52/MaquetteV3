@@ -39,6 +39,12 @@ namespace RigV3Desktop.Pont;
 // adresse et son modele de courriel) ; le serveur cree la demande COURRIER du dossier avec lui.
 // Une affaire de la DEMONSTRATION garde ses modeles (Metier/CourriersDivers.cs) et sa redaction
 // en texte (ProduireCourrier) : aucun serveur ne la produit.
+// LES ETIQUETTES DES PARTIES D'UNE INSTANCE (TRA-014, lot 37 du plan-78e3a1ea, 22/12/2026) : apres
+// ses courriers, la barre « Écrire » d'une instance du greffe propose « Étiquettes des parties » ;
+// un clic fait produire la planche par le serveur (POST RoutesCourriers.Etiquettes, une etiquette
+// par partie) et la colonne du document montre son PDF. Sans la fonction JREG de RIG v2 (lue avec
+// les courriers, RoutesDroits.Verifier ; ou refusee au clic, 403), le bouton est grise avec le
+// motif du serveur. Les etiquettes des declarations d'un jour ont leur ecran (Pont/EcranEtiquettes.cs).
 // ============================================================
 public sealed partial class SessionPlanTravail
 {
@@ -66,10 +72,15 @@ public sealed partial class SessionPlanTravail
     /// moins celles qui n'y auraient pas d'effet ou pas de droit ; la famille des courriers
     /// cede sa place aux modeles qui valent pour l'affaire -- aucun, rien. Une affaire
     /// judiciaire du greffe n'a que ses courriers : ses ecrans ne s'ouvrent pas encore pour
-    /// elle (plan-000b8029, lot 6 : aucune action sur sa page, tests/DossierReelCheck).</summary>
+    /// elle (plan-000b8029, lot 6 : aucune action sur sa page, tests/DossierReelCheck). Une instance y ajoute ses etiquettes (lot 37).</summary>
     private IEnumerable<ActionDossier> ActionsDisponibles(Dossier d)
     {
-        if (Reel(d.Numero) is { Etat: EtatDuGreffe.Judiciaire }) return ActionsDossier.DesCourriers(ModelesDeLaBarre(d), []);
+        if (Reel(d.Numero) is { Etat: EtatDuGreffe.Judiciaire } judiciaire)
+        {
+            var lettres = ActionsDossier.DesCourriers(ModelesDeLaBarre(d), []);
+            return judiciaire.Judiciaire is { Nature: NaturesAffaire.Instance }
+                ? [.. lettres, ActionsDossier.EtiquettesDesParties(lettres.Select(a => a.Touche))] : lettres;
+        }
         var actions = ActionsDossier.Pour(d.Type).Where(a => Disponible(a, d)).ToList();
         if (!actions.Any(a => a.Code == ActionsDossier.Courriers)) return actions;
         var courriers = ActionsDossier.DesCourriers(ModelesDeLaBarre(d), actions.Where(a => a.Code != ActionsDossier.Courriers).Select(a => a.Touche));
@@ -121,7 +132,7 @@ public sealed partial class SessionPlanTravail
             .Where(actions => actions.Count > 0)
             .Select(actions => new VerbeActionsVue(actions[0].Verbe, actions
                 .Select(a => new ActionDossierVue(a.Code, a.Libelle, a.Touche?.ToString(), a.Detail,
-                                                  !a.EstLocale, TexteACopier(a, d)))
+                                                  !a.EstLocale, TexteACopier(a, d), RefusDe(a, d)))
                 .ToArray(), ActionsDossier.Principale(actions)?.Code))
             .ToArray();
     }
@@ -167,6 +178,10 @@ public sealed partial class SessionPlanTravail
             case ActionsDossier.CopierNumero or ActionsDossier.CopierSiren:
                 // Le presse-papiers est celui de la page : elle copie sans remonter le geste.
                 throw new InvalidOperationException($"L'action « {code} » se joue dans la page, pas dans la session.");
+            case ActionsDossier.EtiquettesInstance:
+                // Disponible, donc une instance du greffe (ActionsDisponibles) : sa planche, produite par le serveur.
+                if (Reel(d.Numero) is { Judiciaire: { } instance } reelInstance) EditerEtiquettesDesParties(reelInstance, instance.Id);
+                break;
             case var courrier when courrier.StartsWith(ActionsDossier.PrefixeCourrier, StringComparison.Ordinal):
                 // Disponible, donc un modele propose pour l'affaire (ActionsDisponibles) : ecrit par le serveur pour un dossier du greffe,
                 // redige ici pour une affaire de la demonstration.
@@ -242,9 +257,11 @@ public sealed partial class SessionPlanTravail
         _ => null,
     };
 
-    /// <summary>Lit les courriers que le serveur propose pour ce dossier, puis les pose sur le fil de la page : la barre les montre.</summary>
+    /// <summary>Lit les courriers que le serveur propose pour ce dossier, puis les pose sur le fil de la page : la barre les montre. Une instance :
+    /// le droit de ses etiquettes avec eux (lot 37).</summary>
     private async Task LireCourriersAsync(ClientServeur serveur, string greffe, string numero, string entite, int id)
     {
+        var droit = entite == RoutesCourriers.EntiteInstance ? LireDroitEtiquettesAsync(serveur, greffe, numero) : Task.CompletedTask;
         var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les courriers de ce dossier",
             (s, g) => s.LireAsync<CourriersProposes>(RoutesCourriers.ModelesPour(g, entite, id.ToString(CultureInfo.InvariantCulture))));
         Planifier(() =>
@@ -252,6 +269,7 @@ public sealed partial class SessionPlanTravail
             if (lu is { DuServeur: true, Valeur: { } proposes }) CourriersLus[greffe + "|" + numero] = proposes;
             else CourriersLus.Remove(greffe + "|" + numero);
         });
+        await droit;
     }
 
     private static readonly DocumentPiece CourrierEnEcriture = new("lecture", "Écriture du courrier…", "Le serveur du greffe le produit en PDF.");
@@ -413,6 +431,86 @@ public sealed partial class SessionPlanTravail
         }
         FichiersDemandes[greffe + "|" + cle] = new(new DocumentPiece("absent", "Courrier non écrit", "Rien n'a été écrit dans la base du greffe."));
         if (ouvert is not null) ApercuMessage = resultat.Message;
+    }
+
+    // ================= Les etiquettes des parties d'une instance (TRA-014, lot 37 du plan-78e3a1ea, 22/12/2026) =================
+
+    /// <summary>Les instances du greffe dont l'agent n'a pas les etiquettes (fonction JREG de RIG v2), par greffe et numero : le motif du refus,
+    /// celui que la route des etiquettes rend (403). Lu avec les courriers de l'instance (RoutesDroits.Verifier), puis remplace par le motif d'un
+    /// clic refuse. Absent : permis, ou pas encore verifie (le clic le dira).</summary>
+    private readonly Dictionary<string, string> EtiquettesRefusees = new(StringComparer.Ordinal);
+
+    /// <summary>La derniere planche partie vers le serveur depuis la barre : un banc l'attend avant de relire la vue.</summary>
+    public Task EditionDesEtiquettes { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Les planches editees pendant la session : chacune a sa cle de document (« etiquettes-2 »), comme un courrier ecrit.</summary>
+    private int PlanchesEditees;
+
+    private static readonly DocumentPiece PlancheEnEdition = new("lecture", "Édition des étiquettes…", "Le serveur du greffe produit la planche en PDF.");
+
+    /// <summary>Le refus d'une action de la barre pour l'agent (ActionDossierVue.Refus) : celui des etiquettes d'une instance ; null sinon.</summary>
+    private string? RefusDe(ActionDossier a, Dossier d)
+        => a.Code == ActionsDossier.EtiquettesInstance && Reel(d.Numero) is { } reel
+            ? EtiquettesRefusees.GetValueOrDefault(reel.Greffe + "|" + d.Numero) : null;
+
+    /// <summary>Le droit de l'agent aux etiquettes de l'instance : le serveur dit s'il a la fonction JREG ; sans elle, le bouton se grise avec le
+    /// refus de RIG v2 que la route rendrait (« Vous n'êtes pas autorisé à exécuter le processus 'JREG'. », DroitsDuMenu.Refus). Un serveur muet
+    /// ne grise rien.</summary>
+    private async Task LireDroitEtiquettesAsync(ClientServeur serveur, string greffe, string numero)
+    {
+        const string fonction = RoutesCourriers.FonctionEtiquettesInstances;
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "votre droit aux étiquettes",
+            (s, g) => s.LireAsync<VerificationDroit>(RoutesDroits.Pour(RoutesDroits.Verifier, g) + "?fonction=" + Uri.EscapeDataString(fonction)));
+        Planifier(() =>
+        {
+            if (lu is { DuServeur: true, Valeur.Autorise: false }) EtiquettesRefusees[greffe + "|" + numero] = DroitsDuMenu.Refus(fonction);
+            else if (lu.DuServeur) EtiquettesRefusees.Remove(greffe + "|" + numero);
+        });
+    }
+
+    /// <summary>
+    /// EDITE la planche d'etiquettes des parties de l'instance <paramref name="idInstance"/> par le serveur : la colonne du document l'ouvre tout
+    /// de suite (« Édition des étiquettes… »), puis montre son PDF, ou le refus du serveur (droit, « Aucun élément trouvé »). Rien n'est ecrit : la
+    /// planche est une lecture, comme l'etat Crystal que RIG v2 montre a l'ecran. Le bouton grise (refus deja connu : sa lettre, la palette, ou
+    /// le clic qui remonte, comme le dock de l'accueil) ne demande rien au serveur : la colonne du document dit le refus.
+    /// </summary>
+    private void EditerEtiquettesDesParties(DossierDuGreffe reel, int idInstance)
+    {
+        // Un second clic pendant l'edition (double clic) ne demande pas une seconde planche.
+        if (!EditionDesEtiquettes.IsCompleted || Base() is not (var serveur, var greffe) || greffe != reel.Greffe) return;
+        var refus = EtiquettesRefusees.GetValueOrDefault(greffe + "|" + reel.Affaire.Numero);
+        var cle = $"etiquettes-{++PlanchesEditees}";
+        CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
+        {
+            Libelle = $"Étiquettes des parties - {reel.Affaire.Numero}", Origine = "Étiquettes du greffe", Extension = "PDF", Pages = 0, Cle = cle,
+        };
+        FichiersDemandes[greffe + "|" + cle] = new(refus is null ? PlancheEnEdition : new DocumentPiece("absent", "Étiquettes non éditées", refus));
+        ApercuNoeud = CourrierRedige;
+        ApercuMessage = refus ?? "";
+        ApercuPage = 1;
+        ImpressionOuverte = false;
+        GuideVisible = true;
+        if (refus is null) EditionDesEtiquettes = EditerEtiquettesAsync(serveur, greffe, cle, reel.Affaire.Numero, idInstance);
+    }
+
+    private async Task EditerEtiquettesAsync(ClientServeur serveur, string greffe, string cle, string numero, int idInstance)
+    {
+        var lue = await EcranEtiquettes.PlancheAsync(serveur, greffe, new DemandeEtiquettes(RoutesCourriers.NatureInstances, [idInstance]));
+        var fichier = lue.Planche is { } p ? await PoserLeFichierAsync(p.Pdf, "application/pdf")
+            : new FichierDemande(new DocumentPiece("absent", "Étiquettes non éditées", lue.Message ?? "Le serveur du greffe n'a pas rendu la planche."));
+        Planifier(() => PoserPlanche(greffe, cle, numero, lue, fichier));
+    }
+
+    /// <summary>La planche arrive : la colonne du document la montre (ou le refus) ; un refus de droit grise le bouton avec le motif du serveur.
+    /// L'agent a pu ouvrir une autre piece entre-temps : elle reste affichee.</summary>
+    private void PoserPlanche(string greffe, string cle, string numero, PlancheLue lue, FichierDemande fichier)
+    {
+        FichiersDemandes[greffe + "|" + cle] = fichier;
+        if (lue.Mode == EcranEtiquettes.Refuse && lue.Message is { } motif) EtiquettesRefusees[greffe + "|" + numero] = motif;
+        if (ApercuNoeud is not { } n || n.Cle != cle || !ReferenceEquals(n, CourrierRedige)) return;
+        ApercuMessage = lue.Planche is { } planche
+            ? $"{EcranEtiquettes.Nombre(planche.Etiquettes)} sur {planche.Pages} page(s) pour l'instance {numero} ; rien n'est écrit dans la base du greffe."
+            : lue.Message ?? "";
     }
 
     /// <summary>Le destinataire qu'un modele demande : la partie (la fiche sommaire de

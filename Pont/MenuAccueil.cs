@@ -98,7 +98,10 @@ public static class MenuAccueil
                 // Lot 34 (plan-0b5d53ce) : la B2 de RIG v2 ; sa transformation en principale (MB2B1) se valide à « Immatriculation d'une société ».
                 new("Immatriculation secondaire d'une société", "l'établissement d'une société d'un autre greffe", "PROC_IMMATSEC"),
                 // TRA-015 (lot 10 du plan-78e3a1ea) : RCS_RAPP, RCS_DISS et XENTREP de RIG v2, l'entreprise d'un dossier du registre.
-                new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP")
+                new("Rapprocher des entreprises", "doublons à fusionner, dossiers à séparer", "PROC_RCS_RAPP"),
+                // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS, « Administration du RCS » (ADMI_RCS de
+                // MENU_SOUSMENU_PROCESSUS, RIG_DEV) ; ici avec les dossiers du registre : « Formalités » a ses huit écrans (MenuGestesCheck).
+                new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1")
             ])
         ]),
         // DCA, DCADEMAT.

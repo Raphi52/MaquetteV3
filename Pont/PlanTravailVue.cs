@@ -179,8 +179,10 @@ public sealed record VerbeActionsVue(string Verbe, ActionDossierVue[] Actions, s
 /// <param name="Touche">Sa lettre au clavier, menu du verbe ouvert ; nulle si elle n'en a pas.</param>
 /// <param name="Ecran">Elle ouvre un ecran dans un onglet (sinon elle agit dans la page).</param>
 /// <param name="Copie">Le texte qu'elle met dans le presse-papiers, joue par la page ; nul sinon.</param>
+/// <param name="Refus">L'agent n'a pas le droit de RIG v2 qu'elle demande : le motif du serveur (« Vous n'êtes pas autorisé à exécuter le
+/// processus 'JREG'. ») ; la barre la montre grisee, ce motif en infobulle, et ne la joue pas. Nul : permise (ou pas encore verifiee).</param>
 public sealed record ActionDossierVue(string Code, string Libelle, string? Touche, string Detail,
-                                      bool Ecran, string? Copie);
+                                      bool Ecran, string? Copie, string? Refus = null);
 
 /// <summary>
 /// Ce qui est EN COURS sur l'affaire, en tete de l'onglet « Suivi » (plan « Vue du dossier =

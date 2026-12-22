@@ -354,6 +354,10 @@ sansFiche = [.. sansFiche, "PROC_COMPTA_PIECES", "PROC_COMPTA_MODELES", "PROC_CO
 // « Ouvrir un dossier » (OUVERTURE_DOSSIER, Pont/CatalogueEcrans.cs) est un ecran fait main de la V3 (EcranOuvertureDossier.tsx ;
 // docs/reconstruction/operations-terrain.md, Formalités) : pas un PROC de RIG v2. Compte par ce banc depuis le 21/12/2026 (plan-2e5c5f29, lot 1).
 sansFiche = [.. sansFiche, "OUVERTURE_DOSSIER"];
+// « Étiquettes des déclarations » (PROC_RETIQ1, TRA-014, plan-78e3a1ea lot 37, 22/12/2026) saisit le processus VB6 RETIQ1 de RIG v2 (« Edition des
+// étiquettes des inscriptions du RCS », PROCF_TYPE PROCVB6, ULT_0CCETIQ.cls ; menu RCS, sous-menu ADMI_RCS de RIG_DEV) : ni dossier PROC_* ni fiche
+// proc_retiq1.md (Pont/EcranEtiquettes.cs).
+sansFiche = [.. sansFiche, "PROC_RETIQ1"];
 
 if (Directory.Exists(fiches))
 {

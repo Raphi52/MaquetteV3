@@ -56,7 +56,9 @@ public static class CatalogueEcrans
             // Ecran NEUF de la V3 (lot 12 du plan-78e3a1ea, SED-003 et SED-013) : suivre, rééditer, supprimer, restaurer, voir et pivoter un document produit.
             new("PROC_DOCUMENTS_PRODUITS", "Documents produits"),
             // Ecran NEUF de la V3 (lot 13 du plan-78e3a1ea, SED-004 a SED-007) : files et lots d'impression, imprimantes du greffe, impressions retenues.
-            new("PROC_IMPRESSIONS",        "Impressions")
+            new("PROC_IMPRESSIONS",        "Impressions"),
+            // Ecran NEUF de la V3 (lot 37 du plan-78e3a1ea, TRA-014) : RETIQ1 de RIG v2, les etiquettes des declarations inscrites au RCS un jour.
+            new("PROC_RETIQ1",             "Étiquettes des déclarations")
         ]),
         new("FAC", "Facturation", "ok",
         [

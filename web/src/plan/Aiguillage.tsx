@@ -59,6 +59,7 @@ import { EcranVisibiliteRecherche } from '../ecrans/EcranVisibiliteRecherche'
 import { EcranRecommandes } from '../ecrans/EcranRecommandes'
 import { EcranDocumentsProduits } from '../ecrans/EcranDocumentsProduits'
 import { EcranImpressions } from '../ecrans/EcranImpressions'
+import { EcranEtiquettes } from '../ecrans/EcranEtiquettes'
 import type { GestePlan, ProcVue } from './types'
 
 export interface ProprietesAiguillage {
@@ -206,6 +207,11 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       // Ecran NEUF de la V3 (« a maquetter », SED-004 a SED-007, plan-78e3a1ea lot 13) : accumuler dans une file et l'imprimer en une fois, les
       // lots et leur relance, les imprimantes du greffe, les impressions retenues a liberer (Pont/EcranImpressions.cs).
       return <EcranImpressions />
+
+    case 'PROC_RETIQ1':
+      // Ecran NEUF de la V3 (TRA-014, plan-78e3a1ea lot 37) : RETIQ1 de RIG v2, les etiquettes des declarations inscrites au RCS un jour,
+      // planche PDF du serveur ouverte dans la visionneuse (Pont/EcranEtiquettes.cs).
+      return <EcranEtiquettes />
 
     case 'PROC_TACHES_LOT':
       // Traitement EN LOT : la meme recette sur plusieurs affaires. La session

@@ -424,8 +424,9 @@ function useAdresse(contenu: string, type: string): string | null {
 
 export function VisionneuseDocument({ document: d, pivoter, enCours = false, fermer }: {
   document: DocumentVisionneuse
-  /** Enregistre la rotation d'une page d'un PDF (le serveur l'ecrit, puis le document relu la montre). */
-  pivoter: (page: number, angle: number) => void
+  /** Enregistre la rotation d'une page d'un PDF (le serveur l'ecrit, puis le document relu la montre). Absent : un PDF que rien ne garde
+   *  (la planche d'etiquettes des declarations, TRA-014, lot 37), sans rotation a enregistrer -- ses boutons ne sont pas montres. */
+  pivoter?: ((page: number, angle: number) => void) | undefined
   /** Un geste est en cours : les rotations attendent. */
   enCours?: boolean
   fermer: () => void
@@ -438,7 +439,7 @@ export function VisionneuseDocument({ document: d, pivoter, enCours = false, fer
   const adresse = useAdresse(d.contenu, d.type)
   useEffect(() => { setPage((p) => Math.min(p, pages)) }, [pages])
   useEffect(() => { setRotationImage(0) }, [d.contenu])
-  const tourner = (angle: number) => pdf ? pivoter(page, angle) : setRotationImage((r) => (r + angle + 360) % 360)
+  const tourner = (angle: number) => pdf ? pivoter?.(page, angle) : setRotationImage((r) => (r + angle + 360) % 360)
   return (
     <div className="rig-apercu" style={{ width: '100%', height: '100%', boxShadow: 'none' }} aria-label={`Document — ${d.titre}`}>
       <div className="rig-apercu__entete">
@@ -461,7 +462,7 @@ export function VisionneuseDocument({ document: d, pivoter, enCours = false, fer
               </button>
             </>
           )}
-          {ROTATIONS.map((r) => (
+          {(!pdf || pivoter) && ROTATIONS.map((r) => (
             <button key={r.angle} type="button" className="rig-bouton rig-bouton--icone" title={r.libelle} aria-label={r.libelle}
                     disabled={enCours} onClick={() => tourner(r.angle)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d={r.trace}></path></svg>

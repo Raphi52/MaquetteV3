@@ -78,6 +78,9 @@ public static class ActionsDossier
     /// <summary>Le code d'une action courrier : ce prefixe, puis le code du modele (« courrier:CD_NOTIF »).</summary>
     public const string PrefixeCourrier = "courrier:";
 
+    /// <summary>Les etiquettes des parties d'une instance du greffe (TRA-014, lot 37 du plan-78e3a1ea) : <see cref="EtiquettesDesParties"/>.</summary>
+    public const string EtiquettesInstance = "etiquettesInstance";
+
     private static readonly string[] Rcs = [DomaineGed.Rcs];
     private static readonly string[] Jud = [DomaineGed.Judiciaire];
     private static readonly string[] Tous = [DomaineGed.Rcs, DomaineGed.Judiciaire];
@@ -178,6 +181,20 @@ public static class ActionsDossier
                                           : "Écrit ce courrier pour l'affaire et l'affiche dans la colonne du document",
                 Frequente: i == 0 && famille.Frequente);
         }).ToArray();
+    }
+
+    /// <summary>
+    /// « Étiquettes des parties » d'une instance du greffe (TRA-014, lot 37 du plan-78e3a1ea, 22/12/2026), a la suite de ses courriers : la
+    /// planche d'etiquettes de RIG v2 (fonction JREG, « Editer registres et étiquettes du judiciaire », etat Crystal InstanceEtiquette sur la vue
+    /// CR_SE_Etiquette : une etiquette par partie), produite par le serveur (RoutesCourriers.Etiquettes) et montree dans la colonne du document.
+    /// Sa lettre : la premiere de « ETIQUETTES » qu'aucune action de l'affaire (<paramref name="prises"/>) ne porte, a defaut la premiere libre.
+    /// </summary>
+    public static ActionDossier EtiquettesDesParties(IEnumerable<char?> prises)
+    {
+        var lettres = prises.OfType<char>().ToHashSet();
+        var touche = "ETIQUSABCDEFGHIJKLMNOPQRSTUVWXYZ".First(c => !lettres.Contains(c));
+        return new ActionDossier(EtiquettesInstance, Ecrire, "Étiquettes des parties", touche, null, Jud,
+            "Édite la planche d'étiquettes des parties de l'instance (une par partie) et l'affiche dans la colonne du document");
     }
 }
 
