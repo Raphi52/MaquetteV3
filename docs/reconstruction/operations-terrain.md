@@ -243,14 +243,65 @@ d'un collègue, refusé seul en rouge ; la ligne facturée recochée, refusée. 
   (`Outils\Repetition\DonneesDev.cs`, `ContestationsJugeCommissaireACabinet`) demande les 5 contestations les plus récentes de chacun des 4 juges
   les plus chargés (LECROQ, GONON, SIVERA, ROZAND), leurs appels et leur créance (RIG_DEV : 20 appels, 20 créances).
 - **De vraies lignes « Ordonnance à facturer »** : l'élargissement (`OrdonnancesPresidentAFacturer`) demande 487764 (2025OP06268, OPDCAASTRE)
-  et 487548 (2025OP06209, OPLIQDBE10), deux instances que la règle trouve sur RIG_DEV, leurs décisions, relances et appels.
+  et 487548 (2025OP06209, OPLIQDBE10), deux instances que la règle trouve sur RIG_DEV, leurs décisions, relances et appels. Lot 7 : 487548 est
+  en fait **déjà facturée** (voir « Captures sur de vraies données », plus bas) ; la ligne DBE est désormais 487557 (2025OP06218, OPRETDBE).
 - **Ces lignes n'atteignent pas encore les écrans de la base de dev en place** (constaté le 22/12/2026) : le complément (`CompleterCopie`) écrit
   les lignes ajoutées par les règles du transfert, donc dans `v2.APPEL_AFFAIRE` et `v2.RELANCE_RCS` (`Serveur\Recopie\ReglesLuesParLaV3.cs`),
   et l'import du modèle neuf ne reprend pas un domaine déjà importé (`DonneesDev.ImporterAsync`, `SeulementNouveaux` ; `MoteurImport`) :
   `pcol.AppelAffaire` et `rcs.Relance`, que lisent les écrans, ne les reçoivent pas. Une base préparée à neuf les aurait (copie élargie puis
   import), mais la préparation et le complément d'un jeu à part se sont arrêtés sur le serveur SQL du poste : 4 096 Mo utilisés sur 4 096, une
   insertion en lot qui demande 375 Mo pour une réserve de 308 Mo (attente `RESOURCE_SEMAPHORE`), qui faisait aussi attendre les bancs des autres
-  fils. Les captures des deux écrans sur ces lignes et le geste joué à l'écran restent donc à faire.
+  fils. Les captures et le geste joué à l'écran sont faits au lot 7, sur un jeu préparé à part (paragraphe suivant).
+- **Captures sur de vraies données (lot 7, 22/12/2026).** Jeu à part préparé de zéro (`RIGV3_DONNEES_DEV` = un fichier à lui ; bases
+  `rigv3_rep_RIGDEVdae37186_*` et `rigv3_rep_dev_commun_20261222_075124`, supprimées après les captures) : copie de RIG_DEV en 1 419 s, transfert
+  247 s, import 2 min, **aucune attente mémoire** (réserve des requêtes 1,6 à 2,2 Go, SQL à 6 144 Mo). Application de la copie, agent
+  `adminjouguet` (droits MJUD, IDCA, IDBE), première ouverture mesurée au journal du serveur :
+  - « Ordonnances du juge-commissaire » (lecture 0,47 s) : 28 contestations, chacune avec son cabinet et son juge ; le filtre
+    « Juge-commissaire du cabinet » liste GONON 5, LECROQ 5, ROZAND 5, SIVERA 5 et « sans cabinet » 8 —
+    `captures\mjud-ordojc-filtre-juge-cabinet.png` ;
+  - « Injonctions comptes annuels » (lecture 5,2 s à la première ouverture) : 56 lignes de la base du greffe, aucune d'exemple —
+    `captures\mjud-dca-lignes-reelles.png` ; la ligne HALIO INVEST « Ordonnance OPDCAASTRE · rôle 2025OP06268 · à facturer » cochée, la barre met
+    en avant « Facturer les ordonnances » (« Générer les injonctions » grisé), articles 24-DCAINJF_ASTR et 801 saisis —
+    `captures\mjud-dca-a-facturer-avant.png` ; geste joué (0,35 s) : facture V3-26-000002, la ligne quitte le groupe —
+    `captures\mjud-dca-facturee-apres.png` ;
+  - « Injonctions bénéficiaires » (lecture 0,50 s) : la ligne GROUPEMENT FONCIER AGRICOLE DU MAY « Ordonnance OPRETDBE · rôle 2025OP06218 · à
+    facturer » cochée, même barre, articles 24-DBEINJF_DEPO et 801 — `captures\mjud-dbe-a-facturer-avant.png` ; geste joué (0,37 s) : facture
+    V3-26-000003 — `captures\mjud-dbe-facturee-apres.png`.
+
+  Les factures écrites, relues dans la base V3 du jeu (requête : facture de la MJUD liée 2J à l'instance, articles par numéro de facture) :
+
+  | Instance | Demande | Facture | TTC | Références | Commentaire | À l'attention | Articles | Édition |
+  |---|---|---|---|---|---|---|---|---|
+  | 487764 (DCA) | D2635600201 MJUD V, facturée | V3-26-000002 | 24,23 € | = le rôle | NULL | NULL | 24-DCAINJF_ASTR, 24-53, 24-23, 24-35, 24-12 x 2, 24-9, 801 | FACT_3_IMP |
+  | 487557 (DBE) | D2635600202 MJUD V, facturée | V3-26-000003 | 8,89 € | = le rôle | NULL | NULL | 24-DBEINJF_DEPO, 24-23, 801 | FACT_3_IMP |
+
+  RIG_DEV (lecture seule), les 3 dernières factures MJUD des mêmes ordonnances : références = le rôle, commentaire et « à l'attention de »
+  NULL, client divers (DI00…) comme ici ; OPRETDBE : 24-DBEINJF_DEPO, 24-23, 801 (identique) ; OPDCAASTRE : 24-12 **x 1**, quand la composition
+  du jour de RIG_DEV (ARTICLE_COMPOSITION de 24-DCAINJF_ASTR) dit 24-12 x 2 — l'écart déjà noté au lot 4 (`Jeux\Apres\PROC_DCA_INJ.sql`), non
+  tranché ici. Le premier article porte « rôle nom courant », comme RIG_DEV.
+
+  **Trois défauts vus en jouant le geste, corrigés :**
+  - **La règle lisait une table supprimée.** RCS-002 (main d224b6df, après ef1888e8) remplace `rcs.ParametreNatureDiligence` par
+    `rcs.ReglageDiligence` ; `OrdonnancesPresidentV2.AFacturerSql` la lisait encore : les deux écrans d'injonctions et EcransGeneresBaseCheck
+    s'arrêtaient sur « Invalid object name ». Le réglage TypeDecision se lit comme `InjonctionsIsurv.PreparerAsync` (niveau Nature). Les jeux
+    `Apres\PROC_DCA_INJ.sql`, `PROC_DBE_INJ.sql` et `PROC_ORDOJC.sql` posent leurs numéros par `IDENTITY_INSERT` (clés IDENTITY de RCS-002 et
+    PCOL-002), le type CJ et le cabinet CJDIV que la clé étrangère de `pcol.Audience` exige, et le greffier assermenté avec Id = IdV2 (REF-002).
+  - **« Déjà facturée » ne lisait que `DMND_FACTURE`.** RIG_DEV : 45 des 2 305 MJUD validées depuis 2025 qui ont une facture (type F) gardent
+    l'indicateur à 0 — ainsi D2534501988 (facture 25-087435 du 11/12/2025) de 487548 ; par l'indicateur seul, **47 des 611** lignes de la règle
+    (SDCA 46 sur 604, SDBE 1 sur 7) étaient déjà facturées et le geste les aurait facturées une seconde fois. Facturée = l'indicateur **ou** une
+    facture écrite pour la demande (`OrdonnancesPresidentV2.Facturee`, liste et contrôle du geste). Banc : `Apres\PROC_DCA_INJ.gestes` bloc 5 ter
+    (1296047), rouge sur l'ancienne règle (« obtenu fait 200 · 1 ordonnance facturée »), vert après. Sur le jeu, 487548 (sa MJUD et sa facture
+    copiées) n'est plus « à facturer » : `captures\mjud-dbe-a-facturer-avant.png` la montre en « Injonction émise ».
+  - **Toute facture de la V3 levait sur une copie récente.** RIG_DEV porte depuis peu `FACTURE.FACTU_TYPE_PIECE` NOT NULL DEFAULT ('F')
+    (1 680 856 factures, toutes F ; absente de la copie de dev du 04/12) ; la base V3 la reçoit sans son DEFAULT (aucun DEFAULT sur `v2.*`) et
+    l'unique écriture de facture de la V3 (`EcritureFactures.FacturerDemandeAsync`) ne la donnait pas : « Cannot insert the value NULL into
+    column 'FACTU_TYPE_PIECE' », erreur 500, rien d'écrit — `captures\mjud-dca-geste-erreur-type-piece.png`. Elle écrit maintenant 'F' quand la
+    table porte la colonne. Seule colonne obligatoire neuve d'une table existante depuis le 04/12 (comparaison des deux bases V3).
+
+  **Artefact du jeu, pas du code :** RIG_DEV vit pendant les 24 min de la copie. Sa demande CIJUD D2635600052 (08:25:48) est entrée dans la copie
+  avec ses articles, mais le compteur des demandes du jour avait été copié avant elle : la première facturation DCA a reçu ce même numéro et a
+  facturé les articles de la CIJUD (26-2, 26-14). Annulée dans la base du jeu (11 écritures), compteurs du jour portés au-delà de RIG_DEV
+  (num.Compteur DMD et ARRD 2026/356 à 200), puis geste rejoué : c'est la facture V3-26-000002 du tableau.
 - **Le geste mis en avant vaut pour la sélection.** Chaque geste de ces deux écrans vise un seul genre de ligne : le descripteur le déclare
   (`GroupesGestes`, `Pont\EcransGeneres\Surveiller.cs`), l'autre geste est grisé avec sa raison, et la barre met en avant le premier geste qui
   vaut pour les lignes cochées (`web\src\ecrans\formes\FormeFile.tsx`). Les écrans sans cette déclaration gardent leur règle (le premier

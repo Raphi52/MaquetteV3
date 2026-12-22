@@ -948,17 +948,26 @@ public static class PreparationDonneesDev
     /// seule ; 604 SDCA, 7 SDBE) : 487764 (2025OP06268, SAS HALIO INVEST, dossier 149270, ordonnance OPDCAASTRE « astreinte liquidee »,
     /// article 24-DCAINJF_ASTR) et 487548 (2025OP06209, SARL LA FERME DE THOUDIERE, dossier 41746, OPLIQDBE10, 24-DBEINJF_ASTR) -- leurs
     /// decisions (la derniere dit l'ordonnance), leur relance d'injonction (diligence, action et dossier suivent par leurs cles) et leurs
-    /// appels ; parties et affaire suivent l'instance. Aucune n'a de demande facturee ni de MJUD en cours.
+    /// appels ; parties et affaire suivent l'instance.
+    /// Lot 7 du meme plan (22/12/2026, RIG_DEV en lecture seule) : 487548 est DEJA facturee -- MJUD D2534501988 du 11/12/2025, facture
+    /// 25-087435 (24-DBEINJF_ASTR...), DMND_FACTURE reste a 0 comme pour 45 des 2 305 MJUD facturees depuis 2025 ; la regle, qui ne lisait que
+    /// DMND_FACTURE, la proposait encore, comme 46 des 604 lignes SDCA. Sa demande, ses liens (2J, 2W) et sa facture entrent donc dans la
+    /// copie : la regle corrigee ne la montre plus. La ligne DBE vraiment a facturer : 487557 (2025OP06218, GFA DU MAY, dossier 41087,
+    /// retrait du role OPRETDBE, article 24-DBEINJF_DEPO), sans MJUD.
     /// </summary>
     private static CasCopie[] OrdonnancesPresidentAFacturer()
     {
-        const string instances = "487764, 487548";
+        const string instances = "487764, 487548, 487557";
+        const string factureeDe487548 = "D2534501988";
         (string Table, string Filtre, int Lignes)[] tables =
         [
-            ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 2),
-            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 10),
-            ("RELANCE_RCS", $"RLCRC_ID_INSTN IN ({instances})", 10),
-            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 10),
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 3),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 15),
+            ("RELANCE_RCS", $"RLCRC_ID_INSTN IN ({instances})", 15),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 15),
+            ("DEMANDE", $"DMND_NUM_DEMANDE = '{factureeDe487548}'", 1),
+            ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN (SELECT d.DMND_ID_DMND FROM dbo.DEMANDE d WHERE d.DMND_NUM_DEMANDE = '{factureeDe487548}')", 5),
+            ("FACTURE", $"FACTU_NUM_DEMANDE = '{factureeDe487548}'", 1),
         ];
         return [.. tables.Select(t => new CasCopie($"ordonnances presidentielles a facturer : {t.Table}", t.Table, t.Filtre, t.Lignes))];
     }

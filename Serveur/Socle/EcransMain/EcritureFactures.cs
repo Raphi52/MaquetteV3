@@ -168,11 +168,16 @@ public static class EcritureFactures
             return (null, $"Numérotation {Serie} : {n.Message ?? "aucun numéro donné"} (code {n.Code}). La facture n'est pas enregistrée.");
         var numero = n.Numero;
 
-        await geste.EcrireAsync("""
+        // FACTU_TYPE_PIECE : RIG_DEV la porte NOT NULL DEFAULT ('F') (sys.default_constraints de SQL-DEV\DEV, lu le 22/12/2026 ; ses 1 680 856
+        // factures sont toutes 'F'), colonne arrivee apres la copie de dev du 04/12. La base V3 la recoit sans son DEFAULT (aucun DEFAULT sur v2.*,
+        // CreationV2.DefautsRigDev) : sans elle, toute facture levait « Cannot insert the value NULL into column 'FACTU_TYPE_PIECE' » (lot 7 du
+        // plan-2e5c5f29, « Facturer les ordonnances » sur une copie de RIG_DEV du 22/12/2026). Une base de banc peut ne pas porter la colonne.
+        var typePiece = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_TYPE_PIECE", ct);
+        await geste.EcrireAsync($"""
             INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_ID_UTLST,
                 FACTU_DESIGNATION_FACTURATION, FACTU_LIGNE_ADRESSE_FACTURATION, FACTU_SUITE_ADRESSE_FACTURATION, FACTU_CODE_POSTAL_FACTURATION,
-                FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_PAYS_FACTURATION, FACTU_MONTANT_TVA, FACTU_NIVEAU_RELANCE)
-            VALUES (@numero, @ttc, @maintenant, @demande, @client, @utilisateur, @designation, @ligne, @suite, @cp, @localite, @pays, @tva, 0)
+                FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_PAYS_FACTURATION, FACTU_MONTANT_TVA, FACTU_NIVEAU_RELANCE{(typePiece ? ", FACTU_TYPE_PIECE" : "")})
+            VALUES (@numero, @ttc, @maintenant, @demande, @client, @utilisateur, @designation, @ligne, @suite, @cp, @localite, @pays, @tva, 0{(typePiece ? ", 'F'" : "")})
             """, ct, new SqlParameter("@numero", numero), new SqlParameter("@ttc", ttc), new SqlParameter("@maintenant", geste.Maintenant),
             new SqlParameter("@demande", numeroDemande), new SqlParameter("@client", client),
             new SqlParameter("@utilisateur", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value),

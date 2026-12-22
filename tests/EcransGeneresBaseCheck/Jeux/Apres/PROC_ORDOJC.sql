@@ -63,7 +63,10 @@ EXEC sp_executesql N'
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF, JUG_SIGNATURE_DEMAT_TYPE_INSTANCES) VALUES
     (1295001, ''JCB3'', ''M.'', ''JUGE COMMISSAIRE BANC'', ''Paul'', 1, ''RP;JC;08;07;RC;PR;''),
     (1295002, ''JCB3P'', ''MME'', ''JUGE PAPIER BANC'', ''Lea'', 1, ''RP;PR;'');
-INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, EstActif) VALUES (1295003, ''GRB3'', ''MME'', ''GREFFIER BANC'', 1);';
+SET IDENTITY_INSERT ref.GreffierAssermente ON;
+-- Id = l''identifiant V2, comme l''import et REF-002 (main) : la decision ecrite porte Id (EtapesInstanceV2), le controle relit IdV2.
+INSERT INTO ref.GreffierAssermente (Id, IdV2, Abrege, Civilite, Nom, EstActif) VALUES (1295003, 1295003, ''GRB3'', ''MME'', ''GREFFIER BANC'', 1);
+SET IDENTITY_INSERT ref.GreffierAssermente OFF;';
 
 -- 2. LES TYPES D'ORDONNANCE, LEURS EDITIONS, LEURS MOTIFS -- les lignes de RIG_DEV (TYPE_DECISION, PARAMETRE_EDITION, CODE_CHEF, lues le 21/12/2026) :
 --    OJC.DR (dernier ressort, accepte, sans redaction, piece ORDJC deposee par le JUGE, edition ORDO_JC1_DR, sans serie de minute) ; JCCREACCP
@@ -111,10 +114,19 @@ INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_N
     (1295028, DATEADD(day, -40, @aujourdhui), ''L3PC0011'', ''CREANCIER HUIT B3'', ''AUTRE DEBITEUR B3'', 300.00, 1, 0),
     (1295029, DATEADD(day, -40, @aujourdhui), ''L3PC0011'', ''CREANCIER NEUF B3'', ''AUTRE DEBITEUR B3'', 450.00, 1, 0);
 -- Les cabinets du juge-commissaire dans pcol.Audience, leurs appels dans pcol.AppelAffaire (PCOL-001_audiences.sql : les tables v2 y sont passees,
--- main b1724ddf) ; le classement CCBER, le plus frequent des appels KCC7 enroles depuis 2025 sur RIG_DEV (1 680, lu le 22/12/2026).
+-- main b1724ddf) ; le classement CCBER, le plus frequent des appels KCC7 enroles depuis 2025 sur RIG_DEV (1 680, lu le 22/12/2026). Leurs cles
+-- sont IDENTITY depuis PCOL-002 : les numeros sont poses par IDENTITY_INSERT ; le type et le code du cabinet y sont des cles etrangeres vers
+-- leurs listes, posees ici si le jeu ne les a pas (RIG_DEV, lus le 22/12/2026 : TYPE_AUD_CAB CJ « cabinet de juge », parametrage cabinet 1 ;
+-- CODE_CABINET CJDIV « cabinet divers »).
+IF NOT EXISTS (SELECT 1 FROM pcol.TypeAudience WHERE Code = ''CJ'')
+    INSERT INTO pcol.TypeAudience (Code, Libelle, AParametrageCabinet) VALUES (''CJ'', ''cabinet de juge'', 1);
+IF NOT EXISTS (SELECT 1 FROM pcol.Cabinet WHERE Code = ''CJDIV'')
+    INSERT INTO pcol.Cabinet (Code, Libelle) VALUES (''CJDIV'', ''cabinet divers'');
+SET IDENTITY_INSERT pcol.Audience ON;
 INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, IdJuge, TypeAudience, Cabinet) VALUES
     (1295030, 0, DATEADD(day, -7, @aujourdhui), ''09:00'', 1295001, ''CJ'', ''CJDIV''),
-    (1295031, 0, DATEADD(day, 14, @aujourdhui), ''09:00'', 1295001, ''CJ'', ''CJDIV'');', N'@aujourdhui datetime', @aujourdhui;
+    (1295031, 0, DATEADD(day, 14, @aujourdhui), ''09:00'', 1295001, ''CJ'', ''CJDIV'');
+SET IDENTITY_INSERT pcol.Audience OFF;', N'@aujourdhui datetime', @aujourdhui;
 
 -- 3 bis. LES NATURES (lot 5 du plan-2e5c5f29, 22/12/2026 : le filtre « Nature » de la liste, LecteurOrdonnancesJugeCommissaire.FiltresDe) : CEC,
 --    que l'integration pose a une contestation, JCCREANR a un defaut de reponse (reglages ETCREA_NATURE_AFFAIRE_CONTEST et _DEFAUT_REPONSE,
@@ -152,10 +164,12 @@ INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PR
     (1295113, 1295047, 1, ''PM'', ''CREANCIER SEPT B3'', ''D''), (1295114, 1295047, 1, ''PM'', ''AUTRE DEBITEUR B3'', ''F''),
     (1295115, 1295048, 1, ''PM'', ''CREANCIER HUIT B3'', ''D''), (1295116, 1295048, 1, ''PM'', ''AUTRE DEBITEUR B3'', ''F''),
     (1295117, 1295049, 1, ''PM'', ''CREANCIER NEUF B3'', ''D''), (1295118, 1295049, 1, ''PM'', ''AUTRE DEBITEUR B3'', ''F'');
+SET IDENTITY_INSERT pcol.AppelAffaire ON;
 INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES
     (1295201, 1295041, 1, 1295030, ''CCBER''), (1295202, 1295042, 1, 1295030, ''CCBER''), (1295203, 1295043, 1, 1295030, ''CCBER''), (1295204, 1295044, 1, 1295030, ''CCBER''),
     (1295205, 1295045, 1, 1295031, ''CCBER''), (1295206, 1295046, 1, 1295030, ''CCBER''), (1295207, 1295047, 1, 1295030, ''CCBER''), (1295208, 1295048, 1, 1295030, ''CCBER''),
     (1295209, 1295049, 1, 1295031, ''CCBER'');
+SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION) VALUES
     (1295061, 1295047, 1, NULL, NULL, ''OJC.DR'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_AFFRE, DMND_DATE_CREATION, DMND_NOM, DMND_NOM_UTILISATEUR) VALUES
