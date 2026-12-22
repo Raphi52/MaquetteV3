@@ -8,29 +8,29 @@
 
 EXEC sp_executesql N'
 -- SDBE (PROC_DBE_RELANCE.sql) : une surveillance du president, a injonction, utilisable en saisie.
-UPDATE rcs.NatureDiligence SET IdGestionDiligence = 1, EstUtilisableEnSaisie = 1 WHERE Code = ''SDBE'';
+UPDATE rcs.NatureDiligence SET GestionDiligence = ''INJ'', EstActif = 1 WHERE Code = ''SDBE'';
 -- SDCA (president), SDUREE (juge commis), S123-124 (greffe, sans relance) ; SNONVIS, que son parametre VisibleConsole cache, et
 -- SNOSAI, non utilisable en saisie : ecartees -- jumeaux retenus SDCA et SDUREE.
-INSERT INTO rcs.NatureDiligence (Code, LibelleEcran, IdGroupeDiligence, IdGestionDiligence,
-                                 EstUtilisableEnSaisie)
-SELECT v.n, v.l, v.g, v.ge, v.u FROM (VALUES (''SDCA'', NULL, 1, 1, 1), (''SPERT'', NULL, 1, 1, 1), (''SDUREE'', ''Durée de la société expirée'', 2, 1, 1),
-    (''S123-124'', ''Commerçant décédé'', 3, 2, 1), (''SNONVIS'', ''Surveillance cachée du banc 14'', 1, 1, 1),
-    (''SNOSAI'', ''Surveillance hors saisie du banc 14'', 2, 1, 0)) AS v (n, l, g, ge, u)
+INSERT INTO rcs.NatureDiligence (Code, Libelle, GroupeDiligence, GestionDiligence,
+                                 EstActif)
+SELECT v.n, v.l, v.g, v.ge, v.u FROM (VALUES (''SDCA'', NULL, ''President'', ''INJ'', 1), (''SPERT'', NULL, ''President'', ''INJ'', 1), (''SDUREE'', ''Durée de la société expirée'', ''JugeCommis'', ''INJ'', 1),
+    (''S123-124'', ''Commerçant décédé'', ''Greffe'', ''RELROF'', 1), (''SNONVIS'', ''Surveillance cachée du banc 14'', ''President'', ''INJ'', 1),
+    (''SNOSAI'', ''Surveillance hors saisie du banc 14'', ''JugeCommis'', ''INJ'', 0)) AS v (n, l, g, ge, u)
 WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.n);
-UPDATE rcs.NatureDiligence SET IdGroupeDiligence = 1, IdGestionDiligence = 1, EstUtilisableEnSaisie = 1
+UPDATE rcs.NatureDiligence SET GroupeDiligence = ''President'', GestionDiligence = ''INJ'', EstActif = 1
 WHERE Code = ''SDCA'';
 -- Les parametres des natures (NATURE_DILIGENCE_PARAM de RIG_DEV) : S123-124 sans relance, S123-125 sans radiation (comme RIG_DEV),
 -- SNONVIS cachee de la console, SDCA visible (le jumeau).
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-                                       CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1400301, ''S123-124'', NULL, NULL, ''Metier'', ''SansRelance'', ''1''), (1400302, ''S123-125'', NULL, NULL, ''Metier'', ''SansRadiation'', ''1''),
-    (1400303, ''SNONVIS'', ''SURV'', NULL, ''ParamMetier'', ''VisibleConsole'', ''0''), (1400304, ''SDCA'', ''SURV'', NULL, ''ParamMetier'', ''VisibleConsole'', ''1'');
+    (1400303, ''SNONVIS'', ''SURV'', NULL, ''ParamMetier'', ''VisibleConsole'', ''0''), (1400304, ''SDCA'', ''SURV'', NULL, ''ParamMetier'', ''VisibleConsole'', ''1'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 -- Les parametres des groupes (NATURE_DILIGENCE_GROUPE_PARAM de RIG_DEV) : delais de 90 jours ; pas de delai de radiation au greffe.
-INSERT INTO rcs.ParametreGroupeDiligence (Id, IdGroupeDiligence, CodeParametre, Valeur) VALUES
-    (1400311, 1, ''DelaiDateLastRelance'', ''90''), (1400312, 1, ''DelaiDateLastInjonction'', ''90''), (1400313, 1, ''NbRelancesMaxARechercher'', ''500''),
-    (1400314, 2, ''DelaiDateLastRelance'', ''90''), (1400315, 2, ''DelaiDateLastInjonction'', ''90''), (1400316, 3, ''DelaiDateLastRelance'', ''90'');
+INSERT INTO rcs.ReglageDiligence (Niveau, GroupeDiligence, Nom, Valeur) VALUES
+    (''Groupe'', ''President'', ''DelaiDateLastRelance'', ''90''), (''Groupe'', ''President'', ''DelaiDateLastInjonction'', ''90''), (''Groupe'', ''President'', ''NbRelancesMaxARechercher'', ''500''),
+    (''Groupe'', ''JugeCommis'', ''DelaiDateLastRelance'', ''90''), (''Groupe'', ''JugeCommis'', ''DelaiDateLastInjonction'', ''90''), (''Groupe'', ''Greffe'', ''DelaiDateLastRelance'', ''90'');
 -- Les indicateurs du calcul de nuit (un par nature ; SAGREM n''en a pas : « < Erreur > »).
-INSERT INTO rcs.IndicateurNatureDiligence (Id, NatureDiligence, DateHeure, NombreARelancer,
+SET IDENTITY_INSERT rcs.IndicateurNatureDiligence ON; INSERT INTO rcs.IndicateurNatureDiligence (Id, NatureDiligence, DateHeure, NombreARelancer,
     NombreAEnjoindre, NombreARadier, DerniereRelanceLe, DerniereInjonctionLe, DerniereRadiationLe) VALUES
     (1400321, ''SDBE'', ''20260324 12:35:06'', 169, 5799, NULL, DATEADD(DAY, -100, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), NULL),
     (1400322, ''SDCA'', ''20260324 12:35:35'', 0, 0, NULL, DATEADD(DAY, -5, @aujourdhui), DATEADD(DAY, -5, @aujourdhui), NULL),
@@ -38,7 +38,7 @@ INSERT INTO rcs.IndicateurNatureDiligence (Id, NatureDiligence, DateHeure, Nombr
     (1400324, ''S123-124'', ''20260324 12:35:40'', NULL, NULL, 4, NULL, NULL, NULL),
     (1400325, ''S123-125'', ''20260324 12:35:41'', 3, NULL, 2, DATEADD(DAY, -91, @aujourdhui), NULL, NULL),
     (1400326, ''S123-136'', ''20260324 12:35:42'', 0, NULL, 0, NULL, NULL, NULL),
-    (1400327, ''SNONVIS'', ''20260324 12:35:43'', 9, 9, NULL, NULL, NULL, NULL), (1400328, ''SNOSAI'', ''20260324 12:35:44'', 9, 9, NULL, NULL, NULL, NULL);',
+    (1400327, ''SNONVIS'', ''20260324 12:35:43'', 9, 9, NULL, NULL, NULL, NULL), (1400328, ''SNOSAI'', ''20260324 12:35:44'', 9, 9, NULL, NULL, NULL, NULL); SET IDENTITY_INSERT rcs.IndicateurNatureDiligence OFF;',
     N'@aujourdhui datetime', @aujourdhui;
 
 -- LOT 43 du plan-0b5d53ce (10/12/2026, conv-750) : les relances de SAGREM et SPERT par le moteur PROC_RSURV, sur la recherche generique de
@@ -48,8 +48,8 @@ INSERT INTO rcs.IndicateurNatureDiligence (Id, NatureDiligence, DateHeure, Nombr
 -- (injonctions) ne sont pas repris : la console n'enjoint pas ces natures. Les deux parametres d'edition que ces natures nomment
 -- (SURV_REGUL_123100, le courrier ; LRNJUGCOM_1_LIST_IMP, la liste) n'ont PAS ete lus dans RIG_DEV : leurs libelles sont ceux du banc, leurs
 -- types de generation ceux des parametres de meme role de PROC_DBE_RELANCE.sql (FUSION_RIG, FUSION_ASPOSE).
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-                                       CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, 'Nature' FROM (VALUES
     (1430301, 'SAGREM', NULL, NULL, 'CritereRecherche', 'AfficherDelaiSupp', '1'),
     (1430302, 'SAGREM', 'RSURV', 1, 'Maquette', 'CodeParamEdition', 'SURV_REGUL_123100'),
     (1430303, 'SAGREM', 'RSURV', NULL, 'Maquette', 'CodeParamEditionListAspose', 'LRNJUGCOM_1_LIST_IMP'),
@@ -76,7 +76,7 @@ INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, Nu
 (F1.R_FORMEJURID_DCA_OBLIGATOIRE in (''1'', ''2'') or (F1.R_FORMEJURID_DCA_OBLIGATOIRE = ''3''      and not exists (select* from DIRIGEANT WITH (NOLOCK) LEFT OUTER JOIN DIRIGEANT_PP WITH(NOLOCK) ON DRGNT_ID_DRGNT = DRGPP_ID_DRGNT      LEFT OUTER JOIN DIRIGEANT_PM WITH(NOLOCK) ON DRGNT_ID_DRGNT = DRGPM_ID_DRGNT LEFT OUTER JOIN FORME_JURIDIQUE_UTI FDPM WITH(NOLOCK) ON DRGPM_FORME_JURIDIQUE_UTI = FDPM.R_FORMEJURID_VALEUR      where DRGNT_ID_DSRCS = DSSRC_ID_DSRCS and DRGNT_SUPPRIME = 0 and DRGNT_FONCTION_DIRIGEANT in (''ASNC'', ''ASSO'')          and(DRGPP_ID_DRGPP is not null or (DRGPM_FORME_JURIDIQUE_UTI is not null and FDPM.R_FORMEJURID_DCA_OBLIGATOIRE<> ''1'')))))  AND DSSRC_DATE_RADIATION IS NULL  and DSSRC_DATE_CESSATION is null   AND INSPM_DATE_DISSOLUTION is null  AND c1.CHPSL_CAPITAL_SOCIAL > (c1.CHPSL_TOTAL_CAPITAUX_PROPRES * 2)  AND c2.CHPSL_CAPITAL_SOCIAL > (c2.CHPSL_TOTAL_CAPITAUX_PROPRES * 2)  AND DSSRC_ID_DSRCS not in                  (SELECT MNTOB_ID_DSRCS FROM MENTION_OBSERVATION       WHERE MENTION_OBSERVATION.MNTOB_CODE_MENTION = ''DISSO''                             AND MENTION_OBSERVATION.MNTOB_DIFFUSABLE = 1)  AND DSSRC_ID_DSRCS not in                  (SELECT mnObsPERT.MNTOB_ID_DSRCS       FROM MENTION_OBSERVATION mnObsPERT       left join MENTION_OBSERVATION mnObsRCAP on mnObsPERT.MNTOB_ID_DSRCS = mnObsRCAP.MNTOB_ID_DSRCS and mnObsRCAP.MNTOB_CODE_MENTION = ''RCAP''      WHERE mnObsPERT.MNTOB_CODE_MENTION = ''PERT''                and 0 =       case        when mnObsRCAP.MNTOB_ID_MNOBS is not null and  mnObsPERT.MNTOB_DATE_MENTION < mnObsRCAP.MNTOB_DATE_MENTION then 1       else 0       end                  AND mnObsPERT.MNTOB_DIFFUSABLE = 1)  AND DSSRC_ID_DSRCS not in                  (SELECT MNTOB_ID_DSRCS FROM MENTION_OBSERVATION WHERE                   ((MENTION_OBSERVATION.MNTOB_CODE_MENTION = ''JPSAUV'') OR (MENTION_OBSERVATION.MNTOB_CODE_MENTION = ''JPCT''))                     AND (MENTION_OBSERVATION.MNTOB_DIFFUSABLE = 1)                             AND ((MENTION_OBSERVATION.MNTOB_DATE_MENTION < DATEADD(YEAR, -10, CONVERT(date, GETDATE()))) OR (MENTION_OBSERVATION.MNTOB_DATE_MENTION IS NULL)))'),
     (1430319, 'SPERT', 'RSURV', NULL, 'CritereRecherche', 'TypeDossier', 'B,C,D'),
     -- La relance 1 de S123-125 part en recommande dans RIG_DEV (resultats.txt Q1 : S123-125|RSURV|Metier|TypeRelance|1|A) : refusee par la console.
-    (1430320, 'S123-125', 'RSURV', 1, 'Metier', 'TypeRelance', 'A');
+    (1430320, 'S123-125', 'RSURV', 1, 'Metier', 'TypeRelance', 'A')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP, PRMED_TYPE_GENERATION)
 VALUES ('SURV_REGUL_123100', N'Courrier de régularisation du banc 43', 1, 0, NULL, 'FUSION_RIG');
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
@@ -116,7 +116,7 @@ EXEC sp_executesql N'
 INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DIFFUSABLE, MNTOB_DATE_MENTION) VALUES
     (1430401, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui)), (1430402, ''AAAAC'', 1, NULL), (1430403, ''ASCS'', 1, DATEADD(DAY, -20, @aujourdhui)),
     (1430404, ''ASCS'', 1, DATEADD(DAY, -60, @aujourdhui)), (1430405, ''ASCS'', 0, DATEADD(DAY, -60, @aujourdhui));
-INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, ExclueLe, IdUtilisateur) VALUES (1430421, 1430404, ''SAGREM'', @aujourdhui, 1);
+SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, ExclueLe) VALUES (1430421, 1430404, ''SAGREM'', @aujourdhui); SET IDENTITY_INSERT rcs.DiligenceExclue OFF;
 -- SPERT : une personne morale dont les deux derniers exercices deposes ont des capitaux propres sous la moitie du capital. Retenu : 1430406.
 -- Ecartes : 1430407 (avant-dernier exercice a 60 000 pour 100 000 de capital), 1430408 (forme juridique sans depot des comptes), 1430409
 -- (dissoute : AfficherOpeEntreprise pose « dossier.INSPM_DATE_DISSOLUTION is null »). Exercices clos les 30/06 : le banc compte a part les

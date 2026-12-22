@@ -20,21 +20,21 @@
 -- Toutes sur la PC BETA 1400102 : le bloc 3 compte les evenements EPA72 de la PC EPSILON 1400105.
 IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_APPAF_DELIBERER') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_APPAF_DELIBERER int NULL;
 EXEC sp_executesql N'
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
     (7201951, DATEADD(day, -370, @aujourdhui), ''09:30'', 1, ''AUD''), (7201952, DATEADD(day, -368, @aujourdhui), ''14:00'', 1, ''AUD''),
     (7201953, DATEADD(day, -375, @aujourdhui), ''09:30'', 1, ''AUD''), (7201954, DATEADD(day, -373, @aujourdhui), ''14:00'', 1, ''AUD''),
     (7201955, DATEADD(day, -380, @aujourdhui), ''09:30'', 1, ''AUD''), (7201956, DATEADD(day, -378, @aujourdhui), ''14:00'', 1, ''AUD''),
-    (7201957, DATEADD(day, -385, @aujourdhui), ''09:30'', 1, ''AUD''), (7201958, DATEADD(day, -383, @aujourdhui), ''14:00'', 1, ''AUD'');
+    (7201957, DATEADD(day, -385, @aujourdhui), ''09:30'', 1, ''AUD''), (7201958, DATEADD(day, -383, @aujourdhui), ''14:00'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_NUM_REP_GENERAL, INSTN_TYPE_INSTANCE) VALUES
     (7201906, ''2025J72106'', ''EPA ZETA'', 1400102, ''2025072106'', ''CX''),
     (7201907, ''2025J72107'', ''EPA ETA'', 1400102, ''2025072107'', ''CX''),
     (7201908, ''2025J72108'', ''EPA THETA'', 1400102, ''2025072108'', ''CX''),
     (7201909, ''2025J72109'', ''EPA IOTA'', 1400102, ''2025072109'', ''CX'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, CodePlumitif, TypeClassement) VALUES
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, CodePlumitif, TypeClassement) VALUES
     (7201911, 7201906, 1, 7201951, ''J_1'', ''DEL'', ''''), (7201912, 7201906, 2, 7201952, ''J_1'', NULL, ''''),
     (7201913, 7201907, 1, 7201953, ''J_1'', ''DEL'', ''''), (7201914, 7201907, 2, 7201954, ''J_1'', NULL, ''''),
     (7201915, 7201908, 1, 7201955, ''J_1'', ''DEL'', ''''), (7201916, 7201908, 2, 7201956, ''J_1'', NULL, ''''),
-    (7201917, 7201909, 1, 7201957, ''J_1'', ''DEL'', ''''), (7201918, 7201909, 2, 7201958, ''J_1'', NULL, '''');
+    (7201917, 7201909, 1, 7201957, ''J_1'', ''DEL'', ''''), (7201918, 7201909, 2, 7201958, ''J_1'', NULL, ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU,
     EVNPR_DELAI_EXPIRE, EVNPR_NUMERO_SOURCE) VALUES
     (7201923, 7201906, NULL, 1, ''EPA72'', DATEADD(day, -368, @aujourdhui), 1, 0, ''72022030-0000-0000-0000-000000000000''),

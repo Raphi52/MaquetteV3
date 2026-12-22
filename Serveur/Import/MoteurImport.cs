@@ -133,6 +133,9 @@ public static class MoteurImport
             // Les colonnes de la V2 que les cartes nomment (celles de toutes les regles : une ligne V2 peut etre prise par un autre domaine).
             var catalogueV2 = await CatalogueV2.LireAsync(lecture, regles.Select(r => r.Table.Origine?.Table).OfType<string>(), ct);
 
+            foreach (var r in regles.Where(r => r.Table.Origine?.HorsListe is not null && catalogue.ContainsKey(r.Table.Cible) && catalogueV2.ContainsKey(r.Table.Origine.Table)))
+                catalogue[r.Table.Cible] = catalogue[r.Table.Cible] with { CodesAjoutes = await CodesAjoutesV2.LireAsync(lecture, r.Table.Origine!, ct) };
+
             var selection = regles.Where(r => demandes.Contains(r.Domaine)
                                               && (o.Refaire || o.ControleSeul || !Importe(r.Domaine) || !tablesImportees.Contains(r.Table.Nom))).ToList();
             foreach (var d in demandes.Where(d => !o.Refaire && !o.ControleSeul && Importe(d) && !Complet(d)))
@@ -185,6 +188,9 @@ public static class MoteurImport
                 if (faits.FirstOrDefault(f => f.Etat != "Fini") is { } rate && !o.ControleSeul)
                     arret = $"non tente : le domaine {rate.Domaine} n'est pas importe ({rate.Etat})";
             }
+
+            // Une base importee avant que ses cles soient automatiques (lots 5 et 6) : ses compteurs repartent eux aussi apres le dernier numero de la V2.
+            if (!o.ControleSeul && arret is null) await RecalerEnPlaceAsync(contexte, regles.Except(plan.SelectMany(g => g.Ordre)).Where(r => tablesImportees.Contains(r.Table.Nom)), ct);
 
             var etat = domaines.Any(d => d.Etat == "Refuse") ? "Refuse" : domaines.Any(d => d.Etat == "Ecart") ? "Ecart" : "Fini";
             var motif = etat switch
@@ -272,7 +278,7 @@ public static class MoteurImport
             }
             if (t.Reprise is null) refus.Add($"{t.Nom} : pas de colonne IdV2 (regles.md R9 : la cle V2 de chaque ligne importee), ni de cle primaire Code (une liste de codes)");
             else if (t.AIdV2 && !t.IdV2Unique) refus.Add($"{t.Nom} : aucun index unique sur IdV2 (regles.md § 8 : UX_{t.Nom.Split('.')[1]}_IdV2)");
-            if (t.CleSansIdentite && !TablesEnAttente.SansIdentite.Contains(t.Nom))
+            if (t.CleSansIdentite)
                 refus.Add($"{t.Nom}.{t.ClePrimaire} : cle primaire entiere sans IDENTITY (regles.md R13) : une ligne neuve y reprendrait le numero d'une ligne supprimee");
             refus.AddRange(VerifierOrigine(r.Table, t, catalogueV2));
             if (t.ATableV2 && r.Table.TableV2 is null) refus.Add($"{t.Nom} reunit plusieurs tables V2 (colonne TableV2) : sa regle doit nommer sa TableV2");
@@ -480,6 +486,7 @@ public static class MoteurImport
                 var (table, rejets, differes) = await EcrireTableAsync(c, g, cn, tx, r, liens, ct);
                 enAttente.AddRange(differes);
                 if (r.Table.ReprendIdentifiant && t.Identite is not null) await RecalerAsync(c, cn, tx, r, t, ct);
+                await CodesAjoutesV2.EcrireAsync(cn, tx, t, c.Journal, ct);
                 c.Tables.Add(table);
                 c.Rejets.AddRange(rejets);
                 await c.Journal.TableAsync(table, suivi.Rang(r.Domaine), ct);
@@ -535,7 +542,7 @@ public static class MoteurImport
         {
             var t = c.Catalogue[r.Table.Cible];
             await Correspondances.OublierAsync(cn, tx, r, ct);
-            await using var cmd = new SqlCommand($"DELETE FROM {t.NomSql} WHERE {t.Importees(r.Table.TableV2 is not null)};", cn, tx) { CommandTimeout = 0 };
+            await using var cmd = new SqlCommand($"DELETE FROM {t.NomSql} WHERE {(t with { CodesAjoutes = [] }).Importees(r.Table.TableV2 is not null)};", cn, tx) { CommandTimeout = 0 };
             if (r.Table.TableV2 is not null) cmd.Parameters.Add(new SqlParameter("@tableV2", SqlDbType.NVarChar, 128) { Value = r.Table.TableV2 });
             var n = await cmd.ExecuteNonQueryAsync(ct);
             c.Journal.Dire("refaire", $"{r.Table.Nom} : {n} ligne(s) importee(s) retiree(s) (annule avec le domaine s'il est refuse)");
@@ -544,7 +551,7 @@ public static class MoteurImport
 
     /// <summary>Le compteur de la table repart apres le dernier numero donne, en place ou par la V2 -- meme si la ligne qui l'a porte a ete supprimee
     /// depuis (regles.md R13). Un compteur deja plus loin n'est jamais ramene en arriere.</summary>
-    private static async Task RecalerAsync(Contexte c, SqlConnection cn, SqlTransaction tx, RegleImport r, TableV3 t, CancellationToken ct)
+    private static async Task RecalerAsync(Contexte c, SqlConnection cn, SqlTransaction? tx, RegleImport r, TableV3 t, CancellationToken ct)
     {
         var id = t.Identite!;
         async Task<long> Lire(string sql)
@@ -559,6 +566,15 @@ public static class MoteurImport
         var vierge = await Lire($"SELECT CASE WHEN last_value IS NULL THEN 1 ELSE 0 END FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'{t.Nom}');") == 1;
         await using var recaler = new SqlCommand($"DBCC CHECKIDENT (N'{t.Nom}', RESEED, {(vierge ? suivant : suivant - 1)}) WITH NO_INFOMSGS;", cn, tx) { CommandTimeout = 0 };
         await recaler.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>Le compteur de chaque table deja importee qui reprend l'identifiant V2, releve au besoin (<see cref="RecalerAsync"/>) ; aucune ligne n'est touchee.</summary>
+    private static async Task RecalerEnPlaceAsync(Contexte c, IEnumerable<RegleImport> regles, CancellationToken ct)
+    {
+        await using var cn = new SqlConnection(c.Options.ConnexionV3);
+        await cn.OpenAsync(ct);
+        foreach (var r in regles.Where(r => r.Table.ReprendIdentifiant))
+            if (c.Catalogue.GetValueOrDefault(r.Table.Cible) is { Identite: not null } t) await RecalerAsync(c, cn, null, r, t, ct);
     }
 
     /// <summary>Le controle seul d'un groupe : rien n'est ecrit dans ses tables.</summary>
@@ -746,11 +762,12 @@ public static class MoteurImport
         {
             var cle = $"{visee.Nom}|{colonneVisee}|{tableV2}";
             if (Cartes.TryGetValue(cle, out var carte)) return carte;
+            // Les codes ajoutes a une liste (CodesHorsListe) en sont : ils sont la pour qu'un lien les trouve.
             carte = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
             var reunies = !visee.CleEntiere ? "" :
                 $" UNION ALL SELECT c.IdV2, e.{SqlNom.Q(colonneVisee)} FROM imp.Correspondance AS c JOIN {visee.NomSql} AS e ON e.{SqlNom.Q(visee.ClePrimaire!)} = c.IdV3 " +
                 $"WHERE c.TableV3 = @cible AND c.Sort = N'Reunie'{(tableV2 is null ? "" : " AND c.TableV2 = @tableV2")}";
-            await using var cmd = new SqlCommand($"SELECT CAST(v.{visee.SqlReprise} AS nvarchar(400)), v.{SqlNom.Q(colonneVisee)} FROM {visee.NomSql} AS v WHERE {visee.Importees(tableV2 is not null, "v.")}{reunies};",
+            await using var cmd = new SqlCommand($"SELECT CAST(v.{visee.SqlReprise} AS nvarchar(400)), v.{SqlNom.Q(colonneVisee)} FROM {visee.NomSql} AS v WHERE {(visee with { CodesAjoutes = [] }).Importees(tableV2 is not null, "v.")}{reunies};",
                                                  cn, tx) { CommandTimeout = 0 };
             cmd.Parameters.Add(new SqlParameter("@cible", SqlDbType.NVarChar, 128) { Value = visee.Nom });
             if (tableV2 is not null) cmd.Parameters.Add(new SqlParameter("@tableV2", SqlDbType.NVarChar, 128) { Value = tableV2 });

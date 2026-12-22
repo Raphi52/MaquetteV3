@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -29,8 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// L'AGENT QUI LIT (ILectureDeLAgent, lot 16 du plan-0b5d53ce, 04/12/2026) :
 ///   - un agent d'Amitel voit toutes les requetes, desactivees comprises, de tous les greffes (Requete.GetRequetes(null, false) et
 ///     GetRequetesByDomaine(domaine, null), OPE_REQUETE.cs:299-303), avec la liste des greffes de chacune (ultVisibilityGreffes) ;
-///   - SES FAVORIS : les parametres utilisateur « ProcRequetes_Fav_NN » = « id;libellé » (ref.ParametreUtilisateur de son compte RIG v2,
-///     soc.Compte.IdV2 ; _DoChargerFavoris, :115-126), dans l'ordre de leur nom. Une requete favorite porte « (★) » apres son nom
+///   - SES FAVORIS : sa preference FavorisRequetes (soc.Preference ; _DoChargerFavoris, :115-126), dans leur ordre. Une requete favorite porte « (★) » apres son nom
 ///     (_DoChargerRequetes, :307-310) ; le critere « Favoris » = Oui montre ses seuls favoris, « ★ » et le libelle garde, dans leur ordre,
 ///     sans les requetes desactivees pour un agent du greffe (« Afficher vos requêtes favorites », _LoadFavoris, :127-140).
 ///   Les favoris s'ajoutent et se retirent par EcrivainRequetesMetier.
@@ -49,7 +50,6 @@ internal sealed class LecteurRequetesMetier : IRechercheEcran, ILectureDeLAgent
     internal const string PuceFavori = "★", PuceDesactivee = "🚫";
 
     /// <summary>Le prefixe des favoris d'un agent dans PARAMETRE_UTILISATEUR (OPE_REQUETE.cs:118, :156).</summary>
-    internal const string PrefixeFavori = "ProcRequetes_Fav_";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereRequete, CritereDomaine, CritereFavoris];
 
@@ -77,26 +77,24 @@ internal sealed class LecteurRequetesMetier : IRechercheEcran, ILectureDeLAgent
         => recherche.Critere(CritereRequete) ?? (string.IsNullOrWhiteSpace(recherche.Texte) ? null : recherche.Texte.Trim());
 
     /// <summary>
-    /// Les favoris de l'agent (_DoChargerFavoris, OPE_REQUETE.cs:115-126 : UserCourant.GetParametres(« ProcRequetes_Fav_ »), tries par nom,
-    /// Utilisateur.cs:161-166) : « id;libellé » ; une valeur illisible est ignoree, comme une requete que RIG v2 ne retrouve plus. L'agent :
-    /// son compte RIG v2 (soc.Compte.IdV2). Une base sans la table (un banc partiel) : aucun favori.
+    /// Les favoris de l'agent (_DoChargerFavoris, OPE_REQUETE.cs:115-126), dans leur ordre : sa preference <see cref="NomsPreferences.FavorisRequetes"/>, une
+    /// liste JSON la ou RIG v2 avait un parametre « ProcRequetes_Fav_NN » par favori. Une requete citee deux fois ne compte qu'une fois.
     /// </summary>
     internal static async Task<IReadOnlyList<(int Id, string Libelle)>> FavorisAsync(SqlConnection baseGreffe, string compte, CancellationToken ct)
     {
-        var favoris = new List<(int Id, string Libelle)>();
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT p.Valeur FROM ref.ParametreUtilisateur AS p
-            JOIN soc.Compte AS c ON c.IdV2 = p.IdUtilisateurV2
-            WHERE c.CompteWindows = @c AND p.Nom LIKE N'ProcRequetes[_]Fav[_]%'
-            ORDER BY p.Nom
-            """, ct, new SqlParameter("@c", compte));
-        while (await r.ReadAsync(ct))
-        {
-            var parts = (r[0] as string ?? "").Split(';', 2);
-            if (int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id) && favoris.All(f => f.Id != id))
-                favoris.Add((id, parts.Length > 1 ? parts[1] : ""));
-        }
-        return favoris;
+            SELECT p.Valeur FROM soc.Preference AS p JOIN soc.Compte AS c ON c.Id = p.IdCompte WHERE c.CompteWindows = @c AND p.Nom = @nom
+            """, ct, new SqlParameter("@c", compte), new SqlParameter("@nom", NomsPreferences.FavorisRequetes));
+        return await r.ReadAsync(ct) ? Favoris(r.GetString(0)) : [];
+    }
+
+    /// <summary>La valeur de la preference, lue et ecrite : <see cref="FavoriRequete"/>, en JSON aux noms de l'ecran (« id », « libelle »).</summary>
+    internal static IReadOnlyList<(int Id, string Libelle)> Favoris(string valeur)
+        => [.. (JsonSerializer.Deserialize<FavoriRequete[]>(valeur, JsonSerializerOptions.Web) ?? []).DistinctBy(f => f.Id).Select(f => (f.Id, f.Libelle))];
+
+    internal static string EnJson(IEnumerable<(int Id, string Libelle)> favoris)
+    {
+        return JsonSerializer.Serialize(favoris.Select(f => new FavoriRequete(f.Id, f.Libelle)), JsonSerializerOptions.Web);
     }
 
     private static async Task<LignesLues> Lire(SqlConnection baseGreffe, string? nom, string? domaine, Lecteur lecteur, int plafond,

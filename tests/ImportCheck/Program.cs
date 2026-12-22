@@ -40,6 +40,8 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      la suivent), une source de plus dans une table deja remplie, une ligne et une colonne ecartees avec leur raison. Contre-epreuves : ligne
 //      perdue dans la fusion, ligne perdue ou comptee deux fois dans la repartition, ligne reunie ecrite quand meme, colonne laissee de cote.
 //   K. Une liste de codes (cle Code, sans Id ni IdV2), et les gardes de la carte (sans origine, colonne inconnue, source hors carte).
+//   L. Les codes hors liste (CodesHorsListe) : un code porte et absent de sa liste y entre avec sa raison ; contre-epreuves : non declare, puis retire
+//      de la V3. Le compteur d'une table deja importee, releve par le passage suivant.
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
 
@@ -603,6 +605,67 @@ foreach (var (table, motif, nom) in new[]
     if (!sortie.Contains(motif)) Console.WriteLine(sortie);
 }
 
+// --- L. Les codes hors liste, et le compteur d'une table deja importee ------------------------------------------------------------------------
+// Quatre affaires portent un code : deux de la liste (« A », et « b » pour « B »), deux un code absent (« ZZ » suivi d'un blanc, « zz ») ; la cinquieme n'en a pas ; la
+// sixieme, ecartee, porte « Q », qui n'est donc pas a ajouter. « K » n'est porte par personne, mais le programme l'ecrit : la carte le dit. L'affaire
+// 7 a ete supprimee de la V2 : son numero ne se redonne pas.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.NATURE (NAT_VALEUR varchar(3) NOT NULL PRIMARY KEY, NAT_LIBELLE varchar(20) NOT NULL);
+    INSERT INTO dbo.NATURE VALUES ('A', 'Avis'), ('B', 'Bilan');
+    CREATE TABLE dbo.AFFAIRE (AFF_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, AFF_NATURE varchar(3) NULL, AFF_TYPE char(1) NOT NULL);
+    INSERT INTO dbo.AFFAIRE VALUES ('A', 'N'), ('b', 'N'), ('ZZ ', 'N'), ('zz', 'N'), (NULL, 'N'), ('Q', 'X'), ('A', 'N');
+    DELETE FROM dbo.AFFAIRE WHERE AFF_ID = 7;
+    CREATE TABLE dbo.SUITE (SUI_ID int NOT NULL PRIMARY KEY, SUI_AFFAIRE int NOT NULL);
+    INSERT INTO dbo.SUITE VALUES (1, 3);
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA lis;");
+await Executer(v3.Connexion, """
+    CREATE TABLE lis.Nature (Code nvarchar(3) NOT NULL CONSTRAINT PK_Nature PRIMARY KEY, Libelle nvarchar(200) NULL, EstActif bit NOT NULL CONSTRAINT DF_Nature_EstActif DEFAULT 1);
+    CREATE TABLE lis.Affaire (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Affaire PRIMARY KEY, IdV2 int NULL, Nature nvarchar(3) NULL CONSTRAINT FK_Affaire_Nature REFERENCES lis.Nature (Code));
+    CREATE UNIQUE INDEX UX_Affaire_IdV2 ON lis.Affaire (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE lis.Suite (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Suite PRIMARY KEY, IdV2 int NULL, IdAffaire int NOT NULL CONSTRAINT FK_Suite_Affaire REFERENCES lis.Affaire (Id));
+    CREATE UNIQUE INDEX UX_Suite_IdV2 ON lis.Suite (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+TableImport Natures(CodesHorsListe? horsListe) => new("lis.Nature", "SELECT NAT_VALEUR AS Code, NAT_LIBELLE AS Libelle FROM dbo.NATURE", "SELECT COUNT(*) FROM dbo.NATURE")
+    { Origine = new OrigineV2("NATURE", "NAT_VALEUR", [new("NAT_LIBELLE", "Libelle")]) { HorsListe = horsListe } };
+var portees = new CodesHorsListe([new CodePorte("AFFAIRE", "AFF_NATURE", "p.AFF_TYPE <> 'X'")])
+    { Connus = [new CodeConnu("K", "Clos", "ecrit par le programme"), new CodeConnu("A", "Un autre libelle", "deja dans la liste")] };
+var affaires = Tiree("lis.Affaire", new OrigineV2("AFFAIRE", "AFF_ID", [new("AFF_ID", "Id"), new("AFF_NATURE", "Nature")])
+    { Ecartees = [new("AFF_TYPE = 'X'", "affaire d'essai")], ColonnesEcartees = [new("AFF_TYPE", "dit par le filtre", ColonneEcartee.Toutes)] }, "AFF_TYPE <> 'X'") with
+    { Liens = [new LienImport("Nature", "SELECT AFF_ID, AFF_NATURE FROM dbo.AFFAIRE WHERE AFF_TYPE <> 'X'")] };
+async Task<string> Listes() => await Texte(v3.Connexion, """
+    SELECT CONCAT((SELECT STRING_AGG(CONCAT(Code, '=', Libelle, ':', EstActif), ',') WITHIN GROUP (ORDER BY Code) FROM lis.Nature), ' / ',
+                  (SELECT STRING_AGG(CONCAT(Id, ':', Nature), ',') WITHIN GROUP (ORDER BY Id) FROM lis.Affaire));
+    """);
+(code, sortie) = await Essai([new Domaine("lis", Natures(portees), affaires)]);
+var listes = await Listes();
+Exiger(code == 0 && listes == "A=Avis:1,B=Bilan:1,K=Clos:1,ZZ=ZZ:0 / 1:A,2:B,3:ZZ,4:ZZ,5:",
+       $"L. un code porte et absent de sa liste y entre, inactif, une seule fois malgre sa casse et son blanc de fin ; un code que le programme ecrit y entre, actif ; un code deja la garde son libelle ; celui d'une ligne ecartee n'entre pas (code {code}, {listes})");
+if (code != 0) Console.WriteLine(sortie);
+Exiger(sortie.Contains("lis.Nature : « ZZ » ajoute (inactif) : porte par 2 ligne(s) de AFFAIRE.AFF_NATURE, absent de NATURE") && sortie.Contains("« K » ajoute (actif) : ecrit par le programme"),
+       "L. chaque code ajoute est dit au journal, avec sa raison");
+(code, sortie) = await Essai([new Domaine("lis", Natures(null), affaires)], "--refaire");
+Exiger(code == 1 && sortie.Contains("lis.Affaire — lignes") && await Listes() == listes, $"L. contre-epreuve « code hors liste non declare » : ROUGE (code {code}, attendu 1), l'ecart nomme lis.Affaire, rien n'est garde");
+if (code != 1) Console.WriteLine(sortie);
+rouges.Add($"code hors liste non declare (code {code})");
+await Executer(v3.Connexion, "UPDATE lis.Nature SET Code = N'K ' WHERE Code = N'K';");
+(code, sortie) = await Essai([new Domaine("lis", Natures(portees), affaires)], "--controle-seul");
+Exiger(code == 0, $"L. un code ajoute avec un blanc de fin (chambre « Mise » de RIG_DEV) est le meme code pour une cle etrangere : aucun ecart (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v3.Connexion, "DELETE FROM lis.Nature WHERE Code = N'K';");
+(code, sortie) = await Essai([new Domaine("lis", Natures(portees), affaires)], "--controle-seul");
+Exiger(code == 1 && sortie.Contains("lis.Nature — codes hors liste"), $"L. contre-epreuve « code ajoute retire de la V3 » : ROUGE au controle seul (code {code}, attendu 1)");
+Montrer(sortie, "lis.Nature — codes");
+await Executer(v3.Connexion, "INSERT INTO lis.Nature (Code, Libelle, EstActif) VALUES (N'K', N'Clos', 1);");
+// Une base deja importee, dont une migration a refait la table : son compteur repart du plus grand numero EN PLACE (5), sans l'affaire 7 de la V2.
+// Le prochain passage de donnees-dev (ici avec une table nouvelle) le releve ; les affaires ne bougent pas.
+async Task<int> Prochain() => Convert.ToInt32(await Valeur(v3.Connexion, "SELECT IDENT_CURRENT(N'lis.Affaire') + 1;"), System.Globalization.CultureInfo.InvariantCulture);
+await Executer(v3.Connexion, "DBCC CHECKIDENT (N'lis.Affaire', RESEED, 5) WITH NO_INFOMSGS;");
+var suites = Tiree("lis.Suite", new OrigineV2("SUITE", "SUI_ID", [new("SUI_AFFAIRE", "IdAffaire")]), "1 = 1") with { Liens = [new LienImport("IdAffaire", "SELECT SUI_ID, SUI_AFFAIRE FROM dbo.SUITE")] };
+var releve = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("lis", Natures(portees), affaires, suites)] });
+Exiger(releve.Etat == "Fini" && releve.Tables.Select(t => t.TableV3).SequenceEqual(["lis.Suite"]) && await Prochain() == 8 && await Listes() == listes,
+       $"L. le compteur d'une table deja importee est releve apres le dernier numero de la V2, sa ligne supprimee comprise ({releve.Etat}, {releve.Motif} ; prochain numero {await Prochain()}, attendu 8)");
+
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,
        "fin : aucun instantane laisse, la base V3 egale a la V2 (controle seul sans ecart)");
@@ -633,7 +696,7 @@ static async Task<object?> Valeur(string connexion, string sql)
 
 static async Task<string> Texte(string connexion, string sql) => Convert.ToString(await Valeur(connexion, sql), System.Globalization.CultureInfo.InvariantCulture) ?? "";
 
-/// <summary>Un domaine d'essai compose sur place (sections H a K). Une structure : la decouverte par reflexion ne prend que des classes.</summary>
+/// <summary>Un domaine d'essai compose sur place (sections H a L). Une structure : la decouverte par reflexion ne prend que des classes.</summary>
 public readonly record struct Domaine(string Schema, params TableImport[] Regles) : IReglesImport
 {
     string IReglesImport.Domaine => Schema;

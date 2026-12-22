@@ -30,7 +30,10 @@ FROM (VALUES (1100101), (1100102), (1100103), (1100104), (1100105), (1100106), (
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 
 EXEC sp_executesql N'
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+-- Les natures que les diligences et les reglages visent (cles etrangeres du modele cible : lot 16 du plan-ed72ac5b).
+INSERT INTO rcs.NatureDiligence (Code) VALUES (''SASSOSCI'');
+INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
     DateRegularisation) VALUES
     (1100101, 1100101, ''SDBE'', ''1'', ''2'', NULL),   -- relance 1 expiree hier : a enjoindre
     (1100102, 1100102, ''SDBE'', ''1'', ''2'', NULL),   -- relance 1 expiree depuis deux mois : a enjoindre
@@ -38,8 +41,8 @@ INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, Etat
     (1100104, 1100104, ''SDBE'', ''9'', ''4'', DATEADD(DAY, -3, @aujourdhui)),  -- injonction, close regularisee
     (1100105, 1100105, ''SDBE'', ''8'', ''4'', NULL),   -- injonction, close non regularisee
     (1100106, 1100106, ''SDBE'', ''1'', ''4'', NULL),   -- injonction sur un dossier RADIE : reste a suivre
-    (1100107, 1100107, ''SASSOSCI'', ''1'', ''2'', NULL); -- autre surveillance, relance expiree : ecartee (jumeau de 101)
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
+    (1100107, 1100107, ''SASSOSCI'', ''1'', ''2'', NULL); SET IDENTITY_INSERT rcs.Diligence OFF; -- autre surveillance, relance expiree : ecartee (jumeau de 101)
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee) VALUES
     (1100121, 1100101, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0),
     (1100122, 1100102, 1, DATEADD(DAY, -90, @aujourdhui), DATEADD(DAY, -60, @aujourdhui), ''S'', NULL, 0),
@@ -51,7 +54,7 @@ INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     (1100135, 1100105, 2, DATEADD(DAY, -200, @aujourdhui), NULL, ''IDBE'', 1100197, 0),
     (1100126, 1100106, 1, DATEADD(DAY, -70, @aujourdhui), DATEADD(DAY, -40, @aujourdhui), ''S'', NULL, 0),
     (1100136, 1100106, 2, DATEADD(DAY, -10, @aujourdhui), NULL, ''IDBE'', 1100196, 0),
-    (1100127, 1100107, 1, DATEADD(DAY, -35, @aujourdhui), DATEADD(DAY, -5, @aujourdhui), ''S'', NULL, 0);',
+    (1100127, 1100107, 1, DATEADD(DAY, -35, @aujourdhui), DATEADD(DAY, -5, @aujourdhui), ''S'', NULL, 0); SET IDENTITY_INSERT rcs.Relance OFF;',
     N'@aujourdhui datetime', @aujourdhui;
 
 -- ============================================================ L'INJONCTION (lot 8 du plan « RIG v3 100 % fonctionnel », 26/11/2026)
@@ -151,13 +154,11 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
 
 EXEC sp_executesql N'
--- Les natures que les reglages visent (cle etrangere de rcs.ParametreNatureDiligence, modele neuf : lot 5 du plan-ed72ac5b).
-INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
 -- Les reglages ISURV de RIG_DEV (NATURE_DILIGENCE_PARAM, CritereMetier, sans numero, lus le 26/11/2026), codes du lot. SDBE : pas de
 -- chef de demande (CodeChef vide), editions differees ; SDCA : chef INJDEP (ici INJ18), facture forfaitaire. 1800040 : le code affaire
 -- d''un AUTRE processus (RSURV) pour SDBE, ignore -- jumeau retenu 1800001 (ISURV).
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-    CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1800001, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''CodeAffaire'', ''INJ18''),
     (1800002, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''NatureAffaire'', ''INJ18''),
     (1800003, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''ActeSaisine'', ''QP8''),
@@ -188,7 +189,7 @@ INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, Nu
     (1800031, ''SDCA'', ''ISURV'', NULL, ''CritereMetier'', ''TraitementNpai'', ''MENTION''),
     (1800032, ''SDCA'', ''ISURV'', NULL, ''CritereMetier'', ''ModaliteRetraitRole'', ''ORDO''),
     (1800033, ''SDCA'', ''ISURV'', NULL, ''CritereMetier'', ''ModeFactu'', ''F''),
-    (1800040, ''SDBE'', ''RSURV'', NULL, ''CritereMetier'', ''CodeAffaire'', ''AUTRE18'');
+    (1800040, ''SDBE'', ''RSURV'', NULL, ''CritereMetier'', ''CodeAffaire'', ''AUTRE18'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 
 -- Les references. INJ18 (DBE) cree l''evenement INJQ18 ; POP18 (DCA) n''en cree pas, et son evenement de creation XX18 n''existe pas
 -- dans CODE_EVE_PRO : ignore (CODE_AFFAIRE.CodesEveProCreations ne garde que les codes trouves). OPRBE18 a son parametre d''edition
@@ -216,13 +217,14 @@ INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECR
 -- (15/01/2001), chambre CB18 -- refuse s''il est choisi (jumeau 1800051).
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES
     (1800061, ''JGI18'', ''MR'', ''JUGEINJ'', ''Marc''), (1800062, ''JGB18'', ''MME'', ''JUGEBIS'', ''Lea'');
-INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom, EstActif) VALUES
-    (1800071, ''GRI18'', ''MME'', ''GREFFINJ'', ''Ines'', 1);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, IdJuge, IdGreffierAssermente,
+SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom, EstActif) VALUES
+    (1800071, ''GRI18'', ''MME'', ''GREFFINJ'', ''Ines'', 1); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
+INSERT INTO pcol.Chambre (Code) VALUES (''CB18'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, IdJuge, IdGreffierAssermente,
     TypesClassementAdmis, TypeAudience) VALUES
-    (1800051, 0, ''20990115'', ''09:30'', ''CB18'', 1800061, (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 1800071), ''CJ'', ''CAB''),
+    (1800051, 0, ''20990115'', ''09:30'', ''CB18'', 1800061, 1800071, ''CJ'', ''CAB''),
     (1800052, 1, ''20990115'', ''14:00'', ''CB18'', 1800062, NULL, NULL, ''AUD''),
-    (1800053, 0, ''20010115'', ''09:30'', ''CB18'', 1800061, (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 1800071), ''CJ'', ''CAB'');
+    (1800053, 0, ''20010115'', ''09:30'', ''CB18'', 1800061, 1800071, ''CJ'', ''CAB''); SET IDENTITY_INSERT pcol.Audience OFF;
 
 -- Les dirigeants des entreprises a enjoindre 1100101 et 1100102 : un gerant (representant legal) personne physique, et un commissaire
 -- aux comptes (pas representant legal) passe AVANT lui dans l''ordre -- ecarte (jumeau : le gerant). 1800101 (ci-dessous) n''a que son
@@ -240,10 +242,10 @@ INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ET
     (1800111, NULL, 1100101, ''SPM'', 0);
 
 -- 1800101 : relance 1 echue comme 1100101, mais sans representant legal (refus du geste).
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
-    VALUES (1800101, 1800101, ''SDBE'', ''1'', ''2'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
-    IdInstance, EstFacturee) VALUES (1800121, 1800101, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0);',
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
+    VALUES (1800101, 1800101, ''SDBE'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+    IdInstance, EstFacturee) VALUES (1800121, 1800101, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0); SET IDENTITY_INSERT rcs.Relance OFF;',
     N'@aujourdhui datetime', @aujourdhui;
 
 SET IDENTITY_INSERT rec.Entreprise ON;
@@ -289,12 +291,12 @@ INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire) VALUES (''SAI18'', 1), (
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
 SELECT v.Id, CASE WHEN v.Id = 1800103 THEN ''SNB18'' ELSE ''SAI18'' END, CASE WHEN v.Id = 1800102 THEN 1 ELSE 0 END
 FROM (VALUES (1100101), (1100102), (1800101), (1800102), (1800103)) AS v (Id);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
-    (1800102, 1800102, ''SDBE'', ''1'', ''2''), (1800103, 1800103, ''SDBE'', ''1'', ''2'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+    (1800102, 1800102, ''SDBE'', ''1'', ''2''), (1800103, 1800103, ''SDBE'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee) VALUES
     (1800122, 1800102, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0),
-    (1800123, 1800103, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0);',
+    (1800123, 1800103, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0); SET IDENTITY_INSERT rcs.Relance OFF;',
     N'@aujourdhui datetime', @aujourdhui;
 
 -- LES QUATRE AUTRES EXCLUSIONS d'ExclusionsIsurv (controle final du lot 8, 27/11/2026 : « une erreur dans ces conditions
@@ -343,12 +345,12 @@ EXEC sp_executesql N'
 INSERT INTO ref.Pays (Code, EstCee) SELECT ''DEU'', 1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''DEU'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
 SELECT v.Id, ''SAI18'', 0 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
-SELECT v.Id, v.Id, ''SDBE'', ''1'', ''2'' FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
+SELECT v.Id, v.Id, ''SDBE'', ''1'', ''2'' FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee)
 SELECT v.Id + 20, v.Id, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0
-FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
+FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES
     (1800114, 1800104, 1800104, ''SPM'', 0);
 INSERT INTO v2.DEPOT_RCS (DPTRC_ID_DPTRC, DPTRC_NUM_DEPOT, DPTRC_CATEGORIE_DEPOT) VALUES (1800105, ''2026D18105'', ''N'');
@@ -384,8 +386,8 @@ INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, Dat
 VALUES (1100109, 1100109, 'B1', '2018B00109', '511000109', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 EXEC sp_executesql N'
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-    CodeParametre, Valeur) VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'');
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE) VALUES (1100109, ''SAI18'', 0);
 INSERT INTO v2.DIRIGEANT (DRGNT_ID_DRGNT, DRGNT_ID_DSRCS, DRGNT_NUM_ORDRE, DRGNT_SUPPRIME, DRGNT_FONCTION_DIRIGEANT, DRGNT_NUM_SIREN) VALUES
     (1100181, 1100109, 1, 0, ''GER18'', ''123456789'');

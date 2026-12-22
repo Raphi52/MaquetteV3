@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransMain.LectureDemandes;
 
@@ -28,8 +29,8 @@ public static class LectureAudiences
     public const int Plafond = 200;
 
     private const string Requete = """
-        SELECT TOP (@plafond) a.DateAudience, a.Heure, COALESCE(t.LibelleEcran, a.TypeAudience) AS Type,
-               COALESCE(ch.LibelleEcran, a.Chambre) AS Chambre, COALESCE(se.LibelleEcran, a.Section) AS Section,
+        SELECT TOP (@plafond) a.DateAudience, a.Heure, COALESCE(t.Libelle, a.TypeAudience) AS Type,
+               COALESCE(ch.Libelle, a.Chambre) AS Chambre, COALESCE(se.Libelle, a.Section) AS Section,
                CONVERT(bit, ISNULL(a.EstPublique, 0)) AS Publique, CONVERT(bit, ISNULL(a.EstNonDisponibleWeb, 0)) AS NonDisponibleWeb,
                (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires, COUNT(*) OVER () AS Total
         FROM pcol.Audience AS a
@@ -55,18 +56,9 @@ public static class LectureAudiences
                     Convert.ToInt32(lu["Affaires"], CultureInfo.InvariantCulture)));
             }
         var options = new List<OptionAudience>();
-        var types = await ListeAsync(baseGreffe, OptionAudience.Types, """
-            SELECT Code AS C, LibelleEcran AS L FROM pcol.TypeAudience
-            WHERE EstAudience = 1 AND EstUtilisableEnSaisie = 1 ORDER BY LibelleEcran, Code
-            """, options, ct);
-        var chambres = await ListeAsync(baseGreffe, OptionAudience.Chambres, """
-            SELECT Code AS C, LibelleEcran AS L FROM pcol.Chambre WHERE EstUtilisableEnSaisie = 1
-            ORDER BY LibelleEcran, Code
-            """, options, ct);
-        var sections = await ListeAsync(baseGreffe, OptionAudience.Sections, """
-            SELECT Code AS C, LibelleEcran AS L FROM pcol.Section WHERE EstUtilisableEnSaisie = 1
-            ORDER BY LibelleEcran, Code
-            """, options, ct);
+        var types = await ListeAsync(baseGreffe, OptionAudience.Types, ListeDeCodes.ChoixSql("pcol.TypeAudience", "EstAudience = 1"), options, ct);
+        var chambres = await ListeAsync(baseGreffe, OptionAudience.Chambres, ListeDeCodes.ChoixSql("pcol.Chambre"), options, ct);
+        var sections = await ListeAsync(baseGreffe, OptionAudience.Sections, ListeDeCodes.ChoixSql("pcol.Section"), options, ct);
         var classements = await ListeAsync(baseGreffe, OptionAudience.Classements, """
             SELECT R_TYPECLASSE_VALEUR AS C, R_TYPECLASSE_LIBELLE_ECRAN AS L FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_UTILISABLE_SAISIE = 1
             ORDER BY R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_VALEUR

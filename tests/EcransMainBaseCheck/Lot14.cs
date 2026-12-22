@@ -82,8 +82,10 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO v2.PARQUETIER (PRQTR_ID_PRQTR, PRQTR_ABREGE, PRQTR_CIVILITE, PRQTR_NOM, PRQTR_PRENOM, PRQTR_STATUT, PRQTR_ACTIF)
             VALUES (2400503, 'L14PRQ', 'MR', 'ACTEURPARQUET', 'Paul', 'S', 1);
             INSERT INTO ref.Civilite (Code) SELECT 'MME' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MME');
-            INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom, EstActif, IdUtilisateurV2)
-            VALUES (2400504, 'L14GRF', 'MME', 'ACTEURGREFFE', 'Ines', 1, 77);
+            INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive, IdV2)
+            SELECT TOP (1) 'banc.l14.greffier', 'ACTEURGREFFE', 'Ines', 'L14GRF', 'MME', CodeGreffe, IdService, 0, 77 FROM soc.Compte ORDER BY Id;
+            SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom, EstActif, IdCompte)
+            SELECT 2400504, 'L14GRF', 'MME', 'ACTEURGREFFE', 'Ines', 1, Id FROM soc.Compte WHERE IdV2 = 77; SET IDENTITY_INSERT ref.GreffierAssermente OFF;
             INSERT INTO v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR, INTRPR_ABREGE, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_NOM_COFFRE)
             VALUES (2400505, 'L14INT', 'ME', 'ACTEURINTERV', 'HUI', 'COFFRE_INT');
             INSERT INTO v2.EXPERT (EXPRT_ID_EXPRT, EXPRT_ABREGE, EXPRT_CIVILITE, EXPRT_NOM, EXPRT_QUALIF_PROFESSION, EXPRT_DATE_NAISSANCE, EXPRT_EST_ACTIF)

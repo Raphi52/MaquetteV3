@@ -134,14 +134,14 @@ internal static class FormaliteOfficeV2
         var colonnes = await EditionsV2.ColonnesAsync(geste, "ref.Greffe", ct);
         string C(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         await using var r = await geste.LireAsync($"""
-            SELECT LibelleEcran, {C("NumeroVoie")}, {C("ComplementNumero")}, {C("TypeVoie")},
+            SELECT Libelle, {C("NumeroVoie")}, {C("ComplementNumero")}, {C("TypeVoie")},
                    {C("NomVoie")}, {C("CodePostal")}, {C("LocalitePostale")}, {C("Pays")},
                    {C("SuiteAdresse")}, {C("BoitePostale")}, {C("Cedex")}
             FROM ref.Greffe WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         object? V(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
-        return new Greffe(FormeLigne.Texte(r, "LibelleEcran"), new Dictionary<string, object?>
+        return new Greffe(FormeLigne.Texte(r, "Libelle"), new Dictionary<string, object?>
         {
             ["NumeroVoie"] = V("NumeroVoie"), ["ComplementNumero"] = V("ComplementNumero"), ["TypeVoie"] = V("TypeVoie"),
             ["NomVoie"] = V("NomVoie"), ["CodePostal"] = V("CodePostal"), ["Localite"] = V("LocalitePostale"),

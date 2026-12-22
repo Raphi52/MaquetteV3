@@ -165,8 +165,8 @@ internal static class BancGuichet
                                       Chrono, GestionRendus, Redirection, TableCible, ColonneCible)
             VALUES ('FACV3', YEAR(GETDATE()), 0, 'Factures de la V3 (NUM-020)', 'LA-C', 2, 'V3-', NULL, 6, NULL, 1, NULL, 0, NULL, 'FACTURE', 'NUMERO_FACTURE');
             INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES ('GRPAR_COMPTE_CLT_DIVERS', CAST('41100999' AS varchar(15)), 'varchar');
-            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('RUE', 'rue'), ('PL', 'place');
-            INSERT INTO ref.Civilite (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES ('PM', 'Personne morale', 1), ('M', 'Monsieur', 1), ('MME', 'Madame', 1), ('VVE', 'Veuve', 0);
+            INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('RUE', 'rue'), ('PL', 'place');
+            INSERT INTO ref.Civilite (Code, Libelle, EstActif) VALUES ('PM', 'Personne morale', 1), ('M', 'Monsieur', 1), ('MME', 'Madame', 1), ('VVE', 'Veuve', 0);
             """);
 
         // Les dossiers, leurs adresses et dirigeants, les clients existants, les tarifs (taux 20 %).

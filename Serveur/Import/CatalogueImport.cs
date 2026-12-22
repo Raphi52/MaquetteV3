@@ -42,7 +42,11 @@ public sealed record TableV3(string Nom, IReadOnlyList<ColonneV3> Colonnes, IRea
 
     /// <summary>Une ligne importee : « [IdV2] IS NOT NULL », et sa source (@tableV2) quand la table en reunit plusieurs. <paramref name="alias"/> : « e. ».</summary>
     internal string Importees(bool parSource, string alias = "")
-        => $"{alias}{SqlReprise} IS NOT NULL" + (parSource ? $" AND {alias}TableV2 = @tableV2" : "");
+        => $"{alias}{SqlReprise} IS NOT NULL" + (parSource ? $" AND {alias}TableV2 = @tableV2" : "") +
+           (CodesAjoutes.Count == 0 ? "" : $" AND {alias}{SqlReprise} NOT IN ({string.Join(", ", CodesAjoutes.Select(c => $"N'{c.Code.Replace("'", "''")}'"))})");
+
+    /// <summary>Les codes que l'import ajoute a cette liste sans ligne V2 (<see cref="CodesHorsListe"/>) : ni des lignes importees, ni des ecarts.</summary>
+    internal IReadOnlyList<CodeAjoute> CodesAjoutes { get; init; } = [];
 
     public bool ATableV2 => Colonne("TableV2") is not null;
 

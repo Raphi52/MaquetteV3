@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.Preferences;
@@ -26,6 +28,7 @@ public sealed record BilanReprisePreferences(int AgentsRepris, int PreferencesRe
 ///   ConsoleAccueil_Theme          -> Theme          (MetroBlue → clair... : <see cref="ThemesV2"/>, correspondance a valider)
 ///   ConsoleAccueil_Fav_NN         -> VuesFavorites  (« P;ARRIVEE;ARRIVEE » → l'ecran ARRIVEE de la V3, dans l'ordre NN)
 ///   ConsoleAccueil_StartProcessus -> OngletActif et OngletsVue (l'ecran ouvert au demarrage ; vide = l'accueil)
+///   ProcRequetes_Fav_NN           -> FavorisRequetes (les requetes favorites, dans l'ordre NN ; lot 16 du plan-ed72ac5b, 22/12/2026)
 ///   UTILISATEUR.UTLST_IMPRIMANTE_DEFAUT -> Imprimante (CA05)
 /// Un ecran de la V2 ne passe que s'il est au menu de la V3 (<paramref name="ecransV3"/> de <see cref="ReprendreAsync"/>) :
 /// le serveur ne connait pas le menu de l'ecran, celui qui lance la reprise le lui donne.
@@ -51,6 +54,9 @@ public static class ReprisePreferences
     /// <summary>Le prefixe des favoris de l'ancien accueil (ConsoleAccueil_Fav_01 a _NN).</summary>
     private const string PrefixeFavori = "ConsoleAccueil_Fav_";
 
+    /// <summary>Le prefixe des requetes favorites (ProcRequetes_Fav_01 a _NN, « id;libelle » : OPE_REQUETE.cs:141-159).</summary>
+    private const string PrefixeFavoriRequete = "ProcRequetes_Fav_";
+
     /// <summary>
     /// Une preference V2 traduite : son nom et sa valeur JSON dans la V3, ou la raison de son absence. Les favoris et
     /// l'ecran de demarrage rendent le CODE d'ecran (la liste des favoris se compose ensuite, dans l'ordre NN).
@@ -74,6 +80,11 @@ public static class ReprisePreferences
                 ? (null, null, "favori vers un ecran de l'ancien RIG qui n'est pas au menu de la V3")
                 : (NomsPreferences.VuesFavorites, code, null);
         }
+
+        if (nomV2.StartsWith(PrefixeFavoriRequete, StringComparison.OrdinalIgnoreCase))
+            return valeur.Split(';', 2) is [var id, _] && int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out _)
+                ? (NomsPreferences.FavorisRequetes, valeur, null)
+                : (null, null, "requete favorite illisible (« id;libelle » attendu)");
 
         if (nomV2.Equals("ConsoleAccueil_StartProcessus", StringComparison.OrdinalIgnoreCase))
         {
@@ -159,6 +170,7 @@ public static class ReprisePreferences
         var sans = new Dictionary<string, (HashSet<int> Agents, string Raison)>(StringComparer.Ordinal);
         var parAgent = new Dictionary<int, Dictionary<string, string>>();
         var favoris = new Dictionary<int, SortedDictionary<string, string>>();
+        var requetes = new Dictionary<int, SortedDictionary<string, string>>();
         foreach (var (agent, nom, valeur) in lignes)
         {
             var (nomV3, valeurV3, raison) = Traduire(nom, valeur, ecransV3, procedures);
@@ -169,11 +181,11 @@ public static class ReprisePreferences
                 continue;
             }
             var siennes = parAgent.TryGetValue(agent, out var p) ? p : parAgent[agent] = new(StringComparer.Ordinal);
-            if (nomV3 == NomsPreferences.VuesFavorites)
+            // L'ordre des favoris de la V2 est celui des numeros (Fav_01, Fav_02...) : un tri par nom le garde.
+            if (nomV3 is NomsPreferences.VuesFavorites or NomsPreferences.FavorisRequetes)
             {
-                // L'ordre de la barre de la V2 est celui des numeros (Fav_01, Fav_02...) : un tri par nom le garde.
-                var f = favoris.TryGetValue(agent, out var fav) ? fav : favoris[agent] = new(StringComparer.Ordinal);
-                f[nom] = valeurV3!;
+                var listes = nomV3 == NomsPreferences.VuesFavorites ? favoris : requetes;
+                (listes.TryGetValue(agent, out var liste) ? liste : listes[agent] = new(StringComparer.Ordinal))[nom] = valeurV3!;
             }
             else if (nomV3 == NomsPreferences.OngletActif)
             {
@@ -184,6 +196,9 @@ public static class ReprisePreferences
         }
         foreach (var (agent, f) in favoris)
             parAgent[agent][NomsPreferences.VuesFavorites] = JsonSerializer.Serialize(f.Values.Distinct().ToArray(), Json);
+        foreach (var (agent, f) in requetes)
+            parAgent[agent][NomsPreferences.FavorisRequetes] = LecteurRequetesMetier.EnJson(f.Values.Select(v => v.Split(';', 2))
+                .Select(v => (int.Parse(v[0], NumberStyles.None, CultureInfo.InvariantCulture), v[1])));
         foreach (var (agent, imprimante) in imprimantes)
         {
             var siennes = parAgent.TryGetValue(agent, out var p) ? p : parAgent[agent] = new(StringComparer.Ordinal);
@@ -200,8 +215,8 @@ public static class ReprisePreferences
             repris++;
             preferences += siennes.Count;
         }
-        var liste = sans.Select(s => new PreferenceSansEquivalent(s.Key, s.Value.Agents.Count, s.Value.Raison))
+        var sansEquivalent = sans.Select(s => new PreferenceSansEquivalent(s.Key, s.Value.Agents.Count, s.Value.Raison))
                         .OrderByDescending(s => s.Agents).ThenBy(s => s.NomV2, StringComparer.Ordinal).ToArray();
-        return new BilanReprisePreferences(repris, preferences, liste, orphelins);
+        return new BilanReprisePreferences(repris, preferences, sansEquivalent, orphelins);
     }
 }

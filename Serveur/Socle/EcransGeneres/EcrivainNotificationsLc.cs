@@ -119,7 +119,7 @@ internal static class NotificationsLcV2
             SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.DMND_ID_AFFRE AS Affaire,
                    d.DMND_NUM_DEMANDE AS NumDemande, f.FACTU_NUMERO_FACTURE AS Facture, i.INSRC_NUM_CHRONO AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
                    s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.PSSGC_DATE_CFE AS DateCfe, cn.Abrege AS AbregeClient,
-                   cg.LibelleEcran AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
+                   cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
                    d.DMND_NOM AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
                    CASE WHEN EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,
@@ -564,7 +564,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT cg.NumeroVoie, cg.ComplementNumero, cg.TypeVoie, cg.NomVoie, cg.CodePostal,
                    cg.LocalitePostale, cg.Cedex, cg.SuiteAdresse, cg.BoitePostale,
-                   {(typesVoie ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = cg.TypeVoie)" : "CAST(NULL AS varchar(35))")} AS LibelleVoie
+                   {(typesVoie ? "(SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = cg.TypeVoie)" : "CAST(NULL AS varchar(35))")} AS LibelleVoie
             FROM ref.Greffe AS cg WHERE cg.Code = @g
             """, ct, new SqlParameter("@g", n.CodeGreffe)))
             if (await r.ReadAsync(ct))

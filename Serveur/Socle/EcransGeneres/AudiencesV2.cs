@@ -34,8 +34,8 @@ internal static class AudiencesV2
              THEN 'Cabinet du ' + ISNULL(CONVERT(varchar(10), a.DateAudience, 103), '') + ' à ' + ISNULL(a.Heure, '') + ' - '
                   + ISNULL(LTRIM(RTRIM(jc.JUG_NOM + ISNULL(' ' + jc.JUG_PRENOM, ''))), '')
              ELSE 'Audience du ' + ISNULL(CONVERT(varchar(10), a.DateAudience, 103), '') + ' à ' + ISNULL(a.Heure, '') + ' - '
-                  + CASE WHEN se.Code IS NOT NULL THEN 'Section ' + se.LibelleEcran + ' (' + a.Section + ')'
-                         WHEN ch.Code IS NOT NULL THEN 'Chambre ' + ch.LibelleEcran + ' (' + a.Chambre + ')'
+                  + CASE WHEN se.Code IS NOT NULL THEN 'Section ' + se.Libelle + ' (' + a.Section + ')'
+                         WHEN ch.Code IS NOT NULL THEN 'Chambre ' + ch.Libelle + ' (' + a.Chambre + ')'
                          ELSE '' END
         END
         """;
@@ -101,7 +101,7 @@ internal static class AudiencesV2
         filtres.Add("a.EstAudience = @mode");
         if (critereChambre is not null && recherche?.Critere(critereChambre) is { } chambre)
         {
-            filtres.Add("(a.Chambre = @chambre OR a.Section = @chambre OR ch.LibelleEcran LIKE @chambreLike OR se.LibelleEcran LIKE @chambreLike)");
+            filtres.Add("(a.Chambre = @chambre OR a.Section = @chambre OR ch.Libelle LIKE @chambreLike OR se.Libelle LIKE @chambreLike)");
             parametres.Add(new SqlParameter("@chambre", chambre));
             parametres.Add(new SqlParameter("@chambreLike", FormeLigne.Contient(chambre)));
         }

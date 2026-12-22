@@ -224,8 +224,8 @@ internal sealed partial class BancInformations
         // Le libellé d'écran d'un code et ce que l'extrait en imprime.
         var imprimes = new Dictionary<(string Colonne, string Ecran), string>();
         await using (var cmd = new SqlCommand("""
-            SELECT 'FORME_JURIDIQUE_UTI', LibelleEcran, EditionDeveloppee FROM ref.FormeJuridique
-            UNION ALL SELECT 'NATIONALITE', LibelleEcran, LibelleMajuscule FROM ref.Nationalite
+            SELECT 'FORME_JURIDIQUE_UTI', Libelle, LibelleDeveloppe FROM ref.FormeJuridique
+            UNION ALL SELECT 'NATIONALITE', Libelle, LibelleMajuscule FROM ref.Nationalite
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())
             while (await r.ReadAsync())

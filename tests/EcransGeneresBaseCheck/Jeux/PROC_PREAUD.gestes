@@ -77,7 +77,7 @@ Ordre des affaires › Affaires dans l'ordre d'appel › 3 = 2026J17673 |  | PRE
 geste: Decider Valider
 ids: 1703131
 resultat: refuse
-message: Audience du 18/12/2001 à 09:00 - Chambre Numérotation simple (P17S) : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.
+message: Audience du 18/12/2001 à 09:00 - Section Sanctions du banc (CPC.S) : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.
 fiche: 1703131
 Ordre des affaires › Affaires dans l'ordre d'appel › 1 = 2026J17674 | PMSELARL LIQUIDA | PREP SANCTION |  |  | 01_001
 Ordre des affaires › Affaires dans l'ordre d'appel › 2 = 2026J17678 | MDJRANG1 | PREP SANCTION ORDRE |  |  | 01_002
@@ -87,7 +87,7 @@ Ordre des affaires › Affaires dans l'ordre d'appel › 2 = 2026J17678 | MDJRAN
 geste: Decider Valider
 ids: 1703132
 resultat: refuse
-message: Audience du 19/12/2001 à 09:00 - : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.
+message: Audience du 19/12/2001 à 09:00 - Section Sanctions du banc (CPC.S) : Les numéros d'appel ont déjà été attribués. Vous pouvez cependant relancer le calcul en cochant la case appropriée.
 fiche: 1703132
 Ordre des affaires › Affaires dans l'ordre d'appel › 1 = 2026J17675 | MME JUGEPC Ana | PREP SANS CHAMBRE |  |  | 01_001
 ---

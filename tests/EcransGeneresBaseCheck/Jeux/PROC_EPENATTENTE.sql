@@ -46,22 +46,22 @@ EXEC sp_executesql N'
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_DEVELOPPE_EDIT,
     R_CODEEVEPRO_TYPE_BODACC, R_CODEEVEPRO_AVEC_PUB_RESSORT, R_CODEEVEPRO_TYPE_PUB_RESSORT) VALUES
     (''EPA72'', ''Ouverture publiée du banc'', ''1'', ''jugement d''''ouverture publié du banc'', ''PB015'', ''1'', ''JAL'');
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
     (7202001, DATEADD(day, -400, @aujourdhui), ''09:30'', 1, ''AUD''), (7202002, DATEADD(day, -390, @aujourdhui), ''14:00'', 1, ''AUD''),
     (7202003, DATEADD(day, -300, @aujourdhui), ''09:30'', 1, ''AUD''), (7202004, DATEADD(day, -290, @aujourdhui), ''14:00'', 1, ''AUD''),
-    (7202005, DATEADD(day, -350, @aujourdhui), ''10:00'', 1, ''AUD''), (7202006, NULL, NULL, 1, ''AUD''), (7202007, DATEADD(day, -340, @aujourdhui), ''11:00'', 1, ''AUD'');
+    (7202005, DATEADD(day, -350, @aujourdhui), ''10:00'', 1, ''AUD''), (7202006, NULL, NULL, 1, ''AUD''), (7202007, DATEADD(day, -340, @aujourdhui), ''11:00'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_NUM_REP_GENERAL, INSTN_NUMERO_SOURCE) VALUES
     (7202101, ''2025J72101'', ''EPA ALPHA'', 1400105, ''2025072101'', ''7202101A-0000-0000-0000-000000000000''),
     (7202102, ''2025J72102'', ''EPA BETA'', 1400102, ''2025072102'', ''7202102A-0000-0000-0000-000000000000''),
     (7202103, ''2025J72103'', ''EPA SANS PC'', NULL, ''2025072103'', NULL),
     (7202104, ''2025J72104'', ''EPA GAMMA'', 1400105, ''2025072104'', NULL),
     (7202105, ''2025J72105'', ''EPA DELTA'', 1400102, ''2025072105'', NULL);
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, CodePlumitif, TypeClassement) VALUES
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, CodePlumitif, TypeClassement) VALUES
     (7202401, 7202101, 1, 7202001, ''J_1'', ''DEL'', ''''), (7202402, 7202101, 2, 7202002, ''J_1'', NULL, ''''),
     (7202403, 7202102, 1, 7202003, ''J_1'', ''DEL'', ''''), (7202404, 7202102, 2, 7202004, ''J_1'', NULL, ''''),
     (7202405, 7202103, 1, 7202005, ''J_3'', ''DEL'', ''''), (7202406, 7202103, 2, 7202007, ''J_3'', NULL, ''''),
     (7202407, 7202104, 1, 7202005, ''J_1'', ''DEL'', ''''), (7202408, 7202104, 2, 7202006, ''J_1'', NULL, ''''),
-    (7202409, 7202105, 1, 7202005, ''J_2'', ''DEL'', ''''), (7202410, 7202105, 2, 7202007, ''J_2'', NULL, '''');
+    (7202409, 7202105, 1, 7202005, ''J_2'', ''DEL'', ''''), (7202410, 7202105, 2, 7202007, ''J_2'', NULL, ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU,
     EVNPR_DELAI_EXPIRE, EVNPR_NUMERO_SOURCE) VALUES
     (7202201, 7202102, NULL, 1, ''EPA72'', DATEADD(day, -290, @aujourdhui), 1, 0, ''72022010-0000-0000-0000-000000000000''),

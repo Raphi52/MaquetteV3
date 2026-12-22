@@ -45,7 +45,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
 -- Les references : la juridiction J15EX, le type de voie R15 (son libelle d'ecran va dans l'adresse du client).
 EXEC sp_executesql N'
 INSERT INTO v2.JURIDICTION_EXTERIEURE (R_JURIDICTIO_VALEUR, R_JURIDICTIO_LIBELLE_ECRAN) VALUES (''J15EX'', ''GTC du banc'');
-INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES (''R15'', ''rue du banc'');';
+INSERT INTO ref.TypeVoie (Code, Libelle) VALUES (''R15'', ''rue du banc'');';
 
 -- Les debiteurs : A, dossier RCS d'une personne morale (civilite PM) avec adresse (voie R15, BP, CEDEX) ; B, non-inscrit d'une
 -- personne physique avec adresse ; C, dossier RCS d'une personne physique avec adresse ; D, dossier RCS dont l'entreprise n'a
@@ -367,8 +367,8 @@ INSERT INTO rec.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays, Et
 SET IDENTITY_INSERT rec.Adresse OFF;
 EXEC sp_executesql N'
 UPDATE v2.JURIDICTION_EXTERIEURE SET R_JURIDICTIO_NOM_TRIBUNAL = ''Tribunal de Commerce du Banc'' WHERE R_JURIDICTIO_VALEUR = ''J15EX'';
-IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''ME'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''ME'', ''Me'');
-UPDATE ref.Civilite SET EditionDeveloppee = ''Maître'' WHERE Code = ''ME'';
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''ME'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''ME'', ''Me'');
+UPDATE ref.Civilite SET LibelleDeveloppe = ''Maître'' WHERE Code = ''ME'';
 UPDATE v2.MANDATAIRE_PC SET MNDPC_ID_ADRBS = 1516611 WHERE MNDPC_ID_MNDPC = 1516371;
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_MISSION WHERE R_CODEMISSIO_VALEUR = ''ASS'')
     INSERT INTO v2.CODE_MISSION (R_CODEMISSIO_VALEUR, R_CODEMISSIO_DEVELOPPE_EDIT) VALUES (''ASS'', ''assistance'');

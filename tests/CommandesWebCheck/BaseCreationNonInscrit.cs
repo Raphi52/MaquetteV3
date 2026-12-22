@@ -118,7 +118,7 @@ internal static class BancCreationNonInscrit
                 ETBLS_ETAT_INFO varchar(1) NOT NULL, ETBLS_COMMERCIAL bit NOT NULL, ETBLS_SUPPRIME bit NOT NULL, ETBLS_1ER_OUVERT_EN_FRANCE bit NOT NULL,
                 ETBLS_AMBULANT bit NOT NULL, ETBLS_ATTENTE_PIECE bit NOT NULL);
             
-            INSERT INTO ref.DateTravail (Code, Libelle, DateTravail, DateFraicheur, EstAutomatique, EstActif, EstAutomatiqueFraicheur) VALUES ('WINS', 'Inscriptions', '20251230', NULL, 0, 1, 0), ('WRCS', 'RCS', '20240102', NULL, 0, 1, 0);
+            INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur, EstAutomatique, EstActif) VALUES ('WINS', '20251230', NULL, 0, 1), ('WRCS', '20240102', NULL, 0, 1);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             -- RGNI (docs\reconstruction\numerotation-series.md, NUM-012 : ALC, 4, « NI », 5) : 262 numeros deja donnes en 2025.
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut, Chrono) VALUES ('RGNI', 2025, 'ALC', 4, 'NI', 5, 1, 262);

@@ -30,6 +30,12 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// <summary>Les colonnes V2 non reprises, chacune avec sa raison (<see cref="OrigineV2.ColonnesEcartees"/>).</summary>
     public ColonneEcartee[] Ecartees { get; init; } = [];
 
+    /// <summary>Une liste de codes a la forme unique (modele-cible.md § 2.3) : Code est sa cle primaire et l'identifiant V2 de la ligne ; ni Id, ni IdV2.</summary>
+    public bool EstListe { get; init; }
+
+    /// <summary>Les codes que d'autres tables V2 portent et que cette liste n'a pas (<see cref="OrigineV2.HorsListe"/>).</summary>
+    public CodesHorsListe? HorsListe { get; init; }
+
     /// <summary>« ref.Civilite »</summary>
     public string Cible => $"{Schema}.{V3}";
 
@@ -44,7 +50,7 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// </summary>
     public string ColonnesSousNomsV2(string alias)
         => string.Join(", ", (Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
-                             .Concat(Colonnes.Select(c => $"{alias}.{c.V3} AS [{c.V2}]")));
+                             .Concat(Colonnes.Where(c => Conversions.GetValueOrDefault(c.V2) is not { EstCodeVise: true }).Select(c => $"{alias}.{c.V3} AS [{c.V2}]")));
 
     /// <summary>La table commune qui rend la table neuve sous son nom et ses colonnes V2 : « CIVILITE AS (SELECT f.Code AS [R_CIVILITE_VALEUR],
     /// ... FROM ref.Civilite AS f) ». Pour un texte SQL de RIG v2 range en donnee (requete metier, requete de surveillance) : il garde ses noms,
@@ -53,14 +59,10 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 
     /// <summary>La table V2 sous les noms V3 : chaque colonne V2 sous son nom V3, la cle sous IdV2 (la source de l'import, et ce que lit
     /// une requete ecrite pour la V3 quand elle part dans une base RIG v2 elle-meme : DossierDca.Sql).</summary>
-    public string SourceV2
-    {
-        get
-        {
-            string Lue(string v2) => Conversions.TryGetValue(v2, out var conversion) ? conversion.Sql(v2) : v2;
-            return $"SELECT {CleV2} AS IdV2, {string.Join(", ", Colonnes.Select(c => $"{Lue(c.V2)} AS {c.V3}"))} FROM dbo.{V2}";
-        }
-    }
+    public string SourceV2 => $"SELECT {(EstListe ? "" : $"{CleV2} AS IdV2, ")}{string.Join(", ", Colonnes.Select(c => $"{Lue(c.V2)} AS {c.V3}"))} FROM dbo.{V2}";
+
+    /// <summary>L'expression V2 d'une colonne : la colonne, ou sa conversion.</summary>
+    private string Lue(string v2) => Conversions.TryGetValue(v2, out var conversion) ? conversion.Sql(v2) : v2;
 
     /// <summary>La regle d'import : la source, le nombre de lignes V2, un controle par lien, et l'origine de chaque colonne (chaque valeur est
     /// relue dans la colonne V2 que cette carte nomme).</summary>
@@ -68,8 +70,8 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
         => new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
         {
             Origine = new OrigineV2(V2, CleV2, [.. Colonnes.Select(c => new ColonneReprise(c.V2, c.V3, Conversions.GetValueOrDefault(c.V2)))])
-                { ColonnesEcartees = Ecartees },
-            Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {Colonnes.First(c => c.V3 == l).V2} FROM dbo.{V2}"))],
+                { ColonnesEcartees = Ecartees, HorsListe = HorsListe },
+            Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {CleV2}, {Lue(Colonnes.First(c => c.V3 == l).V2)} FROM dbo.{V2}"))],
         };
 }
 

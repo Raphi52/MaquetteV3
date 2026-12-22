@@ -33,7 +33,7 @@ FROM (VALUES (1100201), (1100202), (1100203), (1100204), (1100205), (1100206), (
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 
 EXEC sp_executesql N'
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
     DateRegularisation) VALUES
     (1100201, 1100201, ''SDBE'', ''1'', ''1'', NULL),   -- « A faire 1ere relance » : a relancer
     (1100202, 1100202, ''SDBE'', ''1'', ''2'', NULL),   -- relance 1 envoyee, delai en cours
@@ -46,8 +46,8 @@ INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, Etat
     (1100209, 1100209, ''SASSOSCI'', ''1'', ''1'', NULL), -- autre surveillance : ecartee (jumeau de 201)
     -- etat relance 2 (« 1ere relance faite ») sans ligne RELANCE_RCS : relancee (l''etat fait foi) ; sans relance n° 1
     -- datee, elle n''est pas « sans effet » -- jumeau 203 (etat 0 : en cours)
-    (1100210, 1100210, ''SDBE'', ''1'', ''2'', NULL);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
+    (1100210, 1100210, ''SDBE'', ''1'', ''2'', NULL); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee) VALUES
     (1100222, 1100202, 1, DATEADD(DAY, -10, @aujourdhui), DATEADD(DAY, 20, @aujourdhui), ''S'', NULL, 0),
     (1100224, 1100204, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 1),
@@ -55,7 +55,7 @@ INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     (1100226, 1100206, 1, DATEADD(DAY, -30, @aujourdhui), @aujourdhui, ''S'', NULL, 0),
     (1100227, 1100207, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0),
     (1100228, 1100208, 1, DATEADD(DAY, -60, @aujourdhui), DATEADD(DAY, -30, @aujourdhui), ''S'', NULL, 0),
-    (1100238, 1100208, 2, DATEADD(DAY, -5, @aujourdhui), NULL, ''IDBE'', NULL, 0);',
+    (1100238, 1100208, 2, DATEADD(DAY, -5, @aujourdhui), NULL, ''IDBE'', NULL, 0); SET IDENTITY_INSERT rcs.Relance OFF;',
     N'@aujourdhui datetime', @aujourdhui;
 
 -- ===== Lot 8 du plan « RIG v3 100 % fonctionnel » (26/11/2026) : LES DOSSIERS A RELANCER (relance 1 des beneficiaires,
@@ -153,29 +153,29 @@ INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ET
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
     (1800258, 1800208, ''2601800258'', ''Q'', ''MC1'', DATEADD(DAY, -3, @aujourdhui)),
     (1800259, 1800209, ''2601800259'', ''V'', ''MC1'', DATEADD(DAY, -3, @aujourdhui));
-INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, ExclueLe, IdUtilisateur) VALUES
-    (1800261, 1800211, ''SDBE'', @aujourdhui, 1), (1800262, 1800212, ''SDCA'', @aujourdhui, 1);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, ExclueLe) VALUES
+    (1800261, 1800211, ''SDBE'', @aujourdhui), (1800262, 1800212, ''SDCA'', @aujourdhui); SET IDENTITY_INSERT rcs.DiligenceExclue OFF;
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
     OrigineInformation, MotifDiligence) VALUES
-    (1800213, 1800213, ''SDBE'', ''1'', ''1'', ''G'', ''NP''), (1800214, 1800214, ''SDBE'', ''1'', ''0'', ''G'', ''NP'');
+    (1800213, 1800213, ''SDBE'', ''1'', ''1'', ''G'', ''NP''), (1800214, 1800214, ''SDBE'', ''1'', ''0'', ''G'', ''NP''); SET IDENTITY_INSERT rcs.Diligence OFF;
 -- Les reglages de RIG_DEV de la relance 1 SDBE (NATURE_DILIGENCE_PARAM ids 54, 55, 58 ; EnvoiEdi 0) et son parametre d''edition
 -- (PARAMETRE_EDITION LOT2_REL_RDBE « Relance Greffe DBE », recto verso, FUSION_RIG), lus le 26/11/2026 ; le groupe de la nature
 -- (NATURE_DILIGENCE.R_NATUREDILI_ID_NDILGRP 1, NATURE_DILIGENCE_GROUPE 1 « Surveillances Président »). Sans libelle de nature :
 -- l''ecran « Diligences » (PROC_MDIL) montre alors le code, comme pour les autres SDBE du banc.
 -- La nature SDBE et son groupe 1 « Surveillances Président » (gestion 1 « Injonctions », comme PROC_RNSURVDEMAT.sql), AVANT ses
 -- reglages : cles etrangeres du modele neuf (lot 5 du plan-ed72ac5b).
-INSERT INTO rcs.GestionDiligence (Id, TypeGestion, Libelle)
-SELECT 1, ''INJ'', ''Injonctions'' WHERE NOT EXISTS (SELECT 1 FROM rcs.GestionDiligence WHERE Id = 1);
-INSERT INTO rcs.GroupeDiligence (Id, IdGestionDiligence, Code, Libelle, NumeroOrdre)
-SELECT 1, 1, ''President'', ''Surveillances Président'', 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.GroupeDiligence WHERE Id = 1);
-INSERT INTO rcs.NatureDiligence (Code, LibelleEcran, IdGroupeDiligence)
-SELECT ''SDBE'', NULL, 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence WHERE Code = ''SDBE'');
-UPDATE rcs.NatureDiligence SET IdGroupeDiligence = 1 WHERE Code = ''SDBE'' AND IdGroupeDiligence IS NULL;
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre,
-    CodeParametre, Valeur) VALUES
+INSERT INTO rcs.GestionDiligence (Code, Libelle)
+SELECT ''INJ'', ''Injonctions'' WHERE NOT EXISTS (SELECT 1 FROM rcs.GestionDiligence WHERE Code = ''INJ'');
+INSERT INTO rcs.GroupeDiligence (GestionDiligence, Code, Libelle, Ordre)
+SELECT ''INJ'', ''President'', ''Surveillances Président'', 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.GroupeDiligence WHERE Code = ''President'');
+INSERT INTO rcs.NatureDiligence (Code, Libelle, GroupeDiligence)
+SELECT ''SDBE'', NULL, ''President'' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence WHERE Code = ''SDBE'');
+UPDATE rcs.NatureDiligence SET GroupeDiligence = ''President'' WHERE Code = ''SDBE'' AND GroupeDiligence IS NULL;
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1800251, ''SDBE'', ''RSURV'', 1, ''CodeParamEdition'', ''LOT2_REL_RDBE''), (1800252, ''SDBE'', ''RSURV'', 1, ''DelaiRelance'', ''Mois=1''),
     (1800253, ''SDBE'', ''RSURV'', 1, ''FileImpression'', ''AMIRCSRBE''), (1800254, ''SDBE'', ''RSURV'', NULL, ''EnvoiEdi'', ''0''),
-    (1800255, ''SDBE'', ''RSURV'', NULL, ''EditionListAspose'', ''1''), (1800256, ''SDBE'', ''RSURV'', NULL, ''CodeParamEditionListAspose'', ''LRNRBE_1_LIST_IMP'');
+    (1800255, ''SDBE'', ''RSURV'', NULL, ''EditionListAspose'', ''1''), (1800256, ''SDBE'', ''RSURV'', NULL, ''CodeParamEditionListAspose'', ''LRNRBE_1_LIST_IMP'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
     PRMED_TYPE_GENERATION) VALUES (''LOT2_REL_RDBE'', ''Relance Greffe DBE'', 1, 0, NULL, ''FUSION_RIG'');
 -- fix-ok: lot 18 (04/12/2026), cause mesuree : le jeu ne configurait pas la liste SDBE (EditionListAspose absent), donc le chemin de la liste (XML

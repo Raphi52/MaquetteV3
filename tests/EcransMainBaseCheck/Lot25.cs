@@ -329,7 +329,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                 (3500505, 3500207, 1, 'D', 'PM', N'Saisine d''office', N'Saisine d''office'),
                 (3500506, 3500207, 2, 'F', 'PM', N'PIECE SANS GUID', N'PIECE SANS GUID');
             IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'PM')
-                INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES ('PM', 'PM');
+                INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('PM', 'PM');
             INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE)
                 VALUES (3500301, 3500203, 3500101, 'CLOTCONV3', @enrolement, 1, 0);
             -- Deux types propres au lot : un jugement de fond (J25) et une expertise (X25, R_TYPEDECISI_ADD_EXPERTISE = 1, colonne ajoutée ci-dessus).
@@ -522,9 +522,9 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.GED_RIG', 'GDRG_NOM_FICHIER') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_NOM_FICHIER varchar(255) NULL;
             """, []);
         await Sql("""
-            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R', 'RUE');
-            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'M.') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES ('M.', 'M');
-            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MLLE') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES ('MLLE', 'Mlle');
+            INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'RUE');
+            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'M.') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('M.', 'M');
+            IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MLLE') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('MLLE', 'Mlle');
             SET IDENTITY_INSERT rec.Adresse ON;
             INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, EstInconnue)
                 VALUES (3500911, '12', 'R', 'DU BANC', '75001', 'PARIS', 'FRA', 'C', 0);

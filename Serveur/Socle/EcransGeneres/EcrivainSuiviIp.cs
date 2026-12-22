@@ -270,7 +270,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                     return Rouge(SectionOptions, ChampJuge, $"Le juge « {Saisie(ChampJuge)} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 if (Saisie(ChampGreffier) is { Length: > 0 } abregeGreffier)
                 {
-                    idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", abregeGreffier, ct);
+                    idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "Id", "Abrege", "EstActif", abregeGreffier, ct);
                     if (idGreffier is null)
                         return Rouge(SectionOptions, ChampGreffier, $"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
                 }

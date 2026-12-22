@@ -207,7 +207,7 @@ public static class BordereauNumerisation
             """, ct, ("@id", idDepot));
         var dossier = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, en.Prenom, en.Patronyme, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE,
-                   fj.LibelleEcran AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
+                   fj.Libelle AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
                    pp.INSPP_ID_INSPP, pp.INSPP_NOM_USAGE, pp.INSPP_PATRONYME, pp.INSPP_PRENOM_USAGE, pp.INSPP_PRENOMS_ETAT_CIVIL,
                    cv.EstSexeMasculin AS Masculin, cv.EstSexeFeminin AS Feminin
             FROM rec.DossierRcs AS ds LEFT JOIN rec.Entreprise AS en ON en.Id = ds.IdEntreprise
@@ -334,7 +334,7 @@ public static class BordereauNumerisation
     internal static async Task<string?> AdresseCompleteAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         var a = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ad.*, tv.LibelleEcran AS LibelleVoie, py.LibelleEcran AS LibellePays
+            SELECT ad.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
             FROM rec.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
             WHERE ad.Id = @id
             """, ct, ("@id", id));

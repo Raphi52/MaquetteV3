@@ -134,10 +134,10 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
 
     /// <summary>Le reglage IgnorerExistenceRelance de la nature SDBE pour ISURV (NATURE_DILIGENCE_PARAM, sans numero) vaut « 1 ».</summary>
     private static async Task<bool> IgnorerExistenceRelanceAsync(GesteEnCours geste, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is not DBNull and not null
+        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is not DBNull and not null
            && await RelancesRsurv.Scalaire(geste, """
-               SELECT TOP (1) Valeur FROM rcs.ParametreNatureDiligence
-               WHERE NatureDiligence = 'SDBE' AND CodeProcessus = 'ISURV' AND NumeroOrdre IS NULL AND CodeParametre = 'IgnorerExistenceRelance'
+               SELECT TOP (1) Valeur FROM rcs.ReglageDiligence
+               WHERE Niveau = 'Nature' AND NatureDiligence = 'SDBE' AND CodeProcessus = 'ISURV' AND Ordre IS NULL AND Nom = 'IgnorerExistenceRelance'
                """, ct) is string v && v.Trim() == "1";
 
     /// <summary>La ligne « dossier:<id> » : un dossier sans diligence SDBE en cours, que la recherche ISURV retient (ExclusionsIsurv, non

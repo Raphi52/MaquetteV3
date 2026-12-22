@@ -29,11 +29,11 @@ public sealed class SondeAudiences : ISondeEcran
         IF COL_LENGTH('v2.TYPE_CLASSEMENT', 'R_TYPECLASSE_UTILISABLE_SAISIE') IS NULL
             ALTER TABLE v2.TYPE_CLASSEMENT ADD R_TYPECLASSE_UTILISABLE_SAISIE bit NOT NULL CONSTRAINT DF_P9_TC_SAISIE DEFAULT (1);
         EXEC sp_executesql N'
-        INSERT INTO pcol.TypeAudience (Code, LibelleEcran, AParametrageCabinet, EstUtilisableEnSaisie,
+        INSERT INTO pcol.TypeAudience (Code, Libelle, AParametrageCabinet, EstActif,
             EstAudience, AParametrageChambre) VALUES (''AU39'', ''Audience de la sonde 39'', 0, 1, 1, 1);
-        INSERT INTO pcol.Chambre (Code, LibelleEcran, EstUtilisableEnSaisie, AParametrageSection)
+        INSERT INTO pcol.Chambre (Code, Libelle, EstActif, AParametrageSection)
             VALUES (''K39'', ''Chambre de la sonde 39'', 1, 1);
-        INSERT INTO pcol.Section (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES (''K39.A'', ''Section A de la sonde 39'', 1);
+        INSERT INTO pcol.Section (Code, Libelle, EstActif) VALUES (''K39.A'', ''Section A de la sonde 39'', 1);
         INSERT INTO v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_UTILISABLE_SAISIE) VALUES (''R39'', ''Renvoi de la sonde 39'', 1);';
         """;
 

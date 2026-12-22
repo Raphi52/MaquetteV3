@@ -17,7 +17,7 @@
     <!-- La correspondance V2 -> V3 de l'import (ModeleNeuf.Tables), LIÉE et pas recopiée : la table qu'un domaine y ajoute est
          connue ici sans rien changer. Liée plutôt que référencée par le projet du serveur : l'outil sert pendant qu'un domaine
          migre, quand le serveur ne compile pas encore. -->
-    <Compile Include="../../Serveur/Import/CarteTable.cs;../../Serveur/Import/OrigineV2.cs;../../Serveur/Import/Regles*.cs" LinkBase="Correspondance" />
+    <Compile Include="../../Serveur/Import/CarteTable.cs;../../Serveur/Import/OrigineV2.cs;../../Serveur/Import/EcartsDeListe.cs;../../Serveur/Import/Regles*.cs" LinkBase="Correspondance" />
   </ItemGroup>
 
   <ItemGroup>

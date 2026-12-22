@@ -1400,10 +1400,10 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         // FormateAdresse (:2471-2512) écrit le libellé du type de voie (TYPE_VOIE) : celui de ref.TypeVoie quand la base la porte, sinon le code.
         // fix-ok: cause MESUREE (EcransGeneresBaseCheck, jeu PROC_CLIDIVSTATS, 11/12/2026 : SqlException 130 « Cannot perform an aggregate function
         // on an expression containing an aggregate or a subquery ») : le libellé était une sous-requête DANS MIN(...). Il vient d'une jointure.
-        var avecTypeVoie = await ColonneAsync(cn, "ref.TypeVoie", "LibelleEcran", ct);
+        var avecTypeVoie = await ColonneAsync(cn, "ref.TypeVoie", "Libelle", ct);
         var typeVoie = avecTypeVoie ? "tv.Libelle" : "a.TypeVoie";
         var jointureVoie = avecTypeVoie
-            ? "OUTER APPLY (SELECT TOP (1) t.LibelleEcran AS Libelle FROM ref.TypeVoie AS t WHERE t.Code = a.TypeVoie) AS tv" : "";
+            ? "OUTER APPLY (SELECT TOP (1) t.Libelle AS Libelle FROM ref.TypeVoie AS t WHERE t.Code = a.TypeVoie) AS tv" : "";
         static string N(string x) => $"REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL({x}, ''))) COLLATE SQL_Latin1_General_CP1_CI_AI, '-', ''), ' ', ''), '.', ''), ',', '')";
         return await LectureEcran.LireAsync(cn, $"""
             SELECT TOP (@plafond) COUNT(*) AS Nb, MIN(c.Nom) AS Nom, MIN(ISNULL(c.Prenom, '')) AS Prenom, MIN(ISNULL(c.Civilite, '')) AS Civilite,

@@ -24,8 +24,29 @@ valeur: Régularisation › Date de régularisation = 2026-02-31
 resultat: refuse
 message: « Date de régularisation » : date illisible (2026-02-31).
 ---
-# 4. Enregistree : nature, motif (5 caracteres), date et valeur attendue. Les listes acceptent une valeur hors referentiel
-#    (MetierValeurInexistanteErreur = false) : « ABCDE » n'est pas un motif de MOTIF_DILIGENCE.
+# 3 bis. ÉCART VOULU (lot 16 du plan-ed72ac5b) : un code absent de sa liste. Les listes de RIG v2 l'acceptaient
+#    (MetierValeurInexistanteErreur = false) ; la base de la V3 l'interdit (cles etrangeres et CHECK de RCS-002), l'ecran le dit avant elle.
+#    Jumeaux acceptes : blocs 4 (nature et motif de la liste) et 5 (etat 9).
+geste: Enregistrer
+ids: 1313101
+valeur: Diligence › Nature de la diligence = RIMBX
+resultat: refuse
+message: « Nature de la diligence » : « RIMBX » n'est pas dans la liste du greffe.
+---
+geste: Enregistrer
+ids: 1313101
+valeur: Diligence › Motif de la diligence = ABCDX
+resultat: refuse
+message: « Motif de la diligence » : « ABCDX » n'est pas dans la liste du greffe.
+---
+geste: Enregistrer
+ids: 1313102
+valeur: État › État de la diligence = 7
+resultat: refuse
+message: « État de la diligence » : « 7 » n'est pas un état connu (1 en cours, 8 clos non régularisé, 9 clos régularisé).
+controle: SELECT EtatDiligence FROM rcs.Diligence WHERE Id = 1313102 => 1
+---
+# 4. Enregistree : nature, motif (5 caracteres, un code de la liste), date et valeur attendue.
 geste: Enregistrer
 ids: 1313101
 valeur: Diligence › Nature de la diligence = RIMBS

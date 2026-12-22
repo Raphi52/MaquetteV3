@@ -263,10 +263,10 @@ internal static class EditionsEvenement
         var colVoie = await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct);
         var colPays = await RelancesRsurv.ColonnesAsync(geste, "ref.Pays", ct);
         string A(string c) => col.Contains(c) ? $"a.{c}" : "CAST(NULL AS nvarchar(100))";
-        var typeVoie = colVoie.Contains("LibelleEcran") && col.Contains("TypeVoie")
-            ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "CAST(NULL AS nvarchar(100))";
-        var pays = colPays.Contains("LibelleEcran") && col.Contains("Pays")
-            ? "(SELECT TOP (1) py.LibelleEcran FROM ref.Pays AS py WHERE py.Code = a.Pays)" : "CAST(NULL AS nvarchar(100))";
+        var typeVoie = colVoie.Contains("Libelle") && col.Contains("TypeVoie")
+            ? "(SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "CAST(NULL AS nvarchar(100))";
+        var pays = colPays.Contains("Libelle") && col.Contains("Pays")
+            ? "(SELECT TOP (1) py.Libelle FROM ref.Pays AS py WHERE py.Code = a.Pays)" : "CAST(NULL AS nvarchar(100))";
         await using var r = await geste.LireAsync($"""
             SELECT {A("TypeSpecial")} AS TypeSpecial, {A("ValeurSpecial")} AS ValeurSpecial, {A("PreAdresse")} AS PreAdresse,
                    {A("NumeroVoie")} AS NumeroVoie, {A("ComplementNumero")} AS ComplementNumero, {typeVoie} AS TypeVoie, a.NomVoie,

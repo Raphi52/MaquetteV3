@@ -26,7 +26,7 @@ public static class LectureDossiersOuverts
 
     private const string Requete = """
         SELECT TOP (@plafond) s.NumeroGestion, s.Siren, e.Denomination, e.FormeJuridique, s.DateImmatriculation,
-               COALESCE(fj.AbregeFrancais, fj.LibelleEcran, e.FormeJuridique) AS Forme,
+               COALESCE(fj.AbregeFrancais, fj.Libelle, e.FormeJuridique) AS Forme,
                COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS s
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise

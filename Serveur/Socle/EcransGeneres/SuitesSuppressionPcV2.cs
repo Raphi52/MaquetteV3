@@ -402,13 +402,13 @@ internal static class SuitesSuppressionPcV2
         {
             string V(string c, string type) => col.Contains(c) ? c : $"CAST(NULL AS {type}) AS {c}";
             await using var r = await geste.LireAsync($"""
-                SELECT {V("EditionAbregee", "varchar(20)")}, {V("EstSexeMasculin", "bit")}, {V("EstSexeFeminin", "bit")}
+                SELECT {V("LibelleAbrege", "varchar(20)")}, {V("EstSexeMasculin", "bit")}, {V("EstSexeFeminin", "bit")}
                 FROM ref.Civilite WHERE Code = @c
                 """, ct, new SqlParameter("@c", civilite));
             if (await r.ReadAsync(ct))
             {
                 // Une civilité lue : son abrégé puis une espace, l'abrégé vide pour PM et ND (AbregeEdit, CIVILITE.cs:63).
-                abrege = civilite is "PM" or "ND" ? "" : FormeLigne.Texte(r, "EditionAbregee");
+                abrege = civilite is "PM" or "ND" ? "" : FormeLigne.Texte(r, "LibelleAbrege");
                 ne = r["EstSexeMasculin"] is true ? " né " : r["EstSexeFeminin"] is true ? " née " : " né(e) ";
             }
         }

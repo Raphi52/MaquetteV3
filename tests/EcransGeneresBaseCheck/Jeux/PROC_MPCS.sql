@@ -17,10 +17,11 @@ EXEC sp_executesql N'
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_PRCLL) VALUES
     (1705001, ''2026P17501'', ''PC MPCS AUD'', ''08'', 1705999), (1705002, ''2026P17502'', ''PC TRAITEE AUD'', ''08'', 1705998),
     (1705011, ''2026P17511'', ''PC RECHERCHE AUD'', ''08'', 1705997);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES (1705110, 1, ''20010702'', ''09:00'', ''C17'', ''AUD'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
+INSERT INTO pcol.Chambre (Code, Libelle, AComposition) VALUES (''C17'', ''Première du banc'', 1);   -- celle de PROC_RETAUD.sql, joue apres
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES (1705110, 1, ''20010702'', ''09:00'', ''C17'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
     EtatPreparation, EtatRetour, CodePlumitif) VALUES
-    (1705511, 1705011, 1, 1705110, ''TC17'', ''J_1'', ''0'', ''A'', NULL);';
+    (1705511, 1705011, 1, 1705110, ''TC17'', ''J_1'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';
 
 -- LES GESTES (PROC_MPCS.gestes, EcrivainMiseAuPointChambres) : audiences FIXES de septembre 2001, hors de toute fenetre et de toute
 -- recherche des autres jeux d'audience (les lignes relues sans recherche ne bougent pas ; les ecritures se controlent par
@@ -64,20 +65,20 @@ INSERT INTO v2.CODE_PLUMITIF (R_CODEPLUMIT_VALEUR, R_CODEPLUMIT_LIBELLE_ECRAN, R
     (''M17X'', ''Hors saisie du banc'', 0, 1, 0, 1), (''M17C'', ''Contentieux du banc'', 1, 1, 1, 0);
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_UTILISABLE_SAISIE) VALUES
     (''T17'', ''Décision PC du banc'', 1), (''T17X'', ''Décision hors saisie'', 0);
-INSERT INTO pcol.Chambre (Code, LibelleEcran, AComposition) VALUES (''M17'', ''Chambre PC du banc'', 1), (''M17B'', ''Chambre PC libre'', 0);
+INSERT INTO pcol.Chambre (Code, Libelle, AComposition) VALUES (''M17'', ''Chambre PC du banc'', 1), (''M17B'', ''Chambre PC libre'', 0);
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_PRCLL) VALUES
     (1705021, ''2026P17521'', ''PC GESTE UN'', ''08'', 1705991), (1705022, ''2026P17522'', ''PC GESTE DEUX'', ''08'', 1705992),
     (1705023, ''2026P17523'', ''PC GESTE TENUE'', ''08'', 1705993), (1705024, ''2026J17524'', ''CONTENTIEUX GESTE'', ''07'', NULL),
     (1705025, ''2026P17525'', ''PC GESTE TRAITEE'', ''08'', 1705995), (1705026, ''2026P17526'', ''PC GESTE DELIBEREE'', ''08'', 1705996),
     (1705027, ''2026P17527'', ''PC GESTE SANS COMPO'', ''08'', 1705997);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
-    (1705120, 1, ''20010910'', ''09:00'', ''M17B'', ''AUD''), (1705121, 1, ''20010911'', ''09:00'', ''M17'', ''AUD'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
+    (1705120, 1, ''20010910'', ''09:00'', ''M17B'', ''AUD''), (1705121, 1, ''20010911'', ''09:00'', ''M17'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
     EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1705521, 1705021, 1, 1705120, '''', NULL, ''0'', ''A'', NULL), (1705522, 1705022, 1, 1705120, '''', NULL, ''0'', ''A'', NULL),
     (1705523, 1705023, 1, 1705120, '''', NULL, ''0'', ''A'', NULL), (1705524, 1705024, 1, 1705120, '''', NULL, ''0'', ''A'', NULL),
     (1705525, 1705025, 1, 1705120, '''', NULL, ''0'', ''P'', ''M17P''), (1705526, 1705026, 1, 1705120, '''', NULL, ''0'', ''A'', NULL),
-    (1705527, 1705027, 1, 1705121, '''', NULL, ''0'', ''A'', NULL);
+    (1705527, 1705027, 1, 1705121, '''', NULL, ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_TYPE_DECISION, DCJDC_ID_APPAF_DELIBERER) VALUES
     (1705401, 1705026, 1, ''T17'', 1705526), (1705402, 1705022, 3, ''T17'', NULL);
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_NOM_UTILISATEUR, DMND_DATE_CREATION)
@@ -112,17 +113,17 @@ INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_PRCLL) VALUES
     (1705031, ''2026P17531'', ''PC COMPO UN'', ''08'', 1705981), (1705032, ''2026P17532'', ''PC COMPO DEUX'', ''08'', 1705982),
     (1705033, ''2026P17533'', ''PC DEJA APPELEE'', ''08'', 1705983), (1705034, ''2026P17534'', ''PC MESURE'', ''08'', 1705984);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
     (1705122, 1, ''20010912'', ''09:00'', ''M17B'', ''AUD''), (1705123, 1, ''20010913'', ''09:00'', ''M17B'', ''AUD''),
     (1705124, 1, ''20011017'', ''09:00'', ''M17B'', ''AUD''), (1705125, 1, ''20011018'', ''09:00'', ''M17B'', ''AUD''),
-    (1705126, 1, ''20011018'', ''14:00'', ''M17B'', ''AUD''), (1705127, 1, ''20990215'', ''09:00'', ''M17B'', ''AUD'');
+    (1705126, 1, ''20011018'', ''14:00'', ''M17B'', ''AUD''), (1705127, 1, ''20990215'', ''09:00'', ''M17B'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.COMPOSITION (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
     (1705131, 1705122, 1, 1705141, 1), (1705132, 1705122, 2, 1705141, 0), (1705133, 1705123, 1, 1705141, 1);
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
     EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1705531, 1705031, 1, 1705122, ''TM17'', NULL, ''0'', ''A'', NULL), (1705532, 1705032, 1, 1705123, ''TM17'', NULL, ''0'', ''A'', NULL),
     (1705533, 1705033, 1, 1705122, ''TM17'', NULL, ''0'', ''A'', NULL), (1705537, 1705033, 2, 1705127, ''TM17'', NULL, ''0'', ''A'', NULL),
-    (1705534, 1705034, 1, 1705122, ''TM17'', NULL, ''0'', ''A'', NULL);';
+    (1705534, 1705034, 1, 1705122, ''TM17'', NULL, ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';
 
 -- CONTROLE DU LOT 7 (27/11/2026) : L'EDITION DE LA DECISION (DoGenererLesEditions, PROC_MPCS.cs:757-762 ; GenererLesDemandesEdition,
 -- :1337-1346 ; DecisionJudiciaire.CreateDemandeEdition, DecisionJudiciaire.cs:1656-1678) et la demande MPCS ou elle se rattache
@@ -177,7 +178,7 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (1705041, ''2026P17541'', ''PC EDITION UN'', ''08'', 1705941, ''2001000041'', ''I1705041''),
     (1705042, ''2026P17542'', ''PC EDITION DEUX'', ''08'', 1705942, ''2001000042'', ''I1705042''),
     (1705043, ''2026P17543'', ''PC REGLAGE ABSENT'', ''08'', 1705943, ''2001000043'', ''I1705043'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NumeroAppel,
     EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1705541, 1705041, 1, 1705120, '''', NULL, ''0'', ''A'', NULL), (1705542, 1705042, 1, 1705120, '''', NULL, ''0'', ''A'', NULL),
-    (1705543, 1705043, 1, 1705120, '''', NULL, ''0'', ''A'', NULL);';
+    (1705543, 1705043, 1, 1705120, '''', NULL, ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';

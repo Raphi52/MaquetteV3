@@ -145,9 +145,9 @@ public static partial class RetoursLrar
     {
         await using var param = new SqlCommand("""
             SELECT TOP (1) p.Valeur FROM rcs.Diligence d
-            JOIN rcs.ParametreNatureDiligence p ON TRIM(p.NatureDiligence)=TRIM(d.NatureDiligence)
-            WHERE d.Id=@d AND TRIM(p.TypeParametre)='Maquette' AND p.NumeroOrdre IS NULL
-              AND TRIM(p.CodeParametre)='RenvoiPliPerduAutomatique' ORDER BY p.Id
+            JOIN rcs.ReglageDiligence p ON p.Niveau='Nature' AND TRIM(p.NatureDiligence)=TRIM(d.NatureDiligence)
+            WHERE d.Id=@d AND TRIM(p.TypeParametre)='Maquette' AND p.Ordre IS NULL
+              AND TRIM(p.Nom)='RenvoiPliPerduAutomatique' ORDER BY p.Id
             """, bg, tx);
         param.Parameters.AddWithValue("@d", diligence);
         var valeur = await param.ExecuteScalarAsync(ct) as string;

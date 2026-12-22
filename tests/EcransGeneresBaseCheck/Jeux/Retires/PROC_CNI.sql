@@ -50,14 +50,14 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_
 
 EXEC sp_executesql N'
 -- Les civilites de RIG_DEV (celles de PROC_MANDATAIRE.sql), leur nature et leur sexe : MR et MME toujours PP, PM jamais.
-INSERT INTO ref.Civilite (Code, EditionAbregee)
+INSERT INTO ref.Civilite (Code, LibelleAbrege)
 SELECT v, a FROM (VALUES (''ME'', ''Me''), (''MR'', ''M.''), (''MME'', ''Mme''), (''ND'', ''''), (''PM'', ''PM'')) AS t(v, a)
 WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite AS c WHERE c.Code = t.v);
 UPDATE ref.Civilite SET EstToujoursPersonnePhysique = CASE WHEN Code IN (''MR'', ''MME'') THEN 1 ELSE 0 END,
     EstSexeMasculin = CASE WHEN Code = ''MR'' THEN 1 ELSE 0 END,
     EstSexeFeminin = CASE WHEN Code = ''MME'' THEN 1 ELSE 0 END,
-    LibelleEcran = CASE Code WHEN ''MR'' THEN ''Monsieur'' WHEN ''MME'' THEN ''Madame'' WHEN ''PM'' THEN ''Personne morale''
-                                                      ELSE LibelleEcran END;
+    Libelle = CASE Code WHEN ''MR'' THEN ''Monsieur'' WHEN ''MME'' THEN ''Madame'' WHEN ''PM'' THEN ''Personne morale''
+                                                      ELSE Libelle END;
 INSERT INTO v2.TYPE_NON_INSCRIT (R_TYPENONINS_VALEUR, R_TYPENONINS_LIBELLE_ECRAN) VALUES
     (''JUD'', ''Judiciaire''), (''PCOL'', ''Procédure collective''), (''AUT'', ''Autre'');
 -- Les demandes CNI : validee PP (« M. BANCPP Jean »), validee PM, et une saisie interrompue (aucune ecriture de la V2).

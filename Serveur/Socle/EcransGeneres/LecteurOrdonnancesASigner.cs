@@ -203,17 +203,17 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         string? dca = null, rbe = null;
         var jugeCommis = new List<string>();
         bool existe;
-        await using (var r = await lire("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'rcs.ParametreNatureDiligence') IS NOT NULL AND OBJECT_ID(N'rcs.NatureDiligence') IS NOT NULL AND OBJECT_ID(N'rcs.GroupeDiligence') IS NOT NULL THEN 1 ELSE 0 END)", []))
+        await using (var r = await lire("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'rcs.ReglageDiligence') IS NOT NULL AND OBJECT_ID(N'rcs.NatureDiligence') IS NOT NULL AND OBJECT_ID(N'rcs.GroupeDiligence') IS NOT NULL THEN 1 ELSE 0 END)", []))
             existe = await r.ReadAsync(ct) && r.GetBoolean(0);
         if (existe)
         {
             await using var r = await lire("""
                 SELECT p.NatureDiligence, p.Valeur,
                        CONVERT(bit, CASE WHEN g.Code = 'JugeCommis' THEN 1 ELSE 0 END) AS JugeCommis
-                FROM rcs.ParametreNatureDiligence AS p
+                FROM rcs.ReglageDiligence AS p
                 LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.NatureDiligence
-                LEFT JOIN rcs.GroupeDiligence AS g ON g.Id = n.IdGroupeDiligence
-                WHERE p.TypeParametre = 'CritereMetier' AND p.CodeParametre = 'CodeAffaire' AND p.Valeur <> ''
+                LEFT JOIN rcs.GroupeDiligence AS g ON g.Code = n.GroupeDiligence
+                WHERE p.Niveau = 'Nature' AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'CodeAffaire' AND p.Valeur <> ''
                 ORDER BY p.Id
                 """, []);
             while (await r.ReadAsync(ct))

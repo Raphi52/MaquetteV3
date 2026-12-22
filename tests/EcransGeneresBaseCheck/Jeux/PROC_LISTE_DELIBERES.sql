@@ -63,15 +63,15 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (1701007, ''2026J17107'', ''DELIB ENROLEE APRES'', ''07'', DATEADD(day, 1, @ref), NULL, NULL),
     (1701008, ''2026J17108'', ''DELIB APRES REF'', ''07'', DATEADD(day, -200, @ref), NULL, NULL),
     (1701009, ''2026J17109'', ''DELIB JOINTE'', ''07'', DATEADD(day, -200, @ref), NULL, 1701001);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
     (1701101, 1, DATEADD(day, -60, @ref), ''09:00'', NULL, ''AUD''), (1701102, 1, DATEADD(day, -59, @ref), ''09:00'', NULL, ''AUD''),
-    (1701103, 1, DATEADD(day, -90, @ref), ''09:00'', NULL, ''AUD''), (1701108, 0, DATEADD(day, 3, @ref), ''09:00'', NULL, ''CAB'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, EtatPreparation,
+    (1701103, 1, DATEADD(day, -90, @ref), ''09:00'', NULL, ''AUD''), (1701108, 0, DATEADD(day, 3, @ref), ''09:00'', NULL, ''CAB''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, EtatPreparation,
     EtatRetour, CodePlumitif) VALUES
     (1701201, 1701001, 1, 1701101, ''TD17'', ''0'', ''M'', ''DL17''), (1701202, 1701002, 1, 1701102, ''TD17'', ''0'', ''M'', ''DL17''),
     (1701203, 1701003, 1, 1701103, ''TD17'', ''0'', ''M'', ''DL17''), (1701204, 1701004, 1, 1701103, ''TD17'', ''0'', ''M'', ''DL17''),
     (1701205, 1701005, 1, 1701103, ''TD17'', ''0'', ''M'', ''DL17''), (1701206, 1701006, 1, 1701103, ''TD17'', ''0'', ''M'', ''DR17''),
-    (1701207, 1701007, 1, 1701103, ''TD17'', ''0'', ''M'', ''DL17''), (1701208, 1701008, 1, 1701108, ''TD17'', ''0'', ''M'', ''DL17'');
+    (1701207, 1701007, 1, 1701103, ''TD17'', ''0'', ''M'', ''DL17''), (1701208, 1701008, 1, 1701108, ''TD17'', ''0'', ''M'', ''DL17''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION,
     DCJDC_LOCALISATION) VALUES
     (1701401, 1701003, 1, NULL, DATEADD(day, -10, @ref), ''JGT17'', NULL),

@@ -412,7 +412,7 @@ public static class DepotsInpi
     {
         await using var cmd = new SqlCommand("""
             SELECT p.INSPP_NOM_USAGE, p.INSPP_PATRONYME, p.INSPP_PRENOM_USAGE, p.INSPP_PRENOMS_ETAT_CIVIL,
-                   c.Code, c.EditionAbregee, c.EstSexeMasculin, c.EstSexeFeminin
+                   c.Code, c.LibelleAbrege, c.EstSexeMasculin, c.EstSexeFeminin
             FROM v2.INSCRIT_PP AS p
             LEFT JOIN ref.Civilite AS c ON c.Code = NULLIF(p.INSPP_CIVILITE, '')
             WHERE p.INSPP_ID_DSRCS = @d;
@@ -439,7 +439,7 @@ public static class DepotsInpi
         var fjConnue = false;
         var estPm = false;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) i.INSPM_DENOMINATION_USAGE, f.CodeInfogreffe, f.EditionDeveloppee, f.SiegeEtranger,
+            SELECT TOP (1) i.INSPM_DENOMINATION_USAGE, f.CodeInfogreffe, f.LibelleDeveloppe, f.SiegeEtranger,
                    CASE WHEN f.Code IS NULL THEN 0 ELSE 1 END
             FROM v2.INSCRIT_PM AS i LEFT JOIN ref.FormeJuridique AS f ON f.Code = i.INSPM_FORME_JURIDIQUE_UTI
             WHERE i.INSPM_ID_DSRCS = @d;
@@ -507,7 +507,7 @@ public static class DepotsInpi
     private static async Task<AdresseV2?> AdresseAsync(SqlConnection baseGreffe, int idAdresse, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT a.NumeroVoie, a.ComplementNumero, a.TypeVoie, t.LibelleEcran, CASE WHEN t.Code IS NULL THEN 0 ELSE 1 END,
+            SELECT a.NumeroVoie, a.ComplementNumero, a.TypeVoie, t.Libelle, CASE WHEN t.Code IS NULL THEN 0 ELSE 1 END,
                    a.NomVoie, a.BoitePostale, a.SuiteAdresse, a.Localite, a.Cedex, a.CodePostal, a.Pays
             FROM rec.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie WHERE a.Id = @a;
             """, baseGreffe);

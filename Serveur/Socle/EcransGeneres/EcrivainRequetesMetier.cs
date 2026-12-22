@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Contrats.Socle;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -46,11 +47,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LES FAVORIS (lot 16 du plan-0b5d53ce, 04/12/2026) : « Ajouter aux favoris » et « Retirer des favoris » (ultAddFavori, ultSuppFavoris,
 /// OPE_REQUETE.cs:185-202, apres la question de RIG v2, posee par l'ecran) sur LA requete a l'ecran ; la liste les montre
 /// (LecteurRequetesMetier, ILectureDeLAgent). Comme _DoChargerFavoris (:115-126) puis _SauveFavoris (:141-159) : les favoris de l'agent
-/// (ref.ParametreUtilisateur de son compte RIG v2, soc.Compte.IdV2, « ProcRequetes_Fav_ » tries par nom) relus, sans ceux dont la requete
-/// n'existe plus ; la requete ajoutee a la fin (« id;REQ_NOM ») ou retiree ; les parametres en TROP supprimes (les derniers par nom), puis
-/// « ProcRequetes_Fav_01 » a « _NN » poses dans l'ordre (SetParametre, Utilisateur.cs:170-180 : la valeur d'un nom deja la est remplacee ;
-/// CreateParametreUtilisateur, ParametreUtilisateur.cs:62-68 : nom et valeur tels quels). Refus de la V3, nommes : la requete deja favorite
-/// (RIG v2 cache alors « Ajouter », _UpdateButtonsFavoris :168-177) ou pas favorite (il cache « Supprimer ») ; un agent sans compte RIG v2.
+/// (sa preference FavorisRequetes, soc.Preference : une liste JSON, la ou RIG v2 avait un parametre « ProcRequetes_Fav_NN » par favori) relus, sans ceux dont la
+/// requete n'existe plus ; la requete ajoutee a la fin (son nom garde) ou retiree. Refus de la V3, nommes : la requete deja favorite (RIG v2 cache alors
+/// « Ajouter », _UpdateButtonsFavoris :168-177) ou pas favorite (il cache « Supprimer »). Un agent sans compte RIG v2 a ses favoris comme les autres.
 /// Trace : famille « compte » (Compte d'agent), « a modifie », les favoris avant et apres.
 /// NON REPRIS (nommes dans le descripteur) : Ajouter, Modifier, Dupliquer, Supprimer une requete et « Voir la requête SQL » (reserves a un
 /// agent d'Amitel, FORM_REQUETES.cs:44-55 : le catalogue est COMMUN a tous les greffes dans COMMUN_RIG, la V3 en tient une copie par base de
@@ -88,9 +87,6 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
     internal static string DejaFavorite(string nom) => $"La requête « {nom} » est déjà dans vos favoris.";
 
     internal static string PasFavorite(string nom) => $"La requête « {nom} » n'est pas dans vos favoris.";
-
-    internal const string SansCompteV2 =
-        "Votre compte n'a pas de compte RIG v2 (soc.Compte.IdV2) : vos favoris ne peuvent pas être gardés, rien n'est enregistré.";
 
     internal static string Introuvable(string id) => $"Requête introuvable ({id}) : relisez la liste.";
 
@@ -220,32 +216,15 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
     /// </summary>
     private static async Task<IssueGeste> FavoriAsync(GesteEnCours geste, int id, string nom, bool ajouter, CancellationToken ct)
     {
-        int? idV2;
-        await using (var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                                                   new SqlParameter("@c", geste.Agent.CompteWindows)))
-            idV2 = await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
-        if (idV2 is null) return IssueGeste.Refuser(SansCompteV2);
-
-        // Les parametres de l'agent, tries par nom (GetParametres, Utilisateur.cs:161-166), puis ses favoris, une requete existante
-        // chacun (_DoChargerFavoris : Requete.GetRequete, la requete disparue n'est pas rechargee, donc pas reecrite).
-        var enBase = new List<(int Id, string Nom, string Valeur)>();
-        await using (var r = await geste.LireAsync("""
-                         SELECT Id, Nom, Valeur FROM ref.ParametreUtilisateur
-                         WHERE IdUtilisateurV2 = @u AND Nom LIKE N'ProcRequetes[_]Fav[_]%' ORDER BY Nom
-                         """, ct, new SqlParameter("@u", idV2.Value)))
-            while (await r.ReadAsync(ct))
-                enBase.Add((Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Nom"), r["Valeur"] as string ?? ""));
+        // Les favoris de l'agent, une requete existante chacun (_DoChargerFavoris : Requete.GetRequete, la requete disparue n'est pas rechargee, donc
+        // pas reecrite). La ligne de la preference est verrouillee : deux gestes du meme agent passent l'un apres l'autre.
         var existantes = new HashSet<int>();
         await using (var r = await geste.LireAsync("SELECT REQ_ID_REQ FROM commun.REQUETE", ct))
             while (await r.ReadAsync(ct)) existantes.Add(Convert.ToInt32(r[0], CultureInfo.InvariantCulture));
         var favoris = new List<(int Id, string Libelle)>();
-        foreach (var (_, _, valeur) in enBase)
-        {
-            var parts = valeur.Split(';', 2);
-            if (parts.Length == 2 && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var f) && existantes.Contains(f)
-                && favoris.All(x => x.Id != f))
-                favoris.Add((f, parts[1]));
-        }
+        await using (var r = await geste.LireAsync("SELECT Valeur FROM soc.Preference WITH (UPDLOCK, HOLDLOCK) WHERE IdCompte = @c AND Nom = @nom", ct,
+                         new SqlParameter("@c", geste.Agent.Id), new SqlParameter("@nom", NomsPreferences.FavorisRequetes)))
+            if (await r.ReadAsync(ct)) favoris.AddRange(LecteurRequetesMetier.Favoris(r.GetString(0)).Where(f => existantes.Contains(f.Id)));
         var avant = favoris.Select(f => $"{f.Id};{f.Libelle}").ToArray();
         var present = favoris.Any(f => f.Id == id);
         if (ajouter && present) return IssueGeste.Refuser(DejaFavorite(nom));
@@ -253,29 +232,12 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         if (ajouter) favoris.Add((id, nom));
         else favoris.RemoveAll(f => f.Id == id);
 
-        // _SauveFavoris : les parametres en trop (les derniers par nom) supprimes, puis _01 a _NN poses dans l'ordre.
-        for (var i = favoris.Count; i < enBase.Count; i++)
-            await geste.EcrireAsync("DELETE FROM ref.ParametreUtilisateur WHERE Id = @id", ct, new SqlParameter("@id", enBase[i].Id));
-        var restants = enBase.Take(favoris.Count).ToList();
-        for (var k = 0; k < favoris.Count; k++)
-        {
-            var nomParametre = LecteurRequetesMetier.PrefixeFavori + (k + 1).ToString("00", CultureInfo.InvariantCulture);
-            var valeur = $"{favoris[k].Id.ToString(CultureInfo.InvariantCulture)};{favoris[k].Libelle}";
-            var deja = restants.FindIndex(p => string.Equals(p.Nom, nomParametre, StringComparison.OrdinalIgnoreCase));
-            if (deja < 0)
-                await geste.InsererAsync("ref.ParametreUtilisateur", "Id", new Dictionary<string, object?>
-                {
-                    ["IdUtilisateurV2"] = idV2.Value, ["Nom"] = nomParametre, ["Valeur"] = valeur,
-                }, ct);
-            else if (restants[deja].Valeur != valeur)
-                await geste.EcrireAsync("UPDATE ref.ParametreUtilisateur SET Valeur = @v WHERE Id = @id", ct,
-                                        new SqlParameter("@v", valeur), new SqlParameter("@id", restants[deja].Id));
-        }
+        await geste.EcrirePreferenceAsync(NomsPreferences.FavorisRequetes, LecteurRequetesMetier.EnJson(favoris), ct);
         var apres = favoris.Select(f => $"{f.Id.ToString(CultureInfo.InvariantCulture)};{f.Libelle}").ToArray();
         return IssueGeste.Ecrit(ajouter ? $"« {nom} » est ajoutée à vos favoris ({favoris.Count} favori{(favoris.Count > 1 ? "s" : "")})."
                                         : $"« {nom} » est retirée de vos favoris ({favoris.Count} favori{(favoris.Count > 1 ? "s" : "")}).",
             [id.ToString(CultureInfo.InvariantCulture)],
-            new TraceGeste("compte", $"les favoris des requêtes de {geste.Agent.CompteWindows}", idV2.Value.ToString(CultureInfo.InvariantCulture),
+            new TraceGeste("compte", $"les favoris des requêtes de {geste.Agent.CompteWindows}", geste.Agent.Id.ToString(CultureInfo.InvariantCulture),
                            "a modifie", new { Favoris = avant }, new { Favoris = apres }));
     }
 

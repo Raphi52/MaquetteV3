@@ -74,7 +74,7 @@ INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (2300642, '1', NULL, 'RUE', 'DE L''ETABLISSEMENT SECONDAIRE', '38100', 'GRENOBLE', 'FRA', NULL, NULL, 'C');
 SET IDENTITY_INSERT rec.Adresse OFF;
 EXEC sp_executesql N'
-INSERT INTO ref.FormeJuridique (Code, LibelleEcran) VALUES (''L13SARL'', N''Société à responsabilité limitée'');
+INSERT INTO ref.FormeJuridique (Code, Libelle) VALUES (''L13SARL'', N''Société à responsabilité limitée'');
 INSERT INTO v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR, R_ORIGINEFON_LIBELLE_ECRAN) VALUES (''L13C'', N''Création'');
 INSERT INTO v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR, R_MODEEXPLOI_LIBELLE_ECRAN) VALUES (''L13E'', N''Exploitation directe'');
 INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECRAN, R_FONCTIONDI_REP_LEGAL) VALUES

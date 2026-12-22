@@ -584,7 +584,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         if (f.Prenom.Length > 60) erreurs.Add(new ChampEnErreur(LecteurClientsDivers.ChampPrenom, "Le prénom dépasse 60 caractères."));
         if (f.Civilite.Length > 0 && await DemandeClotureeV2.TableAsync(geste, "ref.Civilite", ct))
         {
-            var saisie = await DemandeClotureeV2.ColonneAsync(geste, "ref.Civilite", "EstUtilisableEnSaisie", ct) ? " AND EstUtilisableEnSaisie = 1" : "";
+            var saisie = await DemandeClotureeV2.ColonneAsync(geste, "ref.Civilite", "EstActif", ct) ? " AND EstActif = 1" : "";
             await using var r = await geste.LireAsync($"SELECT COUNT(*) FROM ref.Civilite WHERE Code = @c{saisie}", ct,
                 new SqlParameter("@c", f.Civilite));
             if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0)

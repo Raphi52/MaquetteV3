@@ -95,7 +95,7 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         var saisiGreffier = d.Valeurs.TryGetValue(ParametreGreffier, out var g) ? g.Trim() : "";
         if (saisiGreffier.Length == 0) return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, "Le greffier est obligatoire"));
         if (Liste(saisiGreffier).Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, "Une composition n'a qu'un greffier."));
-        if (await PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", saisiGreffier, ct) is not { } greffier)
+        if (await PersonneAsync(geste, "ref.GreffierAssermente", "Id", "Abrege", "EstActif", saisiGreffier, ct) is not { } greffier)
             return IssueGeste.Refuser(new ChampEnErreur(ParametreGreffier, $"Le greffier « {saisiGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
 
         // LE PARQUETIER, facultatif (:256-257).

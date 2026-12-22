@@ -54,10 +54,16 @@ public static class NomsPreferences
     /// <summary>Les ecrans en favori, par code. V2 : ConsoleAccueil_Fav_NN (« P;ARRIVEE;ARRIVEE »).</summary>
     public const string VuesFavorites = "VuesFavorites";
 
+    /// <summary>Les requetes favorites de l'ecran « Requêtes », dans leur ordre (<see cref="FavoriRequete"/>). V2 : ProcRequetes_Fav_NN (« 12;Libelle »).</summary>
+    public const string FavorisRequetes = "FavorisRequetes";
+
     /// <summary>Les onglets ouverts, dans leur ordre, et l'onglet montre au demarrage. V2 : ConsoleAccueil_StartProcessus.</summary>
     public const string OngletsVue = "OngletsVue";
     public const string OngletActif = "OngletActif";
 }
+
+/// <summary>Une requete favorite : son identifiant au catalogue et le libelle garde ce jour-la.</summary>
+public sealed record FavoriRequete(int Id, string Libelle);
 
 /// <summary>Les preferences d'un agent : nom -> valeur JSON, telle que l'ecran l'a ecrite.</summary>
 /// <param name="Valeurs">Les preferences (<see cref="NomsPreferences"/> et les autres reglages de l'accueil).</param>

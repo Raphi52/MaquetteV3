@@ -72,12 +72,12 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             INSERT soc.RoleFonction (Role,Fonction) VALUES ('BANC_LIV','PROC_COMMANDES_WEB');
             -- RigV3Desktop daf4571d, BaseNonInscrits.cs:61-66,148-163.
             
-            INSERT INTO ref.Greffe (Code, LibelleEcran, Ville, Etat) VALUES ('9321','Banc','Banc','1'),('9317','Ancien','Ancien','1'),
+            INSERT INTO ref.Greffe (Code, Libelle, Ville, Etat) VALUES ('9321','Banc','Banc','1'),('9317','Ancien','Ancien','1'),
                 ('8305','Toulon','Toulon','1'),('9999','Recette','.','0');
             
             -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
             INSERT INTO ref.Greffe (Code, Etat) SELECT '9322', '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9322');
-            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9317','9321'),('8305','9322');
+            INSERT INTO ref.AncienCodeGreffe (Code, NouveauCode) VALUES ('9317','9321'),('8305','9322');
             CREATE TABLE v2.COMMANDE_WEB (
                 CMDWB_ID_CMDWB int PRIMARY KEY, CMDWB_ID_DMND int, CMDWB_CODE_GREFFE varchar(4) NOT NULL,
                 CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
@@ -85,9 +85,9 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
                 CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int, CMDWB_ETAT char(1) NOT NULL,
                 CMDWB_ID_UTLST int, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             
-            INSERT INTO ref.Pays (Code, CodeDeuxLettres, LibelleEcran, EstUtilisableEnSaisie, EstCee) VALUES ('FRA','FR','France',1,1), ('CHE','CH','Suisse',1,0), ('ZZZ','ZZ','Inactif',0,0);
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1), ('CHE','CH','Suisse',1,0), ('ZZZ','ZZ','Inactif',0,0);
             
-            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R','Rue');
+            INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R','Rue');
             INSERT rec.Adresse (NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo)
                 VALUES ('18','R','EDI','38000','GRENOBLE','38185','FRA','1');
             INSERT v2.COMMANDE_WEB VALUES (1,101,'9321','IG','REF1','20261001',2,@flux,'NOM EDI',SCOPE_IDENTITY(),NULL,'A',NULL,GETDATE());

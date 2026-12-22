@@ -1041,8 +1041,8 @@ internal static class EditionsEvenementV2
     private static bool Toutes(HashSet<string> col, params string[] colonnes) => colonnes.All(col.Contains);
 
     private static async Task<string> AbregeAsync(GesteEnCours geste, string civilite, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee")
-            ? $"(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = {civilite})" : "CAST(NULL AS varchar(40))";
+        => (await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege")
+            ? $"(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = {civilite})" : "CAST(NULL AS varchar(40))";
 
     /// <summary>
     /// La liste des destinataires d'une PROCEDURE COLLECTIVE (RecupDestEditLot2FROMProcedureCollective, DestinatairesEditionsLot2.cs:1526-1936),
@@ -1243,8 +1243,8 @@ internal static class EditionsEvenementV2
             || !Toutes(colCg, "Code", "NomGreffe", "NomVoie", "CodePostal", "LocalitePostale"))
             return;
         string Cg(string c) => $"ISNULL({Ou(colCg, c, "cg")}, '')";
-        var typeVoie = colTv.Contains("EditionSimplifiee") && colCg.Contains("TypeVoie")
-            ? "ISNULL((SELECT TOP (1) tv.EditionSimplifiee FROM ref.TypeVoie AS tv WHERE tv.Code = cg.TypeVoie), ISNULL(cg.TypeVoie, ''))"
+        var typeVoie = colTv.Contains("LibelleEdition") && colCg.Contains("TypeVoie")
+            ? "ISNULL((SELECT TOP (1) tv.LibelleEdition FROM ref.TypeVoie AS tv WHERE tv.Code = cg.TypeVoie), ISNULL(cg.TypeVoie, ''))"
             : Cg("TypeVoie");
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
@@ -1305,8 +1305,8 @@ internal static class EditionsEvenementV2
         var colTv = await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct);
         var avecJe = colJe.Contains("R_JURIDICTIO_VALEUR");
         string J(string c) => avecJe ? Ou(colJe, "R_JURIDICTIO_" + c, "je") : "CAST(NULL AS nvarchar(400))";
-        var typeVoie = avecJe && colTv.Contains("LibelleEcran") && colJe.Contains("R_JURIDICTIO_TYPE_VOIE")
-            ? $"ISNULL((SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = je.R_JURIDICTIO_TYPE_VOIE), je.R_JURIDICTIO_TYPE_VOIE)"
+        var typeVoie = avecJe && colTv.Contains("Libelle") && colJe.Contains("R_JURIDICTIO_TYPE_VOIE")
+            ? $"ISNULL((SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = je.R_JURIDICTIO_TYPE_VOIE), je.R_JURIDICTIO_TYPE_VOIE)"
             : J("TYPE_VOIE");
         var lus = new List<(string Valeur, string Cle, string Libelle, string[] P)>();
         await using (var r = await geste.LireAsync($"""
@@ -1410,7 +1410,7 @@ internal static class EditionsEvenementV2
         var colMnd = avecMandataires ? await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct) : [];
         string Col(string col, string type = "varchar(128)") => colPrt.Contains(col) ? $"p.{col}" : $"CAST(NULL AS {type})";
         string Abrege(string civilite) => avecCivilites
-            ? $"(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = {civilite})"
+            ? $"(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = {civilite})"
             : "CAST(NULL AS varchar(5))";
         string Jointure(string colonne, string alias) => avecMandataires && colPrt.Contains(colonne) && colMnd.Contains("MNDTR_CIVILITE")
             ? $"LEFT JOIN v2.MANDATAIRE AS {alias} ON {alias}.MNDTR_ID_MNDTR = p.{colonne}" : "";

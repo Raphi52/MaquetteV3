@@ -1,4 +1,4 @@
-using RigV3.Serveur.Import;
+using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -7,25 +7,49 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// colonne « utilisable en saisie », et le nom de la liste que les messages montrent (celui de RIG v2, que l'agent connait).
 /// Table et colonnes sont des constantes du code, jamais une saisie.
 ///
-/// Deux formes pendant la reconstruction du modele (plan-ed72ac5b) : une liste encore en v2.* (<see cref="V2"/>), et une liste
-/// du domaine des referentiels (<see cref="Referentiel"/>, REF-001), dont les colonnes viennent de la correspondance de l'import
-/// (<see cref="Referentiels"/>) : le nom de colonne V2 « R_&lt;PREFIXE&gt;_VALEUR » n'existe plus dans ref.*.
+/// Deux formes pendant la reconstruction du modele (plan-ed72ac5b) : une liste encore en v2.* (<see cref="V2"/>, colonnes « R_&lt;PREFIXE&gt;_... »), et une
+/// liste du modele cible (<see cref="Referentiel"/>), dans la FORME UNIQUE que toutes partagent (modele-cible.md § 2.3, lot 16) : Code (cle primaire), Libelle,
+/// LibelleAbrege, LibelleEdition, LibelleDeveloppe, Ordre, EstActif. Une liste de plus : sa ligne dans <see cref="Neuves"/>, rien d'autre.
 /// </summary>
 internal sealed record ListeDeCodes(string Table, string Code, string Saisie, string Nom)
 {
+    /// <summary>Les listes a la forme unique, par le nom de RIG v2 : c'est lui que portent encore les colonnes des tables v2.* (« INSPP_CIVILITE » se lit dans
+    /// ref.Civilite) et les messages.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Neuves = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ANCIEN_CODE_GREFFE"] = "ref.AncienCodeGreffe", ["CALENDRIER"] = "ref.Calendrier", ["CATEGORIE_JURIDIQUE"] = "ref.CategorieJuridique", ["CIVILITE"] = "ref.Civilite",
+        ["CODE_APE"] = "ref.CodeApe", ["CODE_GREFFE"] = "ref.Greffe", ["CODE_NAF"] = "ref.CodeNaf", ["CODE_SITUATION"] = "ref.CodeSituation", ["DEPARTEMENT"] = "ref.Departement",
+        ["ENTITE"] = "ref.Entite", ["FORME_JURIDIQUE_UTI"] = "ref.FormeJuridique", ["MENU_SOUSMENU"] = "ref.MenuSousMenu", ["MONNAIE"] = "ref.Monnaie",
+        ["NATIONALITE"] = "ref.Nationalite", ["PAYS"] = "ref.Pays", ["PIECE_IDENTITE"] = "ref.PieceIdentite", ["QUALIF_PROFESSION"] = "ref.QualificationProfession",
+        ["SENS_DATE_ENTOURAGE"] = "ref.SensDateEntourage", ["STATUT"] = "ref.Statut", ["STATUT_LOCAL"] = "ref.StatutLocal", ["TYPE_ADRESSE"] = "ref.TypeAdresse",
+        ["TYPE_GREFFE"] = "ref.TypeGreffe", ["TYPE_VOIE"] = "ref.TypeVoie",
+        ["MOTIF_DILIGENCE"] = "rcs.MotifDiligence", ["NATURE_DILIGENCE"] = "rcs.NatureDiligence", ["NATURE_DILIGENCE_GESTION"] = "rcs.GestionDiligence",
+        ["NATURE_DILIGENCE_GROUPE"] = "rcs.GroupeDiligence", ["TYPE_RELANCE"] = "rcs.TypeRelance",
+        ["CHAMBRE"] = "pcol.Chambre", ["CODE_CABINET"] = "pcol.Cabinet", ["SECTION"] = "pcol.Section", ["TYPE_AUD_CAB"] = "pcol.TypeAudience",
+    };
+
     /// <summary>Une liste encore en v2.* : R_&lt;PREFIXE&gt;_VALEUR et R_&lt;PREFIXE&gt;_UTILISABLE_SAISIE.</summary>
     public static ListeDeCodes V2(string table, string prefixe) => new(table, $"{prefixe}_VALEUR", $"{prefixe}_UTILISABLE_SAISIE", table[3..]);
 
-    /// <summary>La liste du domaine des referentiels qui reprend la table <paramref name="tableV2"/> de RIG v2 (ex. « PAYS » : ref.Pays,
-    /// Code, EstUtilisableEnSaisie). Une table hors du domaine, ou sans colonne de saisie, est une faute du code : refusee.</summary>
-    public static ListeDeCodes Referentiel(string tableV2)
+    /// <summary>La liste du modele cible qui reprend la table <paramref name="nomV2"/> de RIG v2 (« PAYS » : ref.Pays). Une table hors de
+    /// <see cref="Neuves"/> est une faute du code : refusee.</summary>
+    public static ListeDeCodes Referentiel(string nomV2)
+        => Neuves.TryGetValue(nomV2, out var table) ? new(table, "Code", "EstActif", nomV2)
+         : throw new ArgumentException($"{nomV2} n'est pas une liste de codes du modele cible (ListeDeCodes.Neuves).", nameof(nomV2));
+
+    /// <summary>La colonne neuve d'une forme de libelle de RIG v2 (« DEVELOPPE_EDIT » de R_PAYS_DEVELOPPE_EDIT).</summary>
+    public static string Forme(string colonneV2) => colonneV2 switch
     {
-        var t = Referentiels.DeV2(tableV2) ?? throw new ArgumentException($"{tableV2} n'est pas une table du domaine des referentiels.", nameof(tableV2));
-        const string valeur = "_VALEUR";
-        if (!t.CleV2.EndsWith(valeur, StringComparison.Ordinal))
-            throw new ArgumentException($"{tableV2} n'est pas une liste de codes (cle {t.CleV2}).", nameof(tableV2));
-        var saisie = t.ColonneV3(t.CleV2[..^valeur.Length] + "_UTILISABLE_SAISIE")
-            ?? throw new ArgumentException($"{tableV2} n'a pas de colonne « utilisable en saisie ».", nameof(tableV2));
-        return new(t.Cible, t.ColonneV3(t.CleV2)!, saisie, tableV2);
-    }
+        "LIBELLE_ECRAN" => "Libelle",
+        "ABREGE_EDIT" => "LibelleAbrege",
+        "SIMPLIFIE_EDIT" => "LibelleEdition",
+        "DEVELOPPE_EDIT" => "LibelleDeveloppe",
+        _ => throw new ArgumentException($"{colonneV2} n'est pas une forme de libelle des listes du modele cible.", nameof(colonneV2)),
+    };
+
+    /// <summary>Les codes qu'une liste propose a la saisie (alias C, L), dans l'ordre que le greffe leur donne, sinon par libelle.</summary>
+    /// <param name="table">Une table de <see cref="Neuves"/>.</param>
+    /// <param name="condition">Une condition de plus sur ses colonnes (constante du code) ; vide : aucune.</param>
+    public static string ChoixSql(string table, string condition = "")
+        => $"SELECT Code AS C, Libelle AS L FROM {table} WHERE EstActif = 1{(condition.Length == 0 ? "" : $" AND {condition}")} ORDER BY ISNULL(Ordre, 2147483647), Libelle, Code";
 }

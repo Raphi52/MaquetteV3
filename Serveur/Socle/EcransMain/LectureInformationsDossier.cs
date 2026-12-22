@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
-using RigV3.Serveur.Import;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
@@ -36,7 +35,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// UNE VALEUR CODÉE se lit dans la table de référence qui porte le NOM de sa colonne, sans « _2 » ni « _3 » : c'est la règle des écrans de
 /// RIG v2 (ULT_3CDD.cls:155-164, « à partir de l'attribut de cette ult, qui correspond à une table de référence ») ; son libellé d'écran est celui
 /// que lisent déjà les autres lectures de la V3. Sans table ou sans ligne : le code tel quel. Une table de codes du domaine des référentiels
-/// (CIVILITE, PAYS, CODE_GREFFE...) se lit dans sa table neuve (ref.*, lot 4 du plan-ed72ac5b : Code et LibelleEcran), les autres dans v2.*.
+/// (CIVILITE, PAYS, CODE_GREFFE...) se lit dans sa table neuve (ref.*, lot 4 du plan-ed72ac5b : Code et Libelle), les autres dans v2.*.
 ///
 /// Chaque table v2.* est parcourue UNE fois : la base V3 n'y a que les clés primaires.
 /// </summary>
@@ -228,9 +227,8 @@ public static partial class LectureInformationsDossier
             tables.Add(table);
             if (!r.IsDBNull(1) && !r.IsDBNull(2)) references[table] = new(table, $"[v2].[{table.Replace("]", "]]")}]", r.GetString(1), r.GetString(2));
         }
-        // Les tables de codes du domaine des référentiels sont au modèle neuf : leur table neuve, à la place de leur copie v2.* (que le lot 10 retire).
-        foreach (var t in Referentiels.Tables.Where(t => t.Colonnes.Any(c => c.V3 == "Code") && t.Colonnes.Any(c => c.V3 == "LibelleEcran")))
-            references[t.V2] = new(t.V2, t.Cible, "Code", "LibelleEcran");
+        // Les listes du modèle cible : leur table neuve, à la place de leur copie v2.* (que le lot 10 retire).
+        foreach (var (nom, table) in ListeDeCodes.Neuves) references[nom] = new(nom, table, "Code", "Libelle");
         return (tables, references);
     }
 

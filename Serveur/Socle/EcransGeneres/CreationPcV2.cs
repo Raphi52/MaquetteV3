@@ -538,7 +538,7 @@ internal static class CreationPcV2
     /// Client.AddClientAdresse : l'adresse <paramref name="idAdresse"/> (rec.Adresse) devient l'adresse par defaut du client
     /// <paramref name="idClient"/>. CreateClientAdresse (ClientAdresse.cs:22-47) : ligne = numero, complement, type de voie, nom de voie
     /// (« . » si vide), puis « BP » ; localite suivie de « CEDEX » ; type P ; la premiere adresse d'un client est celle par defaut. Le
-    /// libelle du type de voie vient de ref.TypeVoie (LibelleEcran) quand la base la porte, sinon son code. Partage avec le
+    /// libelle du type de voie vient de ref.TypeVoie (Libelle) quand la base la porte, sinon son code. Partage avec le
     /// client divers de la facture d'un depot (FacturationV2.cs).
     /// </summary>
     // fix-ok: extraction, pas un correctif -- l'adresse du client de CreerClientAsync sortie telle quelle (memes colonnes, meme ordre)
@@ -559,7 +559,7 @@ internal static class CreationPcV2
         await using (var t = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'ref.TypeVoie') IS NULL THEN 0 ELSE 1 END)", ct))
             if (await t.ReadAsync(ct)) typesVoie = t.GetBoolean(0);
         var libelleVoie = typesVoie
-            ? "(SELECT TOP (1) tv.LibelleEcran FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)"
+            ? "(SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)"
             : "a.TypeVoie";
         Dictionary<string, object?> adresse;
         await using (var r = await geste.LireAsync($"""

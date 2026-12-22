@@ -525,8 +525,8 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     private static async Task<List<Defendeur>> DefendeursAsync(GesteEnCours geste, Pc pc, CancellationToken ct)
     {
         var civilites = new List<(string Developpe, string Simplifie)>();
-        await using (var r = await geste.LireAsync("SELECT EditionDeveloppee, EditionSimplifiee FROM ref.Civilite", ct))
-            while (await r.ReadAsync(ct)) civilites.Add((FormeLigne.Texte(r, "EditionDeveloppee"), FormeLigne.Texte(r, "EditionSimplifiee")));
+        await using (var r = await geste.LireAsync("SELECT LibelleDeveloppe, LibelleEdition FROM ref.Civilite", ct))
+            while (await r.ReadAsync(ct)) civilites.Add((FormeLigne.Texte(r, "LibelleDeveloppe"), FormeLigne.Texte(r, "LibelleEdition")));
         // La designation sans sa civilite (Instance.cs:1449-1455) : la premiere civilite qui la commence, developpee puis simplifiee.
         string SansCivilite(string designation)
         {

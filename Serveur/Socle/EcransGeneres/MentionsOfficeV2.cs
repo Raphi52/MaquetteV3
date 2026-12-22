@@ -203,7 +203,7 @@ internal static partial class MentionsOfficeV2
             jointe is { } j ? await Valeur(geste, "SELECT PRCLL_NOM_AFFAIRE FROM v2.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL = @v", j.ToString(CultureInfo.InvariantCulture), ct) : null,
             await DeveloppeAsync(geste, "v2.LIEN_PRINCIPALE", "R_LIENPRINCI", lien, ct),
             inscritRm, await SirenAsync(geste, dossier, nonInscrit, ct), await VilleGreffeAsync(geste, ct), dossier is not null,
-            categorie.Length == 0 ? "" : await Valeur(geste, "SELECT EditionDeveloppee FROM ref.CategorieJuridique WHERE Code = @v", categorie, ct),
+            categorie.Length == 0 ? "" : await Valeur(geste, "SELECT LibelleDeveloppe FROM ref.CategorieJuridique WHERE Code = @v", categorie, ct),
             await PremierDirigeantAsync(geste, idPc, dirigeants, ct),
             idAdresse is { } a ? (await EditionsEvenement.BlocAdresseAsync(geste, a, ct)).Replace("|", "\r\n", StringComparison.Ordinal) : "",
             idAdresse is { } a2 ? await EditionsEvenement.AdresseSurUneLigneAsync(geste, a2, ct) ?? "" : "",
@@ -441,9 +441,9 @@ internal static partial class MentionsOfficeV2
 
     private static async Task<string> CiviliteAsync(GesteEnCours geste, string civilite, CancellationToken ct)
     {
-        if (civilite.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionDeveloppee")) return "";
-        await using var r = await geste.LireAsync("SELECT EditionDeveloppee FROM ref.Civilite WHERE Code = @c", ct, new SqlParameter("@c", civilite));
-        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "EditionDeveloppee").Trim() : "";
+        if (civilite.Length == 0 || !(await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleDeveloppe")) return "";
+        await using var r = await geste.LireAsync("SELECT LibelleDeveloppe FROM ref.Civilite WHERE Code = @c", ct, new SqlParameter("@c", civilite));
+        return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "LibelleDeveloppe").Trim() : "";
     }
 
     private static async Task<string?> MissionAsync(GesteEnCours geste, string? mission, CancellationToken ct)
@@ -471,12 +471,12 @@ internal static partial class MentionsOfficeV2
             (typeVoie, nomVoie, suite, bp, cp) = (T(r, "TypeVoie").Trim(), T(r, "NomVoie"), T(r, "SuiteAdresse"), T(r, "BoitePostale"), T(r, "CodePostal"));
             (localite, cedex, pays, insee) = (T(r, "Localite"), T(r, "Cedex"), T(r, "Pays").Trim(), T(r, "CodeInsee").Trim());
         }
-        var developpeVoie = typeVoie.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeVoie", ct)).Contains("EditionDeveloppee")
-            ? await Valeur(geste, "SELECT EditionDeveloppee FROM ref.TypeVoie WHERE Code = @v", typeVoie, ct) : "";
+        var developpeVoie = typeVoie.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeVoie", ct)).Contains("LibelleDeveloppe")
+            ? await Valeur(geste, "SELECT LibelleDeveloppe FROM ref.TypeVoie WHERE Code = @v", typeVoie, ct) : "";
         var commune = insee.Length > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.Commune", ct)).Contains("NomMinuscule")
             ? await Valeur(geste, "SELECT TOP (1) NomMinuscule FROM ref.Commune WHERE CodeInsee = @v", insee, ct) : "";
-        var libellePays = pays.Length > 0 && pays != "FRA" && (await EditionsV2.ColonnesAsync(geste, "ref.Pays", ct)).Contains("LibelleEcran")
-            ? await Valeur(geste, "SELECT LibelleEcran FROM ref.Pays WHERE Code = @v", pays, ct) : "";
+        var libellePays = pays.Length > 0 && pays != "FRA" && (await EditionsV2.ColonnesAsync(geste, "ref.Pays", ct)).Contains("Libelle")
+            ? await Valeur(geste, "SELECT Libelle FROM ref.Pays WHERE Code = @v", pays, ct) : "";
         return AdresseBodacc(special, valeurSpecial, pre, numero, complement, developpeVoie, nomVoie, suite, bp, cp, commune, localite, cedex, libellePays);
     }
 

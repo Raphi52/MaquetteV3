@@ -49,7 +49,7 @@ public static partial class AdressesCommandesWeb
         await using var r = await Lire("""
             SELECT g.Code FROM ref.Greffe g
             WHERE g.Code <> @greffe AND ISNULL(g.Etat,'') <> '0'
-              AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe a WHERE a.AncienCode=g.Code AND a.NouveauCode=@greffe)
+              AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe a WHERE a.Code=g.Code AND a.NouveauCode=@greffe)
             """,new SqlParameter("@greffe",greffe));
         while (await r.ReadAsync(ct))
             if (aVerifier.Contains(r.GetString(0).Trim())) return false;
@@ -127,7 +127,7 @@ public static partial class AdressesCommandesWeb
         else
         {
             await using var r = await LectureV2.LireAsync(cn, """
-                SELECT DISTINCT a.NomVoie, COALESCE(t.LibelleEcran,a.TypeVoie) AS Genre
+                SELECT DISTINCT a.NomVoie, COALESCE(t.Libelle,a.TypeVoie) AS Genre
                 FROM rec.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
                 WHERE a.CodeInsee=@commune AND a.CodePostal=@cp AND (a.Pays IS NULL OR a.Pays='FRA')
                   AND a.NomVoie IS NOT NULL AND a.TypeVoie IS NOT NULL AND a.EstInconnue=0
@@ -154,7 +154,7 @@ public static partial class AdressesCommandesWeb
         var sql = $"""
             SELECT c.CMDWB_ETAT, c.CMDWB_NOM_REQUERANT, c.CMDWB_ID_ADRBS_CORRIGEE, c.CMDWB_FLUX,
                    a.Id, a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.PreAdresse, a.SuiteAdresse,
-                   a.BoitePostale, a.CodePostal, a.Localite, a.Pays, t.LibelleEcran AS Genre,
+                   a.BoitePostale, a.CodePostal, a.Localite, a.Pays, t.Libelle AS Genre,
                    p.CodeDeuxLettres AS Iso2
             FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
             LEFT JOIN rec.Adresse a ON a.Id=COALESCE(c.CMDWB_ID_ADRBS_CORRIGEE,c.CMDWB_ID_ADRBS)
@@ -224,8 +224,8 @@ public static partial class AdressesCommandesWeb
         if (!await AutoriseAsync(cn,agent,greffe,ct) || await SourceAsync(cn,id,greffe,null,ct) is not { } s) return null;
         var pays = new List<PaysLivraison>();
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT Code, LibelleEcran, EstCee, CodeDeuxLettres FROM ref.Pays
-            WHERE EstUtilisableEnSaisie=1 AND LibelleEcran IS NOT NULL ORDER BY LibelleEcran
+            SELECT Code, Libelle, EstCee, CodeDeuxLettres FROM ref.Pays
+            WHERE EstActif=1 AND Libelle IS NOT NULL ORDER BY Libelle
             """,ct);
         while (await r.ReadAsync(ct))
             pays.Add(new(r.GetString(0).Trim(),r.GetString(1).Trim(),r[2] is true,Texte(r,"CodeDeuxLettres")));
@@ -284,7 +284,7 @@ public static partial class AdressesCommandesWeb
             if (!France(a.Pays))
             {
                 await using var pays = await geste.LireAsync("""
-                    SELECT 1 FROM ref.Pays WHERE Code=@p AND EstUtilisableEnSaisie=1 AND LibelleEcran IS NOT NULL
+                    SELECT 1 FROM ref.Pays WHERE Code=@p AND EstActif=1 AND Libelle IS NOT NULL
                     """,ct,new SqlParameter("@p",a.Pays));
                 if (!await pays.ReadAsync(ct)) return IssueGeste.Refuser("Ce pays n'est pas dans le référentiel des pays.");
             }

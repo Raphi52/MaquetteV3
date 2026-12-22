@@ -7,15 +7,13 @@
 IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DLGRC') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DLGRC int NULL;
 IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DSRCS') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DSRCS int NULL;
 
--- Les references, aux libelles de RIG_DEV pour les natures (NATURE_DILIGENCE lue le 26/11/2026). Les codes d'etat « Z » et
--- « R » sont propres a ce jeu : les diligences des autres jeux n'en prennent pas le libelle.
-INSERT INTO rcs.NatureDiligence (Code, LibelleEcran) VALUES
+-- Les references, aux libelles de RIG_DEV pour les natures (NATURE_DILIGENCE lue le 26/11/2026). L'etat de relance « 5 » (A faire
+-- 3eme phase) n'est porte que par ce jeu : la recherche par etat ne rend que la diligence 1313101.
+INSERT INTO rcs.NatureDiligence (Code, Libelle) VALUES
     ('AIMPA', 'Alerte immatriculation A principale'), ('JMOAP', 'Injonction modification A principal'),
     ('RIMBS', 'Relance immatriculation B second');
-INSERT INTO rcs.EtatDiligence (Code, LibelleEcran) VALUES ('Z', 'En cours du banc lot 3');
-INSERT INTO rcs.EtatRelance (Code, LibelleEcran) VALUES ('R', 'Relance du banc lot 3');
-INSERT INTO rcs.ParametreDiligence (Id, AEditionsDifferees, NonDistribue, AAstreinte, TauxAstreinte, Npai)
-    VALUES (1313301, 0, 1, 1, 12.50, 0);
+SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligence (Id, AEditionsDifferees, NonDistribue, AAstreinte, TauxAstreinte, Npai)
+    VALUES (1313301, 0, 1, 1, 12.50, 0); SET IDENTITY_INSERT rcs.ParametreDiligence OFF;
 
 -- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant) et l'action de la diligence 1313101 ; l'action 1313003
 -- n'a pas de dossier.
@@ -42,13 +40,15 @@ SET IDENTITY_INSERT rec.ActionRegistre OFF;
 -- 1313102 sans action, par un exercice (dossier 1313002, la branche EXERCICE de GetDiligencesRcsByDossier) : « Sans relance ».
 -- 1313103 : son action n'a pas de dossier, aucun exercice : ecartee -- jumeau retenu : 1313101.
 EXEC sp_executesql N'
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+INSERT INTO rcs.MotifDiligence (Code) VALUES (''M1''), (''ABCDE'');
+INSERT INTO rcs.TypeRelance (Code) VALUES (''RIMM'');
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
     OrigineInformation, MotifDiligence, DateRegularisation, ValeurAttendue, IdParametreDiligence) VALUES
-    (1313101, 1313001, ''AIMPA'', ''Z'', ''R'', ''GRF'', ''M1'', NULL, ''Un extrait'', 1313301),
-    (1313102, NULL, ''JMOAP'', ''Z'', NULL, NULL, NULL, ''20260115'', NULL, NULL),
-    (1313103, 1313003, ''AIMPA'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL),
-    (1313104, 1313004, ''JMOAP'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL),
-    (1313105, 1313004, ''JMOAP'', ''Z'', NULL, NULL, NULL, NULL, NULL, NULL);
+    (1313101, 1313001, ''AIMPA'', ''1'', ''5'', ''GRF'', ''M1'', NULL, ''Un extrait'', 1313301),
+    (1313102, NULL, ''JMOAP'', ''1'', NULL, NULL, NULL, ''20260115'', NULL, NULL),
+    (1313103, 1313003, ''AIMPA'', ''1'', NULL, NULL, NULL, NULL, NULL, NULL),
+    (1313104, 1313004, ''JMOAP'', ''1'', NULL, NULL, NULL, NULL, NULL, NULL),
+    (1313105, 1313004, ''JMOAP'', ''1'', NULL, NULL, NULL, NULL, NULL, NULL); SET IDENTITY_INSERT rcs.Diligence OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DLGRC, EXRCC_ID_DSRCS) VALUES (1313401, ''20251231'', 1313102, 1313002);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES
-    (1313201, 1313101, 1, ''20260201'', ''20260301'', ''RIMM''), (1313202, 1313101, 2, ''20260305'', NULL, ''RIMM'');';
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES
+    (1313201, 1313101, 1, ''20260201'', ''20260301'', ''RIMM''), (1313202, 1313101, 2, ''20260305'', NULL, ''RIMM''); SET IDENTITY_INSERT rcs.Relance OFF;';

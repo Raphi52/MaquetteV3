@@ -76,7 +76,7 @@ public static class AvisAdmissionCreance
     {
         var fonctions = string.Join(", ", FonctionsMandataire.Select(f => $"'{f}'"));
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (1) ISNULL(m.MNDPC_CIVILITE, ''), ISNULL(cv.EditionAbregee, ''), ISNULL(m.MNDPC_NOM, ''), ISNULL(m.MNDPC_COMPLEMENT_NOM, '')
+            SELECT TOP (1) ISNULL(m.MNDPC_CIVILITE, ''), ISNULL(cv.LibelleAbrege, ''), ISNULL(m.MNDPC_NOM, ''), ISNULL(m.MNDPC_COMPLEMENT_NOM, '')
             FROM v2.GERER_PC AS g
             JOIN v2.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC
             LEFT JOIN ref.Civilite AS cv ON cv.Code = m.MNDPC_CIVILITE

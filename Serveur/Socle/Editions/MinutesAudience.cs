@@ -220,7 +220,7 @@ public static class MinutesAudience
                 SELECT ga.Prenom AS Prenom, ga.Nom AS Nom, CAST(1 AS bit) AS Siege
                 FROM ref.GreffierAssermente AS ga
                 INNER JOIN ref.Civilite AS cv ON cv.Code = ga.Civilite
-                INNER JOIN v2.COMPOSITION ON ga.IdV2 = CMPST_ID_GRASS
+                INNER JOIN v2.COMPOSITION ON ga.Id = CMPST_ID_GRASS
                 INNER JOIN pcol.AppelAffaire AS aa ON CMPST_ID_CMAUD = aa.IdComposition
                 INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
                 WHERE DCJDC_ID_DCJDC = @dj

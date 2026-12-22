@@ -49,7 +49,7 @@ SET IDENTITY_INSERT rec.ActionRegistre OFF;
 
 EXEC sp_executesql N'
 -- Une diligence par dossier (meme identifiant que le dossier et son action).
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
     DateRegularisation) VALUES
     (1100401, 1100401, ''SDCA'', ''1'', ''1'', NULL),   -- « A faire 1ere relance » : a relancer
     (1100402, 1100402, ''SDCA'', ''1'', ''2'', NULL),   -- relance 1 envoyee, delai en cours
@@ -66,9 +66,9 @@ INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, Etat
     (1100413, 1100413, ''SASSOSCI'', ''1'', ''1'', NULL), -- autre surveillance : ecartee (jumeau de 401)
     -- close regularisee, etat relance 6 (« 3eme phase faite ») mais AUCUNE ligne RELANCE_RCS : la relance est envoyee
     -- (l''etat de la diligence fait foi) -- jumeau 410 (etat 0, sans relance : en cours)
-    (1100414, 1100414, ''SDCA'', ''9'', ''6'', DATEADD(DAY, -1, @aujourdhui));
+    (1100414, 1100414, ''SDCA'', ''9'', ''6'', DATEADD(DAY, -1, @aujourdhui)); SET IDENTITY_INSERT rcs.Diligence OFF;
 
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee) VALUES
     (1100421, 1100402, 1, DATEADD(DAY, -10, @aujourdhui), DATEADD(DAY, 20, @aujourdhui), ''S'', NULL, 0),
     (1100422, 1100403, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 1),
@@ -82,7 +82,7 @@ INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     (1100430, 1100411, 1, DATEADD(DAY, -70, @aujourdhui), DATEADD(DAY, -40, @aujourdhui), ''S'', NULL, 0),
     (1100431, 1100411, 2, DATEADD(DAY, -15, @aujourdhui), NULL, ''IDCA'', 1100499, 0),
     (1100432, 1100412, 1, DATEADD(DAY, -70, @aujourdhui), DATEADD(DAY, -40, @aujourdhui), ''S'', NULL, 0),
-    (1100433, 1100412, 2, DATEADD(DAY, -15, @aujourdhui), NULL, ''IDCA'', NULL, 0);
+    (1100433, 1100412, 2, DATEADD(DAY, -15, @aujourdhui), NULL, ''IDCA'', NULL, 0); SET IDENTITY_INSERT rcs.Relance OFF;
 
 -- Les exercices relances (EXRCC_ID_DLGRC) ; 1100445 porte la demande de reclamation.
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
@@ -168,10 +168,10 @@ IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_MAQUETTE') IS NULL ALTER TABLE v
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DATE_PRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DATE_PRE_GENERATION datetime NULL;
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_OBSERVATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_OBSERVATION varchar(max) NULL;
 INSERT INTO rcs.NatureDiligence (Code) SELECT 'SDCA' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence WHERE Code = 'SDCA');
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, CodeParametre, Valeur)
-VALUES (1800591, 'SDCA', 'RSURV', NULL, 'EditionListAspose', '1'), (1800592, 'SDCA', 'RSURV', NULL, 'CodeParamEditionListAspose', 'LRNDCA_1_LIST_IMP'),
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur, Niveau)
+SELECT v.*, 'Nature' FROM (VALUES (1800591, 'SDCA', 'RSURV', NULL, 'EditionListAspose', '1'), (1800592, 'SDCA', 'RSURV', NULL, 'CodeParamEditionListAspose', 'LRNDCA_1_LIST_IMP'),
        (1800593, 'SDCA', 'RSURV', NULL, 'TypeDossier', 'B,D'), (1800594, 'SDCA', 'RSURV', NULL, 'DelaiSupplementaire', '15'),
-       (1800595, 'SDCA', 'RSURV', NULL, 'JusquaCeJourOuPeriode', '0');
+       (1800595, 'SDCA', 'RSURV', NULL, 'JusquaCeJourOuPeriode', '0')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
 VALUES ('LRNDCA_1_LIST_IMP', N'Liste des dossiers pour relance pour non dépôt DCA', N'Liste dossiers 1ere relance DCA', 'LOT2_SDCA_1_LST_DOSS', 'FUSION_ASPOSE');
 
@@ -212,17 +212,17 @@ UPDATE v2.EXERCICE SET EXRCC_DEPOSE = 1, EXRCC_NON_APPROBATION_COMPTES = 0, EXRC
 -- est radie, 1800403 a son exercice depose -- aucun n''est du. 1800404 est du (etat relance 2, relance 1 echue) mais porte
 -- deja une relance 2 : le geste le refuse au message de RIG v2. 1800405 (lot 5 du plan-0b5d53ce) est 403 a l''identique, mais sa
 -- forme juridique n''impose jamais le depot (« 0 ») : la requete SDCA / RSURV / 2 de RIG_DEV l''ecarte (INSCRIT_PM, plus bas).
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
     (1800401, 1800401, ''SDCA'', ''1'', ''2''), (1800402, 1800402, ''SDCA'', ''1'', ''2''),
-    (1800403, 1800403, ''SDCA'', ''1'', ''2''), (1800404, 1800404, ''SDCA'', ''1'', ''2''), (1800405, 1800405, ''SDCA'', ''1'', ''2'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
+    (1800403, 1800403, ''SDCA'', ''1'', ''2''), (1800404, 1800404, ''SDCA'', ''1'', ''2''), (1800405, 1800405, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee, Auteur, Intervenant) VALUES
     (1800421, 1800401, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800422, 1800402, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800423, 1800403, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800424, 1800404, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''),
     (1800425, 1800404, 2, DATEADD(DAY, -1, @aujourdhui), DATEADD(DAY, 14, @aujourdhui), ''S'', NULL, 0, ''4'', ''1''),
-    (1800426, 1800405, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1'');
+    (1800426, 1800405, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA) VALUES
     (1800441, ''20241231'', 1800401, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''22''),
@@ -235,11 +235,11 @@ INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT
 
 -- Les reglages de RIG_DEV pour les relances 2 et 3 des SDCA (NATURE_DILIGENCE_PARAM, ids 5, 7, 13, 9, 10, 14, lus le
 -- 26/11/2026) et leurs parametres d''edition (PARAMETRE_EDITION LOT2_MDDCA, LOT2_APDCA, meme jour).
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre,
-    CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1800451, ''SDCA'', ''RSURV'', 2, ''CodeParamEdition'', ''LOT2_MDDCA''), (1800452, ''SDCA'', ''RSURV'', 2, ''DelaiRelance'', ''Jour=15''),
     (1800453, ''SDCA'', ''RSURV'', 2, ''FileImpression'', ''AMIRCSRBE''), (1800454, ''SDCA'', ''RSURV'', 3, ''CodeParamEdition'', ''LOT2_APDCA''),
-    (1800455, ''SDCA'', ''RSURV'', 3, ''DelaiRelance'', ''Jour=15''), (1800457, ''SDCA'', ''RSURV'', 3, ''FileImpression'', ''AMIRCSRBE'');
+    (1800455, ''SDCA'', ''RSURV'', 3, ''DelaiRelance'', ''Jour=15''), (1800457, ''SDCA'', ''RSURV'', 3, ''FileImpression'', ''AMIRCSRBE'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP) VALUES
     (''LOT2_MDDCA'', ''Relance Greffe MD DCA'', 1, 0, NULL), (''LOT2_APDCA'', ''Relance Greffe AP DCA'', 1, 0, NULL);',
     N'@aujourdhui datetime', @aujourdhui;
@@ -307,8 +307,8 @@ INSERT INTO v2.DIRIGEANT_PM (DRGPM_ID_DRGPM, DRGPM_ID_DRGNT, DRGPM_FORME_JURIDIQ
 INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT) VALUES (1800583, 1800583);
 -- La diligence close de l''exercice 2023 de 502 (etat 8) et la diligence en cours deja relancee de 510 (etat relance 2), sans action :
 -- elles ne sont pas des lignes de cet ecran (il lit le dossier par l''action), l''ecran « Diligences » les lit par l''exercice.
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
-    (1800562, NULL, ''SDCA'', ''8'', ''2''), (1800560, NULL, ''SDCA'', ''1'', ''2'');
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+    (1800562, NULL, ''SDCA'', ''8'', ''2''), (1800560, NULL, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA) VALUES
     (1800541, ''20241231'', 1800501, NULL, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''00''),
@@ -327,14 +327,14 @@ INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXR
     (1800554, ''20241231'', 1800512, NULL, NULL, 0, 0, DATEADD(DAY, -200, @aujourdhui), ''00'');
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION) VALUES
     (1800559, 1800509, ''2601800559'', ''W'', ''DCA'', DATEADD(DAY, -2, @aujourdhui));
-INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, IdExercice, ExclueLe, IdUtilisateur) VALUES
-    (1800561, 1800511, ''SDCA'', 1800551, @aujourdhui, 1);
+SET IDENTITY_INSERT rcs.DiligenceExclue ON; INSERT INTO rcs.DiligenceExclue (Id, IdDossier, NatureDiligence, IdExercice, ExclueLe) VALUES
+    (1800561, 1800511, ''SDCA'', 1800551, @aujourdhui); SET IDENTITY_INSERT rcs.DiligenceExclue OFF;
 -- Les reglages de RIG_DEV de la relance 1 SDCA (NATURE_DILIGENCE_PARAM ids 2, 3, 12) et son parametre d''edition (PARAMETRE_EDITION
 -- LOT2_RGDCA « Relance Greffe RG DCA », recto verso, FUSION_RIG), lus le 26/11/2026.
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre,
-    CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1800571, ''SDCA'', ''RSURV'', 1, ''CodeParamEdition'', ''LOT2_RGDCA''), (1800572, ''SDCA'', ''RSURV'', 1, ''DelaiRelance'', ''Mois=1''),
-    (1800573, ''SDCA'', ''RSURV'', 1, ''FileImpression'', ''AMIRCSRBE'');
+    (1800573, ''SDCA'', ''RSURV'', 1, ''FileImpression'', ''AMIRCSRBE'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
     PRMED_TYPE_GENERATION) VALUES (''LOT2_RGDCA'', ''Relance Greffe RG DCA'', 1, 0, NULL, ''FUSION_RIG'');',
     N'@aujourdhui datetime', @aujourdhui;
@@ -372,13 +372,13 @@ SET IDENTITY_INSERT rec.ActionRegistre OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION)
 SELECT v.Id, ''D18A'', NULL FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
-SELECT v.Id + 60, v.Id, ''SDCA'', ''1'', ''2'' FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
+SELECT v.Id + 60, v.Id, ''SDCA'', ''1'', ''2'' FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)
 SELECT v.Id + 80, v.Id + 60, 1, DATEADD(DAY, -31, @aujourdhui), CASE WHEN v.Id = 1800603 THEN @aujourdhui ELSE DATEADD(DAY, -1, @aujourdhui) END,
        ''S'', NULL, 0, ''3'', ''1''
-FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id);
+FROM (VALUES (1800601), (1800602), (1800603), (1800604)) AS v (Id); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA) VALUES
     (1800641, ''20231231'', 1800601, 1800661, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22''),
@@ -414,13 +414,13 @@ SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1800605, 1800605, NULL, 'SDCA', '1', '2', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 EXEC sp_executesql N'
-UPDATE ref.FormeJuridique SET EditionAbregee = ''SAS'', EstMasculin = 0, AComptaC = 0 WHERE Code = ''D18A'';
+UPDATE ref.FormeJuridique SET LibelleAbrege = ''SAS'', EstMasculin = 0, AComptaC = 0 WHERE Code = ''D18A'';
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES (1800605, ''D18A'', NULL, ''INJ EPSILON'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800695, 1800696, 1800605, ''SPM'', 0);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1800665, 1800605, ''SDCA'', ''1'', ''2'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1800665, 1800605, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)
-VALUES (1800685, 1800665, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1'');
+VALUES (1800685, 1800665, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
 VALUES (1800645, ''20231231'', 1800605, 1800665, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22'');
@@ -459,18 +459,18 @@ INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1800698, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT ZETA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
 SET IDENTITY_INSERT rec.Adresse OFF;
 EXEC sp_executesql N'
-INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, EditionAbregee, EstMasculin,
+INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleAbrege, EstMasculin,
     AComptaC, SiegeEtranger) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
     (1800606, ''D18E'', NULL, ''INJ ZETA''), (1800608, ''D18A'', NULL, ''INJ THETA'');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME, ETBLS_NUM_ORDRE) VALUES
     (1800697, 1800697, 1800606, ''SPM'', 0, 1), (1800698, 1800698, 1800606, ''EC'', 0, 2);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
-    (1800666, 1800606, ''SDCA'', ''1'', ''2''), (1800667, 1800607, ''SDCA'', ''1'', ''2''), (1800668, 1800608, ''SDCA'', ''1'', ''2'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+    (1800666, 1800606, ''SDCA'', ''1'', ''2''), (1800667, 1800607, ''SDCA'', ''1'', ''2''), (1800668, 1800608, ''SDCA'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)
 SELECT v.Id, v.Id - 20, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''
-FROM (VALUES (1800686), (1800687), (1800688)) AS v (Id);
+FROM (VALUES (1800686), (1800687), (1800688)) AS v (Id); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
 SELECT v.Id, ''20231231'', v.Id - 40, v.Id + 20, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22''
@@ -522,7 +522,7 @@ INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1800787, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT MU', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
 SET IDENTITY_INSERT rec.Adresse OFF;
 EXEC sp_executesql N'
-INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, EditionAbregee, EstMasculin,
+INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleAbrege, EstMasculin,
     AComptaC, SiegeEtranger) VALUES (''D18F'', NULL, ''1'', ''SA'', 0, 0, ''2'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES
     (1800609, ''D18F'', NULL, ''INJ IOTA''), (1800610, ''D18F'', NULL, ''INJ KAPPA''), (1800611, ''D18A'', NULL, ''INJ LAMBDA''),
@@ -532,12 +532,12 @@ INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ET
     (1800783, 1800783, 1800610, ''SPM'', 0, 1, NULL), (1800784, 1800784, 1800610, ''EC'', 0, 2, NULL),
     (1800785, 1800785, 1800611, ''EC'', 0, 1, NULL),
     (1800786, 1800786, 1800612, ''SPM'', 0, 1, ''9999''), (1800787, 1800787, 1800612, ''EC'', 0, 2, NULL);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
-SELECT v.Id + 100, v.Id, ''SDCA'', ''1'', ''2'' FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance)
+SELECT v.Id + 100, v.Id, ''SDCA'', ''1'', ''2'' FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance,
     IdInstance, EstFacturee, Auteur, Intervenant)
 SELECT v.Id + 120, v.Id + 100, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @aujourdhui), ''S'', NULL, 0, ''3'', ''1''
-FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id);
+FROM (VALUES (1800609), (1800610), (1800611), (1800612)) AS v (Id); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA, EXRCC_DEPOSE,
     EXRCC_NON_APPROBATION_COMPTES, EXRCC_LIMITE_DEPOT, EXRCC_ETAT_DCA)
 SELECT v.Id + 140, ''20231231'', v.Id, v.Id + 100, NULL, 0, 0, DATEADD(DAY, -500, @aujourdhui), ''22''

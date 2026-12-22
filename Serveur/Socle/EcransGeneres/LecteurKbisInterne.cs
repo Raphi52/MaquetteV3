@@ -60,7 +60,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
     // L'extrait d'UN dossier (@id) : une ligne, chaque table de RIG v2 par OUTER APPLY (absente : ses colonnes vides).
     private const string RequeteKbis = $"""
         SELECT s.Siren, s.DateImmatriculation, COALESCE(NULLIF(LTRIM(RTRIM(pm.INSPM_DENOMINATION_STATUT)), ''), {Designation}) AS Denomination,
-               COALESCE(fj.LibelleEcran, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS Forme,
+               COALESCE(fj.Libelle, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS Forme,
                cp.CPTL_MONTANT, cp.CPTL_VARIABLE, cp.CPTL_MONNAIE,
                et.ETBLS_CODE_GREFFE, et.ETBLS_DATE_DEBUT, {LecteurDossierRcs.Adresse} AS Adresse,
                COALESCE(ofd.R_ORIGINEFON_LIBELLE_ECRAN, et.ETBLS_ORIGINE_FONDS) AS Origine,

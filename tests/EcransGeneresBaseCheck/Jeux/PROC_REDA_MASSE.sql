@@ -27,14 +27,14 @@ INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, TailleChron
 -- 3), 2000805 et 2000806 prononcees au MEME appel (ecartees : « 1 seul prononcé »), 2000807 ordonnance de l'instance de l'appel 6, sans
 -- prononce, type « avec rédaction » (retenue), 2000808 en revision sans delibere (refus), 2000809 brouillon d'un type sans serie (refus).
 EXEC sp_executesql N'
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000801, ''1990-07-18'', ''09:30'', 1, ''AUD'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000801, ''1990-07-18'', ''09:30'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE)
 SELECT n, ''2026RM2'' + RIGHT(CONVERT(varchar(7), n), 4), ''REDA '' + CHAR(64 + n - 2000800), ''CX'' FROM (VALUES (2000801), (2000802), (2000803), (2000804),
     (2000805), (2000806), (2000808), (2000809)) AS x (n);
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES
     (2000801, 2000801, 1, 2000801, ''1'', ''''), (2000802, 2000802, 2, 2000801, ''2'', ''''), (2000803, 2000803, 3, 2000801, ''3'', ''''), (2000804, 2000804, 4, 2000801, ''4'', ''''),
     (2000805, 2000805, 5, 2000801, ''5'', ''''), (2000806, 2000806, 6, 2000801, ''6'', ''''), (2000808, 2000808, 7, 2000801, ''7'', ''''), (2000809, 2000809, 8, 2000801, ''8'', ''''),
-    (2000810, 2000801, 9, 2000801, ''9'', '''');
+    (2000810, 2000801, 9, 2000801, ''9'', ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
                                     DCJDC_CAT_DECISION, DCJDC_NUM_REPERTOIRE, DCJDC_ID_APPAF_PRONONCER, DCJDC_ID_APPAF_DELIBERER) VALUES
     (2000801, 2000801, 1, ''1990-07-01'', NULL, ''RMJUG20'', ''1'', ''J'', NULL, 2000801, 2000810),
@@ -53,9 +53,9 @@ SELECT n, ''REDA_DECI_JUD'', n, ''MODRM20'' FROM (VALUES (2000801), (2000803), (
 -- 2000802, neuf jours avant le jour du banc, et sa decision 2000810 (brouillon, avec son document REDA : hors de « Signature
 -- électronique »). L'appel n'a pas de type de classement : le retour d'audience ne le lit pas.
 EXEC sp_executesql N'
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000802, DATEADD(day, -9, @aujourdhui), ''09:30'', 1, ''AUD'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000802, DATEADD(day, -9, @aujourdhui), ''09:30'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE) VALUES (2000810, ''2026RM20810'', ''REDA J'', ''CX'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES (2000811, 2000810, 1, 2000802, ''1'', '''');
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES (2000811, 2000810, 1, 2000802, ''1'', ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
                                     DCJDC_CAT_DECISION, DCJDC_NUM_REPERTOIRE, DCJDC_ID_APPAF_PRONONCER, DCJDC_ID_APPAF_DELIBERER)
 VALUES (2000810, 2000810, 1, DATEADD(day, -9, @aujourdhui), NULL, ''RMJUG20'', ''1'', ''J'', NULL, 2000811, 2000811);
@@ -81,7 +81,7 @@ INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R
 VALUES (''RMEVE20'', ''Jugement à événement du banc'', ''JGRMX'', 0, ''RMEP20'');
 INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, TailleChrono, Debut, Chrono) VALUES (''JGRMX'', 1990, 198, ''AQC'', 2, 5, 1, 1);
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE) VALUES (2000812, ''2026RM20812'', ''REDA L'', ''CX'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES (2000812, 2000812, 10, 2000801, ''10'', '''');
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES (2000812, 2000812, 10, 2000801, ''10'', ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
                                     DCJDC_CAT_DECISION, DCJDC_NUM_REPERTOIRE, DCJDC_ID_APPAF_PRONONCER, DCJDC_ID_APPAF_DELIBERER)
 VALUES (2000812, 2000812, 1, ''1990-07-17'', ''1990-07-17'', ''RMEVE20'', ''2'', ''J'', ''9019800001'', 2000812, 2000812);
@@ -114,12 +114,12 @@ WHERE NOT EXISTS (SELECT 1 FROM v2.MODELE_DOCUMENT AS m WHERE m.MDDCM_CODE_MODEL
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_DECISION_AVEC_REDACTION,
                               R_TYPEDECISI_CODE_MODELE_DOC) VALUES (''RMGEN20'', ''Jugement à modèle du banc'', ''JGRMX'', 1, ''MODRM20''),
     (''RMNOMOD20'', ''Jugement sans modèle du banc'', ''JGRMX'', 1, NULL);
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000813, ''1990-07-19'', ''09:30'', 1, ''AUD'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (2000813, ''1990-07-19'', ''09:30'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE)
 SELECT n, ''2026RM2'' + RIGHT(CONVERT(varchar(7), n), 4), ''REDA GEN '' + CHAR(64 + n - 2000812), ''CX''
 FROM (VALUES (2000813), (2000814), (2000815), (2000816), (2000817), (2000818)) AS x (n);
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement)
-SELECT n, n, n - 2000812, 2000813, CONVERT(varchar(5), n - 2000812), '''' FROM (VALUES (2000813), (2000814), (2000815), (2000816), (2000817), (2000818)) AS x (n);
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement)
+SELECT n, n, n - 2000812, 2000813, CONVERT(varchar(5), n - 2000812), '''' FROM (VALUES (2000813), (2000814), (2000815), (2000816), (2000817), (2000818)) AS x (n); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
                                     DCJDC_CAT_DECISION, DCJDC_NUM_REPERTOIRE, DCJDC_ID_APPAF_PRONONCER, DCJDC_ID_APPAF_DELIBERER, DCJDC_ETAT_DIFFUSION, DCJDC_ETAT_STABILITE) VALUES
     (2000813, 2000813, 1, ''1990-07-01'', NULL, ''RMGEN20'', ''0'', ''J'', NULL, 2000813, 2000813, ''0'', ''0''),

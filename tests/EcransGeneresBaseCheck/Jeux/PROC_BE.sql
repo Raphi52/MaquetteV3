@@ -35,8 +35,8 @@ INSERT INTO ref.Commune (IdV2, Nom, CodePostal, Departement) VALUES
     (1314901, 'NICE', '06000', '06'), (1314902, 'SAINT DENIS', '93200', '93'), (1314903, 'SAINT DENIS', '97400', '974');
 
 -- Les nationalites, aux valeurs de RIG_DEV (NATIONALITE lue le 26/11/2026) : FRA et ITA utilisables en saisie, ZZZ « autre »
--- qui ne l'est plus (EstUtilisableEnSaisie = 0). Le Répertoire s'en sert aussi (PROC_MODIF_REPER.sql, joue apres).
-INSERT INTO ref.Nationalite (Code, EstUtilisableEnSaisie) VALUES ('FRA', 1), ('ITA', 1), ('ZZZ', 0);
+-- qui ne l'est plus (EstActif = 0). Le Répertoire s'en sert aussi (PROC_MODIF_REPER.sql, joue apres).
+INSERT INTO ref.Nationalite (Code, EstActif) VALUES ('FRA', 1), ('ITA', 1), ('ZZZ', 0);
 
 -- Les beneficiaires. 1314101 ne en France (75, a PARIS : absente de COMMUNE, aucun controle de compatibilite), francais, a
 -- l'adresse rec.Adresse 1312501 (posee par PROC_PARTIES.sql, joue apres ce jeu, avant les gestes) ; 1314102 sans pays

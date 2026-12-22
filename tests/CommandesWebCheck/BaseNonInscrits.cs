@@ -60,11 +60,11 @@ internal static class BancNonInscrits
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_2_IMP', 'Certificat non faillite NI'), ('CNIRC_1_IMP', 'Certificat non inscrit RCS');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau', 'Sceau');
             
-            INSERT INTO ref.Greffe (Code, LibelleEcran, Ville, Etat) VALUES ('9318', 'GTC Banc', 'Banc', '1'), ('9317', 'GTC Ancien', 'Ancien', '1'), ('9999', 'GTC RECETTE', '.', '0'),
+            INSERT INTO ref.Greffe (Code, Libelle, Ville, Etat) VALUES ('9318', 'GTC Banc', 'Banc', '1'), ('9317', 'GTC Ancien', 'Ancien', '1'), ('9999', 'GTC RECETTE', '.', '0'),
                 ('8305', 'GTC Toulon', 'Toulon', '1'), ('7606', 'GTC Le Havre', 'Le Havre', '1');
             INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9318', '9318');
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('38185','GRENOBLE','GRENOBLE','38000','9318',0);
-            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9317', '9318');
+            INSERT INTO ref.AncienCodeGreffe (Code, NouveauCode) VALUES ('9317', '9318');
             """, []);
         async Task Commande(int id, int famille, string produit, string siren, string nom, string? codeGreffe)
             => await sql("""

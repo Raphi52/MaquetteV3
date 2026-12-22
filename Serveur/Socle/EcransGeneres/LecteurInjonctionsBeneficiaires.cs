@@ -106,8 +106,8 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT MAX(dr.DMND_DATE_VALIDATION) AS Rappel FROM v2.DEMANDE AS dr
                      WHERE dr.DMND_ID_DSRCS = s.Id AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
-        WHERE EXISTS (SELECT 1 FROM rcs.ParametreNatureDiligence AS np WHERE np.NatureDiligence = 'SDBE' AND np.CodeProcessus = 'ISURV'
-                      AND np.NumeroOrdre IS NULL AND np.CodeParametre = 'IgnorerExistenceRelance' AND LTRIM(RTRIM(np.Valeur)) = '1')
+        WHERE EXISTS (SELECT 1 FROM rcs.ReglageDiligence AS np WHERE np.Niveau = 'Nature' AND np.NatureDiligence = 'SDBE' AND np.CodeProcessus = 'ISURV'
+                      AND np.Ordre IS NULL AND np.Nom = 'IgnorerExistenceRelance' AND LTRIM(RTRIM(np.Valeur)) = '1')
               AND s.DateRadiation IS NULL AND {SansDiligenceSdbe} AND {ExclusionsIsurv}
         ORDER BY rb.Rappel DESC, s.NumeroGestion
         """;
@@ -142,7 +142,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
 
     private static async Task<bool> NatureParamAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'rcs.ParametreNatureDiligence') IS NULL THEN 0 ELSE 1 END", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'rcs.ReglageDiligence') IS NULL THEN 0 ELSE 1 END", baseGreffe);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 1;
     }
 

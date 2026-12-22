@@ -5,6 +5,8 @@ fichiers (guichet AFFAIRE/DEMANDE compris : 253 lectures dans 156 fichiers à lu
 modèle neuf **par sous-domaines**, tous les lecteurs d'une table ensemble (méthode de `pilote.md` § 5). Ce lot fait le premier,
 **les diligences et relances** (15 tables), et prépare les suivants (import par table, carte commune). Le reste : § 5.
 
+**Ces tables ont été refondues au lot 16 : `rattrapage.md` prime sur les § 1 et 2 ci-dessous.**
+
 ## 1. Ce qui est en place
 
 | Pièce | Fichier |
@@ -58,7 +60,7 @@ lignes et les liens.
    de la relance) n'en ont pas : mesuré sur une base jetable avec ces 7 clés en plus, **0 orphelin** dans la copie (31 contrôles,
    0 rejet), mais les écrans écrivent des codes que RIG v2 n'a jamais bornés (état « 8 » d'une diligence écartée, état de relance
    = 2 × le nombre de relances, type de relance pris dans les réglages du greffe) : une clé changerait le comportement d'un greffe
-   dont la liste diffère. À reprendre après la mesure du vrai volume (lot 11).
+   dont la liste diffère. **Fait au lot 16** : les clés et les `CHECK` sont posés, un code hors liste y entre (`rattrapage.md` § 2).
 4. **Contrats de données gardés en noms V2** : le SQL de RIG v2 que `RechercheSurveillancesV2` joue (recherches des surveillances)
    lit les tables neuves par leurs tables communes à noms V2 (`ModeleNeuf.Tables` dans `EnNomsV3`) ; les requêtes métier rangées
    (`EcrivainRequetesMetier`) passent par `ModeleNeuf.AvecTablesCommunes` ; l'analyse des DCA partie dans une base RIG v2 traduit

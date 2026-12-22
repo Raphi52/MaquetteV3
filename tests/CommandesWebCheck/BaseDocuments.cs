@@ -547,7 +547,7 @@ internal static class BancDocuments
             ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int;
             
             
-            INSERT INTO ref.Pays (Code, CodeDeuxLettres, LibelleEcran, EstUtilisableEnSaisie, EstCee) VALUES ('FRA','FR','France',1,1);
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1);
             """);
         await Sql(SchemaPiece, ("@html",Encoding.UTF8.GetBytes(ModeleBanc)));
         await Sql("IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code=@g) INSERT INTO ref.Greffe (Code) VALUES (@g); UPDATE ref.InformationGreffe SET CodeGreffe=@g", ("@g", Greffe));

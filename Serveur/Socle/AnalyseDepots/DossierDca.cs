@@ -121,7 +121,7 @@ public sealed record DossierDca
     private static readonly string RequeteDossier = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.DateRadiation,
                {LecteurKbisInterne.Designation} AS NomEntreprise, e.CodeNaf AS NafEntreprise,
-               COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.LibelleEcran AS Forme,
+               COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS CodeForme, fj.Libelle AS Forme,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
                pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe

@@ -173,9 +173,9 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         string Adresse(string table, string alias, string colonne) => c.Contains($"{table}.{colonne}") ? AdresseDe($"{alias}.{colonne}") : "CAST(NULL AS varchar(1))";
         // dbo.UniqueSpace : les espaces repetes reduits a un, aux bords retires.
         static string Espaces(string e) => $"LTRIM(RTRIM(REPLACE(REPLACE(REPLACE({e}, ' ', ' ' + CHAR(1)), CHAR(1) + ' ', ''), CHAR(1), '')))";
-        // dbo.FirstUpper(EditionDeveloppee) + ' ' (premiere lettre en majuscule, le reste en minuscules, comme OrganesPc).
-        var civilite = A("ref.Civilite", "EditionDeveloppee")
-            ? "ISNULL(UPPER(LEFT(cv.EditionDeveloppee, 1)) + LOWER(SUBSTRING(cv.EditionDeveloppee, 2, 4000)) + ' ', '')" : "''";
+        // dbo.FirstUpper(LibelleDeveloppe) + ' ' (premiere lettre en majuscule, le reste en minuscules, comme OrganesPc).
+        var civilite = A("ref.Civilite", "LibelleDeveloppe")
+            ? "ISNULL(UPPER(LEFT(cv.LibelleDeveloppe, 1)) + LOWER(SUBSTRING(cv.LibelleDeveloppe, 2, 4000)) + ' ', '')" : "''";
         var prevention = A("v2.INSTANCE", "INSTN_ID_PREVE") && A("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NOM_AFFAIRE");
         var pc = A("v2.INSTANCE", "INSTN_ID_PRCLL") && A("v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL");
         var aPrevention = prevention ? "EXISTS (SELECT 1 FROM v2.PREVENTION AS p0 WHERE p0.PREVE_ID_PREVE = ri.INSTN_ID_PREVE)" : "1 = 0";

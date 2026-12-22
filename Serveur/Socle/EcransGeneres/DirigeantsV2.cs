@@ -188,12 +188,12 @@ internal static class DirigeantsV2
 
     // ------------------------------------------------------------------ LE REFERENTIEL ET L'ADRESSE
 
-    /// <summary>La forme juridique simplifiee de RIG v2 (EditionSimplifiee : « SAS », celle des phrases BODACC), sinon le code.</summary>
+    /// <summary>La forme juridique simplifiee de RIG v2 (LibelleEdition : « SAS », celle des phrases BODACC), sinon le code.</summary>
     internal static async Task<string> FormeSimplifieeAsync(GesteEnCours geste, string forme, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "ref.FormeJuridique", ct)) return forme;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "EditionSimplifiee", ct)) return forme;
-        await using var r = await geste.LireAsync("SELECT EditionSimplifiee FROM ref.FormeJuridique WHERE Code = @f", ct,
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "LibelleEdition", ct)) return forme;
+        await using var r = await geste.LireAsync("SELECT LibelleEdition FROM ref.FormeJuridique WHERE Code = @f", ct,
             new SqlParameter("@f", forme));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() is { Length: > 0 } simplifie ? simplifie : forme;
     }

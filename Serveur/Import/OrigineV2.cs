@@ -32,6 +32,9 @@ public sealed record OrigineV2(string Table, string Cle, IReadOnlyList<ColonneRe
     /// ici peut etre pleine ailleurs. Une colonne V2 qui porte une valeur et n'est ni reprise ni ecartee est un ecart.</summary>
     public IReadOnlyList<ColonneEcartee> ColonnesEcartees { get; init; } = [];
 
+    /// <summary>La cible est une liste de codes, et d'autres tables V2 portent des codes que la liste n'a pas : ils s'y ajoutent.</summary>
+    public CodesHorsListe? HorsListe { get; init; }
+
     /// <summary>Les colonnes de la cle V2.</summary>
     public IReadOnlyList<string> Cles => Cle.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
@@ -73,6 +76,16 @@ public sealed record Conversion(string Motif, string Expression)
     /// NULL (un oui/non ecrit autrement, une date illisible) est un ecart, pas une perte muette.</summary>
     public string? Vides { get; init; }
 
+    /// <summary>La valeur devient le code de la ligne visee, a la place de son numero V2 (<see cref="CodeDe"/>) : le nom V2 de la colonne ne la dit plus.</summary>
+    public bool EstCodeVise { get; init; }
+
+    /// <summary>Le numero V2 d'une ligne d'une liste (<paramref name="cle"/>) devient son code : la liste neuve n'a plus de numero.</summary>
+    public static Conversion CodeDe(string table, string cle, string code)
+        => new($"le code de {table} a la place de son numero", $"(SELECT vise.{code} FROM dbo.{table} AS vise WHERE vise.{cle} = {{0}})") { EstCodeVise = true };
+
+    /// <summary>Une valeur que la regle pose elle-meme (« Nature »), sans colonne V2.</summary>
+    public static Conversion Constante(string texte) => new($"« {texte} »", $"N'{texte.Replace("'", "''")}'");
+
     /// <summary>L'expression, sur la colonne V2 <paramref name="colonne"/>.</summary>
     public string Sql(string colonne) => Expression.Replace("{0}", colonne, StringComparison.Ordinal);
 
@@ -93,6 +106,25 @@ public sealed record Conversion(string Motif, string Expression)
     /// <summary>Le jour d'une date dont l'heure ne veut rien dire : sans cette declaration, une heure perdue est un ecart.</summary>
     public static readonly Conversion JourSeul = new("le jour, sans son heure", "CAST({0} AS date)");
 }
+
+/// <summary>
+/// LES CODES HORS LISTE (lot 16 du plan-ed72ac5b, 22/12/2026). La V2 n'a aucune cle etrangere : 118 de ses 605 liens vers une liste portent un code que
+/// la liste n'a pas (modele-cible.md § 3.6). Sans ce qui suit, chaque ligne qui en porte un serait rejetee, et la cle etrangere impossible. Le moteur
+/// ajoute donc a la liste neuve tout code que <paramref name="Portes"/> porte et que la liste V2 n'a pas : INACTIF (jamais propose a la saisie), son
+/// code pour libelle, annonce au journal avec le nombre de lignes qui le portent. Recompte a chaque import : un autre greffe a les siens.
+/// </summary>
+/// <param name="Portes">Les colonnes V2 que la cle etrangere tiendra, ou dont l'ecran tire le code qu'il ecrit.</param>
+public sealed record CodesHorsListe(IReadOnlyList<CodePorte> Portes)
+{
+    /// <summary>Les codes que la V3 ecrit elle-meme et que la liste V2 n'a pas : ajoutes ACTIFS a toute base, meme si aucune ligne V2 ne les porte.</summary>
+    public IReadOnlyList<CodeConnu> Connus { get; init; } = [];
+}
+
+/// <summary>Une colonne V2 qui porte un code ; <paramref name="Condition"/> (SQL V2) : sur ces lignes-la seulement (un reglage nom/valeur).</summary>
+public sealed record CodePorte(string Table, string Colonne, string? Condition = null);
+
+/// <summary>Un code que la liste V2 n'a pas, avec son libelle et pourquoi il y manque.</summary>
+public sealed record CodeConnu(string Code, string Libelle, string Raison);
 
 /// <summary>Des lignes V2 non reprises : leur condition (SQL V2) et la raison.</summary>
 public sealed record LignesEcartees(string Filtre, string Raison);

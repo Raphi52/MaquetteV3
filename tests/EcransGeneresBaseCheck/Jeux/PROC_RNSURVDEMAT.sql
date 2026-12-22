@@ -27,28 +27,27 @@ IF COL_LENGTH('v2.EVENEMENT_PROCEDURE', 'EVNPR_DATE_MAXI') IS NULL ALTER TABLE v
 
 EXEC sp_executesql N'
 -- Les gestions et les trois groupes de RIG_DEV (le groupe 1 « Président » est pose par PROC_DBE_RELANCE.sql : il est complete).
-INSERT INTO rcs.GestionDiligence (Id, TypeGestion, Libelle)
-SELECT v.i, v.t, v.l FROM (VALUES (1, ''INJ'', ''Injonctions''), (2, ''RELROF'', ''Relance et radiations d''''office'')) AS v (i, t, l)
-WHERE NOT EXISTS (SELECT 1 FROM rcs.GestionDiligence AS g WHERE g.Id = v.i);
-INSERT INTO rcs.GroupeDiligence (Id, IdGestionDiligence, Code, Libelle, NumeroOrdre)
-SELECT v.i, CASE v.i WHEN 3 THEN 2 ELSE 1 END, v.c, v.l, v.i FROM (VALUES (1, ''President'', ''Surveillances Président''), (2, ''JugeCommis'', ''Surveillances Juge Commis''),
+INSERT INTO rcs.GestionDiligence (Code, Libelle)
+SELECT v.t, v.l FROM (VALUES (''INJ'', ''Injonctions''), (''RELROF'', ''Relance et radiations d''''office'')) AS v (t, l)
+WHERE NOT EXISTS (SELECT 1 FROM rcs.GestionDiligence AS g WHERE g.Code = v.t);
+INSERT INTO rcs.GroupeDiligence (GestionDiligence, Code, Libelle, Ordre)
+SELECT CASE v.i WHEN 3 THEN ''RELROF'' ELSE ''INJ'' END, v.c, v.l, v.i FROM (VALUES (1, ''President'', ''Surveillances Président''), (2, ''JugeCommis'', ''Surveillances Juge Commis''),
     (3, ''Greffe'', ''Surveillances Greffe'')) AS v (i, c, l)
-WHERE NOT EXISTS (SELECT 1 FROM rcs.GroupeDiligence AS g WHERE g.Id = v.i);
-UPDATE rcs.GroupeDiligence SET IdGestionDiligence = CASE Id WHEN 3 THEN 2 ELSE 1 END, NumeroOrdre = Id,
-    EstActif = 1 WHERE Id IN (1, 2, 3);
+WHERE NOT EXISTS (SELECT 1 FROM rcs.GroupeDiligence AS g WHERE g.Code = v.c);
+UPDATE rcs.GroupeDiligence SET EstActif = 1;
 -- Les natures des retours de ce jeu (libelles de RIG_DEV) : SAGREM (President, injonction), S123-125 et S123-136 (Greffe, relance et
 -- radiation d''office).
-INSERT INTO rcs.NatureDiligence (Code, LibelleEcran, IdGroupeDiligence, IdGestionDiligence,
-                                 EstUtilisableEnSaisie)
-SELECT v.n, v.l, v.g, v.ge, 1 FROM (VALUES (''SAGREM'', ''Activité réglementée'', 1, 1), (''S123-125'', ''Commerçant à l''''adresse inconnue'', 3, 2),
-    (''S123-136'', ''Personne morale dissoute'', 3, 2)) AS v (n, l, g, ge)
+INSERT INTO rcs.NatureDiligence (Code, Libelle, GroupeDiligence, GestionDiligence,
+                                 EstActif)
+SELECT v.n, v.l, v.g, v.ge, 1 FROM (VALUES (''SAGREM'', ''Activité réglementée'', ''President'', ''INJ''), (''S123-125'', ''Commerçant à l''''adresse inconnue'', ''Greffe'', ''RELROF''),
+    (''S123-136'', ''Personne morale dissoute'', ''Greffe'', ''RELROF'')) AS v (n, l, g, ge)
 WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.n);
 -- Les suites d''un retour d''injonction de SAGREM, au mot pres de RIG_DEV (NATURE_DILIGENCE_PARAM, type CritereMetier, ISURV).
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-                                       CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1400481, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''ApresAvise'', ''CITA''),
     (1400482, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''ModaliteRetraitRole'', ''ORDO''),
-    (1400483, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''TraitementNpai'', ''MENTION'');
+    (1400483, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''TraitementNpai'', ''MENTION'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 -- Les codes des evenements du retour (CODE_EVE_PRO de RIG_DEV : RETOURNOT type F, INJLIMITE type E, sans futur).
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = ''RETOURNOT'')
     INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO) VALUES (''RETOURNOT'', ''retour de la notification'', ''F'');
@@ -83,18 +82,18 @@ EXEC sp_executesql N'
 -- Les diligences et leurs relances. Injonctions (SAGREM, la relance portee par l''instance) : 1400421 recu, 1400422 non reclame,
 -- 1400423 NPAI, 1400424 affaire deja retiree du role, 1400427 deja valide. Relance et radiation : 1400425 (S123-125, par l''action de sa
 -- demande, recu : la surveillance se clot), 1400426 (S123-136, sans action, par les parametres de sa demande : pli non envoye).
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
     (1400421, 1400411, ''SAGREM'', ''1'', ''2''), (1400422, 1400412, ''SAGREM'', ''1'', ''2''), (1400423, 1400413, ''SAGREM'', ''1'', ''2''),
     (1400424, 1400414, ''SAGREM'', ''1'', ''2''), (1400425, 1400415, ''S123-125'', ''1'', ''2''), (1400426, NULL, ''S123-136'', ''1'', ''2''),
-    (1400427, 1400417, ''SAGREM'', ''1'', ''2''), (1400428, 1400418, ''S123-125'', ''1'', ''2'');
+    (1400427, 1400417, ''SAGREM'', ''1'', ''2''), (1400428, 1400418, ''S123-125'', ''1'', ''2''); SET IDENTITY_INSERT rcs.Diligence OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
     (1400441, ''1999SV00441'', ''SURV ALPHA SARL''), (1400442, ''1999SV00442'', ''SURV BETA SAS''), (1400443, ''1999SV00443'', ''SURV GAMMA SARL''),
     (1400444, ''1999SV00444'', ''SURV DELTA SAS''), (1400447, ''1999SV00447'', ''SURV ETA SARL'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, TypeRelance, IdInstance, EstFacturee, DateRelance)
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, TypeRelance, IdInstance, EstFacturee, DateRelance)
 SELECT v.*, DATEADD(DAY, -45, @aujourdhui) FROM (VALUES
     (1400431, 1400421, 2, ''ISAGREM'', 1400441, 0), (1400432, 1400422, 2, ''ISAGREM'', 1400442, 0), (1400433, 1400423, 2, ''ISAGREM'', 1400443, 0),
     (1400434, 1400424, 2, ''ISAGREM'', 1400444, 0), (1400435, 1400425, 1, ''S'', NULL, 0), (1400436, 1400426, 1, ''S'', NULL, 0),
-    (1400437, 1400427, 2, ''ISAGREM'', 1400447, 0), (1400438, 1400428, 1, ''S'', NULL, 0)) AS v (i, d, n, t, inst, f);
+    (1400437, 1400427, 2, ''ISAGREM'', 1400447, 0), (1400438, 1400428, 1, ''S'', NULL, 0)) AS v (i, d, n, t, inst, f); SET IDENTITY_INSERT rcs.Relance OFF;
 -- L''evenement qui a emis l''injonction de chaque instance ; 1400444 a deja son retrait du role (RETROLE...).
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU,
                                     EVNPR_DELAI_EXPIRE, EVNPR_NUMERO_SOURCE) VALUES
@@ -219,7 +218,7 @@ EXEC (N'IF NOT EXISTS (SELECT 1 FROM v2.CODE_MENTION WHERE R_CODEMENTIO_VALEUR =
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_VALEUR = ''CES40'')
     INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_AMITEL) VALUES (''CES40'', ''Cessation d''''office d''''activité (art R 123-125)'');
 IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'') INSERT INTO ref.Greffe (Code) VALUES (''9201'');
-UPDATE ref.Greffe SET LibelleEcran = ''Grenoble'' WHERE Code = ''9201'';');
+UPDATE ref.Greffe SET Libelle = ''Grenoble'' WHERE Code = ''9201'';');
 -- Les numeros de la formalite : la file RC1 (deja posee) et la serie LIAI du greffe, au format de la copie de dev (num.Compteur LIAI
 -- LGACK, lettre G ; num.CodeLiaison G3802 la-bas, G9201 ici).
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'RC1' AND Annee = YEAR(GETDATE()))
@@ -260,33 +259,33 @@ INSERT INTO v2.MENTION_OBSERVATION (MNTOB_ID_DSRCS, MNTOB_CODE_MENTION, MNTOB_DI
     VALUES (1434003, ''CES40'', 1, DATEADD(DAY, -30, @aujourdhui), 1434131, 1);
 -- SAGREM : les reglages NPAI de RIG_DEV (ISURV, CritereMetier : RetraitRoleOrdoNPAI RETROLEOP, RetraitRoleMentionNPAI vide, FacturerMofNpai 1,
 -- ModeFactu T) ; l''ordonnance de retrait du role RETROLEOP (son evenement et son edition sont ceux du banc).
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-                                       CodeParametre, Valeur) VALUES
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (1434101, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''RetraitRoleOrdoNPAI'', ''RETROLEOP''),
     (1434102, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''RetraitRoleMentionNPAI'', ''''),
     (1434103, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''FacturerMofNpai'', ''1''),
-    (1434104, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''ModeFactu'', ''T'');
+    (1434104, ''SAGREM'', ''ISURV'', NULL, ''CritereMetier'', ''ModeFactu'', ''T'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_PARAMETRE_EDITION)
     VALUES (''RETROLEOP'', ''Ordonnance de retrait du role NPAI'', 0, ''PRETNP43'', ''ROP43'');
 IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = ''PRETNP43'')
     INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES (''PRETNP43'', ''Retrait du role NPAI lot 43'');
 -- Les parametres des diligences : 1434081 (KAPPA, ordonnance, NPAI par mention) ; 1434082 (1400423 du bloc 3 : retrait par mention).
-INSERT INTO rcs.ParametreDiligence (Id, Npai, RetraitRole, RetraitRoleOrdonnanceNpai, EstTarifee) VALUES
-    (1434081, ''MENTION'', ''ORDO'', ''RETROLEOP'', 0), (1434082, NULL, ''MENTION'', NULL, 0);
+SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligence (Id, Npai, RetraitRole, RetraitRoleOrdonnanceNpai, EstTarifee) VALUES
+    (1434081, ''MENTION'', ''ORDO'', ''RETROLEOP'', 0), (1434082, NULL, ''MENTION'', NULL, 0); SET IDENTITY_INSERT rcs.ParametreDiligence OFF;
 UPDATE rcs.Diligence SET IdParametreDiligence = 1434082 WHERE Id = 1400423;
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance, IdParametreDiligence) VALUES
-    (1434021, 1434011, ''S123-125'', ''1'', ''2'', NULL), (1434022, 1434012, ''SAGREM'', ''1'', ''2'', 1434081), (1434023, 1434013, ''S123-125'', ''1'', ''2'', NULL);
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance, IdParametreDiligence) VALUES
+    (1434021, 1434011, ''S123-125'', ''1'', ''2'', NULL), (1434022, 1434012, ''SAGREM'', ''1'', ''2'', 1434081), (1434023, 1434013, ''S123-125'', ''1'', ''2'', NULL); SET IDENTITY_INSERT rcs.Diligence OFF;
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NUMERO_SOURCE, INSTN_DATE_SAISINE_GREFFE)
     VALUES (1434041, ''1999SV00410'', ''SURV KAPPA SAS'', ''14340410-0000-0000-0000-000000000001'', DATEADD(DAY, -45, @aujourdhui));
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, TypeRelance, IdInstance, EstFacturee, DateRelance) VALUES
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, TypeRelance, IdInstance, EstFacturee, DateRelance) VALUES
     (1434031, 1434021, 1, ''S'', NULL, 0, DATEADD(DAY, -45, @aujourdhui)), (1434032, 1434022, 2, ''ISAGREM'', 1434041, 0, DATEADD(DAY, -45, @aujourdhui)),
-    (1434033, 1434023, 1, ''S'', NULL, 0, DATEADD(DAY, -45, @aujourdhui));
+    (1434033, 1434023, 1, ''S'', NULL, 0, DATEADD(DAY, -45, @aujourdhui)); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE,
                                     EVNPR_NUMERO_SOURCE) VALUES
     (1434051, 1434041, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B43-INJ-2'');
 -- L''appel a venir de l''instance (le cabinet 1800051 du 15/01/2099, PROC_DBE_INJ.sql) : retire par l''ordonnance (RET / O).
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NoteAudience)
-    VALUES (1434111, 1434041, 1, 1800051, ''CJ'', NULL);
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NoteAudience)
+    VALUES (1434111, 1434041, 1, 1800051, ''CJ'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_ID_ACTRC, DMND_ID_DSRCS, DMND_TEXTE_PARAMETRE) VALUES
     (1434061, ''01014340610'', ''V'', ''RSURV'', 0, 1434011, 1434001, NULL), (1434063, ''01014340630'', ''V'', ''RSURV'', 0, 1434013, 1434003, NULL);
 INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION, LRARI_MODE_TRAITEMENT, LRARI_DATE_VALIDATION_RIG) VALUES

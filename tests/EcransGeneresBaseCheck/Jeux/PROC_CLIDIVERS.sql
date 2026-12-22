@@ -9,15 +9,15 @@
 --   2545205 DI45E  M. ZYGOMAR45 Xavier, actif, modifié le 06/05/2020 ;
 --   2545206 DI45G  M. QWERTZ45 Yves (un nom très différent de celui de DI45A : sa fusion est refusée sans la case, puis faite avec elle).
 -- Les civilités de la liste (CIVILITE utilisable en saisie, Form_Load :2785-2791) : M., MME, PM -- « XX » n'y est pas. La table, si elle manque :
--- la définition de PROC_GCONV.sql, et la colonne EstUtilisableEnSaisie de RIG_DEV.
+-- la définition de PROC_GCONV.sql, et la colonne EstActif de RIG_DEV.
 
 
 
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''M.'', ''M.'');
-IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MME'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''MME'', ''Mme'');
-IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''PM'', '''');
-UPDATE ref.Civilite SET EstUtilisableEnSaisie = 1 WHERE Code IN (''M.'', ''MME'', ''PM'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''M.'', ''M.'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MME'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''MME'', ''Mme'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''PM'', '''');
+UPDATE ref.Civilite SET EstActif = 1 WHERE Code IN (''M.'', ''MME'', ''PM'');
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES
     (2545201, ''DI45A'', ''41100100'', ''BANCQCINQ'', ''Jean'', ''M.'', ''D'', ''A'', 0, 0, ''2020-05-04T10:00:00''),

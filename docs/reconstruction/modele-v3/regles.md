@@ -26,10 +26,10 @@ n'y sont pas soumis : ils disparaissent domaine par domaine, puis au lot 10.
 | R14 — aucune colonne que rien ne lit ni n'écrit | banc `tests/ModeleV3Check` |
 | R15 — chaque table V2 va là où `modele-cible.tsv` l'envoie | banc `tests/ModeleV3Check` |
 | R16 — chaque valeur reprise est égale à la V2, sauf conversion déclarée | contrôle de l'import (§ 14), banc `tests/ImportCheck` |
+| R17 — une liste de codes a la forme unique : `Code`, `Libelle`, `LibelleAbrege`, `LibelleEdition`, `LibelleDeveloppe`, `Ordre`, `EstActif` | banc `tests/ModeleV3Check` |
 
-Les tables livrées avant R13 à R15 (`ref`, `rcs`, `pcol`, lots 4 à 6) sont dans une **liste d'attente** que le lot 16 vide
-(`EnAttente` de `tests/ModeleV3Check/Program.cs`, `Serveur/Import/TablesEnAttente.cs`). Elle est fermée : le banc refuse
-une table que `REF-001`, `RCS-001` ou `PCOL-001` n'ont pas créée, et un nom qui n'attend plus rien.
+Aucune table n'est dispensée : la liste d'attente des lots 4 à 6 (`ref`, `rcs`, `pcol`) est vide et retirée depuis le lot 16
+(22/12/2026, `REF-002`, `RCS-002`, `PCOL-002`).
 
 ## 1. Types (R1)
 
@@ -128,7 +128,10 @@ une table que `REF-001`, `RCS-001` ou `PCOL-001` n'ont pas créée, et un nom qu
   compteur repart (`DBCC CHECKIDENT`) **après le dernier numéro que la V2 a donné**, pas après le plus grand encore en place :
   la V2 a pu en donner un et supprimer la ligne. Le contrôle le vérifie (« compteur Id »).
 - **Un écran** crée ses lignes par `EcrivainEcran.InsererAsync`, qui lit le numéro que la base donne. `MAX + 1` n'y sert plus
-  que pour les anciennes tables (`v2`, `rec`), et, jusqu'au lot 16, pour les treize tables en attente.
+  que pour les anciennes tables (`v2`, `rec`).
+- **Une migration qui refait une table déjà importée** remet son compteur après le plus grand numéro **en place** : elle ne voit
+  pas la V2. Le passage suivant de l'import (`donnees-dev.ps1`) le relève après le dernier numéro de la V2, sans toucher aux
+  lignes (`MoteurImport.RecalerEnPlaceAsync`).
 - **Trois exceptions.** Une **liste de codes** : sa clé est `Code` (`nvarchar`), sans `Id` ni `IdV2` (`modele-cible.md` § 2.3).
   Un **prolongement un-à-un** : sa clé est aussi la clé étrangère vers sa table (`rcs.DossierMorale.IdDossier`). Une clé
   **fixée ailleurs** (code légal, ligne unique) : inscrite avec sa raison dans `Refonte.ClesSansIdentite` du banc.
@@ -164,6 +167,16 @@ une table que `REF-001`, `RCS-001` ou `PCOL-001` n'ont pas créée, et un nom qu
 - **Raison.** En V2, un état est un texte libre (`'EN_COURS'`, `'O'`, `'1'`…) : une faute de frappe crée un état que
   personne ne traite. Le `CHECK` refuse la valeur à l'écriture, au lieu de la découvrir à la relecture.
 - **Exemple.** `Etat nvarchar(10) NOT NULL CONSTRAINT CK_AnalyseDepot_Etat CHECK (Etat IN (N'EnCours', N'Finie', N'Impossible'))`.
+- **Un code hors de sa liste ne bloque pas la clé** : il **entre dans la liste**, avec sa raison. La carte de la liste dit quelles
+  colonnes V2 la portent (`OrigineV2.HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_SECTION")])`) ; l'import relève dans
+  **chaque greffe** les codes qui y manquent et les ajoute, inactifs (`EstActif = 0` : aucune liste de saisie ne les propose),
+  avec le code pour libellé. `Connus` y ajoute ceux que le programme écrit lui-même (`IDBE`). Le journal de l'import dit chaque
+  ajout et le nombre de lignes qui le portent. Mesuré dans RIG_DEV le 22/12/2026 : trois chambres (49 audiences), une section
+  (47), un type de relance (456 relances) ; aucune nature ni aucun motif de diligence.
+- **Une liste neuve** se déclare en deux endroits : sa carte (`EstListe = true`) et sa ligne de
+  `Serveur/Socle/EcransGeneres/ListeDeCodes.cs`, qui dit aux lecteurs où lire `CHAMBRE` ou `PAYS`.
+- **Une clé étrangère exige la même longueur** des deux côtés : `Greffe.TypeVoie nvarchar(3)` vers `TypeVoie.Code nvarchar(4)`
+  est refusée par SQL Server. La colonne prend le type du code qu'elle vise.
 
 ## 6. Nommage (R7)
 
@@ -314,10 +327,13 @@ Deux gardes lisent aussi le dépôt (lot 15) :
 - **R14, une colonne que rien ne nomme.** Chaque colonne doit être nommée, **dans un fichier qui nomme aussi sa table**, par
   `Serveur`, `Pont` ou `Metier` (commentaires retirés), ou par une procédure de la base. Les cartes de l'import ne comptent
   pas : elles nomment tout ce qu'elles remplissent. `Libelle` vu dans un fichier qui ne parle jamais de la table est la
-  colonne d'une autre. Une colonne gardée quand même s'inscrit avec sa raison (`Refonte.ColonnesInscrites` : sept au
-  22/12/2026, dont cinq dates posées par la base). `IdV2` et `TableV2` sont hors de cette règle ; `commun` aussi, jusqu'à la
+  colonne d'une autre. Une colonne gardée quand même s'inscrit avec sa raison (`Refonte.ColonnesInscrites`) : une trace que
+  la base pose elle-même, ou une colonne lue par un fichier qui joint la table par le fragment d'un autre
+  (`AudiencesV2.Jointures`). `IdV2` et `TableV2` sont hors de cette règle ; `commun` aussi, jusqu'à la
   reprise de son domaine. **Raison** : la V2 a 15 616 colonnes, dont 7 476 remplies et jamais lues par la V3
-  (`modele-cible.md` § 3.1) ; les 62 tables des lots 4 à 6 en ont repris 1 128.
+  (`modele-cible.md` § 3.1) ; les 62 tables des lots 4 à 6 en avaient repris 1 639, les 47 qui restent en ont 473.
+- **R17, la forme unique d'une liste de codes** (lot 16) : toute table dont la clé est `Code`. Ni `Id`, ni `IdV2`, ni libellé
+  sous un autre nom. Ses colonnes en plus sont celles que le code lit (R14).
 - **R15, la bonne table d'arrivée.** Chaque règle d'import (table V2 → table neuve) est confrontée à `modele-cible.tsv`
   (lot 12) : la table neuve doit être dans `TablesV3`, et une table `archive` ne s'importe pas.
 

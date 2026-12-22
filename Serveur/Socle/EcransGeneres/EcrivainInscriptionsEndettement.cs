@@ -2079,12 +2079,12 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return parts;
     }
 
-    /// <summary>L'abrégé d'édition de la forme juridique (FORME_JURIDIQUE_UTI.EditionAbregee, la « SARL » de « Parts sociales de la SARL X »,
+    /// <summary>L'abrégé d'édition de la forme juridique (FORME_JURIDIQUE_UTI.LibelleAbrege, la « SARL » de « Parts sociales de la SARL X »,
     /// OPEG_BIEN_CONCERNE.cs:211-216) ; null sans table, sans colonne ou sans abrégé.</summary>
     private static async Task<string?> FormeAbregeeAsync(GesteEnCours geste, string forme, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "EditionAbregee", ct)) return null;
-        await using var r = await geste.LireAsync("SELECT EditionAbregee FROM ref.FormeJuridique WHERE Code = @f", ct,
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.FormeJuridique", "LibelleAbrege", ct)) return null;
+        await using var r = await geste.LireAsync("SELECT LibelleAbrege FROM ref.FormeJuridique WHERE Code = @f", ct,
             new SqlParameter("@f", forme));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Vide(r.GetString(0).Trim()) : null;
     }
@@ -3044,7 +3044,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         if (code.Length > 4) return $"« {ChampVilleRcs} » : {saisie} n'est pas un greffe de la liste (son code a 4 caractères, CREND_RCS_VILLE).";
         if (!await DemandeClotureeV2.TableAsync(geste, "ref.Greffe", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM ref.Greffe WHERE RTRIM(Code) = @c AND ISNULL(EstUtilisableEnSaisie, 0) = 1
+            SELECT TOP (1) 1 FROM ref.Greffe WHERE RTRIM(Code) = @c AND ISNULL(EstActif, 0) = 1
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? null : $"« {ChampVilleRcs} » : {code} n'est pas un greffe utilisable en saisie (CODE_GREFFE) : choisissez-le dans la liste.";
     }

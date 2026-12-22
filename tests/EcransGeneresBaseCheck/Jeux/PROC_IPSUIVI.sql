@@ -160,7 +160,7 @@ IF COL_LENGTH('v2.PARTIE', 'PRT_ID_ADRBS') IS NULL ALTER TABLE v2.PARTIE ADD PRT
 -- la creation d'audience lit (R_TYPEAUDCAB_AUDIENCE, _UTILISABLE_SAISIE, _PARAMETRAGE_CHAMBRE ; AUDNC_SECTION du doublon), types de
 -- RIG_DEV ; les types du banc (PROC_CABINET.sql) deviennent utilisables en audience (pcol.TypeAudience, PCOL-001 : la table neuve porte
 -- ces colonnes, le jeu les pose a 1 comme le faisaient les colonnes ajoutees ici avec DEFAULT (1)).
-UPDATE pcol.TypeAudience SET EstAudience = 1, EstUtilisableEnSaisie = 1 WHERE Code IN ('L14T1', 'L14T2');
+UPDATE pcol.TypeAudience SET EstAudience = 1, EstActif = 1 WHERE Code IN ('L14T1', 'L14T2');
 IF COL_LENGTH('v2.CHEF_DEMANDE', 'CHFDM_TEXTE_LIBRE') IS NULL ALTER TABLE v2.CHEF_DEMANDE ADD CHFDM_TEXTE_LIBRE varchar(1000) NULL;
 SET IDENTITY_INSERT rec.Adresse ON;
 INSERT INTO rec.Adresse (Id, PreAdresse, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Cedex, EtatInfo) VALUES

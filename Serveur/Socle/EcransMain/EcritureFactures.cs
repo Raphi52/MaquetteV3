@@ -277,7 +277,7 @@ public static class EcritureFactures
             if (await r.ReadAsync(ct)) return (r.GetInt32(0), null);
         string libelle;
         await using (var r = await geste.LireAsync("""
-            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.EditionAbregee), '') + ' ' END,
+            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.LibelleAbrege), '') + ' ' END,
                                 RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
             FROM rec.Client AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
             """, ct, new SqlParameter("@c", client)))

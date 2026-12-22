@@ -135,6 +135,9 @@ async Task Executer(string connexion, string sql, params (string Nom, object? Va
 }
 Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
 
+// Les listes de codes que la base exige (cles etrangeres), avant la premiere ligne qui les porte.
+await Sql(File.ReadAllText(Path.Combine(racine, "tests", "EcransGeneresBaseCheck", "ListesDeCodes.sql")));
+
 await Sql("""
     INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'ECR', N'Ecrans generes');
     INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc EcransGeneresBase');
@@ -206,8 +209,8 @@ async Task Relance(int dossier, string nature, DateTime relance, DateTime? limit
     var n = ++numeroRelance;
     await Action(9000 + n, dossier);
     // rcs.Relance.TypeRelance est obligatoire (NOT NULL en V2, RELANCE_RCS.sql) : « S », la relance simple que les ecrans ecrivent.
-    await Sql("INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (@n, @a, @nat, @ed, @er); " +
-              "INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES (@n, @n, @o, @r, @l, 'S');",
+    await Sql("SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (@n, @a, @nat, @ed, @er); SET IDENTITY_INSERT rcs.Diligence OFF; " +
+              "SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES (@n, @n, @o, @r, @l, 'S'); SET IDENTITY_INSERT rcs.Relance OFF;",
         ("@n", n), ("@a", 9000 + n), ("@nat", nature), ("@ed", etatDiligence), ("@er", etatRelance), ("@o", ordre), ("@r", relance), ("@l", limite));
 }
 
@@ -537,7 +540,7 @@ Exiger(Ecrit("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = @n WHERE INSTN_ID_INS
        && Ecrit("INSERT INTO rec.DossierRcs (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
        && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
        && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
-       && Ecrit("UPDATE ref.ParametreUtilisateur SET Valeur = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
+       && Ecrit("UPDATE ref.GreffierAssermente SET Fax = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
        && Ecrit("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE Id = @id") && !Ecrit("UPDATE pcolx.AppelAffaire SET HeureAppel = @h WHERE Id = @id")
        && !Ecrit("DROP TABLE v2.INSTANCE") && !Ecrit("SELECT 1"),
     "socle : un ecrivain n'ecrit que v2.*, rec.*, commun.*, ref.* et pcol.* (UPDATE v2 / rec / ref / pcol et DELETE commun acceptes, soc, imp, pcolx et dbo refuses, MERGE v2 accepte, DROP et SELECT refuses)");
@@ -3305,7 +3308,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Sql("""
         INSERT INTO v2.REGIME_PC (R_REGIMEPC_VALEUR, R_REGIMEPC_DEVELOPPE_EDIT) VALUES ('R15', 'régime général du banc');
         INSERT INTO v2.LIEN_PRINCIPALE (R_LIENPRINCI_VALEUR, R_LIENPRINCI_LIBELLE_ECRAN, R_LIENPRINCI_DEVELOPPE_EDIT) VALUES ('L15', 'Filiale du banc', 'filiale du banc');
-        INSERT INTO ref.CategorieJuridique (Code, EditionDeveloppee) VALUES ('C15TT', 'entrepreneur individuel du banc');
+        INSERT INTO ref.CategorieJuridique (Code, LibelleDeveloppe) VALUES ('C15TT', 'entrepreneur individuel du banc');
         INSERT INTO v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR, R_TYPEPATEI_TEXTE_DE_LOI) VALUES ('P15', 'patrimoine professionnel du banc (article L. 526-22)');
         INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_PM, NINSC_NUM_SIREN) VALUES (1515370, 0, '515370123');
         INSERT INTO rec.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA', '1');

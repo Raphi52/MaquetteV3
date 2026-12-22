@@ -329,7 +329,7 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
 
     /// <summary>DossierRCS.PremierDirigeantRepresentantLegalVivant (DossierRCS.cs:1254-1262 : fonction representant legal, non supprime,
     /// par numero d'ordre) et son Dirigeant.NomDestinataire (Dirigeant.cs:403-420) : une PM, sa denomination d'usage et son nom
-    /// commercial ; une PP, l'abrege d'edition de sa civilite (CIVILITE.EditionAbregee, sinon le code), son nom et son prenom
+    /// commercial ; une PP, l'abrege d'edition de sa civilite (CIVILITE.LibelleAbrege, sinon le code), son nom et son prenom
     /// d'usage. Null sans dirigeant.</summary>
     private static async Task<Dirigeant?> PremierDirigeantAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
@@ -340,7 +340,7 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) dg.DRGNT_ID_ADRBS, pp.DRGPP_ID_DRGPP, pp.DRGPP_CIVILITE, pp.DRGPP_NOM_USAGE, pp.DRGPP_PRENOM_USAGE,
                    pm.DRGPM_ID_DRGPM, pm.DRGPM_DENOMINATION_USAGE, {(commercial ? "pm.DRGPM_NOM_COMMERCIAL" : "NULL")} AS Commercial,
-                   {(civilites ? "c.EditionAbregee" : "NULL")} AS Abrege
+                   {(civilites ? "c.LibelleAbrege" : "NULL")} AS Abrege
             FROM v2.DIRIGEANT AS dg
             JOIN v2.FONCTION_DIRIGEANT AS f ON f.R_FONCTIONDI_VALEUR = dg.DRGNT_FONCTION_DIRIGEANT AND f.R_FONCTIONDI_REP_LEGAL = 1
             LEFT JOIN v2.DIRIGEANT_PP AS pp ON pp.DRGPP_ID_DRGNT = dg.DRGNT_ID_DRGNT

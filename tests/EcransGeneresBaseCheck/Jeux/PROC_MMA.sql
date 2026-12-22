@@ -156,7 +156,7 @@ SELECT c, ''Banc EcransGeneresBase lot 6'', v FROM (VALUES (''DEMANDEUR_SO_CIVIL
     (''CHJCM_MODE_FACTU'', ''F''), (''CHJCM_CODE_AFFAIRE'', ''OPCHJ20'')) AS r (c, v)
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'')
-    INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''PM'', '''');
+    INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''PM'', '''');
 -- Le code affaire de l''ordonnance (OPCHJCM de RIG_DEV : ordonnance du president RP, repertoire general, nature OPCHJC, saisine
 -- d''office ; sans evenement de creation, comme RIG_DEV ou son NJCCHJC n''est pas dans CODE_EVE_PRO), son acte, sa nature. Son role :
 -- JROP6, une serie du banc a la structure de JROP, et non JROP (celle de RIG_DEV) : OPCHJ20 est aussi le code de l''instance ORDO G
@@ -404,8 +404,8 @@ EXEC sp_executesql N'
 INSERT INTO v2.CODE_MOTIF (R_CODEMOTIF_VALEUR, R_CODEMOTIF_LIBELLE_ECRAN, R_CODEMOTIF_DEVELOPPE_EDIT, R_CODEMOTIF_UTILISABLE_SAISIE, R_CODEMOTIF_ID_CMIFG)
 SELECT ''RSMPIECE'', ''Pièce manquante (RSM)'', ''Une pièce manque à la formalité'', 1, 1
 WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MOTIF WHERE R_CODEMOTIF_VALEUR = ''RSMPIECE'');
-UPDATE ref.Greffe SET EstUtilisableEnSaisie = 1, LibelleEcran = ISNULL(LibelleEcran, CASE Code
+UPDATE ref.Greffe SET EstActif = 1, Libelle = ISNULL(Libelle, CASE Code
     WHEN ''7501'' THEN ''GTAE Paris'' ELSE ''GTC Grenoble'' END) WHERE Code IN (''7501'', ''3801'');
-INSERT INTO ref.Greffe (Code, LibelleEcran, EstUtilisableEnSaisie)
+INSERT INTO ref.Greffe (Code, Libelle, EstActif)
 SELECT v.c, v.l, 1 FROM (VALUES (''7501'', ''GTAE Paris''), (''3801'', ''GTC Grenoble'')) AS v (c, l)
 WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe AS g WHERE g.Code = v.c);';

@@ -102,13 +102,13 @@ internal static class RelancesRsurv
     internal static async Task<Reglages> ReglagesAsync(GesteEnCours geste, string nature, int relance, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (await Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is not DBNull and not null)
+        if (await Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is not DBNull and not null)
             await using (var r = await geste.LireAsync("""
-                SELECT CodeParametre, Valeur FROM rcs.ParametreNatureDiligence
-                WHERE NatureDiligence = @nature AND CodeProcessus = 'RSURV' AND NumeroOrdre = @num
-                  AND CodeParametre IN ('TypeRelance', 'DelaiRelance', 'CodeParamEdition', 'FileImpression', 'DestinataireRelance')
+                SELECT Nom, Valeur FROM rcs.ReglageDiligence
+                WHERE Niveau = 'Nature' AND NatureDiligence = @nature AND CodeProcessus = 'RSURV' AND Ordre = @num
+                  AND Nom IN ('TypeRelance', 'DelaiRelance', 'CodeParamEdition', 'FileImpression', 'DestinataireRelance')
                 """, ct, new SqlParameter("@nature", nature), new SqlParameter("@num", relance)))
-                while (await r.ReadAsync(ct)) valeurs[FormeLigne.Texte(r, "CodeParametre")] = FormeLigne.Texte(r, "Valeur");
+                while (await r.ReadAsync(ct)) valeurs[FormeLigne.Texte(r, "Nom")] = FormeLigne.Texte(r, "Valeur");
         string? Lu(string code) => valeurs.TryGetValue(code, out var v) && v.Length > 0 ? v : null;
         return new Reglages(Lu("TypeRelance") ?? "S", Lu("DelaiRelance"), Lu("CodeParamEdition"), Lu("FileImpression")) { Destinataire = Lu("DestinataireRelance") };
     }
@@ -251,11 +251,11 @@ internal static class RelancesRsurv
     internal static async Task<string> GroupeAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
         if (await Scalaire(geste, "SELECT OBJECT_ID(N'rcs.GroupeDiligence')", ct) is DBNull or null
-            || await Scalaire(geste, "SELECT COL_LENGTH('rcs.NatureDiligence', 'IdGroupeDiligence')", ct) is DBNull or null)
+            || await Scalaire(geste, "SELECT COL_LENGTH('rcs.NatureDiligence', 'GroupeDiligence')", ct) is DBNull or null)
             return nature;
         return await Scalaire(geste, """
             SELECT gr.Libelle FROM rcs.NatureDiligence AS n
-            JOIN rcs.GroupeDiligence AS gr ON gr.Id = n.IdGroupeDiligence
+            JOIN rcs.GroupeDiligence AS gr ON gr.Code = n.GroupeDiligence
             WHERE n.Code = @nature
             """, ct, new SqlParameter("@nature", nature)) is string libelle && libelle.Trim().Length > 0 ? libelle.Trim() : nature;
     }
@@ -292,13 +292,13 @@ internal static class RelancesRsurv
     internal static async Task<(string? Liste, string? Refus)> ListeDossiersAsync(GesteEnCours geste, int idDemandeLot, string numeroLot, string nature,
         int relance, IReadOnlyList<LigneListe> lignes, CancellationToken ct, string processus = "RSURV")
     {
-        if (lignes.Count == 0 || await Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null) return (null, null);
+        if (lignes.Count == 0 || await Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is DBNull or null) return (null, null);
         var criteres = new Dictionary<string, string>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
-            SELECT CodeParametre, Valeur FROM rcs.ParametreNatureDiligence
-            WHERE NatureDiligence = @nature AND CodeProcessus = @processus AND NumeroOrdre IS NULL
+            SELECT Nom, Valeur FROM rcs.ReglageDiligence
+            WHERE Niveau = 'Nature' AND NatureDiligence = @nature AND CodeProcessus = @processus AND Ordre IS NULL
             """, ct, new SqlParameter("@nature", nature), new SqlParameter("@processus", processus)))
-            while (await r.ReadAsync(ct)) criteres[FormeLigne.Texte(r, "CodeParametre")] = FormeLigne.Texte(r, "Valeur").Trim();
+            while (await r.ReadAsync(ct)) criteres[FormeLigne.Texte(r, "Nom")] = FormeLigne.Texte(r, "Valeur").Trim();
         string Critere(string code) => criteres.TryGetValue(code, out var v) ? v : "";
         if (Critere("EditionListAspose") != "1" || Critere("CodeParamEditionListAspose").Length == 0) return (null, null);
         // « if (paramEdition != null) » (PROC_RSURV.cs:837-839) : un parametre absent de la base ne donne pas de liste, sans refus.

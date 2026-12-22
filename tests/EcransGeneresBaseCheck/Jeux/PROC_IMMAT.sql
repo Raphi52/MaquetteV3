@@ -115,12 +115,12 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RD1'' AND Annee = YEAR(
 
 -- Les references de RIG_DEV : la forme SAS (capital exige ; SARL est posee par Retires/PROC_MODIF_REPER.sql, joue apres), fonctions PRPM et DG, l''evenement CCREB et son annonce A0020 (CPMI).
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''SAS'')
-    INSERT INTO ref.FormeJuridique (Code, LibelleEcran) VALUES (''SAS'', ''Société par actions simplifiée'');
+    INSERT INTO ref.FormeJuridique (Code, Libelle) VALUES (''SAS'', ''Société par actions simplifiée'');
 UPDATE ref.FormeJuridique SET AVerificationCapital = 1 WHERE Code = ''SAS'';
 -- Le code de forme que RIG v2 ecrit pour un dirigeant personne morale (AS 235 et RL 153 des 419 des B1_C de RIG_DEV depuis 2025, plus aucun SAS) ;
 -- RL est pose par Retires/PROC_MODIF_REPER.sql, joue avant le jeu Apres.
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''AS'')
-    INSERT INTO ref.FormeJuridique (Code, LibelleEcran) VALUES (''AS'', ''Sté par actions simplifiée'');
+    INSERT INTO ref.FormeJuridique (Code, Libelle) VALUES (''AS'', ''Sté par actions simplifiée'');
 IF NOT EXISTS (SELECT 1 FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = ''PRPM'')
     INSERT INTO v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR, R_FONCTIONDI_LIBELLE_ECRAN, R_FONCTIONDI_REP_LEGAL) VALUES (''PRPM'', ''Président'', 1);
 IF NOT EXISTS (SELECT 1 FROM v2.FONCTION_DIRIGEANT WHERE R_FONCTIONDI_VALEUR = ''DG'')

@@ -76,13 +76,13 @@ public static partial class EcritureAudiences
         string libelleType;
         bool chambreExigee;
         await using (var r = await geste.LireAsync("""
-            SELECT LibelleEcran, AParametrageChambre FROM pcol.TypeAudience
-            WHERE Code = @t AND EstAudience = 1 AND EstUtilisableEnSaisie = 1
+            SELECT Libelle, AParametrageChambre FROM pcol.TypeAudience
+            WHERE Code = @t AND EstAudience = 1 AND EstActif = 1
             """, ct, new SqlParameter("@t", type)))
         {
             if (!await r.ReadAsync(ct))
                 return IssueGeste.Refuser($"« {RoutesCreationAudience.ChampType} » : « {type} » n'est pas un type d'audience de la liste (TYPE_AUD_CAB).");
-            libelleType = FormeLigne.Texte(r, "LibelleEcran");
+            libelleType = FormeLigne.Texte(r, "Libelle");
             chambreExigee = r["AParametrageChambre"] is true;
         }
 
@@ -96,25 +96,25 @@ public static partial class EcritureAudiences
         else
         {
             await using var r = await geste.LireAsync("""
-                SELECT LibelleEcran, AParametrageSection FROM pcol.Chambre WHERE Code = @c AND EstUtilisableEnSaisie = 1
+                SELECT Libelle, AParametrageSection FROM pcol.Chambre WHERE Code = @c AND EstActif = 1
                 """, ct, new SqlParameter("@c", chambre));
             if (!await r.ReadAsync(ct))
                 return IssueGeste.Refuser($"« {RoutesCreationAudience.ChampChambre} » : « {chambre} » n'est pas une chambre de la liste (CHAMBRE).");
-            libelleChambre = FormeLigne.Texte(r, "LibelleEcran");
+            libelleChambre = FormeLigne.Texte(r, "Libelle");
             sectionExigee = r["AParametrageSection"] is true;
         }
 
         // Les sections de la chambre : leur code contient celui de la chambre (OPE_CREATION_AUDIENCE.cs:84-98).
         var section = Valeur(geste, RoutesCreationAudience.ChampSection);
         var sectionsDeLaChambre = chambre.Length == 0 ? 0 : await CompterAsync(geste,
-            "SELECT COUNT(*) FROM pcol.Section WHERE EstUtilisableEnSaisie = 1 AND CHARINDEX(@c, Code) > 0", ct,
+            "SELECT COUNT(*) FROM pcol.Section WHERE EstActif = 1 AND CHARINDEX(@c, Code) > 0", ct,
             new SqlParameter("@c", chambre));
         if (section.Length == 0)
         {
             if (sectionExigee && sectionsDeLaChambre > 0) return Obligatoire(RoutesCreationAudience.ChampSection);
         }
         else if (chambre.Length == 0 || await CompterAsync(geste, """
-                     SELECT COUNT(*) FROM pcol.Section WHERE Code = @s AND EstUtilisableEnSaisie = 1 AND CHARINDEX(@c, Code) > 0
+                     SELECT COUNT(*) FROM pcol.Section WHERE Code = @s AND EstActif = 1 AND CHARINDEX(@c, Code) > 0
                      """, ct, new SqlParameter("@s", section), new SqlParameter("@c", chambre)) == 0)
             return IssueGeste.Refuser(chambre.Length == 0
                 ? $"« {RoutesCreationAudience.ChampSection} » : une section se choisit dans celles de la chambre ; aucune chambre n'est choisie."

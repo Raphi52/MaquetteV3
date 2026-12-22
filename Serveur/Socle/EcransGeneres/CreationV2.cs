@@ -214,16 +214,16 @@ internal static class CreationV2
         var estGie = false;
         var forme = formeJuridique ?? "";
         var colonnes = await RelancesRsurv.ColonnesAsync(geste, "ref.FormeJuridique", ct);
-        if (forme.Length > 0 && colonnes.Contains("EditionAbregee") && colonnes.Contains("EstMasculin") && colonnes.Contains("AComptaC"))
+        if (forme.Length > 0 && colonnes.Contains("LibelleAbrege") && colonnes.Contains("EstMasculin") && colonnes.Contains("AComptaC"))
         {
             await using var r = await geste.LireAsync("""
-                SELECT EstMasculin, AComptaC, EditionAbregee FROM ref.FormeJuridique WHERE Code = @f
+                SELECT EstMasculin, AComptaC, LibelleAbrege FROM ref.FormeJuridique WHERE Code = @f
                 """, ct, new SqlParameter("@f", forme));
             if (await r.ReadAsync(ct))
             {
                 genreMasculin = r["EstMasculin"] is true;
                 estGie = r["AComptaC"] is true;
-                forme = FormeLigne.Texte(r, "EditionAbregee");
+                forme = FormeLigne.Texte(r, "LibelleAbrege");
             }
         }
         string? laSociete;

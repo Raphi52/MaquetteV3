@@ -56,7 +56,7 @@ internal static class FichesAudienceV2
         await using (var r = await LectureV2.LireAsync(cn, """
             SELECT TOP (1) c.CMPST_ID_CMAUD, g.Abrege, p.PRQTR_ABREGE
             FROM v2.COMPOSITION AS c
-            LEFT JOIN ref.GreffierAssermente AS g ON g.IdV2 = c.CMPST_ID_GRASS
+            LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.CMPST_ID_GRASS
             LEFT JOIN v2.PARQUETIER AS p ON p.PRQTR_ID_PRQTR = c.CMPST_ID_PRQTR
             WHERE c.CMPST_ID_ADNC = @id
             ORDER BY c.CMPST_NUM_ORDRE, c.CMPST_ID_CMAUD

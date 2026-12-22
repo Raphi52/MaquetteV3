@@ -95,12 +95,12 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    LTRIM(RTRIM(COALESCE(jr.JUG_NOM, jd.JUG_NOM, '') + ' ' + COALESCE(jr.JUG_PRENOM, jd.JUG_PRENOM, ''))) AS Juge,
                    COALESCE(jr.JUG_ABREGE, jd.JUG_ABREGE, '') AS AbregeJuge, COALESCE(jr.JUG_ADRESSE_MAIL, jd.JUG_ADRESSE_MAIL, '') AS MailJuge,
                    COALESCE(jr.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, jd.JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, '') AS TypesDematJuge,
-                   COALESCE(gr.IdV2, gd.IdV2) AS IdGreffier,
+                   COALESCE(gr.Id, gd.Id) AS IdGreffier,
                    LTRIM(RTRIM(COALESCE(gr.Nom, gd.Nom, '') + ' ' + COALESCE(gr.Prenom, gd.Prenom, ''))) AS Greffier,
-                   COALESCE(gr.Abrege, gd.Abrege, '') AS AbregeGreffier, COALESCE(gr.IdUtilisateurV2, gd.IdUtilisateurV2) AS UtilisateurGreffier,
+                   COALESCE(gr.Abrege, gd.Abrege, '') AS AbregeGreffier, (SELECT cu.IdV2 FROM soc.Compte AS cu WHERE cu.Id = COALESCE(gr.IdCompte, gd.IdCompte)) AS UtilisateurGreffier,
                    d.DCJDC_AVEC_PIECE_NUMERISE,
                    CONVERT(bit, CASE WHEN jr.JUG_ID_JUG IS NOT NULL AND jd.JUG_ID_JUG IS NOT NULL AND jr.JUG_ID_JUG <> jd.JUG_ID_JUG THEN 1 ELSE 0 END) AS DeuxJuges,
-                   CONVERT(bit, CASE WHEN gr.IdV2 IS NOT NULL AND gd.IdV2 IS NOT NULL AND gr.IdV2 <> gd.IdV2 THEN 1 ELSE 0 END) AS DeuxGreffiers,
+                   CONVERT(bit, CASE WHEN gr.Id IS NOT NULL AND gd.Id IS NOT NULL AND gr.Id <> gd.Id THEN 1 ELSE 0 END) AS DeuxGreffiers,
                    ISNULL(ap.R_CODEACTEPR_ISO, '') AS ActeSaisineIso,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gi JOIN v2.VIDIGED_PARAMETRAGE AS gp ON gi.VGIDX_NATURE_DOC = gp.VGPRM_CODE AND gp.VGPRM_TYPE = 'NATURE_DOC'
                     WHERE gi.VGIDX_ID_ENTITE = i.INSTN_ID_INSTN AND gi.VGIDX_TYPE_ENTITE = 'INSTANCE' AND gp.VGPRM_EXPERIAN_GEIDE IN ('REQ_IP', 'REQ_JC', 'REQUETE', 'REQ_PRSDT')) AS RequetesGed,
@@ -123,8 +123,8 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                          WHERE dm.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN v2.JUGE AS jr ON jr.JUG_ID_JUG = dd.DCMDS_ID_JUG
             LEFT JOIN v2.JUGE AS jd ON jd.JUG_ID_JUG = d.DCJDC_ID_JUG
-            LEFT JOIN ref.GreffierAssermente AS gr ON gr.IdV2 = dd.DCMDS_ID_GRASS
-            LEFT JOIN ref.GreffierAssermente AS gd ON gd.IdV2 = d.DCJDC_ID_GRASS
+            LEFT JOIN ref.GreffierAssermente AS gr ON gr.Id = dd.DCMDS_ID_GRASS
+            LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
             LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE AS o ON o.OODDS_ID_DCJDC = d.DCJDC_ID_DCJDC
             LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE_ETAT AS oe ON oe.OODDS_ETAT = o.OODDS_ETAT
             WHERE ((dd.DCMDS_VALEUR_ID_METIER IS NULL AND d.DCJDC_DATE IS NULL AND td.R_TYPEDECISI_DECISION_AVEC_REDACTION = 0)

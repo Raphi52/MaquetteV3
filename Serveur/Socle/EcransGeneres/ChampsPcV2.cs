@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     R_REGIMEPC_UTILISABLE_SAISIE = 1 se choisissent) ; visibles seulement sur une PC ouverte (date de sauvegarde ou d'ouverture, de
 ///     rétablissement ou de sortie de crise : RefreshVisibleAndAffichage :514-531) ; un régime d'ouverture saisi sur une PC qui n'en avait aucun
 ///     devient aussi le régime courant si celui-ci reste vide (ultCBRegimePCOuverture_ChangementValeur :672-679) ;
-///   - « Catégorie juridique » (ULT_COMBO_CATEGORIE_JURIDIQUE : CATEGORIE_JURIDIQUE, EstUtilisableEnSaisie = 1) ;
+///   - « Catégorie juridique » (ULT_COMBO_CATEGORIE_JURIDIQUE : CATEGORIE_JURIDIQUE, EstActif = 1) ;
 ///   - « Inscrit au RM » et, s'il l'est, « Département immat. RM » (3 caractères, obligatoire, Designer:311-314), « N° au registre des métiers »
 ///     (10 caractères) et « RM dépendant » (DESTINATAIRE_INSTITUTIONNEL de type RM, DoChargerDonnees :125-126) ; décoché, les trois se vident
 ///     (ultChBInscritRM_ChangementValeur :646-653, DoPreparerSauvegarde :1065-1071) ;

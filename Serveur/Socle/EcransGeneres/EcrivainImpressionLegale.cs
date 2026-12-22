@@ -197,10 +197,10 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     /// nom, Juge.NomCompletSansPrenom). Null sans audience.</summary>
     private static async Task<string?> TitreAudienceAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
     {
-        var civilite = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee")
-            ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = jc.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))";
+        var civilite = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege")
+            ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = jc.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))";
         await using var r = await geste.LireAsync($"""
-            SELECT a.EstAudience, a.DateAudience, a.Heure, se.LibelleEcran AS Section, ch.LibelleEcran AS Chambre,
+            SELECT a.EstAudience, a.DateAudience, a.Heure, se.Libelle AS Section, ch.Libelle AS Chambre,
                    jc.JUG_NOM, {civilite} AS Civilite
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER

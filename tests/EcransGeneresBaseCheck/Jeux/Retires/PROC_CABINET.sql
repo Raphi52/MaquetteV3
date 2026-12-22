@@ -7,10 +7,10 @@
 
 EXEC sp_executesql N'
 -- L14T1 exige un code cabinet (R_TYPEAUDCAB_PARAMETRAGE_CABINET), L14T2 non (jumeau).
-INSERT INTO pcol.TypeAudience (Code, LibelleEcran, AParametrageCabinet) VALUES
+INSERT INTO pcol.TypeAudience (Code, Libelle, AParametrageCabinet) VALUES
     (''L14T1'', ''TYPE BANC CODE EXIGE'', 1), (''L14T2'', ''TYPE BANC LIBRE'', 0);
-INSERT INTO pcol.Cabinet (Code, LibelleEcran) VALUES (''L14C1'', ''CABINET BANC UN''), (''L14C2'', ''CABINET BANC DEUX'');
-INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, Cabinet, DateAudience, Heure, IdJuge, IdGreffierAssermente) VALUES
+INSERT INTO pcol.Cabinet (Code, Libelle) VALUES (''L14C1'', ''CABINET BANC UN''), (''L14C2'', ''CABINET BANC DEUX'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, Cabinet, DateAudience, Heure, IdJuge, IdGreffierAssermente) VALUES
     -- Son greffier 1702511 (G17A) est pose par PROC_COMPO.sql, qui le cree : la cle etrangere vers ref.GreffierAssermente l''exige.
     (2400401, 0, ''L14T1'', ''L14C1'', ''20990310'', ''09:00'', 1400501, NULL),
     (2400402, 0, ''L14T2'', NULL, ''20200106'', ''14:00'', NULL, NULL),
@@ -18,6 +18,6 @@ INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, Cabinet, DateAudience,
     -- Ecartee : une AUDIENCE (AUDNC_AUDIENCE = 1), jumelle de 2400401.
     (2400404, 1, ''L14T1'', ''L14C1'', ''20990311'', ''09:00'', 1400501, NULL),
     -- Un cabinet aux affaires appelees (APPEL_AFFAIRE 2400451) : date, type, code et juge actif en lecture seule.
-    (2400405, 0, ''L14T1'', ''L14C2'', ''20200203'', ''09:30'', 1400502, NULL);
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (2400451, NULL, 1, 2400405, '''');
+    (2400405, 0, ''L14T1'', ''L14C2'', ''20200203'', ''09:30'', 1400502, NULL); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (2400451, NULL, 1, 2400405, ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 ';

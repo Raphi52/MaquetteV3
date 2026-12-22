@@ -56,6 +56,12 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 
 | Route | Clé | Champ | Au plus | Raison | Lot |
 |---|---|---|---|---|---|
+| GET /ecrans-generes/{greffe}/PROC_COMPO/lignes | * | `lignes[].nom` | 14 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
+| GET /ecrans-generes/{greffe}/PROC_COMPO/fiches/{id} | * | `nom` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
+| GET /ecrans-generes/{greffe}/PROC_COMPO/fiches/{id} | * | `sections[].champs[].valeur` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
+| GET /ecrans-generes/{greffe}/PROC_PREAUD/lignes | * | `lignes[].nom` | 14 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
+| GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id} | * | `nom` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
+| GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id} | * | `sections[].champs[].valeur` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

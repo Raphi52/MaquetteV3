@@ -47,11 +47,15 @@ SELECT e, l FROM (VALUES (''A_CORRIGER'', ''Le document doit être corrigée''),
     (''SIGNE_JUGE'', ''Signé par le juge'')) AS x (e, l) WHERE NOT EXISTS (SELECT 1 FROM v2.OODRIVE_DOCUMENT_SIGNE_ETAT AS y WHERE y.OODDS_ETAT = x.e);
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ABREGE, JUG_ADRESSE_MAIL, JUG_SIGNATURE_DEMAT_TYPE_INSTANCES) VALUES
     (2000301, ''M.'', ''JUGESIGN'', ''Paul'', ''JSIGN'', ''juge.banc@greffe.test'', ''CX,RP''), (2000302, ''MME'', ''JUGESANSMAIL'', ''Lea'', ''JSANS'', NULL, ''CX'');
-INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom, IdUtilisateurV2) VALUES
-    (2000301, ''GSIGN'', ''M.'', ''GREFFSIGN'', ''Marc'', 2000901), (2000302, ''GAUTRE'', ''MME'', ''GREFFAUTRE'', ''Ines'', 2000902);
+SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom) VALUES
+    (2000301, ''GSIGN'', ''M.'', ''GREFFSIGN'', ''Marc''), (2000302, ''GAUTRE'', ''MME'', ''GREFFAUTRE'', ''Ines''); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_DECISION_AVEC_REDACTION) VALUES
     (''SJSANS20'', ''Ordonnance à signer du banc'', 0), (''SJREDA20'', ''Jugement rédigé du banc'', 1);
-UPDATE soc.Compte SET IdV2 = 2000901 WHERE CompteWindows = ''banc.ecrans'' AND IdV2 IS NULL;';
+UPDATE soc.Compte SET IdV2 = 2000901 WHERE CompteWindows = ''banc.ecrans'' AND IdV2 IS NULL;
+INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive, IdV2)
+SELECT ''banc.greffautre'', ''GREFFAUTRE'', ''Ines'', ''BANCGRA'', ''Mme'', c.CodeGreffe, c.IdService, 0, 2000902 FROM soc.Compte AS c WHERE c.IdV2 = 2000901;
+UPDATE ref.GreffierAssermente SET IdCompte = (SELECT Id FROM soc.Compte WHERE IdV2 = 2000901) WHERE Id = 2000301;
+UPDATE ref.GreffierAssermente SET IdCompte = (SELECT Id FROM soc.Compte WHERE IdV2 = 2000902) WHERE Id = 2000302;';
 
 -- Les instances (type CX, sans code affaire) et leurs decisions, prevues le 10/03/1990 ; juge 2000301 et greffier 2000301 sauf mention.
 EXEC sp_executesql N'
@@ -171,10 +175,11 @@ EXEC sp_executesql @sql;
 -- decision (COALESCE, MetierSignJud.cs:450) : la liste sans recherche ne change pas. SIGN E a une affaire (SJ20) de type de role SJR20.
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_AFFAIRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_AFFAIRE varchar(10) NULL;
 EXEC sp_executesql N'
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, Chambre, TypeAudience) VALUES
-    (2000391, ''1990-04-02'', ''09:00'', ''SJ1'', ''AUD''), (2000392, ''1990-04-02'', ''14:00'', ''SJ2'', ''AUD'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES
-    (2000391, 2000301, 2, 2000391, ''002'', ''''), (2000392, 2000302, 1, 2000391, ''001'', ''''), (2000393, 2000303, 1, 2000392, ''001'', '''');
+INSERT INTO pcol.Chambre (Code) VALUES (''SJ1''), (''SJ2'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, Chambre, TypeAudience) VALUES
+    (2000391, ''1990-04-02'', ''09:00'', ''SJ1'', ''AUD''), (2000392, ''1990-04-02'', ''14:00'', ''SJ2'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES
+    (2000391, 2000301, 2, 2000391, ''002'', ''''), (2000392, 2000302, 1, 2000391, ''001'', ''''), (2000393, 2000303, 1, 2000392, ''001'', ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = DCJDC_ID_INSTN + 90 WHERE DCJDC_ID_DCJDC IN (2000301, 2000302, 2000303);
 INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES
     (''SJ20'', ''Affaire signée du banc lot 10'', ''SJR20'', ''CX'');
@@ -231,7 +236,7 @@ IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_GUID_DOSSIER_OO_GREFFIER') IS 
 IF COL_LENGTH('v2.OODRIVE_DOCUMENT_SIGNE', 'OODDS_TEXT_SIGNATURE_GREFFIER') IS NULL ALTER TABLE v2.OODRIVE_DOCUMENT_SIGNE ADD OODDS_TEXT_SIGNATURE_GREFFIER varchar(200) NULL;
 IF COL_LENGTH('v2.DOCUMENT_DOSSIER', 'DCMDS_POUR_LE_GREFFIER') IS NULL ALTER TABLE v2.DOCUMENT_DOSSIER ADD DCMDS_POUR_LE_GREFFIER bit NOT NULL DEFAULT (0);
 EXEC sp_executesql N'
-INSERT INTO ref.Statut (Code, LibelleEcran, EditionDeveloppee) VALUES (''GSJ'', ''Greffier du banc'', ''Greffier associé du banc de signature'');
-UPDATE ref.GreffierAssermente SET Statut = ''GSJ'' WHERE IdV2 = 2000301;
+INSERT INTO ref.Statut (Code, Libelle, LibelleDeveloppe) VALUES (''GSJ'', ''Greffier du banc'', ''Greffier associé du banc de signature'');
+UPDATE ref.GreffierAssermente SET Statut = ''GSJ'' WHERE Id = 2000301;
 INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR_ID_METIER, DCMDS_CODE_MODELE_DOCUMENT, DCMDS_ID_JUG, DCMDS_ID_GRASS, DCMDS_POUR_LE_GREFFIER)
 VALUES (2000306, ''REDA_DECI_JUD'', 2000306, ''MODSJ20'', 2000301, 2000301, 1);';

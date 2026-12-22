@@ -322,7 +322,7 @@ public sealed class SondeCloture : ISondeEcran
         VALUES (5200195, 5200191, {PcSecond}, 1, 'LIQ', 0), (5200196, 5200191, {PcCaptureSecond}, 1, 'LIQ', 0);
         INSERT INTO v2.INTERVENANT_PC_REPER (INTRPR_ID_INTRPR, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION)
         VALUES ({HuissierChoisi}, 'PM', 'SCP SONDE CHOISIE', 'HUI'), (5200182, 'PM', 'SCP AUTRE HUISSIER', 'HUI');
-        INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (5200131, DATEADD(DAY, 21, @aujourdhui), '14:00', 1, 'AUD');
+        SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (5200131, DATEADD(DAY, 21, @aujourdhui), '14:00', 1, 'AUD'); SET IDENTITY_INSERT pcol.Audience OFF;
 
         -- P4100103 : la même, laissée à l'écran pour la preuve en image (PauseCaptureAsync) ; la sonde n'y touche pas.
         IF @identite = 1 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
@@ -340,7 +340,7 @@ public sealed class SondeCloture : ISondeEcran
         VALUES (4100182, {PcCapture}, 1, 'PM', 'SONDE HUISSIER', 'HUI', 'SONDE-HUISSIER-4100182');
 
         -- L'audience de clôture du jour + 14 à 09:30, seule ce jour-là.
-        INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (4100131, DATEADD(DAY, 14, @aujourdhui), '09:30', 1, 'AUD');
+        SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES (4100131, DATEADD(DAY, 14, @aujourdhui), '09:30', 1, 'AUD'); SET IDENTITY_INSERT pcol.Audience OFF;
         """);
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)

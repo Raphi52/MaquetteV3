@@ -139,9 +139,9 @@ internal static partial class BancAutomate
                 DMND_DATE_CREATION datetime NULL, DMND_ID_DSRCS int NULL, DMND_ID_AUTRE int NULL);
             ALTER TABLE v2.DEMANDE ADD DMND_ID_DMND_MERE int NULL;
             
-            INSERT INTO ref.Pays (Code, CodeDeuxLettres, LibelleEcran, EstUtilisableEnSaisie, EstCee) VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
             
-            INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R','Rue');
+            INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R','Rue');
             CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
                 CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int,
                 CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9319',

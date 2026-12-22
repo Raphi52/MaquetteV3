@@ -346,7 +346,7 @@ public static class Kbis
     public static async Task<AdresseGreffe> AdresseGreffeAsync(SqlConnection cn, string codeGreffe, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(g.NumeroVoie, ''), ISNULL(g.ComplementNumero, ''), COALESCE(t.LibelleEcran, g.TypeVoie, ''),
+            SELECT ISNULL(g.NumeroVoie, ''), ISNULL(g.ComplementNumero, ''), COALESCE(t.Libelle, g.TypeVoie, ''),
                    ISNULL(g.NomVoie, ''), ISNULL(g.BoitePostale, ''), ISNULL(g.SuiteAdresse, ''),
                    ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, ''), ISNULL(g.Cedex, '')
             FROM ref.Greffe AS g LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie

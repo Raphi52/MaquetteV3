@@ -66,7 +66,7 @@ public static class LectureCommandesWeb
         if (flux.Illisible) return (ligne, false);
         if (flux.CodeGreffe is not { } code || code == greffe) return (ligne, true);
         await using var ancien = await LectureV2.LireAsync(cn,
-            "SELECT 1 FROM ref.AncienCodeGreffe WHERE AncienCode = @code AND NouveauCode = @greffe",
+            "SELECT 1 FROM ref.AncienCodeGreffe WHERE Code = @code AND NouveauCode = @greffe",
             ct, new SqlParameter("@code", code), new SqlParameter("@greffe", greffe));
         return (ligne, await ancien.ReadAsync(ct));
     }
@@ -364,10 +364,10 @@ public static class LectureCommandesWeb
     {
         var autres = new Dictionary<string, string>(StringComparer.Ordinal);
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT g.Code AS Code, COALESCE(NULLIF(LTRIM(RTRIM(g.Ville)), ''), g.LibelleEcran) AS Ville
+            SELECT g.Code AS Code, COALESCE(NULLIF(LTRIM(RTRIM(g.Ville)), ''), g.Libelle) AS Ville
             FROM ref.Greffe AS g
             WHERE g.Code <> @greffe AND ISNULL(g.Etat, '') <> '0'
-              AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe AS a WHERE a.AncienCode = g.Code AND a.NouveauCode = @greffe)
+              AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe AS a WHERE a.Code = g.Code AND a.NouveauCode = @greffe)
             """, ct, new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = greffe });
         while (await r.ReadAsync(ct))
         {

@@ -105,9 +105,10 @@ INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PR
     (1200301, 1200001, 1, 'PM', 'ALPHA BANC SARL', NULL, '412120001', 'AV', 'D', NULL),
     (1200302, 1200001, 2, 'M.', 'BETA Jean', NULL, NULL, NULL, 'F', NULL),
     (1200307, 1200007, 1, 'PM', 'KAPPA BANC SAS', NULL, NULL, NULL, 'F', '20260201');
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, TypeAudience) VALUES (1200401, '20200302', NULL, 'AUD'), (1200402, '20990504', NULL, 'AUD');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES
-    (1200501, 1200001, 1, 1200401, ''), (1200502, 1200001, 2, 1200402, '');
+INSERT INTO pcol.Chambre (Code) VALUES ('CH42');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, TypeAudience) VALUES (1200401, '20200302', NULL, 'AUD'), (1200402, '20990504', NULL, 'AUD'); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES
+    (1200501, 1200001, 1, 1200401, ''), (1200502, 1200001, 2, 1200402, ''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN) VALUES ('JGT12', 'Jugement du banc');
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION) VALUES
     (1200601, 1200001, 1, '20200302', NULL, 'JGT12');
@@ -197,15 +198,15 @@ EXEC sp_executesql N'
 INSERT INTO v2.QUALIF_PARTIE (R_QUALIFPART_VALEUR, R_QUALIFPART_LIBELLE_ECRAN, R_QUALIFPART_UTILISABLE_SAISIE) VALUES
     (''D'', ''demandeur'', 1), (''DOIP'', ''demandeur à l''''injonction de payer'', 1), (''F'', ''défendeur'', 1), (''FOLD'', ''ancien défendeur'', 0),
     (''I'', ''intervenant'', 1);
-IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''PM'', ''PM'');
-IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, EditionAbregee) VALUES (''M.'', ''M.'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''PM'', ''PM'');
+IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''M.'', ''M.'');
 IF NOT EXISTS (SELECT 1 FROM v2.MODE_PRESENTATION WHERE R_MODEPRESEN_VALEUR = ''A'') INSERT INTO v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR) VALUES (''A'');
 INSERT INTO v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_PRONONCE) VALUES (''PL42'', ''Plaidoirie du banc lot 42'', 0);
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, Chambre, EstAudience, TypeAudience) VALUES
-    (1200411, ''20990615'', ''14:00'', ''CH42'', 1, ''AUD''), (1200412, ''20990615'', ''16:00'', ''CH42'', 1, ''AUD''), (1200413, ''20990622'', NULL, ''CH42'', 1, ''AUD'');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, Chambre, EstAudience, TypeAudience) VALUES
+    (1200411, ''20990615'', ''14:00'', ''CH42'', 1, ''AUD''), (1200412, ''20990615'', ''16:00'', ''CH42'', 1, ''AUD''), (1200413, ''20990622'', NULL, ''CH42'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN) VALUES (''JGT42'', ''Jugement du banc lot 42'');
 INSERT INTO v2.CODE_CHEF (R_CODECHEF_VALEUR, R_CODECHEF_TEXTE_DEMANDE) VALUES (''SOM42'', ''- au paiement de la somme de [Somme] euros.'');
-INSERT INTO ref.Calendrier (Code, LibelleEcran, CodeEvenementProcedureCreation) VALUES (''CAL42'', ''Calendrier du banc'', ''EV12'');
+INSERT INTO ref.Calendrier (Code, Libelle, CodeEvenementProcedureCreation) VALUES (''CAL42'', ''Calendrier du banc'', ''EV12'');
 INSERT INTO v2.LISTE_CODE_ETAPE_CALENDRIER (LCETPCAL_ID_LCETPCAL, LCETPCAL_CALENDRIER, LCETPCAL_NUM_ETAPE, LCETPCAL_CODE_ETAPE_CALENDRIER, LCETPCAL_DELAI,
     LCETPCAL_TYPE_CLASSEMENT, LCETPCAL_CHAMBRE, LCETPCAL_NB_JOUR_RECH_AUD) VALUES
     (1200451, ''CAL42'', 1, ''CONCL'', 2, ''PL42'', ''CH42'', 7), (1200452, ''CAL42'', 2, ''PLAID'', 3, NULL, NULL, NULL);';

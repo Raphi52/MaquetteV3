@@ -57,17 +57,17 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
 
     /// <summary>Les plis a valider (en tete) ; /*pli*/ : un pli et sa diligence (l'ecrivain, @numero et @diligence).</summary>
     private const string PlisSql = $"""
-        SELECT p.*, n.LibelleEcran AS LibelleNature, ge.TypeGestion AS Gestion, e.Denomination,
+        SELECT p.*, n.Libelle AS LibelleNature, n.GestionDiligence AS Gestion, e.Denomination,
                pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE, li2.LRARI_ID_ENVELOPPE,
                (SELECT COUNT(*) FROM v2.EXERCICE AS x WHERE x.EXRCC_ID_DLGRC = p.IdDiligence) AS Exercices,
                CASE WHEN EXISTS (SELECT 1 FROM v2.EVENEMENT_PROCEDURE AS rt WHERE rt.EVNPR_ID_INSTN = p.IdInstance
                                  AND rt.EVNPR_CODE_EVE_PRO LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
-               (SELECT TOP (1) q.Valeur FROM rcs.ParametreNatureDiligence AS q WHERE q.NatureDiligence = p.Nature
-                AND q.CodeParametre = 'ModaliteRetraitRole' AND q.TypeParametre = 'CritereMetier' AND q.NumeroOrdre IS NULL ORDER BY q.Id) AS ModaliteRetraitRole,
-               (SELECT TOP (1) q.Valeur FROM rcs.ParametreNatureDiligence AS q WHERE q.NatureDiligence = p.Nature
-                AND q.CodeParametre = 'TraitementNpai' AND q.TypeParametre = 'CritereMetier' AND q.NumeroOrdre IS NULL ORDER BY q.Id) AS TraitementNpai,
-               (SELECT TOP (1) q.Valeur FROM rcs.ParametreNatureDiligence AS q WHERE q.NatureDiligence = p.Nature
-                AND q.CodeParametre = 'ApresAvise' AND q.TypeParametre = 'CritereMetier' AND q.NumeroOrdre IS NULL ORDER BY q.Id) AS ApresAvise
+               (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
+                AND q.Nom = 'ModaliteRetraitRole' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS ModaliteRetraitRole,
+               (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
+                AND q.Nom = 'TraitementNpai' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS TraitementNpai,
+               (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
+                AND q.Nom = 'ApresAvise' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS ApresAvise
         FROM (
             SELECT i.INSTN_ID_INSTN AS IdInstance, s.Id AS IdDossier, g.Id AS IdDiligence, g.NatureDiligence AS Nature,
                    i.INSTN_NUM_ROLE AS Role, s.NumeroGestion, s.IdEntreprise, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
@@ -107,7 +107,6 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
         JOIN v2.LRAR_INFOS AS li2 ON li2.LRARI_NUM_LRAR = p.Numero
         LEFT JOIN rec.Entreprise AS e ON e.Id = p.IdEntreprise
         LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.Nature
-        LEFT JOIN rcs.GestionDiligence AS ge ON ge.Id = n.IdGestionDiligence
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = p.TypeDate
         """;
 

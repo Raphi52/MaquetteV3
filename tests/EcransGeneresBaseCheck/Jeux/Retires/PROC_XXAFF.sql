@@ -106,8 +106,8 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
 -- bloque pas, DeleteCascade l''efface quand meme), avec sa voie de recours, son document signe (lien mis a NULL) et sa mesure.
 INSERT INTO v2.ETAPE_CALENDRIER (ETPCA_ID_ETPCA, ETPCA_ID_INSTN) VALUES (1400361, 1400351);
 -- L''appel vise son audience (cle etrangere depuis PCOL-001) : une audience du jeu, 1400360.
-INSERT INTO pcol.Audience (Id, DateAudience, TypeAudience) VALUES (1400360, ''20260301'', ''AUD'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (1400362, 1400351, 1, 1400360, '''');
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, TypeAudience) VALUES (1400360, ''20260301'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (1400362, 1400351, 1, 1400360, ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_TYPE_DECISION, DCJDC_NUM_REPERTOIRE) VALUES
     (1400363, 1400351, 1, NULL, NULL), (1400394, 1400353, 1, ''ORD'', ''R14394''), (1400395, 1400357, 1, ''ORD'', NULL);
 INSERT INTO v2.VOIE_RECOURS (VRCRS_ID_VRCRS, VRCRS_ID_DCJDC) VALUES (1400364, 1400363);

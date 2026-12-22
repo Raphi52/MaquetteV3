@@ -158,7 +158,7 @@ await Sql("""
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('DCA', 'Depot des comptes annuels', 'DLL'), ('IMMAT', 'Immatriculation', 'EXE'),
         ('ANCIEN', 'Procedure VB6', 'PROCVB6'), ('XFONC', 'Une fonction', 'FONC'), ('VBFONC', 'Une fonction VB6', 'FONCVB6');
     INSERT INTO v2.ETAT_DEMANDE VALUES ('Q', 'Qualifiée'), ('A', 'Arrivée'), ('I', 'Interrompue'), ('V', 'Validée'), ('N', 'Réclamation');
-    INSERT INTO ref.FormeJuridique (Code, LibelleEcran, AbregeFrancais) VALUES ('RL', 'Société à responsabilité limitée', 'SARL');
+    INSERT INTO ref.FormeJuridique (Code, Libelle, AbregeFrancais) VALUES ('RL', 'Société à responsabilité limitée', 'SARL');
     """);
 
 // ============================================================ 1a. DEMANDES (LectureDemandes.cs)
@@ -597,33 +597,37 @@ await Sql("""
 // Audiences : 1790001 aujourd'hui (borne : retenue, 2 affaires), 1790002 dans 10 jours (non disponible web), 1790003 hier (ecartee),
 // 1790004 un CABINET dans 5 jours (ecarte), 1790005 dans 10 jours a 08:30 (avant 1790002 : l'heure ordonne a date egale).
 await Sql("""
-    INSERT INTO pcol.TypeAudience (Code, LibelleEcran, EstUtilisableEnSaisie, EstAudience) VALUES
-        ('AC79', 'Audience contentieuse 79', 1, 1), ('AX79', 'Audience hors saisie 79', 0, 1), ('CB79', 'Cabinet 79', 1, 0);
-    INSERT INTO pcol.Chambre (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES ('C179', 'Chambre un 79', 1), ('C979', 'Chambre close 79', 0);
-    INSERT INTO pcol.Section (Code, LibelleEcran, EstUtilisableEnSaisie) VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
+    INSERT INTO pcol.TypeAudience (Code, Libelle, EstActif, EstAudience) VALUES
+        ('AC79', 'Audience contentieuse 79', 1, 1), ('AX79', 'Audience hors saisie 79', 0, 1), ('CB79', 'Cabinet 79', 1, 0),
+        ('AUD', 'Audience des lots 14 et 19', 0, 1), ('B9', 'Audience du lot 19', 0, 1);   -- hors saisie : les listes de saisie ne les montrent pas
+    INSERT INTO pcol.Chambre (Code, Libelle, EstActif) VALUES ('C179', 'Chambre un 79', 1), ('C979', 'Chambre close 79', 0), ('2', 'Chambre 2', 0);
+    INSERT INTO pcol.Section (Code, Libelle, EstActif) VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
     INSERT INTO v2.TYPE_CLASSEMENT VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
-    INSERT INTO pcol.Cabinet (Code, LibelleEcran) VALUES ('CAB79', 'Cabinet du banc 79');
+    INSERT INTO pcol.Cabinet (Code, Libelle) VALUES ('CAB79', 'Cabinet du banc 79');
     INSERT INTO v2.JUGE VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
     -- La civilite du greffier existe (ref.GreffierAssermente.Civilite -> ref.Civilite, REF-001).
     INSERT INTO ref.Civilite (Code) SELECT 'MME' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MME');
-    INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, Prenom) VALUES (1790301, 'GB79', 'Mme', 'DURAND', 'Anne');
+    SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, Prenom) VALUES (1790301, 'GB79', 'Mme', 'DURAND', 'Anne'); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
     """);
 await Sql("""
-    INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre, Section, EstNonDisponibleWeb) VALUES
+    SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre, Section, EstNonDisponibleWeb) VALUES
         (1790001, 1, 'AC79', @j0, '14:00', 1, 'C179', 'S179', 0),
         (1790002, 1, 'AC79', @j10, '09:00', 0, 'C179', NULL, 1),
         (1790003, 1, 'AC79', @jm1, '09:00', 1, 'C179', 'S179', 0),
         (1790004, 0, 'CB79', @j5, '10:00', 0, NULL, NULL, 0),
-        (1790005, 1, 'AC79', @j10, '08:30', 1, 'C179', 'S179', 0);
-    INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
-        (1790101, 1790001, 1, 'RE79'), (1790102, 1790001, 2, 'RE79'), (1790103, 1790003, 3, 'RE79');
-    INSERT INTO pcol.AudienceSupprimee (Id, IdAudience, EstAudience, TypeAudience, TypesClassementAdmis,
-        DateAudience, Heure, EstPublique, Chambre, Section, IdJuge, IdGreffierAssermente, Cabinet,
-        EstNonDisponibleWeb, DiffuseeLe, SupprimeePar, SupprimeeLe) VALUES
+        (1790005, 1, 'AC79', @j10, '08:30', 1, 'C179', 'S179', 0); SET IDENTITY_INSERT pcol.Audience OFF;
+    SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
+        (1790101, 1790001, 1, 'RE79'), (1790102, 1790001, 2, 'RE79'), (1790103, 1790003, 3, 'RE79'); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
+    INSERT INTO soc.LigneSupprimee (TableV3, IdLigne, Contenu, SupprimeePar, SupprimeeLe)
+    SELECT 'pcol.Audience', v.IdAudience,
+        (SELECT v.EstAudience, v.TypeAudience, v.TypesClassementAdmis, v.DateAudience, v.Heure, v.EstPublique, v.Chambre, v.Section, v.IdJuge, v.IdGreffierAssermente, v.Cabinet, v.EstNonDisponibleWeb, v.DiffuseeLe FOR JSON PATH, WITHOUT_ARRAY_WRAPPER),
+        v.SupprimeePar, v.SupprimeeLe
+    FROM (VALUES
         (1790401, 1790091, 1, 'AC79', 'RE79', '20260305', '14:00', 1, 'C179', 'S179', NULL, NULL, NULL, 1, '20260307', 'agent.y', '20260306'),
         (1790402, 1790092, 0, 'CB79', NULL, '20260303', '09:00', 0, NULL, NULL, 1790201,
-         (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 1790301), 'CAB79', 0, NULL, 'agent.x', '20260304'),
-        (1790403, 1790093, 0, 'CB79', NULL, '20260303', '08:00', 0, NULL, NULL, 1790202, NULL, NULL, 0, NULL, 'agent.z', '20260304');
+         1790301, 'CAB79', 0, NULL, 'agent.x', '20260304'),
+        (1790403, 1790093, 0, 'CB79', NULL, '20260303', '08:00', 0, NULL, NULL, 1790202, NULL, NULL, 0, NULL, 'agent.z', '20260304')
+    ) AS v (Id, IdAudience, EstAudience, TypeAudience, TypesClassementAdmis, DateAudience, Heure, EstPublique, Chambre, Section, IdJuge, IdGreffierAssermente, Cabinet, EstNonDisponibleWeb, DiffuseeLe, SupprimeePar, SupprimeeLe) ORDER BY v.Id;
     """, ("@j0", jour), ("@j10", jour.AddDays(10)), ("@jm1", jour.AddDays(-1)), ("@j5", jour.AddDays(5)));
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
@@ -1272,11 +1276,11 @@ await Sql("""
     INSERT INTO v2.AVANT_DIRE_DROIT VALUES ('0', 'Non (banc)');
     INSERT INTO v2.CONTRADICTOIRE VALUES ('1', 'Contradictoire (banc)');
     INSERT INTO v2.EXECUTION_PROVISOIRE VALUES ('1', 'De droit (banc)');
-    INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre,
-        EstNonDisponibleWeb) VALUES (2000401, 1, 'AUD', '19900220', '14:00', 1, '2', 0), (2000402, 1, 'AUD', '19900101', NULL, 1, NULL, 0);
+    SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre,
+        EstNonDisponibleWeb) VALUES (2000401, 1, 'AUD', '19900220', '14:00', 1, '2', 0), (2000402, 1, 'AUD', '19900101', NULL, 1, NULL, 0); SET IDENTITY_INSERT pcol.Audience OFF;
     -- Un appel vise toujours une audience (FK_AppelAffaire_Audience, PCOL-001 ; RIG v2 l'exigeait aussi) : 2000302 est sur 2000402.
-    INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
-        (2000301, 2000401, 1, 'RE'), (2000302, 2000402, 2, 'RE'), (2000303, 2000402, 3, 'RE');
+    SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
+        (2000301, 2000401, 1, 'RE'), (2000302, 2000402, 2, 'RE'), (2000303, 2000402, 3, 'RE'); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
     INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_TYPE_DECISION, DCJDC_SENS_GENERAL, DCJDC_RESSORT, DCJDC_AVANT_DIRE_DROIT,
         DCJDC_CONTRADICTOIRE, DCJDC_EXECUTION_PROVISOIRE, DCJDC_DATE, DCJDC_DATE_PREVUE, DCJDC_DECISION_PUBLIQUE, DCJDC_DEBAT_PUBLIC,
         DCJDC_ID_APPAF_DELIBERER, DCJDC_ID_APPAF_PRONONCER) VALUES
@@ -1385,12 +1389,12 @@ await Sql("""
         (1911003, '1971R00003', '19710315', NULL, NULL), (1911004, '1971J00004', '19710401', NULL, NULL),
         (1911005, '1971IP0005', '19710305', NULL, NULL), (1911006, '1971OP0006', '19700101', '9S2', NULL),
         (1911007, '1971JC0007', '19700101', '9S1', NULL), (1911008, '1970IP0008', '19700101', NULL, NULL);
-    INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, EstPublique, EstNonDisponibleWeb) VALUES
+    SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, EstPublique, EstNonDisponibleWeb) VALUES
         (1911201, 1, 'B9', '19710320', 1, 0), (1911202, 1, 'B9', '19710301', 1, 0), (1911203, 1, 'B9', '19710321', 1, 0),
-        (1911204, 1, 'B9', '19710322', 1, 0), (1911205, 1, 'B9', '19710402', 1, 0), (1911206, 1, 'B9', '19710325', 1, 0);
-    INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
+        (1911204, 1, 'B9', '19710322', 1, 0), (1911205, 1, 'B9', '19710402', 1, 0), (1911206, 1, 'B9', '19710325', 1, 0); SET IDENTITY_INSERT pcol.Audience OFF;
+    SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdAudience, NumeroOrdre, TypeClassement) VALUES
         (1911301, 1911201, 1, 'RE'), (1911302, 1911202, 2, 'RE'), (1911303, 1911203, 3, 'RE'), (1911304, 1911204, 4, 'RE'),
-        (1911305, 1911205, 5, 'RE'), (1911306, 1911206, 6, 'RE');
+        (1911305, 1911205, 5, 'RE'), (1911306, 1911206, 6, 'RE'); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
     INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_TYPE_DECISION, DCJDC_ID_APPAF_PRONONCER, DCJDC_ID_APPAF_DELIBERER,
         DCJDC_DATE, DCJDC_DATE_PREVUE) VALUES
         (1911101, 1911001, 'JF', 1911301, 1911302, NULL, NULL), (1911102, 1911002, 'JF', 1911303, 1911303, NULL, NULL),

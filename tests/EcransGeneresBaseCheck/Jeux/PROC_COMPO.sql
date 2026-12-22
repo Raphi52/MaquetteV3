@@ -26,27 +26,27 @@ IF OBJECT_ID(N'v2.PARQUETIER') IS NULL
 -- deux compositions. Juges J17A, J17B, J17C actifs ; J17X inactif ; J17D porte par deux juges. Greffiers G17A, G17B actifs, G17X
 -- inactif ; parquetiers P17A actif, P17X inactif.
 EXEC sp_executesql N'
-INSERT INTO pcol.Chambre (Code, LibelleEcran, AComposition) VALUES
+INSERT INTO pcol.Chambre (Code, Libelle, AComposition) VALUES
     (''C17C'', ''Composition du banc'', 1), (''C17D'', ''Autre du banc'', 1);
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (1702301, ''MR'', ''JUGECOMPO'', ''Luc'', 1);
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES
     (1702311, ''J17A'', ''MR'', ''JUGEA'', ''Paul'', 1), (1702312, ''J17B'', ''MME'', ''JUGEB'', ''Anne'', 1), (1702313, ''J17C'', ''MR'', ''JUGEC'', NULL, 1),
     (1702314, ''J17X'', ''MR'', ''JUGEX'', NULL, 0), (1702315, ''J17D'', ''MR'', ''JUGED'', NULL, 1), (1702316, ''J17D'', ''MME'', ''JUGEDBIS'', NULL, 1);
-INSERT INTO ref.GreffierAssermente (IdV2, Abrege, Civilite, Nom, EstActif) VALUES
+SET IDENTITY_INSERT ref.GreffierAssermente ON; INSERT INTO ref.GreffierAssermente (Id, Abrege, Civilite, Nom, EstActif) VALUES
     (1702501, ''G17Z'', ''MR'', ''GREFFIERZ'', 1), (1702511, ''G17A'', ''MME'', ''GREFFIERA'', 1), (1702512, ''G17B'', ''MR'', ''GREFFIERB'', 1),
-    (1702513, ''G17X'', ''MR'', ''GREFFIERX'', 0);
+    (1702513, ''G17X'', ''MR'', ''GREFFIERX'', 0); SET IDENTITY_INSERT ref.GreffierAssermente OFF;
 -- Le cabinet 2400401 de Retires/PROC_CABINET.sql (joue avant) a pour greffier G17A, cree ici : pose ici (cle etrangere, PCOL-001).
-UPDATE pcol.Audience SET IdGreffierAssermente = (SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = 1702511) WHERE Id = 2400401;
+UPDATE pcol.Audience SET IdGreffierAssermente = 1702511 WHERE Id = 2400401;
 INSERT INTO v2.PARQUETIER (PRQTR_ID_PRQTR, PRQTR_ABREGE, PRQTR_CIVILITE, PRQTR_NOM, PRQTR_ACTIF) VALUES
     (1702701, ''P17A'', ''MME'', ''PARQUETA'', 1), (1702702, ''P17X'', ''MR'', ''PARQUETX'', 0);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
     (1702101, 1, DATEADD(day, 1, @aujourdhui), ''09:00'', ''C17C'', ''AUD''), (1702102, 1, DATEADD(day, 15, @aujourdhui), ''14:00'', ''C17C'', ''AUD''),
     (1702103, 1, DATEADD(day, 5, @aujourdhui), ''09:00'', ''C17D'', ''AUD''), (1702104, 0, DATEADD(day, 5, @aujourdhui), ''10:00'', NULL, ''CAB''),
     (1702105, 1, @aujourdhui, ''09:00'', ''C17C'', ''AUD''), (1702106, 1, DATEADD(day, 16, @aujourdhui), ''09:00'', ''C17C'', ''AUD''),
     (1702110, 1, ''20010605'', ''09:00'', ''C17C'', ''AUD''), (1702111, 1, ''20010605'', ''14:00'', ''C17D'', ''AUD''),
     (1702120, 1, ''20010702'', ''09:00'', ''C17C'', ''AUD''), (1702121, 1, ''20010703'', ''09:00'', ''C17C'', ''AUD''), (1702122, 0, ''20010704'', ''10:00'', NULL, ''CAB''),
-    (1702123, 1, ''20010705'', ''09:00'', ''C17C'', ''AUD'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (1702401, NULL, 1, 1702101, ''''), (1702402, NULL, 1, 1702110, '''');
+    (1702123, 1, ''20010705'', ''09:00'', ''C17C'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (1702401, NULL, 1, 1702101, ''''), (1702402, NULL, 1, 1702110, ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.COMPOSITION (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
     (1702201, 1702102, 1, 1702501, 1), (1702202, 1702103, 1, 1702501, 1), (1702203, 1702110, 1, 1702501, 1),
     (1702205, 1702123, 1, 1702511, 1), (1702206, 1702123, 2, 1702511, 0);

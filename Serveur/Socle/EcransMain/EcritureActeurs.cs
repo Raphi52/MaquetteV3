@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
-using RigV3.Serveur.Import;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -49,11 +48,11 @@ public static class EcritureActeurs
     private sealed record TypeActeur(string Type, string Libelle, string Table, string Cle, string Prefixe, int TailleMail,
                                      (string Colonne, string Titre)[] Obligatoires, bool TopExperian)
     {
-        /// <summary>La table neuve d'un type passe au modele neuf (le greffier : ref.GreffierAssermente, lot 4 du plan-ed72ac5b) ; null : v2.*.</summary>
-        public Referentiels.Table? Neuve { get; init; }
+        /// <summary>Les colonnes d'un type passe au modele neuf (le greffier : ref.GreffierAssermente), par champ de la fiche ; null : v2.*.</summary>
+        public IReadOnlyDictionary<string, string>? Neuve { get; init; }
 
         /// <summary>La colonne d'un champ de la fiche : « JUG_NOM » dans une table v2.* ; son nom V3 dans une table neuve (« Nom »).</summary>
-        public string Col(string champ) => Neuve?.ColonneV3($"{Prefixe}_{champ}") ?? $"{Prefixe}_{champ}";
+        public string Col(string champ) => Neuve is null ? $"{Prefixe}_{champ}" : Neuve[champ];
     }
 
     private static readonly (string, string) Civ = ("CIVILITE", "Civilité"), Nom = ("NOM", "Nom"), Abr = ("ABREGE", "Abrégé"),
@@ -65,9 +64,14 @@ public static class EcritureActeurs
         new("Juge", "le juge", "v2.JUGE", "JUG_ID_JUG", "JUG", 70, [Civ, Nom], true),
         new("Mandataire", "le mandataire PC", "v2.MANDATAIRE_PC", "MNDPC_ID_MNDPC", "MNDPC", 1000, [Civ, Abr, Nom], false),
         new("Parquetier", "le parquetier", "v2.PARQUETIER", "PRQTR_ID_PRQTR", "PRQTR", 70, [Civ, Abr, Nom], true),
-        // Le greffier : sa cle est le numero RIG v2 (IdV2) que LectureActeurs montre et que les tables encore en v2.* visent.
-        new("Greffier", "le greffier assermenté", "ref.GreffierAssermente", "IdV2", "GRASS", 70, [Civ, Abr, Nom], true)
-        { Neuve = Referentiels.DeV2("GREFFIER_ASSERMENTE") },
+        // Le greffier n'a plus de marque d'envoi a Experian (GRASS_TOP_EXPERIAN) : les envois a un partenaire vont dans edi.Transmission (lot 24).
+        new("Greffier", "le greffier assermenté", "ref.GreffierAssermente", "Id", "GRASS", 70, [Civ, Abr, Nom], false)
+        {
+            Neuve = new Dictionary<string, string>
+            {
+                ["CIVILITE"] = "Civilite", ["ABREGE"] = "Abrege", ["NOM"] = "Nom", ["ADRESSE_MAIL"] = "Courriel", ["TELEPHONE"] = "Telephone", ["FAX"] = "Fax",
+            },
+        },
         new("Intervenant", "l'intervenant", "v2.INTERVENANT_PC_REPER", "INTRPR_ID_INTRPR", "INTRPR", 70, [Civ, Qualif, Abr, Nom], false),
         new("Expert", "l'expert", "v2.EXPERT", "EXPRT_ID_EXPRT", "EXPRT", 70, [Civ, Abr, Nom], false),
     ];

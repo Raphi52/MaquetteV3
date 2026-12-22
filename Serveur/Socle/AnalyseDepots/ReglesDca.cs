@@ -1138,7 +1138,7 @@ public static partial class ReglesDca
         };
     }
 
-    /// <summary>La famille de la forme du registre : son libelle (ref.FormeJuridique.LibelleEcran), sinon son code
+    /// <summary>La famille de la forme du registre : son libelle (ref.FormeJuridique.Libelle), sinon son code
     /// (INSPM_FORME_JURIDIQUE_UTI : « AS » = SAS, « RL » = SARL, les codes des dossiers de la copie de dev). Null : non reconnue.</summary>
     internal static string? FamilleDuRegistre(string forme, string code)
         => FamilleDe(forme) ?? code.Trim().ToUpperInvariant() switch { "AS" => "SAS", "RL" => "SARL", _ => null };

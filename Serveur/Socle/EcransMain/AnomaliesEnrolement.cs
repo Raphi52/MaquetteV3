@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using Microsoft.Data.SqlClient;
-using RigV3.Serveur.Import;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransMain;
@@ -172,18 +172,22 @@ public static class AnomaliesEnrolement
 
         // ------------------------------------------------------------------ TableRef.RecupInfoGreffe et l'EXPERIAN
 
+        /// <summary>L'indice de repetition d'une adresse (« 12 B »). La liste V2 tient ses 26 lettres, chacune egale a son code Infogreffe (lu dans RIG_DEV le
+        /// 22/12/2026) : la regle est ici, la liste n'est pas reprise (modele-cible.md § 6).</summary>
+        private const string ComplementVoie = "TYPE_COMPLEMENT_VOIE";
+
         /// <summary>TableRef.RecupInfoGreffe (TableRef.cs:13-65) : la valeur RIG du code Infogreffe <paramref name="code"/> dans
         /// <paramref name="table"/>, et son anomalie (null s'il n'y en a pas).</summary>
         public async Task<(string? Valeur, string? Anomalie)> InfoGreffeAsync(string table, string? code)
         {
             string? anomalie = null;
+            if (table == ComplementVoie && code is [>= 'A' and <= 'Z' or >= 'a' and <= 'z']) return (code.ToUpperInvariant(), null);
             var colonnes = table.Replace("_", "", StringComparison.Ordinal);
             var prefixe = "R_" + colonnes[..Math.Min(colonnes.Length, 10)] + "_";
-            // Une table du domaine des referentiels (CIVILITE, PAYS, TYPE_VOIE...) se lit dans sa table neuve (ref.*, lot 4 du plan-ed72ac5b),
-            // ses colonnes par la correspondance de l'import ; les autres (CODE_AFFAIRE, DELIVRANCE) restent dans v2.* jusqu'a leur domaine.
-            var neuve = Referentiels.DeV2(table);
-            var (source, valeurCol, infogreffeCol) = neuve is null ? ($"v2.{table}", prefixe + "VALEUR", prefixe + "INFOGREFFE")
-                : (neuve.Cible, neuve.ColonneV3(prefixe + "VALEUR") ?? "Code", neuve.ColonneV3(prefixe + "INFOGREFFE") ?? "CodeInfogreffe");
+            // Une liste du modele cible (CIVILITE, PAYS, TYPE_VOIE, FORME_JURIDIQUE_UTI) se lit dans sa table neuve ; les autres (CODE_AFFAIRE, DELIVRANCE)
+            // restent dans v2.* jusqu'a leur domaine.
+            var (source, valeurCol, infogreffeCol) = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? (neuve, "Code", "CodeInfogreffe")
+                : ($"v2.{table}", prefixe + "VALEUR", prefixe + "INFOGREFFE");
             try
             {
                 var valeurs = new List<string>();

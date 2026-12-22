@@ -889,10 +889,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 SELECT TOP (1) g.NatureDiligence FROM rcs.Relance AS r LEFT JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence
                 WHERE r.IdInstance = @i ORDER BY r.Id
                 """, ct, new SqlParameter("@i", o.IdInstance)) as string)?.Trim();
-        if (nature == "SDCA" && await CreationPcV2.ParametreAsync(geste, "SURV_NO_FACT_BY_TYPE_DEC", ct) == "1" && await TableAsync(geste, "rcs.ParametreNatureDiligence", ct)
+        if (nature == "SDCA" && await CreationPcV2.ParametreAsync(geste, "SURV_NO_FACT_BY_TYPE_DEC", ct) == "1" && await TableAsync(geste, "rcs.ReglageDiligence", ct)
             && await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) 1 FROM rcs.ParametreNatureDiligence AS p JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = @d
-                WHERE p.TypeParametre = 'CritereMetier' AND p.CodeParametre = 'TypeDecision' AND p.Valeur = d.DCJDC_TYPE_DECISION
+                SELECT TOP (1) 1 FROM rcs.ReglageDiligence AS p JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = @d
+                WHERE p.Niveau = 'Nature' AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'TypeDecision' AND p.Valeur = d.DCJDC_TYPE_DECISION
                 """, ct, new SqlParameter("@d", o.Id)) is not (null or DBNull))
             return (null, null);
         // :2747-2763 : des articles tarifes non factures d'un client.
@@ -1179,12 +1179,12 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 if (await r.ReadAsync(ct)) rolePc = FormeLigne.Texte(r, "PRCLL_NUM_PC");
         if (rolePc is null) return (null, $"Impossible de trouver la procédure collective pour le changements de juges commissaires en attente {role}");
 
-        var civilite = await CompteAsync(geste, "SELECT CASE WHEN COL_LENGTH(@a, 'EditionAbregee') IS NULL THEN 0 ELSE 1 END", "ref.Civilite", ct) == 1;
+        var civilite = await CompteAsync(geste, "SELECT CASE WHEN COL_LENGTH(@a, 'LibelleAbrege') IS NULL THEN 0 ELSE 1 END", "ref.Civilite", ct) == 1;
         async Task<string> NomAsync(int? idJuge)
         {
             if (idJuge is null) return "";
             await using var r = await geste.LireAsync($"""
-                SELECT j.JUG_CIVILITE, {(civilite ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = j.JUG_CIVILITE)" : "CAST(NULL AS varchar(40))")} AS Abrege,
+                SELECT j.JUG_CIVILITE, {(civilite ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = j.JUG_CIVILITE)" : "CAST(NULL AS varchar(40))")} AS Abrege,
                        j.JUG_NOM, j.JUG_PRENOM FROM v2.JUGE AS j WHERE j.JUG_ID_JUG = @j
                 """, ct, new SqlParameter("@j", idJuge.Value));
             if (!await r.ReadAsync(ct)) return "";
@@ -1471,7 +1471,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             SELECT TOP (1) {P("PRT_ID_DSRCS")} AS IdDossier, p.PRT_DESIGNATION, {P("PRT_ID_ADRBS")} AS AdressePartie, {P("PRT_NUMERO_SOURCE")} AS Source,
                    {M("MNDTR_ID_MNDTR")} AS IdMandataire, {M("MNDTR_CIVILITE")} AS Civilite, {M("MNDTR_NOM")} AS NomMandataire,
                    {M("MNDTR_ID_ADRBS")} AS AdresseMandataire,
-                   {(civilites ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = m.MNDTR_CIVILITE)" : "NULL")} AS Abrege
+                   {(civilites ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = m.MNDTR_CIVILITE)" : "NULL")} AS Abrege
             FROM v2.PARTIE AS p
             {(colMandataire.Contains("MNDTR_ID_MNDTR") && colPartie.Contains("PRT_ID_MNDTR_POS") ? "LEFT JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS" : "OUTER APPLY (SELECT CAST(NULL AS int) AS MNDTR_ID_MNDTR) AS m")}
             WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE = 'D' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT

@@ -351,7 +351,7 @@ IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'JAL_ENVOIE_EDI')
 -- CHM DELTA laisse vides (regime, categorie, activite, adresse, RM, patrimoine EI) ; D15BALJ : <NOMDEBETENDUAVECTYPEJONC>, sans valeur
 -- sur un depot (RIG v2 ne lit que les debiteurs que l'evenement ajoute, EvenementProcedure.cs:4797-4822).
 EXEC sp_executesql N'
-UPDATE ref.Civilite SET EditionDeveloppee = ''Madame'' WHERE Code = ''MME'' AND EditionDeveloppee IS NULL;
+UPDATE ref.Civilite SET LibelleDeveloppe = ''Madame'' WHERE Code = ''MME'' AND LibelleDeveloppe IS NULL;
 UPDATE ref.Greffe SET Ville = ''BANC'' WHERE Code = ''9201'' AND Ville IS NULL;
 IF NOT EXISTS (SELECT 1 FROM ref.Departement WHERE Code = ''38'') INSERT INTO ref.Departement (Code) VALUES (''38'');
 IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE IdV2 = 1510391)

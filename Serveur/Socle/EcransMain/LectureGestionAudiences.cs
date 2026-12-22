@@ -39,21 +39,26 @@ public static class LectureGestionAudiences
     /// <summary>Le nombre de lignes au plus d'une recherche (le « Nombre de résultats maximum » de l'ecran V3 : 1 a 999).</summary>
     public const int MaxRecherche = 999;
 
-    /// <summary>La liste de PROC_GESTAUDS : <paramref name="where"/> (« AND ... ») filtre AUDIENCE_CABINET_SUPPRIMEE (alias s).</summary>
+    /// <summary>La liste de PROC_GESTAUDS : <paramref name="where"/> (« AND ... ») filtre les audiences supprimees
+    /// (soc.LigneSupprimee, la ligne entiere en JSON : alias s).</summary>
     private static string Requete(string where) => $"""
         SELECT TOP (@plafond) CONVERT(bit, CASE WHEN s.EstAudience = 0 THEN 1 ELSE 0 END) AS Cabinet, s.DateAudience, s.Heure,
                s.TypeAudience,
-               CASE WHEN ISNULL(s.Cabinet, '') = '' THEN '' ELSE s.Cabinet + ' - ' + ISNULL(cc.LibelleEcran, '') END AS CodeCabinet,
+               CASE WHEN ISNULL(s.Cabinet, '') = '' THEN '' ELSE s.Cabinet + ' - ' + ISNULL(cc.Libelle, '') END AS CodeCabinet,
                CASE WHEN ISNULL(j.JUG_NOM, '') = '' THEN ''
                     ELSE ISNULL(j.JUG_ABREGE, '') + ' - ' + ISNULL(j.JUG_CIVILITE, '') + ' ' + j.JUG_NOM + ' ' + ISNULL(j.JUG_PRENOM, '') END AS Juge,
                CASE WHEN ISNULL(g.Nom, '') = '' THEN ''
                     ELSE ISNULL(g.Abrege, '') + ' - ' + ISNULL(g.Civilite, '') + ' ' + g.Nom + ' ' + ISNULL(g.Prenom, '') END AS Greffier,
-               CASE WHEN ISNULL(s.Chambre, '') = '' THEN '' ELSE s.Chambre + ' - ' + ISNULL(ch.LibelleEcran, '') END AS Chambre,
+               CASE WHEN ISNULL(s.Chambre, '') = '' THEN '' ELSE s.Chambre + ' - ' + ISNULL(ch.Libelle, '') END AS Chambre,
                s.Section, s.TypesClassementAdmis, CONVERT(bit, ISNULL(s.EstPublique, 0)) AS Publique, s.SupprimeePar,
                s.SupprimeeLe, s.DiffuseeLe, CONVERT(bit, ISNULL(s.EstNonDisponibleWeb, 0)) AS NonDisponibleWeb,
                s.Chambre AS CodeChambre, s.Cabinet AS CodeCabinetSeul, s.IdJuge AS IdJuge,
                COUNT(*) OVER () AS Total
-        FROM pcol.AudienceSupprimee AS s
+        FROM (SELECT l.Id, l.SupprimeePar, l.SupprimeeLe, c.* FROM soc.LigneSupprimee AS l CROSS APPLY OPENJSON(l.Contenu)
+              WITH (EstAudience bit, TypeAudience nvarchar(5), TypesClassementAdmis nvarchar(128), DateAudience date, Heure nvarchar(5), EstPublique bit,
+                    Chambre nvarchar(5), Section nvarchar(10), IdJuge int, IdGreffierAssermente int, Cabinet nvarchar(10), EstNonDisponibleWeb bit,
+                    DiffuseeLe datetime2(3)) AS c
+              WHERE l.TableV3 = N'pcol.Audience') AS s
         LEFT JOIN pcol.Cabinet AS cc ON cc.Code = s.Cabinet
         LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = s.IdJuge
         LEFT JOIN ref.GreffierAssermente AS g ON g.Id = s.IdGreffierAssermente

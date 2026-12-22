@@ -365,11 +365,11 @@ internal static partial class BancAutomate
         await Sql("""
             UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9319' WHERE CMDWB_ID_CMDWB=3190518;
             
-            INSERT INTO ref.Greffe (Code, Etat, Ville, LibelleEcran) VALUES ('9312','1','Autre','Autre'),('9317','1','Ancien','Ancien'),('9999','0','Essai','Essai');
+            INSERT INTO ref.Greffe (Code, Etat, Ville, Libelle) VALUES ('9312','1','Autre','Autre'),('9317','1','Ancien','Ancien'),('9999','0','Essai','Essai');
             
             -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
             INSERT INTO ref.Greffe (Code, Etat) SELECT '9319', '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9319');
-            INSERT INTO ref.AncienCodeGreffe (AncienCode, NouveauCode) VALUES ('9317','9319');
+            INSERT INTO ref.AncienCodeGreffe (Code, NouveauCode) VALUES ('9317','9319');
             """);
         foreach (var code in new[] { "9312", "9317", "9999", "4242" })
         {

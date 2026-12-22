@@ -70,10 +70,10 @@ INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, NumeroArrivee, DateArriv
     (2601403, 2601003, 2601303, '2025000403', '20250601', 'DCA', '2', '2', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
 EXEC sp_executesql N'
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
-    (2601201, NULL, ''SDCA'', ''1'', ''1''), (2601202, NULL, ''SDCA'', ''1'', ''3'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES
-    (2601251, 2601202, 3, ''20260601'', NULL, ''IDCA'');
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+    (2601201, NULL, ''SDCA'', ''1'', ''1''), (2601202, NULL, ''SDCA'', ''1'', ''3''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance) VALUES
+    (2601251, 2601202, 3, ''20260601'', NULL, ''IDCA''); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
     EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
     (2601101, ''20251231'', 2601001, 1, ''2'', 0, ''00'', ''1'', 2601201, NULL),
@@ -392,10 +392,10 @@ INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION
     (2606301, '20260601', 2606001, 2606901, NULL, 'DCA', 'O', NULL, NULL, 'LS');
 SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;
 EXEC sp_executesql N'
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
-    (2606201, NULL, ''SDCA'', ''1'', ''1'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, EstFacturee) VALUES
-    (2606251, 2606201, 1, ''20260415'', NULL, ''S'', 0), (2606252, 2606201, 2, ''20260515'', NULL, ''S'', 0);
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+    (2606201, NULL, ''SDCA'', ''1'', ''1''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, EstFacturee) VALUES
+    (2606251, 2606201, 1, ''20260415'', NULL, ''S'', 0), (2606252, 2606201, 2, ''20260515'', NULL, ''S'', 0); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
     EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
     (2606101, ''20251231'', 2606001, 1, ''2'', 0, ''00'', ''1'', 2606201, NULL);
@@ -450,10 +450,10 @@ SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;
 IF COL_LENGTH('v2.DEMAT_DCA', 'DMTDCA_DEPOT_EMETTEUR') IS NULL ALTER TABLE v2.DEMAT_DCA ADD DMTDCA_DEPOT_EMETTEUR varchar(8) NULL;
 EXEC sp_executesql N'
 INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_DEPOT_EMETTEUR) VALUES (2606951, 2606922, ''INPI_DCA'', ''INPI'');
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
-    (2606204, NULL, ''SDCA'', ''1'', ''1'');
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, EstFacturee) VALUES
-    (2606253, 2606204, 1, ''20260415'', NULL, ''S'', 0), (2606254, 2606204, 2, ''20260515'', NULL, ''S'', 0);
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
+    (2606204, NULL, ''SDCA'', ''1'', ''1''); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, EstFacturee) VALUES
+    (2606253, 2606204, 1, ''20260415'', NULL, ''S'', 0), (2606254, 2606204, 2, ''20260515'', NULL, ''S'', 0); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
     EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
     (2606104, ''20251231'', 2606004, 1, ''2'', 0, ''00'', ''1'', 2606204, NULL);
@@ -682,11 +682,12 @@ SELECT v.Id, v.Id, 'B1', '2001B26' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren
 FROM (VALUES (2601014, '526010014'), (2601015, '526010015'), (2601016, '526010016')) AS v (Id, Siren);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 EXEC sp_executesql N'
-INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
-INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeProcessus, NumeroOrdre, TypeParametre,
-    CodeParametre, Valeur) VALUES
+-- ADCA : la diligence de la lettre d''avertissement, que le depot ecrit (EcrivainComptesAnnuels).
+INSERT INTO rcs.NatureDiligence (Code) SELECT v.c FROM (VALUES (''ADCA''), (''SDBE''), (''SDCA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence AS x WHERE x.Code = v.c);
+SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
+SELECT v.*, ''Nature'' FROM (VALUES
     (2601601, ''SDCA'', ''ISURV'', NULL, ''CritereMetier'', ''RetraitRoleOrdoDepot'', ''OPRET18''),
-    (2601602, ''SDCA'', ''ISURV'', NULL, ''CritereMetier'', ''RetraitRoleMentionDepot'', ''RETMD18'');
+    (2601602, ''SDCA'', ''ISURV'', NULL, ''CritereMetier'', ''RetraitRoleMentionDepot'', ''RETMD18'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_NATURE_DOC_GED,
     R_TYPEDECISI_TYPE_DEPOSANT_GED, R_TYPEDECISI_NOM_DEPOSANT_GED, R_TYPEDECISI_CODE_EVE_PRO, R_TYPEDECISI_PARAMETRE_EDITION, R_TYPEDECISI_AVEC_PIECE_NUMERISE)
     VALUES (''OPRET18'', ''Ordonnance retrait du role DCA lot 5'', 0, ''OPHP'', ''AUTRE'', ''Président'', ''PRET18'', ''RET18'', 1);
@@ -698,15 +699,15 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATI
 INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
     (2601651, ''PRET18'', ''I'', ''26-2'', ''1'', NULL, 1), (2601652, ''RETMD18'', ''I'', ''26-141'', ''1'', NULL, 1),
     (2601653, ''INJOKHD'', ''I'', ''26-2'', ''1'', NULL, 2);
-INSERT INTO rcs.ParametreDiligence (Id, RetraitRole, RetraitRoleMentionNpai, RetraitRoleMentionDepot,
+SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligence (Id, RetraitRole, RetraitRoleMentionNpai, RetraitRoleMentionDepot,
     RetraitRoleOrdonnanceNpai, RetraitRoleOrdonnanceDepot, EstTarifee) VALUES
     (2601281, ''ORDO'', NULL, NULL, ''OPNPAI18'', ''OPRET18'', 0), (2601282, ''ORDO'', NULL, NULL, ''OPNPAI18'', ''OPRET18'', 0),
-    (2601283, ''MENTION'', ''RETMD18'', ''RETMD18'', NULL, NULL, 0);
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance, IdParametreDiligence) VALUES
-    (2601204, NULL, ''SDCA'', ''1'', ''4'', 2601281), (2601205, NULL, ''SDCA'', ''1'', ''4'', 2601282), (2601206, NULL, ''SDCA'', ''1'', ''4'', 2601283);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, IdInstance) VALUES
+    (2601283, ''MENTION'', ''RETMD18'', ''RETMD18'', NULL, NULL, 0); SET IDENTITY_INSERT rcs.ParametreDiligence OFF;
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance, IdParametreDiligence) VALUES
+    (2601204, NULL, ''SDCA'', ''1'', ''4'', 2601281), (2601205, NULL, ''SDCA'', ''1'', ''4'', 2601282), (2601206, NULL, ''SDCA'', ''1'', ''4'', 2601283); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, IdInstance) VALUES
     (2601254, 2601204, 2, ''20261001'', NULL, ''IDCA'', 2601901), (2601255, 2601205, 2, ''20261001'', NULL, ''IDCA'', 2601902),
-    (2601256, 2601206, 2, ''20261001'', NULL, ''IDCA'', 2601903);
+    (2601256, 2601206, 2, ''20261001'', NULL, ''IDCA'', 2601903); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.EXERCICE (EXRCC_ID_EXRCC, EXRCC_DATE_CLOTURE, EXRCC_ID_DSRCS, EXRCC_NUM_ORDRE, EXRCC_TYPE_EXERCICE, EXRCC_DEPOSE, EXRCC_ETAT_DCA,
     EXRCC_ETAT_INFO, EXRCC_ID_DLGRC, EXRCC_ID_DMND_RECLA) VALUES
     (2601171, ''20241231'', 2601014, 1, ''1'', 0, ''44'', ''1'', 2601204, NULL), (2601172, ''20241231'', 2601015, 1, ''1'', 0, ''44'', ''1'', 2601205, NULL),
@@ -733,8 +734,8 @@ INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_OR
     (2601931, 2601901, 1, ''20261015'', ''20261015'', ''OPDCA18'', 1800061, 1800071, ''ACCTT'', ''26019310-0000-0000-0000-000000000001''),
     (2601932, 2601902, 1, ''20261015'', ''20261015'', ''OPDCA18'', 1800061, 1800071, ''ACCTT'', ''26019320-0000-0000-0000-000000000002''),
     (2601933, 2601903, 1, ''20261015'', ''20261015'', ''OPDCA18'', 1800061, 1800071, ''ACCTT'', ''26019330-0000-0000-0000-000000000003'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NoteAudience) VALUES
-    (2601941, 2601901, 1, 1800051, ''CJ'', NULL), (2601942, 2601902, 1, 1800053, ''CJ'', NULL), (2601943, 2601903, 1, 1800051, ''CJ'', N''Appel du cabinet'');
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement, NoteAudience) VALUES
+    (2601941, 2601901, 1, 1800051, ''CJ'', NULL), (2601942, 2601902, 1, 1800053, ''CJ'', NULL), (2601943, 2601903, 1, 1800051, ''CJ'', N''Appel du cabinet''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE,
     EVNPR_NUMERO_SOURCE) VALUES
     (2601921, 2601902, 1, ''PVNON'', ''20261020'', 1, 0, ''26019210-0000-0000-0000-000000000001'');

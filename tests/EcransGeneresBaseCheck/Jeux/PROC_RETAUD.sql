@@ -87,9 +87,9 @@ INSERT INTO v2.CODE_PLUMITIF (R_CODEPLUMIT_VALEUR, R_CODEPLUMIT_LIBELLE_ECRAN, R
     (''R17P'', ''Renvoi prononcé'', 1, NULL, NULL, NULL, 1, NULL, 1, 0, 1, 1, 0);
 INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_UTILISABLE_SAISIE) VALUES
     (''JGT17R'', ''Jugement de renvoi du banc'', 1), (''JGT17X'', ''Jugement hors saisie du banc'', 0);
-INSERT INTO pcol.Chambre (Code, LibelleEcran, AComposition) VALUES
-    (''C17'', ''Première du banc'', 1), (''C17B'', ''Sans composition'', 0);
-INSERT INTO pcol.Section (Code, LibelleEcran) VALUES (''S17'', ''Commerciale'');
+-- La chambre C17 (« Première du banc », avec composition) est celle de PROC_MPCS.sql, joue avant.
+INSERT INTO pcol.Chambre (Code, Libelle, AComposition) VALUES (''C17B'', ''Sans composition'', 0);
+INSERT INTO pcol.Section (Code, Libelle) VALUES (''S17'', ''Commerciale'');
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ACTIF) VALUES (1700301, ''MR'', ''JUGEBANC'', ''Paul'', 1);
 INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES)
     VALUES (''EV17J'', ''Jugement du banc'', ''S'', 0);
@@ -116,7 +116,7 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
 -- audiences le meme jour), 1700116 un cabinet le 15/03/2001, 1700117 le 22/03/2001 chambre C17B (renvoi avec decision, hors de
 -- toute recherche).
 EXEC sp_executesql N'
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, Section, IdJuge, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, Section, IdJuge, TypeAudience) VALUES
     (1700101, 1, DATEADD(day, -10, @aujourdhui), ''09:00'', ''C17'', NULL, NULL, ''AUD''),
     (1700102, 1, DATEADD(day, -11, @aujourdhui), ''09:00'', ''C17'', NULL, NULL, ''AUD''),
     (1700103, 1, @aujourdhui, NULL, ''C17B'', ''S17'', NULL, ''AUD''),
@@ -125,7 +125,7 @@ INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, Sectio
     (1700110, 1, ''20010315'', ''09:00'', ''C17'', NULL, NULL, ''AUD''), (1700111, 1, ''20010412'', ''09:00'', ''C17'', NULL, NULL, ''AUD''),
     (1700112, 1, ''20010316'', ''09:00'', ''C17'', NULL, NULL, ''AUD''), (1700113, 1, ''20010316'', ''14:00'', ''C17B'', NULL, NULL, ''AUD''),
     (1700114, 1, ''20010510'', ''09:00'', ''C17'', NULL, NULL, ''AUD''), (1700115, 1, ''20010510'', ''14:00'', ''C17'', NULL, NULL, ''AUD''),
-    (1700116, 0, ''20010315'', ''11:00'', NULL, NULL, 1700301, ''CAB''), (1700117, 1, ''20010322'', ''09:00'', ''C17B'', NULL, NULL, ''AUD'');
+    (1700116, 0, ''20010315'', ''11:00'', NULL, NULL, 1700301, ''CAB''), (1700117, 1, ''20010322'', ''09:00'', ''C17B'', NULL, NULL, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO v2.COMPOSITION (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
     (1700201, 1700101, 1, 1700401, 1), (1700203, 1700110, 1, 1700401, 1), (1700204, 1700111, 1, 1700401, 1);', N'@aujourdhui datetime', @aujourdhui;
 
@@ -136,7 +136,7 @@ INSERT INTO v2.COMPOSITION (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPS
 -- 1700518 au cabinet du 15/03/2001, 1700519 et 1700520 (deja deliberee : sa decision 1700701 porte DCJDC_ID_APPAF_DELIBERER)
 -- non traites le 22/03/2001.
 EXEC sp_executesql N'
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700501, 1700001, 1, 1700101, 1700201, ''TC17P'', ''J_1'', ''0'', ''A'', NULL),
     (1700509, 1700001, 2, 1700104, NULL, ''TC17'', NULL, ''0'', ''A'', NULL),
@@ -157,7 +157,7 @@ INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdCompos
     (1700517, 1700017, 1, 1700113, NULL, ''TC17'', ''J_1'', ''0'', ''A'', NULL),
     (1700518, 1700018, 1, 1700116, NULL, ''TC17'', NULL, ''0'', ''A'', NULL),
     (1700519, 1700019, 1, 1700117, NULL, ''TC17'', ''J_1'', ''0'', ''A'', NULL),
-    (1700520, 1700020, 1, 1700117, NULL, ''TC17'', ''J_2'', ''0'', ''A'', NULL);
+    (1700520, 1700020, 1, 1700117, NULL, ''TC17'', ''J_2'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_TYPE_DECISION, DCJDC_ID_APPAF_DELIBERER) VALUES
     (1700701, 1700020, 1, ''JGT17R'', 1700520);
 INSERT INTO v2.EVENEMENT_PROCEDURE_EN_ATTENTE (EVNPA_ID_EVNPA, EVNPA_ID_APPAF_DELIBERER, EVNPA_ID_APPAF_PRONONCER, EVNPA_CODE_EVE_PRO)
@@ -186,15 +186,15 @@ INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE) VALUES
     (1700021, ''2026J17021'', ''TENUE AUD'', ''07''), (1700022, ''2026J17022'', ''DEJA APPELEE AUD'', ''07''),
     (1700023, ''2026J17023'', ''A APPELER AUD'', ''07''), (1700024, ''2026J17024'', ''MESURE AUD'', ''07'');
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, Section, IdJuge, TypeAudience) VALUES
-    (1700118, 1, ''20990115'', ''09:00'', ''C17B'', NULL, NULL, ''AUD'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, Section, IdJuge, TypeAudience) VALUES
+    (1700118, 1, ''20990115'', ''09:00'', ''C17B'', NULL, NULL, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700521, 1700021, 1, 1700117, NULL, ''TC17'', ''J_3'', ''0'', ''A'', NULL),
     (1700522, 1700022, 1, 1700117, NULL, ''TC17'', ''J_4'', ''0'', ''A'', NULL),
     (1700525, 1700022, 2, 1700118, NULL, ''TC17'', NULL, ''0'', ''A'', NULL),
     (1700523, 1700023, 1, 1700117, NULL, ''TC17'', ''J_5'', ''0'', ''A'', NULL),
-    (1700524, 1700024, 1, 1700117, NULL, ''TC17'', ''J_6'', ''0'', ''A'', NULL);
+    (1700524, 1700024, 1, 1700117, NULL, ''TC17'', ''J_6'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_EN_COURS, DMND_NOM_UTILISATEUR, DMND_DATE_CREATION)
     VALUES (1700801, ''D2617008010'', ''S'', ''MPCS'', 1, ''BANC RETAUD'', ''20010322'');
 INSERT INTO v2.DOSSIER_DEMANDE (DSSDM_ID_DSSDM, DSSDM_ID_DMND, DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR) VALUES (1700851, 1700801, ''2J'', ''1700021'');';
@@ -242,11 +242,11 @@ INSERT INTO v2.CODE_PLUMITIF (R_CODEPLUMIT_VALEUR, R_CODEPLUMIT_LIBELLE_ECRAN, R
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE) VALUES
     (1700025, ''2026J17025'', ''FUTUR AUD'', ''07''), (1700026, ''2026J17026'', ''FUTUR FIXE AUD'', ''07''),
     (1700027, ''2026J17027'', ''SANS FUTUR AUD'', ''07'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700526, 1700025, 1, 1700117, NULL, ''TC17'', ''J_7'', ''0'', ''A'', NULL),
     (1700527, 1700026, 1, 1700117, NULL, ''TC17'', ''J_8'', ''0'', ''A'', NULL),
-    (1700528, 1700027, 1, 1700117, NULL, ''TC17'', ''J_9'', ''0'', ''A'', NULL);
+    (1700528, 1700027, 1, 1700117, NULL, ''TC17'', ''J_9'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE)
     VALUES (1700901, 1700025, 1, ''EV17J'', ''20010115'', 1, 0);';
 
@@ -366,12 +366,12 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (1700029, ''2026J17029'', ''RENVOI PARTIES AUD'', ''07'', NULL, NULL, NULL, ''I1700029''),
     (1700030, ''2026J17030'', ''RENVOI FACTURE AUD'', ''07'', NULL, NULL, NULL, ''I1700030''),
     (1700031, ''2026J17031'', ''RENVOI SOMMEIL AUD'', ''07'', NULL, NULL, NULL, ''I1700031'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700529, 1700028, 1, 1700117, NULL, ''TC17'', ''J_10'', ''0'', ''A'', NULL),
     (1700530, 1700029, 1, 1700117, NULL, ''TC17'', ''J_11'', ''0'', ''A'', NULL),
     (1700531, 1700030, 1, 1700117, NULL, ''TC17'', ''J_12'', ''0'', ''A'', NULL),
-    (1700532, 1700031, 1, 1700117, NULL, ''TC17'', ''J_13'', ''0'', ''A'', NULL);';
+    (1700532, 1700031, 1, 1700117, NULL, ''TC17'', ''J_13'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';
 
 -- L'EDITION DE LA DECISION AU RENVOI (controle du lot 7, 27/11/2026) : GenererLesDemandesEdition (PROC_RETAUD\PROC_MJUDS\PROC_MJUDS.cs:
 -- 1257-1283) met d'abord dans la file l'edition de chaque decision creee (DecisionJudiciaire.CreateDemandeEdition, DecisionJudiciaire.cs:
@@ -393,9 +393,9 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_
      1, 0, ''JGT'', 1, ''FUSION_RIG'', ''CFE17R'');
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_NUMERO_SOURCE) VALUES
     (1700033, ''2026J17033'', ''RENVOI DECISION EDITEE AUD'', ''07'', ''I1700033'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
-    (1700533, 1700033, 1, 1700117, NULL, ''TC17'', ''J_14'', ''0'', ''A'', NULL);';
+    (1700533, 1700033, 1, 1700117, NULL, ''TC17'', ''J_14'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';
 
 -- LA FACTURE DU RENVOI (lot 16 du plan-0b5d53ce, 04/12/2026 ; EcrivainRetourAudience.cs, en-tete LA FACTURE) : PROC_MJUDS ne facture que
 -- si l'agent coche « Facturation », pour une affaire seule (PROC_MJUDS.cs:201-202, :239), au client du tableau (saisi, ou tire des
@@ -415,11 +415,11 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (1700034, ''2026J17034'', ''RENVOI FACTURE DEMANDEUR # RENVOI FACTURE SARL'', ''07'', 1700956, ''2026170034'', ''I1700034'', ''20260227''),
     (1700035, ''2026J17035'', ''RENVOI TARIFE AUD'', ''07'', 1700957, ''2026170035'', ''I1700035'', ''20260227''),
     (1700036, ''2026J17036'', ''RENVOI SANS AFFAIRE AUD'', ''07'', NULL, NULL, ''I1700036'', ''20260227'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700534, 1700034, 1, 1700117, NULL, ''TC17'', ''J_15'', ''0'', ''A'', NULL),
     (1700535, 1700035, 1, 1700117, NULL, ''TC17'', ''J_16'', ''0'', ''A'', NULL),
-    (1700536, 1700036, 1, 1700117, NULL, ''TC17'', ''J_17'', ''0'', ''A'', NULL);
+    (1700536, 1700036, 1, 1700117, NULL, ''TC17'', ''J_17'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
 INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_NOM, PRT_QUALIF_PARTIE, PRT_ID_ADRBS) VALUES
     (1700841, 1700034, 1, ''MR'', N''RENVOI FACTURE DEMANDEUR'', N''RENVOI FACTURE DEMANDEUR'', ''D'', NULL),
     (1700842, 1700034, 2, ''PM'', N''RENVOI FACTURE SARL'', N''RENVOI FACTURE SARL'', ''F'', 1700871);';
@@ -450,10 +450,10 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     INSTN_NUMERO_SOURCE, INSTN_DATE_SAISINE_GREFFE) VALUES
     (1700037, ''2026J17037'', ''RENVOI DEBOURS AUD'', ''07'', 1700958, ''2026170037'', ''I1700037'', ''20260227''),
     (1700038, ''2026J17038'', ''RENVOI FACTURE FUTUR AUD'', ''07'', 1700959, ''2026170038'', ''I1700038'', ''20260227'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700537, 1700037, 1, 1700117, NULL, ''TC17'', ''J_18'', ''0'', ''A'', NULL),
-    (1700538, 1700038, 1, 1700117, NULL, ''TC17'', ''J_19'', ''0'', ''A'', NULL);';
+    (1700538, 1700038, 1, 1700117, NULL, ''TC17'', ''J_19'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';
 
 -- LA FACTURATION EN MASSE DU RENVOI (lot 55 du plan-0b5d53ce, 12/12/2026 ; EcrivainRetourAudience.cs, en-tete LA FACTURATION EN MASSE) :
 -- plusieurs affaires renvoyees ensemble se facturent, chacune au client de SON affaire (AFFRE_ID_CLIEN), quand le greffe l'a active
@@ -476,8 +476,8 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (1700039, ''2026J17039'', ''RENVOI MASSE CLIENT AUD'', ''07'', 1700960, ''2026170039'', ''I1700039'', ''20260227''),
     (1700040, ''2026J17040'', ''RENVOI MASSE SANS CLIENT AUD'', ''07'', 1700961, ''2026170040'', ''I1700040'', ''20260227''),
     (1700041, ''2026J17041'', ''RENVOI MASSE SOMMEIL AUD'', ''07'', 1700962, ''2026170041'', ''I1700041'', ''20260227'');
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, IdComposition, TypeClassement,
     NumeroAppel, EtatPreparation, EtatRetour, CodePlumitif) VALUES
     (1700539, 1700039, 1, 1700117, NULL, ''TC17'', ''J_20'', ''0'', ''A'', NULL),
     (1700540, 1700040, 1, 1700117, NULL, ''TC17'', ''J_21'', ''0'', ''A'', NULL),
-    (1700541, 1700041, 1, 1700117, NULL, ''TC17'', ''J_22'', ''0'', ''A'', NULL);';
+    (1700541, 1700041, 1, 1700117, NULL, ''TC17'', ''J_22'', ''0'', ''A'', NULL); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';

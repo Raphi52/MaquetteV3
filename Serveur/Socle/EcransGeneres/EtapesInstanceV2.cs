@@ -1184,7 +1184,7 @@ internal static class EtapesInstanceV2
         if (s.TryGetValue(ChampGreffier, out var gs))
         {
             if (gs.Length == 0) greffier = null;
-            else if (await IdParAbregeAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", Code(gs), ct) is { } idGreffier)
+            else if (await IdParAbregeAsync(geste, "ref.GreffierAssermente", "Id", "Abrege", "EstActif", Code(gs), ct) is { } idGreffier)
                 greffier = idGreffier;
             else erreurs.Add(Erreur(S, ChampGreffier, $"« {ChampGreffier} » : « {Code(gs)} » n'est pas un greffier assermenté actif (table GREFFIER_ASSERMENTE)."));
         }

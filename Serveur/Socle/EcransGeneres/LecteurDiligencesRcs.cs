@@ -88,16 +88,29 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
         """;
 
-    private const string Requete = $"""
-        SELECT TOP (@plafond) g.Id, g.NatureDiligence, n.LibelleEcran AS LibelleNature, ed.LibelleEcran AS LibelleEtatDiligence,
-               er.LibelleEcran AS LibelleEtatRelance, s.NumeroGestion, s.Siren, e.Denomination, ISNULL(rel.Relances, 0) AS Relances,
+    /// <summary>Les deux listes fermees de RIG v2 (ETAT_DILIGENCE, ETAT_RELANCE), bornees par un CHECK de rcs.Diligence (RCS-002) : leurs libelles, au mot
+    /// pres. L'etat « N », qu'une diligence de RIG_DEV porte hors de ces listes, n'a pas de libelle, comme en V2.</summary>
+    internal static readonly (string Code, string Libelle)[] EtatsDiligence = [("1", "en cours"), ("8", "clos non régularisé"), ("9", "clos régularisé")];
+
+    /// <summary>L'état de la relance d'une diligence : <see cref="EtatsDiligence"/>.</summary>
+    internal static readonly (string Code, string Libelle)[] EtatsRelance =
+    [
+        ("0", "Non pertinent"), ("1", "A faire 1ère relance"), ("2", "1ère relance faite"), ("3", "A faire 2ème relance"), ("4", "2ème relance faite"),
+        ("5", "A faire 3ème phase"), ("6", "3ème phase faite"), ("8", "4ème phase faite"),
+    ];
+
+    private static string EnSql((string Code, string Libelle)[] liste) => $"(VALUES {string.Join(", ", liste.Select(e => $"(N'{e.Code}', N'{e.Libelle}')"))})";
+
+    private static readonly string Requete = $"""
+        SELECT TOP (@plafond) g.Id, g.NatureDiligence, n.Libelle AS LibelleNature, ed.Libelle AS LibelleEtatDiligence,
+               er.Libelle AS LibelleEtatRelance, s.NumeroGestion, s.Siren, e.Denomination, ISNULL(rel.Relances, 0) AS Relances,
                CASE WHEN jm.IdObjet IS NULL THEN 0 ELSE 1 END AS Modifiee,
                COUNT(*) OVER () AS Total
         FROM rcs.Diligence AS g
         {DossierListe}
         LEFT JOIN rcs.NatureDiligence AS n ON n.Code = g.NatureDiligence
-        LEFT JOIN rcs.EtatDiligence AS ed ON ed.Code = g.EtatDiligence
-        LEFT JOIN rcs.EtatRelance AS er ON er.Code = g.EtatRelance
+        LEFT JOIN {EnSql(EtatsDiligence)} AS ed (Code, Libelle) ON ed.Code = g.EtatDiligence
+        LEFT JOIN {EnSql(EtatsRelance)} AS er (Code, Libelle) ON er.Code = g.EtatRelance
         LEFT JOIN (SELECT r.IdDiligence, COUNT(*) AS Relances FROM rcs.Relance AS r GROUP BY r.IdDiligence) AS rel
                ON rel.IdDiligence = g.Id
         LEFT JOIN (SELECT DISTINCT j.IdObjet FROM soc.Journal AS j WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie') AS jm
@@ -127,12 +140,12 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         }
         if (recherche.Critere(CritereNature) is { } nature)
         {
-            filtres.Add("(g.NatureDiligence LIKE @nature OR n.LibelleEcran LIKE @nature)");
+            filtres.Add("(g.NatureDiligence LIKE @nature OR n.Libelle LIKE @nature)");
             parametres.Add(new SqlParameter("@nature", FormeLigne.Contient(nature)));
         }
         if (recherche.Critere(CritereRelance) is { } relance)
         {
-            filtres.Add("(g.EtatRelance LIKE @relance OR er.LibelleEcran LIKE @relance)");
+            filtres.Add("(g.EtatRelance LIKE @relance OR er.Libelle LIKE @relance)");
             parametres.Add(new SqlParameter("@relance", FormeLigne.Contient(relance)));
         }
         var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres));

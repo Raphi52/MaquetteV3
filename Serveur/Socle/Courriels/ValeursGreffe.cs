@@ -1,7 +1,6 @@
 using System.Data;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
-using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.Courriels;
@@ -51,11 +50,16 @@ public sealed record ValeursGreffe(
 /// </summary>
 public static partial class LectureValeursGreffe
 {
-    /// <summary>La ligne du greffe sous les noms V2 de ses colonnes (ref.InformationGreffe, Serveur/Import/ReglesReferentiels.cs). Les mots de
-    /// passe d'INFO_GREFFE (PWD_SQL, PWD_GREFFE) n'y sont pas : l'import ne les reprend pas. La V2 les aurait rendus pour une etiquette
-    /// [PWD_SQL] ; la V3 ne les a plus (ecart voulu, socle-courriels.md).</summary>
-    private static readonly string RequeteInfoGreffe =
-        $"SELECT TOP (1) {Referentiels.DeV2("INFO_GREFFE")!.ColonnesSousNomsV2("i")} FROM ref.InformationGreffe AS i ORDER BY i.Id";
+    /// <summary>Les adresses du greffe sous le nom de leur etiquette : « [ADRESSE_MAIL_RCS] » est ecrite dans les modeles de courriel, une donnee du greffe.
+    /// Les modeles de RIG_DEV n'en emploient pas d'autre (EMAIL_MODEL relu le 22/12/2026 : ces neuf-la). Toute autre colonne d'INFO_GREFFE rend « vide », dont
+    /// ses mots de passe, que la V2 aurait rendus pour [PWD_SQL] (ecart voulu, socle-courriels.md).</summary>
+    private const string RequeteInfoGreffe = """
+        SELECT TOP (1) CourrielRcs AS ADRESSE_MAIL_RCS, CourrielJudiciaire AS ADRESSE_MAIL_JUDICIAIRE, CourrielNantissements AS ADRESSE_MAIL_NANTISSEMENTS,
+               CourrielComptabilite AS ADRESSE_MAIL_COMPTABILITE, CourrielSansReponse AS ADRESSE_MAIL_NO_REPLY, CourrielAccuseEnvoiJudiciaire AS ADRESSE_MAIL_ACCUSE_ENVOI_JUD,
+               CourrielAccuseEnvoiComptabilite AS ADRESSE_MAIL_ACCUSE_ENVOI_CPT, CourrielAccuseEnvoiNantissements AS ADRESSE_MAIL_ACCUSE_ENVOI_NANT,
+               CourrielAccuseEnvoiRcs AS ADRESSE_MAIL_ACCUSE_ENVOI_RCS
+        FROM ref.InformationGreffe ORDER BY Id
+        """;
 
     [GeneratedRegex(@"\[([^[\]]*)\]")] private static partial Regex Etiquette();
 

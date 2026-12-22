@@ -100,7 +100,7 @@ INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_LIBELLE_ECRAN)
 SELECT v, l FROM (VALUES (''P1'', N''Jgt ouverture du banc''), (''P2'', N''Jgt rectifié du banc'')) AS t(v, l)
 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC AS x WHERE x.R_TYPEBODACC_VALEUR = t.v);
 IF NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = ''AV11'')
-    INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES (''AV11'', ''avenue'');
+    INSERT INTO ref.TypeVoie (Code, Libelle) VALUES (''AV11'', ''avenue'');
 -- Les quatre reglages d''edition de RIG_DEV (PARAMETRE_EDITION, lus le 27/11/2026), leur liste telle quelle.
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_IMPRESSION, PRMED_CODE_DOCUMENT)
 SELECT v.Code, v.Libelle, v.Liste, v.Maquette, v.TypeGen, 1, v.Doc FROM (VALUES
@@ -115,7 +115,7 @@ SELECT v.Code, v.Libelle, v.Liste, v.Maquette, v.TypeGen, 1, v.Doc FROM (VALUES
     AS v (Code, Libelle, Maquette, TypeGen, Doc, Liste)
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
 -- Le pays BEL (ADRBS_PAYS, :1643) distingue le PAYS du certificat du defaut FRA d''ENTITE ; la base du banc n''a pas de libelle de
--- pays (ref.Pays des jeux PROC_DBE_*, sans LibelleEcran) : le bloc adresse n''a pas de ligne de pays (BlocAdresseAsync).
+-- pays (ref.Pays des jeux PROC_DBE_*, sans Libelle) : le bloc adresse n''a pas de ligne de pays (BlocAdresseAsync).
 SET IDENTITY_INSERT rec.Adresse ON;
 INSERT INTO rec.Adresse (Id, TypeSpecial, ValeurSpecial, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, CodePostal,
                          Localite, Cedex, Pays, EtatInfo) VALUES

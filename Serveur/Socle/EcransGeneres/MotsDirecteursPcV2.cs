@@ -233,13 +233,13 @@ internal static partial class MotsDirecteursV2
         var juges = new List<(string Fonction, bool Fin, int Ordre, string Nom)>();
         if (!col.Contains("ETJCM_ID_PRCLL") || !col.Contains("ETJCM_FONCTION_PC")) return [];
         var jug = await EditionsV2.ColonnesAsync(geste, "v2.JUGE", ct);
-        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee") && jug.Contains("JUG_CIVILITE");
+        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege") && jug.Contains("JUG_CIVILITE");
         await using (var r = await geste.LireAsync($"""
             SELECT j.ETJCM_FONCTION_PC, {(col.Contains("ETJCM_FIN_MISSION") ? "ISNULL(CONVERT(int, j.ETJCM_FIN_MISSION), 0)" : "0")} AS Fin,
                    {(col.Contains("ETJCM_NUM_ORDRE") ? "ISNULL(j.ETJCM_NUM_ORDRE, 0)" : "0")} AS Ordre,
                    {(jug.Contains("JUG_CIVILITE") ? "g.JUG_CIVILITE" : "CAST(NULL AS varchar(10)) AS JUG_CIVILITE")}, g.JUG_NOM,
                    {(jug.Contains("JUG_PRENOM") ? "g.JUG_PRENOM" : "CAST(NULL AS varchar(10)) AS JUG_PRENOM")},
-                   {(civilites ? "(SELECT TOP (1) cv.EditionAbregee FROM ref.Civilite AS cv WHERE cv.Code = g.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))")} AS Abrege
+                   {(civilites ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = g.JUG_CIVILITE)" : "CAST(NULL AS varchar(10))")} AS Abrege
             FROM v2.ETRE_JUGE_COMM AS j JOIN v2.JUGE AS g ON g.JUG_ID_JUG = j.ETJCM_ID_JUG
             WHERE j.ETJCM_ID_PRCLL = @pc AND ISNULL(j.ETJCM_FONCTION_PC, '') <> ''
             ORDER BY j.ETJCM_FONCTION_PC DESC, {(col.Contains("ETJCM_NUM_ORDRE") ? "j.ETJCM_NUM_ORDRE, " : "")}j.ETJCM_ID_ETJCM

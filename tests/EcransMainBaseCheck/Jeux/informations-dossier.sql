@@ -155,21 +155,21 @@ CREATE TABLE v2.BEN_EFFEC_MODAL_CTRL (BENMC_ID_BENMC int NOT NULL PRIMARY KEY, B
 
 -- ============================================================ 2. LES TABLES DE REFERENCE
 
-INSERT INTO ref.Civilite (Code, LibelleEcran) VALUES ('MR', 'Monsieur'), ('MME', 'Madame'), ('PM', 'Personne Morale');
+INSERT INTO ref.Civilite (Code, Libelle) VALUES ('MR', 'Monsieur'), ('MME', 'Madame'), ('PM', 'Personne Morale');
 
-INSERT INTO ref.FormeJuridique (Code, LibelleEcran) VALUES ('AS', 'Sté par actions simplifiée');
+INSERT INTO ref.FormeJuridique (Code, Libelle) VALUES ('AS', 'Sté par actions simplifiée');
 CREATE TABLE v2.FONCTION_DIRIGEANT (R_FONCTIONDI_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_FONCTIONDI_LIBELLE_ECRAN varchar(128) NULL);
 INSERT INTO v2.FONCTION_DIRIGEANT VALUES ('PRPM', 'Président'), ('ADCA', 'administrateur'), ('CCT', 'commissaire aux comptes titulaire');
 
-INSERT INTO ref.TypeAdresse (Code, LibelleEcran) VALUES ('SPM', 'siège de la PM'), ('EPM', 'etbls principal de la PM'), ('ASM', 'ancien siège de la PM');
+INSERT INTO ref.TypeAdresse (Code, Libelle) VALUES ('SPM', 'siège de la PM'), ('EPM', 'etbls principal de la PM'), ('ASM', 'ancien siège de la PM');
 
-INSERT INTO ref.Pays (Code, LibelleEcran) VALUES ('FRA', 'France'), ('DZA', 'Algérie');
+INSERT INTO ref.Pays (Code, Libelle) VALUES ('FRA', 'France'), ('DZA', 'Algérie');
 
-INSERT INTO ref.Nationalite (Code, LibelleEcran) VALUES ('FRA', 'français'), ('DZA', 'algérien');
+INSERT INTO ref.Nationalite (Code, Libelle) VALUES ('FRA', 'français'), ('DZA', 'algérien');
 
-INSERT INTO ref.Greffe (Code, LibelleEcran) VALUES ('9214', 'GTC Le Banc'), ('6901', 'GTC Lyon');
+INSERT INTO ref.Greffe (Code, Libelle) VALUES ('9214', 'GTC Le Banc'), ('6901', 'GTC Lyon');
 
-INSERT INTO ref.CodeNaf (Code, LibelleEcran) VALUES ('9312Z', 'Activités de clubs de sports');
+INSERT INTO ref.CodeNaf (Code, Libelle) VALUES ('9312Z', 'Activités de clubs de sports');
 CREATE TABLE v2.CODE_MENTION (R_CODEMENTIO_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_CODEMENTIO_LIBELLE_ECRAN varchar(128) NULL);
 INSERT INTO v2.CODE_MENTION VALUES ('DSTE', 'Changement de dirigeant');
 CREATE TABLE v2.TYPE_RCS (R_TYPERCS_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPERCS_LIBELLE_ECRAN varchar(128) NULL);
@@ -177,7 +177,7 @@ INSERT INTO v2.TYPE_RCS VALUES ('B1', 'Société commerciale, principale');
 CREATE TABLE v2.ETAT_DOSSIER (R_ETATDOSSIE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_ETATDOSSIE_LIBELLE_ECRAN varchar(128) NULL);
 INSERT INTO v2.ETAT_DOSSIER VALUES ('1', 'Actif');
 
-INSERT INTO ref.Monnaie (Code, LibelleEcran) VALUES ('EUR', 'EUROS');
+INSERT INTO ref.Monnaie (Code, Libelle) VALUES ('EUR', 'EUROS');
 CREATE TABLE v2.NATURE_ACTE (R_NATUREACTE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_NATUREACTE_LIBELLE_ECRAN varchar(128) NULL);
 INSERT INTO v2.NATURE_ACTE VALUES ('SSP', 'sous seing privé');
 CREATE TABLE v2.ROLE_ENTOURAGE (R_ROLEENTOUR_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_ROLEENTOUR_LIBELLE_ECRAN varchar(128) NULL);
@@ -187,7 +187,7 @@ INSERT INTO v2.ORIGINE_FONDS VALUES ('C', 'Création');
 CREATE TABLE v2.PRINCIPALE (R_PRINCIPALE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_PRINCIPALE_LIBELLE_ECRAN varchar(128) NULL);
 INSERT INTO v2.PRINCIPALE VALUES ('2', 'accessoire');
 
-INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R', 'Rue');
+INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'Rue');
 
 -- ============================================================ 3. LES LIGNES
 -- Dossier 1 : une societe. Dossier 2 : une personne physique. Dossier 3 : rien dans aucune table. Dossier 4 : l'autre societe, dont rien ne passe au 1.

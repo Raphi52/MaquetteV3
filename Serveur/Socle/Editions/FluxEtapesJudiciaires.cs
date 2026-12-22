@@ -272,13 +272,13 @@ internal sealed class ExtractionJudiciaire
             """;
         op.Ult("audience future", FluxModelesHtml.Texte(await Scalaire($"""
             SELECT TOP 1 CASE EstAudience
-                WHEN 1 THEN 'à l''audience du ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + EditionDeveloppee
+                WHEN 1 THEN 'à l''audience du ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + LibelleDeveloppe
                 ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + {jours} + ' ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
             END {derniere}
             """, ("@i", id))));
         op.Ult("audience future sans le jour", FluxModelesHtml.Texte(await Scalaire($"""
             SELECT TOP 1 CASE EstAudience
-                WHEN 1 THEN 'à l''audience du ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + EditionDeveloppee
+                WHEN 1 THEN 'à l''audience du ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure} + ', ' + LibelleDeveloppe
                 ELSE 'au cabinet de ' + ISNULL(JUG_CIVILITE, ' ') + ' ' + ISNULL(JUG_NOM, ' ') + ', le ' + CONVERT(varchar(10), DateAudience, 103) + ' à ' + {heure}
             END {derniere}
             """, ("@i", id))));
@@ -290,7 +290,7 @@ internal sealed class ExtractionJudiciaire
                 + ' ' + DATENAME(YEAR, CONVERT(datetime, DateAudience, 103)) + ' à ' + {heure} {derniere}
             """, ("@i", id))));
         op.Ult("1re audience", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT TOP 1 CONVERT(varchar(10), a.DateAudience, 103) + ', ' + c.LibelleEcran
+            SELECT TOP 1 CONVERT(varchar(10), a.DateAudience, 103) + ', ' + c.Libelle
             FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
             LEFT OUTER JOIN pcol.Chambre AS c ON a.Chambre = c.Code
             WHERE a.EstAudience = 1 AND p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
@@ -525,7 +525,7 @@ internal sealed class ExtractionJudiciaire
     {
         var colonnes = """
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION, j.JUG_NOM, j.JUG_PRENOM, g.Nom, g.Prenom
-            FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.IdV2 = d.DCJDC_ID_GRASS
+            FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
             WHERE d.DCJDC_ID_INSTN = @i
             """;
         var decisions = idInstance is int id ? await Lignes(colonnes + " ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : [];

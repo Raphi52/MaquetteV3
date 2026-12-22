@@ -268,9 +268,10 @@ internal static partial class BancLrar
             var diligences = m.EstV2
                 ? "INSERT INTO dbo.RELANCE_RCS VALUES (1, 50, 70), (2, NULL, 71), (3, NULL, 7); " +
                   "INSERT INTO dbo.DILIGENCE_RCS VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE');"
-                : "INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence) VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE'); " +
-                  "INSERT INTO rcs.Relance (Id, IdInstance, IdDiligence, NumeroOrdre, DateRelance, TypeRelance) " +
-                  "VALUES (1, 50, 70, 1, '20260101', 'S'), (2, NULL, 71, 1, '20260101', 'S'), (3, NULL, 7, 1, '20260101', 'S');";
+                : "INSERT INTO rcs.NatureDiligence (Code) VALUES ('SDCA'), ('SDBE'); INSERT INTO rcs.TypeRelance (Code) VALUES ('S'); " +
+                  "SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence) VALUES (70, NULL, 'SDCA'), (71, 300, 'SDBE'), (7, NULL, 'SDBE'), (72, NULL, 'SDBE'); SET IDENTITY_INSERT rcs.Diligence OFF; " +
+                  "SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdInstance, IdDiligence, NumeroOrdre, DateRelance, TypeRelance) " +
+                  "VALUES (1, 50, 70, 1, '20260101', 'S'), (2, NULL, 71, 1, '20260101', 'S'), (3, NULL, 7, 1, '20260101', 'S'); SET IDENTITY_INSERT rcs.Relance OFF;";
             await Sql(m.BaseG1, $"""
                 INSERT INTO {s}.DEMANDE_EDITION VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
                     (4, '{Num(1001)}', 901, 'EVT_PROC', NULL);
@@ -689,7 +690,7 @@ internal static partial class BancLrar
             await Sql(m.BaseG1, $"""
                 {(m.EstV2
                     ? "INSERT INTO dbo.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM) VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');"
-                    : "INSERT INTO rcs.NatureDiligence (Code) VALUES ('SDCA'); INSERT INTO rcs.ParametreNatureDiligence (Id, NatureDiligence, CodeParametre, TypeParametre, Valeur) VALUES (1, 'SDCA', 'RenvoiPliPerduAutomatique', 'Maquette', '1');")}
+                    : "INSERT INTO rcs.ReglageDiligence (Niveau, NatureDiligence, Nom, TypeParametre, Valeur) VALUES ('Nature', 'SDCA', 'RenvoiPliPerduAutomatique', 'Maquette', '1');")}
                 INSERT INTO {m.Schema}.DEMANDE_EDITION VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400),
                     (6,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',65,401), (7,@autre,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
                 INSERT INTO {m.Schema}.GROUPE_IMPRESSION VALUES ('G2','AMIJUD','I',GETDATE(),NULL);

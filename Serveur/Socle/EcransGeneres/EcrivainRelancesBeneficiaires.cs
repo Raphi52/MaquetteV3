@@ -293,11 +293,11 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     /// relance, sinon celui sans numero) : EnvoiEdi (l. 193), DestinataireRelance (:398), EditionListAspose et CodeParamEditionListAspose
     /// (:290, :486). Null sans reglage.</summary>
     private static async Task<string?> ParametreAsync(GesteEnCours geste, string code, CancellationToken ct, int? relance = null)
-        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is not DBNull and not null
+        => await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is not DBNull and not null
            && await RelancesRsurv.Scalaire(geste, $"""
-               SELECT TOP (1) Valeur FROM rcs.ParametreNatureDiligence
-               WHERE NatureDiligence = @nature AND CodeProcessus = 'RSURV' AND CodeParametre = @code
-                     AND {(relance is null ? "NumeroOrdre IS NULL" : "(NumeroOrdre = @num OR NumeroOrdre IS NULL) ORDER BY CASE WHEN NumeroOrdre IS NULL THEN 1 ELSE 0 END")}
+               SELECT TOP (1) Valeur FROM rcs.ReglageDiligence
+               WHERE Niveau = 'Nature' AND NatureDiligence = @nature AND CodeProcessus = 'RSURV' AND Nom = @code
+                     AND {(relance is null ? "Ordre IS NULL" : "(Ordre = @num OR Ordre IS NULL) ORDER BY CASE WHEN Ordre IS NULL THEN 1 ELSE 0 END")}
                """, ct, new SqlParameter("@nature", Nature), new SqlParameter("@code", code), new SqlParameter("@num", relance ?? 0)) is string v
             ? v.Trim() : null;
 }

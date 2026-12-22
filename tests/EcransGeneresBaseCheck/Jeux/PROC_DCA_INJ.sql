@@ -50,19 +50,19 @@ EXEC sp_executesql N'
 -- Chaque dossier est sous injonction depuis J-30 : diligence SDCA, relance 1, puis relance IDCA portant une instance.
 -- 1100310 : la meme injonction, mais sur une diligence SASSOSCI (pas une injonction DCA).
 -- 1100304 : le depot 1100314 valide (J-8) a clos la diligence, regularisee a la meme date.
-INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
+SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance,
     DateRegularisation)
 SELECT v.Id, v.Id, v.Nature, CASE WHEN v.Id = 1100304 THEN ''9'' ELSE ''1'' END, ''4'',
        CASE WHEN v.Id = 1100304 THEN DATEADD(DAY, -8, @aujourdhui) END
 FROM (VALUES (1100301, ''SDCA''), (1100302, ''SDCA''), (1100303, ''SDCA''), (1100304, ''SDCA''), (1100305, ''SDCA''),
-             (1100306, ''SDCA''), (1100307, ''SDCA''), (1100310, ''SASSOSCI'')) AS v (Id, Nature);
-INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
+             (1100306, ''SDCA''), (1100307, ''SDCA''), (1100310, ''SASSOSCI'')) AS v (Id, Nature); SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee)
 SELECT v.Id + 20, v.Id, 1, DATEADD(DAY, -90, @aujourdhui), DATEADD(DAY, -60, @aujourdhui), ''S'', NULL, 0
 FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id)
 UNION ALL
 SELECT v.Id + 40, v.Id, 2, DATEADD(DAY, -30, @aujourdhui), NULL, ''IDCA'', 1100399, 0
-FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id);
+FROM (VALUES (1100301), (1100302), (1100303), (1100304), (1100305), (1100306), (1100307), (1100310)) AS v (Id); SET IDENTITY_INSERT rcs.Relance OFF;
 
 -- Les demandes de depot.
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION,
@@ -121,7 +121,7 @@ INSERT INTO v2.CODE_EVE_PRO (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VA
 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI)
     VALUES (1800091, ''DCAC18'', ''I'', ''DCAC18ED'', ''DI'');
 UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_CODE_EVE_PRO_CREA = ''XX18;DCAC18'' WHERE R_CODEAFFAIR_VALEUR = ''POP18'';
-UPDATE rcs.ParametreNatureDiligence SET Valeur = ''1'' WHERE Id = 1800028;';
+UPDATE rcs.ReglageDiligence SET Valeur = ''1'' WHERE Id = 1800028;';
 -- L'arrivee, la categorie et la ligne du rapport general de chaque demande creee (CreationV2.EnregistrerDemandeAsync, Demande.cs:476-517),
 -- aux types de RIG_DEV (Source\BaseDeDonnees\RigDatabase\dbo\Tables\ARRIVEE.sql, LIGNE_RAPP_GENE.sql). La serie ARRD est celle de la base V3.
 IF OBJECT_ID(N'v2.ARRIVEE') IS NULL

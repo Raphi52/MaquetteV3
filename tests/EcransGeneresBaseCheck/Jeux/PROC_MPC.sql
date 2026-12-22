@@ -336,13 +336,13 @@ INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFF
 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE OFF;
 ';
 
--- La devise (lot 30, 07/12/2026) : le referentiel MONNAIE (ULT_COMBO_MONNAIE : SAISIE = EstUtilisableEnSaisie) et la devise du greffe
+-- La devise (lot 30, 07/12/2026) : le referentiel MONNAIE (ULT_COMBO_MONNAIE : SAISIE = EstActif) et la devise du greffe
 -- (ref.Greffe.Monnaie, ChiffresPc.Sauve). Le greffe 9201 porte CHF : une ligne de chiffres creee sans devise la prend (la V3
 -- ecrivait EUR en dur, le bloc 36 le voit). XPF n'est pas posee : DepotsPcV2 lit XPF pour les tranches de PC, les autres jeux en changeraient.
 
 IF NOT EXISTS (SELECT 1 FROM ref.Monnaie WHERE Code = 'EUR')
-    INSERT INTO ref.Monnaie (Code, Synonyme, LibelleEcran, Symbole, EstUtilisableEnSaisie)
-    VALUES ('EUR', 'EURO', 'Euro', 'EUR', 1), ('CHF', 'FRANC', 'Franc suisse', 'CHF', 1), ('ZZZ', 'ZZ', 'Hors saisie (banc)', 'ZZZ', 0);
+    INSERT INTO ref.Monnaie (Code, Libelle, Symbole, EstActif)
+    VALUES ('EUR', 'Euro', 'EUR', 1), ('CHF', 'Franc suisse', 'CHF', 1), ('ZZZ', 'Hors saisie (banc)', 'ZZZ', 0);
 
 
 EXEC (N'UPDATE ref.Greffe SET Monnaie = ''CHF'' WHERE Code = ''9201''');
@@ -427,7 +427,7 @@ IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
 IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(10) NULL;
 IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NULL;
 EXEC (N'INSERT INTO v2.REGIME_PC (R_REGIMEPC_VALEUR, R_REGIMEPC_UTILISABLE_SAISIE) VALUES (''1'', 1), (''3'', 0);
-INSERT INTO ref.CategorieJuridique (Code, EstUtilisableEnSaisie) VALUES (''MPCSA'', 1);
+INSERT INTO ref.CategorieJuridique (Code, EstActif) VALUES (''MPCSA'', 1);
 INSERT INTO v2.JURIDICTION_EXTERIEURE (R_JURIDICTIO_VALEUR, R_JURIDICTIO_LIBELLE_ECRAN, R_JURIDICTIO_UTILISABLE_SAISIE) VALUES (''MPCJX'', ''JURIDICTION DU BANC'', 1);
 INSERT INTO v2.MODALITE_INSOLVABILITE (R_MODALITE_VALEUR, R_MODALITE_UTILISABLE_SAISIE) VALUES (1, 1), (2, 1);
 INSERT INTO v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR, R_TYPEPATEI_UTILISABLE_SAISIE) VALUES (''2'', 1);
@@ -677,12 +677,12 @@ IF COL_LENGTH('v2.ORIGINE_FONDS', 'R_ORIGINEFON_UTILISABLE_SAISIE') IS NULL ALTE
 IF OBJECT_ID(N'v2.MODE_EXPLOITATION') IS NULL CREATE TABLE v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_MODEEXPLOI_LIBELLE_ECRAN varchar(35) NULL);
 IF COL_LENGTH('v2.MODE_EXPLOITATION', 'R_MODEEXPLOI_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.MODE_EXPLOITATION ADD R_MODEEXPLOI_UTILISABLE_SAISIE bit NULL;
 
-EXEC (N'INSERT INTO ref.TypeAdresse (Code, EstUtilisableEnSaisie) VALUES (''MPCET'', 1), (''MPCOLD'', 0);
-INSERT INTO ref.CodeNaf (Code, EstUtilisableEnSaisie) VALUES (''4711B'', 1);
+EXEC (N'INSERT INTO ref.TypeAdresse (Code, EstActif) VALUES (''MPCET'', 1), (''MPCOLD'', 0);
+INSERT INTO ref.CodeNaf (Code, EstActif) VALUES (''4711B'', 1);
 INSERT INTO v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR, R_ORIGINEFON_UTILISABLE_SAISIE) VALUES (''A'', 1);
 INSERT INTO v2.MODE_EXPLOITATION (R_MODEEXPLOI_VALEUR, R_MODEEXPLOI_UTILISABLE_SAISIE) VALUES (''D'', 1);
 IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''7501'') INSERT INTO ref.Greffe (Code, TypeGreffe) VALUES (''7501'', ''C'');
-UPDATE ref.Greffe SET EstUtilisableEnSaisie = 1 WHERE Code = ''7501'';');
+UPDATE ref.Greffe SET EstActif = 1 WHERE Code = ''7501'';');
 -- 3. LA LISTE « AUTRE CHIFFRE » (AutresChiffresPcV2.cs ; OPE_AUTRE_CHIFFRE) : AUTRE_CHIFFRE et CODE_CHIFFRE aux types de la copie de dev, sous la forme que le jeu
 --    Retires/PROC_TAXESETTOURS.sql leur donne aussi (identifiant pose par le banc, colonnes nullables : il y ecrit des lignes sans chiffres de PC), et trois
 --    codes : TAXE (R_CODECHIFFR_TAXE), A40 (montant des dettes de l'article 40) et MPCOF (plus utilisable en saisie).

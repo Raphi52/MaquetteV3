@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Xml;
 using Microsoft.Data.SqlClient;
-using RigV3.Serveur.Import;
+using RigV3.Serveur.Socle.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.Editions;
 
@@ -134,9 +134,8 @@ public static class FluxModelesHtml
     internal static async Task<string> DeveloppeAsync(SqlConnection cn, string table, string prefixe, string code, CancellationToken ct, string colonne = "DEVELOPPE_EDIT")
     {
         if (string.IsNullOrEmpty(code)) return "";
-        var neuve = Referentiels.DeV2(table);
-        var sql = neuve is null ? $"SELECT TOP (1) R_{prefixe}_{colonne} FROM v2.{table} WHERE R_{prefixe}_VALEUR = @c"
-            : $"SELECT TOP (1) {neuve.ColonneV3($"R_{prefixe}_{colonne}") ?? throw new ArgumentException($"{table} : pas de colonne R_{prefixe}_{colonne}", nameof(colonne))} FROM {neuve.Cible} WHERE Code = @c";
+        var sql = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? $"SELECT TOP (1) {ListeDeCodes.Forme(colonne)} FROM {neuve} WHERE Code = @c"
+            : $"SELECT TOP (1) R_{prefixe}_{colonne} FROM v2.{table} WHERE R_{prefixe}_VALEUR = @c";
         await using var cmd = new SqlCommand(sql, cn);
         cmd.Parameters.AddWithValue("@c", code);
         return Texte(await cmd.ExecuteScalarAsync(ct));
@@ -144,7 +143,7 @@ public static class FluxModelesHtml
 
     /// <summary>Une adresse sur une ligne, comme l'ULT « Adresse Ligne » du moteur C++ (type FORMATADR, gabarit « [PRE_ADRESSE] [NUM_VOIE]
     /// [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] [SUITE_ADRESSE] [BOITE_POSTALE] [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] [PAYS] ») :
-    /// le type de voie en clair (EditionDeveloppee : « HAM » → « hameau »), le pays seulement hors France, les champs vides sautes.
+    /// le type de voie en clair (LibelleDeveloppe : « HAM » → « hameau »), le pays seulement hors France, les champs vides sautes.
     /// L'adresse est celle de la base V3 (rec.Adresse, l'ADRESSE_BASE de RIG v2).</summary>
     internal static async Task<string> AdresseLigneAsync(SqlConnection cn, int id, CancellationToken ct)
     {

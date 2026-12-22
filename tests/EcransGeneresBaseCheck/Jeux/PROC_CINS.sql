@@ -435,7 +435,7 @@ EXEC('IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE IdV2 = 1313920)
     INSERT INTO ref.Commune (IdV2, Nom, CodePostal, CodeInsee, CodeGreffe, EstPerime)
     VALUES (1313920, ''GRENOBLE'', ''38000'', ''38185'', ''3801'', 0);
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''RL_EL'') INSERT INTO ref.FormeJuridique (Code) VALUES (''RL_EL'');
-UPDATE ref.FormeJuridique SET EditionAbregee = ''SELARL'' WHERE Code = ''RL_EL'';');
+UPDATE ref.FormeJuridique SET LibelleAbrege = ''SELARL'' WHERE Code = ''RL_EL'';');
 -- La FORMALITÉ RSM reçue d''Infogreffe (comme D2632300111 de RIG_DEV : une demande CINS posée par le flux, sa DEMAT_RSM FORMALITE_INS_RSM) : la demande 1313204
 -- (D2601313204) À SAISIR, sa démat 1313930 (catégorie de sûreté CL, une location ; non archivée ; le déclarant au compte L3CPT dans son JSON), ses pièces : un
 -- acte de cession sous seing privé du 20/05/2025 (projeté en acte SSP), le bordereau (un justificatif, pas un acte) et une pièce d''acte SUPPRIMÉE (écartée).

@@ -41,6 +41,16 @@ internal static class ControleEcarts
                 Ecart("lignes", n2.ToString(CultureInfo.InvariantCulture), n3.ToString(CultureInfo.InvariantCulture),
                       $"{n2} ligne(s) dans la V2, {n3} dans la V3 : {Math.Abs(n2 - n3)} {(n3 < n2 ? "perdue(s)" : "en trop")}");
 
+            // Les codes ajoutes a la liste : la base doit les porter, sinon une cle etrangere refuserait la prochaine ligne.
+            if (t.CodesAjoutes.Count > 0)
+            {
+                controles++;
+                var portes = (await ListeV3Async(v3, tx, $"SELECT {t.SqlReprise} FROM {t.NomSql};", null, 1, ct)).Select(c => c?.TrimEnd(' ')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (t.CodesAjoutes.Where(c => !portes.Contains(c.Code)).ToList() is { Count: > 0 } manquants)
+                    Ecart("codes hors liste", $"{t.CodesAjoutes.Count} code(s)", $"{t.CodesAjoutes.Count - manquants.Count} code(s)",
+                          $"code(s) absent(s) de {t.Nom} : {string.Join(" ; ", manquants.Select(c => $"« {c.Code} », {c.Raison}"))}");
+            }
+
             // La somme de chaque montant (une somme vide vaut 0 des deux cotes).
             foreach (var s in r.Table.Sommes)
             {

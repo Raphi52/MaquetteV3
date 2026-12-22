@@ -486,13 +486,13 @@ internal static class RegularisationInjonctionV2
     private static async Task<Dictionary<string, string>> ReglagesNatureAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null) return valeurs;
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is DBNull or null) return valeurs;
         await using var r = await geste.LireAsync("""
-            SELECT CodeParametre, Valeur FROM rcs.ParametreNatureDiligence
-            WHERE NatureDiligence = @n AND CodeProcessus = 'ISURV' AND NumeroOrdre IS NULL AND TypeParametre = 'CritereMetier'
+            SELECT Nom, Valeur FROM rcs.ReglageDiligence
+            WHERE Niveau = 'Nature' AND NatureDiligence = @n AND CodeProcessus = 'ISURV' AND Ordre IS NULL AND TypeParametre = 'CritereMetier'
             ORDER BY Id
             """, ct, new SqlParameter("@n", nature));
-        while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "CodeParametre"), FormeLigne.Texte(r, "Valeur").Trim());
+        while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Valeur").Trim());
         return valeurs;
     }
 
@@ -500,10 +500,10 @@ internal static class RegularisationInjonctionV2
     /// SDCA, COMMANDERCS sans lui.</summary>
     private static async Task<string> FileAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null) return "COMMANDERCS";
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is DBNull or null) return "COMMANDERCS";
         return await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) Valeur FROM rcs.ParametreNatureDiligence
-            WHERE NatureDiligence = @n AND CodeProcessus = 'Depot' AND CodeParametre = 'FileImpression' ORDER BY Id
+            SELECT TOP (1) Valeur FROM rcs.ReglageDiligence
+            WHERE Niveau = 'Nature' AND NatureDiligence = @n AND CodeProcessus = 'Depot' AND Nom = 'FileImpression' ORDER BY Id
             """, ct, new SqlParameter("@n", nature == "SDBE" ? "SDBE" : "SDCA")) is string f && f.Trim().Length > 0 ? f.Trim() : "COMMANDERCS";
     }
 

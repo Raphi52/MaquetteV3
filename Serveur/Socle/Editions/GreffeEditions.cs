@@ -57,7 +57,7 @@ public static class GreffeEditions
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct)) (raison, site, coclico, suivi) = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3));
         await using (var cmd = new SqlCommand("""
-            SELECT ISNULL(g.NumeroVoie + ' ', '') + ISNULL(g.ComplementNumero + ' ', '') + ISNULL(t.LibelleEcran + ' ', '')
+            SELECT ISNULL(g.NumeroVoie + ' ', '') + ISNULL(g.ComplementNumero + ' ', '') + ISNULL(t.Libelle + ' ', '')
                    + ISNULL(g.NomVoie + ' ', '') + ISNULL('BP ' + g.BoitePostale, ''),
                    ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, '')
             FROM ref.Greffe AS g LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie

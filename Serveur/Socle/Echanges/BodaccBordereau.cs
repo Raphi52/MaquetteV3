@@ -124,7 +124,7 @@ internal static class BodaccBordereau
 
             x.*, a.DateArrivee, i.INSRC_DATE_FORMALITE AS Formalite, p.DPTRC_DATE AS Depot,
             c.R_BODACCCATE_EXHAUSTIF_EDIT AS Categorie, c.R_BODACCCATE_TYPE_CATEGORIE AS Nature,
-            fj.EditionExhaustive AS Forme, gi.Ville AS Immat
+            fj.LibelleExhaustif AS Forme, gi.Ville AS Immat
         FROM v2.BODACC b
         JOIN v2.BODACC_RCS_XML x ON x.BDCRCX_ID_BDCRC=b.BDCCR_ID_BDCRC
         JOIN rec.ActionRegistre a ON a.IdAnnonceBodacc=b.BDCCR_ID_BDCRC
@@ -141,7 +141,7 @@ internal static class BodaccBordereau
     private const string Judiciaire = Tribunal + """
 
             b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, d.TypeRcs,
-            pm.INSPM_DENOMINATION_USAGE AS Denomination, pm.INSPM_SIGLE AS Sigle, fj.EditionExhaustive AS Forme,
+            pm.INSPM_DENOMINATION_USAGE AS Denomination, pm.INSPM_SIGLE AS Sigle, fj.LibelleExhaustif AS Forme,
             e.ETBPC_ID_ADRBS AS Adresse, e.ETBPC_ACTIVITE AS Activite, e.ETBPC_ENSEIGNE AS Enseigne
         FROM v2.BODACC b
         JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=b.BDCCR_ID_EVNPR
@@ -292,8 +292,8 @@ internal static class BodaccBordereau
         if (id is not int cle) return null;
         var r = await LigneAsync(geste, """
             SELECT a.NumeroVoie, a.ComplementNumero, a.NomVoie, a.SuiteAdresse, a.PreAdresse, a.BoitePostale,
-                a.CodePostal, a.Cedex, a.Localite, a.Pays, p.LibelleEcran AS LibellePays,
-                t.EditionDeveloppee AS Voie, t.LibelleEcran AS Libelle,
+                a.CodePostal, a.Cedex, a.Localite, a.Pays, p.Libelle AS LibellePays,
+                t.LibelleDeveloppe AS Voie, t.Libelle AS Libelle,
                 (SELECT TOP (1) NomMinuscule FROM ref.Commune
                  WHERE CodePostal LIKE LEFT(a.CodePostal,2)+'%'
                    AND (Nom=a.Localite OR NomMajuscule=a.Localite)

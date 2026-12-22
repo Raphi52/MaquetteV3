@@ -178,7 +178,7 @@ INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R
     (''IPCAD'', ''Ordonnance de caducite'', 1, ''OP_IP_CAD''), (''IPNAV'', ''Ordonnance de non avenue'', 1, ''OP_IP_NAV'');
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION) VALUES (''OP_IP_CAD'', ''Ordonnance de caducite'', ''FUSION_RIG'');
 -- Le juge du traitement : abrege JIP18, statut J18 « Juge » (code a 3 caracteres, comme STATUT dans RIG v2) (le demandeur de l''OP) ; JSS18 n''a pas de statut ; JIN18 est inactif.
-INSERT INTO ref.Statut (Code, LibelleEcran) VALUES (''J18'', ''Juge'');
+INSERT INTO ref.Statut (Code, Libelle) VALUES (''J18'', ''Juge'');
 INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM, JUG_ABREGE, JUG_ACTIF, JUG_STATUT) VALUES
     (1801701, ''MR'', ''JUGEIP'', ''Paul'', ''JIP18'', 1, ''J18''), (1801702, ''MME'', ''JUGESANS'', ''Ana'', ''JSS18'', 1, NULL),
     (1801703, ''MR'', ''JUGEOFF'', ''Leo'', ''JIN18'', 0, ''J18'');
@@ -246,7 +246,7 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATI
     (''IP_2ND_EXECUT'', N''IP envoi 2nd exécutoire'', ''FUSION_RIG'', N''<PARAMETRES NON_SUPPRESSIBLE="0" NE_PAS_GENERER="0" AGRAFAGE="0" READ_ONLY="0" LIBELLE_DOCUMENT="IP envoi 2nd exécutoire" AFFICHER_AVANT_IMPRESSION="0" IMPRESSION="1" NOMBRE_EXEMPLAIRES="1" TYPE_GENERATION="FUSION_RIG" RECTO_VERSO="1" CODE_DOCUMENT="NOTIF" CODE_MAQUETTE="LOT2_IP_2ND_EXECUT" CODE_PROCESSUS="EDIT_EPI" CODE_ENTITE_SOURCE="EVT_PROC" GROUPAGE_AUTOMATIQUE="1" HAS_OBSERVATION="0" />'');
 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION) VALUES
     (1801996, ''NOIP'', ''I'', ''IP_CONV_DE_OPPO'', ''D,LRAR'', NULL), (1801997, ''IPEXECU2'', ''I'', ''IP_2ND_EXECUT'', ''AVD'', NULL);
-INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES (''BD18'', ''Boulevard'');';
+INSERT INTO ref.TypeVoie (Code, Libelle) VALUES (''BD18'', ''Boulevard'');';
 
 -- L'APPEL A L'AUDIENCE DE L'INSTANCE AU FOND (PROC_IPSUIVI.gestes, blocs 16a a 17 ; EcrivainSuiviIp.AppelAuFondAsync, controle final
 -- du lot 8, 27/11/2026) : le type de classement de TIP1, « ANL » (affaires nouvelles), a la ligne de RIG_DEV ; un second type TC18
@@ -260,11 +260,11 @@ UPDATE v2.CODE_AFFAIRE SET R_CODEAFFAIR_TYPE_CLASSEMENT = ''ANL'' WHERE R_CODEAF
 INSERT INTO v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_PRONONCE)
 SELECT v.c, v.l, 0 FROM (VALUES (''ANL'', ''affaires nouvelles''), (''TC18'', ''Classement IP du banc'')) AS v (c, l)
 WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_CLASSEMENT AS x WHERE x.R_TYPECLASSE_VALEUR = v.c);
-INSERT INTO pcol.Chambre (Code, LibelleEcran, AComposition) VALUES
+INSERT INTO pcol.Chambre (Code, Libelle, AComposition) VALUES
     (''CH18A'', ''Contentieux IP du banc'', 0), (''CH18B'', ''Seconde chambre IP du banc'', 0);
-INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, DateAudience, Heure, Chambre, TypeAudience) VALUES
     (1802001, 1, ''20990216'', ''09:00'', ''CH18A'', ''AUD''), (1802002, 1, ''20990217'', ''09:00'', ''CH18A'', ''AUD''),
-    (1802003, 1, ''20990217'', ''14:00'', ''CH18B'', ''AUD''), (1802004, 1, ''20010216'', ''09:00'', ''CH18A'', ''AUD'');';
+    (1802003, 1, ''20990217'', ''14:00'', ''CH18B'', ''AUD''), (1802004, 1, ''20010216'', ''09:00'', ''CH18A'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;';
 
 -- Lot 9 (plan-0b5d53ce, 03/12/2026) : les PIECES SCANNEES du suivi des IP (EcrivainSuiviIp.DocumentScanneAsync), ici parce que
 -- DOCUMENT_OCERISE, ses tags et VIDIGED_INDEX_TMP_OCR sont crees par Retires/PROC_NUM.sql (trie apres PROC_IPSUIVI.sql). 1801995 :

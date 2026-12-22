@@ -64,9 +64,9 @@ IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
         TABLE_SOURCE nvarchar(15) NOT NULL, DATE_CREATION datetime NOT NULL, STATUT tinyint NOT NULL, DATE_TRAITEMENT datetime NULL);
 
 EXEC sp_executesql N'
-INSERT INTO ref.TypeVoie (Code, LibelleEcran)
+INSERT INTO ref.TypeVoie (Code, Libelle)
 SELECT ''R24'', ''rue'' WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = ''R24'');
-INSERT INTO ref.Greffe (Code, LibelleEcran, NomGreffe, TauxTva, NumeroVoie,
+INSERT INTO ref.Greffe (Code, Libelle, NomGreffe, TauxTva, NumeroVoie,
     TypeVoie, NomVoie, CodePostal, LocalitePostale, Cedex, BoitePostale) VALUES
     (''N241'', ''TGI DE BANC NORD'', ''Greffe du TGI de Banc Nord'', 20, ''12'', ''R24'', ''DES NOTIFICATIONS'', ''59000'', ''LILLE'', NULL, NULL),
     (''N242'', ''TC DE BANC SUD'', ''Greffe du TC de Banc Sud'', 8.5, ''4'', ''R24'', ''DU MIDI'', ''13001'', ''MARSEILLE'', ''01'', ''24''),

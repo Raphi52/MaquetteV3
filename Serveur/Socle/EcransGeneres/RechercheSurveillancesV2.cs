@@ -72,15 +72,14 @@ internal static partial class RechercheSurveillancesV2
     {
         var parametres = new List<Parametre>();
         await using (var r = await geste.LireAsync("""
-            SELECT CodeProcessus, TypeParametre, CodeParametre, NumeroOrdre, Valeur
-            FROM rcs.ParametreNatureDiligence WHERE NatureDiligence = @n ORDER BY Id
+            SELECT CodeProcessus, TypeParametre, Nom, Ordre, Valeur
+            FROM rcs.ReglageDiligence WHERE Niveau = 'Nature' AND NatureDiligence = @n ORDER BY Id
             """, ct, new SqlParameter("@n", code)))
             while (await r.ReadAsync(ct))
                 parametres.Add(new Parametre(r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2),
                     r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture), r.IsDBNull(4) ? "" : r.GetString(4)));
         var gestion = await RelancesRsurv.Scalaire(geste, """
-            SELECT ge.TypeGestion FROM rcs.NatureDiligence AS n
-            JOIN rcs.GestionDiligence AS ge ON ge.Id = n.IdGestionDiligence WHERE n.Code = @n
+            SELECT GestionDiligence FROM rcs.NatureDiligence WHERE Code = @n
             """, ct, new SqlParameter("@n", code)) as string;
         return new Nature(code, gestion?.Trim(), parametres);
     }

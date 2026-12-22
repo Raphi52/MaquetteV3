@@ -553,12 +553,12 @@ public static class Facture
         string NomVoie, string BoitePostale, string SuiteAdresse, string CodePostal, string Localite, string Cedex);
 
     /// <summary>L'adresse de base de la facture (ADRESSE_BASE de RIG v2, reprise en rec.Adresse sous le meme identifiant) ; le type de voie en
-    /// clair (TYPE_VOIE.LibelleEcran, rogne ; vide s'il n'existe pas).</summary>
+    /// clair (TYPE_VOIE.Libelle, rogne ; vide s'il n'existe pas).</summary>
     private static async Task<AdresseBase?> AdresseAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT ISNULL(a.TypeSpecial, ''), ISNULL(a.ValeurSpecial, ''), ISNULL(a.PreAdresse, ''), ISNULL(a.NumeroVoie, ''), ISNULL(a.ComplementNumero, ''),
-                   ISNULL(LTRIM(RTRIM(t.LibelleEcran)), ''), ISNULL(a.NomVoie, ''), ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''),
+                   ISNULL(LTRIM(RTRIM(t.Libelle)), ''), ISNULL(a.NomVoie, ''), ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''),
                    ISNULL(a.CodePostal, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, '')
             FROM rec.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie
             WHERE a.Id = @id
@@ -644,7 +644,7 @@ public static class Facture
 
     private static async Task<string?> PaysAsync(SqlConnection cn, string code, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) LibelleEcran FROM ref.Pays WHERE Code = @c", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) Libelle FROM ref.Pays WHERE Code = @c", cn);
         cmd.Parameters.AddWithValue("@c", code);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
@@ -654,9 +654,9 @@ public static class Facture
     {
         await using var cmd = new SqlCommand("""
             SELECT ISNULL(m.Symbole, ''), ISNULL(g.NumeroVoie, ''), ISNULL(g.ComplementNumero, ''),
-                   ISNULL(t.LibelleEcran, ''), ISNULL(g.NomVoie, ''), ISNULL(g.BoitePostale, ''),
+                   ISNULL(t.Libelle, ''), ISNULL(g.NomVoie, ''), ISNULL(g.BoitePostale, ''),
                    ISNULL(g.SuiteAdresse, ''), ISNULL(g.CodePostal, ''), ISNULL(g.LocalitePostale, ''),
-                   ISNULL(g.Cedex, ''), ISNULL(g.Pays, ''), ISNULL(p.LibelleEcran, '')
+                   ISNULL(g.Cedex, ''), ISNULL(g.Pays, ''), ISNULL(p.Libelle, '')
             FROM ref.Greffe AS g
             LEFT JOIN ref.Monnaie AS m ON m.Code = g.Monnaie
             LEFT JOIN ref.TypeVoie AS t ON t.Code = g.TypeVoie

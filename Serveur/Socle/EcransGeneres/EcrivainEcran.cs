@@ -3,10 +3,10 @@ using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Numerotation;
-using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.Preferences;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -32,7 +32,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      REFUSE toute ecriture hors des tables de l'ancien RIG recopiees (v2.*), des fiches reprises (rec.*) et des tables
 //      des bases communes V2 reprises dans la base du greffe (commun.*, Base\migrations\REC-001_base-commune.sql : la file
 //      PaperCut, les travaux d'impression... que leurs ecrans RIG v2 ecrivent) et des tables des domaines passes au modele neuf (ref.*,
-//      lot 4 du plan-ed72ac5b : les favoris des requetes, ref.ParametreUtilisateur ; rcs.*, lot 5 : les diligences et relances ; pcol.*, lot 6 :
+//      les referentiels ; rcs.*, lot 5 : les diligences et relances ; pcol.*, lot 6 :
 //      les audiences et leurs roles ; chaque
 //      domaine migre ajoute son schema a SchemasEcrits) : jamais soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias.
 //      Une ligne NEUVE passe par geste.InsererAsync (une table de ces schemas, rend son identifiant : l'IDENTITY de la base ; MAX + 1 sous
@@ -266,8 +266,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     /// cles des tables V2 (INSTANCE, PARTIE, PROCEDURE_COLLECTIVE...) : la base donne l'id, comme a la V2. Une ANCIENNE table (v2, rec) qui
     /// n'en a pas (DEMANDE dans RIG_DEV, ou les tables que creent les jeux des bancs) recoit MAX + 1, lu sous verrou (UPDLOCK,
     /// HOLDLOCK) dans la transaction du geste : deux gestes au meme instant passent l'un apres l'autre. Une table du MODELE NEUF sans
-    /// IDENTITY est refusee : MAX + 1 y redonnerait le numero d'une ligne supprimee (regles.md R13). Seules y echappent, jusqu'au lot 16, les
-    /// treize tables de <see cref="TablesEnAttente.SansIdentite"/>.
+    /// IDENTITY est refusee : MAX + 1 y redonnerait le numero d'une ligne supprimee (regles.md R13).
     /// </summary>
     public async Task<int> InsererAsync(string table, string colonneId, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
     {
@@ -287,7 +286,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
                     System.Globalization.CultureInfo.InvariantCulture);
             }
         }
-        if (!AncienneTable().IsMatch(table) && !TablesEnAttente.SansIdentite.Contains(table))
+        if (!AncienneTable().IsMatch(table))
             throw new InvalidOperationException($"Geste refuse par le socle : {table}.{colonneId} n'est pas une colonne IDENTITY ; MAX + 1 redonnerait le numero d'une ligne supprimee (regles.md R13).");
         int id;
         await using (var max = await LireAsync($"SELECT ISNULL(MAX({colonneId}), 0) + 1 FROM {table} WITH (UPDLOCK, HOLDLOCK)", ct))
@@ -348,6 +347,14 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     {
         ArreterSiVerification();
         return await EcritureReglage.ModifierAsync(Base, Transaction, await AuteurReglage.DeLAgentAsync(Base, Transaction, Agent, ct), code, valeur, ct);
+    }
+
+    /// <summary>Ecrit une preference de l'agent du geste (soc.Preference, valeur JSON), dans la transaction du geste : les requetes favorites. La troisieme
+    /// porte d'un geste vers soc.*, et elle n'ouvre que les preferences de l'agent lui-meme.</summary>
+    public async Task EcrirePreferenceAsync(string nom, string valeurJson, CancellationToken ct)
+    {
+        ArreterSiVerification();
+        await ServicePreferences.EcrireUneAsync(Base, Transaction, Agent.Id, nom, valeurJson, null, ct);
     }
 
     /// <summary>

@@ -135,7 +135,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         int? idGreffier = null;
         if (S(ParametreGreffier) is { Length: > 0 } abregeGreffier)
         {
-            idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", abregeGreffier, ct);
+            idGreffier = await InjonctionsIsurv.PersonneAsync(geste, "ref.GreffierAssermente", "Id", "Abrege", "EstActif", abregeGreffier, ct);
             if (idGreffier is null)
                 return IssueGeste.Refuser($"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).");
         }
@@ -416,11 +416,11 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             r["Affaire"] is DBNull ? null : Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Le juge saisi et le libelle de son statut (Juge.Statut, Juge.cs:238-242 ; STATUT.LibelleEcran) ; null s'il n'a
+    /// <summary>Le juge saisi et le libelle de son statut (Juge.Statut, Juge.cs:238-242 ; STATUT.Libelle) ; null s'il n'a
     /// pas de statut (RIG v2 ne peut alors pas creer le demandeur de l'OP, Instance.cs:3446-3450).</summary>
     internal static async Task<Juge?> JugeAsync(GesteEnCours geste, int id, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
-               SELECT s.LibelleEcran FROM v2.JUGE AS j JOIN ref.Statut AS s ON s.Code = j.JUG_STATUT WHERE j.JUG_ID_JUG = @id
+               SELECT s.Libelle FROM v2.JUGE AS j JOIN ref.Statut AS s ON s.Code = j.JUG_STATUT WHERE j.JUG_ID_JUG = @id
                """, ct, new SqlParameter("@id", id)) is string { Length: > 0 } statut ? new Juge(id, statut.Trim()) : null;
 
     /// <summary>Le code affaire de l'OP et ce que CreateInstanceOPSurIP exige (Instance.cs:3403-3420) ; null s'il manque ou est mal

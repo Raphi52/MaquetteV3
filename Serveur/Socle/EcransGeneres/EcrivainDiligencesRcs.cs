@@ -18,8 +18,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   1. la diligence existe et a un dossier (sinon « Diligence introuvable ») ; seuls les champs des sections Diligence, État
 ///      et Régularisation se modifient (les parametres et les relances sont des sous-listes en lecture ici) ;
 ///   2. « Nature de la diligence » est obligatoire (ultComboNatureDiligence.MetierObligatoire, OPE_DILIGENCE_RCS.Designer.cs:96) ;
-///   3. les listes n'exigent pas une valeur du referentiel (MetierValeurInexistanteErreur = false, Designer :98, :107, :116,
-///      :125) : seule la taille de la colonne borne la saisie (RIG_DEV : origine 3, nature 10, motif 5, etats 1 caractere) ;
+///   3. la taille de la colonne borne la saisie (RIG_DEV : origine 3, nature 10, motif 5, etats 1 caractere). ECART VOULU (lot 16 du plan-ed72ac5b,
+///      22/12/2026) : la nature, le motif et les deux etats doivent aussi etre dans leur liste ; RIG v2 ne l'exigeait pas (MetierValeurInexistanteErreur =
+///      false, Designer :98, :107, :116, :125), et la base de la V3 le tient par des cles etrangeres et des CHECK (RCS-002). Une valeur deja en place reste ;
 ///   4. la date de regularisation est une date.
 ///
 ///   5. L'ACTION RCS de la diligence (OPE_ACTION_RCS, lot 12 du plan-0b5d53ce, 04/12/2026) : son code processus (ultTextCodeProc,
@@ -122,6 +123,9 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
             if (champ == ChampDateRegularisation && v.Length > 0
                 && !DateTime.TryParseExact(v, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
                 erreurs.Add(IssueGeste.Champ(section, champ, $"« {champ} » : date illisible ({v})."));
+            // Un code hors de sa liste (en-tete, 3).
+            if (v.Length > 0 && v.Length <= taille && v != d.Valeurs[champ] && await HorsListeAsync(geste, champ, v, ct) is { } motif)
+                erreurs.Add(IssueGeste.Champ(section, champ, motif));
         }
         foreach (var (champ, _, taille) in ColonnesAction.Where(c => saisisAction.ContainsKey(c.Champ)))
         {
@@ -174,6 +178,21 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
                                 $"{string.Join(", ", Colonnes.Select(c => c.Champ).Concat(ColonnesAction.Select(c => c.Champ)).Where(changes.ContainsKey).Select(c => $"« {c} »"))}.",
             [id], new TraceGeste("dossier", nom, id, "a modifie", changes.Keys.ToDictionary(c => c, c => avant[c]), changes));
     }
+    /// <summary>Le refus d'un code que la liste de son champ n'a pas ; null s'il y est, ou si le champ n'est pas un code.</summary>
+    private static async Task<string?> HorsListeAsync(GesteEnCours geste, string champ, string code, CancellationToken ct)
+    {
+        if (champ is ChampEtatDiligence or ChampEtatRelance)
+        {
+            var liste = champ == ChampEtatDiligence ? EtatsDiligence : EtatsRelance;
+            return liste.Any(e => e.Code == code) ? null
+                : $"« {champ} » : « {code} » n'est pas un état connu ({string.Join(", ", liste.Select(e => $"{e.Code} {e.Libelle}"))}).";
+        }
+        if (champ is not (ChampNature or ChampMotif)) return null;
+        var table = champ == ChampNature ? "rcs.NatureDiligence" : "rcs.MotifDiligence";
+        await using var r = await geste.LireAsync($"SELECT 1 FROM {table} WHERE Code = @code", ct, new SqlParameter("@code", code));
+        return await r.ReadAsync(ct) ? null : $"« {champ} » : « {code} » n'est pas dans la liste du greffe.";
+    }
+
     /// <summary>« Supprimer la diligence » (en-tete) : DiligenceRcs.Delete(cnx, true) puis ActionRcs.Delete (ETP_DILIGENCE_RCS.cs:50-52).</summary>
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, DiligenceLue d, CancellationToken ct)
     {

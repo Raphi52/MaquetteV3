@@ -159,8 +159,8 @@ public static class LectureCloture
     /// </summary>
     internal static string NomDestinataire(HashSet<string> colonnes, string civilite, string nom, string complement)
     {
-        var abrege = colonnes.Contains("ref.Civilite.EditionAbregee") && colonnes.Contains("ref.Civilite.Code")
-            ? $"(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = {civilite})" : "CAST(NULL AS varchar(5))";
+        var abrege = colonnes.Contains("ref.Civilite.LibelleAbrege") && colonnes.Contains("ref.Civilite.Code")
+            ? $"(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = {civilite})" : "CAST(NULL AS varchar(5))";
         return $"""
             LTRIM(RTRIM(CASE WHEN {civilite} IN ('PM', 'ND') THEN '' ELSE ISNULL({abrege}, ISNULL({civilite}, '')) + ' ' END
                         + ISNULL({nom}, '') + ' ' + ISNULL({complement}, '')))

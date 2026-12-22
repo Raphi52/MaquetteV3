@@ -78,7 +78,7 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
         }
         if (recherche.Critere(CritereChambre) is { Length: > 0 } chambre)
         {
-            filtre += " AND (a.Chambre = @chambre OR a.Section = @chambre OR ch.LibelleEcran LIKE @chambreLike OR se.LibelleEcran LIKE @chambreLike)";
+            filtre += " AND (a.Chambre = @chambre OR a.Section = @chambre OR ch.Libelle LIKE @chambreLike OR se.Libelle LIKE @chambreLike)";
             parametres.Add(new SqlParameter("@chambre", chambre));
             parametres.Add(new SqlParameter("@chambreLike", FormeLigne.Contient(chambre)));
         }

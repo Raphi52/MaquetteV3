@@ -32,8 +32,7 @@ public static class LectureActeurs
         """;
 
     /// <summary>Une requete par type : (libelle de l'ecran, table lue, requete) ; colonnes au meme nom pour tous. Le greffier assermente est
-    /// dans le modele neuf (ref.GreffierAssermente, lot 4 du plan-ed72ac5b) : son numero est celui de RIG v2 (IdV2), que les autres tables
-    /// encore en v2.* visent.</summary>
+    /// dans le modele neuf (ref.GreffierAssermente) : son identifiant est celui de RIG v2, que les tables encore en v2.* visent.</summary>
     private static readonly (string Type, string Table, string Sql)[] Types =
     [
         ("Juge", "v2.JUGE", $"""
@@ -61,12 +60,12 @@ public static class LectureActeurs
             FROM v2.PARQUETIER AS a ORDER BY a.PRQTR_ABREGE, a.PRQTR_ID_PRQTR
             """),
         ("Greffier", "ref.GreffierAssermente", """
-            SELECT TOP (@plafond) a.IdV2 AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Nom AS Nom,
+            SELECT TOP (@plafond) a.Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Nom AS Nom,
                    a.Prenom AS Prenom, '' AS ComplementNom, '' AS Adresse, a.Telephone AS Telephone, a.Fax AS Fax,
                    a.Courriel AS Mail, '' AS Qualification, a.Statut AS Statut, '' AS Chambre, '' AS Section,
                    CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre, a.EstActif AS Actif,
-                   '' AS Siren, CAST(a.IdUtilisateurV2 AS varchar(12)) AS Utilisateur
-            FROM ref.GreffierAssermente AS a WHERE a.IdV2 IS NOT NULL ORDER BY a.Abrege, a.IdV2
+                   '' AS Siren, CAST(c.IdV2 AS varchar(12)) AS Utilisateur
+            FROM ref.GreffierAssermente AS a LEFT JOIN soc.Compte AS c ON c.Id = a.IdCompte ORDER BY a.Abrege, a.Id
             """),
         // L'intervenant PC n'a pas de colonne « actif » (INTERVENANT_PC_REPER.cs) : il est toujours propose, comme dans RIG v2.
         ("Intervenant", "v2.INTERVENANT_PC_REPER", $"""

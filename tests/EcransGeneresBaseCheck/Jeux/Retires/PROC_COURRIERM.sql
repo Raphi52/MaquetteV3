@@ -78,9 +78,9 @@ INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_
 -- d'audience ; la recherche par leur date les choisit (PROC_COURRIERM.recherches). 2000201 et 2000204 le 14/05/1990 (une audience, un
 -- cabinet), 2000202 le 15/05/1990, 2000203 le 13/05/1990.
 EXEC sp_executesql N'
-INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
+SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
     (2000201, ''1990-05-14'', ''09:00'', 1, ''AUD''), (2000202, ''1990-05-15'', ''09:00'', 1, ''AUD''),
-    (2000203, ''1990-05-13'', ''09:00'', 1, ''AUD''), (2000204, ''1990-05-14'', ''14:00'', 0, ''CAB'');
+    (2000203, ''1990-05-13'', ''09:00'', 1, ''AUD''), (2000204, ''1990-05-14'', ''14:00'', 0, ''CAB''); SET IDENTITY_INSERT pcol.Audience OFF;
 IF COLUMNPROPERTY(OBJECT_ID(N''v2.PROCEDURE_COLLECTIVE''), ''PRCLL_ID_PRCLL'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
 INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_NUMERO_SOURCE, PRCLL_DATE_OUVERTURE) VALUES
     (2000201, ''2026PC2020'', ''COURRIER PC'', ''00000000-0000-0000-0000-000002000201'', ''2026-02-02'');
@@ -91,9 +91,9 @@ INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INST
     (2000203, ''2026CM20203'', ''COURRIER C'', NULL, NULL, NULL),
     (2000204, ''2026CM20204'', ''COURRIER D'', NULL, NULL, NULL),
     (2000205, ''2026CM20205'', ''COURRIER E'', NULL, NULL, NULL);
-INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES
+SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, NumeroAppel, TypeClassement) VALUES
     (2000201, 2000201, 1, 2000201, ''1'', ''''), (2000202, 2000202, 2, 2000201, ''2'', ''''), (2000203, 2000201, 3, 2000201, ''3'', ''''),
-    (2000204, 2000203, 1, 2000202, ''1'', ''''), (2000205, 2000204, 1, 2000203, ''1'', ''''), (2000206, 2000205, 1, 2000204, ''1'', '''');';
+    (2000204, 2000203, 1, 2000202, ''1'', ''''), (2000205, 2000204, 1, 2000203, ''1'', ''''), (2000206, 2000205, 1, 2000204, ''1'', ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;';
 
 -- LES VOLETS PRÉVENTIONS ET MESURES (lot 10, apres la reception du chef) : une prevention et une mesure par leur numero
 -- (MetierProcPrevention.cs:20-38, MetierProcMesure.cs:20-30). Elles viennent d'autres jeux, joues apres celui-ci : la prevention

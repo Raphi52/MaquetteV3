@@ -168,15 +168,18 @@ internal static class InjonctionsIsurv
     /// <summary>Les reglages, la saisie, le code affaire et le type de decision ; un refus nomme ce qui manque, rien n'est ecrit.</summary>
     internal static async Task<(Contexte? Contexte, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ParametreNatureDiligence')", ct) is DBNull or null)
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.ReglageDiligence')", ct) is DBNull or null)
             return (null, IssueGeste.Refuser("Les réglages des injonctions (table NATURE_DILIGENCE_PARAM) sont absents de la base du greffe : rien n'est enjoint."));
+        var codeRelance = RechercheSurveillancesV2.CodeTypeRelance(nature);
+        if (await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM rcs.TypeRelance WHERE Code = @t", ct, new SqlParameter("@t", codeRelance)) is null)
+            return (null, IssueGeste.Refuser($"Le type de relance « {codeRelance} » des injonctions {nature} n'est pas dans la liste des types de relance du greffe : rien n'est enjoint."));
         var valeurs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using (var r = await geste.LireAsync("""
-            SELECT CodeParametre, Valeur FROM rcs.ParametreNatureDiligence
-            WHERE NatureDiligence = @nature AND CodeProcessus = 'ISURV' AND NumeroOrdre IS NULL AND TypeParametre = 'CritereMetier'
+            SELECT Nom, Valeur FROM rcs.ReglageDiligence
+            WHERE Niveau = 'Nature' AND NatureDiligence = @nature AND CodeProcessus = 'ISURV' AND Ordre IS NULL AND TypeParametre = 'CritereMetier'
             ORDER BY Id
             """, ct, new SqlParameter("@nature", nature)))
-            while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "CodeParametre"), FormeLigne.Texte(r, "Valeur"));
+            while (await r.ReadAsync(ct)) valeurs.TryAdd(FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Valeur"));
         var reglages = new Reglages(valeurs);
         var manquants = new[] { "CodeAffaire", "NatureAffaire", "ActeSaisine", "TypeDecision", "DesignationDemandeur", "CiviliteDemandeur" }
             .Where(c => reglages[c] is null).ToArray();
@@ -235,16 +238,13 @@ internal static class InjonctionsIsurv
         var (idCabinet, libelle) = cabinets.Count == 1 ? cabinets[0] : (0, "");
         int? jugeCabinet = null, greffierCabinet = null;
         var admis = "";
-        // Le greffier de l'audience porte l'Id V3 de ref.GreffierAssermente (cle etrangere, PCOL-001) ; la saisie et la decision (encore en v2)
-        // le designent par son identifiant V2 (IdV2), comme la liste des greffiers (PersonneAsync).
         await using (var r = await geste.LireAsync("""
-                         SELECT a.IdJuge, g.IdV2 AS IdGreffierV2, a.TypesClassementAdmis
-                         FROM pcol.Audience AS a LEFT JOIN ref.GreffierAssermente AS g ON g.Id = a.IdGreffierAssermente WHERE a.Id = @id
+                         SELECT IdJuge, IdGreffierAssermente, TypesClassementAdmis FROM pcol.Audience WHERE Id = @id
                          """, ct, new SqlParameter("@id", idCabinet)))
             if (await r.ReadAsync(ct))
             {
                 jugeCabinet = r["IdJuge"] is DBNull ? null : Convert.ToInt32(r["IdJuge"], CultureInfo.InvariantCulture);
-                greffierCabinet = r["IdGreffierV2"] is DBNull ? null : Convert.ToInt32(r["IdGreffierV2"], CultureInfo.InvariantCulture);
+                greffierCabinet = r["IdGreffierAssermente"] is DBNull ? null : Convert.ToInt32(r["IdGreffierAssermente"], CultureInfo.InvariantCulture);
                 admis = FormeLigne.Texte(r, "TypesClassementAdmis");
             }
         var heure = S(ParametreHeure) is { Length: > 0 } h ? h : null;
@@ -272,7 +272,7 @@ internal static class InjonctionsIsurv
         var greffier = greffierCabinet;
         if (S(ParametreGreffier) is { Length: > 0 } abregeGreffier)
         {
-            greffier = await PersonneAsync(geste, "ref.GreffierAssermente", "IdV2", "Abrege", "EstActif", abregeGreffier, ct);
+            greffier = await PersonneAsync(geste, "ref.GreffierAssermente", "Id", "Abrege", "EstActif", abregeGreffier, ct);
             if (greffier is null)
                 return Rouge($"Le greffier « {abregeGreffier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif).",
                              ParametreGreffier);
@@ -327,14 +327,10 @@ internal static class InjonctionsIsurv
         TraceGeste? trace = null;
         if (id is null)
         {
-            // Le greffier saisi est un identifiant V2 (IdV2 de ref.GreffierAssermente) : l'audience porte son Id V3 (cle etrangere).
-            int? greffier = null;
-            await using (var r = await geste.LireAsync("SELECT Id FROM ref.GreffierAssermente WHERE IdV2 = @g", ct, new SqlParameter("@g", cr.Greffier)))
-                if (await r.ReadAsync(ct)) greffier = r.GetInt32(0);
             id = await geste.InsererAsync("pcol.Audience", "Id", new Dictionary<string, object?>
             {
                 ["EstAudience"] = false, ["TypeAudience"] = cr.Type, ["Cabinet"] = cr.Code, ["DateAudience"] = cr.Date,
-                ["Heure"] = cr.Heure, ["IdJuge"] = cr.Juge, ["IdGreffierAssermente"] = greffier, ["NombreAppels"] = (short)0,
+                ["Heure"] = cr.Heure, ["IdJuge"] = cr.Juge, ["IdGreffierAssermente"] = cr.Greffier, ["NombreAppels"] = (short)0,
                 ["ANumerosAppelAttribues"] = false, ["EstPublique"] = true, ["EtatAudience"] = "1", ["EtatCabinet"] = "1",
                 ["EstDiffusee"] = false, ["EstNonDisponibleWeb"] = false,
             }, ct);
@@ -585,7 +581,7 @@ internal static class InjonctionsIsurv
         }, ct);
         var relances = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = @g", ct,
                                                                      new SqlParameter("@g", idDiligence)), CultureInfo.InvariantCulture) + 1;
-        var typeRelance = c.Nature switch { "SDBE" => "IDBE", "SDCA" => "IDCA", _ => "I" + c.Nature };
+        var typeRelance = RechercheSurveillancesV2.CodeTypeRelance(c.Nature);
         // fix-ok: mesure du lot 47 (plan-0b5d53ce, 11/12/2026, copie de dev) -- l'injonction du dossier 214724 tombait en erreur 515 : la relance
         // d'injonction s'ecrivait sans RLCRC_FACTURE, colonne NOT NULL de RIG_DEV ; RIG v2 la pose a faux (DBBool par defaut false,
         // RigBaseGreffe\GREFFE\RELANCE_RCS.cs:104-109 ; RelanceRcs.CreateRelanceRcs appele par Exercice.CreerRelanceInjonctionDCA, Exercice.cs:355).

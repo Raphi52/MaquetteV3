@@ -62,29 +62,32 @@ public static class ServicePreferences
     {
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         var changees = 0;
-        foreach (var (nom, valeur) in valeurs)
-        {
-            // Une valeur identique n'est pas reecrite : la date et le serveur gardent leur sens (« ecrite la, ce jour-la »).
-            // Comparaison en binaire : la collation de la base ignore la casse, « Clair » vaudrait « clair ».
-            await using var cmd = new SqlCommand("""
-                UPDATE soc.Preference SET Valeur = @valeur, ModifieLe = SYSDATETIME(), ModifieSur = @serveur
-                WHERE IdCompte = @id AND Nom = @nom AND CAST(Valeur AS varbinary(max)) <> CAST(@valeur AS varbinary(max));
-                DECLARE @n int = @@ROWCOUNT;
-                IF @n = 0 AND NOT EXISTS (SELECT 1 FROM soc.Preference WHERE IdCompte = @id AND Nom = @nom)
-                BEGIN
-                    INSERT INTO soc.Preference (IdCompte, Nom, Valeur, ModifieSur) VALUES (@id, @nom, @valeur, @serveur);
-                    SET @n = 1;
-                END
-                SELECT @n;
-                """, cn, tx);
-            cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idCompte });
-            cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, LongueurNom) { Value = nom });
-            cmd.Parameters.Add(new SqlParameter("@valeur", SqlDbType.NVarChar, -1) { Value = valeur });
-            cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 64) { Value = (object?)Borne(serveur, 64) ?? DBNull.Value });
-            changees += Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
-        }
+        foreach (var (nom, valeur) in valeurs) changees += await EcrireUneAsync(cn, tx, idCompte, nom, valeur, serveur, ct);
         await tx.CommitAsync(ct);
         return changees;
+    }
+
+    /// <summary>Remplace UNE preference dans la transaction <paramref name="tx"/> de l'appelant ; rend 1 si elle change, 0 sinon.</summary>
+    internal static async Task<int> EcrireUneAsync(SqlConnection cn, SqlTransaction tx, int idCompte, string nom, string valeur, string? serveur, CancellationToken ct)
+    {
+        // Une valeur identique n'est pas reecrite : la date et le serveur gardent leur sens (« ecrite la, ce jour-la »).
+        // Comparaison en binaire : la collation de la base ignore la casse, « Clair » vaudrait « clair ».
+        await using var cmd = new SqlCommand("""
+            UPDATE soc.Preference SET Valeur = @valeur, ModifieLe = SYSDATETIME(), ModifieSur = @serveur
+            WHERE IdCompte = @id AND Nom = @nom AND CAST(Valeur AS varbinary(max)) <> CAST(@valeur AS varbinary(max));
+            DECLARE @n int = @@ROWCOUNT;
+            IF @n = 0 AND NOT EXISTS (SELECT 1 FROM soc.Preference WHERE IdCompte = @id AND Nom = @nom)
+            BEGIN
+                INSERT INTO soc.Preference (IdCompte, Nom, Valeur, ModifieSur) VALUES (@id, @nom, @valeur, @serveur);
+                SET @n = 1;
+            END
+            SELECT @n;
+            """, cn, tx);
+        cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idCompte });
+        cmd.Parameters.Add(new SqlParameter("@nom", SqlDbType.NVarChar, LongueurNom) { Value = nom });
+        cmd.Parameters.Add(new SqlParameter("@valeur", SqlDbType.NVarChar, -1) { Value = valeur });
+        cmd.Parameters.Add(new SqlParameter("@serveur", SqlDbType.NVarChar, 64) { Value = (object?)Borne(serveur, 64) ?? DBNull.Value });
+        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
     internal static string? Borne(string? texte, int taille)

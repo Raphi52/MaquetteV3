@@ -30,10 +30,9 @@ INSERT INTO commun.REQUETE_CRITERE (REQCRIT_ID_REQCRIT, REQCRIT_REQUETE_ID, REQC
 (400013, 400001, 'Jusquau', 'Créée au plus tard le', 'Date', 'PatternDate=LastDayOfCurrentYear;', NULL, 3);
 SET IDENTITY_INSERT commun.REQUETE_CRITERE OFF;
 
--- Lot 16 du plan-0b5d53ce (04/12/2026) : les FAVORIS de l'agent (OPE_REQUETE.cs:115-159) dans ref.ParametreUtilisateur, la table de
--- RIG_DEV (colonnes et identite lues le 04/12/2026). L'agent du banc est l'utilisateur RIG v2 2000901 (PROC_FNIG.sql). Le favori d'un
--- autre agent (2000902) et un autre parametre de l'agent du banc (ConsoleAccueil_Fav_01) ne bougent pas (controles de PROC_REQUETES.gestes).
+-- Lot 16 du plan-0b5d53ce (04/12/2026) : les FAVORIS de l'agent (OPE_REQUETE.cs:115-159), sa preference FavorisRequetes (soc.Preference, REF-002). Le favori
+-- d'un autre agent et une autre preference de l'agent du banc (Theme) ne bougent pas (controles de PROC_REQUETES.gestes).
 
-INSERT INTO ref.ParametreUtilisateur (IdUtilisateurV2, Nom, Valeur) VALUES
-(2000902, 'ProcRequetes_Fav_01', '300001;Requete d''un autre agent'),
-(2000901, 'ConsoleAccueil_Fav_01', 'P;REQUETES;REQUETES');
+INSERT INTO soc.Preference (IdCompte, Nom, Valeur) SELECT Id, N'Theme', N'"sombre"' FROM soc.Compte WHERE CompteWindows = 'banc.ecrans';
+INSERT INTO soc.Preference (IdCompte, Nom, Valeur)
+SELECT TOP (1) Id, N'FavorisRequetes', N'[{"id":300001,"libelle":"Requete d''un autre agent"}]' FROM soc.Compte WHERE CompteWindows NOT IN ('banc.ecrans', 'banc.amitel.l16') ORDER BY Id;

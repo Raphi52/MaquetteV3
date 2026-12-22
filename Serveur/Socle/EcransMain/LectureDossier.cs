@@ -36,8 +36,8 @@ public static class LectureDossier
     private static readonly string Requete = $"""
         SELECT TOP (1) s.Id, s.NumeroGestion, s.TypeRcs, s.Siren, s.DateImmatriculation, s.NumeroAnterieur, s.DateCessation, s.DateRadiation, s.DateMaj,
                s.DatePremiereImmatriculation, s.ProvisoirementSans, s.Euid,
-               {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.LibelleEcran, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS FormeEcran,
-               fj.SiegeEtranger, fj.CodeInfogreffe AS CodeForme, fj.EditionDeveloppee AS Forme, cv.LibelleEcran,
+               {LecteurKbisInterne.Designation} AS NomEntreprise, COALESCE(fj.Libelle, NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique) AS FormeEcran,
+               fj.SiegeEtranger, fj.CodeInfogreffe AS CodeForme, fj.LibelleDeveloppe AS Forme, cv.Libelle,
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_SIGLE AS Sigle, pm.INSPM_NOM_COMMERCIAL, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_EXPIRATION_PM,
                pm.INSPM_ABSENCE_DUREE, pm.INSPM_CODE_DUREE_SOCIETE, dur.R_CODEDUREES_DEVELOPPE_EDIT AS Duree, pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_CARENCE_DIRI,
                pm.INSPM_ECO_SOCI_SOLI, pm.INSPM_SOCI_A_MISSION,
@@ -62,8 +62,8 @@ public static class LectureDossier
         """;
 
     private const string RequeteAdresses = """
-        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, tv.LibelleEcran AS Voie, a.NomVoie,
-               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.LibelleEcran AS LibellePays
+        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, tv.Libelle AS Voie, a.NomVoie,
+               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.Libelle AS LibellePays
         FROM rec.Adresse AS a
         LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
         LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
@@ -85,7 +85,7 @@ public static class LectureDossier
         var adresse = referent is { } a && (await AdressesAsync(baseGreffe, [a], ct)).TryGetValue(a, out var lue) ? lue.Texte : "";
         var registre = string.Concat(r.T("NumeroGestion").Where(char.IsAsciiLetter)) switch { "AC" => "RSAC", "I" => "RSEIRL", _ => "RCS" };
         return new DossierLu(r.N("Id")!.Value, r.T("NumeroGestion"), r.T("Siren"), nom.Length > 0 ? nom : r.T("NomEntreprise"), t.Physique,
-            new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("INSPM_NOM_COMMERCIAL", "INSPP_NOM_COMMERCIAL"), r.T("LibelleEcran"), adresse, r.T("NumeroAnterieur"),
+            new IdentiteDossierLue(r.T("FormeEcran"), r.T("Sigle"), Premier("INSPM_NOM_COMMERCIAL", "INSPP_NOM_COMMERCIAL"), r.T("Libelle"), adresse, r.T("NumeroAnterieur"),
                 r.D("DateImmatriculation"), r.D("DateCessation"), r.D("DateRadiation"), r.D("DateMaj")),
             new RegistreLu(new GreffeLu(t.Greffe.T("NomGreffe"), t.Greffe.T("VilleGreffe"), Ligne(t.Greffe.T)), registre, type.EndsWith('2')),
             FeuilleNationaleKbis.Rubriques(ComposeurExtraitKbis.Composer(t), DateTime.Today));

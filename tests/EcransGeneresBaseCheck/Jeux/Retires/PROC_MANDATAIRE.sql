@@ -23,7 +23,7 @@ IF COL_LENGTH('v2.MANDATAIRE', 'MNDTR_FAX') IS NULL ALTER TABLE v2.MANDATAIRE AD
 IF COL_LENGTH('v2.MANDATAIRE', 'MNDTR_SIREN') IS NULL ALTER TABLE v2.MANDATAIRE ADD MNDTR_SIREN varchar(9) NULL;
 
 -- Les civilites de RIG_DEV et leur abrege d'edition (ND n'en a pas ; PM et ND ne precedent jamais le nom).
-INSERT INTO ref.Civilite (Code, EditionAbregee)
+INSERT INTO ref.Civilite (Code, LibelleAbrege)
 SELECT v, a FROM (VALUES ('ME', 'Me'), ('MR', 'M.'), ('MME', 'Mme'), ('ND', ''), ('PM', 'PM')) AS t(v, a)
 WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite AS c WHERE c.Code = t.v);
 
@@ -53,11 +53,11 @@ INSERT INTO v2.MANDATAIRE (MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM, MNDTR_ABRE
     (1500109, ''PM'', ''NU JURIS SAS'', NULL, NULL, NULL, 1500902, NULL, NULL, NULL, NULL, NULL, NULL, 1);';
 
 -- Lot 14 du plan-676a4b19 (EcrivainMandataires) : la table des qualifications de la profession (QUALIF_PROFESSION de RIG_DEV,
--- QUALIF_PROFESSION.cs de RigBaseGreffe : Code varchar(5), LibelleEcran varchar(35)), que la grille
+-- QUALIF_PROFESSION.cs de RigBaseGreffe : Code varchar(5), Libelle varchar(35)), que la grille
 -- controle. Les tables de liaison d'un mandataire (LiaisonsMandataire.cs) sont completees par PROC_RAPPACTEUR.sql, joue apres les
 -- jeux qui les creent (PROC_MODIF_REPER, PROC_ORDOSIGN).
 
-INSERT INTO ref.QualificationProfession (Code, LibelleEcran)
+INSERT INTO ref.QualificationProfession (Code, Libelle)
 SELECT v, l FROM (VALUES ('AV', 'Avocat'), ('HUI', 'Huissier')) AS t(v, l)
 WHERE NOT EXISTS (SELECT 1 FROM ref.QualificationProfession AS q WHERE q.Code = t.v);
 -- Les colonnes que l'ecrivain et la fiche lisent en plus (MANDATAIRE.cs de RigBaseGreffe : varchar(6), varchar(36)).

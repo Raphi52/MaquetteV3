@@ -118,13 +118,13 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         -- Le greffe de la base (9995 dans RIG_DEV, inconnu de la liste) existe pour la cle etrangere de ref.InformationGreffe (REF-001) : inactif.
         INSERT INTO ref.Greffe (Code, Etat) VALUES ('9995', '0');
         INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9995', '9214');
+        INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'Rue'), ('PL', 'Place'), ('IMP', 'Impasse');
         INSERT INTO ref.Greffe (Code, NomGreffe, Ville, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, SuiteAdresse, CodePostal, LocalitePostale, Cedex, CodeInfogreffe) VALUES
             ('9214', 'Greffe du Tribunal de Commerce du Banc', 'Le Banc', NULL, NULL, 'PL', 'du Palais - CS 1', NULL, NULL, '38019', 'LE BANC', '1', '9214'),
             ('6901', 'Greffe du Tribunal de Commerce de Lyon', 'Lyon', '44', NULL, 'R', 'de Bonnel', NULL, NULL, '69433', 'LYON', '.', '6901');
-        INSERT INTO ref.TypeVoie (Code, LibelleEcran) VALUES ('R', 'Rue'), ('PL', 'Place'), ('IMP', 'Impasse');
-        INSERT INTO ref.Pays (Code, LibelleEcran, CodeInfogreffe, EditionDeveloppee, EstCee) VALUES ('FRA', 'France', 'FR', 'France', 1), ('DZA', 'Algérie', 'DZ', 'Algérie', 0), ('GBR', 'Royaume-Uni', 'GB', 'Royaume-Uni', 0);
+        INSERT INTO ref.Pays (Code, Libelle, CodeInfogreffe, LibelleDeveloppe, EstCee) VALUES ('FRA', 'France', 'FR', 'France', 1), ('DZA', 'Algérie', 'DZ', 'Algérie', 0), ('GBR', 'Royaume-Uni', 'GB', 'Royaume-Uni', 0);
         INSERT INTO ref.Nationalite (Code, CodeInfogreffe, LibelleMajuscule) VALUES ('DZA', 'DZ', 'Algérienne'), ('FRA', 'FR', 'Française');
-        INSERT INTO ref.Civilite (Code, LibelleEcran, EstToujoursPersonnePhysique, EstToujoursPersonneMorale) VALUES ('PM', 'Personne Morale', 0, 1), ('MME', 'Madame', 1, 0), ('MR', 'Monsieur', 1, 0);
+        INSERT INTO ref.Civilite (Code, Libelle, EstToujoursPersonnePhysique, EstToujoursPersonneMorale) VALUES ('PM', 'Personne Morale', 0, 1), ('MME', 'Madame', 1, 0), ('MR', 'Monsieur', 1, 0);
         INSERT INTO ref.Departement (Code) VALUES ('38'), ('42'), ('69');
         INSERT INTO ref.Commune (IdV2, Nom, NomMinuscule, Departement, CodePostal, EstPerime) VALUES (1, 'GRENOBLE', 'Ancienne Grenoble', '38', '38000', 1), (2, 'GRENOBLE', 'Grenoble', '38', '38000', 0),   -- la commune périmée ne passe pas devant
             (3, 'SAINT MARTIN D HERES', 'Saint-Martin-d''Hères', '38', '38400', 0), (4, 'LYON', 'Lyon d''ailleurs', '42', '42000', 0), (5, 'LYON', 'Lyon', '69', '69002', 0);
@@ -134,7 +134,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         INSERT INTO v2.ROLE_ENTOURAGE VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
             ('XX', 'IMPO', 'ne se transmet pas');
         INSERT INTO v2.ENGAGE_STE VALUES ('S', 'SEUL');
-        INSERT INTO ref.FormeJuridique (Code, LibelleEcran, SiegeEtranger, CodeInfogreffe, EditionDeveloppee) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
+        INSERT INTO ref.FormeJuridique (Code, Libelle, SiegeEtranger, CodeInfogreffe, LibelleDeveloppe) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
             ('PP', 'Personne Physique', '0', NULL, NULL), ('SA', 'Sté anonyme', '0', 'SAh', 'Société anonyme'), ('RL', 'Sarl', '0', 'SARLh', 'Société à responsabilité limitée');
         INSERT INTO v2.ORIGINE_FONDS VALUES ('C', 'CRE', 'Création'), ('A', 'ACH', 'Achat');
         INSERT INTO v2.MODE_EXPLOITATION VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
@@ -391,14 +391,14 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
                CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL THEN pm.INSPM_DENOMINATION_USAGE
                     WHEN pp.INSPP_ID_INSPP IS NOT NULL THEN CONCAT(ISNULL(NULLIF(pp.INSPP_NOM_USAGE, ''), pp.INSPP_PATRONYME), ' ', ISNULL(NULLIF(pp.INSPP_PRENOM_USAGE, ''), pp.INSPP_PRENOMS_ETAT_CIVIL))
                     ELSE e.ENTRP_DESIGNATION END AS Nom,
-               ISNULL((SELECT f.LibelleEcran FROM dbo.FORME_JURIDIQUE_UTI AS f WHERE f.Code = ISNULL(pm.INSPM_FORME_JURIDIQUE_UTI, e.ENTRP_FORME_JURIDIQUE_UTI)), '') AS Forme,
-               ISNULL(CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL AND s.DSSRC_TYPE_RCS LIKE '_1' AND ISNULL(fj.SiegeEtranger, '0') = '0' THEN siege.Adresse ELSE premier.Adresse END, '') AS Adresse,
+               ISNULL((SELECT f.R_FORMEJURID_LIBELLE_ECRAN FROM dbo.FORME_JURIDIQUE_UTI AS f WHERE f.R_FORMEJURID_VALEUR = ISNULL(pm.INSPM_FORME_JURIDIQUE_UTI, e.ENTRP_FORME_JURIDIQUE_UTI)), '') AS Forme,
+               ISNULL(CASE WHEN pm.INSPM_ID_INSPM IS NOT NULL AND s.DSSRC_TYPE_RCS LIKE '_1' AND ISNULL(fj.R_FORMEJURID_SIEGE_ETRANGER, '0') = '0' THEN siege.Adresse ELSE premier.Adresse END, '') AS Adresse,
                CONVERT(varchar(10), s.DSSRC_DATE_IMMAT, 103) AS Immatriculation, ISNULL(CONVERT(varchar(10), s.DSSRC_DATE_RADIATION, 103), '') AS Radiation
         FROM dbo.DOSSIER_RCS AS s
         LEFT JOIN dbo.ENTREPRISE AS e ON e.ENTRP_ID_RPRTR = s.DSSRC_ID_RPRTR
         OUTER APPLY (SELECT TOP (1) * FROM dbo.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.DSSRC_ID_DSRCS ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) * FROM dbo.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.DSSRC_ID_DSRCS ORDER BY p.INSPP_ID_INSPP DESC) AS pp
-        LEFT JOIN dbo.FORME_JURIDIQUE_UTI AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
+        LEFT JOIN dbo.FORME_JURIDIQUE_UTI AS fj ON fj.R_FORMEJURID_VALEUR = pm.INSPM_FORME_JURIDIQUE_UTI
         OUTER APPLY (SELECT TOP (1) ad.Adresse FROM dbo.ETABLISSEMENT AS x OUTER APPLY (/*adresse*/) AS ad
                      WHERE x.ETBLS_ID_DSRCS = s.DSSRC_ID_DSRCS AND x.ETBLS_SUPPRIME = 0 AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND pm.INSPM_ID_INSPM IS NOT NULL
                      ORDER BY x.ETBLS_ID_ETBLS) AS siege
@@ -410,11 +410,11 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         """;
 
     internal const string AdresseV2 = """
-        SELECT CONCAT_WS(' ', NULLIF(a.ADRBS_PRE_ADRESSE, ''), NULLIF(a.ADRBS_NUM_VOIE, ''), NULLIF(a.ADRBS_COMPLEMENT_NO, ''), NULLIF(v.LibelleEcran, ''), NULLIF(a.ADRBS_NOM_VOIE, ''),
+        SELECT CONCAT_WS(' ', NULLIF(a.ADRBS_PRE_ADRESSE, ''), NULLIF(a.ADRBS_NUM_VOIE, ''), NULLIF(a.ADRBS_COMPLEMENT_NO, ''), NULLIF(v.R_TYPEVOIE_LIBELLE_ECRAN, ''), NULLIF(a.ADRBS_NOM_VOIE, ''),
                       'BP ' + NULLIF(a.ADRBS_BOITE_POSTALE, ''), NULLIF(a.ADRBS_SUITE_ADRESSE, ''), NULLIF(a.ADRBS_CODE_POSTAL, ''), NULLIF(a.ADRBS_LOCALITE_POSTALE, ''),
                       'CEDEX' + CASE WHEN a.ADRBS_CEDEX = '.' THEN '' ELSE ' ' + NULLIF(a.ADRBS_CEDEX, '') END,
-                      CASE WHEN ISNULL(a.ADRBS_PAYS, '') NOT IN ('', 'FRA') THEN (SELECT p.LibelleEcran FROM dbo.PAYS AS p WHERE p.Code = a.ADRBS_PAYS) END) AS Adresse
-        FROM dbo.ADRESSE_BASE AS a LEFT JOIN dbo.TYPE_VOIE AS v ON v.Code = a.ADRBS_TYPE_VOIE WHERE a.ADRBS_ID_ADRBS = x.ETBLS_ID_ADRBS
+                      CASE WHEN ISNULL(a.ADRBS_PAYS, '') NOT IN ('', 'FRA') THEN (SELECT p.R_PAYS_LIBELLE_ECRAN FROM dbo.PAYS AS p WHERE p.R_PAYS_VALEUR = a.ADRBS_PAYS) END) AS Adresse
+        FROM dbo.ADRESSE_BASE AS a LEFT JOIN dbo.TYPE_VOIE AS v ON v.R_TYPEVOIE_VALEUR = a.ADRBS_TYPE_VOIE WHERE a.ADRBS_ID_ADRBS = x.ETBLS_ID_ADRBS
         """;
 
     private static readonly string[] Champs = ["Siren", "Nom", "Forme", "Adresse", "Immatriculation", "Radiation"];

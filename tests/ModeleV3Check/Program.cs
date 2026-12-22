@@ -29,7 +29,11 @@ using RigV3.Serveur.Import;
 //       de la base ; sinon elle est inscrite avec sa raison (ColonnesInscrites) ;
 //   R15 chaque table V2 est importee la ou docs/reconstruction/modele-v3/
 //       modele-cible.tsv (lot 12) l'envoie.
-// Les 61 tables livrees avant ces trois gardes attendent le lot 16 (EnAttente).
+//   R17 une liste de codes d'un domaine (cle primaire « Code ») a la FORME UNIQUE :
+//       Code, Libelle, LibelleAbrege, LibelleEdition, LibelleDeveloppe, Ordre,
+//       EstActif, ni Id ni IdV2 (modele-cible.md § 2.3) ; ses autres colonnes sont
+//       celles que le code lit (R14).
+// Aucune table n'attend plus : les 61 des lots 4 a 6 sont au modele cible (lot 16).
 //
 // LE CHAMP. Tous les schemas que creent les migrations, SAUF :
 //   v2     la copie telle quelle des tables de RIG v2, remplacee domaine par domaine
@@ -93,25 +97,28 @@ await using (var b = await BaseJetable.CreerAsync("ModeleV3Check"))
 
     // --- R13 : les identifiants automatiques. Une exception perimee est refusee comme une exception qui manque.
     var cles = sansIdentite.Select(e => $"{e.Schema}.{e.Table}.{e.Objet}").ToList();
-    var refusees = cles.Where(c => !Refonte.ClesSansIdentite.ContainsKey(c) && !TablesEnAttente.SansIdentite.Contains(c[..c.LastIndexOf('.')])).ToList();
-    Exiger(refusees.Count == 0, $"R13 : aucune cle entiere sans IDENTITY, hors {Refonte.ClesSansIdentite.Count} inscrites et {TablesEnAttente.SansIdentite.Count} en attente du lot 16{Liste(refusees)}");
-    var clesPerimees = Refonte.ClesSansIdentite.Keys.Where(c => !cles.Contains(c, StringComparer.OrdinalIgnoreCase))
-        .Concat(TablesEnAttente.SansIdentite.Where(t => !cles.Any(c => c.StartsWith(t + ".", StringComparison.OrdinalIgnoreCase)))).ToList();
-    Exiger(clesPerimees.Count == 0, $"R13 : aucune exception perimee (a retirer de Refonte.ClesSansIdentite ou de TablesEnAttente.SansIdentite){Liste(clesPerimees)}");
+    var refusees = cles.Where(c => !Refonte.ClesSansIdentite.ContainsKey(c)).ToList();
+    Exiger(refusees.Count == 0, $"R13 : aucune cle entiere sans IDENTITY, hors {Refonte.ClesSansIdentite.Count} inscrites{Liste(refusees)}");
+    var clesPerimees = Refonte.ClesSansIdentite.Keys.Where(c => !cles.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
+    Exiger(clesPerimees.Count == 0, $"R13 : aucune exception perimee (a retirer de Refonte.ClesSansIdentite){Liste(clesPerimees)}");
 
     // --- R14 : les colonnes que rien ne nomme.
     var code = Refonte.Code(racine.FullName);
     var modules = await Refonte.ModulesAsync(b.Connexion);
     var colonnes = await Refonte.ColonnesAsync(b.Connexion);
     var mortes = Refonte.ColonnesMortes(colonnes, [.. code.Values, .. modules.Values]);
-    static string TableDe(string colonne) => colonne[..colonne.LastIndexOf('.')];
-    var mortesEnAttente = mortes.Where(c => EnAttente.Tables.Contains(TableDe(c))).ToList();
-    var mortesNeuves = mortes.Except(mortesEnAttente).Where(c => !Refonte.ColonnesInscrites.ContainsKey(c)).ToList();
+    var mortesNeuves = mortes.Where(c => !Refonte.ColonnesInscrites.ContainsKey(c)).ToList();
     Console.WriteLine($"Code lu : {code.Count} fichiers de Serveur, Pont et Metier, {modules.Count} modules SQL ; {colonnes.Count} colonnes, {mortes.Count} que rien ne nomme avec leur table " +
-                      $"({mortesEnAttente.Count} dans les tables en attente du lot 16, {Refonte.ColonnesInscrites.Count} inscrites)");
+                      $"({Refonte.ColonnesInscrites.Count} inscrites)");
+    Console.WriteLine("Colonnes par schema : " + string.Join(", ", colonnes.GroupBy(c => c.Split('.')[0]).Select(g => $"{g.Key} {g.Count()} ({g.Select(c => c.Split('.')[1]).Distinct().Count()} tables)")));
     Exiger(mortesNeuves.Count == 0, $"R14 : chaque colonne est nommee par le code avec sa table, ou inscrite avec sa raison{Liste(mortesNeuves)}");
     var colonnesPerimees = Refonte.ColonnesInscrites.Keys.Where(c => !mortes.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
     Exiger(colonnesPerimees.Count == 0, $"R14 : aucune inscription perimee (la colonne est nommee, ou n'existe plus){Liste(colonnesPerimees)}");
+
+    // --- R17 : la forme unique des listes de codes.
+    var formes = await Refonte.TypesDesListesAsync(b.Connexion);
+    var difformes = Refonte.ListesDifformes(formes);
+    Exiger(formes.Count > 0 && difformes.Count == 0, $"R17 : les {formes.Count} listes de codes des domaines ont la forme unique{Liste(difformes)}");
 
     // --- R15 : chaque table V2 importee la ou le modele cible l'envoie.
     var (regles, fautes) = DomainesImport.Lire(DomainesImport.Decouvrir());
@@ -125,21 +132,8 @@ await using (var b = await BaseJetable.CreerAsync("ModeleV3Check"))
         var lignes = File.ReadAllLines(fichierCible);
         Exiger(lignes.Length > 1 && lignes[0] == Refonte.EnTeteCible, $"R15 : modele-cible.tsv a son en-tete attendu ({lignes.Length - 1} tables V2)");
         detournees = Refonte.Detournees(regles, Refonte.LireCible(lignes));
-        var ailleurs = detournees.Where(d => !EnAttente.Tables.Contains(d.Cible)).Select(d => d.Motif).ToList();
-        Exiger(ailleurs.Count == 0, $"R15 : chaque table V2 est importee la ou modele-cible.tsv l'envoie, hors {detournees.Count - ailleurs.Count} table(s) en attente du lot 16{Liste(ailleurs)}");
-        foreach (var d in detournees.Where(d => EnAttente.Tables.Contains(d.Cible))) Console.WriteLine($"    (en attente) {d.Motif}");
+        Exiger(detournees.Count == 0, $"R15 : chaque table V2 est importee la ou modele-cible.tsv l'envoie{Liste([.. detournees.Select(d => d.Motif)])}");
     }
-
-    // --- La liste d'attente : fermee (les tables des trois migrations livrees), et sans nom qui n'attend plus rien.
-    var livrees = EnAttente.MigrationsLivrees.SelectMany(m => Regex.Matches(File.ReadAllText(Path.Combine(migrations, m + ".sql")), @"^CREATE TABLE (\w+\.\w+)", RegexOptions.Multiline))
-        .Select(m => m.Groups[1].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
-    var intruses = EnAttente.Tables.Concat(TablesEnAttente.SansIdentite).Where(t => !livrees.Contains(t)).Distinct().ToList();
-    Exiger(intruses.Count == 0, $"liste d'attente du lot 16 : aucune autre table que celles de {string.Join(", ", EnAttente.MigrationsLivrees)} n'y entre{Liste(intruses)}");
-    // Sans le modele cible, un nom qui n'attend que sa bonne table d'arrivee ne se juge pas.
-    var quittes = !cibleConnue ? [] : EnAttente.Tables.Where(t => !mortesEnAttente.Any(c => string.Equals(TableDe(c), t, StringComparison.OrdinalIgnoreCase))
-                                              && !detournees.Any(d => string.Equals(d.Cible, t, StringComparison.OrdinalIgnoreCase)) && !TablesEnAttente.SansIdentite.Contains(t)).ToList();
-    Exiger(quittes.Count == 0, $"liste d'attente du lot 16 : chaque nom y attend encore quelque chose (a retirer d'EnAttente.Tables){Liste(quittes)}");
-    Console.WriteLine($"Liste d'attente du lot 16 : {EnAttente.Tables.Count} tables, {mortesEnAttente.Count} colonnes que rien ne nomme, {TablesEnAttente.SansIdentite.Count} cles sans IDENTITY");
 }
 
 // --- 2. Contre-epreuve : chaque regle violee une fois, a cote de son jumeau conforme ----
@@ -180,6 +174,10 @@ finally
     var mortes = Refonte.ColonnesMortes(["essai.Fiche.Id", "essai.Fiche.IdV2", "essai.Fiche.Utile", "essai.Fiche.Morte", "essai.Fiche.Homonyme"], code);
     Exiger(mortes.SequenceEqual(["essai.Fiche.Morte", "essai.Fiche.Homonyme"]),
         $"contre-epreuve R14 : refuse une colonne morte (nommee dans un commentaire seul, ou dans un fichier qui ne parle pas de sa table), accepte la colonne lue et la cle de reprise ({string.Join(", ", mortes)})");
+    List<string> conforme = ["Code nvarchar", "Libelle nvarchar(200)", "LibelleAbrege nvarchar(50)", "LibelleEdition nvarchar(200)", "LibelleDeveloppe nvarchar(1000)", "Ordre int", "EstActif bit", "CodeInfogreffe nvarchar(15)"];
+    var formesEssai = new Dictionary<string, List<string>> { ["ref.Bonne"] = conforme, ["ref.Courte"] = [.. conforme.Where(c => c != "Ordre int")], ["ref.Doublee"] = [.. conforme, "IdV2 nvarchar(7)"] };
+    Exiger(string.Join(" ; ", Refonte.ListesDifformes(formesEssai)) == "ref.Courte : Ordre int attendu ; ref.Doublee : IdV2 nvarchar(7) en trop",
+        "contre-epreuve R17 : une liste sans Ordre et une liste avec IdV2 refusees, leur jumelle conforme (avec une colonne de plus) acceptee");
     Exiger(Refonte.EstCarte("public sealed class ReglesX : IReglesImport { }") && Refonte.EstCarte("public sealed record Table(string V2) : CarteTable(V2);") && !Refonte.EstCarte("class Y { IReglesImport r; }"),
         "contre-epreuve R14 : une carte de l'import ne compte pas comme un usage, un fichier qui la lit compte");
 
@@ -430,32 +428,6 @@ static class RegleModele
     ];
 }
 
-/// <summary>
-/// LES TABLES EN ATTENTE DU LOT 16 : livrées avant les gardes R13 à R15 par les lots 4 à 6 (REF-001, RCS-001, PCOL-001), table V2 par table V2, avec
-/// des colonnes que rien ne lit et, pour treize d'entre elles, sans identifiant automatique (RigV3.Serveur.Import.TablesEnAttente). Le lot 16 les met
-/// au modèle cible et les retire d'ici. AUCUNE AUTRE N'Y ENTRE : le banc refuse un nom que ces trois migrations n'ont pas créé, et un nom qui n'a
-/// plus rien à attendre.
-/// </summary>
-static class EnAttente
-{
-    public static readonly string[] MigrationsLivrees = ["REF-001_referentiels", "RCS-001_diligences", "PCOL-001_audiences"];
-
-    public static readonly HashSet<string> Tables = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "ref.AncienCodeGreffe", "ref.Calendrier", "ref.CategorieJuridique", "ref.Civilite", "ref.CodeApe", "ref.CodeNaf", "ref.CodeSituation",
-        "ref.Commune", "ref.DateTravail", "ref.Departement", "ref.Entite", "ref.EtatInformation", "ref.FormeJuridique", "ref.Greffe",
-        "ref.GreffierAssermente", "ref.InformationGreffe", "ref.Localisation", "ref.MenuOnglet", "ref.MenuOngletSousMenu", "ref.MenuSousMenu",
-        "ref.Monnaie", "ref.Nationalite", "ref.ParametreReference", "ref.ParametreUtilisateur", "ref.Partenaire",
-        "ref.Pays", "ref.PieceIdentite", "ref.QualificationProfession", "ref.SensDateEntourage", "ref.Statut", "ref.StatutLocal", "ref.TitreSiegeant",
-        "ref.TrancheEffectifInsee", "ref.TypeAdresse", "ref.TypeComplementVoie", "ref.TypeGreffe", "ref.TypeLiaisonSecondeAdresse", "ref.TypeMot",
-        "ref.TypeVoie",
-        "rcs.Diligence", "rcs.DiligenceExclue", "rcs.EtatDiligence", "rcs.EtatRelance", "rcs.GestionDiligence", "rcs.GroupeDiligence",
-        "rcs.IndicateurNatureDiligence", "rcs.MotifDiligence", "rcs.NatureDiligence", "rcs.ParametreDiligence", "rcs.ParametreGestionDiligence",
-        "rcs.ParametreGroupeDiligence", "rcs.ParametreNatureDiligence", "rcs.Relance", "rcs.TypeRelance",
-        "pcol.AppelAffaire", "pcol.Audience", "pcol.AudienceSupprimee", "pcol.Cabinet", "pcol.Chambre", "pcol.Section", "pcol.TypeAudience",
-    };
-}
-
 /// <summary>Les gardes de la refonte (lot 15 du plan-ed72ac5b, 22/12/2026) : ce que le catalogue SQL ne dit pas seul.</summary>
 static class Refonte
 {
@@ -475,6 +447,14 @@ static class Refonte
         ["num.NumeroRendu.RenduLe"] = "date où le numéro a été rendu, posée par la base (DEFAULT) : trace d'un numéro légal",
         ["soc.ArchiveFiscale.ProduiteLe"] = "date de production de l'archive, posée par la base (DEFAULT) : trace exigée d'une archive fiscale",
         ["soc.GabaritReda.ReprisLe"] = "date de reprise du gabarit, posée par la base (DEFAULT) : trace de l'import",
+        ["pcol.Chambre.ACalculNumeroAppel"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
+        ["pcol.Chambre.APreaudienceOrdreCroissant"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
+        ["pcol.Section.ACalculNumeroAppel"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
+        ["pcol.Section.APreaudienceOrdreCroissant"] = "lue par la preparation d'audience (EcrivainPreparationAudience.LireAudienceAsync), qui joint la table par AudiencesV2.Jointures",
+        ["pcol.Audience.DebutReel"] = "l'heure relevee au retour d'audience (5 431 audiences de RIG_DEV), gardee par le modele cible (§ 4.9) ; aucun ecran ne la montre encore",
+        ["rcs.DiligenceExclue.ExclueLe"] = "quand un dossier a ete ecarte des relances : trace d'une decision du greffe, gardee par le modele cible (§ 4.4)",
+        ["rcs.DiligenceExclue.IdCompte"] = "qui l'a ecarte : meme trace",
+        ["soc.LigneSupprimee.IdLigne"] = "le numero qu'avait la ligne supprimee, sa cle metier (modele-cible.md § 4.18) : pour la retrouver depuis un journal ou un lien reste en texte",
         ["soc.FamilleJournal.Libelle"] = "le nom lisible de la famille, écrit par les migrations pour qui relit le journal en base",
         ["soc.FamilleJournal.Facturation"] = "lue par la contrainte CK_FamilleJournal_Facturation : une famille de facturation se garde six ans au moins",
     };
@@ -545,6 +525,38 @@ static class Refonte
             var p = c.Split('.');
             return !Reprise.Contains(p[2]) && !code.Any(mots => mots.Contains(p[2]) && mots.Contains(p[1]));
         })];
+
+    /// <summary>Les colonnes de la forme unique (modele-cible.md § 2.3), dans l'ordre, et leur type ; Code a la longueur de la liste.</summary>
+    private static readonly (string Nom, string Type)[] FormeUnique =
+    [
+        ("Code", "nvarchar"), ("Libelle", "nvarchar(200)"), ("LibelleAbrege", "nvarchar(50)"), ("LibelleEdition", "nvarchar(200)"),
+        ("LibelleDeveloppe", "nvarchar(1000)"), ("Ordre", "int"), ("EstActif", "bit"),
+    ];
+
+    /// <summary>Les listes de codes des domaines : chaque table dont la cle primaire est la seule colonne Code, en texte, et ses colonnes « Nom type ».</summary>
+    public static async Task<Dictionary<string, List<string>>> TypesDesListesAsync(string connexion)
+    {
+        var listes = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync();
+        await using var cmd = new SqlCommand("""
+            SELECT s.name + N'.' + t.name, c.name + N' ' + ty.name + CASE WHEN ty.name = N'nvarchar' AND c.name <> N'Code' THEN CONCAT(N'(', IIF(c.max_length = -1, N'max', CAST(c.max_length / 2 AS nvarchar(10))), N')') ELSE N'' END
+            FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id JOIN sys.columns c ON c.object_id = t.object_id JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            WHERE s.name IN (N'ref', N'rcs', N'pcol', N'fac', N'doc')
+              AND N'Code nvarchar' = (SELECT STRING_AGG(k.name + N' ' + kt.name, N',') FROM sys.indexes i JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+                                      JOIN sys.columns k ON k.object_id = ic.object_id AND k.column_id = ic.column_id JOIN sys.types kt ON kt.user_type_id = k.user_type_id
+                                      WHERE i.object_id = t.object_id AND i.is_primary_key = 1)
+            ORDER BY 1, c.column_id;
+            """, cn);
+        await using var r = await cmd.ExecuteReaderAsync();
+        while (await r.ReadAsync()) (listes.TryGetValue(r.GetString(0), out var l) ? l : listes[r.GetString(0)] = []).Add(r.GetString(1));
+        return listes;
+    }
+
+    /// <summary>R17 : les listes qui n'ont pas les colonnes de la forme unique, ou qui portent en plus un Id ou un IdV2 (le code EST l'identifiant).</summary>
+    public static List<string> ListesDifformes(IReadOnlyDictionary<string, List<string>> listes)
+        => [.. listes.SelectMany(l => FormeUnique.Where(f => !l.Value.Contains($"{f.Nom} {f.Type}")).Select(f => $"{l.Key} : {f.Nom} {f.Type} attendu")
+                 .Concat(l.Value.Where(c => c.Split(' ')[0] is "Id" or "IdV2").Select(c => $"{l.Key} : {c} en trop")))];
 
     public const string EnTeteCible = "TableV2\tSort\tTablesV3\tLot\tMotif";
 

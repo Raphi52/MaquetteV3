@@ -4,6 +4,8 @@ Lot 4 du plan-ed72ac5b (21/12/2026). Premier domaine de `inventaire.md` passé a
 bout : migration, règles d'import et de contrôle, lecteurs et écrivains du code, bancs. Ce document dit ce qui a été fait,
 ce qui a été mesuré, et la **méthode** que les domaines suivants (lots 5 à 9) reprennent.
 
+**Ces tables ont été refondues au lot 16 : `rattrapage.md` prime sur les § 1 et 2 ci-dessous.**
+
 ## 1. Ce qui est en place
 
 | Pièce | Fichier |
@@ -110,7 +112,7 @@ domaines déclarés que leur base V3 n'a pas encore reçus.
 
 **Trouvé après coup, par le contrôle des valeurs (lot 15, 22/12/2026 ; le contrôle d'origine disait 0 écart) :**
 `INFO_GREFFE.CERTIF_NF525` est un `bit` en V2 et un texte en V3 : la V3 portait `True` au lieu de `1`. Conversion déclarée dans
-`ReglesReferentiels.cs` ; le jeu de dev en place garde `True` jusqu'au lot 16 (aucun code ne lit cette colonne). Les six colonnes
+`ReglesReferentiels.cs`, puis colonne retirée au lot 16 (aucun code ne la lit). Les six colonnes
 de connexion du point 4 sont maintenant déclarées écartées : pleines dans un vrai greffe, elles auraient arrêté l'import.
 
 **Dans le code (trouvés par les bancs) :**

@@ -1348,8 +1348,8 @@ internal static class DepotsPcV2
         // MNDPC_ADRESSE_MAIL, NomCoffre (vide avant MNDPC_DATE_DEMARRAGE_COFFRE, MandatairePC.cs:86-93).
         var mnd = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE_PC", ct);
         string M(string c) => mnd.Contains(c) ? $"m.{c}" : $"CAST(NULL AS nvarchar(255)) AS {c}";
-        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("EditionAbregee") && mnd.Contains("MNDPC_CIVILITE")
-            ? "(SELECT TOP (1) c.EditionAbregee FROM ref.Civilite AS c WHERE c.Code = m.MNDPC_CIVILITE)" : "CAST(NULL AS varchar(10))";
+        var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege") && mnd.Contains("MNDPC_CIVILITE")
+            ? "(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = m.MNDPC_CIVILITE)" : "CAST(NULL AS varchar(10))";
         var coffre = mnd.Contains("MNDPC_NOM_COFFRE")
             ? (mnd.Contains("MNDPC_DATE_DEMARRAGE_COFFRE")
                 ? "CASE WHEN m.MNDPC_DATE_DEMARRAGE_COFFRE > CAST(@aujourdhui AS date) THEN '' ELSE m.MNDPC_NOM_COFFRE END" : "m.MNDPC_NOM_COFFRE")

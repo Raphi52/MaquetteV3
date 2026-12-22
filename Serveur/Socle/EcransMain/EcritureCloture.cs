@@ -657,9 +657,9 @@ public static class EcritureCloture
         // Les civilités, ôtées du début de la désignation du défendeur (Instance.cs:1451-1457).
         var civilites = new List<string>();
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'ref.Civilite')", ct) is int)
-            await using (var r = await geste.LireAsync("SELECT EditionDeveloppee, EditionSimplifiee FROM ref.Civilite ORDER BY Code", ct))
+            await using (var r = await geste.LireAsync("SELECT LibelleDeveloppe, LibelleEdition FROM ref.Civilite ORDER BY Code", ct))
                 while (await r.ReadAsync(ct))
-                    foreach (var c in new[] { FormeLigne.Texte(r, "EditionDeveloppee"), FormeLigne.Texte(r, "EditionSimplifiee") })
+                    foreach (var c in new[] { FormeLigne.Texte(r, "LibelleDeveloppe"), FormeLigne.Texte(r, "LibelleEdition") })
                         if (c.Length > 0) civilites.Add(c);
 
         var jour = geste.Maintenant.Date;
@@ -1241,11 +1241,11 @@ public static class EcritureCloture
     {
         var retour = new List<PartieRequete>();
         var civilites = new List<string>();
-        if ((await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)) is var colonnesCivilite && colonnesCivilite.Contains("EditionDeveloppee")
-            && colonnesCivilite.Contains("EditionSimplifiee"))
-            await using (var r = await geste.LireAsync("SELECT EditionDeveloppee, EditionSimplifiee FROM ref.Civilite ORDER BY Code", ct))
+        if ((await RelancesRsurv.ColonnesAsync(geste, "ref.Civilite", ct)) is var colonnesCivilite && colonnesCivilite.Contains("LibelleDeveloppe")
+            && colonnesCivilite.Contains("LibelleEdition"))
+            await using (var r = await geste.LireAsync("SELECT LibelleDeveloppe, LibelleEdition FROM ref.Civilite ORDER BY Code", ct))
                 while (await r.ReadAsync(ct))
-                    foreach (var c in new[] { FormeLigne.Texte(r, "EditionDeveloppee"), FormeLigne.Texte(r, "EditionSimplifiee") })
+                    foreach (var c in new[] { FormeLigne.Texte(r, "LibelleDeveloppe"), FormeLigne.Texte(r, "LibelleEdition") })
                         if (c.Length > 0) civilites.Add(c);
         string SansCivilite(string designation)
         {

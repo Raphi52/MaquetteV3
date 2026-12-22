@@ -133,7 +133,7 @@ internal static class LectureExtraitKbis
                                     string arrondissement, string adresse) => $"""
         {t}.{patronyme} AS Patronyme, {t}.{prenoms} AS Prenoms, {t}.{nomUsage} AS NomUsage, {pseudonyme} AS Pseudonyme,
                {t}.{naissance} AS Naissance, {annee} AS AnneeNaissance, {t}.{lieu} AS LieuNaissance, dpn.Code AS DepartementNaissance,
-               {t}.{arrondissement} AS ArrondissementNaissance, pyn.CodeInfogreffe AS CodePaysNaissance, pyn.EditionDeveloppee AS PaysNaissance,
+               {t}.{arrondissement} AS ArrondissementNaissance, pyn.CodeInfogreffe AS CodePaysNaissance, pyn.LibelleDeveloppe AS PaysNaissance,
                nat.CodeInfogreffe AS CodeNationalite, nat.LibelleMajuscule AS Nationalite, {adresse} AS IdAdresse
         """;
 
@@ -148,7 +148,7 @@ internal static class LectureExtraitKbis
 
     // La forme juridique et le greffe d'une personne morale, aux mêmes noms quelle que soit sa table.
     private const string Morale = """
-        fju.CodeInfogreffe AS CodeForme, fju.EditionDeveloppee AS Forme,
+        fju.CodeInfogreffe AS CodeForme, fju.LibelleDeveloppe AS Forme,
                grf.Code AS Greffe, grf.CodeInfogreffe AS CodeGreffe, grf.Ville AS VilleGreffe
         """;
 
@@ -159,7 +159,7 @@ internal static class LectureExtraitKbis
 
     private const string RequeteGreffe = """
         SELECT g.Code AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.NomGreffe AS NomGreffe, g.Ville AS VilleGreffe,
-               g.NumeroVoie AS NumeroVoie, g.ComplementNumero AS ComplementNumero, tv.LibelleEcran AS Voie,
+               g.NumeroVoie AS NumeroVoie, g.ComplementNumero AS ComplementNumero, tv.Libelle AS Voie,
                g.NomVoie AS NomVoie, g.BoitePostale AS BoitePostale, g.SuiteAdresse AS SuiteAdresse,
                g.CodePostal AS CodePostal, g.LocalitePostale AS Localite, g.Cedex AS Cedex,
                (SELECT TOP (1) i.CodeGreffePourAdresse FROM ref.InformationGreffe AS i) AS Ressort
@@ -317,7 +317,7 @@ internal static class LectureExtraitKbis
     private const string RequeteHorsRessort = """
         SELECT h.HRRSS_TYPE_RCS, h.HRRSS_SUPPRIME AS Supprime, h.HRRSS_ID_ADRBS AS IdAdresse, h.HRRSS_ACTIVITE, h.HRRSS_NUM_ETRANGER, h.HRRSS_LIEU_REGISTRE, h.HRRSS_CODE_REGISTRE_BRIS,
                h.HRRSS_CODE_GREFFE AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.Ville AS VilleGreffe,
-               p.CodeInfogreffe AS CodePays, p.EditionDeveloppee AS Pays, ISNULL(p.EstCee, 0) AS Europe
+               p.CodeInfogreffe AS CodePays, p.LibelleDeveloppe AS Pays, ISNULL(p.EstCee, 0) AS Europe
         FROM v2.HORS_RESSORT AS h
         LEFT JOIN ref.Greffe AS g ON g.Code = h.HRRSS_CODE_GREFFE
         LEFT JOIN ref.Pays AS p ON p.Code = h.HRRSS_PAYS
@@ -353,9 +353,9 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteAdresses = $"""
-        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, COALESCE(tv.LibelleEcran, a.TypeVoie) AS Voie, a.NomVoie,
-               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.LibelleEcran AS LibellePays,
-               py.CodeInfogreffe AS CodePaysKbis, py.EditionDeveloppee AS PaysKbis
+        SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, COALESCE(tv.Libelle, a.TypeVoie) AS Voie, a.NomVoie,
+               a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.Libelle AS LibellePays,
+               py.CodeInfogreffe AS CodePaysKbis, py.LibelleDeveloppe AS PaysKbis
         FROM rec.Adresse AS a
         LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
         LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
@@ -365,7 +365,7 @@ internal static class LectureExtraitKbis
     private const string RequeteCommunes = """
         SELECT c.Nom AS Nom, c.NomMinuscule AS NomMinuscule, c.Departement AS Departement, c.CodePostal AS CodePostal
         FROM ref.Commune AS c WHERE c.Nom IN (SELECT x.value FROM STRING_SPLIT(@noms, '|') AS x)
-        ORDER BY CASE WHEN c.EstPerime = 0 THEN 1 ELSE 2 END, c.IdV2
+        ORDER BY CASE WHEN c.EstPerime = 0 THEN 1 ELSE 2 END, c.Id
         """;
 
     /// <summary>Les tables de l'extrait du dossier <paramref name="dossier"/> (la ligne de LectureDossier.cs).</summary>

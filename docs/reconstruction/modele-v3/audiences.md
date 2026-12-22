@@ -5,6 +5,8 @@ Lot 6 du plan-ed72ac5b (21/12/2026). Le domaine « procédures collectives et au
 table ensemble (méthode de `pilote.md` § 5, décisions de `dossiers-rcs.md` § 2). Ce lot fait **les audiences et leurs rôles** :
 7 tables, 88 lectures. Ce qui reste est au § 5, avec les décisions du chef arrivées après la migration (§ 6).
 
+**Ces tables ont été refondues au lot 16 : `rattrapage.md` prime sur les § 1 et 2 ci-dessous.**
+
 ## 1. Ce qui est en place
 
 | Pièce | Fichier |
@@ -47,7 +49,7 @@ filtré sur l'instance renseignée). Aucun montant `decimal(19,4)` ni numéro l�
    en v2) le traduisent dans les deux sens (`InjonctionsIsurv.cs`), la gestion des audiences joint par `Id` (`LectureGestionAudiences.cs`).
 3. **Un appel vise toujours son audience** (`FK_AppelAffaire_Audience`, `NOT NULL` comme en V2) : le cas « appel sans audience » de la
    rédaction (`LectureRedaction.AppelSansAudience`, titre de RIG v2) ne peut plus se produire ; le banc de la rédaction l'a perdu.
-4. **Les codes sans clé étrangère en V2** (type, chambre, section, cabinet de l'audience) n'en ont pas, comme au lot 5.
+4. **Les codes sans clé étrangère en V2** (type, chambre, section, cabinet de l'audience) en ont une depuis le lot 16 (`rattrapage.md` § 2).
 5. **SQL de RIG v2 écrit dans le code** (statistiques internes, `LecteurStatistiquesInternesExpresso.cs`) : la requête des jugements
    nomme maintenant `pcol.AppelAffaire` et `pcol.Audience` ; la règle qui préfixe « v2. » ne les vise plus.
 
@@ -111,7 +113,7 @@ Pour les suivants, en plus de `pilote.md` § 5 et `dossiers-rcs.md` § 5 :
 - **Une base de simulation d'un banc** (plieuse LRAR, `tests/EditionsCheck/CourrierLrar.cs`) recrée les schémas et ses synonymes
   vers la base de dev : le schéma neuf s'y ajoute.
 
-## 6. Décisions du chef arrivées après la migration (à faire)
+## 6. Décisions du chef arrivées après la migration (faites au lot 16)
 
 Le 21/12 à 22:43, le chef a demandé, pour ce lot et les suivants : `Id int IDENTITY(1,1)` repris par `SET IDENTITY_INSERT` à l'import
 puis compteur recalé (`DBCC CHECKIDENT`), jamais MAX + 1 ; ne pas reprendre une colonne V2 sans lecteur ni valeur, trancher et
