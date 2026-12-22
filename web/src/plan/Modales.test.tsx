@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
-import { EnvoiMail, Impression, MenuNoeud, Nouveau } from './Modales'
+import { EcritureCourrier, EnvoiMail, Impression, MenuNoeud, Nouveau } from './Modales'
 import { morceaux } from '../test/morceaux'
 import { auRepos, horsDuPanneau, jetonsDuPanneauCss, lireDepot, lireRegles } from '../test/feuille'
 import type { GestePlan } from './types'
@@ -51,6 +51,49 @@ describe('Modales du plan de travail', () => {
     fireEvent.input(champ, { target: { value: 'g' } })
     fireEvent.change(cadre.querySelector('select')!, { target: { value: '1' } })
     expect(gestes()).toEqual([['destinataire', 'g'], ['message', '1']])
+  })
+
+  // Lot 24 du plan-78e3a1ea (TRA-013) : la fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire -- destinataire, adresse, canal ;
+  // le courriel ne montre son adresse et son modele que choisi ; « Écrire » part au C#, le voile ferme.
+  it('Écrire un courrier : destinataire et adresse de la page, canal courrier puis courriel (adresse, modele), Écrire', () => {
+    const { plan, gestes } = geste()
+    const vue = {
+      numero: 1, libelle: 'Courrier Divers RCS', dossier: '2026B00914 GRILLE CONSEIL', libre: false, destinataire: 'GRILLE CONSEIL',
+      adresse: '25 Avenue Félix Viallet\n38000 GRENOBLE', texte: '', canal: 'courrier', courriel: '', modeleCourriel: '',
+      modelesCourriel: [{ type: 'COURRIER_RCS', libelle: 'Courrier du registre' }, { type: 'DOC_SEUL', libelle: '' }],
+    }
+    const { container, rerender } = render(<EcritureCourrier plan={plan} vue={vue} />)
+    const cadre = container.querySelector('.rig-impression')!
+    expect(morceaux(cadre.querySelector('.rig-kicker')!)).toEqual(['Écrire « ', 'Courrier Divers RCS', ' »'])
+    expect((cadre.querySelector('input') as HTMLInputElement).value).toBe('GRILLE CONSEIL')
+    expect((cadre.querySelector('textarea') as HTMLTextAreaElement).value).toBe('25 Avenue Félix Viallet\n38000 GRENOBLE')
+    expect(cadre.querySelector('input[type="email"]')).toBeNull()
+    fireEvent.change(cadre.querySelector('select')!, { target: { value: 'courriel' } })
+    rerender(<EcritureCourrier plan={plan} vue={{ ...vue, canal: 'courriel' }} />)
+    const courriel = cadre.querySelector('input[type="email"]') as HTMLInputElement
+    const modeles = cadre.querySelectorAll('select')[1] as HTMLSelectElement
+    expect([...modeles.options].map((o) => o.textContent)).toEqual(['Choisir un modèle…', 'COURRIER_RCS — Courrier du registre', 'DOC_SEUL'])
+    fireEvent.input(courriel, { target: { value: 'greffe@exemple.invalid' } })
+    fireEvent.change(modeles, { target: { value: 'COURRIER_RCS' } })
+    fireEvent.click([...cadre.querySelectorAll('button')].find((b) => b.textContent === 'Écrire')!)
+    fireEvent.click(cadre)
+    fireEvent.click(container.querySelector('.rig-voile')!)
+    expect(gestes()).toEqual([['courrierCanal', 'courriel'], ['courrierCourriel', 'greffe@exemple.invalid'], ['courrierModeleCourriel', 'COURRIER_RCS'],
+                              ['courrierEcrire', null], ['fermerCourrier', null]])
+  })
+
+  it('Écrire un courrier libre : son texte se saisit ; sans courrier libre, pas de zone de texte', () => {
+    const { plan, gestes } = geste()
+    const vue = {
+      numero: 2, libelle: 'Courrier libre', dossier: '2025R09001', libre: true, destinataire: '', adresse: '', texte: '', canal: 'courrier',
+      courriel: '', modeleCourriel: '', modelesCourriel: [],
+    }
+    const { container } = render(<EcritureCourrier plan={plan} vue={vue} />)
+    const zones = container.querySelectorAll('textarea')
+    expect(zones).toHaveLength(2)
+    fireEvent.change(zones[1]!, { target: { value: 'Ligne une' } })
+    fireEvent.input(container.querySelector('input')!, { target: { value: 'Maître X' } })
+    expect(gestes()).toEqual([['courrierTexte', 'Ligne une'], ['courrierDestinataire', 'Maître X']])
   })
 
   it('Nouvel element : la cible, une tuile par nature avec son icone, Annuler', () => {

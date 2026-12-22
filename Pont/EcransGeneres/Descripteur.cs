@@ -402,6 +402,10 @@ public sealed record LigneEcran(string Nom, string Precisions, string Groupe, st
     /// <summary>Ce que la ligne apporte a une saisie quand l'agent la coche (LigneLue.Saisies, lot 19 du plan-0b5d53ce) ; vide pour une ligne
     /// d'exemple.</summary>
     public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Ce que la ligne donne aux filtres de l'ecran, par colonne (LigneLue.Filtres, lot 5 du plan-2e5c5f29) ; vide pour une ligne
+    /// d'exemple.</summary>
+    public IReadOnlyDictionary<string, string> Filtres { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>Un domaine = un verbe du menu, dans son fichier de Pont/EcransGeneres/.

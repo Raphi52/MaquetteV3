@@ -54,6 +54,10 @@ public static partial class ReglesCourriels
     private const string EtiquetteNommee = @"[^;<]*<" + Etiquette + ">";
 
     [GeneratedRegex("^" + EmailSimple + "$|^" + EmailNomme + "$")] private static partial Regex Email();
+
+    /// <summary>Une adresse que RIG v2 accepte (RIG.TOOLS.RegEx.Email : nue ou nommee) ; l'envoi d'un document la controle apres le remplacement
+    /// des listes de diffusion (DemandeEditionEmail.EnvoyerMail, SED-008).</summary>
+    public static bool EstAdresse(string adresse) => Email().IsMatch(adresse);
     [GeneratedRegex("^(" + Etiquette + "|" + EtiquetteNommee + ")$")] private static partial Regex BoiteDuGreffe();
     [GeneratedRegex(@"\[PWD_", RegexOptions.IgnoreCase)] private static partial Regex EtiquetteSecrete();
 

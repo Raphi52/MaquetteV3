@@ -33,6 +33,28 @@ export interface VueApplication {
   palette: PaletteVue | null
   /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la roue de la barre ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
   ecranParametres: string
+  /** La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24 : Pont/PlanTravailActions.cs) ; absente ou null fermee. */
+  ecritureCourrier?: EcritureCourrierVue | null
+}
+
+/** Un modele de courriel du greffe (v2.EMAIL_MODEL) : son type et son libelle d'ecran. */
+export interface ModeleCourrielEdition { type: string, libelle: string }
+
+/** La fenetre « Écrire » : le destinataire, le texte d'un courrier libre, le canal et, par courriel, l'adresse et le modele. */
+export interface EcritureCourrierVue {
+  /** Change a chaque nouvelle saisie : les champs s'y recalent. */
+  numero: number
+  libelle: string
+  dossier: string
+  libre: boolean
+  destinataire: string
+  adresse: string
+  texte: string
+  /** « courrier » ou « courriel » (RoutesCourriers.CanalCourrier, CanalCourriel). */
+  canal: string
+  courriel: string
+  modeleCourriel: string
+  modelesCourriel: ModeleCourrielEdition[]
 }
 
 // ---- La palette Ctrl K (Metier/RecherchePalette.cs, Pont/PlanTravailPalette.cs) ----
@@ -212,6 +234,9 @@ export interface EcranProcVue {
   /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
    *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
   ouverture?: OuvertureEcranVue | null
+  /** Le groupe sur lequel une entree du menu a ouvert cet ecran genere (Pont EcranProcVue.Groupe, EntreeMenu.Groupe) ; numero : un autre
+   *  groupe remonte l'ecran a neuf. Absent ou null : ouvert par son entree sans groupe, ou d'ailleurs. */
+  groupe?: GroupeEcranVue | null
   /** La page « Hors du greffe » ; absente ou null pour les autres ecrans. */
   horsGreffe?: HorsGreffeVue | null
 }
@@ -219,6 +244,8 @@ export interface EcranProcVue {
 export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }
 /** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la fiche a ouvrir, et son numero. */
 export interface OuvertureEcranVue extends FicheAOuvrirVue { numero: number }
+/** Le groupe sur lequel une entree du menu ouvre un ecran genere (Pont GroupeEcranVue, plan-2e5c5f29 lot 1), et son numero. */
+export interface GroupeEcranVue { groupe: string; numero: number }
 /** Le contexte d'une affaire transmis a l'ecran ouvert pour elle (Pont/PlanTravailActions.cs). */
 export interface ContexteDossierVue {
   numero: string
@@ -324,12 +351,14 @@ export interface EtatEcranVue { code: string; libelle: string; icone: string }
 export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: ChampEcranVue[] }
 /** Une ligne ; valeurs : ses cellules dans l'ordre des colonnes (Referentiel, Etat), vide si le descripteur n'en donne pas. */
 /** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
-/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies). */
+/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies).
+ *  filtres : ce que la ligne donne aux filtres, par colonne -- un critere du descripteur ou « Nature » (LigneLue.Filtres, facettes.ts). */
 export interface LigneEcranVue {
   piecesLrar?: readonly ('PreuveDepot' | 'AvisReception')[] | null
   nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
   erreur?: string | null
   saisies?: Record<string, string>
+  filtres?: Record<string, string>
 }
 
 // ---- La visionneuse d'affaire ----

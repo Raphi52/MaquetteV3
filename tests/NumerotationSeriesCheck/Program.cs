@@ -17,8 +17,8 @@ using RigV3.Serveur.Numerotation.Series;
 //  2. ses tables de numerotation sont recopiees dans une base jetable locale « V2 », avec le texte de
 //     GENERER_NUMERO tel qu'il est deploye dans RIG_DEV (OBJECT_DEFINITION) ;
 //  3. num.Reprendre recopie cette base V2 dans une base jetable V3 (toutes les migrations du depot) ;
-//  4. pour chacun des types de RIG_DEV (143 le 2026-12-21, chacun range dans sa story : tableau familles),
-//     GENERER_NUMERO de la copie V2 dit ce que la V2 aurait donne, et
+//  4. pour chacun des types de RIG_DEV (143 le 2026-12-21 : les 142 du carnet du 2026-11-20, plus JRCI depuis le 2026-12-09 ;
+//     chacun range dans sa story : tableau familles), GENERER_NUMERO de la copie V2 dit ce que la V2 aurait donne, et
 //     num.Attribuer de la V3, demande par la V3 puis par la V2, doit donner la meme chose, au meme format.
 //
 // Il lui faut le SQL Server de developpement (docker compose up -d) et l'acces en lecture a RIG_DEV
@@ -412,6 +412,8 @@ await using (var v3min = await BaseJetable.CreerAsync("NumerotationSeriesMin"))
 // ====================================================================================================
 // 3. NUM-009 a NUM-020 CA01 : chaque serie continue, la V3 puis la V2, au format de la V2
 // ====================================================================================================
+// JRCI (NUM-009, a recaler sur le carnet, absent de ce poste) : le role de l'affaire « Exécutoire PV de non contestation »
+// (RIG_DEV : CODE_AFFAIRE CIEXECPV, R_CODEAFFAIR_TYPE_NUM_ROLE = JRCI, cree le 2026-12-09 ; NUMERO_METIER 2026 : 21). Lot 19 du plan-78e3a1ea.
 var familles = new (string Story, string Nom, string[] Types)[]
 {
     ("NUM-009", "repertoire general, roles, repertoire des decisions", ["6", "JGAFF", "JGDJ", "JGJC", "JGOP", "JRCI", "JRCT", "JRDD", "JRDSJ", "JRIP", "JRJC", "JRMC", "JRMDE", "JROP", "JRORC", "JRPC", "JRPR", "JRREF"]),
@@ -800,7 +802,9 @@ Reste("NUM-020 CA06 : numero de la V3 repris dans la facture electronique -- la 
 // CA02, CA03 : le releve (source, fiche, partage V2/V3, regle). Chaque source est relue a sa ligne.
 var inventaire = new (string Source, int Ligne, string Jeton, string Fiche, string Partage, string Regle)[]
 {
-    (@"Outils\DLL\RigMetier\_Dossier\DossierRCS.cs", 2138, "numOrdre = 1", "MENTION_OBSERVATION.MNTOB_NUM_ORDRE (ordre des mentions d'un dossier)", "oui (dossier RCS, Q7)", "num.OrdreFiche « MENTION_OBSERVATION », repris au plus grand de chaque dossier"),
+    // DossierRCS.cs : « numOrdre = 1 » (:2138) jusqu'a la PR 1626 de la V2 (« #2440 num ordre mention », 10/11/2026), qui part du plus grand du
+    // dossier (_NumeroOrdreMentionSuivant, :2076-2084) -- la regle de la V3. Releve le 18/12/2026, lot 19 du plan-78e3a1ea.
+    (@"Outils\DLL\RigMetier\_Dossier\DossierRCS.cs", 2078, "MAX(MNTOB_NUM_ORDRE)", "MENTION_OBSERVATION.MNTOB_NUM_ORDRE (ordre des mentions d'un dossier)", "oui (dossier RCS, Q7)", "num.OrdreFiche « MENTION_OBSERVATION », repris au plus grand de chaque dossier"),
     (@"RCS\Exe\PROC_REQUI\frmREQUI.cs", 3140, "MAX(ETBLS_NUM_ORDRE)", "ETABLISSEMENT.ETBLS_NUM_ORDRE (etablissements NQ d'un dossier)", "oui (dossier RCS, Q7)", "num.OrdreFiche « ETABLISSEMENT », premier = 2 comme la V2"),
     (@"Edi\DLL\EdiMetier\EdiBanqueFrance\EdiBanqueFranceAvisJUDEdiSortant.cs", 108, "MAX(EDIBDF_NUM_GESTION)", "EDI_BDF.EDIBDF_NUM_GESTION (« <annee>F » des non-inscrits)", "oui (avis BDF des deux logiciels)", "compteur V3 BDFNI, repris au plus grand de l'annee"),
     (@"Edi\DLL\TransInfogreffeMetier\TransmissionJud.cs", 28, "MAX(TRJUD_NUM_TRANS)", "TRANSMISSION_JUD.TRJUD_NUM_TRANS (base des transmissions Infogreffe)", "oui si la V3 transmet", "compteur V3 dans la base des echanges : domaine Echanges"),

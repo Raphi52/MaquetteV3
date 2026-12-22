@@ -106,6 +106,15 @@ namespace RIG.SQL
         T _valeur;
         public T Valeur { get => _valeur; set { _valeur = value; isNull = false; } }
         public bool isNull;
+        // RigTools\SQL\DBObject.cs:133-145 (DBString) : longueur de la colonne, -1 = sans limite ; un GUID n'est jamais tronqué.
+        public int LongueurMax = -1;
+        public bool VerifieLongueurMax(bool tronque)
+        {
+            if (_valeur is not string v || LongueurMax == -1 || v.Length <= LongueurMax) return true;
+            if (Guid.TryParse(v, out _)) return true;
+            if (tronque) Valeur = (T)(object)v.Substring(0, LongueurMax);
+            return false;
+        }
     }
     public class DBString(string s) { public string ToSQL() => "'" + s.Replace("'", "''") + "'"; }
     public class DBInt(int i) { public string ToSQL() => i.ToString(); }
@@ -199,7 +208,8 @@ namespace RIG.METIER
         public const string Select = "DMND_ID_DMND";
         public string CodeGreffe => Greffe;
         public Champ<int> DMND_ID_DMND_DEMANDE = new(r["DMND_ID_DMND"]), DMND_ID_AFFRE = new(r["DMND_ID_AFFRE"]), DMND_ID_DSRCS = new(r["DMND_ID_DSRCS"]);
-        public Champ<string> DMND_CODE_PROSS = new(r["DMND_CODE_PROSS"]), DMND_NUM_DEMANDE = new(r["DMND_NUM_DEMANDE"]);
+        public Champ<string> DMND_CODE_PROSS = new(r["DMND_CODE_PROSS"]), DMND_NUM_DEMANDE = new(r["DMND_NUM_DEMANDE"]),
+            DMND_NUM_INDICATIF = new(r.Table.Columns.Contains("DMND_NUM_INDICATIF") ? r["DMND_NUM_INDICATIF"] : null);
         public Champ<DateTime> DMND_DATE_VALIDATION = new(r["DMND_DATE_VALIDATION"]);
         public List<DemandeEdition> DemandesEdition = new();
         public Utilisateur utilisateur = r.IsNull("UTLST_INITIALES") ? null : new() { UTLST_INITIALES = new(r["UTLST_INITIALES"]) };
@@ -224,6 +234,37 @@ namespace RIG.METIER
         public string Source => r["DMNED_VALEUR_ID_SOURCE"].ToString();
         public Demande Demande => Demandes[DMNED_ID_DMND.Valeur];
         public JUDICIAIRE.EntiteMere EntiteMere;
+        // RigMetier\Edition\DemandeEdition.cs:1124-1158 (V2 ddc54e7cd, 04/11/2026), mot pour mot : rôle de l'entité mère, sinon n° indicatif,
+        // sinon n° de gestion du dossier RCS (DossierRCS.NumeroRole = DSSRC_NUM_GESTION, DossierRCS.cs:3387 ; reprise rec.DossierRcs.NumeroGestion,
+        // Serveur\Recopie\FichesV3.cs), sinon n° de demande.
+        public string GetNumeroReferenceCourrier(out string origine)
+        {
+            if (EntiteMere == null) EntiteMere = JUDICIAIRE.EntiteMere.GetEntiteMere(this);
+            origine = "entite mere";
+            string reference = EntiteMere != null ? EntiteMere.NumeroRole : "";
+            Demande demande = this.Demande;
+            if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.DMND_NUM_INDICATIF.isNull == false)
+            {
+                origine = "numero indicatif";
+                reference = demande.DMND_NUM_INDICATIF.Valeur;
+            }
+            if (string.IsNullOrWhiteSpace(reference) && demande != null && demande.DMND_ID_DSRCS.isNull == false)
+            {
+                var gestion = Lire("SELECT NumeroGestion FROM rec.DossierRcs WHERE Id=" + demande.DMND_ID_DSRCS.Valeur).FirstOrDefault();
+                if (gestion != null)
+                {
+                    origine = "dossier RCS";
+                    reference = gestion[0] as string;
+                }
+            }
+            if (string.IsNullOrWhiteSpace(reference) && demande != null)
+            {
+                origine = "numero de demande";
+                reference = demande.DMND_NUM_DEMANDE.Valeur;
+            }
+            if (reference == null) reference = "";
+            return reference.Trim();
+        }
         public LrarInfo lrarInfos { get => field ?? LrarInfo.GetLrarInfo(Numero, Greffe); set; }
         public bool IsModeEnvoiEnLRAR() => (Convert.ToInt32(r["DMNED_MODE_ENVOI"]) & 64) != 0;
         public int GetLaPosteModeEnvoiInt() => IsModeEnvoiEnLRAR() ? 3 : 0;
@@ -333,7 +374,8 @@ namespace RigPlieuse
         public string Adresse, CodeGreffe;
         public List<IPiece> Pieces = new();
         public Champ<int> IENV_ID_IMP_FILE_DIFFEREE = new(), IENV_ID_IMP_ENVELOPPE_IMP_ENVELOPPE = new();
-        public Champ<string> IENV_NOM_FILE_RIG = new(), IENV_CIP_REF_CLIENT = new(), IENV_CODEGREFFE = new();
+        public const int IENV_CIP_REF_CLIENT_LENGTH = 35;   // RigPlieuse\SQL\IMP_ENVELOPPE.cs:463
+        public Champ<string> IENV_NOM_FILE_RIG = new(), IENV_CIP_REF_CLIENT = new() { LongueurMax = IENV_CIP_REF_CLIENT_LENGTH }, IENV_CODEGREFFE = new();
         public Champ<bool> IENV_AJOUTER_FEUILLE_DE_GARDE_ADRESSE = new(), IENV_DELETED = new();
         public bool IsPliCIP;
         public eModeEnvoi ModeEnvoi;
@@ -347,5 +389,20 @@ namespace RigPlieuse
             Plis.Add(this);
             IENV_ID_IMP_ENVELOPPE_IMP_ENVELOPPE.Valeur = Lettres.Values.Select(l => l.LRARI_ID_ENVELOPPE.Valeur).DefaultIfEmpty().Max() + Plis.Count;
         }
+    }
+}
+namespace RigPlieuse.MetierRig
+{
+    // MetierRig\DecoupageEnveloppe.cs (V2 4a5abbc7e, 28/10/2026) : le découpage des demandes mères n'est actif que si le paramètre plieuse
+    // IMPORT_LOT2_DECOUPAGE_MERE_ACTIF du greffe vaut 1 (DecoupageEnveloppe.cs:25-30, « paramètre absent = inactif »). Le banc ne le pose pas :
+    // l'importeur V2 suit alors le chemin sans découpage, celui que la V3 reproduit. Le découpage lui-même n'est PAS reproduit par la V3
+    // (docs\reconstruction\phase-3-bancs.md, lot 26) : s'il était joué ici, le témoin le dirait au lieu de comparer un chemin absent.
+    public static class DecoupageEnveloppe
+    {
+        public static bool IsActif(string codeGreffe) => false;
+        private static Exception NonReproduit() => new NotSupportedException("découpage des demandes mères (IMPORT_LOT2_DECOUPAGE_MERE_ACTIF) non reproduit par la V3");
+        public static List<List<DemandeEdition>> ExtraireGroupesDemandeMere(List<DemandeEdition> lstEditions) => throw NonReproduit();
+        public static bool IsGroupeDemandeMere(List<DemandeEdition> groupe) => throw NonReproduit();
+        public static int DecouperDemandesMeres(List<List<DemandeEdition>> lstGroupes, string codeGreffe) => throw NonReproduit();
     }
 }

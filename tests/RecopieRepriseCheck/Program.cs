@@ -534,7 +534,9 @@ async Task<string> EmpreinteV2()
 }
 // Une table SANS CLE PRIMAIRE et sans regle (RIG_DEV en a 104) : la repetition la copie par une regle provisoire, en une transaction.
 await Executer(v2.Connexion, "CREATE TABLE dbo.JOURNAL_SANS_CLE_REC008 (Quand datetime NOT NULL, Quoi varchar(40) NULL); " +
-                             "INSERT INTO dbo.JOURNAL_SANS_CLE_REC008 SELECT TOP (1234) ARRV_DATEHEURE, LEFT(ARRV_NOM, 40) FROM dbo.ARRIVEE;");
+                             "INSERT INTO dbo.JOURNAL_SANS_CLE_REC008 SELECT TOP (1234) ARRV_DATEHEURE, LEFT(ARRV_NOM, 40) FROM dbo.ARRIVEE WHERE ARRV_DATEHEURE IS NOT NULL;");
+// Les arrivees SANS date de RIG_DEV (36 dans la copie du 04/12) ne vont pas dans « Quand » (NOT NULL) : sans ce filtre, un extrait qui en tirait une
+// plantait le banc (SqlException 515, suite complete du lot 26 du plan-78e3a1ea, 21/12/2026). La table reste sans cle, avec ses lignes.
 var dossierRep = Path.Combine(Path.GetTempPath(), "rigv3-repetition-banc-" + Guid.NewGuid().ToString("N")[..8]);
 var empreinteSource = await EmpreinteV2();
 var chronoRep = Stopwatch.StartNew();
