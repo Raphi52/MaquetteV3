@@ -203,7 +203,8 @@ export interface HorsGreffePaletteVue { code: string, source: string, objet: str
 export interface HorsGreffeVue { choisie: string, nom: string, siren: string, numero: string, sources: SourceHorsGreffeVue[] }
 /** Un fichier hors du greffe ; ecran : l'ecran de RIG qui tient, cote greffe, ce qu'il concerne (vide sans ecran visible). */
 export interface SourceHorsGreffeVue { code: string, nom: string, objet: string, ecran: string, ecranLibelle: string }
-export interface BilanPaletteVue { jour: string, horsDelai: number, arriveesDuJour: number, mAttendent: number, plusAncienne: number }
+/** Le bilan du jour. Branchee a un serveur, un chiffre qu'aucune route ne sert est null, et la palette ne le montre pas (lot 46). */
+export interface BilanPaletteVue { jour: string, horsDelai: number | null, arriveesDuJour: number | null, mAttendent: number | null, plusAncienne: number | null }
 
 export interface OngletBarreVue {
   code: string, libelle: string, actif: boolean, detache: boolean, glisse: boolean

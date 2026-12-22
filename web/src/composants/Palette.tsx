@@ -574,10 +574,13 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               </button>
             )
           })}
-          <span className="rig-palette__mini">
-            <span><b className={vue.bilan.horsDelai > 0 ? 'rig-palette__al' : ''}>{vue.bilan.horsDelai}</b>hors delai</span>
-            <span><b>{vue.bilan.mAttendent}</b>m attendent</span>
-          </span>
+          {/* Le bilan du jour : branchee a un serveur, un chiffre que la base ne sert pas est null et ne se montre pas (lot 46). */}
+          {(vue.bilan.horsDelai !== null || vue.bilan.mAttendent !== null) && (
+            <span className="rig-palette__mini">
+              {vue.bilan.horsDelai !== null && <span><b className={vue.bilan.horsDelai > 0 ? 'rig-palette__al' : ''}>{vue.bilan.horsDelai}</b>hors delai</span>}
+              {vue.bilan.mAttendent !== null && <span><b>{vue.bilan.mAttendent}</b>m attendent</span>}
+            </span>
+          )}
         </div>
 
         <div className="rig-palette__corps">

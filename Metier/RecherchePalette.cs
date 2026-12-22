@@ -18,9 +18,10 @@ namespace RigV3Desktop;
 // Ce module est la RECHERCHE seule, sans etat d'ecran : la session du plan
 // de travail (Pont/PlanTravailPalette.cs) lui passe ce qu'elle seule sait
 // (le login, l'arbre ouvert, les dossiers valides au controle final) et en
-// fait la vue. Les donnees sont celles du jeu de demonstration : la meme
-// file de demandes que l'ecran Demandes, le meme courrier que l'Arrivee, les
+// fait la vue. Sans serveur, les donnees sont celles du jeu de demonstration : la
+// meme file de demandes que l'ecran Demandes, le meme courrier que l'Arrivee, les
 // memes actes que les Actes numerises, le meme journal que la tuile Activite.
+// Avec un serveur, rien du jeu : seules les affaires que la base a rendues (lot 46).
 // ============================================================
 
 /// <summary>
@@ -90,17 +91,20 @@ public static partial class RecherchePalette
     /// </summary>
     /// <param name="estValide">Le controle final du plan de travail : une demande
     /// validee y est terminee, quel que soit l'etat qu'elle porte.</param>
+    /// <param name="demonstration">Sans serveur (vrai) : la file de demandes, le courrier et les actes du jeu de demonstration
+    /// s'ajoutent aux affaires. Avec un serveur (faux) : seules les affaires passees, celles que la base a rendues -- aucune ligne
+    /// du jeu (TRA-008 CA05, lot 46 du plan-78e3a1ea).</param>
     public static LigneTravail[] Travail(string texte, IEnumerable<AffairePalette> affaires,
-                                         Func<string, bool> estValide)
+                                         Func<string, bool> estValide, bool demonstration = true)
     {
-        var demandes = JeuDemo.Demandes.Select(d => DeDemande(d, estValide(d.Dossier))).ToList();
+        var demandes = demonstration ? JeuDemo.Demandes.Select(d => DeDemande(d, estValide(d.Dossier))).ToList() : [];
         // Une affaire qui est aussi une demande de la file n'apparait qu'une
         // fois : la demande dit deja qui s'en occupe et ou en est le delai.
         var numerosDemandes = demandes.Select(l => l.Numero).ToHashSet(StringComparer.Ordinal);
         var toutes = demandes
             .Concat(affaires.Where(a => !numerosDemandes.Contains(a.Numero)).Select(DeAffaire))
-            .Concat(JeuDemo.Arrivees.Select(DuCourrier))
-            .Concat(JeuDemo.Actes.Select(DeLActe));
+            .Concat(demonstration ? JeuDemo.Arrivees.Select(DuCourrier) : [])
+            .Concat(demonstration ? JeuDemo.Actes.Select(DeLActe) : []);
 
         var gardees = string.IsNullOrWhiteSpace(texte)
             ? toutes.Where(l => l.EnCours)
