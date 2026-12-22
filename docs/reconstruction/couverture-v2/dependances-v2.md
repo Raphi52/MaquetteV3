@@ -35,7 +35,9 @@ les écrans touchés avec la base V2 du greffe absente.
 
 | | Fichiers | couvert | partiel | absent | sans objet | % couvert (hors sans objet) |
 |---|---|---|---|---|---|---|
-| Endroits relevés | 115 | 64 | 27 | 0 | 24 | 70,3 % |
+| Endroits relevés | 116 | 64 | 27 | 0 | 25 | 70,3 % |
+
+Re-mesuré le 22/12/2026 à la fusion de main dans la copie du lot 32 du plan-78e3a1ea (origin d224b6df..844590c5 ; main avait 115, origin 109) : `.\tests.ps1 CouvertureV2 -Detail`, bloc « MESURE » 116 ; 64 / 27 / 0 / 25 ; 70,3 %. Le seul endroit ajouté par origin est `Serveur/Import/CodesAjoutesV2.cs` (sans objet). Les trois échecs du banc (inventaires `ecrans.md`, `traitements.md`, `editions.md`) sont les mêmes sur main avant la fusion.
 
 Re-mesuré le 22/12/2026 à la fusion de main dans la copie du lot 4 du plan-2e5c5f29 (main avait 114, le lot 111) : `.\tests.ps1 CouvertureV2 -Detail`, bloc « MESURE » 115 ; 64 / 27 / 0 / 24 ; 70,3 %. Le seul endroit ajouté par le lot est `OrdonnancesPresidentV2.cs` (couvert).
 

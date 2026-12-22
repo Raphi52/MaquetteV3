@@ -33,7 +33,12 @@ internal static class ImportReferentiels
                 foreach (var e in t.Ecartees)
                     await ExecuterAsync(cn, $"ALTER TABLE dbo.{t.V2} ADD [{e.V2}] nvarchar(255) NULL");
                 var communes = await ColonnesCommunesAsync(cn, t.V2);
-                await ExecuterAsync(cn, $"INSERT INTO dbo.{t.V2} ({communes}) SELECT {communes} FROM v2.{t.V2}");
+                // Depuis REF-002, une table neuve dont l'Id EST l'identifiant V2 (MenuOngletSousMenu, Commune...) transmet son IDENTITY a la
+                // copie SELECT INTO : l'identifiant que le jeu donne y est pose tel quel, comme la base RIG v2 le porte.
+                var insertion = $"INSERT INTO dbo.{t.V2} ({communes}) SELECT {communes} FROM v2.{t.V2};";
+                if (await IdentiteAsync(cn, t.V2) is { } identite && communes.Contains($"[{identite}]", StringComparison.OrdinalIgnoreCase))
+                    insertion = $"SET IDENTITY_INSERT dbo.{t.V2} ON; {insertion} SET IDENTITY_INSERT dbo.{t.V2} OFF;";
+                await ExecuterAsync(cn, insertion);
             }
         }
         var cibles = cartes.Select(t => t.Cible).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -79,6 +84,14 @@ internal static class ImportReferentiels
         cmd.Parameters.AddWithValue("@t", tableV2);
         return Convert.ToString(await cmd.ExecuteScalarAsync()) is { Length: > 0 } s
             ? s : throw new InvalidOperationException($"v2.{tableV2} : aucune colonne de la regle d'import dans le jeu");
+    }
+
+    /// <summary>La colonne IDENTITY de dbo.&lt;TABLE&gt;, s'il y en a une.</summary>
+    private static async Task<string?> IdentiteAsync(SqlConnection cn, string tableV2)
+    {
+        await using var cmd = new SqlCommand("SELECT name FROM sys.identity_columns WHERE object_id = OBJECT_ID(N'dbo.' + @t)", cn);
+        cmd.Parameters.AddWithValue("@t", tableV2);
+        return await cmd.ExecuteScalarAsync() as string;
     }
 
     private static async Task ExecuterAsync(SqlConnection cn, string sql)

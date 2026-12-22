@@ -445,15 +445,14 @@ public static class Referentiels
             Ecartees = EcartsDeListe.Ecarter("GRASS_",
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN")),
         },
+        // Libelle, ancienne date et fraicheur automatique : montres par l'ecran « Dates de travail » et ecrits par ses regles (LecteurDatesTravail.cs,
+        // Socle/Reglages/DatesTravail.cs), remis par Base/migrations/TRA-017_dates-travail.sql (lot 32 du plan-78e3a1ea).
         new("DATE_TRAVAIL", "DateTravail", "DTTRV_CODE_DATE_TRAVAIL",
         [
-            ("DTTRV_CODE_DATE_TRAVAIL", "Code"), ("DTTRV_DATE_TRAVAIL", "DateTravail"), ("DTTRV_DATE_FRAICHEUR", "DateFraicheur"),
-            ("DTTRV_AUTOMATIQUE", "EstAutomatique"), ("DTTRV_ACTIF", "EstActif")
-        ])
-        {
-            Ecartees = EcartsDeListe.Ecarter("DTTRV_",
-                ("libelle et date precedente, qu'aucun ecran ne lit", "LIBELLE ANCIENNE_DATE_TRAVA AUTOMATIQUE_FRAICHEUR")),
-        },
+            ("DTTRV_CODE_DATE_TRAVAIL", "Code"), ("DTTRV_LIBELLE", "Libelle"), ("DTTRV_DATE_TRAVAIL", "DateTravail"),
+            ("DTTRV_ANCIENNE_DATE_TRAVA", "AncienneDateTravail"), ("DTTRV_DATE_FRAICHEUR", "DateFraicheur"),
+            ("DTTRV_AUTOMATIQUE", "EstAutomatique"), ("DTTRV_ACTIF", "EstActif"), ("DTTRV_AUTOMATIQUE_FRAICHEUR", "EstAutomatiqueFraicheur")
+        ]),
         new("MENU_ONGLET", "MenuOnglet", "MONGL_NOM",
         [
             ("MONGL_NOM", "Code")
