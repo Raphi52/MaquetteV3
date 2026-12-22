@@ -1,0 +1,315 @@
+using System.Globalization;
+using RigV3.Serveur.Socle.EcransGeneres;
+
+namespace RigV3.Serveur.Socle.Editions;
+
+/// <summary>
+/// LES ETAPES DES ACTES JUDICIAIRES (conv-3072, 22/12/2026) : ce que lisent les courriers et ordonnances les plus demandes que la V3 ne fabriquait pas -- la
+/// decision et ses signataires, les juges de l'instance, l'instance principale, les frais de l'affaire, la creance contestee, le calendrier, la publicite
+/// au journal d'annonces, l'annonce au BODACC, les chiffres de la PC, le changement de juge. Suite de <see cref="ExtractionJudiciaire"/>, memes regles : chaque
+/// ULT portee de sa definition M_ULT relue dans RIG_DEV le 22/12/2026 (processus 1566, 1580, 1581, 1592, 1594, 1597, 1599, 1778) et, pour celles que
+/// RIG v2 calcule dans une classe (« Bin Ult Dot Net »), de cette classe, nommee sur place.
+/// </summary>
+internal sealed partial class ExtractionJudiciaire
+{
+    /// <summary>L'entite que designe la source de l'edition (son identifiant ou son NUMERO_SOURCE, selon le genre), sinon la tete de branche : deux editions d'une
+    /// meme demande ont chacune leur source, DOSSIER_DEMANDE n'en garde qu'une.</summary>
+    public async Task<int?> SourceAsync(string table, string prefixe, string cle, string tete, params string[] entites)
+    {
+        if (entites.Contains(Edition.EntiteSource, StringComparer.OrdinalIgnoreCase) && Edition.IdSource.Length > 0
+            && await Scalaire($"SELECT TOP (1) {cle} FROM v2.{table} WHERE {prefixe}_NUMERO_SOURCE = @s OR CONVERT(varchar(20), {cle}) = @s", ("@s", Edition.IdSource)) is int id)
+            return id;
+        return Tete(tete);
+    }
+
+    /// <summary>Un entier lu : l'instance d'une decision, la PC d'une instance… quand la demande ne la nomme pas.</summary>
+    public async Task<int?> EntierAsync(string sql, int? id) => id is int i ? await Scalaire(sql, ("@id", i)) as int? : null;
+
+    // ------------------------------------------------------------------------------------------------------------- DECISIONS
+
+    private const string ColonnesDecision = """
+        SELECT d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_CONTRADICTOIRE, d.DCJDC_RESSORT, d.DCJDC_TYPE_DECISION,
+               d.DCJDC_AVEC_PIECE_NUMERISE, d.DCJDC_NATURE_DOC_GED, d.DCJDC_TYPE_DEPOSANT_GED, d.DCJDC_ID_DEPOSANT_GED, d.DCJDC_NOM_DEPOSANT_GED,
+               x.R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.JUG_CIVILITE, j.JUG_PRENOM, j.JUG_NOM, j.JUG_STATUT,
+               t.R_TYPEDECISI_TEXTE_LOI, i.INSTN_DATE_SAISINE_GREFFE
+        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
+        LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+        LEFT JOIN v2.JURIDICTION_EXTERIEURE AS x ON x.R_JURIDICTIO_VALEUR = d.DCJDC_JURIDICTION_EXTERIEURE
+        """;
+
+    /// <summary>Les ULT d'une decision, communes a « décision judiciaire » et a « Premiere Decision ». Sans juge : « * » et « juge » (valeurs initiales de M_ULT) ; sans
+    /// greffier : « * » et « greffier ».</summary>
+    private async Task DecisionAsync(FluxXml.Noeud op, Dictionary<string, object?>? d)
+    {
+        var date = T(d, "DCJDC_DATE");
+        var type = T(d, "DCJDC_TYPE_DECISION");
+        var statutGreffier = T(d, "Statut");
+        var statutJuge = T(d, "JUG_STATUT");
+        op.Ult("n° minute", T(d, "DCJDC_NUM_REPERTOIRE")).Ult("date décision", date).Ult("date prévue", T(d, "DCJDC_DATE_PREVUE"))
+          .Ult("Contradictoire", await Reference("CONTRADICTOIRE", "CONTRADICT", T(d, "DCJDC_CONTRADICTOIRE")))
+          .Ult("Ressort", await Reference("RESSORT", "RESSORT", T(d, "DCJDC_RESSORT")))
+          .Ult("date ou date prévue", date.Length > 0 ? date : T(d, "DCJDC_DATE_PREVUE")).Ult("type décision", type)
+          .Ult("type décision dev", await Reference("TYPE_DECISION", "TYPEDECISI", type))
+          .Ult("type décision exhaustif edition", await Reference("TYPE_DECISION", "TYPEDECISI", type, "EXHAUSTIF_EDIT"))
+          .Ult("type décision texte de loi", T(d, "R_TYPEDECISI_TEXTE_LOI")).Ult("nom juridiction", T(d, "R_JURIDICTIO_NOM_JURIDICTION"))
+          .Ult("Id greffier decision", T(d, "DCJDC_ID_GRASS")).Ult("CiviliteGreffier", T(d, "Civilite")).Ult("CiviliteDevGreffier", await Reference("CIVILITE", "CIVILITE", T(d, "Civilite")))
+          .Ult("PrenomGreffier", T(d, "Prenom")).Ult("NomGreffier", T(d, "Nom") is { Length: > 0 } ng ? ng : "*").Ult("NomGreffierSignature", T(d, "Nom")).Ult("CodeStatutGreffier", statutGreffier)
+          .Ult("LibStatutGreffier", statutGreffier.Length > 0 ? await Reference("STATUT", "STATUT", statutGreffier) : "greffier")
+          .Ult("LibStatutGreffierSignature", statutGreffier.Length > 0 ? await Reference("STATUT", "STATUT", statutGreffier) : "greffier")
+          .Ult("Id juge decision", T(d, "DCJDC_ID_JUG")).Ult("CiviliteJuge", T(d, "JUG_CIVILITE")).Ult("CiviliteDevJuge", await Reference("CIVILITE", "CIVILITE", T(d, "JUG_CIVILITE")))
+          .Ult("PrenomJuge", T(d, "JUG_PRENOM")).Ult("NomJuge", T(d, "JUG_NOM") is { Length: > 0 } nj ? nj : "*").Ult("CodeStatutJuge", statutJuge)
+          .Ult("LibStatutJuge", statutJuge.Length > 0 ? await Reference("STATUT", "STATUT", statutJuge) : "juge");
+    }
+
+    /// <summary>Etape « décision judiciaire » d'EDIT_DJ (2W) : la decision de l'edition, sa piece numerisee (code-barre et codes carres de debut et de fin), son
+    /// deposant et la mention de delegation du president (classe ULT_DELEG_PTMC : un juge dont le statut n'est ni
+    /// president ni vice-president, R_STATUT_PRESIDENT_OU_VICE : PDT, PTC, VPR dans RIG_DEV).</summary>
+    public async Task DecisionDeLEditionAsync(int? idDecision)
+    {
+        var etape = Flux.Etape("décision judiciaire");
+        if (idDecision is not int id || await Ligne(ColonnesDecision + " WHERE d.DCJDC_ID_DCJDC = @d", ("@d", id)) is not { } d) return;
+        var op = etape.Operation("décision judiciaire").Ult("2W decision_judiciaire", T(d, "DCJDC_ID_DCJDC"));
+        await DecisionAsync(op, d);
+        var delegation = "";
+        if (d["DCJDC_ID_JUG"] is int && T(d, "JUG_STATUT") is not ("PDT" or "PTC" or "VPR"))
+            delegation = " par délégation du Président du " + FluxModelesHtml.Texte(await Scalaire("""
+                SELECT t.NomTribunalMinuscule FROM ref.Greffe AS g JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe WHERE g.Code = @c
+                """, ("@c", await CodeGreffeAsync()))).ToLower(FluxModelesHtml.Fr).Replace("economique", "économique", StringComparison.Ordinal);
+        var piece = T(d, "DCJDC_AVEC_PIECE_NUMERISE");
+        var numero = id.ToString(CultureInfo.InvariantCulture);
+        // « Cout IP » (DecisionJudiciaire.CoutIP) : le tarif d'une injonction sur requete, a la date de saisine de l'instance.
+        op.Ult("Cout IP", EnEuros(await ArticlesTarifaires.TtcAsync(_cn, Maintenant, d["INSTN_DATE_SAISINE_GREFFE"] as DateTime? ?? Maintenant, [("16-IPREQ", 1)], _ct)));
+        op.Ult("par délégation du président", delegation).Ult("avec pièce numérisée", piece).Ult("nature doc", T(d, "DCJDC_NATURE_DOC_GED"))
+          .Ult("type deposant", T(d, "DCJDC_TYPE_DEPOSANT_GED")).Ult("id deposant GED", T(d, "DCJDC_ID_DEPOSANT_GED"))
+          .Ult("nom deposant", await NomDeposantAsync(T(d, "DCJDC_TYPE_DEPOSANT_GED"), T(d, "DCJDC_ID_DEPOSANT_GED"), T(d, "DCJDC_NOM_DEPOSANT_GED")))
+          .Ult("code barre", piece == "1" ? "*JUDD" + numero.PadLeft(9, '0') + "*" : "")
+          .Ult("code DataMatrixDebut", piece == "1" ? "JUDO" + numero : "").Ult("code DataMatrixFin", piece == "1" ? "END/" + numero : "");
+    }
+
+    /// <summary>Le script « nom deposant » : le juge, le mandataire ou le mandataire de la PC en « civilite nom prenom » ; le nom saisi pour « AUTRE ».</summary>
+    private async Task<string> NomDeposantAsync(string type, string idDeposant, string nomSaisi)
+    {
+        if (type == "AUTRE") return nomSaisi;
+        var requete = type switch
+        {
+            "JUGE" => "SELECT TOP (1) JUG_CIVILITE, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ID_JUG = @id",
+            "MANDATAIRE" => "SELECT TOP (1) MNDTR_CIVILITE, MNDTR_NOM, '' AS Prenom FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id",
+            "MANDATAIRE_PC" or "ADMINISTRATEUR" => "SELECT TOP (1) MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM FROM v2.MANDATAIRE_PC WHERE MNDPC_ID_MNDPC = @id",
+            _ => null,
+        };
+        if (requete is null || !int.TryParse(idDeposant, out var id) || await Ligne(requete, ("@id", id)) is not { } d) return "";
+        var v = d.Values.ToArray();
+        return FluxModelesHtml.CiviliteNomPrenom(v[0] as string, v[1] as string, v[2] as string);
+    }
+
+    /// <summary>Etape « Changement Juge » (2W1, EDIT_DJ) : le juge commissaire que l'ordonnance remplace, et son remplacant.</summary>
+    public async Task ChangementJugeAsync(int? idDecision)
+    {
+        var etape = Flux.Etape("Changement Juge");
+        if (idDecision is not int id || await Ligne("""
+                SELECT TOP (1) ETJCMA_ID_ETJCMA, ETJCMA_TYPE_CHANGEMENT_JUGE, ETJCMA_ID_JUG_A_REMPLACER, ETJCMA_ID_JUG_NOUVEAU FROM v2.ETRE_JUGE_COMM_EN_ATTENTE
+                WHERE ETJCMA_ID_DCJDC = @d ORDER BY ETJCMA_ID_ETJCMA
+                """, ("@d", id)) is not { } c) return;
+        var type = T(c, "ETJCMA_TYPE_CHANGEMENT_JUGE");
+        etape.Operation("Changement Juge").Ult("chemin de consultation", T(c, "ETJCMA_ID_ETJCMA")).Ult("code type changement", type)
+            .Ult("Type de changement", type == "JCT" ? "changement de juge commissaire" : "changement de juge commissaire suppléant");
+        await JugeAsync(etape, "Ancien juge", "id ancien juge", c["ETJCMA_ID_JUG_A_REMPLACER"]);
+        await JugeAsync(etape, "Nouveau juge", "id nouveau juge", c["ETJCMA_ID_JUG_NOUVEAU"]);
+    }
+
+    private async Task JugeAsync(FluxXml.Noeud etape, string operation, string cle, object? idJuge)
+    {
+        if (idJuge is not int id || await Ligne("SELECT JUG_CIVILITE, JUG_NOM, JUG_PRENOM FROM v2.JUGE WHERE JUG_ID_JUG = @id", ("@id", id)) is not { } j) return;
+        etape.Operation(operation).Ult(cle, id.ToString(CultureInfo.InvariantCulture)).Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE")))
+            .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT")).Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM"));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- L'INSTANCE : JUGES, FRAIS, INSTANCE PRINCIPALE
+
+    /// <summary>Les ULT de l'instance que RIG v2 calcule dans une classe : l'instance principale (ULT_INS_PRINC) et la date de sa premiere decision (ULT_DATEDJ_IP), les
+    /// frais de l'affaire (ULT_FAC_TOTTTC, ULT_FAC_TOTTVA : la somme des articles utilises, au point decimal, « 0 » sans article).</summary>
+    private async Task InstanceCalculeeAsync(FluxXml.Noeud op, Dictionary<string, object?> i)
+    {
+        var principale = i["INSTN_ID_INSTN_INSTANCE_PRINCIPA"] is int p ? await Ligne("""
+            SELECT i.INSTN_NUM_ROLE, (SELECT TOP (1) COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN
+                    ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS Decision
+            FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @p
+            """, ("@p", p)) : null;
+        op.Ult("cout de l'opposition IP Greffe", await CoutOppositionAsync((int)i["INSTN_ID_INSTN"]!, i["INSTN_DATE_SAISINE_GREFFE"] as DateTime?));
+        op.Ult("num instance principale", T(principale, "INSTN_NUM_ROLE")).Ult("date première DJ instance mère", T(principale, "Decision"));
+        op.Ult("idAffaire", T(i, "INSTN_ID_AFFRE"));
+        if (i["INSTN_ID_AFFRE"] is not int affaire) return;
+        var frais = await Ligne("""
+            SELECT ISNULL(SUM(ISNULL(ARTUT_PRIX_UHT, 0) * ISNULL(ARTUT_QUANTITE, 0)), 0) AS Ht,
+                   ISNULL(SUM(ISNULL(ARTUT_MONTANT_AUTRE, 0) + ISNULL(ARTUT_MONTANT_BODACC, 0) + ISNULL(ARTUT_MONTANT_INPI, 0)), 0) AS Debours,
+                   ROUND(SUM(ARTUT_PRIX_UHT * ARTUT_QUANTITE * ARTUT_TAUX_TVA / 100), 2) AS Tva
+            FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a
+            """, ("@a", affaire));
+        var (ht, debours) = (Convert.ToDecimal(frais!["Ht"], CultureInfo.InvariantCulture), Convert.ToDecimal(frais["Debours"], CultureInfo.InvariantCulture));
+        decimal? tva = frais["Tva"] is null ? null : Convert.ToDecimal(frais["Tva"], CultureInfo.InvariantCulture);
+        static string M(decimal? m) => m is { } v && v != 0 ? v.ToString("0.####", CultureInfo.InvariantCulture) : "0";
+        op.Ult("FactureTotalTTC", M(ht + debours + tva)).Ult("FactureTotalHT", M(ht)).Ult("FactureTotalTVA", M(tva)).Ult("FactureTotalDebours", M(debours));
+    }
+
+    /// <summary>Un montant de la base comme le moteur C++ l'ecrit : « 112 », et non « 112.0000 ».</summary>
+    private static string Montant(Dictionary<string, object?>? l, string colonne) => l?.GetValueOrDefault(colonne) is decimal m ? m.ToString("0.####", CultureInfo.InvariantCulture) : T(l, colonne);
+
+    private static string EnEuros(decimal montant) => montant.ToString("0.00", FluxModelesHtml.Fr);
+
+    /// <summary>« cout de l'opposition IP Greffe » (Instance.ListeOppositionIPGreffe, RigMetier\JUDICIAIRE\Instance.cs:5562-5602) : l'opposition jugee ici coute son
+    /// titre, un supplement par demandeur au-dela du premier et un autre par demandeur represente ; portee devant un autre greffe (une voie de recours
+    /// « I1408 » de la decision, DecisionJudiciaire.VoieRecoursIPE), son seul titre « hors juridiction ». Rien sans decision.</summary>
+    private async Task<string> CoutOppositionAsync(int idInstance, DateTime? saisine)
+    {
+        var l = await Ligne("""
+            SELECT TOP (1) (SELECT COUNT(*) FROM v2.VOIE_RECOURS AS v WHERE v.VRCRS_ID_DCJDC = d.DCJDC_ID_DCJDC AND v.VRCRS_TYPE_RECOURS = 'I1408') AS Exterieur,
+                   (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%') AS Demandeurs,
+                   (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%' AND p.PRT_ID_MNDTR_POS IS NOT NULL) AS Representes
+            FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
+            """, ("@i", idInstance));
+        if (l is null) return EnEuros(0);
+        (string, int)[] articles = (int)l["Exterieur"]! > 0 ? [("16-IPOPPHR", 1)]
+            : [("16-IPOPPDR", 1), ("16-IPOPPSUP", (int)l["Demandeurs"]! - 1), ("16-IPOPPREP", (int)l["Representes"]!)];
+        return EnEuros(await ArticlesTarifaires.TtcAsync(_cn, Maintenant, saisine ?? Maintenant, articles, _ct));
+    }
+
+    /// <summary>Etape « EP survenu instance » (2J8, EDIT_INS) : les evenements survenus de l'instance, du plus ancien au plus recent.</summary>
+    public async Task EvenementsSurvenusAsync(int? idInstance)
+    {
+        var etape = Flux.Etape("EP survenu instance");
+        if (idInstance is not int id) return;
+        foreach (var e in await Lignes("""
+                SELECT EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_AUTEUR, EVNPR_TEXTE, EVNPR_TEXTE_CONVOC FROM v2.EVENEMENT_PROCEDURE
+                WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 ORDER BY EVNPR_DATE, EVNPR_ID_EVNPR
+                """, ("@i", id)))
+            etape.Operation("EP survenu instance").Ult("2J8 evenement_procedure (survenu = 1)", T(e, "EVNPR_ID_EVNPR")).Ult("code évènement", T(e, "EVNPR_CODE_EVE_PRO"))
+                .Ult("code évènement dev", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(e, "EVNPR_CODE_EVE_PRO"))).Ult("date", T(e, "EVNPR_DATE")).Ult("auteur", T(e, "EVNPR_AUTEUR"))
+                .Ult("texte", T(e, "EVNPR_TEXTE")).Ult("texte convoc", T(e, "EVNPR_TEXTE_CONVOC"));
+    }
+
+    /// <summary>« Juge en charge » de l'instance (INSTANCE_JUGE de qualite PRINC, « Juge en Charge »), une operation par juge.</summary>
+    private async Task JugesEnChargeAsync(FluxXml.Noeud etape, int idInstance)
+    {
+        foreach (var j in await Lignes("""
+                SELECT i.JUGIN_ID_JUGIN, j.JUG_ID_JUG, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM, j.JUG_STATUT
+                FROM v2.INSTANCE_JUGE AS i JOIN v2.JUGE AS j ON j.JUG_ID_JUG = i.JUGIN_ID_JUG WHERE i.JUGIN_ID_INSTN = @i AND i.JUGIN_QUALIF_JUGE = 'PRINC' ORDER BY i.JUGIN_NUM_ORDRE, i.JUGIN_ID_JUGIN
+                """, ("@i", idInstance)))
+            etape.Operation("Juge en charge").Ult("ID_JUGIN : id juge instance", T(j, "JUGIN_ID_JUGIN")).Ult("qualif juge instance", "Juge en Charge").Ult("id juge", T(j, "JUG_ID_JUG"))
+                .Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"))).Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT"))
+                .Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM")).Ult("libelle statut juge", await Reference("STATUT", "STATUT", T(j, "JUG_STATUT")));
+    }
+
+    /// <summary>Etapes « appel affaire » (EDIT_INS), une par appel de l'instance, dans l'ordre des audiences ; sans appel, l'etape et ses operations vides.</summary>
+    public async Task AppelsAsync(int? idInstance)
+    {
+        var appels = idInstance is int id ? await Lignes("""
+            SELECT p.Id AS IdAppel, a.Id AS IdAudience, a.DateAudience, a.Heure, a.EstAudience, c.LibelleDeveloppe AS Chambre, j.JUG_CIVILITE, j.JUG_NOM, j.JUG_PRENOM
+            FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id LEFT JOIN pcol.Chambre AS c ON c.Code = a.Chambre LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = a.IdJuge
+            WHERE p.IdInstance = @i ORDER BY a.DateAudience, a.Heure, p.Id
+            """, ("@i", id)) : [];
+        if (appels.Count == 0) appels = [new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)];
+        foreach (var a in appels)
+        {
+            var etape = Flux.Etape("appel affaire");
+            etape.Operation("Infos AA").Ult("2J9 appel_affaire", T(a, "IdAppel"));
+            etape.Operation("Infos AC").Ult("2J91 audience_cabinet", T(a, "IdAudience")).Ult("libellé", T(a, "IdAudience").Length == 0 ? "" : T(a, "EstAudience") == "1" ? "audience" : "cabinet")
+                .Ult("date", T(a, "DateAudience")).Ult("heure", T(a, "Heure")).Ult("chambre", T(a, "Chambre"))
+                .Ult("civilité", T(a, "JUG_CIVILITE")).Ult("nom", T(a, "JUG_NOM")).Ult("prénom", T(a, "JUG_PRENOM"));
+        }
+    }
+
+    /// <summary>Etape « Créance Transitoire » (2JM) : la creance contestee que porte l'instance (INSTN_ID_CRTRA).</summary>
+    public async Task CreanceTransitoireAsync(int? idInstance)
+    {
+        var etape = Flux.Etape("Créance Transitoire");
+        if (idInstance is not int id || await Ligne("""
+                SELECT c.CRTRA_ID_CRTRA, c.CRTRA_LIEU_CONTEST_CREANCE, c.CRTRA_OBSERVATIONS, c.CRTRA_REFERENCES_CR, c.CRTRA_REF_MAND, c.CRTRA_NATURE_CHIRO, c.CRTRA_NATURE_CONTESTATION
+                FROM v2.INSTANCE AS i JOIN v2.CREANCE_TRANSITOIRE AS c ON c.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_INSTN = @i
+                """, ("@i", id)) is not { } c) return;
+        etape.Operation("Créance Transitoire").Ult("chemin de consultation", T(c, "CRTRA_ID_CRTRA")).Ult("LIEU_CONTEST_CREANCE : lieu contestation", T(c, "CRTRA_LIEU_CONTEST_CREANCE"))
+            .Ult("OBSERVATIONS : observations", T(c, "CRTRA_OBSERVATIONS")).Ult("Références créancier", T(c, "CRTRA_REFERENCES_CR")).Ult("Références mandataire", T(c, "CRTRA_REF_MAND"))
+            .Ult("Nature créance chirographaire", T(c, "CRTRA_NATURE_CHIRO")).Ult("Nature contestation", T(c, "CRTRA_NATURE_CONTESTATION"));
+    }
+
+    /// <summary>Etape « Calendrier de procédure » (2JC, EDIT_CAL) : une operation par etape du calendrier de l'instance.</summary>
+    public async Task CalendrierAsync(int? idInstance)
+    {
+        var etape = Flux.Etape("Calendrier de procédure");
+        if (idInstance is not int id) return;
+        foreach (var c in await Lignes("""
+                SELECT ETPCA_ID_ETPCA, ETPCA_NUM_ORDRE, ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE, ETPCA_ID_ETPCA
+                """, ("@i", id)))
+            etape.Operation("Calendrier de procédure").Ult("ID étape calendrier", T(c, "ETPCA_ID_ETPCA")).Ult("n° ordre", T(c, "ETPCA_NUM_ORDRE")).Ult("date étape", T(c, "ETPCA_DATE"))
+                .Ult("libellé étape", await Reference("CODE_ETAPE_CALENDRIER", "CODEETAPEC", T(c, "ETPCA_CODE_ETAPE_CALENDRIER")));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------- LA PROCEDURE COLLECTIVE : CHIFFRES, PUBLICITES
+
+    /// <summary>Etapes « Chiffres PC » (2PA) et « Chiffres PR » (d'une prevention) : ses chiffres, ecrits vides quand le greffe n'en a saisi aucun.</summary>
+    public async Task ChiffresPcAsync(int? idEntite, string etape = "Chiffres PC", string colonne = "CHFPC_ID_PRCLL")
+    {
+        var c = idEntite is int id ? await Ligne($"SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE {colonne} = @p ORDER BY CHFPC_ID_CHFFP", ("@p", id)) : null;
+        Flux.Etape(etape).Operation(etape).Ult("ID_CHFFP : ID Chiffre PC", T(c, "CHFPC_ID_CHFFP")).Ult("Chiffre affaire", Montant(c, "CHFPC_CHIFFRE_AFFAIRE"))
+            .Ult("Salaries ouverture", T(c, "CHFPC_SALARIES_OUVERTURE")).Ult("Salarie plan", T(c, "CHFPC_SALARIES_PLAN")).Ult("Age entreprise", T(c, "CHFPC_AGE_ENTREPRISE"))
+            .Ult("Total Actif Declare", Montant(c, "CHFPC_ACTIF_DECLARE")).Ult("Total Passif Declare", Montant(c, "CHFPC_DECLARE_TOTAL"))
+            .Ult("Total Actif Verifie", Montant(c, "CHFPC_ACTIF_VERIFIE")).Ult("Total Passif Verifie", Montant(c, "CHFPC_VERIFIE_TOTAL"));
+    }
+
+    /// <summary>Etape « Affichage Publicite » (2U, EDIT_PUB) : la publicite au journal d'annonces legales et son evenement (2U1).</summary>
+    public async Task PubliciteAsync(int? idPublicite)
+    {
+        var etape = Flux.Etape("Affichage Publicite");
+        if (idPublicite is not int id || await Ligne("""
+                SELECT p.PBLCT_ID_PBLCT, p.PBLCT_DATE_ENVOI, p.PBLCT_DATE_REALISATION, p.PBLCT_JOURNAL_ANNONCES, p.PBLCT_DESTINATAIRE, p.PBLCT_TEXTE_JAL, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE,
+                       e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT, e.EVNPR_TEXTE, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.PBLCT_DESTINATAIRE) AS Journal
+                FROM v2.PUBLICITE AS p LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @p
+                """, ("@p", id)) is not { } p) return;
+        var op = etape.Operation("Infos Publicité").Ult("ID_PBLCT : ID publicité", T(p, "PBLCT_ID_PBLCT")).Ult("Date envoi", T(p, "PBLCT_DATE_ENVOI")).Ult("Date Realisation", T(p, "PBLCT_DATE_REALISATION"))
+            .Ult("Journal Annonces", T(p, "PBLCT_JOURNAL_ANNONCES")).Ult("JAL Destinataire code", T(p, "PBLCT_DESTINATAIRE")).Ult("JAL Destinataire libelle", T(p, "Journal"))
+            .Ult("Texte JAL EDI", T(p, "PBLCT_TEXTE_JAL")).Ult("Code Eve Pro", T(p, "EVNPR_CODE_EVE_PRO")).Ult("Date", T(p, "EVNPR_DATE")).Ult("Date fixe", T(p, "EVNPR_DATE_FIXE"))
+            .Ult("Date PA", T(p, "EVNPR_DATE_PACT")).Ult("Texte Evenement", T(p, "EVNPR_TEXTE"));
+        if (T(p, "EVNPR_DATE_PACT").Length > 0) op.Ult("Poursuite Activite", " autorisée jusqu'au " + T(p, "EVNPR_DATE_PACT"));
+    }
+
+    /// <summary>Etape « Affichage Bodacc » (2C, EDIT_BODAC) : l'annonce au BODACC et son evenement (2C1).</summary>
+    public async Task BodaccAsync(int? idBodacc)
+    {
+        var etape = Flux.Etape("Affichage Bodacc");
+        if (idBodacc is not int id || await Ligne("""
+                SELECT b.BDCCR_ID_BDCRC, b.BDCCR_DATE_ENVOI, b.BDCCR_COUT_BODACC, b.BDCCR_TEXTE_BODACC, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_PARUTION, b.BDCCR_NUMERO_ANNONCE,
+                       e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_FIXE, e.EVNPR_DATE_PACT
+                FROM v2.BODACC AS b LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @b
+                """, ("@b", id)) is not { } b) return;
+        var op = etape.Operation("Infos Bodacc").Ult("ID_BDCRC : ID BODACC RCS", T(b, "BDCCR_ID_BDCRC")).Ult("Date Envoi", T(b, "BDCCR_DATE_ENVOI")).Ult("Texte Bodacc", T(b, "BDCCR_TEXTE_BODACC"))
+            .Ult("Date Publication", T(b, "BDCCR_DATE_PUBLICITE")).Ult("Numero Publication", T(b, "BDCCR_NUM_PARUTION")).Ult("Numero Annonce", T(b, "BDCCR_NUMERO_ANNONCE"))
+            .Ult("Code Eve Pro", T(b, "EVNPR_CODE_EVE_PRO")).Ult("Lib Dev Edition", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(b, "EVNPR_CODE_EVE_PRO")))
+            .Ult("Date", T(b, "EVNPR_DATE")).Ult("Date fixe", T(b, "EVNPR_DATE_FIXE")).Ult("Date PA", T(b, "EVNPR_DATE_PACT"));
+        if (T(b, "EVNPR_DATE_PACT").Length > 0) op.Ult("Poursuite Activite", " autorisée jusqu'au " + T(b, "EVNPR_DATE_PACT"));
+    }
+
+    /// <summary>Etape « Encaissement » (5E, EDIT_RECU) : la somme recue, son payeur, son mode de reglement et son titre.</summary>
+    public async Task EncaissementAsync(int? idEncaissement)
+    {
+        var etape = Flux.Etape("Encaissement");
+        if (idEncaissement is not int id || await Ligne("""
+                SELECT ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_MONTANT, ENCMT_MODE_PAIEMENT, ENCMT_NUMERO_TITRE FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = @e
+                """, ("@e", id)) is not { } e) return;
+        var titre = T(e, "ENCMT_NUMERO_TITRE");
+        etape.Operation("Encaissement").Ult("5E - Encaissement", T(e, "ENCMT_ID_ENCMT")).Ult("date encaissement", T(e, "ENCMT_DATE_ENCAISSEMENT")).Ult("payeur", T(e, "ENCMT_DESIGNATION_PAYEUR"))
+            .Ult("MONTANT", Montant(e, "ENCMT_MONTANT")).Ult("mode règlement dev", await Reference("MODE_PAIEMENT", "MODEPAIEME", T(e, "ENCMT_MODE_PAIEMENT")))
+            .Ult("numtitre", titre).Ult("numtitretitre", titre.Length > 0 ? "N° titre : " : "");
+    }
+
+    /// <summary>Etape « Affichage Depot PC » (2D, EDIT_DEPOT) : la piece deposee et son evenement.</summary>
+    public async Task DepotAsync(int? idDepot)
+    {
+        var etape = Flux.Etape("Affichage Depot PC");
+        if (idDepot is not int id || await Ligne("""
+                SELECT d.DPTPC_NUM_DEPOT, e.EVNPR_ID_EVNPR, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_AVEC_PIECE_NUMERISE
+                FROM v2.DEPOT_PC AS d LEFT JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @d
+                """, ("@d", id)) is not { } d) return;
+        var piece = T(d, "EVNPR_AVEC_PIECE_NUMERISE");
+        etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "DPTPC_NUM_DEPOT")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
+            .Ult("Date", T(d, "EVNPR_DATE")).Ult("avec pièce numérisée", piece).Ult("code barre", piece == "1" ? "*JUDJ" + T(d, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
+    }
+}

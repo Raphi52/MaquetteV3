@@ -187,8 +187,8 @@ export function Aiguillage({ proc, plan }: ProprietesAiguillage) {
       return <EcranMessagerie />
 
     case 'PROC_MODELES_COURRIERS':
-      // Ecran NEUF de la V3, EN ESSAI (21/12/2026, conv-3050) : l'editeur des courriers sans Word ; modele et dossiers d'exemple, rien
-      // n'est ecrit en base.
+      // Ecran NEUF de la V3 (21/12/2026, conv-3050 ; modeles du greffe et courriers crees, conv-3072) : l'editeur des courriers sans Word ; chaque
+      // version est enregistree dans la base de la V3 (edi.VersionModele, edi.ModeleCourrier).
       return <EcranModelesCourriers />
 
     case 'PROC_PARAMETRES':

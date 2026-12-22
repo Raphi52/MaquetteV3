@@ -25,8 +25,8 @@ const Corps = '<div class=WordSection1>'
   + '</div>'
 
 /** Le serveur, en petit : il remplit la lettre comme la fusion de RIG v2 (un dossier a deux exercices et sans mandataire). */
-function remplir(corps: string, edition: number) {
-  const champs: Record<string, string> = { "'clos le'": 'Exercice clos le', DATE_CLOTURE: edition === 11 ? '' : '31/12/2025' }
+function remplir(corps: string, dossier: string) {
+  const champs: Record<string, string> = { "'clos le'": 'Exercice clos le', DATE_CLOTURE: dossier === 'E11' ? '' : '31/12/2025' }
   return corps
     .replace(/\{~ (\w+) ~([\s\S]*?)~\}/g, (_, etape: string, contenu: string) => (etape === 'mandataire' ? ''
       : contenu.replace(/\{¤ (\w+) ¤([\s\S]*?)¤\}/g, (__, _op: string, c: string) => c.replace(/\[([^\]<>]+)\]/g, (___, u: string) => champs[u] ?? ''))))
@@ -34,8 +34,8 @@ function remplir(corps: string, edition: number) {
 }
 
 const dossiers = [
-  { edition: 10, libelle: 'ATELIERS DUPONT', demande: 'D1', le: '2026-11-23T09:00:00' },
-  { edition: 11, libelle: 'BOULANGERIE MARTIN', demande: 'D2', le: '2026-11-20T09:00:00' },
+  { cle: 'E10', libelle: 'ATELIERS DUPONT', demande: 'D1', le: '2026-11-23T09:00:00' },
+  { cle: 'E11', libelle: 'BOULANGERIE MARTIN', demande: 'D2', le: '2026-11-20T09:00:00' },
 ]
 const modele = (plus: object = {}) => ({
   code: 'RELANCE', libelle: 'Relance des comptes', styles: Styles, corps: Corps, version: 1, derniere: 1,
@@ -52,10 +52,10 @@ function installer(plus: Record<string, (...a: never[]) => unknown> = {}, m = mo
     'EcranModelesCourriers.Ouvrir': () => ({ mode: 'serveur', message: null, modeles: liste }),
     'EcranModelesCourriers.Modele': (code: string) => ({ message: null, modele: { ...m, code } }),
     'EcranModelesCourriers.Passages': () => [{ paragraphe: 5, modeles: 179 }],
-    'EcranModelesCourriers.Remplir': (_code: string, corps: string | null, editions: number[]) => ({
+    'EcranModelesCourriers.Remplir': (_code: string, corps: string | null, cles: string[]) => ({
       message: null,
-      lettres: (editions.length > 0 ? editions : [0]).map((edition) => ({
-        edition, motif: null, corps: edition === 0 ? (corps ?? Corps).replace('(VilleMin)', 'Grenoble') : remplir(corps ?? Corps, edition), entete: null, images: [],
+      lettres: (cles.length > 0 ? cles : ['']).map((dossier) => ({
+        dossier, motif: null, corps: dossier === '' ? (corps ?? Corps).replace('(VilleMin)', 'Grenoble') : remplir(corps ?? Corps, dossier), entete: null, images: [],
         champs: [{ etape: 'exercice', operation: 'OPE', ult: 'DATE_CLOTURE', valeur: '31/12/2025' }, { etape: 'societe', operation: 'identite', ult: 'DENO', valeur: 'ATELIERS DUPONT' }],
       })),
     }),
@@ -103,7 +103,7 @@ const enregistre = (pont: { appels: ReturnType<typeof vi.fn> }) => pont.appels.m
 describe('modelesCourriers/modele', () => {
   it('les valeurs du dossier entrent dans les pastilles, et un passage sans données disparaît de la feuille', () => {
     const { corps, jetons } = lireModele(Corps)
-    poserValeurs(corps, jetons, lireValeurs(remplir(ecrireModele(corps, jetons, 'remplir'), 10)))
+    poserValeurs(corps, jetons, lireValeurs(remplir(ecrireModele(corps, jetons, 'remplir'), 'E10')))
     const absents = [...corps.querySelectorAll('[data-rv-absent]')].map((e) => e.textContent).join('|')
     expect(absents).toContain('Copie à')
     expect(corps.querySelector('b')!.textContent).toBe('Objet : Exercice clos le 31/12/2025 ')
@@ -210,7 +210,7 @@ describe('EcranModelesCourriers', () => {
     const pont = await monter()
     fireEvent.click(within(screen.getByRole('list', { name: 'Dossiers de la lettre' })).getByRole('button', { name: /BOULANGERIE MARTIN/ }))
     expect(dossierOuvert()).toContain('BOULANGERIE MARTIN')
-    await waitFor(() => expect(pont.appels.mock.calls.some((c) => c[0] === 'EcranModelesCourriers.Remplir' && String(c[3]) === '11')).toBe(true))
+    await waitFor(() => expect(pont.appels.mock.calls.some((c) => c[0] === 'EcranModelesCourriers.Remplir' && String(c[3]) === 'E11')).toBe(true))
   })
 
   it('un message se ferme, et rien d’autre ne l’efface', async () => {
@@ -375,7 +375,86 @@ describe('EcranModelesCourriers', () => {
     expect(pendant).toContain('Exercice clos le 31/12/2025')
     expect(pendant).not.toMatch(/\{~|¤|Copie à/)
     expect(document.body.classList.contains('rig-mc-imprime')).toBe(false)
-    expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Pdf', 'RELANCE-10', true)
+    expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Pdf', 'RELANCE-E10', true)
+  })
+
+  // Un courrier cree ici : le serveur le range, la liste le montre en tete, et il se remplit avec un dossier du greffe.
+  const neuf = { code: 'V3_RAPPEL', libelle: 'Rappel des pièces', editions: 0, version: 1, modifieLe: '2026-12-22T15:00:00', entite: 'DOSSIER_RCS' }
+  const avecNeuf = () => {
+    let cree = false
+    let retire = false
+    return installer({
+      'EcranModelesCourriers.Ouvrir': () => ({ mode: 'serveur', message: null, modeles: cree ? [{ ...neuf, retire }, ...liste] : liste }),
+      'EcranModelesCourriers.Modele': (code: string) => ({ message: null, modele: code === 'V3_RAPPEL'
+        ? modele({ ...neuf, dossiers: [{ cle: 'D7', libelle: 'SOCIÉTÉ LEROY', demande: '2024B00063', le: null }] }) : modele({ code }) }),
+      'EcranModelesCourriers.Creer': () => { cree = true; return { ok: true, message: '« Rappel des pièces » est créé.', code: 'V3_RAPPEL' } },
+      'EcranModelesCourriers.Retirer': (_code: string, r: boolean) => { retire = r; return { ok: true, message: r ? 'Ce courrier est retiré.' : 'Ce courrier est de nouveau proposé.' } },
+      'EcranModelesCourriers.Dossiers': (_code: string, texte: string) => (texte === 'inconnu' ? []
+        : [{ cle: 'D8', libelle: 'GARAGE MOREL', demande: '2025B00100', le: null }, { cle: 'D9', libelle: 'MOREL FRÈRES', demande: '2023B00007', le: null }]),
+    } as never)
+  }
+  /** La liste « Créés par le greffe », en tête de la carte « Modèles ». */
+  const crees = () => [...screen.getByRole('list', { name: 'Créés par le greffe' }).querySelectorAll('li')].map((li) => li.textContent)
+  const appels = (pont: { appels: ReturnType<typeof vi.fn> }, methode: string) => pont.appels.mock.calls.filter((x) => x[0] === `EcranModelesCourriers.${methode}`).map((x) => x.slice(1))
+
+  it('crée un courrier en copiant la lettre ouverte : il faut un nom et un genre de dossier, puis il s’ouvre', async () => {
+    const pont = avecNeuf()
+    render(<EcranModelesCourriers />)
+    await waitFor(() => expect(visible()[0]).toBe('Grenoble, le 22/12/2026'))
+    fireEvent.click(screen.getByRole('button', { name: 'Nouveau courrier…' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Nouveau courrier' })
+    expect(within(fenetre).getByRole('radio', { name: /La copie de « Relance des comptes »/ })).toHaveProperty('checked', true)
+    const valider = within(fenetre).getByRole('button', { name: 'Créer le courrier' })
+    expect(valider).toHaveProperty('disabled', true)
+    fireEvent.change(within(fenetre).getByRole('textbox'), { target: { value: ' Rappel des pièces ' } })
+    expect(valider).toHaveProperty('disabled', true)
+    fireEvent.click(within(fenetre).getByRole('radio', { name: 'Les dossiers du registre (RCS)' }))
+    fireEvent.click(valider)
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('« Rappel des pièces » est créé.'))
+    expect(appels(pont, 'Creer')).toEqual([[{ libelle: 'Rappel des pièces', entite: 'DOSSIER_RCS', depuis: 'RELANCE', enTete: false }]])
+    expect(screen.queryByRole('dialog', { name: 'Nouveau courrier' })).toBeNull()
+    expect(dossierOuvert()).toContain('SOCIÉTÉ LEROY')
+    expect(crees()).toEqual(['Rappel des piècesDossier du registre'])
+  })
+
+  it('crée un courrier depuis une page à l’en-tête du greffe, sans modèle à copier', async () => {
+    const pont = avecNeuf()
+    render(<EcranModelesCourriers />)
+    await waitFor(() => expect(visible()[0]).toBe('Grenoble, le 22/12/2026'))
+    fireEvent.click(screen.getByRole('button', { name: 'Nouveau courrier…' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Nouveau courrier' })
+    fireEvent.change(within(fenetre).getByRole('textbox'), { target: { value: 'Rappel' } })
+    fireEvent.click(within(fenetre).getByRole('radio', { name: /Une page à l’en-tête du greffe/ }))
+    fireEvent.click(within(fenetre).getByRole('radio', { name: 'Les affaires' }))
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Créer le courrier' }))
+    await waitFor(() => expect(appels(pont, 'Creer')).toEqual([[{ libelle: 'Rappel', entite: 'INSTANCE', depuis: null, enTete: true }]]))
+  })
+
+  it('un courrier créé se remplit avec le dossier cherché, et se retire des dossiers', async () => {
+    const pont = avecNeuf()
+    render(<EcranModelesCourriers />)
+    await waitFor(() => expect(visible()[0]).toBe('Grenoble, le 22/12/2026'))
+    // Un modele repris ne se remplit qu'avec ses propres courriers, et ne se retire pas.
+    expect(screen.queryByRole('searchbox', { name: 'Chercher un dossier' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retirer…' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Nouveau courrier…' }))
+    fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox'), { target: { value: 'Rappel des pièces' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Les dossiers du registre (RCS)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Créer le courrier' }))
+    const champ = await screen.findByRole('searchbox', { name: 'Chercher un dossier' })
+    fireEvent.change(champ, { target: { value: 'inconnu' } })
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Aucun dossier ne porte « inconnu ».'))
+    fireEvent.change(champ, { target: { value: 'morel' } })
+    fireEvent.keyDown(champ, { key: 'Enter' })
+    await waitFor(() => expect(dossierOuvert()).toContain('GARAGE MOREL'))
+    expect(screen.getByRole('status').textContent).toContain('2 dossiers correspondent')
+    await waitFor(() => expect(appels(pont, 'Remplir').at(-1)![2]).toEqual(['D8']))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer…' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Retirer ce courrier' })).getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remettre en service' })).toBeTruthy())
+    expect(appels(pont, 'Retirer')).toEqual([['V3_RAPPEL', true]])
+    expect(crees()).toEqual(['Rappel des piècesDossier du registre · retiré'])
   })
 
   it('sans serveur, l’écran le dit', async () => {

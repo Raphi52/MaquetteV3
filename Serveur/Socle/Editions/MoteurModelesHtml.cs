@@ -31,8 +31,9 @@ namespace RigV3.Serveur.Socle.Editions;
 ///         l'impression ou au courriel. La V3 rend le meme HTML en une seule piece : une archive web MHTML (RFC 2557 ; le format « page web a fichier
 ///         unique » de Word) qui porte l'en-tete et les images, nommee « .doc » : le Word du poste l'ouvre comme RIG v2 ouvrait le HTML
 ///         (Pont/ApercuEditionPlan.cs, ConversionWord : apercu en PDF, « Ouvrir » dans Word).
-/// ECARTS NOMMES : une balise speciale « (Classe.Propriete=chemin) » (une classe de RigMetier appelee par reflexion) et un DataMatrix a contenu ne sont
-/// pas refaits : le document n'est pas fabrique (<see cref="NonRepris"/>), RIG v2 reste necessaire pour ce modele.
+/// ECART NOMME : une balise speciale « (Classe.Propriete=chemin) » (une classe de RigMetier appelee par reflexion) n'est pas refaite : le document n'est
+/// pas fabrique (<see cref="NonRepris"/>). Aucun des 896 modeles de RIG_DEV n'en porte (mesure du 22/12/2026) ; les 144 qui portent un code carre
+/// (« {# 40, [code DataMatrixDebut]#} ») sont fabriques depuis cette date (<see cref="CodesCarres"/>).
 /// </summary>
 public static class MoteurModelesHtml
 {
@@ -80,10 +81,6 @@ public static class MoteurModelesHtml
         {
             foreach (Match s in BaliseSpeciale.Matches(texte))
                 if (s.Groups[1].Value.Length > 0) return $"balise speciale « {s.Value} » (classe de RigMetier appelee par reflexion)";
-            // Les balises HTML que Word glisse entre « { » et « # » sont retirees comme le fait FusionTags (FusionPartage.cs:23-24) avant de chercher.
-            var dm = Regex.Replace(texte, @"{(<([^><#{}]+|>[ \r\f\n\v\t]*<)>)*#", "{#", RegexOptions.Multiline);
-            dm = Regex.Replace(dm, @"#(<([^><#{}]+|>[ \r\f\n\v\t]*<)>)*}", "#}", RegexOptions.Multiline);
-            if (DataMatrix.IsMatch(BalisesNettoyees(dm))) return "code DataMatrix « {# … #} »";
         }
         return null;
     }
@@ -121,6 +118,8 @@ public static class MoteurModelesHtml
     public static Document Fabriquer(Modele m, XmlDocument flux, Contexte c)
     {
         var (corps, entete, fichiers) = Remplir(m, flux, c);
+        corps = CodesCarres(corps, false, fichiers, m.Dossier);
+        if (entete is not null) entete = CodesCarres(entete, true, fichiers, m.Dossier);
         return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
     }
 
@@ -414,7 +413,22 @@ public static class MoteurModelesHtml
     private static string Remplacer(string doc, string motif, string valeur)
         => Regex.Replace(doc, motif, _ => valeur, RegexOptions.IgnoreCase);
 
-    private static readonly Regex DataMatrix = new(@"{#[^#]+#}", RegexOptions.CultureInvariant);
+    private static readonly Regex CodeCarre = new(@"\{#\s*(\d{1,3})\s*,([^#]*)#\}", RegexOptions.CultureInvariant);
+
+    /// <summary>FusionPartage.FusionDataMatrix (FusionOld\FusionPartage.cs:358-399) : « {# hauteur, code #} » devient l'image du code carre (DataMatrix ECC 200),
+    /// a cette hauteur en pixels ; un code vide laisse une espace. Les balises que Word y glissait sont deja retirees (<see cref="BalisesNettoyees"/>).</summary>
+    private static string CodesCarres(string doc, bool entete, List<Fichier> fichiers, string dossier)
+    {
+        var n = 0;
+        return CodeCarre.Replace(doc, m =>
+        {
+            var texte = System.Net.WebUtility.HtmlDecode(m.Groups[2].Value).Trim();
+            if (texte.Length == 0) return " ";
+            var nom = $"datamatrix{(entete ? "-entete" : "")}{n++}.png";
+            fichiers.Add(new Fichier(nom, DataMatrix.Png(texte)));
+            return $"<img style=\"border-style: none\" border=\"0\" height=\"{m.Groups[1].Value}\" width=\"{m.Groups[1].Value}\" src=\"{(entete ? nom : dossier + "/" + nom)}\">";
+        });
+    }
 
     /// <summary>Les balises HTML retirees de l'interieur des DataMatrix (FusionPartage.cs:25-33).</summary>
     private static string BalisesNettoyees(string doc)
@@ -554,7 +568,8 @@ public static class MoteurModelesHtml
     /// <summary>Le modele <paramref name="code"/> lu dans la base V3 (v2.MAQUETTE, type RIG, et son archive de v2.GED_RIG) ; null s'il n'y est pas ou
     /// si son archive n'a pas de .ht2. Son corps est celui de sa derniere version ecrite dans la V3 (edi.VersionModele, ecran « Modèles de
     /// courriers », <see cref="ModelesCourriers"/>) ; <paramref name="version"/> : 1, le modele repris de RIG v2 (les bancs qui comparent au document
-    /// de RIG v2) ; n, la version n ; null, la derniere. Une version demandee qui n'existe pas rend null.</summary>
+    /// de RIG v2) ou, pour un courrier cree dans l'application (<see cref="CourriersNeufs"/>), son texte de depart ; n, la version n ; null, la derniere. Une
+    /// version demandee qui n'existe pas rend null.</summary>
     public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct, int? version = null)
     {
         byte[]? archive = null;
@@ -569,7 +584,7 @@ public static class MoteurModelesHtml
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (archive, nom) = ((byte[])r[0], r.GetString(1).Trim());
         }
-        if (archive is null || Lire(code, nom, archive) is not { } origine) return null;
+        if ((archive is null ? await CourriersNeufs.ModeleAsync(cn, code, ct) : Lire(code, nom, archive)) is not { } origine) return null;
         if (version == Origine) return origine;
         await using var derniere = new SqlCommand("""
             SELECT TOP (1) Corps FROM edi.VersionModele WHERE CodeMaquette = @c AND (@v IS NULL OR Numero = @v) ORDER BY Numero DESC
@@ -582,7 +597,8 @@ public static class MoteurModelesHtml
     /// <summary>Le numero de la version reprise de RIG v2 ; celles de la V3 suivent.</summary>
     public const int Origine = 1;
 
-    /// <summary>Tous les modeles du greffe a leur derniere version, un par un (les archives ne tiennent pas ensemble en memoire) : code et corps.</summary>
+    /// <summary>Tous les modeles du greffe a leur derniere version, un par un (les archives ne tiennent pas ensemble en memoire) : code et corps. Ceux crees dans
+    /// l'application compris (<see cref="CourriersNeufs"/>), sauf ceux qui sont retires.</summary>
     internal static async IAsyncEnumerable<(string Code, string Corps)> CorpsDesModelesAsync(SqlConnection cn,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
@@ -591,6 +607,9 @@ public static class MoteurModelesHtml
             FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
             OUTER APPLY (SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = m.MQTT_CODE_MAQUETTE ORDER BY x.Numero DESC) AS v
             WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND g.GDRG_FICHIER IS NOT NULL
+            UNION ALL
+            SELECT n.Code, '', NULL, ISNULL((SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = n.Code ORDER BY x.Numero DESC), n.Corps)
+            FROM edi.ModeleCourrier AS n WHERE n.RetireLe IS NULL
             """, cn) { CommandTimeout = 120 };
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -621,15 +640,20 @@ public static class MoteurModelesHtml
     /// <summary>Le libelle du modele <paramref name="code"/> ; null s'il n'y est pas.</summary>
     internal static async Task<string?> LibelleAsync(SqlConnection cn, string code, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT MQTT_LIBELLE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c AND MQTT_TYPE_MAQUETTE = 'RIG'", cn);
+        await using var cmd = new SqlCommand("""
+            SELECT MQTT_LIBELLE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c AND MQTT_TYPE_MAQUETTE = 'RIG'
+            UNION ALL SELECT Libelle FROM edi.ModeleCourrier WHERE Code = @c
+            """, cn);
         cmd.Parameters.AddWithValue("@c", code);
         return (await cmd.ExecuteScalarAsync(ct) as string)?.Trim() is { Length: > 0 } l ? l : null;
     }
 
-    /// <summary>Le nombre de modeles « RIG .html » de la base.</summary>
+    /// <summary>Le nombre de modeles « RIG .html » de la base, ceux crees dans l'application compris.</summary>
     internal static async Task<int> NombreAsync(SqlConnection cn, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_TYPE_MAQUETTE = 'RIG'", cn);
+        await using var cmd = new SqlCommand("""
+            SELECT (SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_TYPE_MAQUETTE = 'RIG') + (SELECT COUNT(*) FROM edi.ModeleCourrier WHERE RetireLe IS NULL)
+            """, cn);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
@@ -774,7 +798,15 @@ public static class MoteurModelesHtml
     /// <summary>Une demande d'edition FUSION_RIG lue dans la base V3 (v2.DEMANDE_EDITION) : ce que la fusion et l'extraction en prennent.</summary>
     public sealed record Edition(int Id, int? IdDemande, string Maquette, string Processus, string EntiteSource, string IdSource, string Liste,
                                  string Designation, string BlocAdresse, string Reference, string Libelle, DateTime Creation, DateTime? PreGeneration,
-                                 string? NumeroDocument, string Groupe, IReadOnlyDictionary<string, string> Parametres);
+                                 string? NumeroDocument, string Groupe, IReadOnlyDictionary<string, string> Parametres)
+    {
+        /// <summary>L'edition d'un courrier que personne n'a encore demande : le remplir, ou verifier qu'il se fabrique, sans rien ecrire.</summary>
+        internal static Edition Neuve(string maquette, string processus, string entite, string idSource, string designation, string bloc, string libelle, DateTime maintenant)
+        {
+            var e = new Edition(0, null, maquette, processus, entite, idSource, "", designation, bloc, "", libelle, maintenant, maintenant, null, "", new Dictionary<string, string>());
+            return e with { Parametres = MoteurModelesHtml.Parametres(e) };
+        }
+    }
 
     /// <summary>L'edition <paramref name="id"/> si c'est une FUSION_RIG ; null sinon. <paramref name="schema"/> : « v2 » dans la base V3 ; le banc
     /// lit la meme ligne dans RIG_DEV (« dbo ») pour fabriquer le document de la meme demande que RIG v2.</summary>

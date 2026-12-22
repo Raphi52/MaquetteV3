@@ -3,12 +3,14 @@
 
 import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode } from 'react'
 import { Objet } from '../../accueil/nouveau/dessins'
+import { genre, type Entite } from './genres'
 
 /** Les objets que l'écran montre en plus de ceux des familles (familles.ts). dessins.test.tsx exige l'image de chacun dans chaque jeu. */
 export const OBJETS_COURRIERS = ['fichier', 'versions', 'essai', 'champ', 'reperes', 'finale', 'pdf', 'imprimante', 'enregistrer'] as const
 export type ObjetCourrier = (typeof OBJETS_COURRIERS)[number]
 
-export interface ModeleResume { code: string; libelle: string; editions: number; version: number; modifieLe: string | null }
+/** `entite` : le genre de dossier d'un courrier créé ici (absent : un modèle repris) ; `retire` : les dossiers ne le proposent plus. */
+export interface ModeleResume { code: string; libelle: string; editions: number; version: number; modifieLe: string | null; entite?: Entite | null; retire?: boolean }
 
 export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
@@ -43,7 +45,7 @@ export function LigneModele({ modele: m, ouvert, part, choisir }: { modele: Mode
         <b>{m.libelle || m.code}</b>
         {m.version > 1 && <span className="rig-etat rig-etat--ok" title="Modifié dans l’application">v{m.version}</span>}
       </span>
-      <span className="rig-mc-aide">{m.code}{m.editions > 0 ? ` · ${pluriel(m.editions, 'courrier')}` : ''}</span>
+      <span className="rig-mc-aide">{genre(m.entite)?.nom ?? m.code}{m.editions > 0 ? ` · ${pluriel(m.editions, 'courrier')}` : ''}{m.retire ? ' · retiré' : ''}</span>
       {part !== undefined && <u aria-hidden="true" style={{ backgroundSize: `${Math.round(100 * Math.sqrt(part))}% 100%` }} />}
     </button>
   )
