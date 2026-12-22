@@ -67,6 +67,10 @@ Il compile l'application ET le serveur de ta copie, les lance à part (port libr
 copiés, bureau caché) et refuse l'agent de l'utilisateur. Ce qui suit est ce qu'il fait,
 à la main, et pourquoi.
 
+Pour prouver ce qui survit à une fermeture : `.\verifier-copie.ps1 -Rouvrir -Capture b.png` ferme l'application comme
+l'agent puis la rouvre (même serveur, même agent, réglages locaux neufs : ce qui revient vient de la base) ;
+`-Rouvrir -Plantage` la tue d'un coup au lieu de la fermer (22/12/2026, conv-3074).
+
 Utilise le bureau caché d'Autowin, avec l'identifiant `-Id` que tes consignes
 t'ont donné (`chat-<id du fil>` ou `run-<id du run>`, jamais un nom inventé) :
 
