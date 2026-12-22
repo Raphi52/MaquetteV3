@@ -2,7 +2,7 @@
 
 Lot 13 du plan « RIG V3 : modèle de données neuf, import à sens unique, plus rien de la V2 » (`plan-ed72ac5b`, fil chef `conv-3033`),
 22/12/2026. Avant ce lot, chaque lot comparait à la main 8 à 17 réponses du serveur. Le banc les compare maintenant **toutes** :
-1984 réponses, en 3 minutes.
+2 041 réponses, en 7 à 15 minutes selon la charge du poste.
 
 | | |
 |---|---|
@@ -20,7 +20,7 @@ Trois choses sont figées (1 à 3), une seule bouge (4) :
 
 1. **La base figée** : trois sauvegardes (copie V2, base V3, base commune) sur le SQL Server du poste, décrites par
    `%LOCALAPPDATA%\RigV3\temoins\jeu.json`. Chaque passage en restaure ses propres copies (`rigv3_banc_Temoins*`), puis les supprime.
-2. **Le code de référence** : le commit de `Outils/Temoins/reference.json` (`93396e37`, avant le lot 6).
+2. **Le code de référence** : le commit de `Outils/Temoins/reference.json` : `efa8090c`, le `main` du 22/12/2026 (lots 1 à 17 compris).
 3. **Les questions** : les routes publiées par le serveur, avec les clés de `Outils/Temoins/cles.json`.
 4. **Le code d'ici**, celui qu'on vérifie. Ses migrations nouvelles et l'import de ses domaines nouveaux sont joués sur la base restaurée,
    puis son serveur démarre sur un port libre et reçoit les mêmes questions, dans le même ordre.
@@ -30,6 +30,14 @@ venir) : une réponse gardée hier est fausse aujourd'hui sans que rien n'ait ch
 référence, seul, avant de vérifier le tien. Il le joue **deux fois**, la seconde avec d'autres choix de SQL Server (un seul fil, ancienne
 estimation) : une liste sans ordre garanti change alors d'ordre et se voit. Toute valeur instable que `cles.json` ne nomme pas arrête
 l'enregistrement.
+
+**Quand la référence avance.** Un autre plan ajoute ses écrans dans `main` : ses réponses changent exprès, et tout banc les voit en rouge. Le lot 18 a
+ainsi avancé la référence de `93396e37` à `efa8090c`, après la réunion de 107 commits (`82c57665`) ; avant elle, ce lot était vert face à l'ancienne. Les
+écarts des lots 16 et 17 sont entrés dans la référence, leurs lignes sont retirées (elles restent dans l'historique de ce fichier). Commande :
+`dotnet run --project Outils\Temoins\RigV3.Temoins.csproj -- enregistrer --commit <main avant ton lot>`, jamais un commit de ton propre lot.
+
+**Si une route tombe en erreur technique une fois sur deux** : le SQL partagé manque de mémoire (vu sur « Destinataires de rédaction », 106 s d'attente).
+`RIGV3_SQL` vise un autre SQL Server du poste, où les trois sauvegardes de `jeu.json` sont copiées ; ajouter `;Command Timeout=600`.
 
 **Pourquoi une base préparée à part**, et pas une sauvegarde de la base V3 de dev : les lots y posent des migrations en cours, et
 l'application y écrit des lignes que la copie V2 n'a pas (piège noté par le lot 5). Chaque lot aurait vu de faux écarts.
@@ -56,13 +64,6 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 
 | Route | Clé | Champ | Au plus | Raison | Lot |
 |---|---|---|---|---|---|
-| GET /ecrans-generes/{greffe}/PROC_COMPO/lignes | * | `lignes[].nom` | 14 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
-| GET /ecrans-generes/{greffe}/PROC_COMPO/fiches/{id} | * | `nom` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
-| GET /ecrans-generes/{greffe}/PROC_COMPO/fiches/{id} | * | `sections[].champs[].valeur` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
-| GET /ecrans-generes/{greffe}/PROC_PREAUD/lignes | * | `lignes[].nom` | 14 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
-| GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id} | * | `nom` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
-| GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id} | * | `sections[].champs[].valeur` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
-| POST /ecrans-main/{greffe}/requisitions/entreprises | raison=MAR, sans les radiés | `(ordre) lignes[]` | 1 | le nom est passé de varchar à nvarchar (rcs.Identite) : SQL Server range autrement les noms à tiret, apostrophe ou point ; mêmes lignes, mêmes valeurs | lot 17 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.COMPTEUR_MAJ` | 49 | n'est plus dans le modèle neuf : compteur ou drapeau technique de RIG v2, qu'aucun champ de la fiche ne montre (la fiche a 523 champs, celui-ci n'en est pas) | lot 18 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.ETAT_INFO` | 311 | n'est plus dans le modèle neuf : compteur ou drapeau technique de RIG v2, qu'aucun champ de la fiche ne montre (la fiche a 523 champs, celui-ci n'en est pas) | lot 18 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `informations.blocs[].lignes[].valeurs.INSCRIT_REGISTRE_METIER` | 49 | n'est plus dans le modèle neuf : compteur ou drapeau technique de RIG v2, qu'aucun champ de la fiche ne montre (la fiche a 523 champs, celui-ci n'en est pas) | lot 18 |
@@ -82,6 +83,14 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `circuit.modifiables[]` | 135 | la même chose : la liste des champs corrigeables nomme le texte par le numéro de sa mention | lot 18 |
 | GET /ecrans-main/{greffe}/dossiers/{numero}/informations | * | `(ordre) circuit.modifiables[]` | 34 | la liste des champs corrigeables suit l'ordre des colonnes de la table neuve ; mêmes champs, l'écran ne s'en sert que pour savoir si un champ y est | lot 18 |
 | POST /ecrans-main/{greffe}/actes | * | `(ordre) categories[]` | 15 | le libellé est passé de varchar à nvarchar (rcs.CategorieDepot) : SQL Server range autrement les libellés à tiret ou apostrophe ; mêmes catégories | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes | * | `lignes[]` | 6 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes | * | `lignes[].precisions` | 7 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes | * | `lignes[].etat` | 6 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes | * | `(ordre) lignes[]` | 1 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes | * | `total` | 1 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/fiches/{id} | * | `sections[].champs[].lignes[][]` | 14 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/fiches/{id} | * | `sections[].champs[].lignes[]` | 4 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
+| GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/fiches/{id} | * | `(ordre) sections[].champs[].lignes[][]` | 2 | deux fiches ENTREPRISE au même SIREN et au même nom sont une seule personne (lot 17) : l'écran ne les propose plus à rapprocher, il montre leurs dossiers et ce qui les cite ensemble, sous le nom courant | lot 18 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

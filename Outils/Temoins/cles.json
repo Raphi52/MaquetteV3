@@ -461,6 +461,13 @@
     ],
     "GET /socle/{greffe}/droits/verifier": [
       "fonction={fonction}"
+    ],
+    "GET /socle/greffes/{greffe}/modeles-courriers/modele": [
+      "code=LOT2_ETAT_END_RSM",
+      "code=3801_DEPOT_PC"
+    ],
+    "GET /socle/greffes/{greffe}/modeles-courriers/passages": [
+      "code=LOT2_ETAT_END_RSM"
     ]
   },
   "recherches": {
@@ -1241,6 +1248,11 @@
     }
   ],
   "neutralises": [
+    {
+      "route": "GET /socle/supervision/erreurs",
+      "champ": "[].suivi",
+      "raison": "identifiant de suivi tiré au hasard pour chaque erreur (JournalErreurs.cs) ; le type, le message et la route de l'erreur restent comparés"
+    },
     {
       "route": "GET /socle/greffes/{code}/base",
       "champ": "migrationsJouees",

@@ -901,8 +901,9 @@ internal static class BancBodacc
             // EDI-001_bodacc-envois », SOC-008_noms-contraintes) : laissees seules, leur dependance serait inconnue.
             // Lire rend l'ordre de jeu : une dependance est toujours vue avant ce qui la suit.
             var plusTard = new HashSet<string>(StringComparer.Ordinal);
+            bool Retiree(string apres) => plusTard.Contains(apres) || plusTard.Any(id => id.StartsWith(apres + "_", StringComparison.Ordinal));   // « EDI-900 » designe aussi EDI-900_regles-modele
             foreach (var m in Migrateur.Lire(migrations))
-                if (m.Id.StartsWith("EDI-001_bodacc-", StringComparison.Ordinal) || m.Apres.Any(plusTard.Contains)) plusTard.Add(m.Id);
+                if (m.Id.StartsWith("EDI-001_bodacc-", StringComparison.Ordinal) || m.Apres.Any(Retiree)) plusTard.Add(m.Id);
                 else File.Copy(m.Chemin, Path.Combine(avant, Path.GetFileName(m.Chemin)));
             foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, avant);
             var c = commune.Connexion;

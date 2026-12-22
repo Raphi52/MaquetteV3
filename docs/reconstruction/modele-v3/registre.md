@@ -96,7 +96,7 @@ Ces gestes sont arrivés de `main` pendant le lot, écrits sur l'ancienne table 
 | Import, jeu figé des témoins | 387 contrôles, 0 écart |
 | Import, copie de développement | 34 tables du registre, 500 contrôles, 0 écart |
 | Numéros (gestion, dépôt, inscription, SIREN) | comparés caractère pour caractère par ces contrôles (R9) |
-| Réponses du serveur (TemoinsCheck) | 1 984 comparées. Écarts inscrits un par un dans `temoins.md`, tous sur la fiche « Informations » sauf un ordre de liste |
+| Réponses du serveur (TemoinsCheck) | 2 038 comparées à celles de `main` (efa8090c). Écarts inscrits un par un dans `temoins.md` : la fiche « Informations », un ordre de liste, et « Rapprocher des entreprises » (les doublons déjà réunis n'y sont plus proposés) |
 | Échanges : RIG v2 et V3 jouées sur les mêmes données | BODACC et INPI identiques, octets compris |
 
 Écarts de la fiche « Informations » : quinze champs techniques ont quitté la réponse du serveur, aucun n'était à l'écran ; le texte d'une mention porte le
@@ -121,7 +121,19 @@ numéro de la mention, plus celui du texte.
 
 Ces points sont sur l'arrondi des cadres, aucun sur un texte.
 
-BANCS
+**Les bancs**, rejoués après la réunion avec `main` (efa8090c, 22/12/2026) :
+
+| Banc | Résultat |
+|---|---|
+| ImportCheck, ModeleV3Check, ReecritureCheck, SansV2Check, LecturesV2Check | verts, code 0 |
+| EcransGeneresBaseCheck (13 248 contrôles), EcransMainBaseCheck (757), CommandesWebCheck (672), ServeurCheck, GedCheck | verts, code 0 |
+| Les sept AnalyseDca\*, EditionsMoteur, EditionsGed, EditionsSuivi, EditionsChronologique, EditionsEnvoi, EditionsExploitation, EditionsImpression | verts, code 0 |
+| Les huit Transverse\*, Recopie\*, CompleterCopie, Copie, PlanTravail, NouvelAccueil, MenuGestes, ModelesCourriers, SaisiesGardees | verts, code 0 |
+| ParcoursCompletCheck | rouge : 27 écrans, **ceux de `main` moins deux** (les deux lignes « Commandes web » sont réparées) |
+| EchangesCheck | rouge sur trois points, **les mêmes sur `main`** : les annonces d'une créance (RIG v2 du 13/11 pas encore reproduit) et le témoin des retours La Poste, qui ne se compile plus avec ces sources |
+
+`EchangesCheck` a besoin des sources de RIG v2 du 13/11/2026 (`df33255ff`) : `D:\RigApplication` s'arrête en septembre sur ce poste. Les extraire à part
+(`git -C D:\RigApplication archive df33255ff Source/Edi Source/Outils`) et les donner par `RIGV2_SOURCES`, **au moment de construire le banc** aussi.
 
 ## 6. Pour les lots suivants
 

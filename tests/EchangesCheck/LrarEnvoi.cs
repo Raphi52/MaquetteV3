@@ -137,17 +137,19 @@ internal static class BancEnvoiLrar
             cmd.Parameters.AddWithValue("@n", p.Numero);
             await using var r = await cmd.ExecuteReaderAsync();
             var ok = true;
+            var lu = new List<string>();
             for (int j = 0; j < p.Ids.Length; j++)
             {
                 var premierPdf = p.Ids[j] is 11 or 13;
-                ok &= await r.ReadAsync() && r.GetString(0) == p.Adresse && r.GetBoolean(1) == p.Garde && r.GetString(2) == p.Mode.ToString()
+                if (await r.ReadAsync()) lu.Add($"{r[0]} | {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {((byte[])r[6]).Length} o | {r[7]} | {r[8]} | {r[9]} | {r[10]} | {r[11]} (V2 : {p.Adresse} | {p.Garde} | {p.Mode} | {p.Cip} | {j} | {p.Ids[j]} | {(premierPdf ? a : b).Length} o | {p.Etats[j]} | {p.Numeros[j]} | {p.Reference})"); else { ok = false; break; }
+                ok &= r.GetString(0) == p.Adresse && r.GetBoolean(1) == p.Garde && r.GetString(2) == p.Mode.ToString()
                     && (r.GetString(3) == "1") == p.Cip && r.GetInt32(4) == j && r.GetInt32(5) == p.Ids[j]
                     && ((byte[])r[6]).SequenceEqual(premierPdf ? a : b) && r.GetInt32(7) == (premierPdf ? 3 : 1)
                     && r.GetString(8) == p.Etats[j] && (r[9] as string) == p.Numeros[j]
                     && r.GetString(10) == (p.Numero.StartsWith("EDT") ? "DemandeEdition" : "LigneEdition")
                     && (r[11] as string) == p.Reference;
             }
-            exiger(ok && !await r.ReadAsync(), $"LRAR : V2/V3 {p.Numero}, adresse, garde, mode, pièces, états, contenu PDF et ordre");
+            exiger(ok && !await r.ReadAsync(), $"LRAR : V2/V3 {p.Numero}, adresse, garde, mode, pièces, états, contenu PDF et ordre{(ok ? "" : " : " + string.Join(" ; ", lu).ReplaceLineEndings(" / "))}");
         }
         exiger(await Nombre("""
             SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE WHERE IENV_CIP_REF_CLIENT='REFTEST/XX' AND IENV_NB_FEUILLE=5 AND IENV_NB_PAGES=7
