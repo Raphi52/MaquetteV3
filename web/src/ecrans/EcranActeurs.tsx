@@ -35,10 +35,12 @@
 // « ENREGISTRER LES COORDONNEES » (plan « RIG v3 complet, mesure par le banc du parcours complet », lot 9, 28/11/2026) : en base, le
 // telephone, le fax et le courriel de la fiche se saisissent (les autres champs restent en lecture) ; le serveur les ecrit avec les
 // controles de RIG v2 de la fiche du type (Serveur/Socle/EcransMain/EcritureActeurs.cs) ; fait, l'ecran relit la base ; refuse, le motif.
+// LES COORDONNEES COMMENCEES REVIENNENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : par acteur, les champs CHANGES seulement,
+// poses sur sa fiche relue. Un acteur disparu se dit.
 // check: branchement neuf (lot 14), pas un correctif -- plusieurs remplacements cibles, prouves par EcranActeurs.test.tsx (vitest).
 
 import { useEffect, useRef, useState } from 'react'
-import { useBrouillon } from '../brouillons'
+import { useBrouillon, useRepere } from '../brouillons'
 import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat,
   actionsExportCopie, useSelectionListe, type Facette, type Teinte,
@@ -85,6 +87,9 @@ export interface VueActeurs {
   total: number
 }
 
+/** Ce que RIG v2 laisse modifier d'un acteur ici. */
+type Coordonnees = Pick<Acteur, 'tel' | 'fax' | 'mail'>
+
 const cleDe = (a: Acteur) => a.cle ?? a.abrege
 const qui = (a: Acteur) => [a.civilite, a.nom, a.prenom].filter((m) => m !== '').join(' ')
 
@@ -123,12 +128,15 @@ export function EcranActeurs() {
 }
 
 function Acteurs() {
-  const [recherche, setRecherche] = useState('')
-  const [critChambre, setCritChambre] = useState('')
-  const [critStatut, setCritStatut] = useState('')
-  const [actifsSeuls, setActifsSeuls] = useState(true)
-  const [critType, setCritType] = useState('')
-  const [cleChoisie, setCleChoisie] = useState<string | null>(null)
+  const [recherche, setRecherche] = useRepere('recherche', '')
+  const [critChambre, setCritChambre] = useRepere('chambre', '')
+  const [critStatut, setCritStatut] = useRepere('statut', '')
+  const [actifsSeuls, setActifsSeuls] = useRepere('actifs seuls', true)
+  const [critType, setCritType] = useRepere('type', '')
+  const [cleChoisie, setCleChoisie] = useRepere<string | null>('acteur', null)
+  // Les coordonnees changees de l'acteur choisi : son brouillon l'attend quand on passe a un autre.
+  const [saisie, setSaisie] = useBrouillon<Partial<Coordonnees>>(`acteur ${cleChoisie ?? ''}`, {})
+  const enSaisie = Object.keys(saisie).length > 0
 
   // La vue du pont : null tant qu'il n'a pas repondu (aucun acteur).
   const [vue, setVue] = useState<VueActeurs | null>(null)
@@ -163,31 +171,35 @@ function Acteurs() {
   const cochees = trouves.filter((x) => selection.estCochee(cleDe(x)))
 
   const rang = trouves.findIndex((x) => cleDe(x) === cleChoisie)
-  const a = trouves[rang] ?? null
+  const choisi = cleChoisie === null ? null : Acteurs.find((x) => cleDe(x) === cleChoisie) ?? null
+  const a = trouves[rang] ?? (enSaisie ? choisi : null)
   const corps = useRef<HTMLDivElement>(null)
   useEffect(() => { corps.current?.querySelector('tr[aria-current]')?.scrollIntoView?.({ block: 'nearest' }) }, [cleChoisie])
   const montrer = (x: Acteur | undefined) => { if (x) { setCleChoisie(cleDe(x)); setAnnonce(null) } }
   const parcourir = (sens: 1 | -1) => montrer(trouves[a ? Math.min(trouves.length - 1, Math.max(0, rang + sens)) : 0])
 
-  // Les coordonnees saisies de l'acteur choisi (en base seulement) : son brouillon, qui l'attend quand on passe a un autre, sinon ses
-  // valeurs lues.
+  // En base seulement : les coordonnees lues de l'acteur choisi, et par-dessus celles que l'agent a changees.
   const enBase = vue?.mode === 'serveur'
-  const [brouillon, setBrouillon] = useBrouillon<{ cle: string; tel: string; fax: string; mail: string } | null>(`acteur ${a ? cleDe(a) : ''}`, null, { pasEncoreGarde: true })
+  const disparu = enBase && enSaisie && choisi === null
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
-  const coordonnees = a === null ? null : brouillon ?? { cle: cleDe(a), tel: a.tel, fax: a.fax, mail: a.mail }
-  const saisir = (champ: 'tel' | 'fax' | 'mail', valeur: string) => { if (coordonnees) setBrouillon({ ...coordonnees, [champ]: valeur }) }
+  const coordonnees = a === null ? null : { tel: a.tel, fax: a.fax, mail: a.mail, ...saisie }
+  /** Un champ remis a sa valeur lue n'est plus une saisie. */
+  const saisir = (champ: keyof Coordonnees, valeur: string) => setSaisie((avant) => {
+    const { [champ]: _, ...reste } = avant
+    return a?.[champ] === valeur ? reste : { ...reste, [champ]: valeur }
+  })
 
   /** Le geste : ecrit par le serveur (controles de RIG v2) ; fait, l'ecran relit la base. */
   async function enregistrer() {
-    if (!coordonnees) return
+    if (!a || !coordonnees) return
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranActeurs.EnregistrerCoordonnees', coordonnees.cle, coordonnees.tel, coordonnees.fax, coordonnees.mail)
+      const r = await appeler<ResultatGesteVue>('EcranActeurs.EnregistrerCoordonnees', cleDe(a), coordonnees.tel, coordonnees.fax, coordonnees.mail)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) {
         setVue(await appeler<VueActeurs>('EcranActeurs.Acteurs'))
-        setBrouillon(null)
+        setSaisie({})
       }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
@@ -197,7 +209,7 @@ function Acteurs() {
   }
 
   // Une coordonnee, seule chose que RIG v2 laisse modifier ici (« À saisir / À lire » : formes/commun.tsx).
-  const champ = (libelle: string, cle: 'tel' | 'fax' | 'mail', taille?: number) => (
+  const champ = (libelle: string, cle: keyof Coordonnees, taille?: number) => (
     <label className="rig-saisie-champ">
       <span className="rig-saisie-champ__libelle">{libelle}</span>
       <input className="rig-saisie-champ__saisie" value={coordonnees?.[cle] ?? ''} maxLength={taille} onChange={(ev) => saisir(cle, ev.target.value)} />
@@ -239,6 +251,7 @@ function Acteurs() {
                                valider: () => { if (!a) montrer(trouves[0]) } }}
                      facettes={types} />
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Acteurs" />
+        {disparu && <p className="rig-eg-note" role="note">L’acteur que vous corrigiez n’est plus dans la liste. Votre saisie n’est reportée sur aucun autre : « Repartir à vide » l’efface.</p>}
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table" aria-label="Acteurs">
             <colgroup><col style={{ width: 34 }} /><col style={{ width: '46%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /><col style={{ width: '18%' }} /></colgroup>
@@ -265,7 +278,7 @@ function Acteurs() {
         {a && (
           <FicheLaterale nom={qui(a)} precisions={[a.abrege, a.qualif].filter((t) => t !== '').join(' · ')} fermer={() => setCleChoisie(null)}
                          actions={enBase ? [{ libelle: 'Enregistrer les coordonnees', fort: true, desactive: envoi, agir: () => void enregistrer() },
-                           ...(brouillon ? [{ libelle: 'Abandonner la saisie', desactive: envoi, agir: () => { setBrouillon(null); setAnnonce(null) } }] : [])] : []}>
+                           ...(enSaisie ? [{ libelle: 'Abandonner la saisie', desactive: envoi, agir: () => { setSaisie({}); setAnnonce(null) } }] : [])] : []}>
             <p className="rig-lm-fiche__etat">
               <PointEtat teinte={a.actif ? 'vert' : 'gris'}>{a.actif ? 'Actif' : 'Inactif'}</PointEtat>
               <Pastille teinte={TeinteType[a.type] ?? 'gris'}>{a.type}</Pastille>
