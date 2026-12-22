@@ -35,6 +35,7 @@ import {
   telechargerTexte, useSelectionListe, type ActionLigne, type Teinte,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, EtatEcranVue, FicheAOuvrirVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { ChampCommune, codePostalDuChamp } from '../../composants/SaisieAdresse'
 import { ListeEditable } from './ListeEditable'
 
 /** Les lignes que le pont rend (Pont/EcranGenere.cs, VueLignesEcran). */
@@ -79,6 +80,9 @@ export interface SectionFicheVue { titre: string; champs: ChampFicheVue[] }
 /** Une fiche lue dans la base : ses sections aux titres du descripteur ; en lecture seule avec le motif de RIG v2. */
 export interface FicheVue {
   procedure: string; id: string; nom: string; sections: SectionFicheVue[]; lectureSeule: boolean; motif: string | null
+  /** Les sections dont le metier de l'objet se sert (Contrats/EcransGeneres/FicheEcran.cs, SectionsUtiles) : montrees d'abord, les autres
+   *  repliees sous « Autres étapes » (FicheSommaire.tsx). Absent ou null : toutes. */
+  sectionsUtiles?: string[] | null
 }
 /** Ce que le pont rend pour une fiche (Pont/EcranGenere.cs, VueFicheEcran). */
 export interface VueFicheEcran { mode: 'base' | 'exemple' | 'erreur'; message: string | null; fiche: FicheVue | null }
@@ -180,6 +184,11 @@ export function useOuvrirDossier(vue: VueLignesEcran | null, annoncer: (texte: C
 
 /** La fiche sur laquelle un geste a ouvert CET ecran (Pont EcranProcVue.Ouverture) ; null : ouvert d'ailleurs. */
 export const OuvertureEcran = createContext<FicheAOuvrirVue | null>(null)
+
+/** Le groupe sur lequel une entree du menu a ouvert CET ecran (Pont EcranProcVue.Groupe, EntreeMenu.Groupe : « Ordonnances du juge-commissaire »
+ *  ouvre « Modifier une instance » sur « Juge-commissaire ») : la puce de ce groupe est posee d'office dans la barre de la liste (facettes.ts),
+ *  que l'agent peut retirer. Null : toute la liste. */
+export const GroupeOuvert = createContext<string | null>(null)
 
 /**
  * La fiche qu'un geste a fait ouvrir dans CET ecran (OuvertureEcran), en ligne a ouvrir aussitot -- lue par sa route des fiches (useFiche),
@@ -1243,6 +1252,16 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
                     {courante(s, c.libelle, saisies, fiche) || `— (cochez une ligne de « ${choisiPar(s, c, fiche)!.libelle} »)`}
                   </span>
                 : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lue(c, lu.valeur)}</span>))
+        continue
+      }
+      // Une commune que suit le code postal de sa section : la liste postale du composant commun (TRA-023, SaisieAdresse.tsx).
+      const cp = c.type === 'Texte' ? codePostalDuChamp(s.champs.map((x) => x.libelle), c.libelle) : null
+      if (cp) {
+        const pays = s.champs.some((x) => x.libelle === 'Pays') ? courante(s, 'Pays', saisies, fiche) : undefined
+        champs.push(<ChampCommune key={c.libelle} libelle={c.libelle} requis={!!c.obligatoire} lecture={bloque(s, c, saisies, fiche)} erreur={erreurs[cle]}
+                                  codePostal={courante(s, cp, saisies, fiche)} pays={pays} valeur={courante(s, c.libelle, saisies, fiche)}
+                                  changer={(v) => changerSuivi(s, c.libelle, v)}
+                                  choisir={(commune, codePostal) => { changerSuivi(s, c.libelle, commune); changerSuivi(s, cp, codePostal) }} />)
         continue
       }
       champs.push(<ChampSaisie key={c.libelle} champ={c} valeur={courante(s, c.libelle, saisies, fiche)} lecture={bloque(s, c, saisies, fiche)}

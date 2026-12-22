@@ -13,9 +13,15 @@
 // tables reelles du dossier RCS de RIG v2 ; leurs regles (visibilite, refus,
 // requis, controle final) sont dans Pont/PlanTravail.cs, la vue de chaque champ
 // arrive calculee.
+//
+// INTERROMPRE (plan « Reconstruction de RIG — phase 3 », lot 2, TRA-021, 18/12/2026) : le pied porte le bouton « Interrompre » du
+// moteur de RIG v2 (Processus.Interrompre, Processus.moteur.cs:1484-1492). Il envoie au serveur la demande saisie (etape Demande,
+// DMND_NUM_DEMANDE), l'etape courante et la saisie des etapes depliees (Pont/EcranDemandesBase.cs, EcranDemandes.Interrompre) : la
+// demande passe « Interrompue » et « Traiter » (ecran Demandes) la rend la ou on l'a laissee. Le refus du serveur s'affiche tel quel.
 
-import { Fragment, useEffect, useRef, type MutableRefObject } from 'react'
+import { Fragment, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { Liste } from '../accueil/Liste'
+import { appeler } from '../pont'
 import { Saisie } from '../session'
 import { allerEtape, suivreEtapeVisible } from './pagination'
 import type { ChampSaisieVue, DefilementVue, EtapesVue, GestePlan, PageEtapeVue, PasEtapeVue, RecapVue } from './types'
@@ -182,6 +188,7 @@ function Pied({ etapes, plan, onValider, enFrappe }: { etapes: EtapesVue, plan: 
                   disabled={n > 0}
                   onClick={() => (onValider ? onValider() : plan('valider'))}>Valider le dossier</button>}{' '}
       <div className="rig-guide__outils">
+        <Interrompre etapes={etapes} />
         {/* Oeil : rouvre le document, au centre, depuis le pied des etapes. */}
         {etapes.oeil && (
           <button className="rig-bouton rig-bouton--icone rig-bouton--plat"
@@ -194,6 +201,47 @@ function Pied({ etapes, plan, onValider, enFrappe }: { etapes: EtapesVue, plan: 
                 onClick={() => plan('fermerEtapes')}>{'×'}</button>
       </div>
     </div>
+  )
+}
+
+/** Le numero de la demande saisie (etape DEMANDE, colonne DMND_NUM_DEMANDE) ; null tant que l'etape est repliee ou le champ vide. */
+export function numeroDemandeSaisie(etapes: EtapesVue): string | null {
+  const valeur = etapes.pages.find((p) => p.code === 'DEMANDE')?.champs.find((c) => c.colonne === 'DMND_NUM_DEMANDE')?.valeur.trim() ?? ''
+  return valeur === '' ? null : valeur
+}
+
+/** La saisie a garder : les champs renseignes des etapes depliees (fiche affichee), par etape puis colonne. */
+export function saisieAGarder(etapes: EtapesVue): string {
+  const parEtape: Record<string, Record<string, string>> = {}
+  for (const page of etapes.pages) {
+    const remplis = page.champs.filter((c) => c.valeur.trim() !== '')
+    if (remplis.length > 0) parEtape[page.code] = Object.fromEntries(remplis.map((c) => [c.colonne, c.valeur]))
+  }
+  const controle = etapes.controle.filter((c) => c.valeur.trim() !== '')
+  if (controle.length > 0) parEtape['CONTROLE'] = Object.fromEntries(controle.map((c) => [c.colonne, c.valeur]))
+  return JSON.stringify({ etapes: parEtape })
+}
+
+/** « Interrompre » : la demande saisie passe « Interrompue » cote serveur, avec son etape et sa saisie ; le compte rendu reste sous le bouton. */
+function Interrompre({ etapes }: { etapes: EtapesVue }) {
+  const [message, setMessage] = useState<{ fait: boolean; texte: string } | null>(null)
+  const numero = numeroDemandeSaisie(etapes)
+  async function interrompre() {
+    if (numero === null) return
+    try {
+      const r = await appeler<{ fait: boolean; message: string }>('EcranDemandes.Interrompre', numero, etapes.courante, saisieAGarder(etapes))
+      setMessage({ fait: r.fait, texte: r.message })
+    } catch {
+      setMessage({ fait: false, texte: "Le pont n'a pas répondu : rien n'est interrompu." })
+    }
+  }
+  return (
+    <span className="rig-guide__interrompre">
+      <button type="button" className="rig-bouton" disabled={numero === null}
+              title={numero === null ? 'Dépliez l’étape Demande : son numéro dit quelle demande interrompre' : `Interrompre la demande ${numero}`}
+              onClick={() => { void interrompre() }}>Interrompre</button>
+      {message && <span role={message.fait ? 'status' : 'alert'} className={message.fait ? undefined : 'rig-saisie-champ__refus'}>{' '}{message.texte}</span>}
+    </span>
   )
 }
 

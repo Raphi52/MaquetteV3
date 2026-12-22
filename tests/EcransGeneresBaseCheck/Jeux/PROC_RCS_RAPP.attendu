@@ -1,0 +1,17 @@
+# « Rapprocher des entreprises » (LecteurRapprochementEntreprises) sur le jeu PROC_RCS_RAPP.sql : la liste d'ouverture, un dossier par ligne,
+# ceux d'une entreprise qui partage son SIREN avec une autre (doublon) ou qui a plusieurs dossiers. Ordre : les doublons d'abord, par SIREN,
+# puis la denomination ; ensuite les autres, sans SIREN d'abord.
+# Etat : un seul dossier dans l'entreprise -> Un seul dossier (AFaire) ; deux ou plus -> Plusieurs dossiers (EnCours, GAMMA).
+# Refus : DELTA (3300107) et EPSILON (3300108) n'ont ni doublon ni second dossier -- jumeaux retenus : ALPHA (meme forme, SIREN partage) et
+# GAMMA (second dossier). Groupe : personne physique pour A1/A2 -- DELTA, absente de la liste, est retrouvee par la recherche (.recherches).
+ALPHA RAPP SERVICES | Dossier 2001 B 33001 · radié · SIREN 933 000 010 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+ALPHA RAPP SERVICES SAS | Dossier 2011 B 33002 · SIREN 933 000 010 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+BETA RAPP | Dossier 2012 B 33004 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+BETA RAPP NON RADIE | Dossier 2002 B 33003 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+GAMMA RAPP | Dossier 2003 B 33005 · radié · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+GAMMA RAPP | Dossier 2013 B 33006 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+# X2 DU BANC et MENTION DU BANC (deux dossiers d'une meme entreprise) viennent d'autres jeux de la meme base : la liste montre TOUT le registre du greffe.
+X2 DU BANC | Dossier 2013 B 13303 · SIREN 513 133 080 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+X2 DU BANC | Dossier 2014 B 13304 · SIREN 513 133 080 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+MENTION DU BANC | Dossier 2010 B 13306 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+MENTION DU BANC | Dossier 2015 B 13305 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []

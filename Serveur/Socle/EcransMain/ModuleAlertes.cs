@@ -27,6 +27,9 @@ internal sealed class ModuleAlertes : IModuleServeur
 /// UNE lecture des comptes par greffe et par minute, pour tous ses accueils : les comptes sont ceux du greffe, pas de l'agent, et les lire
 /// prend 13 s sur RIG_DEV entier (5 millions de demandes, 1,9 million d'actes, LectureAlertes.Delai). RIG v2 fait de même : un seul service
 /// compte pour tout le greffe. Celui qui arrive pendant une lecture en attend la réponse au lieu d'en lancer une autre.
+/// Depuis EXP-013 (lot 3 du plan-78e3a1ea), le calcul de fond du serveur (Serveur/Socle/Accueil/CalculAlertesGreffes.cs) y dépose les comptes
+/// de chaque greffe (<see cref="Poser"/>) : un accueil les reçoit sans rien compter ; la lecture à la demande ne sert plus qu'avant son premier
+/// passage, ou si un passage manque.
 /// </summary>
 public sealed class ComptesPartages
 {
@@ -38,6 +41,7 @@ public sealed class ComptesPartages
         public readonly SemaphoreSlim Tour = new(1, 1);
         public AlertesLues? Lues;
         public long Le;
+        public TimeSpan Validite = Duree;
     }
 
     private readonly ConcurrentDictionary<string, ComptesDuGreffe> greffes = new(StringComparer.Ordinal);
@@ -50,11 +54,24 @@ public sealed class ComptesPartages
         await g.Tour.WaitAsync(ct);
         try
         {
-            if (g.Lues is not null && Stopwatch.GetElapsedTime(g.Le) < Duree) return Results.Ok(g.Lues);
+            if (g.Lues is not null && Stopwatch.GetElapsedTime(g.Le) < g.Validite) return Results.Ok(g.Lues);
             var (reponse, lues) = await lire();
-            (g.Lues, g.Le) = (lues, Stopwatch.GetTimestamp());
+            (g.Lues, g.Le, g.Validite) = (lues, Stopwatch.GetTimestamp(), Duree);
             return reponse;
         }
         finally { g.Tour.Release(); }
     }
+
+    /// <summary>Les comptes que le calcul de fond vient de faire pour <paramref name="greffe"/> : servis tels quels pendant
+    /// <paramref name="validite"/> (le passage suivant les remplace avant).</summary>
+    public async Task Poser(string greffe, AlertesLues lues, TimeSpan validite, CancellationToken ct)
+    {
+        var g = greffes.GetOrAdd(greffe, _ => new());
+        await g.Tour.WaitAsync(ct);
+        try { (g.Lues, g.Le, g.Validite) = (lues, Stopwatch.GetTimestamp(), validite); }
+        finally { g.Tour.Release(); }
+    }
+
+    /// <summary>Les comptes gardés pour <paramref name="greffe"/>, frais ou non ; null s'il n'en a aucun.</summary>
+    public AlertesLues? Gardes(string greffe) => greffes.TryGetValue(greffe, out var g) ? g.Lues : null;
 }
