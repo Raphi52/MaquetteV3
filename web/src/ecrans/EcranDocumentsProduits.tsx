@@ -15,7 +15,13 @@
 // fix-ok: lot 14 (SED-008), le courriel de chaque document ajoute en plusieurs retouches (types, colonne « Courriel », panneau et ses trois
 // gestes) ; la derniere sur cause vue a l'ecran (bureau cache, 21/12/2026) : le compte rendu d'un geste restait affiche sous un autre document.
 
+//
+// UNE SAISIE COMMENCEE NE SE PERD PAS (plan-faba250a, lot 9, 22/12/2026) : la reedition preparee et l'adresse du courriel, rangees par document,
+// reviennent apres la fermeture du programme avec les criteres et le document choisi. Rien n'est reedite ni envoye a la reprise.
+
 import { useEffect, useState } from 'react'
+import { useBrouillon, useRepere } from '../brouillons'
+import { avecChamp } from './guichet/saisie'
 import { appeler } from '../pont'
 import {
   CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, useSelectionListe, type Teinte,
@@ -105,18 +111,22 @@ function teinte(d: DocumentProduitVue): Teinte {
 }
 
 export function EcranDocumentsProduits() {
-  const [criteres, setCriteres] = useState<Criteres>(SANS_CRITERE)
-  const [cherches, setCherches] = useState<Criteres>(SANS_CRITERE)
+  const [criteres, setCriteres] = useRepere<Criteres>('critères', SANS_CRITERE)
+  const [cherches, setCherches] = useRepere<Criteres>('critères cherchés', SANS_CRITERE)
   const [vue, setVue] = useState<VueDocumentsProduits | null>(null)
   const [relire, setRelire] = useState(0)
-  const [choisi, setChoisi] = useState<number | null>(null)
+  const [choisi, setChoisi] = useRepere<number | null>('document choisi', null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
-  const [reprise, setReprise] = useState({ ouverte: false, mode: 'simple', remplacer: false })
+  // Ce que l'agent remplit pour le document choisi : les seuls champs changes.
+  const [reedition, setReedition] = useBrouillon<{ mode?: string; remplacer?: boolean }>(`réédition ${choisi}`, {})
+  const [envoiSaisi, setEnvoiSaisi] = useBrouillon<{ adresse?: string }>(`courriel ${choisi}`, {})
+  const [volet, setVolet] = useRepere('volet de réédition', false)
+  const commence = Object.keys(reedition).length > 0 || envoiSaisi.adresse !== undefined
+  const reprise = { mode: 'simple', remplacer: false, ...reedition }
   const [confirmer, setConfirmer] = useState(false)
   const [ouvert, setOuvert] = useState<{ id: number; document: DocumentVisionneuse } | null>(null)
   const [rapide, setRapide] = useState('')
-  const [adresse, setAdresse] = useState('')
   const [confirmerAnnulation, setConfirmerAnnulation] = useState(false)
 
   useEffect(() => {
@@ -130,6 +140,8 @@ export function EcranDocumentsProduits() {
   const affiches = cherche === '' ? documents
     : documents.filter((d) => normaliser(`${d.libelle} ${d.destinataire} ${d.demande} ${d.idEdition}`).includes(cherche))
   const ligne = documents.find((d) => d.idEdition === choisi) ?? null
+  const destinataires = ligne?.courriel?.destinataires ?? ''
+  const adresse = envoiSaisi.adresse ?? destinataires
   const selection = useSelectionListe(affiches.map(cle))
   const cochees = affiches.filter((d) => selection.estCochee(cle(d)))
   const [confirmerLot, setConfirmerLot] = useState(false)
@@ -186,13 +198,16 @@ export function EcranDocumentsProduits() {
   const reediter = async () => {
     if (!ligne) return
     const r = await jouer({ action: 'reediter', id: ligne.idEdition, modeReprise: reprise.mode, remplacer: reprise.remplacer })
-    if (r?.fait) { setReprise({ ...reprise, ouverte: false }); setChoisi(Number(r.ids?.[0] ?? ligne.idEdition)) }
+    if (r?.fait) { setReedition({}); setVolet(false); setChoisi(Number(r.ids?.[0] ?? ligne.idEdition)) }
   }
   const supprimer = async () => {
     if (!ligne) return
     setConfirmer(false)
     const r = await jouer({ action: 'supprimer', id: ligne.idEdition })
-    if (r?.fait && ouvert?.id === ligne.idEdition) setOuvert(null)
+    if (!r?.fait) return
+    setReedition({})
+    setEnvoiSaisi({})
+    if (ouvert?.id === ligne.idEdition) setOuvert(null)
   }
   const restaurer = async () => {
     if (!ligne) return
@@ -204,8 +219,9 @@ export function EcranDocumentsProduits() {
     if (!ligne) return
     setConfirmerAnnulation(false)
     const saisie = adresse.trim()
-    const changee = saisie !== '' && saisie !== (ligne.courriel?.destinataires ?? '').trim()
-    await jouer(action === 'courriel-annuler' ? { action, id: ligne.idEdition } : { action, id: ligne.idEdition, adresse: changee ? saisie : null })
+    const changee = saisie !== '' && saisie !== destinataires.trim()
+    const r = await jouer(action === 'courriel-annuler' ? { action, id: ligne.idEdition } : { action, id: ligne.idEdition, adresse: changee ? saisie : null })
+    if (r?.fait && action !== 'courriel-annuler') setEnvoiSaisi((apres) => (apres === envoiSaisi ? {} : apres))
   }
   const choisir = (d: DocumentProduitVue) => {
     // Le compte rendu d'un geste parle de SON document : il ne reste pas sous un autre (vu a l'ecran, lot 14).
@@ -213,7 +229,6 @@ export function EcranDocumentsProduits() {
     setChoisi(d.idEdition)
     setConfirmer(false)
     setConfirmerAnnulation(false)
-    setAdresse(d.courriel?.destinataires ?? '')
   }
   const pivoter = async (page: number, angle: number) => {
     if (!ouvert) return
@@ -237,7 +252,7 @@ export function EcranDocumentsProduits() {
   )
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents produits</div>
         {champ('numero', 'Dossier, demande ou n° d\'édition')}
@@ -272,8 +287,8 @@ export function EcranDocumentsProduits() {
                 {!ligne.supprimee && (
                   <>
                     <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => voir(ligne)}>Voir le document</button>
-                    <button type="button" className="rig-bouton" disabled={envoi} aria-expanded={reprise.ouverte}
-                            onClick={() => setReprise({ ...reprise, ouverte: !reprise.ouverte })}>Rééditer…</button>
+                    <button type="button" className="rig-bouton" disabled={envoi} aria-expanded={volet}
+                            onClick={() => setVolet(!volet)}>Rééditer…</button>
                     <button type="button" className="rig-bouton" disabled={envoi || ligne.motifNonSupprimable !== null}
                             title={ligne.motifNonSupprimable ?? 'Supprimer une édition'} onClick={() => setConfirmer(true)}>Supprimer</button>
                   </>
@@ -290,18 +305,18 @@ export function EcranDocumentsProduits() {
                   <button type="button" className="rig-bouton" onClick={() => setConfirmer(false)}>Non</button>
                 </div>
               )}
-              {reprise.ouverte && !ligne.supprimee && (
+              {volet && !ligne.supprimee && (
                 <div role="group" aria-label="Rééditer" style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'center' }}>
                   <div role="radiogroup" aria-label="Reprise" style={{ display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap' }}>
                     {REPRISES.map((r) => (
                       <button key={r.mode} type="button" role="radio" aria-checked={reprise.mode === r.mode}
-                              className={`rig-bascule${reprise.mode === r.mode ? ' rig-bascule--actif' : ''}`} onClick={() => setReprise({ ...reprise, mode: r.mode })}>
+                              className={`rig-bascule${reprise.mode === r.mode ? ' rig-bascule--actif' : ''}`} onClick={() => setReedition((s) => avecChamp(s, 'mode', r.mode, 'simple'))}>
                         <span className="rig-bascule__temoin"></span><span>{r.libelle}</span>
                       </button>
                     ))}
                   </div>
                   <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input type="checkbox" checked={reprise.remplacer} onChange={(e) => setReprise({ ...reprise, remplacer: e.target.checked })} />
+                    <input type="checkbox" checked={reprise.remplacer} onChange={(e) => { const oui = e.target.checked; setReedition((s) => avecChamp(s, 'remplacer', oui, false)) }} />
                     Supprimer l'ancienne édition
                   </label>
                   <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void reediter()}>Rééditer</button>
@@ -319,7 +334,7 @@ export function EcranDocumentsProduits() {
                     <label className="rig-saisie-champ" style={{ minWidth: 260, flex: '1 1 260px' }}>
                       <span className="rig-saisie-champ__libelle">Adresse du destinataire</span>
                       <input className="rig-saisie-champ__saisie" aria-label="Adresse du destinataire" value={adresse} placeholder="nom@domaine.fr ; ou une liste de diffusion"
-                             onChange={(e) => setAdresse(e.target.value)} />
+                             onChange={(e) => { const v = e.target.value; setEnvoiSaisi((s) => avecChamp(s, 'adresse', v, destinataires)) }} />
                     </label>
                     <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || ligne.courriel.motifNonEnvoyable !== null}
                             title={ligne.courriel.motifNonEnvoyable ?? 'Envoyer le document produit par courriel, maintenant'}
@@ -344,7 +359,12 @@ export function EcranDocumentsProduits() {
                 </div>
               )}
             </>
-          ) : <span className="rig-eg-note">Choisissez un document dans la liste.</span>}
+          ) : (
+            <span className="rig-eg-note" role={vue && commence ? 'status' : undefined}>
+              {vue && commence ? `Le document n° ${choisi} n’est pas dans cette liste, votre saisie l’attend. Changez les critères, ou choisissez-en un autre.`
+                : 'Choisissez un document dans la liste.'}
+            </span>
+          )}
         </section>
 
         {cochees.length > 0 && (

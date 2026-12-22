@@ -197,7 +197,7 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
       {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
           l'echange se deplie dessous sans couvrir la fenetre d'un voile ; au bout
           de la ligne, la roue « Paramètres » et les boutons de la fenetre. */}
-      {v.barre && <BarreJarvitel ecran={ecranOuvert} ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} />}
+      {v.barre && <BarreJarvitel ecran={ecranOuvert} ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} depot={depot} />}
       {/* LA BARRE DES ONGLETS, « comme Brave » : les onglets (glisser pour
           reordonner, hors de la fenetre pour sortir l'onglet sur un autre
           ecran). */}

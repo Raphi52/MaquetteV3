@@ -151,6 +151,7 @@ const lectures = {
   'EcranDemandes.Trouver': () => ({ traitements: [], libellesTraitements: [], etats: [], lignes: [], total: 0, mode: 'demo' }),
   'EcranGenere.Lignes': () => ({ mode: 'exemple', message: null, greffe: null, lignes: [], exemples: [] }),
   'EcranJarvitel.Lire': () => ({ mode: 'serveur', interventions: [] }),
+  'Saisies.Lire': () => [],
 }
 
 // Un seul profil jetable, hors de celui de l'utilisateur, pour l'ensemble des essais.
