@@ -1,5 +1,5 @@
 // LES OBJETS D'OR (conv-3057) : chaque carte et chaque bouton de la barre du bas a son image dans wwwroot/objets/, et
-// aucune image n'y dort. Une image oubliee laisserait un rond vide dans l'application, sans la moindre erreur.
+// aucune image n'y dort. Une image oubliee laisserait un trou dans l'application, sans la moindre erreur.
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'

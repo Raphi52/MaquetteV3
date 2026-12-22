@@ -1,4 +1,4 @@
-// LES OBJETS D'OR DE L'ACCUEIL (/draft conv-3057, 21/12/2026) : un par carte dans son rond, un par bouton de la barre du bas
+// LES OBJETS D'OR DE L'ACCUEIL (/draft conv-3057, 21/12/2026) : un par carte dans son coin, un par bouton de la barre du bas
 // (illustrationsDock.tsx). Des images de wwwroot/objets/, or satiné, émail ivoire et une touche de corail, que teinte.ts
 // repeint au métal et au rouge du thème. Pour en ajouter une : web/outils/decouper-objets.py, qui donne aussi la consigne de
 // dessin. dessins.test.tsx refuse un objet sans son image, et une image que personne ne montre.

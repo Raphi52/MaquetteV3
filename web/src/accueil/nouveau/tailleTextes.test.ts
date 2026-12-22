@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ETROIT, planDe } from './bosse'
+import { ETROIT, planDe } from './carte'
 
-// La taille des textes (la jauge des reglages, conv-3058) : le cadran garde la sienne, le contenu se compte a la sienne.
+// La taille des textes (la jauge des reglages, conv-3058) : le dessin garde la sienne, le contenu se compte a la sienne.
 describe('la place d\'une carte selon la taille des textes', () => {
-  it('des textes plus petits laissent voir plus de lignes, sans bouger le cadran ni le titre', () => {
+  it('des textes plus petits laissent voir plus de lignes, sans bouger le dessin ni le titre', () => {
     const normal = planDe(26, 20), petit = planDe(26, 20, .75)
-    expect([petit.empile, petit.rayon, petit.titre, petit.gauche, petit.haut]).toEqual([normal.empile, normal.rayon, normal.titre, normal.gauche, normal.haut])
+    expect([petit.empile, petit.dessin, petit.titre, petit.gauche, petit.haut]).toEqual([normal.empile, normal.dessin, normal.titre, normal.gauche, normal.haut])
     expect([petit.large, petit.hauteur]).toEqual([normal.large / .75, normal.hauteur / .75])
     expect(petit.comptes.place).toBeGreaterThan(normal.comptes.place)
   })

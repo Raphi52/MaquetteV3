@@ -98,26 +98,29 @@ describe('la grille de widgets', () => {
     expect(w('equipe')).not.toBeNull()
   })
 
-  it('chaque carte du catalogue a son propre objet, dans son rond', () => {
+  it('chaque carte du catalogue a son propre objet, sans rond ni anneau autour', () => {
     const { menu, poses, w } = rendre(), ids = Object.keys(WIDGETS)
     for (const id of ids.filter((id) => !poses().includes(id))) {
       fireEvent.click(menu('Ajouter').find((b) => b.textContent === WIDGETS[id]!.nom)!)
     }
     expect(poses()).toEqual(ids.sort())
-    const objets = ids.map((id) => [...w(id).querySelectorAll<HTMLImageElement>('.na-w__rond > img.na-w__dessin')].map((i) => i.src))
+    const objets = ids.map((id) => [...w(id).querySelectorAll<HTMLImageElement>('.na-w__objet > img.na-w__dessin')].map((i) => i.src))
     expect(objets.map((l) => l.length)).toEqual(ids.map(() => 1))
+    // L'objet est seul dans son coin, et la carte n'a aucun trace a elle (demande du 22/12/2026).
+    for (const id of ids) expect([w(id).querySelector('.na-w__objet')!.children.length, w(id).querySelectorAll(':scope > svg').length], id).toEqual([1, 0])
     expect(new Set(objets.flat()).size).toBe(ids.length)
   })
 
-  it('le contenu garde sa place à droite du rond, et passe dessous quand la carte est étroite', () => {
+  it('le contenu garde sa place à droite du dessin, et passe dessous quand la carte est étroite', () => {
     const { w, redessiner } = rendre()
     for (const id of Object.keys(WIDGETS)) {
       for (const [l, h, empile] of [[2, 2, true], [3, 4, true], [4, 2, false], [12, 6, false]] as const) {
         redessiner(avec({ grille: seul(id, l, h) }))
         const lu = (v: string) => Number(w(id).style.getPropertyValue(`--na-${v}`))
         expect(w(id).classList.contains('na-w--empile'), `${id} ${l} × ${h}`).toBe(empile)
-        // Empilé, le contenu commence sous la bosse ; à côté, il commence après elle.
-        expect(empile ? lu('haut') : lu('gauche'), `${id} ${l} × ${h}`).toBeGreaterThan(2 * lu('rayon') - .82)
+        // Empilé, le contenu commence sous le dessin ; à côté, il commence après lui.
+        expect(empile ? lu('haut') : lu('gauche'), `${id} ${l} × ${h}`).toBeGreaterThan(lu('coin') + lu('dessin'))
+        expect(lu('titre'), `${id} ${l} × ${h}`).toBeGreaterThan(lu('coin') + lu('dessin'))
       }
     }
   })
@@ -230,54 +233,39 @@ describe('ce que montre chaque widget', () => {
   })
 })
 
-describe('le cadran : le tour du rond compte les dossiers et les trie', () => {
-  /** « 3 en retard, 2 bientôt » : ce que dit le rond, dans l'ordre de ses couleurs. */
-  const compte = (carte: HTMLElement) => carte.querySelector('.na-w__rond')!.getAttribute('title')!.split('.')[0]
-  const arcs = (carte: HTMLElement) => [...carte.querySelectorAll<SVGElement>('.na-w__cadran path')]
+describe('les comptes : sous le dessin, les dossiers se comptent par état et se trient', () => {
+  /** « 3 en retard, 2 bientôt » : ce que dit le dessin, du plus pressant au moins pressant. */
+  const compte = (carte: HTMLElement) => carte.querySelector('.na-w__objet')!.getAttribute('title')!.split('.')[0]
   const comptes = (carte: HTMLElement) => [...carte.querySelectorAll('.na-w__comptes > *')].map((e) => e.textContent)
   const taches = liste({ ecran: 'CODE_DEMANDES', total: 7, lignes: [3, 3, 2, 1, 1].map((gravite, i) => ligneWidget({ id: `T${i}`, nom: `TACHE ${i}`, gravite })) })
   const jour = liste({ total: 3, lignes: [ligneWidget({ nom: 'Plaidoirie', gravite: 2, heure: 9 }), ligneWidget({ nom: 'Référés', gravite: 2, heure: 14 }), ligneWidget({ nom: 'Contentieux', repere: 'demain' })] })
 
-  it('chaque état a sa couleur et son nombre, sans jamais compter un dossier de trop', () => {
+  it('chaque état a son nombre, sans jamais compter un dossier de trop', () => {
     const { w, redessiner } = rendre(avec({ grille: seul('taches'), cochees: ['T0'] }, { taches }))
     // Sept tâches, cinq dans la liste, une cochée : les deux qu'elle ne montre pas sont dites à part.
     expect(compte(w('taches'))).toBe('1 en retard, 1 urgente, 2 à faire, 2 de plus')
-    expect([arcs(w('taches')).length, comptes(w('taches'))]).toEqual([4, ['1en retard', '1urgente', '2à faire', '2de plus']])
+    expect(comptes(w('taches'))).toEqual(['1en retard', '1urgente', '2à faire', '2de plus'])
     redessiner(avec({ grille: seul('audiences') }, { audiences: jour }))
     expect(compte(w('audiences'))).toBe('1 bientôt, 1 passée')
     redessiner(avec({ grille: seul('arrivees') }))
-    // Les modes sont déjà détaillés dans la carte : rien sous le rond.
-    expect([compte(w('arrivees')), comptes(w('arrivees'))]).toEqual(['5 Poste, 2 Edi', []])
+    // Les modes sont déjà détaillés dans la carte : rien sous le dessin, et rien à trier.
+    expect([compte(w('arrivees')), comptes(w('arrivees')), w('arrivees').querySelector('button.na-w__objet')]).toEqual(['5 Poste, 2 Edi', [], null])
     redessiner(avec({ grille: seul('actualites') }))
     expect(compte(w('actualites'))).toBe('1 alerte')
   })
 
-  it('pendant la lecture, en panne ou sans rien à compter, le tour est un filet d\'or', () => {
+  it('pendant la lecture, en panne ou sans rien à compter, le dessin ne trie rien', () => {
     const { w } = rendre(avec({ grille: [...seul('delais', 6, 2), { id: 'ordonnances', x: 6, y: 0, l: 6, h: 2 }, { id: 'taches', x: 0, y: 2, l: 6, h: 2 }, { id: 'note', x: 6, y: 2, l: 6, h: 2 }] }, {
       delais: liste({ mode: 'lecture', lignes: [ligneWidget()] }), ordonnances: liste({ mode: 'erreur', lignes: [ligneWidget()] }), taches: liste({}),
     }))
-    for (const id of ['delais', 'ordonnances', 'taches', 'note']) expect([arcs(w(id)).length, w(id).querySelector('.na-w__cadran--vide') !== null, w(id).querySelector('button.na-w__rond')], id).toEqual([0, true, null])
+    for (const id of ['delais', 'ordonnances', 'taches', 'note']) expect([comptes(w(id)), w(id).querySelector('button.na-w__objet')], id).toEqual([[], null])
   })
 
-  it('le contour suit encore sa carte quand les données arrivent après l\'ouverture', () => {
-    const suivis: Element[] = []
-    vi.stubGlobal('ResizeObserver', class { observe(e: Element) { suivis.push(e) } unobserve() { /* rien */ } disconnect() { /* rien */ } })
-    try {
-      const { w, redessiner } = rendre(avec({ grille: seul('taches') }, { taches: liste({ mode: 'lecture' }) }))
-      expect(w('taches').querySelector('button.na-w__rond')).toBeNull()
-      redessiner(avec({ grille: seul('taches') }, { taches }))
-      expect(w('taches').querySelector('button.na-w__rond')).not.toBeNull()
-      const siens = suivis.filter((e) => e.matches('.na-w, .na-w *'))
-      expect(siens.length).toBeGreaterThan(1)
-      expect(suivis.filter((e) => !e.isConnected).map((e) => e.className)).toEqual([])
-    } finally { vi.unstubAllGlobals() }
-  })
-
-  it('viser une couleur ou son nombre la montre ; un clic la garde, un second la lâche, et rien ne s\'ouvre', () => {
+  it('viser un nombre montre ses dossiers ; un clic le garde, un second le lâche, et rien ne s\'ouvre', () => {
     const { w, gestes } = rendre(avec({ grille: seul('taches') }, { taches })), carte = () => w('taches')
-    fireEvent.pointerOver(arcs(carte())[0]!)
+    fireEvent.pointerOver(carte().querySelector('.na-w__comptes button')!)
     expect([carte().dataset.vise, carte().querySelector('.na-w__choix')!.textContent]).toEqual(['3', '2 en retard'])
-    fireEvent.pointerLeave(carte().querySelector('.na-w__rond')!)
+    fireEvent.pointerLeave(carte().querySelector('.na-w__comptes')!)
     expect([carte().dataset.vise, carte().querySelector('.na-w__choix')]).toEqual([undefined, null])
     const bouton = () => carte().querySelectorAll<HTMLElement>('.na-w__comptes button')[1]!
     fireEvent.click(bouton())
@@ -287,13 +275,13 @@ describe('le cadran : le tour du rond compte les dossiers et les trie', () => {
     expect([carte().dataset.vise, gestes()]).toEqual([undefined, []])
   })
 
-  it('au clavier, le rond passe d\'une couleur à la suivante, puis les remontre toutes', () => {
+  it('au clavier, le dessin passe d\'un état au suivant, puis les remontre tous', () => {
     const { w } = rendre(avec({ grille: seul('taches') }, { taches })), vues: (string | undefined)[] = []
-    for (let i = 0; i < 5; i++) { fireEvent.click(w('taches').querySelector('.na-w__rond')!); vues.push(w('taches').dataset.vise) }
+    for (let i = 0; i < 5; i++) { fireEvent.click(w('taches').querySelector('.na-w__objet')!); vues.push(w('taches').dataset.vise) }
     expect(vues).toEqual(['3', '2', '1', '0', undefined])
   })
 
-  it('une couleur gardée qui n\'a plus de dossier ne cache plus rien', () => {
+  it('un état gardé qui n\'a plus de dossier ne cache plus rien', () => {
     const { w, redessiner } = rendre(avec({ grille: seul('taches') }, { taches }))
     fireEvent.click(w('taches').querySelector('.na-w__comptes button')!)
     expect(w('taches').dataset.vise).toBe('3')

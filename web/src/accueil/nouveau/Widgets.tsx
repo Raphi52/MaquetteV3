@@ -11,18 +11,18 @@
 // et le widget lache depassent un peu leur place puis s'y posent. outils/gestes-ressort.json le mesure image par image a la
 // vraie souris.
 //
-// Chaque widget loge son dessin dans une bosse de son coin (/draft conv-3056, « Cadran » ; bosse.ts). Le tour du rond compte
-// ses dossiers par etat : viser une couleur, ou son nombre dessous, efface les autres lignes ; un clic la garde ; un clic sur
-// le dessin passe a la suivante, puis les remontre toutes.
+// Chaque widget pose son dessin dans son coin, sans rond ni anneau autour (demande du 22/12/2026, conv-3058 ; carte.ts). Ses
+// dossiers se comptent dessous, par etat : viser un nombre efface les autres lignes ; un clic le garde ; un clic sur le
+// dessin passe au suivant, puis les remontre tous.
 //
 // Le rangement est calcule ici (grille.ts), le C# ne fait que le retenir (geste « grille », Pont/WidgetsAccueil.cs).
 
-import { Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as EvenementPointeur, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
+import { Component, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as EvenementPointeur, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { IconeMenu } from '../IconeMenu'
 import type { GesteAccueil, NouvelAccueilVue } from '../types'
 import { ajouter, calee, caser, COLONNES, combler, DEPARTS, estValide, glisser, LIGNES, METIERS, retirer, tirer, type Metier, type Place, type Poignee } from './grille'
-import { arcs, AUTOUR, contour, planDe } from './bosse'
+import { planDe } from './carte'
 import { permis, WIDGETS, type Part } from './contenus'
 import { DESSINS } from './dessins'
 import type { Action } from './operations'
@@ -171,31 +171,6 @@ export function Sonnerie({ note: { note, noter }, maintenant, style }: { note: G
 const POIGNEES: Poignee[] = ['n', 's', 'e', 'o', 'ne', 'no', 'so', 'se']
 const place = (p: Place) => ({ '--na-px': p.x, '--na-py': p.y, '--na-pl': p.l, '--na-ph': p.h }) as CSSProperties
 
-/**
- * L'ombre, la matiere et le trait d'une carte partagent un seul trace, refait a chaque taille que le navigateur lui donne :
- * il suit donc la carte image par image pendant le ressort, qui reste celui de la feuille (.na-w, transition). La lueur donne
- * la bosse, son centre et son rayon : elle gonfle un peu quand on vise le dessin ou le titre. Le rond, lui, change d'element
- * quand ses comptes arrivent (un bouton des qu'il trie) : le suivre laissait la bosse sur l'ancien (vu dans l'application).
- */
-function useContour(carte: RefObject<HTMLElement | null>, u: number) {
-  useLayoutEffect(() => {
-    const e = carte.current, lueur = e?.querySelector<HTMLElement>('.na-w__lueur')
-    if (!e || !lueur || typeof ResizeObserver === 'undefined') return
-    const ombre = e.querySelector<SVGElement>('.na-w__ombre')!, traces = e.querySelectorAll('.na-w__ombre path, .na-w__decoupe path, .na-w__trait path')
-    const tailles = new Map<Element, ResizeObserverSize>(), marge = 10 * u
-    const observer = new ResizeObserver((mesures) => {
-      for (const { target, borderBoxSize: [b] } of mesures) if (b) tailles.set(target, b)
-      const { inlineSize: l, blockSize: h } = tailles.get(e)!, d = contour(l, h, parseFloat(getComputedStyle(lueur).left) - AUTOUR * u, tailles.get(lueur)!.inlineSize / 2, u)
-      for (const t of traces) t.setAttribute('d', d)
-      // L'ombre ne passe pas sous la carte : elle salirait le verre.
-      ombre.style.clipPath = `path(evenodd, "M${-marge} ${-marge}H${l + 2 * marge}V${h + 2 * marge}H${-marge}Z${d}")`
-    })
-    observer.observe(e)
-    observer.observe(lueur)
-    return () => observer.disconnect()
-  }, [carte, u])
-}
-
 const cleVisee = (e: SyntheticEvent) => (e.target as Element).closest<HTMLElement>('[data-cle]')?.dataset.cle ?? null
 
 /** Viser une part : la souris la montre, un clic la garde. Une part disparue (plus rien en retard) ne filtre plus rien. */
@@ -223,26 +198,12 @@ function useVisee(parts: readonly Part[], corps: RefObject<HTMLDivElement | null
   }
 }
 
-const EPAISSEUR = .42
-
-/** Le tour du rond. */
-function Cadran({ parts, rayon, visee }: { parts: readonly Part[], rayon: number, visee: Part | null }) {
-  const bord = rayon - .12, r = bord - EPAISSEUR, traces = arcs(parts.map((p) => p.nombre), r)
-  return (
-    <svg className={'na-w__cadran' + (parts.length ? '' : ' na-w__cadran--vide')} viewBox={`${-bord} ${-bord} ${2 * bord} ${2 * bord}`} aria-hidden="true">
-      <circle r={r} />
-      {parts.map((p, i) => <path key={p.cle} data-cle={p.cle} d={traces[i]} className={visee === p ? 'na-w__visee' : visee ? 'na-w__pale' : ''} style={{ stroke: p.teinte }} />)}
-    </svg>
-  )
-}
-
 interface ProprietesCadre {
   ou: Place
-  /** La carte, en unites de la page, et l'unite en pixels. */
+  /** La carte, en unites de la page. */
   large: number
   haut: number
-  u: number
-  /** La taille des textes (1 : normale). Le cadre et le cadran n'en dependent pas : l'interieur en montre plus, ou moins. */
+  /** La taille des textes (1 : normale). Le cadre et le dessin n'en dependent pas : l'interieur en montre plus, ou moins. */
   lettre: number
   vue: NouvelAccueilVue
   heure: number
@@ -256,29 +217,23 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ ou, large, haut, u, lettre, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+const Cadre = memo(function Cadre({ ou, large, haut, lettre, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
   const { id } = ou, w = WIDGETS[id]!, { dessin } = DESSINS[id]!, plan = planDe(large, haut, lettre)
-  const carte = useRef<HTMLElement>(null), corps = useRef<HTMLDivElement>(null)
-  useContour(carte, u)
+  const corps = useRef<HTMLDivElement>(null)
   const parts = w.parts?.(vue, heure) ?? [], { visee, gardee, survol, choisir } = useVisee(parts, corps)
   const mini = large / lettre < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, ligne = (large - plan.titre - 1.05) / lettre
   // « exemple » s'efface quand il ne resterait plus assez de ligne pour le titre.
   const exemple = !mini && w.exemple?.(vue) && w.court.length * .5 + (nombre === null ? 0 : 2.2) + 4.1 <= ligne
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
   const nom = w.nom.length * .59 > ligne - (nombre === null ? 0 : 2.8) - (exemple ? 4.2 : 0) - (enTete ? 7 : 0) ? w.court : w.nom
-  // Sous le rond, les comptes ; s'ils ne tiennent pas tous, les plus pressants.
+  // Sous le dessin, les comptes ; s'ils ne tiennent pas tous, les plus pressants.
   const comptes = w.comptes === false ? [] : parts.slice(0, plan.comptes.place), detail = parts.map((p) => `${p.nombre} ${p.nom}`).join(', ')
-  const rond = <><Cadran parts={parts} rayon={plan.rayon} visee={visee} />{dessin}</>
   return (
-    <section ref={carte} className={'na-w' + (plan.empile ? ' na-w--empile' : '') + (prise ? ` na-w--${prise}` : '')} data-widget={id} data-vise={visee?.cle} aria-label={w.nom}
-             style={{ ...place(ou), '--na-rayon': plan.rayon, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut } as CSSProperties}>
-      <svg className="na-w__ombre" aria-hidden="true"><path /></svg>
-      <svg className="na-w__decoupe" width="0" height="0" aria-hidden="true"><mask id={`bosse-${id}`} maskUnits="userSpaceOnUse" x="0" y="0" width="9999" height="9999"><path /></mask></svg>
-      <div className="na-w__fond" style={{ mask: `url(#bosse-${id})` }}><i className="na-w__lueur" /></div>
-      <svg className="na-w__trait" aria-hidden="true"><path /></svg>
-      {parts.length > 1
-        ? <button type="button" className="na-w__rond" title={`${detail}. Clique une couleur pour ne garder qu'elle.`} aria-label={`${w.nom} : ${detail}. Ne garder qu'un état`} aria-pressed={gardee !== null && visee?.cle === gardee} {...survol} onClick={choisir}>{rond}</button>
-        : <span className="na-w__rond" title={detail}>{rond}</span>}
+    <section className={'na-w' + (plan.empile ? ' na-w--empile' : '') + (prise ? ` na-w--${prise}` : '')} data-widget={id} data-vise={visee?.cle} aria-label={w.nom}
+             style={{ ...place(ou), '--na-coin': plan.coin, '--na-dessin': plan.dessin, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut } as CSSProperties}>
+      {parts.length > 1 && w.comptes !== false
+        ? <button type="button" className="na-w__objet" title={`${detail}. Clique pour n'en garder qu'un état, puis le suivant.`} aria-label={`${w.nom} : ${detail}. Ne garder qu'un état`} aria-pressed={gardee !== null && visee?.cle === gardee} onClick={choisir}>{dessin}</button>
+        : <span className="na-w__objet" title={detail}>{dessin}</span>}
       <header>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}
                 onClick={() => w.ouvrir && agir(w.ouvrir(vue))} onKeyDown={(e) => auClavier(e, id)}>
@@ -329,16 +284,16 @@ const SEUIL = 5
 const REBOND = 600
 interface Prise { id: string, poignee: Poignee | null, /** Au pixel, sous la souris. */ flottante: Place, /** Ou chacun ira. */ places: Place[] }
 
-/** La taille de la grille, en unites de la page, et l'unite en pixels ; celles de la maquette tant que rien n'est mesure (jsdom). */
+/** La taille de la grille, en unites de la page ; celle de la maquette tant que rien n'est mesure (jsdom). */
 function useTaille(zone: React.RefObject<HTMLDivElement | null>) {
-  const [taille, mesurer] = useState({ large: 67.2, haut: 28, u: 16 })
+  const [taille, mesurer] = useState({ large: 67.2, haut: 28 })
   useEffect(() => {
     const e = zone.current
     if (!e || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
       // La marge entre deux widgets vaut une unite : c'est elle qui donne l'unite en pixels.
       const u = parseFloat(getComputedStyle(e).columnGap) || 0
-      if (u > 0 && e.clientWidth > 0) mesurer({ large: Math.round(e.clientWidth / u * 10) / 10, haut: Math.round(e.clientHeight / u * 10) / 10, u })
+      if (u > 0 && e.clientWidth > 0) mesurer({ large: Math.round(e.clientWidth / u * 10) / 10, haut: Math.round(e.clientHeight / u * 10) / 10 })
     })
     observer.observe(e)
     return () => observer.disconnect()
@@ -367,10 +322,10 @@ class Rangement extends Component<{ ordre: string, zone: RefObject<HTMLDivElemen
 
   override componentDidUpdate(_: unknown, __: unknown, releve: Releve | null) {
     for (const e of releve ? this.props.zone.current?.querySelectorAll<HTMLElement>('[data-widget]') ?? [] : []) {
-      // Detache, il rejoue son arrivee (ses seules animations CSS, .na-w) ; reste en place, son mouvement continue tout seul.
-      const de = releve!.get(e.dataset.widget!), arrivee = e.getAnimations?.({ subtree: true }).filter((a) => 'animationName' in a) ?? []
-      if (!de || !arrivee.length) continue
-      for (const a of arrivee) a.finish()
+      // Detache, il rejoue son arrivee (sa seule animation CSS, .na-w) ; reste en place, son mouvement continue tout seul.
+      const de = releve!.get(e.dataset.widget!), arrivee = e.getAnimations?.().find((a) => 'animationName' in a)
+      if (!de || !arrivee) continue
+      arrivee.finish()
       const lache = e.dataset.widget === this.props.pose
       e.animate([de, releverUn(e)], { duration: lache ? 460 : 420, easing: lache ? 'cubic-bezier(.3, 1.9, .5, 1)' : 'cubic-bezier(.34, 1.32, .64, 1)' })
     }
@@ -441,13 +396,13 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lett
   const lecture = [...places].sort((a, b) => a.y - b.y || a.x - b.x)
   const arrondi = (n: number) => Math.round(n * 10) / 10
   return (
-    <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '') + (prise || pose ? ' na-grille--bouge' : '')} onPointerDown={appuyer}>
+    <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '')} onPointerDown={appuyer}>
       {visee && <s className="na-grille__place" style={place(visee)} aria-hidden="true" />}
       <Rangement ordre={lecture.map((p) => p.id).join()} zone={zone} pose={pose}>
       {lecture.map(({ id }) => {
         const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
         return (
-          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} u={taille.u} lettre={lettre} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} lettre={lettre} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,
