@@ -28,6 +28,7 @@ import { SaisieCourante, SaisieDeLEcran, montrerSaisie } from '../brouillons'
 import { HabitDesListes } from '../composants/ListeModerne'
 import { AideTouchesEcran } from '../ecrans/EcranCorrespondances'
 import { Aiguillage } from './Aiguillage'
+import { Reprise } from './Reprise'
 import type { GestePlan, ProcVue } from './types'
 import { EcranVisible } from './visibilite'
 
@@ -81,10 +82,7 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false, s
             </button>
           )}
           {montrerAvis && (
-            <span className="rig-proc__reprise rig-panneau" role="status">
-              {avis}
-              <button type="button" onClick={() => repartir(tenue)}>Repartir à vide</button>
-            </span>
+            <Reprise texte={avis} repartir={() => repartir(tenue)} className="rig-panneau" />
           )}
         </div>
       )}

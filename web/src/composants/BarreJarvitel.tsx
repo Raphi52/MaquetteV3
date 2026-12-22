@@ -27,7 +27,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { flushSync } from 'react-dom'
 import { IconeHaut } from '../accueil/nouveau/illustrationsBarre'
 import { arreter, type GesteIle } from '../accueil/types'
+import { SaisieCourante, useBrouillon } from '../brouillons'
 import { appeler, ecouter } from '../pont'
+import { useSaisieAPart } from '../saisieAPart'
+import type { DepotSaisies } from '../saisies'
 import { ecouterEchapDabord } from '../plan/clavier'
 import { BoutonsFenetre } from './BoutonsFenetre'
 import { ChatJarvitel, type DemandeJarvitel, type RepriseJarvitel } from './ChatJarvitel'
@@ -39,6 +42,8 @@ export interface ProprietesBarreJarvitel {
   /** L'ecran ouvert sous la barre : l'echange part de lui. */
   ecran: EcranOuvert
   geste: (g: GesteIle) => void
+  /** Les saisies gardees (Application.tsx) ; null : pas encore lues, ou rien ne les garde. */
+  depot?: DepotSaisies | null
 }
 
 interface Echange {
@@ -73,8 +78,13 @@ async function capturer(): Promise<string | null> {
   catch { return null }
 }
 
-export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
-  const [saisie, setSaisie] = useState('')
+/** La question commencee survit a la fermeture du programme (plan-faba250a, lot 9) : elle revient dans le champ, et ne part que si l'agent l'envoie. */
+export function BarreJarvitel({ depot = null, ...barre }: ProprietesBarreJarvitel) {
+  return <SaisieCourante.Provider value={useSaisieAPart(depot, 'BARRE_JARVITEL')}><Barre {...barre} /></SaisieCourante.Provider>
+}
+
+function Barre({ ecran, geste }: Omit<ProprietesBarreJarvitel, 'depot'>) {
+  const [saisie, setSaisie] = useBrouillon('question', '')
   const [echange, setEchange] = useState<Echange | null>(null)
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
   const [historique, setHistorique] = useState(false)
@@ -169,12 +179,12 @@ export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
   }
 
   return (
-    <div className="rig-jarvitel rig-panneau rig-panneau--groupe" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
+    <div className="rig-jarvitel rig-panneau rig-panneau--groupe" data-saisie-tenue="" onMouseDown={() => geste({ nom: 'deplacer', valeur: null })}>
       <div className="rig-jarvitel__zone" onMouseDown={arreter}>
         <form className="rig-jarvitel__champ" onSubmit={envoyer}>
           {/* La bulle et son etincelle, dessinees pour la barre du haut (illustrationsBarre.tsx, conv-3004). */}
           <IconeHaut cle="Jarvitel" classe="rig-jarvitel__etoile" />
-          <input className="rig-jarvitel__saisie" type="text" value={saisie} maxLength={PHRASE_AU_PLUS}
+          <input className="rig-jarvitel__saisie" type="text" value={ferme ? '' : saisie} maxLength={PHRASE_AU_PLUS}
                  aria-label="Écrire à Jarvitel" autoComplete="off" spellCheck disabled={ferme}
                  placeholder={ferme ? INDISPONIBLE : 'Une question, un problème ? Écrivez à Jarvitel…'}
                  title={ferme ? 'Jarvitel répond quand RIG est relié à son serveur.' : undefined}
@@ -190,7 +200,8 @@ export function BarreJarvitel({ ecran, geste }: ProprietesBarreJarvitel) {
         {echange && (
           <section className="rig-jarvitel__panneau rig-panneau" role="dialog" aria-label="Jarvitel">
             <ChatJarvitel key={echange.numero} ecran={echange.ecran} capture={echange.capture} demande={demande}
-                          reprise={echange.reprise} confirmations={confirmations} decidee={decidee} fermer={fermer} />
+                          reprise={echange.reprise} confirmations={confirmations} decidee={decidee}
+                          nonParti={texte => setSaisie(avant => avant || texte)} fermer={fermer} />
           </section>
         )}
         {historique && !echange && (

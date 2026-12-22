@@ -2,7 +2,8 @@
 // chaque famille et chaque geste a son image dans CHAQUE jeu de wwwroot/objets/ (jeux.ts, conv-3066), et aucune image n'y dort. Une image oubliee laisserait un trou dans l'application, sans
 // la moindre erreur.
 
-import { closeSync, fstatSync, openSync, readdirSync, readSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -29,10 +30,22 @@ const dossier = join(import.meta.dirname, '../../../../wwwroot/objets')
 const image = (id: string) => render(DESSINS[id]!.dessin).container.querySelector('img')!
 const fichiers = JEUX.flatMap((j) => readdirSync(join(dossier, j.code)).map((f) => `${j.code}/${f}`))
 
-// L'en-tete d'une image (30 octets) et son poids, sans lire le reste : elles sont pres de mille.
-const enTete = (f: string) => {
-  const o = Buffer.alloc(30), h = openSync(join(dossier, f), 'r')
-  try { readSync(h, o, 0, 30, 0); return { o, poids: fstatSync(h).size } } finally { closeSync(h) }
+// LES IMAGES SE LISENT DANS LA BASE DE GIT, pas sur le disque : dans une copie neuve du depot, l'antivirus examine chaque fichier a sa
+// premiere ouverture, meme pour 30 octets (683 images le 22/12/2026, poste charge : 54 a 130 s sur le disque, 3,4 s par git). Seule une
+// image modifiee ou pas encore suivie se lit sur le disque.
+const lireLesImages = () => {
+  const git = (args: string[], input = '') => execFileSync('git', args, { cwd: dossier, input, maxBuffer: 1 << 28, windowsHide: true })
+  const surDisque = new Set(git(['ls-files', '-z', '-m', '-o']).toString().split('\0'))
+  const suivies = git(['ls-files', '-z', '-s']).toString().split('\0').filter(Boolean).map((l) => /^\d+ (\S+) \d\t(.+)$/.exec(l)!)
+  const lot = git(['cat-file', '--batch'], suivies.map(([, sha]) => `${sha}\n`).join('')), parGit = new Map<string, Buffer>()
+  let i = 0
+  for (const [, , f] of suivies) {
+    // « <sha> blob <taille> », le contenu, un saut de ligne.
+    const debut = lot.indexOf('\n', i) + 1, fin = debut + Number(lot.toString('latin1', i, debut).split(' ')[2])
+    parGit.set(f!, lot.subarray(debut, fin))
+    i = fin + 1
+  }
+  return fichiers.map((f) => [f, (surDisque.has(f) ? undefined : parGit.get(f)) ?? readFileSync(join(dossier, f))] as const)
 }
 
 describe('les objets de l\'accueil', () => {
@@ -49,15 +62,12 @@ describe('les objets de l\'accueil', () => {
   })
 
   it('les images sont des webp transparents, carres et legers', () => {
-    for (const f of fichiers) {
-      const { o, poids } = enTete(f)
+    for (const [f, o] of lireLesImages()) {
       // L'en-tete etendu (VP8X) : le drapeau de transparence, puis la largeur et la hauteur moins un, sur trois octets.
       expect([o.toString('latin1', 8, 16), o[20]! & 0x10, o.readUIntLE(24, 3) + 1, o.readUIntLE(27, 3) + 1], f).toEqual(['WEBPVP8X', 0x10, 288, 288])
-      expect(poids, f).toBeLessThan(30_000)
+      expect(o.length, f).toBeLessThan(30_000)
     }
-    // Sur une copie neuve du depot, l'antivirus examine chaque image a sa premiere ouverture : 45 ms l'une, 30 s pour 683 (mesure du
-    // 22/12/2026, lues ensemble ou une par une). Les fois suivantes, 0,1 s.
-  }, 120_000)
+  }, 60_000)
 
   it('un objet ne se tire pas a la souris (c\'est la carte qu\'on deplace) et ne dit rien au lecteur d\'ecran', () => {
     expect([image('delais').draggable, image('delais').alt, image('delais').className]).toEqual([false, '', 'na-w__dessin'])

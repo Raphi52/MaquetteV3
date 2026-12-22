@@ -77,24 +77,28 @@ function Close-Application {
     $processus = Get-Process -Id $app -ErrorAction SilentlyContinue
     if ($Plantage -and $processus) {
         if ($processus.Path -ne (Join-Path $sortie 'RigV3Desktop.exe')) { throw "Le processus $app n'est pas l'application de cette copie : rien n'est arrete." }
-        $processus.Kill(); $null = $processus.WaitForExit(10000)
+        $processus.Kill(); $null = $processus.WaitForExit(90000)
     }
-    $rendu = & powershell -NoProfile -File (Join-Path $scripts 'hdesk-fermer.ps1') -Id $Id -Conversation $Fil -DelaiDouxSecondes 20 | ConvertFrom-Json
-    if (-not $rendu.ferme) { throw "L'application de $Id ne s'est pas fermee : $($rendu.erreur)" }
+    $rendu = Close-Bureau -DelaiDoux 20
     if ($Plantage) { Write-Host "Application $app tuee d'un coup." }
     elseif ($rendu.forces -contains $app) { throw "L'application $app ne s'est pas fermee d'elle-meme en 20 s : arretee de force." }
     else { Write-Host "Application $app fermee normalement." }
 }
 
+# Referme le bureau cache et rend ce qu'a fait le PREMIER passage (ce qui s'est ferme de soi-meme). Windows met jusqu'a 74 s a liberer un
+# Chrome ou un WebView2 deja arrete quand le poste manque de memoire (mesure le 22/12/2026, conv-3074 ; code 6 de hdesk-fermer) : on repasse.
+function Close-Bureau([int]$DelaiDoux = 5) {
+    $limite = (Get-Date).AddSeconds(120)
+    do {
+        $rendu = & powershell -NoProfile -File (Join-Path $scripts 'hdesk-fermer.ps1') -Id $Id -Conversation $Fil -DelaiDouxSecondes $DelaiDoux | ConvertFrom-Json
+        if (-not $premier) { $premier = $rendu }
+    } until ($rendu.ferme -or -not $rendu.survivants -or (Get-Date) -gt $limite)
+    if (-not $rendu.ferme) { throw "Le bureau cache $Id ne s'est pas referme : $($rendu.erreur)" }
+    return $premier
+}
+
 function Close-Verification {
-    if (Test-Path (Join-Path $env:LOCALAPPDATA "autowin-hdesk\$Id.json")) {
-        # Deux passages : un processus WebView2 met parfois quelques secondes a mourir apres son arret (code 6, mesure le 17/12/2026).
-        foreach ($essai in 1, 2) {
-            & powershell -NoProfile -File (Join-Path $scripts 'hdesk-fermer.ps1') -Id $Id -Conversation $Fil | Out-Null
-            if ($LASTEXITCODE -eq 0) { break }
-        }
-        if ($LASTEXITCODE -ne 0) { throw "Le bureau cache $Id ne s'est pas referme (code $LASTEXITCODE)." }
-    }
+    if (Test-Path $fiche) { $null = Close-Bureau }
     if (Test-Path $note) { & (Join-Path $PSScriptRoot 'donnees-dev.ps1') -Arreter -Port ([int](Get-Content $note)) }
     if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
 }

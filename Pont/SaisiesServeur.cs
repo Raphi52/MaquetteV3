@@ -107,6 +107,13 @@ public sealed class SaisiesServeur
 
     public SaisieDuPoste[] Toutes() { lock (verrou) return [.. saisies.Values]; }
 
+    /// <summary>Une saisie gardee, pour ce que le C# tient lui-meme (Pont/PlanTravailSaisies.cs) ; null : rien.</summary>
+    public static SaisieDuPoste? Prendre(string ecran, string contexte)
+    {
+        var depot = Actif;
+        lock (depot.verrou) return depot.saisies.GetValueOrDefault(new(ecran, contexte));
+    }
+
     /// <summary>L'etat d'une saisie, depose par une page a chaque changement ; <paramref name="contenu"/> null : finie, videe ou abandonnee.</summary>
     /// <param name="toutDeSuite">Une partie vient d'etre enregistree : l'ancien etat ne doit pas revenir apres un plantage.</param>
     [JSInvokable("Saisies.Deposer")]

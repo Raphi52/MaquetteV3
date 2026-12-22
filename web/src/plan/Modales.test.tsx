@@ -53,6 +53,21 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['destinataire', 'g'], ['message', '1']])
   })
 
+  // Plan-faba250a, lot 8 : une saisie revenue le dit, et « Repartir à vide » la remet a neuf (le contenu est tenu par le C#).
+  it('Écrire et Envoyer par mail : une saisie revenue le dit et propose de repartir à vide ; sinon rien de plus', () => {
+    const { plan, gestes } = geste()
+    const mail = { libelle: 'Kbis', destinataires: [], messages: ['Transmission'], message: 0, corps: '', destinataire: 'a@exemple.fr', peutEnvoyer: true, reprise: null }
+    const courrier = { numero: 1, libelle: 'Courrier', dossier: 'ZEIT', libre: false, destinataire: '', adresse: '', texte: '', canal: 'courrier',
+                       courriel: '', modeleCourriel: '', modelesCourriel: [], reprise: null }
+    const { container, rerender } = render(<><EnvoiMail plan={plan} vue={mail} /><EcritureCourrier plan={plan} vue={courrier} /></>)
+    expect(container.querySelector('[role=status]')).toBeNull()
+    const texte = 'Votre saisie du 22/12 à 14 h 05 est revenue.'
+    rerender(<><EnvoiMail plan={plan} vue={{ ...mail, reprise: texte }} /><EcritureCourrier plan={plan} vue={{ ...courrier, reprise: texte }} /></>)
+    expect([...container.querySelectorAll('[role=status]')].map((e) => e.textContent)).toEqual([texte + 'Repartir à vide', texte + 'Repartir à vide'])
+    for (const b of container.querySelectorAll('[role=status] button')) fireEvent.click(b)
+    expect(gestes()).toEqual([['mailRepartir', null], ['courrierRepartir', null]])
+  })
+
   // Lot 24 du plan-78e3a1ea (TRA-013) : la fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire -- destinataire, adresse, canal ;
   // le courriel ne montre son adresse et son modele que choisi ; « Écrire » part au C#, le voile ferme.
   it('Écrire un courrier : destinataire et adresse de la page, canal courrier puis courriel (adresse, modele), Écrire', () => {
