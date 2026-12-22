@@ -19,11 +19,15 @@ l'état final du plan (lots 39 à 44 dedans ; `main` a 10 commits d'avance sur `
 `run-9c4b1ae08dfd-1`, partie de 6afe2d88 sans aucun changement de code. Le § 1 (comment elle a été jouée, totaux, tableau des rouges)
 et le verdict ci-dessous sont à cet état ; les § 1.2, 1.4 et 1.5 gardent l'historique des lots 38 et 42.
 
+**Mis à jour au lot 47** (fil `conv-973`, 22/12/2026, 20:36-21:05) : **le parcours de bout en bout, du pli reçu au courriel envoyé, est
+rejoué à l'écran sur `main` 7f9d4ac9** (lot 46 dedans), sur un dossier dont l'adresse est dans `rcs.Adresse`, palette (Ctrl+K) comprise
+(§ 4.0) ; la cause de l'adresse absente de 2026B00914 est établie (§ 4.0) ; `ParcoursCompletCheck` et `.\compiler.ps1` rejoués sur ce sha.
+
 ## Verdict : partiel
 
 **Tenu**
-- `.\compiler.ps1` : **code 0** (application, serveur, écrans React) sur 6afe2d88 (lot 45, 19:51) ; avant : sur 9d292089 (lot 38, 10:49),
-  sur f709366d avec les corrections du § 1.4 (13:38), sur d5774f95 (lot 42, 16:44).
+- `.\compiler.ps1` : **code 0** (application, serveur, écrans React) sur 7f9d4ac9 (lot 47, 20:55) et sur 6afe2d88 (lot 45, 19:51) ; avant :
+  sur 9d292089 (lot 38, 10:49), sur f709366d avec les corrections du § 1.4 (13:38), sur d5774f95 (lot 42, 16:44).
 - `.\tests.ps1` complet **rejoué en entier** sur **6afe2d88** (lot 45) : 114 bancs .NET, `WebVitest`, `NodeOutils`, seul sur le SQL de dev
   (§ 1.1). **Code 1 : 12 bancs rouges sur 114** (102 verts) ; `WebVitest` **2 444 tests, code 0** ; `NodeOutils` **22 tests, code 0**. Chaque
   rouge a sa cause prouvée et le nom de qui peut la lever (§ 1.3). **Aucun n'est causé par le code de ce plan** : rien n'était à corriger.
@@ -42,7 +46,15 @@ et le verdict ci-dessous sont à cet état ; les § 1.2, 1.4 et 1.5 gardent l'hi
   **256 critères déclarés, 256 cités** par un banc ; TRA-015 est faite sur des bancs verts depuis le lot 39 (§ 2) ; même résultat aux lots 42
   et 45 (6afe2d88). Le script ne lit plus les binaires des bancs (`binverif`), même résultat (§ 2).
 - Lots 32 à 37 (réunion d'origin, modèle `sed`/`tra`, identité du greffe, heure du greffe, verrous, étiquettes) livrés avec leurs preuves
-  (§ 3) ; parcours de bout en bout joué à l'écran (lots 18, 24, 31 ; § 4) ; 176 captures de ce plan au dépôt, toutes citées (§ 5).
+  (§ 3) ; 197 captures de ce plan au dépôt (§ 5).
+- **Le parcours de bout en bout, rejoué à l'écran au lot 47 sur `main` 7f9d4ac9** (lot 46 dedans ; application et serveur de cette copie,
+  bureau caché, agent `adminjouguet`, `RIGV3_ETAT` copié), sur **2024B00408 BANDE JAUNE GROUPE**, dont l'adresse est dans `rcs.Adresse` :
+  pli enregistré (D2635600005), demande rattachée à l'affaire 5516223, dossier trouvé par la palette (Ctrl+K) et ouvert, « Courrier Divers
+  RCS » avec l'adresse du destinataire remplie (13 Avenue Louis Bonnet Eymard 38700 CORENC), canal Courriel sur
+  `parcours.lot47@exemple.invalid`, courrier écrit (D2635600006, édition 4454840, PDF à cette adresse), « Documents produits », « Envoyer par
+  courriel » (hors production : `.eml` dans la boîte de dépôt, aucun courriel n'a quitté le poste) ; 14 captures lues, base relue à chaque
+  étape (§ 4.0). Les parcours d'avant (lots 18, 24, 31 : § 4.1 à 4.3) l'ont été sur 2026B00914, avant d3fe8fcf ; ce dossier n'a plus
+  d'adresse depuis (cause au § 4.0).
 - **La copie de dev partagée est prête à l'emploi** (lot 42, § 1.5) : `rcs.Personne` 11 564, `rcs.Identite` 11 578, `rcs.Adresse`
   61 642, `rcs.ReglageDiligence` 228 ; `ref.DateTravail` 12 lignes, avec les 7 libellés que porte RIG_DEV ; l'outil d'import en contrôle
   seul : `ref` sans écart, entreprises, adresses et personnes sans écart. Le banc qui la défaisait (`AnalyseDcaStockageCheck`) ne joue
@@ -55,6 +67,9 @@ et le verdict ci-dessous sont à cet état ; les § 1.2, 1.4 et 1.5 gardent l'hi
   VidiGED (R. VILAIN et arthur.lepley), d'écrans d'autres plans (lots Expresso, plan-2e5c5f29) et du carnet absent (§ 1.3).
 - L'import « seulement les nouveaux » de `donnees-dev.ps1` laisse des trous dans une copie déjà importée (une colonne remise, des
   lignes ajoutées) : réparé pour `ref.DateTravail` au lot 42, 21 écarts restent (§ 1.5, § 6).
+- Les fiches que la V3 a écrites dans `rec.*` après la copie V2 du 04/12 (31 dossiers, 32 entreprises, 165 adresses de la copie partagée)
+  n'ont ni identité dans `rcs.Identite` ni adresse dans `rcs.Adresse` : 2026B00914 affiche « Adresse non renseigné » et sa fenêtre
+  « Écrire » propose une adresse vide (§ 4.0). Code d'origin (RCS-003/004, d3fe8fcf) : R. VILAIN.
 - SED-012 et SED-014 : aucun critère, aucun lot, aucun banc ; le carnet `R\carnet` est absent de ce poste (§ 2, § 6).
 
 ## 1. La suite complète (lot 45, sur 6afe2d88 ; historique des lots 38 et 42)
@@ -261,7 +276,7 @@ L'écran de tenue des listes (« Tables de référence », PROC_GTABREF, TRA-022
 (`Pont\MenuAccueil.cs:587`, liste `Retires`) et aucune page n'appelle la route de tenue. La liste se voit dans la saisie d'adresse, comme
 au lot 40. Vu en chemin : le dossier 2026B00914 (LOT56D GRILLE CONSEIL, créé par un lot le 14/12) affiche « Adresse non renseigné » ;
 son adresse n'est pas dans `rcs.Adresse` (hypothèse : écrite par l'application après la copie, donc absente de la copie V2 que l'import
-lit). Captures : [`lot42-01-accueil-clair`](captures/lot42-01-accueil-clair.png), [`lot42-02-dossier-rcs-adresse-clair`](captures/lot42-02-dossier-rcs-adresse-clair.png), [`lot42-03-rapprochement-entreprises-clair`](captures/lot42-03-rapprochement-entreprises-clair.png), [`lot42-04-dates-travail-clair`](captures/lot42-04-dates-travail-clair.png), [`lot42-05-liste-ref-communes-clair`](captures/lot42-05-liste-ref-communes-clair.png), [`lot42-06-accueil-sombre`](captures/lot42-06-accueil-sombre.png), [`lot42-07-dossier-rcs-adresse-sombre`](captures/lot42-07-dossier-rcs-adresse-sombre.png), [`lot42-08-rapprochement-entreprises-sombre`](captures/lot42-08-rapprochement-entreprises-sombre.png), [`lot42-09-dates-travail-sombre`](captures/lot42-09-dates-travail-sombre.png), [`lot42-10-liste-ref-communes-sombre`](captures/lot42-10-liste-ref-communes-sombre.png).
+lit ; **vérifiée au lot 47**, cause et qui la lève au § 4.0). Captures : [`lot42-01-accueil-clair`](captures/lot42-01-accueil-clair.png), [`lot42-02-dossier-rcs-adresse-clair`](captures/lot42-02-dossier-rcs-adresse-clair.png), [`lot42-03-rapprochement-entreprises-clair`](captures/lot42-03-rapprochement-entreprises-clair.png), [`lot42-04-dates-travail-clair`](captures/lot42-04-dates-travail-clair.png), [`lot42-05-liste-ref-communes-clair`](captures/lot42-05-liste-ref-communes-clair.png), [`lot42-06-accueil-sombre`](captures/lot42-06-accueil-sombre.png), [`lot42-07-dossier-rcs-adresse-sombre`](captures/lot42-07-dossier-rcs-adresse-sombre.png), [`lot42-08-rapprochement-entreprises-sombre`](captures/lot42-08-rapprochement-entreprises-sombre.png), [`lot42-09-dates-travail-sombre`](captures/lot42-09-dates-travail-sombre.png), [`lot42-10-liste-ref-communes-sombre`](captures/lot42-10-liste-ref-communes-sombre.png).
 
 **Le rejeu**, 16:26-16:51, avec les commandes de `tests.ps1`, un banc à la fois, aucun autre `*Check` sur le poste (journaux
 `%TEMP%\l42\rejeu\`) :
@@ -366,6 +381,83 @@ qui cite TRA-014 CA01 est verte.
 
 ## 4. Le parcours de bout en bout, à l'écran
 
+### 4.0 Lot 47 (22/12/2026, 20:40-20:55) : sur `main` 7f9d4ac9, un dossier qui a son adresse dans `rcs.Adresse`
+
+**Pourquoi rejoué.** Objection du juge final : le parcours n'avait pas été rejoué à l'écran depuis le lot 31 (20a35345, 22/12 05:20). À
+06:26, d3fe8fcf (R. VILAIN) a déplacé la lecture de l'adresse vers `rcs.Adresse` (`Serveur\Socle\EcransMain\LectureDossier.cs:67`,
+`Serveur\Socle\EcransGeneres\DestinataireDossierV2.cs:100-107`), et le dossier de ce parcours, 2026B00914, n'y a pas d'adresse.
+
+**Sha joué : `main` 7f9d4ac9** (lot 46 dedans ; `git -C D:\Sources\MaquetteV3 rev-parse main` = 7f9d4ac9 au début et à la fin), dans la
+copie `run-6f400f879f2c-1` partie de ce sha, sans aucun changement de code. `.\verifier-copie.ps1 -Compte adminjouguet -Fil conv-973 -Id
+run-run-6f400f879f2c-1 -Theme clair` (20:40, code 0) : application compilée depuis cette copie, serveur de la copie sur le port 5101
+(« code 7f9d4ac », base commune `rigv3_rep_dev_commun_20261204_111846`, greffe 3801), bureau caché, `RIGV3_ETAT` copié, agent
+`adminjouguet` (pas arthur.lepley), aucun droit ajouté ni retiré, hors de 02:00-06:00. La fenêtre du bureau caché n'a que 540 px de large :
+la page est rendue à 1 600 × 1 000 et pilotée par une seule session de débogage du WebView2 (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`,
+port 9347) ; clics, frappe, Ctrl+K et Entrée sont envoyés à la page comme une souris et un clavier.
+
+**Le dossier, vérifié en lecture seule avant de commencer** : 2024B00408 (`rec.DossierRcs` 198449, type B1, `rcs.Identite` 225569
+BANDE JAUNE) ; siège SPM 481221 et établissement EPM 481222 non supprimés, adresse 658808 = « 13 AV Louis Bonnet Eymard 38700 CORENC »
+**dans `rcs.Adresse`** (et dans `rec.Adresse`) ; présent dans la copie V2 et dans RIG_DEV. Point de départ en base : journal 31497,
+demande 7088274, édition 4454839, `sed.CourrielDocument` 3 lignes, `v2.DEMANDE_EDITION_EMAIL` 2444 ; boîte de dépôt des courriels :
+302 fichiers.
+
+| Étape | Geste | Ce que l'écran a dit | Relu en base (lecture seule) | Capture |
+| --- | --- | --- | --- | --- |
+| 1 pli | accueil, widget « Arrivées » → « Arrivée du courrier » → « Enregistrer un pli » : Poste, « Dépôt des comptes annuels », « BANDE JAUNE comptes 2025 - parcours lot 47 », 2024B00408 → « Enregistrer » | « Pli n°A2635600005 enregistré (Poste, 22/12/2026) : demande D2635600005 créée, demande d'arrivée D2635600004. » | D2635600005 (7088276) : DCA (catégorie 892), état Q, dossier 198449, arrivée 7098276, affaire 5516348 ; D2635600004 état V ; journal 31498-31500 | [01](captures/lot47-parcours-01.png), [02](captures/lot47-parcours-02.png) |
+| 2 rattacher | palette → écran « Demandes » → D2635600005 cochée → « Rattacher à une affaire… » ; n° de demande D2634500020 (un DCA du même dossier) → « Rechercher » → « Rattacher » → « Oui » | « 1 affaire trouvée » (5516223, créée le 11/12/2026, facture V3-26-000074) ; « Rattacher la demande D2635600005 à l'affaire 5516223 ? » ; « Demande D2635600005 rattachée à l'affaire 5516223 (elle était dans l'affaire 5516348). » ; la ligne dit « Déjà ici » | `DMND_ID_AFFRE` 5516348 → **5516223** ; journal 31501 (« Recherche d'affaire », a modifié) | [03](captures/lot47-parcours-03.png), [04](captures/lot47-parcours-04.png), [05](captures/lot47-parcours-05.png), [06](captures/lot47-parcours-06.png), [07](captures/lot47-parcours-07.png) |
+| palette | accueil, **Ctrl+K**, « 2024B00408 » | « Le plus urgent d'abord 1 : 2024B00408 BANDE JAUNE GROUPE — Affaire RCS · SIREN 984398883 » ; « Dans le greffe DEV 41 » ; « Ouvrir l'affaire — Entrée » | lecture seule | [08](captures/lot47-parcours-08.png) |
+| 3 dossier | Entrée | « 2024B00408 BANDE JAUNE GROUPE » ; bandeau « **Adresse 13 Avenue Louis Bonnet Eymard 38700 CORENC** » ; Kbis à jour au 22/12/2026 ; « Historique des pièces 32 » | — | [09](captures/lot47-parcours-09.png) |
+| 4 courrier | barre : « Courrier Divers RCS » | fenêtre « Écrire « Courrier Divers RCS » » : destinataire BANDE JAUNE GROUPE, **adresse 13 Avenue Louis Bonnet Eymard 38700 CORENC** ; à la première ouverture, canal « Courrier (imprimé) » (lu à l'écran). Un clic hors de la fenêtre l'a refermée (rien d'écrit, journal resté à 31501) ; rouverte, elle reprend la saisie du même dossier et du même modèle (`Pont\PlanTravailActions.cs:326-331`) : la capture est cette seconde ouverture | rien d'écrit | [10](captures/lot47-parcours-10.png) |
+| 5 canal | canal « Courriel », `parcours.lot47@exemple.invalid`, modèle « ES RCS — Envoi documents RCS ES » | les cinq champs relus dans la page : destinataire, adresse, Courriel, `parcours.lot47@exemple.invalid`, ES RCS | rien d'écrit (journal 31501, demande 7088276, édition 4454839) | [11](captures/lot47-parcours-11.png) |
+| 6 écrire | « Écrire » | « Courrier « Courrier Divers RCS » produit pour BANDE JAUNE GROUPE (1 page) : demande D2635600006 rattachée à 2024B00408 BANDE JAUNE GROUPE. Envoi par courriel à parcours.lot47@exemple.invalid (modèle ES RCS) : « Envoyer par courriel » dans « Documents produits ». » ; PDF « BANDE JAUNE GROUPE / 13 AV Louis Bonnet Eymard / 38700 CORENC » ; « Historique des pièces 33 » | D2635600006 (7088277) : catégorie 880, état V, dossier 198449 ; édition **4454840** : bloc adresse « 13 Avenue Louis Bonnet Eymard 38700 CORENC », envoi par courriel 1, `parcours.lot47@exemple.invalid`, ES RCS, source DOSSIER_RCS 198449 ; `sed.DocumentGed` n° 9 (PDF, 1 page, 67 545 octets) ; journal 31502-31504 | [12](captures/lot47-parcours-12.png) |
+| 7 documents | palette → écran « Documents produits » → le courrier | « Courrier Divers RCS — BANDE JAUNE GROUPE · n° 4454840 » ; « Aucun courriel envoyé pour ce document. » ; adresse `parcours.lot47@exemple.invalid` ; « Envoyer par courriel » actif | aucune ligne neuve dans `sed.CourrielDocument` ni `v2.DEMANDE_EDITION_EMAIL` | [13](captures/lot47-parcours-13.png) |
+| 8 envoyer | « Envoyer par courriel » | « Le courriel de « Courrier Divers RCS » est parti à parcours.lot47@exemple.invalid (hors production : rangé dans la boîte de dépôt, …\Temp\RigV3\courriels\1246f35a-….eml). » ; « Envoyé le 22/12/2026 20:50 » ; « Supprimer » grisé : « RIG v2 ne retire pas l'édition … : un courriel y est préparé, et il en garde la trace. » | `v2.DEMANDE_EDITION_EMAIL` **2445** (à `parcours.lot47@exemple.invalid`, créé et daté envoyé 20:50:04) ; `sed.CourrielDocument` Id **4** (courriel 5, édition 4454840, ligne 2445, lien `file:///…/RigV3/liens/…`, agent philippe adminjouguet) ; édition 4454840 : envoi par courriel 1 → 0 (n'attend plus d'envoi, `EnvoiDesDocuments.cs:316-317`) ; journal 31505 ; `.eml` de 41 393 octets, `To: parcours.lot47@exemple.invalid` | [14](captures/lot47-parcours-14.png) |
+
+**Aucun courriel n'a quitté le poste** : le serveur de la copie n'a pas `Courriels:Production` (ni dans les `appsettings` du serveur lancé, ni
+dans `donnees-dev.ps1`, ni dans l'environnement) : défaut faux, remise « depot » (`Serveur\Socle\Courriels\OptionsCourriels.cs:28-35`,
+`:56-58`) ; le courriel est un fichier `.eml` de `%TEMP%\RigV3\courriels` (302 → 303 fichiers) ; l'adresse est en `.invalid`, domaine
+réservé que rien ne route.
+
+**`ParcoursCompletCheck` seul sur 7f9d4ac9** : `powershell -NoProfile -File ./tests.ps1 ParcoursCompletCheck -Detail` (20:51-20:55, 243 s)
+→ code 1, **174/201**, 27 `ECHEC` : **les 27 mêmes lignes qu'au lot 45** (noms triés comparés à `%TEMP%\lot45\suite\ParcoursCompletCheck.txt` :
+`diff` vide) ; **aucun rouge nouveau** ; `PROC_ARRIVEE`, `PROC_DEMANDE` et `PROC_DOCUMENTS_PRODUITS` verts. **`.\compiler.ps1` → code 0**
+(20:55), aucune `error CS` ni `error TS`. Journaux : `%TEMP%\l47\parcours-check.txt`, `compiler.txt`.
+
+**Pourquoi 2026B00914 n'a pas d'adresse dans `rcs.Adresse` : l'hypothèse du lot 42 est vérifiée.** Tout relu en lecture seule :
+- Le dossier est né dans la V3 : `soc.Journal` 31359, 14/12/2026 13:07, écran « Immatriculation d'une société », agent Guy ADMINTILOT,
+  « a créé le dossier RCS 2026 B 00914 » (215737), puis trois modifications (31362, 31365, 31375). Ses fiches sont dans `rec.Entreprise`
+  (243241) et `rec.Adresse` (954111 « 11 RUE des Grilles », 954115 « 25 AV Félix Viallet 38000 GRENOBLE ») de la base V3.
+- Ni la copie V2 que l'import lit (`rigv3_rep_RIGDEV_20261204_110028`, du 04/12) ni RIG_DEV (`SQL-DEV\DEV`) ne l'ont : 0 ligne
+  `DOSSIER_RCS` pour 2026B00914 ou l'id 215737, 0 `ENTREPRISE` 243241, 0 `ADRESSE_BASE` 954111/954115. Plus grand n° 2026B de RIG_DEV :
+  2026B00890 ; plus grands ids de la copie V2 : adresse 953044, entreprise 242213, dossier 214710.
+- `rcs.Adresse` et `rcs.Identite` (RCS-003 et RCS-004, d3fe8fcf) naissent vides ; l'import les remplit depuis la seule copie V2
+  (`dbo.ENTREPRISE`, `dbo.ADRESSE_BASE` : `Serveur\Import\ReglesPersonnes.cs:145`, `:167-186`) ; aucune migration ne reprend les lignes
+  de `rec.Adresse` ni de `rec.Entreprise` (`Base\migrations\RCS-003_adresses.sql`, `RCS-004_personnes.sql`). Après l'import n° 3 (22/12
+  15:44, `rcs, soc`), `rcs.Adresse` n'a aucun id au-delà de 953044 et `rcs.Identite` aucun au-delà de 242213.
+- La lecture a changé avec d3fe8fcf : `LectureDossier.cs:67` lisait `rec.Adresse` sur 20a35345 (lot 31 : « 25 Avenue Félix Viallet »), et
+  lit `rcs.Adresse` sur 7f9d4ac9 ; l'adresse que propose la fenêtre « Écrire » vient de cette lecture (`LectureDossier.cs:84-85`,
+  `Pont\PlanTravailActions.cs:336`).
+- Même cas, dans la copie partagée : **31 dossiers** (`rec.DossierRcs` 214711 à 215737), **32 entreprises** (`rec.Entreprise` sans
+  `rcs.Identite`, 242214 à 243241) et **165 adresses** (`rec.Adresse` sans `rcs.Adresse`).
+- À l'écran, sans rien écrire (journal resté à 31505) : 2026B00914, ouvert par la palette, affiche « Adresse non renseigné », et « Courrier
+  Divers RCS » propose une adresse vide — [capture](captures/lot47-2026B00914-adresse-vide.png).
+- Le PDF du courrier lit encore `rec.Adresse` (`Serveur\Socle\Courriers\ExtracteursCourriers.cs:59-65`, reste « RCS-004 » du § 6) : pour
+  2024B00408, les deux tables portent la même adresse (658808, relue).
+
+**Qui peut la lever : hors de ce plan, code d'origin (RCS-003/004 et l'import des personnes, d3fe8fcf) — R. VILAIN** : reprendre dans `rcs.*`
+les fiches que la V3 a écrites dans `rec.*`, ou décider qu'une copie de dev refaite les abandonne (alors arthur.lepley, `.\donnees-dev.ps1`
+sur une copie neuve). Rien n'est corrigé ni écrit en dur ici.
+
+**Vus en chemin, non corrigés** (hors du critère de ce lot) :
+- « Arrivée du courrier » dit « Clic sur une arrivee pour ouvrir sa demande. » ; le clic ouvre un onglet « D2635600005 » : « Dossier introuvable
+  — Aucun dossier RCS, aucune procédure collective, instance ou inscription ne porte le numéro D2635600005 dans la base de ce greffe. »
+  `web\src\ecrans\EcranArrivee.tsx:251-254` passe le n° de demande à `ouvrirDossier`, qui cherche un dossier RCS, une procédure collective,
+  une instance ou une inscription, pas une demande (code du 19/11, be4a85fa, avant ce plan). À confier au chef (arrivées, TRA-004).
+- La palette, dont le champ dit « … un n° de demande… », ne trouve pas D2635600005 (« Aucun résultat ») : le reste nommé au lot 46 (aucune
+  route ne sert les demandes à la palette, `transverse-affaires.md`).
+- Sur un écran de liste (« Demandes »), Ctrl+K va au champ de recherche de la liste (`web\src\composants\BarreListe.tsx:134`) : la palette
+  s'ouvre par Ctrl+K depuis l'accueil ou un dossier.
+
 ### 4.1 Lot 31 (22/12/2026, 04:00-05:30) : sur les données de dev au modèle de REF-001
 
 **Les données.** Constat de départ, en lecture seule : 40 tables `ref` sans ligne, `ref.DateTravail` 0 ligne contre 12 dans
@@ -439,7 +531,7 @@ dev n'a pas l'inscrit de ce dossier, et RIG v2 refuse de même.
 
 ## 5. Les captures, au dépôt
 
-`docs\reconstruction\captures\` : 183 images au lot 42, dont **176 de ce plan** (les 7 `mjud-*` sont du plan-2e5c5f29). Contrôle du lot 38 : chaque
+`docs\reconstruction\captures\` : 204 images au lot 47, dont **197 de ce plan** (les 7 `mjud-*` sont du plan-2e5c5f29). Contrôle du lot 38 : chaque
 lien relatif `captures/….png` des notices mène à un fichier présent ; aucune notice de ce plan ne renvoie plus une image vers `%TEMP%`.
 
 | Lot | Notice | Captures |
@@ -469,6 +561,8 @@ lien relatif `captures/….png` des notices mène à un fichier présent ; aucun
 | 39 | `transverse-entreprises-agents.md` | 2 (`lot39-rapprochement-clair`, `-sombre`) |
 | 40 | `transverse-references.md`, `transverse-accueil.md` | 4 (`lot40-01` à `-04`) |
 | 42 | ce bilan, § 1.5 | 10 (`lot42-01` à `-05` en clair, `lot42-06` à `-10` en sombre) |
+| 46 | `transverse-affaires.md` | 7 (`lot46-1` à `-7`) |
+| 47 | ce bilan, § 4.0 | 15 (`lot47-parcours-01` à `-14`, `lot47-2026B00914-adresse-vide`) |
 
 Les lots 16, 17, 20, 25 à 30 et 32 à 35 n'ont pas d'écran neuf : leur preuve est un banc (§ 3 et leurs notices). Le lot 9 a complété
 l'écran des courriers, antérieur au plan (20/11) ; ses gestes sont montrés par les captures des lots 23, 24 et 37. Les notices d'autres
@@ -484,6 +578,7 @@ images du poste de R. VILAIN, absent d'ici.
 | **`GENERER_NUMERO`** de RIG_DEV (`NumerotationSeriesCheck`) | la procédure déployée n'a pas le correctif V2 `e806f8fee` ; ce poste n'écrit pas sur SQL-DEV | DBA d'Amitel |
 | **Bancs et chantiers de R. VILAIN** : `CouvertureV2Check` (inventaires) ; `EchangesCheck` (évolutions de RIG v2 CBC `df33255ff` et plis perdus `1e3f39e7c`, plus le découpage des demandes mères `4a5abbc7e`, non reproduites : plan-e9308773) ; les 64 comparaisons d'`EditionsCheck` (plan-e7d4ca9f ; 45 au lot 38) ; `RecopieTransfertCheck`, `SocleSupervisionCheck`, `TemoinsCheck` ; `ImportCheck`, dont le contrôle N (3c118957) dépend de la seconde où il tombe (§ 1.3) ; `AnalyseDcaJarvitelCheck`, vert depuis le lot 42, qui s'arrête au lieu d'écrire un échec quand il tombe (plan-d1e0a60a) | code et bancs d'origin | R. VILAIN |
 | **RCS-004 remplace `rec.Entreprise` et `rec.Adresse`** (d3fe8fcf) : le rapprochement et les gestes des entreprises sont portés (lot 39) ; 11 fichiers du serveur lisent encore `rec.Entreprise` (relu au lot 42), dont 7 de ce plan (`Arrivees\PlisArrivee.cs`, `Chronologique\RegistreChronologique.cs`, `Courriers\CourriersDuDossier.cs`, `EtiquettesDuGreffe.cs`, `ExtracteursCourriers.cs`, `Editions\ExtracteursEdition.cs`, `Recommandes\CourriersRevenus.cs`) ; `rec.Entreprise` existe encore dans la copie de dev (11 477 lignes) : aucun banc ne rougit | portage en cours dans le chantier RCS-004 (plan-ed72ac5b, lot 17) ; le faire ici, c'était choisir à sa place comment lire `rcs.Personne` et `rcs.Identite` | R. VILAIN avec le chef du plan |
+| **Les fiches écrites par la V3 dans `rec.*` avant RCS-003/004** : 31 dossiers, 32 entreprises et 165 adresses de la copie partagée (2026B00914 compris) n'ont rien dans `rcs.Identite`/`rcs.Adresse` ; l'adresse du dossier et celle proposée au courrier y sont vides (§ 4.0) | RCS-003/004 naissent vides, l'import ne lit que la copie V2 (`ReglesPersonnes.cs:145`, `:167-186`) ; code d'origin | R. VILAIN (reprendre ces fiches dans `rcs.*`) ; sinon arthur.lepley (copie de dev refaite, qui les abandonne) |
 | **Les lectures `v2` de ce plan** : inscrites avec leur commit dans `LecturesV2Check` (lots 41 et 44 ; banc vert au lot 42), à porter vers `ref`/`rcs`/`pcol` | aucune des 78 tables lues n'a encore sa table V3 remplie par l'import (`phase-3-bancs.md`, lot 41) | R. VILAIN et le chef du plan |
 | **La copie de dev partagée** : réimportée et `ref.DateTravail` réparée au lot 42, le banc qui la migrait à moitié corrigé (§ 1.5) ; restent les 275 lignes que la copie partielle de RIG_DEV n'a pas (`EditionsCheck`) et le gabarit REDA du poste | geste sur le poste | arthur.lepley : `.\donnees-dev.ps1 -Completer` |
 | **L'import « seulement les nouveaux »** (`Serveur\Import\MoteurImport.cs:104-110`) : il ne remplit ni une colonne remise à une table déjà importée (TRA-017 après REF-002 : `ref.DateTravail` réparée à la main au lot 42 ; `TRA-017_dates-travail.sql:6` dit le contraire) ni, hypothèse, les lignes ajoutées depuis à une table importée (21 écarts `pcol` et `rcs`, § 1.5) | code d'origin | R. VILAIN |
