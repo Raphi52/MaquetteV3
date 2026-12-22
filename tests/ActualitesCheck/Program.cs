@@ -127,7 +127,14 @@ Exiger(pontAccueil.Contains("EtatActualites") && tuilesTsx.Contains("{vue.etat}"
 Exiger(pontAccueil.Contains("case \"rediger\": return new(DemandeAccueil.OuvrirCode, \"PROC_ACTUALITES\");")
        && tuilesTsx.Contains("onClick={() => geste('rediger')}"),
     "la tuile mene a l'ecran de saisie");
-Exiger(pontAccueil.Contains("Actualites.Lire(maintenant)") && pontAccueil.Contains("DepotActualites.Exemples(maintenant)"),
+// Depuis 918059d6 (conv-2907, 20/12/2026) la lecture est une methode statique
+// LireActualites() (appelable hors du fil de la fenetre, contre les gels) : un
+// depot neuf, lu ; s'il n'a rien, ensemence puis relu. Memes exigences.
+Exiger(pontAccueil.Contains("ActualitesVues = actualites ?? LireActualites();")
+       && pontAccueil.Contains("public void ReleveActualites() => ActualitesVues = LireActualites();")
+       && pontAccueil.Contains("var depot = new DepotActualites();")
+       && pontAccueil.Contains("var lu = depot.Lire(maintenant);")
+       && pontAccueil.Contains("&& depot.Ecrire(DepotActualites.Exemples(maintenant)))"),
     "la tuile lit le depot partage, et l'ensemence au premier demarrage");
 
 // --- 6. L'ecran de saisie existe et est atteignable.

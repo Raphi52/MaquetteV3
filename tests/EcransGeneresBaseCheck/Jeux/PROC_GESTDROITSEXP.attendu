@@ -7,6 +7,7 @@
 # « Sans droit Expresso » (l15.nouveau, son jumeau).
 Ecrans BANC | banc.ecrans · aucun menu Expresso · rôles BANC | Comptes du greffe | AFaire | []
 Ines GREFFAUTRE | banc.greffautre · aucun menu Expresso | Comptes du greffe | AFaire | []
+Banc RAPP | banc.l10.rapp · aucun menu Expresso · rôles BANC_L10 | Comptes du greffe | AFaire | []
 Alice CAISSE | banc.l13.caisse1 · aucun menu Expresso | Comptes du greffe | AFaire | []
 Bruno GUICHET | banc.l13.caisse2 · aucun menu Expresso | Comptes du greffe | AFaire | []
 Carla VENDEUR | banc.l13.vente1 · aucun menu Expresso | Comptes du greffe | AFaire | []

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Banc de L'ACCUEIL DE L'AGENT (lot 3 du plan-78e3a1ea, 18/12/2026) : TRA-003 (les chiffres cles du greffe), TRA-018 (les alertes
+       adressees a l'agent : recevoir, lire, acquitter), TRA-019 (le menu : ce que l'agent peut ouvrir) et EXP-013 (le serveur calcule les
+       alertes de chaque greffe et les sert aux ecrans). Les lectures et les gestes du serveur sur une base jetable, les routes par le vrai
+       serveur en memoire, et le pont de l'accueil contre ce serveur, sans serveur et en panne. Il lui faut le SQL Server de developpement :
+       docker compose up -d. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>TransverseAccueilCheck</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Communs/ImportReferentiels.cs" />
+    <ProjectReference Include="../../RigV3Desktop.csproj" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+    <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>

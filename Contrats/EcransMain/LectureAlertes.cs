@@ -16,4 +16,9 @@ public sealed record CompteAlerte(int Code, int? Nombre);
 
 /// <summary>Les comptes des alertes que CE greffe montre. Une alerte absente n'a pas de compte ici : RIG v2 ne la montre pas dans ce
 /// greffe, ou la base V3 n'a pas de quoi la compter.</summary>
-public sealed record AlertesLues(CompteAlerte[] Comptes);
+public sealed record AlertesLues(CompteAlerte[] Comptes)
+{
+    /// <summary>Quand le serveur les a comptés (UTC) : par son calcul de fond, ou à la demande d'un accueil (EXP-013,
+    /// Serveur/Socle/Accueil/CalculAlertesGreffes.cs) ; null d'un serveur qui ne le dit pas.</summary>
+    public DateTime? CalculesLe { get; init; }
+}

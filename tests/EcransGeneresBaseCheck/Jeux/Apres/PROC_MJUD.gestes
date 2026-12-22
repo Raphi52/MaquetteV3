@@ -26,8 +26,11 @@ message: « Facturation › Articles » : Aucun article à facturer : les articl
 erreur: Facturation › Articles = Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe (24-EXORD).
 ---
 # 3. Facturée sans rien changer à l'instance : la demande MJUD validée, 26-23 (en vigueur depuis le 01/01/2025, PROC_MESIN.sql) au client
-#    L3CPT ; la facture porte le rôle en références et « rôle nom courant » en commentaire (OPE_FACTU_GESTCOM.cs:1048-1055 ;
-#    Instance.CommentaireFacturation, Instance.cs:380-387) ; la demande est marquée facturée.
+#    L3CPT ; la demande est marquée facturée. LA FORME DE RIG_DEV (lot 5 du plan-2e5c5f29, 22/12/2026 : les 2 260 factures des MJUD validées
+#    depuis 2025, tous types de rôle) : le rôle en références (2 260/2 260), la facture SANS commentaire ni « à l'attention de » (NULL,
+#    2 260/2 260) ; « rôle nom courant » (Instance.CommentaireFacturation, Instance.cs:380-387) sur le PREMIER ARTICLE ; l'édition « Facture »
+#    FACT_3_IMP du réglage LOT2_FACTURE (24 sur 24 hors JROP, OrdonnancesPresidentV2.EditionFactureAsync). Entrée qui fait échouer ces
+#    contrôles si la correction est fausse : la fiche d'avant (commentaire sur la facture, aucune édition).
 geste: Enregistrer
 ids: 1200001
 valeur: Facturation › Client à facturer = L3CPT
@@ -35,8 +38,11 @@ valeur: Facturation › Articles = 26-23
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : demande D{QUANTIEME}
 contient: validée ; facture n°V3-26-
-contient: pour le client L3CPT, articles 26-23.
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_FACTURE = 1 AND d.DMND_NUM_INDICATIF = '2026J12001' AND f.FACTU_REFERENCES_CLIENT = '2026J12001' AND f.FACTU_COMMENTAIRE = '2026J12001 ALPHA BANC c/ BETA BANC' => 1
+contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la facture n°V3-26-
+contient: à CABINET DU BANC LOT3 dans la file des éditions.
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_FACTURE = 1 AND d.DMND_NUM_INDICATIF = '2026J12001' AND f.FACTU_REFERENCES_CLIENT = '2026J12001' AND f.FACTU_COMMENTAIRE IS NULL AND f.FACTU_ALATTENTION IS NULL => 1
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' « ', ISNULL(a.ARTUT_COMMENTAIRE, '-'), ' »'), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' => 26-23 « 2026J12001 ALPHA BANC c/ BETA BANC »
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(i.INSTN_NUMERO_SOURCE, '') THEN 'numero source de l''instance' ELSE e.DMNED_VALEUR_ID_SOURCE END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = dm.DMND_NOM THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, '-') END, '|', e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), f.FACTU_ID_CLIEN) THEN 'client facture' ELSE ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CASE WHEN e.DMNED_BLOC_ADRESSE_DESTINATAIRE LIKE '%place du Compte%38000 GRENOBLE%' THEN 'adresse du client' ELSE ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-') END, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', e.DMNED_CODE_PROCESSUS, '|', CASE WHEN e.DMNED_LES_NUMEROS = dm.DMND_LES_NUMEROS THEN 'role repertoire' ELSE ISNULL(e.DMNED_LES_NUMEROS, '-') END), ' / ') FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = dm.DMND_ID_DMND AND e.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' WHERE i.INSTN_ID_INSTN = 1200001 => FACT_3_IMP|Facture|INSTANCE|numero source de l'instance|nom de la demande|ENTITE|-|client facture|CABINET DU BANC LOT3|adresse du client|1|RIG_LOT_UN|1|FACT|role repertoire
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND a.ARTUT_CODE_ARTICLE = '26-23' => 1
 ---
 # LA NOTE SUR L'INSTANCE (ETP_NOTE_INSTANCE de PROC_MJUD, PROC_MJUD.Designer.cs:29, :81-88 ; Rig_Etape_Instance\INSTANCE\Saisie# ETP_NOTE_INSTANCE ; sauvee par Instance.Sauve, Instance.cs:4063-4070, dans NOTE_PROCEDURE) -- lot 16 du plan-0b5d53ce, 04/12/2026,
@@ -633,7 +639,8 @@ valeur: Événements › Date = 2026-12-01
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: événement EV60 du 01/12/2026 ajouté ; demande D{QUANTIEME}
-contient: pour le client L3CPT, articles 26-23.
+contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la facture n°V3-26-
+contient: à CABINET DU BANC LOT3 dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV60' AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20261201' => 1
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'MJUD' AND d.DMND_NUM_INDICATIF = '2026J12001' AND d.DMND_FACTURE = 1 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND a.ARTUT_CODE_ARTICLE = '26-23' => 2
 ---

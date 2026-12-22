@@ -24,7 +24,8 @@ it.each([
     code, libelle: code,
     ecran: { valides: [], cleOuverture: '', sirenDemande: null, lot: null, motif: null, recherche: null, descripteur: null, dossier },
   }
-  installerFauxPont({ [appel]: () => ({ ...donnees, mode: 'erreur', message: 'Lecture indisponible' }) })
+  // « Dossiers verrouilles » demande d'abord qui est connecte (EcranVerrous.MonLogin, TRA-007 CA06) ; les autres ecrans ne l'appellent pas.
+  installerFauxPont({ [appel]: () => ({ ...donnees, mode: 'erreur', message: 'Lecture indisponible' }), 'EcranVerrous.MonLogin': () => 'A. MARTIN' })
   const { container } = render(<Procedure proc={proc} plan={vi.fn()} />)
   const alerte = await screen.findByText(/Lecture indisponible/)
   const corps = container.querySelector('.rig-proc > .rig-proc__corps')!

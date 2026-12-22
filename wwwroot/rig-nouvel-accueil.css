@@ -230,6 +230,27 @@
   box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet);
 }
 .na-page .na-outil:is(:hover, .na-outil--ouvert) { background: var(--na-accent); color: var(--na-sur-accent); }
+/* Les alertes adressees a l'agent (TRA-018, lot 3 du plan-78e3a1ea) : une cloche, le nombre de ses non lues dans la couleur de la plus
+   grave (erreur, avertissement, information : les teintes « relancer », « reprendre », « traiter »), sa liste en dessous. */
+.na-page .na-cloche { position: relative; }
+.na-cloche em { position: absolute; top: calc(var(--na-u) * -.35); right: calc(var(--na-u) * -.35); min-width: calc(var(--na-u) * 1.2); padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .78); font-style: normal; line-height: calc(var(--na-u) * 1.2); font-weight: 700; color: var(--na-surface); background: var(--na-c-texte, var(--na-accent)); }
+.na-cloche--erreur { --na-c-texte: var(--na-relancer-texte); }
+.na-cloche--avertissement { --na-c-texte: var(--na-reprendre-texte); }
+.na-cloche--information { --na-c-texte: var(--na-traiter-texte); }
+.na-cloche + .na-menu__liste { display: block; width: calc(var(--na-u) * 44); max-width: 84cqw; max-height: 66cqh; overflow: hidden auto; padding: calc(var(--na-u) * .9) calc(var(--na-u) * 1.1); font-size: calc(var(--na-u) * 1.02); }
+/* Une alerte : son filet sur deux lignes ; le libelle (et son texte deplie) puis l'heure ; dessous, les deux gestes de RIG v2. */
+.na-cloche + .na-menu__liste .rig-proue-liste__titre { font-size: calc(var(--na-u) * .86); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--na-second); }
+.na-cloche + .na-menu__liste .rig-alerte-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: calc(var(--na-u) * .8); row-gap: calc(var(--na-u) * .15); align-items: start; padding: calc(var(--na-u) * .6) 0; border-top: calc(var(--na-u) * .06) solid var(--na-filet); }
+.na-cloche + .na-menu__liste .rig-alerte-agent .rig-filet-v { grid-row: span 2; align-self: stretch; }
+.na-page .na-cloche + .na-menu__liste .rig-alerte-agent__lire { display: block; height: auto; padding: 0; text-align: left; font-size: calc(var(--na-u) * 1.05); color: var(--na-texte); background: none; }
+.na-cloche + .na-menu__liste .rig-alerte__detail { display: block; margin-top: calc(var(--na-u) * .2); font-size: calc(var(--na-u) * .95); white-space: pre-line; color: var(--na-second); }
+.na-cloche + .na-menu__liste .rig-alerte__titre { font-size: inherit; }
+.na-cloche + .na-menu__liste .rig-alerte-agent__quand { font-size: calc(var(--na-u) * .9); white-space: nowrap; color: var(--na-second); }
+.na-page .na-cloche + .na-menu__liste .rig-proue-liste__lien { justify-self: start; height: auto; padding: calc(var(--na-u) * .1) 0; font-size: calc(var(--na-u) * .9); color: var(--na-accent-texte); background: none; }
+.na-page .na-cloche + .na-menu__liste .rig-proue-liste__lien:last-child { justify-self: end; }
+.na-cloche + .na-menu__liste .rig-vide { padding: calc(var(--na-u) * .6) 0; color: var(--na-second); }
+/* Le refus de RIG v2 quand l'ecran demande est interdit a l'agent (TRA-019). */
+.na-refus { margin-left: calc(var(--na-u) * 1); font-size: calc(var(--na-u) * 1.02); color: var(--na-relancer-texte); }
 .na-outils .rig-profil { width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); font-size: calc(var(--na-u) * .85); }
 .na-outils .rig-tuiles-panneau {
   border-radius: 18px;
@@ -805,3 +826,6 @@
 :root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .4);
 }
+
+/* TRA-019 : un ecran interdit a l'agent reste visible, grise (l'opacite est posee par Dock.tsx) ; le clic remonte, le pont refuse. */
+.na-page .na-interdit { cursor: not-allowed; }

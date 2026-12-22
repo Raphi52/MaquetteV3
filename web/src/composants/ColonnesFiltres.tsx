@@ -5,7 +5,9 @@
 // Rien a faire dans l'ecran : son panneau (aside.rig-criteres) reste ou il est ecrit, avec ses vrais champs, et la feuille le range dans la
 // barre (rig-listes.css, « LES COLONNES »). Ce composant n'ajoute que ce que la feuille ne sait pas :
 //   - une liste courte (douze choix au plus) montre ses valeurs en colonne ; une longue (les 817 processus) reste une liste deroulante ;
-//   - ce que les lignes savent trier (etat, groupe, annee, nature : Facette.colonne) a sa colonne, avec son compte et sa teinte ;
+//   - ce que les lignes savent trier (etat, groupe, annee, nature : Facette.colonne) a sa colonne, avec son compte et sa teinte ; une colonne
+//     du titre d'un champ du panneau (la PC, le juge du cabinet que donnent les lignes d'une contestation, plan-2e5c5f29 lot 5) se range SOUS
+//     ce champ, qui reste : il cherche au-dela des lignes montrees ;
 //   - les valeurs d'un meme filtre a bascules (les etats d'une demande) se prennent d'un geste, en tirant la souris de l'une a l'autre ;
 //   - combien de rangees il faut pour que tout tienne dans la largeur, cinq si possible ; au-dela de sept, une liste redevient deroulante,
 //     et sans liste a replier (fenetre etroite), les colonnes passent a la ligne (data-flux) plutot que de s'allonger.
@@ -123,10 +125,18 @@ function basculerColonne(bloc: HTMLElement) {
   }
 }
 
+/** Le champ de saisie du panneau qui porte ce titre (« Procédure collective ») : les valeurs que les lignes donnent a ce critere s'y rangent. */
+function champDuTitre(panneau: HTMLElement, titre: string): HTMLElement | null {
+  const cle = normaliser(titre)
+  return [...panneau.querySelectorAll<HTMLElement>('label.rig-saisie-champ')].find((e) => !e.closest('.rig-criteres__bloc, [data-saisies-action]')
+    && e.querySelector(':scope > input') !== null && normaliser(texteDe(e.querySelector(':scope > .rig-saisie-champ__libelle'))) === cle) ?? null
+}
+
 /** Dit a la feuille ce qu'est chaque bloc du panneau : une colonne (data-colonne), des valeurs a cocher (data-valeurs), un champ vide. Un
- *  compte est lu dans les lignes AFFICHEES : nul, il ne dit pas que la base n'a rien (50 demandes montrees sur 9 681), il ne s'ecrit pas. */
-function marquer(panneau: HTMLElement, courtes: readonly ListeCourte[], connues: ReadonlyMap<string, Facette>) {
-  for (const e of panneau.querySelectorAll<HTMLElement>('label.rig-saisie-champ')) poser(e, 'colonne', courtes.some((l) => l.etiquette === e) ? '' : undefined)
+ *  compte est lu dans les lignes AFFICHEES : nul, il ne dit pas que la base n'a rien (50 demandes montrees sur 9 681), il ne s'ecrit pas.
+ *  hotes : les champs sous lesquels se rangent des valeurs des lignes (champDuTitre), en colonne comme une liste courte. */
+function marquer(panneau: HTMLElement, courtes: readonly ListeCourte[], connues: ReadonlyMap<string, Facette>, hotes: ReadonlySet<HTMLElement>) {
+  for (const e of panneau.querySelectorAll<HTMLElement>('label.rig-saisie-champ')) poser(e, 'colonne', courtes.some((l) => l.etiquette === e) || hotes.has(e) ? '' : undefined)
   for (const bloc of panneau.querySelectorAll<HTMLElement>('.rig-criteres__bloc')) {
     const lesBascules = bascules(bloc), titre = bloc.querySelector(':scope > .rig-kicker')
     const injectes = [...bloc.children].filter(estInjecte).length
@@ -323,6 +333,8 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
   const [deroulantes, setDeroulantes] = useState(0)
   const largeur = useRef(0)
   const colonnes = facettesEnColonnes(facettes, panneau)
+  // Une colonne au titre d'un champ du panneau se range sous lui (en-tete) ; les autres sont des colonnes a elles.
+  const hotes = new Map([...colonnes.keys()].flatMap((titre) => { const champ = champDuTitre(panneau, titre); return champ ? [[titre, champ] as const] : [] }))
   const connues = comptesSurs(facettes, panneau)
   const gestes = useRef({ replier, facettes })
   const [, setMesure] = useState(0)
@@ -348,7 +360,7 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
       if (majMulti) setValeursMulti(multi)
       return
     }
-    marquer(panneau, courtes, connues)
+    marquer(panneau, courtes, connues, new Set(hotes.values()))
     poser(panneau, 'poses', poses ? '' : undefined)
     if (!ranger(panneau, courtes.length === 0 ? RANGEES_MAX : RANGEES_HAUTES, courtes.length === 0)) setDeroulantes(deroulantes + 1)
   })
@@ -424,11 +436,15 @@ export function ColonnesFiltres({ panneau, facettes, poses, replier }: {
           `valeurs-${i}`,
         )
       })}
-      {[...colonnes].map(([titre, valeurs]) => createPortal(
-        <div className="rig-filtres-colonne" data-colonne="" role="group" aria-label={titre}>
-          <div className="rig-kicker">{titre}</div>
-          {valeurs.map((f) => <Valeur key={f.cle} libelle={f.libelle} compte={f.compte} teinte={f.teinte} posee={f.actif} choisir={f.basculer} />)}
-        </div>, panneau, titre))}
+      {[...colonnes].map(([titre, valeurs]) => {
+        const sous = valeurs.map((f) => <Valeur key={f.cle} libelle={f.libelle} compte={f.compte} teinte={f.teinte} posee={f.actif} choisir={f.basculer} />)
+        const champ = hotes.get(titre)
+        return champ ? createPortal(sous, champ, titre) : createPortal(
+          <div className="rig-filtres-colonne" data-colonne="" role="group" aria-label={titre}>
+            <div className="rig-kicker">{titre}</div>
+            {sous}
+          </div>, panneau, titre)
+      })}
     </>
   )
 }

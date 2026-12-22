@@ -36,6 +36,13 @@
 // decision » = aucune decision liee (GetNbDecisionsJudiciairesLiees). Sans serveur, les documents de demonstration
 // ci-dessous, marques « exemple » (provenance.tsx) ; en panne, le motif et aucune ligne. Non repris : « Audience /
 // cabinet » (un ecran de recherche OCX de RIG v2) et les minutes non numerisees (elles viennent des decisions).
+//
+// LA GED DU GREFFE (lot 15 du plan-78e3a1ea, 21/12/2026 : SED-009, SED-010) : un document de la base porte son numero dans la GED du
+// greffe (sed.DocumentGed, Serveur/Socle/Ged). Par lui, « Afficher le document » l'ouvre dans la visionneuse des documents produits (un
+// PDF ou une image ; un autre format par Windows) ; « Lier a une decision » coche les decisions de son affaire (PROC_GED_LIER_DJ) ;
+// « Envoyer par e-mail » le diffuse a des destinataires saisis (PROC_GEDJUD_EDITION) ; « Inserer un document » range un fichier recu
+// dans la GED de son affaire (PROC_GED_MODIF en mode ajout) ; « Modifier le document » change aussi sa nature (« Nature doc GED »).
+// Un document pas encore range (la reprise de la GED de RIG v2 n'est pas faite) le dit au lieu d'agir.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -47,6 +54,7 @@ import {
   PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe, type ActionLigne, type Teinte,
 } from '../composants/ListeModerne'
 import type { ContexteDossierVue } from '../plan/types'
+import { VisionneuseDocument, type DocumentVisionneuse } from '../plan/Visionneuse'
 
 interface DocGed {
   decision: string
@@ -70,6 +78,35 @@ interface DocGed {
   reception?: string | null
   commentaire?: string
   motifRejet?: string
+  /** Lot 15 : son numero dans la GED du greffe (null : pas encore range), son fichier encore dans VidiGED, le code de son entite et son
+   *  id, le code de sa nature (Pont/EcranGedJud.cs, DocumentGedVue). */
+  document?: string | null
+  dansVidiged?: boolean
+  codeTypeEntite?: string
+  idEntite?: number | null
+  codeNature?: string
+}
+
+/** Une decision de l'affaire du document (Contrats/Socle/Ged.cs, DecisionGed) ; ordre : son rang parmi les documents lies, null s'il n'y est pas. */
+interface DecisionGedVue { id: number; idInstance: number; role: string; libelle: string; date: string | null; ordre: number | null }
+interface VueDecisionsGed {
+  mode: ModeLecture
+  message?: string | null
+  decisions: { numero: string; libelle: string; decisions: DecisionGedVue[]; motif: string | null } | null
+}
+/** Le document ouvert (Pont/EcranDocumentsProduits.cs, VueDocumentProduit) : « document » s'il s'affiche, « word » ouvert par Windows. */
+interface VueDocumentOuvert { mode: string; message: string | null; document: { type: string; pages: string[] } | null; pages: number }
+/** Un destinataire d'une diffusion (DestinataireGed). */
+interface DestinataireSaisi { designation: string; adresse: string }
+
+/** Le contenu d'un fichier choisi, en base64 (sans l'entete « data:...;base64, »). */
+function lireEnBase64(fichier: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const lecteur = new FileReader()
+    lecteur.onload = () => resolve(String(lecteur.result).replace(/^data:[^,]*,/, ''))
+    lecteur.onerror = () => reject(lecteur.error)
+    lecteur.readAsDataURL(fichier)
+  })
 }
 
 /** Ce que rend Pont/EcranGedJud.cs : les documents, leur total et d'ou ils viennent. */
@@ -203,15 +240,105 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
       .catch(() => { /* pas de pont : pas de geste */ })
     return () => { perime = true }
   }, [])
-  const [modif, setModif] = useState<{ id: string; etat: string; motif: string; commentaire: string } | null>(null)
+  const [modif, setModif] = useState<{ id: string; etat: string; motif: string; commentaire: string; nature: string } | null>(null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
+  // La GED du greffe (lot 15) : les natures (classer), le document ouvert, les decisions (lier), la diffusion, le depot d'un fichier recu.
+  const [natures, setNatures] = useState<{ code: string; libelle: string }[]>([])
+  useEffect(() => {
+    let perime = false
+    void appeler<{ etats: { code: string; libelle: string }[] }>('EcranGedJud.Natures')
+      .then((v) => { if (!perime) setNatures(v.etats ?? []) })
+      .catch(() => { /* pas de pont : pas de nature */ })
+    return () => { perime = true }
+  }, [])
+  const [ouvert, setOuvert] = useState<DocumentVisionneuse | null>(null)
+  const [liaison, setLiaison] = useState<{ numero: string; decisions: DecisionGedVue[]; choisies: number[] } | null>(null)
+  const [diffusion, setDiffusion] = useState<{ numeros: string[]; destinataires: DestinataireSaisi[]; objet: string; texte: string; modele: string } | null>(null)
+  // Les modeles de courriel du greffe (RIG v2 : ult_cbb_modele_mail) : choisi, un modele remplit l'objet et le texte et donne l'expediteur.
+  const [modeles, setModeles] = useState<{ type: string; libelle: string; sujet: string; corps: string }[]>([])
+  const [depot, setDepot] = useState<{ typeEntite: string; idEntite: number; affaire: string; nom: string; contenu: string; libelle: string; nature: string } | null>(null)
+
+  /** Un geste de la GED : son compte rendu, la liste relue s'il est fait ; vrai s'il l'est. */
+  async function jouer(nom: string, ...args: unknown[]): Promise<boolean> {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>(nom, ...args)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setRelecture((n) => n + 1)
+      return r.fait
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+      return false
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
+  /** Pourquoi un document de la base ne s'ouvre, ne se lie ni ne se diffuse : pas encore range dans la GED de RIG v3 ; null s'il le peut. */
+  const horsGed = (doc: DocGed): string | null => doc.document
+    ? null : "Ce document n'est pas encore rangé dans la GED de RIG v3 : « Reprendre la GED de RIG v2 » depuis « Contrôle des scans »."
+
+  /** « Afficher le document » : un document de la base s'ouvre par son numero de la GED ; la demonstration remonte son dossier. */
+  async function afficher(doc: DocGed) {
+    if (doc.id === undefined) { ouvrirDossier(doc.dossier); return }
+    setAnnonce(null)
+    const motif = horsGed(doc)
+    if (motif) { setOuvert(null); setAnnonce({ refus: motif }); return }
+    try {
+      const v = await appeler<VueDocumentOuvert>('EcranGedJud.Ouvrir', doc.document)
+      const page = v.mode === 'document' ? v.document?.pages[0] : undefined
+      if (page && v.document) setOuvert({ titre: doc.decision, origine: `${doc.typeEntite ?? ''} ${doc.instance}`.trim(), type: v.document.type, contenu: page, pages: v.pages })
+      else { setOuvert(null); setAnnonce(v.mode === 'word' ? (v.message ?? '') : { refus: v.message ?? 'Le document ne s\'affiche pas.' }) }
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : le document ne s'ouvre pas." })
+    }
+  }
+
+  /** « Lier a une decision » : les decisions de l'affaire du document, celles deja liees cochees. */
+  async function preparerLiaison(doc: DocGed) {
+    setAnnonce(null); setDiffusion(null); setDepot(null)
+    const motif = horsGed(doc)
+    if (motif) { setAnnonce({ refus: motif }); return }
+    try {
+      const v = await appeler<VueDecisionsGed>('EcranGedJud.Decisions', doc.document)
+      if (!v.decisions) { setAnnonce({ refus: v.message ?? 'Les décisions ne se lisent pas.' }); return }
+      if (v.decisions.motif) { setLiaison(null); setAnnonce({ refus: v.decisions.motif }); return }
+      setLiaison({ numero: v.decisions.numero, decisions: v.decisions.decisions,
+                   choisies: v.decisions.decisions.filter((d) => d.ordre !== null).map((d) => d.id) })
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : les décisions ne se lisent pas." })
+    }
+  }
+
+  /** « Envoyer par e-mail » : le document choisi et les documents coches ranges, a des destinataires saisis. */
+  function preparerDiffusion(doc: DocGed) {
+    setAnnonce(null); setLiaison(null); setDepot(null)
+    const motif = horsGed(doc)
+    if (motif) { setAnnonce({ refus: motif }); return }
+    const numeros = [...new Set([doc.document!, ...coches.filter((c) => c.document).map((c) => c.document!)])]
+    setDiffusion({ numeros, destinataires: [{ designation: '', adresse: '' }], objet: doc.decision, texte: '', modele: '' })
+    void appeler<{ modeles: { type: string; libelle: string; sujet: string; corps: string }[] }>('EcranGedJud.Modeles')
+      .then((v) => setModeles(v.modeles ?? []))
+      .catch(() => setModeles([]))
+  }
+
+  /** « Inserer un document » : un fichier recu, range dans la GED de l'affaire du document choisi. */
+  function preparerDepot(doc: DocGed | null) {
+    setAnnonce(null); setLiaison(null); setDiffusion(null)
+    if (!doc || doc.id === undefined || !doc.codeTypeEntite || doc.idEntite == null) {
+      setAnnonce({ refus: "Choisissez d'abord un document de l'affaire : le fichier reçu se range dans la GED de son affaire." })
+      return
+    }
+    setDepot({ typeEntite: doc.codeTypeEntite, idEntite: doc.idEntite, affaire: `${doc.typeEntite ?? ''} ${doc.instance}`.trim(), nom: '', contenu: '',
+               libelle: '', nature: '' })
+  }
 
   async function enregistrerDocument() {
     if (!modif) return
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranGedJud.Modifier', modif.id, modif.etat, modif.motif, modif.commentaire)
+      const r = await appeler<ResultatGesteVue>('EcranGedJud.Modifier', modif.id, modif.etat, modif.motif, modif.commentaire, modif.nature)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       if (r.fait) { setModif(null); setRelecture((n) => n + 1) }
     } catch {
@@ -343,8 +470,10 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </button>
 
         <div className="rig-criteres__actions">
-          <button className="rig-bouton" onClick={() => setAction('Inserer un document')}>Inserer un document</button>{' '}
-          <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Lier a une decision judiciaire')}>Lier a une decision</button>
+          <button className="rig-bouton" onClick={() => { if (vue) preparerDepot(selection); else setAction('Inserer un document') }}>Inserer un document</button>{' '}
+          <button className="rig-bouton rig-bouton--plat"
+                  onClick={() => { if (vue && selection?.id !== undefined) void preparerLiaison(selection); else setAction('Lier a une decision judiciaire') }}>
+            Lier a une decision</button>
         </div>
       </aside>
 
@@ -408,9 +537,9 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                 const cle = cleDoc(doc)
                 const estOuverte = ouverte === cle
                 const actions: ActionLigne[] = [
-                  { libelle: 'Afficher le document', fort: true, agir: () => ouvrirDossier(doc.dossier) },
+                  { libelle: 'Afficher le document', fort: true, agir: () => { setSelection(doc); void afficher(doc) } },
                   { libelle: 'Imprimer', agir: () => agirSur(doc, 'Imprimer') },
-                  { libelle: 'Envoyer par e-mail', agir: () => agirSur(doc, 'Envoyer par e-mail') },
+                  { libelle: 'Envoyer par e-mail', agir: () => { if (doc.id === undefined) agirSur(doc, 'Envoyer par e-mail'); else { setSelection(doc); preparerDiffusion(doc) } } },
                   { libelle: 'Envoyer par courrier', agir: () => agirSur(doc, 'Envoyer par courrier') },
                   { libelle: 'Historique', agir: () => voirHistorique(doc) },
                 ]
@@ -461,21 +590,35 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <div className="rig-kicker">{s.decision} — {s.id === undefined ? `minute ${s.minute}` : `${s.typeEntite ?? ''} ${s.instance}`.trim()}</div>
             <div className="rig-criteres__actions">
-              <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Afficher le document</button>{' '}
+              <button className="rig-bouton" onClick={() => void afficher(s)}>Afficher le document</button>{' '}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Imprimer')}>Imprimer</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Envoyer par e-mail')}>Envoyer par e-mail</button>{' '}
+              <button className="rig-bouton rig-bouton--plat"
+                      onClick={() => { if (s.id === undefined) setAction('Envoyer par e-mail'); else preparerDiffusion(s) }}>Envoyer par e-mail</button>{' '}
+              {s.id !== undefined && (
+                <><button className="rig-bouton rig-bouton--plat" onClick={() => void preparerLiaison(s)}>Lier à une décision</button>{' '}</>
+              )}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setAction('Envoyer par courrier')}>Envoyer par courrier</button>{' '}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setHistorique(!historique)}>Historique</button>
               {s.id !== undefined && etatsGed.length > 0 && (
                 <>{' '}<button className="rig-bouton rig-bouton--plat"
-                  onClick={() => { setAnnonce(null); setModif({ id: s.id!, etat: s.codeEtat ?? '', motif: s.motifRejet ?? '', commentaire: s.commentaire ?? '' }) }}>
+                  onClick={() => { setAnnonce(null); setModif({ id: s.id!, etat: s.codeEtat ?? '', motif: s.motifRejet ?? '', commentaire: s.commentaire ?? '', nature: s.codeNature ?? '' }) }}>
                   Modifier le document</button></>
               )}
             </div>
             {modif !== null && modif.id === s.id && (
               <div className="rig-criteres__bloc">
                 <div className="rig-kicker">Modifier le document</div>
-                <ZoneSaisir titre="Modifier le document" nombre={modif.etat === 'R' ? 3 : 2}>
+                <ZoneSaisir titre="Modifier le document" nombre={(modif.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
+                  {natures.length > 0 && (
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Nature doc GED</span>
+                      <select className="rig-saisie-champ__saisie" value={modif.nature} onChange={(e) => setModif({ ...modif, nature: e.target.value })}>
+                        {modif.nature !== '' && !natures.some((n) => n.code === modif.nature) && <option value={modif.nature}>{modif.nature}</option>}
+                        {modif.nature === '' && <option value="">(aucune)</option>}
+                        {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
+                      </select>
+                    </label>
+                  )}
                   <label className="rig-saisie-champ">
                     <span className="rig-saisie-champ__libelle">Etat</span>
                     <select className="rig-saisie-champ__saisie" value={modif.etat} onChange={(e) => setModif({ ...modif, etat: e.target.value })}>
@@ -501,6 +644,108 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
                 </div>
               </div>
             )}
+            {liaison !== null && liaison.numero === s.document && (
+              <div className="rig-criteres__bloc">
+                <div className="rig-kicker">Lier à une décision judiciaire</div>
+                <ZoneSaisir titre="Décisions de l'affaire" nombre={liaison.decisions.length}>
+                  {liaison.decisions.map((d) => (
+                    <label key={d.id} className="rig-saisie-champ rig-saisie-champ--pleine">
+                      <span className="rig-saisie-champ__libelle">{`${d.role} — ${d.libelle}${d.date ? ' du ' + dateCourte(d.date.slice(0, 10)) : ''}`}</span>
+                      <input type="checkbox" checked={liaison.choisies.includes(d.id)}
+                             onChange={(e) => setLiaison({ ...liaison, choisies: e.target.checked ? [...liaison.choisies, d.id] : liaison.choisies.filter((x) => x !== d.id) })} />
+                    </label>
+                  ))}
+                </ZoneSaisir>
+                <div className="rig-criteres__actions">
+                  <button className="rig-bouton rig-bouton--fort" disabled={envoi}
+                          onClick={() => void jouer('EcranGedJud.Lier', liaison.numero, liaison.choisies).then((fait) => { if (fait) setLiaison(null) })}>Enregistrer</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setLiaison(null)}>Annuler</button>
+                </div>
+              </div>
+            )}
+            {diffusion !== null && (
+              <div className="rig-criteres__bloc">
+                <div className="rig-kicker">{`Envoyer par e-mail — ${diffusion.numeros.length} document${diffusion.numeros.length > 1 ? 's' : ''}`}</div>
+                <ZoneSaisir titre="Destinataires" nombre={diffusion.destinataires.length * 2 + 3}>
+                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                    <span className="rig-saisie-champ__libelle">Modèle de courriel</span>
+                    <select className="rig-saisie-champ__saisie" value={diffusion.modele}
+                            onChange={(e) => {
+                              const m = modeles.find((x) => x.type === e.target.value)
+                              setDiffusion({ ...diffusion, modele: e.target.value, ...(m ? { objet: m.sujet, texte: m.corps } : {}) })
+                            }}>
+                      <option value="">Choisir un modèle</option>
+                      {modeles.map((m) => <option key={m.type} value={m.type}>{m.libelle}</option>)}
+                    </select>
+                  </label>
+                  {diffusion.destinataires.map((d, i) => (
+                    <Fragment key={i}>
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">{`Destinataire ${i + 1}`}</span>
+                        <input className="rig-saisie-champ__saisie" value={d.designation}
+                               onChange={(e) => setDiffusion({ ...diffusion, destinataires: diffusion.destinataires.map((x, j) => j === i ? { ...x, designation: e.target.value } : x) })} />
+                      </label>
+                      <label className="rig-saisie-champ">
+                        <span className="rig-saisie-champ__libelle">{`Adresse mail ${i + 1}`}</span>
+                        <input className="rig-saisie-champ__saisie" type="email" value={d.adresse}
+                               onChange={(e) => setDiffusion({ ...diffusion, destinataires: diffusion.destinataires.map((x, j) => j === i ? { ...x, adresse: e.target.value } : x) })} />
+                      </label>
+                    </Fragment>
+                  ))}
+                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                    <span className="rig-saisie-champ__libelle">Objet</span>
+                    <input className="rig-saisie-champ__saisie" value={diffusion.objet} onChange={(e) => setDiffusion({ ...diffusion, objet: e.target.value })} />
+                  </label>
+                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                    <span className="rig-saisie-champ__libelle">Texte</span>
+                    <textarea className="rig-saisie-champ__saisie" rows={3} value={diffusion.texte} onChange={(e) => setDiffusion({ ...diffusion, texte: e.target.value })} />
+                  </label>
+                </ZoneSaisir>
+                <div className="rig-criteres__actions">
+                  <button className="rig-bouton rig-bouton--plat"
+                          onClick={() => setDiffusion({ ...diffusion, destinataires: [...diffusion.destinataires, { designation: '', adresse: '' }] })}>Ajouter un destinataire</button>{' '}
+                  <button className="rig-bouton rig-bouton--fort" disabled={envoi}
+                          onClick={() => void jouer('EcranGedJud.Diffuser', diffusion.numeros, diffusion.destinataires.filter((d) => d.designation.trim() !== '' || d.adresse.trim() !== ''),
+                                                    diffusion.objet, diffusion.texte, diffusion.modele).then((fait) => { if (fait) setDiffusion(null) })}>Envoyer</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setDiffusion(null)}>Annuler</button>
+                </div>
+              </div>
+            )}
+            {depot !== null && (
+              <div className="rig-criteres__bloc">
+                <div className="rig-kicker">{`Insérer un document — ${depot.affaire}`}</div>
+                <ZoneSaisir titre="Document reçu" nombre={natures.length > 0 ? 3 : 2}>
+                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
+                    <span className="rig-saisie-champ__libelle">Fichier (PDF, JPG, PNG, TIFF)</span>
+                    <input className="rig-saisie-champ__saisie" type="file" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"
+                           onChange={(e) => {
+                             const f = e.target.files?.[0]
+                             if (!f) return
+                             void lireEnBase64(f).then((contenu) => setDepot((avant) => avant && { ...avant, nom: f.name, contenu, libelle: avant.libelle || f.name.replace(/\.[^.]*$/, '') }))
+                           }} />
+                  </label>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Libellé</span>
+                    <input className="rig-saisie-champ__saisie" maxLength={200} value={depot.libelle} onChange={(e) => setDepot({ ...depot, libelle: e.target.value })} />
+                  </label>
+                  {natures.length > 0 && (
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Nature doc GED</span>
+                      <select className="rig-saisie-champ__saisie" value={depot.nature} onChange={(e) => setDepot({ ...depot, nature: e.target.value })}>
+                        <option value="">Celle du greffe par défaut</option>
+                        {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </ZoneSaisir>
+                <div className="rig-criteres__actions">
+                  <button className="rig-bouton rig-bouton--fort" disabled={envoi || depot.contenu === ''}
+                          onClick={() => void jouer('EcranGedJud.Deposer', depot.typeEntite, depot.idEntite, depot.nom, depot.contenu, depot.libelle, depot.nature)
+                                          .then((fait) => { if (fait) setDepot(null) })}>Ranger</button>{' '}
+                  <button className="rig-bouton rig-bouton--plat" onClick={() => setDepot(null)}>Annuler</button>
+                </div>
+              </div>
+            )}
             <Annonce texte={annonce} />
             {historique && s.historiques.length > 0 && (
               <ul className="rig-historique__liste">
@@ -511,6 +756,14 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
               <p className="rig-nonmaq__texte">L'historique de ce document n'est pas encore relu dans la base de l'ancien RIG.</p>
             )}
           </div>
+        )}
+
+        {!s && <Annonce texte={annonce} />}
+        {ouvert && (
+          <section aria-label="Visionneuse" style={{ height: 'min(70vh, 640px)', minHeight: 320, marginTop: 'var(--rig-esp-3)' }}>
+            <VisionneuseDocument document={ouvert} enCours={envoi} fermer={() => setOuvert(null)}
+                                 pivoter={() => setAnnonce({ refus: "Une page se fait pivoter depuis « Documents produits » : la GED garde le document tel qu'il a été rangé." })} />
+          </section>
         )}
 
         <PiedListe>
