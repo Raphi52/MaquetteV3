@@ -55,11 +55,11 @@ export function sansNumeroDeCarte<T extends { numTitre?: string }>(saisie: T, pa
 }
 
 /** La base a change depuis la saisie revenue : l'agent lit quoi, et rien ne se valide avant qu'il l'ait dit verifie. */
-export function AvisDeChangement({ texte, verifier }: { texte: string; verifier?: (() => void) | undefined }) {
+export function AvisDeChangement({ texte, verifier, geste = 'J’ai vérifié, garder ma saisie' }: { texte: string; verifier?: (() => void) | undefined; geste?: string }) {
   return (
     <div className="rig-eg-annonce" role="alert" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--rig-esp-3)' }}>
       <span>{texte}</span>
-      {verifier && <button type="button" className="rig-bouton" onClick={verifier}>J’ai vérifié, garder ma saisie</button>}
+      {verifier && <button type="button" className="rig-bouton" onClick={verifier}>{geste}</button>}
     </div>
   )
 }

@@ -59,6 +59,50 @@ export function poserModifs(lue: string, gardee: string): { valeur: string; disp
   }
 }
 
+/** Des lignes, en clair : leurs cellules, sans l'« id ». */
+export const direLignes = (lignes: readonly LigneEditable[]): string =>
+  lignes.map((l) => Object.entries(l).filter(([c, v]) => c !== 'id' && v !== '').map(([, v]) => v).join(' · ')).join(' ; ')
+
+/** Ce que l'agent avait sous les yeux en changeant une liste (entreTemps.tsx) : les cellules changees et les lignes retirees, par id. */
+type VuListe = Record<string, LigneEditable>
+const lireObjet = <T,>(texte: string | undefined): T | null => {
+  if (!texte) return null
+  const lu: unknown = JSON.parse(texte)
+  return Array.isArray(lu) ? null : lu as T
+}
+
+/** Ce que la liste lue dit de ce que l'agent y a change. */
+function visees(lue: string, { changees, retirees }: Modifs): VuListe {
+  return Object.fromEntries(lireLignes(lue).filter((l) => l.id && (l.id in changees || retirees.includes(l.id))).map((l) =>
+    [l.id!, retirees.includes(l.id!) ? l : Object.fromEntries(Object.keys(changees[l.id!]!).map((c) => [c, l[c] ?? '']))]))
+}
+
+/** Le « vu » d'une liste gardee (versModifs) : une cellule deja changee garde le sien. Une liste gardee entiere : la liste lue. */
+export function vuDeListe(lue: string, gardee: string, avant: string | undefined): string {
+  const modifs = lireObjet<Modifs>(gardee)
+  if (!modifs) return avant && !lireObjet(avant) ? avant : lue
+  const vu = lireObjet<VuListe>(avant) ?? {}
+  return JSON.stringify(Object.fromEntries(Object.entries(visees(lue, modifs)).map(([id, l]) =>
+    [id, Object.fromEntries(Object.entries(l).map(([c, v]) => [c, vu[id]?.[c] ?? v]))])))
+}
+
+/** Les cellules qu'un collegue a changees aussi, ou la ligne retiree qu'il a corrigee : ce que la base en dit, la liste gardee sans elles
+ *  (« Prendre celle de la base »), et le « vu » qui donne raison a l'agent. null : rien de croise. */
+export function listeCroisee(lue: string, gardee: string, vue: string): { base: string; sans: string; vu: string } | null {
+  const modifs = lireObjet<Modifs>(gardee), vu = lireObjet<VuListe>(vue)
+  if (!modifs || !vu) return null
+  const maintenant = visees(lue, modifs)
+  const croisee = (id: string, c: string) => vu[id]?.[c] !== undefined && maintenant[id]?.[c] !== undefined
+    && maintenant[id]![c] !== vu[id]![c] && maintenant[id]![c] !== modifs.changees[id]?.[c]
+  const ids = Object.keys(maintenant).filter((id) => Object.keys(maintenant[id]!).some((c) => croisee(id, c)))
+  if (ids.length === 0) return null
+  const changees = Object.fromEntries(Object.entries(modifs.changees)
+    .map(([id, l]) => [id, Object.fromEntries(Object.entries(l).filter(([c]) => !croisee(id, c)))] as const).filter(([, l]) => Object.keys(l).length > 0))
+  const sans: Modifs = { changees, retirees: modifs.retirees.filter((id) => !ids.includes(id)), neuves: modifs.neuves }
+  const reste = Object.keys(sans.changees).length + sans.retirees.length + sans.neuves.length > 0
+  return { base: direLignes(lireLignes(lue).filter((l) => ids.includes(l.id ?? ''))), sans: reste ? JSON.stringify(sans) : '', vu: JSON.stringify(maintenant) }
+}
+
 export function ListeEditable({ champ, valeur, changer, lecture }: {
   champ: ChampEcranVue; valeur: string; changer: (valeur: string) => void; lecture: boolean
 }) {

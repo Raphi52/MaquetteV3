@@ -48,8 +48,10 @@
 // s'y reposent (`valeurs`, calculees a l'affichage), si bien que la correction d'un collegue sur un autre champ reste. Une ligne que la liste ne montre
 // pas (au-dela du plafond, ou venue d'une autre recherche) s'ouvre en tete de grille, lue par sa fiche ; si la fiche n'existe plus, l'agent le lit avec
 // ce qu'il avait saisi, et rien ne part (SaisieSansLigne).
+// LA MEME VALEUR CORRIGEE PAR UN COLLEGUE (lot 11 ; entreTemps.tsx) : signalee sur le champ, rien ne part avant le choix de l'agent. Une liste
+// editable se compare cellule par cellule (listeCroisee).
 
-import { Fragment, useMemo, useRef, type ReactNode } from 'react'
+import { Fragment, useId, useMemo, useRef, type ReactNode } from 'react'
 import { useBrouillon, useRepere } from '../../brouillons'
 import {
   BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
@@ -58,11 +60,12 @@ import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../pl
 import {
   SAISIES,
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, clesDesLignes, controleChamp, controlerSaisies,
-  controlerSections, deLaBase, enExemple, Exemple, nombreDe, erreursDeChamps, objetDeCle, refus, sansFichiers, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
+  controlerSections, deLaBase, enClair, enExemple, Exemple, masque, memeValeur, nombreDe, erreursDeChamps, objetDeCle, refus, sansFichiers, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   useRecherche, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { largeurs, useCadre } from './colonnes'
-import { poserModifs, versModifs } from './ListeEditable'
+import { poserModifs, versModifs, listeCroisee, vuDeListe } from './ListeEditable'
+import { AvisCroises, ChangeEntreTemps, enErreurs, estCroise, noterVus, type ChoixCroise, type ChoixCroises, type Vus } from './entreTemps'
 import { ReferentielParLot } from './ReferentielParLot'
 import { ChoixMode, ModeParLot } from './SaisieParLot'
 
@@ -71,9 +74,9 @@ const Tous = '\u0000tous'
 /**
  * La ligne en cours de modification : sa cle (clesDesLignes, ou « nouvelle ») et ce que l'agent y a CHANGE -- ses colonnes, par libelle, et les
  * champs de ses sections (« Section › Libelle » ; une liste editable : versModifs). Une ligne neuve porte aussi son groupe (l'onglet, ou celui
- * de la ligne copiee) et la cle de la ligne qu'elle copie.
+ * de la ligne copiee) et la cle de la ligne qu'elle copie. `vu` : ce que la base disait de chaque champ change (entreTemps.tsx).
  */
-type Edition = { cle: string; colonnes: Saisies; saisies: Saisies; groupe?: string; source?: string }
+type Edition = { cle: string; colonnes: Saisies; saisies: Saisies; groupe?: string; source?: string; vu?: Vus }
 /** Une ligne neuve ; « nouvelle, copie de » + sa ligne pour une copie. */
 const NOUVELLE = 'nouvelle'
 const estNeuve = (e: Edition | null) => e !== null && e.cle.startsWith(NOUVELLE)
@@ -238,14 +241,59 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     contactsDisparus += disparues
     return [cle, valeur]
   }))
+  // La base fait foi pour comparer : la fiche de la ligne, ou ses cellules quand la procedure n'en lit pas. Une ligne neuve n'ecrase rien.
+  const deReference = enModification !== undefined && (fiche !== null || !deLaBase(vue, enModification) || (vueFiche !== null && vueFiche.mode !== 'erreur'))
+  const lueDe = (cle: string): string | undefined => {
+    const k = d.colonnes.findIndex((c) => c.libelle === cle)
+    return !deReference ? undefined : k >= 0 ? ouvertes[k] : champsEnEdition.get(cle)?.lue
+  }
+  /** Change l'edition, et note ce que l'agent avait sous les yeux pour chaque champ qu'il vient de changer. */
+  const changerEdition = (maj: (e: Edition) => Edition) => poserEdition((e) => {
+    if (!e) return e
+    const suite = maj(e)
+    const vu: Record<string, unknown> = { ...noterVus(e.vu ?? {}, { ...e.colonnes, ...e.saisies }, { ...suite.colonnes, ...suite.saisies }, lueDe) }
+    for (const [cle, c] of champsEnEdition) if (c.liste && cle in vu) vu[cle] = vuDeListe(c.lue, suite.saisies[cle]!, e.vu?.[cle] as string | undefined)
+    return { ...suite, vu }
+  })
   const changerSection = (cle: string, v: string) => {
     const c = champsEnEdition.get(cle)
     const lue = c?.lue ?? ''
-    poserEdition((e) => e && { ...e, saisies: c?.liste ? avecChamp(e.saisies, cle, versModifs(lue, v), '') : avecChamp(e.saisies, cle, v, lue) })
+    changerEdition((e) => ({ ...e, saisies: c?.liste ? avecChamp(e.saisies, cle, versModifs(lue, v), '') : avecChamp(e.saisies, cle, v, lue) }))
     rouges.retirer(cle)
   }
   // Avec la fiche lue, une colonne se saisit si l'ecrivain l'enregistre et que RIG v2 ne verrouille pas la ligne.
   const modifiable = (k: number) => !fiche || (!fiche.lectureSeule && champDeColonne(fiche, d.colonnes[k]!.libelle)?.modifiable === true)
+  // Les champs qu'un collegue a corriges aussi, parmi ceux qui partiraient : l'agent choisit, champ par champ.
+  const croiser = (e: Edition, ligne: LigneTenue): ChoixCroises => {
+    const choix: Record<string, ChoixCroise> = {}
+    const proposer = (cle: string, partiel: Pick<ChoixCroise, 'libelle' | 'base' | 'cache'>, vu: string, sans: (e: Edition) => Edition) => {
+      choix[cle] = {
+        ...partiel,
+        garder: () => { poserEdition((x) => x && { ...x, vu: { ...x.vu, [cle]: vu } }); annoncer(null) },
+        prendre: () => { changerEdition(sans); annoncer(null) },
+      }
+    }
+    d.colonnes.forEach((c, k) => {
+      const lue = ouvertes[k]!
+      if (c.libelle in e.colonnes && modifiable(k) && estCroise(e.colonnes[c.libelle], e.vu?.[c.libelle], lue, memeValeur(c)))
+        proposer(c.libelle, { libelle: c.libelle, base: lue === '' ? '' : lisible(c, lue) }, lue, (x) => ({ ...x, colonnes: avecChamp(x.colonnes, c.libelle, lue, lue) }))
+    })
+    if (!saisitSections(ligne) || !ficheSousLigne || ficheSousLigne.lectureSeule) return choix
+    for (const s of sectionsDe(ligne)) for (const c of s.champs) {
+      const cle = cleChamp(s.titre, c.libelle)
+      const base = champLu(ficheSousLigne, s.titre, c.libelle)
+      const [gardee, vu] = [e.saisies[cle], e.vu?.[cle]]
+      if (!base?.modifiable || gardee === undefined || typeof vu !== 'string') continue
+      const partiel = { libelle: c.libelle, cache: masque(s, c, saisies, ficheSousLigne) }
+      const liste = c.type === 'ListeEditable' ? listeCroisee(base.valeur, gardee, vu) : null
+      if (liste) proposer(cle, { ...partiel, base: liste.base }, liste.vu, (x) => ({ ...x, saisies: avecChamp(x.saisies, cle, liste.sans, '') }))
+      // Une liste gardee en modifications ne se compare que cellule par cellule.
+      else if (!(c.type === 'ListeEditable' && gardee.startsWith('{')) && estCroise(gardee, vu, base.valeur, memeValeur(c)))
+        proposer(cle, { ...partiel, base: enClair(c, base.valeur) }, base.valeur, (x) => ({ ...x, saisies: avecChamp(x.saisies, cle, '', '') }))
+    }
+    return choix
+  }
+  const choix = edition && enModification && deReference ? croiser(edition, enModification) : {}
   // Ouvrir une edition : celle qu'on quitte passe de cote si elle est commencee, celle qu'on ouvre en revient si elle l'etait.
   const ouvrir = (neuve: Edition, l?: LigneTenue) => {
     if (edition?.cle === neuve.cle) return
@@ -260,7 +308,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const modifier = (l: LigneTenue) => ouvrir({ cle: cleDe(l), colonnes: {}, saisies: {} }, l)
   const changer = (k: number, v: string) => {
     const { libelle } = d.colonnes[k]!
-    poserEdition((e) => e && { ...e, colonnes: avecChamp(e.colonnes, libelle, v, ouvertes[k]!) })
+    changerEdition((e) => ({ ...e, colonnes: avecChamp(e.colonnes, libelle, v, ouvertes[k]!) }))
     rouges.retirer(libelle)
   }
   const jouer = useGeste(d, vue, annoncer)
@@ -272,11 +320,11 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     const rep = r?.remplacements ?? {}
     if (Object.keys(rep).length === 0) return
     const deSection = (c: string) => c.includes(' › ')
-    poserEdition((e) => e && {
+    changerEdition((e) => ({
       ...e,
       colonnes: { ...e.colonnes, ...Object.fromEntries(Object.entries(rep).filter(([c]) => !deSection(c) && estColonne(c))) },
       saisies: { ...e.saisies, ...Object.fromEntries(Object.entries(rep).filter(([c]) => deSection(c))) },
-    })
+    }))
   }
   // Les champs de section d'une ligne neuve, saisis ou vides ; sous une copie, ce que l'agent n'a pas touche vient de la fiche copiee.
   const saisiesNeuves = Object.fromEntries([...champsEnEdition].map(([cle, c]) => [cle, saisies[cle] ?? c.lue]))
@@ -304,6 +352,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     if (!estNeuve(edition) && !ligne) return
     // L'ecriture faite ferme SA ligne, pas celle que l'agent a pu ouvrir entre-temps.
     const finir = () => { poserEdition((e) => (e?.cle === edition.cle ? null : e)); oublierDeCote(edition.cle); relire() }
+    if (rouges.retenir(choix, annoncer, verifier ? 'Vérification : ' : '')) return
     const fautes = controlerLigne(edition, ligne, !verifier)
     rouges.poser(fautes)
     if (Object.keys(fautes).length > 0) { annoncer({ refus: `${verifier ? 'Vérification : ' : ''}${aCorriger(Object.keys(fautes).length)}` }); return }
@@ -342,6 +391,9 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     })
   const agir = (geste: string, l: LigneTenue) => void jouer({ type: 'Agir', nom: geste, groupe: l.groupe, ids: [l.id], valeurs: {} },
     refus(geste, `: « ${l.nom} » n’est pas modifié dans la table`), relire)
+  const enRouge = { ...rouges.erreurs, ...enErreurs(choix) }
+  const prefixe = useId()
+  const idCroise = (k: number) => `${prefixe}-${k}`
   const annuler = () => { poserEdition(null); annoncer(null); rouges.poser({}) }
   const ajouter = () => {
     ouvrir({ cle: NOUVELLE, colonnes: {}, saisies: {}, groupe: groupe !== Tous ? groupe : d.groupes.find((g) => !modificationSeule(g)) ?? d.titre })
@@ -360,7 +412,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         {d.colonnes.map((c, k) => (
           <td key={c.libelle}>
             {cle === NOUVELLE || modifiable(k)
-              ? <ChampSaisie champ={c} valeur={valeurs[k]!} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact />
+              ? <ChampSaisie champ={c} valeur={valeurs[k]!} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact
+                            decritPar={choix[c.libelle] && idCroise(k)} />
               : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lisible(c, valeurs[k]!)}</span>}
           </td>
         ))}
@@ -372,6 +425,19 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
           <button type="button" className="rig-lm-outil" onClick={annuler}>Annuler</button>
         </td>
       </tr>
+      {/* Une cellule est trop etroite pour le choix : il se fait sous la ligne, colonne par colonne. */}
+      {cle !== NOUVELLE && d.colonnes.some((c) => choix[c.libelle]) && (
+        <tr className="rig-eg-ligne--edition rig-eg-edition-lu">
+          <td colSpan={nbColonnes}>
+            {d.colonnes.map((c, k) => choix[c.libelle] && (
+              <div key={c.libelle} className="rig-saisie-champ__erreur" style={{ marginBottom: 'var(--rig-esp-2)' }}>
+                <b>{c.libelle}</b>
+                <div id={idCroise(k)}><ChangeEntreTemps choix={choix[c.libelle]!} /></div>
+              </div>
+            ))}
+          </td>
+        </tr>
+      )}
       {l && fiche && (
         <tr className="rig-eg-ligne--edition rig-eg-edition-lu">
           <td colSpan={nbColonnes}>
@@ -381,7 +447,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
             {contactsDisparus > 0 && <Annonce texte={{ aVerifier: contactsDisparus > 1
               ? `${contactsDisparus} lignes que vous aviez modifiées dans cette fiche n’existent plus : vos modifications n’y sont pas reprises.`
               : 'Une ligne que vous aviez modifiée dans cette fiche n’existe plus : votre modification n’y est pas reprise.' }} />}
-            <Sections sections={sectionsDe(l)} saisies={saisies} erreurs={rouges.erreurs} changer={changerSection}
+            <Sections sections={sectionsDe(l)} saisies={saisies} erreurs={enRouge} changer={changerSection}
                       lecture={!saisitSections(l) || fiche.lectureSeule} fiche={ficheSousLigne} />
           </td>
         </tr>
@@ -438,6 +504,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
                     onClick={ajouter}>Ajouter</button>
           )}
         </VuesListe>
+        <AvisCroises choix={choix} />
         <Annonce texte={annonce} />
         {edition && disparue && <SaisieSansLigne edition={edition} oublier={annuler}>
           {estNeuve(edition) ? 'La ligne que vous copiiez n’est plus dans la table' : 'La ligne que vous modifiiez n’est plus dans la table'}

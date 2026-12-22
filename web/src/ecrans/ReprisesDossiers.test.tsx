@@ -239,7 +239,8 @@ describe('Messagerie', () => {
     saisir('Texte du modèle', 'Texte saisi')
     expect(poste.entiere()).toBe(true)
     expect(poste.garde()).toContain('Texte saisi')
-    expect(poste.garde()).not.toMatch(/Sujet lu|Texte lu/)
+    expect(poste.garde()).not.toMatch(/Sujet lu/)
+    expect(poste.garde()!.match(/Texte lu/g)).toHaveLength(1)   // ce que l'agent avait sous les yeux du champ touche, seul
 
     let ok = false
     const corrige = modele({ type: 'RELANCE', libelleEcran: 'Relance', sujet: 'Sujet du collègue' })
