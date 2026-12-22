@@ -304,12 +304,12 @@ try
     Exiger(Vue().Nouveau is not null && !AccueilEtat.Charger().AncienAccueil, "le meme geste ramene le nouveau");
 
     // --- Les panneaux, choisis a cote du theme (conv-2845)
-    Exiger(Vue().Nouveau!.Panneaux == "theme", "par defaut, les panneaux sont ceux du theme");
+    Exiger(Vue().Nouveau!.Panneaux == "clair", "par defaut, les panneaux sont clairs, comme le theme");
     Agir("panneaux", "verre");
     Exiger(Vue().Nouveau!.Panneaux == "verre" && AccueilEtat.Charger().Panneaux == "verre"
            && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.Panneaux)), "« Verre » est montre, retenu, et suit l'agent d'un poste a l'autre");
     Agir("panneaux", "plomb");
-    Exiger(AccueilEtat.Charger().Panneaux == "theme", "un code inconnu revient aux panneaux du theme");
+    Exiger(AccueilEtat.Charger().Panneaux == "clair", "un code inconnu revient aux panneaux par defaut");
 
     // --- Le jeu d'icones, choisi dans la popup des themes (conv-3066)
     Exiger(Vue().Nouveau!.Icones == "or", "par defaut, l'accueil a ses objets d'or");

@@ -98,7 +98,7 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
       for (const mode of widget ? [nom.split('/')[2]!] : modes) {
         html.dataset.rigPanneaux = mode
         if (theme === 'abysses' || theme === 'porcelaine') elements.clear()
-        const clair = mode === 'clair' || (mode !== 'sombre' && !nuits[theme])
+        const clair = mode === 'clair' || (mode === 'verre' && !nuits[theme])
         const alerte = (m: string) => erreurs.add(nom + ' ' + theme + '/' + mode + ' ' + m)
         const cadre = app.querySelector('.rig-tcw,.rig-eg,.rig-vged,.rig-fenetre-peinte') ?? app.querySelector('.rig-proc')
         if (cadre && ['abysses', 'porcelaine'].includes(theme)) {
@@ -128,7 +128,7 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
           let flous = 0
           for (let p: Element | null = e; p; p = p.parentElement)
             if (getComputedStyle(p).backdropFilter.includes('blur(')) flous++
-          if (flous !== (mode === 'clair' || mode === 'sombre' ? 0 : 1)) alerte(zone + ' flous ' + flous)
+          if (flous !== (mode === 'verre' ? 1 : 0)) alerte(zone + ' flous ' + flous)
           if (commande) {
             if (panneau !== e || css.borderRadius !== '18px') alerte(zone + ' panneau ou rayon ' + css.borderRadius)
             if (!visibles('.rig-tcw__dialogue-pied button').length) alerte('actions absentes')
@@ -154,20 +154,20 @@ function observer(pages: Record<string, string>, nuits: Record<string, boolean>,
           if (mode === 'verre' && fond[3] >= 255) alerte(e.className + ' verre opaque')
           if (e.matches('.rig-lm-tete, .rig-lm.rig-panneau--groupe, .rig-tuiles-panneau, .rig-palette, .rig-impression, .rig-tcw__dialogue')) {
             const part = e.matches('.rig-impression, .rig-tcw__dialogue') ? .75 : .50
-            const alpha = mode === 'verre' ? part : mode === 'theme' ? part + (1 - part) * .4 : 1
+            const alpha = mode === 'verre' ? part : 1
             if (Math.abs(fond[3]! / 255 - alpha) > .005) alerte(e.className + ' opacité ' + css.backgroundColor)
           }
-          if (mode === 'theme' && fond[3] >= 255 && !e.matches('.na-w')) alerte(e.className + ' thème opaque')
-          // En sombre sur un tableau, les widgets portent le verre du dock, pas un fond plein (demande du 21/12/2026,
+          if (mode === 'sombre' && String(fond) !== '0,0,0,255') alerte(e.className + ' pas noir ' + css.backgroundColor)
+          // Selon le theme, sur un tableau, les widgets portent le verre du dock, pas un fond plein (demande du 21/12/2026,
           // conv-3025) : leur couleur doit alors etre exactement celle du dock.
-          const verreDuDock = mode === 'sombre' && e.matches('.rig-na--tableau .na-w')
+          const verreDuDock = mode === 'theme' && e.matches('.rig-na--tableau .na-w')
           const dock = verreDuDock ? e.closest('.rig-na')?.querySelector('.na-dock') : null
           if (verreDuDock && (!dock || getComputedStyle(dock).backgroundColor !== css.backgroundColor)) alerte(e.className + ' pas la couleur du dock')
-          if ((mode === 'clair' || mode === 'sombre') && fond[3] !== 255 && !verreDuDock) alerte(e.className + ' fond non plein')
+          if (mode !== 'verre' && fond[3] !== 255 && !verreDuDock) alerte(e.className + ' fond non plein')
         }
         for (const e of visibles('.rig-panneau:not(.rig-panneau--groupe), .rig-lm.rig-panneau--groupe > .rig-lm-tete, .na-w')) verifier(e)
         for (const e of visibles('.rig-lm.rig-panneau--groupe')) verifier(e, '::after')
-        if (mode !== 'theme') for (const e of visibles('.rig-barre .rig-vonglet')) verifier(e)
+        for (const e of visibles('.rig-barre .rig-vonglet')) verifier(e)
         for (const e of visibles('input:not([type=checkbox],[type=radio]),select,textarea,button:not(:disabled),.rig-tcw__dialogue-titre,.rig-tcw__dialogue .rig-saisie-champ__libelle,.rig-tcw__dialogue .rig-tcw__ligne-statut')) {
           const panneau = e.closest('.rig-panneau')
           if (!panneau || (cible && !e.closest(cible))) continue

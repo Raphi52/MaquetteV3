@@ -1300,7 +1300,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "agrandir": return new(DemandeAccueil.Agrandir);
             case "fermer": return new(DemandeAccueil.Fermer);
             case "theme": ChoisirTheme(Texte(valeur)); return new(DemandeAccueil.ThemeChange, Theme);
-            case "panneaux": Etat.Panneaux = Texte(valeur) ?? "theme"; Etat.Enregistrer(); return null;
+            case "panneaux": Etat.Panneaux = Texte(valeur) ?? AccueilEtat.PanneauxParDefaut; Etat.Enregistrer(); return null;
             case "icones": Etat.Icones = Texte(valeur) ?? "or"; Etat.Enregistrer(); return null;
             case "tailleTextes": Etat.TailleTextes = Entier(valeur); Etat.Enregistrer(); return null;
             // --- Rond de profil

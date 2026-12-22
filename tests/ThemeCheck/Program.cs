@@ -155,14 +155,15 @@ Exiger(plan.Contains("case Pont.DemandeAccueil.ThemeChange: Fenetre?.AppliquerFo
 File.Delete(fichier);
 var travail = new SessionPlanTravail(null, null);
 travail.Initialiser();
-Exiger(travail.Vue().Panneaux == "theme", "un profil neuf a les panneaux « Selon le theme »");
-travail.SurGesteAccueil(new GesteIle("panneaux", Valeur("\"clair\"")));
-Exiger(travail.Vue().Panneaux == "clair", "le choix « Clair » des reglages de l'accueil passe a la vue de l'application, sans redemarrer");
+// Le CLAIR est le theme par defaut (demande du 17/09/2026) : « Selon le theme » foncerait les panneaux d'un profil neuf (conv-3101).
+Exiger(travail.Vue().Panneaux == "clair", "un profil neuf a des panneaux clairs");
+travail.SurGesteAccueil(new GesteIle("panneaux", Valeur("\"theme\"")));
+Exiger(travail.Vue().Panneaux == "theme", "le choix « Selon le theme » des reglages de l'accueil passe a la vue de l'application, sans redemarrer");
 var sortie = new SessionPlanTravail(null, null, modeFenetreVue: true);
 sortie.Initialiser();
-Exiger(sortie.Vue().Panneaux == "clair", "une fenetre d'onglet sorti porte la meme matiere des panneaux");
+Exiger(sortie.Vue().Panneaux == "theme", "une fenetre d'onglet sorti porte la meme matiere des panneaux");
 travail.SurGesteAccueil(new GesteIle("panneaux", Valeur("\"inconnu\"")));
-Exiger(travail.Vue().Panneaux == "theme", "un code inconnu retombe sur « Selon le theme » (AccueilEtat.MatieresPanneaux)");
+Exiger(travail.Vue().Panneaux == "clair", "un code inconnu retombe sur « Clair » (AccueilEtat.PanneauxParDefaut)");
 
 try { Directory.Delete(dossierTemp, true); } catch (Exception) { }
 

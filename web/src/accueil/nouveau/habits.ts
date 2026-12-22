@@ -256,16 +256,20 @@ const habits = new Map<string, Habit>()
 
 /**
  * Les panneaux choisis A COTE du theme (conv-2845) : le fond, les liseres et les teintes restent ceux du theme, seules la
- * surface et ses textes changent. Un theme de nuit aux panneaux clairs garde son texte clair sur le fond (`fondSombre`).
+ * surface et ses textes changent. « theme » : des panneaux de nuit a la teinte du theme ; « sombre » : du noir et des gris
+ * neutres (22/12/2026, conv-3101) ; « verre » : la surface du theme, claire le jour. Un theme de nuit aux panneaux clairs garde
+ * son texte clair sur le fond (`fondSombre`).
  */
 export function palettePanneaux(p: Palette, panneaux: MatierePanneaux): Palette {
   if (panneaux === 'clair' && p.nuit) {
     const { nuit: _, ...jour } = p
     return { ...jour, fondSombre: true, surface: '#FFFFFF', texte: '#15171F', second: '#555B6C' }
   }
-  if (panneaux === 'sombre' && !p.nuit) {
+  if (panneaux === 'sombre' || (panneaux === 'theme' && !p.nuit)) {
     const { fondSombre: _, ...reste } = p
-    return { ...reste, nuit: true, surface: meler('#141826', p.corps[1], .3), texte: '#EEF0F7', second: '#B3B9CC' }
+    return panneaux === 'sombre'
+      ? { ...reste, nuit: true, surface: '#000000', texte: '#F2F2F2', second: '#B8B8B8' }
+      : { ...reste, nuit: true, surface: meler('#141826', p.corps[1], .3), texte: '#EEF0F7', second: '#B3B9CC' }
   }
   return p
 }

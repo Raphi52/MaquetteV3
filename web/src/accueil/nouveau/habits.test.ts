@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { jetons } from './charte'
-import { contraste, couleurs, habitDe, lisible, meler, palettePanneaux, PALETTES } from './habits'
+import { contraste, couleurs, habitDe, lisible, meler, palettePanneaux, PALETTES, rvb } from './habits'
 
 const codes = Array.from(readFileSync(join(import.meta.dirname, '../../../../AccueilEtat.cs'), 'utf8')
   .matchAll(/new\("([a-z]+)",\s*"[^"]+",\s*"#[0-9A-Fa-f]{6}"\)/g), (m) => m[1]!)
@@ -51,10 +51,10 @@ describe('les habits du nouvel accueil', () => {
     expect(couples.filter(([, a, b, seuil]) => contraste(a, b) < seuil).map(([nom, a, b]) => `${nom} ${a} sur ${b} : ${contraste(a, b).toFixed(2)}`)).toEqual([])
   })
 
-  // Les panneaux choisis a cote du theme (conv-2845) : chaque theme, en panneaux clairs comme sombres, se lit encore.
-  it.each(Object.keys(PALETTES).flatMap((t) => (['clair', 'sombre'] as const).map((m): [string, 'clair' | 'sombre'] => [t, m])))('%s en panneaux %s : chaque texte se lit sur le panneau', (theme, matiere) => {
+  // Les panneaux choisis a cote du theme (conv-2845) : chaque theme se lit encore, en panneaux teintes, clairs ou noirs.
+  it.each(Object.keys(PALETTES).flatMap((t) => (['theme', 'clair', 'sombre'] as const).map((m): [string, 'theme' | 'clair' | 'sombre'] => [t, m])))('%s en panneaux %s : chaque texte se lit sur le panneau', (theme, matiere) => {
     const p = palettePanneaux(PALETTES[theme]!, matiere), c = couleurs(p)
-    expect(Boolean(p.nuit)).toBe(matiere === 'sombre')
+    expect(Boolean(p.nuit)).toBe(matiere !== 'clair')
     const couples: [string, string, number][] = [
       ['texte', c.texte!, 7], ['second', c.second!, 4.5], ['accent', c['accent-texte']!, 4.5],
       ...['relancer', 'reprendre', 'traiter'].map((e): [string, string, number] => [e, c[`${e}-texte`]!, 4.5]),
@@ -65,9 +65,21 @@ describe('les habits du nouvel accueil', () => {
     expect([c['sur-fond'], c.voile]).toEqual([couleurs(PALETTES[theme]!)['sur-fond'], couleurs(PALETTES[theme]!).voile])
   })
 
-  it('« selon le theme » et « verre » gardent les couleurs du theme ; le verre seul allume rig-na--verre', () => {
+  // Demande du 22/12/2026 (conv-3101) : ce que « Sombre » montrait passe dans « Selon le theme », et « Sombre » devient noir.
+  it.each(Object.keys(PALETTES))('%s : « selon le theme » est fonce a la teinte du theme, « sombre » est noir', (theme) => {
+    const ecart = (c: string) => { const v = rvb(c); return Math.max(...v) - Math.min(...v) }
+    const teinte = palettePanneaux(PALETTES[theme]!, 'theme'), noir = palettePanneaux(PALETTES[theme]!, 'sombre')
+    expect([noir.surface, ecart(noir.texte), ecart(noir.second)]).toEqual(['#000000', 0, 0])
+    expect(noir.accent).toBe(PALETTES[theme]!.accent)
+    expect(ecart(teinte.surface)).toBeGreaterThan(0)
+    if (PALETTES[theme]!.nuit) expect(teinte).toBe(PALETTES[theme])
+  })
+
+  it('« verre » garde les couleurs du theme, de jour comme de nuit ; lui seul allume rig-na--verre', () => {
     expect(habitDe('foret', 'theme').style).toEqual(habitDe('foret').style)
     expect(habitDe('foret', 'verre')).toMatchObject({ verre: true, nuit: true, style: habitDe('foret').style })
+    expect(habitDe('clair', 'verre')).toMatchObject({ verre: true, nuit: false })
+    expect(habitDe('clair', 'theme')).toMatchObject({ verre: false, nuit: true })
     expect(habitDe('clair', 'sombre')).toMatchObject({ verre: false, nuit: true })
     expect(habitDe('sombre', 'clair').nuit).toBe(false)
   })

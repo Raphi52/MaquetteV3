@@ -346,11 +346,11 @@
   box-shadow: inset 0 0 0 1px var(--rig-erreur), 0 0 0 3px color-mix(in srgb, var(--rig-erreur) 30%, transparent);
 }
 /* Sur la surface teintée, les encres du thème demandent plus de contraste.
-   En Clair et Sombre la charte les calcule déjà sur cette teinte (jetonsDuPanneau). */
+   Dans un panneau plein, la charte les calcule déjà sur cette teinte (jetonsDuPanneau). */
 .rig-eg-saisir .rig-saisie-champ--erreur > .rig-saisie-champ__libelle,
 .rig-eg-saisir .rig-saisie-champ__erreur { color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); }
-:where([data-rig-panneaux="clair"], [data-rig-panneaux="sombre"]) .rig-eg-saisir .rig-saisie-champ--erreur > .rig-saisie-champ__libelle,
-:where([data-rig-panneaux="clair"], [data-rig-panneaux="sombre"]) .rig-eg-saisir .rig-saisie-champ__erreur { color: var(--rig-erreur); }
+:where([data-rig-panneaux="theme"], [data-rig-panneaux="clair"], [data-rig-panneaux="sombre"]) .rig-eg-saisir .rig-saisie-champ--erreur > .rig-saisie-champ__libelle,
+:where([data-rig-panneaux="theme"], [data-rig-panneaux="clair"], [data-rig-panneaux="sombre"]) .rig-eg-saisir .rig-saisie-champ__erreur { color: var(--rig-erreur); }
 .rig-eg-saisir .rig-saisie-champ__erreur { padding-left: 7px; box-shadow: inset 2px 0 0 var(--rig-erreur); }
 /* Les tuiles « À lire » : le libelle en petit, la valeur en gras ; une sous-liste ou un texte long sur toute la largeur. */
 .rig-eg-lire { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: 7px; }

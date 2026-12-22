@@ -27,8 +27,8 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
 2. **Chaque zone est un panneau : la classe `rig-panneau`.** La page pose le réglage Panneaux sur `<html>`, en
    `data-rig-panneaux="theme|clair|sombre|verre"` à côté de `data-rig-theme` (`src/composants/ThemeRig.tsx`).
    `wwwroot/rig-panneaux.css`, chargée la DERNIÈRE, peint la portée `.rig-panneau` : fond `--rig-panneau-fond` (la
-   surface du thème à `--rig-panneau-part` : 70 % selon le thème, 50 % en Verre, pleine en Clair et Sombre), flou
-   `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. En Clair et en Sombre, elle re-déclare DANS le panneau
+   surface à `--rig-panneau-part` : foncée à la teinte du thème selon le thème, blanche en Clair, noire en Sombre, toutes trois
+   pleines ; celle du thème à 50 % en Verre), flou `--rig-panneau-flou`, filet et ombre `--rig-panneau-ombre`. Sauf en Verre, elle re-déclare DANS le panneau
    `--rig-surface`, `--rig-fond(-2)`, `--rig-champ`, `--rig-texte(-2,-3)`, `--rig-bord(-faible)`, `--rig-accent`,
    `--rig-alerte`, `--rig-erreur`, les paliers et les verbes : tout ce que l'écran écrit avec ces jetons suit sans règle
    de plus. Les éléments autonomes `BarreListe` et `ProvenanceEcran` prennent `classe="rig-panneau"`. À l'intérieur
@@ -57,7 +57,7 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
    le halo (`--rig-panneau-halo`, l'accent pâli) déclaré sur ces mêmes panneaux. Le corps commun des procédures
    en bénéficie déjà. Une teinte d'écran
    qui lit `--rig-texte` ou `--rig-surface` se déclare sur `.ecran, .ecran .rig-panneau` pour être recalculée dans le
-   panneau. Les jetons Clair et Sombre ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
+   panneau. Les jetons des panneaux pleins ne s'écrivent jamais à la main : `npm run charte` (`charte.ts`,
    `charte.test.ts` mesure chaque texte à 4,5:1).
 4. **Les formes des références**, toutes dans les jetons du panneau : coins des panneaux 18 px
    (`--rig-vged-arrondi` au dossier) ; recherche, filtres, champs et gestes en **pilule** (`border-radius: 999px`) ;

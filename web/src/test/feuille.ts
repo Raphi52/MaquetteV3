@@ -36,7 +36,7 @@ export function auRepos(e: Element, regles: Regle[]): Regle[] {
   })
 }
 
-/** Les jetons que la portee .rig-panneau re-declare en Clair et en Sombre (wwwroot/rig-panneaux.css, calcules par « npm run charte »). */
+/** Les jetons que la portee .rig-panneau re-declare sauf en Verre (wwwroot/rig-panneaux.css, calcules par « npm run charte »). */
 export function jetonsDuPanneauCss(): Set<string> {
   const bloc = /\[data-rig-panneaux="clair"\]\[data-rig-theme="[\w-]+"\] \.rig-panneau \{([^}]*)\}/.exec(lireDepot('wwwroot/rig-panneaux.css'))![1]!
   return new Set([...bloc.matchAll(/(--rig-[\w-]+)\s*:/g)].map((m) => m[1]!))

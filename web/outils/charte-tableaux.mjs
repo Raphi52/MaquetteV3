@@ -2,7 +2,7 @@
 //
 // Les couleurs viennent des palettes (src/accueil/nouveau/habits.ts), le calcul de src/accueil/nouveau/charte.ts. Affiche
 // aussi le fond de page de chaque thème : AccueilEtat.cs (ThemesRig) le répète pour la fenêtre Windows, CharteCheck le vérifie.
-// Pose aussi les panneaux clairs et sombres de chaque thème dans wwwroot/rig-panneaux.css (plan-206476cf, 19/12/2026).
+// Pose aussi les panneaux pleins (selon le thème, clairs, sombres) de chaque thème dans wwwroot/rig-panneaux.css (plan-206476cf, 19/12/2026).
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

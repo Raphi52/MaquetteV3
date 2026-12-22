@@ -25,10 +25,10 @@
   --rig-verre-spec: color-mix(in srgb, var(--rig-or-clair) 26%, rgba(255, 255, 255, .28));
   --rig-verre-ombre: rgba(0, 0, 0, .38);
 }
-/* Le reflet et l'ombre suivent le panneau plein. En Verre ou Selon le thème,
-   ils suivent la peinture derrière les deux lignes. */
+/* Le reflet et l'ombre suivent le panneau plein. En Verre, ils suivent la
+   peinture derrière les deux lignes. */
 html[data-rig-panneaux="clair"]:has(.rig-jarvitel),
-html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
+html[data-rig-panneaux="verre"]:has(.rig-jarvitel):is(
   [data-rig-theme="clair"], [data-rig-theme="violet"], [data-rig-theme="argile"], [data-rig-theme="barbie"],
   [data-rig-theme="petale"], [data-rig-theme="rosenoir"], [data-rig-theme="sakura"], [data-rig-theme="glycine"],
   [data-rig-theme="nuages"], [data-rig-theme="dunes"], [data-rig-theme="glacier"], [data-rig-theme="nympheas"],
@@ -226,10 +226,9 @@ html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
   cursor: auto;
 }
 
-/* « Selon le thème » garde le verre dégradé d'origine. Pour les autres choix,
-   peindre chaque élément des deux lignes avec la matière des panneaux, même
+/* Peindre chaque élément des deux lignes avec la matière des panneaux, même
    pendant la saisie ou sur l'onglet actif. Leurs contours signalent l'état. */
-:is([data-rig-panneaux="clair"], [data-rig-panneaux="sombre"], [data-rig-panneaux="verre"]) :is(.rig-jarvitel, .rig-barre) {
+[data-rig-panneaux] :is(.rig-jarvitel, .rig-barre) {
   --rig-verre-surf: var(--rig-surface);
   --rig-or: var(--rig-accent);
   --rig-or-texte: var(--rig-accent);
