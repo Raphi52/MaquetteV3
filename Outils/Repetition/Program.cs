@@ -26,7 +26,9 @@ using RigV3.Repetition;
 //       --echanges : exiger REC-016 depuis RepriseCommune__CommunV2 (copie locale), sans activer les echanges.
 //       --gabarits-reda [<dossier>] (repeter, donnees-dev) : le TRANSFERT reprend les gabarits REDA du greffe dans soc.GabaritReda (SOC-064) ;
 //                    sans dossier, C:\RIG\Reda\<greffe>\Editions ; un dossier sans gabarit arrete le transfert avant toute ecriture.
-//                    [--fichier <json>] [--rapport <dossier>]
+//                    [--fichier <json>] [--fichier-copie <json>] [--rapport <dossier>]
+//       --fichier-copie : l'appel vient d'une copie de travail ; si une de ses migrations retire ou renomme, elle recoit un jeu a part, decrit
+//                    dans ce fichier (JeuDeCopie.cs), et le jeu partage n'est pas migre.
 //       les donnees de developpement de l'app (DonneesDev.cs) : copie de RIG_DEV (par defaut), transferee dans une
 //       base V3, base commune avec le greffe au catalogue, agent choisi ; ecrit %LOCALAPPDATA%\RigV3\donnees-dev.json, que
 //       donnees-dev.ps1 relit pour lancer le serveur. Deja pretes : rien n'est refait (--refaire pour les refaire) ; les migrations ecrites
@@ -138,6 +140,7 @@ switch (args.FirstOrDefault())
                 DossierRapport = Opt("rapport") ?? Path.Combine(Path.GetDirectoryName(PreparationDonneesDev.FichierParDefaut)!, "donnees-dev-rapports"),
                 DossierMigrations = Opt("migrations") ?? Dossier("Base", "migrations"),
                 Fichier = Opt("fichier") ?? PreparationDonneesDev.FichierParDefaut,
+                FichierCopie = Opt("fichier-copie"),
                 Refaire = o.ContainsKey("refaire"),
                 Completer = o.ContainsKey("completer") || o.ContainsKey("essai"),
                 Essai = o.ContainsKey("essai"),

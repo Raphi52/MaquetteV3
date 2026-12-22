@@ -1,5 +1,6 @@
-// LES ICONES DE LA BARRE DU HAUT (conv-3004) : chaque bouton de la barre du bas a son objet en petit, lisible a 20 px
-// parce que le papier clair et l'or y dominent ; la maison et Jarvitel ont le leur.
+// LES ICONES DE LA BARRE DU HAUT (conv-3057) : chaque bouton de la barre du bas a son objet en petit, dessine pour 20 px ;
+// la maison et Jarvitel ont le leur. Leurs matieres viennent toutes du theme : une matiere oubliee serait un trou transparent
+// dans le dessin, sans la moindre erreur.
 
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -17,27 +18,45 @@ describe('IconeHaut : la barre du haut', () => {
     expect(new Set(traces).size).toBe(cles.length)
   })
 
-  it('chaque dessin est clair et dore : papier ou or en aplat, encre au trait, aucune couleur en dur', () => {
+  it('chaque dessin est fait des matieres du theme, toutes posees par StyleDessinsBarre, sans encre ni couleur en dur', () => {
+    const { container } = render(<StyleDessinsBarre />)
+    const matieres = [...container.querySelectorAll('linearGradient')].map((m) => m.id), css = container.querySelector('style')!.textContent!
     for (const cle of Object.keys(DESSINS_HAUT)) {
       const html = render(<IconeHaut cle={cle} />).container.innerHTML
-      expect(html, cle).toContain('fill="var(--na-metal-3)"')
-      expect(html, cle).toMatch(/fill="var\(--na-(papier|metal-3)\)"/)
-      expect(html, cle).toContain('var(--na-encre)')
-      expect(html, `${cle} : la laque sombre n'a pas sa place a 20 px`).not.toContain('var(--na-laque)')
-      expect(html, cle).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(\d/i)
-      cleanup()
+      expect(html, `${cle} : du metal`).toMatch(/url\(#rig-objet-(metal|fonce|ivoire)\)/)
+      for (const [, id] of html.matchAll(/url\(#([\w-]+)\)/g)) expect(matieres, `${cle} : la matiere ${id}`).toContain(id)
+      for (const [, ton] of html.matchAll(/var\((--[\w-]+)\)/g)) expect(css, `${cle} : le ton ${ton}`).toContain(`${ton}:`)
+      expect(html, `${cle} : le bord est du metal, pas de l'encre`).not.toContain('--na-encre')
+      expect(html.replace(/url\(#[\w-]+\)/g, ''), cle).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(\d/i)
     }
+    // Les tons des matieres elles-memes, lus dans leur degrade.
+    for (const [, ton] of container.innerHTML.matchAll(/stop-color="var\((--[\w-]+)\)"/g)) expect(css, `le ton ${ton}`).toContain(`${ton}:`)
+    expect(matieres).toHaveLength(4)
   })
 
-  it('l\'icone porte les couleurs du theme (rig-dessin-barre) et sa lueur (rig-dessin-haut) ; inconnu = feuille', () => {
+  it('les tons sortent du metal et du rouge du theme, et changent avec lui', () => {
+    const lire = () => render(<StyleDessinsBarre />).container.querySelector('style')!.textContent!
+    for (const [theme, metal, rouge] of [['nympheas', '#8C86C8', '#BF3350'], ['bouquet', '#B78A43', '#FF6E62']] as const) {
+      document.documentElement.dataset.rigTheme = theme
+      const css = lire()
+      expect(css, theme).toContain(`--na-metal-1:${metal}`)
+      expect(css, theme).toContain(`--na-relancer:${rouge}`)
+      expect(css, theme).toMatch(/--objet-metal:oklch\(from var\(--na-metal-1\)/)
+      expect(css, theme).toMatch(/--objet-rouge:oklch\(from var\(--na-relancer\)/)
+      cleanup()
+    }
+    delete document.documentElement.dataset.rigTheme
+  })
+
+  it('l\'icone porte les couleurs du theme (rig-dessin-barre) et son ombre (rig-dessin-haut) ; inconnu = feuille', () => {
     const { container } = render(<><IconeHaut cle="Jarvitel" classe="rig-jarvitel__etoile" /><IconeHaut cle="inconnu" /></>)
     const [jarvitel, inconnu] = [...container.querySelectorAll('svg')]
     expect(jarvitel!.getAttribute('class')).toBe('rig-dessin-barre rig-dessin-haut rig-jarvitel__etoile')
     expect(inconnu!.dataset.dessin).toBe('feuille')
     const css = render(<StyleDessinsBarre />).container.querySelector('style')!.textContent!
-    for (const nom of ['--na-metal-3:', '--na-encre:', '--na-papier:']) expect(css, nom).toContain(nom)
+    for (const nom of ['--na-metal-1:', '--na-metal-3:', '--na-relancer:']) expect(css, nom).toContain(nom)
     // Les onglets aussi : le lisere du dock les entoure avec les metaux du theme (conv-3025).
-    expect(css.startsWith('.rig-dessin-barre,.rig-vonglet{')).toBe(true)
+    expect(css.startsWith('.rig-matieres,.rig-dessin-barre,.rig-vonglet{')).toBe(true)
   })
 
   it('un onglet prend le dessin du bouton qui range son operation, ou celui de son domaine regroupe', () => {

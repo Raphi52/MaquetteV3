@@ -91,6 +91,11 @@ public sealed class BasesDuPassage : IAsyncDisposable
             noter($"base figee du {jeu.FigeLe:dd/MM/yyyy HH:mm} restauree en {chrono.Elapsed.TotalSeconds:0} s ({bases.V3})");
             return bases;
         }
+        catch (InvalidOperationException e)
+        {
+            await bases.DisposeAsync();
+            throw new ErreurTemoins($"{e.Message} : refaire la base figee (figer).");
+        }
         catch (SqlException e)
         {
             // Le serveur ne repond pas : rien a supprimer non plus. Des bases restees sont prises par le banc suivant (BaseJetable, apres 24 h).
@@ -115,54 +120,5 @@ public sealed class BasesDuPassage : IAsyncDisposable
         await using var master = new SqlConnection(Connexion("master"));
         await master.OpenAsync();
         foreach (var nom in new[] { Commune, V3, Copie }) await BaseJetable.SupprimerAvecInstantanesAsync(master, nom);
-    }
-}
-
-/// <summary>Sauvegarder et restaurer sur le SQL Server de ce poste (BaseJetable.ServeurDesBancs refuse tout autre).</summary>
-internal static class Sauvegardes
-{
-    /// <summary>COPY_ONLY : une lecture, la chaine de sauvegarde de la source ne bouge pas. Rend le fichier, dans le dossier du serveur.</summary>
-    public static async Task<string> SauvegarderAsync(string source, string nom, CancellationToken ct)
-    {
-        await using var master = new SqlConnection(BasesDuPassage.Connexion("master"));
-        await master.OpenAsync(ct);
-        var fichier = Joindre((string)(await ScalaireAsync(master, "SELECT CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultBackupPath'))", ct))!, nom + ".bak");
-        await using var cmd = new SqlCommand($"BACKUP DATABASE [{source.Replace("]", "]]", StringComparison.Ordinal)}] TO DISK = @f WITH COPY_ONLY, INIT, FORMAT, COMPRESSION, CHECKSUM;", master) { CommandTimeout = 0 };
-        cmd.Parameters.AddWithValue("@f", fichier);
-        await cmd.ExecuteNonQueryAsync(ct);
-        return fichier;
-    }
-
-    public static async Task RestaurerAsync(string sauvegarde, string cible, CancellationToken ct)
-    {
-        await using var master = new SqlConnection(BasesDuPassage.Connexion("master"));
-        await master.OpenAsync(ct);
-        var donnees = (string)(await ScalaireAsync(master, "SELECT CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultDataPath'))", ct))!;
-        var deplacements = new List<string>();
-        try
-        {
-            await using var liste = new SqlCommand("RESTORE FILELISTONLY FROM DISK = @f;", master) { CommandTimeout = 0 };
-            liste.Parameters.AddWithValue("@f", sauvegarde);
-            await using var r = await liste.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct))
-                deplacements.Add($"MOVE N'{((string)r["LogicalName"]).Replace("'", "''", StringComparison.Ordinal)}' TO " +
-                                 $"N'{Joindre(donnees, $"{cible}_{deplacements.Count}.{((string)r["Type"] == "L" ? "ldf" : "mdf")}")}'");
-        }
-        catch (SqlException e) when (deplacements.Count == 0)
-        {
-            throw new ErreurTemoins($"La sauvegarde figee {sauvegarde} ne se lit plus ({e.Message}) : refaire la base figee (figer).");
-        }
-        await using var cmd = new SqlCommand($"RESTORE DATABASE [{cible}] FROM DISK = @f WITH {string.Join(", ", deplacements)}, RECOVERY; " +
-                                             $"ALTER DATABASE [{cible}] SET RECOVERY SIMPLE;", master) { CommandTimeout = 0 };
-        cmd.Parameters.AddWithValue("@f", sauvegarde);
-        await cmd.ExecuteNonQueryAsync(ct);
-    }
-
-    private static string Joindre(string dossier, string fichier) => dossier.Contains('/') ? $"{dossier.TrimEnd('/')}/{fichier}" : $"{dossier.TrimEnd('\\')}\\{fichier}";
-
-    private static async Task<object?> ScalaireAsync(SqlConnection cn, string sql, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand(sql, cn);
-        return await cmd.ExecuteScalarAsync(ct);
     }
 }

@@ -1,159 +1,181 @@
-// LES ICONES DE LA BARRE DU HAUT (onglets, maison, champ Jarvitel), conv-3004 du 20/12/2026. Les dessins de la barre
-// du bas (illustrationsDock.tsx), reduits a 20 px, devenaient des taches sombres : ici chaque objet est redessine pour
-// sa taille, sur une grille de 24, comme les icones de la barre de Commandes web : papier creme bien clair, or franc,
-// un seul trait d'encre, et une lueur doree posee en CSS (.rig-dessin-haut, rig-accueil.css). Les couleurs viennent du
-// theme par StyleDessinsBarre (commandesWeb/Illustrations.tsx), posee sur .rig-dessin-barre.
+// LES ICONES DE LA BARRE DU HAUT (onglets, maison, champ Jarvitel) : les objets de l'accueil (dessins.tsx) en petit, conv-3057
+// du 22/12/2026. Une image reduite a 20 px devient une tache : chacun est redessine pour cette taille, sur une grille de 20.
+// Une unite = un pixel, chaque bord tombe sur un pixel entier. Lumiere en haut a gauche ; aucun trait d'encre, le bord est le
+// metal dans l'ombre ; une seule touche de rouge.
+//
+// Les matieres (metal, ivoire, email) et leurs tons viennent du theme par StyleDessinsBarre (commandesWeb/Illustrations.tsx).
 //
 // Memes cles que la barre du bas (cleOnglet) : un onglet prend l'objet du bouton de son operation.
 // illustrationsBarre.test.tsx exige un dessin du haut pour chaque bouton de la barre du bas.
 
 import type { ReactNode } from 'react'
-import { bronze, cire, eclat, encre, or, papier, vert } from '../../ecrans/commandesWeb/Illustrations'
 
-const T = { stroke: encre, strokeWidth: 1.3 } as const
-const ligne = (d: string, couleur: string = encre, epaisseur = 1.3) =>
-  <path d={d} stroke={couleur} strokeWidth={epaisseur} />
+const metal = 'url(#rig-objet-metal)', fonce = 'url(#rig-objet-fonce)', ivoire = 'url(#rig-objet-ivoire)', email = 'url(#rig-objet-email)'
+const bord = 'var(--objet-bord)', blanc = 'var(--objet-blanc)', moyen = 'var(--objet-metal)', clair = 'var(--objet-clair)'
 
-/** L'etincelle a quatre branches, centree en (x, y), de rayon r. */
-const etincelle = (x: number, y: number, r: number) => {
-  const c = r * .3
-  return <path d={`M${x} ${y - r}L${x + c} ${y - c}L${x + r} ${y}L${x + c} ${y + c}L${x} ${y + r}L${x - c} ${y + c}L${x - r} ${y}L${x - c} ${y - c}Z`}
-               fill={or} {...T} />
-}
+/** Un pave donne par ses pixels (x, y, largeur, hauteur) : son bord d'un pixel tient dedans. */
+const Pave = ({ en: [x, y, l, h], r, fond }: { en: [number, number, number, number], r: number, fond: string }) =>
+  <rect x={x + .5} y={y + .5} width={l - 1} height={h - 1} rx={r} fill={fond} stroke={bord} />
+
+/** Un aplat, sans bord. */
+const Aplat = ({ en: [x, y, l, h], r = 0, fond }: { en: [number, number, number, number], r?: number, fond: string }) =>
+  <rect x={x} y={y} width={l} height={h} rx={r} fill={fond} />
+
+const Forme = ({ d, fond }: { d: string, fond: string }) => <path d={d} fill={fond} stroke={bord} />
+const Rond = ({ x, y, r, fond }: { x: number, y: number, r: number, fond: string }) => <circle cx={x} cy={y} r={r} fill={fond} stroke={bord} />
+const Trait = ({ d, e = 1.5, ton = bord }: { d: string, e?: number, ton?: string }) => <path d={d} stroke={ton} strokeWidth={e} />
+
+/** La perle d'email rouge et son reflet. */
+const Perle = ({ x, y, r }: { x: number, y: number, r: number }) => <>
+  <circle cx={x} cy={y} r={r} fill={email} />
+  <circle cx={x - r * .35} cy={y - r * .4} r={r * .3} fill={blanc} opacity=".8" />
+</>
 
 export const DESSINS_HAUT: Readonly<Record<string, ReactNode>> = {
-  // Le presse-papier : pince d'or, coche verte.
+  // Le presse-papier et sa medaille cochee.
   'Formalités': <>
-    <rect x="4.5" y="4" width="15" height="18" rx="2" fill={papier} {...T} />
-    <rect x="8" y="2" width="8" height="4.5" rx="1.2" fill={or} {...T} />
-    {ligne('M8 15l2.6 2.6L16.5 11', vert, 2.2)}
+    <Pave en={[1, 2, 14, 17]} r={2.5} fond={metal} />
+    <Aplat en={[3, 5, 10, 12]} r={1} fond={ivoire} />
+    <Pave en={[4, 0, 8, 5]} r={2} fond={metal} />
+    <Trait d="M5 8h6M5 11h3" />
+    <Rond x={14} y={14} r={5.5} fond={fonce} />
+    <Trait d="M11.6 14.2l1.8 1.8 3-3.7" e={1.9} ton={blanc} />
   </>,
 
-  // La chemise d'or, sa feuille et l'etiquette RCS.
+  // La chemise, sa feuille et son etiquette.
   'Dossiers RCS': <>
-    <path d="M2.5 19.5V5.5Q2.5 4.5 3.5 4.5H9l2 2h9.5q1 0 1 1v12Z" fill={bronze} {...T} />
-    <rect x="5" y="6.5" width="14" height="8" rx="1" fill={papier} {...T} />
-    <path d="M2 10.5H22L20.8 20.5H3.2Z" fill={or} {...T} />
-    <rect x="8.5" y="13" width="7" height="3.6" rx=".8" fill={papier} {...T} />
+    <Forme d="M1.5 16V4Q1.5 2.5 3 2.5H7.2L9 4.5H16Q17.5 4.5 17.5 6V12Z" fond={fonce} />
+    <Pave en={[4, 6, 12, 6]} r={1} fond={ivoire} />
+    <Forme d="M.5 10Q.5 8.5 2 8.5H18Q19.5 8.5 19.5 10L18.9 16Q18.7 17.5 17.2 17.5H2.8Q1.3 17.5 1.1 16Z" fond={metal} />
+    <Aplat en={[6, 11, 8, 4]} r={1.4} fond={blanc} />
+    <Perle x={10} y={13} r={1.6} />
   </>,
 
-  // Les comptes annuels : le bilan et sa pile de pieces d'or.
+  // Les comptes annuels : le bilan et sa pile de pieces.
   'DCA': <>
-    <rect x="3" y="2.5" width="13" height="17" rx="1.6" fill={papier} {...T} />
-    {ligne('M6.5 15.5V12M9.5 15.5V8.5M12.5 15.5V10.5', encre, 2)}
-    {[0, 1, 2].map((i) => <ellipse key={i} cx="17.5" cy={20.5 - i * 2.6} rx="4.5" ry="1.8" fill={or} {...T} />)}
+    <Pave en={[1, 1, 14, 17]} r={2} fond={ivoire} />
+    <Aplat en={[3, 11, 2, 5]} r={.5} fond={bord} />
+    <Aplat en={[6, 7, 2, 9]} r={.5} fond={bord} />
+    <Aplat en={[9, 4, 2, 6]} r={.5} fond={bord} />
+    <Pave en={[9, 15, 11, 4]} r={1.5} fond={metal} />
+    <Pave en={[9, 12, 11, 4]} r={1.5} fond={email} />
+    <Pave en={[9, 9, 11, 4]} r={1.5} fond={metal} />
   </>,
 
-  // Les beneficiaires effectifs : la societe en or, ceux qui la detiennent dessous.
+  // Les beneficiaires effectifs : la societe, ceux qui la detiennent dessous.
   'DBE': <>
-    <rect x="7.5" y="2" width="9" height="6" rx="1.2" fill={or} {...T} />
-    {ligne('M12 8v3.5M5 11.5h14M5 11.5v2M12 11.5v2M19 11.5v2')}
-    {[5, 12, 19].map((x) => <circle key={x} cx={x} cy="17.5" r="3.6" fill={x === 12 ? or : papier} {...T} />)}
+    <Trait d="M10 6v3M3.5 13V9.5h13V13M10 9v4" e={1.6} ton="var(--objet-lien)" />
+    <Pave en={[4, 0, 12, 7]} r={1.8} fond={metal} />
+    <Rond x={3.6} y={15.4} r={3.1} fond={ivoire} />
+    <Rond x={16.4} y={15.4} r={3.1} fond={ivoire} />
+    <Rond x={10} y={15.4} r={3.1} fond={email} />
   </>,
 
-  // Le depot des actes : deux feuilles qui tombent dans la corbeille d'or.
+  // Le depot des actes : deux feuilles dans la corbeille.
   'DAS': <>
-    <rect x="9" y="2" width="10" height="13" rx="1.2" fill={papier} {...T} transform="rotate(10 14 8)" />
-    <rect x="5" y="3" width="10" height="13" rx="1.2" fill={papier} {...T} transform="rotate(-6 10 9)" />
-    <path d="M2 13H22L20.5 21.5H3.5Z" fill={or} {...T} />
-    {ligne('M8.5 17h7', eclat, 1.6)}
+    <Pave en={[5, 1, 10, 8]} r={1.2} fond={ivoire} />
+    <Pave en={[3, 4, 14, 8]} r={1.2} fond={ivoire} />
+    <Forme d="M2 9.5H6L7.5 12H12.5L14 9.5H18Q19.5 9.5 19.4 11L18.7 16.6Q18.5 18.5 16.6 18.5H3.4Q1.5 18.5 1.3 16.6L.6 11Q.5 9.5 2 9.5Z" fond={metal} />
+    <Perle x={10} y={15} r={1.7} />
   </>,
 
-  // La surveillance : l'oeil grand ouvert, l'iris d'or.
+  // La surveillance : l'oeil grand ouvert.
   'Surveillances': <>
-    <path d="M1.5 12Q12 1.5 22.5 12Q12 22.5 1.5 12Z" fill={papier} {...T} />
-    <circle cx="12" cy="12" r="4.6" fill={or} {...T} />
-    <circle cx="12" cy="12" r="1.9" fill={encre} />
-    <circle cx="10.4" cy="10.4" r="1" fill={eclat} />
+    <Forme d="M.5 10Q10-2.4 19.5 10Q10 22.4 .5 10Z" fond={fonce} />
+    <path d="M2 10Q10 .9 18 10Q10 19.1 2 10Z" fill={ivoire} />
+    <Rond x={10} y={10} r={4.4} fond={fonce} />
+    <Perle x={10} y={10} r={2.3} />
   </>,
 
-  // Les affaires du tribunal : la balance d'or, ses plateaux clairs.
+  // Les affaires du tribunal : le livre de droit, sa balance et son signet.
   'Affaires': <>
-    <path d="M11 4.5h2V20h-2Z" fill={or} {...T} />
-    <rect x="6.5" y="19.5" width="11" height="2.5" rx="1" fill={or} {...T} />
-    <path d="M3 6.5h18" stroke={encre} strokeWidth="3.4" strokeLinecap="round" />
-    <path d="M3 6.5h18" stroke={or} strokeWidth="1.6" strokeLinecap="round" />
-    {ligne('M4.5 7L2 13.5M4.5 7l2.5 6.5M19.5 7L17 13.5M19.5 7l2.5 6.5', encre, 1)}
-    <path d="M1 13.5h7Q4.5 18 1 13.5Z" fill={papier} {...T} />
-    <path d="M16 13.5h7Q19.5 18 16 13.5Z" fill={papier} {...T} />
-    <circle cx="12" cy="3.5" r="1.8" fill={or} {...T} />
+    <Forme d="M2.5 3.5Q2.5 .5 5.5 .5H16.5Q17.5 .5 17.5 1.5V14.5H2.5Z" fond={fonce} />
+    <Forme d="M2.5 16Q2.5 13.5 5 13.5H17.5V18.5H5Q2.5 18.5 2.5 16Z" fond={ivoire} />
+    <Aplat en={[4.5, 1, 1, 12]} fond={bord} />
+    <Trait d="M11.5 3v8M9.5 11.2h4M8 4.5h7" e={1.3} ton={blanc} />
+    <path d="M6.6 7.4h3a1.5 1.7 0 0 1-3 0ZM13.4 7.4h3a1.5 1.7 0 0 1-3 0Z" fill={blanc} />
+    <path d="M12 15h3v5l-1.5-1.3L12 20Z" fill={email} />
   </>,
 
-  // Le calendrier des audiences : en-tete d'or, le jour marque a la cire.
+  // Le calendrier des audiences, le jour marque de rouge.
   'Audiences': <>
-    <rect x="3" y="4.5" width="18" height="17" rx="2" fill={papier} {...T} />
-    <path d="M3 9.5V6.5q0-2 2-2h14q2 0 2 2v3Z" fill={or} {...T} />
-    {ligne('M8 2.5v4M16 2.5v4', encre, 2)}
-    {[0, 1, 2, 3, 4, 5].map((i) => (
-      <rect key={i} x={6 + i % 3 * 4.5} y={12 + Math.floor(i / 3) * 4.5} width="3" height="2.6" rx=".6"
-            fill={i === 4 ? cire : bronze} />
-    ))}
+    <Pave en={[1, 2, 18, 17]} r={2.5} fond={ivoire} />
+    <Forme d="M1.5 7.5V5q0-2.5 2.5-2.5h12q2.5 0 2.5 2.5v2.5Z" fond={fonce} />
+    <Pave en={[4, 0, 3, 5]} r={1.2} fond={metal} />
+    <Pave en={[13, 0, 3, 5]} r={1.2} fond={metal} />
+    {[0, 1, 2, 3, 4].map((i) => <Aplat key={i} en={[3 + i % 3 * 5, 9 + Math.floor(i / 3) * 4, 4, 3]} r={.8} fond={moyen} />)}
+    <Aplat en={[13, 13, 4, 4]} r={.8} fond={email} />
   </>,
 
-  // Les decisions : le marteau du juge, tete d'or, sur son socle.
+  // Les decisions : le marteau du juge sur son socle.
   'Décisions': <>
-    <path d="M10.5 11.5l9 9" stroke={encre} strokeWidth="3.4" strokeLinecap="round" />
-    <path d="M10.5 11.5l9 9" stroke={bronze} strokeWidth="1.6" strokeLinecap="round" />
-    <rect x="3" y="5" width="11" height="6" rx="1.4" fill={or} {...T} transform="rotate(-45 8.5 8)" />
-    <rect x="2" y="19" width="10" height="3" rx="1" fill={papier} {...T} />
+    <Trait d="M9.8 8.2L17 14.6" e={4} />
+    <Trait d="M9.8 8.2L17 14.6" e={2.2} ton={clair} />
+    <g transform="rotate(-50 7 6.2)">
+      <Pave en={[1, 3, 12, 7]} r={1.6} fond={fonce} />
+      <Aplat en={[5, 3.5, 4, 6]} fond={blanc} />
+    </g>
+    <Pave en={[2, 13, 9, 4]} r={1} fond={email} />
+    <Pave en={[0, 16, 13, 4]} r={1.4} fond={metal} />
   </>,
 
-  // Les procedures collectives : la bouee, ses quartiers a la cire.
+  // Les procedures collectives : la bouee, ses quartiers rouges.
   'Procédures collectives': <>
-    <circle cx="12" cy="12" r="9.5" fill={papier} {...T} />
+    <path fillRule="evenodd" d="M10 .5a9.5 9.5 0 1 1 0 19a9.5 9.5 0 1 1 0-19ZM10 6a4 4 0 1 0 0 8a4 4 0 1 0 0-8Z" fill={ivoire} stroke={bord} />
     {[0, 90, 180, 270].map((a) => (
-      <path key={a} transform={`rotate(${a} 12 12)`} d="M12 2.5A9.5 9.5 0 0 1 18.7 5.3L15.2 8.8A4.5 4.5 0 0 0 12 7.5Z" fill={cire} {...T} />
+      <path key={a} transform={`rotate(${a} 10 10)`} d="M6.6 1.1Q10-.1 13.4 1.1L11.6 6.3Q10 5.7 8.4 6.3Z" fill={email} stroke={bord} />
     ))}
-    <circle cx="12" cy="12" r="4.5" fill={or} {...T} />
   </>,
 
-  // Les injonctions de payer : la facture et sa piece d'or a l'euro.
+  // Les injonctions de payer : la facture et sa piece a l'euro.
   'Injonctions de payer': <>
-    <path d="M3.5 2.5h12v19l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4-2 1.4Z" fill={papier} {...T} />
-    {ligne('M6.5 7h6M6.5 10.5h4', bronze, 1.6)}
-    <circle cx="16.5" cy="15.5" r="6" fill={or} {...T} />
-    {ligne('M18.6 13.2q-.7-.7-1.8-.7c-2.6 0-2.6 6 0 6q1.1 0 1.8-.7M14 15h3.4M14 16.4h3')}
+    <Forme d="M1.5 3Q1.5 1.5 3 1.5H12Q13.5 1.5 13.5 3V18.5L11.5 17 9.5 18.5 7.5 17 5.5 18.5 3.5 17 1.5 18.5Z" fond={ivoire} />
+    <Trait d="M4 5h7M4 8h4" />
+    <Rond x={13.8} y={13.3} r={5.7} fond={fonce} />
+    <Trait d="M15.8 11.2q-.7-.7-1.7-.7c-2.6 0-2.6 5.6 0 5.6q1 0 1.7-.7M11.2 12.4h3.4M11.2 14.2h3" e={1.3} ton={blanc} />
   </>,
 
-  // Les suivis : le moniteur d'or et son pouls.
+  // Les suivis : le moniteur et son pouls.
   'Suivis': <>
-    <rect x="1.5" y="3" width="21" height="14" rx="2" fill={or} {...T} />
-    <rect x="3.5" y="5" width="17" height="10" rx="1" fill={papier} {...T} />
-    {ligne('M4.5 10.5h3.5l1.5-3.5 2.5 6 1.5-4 1 1.5h4', encre, 1.6)}
-    <path d="M9.5 17h5l1 3.5h-7Z" fill={bronze} {...T} />
-    <rect x="6" y="20" width="12" height="2.2" rx="1" fill={or} {...T} />
+    <Aplat en={[8, 14, 4, 4]} fond={bord} />
+    <Pave en={[5, 16, 10, 3]} r={1} fond={metal} />
+    <Pave en={[0, 1, 20, 14]} r={2.5} fond={fonce} />
+    <Aplat en={[2, 3, 16, 10]} r={1.2} fond={ivoire} />
+    <Trait d="M3.5 8.5h2.3l1.6-3 2.4 5.5 1.5-2.5h1.4" e={1.6} />
+    <Perle x={15} y={8.4} r={1.7} />
   </>,
 
-  // La comptabilite : la calculatrice d'or, son ecran clair.
+  // La comptabilite : la calculatrice, sa grande touche rouge.
   'compta': <>
-    <rect x="4" y="1.5" width="16" height="21" rx="2.4" fill={or} {...T} />
-    <rect x="6.5" y="4" width="11" height="4.5" rx=".8" fill={papier} {...T} />
-    {Array.from({ length: 9 }, (_, i) => (
-      <rect key={i} x={6.5 + i % 3 * 4} y={10.5 + Math.floor(i / 3) * 3.8} width="3" height="2.6" rx=".6"
-            fill={i === 8 ? cire : papier} {...T} strokeWidth=".9" />
-    ))}
+    <Pave en={[2, 0, 16, 20]} r={2.8} fond={fonce} />
+    <Aplat en={[4, 2, 12, 5]} r={1} fond={blanc} />
+    {[0, 1, 3, 4].map((i) => <Aplat key={i} en={[4 + i % 3 * 4.5, 9 + Math.floor(i / 3) * 5, 3, 4]} r={.8} fond={blanc} />)}
+    <Aplat en={[13, 9, 3, 9]} r={.8} fond={email} />
   </>,
 
-  // La maison : murs clairs, toit d'or, porte sombre.
+  // La maison : murs clairs, toit de metal, porte rouge.
   'Accueil': <>
-    <path d="M5 11.5V21h14v-9.5" fill={papier} {...T} />
-    <path d="M1.8 12.2L12 3l10.2 9.2" stroke={encre} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M1.8 12.2L12 3l10.2 9.2" stroke={or} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    <rect x="9.6" y="14.5" width="4.8" height="6.5" rx="1" fill={or} {...T} />
+    <Pave en={[3, 8, 14, 12]} r={1.5} fond={ivoire} />
+    <Forme d="M7.5 19.5V14Q7.5 12.5 9 12.5H11Q12.5 12.5 12.5 14V19.5Z" fond={email} />
+    <Trait d="M2 10L10 3l8 7" e={4} />
+    <Trait d="M2 10L10 3l8 7" e={2.2} ton={clair} />
   </>,
 
-  // Jarvitel : la bulle de la question, l'etincelle d'or.
+  // Jarvitel : la bulle de la question et l'etincelle.
   'Jarvitel': <>
-    <path d="M4 3h16q2 0 2 2v10q0 2-2 2h-8l-5 4.5V17H4q-2 0-2-2V5q0-2 2-2Z" fill={papier} {...T} />
-    {etincelle(12, 10, 5.4)}
-    <circle cx="18.5" cy="6" r="1" fill={or} />
+    <Forme d="M4 .5H16Q19.5 .5 19.5 4V11Q19.5 14.5 16 14.5H10.5L6 19V14.5H4Q.5 14.5 .5 11V4Q.5 .5 4 .5Z" fond={fonce} />
+    <Aplat en={[2.5, 2.5, 15, 10]} r={1.8} fond={ivoire} />
+    <path d="M8.6 2.9Q9.3 6.8 13.2 7.5 9.3 8.2 8.6 12.1 7.9 8.2 4 7.5 7.9 6.8 8.6 2.9Z" fill={bord} />
+    <Perle x={14.6} y={5} r={1.4} />
   </>,
 
-  // Un onglet sans operation connue : la feuille, son coin d'or.
+  // Un onglet sans operation connue : la feuille et son sceau.
   'feuille': <>
-    <path d="M5 2.5h10l4.5 4.5v14.5H5Z" fill={papier} {...T} />
-    <path d="M15 2.5V7h4.5Z" fill={or} {...T} />
-    {ligne('M8 11h8M8 14.5h8M8 18h5', bronze, 1.6)}
+    <Forme d="M2.5 3Q2.5 .5 5 .5H12L17.5 6V17Q17.5 19.5 15 19.5H5Q2.5 19.5 2.5 17Z" fond={metal} />
+    <path d="M4.5 4Q4.5 2.5 6 2.5H11.4L15.5 6.6V16Q15.5 17.5 14 17.5H6Q4.5 17.5 4.5 16Z" fill={ivoire} />
+    <Forme d="M11.5 1V4.5Q11.5 6.5 13.5 6.5H17Z" fond={fonce} />
+    <Trait d="M6.5 9h6M6.5 12h3.5" />
+    <Perle x={13} y={15} r={2.2} />
   </>,
 }
 
@@ -167,7 +189,7 @@ export function cleOnglet(verbe: { titre: string, teinte: string }): string {
 export function IconeHaut({ cle, classe = '' }: { cle: string, classe?: string }) {
   return (
     <svg className={`rig-dessin-barre rig-dessin-haut ${classe}`.trim()} data-dessin={DESSINS_HAUT[cle] ? cle : 'feuille'}
-         viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+         viewBox="0 0 20 20" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {DESSINS_HAUT[cle] ?? DESSINS_HAUT.feuille}
     </svg>
   )

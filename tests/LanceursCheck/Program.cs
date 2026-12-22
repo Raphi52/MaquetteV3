@@ -263,6 +263,40 @@ finally
     try { Directory.Delete(session, recursive: true); } catch (IOException) { }
 }
 
+// 8. La base partagee ne se migre pas depuis une copie de travail (2026-12-22, conv-3057 ; JeuDeCopieCheck pour la suite) : Get-FichierCopie
+// nomme le jeu a part d'une copie, jamais du dossier principal. Lue dans le script, jouee sur un depot jetable et sa copie de travail.
+var copies = Path.Combine(Path.GetTempPath(), "rigv3-banc-copies-" + Guid.NewGuid().ToString("N")[..8]);
+try
+{
+    var (principal, copie, ailleurs) = (Path.Combine(copies, "principal"), Path.Combine(copies, "conv-9999"), Path.Combine(copies, "ailleurs"));
+    foreach (var d in new[] { principal, ailleurs }) Directory.CreateDirectory(d);
+    var harnaisCopie = Path.Combine(copies, "harnais.ps1");
+    File.WriteAllText(harnaisCopie, """
+        param([string]$Script, [string[]]$Dossiers)
+        $arbre = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
+        foreach ($f in $arbre.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
+            if ($f.Name -eq 'Get-FichierCopie') { . ([scriptblock]::Create($f.Extent.Text)) }
+        }
+        foreach ($d in $Dossiers -split ';') { "$(Split-Path $d -Leaf)=$(Get-FichierCopie $d 'C:\reglages')" }
+        """);
+    foreach (var arguments in new string[][] { ["-C", principal, "init", "-q"],
+        ["-C", principal, "-c", "user.name=banc", "-c", "user.email=banc@rigv3.invalid", "commit", "-q", "--allow-empty", "-m", "depart"],
+        ["-C", principal, "worktree", "add", "-q", "--detach", copie] })
+        await LancerAsync("git", arguments, TimeSpan.FromSeconds(30));
+    // GIT_CEILING_DIRECTORIES : le dossier « ailleurs » n'est dans aucun depot, meme si %TEMP% en portait un plus haut.
+    var (codeCopie, lu) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", harnaisCopie,
+        "-Script", Path.Combine(racine, "donnees-dev.ps1"), "-Dossiers", string.Join(";", principal, copie, ailleurs)], TimeSpan.FromSeconds(60), new() { ["GIT_CEILING_DIRECTORIES"] = copies });
+    var jeux = lu.Split('\n', StringSplitOptions.TrimEntries).Where(x => x.Contains('=')).Select(x => x.Split('=', 2)).ToDictionary(x => x[0], x => x[1]);
+    foreach (var (cas, attendu, quoi) in new[] { ("principal", "", "le dossier principal migre le jeu partage"), ("conv-9999", @"C:\reglages\donnees-dev-conv-9999.json", "une copie de travail nomme son jeu a part"),
+                                                 ("ailleurs", "", "un dossier hors de tout depot n'en a pas") })
+        Exiger(jeux.GetValueOrDefault(cas) == attendu, $"donnees-dev.ps1, Get-FichierCopie : {quoi} (lu : « {jeux.GetValueOrDefault(cas, $"rien, code {codeCopie} : {lu.Split('\n')[0]}")} »)");
+}
+finally
+{
+    foreach (var f in Directory.Exists(copies) ? Directory.EnumerateFiles(copies, "*", SearchOption.AllDirectories) : []) File.SetAttributes(f, FileAttributes.Normal);
+    try { Directory.Delete(copies, recursive: true); } catch (IOException) { }
+}
+
 // Reconstruire D'ABORD dans un dossier neuf (la dll du serveur en cours est verrouillee), arreter l'ancien ENSUITE,
 // demarrer le neuf enfin : la coupure ne dure que le demarrage.
 var texteDonnees = File.ReadAllText(Path.Combine(racine, "donnees-dev.ps1"));

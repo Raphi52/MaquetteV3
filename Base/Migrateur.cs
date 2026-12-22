@@ -191,6 +191,14 @@ public static class Migrateur
         return [.. (await LireJournal(cn, null, ct)).Keys];
     }
 
+    /// <summary>Le journal d'une base : chaque migration jouee, et l'empreinte du texte joue.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> EmpreintesAsync(string connexion, CancellationToken ct = default)
+    {
+        await using var cn = new SqlConnection(connexion);
+        await cn.OpenAsync(ct);
+        return await LireJournal(cn, null, ct);
+    }
+
     // --- Lecture d'un fichier ---------------------------------------------
 
     /// <summary>Sans BOM, fins de ligne en LF, sans blanc final : la meme empreinte

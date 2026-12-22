@@ -32,17 +32,48 @@ export const StyleIllustrations = memo(function StyleIllustrations() {
   return <style>{tons('.rig-tcw .tcw-dessin', habit) + styles}</style>
 })
 
-/** Les memes couleurs pour les dessins de la barre du haut (onglets, maison, Jarvitel : conv-3004), hors de l'accueil,
- *  et pour le lisere du dock autour de chaque onglet (.rig-vonglet::before, conv-3025). */
+/** Les tons des petits objets de la barre du haut (illustrationsBarre.tsx) : la teinte du metal et du rouge du theme, a une clarte
+ *  fixe. Un metal pale (Barbie) reste ainsi lisible sur du blanc, et l'objet garde le relief des grands de l'accueil. */
+function tonsObjets(nuit: boolean) {
+  const ton = (clarte: number, part = 1, vif = .2) => `oklch(from var(--na-metal-1) ${clarte} calc(min(c, ${vif}) * ${part}) h)`
+  const rouge = (clarte: number) => `oklch(from var(--na-relancer) ${clarte} c h)`
+  return Object.entries({
+    bord: ton(nuit ? .36 : .4, 1, .15), lien: ton(nuit ? .74 : .4, 1, .15), ombre: ton(nuit ? .62 : .54), metal: ton(nuit ? .74 : .66),
+    clair: ton(.82, .85), reflet: ton(.94, .4), ivoire: ton(.9, .25), blanc: ton(.98, .1), rouge: rouge(.55), 'rouge-clair': rouge(.68),
+  }).map(([nom, valeur]) => `--objet-${nom}:${valeur}`).join(';')
+}
+
+/** Leurs quatre matieres : un degrade, la lumiere en haut a gauche. */
+const MATIERES: [string, number, [number, string][]][] = [
+  ['metal', .5, [[0, 'reflet'], [.35, 'clair'], [1, 'metal']]],
+  ['fonce', .5, [[0, 'clair'], [.45, 'metal'], [1, 'ombre']]],
+  ['ivoire', .4, [[0, 'blanc'], [1, 'ivoire']]],
+  ['email', .4, [[0, 'rouge-clair'], [1, 'rouge']]],
+]
+
+/** Les couleurs et les matieres des dessins de la barre du haut (onglets, maison, Jarvitel), hors de l'accueil, et le lisere du
+ *  dock autour de chaque onglet (.rig-vonglet::before, conv-3025). Une seule fois par page : les matieres ont un identifiant. */
 export const StyleDessinsBarre = memo(function StyleDessinsBarre() {
   const habit = useSyncExternalStore(suivreTheme, palette)
-  return <style>{tons('.rig-dessin-barre,.rig-vonglet', habit)}</style>
+  return <>
+    <style>{`${tons('.rig-matieres,.rig-dessin-barre,.rig-vonglet', habit)}.rig-matieres,.rig-dessin-barre{${tonsObjets(habit.nuit)}}`}</style>
+    {/* Sans place, mais pas « display: none » : un degrade non affiche ne peint rien. */}
+    <svg className="rig-matieres" width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
+      <defs>
+        {MATIERES.map(([nom, x2, arrets]) => (
+          <linearGradient key={nom} id={`rig-objet-${nom}`} x1="0" y1="0" x2={x2} y2="1">
+            {arrets.map(([place, ton]) => <stop key={place} offset={place} stopColor={`var(--objet-${ton})`} />)}
+          </linearGradient>
+        ))}
+      </defs>
+    </svg>
+  </>
 })
 
-export const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'
-export const bronze = 'var(--na-metal-1)', or = 'var(--na-metal-3)', eclat = 'var(--na-metal-2)'
-export const papier = 'var(--na-papier)', tranche = 'var(--na-tranche-papier)', cire = 'var(--na-relancer)'
-export const vert = 'var(--na-traiter-texte)', accent = 'var(--na-accent-texte)'
+const encre = 'var(--na-encre)', laque = 'var(--na-laque)', reflet = 'var(--na-reflet)'
+const bronze = 'var(--na-metal-1)', or = 'var(--na-metal-3)', eclat = 'var(--na-metal-2)'
+const papier = 'var(--na-papier)', tranche = 'var(--na-tranche-papier)', cire = 'var(--na-relancer)'
+const vert = 'var(--na-traiter-texte)', accent = 'var(--na-accent-texte)'
 
 export const feuillet = <>
   <path d="M20 6H65L78 19V84H20Z" fill={tranche} stroke={encre} strokeWidth="2" />

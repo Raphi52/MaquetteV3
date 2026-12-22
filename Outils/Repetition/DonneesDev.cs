@@ -24,6 +24,8 @@ public sealed record OptionsDonneesDev
     public required string DossierMigrations { get; init; }
     /// <summary>Le fichier qui dit quelles bases servent (relu par donnees-dev.ps1).</summary>
     public required string Fichier { get; init; }
+    /// <summary>Le fichier du jeu a part de la copie de travail qui appelle (JeuDeCopie.cs) ; null : le dossier principal, qui migre le jeu partage.</summary>
+    public string? FichierCopie { get; init; }
     /// <summary>Refaire les bases meme si celles du fichier sont la (les anciennes sont supprimees APRES la reussite).</summary>
     public bool Refaire { get; init; }
     /// <summary>Completer les bases en place meme si elles ont deja l'elargissement du jour ; un echec est alors une erreur, pas un avertissement.</summary>
@@ -115,6 +117,11 @@ public static class PreparationDonneesDev
                 if (o.Echanges && precedentes.Greffe != o.Greffe)
                     throw new InvalidOperationException($"REC-016 : le jeu appartient au greffe {precedentes.Greffe}, pas au greffe {o.Greffe}.");
                 Noter($"donnees de developpement deja pretes ({precedentes.PrepareesLe:dd/MM/yyyy HH:mm}) : {precedentes.BaseV3}, agent {precedentes.Compte} ; --refaire pour les refaire");
+                // Une copie de travail dont une migration retire ou renomme : son jeu a part, le partage reste lisible par tous (JeuDeCopie.cs).
+                if (!o.Essai && o.FichierCopie is { } aPart && await JeuDeCopie.ChoisirAsync(precedentes, o.DossierMigrations, aPart, Noter, ct) is { } propre) precedentes = propre;
+                // Le dossier principal fait foi : un brouillon qu'une copie de travail a joue sur le jeu partage ne bloque pas les suivantes (BrouillonJoue.cs).
+                if (!o.Essai && o.FichierCopie is null)
+                    foreach (var nom in new[] { precedentes.Commune, precedentes.BaseV3 }) await BrouillonJoue.RaccorderAsync(chaine(nom), o.DossierMigrations, Noter, ct);
                 if (!o.Essai) await MettreAJourAsync(chaine(precedentes.Copie), chaine(precedentes.BaseV3), chaine(precedentes.Commune), o.DossierMigrations, Noter, ct);
                 if (o.Echanges)
                 {
@@ -239,8 +246,10 @@ public static class PreparationDonneesDev
             foreach (var connexion in new[] { commune, baseV3 }.OfType<string>())
             {
                 BaseJetable.ExigerServeurLocal(connexion);
-                var jouees = (await Migrateur.AppliquerAsync(connexion, dossierMigrations, ct: ct)).Jouees;
-                if (jouees.Count > 0) noter($"{new SqlConnectionStringBuilder(connexion).InitialCatalog} : {jouees.Count} migration(s) nouvelle(s) jouee(s), sans rien refaire ({string.Join(", ", jouees)})");
+                var nom = new SqlConnectionStringBuilder(connexion).InitialCatalog;
+                var r = await Migrateur.AppliquerAsync(connexion, dossierMigrations, ct: ct);
+                if (r.Jouees.Count > 0) noter($"{nom} : {r.Jouees.Count} migration(s) nouvelle(s) jouee(s), sans rien refaire ({string.Join(", ", r.Jouees)})");
+                if (r.Absentes.Count > 0) noter($"ATTENTION : {nom} est en avance sur ce code, qui n'a pas {string.Join(", ", r.Absentes)} : un ecran qui lit ce que ces migrations ont change repondra 500. Mettre ce dossier a jour de main");
             }
             var fonctions = await RepriseDroits.CompleterFonctionsAsync(copie, baseV3, ct);
             if (fonctions > 0) noter($"domaine et categorie de RIG v2 ecrits sur {fonctions} fonctions de la base V3 (soc.Fonction)");

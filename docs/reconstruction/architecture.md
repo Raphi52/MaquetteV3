@@ -120,7 +120,17 @@ appeler `& .\donnees-dev.ps1` dans le même PowerShell avant de la lancer.
 `donnees-dev.ps1` suivant, la base V3 et la base commune reçoivent les migrations de `Base\migrations` qu'elles n'ont pas, puis ce que
 leurs colonnes attendent de la copie (`soc.Fonction.Domaine`, SOC-024). Les lignes en place restent, préférences comprises. Ces bases
 servent à toutes les copies de travail du poste : **une migration jouée ne se modifie plus**, la finir avant d'appeler `donnees-dev.ps1`
-ou `verifier-copie.ps1`. Une migration refusée est dite (« ATTENTION »), et le jeu s'ouvre tel quel.
+ou `verifier-copie.ps1`. Une migration refusée est dite (« ATTENTION »), et le jeu s'ouvre tel quel. Une base en avance sur le code
+qui l'ouvre l'est aussi : mettre ce dossier à jour de main.
+
+**Une migration qui retire ou renomme ne se joue sur la base partagée que depuis le dossier principal** (2026-12-22, `Outils\Repetition\JeuDeCopie.cs`,
+banc `JeuDeCopieCheck`). Le 22/12, une copie de travail a joué `PCOL-002` 1 h 30 avant que son code n'entre dans main : « Audiences du
+jour » répondait 500 partout ailleurs. Appelé depuis une copie de travail (git worktree) dont une migration contient `DROP TABLE`,
+`DROP COLUMN`, `sp_rename` ou `ALTER SCHEMA`, `donnees-dev.ps1` lui donne donc un jeu à part (trois bases restaurées des partagées,
+de 8 secondes à 2 minutes, une fois), décrit dans `%LOCALAPPDATA%\RigV3\donnees-dev-<copie>.json` : un port autre que 5080 est alors exigé
+(`verifier-copie.ps1` en prend un). Un brouillon réécrit refait ce jeu ; la copie revient au jeu partagé quand la base partagée a reçu la
+migration. Un brouillon déjà joué sur la base partagée ne bloque plus la suite : au prochain passage du dossier principal qui a une migration à
+jouer, la structure est comparée à celle d'une base neuve ; identique, l'empreinte est mise d'accord (`BrouillonJoue.cs`).
 
 **Les bases en place se complètent, sans être refaites** (2026-12-17, `Outils\Repetition\CompleterCopie.cs`). Refaire la
 copie coûte ses préférences à chaque agent (`soc.Preference` : onglets, grille, thème) et son serveur à chaque fil. Pour

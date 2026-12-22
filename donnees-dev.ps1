@@ -38,6 +38,11 @@
 # Une migration nouvelle (Base\migrations) est jouee sur la base V3 et la base commune en place, des l'appel suivant,
 # sans rien refaire (DonneesDev.cs, MettreAJourAsync, 2026-12-17). Ces bases servent a toutes les copies de travail du
 # poste : une migration jouee ne se modifie plus, la finir avant d'appeler ce script ou verifier-copie.ps1.
+# SAUF une migration qui RETIRE ou RENOMME (DROP TABLE, DROP COLUMN, sp_rename...) : appele depuis une copie de travail,
+# ce script lui donne un jeu a part (Outils\Repetition\JeuDeCopie.cs, 2026-12-22 ; moins de 2 minutes, une fois), decrit
+# dans donnees-dev-<copie>.json. Le jeu partage ne la recoit que du dossier principal, une fois son code dans main : le
+# meme appel relance alors le serveur partage sur ce code. Avant cela, la copie la jouait sur la base de tous, et les
+# ecrans des autres repondaient 500.
 #
 # Le serveur tourne depuis sa PROPRE sortie (%LOCALAPPDATA%\RigV3\serveur-dev-<date>) : il ne
 # verrouille ni Serveur\bin ni bin\Debug, que les bancs et l'app recompilent. Il reste
@@ -71,6 +76,14 @@ $racine = $PSScriptRoot
 $reglages = Join-Path $env:LOCALAPPDATA 'RigV3'
 $fichierDonnees = if ($env:RIGV3_DONNEES_DEV) { $env:RIGV3_DONNEES_DEV } else { Join-Path $reglages 'donnees-dev.json' }
 $adresse = "http://127.0.0.1:$Port"
+
+# Ce dossier est-il une copie de travail (git worktree) ? Alors le nom de son jeu a part ; le dossier principal n'en a pas.
+function Get-FichierCopie([string]$Dossier, [string]$Reglages) {
+    $ErrorActionPreference = 'Continue'   # hors d'un depot, git ecrit sur stderr : son code decide
+    $git = & git -C $Dossier rev-parse --path-format=absolute --git-dir --git-common-dir 2>$null
+    if ($LASTEXITCODE -ne 0 -or $git[0] -eq $git[1]) { return $null }
+    return Join-Path $Reglages "donnees-dev-$(Split-Path $Dossier -Leaf).json"
+}
 # Le compte sa du SQL Server Docker (docker-compose.yml, Base\BaseJetable.cs) : RIGV3_SQL_MDP s'il est change.
 $mdp = if ($env:RIGV3_SQL_MDP) { $env:RIGV3_SQL_MDP } else { 'RigV3_dev_2026!' }
 
@@ -220,8 +233,16 @@ Ecrire 'Donnees de developpement : verification des bases (la premiere preparati
 $options = @('run', '--project', (Join-Path $racine 'Outils\Repetition\RigV3.Repetition.csproj'), '--', 'donnees-dev', '--fichier', $fichierDonnees)
 if ($Refaire) { $options += '--refaire' }
 if ($Completer) { $options += '--completer' }
+# RIGV3_DONNEES_DEV : le jeu est deja a part, il n'y a personne a proteger.
+$fichierCopie = if ($env:RIGV3_DONNEES_DEV) { $null } else { Get-FichierCopie $racine $reglages }
+if ($fichierCopie) { $options += @('--fichier-copie', $fichierCopie) }
 & dotnet @options
 if ($LASTEXITCODE -ne 0) { throw "Les donnees de developpement ne sont pas pretes (code $LASTEXITCODE) : voir les lignes au-dessus." }
+if ($fichierCopie -and (Test-Path $fichierCopie)) {
+    # Le port 5080 est celui de l'application de l'utilisateur : le serveur de la copie, sur ses propres bases, le remplacerait.
+    if ($Port -eq 5080) { throw "Cette copie de travail a son jeu a part ($fichierCopie) : passer -Port <autre que 5080>, ou .\verifier-copie.ps1." }
+    $fichierDonnees = $fichierCopie
+}
 $d = Get-Content $fichierDonnees -Raw | ConvertFrom-Json
 
 # --- 3. Le serveur V3 sur la base commune ------------------------------------------------

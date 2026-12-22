@@ -3422,23 +3422,13 @@
   font-size: 13px; font-weight: 600;
 }
 .rig-vonglet__sorti { flex: none; font-size: 10px; color: var(--rig-texte-3); }
-/* Le dessin de l'operation (conv-3004) : celui de son bouton de la barre du bas
-   (illustrationsDock.tsx), sans rond, un peu efface sauf sur l'onglet ouvert ou
-   survole. Ses couleurs : StyleDessinsBarre (commandesWeb/Illustrations.tsx). */
-.rig-vonglet__verbe { flex: none; display: block; opacity: .85; transition: opacity .15s ease; }
-.rig-vonglet:hover .rig-vonglet__verbe,
-.rig-vonglet--actif .rig-vonglet__verbe { opacity: 1; }
+/* Le dessin de l'operation : l'objet de son bouton de la barre du bas, en petit
+   (illustrationsBarre.tsx, conv-3057). Ses couleurs et ses matieres :
+   StyleDessinsBarre (commandesWeb/Illustrations.tsx). */
+.rig-vonglet__verbe { flex: none; display: block; }
 .rig-dessin-barre { display: block; overflow: visible; }
-/* Les icones de la barre du haut (illustrationsBarre.tsx) : la lueur doree des icones de
-   Commandes web, plus vive sur l'onglet ouvert ou survole. */
-.rig-dessin-haut {
-  filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--na-metal-3) 55%, transparent));
-  transition: filter .15s ease;
-}
-.rig-vonglet:hover .rig-dessin-haut,
-.rig-vonglet--actif .rig-dessin-haut {
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--na-metal-3) 80%, transparent));
-}
+/* L'ombre d'un petit objet pose sur l'onglet, comme celle des grands de l'accueil. */
+.rig-dessin-haut { filter: drop-shadow(0 .6px .7px rgba(0, 0, 0, .3)); }
 .rig-vonglet__verbe .rig-dessin-barre { width: 20px; height: 20px; }
 /* La croix : toujours sur l'onglet actif, au survol sur les autres. Cachee,
    elle ne prend AUCUNE place (16/12/2026) : largeur nulle, et une marge qui
