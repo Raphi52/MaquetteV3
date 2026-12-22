@@ -194,6 +194,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_REPRIPM: 'reprise',
   PROC_IMMATSEC: 'tour',
   PROC_RCS_RAPP: 'echange',
+  PROC_RETIQ1: 'etiquettes',
   // DCA
   PROC_DCA: 'calculatrice',
   PROC_DCA_RELANCE: 'cloche',
