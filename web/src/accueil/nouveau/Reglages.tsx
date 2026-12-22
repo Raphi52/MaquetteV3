@@ -115,9 +115,9 @@ function JaugeTextes({ taille, changer }: { taille: number, changer: (taille: nu
 }
 
 const MATIERES: [MatierePanneaux, string, string][] = [
-  ['theme', 'Selon le thème', 'Les panneaux du thème choisi'],
+  ['theme', 'Selon le thème', 'Panneaux foncés, à la teinte du thème choisi'],
   ['clair', 'Clair', 'Panneaux clairs, quel que soit le thème'],
-  ['sombre', 'Sombre', 'Panneaux sombres, quel que soit le thème'],
+  ['sombre', 'Sombre', 'Panneaux noirs, quel que soit le thème'],
   ['verre', 'Verre', 'Panneaux translucides : le fond se devine dessous'],
 ]
 

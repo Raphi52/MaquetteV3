@@ -73,8 +73,8 @@ describe('les objets de l\'accueil', () => {
     expect([image('delais').draggable, image('delais').alt, image('delais').className]).toEqual([false, '', 'na-w__dessin'])
   })
 
-  it('un objet prend les couleurs du theme, et en change avec lui', async () => {
-    document.documentElement.dataset.rigTheme = 'nympheas'
+  it('un objet prend les couleurs du theme et de ses panneaux, et en change avec eux', async () => {
+    Object.assign(document.documentElement.dataset, { rigTheme: 'nympheas', rigPanneaux: 'clair' })
     const vue = render(<Objet nom="delais" classe="x" />), img = vue.container.querySelector('img')!
     // Pas encore peint : cache, sinon l'or passerait a l'ecran avant la couleur du theme.
     expect(img.style.visibility).toBe('hidden')
@@ -82,6 +82,9 @@ describe('les objets de l\'accueil', () => {
     expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-nympheas-or-false', ''])
     await act(async () => { document.documentElement.dataset.rigTheme = 'glacier' })
     expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-glacier-or-false', ''])
+    // « Selon le theme » : des panneaux fonces, meme sur un theme de jour (conv-3101).
+    await act(async () => { document.documentElement.dataset.rigPanneaux = 'theme' })
+    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-glacier-or-true', ''])
   })
 
   it('un objet porte le jeu de la page et ses panneaux sombres ; la popup lui en impose un autre', async () => {

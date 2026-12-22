@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DEBUT, FIN, fondDePage, jetons, jetonsDuPanneau, PANNEAUX_DEBUT, PANNEAUX_FIN, PLEINES, section, sectionPanneaux, TABLEAUX } from './charte'
-import { contraste, hexa, meler, palettePanneaux, PALETTES, rvb } from './habits'
+import { clarte, contraste, hexa, meler, palettePanneaux, PALETTES, rvb } from './habits'
 
 const lire = (fichier: string) => readFileSync(join(import.meta.dirname, '../../../..', fichier), 'utf8').replaceAll('\r\n', '\n')
 
@@ -30,11 +30,11 @@ describe('la charte des tableaux vivants', () => {
   })
 })
 
-// LES PANNEAUX CLAIRS ET SOMBRES (plan-206476cf, 19/12/2026) : le choix « Panneaux » des reglages de l'accueil vaut pour tous les
-// ecrans ; en Clair et en Sombre, la portee .rig-panneau (wwwroot/rig-panneaux.css) re-declare les jetons de la charte. Ils sont
+// LES PANNEAUX PLEINS (plan-206476cf, 19/12/2026) : le choix « Panneaux » des reglages de l'accueil vaut pour tous les
+// ecrans ; Selon le theme, en Clair et en Sombre, la portee .rig-panneau (wwwroot/rig-panneaux.css) re-declare les jetons de la charte. Ils sont
 // calcules, jamais recopies : la surface et les textes sont ceux des widgets de l'accueil (palettePanneaux), et tout ce qui s'ecrit
 // dans le panneau s'y lit, dans chaque theme.
-describe('les panneaux clairs et sombres', () => {
+describe('les panneaux pleins : selon le theme, clairs, sombres', () => {
   const combinaisons = Object.keys(PALETTES).flatMap((theme) => PLEINES.map((matiere): [string, typeof matiere] => [theme, matiere]))
   /** Une couleur du panneau, posee sur sa surface : l'hexadecimal tel quel, le rgba fondu dans la surface. */
   const sur = (couleur: string, surface: string) => {
@@ -60,6 +60,8 @@ describe('les panneaux clairs et sombres', () => {
 
   it.each(combinaisons)('%s en panneaux %s : texte, texte secondaire, accent et teintes se lisent sur le panneau', (theme, matiere) => {
     const j = jetonsDuPanneau(PALETTES[theme]!, matiere), surface = j.surface!
+    // Rien n'est plus sombre que le noir : un champ s'y detache en s'eclaircissant.
+    if (matiere === 'sombre') expect([surface, clarte(j.champ!) > 0, clarte(j.fond!) > 0]).toEqual(['#000000', true, true])
     const fonds: [string, string][] = [['surface', surface], ['champ', j.champ!], ['fond-2', sur(j['fond-2']!, surface)], ['zebre', sur(j.zebre!, surface)]]
     const saisie = meler(surface, j.accent!, .06)
     const couples: [string, string, string, number][] = [

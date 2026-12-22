@@ -34,12 +34,12 @@ export const Habit = `
   color: var(--rig-texte); background: color-mix(in srgb, var(--rig-texte) 11%, transparent); }
 .rig-mc-page small, .rig-mc-aide { margin: 0; font-size: ${u(.78)}; color: var(--rig-texte-2); }
 
-/* Les panneaux, peints par la portée. Selon le thème : un verre presque plein, à peine teinté de l'accent, proche des cartes de l'accueil ; ce qui
-   s'ouvre par-dessus la lettre l'est encore plus. */
-[data-rig-panneaux="theme"] .rig-mc, :root:not([data-rig-panneaux]) .rig-mc { --rig-panneau-part: 92%; }
+/* Les panneaux, peints par la portée, à peine teintés de l'accent, comme les cartes de l'accueil ; un panneau noir le reste. En Verre, ce qui
+   s'ouvre par-dessus la lettre est presque plein. */
 .rig-mc-page .rig-panneau { position: relative; border-radius: ${u(1.2)};
   --rig-panneau-fond: color-mix(in srgb, color-mix(in srgb, var(--rig-surface) 96%, var(--rig-accent)) var(--rig-panneau-part), transparent);
   --rig-panneau-filet: inset 0 0 0 ${u(.1)} var(--na-metal-3); }
+[data-rig-panneaux="sombre"] .rig-mc-page .rig-panneau { --rig-panneau-fond: var(--rig-surface); }
 
 /* Un objet du jeu d'icônes, de --t unités ; son image déborde d'un cinquième, pour son ombre (outils/decouper-objets.py). */
 .rig-mc-objet { display: block; flex: none; width: calc(var(--mc-u) * var(--t, 3) * 1.2); height: calc(var(--mc-u) * var(--t, 3) * 1.2); margin: calc(var(--mc-u) * var(--t, 3) * -.1);
@@ -147,7 +147,7 @@ export const Habit = `
 /* ---------- les volets : une famille au-dessus de la barre, les modèles trouvés sous la recherche ---------- */
 .rig-mc-volet { position: absolute; z-index: 10; display: flex; flex-direction: column; box-sizing: border-box; padding: ${u(.8)}; animation: rig-mc-volet .3s cubic-bezier(.2, 1.2, .4, 1); }
 .rig-mc-page .rig-mc-volet { position: absolute; }
-[data-rig-panneaux="theme"] .rig-mc-page :is(.rig-mc-volet, .rig-mc-dialogue), [data-rig-panneaux="verre"] .rig-mc-page :is(.rig-mc-volet, .rig-mc-dialogue) { --rig-panneau-part: 97%; }
+[data-rig-panneaux="verre"] .rig-mc-page :is(.rig-mc-volet, .rig-mc-dialogue) { --rig-panneau-part: 97%; }
 .rig-mc-volet h3 { flex: none; padding: 0 ${u(.4)} ${u(.4)}; }
 .rig-mc-trouves { left: 0; top: calc(100% + ${u(.4)}); width: ${u(34)}; max-height: calc(var(--mc-haut) * .74); }
 .rig-mc-volet .rig-mc-ligne:has(u) { grid-template-columns: minmax(0, 1fr) ${u(5)}; align-items: center; column-gap: ${u(.8)}; }

@@ -46,7 +46,7 @@ public sealed record NouvelAccueilVue(FamilleVue[] Familles, OperationVue[] Oper
     public bool MesuresExemple { get; init; } = true;
 
     /// <summary>La matiere des panneaux choisie dans les reglages (AccueilEtat.Panneaux) : « theme », « clair », « sombre » ou « verre ».</summary>
-    public string Panneaux { get; init; } = "theme";
+    public string Panneaux { get; init; } = AccueilEtat.PanneauxParDefaut;
 
     /// <summary>Le jeu d'icones choisi dans la popup des themes (AccueilEtat.Icones).</summary>
     public string Icones { get; init; } = "or";

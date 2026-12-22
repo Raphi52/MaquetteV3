@@ -1,7 +1,7 @@
 // L'HABIT DES REFERENCES (19/12/2026, plan-206476cf, lot 3) : les etapes du dossier ouvert -- la colonne de numeros,
 // l'accordeon, les fiches d'une etape multiple, le pied du controle -- sont posees dans le panneau des donnees
 // (.rig-vged__milieu.rig-panneau, lot 2), le bilan dans la liste deroulee de l'entete (un panneau aussi). Les panneaux suivent
-// le reglage Panneaux -- selon le theme, Clair, Sombre, Verre -- ; en Clair et en Sombre, la portee re-declare les jetons de
+// le reglage Panneaux -- selon le theme, Clair, Sombre, Verre -- ; sauf en Verre, la portee re-declare les jetons de
 // la charte DANS le panneau : une couleur ecrite en dur (le vert #34D399), l'or du theme ou le degrade « ok » ne suivraient
 // pas. Les regles de rig-accueil.css sont lues et jouees sur le vrai DOM. Le comportement des etapes : Visionneuse.test.tsx.
 
@@ -85,20 +85,20 @@ describe('Etapes : l\'habit des references, dans les jetons du panneau', () => {
 })
 
 // Les textes poses SUR une couleur du panneau (la bulle de la vue montree, l'etape visible, le badge d'une modification en
-// attente, la pastille « OK »), et le vert d'une etape complete ecrit sur la surface : 4,5:1 dans chaque theme, en panneaux
-// selon le theme (les jetons du theme, rig-charte.css) et en Clair et Sombre (ceux que la portee re-declare, jetonsDuPanneau).
+// attente, la pastille « OK »), et le vert d'une etape complete ecrit sur la surface : 4,5:1 dans chaque theme, en Verre
+// (les jetons du theme, rig-charte.css) et en panneaux pleins (ceux que la portee re-declare, jetonsDuPanneau).
 describe('Etapes, fiche et tache : les textes poses sur l\'accent, l\'alerte et le vert se lisent (4,5:1)', () => {
   const charte = lireDepot('wwwroot/rig-charte.css')
   const jeton = (theme: string, nom: string) =>
     [...charte.matchAll(new RegExp(`\\[data-rig-theme="${theme}"\\] \\{([^}]*)\\}`, 'g'))]
       .map((m) => new RegExp(`--rig-${nom}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(m[1]!)?.[1]).find(Boolean)!
   const panneaux = Object.keys(PALETTES).flatMap((theme): [string, Record<string, string>][] => [
-    [`${theme} selon le theme`, Object.fromEntries(['surface', 'texte', 'accent', 'alerte', 'palier-vide'].map((n) => [n, jeton(theme, n)]))],
+    [`${theme} verre`, Object.fromEntries(['surface', 'texte', 'accent', 'alerte', 'palier-vide'].map((n) => [n, jeton(theme, n)]))],
     ...PLEINES.map((m): [string, Record<string, string>] => [`${theme} ${m}`, jetonsDuPanneau(PALETTES[theme]!, m)]),
   ])
 
-  it('29 themes x 3 matieres', () => {
-    expect(panneaux).toHaveLength(Object.keys(PALETTES).length * 3)
+  it('chaque theme x 4 matieres', () => {
+    expect(panneaux).toHaveLength(Object.keys(PALETTES).length * 4)
     const illisibles = panneaux.flatMap(([ou, j]) => {
       // Le vert d'etat : 60 % du vert des paliers, 40 % du texte du panneau (color-mix de rig-accueil.css).
       const vert = meler(j['palier-vide']!, j.texte!, .4)
@@ -107,8 +107,8 @@ describe('Etapes, fiche et tache : les textes poses sur l\'accent, l\'alerte et 
         .filter(([, , rapport]) => rapport < 4.5).map(([o, quoi, rapport]) => `${o} : ${quoi} ${rapport.toFixed(2)}`)
     })
     expect(illisibles).toEqual([])
-    // Jumeau : le vert seul, sans le texte mele, ne tenait pas (porcelaine selon le theme : 3,96:1).
-    const porcelaine = panneaux.find(([ou]) => ou === 'porcelaine selon le theme')![1]
+    // Jumeau : le vert seul, sans le texte mele, ne tenait pas (porcelaine en verre : 3,96:1).
+    const porcelaine = panneaux.find(([ou]) => ou === 'porcelaine verre')![1]
     expect(contraste(porcelaine.surface!, porcelaine['palier-vide']!)).toBeLessThan(4.5)
   })
 })
