@@ -124,8 +124,10 @@ try
     var fiche = File.ReadAllText(Path.Combine(racineFiche, "Pont/FicheInformationsDossier.cs"));
     // Verrou KBIS (18/09/2026) : le champ passe par Saisir, qui rend la main
     // a Modifier hors verrou ; une demande en attente n'est PAS une modification.
+    // L'appel a Saisir est cherche dans le corps du case, jusqu'au case suivant : une fenetre de 300
+    // caracteres cassait des que le choix du bloc s'allongeait (ligne principale, 731bbf4d, 20/12/2026).
     Exiger(tsxFiche.Contains("quand=\"change\" changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })}")
-           && Regex.IsMatch(fiche, @"case ""saisir"":[\s\S]{0,300}?Saisir\(bloc, c, CleDuChamp\(bloc, c\),")
+           && Regex.IsMatch(fiche, @"case ""saisir"":(?:(?!case "")[\s\S])*?Saisir\(bloc, c, CleDuChamp\(bloc, c\),")
            && Regex.IsMatch(fiche, @"void Saisir[\s\S]{0,200}?if \(!Verrou\) \{ Modifier\(bloc, c, cle, apres\)")
            && Regex.IsMatch(fiche, @"(void|async Task) Modifier[\s\S]{0,500}?Etat\?\.NoterModification\("),
         "chaque saisie du formulaire passe par l historique");
@@ -401,9 +403,11 @@ foreach (var fichier in ecransPortes)
 var nonMaqTsx = fichiersTsx.FirstOrDefault(f => Path.GetFileName(f) == "EcranNonMaquette.tsx");
 Exiger(nonMaqTsx is not null, "l ecran des procedures non portees existe en React (EcranNonMaquette.tsx)");
 var nonMaq = nonMaqTsx is null ? "" : File.ReadAllText(nonMaqTsx);
-Exiger(Regex.IsMatch(nonMaq, @"className=""rig-nonmaq__titre"">\{libelle\}"),
+// Depuis 4f34b24f (conv-2917, 20/12/2026), l'ecran est pose dans un panneau : le titre porte aussi
+// rig-zone__titre, et le texte choisit motif ou message par defaut dans une seule expression.
+Exiger(Regex.IsMatch(nonMaq, @"className=""rig-nonmaq__titre(?: [\w-]+)*"">\{libelle\}"),
     "l ecran non maquette affiche le libelle de la procedure ouverte");
-Exiger(Regex.IsMatch(nonMaq, @"motif[\s\S]{0,120}?<p className=""rig-nonmaq__texte"">\{motif\}</p>"),
+Exiger(Regex.IsMatch(nonMaq, @"<p className=""rig-nonmaq__texte"">\{motif\?\.trim\(\) \? motif : ""Cet ecran n'est pas encore disponible\.""\}</p>"),
     "le motif etabli de l absence d ecran est affiche tel quel quand il est connu");
 Exiger(nonMaq.Contains("Cet ecran n'est pas encore disponible."),
     "sans motif connu, l ecran dit qu il n est pas encore disponible");

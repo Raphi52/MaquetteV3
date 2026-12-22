@@ -442,12 +442,23 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // libelle que les injonctions beneficiaires (proc_dbe_inj.md, Contexte : « la génération de ces injonctions »), meme moteur.
             Valider = "Générer les injonctions",
             Rang = 5,
+            // « Facturer les ordonnances » (lot 4 du plan-2e5c5f29, 21/12/2026) : les ordonnances du president qui closent une injonction
+            // (retrait du role, astreinte liquidee), que RIG v2 facture une a une par une MJUD -- Serveur/Socle/EcransGeneres/
+            // OrdonnancesPresidentV2.cs ; la mesure : docs/reconstruction/operations-terrain.md, « Ordonnances présidentielles (JROP) ».
+            Gestes = ["Générer les injonctions", "Facturer les ordonnances"],
+            // Chaque geste vise un genre de ligne (lot 6 du plan-2e5c5f29) : l'ecrivain refuse l'autre ; la barre met en avant celui qui vaut.
+            GroupesGestes = new Dictionary<string, string[]>
+            {
+                ["Générer les injonctions"] = ["Relance restée sans effet"], ["Facturer les ordonnances"] = ["Ordonnance à facturer"],
+            },
             Etats = [.. EtatsEcran.Trois("À traiter", "En cours", "Déposée"), new EtatEcran("Rejetee", "Refusée", "rejetee")],
-            Groupes = ["Relance restée sans effet", "Injonction à suivre", "Dépôts dématérialisés", "Dépôts papier", "Réclamations et refus"],
+            Groupes = ["Relance restée sans effet", "Injonction à suivre", "Ordonnance à facturer", "Dépôts dématérialisés", "Dépôts papier",
+                       "Réclamations et refus"],
             // « Type du cabinet à créer » (lot 5 du plan-0b5d53ce) : sans cabinet a la date, la recherche des cabinets de RIG v2 le cree
-            // (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 ; InjonctionsIsurv.CabinetAsync).
+            // (ParamCreationAudCab, OPE_CABINET_INJONCTION.cs:33 ; InjonctionsIsurv.CabinetAsync). « Articles à facturer » : ceux de
+            // « Facturer les ordonnances », un par ligne, comme le champ « Articles » de la facturation d'une MJUD.
             Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
-                          "Type du cabinet à créer"],
+                          "Type du cabinet à créer", Champ.Zone("Articles à facturer")],
             Sections =
             [
                 Marche("Dossier RCS", "Les exercices non déposés dont la relance 1 est échue, sans injonction : une injonction par exercice.", true,
@@ -458,12 +469,17 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                     "Numéro de rôle", "Ordonnance"),
                 Marche("Dépôt", "Le dépôt reçu après l'injonction se traite à l'écran des comptes annuels : démat ou papier, réclamation ou refus.", false,
                     "Origine", "Date de réception", "Motif"),
+                Marche("Facture de l'ordonnance", "L'ordonnance qui clôt l'injonction (retrait du rôle, astreinte liquidée), rendue et pas encore facturée. " +
+                    "« Facturer les ordonnances » facture chaque ligne cochée comme une MJUD : la demande validée, la facture au client de la société " +
+                    "avec les articles saisis, son édition. Une instance refusée passe seule en rouge, les autres sont facturées.", false,
+                    "Ordonnance", "Articles à facturer", "Facture"),
             ],
             Lignes =
             [
                 Ligne("Alpha Services SARL · SIREN 900 210 001", "1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue", "Relance restée sans effet", "AFaire"),
                 Ligne("Thêta Import SAS · SIREN 900 210 008", "2 exercices à enjoindre · clôture du 31/12/2024 · relance 1 échue", "Relance restée sans effet", "AFaire"),
                 Ligne("Bêta Industrie SAS · SIREN 900 210 002", "Injonction du 02/03/2026 · rôle 2026OP00012 · clôture du 31/12/2024 · non régularisée", "Injonction à suivre", "EnCours", 0, 1, 2),
+                Ligne("Iota Négoce SAS · SIREN 900 210 009", "Ordonnance OPDCAASTRE « G38 DCA ASTR 3000 » · prévue le 06/03/2026 · rôle 2025OP06916 · à facturer", "Ordonnance à facturer", "AFaire", 0, 1, 2),
                 Ligne("Gamma Conseil SARL · SIREN 900 210 003", "Injonction du 11/02/2026 · déposé le 11/03/2026", "Dépôts dématérialisés", "Validee", 0, 1, 2, 3),
                 Ligne("Delta Transports SAS · SIREN 900 210 004", "Injonction du 05/02/2026 · reçu le 10/03/2026", "Dépôts papier", "AFaire"),
                 Ligne("Epsilon Habitat SARL · SIREN 900 210 005", "Injonction du 05/02/2026 · déposé le 12/03/2026", "Dépôts papier", "Validee", 0, 1, 2, 3),
@@ -529,9 +545,19 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Criteres = ["Numéro de gestion ou SIREN", "Relance DBE restée sans effet"],
             Valider = "Générer les injonctions", // proc_dbe_inj.md, Contexte : « le suivi et la génération de ces injonctions ».
             Rang = 5,
-            Etats = EtatsEcran.Trois("À enjoindre", "En cours", "Injonction émise"),
-            Groupes = ["Relance restée sans effet", "Injonction à suivre"],
-            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue")],
+            // « Facturer les ordonnances » (lot 4 du plan-2e5c5f29, 22/12/2026) : le geste de PROC_DCA_INJ, pour les ordonnances qui closent une
+            // injonction DBE (retrait du role NPAI ou apres depot, astreinte liquidee) -- OrdonnancesPresidentV2.cs. Leur etat : « À facturer »,
+            // le « en cours » qu'aucune injonction n'a (LecteurInjonctionsBeneficiaires.cs, regle d'etat).
+            Gestes = ["Générer les injonctions", "Facturer les ordonnances"],
+            // Chaque geste vise un genre de ligne (lot 6 du plan-2e5c5f29) : l'ecrivain refuse l'autre ; la barre met en avant celui qui vaut.
+            GroupesGestes = new Dictionary<string, string[]>
+            {
+                ["Générer les injonctions"] = ["Relance restée sans effet"], ["Facturer les ordonnances"] = ["Ordonnance à facturer"],
+            },
+            Etats = EtatsEcran.Trois("À enjoindre", "À facturer", "Injonction émise"),
+            Groupes = ["Relance restée sans effet", "Injonction à suivre", "Ordonnance à facturer"],
+            Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"),
+                          Champ.Zone("Articles à facturer")],
             Sections =
             [
                 Marche("Entreprise", "Le dossier RCS se retrouve par son numéro de gestion ou son SIREN.", true,
@@ -542,6 +568,10 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                     "Cabinet", "Type de classement", "Juge", "Greffier", "Date prévue"),
                 Marche("Suivi", "Le suivi de l'injonction reste ouvert tant que la déclaration n'est pas faite.", false,
                     "Suivi"),
+                Marche("Facture de l'ordonnance", "L'ordonnance qui clôt l'injonction (retrait du rôle, astreinte liquidée), rendue et pas encore facturée. " +
+                    "« Facturer les ordonnances » facture chaque ligne cochée comme une MJUD : la demande validée, la facture au client de la société " +
+                    "avec les articles saisis, son édition. Une instance refusée passe seule en rouge, les autres sont facturées.", false,
+                    "Ordonnance", "Articles à facturer", "Facture"),
             ],
             Lignes =
             [
@@ -551,6 +581,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 Ligne("Delta Transports SAS · SIREN 900 230 004", "Relance du 10/01/2026 · délai expiré le 10/02/2026", "Relance restée sans effet", "AFaire"),
                 Ligne("Epsilon Habitat SARL · SIREN 900 230 005", "Injonction du 11/03/2026 · régularisée le 20/04/2026", "Injonction à suivre", "Validee", 0, 1, 2, 3),
                 Ligne("Zêta Commerce SAS · SIREN 900 230 006", "Injonction du 12/03/2026", "Injonction à suivre", "Validee", 0, 1, 2),
+                Ligne("Êta Boulangerie SARL · SIREN 900 230 007", "Ordonnance OPNPAIDBE « Ordo.Prés.retrait du rôle LRAR DBE \"NPAI\" » · prévue le 06/03/2026 · rôle 2025OP06130 · à facturer", "Ordonnance à facturer", "EnCours", 0, 1, 2),
             ],
         },
 

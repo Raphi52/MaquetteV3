@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.Courriers;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -91,30 +92,10 @@ internal static class EtapesMjudV2
     }
 
     /// <summary>Les modeles proposes (actifs, d'un type de l'instance) ; <paramref name="code"/> : ce modele, quels que soient son type et son etat.
-    /// Table absente : aucun.</summary>
-    internal static async Task<List<CourrierJudiciairePcV2.Modele>> ModelesAsync(SqlConnection cn, SqlTransaction? tx, InstanceMjud i, CancellationToken ct,
-        string? code = null)
-    {
-        var modeles = new List<CourrierJudiciairePcV2.Modele>();
-        await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.COURRIER_JUDICIAIRE')", cn, tx))
-            if (await existe.ExecuteScalarAsync(ct) is null or DBNull) return modeles;
-        var types = TypesModeles(i);
-        await using var cmd = new SqlCommand($"""
-            SELECT COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, CONVERT(bit, ISNULL(COUJU_WITH_DEST, 0)) AS AvecDest,
-                   CONVERT(bit, ISNULL(COUJU_ACTIF, 0)) AS Actif, COUJU_TYPE_ENTITE
-            FROM v2.COURRIER_JUDICIAIRE
-            WHERE {(code is null ? $"COUJU_ACTIF = 1 AND COUJU_TYPE_ENTITE IN ({string.Join(", ", types.Select((_, k) => $"@t{k}"))})" : "COUJU_CODE = @c")}
-            ORDER BY COUJU_CODE
-            """, cn, tx);
-        for (var k = 0; k < types.Count; k++) cmd.Parameters.AddWithValue($"@t{k}", types[k]);
-        cmd.Parameters.Add(new SqlParameter("@c", (object?)code ?? DBNull.Value));
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct))
-            modeles.Add(new CourrierJudiciairePcV2.Modele(FormeLigne.Texte(r, "COUJU_CODE").Trim(), FormeLigne.Texte(r, "COUJU_LIBELLE").Trim(),
-                r["COUJU_CODE_PRMED"] is string prmed && prmed.Trim().Length > 0 ? prmed.Trim() : null, r["AvecDest"] is true, r["Actif"] is true,
-                FormeLigne.Texte(r, "COUJU_TYPE_ENTITE").Trim()));
-        return modeles;
-    }
+    /// Lus par la lecture commune des modeles (CourriersDuDossier.ModelesAsync, lot 23 du plan-78e3a1ea). Table absente : aucun.</summary>
+    internal static Task<List<CourriersDuDossier.ModeleJudiciaire>> ModelesAsync(SqlConnection cn, SqlTransaction? tx, InstanceMjud i, CancellationToken ct,
+                                                                                string? code = null)
+        => CourriersDuDossier.ModelesAsync(cn, tx, TypesModeles(i), ct, code);
 
     /// <summary>Les lignes du tableau « Courriers proposés » : « Code », « Courrier », « Destinataire ».</summary>
     internal static async Task<string[][]> LignesModelesAsync(SqlConnection cn, InstanceMjud i, CancellationToken ct)

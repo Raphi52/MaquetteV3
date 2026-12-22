@@ -440,6 +440,18 @@
 /* Une section qui porte un champ en rouge : un filet rouge dans le passeport (elle se montre d'elle-meme). */
 .rig-eg-sommaire__entree--erreur,
 .rig-eg-sommaire__entree--active.rig-eg-sommaire__entree--erreur { box-shadow: inset 3px 0 0 var(--rig-erreur); }
+/* Les sections dont le metier de l'objet se sert peu, repliees sous « Autres étapes » (FicheSommaire.tsx, plan-2e5c5f29 lot 2). */
+.rig-eg-sommaire__autres { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rig-bord); }
+.rig-eg-sommaire__pli {
+  display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; list-style: none;
+  font-size: 11.5px; font-weight: 600; color: var(--rig-texte-2); cursor: pointer;
+}
+.rig-eg-sommaire__pli::-webkit-details-marker { display: none; }
+/* Le chevron tient la place du rang des entrees : les titres restent alignes. */
+.rig-eg-sommaire__pli::before { content: '▸'; flex: none; width: 12px; font-size: 10px; }
+.rig-eg-sommaire__autres[open] > .rig-eg-sommaire__pli::before { content: '▾'; }
+.rig-eg-sommaire__pli:hover { background: color-mix(in srgb, var(--rig-texte) 5%, transparent); color: var(--rig-texte); }
+.rig-eg-sommaire__pli:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -2px; }
 .rig-eg-passeport__pied {
   display: flex; flex-direction: column; gap: 4px;
   padding: 9px 4px 0;
@@ -482,3 +494,18 @@
    sortaient du cadre, « Domicile élu » et « Retirer » hors d'atteinte. */
 .rig-liste-editable { max-width: 100%; overflow-x: auto; }
 .rig-liste-editable__table input { width: 100%; min-width: 6rem; box-sizing: border-box; }
+
+/* LA SAISIE D'UNE ADRESSE ET D'UNE IDENTITE, commune a tous les domaines (web/src/composants/SaisieAdresse.tsx, TRA-023, lot 4 du
+   plan-78e3a1ea, 18/12/2026) : le motif de la liste postale sous le champ (aucune commune,
+   pas de serveur), et le composant entier en deux blocs avec l'apercu des lignes imprimees. Les jetons du theme : clair et sombre. */
+.rig-saisie-commune__aide { font-size: var(--rig-fs-dense); color: var(--rig-texte-3); }
+.rig-saisie-adresse { display: grid; gap: var(--rig-esp-4); }
+.rig-saisie-adresse__bloc {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--rig-esp-3) var(--rig-esp-4);
+  border: 1px solid var(--rig-bord); border-radius: var(--rig-radius-sm); padding: var(--rig-esp-3) var(--rig-esp-4); margin: 0;
+}
+.rig-saisie-adresse__bloc > legend { padding: 0 var(--rig-esp-2); font-size: var(--rig-fs-dense); color: var(--rig-texte-2); }
+.rig-saisie-adresse__apercu {
+  grid-column: 1 / -1; white-space: pre-line; font: var(--rig-fs-dense)/1.5 var(--rig-font-mono); color: var(--rig-texte);
+  background: var(--rig-fond-2); border-left: 3px solid var(--rig-or); padding: var(--rig-esp-2) var(--rig-esp-3);
+}

@@ -9,7 +9,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « Injonctions beneficiaires » (PROC_DBE_INJ) : « Générer les injonctions » enjoint les entreprises cochees (lignes « A enjoindre »
 /// du groupe « Relance restee sans effet », Id = la diligence SDBE), avec le cabinet et la decision saisis. Mode d'emploi :
 /// EcrivainEcran.cs ; la liste : LecteurInjonctionsBeneficiaires.cs ; le moteur (ce qui s'ecrit, ce qui n'est pas repris) :
-/// InjonctionsIsurv.cs. Plan « RIG v3 100 % fonctionnel », lot 8, 26/11/2026.
+/// InjonctionsIsurv.cs. Plan « RIG v3 100 % fonctionnel », lot 8, 26/11/2026. « Facturer les ordonnances » (lot 4 du plan-2e5c5f29,
+/// 22/12/2026) facture les lignes « Ordonnance à facturer » (Id « instance:<id> ») comme une MJUD facturee chacune : OrdonnancesPresidentV2.cs,
+/// le geste de PROC_DCA_INJ pour la nature SDBE et sa relance d'injonction IDBE.
 ///
 /// SOURCE (ancien RIG) : PROC_ISURV, nature SDBE -- une injonction par dossier ; la relance d'injonction IDBE s'ecrit sur la diligence
 /// SDBE du dossier (CreerRelanceInjonctionDBE, DossierRCS.cs:1821-1838). La classe de la fiche proc_dbe_inj.md, PROC_IDBE, est masquee
@@ -56,6 +58,8 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
+        // « Facturer les ordonnances » (lot 4 du plan-2e5c5f29) : les lignes « Ordonnance à facturer », facturées comme une MJUD chacune.
+        if (geste.Demande.Nom == OrdonnancesPresidentV2.Facturer) return await OrdonnancesPresidentV2.FacturerAsync(geste, Nature, "IDBE", ct);
         var ids = geste.Demande.Ids.Distinct(StringComparer.Ordinal).ToArray();
         if (ids.Length == 0) return IssueGeste.Refuser(InjonctionsIsurv.AucunElement);
         var (contexte, refus) = await InjonctionsIsurv.PreparerAsync(geste, Nature, ct);

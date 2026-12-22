@@ -19,6 +19,17 @@ describe('les operations du dock', () => {
     ])
   })
 
+  // Plan-2e5c5f29, lot 1 : une entree a groupe (EntreeMenu.Groupe) porte son operation, renvoyee avec le code ; jumeau : l'entree ordinaire.
+  it('une entree qui ouvre son ecran sur un groupe renvoie son operation avec le code', () => {
+    const dca = vue.operations[0]!
+    const avecGroupe = { ...vue, operations: [{ ...dca, ecrans: [...dca.ecrans, { code: 'CODE_INSTANCE', nom: 'Ordonnances présidentielles', detail: 'une à une',
+                                                                                 favori: false, attentes: [], operation: 'DCA' }] }] }
+    expect(boutonsDuDock(avecGroupe)[0]!.lignes.map((l) => l.ouvrir)).toEqual([
+      { geste: 'ouvrir', valeur: 'CODE_COMPTES' }, { geste: 'ouvrir', valeur: 'CODE_RELANCES' },
+      { geste: 'ouvrir', valeur: { code: 'CODE_INSTANCE', operation: 'DCA' } },
+    ])
+  })
+
   it('les etats, le plus pressant d\'abord ; un etat vide n\'est pas montre', () => {
     expect(etats(boutonsDuDock(vue)[0]!.morceaux)).toEqual([[2, 22], [1, 12]])
     expect([totalEnAttente(vue), compte(1, 'écran'), compte(2, 'écran')]).toEqual([101, '1 écran', '2 écrans'])

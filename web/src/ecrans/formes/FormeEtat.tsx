@@ -81,8 +81,9 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   // La case de chaque ligne (plan-d19f5870, lot 2) : copier ou exporter les lignes cochees. Les gestes de l'Etat, eux, portent toujours
   // sur toutes les lignes affichees, comme RIG v2 imprime le registre entier.
   const selection = useSelectionListe(visibles.map((l) => String(l.i)))
-  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i)))
-    .map((l) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v)))
+  // Une ligne comme elle s'affiche : la selection l'exporte en CSV, « Exporter » de la barre la met en classeur avec toutes les autres (TRA-026).
+  const affichee = (l: (typeof visibles)[number]) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v))
+  const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i))).map(affichee)
   // Les totaux : chaque colonne montant ou nombre, en tout et par groupe -- sauf une colonne qui ne s'additionne pas (moyenne, plus gros :
   // ChampEcran.SansTotal), dont Statistiques affichait le « Total moyenne ».
   const totalisees = d.colonnes.map((c, k) => ({ c, k }))
@@ -145,7 +146,8 @@ export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
       </aside>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>{synthese(d, vue, retenues)}{du || au ? <> · du {du ? dateCourte(du) : '…'} au {au ? dateCourte(au) : '…'}</> : null}</>}
-                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} />
+                     filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }}
+                     exporter={{ entetes: d.colonnes.map((c) => c.libelle), lignes: () => visibles.map(affichee) }} />
         {vue && <Provenance vue={vue} />}
         <NoteRecherche enBase={enBase} />
         <VuesListe vues={[{ cle: Tous, libelle: 'Tout', compte: retenues.length },

@@ -34,9 +34,17 @@
 // (la colonne triee en accent). Une case ronde coche plusieurs demandes ; la barre noire agit alors sur elles :
 // « Supprimer l'etat en cours » (sur celles qui sont en cours) et « Exporter la selection ». Le traitement se lit en
 // texte, plus en pastille de couleur, comme la maquette choisie.
+//
+// LE TRAITEMENT D'UNE DEMANDE (plan « Reconstruction de RIG — phase 3 », lot 2, 18/12/2026 ; demandes/TraitementDemande.tsx) : le menu de
+// la ligne porte « Modifier la demande » (TRA-001, MDEMANDE), « Rapport de la demande » (TRA-002, RAP_DEM) et « Traiter » (TRA-021, la
+// reprise la ou on l'a laissee) du menu de la grille de RIG v2 (OPE_RESULTATS.cs:380-404) ; chacun s'ouvre dans la ligne depliee. Le
+// bouton « Activité des agents » des filtres ouvre le controle d'activite (TRA-002, CTRLACT) au-dessus des resultats.
 
 import { Fragment, useEffect, useState } from 'react'
 import { appeler } from '../pont'
+// « Rattacher à une affaire… » (TRA-006, plan « Reconstruction de RIG — phase 3 », lot 7) : la recherche d'affaire de RIG v2 (RECHAFF) sur
+// la demande cochee ; faite, la liste relit la base.
+import { RechercheAffaire } from './affaires/RechercheAffaire'
 import { dateSaisie, useNombreSaisi } from '../saisie'
 import type { ContexteDossierVue } from '../plan/types'
 import {
@@ -48,6 +56,7 @@ import {
 import { EnteteTriable } from '../composants/EnteteTriable'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { PanneauActivite, PanneauModifier, PanneauRapport, PanneauReprise, type RepriseDemande } from './demandes/TraitementDemande'
 
 export interface LigneDemande {
   numero: string
@@ -186,6 +195,9 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   // « Supprimer l'etat en cours » : son compte rendu, et la relecture de la liste apres un geste fait.
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [relecture, setRelecture] = useState(0)
+  // Le traitement ouvert dans une ligne depliee (« Modifier la demande », « Rapport », « Traiter ») ; le controle d'activite.
+  const [traitement, setTraitement] = useState<{ cle: string; numero: string; mode: 'modifier' | 'rapport' | 'reprise'; reprise?: RepriseDemande } | null>(null)
+  const [activite, setActivite] = useState(false)
 
   const criteres: CriteresDemandes = { critDemande, critClient, critProcessus, critDu, critAu, critEtats, critAlerte, critEnCours }
   function poserCriteres(c: CriteresDemandes) {
@@ -233,6 +245,22 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
     if (refus.length > 0) setAnnonce({ refus: refus.join(' ') })
     else setAnnonce(faits > 1 ? `${faits} demandes ne sont plus en cours.` : dits[0] ?? null)
     if (faits > 0) setRelecture((n) => n + 1)
+  }
+
+  /** « Traiter » (RIG v2 : _ReprendreProcessus) : la reprise, montree dans la ligne ; faite, la liste relit la base. */
+  async function traiter(cle: string, numero: string) {
+    setOuverte(cle)
+    try {
+      const r = await appeler<RepriseDemande>('EcranDemandes.Reprendre', numero)
+      setTraitement({ cle, numero, mode: 'reprise', reprise: r })
+      if (r.fait) setRelecture((n) => n + 1)
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est repris." })
+    }
+  }
+  function ouvrirTraitement(cle: string, numero: string, mode: 'modifier' | 'rapport') {
+    setOuverte(cle)
+    setTraitement({ cle, numero, mode })
   }
 
   const trouvees = vue?.lignes ?? []
@@ -294,6 +322,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
   const selection = useSelectionListe(rangees.map((d) => d.numero))
   const cochees = rangees.filter((d) => selection.estCochee(d.numero))
   const cocheesEnCours = cochees.filter((d) => d.enCours)
+  // La demande dont on cherche l'affaire (« Rattacher à une affaire… »), ou null.
+  const [aRattacher, setARattacher] = useState<string | null>(null)
 
   const entetesExport = ['N Demande', 'Nom de la demande', 'N Dossier', 'Siren', 'Client', 'Traitement', 'Etat', 'En cours',
                          'Date de creation', 'Date de validation', 'Utilisateur']
@@ -379,6 +409,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
 
         <div className="rig-criteres__actions">
           <button className="rig-bouton" onClick={effacer}>Effacer</button>
+          <button className={`rig-bouton${activite ? ' rig-bouton--fort' : ''}`} aria-pressed={activite}
+                  onClick={() => setActivite(!activite)}>Activité des agents</button>
         </div>
       </aside>
 
@@ -391,6 +423,11 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Demandes" />}
         <Annonce texte={annonce} />
+
+        {activite && (
+          <PanneauActivite traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
+                           fermer={() => setActivite(false)} />
+        )}
 
         {vue && (
           <CartesChiffrees cartes={[
@@ -465,6 +502,9 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                         <MenuLigne libelle={`Actions de la demande ${dem.numero}`} actions={[
                           ouvrirDossier,
                           { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                          { libelle: 'Modifier la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'modifier') },
+                          { libelle: 'Rapport de la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'rapport') },
+                          { libelle: 'Traiter', desactive: dem.enCours, agir: () => { void traiter(cle, dem.numero) } },
                           { libelle: 'Supprimer l’état en cours', desactive: !dem.enCours, agir: () => { void supprimerEtatEnCours([dem.numero]) } },
                         ]} />
                       </div>
@@ -472,7 +512,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                     <CelluleChevron aDroite ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
                   </tr>
                   {estOuverte && (
-                    <LigneDetail nom={societe} precisions={dem.numero} fermer={() => setOuverte(null)}
+                    <LigneDetail nom={societe} precisions={dem.numero} fermer={() => { setOuverte(null); setTraitement(null) }}
                                  colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
                       { libelle: 'N Demande', valeur: dem.numero },
                       { libelle: 'N Dossier', valeur: dem.dossier },
@@ -480,7 +520,17 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
                       { libelle: 'Client', valeur: dem.client },
                       { libelle: 'En cours', valeur: dem.enCours ? 'oui' : 'non' },
                       { libelle: 'Date de validation', valeur: dem.validation },
-                    ]} />
+                    ]}>
+                      {traitement?.cle === cle && traitement.mode === 'modifier' && (
+                        <PanneauModifier numero={dem.numero} traitements={vue?.traitements ?? []} libellesTraitements={vue?.libellesTraitements ?? []}
+                                         corrigee={() => setRelecture((n) => n + 1)} />
+                      )}
+                      {traitement?.cle === cle && traitement.mode === 'rapport' && <PanneauRapport numero={dem.numero} />}
+                      {traitement?.cle === cle && traitement.mode === 'reprise' && traitement.reprise && (
+                        <PanneauReprise reprise={traitement.reprise} ouvrir={ouvrir}
+                                        qualifier={() => ouvrirTraitement(cle, dem.numero, 'modifier')} />
+                      )}
+                    </LigneDetail>
                   )}
                   </Fragment>
                 )
@@ -501,6 +551,17 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
           </table>
         </div>
 
+        {/* « Rattacher à une affaire… » : une fenetre au-dessus de la liste (lot 24 du plan-78e3a1ea). Glissee dans la liste, elle la tassait a
+            trois lignes et son titre chevauchait la troisieme (capture phase-3-parcours-05). Un clic sur le voile la ferme, comme « Fermer ». */}
+        {aRattacher && (
+          <div className="rig-voile rig-voile--haut" onClick={() => setARattacher(null)}>
+            <div className="rig-impression rig-impression--rattacher rig-panneau" onClick={(e) => e.stopPropagation()}>
+              <RechercheAffaire demande={aRattacher} fermer={() => setARattacher(null)}
+                                rattachee={(message) => { setAnnonce(message); setRelecture((n) => n + 1) }} />
+            </div>
+          </div>
+        )}
+
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
           { libelle: 'Supprimer l’état en cours', desactive: cocheesEnCours.length === 0,
             icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 7v4.5M9.5 7v4.5M4.5 4.5l.7 9h5.6l.7-9M6.2 4.5V2.8h3.6v1.7" /></svg>,
@@ -509,6 +570,9 @@ export function EcranDemandes({ valides, ouvrir, dossier = null }: ProprietesEcr
           { libelle: 'Exporter la selection',
             icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" /></svg>,
             agir: () => exporter(cochees, 'demandes-selection.csv') },
+          { libelle: 'Rattacher à une affaire…', desactive: cochees.length !== 1,
+            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h4l1.5 1.5H14V13H2z" /><path d="M8 8.5v3M6.5 10h3" /></svg>,
+            agir: () => { if (cochees.length === 1) setARattacher(cochees[0]!.numero) } },
         ]} />
 
         <PiedListe aide="Clic sur une demande pour ouvrir son dossier.">

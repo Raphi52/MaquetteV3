@@ -284,16 +284,19 @@ internal static class EditionsRcsV2
     // LTREC_NUM_RECOMMANDE vides, alors que RIG v2 numerote des la creation si le parametre porte NUMLRAR (DemandeEdition.cs:1145-1149 ;
     // JLRAR et LRAR_RCS de RIG_DEV : NUMLRAR=""). Banc EcransGeneresBaseCheck, numero vide reinjecte : 5 echecs (PROC_DAS
     // blocs 24 et 26, message et controles du numero) ; avec ce code : 0.
-    internal static async Task<string?> NumeroLrarAsync(GesteEnCours geste, CancellationToken ct)
+    // Lot 8 du plan-78e3a1ea (TRA-009, 20/12/2026) : la lettre SIMPLE de PROC_JLR (parametre JLR, NUMLR="") prend un numero de la serie LRN
+    // et sa ligne LRAR_INFOS de type « LR » (GenererLR(false) ; RIG_DEV : 3801_JLR 2D01110143052, LRARI_TYPE « LR ») : avecAccuse = false.
+    internal static async Task<string?> NumeroLrarAsync(GesteEnCours geste, CancellationToken ct, bool avecAccuse = true)
     {
-        var n = await geste.AttribuerNumeroAsync(new DemandeNumero("LRARN", NumerosSpeciaux.AnneeLettresRecommandees), ct);
+        var n = await geste.AttribuerNumeroAsync(new DemandeNumero(avecAccuse ? "LRARN" : "LRN", NumerosSpeciaux.AnneeLettresRecommandees), ct);
         if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero)) return null;
         var numero = FinitionV2.LettreRecommandee(n.Numero).Replace(" ", "", StringComparison.Ordinal);
         if (numero.Length == 0) return null;
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LRAR_INFOS", ct);
         if (colonnes.Count > 0)
             await geste.EcrireAsync($"INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE{(colonnes.Contains("LRARI_SLN_CITATION") ? ", LRARI_SLN_CITATION" : "")}) " +
-                                    $"VALUES (@n, 'LRAR'{(colonnes.Contains("LRARI_SLN_CITATION") ? ", 0" : "")})", ct, new SqlParameter("@n", numero));
+                                    $"VALUES (@n, @t{(colonnes.Contains("LRARI_SLN_CITATION") ? ", 0" : "")})", ct, new SqlParameter("@n", numero),
+                                    new SqlParameter("@t", avecAccuse ? "LRAR" : "LR"));
         return numero;
     }
 
