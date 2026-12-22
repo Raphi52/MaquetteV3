@@ -78,6 +78,8 @@ export interface ProprietesChatJarvitel {
   /** Les demandes d'ecriture de Jarvitel (BarreJarvitel.tsx) : celles qui attendent a l'ouverture, puis chaque nouvelle. */
   confirmations?: Confirmation[]
   decidee?: (id: string, decision: DecisionJarvitel) => void
+  /** Ce message n'est pas parti : la barre le garde. */
+  nonParti?: (texte: string) => void
   fermer: () => void
 }
 
@@ -127,7 +129,7 @@ function ReponseJarvitel({ de, texte }: { de: 'jarvitel' | 'erreur' | 'attente';
   )
 }
 
-export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations = AUCUNE, decidee, fermer }: ProprietesChatJarvitel) {
+export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations = AUCUNE, decidee, nonParti, fermer }: ProprietesChatJarvitel) {
   const [messages, setMessages] = useState<Message[]>(() => reprise?.messages ?? [])
   const [attente, setAttente] = useState(false)
   const [travaille, setTravaille] = useState(false)
@@ -165,9 +167,13 @@ export function ChatJarvitel({ ecran, capture, demande, reprise, confirmations =
 
   const repondre = async (texte: string): Promise<void> => {
     depuis.current = Date.now()
-    let r = await appeler<ReponseChat>('ChatJarvitel.Envoyer',
-      { fil: filCourant.current, echange: echangeCourant.current, texte, ecran: ecran.nom, codeEcran: ecran.code, capture })
+    let r: ReponseChat
+    try {
+      r = await appeler<ReponseChat>('ChatJarvitel.Envoyer',
+        { fil: filCourant.current, echange: echangeCourant.current, texte, ecran: ecran.nom, codeEcran: ecran.code, capture })
+    } catch (e) { nonParti?.(texte); throw e }
     suivre(r)
+    if (!r.message && !r.texte && !r.enCours) nonParti?.(texte)
     // La reponse depasse souvent une attente du serveur (25 s), une tache bien davantage, et sans relais vivant le message
     // attend son retour : la page reprend l'attente du MEME message tant qu'il n'a pas sa reponse. Seule une reponse, une
     // erreur ou la fermeture de l'echange l'arrete ; rien n'est renvoye.

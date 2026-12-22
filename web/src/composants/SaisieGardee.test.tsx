@@ -565,6 +565,98 @@ describe('Le programme rouvert', () => {
     expect(bandeau()).toBeNull()
   })
 
+  // ---- Une affaire (plan-faba250a, lot 8) : le Fil, puis ce qui se pose par-dessus.
+  const affaire = (numero: string) => vueApplication({
+    barre: true, dossier: dossier({ numero }), proc: null, onglets: [onglet('AFFAIRE:' + numero, numero, { actif: true })],
+  })
+  const fil = () => screen.getByLabelText('Écrire au fil') as HTMLTextAreaElement
+  const reprise = () => [...document.querySelectorAll('.rig-fil [role=status]')].map((e) => e.textContent).join()
+
+  it('le message commence dans le Fil revient quand l\'affaire est rouverte, elle seule, meme si son onglet ne l\'est pas', async () => {
+    const { saisies } = demarrer(affaire('004176'))
+    await waitFor(() => fil())
+    fireEvent.change(fil(), { target: { value: 'rappeler le greffe' } })
+    await parti()
+    expect(saisies().filter((v) => (v as string[]).length > 0)).toEqual([])   // gardee : elle ne retient pas son onglet
+    const { montrer } = demarrer(accueil())
+    await act(async () => {})
+    montrer(affaire('004151'))
+    expect([fil().value, reprise()]).toEqual(['', ''])
+    montrer(affaire('004176'))
+    expect(fil().value).toBe('rappeler le greffe')
+    expect(reprise()).toContain('Votre saisie du 22/12 à 14 h 05 est revenue')
+    fireEvent.click(repartirAVide()!)
+    expect(fil().value).toBe('')
+    await waitFor(() => expect(base22.size).toBe(0))
+  })
+
+  it('le message envoye au Fil n\'est plus garde', async () => {
+    demarrer(affaire('004176'))
+    await waitFor(() => fil())
+    fireEvent.change(fil(), { target: { value: 'rappeler le greffe' } })
+    await parti()
+    fireEvent.keyDown(fil(), { key: 'Enter' })
+    await waitFor(() => expect(base22.size).toBe(0))
+  })
+
+  it('l\'affaire sortie puis ramenee montre ce que sa fenetre a garde en dernier', async () => {
+    const { montrer, pont } = demarrer(affaire('004176'))
+    await waitFor(() => fil())
+    fireEvent.change(fil(), { target: { value: 'ici' } })
+    await parti()
+    const { ecran: code, contexte, contenu } = [...base22.values()][0]!
+    montrer(accueil())
+    act(() => pont.pousser('saisies', { page: 'autre', quoi: 'posee', ecran: code, contexte, contenu: contenu.replace('ici', 'là-bas'), le: '2026-12-22T15:00:00', refus: null }))
+    montrer(affaire('004176'))
+    expect(fil().value).toBe('là-bas')
+  })
+
+  it('« Signaler un défaut » : la phrase commencee revient, avec l\'ecran d\'ou elle partait ; envoyee, elle n\'est plus gardee', async () => {
+    const contexteDe = (nom: unknown, code: unknown) => ({
+      mode: 'serveur', ecran: nom, codeEcran: code, codeGreffe: '3801', greffe: 'Grenoble', agent: 'V. Fayolle', version: '1', heure: '14:05', derniereErreur: null,
+    })
+    const envoyer = vi.fn((d: unknown) => ({ envoye: true, suivi: 'H8RZ-4K2Q', message: 'Signalé.', contexte: contexteDe((d as { ecran: string }).ecran, null) }))
+    const reponses = { 'EcranSignalement.Preparer': contexteDe, 'EcranSignalement.Envoyer': envoyer }
+    const signaler = () => fireEvent.keyDown(document, { key: 'D', ctrlKey: true, shiftKey: true })
+    const phrase = async () => await screen.findByLabelText('Ce que vous avez constaté, en une phrase') as HTMLTextAreaElement
+    demarrer(affaire('004176'), reponses)
+    await waitFor(() => fil())
+    signaler()
+    fireEvent.change(await phrase(), { target: { value: 'Le tri disparaît' } })
+    await parti()
+    demarrer(accueil(), reponses)
+    await act(async () => {})
+    expect(screen.queryByRole('dialog', { name: 'Signaler un défaut' })).toBeNull()   // rien ne s'ouvre tout seul
+    signaler()
+    expect((await phrase()).value).toBe('Le tri disparaît')
+    const boite = screen.getByRole('dialog', { name: 'Signaler un défaut' })
+    expect(boite.textContent).toContain('Page du dossier 004176')
+    expect(boite.textContent).toContain('est revenue')
+    expect(envoyer).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer à Amitel' }))
+    await screen.findByText('Défaut signalé')
+    await waitFor(() => expect(base22.size).toBe(0))
+  })
+
+  it('« Signaler un défaut » : « Repartir à vide » rend l\'ecran d\'ici et une phrase vide', async () => {
+    const reponses = { 'EcranSignalement.Preparer': (nom: unknown, code: unknown) => ({ mode: 'serveur', ecran: nom, codeEcran: code, codeGreffe: null, greffe: null, agent: '', version: '', heure: '', derniereErreur: null }) }
+    const signaler = () => fireEvent.keyDown(document, { key: 'D', ctrlKey: true, shiftKey: true })
+    demarrer(affaire('004176'), reponses)
+    await waitFor(() => fil())
+    signaler()
+    fireEvent.change(await screen.findByLabelText('Ce que vous avez constaté, en une phrase'), { target: { value: 'x' } })
+    await parti()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    demarrer(accueil(), reponses)
+    await act(async () => {})
+    signaler()
+    await screen.findByDisplayValue('x')
+    fireEvent.click(repartirAVide()!)
+    await waitFor(() => expect((screen.getByLabelText('Ce que vous avez constaté, en une phrase') as HTMLTextAreaElement).value).toBe(''))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Signaler un défaut' }).textContent).toContain('Accueil'))
+    await waitFor(() => expect(base22.size).toBe(0))
+  })
+
   it('le C# ne rend rien (pont en echec) : l\'ecran s\'ouvre et se remplit comme avant', async () => {
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     const echec = () => { throw new Error('panne') }
