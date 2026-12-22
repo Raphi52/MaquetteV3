@@ -35,16 +35,21 @@
 // « Re-transmet » (le bouton de RIG v2, FORM_COFFRE_FORT.cs:30) depuis sa ligne depliee ; le pont le fait ecrire par le serveur
 // (Pont/EcranCoffreFortBase.cs, RelancerTransmission : etat « 2 - Traite par le greffe », que le service du coffre-fort reprend ;
 // refus de RIG v2 : « En attente de transmission », « Document non numerise », « Pas de copie generee »), puis relit les depots.
+//
+// LE PROGRAMME ROUVERT (22/12/2026, web/README.md) : le coffre par defaut est la seule chose que l'agent remplit ici ; les filtres, la liste
+// et l'historique ouvert reviennent avec lui. Aucun geste n'enregistre ce champ : une re-transmission le laisse a l'ecran.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import type { ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { contientSansCasse, dateCourte, distinctsTries, entierLisible, estBlanc } from '../criteres'
+import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import {
   BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnteteCase, EnteteListe, LigneDetail, ListeModerne,
   PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe,
 } from '../composants/ListeModerne'
+import { avecChamp, useNombreRepere, useSaisieDepliee } from './guichet/saisie'
 
 interface DepotCoffre {
   code: string
@@ -106,6 +111,7 @@ const Exemples: DepotCoffre[] = [
   },
 ]
 
+const CoffreParDefaut = 'COFFRE_LEROY'
 const Natures = ['Archive', 'Audience', 'Erreur', 'GED judiciaire', 'Message', 'REDA']
 
 const jour = (d: string | null) => (d === null ? '' : dateCourte(d))
@@ -117,23 +123,24 @@ const NbColonnes = 7
 const aTransmettreLe = (d: DepotCoffre) => d.aTransmettre ?? (d.envoiInfogreffe === null || d.erreur !== '')
 
 export function EcranCoffreFort() {
-  const [recherche, setRecherche] = useState('')
-  const [coffre, setCoffre] = useState('')
-  const [typeDecision, setTypeDecision] = useState('')
+  const [recherche, setRecherche] = useRepere('recherche', '')
+  const [coffre, setCoffre] = useRepere('coffre', '')
+  const [typeDecision, setTypeDecision] = useRepere('type de décision', '')
   // Criteres de OPE_RECHERCHE_COFFRE (RIG v2) : vides au depart.
-  const [dateDebut, setDateDebut] = useState('')
-  const [dateFin, setDateFin] = useState('')
-  const [naturesActives, setNaturesActives] = useState<ReadonlySet<string>>(new Set())
+  const [dateDebut, setDateDebut] = useRepere('du', '')
+  const [dateFin, setDateFin] = useRepere('au', '')
+  const [naturesActives, setNaturesActives] = useRepere<ReadonlySet<string>>('natures', new Set())
   // Le texte saisi et la derniere valeur LISIBLE (le @bind d'un int).
-  const [nbLignesTexte, setNbLignesTexte] = useState('20')
-  const [nbLignesHisto, setNbLignesHisto] = useState(20)
-  const [coffreDefaut, setCoffreDefaut] = useState('COFFRE_LEROY')
-  const [aTransmettre, setATransmettre] = useState(true)
-  const [selection, setSelection] = useState<DepotCoffre | null>(null)
-  // La ligne depliee par son chevron.
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const nbLignes = useNombreRepere("lignes d'historique", 20)
+  const [saisie, setSaisie] = useBrouillon<{ coffreDefaut?: string }>('paramétrage du coffre', {}, { resteApresEcriture: true })
+  useSaisieDepliee(Object.keys(saisie).length > 0)
+  // Le depot dont l'historique est montre, et la ligne depliee par son chevron : leur code, le depot est relu.
+  const [montre, setMontre] = useRepere<string | null>('historique montré', null)
+  const [ouverte, setOuverte] = useRepere<string | null>('dépôt déplié', null)
+  // La liste choisie ; null : pas encore. En base, l'ecran s'ouvre alors sur l'historique.
+  const [liste, setListe] = useRepere<'a-transmettre' | 'deja-transmis' | null>('liste', null)
 
-  // La vue du pont : null tant qu'il n'a pas repondu (aucun depot). En base, l'ecran s'ouvre sur l'historique.
+  // La vue du pont : null tant qu'il n'a pas repondu (aucun depot).
   const [vue, setVue] = useState<VueCoffreFort | null>(null)
   // « Re-transmettre » : son compte rendu, l'envoi en cours et la relecture des depots qui le suit.
   const [annonce, setAnnonce] = useState<string | null>(null)
@@ -142,9 +149,7 @@ export function EcranCoffreFort() {
   useEffect(() => {
     let perime = false
     void appeler<VueCoffreFort>('EcranCoffreFort.Depots').then((v) => {
-      if (perime) return
-      setVue(v)
-      if (v.mode === 'serveur') setATransmettre(false)
+      if (!perime) setVue(v)
     })
     return () => { perime = true }
   }, [relecture])
@@ -163,6 +168,7 @@ export function EcranCoffreFort() {
     }
   }
   const enBase = vue?.mode === 'serveur'
+  const aTransmettre = liste === null ? !enBase : liste === 'a-transmettre'
   const Depots: DepotCoffre[] = vue === null ? [] : enBase ? vue.depots : vue.mode === 'demo' ? Exemples : []
   const Coffres = distinctsTries(Depots.map((d) => d.coffre).filter((c) => c !== ''))
 
@@ -172,12 +178,6 @@ export function EcranCoffreFort() {
       if (!s.delete(n)) s.add(n)
       return s
     })
-  }
-
-  function saisirNbLignes(texte: string) {
-    setNbLignesTexte(texte)
-    const n = entierLisible(texte)
-    if (n !== null) setNbLignesHisto(n)
   }
 
   /** Les depots d'un onglet qui repondent aux criteres (le filtre de l'ecran, inchange). */
@@ -195,11 +195,11 @@ export function EcranCoffreFort() {
   const trouves = filtrer(aTransmettre)
   const selectionListe = useSelectionListe(trouves.map((d) => d.code))
   const cochees = trouves.filter((d) => selectionListe.estCochee(d.code))
-  const s = selection
+  const s = Depots.find((d) => d.code === montre)
   const enErreur = trouves.filter((d) => d.erreur !== '').length
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</div>
@@ -253,7 +253,7 @@ export function EcranCoffreFort() {
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Nombre de lignes d'historique</span>
             <input className="rig-saisie-champ__saisie" type="number" min="1" max="200"
-                   value={nbLignesTexte} onChange={(e) => saisirNbLignes(e.target.value)} />
+                   value={nbLignes.texte} onChange={(e) => nbLignes.saisir(e.target.value)} />
           </label>
         </div>
 
@@ -261,7 +261,8 @@ export function EcranCoffreFort() {
           <div className="rig-kicker">Parametrage du coffre</div>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Coffre par defaut</span>
-            <input className="rig-saisie-champ__saisie" value={coffreDefaut} onChange={(e) => setCoffreDefaut(e.target.value)} />
+            <input className="rig-saisie-champ__saisie" value={saisie.coffreDefaut ?? CoffreParDefaut}
+                   onChange={(e) => setSaisie((avant) => avecChamp(avant, 'coffreDefaut', e.target.value, CoffreParDefaut))} />
           </label>
         </div>
       </aside>
@@ -271,7 +272,7 @@ export function EcranCoffreFort() {
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' depots ' : ' depot '}
                        {aTransmettre ? 'a transmettre' : 'deja transmis'}{' · '}<b>{enErreur}</b>{' en erreur'}</>}
                      filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un depot…',
-                               valider: () => { if (trouves.length === 1) setSelection(trouves[0]!) } }} />
+                               valider: () => { if (trouves.length === 1) setMontre(trouves[0]!.code) } }} />
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Depots" />
         {enBase && aTransmettre && <p className="rig-eg-note" role="note">{ATransmettreNonLu}</p>}
         {annonce !== null && <p className="rig-eg-note" role="status">{annonce}</p>}
@@ -280,7 +281,7 @@ export function EcranCoffreFort() {
         <VuesListe vues={[
           { cle: 'a-transmettre', libelle: 'A transmettre', compte: filtrer(true).length },
           { cle: 'deja-transmis', libelle: 'Deja transmis', compte: filtrer(false).length },
-        ]} active={aTransmettre ? 'a-transmettre' : 'deja-transmis'} choisir={(cle) => setATransmettre(cle === 'a-transmettre')} />
+        ]} active={aTransmettre ? 'a-transmettre' : 'deja-transmis'} choisir={(cle) => setListe(cle === 'a-transmettre' ? cle : 'deja-transmis')} />
 
         <div className="rig-table-cadre">
           <table className="rig-table rig-lm-table">
@@ -306,7 +307,7 @@ export function EcranCoffreFort() {
                 const classes = [dep.erreur === '' ? '' : 'rig-table__ligne--alerte', estOuverte ? 'rig-lm-ouverte' : '', cochee ? 'rig-lm-cochee' : ''].filter(Boolean).join(' ')
                 return (
                   <Fragment key={dep.code}>
-                  <tr className={classes} onClick={() => setSelection(dep)}>
+                  <tr className={classes} onClick={() => setMontre(dep.code)}>
                     <CelluleCase cochee={cochee} basculer={(plage) => selectionListe.basculer(dep.code, plage)} libelle={`Cocher le dépôt ${dep.code}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : dep.code)} />
                     <CelluleIdentite nom={dep.destinataire} objet={`${dep.code} · ${dep.abrege}`}
@@ -319,7 +320,7 @@ export function EcranCoffreFort() {
                   {estOuverte && (
                     <LigneDetail nom={dep.destinataire} precisions={`${dep.code} · ${dep.abrege}`} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes}
-                                 actions={[{ libelle: 'Voir l\'historique', fort: true, agir: () => setSelection(dep) },
+                                 actions={[{ libelle: 'Voir l\'historique', fort: true, agir: () => setMontre(dep.code) },
                                            ...(enBase && !aTransmettre
                                              ? [{ libelle: 'Re-transmettre', desactive: envoi, agir: () => { void retransmettre([dep.code]) } }] : [])]} champs={[
                       { libelle: 'Date AR Infogreffe', valeur: jour(dep.arInfogreffe) },
@@ -357,9 +358,9 @@ export function EcranCoffreFort() {
 
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <div className="rig-kicker">Historique de {s.code} ({nbLignesHisto} ligne(s) au plus)</div>
+            <div className="rig-kicker">Historique de {s.code} ({nbLignes.valeur} ligne(s) au plus)</div>
             <ul className="rig-historique__liste">
-              {s.historique.slice(0, Math.max(nbLignesHisto, 1)).map((h, i) => <li key={i}>{h}</li>)}
+              {s.historique.slice(0, Math.max(nbLignes.valeur, 1)).map((h, i) => <li key={i}>{h}</li>)}
             </ul>
           </div>
         )}

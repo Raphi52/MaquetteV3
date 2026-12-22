@@ -7,9 +7,14 @@
 // son retour ; les lignes cochees vont au bordereau. A GAUCHE, le jour et le geste a mener ; son panneau s'ouvre au-dessus de la liste, et le
 // resultat du serveur s'affiche tel quel (refus de RIG v2 champ par champ, documents produits a « Visualiser »).
 //
+// LE PROGRAMME ROUVERT (22/12/2026, web/README.md) : ce que l'agent a rempli dans les panneaux revient, sur le panneau et au jour ou il en
+// etait ; un geste fait efface la sienne. Le type de lettre et la modalite de retour restent pour la suivante, comme avant. Le courrier revenu
+// n'est jamais garde : seul son numero l'est, le courrier est relu.
+//
 // Le SERVEUR decide de tout (Pont/EcranRecommandes.cs, routes /socle/greffes/{greffe}/recommandes) : aucune regle n'est recopiee ici.
 
 import { useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import {
   CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, useSelectionListe,
@@ -17,6 +22,7 @@ import {
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type EditionGesteVue, type ResultatGesteVue } from './formes/commun'
 import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
+import { avecChamp } from './guichet/saisie'
 
 /** Une lettre recommandee du jour (Contrats/Socle/Recommandes.cs, LettreRecommandee). */
 export interface LettreRecommandeeVue {
@@ -78,22 +84,44 @@ function aujourdhui(): string {
 
 interface DestinataireSaisi { designation: string; adresse: string; exemplaires: string }
 const DestinataireVide: DestinataireSaisi = { designation: '', adresse: '', exemplaires: '1' }
+const estVide = (d: DestinataireSaisi) => (Object.keys(DestinataireVide) as (keyof DestinataireSaisi)[]).every((c) => d[c] === DestinataireVide[c])
+
+/** Le retour des plis, hors leurs numeros. */
+interface Retour { modalite: string; date: string; sansDate: boolean }
 
 export function EcranRecommandes() {
-  const [jour, setJour] = useState(aujourdhui())
+  const [jourChoisi, setJourChoisi] = useRepere<string | null>('jour', null)
+  const jour = jourChoisi ?? aujourdhui()
   const [vue, setVue] = useState<VueRecommandes | null>(null)
   const [relire, setRelire] = useState(0)
-  const [geste, setGeste] = useState<Geste>('saisir')
+  const [geste, setGeste] = useRepere<Geste>('geste', 'saisir')
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [erreurs, setErreurs] = useState<Record<string, string>>({})
   const [editions, setEditions] = useState<EditionGesteVue[]>([])
   const [envoi, setEnvoi] = useState(false)
-  // Les saisies des quatre panneaux.
-  const [type, setType] = useState<'LRAR' | 'LR'>('LRAR')
-  const [destinataires, setDestinataires] = useState<DestinataireSaisi[]>([DestinataireVide])
-  const [retour, setRetour] = useState({ numeros: '', modalite: 'Réception', date: aujourdhui(), sansDate: false })
-  const [courrier, setCourrier] = useState('')
+  // Les saisies des quatre panneaux : ce que l'agent a CHANGE. Ce qui vaut pour la lettre ou le pli suivant reste apres l'ecriture.
+  const [{ type = 'LRAR' }, setType] = useBrouillon<{ type?: 'LRAR' | 'LR' }>('type de lettre', {}, { resteApresEcriture: true })
+  const [destinatairesSaisis, setDestinatairesSaisis] = useBrouillon<DestinataireSaisi[]>('destinataires', [])
+  const destinataires = destinatairesSaisis.length > 0 ? destinatairesSaisis : [DestinataireVide]
+  const setDestinataires = (d: DestinataireSaisi[]) => setDestinatairesSaisis(d.length === 1 && d[0] && estVide(d[0]) ? [] : d)
+  const [numeros, setNumeros] = useBrouillon('numéros des plis revenus', '')
+  const [retourSaisi, setRetourSaisi] = useBrouillon<Partial<Retour>>('modalité du retour', {}, { resteApresEcriture: true })
+  const retourPropose: Retour = { modalite: 'Réception', date: aujourdhui(), sansDate: false }
+  const retour = { ...retourPropose, ...retourSaisi }
+  const saisirRetour = <C extends keyof Retour>(champRetour: C, valeur: Retour[C]) =>
+    setRetourSaisi((avant) => avecChamp<Partial<Retour>, C>(avant, champRetour, valeur, retourPropose[champRetour]))
+  const finir = useFinDeSaisie()
+  const [courrier, setCourrier] = useBrouillon('courrier revenu', '')
+  // Le numero flashe ; le courrier lui-meme est lu, a chaque « Rechercher » et a la reouverture.
+  const [flashe, setFlashe] = useRepere('courrier recherché', '')
+  const [lectures, setLectures] = useState(0)
   const [revenu, setRevenu] = useState<VueCourrierRevenu | null>(null)
+  useEffect(() => {
+    if (flashe === '' && lectures === 0) return
+    let perime = false
+    void appeler<VueCourrierRevenu>('EcranRecommandes.Courrier', flashe).then((v) => { if (!perime) setRevenu(v) })
+    return () => { perime = true }
+  }, [flashe, lectures])
 
   useEffect(() => {
     let perime = false
@@ -102,7 +130,7 @@ export function EcranRecommandes() {
   }, [jour, relire])
 
   const lettres = vue?.lettres ?? []
-  const [rapide, setRapide] = useState('')
+  const [rapide, setRapide] = useRepere('filtre rapide', '')
   const cherche = normaliser(rapide.trim())
   const affichees = cherche === '' ? lettres
     : lettres.filter((l) => normaliser(`${l.numero} ${l.destinataire} ${l.adresse} ${l.demande}`).includes(cherche))
@@ -120,7 +148,8 @@ export function EcranRecommandes() {
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
       setErreurs(Object.fromEntries((r.erreurs ?? []).filter((e) => e.champ !== '').map((e) => [e.champ, e.message])))
       setEditions(r.editions ?? [])
-      if (r.fait) setRelire((n) => n + 1)
+      // Dit ici aussi : apres un refus, une reussite sans rien retaper ne finit pas d'elle-meme ce qui reste pour la suivante (brouillons.tsx).
+      if (r.fait) { finir(); setRelire((n) => n + 1) }
       return r
     } catch {
       setAnnonce({ refus: 'Le pont n\'a pas répondu : rien n\'est enregistré.' })
@@ -135,33 +164,39 @@ export function EcranRecommandes() {
       type,
       destinataires: destinataires.map((d) => ({ designation: d.designation, adresse: d.adresse, exemplaires: Number.parseInt(d.exemplaires, 10) || null })),
     })
-    if (r?.fait) setDestinataires([DestinataireVide])
+    if (r?.fait) setDestinataires([])
   }
   const bordereau = () => void jouer('EcranRecommandes.Bordereau', jour, cochees.filter((l) => l.type === 'LRAR').map((l) => l.idEdition))
-  const enregistrerRetour = () => void jouer('EcranRecommandes.Retour', {
-    numeros: retour.numeros.split(/[\n,;]+/).map((n) => n.trim()).filter((n) => n !== ''),
-    modalite: retour.modalite, date: retour.sansDate ? null : retour.date, sansDate: retour.sansDate,
-  })
-  const flasher = async () => {
+  const enregistrerRetour = async () => {
+    const r = await jouer('EcranRecommandes.Retour', {
+      numeros: numeros.split(/[\n,;]+/).map((n) => n.trim()).filter((n) => n !== ''),
+      modalite: retour.modalite, date: retour.sansDate ? null : retour.date, sansDate: retour.sansDate,
+    })
+    if (r?.fait) setNumeros('')
+  }
+  const flasher = () => {
     setAnnonce(null)
     setEditions([])
-    setRevenu(await appeler<VueCourrierRevenu>('EcranRecommandes.Courrier', courrier))
+    setRevenu(null)
+    setFlashe(courrier)
+    setLectures((n) => n + 1)
   }
   const traiter = async (action: string) => {
-    const r = await jouer('EcranRecommandes.Npai', courrier, action)
-    if (r?.fait) setRevenu(await appeler<VueCourrierRevenu>('EcranRecommandes.Courrier', courrier))
+    // Le courrier MONTRE, pas ce que l'agent a pu taper depuis dans le champ.
+    const r = await jouer('EcranRecommandes.Npai', flashe, action)
+    if (r?.fait) { setCourrier(''); setLectures((n) => n + 1) }
   }
   const champ = (cle: string) => erreurs[cle] ? <span className="rig-saisie-champ__erreur" role="alert">{erreurs[cle]}</span> : null
   const changer = (i: number, d: Partial<DestinataireSaisi>) => setDestinataires(destinataires.map((x, k) => (k === i ? { ...x, ...d } : x)))
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Lettres recommandées</div>
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Jour</span>
           <input className="rig-saisie-champ__saisie" type="date" aria-label="Jour des lettres" value={jour}
-                 onChange={(e) => setJour(e.target.value || aujourdhui())} />
+                 onChange={(e) => setJourChoisi(e.target.value === aujourdhui() ? null : e.target.value || null)} />
         </label>
         <div className="rig-criteres__bloc">
           <div className="rig-kicker">Geste</div>
@@ -187,7 +222,7 @@ export function EcranRecommandes() {
               <div role="radiogroup" aria-label="Type de lettre" style={{ display: 'flex', gap: 'var(--rig-esp-3)' }}>
                 {(['LRAR', 'LR'] as const).map((t) => (
                   <button key={t} role="radio" aria-checked={type === t} className={`rig-bascule${type === t ? ' rig-bascule--actif' : ''}`}
-                          disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => setType(t)}>
+                          disabled={t === 'LR' && vue?.plageLrCommandee === false} onClick={() => setType(t === 'LRAR' ? {} : { type: t })}>
                     <span className="rig-bascule__temoin"></span>
                     <span>{t === 'LRAR' ? 'Avec accusé de réception' : 'Lettre simple'}</span>
                   </button>
@@ -240,28 +275,28 @@ export function EcranRecommandes() {
             <div style={{ display: 'flex', gap: 'var(--rig-esp-3)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Numéro du recommandé (scanné)</span>
-                <input className="rig-saisie-champ__saisie" aria-label="Numéro du recommandé" placeholder="2C 034 739 9335 0" value={retour.numeros}
-                       onChange={(e) => setRetour({ ...retour, numeros: e.target.value })} />
+                <input className="rig-saisie-champ__saisie" aria-label="Numéro du recommandé" placeholder="2C 034 739 9335 0" value={numeros}
+                       onChange={(e) => setNumeros(e.target.value)} />
               </label>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Modalité de retour</span>
                 <select className="rig-saisie-champ__saisie" aria-label="Modalité de retour" value={retour.modalite}
-                        onChange={(e) => setRetour({ ...retour, modalite: e.target.value })}>
+                        onChange={(e) => saisirRetour('modalite', e.target.value)}>
                   {MODALITES.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </label>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Date de réception</span>
                 <input className="rig-saisie-champ__saisie" type="date" aria-label="Date de réception" value={retour.date} disabled={retour.sansDate}
-                       onChange={(e) => setRetour({ ...retour, date: e.target.value })} />
+                       onChange={(e) => saisirRetour('date', e.target.value)} />
                 {champ('Retour › Date de réception')}
               </label>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Date non renseignée</span>
                 <input type="checkbox" aria-label="Date non renseignée" checked={retour.sansDate}
-                       onChange={(e) => setRetour({ ...retour, sansDate: e.target.checked })} />
+                       onChange={(e) => saisirRetour('sansDate', e.target.checked)} />
               </label>
-              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={enregistrerRetour}>Enregistrer le retour</button>
+              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerRetour()}>Enregistrer le retour</button>
             </div>
           )}
           {geste === 'npai' && (
@@ -270,9 +305,9 @@ export function EcranRecommandes() {
                 <label className="rig-saisie-champ">
                   <span className="rig-saisie-champ__libelle">N° de demande ou de recommandé du courrier revenu</span>
                   <input className="rig-saisie-champ__saisie" aria-label="Courrier revenu" placeholder="D2635400001" value={courrier}
-                         onChange={(e) => setCourrier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void flasher() }} />
+                         onChange={(e) => setCourrier(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') flasher() }} />
                 </label>
-                <button type="button" className="rig-bouton" onClick={() => void flasher()}>Rechercher</button>
+                <button type="button" className="rig-bouton" onClick={flasher}>Rechercher</button>
               </div>
               {revenu && revenu.mode !== 'serveur' && <p className="rig-eg-note" role="alert">{revenu.message}</p>}
               {revenu?.courrier && (

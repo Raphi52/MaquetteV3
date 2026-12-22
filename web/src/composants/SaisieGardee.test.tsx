@@ -374,15 +374,12 @@ describe('Le meme ecran, un autre objet, puis retour', () => {
 })
 
 describe('« Repartir à vide » et l\'avis des onglets', () => {
-  it('Factures : la saisie que le C# garde pour les autres fenetres est oubliee aussi', async () => {
-    let memoire: unknown = null
+  it('Factures : la saisie revient avec son ecran, « Repartir à vide » remet le montant propose', async () => {
     const factures = proc({ code: 'PROC_FACTURE', libelle: 'Factures' })
     const ouvert = vueApplication({ barre: true, onglets: [onglet('PROC_FACTURE', 'Factures', { actif: true })], proc: factures })
     const { montrer } = ouvrir(ouvert, {
       'EcranFactures.DateDuJour': () => '2026-12-22',
-      'EcranFactures.DemandeDe': () => ({ mode: 'demo', numero: '', client: '', brouillon: memoire }),
-      'EcranFactures.Memoriser': (_a: unknown, _b: unknown, _c: unknown, saisie: unknown) => { memoire = saisie },
-      'EcranFactures.Oublier': () => { memoire = null },
+      'EcranFactures.DemandeDe': () => ({ mode: 'demo', numero: '', client: '' }),
     })
     const montant = () => screen.getByLabelText('Montant encaisse') as HTMLInputElement
     await screen.findByDisplayValue('2026-12-22')

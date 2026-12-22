@@ -48,10 +48,14 @@
 // Un article n'est ni un client, ni une entreprise, ni un dossier : sa cellule est la CelluleIdentite du socle SANS
 // avatar (lot 8), le libelle en gras et le code en gris -- les anciennes colonnes Code et Libelle, reunies.
 // Le clic sur un article le retire du total ou l'y remet, comme avant ; l'encaissement ne change pas.
+//
+// LE PROGRAMME ROUVERT (lot 4 du plan « les saisies commencees survivent a la fermeture », 22/12/2026) : ne se gardent que les champs
+// CHANGES, poses sur la demande RELUE ; le mecanisme commun (src/brouillons.tsx) remplace la memoire que le C# tenait pour cet ecran seul.
+// Facturee, reglee ou changee de montant entre-temps : l'agent le lit, « Valider la facture » attend. Jamais de numero de carte.
 
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { EcranVisible } from '../plan/visibilite'
-import { useAbandon } from '../brouillons'
+import { useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { centimes, euros, nombre } from '../format'
@@ -63,6 +67,7 @@ import {
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { AvisDeChangement, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
 
 /** Un article du tarif : ses montants POUR UNE UNITE. */
 interface ArticleTarif {
@@ -242,7 +247,6 @@ const DemandeDemo = 'D2026-04118'
 
 /** La demande d'une affaire, telle que Pont/EcranFactures.cs (DemandeDe) la rend. */
 interface DemandeFacturee {
-  brouillon?: SaisieFacture | null
   numero: string
   /** L'abrege du client de la demande, vide si elle n'en nomme pas. */
   client: string
@@ -262,13 +266,32 @@ interface DemandeFacturee {
   autresFactures?: number | null
 }
 
+/** Ce que l'agent a CHANGE ; un champ absent montre la valeur proposee. */
 interface SaisieFacture {
-  texte: string
-  montant: number
-  selection: string[]
-  ouverte: string | null
-  retires: string[]
-  focus: boolean
+  client?: string; numDemande?: string; tarifer?: boolean; payeur?: string; references?: string; attention?: string; mode?: string; banque?: string
+  numTitre?: string; commentaire?: string; date?: string
+  encaisse?: { texte: string; valeur: number }
+  /** Les articles retires du total. */
+  retires?: string[]
+}
+
+/** Le mode de paiement dont le n de titre est un numero de carte. */
+const ParCarte = 'Carte bancaire'
+
+/** Ou en est la facture dans la base ; reste : ce qu'il reste a encaisser, en centimes. */
+interface EtatFacture { demande: string; facture: string; reste: number }
+
+/** Ce qui a change entre la saisie et la relecture, en clair ; null : rien. */
+function changementDeLaFacture(avant: EtatFacture, apres: EtatFacture): string | null {
+  const euro = (c: number) => montant(c / 100)
+  const phrases = [
+    avant.demande !== apres.demande && `la demande est maintenant ${apres.demande || 'absente'} (${avant.demande || 'aucune'} avant)`,
+    avant.facture !== apres.facture && (apres.facture === '' ? `la facture ${avant.facture} a été annulée`
+      : avant.facture === '' ? `la facture ${apres.facture} a été émise` : `la facture ${avant.facture} est remplacée par ${apres.facture}`),
+    avant.reste !== apres.reste && (apres.reste <= 0 ? `déjà réglé, plus rien à encaisser (${euro(avant.reste)} avant)`
+      : `il restait ${euro(avant.reste)} à encaisser, il reste ${euro(apres.reste)}`),
+  ].filter((p) => p !== false)
+  return phrases.length > 0 ? `Cette facture a changé depuis votre saisie : ${phrases.join(' ; ')}. Vérifiez votre saisie avant de continuer.` : null
 }
 
 export interface ProprietesEcranFactures {
@@ -283,42 +306,27 @@ export function EcranFactures(props: ProprietesEcranFactures) {
 }
 
 function Factures({ dossier = null }: ProprietesEcranFactures) {
-  // Ouvert pour une affaire, la facture part d'elle seule : son client et sa demande
-  // arrivent du pont (DemandeDe) ; d'ici la, et si elle n'en a pas, ils restent vides.
-  const [client, setClient] = useState(dossier ? FicheVide.nom : (Fiches[0] ?? FicheVide).nom)
-  const [numDemande, setNumDemande] = useState(dossier ? '' : DemandeDemo)
+  const numeroAffaire = dossier?.numero
+  const nomAffaire = dossier?.nom ?? ''
   const [demande, setDemande] = useState<DemandeFacturee | null>()
   const champMontant = useRef<HTMLInputElement>(null)
-  const [focusMontant, setFocusMontant] = useState(false)
+  const [focusMontant, setFocusMontant] = useRepere('montant en cours de frappe', false)
   const visible = useContext(EcranVisible)
-  const saisieEnCours = useRef(false)
   // D'ou vient la facture : la demonstration tant que le pont n'a rien dit (ou sans serveur), la base, ou une panne.
   const provenance: ModeLecture = demande?.mode ?? 'demo'
   const demonstration = provenance === 'demo'
   const enBase = provenance === 'serveur'
 
-  // v2 : ult_Facturer_Tarifer, "F" par defaut.
-  const [tarifer, setTarifer] = useState(false)
-
-  const [payeur, setPayeur] = useState('')
-  const [references, setReferences] = useState('')
-  const [attention, setAttention] = useState('')
+  const [dateDuJour, setDateDuJour] = useState('')
   const ventilationId = dossier || !demonstration ? '' : 'V-2026-8801'
-  const [mode, setMode] = useState('Compte')
-  const [banque, setBanque] = useState('')
-  const [numTitre, setNumTitre] = useState('')
-  const [commentaire, setCommentaire] = useState('')
-  // Le texte saisi et la derniere valeur LISIBLE : comme le @bind d'un
-  // decimal, une saisie illisible ne remet pas le montant a zero. Pour une
-  // affaire, rien n'est encaisse au depart.
-  const [encaisseTexte, setEncaisseTexte] = useState(dossier ? '' : '200')
-  const [encaisse, setEncaisse] = useState(dossier ? 0 : 200)
-  const [dateEncaissement, setDateEncaissement] = useState<string | null>(null)
-  const [retires, setRetires] = useState<ReadonlySet<string>>(new Set())
-  // La ligne depliee par son chevron, le filtre pose par une carte et le filtre rapide de l'en-tete.
-  const [ouverte, setOuverte] = useState<string | null>(null)
-  const [filtre, setFiltre] = useState<FiltreArticles | null>(null)
-  const [filtreRapide, setFiltreRapide] = useState('')
+  const [saisie, setSaisie] = useBrouillon<SaisieFacture>('facture', {}, { jamaisGarde: (s) => sansNumeroDeCarte(s, s.mode === ParCarte) })
+  // La facture telle que l'agent l'avait sous les yeux en commencant : relue differente, il l'apprend.
+  const [vueAuDebut, setVueAuDebut] = useRepere<EtatFacture | null>('facture au début de la saisie', null)
+  // La ligne depliee par son chevron, le filtre pose par une carte, le filtre rapide de l'en-tete et les cases cochees.
+  const [ouverte, setOuverte] = useRepere<string | null>('article déplié', null)
+  const [filtre, setFiltre] = useRepere<FiltreArticles | null>('filtre', null)
+  const [filtreRapide, setFiltreRapide] = useRepere('filtre rapide', '')
+  const [cochesGardes, setCochesGardes] = useRepere<string[]>('articles cochés', [])
   // « Valider la facture » (le geste de RIG v2, écrit par le serveur : Pont/EcranFactures.cs, Facturer) : son compte rendu, et la
   // relecture de la demande qu'il déclenche (elle porte alors SA facture).
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
@@ -328,44 +336,18 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   useEffect(() => {
     let perime = false
     void appeler<string>('EcranFactures.DateDuJour')
-      .then((d) => { if (!perime) setDateEncaissement((avant) => avant ?? d) })
+      .then((d) => { if (!perime) setDateDuJour(d) })
     return () => { perime = true }
   }, [])
 
-  const numeroAffaire = dossier?.numero
-  const nomAffaire = dossier?.nom ?? ''
   useEffect(() => {
     let perime = false
     // Depuis l'accueil aussi (null) : avec un serveur, la facture vide de RIG v2 remplace la demonstration.
-    appeler<DemandeFacturee | null>('EcranFactures.DemandeDe', numeroAffaire ?? null).then((d) => {
-      if (perime) return
-      setDemande(d)
-      if (!d) return
-      // Ne pas écraser une saisie commencée pendant la lecture de la demande.
-      if (d.brouillon && !saisieEnCours.current && !relecture) {
-        const b = d.brouillon
-        setEncaisseTexte(b.texte)
-        setEncaisse(b.montant)
-        setRetires(new Set(b.retires))
-        setOuverte(b.ouverte)
-        for (const cle of b.selection) selection.basculer(cle)
-        setFocusMontant(b.focus)
-      }
-      if (numeroAffaire === undefined) {
-        if (d.mode === undefined || d.mode === 'demo') return
-        // Le numero, le client et l'encaissement d'exemple s'en vont ; ce que l'agent a deja saisi reste.
-        setNumDemande((avant) => avant === DemandeDemo ? '' : avant)
-        setClient('')
-        setEncaisseTexte((avant) => avant === '200' ? '' : avant)
-        setEncaisse((avant) => avant === 200 ? 0 : avant)
-        return
-      }
-      // Ce que l'agent a deja saisi ou choisi entre-temps n'est pas ecrase.
-      setNumDemande((avant) => avant || d.numero)
-      if (d.client) setClient((avant) => avant || nomAffaire)
-    }).catch(() => { /* pas de pont (page hors WebView2) : la demonstration reste, marquee « exemple » */ })
+    appeler<DemandeFacturee | null>('EcranFactures.DemandeDe', numeroAffaire ?? null)
+      .then((d) => { if (!perime) setDemande(d) })
+      .catch(() => { /* pas de pont (page hors WebView2) : la demonstration reste, marquee « exemple » */ })
     return () => { perime = true }
-  }, [numeroAffaire, nomAffaire, relecture])
+  }, [numeroAffaire, relecture])
 
   // Le client nomme par l'affaire : l'abrege de sa demande, la societe de l'affaire
   // (toutes les demandes du jeu de demonstration abregent la denomination de leur
@@ -379,44 +361,52 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     : null
   const fiches: readonly FicheClient[] = !demonstration ? [ficheAffaire ?? FicheVide]
     : ficheAffaire ? [ficheAffaire, ...Fiches] : Fiches
+
+  // Les valeurs proposees : pour une affaire, son client et sa demande, vides tant qu'ils ne sont pas lus, et rien d'encaisse ; depuis
+  // l'accueil, l'exemple en demonstration, rien sur la base. La saisie ne porte que ce que l'agent a change (guichet/saisie.tsx).
+  const exemple = !dossier && demonstration
+  const depart = {
+    client: ficheAffaire ? ficheAffaire.nom : exemple ? (Fiches[0] ?? FicheVide).nom : '',
+    numDemande: dossier ? demande?.numero ?? '' : exemple ? DemandeDemo : '',
+    encaisse: exemple ? { texte: '200', valeur: 200 } : { texte: '', valeur: 0 },
+  }
+  const client = saisie.client ?? depart.client
+  const numDemande = saisie.numDemande ?? depart.numDemande
+  const tarifer = saisie.tarifer ?? false   // v2 : ult_Facturer_Tarifer, "F" par defaut.
+  const payeur = saisie.payeur ?? ''
+  const references = saisie.references ?? ''
+  const attention = saisie.attention ?? ''
+  const mode = saisie.mode ?? 'Compte'
+  const banque = saisie.banque ?? ''
+  const numTitre = saisie.numTitre ?? ''
+  const commentaire = saisie.commentaire ?? ''
+  // Le texte saisi et la derniere valeur LISIBLE : comme le @bind d'un decimal, une saisie illisible ne remet pas le montant a zero.
+  const { texte: encaisseTexte, valeur: encaisse } = saisie.encaisse ?? depart.encaisse
+  const dateEncaissement = saisie.date ?? dateDuJour
+  const retires: ReadonlySet<string> = new Set(saisie.retires ?? [])
   const fiche = fiches.find((f) => f.nom === client) ?? fiches[0] ?? FicheVide
 
   // v2 : btn_Changer_client fait defiler les clients rattachables a la facture.
   function changerClient() {
-    const i = fiches.findIndex((f) => f.nom === client)
-    setClient((fiches[(i + 1) % fiches.length] ?? FicheVide).nom)
+    const i = fiches.indexOf(fiche)
+    saisir('client', (fiches[(i + 1) % fiches.length] ?? FicheVide).nom, depart.client)
   }
 
-  function basculer(cle: string) {
-    setRetires((avant) => {
-      const apres = new Set(avant)
-      if (!apres.delete(cle)) apres.add(cle)
-      return apres
+  function retirer(maj: (avant: readonly string[]) => string[]) {
+    changer(({ retires: avant = [], ...reste }) => {
+      const apres = maj(avant)
+      return apres.length > 0 ? { ...reste, retires: apres } : reste
     })
   }
-
-  function retirerArticles(cles: readonly string[]) {
-    setRetires((avant) => {
-      const apres = new Set(avant)
-      for (const cle of cles) apres.add(cle)
-      return apres
-    })
-  }
-
-  function remettreArticles(cles: readonly string[]) {
-    setRetires((avant) => {
-      const apres = new Set(avant)
-      for (const cle of cles) apres.delete(cle)
-      return apres
-    })
-  }
+  const retirerArticles = (cles: readonly string[]) => retirer((avant) => [...new Set([...avant, ...cles])])
+  const remettreArticles = (cles: readonly string[]) => retirer((avant) => avant.filter((c) => !cles.includes(c)))
+  const basculer = (cle: string) => (retires.has(cle) ? remettreArticles : retirerArticles)([cle])
 
   function saisirEncaisse(texte: string) {
-    saisieEnCours.current = true
     setFocusMontant(true)
-    setEncaisseTexte(texte)
     const valeur = Number.parseFloat(texte)
-    if (Number.isFinite(valeur)) setEncaisse(valeur)
+    changer(({ encaisse: avant, ...reste }) => texte === depart.encaisse.texte ? reste
+      : { ...reste, encaisse: { texte, valeur: Number.isFinite(valeur) ? valeur : (avant ?? depart.encaisse).valeur } })
   }
 
   /** « Valider la facture » de la demande tarifée : numérotée et écrite par le serveur ; faite, la demande est relue (sa facture, ses
@@ -427,7 +417,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     try {
       const r = await appeler<ResultatGesteVue>('EcranFactures.Facturer', demande.numero)
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
+      if (r.fait) { setSaisie({}); setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -453,6 +443,20 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const du = total + (enBase ? centimes(demande?.autresFactures ?? 0) : 0)
   const encaisseTotal = dejaEncaisse + centimes(encaisse)
   const reste = Math.max(0, du - encaisseTotal)
+  const etat: EtatFacture | null = enBase
+    ? { demande: demande?.numero ?? '', facture: demande?.facture ?? '', reste: ttcDe(articles) + centimes(demande?.autresFactures ?? 0) - dejaEncaisse } : null
+  const commencee = Object.keys(saisie).length > 0
+  useSaisieDepliee(commencee)
+  function changer(maj: (avant: SaisieFacture) => SaisieFacture) {
+    if (!commencee) setVueAuDebut(etat)
+    setSaisie(maj)
+  }
+  function saisir<C extends keyof SaisieFacture>(champ: C, valeur: SaisieFacture[C], propose: SaisieFacture[C]) {
+    changer((avant) => avecChamp(avant, champ, valeur, propose))
+  }
+  // Commencee avant la reponse du pont : le premier etat lu fait foi.
+  useEffect(() => { if (commencee && vueAuDebut === null && etat !== null) setVueAuDebut(etat) })
+  const changement = commencee && vueAuDebut !== null && etat !== null ? changementDeLaFacture(vueAuDebut, etat) : null
   // Une facture d'affaire SANS article n'est ni a emettre (une facture numerotee a 0 EUR)
   // ni a encaisser, et n'est pas « soldee » : l'ecran dit pourquoi il n'y a rien.
   const nature = dossier ? natureDe(dossier) : ''
@@ -489,22 +493,15 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     if (visible && focusMontant) champMontant.current?.focus()
   }, [visible, focusMontant])
 
-  const saisie: SaisieFacture = {
-    texte: encaisseTexte, montant: encaisse, selection: selection.cochees, ouverte, retires: [...retires], focus: focusMontant,
-  }
-  useAbandon(() => { void appeler<void>('EcranFactures.Oublier', numeroAffaire ?? null, demande?.numero ?? '', demande?.facture ?? '') })
-  const derniere = useRef<string | null>(null)
+  // Les cases cochees reviennent une fois les articles relus.
+  const reprises = useRef(false)
+  const clesCochees = JSON.stringify(selection.cochees)
   useEffect(() => {
-    if (demande === undefined || sansArticle) return
-    const etat = JSON.stringify(saisie)
-    const changement = derniere.current !== null || saisieEnCours.current
-    if (etat === derniere.current) return
-    derniere.current = etat
-    if (changement) {
-      void appeler<void>('EcranFactures.Memoriser', numeroAffaire ?? null, demande?.numero ?? '', demande?.facture ?? '', saisie)
-        .catch(() => setAnnonce({ refus: 'La saisie ne pourra pas être reprise dans une autre fenêtre.' }))
-    }
-  })
+    if (demande === undefined) return
+    if (reprises.current) { setCochesGardes(JSON.parse(clesCochees) as string[]); return }
+    reprises.current = true
+    for (const cle of cochesGardes) selection.basculer(cle)
+  }, [demande, clesCochees])   // eslint-disable-line react-hooks/exhaustive-deps
   const cochees = affiches.filter((a) => selection.estCochee(a.cle))
   const cocheesRetenues = cochees.filter((a) => !retires.has(a.cle))
   const cocheesRetirees = cochees.filter((a) => retires.has(a.cle))
@@ -513,7 +510,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const filtreFrais = filtre === 'bodacc' || filtre === 'inpi' || filtre === 'autre'
 
   return (
-    <div className="rig-proc__corps" data-factures="" onFocusCapture={(e) => setFocusMontant(e.target === champMontant.current)}>
+    <div className="rig-proc__corps" data-factures="" data-saisie-tenue="" onFocusCapture={(e) => setFocusMontant(e.target === champMontant.current)}>
       {/* Sur écran étroit, le volet fixe recouvrait la sélection et les champs sous la grille. */}
       <style>{`
         [data-factures] .rig-lm-selection { --rig-or-texte: var(--rig-surface); }
@@ -539,7 +536,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         <ZoneSaisir titre="Informations client" nombre={2}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Nom du client</span>
-            <select className="rig-saisie-champ__saisie" value={client} onChange={(e) => setClient(e.target.value)}>
+            <select className="rig-saisie-champ__saisie" value={client} onChange={(e) => saisir('client', e.target.value, depart.client)}>
               {fiches.map((c) => (
                 <option key={c.nom} value={c.nom}>{c.nom}</option>
               ))}
@@ -547,7 +544,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
           </label>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">N de demande</span>
-            <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => setNumDemande(e.target.value)} />
+            <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => saisir('numDemande', e.target.value, depart.numDemande)} />
           </label>
         </ZoneSaisir>
         <ZoneLire titre="Informations client">
@@ -576,9 +573,9 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
           {!sansArticle && (
             <div className="rig-onglets">
               <button className={`rig-onglet${tarifer ? '' : ' rig-onglet--actif'}`}
-                      onClick={() => setTarifer(false)}>Facturer</button>
+                      onClick={() => saisir('tarifer', false, false)}>Facturer</button>
               <button className={`rig-onglet${tarifer ? ' rig-onglet--actif' : ''}`}
-                      onClick={() => setTarifer(true)}>Tarifer</button>
+                      onClick={() => saisir('tarifer', true, false)}>Tarifer</button>
             </div>
           )}
           <p className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
@@ -595,7 +592,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
           <ZoneSaisir titre="Infos complementaires" nombre={3}>
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Tiers payeur</span>
-              <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => setPayeur(e.target.value)}>
+              <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => saisir('payeur', e.target.value, '')}>
                 {Payeurs.map((p) => (
                   <option key={p} value={p}>{p}</option>
                 ))}
@@ -603,11 +600,11 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             </label>
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">References client</span>
-              <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => setReferences(e.target.value)} />
+              <input className="rig-saisie-champ__saisie" value={references} onChange={(e) => saisir('references', e.target.value, '')} />
             </label>
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">A l'attention de</span>
-              <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => setAttention(e.target.value)} />
+              <input className="rig-saisie-champ__saisie" value={attention} onChange={(e) => saisir('attention', e.target.value, '')} />
             </label>
           </ZoneSaisir>
         </div>
@@ -621,6 +618,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                        {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste a encaisser '}<b>{montant(reste / 100)}</b></>}
                      filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un article…' }} />
         <ProvenanceEcran mode={provenance} message={demande?.message} quoi="Lignes de facture" />
+        {changement && <AvisDeChangement texte={changement} verifier={() => setVueAuDebut(etat)} />}
 
         {/* fix-ok: ajout du geste, cause constatée par le chef à la réception du lot 12 (29/11/2026) : aucun appel à
             « EcranFactures.Facturer » dans cet écran, la facture ne se validait que par le banc. Base seulement, une demande tarifée
@@ -629,7 +627,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             replié au départ (ListeModerne.tsx). */}
         {enBase && demande?.numero && !demande.facture && !sansArticle && !tarifer && (
           <div className="rig-criteres__actions" style={{ padding: '0 var(--rig-esp-3)' }}>
-            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || retires.size > 0}
+            <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || retires.size > 0 || changement !== null}
                     title={retires.size > 0 ? 'Tous les articles tarifés de la demande sont facturés : remettez les articles retirés.' : undefined}
                     onClick={() => { void validerFacture() }}>
               Valider la facture
@@ -765,30 +763,30 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Date d'encaissement</span>
               <input className="rig-saisie-champ__saisie" type="date"
-                     value={dateEncaissement ?? ''} onChange={(e) => setDateEncaissement(e.target.value)} />
+                     value={dateEncaissement} onChange={(e) => saisir('date', e.target.value, dateDuJour)} />
             </label>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Mode de paiement</span>
-              <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => setMode(e.target.value)}>
+              <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => saisir('mode', e.target.value, 'Compte')}>
                 <option>Compte</option>
                 <option>Cheque</option>
-                <option>Carte bancaire</option>
+                <option>{ParCarte}</option>
                 <option>Virement</option>
                 <option>Especes</option>
               </select>
             </label>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Banque</span>
-              <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => setBanque(e.target.value)} />
+              <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, '')} />
             </label>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">N de titre</span>
-              <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => setNumTitre(e.target.value)} />
+              <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, '')} />
             </label>
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
               <span className="rig-saisie-champ__libelle">Commentaire</span>
               <textarea className="rig-saisie-champ__saisie" rows={2} value={commentaire}
-                        onChange={(e) => setCommentaire(e.target.value)}></textarea>
+                        onChange={(e) => saisir('commentaire', e.target.value, '')}></textarea>
             </label>
           </ZoneSaisir>
           <ZoneLire titre="Encaissement">
