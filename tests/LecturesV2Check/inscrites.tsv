@@ -187,3 +187,28 @@ Serveur/Socle/References/TenueReferences.cs	PC_ETAT	1	ffdb7776
 Serveur/Socle/Reglages/DescriptionGreffe.cs	NATURE_AFFAIRE	1	24255910	
 Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910	
 Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	
+Serveur/Socle/EcransGeneres/EcrivainPublicitesEnAttente.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	EVENEMENT_PROCEDURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	TYPE_DECISION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	AFFAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	CODE_ACTE_PROCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	CODE_AFFAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	CODE_EVENEMENT_RCS	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DECISION_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMANDE_EDITION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMAT_ORIGINE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DOSSIER_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	EVENEMENT_PROCEDURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	FACTURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	INSTANCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	PARAMETRAGE_OP_RCS	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	TYPE_DECISION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	DECISION_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	INSTANCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience

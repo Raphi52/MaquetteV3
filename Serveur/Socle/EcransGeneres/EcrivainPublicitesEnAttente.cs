@@ -192,9 +192,19 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
 
             // Les editions (CreateDemandeEdition, :676-718) : l'evenement de l'instance, puis celui de la PC, ses PJAL non imprimees.
             var posees = new List<string>();
+            // Le dossier 2V : l'evenement de la PC (comme 7029612, 7029569, 7029556, 7029549 et 7029538 de RIG_DEV), sinon celui de l'instance.
+            if ((idPc ?? idInst) is { } evenementLie)
+                await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+                {
+                    ["DSSDM_ID_DMND"] = demande.Id, ["DSSDM_CODE_SEQUENCEUR"] = EcransMain.EcritureCloture.SequenceurEvenement,
+                    ["DSSDM_VALEUR_SEQUENCEUR"] = evenementLie.ToString(CultureInfo.InvariantCulture),
+                }, ct);
             if (idInst is { } ei)
             {
-                var bilan = await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ei, ct);
+                // Avec le code-barre de sa piece numerisee (RIG_DEV, 4431441 « Code barre : 4PPO du 24/03/2026 », premiere edition de 7029612).
+                var piece = await RelancesRsurv.Scalaire(geste, "SELECT EVNPR_AVEC_PIECE_NUMERISE FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR = @e", ct,
+                                                         new SqlParameter("@e", ei)) is true;
+                var bilan = await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ei, ct, codeBarre: piece);
                 posees.AddRange(bilan.Editions);
                 nonRepris.AddRange(bilan.NonRepris);
             }

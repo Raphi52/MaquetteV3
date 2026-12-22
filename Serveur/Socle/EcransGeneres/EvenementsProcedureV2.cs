@@ -37,7 +37,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SurvenuAsync, et par PasserEnSurvenuAsync quand un futur devient survenu (ConvocationAsync). Le code n'ajoute aucune salle : elle est
 /// dans le modele (ConstructionTexteConvocation, :1401-1410).
 ///
-/// NON REPRIS (nomme) : le texte de l'evenement (EVNPR_TEXTE, EvenementProcedure.ConstructionTexte) ; le courriel a la hotline quand
+/// LE TEXTE (EVNPR_TEXTE, EvenementProcedure.ConstructionTexte, :1332-1365, pose a l'enregistrement s'il est vide, :2245-2247) : « Le jj/mm/aaaa,
+/// &lt;developpe&gt; » d'un survenu, « Au plus tôt le / Au plus tard le / Pour le ... » d'un futur (DepotsPcV2.TexteSurvenu, TexteAVenir), le developpe
+/// du code (R_CODEEVEPRO_DEVELOPPE_EDIT). Repris au lot 2 du plan-9ec7f16d (22/12/2026) : l'ordonnance rejouee de D2607700698 le laissait vide,
+/// RIG v2 le porte sur les 53 evenements NOP et OPPIECES des OPRAG de RIG_DEV depuis 2025.
+///
+/// NON REPRIS (nomme) : le texte d'une signification d'IP (ISIGNI, IPSIGNIF : « à personne » / « non à personne »,
+/// ConstructionTexteAPersonneIPSignification, :1375-1399), laisse vide ici ; le courriel a la hotline quand
 /// le code futur a plusieurs delais (IEntiteJudiciaire.cs:170-182 : service externe, la priorite fixe / maxi / mini est appliquee) ;
 /// les evenements inter-entites d'une instance liee a une PC ou une prevention (OPE_EVENEMENT.cs:1534-1584 : PROC_MJUDS les cree sur
 /// son instance de saisie, qui n'a ni PC ni prevention en lot).
@@ -83,7 +89,12 @@ internal static class EvenementsProcedureV2
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct);
         var parametres = new List<SqlParameter> { new("@id", idEvenement), new("@d", jour) };
         var champs = new List<string> { "EVNPR_SURVENU = 1", "EVNPR_DATE = @d", "EVNPR_DATE_MAXI = NULL", "EVNPR_DATE_MINI = NULL", "EVNPR_DATE_FIXE = NULL" };
-        if (colonnes.Contains("EVNPR_TEXTE")) champs.Add("EVNPR_TEXTE = NULL");
+        if (colonnes.Contains("EVNPR_TEXTE"))
+        {
+            champs.Add("EVNPR_TEXTE = @texte");
+            parametres.Add(new SqlParameter("@texte", System.Data.SqlDbType.VarChar, -1)
+                { Value = await DeveloppeAsync(geste, codeEve, ct) is { } developpe ? DepotsPcV2.TexteSurvenu(jour, developpe) : DBNull.Value });
+        }
         // La convocation du survenu nouveau (Sauve, :2227-2234) : meme regle qu'a la creation (ConvocationAsync).
         if (await ConvocationAsync(geste, codeEve, ct) is { } convocation)
         {
@@ -211,6 +222,16 @@ internal static class EvenementsProcedureV2
         return r.IsDBNull(1) ? null : r.GetString(1);
     }
 
+    /// <summary>Le developpe pour edition du code (R_CODEEVEPRO_DEVELOPPE_EDIT), dont le texte de l'evenement se construit ; null sans la colonne,
+    /// sans le code, vide, ou pour une signification d'IP (en-tete, « NON REPRIS »).</summary>
+    private static async Task<string?> DeveloppeAsync(GesteEnCours geste, string codeEve, CancellationToken ct)
+    {
+        if (codeEve is "ISIGNI" or "IPSIGNIF" || !(await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVE_PRO", ct)).Contains("R_CODEEVEPRO_DEVELOPPE_EDIT")) return null;
+        await using var r = await geste.LireAsync("SELECT R_CODEEVEPRO_DEVELOPPE_EDIT FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = @c", ct,
+                                                  new SqlParameter("@c", codeEve));
+        return await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_CODEEVEPRO_DEVELOPPE_EDIT") is { Length: > 0 } developpe ? developpe : null;
+    }
+
     /// <summary>Un delai du code (Outils.cs:495-566) : les mois, sinon les jours, sinon les semaines x 7 ; null sans aucun.</summary>
     internal static DateTime? Delai(DateTime depuis, int? mois, int? jours, int? semaines)
         => mois is { } m ? depuis.AddMonths(m) : jours is { } j ? depuis.AddDays(j) : semaines is { } s ? depuis.AddDays(s * 7) : null;
@@ -260,6 +281,14 @@ internal static class EvenementsProcedureV2
             rang = r.GetInt32(0) + 1;
         }
         var piece = code?.Piece == true;
+        // Le texte (ConstructionTexte, en-tete) : d'un survenu date, ou d'un futur a ses dates.
+        if ((await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_TEXTE") && await DeveloppeAsync(geste, codeEve, ct) is { } developpe)
+        {
+            DateTime? D(string colonne) => valeurs.TryGetValue(colonne, out var v) ? v as DateTime? : null;
+            valeurs["EVNPR_TEXTE"] = valeurs["EVNPR_SURVENU"] is true
+                ? D("EVNPR_DATE") is { } survenuLe ? DepotsPcV2.TexteSurvenu(survenuLe, developpe) : developpe
+                : DepotsPcV2.TexteAVenir(D("EVNPR_DATE_MINI"), D("EVNPR_DATE_MAXI"), D("EVNPR_DATE_FIXE"), developpe);
+        }
         valeurs["EVNPR_ID_INSTN"] = idInstance;
         valeurs["EVNPR_CODE_EVE_PRO"] = codeEve;
         valeurs["EVNPR_DELAI_EXPIRE"] = false;
@@ -268,6 +297,9 @@ internal static class EvenementsProcedureV2
         valeurs["EVNPR_AVEC_PIECE_NUMERISE"] = piece;
         valeurs["EVNPR_NATURE_DOC_GED"] = piece ? code!.Nature : null;
         valeurs["EVNPR_TYPE_DEPOSANT_GED"] = piece ? code!.Deposant : null;
+        // Le nom du deposant (GererPiecesNum, :2147 ; « Greffe » de 4PPO, evenement 1716864 de RIG_DEV).
+        if (piece && await NomDeposantAsync(geste, codeEve, ct) is { } nom && (await EditionsV2.ColonnesAsync(geste, "v2.EVENEMENT_PROCEDURE", ct)).Contains("EVNPR_NOM_DEPOSANT_GED"))
+            valeurs["EVNPR_NOM_DEPOSANT_GED"] = nom;
         return (await CreationV2.InsererAsync(geste, "v2.EVENEMENT_PROCEDURE", "EVNPR_ID_EVNPR", valeurs, ct), (short)rang, piece);
     }
 }
