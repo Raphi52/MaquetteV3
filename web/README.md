@@ -96,7 +96,11 @@ du programme (« Convertir un écran fait main »).
   Modèle : `formes/FormeFiche.tsx`.
 - **Les fenêtres** : un onglet sorti a sa propre page. La saisie d'un écran **converti** (ci-dessous) l'y suit. Celle d'un
   écran qui ne l'est pas n'y passerait pas : son onglet ne sort donc pas (la page dit pourquoi), et la fenêtre qui en porte
-  une se cache au lieu de se fermer ; son onglet la ramène.
+  une se cache au lieu de se fermer ; son onglet la ramène. Une affaire sort toujours : tout ce qu'on y commence est gardé.
+- **Une affaire et ce qui se pose dessus** : le Fil et la phrase de « Signaler un défaut » ont leur saisie, une par affaire, même
+  sans onglet (`src/plan/saisiesAnnexes.ts`). La fiche d'informations, « Écrire un courrier », « Envoyer par mail » et une tâche
+  vivent en C# : `Pont/SaisieTenue.cs` les range au même endroit (`Pont/PlanTravailSaisies.cs` dit lesquelles). Le bandeau et
+  « Repartir à vide » sont ceux de `src/plan/Reprise.tsx`. Fermer une de ces fenêtres garde sa saisie ; rien ne s'envoie seul.
 - **Le programme fermé, planté ou rouvert sur un autre serveur RDS** : la saisie d'un écran converti revient remplie, avec sa
   date et « Repartir à vide ». Rien n'est écrit sur le disque : elle vit dans la base du greffe (`soc.SaisieEnCours`), une
   ligne par agent, écran et contexte. La page la dépose à chaque changement (`src/saisies.ts`), `Pont/SaisiesServeur.cs` fait

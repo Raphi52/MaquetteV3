@@ -12,6 +12,7 @@
 // l'en cours et le reste a faire (Visionneuse.tsx). La colonne de l'arbre ne
 // porte plus que l'arbre.
 
+import { Reprise } from './Reprise'
 import type { GestePlan, TacheVue } from './types'
 
 /** Case desactivee : aucun geste (le .razor n'en branchait pas), sans attribut de plus dans le DOM. */
@@ -22,6 +23,7 @@ export function TacheDossier({ tache, plan }: { tache: TacheVue, plan: GestePlan
   return (
     <section className="rig-tache" aria-label="Tache ouverte">
       <div className="rig-suivi__titre">Tache ouverte</div>
+      <Reprise texte={tache.reprise} repartir={() => plan('tacheRepartir')} className="rig-reprise--dans" />
       <BandeauTache tache={tache} plan={plan} />
       <ChecklistsTache tache={tache} plan={plan} />
     </section>

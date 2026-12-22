@@ -14,6 +14,7 @@ import { Liste } from '../accueil/Liste'
 import { copierTexte } from './ActionsDossier'
 import { IconeGed } from '../composants/IconeGed'
 import { Saisie } from '../session'
+import { Reprise } from './Reprise'
 import type { EcritureCourrierVue, EnvoiMailVue, GestePlan, ImpressionVue, MenuNoeudVue, NouveauVue } from './types'
 
 function retenir(e: MouseEvent): void { e.stopPropagation() }
@@ -85,6 +86,7 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
       <div className="rig-impression rig-panneau" role="dialog" aria-label={'Écrire « ' + vue.libelle + ' »'} onClick={retenir}>
         <div className="rig-kicker">{'Écrire « '}{vue.libelle}{' »'}</div>{' '}
         <div className="rig-apercu__message">{vue.dossier}</div>{' '}
+        <Reprise texte={vue.reprise} repartir={() => plan('courrierRepartir')} className="rig-reprise--dans" />
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
@@ -148,6 +150,7 @@ export function EnvoiMail({ vue, plan }: { vue: EnvoiMailVue, plan: GestePlan })
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerMail')}>
       <div className="rig-impression rig-panneau" onClick={retenir}>
         <div className="rig-kicker">{'Envoyer par mail « '}{vue.libelle}{' »'}</div>{' '}
+        <Reprise texte={vue.reprise} repartir={() => plan('mailRepartir')} className="rig-reprise--dans" />
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
