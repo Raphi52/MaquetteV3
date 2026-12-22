@@ -46,14 +46,17 @@
 //
 // CE QUI EST COMMENCE REVIENT APRES FERMETURE (22/12/2026, plan-faba250a, lot 5) : chaque document a sa modification, ses liens, son envoi et
 // son depot. Seuls le CHANGE et des identifiants sont tenus, poses sur le document et les decisions relus ; le fichier recu n'est jamais
-// garde. Un document, une decision ou une piece a envoyer disparus se disent et ne partent pas.
+// garde. Un document, une decision ou une piece a envoyer disparus se disent et ne partent pas. Un champ du document qu'un collegue a corrige
+// aussi se choisit avant d'enregistrer (lot 11).
 
 import { Fragment, useEffect, useState } from 'react'
 import { useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
-import { Annonce, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { AvisCroises, ChampTenu, enErreurs } from './formes/entreTemps'
+import { choixDe, useFicheModifiee } from './ficheModifiee'
+import { Annonce, ZoneSaisir, useErreurs, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import {
   BarreSelection, CartesChiffrees, CelluleCase, CelluleChevron, EnteteCase, EnteteListe, LigneDetail, ListeModerne, MenuLigne, Pastille,
   PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe, type ActionLigne, type Teinte,
@@ -272,7 +275,8 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   const s = choisi === null ? null : docs.find((d) => cleDoc(d) === choisi) ?? null
   const choisir = (doc: DocGed) => setChoisi(cleDoc(doc))
   // Chaque document garde ce qui y est commence quand l'agent passe a un autre.
-  const [modif, setModif] = useBrouillon<Partial<Modification>>(`document ${choisi ?? ''}`, {})
+  const tenue = useFicheModifiee<Modification>(`document ${choisi ?? ''}`, s && s.id !== undefined ? modificationDe(s) : null)
+  const rouges = useErreurs()
   const [enModification, setEnModification] = useRepere(`document ${choisi ?? ''} en modification`, false)
   const [liens, setLiens] = useBrouillon<Partial<Liens>>(`liens ${choisi ?? ''}`, {})
   const [diffusion, setDiffusion] = useBrouillon<Partial<Diffusion>>(`envoi ${choisi ?? ''}`, {})
@@ -280,7 +284,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   const [volets, setVolets] = useRepere<Record<string, Volet>>('panneaux ouverts', {})
   const volet = s ? volets[cleDoc(s)] ?? null : null
   const montrerVolet = (doc: DocGed, v: Volet | null) => setVolets(({ [cleDoc(doc)]: _, ...autres }) => (v ? { ...autres, [cleDoc(doc)]: v } : autres))
-  const disparu = vue?.mode === 'serveur' && choisi !== null && s === null && [modif, liens, diffusion, depot].some((b) => Object.keys(b).length > 0)
+  const disparu = vue?.mode === 'serveur' && choisi !== null && s === null && (tenue.commencee || [liens, diffusion, depot].some((b) => Object.keys(b).length > 0))
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   // La GED du greffe (lot 15) : les natures (classer), le document ouvert, les decisions (lier), la diffusion, le depot d'un fichier recu.
@@ -388,11 +392,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   }
 
   function fermerModification() {
-    setModif({})
+    tenue.oublier()
     setEnModification(false)
   }
 
   async function enregistrerDocument(id: string, m: Modification) {
+    if (rouges.retenir(choix, setAnnonce)) return
     setEnvoi(true)
     try {
       const r = await appeler<ResultatGesteVue>('EcranGedJud.Modifier', id, m.etat, m.motif, m.commentaire, m.nature)
@@ -456,8 +461,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   }
 
   // Ce que montrent les panneaux : les valeurs relues, et par-dessus ce que l'agent a change.
-  const modification: Modification | null = s && s.id !== undefined && (enModification || Object.keys(modif).length > 0) ? { ...modificationDe(s), ...modif } : null
-  const changerModif = (champs: Partial<Modification>) => { if (s) setModif((avant) => changesDe(modificationDe(s), { ...avant, ...champs })) }
+  const modification = enModification || tenue.modifiee ? tenue.fiche : null
+  const changerModif = (champs: Partial<Modification>) => tenue.changer((avant) => ({ ...avant, ...champs }))
+  const choix = choixDe(tenue, { libelles: { nature: 'Nature doc GED', etat: 'Etat', motif: 'Motif rejet', commentaire: 'Libellé' }, choisi: () => setAnnonce(null),
+    dire: (champ, lue) => (champ === 'etat' ? etatsGed : champ === 'nature' ? natures : []).find((x) => x.code === lue[champ])?.libelle || undefined,
+    cache: (champ) => (champ === 'motif' && modification?.etat !== 'R') || (champ === 'nature' && natures.length === 0) })
+  const enRouge = enErreurs(choix)
 
   const decisionsDuDocument = volet?.genre === 'liaison' && decisionsLues !== null && decisionsLues.numero === s?.document ? decisionsLues.decisions : null
   const { coches: decisionsCochees = [], decoches: decisionsDecochees = [] } = liens
@@ -482,7 +491,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   const changerDepot = (champs: Partial<Depot>) => setDepot((avant) => changesDe(DepotVide, { ...avant, ...champs }))
 
   return (
-    <div className="rig-proc__corps" data-saisie-tenue="">
+    <div className="rig-proc__corps" data-saisie-tenue="" ref={rouges.racine}>
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Documents de la GED</div>
@@ -687,36 +696,31 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             {modification !== null && (
               <div className="rig-criteres__bloc">
                 <div className="rig-kicker">Modifier le document</div>
+                <AvisCroises choix={choix} />
                 <ZoneSaisir titre="Modifier le document" nombre={(modification.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
                   {natures.length > 0 && (
-                    <label className="rig-saisie-champ">
-                      <span className="rig-saisie-champ__libelle">Nature doc GED</span>
-                      <select className="rig-saisie-champ__saisie" value={modification.nature} onChange={(e) => changerModif({ nature: e.target.value })}>
+                    <ChampTenu libelle="Nature doc GED" erreur={enRouge.nature}>{(controle) => (
+                      <select {...controle} value={modification.nature} onChange={(e) => changerModif({ nature: e.target.value })}>
                         {modification.nature !== '' && !natures.some((n) => n.code === modification.nature) && <option value={modification.nature}>{modification.nature}</option>}
                         {modification.nature === '' && <option value="">(aucune)</option>}
                         {natures.map((n) => <option key={n.code} value={n.code}>{n.libelle || n.code}</option>)}
                       </select>
-                    </label>
+                    )}</ChampTenu>
                   )}
-                  <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Etat</span>
-                    <select className="rig-saisie-champ__saisie" value={modification.etat} onChange={(e) => changerModif({ etat: e.target.value })}>
+                  <ChampTenu libelle="Etat" erreur={enRouge.etat}>{(controle) => (
+                    <select {...controle} value={modification.etat} onChange={(e) => changerModif({ etat: e.target.value })}>
                       {!etatsGed.some((e) => e.code === modification.etat) && <option value={modification.etat}>{modification.etat}</option>}
                       {etatsGed.map((e) => <option key={e.code} value={e.code}>{e.libelle || e.code}</option>)}
                     </select>
-                  </label>
+                  )}</ChampTenu>
                   {modification.etat === 'R' && (
-                    <label className="rig-saisie-champ">
-                      <span className="rig-saisie-champ__libelle">Motif rejet</span>
-                      <input className="rig-saisie-champ__saisie" maxLength={1000} value={modification.motif}
-                             onChange={(e) => changerModif({ motif: e.target.value })} />
-                    </label>
+                    <ChampTenu libelle="Motif rejet" erreur={enRouge.motif}>{(controle) => (
+                      <input {...controle} maxLength={1000} value={modification.motif} onChange={(e) => changerModif({ motif: e.target.value })} />
+                    )}</ChampTenu>
                   )}
-                  <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                    <span className="rig-saisie-champ__libelle">Libellé</span>
-                    <input className="rig-saisie-champ__saisie" maxLength={1000} value={modification.commentaire}
-                           onChange={(e) => changerModif({ commentaire: e.target.value })} />
-                  </label>
+                  <ChampTenu libelle="Libellé" pleine erreur={enRouge.commentaire}>{(controle) => (
+                    <input {...controle} maxLength={1000} value={modification.commentaire} onChange={(e) => changerModif({ commentaire: e.target.value })} />
+                  )}</ChampTenu>
                 </ZoneSaisir>
                 <div className="rig-criteres__actions">
                   <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void enregistrerDocument(s.id!, modification)}>Enregistrer</button>{' '}

@@ -51,7 +51,8 @@ public sealed record VueRequisitions(string Session,
                                      string Volet, int NbPanier, string Compteur, string Message,
                                      LigneEntrepriseRequi[] Trouvees, bool ARecherche, bool Interrompue,
                                      int LimiteRetenue, LignePanierRequi[] Panier, ArticlesRequi? Articles,
-                                     string ModeResultats = "demo", string? MessageResultats = null, bool ZoneCommandesWeb = true);
+                                     string ModeResultats = "demo", string? MessageResultats = null, bool ZoneCommandesWeb = true,
+                                     SaisieDeSession? Saisie = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_REQUI (web/src/ecrans/EcranRequisitions.tsx) : requisitions
@@ -76,6 +77,18 @@ public static class EcranRequisitions
     public static VueRequisitions Ouvrir(ClientServeur? serveur, string? greffe)
     {
         var session = new SessionRequisitions { ZoneCommandesWeb = serveur is null || string.IsNullOrWhiteSpace(greffe) };
+        return session.Vue(Sessions.Ouvrir(session));
+    }
+
+    [JSInvokable("EcranRequisitions.Rouvrir")]
+    public static Task<VueRequisitions> Rouvrir(JsonElement reprise) => RouvrirAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, reprise);
+
+    /// <summary>Rouvre l'ecran avec le panier que l'agent composait quand le programme s'est ferme : chaque societe est RELUE, ses articles
+    /// reposes dessus, rien n'est termine (EcranRequisitionsBase.cs, ReprendreAsync).</summary>
+    public static async Task<VueRequisitions> RouvrirAsync(ClientServeur? serveur, string? greffe, JsonElement reprise)
+    {
+        var session = new SessionRequisitions { ZoneCommandesWeb = serveur is null || string.IsNullOrWhiteSpace(greffe) };
+        await session.ReprendreAsync(serveur, greffe, reprise);
         return session.Vue(Sessions.Ouvrir(session));
     }
 
@@ -679,6 +692,10 @@ public sealed partial class SessionRequisitions
 
     private static string EnDate(DateTime d) => d.ToString(FormatDate, CultureInfo.InvariantCulture);
 
+    private CriteresRequi CriteresSaisis() => new(CritRaisonSociale, CritSiren, CritDirigeant, CritActivite, CritNumVoie, CritAdresse,
+                                                  CritCodePostal, CritVille, CritPhonetique, CritEtendre, CritTousEtb, CritSupprCompris,
+                                                  CritGuichet, CritLimiteDossiers);
+
     /// <summary>Ce que le balisage du .razor lisait, mis a plat pour React.</summary>
     internal VueRequisitions Vue(string session)
     {
@@ -716,11 +733,9 @@ public sealed partial class SessionRequisitions
 
         return new VueRequisitions(session,
             ZoneCommandesWeb ? NbATraiter : 0, MasquerTraitees, CleTri, TriAscendant, commandesWeb, CommandeWebEnCours is not null,
-            new CriteresRequi(CritRaisonSociale, CritSiren, CritDirigeant, CritActivite, CritNumVoie, CritAdresse,
-                              CritCodePostal, CritVille, CritPhonetique, CritEtendre, CritTousEtb, CritSupprCompris,
-                              CritGuichet, CritLimiteDossiers),
+            CriteresSaisis(),
             RaisonSocialeInvalide, Volet, Panier.Count, Compteur, Message,
-            trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles, ModeResultats, MessageResultats, ZoneCommandesWeb);
+            trouvees, ARecherche, Interrompue, LimiteRetenue, panier, articles, ModeResultats, MessageResultats, ZoneCommandesWeb, SaisieEnCours());
     }
 }
 

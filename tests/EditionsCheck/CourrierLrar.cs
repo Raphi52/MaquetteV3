@@ -194,8 +194,8 @@ internal static partial class Programme
             WHERE (s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS'))
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
-               OR (s.name='edi' AND t.name='VersionModele')
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
+               OR (s.name='edi' AND t.name IN ('VersionModele','ModeleCourrier'))
                OR (s.name='rec' AND t.name='Client') OR s.name='rcs';
             -- L'extraction résout aussi les références par nom de table. Une seule
             -- validation pour toutes ces relations, sans recopier les documents.

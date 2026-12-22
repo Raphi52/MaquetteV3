@@ -10,8 +10,11 @@ import { useEffect, useState } from 'react'
 import { useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { dateSaisie } from '../../saisie'
-import { useFicheModifiee } from '../ficheModifiee'
-import { Annonce, type CompteRendu } from '../formes/commun'
+import { EtatDemande } from '../analyseDca/PanneauAnalyseDca'
+import { AvisCroises, ChampTenu, enErreurs } from '../formes/entreTemps'
+import { choixDe, useFicheModifiee } from '../ficheModifiee'
+import { AvisDeChangement } from '../guichet/saisie'
+import { Annonce, useErreurs, type CompteRendu } from '../formes/commun'
 
 export interface VueTraitement<T> { mode: string; message?: string | null; valeur: T | null }
 export interface EtatPossible { valeur: string; libelle: string }
@@ -66,16 +69,24 @@ interface ProprietesModifier {
   corrigee: () => void
 }
 
-/** Ce qui ne se change plus sur la fiche relue ne repart pas : le serveur le refuserait, et la liste montrerait autre chose. */
+const LIBELLES: Partial<Record<keyof FicheDemande, string>> = {
+  nom: 'Nom de la demande', libelle: 'Libellé complet', libelleEcran: 'Libellé écran', dossier: 'N° du dossier affecté', liaison: 'N° de liaison',
+  processus: 'Traitement', etat: 'État de la demande',
+}
+
+/** Ce qui ne se change plus sur la fiche relue ne repart pas : le serveur le refuserait, et la liste montrerait autre chose. L'agent le lit. */
 const admis = (champ: keyof FicheDemande, valeur: unknown, lue: FicheDemande) =>
   champ === 'etat' ? lue.etatsPossibles.some((e) => e.valeur === valeur) : champ !== 'processus' || lue.processusModifiable
 
 export function PanneauModifier({ numero, traitements, libellesTraitements, corrigee }: ProprietesModifier) {
   const [vue, setVue] = useState<VueTraitement<FicheDemande> | null>(null)
   // Chaque demande garde la correction commencee quand l'agent passe a une autre (src/brouillons.tsx) : les SEULS champs changes, poses sur
-  // la fiche relue -- garder toute la fiche reecrirait, sous son empreinte neuve, ce qu'un collegue a corrige entre-temps.
-  const { fiche: saisie, modifiee, changer: poser, oublier } = useFicheModifiee(`demande ${numero}`, vue?.valeur ?? null, { admis })
+  // la fiche relue -- garder toute la fiche reecrirait, sous son empreinte neuve, ce qu'un collegue a corrige entre-temps. L'empreinte neuve ne
+  // protege plus LE MEME champ corrige des deux cotes : il se choisit d'abord (choix).
+  const tenue = useFicheModifiee(`demande ${numero}`, vue?.valeur ?? null, { admis })
+  const { fiche: saisie, modifiee, changer: poser, oublier } = tenue
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
+  const rouges = useErreurs()
   const [envoi, setEnvoi] = useState(false)
 
   useEffect(() => {
@@ -92,9 +103,20 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
   if (fiche === null || saisie === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
 
   const changer = (champ: keyof FicheDemande, valeur: string) => poser((f) => ({ ...f, [champ]: valeur }))
+  const traitement = (code: string) => libellesTraitements[traitements.indexOf(code)] ?? code
+  const choix = choixDe(tenue, { libelles: LIBELLES, choisi: () => setAnnonce(null),
+    dire: (champ, lue) => (champ === 'etat' ? lue.etatLibelle : champ === 'processus' ? lue.processusLibelle || traitement(lue.processus) : undefined) })
+  const enRouge = enErreurs(choix)
+  // La fiche ne nomme plus un etat qu'elle ne permet plus : son libelle vient de la table des etats de RIG v2.
+  const nomDe = (champ: string, code: string) => {
+    const nom = champ === 'etat' ? EtatDemande[code] ?? code : traitement(code)
+    return nom.charAt(0).toUpperCase() + nom.slice(1)
+  }
+  const refuses = Object.entries(tenue.refuses).map(([champ, code]) => `« ${nomDe(champ, String(code))} » (${LIBELLES[champ as keyof FicheDemande] ?? champ})`)
 
   async function enregistrer() {
     if (fiche === null || saisie === null) return
+    if (rouges.retenir(choix, setAnnonce)) return
     setEnvoi(true)
     try {
       const r = await appeler<ResultatDemande>('EcranDemandes.Corriger', {
@@ -103,8 +125,9 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
         processus: saisie.processus, etat: saisie.etat,
       })
       setAnnonce(compteRendu(r.fait, r.avertissement ? `${r.message} ${r.avertissement}` : r.message))
-      if (r.fiche) setVue({ mode: 'serveur', valeur: r.fiche })
-      // Refusee, la correction reste, posee sur la fiche relue.
+      // Refusee, la correction reste, posee sur la fiche relue : modifiee entre-temps, elle montre ce qu'un collegue a change.
+      const relue = r.fiche ? { mode: 'serveur', valeur: r.fiche } : r.fait ? null : await appeler<VueTraitement<FicheDemande>>('EcranDemandes.Fiche', numero)
+      if (relue?.valeur) setVue(relue)
       if (r.fait) { oublier(); corrigee() }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est modifié." })
@@ -114,17 +137,20 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
   }
 
   const champ = (libelle: string, cle: 'nom' | 'libelle' | 'libelleEcran' | 'dossier' | 'liaison', max: number) => (
-    <label className="rig-saisie-champ">
-      <span className="rig-saisie-champ__libelle">{libelle}</span>
-      <input className="rig-saisie-champ__saisie" value={saisie[cle]} maxLength={max} disabled={!fiche.peutCorriger}
-             onChange={(e) => changer(cle, e.target.value)} />
-    </label>
+    <ChampTenu libelle={libelle} erreur={enRouge[cle]}>{(controle) => (
+      <input {...controle} value={saisie[cle]} maxLength={max} disabled={!fiche.peutCorriger} onChange={(e) => changer(cle, e.target.value)} />
+    )}</ChampTenu>
   )
   return (
-    <div className="rig-demande-traitement" data-saisie-tenue="" style={Cadre} aria-label={`Modifier la demande ${fiche.numero}`}>
+    <div className="rig-demande-traitement" data-saisie-tenue="" style={Cadre} ref={rouges.racine} aria-label={`Modifier la demande ${fiche.numero}`}>
       <div className="rig-kicker">Modifier la demande</div>
       {fiche.enCours && <p className="rig-eg-annonce" role="status">{`En cours${fiche.enCoursPar}.`}</p>}
       {fiche.saisieGardee && <p className="rig-eg-annonce" role="status">Une saisie interrompue attend sa reprise (« Traiter »).</p>}
+      <AvisCroises choix={choix} />
+      {refuses.length > 0 && (
+        <AvisDeChangement texte={`Vous aviez choisi ${refuses.join(' et ')} : la demande, maintenant « ${fiche.etatLibelle} », ne le permet plus. Ce choix n’est pas repris.`}
+                          verifier={tenue.oublierRefuses} geste="J’ai compris" />
+      )}
       {champ('Nom de la demande', 'nom', 255)}
       <div className="rig-criteres__paire">
         {champ('Libellé complet', 'libelle', 70)}
@@ -135,22 +161,20 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
         {champ('N° de liaison', 'liaison', 14)}
       </div>
       <div className="rig-criteres__paire">
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Traitement</span>
-          <select className="rig-saisie-champ__saisie" value={saisie.processus} disabled={!fiche.peutCorriger || !fiche.processusModifiable}
+        <ChampTenu libelle="Traitement" erreur={enRouge.processus}>{(controle) => (
+          <select {...controle} value={saisie.processus} disabled={!fiche.peutCorriger || !fiche.processusModifiable}
                   title={fiche.processusModifiable ? undefined : 'Le traitement ne se change qu’à l’arrivée ou qualifiée'}
                   onChange={(e) => changer('processus', e.target.value)}>
             {!traitements.includes(fiche.processus) && <option value={fiche.processus}>{fiche.processusLibelle}</option>}
             {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
           </select>
-        </label>
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">État de la demande</span>
-          <select className="rig-saisie-champ__saisie" value={saisie.etat} disabled={!fiche.peutCorriger}
+        )}</ChampTenu>
+        <ChampTenu libelle="État de la demande" erreur={enRouge.etat}>{(controle) => (
+          <select {...controle} value={saisie.etat} disabled={!fiche.peutCorriger}
                   onChange={(e) => changer('etat', e.target.value)}>
             {fiche.etatsPossibles.map((e) => <option key={e.valeur} value={e.valeur}>{e.libelle}</option>)}
           </select>
-        </label>
+        )}</ChampTenu>
       </div>
       <Annonce texte={annonce} />
       <div className="rig-criteres__actions">

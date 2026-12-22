@@ -168,7 +168,7 @@ public sealed record VueCommandesWeb(string Session, TuileCw[] Tuiles, string Ra
                                      string Tableau, EtiquetteCw[] Etiquettes, StatistiquesCw? Statistiques, LigneCw[] Lignes,
                                      PanneauCw? Panneau, CoordonneesCw? Coordonnees, string Mode = "demo", string? Provenance = null,
                                      bool AutomateEnCours = false, string? Plafond = null, bool? AutomateAllume = null,
-                                     string CriteresAppliques = "");
+                                     string CriteresAppliques = "", SaisieDeSession? Saisie = null);
 
 /// <summary>
 /// Pont de l'ecran PROC_COMMANDES_WEB (web/src/ecrans/EcranCommandesWeb.tsx) :
@@ -462,7 +462,7 @@ public sealed partial class SessionCommandesWeb
         Selection = c;
         ChangerCible();
         ouverture = true;
-        choixExplicite = false;
+        choixExplicite = choixTouche = false;
         publication = "BODACC";
         // Comme NeoRIG, une commande choisie replie la recherche : le panneau
         // garde toute la hauteur (capture en theme clair du 18/11/2026).
@@ -724,6 +724,7 @@ public sealed partial class SessionCommandesWeb
         var ordre = Ordre;
         var texte = TraitementCommandes.Appliquer(Toutes, c, action, MotifSaisi, docs,
                                                    action == ActionCommande.Valider ? AdressesDuMail(c) : null);
+        OublierPreparation(c.Id);
         BandeOuverte = null;
         MotifSaisi = string.Empty;
 
@@ -773,7 +774,9 @@ public sealed partial class SessionCommandesWeb
     /// <summary>Le choix du type d'une saisie au guichet (l'@onchange du select du .razor).</summary>
     private void ChoisirTypeSaisi(string? valeur)
     {
-        if (Selection is not null && Enum.TryParse<FamilleCommande>(valeur, out var f)) Selection.Famille = f;
+        if (Selection is null || !Enum.TryParse<FamilleCommande>(valeur, out var f)) return;
+        Selection.Famille = f;
+        if (EstGuichet(Selection)) FamillesGuichet[Selection.Id] = f;
     }
 
     private void EnregistrerSaisie()
@@ -805,6 +808,7 @@ public sealed partial class SessionCommandesWeb
     {
         if (Selection is null) return;
         RemplirAdresse(Selection.AdresseEnVigueur);
+        AdresseLue = new(Adresse);
         CoordonneesOuvertes = true;
     }
 
@@ -876,6 +880,7 @@ public sealed partial class SessionCommandesWeb
     /// </summary>
     internal void Agir(string geste, JsonElement valeur)
     {
+        NoterGeste(geste);
         if (EnBase && GestesQuiEcrivent.Contains(geste))
         {
             // Valider s'ecrit par le serveur une fois l'escalier fait (EcranCommandesWebBase.cs, ValidationEnBase) : arrive ici, il
@@ -1072,7 +1077,7 @@ public sealed partial class SessionCommandesWeb
             Ordre.Select(VueLigne).ToArray(),
             Selection is { } c ? VuePanneau(c) : null,
             CoordonneesOuvertes && Selection is not null ? VueCoordonnees(Selection) : null,
-            Mode, Provenance, SuitAutomate, VuePlafond(), AutomateAllume, TraitementCommandes.Cle(Appliques));
+            Mode, Provenance, SuitAutomate, VuePlafond(), AutomateAllume, TraitementCommandes.Cle(Appliques), SaisieEnCours());
     }
 
     /// <summary>

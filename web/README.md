@@ -131,6 +131,11 @@ export function EcranArrivee() {
   calcule à l'affichage (`saisie.date ?? aujourdHui`) ; un effet qui le poserait à la réponse du serveur écraserait ce qui revient.
 - **Que des identifiants et des champs changés** : ni la fiche lue, ni un compte rendu. Un champ remis à sa valeur lue se retire
   du brouillon.
+- **Le même champ corrigé par un collègue entre-temps** : l'agent le voit sur le champ et choisit ; rien ne part avant. Une fiche relue
+  passe par `useFicheModifiee(cle, lue)` (`src/ecrans/ficheModifiee.ts`) à la place de `useBrouillon` : elle garde, avec chaque
+  champ changé, la valeur que l'agent avait sous les yeux (la seule donnée lue qui se garde). L'écran montre `AvisCroises` en tête,
+  passe `enErreurs(choix)` à ses `ChampTenu` (`src/ecrans/formes/entreTemps.tsx`), et son envoi commence par
+  `if (rouges.retenir(choix, setAnnonce)) return` (`useErreurs`). Modèle : `EcranActeurs.tsx`.
 - **Valeurs** : JSON, plus `Set`, `Map`, `Date`. Le reste (fichier, élément de page) est écarté, et l'écran le dit à la reprise.
   Un fichier en texte (base64) ou un mot de passe se déclare : `{ jamaisGarde: (v) => ({ ...v, secret: '' }) }` (les formes :
   `sansFichiers`).

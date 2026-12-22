@@ -28,6 +28,7 @@ internal static class FluxEpi
         await x.AppelAffaireFuturAsync(instance);
         await x.DecisionsAsync(instance);
         await x.ChefsDeDemandeAsync(instance);
+        await x.CreanceTransitoireAsync(instance);
         await x.AffichagePcAsync(x.Tete("2P"));
         await x.OrganesPcAsync(x.Tete("2P"));
         await x.EtablissementsAsync(x.Tete("2P"));

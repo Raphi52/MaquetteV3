@@ -84,6 +84,11 @@ export default defineConfig(({ command }) => {
     test: {
       environment: 'jsdom',
       include: ['src/**/*.test.{ts,tsx}'],
+      globalSetup: ['src/test/prechauffe.ts'],
+      // Vitest prend sinon un processus par coeur moins un (15 ici), chacun avec son jsdom. Mesure du 22/12/2026 (conv-3074),
+      // memoire presque pleine : 330 s a 15, 113 s a 8, 163 s a 4. Quatre, parce que plusieurs copies de travail testent souvent
+      // en meme temps sur un poste. Les processus jamais demarres (« Failed to start forks worker ») : voir prechauffe.ts.
+      maxWorkers: 4,
     },
   }
 })

@@ -1,7 +1,21 @@
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using RigV3.Contrats.EcransMain;
 
 namespace RigV3Desktop.Pont;
+
+/// <summary>Le panier garde a la fermeture du programme (plan-faba250a, lot 7).</summary>
+public sealed record SaisieRequisitions(CommandeGardeeRequi[] Panier);
+
+/// <summary>Une commande du panier : sa societe (l'identifiant de son dossier et de quoi la relire) et les articles que l'agent a changes
+/// (<paramref name="Articles"/>, cles de SessionRequisitions.PoserArticle ; <paramref name="Inscriptions"/>, case -> quantite).</summary>
+public sealed record CommandeGardeeRequi(string Id, string Siren, string Designation, Dictionary<string, string> Articles,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, int>? Inscriptions = null);
+
+/// <summary>Ou en etait l'agent : ses criteres, le volet, la commande ouverte (son numero dans le panier), la recherche lancee ; la commande web
+/// choisie est un exemple de la demonstration.</summary>
+public sealed record OuRequisitions(CriteresRequi Criteres, string Volet, int? EnCours, bool NouvelleCommande, bool Cherche, string? CommandeWeb = null);
 
 /// <summary>
 /// La recherche des entreprises de « Réquisitions » (web/src/ecrans/EcranRequisitions.tsx), lue dans la base du greffe. Plan
@@ -75,6 +89,121 @@ public sealed partial class SessionRequisitions
         TotalBase = v.Total;
         MessageResultats = !cherchables ? NoteNonCherches
             : Filtre(CritDirigeant) || Filtre(CritActivite) ? NoteBase + " " + NoteDirigeantIgnore : NoteBase;
+    }
+
+    // ---- le panier garde a la fermeture du programme
+
+    /// <summary>La saisie telle que la page l'a rendue, quand la base n'a pas pu etre relue : gardee, jamais perdue.</summary>
+    private SaisieDeSession? EnAttente;
+
+    private static readonly CommandeRequi Neuve = new();
+
+    /// <summary>Les articles, par la cle de <see cref="PoserArticle"/> : lus, et reposes par elle.</summary>
+    private static readonly (string Champ, Func<CommandeRequi, string> Lire)[] Articles =
+    [
+        .. new (string, Func<CommandeRequi, int>)[]
+        {
+            (nameof(CommandeRequi.NbKBis), c => c.NbKBis), (nameof(CommandeRequi.NbHistorique), c => c.NbHistorique), (nameof(CommandeRequi.NbDAS), c => c.NbDAS),
+            (nameof(CommandeRequi.NbCertifNonFaillite), c => c.NbCertifNonFaillite), (nameof(CommandeRequi.NbCertifNonRcs), c => c.NbCertifNonRcs),
+            (nameof(CommandeRequi.NbCertifNonRsac), c => c.NbCertifNonRsac), (nameof(CommandeRequi.NbCertifNonOppo), c => c.NbCertifNonOppo),
+            (nameof(CommandeRequi.NbDjCopie), c => c.NbDjCopie), (nameof(CommandeRequi.NbDjExpedition), c => c.NbDjExpedition),
+            (nameof(CommandeRequi.NbNavire), c => c.NbNavire), (nameof(CommandeRequi.NbBeInterne), c => c.NbBeInterne), (nameof(CommandeRequi.NbBeExterne), c => c.NbBeExterne),
+        }.Select(a => (a.Item1, new Func<CommandeRequi, string>(c => a.Item2(c).ToString(CultureInfo.InvariantCulture)))),
+        .. new (string, Func<CommandeRequi, DateTime>)[]
+        {
+            (nameof(CommandeRequi.DateCnf), c => c.DateCnf), (nameof(CommandeRequi.DateCnRcs), c => c.DateCnRcs), (nameof(CommandeRequi.DateCnRsac), c => c.DateCnRsac),
+            (nameof(CommandeRequi.DateCnOppo), c => c.DateCnOppo), (nameof(CommandeRequi.DateTravail), c => c.DateTravail),
+        }.Select(a => (a.Item1, new Func<CommandeRequi, string>(c => EnDate(a.Item2(c))))),
+        (nameof(CommandeRequi.NomSci), c => c.NomSci), (nameof(CommandeRequi.NomRequi), c => c.NomRequi),
+    ];
+
+    /// <summary>Un panier commence est une saisie ; chercher n'en est pas une.</summary>
+    private SaisieDeSession? SaisieEnCours()
+        => Panier.Count == 0 ? EnAttente
+            : new(new SaisieRequisitions([.. Panier.Select(c => new CommandeGardeeRequi(c.Societe.Id, c.Societe.Siren, c.Societe.Designation,
+                        Articles.Where(a => a.Lire(c) != a.Lire(Neuve)).ToDictionary(a => a.Champ, a => a.Lire(c)),
+                        c.Inscriptions.Count == 0 ? null : c.Inscriptions.Order(StringComparer.Ordinal).ToDictionary(i => i, i => c.QteParInscription.GetValueOrDefault(i))))]),
+                  new OuRequisitions(CriteresSaisis(), Volet, CommandeEnCours?.NumCommande, ForcerNouvelleCommande, ARecherche, CommandeWebEnCours?.Numero));
+
+    private void PoserCriteres(CriteresRequi c)
+    {
+        (CritRaisonSociale, CritSiren, CritDirigeant, CritActivite) = (c.RaisonSociale, c.Siren, c.Dirigeant, c.Activite);
+        (CritNumVoie, CritAdresse, CritCodePostal, CritVille) = (c.NumVoie, c.Adresse, c.CodePostal, c.Ville);
+        (CritPhonetique, CritEtendre, CritTousEtb, CritSupprCompris, CritGuichet) = (c.Phonetique, c.Etendre, c.TousEtb, c.SupprCompris, c.Guichet);
+        CritLimiteDossiers = c.LimiteDossiers;
+    }
+
+    /// <summary>
+    /// Repose le panier garde. Chaque societe est RELUE par son dossier (radiee, en procedure collective : ses blocages sont ceux d'aujourd'hui) ;
+    /// introuvable, elle est dite et sa commande n'est pas inventee. La base ne repond pas : la saisie attend, intacte. « Terminer » parti
+    /// sans reponse a peut-etre ete ecrit : l'agent le lit, rien n'est rejoue.
+    /// </summary>
+    internal async Task ReprendreAsync(ClientServeur? serveur, string? greffe, JsonElement reprise)
+    {
+        var (saisie, ou, envoi) = SaisieDeSession.Lire<SaisieRequisitions, OuRequisitions>(reprise);
+        var avis = new List<string>();
+        foreach (var garde in saisie.Panier)
+        {
+            var (societe, panne) = await RetrouverAsync(serveur, greffe, garde);
+            if (panne is not null)
+            {
+                Panier.Clear();
+                EnAttente = SaisieDeSession.Telle(reprise);
+                Message = $"Votre panier est gardé, mais la base du greffe ne répond pas : rouvrez l'écran plus tard. {panne}";
+                return;
+            }
+            if (societe is null)
+            {
+                avis.Add($"{garde.Designation} est introuvable : sa commande n'est pas reprise.");
+                continue;
+            }
+            CommandeEnCours = new CommandeRequi { NumCommande = Panier.Count + 1, Societe = societe };
+            Panier.Add(CommandeEnCours);
+            foreach (var (champ, valeur) in garde.Articles) PoserArticle(champ, valeur);
+            foreach (var (cas, quantite) in garde.Inscriptions ?? [])
+            {
+                if (JeuDemo.CasesInscription.All(c => c.Libelle != cas)) continue;
+                CommandeEnCours.Inscriptions.Add(cas);
+                CommandeEnCours.QteParInscription[cas] = quantite;
+            }
+            GestionQteInscr();
+            if (!CommandeEnCours.KBisPossible && CommandeEnCours.NbKBis > 0) avis.Add($"{societe.Designation} : le Kbis n'est plus possible, vérifiez ses articles.");
+            if (!CommandeEnCours.CnfPossible && CommandeEnCours.NbCertifNonFaillite > 0)
+                avis.Add($"{societe.Designation} : le certificat de non-faillite n'est plus possible, vérifiez ses articles.");
+        }
+        CommandeEnCours = null;
+        if (ou is not null)
+        {
+            PoserCriteres(ou.Criteres);
+            if (ou.Cherche && Panier.Count > 0)
+            {
+                await ChargerDeLaBaseAsync(serveur, greffe);
+                Rechercher();
+            }
+            Volet = ou.Volet;
+            ForcerNouvelleCommande = ou.NouvelleCommande;
+            CommandeWebEnCours = ZoneCommandesWeb ? CommandesWeb.FirstOrDefault(w => w.Numero == ou.CommandeWeb) : null;
+            // Une commande non reprise a decale les numeros : aucune ne reste ouverte plutot qu'une autre.
+            if (Panier.Count == saisie.Panier.Length) CommandeEnCours = Panier.FirstOrDefault(c => c.NumCommande == ou.EnCours);
+        }
+        // « Terminer » n'ecrit que ce qui vient de la base, meme si la derniere recherche n'a rien lu (TerminerEnBase).
+        if (serveur is not null && !string.IsNullOrWhiteSpace(greffe)) ModeResultats = "serveur";
+        if (Volet == "articles" && CommandeEnCours is null) Volet = "panier";
+        if (envoi is not null)
+            avis.Insert(0, $"« {envoi} » était parti quand RIG s'est fermé : ce panier est peut-être déjà enregistré. Vérifiez avant de le terminer à nouveau.");
+        Message = string.Join(" ", avis);
+    }
+
+    /// <summary>La societe d'une commande gardee, relue par son SIREN (ou son nom, sans SIREN) et reconnue a l'identifiant de son dossier ; le
+    /// motif quand la base n'a pas repondu.</summary>
+    private static async Task<(EntrepriseRequi? Societe, string? Panne)> RetrouverAsync(ClientServeur? serveur, string? greffe, CommandeGardeeRequi garde)
+    {
+        if (serveur is null || string.IsNullOrWhiteSpace(greffe)) return (JeuDemo.EntreprisesRequi.FirstOrDefault(e => e.Id == garde.Id), null);
+        var siren = garde.Siren.Replace(" ", string.Empty);
+        var lu = await LectureEcransMain.LireAsync(serveur, greffe, "les entreprises", (s, g) =>
+            s.EnvoyerAsync<RechercheEntreprises, EntreprisesLues>(RoutesEcransMain.Pour(RoutesRequisitions.Entreprises, g),
+                new RechercheEntreprises(siren.Length > 0 ? "" : garde.Designation, siren, "", "", "", "", InclureRadies: true, Limite: 500)));
+        return lu.Valeur is { } v ? (v.Lignes.Select(DeLaBase).FirstOrDefault(e => e.Id == garde.Id), null) : (null, lu.Message ?? "Lecture impossible.");
     }
 
     private static EntrepriseRequi DeLaBase(EntrepriseLue e)

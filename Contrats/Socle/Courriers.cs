@@ -95,7 +95,9 @@ public sealed record CourriersProposes(string Entite, string IdSource, string Do
 /// <param name="Libre">Le courrier libre : son texte est saisi par l'agent.</param>
 /// <param name="NonProduit">Null : la V3 le produit ; sinon pourquoi elle ne le produit pas (parametre ou maquette absents, maquette non Word,
 /// donnees de l'entite non composees).</param>
-public sealed record ModeleCourrierLu(string Code, string Libelle, string Parametre, bool AvecDestinataire, bool Libre, string? NonProduit);
+/// <param name="Neuf">Un courrier cree dans l'application (ecran « Modèles de courriers », edi.ModeleCourrier) : sans parametre d'edition, fabrique par le moteur des
+/// modeles RIG .html avec les donnees du dossier.</param>
+public sealed record ModeleCourrierLu(string Code, string Libelle, string Parametre, bool AvecDestinataire, bool Libre, string? NonProduit, bool Neuf = false);
 
 /// <summary>Le courrier a ecrire.</summary>
 /// <param name="Entite">L'entite source du dossier (<see cref="CourriersProposes.Entite"/>).</param>

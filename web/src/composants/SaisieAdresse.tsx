@@ -14,7 +14,7 @@
 // Sans serveur (demonstration), les listes sont vides, leur motif s'affiche sous le champ, la saisie reste libre.
 // Mode d'emploi : docs/reconstruction/transverse-references.md ; preuve : SaisieAdresse.test.tsx.
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { appeler } from '../pont'
 import { ChampSuggere } from './ChampSuggere'
 import { normaliser } from '../format'
@@ -95,7 +95,7 @@ export function useListePostale(codePostal: string, pays?: string, ressortSeulem
  */
 export function ChampCommune({ libelle, codePostal, pays, valeur, changer, choisir, erreur, requis = false, lecture = false, ressortSeulement = false }: {
   libelle: string; codePostal: string; pays?: string | undefined; valeur: string; changer: (v: string) => void
-  choisir: (commune: string, codePostal: string) => void; erreur?: string | undefined; requis?: boolean; lecture?: boolean
+  choisir: (commune: string, codePostal: string) => void; erreur?: ReactNode; requis?: boolean; lecture?: boolean
   ressortSeulement?: boolean
 }) {
   const idAide = useId()

@@ -17,7 +17,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from
 import { ListeModerne } from '../../composants/ListeModerne'
 import { EcranVisible } from '../../plan/visibilite'
 import type { MarcheEcranVue } from '../../plan/types'
-import { Sections, champLu, requisDeSection, type Erreurs, type FicheVue, type Saisies } from './commun'
+import { Sections, champLu, requisDeSection, type ErreursMontrees, type FicheVue, type Saisies } from './commun'
 
 /** Les sous-listes (Tableau) de la section lues avec la fiche. */
 const listesLues = (s: MarcheEcranVue, fiche: FicheVue | null) =>
@@ -42,7 +42,7 @@ export interface Passeport {
 // gestes) vient par entete, ce qui va dessous (annonce, pied Enregistrer / Vérifier) par children.
 export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, tourRouges = 0, sectionGardee, surSection, passeport, etiquette, entete, children }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture: boolean
-  fiche: FicheVue | null; erreurs: Erreurs
+  fiche: FicheVue | null; erreurs: ErreursMontrees
   /** Le compte des poses de rouges (useErreurs().tour) : un refus ou un controle, jamais un retrait pendant la frappe. */
   tourRouges?: number
   /** La section ou l'agent en etait quand la fiche revient avec sa saisie, et ou noter celle qu'il montre (FormeFiche, useRepere). */

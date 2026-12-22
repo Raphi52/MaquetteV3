@@ -16,7 +16,9 @@ using RigV3.Serveur.Socle.Editions;
 // %TEMP%\EditionsCheck\serie-processus.tsv (« couvert » : les deux egaux ; sinon l'ecart nomme).
 internal static partial class Programme
 {
-    private static readonly string[] ProcessusJudiciaires = ["EDIT_EPI", "EDIT_INS", "EDIT_EP", "EDIT_EPRI"];
+    private static readonly string[] ProcessusJudiciaires =
+        ["EDIT_EPI", "EDIT_INS", "EDIT_EP", "EDIT_EPRI", "EDIT_DJ", "EDIT_DJPR", "EDIT_PC", "EDIT_PUB", "EDIT_BODAC", "EDIT_CAL", "EDIT_RECU", "SURV_DCA", "SURVEILLANCES",
+         "ATTES_PROV_LOT_2", "CDAS_LOT2", "EDIT_DEPOT"];
 
     private static string? ArgumentProcessus => Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--processus", StringComparison.OrdinalIgnoreCase));
 
@@ -34,11 +36,11 @@ internal static partial class Programme
         {
             var m = Regex.Match(l, @"^\| ([^|]+) \| [^|]*\(RIG \.html\) \| (couvert|partiel) \| (.*)$");
             if (!m.Success) continue;
-            var p = Regex.Match(m.Groups[3].Value, @"processus (EDIT_[A-Z]+)\b");
-            var d = Regex.Match(m.Groups[3].Value, @"demande d'édition (\d+) de RIG_DEV");
-            if (!p.Success || !d.Success || !ProcessusJudiciaires.Contains(p.Groups[1].Value)) continue;
             if (m.Groups[2].Value == "partiel" && !m.Groups[3].Value.Contains("identique mot à mot", StringComparison.Ordinal)) continue;
-            lignes.Add(new(m.Groups[1].Value.Trim(), p.Groups[1].Value, int.Parse(d.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), m.Groups[2].Value));
+            // Un modele que deux processus demandent (3801_ORD_NTAXLIQ : EDIT_EPI et EDIT_INS) a une demande d'edition de reference par processus.
+            foreach (Match r in Regex.Matches(m.Groups[3].Value, @"processus ([A-Z]+(?:_[A-Z0-9]+)*)\b.*?demande d'édition (\d+) de RIG_DEV"))
+                if (ProcessusJudiciaires.Contains(r.Groups[1].Value))
+                    lignes.Add(new(m.Groups[1].Value.Trim(), r.Groups[1].Value, int.Parse(r.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture), m.Groups[2].Value));
         }
         return lignes;
     }
@@ -118,13 +120,7 @@ internal static partial class Programme
         if (fluxV3 is null) return new(false, false, 0, 0, $"pas d'extracteur V3 pour le processus {e.Processus}");
         var champsV2 = Champs(m, fluxV2);
         var champsV3 = Champs(m, fluxV3);
-        var ecarts = new List<string>();
-        var a = champsV2.GroupBy(c => c.Champ).ToDictionary(g => g.Key, g => g.First().Valeur);
-        var b = champsV3.GroupBy(c => c.Champ).ToDictionary(g => g.Key, g => g.First().Valeur);
-        foreach (var (champ, valeur) in champsV2)
-            if (!b.TryGetValue(champ, out var v)) ecarts.Add($"{champ} absent de la V3 (V2 « {Court(valeur)} »)");
-            else if (v != valeur) ecarts.Add($"{champ} = « {Court(valeur)} » (V3 « {Court(v)} »)");
-        foreach (var (champ, valeur) in champsV3.Where(c => !a.ContainsKey(c.Champ))) ecarts.Add($"{champ} en trop dans la V3 (« {Court(valeur)} »)");
+        var ecarts = EcartsDeChamps(champsV2, champsV3);
         var xmlEgal = ecarts.Count == 0;
 
         // 2. Le document, depuis le XML de la V3 et le contexte de la base V3.
@@ -133,22 +129,33 @@ internal static partial class Programme
         var texteV2 = word.Lire(docV2, ".doc");
         var imagesV2 = word.Images;
         var texteV3 = word.Lire(docV3.Octets, ".doc");
-        if (texteV2 is null || texteV3 is null) return new(xmlEgal, false, champsV2.Count, 0, "Word ne lit pas l'un des documents");
-        var (manquent, deTrop, total) = Ecarts(texteV2.SelectMany(Mots), texteV3.SelectMany(Mots));
-        var documentEgal = manquent.Count == 0 && deTrop.Count == 0 && imagesV2 == word.Images;
+        if (texteV2 is null || texteV3 is null)
+        {
+            var illisible = Path.Combine(sortie, $"{NomSur(l.Modele)}-{l.Edition}-{(texteV2 is null ? "v2" : "v3")}.doc");
+            await File.WriteAllBytesAsync(illisible, texteV2 is null ? docV2 : docV3.Octets);
+            return new(xmlEgal, false, champsV2.Count, 0, $"Word ne lit pas le document de {(texteV2 is null ? "RIG v2" : "la V3")} ({illisible})");
+        }
+        var (manquent, deTrop, total) = Ecarts(texteV2.Select(SansTypographie).SelectMany(Mots), texteV3.Select(SansTypographie).SelectMany(Mots));
+        // Un document que le service Word de RIG v2 a reenregistre colle parfois deux mots (« MONTBONNOT-SAINT-MARTINRCS ») : les memes caracteres dans le meme ordre suffisent.
+        static string Colle(string[] lignes) => string.Concat(lignes.Select(SansTypographie).SelectMany(x => x).Where(x => !char.IsWhiteSpace(x)));
+        var documentEgal = (manquent.Count == 0 && deTrop.Count == 0 || Colle(texteV2) == Colle(texteV3)) && imagesV2 == word.Images;
         if (!documentEgal)
         {
             ecarts.Add($"document : manquent à la V3 {string.Join(", ", manquent.Take(6))} ; en trop {string.Join(", ", deTrop.Take(6))}"
                        + (imagesV2 == word.Images ? "" : $" ; images {imagesV2} V2, {word.Images} V3"));
             var dossier = Path.Combine(sortie, "serie-processus");
             Directory.CreateDirectory(dossier);
-            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v3.doc"), docV3.Octets);
-            await File.WriteAllLinesAsync(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v2.txt"), texteV2);
-            await File.WriteAllLinesAsync(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v3.txt"), texteV3);
-            fluxV3.Save(Path.Combine(dossier, $"{l.Modele}-{l.Edition}-v3.xml"));
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.doc"), docV3.Octets);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v2.doc"), docV2);
+            await File.WriteAllLinesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v2.txt"), texteV2);
+            await File.WriteAllLinesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.txt"), texteV3);
+            fluxV3.Save(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.xml"));
         }
         return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots" : string.Join(" ; ", ecarts.Take(5)));
     }
+
+    /// <summary>Un code de modele en nom de fichier (« 3801_FICHE_CON/MAH »).</summary>
+    private static string NomSur(string code) => string.Join("_", code.Split(Path.GetInvalidFileNameChars()));
 
     private static string Court(string s) => s.Length > 60 ? s[..60] + "…" : s;
 

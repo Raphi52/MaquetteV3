@@ -28,7 +28,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { appeler } from '../pont'
-import { Saisie } from '../session'
+import { useAbandon, useFinDeSaisie, useRepere } from '../brouillons'
+import { Saisie, useSaisieDeSession, type VueDeSession } from '../session'
 import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, actionsExportCopie,
   normaliser, useSelectionListe,
@@ -71,8 +72,7 @@ export interface DossierLotVue {
   pret: boolean
 }
 
-export interface VueTachesLot {
-  session: string
+export interface VueTachesLot extends VueDeSession {
   lots: LotVue[]
   recette: RecetteLotVue | null
   dossiers: DossierLotVue[]
@@ -88,25 +88,40 @@ export interface ProprietesEcranTachesLot {
 
 /**
  * La vue de la session, relue a chaque changement de session ou de version.
- * Seule la reponse du DERNIER appel est appliquee (meme regle que useSession).
+ * Seule la reponse du DERNIER appel est appliquee (meme regle que useSession). Le lot prepare avant la fermeture du programme est d'abord
+ * repose dans la session (« Reprendre ») : ses valeurs, jamais ses publications ni ses clotures.
  */
 function useVueDeLot(session: string, version: number): [VueTachesLot | null, (geste: string, valeur?: unknown) => void] {
   const [vue, setVue] = useState<VueTachesLot | null>(null)
   const dernier = useRef(0)
+  const reprise = useRef<string | null>(null)
+  const saisie = useSaisieDeSession()
+  const finDeSaisie = useFinDeSaisie()
+  const { suivre } = saisie
 
-  useEffect(() => {
+  const lire = useCallback((appel: Promise<VueTachesLot>, fini = false) => {
     const numero = ++dernier.current
-    appeler<VueTachesLot>('EcranTachesLot.Vue', session).then((v) => {
-      if (numero === dernier.current) setVue(v)
+    appel.then((v) => {
+      if (fini && v.saisie == null) finDeSaisie()
+      if (numero !== dernier.current) return
+      suivre(v)
+      setVue(v)
     }, (erreur: unknown) => console.error('[pont] appel en echec', erreur))
-  }, [session, version])
+  }, [suivre, finDeSaisie])
+
+  const { reprise: aReprendre } = saisie
+  useEffect(() => {
+    const gardee = reprise.current === session ? null : aReprendre()
+    reprise.current = session
+    lire(gardee ? appeler<VueTachesLot>('EcranTachesLot.Reprendre', session, gardee) : appeler<VueTachesLot>('EcranTachesLot.Vue', session))
+  }, [session, version, lire, aReprendre])
 
   const geste = useCallback((nom: string, valeur?: unknown) => {
-    const numero = ++dernier.current
-    appeler<VueTachesLot>('EcranTachesLot.Agir', session, nom, valeur ?? null).then((v) => {
-      if (numero === dernier.current) setVue(v)
-    }, (erreur: unknown) => console.error('[pont] appel en echec', erreur))
-  }, [session])
+    lire(appeler<VueTachesLot>('EcranTachesLot.Agir', session, nom, valeur ?? null), nom === 'Terminer')
+  }, [session, lire])
+
+  // « Repartir à vide » : la session est celle de la coquille, elle survit a l'ecran ; elle retire d'elle-meme les valeurs preparees.
+  useAbandon(() => { appeler('EcranTachesLot.Agir', session, 'Oublier', null).catch((e: unknown) => console.error('[pont] appel en echec', e)) })
 
   return [vue, geste]
 }
@@ -122,7 +137,10 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
   const dossiers = vue?.dossiers ?? []
   const affiches = cherche === '' ? dossiers : dossiers.filter((d) => normaliser(`${d.dossier} ${d.nom}`).includes(cherche))
   // Les dossiers coches, toujours parmi les lignes affichees : un dossier sorti par le filtre quitte la selection.
-  const selectionListe = useSelectionListe(recette === null || recette.aRepetition ? [] : affiches.map((d) => d.dossier))
+  // Avec le lot prepare, ils survivent a la fermeture du programme (des numeros de dossier) ; tant que la session n'a pas repondu, ils attendent.
+  const coches = useRepere<ReadonlySet<string>>('dossiers coches', new Set())
+  const selectionListe = useSelectionListe(recette === null || recette.aRepetition ? [] : affiches.map((d) => d.dossier),
+                                           { tenues: coches, etablie: vue !== null })
   if (vue === null) return null
 
   const setRapide = (texte: string) => setFiltreDe({ recette: recette?.code ?? '', texte })
@@ -134,8 +152,8 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
   const nbColonnes = (recette?.champs.length ?? 0) + 5
 
   return (
-    // Chaque valeur est ecrite dans la trace du dossier des la sortie du champ : rien n'est en cours.
-    <div className="rig-proc__corps" data-hors-saisie="">
+    // Chaque valeur est ecrite dans la trace du dossier des la sortie du champ ; le lot prepare reste une saisie tant qu'il n'est pas termine.
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</div>

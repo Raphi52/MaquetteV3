@@ -57,7 +57,10 @@ internal static class VraisModeles
             exiger(rangs.Count > 800, $"la copie de dev porte les modeles du greffe ({rangs.Count})");
             exiger(assainis == 0, $"le controle du contenu actif ne change aucun modele de RIG v2 ({assainis} changes)");
             exiger(ansi == 0, $"l'encodage des modeles ne change aucun d'eux ({ansi} changes)");
+            // Sur un poste charge, vitest abandonne quand son processus de test met plus de 60 s a demarrer (« Failed to start … worker », mesure le 22/12/2026) : aucun test
+            // n'a alors tourne, on le relance ; un test qui a tourne et echoue n'est pas rejoue.
             var (code0, sortie) = await VitestAsync(dossier);
+            for (var essai = 1; essai < 4 && code0 != 0 && sortie.Contains("Timeout waiting for worker", StringComparison.Ordinal); essai++) (code0, sortie) = await VitestAsync(dossier);
             var bilan = Path.Combine(dossier, "aller-retour.txt");
             var texte = File.Exists(bilan) ? await File.ReadAllTextAsync(bilan) : sortie;
             exiger(code0 == 0, $"l'ecran ouvre et reecrit chaque modele a l'identique, et numerote ses paragraphes comme le serveur : {texte.Trim()}");

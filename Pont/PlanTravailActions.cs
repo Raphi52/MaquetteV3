@@ -390,15 +390,17 @@ public sealed partial class SessionPlanTravail
                                       s["courriel"], s["modeleCourriel"], s.Proposes.ModelesCourriel ?? []) { Reprise = s.Reprise }
             : null;
 
-    /// <summary>Le courrier part au serveur : la colonne du document l'ouvre (« Écriture du courrier… »), puis montre son PDF ou le refus.</summary>
+    /// <summary>Le courrier part au serveur : la colonne du document l'ouvre (« Écriture du courrier… »), puis montre son PDF ou le refus. Un courrier créé dans
+    /// l'application (« Modèles de courriers ») est un document Word, qui s'ouvre dans son logiciel.</summary>
     /// <param name="saisie">La fenetre « Écrire » dont il vient ; null pour un document interne, ecrit au clic.</param>
     private void LancerEcritureCourrier(ClientServeur serveur, string greffe, DossierDuGreffe reel, ModeleCourrierLu modele, DemandeCourrier demande,
                                         SaisieCourrier? saisie = null)
     {
         var cle = $"courrier-{++CourriersEcrits}";
+        var extension = modele.Neuf ? "doc" : "pdf";
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
         {
-            Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = "PDF", Pages = 0, Cle = cle,
+            Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = extension.ToUpperInvariant(), Pages = 0, Cle = cle,
         };
         FichiersDemandes[greffe + "|" + cle] = new(CourrierEnEcriture);
         ApercuNoeud = CourrierRedige;
@@ -408,10 +410,10 @@ public sealed partial class SessionPlanTravail
         GuideVisible = true;
         // Un dossier RCS lu : ses pieces sont relues apres le courrier ecrit, qui rejoint son « Historique des pièces » (lot 24 : sa demande COURRIER
         // le rattache au dossier, LecturePiecesDossier.RequeteEditions).
-        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, demande, reel.Etat == EtatDuGreffe.Lu ? reel.Affaire.Numero : null, saisie);
+        EcritureDuCourrier = EcrireCourrierAsync(serveur, greffe, cle, extension, demande, reel.Etat == EtatDuGreffe.Lu ? reel.Affaire.Numero : null, saisie);
     }
 
-    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, DemandeCourrier demande, string? piecesARelire, SaisieCourrier? saisie)
+    private async Task EcrireCourrierAsync(ClientServeur serveur, string greffe, string cle, string extension, DemandeCourrier demande, string? piecesARelire, SaisieCourrier? saisie)
     {
         var envoi = await LectureEcransMain.LireAsync(serveur, greffe, "l'écriture du courrier", async (s, g) =>
         {
@@ -431,19 +433,19 @@ public sealed partial class SessionPlanTravail
             if (resultat.Fait) SaisieTenue.Garder<CourrierGarde>(SaisieTenue.Courrier, saisie.Contexte, null, toutDeSuite: true);
             else GarderCourrier(saisie);
         }
-        Planifier(() => PoserCourrierEcrit(greffe, cle, resultat));
+        Planifier(() => PoserCourrierEcrit(greffe, cle, extension, resultat));
         if (resultat.Fait && piecesARelire is not null) await LirePiecesAsync(serveur, greffe, piecesARelire);
     }
 
     /// <summary>La reponse du serveur arrive : le courrier ecrit devient le document produit de son edition (lu comme une piece du greffe), ou dit
     /// qu'il n'est pas ecrit. L'agent a pu ouvrir une autre piece entre-temps : elle reste affichee.</summary>
-    private void PoserCourrierEcrit(string greffe, string cle, ResultatGeste resultat)
+    private void PoserCourrierEcrit(string greffe, string cle, string extension, ResultatGeste resultat)
     {
         var ouvert = ApercuNoeud is { } n && n.Cle == cle && ReferenceEquals(n, CourrierRedige) ? n : null;
         if (resultat is { Fait: true, Editions: [{ IdEdition: > 0 } edition, ..] })
         {
             FichiersDemandes.Remove(greffe + "|" + cle);
-            DocumentsDesPieces[greffe + "|" + cle] = new DocumentLu(EtatDocument.Base, "pdf", Edition: edition.IdEdition);
+            DocumentsDesPieces[greffe + "|" + cle] = new DocumentLu(EtatDocument.Base, extension, Edition: edition.IdEdition);
             if (ouvert is null) return;
             ApercuMessage = resultat.Message;
             LireLeDocument(ouvert);

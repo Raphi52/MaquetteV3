@@ -497,7 +497,8 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect([...base22.values()][0]?.contenu).toContain('"titre":"Suite"'))
     const contenu = [...base22.values()][0]!.contenu
     expect(contenu).toContain('DUPOND')
-    expect(contenu).not.toMatch(/DUPONT|Amiens|Affaire A/)   // rien de ce que la base a rendu
+    expect(contenu).not.toMatch(/Amiens|Affaire A/)   // rien de ce que la base a rendu, sauf ce que l'agent avait sous les yeux du champ touche
+    expect(contenu.match(/DUPONT/g)).toHaveLength(1)
     // Rouvert : la ligne n'est plus dans la liste de travail, la fiche se lit par sa route.
     const geste = vi.fn((..._: unknown[]) => resultat({ fait: true, message: 'Enregistre.' }))
     demarrer(ouvert(ecran(d)), { 'EcranGenere.Lignes': () => base([]), 'EcranGenere.Fiche': ficheA({ ...lue, Ville: 'Beauvais' }), 'EcranGenere.Geste': geste })

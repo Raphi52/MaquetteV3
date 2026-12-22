@@ -144,7 +144,8 @@ describe('Référentiel', () => {
     await modifier('A')
     saisir('Tél 1', '99')
     fireEvent.click(screen.getAllByRole('button', { name: 'Retirer' })[1]!)
-    expect(e.garde()).not.toMatch(/DUPONT|MARTIN/)
+    expect(e.garde()).not.toMatch(/DUPONT/)
+    expect(e.garde()!.match(/MARTIN/g)).toHaveLength(1)   // la ligne retiree, telle que l'agent l'avait sous les yeux
     const trois = { id: '3', Nom: 'DURAND', 'Tél': '03' }
     e.rouvrir({ ...lire(table), 'EcranGenere.Fiche': ficheDe('Amiens', contacts({ ...un, Nom: 'DUPOND' }, deux, trois)), 'EcranGenere.Geste': () => fait })
     await paraitre('Tél 1')

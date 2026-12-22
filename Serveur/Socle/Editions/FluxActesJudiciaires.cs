@@ -1,0 +1,156 @@
+using System.Xml;
+using Microsoft.Data.SqlClient;
+
+namespace RigV3.Serveur.Socle.Editions;
+
+/// <summary>
+/// LES DONNEES DES PROCESSUS D'EDITION JUDICIAIRES QUI PARTENT D'UN ACTE PRECIS (conv-3072, 22/12/2026), extraites de la base V3 : l'ordonnance ou le jugement
+/// (EDIT_DJ, 23 877 demandes depuis 2025), la procedure collective (EDIT_PC, 4 581), la publicite au journal d'annonces (EDIT_PUB, 4 437), l'annonce au BODACC
+/// (EDIT_BODAC, 2 286), le calendrier de procedure (EDIT_CAL, 1 132), le recu d'une provision (EDIT_RECU, 984), le certificat de depot d'une instance (EDIT_DEPOT,
+/// 3 697), la decision d'une prevention (EDIT_DJPR, 610). Chacun ecrit les etapes communes (<see cref="ExtractionJudiciaire"/>) de l'acte que designe la source de l'edition, sinon la tete de branche de sa
+/// demande ; l'instance et la procedure qu'elle ne nomme pas se lisent sur l'acte.
+/// </summary>
+internal static class FluxActesJudiciaires
+{
+    private const string PcDeLInstance = "SELECT INSTN_ID_PRCLL FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id";
+
+    /// <summary>EDIT_DJ (MDPRC_ID 1778, sequenceur « R;T;2P;2J;2W; ») : la decision, son instance, ses parties et ses chefs, la PC.</summary>
+    public static async Task<XmlDocument?> DecisionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJ", maintenant, ct);
+        var decision = await x.SourceAsync("DECISION_JUDICIAIRE", "DCJDC", "DCJDC_ID_DCJDC", "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
+        var instance = x.Tete("2J") ?? await x.EntierAsync("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", decision);
+        var pc = x.Tete("2P") ?? await x.EntierAsync(PcDeLInstance, instance);
+        await x.DecisionDeLEditionAsync(decision);
+        await x.InstanceAsync(instance);
+        await x.PremiereDecisionAsync(instance);
+        await x.DestinataireAsync();
+        await PartiesAsync(x, instance);
+        await x.AppelAffaireFuturAsync(instance);
+        await x.ChefsDeDemandeAsync(instance);
+        await ProcedureAsync(x, pc);
+        await x.ChangementJugeAsync(decision);
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_PC (1597, « R;T;2J;2P; ») : la procedure collective, ses chiffres, ses organes, et l'instance s'il y en a une.</summary>
+    public static async Task<XmlDocument?> ProcedureCollectiveAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PC", maintenant, ct);
+        var pc = await x.SourceAsync("PROCEDURE_COLLECTIVE", "PRCLL", "PRCLL_ID_PRCLL", "2P", "PROC_COLL");
+        await ProcedureAsync(x, pc);
+        await x.ChiffresPcAsync(pc);
+        await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
+        await x.DestinataireAsync();
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_PUB (1599, « R;T;2J;2P;2U; ») : la publicite et la procedure qu'elle annonce.</summary>
+    public static async Task<XmlDocument?> PubliciteAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PUB", maintenant, ct);
+        var publicite = await x.SourceAsync("PUBLICITE", "PBLCT", "PBLCT_ID_PBLCT", "2U", "PUBLICITE");
+        await x.PubliciteAsync(publicite);
+        await ProcedureAsync(x, x.Tete("2P") ?? await x.EntierAsync("""
+            SELECT e.EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id
+            """, publicite));
+        await x.InstanceAsync(x.Tete("2J"));
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_BODAC (1592, « R;T;2P;2C;2J; ») : l'annonce et la procedure qu'elle publie.</summary>
+    public static async Task<XmlDocument?> BodaccAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_BODAC", maintenant, ct);
+        var bodacc = await x.SourceAsync("BODACC", "BDCCR", "BDCCR_ID_BDCRC", "2C", "BODACC");
+        await x.BodaccAsync(bodacc);
+        await ProcedureAsync(x, x.Tete("2P") ?? await x.EntierAsync("""
+            SELECT e.EVNPR_ID_PRCLL FROM v2.BODACC AS b JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @id
+            """, bodacc));
+        await x.InstanceAsync(x.Tete("2J"), ecriteSansInstance: true);
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_CAL (1581, « T;2J; ») : l'instance, ses parties et son calendrier.</summary>
+    public static async Task<XmlDocument?> CalendrierAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_CAL", maintenant, ct);
+        var instance = x.Tete("2J");
+        await x.InstanceAsync(instance);
+        await PartiesAsync(x, instance);
+        await x.CalendrierAsync(instance);
+        await x.DestinataireAsync();
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_DJPR (1788, « R;T;2R;2W;2J; ») : la decision rendue dans une prevention, son instance et la prevention.</summary>
+    public static async Task<XmlDocument?> DecisionDePreventionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DJPR", maintenant, ct);
+        var decision = await x.SourceAsync("DECISION_JUDICIAIRE", "DCJDC", "DCJDC_ID_DCJDC", "2W", "DECI_JUDICIAIRE", "DECISION_JUD");
+        var instance = x.Tete("2J") ?? await x.EntierAsync("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", decision);
+        var prevention = x.Tete("2R") ?? await x.EntierAsync("SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", instance);
+        await x.DecisionDeLEditionAsync(decision);
+        await x.InstanceAsync(instance);
+        await x.PremiereDecisionAsync(instance);
+        await x.DestinataireAsync();
+        await PartiesAsync(x, instance);
+        await x.AppelAffaireFuturAsync(instance);
+        await x.ChefsDeDemandeAsync(instance);
+        await x.PreventionAsync(prevention);
+        await x.DirigeantsAsync("Affichage Dirigeant PRV", "DRGPC_ID_PREVE", prevention);
+        await x.EtablissementsAsync(prevention, "ETBPC_ID_PREVE");
+        await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_RECU (1784, « T;5E;2J; ») : la somme encaissee et son payeur, l'instance s'il y en a une.</summary>
+    public static async Task<XmlDocument?> RecuAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_RECU", maintenant, ct);
+        await x.EncaissementAsync(e.EntiteSource.Equals("ENCAISSEMENT", StringComparison.OrdinalIgnoreCase) && int.TryParse(e.IdSource, out var encaissement) ? encaissement : x.Tete("5E"));
+        await x.InstanceAsync(x.Tete("2J"));
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    /// <summary>EDIT_DEPOT (1567) d'une piece deposee dans une INSTANCE (3801_DEPOT_INS) ; celui d'une procedure collective est <see cref="FluxDepotPc"/>.</summary>
+    public static async Task<XmlDocument?> DepotAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
+    {
+        if (e.Maquette.Equals("3801_DEPOT_PC", StringComparison.OrdinalIgnoreCase)) return await FluxDepotPc.FluxAsync(cn, e, ct);
+        var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DEPOT", maintenant, ct);
+        var depot = await x.SourceAsync("DEPOT_PC", "DPTPC", "DPTPC_ID_DPTPC", "2D", "DEPOT_PC");
+        if (depot is null) return null;
+        var instance = x.Tete("2J") ?? await x.EntierAsync("""
+            SELECT e.EVNPR_ID_INSTN FROM v2.DEPOT_PC AS d JOIN v2.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE d.DPTPC_ID_DPTPC = @id
+            """, depot);
+        await x.DepotAsync(depot);
+        await x.InstanceAsync(instance);
+        await PartiesAsync(x, instance);
+        await x.AffichagePcAsync(x.Tete("2P") ?? await x.EntierAsync(PcDeLInstance, instance));
+        await x.InfoGeneraleAsync();
+        return x.Document;
+    }
+
+    private static async Task PartiesAsync(ExtractionJudiciaire x, int? instance)
+    {
+        await x.PartiesAsync("Partie demandeur", "D", instance);
+        await x.PartiesAsync("Partie défendeur", "F", instance);
+        await x.PartiesAsync("Partie intervenant", "I", instance);
+    }
+
+    private static async Task ProcedureAsync(ExtractionJudiciaire x, int? pc)
+    {
+        await x.AffichagePcAsync(pc);
+        await x.OrganesPcAsync(pc);
+        await x.EtablissementsAsync(pc);
+        await x.EvenementsPcAsync(pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "DRGPC_ID_PRCLL", pc);
+    }
+}

@@ -148,6 +148,23 @@ les lignes 31470 à 31484 du journal (le journal ne s'efface pas, par conception
   `web\src\plan\Modales.test.tsx`, et « Rattacher » en fenêtre, `web\src\ecrans\EcranDemandes.test.tsx`).
 - `.\compiler.ps1` : **code 0** (application, serveur, écrans React).
 
+### Les courriers créés dans l'application (22/12/2026, conv-3072)
+
+L'écran « Modèles de courriers » crée un courrier : depuis une page blanche (l'en-tête du greffe au choix) ou en copiant un modèle, avec son
+nom et le genre de dossier où il s'écrit (affaire, procédure collective, dossier RCS). Il n'existe que dans la V3 : table
+`edi.ModeleCourrier` (migration `EDI-076`), code préfixé `V3_`, jamais dans `edi.Maquette` ni renvoyé à RIG v2.
+
+- **Où il apparaît** : tout de suite dans la barre « Écrire » d'un dossier de son genre, après les modèles du greffe
+  (`CourriersDuDossier.ModelesAsync`, `ModeleCourrierLu.Neuf`). Retiré, il n'y est plus ; ses éditions passées restent.
+- **Ce qu'il lit** : les champs de son dossier, extraits par la V3 (`Serveur/Socle/Editions/CourriersNeufs.cs`, processus `COURRIER_V3`) : les
+  étapes d'une affaire (`FluxIns.EtapesAsync`), d'une procédure ou d'un dossier du registre (`FluxEditionsRcs.DossierSeulAsync`).
+- **Ce que l'agent obtient** : un document Word sur sa demande `COURRIER`, que la page ouvre dans son logiciel ; l'« Historique des pièces »
+  le montre pour un dossier RCS, pas pour une affaire (comme tout courrier, lot 24). La fabrication est vérifiée avant le geste : un courrier qui
+  ne se fabrique pas est refusé, rien n'est écrit. Canal et destinataire : ceux de tout courrier (lot 24).
+- **Preuves** : `tests/ModelesCourriersCheck` (section « Creer un courrier » : créer, copier, remplir, écrire depuis un dossier, retirer) et
+  `web/src/ecrans/EcranModelesCourriers.test.tsx`. Dans la vraie application (bureau caché, 22/12/2026) : « Courrier essai 3072 » créé à
+  l'en-tête du greffe, proposé dans la liste « Écrire » de l'affaire 2026IP00319, écrit (demande D2635600001, document de 23 Ko en base).
+
 ## TRA-014 — éditer des étiquettes pour les déclarations et les instances
 
 **RIG v2.** Les instances (fonction `JREG`) : l'état Crystal `InstanceEtiquette.rpt` (paramètres `ETIQUETTES_INSTANCES`,
