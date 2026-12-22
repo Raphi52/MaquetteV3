@@ -731,9 +731,12 @@ try
         """, ("@libelle", libelleGestemail ?? "Modèle de mail"));
 
     // Aucun modele de la V2 ne devient impossible a enregistrer : les regles de saisie de la V3 acceptent les 40 de RIG_DEV, sauf
-    // un champ que la V2 exige aussi (sujet, libelle ecran : MetierObligatoire, OPE_EDIT_EMAILMODEL.Designer.cs:103 et :191) --
-    // l'agent le complete a l'enregistrement, en V2 comme en V3.
-    string[] exigesParLaV2 = ["Le sujet est obligatoire.", "Le libellé écran est obligatoire."];
+    // un champ que la V2 exige aussi (sujet, libelle ecran : MetierObligatoire, OPE_EDIT_EMAILMODEL.Designer.cs:103 et :191 ;
+    // expediteur : MetierObligatoire, OPE_EDIT_EMAILMODEL_ONE_CHOICE.Designer.cs:93) -- l'agent le complete a l'enregistrement, en
+    // V2 comme en V3. L'expediteur vide est apparu dans RIG_DEV apres l'ecriture du banc (RELFACT, EMAILMOD_FROM NULL, lu le
+    // 2026-12-18) ; une adresse mal formee, elle, reste un refus. Lot 19 du plan-78e3a1ea.
+    string[] exigesParLaV2 = ["Le sujet est obligatoire.", "Le libellé écran est obligatoire.",
+                              "L'expéditeur est obligatoire : une boîte du greffe ([ADRESSE_MAIL_…]) ou une adresse."];
     var refusesV2 = new List<string>();
     var aCompleterV2 = new List<string>();
     await using (var cn = await OuvrirV3A())
