@@ -123,6 +123,36 @@ la route `trouver` ne le redemande pas.
   - **palette** : « 2026JC01356 » tapé sur l'accueil → onglet « Dossiers et affaires », l'instance (RG 2026004409) ; Entrée
     ouvre sa page judiciaire.
 
+## Captures sur les données de dev au modèle neuf (lot 31, 22/12/2026)
+
+`.\verifier-copie.ps1 -Compte adminjouguet` (copie du lot 31, `main` f7d285ab), base de dev **après l'import du modèle neuf**
+(`phase-3-bilan.md` § 0), bureau caché, `RIGV3_ETAT` copié, agent de test `adminjouguet` (il a `RECHAFF` et `LIBAFFAIRE` ; `arthur.lepley`
+n'a pas `LIBAFFAIRE`). Images relues :
+
+- **Palette** : [lot07-1-palette](captures/lot07-1-palette.png), « 2026B00914 » → « 2026B00914 LOT56D GRILLE CONSEIL — Affaire RCS · SIREN
+  988562005 » puis 29 entreprises approchantes du greffe ; [lot07-2-palette-instance](captures/lot07-2-palette-instance.png),
+  « 2026JC01356 » → onglet « Dossiers et affaires » : l'instance LOT57 CREANCIER DEFAUT # PHARMACIE DE LA PIERRE PERCEE, RG 2026004409.
+- **Rechercher et rattacher** (parcours du lot 31) : [fenêtre](captures/lot31-parcours-04-rattacher-fenetre.png) au-dessus de la liste ;
+  [n° de demande D2634856103 → « 1 affaire trouvée »](captures/lot31-parcours-05-recherche-affaire.png) (5516327, créée le 14/12/2026,
+  solde −173,97 €, facture V3-26-000135) ; [« Rattacher la demande D2635600002 à l'affaire 5516327 ? »](captures/lot31-parcours-06-rattacher-confirmer.png) ;
+  [« Demande D2635600002 rattachée à l'affaire 5516327 (elle était dans l'affaire 5516346). »](captures/lot31-parcours-07-demande-rattachee.png),
+  bouton « Déjà ici ». Base : `DMND_ID_AFFRE` 5516327 ; journal 31492.
+- **Verrou** : comme au 18/12, un verrou posé pour l'essai (`v2.AFFAIRE.AFFRE_ID_UTLST_EN_COURS` = 260, MME Patricia BAROU) sur l'affaire
+  5516345, née du pli du jour ; [lot07-3-verrou-tenu](captures/lot07-3-verrou-tenu.png) : « Affaires verrouillées », « Affaire n° 5516345
+  — tenue par MME Patricia BAROU — D2635600001 » ; [lot07-4-verrou-libere](captures/lot07-4-verrou-libere.png) : « Libérer » → « Affaire
+  n° 5516345 libérée (elle était tenue par MME Patricia BAROU). », liste vide. Base relue : verrou `NULL`, 0 affaire verrouillée dans la
+  base ; journal 31497 « a modifie {verrou: null} ».
+
+Écarts vus, hors des fichiers du lot 31, non corrigés :
+
+- « Dossiers verrouillés » ouvre avec le filtre « Mon login : R. VILAIN » quel que soit l'agent (vu pour `adminjouguet` et
+  `arthur.lepley`) : valeur écrite en dur, `web\src\ecrans\EcranVerrous.tsx:67` (`useState('R. VILAIN')`, depuis le 18/11). « Inclure mes
+  propres dossiers » écarte donc les verrous de R. VILAIN, pas ceux de l'agent. Le login de la session est attendu à sa place.
+- La palette, **sans texte tapé**, liste « À traiter maintenant » des demandes de la démonstration (004151 « Depot de bilan - TRANSNORD
+  SA », « Raphael a validé… ») même branchée au serveur : `Pont\PlanTravail.cs:1360-1368` ajoute `FondsDemo` au fonds lu (commentaire :
+  « la démonstration reste l'affaire cherchée par défaut »). Dès qu'on tape, les résultats sont ceux de la base. À trancher : retirer la
+  démonstration quand le serveur répond.
+
 ## Ce qui ne se fait pas depuis ce poste
 
 - La mesure `avancement_carnet.py --fichier socle-transverse.json --reste` : le carnet n'est pas sur ce poste.

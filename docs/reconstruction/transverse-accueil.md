@@ -171,3 +171,24 @@ déposées pour `arthur.lepley` (IdV2 275), une erreur et un avertissement, comm
   - l'alerte 38 revenue à sa requête d'avant REF-001 (`v2.MENU_*`, texte de `e67b938f`) : **rouge** EXP-013 CA04 (« comptées : 36 = 2 »).
   `.\compiler.ps1` : 0 ; `.\tests.ps1 TransverseRecommandesCheck` et `TransverseReglagesCheck` : 0. Les 12 commits d'origin du 21-22/12 :
   voir `transverse-recommandes.md`, section « Lot 30 ».
+
+## Recapture sur les données de dev au modèle neuf (lot 31, 22/12/2026)
+
+`.\verifier-copie.ps1 -Compte arthur.lepley` : application et serveur de la copie du lot 31 (`main` f7d285ab, lot 30 compris, donc la
+lecture des menus par `ref.*`), base de dev **après l'import du modèle neuf** (`phase-3-bilan.md` § 0), bureau caché, `RIGV3_ETAT` copié,
+agent de test `arthur.lepley` (thème sombre de son profil ; pas `ADMINSINTES`). Images relues :
+
+- [lot03-16-accueil-chiffres](captures/lot03-16-accueil-chiffres.png) — **chiffres** lus de la base : « 117 dossiers attendent » ; widget
+  Performance sans « exemple » : « Dossiers traités 0 », « Hors délai légal 15 », « 6 en cours » ; Délais à tenir 20 (15 en retard),
+  Ordonnances à signer 39, Arrivées 3 (dont le pli du jour du lot 31), Mes tâches du jour 10.
+- [lot03-17-cloche-alertes](captures/lot03-17-cloche-alertes.png) — **alertes** : cloche « 1 » orange → « Mes alertes · 1 non lue » :
+  « Livraison 2026.1 : l'accueil lit les chiffres du greffe », 18/12/2026 21:03, « Marquer comme lue » et « Marquer comme traitée » (alerte
+  déposée au lot 3 ; non touchée ici).
+- [lot03-18-menu-dca](captures/lot03-18-menu-dca.png) — **menu** par la barre du bas, volet DCA « 50 en attente » : Ordonnances
+  présidentielles, Chiffres d'un dossier (2), Bilans en rejet (48), Injonctions et Relances comptes annuels, Comptes annuels ; aperçu
+  « 48 en attente · Bilans non numérisés 48 ». Rien de grisé : sur ces données, `soc.Fonction` n'a pas les codes `PROC_…` du menu (constat
+  du lot 21, inchangé).
+
+Observé, hors de ce lot : sur l'accueil d'`adminjouguet` (même session), le chiffre « 0 » du widget Arrivées est coupé en haut (il se lit
+« U ») ; le « 3 » d'`arthur.lepley`, avec son histogramme, est entier. Composant du nouvel accueil (`web\src\accueil\nouveau`), non
+diagnostiqué ici.

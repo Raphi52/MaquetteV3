@@ -160,3 +160,22 @@ compare la description à un `SELECT TOP (1)` indépendant, deux lignes posées 
   vert sur la copie propre et vert rejoué dans la copie du lot.
 - Critères cités par un banc (la règle d'`avancement_carnet.py`) : `grep -rhoE "TRA-0(17|20|25) CA[0-9]+" tests web` → TRA-017 CA01 à
   CA10, TRA-020 CA01 à CA05, TRA-025 CA01 à CA05.
+
+## Captures sur les données de dev au modèle neuf (lot 31, 22/12/2026)
+
+Depuis REF-001 (lot 29), l'écran et les routes lisent les dates dans `ref.DateTravail`, qui était **vide** dans la base de dev : l'écran
+n'avait aucune ligne. Après l'import du modèle neuf (`phase-3-bilan.md` § 0) : 12 lignes, autant que `v2.DATE_TRAVAIL`, dont une seule
+active (WINS), comme dans RIG v2 (`EstActif = 1`, `LecteurDatesTravail.cs:47`). `.\verifier-copie.ps1 -Compte adminjouguet` (copie du
+lot 31, `main` f7d285ab), bureau caché, `RIGV3_ETAT` copié ; images relues :
+
+- [lot05-1-dates-de-travail](captures/lot05-1-dates-de-travail.png) : « Dates de travail », 1 ligne WINS « Dates de travail/fraicheur
+  domaine endettement », 20/10/2026, fraîcheur 20/10/2026, ancienne date 10/10/2026, « Lignes de la base du greffe 3801 ».
+- [lot05-2-dates-modifier](captures/lot05-2-dates-modifier.png) : « Modifier » ouvre la ligne avec ses règles (fonction GESTDATE, date
+  postérieure à aujourd'hui bloquante pour WINS et DATW, ancienne date archivée, « Automatique »).
+- [lot05-3-dates-verifier](captures/lot05-3-dates-verifier.png) : « Vérifier » sans changement → « Aucune colonne n'est modifiée : « Dates de
+  travail/fraicheur domaine endettement » garde les valeurs de la base. » ; puis « Annuler » : rien d'écrit.
+- [lot05-4-parametres-greffe](captures/lot05-4-parametres-greffe.png) : « Paramètres du greffe » (SOC-003), les 8 onglets du greffe 3801
+  lus de sa base (Facturation, Taux de base, Relevés et publicité, Lettres-chèques, Trésor public, RIB du Trésor, Comptabilité, Comptes).
+- TRA-020 et TRA-025 n'ont pas d'écran (« Réglages du greffe » reste retiré, écart ci-dessus) ; leurs routes, lues sur le serveur de la
+  copie avec `X-RigV3-Compte: adminjouguet` : `GET /socle/greffes/3801/description` → « Greffe du Tribunal de Commerce de Grenoble » et ses
+  valeurs `INFO_GREFFE` ; `GET /socle/greffes/3801/dates-travail` → WINS « À jour », `peutModifier: true`.

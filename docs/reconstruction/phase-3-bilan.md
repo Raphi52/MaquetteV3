@@ -1,51 +1,151 @@
-# Phase 3 — bilan : mesure, parcours de bout en bout, bancs (lot 18, repris au lot 27)
+# Phase 3 — bilan : mesure, parcours de bout en bout, bancs (lot 18, repris aux lots 27 et 31)
 
 Plan « Reconstruction de RIG — phase 3 : socle commun des métiers et documents » (`plan-78e3a1ea`, fil chef `conv-892`), poste
 d'arthur.lepley. Écrit par le lot 18 le 21/12/2026 ; **repris par le lot 27** (fil `conv-939`, nuit du 21 au 22/12/2026) après les lots 24,
 25 et 26 (entrés dans main par les lots 28 et 29), pour lever les objections du juge final sur ce bilan : mesure fausse, captures hors du
 dépôt, parcours et bancs périmés. Copie partie d'`origin/main` (`4e54a03c`) ; main (`b7168fd5`) fusionné au départ : `8cc4189c`, sans conflit
 (`git merge-tree --write-tree` d'abord). Avant de rendre (22/12, 03:15) : main toujours `b7168fd5`, déjà dans la copie ; rien à fusionner.
+**Complété par le lot 31** (fil `conv-941`, 22/12/2026, 04:00-05:30) sur `main` `f7d285ab` (lot 30 compris, origin non fusionné) : données
+de dev au modèle neuf, parcours rejoué depuis REF-001, captures des lots 2, 3, 5, 6 et 7 — § 0.
 
 ## Verdict : partiel
 
 **Tenu**
 - La mesure est exacte et se rejoue : `python -I docs\reconstruction\phase-3-mesure.py` rend **1** tant qu'il reste une story ; sur main
   `b7168fd5` : **46 stories, 44 faites, 2 restantes (SED-012, SED-014)**, 252 critères déclarés, tous cités par un banc (§ 1).
-- Les **77 captures** que citent les notices de ce plan sont dans `docs\reconstruction\captures\` sous un nom qui dit le lot, liens
-  corrigés et vérifiés (77 présents, 0 mort) ; aucune n'avait disparu (§ 5).
-- Le parcours de bout en bout est rejoué sur **un même dossier** (2026B00914), du pli jusqu'à l'**envoi par courriel**, par le lot 24 ;
-  vérifié ici sur ses captures (§ 2, § 3.2).
-- `.\compiler.ps1` : **code 0** ; `.\tests.ps1` complet **rejoué** sur main à jour, à un banc près (SoclePassageCheck), chaque rouge avec sa
-  cause (§ 4).
+- La base V3 de dev est **au modèle neuf** : les 40 tables `ref` remplies par l'import à sens unique (0 écart), `ref.DateTravail` = 
+  `v2.DATE_TRAVAIL` = 12 lignes (lot 31, § 0.1).
+- Le parcours de bout en bout est **rejoué depuis l'entrée de REF-001** : `ParcoursCompletCheck` sans rouge neuf (les 27 du lot 29), et le
+  parcours du courrier sur 2026B00914 joué à l'écran jusqu'à « Envoyé le 22/12/2026 04:56 », 14 captures (lot 31, § 0.2 et § 0.3) ; premier
+  passage du lot 24 au § 2.
+- Les captures des notices sont au dépôt : les **77** du lot 27 (§ 5) et **33** du lot 31 (lots 2, 3, 5, 6, 7 et parcours), citées dans
+  leurs notices (§ 0.4).
+- TRA-010 CA01 et EXP-013 CA04, rouges depuis REF-001, sont **verts** depuis le lot 30 (jeux portés sur `ref` par le vrai import) (§ 0.5).
+- `.\compiler.ps1` : **code 0** (lot 31, sur `f7d285ab`).
 
 **Non tenu**
 - SED-012 et SED-014 : aucun critère, aucun lot, aucun banc.
-- Deux critères de ce plan, cités par un banc, sont **rouges sur main** depuis l'entrée de REF-001 (lot 29) : TRA-010 CA01 et EXP-013 CA04 (§ 4).
-- `.\tests.ps1` complet : **code 1** (18 bancs rouges sur 111, SoclePassageCheck non rejoué) ; `.\tests.ps1 Editions`, pris à la lettre : **rouge** (code 1, `EditionsCheck`) (§ 4).
+- `.\tests.ps1` complet : **code 1** à la mesure du lot 27 (18 bancs rouges sur 111, SoclePassageCheck non rejoué), non rejoué depuis
+  (consigne du lot 31) ; `.\tests.ps1 Editions`, pris à la lettre : **rouge** (code 1, `EditionsCheck`) (§ 4).
 
-**Ce qui ne se lève que hors de ce poste, ou par une décision qui n'appartient pas à un lot**
+## 0. Lot 31 (22/12/2026) : données de dev au modèle neuf, parcours rejoué, captures
+
+### 0.1 La base V3 de dev reçoit le modèle neuf
+
+Constat de départ (lecture seule, `sqlcmd -K ReadOnly`, base `rigv3_rep_RIGDEV_v3_20261204_110028` sur 127.0.0.1,14330) : 40 tables
+`ref`, **toutes vides** ; `ref.DateTravail` 0 ligne, `v2.DATE_TRAVAIL` 12 ; `imp.Import` vide. Depuis REF-001 (lot 29), l'écran « Dates de
+travail » lit `ref.DateTravail` : il était vide.
+
+1. `dotnet run --project Outils\Repetition\RigV3.Repetition.csproj -- donnees-dev --fichier %LOCALAPPDATA%\RigV3\donnees-dev.json
+   --completer` (l'étape « données » de `donnees-dev.ps1`, sans relancer le serveur partagé, jamais `-Refaire`) → **code 0** en 11 min 18 s.
+   Complément : « 0 lignes de 0 tables manquent a la copie (317 lectures de SQL-DEV\DEV / RIG_DEV, 610 s) » (RIG_DEV en SELECT seul).
+   Étape 6 (`ImporterAsync`) : « import a sens unique **Interrompu** (imp.Import n° 1) : SqlException : Le délai d'exécution a expiré » —
+   rien d'écrit (aucune ligne `imp.ImportDomaine`), le jeu en place gardé, comme prévu par l'outil.
+2. Cause cherchée avant de rejouer : le second appel a été suivi requête par requête (`sys.dm_exec_requests` toutes les 6 s) ; les contrôles
+   de l'import y attendent jusqu'à 22 s en `RESOURCE_SEMAPHORE` (mémoire du SQL de dev), en même temps que les bancs d'une autre copie
+   (`rigv3_banc_SSAuto…`, `…SSV3Vienne…`, `…AccueilCommune…`). Au premier appel, la suite de bancs d'une autre copie tournait aussi.
+   Hypothèse, non prouvée ligne à ligne : une requête de l'import sans délai étendu (30 s par défaut) a expiré dans cette file —
+   `Serveur\Import\MoteurImport.cs:769` (`ApercuAsync`) et les lectures de `Serveur\Import\CatalogueImport.cs:68-134`, quand les autres
+   requêtes de l'import ont `CommandTimeout = 0`. À R. VILAIN (`Serveur\Import`).
+3. Même commande sans `--completer` (le complément n'avait plus rien à chercher ; l'étape 6 est la même), SQL au calme → **code 0** :
+   « imp.Import n° 2 : rcs, ref, pcol importe(s) et controle(s), 51256 lignes dans 62 table(s) neuve(s) ». Journal relu : état **Fini**,
+   51 256 lues = 51 256 écrites, **0 rejet, 0 écart** ; `ref` 40 tables, 1 164 contrôles, aucun écart ; `rcs` 15 tables, 252 contrôles ;
+   `pcol` 7 tables, 305 contrôles.
+4. Requête en lecture seule après l'import : **40 tables `ref`, 0 vide** (de 1 ligne pour `InformationGreffe` à 39 817 pour `Commune`) ;
+   **`ref.DateTravail` 12 = `v2.DATE_TRAVAIL` 12** (une seule active, WINS, comme dans RIG v2).
+
+### 0.2 ParcoursCompletCheck, seul sur le SQL de dev
+
+`Get-Process *Check` vide, puis `.\tests.ps1 ParcoursCompletCheck` → code 1, 199 s : **173/200 lignes vertes, 27 échecs**, la liste exacte
+du lot 29 (`phase-3-bancs.md:243`) : les 22 écrans Expresso, OUVERTURE_DOSSIER, PROC_PREMIERS_PAS, PROC_TOUCHES, PROC_MODELES_COURRIERS,
+PROC_ORDOJC. **Aucun rouge neuf.** Vertes, entre autres : PROC_DEMANDE, PROC_ARRIVEE, PROC_DOCUMENTS_PRODUITS, PROC_RECOMMANDES,
+PROC_IMPRESSIONS, PROC_GESTDATE (« Modifier fait, relu »).
+
+### 0.3 Le parcours du courrier sur 2026B00914, à l'écran, après REF-001
+
+`.\verifier-copie.ps1 -Compte adminjouguet` : application et serveur de la copie du lot 31 (port 5101), base de dev au modèle neuf, bureau
+caché `run-run-209deb9ac07a-1`, `RIGV3_ETAT` copié, agent de test `adminjouguet` (fonctions `ARRIVEE`, `RECHAFF`, `COURRIER`, `COURRIER_D`,
+`POOL_EDIT`, `LIBAFFAIRE` ; pas `ADMINSINTES`), aucun droit ajouté ni retiré. Captures `captures\lot31-parcours-*.png`, chacune relue ;
+base relue en lecture seule.
+
+| # | Geste | Ce que l'écran a dit | Relu en base | Capture `lot31-parcours-` |
+| --- | --- | --- | --- | --- |
+| 1 | « Arrivée du courrier » → « Enregistrer un pli » : Poste, « Dépôt des comptes annuels », 2026B00914 | « Pli n°A2635600002 enregistré (Poste, 22/12/2026) : demande D2635600002 créée, demande d'arrivée D2635600001. » | D2635600002 : DCA, dossier 215737 ; journal 31485-31487 | `01` (saisie refaite pour la photo puis annulée), `02` |
+| 2 | « Demandes » → D2635600002 cochée → « Rattacher à une affaire… » | la fenêtre s'ouvre au-dessus de la liste | — | `03`, `04` |
+| 3 | n° de demande D2634856103 → « Rechercher » → « Rattacher » → « Oui » | « 1 affaire trouvée » (5516327) ; « Demande D2635600002 rattachée à l'affaire 5516327 (elle était dans l'affaire 5516346). » | `DMND_ID_AFFRE` 5516327 ; journal 31492 | `05`, `06`, `07` |
+| 4 | « Ouvrir le dossier » | 2026B00914 LOT56D GRILLE CONSEIL, Kbis à jour au 22/12/2026, « Historique des pièces 27 » | — | `08` |
+| 5 | barre : « Courrier Divers RCS » | fenêtre « Écrire » : LOT56D GRILLE CONSEIL, 25 Avenue Félix Viallet 38000 GRENOBLE, canal « Courrier (imprimé) » | rien d'écrit | `09` |
+| 6 | canal « Courriel », `parcours.lot31@exemple.invalid`, modèle « ES RCS » → « Écrire » | 1er essai, adresse doublée par ma frappe : « Le courriel (…invalidparcours…) n'est pas correct. » — « COURRIER NON ÉCRIT » ; 2e essai : « Courrier « Courrier Divers RCS » produit pour LOT56D GRILLE CONSEIL (1 page) : demande D2635600003 rattachée à 2026B00914 … Envoi par courriel à parcours.lot31@exemple.invalid (modèle ES RCS) … » ; historique **28** | 1er essai : aucune demande COURRIER ; 2e : D2635600003 `COURRIER`, `DMND_ID_DSRCS` 215737, édition 4454839 sur elle, GED n° 8 (DOSSIER_RCS 215737) ; journal 31493-31495 | `10`, `11b`, `11` |
+| 7 | « Documents produits » → n° 4454839 | « Aucun courriel envoyé pour ce document », adresse reprise, « Envoyer par courriel » actif | — | `12` |
+| 8 | « Envoyer par courriel » | « Le courriel de « Courrier Divers RCS » est parti à parcours.lot31@exemple.invalid (hors production : rangé dans la boîte de dépôt, …\RigV3\courriels\1d52a129-….eml) » ; colonne « **Envoyé le 22/12/2026 04:56** » ; « Supprimer » grisé avec la règle de RIG v2 | `v2.DEMANDE_EDITION_EMAIL` 2444 (édition 4454839), envoyée 04:56:22 ; `sed.CourrielDocument` 3 lié ; `.eml` de 41 Ko présent ; journal 31496 | `13` |
+
+Aucun courriel n'a quitté le poste (serveur de dev sans `Courriels:Production`, adresse en `.invalid`). Laissé dans la base de dev :
+arrivée A2635600002, demandes D2635600001 à 003 (D2635600002 renommée « parcours lot 31 GRILLE CONSEIL » par la capture du lot 2), éditions
+4454838 (registre des arrivées) et 4454839, GED n° 7 et 8, courriel 2444, journal 31485 à 31497 ; le verrou d'essai du lot 7 posé puis
+libéré par l'écran (affaire 5516345 libre).
+
+**Méthode de capture.** Sur le bureau caché, l'image de la fenêtre ne suivait plus la page (frames figées, une étape de retard) : la page
+pense sa fenêtre masquée (bureau sans compositeur d'écran). L'application a été relancée avec `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`
+(port de débogage local `127.0.0.1:9333`, détection de fenêtre masquée coupée), pour cette instance seule ; les gestes passent par de vrais
+événements souris et clavier, les images par `Page.captureScreenshot` ou par `hdesk-observe.ps1` recadré sur la fenêtre, chacune comparée au
+contenu de la page avant d'être gardée.
+
+### 0.4 Captures des lots 2, 3, 5, 6 et 7, citées dans leurs notices
+
+Sur la même base au modèle neuf, au nom d'`adminjouguet` (lots 2, 5, 6, 7) et d'`arthur.lepley` (lot 3 : ses alertes et son widget
+Performance) ; 33 images au dépôt, relues une à une, chacune décrite dans la section « lot 31 » de sa notice :
+
+| Lot | Notice | Captures | Ce qu'elles prouvent |
+| --- | --- | --- | --- |
+| 2 | `transverse-demandes.md` | `lot02-1` à `lot02-6` | retrouver D2635600002 (« 1 affichée(s) sur 9752 »), la corriger (« La demande D2635600002 est corrigée. »), son rapport (2 sessions), l'activité des agents du 22/12 (3 sessions) |
+| 3 | `transverse-accueil.md` | `lot03-16` à `lot03-18` | chiffres lus (« 117 dossiers attendent », Performance 0 traités / 15 hors délai), cloche « 1 non lue », menu DCA (50 en attente, Bilans en rejet 48) |
+| 5 | `transverse-reglages.md` | `lot05-1` à `lot05-4` | « Dates de travail » lu dans `ref.DateTravail` (WINS, vide avant l'import), « Modifier », « Vérifier » sans écriture, « Paramètres du greffe » |
+| 6 | `transverse-arrivees.md` | `lot31-parcours-01`, `-02`, `lot06-1`, `lot06-2` | le pli A2635600002 enregistré, le registre produit (50 sur 8753, 3 pages) et son PDF |
+| 7 | `transverse-affaires.md` | `lot07-1` à `lot07-4`, `lot31-parcours-04` à `-07` | palette (dossier et instance), rechercher et rattacher, verrou tenu puis libéré |
+
+### 0.5 Résultats du lot 30, et ce que le lot 31 a vu en chemin
+
+- **Lot 30** (`f7d285ab`) : TRA-010 CA01 et EXP-013 CA04, rouges depuis REF-001, verts (`TransverseRecommandesCheck`,
+  `TransverseAccueilCheck` code 0, contre-épreuves rouges) : leurs jeux passent par le vrai import (`tests\Communs\ImportReferentiels.cs`).
+  Signalé par lui : `DonneesEdition.cs:127-132` et `DescriptionGreffe.cs:85-105` lisent encore `v2.CODE_GREFFE` / `v2.INFO_GREFFE`
+  (`transverse-recommandes.md`, « Lot 30 »).
+- **Contrôle de nuit et mémoire du SQL de dev** : tout serveur démarré entre 02:00 et 06:00 lance le contrôle de nuit des deux bases
+  (`Serveur\Recopie\ComparaisonNocturne.cs`). Celui du serveur de la copie, démarré à 04:16, demandait 332 Mo de mémoire SQL quand le
+  serveur n'en accorde que 231 : il attendait sans fin en `RESOURCE_SEMAPHORE` et toute requête gourmande attendait derrière lui —
+  « Arrivée du courrier » affichait « Base injoignable : Le serveur de RIG ne répond pas (http://127.0.0.1:5101/, TaskCanceledException) ».
+  Arrêté par `KILL` de sa seule session (processus 9964, le serveur de la copie, vérifié avant) : `rec.Comparaison` n° 17 « arrete ». Les
+  n° 15 et 16 (02:24 et 02:25, d'autres serveurs) sont restés « en cours ». Cause de fond : la mémoire du SQL de dev (§ 4, lot 27 : 4 Go,
+  75 bases dont des bases de bancs abandonnées).
+- **Défauts d'écran vus, hors des fichiers de ce lot** (détail dans les notices) : filtre « Mon login : R. VILAIN » écrit en dur dans
+  « Dossiers verrouillés » (`web\src\ecrans\EcranVerrous.tsx:67`) ; palette sans texte tapé remplie par la démonstration
+  (`Pont\PlanTravail.cs:1360-1368`) ; chiffre « 0 » du widget Arrivées coupé en haut (nouvel accueil) ; session de création d'une demande
+  née d'un pli laissée « en cours » dans son rapport.
+
+## Ce qui ne se lève que hors de ce poste, ou par une décision qui n'appartient pas à un lot
 
 | Reste | Pourquoi pas ici | Qui |
 | --- | --- | --- |
 | Le carnet `R\carnet` : SED-012 et SED-014, la vraie mesure `avancement_carnet.py`, le recalage des 252 critères numérotés par les lots | carnet absent de ce poste (décision du chef : ne plus le chercher) | le poste qui a le carnet (R. VILAIN) |
 | `GENERER_NUMERO` de RIG_DEV (`NumerotationSeriesCheck`) | la procédure déployée n'a pas le correctif V2 `e806f8fee` ; ce poste n'écrit pas sur SQL-DEV | DBA d'Amitel |
 | Le moteur des documents | `Serveur\Socle\Editions` porte deux moteurs (MoteurEditions du lot 1 ; éditions d'origin, MaquettesV3) ; le point d'entrée est un choix de l'utilisateur (décision du lot 22) | arthur.lepley |
-| REF-001 entré dans main (lot 29) : les 40 tables `ref.*` de la base V3 de dev sont vides ; les jeux de `TransverseAccueilCheck` (lot 3) et `TransverseRecommandesCheck` (lot 8) remplissent encore `v2.*` | reprise des référentiels sur la base de dev ; jeux des bancs à porter sur `ref` (code de lots, hors de ce lot) | R. VILAIN (REF-001) et le chef du plan |
+| Après REF-001 : les tables `ref` de dev sont remplies (lot 31, § 0.1) et les jeux des bancs portés sur `ref` (lot 30) ; restent `DonneesEdition.cs:127-132` et `DescriptionGreffe.cs:85-105`, qui lisent encore `v2.CODE_GREFFE`, `v2.TYPE_GREFFE`, `v2.INFO_GREFFE` | code de lots, hors des fichiers des lots 30 et 31 | R. VILAIN (REF-001) et le chef du plan |
 | `ModeleV3Check` et `LecturesV2Check` : règles du modèle neuf (21/12) contre les migrations SED/TRA déjà jouées | nouvelle migration ou écart accepté : une décision | R. VILAIN et le chef du plan |
-| `Serveur\Import` (`110c2d4a`) : absent de `dependances-v2.md`, une exception avalée | inventaire et journal technique de ce code | R. VILAIN |
+| `Serveur\Import` (`110c2d4a`) : absent de `dependances-v2.md`, une exception avalée ; délai de 30 s par défaut sur `ApercuAsync` et `CatalogueImport` (hypothèse de l'import interrompu, § 0.1) | inventaire, journal technique et délais de ce code | R. VILAIN |
 | `SocleIdentiteCheck` (SOC-001 CA08) | choix A/B/C du compte VidiGED du jour J | R. VILAIN et arthur.lepley |
-| SQL de dev saturé (377 Mo de mémoire de travail) : les 6 bancs de copie ne passent pas, `SoclePassageCheck` non rejoué | supprimer les 57 bases de bancs abandonnées avant le délai de 24 h, ou donner plus de mémoire au SQL de dev, puis rejouer | arthur.lepley |
+| SQL de dev saturé (377 Mo de mémoire de travail) : les 6 bancs de copie ne passent pas, `SoclePassageCheck` non rejoué ; entre 02:00 et 06:00, le contrôle de nuit de tout serveur démarré bloque la file mémoire (§ 0.5) | supprimer les bases de bancs abandonnées, ou donner plus de mémoire au SQL de dev, puis rejouer ; borner l'attente du contrôle de nuit | arthur.lepley ; R. VILAIN (`ComparaisonNocturne`) |
 | `EditionsCheck`, `EchangesCheck` : données de dev, 55 comparaisons, BODACC CBC, retours LRAR ; `CouvertureV2Check` : inventaire ; `ParcoursCompletCheck` : jeux Expresso, écrans d'aide | voir § 4 | R. VILAIN, lots Expresso, arthur.lepley |
+| Défauts d'écran vus au lot 31 : login « R. VILAIN » en dur (`EcranVerrous.tsx:67`), palette vide remplie par la démonstration (`PlanTravail.cs:1360-1368`), « 0 » coupé du widget Arrivées, session « en cours » d'une demande née d'un pli | hors des fichiers du lot 31 ; la palette est un choix | chef du plan (écrans des lots 3 et 7) ; arthur.lepley pour la palette |
 
 ## En bref
 
 | Demandé | Résultat | Preuve |
 | --- | --- | --- |
 | (1) `avancement_carnet.py --reste` : TRA, SED et EXP-013 à 0 | **Non tenu : 2 restantes.** Mesure de remplacement (carnet absent) : **46 stories, 44 faites, 2 restantes — SED-012 et SED-014** (aucun critère, aucun lot) ; 252 critères déclarés, 252 cités. Le script rend **1**. Le bilan du lot 18 écrivait « 44 stories, 0 restante, code 0 » : c'était faux (son script affichait déjà 46 et 2, mais rendait toujours 0) | § 1 ; `python -I docs\reconstruction\phase-3-mesure.py` → code 1 |
-| (2) parcours pli → demande → affaire → courrier → courriel → GED, copie de dev, bureau caché | **Joué à l'écran sur un même dossier jusqu'à l'envoi par courriel** (lot 24, 2026B00914, 21 captures) ; le trou du lot 18 (courrier de la barre sans demande) est **comblé** ; la chaîne GED judiciaire → retrouvé → diffusé par courriel reste prouvée par le premier passage (lot 18, 16 captures) | § 2, § 3 |
-| (3) `.\compiler.ps1` et `.\tests.ps1` complets | `compiler.ps1` **code 0**. `tests.ps1` complet rejoué : **code 1**, 18 bancs rouges sur 111, SoclePassageCheck non rejoué — chacun avec sa cause | § 4 |
-| (4) captures au dépôt | **77 copiées** de `%TEMP%` vers `docs\reconstruction\captures\` (`lotNN-<nom d'origine>.png`), liens de 11 notices corrigés ; **0 disparue** | § 5 |
-| (5) ce document | repris au lot 27 | — |
+| (2) parcours pli → demande → affaire → courrier → courriel → GED, copie de dev, bureau caché | **Joué à l'écran sur un même dossier jusqu'à l'envoi par courriel** (lot 24, 2026B00914, 21 captures) ; le trou du lot 18 (courrier de la barre sans demande) est **comblé** ; la chaîne GED judiciaire → retrouvé → diffusé par courriel reste prouvée par le premier passage (lot 18, 16 captures). **Rejoué au lot 31 après REF-001**, sur les données au modèle neuf : jusqu'à « Envoyé le 22/12/2026 04:56 » (14 captures), et `ParcoursCompletCheck` sans rouge neuf (173/200, les 27 du lot 29) | § 0.2, § 0.3, § 2, § 3 |
+| (3) `.\compiler.ps1` et `.\tests.ps1` complets | `compiler.ps1` **code 0** (lot 27 ; lot 31 sur `f7d285ab`). `tests.ps1` complet rejoué au lot 27 : **code 1**, 18 bancs rouges sur 111, SoclePassageCheck non rejoué — chacun avec sa cause ; TRA-010 CA01 et EXP-013 CA04 verts depuis le lot 30 | § 4, § 0.5 |
+| (4) captures au dépôt | **77 copiées** de `%TEMP%` vers `docs\reconstruction\captures\` (`lotNN-<nom d'origine>.png`), liens de 11 notices corrigés ; **0 disparue**. **33 de plus au lot 31** (lots 2, 3, 5, 6, 7 et parcours), sur données réelles, citées dans leurs notices | § 0.4, § 5 |
+| (5) ce document | repris aux lots 27 et 31 | — |
+| (6) données de dev au modèle neuf (lot 31) | **40 tables `ref` non vides**, `ref.DateTravail` = `v2.DATE_TRAVAIL` = 12 ; import n° 2 **Fini, 0 rejet, 0 écart** (le n° 1 interrompu sur un délai SQL, rien écrit) | § 0.1 |
 
 ## 1. La mesure du carnet
 

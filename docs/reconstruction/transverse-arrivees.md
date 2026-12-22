@@ -149,6 +149,25 @@ les documents de `GED_RIG` ne sont que **lus** par la V3 (`ReglesLuesParLaV3.cs`
   `SoclePassageCheck` (arrêt), `SoclePreferencesCheck` 2, `SocleSupervisionCheck` 1, `ValiditeCheck` 2. Plusieurs sont corrigés dans `main`
   par le lot 19, que cette copie n'a pas (le lot 22 réunit `main` et `origin/main`).
 
+## Captures sur les données de dev au modèle neuf (lot 31, 22/12/2026)
+
+Le pli est le premier geste du parcours rejoué par le lot 31 (`phase-3-bilan.md` § 2.3). `.\verifier-copie.ps1 -Compte adminjouguet`
+(copie du lot 31, `main` f7d285ab), base de dev **après l'import du modèle neuf**, bureau caché, `RIGV3_ETAT` copié ; images relues :
+
+- [lot31-parcours-01-pli-saisi](captures/lot31-parcours-01-pli-saisi.png) : « Enregistrer un pli », mode Poste, « Dépôt des comptes
+  annuels », dossier 2026B00914. Photo d'une saisie identique refaite après coup puis « Annuler » (rien d'écrit) : la première image de la
+  saisie n'avait pas été rendue à temps ; le pli déjà enregistré se voit dans la liste.
+- [lot31-parcours-02-pli-enregistre](captures/lot31-parcours-02-pli-enregistre.png) : « Pli n°A2635600002 enregistré (Poste,
+  22/12/2026) : demande D2635600002 créée, demande d'arrivée D2635600001. », la liste relue sur ce pli.
+- [lot06-1-registre-produit](captures/lot06-1-registre-produit.png) : « Éditer le registre » → « Registre des arrivées produit : 50
+  arrivées (sur 8753 : nombre maxi. atteint), 3 pages. », document interne, file immédiate, émise.
+- [lot06-2-registre-pdf](captures/lot06-2-registre-pdf.png) : « Visualiser » : « Registre des arrivées — Greffe du Tribunal de Commerce de
+  Grenoble », « édité le 22/12/2026 04:43 par philippe adminjouguet », A2635600002 en tête (Poste, DCA dépôt des comptes annuels, LOT56D
+  GRILLE CONSEIL), puis les plis des lots 18 et 24.
+
+Base relue en lecture seule : D2635600001 (ARRIVEE) et D2635600002 (DCA, dossier 215737) ; journal des gestes 31485 à 31490 (arrivée,
+deux demandes, maquette et édition du registre).
+
 ## Ce qui ne se fait pas depuis ce poste
 
 - La mesure `avancement_carnet.py` (carnet absent) : chaque critère numéroté ici est cité par un banc (TRA-004 CA01 à CA08, TRA-005 CA01

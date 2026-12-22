@@ -139,3 +139,23 @@ Décision notée au plan (plan_de_lots, « noter »).
   la base relue : `DMND_LIBELLE_ECRAN` écrit, `DMND_DATE_MODIFICATION` posée, ligne 1 du rapport général (Q, `PCLEPLEYW11/adminjouguet`),
   journal « a modifie » ; application ET serveur relancés, la fiche rouverte relit « GUICHET LOT2 CORRIGE » ; « Rapport de la demande »
   montre la session.
+
+## Captures sur les données de dev au modèle neuf (lot 31, 22/12/2026)
+
+`.\verifier-copie.ps1 -Compte adminjouguet` : application et serveur de la copie du lot 31 (`main` f7d285ab, lot 30 compris) sur la base
+de dev `rigv3_rep_RIGDEV_v3_20261204_110028` **après l'import du modèle neuf** (40 tables `ref` remplies, `phase-3-bilan.md` § 0), bureau
+caché, réglages copiés (`RIGV3_ETAT`), agent de test `adminjouguet` (pas `ADMINSINTES`, l'agent de l'utilisateur). Les gestes portent sur
+D2635600002, créée le même jour par le pli A2635600002 (`transverse-arrivees.md`). Chaque image relue :
+
+| Capture | Ce qu'elle montre |
+| --- | --- |
+| [lot02-1-retrouver](captures/lot02-1-retrouver.png) | « D2635600002 » dans « Aller à une demande… » : « 1 affichée(s) sur 9752 », LOT56D GRILLE CONSEIL, Qualifiée, Dépôt de comptes annuels, dossier 2026B00914 |
+| [lot02-2-menu-ligne](captures/lot02-2-menu-ligne.png) | menu de la ligne : Ouvrir le dossier, Déplier, Modifier la demande, Rapport de la demande, Traiter ; « Supprimer l'état en cours » grisé (aucun état en cours) |
+| [lot02-3-corriger](captures/lot02-3-corriger.png) | « Modifier la demande » : n° 2026B00914, SIREN 988562005, nom, libellés, dossier, liaison, traitement, état |
+| [lot02-4-corrigee](captures/lot02-4-corrigee.png) | nom changé en « parcours lot 31 GRILLE CONSEIL » → « La demande D2635600002 est corrigée. », la ligne relue porte le nouveau nom |
+| [lot02-5-historique](captures/lot02-5-historique.png) | « Rapport général · 2 session(s) · Qualifiée » : création par le pli (04:41, `RIG v3/adminjouguet`), correction (04:45, `PCLEPLEYW11/adminjouguet`) |
+| [lot02-6-activite](captures/lot02-6-activite.png) | « Activité des agents » du 22/12/2026 : 3 sessions (D2635600001 ARRIVEE validée ; D2635600002 DCA créée puis corrigée, dossier 2026B00914) |
+
+Base relue en lecture seule : `DMND_DATE_MODIFICATION` de D2635600002 à 04:50, journal des gestes 31491 « a modifie {nom: "parcours lot 31
+GRILLE CONSEIL"} ». Observé, non tranché ici : la session de création par le pli reste « en cours », sans fin, dans le rapport (à comparer
+au rapport de RIG v2 d'une demande née d'un pli).
