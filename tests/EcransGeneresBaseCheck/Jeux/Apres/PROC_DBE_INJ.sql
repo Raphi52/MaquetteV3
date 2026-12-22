@@ -70,11 +70,16 @@ SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES
     (1297051, N'1 RUE DU RETOUR', '80000', 'AMIENS', 'FRA', 1), (1297052, N'2 RUE DU RETOUR', '80000', 'AMIENS', 'FRA', 1),
     (1297053, N'3 RUE DU RETOUR', '80000', 'AMIENS', 'FRA', 1);
+-- rcs.Diligence et rcs.Relance ont une cle IDENTITY depuis RCS-002 (main d224b6df) : leurs numeros sont poses par IDENTITY_INSERT.
+SET IDENTITY_INSERT rcs.Diligence ON;
 INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES
     (1297011, 1297001, 'SDBE', '1', '4'), (1297012, 1297002, 'SDBE', '1', '4'), (1297013, 1297003, 'SDBE', '1', '4');
+SET IDENTITY_INSERT rcs.Diligence OFF;
+SET IDENTITY_INSERT rcs.Relance ON;
 INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite, TypeRelance, IdInstance, EstFacturee, Auteur, Intervenant) VALUES
     (1297021, 1297011, 2, '20251015', NULL, 'IDBE', 1297041, 0, '4', '1'), (1297022, 1297012, 2, '20251015', NULL, 'IDBE', 1297042, 0, '4', '1'),
     (1297023, 1297013, 2, '20251015', NULL, 'IDBE', 1297043, 0, '4', '1');
+SET IDENTITY_INSERT rcs.Relance OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE) VALUES
     (1297061, ''20251015'', ''Injonction DBE B4 41''), (1297062, ''20251015'', ''Injonction DBE B4 42''), (1297063, ''20251015'', ''Injonction DBE B4 43'');

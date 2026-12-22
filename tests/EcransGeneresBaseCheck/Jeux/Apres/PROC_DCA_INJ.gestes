@@ -85,6 +85,18 @@ message: Instance L4OP00046 : son ordonnance est déjà facturée (demande D2696
 erreur: ligne instance:1296046 = Instance L4OP00046 : son ordonnance est déjà facturée (demande D2696300099) : rien n'est facturé deux fois.
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 1296066 => 0
 ---
+# 5 ter. Une astreinte FACTUREE par une MJUD dont DMND_FACTURE est reste a 0 (1296047 : la facture BANC-2696300093 de D2696300093 existe) : deja
+#    facturee, en rouge, rien n'est ecrit (OrdonnancesPresidentV2.Facturee, lot 7 du plan-2e5c5f29). RIG_DEV : 45 MJUD facturees ainsi depuis
+#    2025, dont D2534501988 de l'instance 487548 ; l'ancienne regle, par l'indicateur seul, la facturait une seconde fois. Jumeau : bloc 6.
+geste: Agir Facturer les ordonnances
+ids: instance:1296047
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: refuse
+message: Instance L4OP00047 : son ordonnance est déjà facturée (demande D2696300093) : rien n'est facturé deux fois.
+erreur: ligne instance:1296047 = Instance L4OP00047 : son ordonnance est déjà facturée (demande D2696300093) : rien n'est facturé deux fois.
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_REFERENCES_CLIENT = 'L4OP00047' OR FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_AFFRE = 1296067 AND DMND_NUM_DEMANDE <> 'D2696300093') => 0
+---
 # 6. LA SERIE : trois astreintes liquidees cochees, 24-DCAINJF_ASTR et 801 saisis une fois. 1296041 et 1296042 sont facturees EN UNE FOIS ;
 #    1296043, tenue par la MJUD en cours d'un collegue (1296090), passe SEULE en rouge au message de RIG v2 (VerrouDemandeV2, PROC_MJUD.cs:126-133)
 #    et rien n'est ecrit pour elle. Pour chacune des deux, les lignes ecrites ont la forme de RIG_DEV (en-tete de ce bloc).

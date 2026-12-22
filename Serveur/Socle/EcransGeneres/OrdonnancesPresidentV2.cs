@@ -49,6 +49,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// un avoir aussi. Mesure sur les instances POP5 et INJRBE enrolees depuis 2024 (types de 10 instances et plus) : ces ordonnances finissent
 /// facturees (DCAASTR15 435 sur 440, OPDCAASTRE 388/397, RETROLNPAI 331/351, OPNPAIDBE 220/221) ; par le seul lien 2J, 507 resteraient a
 /// facturer, dont 102 payees au depot DCA et 131 soldees par un avoir dans leur affaire ; par les deux, 280 (OPRETDCA 103, RETROLEOP 129...).
+/// FACTUREE = DMND_FACTURE a 1 OU une facture ecrite pour la demande (<see cref="Facturee"/>, lot 7 du plan-2e5c5f29, 22/12/2026). RIG_DEV
+/// (lecture seule) : 45 des 2 305 MJUD validees depuis 2025 qui ont une FACTURE (type F) gardent DMND_FACTURE a 0 -- ainsi D2534501988,
+/// facture 25-087435 du 11/12/2025, de l'instance 487548 ; par l'indicateur seul, 47 des 611 lignes de la regle (SDCA 46 sur 604, SDBE 1 sur
+/// 7) etaient deja facturees et le geste les aurait facturees une seconde fois.
 /// CONTROLES, avant toute ecriture : au moins une ligne ; les articles saisis lisibles (FacturationV2.ArticlesSaisis) ; puis par instance --
 /// introuvable, hors de la regle (pas une injonction, encore a l'injonction, deja facturee), tenue par une autre demande (VerrouDemandeV2,
 /// PROC_MJUD.cs:126-133), sans partie a facturer (FacturationV2.ClientInstanceAsync), une facture que RIG v2 ne creerait pas
@@ -82,6 +86,9 @@ internal static class OrdonnancesPresidentV2
     ///   SDBE/IDBE : avant 7 lignes en 6,2 s, 6,4 s, 7,0 s ; apres 7 lignes en 0,33 s puis 0,04 s ;
     ///   resultat identique : (avant EXCEPT apres) et (apres EXCEPT avant) vides pour les deux natures. Le client abandonne a 30 s
     ///   (Pont/ClientServeur.cs).
+    /// Le reglage TypeDecision de la nature se lit dans rcs.ReglageDiligence (niveau Nature), comme InjonctionsIsurv.PreparerAsync.
+    /// fix-ok: cause mesuree le 22/12/2026 (lot 7) -- RCS-002 (main d224b6df) supprime rcs.ParametreNatureDiligence, que cette regle lisait encore :
+    /// les deux ecrans d'injonctions et EcransGeneresBaseCheck s'arretaient sur « Invalid object name 'rcs.ParametreNatureDiligence' ».
     /// </summary>
     internal static string AFacturerSql(string nature, string relance) => $"""
         SELECT i.INSTN_ID_INSTN AS IdInstance, i.INSTN_NUM_ROLE AS Role, inj.IdDossier, od.DCJDC_TYPE_DECISION AS TypeOrdonnance,
@@ -95,14 +102,18 @@ internal static class OrdonnancesPresidentV2
         CROSS APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE AS d
                      WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY d.DCJDC_ID_DCJDC DESC) AS od
         WHERE inj.Rang = 1
-          AND od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ParametreNatureDiligence AS p
-                                         WHERE p.NatureDiligence = '{nature}' AND p.CodeProcessus = 'ISURV' AND p.NumeroOrdre IS NULL
-                                           AND p.TypeParametre = 'CritereMetier' AND p.CodeParametre = 'TypeDecision')
+          AND od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p
+                                         WHERE p.Niveau = 'Nature' AND p.NatureDiligence = '{nature}' AND p.CodeProcessus = 'ISURV' AND p.Ordre IS NULL
+                                           AND p.TypeParametre = 'CritereMetier' AND p.Nom = 'TypeDecision' ORDER BY p.Id)
           AND NOT EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS jf JOIN v2.DEMANDE AS df ON df.DMND_ID_DMND = jf.DSSDM_ID_DMND
                           WHERE jf.DSSDM_CODE_SEQUENCEUR = '2J' AND jf.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN)
-                            AND df.DMND_FACTURE = 1 AND df.DMND_CODE_PROSS <> 'OPE')
-          AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS da WHERE da.DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND da.DMND_FACTURE = 1 AND da.DMND_CODE_PROSS <> 'OPE')
+                            AND {Facturee("df")} AND df.DMND_CODE_PROSS <> 'OPE')
+          AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS da WHERE da.DMND_ID_AFFRE = i.INSTN_ID_AFFRE AND {Facturee("da")} AND da.DMND_CODE_PROSS <> 'OPE')
         """;
+
+    /// <summary>La demande d'alias <paramref name="d"/> est facturee : son indicateur, ou une facture ecrite pour elle (en-tete, FACTUREE).</summary>
+    private static string Facturee(string d)
+        => $"({d}.DMND_FACTURE = 1 OR EXISTS (SELECT 1 FROM v2.FACTURE AS f_{d} WHERE f_{d}.FACTU_NUM_DEMANDE = {d}.DMND_NUM_DEMANDE))";
 
     /// <summary>
     /// La ligne « Ordonnance à facturer » des deux ecrans d'injonctions (LecteurInjonctionsComptesAnnuels, LecteurInjonctionsBeneficiaires) :
@@ -250,9 +261,9 @@ internal static class OrdonnancesPresidentV2
             WHERE r.IdInstance = @i AND r.TypeRelance = @relance
             """, ct, new SqlParameter("@i", n), new SqlParameter("@nature", nature), new SqlParameter("@relance", relance)) is int k && k > 0;
         if (!injonction) return $"ce n'est pas une injonction de déposer ({nature}) : son ordonnance se facture dans « Modifier une instance ».";
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) d.DMND_NUM_DEMANDE FROM v2.DEMANDE AS d
-            WHERE d.DMND_FACTURE = 1 AND d.DMND_CODE_PROSS <> 'OPE'
+            WHERE {Facturee("d")} AND d.DMND_CODE_PROSS <> 'OPE'
               AND (d.DMND_ID_AFFRE = (SELECT i.INSTN_ID_AFFRE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i)
                    OR EXISTS (SELECT 1 FROM v2.DOSSIER_DEMANDE AS j WHERE j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J'
                               AND j.DSSDM_VALEUR_SEQUENCEUR = @v))
