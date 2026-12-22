@@ -44,16 +44,14 @@ internal sealed class ModuleChronologique : IModuleServeur
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, ct) is { } refus) return refus;
-                var fiche = await c.LireAsync(greffe, ct);
-                if (fiche?.Fuseau is null)
-                    return Results.Json(new { motif = new SansFuseau(greffe).Message }, statusCode: StatusCodes.Status409Conflict);
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var geste = new GesteEcran(TypeGeste.Modifier, [], new Dictionary<string, string>())
                 {
                     Nom = q.Brouillon ? "Éditer le registre chronologique non certifié" : "Certifier le registre chronologique",
                 };
                 var resultat = await EcrivainsEcrans.JouerAsync(RegistreChronologique.Ecran, nameof(RegistreChronologique),
                     (g, jeton) => RegistreChronologique.EditerAsync(g, greffe, q, chaines, jeton), cn, geste, moi,
-                    HorlogeGreffe.Maintenant(fiche, horloge), numeros, ct);
+                    maintenant, numeros, ct);
                 return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
             }));
 

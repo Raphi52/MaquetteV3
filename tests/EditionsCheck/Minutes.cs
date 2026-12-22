@@ -650,7 +650,7 @@ internal static partial class Programme
     {
         var offertes = await MaquettesV3.FabricablesAsync(v3, [MinuteNonProduite], CancellationToken.None);
         Exiger(offertes.Contains(MinuteNonProduite), $"« Visualiser » : la minute non produite {MinuteNonProduite} est offerte (MaquettesV3.FabricablesAsync)");
-        var document = await MaquettesV3.DocumentEditionAsync(v3, MinuteNonProduite, CancellationToken.None);
+        var document = await MaquettesV3.DocumentEditionAsync(v3, MinuteNonProduite, DateTime.Now, CancellationToken.None);
         if (document?.Type != PaquetMinuteReda.Type || document.Contenu is null || PaquetMinuteReda.DepuisJson(document.Contenu) is not { } paquet)
         {
             Exiger(false, $"« Visualiser » : le serveur rend le paquet de la minute {MinuteNonProduite} ({document?.Motif ?? document?.Type ?? "rien"})");

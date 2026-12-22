@@ -71,15 +71,15 @@ public static class FluxModelesHtml
     /// <summary>Les modeles repris (le banc les parcourt).</summary>
     public static IEnumerable<(string Processus, string Modele)> ModelesRepris => Repris.SelectMany(p => p.Value.Modeles.Select(m => (p.Key, m)));
 
-    /// <summary>Le XML de l'edition <paramref name="e"/>, lu dans la base V3 a <paramref name="maintenant"/> (maintenant par defaut) ; null si son
-    /// modele n'est pas repris pour son processus ou si ses entites manquent.</summary>
-    public static Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime? maintenant = null)
+    /// <summary>Le XML de l'edition <paramref name="e"/>, lu dans la base V3 a <paramref name="maintenant"/> (l'heure du greffe recue de la route,
+    /// SED-015 CA05 ; jamais l'horloge du serveur) ; null si son modele n'est pas repris pour son processus ou si ses entites manquent.</summary>
+    public static Task<XmlDocument?> FluxAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime maintenant)
         => SaitExtraire(e.Processus, e.Maquette) ? FluxProcessusAsync(cn, e, ct, maintenant) : Task.FromResult<XmlDocument?>(null);
 
     /// <summary>Le XML de l'edition <paramref name="e"/> par l'extracteur de son processus, quel que soit son modele (le banc s'en sert pour
     /// decider quels modeles la V3 reprend) ; null si le processus n'a pas d'extracteur.</summary>
-    public static Task<XmlDocument?> FluxProcessusAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime? maintenant = null)
-        => Repris.TryGetValue(e.Processus.Trim(), out var r) ? r.Extraire(cn, e, maintenant ?? DateTime.Now, ct) : Task.FromResult<XmlDocument?>(null);
+    public static Task<XmlDocument?> FluxProcessusAsync(SqlConnection cn, MoteurModelesHtml.Edition e, CancellationToken ct, DateTime maintenant)
+        => Repris.TryGetValue(e.Processus.Trim(), out var r) ? r.Extraire(cn, e, maintenant, ct) : Task.FromResult<XmlDocument?>(null);
 
     // ------------------------------------------------------------------------------------------------------------- OUTILS COMMUNS
 

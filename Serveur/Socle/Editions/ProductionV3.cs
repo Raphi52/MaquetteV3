@@ -43,12 +43,13 @@ public static class ProductionV3
     /// « Visualiser » une edition que RIG v2 n'a pas produite : la V3 la fabrique depuis sa base (<see cref="MaquettesV3.DocumentEditionAsync"/>)
     /// et la RANGE dans la GED de la base, liee a sa demande ; le prochain « Visualiser » la relit dans la GED. Une minute REDA arrive en paquet que le
     /// Word du poste assemble : elle n'est pas rangee ici, le poste renvoie le document assemble (<see cref="RangerMinuteAsync"/>). Un document sans
-    /// contenu (le motif d'un refus) n'est pas range. Null : la V3 ne fabrique pas cette edition.
+    /// contenu (le motif d'un refus) n'est pas range. Null : la V3 ne fabrique pas cette edition. <paramref name="maintenant"/> : l'heure du greffe
+    /// recue de la route (SED-015 CA05) ; elle date le document et son rangement, jamais l'horloge du serveur.
     /// </summary>
-    public static async Task<DocumentEdition?> ProduireAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
+    public static async Task<DocumentEdition?> ProduireAsync(SqlConnection baseGreffe, int idEdition, DateTime maintenant, CancellationToken ct)
     {
-        var document = await MaquettesV3.DocumentEditionAsync(baseGreffe, idEdition, ct);
-        return document is null ? null : await RangerFabriqueAsync(baseGreffe, idEdition, document, ct);
+        var document = await MaquettesV3.DocumentEditionAsync(baseGreffe, idEdition, maintenant, ct);
+        return document is null ? null : await RangerFabriqueAsync(baseGreffe, idEdition, document, maintenant, ct);
     }
 
     /// <summary>
@@ -57,10 +58,11 @@ public static class ProductionV3
     /// FUSION_CRYSTAL que le service d'edition de RIG v2 genere et range comme les autres, PlugIn_G_FUSION_CRYSTAL.cs:45). Un document sans contenu
     /// (le motif d'un refus) ou un paquet de minute a assembler est rendu tel quel, sans rien ranger.
     /// </summary>
-    public static async Task<DocumentEdition> RangerFabriqueAsync(SqlConnection baseGreffe, int idEdition, DocumentEdition document, CancellationToken ct)
+    public static async Task<DocumentEdition> RangerFabriqueAsync(SqlConnection baseGreffe, int idEdition, DocumentEdition document, DateTime maintenant,
+                                                                  CancellationToken ct)
     {
         if (document is not { Contenu.Length: > 0 } || document.Type == PaquetMinuteReda.Type) return document;
-        var rangee = await RangerAsync(baseGreffe, idEdition, document.Nom, document.Contenu, null, ct);
+        var rangee = await RangerAsync(baseGreffe, idEdition, document.Nom, document.Contenu, null, maintenant, ct);
         // Deux « Visualiser » au meme instant : le second trouve l'edition deja liee et relit le document du premier.
         return rangee.DejaProduite ? await RelireAsync(baseGreffe, idEdition, document, ct) : document;
     }
@@ -71,7 +73,8 @@ public static class ProductionV3
     /// le nom est celui que le serveur a donne (« $doc_&lt;instance&gt;_&lt;decision&gt;.doc », ou son .pdf quand des pieces y sont annexees). Rend le
     /// refus, ou null quand la minute est rangee (ou l'etait deja).
     /// </summary>
-    public static async Task<string?> RangerMinuteAsync(SqlConnection baseGreffe, int idEdition, DocumentEdition minute, CancellationToken ct)
+    public static async Task<string?> RangerMinuteAsync(SqlConnection baseGreffe, int idEdition, DocumentEdition minute, DateTime maintenant,
+                                                        CancellationToken ct)
     {
         if (minute.Contenu is not { Length: > 0 } contenu) return "La minute assemblée est vide.";
         if (!EstWordOuPdf(contenu)) return "La minute assemblée n'est ni un document Word ni un PDF.";
@@ -82,7 +85,7 @@ public static class ProductionV3
         if (!string.Equals(Path.GetFileNameWithoutExtension(nom), Path.GetFileNameWithoutExtension(attendue.Nom), StringComparison.Ordinal)
             || Path.GetExtension(nom).ToLowerInvariant() is not (".doc" or ".pdf"))
             return $"Le document « {nom} » n'est pas la minute « {attendue.Nom} » de l'édition {idEdition}.";
-        await RangerAsync(baseGreffe, idEdition, nom, contenu, ReferenceEdition, ct);
+        await RangerAsync(baseGreffe, idEdition, nom, contenu, ReferenceEdition, maintenant, ct);
         return null;
     }
 
@@ -93,10 +96,11 @@ public static class ProductionV3
     /// <summary>
     /// Range <paramref name="contenu"/> (le fichier <paramref name="nomFichier"/>) dans v2.GED_RIG et le lie a l'edition <paramref name="idEdition"/>,
     /// dans une transaction : la ligne de GED comme GedRig.CreateGedRig, DMNED_NUM_DOCUMENT_EDITION et la phase comme SetPhaseGenere. Une edition deja
-    /// liee n'est pas touchee (son numero est rendu, <see cref="Rangement.DejaProduite"/>).
+    /// liee n'est pas touchee (son numero est rendu, <see cref="Rangement.DejaProduite"/>). GDRG_DATE_ARCHIVAGE = <paramref name="maintenant"/>,
+    /// l'heure du greffe (SED-015 CA05).
     /// </summary>
     public static async Task<Rangement> RangerAsync(SqlConnection baseGreffe, int idEdition, string nomFichier, byte[] contenu, string? reference,
-                                                    CancellationToken ct)
+                                                    DateTime maintenant, CancellationToken ct)
     {
         var nom = Path.GetFileName(nomFichier);
         if (nom.Length == 0) throw new ArgumentException("Un document rangé en GED a un nom de fichier.", nameof(nomFichier));
@@ -135,7 +139,7 @@ public static class ProductionV3
             cmd.Parameters.Add("@f", System.Data.SqlDbType.Image).Value = Zipper(nom, contenu);
             cmd.Parameters.AddWithValue("@a", Application);
             cmd.Parameters.AddWithValue("@l", Couper(login, 35));
-            cmd.Parameters.AddWithValue("@d", DateTime.Now);
+            cmd.Parameters.AddWithValue("@d", maintenant);
             cmd.Parameters.AddWithValue("@r", (object?)reference ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@nom", Couper(nom, 160));
             await cmd.ExecuteNonQueryAsync(ct);

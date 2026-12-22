@@ -115,7 +115,7 @@ exception), corrigé (valeurs des maquettes Word publiées de RIG_DEV : type RIG
 | Le réglage `ArriveeNumerisationAllowed` du greffe (`RigGreffe.ParamTest`) n'est pas lu | il n'a pas d'équivalent dans la base V3 ; la case suit les types de RIG v2 |
 | « Valider et relancer » (validation en masse) n'est pas repris | après un pli enregistré, la saisie se ferme et la liste montre le pli ; l'agent rouvre « Enregistrer un pli » pour le suivant |
 | L'ancien geste « Enregistrer une arrivée » (arrivée seule, `RoutesArrivee.Enregistrer`) reste | il sert encore aux bancs EcransMainBaseCheck (lot 7) et à la sonde PROC_ARRIVEE du parcours complet ; l'écran ne l'emploie plus. Le retirer = changer ces deux bancs (lot 18) |
-| L'heure est celle du serveur (`DateTime.Now`, comme les autres routes de geste) | `HorlogeGreffe` (lot 17) n'est pas dans la base de cette copie |
+| L'heure du pli et du registre est l'heure du greffe (`HorlogeGreffe.MaintenantAsync` : `TimeProvider` du serveur lu au fuseau de sa fiche du catalogue ; SED-015 CA05, lot 35), plus celle du serveur | un greffe sans fuseau au catalogue est refusé (409, `HorlogeGreffe.SansHeure`) ; preuve : `TransverseArriveesCheck` « SED-015 CA05 » (Mayotte, horloge à 21:30 UTC : pli, demande d'arrivée et demande datés du lendemain 00:30 ; rouge si la route relit `DateTime.Now`) |
 | Les deux arrivées d'un pli sont listées | comme RIG v2 les écrit ; masquer celle de la demande d'arrivée est une décision métier à prendre |
 
 ## Greffe en coexistence avec RIG v2

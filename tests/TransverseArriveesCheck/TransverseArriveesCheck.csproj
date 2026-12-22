@@ -14,6 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/HorlogeBanc.cs" />
+    <Compile Include="../Communs/ImportReferentiels.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../RigV3Desktop.csproj" />

@@ -4,6 +4,7 @@ using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -65,41 +66,43 @@ internal sealed class ModuleGed : IModuleServeur
             }));
 
         groupe.MapPost(RoutesGed.Deposer, (string greffe, DepotDocumentGed demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                           BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
-            => Geste(http, c, droits, commune, numeros, greffe, RoutesGed.FonctionDeposer, TypeGeste.Creer, "Ranger un document reçu",
+                                           BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, numeros, horloge, greffe, RoutesGed.FonctionDeposer, TypeGeste.Creer, "Ranger un document reçu",
                      (g, jeton) => GedGreffe.DeposerAsync(g, demande, jeton), ct));
 
         groupe.MapPost(RoutesGed.Lier, (string greffe, LiensDocumentGed demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                        BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
-            => Geste(http, c, droits, commune, numeros, greffe, RoutesGed.FonctionLier, TypeGeste.Modifier, "Lier à une décision",
+                                        BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, numeros, horloge, greffe, RoutesGed.FonctionLier, TypeGeste.Modifier, "Lier à une décision",
                      (g, jeton) => ClasseurJudiciaire.LierAsync(g, demande, jeton), ct));
 
         groupe.MapPost(RoutesGed.Diffuser, (string greffe, DiffusionGed demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                            BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
-            => Geste(http, c, droits, commune, numeros, greffe, RoutesGed.FonctionDiffuser, TypeGeste.Creer, "Envoyer par e-mail",
+                                            BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, numeros, horloge, greffe, RoutesGed.FonctionDiffuser, TypeGeste.Creer, "Envoyer par e-mail",
                      (g, jeton) => ClasseurJudiciaire.DiffuserAsync(g, demande, jeton), ct));
 
         groupe.MapPost(RoutesGed.Controle, (string greffe, DemandeControleGed demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                            BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
-            => Geste(http, c, droits, commune, numeros, greffe, RoutesGed.FonctionControle, TypeGeste.Agir,
+                                            BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, numeros, horloge, greffe, RoutesGed.FonctionControle, TypeGeste.Agir,
                      demande.Reprendre ? "Reprendre de zéro" : "Poursuivre", (g, jeton) => ControleStockage.ControlerAsync(g, demande, jeton), ct));
 
         groupe.MapPost(RoutesGed.Reprise, (string greffe, DemandeRepriseGed demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                           BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
-            => Geste(http, c, droits, commune, numeros, greffe, RoutesGed.FonctionControle, TypeGeste.Agir, "Reprendre la GED de RIG v2",
+                                           BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, numeros, horloge, greffe, RoutesGed.FonctionControle, TypeGeste.Agir, "Reprendre la GED de RIG v2",
                      (g, jeton) => GedGreffe.ReprendreAsync(g, demande.Plafond, jeton), ct));
     }
 
-    /// <summary>Un geste de la GED : l'agent, sa fonction, puis le geste dans sa transaction ; 200 fait, 422 refuse (rien d'ecrit), 403 sans droit.</summary>
+    /// <summary>Un geste de la GED : l'agent, sa fonction, puis le geste dans sa transaction, a l'heure du greffe (SED-015 CA05) ; 200 fait,
+    /// 422 refuse (rien d'ecrit), 403 sans droit, 409 pour un greffe sans fuseau.</summary>
     private static Task<IResult> Geste(HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, DistributeurNumeros numeros,
-                                       string greffe, string fonction, TypeGeste type, string nom,
+                                       TimeProvider horloge, string greffe, string fonction, TypeGeste type, string nom,
                                        Func<GesteEnCours, CancellationToken, Task<IssueGeste>> jouer, CancellationToken ct)
         => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
         {
             if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
             if (await NonAutorise(http, droits, commune, moi, fonction, ct) is { } refus) return refus;
+            if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
             var geste = new GesteEcran(type, [], new Dictionary<string, string>()) { Nom = nom };
-            var resultat = await EcrivainsEcrans.JouerAsync(GedGreffe.Ecran, nameof(GedGreffe), jouer, cn, geste, moi, DateTime.Now, numeros, ct);
+            var resultat = await EcrivainsEcrans.JouerAsync(GedGreffe.Ecran, nameof(GedGreffe), jouer, cn, geste, moi, maintenant, numeros, ct);
             return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
         });
 

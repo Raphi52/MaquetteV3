@@ -303,7 +303,7 @@ une trentaine d'écrivains d'écran. Ce lot n'a donc rien retiré : retirer l'un
 | JREG : l'écran des « éditions en masse » de RIG v2 (choix de plusieurs instances, registres du judiciaire) | la V3 donne les étiquettes d'**une** instance depuis sa page (lot 37) ; la route accepte jusqu'à `InstancesAuPlus` instances, aucun écran ne les choisit en masse ; les registres ne sont pas repris |
 | RETIQ1 : le jour proposé est celui du poste | RIG v2 pré-remplit la date de travail du processus (`ULT_0CCETIQ.cls`, `FonctionMoteur.DateTravail`) ; RETIQ1 n'a pas de code de date de travail dans RIG_DEV (`PROCF_CODE_DATE_TRAVAIL` NULL, lu le 22/12/2026) : la règle exacte de `FonctionsDates.RecuperationDate` reste à valider |
 | « Étiquettes des déclarations » au menu « Dossiers RCS » | RIG v2 la range sous « Administration du RCS » ; la V3 n'a pas cette opération, et « Formalités » a ses huit écrans (`MenuGestesCheck`) |
-| La date du courrier et de la planche est l'heure du serveur (`DateTime.Now`, comme `ModuleEditions`) | `HorlogeGreffe` (lot 17, heure d'un greffe d'outre-mer) n'est pas encore dans `main` : à y passer quand il le sera |
+| La date du courrier et de la planche est l'heure du greffe (`HorlogeGreffe.MaintenantAsync` : `TimeProvider` du serveur lu au fuseau de sa fiche du catalogue ; SED-015 CA05, lot 35), plus `DateTime.Now` du serveur | un greffe sans fuseau au catalogue est refusé (409, `HorlogeGreffe.SansHeure`) ; preuve : `TransverseCourriersCheck` « SED-015 CA05 » (Mayotte, horloge à 21:30 UTC : demande COURRIER et édition datées du lendemain 00:30 ; rouge si la route relit `DateTime.Now`) |
 
 ## Ce qui reste
 

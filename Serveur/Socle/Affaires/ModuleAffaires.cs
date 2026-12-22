@@ -4,6 +4,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -31,25 +32,28 @@ internal sealed class ModuleAffaires : IModuleServeur
         var groupe = routes.MapGroup(string.Empty).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         groupe.MapPost(RoutesSocleAffaires.Rechercher, (string greffe, CriteresAffaire q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                         BaseRig commune, CancellationToken ct)
+                                                         BaseRig commune, TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesSocleAffaires.FonctionRecherche, ct) is { } refus) return refus;
-                var (trouvees, motif) = await LectureAffaires.RechercherAsync(cn, q, DateTime.Today, ct);
+                // « Aujourd'hui » est le jour du greffe (SED-015 CA05), pas celui du serveur.
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                var (trouvees, motif) = await LectureAffaires.RechercherAsync(cn, q, maintenant.Date, ct);
                 return trouvees is not null ? Results.Ok(trouvees) : Results.Json(new { motif }, statusCode: StatusCodes.Status422UnprocessableEntity);
             }));
 
         groupe.MapPost(RoutesSocleAffaires.Rattacher, (string greffe, RattachementDemande q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                        BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                        BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesSocleAffaires.FonctionRecherche, ct) is { } refus) return refus;
                 var inpi = (await droits.VerifierAsync(http, commune, moi, RoutesSocleAffaires.FonctionInpi, ct)).Autorise;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var geste = new GesteEcran(TypeGeste.Agir, [(q.Demande ?? "").Trim()], new Dictionary<string, string>()) { Nom = "Rattacher" };
                 var resultat = await EcrivainsEcrans.JouerAsync(RattachementAffaire.Ecran, nameof(RattachementAffaire),
-                    (g, t) => RattachementAffaire.JouerAsync(g, q, inpi, t), cn, geste, moi, DateTime.Now, numeros, ct);
+                    (g, t) => RattachementAffaire.JouerAsync(g, q, inpi, t), cn, geste, moi, maintenant, numeros, ct);
                 return Rendre(resultat);
             }));
 
@@ -62,14 +66,16 @@ internal sealed class ModuleAffaires : IModuleServeur
             }));
 
         groupe.MapPost(RoutesSocleAffaires.Liberer, (string greffe, LiberationAffaires q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                      BaseRig commune, EcrivainsEcrans ecrivains, DistributeurNumeros numeros, CancellationToken ct)
+                                                      BaseRig commune, EcrivainsEcrans ecrivains, DistributeurNumeros numeros, TimeProvider horloge,
+                                                      CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesSocleAffaires.FonctionLiberer, ct) is { } refus) return refus;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var ecrivain = ecrivains.ParProcedure[ProcedureLiberer];
                 var geste = new GesteEcran(TypeGeste.Agir, q.Ids ?? [], new Dictionary<string, string>()) { Nom = "Libérer" };
-                return Rendre(await EcrivainsEcrans.JouerAsync(ecrivain, cn, geste, moi, DateTime.Now, numeros, ct));
+                return Rendre(await EcrivainsEcrans.JouerAsync(ecrivain, cn, geste, moi, maintenant, numeros, ct));
             }));
 
         groupe.MapPost(RoutesSocleAffaires.Trouver, (string greffe, TexteCherche q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,

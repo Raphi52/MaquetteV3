@@ -148,7 +148,7 @@ document), `PROC_GED_LIER_DJ\PROC_GED_LIER_DJ.cs` et `ETP_DJ_LINK_DOC\OPE_DJ_LIN
 | Le contrôle porte sur **chaque document rangé** (présent, intact, lisible) | RIG v2 cherche les documents de VidiGED qu'aucune ligne de RIG ne référence (orphelins) ; sans VidiGED, la V3 contrôle ce que la story demande |
 | Une page ne pivote pas depuis la GED | la visionneuse le dit ; la rotation écrit dans le PDF (lot 12, « Documents produits ») et la GED garde le document tel qu'il a été rangé |
 | Coexistence | la recopie V3 → V2 ne porte ni `sed.*` ni `v2.VIDIGED_*` ni `v2.GED_RIG` (décision du lot 10) : en coexistence, un document rangé, classé ou lié par la V3 n'atteint pas RIG v2 |
-| Heure des gestes : `DateTime.Now` du serveur | comme les autres routes du socle ; l'horloge du greffe (`HorlogeGreffe`, lot 17) n'est pas encore dans main |
+| Heure des gestes : l'heure du greffe (`HorlogeGreffe.MaintenantAsync` : `TimeProvider` du serveur lu au fuseau de sa fiche du catalogue ; SED-015 CA05, lot 35), plus `DateTime.Now` du serveur | comme les autres routes du plan ; un greffe sans fuseau au catalogue est refusé (409, `HorlogeGreffe.SansHeure`) |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; la reprise des **fichiers** encore dans VidiGED (ses bases et ses supports ne sont pas joignables d'ici : la reprise les range « dans VidiGED » et le contrôle les nomme) |
 
 ## Au modèle neuf (lot 33, 22/12/2026)

@@ -138,7 +138,7 @@ Mail\EmailModel.cs` (la signature), `RIG\EXE\Accueil\PROC_PoolEdition\OPE_POOL.c
 | Un échec ne passe pas l'édition en **EZ** et n'écrit pas à la hotline | comme `EditionLot2EmettreMails` (la phase EZ et la hotline sont de l'ancien `EditionLot2EnvoieMail`) ; l'alerte d'accueil 252 compte l'envoi en erreur |
 | Le passage automatique est **éteint hors production** (`EnvoiDocuments:IntervalleMinutes` = 0) | un poste de développement n'envoie un document que si un agent le demande ou si l'on lance un passage (route `Passage`) |
 | Coexistence | la recopie V3 → V2 ne porte pas `v2.DEMANDE_EDITION_EMAIL` (décision du lot 10) : en coexistence, RIG v2 et la V3 envoient chacun la file de leur propre base ; à trancher au passage d'un greffe |
-| Heure des gestes : `DateTime.Now` du serveur | l'horloge du greffe (`HorlogeGreffe`, lot 17) n'est pas encore dans main |
+| Heure des gestes (envoyer, relancer, annuler, passer la file) : l'heure du greffe (`HorlogeGreffe.MaintenantAsync` : `TimeProvider` du serveur lu au fuseau de sa fiche du catalogue ; SED-015 CA05, lot 35), plus `DateTime.Now` du serveur | un greffe sans fuseau au catalogue est refusé (409, `HorlogeGreffe.SansHeure`) ; le passage à intervalle (`PassageEnvoiDocuments`) date chaque greffe à son heure et saute, avec une ligne au journal du serveur, un greffe sans fuseau |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; un envoi réel par le serveur de messagerie et la publication sur le partage web d'Amitel |
 
 ## Au modèle neuf (lot 33, 22/12/2026)

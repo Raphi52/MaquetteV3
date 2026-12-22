@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -51,28 +52,30 @@ internal sealed class ModuleDemandes : IModuleServeur
             }));
 
         groupe.MapPost(RoutesSocleDemandes.Corriger, (string greffe, CorrectionDemande q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                      BaseRig commune, CancellationToken ct)
+                                                      BaseRig commune, TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesSocleDemandes.FonctionModifier, ct) is { } refus) return refus;
-                var issue = await JouerAsync(cn, moi, (tx, maintenant) => GestesDemande.CorrigerAsync(cn, tx, moi, maintenant, q, ct), ct);
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } heure) return HorlogeGreffe.SansHeure(greffe);
+                var issue = await JouerAsync(cn, moi, heure, (tx, maintenant) => GestesDemande.CorrigerAsync(cn, tx, moi, maintenant, q, ct), ct);
                 return await Rendre(cn, http, droits, commune, moi, issue, ct);
             }));
 
         groupe.MapPost(RoutesSocleDemandes.Interrompre, (string greffe, InterruptionDemande q, HttpContext http, CatalogueGreffes c,
-                                                         ServiceDroits droits, BaseRig commune, CancellationToken ct)
+                                                         ServiceDroits droits, BaseRig commune, TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await LectureDemande.LireAsync(cn, null, q.Numero ?? "", verrou: false, ct) is not { } d) return Absente(q.Numero);
                 if (await NonAutorise(http, droits, commune, moi, d.Processus, ct) is { } refus) return refus;
-                var issue = await JouerAsync(cn, moi, (tx, maintenant) => GestesDemande.InterrompreAsync(cn, tx, moi, maintenant, q, ct), ct);
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } heure) return HorlogeGreffe.SansHeure(greffe);
+                var issue = await JouerAsync(cn, moi, heure, (tx, maintenant) => GestesDemande.InterrompreAsync(cn, tx, moi, maintenant, q, ct), ct);
                 return await Rendre(cn, http, droits, commune, moi, issue, ct);
             }));
 
         groupe.MapPost(RoutesSocleDemandes.Reprendre, (string greffe, DemandeVisee q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                       BaseRig commune, CancellationToken ct)
+                                                       BaseRig commune, TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
@@ -80,7 +83,8 @@ internal sealed class ModuleDemandes : IModuleServeur
                 // Une demande arrivee se qualifie par « Modifier une demande » (_ReprendreProcessus : PROC_MDEMANDE).
                 var fonction = d.Etat == "A" ? RoutesSocleDemandes.FonctionModifier : d.Processus;
                 if (await NonAutorise(http, droits, commune, moi, fonction, ct) is { } refus) return refus;
-                var issue = await JouerAsync(cn, moi, (tx, maintenant) => GestesDemande.ReprendreAsync(cn, tx, moi, maintenant, q.Numero ?? "", ct), ct);
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } heure) return HorlogeGreffe.SansHeure(greffe);
+                var issue = await JouerAsync(cn, moi, heure, (tx, maintenant) => GestesDemande.ReprendreAsync(cn, tx, moi, maintenant, q.Numero ?? "", ct), ct);
                 var reprise = issue.Reprise ?? new RepriseDemande(issue.Fait, issue.Message);
                 return issue.Fait ? Results.Ok(reprise) : Results.Json(reprise, statusCode: StatusCodes.Status422UnprocessableEntity);
             }));
@@ -88,15 +92,16 @@ internal sealed class ModuleDemandes : IModuleServeur
 
     /// <summary>
     /// Joue <paramref name="geste"/> dans UNE transaction : refuse, tout est annule ; ecrit, sa ligne va au journal des gestes de la base du
-    /// greffe (famille « demande », avant et apres) DANS la transaction, puis elle est validee. L'instant : l'heure du serveur.
+    /// greffe (famille « demande », avant et apres) DANS la transaction, puis elle est validee. L'instant <paramref name="maintenant"/> : l'heure
+    /// du greffe (SED-015 CA05), jamais celle du serveur.
     /// </summary>
-    private static async Task<IssueDemande> JouerAsync(SqlConnection cn, Appelant moi, Func<SqlTransaction, DateTime, Task<IssueDemande>> geste,
-                                                       CancellationToken ct)
+    private static async Task<IssueDemande> JouerAsync(SqlConnection cn, Appelant moi, DateTime maintenant,
+                                                       Func<SqlTransaction, DateTime, Task<IssueDemande>> geste, CancellationToken ct)
     {
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
-            var issue = await geste(tx, DateTime.Now);
+            var issue = await geste(tx, maintenant);
             if (!issue.Fait || issue.Demande is not { } d)
             {
                 await tx.RollbackAsync(CancellationToken.None);

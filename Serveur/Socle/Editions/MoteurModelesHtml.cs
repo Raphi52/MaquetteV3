@@ -707,12 +707,13 @@ public static class MoteurModelesHtml
     /// <summary>
     /// Le DOCUMENT de l'edition <paramref name="id"/> fabrique par la V3 depuis sa base : son modele (v2.MAQUETTE), ses donnees (le XML que
     /// <see cref="FluxModelesHtml"/> extrait pour son processus), le greffe. Null : ce n'est pas une FUSION_RIG, ou la V3 ne sait pas encore en extraire
-    /// les donnees (processus non repris), ou son modele n'est pas un .ht2 qu'elle refait (<see cref="NonRepris"/>).
+    /// les donnees (processus non repris), ou son modele n'est pas un .ht2 qu'elle refait (<see cref="NonRepris"/>). Le document est date de
+    /// <paramref name="maintenant"/>, l'heure du greffe recue de la route (SED-015 CA05), jamais de l'horloge du serveur.
     /// </summary>
-    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, CancellationToken ct)
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, DateTime maintenant, CancellationToken ct)
     {
         if (await EditionAsync(cn, id, ct) is not { } e) return null;
-        return await DocumentAsync(cn, e, DateTime.Now, ct);
+        return await DocumentAsync(cn, e, maintenant, ct);
     }
 
     internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, Edition e, DateTime date, CancellationToken ct)

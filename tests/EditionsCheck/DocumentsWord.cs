@@ -196,7 +196,7 @@ internal static partial class Programme
         Exiger(offerts.Count > 0, $"« Visualiser » s'offre sur les bordereaux non produits de la base V3 ({offerts.Count} sur {candidats.Count} : {string.Join(", ", offerts)})");
         if (offerts.Count == 0) return;
         var id = offerts.Max();
-        var vue = await MaquettesV3.DocumentEditionAsync(v3, id, CancellationToken.None);
+        var vue = await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None);
         var depot = "";
         await using (var cmd = new SqlCommand("""
             SELECT r.DPTRC_NUM_DEPOT FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND

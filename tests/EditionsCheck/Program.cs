@@ -167,7 +167,7 @@ internal static partial class Programme
                 continue;
             }
             var destinataire = new AvisAdmissionCreance.Destinataire(designation, Lignes(bloc));
-            var pdfV3 = await AvisAdmissionCreance.PdfAsync(v3, creances[rang - 1], destinataire, $"Avis {source}", CancellationToken.None);
+            var pdfV3 = await AvisAdmissionCreance.PdfAsync(v3, creances[rang - 1], destinataire, $"Avis {source}", DateTime.Now, CancellationToken.None);
             if (pdfV3 is null) { Exiger(false, $"edition {id} : la V3 ne fabrique pas l'avis de la creance {creances[rang - 1]}"); continue; }
             await File.WriteAllBytesAsync(Path.Combine(sortie, $"avis-{id}-v3.pdf"), pdfV3);
             var docV2 = await DocumentV2Async(v2, document);
@@ -187,7 +187,7 @@ internal static partial class Programme
                 new System.Xml.Linq.XAttribute("AdrDesti", string.Join("\r\n", Lignes(bloc))),
                 new System.Xml.Linq.XAttribute("NOMRPT", AvisAdmissionCreance.Maquette),
                 new System.Xml.Linq.XAttribute("REQUETE", $"SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC = {creances[rang - 1]}")).ToString();
-            var vue = await MaquettesV3.DocumentAsync(v3, liste, CancellationToken.None);
+            var vue = await MaquettesV3.DocumentAsync(v3, liste, DateTime.Now, CancellationToken.None);
             Exiger(vue is { Type: "application/pdf", Contenu: { } octets } && MotsPdf(octets).Select(w => w.Texte).SequenceEqual(motsV3.Select(w => w.Texte)),
                 $"{prefixe} : « Visualiser » de l'avis posé par la V3 rend ce document ({vue?.Nom ?? "rien"})");
         }

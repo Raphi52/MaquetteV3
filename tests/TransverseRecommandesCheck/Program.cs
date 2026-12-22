@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using RigV3.Bancs;
 using RigV3.Base;
@@ -21,6 +22,7 @@ using UglyToad.PdfPig;
 // ============================================================ LE BANC DES LETTRES RECOMMANDEES (lot 8 du plan-78e3a1ea, 20/12/2026)
 // TRA-009 (saisir une lettre recommandee et l'editer sur l'imprime de La Poste), TRA-010 (editer le bordereau des recommandes a remettre a
 // La Poste), TRA-011 (enregistrer le retour d'un recommande) et TRA-012 (traiter un courrier revenu NPAI), R\carnet\socle-transverse.json.
+// Et SED-015 CA05 (lot 35) : une lettre recommandee saisie pour un greffe de Mayotte a 21:30 UTC est datee du lendemain 00:30, son heure.
 // Les CAxx sont DEDUITS DES SOURCES V2 et numerotes par le lot (le carnet n'est pas sur ce poste, decision du chef) : « a recaler sur le
 // carnet », liste dans docs/reconstruction/transverse-recommandes.md. Un controle par critere, qui cite son id ; tout refus a son jumeau accepte.
 //
@@ -283,12 +285,15 @@ await Sql("INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, Est
 var authentification = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
 authentification.Remove("Data Source");
 
+// L'horloge du serveur : celle de la machine, sauf le temps du controle SED-015 CA05 (HorlogeBanc).
+var horloge = new HorlogeBanc();
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
 {
     s.WebHost.UseTestServer();
     s.Logging.SetMinimumLevel(LogLevel.Critical);
     s.Configuration[$"ConnectionStrings:{BaseRig.NomConnexion}"] = b.Connexion;
     s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
+    s.Services.AddSingleton<TimeProvider>(horloge);
 });
 await app.StartAsync();
 var http = app.GetTestClient();
@@ -648,6 +653,23 @@ Exiger(ecrans.Contains("PROC_JLR", StringComparison.Ordinal) && ecrans.Contains(
        && ecrans.Contains("Retours LRAR", StringComparison.Ordinal) && ecrans.Contains("PROC_TRAITEMENTNPAI", StringComparison.Ordinal)
        && (await Liste())?.Lettres.Any(l => l.Numero == numeroNpai && l.Retour == "NPAI reçu le") == true,
        $"TRA-012 CA06 : de bout en bout : saisie, bordereau, retour NPAI de la lettre (liste : « NPAI reçu le »), traitement du courrier revenu ; chaque geste au journal à son écran ({ecrans})");
+
+// ---- SED-015 CA05 (lot 35) : la lettre est datee a l'heure du greffe, pas a celle du serveur. Le greffe passe au fuseau de Mayotte (UTC+3) et
+// l'horloge du serveur a 21:30 UTC (22:30 a Paris) : a Mayotte, il est deja 00:30 le lendemain. La route lit HorlogeGreffe.MaintenantAsync ;
+// une route qui relirait l'horloge du serveur (DateTime.Now) ecrirait l'heure de la machine du banc, et ce controle tomberait.
+await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauMayotte), ("@c", Greffe));
+horloge.Fixe = HorlogeBanc.SoireeUtc;
+var (cMay, rMay, brutMay) = await Saisir(new SaisieRecommande("LRAR", [new DestinataireRecommande("Maître MAYOTTE", "1 rue du Lagon\n97600 MAMOUDZOU", null)]));
+horloge.Fixe = null;
+await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greffe));
+var datesMayotte = await Val("""
+    SELECT CONCAT(CONVERT(varchar(16), d.DMND_DATE_CREATION, 120), '|', CONVERT(varchar(16), e.DMNED_DATE_CREATION, 120))
+    FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = TRY_CONVERT(int, @e)
+    """, ("@e", rMay?.Ids.ElementAtOrDefault(0) ?? ""));
+var lendemain = $"{HorlogeBanc.LendemainMayotte}|{HorlogeBanc.LendemainMayotte}";
+Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
+       $"SED-015 CA05 : à 21:30 UTC, la lettre recommandée saisie pour un greffe de Mayotte (UTC+3) -- sa demande et son édition -- est datée du " +
+       $"LENDEMAIN 00:30, l'heure du greffe, ni celle du serveur, ni UTC (attendu {lendemain}, lu {datesMayotte} ; {cMay} « {rMay?.Message ?? brutMay} »)");
 
 await app.StopAsync();
 Console.WriteLine();

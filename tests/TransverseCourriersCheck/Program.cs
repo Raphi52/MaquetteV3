@@ -11,7 +11,9 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -39,6 +41,7 @@ using UglyToad.PdfPig;
 // LA BARRE « ECRIRE » DU PLAN DE TRAVAIL (lot 23, BarreDuPlanAsync) : la vraie session du plan de travail (Pont/PlanTravailActions.cs) ouvre
 // le dossier RCS et l'instance du jeu, et chaque clic sur un courrier passe par les routes ci-dessus ; rouge si la barre redigeait encore le
 // courrier en texte, sur le poste (contre-epreuve : docs\reconstruction\transverse-courriers.md).
+// SED-015 CA05 (lot 35, HeureDuGreffeAsync) : un courrier ecrit pour un greffe de Mayotte a 21:30 UTC est date du lendemain 00:30, son heure.
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 950 000 et plus.
 // « TransverseCourriersCheck.exe --copie-dev <dossier> [instance] [jour] » : un courrier type et deux planches depuis la COPIE DE DEV
 // (%LOCALAPPDATA%\RigV3\donnees-dev.json, lue en SELECT seul, recopiee dans une base jetable), ecrits en PDF dans <dossier>.
@@ -255,7 +258,7 @@ internal static class Banc
         return new Bases(commune, greffe);
     }
 
-    private static async Task<WebApplication> ServeurAsync(Bases b)
+    private static async Task<WebApplication> ServeurAsync(Bases b, TimeProvider? horloge = null)
     {
         var serveurBancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         var authentification = new SqlConnectionStringBuilder(serveurBancs.ConnectionString);
@@ -266,6 +269,7 @@ internal static class Banc
             s.Logging.SetMinimumLevel(LogLevel.Critical);
             s.Configuration["ConnectionStrings:RigV3"] = b.Commune.Connexion;
             s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
+            if (horloge is not null) s.Services.AddSingleton(horloge);
         });
         await app.StartAsync();
         return app;
@@ -451,7 +455,8 @@ internal static class Banc
     {
         await using var b = await PreparerAsync();
         await JeuAsync(b);
-        await using var app = await ServeurAsync(b);
+        var horloge = new HorlogeBanc();
+        await using var app = await ServeurAsync(b, horloge);
         var http = Client(app, Agent);
         var typeSeul = Client(app, TypeSeul);
         var lecteur = Client(app, Lecteur);
@@ -584,6 +589,7 @@ internal static class Banc
 
         await DemandeEtCanalAsync(exiger, http, b);
         await BarreDuPlanAsync(exiger, app, b);
+        await HeureDuGreffeAsync(exiger, http, b, horloge);
 
         Console.WriteLine("TRA-014 : éditer des étiquettes pour les déclarations et les instances");
         var editionsAvant = await CompterAsync(b, "v2.DEMANDE_EDITION");
@@ -651,6 +657,33 @@ internal static class Banc
         exiger(sNature == HttpStatusCode.BadRequest && sSansJour == HttpStatusCode.UnprocessableEntity && sSansInstance == HttpStatusCode.UnprocessableEntity,
                $"TRA-014 CA04 : nature inconnue 400, jour ou instance manquants 422 ({(int)sNature}/{(int)sSansJour}/{(int)sSansInstance})");
         exiger(await CompterAsync(b, "v2.DEMANDE_EDITION") == editionsAvant, "TRA-014 CA04 : une planche est une lecture : aucune édition écrite");
+    }
+
+    // ================================================================ SED-015 CA05 : LE COURRIER A L'HEURE DU GREFFE (lot 35)
+
+    /// <summary>
+    /// Le greffe passe au fuseau de Mayotte (UTC+3) et l'horloge du serveur a 21:30 UTC (22:30 a Paris) : a Mayotte, il est deja 00:30 le
+    /// lendemain. Le courrier type, sa demande COURRIER et son edition sont dates de cette heure-la (la route lit HorlogeGreffe.MaintenantAsync) ;
+    /// une route qui relirait l'horloge du serveur (DateTime.Now) ecrirait l'heure de la machine du banc, et ce controle tomberait.
+    /// </summary>
+    private static async Task HeureDuGreffeAsync(Action<bool, string> exiger, HttpClient http, Bases b, HorlogeBanc horloge)
+    {
+        Console.WriteLine("SED-015 : le courrier est daté à l'heure du greffe, pas à celle du serveur");
+        await Executer(b.Commune.Connexion, HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauMayotte), ("@c", Greffe));
+        horloge.Fixe = HorlogeBanc.SoireeUtc;
+        var (statut, corps) = await EcrireAsync(http, new DemandeCourrier("INSTANCE", "3950101", "DEM_PROVI", "Maître Paul POSTULANT",
+                                                                         "3 rue du Palais\n38000 GRENOBLE"));
+        horloge.Fixe = null;
+        await Executer(b.Commune.Connexion, HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greffe));
+        var r = Resultat(corps);
+        var dates = r?.Editions.FirstOrDefault() is { } e ? await Valeur(b.Greffe.Connexion, """
+            SELECT CONCAT(CONVERT(varchar(16), d.DMND_DATE_CREATION, 120), '|', CONVERT(varchar(16), e.DMNED_DATE_CREATION, 120))
+            FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = @e
+            """, ("@e", e.IdEdition)) : "";
+        var attendu = $"{HorlogeBanc.LendemainMayotte}|{HorlogeBanc.LendemainMayotte}";
+        exiger(statut == HttpStatusCode.OK && dates == attendu,
+               $"SED-015 CA05 : à 21:30 UTC, le courrier écrit pour un greffe de Mayotte (UTC+3) -- sa demande COURRIER et son édition -- est daté du " +
+               $"LENDEMAIN 00:30, l'heure du greffe, ni celle du serveur, ni UTC (attendu {attendu}, lu {dates} ; {(int)statut} « {r?.Message} »)");
     }
 
     // ================================================================ LA BARRE « ÉCRIRE » DU PLAN DE TRAVAIL (lot 23)

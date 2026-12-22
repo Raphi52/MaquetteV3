@@ -6,6 +6,7 @@ using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Editions;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -37,7 +38,7 @@ internal sealed class ModuleCourriers : IModuleServeur
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         routes.MapPost(RoutesCourriers.Ecrire, (string greffe, DemandeCourrier demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
                => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
                {
                    if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi)
@@ -52,15 +53,17 @@ internal sealed class ModuleCourriers : IModuleServeur
                    var fonction = modele.Libre ? RoutesCourriers.FonctionLibre : RoutesCourriers.FonctionType;
                    if (await droits.VerifierAsync(http, commune, moi, fonction, ct) is not { Autorise: true })
                        return Results.Json(new { motif = EditionsEtatsV2.NonAutorise(fonction) }, statusCode: StatusCodes.Status403Forbidden);
+                   // Le courrier est date du jour du greffe (SED-015 CA05), pas de celui du serveur.
+                   if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                    var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Ecrire" };
                    var resultat = await EcrivainsEcrans.JouerAsync(CourriersDuDossier.Ecran, nameof(CourriersDuDossier),
-                       (g, jeton) => CourriersDuDossier.EcrireAsync(g, greffe, dossier, modele, demande, jeton), cn, geste, moi, DateTime.Now, numeros, ct);
+                       (g, jeton) => CourriersDuDossier.EcrireAsync(g, greffe, dossier, modele, demande, jeton), cn, geste, moi, maintenant, numeros, ct);
                    return resultat.Fait ? Results.Ok(resultat) : Refuse(resultat);
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         routes.MapPost(RoutesCourriers.Etiquettes, (string greffe, DemandeEtiquettes demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                    BaseRig commune, CancellationToken ct)
+                                                    BaseRig commune, TimeProvider horloge, CancellationToken ct)
                => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
                {
                    var instances = string.Equals(demande.Nature, RoutesCourriers.NatureInstances, StringComparison.OrdinalIgnoreCase);
@@ -72,6 +75,7 @@ internal sealed class ModuleCourriers : IModuleServeur
                    var fonction = instances ? RoutesCourriers.FonctionEtiquettesInstances : RoutesCourriers.FonctionEtiquettesDeclarations;
                    if (await droits.VerifierAsync(http, commune, moi, fonction, ct) is not { Autorise: true })
                        return Results.Json(new { motif = EditionsEtatsV2.NonAutorise(fonction) }, statusCode: StatusCodes.Status403Forbidden);
+                   if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
 
                    List<EtiquettesDuGreffe.Etiquette> etiquettes;
                    string fichier;
@@ -82,7 +86,7 @@ internal sealed class ModuleCourriers : IModuleServeur
                        if (ids.Length > RoutesCourriers.InstancesAuPlus)
                            return Results.UnprocessableEntity(new RefusGreffe($"Au plus {RoutesCourriers.InstancesAuPlus} instances par planche."));
                        etiquettes = await EtiquettesDuGreffe.InstancesAsync(cn, ids, ct);
-                       fichier = $"Etiquettes instances {DateTime.Now:yyyyMMdd-HHmm}.pdf";
+                       fichier = $"Etiquettes instances {maintenant:yyyyMMdd-HHmm}.pdf";
                    }
                    else
                    {
@@ -93,7 +97,7 @@ internal sealed class ModuleCourriers : IModuleServeur
                    }
                    // « Aucun élément trouvé » : le message de RIG v2 pour un etat sans ligne (EditionsEtatsV2.AucunElement).
                    if (etiquettes.Count == 0) return Results.UnprocessableEntity(new RefusGreffe(EditionsEtatsV2.AucunElement));
-                   var simples = await DonneesEdition.GreffeAsync(cn, null, greffe, DateTime.Now, "", "", null, ct);
+                   var simples = await DonneesEdition.GreffeAsync(cn, null, greffe, maintenant, "", "", null, ct);
                    var (pdf, pages) = EtiquettesDuGreffe.Produire(simples, etiquettes);
                    return Results.Ok(new PlancheEtiquettes(fichier, pdf, etiquettes.Count, pages));
                }))

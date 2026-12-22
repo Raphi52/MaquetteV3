@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -26,21 +27,26 @@ internal sealed class ModuleAccueil : IModuleServeur
     {
         var groupe = routes.MapGroup(string.Empty).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
-        groupe.MapGet(RoutesAccueil.Chiffres, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
-            => SurLaBase(c, greffe, http, droits, commune, ct, async (cn, moi) => Results.Ok(await ChiffresDuGreffe.LireAsync(cn, moi.Id, DateTime.Now, ct))));
+        // Les chiffres du jour, les alertes et leur lecture se lisent et se datent a l'heure du greffe (SED-015 CA05), pas a celle du serveur.
+        groupe.MapGet(RoutesAccueil.Chiffres, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
+                                               TimeProvider horloge, CancellationToken ct)
+            => SurLaBase(c, greffe, http, droits, commune, horloge, ct,
+                         async (cn, moi, maintenant) => Results.Ok(await ChiffresDuGreffe.LireAsync(cn, moi.Id, maintenant, ct))));
 
-        groupe.MapGet(RoutesAccueil.Alertes, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, CancellationToken ct)
-            => SurLaBase(c, greffe, http, droits, commune, ct, async (cn, moi) => Results.Ok(await AlertesDesAgents.LireAsync(cn, moi.Id, DateTime.Now, ct))));
+        groupe.MapGet(RoutesAccueil.Alertes, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
+                                              TimeProvider horloge, CancellationToken ct)
+            => SurLaBase(c, greffe, http, droits, commune, horloge, ct,
+                         async (cn, moi, maintenant) => Results.Ok(await AlertesDesAgents.LireAsync(cn, moi.Id, maintenant, ct))));
 
         groupe.MapPost(RoutesAccueil.Lue, (string greffe, int id, MarqueAlerte marque, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                           BaseRig commune, CancellationToken ct)
-            => SurLaBase(c, greffe, http, droits, commune, ct, async (cn, moi) =>
-                Reponse(await AlertesDesAgents.MarquerAsync(cn, moi, id, marque.Lue, DateTime.Now, ct), id, greffe)));
+                                           BaseRig commune, TimeProvider horloge, CancellationToken ct)
+            => SurLaBase(c, greffe, http, droits, commune, horloge, ct, async (cn, moi, maintenant) =>
+                Reponse(await AlertesDesAgents.MarquerAsync(cn, moi, id, marque.Lue, maintenant, ct), id, greffe)));
 
         groupe.MapPost(RoutesAccueil.Acquitter, (string greffe, int id, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
-                                                 CancellationToken ct)
-            => SurLaBase(c, greffe, http, droits, commune, ct, async (cn, moi) =>
-                Reponse(await AlertesDesAgents.AcquitterAsync(cn, moi, id, DateTime.Now, ct), id, greffe)));
+                                                 TimeProvider horloge, CancellationToken ct)
+            => SurLaBase(c, greffe, http, droits, commune, horloge, ct, async (cn, moi, maintenant) =>
+                Reponse(await AlertesDesAgents.AcquitterAsync(cn, moi, id, maintenant, ct), id, greffe)));
 
         groupe.MapPost(RoutesAccueil.Menu, (string greffe, FonctionsDuMenu demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
                                             BaseRig commune, CancellationToken ct)
@@ -78,4 +84,10 @@ internal sealed class ModuleAccueil : IModuleServeur
                 ? Results.Json(new { motif = $"Votre compte n'est pas un agent du greffe {greffe}." }, statusCode: StatusCodes.Status403Forbidden)
                 : await faire(cn, moi);
         });
+
+    /// <summary>La meme chose, avec l'heure du greffe (SED-015 CA05) ; 409 pour un greffe sans fuseau.</summary>
+    private static Task<IResult> SurLaBase(CatalogueGreffes c, string greffe, HttpContext http, ServiceDroits droits, BaseRig commune,
+                                           TimeProvider horloge, CancellationToken ct, Func<SqlConnection, Appelant, DateTime, Task<IResult>> faire)
+        => SurLaBase(c, greffe, http, droits, commune, ct, async (cn, moi)
+            => await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is { } maintenant ? await faire(cn, moi, maintenant) : HorlogeGreffe.SansHeure(greffe));
 }

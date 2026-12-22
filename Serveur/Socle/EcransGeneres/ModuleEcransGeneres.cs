@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -79,18 +80,28 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
         routes.MapGet(RoutesEcransGeneres.EditionsDemande, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>
             await SurLaBase(c, greffe, ct, async cn => Results.Ok(await EditionsV2.DeLaDemandeAsync(cn, id, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        routes.MapGet(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, CatalogueGreffes c, CancellationToken ct) =>
-            await SurLaBase(c, greffe, ct, async cn => await EditionsV2.DocumentAsync(cn, id, ct) is { } document
-                ? Results.Ok(document)
-                : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." })))
+        // Un document que la V3 fabrique a ce « Visualiser » est date et range a l'heure du greffe (SED-015 CA05), pas a celle du serveur.
+        routes.MapGet(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, CatalogueGreffes c, TimeProvider horloge, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                return await EditionsV2.DocumentAsync(cn, id, maintenant, ct) is { } document
+                    ? Results.Ok(document)
+                    : Results.NotFound(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {greffe}." });
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         // La minute REDA que le Word du poste vient d'assembler, rangee dans la GED et liee a son edition (lot 5 du plan-e7d4ca9f, ProductionV3) :
         // le prochain « Visualiser » la relit sans la refaire. Rend le document range.
-        routes.MapPost(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, DocumentEdition minute, CatalogueGreffes c, CancellationToken ct) =>
-            await SurLaBase(c, greffe, ct, async cn => await Editions.ProductionV3.RangerMinuteAsync(cn, id, minute, ct) is { } refus
-                ? Results.BadRequest(new { motif = refus })
-                : Results.Ok(await EditionsV2.DocumentAsync(cn, id, ct))))
+        routes.MapPost(RoutesEcransGeneres.DocumentEdition, async (string greffe, int id, DocumentEdition minute, CatalogueGreffes c, TimeProvider horloge,
+                                                                  CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                return await Editions.ProductionV3.RangerMinuteAsync(cn, id, minute, maintenant, ct) is { } refus
+                    ? Results.BadRequest(new { motif = refus })
+                    : Results.Ok(await EditionsV2.DocumentAsync(cn, id, maintenant, ct));
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         // Le fichier d'une piece numerisee de RIG v2, lu dans la GED de la base V3 (lot 1 du plan-e7d4ca9f, PiecesNumerisees) : lecture seule.

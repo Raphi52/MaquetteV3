@@ -134,7 +134,7 @@ internal static class RetenuesPaperCut
                 await r.ReadAsync(ct);
                 pdf = (byte[])r[0];
             }
-            try { sorties.Add(await contexte.Imprimante.ImprimerAsync(imprimante, $"{TitreTravail} {s.Titre}", pdf, ct)); }
+            try { sorties.Add(await contexte.Imprimante.ImprimerAsync(imprimante, $"{TitreTravail} {s.Titre}", pdf, geste.Maintenant, ct)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return IssueGeste.Refuser($"L'imprimante « {imprimante} » n'a pas pris « {s.Titre} » : {ex.Message} Rien n'est marqué imprimé.");

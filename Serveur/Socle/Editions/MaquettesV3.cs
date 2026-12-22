@@ -19,8 +19,8 @@ public static class MaquettesV3
     private static readonly Regex CreanceUnique = new(@"\bWHERE\s+c\.CRNPC_ID_CRNPC\s*=\s*(\d+)\s*$", RegexOptions.CultureInvariant);
 
     /// <summary>Le document de l'etat dont la liste de parametres est <paramref name="liste"/> (&lt;PARAMETRES cle="valeur" … /&gt;), si la V3
-    /// sait fabriquer sa maquette ; null sinon.</summary>
-    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, string? liste, CancellationToken ct)
+    /// sait fabriquer sa maquette ; null sinon. <paramref name="maintenant"/> : l'heure du greffe recue de la route (SED-015 CA05).</summary>
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, string? liste, DateTime maintenant, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(liste)) return null;
         XElement racine;
@@ -32,7 +32,8 @@ public static class MaquettesV3
         {
             var adresse = P("AdrDesti").Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
             var titre = P("TitreEtat").Length > 0 ? P("TitreEtat") : "Avis d'admission";
-            var pdf = await AvisAdmissionCreance.PdfAsync(baseGreffe, idCreance, new AvisAdmissionCreance.Destinataire(P("Destinataire"), adresse), titre, ct);
+            var pdf = await AvisAdmissionCreance.PdfAsync(baseGreffe, idCreance, new AvisAdmissionCreance.Destinataire(P("Destinataire"), adresse), titre,
+                                                     maintenant, ct);
             return pdf is null ? null : new DocumentEdition(Fichier(titre), "application/pdf", pdf);
         }
         return null;
@@ -41,16 +42,17 @@ public static class MaquettesV3
     /// <summary>Le document d'une demande d'edition que RIG v2 n'a pas produit (DMNED_NUM_DOCUMENT_EDITION vide), quand la V3 le fabrique elle-meme ;
     /// null sinon (EditionsV2.DocumentAsync dit alors « pas encore produit »). Lot 1 du plan-e9308773 : les modeles « RIG .html »
     /// (<see cref="MoteurModelesHtml"/>) dont la V3 extrait les donnees (<see cref="FluxModelesHtml"/>).
-    /// Lot 2 du meme plan : la facture FACT_3_IMP (<see cref="Facture"/>).</summary>
-    public static async Task<DocumentEdition?> DocumentEditionAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
-        => await MoteurModelesHtml.DocumentAsync(baseGreffe, idEdition, ct)
-           ?? await Facture.DocumentAsync(baseGreffe, idEdition, ct)
+    /// Lot 2 du meme plan : la facture FACT_3_IMP (<see cref="Facture"/>). <paramref name="maintenant"/> : l'heure du greffe recue de la route
+    /// (SED-015 CA05), qui date le document a la place de l'horloge du serveur.</summary>
+    public static async Task<DocumentEdition?> DocumentEditionAsync(SqlConnection baseGreffe, int idEdition, DateTime maintenant, CancellationToken ct)
+        => await MoteurModelesHtml.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+           ?? await Facture.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // Lot 4 du meme plan : le bordereau de numerisation CDCA_2_IMP (BordereauNumerisation, maquette .docx fusionnee par FusionDocx).
            ?? await BordereauNumerisation.DocumentAsync(baseGreffe, idEdition, ct)
            // Et les listes Word FUSION_ASPOSE : maquette .docx et flux XML de l'edition (FusionAspose).
            ?? await FusionAspose.DocumentAsync(baseGreffe, idEdition, ct)
            // Lot 3 du meme plan : l'extrait Kbis KBISXML_1_PDF, compose depuis la base (Kbis).
-           ?? await Kbis.DocumentAsync(baseGreffe, idEdition, ct)
+           ?? await Kbis.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
            // Et les minutes REDA (JGTM) : le paquet que le Word du poste assemble (MinutesAudience, Pont\AssemblageMinuteReda.cs).
            ?? await MinutesAudience.DocumentAsync(baseGreffe, idEdition, ct);
 
