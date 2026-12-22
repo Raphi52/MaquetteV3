@@ -24,15 +24,18 @@ const instance: DescripteurEcranVue = {
   etats: [{ code: 'AFaire', libelle: 'À modifier', icone: 'a-traiter' }],
 }
 
-async function ouvrir(groupe?: string | null) {
+async function ouvrir(groupe?: string | null, lues = lignes) {
   installerFauxPont({
-    'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes, exemples: [] }),
+    'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: lues, exemples: [] }),
     'EcranGenere.Fiche': () => ({ mode: 'base', message: null, fiche: null }),
   })
   const { container } = render(<EcranGenere descripteur={instance} groupe={groupe} />)
   const noms = () => [...container.querySelectorAll('.rig-lm-identite__nom')].map((n) => n.textContent)
   await waitFor(() => expect(container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
-  return { container, noms, jetons: () => [...container.querySelectorAll<HTMLButtonElement>('.rig-lm-jeton')] }
+  return {
+    container, noms, jetons: () => [...container.querySelectorAll<HTMLButtonElement>('.rig-lm-jeton')],
+    puces: () => [...container.querySelectorAll('.rig-lm-suggestions .rig-lm-vue')].map((p) => p.textContent),
+  }
 }
 
 describe('un ecran ouvert sur un groupe par le menu', () => {
@@ -51,5 +54,26 @@ describe('un ecran ouvert sur un groupe par le menu', () => {
   it('jumeau : un groupe que le descripteur ne porte pas (l\'ancien « Au fond ») n\'est pas pose', async () => {
     const e = await ouvrir('Au fond')
     expect([e.noms(), e.jetons()]).toEqual([['ALPHA', 'BETA', 'GAMMA', 'DELTA', 'EPSILON'], []])
+  })
+
+  // Vu sur la capture du lot 1 (plan-2e5c5f29) : ouvert sur « Juge-commissaire », la rangee montrait ordonnances presidentielles, contentieux,
+  // injonctions de payer et instances de PC, mais pas « Référés », alors que ses lignes etaient lues (« Référés : les 200 premières lignes sur
+  // 342 »). Cause : facettes.ts ne montrait que quatre puces de groupe non posees ; le sixieme groupe ne s'atteignait plus qu'en l'ecrivant.
+  // Entree qui fait echouer ce test si la correction est fausse : six groupes declares et lus, « Référés » le dernier dans l'ordre des lignes.
+  it('chaque groupe que le descripteur declare et que les lignes portent a sa puce, le sixieme compris', async () => {
+    const six = [
+      ligne('1', 'GAMMA', '2026JC00003', 'Juge-commissaire'), ligne('2', 'BETA', '2026OP00002', 'Ordonnances présidentielles'),
+      ligne('3', 'EPSILON', '2026J00005', 'Contentieux'), ligne('4', 'ZETA', '2026IP00006', 'Injonctions de payer'),
+      ligne('5', 'ETA', '2026PC00007', 'Instances de PC'), ligne('6', 'ALPHA', '2026R00001', 'Référés'),
+    ]
+    const e = await ouvrir('Juge-commissaire', six)
+    expect(e.puces().filter((p) => !/^\d{4}/.test(p ?? ''))).toEqual(
+      ['juge-commissaire 1', 'ordonnances présidentielles 1', 'contentieux 1', 'injonctions de payer 1', 'instances de PC 1', 'référés 1'])
+  })
+
+  it('jumeau : un groupe declare sans aucune ligne lue n\'a pas de puce', async () => {
+    const e = await ouvrir(null)
+    expect(e.puces().filter((p) => !/^\d{4}/.test(p ?? ''))).toEqual(
+      ['référés 1', 'ordonnances présidentielles 1', 'juge-commissaire 2', 'contentieux 1'])
   })
 })

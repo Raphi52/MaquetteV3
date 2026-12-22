@@ -2214,6 +2214,16 @@ File.Delete(supportVidiged);
                     "OJC.DR rendue aujourd'hui";
     Exiger(precision41 == attendu41 && ordojc.FirstOrDefault(l => l.Id == "1295041")?.Nom == "CREANCIER UN B3",
         $"PROC_ORDOJC, la ligne de 1295041 nomme son creancier, son role, sa PC, son debiteur, sa creance, son cabinet et son juge : « {precision41} »");
+    // Les filtres de la ligne (lot 5 du plan-2e5c5f29, LecteurOrdonnancesJugeCommissaire.FiltresDe) : sa PC (le debiteur) et son juge du cabinet
+    // dans les criteres qui les nomment, sa nature d'instance seule en « Nature » -- ni le montant ni le cabinet. Entree qui fait echouer ce
+    // controle si la correction est fausse : la ligne d'avant, sans filtres (l'ecran rangeait PC, juge et « sans cabinet » en « Nature »).
+    // Jumeau : 1295049, un defaut de reponse (JCCREANR), dont la nature differe.
+    string Filtres(string id) => string.Join(" ; ", (ordojc.FirstOrDefault(l => l.Id == id)?.Filtres ?? new Dictionary<string, string>())
+        .OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => $"{f.Key} = {f.Value}"));
+    var filtresLus = $"{Filtres("1295041")} / {Filtres("1295049")}";
+    const string FiltresAttendus = "Juge-commissaire du cabinet = JCB3 ; Nature = JC : contestation sur état créances ; Procédure collective = DEBITEUR LOT B3 / " +
+                                   "Juge-commissaire du cabinet = JCB3 ; Nature = JC : Non réponse à contestation de créance ; Procédure collective = AUTRE DEBITEUR B3";
+    Exiger(filtresLus == FiltresAttendus, $"PROC_ORDOJC, les filtres des lignes 1295041 et 1295049 : « {filtresLus} » (attendu « {FiltresAttendus} »)");
     // La recherche (« groupées par PC ou par juge-commissaire ») : une PC, un juge du cabinet, un texte -- chacun avec son jumeau.
     async Task<string> ChercherOrdojc(string? texte, params (string Critere, string Valeur)[] criteres)
     {

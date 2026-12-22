@@ -351,12 +351,14 @@ export interface EtatEcranVue { code: string; libelle: string; icone: string }
 export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: ChampEcranVue[] }
 /** Une ligne ; valeurs : ses cellules dans l'ordre des colonnes (Referentiel, Etat), vide si le descripteur n'en donne pas. */
 /** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
-/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies). */
+/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies).
+ *  filtres : ce que la ligne donne aux filtres, par colonne -- un critere du descripteur ou « Nature » (LigneLue.Filtres, facettes.ts). */
 export interface LigneEcranVue {
   piecesLrar?: readonly ('PreuveDepot' | 'AvisReception')[] | null
   nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
   erreur?: string | null
   saisies?: Record<string, string>
+  filtres?: Record<string, string>
 }
 
 // ---- La visionneuse d'affaire ----

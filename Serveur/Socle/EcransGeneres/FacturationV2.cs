@@ -1857,6 +1857,62 @@ internal static class FacturationV2
                 clientCree is null ? null : idClient, null);
     }
 
+    /// <summary>Le commentaire de facturation d'une instance (Instance.CommentaireFacturation, Instance.cs:380-387) : « role nom courant », ou le
+    /// role colle au nom courant vide de RIG v2 quand l'instance n'a pas de partie.</summary>
+    internal static string CommentaireInstance(string role, string nomCourant)
+        => nomCourant.Trim().Length == 0 || nomCourant.Contains("Aucune partie saisie", StringComparison.Ordinal)
+            ? role + SauvegardeInstanceV2.NomCourantVide : $"{role} {nomCourant}".Trim();
+
+    /// <summary>Le reglage de l'edition de la facture d'une demande facturee hors depot (GenererEditionFacture).</summary>
+    internal const string ReglageFactureDemande = "LOT2_FACTURE";
+
+    /// <summary>
+    /// L'edition « Facture » de la facture d'une demande sur une instance (GenererEditionFacture, Rig_Etape_Facture\OPE_FACTU_GESTCOM.cs:1555-1577,
+    /// appelee :1546-1548 en mode « Facturer ») : le reglage <see cref="ReglageFactureDemande"/>, RIG_LOT_UN, « Facture », source INSTANCE (son
+    /// numero source), libelle source = le nom de la demande, imprimee, destinataire le client facture (ENTITE : son id, ses nom et prenom, son
+    /// adresse), numeros « role repertoire ». Mesure RIG_DEV (22/12/2026) sur les MJUD facturees depuis 2025 : FACT_3_IMP sur 24 des 24 factures
+    /// hors JROP (JRREF 11, JRPC 7, JRCT 3, JRJC 2, JRIP 1), sur 650 des 681 JROP depuis 12/2025 (OrdonnancesPresidentV2, constat (b)). Sert au
+    /// geste par lot des ordonnances (OrdonnancesPresidentV2) et a la fiche « Modifier une instance » (EcrivainInstanceJudiciaire). Rend son
+    /// compte rendu ; sans le reglage dans la base du greffe, aucune edition, comme RIG v2.
+    /// </summary>
+    internal static async Task<string> EditionFactureInstanceAsync(GesteEnCours geste, int idInstance, int idDemande, string numeroDemande,
+        string numeroFacture, int? idClient, ClientChoisi client, CancellationToken ct)
+    {
+        if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
+            return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
+        string nomDemande = "", numeros = "";
+        string? numeroSource = null;
+        await using (var r = await geste.LireAsync("""
+            SELECT d.DMND_NOM, d.DMND_LES_NUMEROS, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
+            FROM v2.DEMANDE AS d WHERE d.DMND_ID_DMND = @d
+            """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@i", idInstance)))
+            if (await r.ReadAsync(ct))
+                (nomDemande, numeros, numeroSource) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_LES_NUMEROS"),
+                                                       FormeLigne.Texte(r, "NumeroSource") is { Length: > 0 } s ? s : null);
+        var designation = string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Select(x => x.Trim()).Where(x => x.Length > 0));
+        var adresse = await AdresseClientAsync(geste, id, ct);
+        var e = new EditionsEvenementV2.Edition
+        {
+            Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
+            LibelleImpose = "Facture", Impression = true, SansListeDestinataires = true, LibelleSource = nomDemande,
+        };
+        e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
+        e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
+        e.Colonnes["DMNED_IMPRESSION"] = true;
+        e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
+        e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = null;
+        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = id.ToString(CultureInfo.InvariantCulture);
+        e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
+        e.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse?.Bloc is { Length: > 0 } bloc ? bloc : null;
+        e.Colonnes["DMNED_LES_NUMEROS"] = numeros.Length > 0 ? numeros : null;
+        e.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+        {
+            ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, ReglageFactureDemande, ct), ["NUM_DEMANDE"] = numeroDemande,
+        });
+        await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
+        return $"édition « Facture » de la facture n°{numeroFacture} à {designation} dans la file des éditions";
+    }
+
     /// <summary>
     /// Le controle de <see cref="FacturerInstanceAsync"/>, joue AVANT la premiere ecriture du geste (rien n'est ecrit) : les memes articles
     /// tarifes de la meme facon pour le meme client. Rend le motif d'une facture que RIG v2 n'aurait pas pu creer (« Tentative d'ajout d'un

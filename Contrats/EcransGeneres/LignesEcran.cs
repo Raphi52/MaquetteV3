@@ -153,6 +153,15 @@ public sealed record LigneLue(string Nom, string Precisions, string Groupe, stri
     /// SIREN du dossier d'un depot, son origine. Vide : l'ecran lit le numero que la ligne montre. Lot 19 du plan-0b5d53ce (04/12/2026) : le
     /// DCA ne montre que le SIREN, cocher ses dossiers n'apportait pas leur numero de gestion.</summary>
     public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Ce que la ligne donne aux filtres de l'ecran, par colonne (web/src/ecrans/formes/facettes.ts) : sa valeur pour un critere du
+    /// descripteur, au libelle pres (sa colonne la montre sous le champ du critere), ou sa <see cref="NatureFiltre"/>. Vide : l'ecran lit ses
+    /// natures dans les precisions (les morceaux sans chiffre). Lot 5 du plan-2e5c5f29 (22/12/2026) : la PC et le juge-commissaire d'une
+    /// contestation (PROC_ORDOJC) tombaient en « Nature », leurs filtres restaient vides.</summary>
+    public IReadOnlyDictionary<string, string> Filtres { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>La colonne « Nature » des <see cref="Filtres"/>.</summary>
+    public const string NatureFiltre = "Nature";
 }
 
 /// <summary>La reponse de <see cref="RoutesEcransGeneres.Lignes"/>.</summary>
