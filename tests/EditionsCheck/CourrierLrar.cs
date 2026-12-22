@@ -174,6 +174,7 @@ internal static partial class Programme
         await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "../../../../../Base/migrations/REC-018_pli-ordonnance.sql")));
         await Sql("CREATE SCHEMA commun");
         await Sql("CREATE SCHEMA ref");
+        await Sql("CREATE SCHEMA edi");   // les versions des modeles ecrites dans la V3 (EDI-075), que la fabrication du courrier cherche d'abord
         await Sql("CREATE SCHEMA pcol");   // les audiences et les appels (PCOL-001, lot 6 du plan-ed72ac5b), lus par le flux judiciaire
         // Le greffe de la base : ref.InformationGreffe (REF-001, rempli par l'import du domaine des referentiels), recopie pour etre change.
         await Sql($"""
@@ -193,6 +194,7 @@ internal static partial class Programme
             WHERE (s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS'))
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
+               OR (s.name='edi' AND t.name='VersionModele')
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
                OR (s.name='rec' AND t.name='Client') OR s.name='rcs';
             -- L'extraction résout aussi les références par nom de table. Une seule
@@ -279,13 +281,14 @@ internal static partial class Programme
                 THROW 51004,'Passage en P interrompu par le test',1;
             """);
         var refus = false;
-        try { await envoi.PasserAsync(e.Creation, default); }
-        catch (SqlException ex) when (ex.Number == 51004) { refus = true; }
+        var lu = "";
+        try { lu = "aucune erreur : " + string.Join(" ; ", (await envoi.PasserAsync(e.Creation, default)).Attente); }
+        catch (SqlException ex) { refus = ex.Number == 51004; lu = ex.Message; }
         Exiger(refus && await Nombre("""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
               AND NOT EXISTS (SELECT 1 FROM v2.GROUPE_IMPRESSION) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
             """) == 1 && await Nombre("SELECT COUNT(*) FROM v2.GED_RIG") == ressources,
-            "LRAR : échec après archivage remonté, demande en C, aucune archive ni groupe orphelin");
+            $"LRAR : échec après archivage remonté, demande en C, aucune archive ni groupe orphelin{(refus ? "" : $" ({lu})")}");
         await Sql("DROP TRIGGER v2.RefusPassageP");
         // La validation du témoin suit la création de 1 013 secondes. Au premier
         // passage le DOC et son PDF sont durables, le délai de remise court encore.

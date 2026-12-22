@@ -119,7 +119,7 @@ numéro de la mention, plus celui du texte.
 | La page et le Kbis | ![avant](registre/avant-dossier.png) | ![après](registre/apres-dossier.png) | 1 |
 | Ses mentions | ![avant](registre/avant-mentions.png) | ![après](registre/apres-mentions.png) | 13 |
 
-Ces points sont sur l'arrondi des cadres, aucun sur un texte.
+Ces points sont sur l'arrondi des cadres, aucun sur un texte. Revu après la réunion avec `main` : même Kbis, mêmes 3 805 champs, mêmes 313 pièces.
 
 **Les bancs**, rejoués après la réunion avec `main` (efa8090c, 22/12/2026) :
 
@@ -128,7 +128,9 @@ Ces points sont sur l'arrondi des cadres, aucun sur un texte.
 | ImportCheck, ModeleV3Check, ReecritureCheck, SansV2Check, LecturesV2Check | verts, code 0 |
 | EcransGeneresBaseCheck (13 248 contrôles), EcransMainBaseCheck (757), CommandesWebCheck (672), ServeurCheck, GedCheck | verts, code 0 |
 | Les sept AnalyseDca\*, EditionsMoteur, EditionsGed, EditionsSuivi, EditionsChronologique, EditionsEnvoi, EditionsExploitation, EditionsImpression | verts, code 0 |
-| Les huit Transverse\*, Recopie\*, CompleterCopie, Copie, PlanTravail, NouvelAccueil, MenuGestes, ModelesCourriers, SaisiesGardees | verts, code 0 |
+| Les dix Transverse\*, Recopie\*, CompleterCopie, Copie, PlanTravail, NouvelAccueil, MenuGestes, ModelesCourriers, SaisiesGardees | verts, code 0 |
+| TemoinsCheck | vert, code 0 : 2 038 réponses, 27 écarts inscrits, aucun inutile |
+| EditionsCheck | toutes ses sections vertes (1 352 contrôles), sauf « courrier LRAR » : 77 contrôles verts et un « délai de conversion dépassé », le poste saturé le soir du 22/12. À rejouer au calme |
 | ParcoursCompletCheck | rouge : 27 écrans, **ceux de `main` moins deux** (les deux lignes « Commandes web » sont réparées) |
 | EchangesCheck | rouge sur trois points, **les mêmes sur `main`** : les annonces d'une créance (RIG v2 du 13/11 pas encore reproduit) et le témoin des retours La Poste, qui ne se compile plus avec ces sources |
 
