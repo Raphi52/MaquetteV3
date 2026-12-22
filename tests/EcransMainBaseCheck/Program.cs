@@ -891,7 +891,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
                                 CategorieLibelle: "Depots actes banc", Abrege: "PVAG", Description: "Proces-verbal du banc", Demat: true, SansDocument: false }
            && actes.Lignes[0].DateDepot == new DateTime(2020, 5, 4) && actes.Lignes[0].DateActe == new DateTime(2020, 4, 30),
         "actes : designation, abrege (synonyme), description de l'abrege a defaut, demat (un flux DAS sur l'action)");
-    Exiger(actes.Categories.Select(k => k.Code).SequenceEqual(["A64", "C64"]),
+    Exiger(actes.Categories.Where(k => k.Libelle.Length > 0).Select(k => k.Code).SequenceEqual(["A64", "C64"]),   // sans libelle : un code pose par LiensDuJeu
         $"actes : les categories hors comptes annuels, par libelle ({string.Join(",", actes.Categories.Select(k => k.Code))})");
     Exiger((await Ids(Actes(numero: "D641022"))).SequenceEqual([1641033]),
         "actes : un numero leve le plancher de 2014 a 1954 (OPE_RESULTAT.cs:500-501)");
@@ -919,7 +919,7 @@ var acBase = await EcranActes.TrouverAsync(client, Greffe, CritActes());
 Exiger(acBase is { Mode: "serveur", Total: 1, Message: EcranActes.NoteBase }
        && acBase.Lignes[0] is { Rang: 1, Dossier: "2010B64101", Depot: "D641021", Denomination: "ACTES ALPHA SAS", CategorieLisible: "Depots actes banc",
                                 Abrege: "PVAG", Depose: "04/05/2020", Acte: "30/04/2020", Cloture: "", Demat: true, Anomalie: "", Numerisable: true }
-       && acBase.Categories.Length == 2,
+       && acBase.Categories.Count(c => c.Libelle is "Depots actes banc" or "Ordonnances banc") == 2,
     "pont Actes branche : les actes de la base, la note dit ce que la liste montre");
 var acSansDoc = await EcranActes.TrouverAsync(client, Greffe, CritActes(sansDocument: true));
 Exiger(acSansDoc.Lignes is [{ Depot: "D641025", Numerisable: false }], "pont Actes : la case « non numerisables » part a la base");

@@ -159,8 +159,8 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''<referenceClient>CLI-SONDE-7</referenceClient><coordonneesLivraison><adresseLigne1>ETUDE SONDE LOT7</adresseLigne1>''
                     + ''<adresseLigne2>3 PLACE DE LA SONDE</adresseLigne2><codePostal>38000</codePostal><bureauDistributeur>GRENOBLE</bureauDistributeur>''
                     + ''<codePays>FR</codePays></coordonneesLivraison><document><identifiantSuiviCommande>SONDE-LOT7-1-1</identifiantSuiviCommande>''
-                    + ''<identifiantDocument><typeDeProduit>FA-CF</typeDeProduit><identifiantProduitSimple><numeroGestion>'' + s.NumeroGestion
-                    + ''</numeroGestion><siren>'' + s.Siren + ''</siren></identifiantProduitSimple></identifiantDocument><nbExemplaires>1</nbExemplaires>''
+                    + ''<identifiantDocument><typeDeProduit>FA-CF</typeDeProduit><identifiantProduitSimple><numeroGestion>'' + CONVERT(varchar(20), s.NumeroGestion)
+                    + ''</numeroGestion><siren>'' + CONVERT(varchar(9), s.Siren) + ''</siren></identifiantProduitSimple></identifiantDocument><nbExemplaires>1</nbExemplaires>''
                     + ''</document></documentParIdentifiantCommande>'' AS varbinary(max))
         FROM rcs.Dossier AS s JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
@@ -175,7 +175,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''<referenceClient>CLI-SONDE-19</referenceClient><coordonneesLivraison><adresseLigne1>ETUDE SONDE LOT19</adresseLigne1>''
                     + ''<adresseLigne2>12 RUE DE LA SONDE</adresseLigne2><codePostal>38000</codePostal><bureauDistributeur>GRENOBLE</bureauDistributeur>''
                     + ''<codePays>FR</codePays></coordonneesLivraison><document><identifiantSuiviCommande>SONDE-LOT19-1-1</identifiantSuiviCommande>''
-                    + ''<identifiantDocument><typeDeProduit>ET-CP</typeDeProduit><identifiantPrivilegeNantissement><siren>'' + s.Siren + ''</siren>''
+                    + ''<identifiantDocument><typeDeProduit>ET-CP</typeDeProduit><identifiantPrivilegeNantissement><siren>'' + CONVERT(varchar(9), s.Siren) + ''</siren>''
                     + ''<nomDenoRequisition>DEBITEUR SONDE</nomDenoRequisition><typePrivilege>01</typePrivilege><typePrivilege>02</typePrivilege>''
                     + ''<typePrivilege>10</typePrivilege><typePrivilege>20</typePrivilege><typePrivilege>29</typePrivilege>''
                     + ''</identifiantPrivilegeNantissement></identifiantDocument><nbExemplaires>1</nbExemplaires></document></documentParIdentifiantCommande>''

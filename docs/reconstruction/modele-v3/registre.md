@@ -74,7 +74,20 @@ Lecture seule, 22/12/2026.
   condition convertie, « Relances » et « Injonctions » des comptes annuels seraient tombées en erreur, et aucun banc ne les jouait. Deux gestes de
   `Jeux/Apres/PROC_SURV.gestes` les tiennent maintenant.
 
+**Le registre chronologique** (écran arrivé de `main` pendant le lot) reconnaît une formalité déjà certifiée par RIG v2 à son lien vers le registre
+authentique (`INSRC_ID_RGAUT`), que `modele-cible.tsv` disait sans lecteur. La colonne est donc gardée : `rcs.InscriptionRegistre.IdRegistreAuthentique`. Sans
+elle, les 563 955 formalités déjà certifiées de RIG_DEV auraient été proposées une seconde fois.
+
 Pour un lot suivant : chercher les trois avant de déclarer une colonne sans lecteur, et relancer `v2\.<TABLE>` sur tout le code après la conversion.
+
+### Rapprocher, dissocier, corriger une entreprise
+
+Ces gestes sont arrivés de `main` pendant le lot, écrits sur l'ancienne table des entreprises. Ils travaillent maintenant sur les personnes et leurs noms
+(`Serveur/Socle/EcransGeneres/PersonnesRcs.cs`). Mêmes refus et mêmes reports que RIG v2, avec trois différences à valider :
+
+- **rapprocher** : les noms de l'entreprise rapprochée deviennent d'anciens noms de la gardée ; son ancien numéro y mène ;
+- **corriger** : un nom de plus. Les dossiers prennent le nouveau ; une procédure ou une partie déjà écrite garde celui de sa date (RIG v2 la renommait) ;
+- **SIREN** : une seule personne le porte. Quand deux fiches au même SIREN sont rapprochées, la gardée le prend.
 
 ## 5. Le contrôle
 
@@ -121,6 +134,10 @@ BANCS
   `ETAT_TRANSMISSION` des actions, les états INPI du dossier. La V3 les écrivait sans jamais les relire.
 - **Lignes saisies à la main dans la base de développement.** RIG v2 ne les connaît pas, l'import ne les reprend pas : 4 dossiers (2026B00891 à 2026B00894),
   25 dépôts, 21 exercices, 267 actions, 7 mentions. Elles restent dans `rec.*` et `v2.*`, mais plus à l'écran.
+
+- **Un code qu'un jeu d'essai pose hors de sa liste** (`rcs` ou `ref`) y entre inactif, par `LiensDuJeu` ; un jeu qui veut son libellé l'écrit.
+- **Lectures arrivées avec un autre plan** : `tests/LecturesV2Check/inscrites.tsv`, une ligne par lecture avec son commit. Trois sont marquées « À REPRENDRE » :
+  leur domaine est déjà au modèle cible (`ref.Commune`, `soc.Reglage`, et les alertes d'un agent, qui n'ont pas de table neuve).
 
 ## 7. Ce qui reste
 

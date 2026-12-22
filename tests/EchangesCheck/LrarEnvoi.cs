@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Base;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,7 +52,7 @@ internal static class BancEnvoiLrar
         var a = Pdf(3);
         var b = Pdf(1);
         await Sql(Tables);
-        await Sql(Jeu, ("@a", a), ("@b", b));
+        await LiensDuJeu.PoserAsync(baseTest.Connexion, () => Sql(Jeu, ("@a", a), ("@b", b)));
         var inactif = new EnvoiLrar(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             [RetoursLrarLaPoste.CleGreffes] = greffe, [RetoursLrarLaPoste.CleBasePlieuse] = baseTest.Connexion
