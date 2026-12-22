@@ -38,8 +38,11 @@
 // le champ « Aller a une annonce… » (Ctrl K) de la tete : meme etat, memes colonnes comparees,
 // retire du panneau de gauche (decision du plan, lot 2). « Effacer » le vide toujours. Criteres, retard surligne
 // et clic qui ouvre le dossier ne changent pas.
+//
+// Rien ne se remplit ici : onglet, criteres et lignes cochees sont des reperes (useRepere, web/README.md), ils ne retiennent pas l'ecran seuls.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import type { ContexteDossierVue } from '../plan/types'
@@ -112,15 +115,15 @@ export interface ProprietesEcranBodacc {
 }
 
 export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBodacc) {
-  const [aEnvoyer, setAEnvoyer] = useState(true)
-  const [critNumBord, setCritNumBord] = useState('')
-  const [critNumFact, setCritNumFact] = useState('')
+  const [aEnvoyer, setAEnvoyer] = useRepere('à envoyer', true)
+  const [critNumBord, setCritNumBord] = useRepere('bordereau', '')
+  const [critNumFact, setCritNumFact] = useRepere('facture', '')
 
   // Ouvert depuis une affaire : ses annonces, par son numero dans « Num annonce / dossier ».
-  const [critTexte, setCritTexte] = useState(dossier?.numero ?? '')
-  const [critType, setCritType] = useState('')
-  const [critDu, setCritDu] = useState('')
-  const [critAu, setCritAu] = useState('')
+  const [critTexte, setCritTexte] = useRepere('annonce cherchée', dossier?.numero ?? '')
+  const [critType, setCritType] = useRepere('type', '')
+  const [critDu, setCritDu] = useRepere('du', '')
+  const [critAu, setCritAu] = useRepere('au', '')
   // null tant que le pont n'a pas repondu : sans la date du jour, on ne sait pas
   // quelle annonce est en retard, et les lignes attendent plutot que de le taire.
   const [vue, setVue] = useState<VueBodacc | null>(null)
@@ -155,10 +158,11 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
     return q
   }
   const trouvees = filtrees(aEnvoyer)
-  const selection = useSelectionListe(aujourdhui === null ? [] : trouvees.map((l) => l.numAnnonce))
+  const selection = useSelectionListe(aujourdhui === null ? [] : trouvees.map((l) => l.numAnnonce),
+    { tenues: useRepere<ReadonlySet<string>>('annonces cochées', new Set()), etablie: vue !== null })
   const cochees = aujourdhui === null ? [] : trouvees.filter((l) => selection.estCochee(l.numAnnonce))
   // La ligne depliee de « deja envoye » (une a la fois).
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  const [ouverte, setOuverte] = useRepere<string | null>('annonce dépliée', null)
 
   const estEnRetard = (l: Annonce) => !l.envoyee && aujourdhui !== null && l.prevueEnvoi !== '' && l.prevueEnvoi < aujourdhui
   const enRetard = trouvees.filter(estEnRetard).length
@@ -167,7 +171,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
   const periode = vue?.periode ? ` · envoi ${vue.periode}` : ''
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche BODACC</div>

@@ -13,13 +13,18 @@
 //  - un PASSAGE COMMUN (un paragraphe que d'autres modeles portent aussi) modifie se change, au choix de l'agent, dans ce courrier ou dans tous ;
 //  - l'ESSAI remplit la lettre avec les derniers vrais courriers du modele et dit ce qui cloche (champ vide, adresse trop longue, page de plus) ;
 //  - chaque enregistrement est une VERSION, qu'on retablit.
+//
+// LE PROGRAMME ROUVERT (plan-faba250a, lot 6, 22/12/2026) : la lettre en cours revient avec ses changements. Seuls les passages changes sont gardes
+// (modelesCourriers/reprise.ts), reposes sur la derniere version du modele : ce qu'un collegue y a enregistre entre-temps reste.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { Editeur, dessinerLettre, type ChampAPoser, type MenuChamps, type StyleAuCurseur } from './modelesCourriers/editeur'
-import { plier, resume, type Changements } from './modelesCourriers/modele'
+import { lireModele, plier, reperesEntiers, resume, type Changements } from './modelesCourriers/modele'
 import { preparerPolices, zonesTropPleines, type Feuille } from './modelesCourriers/page'
+import { appliquer, comparer, couper, reunir, type LettreGardee } from './modelesCourriers/reprise'
 
 interface ModeleResume { code: string; libelle: string; editions: number; version: number; modifieLe: string | null }
 interface Version { numero: number; auteur: string; le: string | null; resume: string }
@@ -131,22 +136,25 @@ const Css = `
 
 export function EcranModelesCourriers() {
   const [vue, setVue] = useState<Vue | null>(null)
-  const [recherche, setRecherche] = useState('')
+  const [recherche, setRecherche] = useRepere('recherche', '')
   const [modele, setModele] = useState<Modele | null>(null)
   const [ouverture, setOuverture] = useState<string | null>(null)
   const [enAttente, setEnAttente] = useState<string | null>(null)
-  const [edition, setEdition] = useState<number | null>(null)
+  const [edition, setEdition] = useRepere<number | null>('dossier de la lettre', null)
   const [lettre, setLettre] = useState<Lettre | null>(null)
   const [communs, setCommuns] = useState<ReadonlyMap<number, number>>(new Map())
   const [ecarts, setEcarts] = useState<Changements | null>(null)
+  /** Ce que l'agent a change dans la lettre ouverte : une seule a la fois. */
+  const [gardee, setGardee] = useBrouillon<LettreGardee | null>('lettre', null)
+  const finDeSaisie = useFinDeSaisie()
   const [pages, setPages] = useState(1)
   const [fois, setFois] = useState(1)
   const [menu, setMenu] = useState<MenuChamps | null>(null)
   const [choix, setChoix] = useState(0)
   const [style, setStyle] = useState<StyleAuCurseur>(Sans)
   const [gestes, setGestes] = useState({ annuler: false, retablir: false })
-  const [onglet, setOnglet] = useState<Onglet>('modeles')
-  const [repere, setRepere] = useState(false)
+  const [onglet, setOnglet] = useRepere<Onglet>('onglet', 'modeles')
+  const [repere, setRepere] = useRepere('repères affichés', false)
   const [finale, setFinale] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [confirmer, setConfirmer] = useState(false)
@@ -170,6 +178,10 @@ export function EcranModelesCourriers() {
   const demande = useRef(0)
   /** La version remise dans la lettre et son texte : enregistree sans autre changement, la nouvelle version dit d'ou elle vient. */
   const remise = useRef<{ numero: number; corps: string } | null>(null)
+  /** Le modele tel que l'editeur l'a ouvert, en morceaux : ce a quoi la saisie se compare. */
+  const depart = useRef<string[]>([])
+  /** La saisie a reposer sur le modele qu'on ouvre ; <c>ancienne</c> : le texte sur lequel elle a ete ecrite, quand une version l'a suivi. */
+  const aReprendre = useRef<{ gardee: LettreGardee; ancienne: string | null } | null>(null)
 
   // ------------------------------------------------------------------ la liste et l'ouverture
 
@@ -179,21 +191,29 @@ export function EcranModelesCourriers() {
       .then((v) => {
         if (!vivant) return
         setVue(v)
-        const premier = v.modeles[0]
-        if (premier) void ouvrir(premier.code)
+        const premier = gardee?.code ?? v.modeles[0]?.code
+        if (premier) void ouvrir(premier, gardee)
       })
       .catch(() => { if (vivant) setVue({ mode: 'erreur', message: 'Les modèles n’ont pas pu être lus.', modeles: [] }) })
     return () => { vivant = false }
     // Une seule fois, a l'ouverture de l'ecran.
   }, [])
 
-  async function ouvrir(code: string) {
+  /** <c>reprise</c> : la saisie revenue a reposer sur ce modele. Sans elle, ouvrir un modele oublie les changements du precedent. */
+  async function ouvrir(code: string, reprise: LettreGardee | null = null) {
     setEnAttente(null)
     setOuverture(code)
     setMessage(null)
     try {
       const [r] = await Promise.all([appeler<{ message: string | null; modele: Modele | null }>('EcranModelesCourriers.Modele', code, null), preparerPolices()])
       if (!r.modele) { setMessage(r.message ?? 'Ce modèle n’a pas pu être ouvert.'); return }
+      const ancienne = reprise && reprise.version !== r.modele.version
+        ? (await appeler<{ modele: Modele | null }>('EcranModelesCourriers.Modele', code, reprise.version)).modele : null
+      if (reprise && reprise.version !== r.modele.version && !ancienne) {
+        setMessage(`Vos changements portaient sur la version ${reprise.version}, qui ne se relit plus : la lettre est celle de la version ${r.modele.version}.`)
+      }
+      aReprendre.current = reprise && (reprise.version === r.modele.version || ancienne) ? { gardee: reprise, ancienne: ancienne?.corps ?? null } : null
+      if (!reprise) setGardee(null)
       remise.current = null
       setLettre(null)
       setCommuns(new Map())
@@ -201,7 +221,8 @@ export function EcranModelesCourriers() {
       setEssais(null)
       setConfirmer(false)
       setFinale(false)
-      setEdition(r.modele.dossiers[0]?.edition ?? null)
+      const { dossiers } = r.modele
+      setEdition((avant) => (reprise && dossiers.some((d) => d.edition === avant) ? avant : dossiers[0]?.edition ?? null))
       setModele(r.modele)
       void appeler<{ paragraphe: number; modeles: number }[]>('EcranModelesCourriers.Passages', code)
         .then((p) => setCommuns(new Map((p ?? []).map((x) => [x.paragraphe, x.modeles]))))
@@ -215,7 +236,7 @@ export function EcranModelesCourriers() {
 
   const choisirModele = (code: string) => {
     if (code === modele?.code) return
-    if (ecarts) setEnAttente(code)
+    if (ecarts || gardee) setEnAttente(code)
     else void ouvrir(code)
   }
 
@@ -233,9 +254,59 @@ export function EcranModelesCourriers() {
       const c = e.changements()
       const rien = c.modifies.length === 0 && c.retires.length === 0 && c.ajoutes === 0
       setEcarts(rien ? null : c)
+      garderVif.current(rien ? null : e)
       e.marquer(vif.current.communs, c.modifies)
     }, 150)
   }, [])
+
+  /** Range ce que l'agent a change (null : plus rien). */
+  const garder = (e: Editeur | null) => {
+    if (!modele) return
+    if (!e) { setGardee(null); return }
+    const corps = e.corps()
+    setGardee({
+      code: modele.code, version: modele.version, morceaux: depart.current.length, changements: comparer(depart.current, couper(corps)), rangs: e.rangs(),
+      ...(remise.current?.corps === corps ? { remise: remise.current.numero } : {}),
+    })
+  }
+  const garderVif = useRef(garder)
+  garderVif.current = garder
+
+  /** Repose la saisie revenue sur le modele que l'editeur vient d'ouvrir ; rend ce que l'agent doit savoir, et false si elle n'a
+   *  pas pu l'etre : elle reste alors gardee, tant que l'agent ne change rien. */
+  const reprendre = (e: Editeur, m: Modele, { gardee: g, ancienne }: { gardee: LettreGardee; ancienne: string | null }): [posee: boolean, dit: string | null] => {
+    const images = table(m.images)
+    const actuel = depart.current
+    let base = actuel
+    if (ancienne !== null) {
+      // Le texte d'alors, ecrit par le meme chemin que celui d'aujourd'hui : les deux se comparent.
+      e.ouvrir(ancienne, images, m.peutModifier)
+      base = couper(e.corps())
+      e.ouvrir(m.corps, images, m.peutModifier)
+    }
+    if (base.length !== g.morceaux) {
+      return [false, 'Vos changements n’ont pas pu être reposés sur cette lettre : elle est montrée telle qu’elle est enregistrée.']
+    }
+    const mien = appliquer(base, g.changements).join('')
+    if (ancienne === null) {
+      e.ouvrir(mien, images, m.peutModifier, true, g.rangs)
+      if (g.remise !== undefined) remise.current = { numero: g.remise, corps: e.corps() }
+      return [true, null]
+    }
+    const { changements, croises } = reunir(g.changements, comparer(base, actuel))
+    const reuni = appliquer(base, changements).join('')
+    const lu = lireModele(reuni)
+    if (!reperesEntiers(lu.corps, lu.jetons)) {
+      e.ouvrir(mien, images, m.peutModifier, true)
+      return [true, `La version ${m.version} a été enregistrée entre-temps et ne se réunit pas à vos changements : la lettre montre VOTRE texte, sans elle. `
+        + 'Comparez dans « Versions » avant d’enregistrer.']
+    }
+    e.ouvrir(reuni, images, m.peutModifier, true)
+    return [true, `La version ${m.version} a été enregistrée entre-temps : vos changements y sont reposés.`
+      + (croises ? ' Elle change aussi un passage que vous aviez changé : votre texte y est gardé, comparez avant d’enregistrer.' : '')]
+  }
+  const reprendreVif = useRef(reprendre)
+  reprendreVif.current = reprendre
 
   useLayoutEffect(() => {
     const h = hote.current
@@ -249,8 +320,16 @@ export function EcranModelesCourriers() {
     })
     editeur.current = e
     e.ouvrir(modele.corps, table(modele.images), modele.peutModifier)
+    depart.current = couper(e.corps())
     setPages(e.pages)
     setGestes({ annuler: false, retablir: false })
+    const revenue = aReprendre.current
+    aReprendre.current = null
+    if (revenue) {
+      const [posee, dit] = reprendreVif.current(e, modele, revenue)
+      if (dit) setMessage(dit)
+      if (posee) relire()
+    }
     return () => {
       e.detruire()
       editeur.current = null
@@ -379,6 +458,8 @@ export function EcranModelesCourriers() {
         { code: modele.code, base: modele.derniere, corps: e.corps(), resume: resumeDe(ecarts), communs: aussi })
       if (r.ok) {
         const garde = edition
+        setGardee(null)
+        finDeSaisie()
         await ouvrir(modele.code)
         setEdition(garde)
         setVue((v) => (v ? { ...v, modeles: v.modeles.map((m) => (m.code === modele.code ? { ...m, version: r.version?.numero ?? m.version } : m)) } : v))
@@ -408,6 +489,7 @@ export function EcranModelesCourriers() {
     if (!modele || !editeur.current) return
     editeur.current.ouvrir(modele.corps, table(modele.images), modele.peutModifier)
     setEcarts(null)
+    setGardee(null)
     setConfirmer(false)
     relire()
     void rafraichir(modele, edition)
@@ -527,7 +609,7 @@ export function EcranModelesCourriers() {
   )
 
   return (
-    <div className="rig-proc__corps rig-mc">
+    <div className="rig-proc__corps rig-mc" data-saisie-tenue="">
       <style>{Css}</style>
 
       <section ref={cadre} className="rig-zone rig-panneau rig-mc-zone" aria-label="La lettre">

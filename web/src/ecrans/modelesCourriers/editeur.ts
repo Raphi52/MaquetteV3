@@ -83,8 +83,9 @@ export class Editeur {
 
   // ---------------------------------------------------------------- le document
 
-  /** Ouvre un texte : celui du modele (il devient le depart des comparaisons), ou une version retablie (<c>garderDepart</c>). */
-  ouvrir(corps: string, images: ReadonlyMap<string, string>, modifiable: boolean, garderDepart = false) {
+  /** Ouvre un texte : celui du modele (il devient le depart des comparaisons), ou une version retablie, une saisie revenue (<c>garderDepart</c>) ;
+   *  <c>rangs</c> : ceux que ses paragraphes avaient (<see>rangs()</see>). */
+  ouvrir(corps: string, images: ReadonlyMap<string, string>, modifiable: boolean, garderDepart = false, rangs?: readonly (number | null)[]) {
     const lu = lireModele(corps)
     if (garderDepart) this.adopter(lu.corps, lu.jetons)
     else this.jetons = lu.jetons
@@ -93,7 +94,7 @@ export class Editeur {
     // Le curseur ne doit pas entrer dans une tabulation : ce qu'on y taperait ne se verrait pas.
     this.f.corps.querySelectorAll('[style*="mso-tab-count"]').forEach((t) => t.setAttribute('contenteditable', 'false'))
     this.entier = reperesEntiers(this.f.corps, this.jetons)
-    if (garderDepart) this.rapprocher()
+    if (garderDepart) { if (!this.poserRangs(rangs)) this.rapprocher() }
     else {
       this.depart = paragraphes(this.f.corps, this.jetons)
       this.photos = []
@@ -125,6 +126,28 @@ export class Editeur {
       p.setAttribute('data-rv-p', String(libres[i]![0]))
       libres.splice(0, i + 1)
     }
+  }
+
+  private blocs(): Element[] {
+    return Array.from(this.f.corps.querySelectorAll('p, li')).filter((e) => !e.closest('[data-rv-ajout]'))
+  }
+
+  /** Le rang de chaque paragraphe dans la version de depart, et 0 pour un point de liste qui y etait ; null : ajoute par l'agent. */
+  rangs(): (number | null)[] {
+    return this.blocs().map((e) => (e.localName === 'li' ? (e.hasAttribute('data-rv-l') ? 0 : null)
+      : e.hasAttribute('data-rv-p') ? Number(e.getAttribute('data-rv-p')) : null))
+  }
+
+  private poserRangs(rangs: readonly (number | null)[] | undefined): boolean {
+    const blocs = this.blocs()
+    if (rangs?.length !== blocs.length) return false
+    blocs.forEach((e, i) => {
+      const attribut = e.localName === 'li' ? 'data-rv-l' : 'data-rv-p'
+      const rang = rangs[i]
+      if (rang === null || rang === undefined) e.removeAttribute(attribut)
+      else e.setAttribute(attribut, attribut === 'data-rv-l' ? '' : String(rang))
+    })
+    return true
   }
 
   /** La lettre remplie par le serveur avec le dossier choisi (null : sans dossier, les champs montrent leur nom). */
