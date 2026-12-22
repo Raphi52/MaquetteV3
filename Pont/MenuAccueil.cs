@@ -497,9 +497,9 @@ public static class MenuAccueil
         new("Premiers pas",                      "les gestes principaux de la V3",          "PROC_PREMIERS_PAS"),
         new("Ancienne touche, nouvelle touche",  "les raccourcis de l'ancien RIG",          "PROC_TOUCHES"),
         new("Messagerie",                        "les envois automatiques",                 "PROC_GESTEMAIL"),
-        // Ecran NEUF de la V3, EN ESSAI (demande du 21/12/2026, conv-3050) : modifier le texte des courriers sans Word -- champs en pastilles,
-        // passage commun a plusieurs modeles, essai sur des dossiers, versions. Rien n'est ecrit en base (web/src/ecrans/EcranModelesCourriers.tsx).
-        new("Modèles de courriers",              "modifier un courrier sans Word (essai)",  "PROC_MODELES_COURRIERS"),
+        // Ecran NEUF de la V3 (demande du 21/12/2026, conv-3050 ; branche sur les modeles du greffe le 22/12, conv-3072) : modifier les courriers sans Word --
+        // champs du dossier, passage commun a plusieurs modeles, essai sur de vrais dossiers, versions (web/src/ecrans/EcranModelesCourriers.tsx).
+        new("Modèles de courriers",              "modifier un courrier sans Word",          "PROC_MODELES_COURRIERS"),
         // Retire le 03/12/2026, REMIS au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : la date du greffe que prennent les traitements
         // (Pont/EcransGeneres/Configurer.cs ; regles : Serveur/Socle/Reglages/DatesTravail.cs).
         new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),

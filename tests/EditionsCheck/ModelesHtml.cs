@@ -48,7 +48,7 @@ internal static partial class Programme
             if (fluxV2 is null || docV2 is null) { Exiger(false, $"{modele} : RIG_DEV porte le XML et le document de la demande {id}"); continue; }
             var fluxV3 = await FluxModelesHtml.FluxAsync(v3, e, CancellationToken.None, DateTime.Now);
             if (fluxV3 is null) { Exiger(false, $"{modele} : la V3 extrait les données de la demande {id} de SA base (compléter la copie de dev : .\\donnees-dev.ps1 -Completer)"); continue; }
-            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None);
+            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
             if (m is null) { Exiger(false, $"{modele} : la base V3 porte le modèle (v2.MAQUETTE et son archive .ht2)"); continue; }
             Exiger(MoteurModelesHtml.NonRepris(m) is null, $"{modele} : le modèle n'a rien que la V3 ne refait pas ({MoteurModelesHtml.NonRepris(m) ?? "rien"})");
 
@@ -196,7 +196,7 @@ internal static partial class Programme
             cmd.Parameters.AddWithValue("@id", id);
             return new(modele, id, "autre génération", $"type de génération {await cmd.ExecuteScalarAsync()} : pas une fusion HTML (FUSION_RIG)");
         }
-        var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None);
+        var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
         if (m is null) return new(modele, id, "sans modèle", "modèle absent de la base V3 (v2.MAQUETTE ou son archive .ht2)");
         if (MoteurModelesHtml.NonRepris(m) is { } non) return new(modele, id, "non repris", non);
         var flux = await FluxV2Async(v2, id);

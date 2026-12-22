@@ -29,6 +29,7 @@
 // pas des criteres. La fiche, ses controles et l'ouverture ne changent pas.
 
 import { useEffect, useState } from 'react'
+import { useFinDeSaisie } from '../brouillons'
 import { appeler } from '../pont'
 import { dateSaisie, decimalLisible, useNombreSaisi } from '../saisie'
 import {
@@ -143,6 +144,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
     capital.poser(1000)
   }
 
+  const finDeSaisie = useFinDeSaisie()
   async function ouvrir() {
     const r = await appeler<ResultatOuverture>('EcranOuvertureDossier.Ouvrir', {
       origine, siren, dateImmat: dateSaisie(dateImmat ?? ''), denomination,
@@ -151,7 +153,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
     setMessage(r.message)
     setBloquant(r.bloquant)
     setOuverts(r.ouverts)
-    if (!r.bloquant) reinitialiserChamps()
+    if (!r.bloquant) { reinitialiserChamps(); finDeSaisie() }
   }
 
   function viderLaFiche() {

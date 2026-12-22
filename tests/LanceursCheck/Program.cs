@@ -106,7 +106,9 @@ try
     Directory.CreateDirectory(Path.Combine(poste, "scripts"));
     File.WriteAllText(Path.Combine(poste, "RigV3", "donnees-dev.json"), "{\"compte\":\"AGENT.DU.POSTE\"}");
     File.WriteAllText(Path.Combine(poste, "scripts", "hdesk-lancer.ps1"), "throw 'lance'");
-    foreach (var (options, attendu) in new[] { (Array.Empty<string>(), "Passer -Compte"), (["-Compte", "agent.du.poste"], "est l'agent de l'utilisateur") })
+    foreach (var (options, attendu) in new[] { (Array.Empty<string>(), "Passer -Compte"), (["-Compte", "agent.du.poste"], "est l'agent de l'utilisateur"),
+        // Rouvrir (conv-3074, 22/12/2026) garde le serveur de la seance : sans seance ouverte, rien ne se lance ni ne se ferme.
+        (["-Rouvrir"], "Rien a rouvrir"), (["-Plantage"], "se passe avec -Rouvrir") })
     {
         var (code, sortie) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(racine, "verifier-copie.ps1"),
             "-Fil", "banc-lanceurs", "-Autowin", poste, .. options], TimeSpan.FromSeconds(60), new() { ["LOCALAPPDATA"] = poste });

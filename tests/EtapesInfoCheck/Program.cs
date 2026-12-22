@@ -19,6 +19,8 @@ var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../.
 // fermer la session sur l'etat de l'accueil, monter la fiche -- est dans le plan de
 // travail (Pont/PlanTravailVue.cs, depuis le lot 2) et dans sa visionneuse React.
 var planVue = File.ReadAllText(Path.Combine(racine, "Pont/PlanTravailVue.cs"));
+// La session de la fiche vit dans PlanTravailSaisies.cs depuis qu'une modification commencee la garde de cote (22/12/2026, conv-3074).
+var planSaisies = File.ReadAllText(Path.Combine(racine, "Pont/PlanTravailSaisies.cs"));
 var visionneuse = File.ReadAllText(Path.Combine(racine, "web/src/plan/Visionneuse.tsx"));
 var tsx = File.ReadAllText(Path.Combine(racine, "web/src/composants/FicheInformationsDossier.tsx"));
 var pont = File.ReadAllText(Path.Combine(racine, "Pont/FicheInformationsDossier.cs"));
@@ -51,9 +53,11 @@ Exiger(EtapesInfoDossier.Rang("DIRIGEANT") == EtapesInfoDossier.Rang("DIRIGEANT_
     "les dirigeants personnes physiques sont dans la meme etape que les dirigeants");
 
 Exiger(visionneuse.Contains("<FicheInformationsDossier key={d.fiche.session} session={d.fiche.session}")
-       && planVue.Contains("SessionFiche = FicheInformationsDossier.Ouvrir(parametres);")
-       && planVue.Contains("FicheInformationsDossier.Parametrer(SessionFiche, parametres)")
-       && planVue.Contains("FicheInformationsDossier.Fermer(SessionFiche);")
+       && planVue.Contains("if (dossier?.Fiche is null) QuitterSessionFiche();")
+       && planSaisies.Contains("SessionFiche = FicheInformationsDossier.Ouvrir(parametres);")
+       && planSaisies.Contains("FicheInformationsDossier.Parametrer(SessionFiche, parametres)")
+       && planSaisies.Contains("if (FicheInformationsDossier.EnSaisie(session)) FichesDeCote[fiche] = (session, VersionFiche);")
+       && planSaisies.Contains("else FicheInformationsDossier.Fermer(session);")
        && !File.Exists(Path.Combine(racine, "Components/FicheInformationsDossier.razor")),
     "le plan de travail monte la fiche React et ouvre/ferme sa session sur l'etat de l'accueil (plus de coquille)");
 

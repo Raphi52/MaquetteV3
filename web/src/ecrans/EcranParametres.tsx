@@ -650,7 +650,7 @@ export function EcranParametres() {
             </button>
           </div>
 
-          <div className="rig-parametres__recherche">
+          <div className="rig-parametres__recherche" data-hors-saisie="">
             <input className="rig-saisie-champ__saisie rig-parametres__plages" value={plages} placeholder="172.20.4.0/22, 172.20.5.10-60"
                    aria-label="Plages d'adresses" title="Plages d'adresses"
                    onChange={(e) => { plagesTouchees.current = true; setPlages(e.target.value) }}

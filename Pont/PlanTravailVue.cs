@@ -40,6 +40,9 @@ public sealed record VueApplication(string Theme, string Panneaux, int Geste, bo
 {
     /// <summary>La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24, SessionPlanTravail.VueEcritureCourrier) ; null fermee.</summary>
     public EcritureCourrierVue? EcritureCourrier { get; init; }
+
+    /// <summary>Pourquoi un onglet n'a pas ete sorti ou ferme (une saisie en cours, Pont/PlanTravailSaisies.cs) ; nul sinon.</summary>
+    public string? AvisOnglets { get; init; }
 }
 
 /// <summary>Un geste de la page pour le plan de travail, numerote par la page.</summary>
@@ -360,7 +363,7 @@ public sealed partial class SessionPlanTravail
         // la page, leur session est fermee.
         if (proc is null || proc.Ecran.Lot is null) FermerSessionLot();
         var dossier = VueDossier();
-        if (dossier?.Fiche is null) FermerSessionFiche();
+        if (dossier?.Fiche is null) QuitterSessionFiche();
 
         return new VueApplication(
             Theme,
@@ -403,6 +406,7 @@ public sealed partial class SessionPlanTravail
             EcranParametres.Code)
         {
             EcritureCourrier = VueEcritureCourrier(),
+            AvisOnglets = AvisOnglets,
         };
     }
 
@@ -445,36 +449,6 @@ public sealed partial class SessionPlanTravail
         EcranTachesLot.Fermer(SessionLot);
         SessionLot = null;
         VersionLot = 0;
-    }
-
-    // ---- Fiche d'informations : la session que Components/FicheInformationsDossier.razor ouvrait ----
-    private string? SessionFiche;
-    private string? BrancheFiche;
-    private int VersionFiche;
-
-    private FicheColonneVue VueSessionFiche(string branche, ParametresFiche parametres)
-    {
-        // Trois branches du .razor = trois composants : changer de branche en
-        // fermait un et en creait un autre, donc une session neuve.
-        if (SessionFiche is not null && BrancheFiche != branche) FermerSessionFiche();
-        if (SessionFiche is null)
-        {
-            SessionFiche = FicheInformationsDossier.Ouvrir(parametres);
-            BrancheFiche = branche;
-            VersionFiche = 0;
-        }
-        else if (FicheInformationsDossier.Parametrer(SessionFiche, parametres))
-            VersionFiche++;
-        return new FicheColonneVue(branche, SessionFiche, VersionFiche);
-    }
-
-    private void FermerSessionFiche()
-    {
-        if (SessionFiche is null) return;
-        FicheInformationsDossier.Fermer(SessionFiche);
-        SessionFiche = null;
-        BrancheFiche = null;
-        VersionFiche = 0;
     }
 
     /// <summary>Les noeuds de l'arbre rendus au dernier calcul, par identifiant :
@@ -911,8 +885,12 @@ public sealed partial class SessionPlanTravail
     /// </summary>
     public void Agir(string geste, JsonElement valeur)
     {
+        OublierAvisOnglets(geste, valeur);
         switch (geste)
         {
+            // La page dit quels onglets portent une saisie qui n'est pas finie (Pont/PlanTravailSaisies.cs).
+            case "saisiesEnCours": SaisiesEnCours = new(Lire<string[]>(valeur), StringComparer.Ordinal); break;
+
             // ---- Clavier et barre d'onglets ----
             case "echap": ToucheEchap(); break;
             case "ongletDebut":

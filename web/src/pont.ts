@@ -16,6 +16,9 @@
 //    (Pont/Racines.cs) ;
 //  - C# -> React : ecouter(evenement, ...) recoit ce que le C# envoie de
 //    lui-meme (la racine redessinee apres un minuteur, une autre fenetre).
+// En plus, suivreAppels(...) laisse UN module voir passer chaque appel et sa reponse
+// sans que l'ecran ait rien a lui dire (web/src/brouillons.tsx : une ecriture faite
+// termine la saisie).
 //
 // Garde-fou : src/regles.test.ts echoue si un autre fichier touche a
 // chrome.webview. Generique par construction : aucune liste d'ecrans ici. Un
@@ -39,12 +42,22 @@ interface AppelEnAttente {
   nom: string
   resoudre: (valeur: unknown) => void
   rejeter: (erreur: Error) => void
+  suite: SuiteDAppel | undefined
 }
+
+/** Ce qu'on fait de la reponse d'un appel, avant l'ecran qui l'attend. */
+type SuiteDAppel = (valeur: unknown) => void
 
 let branchee: MessagerieWebView | undefined
 let numero = 0
 const enAttente = new Map<number, AppelEnAttente>()
 const ecouteurs = new Map<string, Set<(valeur: unknown) => void>>()
+let suiveur: (() => SuiteDAppel | undefined) | undefined
+
+/** Branche le module prevenu au depart de chaque appel ; il rend ce qu'il fera de la reponse, ou rien. Un seul, le dernier branche. */
+export function suivreAppels(suivre: () => SuiteDAppel | undefined): void {
+  suiveur = suivre
+}
 
 function recevoir(e: { data: unknown }): void {
   const message = e.data as MessageDuCSharp | null
@@ -54,7 +67,10 @@ function recevoir(e: { data: unknown }): void {
     if (!appel) return
     enAttente.delete(message.reponse)
     if (typeof message.erreur === 'string') appel.rejeter(new Error(`${appel.nom} : ${message.erreur}`))
-    else appel.resoudre(message.valeur)
+    else {
+      appel.suite?.(message.valeur)
+      appel.resoudre(message.valeur)
+    }
     return
   }
   if (typeof message.evenement === 'string') {
@@ -90,7 +106,7 @@ export function appeler<T>(nom: string, ...args: unknown[]): Promise<T> {
     const webview = messagerie()
     const appel = ++numero
     return new Promise<T>((resoudre, rejeter) => {
-      enAttente.set(appel, { nom, resoudre: resoudre as (valeur: unknown) => void, rejeter })
+      enAttente.set(appel, { nom, resoudre: resoudre as (valeur: unknown) => void, rejeter, suite: suiveur?.() })
       try {
         webview.postMessage({ appel, nom, args: args.map((a) => a ?? null) })
       } catch (erreur) {

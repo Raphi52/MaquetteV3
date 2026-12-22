@@ -351,12 +351,11 @@ describe('Accueil : l\'entete', () => {
 })
 
 describe('Accueil : la recherche', () => {
-  it('la pastille « Ctrl K » est un bouton qui ouvre la palette', () => {
-    const { container, gestes } = rendre()
-    const pastille = container.querySelector<HTMLButtonElement>('.rig-recherche button.rig-touche')!
-    expect(pastille.textContent).toBe('Ctrl K')
-    fireEvent.click(pastille)
-    expect(gestes()).toEqual([['palette', null]])
+  it('la barre n\'affiche pas de badge « Ctrl K » (conv-3077) : la loupe et le champ, rien d\'autre', () => {
+    const { container } = rendre()
+    const barre = container.querySelector('.rig-recherche')!
+    expect(barre.querySelector('.rig-touche')).toBeNull()
+    expect(barre.textContent).not.toContain('Ctrl')
   })
 
   it('la barre est la porte de la palette : un clic l\'ouvre, une frappe l\'ouvre avec la lettre tapee', () => {

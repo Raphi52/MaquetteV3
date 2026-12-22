@@ -41,32 +41,43 @@
 // PAR LOT (lot 21 du plan-0b5d53ce, 05/12/2026 ; exigence 2 du plan) : « Un dossier | Par lot » au-dessus de la table, comme une Fiche ou une
 // Saisie (d.parLot !== false). Par lot, ReferentielParLot.tsx coche des lignes, saisit leurs champs communs une fois et joue le geste sur chacune
 // (Modifier, Supprimer, un geste nomme), ou ajoute des lignes neuves (Ajouter). Le mode unitaire reste ici, inchange.
+// UNE LIGNE COMMENCEE NE SE PERD PAS (22/12/2026, conv-3074 ; src/brouillons.tsx) : en ouvrir une autre la met de cote, y revenir (ou
+// « Ajouter », pour une ligne neuve) la retrouve ; « Annuler » l'oublie. La ligne en edition se retrouve par son OBJET : une recherche
+// dans la base renumerote les lignes, la saisie passait alors sous une autre ligne.
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import {
   BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, MenuLigne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
 } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue } from '../../plan/types'
 import {
-  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, controleChamp, controlerSaisies,
+  Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, Sections, aCorriger, champLu, cleChamp, cleLigne, controleChamp, controlerSaisies,
   controlerSections, enExemple, Exemple, nombreDe, erreursDeChamps, refus, synthese, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   useRecherche, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies, type VueLignesEcran,
 } from './commun'
 import { largeurs, useCadre } from './colonnes'
 import { ReferentielParLot } from './ReferentielParLot'
-import { ChoixMode } from './SaisieParLot'
+import { ChoixMode, ModeParLot } from './SaisieParLot'
 
 const Tous = '\u0000tous'
 
 /**
- * La ligne en cours de modification (son rang, ou « nouvelle »), ses valeurs saisies, et celles qu'elle avait a l'ouverture
+ * La ligne en cours de modification (son objet, ou « nouvelle »), ses valeurs saisies, et celles qu'elle avait a l'ouverture
  * (lues dans la fiche, sinon ses cellules) : Modifier n'envoie que ce qui en differe. Une ligne neuve porte aussi son groupe
  * (l'onglet, ou celui de la ligne copiee), la ligne qu'elle copie, et les champs saisis de ses sections.
  */
 type Edition = {
-  cle: number | 'nouvelle'; valeurs: string[]; ouvertes: string[]
+  cle: string; valeurs: string[]; ouvertes: string[]
   groupe?: string; source?: LigneTenue; saisies?: Saisies
 }
+/** Une ligne neuve ; « nouvelle, copie de » + sa ligne pour une copie. */
+const NOUVELLE = 'nouvelle'
+const estNeuve = (e: Edition | null) => e !== null && e.cle.startsWith(NOUVELLE)
+/** La ligne d'une edition : son objet (groupe et id) ; sans id, son rang. */
+const cleEdition = (l: LigneTenue) => (l.id ? cleLigne(l) : `rang ${l.i}`)
+/** L'agent y a change quelque chose : une ligne seulement ouverte n'est pas une saisie. */
+const editionCommencee = (e: Edition) => e.valeurs.some((v, k) => v !== e.ouvertes[k]) || Object.values(e.saisies ?? {}).some((v) => v.trim() !== '')
 
 /** Aucun critere : la grille ne cherche que son texte. */
 const SansCritere: Saisies = {}
@@ -118,7 +129,9 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const { vue, lignes, relire } = lues
   const [texte, poserTexte] = useState('')
   const [groupe, poserGroupe] = useState(Tous)
-  const [edition, poserEdition] = useState<Edition | null>(null)
+  const [edition, poserEdition] = useBrouillon<Edition | null>('ligne en édition', null, { commence: (e) => e !== null && editionCommencee(e) })
+  // Les lignes commencees puis quittees pour une autre, par cle.
+  const [deCote, poserDeCote] = useBrouillon<Readonly<Record<string, Edition>>>('lignes de côté', {})
   // fix-ok: cause MESUREE (revue du lot 21 : « une fiche client ou tiers payeur ne passe pas par le lot ») : la forme Referentiel n'offrait pas le mode
   // par lot que FormeFiche (lot 12) et FormeSaisie (lot 2) offrent ; ce choix et ReferentielParLot.tsx l'ajoutent, sans toucher au mode unitaire.
   // Le mode « Par lot » (ChoixMode) : une table qui le propose (d.parLot) s'y traite ligne a ligne ou par lot.
@@ -139,7 +152,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   // Une ligne comme elle s'affiche : la selection l'exporte en CSV, « Exporter » de la barre la met en classeur avec toutes les autres (TRA-026).
   const affichee = (l: (typeof visibles)[number]) => cellules(d, l).map((v, k) => lisible(d.colonnes[k]!, v))
   const lignesCochees = () => visibles.filter((l) => selection.estCochee(String(l.i))).map(affichee)
-  const enModification = edition && edition.cle !== 'nouvelle' ? lignes.find((l) => l.i === edition.cle) : undefined
+  const enModification = edition && !estNeuve(edition) ? lignes.find((l) => cleEdition(l) === edition.cle) : undefined
   // La fiche lue : celle de la ligne modifiee, ou de la ligne copiee (ses champs pre-remplissent la copie).
   const { fiche: vueFiche } = useFiche(d, enModification ?? edition?.source, vue)
   const fiche = vueFiche?.fiche ?? null
@@ -167,7 +180,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
     if (!fiche) return
     poserEdition((e) => {
       if (!e) return e
-      if (e.cle === 'nouvelle') {
+      if (estNeuve(e)) {
         if (!e.source) return e
         const lus = sectionsNeuves(e).flatMap((s) => s.champs.map((c) => [cleChamp(s.titre, c.libelle), champLu(fiche, s.titre, c.libelle)?.valeur ?? '']))
         const saisis = Object.entries(e.saisies ?? {}).filter(([, v]) => v !== '')
@@ -179,7 +192,17 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   }, [fiche])
   // Avec la fiche lue, une colonne se saisit si l'ecrivain l'enregistre et que RIG v2 ne verrouille pas la ligne.
   const modifiable = (k: number) => !fiche || (!fiche.lectureSeule && champDeColonne(fiche, d.colonnes[k]!.libelle)?.modifiable === true)
-  const modifier = (l: LigneTenue) => { poserEdition({ cle: l.i, valeurs: cellules(d, l), ouvertes: cellules(d, l), saisies: {} }); annoncer(null) }
+  // Ouvrir une edition : celle qu'on quitte passe de cote si elle est commencee, celle qu'on ouvre en revient si elle l'etait.
+  const ouvrir = (neuve: Edition) => {
+    if (edition?.cle === neuve.cle) return
+    const { [neuve.cle]: gardee, ...autres } = deCote
+    poserDeCote(edition && editionCommencee(edition) ? { ...autres, [edition.cle]: edition } : autres)
+    poserEdition(gardee ?? neuve)
+    rouges.poser({})
+    annoncer(gardee ? 'Votre saisie est revenue, elle n’est pas encore enregistrée.' : null)
+  }
+  const oublierDeCote = (cle: string) => poserDeCote(({ [cle]: _, ...autres }) => autres)
+  const modifier = (l: LigneTenue) => ouvrir({ cle: cleEdition(l), valeurs: cellules(d, l), ouvertes: cellules(d, l), saisies: {} })
   const changer = (k: number, v: string) => {
     poserEdition((e) => e && { ...e, valeurs: e.valeurs.map((x, j) => (j === k ? v : x)) })
     if (d.colonnes[k]) rouges.retirer(d.colonnes[k].libelle)
@@ -222,7 +245,10 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   }
   const enregistrer = (verifier = false) => {
     if (!edition) return
-    const ligne = edition.cle === 'nouvelle' ? undefined : lignes.find((l) => l.i === edition.cle)
+    const ligne = enModification
+    if (!estNeuve(edition) && !ligne) return
+    // L'ecriture faite ferme SA ligne, pas celle que l'agent a pu ouvrir entre-temps.
+    const finir = () => { poserEdition((e) => (e?.cle === edition.cle ? null : e)); oublierDeCote(edition.cle); relire() }
     const fautes = controlerLigne(edition, ligne, !verifier)
     rouges.poser(fautes)
     if (Object.keys(fautes).length > 0) { annoncer({ refus: `${verifier ? 'Vérification : ' : ''}${aCorriger(Object.keys(fautes).length)}` }); return }
@@ -233,7 +259,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
         .map((k) => [k, edition.saisies?.[k] ?? ''] as const)
       void jouer({ type: 'Ajouter', groupe: edition.groupe ?? (groupe !== Tous ? groupe : d.groupes[0] ?? d.titre),
                    ids: edition.source?.id ? [edition.source.id] : [], valeurs: { ...parColonne(edition.valeurs), ...Object.fromEntries(saisies) }, verifier },
-        refus(geste, ': la ligne n’est pas ajoutée à la table'), () => { poserEdition(null); relire() })
+        refus(geste, ': la ligne n’est pas ajoutée à la table'), finir)
         .then((r) => { rouges.poser(erreursDeChamps(r)); remplacer(r) })
       return
     }
@@ -251,7 +277,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
       return
     }
     void jouer({ type: 'Modifier', groupe: ligne.groupe, ids: [ligne.id], valeurs: { ...changees, ...champsChanges }, verifier },
-      refus(geste, ': la ligne n’est pas modifiée dans la table'), () => { poserEdition(null); relire() })
+      refus(geste, ': la ligne n’est pas modifiée dans la table'), finir)
       .then((r) => { rouges.poser(erreursDeChamps(r)); remplacer(r) })
   }
   const supprimer = (l: LigneTenue) => void jouer({ type: 'Supprimer', groupe: l.groupe, ids: [l.id], valeurs: {} },
@@ -261,34 +287,32 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   const annuler = () => { poserEdition(null); annoncer(null); rouges.poser({}) }
   const ajouter = () => {
     const vides = d.colonnes.map(() => '')
-    poserEdition({ cle: 'nouvelle', valeurs: vides, ouvertes: vides, groupe: groupe !== Tous ? groupe : d.groupes.find((g) => !modificationSeule(g)) ?? d.titre, saisies: {} })
-    annoncer(null)
+    ouvrir({ cle: NOUVELLE, valeurs: vides, ouvertes: vides, groupe: groupe !== Tous ? groupe : d.groupes.find((g) => !modificationSeule(g)) ?? d.titre, saisies: {} })
   }
   // « Dupliquer » (RIG v2 SQLBase_Handler.Copie) : une ligne neuve de son groupe, ses cellules sauf la cle.
   const dupliquer = (l: LigneTenue) => {
     const copiees = cellules(d, l).map((v, k) => (k === 0 ? '' : v))
-    poserEdition({ cle: 'nouvelle', valeurs: copiees, ouvertes: copiees, groupe: l.groupe, source: l, saisies: {} })
-    annoncer(null)
+    ouvrir({ cle: `${NOUVELLE}, copie de ${cleEdition(l)}`, valeurs: copiees, ouvertes: copiees, groupe: l.groupe, source: l, saisies: {} })
   }
 
   // fix-ok: modifier() ouvre une ligne sans cellules (sansValeurs) en cellules(d, l) = [nom, '', ...] ; rien ne se devine
   // de ses precisions, qui restent donc affichees en lecture sous les champs, avec la raison (sur « Mandataires », Abrege
   // et SIREN s'ouvraient vides et les precisions ne se voyaient plus nulle part ; test « garde ses precisions visibles »).
-  const ligneEnEdition = (cle: number | 'nouvelle', l?: LigneTenue) => edition && edition.cle === cle && (
+  const ligneEnEdition = (cle: string, l?: LigneTenue) => edition && (cle === NOUVELLE ? estNeuve(edition) : edition.cle === cle) && (
     <Fragment key={`edition-${cle}`}>
       <tr className="rig-eg-ligne--edition">
         <td />
         {d.colonnes.map((c, k) => (
           <td key={c.libelle}>
-            {cle === 'nouvelle' || modifiable(k)
+            {cle === NOUVELLE || modifiable(k)
               ? <ChampSaisie champ={c} valeur={edition.valeurs[k] ?? ''} changer={(v) => changer(k, v)} erreur={rouges.erreurs[c.libelle]} compact />
               : <span className="rig-eg-lu__valeur" aria-label={c.libelle}>{lisible(c, edition.valeurs[k] ?? '')}</span>}
           </td>
         ))}
         <td className="rig-eg-edition-actions">
-          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={cle !== 'nouvelle' && fiche?.lectureSeule === true}
+          <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={cle !== NOUVELLE && fiche?.lectureSeule === true}
                   onClick={() => enregistrer()}>Enregistrer</button>
-          <button type="button" className="rig-lm-outil" disabled={cle !== 'nouvelle' && fiche?.lectureSeule === true}
+          <button type="button" className="rig-lm-outil" disabled={cle !== NOUVELLE && fiche?.lectureSeule === true}
                   title="Joue les contrôles de RIG v2 sur la ligne, sans rien écrire" onClick={() => enregistrer(true)}>Vérifier</button>
           <button type="button" className="rig-lm-outil" onClick={annuler}>Annuler</button>
         </td>
@@ -305,7 +329,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
           </td>
         </tr>
       )}
-      {cle === 'nouvelle' && (edition.source || sectionsNeuves(edition).length > 0) && (
+      {cle === NOUVELLE && (edition.source || sectionsNeuves(edition).length > 0) && (
         <tr className="rig-eg-ligne--edition rig-eg-edition-ajout">
           <td colSpan={nbColonnes}>
             {edition.source && (
@@ -328,10 +352,11 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
   )
 
   // Le mode par lot (ReferentielParLot) : apres tous les hooks de la grille, qui restent en place pour le mode unitaire.
-  if (d.parLot !== false && parLot) return <ReferentielParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
+  const lot = d.parLot !== false && <ModeParLot ouvert={parLot}><ReferentielParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
+  if (d.parLot !== false && parLot) return <>{null}{lot}</>
 
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Referentiel" ref={rouges.racine}>
+    <><div className="rig-proc__corps rig-eg" data-forme="Referentiel" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre}
                      synthese={synthese(d, vue, lignes, { enPlus: edition && Object.keys(rouges.erreurs).length > 0 ? 1 : 0,
@@ -346,7 +371,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
                    active={groupe} choisir={poserGroupe}>
           {/* Sans « Ajouter » quand la fiche RIG v2 n'ajoute pas de ligne (descripteur.ajout faux : Dates de travail). */}
           {d.ajout !== false && !modificationSeule(groupe) && (
-            <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={edition?.cle === 'nouvelle'}
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={estNeuve(edition)}
                     onClick={ajouter}>Ajouter</button>
           )}
         </VuesListe>
@@ -363,8 +388,8 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
               </tr>
             </thead>
             <tbody>
-              {ligneEnEdition('nouvelle')}
-              {visibles.map((l) => ligneEnEdition(l.i, l) || (
+              {ligneEnEdition(NOUVELLE)}
+              {visibles.map((l) => ligneEnEdition(cleEdition(l), l) || (
                 <tr key={l.i} onDoubleClick={() => modifier(l)}>
                   <CelluleCase cochee={selection.estCochee(String(l.i))} basculer={(plage) => selection.basculer(String(l.i), plage)}
                                libelle={`Cocher ${l.nom}`} />
@@ -391,7 +416,7 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
                   </td>
                 </tr>
               ))}
-              {visibles.length === 0 && edition?.cle !== 'nouvelle' && (
+              {visibles.length === 0 && !estNeuve(edition) && (
                 <tr><td colSpan={nbColonnes} className="rig-table__vide">
                   {vue === null ? <EnCours>Lecture des lignes…</EnCours> : lignes.length === 0 && !filtre ? 'Aucune ligne dans la table du greffe.' : 'Rien ne correspond à la recherche.'}
                 </td></tr>
@@ -406,6 +431,6 @@ export function FormeReferentiel({ d }: { d: DescripteurEcranVue }) {
           <span><b>{visibles.length}</b> ligne{visibles.length > 1 ? 's' : ''}</span>
         </PiedListe>
       </ListeModerne>
-    </div>
+    </div>{lot}</>
   )
 }

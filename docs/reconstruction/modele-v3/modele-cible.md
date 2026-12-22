@@ -13,7 +13,7 @@ Les lots 4 et 5 ont renommé des tables V2 une pour une. Ici, on part de l'objet
 | Tables V2 | 863 dans `inventaire.md` (860 dans la copie de RIG_DEV du 01/12/2026, plus 3 créées le 11/12/2026) |
 | **Tables V3 d'arrivée, venues de la V2** | **414** : 271 entités et 143 listes de codes. C'est 48 % des 860 tables V2 |
 | Tables V2 sans arrivée (« archive ») | 246 (26 786 213 lignes sur 129 746 885) : elles restent dans la base V2 gardée en lecture seule |
-| Tables propres à la V3, sans source V2 | 56 déjà en place (`soc`, `num`, `edi`, `imp`), 1 à créer (`imp.Correspondance`) ; `commun` (17) est hors de ce compte |
+| Tables propres à la V3, sans source V2 | 57 déjà en place (`soc`, `num`, `edi`, `imp`), 1 à créer (`imp.Correspondance`) ; `commun` (17) est hors de ce compte |
 
 | Sort | Tables V2 | Ce que ça veut dire |
 |---|---:|---|
@@ -2084,7 +2084,8 @@ erDiagram
 | `edi.FileImpression` | une file où attendent des éditions à imprimer | `Nom` | IdImprimante → `edi.Imprimante`? | EstActive, EstAutomatique | HeureAutomatique |
 | `edi.Imprimante` | une imprimante déclarée | `NomLogique` | — | EstActive | — |
 | `edi.ModeleEdition` | un type d'édition et ses réglages (exemplaires, file, papier) | `Code` | IdMaquette → `edi.Maquette`?, IdFileImpression → `edi.FileImpression`? | FamilleEdition ; EstActif | — |
-| `edi.Maquette` | une maquette Word | `Code` | IdDocument → `doc.Document`? | Nature bornée | — |
+| `edi.Maquette` | un modèle de courrier repris de RIG v2, jamais modifié : sa page web (896 modèles sur 904 : texte, styles, champs, images) ou son fichier Word (8) | `Code` | IdDocument → `doc.Document`? | Nature bornée | — |
+| `edi.VersionModele` (déjà en place, `EDI-075`) | le texte d'un modèle enregistré dans l'application, sans Word (écran « Modèles de courriers ») ; la V3 fabrique avec la dernière version, la version 1 est `edi.Maquette` | `CodeMaquette`, `Numero` | CodeMaquette → `edi.Maquette` (par son code, tant que la table n'est pas là), IdCompte → `soc.Compte` | — | EnregistreLe |
 | `edi.CompositionModele` | une maquette d'un modèle de document, avec son rang | `ModeleDocument`, `Rang` | IdMaquette → `edi.Maquette` | ModeleDocument | — |
 | `edi.SectionMaquette` | un bloc de données fourni aux maquettes | `Code` | — | Niveau borné | — |
 | `edi.ElementFusion` | une image posée dans les maquettes (sceau, signature) | `Reference`, `Version` | IdDocument → `doc.Document` | EstParDefaut | — |

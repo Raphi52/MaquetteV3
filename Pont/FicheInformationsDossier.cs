@@ -123,6 +123,9 @@ public static class FicheInformationsDossier
         return s.Vue(session, rappels);
     }
 
+    /// <summary>Une demande de modification est commencee dans cette fiche ; faux pour une session deja oubliee.</summary>
+    public static bool EnSaisie(string session) => Sessions.Trouver(session)?.EnSaisie == true;
+
     /// <summary>Appele par la coquille quand la fiche quitte l'ecran.</summary>
     public static void Fermer(string session) => Sessions.Fermer(session);
 }
@@ -353,6 +356,9 @@ public sealed class SessionFicheInformationsDossier
         if (apres == avant) Brouillon.Remove(cle);
         else { Brouillon[cle] = apres; Origines[cle] = avant; }
     }
+
+    /// <summary>Des champs sont modifies et pas encore envoyes.</summary>
+    internal bool EnSaisie => EnEdition && Brouillon.Count > 0;
 
     private void AnnulerEdition() { Brouillon.Clear(); Origines.Clear(); EnEdition = false; Guide = false; Erreur = ""; }
 

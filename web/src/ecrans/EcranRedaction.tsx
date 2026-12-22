@@ -31,6 +31,7 @@
 // (Serveur/Socle/EcransMain/EcritureRedaction.cs) ; la decision se relit ensuite.
 
 import { useEffect, useState } from 'react'
+import { useBrouillon } from '../brouillons'
 import { BarreListe } from '../composants/BarreListe'
 import { contientSansCasse } from '../criteres'
 import { appeler } from '../pont'
@@ -96,7 +97,11 @@ export function EcranRedaction() {
   const [relecture, setRelecture] = useState(0)
   const [recherche, setRecherche] = useState('')
   const [listes, setListes] = useState<ListeDecision[]>([])
-  const [saisie, setSaisie] = useState<Record<string, string> | null>(null)
+  // Chaque decision garde la sienne quand l'agent passe a une autre. fix-ok: cause lue (22/12/2026, conv-3074) -- une seule saisie pour
+  // tout l'ecran : une autre decision choisie en cours de modification montrait les valeurs de la premiere, et « Valider » les y ecrivait.
+  const [saisie, setSaisie] = useBrouillon<Record<string, string> | null>(`décision ${selection ?? ''}`, null, {
+    commence: (s) => s !== null && d !== null && JSON.stringify(s) !== JSON.stringify(champsDe(d)),
+  })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 
@@ -120,15 +125,20 @@ export function EcranRedaction() {
     return () => { perime = true }
   }, [])
 
-  function modifier(dec: Decision) {
-    setAnnonce(null)
+  /** Les champs de la modification, a leurs valeurs de la base. */
+  function champsDe(dec: Decision): Record<string, string> {
     const champs: Record<string, string> = {}
     for (const l of listes) champs[l.champ] = l.valeurs.find((v) => v.libelle === (LibelleDe[l.champ]?.(dec) ?? ''))?.valeur ?? ''
     champs['Date'] = versIso(dec.date)
     champs['Date prévue'] = versIso(dec.datePrevue)
     champs['Débats publics'] = dec.debatsPublics ? '1' : '0'
     champs['Décision publique'] = dec.decisionPublique ? '1' : '0'
-    setSaisie(champs)
+    return champs
+  }
+
+  function modifier(dec: Decision) {
+    setAnnonce(null)
+    setSaisie(champsDe(dec))
   }
 
   async function valider(dec: Decision) {
@@ -151,7 +161,7 @@ export function EcranRedaction() {
   const exigees = listes.filter((l) => l.obligatoire)
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
       <BarreListe classe="rig-panneau" titre="Rédaction des décisions" synthese={<><b>{appels.length}</b>{appels.length > 1 ? ' décisions' : ' décision'}</>}
                   filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une affaire, un numéro…',
                             valider: () => { if (appels[0]) setSelection(appels[0].id) } }} />

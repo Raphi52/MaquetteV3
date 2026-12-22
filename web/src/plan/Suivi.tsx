@@ -10,14 +10,17 @@
 // leurs composants. Le REPLI a droite est tenu par le C# (SuiviReplie) : la colonne
 // du corps change.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { useBrouillon } from '../brouillons'
 import { HistoriqueDossier, type AvisPiecesVue } from './Historique'
 import type {
   EnCoursDossierVue, GestePlan, LienDefautVue, MessageFilVue, PieceHistoriqueVue, TravailDossierVue,
 } from './types'
 
 export interface ProprietesSuivi {
+  /** Le numero de l'affaire : le message commence dans son Fil l'attend quand on la quitte. */
+  numero?: string
   historique: PieceHistoriqueVue[]
   /** Où en est la lecture des pièces d'un dossier du greffe ; rien quand elles sont là. */
   avisPieces?: AvisPiecesVue | null
@@ -37,7 +40,7 @@ export function titreEnCours(e: EnCoursDossierVue): string {
 
 const titreMessages = (n: number) => n + (n === 1 ? ' message' : ' messages')
 
-export function SuiviDossier({ historique, avisPieces = null, fil, replie = false, exemple = true, plan }: ProprietesSuivi) {
+export function SuiviDossier({ numero = '', historique, avisPieces = null, fil, replie = false, exemple = true, plan }: ProprietesSuivi) {
   // REPLIEE A DROITE (demande du 19/11/2026) : un rail, tout entier bouton pour la
   // rouvrir, qui garde le nombre de messages du fil. Les points a corriger ne sont
   // plus ici : la pastille de l'entete les montre, colonne repliee ou non.
@@ -55,7 +58,7 @@ export function SuiviDossier({ historique, avisPieces = null, fil, replie = fals
   }
   return (
     <aside className="rig-vged__suivi" aria-label="Fil et historique du dossier">
-      <FilDossier messages={fil} exemple={exemple} plan={plan} />
+      <FilDossier numero={numero} messages={fil} exemple={exemple} plan={plan} />
       <HistoriqueDossier pieces={historique} avis={avisPieces} plan={plan} />
     </aside>
   )
@@ -177,8 +180,10 @@ export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: Ges
  * Le fil : son entete (replier la colonne, puis le titre), les messages, puis le
  * champ pour ecrire (Entree envoie, Maj+Entree passe a la ligne).
  */
-export function FilDossier({ messages, exemple = true, plan }: { messages: MessageFilVue[], exemple?: boolean, plan: GestePlan }) {
-  const [texte, setTexte] = useState('')
+export function FilDossier({ numero = '', messages, exemple = true, plan }:
+  { numero?: string, messages: MessageFilVue[], exemple?: boolean, plan: GestePlan }) {
+  // Range par affaire, sous le code de son onglet (Application.tsx) : il revient avec elle, et ne passe pas dans une autre.
+  const [texte, setTexte] = useBrouillon(`AFFAIRE:${numero}\u0000fil`, '')
   const liste = useRef<HTMLOListElement>(null)
   // Le dernier message en vue, a l'ouverture de l'affaire et a chaque nouveau message.
   useEffect(() => {

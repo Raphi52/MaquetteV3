@@ -77,6 +77,14 @@ public static class EcranFactures
         Saisies.GetOrCreateValue(session)[new(SessionAgent.CodeGreffe, dossier, demande, facture)] = saisie;
     }
 
+    /// <summary>« Repartir à vide » (web/src/plan/Procedure.tsx) : la saisie mémorisée de cette demande ne revient plus.</summary>
+    [JSInvokable("EcranFactures.Oublier")]
+    public static void Oublier(string? dossier, string demande, string facture)
+    {
+        if (Session is { } session && Saisies.TryGetValue(session, out var saisies))
+            saisies.Remove(new(SessionAgent.CodeGreffe, dossier, demande, facture));
+    }
+
     /// <summary>
     /// « Valider » la facture de la demande tarifée <paramref name="demande"/> (son numéro, celui de <see cref="DemandeDeAsync"/>) :
     /// numérotée, ses articles rattachés et ses montants, écrits par le serveur (Serveur/Socle/EcransMain/EcritureFactures.cs, plan

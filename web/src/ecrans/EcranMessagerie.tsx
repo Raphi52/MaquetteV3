@@ -43,6 +43,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { BarreListe } from '../composants/BarreListe'
+import { useSaisieEnCours } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, estBlanc } from '../criteres'
 import {
@@ -569,6 +570,7 @@ export function EcranMessagerie() {
 
   const modifie = saisie !== null && !memes(saisie, initiale)
   const listeModifiee = liste !== null && !memes(liste, listeInitiale)
+  useSaisieEnCours(modifie || listeModifiee)
 
   // L'habillage regle du greffe, lu a l'ouverture : il decide de l'editeur d'un modele qu'on ouvre (une fiche peut s'ouvrir dans
   // le meme tour que la vue est posee, avant que son etat soit relu).
@@ -859,7 +861,7 @@ export function EcranMessagerie() {
   })
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
       {/* La barre des modeles ; l'onglet des listes de distribution a la sienne, sur son tableau. */}
       {onglet === 'modele' && (
         <BarreListe classe="rig-panneau" titre="Modèles de mail" synthese={<><b>{trouves.length}</b>{trouves.length > 1 ? ' modèles' : ' modèle'}</>}

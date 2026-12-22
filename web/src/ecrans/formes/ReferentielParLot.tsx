@@ -11,9 +11,11 @@
 // Le calcul « ce que la ligne laisse modifier » est celui de FicheParLot (useModifiables), lu ici sur les colonnes (modifiablesDeRef).
 
 import { useRef, useState, type ReactNode } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
+  SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, NoteRecherche, Provenance, Sections, TableLignes, champLu, cleChamp, cleLigne, deLaBase, envoyerGeste, erreursDeChamps,
   figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LigneTenue, type LignesTenues,
   type Saisies, type TypeGesteVue,
@@ -53,14 +55,14 @@ export function ReferentielParLot({ d, lues, mode }: { d: DescripteurEcranVue; l
   const [texte, poserTexte] = useState('')
   const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE)
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
-  const [communs, poserCommuns] = useState<Saisies>({})
+  const [communs, poserCommuns] = useBrouillon<Saisies>('lot : champs communs', {}, SAISIES_QUI_RESTENT)
   const [occupe, poserOccupe] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()
-  const [neuves, poserNeuves] = useState<LigneNeuve[]>([])
+  const [neuves, poserNeuves] = useBrouillon<LigneNeuve[]>('lot : lignes neuves', [])
   const suivante = useRef(0)
   const [groupeNeuves, poserGroupeNeuves] = useState(d.groupes[0] ?? d.titre)
-  const [communsNeuves, poserCommunsNeuves] = useState<Saisies>({})
+  const [communsNeuves, poserCommunsNeuves] = useBrouillon<Saisies>('lot : champs communs des lignes neuves', {}, SAISIES_QUI_RESTENT)
   const [refusNeuves, poserRefusNeuves] = useState<Record<number, RefusNeuve>>({})
   const [rougesCommunsNeuves, poserRougesCommunsNeuves] = useState<Erreurs>({})
 

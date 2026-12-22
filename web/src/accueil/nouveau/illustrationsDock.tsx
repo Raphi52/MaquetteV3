@@ -1,4 +1,4 @@
-// LES ICONES DE LA BARRE DU BAS : des objets d'or, de la meme famille que ceux des cartes (conv-3057, 21/12/2026 ; dessins.tsx).
+// LES ICONES DE LA BARRE DU BAS : des objets du jeu choisi, comme ceux des cartes (conv-3057, 21/12/2026 ; dessins.tsx, jeux.ts).
 // Un objet par metier, ceux de la barre du haut (illustrationsBarre.tsx) : un onglet reste reconnaissable a son bouton. Le
 // menu de gauche et les volets gardent IconeMenu.
 //
@@ -7,7 +7,7 @@
 
 import { Objet } from './dessins'
 
-/** L'image de chaque bouton, dans wwwroot/objets/. */
+/** L'image de chaque bouton, dans wwwroot/objets/<jeu>/. */
 export const OBJETS_DOCK: Readonly<Record<string, string>> = {
   'Formalités': 'formalites',
   'Dossiers RCS': 'dossiers-rcs',

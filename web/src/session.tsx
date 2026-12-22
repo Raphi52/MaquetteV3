@@ -18,6 +18,7 @@
 // appels a pont.ts (regles.test.ts verifie qu'un ecran n'appelle que SON pont).
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes } from 'react'
+import { useFinDeSaisie } from './brouillons'
 
 /** Toute vue rendue par un pont a session porte l'identifiant de sa session. */
 export interface VueDeSession {
@@ -29,6 +30,8 @@ export interface PontDeSession<V extends VueDeSession> {
   ouvrir: () => Promise<V>
   agir: (session: string, geste: string, valeur: unknown) => Promise<V>
   fermer: (session: string) => Promise<unknown>
+  /** Ce geste a-t-il ENREGISTRE la saisie, d'apres la vue qu'il a rendue ? La session ne rend pas de ResultatGeste (src/brouillons.tsx). */
+  finit?: (geste: string, vue: V) => boolean
 }
 
 /** Remonte un geste a la session : le nom du geste et sa valeur (absente = null). */
@@ -52,6 +55,7 @@ export function useSession<V extends VueDeSession>(pont: PontDeSession<V>): [V |
   const [vue, setVue] = useState<V | null>(null)
   const session = useRef<string | null>(null)
   const dernier = useRef(0)
+  const finDeSaisie = useFinDeSaisie()
 
   useEffect(() => {
     let demonte = false
@@ -74,9 +78,11 @@ export function useSession<V extends VueDeSession>(pont: PontDeSession<V>): [V |
     if (!s) return
     const numero = ++dernier.current
     pont.agir(s, nom, valeur ?? null).then((v) => {
-      if (numero === dernier.current && session.current === s) setVue(v)
+      if (session.current !== s) return
+      if (pont.finit?.(nom, v)) finDeSaisie()
+      if (numero === dernier.current) setVue(v)
     }, signaler)
-  }, [pont])
+  }, [pont, finDeSaisie])
 
   return [vue, geste]
 }

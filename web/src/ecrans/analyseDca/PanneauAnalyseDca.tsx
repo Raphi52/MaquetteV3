@@ -14,6 +14,7 @@
 // refuse avec la raison (EcrivainComptesAnnuels.FluxAnalyseAsync) ; vide, une reclamation saisie a la main, comme avant.
 
 import { useEffect, useRef, useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { appeler } from '../../pont'
 import { Pastille, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import { dateCourte } from '../../criteres'
@@ -191,7 +192,7 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
   const [vue, poserVue] = useState<VueAnalyseDca<AnalyseDuFlux> | null>(null)
   const [annonce, poserAnnonce] = useState<string | null>(null)
   const [occupe, poserOccupe] = useState(false)
-  const [commentaires, poserCommentaires] = useState<Record<string, string>>({})
+  const [commentaires, poserCommentaires] = useBrouillon<Record<string, string>>('analyse : commentaires', {})
 
   const cle = dossier.trim()
   // Les flux du dossier saisi (relus quand le dossier change).
@@ -252,7 +253,9 @@ export function PanneauAnalyseDca({ dossier, cloture, reclamer }: {
       .then((v) => {
         poserOccupe(false)
         recevoir(v, idFlux)
-        if (v.mode === 'serveur') poserAnnonce(`Avis enregistré sur « ${r.libelle} » : ${dAccord ? 'd’accord' : 'pas d’accord'}.`)
+        if (v.mode !== 'serveur') return
+        poserCommentaires(({ [r.id]: _, ...autres }) => autres)
+        poserAnnonce(`Avis enregistré sur « ${r.libelle} » : ${dAccord ? 'd’accord' : 'pas d’accord'}.`)
       })
   }
 

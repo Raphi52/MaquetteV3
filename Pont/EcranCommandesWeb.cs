@@ -448,6 +448,7 @@ public sealed partial class SessionCommandesWeb
 
     private void FermerPanneau()
     {
+        GarderMotif();
         Selection = null;
         BandeOuverte = null;
         MotifSaisi = string.Empty;
@@ -457,6 +458,7 @@ public sealed partial class SessionCommandesWeb
 
     private void Choisir(CommandeRecue c)
     {
+        GarderMotif();
         Selection = c;
         ChangerCible();
         ouverture = true;
@@ -680,9 +682,19 @@ public sealed partial class SessionCommandesWeb
     /// se fait dans l'escalier, sans « Enregistrer la saisie » (EcranCommandesWebGuichet.cs).</summary>
     private bool EnCours(CommandeRecue c) => !c.EstTraitee && (c.Etat != EtatCommande.SaisieManuelle || EnBase);
 
+    // LE MOTIF COMMENCE D'UNE COMMANDE L'ATTEND (22/12/2026, conv-3074) : en choisir une autre, ou fermer le panneau, l'effacait. Rouvrir
+    // la meme decision sur la meme commande le retrouve ; « Annuler » ou la decision prise l'oublie.
+    private readonly Dictionary<(int Commande, ActionCommande Action), string> MotifsCommences = [];
+
+    private void GarderMotif()
+    {
+        if (Selection is { } c && BandeOuverte is { } action && MotifSaisi.Trim().Length > 0) MotifsCommences[(c.Id, action)] = MotifSaisi;
+    }
+
     private void OuvrirBande(ActionCommande action)
     {
         BandeOuverte = action;
+        if (Selection is { } commencee && MotifsCommences.Remove((commencee.Id, action), out var commence)) { MotifSaisi = commence; return; }
         // Rien ne correspond : « Rejeter… » s'ouvre avec un motif PROPOSE (conv-2765), que l'agent relit, change ou efface ; il confirme
         // lui-meme le rejet. La mise en attente, elle, s'ouvre vide.
         MotifSaisi = action == ActionCommande.Rejeter && Selection is { } c && SansDossierConnu(c) ? MotifIntrouvable(c) ?? string.Empty : string.Empty;

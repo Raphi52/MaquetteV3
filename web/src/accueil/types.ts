@@ -244,6 +244,8 @@ export interface NouvelAccueilVue {
   widgets: WidgetsVue
   /** La matiere des panneaux, choisie a cote du theme (AccueilEtat.Panneaux). */
   panneaux: MatierePanneaux
+  /** Le jeu d'icones choisi dans la popup des themes (AccueilEtat.Icones ; nouveau/jeux.ts). */
+  icones: string
   /** La taille des textes, en pour cent de la taille normale (AccueilEtat.TailleTextes). */
   tailleTextes: number
 }

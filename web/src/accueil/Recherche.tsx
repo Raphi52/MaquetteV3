@@ -39,10 +39,6 @@ export function Recherche({ geste, palette = null, plan }: ProprietesRecherche) 
              placeholder={ATTENTE_BARRE}
              onMouseDown={(e) => { e.preventDefault(); geste('palette', '') }}
              onChange={(e) => geste('palette', e.target.value)} />
-      {' '}
-      {/* La pastille ouvre la PALETTE, comme la touche. */}
-      <button type="button" className="rig-touche rig-touche--palette" title="Chercher partout, depuis n importe quel ecran"
-              onClick={() => geste('palette')}>Ctrl K</button>
     </div>
   )
 }

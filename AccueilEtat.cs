@@ -259,6 +259,24 @@ public sealed class AccueilEtat
     }
     private string panneaux = "theme";
 
+    /// <summary>Les codes de <see cref="Icones"/> : un dossier d'images chacun, wwwroot/objets/&lt;code&gt;/. Leur nom et leurs
+    /// couleurs sont dans web/src/accueil/nouveau/jeux.ts, que jeux.test.ts compare a cette liste. Une propriete, comme le
+    /// « ?? » plus bas : un champ ajoute pendant un « dotnet watch » (dev.ps1) resterait nul dans l'application ouverte.</summary>
+    public static IReadOnlyList<string> JeuxIcones =>
+        ["or", "vives", "porcelaine", "origami", "vitrail", "peinture", "affiche", "trait", "givre", "laque", "feutrine", "bd",
+         "encre", "aplat", "pastel", "relief", "gravure", "riso"];
+
+    /// <summary>
+    /// Le jeu d'icones des cartes et de la barre du bas du nouvel accueil, choisi dans la popup des themes
+    /// (22/12/2026, conv-3066). Un code inconnu revient aux objets d'or, ceux d'avant.
+    /// </summary>
+    public string Icones
+    {
+        get => icones ?? "or";
+        set => icones = JeuxIcones.Contains(value) ? value : "or";
+    }
+    private string? icones;
+
     /// <summary>
     /// La taille des textes du nouvel accueil, en pour cent de la taille normale (la jauge de ses reglages,
     /// 21/12/2026, conv-3058). Bornee comme la jauge (web/src/accueil/nouveau/tailleTextes.ts).
@@ -823,7 +841,7 @@ public sealed class AccueilEtat
     /// <summary>Les proprietes de cet etat qui sont des preferences de l'agent (nom = nom de la propriete).</summary>
     public static readonly IReadOnlyList<string> Preferences =
     [
-        nameof(Theme), nameof(Panneaux), nameof(TailleTextes), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
+        nameof(Theme), nameof(Panneaux), nameof(Icones), nameof(TailleTextes), nameof(Imprimante), nameof(Scanner), nameof(VuesFavorites),
         nameof(OngletsVue), nameof(OngletActif), nameof(VuesDetachees), nameof(AffairesDesOnglets),
         nameof(FenetresVue), nameof(FenetresDocument), nameof(TriClasseur),
         nameof(Tuiles), nameof(VersionDisposition), nameof(Disposition), nameof(Mesures),

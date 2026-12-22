@@ -5,7 +5,7 @@
 // Le contenu vient de Pont/NouvelAccueil.cs et Pont/WidgetsAccueil.cs ; chaque theme a ses couleurs (habits.ts) et son
 // fond (../fond/).
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
 import { AlertesAgent } from '../Chiffres'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
@@ -18,6 +18,7 @@ import { arreter, type GesteAccueil, type NouvelAccueilVue, type VuePlanAccueil 
 import { Dock } from './Dock'
 import { EnAttente } from './EnAttente'
 import { habitDe } from './habits'
+import { IconesAccueil } from './jeux'
 import type { Action } from './operations'
 import { Reglages } from './Reglages'
 import { useTailleTextes } from './tailleTextes'
@@ -37,6 +38,9 @@ export interface ProprietesNouvelAccueil {
 export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
   const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
   const [taille, changerTaille] = useTailleTextes(nouveau.tailleTextes, geste), lettre = taille / 100
+  // Le jeu d'icones que la souris essaie dans les reglages passe devant celui que l'agent a garde.
+  const [essai, essayer] = useState<string | null>(null), jeu = essai ?? nouveau.icones
+  const icones = useMemo(() => ({ jeu, nuit: habit.nuit }), [jeu, habit.nuit])
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
   const gesteCourant = useRef(geste)
@@ -49,6 +53,7 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
   if (!couvert && !dejaAffiche) marquerAffiche(true)
 
   return (
+    <IconesAccueil value={icones}>
     <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={{ ...habit.style, '--na-lettre': lettre } as CSSProperties}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
       {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
@@ -72,7 +77,7 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
                 )}
                 <button type="button" className={'na-outil' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Réglages de l'accueil : thème, taille des textes, ancien accueil" aria-label="Réglages de l'accueil"
                         aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="curseurs" classe="na-icone" /></button>
-                {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} taille={taille} changerTaille={changerTaille} geste={geste} />}
+                {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} taille={taille} changerTaille={changerTaille} icones={nouveau.icones} essai={essai} essayer={essayer} geste={geste} />}
                 <button type="button" className="na-outil" title="Signaler un défaut à Amitel (Ctrl Maj D)" aria-label="Signaler un défaut" onClick={() => demanderSignalement()} onMouseDown={arreter}><IconeMenu dessin="drapeau" classe="na-icone" /></button>
                 {entete.profil && <RondProfil profil={entete.profil} geste={geste} />}
               </span>
@@ -84,5 +89,6 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
       </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />
     </div>
+    </IconesAccueil>
   )
 }

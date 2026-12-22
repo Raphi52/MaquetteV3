@@ -110,7 +110,7 @@ internal static partial class Programme
         var fluxV2 = await FluxV2Async(v2, l.Edition);
         var docV2 = e2?.NumeroDocument is { } num ? await DocumentV2Async(v2, num) : null;
         if (fluxV2 is null || docV2 is null) return new(false, false, 0, 0, "XML ou document de RIG v2 illisible dans RIG_DEV");
-        var m = await MoteurModelesHtml.ModeleAsync(v3, l.Modele, CancellationToken.None);
+        var m = await MoteurModelesHtml.ModeleAsync(v3, l.Modele, CancellationToken.None, MoteurModelesHtml.Origine);
         if (m is null) return new(false, false, 0, 0, "modèle absent de la base V3");
 
         // 1. Le XML, a la minute ou RIG v2 a range le sien.

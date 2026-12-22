@@ -1,0 +1,12 @@
+[
+  {"exige": "(l => l.length === 18 && Object.values(Object.groupBy(l, (y) => y)).every(r => r.length === 6))([...document.querySelectorAll('.na-icones button')].map(b => Math.round(b.getBoundingClientRect().top)))", "quoi": "dix-huit jeux d'icones, six par ligne"},
+  {"exige": "(p => p.scrollHeight <= p.clientHeight + 1)(document.querySelector('.rig-tuiles-panneau'))", "quoi": "tout tient dans la popup, sans defiler"},
+  {"exige": "[...document.querySelectorAll('.na-icones img, .na-w__dessin, .na-dessin')].every(i => i.complete && i.naturalWidth === 288 && getComputedStyle(i).visibility === 'visible')", "quoi": "chaque image est chargee, et peinte quand elle suit le theme"},
+  {"image": "1-ouverte"},
+  {"survol": ".na-icones button:nth-child(4)", "pause": 900, "image": "2-essai"},
+  {"exige": "document.querySelector('.na-w__dessin').src.includes('objets/vitrail/') && document.querySelector('.na-dessin').src.includes('objets/vitrail/') && getComputedStyle(document.querySelector('.na-themes')).opacity === '0' && gestes.length === 0", "quoi": "la souris sur Vitrail : les cartes et la barre du bas le portent, le reste du panneau s'efface, rien n'est retenu"},
+  {"survol": ".na-taille b", "pause": 500},
+  {"exige": "!document.querySelector('.na-w__dessin').src.includes('vitrail') && getComputedStyle(document.querySelector('.na-themes')).opacity === '1'", "quoi": "la souris partie : l'accueil reprend le jeu garde, le panneau revient"},
+  {"clic": ".na-icones button:nth-child(13)", "pause": 1500, "image": "3-encre"},
+  {"exige": "gestes.length === 1 && gestes[0].nom === 'icones' && gestes[0].valeur === 'encre' && document.querySelector('.na-w__dessin').src.startsWith('blob:')", "quoi": "un clic sur Encre et or le garde", "vaut": "gestes"}
+]

@@ -311,6 +311,14 @@ try
     Agir("panneaux", "plomb");
     Exiger(AccueilEtat.Charger().Panneaux == "theme", "un code inconnu revient aux panneaux du theme");
 
+    // --- Le jeu d'icones, choisi dans la popup des themes (conv-3066)
+    Exiger(Vue().Nouveau!.Icones == "or", "par defaut, l'accueil a ses objets d'or");
+    Agir("icones", "encre");
+    Exiger(Vue().Nouveau!.Icones == "encre" && AccueilEtat.Charger().Icones == "encre"
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.Icones)), "« Encre et or » est montre, retenu, et suit l'agent d'un poste a l'autre");
+    Agir("icones", "plomb");
+    Exiger(AccueilEtat.Charger().Icones == "or", "un jeu inconnu revient aux objets d'or");
+
     // --- La taille des textes, a la jauge des reglages (conv-3058)
     Exiger(Vue().Nouveau!.TailleTextes == 100, "par defaut, les textes ont leur taille normale");
     Agir("tailleTextes", 80);

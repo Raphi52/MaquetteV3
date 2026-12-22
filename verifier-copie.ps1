@@ -4,6 +4,10 @@
 #
 #   .\verifier-copie.ps1 -Compte arthur.lepley                  compile, demarre le serveur et l'application
 #   .\verifier-copie.ps1 -Compte arthur.lepley -Capture a.png   ... et photographie la fenetre
+#   .\verifier-copie.ps1 -Rouvrir -Capture b.png                ferme l'application comme l'agent, puis la rouvre : meme serveur, meme
+#                                                               agent, reglages locaux neufs (conv-3074, 22/12/2026) ; ce qui revient
+#                                                               vient donc de la base, comme sur un autre serveur RDS
+#   .\verifier-copie.ps1 -Rouvrir -Plantage -Capture b.png      ... la tue d'un coup au lieu de la fermer
 #   .\verifier-copie.ps1 -Fermer                                referme l'application, le serveur, le dossier temporaire
 #   .\verifier-copie.ps1 -Compte arthur.lepley -Theme abysses -Panneaux verre -Capture a.png
 #                                                               ... l'agent ouvre deja dans ce theme et ces panneaux (conv-2845) :
@@ -22,6 +26,8 @@ param(
     [string]$Compte = '',
     [string]$Capture = '',
     [switch]$Fermer,
+    [switch]$Rouvrir,
+    [switch]$Plantage,
     # Le theme et les panneaux de l'agent de test, poses sur le serveur de la copie AVANT l'ouverture (vides : ceux qu'il a deja).
     # Theme : un code de wwwroot/rig-charte.css ([data-rig-theme="..."]) ; Panneaux : AccueilEtat.MatieresPanneaux.
     [string]$Theme = '',
@@ -39,6 +45,46 @@ $scripts = Join-Path $Autowin 'scripts'
 if (-not (Test-Path (Join-Path $scripts 'hdesk-lancer.ps1'))) { throw "Autowin introuvable dans $Autowin : passer -Autowin <dossier>." }
 $temp = Join-Path $env:TEMP "rigv3-verif-$Id"
 $note = Join-Path $temp 'port.txt'
+$seance = Join-Path $temp 'seance.json'
+$fiche = Join-Path $env:LOCALAPPDATA "autowin-hdesk\$Id.json"
+$sortie = Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\binverif\Debug\net10.0-windows\'
+
+# L'application de la copie, au nom de l'agent de la seance, sur une copie NEUVE des reglages de l'utilisateur, puis sa photo.
+function Open-Application {
+    $s = Get-Content $seance -Raw | ConvertFrom-Json
+    $env:RIGV3_SERVEUR = $s.serveur; $env:RIGV3_GREFFES = $s.greffe; $env:RIGV3_COMPTE = $s.compte
+    $reglages = Join-Path $env:APPDATA 'RigV3\accueil.json'
+    $env:RIGV3_ETAT = Join-Path $temp 'accueil.json'
+    Remove-Item $env:RIGV3_ETAT -Force -ErrorAction SilentlyContinue
+    if (Test-Path $reglages) { Copy-Item $reglages $env:RIGV3_ETAT }
+    Remove-Item Env:RIGV3_VITE -ErrorAction SilentlyContinue   # la page construite avec cette copie, pas celle d'un dev.ps1 ouvert
+    & powershell -NoProfile -File (Join-Path $scripts 'hdesk-lancer.ps1') -Id $Id -Executable (Join-Path $sortie 'RigV3Desktop.exe') `
+        -Conversation $Fil -AttenteSecondes 60 -Travail "RIG V3 : verifier une copie de travail (agent $($s.compte))"
+    if ($LASTEXITCODE -ne 0) { throw "L'application ne s'est pas ouverte dans $Id (code $LASTEXITCODE : 3 aucune fenetre, 4 arretee)." }
+    if ($Capture) {
+        Start-Sleep -Seconds 8   # la page, puis ses lectures au serveur
+        & powershell -NoProfile -File (Join-Path $scripts 'hdesk-observe.ps1') -InstanceId $Id -Output ([IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $Capture)))
+        if ($LASTEXITCODE -ne 0) { throw "La capture a echoue (code $LASTEXITCODE)." }
+    }
+    Write-Host "Serveur $($s.serveur), agent $($s.compte), bureau $Id. Refermer : .\verifier-copie.ps1 -Fermer"
+}
+
+# Ferme l'application SEULE, le serveur reste. Doucement : le temps de deposer ce qu'elle garde ; -Plantage : tuee d'un coup, d'abord.
+# Une application qui ne s'est pas fermee d'elle-meme est dite : la preuve « fermee normalement » n'est alors pas faite.
+function Close-Application {
+    if (-not (Test-Path $fiche)) { throw "Aucune application ouverte dans $Id : lancer d'abord .\verifier-copie.ps1 -Compte <compte>." }
+    $app = [int](Get-Content $fiche -Raw | ConvertFrom-Json).pid
+    $processus = Get-Process -Id $app -ErrorAction SilentlyContinue
+    if ($Plantage -and $processus) {
+        if ($processus.Path -ne (Join-Path $sortie 'RigV3Desktop.exe')) { throw "Le processus $app n'est pas l'application de cette copie : rien n'est arrete." }
+        $processus.Kill(); $null = $processus.WaitForExit(10000)
+    }
+    $rendu = & powershell -NoProfile -File (Join-Path $scripts 'hdesk-fermer.ps1') -Id $Id -Conversation $Fil -DelaiDouxSecondes 20 | ConvertFrom-Json
+    if (-not $rendu.ferme) { throw "L'application de $Id ne s'est pas fermee : $($rendu.erreur)" }
+    if ($Plantage) { Write-Host "Application $app tuee d'un coup." }
+    elseif ($rendu.forces -contains $app) { throw "L'application $app ne s'est pas fermee d'elle-meme en 20 s : arretee de force." }
+    else { Write-Host "Application $app fermee normalement." }
+}
 
 function Close-Verification {
     if (Test-Path (Join-Path $env:LOCALAPPDATA "autowin-hdesk\$Id.json")) {
@@ -54,6 +100,13 @@ function Close-Verification {
 }
 
 if ($Fermer) { Close-Verification; Write-Host "Verification $Id refermee."; return }
+if ($Plantage -and -not $Rouvrir) { throw '-Plantage se passe avec -Rouvrir.' }
+if ($Rouvrir) {
+    if (-not (Test-Path $seance)) { throw "Rien a rouvrir dans $Id : lancer d'abord .\verifier-copie.ps1 -Compte <compte>." }
+    Close-Application
+    Open-Application
+    return
+}
 
 # L'agent d'abord : rien n'est compile ni lance pour un compte refuse.
 # Le meme fichier que donnees-dev.ps1 : RIGV3_DONNEES_DEV (et RIGV3_SQL) pour un jeu prepare sur un SQL Server a soi.
@@ -72,7 +125,6 @@ Close-Verification
 New-Item -ItemType Directory -Force $temp | Out-Null
 
 # L'application : le banc la reference, OutputPath l'envoie hors de bin\ (meme geste que tests.ps1).
-$sortie = Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\binverif\Debug\net10.0-windows\'
 & dotnet build (Join-Path $PSScriptRoot 'tests\NouvelAccueilCheck\NouvelAccueilCheck.csproj') --nologo -v:q "-p:OutputPath=$sortie" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "L'application ne compile pas (lignes au-dessus)." }
 
@@ -98,17 +150,6 @@ if ($voulues.Count) {
     Write-Host "Agent $Compte : $(($voulues.GetEnumerator() | ForEach-Object { "$($_.Key) = $($_.Value)" }) -join ', ')."
 }
 
-$reglages = Join-Path $env:APPDATA 'RigV3\accueil.json'
-$env:RIGV3_ETAT = Join-Path $temp 'accueil.json'
-if (Test-Path $reglages) { Copy-Item $reglages $env:RIGV3_ETAT }
-$env:RIGV3_COMPTE = $Compte
-Remove-Item Env:RIGV3_VITE -ErrorAction SilentlyContinue   # la page construite avec cette copie, pas celle d'un dev.ps1 ouvert
-& powershell -NoProfile -File (Join-Path $scripts 'hdesk-lancer.ps1') -Id $Id -Executable (Join-Path $sortie 'RigV3Desktop.exe') `
-    -Conversation $Fil -AttenteSecondes 60 -Travail "RIG V3 : verifier une copie de travail (agent $Compte)"
-if ($LASTEXITCODE -ne 0) { throw "L'application ne s'est pas ouverte dans $Id (code $LASTEXITCODE : 3 aucune fenetre, 4 arretee)." }
-if ($Capture) {
-    Start-Sleep -Seconds 8   # la page, puis ses lectures au serveur
-    & powershell -NoProfile -File (Join-Path $scripts 'hdesk-observe.ps1') -InstanceId $Id -Output ([IO.Path]::GetFullPath([IO.Path]::Combine((Get-Location).Path, $Capture)))
-    if ($LASTEXITCODE -ne 0) { throw "La capture a echoue (code $LASTEXITCODE)." }
-}
-Write-Host "Serveur http://127.0.0.1:$port, agent $Compte, bureau $Id. Refermer : .\verifier-copie.ps1 -Fermer"
+# Ce que -Rouvrir relit : le serveur de la copie et son greffe, poses par donnees-dev.ps1, et l'agent.
+@{ serveur = $env:RIGV3_SERVEUR; greffe = $env:RIGV3_GREFFES; compte = $Compte } | ConvertTo-Json | Set-Content $seance
+Open-Application

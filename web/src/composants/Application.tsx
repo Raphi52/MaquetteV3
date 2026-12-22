@@ -9,7 +9,7 @@
 // Les ecrans de src/ecrans/ sont montes DIRECTEMENT par l'aiguillage
 // (src/plan/Aiguillage.tsx), sans plus repasser par leurs coquilles .razor.
 
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { Accueil } from './Accueil'
 import { BarreJarvitel } from './BarreJarvitel'
 import { BarreRig } from './BarreRig'
@@ -21,29 +21,10 @@ import { Palette } from './Palette'
 import { SignalementDefaut, type EcranOuvert } from './SignalementDefaut'
 import { appeler } from '../pont'
 import { Procedure } from '../plan/Procedure'
-import type { GestePlan, ProcVue, VueApplication } from '../plan/types'
+import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
+import { garderEcrans, type EcranGarde } from '../plan/ecransGardes'
+import type { GestePlan, VueApplication } from '../plan/types'
 import { Visionneuse } from '../plan/Visionneuse'
-
-/**
- * LES ECRANS DES ONGLETS OUVERTS RESTENT MONTES (19/11/2026, conv-2017) :
- * changer d'onglet ne fait que les cacher, comme un onglet de navigateur.
- * Avant, seul l'ecran montre etait rendu : revenir sur un onglet reconstruisait
- * son ecran a neuf (sa session C# fermee puis rouverte) et perdait ce qu'on y
- * avait ouvert, comme la commande choisie dans « Commandes web ».
- *
- * `gardes` tient, par code d'onglet, la derniere vue recue quand l'ecran etait
- * montre. Un ecran sort de `gardes`, donc est demonte (session fermee), quand
- * son onglet se ferme ou part dans une autre fenetre (qui monte alors le sien).
- * Idempotente pour une meme vue : elle peut tourner pendant le rendu.
- */
-function garderEcrans(gardes: Map<string, ProcVue>, v: VueApplication): void {
-  const ouverts = new Set((v.onglets ?? []).filter((o) => !o.detache).map((o) => o.code))
-  if (v.proc) {
-    ouverts.add(v.proc.code)
-    gardes.set(v.proc.code, v.proc)
-  }
-  for (const code of [...gardes.keys()]) if (!ouverts.has(code)) gardes.delete(code)
-}
 
 /** Ce que React passe au rappel « plan » (GestePlan cote C#). */
 export interface GestePlanIle {
@@ -124,9 +105,36 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
   // survit a la fermeture et a la reouverture des etapes.
   const defilementJoue = useRef(vue.defilement?.numero ?? 0)
 
-  // Les ecrans des onglets ouverts (voir garderEcrans).
-  const ecrans = useRef(new Map<string, ProcVue>())
-  garderEcrans(ecrans.current, v)
+  // Les ecrans des onglets ouverts, et ceux dont la saisie n'est pas finie (ecransGardes.ts).
+  const ecrans = useRef<EcranGarde[]>([])
+  garderEcrans(ecrans.current, v.onglets ?? [], v.proc)
+  const repartir = useCallback((saisie: SaisieDeLEcran) => {
+    saisie.abandonner()
+    ecrans.current = ecrans.current.filter((g) => g.saisie !== saisie)
+    redessiner()
+  }, [])
+  // Ce qui est commence dans une affaire (le Fil), range par code d'onglet : il revient avec elle.
+  const [affaires] = useState(() => new SaisieDeLEcran())
+
+  // Le C# sait quels onglets portent une saisie en cours : il ne les sort pas dans une autre fenetre, dont la page neuve ne l'aurait pas
+  // (Pont/PlanTravail.cs, DetacherOnglet), et garde la fenetre d'un onglet sorti qui en porte une (FenetreVue).
+  const ouverts = ecrans.current.filter((g) => g.ouvert)
+  const annoncees = useRef('')
+  const annoncer = useCallback(() => {
+    const codes = [...new Set([
+      ...ecrans.current.filter((g) => g.ouvert && g.saisie.enCours()).map((g) => g.proc.code),
+      ...affaires.cles().map((cle) => cle.split('\u0000')[0]!),
+    ])].sort()
+    if (codes.join() === annoncees.current) return
+    annoncees.current = codes.join()
+    gestePlan('saisiesEnCours', codes)
+  }, [affaires, gestePlan])
+  const suivis = ouverts.map((g) => g.id).join()
+  useEffect(() => {
+    annoncer()
+    const fins = [affaires, ...ecrans.current.map((g) => g.saisie)].map((s) => s.abonner(annoncer))
+    return () => { for (const fin of fins) fin() }
+  }, [annoncer, affaires, suivis])
 
   return (
     <div data-rig-theme={v.theme}
@@ -142,20 +150,25 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
           ecran). */}
       {v.barre && <BarreRig onglets={v.onglets} finsDeGlisse={v.finsDeGlisse} accueil={!v.proc && !v.dossier}
                             geste={geste} plan={gestePlan} />}
+      {v.avisOnglets && <p className="rig-avis-onglets" role="alert">{v.avisOnglets}</p>}
       {/* Ouverte depuis la barre de l'accueil, la palette est la liste deroulante
           de cette barre : c'est l'accueil qui la dessine. */}
       {v.accueil && <Accueil vue={v.accueil} geste={geste} theme={v.theme} couvert={Boolean(v.proc || v.dossier)} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}
       {/* ECRANS DE PROCEDURE : le cadre est commun, l'ecran vient de l'aiguillage.
-          Ceux des onglets ouverts restent montes, caches hors de leur onglet. */}
-      {[...ecrans.current.values()].map((p) => (
-        <Procedure key={p.code} proc={p} plan={gestePlan} cachee={p.code !== v.proc?.code} />
+          Ceux des onglets ouverts, et ceux dont la saisie n'est pas finie, restent
+          montes, caches hors de leur onglet (ecransGardes.ts). */}
+      {ecrans.current.map((g) => (
+        <Procedure key={g.id} proc={g.proc} plan={gestePlan} cachee={!g.ouvert || g.proc.code !== v.proc?.code}
+                   saisie={g.saisie} repartir={repartir} />
       ))}
       {/* VISIONNEUSE DOCUMENTAIRE (esprit VGED) */}
       {/* Les raccourcis d'une lettre de l'affaire ne jouent que si rien n'est ouvert par-dessus. */}
       {v.dossier && (
-        <Visionneuse dossier={v.dossier} pagination={v.pagination} defilement={v.defilement}
-                     defilementJoue={defilementJoue} plan={gestePlan}
-                     clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier)} />
+        <SaisieCourante.Provider value={affaires}>
+          <Visionneuse dossier={v.dossier} pagination={v.pagination} defilement={v.defilement}
+                       defilementJoue={defilementJoue} plan={gestePlan}
+                       clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier)} />
+        </SaisieCourante.Provider>
       )}
       {v.impression && <Impression vue={v.impression} plan={gestePlan} />}
       {v.envoiMail && <EnvoiMail vue={v.envoiMail} plan={gestePlan} />}

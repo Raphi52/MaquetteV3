@@ -22,9 +22,11 @@
 // synthese compte « À corriger : N ». Un champ corrige perd son rouge.
 
 import { useEffect, useMemo, useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
+  SAISIES,
   Annonce, ChampSaisie, Exemple, FicheLue, NoteRecherche, PanneauCriteres, Provenance, Sections, TableLignes, aCorriger, cleChamp,
   controlerSaisies, erreursDeChamps, erreursDeLignes, etatDe, figee, gestesDe, refus, useAnnonce, useErreurs, useFiche, useGeste, useLignes,
   useRecherche, type Saisies,
@@ -33,7 +35,7 @@ import {
 import { ApercuKbisLu } from './ApercuKbisLu'
 import { useRechercheEtFacettes } from './facettes'
 import { ObjetUniqueParLot } from './ObjetUniqueParLot'
-import { ChoixMode } from './SaisieParLot'
+import { ChoixMode, ModeParLot } from './SaisieParLot'
 
 const Temps = ['Choisir', 'Conséquences', 'Confirmer'] as const
 
@@ -48,7 +50,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const [texte, poserTexte] = useState('')
   const [criteres, poserCriteres] = useState<Saisies>({})
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
-  const [saisies, poserSaisies] = useState<Saisies>({})
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('conséquences', {}, SAISIES)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   // En rouge : les champs des sections (par cle « Section › Libelle ») et les objets refuses (par cleLigne).
@@ -192,7 +194,7 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
   const { vue, lignes, relire } = lues
   const resultat = d.resultat ?? []
   const critere = d.criteres[0] ?? 'Numéro'
-  const [numero, poserNumero] = useState('')
+  const [numero, poserNumero] = useBrouillon('numéro', '', { resteApresEcriture: true })
   const [temps, poserTemps] = useState(0)
   const [aConfirmer, poserAConfirmer] = useState(false)
   const [annonce, annoncer] = useAnnonce()
@@ -232,9 +234,10 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
       refus(d.valider, `sur « ${objet.nom} » : rien n’est modifié dans la base`), relire)
   }
 
-  if (lotOffert && parLot) return <ObjetUniqueParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
+  const lot = lotOffert && <ModeParLot ouvert={parLot}><ObjetUniqueParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
+  if (lotOffert && parLot) return <>{null}{lot}</>
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Operation">
+    <><div className="rig-proc__corps rig-eg" data-forme="Operation">
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>{critere} : <b>{objet?.nom ?? '—'}</b>{etat ? ` · ${etat.libelle}` : ''}</>}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
@@ -321,6 +324,6 @@ function OperationSurUnObjet({ d }: { d: DescripteurEcranVue }) {
           )}
         </PiedListe>
       </ListeModerne>
-    </div>
+    </div>{lot}</>
   )
 }

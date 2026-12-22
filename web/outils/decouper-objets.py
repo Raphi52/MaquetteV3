@@ -1,6 +1,6 @@
-"""LES OBJETS D'OR DE L'ACCUEIL : une planche dessinee par ChatGPT devient des icones pretes a poser (conv-3057, 21/12/2026).
+"""LES OBJETS DE L'ACCUEIL : une planche dessinee par ChatGPT devient des icones pretes a poser (conv-3057, 21/12/2026).
 
-    python outils/decouper-objets.py <planche.png> <nom,nom,...> [--colonnes 3] [--sortie ../wwwroot/objets]
+    python outils/decouper-objets.py <planche.png> <nom,nom,...> [--colonnes 3] [--sortie ../wwwroot/objets/or]
 
 Chaque objet de la planche (rangee par rangee, de gauche a droite) devient <sortie>/<nom>.webp : centre sur le plus petit
 cercle qui le contient, et au meme poids a l'oeil que les autres : un objet elance remplit son
@@ -9,8 +9,8 @@ chaque pas d'une carte qu'on deplace (mesure : 34 ms contre 25 sur les images le
 2 usage. Demande Pillow et numpy.
 
 LA PLANCHE se dessine par le compte ChatGPT (<Autowin>/scripts/image-chatgpt.mjs --fond transparent --ratio 3:2), six
-objets a la fois, avec en --reference une planche deja faite : c'est elle qui tient la famille. La consigne des vingt-cinq
-premiers, a reprendre mot pour mot :
+objets a la fois, avec en --reference une planche deja faite : c'est elle qui tient la famille. Les autres jeux d'icones ont
+leurs consignes dans outils/planches-icones.md. Celle des vingt-cinq objets d'or, a reprendre mot pour mot :
 
   A sprite sheet of SIX icons, arranged in a strict grid of 3 columns by 2 rows, all cells the same square size, generous
   even spacing between icons, fully transparent background, no shadow on the ground, no frame, no letters, no words.
@@ -120,6 +120,6 @@ if __name__ == '__main__':
     a.add_argument('planche', type=pathlib.Path)
     a.add_argument('noms', help='dans l\'ordre de la planche, separes par des virgules')
     a.add_argument('--colonnes', type=int, default=3)
-    a.add_argument('--sortie', type=pathlib.Path, default=pathlib.Path(__file__).parents[2] / 'wwwroot' / 'objets')
+    a.add_argument('--sortie', type=pathlib.Path, default=pathlib.Path(__file__).parents[2] / 'wwwroot' / 'objets' / 'or')
     o = a.parse_args()
     sys.exit(1 if decouper(o.planche, o.noms.split(','), o.colonnes, o.sortie) else 0)

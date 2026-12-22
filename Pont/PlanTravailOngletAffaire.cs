@@ -52,8 +52,9 @@ public sealed partial class SessionPlanTravail
         if (ModeFenetreVue && DossierOuvert is not null)
         {
             // Dans la fenetre d'un onglet sorti, il n'y a qu'elle : fermer l'affaire
-            // ferme sa fenetre, et la fenetre principale ferme son onglet (OuvrirFenetreVue).
-            AffaireFermee = true;
+            // ferme sa fenetre, et la fenetre principale ferme son onglet (OuvrirFenetreVue) -- sauf si
+            // une saisie y est en cours : la fenetre se cache, l'onglet la garde (PlanTravailSaisies.cs).
+            AffaireFermee = !PorteUneSaisie;
             FermerFenetre?.Invoke();
             return;
         }

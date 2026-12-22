@@ -1,26 +1,29 @@
-// LES OBJETS D'OR DE L'ACCUEIL (/draft conv-3057, 21/12/2026) : un par carte dans son coin, un par bouton de la barre du bas
-// (illustrationsDock.tsx). Des images de wwwroot/objets/, or satiné, émail ivoire et une touche de corail, que teinte.ts
-// repeint au métal et au rouge du thème. Pour en ajouter une : web/outils/decouper-objets.py, qui donne aussi la consigne de
-// dessin. dessins.test.tsx refuse un objet sans son image, et une image que personne ne montre.
+// LES OBJETS DE L'ACCUEIL (/draft conv-3057, 21/12/2026) : un par carte dans son coin, un par bouton de la barre du bas
+// (illustrationsDock.tsx). Des images de wwwroot/objets/<jeu>/ : l'agent choisit son jeu (jeux.ts, conv-3066), teinte.ts le
+// repeint aux couleurs du thème. Pour en ajouter une : web/outils/decouper-objets.py, qui donne aussi la consigne de
+// dessin des objets d'or. dessins.test.tsx refuse un objet sans son image, et une image que personne ne montre.
 // Les dates des délais et des ordonnances reprennent un motif dans la liste, aux couleurs du thème.
 
-import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { useContext, useEffect, useState, useSyncExternalStore, type ReactElement } from 'react'
 import { suivreTheme } from '../../ecrans/commandesWeb/Illustrations'
+import { IconesAccueil, imageDe, jeuDe } from './jeux'
 import { objetPeint, peindreObjet } from './teinte'
 
 const themeAffiche = () => document.documentElement.dataset.rigTheme ?? 'clair'
 
-/** Un objet de wwwroot/objets/, aux couleurs du thème. Il est décoratif : le nom de la carte ou du bouton est écrit à côté.
- *  Caché le temps d'être peint : l'or passerait sinon à l'écran. Au changement de thème, l'ancien reste jusqu'au nouveau. */
-export function Objet({ nom, classe }: { nom: string, classe: string }) {
-  const theme = useSyncExternalStore(suivreTheme, themeAffiche)
-  const [montre, montrer] = useState(() => objetPeint(nom, theme))
+/** Un objet du jeu de l'accueil, aux couleurs du thème ; la popup montre ceux des autres jeux (`jeu`). Il est décoratif : le
+ *  nom de la carte ou du bouton est écrit à côté. Caché le temps d'être peint : l'or passerait sinon à l'écran. Au changement
+ *  de thème ou de jeu, l'ancien reste jusqu'au nouveau. */
+export function Objet({ nom, classe, jeu: impose }: { nom: string, classe: string, jeu?: string }) {
+  const theme = useSyncExternalStore(suivreTheme, themeAffiche), accueil = useContext(IconesAccueil)
+  const jeu = impose ?? accueil.jeu, { nuit } = accueil
+  const [montre, montrer] = useState(() => objetPeint(nom, theme, jeu, nuit))
   useEffect(() => {
     let perime = false
-    void peindreObjet(nom, theme).then((url) => { if (!perime) montrer(url) })
+    void peindreObjet(nom, theme, jeu, nuit).then((url) => { if (!perime) montrer(url) })
     return () => { perime = true }
-  }, [nom, theme])
-  return <img className={classe} src={montre ?? `objets/${nom}.webp`} style={montre ? undefined : { visibility: 'hidden' }} alt="" draggable={false} />
+  }, [nom, theme, jeu, nuit])
+  return <img className={classe} src={montre ?? imageDe(nom, jeuDe(jeu))} style={montre ? undefined : { visibility: 'hidden' }} alt="" draggable={false} />
 }
 
 /** La plume du stylo qui signe un acte. L'origine est au bout de la pointe. */

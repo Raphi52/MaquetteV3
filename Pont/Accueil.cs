@@ -51,7 +51,7 @@ public sealed record DemandeAccueil(string Quoi, string Valeur = "", AlerteGreff
     public const string OuvrirCode = "ouvrirCode";
     public const string OuvrirAlerte = "ouvrirAlerte";
     public const string OuvrirNumero = "ouvrirNumero";
-    /// <summary>La barre de recherche ou sa pastille « Ctrl K » : ouvrir la palette
+    /// <summary>La barre de recherche : ouvrir la palette
     /// (Pont/PlanTravailPalette.cs), avec ce qui y a deja ete tape.</summary>
     public const string OuvrirPalette = "ouvrirPalette";
     public const string LoginChange = "loginChange";
@@ -1301,6 +1301,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "fermer": return new(DemandeAccueil.Fermer);
             case "theme": ChoisirTheme(Texte(valeur)); return new(DemandeAccueil.ThemeChange, Theme);
             case "panneaux": Etat.Panneaux = Texte(valeur) ?? "theme"; Etat.Enregistrer(); return null;
+            case "icones": Etat.Icones = Texte(valeur) ?? "or"; Etat.Enregistrer(); return null;
             case "tailleTextes": Etat.TailleTextes = Entier(valeur); Etat.Enregistrer(); return null;
             // --- Rond de profil
             case "profil": PanneauProfilOuvert = !PanneauProfilOuvert; return null;
@@ -1533,7 +1534,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     private NouvelAccueilVue Nouveau(bool visible)
         => NouvelAccueil.Vue(Alertes, MomentsVisibles, EcransVisibles, EntreesFavorites(),
             JournalActions.VisiblePour(CompteCourant) ? ActiviteTuile().Gestes : null,
-            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux, TailleTextes = Etat.TailleTextes };
+            ActualitesTuile().Actifs, MesuresVues()) with { Widgets = WidgetsDe(visible), MesuresExemple = Donnees.Demo, Panneaux = Etat.Panneaux, Icones = Etat.Icones, TailleTextes = Etat.TailleTextes };
 
     private ProueVue HorsDelai(ResumeTuileVue[] resumes)
     {

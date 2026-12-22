@@ -1,5 +1,6 @@
-// LES OBJETS D'OR (conv-3057) : chaque carte et chaque bouton de la barre du bas a son image dans wwwroot/objets/, et
-// aucune image n'y dort. Une image oubliee laisserait un trou dans l'application, sans la moindre erreur.
+// LES OBJETS DE L'ACCUEIL (conv-3057) : chaque carte et chaque bouton de la barre du bas a son image dans CHAQUE jeu de
+// wwwroot/objets/ (jeux.ts, conv-3066), et aucune image n'y dort. Une image oubliee laisserait un trou dans l'application, sans
+// la moindre erreur.
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -8,32 +9,39 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGETS } from './contenus'
 import { DESSINS, Objet } from './dessins'
 import { OBJETS_DOCK } from './illustrationsDock'
+import { IconesAccueil, imageDe, JEUX } from './jeux'
 
-// jsdom ne peint pas : l'image peinte est ici le nom de l'objet et de son theme. teinte.test.ts mesure les couleurs.
+// jsdom ne peint pas : l'image peinte est ici le nom de l'objet, de son theme et de son jeu. teinte.test.ts mesure les couleurs.
 const peintes = vi.hoisted(() => new Map<string, string>())
-vi.mock('./teinte', () => ({
-  objetPeint: (nom: string, theme: string) => peintes.get(`${theme}|${nom}`),
-  peindreObjet: (nom: string, theme: string) => { peintes.set(`${theme}|${nom}`, `blob:${nom}-${theme}`); return Promise.resolve(`blob:${nom}-${theme}`) },
-}))
+vi.mock('./teinte', () => {
+  const cle = (...quoi: (string | boolean)[]) => `blob:${quoi.join('-')}`
+  return {
+    objetPeint: (nom: string, theme: string, jeu: string, nuit: boolean) => peintes.get(cle(nom, theme, jeu, nuit)),
+    peindreObjet: (nom: string, theme: string, jeu: string, nuit: boolean) => { const url = cle(nom, theme, jeu, nuit); peintes.set(url, url); return Promise.resolve(url) },
+  }
+})
 
 afterEach(() => { cleanup(); peintes.clear(); delete document.documentElement.dataset.rigTheme })
 
 const dossier = join(import.meta.dirname, '../../../../wwwroot/objets')
 const image = (id: string) => render(DESSINS[id]!.dessin).container.querySelector('img')!
+const fichiers = JEUX.flatMap((j) => readdirSync(join(dossier, j.code)).map((f) => `${j.code}/${f}`))
 
-describe('les objets d\'or de l\'accueil', () => {
+describe('les objets de l\'accueil', () => {
   it('chaque carte du catalogue a le sien, distinct des autres', () => {
     expect(Object.keys(DESSINS).sort()).toEqual(Object.keys(WIDGETS).sort())
     expect(new Set(Object.keys(DESSINS).map((id) => image(id).src)).size).toBe(Object.keys(WIDGETS).length)
   })
 
-  it('chaque objet montre a son image, chaque image est montree', () => {
-    const montres = [...Object.keys(DESSINS).map((id) => image(id).getAttribute('src')!), ...Object.values(OBJETS_DOCK).map((nom) => `objets/${nom}.webp`)]
-    expect([...new Set(montres)].sort()).toEqual(readdirSync(dossier).map((f) => `objets/${f}`).sort())
+  it('chaque objet montre a son image dans chaque jeu, chaque image est montree', () => {
+    const noms = [...Object.keys(DESSINS).map((id) => /objets\/or\/(.+)\.webp$/.exec(image(id).getAttribute('src')!)![1]!), ...Object.values(OBJETS_DOCK)]
+    const montres = JEUX.flatMap((jeu) => noms.map((nom) => imageDe(nom, jeu)))
+    expect([...new Set(montres)].sort()).toEqual(fichiers.map((f) => `objets/${f}`).sort())
+    expect(readdirSync(dossier).sort()).toEqual(JEUX.map((j) => j.code).sort())
   })
 
   it('les images sont des webp transparents, carres et legers', () => {
-    for (const f of readdirSync(dossier)) {
+    for (const f of fichiers) {
       const o = readFileSync(join(dossier, f))
       // L'en-tete etendu (VP8X) : le drapeau de transparence, puis la largeur et la hauteur moins un, sur trois octets.
       expect([o.toString('latin1', 8, 16), o[20]! & 0x10, o.readUIntLE(24, 3) + 1, o.readUIntLE(27, 3) + 1], f).toEqual(['WEBPVP8X', 0x10, 288, 288])
@@ -51,8 +59,17 @@ describe('les objets d\'or de l\'accueil', () => {
     // Pas encore peint : cache, sinon l'or passerait a l'ecran avant la couleur du theme.
     expect(img.style.visibility).toBe('hidden')
     await act(async () => {})
-    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-nympheas', ''])
+    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-nympheas-or-false', ''])
     await act(async () => { document.documentElement.dataset.rigTheme = 'glacier' })
-    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-glacier', ''])
+    expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-glacier-or-false', ''])
+  })
+
+  it('un objet porte le jeu de l\'accueil et ses panneaux sombres ; la popup lui en impose un autre', async () => {
+    const vue = (jeu: string) => <IconesAccueil value={{ jeu, nuit: true }}><Objet nom="delais" classe="x" /><Objet nom="audiences" jeu="riso" classe="x" /></IconesAccueil>
+    const { container, rerender } = render(vue('laque')), sources = () => [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))
+    await act(async () => {})
+    expect(sources()).toEqual(['blob:delais-clair-laque-true', 'blob:audiences-clair-riso-true'])
+    await act(async () => rerender(vue('encre')))
+    expect(sources()).toEqual(['blob:delais-clair-encre-true', 'blob:audiences-clair-riso-true'])
   })
 })

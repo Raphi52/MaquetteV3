@@ -11,10 +11,12 @@
 // une ligne d'exemple, seulement si elle n'est pas figee, et le lot n'en envoie aucune (la demonstration le dit).
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
+  SAISIES_QUI_RESTENT,
   Annonce, NoteRecherche, Provenance, Sections, TableLignes, aCorriger, cleChamp, cleLigne, controlerSections, deLaBase, envoyerGeste,
   erreursDeChamps, figee, refus, saisissable, synthese, useAnnonce, useErreurs, type Erreurs, type FicheVue, type LignesTenues,
   type LigneTenue, type Saisies, type VueFicheEcran, type VueLignesEcran,
@@ -83,7 +85,7 @@ export function FicheParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: L
   const [texte, poserTexte] = useState('')
   const { visibles, enBase, filtre, facettes } = useRechercheEtFacettes(d, lues, texte, SANS_CRITERE)
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
-  const [saisies, poserSaisies] = useState<Saisies>({})
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('lot : champs communs', {}, SAISIES_QUI_RESTENT)
   const [occupe, poserOccupe] = useState(false)
   const [annonce, annoncer] = useAnnonce()
   const rouges = useErreurs()

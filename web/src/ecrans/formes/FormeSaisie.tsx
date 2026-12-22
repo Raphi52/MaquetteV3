@@ -27,17 +27,19 @@
 // TableauEditionsGeste.tsx pour que la File s'en serve, une seule copie.
 
 import { useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { appeler } from '../../pont'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
+  SAISIES,
   Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps,
   partiesDe, refus, saisissable, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, versLaBase, type EditionGesteVue, type Erreurs,
   type ResultatGesteVue, type Saisies,
 } from './commun'
-import { ChoixMode, SaisieParLot } from './SaisieParLot'
+import { ChoixMode, ModeParLot, SaisieParLot } from './SaisieParLot'
 import { Dca, PanneauAnalyseDca, panneauAnalyseDca, saisiesReclamation } from '../analyseDca/PanneauAnalyseDca'
 
 export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
@@ -45,7 +47,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const { vue, lignes, relire } = lues
   const etapes = partiesDe(d)
   const [courante, poserCourante] = useState(0)
-  const [saisies, poserSaisies] = useState<Saisies>({})
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisie', {}, SAISIES)
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
@@ -166,9 +168,10 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   }
 
   const lotOffert = d.parLot !== false
-  if (lotOffert && parLot) return <SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} />
+  const lot = lotOffert && <ModeParLot ouvert={parLot}><SaisieParLot d={d} lues={lues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
+  if (lotOffert && parLot) return <>{null}{lot}</>
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
+    <><div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
         <EnteteListe titre={d.titre} synthese={<>Nouvelle saisie · étape <b>{courante + 1}</b> sur {etapes.length}</>}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
@@ -220,7 +223,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
                          .then((editions) => poserRecap({ saisies: {}, message: `${l.nom} — ${l.precisions}`, editions: editions ?? [] }))
                      }} />
       </ListeModerne>
-    </div>
+    </div>{lot}</>
   )
 }
 

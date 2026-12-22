@@ -134,7 +134,8 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
   const nbColonnes = (recette?.champs.length ?? 0) + 5
 
   return (
-    <div className="rig-proc__corps">
+    // Chaque valeur est ecrite dans la trace du dossier des la sortie du champ : rien n'est en cours.
+    <div className="rig-proc__corps" data-hors-saisie="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</div>

@@ -546,11 +546,6 @@
 /* Sans objet pour la ligne choisie (rien a m'attribuer, rien a copier) : grise, a sa place. */
 .rig-palette__raccourci--off { opacity: .45; }
 
-/* La pastille « Ctrl K » de la recherche de l'accueil est un BOUTON : elle
-   ouvre la palette, pour qui ne connait pas encore le raccourci. */
-button.rig-touche--palette { cursor: pointer; line-height: inherit; }
-button.rig-touche--palette:hover { color: var(--rig-focus); border-color: var(--rig-focus); }
-
 /* ---- ACCROCHEE a la barre de recherche de l'accueil (19/11/2026) ----
    Ouverte depuis la barre, la palette est SA liste deroulante : la saisie reste
    dans la pilule (.rig-recherche--fixe), le panneau pend dessous sur toute la

@@ -32,6 +32,12 @@ public sealed class SessionsEcran<T> where T : class
         return id;
     }
 
+    /// <summary>La session de cet identifiant, ou null si elle a ete oubliee.</summary>
+    public T? Trouver(string id)
+    {
+        lock (verrou) { return ouvertes.GetValueOrDefault(id); }
+    }
+
     /// <summary>La session de cet identifiant ; une session oubliee est une erreur franche.</summary>
     public T Lire(string id)
     {
