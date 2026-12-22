@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransMain;
@@ -19,7 +20,7 @@ internal sealed partial class BancInformations
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var d = JsonSerializer.Deserialize<DonneesDev>(
-            await File.ReadAllTextAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            await File.ReadAllTextAsync(JeuDeDev.Fichier), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         return (d, nomBase => new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { DataSource = d.Serveur, InitialCatalog = nomBase }.ConnectionString);
     }
 
@@ -29,7 +30,9 @@ internal sealed partial class BancInformations
         Tns = $"TNS_ID_INSPP IN ({Pp}) OR TNS_ID_DRGPP IN (SELECT DRGPP_ID_DRGPP FROM dbo.DIRIGEANT_PP WHERE DRGPP_ID_DRGNT IN ({Dirig}))",
         Loi = $"LOI56_ID_LOI56 IN (SELECT ETBLS_ID_LOI56 FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d) OR LOI56_ID_ANACT IN ({Branche})",
         Mutation = $"(MTFND_ID_MTFND IN (SELECT ETBLS_ID_MTFND FROM dbo.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @d) OR MTFND_ID_ANACT IN ({Branche})) AND ISNULL(MTFND_MONTANT, 0) <> -1",
-        DeLaMention = "FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @d";
+        DeLaMention = "FROM dbo.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @d",
+        // Le texte d'une mention est dans la mention (rcs.Mention, lot 18 du plan-ed72ac5b) : sa ligne porte le numero de la mention, plus celui du texte ; une MENTION_SPECIAL vide n'a rien a montrer.
+        SaMention = "SELECT TOP (1) m.MNTOB_ID_MNOBS FROM dbo.MENTION_OBSERVATION AS m WHERE m";
 
     private static readonly (string Table, string Prefixe, string Cle, string Condition)[] TablesV2 =
     [
@@ -46,8 +49,8 @@ internal sealed partial class BancInformations
         ("INSAISISSABILITE", "INSAI", "INSAI_ID_INSAI", $"INSAI_ID_INSPP IN ({Pp})"),
         ("SITUATION_MATRIMO", "MTRMN", "MTRMN_ID_MTRMN", $"MTRMN_ID_INSPP IN ({Pp}) OR MTRMN_ID_MTRMN IN (SELECT DRGPP_ID_MTRMN FROM dbo.DIRIGEANT_PP WHERE DRGPP_ID_DRGNT IN ({Dirig}))"),
         ("TNS", "TNS", "TNS_ID_TNS", Tns), ("TNS_BENEFICIAIRE", "TNSBE", "TNSBE_ID_TNSBE", $"TNSBE_ID_TNS IN (SELECT TNS_ID_TNS FROM dbo.TNS WHERE {Tns})"),
-        ("OBSERVATION_RCS", "OBSRC", "OBSRC_ID_OBSRC", $"OBSRC_ID_OBSRC IN (SELECT MNTOB_ID_OBSRC {DeLaMention})"), ("OFFICE_PC", "OFFPC", "OFFPC_ID_OFFPC", $"OFFPC_ID_OFFPC IN (SELECT MNTOB_ID_OFFPC {DeLaMention})"),
-        ("OFFICE_AUTRE", "OFFAU", "OFFAU_ID_OFFAU", $"OFFAU_ID_OFFAU IN (SELECT MNTOB_ID_OFFAU {DeLaMention})"), ("MENTION_SPECIAL", "MNTSP", "MNTSP_ID_MNTSP", $"MNTSP_ID_MNOBS IN (SELECT MNTOB_ID_MNOBS {DeLaMention})"),
+        ("OBSERVATION_RCS", "OBSRC", $"({SaMention}.MNTOB_ID_OBSRC = x.OBSRC_ID_OBSRC)", $"OBSRC_ID_OBSRC IN (SELECT MNTOB_ID_OBSRC {DeLaMention})"), ("OFFICE_PC", "OFFPC", $"({SaMention}.MNTOB_ID_OFFPC = x.OFFPC_ID_OFFPC)", $"OFFPC_ID_OFFPC IN (SELECT MNTOB_ID_OFFPC {DeLaMention})"),
+        ("OFFICE_AUTRE", "OFFAU", $"({SaMention}.MNTOB_ID_OFFAU = x.OFFAU_ID_OFFAU)", $"OFFAU_ID_OFFAU IN (SELECT MNTOB_ID_OFFAU {DeLaMention})"), ("MENTION_SPECIAL", "MNTSP", "MNTSP_ID_MNOBS", $"MNTSP_ID_MNOBS IN (SELECT MNTOB_ID_MNOBS {DeLaMention}) AND COALESCE(CONVERT(int, MNTSP_JUGEMENT_EN_DATE_DU), MNTSP_DUREE_INTERDICTION) IS NOT NULL"),
         ("BEN_EFFEC_MODAL_CTRL", "BENMC", "BENMC_ID_BENMC", "BENMC_ID_BENEF IN (SELECT BENEF_ID_BENEF FROM dbo.BENEFICIAIRE_EFFECTIF WHERE BENEF_ID_DSRCS = @d)"),
     ];
 
@@ -151,7 +154,7 @@ internal sealed partial class BancInformations
             absentes.AddRange(s.Champs.Where(c => !types.ContainsKey((s.Table, $"{v2.Prefixe}_{c.Colonne}"))).Select(c => $"{s.Table}.{v2.Prefixe}_{c.Colonne}"));
             var champs = s.Champs.Select(c => c.Colonne).Where(c => types.ContainsKey((s.Table, $"{v2.Prefixe}_{c}"))).ToArray();
             var valeurs = champs.Select(c => types[(s.Table, $"{v2.Prefixe}_{c}")]).Select(c => Attendu(c.Colonne, v2.Prefixe, c.Type));
-            return (s.Table, Champs: champs, Sql: $"SELECT x.{v2.Cle}, {string.Join(", ", valeurs)} FROM dbo.{s.Table} AS x WHERE {v2.Condition}");
+            return (s.Table, Champs: champs, Sql: $"SELECT {(v2.Cle[0] == '(' ? v2.Cle : "x." + v2.Cle)}, {string.Join(", ", valeurs)} FROM dbo.{s.Table} AS x WHERE {v2.Condition}");
         }).ToArray();
         Console.WriteLine($"Greffe {d.Greffe}. RIG v2 : {d.Copie}. La fiche : {d.BaseV3}.\nColonnes de la fiche absentes de RIG v2 : {(absentes.Count == 0 ? "aucune" : string.Join(", ", absentes))}.");
 
@@ -179,7 +182,7 @@ internal sealed partial class BancInformations
                 var lignes = await Interroger(sql, ("@d", id));
                 couverture[table] = couverture.GetValueOrDefault(table) + lignes.Count;
                 lignesComparees += lignes.Count;
-                foreach (var l in lignes) for (var i = 0; i < champs.Length; i++) attendues[(table, (int)l[0], champs[i])] = l[i + 1] is DBNull ? "" : Serre(Convert.ToString(l[i + 1], CultureInfo.InvariantCulture)!);
+                foreach (var l in lignes) for (var i = 0; i < champs.Length; i++) attendues[(table is "OFFICE_PC" or "OFFICE_AUTRE" ? "OBSERVATION_RCS" : table, (int)l[0], champs[i])] = l[i + 1] is DBNull ? "" : Serre(Convert.ToString(l[i + 1], CultureInfo.InvariantCulture)!);
             }
             var deLaV3 = 0;
             foreach (var l in fiche.Where(f => !attendues.ContainsKey(f.Key)).GroupBy(f => (f.Key.Table, f.Key.Ligne)))

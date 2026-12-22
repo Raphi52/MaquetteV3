@@ -95,7 +95,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ============================================================ LE RATTACHEMENT DE L'AFFAIRE A SES DEMANDES
 /// RIG v2 : les editions d'un dossier RCS dans sa vue (PROC_VDOSSIER) sont celles des demandes du dossier, « DEMANDE INNER JOIN
 /// DEMANDE_EDITION ... WHERE DMND_ID_DSRCS = <id du dossier> » (DemandeEdition.GetIEDITION_VGEDByDossierRCS, DemandeEdition.cs:3148-3157).
-/// V3 : le dossier RCS est rec.DossierRcs (Id = DSSRC_ID_DSRCS, Serveur/Recopie/FichesV3.cs:52, :110), trouve par les deux numeros que
+/// V3 : le dossier RCS est rcs.Dossier (Id = DSSRC_ID_DSRCS, Serveur/Recopie/FichesV3.cs:52, :110), trouve par les deux numeros que
 /// porte une affaire de la vue du dossier (Pont/PlanTravail.cs, Dossier(Numero, Siren)) et toute ligne du tableau « Ouvrir un dossier »
 /// lu dans la base (Serveur/Socle/EcransMain/LectureDossiersOuverts.cs) : le NUMERO DE GESTION (DSSRC_NUM_GESTION) ET le SIREN
 /// (DSSRC_SIREN ; un dossier sans SIREN se demande avec un SIREN vide). Pas le seul numero indicatif de la demande (DMND_NUM_INDICATIF) :
@@ -221,7 +221,7 @@ internal static class LecteurEditionsAttente
     /// <summary>Le dossier RCS de l'affaire : son numero de gestion ET son SIREN (en-tete, le rattachement) ; relu par l'ecriture des
     /// changements (EcrivainEditionsAttente.cs, lot 2).</summary>
     internal const string RequeteDossier = """
-        SELECT TOP (1) s.Id FROM rec.DossierRcs AS s WHERE s.NumeroGestion = @numero AND ISNULL(s.Siren, '') = @siren ORDER BY s.Id
+        SELECT TOP (1) s.Id FROM rcs.Dossier AS s WHERE s.NumeroGestion = @numero AND ISNULL(s.Siren, '') = @siren ORDER BY s.Id
         """;
 
     /// <summary>Les phases en attente, telles que les clauses des requetes les nomment (modifiables puis en cours, tableau de l'en-tete).</summary>

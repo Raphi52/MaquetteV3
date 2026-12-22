@@ -38,8 +38,6 @@ IF COL_LENGTH('v2.NOTIFICATION_RCS_XML', 'NTFXML_ID_ENCMT') IS NULL ALTER TABLE 
 IF OBJECT_ID(N'v2.TYPE_NOTIFICATION') IS NULL
     CREATE TABLE v2.TYPE_NOTIFICATION (R_TYPENOTIFI_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_TYPENOTIFI_LIBELLE_ECRAN varchar(128) NULL,
         R_TYPENOTIFI_MONTANT money NULL, R_TYPENOTIFI_CODE_TARIF varchar(32) NULL);
-IF OBJECT_ID(N'v2.INSCRIPTION_RCS') IS NULL CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY);
-IF COL_LENGTH('v2.INSCRIPTION_RCS', 'INSRC_NUM_CHRONO') IS NULL ALTER TABLE v2.INSCRIPTION_RCS ADD INSRC_NUM_CHRONO varchar(10) NULL;
 IF OBJECT_ID(N'v2.PASSAGE_CFE') IS NULL CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY);
 IF COL_LENGTH('v2.PASSAGE_CFE', 'PSSGC_DATE_CFE') IS NULL ALTER TABLE v2.PASSAGE_CFE ADD PSSGC_DATE_CFE datetime NULL;
 IF OBJECT_ID(N'v2.EXPRIMER') IS NULL
@@ -91,28 +89,27 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (2476102, 2476102, ''524761020'', ''PM'', N''BETA NOTIF SAS''),
     (2476103, 2476103, ''524761030'', ''M.'', N''GAMMA Paul'');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (2476101, 2476101, ''B1'', ''1978B76101'', ''524761010'', ''19780101'', ''C'', 0, 0, ''19780101'', ''A'', ''C'', 0, 0, 0, 0, 0, 0, 0),
-    (2476102, 2476102, ''B1'', ''1978B76102'', ''524761020'', ''19780101'', ''C'', 0, 0, ''19780101'', ''A'', ''C'', 0, 0, 0, 0, 0, 0, 0),
-    (2476103, 2476103, ''A1'', ''1978A76103'', ''524761030'', ''19780101'', ''C'', 0, 0, ''19780101'', ''A'', ''C'', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (2476101, 2476101, ''B1'', ''1978B76101'', ''524761010'', ''19780101'', ''C'', 0, ''19780101'', ''1'', 0, 0, 0, 0, 0),
+    (2476102, 2476102, ''B1'', ''1978B76102'', ''524761020'', ''19780101'', ''C'', 0, ''19780101'', ''1'', 0, 0, 0, 0, 0),
+    (2476103, 2476103, ''A1'', ''1978A76103'', ''524761030'', ''19780101'', ''C'', 0, ''19780101'', ''1'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 -- Une notification par action ; chacune son inscription, son affaire, sa demande et sa facture (n = 01 à 10).
 INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF, PSSGC_DATE_CFE) VALUES (2476251, ''20250115'');
-INSERT INTO v2.INSCRIPTION_RCS (INSRC_ID_INSRC, INSRC_NUM_CHRONO)
-SELECT 2476200 + v.n, ''1978M768'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2) FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n);
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, DateArrivee, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-SELECT 2476300 + v.n, v.d, 2476200 + v.n, CASE WHEN v.n = 1 THEN 2476251 END, ''19780310'', ''BANCNTF24'', ''C'', ''V'', 1
-FROM (VALUES (1, 2476101), (2, 2476102), (3, 2476103), (4, 2476103), (5, 2476101), (6, 2476102), (7, 2476101), (8, 2476102), (9, 2476101), (10, 2476103)) AS v (n, d);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite)
+SELECT 2476200 + v.n, ''1978M768'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2), ''M'', ''20260101'' FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n);
+SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, DateArrivee, CodeProcessus, EtatAction)
+SELECT 2476300 + v.n, v.d, 2476200 + v.n, CASE WHEN v.n = 1 THEN 2476251 END, ''19780310'', ''BANCNTF24'', ''2'' FROM (VALUES (1, 2476101), (2, 2476102), (3, 2476103), (4, 2476103), (5, 2476101), (6, 2476102), (7, 2476101), (8, 2476102), (9, 2476101), (10, 2476103)) AS v (n, d);
+SET IDENTITY_INSERT rcs.Action OFF;
 INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION, AFFRE_LIBELLE)
 SELECT 2476400 + v.n, ''19780310'', ''NOTIF24 '' + CAST(v.n AS varchar(2)) FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n);
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_ID_AFFRE, DMND_ID_ACTRC, DMND_ID_DSRCS, DMND_ID_ARRV)
 SELECT 2476500 + v.n, ''782476500'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2), ''V'', ''XNTF24'', 2476400 + v.n, 2476300 + v.n, a.IdDossier, NULL
-FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n) INNER JOIN rec.ActionRegistre AS a ON a.Id = 2476300 + v.n;
+FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n) INNER JOIN rcs.Action AS a ON a.Id = 2476300 + v.n;
 INSERT INTO v2.EXPRIMER (X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN) SELECT 2476500 + v.n, 2476901 FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n);
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION)
 SELECT ''78-NT24-0'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2), ''782476500'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2), 2476901, 100.00,

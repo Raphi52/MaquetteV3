@@ -169,7 +169,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
         // Les tables des domaines passes au modele neuf (CIVILITE, CODE_GREFFE... en ref.*, lot 4 du plan-ed72ac5b ; DILIGENCE_RCS, RELANCE_RCS...
         // en rcs.*, lot 5) : la requete les lit par une table commune a leur nom V2 (ModeleNeuf.AvecTablesCommunes), les autres tables prennent « v2. ».
         var tablesV2 = await TablesV2Async(geste, ct);
-        tablesV2.ExceptWith(ModeleNeuf.Tables.Select(t => t.V2));
+        tablesV2.ExceptWith(ModeleNeuf.NomsV2);
         sql = ModeleNeuf.AvecTablesCommunes(SchemaV2(sql, tablesV2).Trim());
         try { LectureV2.ExigerLecture(sql); }
         catch (InvalidOperationException) { return IssueGeste.Refuser(PasUnSelectSeul(nom)); }

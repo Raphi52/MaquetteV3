@@ -111,7 +111,7 @@ internal static class BodaccBordereau
         SELECT b.BDCCR_IDENTIFIANT_CLIENT, b.BDCCR_COUT_BODACC, b.BDCCR_MONNAIE,
             g.CodeGreffeBodacc AS Numero, g.Ville AS Ville,
             t.TypeTribunalBodacc AS Tribunal,
-            d.Siren, d.AutoEntrepreneur,
+            d.Siren, d.EstAutoEntrepreneur,
         """;
     private const string Greffe = """
         JOIN ref.Greffe g ON g.Code=@g
@@ -122,15 +122,15 @@ internal static class BodaccBordereau
     // modFctBodaccXML.bas:1548-1703. Les adresses, dossiers et actions sont les fiches rec.* de la V3.
     private const string Registre = Tribunal + """
 
-            x.*, a.DateArrivee, i.INSRC_DATE_FORMALITE AS Formalite, p.DPTRC_DATE AS Depot,
+            x.*, a.DateArrivee, i.DateFormalite AS Formalite, p.DateDepot AS Depot,
             c.R_BODACCCATE_EXHAUSTIF_EDIT AS Categorie, c.R_BODACCCATE_TYPE_CATEGORIE AS Nature,
             fj.LibelleExhaustif AS Forme, gi.Ville AS Immat
         FROM v2.BODACC b
         JOIN v2.BODACC_RCS_XML x ON x.BDCRCX_ID_BDCRC=b.BDCCR_ID_BDCRC
-        JOIN rec.ActionRegistre a ON a.IdAnnonceBodacc=b.BDCCR_ID_BDCRC
-        JOIN rec.DossierRcs d ON d.Id=a.IdDossier
-        LEFT JOIN v2.INSCRIPTION_RCS i ON i.INSRC_ID_INSRC=a.IdInscriptionRegistre
-        LEFT JOIN v2.DEPOT_RCS p ON p.DPTRC_ID_DPTRC=a.IdDepot
+        JOIN rcs.Action a ON a.IdAnnonceBodacc=b.BDCCR_ID_BDCRC
+        JOIN rcs.Dossier d ON d.Id=a.IdDossier
+        LEFT JOIN rcs.InscriptionRegistre i ON i.Id=a.IdInscriptionRegistre
+        LEFT JOIN rcs.Depot p ON p.Id=a.IdDepot
         LEFT JOIN v2.BODACC_CATEGORIE c ON c.R_BODACCCATE_VALEUR=x.BDCRCX_BODACC_CATEGORIE
         LEFT JOIN ref.FormeJuridique fj ON fj.Code=x.BDCRCX_FORME_JURIDIQUE_UTI
         LEFT JOIN ref.Greffe gi ON gi.Code=x.BDCRCX_CODE_GREFFE
@@ -146,7 +146,7 @@ internal static class BodaccBordereau
         FROM v2.BODACC b
         JOIN v2.EVENEMENT_PROCEDURE ev ON ev.EVNPR_ID_EVNPR=b.BDCCR_ID_EVNPR
         JOIN v2.PROCEDURE_COLLECTIVE pc ON pc.PRCLL_ID_PRCLL=ev.EVNPR_ID_PRCLL
-        JOIN rec.DossierRcs d ON d.Id=pc.PRCLL_ID_DSRCS
+        JOIN rcs.Dossier d ON d.Id=pc.PRCLL_ID_DSRCS
         JOIN v2.INSCRIT_PM pm ON pm.INSPM_ID_DSRCS=d.Id
         JOIN ref.FormeJuridique fj ON fj.Code=pm.INSPM_FORME_JURIDIQUE_UTI
         JOIN v2.ETABLISSEMENT_PC e ON e.ETBPC_ID_PRCLL=pc.PRCLL_ID_PRCLL AND e.ETBPC_NUM_ORDRE=1
@@ -239,7 +239,7 @@ internal static class BodaccBordereau
         if (pp)
             dossier.Add(new XElement("personnePhysique", Champ("nom", X("PATRONYME")),
                 X("PRENOMS_ETAT_CIVIL").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => Champ("prenom", p)),
-                r["AutoEntrepreneur"] is true ? Champ("StatutQualite", "autoentrepreneur") : null,
+                r["EstAutoEntrepreneur"] is true ? Champ("StatutQualite", "autoentrepreneur") : null,
                 Champ("nomUsage", X("NOM_USAGE")), Champ("pseudonyme", X("PSEUDONYME")), commercial, inscription, a ? null : activite, a ? null : ep));
         else
         {

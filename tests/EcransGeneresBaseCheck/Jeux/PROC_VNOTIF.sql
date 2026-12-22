@@ -2,7 +2,7 @@
 -- (lot 4 : 1 400 000 a 1 499 999). Ce qui est retenu ou ecarte, et pourquoi : PROC_VNOTIF.attendu.
 -- Pour ne poser aucune ligne qui entrerait dans un autre ecran, ce jeu ne cree ni dossier ni demande : il s'appuie sur
 -- ceux de PROC_POOLEDITION.sql, joue avant lui (ordre alphabetique) -- dossiers 200401 « EDITION ALPHA SARL » (2020B40401)
--- et 200402 « EDITION BETA SAS » (2020B40402), demande 200421 (dossier 200401). Ses actions (rec.ActionRegistre) n'ont
+-- et 200402 « EDITION BETA SAS » (2020B40402), demande 200421 (dossier 200401). Ses actions (rcs.Action) n'ont
 -- ni depot ni demande qui les vise ; ses procedures collectives n'ont pas de dossier (PRCLL_ID_DSRCS NULL).
 -- Les tables V2 lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
 IF OBJECT_ID(N'v2.ETAT_TRAITMENT') IS NULL
@@ -46,11 +46,11 @@ SELECT v.c, v.l FROM (VALUES ('1', 'En Attente'), ('2', 'Traité Greffe'), ('3',
 WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMAT_NOTIF AS t WHERE t.R_ETATDEMATN_VALEUR = v.c);
 
 -- Les actions qui portent les notifications RCS (code processus hors de ceux des autres lecteurs du banc).
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1400111, 200401, 'BANCNOTIF', 'C', 'V', 1),
-    (1400112, 200402, 'BANCNOTIF', 'C', 'V', 1);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES
+    (1400111, 200401, 'BANCNOTIF', '2'),
+    (1400112, 200402, 'BANCNOTIF', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Emises RCS. La date filtree est la generation ; l'ordre, la date de reception (NULL d'abord), puis le numero.
 INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_TYPE_NOTIFICATION, NTFXML_CODE_GREFFE, NTFXML_ETAT_TRAITMENT,

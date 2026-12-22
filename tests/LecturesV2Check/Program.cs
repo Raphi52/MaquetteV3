@@ -252,16 +252,17 @@ partial class Program
     /// LES PLAFONDS : lectures (fichier, table) du code relevées le 21/12/2026 (lot 1), par domaine. Un domaine qui passe au modèle neuf
     /// retire ses lectures et baisse son plafond dans la même livraison, jusqu'à 0. Ne jamais en monter un : une lecture de plus du schéma
     /// v2 est une dépendance de plus à l'ancienne organisation. Référentiels : 0 depuis le lot 4 (schéma ref, REF-001 ; 206 au relevé).
-    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé) : les 15 tables des diligences et relances sont dans rcs (RCS-001) ; le reste du
-    /// domaine est à migrer (docs/reconstruction/modele-v3/dossiers-rcs.md § 5). Procédures collectives et audiences : 743 depuis le lot 6
+    /// Dossiers RCS : 706 depuis le lot 5 (787 au relevé), 540 depuis le lot 18 : le dossier, les passages au registre, les dépôts, les exercices,
+    /// les événements et les mentions sont dans rcs (RCS-005) ; le reste du domaine est à migrer (docs/reconstruction/modele-v3/registre.md § 7).
+    /// Procédures collectives et audiences : 742 (une lecture de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; le reste du domaine est à
     /// migrer (docs/reconstruction/modele-v3/audiences.md § 5).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
-        ["dossiers RCS"] = 706,
-        ["procédures collectives et audiences"] = 743,
+        ["dossiers RCS"] = 540,
+        ["procédures collectives et audiences"] = 742,
         ["facturation"] = 349,
         ["éditions et échanges"] = 364,
         ["documents"] = 81,

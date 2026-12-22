@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Archivage / radiation » (PROC_ARCHIRAD, web/src/ecrans/EcranArchivage.tsx) : les dossiers RCS radiés dont le bordereau
-/// d'archivage n'est pas encore fait, lus dans la base V3 du greffe (rec.DossierRcs, rcs.Identite, rec.ActionRegistre et
+/// d'archivage n'est pas encore fait, lus dans la base V3 du greffe (rcs.Dossier, rcs.Identite, rcs.Action et
 /// v2.ACTION_RCS_GED_ANNEXES). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_ARCHIRAD.
@@ -39,15 +39,15 @@ public static class LectureArchivage
 
     /// <summary>Le dossier a deja son annexe « Historique des FORMALITES » (la partie EXCEPT de OPE_ARCHRSEL.cs:91-93).</summary>
     private const string SansHistorique = """
-        NOT EXISTS (SELECT 1 FROM rec.ActionRegistre AS a
+        NOT EXISTS (SELECT 1 FROM rcs.Action AS a
                     JOIN v2.ACTION_RCS_GED_ANNEXES AS g ON g.ACRGA_ID_ACTRC = a.Id
                     WHERE a.IdDossier = d.Id AND g.ACRGA_LIBELLE_PIECE = 'Historique des FORMALITES')
         """;
 
     private const string Debut = """
         SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.DateRadiation, e.Denomination, e.Prenom, COUNT(*) OVER () AS Total
-        FROM rec.DossierRcs AS d
-        LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+        FROM rcs.Dossier AS d
+        LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
         WHERE
         """;
 

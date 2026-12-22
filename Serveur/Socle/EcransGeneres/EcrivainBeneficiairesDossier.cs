@@ -299,10 +299,10 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         string designation, numero;
         await using (var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM v2.BENEFICIAIRE_EFFECTIF AS b
-            JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+            JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             WHERE b.BENEF_ID_BENEF = @id
-            UNION ALL SELECT TOP (1) s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM rec.DossierRcs AS s
-            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.NumeroGestion = @numero
+            UNION ALL SELECT TOP (1) s.Id, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom FROM rcs.Dossier AS s
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.NumeroGestion = @numero
             """, ct, new SqlParameter("@id", b.Id), new SqlParameter("@numero", b.Dossier.Replace(" ", "", StringComparison.Ordinal))))
         {
             if (!await r.ReadAsync(ct)) return (null, null, $"Dossier RCS {b.Dossier} introuvable dans la base du greffe.");

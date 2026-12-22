@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// du panneau, ColonnesEditionAttente) :
 ///   1. l'envoi porte au moins un changement, un ajout ou un retrait ; une edition n'y est changee qu'une fois, retiree qu'une fois, et
 ///      jamais changee ET retiree ;
-///   2. l'affaire est rattachee : rec.DossierRcs par numero de gestion ET SIREN (LecteurEditionsAttente.RequeteDossier, le meme motif) ;
+///   2. l'affaire est rattachee : rcs.Dossier par numero de gestion ET SIREN (LecteurEditionsAttente.RequeteDossier, le meme motif) ;
 ///   3. l'edition existe et APPARTIENT a l'affaire : sa demande porte ce dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS) ;
 ///   4. elle est ENCORE EN ATTENTE : phase de PhasesModifiables ou PhasesEnCours ; E, EZ et toute autre = emise, rien n'y change ;
 ///   5. le CANAL est encore modifiable dans cette phase (tableau du lot 1) : en cours (CT, IT, GT, PT) rien ; imprimante et lot figes des

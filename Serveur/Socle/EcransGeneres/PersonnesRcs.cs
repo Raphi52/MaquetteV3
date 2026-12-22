@@ -74,11 +74,11 @@ internal static class PersonnesRcs
     public static async Task ChangerDossierAsync(GesteEnCours geste, int idDossier, Dictionary<string, object?> changements, CancellationToken ct)
     {
         int? identite = null;
-        await using (var r = await geste.LireAsync("SELECT i.Id FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise WHERE d.Id = @d", ct, new SqlParameter("@d", idDossier)))
+        await using (var r = await geste.LireAsync("SELECT i.Id FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Id = @d", ct, new SqlParameter("@d", idDossier)))
             if (await r.ReadAsync(ct)) identite = r.GetInt32(0);
         if (identite is not { } ancienne) return;
         var nouvelle = await ChangerAsync(geste, ancienne, changements, ct);
-        await geste.EcrireAsync("UPDATE rec.DossierRcs SET IdEntreprise = @i WHERE Id = @d", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@d", idDossier));
+        await geste.EcrireAsync("UPDATE rcs.Dossier SET IdIdentite = @i WHERE Id = @d", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@d", idDossier));
     }
 
     private static async Task<int> AjouterAsync(GesteEnCours geste, int personne, Dictionary<string, object?> valeurs, CancellationToken ct)

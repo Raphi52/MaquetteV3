@@ -53,7 +53,7 @@ public static class LectureFactures
                                                           WHERE d2.DMND_ID_AFFRE = d.DMND_ID_AFFRE AND f2.FACTU_ID_CLIEN = c.Id
                                                             AND f2.FACTU_NUMERO_FACTURE <> ISNULL(fa.FACTU_NUMERO_FACTURE, '')), 0) END AS AutresFactures
         FROM v2.DEMANDE AS d
-        LEFT JOIN rec.DossierRcs AS ds ON ds.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.DMND_ID_DSRCS
         OUTER APPLY (SELECT TOP (1) f.FACTU_NUMERO_FACTURE, f.FACTU_ID_CLIEN FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.DMND_NUM_DEMANDE
                      ORDER BY f.FACTU_NUMERO_FACTURE) AS fa
         OUTER APPLY (SELECT TOP (1) t.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS t

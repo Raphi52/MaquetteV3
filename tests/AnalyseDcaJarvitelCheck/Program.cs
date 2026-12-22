@@ -327,7 +327,7 @@ internal static class Programme
         foreach (var (id, dossier) in new (int, string?)[] { (FluxValide, DossierValide), (FluxReclame, null) })
         {
             var numero = dossier ?? await Valeur<string>(v3.Connexion, """
-                SELECT s.NumeroGestion FROM v2.DEMAT_DCA m JOIN v2.DEMANDE d ON d.DMND_ID_DMND = m.DMTDCA_ID_DMND JOIN rec.DossierRcs s ON s.Id = d.DMND_ID_DSRCS
+                SELECT s.NumeroGestion FROM v2.DEMAT_DCA m JOIN v2.DEMANDE d ON d.DMND_ID_DMND = m.DMTDCA_ID_DMND JOIN rcs.Dossier s ON s.Id = d.DMND_ID_DSRCS
                 WHERE m.DMTDCA_ID_DMTDCA = @f;
                 """, ("@f", id));
             var lu = await AnalyseDca.FluxAsync(s.Client, dev.Greffe, numero);
@@ -339,8 +339,8 @@ internal static class Programme
                 UPDATE v2.DEMANDE SET DMND_ETAT_DEMANDE = 'Q' WHERE DMND_ID_DMND = @d;
                 UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = CONCAT('BANC-', FACTU_NUM_DEMANDE)
                 WHERE FACTU_NUM_DEMANDE = (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = @d);
-                UPDATE v2.EXERCICE SET EXRCC_DEPOSE = 0
-                WHERE EXRCC_ID_DSRCS = (SELECT DMND_ID_DSRCS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d) AND CONVERT(date, EXRCC_DATE_CLOTURE) = @c;
+                UPDATE rcs.Exercice SET EstDepose = 0
+                WHERE IdDossier = (SELECT DMND_ID_DSRCS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d) AND CONVERT(date, DateCloture) = @c;
                 """, ("@d", f.IdDemande), ("@c", DateTime.Parse(f.Cloture, System.Globalization.CultureInfo.InvariantCulture)));
             Console.WriteLine($"   flux {id} (dossier {numero}, demande {f.IdDemande}, clôture {f.Cloture}) remis en attente dans la base jetable");
         }
@@ -778,7 +778,9 @@ internal sealed record DonneesDev(string Serveur, string BaseV3, string Commune,
 
     public static DonneesDev? Lire()
     {
-        var fichier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        // RIGV3_DONNEES_DEV : un autre jeu (une copie jetable deja migree et importee), pour ne pas jouer une migration sur la base partagee.
+        var fichier = Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is { Length: > 0 } autre ? autre
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
         if (!File.Exists(fichier)) return null;
         using var d = JsonDocument.Parse(File.ReadAllText(fichier));
         string T(string cle) => d.RootElement.GetProperty(cle).GetString()!;

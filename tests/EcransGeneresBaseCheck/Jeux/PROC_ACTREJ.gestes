@@ -23,8 +23,8 @@ ids: 1801232,1801233
 resultat: fait
 message: Acte déposé renvoyé à Infogreffe : il repart dans la file d'envoi. 1 ligne refusée en rouge : rien n'est écrit pour elle.
 erreur: ligne 1801233 = L'acte 1801233 du dépôt R1801212 n'est plus rejeté : il a déjà été renvoyé ou annulé.
-controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801232 => 1/1
-controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801233 => 1/1
+controle: SELECT EtatInfogreffe + '/' + CAST(EstImageATransferer AS varchar(1)) FROM rcs.ActeDepose WHERE Id = 1801232 => 1/1
+controle: SELECT EtatInfogreffe + '/' + CAST(EstImageATransferer AS varchar(1)) FROM rcs.ActeDepose WHERE Id = 1801233 => 1/1
 ---
 # « Envoyer au VGED » (tsmiSendToVged_Click, FDDA 16659, OPE_RESULTATS.cs:91-108) sur DEUX lignes : la V2 ne montre l'entree que sur une
 # ligne choisie (cmsListeRejets_Opening, l. 52-60). Jumeau : le bloc suivant, une seule ligne.
@@ -40,7 +40,7 @@ ids: 1801231
 resultat: fait
 message: GED du dépôt R1801211 ouverte dans l'onglet « Dossier RCS », sur le dossier 2026 B 81201.
 ouvre: PROC_VDOSSIER = Dossier RCS › D-1801201 › Dossier 2026 B 81201
-controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801231 => 9
+controle: SELECT EtatInfogreffe AS ACTDP_EDI_INFOGREFFE_Etat_GEIDE FROM rcs.ActeDepose WHERE Id = 1801231 => 9
 ---
 # Le renvoi en lot de l'acte 1801231 : il repasse a l'etat 1 (Prepare), image a transferer, et quitte la liste relue ;
 # 1801236, non coche, y reste.
@@ -50,4 +50,4 @@ resultat: fait
 message: Acte déposé renvoyé à Infogreffe : il repart dans la file d'envoi.
 lignes:
 ACTES REJETES ALPHA SARL · 2026 B 81201 | Dépôt R1801211 · Procès-verbal d'assemblée · envoyé le {J-21} · rejeté le {J-20} | Rejets Infogreffe | AFaire | []
-controle: SELECT ACTDP_EDI_INFOGREFFE_Etat_GEIDE + '/' + CAST(ACTDP_EDI_INFOGREFFE_Image_ATransferer AS varchar(1)) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = 1801231 => 1/1
+controle: SELECT EtatInfogreffe + '/' + CAST(EstImageATransferer AS varchar(1)) FROM rcs.ActeDepose WHERE Id = 1801231 => 1/1

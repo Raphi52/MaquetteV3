@@ -179,10 +179,12 @@ internal static partial class Programme
     /// non produits de la base V3 sont offerts (FabricablesAsync) et le plus recent rend un .docx que Word lit, au numero de depot de la base V3.</summary>
     private static async Task VisualiserBordereauV3Async(SqlConnection v3, string sortie)
     {
+        // Un depot que la base V3 a : ceux saisis a la main dans la copie de dev avant l'import du registre (RCS-005) n'y sont pas, RIG v2 ne les connait pas.
         var candidats = new List<int>();
         await using (var cmd = new SqlCommand($"""
             SELECT TOP (10) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION
             WHERE DMNED_CODE_MAQUETTE = '{BordereauNumerisation.Maquette}' AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_TYPE_DOCUMENT IN ('DEPOT-ACTE', 'DEPOT-MAND')
+              AND EXISTS (SELECT 1 FROM v2.DEMANDE AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = DMNED_ID_DMND AND a.IdDepot IS NOT NULL)
             ORDER BY DMNED_ID_DMNED DESC
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())
@@ -199,8 +201,8 @@ internal static partial class Programme
         var vue = await MaquettesV3.DocumentEditionAsync(v3, id, CancellationToken.None);
         var depot = "";
         await using (var cmd = new SqlCommand("""
-            SELECT r.DPTRC_NUM_DEPOT FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-            JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.DEPOT_RCS AS r ON r.DPTRC_ID_DPTRC = a.IdDepot WHERE de.DMNED_ID_DMNED = @e
+            SELECT r.NumeroDepot AS DPTRC_NUM_DEPOT FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
+            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC JOIN rcs.Depot AS r ON r.Id = a.IdDepot WHERE de.DMNED_ID_DMNED = @e
             """, v3))
         {
             cmd.Parameters.AddWithValue("@e", id);

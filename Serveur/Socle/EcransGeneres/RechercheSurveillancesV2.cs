@@ -16,9 +16,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (NATURE_DILIGENCE_PARAM, par processus et numero de relance, :876 ; ISURV et MOFSURV sans le leur reprennent celle de la relance 1,
 ///     :879-881), et la liste de ses colonnes le parametre Select (type Sql). Lue dans RIG_DEV le 09/12/2026 (lot43-rigdev\resultats2.txt) :
 ///     elle est ecrite en noms V2 (DOSSIER_RCS, INSCRIT_PM, EXERCICE...). La V3 la joue TELLE QUELLE, lue dans la base du greffe, precedee de
-///     tables communes du meme nom (<see cref="EnNomsV3Async"/>) : DOSSIER_RCS et ACTION_RCS sont les fiches partagees rec.DossierRcs et
-///     rec.ActionRegistre, leurs colonnes rendues sous leur nom V2 par la correspondance de la recopie (Serveur\Recopie\FichesV3.cs) ; les
-///     autres tables sont celles de v2.* ;
+///     tables communes du meme nom (<see cref="EnNomsV3Async"/>) : DOSSIER_RCS et ACTION_RCS sont rcs.Dossier et rcs.Action, leurs colonnes
+///     rendues sous leur nom V2 par leur carte (ModeleNeuf) ; les autres tables sont celles de v2.* ;
 ///   - LE FILTRE (_ConstruireSqlRechercheRig, :870-1242) : <see cref="Sql"/> le porte ligne a ligne -- types de dossier, operations de
 ///     l'entreprise (AfficherOpeEntreprise), intervalles de dates par nature, relance N (jointure sur la relance precedente echue), relance 1
 ///     (pas de diligence en cours de la nature), procedures collectives, prevention, injonction deja faite, levee de mention (radiation),
@@ -354,8 +353,8 @@ internal static partial class RechercheSurveillancesV2
 
     /// <summary>
     /// La requete <paramref name="sqlV2"/> (« Dossier AS (...) select ... », noms V2) jouable dans la base V3 du greffe : precedee, dans le
-    /// meme WITH, d'une table commune par table V2 qu'elle nomme -- une fiche partagee (FichesV3 : DOSSIER_RCS = rec.DossierRcs, ACTION_RCS =
-    /// rec.ActionRegistre...) rendue sous ses noms de colonnes V2, une table v2.* telle quelle. Le texte de RIG v2 n'est pas touche.
+    /// meme WITH, d'une table commune par table V2 qu'elle nomme -- une table du modele neuf (DOSSIER_RCS = rcs.Dossier, ACTION_RCS =
+    /// rcs.Action...) rendue sous ses noms de colonnes V2, une table v2.* telle quelle. Le texte de RIG v2 n'est pas touche.
     /// </summary>
     internal static async Task<string> EnNomsV3Async(GesteEnCours geste, string sqlV2, CancellationToken ct)
     {
@@ -376,7 +375,9 @@ internal static partial class RechercheSurveillancesV2
         sqlV2 = SchemaDbo().Replace(sqlV2, "");
         var mots = Mot().Matches(sqlV2).Select(m => m.Value.ToUpperInvariant()).ToHashSet(StringComparer.Ordinal);
         mots.Remove("DOSSIER"); // la table commune de RIG v2 elle-meme
-        var tables = new List<string>();
+        // D'abord les tables des domaines passes au modele neuf (plan-ed72ac5b) : leur table neuve sous les noms V2 de leurs colonnes. Le dossier, l'action et
+        // l'exercice en sont depuis le lot 18 ; les fiches partagees qui restent (l'inscription, le client) ensuite.
+        var tables = ModeleNeuf.CommunesPour(t => mots.Remove(t)).ToList();
         foreach (var f in ReglesFichesV3.Fiches)
         {
             var r = f.Recopie;
@@ -386,10 +387,6 @@ internal static partial class RechercheSurveillancesV2
             var colonnes = r.Correspondance!.Select(c => $"f.[{c.V3}] AS [{c.V2}]").Prepend($"f.[{r.CleV3 ?? "Id"}] AS [{cle}]");
             tables.Add($"{r.TableV2} AS (SELECT {string.Join(", ", colonnes)} FROM {r.TableV3} AS f)");
         }
-        // Les tables des domaines passes au modele neuf : leur table neuve (ref.*, lot 4 du plan-ed72ac5b ; rcs.*, lot 5) sous les noms V2 de
-        // leurs colonnes.
-        foreach (var t in ModeleNeuf.Tables.Where(t => mots.Remove(t.V2)))
-            tables.Add(t.TableCommuneV2);
         foreach (var nom in tablesV2.Where(t => mots.Contains(t.ToUpperInvariant())).Order(StringComparer.Ordinal))
             tables.Add($"{nom} AS (SELECT * FROM v2.[{nom}])");
         return "WITH " + string.Join(",\r\n", tables.Append(sqlV2));
@@ -439,7 +436,7 @@ internal static partial class RechercheSurveillancesV2
         // La liste par numero de gestion (:1369).
         var numeros = new Dictionary<int, string>();
         foreach (var lot in ordre.Chunk(500))
-            await using (var r = await geste.LireAsync($"SELECT Id, NumeroGestion FROM rec.DossierRcs WHERE Id IN ({string.Join(",", lot)})", ct))
+            await using (var r = await geste.LireAsync($"SELECT Id, NumeroGestion FROM rcs.Dossier WHERE Id IN ({string.Join(",", lot)})", ct))
                 while (await r.ReadAsync(ct)) numeros[r.GetInt32(0)] = r.IsDBNull(1) ? "" : r.GetString(1);
         var dossiers = ordre.Select(id => parDossier[id] with { NumeroGestion = numeros.GetValueOrDefault(id, "") })
                             .OrderBy(t => t.NumeroGestion, StringComparer.Ordinal).ToList();
@@ -468,8 +465,8 @@ internal static partial class RechercheSurveillancesV2
         async Task<(decimal Capital, decimal Propres, DateTime Cloture)?> ChiffresAsync(int idExercice)
         {
             await using var r = await geste.LireAsync("""
-                SELECT c.CHPSL_CAPITAL_SOCIAL, c.CHPSL_TOTAL_CAPITAUX_PROPRES, e.EXRCC_DATE_CLOTURE
-                FROM v2.EXERCICE AS e JOIN v2.CHIFFRES_SEUILS AS c ON c.CHPSL_ID_CHPSL = e.EXRCC_ID_CHPSL WHERE e.EXRCC_ID_EXRCC = @e
+                SELECT e.CapitalSocial, e.CapitauxPropres, e.DateCloture
+                FROM rcs.Exercice AS e WHERE e.Monnaie IS NOT NULL AND e.Id = @e
                 """, ct, new SqlParameter("@e", idExercice));
             if (!await r.ReadAsync(ct)) return null;
             return (r.IsDBNull(0) ? 0m : Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture),

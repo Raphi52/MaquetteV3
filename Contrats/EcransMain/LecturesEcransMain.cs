@@ -82,7 +82,7 @@ public sealed record AnnonceBodaccLue(string NumAnnonce, string NumPc, string Ty
 /// <summary>Les annonces de la periode <paramref name="Du"/> - <paramref name="Au"/> (dates d'envoi), et leur total.</summary>
 public sealed record AnnoncesBodaccLues(AnnonceBodaccLue[] Lignes, int Total, DateTime Du, DateTime Au);
 
-/// <summary>Un dossier RCS du greffe (fiche rec.DossierRcs reprise de DOSSIER_RCS, et son entreprise).</summary>
+/// <summary>Un dossier RCS du greffe (fiche rcs.Dossier reprise de DOSSIER_RCS, et son entreprise).</summary>
 public sealed record DossierOuvertLu(string Numero, string Siren, string Denomination, string Forme, DateTime? Immatriculation);
 
 /// <summary>Les derniers dossiers immatricules, et le nombre de dossiers du greffe.</summary>

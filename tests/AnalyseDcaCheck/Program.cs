@@ -213,7 +213,7 @@ internal static class Programme
             (r, d) =>
             {
                 var lu = new string((r.Valeur ?? r.Reponse ?? "").Where(char.IsAsciiDigit).ToArray());
-                var src = Source.DeChamp(d.ChampDossier("rec.DossierRcs.Siren"));
+                var src = Source.DeChamp(d.ChampDossier("rcs.Dossier.Siren"));
                 return lu == d.Dossier?.Siren ? new Jugement(Verdict.Conforme, d.Dossier.Siren, src, "le SIREN du bilan est celui du dossier")
                                               : new Jugement(Verdict.NonConforme, d.Dossier?.Siren ?? "(vide)", src, "le SIREN du bilan n'est pas celui du dossier");
             }),
@@ -1146,7 +1146,9 @@ internal static class Programme
 
     private static async Task<int> ExempleAsync(int idFlux, string sortie)
     {
-        var fichier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        // RIGV3_DONNEES_DEV : un autre jeu (une copie jetable deja migree et importee), pour ne pas jouer une migration sur la base partagee.
+        var fichier = Environment.GetEnvironmentVariable("RIGV3_DONNEES_DEV") is { Length: > 0 } autre ? autre
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
         var dev = JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(fichier), Json)!;
         var connexion = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs())
         {

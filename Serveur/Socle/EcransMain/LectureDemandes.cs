@@ -17,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// COLONNES (MetierProcDemande.SQLSelect :58-77 ; DemandeDataGridView.cs :78-272) :
 ///   numero DMND_NUM_DEMANDE, nom DMND_NOM, dossier DMND_NUM_INDICATIF, traitement DMND_CODE_PROSS, en cours DMND_EN_COURS,
 ///   creation / validation DMND_DATE_CREATION / DMND_DATE_VALIDATION ; Siren = DOSSIER_RCS.DSSRC_SIREN par DMND_ID_DSRCS (:71,
-///   fiche rec.DossierRcs) ; etat = ETAT_DEMANDE.R_ETATDEMAND_LIBELLE_ECRAN (:72-75) ; utilisateur = UTLST_NOM + ' ' +
+///   fiche rcs.Dossier) ; etat = ETAT_DEMANDE.R_ETATDEMAND_LIBELLE_ECRAN (:72-75) ; utilisateur = UTLST_NOM + ' ' +
 ///   UTLST_PRENOM par DMND_ID_UTLST (:70, :268-270 ; fiche soc.Compte, IdV2 = UTLST_ID_UTLST) ; client = civilite, nom,
 ///   prenom et (abrege) du client de la FACTURE de la demande (SQLSelectChampNomClient :93-100 ; jointures :276, :285 ; fiche
 ///   rec.Client). Une demande a plusieurs factures donnait une ligne par facture dans RIG v2 (LEFT JOIN) : ici une ligne,
@@ -60,7 +60,7 @@ public static class LectureDemandes
                      d.DMND_ETAT_DEMANDE, d.DMND_EN_COURS, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION, d.DMND_ID_UTLST,
                      s.Siren, COUNT(*) OVER () AS Total
               FROM v2.DEMANDE AS d
-              LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+              LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
               WHERE d.DMND_ETAT_DEMANDE <> 'Y'
         """;
 

@@ -191,6 +191,7 @@ public static class MoteurImport
 
             // Une base importee avant que ses cles soient automatiques (lots 5 et 6) : ses compteurs repartent eux aussi apres le dernier numero de la V2.
             if (!o.ControleSeul && arret is null) await RecalerEnPlaceAsync(contexte, regles.Except(plan.SelectMany(g => g.Ordre)).Where(r => tablesImportees.Contains(r.Table.Nom)), ct);
+            if (!o.ControleSeul && arret is null) await FiabiliserClesAsync(contexte, demandes, ct);
 
             var etat = domaines.Any(d => d.Etat == "Refuse") ? "Refuse" : domaines.Any(d => d.Etat == "Ecart") ? "Ecart" : "Fini";
             var motif = etat switch
@@ -580,6 +581,32 @@ public static class MoteurImport
         await cn.OpenAsync(ct);
         foreach (var r in regles.Where(r => r.Table.ReprendIdentifiant))
             if (c.Catalogue.GetValueOrDefault(r.Table.Cible) is { Identite: not null } t) await RecalerAsync(c, cn, null, r, t, ct);
+    }
+
+    /// <summary>
+    /// Les cles etrangeres qu'une migration a posees SANS relire les lignes (WITH NOCHECK) : elle les pose sur une table deja importee, vers une table que ce
+    /// passage vient de remplir (RCS-005 : une diligence et son action). Les lignes sont relues ici, et la cle redevient fiable (regles.md R3). Une cle qu'une ligne
+    /// contredit reste comme elle est -- elle tient deja toute ecriture nouvelle -- et le journal le dit : une ligne creee en V3 avant ce passage, que la V2 n'a pas.
+    /// </summary>
+    private static async Task FiabiliserClesAsync(Contexte c, IEnumerable<string> domaines, CancellationToken ct)
+    {
+        await using var cn = new SqlConnection(c.Options.ConnexionV3);
+        await cn.OpenAsync(ct);
+        var cles = new List<(string Schema, string Table, string Cle)>();
+        await using (var cmd = new SqlCommand("SELECT OBJECT_SCHEMA_NAME(parent_object_id), OBJECT_NAME(parent_object_id), name FROM sys.foreign_keys WHERE is_not_trusted = 1 AND is_disabled = 0 ORDER BY name;", cn))
+        await using (var l = await cmd.ExecuteReaderAsync(ct))
+            while (await l.ReadAsync(ct)) cles.Add((l.GetString(0), l.GetString(1), l.GetString(2)));
+        foreach (var (schema, table, cle) in cles.Where(k => domaines.Contains(k.Schema, StringComparer.OrdinalIgnoreCase)))
+            try
+            {
+                await using var relire = new SqlCommand($"ALTER TABLE {SqlNom.Q(schema)}.{SqlNom.Q(table)} WITH CHECK CHECK CONSTRAINT {SqlNom.Q(cle)};", cn) { CommandTimeout = 0 };
+                await relire.ExecuteNonQueryAsync(ct);
+                c.Journal.Dire("cles", $"{schema}.{table}.{cle} : lignes relues, cle fiable");
+            }
+            catch (SqlException e) when (e.Number == 547)
+            {
+                c.Journal.Dire("cles", $"{schema}.{table}.{cle} reste NON FIABLE : une ligne en place vise une ligne que la V2 n'a pas ({e.Message.Split('\n')[0].Trim()})");
+            }
     }
 
     /// <summary>Le controle seul d'un groupe : rien n'est ecrit dans ses tables.</summary>

@@ -44,7 +44,7 @@ internal static class DestinataireDossierV2
         bool pm;
         await using (var r = await geste.LireAsync("""
             SELECT s.TypeRcs, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END AS Pm
-            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -124,7 +124,7 @@ internal static class DestinataireDossierV2
         var bloc = referent is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
         bool pm;
         await using (var r = await geste.LireAsync("""
-            SELECT CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            SELECT CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier)))
             pm = await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
         var premier = await PremierDirigeantAsync(geste, idDossier, ct);

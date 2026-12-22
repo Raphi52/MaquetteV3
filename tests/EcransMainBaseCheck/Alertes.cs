@@ -5,12 +5,14 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
@@ -90,15 +92,13 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
     /// <param name="source">« » : les lignes de cette base ; « [base]. » : celles d'une autre, qui n'est que lue.</param>
     private static async Task PoserNomsDeRigV2Async(SqlConnection cn, string racine, string source)
     {
-        // Les tables du domaine des referentiels sont au modele neuf (ref.*, REF-001) : une vue a leur nom V2, colonnes V2 (ReglesReferentiels.cs),
-        // a la place de leur copie v2.* (qu'une base de dev porte encore, jusqu'au lot 10).
-        var referentiels = string.Join(", ", Referentiels.Tables.Select(t => $"'{t.V2}'"));
+        // Les tables passees au modele neuf : une vue a leur nom V2, colonnes V2 (leur carte : ModeleNeuf), a la place de leur copie v2.*
+        // (qu'une base de dev porte encore, jusqu'au lot 10).
+        var neuves = string.Join(", ", ModeleNeuf.NomsV2.Select(t => $"'{t}'"));
         await ExecuterAsync(cn, $"DECLARE @s nvarchar(max) = N''; SELECT @s += N'CREATE SYNONYM dbo.' + QUOTENAME(t.name) + N' FOR {source}v2.' + QUOTENAME(t.name) + N';' "
-            + $"FROM {source}sys.tables AS t INNER JOIN {source}sys.schemas AS c ON c.schema_id = t.schema_id WHERE c.name = 'v2' AND t.name NOT IN ({referentiels}); EXEC sp_executesql @s;");
-        foreach (var t in Referentiels.Tables)
-            await ExecuterAsync(cn, $"CREATE VIEW dbo.{t.V2} AS SELECT {t.ColonnesSousNomsV2("x")} FROM {source}{t.Cible} AS x");
-        await ExecuterAsync(cn, $"CREATE VIEW dbo.DOSSIER_RCS AS SELECT Id AS DSSRC_ID_DSRCS, NumeroGestion AS DSSRC_NUM_GESTION, Siren AS DSSRC_SIREN, TypeRcs AS DSSRC_TYPE_RCS, DateImmatriculation AS DSSRC_DATE_IMMAT, DateRadiation AS DSSRC_DATE_RADIATION FROM {source}rec.DossierRcs");
-        await ExecuterAsync(cn, $"CREATE VIEW dbo.ACTION_RCS AS SELECT Id AS ACTRC_ID_ACTRC, IdDossier AS ACTRC_ID_DSRCS, IdDepot AS ACTRC_ID_DPTRC, IdPassageCfe AS ACTRC_ID_PSSCF FROM {source}rec.ActionRegistre");
+            + $"FROM {source}sys.tables AS t INNER JOIN {source}sys.schemas AS c ON c.schema_id = t.schema_id WHERE c.name = 'v2' AND t.name NOT IN ({neuves}); EXEC sp_executesql @s;");
+        foreach (var commune in ModeleNeuf.CommunesPour(_ => true))
+            await ExecuterAsync(cn, "CREATE VIEW dbo." + Regex.Replace(commune, @"\bFROM (?=\w+\.\w)", "FROM " + source));
         await ExecuterAsync(cn, $"CREATE VIEW dbo.PARAMETRAGE AS SELECT Code AS PARAM_CODE, Valeur AS PARAM_VALEUR FROM {source}soc.Reglage");
         await ExecuterAsync(cn, $"CREATE VIEW dbo.PROCESSUS_ET_FONCTIONALITE AS SELECT Code AS PROCF_CODE_PROC, Domaine AS PROCF_DOMAINE FROM {source}soc.Fonction");
         await ExecuterAsync(cn, $"""
@@ -107,7 +107,8 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
             LEFT JOIN {source}rec.Correspondance AS a ON a.TableV2 = N'CATEGORIE' AND a.TableV3 = N'rec.TypeDemande' AND a.IdV3 = CONVERT(nvarchar(200), t.IdActivite)
             WHERE c.TableV2 = N'CATEGORIE' AND c.TableV3 = N'rec.TypeDemande'
             """);
-        await ExecuterAsync(cn, Jeu(racine, "ViewDcaEnAnomalie.sql"));
+        // Ses trois colonnes d'historique (5 depots sur 1 011 380 en portent un) ne sont pas dans le modele neuf : rendues vides, aucune alerte ne les lit.
+        await ExecuterAsync(cn, Regex.Replace(Jeu(racine, "ViewDcaEnAnomalie.sql"), @"= DPTRC_HISTO_\w+", "= NULL"));
     }
 
     // ============================================================ SUR UNE BASE A LUI
@@ -123,7 +124,7 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
         await using var b = await BaseJetable.CreerAsync("EcrMainAlertes");
         await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         await using var cn = await OuvrirAsync(b.Connexion);
-        await ExecuterAsync(cn, Jeu(racine, "alertes.sql"));
+        await LiensDuJeu.PoserAsync(b.Connexion, () => ExecuterAsync(cn, Jeu(racine, "alertes.sql")));
         await PoserNomsDeRigV2Async(cn, racine, "");
 
         // 9999 est un des greffes ou RIG v2 montre toutes ses alertes.
@@ -204,7 +205,7 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
     public static async Task<int> ComparerCopieAsync(string racine, string agent)
     {
         var d = JsonSerializer.Deserialize<DonneesDev>(
-            await File.ReadAllTextAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            await File.ReadAllTextAsync(JeuDeDev.Fichier), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         string Connexion(string nomBase) => new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { DataSource = d.Serveur, InitialCatalog = nomBase }.ConnectionString;
         var authentification = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         authentification.Remove("Data Source");   // le serveur et la base viennent du catalogue

@@ -34,8 +34,8 @@ internal sealed class LecteurReprisePm : IRechercheEcran
                d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
                s.NumeroGestion, s.DateRadiation, e.Denomination, COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE d.DMND_CODE_PROSS = 'REPRIPM' AND d.DMND_ETAT_DEMANDE IN ('Q', 'V') /*filtres*/
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE = 'Q' THEN 0 ELSE 1 END,
                  d.DMND_DATE_CREATION DESC, d.DMND_ID_DMND DESC

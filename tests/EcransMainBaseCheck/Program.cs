@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
@@ -75,7 +76,7 @@ async Task Executer(string connexion, string sql, params (string Nom, object? Va
     foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
     await cmd.ExecuteNonQueryAsync();
 }
-Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
 async Task<int> Compter(string sql)
 {
     await using var cn = new SqlConnection(greffe.Connexion);
@@ -144,12 +145,10 @@ async Task Dossier(int id, string nom, string siren, string gestion, DateTime im
         SET IDENTITY_INSERT rcs.Identite ON;
         INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES (@id, @id, @siren, NULL, @nom, @forme);
         SET IDENTITY_INSERT rcs.Identite OFF;
-        SET IDENTITY_INSERT rec.DossierRcs ON;
-        INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-            ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-            SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-        VALUES (@id, @id, 'B1', @gestion, @siren, @immat, 'C', 0, 0, @immat, 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-        SET IDENTITY_INSERT rec.DossierRcs OFF;
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+        VALUES (@id, @id, 'B1', @gestion, @siren, @immat, 'C', 0, @immat, '1', 0, 0, 0, 0, 0);
+        SET IDENTITY_INSERT rcs.Dossier OFF;
         """, ("@id", id), ("@nom", nom), ("@siren", siren), ("@gestion", gestion), ("@immat", immat), ("@forme", forme));
 await Dossier(2700001, "ALPHA BASE SARL", "412700001", "2019B27001", new DateTime(2019, 3, 12), "RL");
 await Dossier(2700002, "BETA BASE SAS", "412700002", "2021B27002", new DateTime(2021, 6, 1), "ZZ");
@@ -514,10 +513,10 @@ var ouvBase = await EcranOuvertureDossier.VueAsync(client, Greffe);
 Exiger(ouvBase is { Mode: "serveur", Total: 2 } && ouvBase.Ouverts.Select(o => o.Numero).SequenceEqual(["2021B27002", "2019B27001"])
        && ouvBase.Ouverts.All(o => o is { Capital: "", Monnaie: "", Origine: "" }) && ouvBase.Ouverts[1].Immatriculation == "12/03/2019",
     "pont Ouvrir un dossier branche : les dossiers de la base, sans capital, monnaie ni origine inventes");
-var avant = await Compter("SELECT COUNT(*) FROM rec.DossierRcs") + await Compter("SELECT COUNT(*) FROM rcs.Identite");
+var avant = await Compter("SELECT COUNT(*) FROM rcs.Dossier") + await Compter("SELECT COUNT(*) FROM rcs.Identite");
 var refus = await EcranOuvertureDossier.OuvrirAsync(client, Greffe,
     new FicheOuverture("Guichet unique (INPI)", "512700099", new DateOnly(2026, 11, 26), "SOCIETE BANC", "SAS", 1000m, "EUR"));
-var apres = await Compter("SELECT COUNT(*) FROM rec.DossierRcs") + await Compter("SELECT COUNT(*) FROM rcs.Identite");
+var apres = await Compter("SELECT COUNT(*) FROM rcs.Dossier") + await Compter("SELECT COUNT(*) FROM rcs.Identite");
 Exiger(refus is { Bloquant: true, Message: EcranOuvertureDossier.SansEcritureV2 } && refus.Ouverts.Length == 2 && avant == apres,
     $"pont Ouvrir un dossier branche : « Ouvrir » refuse et le dit, RIEN n'est ecrit ({avant} -> {apres} fiches)");
 Exiger((await EcranOuvertureDossier.VueAsync(null, null)) is { Mode: "demo" }, "pont Ouvrir un dossier sans serveur : la demonstration, mode « demo »");
@@ -840,48 +839,41 @@ Exiger((await EcranConsultationJud.VueAsync(client, GreffeAbsent)) is { Mode: "e
 await Sql("""
     ALTER TABLE v2.DEMANDE ADD DMND_ID_ACTRC int NULL;
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
-    CREATE TABLE v2.CATEGORIE_DEPOT (R_CATEGORIED_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_CATEGORIED_LIBELLE_ECRAN varchar(35) NULL,
-        R_CATEGORIED_COMPTES_ANNUEL bit NULL);
-    CREATE TABLE v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_ABREGEPIEC_SYNONYME varchar(16) NULL,
-        R_ABREGEPIEC_DEVELOPPE_EDIT varchar(256) NULL);
-    CREATE TABLE v2.DEPOT_RCS (DPTRC_ID_DPTRC int NOT NULL PRIMARY KEY, DPTRC_NUM_DEPOT varchar(12) NOT NULL, DPTRC_DATE datetime NULL,
-        DPTRC_CATEGORIE_DEPOT varchar(16) NULL);
-    CREATE TABLE v2.ACTE_DEPOSE (ACTDP_ID_ACDPS int NOT NULL PRIMARY KEY, ACTDP_ID_DPTRC int NULL, ACTDP_ABREGE_PIECE varchar(16) NOT NULL,
-        ACTDP_NUM_ORDRE int NULL, ACTDP_DESCRIPTION varchar(256) NULL, ACTDP_DATE datetime NULL, ACTDP_SANS_DOCUMENT bit NULL,
-        ACTDP_GUID_VIDIGED uniqueidentifier NULL);
-    INSERT INTO v2.CATEGORIE_DEPOT VALUES ('A64', 'Depots actes banc', 0), ('B64', 'Comptes banc', 1), ('C64', 'Ordonnances banc', NULL);
-    INSERT INTO v2.ABREGE_PIECE VALUES ('PV64', 'PVAG', 'Proces-verbal du banc'), ('ST64', 'STAT', 'Statuts du banc');
+    INSERT INTO rcs.CategorieDepot (Code, Libelle, EstComptesAnnuels) VALUES ('A64', 'Depots actes banc', 0), ('B64', 'Comptes banc', 1), ('C64', 'Ordonnances banc', NULL);
+    INSERT INTO rcs.TypeActe (Code, Synonyme, LibelleDeveloppe) VALUES ('PV64', 'PVAG', 'Proces-verbal du banc'), ('ST64', 'STAT', 'Statuts du banc');
     SET IDENTITY_INSERT rcs.Personne ON;
     INSERT INTO rcs.Personne (Id, Nature) VALUES (1641001, 'Morale');
     SET IDENTITY_INSERT rcs.Personne OFF;
     SET IDENTITY_INSERT rcs.Identite ON;
     INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1641001, 1641001, '516410001', NULL, N'ACTES ALPHA SAS');
     SET IDENTITY_INSERT rcs.Identite OFF;
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-        ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-        SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-        (1641001, 1641001, 'B1', '2010B64101', '516410001', '20100101', 'C', 0, 0, '20100101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
-    SET IDENTITY_INSERT rec.ActionRegistre ON;
-    INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-        (1641011, 1641001, 1641021, 'BANCACT', 'C', 'V', 0), (1641012, 1641001, 1641022, 'BANCACT', 'C', 'V', 0),
-        (1641013, 1641001, 1641023, 'BANCACT', 'C', 'V', 0), (1641014, 1641001, 1641024, 'BANCACT', 'C', 'V', 0),
-        (1641015, 1641001, 1641025, 'BANCACT', 'C', 'V', 0);
-    SET IDENTITY_INSERT rec.ActionRegistre OFF;
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+        (1641001, 1641001, 'B1', '2010B64101', '516410001', '20100101', 'C', 0, '20100101', '1', 0, 0, 0, 0, 0);
+    SET IDENTITY_INSERT rcs.Dossier OFF;
+    SET IDENTITY_INSERT rcs.Action ON;
+    INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+        (1641011, 1641001, 1641021, 'BANCACT', '2'), (1641012, 1641001, 1641022, 'BANCACT', '2'),
+        (1641013, 1641001, 1641023, 'BANCACT', '2'), (1641014, 1641001, 1641024, 'BANCACT', '2'),
+        (1641015, 1641001, 1641025, 'BANCACT', '2');
+    SET IDENTITY_INSERT rcs.Action OFF;
     """);
 // 1641021 depose le 04/05/2020 (retenu) ; 1641022 en 2013 (sous le plancher de 2014, retrouve par son numero) ; 1641023 en
 // categorie de comptes annuels ; 1641024 hier (apres « aujourd'hui - 2 jours ») ; 1641025 en 2021, son acte sans document.
 await Sql("""
-    INSERT INTO v2.DEPOT_RCS VALUES (1641021, 'D641021', '20200504 10:00', 'A64'), (1641022, 'D641022', '20130601', 'A64'),
+    SET IDENTITY_INSERT rcs.Depot ON;
+    INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot) VALUES (1641021, 'D641021', '20200504', 'A64'), (1641022, 'D641022', '20130601', 'A64'),
         (1641023, 'D641023', '20200601', 'B64'), (1641024, 'D641024', @hier, 'A64'), (1641025, 'D641025', '20210101', 'C64');
-    INSERT INTO v2.ACTE_DEPOSE VALUES
+    SET IDENTITY_INSERT rcs.Depot OFF;
+    SET IDENTITY_INSERT rcs.ActeDepose ON;
+    INSERT INTO rcs.ActeDepose (Id, IdDepot, TypeActe, Ordre, Description, DateActe, EstSansDocument, GuidDocument) VALUES
         (1641031, 1641021, 'PV64', 1, NULL, '20200430', 0, NULL),
         (1641032, 1641021, 'ST64', 2, 'Statuts mis a jour', '20200430', 0, NEWID()),
         (1641033, 1641022, 'PV64', 1, 'PV de 2013', '20130530', 0, NULL),
         (1641034, 1641023, 'PV64', 1, NULL, '20200530', 0, NULL),
         (1641035, 1641024, 'PV64', 1, NULL, @hier, 0, NULL),
         (1641036, 1641025, 'ST64', 1, NULL, '20201230', 1, NULL);
+    SET IDENTITY_INSERT rcs.ActeDepose OFF;
     INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_EN_COURS, DMND_CODE_PROSS, DMND_ID_ACTRC) VALUES
         (1641041, 'D1641041', 'V', 0, 'DAS', 1641011);
     INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND) VALUES (1641051, 1641041);
@@ -897,7 +889,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         $"actes : seul l'acte de 2020 hors GED et hors comptes annuels (2013, GED, comptes annuels, hier, sans document ecartes) ({string.Join(",", actes.Lignes.Select(a => a.Id))})");
     Exiger(actes.Lignes[0] is { NumeroGestion: "2010B64101", NumeroDepot: "D641021", Designation: "ACTES ALPHA SAS", Categorie: "A64",
                                 CategorieLibelle: "Depots actes banc", Abrege: "PVAG", Description: "Proces-verbal du banc", Demat: true, SansDocument: false }
-           && actes.Lignes[0].DateDepot == new DateTime(2020, 5, 4, 10, 0, 0) && actes.Lignes[0].DateActe == new DateTime(2020, 4, 30),
+           && actes.Lignes[0].DateDepot == new DateTime(2020, 5, 4) && actes.Lignes[0].DateActe == new DateTime(2020, 4, 30),
         "actes : designation, abrege (synonyme), description de l'abrege a defaut, demat (un flux DAS sur l'action)");
     Exiger(actes.Categories.Select(k => k.Code).SequenceEqual(["A64", "C64"]),
         $"actes : les categories hors comptes annuels, par libelle ({string.Join(",", actes.Categories.Select(k => k.Code))})");
@@ -909,13 +901,13 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     var unSeul = await LectureActes.LireAsync(cn, Actes(numero: "2010B641", plafond: 1), jour, CancellationToken.None);
     Exiger(unSeul.Lignes.Length == 1 && unSeul.Total == 2, $"actes : plafond 1 -> une ligne, total 2 ({unSeul.Total})");
     Exiger((await Ids(Actes(sansDocument: true))).SequenceEqual([1641036]),
-        "actes : « Lister actes non numerisables » -> ACTDP_SANS_DOCUMENT = 1 seuls (la case remplace la liste)");
+        "actes : « Lister actes non numerisables » -> EstSansDocument = 1 seuls (la case remplace la liste)");
     Exiger((await Ids(Actes(abreges: ["STAT"]))).Length == 0 && (await Ids(Actes(abreges: ["PVAG", "STAT"]))).SequenceEqual([1641031]),
-        "actes : abreges coches -> R_ABREGEPIEC_SYNONYME IN (...)");
+        "actes : abreges coches -> Synonyme IN (...)");
     Exiger((await Ids(Actes(du: new DateTime(2020, 5, 5)))).Length == 0 && (await Ids(Actes(au: new DateTime(2020, 5, 4)))).SequenceEqual([1641031]),
-        "actes : periode de depot, bornes incluses (CONVERT(date, DPTRC_DATE))");
+        "actes : periode de depot, bornes incluses (CONVERT(date, DateDepot))");
     Exiger((await Ids(Actes(categorie: "C64"))).Length == 0 && (await Ids(Actes(categorie: "A64"))).SequenceEqual([1641031]),
-        "actes : la categorie choisie filtre DPTRC_CATEGORIE_DEPOT");
+        "actes : la categorie choisie filtre CategorieDepot");
 }
 var actesRoute = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesActes.Actes, Greffe), Actes(), json);
 var actesLus = await actesRoute.Content.ReadFromJsonAsync<ActesLus>(json);
@@ -946,13 +938,13 @@ Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { M
             INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('ACTENUM_NUMERISABLE', 'ACTENUM_NUMERISABLE', 'FONC');
         IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = 'ACTENUM_NUMERISABLE')
             INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'ACTENUM_NUMERISABLE');
-        UPDATE v2.ACTE_DEPOSE SET ACTDP_SANS_DOCUMENT = 0 WHERE ACTDP_ID_ACDPS = 1641031;
+        UPDATE rcs.ActeDepose SET EstSansDocument = 0 WHERE Id = 1641031;
         -- Le code du greffe se lit dans commun.Reprise (BodaccV2.cs:337, CodeGreffeAsync) : sans reprise, le message est refuse (« code du greffe introuvable »).
         IF NOT EXISTS (SELECT 1 FROM commun.Reprise WHERE CodeGreffe = '9217')
             INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur) VALUES
             ('ACTES', N'jeu du banc des ecrans principaux', '9217', 1, 1, 'reprise', N'tests\EcransMainBaseCheck\Program.cs', N'banc');
         """);
-    var dossier = await Compter($"SELECT a.IdDossier FROM v2.ACTE_DEPOSE AS ad JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC WHERE ad.ACTDP_ID_ACDPS = {acte}");
+    var dossier = await Compter($"SELECT a.IdDossier FROM rcs.ActeDepose AS ad JOIN rcs.Depot AS p ON p.Id = ad.IdDepot JOIN rcs.Action AS a ON a.IdDepot = p.Id WHERE ad.Id = {acte}");
     var libelle = $"Regeneration KBIS de {dossier}";
     var kbisAvant = await Compter($"SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = N'{libelle}'");
     var premier = await EcranActes.ModifierSansDocumentAsync(client, Greffe, acte, sansDocument: true);
@@ -962,7 +954,7 @@ Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { M
     var jumeau = await EcranActes.ModifierSansDocumentAsync(client, Greffe, acte, sansDocument: true);
     Exiger(!jumeau.Fait && await Compter($"SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = N'{libelle}'") == kbisApres,
         "actes : le jumeau (deja non numerisable) refuse, sans nouveau message Kbis");
-    await Sql("UPDATE v2.ACTE_DEPOSE SET ACTDP_SANS_DOCUMENT = 0 WHERE ACTDP_ID_ACDPS = 1641031;");
+    await Sql("UPDATE rcs.ActeDepose SET EstSansDocument = 0 WHERE Id = 1641031;");
 }
 
 // ============================================================ 8. DONNEES DE L'ANCIENNE SECTION « RECHERCHE D'AFFAIRES »
@@ -1006,14 +998,12 @@ await Sql("""
         (1643002, 1643002, '516430002', NULL, N'', N'BANCPP', N'Paul', NULL, 1643002),
         (1643003, 1643003, '516430003', NULL, N'REQUI RADIEE SA', NULL, NULL, 'SA', 1643001);
     SET IDENTITY_INSERT rcs.Identite OFF;
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-        ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-        SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
-        (1643001, 1643001, 'B1', '2011B64301', '516430001', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-        (1643002, 1643002, 'A1', '2011A64302', '516430002', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-        (1643003, 1643003, 'B1', '2011B64303', '516430003', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, '20200101');
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation) VALUES
+        (1643001, 1643001, 'B1', '2011B64301', '516430001', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL),
+        (1643002, 1643002, 'A1', '2011A64302', '516430002', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL),
+        (1643003, 1643003, 'B1', '2011B64303', '516430003', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, '20200101');
+    SET IDENTITY_INSERT rcs.Dossier OFF;
     """);
 // Le nombre d'inscriptions (RechercheDossier.NombreInscription, RechercheDossier.cs:127-165) a la date de fraicheur du domaine
 // ENDETT (30/06/2026 ici : une inscription diffusee apres ne compte pas, meme si elle l'est avant aujourd'hui), et la procedure
@@ -1044,16 +1034,14 @@ await Sql("""
         (1643107, 1643107, '516430007', NULL, N'PCBANC ETAT N', NULL, NULL, 'SA', NULL),
         (1643108, 1643108, '516430008', NULL, N'PCBANC NON DIFFUSABLE NI', NULL, NULL, 'SA', NULL);
     SET IDENTITY_INSERT rcs.Identite OFF;
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-        ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-        SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
-        (1643104, 1643104, 'B1', '2011B64304', '516430004', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-        (1643105, 1643105, 'B1', '2011B64305', '516430005', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-        (1643106, 1643106, 'B1', '2011B64306', '516430006', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-        (1643107, 1643107, 'B1', '2011B64307', '516430007', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL),
-        (1643108, 1643108, 'B1', '2011B64308', '516430008', '20110101', 'C', 0, 0, '20110101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, NULL);
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation) VALUES
+        (1643104, 1643104, 'B1', '2011B64304', '516430004', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL),
+        (1643105, 1643105, 'B1', '2011B64305', '516430005', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL),
+        (1643106, 1643106, 'B1', '2011B64306', '516430006', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL),
+        (1643107, 1643107, 'B1', '2011B64307', '516430007', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL),
+        (1643108, 1643108, 'B1', '2011B64308', '516430008', '20110101', 'C', 0, '20110101', '1', 0, 0, 0, 0, 0, NULL);
+    SET IDENTITY_INSERT rcs.Dossier OFF;
     -- REQUI ALPHA SARL (1643001, siege 1643001) : 101 sans peremption, 102 perimee plus tard, 106 radiee APRES la fraicheur
     -- comptent (3) ; 103 diffusee apres la fraicheur, 104 perimee avant, 105 radiee avant, 107 a une autre adresse, non.
     -- PCBANC DEUX PC (1643104, sans adresse) : 108, a n'importe quelle adresse, compte (1).
@@ -1698,12 +1686,10 @@ await Sql("""
     SET IDENTITY_INSERT rcs.Identite ON;
     INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (2201201, 2201201, '522012001', NULL, N'ENCAISSEMENT ALPHA SAS');
     SET IDENTITY_INSERT rcs.Identite OFF;
-    SET IDENTITY_INSERT rec.DossierRcs ON;
-    INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-        ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-        SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-        (2201201, 2201201, 'B1', '2026B12001', '522012001', '20260101', 'C', 0, 0, '20260101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-    SET IDENTITY_INSERT rec.DossierRcs OFF;
+    SET IDENTITY_INSERT rcs.Dossier ON;
+    INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+        (2201201, 2201201, 'B1', '2026B12001', '522012001', '20260101', 'C', 0, '20260101', '1', 0, 0, 0, 0, 0);
+    SET IDENTITY_INSERT rcs.Dossier OFF;
     SET IDENTITY_INSERT rec.Client ON;
     INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb) VALUES
         (2201301, 'L12ENC', '411L12ENC', 'CLIENT ENC A', '', 'C', '', 0, 0), (2201302, 'L12ENB', '411L12ENB', 'CLIENT ENC B', '', 'C', '', 0, 0);

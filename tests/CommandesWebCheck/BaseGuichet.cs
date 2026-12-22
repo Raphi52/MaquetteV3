@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -59,7 +60,7 @@ internal static class BancGuichet
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -191,14 +192,12 @@ internal static class BancGuichet
                 (3190002, 3190002, '419000002', NULL, 'BETA GUICHET SAS', NULL, NULL, 3190801),
                 (3190003, 3190003, '419000003', 'M', '', 'DURAND', 'Paul', 3190801);
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                (3190001, 3190001, 'B1', '2019B19001', '419000001', '20190312', 'C', 0, 0, '20190312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3190002, 3190002, 'B1', '2021B19002', '419000002', '20210601', 'C', 0, 0, '20210601', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3190003, 3190003, 'A1', '2020A19003', '419000003', '20200601', 'C', 0, 0, '20200601', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3190001, 3190001, 'B1', '2019B19001', '419000001', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0),
+                (3190002, 3190002, 'B1', '2021B19002', '419000002', '20210601', 'C', 0, '20210601', '1', 0, 0, 0, 0, 0),
+                (3190003, 3190003, 'A1', '2020A19003', '419000003', '20200601', 'C', 0, '20200601', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO v2.DIRIGEANT VALUES (3191001, 3190001, 2, 0, 3190802), (3191002, 3190001, 1, 1, 3190803), (3191003, 3190002, 1, 0, NULL),
                                             (3191004, 3190003, 1, 0, 3190802);
             INSERT INTO v2.DIRIGEANT_PP VALUES (3191101, 3191001, 'M', 'MARTIN', 'Jean', 'MARTIN-ETAT-CIVIL', 'Jean Pierre'),
@@ -245,12 +244,10 @@ internal static class BancGuichet
                 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
                     (3193000 + @n, 3193000 + @n, NULL, NULL, CONCAT('AAA ', RIGHT(CONCAT('0', @n), 2), ' SARL'));
                 SET IDENTITY_INSERT rcs.Identite OFF;
-                SET IDENTITY_INSERT rec.DossierRcs ON;
-                INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation,
-                    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                    (3193000 + @n, 3193000 + @n, 'B1', CONCAT('2026B9', RIGHT(CONCAT('000', @n), 4)), '20260101', 'C', 0, 0, '20260101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-                SET IDENTITY_INSERT rec.DossierRcs OFF;
+                SET IDENTITY_INSERT rcs.Dossier ON;
+                INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                    (3193000 + @n, 3193000 + @n, 'B1', CONCAT('2026B9', RIGHT(CONCAT('000', @n), 4)), '20260101', 'C', 0, '20260101', '1', 0, 0, 0, 0, 0);
+                SET IDENTITY_INSERT rcs.Dossier OFF;
                 SET @n += 1;
             END;
             """);

@@ -648,14 +648,14 @@ internal sealed class ExtractionJudiciaire
         await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), pc, siren);
     }
 
-    /// <summary>« Infos Dossier RCS » (2PD, ecrite meme vide) : le dossier RCS de la PC (rec.DossierRcs, l'ancien DOSSIER_RCS) ; « RCS2 » : le
+    /// <summary>« Infos Dossier RCS » (2PD, ecrite meme vide) : le dossier RCS de la PC (rcs.Dossier, l'ancien DOSSIER_RCS) ; « RCS2 » : le
     /// SIREN de l'entreprise de la PC (« 421 654 377 », tel quel s'il a 8 chiffres ou moins) suivi de « RCS » et de la ville du greffe, ou « non
     /// inscrit au RCS » (precede d'une espace pour un SIREN court) ; « RM2 » : le numero RM de la PC, sinon le SIREN du non-inscrit, sinon celui de
     /// l'entreprise, suivi de « RM » et des deux premiers chiffres du code greffe (scripts « RCS », « RCS2 », « RM2 » de M_ULT).</summary>
     private async Task DossierRcsAsync(FluxXml.Noeud op, Dictionary<string, object?>? pc, string siren)
     {
         var dossier = pc?.GetValueOrDefault("PRCLL_ID_DSRCS") is int idD
-            ? await Ligne("SELECT Id, NumeroGestion FROM rec.DossierRcs WHERE Id = @id", ("@id", idD)) : null;
+            ? await Ligne("SELECT Id, NumeroGestion FROM rcs.Dossier WHERE Id = @id", ("@id", idD)) : null;
         var code = await CodeGreffeAsync();
         var ville = FluxModelesHtml.Texte(await Scalaire("SELECT Ville FROM ref.Greffe WHERE Code = @c", ("@c", code)));
         var gestion = T(dossier, "NumeroGestion");

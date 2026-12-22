@@ -137,7 +137,7 @@ internal static class ControleEcarts
         const string sql = "SELECT CAST(last_value AS bigint) FROM sys.identity_columns WHERE object_id = OBJECT_ID(@table) AND name = @colonne";
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, v2);
-        cmd.Parameters.Add(new SqlParameter("@table", System.Data.SqlDbType.NVarChar, 300) { Value = origine.De });
+        cmd.Parameters.Add(new SqlParameter("@table", System.Data.SqlDbType.NVarChar, 300) { Value = $"dbo.{SqlNom.Q(origine.Table)}" });
         cmd.Parameters.Add(new SqlParameter("@colonne", System.Data.SqlDbType.NVarChar, 128) { Value = colonne });
         return Entier(await cmd.ExecuteScalarAsync(ct));
     }

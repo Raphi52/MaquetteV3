@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       (DLGRC_DATE_REGULARISATION) : les depots des exercices suivants ne repondent plus a l'injonction (RIG_DEV, 25/11/2026 :
 ///       9 679 demandes avec cette borne, 29 496 sans). Une demande supprimee (X) n'est pas une ligne (comme PROC_DCA,
 ///       LecteurComptesAnnuels.cs). Le depot se valide a l'ecran des comptes annuels (PROC_DCA) : ces lignes n'ont pas de geste ici.
-/// Le dossier : relance -> diligence (RLCRC_ID_DLGRC) -> action (DLGRC_ID_ACTRC -> rec.ActionRegistre) -> rec.DossierRcs.
+/// Le dossier : relance -> diligence (RLCRC_ID_DLGRC) -> action (DLGRC_ID_ACTRC -> rcs.Action) -> rcs.Dossier.
 ///
 /// GROUPE : « Relance restee sans effet », « Injonction a suivre » ; pour un depot, reclamation (N) ou refus (O) -> « Reclamations
 /// et refus » ; sinon DCADEMAT -> « Depots dematerialises », DCA -> « Depots papier ».
@@ -66,12 +66,12 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
     /// </summary>
     internal const string ExerciceAEnjoindreSql = $"""
         {LecteurRelancesComptesAnnuels.ExerciceRechercheSql}
-        AND xd.EXRCC_ETAT_DCA LIKE '2%'
-        AND EXISTS (SELECT 1 FROM rcs.Diligence AS gi WHERE gi.Id = xd.EXRCC_ID_DLGRC AND gi.NatureDiligence = 'SDCA'
+        AND xd.EtatDca LIKE '2%'
+        AND EXISTS (SELECT 1 FROM rcs.Diligence AS gi WHERE gi.Id = xd.IdDiligence AND gi.NatureDiligence = 'SDCA'
                     AND gi.EtatDiligence = '1' AND gi.EtatRelance = '2'
                     AND EXISTS (SELECT 1 FROM rcs.Relance AS ri WHERE ri.IdDiligence = gi.Id AND ri.NumeroOrdre = 1
                                 AND ri.DateLimite < @aujourdhui))
-        AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rj WHERE rj.IdDiligence = xd.EXRCC_ID_DLGRC AND rj.TypeRelance = 'IDCA'
+        AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rj WHERE rj.IdDiligence = xd.IdDiligence AND rj.TypeRelance = 'IDCA'
                         AND rj.IdInstance IS NOT NULL)
         """;
 
@@ -82,18 +82,18 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                CAST(NULL AS datetime) AS DMND_DATE_CREATION, CAST(NULL AS datetime) AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, CAST(NULL AS datetime) AS DateInjonction, CAST(NULL AS varchar(20)) AS Role,
                x.Exercices, x.Cloture, CAST(NULL AS int) AS IdDemande
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.EXRCC_DATE_CLOTURE) AS Cloture FROM v2.EXERCICE AS xd WHERE {ExerciceAEnjoindreSql}) AS x
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.DateCloture) AS Cloture FROM rcs.Exercice AS xd WHERE {ExerciceAEnjoindreSql}) AS x
         WHERE x.Exercices > 0
         UNION ALL
         SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.DateRelance, i.INSTN_NUM_ROLE,
-               NULL, (SELECT MAX(ex.EXRCC_DATE_CLOTURE) FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id), r.Id
+               NULL, (SELECT MAX(ex.DateCloture) FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id), r.Id
         FROM rcs.Relance AS r
         JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = 'SDCA' AND g.EtatDiligence = '1'
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
         WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
@@ -104,10 +104,10 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                'D', s.Id, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND
         FROM v2.DEMANDE AS d
-        JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         CROSS APPLY (SELECT MAX(r.DateRelance) AS DateInjonction
-                     FROM rec.ActionRegistre AS a
+                     FROM rcs.Action AS a
                      JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = 'SDCA'
                      JOIN rcs.Relance AS r ON r.IdDiligence = g.Id AND r.TypeRelance = 'IDCA'
                                               AND r.IdInstance IS NOT NULL

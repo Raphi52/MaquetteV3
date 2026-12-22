@@ -48,9 +48,9 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
     private const string Diligence = $"""
         SELECT s.Id, s.NumeroGestion, s.Siren, e.Denomination, CASE WHEN {RelanceSansEffet} THEN 1 ELSE 0 END AS AEnjoindre
         FROM rcs.Diligence AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE g.Id = @id AND g.NatureDiligence = 'SDBE'
         """;
 
@@ -151,7 +151,7 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
             return (null, "Ce dossier n'a pas de relance des bénéficiaires : le réglage IgnorerExistenceRelance de RIG v2 (SDBE, ISURV) n'autorise pas à l'enjoindre sans relance.");
         await using (var r = await geste.LireAsync($"""
             SELECT CASE WHEN s.DateRadiation IS NULL AND {LecteurInjonctionsBeneficiaires.SansDiligenceSdbe} AND {LecteurInjonctionsBeneficiaires.ExclusionsIsurv} THEN 1 ELSE 0 END
-            FROM rec.DossierRcs AS s WHERE s.Id = @id
+            FROM rcs.Dossier AS s WHERE s.Id = @id
             """, ct, new SqlParameter("@id", idDossier)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Dossier introuvable dans la base du greffe ({id}).");
@@ -176,10 +176,10 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
         var date = (rappel ?? geste.Maintenant.Date.AddMonths(-1)).Date;
         var (arrivee, refusArrivee) = await CreationV2.NumeroAsync(geste, "RA1", date.Year, ct);
         if (arrivee is null) return (null, null, refusArrivee);
-        var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+        var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
         {
             ["IdDossier"] = d.Id, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = date, ["CodeProcessus"] = "RDBE",
-            ["EtatInfo"] = "1", ["EtatAction"] = "2", ["SurNotification"] = false,
+            ["EtatAction"] = "2",
         }, ct);
         var diligence = await geste.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>
         {

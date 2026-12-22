@@ -1,4 +1,5 @@
 using System.Globalization;
+using RigV3.Bancs;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -13,6 +14,7 @@ using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 using RigV3.Base;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Import;
 using RigV3.Serveur;
 using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Echanges;
@@ -173,20 +175,20 @@ internal static class BancInpi
         await using var v3 = await BaseJetable.CreerAsync("InpiV3G" + Greffe);
         var migrations = Path.Combine(racine, "Base", "migrations");
         foreach (var b in new[] { commune, v3 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
-        foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS", "INSCRIT_PM", "INSCRIT_PP", "ETABLISSEMENT", "ABREGE_PIECE", "EXERCICE", "EVENEMENT_RCS", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
+        foreach (var t in new[] { "INSCRIT_PM", "INSCRIT_PP", "ETABLISSEMENT", "INPI_TRANS_DEPOT_IMR", "GED_RIG" })
             await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
-        var depots = $"SELECT ACTDP_ID_DPTRC FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({aCopier})";
-        var dossiers = $"SELECT IdDossier FROM rec.ActionRegistre WHERE IdDepot IN ({depots})";
-        await CopierLignes(copieV3, "v2.ACTE_DEPOSE", v3.Connexion, "v2.ACTE_DEPOSE", $"ACTDP_ID_DPTRC IN ({depots})");
-        await CopierLignes(copieV3, "v2.DEPOT_RCS", v3.Connexion, "v2.DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({depots})");
-        await CopierLignes(copieV3, "rec.ActionRegistre", v3.Connexion, "rec.ActionRegistre", $"IdDepot IN ({depots})");
-        await CopierLignes(copieV3, "rec.DossierRcs", v3.Connexion, "rec.DossierRcs", $"Id IN ({dossiers})");
+        var depots = $"SELECT IdDepot FROM rcs.ActeDepose WHERE Id IN ({aCopier})";
+        var dossiers = $"SELECT IdDossier FROM rcs.Action WHERE IdDepot IN ({depots})";
+        await CopierLignes(copieV3, "rcs.ActeDepose", v3.Connexion, "rcs.ActeDepose", $"IdDepot IN ({depots})");
+        await CopierLignes(copieV3, "rcs.Depot", v3.Connexion, "rcs.Depot", $"Id IN ({depots})");
+        await CopierLignes(copieV3, "rcs.Action", v3.Connexion, "rcs.Action", $"IdDepot IN ({depots})");
+        await CopierLignes(copieV3, "rcs.Dossier", v3.Connexion, "rcs.Dossier", $"Id IN ({dossiers})");
         await CopierLignes(copieV3, "v2.INSCRIT_PM", v3.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers}) AND INSPM_ID_DSRCS NOT IN ({dossiersPp})");
         await CopierLignes(copieV3, "v2.ETABLISSEMENT", v3.Connexion, "v2.ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})");
         await CopierLignes(copieV3, "rcs.Adresse", v3.Connexion, "rcs.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
-        await CopierLignes(copieV3, "v2.EXERCICE", v3.Connexion, "v2.EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))");
-        await CopierLignes(copieV3, "v2.EVENEMENT_RCS", v3.Connexion, "v2.EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT Id FROM rec.ActionRegistre WHERE IdDepot IN ({depots}))");
-        await CopierLignes(copieV3, "v2.ABREGE_PIECE", v3.Connexion, "v2.ABREGE_PIECE", "1 = 1");
+        await CopierLignes(copieV3, "rcs.Exercice", v3.Connexion, "rcs.Exercice", $"Id IN (SELECT IdExercice FROM rcs.Depot WHERE Id IN ({depots}))");
+        await CopierLignes(copieV3, "rcs.EvenementRegistre", v3.Connexion, "rcs.EvenementRegistre", $"IdAction IN (SELECT Id FROM rcs.Action WHERE IdDepot IN ({depots}))");
+        await CopierLignes(copieV3, "rcs.TypeActe", v3.Connexion, "rcs.TypeActe", "1 = 1");
         // Les referentiels du modele neuf (REF-001, que les migrations ont crees), dans l'ordre de leurs cles etrangeres.
         foreach (var t in new[] { "FormeJuridique", "Civilite", "TypeVoie", "TypeGreffe", "Greffe", "InformationGreffe", "Pays" })
             await CopierLignes(copieV3, "ref." + t, v3.Connexion, "ref." + t, "1 = 1");
@@ -259,7 +261,14 @@ internal static class BancInpi
         };
         foreach (var (connexion, schema) in new[] { (v3.Connexion, "v2"), (v2.Connexion, "dbo") })
         {
-            string S(string sql) => sql.Replace("{s}", schema);
+            // Une preparation s'ecrit une fois, aux noms de RIG v2 ; cote V3, la carte de l'import donne la table neuve et ses colonnes.
+            string S(string sql)
+            {
+                if (schema == "v2")
+                    foreach (var t in new[] { "ACTE_DEPOSE", "DEPOT_RCS" }.Select(n => ModeleNeuf.DeV2(n)!))
+                        sql = Regex.Replace(sql.Replace($"{{s}}.{t.V2}", t.Cible), string.Join("|", t.NomsV3.Keys.OrderByDescending(c => c.Length)), c => t.NomsV3[c.Value]);
+                return sql.Replace("{s}", schema);
+            }
             var autresPp = autres.Take(refus.Length).Where(a => a[3] is int).Select(a => (Acte: (int)a[0]!, Dossier: (int)a[3]!, Identite: cas[0]));
             foreach (var personne in pp.Concat(autresPp).Concat(invalidesPp.Select((p, index) => (p.Acte, p.Dossier, Identite: cas[index]))).DistinctBy(p => p.Dossier))
             {
@@ -311,7 +320,7 @@ internal static class BancInpi
         var source = Environment.GetEnvironmentVariable("RIGV3_PIECES_DEPOT");
         var originaux = new HashSet<Guid>();
         var pdfs = new Dictionary<Guid, byte[]>();
-        var liens = await Lignes(v3.Connexion, $"SELECT ACTDP_ID_ACDPS, ACTDP_GUID_VIDIGED FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous}) AND ACTDP_GUID_VIDIGED IS NOT NULL");
+        var liens = await Lignes(v3.Connexion, $"SELECT Id AS ACTDP_ID_ACDPS, GuidDocument AS ACTDP_GUID_VIDIGED FROM rcs.ActeDepose WHERE Id IN ({tous}) AND GuidDocument IS NOT NULL");
         foreach (var guid in liens.Select(l => (Guid)l[1]!).Distinct())
         {
             var fichier = $"{guid:D}.pdf";
@@ -326,8 +335,8 @@ internal static class BancInpi
             {
                 contenu = Pdf(guid.ToString());
                 await Sql(v3.Connexion, """
-                    UPDATE v2.ACTE_DEPOSE SET ACTDP_EMPREINTE_MD5=@md5, ACTDP_VIDI_TAILLE_DOC=@taille
-                    WHERE ACTDP_GUID_VIDIGED=@guid
+                    UPDATE rcs.ActeDepose SET EmpreinteMd5=@md5, TailleDocument=@taille
+                    WHERE GuidDocument=@guid
                     """, ("@md5", Convert.ToHexString(MD5.HashData(contenu))), ("@taille", contenu.Length), ("@guid", guid));
             }
             pdfs.Add(guid, contenu);
@@ -372,7 +381,7 @@ internal static class BancInpi
                    && !Directory.Exists(dossierPdf) && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM commun.VIDIGED_BASE") is 0,
                 "base V2 du témoin hors ligne, dossier de reprise retiré et catalogue VidiGED vide");
             await Traiter(EnvoiDepotsInpi.ChargeExtraire);
-            Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({tous}) AND ACTDP_INPI_ETAT = '2' AND ACTDP_ID_ACDPS <> {idsJumeaux[3]}") is 0
+            Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({tous}) AND EtatInpi = '2' AND Id <> {idsJumeaux[3]}") is 0
                    && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR") is 1,
                 "avant le ZIP, aucun acte nouvellement envoyé, seule la transmission historique existe");
             var refusIdentite = await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat = {EtatsFluxSortant.ErreurExtraction}");
@@ -446,7 +455,7 @@ internal static class BancInpi
             .. await Monde(commune.Connexion, "SELECT Id, CodeEdi, CodeGreffe, Etat, RigId, Reference, Type, Flux, IdFichier, Erreur FROM edi.FluxSortant ORDER BY 1"),
             .. await Monde(commune.Connexion, "SELECT Id, IdFlux, Nom, Type, Contenu, BaseVidiged, GuidVidiged, GreffeBaseVidiged FROM edi.PieceJointeSortant ORDER BY 1"),
             .. await Monde(commune.Connexion, "SELECT CodeNumTransmission, CodeGreffe, Numero FROM edi.NumTransmission ORDER BY 1, 2"),
-            .. await Monde(v3.Connexion, "SELECT ACTDP_ID_ACDPS, ACTDP_INPI_ETAT FROM v2.ACTE_DEPOSE ORDER BY 1"),
+            .. await Monde(v3.Connexion, "SELECT Id AS ACTDP_ID_ACDPS, EtatInpi AS ACTDP_INPI_ETAT FROM rcs.ActeDepose ORDER BY 1"),
             .. await Monde(v3.Connexion, "SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR ORDER BY 1"),
             .. Zip(zipV3),
         ];
@@ -466,11 +475,11 @@ internal static class BancInpi
             $"sélection : les {attendus.Count} dépôts attendus ont un flux « dans un fichier », sans erreur ; aucun des {refus.Length} jumeaux refusés ({string.Join(", ", refus.Select(r => r.Quoi))}) ; " +
             $"le bilan de 2 jours part ({flux.Count} flux)");
         var actes = (await Lignes(v3.Connexion, $"""
-            SELECT a.ACTDP_ID_ACDPS, a.ACTDP_INPI_ETAT, d.DPTRC_NUM_DEPOT, s.NumeroGestion, s.Siren, a.ACTDP_ABREGE_PIECE, p.R_ABREGEPIEC_LIBELLE_ECRAN, a.ACTDP_PAGE_GARDE,
-                   d.DPTRC_CATEGORIE_DEPOT, a.ACTDP_GUID_VIDIGED
-            FROM v2.ACTE_DEPOSE AS a JOIN v2.DEPOT_RCS AS d ON d.DPTRC_ID_DPTRC = a.ACTDP_ID_DPTRC JOIN rec.ActionRegistre AS r ON r.IdDepot = d.DPTRC_ID_DPTRC
-            JOIN rec.DossierRcs AS s ON s.Id = r.IdDossier LEFT JOIN v2.ABREGE_PIECE AS p ON p.R_ABREGEPIEC_VALEUR = a.ACTDP_ABREGE_PIECE
-            WHERE a.ACTDP_ID_ACDPS IN ({tous})
+            SELECT a.Id AS ACTDP_ID_ACDPS, a.EtatInpi AS ACTDP_INPI_ETAT, d.NumeroDepot AS DPTRC_NUM_DEPOT, s.NumeroGestion, s.Siren, a.TypeActe AS ACTDP_ABREGE_PIECE, p.Libelle AS R_ABREGEPIEC_LIBELLE_ECRAN, a.AvecPageGarde,
+                   d.CategorieDepot AS DPTRC_CATEGORIE_DEPOT, a.GuidDocument AS ACTDP_GUID_VIDIGED
+            FROM rcs.ActeDepose AS a JOIN rcs.Depot AS d ON d.Id = a.IdDepot JOIN rcs.Action AS r ON r.IdDepot = d.Id
+            JOIN rcs.Dossier AS s ON s.Id = r.IdDossier LEFT JOIN rcs.TypeActe AS p ON p.Code = a.TypeActe
+            WHERE a.Id IN ({tous})
             """)).ToDictionary(a => (int)a[0]!);
         var transmissions = await Lignes(v3.Connexion, $"SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS IN ({tous}) ORDER BY ITDI_ID_ITDI");
         Exiger(attendus.All(a => (string)actes[a][1]! == "2") && idsJumeaux.Take(refus.Length).Where((_, i) => i != 3).All(j => (string)actes[j][1]! == "1")
@@ -584,14 +593,14 @@ internal static class BancInpi
         var idGarde = 1956558;
         var lien = (Guid)actes[sansGardeId][9]!;
         await Sql(v3.Connexion, """
-            UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT='1' WHERE ACTDP_ID_ACDPS IN (@a,@b);
+            UPDATE rcs.ActeDepose SET EtatInpi='1' WHERE Id IN (@a,@b);
             UPDATE v2.GED_RIG SET GDRG_BASE_VIDIGED='JUDICIAIRE' WHERE GDRG_GUID_VIDIGED=@guid;
             UPDATE v2.GED_RIG SET GDRG_FICHIER=0x255044462D WHERE GDRG_GUID_VIDIGED=@garde;
             """, ("@a", sansGardeId), ("@b", idGarde), ("@guid", lien), ("@garde", jourJ));
         async Task VerifierRefus(string motif)
         {
             await Traiter(EnvoiDepotsInpi.ChargeConstruire);
-            Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({sansGardeId},{idGarde}) AND ACTDP_INPI_ETAT='1'") is 2
+            Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({sansGardeId},{idGarde}) AND EtatInpi='1'") is 2
                    && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count
                    && await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat={EtatsFluxSortant.ErreurIntegration} AND IdFichier IS NULL AND Erreur IS NOT NULL") is 2
                    && await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FichierSortant") is 1 && Directory.GetFiles(dossierSortie).Length == avant,
@@ -614,7 +623,7 @@ internal static class BancInpi
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
         Exiger((int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count + 2
                && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxSortant"))! == flux.Count + 2
-               && await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({sansGardeId},{idGarde}) AND ACTDP_INPI_ETAT='2'") is 2
+               && await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({sansGardeId},{idGarde}) AND EtatInpi='2'") is 2
                && Directory.GetFiles(dossierSortie).Length == avant + 1
                && Entrees((byte[])(await Scalaire(commune.Connexion, "SELECT TOP 1 Contenu FROM edi.FichierSortant ORDER BY Id DESC"))!).Count == 5,
             "après correction et deux relances, les deux flux repris donnent deux transmissions et un seul ZIP de cinq entrées");
@@ -626,7 +635,7 @@ internal static class BancInpi
         await Sql(v3.Connexion, """
             UPDATE v2.INSCRIT_PP SET INSPP_NOM_USAGE = NULL, INSPP_PATRONYME = '  ' WHERE INSPP_ID_DSRCS = @d1;
             UPDATE v2.INSCRIT_PP SET INSPP_PRENOM_USAGE = NULL, INSPP_PRENOMS_ETAT_CIVIL = '' WHERE INSPP_ID_DSRCS = @d2;
-            UPDATE v2.ACTE_DEPOSE SET ACTDP_INPI_ETAT = '1' WHERE ACTDP_ID_ACDPS IN (@a, @b);
+            UPDATE rcs.ActeDepose SET EtatInpi = '1' WHERE Id IN (@a, @b);
             """, ("@d1", sansNom.Dossier), ("@d2", sansPrenom.Dossier), ("@a", sansNom.Acte), ("@b", sansPrenom.Acte));
         await Traiter(EnvoiDepotsInpi.ChargeExtraire);
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
@@ -637,7 +646,7 @@ internal static class BancInpi
                   AND f.IdFichier IS NULL AND f.Flux IS NULL AND NOT EXISTS (SELECT 1 FROM edi.PieceJointeSortant p WHERE p.IdFlux = f.Id)
                 """);
             var etat = await Scalaire(v3.Connexion, $"""
-                SELECT ACTDP_INPI_ETAT FROM v2.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS = {id}
+                SELECT EtatInpi AS ACTDP_INPI_ETAT FROM rcs.ActeDepose WHERE Id = {id}
                   AND NOT EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS = {id})
                 """);
             Exiger(erreur is string message && message.Contains(motifRefus, StringComparison.OrdinalIgnoreCase) && etat is "1"
@@ -728,7 +737,8 @@ internal static class BancInpi
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
     }
 
-    private static async Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();

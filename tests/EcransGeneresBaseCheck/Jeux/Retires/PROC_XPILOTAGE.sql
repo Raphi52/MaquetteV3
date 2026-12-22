@@ -31,20 +31,18 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
     (1900601, 1900601, NULL, NULL, 'BANC9 PILOTAGE UN'), (1900602, 1900602, NULL, NULL, 'BANC9 PILOTAGE DEUX');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1900601, 1900601, 'B1', '1971B19601', NULL, '19710101', 'C', 0, 0, '19710101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1900602, 1900602, 'B1', '1971B19602', NULL, '19710101', 'C', 0, 0, '19710101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, CodeProcessus, DateArrivee, EtatInfo, EtatAction, SurNotification) VALUES
-    (1900601, 1900601, 'BANC9', DATEADD(hour, 10, CAST(DATEADD(day, 9, @debut) AS datetime)), 'C', 'V', 0),
-    (1900602, 1900601, 'BANC9', DATEADD(hour, 23, CAST(DATEADD(day, -1, DATEADD(month, 1, @debut)) AS datetime)), 'C', 'V', 0),
-    (1900603, 1900602, 'BANC9', CAST(DATEADD(month, 1, @debut) AS datetime), 'C', 'V', 0),
-    (1900604, 1900602, 'BANC9', DATEADD(hour, 10, CAST(DATEADD(day, 9, DATEADD(year, -1, @debut)) AS datetime)), 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1900601, 1900601, 'B1', '1971B19601', NULL, '19710101', 'C', 0, '19710101', '1', 0, 0, 0, 0, 0),
+    (1900602, 1900602, 'B1', '1971B19602', NULL, '19710101', 'C', 0, '19710101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, DateArrivee, EtatAction) VALUES
+    (1900601, 1900601, 'BANC9', DATEADD(hour, 10, CAST(DATEADD(day, 9, @debut) AS datetime)), '2'),
+    (1900602, 1900601, 'BANC9', DATEADD(hour, 23, CAST(DATEADD(day, -1, DATEADD(month, 1, @debut)) AS datetime)), '2'),
+    (1900603, 1900602, 'BANC9', CAST(DATEADD(month, 1, @debut) AS datetime), '2'),
+    (1900604, 1900602, 'BANC9', DATEADD(hour, 10, CAST(DATEADD(day, 9, DATEADD(year, -1, @debut)) AS datetime)), '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- ENCAISS (TraiterEncaiss, OPE_GENERER.cs:365-407) : ARTICLE_UTILISE et VENTILATION sont des tables V2 (colonnes de RIG_DEV, lu le
 -- 27/11/2026 ; ARTUT_CODE_ARTICLE et ARTUT_QUANTITE y sont NOT NULL, laissees nulles ici pour les jeux qui creent la table sans

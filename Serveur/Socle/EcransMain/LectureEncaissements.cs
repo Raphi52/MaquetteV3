@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Encaissements » (PROC_ENCAISS, web/src/ecrans/EcranEncaissements.tsx) ouvert pour un dossier : l'encaissement de départ de ses
 /// factures, lu dans la base V3 du greffe (v2.DEMANDE, v2.FACTURE, v2.ARTICLE_UTILISE, v2.VENTILATION, v2.CLIENT_SOLDE, rec.Client,
-/// rec.DossierRcs). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026, sur la marche du lot 17.
+/// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : le constructeur de PROC_ENCAISS, mode « encaissement multi-factures » (PROC_ENCAISS.cs:89-111 ;
 /// proc_encaiss.md, Détail OPE, « les modes d'amorçage ») : pour les factures reçues, une ventilation par couple (affaire, client) au
@@ -44,7 +44,7 @@ public static class LectureEncaissements
         JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE
         JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
         LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
-        LEFT JOIN rec.DossierRcs AS ds ON ds.Id = d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.DMND_ID_DSRCS
         OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
                      WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
         WHERE (ds.NumeroGestion = @dossier OR d.DMND_NUM_INDICATIF = @dossier OR d.DMND_ID_AFFRE = TRY_CONVERT(int, @dossier))

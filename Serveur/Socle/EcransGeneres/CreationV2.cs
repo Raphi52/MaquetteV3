@@ -69,16 +69,16 @@ internal static class CreationV2
                 ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
                 ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
             },
-            ["v2.DEPOT_RCS"] = new Dictionary<string, object>
+            ["rcs.Depot"] = new Dictionary<string, object>
             {
-                ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = false, ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_ENVOI_INPI"] = false,
-                ["DPTRC_ETAT_TRANSMISSION"] = "M", ["DPTRC_GRATUIT"] = false, ["DPTRC_NUMERISE"] = false,
-                ["DPTRC_PRESENTATION_SIMPLIFIEE"] = false, ["DPTRC_RESULTAT_CONFIDENTIEL"] = false, ["DPTRC_SAISIE_SIMPLIFIEE"] = false,
-                ["DPTRC_SANS_BODACC"] = false,
+                ["EstConfidentiel"] = false, ["EstDispenseAnnexe"] = false, ["EstEnvoyeInpi"] = false,
+                ["EstGratuit"] = false,
+                ["EstPresentationSimplifiee"] = false, ["EstResultatConfidentiel"] = false, ["EstSaisieSimplifiee"] = false,
+                ["EstSansBodacc"] = false,
             },
-            ["v2.ACTE_DEPOSE"] = new Dictionary<string, object>
+            ["rcs.ActeDepose"] = new Dictionary<string, object>
             {
-                ["ACTDP_BD_NUM_TRANSFERE"] = false, ["ACTDP_COMMANDABLE"] = false, ["ACTDP_INPI_ETAT"] = "1", ["ACTDP_SANS_DOCUMENT"] = false,
+                ["EstNumeriseTransfere"] = false, ["EstCommandable"] = false, ["EtatInpi"] = "1", ["EstSansDocument"] = false,
             },
             // Lot 9 (27/11/2026, « Valider » de Suivi dematerialisation) : les colonnes NOT NULL a DEFAULT de ces deux tables (lues
             // dans sys.default_constraints de RIG_DEV ce jour), que la base V3 garde sans leur defaut (PROC_REGJUD.sql:47-50).

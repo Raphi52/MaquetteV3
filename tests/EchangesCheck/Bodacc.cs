@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using RigV3.Bancs;
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -14,6 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Import;
 using RigV3.Serveur;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
@@ -153,7 +155,7 @@ internal static class BancBodacc
         {
             // Les tables de la V2, structure et lignes de la copie V2 (dbo) ; dans la V3, la structure de la copie V3 (v2.*) et les MEMES lignes.
             foreach (var t in Tables.Append("ACTION_RCS").Append("DOSSIER_RCS")) await CopierStructure(copieV2, "dbo." + t, v2.Connexion, "dbo." + t);
-            foreach (var t in Tables) await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
+            foreach (var t in Tables.Where(t => ModeleNeuf.DeV2(t) is null)) await CopierStructure(copieV3, "v2." + t, v3.Connexion, "v2." + t);
             if (liste.Length == 0) continue;
             var filtres = new Dictionary<string, string>
             {
@@ -165,12 +167,13 @@ internal static class BancBodacc
             foreach (var t in Tables)
             {
                 await CopierLignes(copieV2, "dbo." + t, v2.Connexion, "dbo." + t, filtres[t]);
-                await CopierLignes(copieV2, "dbo." + t, v3.Connexion, "v2." + t, filtres[t]);
+                if (ModeleNeuf.DeV2(t) is { } neuve) await CopierNeuveAsync(copieV2, v3.Connexion, neuve, filtres[t]);
+                else await CopierLignes(copieV2, "dbo." + t, v3.Connexion, "v2." + t, filtres[t]);
             }
             await CopierLignes(copieV2, "dbo.ACTION_RCS", v2.Connexion, "dbo.ACTION_RCS", $"ACTRC_ID_BDCRC IN ({liste})");
             await CopierLignes(copieV2, "dbo.DOSSIER_RCS", v2.Connexion, "dbo.DOSSIER_RCS", $"DSSRC_ID_DSRCS IN (SELECT ACTRC_ID_DSRCS FROM ACTION_RCS WHERE ACTRC_ID_BDCRC IN ({liste}))");
-            await CopierLignes(copieV3, "rec.ActionRegistre", v3.Connexion, "rec.ActionRegistre", $"IdAnnonceBodacc IN ({liste})");
-            await CopierLignes(copieV3, "rec.DossierRcs", v3.Connexion, "rec.DossierRcs", $"Id IN (SELECT IdDossier FROM rec.ActionRegistre WHERE IdAnnonceBodacc IN ({liste}))");
+            await CopierLignes(copieV3, "rcs.Action", v3.Connexion, "rcs.Action", $"IdAnnonceBodacc IN ({liste})");
+            await CopierLignes(copieV3, "rcs.Dossier", v3.Connexion, "rcs.Dossier", $"Id IN (SELECT IdDossier FROM rcs.Action WHERE IdAnnonceBodacc IN ({liste}))");
         }
         // Les anciens bordereaux doivent rester à 3. Avant de rejouer les exemples sur des bordereaux de test
         // distincts, passer les vrais états de la copie par la sélection de production.
@@ -643,18 +646,15 @@ internal static class BancBodacc
             VALUES ('RBOE', {aujourdhui.Year}, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', {aujourdhui.Year}, 'LAQC', 2, 'D', '', 5, 1);
             INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
             INSERT INTO rcs.Adresse (CodePostal, Localite, Pays, EstInconnue) VALUES ('38000', 'GRENOBLE', 'FRA', 0);
-            INSERT INTO rec.DossierRcs (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-                CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur,
-                Eirl, AutoEntrepreneurRegularise)
-            VALUES ('B1', '2026B99999', '123456789', '20210301', 'C', 0, 0, SYSDATETIME(), 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
+            INSERT INTO rcs.Dossier (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+            VALUES ('B1', '2026B99999', '123456789', '20210301', 'C', 0, SYSDATETIME(), '1', 0, 0, 0, 0, 0);
             DECLARE @dossier int = SCOPE_IDENTITY();
-            INSERT INTO v2.DEPOT_RCS (DPTRC_NUM_DEPOT, DPTRC_DATE, DPTRC_CATEGORIE_DEPOT, DPTRC_NUMERISE, DPTRC_SAISIE_SIMPLIFIEE, DPTRC_ENVOI_INPI,
-                DPTRC_ETAT_INFO, DPTRC_GRATUIT, DPTRC_SANS_BODACC, DPTRC_DIFFUSABILITE_CONFIDENTIELLE, DPTRC_DISPENSE_ANNEXE, DPTRC_RESULTAT_CONFIDENTIEL)
-            VALUES ('2026B99999', '20260319', 'B', 0, 0, 1, 'C', 0, 0, 0, 0, 0);
-            INSERT INTO rec.ActionRegistre (IdDepot, IdDossier, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-            VALUES (SCOPE_IDENTITY(), @dossier, 'DCA', 'C', 'V', 0);
+            INSERT INTO rcs.Depot (NumeroDepot, DateDepot, CategorieDepot, EstSaisieSimplifiee, EstEnvoyeInpi, EstGratuit, EstSansBodacc, EstConfidentiel, EstDispenseAnnexe, EstResultatConfidentiel)
+            VALUES ('2026B99999', '20260319', 'B', 0, 1, 0, 0, 0, 0, 0);
+            INSERT INTO rcs.Action (IdDepot, IdDossier, CodeProcessus, EtatAction)
+            VALUES (SCOPE_IDENTITY(), @dossier, 'DCA', '2');
             """);
-        var action = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rec.ActionRegistre;"))!;
+        var action = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rcs.Action;"))!;
         var adresse = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rcs.Adresse;"))!;
         var fichiersConfirmes = fichiersV3.Count;
         if (Environment.GetEnvironmentVariable("RIGV3_BODACC_REFERENCE") == "RIG_DEV")
@@ -1261,7 +1261,8 @@ internal static class BancBodacc
             ["ETABLISSEMENT_PC"] = $"ETBPC_ID_PRCLL IN ({pc})"
         })
         {
-            await CopierLignes(dev, "dbo." + table, v3, "v2." + table, filtre);
+            if (ModeleNeuf.DeV2(table) is { } neuve) await CopierNeuveAsync(dev, v3, neuve, filtre);
+            else await CopierLignes(dev, "dbo." + table, v3, "v2." + table, filtre);
             if (table == "INSCRIPTION_RCS") await CopierLignes(dev, "dbo." + table, v2, "dbo." + table, filtre);
         }
         await CopierSelection(dev, v3, "rcs.Adresse", $"""
@@ -1274,12 +1275,10 @@ internal static class BancBodacc
             """);
         foreach (var d in await Lignes(dev, $"SELECT DSSRC_ID_DSRCS,DSSRC_TYPE_RCS,DSSRC_NUM_GESTION,DSSRC_SIREN FROM DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({dossiers} UNION {dossierPc})"))
             await Sql(v3, """
-                SET IDENTITY_INSERT rec.DossierRcs ON;
-                INSERT INTO rec.DossierRcs (Id,TypeRcs,NumeroGestion,Siren,DateImmatriculation,MotifImmatriculation,ProvisoirementSans,
-                    CompteurMaj,DateMaj,EtatDossier,EtatInfo,InscritRegistreMetiers,ModificationInterne,SirenProvisoire,Accre,AutoEntrepreneur,
-                    Eirl,AutoEntrepreneurRegularise)
-                VALUES (@id,@type,@gestion,@siren,'20210301','C',0,0,SYSDATETIME(),'A','C',0,0,0,0,0,0,0);
-                SET IDENTITY_INSERT rec.DossierRcs OFF;
+                SET IDENTITY_INSERT rcs.Dossier ON;
+                INSERT INTO rcs.Dossier (Id, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+                VALUES (@id,@type,@gestion,@siren,'20210301','C',0,SYSDATETIME(),'1',0,0,0,0,0);
+                SET IDENTITY_INSERT rcs.Dossier OFF;
                 """, ("@id", d[0]), ("@type", d[1]), ("@gestion", d[2]), ("@siren", d[3]));
 
         await using var cn = new SqlConnection(v3);
@@ -1298,10 +1297,10 @@ internal static class BancBodacc
             """))
         {
             var source = (int)l[0]!;
-            var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"]=l[19], ["DateArrivee"]=l[20], ["CodeProcessus"]=l[21], ["IdInscriptionRegistre"]=l[22],
-                ["IdDepot"]=l[23], ["EtatInfo"]="C", ["EtatAction"]="V", ["SurNotification"]=false
+                ["IdDepot"]=l[23], ["EtatAction"]="2"
             }, default);
             var annonce = new BodaccV2.Annonce((string)l[1]!, Convert.ToDouble(l[2]), (string?)l[3], (string?)l[4], "1",
                 (string?)l[5], (string)l[6]!, (string?)l[7], (string?)l[8], (string?)l[9], (int?)l[10], (string?)l[11]);
@@ -1372,7 +1371,8 @@ internal static class BancBodacc
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
     }
 
-    private static async Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -1440,6 +1440,10 @@ internal static class BancBodacc
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}");
     }
+
+    /// <summary>Les lignes d'une table V2 dans la table du modele neuf qui la remplace, ses colonnes nommees par la carte de l'import.</summary>
+    private static Task CopierNeuveAsync(string source, string cible, CarteTable neuve, string filtre)
+        => CopierSelection(source, cible, neuve.Cible, $"SELECT {string.Join(", ", neuve.NomsV3.Select(c => $"[{c.Key}] AS [{c.Value}]"))} FROM dbo.{neuve.V2} WHERE {filtre}");
 
     private static async Task CopierSelection(string source, string cible, string tableCible, string requete)
     {
