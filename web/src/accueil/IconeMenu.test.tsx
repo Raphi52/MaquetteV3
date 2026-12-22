@@ -106,6 +106,7 @@ describe('Menu : les icones devant les operations et les ecrans', () => {
       { titre: 'Tarifs', teinte: 'compta', signe: 'T', compte: 6, ouvert: false, actif: false, ecrans: [] },
     ],
     ecrans: [{ ...dca, operation: 'DCA' }],
+    interdites: [], refus: null,
   }
 
   it('pose l\'icone de l\'operation entre le chevron et le titre, celle de l\'ecran devant son libelle', () => {

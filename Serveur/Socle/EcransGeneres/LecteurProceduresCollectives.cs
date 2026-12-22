@@ -105,8 +105,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                           ChampMotifRejet = "Motif du rejet";
 
     /// <summary>Une instance de la PC ou de la prévention : son id, son n° de rôle, son nom courant, son code affaire, son enrôlement, et son groupe de la
-    /// liste MJUD (« En référé » pour un rôle JRREF, LecteurInstanceJudiciaire.Ligne).</summary>
-    internal sealed record InstanceDeLaPc(int Id, string Role, string Nom, string CodeAffaire, DateTime? Enrolement, bool Refere)
+    /// liste MJUD, par le type de son numéro de rôle (LecteurInstanceJudiciaire.GroupeDe : « Juge-commissaire » pour un rôle JRJC...).</summary>
+    internal sealed record InstanceDeLaPc(int Id, string Role, string Nom, string CodeAffaire, DateTime? Enrolement, string Groupe)
     {
         /// <summary>Ce que la ligne cochée donne (sa première cellule) : le n° de rôle, ou l'id d'une instance sans rôle.</summary>
         public string Choix => Role.Length > 0 ? Role : Id.ToString(CultureInfo.InvariantCulture);
@@ -130,7 +130,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
             liste.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "Role"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "CodeAffaire"),
-                FormeLigne.DateDe(r, "Enrolement"), FormeLigne.Texte(r, "TypeRole") == "JRREF"));
+                FormeLigne.DateDe(r, "Enrolement"), LecteurInstanceJudiciaire.GroupeDe(FormeLigne.Texte(r, "TypeRole"))));
         return liste;
     }
 

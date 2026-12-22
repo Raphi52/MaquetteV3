@@ -27,7 +27,7 @@
 
 import { HabitDesListes } from '../composants/ListeModerne'
 import type { DescripteurEcranVue, FicheAOuvrirVue } from '../plan/types'
-import { OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
+import { GroupeOuvert, OuvertureEcran, OuvrirDossier, OuvrirEcran, RepliLireEcran, type OuvrirEcranVue } from './formes/commun'
 import { FormeAudience } from './formes/FormeAudience'
 import { FormeConsultation } from './formes/FormeConsultation'
 import { FormeEtat } from './formes/FormeEtat'
@@ -47,16 +47,21 @@ export interface ProprietesEcranGenere {
   ouverture?: FicheAOuvrirVue | null | undefined
   /** Ouvre la page d'un dossier par son numero (geste « ouvrirNumero ») : le clic sur une ligne de file (conv-3050) ; absent hors de la page. */
   ouvrirDossier?: ((numero: string) => void) | undefined
+  /** Le groupe sur lequel une entree du menu a ouvert cet ecran (EntreeMenu.Groupe) : sa liste s'ouvre filtree sur lui ; absent, toute la
+   *  liste. La page remonte l'ecran quand il change. */
+  groupe?: string | null | undefined
 }
 
-export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDossier }: ProprietesEcranGenere) {
+export function EcranGenere({ descripteur: d, ouvrir, ouverture = null, ouvrirDossier, groupe = null }: ProprietesEcranGenere) {
   return (
     <OuvrirEcran.Provider value={ouvrir ?? null}>
       <OuvrirDossier.Provider value={ouvrirDossier ?? null}>
         <OuvertureEcran.Provider value={ouverture}>
-          <HabitDesListes.Provider value="rig-panneau">
-            <RepliLireEcran><Forme d={d} /></RepliLireEcran>
-          </HabitDesListes.Provider>
+          <GroupeOuvert.Provider value={groupe}>
+            <HabitDesListes.Provider value="rig-panneau">
+              <RepliLireEcran><Forme d={d} /></RepliLireEcran>
+            </HabitDesListes.Provider>
+          </GroupeOuvert.Provider>
         </OuvertureEcran.Provider>
       </OuvrirDossier.Provider>
     </OuvrirEcran.Provider>

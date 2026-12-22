@@ -120,17 +120,19 @@ un chemin ajouté ou retiré dans la V2 le fait passer au rouge.
 | `Edi/DLL/EdiMetier/EdiNotification/RCS/NotificationSESRCS.cs` | 1 | service EDI (automatique : aucun droit d'agent ne le ferme) |
 | `Edi/DLL/EdiMetier/EdiRPJCEnr/RPJCEnrEdiEntrant.cs` | 1 | service EDI (automatique : aucun droit d'agent ne le ferme) |
 | `Edi/DLL/EdiMetier/EdiRbeHisto/RBE_HISTOEdiEntrant.cs` | 1 | service EDI (automatique : aucun droit d'agent ne le ferme) |
+| `Edi/DLL/EdiMetier/EdiRsm/IfgRsmIMRREdiEntrant.cs` | 1 | service EDI (automatique : aucun droit d'agent ne le ferme) |
 | `Judiciaire/DLL/RigMetierJudiciaireForm/Retour site local/frmSiteLocalRetaud.cs` | 1 | processus (droit d'agent) — dossier ancien, livré ? à confirmer |
 | `Judiciaire/Exe/PROC_INJONCTION_DCA/OLD/frmInjonctionsDCA.cs` | 1 | processus (droit d'agent) — dossier ancien, livré ? à confirmer |
 | `Judiciaire/Exe/PROC_RAPPRO_ACTEURS/frmRapproActeurs.cs` | 2 | processus (droit d'agent) |
 | `Outils/DLL/RigMetier/Demande/Demande.cs` | 3 | métier commun (appelé par processus et EDI) |
-| `Outils/DLL/RigMetier/Facture/TpgDemandeTresor.cs` | 1 | métier commun (appelé par processus et EDI) |
+| `Outils/DLL/RigMetier/Facture/TpgDemandeTresor.cs` | 2 | métier commun (appelé par processus et EDI) |
 | `Outils/DLL/RigMetier/JUDICIAIRE/Instance.cs` | 1 | métier commun (appelé par processus et EDI) |
 | `Outils/DLL/RigMoteurCPP/ClientXML/EdiFichier.cs` | 1 | facturation externe (service) |
 | `Outils/DLL/RigMoteurCPP/RIG_FactExterne/FactService.cs` | 1 | facturation externe (service) |
 | `Outils/DLL/RigMoteurCPP/RIG_FactExterne/Facture.cs` | 1 | facturation externe (service) |
 | `Outils/DLL/RigMoteurCPP/RIG_FactExterne/FactureBorne.cs` | 1 | facturation externe (service) |
 | `Outils/Exe/Batch/FactureXML/FactureXML.cs` | 1 | traitement de nuit |
+| `Outils/Exe/RIG/FACT_MAINTENANCE/Corrections.cs` | 1 | outil de maintenance de la facturation (affaire de régularisation) — usage à confirmer |
 | `RCS/DLL/RIG_FactExterne/RIG_FactExterne/FactService.cs` | 1 | facturation externe (service) |
 | `RCS/Exe/PROC_REQUI/frmREQUI.cs` | 2 | processus (droit d'agent) |
 | `RCS/Exe/REQUI/frmREQUI.cs` | 1 | processus (droit d'agent) |
@@ -143,17 +145,23 @@ un chemin ajouté ou retiré dans la V2 le fait passer au rouge.
 | `RIG/DLL/Processus/PROC_ENCAISS/Saisie/VentilationLine.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_FACTURE/PROC_FACTURE_RECETTE/Preview/OPE_PREVIEW.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_GCOM/GcomTreeViewEngine/ActionMenus/MenuDemande.cs` | 1 | processus (droit d'agent) |
+| `RIG/DLL/Processus/PROC_GPCCP/Metier/MetierActionsGpcCp.cs` | 1 | processus (droit d'agent) |
+| `RIG/DLL/Processus/PROC_GPCCP/Metier/MetierAvoirGlobalGpcCp.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_INTEGCREANCE/INTCREA/1 Integration des Creances Transitoires/IntegrationCreances.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_IPSUIVI/Etape/OPE_IPSUIVI.cs` | 2 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_REJETS_BILANS/ETP_REJETS_BILANS/OPE_REJETS_BILANS.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_RETOURLRAR/ETP_RETOURLRAR_TREEVIEW/OPE_RETOURLRAR_TREEVIEW.cs` | 3 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_SRBE_RAPPEL/PROC_SRBE/PROC_SRBE_RAPPEL.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/PROC_VNOTIF/NOTIFS/OPE_NOTIFS_RECUES.cs` | 1 | processus (droit d'agent) |
-| `RIG/DLL/Processus/SURVEILLANCES/PROC_ISURV/PROC_ISURV.cs` | 3 | processus (droit d'agent) |
+| `RIG/DLL/Processus/SURVEILLANCES/PROC_ISURV/PROC_ISURV.cs` | 2 | processus (droit d'agent) |
 | `RIG/DLL/Processus/SURVEILLANCES/PROC_SRBE/PROC_SRBE/PROC_DBE_INJ/PROC_IDBE.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/Processus/SURVEILLANCES/PROC_SRBE/PROC_SRBE/PROC_DBE_RELANCE/PROC_RDBE.cs` | 1 | processus (droit d'agent) |
 | `RIG/DLL/RigAutomate/AutomateVB6/RigFormAutomateVB6.cs` | 1 | automate (tout processus) |
 | `RIG/DLL/RigAutomate/Processus.Tableaux.cs` | 1 | automate (tout processus) |
+
+Relevé recalé le 18/12/2026 (lot 19 du plan-78e3a1ea) sur la V2 de `D:\RigApplication` (historique récupéré le
+02/12/2026) : quatre chemins nouveaux (RSM d'Infogreffe, maintenance de la facturation, ventilation et avoir global
+des comptes PC) un second appel dans `TpgDemandeTresor.cs` (paiement TPG, :434) ; un appel de moins dans `PROC_ISURV.cs` (2 : :251, :697).
 
 `Demande.cs` est le chemin commun : toute création de demande crée l'affaire au besoin (`Demande.cs:562-568`) — y
 compris depuis les services EDI. Le code du processus qui ouvre chaque chemin (pour le retrait des droits) reste à
