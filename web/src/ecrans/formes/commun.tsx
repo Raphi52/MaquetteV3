@@ -29,6 +29,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ToucheReact, type ReactNode, type RefObject } from 'react'
 import { appeler } from '../../pont'
+import type { OptionsBrouillon } from '../../brouillons'
 import { EcranVisible } from '../../plan/visibilite'
 import {
   AuPied, BarreSelection, CelluleCase, CelluleChevron, CelluleIdentite, EnCours, EnteteCase, MenuLigne, PointEtat, actionsExportCopie, normaliser,
@@ -580,6 +581,13 @@ export const refus = (geste: string, portee?: string) => `${DEMONSTRATION} — �
 /** Les saisies d'un formulaire : une valeur par champ, cle « section › champ ». */
 export type Saisies = Readonly<Record<string, string>>
 export const cleChamp = (section: string, champ: string) => `${section} › ${champ}`
+
+/** Des saisies sont commencees des qu'un champ porte quelque chose (useBrouillon, src/brouillons.tsx). */
+const commencees = (s: Saisies) => Object.values(s).some((v) => v.trim() !== '')
+/** Les saisies que le geste ecrit vide lui-meme. */
+export const SAISIES: OptionsBrouillon<Saisies> = { commence: commencees }
+/** Celles qui restent a l'ecran apres le geste, pour les lignes suivantes (le motif d'une file, l'audience choisie, le commun d'un lot). */
+export const SAISIES_QUI_RESTENT: OptionsBrouillon<Saisies> = { commence: commencees, resteApresEcriture: true }
 
 /** Un champ se compte rempli : une saisie non blanche, une case cochee. Une sous-liste ne se saisit pas ici. */
 const rempli = (c: ChampEcranVue, valeur: string | undefined) => c.type !== 'Tableau' && (valeur ?? '').trim() !== ''

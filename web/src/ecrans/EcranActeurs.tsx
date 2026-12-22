@@ -38,6 +38,7 @@
 // check: branchement neuf (lot 14), pas un correctif -- plusieurs remplacements cibles, prouves par EcranActeurs.test.tsx (vitest).
 
 import { useEffect, useRef, useState } from 'react'
+import { useBrouillon } from '../brouillons'
 import {
   BarreSelection, CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, FicheLaterale, ListeModerne, Pastille, PiedListe, PointEtat,
   actionsExportCopie, useSelectionListe, type Facette, type Teinte,
@@ -168,12 +169,13 @@ function Acteurs() {
   const montrer = (x: Acteur | undefined) => { if (x) { setCleChoisie(cleDe(x)); setAnnonce(null) } }
   const parcourir = (sens: 1 | -1) => montrer(trouves[a ? Math.min(trouves.length - 1, Math.max(0, rang + sens)) : 0])
 
-  // Les coordonnees saisies de l'acteur choisi (en base seulement) : son brouillon, sinon ses valeurs lues.
+  // Les coordonnees saisies de l'acteur choisi (en base seulement) : son brouillon, qui l'attend quand on passe a un autre, sinon ses
+  // valeurs lues.
   const enBase = vue?.mode === 'serveur'
-  const [brouillon, setBrouillon] = useState<{ cle: string; tel: string; fax: string; mail: string } | null>(null)
+  const [brouillon, setBrouillon] = useBrouillon<{ cle: string; tel: string; fax: string; mail: string } | null>(`acteur ${a ? cleDe(a) : ''}`, null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
-  const coordonnees = a === null ? null : brouillon?.cle === cleDe(a) ? brouillon : { cle: cleDe(a), tel: a.tel, fax: a.fax, mail: a.mail }
+  const coordonnees = a === null ? null : brouillon ?? { cle: cleDe(a), tel: a.tel, fax: a.fax, mail: a.mail }
   const saisir = (champ: 'tel' | 'fax' | 'mail', valeur: string) => { if (coordonnees) setBrouillon({ ...coordonnees, [champ]: valeur }) }
 
   /** Le geste : ecrit par le serveur (controles de RIG v2) ; fait, l'ecran relit la base. */
@@ -203,7 +205,7 @@ function Acteurs() {
   )
 
   return (
-    <div className="rig-proc__corps" ref={corps}>
+    <div className="rig-proc__corps" data-saisie-tenue="" ref={corps}>
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Recherche d'un acteur</div>
@@ -262,7 +264,8 @@ function Acteurs() {
         </div>
         {a && (
           <FicheLaterale nom={qui(a)} precisions={[a.abrege, a.qualif].filter((t) => t !== '').join(' · ')} fermer={() => setCleChoisie(null)}
-                         actions={enBase ? [{ libelle: 'Enregistrer les coordonnees', fort: true, desactive: envoi, agir: () => void enregistrer() }] : []}>
+                         actions={enBase ? [{ libelle: 'Enregistrer les coordonnees', fort: true, desactive: envoi, agir: () => void enregistrer() },
+                           ...(brouillon ? [{ libelle: 'Abandonner la saisie', desactive: envoi, agir: () => { setBrouillon(null); setAnnonce(null) } }] : [])] : []}>
             <p className="rig-lm-fiche__etat">
               <PointEtat teinte={a.actif ? 'vert' : 'gris'}>{a.actif ? 'Actif' : 'Inactif'}</PointEtat>
               <Pastille teinte={TeinteType[a.type] ?? 'gris'}>{a.type}</Pastille>

@@ -62,6 +62,14 @@ import { EcranImpressions } from '../ecrans/EcranImpressions'
 import { EcranEtiquettes } from '../ecrans/EcranEtiquettes'
 import type { GestePlan, ProcVue } from './types'
 
+/**
+ * La cle de montage de l'ecran de cette procedure, celle de l'aiguillage ci-dessous : elle change avec l'affaire, le SIREN ou l'ouverture
+ * que CET ecran suit, et reste vide pour les autres. src/plan/ecransGardes.ts y reconnait la saisie qu'un ecran rouvert doit retrouver.
+ */
+export function cleDeLEcran(proc: ProcVue): string {
+  return Aiguillage({ proc, plan: () => undefined })?.key ?? ''
+}
+
 export interface ProprietesAiguillage {
   proc: ProcVue
   plan: GestePlan

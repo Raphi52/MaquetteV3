@@ -1227,7 +1227,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         VueFermee = true;
         await Accueil.DisposeAsync();
         FermerSessionLot();
-        FermerSessionFiche();
+        FermerSessionsFiche();
     }
 
     // ================= Recherche =================
@@ -1870,6 +1870,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private void FermerOnglet(string code)
     {
         var fenetre = FenetresVues.FirstOrDefault(f => f.Code == code);
+        if (fenetre?.Racine.Plan.PorteUneSaisie == true)
+        {
+            RetenirOnglet(code, $"« {Onglets.Onglets.FirstOrDefault(o => o.Code == code)?.Libelle ?? code} » porte une saisie en cours : enregistrez-la ou videz-la avant de fermer son onglet.");
+            fenetre.Montrer();
+            return;
+        }
         // Un ecran ouvert POUR une affaire, ferme sous les yeux, ramene a elle
         // (barre d'actions du dossier, PlanTravailActions.cs).
         var retour = Onglets.Montre?.Code == code && AffaireDesEcrans.TryGetValue(code, out var depuis) ? depuis : null;
@@ -1890,7 +1896,13 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private void DetacherOnglet(string code, bool suivreCurseur = false)
     {
         var libelle = ProcsConnues.TryGetValue(code, out var proc) ? proc.Libelle : LibelleAffaireASortir(code);
-        if (libelle is null || !Onglets.Detacher(code)) return;
+        if (libelle is null) return;
+        if (EnSaisie(code))
+        {
+            RetenirOnglet(code, $"« {libelle} » porte une saisie en cours : enregistrez-la ou videz-la avant de sortir l'onglet dans sa fenêtre.");
+            return;
+        }
+        if (!Onglets.Detacher(code)) return;
         QuitterAffaireSortie(code);
         OuvrirFenetreVue(code, libelle, suivreCurseur);
     }
@@ -1926,7 +1938,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (onglet.Detache)
         {
             var fenetre = FenetresVues.FirstOrDefault(f => f.Code == onglet.Code);
-            if (fenetre is not null) { fenetre.Activate(); return; }
+            if (fenetre is not null) { fenetre.Montrer(); return; }
             Onglets.Rattacher(onglet.Code);
         }
         else Onglets.Activer(onglet.Code);

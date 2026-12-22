@@ -18,6 +18,7 @@
 // la periode filtre le tableau sur sa premiere colonne date, quand il en a une.
 
 import { useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import {
   BarreSelection, CelluleCase, EnCours, EnteteCase, EnteteListe, ListeModerne, montant, PiedListe, VuesListe, actionsExportCopie, useSelectionListe,
 } from '../../composants/ListeModerne'
@@ -25,6 +26,7 @@ import { dateCourte } from '../../criteres'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { CasesSansValeurs, cellules, lisible, sansValeurs } from './FormeReferentiel'
 import {
+  SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, GroupesVides, NoteRecherche, Provenance, deLaBase, enExemple, Exemple, erreursDeChamps, gestesDe, nombreDe, refus, synthese,
   useAnnonce, useErreurs, useGeste, useLignes, useRecherche, type EditionGesteVue, type Saisies,
 } from './commun'
@@ -35,7 +37,7 @@ const Tous = '\u0000tous'
 export function FormeEtat({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes } = lues
-  const [parametres, poserParametres] = useState<Saisies>({})
+  const [parametres, poserParametres] = useBrouillon<Saisies>('paramètres', {}, SAISIES_QUI_RESTENT)
   const [texte, poserTexte] = useState('')
   const [groupe, poserGroupe] = useState(Tous)
   const [annonce, annoncer] = useAnnonce()

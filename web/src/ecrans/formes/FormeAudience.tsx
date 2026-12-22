@@ -18,10 +18,12 @@
 // en bas d'ecran, sans dire laquelle.
 
 import { useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import {
+  SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, FicheLue, NoteRecherche, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, envoyerGeste,
   erreursDeChamps, erreursDeLignes, figee, gestesDe, refus, synthese, useAnnonce, useErreurs, useGesteEnLot, useLignes,
   versLaBase, type EditionGesteVue, type Erreurs, type LigneTenue, type ResultatGesteVue, type Saisies,
@@ -41,7 +43,7 @@ const enClair = (p: ChampEcranVue, v: string) => (p.type === 'Case' ? p.libelle 
 export function FormeAudience({ d }: { d: DescripteurEcranVue }) {
   const lues = useLignes(d)
   const { vue, lignes, relire } = lues
-  const [audience, poserAudience] = useState<Saisies>({})
+  const [audience, poserAudience] = useBrouillon<Saisies>('audience', {}, SAISIES_QUI_RESTENT)
   const [texte, poserTexte] = useState('')
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   const [annonce, annoncer] = useAnnonce()

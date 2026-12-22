@@ -358,7 +358,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
         )}
 
         {/* ---- ZONE 4 : LE FIL puis L'HISTORIQUE ---- toujours a droite. */}
-        <SuiviDossier historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} exemple={d.exemple !== false} plan={plan} />
+        <SuiviDossier numero={d.numero} historique={d.historique} avisPieces={avisPieces} fil={d.fil} replie={d.suiviReplie} exemple={d.exemple !== false} plan={plan} />
 
         {d.voile && (
           <div className="rig-vged__voile"

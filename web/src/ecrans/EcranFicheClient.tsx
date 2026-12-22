@@ -45,7 +45,8 @@
 // PROC_FCLIENT.cs:61-75). fix-ok: cause constatee par le chef a la reception du lot 12 (29/11/2026) : aucun appel a
 // « EcranFicheClient.Enregistrer » dans cet ecran, la fiche ne se modifiait que par le banc.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useBrouillon } from '../brouillons'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { dateCourte } from '../criteres'
@@ -171,8 +172,10 @@ function FicheClient() {
 
   // La liste du choix : celle de l'ecran Clients (EcranFicheClient.Clients, la meme lecture) ; en base, le premier client est choisi au depart.
   const [liste, setListe] = useState<VueClients | null>(null)
-  // « Valider la fiche » : les champs saisis (absents = ceux de la base), le compte rendu, et la relecture qu'il déclenche.
-  const [saisie, setSaisie] = useState<Partial<Record<ChampModifiable, string>>>({})
+  // « Valider la fiche » : les champs saisis (absents = ceux de la base), le compte rendu, et la relecture qu'il déclenche. Chaque client
+  // garde les siens quand l'agent passe à un autre ; validés, ils s'effacent une fois la fiche relue.
+  const [saisie, setSaisie] = useBrouillon<Partial<Record<ChampModifiable, string>>>(`client ${abrege}`, {})
+  const valide = useRef<string | null>(null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [relecture, setRelecture] = useState(0)
@@ -196,13 +199,15 @@ function FicheClient() {
     void appeler<VueFicheClient>('EcranFicheClient.Fiche', Number(abrege)).then((v) => {
       if (perime) return
       setLue(v)
+      if (valide.current !== abrege) return
+      valide.current = null
       setSaisie({})
     })
     return () => { perime = true }
-  }, [enBase, abrege, relecture])
+  }, [enBase, abrege, relecture, setSaisie])
   // Un autre client choisi : sa fiche n'est pas encore lue (relue après un geste, celle d'avant reste affichée jusqu'à la réponse),
   // et le compte rendu du précédent ne vaut pas pour lui.
-  useEffect(() => { setLue(null); setSaisie({}); setAnnonce(null) }, [abrege])
+  useEffect(() => { setLue(null); setAnnonce(null) }, [abrege])
   const choix = enBase ? liste.clients.map((c) => ({ valeur: String(c.id), libelle: `${c.abrege} — ${c.nom}` }))
     : liste?.mode === 'demo' ? Fiches.map((f) => ({ valeur: f.abrege, libelle: `${f.abrege} — ${f.nom}` })) : []
   const fiche = enBase ? lue?.fiche ?? undefined : liste?.mode === 'demo' ? Fiches.find((f) => f.abrege === abrege) : undefined
@@ -232,7 +237,7 @@ function FicheClient() {
       const r = await appeler<ResultatGesteVue>('EcranFicheClient.Enregistrer', Number(abrege),
         Object.fromEntries(changes.map((c) => [c, saisie[c]])))
       setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
+      if (r.fait) { valide.current = abrege; setRelecture((n) => n + 1) }
     } catch {
       setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -307,7 +312,7 @@ function FicheClient() {
   }
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <ProvenanceEcran mode={provenance?.mode} message={provenance?.message} quoi="Fiches" />
@@ -384,6 +389,12 @@ function FicheClient() {
                     onClick={() => { void validerFiche() }}>
               Valider la fiche
             </button>
+            {changes.length > 0 && (
+              <button type="button" className="rig-bouton rig-bouton--plat" disabled={envoi} title="Remet les valeurs de la base ; rien n'est enregistré"
+                      onClick={() => { setSaisie({}); setAnnonce(null) }}>
+                Abandonner la saisie
+              </button>
+            )}
           </div>
         )}
         <Annonce texte={annonce} />

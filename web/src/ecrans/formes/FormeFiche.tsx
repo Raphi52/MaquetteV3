@@ -27,24 +27,29 @@
 // LE PASSEPORT ET « À SAISIR / À LIRE » (/draft du 11/12/2026, conv-2477, proposition 3 du tour 3 ; il remplace le sommaire sombre de
 // conv-2476) : l'objet ouvert et ses sections numerotees dans un passeport habille comme le menu de gauche, une section a la fois, coupee
 // en champs a saisir et valeurs a lire -- FicheSommaire.tsx et Sections (commun.tsx).
+// UNE FICHE QUITTEE GARDE SA SAISIE (22/12/2026, conv-3074) : chaque objet a la sienne (useBrouillon, src/brouillons.tsx). « ← Résultats »
+// ne l'efface plus : rouverte, la fiche la montre et le dit ; « Abandonner la saisie » remet les valeurs de la base.
 
 import { useState } from 'react'
+import { useBrouillon, useBrouillonCommence } from '../../brouillons'
 import { PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import { FicheParLot } from './FicheParLot'
 import { FicheSommaire } from './FicheSommaire'
 import { Resultats } from './Resultats'
-import { ChoixMode } from './SaisieParLot'
+import { ChoixMode, ModeParLot } from './SaisieParLot'
 import {
-  Annonce, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
+  SAISIES, Annonce, aCorriger, champLu, cleChamp, controlerSections, erreursDeChamps, etatDe, figee, refus, teinteEtat, useAnnonce,
   useErreurs, useFiche, useFicheOuverte, useGeste, useLignes, type Erreurs, type FicheVue, type LigneTenue, type ResultatGesteVue, type Saisies,
 } from './commun'
+
+/** Le brouillon de la fiche d'une ligne : son groupe et son id -- deux registres peuvent porter le meme id ; sans id, son rang. */
+const cleFiche = (l: LigneTenue) => `fiche ${l.groupe}\u0000${l.id ?? l.i}`
 
 export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const lignesLues = useLignes(d)
   const { vue, lignes, relire } = lignesLues
   const [ouverte, poserOuverte] = useState<number | null>(null)
-  const [saisies, poserSaisies] = useState<Saisies>({})
   const [annonce, annoncer] = useAnnonce()
   const jouer = useGeste(d, vue, annoncer)
   const rouges = useErreurs()
@@ -58,8 +63,10 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     : (objet !== null ? lignes.find((l) => l.groupe === objet.groupe && l.id === objet.id) : undefined) ?? lignes.find((l) => l.i === ouverte))
   const { fiche: vueFiche, relire: relireFiche } = useFiche(d, sel, vue)
   const fiche = vueFiche?.fiche ?? null
+  const [saisies, poserSaisies] = useBrouillon<Saisies>(sel ? cleFiche(sel) : 'fiche', {}, SAISIES)
+  const commencee = useBrouillonCommence()
 
-  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); poserSaisies({}); annoncer(null); rouges.poser({}) }
+  const fermer = () => { fermerOuverteParGeste(); poserOuverte(null); poserObjet(null); annoncer(null); rouges.poser({}) }
   // Un geste nomme part avec ce que l'agent VOIT (la saisie, sinon la valeur lue) : un champ rouge « obligatoire » ne peut pas etre un
   // champ affiche rempli. Il part de la fiche ouverte, ou de l'apercu d'une ligne, sans rien saisir.
   const agir = (geste: string, l: LigneTenue, lueIci: FicheVue | null, saisiesIci: Saisies) => {
@@ -72,20 +79,24 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     }).filter((x): x is readonly [string, string] => x !== null)))
     void jouer({ type: 'Enregistrer', nom: geste, groupe: l.groupe, ids: [l.id], valeurs: affiches },
       refus(geste, `: « ${l.nom} » n’est pas modifiée dans la base`),
-      () => { fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
+      () => { poserSaisies({}); fermer(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
   }
 
+  const lotOffert = d.parLot !== false
+  const lot = lotOffert && <ModeParLot ouvert={parLot && !sel}><FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
   if (!sel) {
-    const lotOffert = d.parLot !== false
-    if (lotOffert && parLot) return <FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} />
-    return <Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour voir sa fiche, double-cliquez pour la modifier."
+    if (lotOffert && parLot) return <>{null}{lot}</>
+    return <><Resultats d={d} lignes={lignesLues} forme="Fiche" invite="Choisissez une ligne pour voir sa fiche, double-cliquez pour la modifier."
                       mode={lotOffert ? <ChoixMode parLot={false} basculer={poserParLot} /> : undefined} annonce={annonce}
                       gestes={{
                         ouvrir: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? 'Ouvrir la fiche' : 'Modifier'),
                         gestes: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? []
                           : d.gestes.map((g) => ({ libelle: g, agir: () => agir(g, l, lueIci, {}) }))),
                       }}
-                      ouvrir={(l) => { poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); poserSaisies({}); annoncer(null); rouges.poser({}) }} />
+                      ouvrir={(l) => {
+                        poserOuverte(l.i); poserObjet(l.id ? { groupe: l.groupe, id: l.id } : null); rouges.poser({})
+                        annoncer(commencee(cleFiche(l)) ? 'Votre saisie est revenue, elle n’est pas encore enregistrée.' : null)
+                      }} />{lot}</>
   }
 
   const etat = etatDe(d, sel)
@@ -166,7 +177,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const enregistrable = !lecture && (!fiche || fiche.sections.some((s) => s.champs.some((c) => c.modifiable)))
   const gestes = lecture ? [] : d.gestes
   return (
-    <div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
+    <><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
       {/* Le passeport et une section a la fois, en deux panneaux (FicheSommaire.tsx) ; une autre fiche ouverte repart de sa premiere section. */}
       <FicheSommaire key={`${sel.groupe}|${sel.id ?? sel.i}`} sections={d.sections} saisies={saisies} lecture={lecture} fiche={fiche}
                      erreurs={rouges.erreurs} tourRouges={rouges.tour} changer={changer} etiquette={`${d.titre} — ${sel.nom}`}
@@ -189,6 +200,10 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                 <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={enregistrer}>Enregistrer</button>
                 <button type="button" className="rig-lm-outil" onClick={verifier}
                         title="Joue les contrôles de RIG v2 sur la fiche, sans rien enregistrer">Vérifier</button>
+                {Object.keys(changes).length > 0 && (
+                  <button type="button" className="rig-lm-outil" title="Remet les valeurs de la base ; rien n’est enregistré"
+                          onClick={() => { poserSaisies({}); rouges.poser({}); annoncer(null) }}>Abandonner la saisie</button>
+                )}
               </div>
             )}
             {gestes.map((g) => (
@@ -197,6 +212,6 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
           </PiedListe>
         )}
       </FicheSommaire>
-    </div>
+    </div>{lot}</>
   )
 }

@@ -51,6 +51,7 @@
 
 import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { EcranVisible } from '../plan/visibilite'
+import { useAbandon } from '../brouillons'
 import { appeler } from '../pont'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { centimes, euros, nombre } from '../format'
@@ -491,6 +492,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const saisie: SaisieFacture = {
     texte: encaisseTexte, montant: encaisse, selection: selection.cochees, ouverte, retires: [...retires], focus: focusMontant,
   }
+  useAbandon(() => { void appeler<void>('EcranFactures.Oublier', numeroAffaire ?? null, demande?.numero ?? '', demande?.facture ?? '') })
   const derniere = useRef<string | null>(null)
   useEffect(() => {
     if (demande === undefined || sansArticle) return

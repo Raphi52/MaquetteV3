@@ -1210,6 +1210,63 @@ internal static class Programme
         sortie.Agir("fermerDossier", Valeur(null));
         Exiger(fermetures == 2, "la croix de l'affaire, dans la fenetre sortie, fait de meme");
 
+        // --- 10 ter. UNE SAISIE COMMENCEE NE SE PERD PAS (22/12/2026, conv-3074, Pont/PlanTravailSaisies.cs) : une demande de
+        // modification commencee sur la fiche d'une affaire l'attend quand on la quitte, et ne passe pas dans une autre ; un onglet qui
+        // porte une saisie ne sort pas dans une fenetre, dont la page neuve ne l'aurait pas.
+        VueFiche Fiche() => FicheInformationsDossier.Vue(plan.Vue().Dossier!.Fiche!.Session);
+        void Modifier(string valeur)
+        {
+            var session = plan.Vue().Dossier!.Fiche!.Session;
+            if (Fiche().Verrou is not { EnEdition: true }) FicheInformationsDossier.Agir(session, "demanderModification", Valeur(null));
+            FicheInformationsDossier.Agir(session, "saisir", Valeur(new { s = 0, c = 0, valeur }));
+        }
+        void Glisser(string code)
+        {
+            Agir("ongletDebut", new { code, x = 50.0, y = 20.0,
+                                      mesure = new { page = new[] { 1500.0, 900.0, 40.0 }, cases = new[] { new[] { 10.0, 100.0 } } } });
+            Agir("ongletGlisse", new { x = 300.0, y = 600.0 });
+            Agir("ongletFin", new { x = 300.0, y = 600.0 });
+            Agir("ongletActiver", code); // le clic que le navigateur emet en relachant l'onglet
+        }
+        Agir("ouvrirNumero", "004176");
+        Modifier("commence sur 004176");
+        Exiger(Fiche().Verrou is { EnEdition: true, Brouillon: 1 }, "un champ modifie, la demande n'est pas encore envoyee");
+        Agir("ouvrirCode", "PROC_FACTURE");
+        _ = plan.Vue();
+        Agir("ongletActiver", "AFFAIRE:004176");
+        Exiger(Fiche().Verrou is { EnEdition: true, Brouillon: 1 }, "un autre onglet, puis retour : la modification commencee est toujours la");
+        Agir("ouvrirNumero", "004151");
+        Exiger(Fiche().Numero == "004151" && Fiche().Verrou is not { EnEdition: true }, "une autre affaire ouverte n'herite pas de la modification de la premiere");
+        Agir("fermerDossier");
+        _ = plan.Vue();
+        Agir("ongletFermer", "AFFAIRE:004176");
+        _ = plan.Vue();
+        Agir("ouvrirNumero", "004176");
+        Exiger(Fiche() is { Numero: "004176", Verrou: { EnEdition: true, Brouillon: 1 } }, "son onglet ferme, l'affaire rouverte retrouve sa modification");
+        Glisser("AFFAIRE:004176");
+        vue = plan.Vue();
+        Exiger(vue.Onglets!.Single(x => x.Code == "AFFAIRE:004176") is { Detache: false } && vue.AvisOnglets?.Contains("saisie en cours") == true,
+            "l'onglet d'une affaire en cours de modification ne sort pas dans une fenetre, et le dit");
+        FicheInformationsDossier.Agir(vue.Dossier!.Fiche!.Session, "annulerEdition", Valeur(null));
+        Agir("ongletActiver", "PROC_FACTURE");
+        Exiger(plan.Vue().AvisOnglets is null && !plan.PorteUneSaisie, "modification annulee : plus rien n'est en cours, l'avis s'en va au geste suivant");
+        Agir("saisiesEnCours", new[] { "PROC_FACTURE" });
+        Exiger(plan.PorteUneSaisie, "la page annonce les onglets dont la saisie n'est pas finie");
+        Glisser("PROC_FACTURE");
+        vue = plan.Vue();
+        Exiger(vue.Onglets!.Single(x => x.Code == "PROC_FACTURE") is { Detache: false } && vue.Proc?.Code == "PROC_FACTURE"
+               && vue.AvisOnglets?.Contains("saisie en cours") == true, "un ecran dont la saisie est en cours reste dans sa fenetre, et le dit");
+        Agir("saisiesEnCours", Array.Empty<string>());
+        Exiger(!plan.PorteUneSaisie && plan.Vue().AvisOnglets is not null, "la fin de la saisie n'est pas un geste de l'agent : l'avis reste lisible");
+        Agir("ongletFermer", "PROC_FACTURE");
+        Agir("ongletFermer", "AFFAIRE:004176");
+        sortie = new SessionPlanTravail(null, null, modeFenetreVue: true, vueInitiale: "AFFAIRE:004176");
+        sortie.Initialiser();
+        sortie.Agir("saisiesEnCours", Valeur(new[] { "AFFAIRE:004176" }));
+        sortie.Agir("echap", Valeur(null));
+        Exiger(sortie.PorteUneSaisie && !sortie.AffaireFermee,
+            "Echap dans une fenetre dont la saisie est en cours : l'affaire n'est pas fermee, sa fenetre se cache (FenetreVue.OnClosing)");
+
         // --- 11. Le mode tache : la tuile « Mes taches du jour » ouvre la TACHE, pas
         // seulement l'affaire (OuvrirAlerte -> OuvrirTache), comme sur l'ecran.
         var accueil = new SessionAccueil(AccueilEtat.Charger());

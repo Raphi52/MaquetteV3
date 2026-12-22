@@ -177,5 +177,21 @@ public partial class FenetreVue : Window
             };
         if (pose.Largeur >= 200 && pose.Hauteur >= 150)
             AccueilEtat.MemoriserFenetreVue(Code, pose);
+        // Une saisie commencee partirait avec la page : la fenetre se cache, son onglet reste sorti dans la barre et un clic
+        // dessus la ramene (Pont/PlanTravailSaisies.cs). La fermeture de l'application, elle, ne se retient pas.
+        if (e.Cancel || !Racine.Plan.PorteUneSaisie || FermetureDeLApplication) return;
+        e.Cancel = true;
+        Hide();
+    }
+
+    /// <summary>La fenetre principale est partie : l'application s'arrete, WPF ignore toute annulation.</summary>
+    private static bool FermetureDeLApplication
+        => Application.Current is not { MainWindow: { } principale } || !principale.IsLoaded;
+
+    /// <summary>Ramene la fenetre devant, cachee ou non.</summary>
+    public void Montrer()
+    {
+        if (!IsVisible) Show();
+        Activate();
     }
 }

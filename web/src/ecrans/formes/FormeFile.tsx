@@ -30,12 +30,14 @@
 // 3801) -- l'en-tete disait « À corriger : 51 » et la tuile « À corriger » « 0 sur 67 » : elle ne comptait que l'etat A_CORRIGER.
 
 import { useMemo, useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import {
   BarreSelection, CartesChiffrees, EnteteListe, ListeModerne, PiedListe, normaliser, rouvrirCriteres, type ActionLigne, type CarteChiffree,
   type Teinte,
 } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
 import {
+  SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
   erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, gestesParGroupe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot,
   useLignes,
@@ -67,7 +69,7 @@ export function FormeFile({ d }: { d: DescripteurEcranVue }) {
   // Un clic sur une ligne ouvre le dossier qu'elle nomme (conv-3050) ; une ligne qui n'en nomme aucun deplie son detail.
   const dossier = useOuvrirDossier(vue, annoncer)
   const [piece, consulter] = useState<PieceLrar>()
-  const [saisies, poserSaisies] = useState<Saisies>({})
+  const [saisies, poserSaisies] = useBrouillon<Saisies>('saisies de l’action', {}, SAISIES_QUI_RESTENT)
   const [criteres, poserCriteres] = useState<Saisies>({})
   const [aConfirmer, poserAConfirmer] = useState<{ geste: string; visees: LigneTenue[]; question: string } | null>(null)
   // En rouge : les saisies de l'action (par libelle) et les lignes refusees par un geste (par cleLigne).

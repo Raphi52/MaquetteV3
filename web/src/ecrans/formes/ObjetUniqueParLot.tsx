@@ -9,6 +9,7 @@
 // OperationSurUnObjet : un numero, un objet) ; la Saisie (SaisieParLot.tsx) et la Fiche (FicheParLot.tsx) l'avaient.
 
 import { useState, type ReactNode } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { EnteteListe, ListeModerne, normaliser, PiedListe } from '../../composants/ListeModerne'
 import { appeler } from '../../pont'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -22,7 +23,7 @@ interface ResultatNumero { numero: string; objet: string | null; fait: boolean; 
 export function ObjetUniqueParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: LignesTenues; mode: ReactNode }) {
   const { vue, lignes, relire } = lues
   const critere = d.criteres[0] ?? 'Numéro'
-  const [numeros, poserNumeros] = useState('')
+  const [numeros, poserNumeros] = useBrouillon('lot : numéros', '')
   const [aConfirmer, poserAConfirmer] = useState(false)
   const [occupe, poserOccupe] = useState(false)
   const [resultats, poserResultats] = useState<ResultatNumero[]>([])

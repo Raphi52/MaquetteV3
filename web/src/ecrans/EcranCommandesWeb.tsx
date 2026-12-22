@@ -286,10 +286,15 @@ export interface VueCommandesWeb {
   automateAllume?: boolean | null
 }
 
+/** Les gestes qui ecrivent la commande ; leur message dit s'ils ont abouti. */
+const EcritUneCommande: ReadonlySet<string> = new Set([
+  'Decider', 'EnregistrerSaisie', 'AnnulerSaisie', 'ConfirmerAnnulerSaisie', 'EnregistrerAdresse', 'RevenirAdresseRecue', 'CreerNonInscrit',
+])
 const pont: PontDeSession<VueCommandesWeb> = {
   ouvrir: () => appeler<VueCommandesWeb>('EcranCommandesWeb.Ouvrir'),
   agir: (session, geste, valeur) => appeler<VueCommandesWeb>('EcranCommandesWeb.Agir', session, geste, valeur),
   fermer: (session) => appeler<void>('EcranCommandesWeb.Fermer', session),
+  finit: (geste, vue) => EcritUneCommande.has(geste) && vue.message?.severite === 'succes',
 }
 
 const InfobulleTypes = "Reçus dans la commande\nCommande web : seuls les types commandés sont affichés, pré-cochés. "

@@ -45,6 +45,7 @@
 // Un document pas encore range (la reprise de la GED de RIG v2 n'est pas faite) le dit au lieu d'agir.
 
 import { Fragment, useEffect, useState } from 'react'
+import { useBrouillon } from '../brouillons'
 import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, distinctsTries, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
@@ -123,6 +124,11 @@ const Docs: DocGed[] = [
   { decision: 'Jugement de cloture', minute: '', instance: '2025J00088', nature: 'Jugement', dateDecision: null, datePrevue: '2026-09-20', nbLies: 0, etat: 'Brouillon', statut: 'attente', dossier: '2023B01120', historiques: ['01/09/2026 — projet cree'] },
   { decision: 'Copie conforme', minute: '2024/1188', instance: '2024J00507', nature: 'Copie', dateDecision: '2024-11-08', datePrevue: '2024-11-08', nbLies: 1, etat: 'Notifie', statut: 'ok', dossier: '2025B00044', historiques: ['08/11/2024 — copie delivree'] },
 ]
+
+/** La modification d'un document, a ses valeurs de la base. */
+const modificationDe = (doc: DocGed) => ({
+  id: doc.id!, etat: doc.codeEtat ?? '', motif: doc.motifRejet ?? '', commentaire: doc.commentaire ?? '', nature: doc.codeNature ?? '',
+})
 
 export interface ProprietesEcranGedJud {
   /** Remonte le NUMERO de dossier du document : l'ecran ne connait pas la visionneuse. */
@@ -240,7 +246,11 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
       .catch(() => { /* pas de pont : pas de geste */ })
     return () => { perime = true }
   }, [])
-  const [modif, setModif] = useState<{ id: string; etat: string; motif: string; commentaire: string; nature: string } | null>(null)
+  const [selection, setSelection] = useState<DocGed | null>(null)
+  // Chaque document garde la modification commencee quand l'agent passe a un autre.
+  const [modif, setModif] = useBrouillon<ReturnType<typeof modificationDe> | null>(`document ${selection?.id ?? ''}`, null, {
+    commence: (m) => m !== null && selection !== null && JSON.stringify(m) !== JSON.stringify(modificationDe(selection)),
+  })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   // La GED du greffe (lot 15) : les natures (classer), le document ouvert, les decisions (lier), la diffusion, le depot d'un fichier recu.
@@ -367,7 +377,6 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   const [sansDecision, setSansDecision] = useState(false)
   const [historique, setHistorique] = useState(false)
   const [action, setAction] = useState<string | null>(null)
-  const [selection, setSelection] = useState<DocGed | null>(null)
   // La ligne depliee par son chevron (une a la fois).
   const [ouverte, setOuverte] = useState<string | null>(null)
 
@@ -601,12 +610,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
               <button className="rig-bouton rig-bouton--plat" onClick={() => setHistorique(!historique)}>Historique</button>
               {s.id !== undefined && etatsGed.length > 0 && (
                 <>{' '}<button className="rig-bouton rig-bouton--plat"
-                  onClick={() => { setAnnonce(null); setModif({ id: s.id!, etat: s.codeEtat ?? '', motif: s.motifRejet ?? '', commentaire: s.commentaire ?? '', nature: s.codeNature ?? '' }) }}>
+                  onClick={() => { setAnnonce(null); setModif(modificationDe(s)) }}>
                   Modifier le document</button></>
               )}
             </div>
             {modif !== null && modif.id === s.id && (
-              <div className="rig-criteres__bloc">
+              <div className="rig-criteres__bloc" data-saisie-tenue="">
                 <div className="rig-kicker">Modifier le document</div>
                 <ZoneSaisir titre="Modifier le document" nombre={(modif.etat === 'R' ? 3 : 2) + (natures.length > 0 ? 1 : 0)}>
                   {natures.length > 0 && (

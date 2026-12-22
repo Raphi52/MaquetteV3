@@ -117,6 +117,7 @@ const pont: PontDeSession<VueActualites> = {
   ouvrir: () => appeler<VueActualites>('EcranActualites.Ouvrir'),
   agir: (session, geste, valeur) => appeler<VueActualites>('EcranActualites.Agir', session, geste, valeur),
   fermer: (session) => appeler<void>('EcranActualites.Fermer', session),
+  finit: (geste, vue) => (geste === 'Publier' || geste === 'Enregistrer') && vue.statutRendu === 'ok',
 }
 
 type AttributsZone = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'defaultValue' | 'onChange' | 'onInput'>

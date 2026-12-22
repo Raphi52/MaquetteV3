@@ -76,6 +76,31 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
    au moins porcelaine (clair) et abysses (sombre) × les quatre matières, capture posée à côté de Commandes web
    (`node <Autowin>\scripts\maquette-cote-a-cote.mjs --paire <commandes-web.png> <ecran.png>`).
 
+## Une saisie commencée ne se perd pas
+
+Demande du 22/12/2026 (conv-3074) : un agent qui commence à remplir un écran, le quitte et y revient retrouve tout.
+Le mécanisme est commun (`src/brouillons.tsx`, `src/plan/ecransGardes.ts`, `src/plan/Procedure.tsx`,
+`Pont/PlanTravailSaisies.cs`) ; un écran neuf n'a **rien à déclarer** s'il suit ces règles.
+
+- **L'écran entier reste monté, caché**, tant que sa saisie n'est pas finie : onglet fermé, ouvert pour une autre
+  affaire. Rouvert, il revient tel quel et propose « Repartir à vide ». Sans saisie, il est reconstruit et relit la base.
+- **Ce qui compte comme une saisie** : un champ touché, hors recherche et critères (`.rig-criteres`, `.rig-lm-tete`…).
+  Une zone « À saisir » compte toujours. Un champ écrit aussitôt dans la base se met sous `data-hors-saisie`.
+- **Ce qui la finit** : une écriture qui rend un `ResultatGeste` « fait » (vue passer par `suivreAppels`, `src/pont.ts`),
+  des champs vidés, « Annuler ». Une écriture qui rend autre chose appelle `useFinDeSaisie()` ; un écran à session
+  dit lequel de ses gestes a enregistré (`finit`, `PontDeSession`).
+- **Une fiche parmi d'autres dans le même écran** (client, décision, ligne) : sa saisie se range **par objet**, avec
+  `useBrouillon('client ' + id, {})` à la place de `useState`, et la zone porte `data-saisie-tenue`. N'y garde que les
+  champs **changés**, posés sur la fiche relue : garder toute la fiche réécrirait ce qu'un collègue a corrigé entre-temps.
+  Modèles : `EcranFicheClient.tsx`, `demandes/TraitementDemande.tsx`, `formes/FormeFiche.tsx`.
+- **Les fenêtres** : un onglet sorti a sa propre page. Un onglet dont la saisie est en cours ne sort donc pas (la page dit
+  pourquoi), et la fenêtre qui en porte une se cache au lieu de se fermer ; son onglet la ramène.
+- Rien n'est écrit sur le disque : fermer l'application oublie ce qui n'est pas enregistré.
+
+**Piège mesuré.** Ne note jamais une frappe à la descente de l'évènement (`onInputCapture`) : React redessine avant la
+remontée et rend au champ sa valeur d'avant. Chaque lettre tapée disparaissait, seuls les espaces passaient, et vitest
+restait vert (jsdom enchaîne les deux temps sans redessiner). `SaisieGardee.test.tsx` surveille ce moment.
+
 ## Comment ça tient ensemble
 
 ```

@@ -12,11 +12,14 @@
 // rouge -- ses champs en rouge quand l'ecrivain les nomme, sinon la ligne avec son message. Les lignes refusees restent dans la grille :
 // corrigees, « Valider le lot » ne renvoie qu'elles (une ligne ecrite ne repart jamais).
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { appeler } from '../../pont'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
+import { EcranVisible } from '../../plan/visibilite'
 import {
+  SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, Provenance, Sections, TableLignes, actionsCopieLignes, cleChamp, controleChamp, controlerSections, estNumeroGestion,
   estSiren, manquantes, obligatoire, partiesDe, refus, saisissable, useAnnonce, useCocheesVisibles, useErreurs, versLaBase,
   type Erreurs, type LignesTenues, type ResultatGesteVue, type Saisies,
@@ -110,15 +113,31 @@ export function ChoixMode({ parLot, basculer }: { parLot: boolean; basculer: (pa
   )
 }
 
+/**
+ * Le mode « Par lot » d'une forme, a cote de son mode « Un dossier » : une fois ouvert il reste monte, cache quand l'agent revient au
+ * dossier seul. Son lot (lignes, champs communs, cases, identifiant) l'attend tel quel ; le mode « Un dossier », lui, a son etat dans la forme.
+ */
+export function ModeParLot({ ouvert, children }: { ouvert: boolean; children: ReactNode }) {
+  const visible = useContext(EcranVisible)
+  const vu = useRef(false)
+  vu.current ||= ouvert
+  if (!vu.current) return null
+  return (
+    <EcranVisible.Provider value={visible && ouvert}>
+      <div style={{ display: ouvert ? 'contents' : 'none' }}>{children}</div>
+    </EcranVisible.Provider>
+  )
+}
+
 export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: LignesTenues; mode: ReactNode }) {
   const { vue, lignes, relire } = lues
   const etapes = partiesDe(d)
   const parLigne = useMemo(() => champsParLigne(d), [d])
   const communesEtapes = useMemo(() => etapesCommunes(d, parLigne), [d, parLigne])
   const groupe = d.groupes[0] ?? d.titre
-  const [communes, poserCommunes] = useState<Saisies>({})
-  const [rangs, poserRangs] = useState<Rang[]>([])
-  const [collage, poserCollage] = useState('')
+  const [communes, poserCommunes] = useBrouillon<Saisies>('lot : champs communs', {}, SAISIES_QUI_RESTENT)
+  const [rangs, poserRangs] = useBrouillon<Rang[]>('lot : lignes', [], { commence: (lignes) => lignes.some((r) => r.etat !== 'ecrite') })
+  const [collage, poserCollage] = useBrouillon('lot : collage', '')
   const [cochees, poserCochees] = useState<ReadonlySet<number>>(() => new Set())
   // La liste du greffe se filtre comme celle de la fiche par lot (plan-d19f5870, lot 7) : les lignes cochees sont resserrees sur les
   // lignes affichees, un filtre ne laisse jamais une ligne masquee partir dans le lot.

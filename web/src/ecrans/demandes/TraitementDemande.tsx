@@ -7,6 +7,7 @@
 // Le pont : Pont/EcranDemandesBase.cs ; le serveur : Serveur/Socle/Demandes/ ; les regles et leurs sources V2 y sont citees.
 
 import { useEffect, useState } from 'react'
+import { useBrouillon } from '../../brouillons'
 import { appeler } from '../../pont'
 import { dateSaisie } from '../../saisie'
 import { Annonce, type CompteRendu } from '../formes/commun'
@@ -66,7 +67,9 @@ interface ProprietesModifier {
 
 export function PanneauModifier({ numero, traitements, libellesTraitements, corrigee }: ProprietesModifier) {
   const [vue, setVue] = useState<VueTraitement<FicheDemande> | null>(null)
-  const [saisie, setSaisie] = useState<FicheDemande | null>(null)
+  // Chaque demande garde la correction commencee quand l'agent passe a une autre (src/brouillons.tsx) : les SEULS champs changes, poses sur
+  // la fiche relue -- garder toute la fiche reecrirait, sous son empreinte neuve, ce qu'un collegue a corrige entre-temps.
+  const [brouillon, setBrouillon] = useBrouillon<Partial<FicheDemande>>(`demande ${numero}`, {})
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 
@@ -75,20 +78,20 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
     void appeler<VueTraitement<FicheDemande>>('EcranDemandes.Fiche', numero).then((v) => {
       if (perime) return
       setVue(v)
-      setSaisie(v.valeur)
     })
     return () => { perime = true }
   }, [numero])
 
   if (vue === null) return <p className="rig-eg-annonce">Lecture de la demande…</p>
   const fiche = vue.valeur
-  if (fiche === null || saisie === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
+  if (fiche === null) return <Annonce texte={{ refus: vue.message ?? 'La demande ne se lit pas.' }} />
+  const saisie = { ...fiche, ...brouillon }
 
-  const changer = (champ: keyof FicheDemande, valeur: string) => setSaisie({ ...saisie, [champ]: valeur })
+  const changer = (champ: keyof FicheDemande, valeur: string) => setBrouillon((avant) => ({ ...avant, [champ]: valeur }))
   const modifiee = (['nom', 'libelle', 'libelleEcran', 'dossier', 'liaison', 'processus', 'etat'] as const).some((c) => saisie[c] !== fiche[c])
 
   async function enregistrer() {
-    if (fiche === null || saisie === null) return
+    if (fiche === null) return
     setEnvoi(true)
     try {
       const r = await appeler<ResultatDemande>('EcranDemandes.Corriger', {
@@ -99,7 +102,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
       setAnnonce(compteRendu(r.fait, r.avertissement ? `${r.message} ${r.avertissement}` : r.message))
       if (r.fiche) {
         setVue({ mode: 'serveur', valeur: r.fiche })
-        setSaisie(r.fiche)
+        setBrouillon({})
       }
       if (r.fait) corrigee()
     } catch {
@@ -117,7 +120,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
     </label>
   )
   return (
-    <div className="rig-demande-traitement" style={Cadre} aria-label={`Modifier la demande ${fiche.numero}`}>
+    <div className="rig-demande-traitement" data-saisie-tenue="" style={Cadre} aria-label={`Modifier la demande ${fiche.numero}`}>
       <div className="rig-kicker">Modifier la demande</div>
       {fiche.enCours && <p className="rig-eg-annonce" role="status">{`En cours${fiche.enCoursPar}.`}</p>}
       {fiche.saisieGardee && <p className="rig-eg-annonce" role="status">Une saisie interrompue attend sa reprise (« Traiter »).</p>}
@@ -153,7 +156,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
         <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || !modifiee || envoi}
                 title={fiche.peutCorriger ? undefined : 'Il vous faut la fonction MDEMANDE (Modifier une demande)'}
                 onClick={() => { void enregistrer() }}>Enregistrer</button>
-        <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { setSaisie(fiche); setAnnonce(null) }}>Annuler</button>
+        <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { setBrouillon({}); setAnnonce(null) }}>Annuler</button>
       </div>
     </div>
   )

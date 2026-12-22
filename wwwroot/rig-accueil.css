@@ -5504,7 +5504,7 @@
 .rig-vged__aide-note { margin: 0; font: var(--rig-fs-dense)/1.4 var(--rig-font); color: var(--rig-texte-3); }
 
 /* ---- L'ecran ouvert depuis une affaire : la puce « ← Dossier » qui y ramene ---- */
-.rig-proc__dossier { flex: none; display: flex; align-items: center; padding: 6px var(--rig-esp-4) 0; }
+.rig-proc__dossier { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px var(--rig-esp-4) 0; }
 .rig-proc__dossier-retour {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%; cursor: pointer;
   padding: 2px 12px 2px 6px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -5517,6 +5517,26 @@
 .rig-proc__dossier-retour svg {
   flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* L'ecran revenu avec sa saisie (22/12/2026, conv-3074 ; plan/Procedure.tsx), et l'onglet retenu parce qu'il en porte une
+   (composants/Application.tsx) : la meme pilule que la puce du dossier. Le geste se souligne, il ne crie pas. */
+.rig-proc__reprise,
+.rig-avis-onglets {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 2px 12px; border-radius: 999px;
+  font: var(--rig-fs-dense)/1.5 var(--rig-font); color: var(--rig-texte-2);
+  border: 1px solid var(--rig-bord);
+}
+.rig-proc__reprise button {
+  padding: 0; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  font: inherit; font-weight: 600; color: var(--rig-accent); text-decoration: underline; text-underline-offset: 2px;
+}
+/* L'avis flotte sous les onglets, au-dessus de l'ecran (88) et de l'affaire (89) ; opaque : il passe devant leur texte. */
+.rig-avis-onglets {
+  position: fixed; top: calc(var(--rig-bandeau-h, 39px) + 8px); left: 50%; transform: translateX(-50%); z-index: 90;
+  max-width: calc(100vw - 32px); margin: 0; padding: 6px 16px;
+  color: var(--rig-texte); background: var(--rig-surface); box-shadow: var(--rig-ombre);
 }
 
 /* ---- Le corps : des panneaux sur la peinture, separes par un vide ---- */

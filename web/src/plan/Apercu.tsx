@@ -5,6 +5,7 @@
 // liste les fenetres ouvertes.
 
 import { Fragment, useState } from 'react'
+import { useBrouillon } from '../brouillons'
 import { ApercuKbis } from '../composants/ApercuKbis'
 import { AvisGreffe } from '../composants/AvisGreffe'
 import { ExtraitNational } from '../composants/ExtraitNational'
@@ -21,17 +22,17 @@ export interface PieceApercue {
 /** Avant validation, seule la pièce de cette commande peut être corrigée. Aucun accès aux sorties du dossier. */
 export function ApercuCommande({ piece, plan }: { piece: PieceApercue; plan: GestePlan }) {
   const { commande, maquette, titre, vue, controle } = piece
-  const [brouillon, modifier] = useState<string[]>()
+  const [brouillon, modifier] = useBrouillon<string[] | null>(`pièce ${commande} ${maquette}`, null)
   const agir = (nom: string) => plan(nom, { commande, maquette })
   const securite = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
   return (
     <section className="rig-tcw__panneau rig-panneau" aria-label={titre}>
       <div className="rig-tcw__panneau-haut">
         <div className="rig-tcw__panneau-tete">
-          <button type="button" className="rig-tcw__doc" onClick={() => agir('editionFermer')}>{brouillon || controle ? 'Annuler' : 'Retour à la commande'}</button>
+          <button type="button" className="rig-tcw__doc" onClick={() => { modifier(null); agir('editionFermer') }}>{brouillon || controle ? 'Annuler' : 'Retour à la commande'}</button>
           <span className="rig-tcw__espace" />
           {brouillon ? <button className="rig-bouton rig-bouton--fort" disabled={brouillon.some(t => !t.trim())}
-            onClick={() => plan('editionControler', { commande, maquette, version: vue.version, textes: brouillon })}>Contrôler le résultat</button>
+            onClick={() => { modifier(null); plan('editionControler', { commande, maquette, version: vue.version, textes: brouillon }) }}>Contrôler le résultat</button>
             : vue.textes && <button className="rig-bouton" onClick={() => modifier(vue.textes!)}>Éditer</button>}
           {controle && !brouillon && <button className="rig-bouton rig-bouton--fort" onClick={() => agir('editionConserver')}>Conserver la correction</button>}
         </div>

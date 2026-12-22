@@ -174,7 +174,7 @@ export function EcranVisibiliteRecherche() {
   const deplier = (cle: string) => setDeplies(deplies.includes(cle) ? deplies.filter((d) => d !== cle) : [...deplies, cle])
 
   return (
-    <div className="rig-proc__corps rig-proc__corps--simple">
+    <div className="rig-proc__corps rig-proc__corps--simple" data-hors-saisie="">
       <section className="rig-visibilite rig-zone rig-panneau">
         <div className="rig-zone__titre">Qui voit quoi</div>
         <p className="rig-visibilite__aide">
