@@ -26,6 +26,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA RECHERCHE (« groupées par PC ou par juge-commissaire ») : le texte cherche le role, le creancier, le debiteur et le numero de PC ; le
 /// critere « Procédure collective » isole une PC (son numero ou son debiteur), « Juge-commissaire du cabinet » un juge (son abrege ou son nom).
 /// Ce sont des filtres de la V3 sur la liste, sans equivalent dans RIG v2 (qui ouvre une instance a la fois) ; la regle « a rendre » reste.
+/// LES FILTRES (lot 5 du plan-2e5c5f29, 22/12/2026) : chaque ligne donne a ces deux criteres sa PC et son juge (<see cref="FiltresDe"/>) --
+/// leur colonne les offre, sous le champ --, et sa nature d'instance a « Nature » (au filtre seul : les precisions ne la redisent pas). Sans
+/// eux, l'ecran prenait tout morceau sans chiffre de la ligne pour une nature : « ISERE DECOUPE », « juge-commissaire ROZAND », « sans
+/// cabinet », « créance sans montant déclaré ». RIG_DEV (22/12/2026) : les 538 contestations JRJC sans decision sont toutes « JC : contestation
+/// sur état créances » (CEC) -- une nature que toutes les lignes portent ne trie rien, sa colonne ne se montre pas ; l'integration pose
+/// JCCREANR « JC : Non réponse à contestation de créance » a un defaut de reponse (ContestationsCreancesV2), et la colonne les separe.
 /// </summary>
 internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
 {
@@ -50,15 +56,16 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
                COALESCE(NULLIF(LTRIM(RTRIM(t.CRTRA_NOM_DEBITEUR)), ''),
                         (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%'
                          ORDER BY p.PRT_ID_PRT)) AS Debiteur,
-               cab.AUDNC_DATE AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.JUG_ABREGE)), ''), j.JUG_NOM) AS JugeCabinet,
-               rendue.DCJDC_TYPE_DECISION AS TypeRendu
+               cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.JUG_ABREGE)), ''), j.JUG_NOM) AS JugeCabinet,
+               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, rendue.DCJDC_TYPE_DECISION AS TypeRendu
         FROM v2.INSTANCE AS i
         JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
         JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA
+        LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
         LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = i.INSTN_ID_PRCLL
-        OUTER APPLY (SELECT TOP (1) a.AUDNC_DATE, a.AUDNC_ID_JUG FROM v2.APPEL_AFFAIRE AS ap JOIN v2.AUDIENCE_CABINET AS a ON a.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC
-                     WHERE ap.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY a.AUDNC_DATE DESC) AS cab
-        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = cab.AUDNC_ID_JUG
+        OUTER APPLY (SELECT TOP (1) a.DateAudience, a.IdJuge FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
+                     WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
+        LEFT JOIN v2.JUGE AS j ON j.JUG_ID_JUG = cab.IdJuge
         OUTER APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
                      JOIN v2.DOSSIER_DEMANDE AS w ON w.DSSDM_CODE_SEQUENCEUR = '2W' AND w.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), d.DCJDC_ID_DCJDC)
                      JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = w.DSSDM_ID_DMND
@@ -108,16 +115,29 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
         var juge = FormeLigne.Texte(r, "JugeCabinet");
         var rendue = FormeLigne.Texte(r, "TypeRendu");
         var pc = FormeLigne.Texte(r, "PRCLL_NUM_PC");
+        var debiteur = FormeLigne.Texte(r, "Debiteur").Trim();
+        var nature = FormeLigne.Texte(r, "Nature").Trim();
         var etat = rendue.Length > 0 ? "Validee" : cabinet is { } c && c.Date > aujourdhui.Date ? "EnCours" : "AFaire";
-        var precisions = FormeLigne.Joindre($"Rôle {role}", pc.Length > 0 ? $"PC {pc}" : null, FormeLigne.Texte(r, "Debiteur"),
+        var precisions = FormeLigne.Joindre($"Rôle {role}", pc.Length > 0 ? $"PC {pc}" : null, debiteur,
             montant is null ? "créance sans montant déclaré" : $"{CriteresConsultation.Euros(montant)} déclarés",
             cabinet is null ? "sans cabinet" : $"cabinet du {FormeLigne.Date(cabinet)}", juge.Length > 0 ? $"juge-commissaire {juge}" : null,
             rendue.Length > 0 ? $"{rendue} rendue aujourd'hui" : null);
         return new LigneLue(creancier.Length > 0 ? creancier : FormeLigne.Texte(r, "INSTN_NOM_COURANT"), precisions, GroupeDe(montant), etat, [])
         {
             Id = Convert.ToInt32(r["INSTN_ID_INSTN"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture),
+            Filtres = FiltresDe(debiteur.Length > 0 ? debiteur : pc, juge.Length > 0 ? juge : cabinet is null ? "sans cabinet" : "", nature),
         };
     }
+
+    /// <summary>
+    /// Ce que la ligne donne aux filtres de la barre (LigneLue.Filtres ; LES FILTRES, en-tete) : la PC -- son debiteur, sinon son numero -- dans
+    /// <see cref="CriterePc"/>, le juge-commissaire du cabinet -- ou « sans cabinet » -- dans <see cref="CritereJuge"/>, et la nature de
+    /// l'instance pour seule « Nature » : le montant et le cabinet ne la sont pas (lot 5 du plan-2e5c5f29 : ils remplissaient « Nature »,
+    /// les deux filtres restaient vides). Une valeur vide n'est pas donnee.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> FiltresDe(string pc, string juge, string nature)
+        => new[] { (CriterePc, pc), (CritereJuge, juge), (LigneLue.NatureFiltre, nature) }
+            .Where(f => f.Item2.Length > 0).ToDictionary(f => f.Item1, f => f.Item2, StringComparer.Ordinal);
 
     /// <summary>Le ressort que fixe le montant declare (voir l'en-tete, le groupe).</summary>
     internal static string GroupeDe(decimal? montantDeclare) => montantDeclare is { } m && m <= TauxDernierRessort ? DernierRessort : PremierRessort;

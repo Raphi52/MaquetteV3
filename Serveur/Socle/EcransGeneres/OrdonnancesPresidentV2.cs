@@ -26,7 +26,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   (b) LA FORME (les 2 255 factures de m, lues colonne a colonne) : la facture sur la demande MJUD, au client d'une partie de l'instance,
 ///       references client = le role (2 255/2 255), SANS commentaire ni « a l'attention de » (2 255/2 255) ; le commentaire « role nom
 ///       courant » (Instance.CommentaireFacturation) est porte par le PREMIER ARTICLE (2 260 articles commentes pour 2 255 factures) ; les
-///       articles dans l'affaire de l'instance (10 133 sur 10 257). L'EDITION de la facture (GenererEditionFacture, Rig_Etape_Facture\
+///       articles dans l'affaire de l'instance (10 133 sur 10 257). L'EDITION de la facture (FacturationV2.EditionFactureInstanceAsync, que la
+///       fiche « Modifier une instance » pose aussi ; GenererEditionFacture, Rig_Etape_Facture\
 ///       OPE_FACTU_GESTCOM.cs:1555-1577, appelee :1546-1548 en mode « Facturer » hors PC et prevention) : reglage LOT2_FACTURE, RIG_LOT_UN,
 ///       « Facture », FACT_3_IMP, processus FACT, un exemplaire (1 658/1 658), source INSTANCE = son numero source, libelle source = le nom
 ///       de la demande (1 627), imprimee a la creation (ImpressionAuto vrai ; 762 restent a 1, la file la remet a 0), destinataire ENTITE le
@@ -36,8 +37,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       role (455/455), sans commentaire ni « a l'attention de » (455/455), le premier article porte « role nom courant » (453 ; 455 articles
 ///       commentes), tous les articles dans l'affaire de l'instance (2 520/2 520) ; les titres 24-DBEINJF_NPAI (OPNPAIDBE, 203), _DEPO
 ///       (OPRETDBE, 96), _ASTR (OPLIQDBE10, 24), 24-DBEINJF_NPAI compose de 24-23, 24-9, 24-902 (D2534501962 : 24-DBEINJF_NPAI, 24-23, 24-9,
-///       24-902). L'edition FACT_3_IMP n'est que sur 157 des 455 (POP5 : 100 % depuis 12/2025) ; GenererEditionFacture est pourtant appelee
-///       sans condition dans ce cas (OPE_FACTU_GESTCOM.cs:1549-1551) : le geste la pose, comme pour SDCA (ecart nomme dans la doc).
+///       24-902). L'edition FACT_3_IMP n'est que sur 157 des 455 : la facture dont la demande porte SES articles l'a toujours (155/155 ; POP5
+///       1 465/1 465), celle qui ne reprend que des articles tarifes par une autre demande presque jamais (2/300 ; POP5 2/332) -- ni la date ni
+///       l'agent n'en decident (lot 5 du plan-2e5c5f29, 22/12/2026). Le geste ecrit ses articles sur la MJUD : il pose l'edition.
 /// LE DROIT : RIG v2 facture ces ordonnances dans la MJUD, que l'accueil n'ouvre qu'a l'agent qui a sa fonction (FormRigClientAccueil.cs:1925,
 /// refus :1947) ; l'ecran des injonctions n'exige que la sienne (IDCA, IDBE : DroitsDesGestes). Le geste exige donc MJUD en plus, avant tout.
 /// LA REGLE « ORDONNANCE A FACTURER » (<see cref="AFacturerSql"/>) : une instance d'INJONCTION (relance @relance de la diligence @nature : la
@@ -68,9 +70,6 @@ internal static class OrdonnancesPresidentV2
 
     /// <summary>Le processus de la demande ecrite : la MJUD (constat (c)).</summary>
     private const string CodeProcessus = "MJUD";
-
-    /// <summary>Le reglage de l'edition de la facture (constat (b)).</summary>
-    private const string ReglageFacture = "LOT2_FACTURE";
 
     /// <summary>
     /// Les instances d'injonction de la nature <paramref name="nature"/> (relance <paramref name="relance"/>) dont l'ordonnance est a facturer
@@ -114,8 +113,7 @@ internal static class OrdonnancesPresidentV2
     }
 
     /// <summary>Une instance retenue, lue avant toute ecriture.</summary>
-    private sealed record Retenue(string Id, int IdInstance, string Role, string NomCourant, DateTime Saisine, int IdAffaire, string? NumeroSource,
-                                  string Ordonnance);
+    private sealed record Retenue(string Id, int IdInstance, string Role, string NomCourant, DateTime Saisine, int IdAffaire, string Ordonnance);
 
     /// <summary>
     /// Le geste <see cref="Facturer"/> sur les lignes cochees de l'ecran des injonctions de la nature <paramref name="nature"/> (voir l'en-tete).
@@ -174,7 +172,6 @@ internal static class OrdonnancesPresidentV2
         if (retenues.Count == 0) return IssueGeste.Refuser([.. refus]);
 
         // 2. Pour chacune, ce qu'une MJUD facturee ecrit (constats (b) et (c)) : Instance.Sauve, la demande MJUD validee, la facture, son edition.
-        var reglage = await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFacture, ct);
         var traces = new List<TraceGeste>();
         var parInstance = new List<string>();
         foreach (var (i, propose) in retenues)
@@ -186,9 +183,7 @@ internal static class OrdonnancesPresidentV2
             // La recopie de la partie dans son client (Client.CreateClientInstance, Client.cs:856-863), lue plus haut sans ecrire.
             var client = (await FacturationV2.ClientInstanceAsync(geste, i.IdInstance, ct)).Client ?? propose;
             // Le commentaire de facturation de l'instance sur le premier article (constat (b) ; Instance.CommentaireFacturation, :380-387).
-            var nomCourant = sauvegarde.NomCourantRefait ?? i.NomCourant;
-            var commentaire = nomCourant.Trim().Length == 0 || nomCourant.Contains("Aucune partie saisie", StringComparison.Ordinal)
-                ? i.Role + SauvegardeInstanceV2.NomCourantVide : $"{i.Role} {nomCourant}".Trim();
+            var commentaire = FacturationV2.CommentaireInstance(i.Role, sauvegarde.NomCourantRefait ?? i.NomCourant);
             var articles = saisis.Select((a, k) => k == 0 && a.Commentaire is null ? a with { Commentaire = commentaire } : a).ToList();
             var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, tarifer: false, i.IdAffaire,
                 new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, i.IdAffaire), articles, client, i.Saisine, i.Role, "", ct);
@@ -196,10 +191,8 @@ internal static class OrdonnancesPresidentV2
             traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role, Facturee = true }));
             traces.AddRange(facture.Traces(idClientCree, demande.Numero));
-            var idClient = idClientCree ?? client.Id;
-            var edition = reglage is { } r && idClient is { } c
-                ? await EditionFactureAsync(geste, r.Parametres, i, demande, ecrite.Numero, c, client, ct)
-                : "sans édition de la facture (réglage LOT2_FACTURE absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
+            var edition = await FacturationV2.EditionFactureInstanceAsync(geste, i.IdInstance, demande.Id, demande.Numero, ecrite.Numero,
+                idClientCree ?? client.Id, client, ct);
             parInstance.Add($"{i.Role}, ordonnance {i.Ordonnance} (demande {demande.Numero} validée, {facture.Message()}, {edition})");
         }
         var faites = retenues.Count;
@@ -216,9 +209,8 @@ internal static class OrdonnancesPresidentV2
         string role, nomCourant;
         DateTime? saisine;
         int? affaire;
-        string? numeroSource;
         await using (var r = await geste.LireAsync("""
-            SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE, INSTN_ID_AFFRE, INSTN_NUMERO_SOURCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE, INSTN_ID_AFFRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
             """, ct, new SqlParameter("@i", n)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Instance introuvable dans la base du greffe ({id}).");
@@ -226,7 +218,6 @@ internal static class OrdonnancesPresidentV2
             nomCourant = FormeLigne.Texte(r, "INSTN_NOM_COURANT");
             saisine = FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE");
             affaire = r["INSTN_ID_AFFRE"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_AFFRE"], CultureInfo.InvariantCulture);
-            numeroSource = FormeLigne.Texte(r, "INSTN_NUMERO_SOURCE") is { Length: > 0 } s ? s : null;
         }
         string? ordonnance = null;
         await using (var r = await geste.LireAsync($"SELECT TypeOrdonnance FROM ({AFacturerSql(nature, relance)}) AS o WHERE o.IdInstance = @i", ct,
@@ -237,7 +228,7 @@ internal static class OrdonnancesPresidentV2
             return (null, $"Instance {role} : elle n'a pas d'affaire, la facture n'a nulle part où s'inscrire ; elle se facture dans « Modifier une instance ».");
         if (saisine is not { } dateSaisine)
             return (null, $"Instance {role} : sans date de saisine, ses articles ne se tarifent pas (Instance.DateReferenceFacturation).");
-        return (new Retenue(id, n, role, nomCourant, dateSaisine, idAffaire, numeroSource, ordonnance), null);
+        return (new Retenue(id, n, role, nomCourant, dateSaisine, idAffaire, ordonnance), null);
     }
 
     /// <summary>Pourquoi une instance n'est pas une ordonnance a facturer (la regle, en-tete) : pas une injonction de la nature, encore a
@@ -260,41 +251,5 @@ internal static class OrdonnancesPresidentV2
             if (await r.ReadAsync(ct))
                 return $"son ordonnance est déjà facturée (demande {FormeLigne.Texte(r, "DMND_NUM_DEMANDE")}) : rien n'est facturé deux fois.";
         return "elle en est encore à l'injonction (ni retrait du rôle, ni astreinte rendus) : il n'y a pas d'ordonnance à facturer.";
-    }
-
-    /// <summary>
-    /// L'edition « Facture » de la demande (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1577 ; constat (b)) : le reglage LOT2_FACTURE,
-    /// RIG_LOT_UN, « Facture », source INSTANCE (son numero source), libelle source = le nom de la demande, imprimee, destinataire le client
-    /// facture (ENTITE : son id, ses nom et prenom, son adresse), numeros « role repertoire ». Rend son compte rendu.
-    /// </summary>
-    private static async Task<string> EditionFactureAsync(GesteEnCours geste, SortedDictionary<string, string> parametres, Retenue i,
-        SauvegardeInstanceV2.DemandeValidee demande, string numeroFacture, int idClient, FacturationV2.ClientChoisi client, CancellationToken ct)
-    {
-        string nomDemande = "", numeros = "";
-        await using (var r = await geste.LireAsync("SELECT DMND_NOM, DMND_LES_NUMEROS FROM v2.DEMANDE WHERE DMND_ID_DMND = @d", ct,
-                         new SqlParameter("@d", demande.Id)))
-            if (await r.ReadAsync(ct)) (nomDemande, numeros) = (FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_LES_NUMEROS"));
-        var designation = string.Join(" ", new[] { client.Nom, client.Prenom ?? "" }.Select(x => x.Trim()).Where(x => x.Length > 0));
-        var adresse = await FacturationV2.AdresseClientAsync(geste, idClient, ct);
-        var e = new EditionsEvenementV2.Edition
-        {
-            Parametres = new SortedDictionary<string, string>(parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
-            LibelleImpose = "Facture", Impression = true, SansListeDestinataires = true, LibelleSource = nomDemande,
-        };
-        e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
-        e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = i.NumeroSource;
-        e.Colonnes["DMNED_IMPRESSION"] = true;
-        e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
-        e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = null;
-        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = idClient.ToString(CultureInfo.InvariantCulture);
-        e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
-        e.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse?.Bloc is { Length: > 0 } bloc ? bloc : null;
-        e.Colonnes["DMNED_LES_NUMEROS"] = numeros.Length > 0 ? numeros : null;
-        e.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
-        {
-            ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, ReglageFacture, ct), ["NUM_DEMANDE"] = demande.Numero,
-        });
-        await EditionsEvenementV2.DeposerAsync(geste, demande.Id, e, ct);
-        return $"édition « Facture » de la facture n°{numeroFacture} à {designation} dans la file des éditions";
     }
 }

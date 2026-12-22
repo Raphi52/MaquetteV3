@@ -39,8 +39,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ULT_1BTMJUD.cs:40 ; un depot de comptes, PROC_DCA.cs:2087), mode « Facturer » impose (PROC_MJUD.cs:66-85) -- RIG_DEV : 2 305 demandes
 ///     MJUD validees depuis 2025 ont une facture. Les articles saisis (MJUD n'en calcule aucun), tarifes a la saisine (Instance.
 ///     DateReferenceFacturation, Instance.cs:408-415), au client saisi ou tire des parties (FacturationV2.ClientInstanceAsync), l'encaissement ;
-///     references = le role, commentaire = « role nom courant » (OPE_FACTU_GESTCOM.cs:1048-1055 ; Instance.CommentaireFacturation,
-///     :380-387) ; FacturationV2.PreparerAsync AVANT toute ecriture (son champ en rouge), EcrireAsync apres la demande.
+///     references = le role (OPE_FACTU_GESTCOM.cs:1048-1055) ; FacturationV2.PreparerAsync AVANT toute ecriture (son champ en rouge),
+///     EcrireAsync apres la demande. LA FORME DE RIG_DEV (lot 5 du plan-2e5c5f29, 22/12/2026 : les 2 260 factures des MJUD validees depuis
+///     2025, tous types de role) : la facture SANS commentaire ni « a l'attention de » (NULL, 2 260/2 260) ; « role nom courant »
+///     (Instance.CommentaireFacturation, :380-387) sur le PREMIER ARTICLE ; l'edition « Facture » FACT_3_IMP (24/24 hors JROP), la meme que le
+///     geste par lot des ordonnances (FacturationV2.EditionFactureInstanceAsync).
 ///   - LA NOTE SUR L'INSTANCE (etape ETP_NOTE_INSTANCE, PROC_MJUD.Designer.cs:29, :81-88 ; Rig_Etape_Instance\INSTANCE\Saisie\
 ///     ETP_NOTE_INSTANCE) : une note ajoutee, modifiee ou supprimee dans v2.NOTE_PROCEDURE (Instance.Sauve, Instance.cs:4063-4070), voir
 ///     PreparerNoteAsync et EcrireNoteAsync (lot 16 du plan-0b5d53ce, 04/12/2026) ;
@@ -240,8 +243,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         // (DoGenererLesArticles, OPE_EVENEMENT.cs:1780-1793 : EvenementProcedure.CreateArticles, sans date) et allume la facture du processus
         // (RefreshProcessusFacturation_FromArticlesReels, :879-896 : MetierFacture = vrai des qu'il y a des articles, hors MJUDS) ; le premier
         // porte le commentaire de facturation de l'instance (CreateArticles :2495-2497 ; Instance.CommentaireFacturation, Instance.cs:380-387).
-        var commentaireFacturation = i.NomCourant.Trim().Length == 0 || i.NomCourant.Contains("Aucune partie saisie", StringComparison.Ordinal)
-            ? i.Role + SauvegardeInstanceV2.NomCourantVide : $"{i.Role} {i.NomCourant}".Trim();
+        var commentaireFacturation = FacturationV2.CommentaireInstance(i.Role, i.NomCourant);
         var articlesEvenements = new List<FacturationV2.ArticleDemande>();
         foreach (var codeEve in planEtapes.SurvenusFactures)
         {
@@ -336,19 +338,23 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             // La recopie de la partie dans son client existant (Client.CreateClientInstance, Client.cs:856-863), lue plus haut sans ecrire.
             await FacturationV2.ClientInstanceAsync(geste, n, ct);
             var idAffaire = demande.IdAffaire ?? await AffaireAsync(geste, demande.Id, ct);
-            var (ecrite, idClientCree, refusEcrite) = await FacturationV2.EcrireAsync(geste, preparation,
+            // « role nom courant » (Instance.CommentaireFacturation, :380-387) sur le PREMIER article, pas sur la facture (en-tete, LA FORME DE
+            // RIG_DEV) ; celui d'un evenement survenu le porte deja (5 ter).
+            var commentaire = FacturationV2.CommentaireInstance(i.Role, sauvegarde.NomCourantRefait ?? i.NomCourant);
+            var commentee = preparation with
+            {
+                Lignes = [.. preparation.Lignes.Select((l, k) => k == 0 && l.Commentaire is null ? l with { Commentaire = commentaire } : l)],
+            };
+            var (ecrite, idClientCree, refusEcrite) = await FacturationV2.EcrireAsync(geste, commentee,
                 new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), ct);
             if (ecrite is null) return IssueGeste.Refuser(refusEcrite!);
-            // RefClient = le numero de role, CommentaireDefaut = « role nom courant » (OPE_FACTU_GESTCOM.cs:1048-1055 ; Instance.NumeroRole,
-            // :75, CommentaireFacturation, :380-387 -- tronque a 255, la colonne de RIG_DEV).
-            var nomCourant = sauvegarde.NomCourantRefait ?? i.NomCourant;
-            var commentaire = nomCourant.Trim().Length == 0 || nomCourant.Contains("Aucune partie saisie", StringComparison.Ordinal)
-                ? i.Role + SauvegardeInstanceV2.NomCourantVide : $"{i.Role} {nomCourant}".Trim();
-            foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", i.Role), ("FACTU_COMMENTAIRE", commentaire.Length <= 255 ? commentaire : commentaire[..255]) })
-                if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", colonne, ct))
-                    await geste.EcrireAsync($"UPDATE v2.FACTURE SET {colonne} = @v WHERE FACTU_NUMERO_FACTURE = @f", ct,
-                        new SqlParameter("@v", valeur), new SqlParameter("@f", ecrite.Facture.Numero));
-            facture = ecrite.Message();
+            // RefClient = le numero de role (OPE_FACTU_GESTCOM.cs:1048-1055 ; Instance.NumeroRole, :75).
+            if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
+                await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @v WHERE FACTU_NUMERO_FACTURE = @f", ct,
+                    new SqlParameter("@v", i.Role), new SqlParameter("@f", ecrite.Facture.Numero));
+            var edition = await FacturationV2.EditionFactureInstanceAsync(geste, n, demande.Id, demande.Numero, ecrite.Facture.Numero,
+                idClientCree ?? commentee.Client.Id, commentee.Client, ct);
+            facture = $"{ecrite.Message()} ; {edition}";
             traces.AddRange(ecrite.Traces(idClientCree));
         }
 
