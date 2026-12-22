@@ -584,10 +584,17 @@ export const cleChamp = (section: string, champ: string) => `${section} › ${ch
 
 /** Des saisies sont commencees des qu'un champ porte quelque chose (useBrouillon, src/brouillons.tsx). */
 const commencees = (s: Saisies) => Object.values(s).some((v) => v.trim() !== '')
+const lisibles = (s: Saisies) => typeof s === 'object' && s !== null && !Array.isArray(s) && Object.values(s).every((v) => typeof v === 'string')
 /** Les saisies que le geste ecrit vide lui-meme. */
-export const SAISIES: OptionsBrouillon<Saisies> = { commence: commencees }
+export const SAISIES: OptionsBrouillon<Saisies> = { commence: commencees, lisible: lisibles }
 /** Celles qui restent a l'ecran apres le geste, pour les lignes suivantes (le motif d'une file, l'audience choisie, le commun d'un lot). */
-export const SAISIES_QUI_RESTENT: OptionsBrouillon<Saisies> = { commence: commencees, resteApresEcriture: true }
+export const SAISIES_QUI_RESTENT: OptionsBrouillon<Saisies> = { ...SAISIES, resteApresEcriture: true }
+/** Un fichier choisi (TypeChamp.Fichier) porte ses octets : il n'est jamais garde a la fermeture du programme. A joindre aux options d'un
+ *  useBrouillon dont les champs peuvent en porter. */
+export function sansFichiers(sections: readonly MarcheEcranVue[]): (s: Saisies) => Saisies {
+  const fichiers = sections.flatMap((s) => s.champs.filter((c) => c.type === 'Fichier').map((c) => cleChamp(s.titre, c.libelle)))
+  return (s) => (fichiers.some((c) => s[c]) ? Object.fromEntries(Object.entries(s).filter(([c]) => !fichiers.includes(c))) : s)
+}
 
 /** Un champ se compte rempli : une saisie non blanche, une case cochee. Une sous-liste ne se saisit pas ici. */
 const rempli = (c: ChampEcranVue, valeur: string | undefined) => c.type !== 'Tableau' && (valeur ?? '').trim() !== ''

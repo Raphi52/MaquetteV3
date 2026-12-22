@@ -101,6 +101,7 @@ export function EcranRedaction() {
   // tout l'ecran : une autre decision choisie en cours de modification montrait les valeurs de la premiere, et « Valider » les y ecrivait.
   const [saisie, setSaisie] = useBrouillon<Record<string, string> | null>(`décision ${selection ?? ''}`, null, {
     commence: (s) => s !== null && d !== null && JSON.stringify(s) !== JSON.stringify(champsDe(d)),
+    pasEncoreGarde: true,
   })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)

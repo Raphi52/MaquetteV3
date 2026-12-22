@@ -95,7 +95,7 @@ internal static class Programme
         var racines = File.ReadAllText(Path.Combine(racine, "Pont/Racines.cs"));
         Exiger(!File.Exists(Path.Combine(racine, "Components/Pages/Home.razor"))
                && racines.Contains("public override string Composant => \"Application\";")
-               && racines.Contains("new Dictionary<string, object?> { [\"vue\"] = Plan.Vue() }"),
+               && racines.Contains("new Dictionary<string, object?> { [\"vue\"] = Plan.Vue(), [\"saisies\"] = true }"),
             "la racine de la fenetre monte UNE composante : l'application React entiere, avec la vue du plan de travail");
         var razor = Directory.EnumerateFiles(racine, "*.razor", SearchOption.AllDirectories)
             .Where(f => !Regex.IsMatch(f, @"[\\/](bin|obj|node_modules|binverif)[\\/]")).ToList();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Application, type GestePlanIle } from './Application'
 import { EcranFicheClient } from '../ecrans/EcranFicheClient'
 import { EcranGenere } from '../ecrans/EcranGenere'
@@ -399,5 +399,182 @@ describe('« Repartir à vide » et l\'avis des onglets', () => {
   it('le C# retient un onglet : la page dit pourquoi', () => {
     ouvrir({ ...accueil([onglet('PROC_FACTURE', 'Factures')]), avisOnglets: '« Factures » porte une saisie en cours.' })
     expect(screen.getByRole('alert').textContent).toBe('« Factures » porte une saisie en cours.')
+  })
+})
+
+// LE PROGRAMME FERME PUIS ROUVERT (22/12/2026, conv-3081) : la page est neuve, seul ce que le C# garde (Pont/SaisiesServeur.cs) reste.
+describe('Le programme rouvert', () => {
+  type Gardee = { ecran: string; contexte: string; contenu: string; le: string }
+  const base22 = new Map<string, Gardee>()
+  const depots: { contenu: string | null; toutDeSuite: boolean }[] = []
+  const pontDesSaisies = {
+    'Saisies.Lire': () => [...base22.values()],
+    'Saisies.Deposer': (_page: unknown, ecran: unknown, contexte: unknown, contenu: unknown, toutDeSuite: unknown) => {
+      const cle = `${String(ecran)}|${String(contexte)}`
+      depots.push({ contenu: contenu as string | null, toutDeSuite: toutDeSuite as boolean })
+      if (contenu === null) base22.delete(cle)
+      else base22.set(cle, { ecran: String(ecran), contexte: String(contexte), contenu: String(contenu), le: '2026-12-22T14:05:00' })
+    },
+    'EcranAide.AOuvrirAuDemarrage': () => null, 'EcranGenere.Lignes': () => base(),
+  }
+  afterEach(() => { base22.clear(); depots.length = 0 })
+
+  /** Ferme la page s'il y en a une, et en ouvre une neuve sur `vue`. */
+  function demarrer(vue: VueApplication, reponses: Parameters<typeof installerFauxPont>[0] = {}) {
+    cleanup()
+    const pont = installerFauxPont({ ...pontDesSaisies, ...reponses })
+    const plan = vi.fn<(g: GestePlanIle) => Promise<unknown>>(() => Promise.resolve(null))
+    const page = (v: VueApplication) => <Application vue={{ ...v, geste: plan.mock.calls.length }} geste={vi.fn()} plan={plan} saisies />
+    const r = render(page(vue))
+    const saisies = () => plan.mock.calls.map(([g]) => g).filter((g) => g.nom === 'saisiesEnCours').map((g) => g.valeur)
+    return { ...r, pont, saisies, montrer: (v: VueApplication) => r.rerender(page(v)) }
+  }
+  const ouvert = (p: ProcVue) => vueApplication({ barre: true, onglets: [onglet(p.code, p.libelle, { actif: true })], proc: p })
+  const deuxEtapes = ecran(descripteur({ sections: [
+    { titre: 'Demandeur', consigne: '', obligatoire: false, champs: [champ('Nom')] },
+    { titre: 'Pièces', consigne: '', obligatoire: false, champs: [champ('Note'), { ...champ('Scan'), type: 'Fichier' }] },
+  ] }))
+  const repartirAVide = () => screen.queryByRole('button', { name: 'Repartir à vide' })
+  /** Le bandeau de la reprise ; « Lecture des lignes » est un `status` aussi. */
+  const bandeau = () => screen.queryAllByRole('status').find((e) => e.classList.contains('rig-proc__reprise'))?.textContent ?? null
+  const parti = () => waitFor(() => expect(base22.size).toBe(1))
+
+  it('un formulaire commence revient rempli, a son etape, date ; son onglet ferme avant n\'y change rien', async () => {
+    const { montrer, saisies } = demarrer(ouvert(deuxEtapes))
+    await pret()
+    saisir('Nom', 'SCI DU PARC')
+    fireEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    saisir('Note', 'à compléter')
+    await waitFor(() => expect([...base22.values()][0]?.contenu).toContain('à compléter'))
+    expect(saisies()).toEqual([])   // gardee en entier, elle ne retient pas son onglet
+    montrer(accueil())
+    demarrer(accueil()).montrer(ouvert(deuxEtapes))
+    await waitFor(() => expect(valeur('Note')).toBe('à compléter'))
+    expect(bandeau()).toContain('Votre saisie du 22/12 à 14 h 05 est revenue')
+    fireEvent.click(screen.getByRole('button', { name: 'Précédent' }))
+    expect(valeur('Nom')).toBe('SCI DU PARC')
+    fireEvent.click(repartirAVide()!)
+    await waitFor(() => expect(base22.size).toBe(0))
+    demarrer(ouvert(deuxEtapes))
+    await pret()
+    expect([valeur('Nom'), repartirAVide()]).toEqual(['', null])
+  })
+
+  it('un geste refuse garde la saisie ; fait, elle est effacee tout de suite', async () => {
+    let reponse: unknown = resultat({ message: 'Refuse.' })
+    demarrer(ouvert(ecran(descripteur())), { 'EcranGenere.Geste': () => reponse })
+    await pret()
+    saisir('Nom', 'SCI DU PARC')
+    await parti()
+    fireEvent.click(screen.getByRole('button', { name: 'Créer' }))
+    await screen.findByText(/Refuse\./)
+    expect(base22.size).toBe(1)
+    reponse = resultat({ fait: true, message: 'Creee.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Créer' }))
+    await waitFor(() => expect(base22.size).toBe(0))
+    expect(depots.at(-1)).toEqual({ contenu: null, toutDeSuite: true })
+  })
+
+  const d = descripteur({ forme: 'Fiche', titre: 'Corriger une affaire', sections: [
+    { titre: 'Demandeur', consigne: '', obligatoire: false, champs: [champ('Nom'), champ('Ville')] },
+    { titre: 'Suite', consigne: '', obligatoire: false, champs: [champ('Motif')] },
+  ] })
+  const ligneA = { nom: 'Affaire A', precisions: '', groupe: 'Instances', etat: 'AFaire', id: 'A' }
+  const ficheA = (valeurs: Record<string, string>) => () => ({ mode: 'base', message: null, fiche: {
+    procedure: 'ECRAN_TEST', id: 'A', nom: 'Affaire A', lectureSeule: false, motif: null,
+    sections: d.sections.map((s) => ({ titre: s.titre, champs: s.champs.map((c) => ({ libelle: c.libelle, valeur: valeurs[c.libelle] ?? '', modifiable: true, colonnes: [], lignes: [] })) })),
+  } })
+  const lue = { Nom: 'DUPONT', Ville: 'Amiens', Motif: '' }
+  const ouvrirA = async () => {
+    fireEvent.doubleClick((await screen.findAllByText('Affaire A'))[0]!.closest('tr')!)
+    await waitFor(() => expect(valeur('Ville')).toBe('Amiens'))
+  }
+
+  it('une fiche corrigee revient ouverte, a sa section ; un collegue l\'a changee : seuls les champs touches se reposent dessus', async () => {
+    demarrer(ouvert(ecran(d)), { 'EcranGenere.Lignes': () => base([ligneA]), 'EcranGenere.Fiche': ficheA(lue) })
+    await ouvrirA()
+    saisir('Nom', 'DUPOND')
+    saisir('Ville', 'Lille')
+    saisir('Ville', 'Amiens')   // remise a sa valeur : plus une saisie
+    fireEvent.click(screen.getByRole('button', { name: /Suite/ }))
+    await waitFor(() => expect([...base22.values()][0]?.contenu).toContain('"titre":"Suite"'))
+    const contenu = [...base22.values()][0]!.contenu
+    expect(contenu).toContain('DUPOND')
+    expect(contenu).not.toMatch(/DUPONT|Amiens|Affaire A/)   // rien de ce que la base a rendu
+    // Rouvert : la ligne n'est plus dans la liste de travail, la fiche se lit par sa route.
+    const geste = vi.fn((..._: unknown[]) => resultat({ fait: true, message: 'Enregistre.' }))
+    demarrer(ouvert(ecran(d)), { 'EcranGenere.Lignes': () => base([]), 'EcranGenere.Fiche': ficheA({ ...lue, Ville: 'Beauvais' }), 'EcranGenere.Geste': geste })
+    await waitFor(() => expect(screen.getAllByText('Affaire A').length).toBeGreaterThan(0))
+    expect(screen.getByRole('button', { name: /Suite/ }).getAttribute('aria-current')).toBe('true')
+    fireEvent.click(screen.getByRole('button', { name: /Demandeur/ }))
+    expect([valeur('Nom'), valeur('Ville')]).toEqual(['DUPOND', 'Beauvais'])
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(base22.size).toBe(0))
+    expect(JSON.stringify(geste.mock.calls)).toContain('DUPOND')
+    expect(JSON.stringify(geste.mock.calls)).not.toMatch(/Amiens|Beauvais/)
+  })
+
+  it('un fichier joint n\'est jamais depose, et l\'ecran le dit a la reprise', async () => {
+    demarrer(ouvert(deuxEtapes))
+    await pret()
+    saisir('Nom', 'SCI')
+    fireEvent.click(screen.getByRole('button', { name: 'Suivant' }))
+    fireEvent.change(screen.getByLabelText('Scan'), { target: { files: [new File(['octets'], 'scan.pdf')] } })
+    await waitFor(() => expect([...base22.values()][0]?.contenu).toContain('"perdu":1'))
+    expect([...base22.values()][0]!.contenu).not.toContain('scan.pdf')
+    demarrer(ouvert(deuxEtapes))
+    await waitFor(() => expect(bandeau()).toContain('Ce que vous aviez joint n’est pas gardé'))
+  })
+
+  it('l\'ecran casse sur une saisie d\'une autre version : il s\'ouvre a vide et le dit, la page tient', async () => {
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Un tableau, comme l'ecran l'attend : rien ne l'annonce, c'est le rendu de ses lignes qui casse.
+    base22.set('ECRAN_TEST|ECRAN_TEST', { ecran: 'ECRAN_TEST', contexte: 'ECRAN_TEST', le: '2026-12-22T14:05:00',
+      contenu: '{"v":1,"brouillons":{"lot : lignes":{"v":[1]}},"reperes":{"par lot":true}}' })
+    demarrer(ouvert(ecran(descripteur({ parLot: true }))))
+    await waitFor(() => expect(bandeau()).toContain('n’a pas pu être relue : l’écran s’ouvre à vide'))
+    await pret()
+    expect(base22.size).toBe(1)
+    fireEvent.click(repartirAVide()!)
+    await waitFor(() => expect(base22.size).toBe(0))
+    console_.mockRestore()
+  })
+
+  it('l\'onglet sorti emporte sa saisie, et ce qui y est change revient avec lui', async () => {
+    const p = ecran(descripteur())
+    const { montrer, pont } = demarrer(ouvert(p))
+    await pret()
+    saisir('Nom', 'ici')
+    await parti()
+    const { contenu, contexte } = [...base22.values()][0]!
+    montrer(vueApplication({ barre: true, onglets: [onglet(p.code, p.libelle, { detache: true })], proc: null }))
+    expect(screen.queryAllByLabelText('Nom')).toEqual([])   // aucune copie cachee, qui vieillirait
+    pont.pousser('saisies', { page: 'autre', quoi: 'posee', ecran: p.code, contexte, contenu: contenu.replace('ici', 'là-bas'), le: '2026-12-22T15:00:00', refus: null })
+    montrer(ouvert(p))
+    await pret()
+    expect(valeur('Nom')).toBe('là-bas')
+  })
+
+  it('le serveur refuse cette saisie : l\'agent l\'apprend, puis plus rien quand il la garde de nouveau', async () => {
+    const p = ecran(descripteur())
+    const { pont } = demarrer(ouvert(p))
+    await pret()
+    saisir('Nom', 'long')
+    await parti()
+    const jugee = (refus: string | null) => act(() => pont.pousser('saisies', { page: '', quoi: 'jugee', ecran: p.code, contexte: [...base22.values()][0]!.contexte, contenu: null, le: '', refus }))
+    jugee('elle est trop longue.')
+    expect(bandeau()).toContain('Fermer RIG la perdrait : elle est trop longue.')
+    jugee(null)
+    expect(bandeau()).toBeNull()
+  })
+
+  it('le C# ne rend rien (pont en echec) : l\'ecran s\'ouvre et se remplit comme avant', async () => {
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const echec = () => { throw new Error('panne') }
+    demarrer(ouvert(ecran(descripteur())), { 'Saisies.Lire': echec, 'Saisies.Deposer': echec })
+    await pret()
+    saisir('Nom', 'SCI')
+    expect(valeur('Nom')).toBe('SCI')
+    console_.mockRestore()
   })
 })

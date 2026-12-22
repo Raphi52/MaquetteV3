@@ -174,7 +174,7 @@ function FicheClient() {
   const [liste, setListe] = useState<VueClients | null>(null)
   // « Valider la fiche » : les champs saisis (absents = ceux de la base), le compte rendu, et la relecture qu'il déclenche. Chaque client
   // garde les siens quand l'agent passe à un autre ; validés, ils s'effacent une fois la fiche relue.
-  const [saisie, setSaisie] = useBrouillon<Partial<Record<ChampModifiable, string>>>(`client ${abrege}`, {})
+  const [saisie, setSaisie] = useBrouillon<Partial<Record<ChampModifiable, string>>>(`client ${abrege}`, {}, { pasEncoreGarde: true })
   const valide = useRef<string | null>(null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)

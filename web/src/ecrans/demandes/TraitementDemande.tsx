@@ -69,7 +69,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
   const [vue, setVue] = useState<VueTraitement<FicheDemande> | null>(null)
   // Chaque demande garde la correction commencee quand l'agent passe a une autre (src/brouillons.tsx) : les SEULS champs changes, poses sur
   // la fiche relue -- garder toute la fiche reecrirait, sous son empreinte neuve, ce qu'un collegue a corrige entre-temps.
-  const [brouillon, setBrouillon] = useBrouillon<Partial<FicheDemande>>(`demande ${numero}`, {})
+  const [brouillon, setBrouillon] = useBrouillon<Partial<FicheDemande>>(`demande ${numero}`, {}, { pasEncoreGarde: true })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
 

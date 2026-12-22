@@ -40,11 +40,14 @@ export interface Passeport {
 // partagent plus une seule carte. Rendus en fragment, ils tombent DIRECTEMENT sous la racine de la forme (.rig-eg) : le passeport en
 // aside.rig-panneau, la section dans la liste moderne, que HabitDesListes habille en panneau ; ce qui va au-dessus de la section (notes,
 // gestes) vient par entete, ce qui va dessous (annonce, pied Enregistrer / Vérifier) par children.
-export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, tourRouges = 0, passeport, etiquette, entete, children }: {
+export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erreurs, tourRouges = 0, sectionGardee, surSection, passeport, etiquette, entete, children }: {
   sections: MarcheEcranVue[]; saisies: Saisies; changer: (cle: string, valeur: string) => void; lecture: boolean
   fiche: FicheVue | null; erreurs: Erreurs
   /** Le compte des poses de rouges (useErreurs().tour) : un refus ou un controle, jamais un retrait pendant la frappe. */
   tourRouges?: number
+  /** La section ou l'agent en etait quand la fiche revient avec sa saisie, et ou noter celle qu'il montre (FormeFiche, useRepere). */
+  sectionGardee?: string | undefined
+  surSection?: (titre: string) => void
   passeport: Passeport
   /** Le nom du panneau de la section, pour les lecteurs d'ecran. */
   etiquette: string
@@ -58,7 +61,10 @@ export function FicheSommaire({ sections, saisies, changer, lecture, fiche, erre
     const autres = utiles ? sections.filter((s) => !utiles.includes(s.titre)) : []
     return { ordre: autres.length > 0 ? [...sections.filter((s) => utiles!.includes(s.titre)), ...autres] : sections, autres }
   }, [sections, utiles])
-  const [active, poserActive] = useState<string | undefined>(ordre[0]?.titre)
+  const [active, poserActive] = useState<string | undefined>(sections.some((s) => s.titre === sectionGardee) ? sectionGardee : ordre[0]?.titre)
+  const noter = useRef(surSection)
+  noter.current = surSection
+  useEffect(() => { if (active !== undefined) noter.current?.(active) }, [active])
   const enRouge = (titre: string | undefined) => titre !== undefined && Object.keys(erreurs).some((k) => k === titre || k.startsWith(`${titre} › `))
   // Des rouges POSES (un refus, un controle : tourRouges avance) : si la section montree n'en porte aucun, la premiere qui en porte se montre
   // -- AVANT que useErreurs, apres le rendu, donne le focus au premier champ fautif visible. Pose pendant le rendu (l'etat precedent garde a

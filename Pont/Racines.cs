@@ -138,7 +138,8 @@ public sealed class RacinePlanTravail(FenetreInterop? fenetre, DocumentPartage? 
     public override bool Bords => !modeFenetreVue && fenetre is not null && fenetre.Redimensionnable;
 
     public override IReadOnlyDictionary<string, object?> Proprietes()
-        => new Dictionary<string, object?> { ["vue"] = Plan.Vue() };
+        // saisies : la page lit les saisies gardees (Pont/SaisiesServeur.cs) avant de monter ses ecrans.
+        => new Dictionary<string, object?> { ["vue"] = Plan.Vue(), ["saisies"] = true };
 
     public override void Ouvrir()
     {

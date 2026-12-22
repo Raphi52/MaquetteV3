@@ -177,11 +177,31 @@ public partial class FenetreVue : Window
             };
         if (pose.Largeur >= 200 && pose.Hauteur >= 150)
             AccueilEtat.MemoriserFenetreVue(Code, pose);
-        // Une saisie commencee partirait avec la page : la fenetre se cache, son onglet reste sorti dans la barre et un clic
-        // dessus la ramene (Pont/PlanTravailSaisies.cs). La fermeture de l'application, elle, ne se retient pas.
-        if (e.Cancel || !Racine.Plan.PorteUneSaisie || FermetureDeLApplication) return;
+        // La fermeture de l'application ne se retient pas : MainWindow a deja lu chaque page.
+        if (e.Cancel || FermetureDeLApplication) return;
+        // La derniere frappe est encore en route : la page passe d'abord, puis la fenetre se ferme.
+        if (!PageLue && Vue.CoreWebView2 is not null)
+        {
+            e.Cancel = true;
+            _ = LirePuisFermerAsync();
+            return;
+        }
+        PageLue = false;
+        // Une saisie que la page ne sait pas garder (un ecran pas encore converti) partirait avec elle : la fenetre se cache, son
+        // onglet reste sorti dans la barre et un clic dessus la ramene (Pont/PlanTravailSaisies.cs). Les autres sont deja deposees
+        // (Pont/SaisiesServeur.cs) : l'onglet ramene les retrouve.
+        if (!Racine.Plan.PorteUneSaisie) return;
         e.Cancel = true;
         Hide();
+    }
+
+    private bool PageLue;
+
+    private async Task LirePuisFermerAsync()
+    {
+        await Pont.PageWeb.AttendreSesMessagesAsync(Vue);
+        PageLue = true;
+        Close();
     }
 
     /// <summary>La fenetre principale est partie : l'application s'arrete, WPF ignore toute annulation.</summary>

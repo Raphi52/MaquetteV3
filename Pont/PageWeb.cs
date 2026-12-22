@@ -70,6 +70,23 @@ public static class PageWeb
            && Uri.Compare(u, AdressePage(), UriComponents.SchemeAndServer,
                           UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
 
+    /// <summary>Attend que la page ait traite ce qu'elle a deja recu (une frappe), et que les messages qu'elle en a tires soient traites ici.
+    /// Une page qui ne repond pas ne retient pas la fenetre plus d'une seconde.</summary>
+    public static async Task AttendreSesMessagesAsync(WebView2 vue)
+    {
+        if (vue.CoreWebView2 is not { } coeur) return;
+        try
+        {
+            await coeur.ExecuteScriptAsync("0").WaitAsync(TimeSpan.FromSeconds(1));
+            // Ses messages sont en file sur ce fil (WebMessageReceived, plus bas) : on passe apres eux.
+            await vue.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+        catch (Exception e) when (e is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            System.Diagnostics.Trace.WriteLine($"RigV3 : la page n'a pas repondu a la fermeture ({e.GetType().Name}).");
+        }
+    }
+
     /// <summary>
     /// Branche la vue sur sa racine et charge la page. Rend le repartiteur
     /// (la fenetre principale s'en sert pour recharger la page).

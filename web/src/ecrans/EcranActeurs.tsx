@@ -172,7 +172,7 @@ function Acteurs() {
   // Les coordonnees saisies de l'acteur choisi (en base seulement) : son brouillon, qui l'attend quand on passe a un autre, sinon ses
   // valeurs lues.
   const enBase = vue?.mode === 'serveur'
-  const [brouillon, setBrouillon] = useBrouillon<{ cle: string; tel: string; fax: string; mail: string } | null>(`acteur ${a ? cleDe(a) : ''}`, null)
+  const [brouillon, setBrouillon] = useBrouillon<{ cle: string; tel: string; fax: string; mail: string } | null>(`acteur ${a ? cleDe(a) : ''}`, null, { pasEncoreGarde: true })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const coordonnees = a === null ? null : brouillon ?? { cle: cleDe(a), tel: a.tel, fax: a.fax, mail: a.mail }

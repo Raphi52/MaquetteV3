@@ -54,7 +54,9 @@ public partial class MainWindow : Window
             // Chaque document recu -- a l'ouverture (CA04) comme a la releve (CA03) -- s'ouvre dans une fenetre de
             // document : l'abonnement se pose AVANT la session, pendant laquelle arrivent ceux qui attendaient.
             Pont.DocumentsRecus.Brancher(new AfficheurFenetres(), AccueilEtat.DossierPiecesJointes);
-            if (ouverture.Identite is { Admis: true }) await Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments);
+            // SOC-030 : ses saisies commencees aussi, avant que la page monte ses ecrans (Pont/SaisiesServeur.cs).
+            if (ouverture.Identite is { Admis: true })
+                await Task.WhenAll(Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments), Pont.SaisiesServeur.BrancherSessionAsync());
             Ouverture = ouverture switch
             {
                 { AChoisir.Length: > 0 } => new Pont.RacineChoixGreffe(ouverture, async greffe =>
@@ -62,7 +64,7 @@ public partial class MainWindow : Window
                     var identite = await Pont.SessionAgent.OuvrirAsync(Pont.ClientServeur.Actif!, greffe);
                     if (identite.Admis)
                     {
-                        await Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments);
+                        await Task.WhenAll(Pont.PreferencesServeur.BrancherSessionAsync(ReleveDocuments), Pont.SaisiesServeur.BrancherSessionAsync());
                         await Racine.Plan.PreparerOuvertureAsync();
                         OuvrirMainsJarvitel();
                     }
@@ -79,27 +81,99 @@ public partial class MainWindow : Window
             // Ecran de choix : apres le choix (ci-dessus) ; ecran de refus : jamais ; demonstration (sans serveur) : jamais.
             if (Ouverture is null) OuvrirMainsJarvitel();
         };
+        Pont.SaisiesServeur.Changee += SignalerSaisie;
         Closed += async (_, _) =>
         {
-            // Les mains d'abord : le serveur apprend la fermeture (les appels en cours echouent aussitot), puis plus aucun outil
-            // ne joue sur une fenetre qui se ferme.
-            if (Abonnement is { } abonnement)
-            {
-                Abonnement = null;
-                await abonnement.DisposeAsync();
-            }
-            if (Porte is { } porte)
-            {
-                Porte = null;
-                porte.Changement -= SignalerDemandesJarvitel;
-                Pont.OutilsJarvitelBase.Fenetre = null;
-                await porte.DisposeAsync();
-            }
-            await Pont.PreferencesServeur.FermerAsync();
-            await Racine.DisposeAsync();
-            if (Ouverture is not null) await Ouverture.DisposeAsync();
+            Pont.SaisiesServeur.Changee -= SignalerSaisie;
+            await LibererAsync();
         };
     }
+
+    // ============ LA FERMETURE ============
+    // Mesure sur le bureau cache (22/12/2026, conv-3081) : App.xaml est en ShutdownMode=OnMainWindowClose, l'application s'arrete
+    // des que Closed rend la main. Ce qui suit un await dans Closed ne tourne JAMAIS (un await d'une milliseconde n'est pas revenu :
+    // Closed a 33.321, Exit a 33.327) ; les derniers reglages de l'agent n'etaient donc pas envoyes. La fermeture se fait en deux
+    // temps : la fenetre se cache, ce qui reste part, puis elle se ferme pour de bon.
+    // Windows qui ferme la session ne laisse pas retenir la fenetre : App.OnExit attend alors le meme envoi.
+
+    /// <summary>Ce que la fermeture attend au plus, tout compris.</summary>
+    private static readonly TimeSpan AttenteFermeture = TimeSpan.FromSeconds(5);
+
+    private bool EnFermeture, PretAFermer;
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        // Jamais montree (un banc) : aucune page, rien a envoyer.
+        if (e.Cancel || PretAFermer || !IsLoaded) return;
+        e.Cancel = true;
+        if (EnFermeture) return;
+        EnFermeture = true;
+        _ = FinirPuisFermerAsync();
+    }
+
+    private async Task FinirPuisFermerAsync()
+    {
+        try
+        {
+            // Apres l'evenement : WPF refuse de cacher une fenetre pendant qu'il la ferme.
+            await System.Windows.Threading.Dispatcher.Yield();
+            var pages = Application.Current.Windows.OfType<FenetreVue>().ToList();
+            foreach (Window fenetre in Application.Current.Windows) fenetre.Hide();
+            // La derniere frappe est encore en route dans la page : elle passe d'abord.
+            await Task.WhenAll(pages.Select(p => p.Vue).Append(Vue).Select(Pont.PageWeb.AttendreSesMessagesAsync));
+            await Task.WhenAll(DernierEnvoiAsync(), LibererAsync()).WaitAsync(AttenteFermeture);
+        }
+        catch (Exception e)
+        {
+            // Rien ne doit laisser une application cachee et vivante.
+            System.Diagnostics.Trace.WriteLine($"RigV3 : fermeture incomplete ({e.GetType().Name} : {e.Message}).");
+        }
+        finally
+        {
+            PretAFermer = true;
+            Close();
+        }
+    }
+
+    private static Task? DernierEnvoi;
+
+    /// <summary>Le dernier envoi des saisies et des reglages, une seule fois. Hors du fil de l'interface : App.OnExit le bloque en l'attendant.</summary>
+    internal static Task DernierEnvoiAsync()
+        => DernierEnvoi ??= Task.Run(() => Task.WhenAll(Pont.SaisiesServeur.FermerAsync(), Pont.PreferencesServeur.FermerAsync())
+            .WaitAsync(AttenteFermeture));
+
+    /// <summary>Les mains de Jarvitel et la page. Rejouable : chaque chose ne se libere qu'une fois.</summary>
+    private async Task LibererAsync()
+    {
+        // Les mains d'abord : le serveur apprend la fermeture (les appels en cours echouent aussitot), puis plus aucun outil
+        // ne joue sur une fenetre qui se ferme.
+        if (Abonnement is { } abonnement)
+        {
+            Abonnement = null;
+            await abonnement.DisposeAsync();
+        }
+        if (Porte is { } porte)
+        {
+            Porte = null;
+            porte.Changement -= SignalerDemandesJarvitel;
+            Pont.OutilsJarvitelBase.Fenetre = null;
+            await porte.DisposeAsync();
+        }
+        await Racine.DisposeAsync();
+        if (Ouverture is not null) await Ouverture.DisposeAsync();
+    }
+
+    /// <summary>Une saisie commencee a change dans une page, ou au serveur : les autres pages l'apprennent (web/src/saisies.ts). Une page seule
+    /// n'a rien a apprendre d'elle-meme.</summary>
+    private void SignalerSaisie(Pont.ChangementSaisie changement)
+        => Dispatcher.BeginInvoke(() =>
+        {
+            var sorties = Application.Current.Windows.OfType<FenetreVue>().ToList();
+            if (changement.Page.Length > 0 && sorties.Count == 0) return;
+            var message = System.Text.Json.JsonSerializer.Serialize(new { evenement = "saisies", valeur = changement }, Pont.Repartiteur.Json);
+            foreach (var vue in sorties.Select(s => s.Vue).Append(Vue)) vue.CoreWebView2?.PostWebMessageAsJson(message);
+        });
 
     /// <summary>Le pont de la page (Pont/Repartiteur.cs) : un outil de Jarvitel qui change l'ecran la fait redessiner.</summary>
     private Pont.Repartiteur? Page;

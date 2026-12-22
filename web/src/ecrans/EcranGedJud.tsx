@@ -250,6 +250,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
   // Chaque document garde la modification commencee quand l'agent passe a un autre.
   const [modif, setModif] = useBrouillon<ReturnType<typeof modificationDe> | null>(`document ${selection?.id ?? ''}`, null, {
     commence: (m) => m !== null && selection !== null && JSON.stringify(m) !== JSON.stringify(modificationDe(selection)),
+    pasEncoreGarde: true,
   })
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
