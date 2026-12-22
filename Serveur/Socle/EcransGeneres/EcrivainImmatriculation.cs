@@ -1259,7 +1259,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         idDossier = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
         {
             ["IdIdentite"] = idEntreprise, ["TypeRcs"] = formalite.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
-            ["MotifImmatriculation"] = transfert ? "T" : "C", ["EstSansActivite"] = false, ["ModifieLe"] = jour, ["EtatDossier"] = "1",
+            ["MotifImmatriculation"] = transfert ? "T" : "C", ["EstSansActivite"] = sansActivite, ["ModifieLe"] = jour, ["EtatDossier"] = "1",
             ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour, 
             ["EstSirenProvisoire"] = false, ["EstAccre"] = false,
             // La première immatriculation : celle du greffe d'origine pour un transfert (DSSRC_DATE_PREMIERE_IMMATRICULATION antérieure à la date
