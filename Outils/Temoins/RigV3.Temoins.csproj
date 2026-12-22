@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LES REPONSES TEMOINS DU SERVEUR (lot 13 du plan plan-ed72ac5b, 21/12/2026) : toutes les lectures du serveur V3, jouees sur une
+       base figee par le code de reference puis par le code a verifier, et comparees reponse par reponse.
+       Ligne de commande : en tete de Program.cs. Mode d'emploi : docs/reconstruction/modele-v3/temoins.md. Banc : tests/TemoinsCheck.
+       Ce dossier est aussi POSE SUR LE CODE DE REFERENCE pour l'enregistrer (Reference.cs) : il ne reference que le serveur et ses
+       migrations, et n'emploie d'eux que ce que le commit de reference a deja. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>RigV3.Temoins</RootNamespace>
+    <AssemblyName>RigV3.Temoins</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="cles.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+  </ItemGroup>
+
+</Project>
