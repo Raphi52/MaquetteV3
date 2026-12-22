@@ -234,7 +234,8 @@ public sealed class SondeCommandesWeb : ISondeEcran
 
     /// <summary>
     /// Le CONTRÔLE DE DÉLIVRANCE d'un certificat (DecisionsCommandesWeb.ControlerRessortAsync, commit 6ac61261, 20/12/2026 ; NéoRIG
-    /// CertificatsFailliteRepository.cs:121-183) lit le siège du dossier visé (v2.ETABLISSEMENT actif, son adresse rec.Adresse) et le
+    /// CertificatsFailliteRepository.cs:121-183) lit le siège du dossier visé (v2.ETABLISSEMENT actif, son adresse rcs.Adresse depuis RCS-003,
+    /// d3fe8fcf ; rec.Adresse avant -- la sonde y posait encore le siège, la réunion du lot 37 l'avait gardé : lot 38) et le
     /// ressort de sa commune (ref.Commune, ref.InformationGreffe.CodeGreffePourAdresse, ref.TypeAdresse : REF-001 d'origin, que main a rejoint
     /// au lot 29 ; v2.COMMUNE, v2.INFO_GREFFE et v2.TYPE_ADRESSE avant). Le dossier que la sonde vise (pris en base par son SIREN)
     /// n'a pas de siège : Valider demandait alors à l'agent de confirmer « Adresse de l'établissement introuvable. Confirmez le certificat
@@ -248,18 +249,20 @@ public sealed class SondeCommandesWeb : ISondeEcran
         INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
         IF NOT EXISTS (SELECT 1 FROM ref.Commune WHERE Nom = 'PARADOU' AND CodePostal = '13520')
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', '{greffe}', 0);
+        INSERT INTO ref.Pays (Code) SELECT 'FRA' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = 'FRA');
         DECLARE @dossier int, @adresse int;
         DECLARE sieges CURSOR LOCAL FAST_FORWARD FOR
             SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rec.DossierRcs AS s ON s.Siren = w.CMDWB_SIREN
             WHERE w.CMDWB_FAMILLE = 5 AND w.CMDWB_CODE_GREFFE = '{greffe}'
-              AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS e JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
+              AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
                               WHERE e.ETBLS_ID_DSRCS = s.Id AND e.ETBLS_SUPPRIME = 0 AND a.EstInconnue = 0);
         OPEN sieges;
         FETCH NEXT FROM sieges INTO @dossier;
         WHILE @@FETCH_STATUS = 0
         BEGIN
-            INSERT INTO rec.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo)
-            VALUES ('3', 'PL', 'DE LA SONDE', '13520', 'PARADOU', 'FRA', 'C');
+            -- rcs.Adresse : TypeVoie et Pays sont des cles vers ref.TypeVoie et ref.Pays (RCS-003) ; « PL » seulement s'il est au referentiel.
+            INSERT INTO rcs.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays)
+            SELECT '3', (SELECT Code FROM ref.TypeVoie WHERE Code = 'PL'), 'DE LA SONDE', '13520', 'PARADOU', 'FRA';
             SET @adresse = CAST(SCOPE_IDENTITY() AS int);
             EXEC sp_executesql N'INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_ID_NINSC, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME)
                 SELECT ISNULL(MAX(ETBLS_ID_ETBLS), 0) + 1, @a, @d, NULL, ''SPM'', 0 FROM v2.ETABLISSEMENT', N'@a int, @d int', @adresse, @dossier;

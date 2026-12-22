@@ -247,3 +247,26 @@ Reste : Word de ce poste (Word lancé à la main, ou rejeu sur un autre poste, p
 pour PROC_MODELES_COURRIERS (R. VILAIN et arthur.lepley, comme les écrans d'aide) ; un jeu `Jeux\PROC_ORDOJC.gestes` (plan-2e5c5f29). Les autres
 lectures de main sur des tables qu'origin a portées vérifient d'abord que la table existe et ne plantent pas (`DescriptionGreffe.cs`,
 `DonneesEdition.cs`, `ReferencesCommunes.cs`) : à porter avec les lectures de `LecturesV2Check` (décision de R. VILAIN, ci-dessus).
+
+## Passe 3 — la suite complète après les lots 32 à 37 (lot 38, 22/12/2026)
+
+`.\tests.ps1` complet rejoué sur `main` 9d292089, banc par banc avec les commandes de `tests.ps1`, seul sur le SQL de dev :
+**code 1, 13 bancs rouges sur 114** (101 verts), `WebVitest` 2 320 tests et `NodeOutils` 22 tests verts. Le tableau des rouges, leur cause
+prouvée et qui peut la lever est dans `phase-3-bilan.md` § 1.3 ; il remplace l'état des passes précédentes pour tout banc qu'il nomme.
+Ce qui change depuis le lot 29 :
+
+- **Levés** : `ModeleV3Check` (lot 33), `SansV2Check` et le 4e échec de `CouvertureV2Check` (lot 32), `TransverseAccueilCheck` et
+  `TransverseRecommandesCheck` (lot 30), `ApercuEditionCheck` (Word a tenu : 63 s), et 5 des 6 bancs de copie que la mémoire du SQL de dev
+  bloquait au lot 27 (6 144 Mo depuis le 22/12 ; de 2 656 à 3 368 Mo disponibles mesurés avant chacun) ; le 6e, `RecopieTransfertCheck`, va
+  au bout et reste rouge pour une autre cause (d3fe8fcf). `SoclePassageCheck` est allé au bout (1 238 s).
+- **Corrigés ici**, deux rouges venus de ce plan : le jeu `tests\EcransGeneresBaseCheck\Jeux\PROC_GESTDATE.sql` (libellés et anciennes dates
+  perdus à la réunion du lot 32 : `EcransGeneresBaseCheck` 11 → 4 échecs) et la sonde `tests\ParcoursCompletCheck\Sondes\CommandesWeb.cs`
+  (siège posé dans `rec.Adresse`, lu dans `rcs.Adresse` depuis d3fe8fcf : `ParcoursCompletCheck` 172 → 174/201).
+- **Corrigé ici, la mesure** : `docs\reconstruction\phase-3-mesure.py` lisait aussi `tests\<banc>\binverif\`, la sortie de `tests.ps1`
+  (31 Go après une suite) : plusieurs minutes, et un binaire périmé pouvait garder la citation d'un critère retiré du source. `binverif`
+  rejoint `bin`, `obj` et `node_modules` dans ses exclusions ; même résultat, en 1,3 s (code 1, 44 stories sur 46, 256 critères cités sur 256).
+- **Nouveaux rouges, tous d'origin** : `AnalyseDcaJarvitelCheck`, `RecopieTransfertCheck` et PROC_RCS_RAPP (RCS-004, d3fe8fcf) ;
+  `TemoinsCheck` (c82c7d1e, base figée du poste à préparer) ; la fiche de formation de `SoclePassageCheck` (e67b938f, plan-2e5c5f29).
+- **Effet de la suite sur la copie de dev partagée** : `AnalyseDcaStockageCheck` y a joué REF-002, RCS-002 à 004, PCOL-002, TRA-017,
+  SED-900, TRA-900 et SOC-029 (11:02) ; `rcs.Identite`, `rcs.Adresse`, `rcs.Personne` et `rcs.ReglageDiligence` y sont à 0 ligne jusqu'au
+  prochain import de `donnees-dev.ps1` (geste d'arthur.lepley).
