@@ -14,7 +14,8 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     GED_RIG) ; absente : « la maquette ({0}) n'existe pas » (PlugIn_G_FUSION_RIG.Generer, :41-44, evenement E4) ;
 ///   - le flux : DemandeEdition.FichierFlux (GED_RIG de DMNED_NUM_DOCUMENT_FLUX) ; absent : « On a pas de flux de donnees » (:70-73, E10) ;
 ///   - les valeurs du greffe : RigGreffe.ParamEdition (RigTools\TOOLS\RigGreffe.cs:1640-1715 : PARAM_EDITIONS, puis TYPE_GREFFE et
-///     CODE_GREFFE du greffe) reprises par FusionDocx.PreparerDonneesGreffe (:467-560) avec la date de generation (parametre DATE_GENERATION,
+///     CODE_GREFFE du greffe, lus au modele cible dans ref.TypeGreffe et ref.Greffe par GreffeEditions.TribunalAsync, la seule source de l'identite
+///     du greffe) reprises par FusionDocx.PreparerDonneesGreffe (:467-560) avec la date de generation (parametre DATE_GENERATION,
 ///     sinon maintenant), le destinataire (DESIGNATION_DESTINATAIRE, ADRESSE_POSTALE_DESTINATAIRE ; « document interne » : ni l'un ni
 ///     l'autre) et REFERENCE_DESTINATAIRE.
 /// </summary>
@@ -87,7 +88,9 @@ internal static class DonneesEdition
     {
         var p = await ParametresEditionAsync(cn, tx, ct);
         string V(string colonne) => p.GetValueOrDefault(colonne) ?? "";
-        var (typeGreffeMin, typeGreffeMaj, typeTribunalMin, typeTribunalMaj, typeGtc) = await TypeGreffeAsync(cn, tx, codeGreffe, ct);
+        var t = await GreffeEditions.TribunalAsync(cn, codeGreffe, ct, tx);
+        var (typeGreffeMin, typeGreffeMaj, typeTribunalMin, typeTribunalMaj, typeGtc)
+            = t is null ? ("", "", "", "", "") : (t.NomGreffeMin, t.NomGreffeMaj, t.NomTribunalMin, t.NomTribunalMaj, t.Developpe);
         if (string.Equals(designation?.Trim(), "document interne", StringComparison.OrdinalIgnoreCase))
         {
             designation = "";
@@ -120,22 +123,6 @@ internal static class DonneesEdition
         if (!await r.ReadAsync(ct)) return valeurs;
         for (var i = 0; i < r.FieldCount; i++) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture);
         return valeurs;
-    }
-
-    private static async Task<(string, string, string, string, string)> TypeGreffeAsync(SqlConnection cn, SqlTransaction? tx, string? codeGreffe, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(codeGreffe) || !await TableAsync(cn, tx, "v2.CODE_GREFFE", ct) || !await TableAsync(cn, tx, "v2.TYPE_GREFFE", ct))
-            return ("", "", "", "", "");
-        await using var cmd = Commande(cn, tx, """
-            SELECT t.R_TYPEGREFFE_NOM_GREFFE_MIN, t.R_TYPEGREFFE_NOM_GREFFE_MAJ, t.R_TYPEGREFFE_NOM_TRIBUNAL_MIN, t.R_TYPEGREFFE_NOM_TRIBUNAL_MAJ,
-                   c.R_CODEGREFFE_DEVELOPPE_EDIT
-            FROM v2.CODE_GREFFE AS c JOIN v2.TYPE_GREFFE AS t ON t.R_TYPEGREFFE_VALEUR = c.R_CODEGREFFE_TYPE_GREFFE
-            WHERE c.R_CODEGREFFE_VALEUR = @g
-            """, new SqlParameter("@g", codeGreffe.Trim()));
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        if (!await r.ReadAsync(ct)) return ("", "", "", "", "");
-        string S(int i) => r.IsDBNull(i) ? "" : r.GetString(i);
-        return (S(0), S(1), S(2), S(3), S(4));
     }
 
     /// <summary>« 18 décembre 2026 » (la date en clair des flux de RIG v2).</summary>

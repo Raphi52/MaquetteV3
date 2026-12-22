@@ -204,9 +204,9 @@ await Sql("""
 // dans ref.InformationGreffe, ref.Greffe, ref.TypeVoie (GreffeEditions.ExpediteurAsync), que l'import a sens unique remplit depuis la V2 : les
 // lignes V2 du jeu ci-dessus y passent par le vrai moteur et ses regles (lot 30 du plan-78e3a1ea, tests/Communs/ImportReferentiels.cs).
 await ImportReferentiels.ImporterAsync(b.Connexion, "TYPE_GREFFE", "TYPE_VOIE", "CODE_GREFFE", "INFO_GREFFE");
-// Les copies que la V3 ne lit plus sont retirees : un code revenu a v2.INFO_GREFFE perdrait l'expediteur. CODE_GREFFE et TYPE_GREFFE restent :
-// DonneesEdition.cs (les champs du greffe dans les documents) les lit encore dans v2.
-await Sql("DROP TABLE v2.INFO_GREFFE, v2.TYPE_VOIE;");
+// Les copies que la V3 ne lit plus sont retirees : un code revenu a v2.INFO_GREFFE perdrait l'expediteur. Depuis le lot 34, CODE_GREFFE et
+// TYPE_GREFFE aussi : les champs du greffe dans les documents (DonneesEdition.cs) se lisent dans ref.Greffe et ref.TypeGreffe (GreffeEditions.TribunalAsync).
+await Sql("DROP TABLE v2.INFO_GREFFE, v2.TYPE_VOIE, v2.CODE_GREFFE, v2.TYPE_GREFFE;");
 
 // Les maquettes La Poste de RIG_DEV (MAQUETTE 3801_JLRAR et 3801_JLR, leur .docx de GED_RIG), dans la GED du banc.
 foreach (var code in new[] { "3801_JLRAR", "3801_JLR" })

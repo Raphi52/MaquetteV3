@@ -13,7 +13,8 @@ namespace RigV3.Bancs;
 /// types et à la nullité de sa table neuve, et les défauts de celle-ci (une colonne NOT NULL que le jeu ne donne pas en prend la valeur,
 /// comme RIG v2 la remplissait), plus les colonnes que la règle écarte (un secret, un nom de serveur : vides, le moteur les exige dans la
 /// base V2) ; ses lignes viennent de v2.&lt;TABLE&gt;. Seules les tables nommées sont importées (une règle limitée à
-/// elles, domaine « ref ») : une table visée par un lien doit être nommée aussi. Un import qui ne finit pas (écart, refus) lève une
+/// elles, domaine « ref ») : une table visée par un lien doit être nommée aussi ; une table où la règle relève des codes hors liste,
+/// si le jeu ne la nomme pas, est posée vide. Un import qui ne finit pas (écart, refus) lève une
 /// exception avec le rapport du moteur.
 /// </summary>
 internal static class ImportReferentiels
@@ -40,6 +41,12 @@ internal static class ImportReferentiels
                     insertion = $"SET IDENTITY_INSERT dbo.{t.V2} ON; {insertion} SET IDENTITY_INSERT dbo.{t.V2} OFF;";
                 await ExecuterAsync(cn, insertion);
             }
+            // Les codes hors liste d'une liste (CodesHorsListe) se relèvent dans d'autres tables V2 (CodesAjoutesV2.cs), dont des tables d'autres
+            // domaines depuis RCS-003 et RCS-004 (origin d3fe8fcf : ADRESSE_BASE pour TYPE_VOIE et PAYS, ENTREPRISE pour CIVILITE et
+            // FORME_JURIDIQUE). Une source que le jeu ne nomme pas est posée VIDE sous dbo avec sa colonne : aucune ligne V2 n'y porte de code
+            // hors liste (lot 34 du plan-78e3a1ea). Une source nommée (CODE_GREFFE) garde ses lignes.
+            foreach (var p in cartes.SelectMany(t => t.HorsListe?.Portes ?? []))
+                await ExecuterAsync(cn, $"IF OBJECT_ID(N'dbo.{p.Table}') IS NULL CREATE TABLE dbo.{p.Table} ([{p.Colonne}] nvarchar(100) NULL)");
         }
         var cibles = cartes.Select(t => t.Cible).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rapport = await MoteurImport.ImporterAsync(new OptionsImport(connexion, connexion)

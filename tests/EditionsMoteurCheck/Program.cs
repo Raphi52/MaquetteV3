@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -35,7 +36,9 @@ using static EditionsMoteurCheck.MaquetteBanc;
 //   - six editions qui ne se produisent pas (maquette absente, entite sans donnees, etat Crystal, en cours, deja produite, emise) : produites
 //     a tort, ou bloquant les autres ;
 //   - l'agent sans POOL_EDIT : produirait sans droit ;
-//   - une edition non choisie (E11 avant le pont) : produite a tort ; une edition « IT » en cours ou « P » deja produite donnee au pont.
+//   - une edition non choisie (E11 avant le pont) : produite a tort ; une edition « IT » en cours ou « P » deja produite donnee au pont ;
+//   - le tribunal du greffe que v2.TYPE_GREFFE et v2.CODE_GREFFE disent « perime » apres l'import, quand ref.TypeGreffe et ref.Greffe
+//     (modele cible REF-002) disent le vrai : un document qui lirait encore la V2 sortirait « Tribunal perime de la V2 » (lot 34).
 // Il faut le SQL Server de developpement : « docker compose up -d ». Identifiants des jeux : 3 930 000 et plus.
 // « EditionsMoteurCheck.exe --copie-dev <fichier.pdf> [maquette] [id PC] » : en plus, le PDF d'une affaire de la COPIE DE DEV
 // (%LOCALAPPDATA%\RigV3\donnees-dev.json, lue en SELECT seul), produit par la meme route sur une base jetable.
@@ -181,6 +184,15 @@ internal static class Banc
             INSERT INTO v2.TYPE_PC VALUES ('3', 'liquidation judiciaire directe');
             INSERT INTO v2.DEMANDE VALUES (3930501, 'D2635200001');
             """);
+        // Le greffe et le type de son tribunal : le moteur les lit dans ref.Greffe et ref.TypeGreffe (GreffeEditions.TribunalAsync), que l'import a
+        // sens unique remplit depuis la V2 -- les lignes V2 ci-dessus y passent par le vrai moteur et ses regles (tests/Communs/ImportReferentiels.cs,
+        // decision du lot 30). Puis la V2 dit AUTRE CHOSE (lot 34) : v2.TYPE_GREFFE et v2.CODE_GREFFE restent dans la base, faux, en piege.
+        await ImportReferentiels.ImporterAsync(greffe.Connexion, "TYPE_GREFFE", "CODE_GREFFE");
+        await Executer(greffe.Connexion, """
+            UPDATE v2.TYPE_GREFFE SET R_TYPEGREFFE_NOM_GREFFE_MIN = 'Greffe perime de la V2', R_TYPEGREFFE_NOM_GREFFE_MAJ = 'GREFFE PERIME DE LA V2',
+                R_TYPEGREFFE_NOM_TRIBUNAL_MIN = 'Tribunal perime de la V2', R_TYPEGREFFE_NOM_TRIBUNAL_MAJ = 'TRIBUNAL PERIME DE LA V2';
+            UPDATE v2.CODE_GREFFE SET R_CODEGREFFE_DEVELOPPE_EDIT = 'GTC perime de la V2';
+            """);
         return new Bases(commune, greffe);
     }
 
@@ -264,6 +276,7 @@ internal static class Banc
         p.Append(P(Simple("DesignationDestinataire")));
         p.Append(P(Champ("AdresseDestinataire")));
         p.Append(P(T("Fait à ") + Champ("VilleMin") + T(", le ") + Champ("Date")));
+        p.Append(P(T("TRIBUNAL ") + Champ("TypeEtNomTribunalMin") + T(" / ") + Champ("TypeTribunalMaj") + T(" / ") + Champ("TypeGTC")));
         p.Append(P(T("AFFAIRE ") + Champ("TableStart:Affichage_PC") + Champ("TableStart:Infos_PC")
                    + Champ("AffichagePC-InfosPC-NomAffaire", "AffichagePC", "-", "InfosPC", "-", "NomAffaire  Content") + T(" N° ")
                    + Champ("AffichagePC-InfosPC-NumPC") + Champ("TableEnd:Infos_PC") + Champ("TableEnd:Affichage_PC")));
@@ -448,6 +461,14 @@ internal static class Banc
                 "SED-001 CA02 : une valeur « ;cr;;lf; » s'écrit sur deux lignes (adresse du siège)");
             exiger(Serre(t1).Contains(Serre("Fait à Grenoble, le " + Aujourdhui), StringComparison.Ordinal),
                 "SED-001 CA02 : les valeurs du greffe (VilleMin de PARAM_EDITIONS) et la date de génération");
+            // Lot 34 : une seule source pour le tribunal du greffe. v2.TYPE_GREFFE et v2.CODE_GREFFE disent « perime » (X), ref.TypeGreffe et ref.Greffe
+            // disent le vrai (Y) : le document montre Y. Rebrancher la lecture sur la V2 (GreffeEditions.TribunalAsync) rend ce controle rouge.
+            var iTribunal = t1.IndexOf("TRIBUNAL ", StringComparison.Ordinal);
+            var tribunal = iTribunal < 0 ? "" : t1[iTribunal..Math.Min(t1.Length, iTribunal + 90)];
+            exiger(Serre(t1).Contains(Serre("TRIBUNAL Tribunal de Commerce de Grenoble / TRIBUNAL DE COMMERCE / GTC Banc"), StringComparison.Ordinal)
+                   && !t1.Contains("perime", StringComparison.OrdinalIgnoreCase),
+                $"SED-001 CA02 : le tribunal du greffe dans le document (TypeEtNomTribunalMin, TypeTribunalMaj, TypeGTC) vient de ref.TypeGreffe et ref.Greffe, " +
+                $"pas de v2.TYPE_GREFFE ni v2.CODE_GREFFE qui disent « perime » -- « {tribunal} »");
             // SED-002 CA02 : le document porte SON destinataire, sur ses deux lignes d'adresse.
             exiger(Serre(t1).StartsWith(Serre("ENTETE PREMIERE PAGE Maître Alice DUPONT 12 rue des Alpes 38000 GRENOBLE"), StringComparison.Ordinal),
                 $"SED-002 CA02 : le destinataire choisi (désignation, adresse) est celui du document -- « {t1[..Math.Min(90, t1.Length)]} »");
@@ -532,12 +553,12 @@ internal static class Banc
             for (var i = 0; i < r.FieldCount; i++) copie.ColumnMappings.Add(r.GetName(i), r.GetName(i));
             await copie.WriteToServerAsync(r);
         }
-        await Executer(b.Greffe.Connexion, "DELETE FROM v2.PARAM_EDITIONS; DELETE FROM v2.CODE_GREFFE; DELETE FROM v2.TYPE_GREFFE; " +
+        await Executer(b.Greffe.Connexion, "DELETE FROM v2.PARAM_EDITIONS; DELETE FROM ref.Greffe; DELETE FROM ref.TypeGreffe; " +
                                            "DELETE FROM v2.CODE_SOLUTION; DELETE FROM v2.CODE_CLOTURE; DELETE FROM v2.TYPE_PC;");
         await Copier("SELECT TOP (1) * FROM v2.PARAM_EDITIONS", "v2.PARAM_EDITIONS");
-        await Copier("SELECT @g AS R_CODEGREFFE_VALEUR, R_CODEGREFFE_TYPE_GREFFE, R_CODEGREFFE_DEVELOPPE_EDIT FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @dev",
-                     "v2.CODE_GREFFE", ("@g", Greffe), ("@dev", greffeDev));
-        await Copier("SELECT R_TYPEGREFFE_VALEUR, R_TYPEGREFFE_NOM_GREFFE_MIN, R_TYPEGREFFE_NOM_GREFFE_MAJ, R_TYPEGREFFE_NOM_TRIBUNAL_MIN, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ FROM v2.TYPE_GREFFE", "v2.TYPE_GREFFE");
+        // Le greffe et son tribunal au modele cible (REF-002), comme le moteur les lit : ref.TypeGreffe, puis la ligne ref.Greffe du greffe de la copie.
+        await Copier("SELECT Code, Libelle, NomGreffeMinuscule, NomGreffeMajuscule, NomTribunalMinuscule, NomTribunalMajuscule FROM ref.TypeGreffe", "ref.TypeGreffe");
+        await Copier("SELECT @g AS Code, TypeGreffe, LibelleDeveloppe FROM ref.Greffe WHERE Code = @dev", "ref.Greffe", ("@g", Greffe), ("@dev", greffeDev));
         await Copier("SELECT R_CODESOLUTI_VALEUR, R_CODESOLUTI_SIMPLIFIE_EDIT FROM v2.CODE_SOLUTION", "v2.CODE_SOLUTION");
         await Copier("SELECT R_CODECLOTUR_VALEUR, R_CODECLOTUR_SIMPLIFIE_EDIT FROM v2.CODE_CLOTURE", "v2.CODE_CLOTURE");
         await Copier("SELECT R_TYPEPC_VALEUR, R_TYPEPC_SIMPLIFIE_EDIT FROM v2.TYPE_PC", "v2.TYPE_PC");
