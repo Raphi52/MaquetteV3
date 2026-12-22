@@ -67,6 +67,12 @@ describe('Onglets : le dessin de l\'operation', () => {
     expect([dessin('PROC_DEMANDE'), dessin('PROC_AUDIENCE'), dessin('PROC_TARIF')]).toEqual(['Formalités', 'Audiences', 'compta'])
   })
 
+  it('un ecran neuf hors du menu qui a son propre objet le montre ; les autres n\'ont que leur nom', () => {
+    const hors = (code: string): OngletBarreVue => ({ code, libelle: code, actif: false, detache: false, glisse: false, verbe: null })
+    const { container } = render(<Onglets onglets={[hors('PROC_MODELES_COURRIERS'), hors('PROC_TACHES_LOT')]} finsDeGlisse={0} plan={vi.fn()} />)
+    expect([...container.querySelectorAll('.rig-vonglet')].map((o) => o.querySelector('.rig-vonglet__verbe img')?.getAttribute('src') ?? null)).toEqual(['objets/or/modele.webp', null])
+  })
+
   it('son survol nomme le verbe ; l\'onglet garde son aide', () => {
     const { container } = rendre()
     const arrivee = container.querySelector('[data-rig-onglet="PROC_DEMANDE"]')!

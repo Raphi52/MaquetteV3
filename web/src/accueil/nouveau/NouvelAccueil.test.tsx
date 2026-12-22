@@ -80,6 +80,16 @@ describe('le nouvel accueil', () => {
     expect(gestes()).toEqual([['ancienAccueil', null], ['ancienAccueil', null]])
   })
 
+  it('le bouton des reglages s\'appelle « Apparence » et porte une palette de peintre ; il ouvre le panneau du meme nom', () => {
+    const vue = vuePlan({ nouveau: nouvelAccueil() }), { un, gestes, redessiner, getByRole } = rendre('clair', vue)
+    const bouton = getByRole('button', { name: 'Apparence' })
+    expect([bouton.textContent, bouton.getAttribute('aria-expanded'), bouton.querySelectorAll('svg circle').length]).toEqual(['Apparence', 'false', 4])
+    fireEvent.click(bouton)
+    expect(gestes()).toEqual([['panneauTuiles', null]])
+    redessiner(vuePlan({ nouveau: nouvelAccueil(), entete: { ...vue.entete, panneauOuvert: true, panneau: panneauTuiles() } }))
+    expect([un('.rig-tuiles-panneau').getAttribute('aria-label'), bouton.getAttribute('aria-expanded')]).toEqual(['Apparence', 'true'])
+  })
+
   it('la jauge de la taille des textes : la page la prend tout de suite, le choix part, et le nombre ramene a 100 %', () => {
     const vue = (tailleTextes: number) => {
       const v = vuePlan({ nouveau: nouvelAccueil({ tailleTextes }) })

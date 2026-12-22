@@ -1,7 +1,9 @@
 // LES ICONES TIREES DES ANCIENNES (conv-3066, 22/12/2026) : les vingt-cinq objets de l'accueil, dessines ici en traits, et
-// declines en six jeux (src/accueil/nouveau/jeux.ts, la derniere ligne de la popup).
+// declines en six jeux (src/accueil/nouveau/jeux.ts, la derniere ligne de la popup). Et les treize objets de « Modèles de
+// courriers » (conv-3082), dans les DIX-HUIT jeux.
 //
-//   node outils/icones-anciennes.mjs [encre,aplat,pastel,relief,gravure,riso]     refait wwwroot/objets/<jeu>/, tous par defaut
+//   node outils/icones-anciennes.mjs [encre,aplat,...] [imprimante,pdf,...]     refait wwwroot/objets/<jeu>/ : tous les jeux, tous
+//                                                                               les objets par defaut ; « tous » vaut chaque jeu
 //
 // Leurs formes viennent des icones que l'accueil avait avant les objets d'or (git show 5011ebb4^:web/src/accueil/nouveau/
 // illustrationsDock.tsx et dessins.tsx) et de Commandes web (src/ecrans/commandesWeb/Illustrations.tsx) : papier au coin plie,
@@ -56,9 +58,27 @@ const ICONES = {
   note: P('M20 16H80V88H20Z', 'tranche', E) + P('M14 10H74V68L60 82H14Z', 'papier', E) + P('M60 82V68H74Z', 'or', E) + P('M24 28H60M24 41H62M24 54H48', '', 'bronze', 4) + C(44, 11, 7.5, 'cire', E) + G('translate(55 66) rotate(38)', P('M-6-50H6V-12L0 1L-6-12Z', 'or', E), P('M-6-12H6L0 1Z', 'papier', E, 2.4), R(-6, -56, 12, 8, 2, 'laque', E, 2.6)),
   feuille: G('rotate(-4 50 46)', feuillet, P('M30 30H54M30 43H68M30 56H68M30 69H56', '', 'bronze', 4)),
 }
+// Les objets de l'écran « Modèles de courriers » (conv-3082) : ses familles et ses gestes. TOUS les jeux les prennent d'ici. Un jeu dessiné par
+// ChatGPT garde ses propres images pour le reste ; ceux-ci y prennent ses matières (STYLES_COURRIERS).
+const COURRIERS = {
+  modele: G('rotate(-5 45 48) translate(-6 1)', feuillet, P('M29 31H56M29 43H67M29 55H60', '', 'bronze', 4)) + G('translate(47 84) rotate(38)', R(-7, -72, 14, 8, 3, 'or', E, 2.6), R(-9, -67, 18, 39, 5, 'laque', E), P('M-4.500-61V-36', '', 'reflet', 3), R(-10, -47, 20, 6, 2, 'or', E, 2.4), P('M-7-27H7L10-17L0 2L-10-17Z', 'or', E, 2.6), P('M0-15V-1', '', E, 2.4), C(0, -16, 2.8, 'encre')),
+  imprimante: P('M26 38V6H74V38Z', 'papier', E) + P('M36 16H64M36 25H58', '', 'bronze', 3.6) + R(7, 32, 86, 40, 9, 'laque', E) + P('M18 41H60', '', 'reflet', 3.6) + C(80, 42, 4.6, 'cire', E, 2) + R(18, 52, 64, 9, 3, 'encre') + P('M24 57H76L81 88H19Z', 'papier', E) + P('M33 68H67M32 78H58', '', 'bronze', 3.8) + R(14, 49, 72, 6, 3, 'or', E, 2.2),
+  essai: G('rotate(-5 45 48) translate(-9 0)', feuillet, P('M29 30H54M29 71H45', '', 'bronze', 4)) + G('translate(60 54)', P('M13 17L20 10L39 29Q42 34 38 37Q34 40 30 37Z', 'laque', E), C(0, 0, 24, 'or', E), C(0, 0, 17, 'papier', E, 2.2), P('M-8.500 0L-2 7L9.500-6.500', '', 'vert', 5)),
+  versions: G('rotate(9 45 48) translate(4 -1) scale(.92)', P('M20 8H76V86H20Z', 'tranche', E)) + G('rotate(1 45 48) translate(-3 1) scale(.94)', P('M17 8H75V87H17Z', 'laque', E)) + G('rotate(-6 45 48) translate(-9 3) scale(.94)', feuillet, P('M29 30H54M29 42H66M29 54H50', '', 'bronze', 4)) + G('translate(72 66)', C(0, 0, 22, 'or', E), C(0, 0, 15.5, 'papier', E, 2.2), P('M0 0V-10', '', E, 3.8), P('M0 0L7 4.500', '', 'cire', 3.8)),
+  champ: G('rotate(-32 50 48)', P('M6 48L27 24Q29 22 32 22H88Q95 22 95 29V67Q95 74 88 74H32Q29 74 27 72Z', 'or', E), R(42, 33, 45, 30, 4, 'papier', E, 2.4), P('M50 43H79M50 53H69', '', 'bronze', 4), C(27, 48, 6, 'papier', E, 2.4)) + P('M22 66Q8 76 12 88', '', 'cire', 4),
+  pdf: G('rotate(-4 50 46)', P('M18 5H64L81 22V89H18Z', 'papier', E) + P('M64 5V22H81Z', 'tranche', E) + P('M29 24H54M29 35H68M29 78H56', '', 'bronze', 4)) + G('rotate(-4 50 46)', R(8, 46, 70, 21, 4, 'cire', E), P('M18 56.500H26M33 56.500H52M59 56.500H67', '', 'eclat', 4.6)),
+  enregistrer: P('M12 14Q12 6 20 6H74L90 22V80Q90 88 82 88H20Q12 88 12 80Z', 'laque', E) + R(28, 6, 40, 27, 3, 'or', E) + R(53, 11, 9, 17, 2, 'laque') + R(23, 46, 56, 42, 4, 'papier', E) + P('M32 57H70M32 68H62', '', 'bronze', 4) + C(66, 78, 4, 'cire', E, 2),
+  reperes: P('M50 48L94 68L50 90L6 68Z', 'laque', E) + P('M50 28L94 48L50 70L6 48Z', 'or', E) + P('M50 6L94 27L50 49L6 27Z', 'papier', E) + P('M35 27L49 20M44 33L64 23', '', 'bronze', 3.8) + C(66, 31, 4.600, 'cire', E, 2),
+  certificat: G('rotate(-4 50 46)', R(5, 12, 88, 62, 5, 'papier', E), R(12, 19, 74, 48, 2, '', 'or', 3.4), P('M30 32H68M24 43H60M24 53H48', '', 'bronze', 4)) + sceau(74, 62, 1.12),
+  convocation: P('M40 82A11 11 0 0 0 62 82Z', 'encre') + P('M51 10C70 10 76 24 77 42C78 58 82 64 88 71Q90 78 83 79H19Q12 78 14 71C20 64 24 58 25 42C26 24 32 10 51 10Z', 'or', E) + R(12, 70, 78, 11, 5, 'laque', E) + C(51, 9, 6.500, 'cire', E, 2.6) + P('M37 27Q40 20 47 19', '', 'eclat', 4) + P('M9 32Q5 41 8 50M93 32Q97 41 94 50', '', 'bronze', 4),
+  fichier: G('translate(0 -2)', R(26, 6, 24, 16, 3, 'or', E), R(16, 13, 68, 50, 4, 'papier', E), R(54, 17, 24, 16, 3, 'cire', E), R(13, 25, 74, 44, 4, 'tranche', E), P('M25 36H55', '', 'bronze', 4)) + P('M6 44H94L89 84Q88 89 83 89H17Q12 89 11 84Z', 'laque', E) + R(33, 57, 34, 17, 3, 'papier', E, 2.4) + P('M41 65.500H59', '', 'bronze', 4),
+  lettre: P('M8 42L50 10L92 42V84Q92 89 87 89H13Q8 89 8 84Z', 'laque', E) + G('translate(0 -3)', R(20, 8, 60, 60, 4, 'papier', E), P('M31 22H58M31 33H69M31 44H64', '', 'bronze', 4)) + P('M8 43L50 71L92 43V84Q92 89 87 89H13Q8 89 8 84Z', 'or', E) + P('M12 86L41 65M88 86L59 65', '', 'bronze', 3),
+  finale: G('rotate(-4 46 46) translate(-6 0)', P('M20 6H78V88H20Z', 'papier', E), P('M31 20H67', '', E, 4.400), P('M31 33H67M31 43H67M31 53H56', '', 'bronze', 3.800)) + sceau(70, 66, 1.02) + etoile(87, 17, 1.15),
+}
 // Le pastel : deux teintes par objet, à la place de l'or et de la laque.
 const T = { corail: ['#FF9E8F', '#F07A6B'], peche: ['#FFC799', '#F5A56B'], beurre: ['#FFE08A', '#F2C55C'], menthe: ['#A5E3C4', '#6CC79E'], ciel: ['#A5D5F7', '#6DB2E6'], lilas: ['#CDBBF7', '#A48BE6'], rose: ['#FBB9D3', '#EE8DB2'] }
-const DUO = { delais: ['beurre', 'lilas'], taches: ['peche', 'menthe'], ordonnances: ['beurre', 'ciel'], arrivees: ['ciel', 'corail'], actualites: ['peche', 'rose'], audiences: ['beurre', 'menthe'], formalites: ['peche', 'corail'], 'dossiers-rcs': ['ciel', 'lilas'], dca: ['beurre', 'menthe'], dbe: ['peche', 'ciel'], das: ['menthe', 'ciel'], surveillances: ['ciel', 'lilas'], affaires: ['beurre', 'lilas'], calendrier: ['beurre', 'corail'], decisions: ['peche', 'rose'], 'procedures-collectives': ['ciel', 'corail'], injonctions: ['beurre', 'menthe'], suivis: ['menthe', 'ciel'], comptabilite: ['menthe', 'rose'], feuille: ['ciel', 'lilas'], favoris: ['beurre', 'lilas'], performance: ['peche', 'ciel'], collegues: ['beurre', 'menthe'], equipe: ['peche', 'lilas'], note: ['beurre', 'ciel'] }
+const DUO = { delais: ['beurre', 'lilas'], taches: ['peche', 'menthe'], ordonnances: ['beurre', 'ciel'], arrivees: ['ciel', 'corail'], actualites: ['peche', 'rose'], audiences: ['beurre', 'menthe'], formalites: ['peche', 'corail'], 'dossiers-rcs': ['ciel', 'lilas'], dca: ['beurre', 'menthe'], dbe: ['peche', 'ciel'], das: ['menthe', 'ciel'], surveillances: ['ciel', 'lilas'], affaires: ['beurre', 'lilas'], calendrier: ['beurre', 'corail'], decisions: ['peche', 'rose'], 'procedures-collectives': ['ciel', 'corail'], injonctions: ['beurre', 'menthe'], suivis: ['menthe', 'ciel'], comptabilite: ['menthe', 'rose'], feuille: ['ciel', 'lilas'], favoris: ['beurre', 'lilas'], performance: ['peche', 'ciel'], collegues: ['beurre', 'menthe'], equipe: ['peche', 'lilas'], note: ['beurre', 'ciel'],
+  modele: ['ciel', 'beurre'], imprimante: ['lilas', 'ciel'], essai: ['menthe', 'ciel'], versions: ['lilas', 'peche'], champ: ['beurre', 'corail'], pdf: ['peche', 'corail'], enregistrer: ['beurre', 'ciel'], reperes: ['menthe', 'lilas'], certificat: ['ciel', 'beurre'], convocation: ['beurre', 'peche'], fichier: ['menthe', 'lilas'], lettre: ['ciel', 'rose'], finale: ['beurre', 'menthe'] }
 const tons = (o, enPlus = '') => Object.entries(o).map(([r, v]) => `.f-${r}{fill:${v}}.k-${r}{stroke:${v}}`).join('') + enPlus
 const COMMUN = '.rien{fill:none}svg *{stroke-width:calc(var(--w,0)*var(--gras,1));stroke-linecap:round;stroke-linejoin:round}.mot{font:800 17px Georgia,serif;text-anchor:middle;stroke:none}path[class*=" t"]:not([class*=k-]),.t:not([class*=k-]){stroke:none}'
 const voile = (n, d, style) => `<mask id="m-${n}" style="mask-type:alpha"><use href="#i-${n}"/></mask><g mask="url(#m-${n})"><path d="${d}" style="${style}"/></g>`
@@ -80,16 +100,46 @@ const STYLES = {
     defs: `<pattern id="pts" width="4.6" height="4.6" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><rect width="4.6" height="4.6" fill="#FFB3A2" style="fill:#FFB3A2"/><circle cx="2.300" cy="2.300" r="1.35" style="fill:#FF7A66"/></pattern>${[['grain', 7], ['grain2', 21]].map(([n, g]) => `<filter id="${n}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.15" numOctaves="2" seed="${g}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -8 6.1"/><feComposite in="SourceGraphic" operator="in"/></filter>`).join('')}` },
 }
 
-const NOMS = Object.keys(ICONES), COLONNES = 5, CASE = 300
-const demandes = process.argv[2]?.split(',') ?? Object.keys(STYLES)
+// Les jeux de ChatGPT, pour les seuls objets des courriers : les couleurs et la facon de leurs images (src/accueil/nouveau/matieres.ts).
+const sansContour = '.c.k-encre,.c.k-bronze{stroke:none}', volume = '.c,.t[class*=f-]:not(.f-encre){filter:url(#vol)}.t.rien{filter:url(#fin)}'
+const { defs: lumiere } = STYLES.relief
+const VIVES = { modele: ['#F0483E', '#2F94E8'], imprimante: ['#F7B52C', '#8E5BD6'], essai: ['#2FB885', '#2F94E8'], versions: ['#F7B52C', '#2F94E8'], champ: ['#F2609E', '#8E5BD6'], pdf: ['#F7B52C', '#F0483E'], enregistrer: ['#F7B52C', '#2F94E8'], reperes: ['#2FB885', '#2F94E8'], certificat: ['#F7B52C', '#2F94E8'], convocation: ['#F7B52C', '#8A5A33'], fichier: ['#F7B52C', '#2FB885'], lettre: ['#F7B52C', '#C98A1B'], finale: ['#F7B52C', '#2FB885'] }
+const degrade = (nom, ...tons) => `<linearGradient id="g-${nom}" x1=".1" y1="0" x2=".9" y2="1">${tons.map((c, i) => `<stop offset="${i / (tons.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`
+const STYLES_COURRIERS = {
+  vives: { defs: lumiere, css: (n) => `${tons({ papier: '#FBEBCF', tranche: '#EBD0A0', or: VIVES[n][0], bronze: '#3B7FCB', laque: VIVES[n][1], reflet: '#FFF6E2', encre: '#4A3B33', cire: '#F0483E', eclat: '#FFF6E2', vert: '#2FB885' })}${sansContour}${volume}` },
+  porcelaine: { defs: lumiere, css: `svg{--gras:1.05}${tons({ papier: '#FDFEFF', tranche: '#C9D8FF', or: '#DCE6FF', bronze: '#2C55CC', laque: '#2C55CC', reflet: '#DCE6FF', encre: '#1F3FB0', cire: '#2C55CC', eclat: '#FFFFFF', vert: '#1F3FB0' })}.c{filter:url(#vol)}` },
+  origami: { css: `${tons({ papier: '#F7E8D0', tranche: '#E8CFAB', or: '#EE9A62', bronze: '#D7703A', laque: '#CB6833', reflet: '#F2B384', encre: '#A84E22', cire: '#D7703A', eclat: '#FFF3DF', vert: '#C75F2B' })}${sansContour}`, dessus: (n) => voile(n, 'M50-10H120V110H50Z', 'fill:#7A2E08;opacity:.13') },
+  vitrail: { defs: lumiere, css: `svg{--gras:1.15}${tons({ papier: '#EDF1F6', tranche: '#C9B8E4', or: '#F2B22A', bronze: '#A87414', laque: '#1F5AD0', reflet: '#8FB4FF', encre: '#8A6414', cire: '#D01F24', eclat: '#FFF3C9', vert: '#1E9447' })}.f-encre{fill:#1E9447}${volume}` },
+  peinture: { css: `.dessin{filter:url(#touche)}${tons({ papier: '#F9DCCF', tranche: '#D9BEE0', or: '#F5A266', bronze: '#8A78CC', laque: '#7E6FC4', reflet: '#B9A8EC', encre: '#5F5391', cire: '#E0625A', eclat: '#FFF3EA', vert: '#6E9C64' })}${sansContour}`,
+    defs: '<filter id="touche" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".07 .11" numOctaves="2" seed="8" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="2.8" xChannelSelector="R" yChannelSelector="G" result="p"/><feDiffuseLighting in="b" surfaceScale="2" diffuseConstant="1.15" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="58"/></feDiffuseLighting><feComposite in="p" in2="l" operator="arithmetic" k1=".75" k2=".34" result="o"/><feComposite in="o" in2="p" operator="in"/></filter>' },
+  affiche: { css: `${tons({ papier: '#FFF3DC', tranche: '#F2D9A6', or: '#FFB52E', bronze: '#0F6E78', laque: '#0F6E78', reflet: '#FFB52E', encre: '#0C5A63', cire: '#FF6B4A', eclat: '#FFF3DC', vert: '#FF6B4A' })}${sansContour}`, dessus: (n) => voile(n, 'M100-10H120V110H-10Z', 'fill:#0C5A63;opacity:.14') },
+  trait: { css: `svg{--gras:1.45}${tons({ papier: '#FFFFFF', tranche: '#DCE5FF', or: '#8FABFF', bronze: '#2447C8', laque: '#FFFFFF', reflet: '#8FABFF', encre: '#2447C8', cire: '#8FABFF', eclat: '#FFFFFF', vert: '#2447C8' })}` },
+  givre: { css: `svg{--gras:.7}.dessin{filter:url(#vol)}${tons({ papier: 'url(#g-papier)', tranche: '#D9BEFF', or: 'url(#g-or)', bronze: '#FFFFFF', laque: 'url(#g-laque)', reflet: '#F3E6FF', encre: '#F6EDFF', cire: 'url(#g-cire)', eclat: '#FFFFFF', vert: '#FFFFFF' })}.f-encre{fill:#8A52EA}`,
+    defs: lumiere + degrade('papier', '#D3B1FF', '#B98AFF', '#FF9CCB') + degrade('or', '#F1E2FF', '#CFA6FF') + degrade('laque', '#A97BFF', '#7440E4') + degrade('cire', '#FFA6D3', '#FF5AA4') },
+  laque: { css: `svg{--gras:.95}${tons({ papier: '#26242B', tranche: '#4A4852', or: 'url(#g-nacre)', bronze: '#CDEFE6', laque: '#131217', reflet: '#8E8C98', encre: '#DDEEEA', cire: '#E23A2C', eclat: '#F4FBF9', vert: '#F6D3E8' })}.f-encre{fill:#DDEEEA}${volume}`, defs: lumiere + degrade('nacre', '#FFFFFF', '#CDEFE6', '#F6D3E8', '#D8E6F2') },
+  feutrine: { css: `.dessin{filter:url(#laine)}${tons({ papier: '#F6E9CF', tranche: '#E2CB9B', or: '#E3A72A', bronze: '#3F6E93', laque: '#3F6E93', reflet: '#F6E9CF', encre: '#5A6B42', cire: '#C42850', eclat: '#FFF6E2', vert: '#5F7D3C' })}.c.k-encre{stroke:#7C9457;stroke-width:calc(var(--w)*.85);stroke-dasharray:4.200 3.600}`,
+    defs: '<filter id="laine" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="3" seed="3" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="1.600" xChannelSelector="R" yChannelSelector="G" result="p"/><feDiffuseLighting in="b" surfaceScale="1.500" diffuseConstant="1.1" lighting-color="#fff" result="l"><feDistantLight azimuth="225" elevation="62"/></feDiffuseLighting><feComposite in="p" in2="l" operator="arithmetic" k1=".7" k2=".36" result="o"/><feComposite in="o" in2="p" operator="in"/></filter>' },
+  bd: { css: `svg{--gras:1.4}.dessin{filter:url(#collant)}${tons({ papier: '#FFFFFF', tranche: '#D9DCE2', or: '#FFD21F', bronze: '#111111', laque: '#35A7F2', reflet: '#FFFFFF', encre: '#111111', cire: '#E8262A', eclat: '#FFFFFF', vert: '#111111' })}`,
+    defs: '<filter id="collant" x="-15%" y="-15%" width="130%" height="130%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.600"/><feGaussianBlur stdDeviation=".5"/><feComponentTransfer result="m"><feFuncR type="linear" slope="0" intercept="1"/><feFuncG type="linear" slope="0" intercept="1"/><feFuncB type="linear" slope="0" intercept="1"/><feFuncA type="linear" slope="4" intercept="-1"/></feComponentTransfer><feMerge><feMergeNode in="m"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' },
+  or: { defs: lumiere, css: `${tons({ papier: '#F7E8C9', tranche: '#E6C98E', or: '#E4BD73', bronze: '#BE8F42', laque: '#CF9F4E', reflet: '#F6DFA8', encre: '#9C702D', cire: '#EE6552', eclat: '#FFF2CD', vert: '#BE8F42' })}${sansContour}${volume}` },
+}
+
+const COLONNES = 5, CASE = 300, TOUS = { ...ICONES, ...COURRIERS }
+const demandes = !process.argv[2] || process.argv[2] === 'tous' ? [...Object.keys(STYLES), ...Object.keys(STYLES_COURRIERS)] : process.argv[2].split(',')
+const choisis = process.argv[3]?.split(',')
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
-if (!chrome || demandes.some((nom) => !STYLES[nom])) { console.error(`Usage : node outils/icones-anciennes.mjs [${Object.keys(STYLES)}] (Chrome est nécessaire)`); process.exit(2) }
+if (!chrome || demandes.some((nom) => !STYLES[nom] && !STYLES_COURRIERS[nom]) || choisis?.some((n) => !TOUS[n])) {
+  console.error(`Usage : node outils/icones-anciennes.mjs [tous|${[...Object.keys(STYLES), ...Object.keys(STYLES_COURRIERS)]}] [${Object.keys(TOUS)}] (Chrome est nécessaire)`)
+  process.exit(2)
+}
 
 const ici = fileURLToPath(new URL('.', import.meta.url)), dossier = mkdtempSync(join(tmpdir(), 'icones-anciennes-'))
 let fautes = 0
 for (const nom of demandes) {
-  const style = STYLES[nom], cases = NOMS.map((n) => {
-    const css = typeof style.css === 'function' ? style.css(n) : style.css, d = ICONES[n]
+  const style = STYLES[nom] ?? STYLES_COURRIERS[nom], NOMS = Object.keys(STYLES[nom] ? TOUS : COURRIERS).filter((n) => choisis?.includes(n) ?? true)
+  if (!NOMS.length) { console.log(nom, 'rien a dessiner : ces objets y sont de ChatGPT'); continue }
+  const cases = NOMS.map((n) => {
+    const css = typeof style.css === 'function' ? style.css(n) : style.css, d = TOUS[n]
     const corps = style.triple ? ['base', 'corail', 'bleu'].map((k) => `<g class="${k}">${d}</g>`).join('') : `<g id="i-${n}" class="dessin">${d}</g>${style.dessus?.(n) ?? ''}`
     return `<div><template shadowrootmode="open"><style>:host{display:grid;place-items:center;width:${CASE}px;height:${CASE}px}svg{width:262px;height:252px;overflow:visible;isolation:isolate}${COMMUN}${css}</style><svg viewBox="0 0 100 96"><defs>${style.defs ?? ''}</defs>${corps}</svg></template></div>`
   })

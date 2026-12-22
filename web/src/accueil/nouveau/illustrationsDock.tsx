@@ -25,5 +25,10 @@ export const OBJETS_DOCK: Readonly<Record<string, string>> = {
   'feuille': 'feuille',
 }
 
+/** Les ecrans neufs hors du menu qui ont leur propre objet : leur onglet le porte (plan/Onglets.tsx). */
+export const OBJETS_HORS_MENU: Readonly<Record<string, string>> = {
+  PROC_MODELES_COURRIERS: 'modele',
+}
+
 /** L'icone d'un bouton du dock ; un bouton inconnu prend la feuille. */
 export const IconeDock = ({ cle }: { cle: string }) => <Objet nom={OBJETS_DOCK[cle] ?? 'feuille'} classe="na-dessin" />

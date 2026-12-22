@@ -154,7 +154,7 @@ export function Reglages({ panneau, taille, changerTaille, icones, essai, essaye
     <>
       {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
       <div className="rig-voile-clic" onClick={() => geste('fermerPanneauTuiles')} onMouseDown={arreter}></div>
-      <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Réglages de l'accueil" onMouseDown={arreter}>
+      <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Apparence" onMouseDown={arreter}>
         <ApercusThemes panneau={panneau} geste={geste} />
         <ChoixIcones icones={icones} essai={essai} essayer={essayer} geste={geste} />
         <div className="na-options">

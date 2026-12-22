@@ -80,8 +80,9 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
                     {() => <AlertesAgent vue={chiffres.alertes!} geste={geste} />}
                   </Menu>
                 )}
-                <button type="button" className={'na-outil' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Réglages de l'accueil : thème, taille des textes, ancien accueil" aria-label="Réglages de l'accueil"
-                        aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="curseurs" classe="na-icone" /></button>
+                {/* « Apparence » en toutes lettres, avec une palette (22/12/2026, conv-3082) : les curseurs seuls ne disaient pas ce qu'ils reglent. */}
+                <button type="button" className={'na-outil na-outil--apparence' + (entete.panneauOuvert ? ' na-outil--ouvert' : '')} title="Thème, icônes, panneaux, taille des textes, ancien accueil"
+                        aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}><IconeMenu dessin="palette" classe="na-icone" />Apparence</button>
                 {entete.panneauOuvert && entete.panneau && <Reglages panneau={entete.panneau} taille={taille} changerTaille={changerTaille} icones={nouveau.icones} essai={essai} essayer={essayer} geste={geste} />}
                 <button type="button" className="na-outil" title="Signaler un défaut à Amitel (Ctrl Maj D)" aria-label="Signaler un défaut" onClick={() => demanderSignalement()} onMouseDown={arreter}><IconeMenu dessin="drapeau" classe="na-icone" /></button>
                 {entete.profil && <RondProfil profil={entete.profil} geste={geste} />}

@@ -230,6 +230,15 @@
   box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet);
 }
 .na-page .na-outil:is(:hover, .na-outil--ouvert) { background: var(--na-accent); color: var(--na-sur-accent); }
+/* « Apparence » : son nom a cote d'une palette dont les quatre taches portent les couleurs du theme. */
+.na-page .na-outil--apparence { display: flex; align-items: center; gap: calc(var(--na-u) * .45); width: auto; padding: 0 calc(var(--na-u) * .95) 0 calc(var(--na-u) * .7); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * 1.06 * var(--na-lettre)); color: var(--na-texte); }
+.na-outil--apparence .na-icone { width: calc(var(--na-u) * 1.5); height: calc(var(--na-u) * 1.5); color: var(--na-accent-texte); }
+.na-outil--apparence circle { fill: currentColor; stroke: none; }
+.na-outil--apparence circle:nth-of-type(1) { color: var(--na-relancer); }
+.na-outil--apparence circle:nth-of-type(2) { color: var(--na-reprendre); }
+.na-outil--apparence circle:nth-of-type(3) { color: var(--na-traiter); }
+.na-outil--apparence circle:nth-of-type(4) { color: var(--na-domaine-surv-texte); }
+.na-outil--apparence:is(:hover, .na-outil--ouvert) :is(.na-icone, circle) { color: inherit; }
 /* Les alertes adressees a l'agent (TRA-018, lot 3 du plan-78e3a1ea) : une cloche, le nombre de ses non lues dans la couleur de la plus
    grave (erreur, avertissement, information : les teintes « relancer », « reprendre », « traiter »), sa liste en dessous. */
 .na-page .na-cloche { position: relative; }
