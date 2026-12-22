@@ -14,6 +14,10 @@
 // LES AFFAIRES VERROUILLEES (TRA-007, plan « Reconstruction de RIG — phase 3 », lot 7) : la bascule « Affaires verrouillees » montre
 // les affaires qu'un agent tient et les libere (affaires/AffairesTenues.tsx) ; « Mon login » et « Inclure mes propres dossiers » valent
 // pour les deux listes.
+//
+// « MON LOGIN » PART DE L'AGENT CONNECTE (TRA-007 CA06, lot 36, 22/12/2026) : le pont le donne (EcranVerrous.MonLogin, tel que ses
+// demandes le portent ; la demonstration, son compte de depart). Rien n'est lu avant : la liste filtrerait sur un autre agent. Une
+// frappe arrivee avant la reponse est gardee.
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
@@ -64,7 +68,8 @@ export function societeEtObjet(nom: string): { societe: string; objet: string } 
 const NbColonnes = 5
 
 export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranVerrous) {
-  const [utilisateur, setUtilisateur] = useState('R. VILAIN')
+  // null tant que le pont n'a pas dit qui est connecte.
+  const [utilisateur, setUtilisateur] = useState<string | null>(null)
   const [moiCompris, setMoiCompris] = useState(false)
   // Les dossiers retenus par une demande (la liste d'origine), ou les affaires qu'un agent tient (TRA-007).
   const [voirAffaires, setVoirAffaires] = useState(false)
@@ -77,6 +82,13 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
   const [vue, setVue] = useState<VueVerrous | null>(null)
 
   useEffect(() => {
+    let perime = false
+    void appeler<string>('EcranVerrous.MonLogin').then((moi) => { if (!perime) setUtilisateur((u) => u ?? moi) })
+    return () => { perime = true }
+  }, [])
+
+  useEffect(() => {
+    if (utilisateur === null) return
     let perime = false
     void appeler<VueVerrous>('EcranVerrous.Verrouilles', utilisateur, moiCompris)
       .then((v) => { if (!perime) setVue(v) })
@@ -109,7 +121,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Mon login</span>
-          <input className="rig-saisie-champ__saisie" value={utilisateur}
+          <input className="rig-saisie-champ__saisie" value={utilisateur ?? ''}
                  onChange={(e) => setUtilisateur(e.target.value)} />
         </label>
 
@@ -147,7 +159,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
         </div>
       </aside>
 
-      {voirAffaires ? <AffairesTenues utilisateur={utilisateur} moiCompris={moiCompris} /> : (
+      {voirAffaires ? utilisateur !== null && <AffairesTenues utilisateur={utilisateur} moiCompris={moiCompris} /> : (
       <ListeModerne etiquette="Dossiers verrouilles">
         <EnteteListe titre="Dossiers verrouilles"
                      synthese={vue && <>{affiches.length}{' dossier(s)'}{affiches.length > 0 && <>{' · '}<b>{detenteurs}</b>{' detenteur(s) · plus ancien '}<b>{plusAncien} j</b></>}</>}

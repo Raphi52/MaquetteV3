@@ -90,6 +90,7 @@ const lectures = {
   'EcranArchivage.Dossiers': () => ({ ...lignesVides(), types: [], maxBordereau: 150 }),
   'EcranBodacc.Annonces': () => ({ annonces: [], total: 0, aujourdhui: date(), periode: '' }),
   'EcranTeletransmission.Flux': () => ({ flux: [], dernier: '' }),
+  'EcranVerrous.MonLogin': () => 'A. MARTIN',
   'EcranVerrous.Verrouilles': () => ({ ...lignesVides(), detenteurs: [] }),
   'EcranDepotsJud.DateDuJour': date,
   'EcranDepotsJud.Vue': lignesVides,

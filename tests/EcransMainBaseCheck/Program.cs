@@ -1198,6 +1198,34 @@ Exiger((await EcranVerrous.VerrouillesAsync(null, null, "R. VILAIN", false, jour
 Exiger((await EcranVerrous.VerrouillesAsync(client, GreffeAbsent, "R. VILAIN", false, jourVerrous)) is { Mode: "erreur", Lignes.Length: 0, Message: not null },
     "pont Verrous, greffe absent : le motif, AUCUNE ligne");
 
+// TRA-007 CA06 (lot 36 du plan « Reconstruction de RIG — phase 3 », 22/12/2026) : « Mon login » part de l'agent connecte, au format de
+// ses demandes. RIG v2 inscrit « POSTE/login[/MOTEUR] » (Demande.MajUtilisateur, Demande.cs:608-619) : le pont reconnait l'agent a son
+// login, quel que soit le poste, sans casse ; la V3 inscrit aussi « Prenom Nom » (EcritureRequisitions.cs:212), reconnu pour l'agent
+// de la session. 1909503 prend le format de RIG v2 le temps du controle.
+await Sql("UPDATE v2.DEMANDE SET DMND_NOM_UTILISATEUR = 'RIGAPP19/banc.moi/MOTEUR' WHERE DMND_ID_DMND = 1909503;");
+string[] DossiersVerrou(VueVerrous v) => [.. v.Lignes.Where(l => l.Nom.Contains("VERROU", StringComparison.Ordinal)).Select(l => l.Dossier)];
+var sansMoi = await EcranVerrous.VerrouillesAsync(client, Greffe, "BANC.MOI", false, jourVerrous);
+var avecMoi = await EcranVerrous.VerrouillesAsync(client, Greffe, "BANC.MOI", true, jourVerrous);
+var vuParUnTiers = await EcranVerrous.VerrouillesAsync(client, Greffe, "agent.tiers", false, jourVerrous);
+Exiger(DossiersVerrou(sansMoi).SequenceEqual(["B9V01", "B9V02", "D1909506"]) && DossiersVerrou(avecMoi).SequenceEqual(["B9V01", "B9V02", "B9V03", "D1909506"])
+       && vuParUnTiers.Lignes.Where(l => l.Nom.Contains("VERROU", StringComparison.Ordinal)).ToArray() is [{ Dossier: "B9V03", Utilisateur: "RIGAPP19/banc.moi/MOTEUR" }],
+    $"TRA-007 CA06 (pont) : la demande inscrite « RIGAPP19/banc.moi/MOTEUR » est a « BANC.MOI » : ecartee ({string.Join(",", DossiersVerrou(sansMoi))}), " +
+    "rendue par « Inclure mes propres dossiers », montree a un autre agent");
+await Sql("UPDATE v2.DEMANDE SET DMND_NOM_UTILISATEUR = 'banc.moi' WHERE DMND_ID_DMND = 1909503;");
+
+var sessionVerrous = new IdentiteAgent(StatutsIdentite.Admis, "banc.moi",
+    new AgentReconnu("Banc.Moi", "MARTIN", "Paul", "PMA", "M.", "Greffe", EstAmitel: false, EstAdministrateur: false, EstAssistance: false), null, null);
+Exiger(EcranVerrous.MonLoginDe(sessionVerrous) == "banc.moi" && EcranVerrous.MonLoginDe(null) == "R. VILAIN"
+       && EcranVerrous.Exemple(EcranVerrous.MonLoginDe(null), false).Lignes.All(l => l.Utilisateur != "R. VILAIN"),
+    "TRA-007 CA06 (pont) : « Mon login » part du compte Windows de l'agent admis ; sans agent (demonstration), la signature du compte de " +
+    "depart, « R. VILAIN », dont l'Exemple ecarte les verrous");
+Exiger(EcranVerrous.EstAMoi("RIGAPP19/banc.moi", "banc.moi", null) && EcranVerrous.EstAMoi("RIG v3/Banc.Moi", " banc.moi ", null)
+       && EcranVerrous.EstAMoi("Paul MARTIN", "banc.moi", sessionVerrous) && EcranVerrous.EstAMoi("Paul MARTIN", "paul martin", null)
+       && !EcranVerrous.EstAMoi("RIGAPP19/banc.moi2", "banc.moi", null) && !EcranVerrous.EstAMoi("Paul MARTIN", "agent.tiers", sessionVerrous)
+       && !EcranVerrous.EstAMoi("Paul MARTIN", "banc.moi", null) && !EcranVerrous.EstAMoi("", "", null) && !EcranVerrous.EstAMoi("RIGAPP19/x", "", null),
+    "TRA-007 CA06 (pont) : a moi = la valeur entiere, ou le login de « POSTE/login », ou le nom affiche de l'agent de la session ; pas un " +
+    "autre login, pas le nom affiche d'une session absente ou d'un autre nom tape, et un « Mon login » vide n'est personne");
+
 // ============================================================ 10 bis. LES TACHES D'UN AGENT (LectureTaches.cs, conv-2689)
 // Le widget « Mes tâches du jour » de l'accueil : les demandes de l'agent de la session (DMND_ID_UTLST) qui attendent un geste. Les dates
 // suivent le jour : la route compte depuis aujourd'hui. Identifiants : 1 910 000 a 1 910 099.
