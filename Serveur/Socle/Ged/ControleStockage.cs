@@ -107,11 +107,13 @@ internal static class ControleStockage
         var gedRig = await GedGreffe.TableAsync(cn, tx, "v2.GED_RIG", ct);
         var anomalies = new List<AnomalieGed>();
         int lus = 0, presents = 0, lisibles = 0, dernier = depuis;
+        // d.Numero est nvarchar (SED-900), GDRG_NUM_DOCUMENT varchar : sans CONVERT, la base convertit la colonne V2 et parcourt toute la GED
+        // pour chaque document (Clustered Index Scan, mesure au lot 33) ; converti, le numero se cherche par la cle (Seek).
         await using (var cmd = new SqlCommand($"""
             SELECT TOP (@plafond) d.Id, d.Numero, d.Libelle, d.Extension, d.Empreinte, d.BaseVidiged, d.GuidVidiged, g.Trouve, g.Fichier, g.NomFichier
             FROM sed.DocumentGed AS d
             {(gedRig
-                ? "OUTER APPLY (SELECT TOP (1) 1 AS Trouve, CONVERT(varbinary(max), x.GDRG_FICHIER) AS Fichier, ISNULL(x.GDRG_NOM_FICHIER, '') AS NomFichier FROM v2.GED_RIG AS x WHERE x.GDRG_NUM_DOCUMENT = d.Numero ORDER BY x.GDRG_ID_GED_RIG DESC) AS g"
+                ? "OUTER APPLY (SELECT TOP (1) 1 AS Trouve, CONVERT(varbinary(max), x.GDRG_FICHIER) AS Fichier, ISNULL(x.GDRG_NOM_FICHIER, '') AS NomFichier FROM v2.GED_RIG AS x WHERE x.GDRG_NUM_DOCUMENT = CONVERT(varchar(50), d.Numero) ORDER BY x.GDRG_ID_GED_RIG DESC) AS g"
                 : "OUTER APPLY (SELECT CAST(NULL AS int) AS Trouve, CAST(NULL AS varbinary(max)) AS Fichier, '' AS NomFichier) AS g")}
             WHERE d.Id > @depuis
             ORDER BY d.Id

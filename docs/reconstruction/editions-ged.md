@@ -150,3 +150,15 @@ document), `PROC_GED_LIER_DJ\PROC_GED_LIER_DJ.cs` et `ETP_DJ_LINK_DOC\OPE_DJ_LIN
 | Coexistence | la recopie V3 → V2 ne porte ni `sed.*` ni `v2.VIDIGED_*` ni `v2.GED_RIG` (décision du lot 10) : en coexistence, un document rangé, classé ou lié par la V3 n'atteint pas RIG v2 |
 | Heure des gestes : `DateTime.Now` du serveur | comme les autres routes du socle ; l'horloge du greffe (`HorlogeGreffe`, lot 17) n'est pas encore dans main |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; la reprise des **fichiers** encore dans VidiGED (ses bases et ses supports ne sont pas joignables d'ici : la reprise les range « dans VidiGED » et le contrôle les nomme) |
+
+## Au modèle neuf (lot 33, 22/12/2026)
+
+`SED-009_ged-greffe.sql` est jouée, donc figée : `Base\migrations\SED-900_regles-modele.sql` passe `sed.DocumentGed` (9 colonnes),
+`sed.ControleGed` (2) et `sed.AnomalieGed` (2) aux règles du modèle neuf (`docs\reconstruction\modele-v3\regles.md`, R1) : `varchar(n)` →
+`nvarchar(n)`, `datetime` → `datetime2(3)`, lignes en place gardées. `UQ_DocumentGed_Numero`, `IX_DocumentGed_Entite`,
+`IX_DocumentGed_Source`, `CK_DocumentGed_Origine` et `CK_AnomalieGed_Nature` sont défaits puis refaits sous le même nom.
+Code suivi : le contrôle du stockage (`Serveur\Socle\Ged\ControleStockage.cs`) cherche le fichier par `CONVERT(varchar(50), d.Numero)`.
+Mesuré sur le SQL de dev : comparé tel quel, le numéro `nvarchar` fait convertir `GDRG_NUM_DOCUMENT` (`varchar`) et parcourir toute
+`v2.GED_RIG` pour chaque document (« Clustered Index Scan ») ; converti, il se cherche par la clé (« Seek »). Les autres jointures
+cherchent dans `sed.DocumentGed` et gardent son index. Preuves : `.\tests.ps1 ModeleV3Check` vert ; `.\tests.ps1 EditionsGedCheck` vert
+(SED-011 CA01 : 8 documents présents retrouvés dans `v2.GED_RIG`).

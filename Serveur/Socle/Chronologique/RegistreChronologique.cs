@@ -395,8 +395,8 @@ internal static class RegistreChronologique
         {
             cmd.Parameters.AddWithValue("@rang", m.Rang);
             cmd.Parameters.AddWithValue("@numero", m.Numero);
-            cmd.Parameters.Add(new SqlParameter("@du", System.Data.SqlDbType.DateTime) { Value = m.Du });
-            cmd.Parameters.Add(new SqlParameter("@au", System.Data.SqlDbType.DateTime) { Value = m.Au });
+            cmd.Parameters.Add(new SqlParameter("@du", System.Data.SqlDbType.DateTime2) { Value = m.Du });
+            cmd.Parameters.Add(new SqlParameter("@au", System.Data.SqlDbType.DateTime2) { Value = m.Au });
             cmd.Parameters.AddWithValue("@premier", (object?)m.Premier ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@dernier", (object?)m.Dernier ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@formalites", m.Formalites);
@@ -409,7 +409,7 @@ internal static class RegistreChronologique
             cmd.Parameters.AddWithValue("@suite", (object?)m.SuiteDe ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@signature", signature);
             cmd.Parameters.AddWithValue("@cle", idCle);
-            cmd.Parameters.Add(new SqlParameter("@le", System.Data.SqlDbType.DateTime) { Value = m.CertifieLe });
+            cmd.Parameters.Add(new SqlParameter("@le", System.Data.SqlDbType.DateTime2) { Value = m.CertifieLe });
             cmd.Parameters.AddWithValue("@par", m.CertifiePar);
             id = (int)(await cmd.ExecuteScalarAsync(ct))!;
         }
@@ -421,7 +421,7 @@ internal static class RegistreChronologique
             cmd.Parameters.AddWithValue("@i", f.Id);
             cmd.Parameters.AddWithValue("@r", id);
             cmd.Parameters.AddWithValue("@n", (object?)f.Numero ?? DBNull.Value);
-            cmd.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.DateTime) { Value = f.Date });
+            cmd.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = f.Date });
             cmd.Parameters.AddWithValue("@ra", f.Rattrapee);
             await cmd.ExecuteNonQueryAsync(ct);
         }
