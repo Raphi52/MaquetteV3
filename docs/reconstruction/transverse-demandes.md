@@ -159,3 +159,12 @@ D2635600002, créée le même jour par le pli A2635600002 (`transverse-arrivees.
 Base relue en lecture seule : `DMND_DATE_MODIFICATION` de D2635600002 à 04:50, journal des gestes 31491 « a modifie {nom: "parcours lot 31
 GRILLE CONSEIL"} ». Observé, non tranché ici : la session de création par le pli reste « en cours », sans fin, dans le rapport (à comparer
 au rapport de RIG v2 d'une demande née d'un pli).
+
+## Au modèle neuf (lot 33, 22/12/2026)
+
+`TRA-021_interruptions.sql` est jouée, donc figée : `Base\migrations\TRA-900_regles-modele.sql` passe `tra.Interruption.NumeroDemande`
+(`varchar(11)`) et `Agent` (`varchar(35)`) en `nvarchar` (`docs\reconstruction\modele-v3\regles.md`, R1), lignes en place gardées. Le code
+suit : dans `GestesDemande.InterrompreAsync`, `@numero` et `@agent`, qui ne visent que `tra.Interruption`, passent en `NVarChar` ;
+`@maintenant` reste `DateTime`, il écrit aussi `v2.DEMANDE`. La clé `tra.Interruption.IdDemande` (le numéro de la demande dans RIG v2, sans
+clé étrangère possible tant qu'elle est en `v2`) est inscrite avec sa raison dans `Refonte.ClesSansIdentite` de `tests\ModeleV3Check`.
+Preuves : `.\tests.ps1 ModeleV3Check` vert ; `.\tests.ps1 TransverseDemandesCheck` vert.

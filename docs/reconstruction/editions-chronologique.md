@@ -152,3 +152,19 @@ telle quelle. Une lettre pas encore facturée disparaissait avec ses frais.
 | **Pas d'écran** : le processus REGR est absent de la V3 (`couverture-v2/ecrans.md:863`) | les routes sont prêtes ; l'écran « Registres du RCS » reste à faire (« à maquetter » ou non : carnet absent) |
 | La garde des lettres **à facturer** dans la purge | RIG v2 les effaçait ; c'est la story elle-même. Une demande gardée passe à T comme les autres gardes de RIG v2 (écart 1 de `editions-exploitation.md`) |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; une signature Oodrive |
+
+## Au modèle neuf (lot 33, 22/12/2026)
+
+`SED-018_registre-chronologique.sql` est jouée, donc figée : `Base\migrations\SED-900_regles-modele.sql` passe
+`sed.RegistreChronologique` (10 colonnes) et `sed.FormaliteRegistre` (2) aux règles du modèle neuf
+(`docs\reconstruction\modele-v3\regles.md`, R1 et R4) : `varchar(n)` → `nvarchar(n)`, `datetime` → `datetime2(3)`, et la clé étrangère
+vers `soc.CleSignature` reçoit son index (`IX_RegistreChronologique_IdCle`). `UQ_RegistreChronologique_Numero` et
+`CK_RegistreChronologique_Periode` sont refaits sous le même nom ; les déclencheurs d'inaltérabilité ne jouent pas (un `ALTER COLUMN`
+n'écrit pas de ligne). **Un registre déjà certifié reste vérifiable** : `datetime2(3)` garde la valeur que .NET lit d'un `datetime`
+(au millième), donc les bornes, les dates des formalités, la pré-image et sa signature sont inchangées. Mesuré sur une base jetable
+remplie avant la conversion (dates à .003, .007, .997, textes accentués, 25 statistiques automatiques) : relevé .NET de chaque valeur des
+tables `sed` et `tra` identique avant et après ; catalogue identique hormis les types et les deux index. Le code suit : `@du`, `@au`,
+`@le`, `@d` de `RegistreChronologique.InsererAsync` passent de `SqlDbType.DateTime` à `DateTime2`. La clé `sed.FormaliteRegistre.IdInscription`
+(le numéro de l'inscription dans RIG v2, sans clé étrangère possible tant qu'elle est en `v2`) est inscrite avec sa raison dans
+`Refonte.ClesSansIdentite` de `tests\ModeleV3Check`. Preuves : `.\tests.ps1 ModeleV3Check` vert ; `.\tests.ps1 EditionsChronologiqueCheck`
+vert (SED-018 CA02 : le registre suivant commence à la fin exacte du précédent, au millième).

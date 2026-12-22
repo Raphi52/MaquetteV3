@@ -140,3 +140,12 @@ Mail\EmailModel.cs` (la signature), `RIG\EXE\Accueil\PROC_PoolEdition\OPE_POOL.c
 | Coexistence | la recopie V3 → V2 ne porte pas `v2.DEMANDE_EDITION_EMAIL` (décision du lot 10) : en coexistence, RIG v2 et la V3 envoient chacun la file de leur propre base ; à trancher au passage d'un greffe |
 | Heure des gestes : `DateTime.Now` du serveur | l'horloge du greffe (`HorlogeGreffe`, lot 17) n'est pas encore dans main |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; un envoi réel par le serveur de messagerie et la publication sur le partage web d'Amitel |
+
+## Au modèle neuf (lot 33, 22/12/2026)
+
+`SED-008_envois-documents.sql` est jouée, donc figée : `Base\migrations\SED-900_regles-modele.sql` passe `sed.CourrielDocument` aux règles
+du modèle neuf (`docs\reconstruction\modele-v3\regles.md`, R1 et R4), lignes en place gardées : `EnvoyeLe` `datetime` → `datetime2(3)`,
+`Agent` `varchar(80)` → `nvarchar(80)`, et la clé étrangère vers `soc.CourrielEnvoye` reçoit son index (`IX_CourrielDocument_IdCourriel`).
+Code inchangé : `EnvoiDesDocuments` écrit ce lien par `AddWithValue` (texte en `nvarchar` ; l'instant au 1/300 s comme avant, aucune
+requête ne compare `EnvoyeLe`). Preuves : `.\tests.ps1 ModeleV3Check` vert, plus aucun écart `sed`/`tra` (rouge sans la migration :
+38 types, 2 index) ; `.\tests.ps1 EditionsEnvoiCheck` vert.

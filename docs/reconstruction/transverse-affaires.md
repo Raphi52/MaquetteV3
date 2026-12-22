@@ -69,6 +69,7 @@ Sources V2 lues : `D:\RigApplication\Source` ; en lecture seule sur `SQL-DEV\DEV
 | CA03 | Aucune cochée ou déjà libre : refus, rien d'écrit ; une déjà libre parmi d'autres : les autres sont libérées, elle est signalée | `FrmLibereAffaire.frm:149-179` |
 | CA04 | Sans `LIBAFFAIRE`, rien n'est libéré ; la liste se lit sans fonction | `FormRigClientAccueil.cs:1946` |
 | CA05 | À l'écran : la bascule « Affaires verrouillées » de « Dossiers verrouillés » liste, « Libérer » libère et la liste relue ne la montre plus ; un refus s'affiche | — |
+| CA06 | À l'écran : « Mon login » part de l'agent connecté, tel que ses demandes le portent (son compte Windows ; « POSTE/login » et son nom affiché reconnus) ; ses verrous et ses affaires tenues sont écartés tant que « Inclure mes propres dossiers » est éteint ; il peut taper un autre nom (lot 36, à recaler sur le carnet) | `Demande.MajUtilisateur` (`Demande.cs:608-619`) |
 
 ### TRA-008 — chercher un dossier, une affaire ou une instance depuis n'importe quel écran
 
@@ -147,11 +148,60 @@ n'a pas `LIBAFFAIRE`). Images relues :
 
 - « Dossiers verrouillés » ouvre avec le filtre « Mon login : R. VILAIN » quel que soit l'agent (vu pour `adminjouguet` et
   `arthur.lepley`) : valeur écrite en dur, `web\src\ecrans\EcranVerrous.tsx:67` (`useState('R. VILAIN')`, depuis le 18/11). « Inclure mes
-  propres dossiers » écarte donc les verrous de R. VILAIN, pas ceux de l'agent. Le login de la session est attendu à sa place.
+  propres dossiers » écarte donc les verrous de R. VILAIN, pas ceux de l'agent. Le login de la session est attendu à sa place. **Corrigé au lot 36** (section suivante).
 - La palette, **sans texte tapé**, liste « À traiter maintenant » des demandes de la démonstration (004151 « Depot de bilan - TRANSNORD
   SA », « Raphael a validé… ») même branchée au serveur : `Pont\PlanTravail.cs:1360-1368` ajoute `FondsDemo` au fonds lu (commentaire :
   « la démonstration reste l'affaire cherchée par défaut »). Dès qu'on tape, les résultats sont ceux de la base. À trancher : retirer la
   démonstration quand le serveur répond.
+
+## « Mon login » part de l'agent connecté (lot 36, 22/12/2026 — TRA-007 CA06)
+
+Objection du juge final : `web\src\ecrans\EcranVerrous.tsx:67` démarrait sur `useState('R. VILAIN')` (reste de la maquette `47e04add`).
+« Inclure mes propres dossiers » et les affaires tenues écartaient donc les verrous de R. VILAIN, quel que soit l'agent.
+
+- **Le format de « Détenu par »** (`DMND_NOM_UTILISATEUR`, lu par `Serveur\Socle\EcransMain\LectureVerrous.cs`) : RIG v2 y écrit
+  « POSTE/login » ou « POSTE/login/MOTEUR » (`Demande.MajUtilisateur`, `Demande.cs:608-619`), la V3 aussi par `AuteurV2`
+  (`DemandeClotureeV2`, `GestesDemande`). Base de dev lue le 22/12 : `RIGAPP19/berger`, `PCKPOZEHOUEW11/andre.kpozehoue`,
+  `RIGAPP2/amiservice/MOTEUR`, `ADMIN ADMINISTRATEUR`… ; aucune valeur au format « R. VILAIN », qui est celui de la démonstration
+  (`CompteRig.Signature`).
+- **Le pont** (`Pont\EcranVerrousBase.cs`) : `EcranVerrous.MonLogin` (nouveau) rend le compte Windows de l'agent admis
+  (`IdentiteAgent.Compte`, même règle que `Accueil.Signature`) ; sans agent (démonstration), la signature du compte de départ,
+  `JeuDemo.Comptes[0].Signature` = « R. VILAIN », celle que `Exemple` compare, comme avant. `EstAMoi` : une demande est à
+  « Mon login » si sa valeur entière l'égale, si son login (après le poste) l'égale, ou si elle porte le nom affiché de l'agent de la
+  session ; sans casse ; un « Mon login » vide n'est personne. Les affaires tenues comparaient déjà au compte
+  (`AffaireVerrouillee.Compte`) : inchangé. Le widget « Ouverts par un collègue » de l'accueil passe par le même calcul
+  (`Pont\WidgetsAccueil.cs`, avec `Accueil.Signature`) : il écarte désormais aussi les demandes « POSTE/login » de l'agent.
+- **L'écran** : le champ part vide et rien n'est lu avant la réponse du pont (la liste filtrerait sur un autre agent) ; une frappe
+  arrivée avant est gardée ; l'agent peut taper un autre nom. Les quatre autres tests qui montent l'écran (`PanneauxProcedures`,
+  `PanneauxVues`, `affaires\AffairesTenues`, `racine`) répondent à `EcranVerrous.MonLogin` ; `AffairesTenues.test.tsx` attendait
+  « R. VILAIN ».
+
+| Preuve | Résultat |
+|---|---|
+| `web\src\ecrans\EcranVerrous.test.tsx`, « TRA-007 CA06 : l'agent connecté « A. MARTIN » voit son nom dans « Mon login » et ses propres verrous écartés » (ses affaires tenues au même nom, un autre nom tapé), plus « une frappe arrivée avant la réponse du pont est gardée » | 16/16 verts ; contre-épreuve `useState('R. VILAIN')` remis : rouge, `expected 'R. VILAIN' to be 'A. MARTIN'` |
+| `.\tests.ps1 EcransMainBaseCheck -Detail`, 3 contrôles « TRA-007 CA06 (pont) » : la demande `RIGAPP19/banc.moi/MOTEUR` écartée pour `BANC.MOI`, rendue par la bascule, montrée à un autre agent ; `MonLoginDe` ; `EstAMoi` et ses jumeaux refusés | 0 ; contre-épreuve (ancienne comparaison, valeur entière seule) : 1 échec, B9V03 non écartée |
+| `.\tests.ps1 TransverseAffairesCheck` ; `AlertesCheck` ; `PlanTravailCheck` | 0 ; 0 ; 0 |
+| `.\compiler.ps1` ; `npx vitest run` (web) | 0 ; 175 fichiers, 2 321 tests verts |
+
+**Captures** : `.\verifier-copie.ps1 -Compte adminsenez -Fil conv-947 -Id run-run-12003aa96f45-1 -Theme clair`, puis `-Theme sombre`
+(copie du lot 36 ; bureau caché, `RIGV3_ETAT` copié ; `adminsenez` pris dans `GET /socle/3801/comptes` : id 232, service Amitel,
+actif ; pas `arthur.lepley`). « Dossiers verrouillés » ouvert depuis le widget « Ouverts par un collègue », « Filtres » déplié :
+[clair](captures/lot36-verrous-mon-login-clair.png), [sombre](captures/lot36-verrous-mon-login-sombre.png) — champ « Mon login » =
+`adminsenez`, étiquette « Mon login : adminsenez », « Inclure mes propres dossiers » éteint, « Aucun dossier n'est retenu par un
+autre poste » (la base de dev n'a aucune demande en cours ou W/I/N liée le 22/12).
+
+Ce qui s'est passé pendant les captures : REF-002, PCOL-002 et RCS-002 retirent des tables, la copie a donc eu son propre jeu de
+bases. Le SQL de dev était saturé (4 096 Mo sur 4 096, 72 bases `rigv3_banc_*`) : le complément et l'import de `donnees-dev.ps1`
+attendaient sans fin une mémoire de 338 Mo sur 312 accordables (`RESOURCE_SEMAPHORE`). Seules les sessions de mon
+`RigV3.Repetition.exe` ont été arrêtées ; le repli prévu (`Outils\Repetition\DonneesDev.cs:278-282` et `:327-330`) a ouvert le
+jeu en place tel quel.
+
+À valider (règle 6), non corrigé ici :
+
+- La V3 écrit `DMND_NOM_UTILISATEUR` sous deux formes : « POSTE/login » comme RIG v2 (`AuteurV2`), ou « Prénom Nom » (`NomAffiche` :
+  `EcritureRequisitions.cs:212`, `CreationV2.cs:418`, `EditionsV2.cs:82`, `PlisArrivee.cs:293`…). `EstAMoi` reconnaît les deux.
+- En démonstration, le champ part du compte de départ (rvilain). Il ne suit pas le login choisi dans le sélecteur : `Accueil.LoginCourant`
+  est propre à la fenêtre, alors que le pont des écrans est statique. C'était déjà le cas avant ce lot.
 
 ## Ce qui ne se fait pas depuis ce poste
 
