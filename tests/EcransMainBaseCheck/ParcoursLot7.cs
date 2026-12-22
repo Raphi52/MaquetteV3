@@ -190,7 +190,13 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             var sansGuichet = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Terminer", V(null));
             Exiger(sansGuichet.Message == EcritureRequisitions.SansGuichet && sansGuichet.NbPanier == 1,
                 $"pont Requisitions, Terminer sans « Guichet » : le refus du serveur, le panier reste (« {sansGuichet.Message} »)");
-            await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "BasculerCritere", V("CritGuichet"));
+            var guichet = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "BasculerCritere", V("CritGuichet"));
+            // Le programme ferme puis rouvert (plan-faba250a, lot 7) : le panier revient, la societe RELUE en base, et c'est lui qui se termine.
+            var garde = JsonSerializer.SerializeToElement(guichet.Saisie ?? new(new { }), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            EcranRequisitions.Fermer(vue.Session);
+            vue = await EcranRequisitions.RouvrirAsync(Client, Greffe, garde);
+            Exiger(vue.NbPanier == 1 && vue.Panier.SequenceEqual(guichet.Panier) && vue.Articles?.NbHistorique == 1 && vue.Criteres.Guichet && vue.ModeResultats == "serveur",
+                $"pont Requisitions rouvert : le panier, relu en base, et la case « Guichet » reviennent ({vue.NbPanier} commande(s), « {vue.Message} »)");
             var fin = await EcranRequisitions.AgirAsync(Client, Greffe, vue.Session, "Terminer", V(null));
             Exiger(fin.Message.StartsWith("Votre commande est terminée", StringComparison.Ordinal) && fin.Message.Contains("commande HISTO x1", StringComparison.Ordinal)
                    && fin.Message.Contains("CHISTO_1_IMP x1", StringComparison.Ordinal) && fin.NbPanier == 0,

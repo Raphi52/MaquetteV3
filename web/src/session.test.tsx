@@ -6,8 +6,9 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { Saisie, useSession, type PontDeSession, type VueDeSession } from './session'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { Saisie, useSession, type PontDeSession, type SaisieDeSession, type VueDeSession } from './session'
+import { programme } from './test/programme-rouvert'
 
 afterEach(cleanup)
 
@@ -31,6 +32,7 @@ function pontManuel() {
   const enAttente: Array<{ geste: string; valeur: unknown; repondre: (v: VueTest) => void }> = []
   const pont: PontDeSession<VueTest> = {
     ouvrir: vi.fn(async () => ({ session: 's1', texte: 'ouvert' })),
+    rouvrir: vi.fn(async () => ({ session: 's1', texte: 'rouvert' })),
     agir: vi.fn((_session: string, geste: string, valeur: unknown) =>
       new Promise<VueTest>((repondre) => { enAttente.push({ geste, valeur, repondre }) })),
     fermer: vi.fn(async () => undefined),
@@ -79,6 +81,7 @@ describe('useSession', () => {
     let ouvrir: (v: VueTest) => void = () => {}
     const pont: PontDeSession<VueTest> = {
       ouvrir: () => new Promise<VueTest>((r) => { ouvrir = r }),
+      rouvrir: vi.fn(),
       agir: vi.fn(),
       fermer: vi.fn(async () => undefined),
     }
@@ -86,6 +89,79 @@ describe('useSession', () => {
     unmount()
     await act(async () => { ouvrir({ session: 'tardive', texte: 'x' }) })
     expect(pont.fermer).toHaveBeenCalledWith('tardive')
+  })
+})
+
+describe('une session rouverte avec ce que l\'agent avait rempli', () => {
+  /** Une session dont le texte pose est la saisie ; « Enregistrer » la finit, « Refuser » non. */
+  function pontQuiGarde() {
+    let texte = ''
+    const saisie = (): SaisieDeSession | null => (texte === '' ? null : { rempli: { texte }, ou: { ligne: 3 } })
+    const vue = () => ({ session: 's1', texte: texte || 'vide', saisie: saisie() })
+    const pont: PontDeSession<VueTest> = {
+      ouvrir: vi.fn(async () => { texte = ''; return vue() }),
+      rouvrir: vi.fn(async (r: SaisieDeSession) => { texte = (r.rempli as { texte: string }).texte; return vue() }),
+      agir: vi.fn(async (_s: string, geste: string, valeur: unknown) => {
+        if (geste === 'Poser') texte = valeur as string
+        if (geste === 'Enregistrer') texte = ''
+        return vue()
+      }),
+      fermer: vi.fn(async () => undefined),
+      ecrit: (geste) => geste === 'Enregistrer',
+      finit: (geste) => geste === 'Enregistrer',
+    }
+    return pont
+  }
+  function Ecran({ pont }: { pont: PontDeSession<VueTest> }) {
+    const [vue, geste, reprise] = useSession(pont)
+    return <div data-saisie-tenue=""><p data-testid="texte">{vue?.texte}</p><p data-testid="reprise">{String(reprise)}</p>
+      {['Poser', 'Refuser', 'Enregistrer'].map((g) => <button key={g} onClick={() => geste(g, 'a')}>{g}</button>)}</div>
+  }
+  const lu = (texte: string) => waitFor(() => expect(screen.getByTestId('texte').textContent).toBe(texte))
+
+  it('sans saisie, elle s\'ouvre comme avant et rien n\'est garde', async () => {
+    const pont = pontQuiGarde()
+    const poste = programme(<Ecran pont={pont} />)
+    poste.ouvrir({})
+    await lu('vide')
+    poste.ouvrir({})
+    await lu('vide')
+    expect(pont.ouvrir).toHaveBeenCalledTimes(2)
+    expect(pont.rouvrir).not.toHaveBeenCalled()
+    expect(screen.getByTestId('reprise').textContent).toBe('false')
+  })
+
+  it('la saisie et l\'endroit ou il en etait reviennent ; un refus les garde, l\'enregistrement les efface', async () => {
+    const pont = pontQuiGarde()
+    const poste = programme(<Ecran pont={pont} />)
+    poste.ouvrir({})
+    await lu('vide')
+    fireEvent.click(screen.getByText('Poser'))
+    await lu('a')
+    poste.ouvrir({})
+    await lu('a')
+    expect(pont.rouvrir).toHaveBeenCalledWith({ rempli: { texte: 'a' }, ou: { ligne: 3 } })
+    expect(screen.getByTestId('reprise').textContent).toBe('true')
+    fireEvent.click(screen.getByText('Refuser'))
+    await lu('a')
+    expect(poste.garde()).not.toBeNull()
+    fireEvent.click(screen.getByText('Enregistrer'))
+    await lu('vide')
+    expect(poste.garde()).toBeNull()
+  })
+
+  it('un enregistrement parti sans reponse est dit a la session rouverte', async () => {
+    const pont = pontQuiGarde()
+    const poste = programme(<Ecran pont={pont} />)
+    poste.ouvrir({})
+    await lu('vide')
+    fireEvent.click(screen.getByText('Poser'))
+    await lu('a')
+    vi.mocked(pont.agir).mockImplementation(() => new Promise(() => {}))   // le programme se ferme avant la reponse
+    fireEvent.click(screen.getByText('Enregistrer'))
+    poste.ouvrir({})
+    await lu('a')
+    expect(pont.rouvrir).toHaveBeenCalledWith({ rempli: { texte: 'a' }, ou: { ligne: 3 }, envoi: 'Enregistrer' })
   })
 })
 

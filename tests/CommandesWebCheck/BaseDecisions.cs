@@ -122,6 +122,16 @@ internal static partial class BancAutomate
         }
         finally { EcranCommandesWeb.Fermer(ecran.Session); }
 
+        // LE PROGRAMME FERME PUIS ROUVERT (plan-faba250a, lot 7) : une commande que son ouverture valide d'office ne l'est JAMAIS par la reprise.
+        await Ajouter(3190539, "CNF");
+        JsonElement Reprise(object saisie) => JsonSerializer.SerializeToElement(saisie, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        var reprise = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(new { rempli = new { commande = new { id = 3190539, bande = "MettreEnAttente", motif = "a relire" } },
+            ou = new { commande = 3190539 } }));
+        exiger(reprise.Panneau is { Id: 3190539, Pied.Bande.MotifSaisi: "a relire" } && await Pieces(3190539) == "A|:",
+            $"reprise : rien n'est validé d'office ({await Pieces(3190539)}, « {reprise.Message?.Texte} »)");
+        EcranCommandesWeb.Fermer(reprise.Session);
+        await Sql("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190539");
+
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         int idAgent = int.Parse(await valeur($"SELECT Id FROM soc.Compte WHERE IdV2={IdV2Agent}"));

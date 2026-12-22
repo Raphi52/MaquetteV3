@@ -336,6 +336,8 @@ public sealed partial class SessionCommandesWeb
     {
         ChoixGuichet.Remove(id);
         CiblesGuichet.Remove(id);
+        FamillesGuichet.Remove(id);
+        OublierPreparation(id);
     }
 
     /// <summary>
@@ -387,8 +389,7 @@ public sealed partial class SessionCommandesWeb
         }
         foreach (var c in SaisieDe(affichee))
         {
-            ChoixGuichet.Remove(c.Id);
-            CiblesGuichet.Remove(c.Id);
+            Oublier(c.Id);
         }
         SaisiesGuichet.Remove(affichee.Reference);
         Selection = null;

@@ -35,8 +35,10 @@ let dernierId = 0
 /** La fiche ouverte compte, pas le numero de l'ouverture : la meme fiche rouverte retrouve sa saisie. */
 function contexteDe(proc: ProcVue): string {
   const o = proc.ecran.ouverture
-  // Le groupe du menu n'est qu'un filtre pose sur la liste, et son numero ne se retrouve pas d'un demarrage a l'autre.
-  return o ? `${o.groupe}\u0000${o.id}` : cleDeLEcran({ ...proc, ecran: { ...proc.ecran, groupe: null } })
+  // Le groupe du menu n'est qu'un filtre pose sur la liste. Son numero et celui de la session du traitement en lot, neuve a chaque
+  // ouverture, ne se retrouvent pas d'un demarrage a l'autre.
+  const lot = proc.ecran.lot && { ...proc.ecran.lot, session: '' }
+  return o ? `${o.groupe}\u0000${o.id}` : cleDeLEcran({ ...proc, ecran: { ...proc.ecran, groupe: null, lot } })
 }
 
 const ouvertureDe = ({ ecran }: ProcVue) => `${ecran.ouverture?.numero ?? ''}@${ecran.groupe?.numero ?? ''}`
