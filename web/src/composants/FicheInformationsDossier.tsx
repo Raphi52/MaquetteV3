@@ -21,6 +21,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
 import { appeler } from '../pont'
+import { Reprise } from '../plan/Reprise'
 import { Saisie } from '../session'
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
@@ -41,6 +42,8 @@ export interface VerrouFicheVue {
   } | null
   message?: string
   erreur?: string
+  /** Ce que l'agent lit d'une modification gardee : revenue, corrigee entre-temps, ou empechee. */
+  reprise?: string | null
 }
 
 export interface PasFriseVue {
@@ -165,6 +168,8 @@ export interface ProprietesFicheInformationsDossier {
 }
 
 type Geste = (geste: string, valeur?: unknown) => void
+/** Une frappe dans une case pas encore quittee : le C# la retient et la garde, sans redessiner la fiche. */
+type Frappe = (cle: string, valeur: string) => void
 
 function signaler(erreur: unknown): void {
   console.error('[pont] appel en echec', erreur)
@@ -242,6 +247,8 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
   const lecture = vue?.duGreffe ? `${vue.frise?.page} ${vue.remplissage?.choix} ${vue.filtre}` : ''
   useLayoutEffect(() => { if (lecture !== '' && corps.current) corps.current.scrollTop = 0 }, [lecture])
   if (vue === null) return null
+  const frapper: Frappe | undefined = vue.verrou?.enEdition && !envoi
+    ? (cle, valeur) => { appeler<void>('FicheInformationsDossier.Frapper', session, cle, valeur).catch(signaler) } : undefined
 
   return (
     <>
@@ -285,6 +292,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         {envoi && <div role="status">Transmission en cours…</div>}
         {erreur && <div role="alert">Geste non confirmé. Relisez la fiche avant de réessayer.</div>}
         {vue.verrou?.erreur && <div role="alert">{vue.verrou.erreur}</div>}
+        <Reprise texte={vue.verrou?.reprise} repartir={() => geste('repartirAVide')} className="rig-reprise--dans" />
         {vue.verrou?.message && <div role="status">{vue.verrou.message}</div>}
         {vue.verrou?.demande && (
           <section aria-label="Demande de modification" style={{ overflowWrap: 'anywhere' }}>
@@ -392,9 +400,9 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         {vue.guide !== null ? (
           vue.guide.vide
             ? <div className="rig-guidee__vide">Cette étape n'a aucun champ à saisir.</div>
-            : <Guidee guide={vue.guide} geste={geste} focusRendu={focusRendu} />
+            : <Guidee guide={vue.guide} geste={geste} frapper={frapper} focusRendu={focusRendu} />
         ) : vue.sections.map((bloc) => bloc.lignes.length > 0 ? (
-          <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={envoi || vue.lectureSeule} geste={geste} />
+          <LignesDuBloc key={bloc.s} bloc={bloc} toutes={vue.filtre !== ''} lectureSeule={envoi || vue.lectureSeule} geste={geste} frapper={frapper} />
         ) : (
           <details key={bloc.s} className="rig-infos__section" open>
             <summary className="rig-infos__titre">
@@ -404,7 +412,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
             </summary>
             <div className="rig-champs">
               {bloc.champs.map((c) => (
-                <CaseChamp key={vue.duGreffe ? c.cle + String(vue.lectureSeule) : c.c} champ={c}>
+                <CaseChamp key={vue.duGreffe ? c.cle + String(vue.lectureSeule) : c.c} champ={c} frapper={frapper}>
                   {vue.duGreffe && estLongue(c.valeur) ? (
                     <SaisieLongue valeur={c.valeur} readOnly={envoi || vue.lectureSeule || !!c.protege} changer={(texte) => geste('saisir', { s: bloc.s, c: c.c, valeur: texte })} />
                   ) : (
@@ -422,9 +430,10 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
 }
 
 /** Un champ : son libelle, sa case, et sa cle au survol. */
-function CaseChamp({ champ: c, children }: { champ: ChampFicheVue, children: ReactNode }) {
+function CaseChamp({ champ: c, frapper, children }: { champ: ChampFicheVue, frapper: Frappe | undefined, children: ReactNode }) {
   return (
-    <label className="rig-saisie-champ rig-saisie-champ--moitie" title={c.processus}>
+    <label className="rig-saisie-champ rig-saisie-champ--moitie" title={c.processus}
+           onInput={(e) => { if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) frapper?.(c.cle, e.target.value) }}>
       <span className="rig-saisie-champ__libelle">{c.libelle}</span>
       {children}
       {/* Sous le champ : la cle de trace. En infobulle, la COLONNE
@@ -450,7 +459,7 @@ function SaisieLongue({ valeur, readOnly, changer }: { valeur: string, readOnly:
  * des deux, le bloc s'ouvre sur la liste de leurs NOMS, a deplier (33 dirigeants deplies ne se
  * parcourent pas). Un filtre les ouvre (toutes) : ce qu'il a trouve est dedans.
  */
-function LignesDuBloc({ bloc, toutes, lectureSeule, geste }: { bloc: SectionFicheVue, toutes: boolean, lectureSeule: boolean, geste: Geste }) {
+function LignesDuBloc({ bloc, toutes, lectureSeule, geste, frapper }: { bloc: SectionFicheVue, toutes: boolean, lectureSeule: boolean, geste: Geste, frapper: Frappe | undefined }) {
   const [choix, setChoix] = useState<boolean | null>(null)
   const ouvertes = toutes || (choix ?? bloc.nbLignes === 1)
   const n = bloc.lignes.length
@@ -476,7 +485,7 @@ function LignesDuBloc({ bloc, toutes, lectureSeule, geste }: { bloc: SectionFich
             {ligne.champs.map((c) => {
               const changer = (texte: string) => geste('saisir', { s: bloc.s, l: ligne.l, c: c.c, valeur: texte })
               return (
-                <CaseChamp key={c.cle + String(lectureSeule) + c.c} champ={c}>
+                <CaseChamp key={c.cle + String(lectureSeule) + c.c} champ={c} frapper={frapper}>
                   {estLongue(c.valeur)
                     ? <SaisieLongue valeur={c.valeur} readOnly={lectureSeule || !!c.protege} changer={changer} />
                     : <Saisie className="rig-saisie-champ__saisie" valeur={c.valeur} readOnly={lectureSeule || !!c.protege} quand="change" changer={changer} />}
@@ -534,6 +543,7 @@ function Frise({ frise, geste }: { frise: FriseFicheVue, geste: Geste }) {
 interface ProprietesGuidee {
   guide: GuideVue
   geste: Geste
+  frapper: Frappe | undefined
   focusRendu: MutableRefObject<number>
 }
 
@@ -546,7 +556,7 @@ interface ProprietesGuidee {
  * texte tape restait affiche dans le suivant sans y etre ecrit (vu le 19/11 sur
  * la capture « avant »). Le texte tape part avec le geste qui le valide.
  */
-function Guidee({ guide, geste, focusRendu }: ProprietesGuidee) {
+function Guidee({ guide, geste, frapper, focusRendu }: ProprietesGuidee) {
   const champ = useRef<HTMLInputElement>(null)
   const saisie = useRef('')
 
@@ -597,7 +607,10 @@ function Guidee({ guide, geste, focusRendu }: ProprietesGuidee) {
       <input key={guide.cle} ref={champ}
              className={`rig-guidee__saisie ${guide.requis ? 'rig-guidee__saisie--requis' : ''}`}
              defaultValue={guide.valeur}
-             onInput={(e) => { saisie.current = e.currentTarget.value }}
+             onInput={(e) => {
+               saisie.current = e.currentTarget.value
+               frapper?.(guide.cle, saisie.current || guide.valeur)   // vide, la case ne change rien (ValiderGuide)
+             }}
              onKeyDown={(e) => {
                // Seules Entree et Echap ont un effet (ClavierGuide) : les autres
                // touches ne font pas l'aller-retour.

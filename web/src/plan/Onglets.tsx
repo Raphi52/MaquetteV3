@@ -9,7 +9,9 @@
 
 import { useEffect } from 'react'
 import { arreter } from '../accueil/types'
+import { Objet } from '../accueil/nouveau/dessins'
 import { cleOnglet, IconeHaut } from '../accueil/nouveau/illustrationsBarre'
+import { OBJETS_HORS_MENU } from '../accueil/nouveau/illustrationsDock'
 import { ecouterGlisse, finirSuivi, mesurerOnglets } from './glisse'
 import type { GestePlan, OngletBarreVue } from './types'
 
@@ -47,6 +49,9 @@ export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
             <span className="rig-vonglet__verbe" title={onglet.verbe.titre}>
               <IconeHaut cle={cleOnglet(onglet.verbe)} />
             </span>
+          )}
+          {!onglet.verbe && OBJETS_HORS_MENU[onglet.code] && (
+            <span className="rig-vonglet__verbe"><Objet nom={OBJETS_HORS_MENU[onglet.code]!} classe="rig-dessin-barre" /></span>
           )}
           <span className="rig-vonglet__titre">{onglet.libelle}</span>
           {onglet.detache && <span className="rig-vonglet__sorti" aria-label="sorti dans sa fenetre">{'↗'}</span>}

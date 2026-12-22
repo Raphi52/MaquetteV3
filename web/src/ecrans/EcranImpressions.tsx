@@ -10,8 +10,14 @@
 // Le SERVEUR decide de tout (Pont/EcranImpressions.cs, routes /socle/greffes/{greffe}/impression/...) : aucune regle n'est recopiee ici. En
 // developpement, l'imprimante est SIMULEE (un PDF ecrit par envoi) : le message du serveur le dit.
 
+//
+// UNE SAISIE COMMENCEE NE SE PERD PAS (plan-faba250a, lot 9, 22/12/2026) : la mise en file, la declaration d'une imprimante et l'imprimante
+// choisie pour une file reviennent apres la fermeture du programme. Rien ne s'imprime a la reprise.
+
 import { useEffect, useState } from 'react'
+import { useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
+import { avecChamp } from './guichet/saisie'
 import {
   CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
@@ -59,20 +65,28 @@ export function teinteGroupe(phase: string): Teinte {
   return 'bleu'
 }
 
+interface MiseEnFile { lot?: string; editions?: string }
+interface Declaration { nom?: string; physique?: string; types?: string }
+
 /** Une ligne de la partie « Lots » : un groupe et son lot. */
 interface LigneGroupe { lot: LotVue; groupe: GroupeVue }
 
 export function EcranImpressions() {
   const [vue, setVue] = useState<VueImpressions | null>(null)
   const [relire, setRelire] = useState(0)
-  const [partie, setPartie] = useState<Partie>('files')
-  const [choisi, setChoisi] = useState<string | null>(null)
+  const [partie, setPartie] = useRepere<Partie>('partie', 'files')
+  const [choisi, setChoisi] = useRepere<string | null>('ligne choisie', null)
   const [annonce, setAnnonce] = useState<CompteRendu>(null)
   const [envoi, setEnvoi] = useState(false)
   const [rapide, setRapide] = useState('')
-  const [imprimante, setImprimante] = useState('')
-  const [enFile, setEnFile] = useState({ lot: '', editions: '' })
-  const [saisie, setSaisie] = useState({ nom: '', physique: '', types: '' })
+  // Ce que l'agent remplit : les seuls champs changes.
+  const [enFile, setEnFile] = useBrouillon<MiseEnFile>('mise en file', {})
+  const [declaration, setDeclaration] = useBrouillon<Declaration>('déclaration', {})
+  /** Le nom d'imprimante que « Modifier » ou « Déclarer » a pose dans la saisie : ses autres champs se lisent dans la base. */
+  const [modifiee, setModifiee] = useRepere<string | null>('imprimante modifiée', null)
+  /** L'imprimante choisie pour chaque file, par groupe. */
+  const [choixFiles, setChoixFiles] = useBrouillon<Record<string, string>>('imprimante des files', {})
+  const [parties, setParties] = useState(false)
   const [confirmer, setConfirmer] = useState<null | (() => void)>(null)
 
   useEffect(() => {
@@ -80,6 +94,16 @@ export function EcranImpressions() {
     void appeler<VueImpressions>('EcranImpressions.Lire').then((v) => { if (!perime) setVue(v) })
     return () => { perime = true }
   }, [relire])
+
+  // Une file imprimee ou videe entre-temps n'attend plus d'imprimante : l'agent l'apprend, et son choix est oublie.
+  useEffect(() => {
+    const lues = vue?.files.mode === 'serveur' ? vue.files.valeur?.files : undefined
+    if (!lues) return
+    const restent = Object.entries(choixFiles).filter(([groupe]) => lues.some((f) => f.groupe === groupe))
+    if (restent.length === Object.keys(choixFiles).length) return
+    setChoixFiles(Object.fromEntries(restent))
+    setParties(true)
+  }, [vue])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const files = vue?.files.valeur?.files ?? []
   const lignesGroupes: LigneGroupe[] = (vue?.lots.valeur?.lots ?? []).flatMap((lot) => lot.groupes.map((groupe) => ({ lot, groupe })))
@@ -98,6 +122,12 @@ export function EcranImpressions() {
   const selection = useSelectionListe(cles)
   const cochees = cles.filter((c) => selection.estCochee(c))
   const partieCourante = vue?.[partie]
+  const aModifier = imprimantes.find((i) => i.nom === modifiee)
+  const lue = { nom: modifiee ?? '', physique: aModifier?.physique ?? '', types: aModifier?.typesPapier.join(', ') ?? '' }
+  const saisie = { ...lue, ...declaration }
+  const declarer = (champ: keyof Declaration, v: string) => setDeclaration((d) => avecChamp(d, champ, v, lue[champ]))
+  const lotsDifferes = vue?.files.valeur?.lotsDifferes ?? []
+  const lotChoisi = lotsDifferes.includes(enFile.lot ?? '') ? enFile.lot! : ''
 
   /** Joue un geste par le pont : son message ou son refus, puis l'ecran relu. */
   async function jouer(geste: Record<string, unknown>): Promise<ResultatGesteVue | null> {
@@ -116,6 +146,21 @@ export function EcranImpressions() {
     }
   }
 
+  /** Le geste fait efface ce qui a ete envoye ; refuse, ou change pendant l'envoi, il reste. */
+  const mettreEnFile = async () => {
+    const r = await jouer({ action: 'mettre-en-file', lot: lotChoisi, ids: (enFile.editions ?? '').split(/[\s,;]+/).filter(Boolean).map(Number) })
+    if (r?.fait) setEnFile((apres) => (apres === enFile ? {} : apres))
+  }
+  const enregistrer = async () => {
+    const r = await jouer({ action: 'declarer', nom: saisie.nom, physique: saisie.physique, typesPapier: saisie.types })
+    if (r?.fait) { setDeclaration((apres) => (apres === declaration ? {} : apres)); setModifiee(null) }
+  }
+  const oublierChoix = (groupes: string[]) => setChoixFiles((c) => Object.fromEntries(Object.entries(c).filter(([g]) => !groupes.includes(g))))
+  const imprimerFile = async (groupe: string, choix: string) => {
+    const r = await jouer({ action: 'imprimer-file', groupe, imprimante: choix || null })
+    if (r?.fait) oublierChoix([groupe])
+  }
+
   /** Plusieurs gestes a la suite (les lignes cochees) : chacun juge seul par le serveur, le bilan dit les refus au mot pres. */
   async function enSerie(gestes: { libelle: string; geste: Record<string, unknown> }[]) {
     setEnvoi(true)
@@ -124,6 +169,7 @@ export function EcranImpressions() {
     for (const g of gestes) {
       try {
         const r = await appeler<ResultatGesteVue>('EcranImpressions.Agir', g.geste)
+        if (typeof g.geste.groupe === 'string' && r.fait) oublierChoix([g.geste.groupe])
         if (r.fait) faits.push(r.message); else refus.push(`${g.libelle} : ${r.message}`)
       } catch { refus.push(`${g.libelle} : le pont n'a pas répondu, rien n'est enregistré.`) }
     }
@@ -133,8 +179,10 @@ export function EcranImpressions() {
     if (faits.length > 0) setRelire((n) => n + 1)
   }
 
-  const changerPartie = (p: Partie) => { setPartie(p); setChoisi(null); setRapide(''); setConfirmer(null); setAnnonce(null) }
+  const changerPartie = (p: Partie) => { setPartie(p); setChoisi(null); setRapide(''); setConfirmer(null); setAnnonce(null); setParties(false) }
   const file = files.find((f) => f.groupe === choisi) ?? null
+  const imprimantesDeFile = vue?.files.valeur?.imprimantes ?? []
+  const choixDeFile = file && imprimantesDeFile.includes(choixFiles[file.groupe] ?? '') ? choixFiles[file.groupe]! : ''
   const ligneGroupe = lignesGroupes.find((l) => l.groupe.groupe === choisi) ?? null
   const imprimanteChoisie = imprimantes.find((i) => i.nom === choisi) ?? null
   const nomChoisi = aDeclarer.find((n) => n.nom === choisi) ?? null
@@ -166,7 +214,7 @@ export function EcranImpressions() {
   )
 
   return (
-    <div className="rig-proc__corps rig-proc__corps--simple">
+    <div className="rig-proc__corps rig-proc__corps--simple" data-saisie-tenue="">
       <ListeModerne etiquette="Impressions">
         <EnteteListe titre={PARTIES.find((p) => p.cle === partie)!.libelle}
                      synthese={vue && <>{compte(partie)}</>}
@@ -190,14 +238,14 @@ export function EcranImpressions() {
             <div className="rig-kicker">Accumuler dans une file</div>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">File</span>
-              <select className="rig-saisie-champ__saisie" aria-label="File" value={enFile.lot} onChange={(e) => setEnFile({ ...enFile, lot: e.target.value })}>
+              <select className="rig-saisie-champ__saisie" aria-label="File" value={lotChoisi} onChange={(e) => setEnFile((s) => avecChamp(s, 'lot', e.target.value, ''))}>
                 <option value="">Choisir…</option>
-                {vue.files.valeur.lotsDifferes.map((l) => <option key={l} value={l}>{l}</option>)}
+                {lotsDifferes.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </label>
-            {champ('N° d\'édition(s)', enFile.editions, (v) => setEnFile({ ...enFile, editions: v }))}
+            {champ('N° d\'édition(s)', enFile.editions ?? '', (v) => setEnFile((s) => avecChamp(s, 'editions', v, '')))}
             <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi}
-                    onClick={() => void jouer({ action: 'mettre-en-file', lot: enFile.lot, ids: enFile.editions.split(/[\s,;]+/).filter(Boolean).map(Number) })}>
+                    onClick={() => void mettreEnFile()}>
               Mettre en file
             </button>
           </div>
@@ -207,11 +255,11 @@ export function EcranImpressions() {
           <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Déclarer une imprimante">
             <div className="rig-kicker">Déclarer ou rediriger</div>
             <datalist id="rig-imp-noms">{aDeclarer.map((n) => <option key={n.nom} value={n.nom} />)}</datalist>
-            {champ('Nom utilisé par les documents', saisie.nom, (v) => setSaisie({ ...saisie, nom: v }), 'rig-imp-noms')}
-            {champ('Imprimante physique', saisie.physique, (v) => setSaisie({ ...saisie, physique: v }))}
-            {champ('Types de papier', saisie.types, (v) => setSaisie({ ...saisie, types: v }))}
+            {champ('Nom utilisé par les documents', saisie.nom, (v) => declarer('nom', v), 'rig-imp-noms')}
+            {champ('Imprimante physique', saisie.physique, (v) => declarer('physique', v))}
+            {champ('Types de papier', saisie.types, (v) => declarer('types', v))}
             <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi}
-                    onClick={() => void jouer({ action: 'declarer', nom: saisie.nom, physique: saisie.physique, typesPapier: saisie.types })}>
+                    onClick={() => void enregistrer()}>
               Enregistrer
             </button>
           </div>
@@ -243,13 +291,14 @@ export function EcranImpressions() {
               <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end' }}>
                 <label className="rig-saisie-champ">
                   <span className="rig-saisie-champ__libelle">Imprimante</span>
-                  <select className="rig-saisie-champ__saisie" aria-label="Imprimante" value={imprimante || file.imprimante} onChange={(e) => setImprimante(e.target.value)}>
+                  <select className="rig-saisie-champ__saisie" aria-label="Imprimante" value={choixDeFile || file.imprimante}
+                          onChange={(e) => { const v = e.target.value; if (v === '' || v === file.imprimante) oublierChoix([file.groupe]); else setChoixFiles((c) => ({ ...c, [file.groupe]: v })) }}>
                     <option value="">Choisir…</option>
-                    {(vue?.files.valeur?.imprimantes ?? []).map((i) => <option key={i} value={i}>{i}</option>)}
+                    {imprimantesDeFile.map((i) => <option key={i} value={i}>{i}</option>)}
                   </select>
                 </label>
                 <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi}
-                        onClick={() => void jouer({ action: 'imprimer-file', groupe: file.groupe, imprimante: imprimante || null })}>
+                        onClick={() => void imprimerFile(file.groupe, choixDeFile)}>
                   Imprimer la file en une fois
                 </button>
               </div>
@@ -271,7 +320,7 @@ export function EcranImpressions() {
             <div style={{ display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'center' }}>
               <b>{choisi}</b>
               <button type="button" className="rig-bouton" disabled={envoi}
-                      onClick={() => setSaisie({ nom: choisi ?? '', physique: imprimanteChoisie?.physique ?? '', types: imprimanteChoisie?.typesPapier.join(', ') ?? '' })}>
+                      onClick={() => { setModifiee(choisi); setDeclaration({}) }}>
                 {imprimanteChoisie ? 'Modifier' : 'Déclarer'}
               </button>
               {imprimanteChoisie && (
@@ -310,6 +359,9 @@ export function EcranImpressions() {
           </section>
         )}
 
+        {parties && (
+          <p className="rig-eg-note" role="status">Une file pour laquelle vous aviez choisi une imprimante n’est plus en attente : ce choix est oublié.</p>
+        )}
         <Annonce texte={annonce} />
 
         <div className="rig-table-cadre">
@@ -326,7 +378,7 @@ export function EcranImpressions() {
             <tbody>
               {partie === 'files' && files.filter((f) => cles.includes(f.groupe)).map((f) => (
                 <tr key={f.groupe} aria-selected={f.groupe === choisi} className={f.groupe === choisi ? 'rig-lm-cochee' : undefined} style={{ cursor: 'pointer' }}
-                    onClick={() => { setChoisi(f.groupe); setImprimante('') }}>
+                    onClick={() => setChoisi(f.groupe)}>
                   <CelluleCase cochee={selection.estCochee(f.groupe)} basculer={(plage) => selection.basculer(f.groupe, plage)} libelle={`Cocher la file ${f.lot}`} />
                   <CelluleIdentite nom={`File ${f.lot}`} titre={f.groupe} objet={f.detail.slice(0, 3).map((d) => d.libelle).join(', ')} />
                   <td>{f.imprimante || <PointEtat teinte="orange">à choisir</PointEtat>}</td>

@@ -1,14 +1,17 @@
-// LES OBJETS DE L'ACCUEIL (conv-3057) : chaque carte et chaque bouton de la barre du bas a son image dans CHAQUE jeu de
-// wwwroot/objets/ (jeux.ts, conv-3066), et aucune image n'y dort. Une image oubliee laisserait un trou dans l'application, sans
+// LES OBJETS DE L'ACCUEIL (conv-3057) et de « Modèles de courriers » (conv-3082) : chaque carte, chaque bouton de la barre du bas,
+// chaque famille et chaque geste a son image dans CHAQUE jeu de wwwroot/objets/ (jeux.ts, conv-3066), et aucune image n'y dort. Une image oubliee laisserait un trou dans l'application, sans
 // la moindre erreur.
 
+import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGETS } from './contenus'
 import { DESSINS, Objet } from './dessins'
-import { OBJETS_DOCK } from './illustrationsDock'
+import { OBJETS_COURRIERS } from '../../ecrans/modelesCourriers/Cartes'
+import { FAMILLES } from '../../ecrans/modelesCourriers/familles'
+import { OBJETS_DOCK, OBJETS_HORS_MENU, OBJETS_OUTILS } from './illustrationsDock'
 import { imageDe, JEUX } from './jeux'
 
 // jsdom ne peint pas : l'image peinte est ici le nom de l'objet, de son theme et de son jeu. teinte.test.ts mesure les couleurs.
@@ -27,6 +30,24 @@ const dossier = join(import.meta.dirname, '../../../../wwwroot/objets')
 const image = (id: string) => render(DESSINS[id]!.dessin).container.querySelector('img')!
 const fichiers = JEUX.flatMap((j) => readdirSync(join(dossier, j.code)).map((f) => `${j.code}/${f}`))
 
+// LES IMAGES SE LISENT DANS LA BASE DE GIT, pas sur le disque : dans une copie neuve du depot, l'antivirus examine chaque fichier a sa
+// premiere ouverture, meme pour 30 octets (683 images le 22/12/2026, poste charge : 54 a 130 s sur le disque, 3,4 s par git). Seule une
+// image modifiee ou pas encore suivie se lit sur le disque.
+const lireLesImages = () => {
+  const git = (args: string[], input = '') => execFileSync('git', args, { cwd: dossier, input, maxBuffer: 1 << 28, windowsHide: true })
+  const surDisque = new Set(git(['ls-files', '-z', '-m', '-o']).toString().split('\0'))
+  const suivies = git(['ls-files', '-z', '-s']).toString().split('\0').filter(Boolean).map((l) => /^\d+ (\S+) \d\t(.+)$/.exec(l)!)
+  const lot = git(['cat-file', '--batch'], suivies.map(([, sha]) => `${sha}\n`).join('')), parGit = new Map<string, Buffer>()
+  let i = 0
+  for (const [, , f] of suivies) {
+    // « <sha> blob <taille> », le contenu, un saut de ligne.
+    const debut = lot.indexOf('\n', i) + 1, fin = debut + Number(lot.toString('latin1', i, debut).split(' ')[2])
+    parGit.set(f!, lot.subarray(debut, fin))
+    i = fin + 1
+  }
+  return fichiers.map((f) => [f, (surDisque.has(f) ? undefined : parGit.get(f)) ?? readFileSync(join(dossier, f))] as const)
+}
+
 describe('les objets de l\'accueil', () => {
   it('chaque carte du catalogue a le sien, distinct des autres', () => {
     expect(Object.keys(DESSINS).sort()).toEqual(Object.keys(WIDGETS).sort())
@@ -34,20 +55,19 @@ describe('les objets de l\'accueil', () => {
   })
 
   it('chaque objet montre a son image dans chaque jeu, chaque image est montree', () => {
-    const noms = [...Object.keys(DESSINS).map((id) => /objets\/or\/(.+)\.webp$/.exec(image(id).getAttribute('src')!)![1]!), ...Object.values(OBJETS_DOCK)]
+    const noms = [...Object.keys(DESSINS).map((id) => /objets\/or\/(.+)\.webp$/.exec(image(id).getAttribute('src')!)![1]!), ...Object.values(OBJETS_DOCK), ...Object.values(OBJETS_HORS_MENU), ...Object.values(OBJETS_OUTILS), ...FAMILLES.map((f) => f.objet), ...OBJETS_COURRIERS]
     const montres = JEUX.flatMap((jeu) => noms.map((nom) => imageDe(nom, jeu)))
     expect([...new Set(montres)].sort()).toEqual(fichiers.map((f) => `objets/${f}`).sort())
     expect(readdirSync(dossier).sort()).toEqual(JEUX.map((j) => j.code).sort())
   })
 
   it('les images sont des webp transparents, carres et legers', () => {
-    for (const f of fichiers) {
-      const o = readFileSync(join(dossier, f))
+    for (const [f, o] of lireLesImages()) {
       // L'en-tete etendu (VP8X) : le drapeau de transparence, puis la largeur et la hauteur moins un, sur trois octets.
       expect([o.toString('latin1', 8, 16), o[20]! & 0x10, o.readUIntLE(24, 3) + 1, o.readUIntLE(27, 3) + 1], f).toEqual(['WEBPVP8X', 0x10, 288, 288])
       expect(o.length, f).toBeLessThan(30_000)
     }
-  })
+  }, 60_000)
 
   it('un objet ne se tire pas a la souris (c\'est la carte qu\'on deplace) et ne dit rien au lecteur d\'ecran', () => {
     expect([image('delais').draggable, image('delais').alt, image('delais').className]).toEqual([false, '', 'na-w__dessin'])

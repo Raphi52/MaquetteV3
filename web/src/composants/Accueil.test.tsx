@@ -273,9 +273,9 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
   })
 
-  // La roue « Parametres » est dans la barre du haut depuis le 11/12/2026 (BarreJarvitel.test.tsx) : l'entete garde le reglage de
-  // l'accueil (glyphe des tuiles), le signalement et le profil.
-  it('l\'entete : le reglage de l\'accueil, le signalement, le profil -- la roue « Parametres » est dans la barre', () => {
+  // L'ecran « Parametres » (scanners) s'ouvre par la boite a outils du nouvel accueil ou la recherche (conv-3082) : l'entete garde le
+  // reglage de l'accueil (glyphe des tuiles), le signalement et le profil.
+  it('l\'entete : le reglage de l\'accueil, le signalement, le profil', () => {
     const { container } = rendre(vuePlan())
     const outils = [...container.querySelector('.rig-entete__outils')!.children].map((e) => e.getAttribute('aria-label') ?? e.className)
     expect(outils).toEqual(["Reglages de l'accueil", 'Signaler un défaut', 'rig-profil-ancre'])

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { useBrouillon, useRepere } from '../brouillons'
 import { useCapture } from './carnet/captures'
 import { Ciel, sansWebGL } from './carnet/Ciel'
 import {
   aAccorder, extrait, fil, filtrer, libelles, lunes, mondes, prochaine, statut,
-  type CommitCarnet, type GesteCarnet, type MessageDuChat, type Monde, type VueCarnet, type VueDemande,
+  type CommitCarnet, type GesteCarnet, type MessageDuChat, type Monde, type Statut, type VueCarnet, type VueDemande,
 } from './carnet/modele'
 
 // LE CARNET JARVITEL, « la 1 avec des lunes » (conv-2629, 16/12/2026) : le ciel des demandes a gauche, celle qu'on lit
@@ -52,14 +53,19 @@ function Pastilles({ monde, choisie, choisir }: { monde: Monde, choisie: string,
   </div>
 }
 
+/** Un motif commence, et l'etat de la demande quand l'agent l'a ecrit : il vaut pour la decision de cet etat. */
+interface MotifCommence { etat: Statut, texte: string }
+
 interface Detail {
   vue: VueDemande, monde: Monde, limite: number, bloque: boolean
-  motif: string, noter: (valeur: string) => void, agir: (geste: GesteCarnet) => void, choisir: (fil: string) => void
+  commence: MotifCommence | undefined, noter: (valeur: string) => void, agir: (geste: GesteCarnet) => void, choisir: (fil: string) => void
 }
 
-function Panneau({ vue, monde, limite, bloque, motif, noter, agir, choisir }: Detail) {
+function Panneau({ vue, monde, limite, bloque, commence, noter, agir, choisir }: Detail) {
   const d = vue.demande, m = d.message, etat = statut(vue)
-  const [confirmer, demanderConfirmation] = useState(false)
+  const motif = commence?.etat === etat ? commence.texte : ''
+  const [annuler, demanderConfirmation] = useState(false)
+  const confirmer = annuler || (etat === 'Faite' && motif !== '')
   const capture = useCapture(m.fil, m.capture !== null)
   return <aside className="jv-panneau rig-panneau" data-panneau>
     <article aria-label={'Demande ' + m.fil} tabIndex={0}>
@@ -68,6 +74,8 @@ function Panneau({ vue, monde, limite, bloque, motif, noter, agir, choisir }: De
       <div className="jv-meta"><span className="jv-nature" data-etat={etat}>{d.nature}</span>
         <span>{m.agent}{m.greffe && ' · ' + m.greffe} · <DateHeure instant={m.instant} /></span></div>
       <h2 className={m.texte.length > 90 ? 'jv-long' : undefined}>{m.texte}</h2>
+      {commence && commence.etat !== etat && <p role="alert">La demande a changé depuis votre motif, qui n’est pas parti : « {commence.texte} ».{' '}
+        <button type="button" className="rig-bouton" onClick={() => noter('')}>Oublier ce motif</button></p>}
       <p className="jv-source"><IconeCarnet nom={m.capture ? 'joindre' : 'chat'} taille={14} />
         {m.capture ? 'capture de l’écran jointe · ' : 'Échange dans Autowin · '}{m.fil}</p>
       <section><h3>Pourquoi</h3><p>{d.pourquoi || 'Autowin n’a pas donné de raison.'}</p></section>
@@ -90,7 +98,7 @@ function Panneau({ vue, monde, limite, bloque, motif, noter, agir, choisir }: De
           <button type="button" className="jv-fort" title="Autowin lance la modification." onClick={() => agir('Accepter')}>
             <IconeCarnet nom="accord" />Accepter et lancer</button>
         </> : confirmer ? <>
-          <button type="button" onClick={() => demanderConfirmation(false)}>Garder</button>
+          <button type="button" onClick={() => { demanderConfirmation(false); noter('') }}>Garder</button>
           <button type="button" className="jv-fort" onClick={() => agir('Annuler')}>Confirmer l’annulation</button>
         </> : <button type="button" className="jv-fort" title="Défait ces modifications par de nouveaux commits : rien n’est effacé."
           onClick={() => demanderConfirmation(true)}>↶ Annuler cette modification</button>}</div>
@@ -110,14 +118,19 @@ const TOUR_DE_LUNE = 1700, VOYAGE = 3300
 const debut = { fil: '', dernier: null as MessageDuChat | null, suite: null as { fil: string, delai: number } | null }
 
 export function DemandesJarvitel({ carnet, limite, bloque, recherche, sobre, effacer, agir }: Proprietes) {
-  const [motifs, modifier] = useState<Record<string, string>>({})
+  // Le carnet est un fichier du poste : le motif d'une demande absente d'ici attend le poste ou elle est.
+  const [motifs, modifier] = useBrouillon<Record<string, MotifCommence>>('motifs', {})
+  const [lue, situer] = useRepere('demande lue', '')
   const [lecture, changer] = useState(debut)
   const liste = filtrer(carnet.demandes, recherche), tous = mondes(liste)
-  const choisie = liste.find(v => fil(v) === lecture.fil) ?? liste.find(aAccorder) ?? liste[0]
+  const choisie = liste.find(v => fil(v) === (lecture.fil || lue)) ?? liste.find(aAccorder) ?? liste[0]
   const actif = choisie && fil(choisie)
   const monde = choisie && tous.find(m => m.nom === choisie.demande.message.ecran)
-  const choisir = (id: string) => changer({ ...debut, fil: id })
-  const noter = (id: string, texte: string) => modifier(avant => ({ ...avant, [id]: texte }))
+  const choisir = (id: string) => { situer(id); changer({ ...debut, fil: id }) }
+  const noter = (id: string, etat: Statut, texte: string) => {
+    situer(id)
+    modifier(({ [id]: _, ...autres }) => texte ? { ...autres, [id]: { etat, texte } } : autres)
+  }
   // Toucher une planete ouvre sa demande qui attend ; la retoucher passe a la lune suivante.
   const choisirMonde = (m: Monde) => {
     const montrees = lunes(m, actif ?? null), rang = montrees.findIndex(v => fil(v) === actif)
@@ -126,9 +139,10 @@ export function DemandesJarvitel({ carnet, limite, bloque, recherche, sobre, eff
 
   async function decider(geste: GesteCarnet) {
     if (!choisie || !actif) return
-    const reponse = await agir(geste, actif, motifs[actif] ?? '')
+    const etat = statut(choisie), motif = motifs[actif]
+    const reponse = await agir(geste, actif, motif?.etat === etat ? motif.texte : '')
     if (!reponse) return
-    noter(actif, '')
+    noter(actif, etat, '')
     const message = choisie.demande.message
     const apres = filtrer(reponse.demandes, recherche), suivante = geste === 'Annuler' ? null : prochaine(apres, message.ecran)
     const voyage = mondes(apres).find(m => m.nom === message.ecran)?.anneau !== monde?.anneau
@@ -150,7 +164,7 @@ export function DemandesJarvitel({ carnet, limite, bloque, recherche, sobre, eff
       {actif !== dernier.fil && liste.some(v => fil(v) === dernier.fil) && <button type="button" onClick={() => choisir(dernier.fil)}>Relire</button>}
     </div>}
     {choisie && actif && monde ? <Panneau key={actif + choisie.demande.etat} vue={choisie} monde={monde} limite={limite} bloque={bloque}
-      motif={motifs[actif] ?? ''} noter={texte => noter(actif, texte)} agir={geste => void decider(geste)} choisir={choisir} /> :
+      commence={motifs[actif]} noter={texte => noter(actif, statut(choisie), texte)} agir={geste => void decider(geste)} choisir={choisir} /> :
       !bloque && <p className="jv-vide rig-panneau">{recherche ? <>Aucune demande trouvée. <button type="button" onClick={effacer}>Effacer la recherche</button></> :
         'Aucune demande du chat pour l’instant.'}</p>}
   </Ciel>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranModelesCourriers } from './EcranModelesCourriers'
 import { ecrireModele, lireModele, lireValeurs, passageA, poserValeurs, reperesEntiers } from './modelesCourriers/modele'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
@@ -64,6 +64,8 @@ function installer(plus: Record<string, (...a: never[]) => unknown> = {}, m = mo
 }
 
 const lettre = () => screen.getByRole('textbox', { name: 'Texte de la lettre' })
+/** Le dossier qui remplit la lettre : la ligne allumée de la carte « Essai ». */
+const dossierOuvert = () => screen.getByRole('list', { name: 'Dossiers de la lettre' }).querySelector('[aria-current="true"]')?.textContent
 /** Le texte que la feuille montre : sans ce que le dossier ne remplit pas. */
 const visible = () => {
   const c = lettre().cloneNode(true) as HTMLElement
@@ -137,18 +139,86 @@ describe('EcranModelesCourriers', () => {
     await monter()
     expect(visible()).toEqual(['Grenoble, le 22/12/2026', 'Objet : Exercice clos le 31/12/2025', 'Madame, Monsieur,', 'Votre société n’a pas déposé ses comptes.', '',
       'Veuillez agréer, Madame, Monsieur, nos salutations distinguées.'])
-    expect(screen.getByRole('combobox', { name: 'Dossier de la lettre' })).toHaveProperty('value', '10')
+    expect(dossierOuvert()).toContain('ATELIERS DUPONT')
     expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', true)
   })
 
-  it('la liste se filtre, et un autre modèle s’ouvre', async () => {
-    const pont = await monter()
-    const l = () => within(screen.getByRole('list', { name: 'Modèles de courriers du greffe' })).getAllByRole('button').map((b) => b.textContent)
-    expect(l()).toHaveLength(2)
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Chercher un modèle' }), { target: { value: 'kbis' } })
-    expect(l()).toEqual(['Lettre d’envoi du Kbisv2KBIS_ENVOI · 3 courriers'])
-    fireEvent.click(screen.getByRole('button', { name: /Lettre d’envoi/ }))
+  it('la recherche ouvre les modèles trouvés ; Entrée prend le premier, Échap referme sans fermer l’onglet', async () => {
+    const pont = await monter(), champ = screen.getByRole('searchbox', { name: 'Chercher un modèle' })
+    const l = (nom: string) => within(screen.getByRole('list', { name: nom })).getAllByRole('button').map((b) => b.textContent)
+    expect(l('Modèles les plus envoyés')).toEqual(['Relance des comptesRELANCE · 22 courriers', 'Lettre d’envoi du Kbisv2KBIS_ENVOI · 3 courriers'])
+    expect(screen.queryByRole('list', { name: 'Modèles trouvés' })).toBeNull()
+    fireEvent.change(champ, { target: { value: 'kbis' } })
+    expect(l('Modèles trouvés')).toEqual(['Lettre d’envoi du Kbisv2KBIS_ENVOI · 3 courriers'])
+    // La carte garde les plus envoyés : la recherche a sa propre place.
+    expect(l('Modèles les plus envoyés')).toHaveLength(2)
+    expect(fireEvent.keyDown(champ, { key: 'Escape' })).toBe(false)
+    expect(screen.queryByRole('list', { name: 'Modèles trouvés' })).toBeNull()
+    fireEvent.change(champ, { target: { value: 'xyz' } })
+    expect(screen.getByRole('group', { name: 'Modèles trouvés' }).textContent).toContain('Aucun modèle ne correspond.')
+    fireEvent.change(champ, { target: { value: 'envoi kbis' } })
+    fireEvent.keyDown(champ, { key: 'Enter' })
     await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Modele', 'KBIS_ENVOI', null))
+    expect(screen.queryByRole('list', { name: 'Modèles trouvés' })).toBeNull()
+  })
+
+  it('la barre du bas compte chaque famille ; un clic garde son volet ouvert, un modèle s’y ouvre, et celle de la lettre est allumée', async () => {
+    const pont = await monter(), barre = within(screen.getByRole('navigation', { name: 'Familles de modèles' }))
+    expect(barre.getAllByRole('button').map((b) => b.textContent)).toEqual(['0Certificats', '0Convocations', '0Notifications', '0Ordonnances', '0Injonctions de payer',
+      '0Publicités', '1Comptes annuels', '0Bénéficiaires', '0Fiches et étiquettes', '1Lettres'])
+    const famille = (nom: RegExp) => barre.getByRole('button', { name: nom })
+    expect([famille(/Comptes/).getAttribute('aria-current'), famille(/Lettres$/).getAttribute('aria-current')]).toEqual(['true', 'false'])
+    // Une famille vide ne s’ouvre pas.
+    expect(famille(/Certificats/)).toHaveProperty('disabled', true)
+    fireEvent.click(famille(/Lettres$/))
+    expect(famille(/Lettres$/).getAttribute('aria-expanded')).toBe('true')
+    expect(fireEvent.keyDown(famille(/Lettres$/), { key: 'Escape' })).toBe(false)
+    expect(barre.queryByRole('group')).toBeNull()
+    fireEvent.click(famille(/Lettres$/))
+    fireEvent.pointerDown(lettre())
+    expect(barre.queryByRole('group')).toBeNull()
+    fireEvent.click(famille(/Lettres$/))
+    fireEvent.click(within(barre.getByRole('group', { name: 'Lettres' })).getByRole('button', { name: /Lettre d’envoi/ }))
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Modele', 'KBIS_ENVOI', null))
+    expect(barre.queryByRole('group')).toBeNull()
+  })
+
+  it('la souris ouvre le volet d’une famille après un temps d’arrêt, et il se referme quand elle s’en va', async () => {
+    await monter()
+    const nav = screen.getByRole('navigation', { name: 'Familles de modèles' }), barre = within(nav), bouton = barre.getByRole('button', { name: /Comptes/ })
+    vi.useFakeTimers()
+    try {
+      const passer = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+      fireEvent.pointerMove(bouton, { clientX: 5, clientY: 5 })
+      passer(60)
+      expect(barre.queryByRole('group')).toBeNull()
+      passer(60)
+      expect(barre.getByRole('group', { name: 'Comptes annuels' })).toBeTruthy()
+      fireEvent.pointerLeave(nav)
+      passer(200)
+      expect(barre.queryByRole('group')).not.toBeNull()
+      passer(200)
+      expect(barre.queryByRole('group')).toBeNull()
+      // Au clavier : la flèche entre dans la liste.
+      fireEvent.click(bouton)
+      fireEvent.keyDown(bouton, { key: 'ArrowUp' })
+      expect(document.activeElement!.textContent).toContain('Relance des comptes')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('les vrais dossiers sont dans la carte « Essai » : un clic remplit la lettre avec un autre', async () => {
+    const pont = await monter()
+    fireEvent.click(within(screen.getByRole('list', { name: 'Dossiers de la lettre' })).getByRole('button', { name: /BOULANGERIE MARTIN/ }))
+    expect(dossierOuvert()).toContain('BOULANGERIE MARTIN')
+    await waitFor(() => expect(pont.appels.mock.calls.some((c) => c[0] === 'EcranModelesCourriers.Remplir' && String(c[3]) === '11')).toBe(true))
+  })
+
+  it('un message se ferme, et rien d’autre ne l’efface', async () => {
+    await monter({ 'EcranModelesCourriers.Pdf': () => null })
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu PDF' }))
+    await screen.findByText('L’aperçu PDF n’a pas pu être fabriqué.')
+    fireEvent.click(screen.getByRole('button', { name: 'Fermer ce message' }))
+    expect(screen.queryByText('L’aperçu PDF n’a pas pu être fabriqué.')).toBeNull()
   })
 
   it('enregistre le texte du modèle, champs compris, avec sa version de départ', async () => {
@@ -172,8 +242,7 @@ describe('EcranModelesCourriers', () => {
       'EcranModelesCourriers.Modele': (_: string, v: number | null) => ({ message: null, modele: modele({ version: v ?? 2, derniere: 2, versions, corps: v === 1 ? ancienne : Corps }) }),
       'EcranModelesCourriers.Enregistrer': () => ({ ok: true, message: 'Version 3 enregistrée.', version: { numero: 3, autresModeles: [] } }),
     })
-    fireEvent.click(screen.getByRole('tab', { name: 'Versions (2)' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Rétablir la version 1' }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'Versions de la lettre' })).getByRole('button', { name: 'Rétablir la version 1' }))
     await waitFor(() => expect(visible().join('|')).toContain('doit déposer ses comptes'))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer…' }))
@@ -268,9 +337,10 @@ describe('EcranModelesCourriers', () => {
 
   it('l’essai signale le champ vide d’un vrai dossier', async () => {
     await monter()
-    fireEvent.click(screen.getByRole('tab', { name: 'Essai' }))
     fireEvent.click(screen.getByRole('button', { name: 'Essayer sur 2 vrais courriers' }))
-    const resultats = await screen.findByRole('list', { name: 'Résultat de l’essai' })
+    await screen.findByText('Correcte')
+    expect(screen.getByRole('region', { name: 'Essai' }).textContent).toMatch(/1 correcte.*1 à revoir/)
+    const resultats = screen.getByRole('list', { name: 'Dossiers de la lettre' })
     expect(within(resultats).getByRole('button', { name: /BOULANGERIE MARTIN/ }).textContent).toContain('« DATE_CLOTURE » est vide dans ce dossier')
     expect(within(resultats).getByRole('button', { name: /ATELIERS DUPONT/ }).textContent).toContain('Correcte')
   })
@@ -286,7 +356,7 @@ describe('EcranModelesCourriers', () => {
     const pont = await monter()
     ecrire(3, 'Texte neuf.')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
-    fireEvent.click(screen.getByRole('button', { name: /Lettre d’envoi/ }))
+    fireEvent.click(within(screen.getByRole('list', { name: 'Modèles les plus envoyés' })).getByRole('button', { name: /Lettre d’envoi/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Rester sur ce courrier' }))
     expect(pont.appels).not.toHaveBeenCalledWith('EcranModelesCourriers.Modele', 'KBIS_ENVOI', null)
     expect(visible()[3]).toBe('Texte neuf.')

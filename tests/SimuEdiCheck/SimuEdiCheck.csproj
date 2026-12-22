@@ -35,6 +35,9 @@
     <Compile Include="../../Metier/ColonnesRig.cs" Link="ColonnesRig.cs" />
     <Compile Include="../../Pont/SessionsEcran.cs" Link="Pont/SessionsEcran.cs" />
     <Compile Include="../../Pont/FicheInformationsDossier.cs" Link="Pont/FicheInformationsDossier.cs" />
+    <Compile Include="../../Pont/SaisieTenue.cs" Link="SaisieTenue.cs" />
+    <Compile Include="../../Pont/SaisiesServeur.cs" Link="SaisiesServeur.cs" />
+    <Compile Include="../../Pont/SessionAgent.cs" Link="SessionAgent.cs" />
     <!-- Depuis 731bbf4d (20/12/2026), la fiche attrape ErreurServeur (le refus motive du greffe), defini dans le client du serveur. -->
     <Compile Include="../../Pont/ClientServeur.cs" Link="Pont/ClientServeur.cs" />
   </ItemGroup>

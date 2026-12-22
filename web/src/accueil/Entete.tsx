@@ -11,8 +11,8 @@
 // greffe beta signale un defaut a Amitel en un geste ; la boite (composants/SignalementDefaut.tsx, montee par
 // Application.tsx) prend l'ecran, le greffe, la version et l'heure, il n'ecrit qu'une phrase. Ctrl Maj D fait de meme.
 //
-// Le reglage de l'accueil porte le glyphe des TUILES (11/12/2026) : la roue dentee est le signe des « Paramètres » (scanners,
-// imprimantes), au bout de la ligne de Jarvitel (components/BoutonsFenetre.tsx), d'ou elle s'ouvre depuis n'importe quel ecran.
+// Le reglage de l'accueil porte le glyphe des TUILES (11/12/2026). L'ecran des scanners et imprimantes (« Paramètres ») s'ouvre par
+// la boite a outils du nouvel accueil (nouveau/Dock.tsx, conv-3082) ; d'ici, par la recherche.
 
 import { demanderSignalement } from '../composants/SignalementDefaut'
 import { BasculeAccueil, ChoixPanneaux, ChoixTheme } from './nouveau/Reglages'

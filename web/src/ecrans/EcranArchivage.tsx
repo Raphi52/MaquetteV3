@@ -34,8 +34,13 @@
 // imprimer ; le compte rendu du serveur s'affiche (son refus en alerte), et la liste est relue : un dossier dote de son annexe en
 // sort. Sans serveur : « Demonstration : rien n'est enregistre » (il marquait avant les lignes « Sur bordereau » sans rien enregistrer).
 
+// UNE SAISIE COMMENCEE NE SE PERD PAS (plan-faba250a, lot 9, 22/12/2026) : la zone « Bordereau » (libelle, nombre, imprimante) revient apres la
+// fermeture du programme, avec ses criteres. Rien n'est prepare a la reprise : seule la liste est relue.
+
 import { useEffect, useState } from 'react'
+import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
+import { avecChamp, useSaisieDepliee } from './guichet/saisie'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, entierLisible, estBlanc } from '../criteres'
@@ -93,24 +98,34 @@ const TeinteType: Record<string, Teinte> = { PM: 'bleu', PP: 'orange' }
 const NomType: Record<string, string> = { PM: 'Personne morale', PP: 'Personne physique' }
 const NbColonnes = 7
 
+/** Ce que l'agent remplit dans la zone « Bordereau » : les seuls champs changes. */
+interface SaisieBordereau { libelle?: string; imprimante?: string; nombreTexte?: string; nombre?: number }
+const IMPRIMANTE = 'Greffe - Etage 1', NOMBRE = 50
+
 export interface ProprietesEcranArchivage {
   /** Remonte le NUMERO de dossier de la formalite cliquee : l'ecran ne connait pas la visionneuse. */
   ouvrirDossier: (numero: string) => void
 }
 
 export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
-  const [dateMin, setDateMin] = useState('2012-01-01')
-  const [dateMax, setDateMax] = useState('2016-12-31')
-  // v2 : ult_TextListe, le libelle associe a la case ult_CBListe.
-  const [libelleListe, setLibelleListe] = useState('')
+  const [dateMin, setDateMin] = useRepere('date mini', '2012-01-01')
+  const [dateMax, setDateMax] = useRepere('date maxi', '2016-12-31')
+  const [typeRcs, setTypeRcs] = useRepere('type RCS', '')
+  const [typeBrd, setTypeBrd] = useRepere('type de bordereau', 'ARCH')
+  const [liste, setListe] = useRepere('liste', 'COMPLETE')
 
-  const [typeRcs, setTypeRcs] = useState('')
-  const [typeBrd, setTypeBrd] = useState('ARCH')
-  const [liste, setListe] = useState('COMPLETE')
+  // Le libelle filtre aussi la liste : il reste a l'ecran une fois le bordereau prepare.
+  const [saisie, setSaisie] = useBrouillon<SaisieBordereau>('bordereau', {}, { resteApresEcriture: true })
+  const finie = useFinDeSaisie()
+  useSaisieDepliee(Object.keys(saisie).length > 0)
+  // v2 : ult_TextListe, le libelle associe a la case ult_CBListe.
+  const libelleListe = saisie.libelle ?? ''
+  const setLibelleListe = (v: string) => setSaisie((s) => avecChamp(s, 'libelle', v, ''))
+  const imprimante = saisie.imprimante ?? IMPRIMANTE
+  const setImprimante = (v: string) => setSaisie((s) => avecChamp(s, 'imprimante', v, IMPRIMANTE))
   // Le texte saisi et la derniere valeur LISIBLE (le @bind d'un int).
-  const [nbDossiersTexte, setNbDossiersTexte] = useState('50')
-  const [nbDossiers, setNbDossiers] = useState(50)
-  const [imprimante, setImprimante] = useState('Greffe - Etage 1')
+  const nbDossiersTexte = saisie.nombreTexte ?? String(NOMBRE)
+  const nbDossiers = saisie.nombre ?? NOMBRE
   // Ce que « Preparer le bordereau » a repondu : il n'ecrit rien, il dit pourquoi.
   const [compteRendu, setCompteRendu] = useState<CompteRendu>(null)
   // Un bordereau prepare relit la liste ; pendant l'envoi, le bouton attend.
@@ -140,7 +155,8 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
     try {
       const r = await appeler<ResultatGesteVue>('EcranArchivage.Bordereau', dateMin, dateMax, typeRcs, libelleListe)
       setCompteRendu(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
-      if (r.fait) setRelecture((n) => n + 1)
+      // Dit ici : apres un refus, le meme geste fait sans nouvelle frappe ne finirait pas la saisie de lui-meme.
+      if (r.fait) { finie(); setRelecture((n) => n + 1) }
     } catch {
       setCompteRendu({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
     } finally {
@@ -149,9 +165,8 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
   }
 
   function saisirNbDossiers(texte: string) {
-    setNbDossiersTexte(texte)
     const n = entierLisible(texte)
-    if (n !== null) setNbDossiers(n)
+    setSaisie((s) => avecChamp(avecChamp(s, 'nombreTexte', texte, String(NOMBRE)), 'nombre', n ?? s.nombre ?? NOMBRE, NOMBRE))
   }
 
   /** Les formalites retenues par les criteres, pour un type RCS donne (une vue compte les siennes). */
@@ -175,7 +190,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
   const cochees = affichees.filter((l) => selection.estCochee(l.dossier))
 
   return (
-    <div className="rig-proc__corps">
+    <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
         <div className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dates de radiation</div>

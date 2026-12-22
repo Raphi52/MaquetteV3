@@ -26,14 +26,13 @@ namespace RigV3Desktop.Pont;
 /// <param name="Geste">Le numero du dernier geste du plan de travail joue (GestePlan.Numero) : la
 /// page n'affiche jamais une vue plus ancienne que son dernier geste.</param>
 /// <param name="Barre">Faux dans la fenetre d'un onglet sorti (ni barre, ni accueil). La barre
-/// du haut porte les onglets, la roue « Parametres » (11/12/2026) et les boutons de la fenetre (19/11/2026, « comme Brave »).</param>
+/// du haut porte les onglets et les boutons de la fenetre (19/11/2026, « comme Brave »).</param>
 /// <param name="Onglets">Nul quand aucun onglet n'est ouvert.</param>
 /// <param name="FinsDeGlisse">Avance quand le C# termine lui-meme un glisser d'onglet (onglet arrache).</param>
 /// <param name="Pagination">Avance quand l'observateur de defilement des etapes doit etre rebranche.</param>
 /// <param name="Defilement">Le dernier defilement de la zone des etapes demande par le C#.</param>
-/// <param name="EcranParametres">Le code de l'ecran « Parametres » (scanners, imprimantes : Pont/EcranParametres.cs) que la roue
-/// dentee de la barre du haut ouvre depuis n'importe quel ecran (demande du 11/12/2026 : « mets y le bouton pour la vue scanners
-/// imprimantes ») ; il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
+/// <param name="EcranParametres">Le code de l'ecran « Parametres » (scanners, imprimantes : Pont/EcranParametres.cs) que la boite a
+/// outils de la barre du bas de l'accueil ouvre (demande du 22/12/2026, conv-3082 ; avant, une roue en haut a droite de la fenetre) ; il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
 public sealed record VueApplication(string Theme, string Panneaux, string Icones, int Geste, bool Barre, VuePlanAccueil? Accueil,
                                     OngletBarreVue[]? Onglets, int FinsDeGlisse, ProcVue? Proc,
                                     DossierVue? Dossier, ImpressionVue? Impression, EnvoiMailVue? EnvoiMail,
@@ -250,7 +249,11 @@ public sealed record TacheVue(string Code, string Titre, bool ToutLeDossier, str
                               int Faits, int Exiges, int Facultatifs, string? Reste, bool Complete,
                               bool PeutClore, string Raison, LignesTacheVue? Lignes,
                               CaseTacheVue[] Cases, int CasesFaites, int CasesExigees,
-                              EffetTacheVue[] Effets, int EffetsTraites, int EffetsObligatoires);
+                              EffetTacheVue[] Effets, int EffetsTraites, int EffetsObligatoires)
+{
+    /// <summary>Comme <see cref="EnvoiMailVue.Reprise"/>.</summary>
+    public string? Reprise { get; init; }
+}
 public sealed record LignesTacheVue(string Libelle, LigneTacheVue[] Lignes, string TitreAjout, bool Retrait);
 public sealed record LigneTacheVue(int Rang, int Trous, bool Courante);
 public sealed record CaseTacheVue(string Libelle, bool Exige, bool Rempli, string Valeur, string Titre);
@@ -317,12 +320,20 @@ public sealed record ImpressionVue(string Libelle, string[] Imprimantes, string[
                                    string Imprimante, string File, string Papier, int Exemplaires,
                                    bool RectoVerso);
 public sealed record EnvoiMailVue(string Libelle, string[] Destinataires, string[] Messages, int Message,
-                                  string Corps, string Destinataire, bool PeutEnvoyer);
+                                  string Corps, string Destinataire, bool PeutEnvoyer)
+{
+    /// <summary>La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon.</summary>
+    public string? Reprise { get; init; }
+}
 /// <summary>La fenetre « Écrire » d'un courrier de la barre (lot 24) : le courrier et son dossier, le destinataire, le texte d'un courrier libre,
 /// le canal (RoutesCourriers.CanalCourrier ou CanalCourriel) et, par courriel, l'adresse et le modele choisi parmi ceux du greffe.</summary>
 /// <param name="Numero">Change a chaque nouvelle saisie : la page y recale ses champs.</param>
 public sealed record EcritureCourrierVue(int Numero, string Libelle, string Dossier, bool Libre, string Destinataire, string Adresse, string Texte,
-                                         string Canal, string Courriel, string ModeleCourriel, ModeleCourrielEdition[] ModelesCourriel);
+                                         string Canal, string Courriel, string ModeleCourriel, ModeleCourrielEdition[] ModelesCourriel)
+{
+    /// <summary>Comme <see cref="EnvoiMailVue.Reprise"/>.</summary>
+    public string? Reprise { get; init; }
+}
 public sealed record NouveauVue(string Cible, NatureVue[] Natures);
 public sealed record NatureVue(string Code, string Titre, string Extension);
 /// <summary>Le menu du clic droit sur un noeud du classeur (SessionPlanTravail.VueMenuNoeud).</summary>
@@ -396,7 +407,7 @@ public sealed partial class SessionPlanTravail
                 ? new EnvoiMailVue(aEnvoyer, MailDestinatairesDemo,
                                    MailMessagesDemo.Select(m => m.Titre).ToArray(), MailMessageIndex,
                                    MailMessagesDemo[MailMessageIndex].Corps, MailDestinataire,
-                                   MailDestinataire.Trim().Length > 0)
+                                   MailDestinataire.Trim().Length > 0) { Reprise = RepriseMail }
                 : null,
             NouveauOuvert
                 ? new NouveauVue(Libelle(DossierCible),
@@ -682,7 +693,7 @@ public sealed partial class SessionPlanTravail
             TachePeutSeClore(), RaisonBlocage(), lignes,
             cases, CasesExigees() - TrousDeLaTache().Length, CasesExigees(),
             effets, RecetteActive.EffetsObligatoires.Length - EffetsRestants().Length,
-            RecetteActive.EffetsObligatoires.Length);
+            RecetteActive.EffetsObligatoires.Length) { Reprise = RepriseTache };
     }
 
     private EtapesVue VueEtapes(Dossier d)
@@ -1024,16 +1035,17 @@ public sealed partial class SessionPlanTravail
             case "basculerTout": BasculerToutLeDossier(); break;
             case "terminerTache": TerminerTache(); break;
             case "fermerTache": FermerTache(); break;
-            case "ligneTache": LigneCourante = Entier(valeur); break;
-            case "ajouterLigne": AjouterLigneTache(); break;
-            case "retirerLigne": RetirerLigneTache(); break;
-            case "basculerEffet": if (EffetDe(valeur) is { } eb) BasculerEffet(eb); break;
+            case "ligneTache": LigneCourante = Entier(valeur); GarderTache(); break;
+            case "ajouterLigne": AjouterLigneTache(); GarderTache(); break;
+            case "retirerLigne": RetirerLigneTache(); GarderTache(); break;
+            case "basculerEffet": if (EffetDe(valeur) is { } eb) { BasculerEffet(eb); GarderTache(); } break;
+            case "tacheRepartir": OublierTache(); break;
             case "viserEffet": if (EffetDe(valeur) is { } ev) ViserEffet(ev); break;
 
             // ---- Fiche d'informations (rappels du composant) ----
             case "ficheFermer": DonneesVisible = false; break;
             case "toutAffiche": CompterToutAffiche(); break;
-            case "champModifie": break; // la vue qui porte la tache recompte au rendu qui suit
+            case "champModifie": GarderTache(); break; // la vue qui porte la tache recompte au rendu qui suit
 
             // ---- Saisie guidee ----
             case "fermerEtapes": DonneesVisible = false; break;
@@ -1095,11 +1107,12 @@ public sealed partial class SessionPlanTravail
 
             // ---- Envoi par mail ----
             case "fermerMail": EnvoiMailOuvert = false; break;
-            case "destinataire": MailDestinataire = Texte(valeur); break;
+            case "destinataire": MailDestinataire = Texte(valeur); GarderMail(); break;
             case "message":
-                if (int.TryParse(Texte(valeur), out var message)) MailMessageIndex = message;
+                if (int.TryParse(Texte(valeur), out var message)) { MailMessageIndex = message; GarderMail(); }
                 break;
             case "envoyerMail": EnvoyerMail(); break;
+            case "mailRepartir": OublierMail(); break;
 
             // ---- La fenetre « Écrire » d'un courrier de la barre (lot 24) ----
             case "courrierDestinataire": ChangerSaisieCourrier("destinataire", Texte(valeur)); break;
@@ -1109,7 +1122,8 @@ public sealed partial class SessionPlanTravail
             case "courrierCourriel": ChangerSaisieCourrier("courriel", Texte(valeur)); break;
             case "courrierModeleCourriel": ChangerSaisieCourrier("modeleCourriel", Texte(valeur)); break;
             case "courrierEcrire": ValiderSaisieCourrier(); break;
-            case "fermerCourrier": FermerSaisieCourrier(); break;
+            case "fermerCourrier": CourrierEnSaisie = null; break;
+            case "courrierRepartir": RepartirCourrier(); break;
 
             // ---- Nouvel element ----
             case "fermerNouveau": NouveauOuvert = false; break;

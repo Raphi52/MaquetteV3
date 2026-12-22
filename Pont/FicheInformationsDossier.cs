@@ -13,7 +13,11 @@ public sealed record TacheFicheVue(string Code, string Titre, bool TousChamps, i
 /// <param name="Brouillon">Champs modifies dans la demande en cours (quand EnEdition).</param>
 /// <param name="DuGreffe">La demande et son destinataire viennent du serveur du greffe.</param>
 public sealed record VerrouFicheVue(bool EnAttente, int Attente, bool EnEdition, int Brouillon, bool DuGreffe = false,
-    bool PeutDemander = false, DemandeDossier? Demande = null, string Message = "", string Erreur = "");
+    bool PeutDemander = false, DemandeDossier? Demande = null, string Message = "", string Erreur = "")
+{
+    /// <summary>Ce que l'agent lit d'une modification gardee : revenue, corrigee entre-temps, ou empechee ; null sinon.</summary>
+    public string? Reprise { get; init; }
+}
 
 /// <summary>Une etape de la frise a jauges.</summary>
 /// <param name="Etat">complet, encours, partiel ou vide (suffixe de la classe rig-frise__pas--).</param>
@@ -74,6 +78,8 @@ public sealed record ParametresFiche(string Numero, string Domaine, string Titre
     public InformationsDossierLues? Lues { get; init; }
     public CircuitDossier? Circuit { get; init; }
     public Func<GesteDossier, Task<InformationsDossierDemande>>? Transmettre { get; init; }
+    /// <summary>L'affaire et la branche sous lesquelles la modification commencee est gardee (Pont/PlanTravailSaisies.cs) ; null : elle ne l'est pas.</summary>
+    public string? ContexteSaisie { get; init; }
 }
 
 /// <summary>
@@ -123,8 +129,10 @@ public static class FicheInformationsDossier
         return s.Vue(session, rappels);
     }
 
-    /// <summary>Une demande de modification est commencee dans cette fiche ; faux pour une session deja oubliee.</summary>
-    public static bool EnSaisie(string session) => Sessions.Trouver(session)?.EnSaisie == true;
+    /// <summary>Une frappe dans une case que l'agent n'a pas encore quittee : retenue et gardee, sans redessiner la fiche sous ses doigts.
+    /// Le geste « saisir », en la quittant, dira la meme chose.</summary>
+    [JSInvokable("FicheInformationsDossier.Frapper")]
+    public static void Frapper(string session, string cle, string valeur) => Sessions.Trouver(session)?.Frapper(cle, valeur);
 
     /// <summary>Appele par la coquille quand la fiche quitte l'ecran.</summary>
     public static void Fermer(string session) => Sessions.Fermer(session);
@@ -186,7 +194,11 @@ public sealed class SessionFicheInformationsDossier
     /// <summary>Ce dont dependait la derniere vue servie (voir <see cref="Parametrer"/>).</summary>
     private Empreinte? Servie;
 
-    internal SessionFicheInformationsDossier(ParametresFiche p) => Poser(p);
+    internal SessionFicheInformationsDossier(ParametresFiche p)
+    {
+        Poser(p);
+        Reprendre();
+    }
 
     private void Poser(ParametresFiche p)
     {
@@ -207,14 +219,19 @@ public sealed class SessionFicheInformationsDossier
 
     internal bool Parametrer(ParametresFiche p)
     {
-        // Un rafraîchissement ne doit pas rebâtir une proposition à partir de valeurs plus récentes.
-        if (EnEdition && Lues is not null && (Lues.Id != p.Lues?.Id || Circuit?.Version != p.Circuit?.Version
-            || p.Circuit?.Attente is not null || p.Transmettre is null))
+        // Un rafraîchissement ne doit pas rebâtir en silence une proposition à partir de valeurs plus récentes : ce qui est modifié est reposé
+        // sur la fiche relue, et l'agent lit ce qui a changé dessous (Reprendre).
+        var pendant = EnEdition && Lues is not null && (Lues.Id != p.Lues?.Id || Circuit?.Version != p.Circuit?.Version
+            || p.Circuit?.Attente is not null || p.Transmettre is null);
+        var deCote = pendant && EnSaisie && p.ContexteSaisie is not null;
+        if (pendant)
         {
+            Garder();
             AnnulerEdition();
-            Erreur = "Le dossier ou les droits ont changé. Relisez la fiche avant de recommencer.";
+            if (!deCote) Erreur = "Le dossier ou les droits ont changé. Relisez la fiche avant de recommencer.";
         }
         Poser(p);
+        if (!EnEdition) Reprendre(deCote);
         return Servie != Empreindre();
     }
 
@@ -225,14 +242,14 @@ public sealed class SessionFicheInformationsDossier
     /// </summary>
     private sealed record Empreinte(string Numero, string Domaine, string Titre, object Sections, object Sources,
                                     RecetteTache? Recette, int LigneCourante, AccueilEtat? Etat, bool Verrou,
-                                    object? Trace, int Ecritures, object? Lues, CircuitDossier? Circuit);
+                                    object? Trace, int Ecritures, object? Lues, CircuitDossier? Circuit, string? Reprise);
 
     private Empreinte Empreindre()
     {
         List<ModificationChamp>? trace = null;
         Etat?.Modifications.TryGetValue(Numero, out trace);
         return new Empreinte(Numero, Domaine, Titre, Sections, Sources, Recette, LigneCourante, Etat, Verrou,
-                             trace, trace?.Count ?? -1, Lues, Circuit);
+                             trace, trace?.Count ?? -1, Lues, Circuit, Reprise);
     }
 
     /// <summary>Le nombre d'etapes REELLEMENT couvertes par ces sections : la
@@ -326,6 +343,7 @@ public sealed class SessionFicheInformationsDossier
                 || (demande.Demande is null) != (reponse.Circuit.Attente is not null))
                 throw new InvalidOperationException("La réponse du greffe ne confirme pas le geste.");
             AnnulerEdition();
+            Garder(toutDeSuite: true);
             Poser(Parametres with { Lues = reponse.Informations, Circuit = reponse.Circuit });
             Erreur = "";
         }
@@ -359,6 +377,94 @@ public sealed class SessionFicheInformationsDossier
 
     /// <summary>Des champs sont modifies et pas encore envoyes.</summary>
     internal bool EnSaisie => EnEdition && Brouillon.Count > 0;
+
+    // ---- LA MODIFICATION GARDEE (plan-faba250a, lot 8, 22/12/2026) : elle revient apres une fermeture du programme, un plantage ou un
+    // autre serveur RDS. Seuls les champs CHANGES le sont, avec la valeur qu'ils remplacaient : ils se reposent sur la fiche relue.
+    private sealed record ChampGarde(string Avant, string Apres);
+    private sealed record FicheGardee(Dictionary<string, ChampGarde> Champs, int Page, int Remplissage);
+
+    /// <summary>Ce qui est garde vient de cette session : elle seule l'efface en finissant. Une modification empechee attend.</summary>
+    private bool Gardee;
+    private string? Reprise;
+    /// <summary>Une modification gardee n'a pas pu etre reposee : elle est retentee a chaque relecture.</summary>
+    private bool Empechee;
+
+    private void Garder(bool toutDeSuite = false)
+    {
+        if (Parametres.ContexteSaisie is not { } contexte || (!EnSaisie && !Gardee)) return;
+        SaisieTenue.Garder(SaisieTenue.Fiche, contexte, EnSaisie
+            ? new FicheGardee(Brouillon.ToDictionary(x => x.Key, x => new ChampGarde(Origines[x.Key], x.Value)), Page, Remplissage) : null, toutDeSuite);
+        Gardee = EnSaisie;
+        if (!EnSaisie) Reprise = null;
+    }
+
+    /// <summary>« Repartir à vide », ou « Annuler » : plus rien n'est garde, meme une modification empechee.</summary>
+    private void Oublier()
+    {
+        AnnulerEdition();
+        (Gardee, Empechee, Reprise) = (false, false, null);
+        if (Parametres.ContexteSaisie is { } contexte) SaisieTenue.Garder<FicheGardee>(SaisieTenue.Fiche, contexte, null);
+    }
+
+    internal void Frapper(string cle, string valeur)
+    {
+        if (!EnEdition || Transmission || Situer(cle) is not var (bloc, champ) || !Autorise(cle)) return;
+        Saisir(bloc, champ, cle, valeur);
+        Garder();
+    }
+
+    private (BlocFiche Bloc, ChampInfoDossier Champ)? Situer(string cle)
+        => Blocs.SelectMany(b => b.Champs.Select(c => ((BlocFiche, ChampInfoDossier)?)(b, c))).FirstOrDefault(x => CleDuChamp(x!.Value.Item1, x.Value.Item2) == cle);
+
+    /// <summary>« Dirigeants > Date d'entrée (« 05/01/2022 ») », meme si la ligne n'est plus la.</summary>
+    private string Nommer(string cle, string valeur)
+    {
+        var section = Sections.FirstOrDefault(s => s.Table == cle[..cle.IndexOfAny(['[', '.'])]);
+        var champ = section?.Champs.FirstOrDefault(c => c.Colonne == cle[(cle.LastIndexOf('.') + 1)..]);
+        return champ is null ? cle : $"{section!.Titre} > {champ.Libelle} (« {valeur} »)";
+    }
+
+    /// <summary>Repose ce qui est garde sur la fiche telle qu'elle vient d'etre lue. <paramref name="pendant"/> : la base a change sous une
+    /// modification en cours, le programme n'a pas ete ferme.</summary>
+    private void Reprendre(bool pendant = false)
+    {
+        if (!Verrou || Parametres.ContexteSaisie is not { } contexte) return;
+        if (SaisieTenue.Reprendre<FicheGardee>(SaisieTenue.Fiche, contexte) is not var (gardee, le))
+        {
+            if (Empechee) (Empechee, Reprise) = (false, null);
+            return;
+        }
+        Empechee = true;
+        if (gardee is null) { Reprise = SaisieTenue.Illisible(le); return; }
+        var quoi = $"Votre modification {SaisieTenue.Du(le)}";
+        if (Lues is null ? Attentes.ContainsKey(Numero) : !PeutDemander)
+        {
+            var raison = Circuit?.Attente is { } d ? $"la demande n° {d.Id} de {d.Auteur} n’est pas encore validée"
+                : Circuit?.Message is { Length: > 0 } m ? m.TrimEnd('.') : "l’affaire ne se modifie pas pour l’instant";
+            Reprise = $"{quoi} ({gardee.Champs.Count} champ(s)) attend : {raison}. Elle reviendra ici dès que l’affaire se modifiera.";
+            return;
+        }
+        var phrases = new List<string>();
+        foreach (var (cle, garde) in gardee.Champs)
+        {
+            if (Situer(cle) is not var (bloc, champ)) { phrases.Add($"{Nommer(cle, garde.Apres)} n’existe plus dans ce dossier."); continue; }
+            if (!Autorise(cle)) { phrases.Add($"{Nommer(cle, garde.Apres)} ne se modifie plus."); continue; }
+            var lue = ValeurEnVigueur(bloc, champ);
+            if (lue == garde.Apres) { phrases.Add($"{Nommer(cle, garde.Apres)} y est déjà."); continue; }
+            if (lue != garde.Avant)
+                phrases.Add($"{Nommer(cle, garde.Apres)} a changé entre-temps : « {garde.Avant} » est devenu « {lue} ». Vérifiez avant d’envoyer.");
+            Brouillon[cle] = garde.Apres;
+            Origines[cle] = lue;
+        }
+        if (Brouillon.Count > 0)
+        {
+            (EnEdition, Gardee, Empechee) = (true, true, false);
+            if (!pendant) (Page, Remplissage) = (gardee.Page, gardee.Remplissage);
+            phrases.Insert(0, pendant ? "Le dossier a été relu pendant votre modification, qui est gardée." : $"{quoi} est revenue, elle n’est pas encore envoyée.");
+        }
+        else phrases.Insert(0, $"{quoi} n’a pas pu être reposée.");
+        Reprise = string.Join(" ", phrases);
+    }
 
     private void AnnulerEdition() { Brouillon.Clear(); Origines.Clear(); EnEdition = false; Guide = false; Erreur = ""; }
 
@@ -576,9 +682,9 @@ public sealed class SessionFicheInformationsDossier
 
         // VERROU KBIS (maquette du 18/09/2026, agent SANS droits).
         var verrou = !Verrou ? null
-            : Lues is null ? new VerrouFicheVue(Attentes.ContainsKey(Numero), Attentes.GetValueOrDefault(Numero), EnEdition, Brouillon.Count)
+            : Lues is null ? new VerrouFicheVue(Attentes.ContainsKey(Numero), Attentes.GetValueOrDefault(Numero), EnEdition, Brouillon.Count) { Reprise = Reprise }
             : new VerrouFicheVue(Circuit?.Attente is not null, Circuit?.Attente?.Corrections.Length ?? 0, EnEdition, Brouillon.Count,
-                true, PeutDemander, Circuit?.Attente, Circuit?.Message ?? "Circuit de validation indisponible.", Erreur);
+                true, PeutDemander, Circuit?.Attente, Circuit?.Message ?? "Circuit de validation indisponible.", Erreur) { Reprise = Reprise };
 
         // FRISE A JAUGES, la meme que l'ecran de saisie d'une formalite.
         FriseFicheVue? frise = null;
@@ -694,7 +800,7 @@ public sealed class SessionFicheInformationsDossier
                 EnEdition = true;
                 Erreur = "";
                 break;
-            case "annulerEdition": AnnulerEdition(); break;
+            case "annulerEdition" or "repartirAVide": Oublier(); break;
             case "envoyerDemande": EnvoyerDemande(); break;
             case "filtre": Filtre = valeur.GetString() ?? ""; break;
             case "etape": Page = valeur.GetInt32(); Filtre = string.Empty; break;
@@ -729,6 +835,7 @@ public sealed class SessionFicheInformationsDossier
             default:
                 throw new InvalidOperationException($"Geste inconnu de la fiche : {geste}.");
         }
+        Garder();
         return Rappels.ToArray();
     }
 

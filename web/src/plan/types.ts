@@ -35,7 +35,7 @@ export interface VueApplication {
   defilement: DefilementVue | null
   /** La palette Ctrl K, quand elle est ouverte (Pont/PlanTravailPalette.cs). */
   palette: PaletteVue | null
-  /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la roue de la barre ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
+  /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la boite a outils de l'accueil ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
   ecranParametres: string
   /** La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24 : Pont/PlanTravailActions.cs) ; absente ou null fermee. */
   ecritureCourrier?: EcritureCourrierVue | null
@@ -59,6 +59,8 @@ export interface EcritureCourrierVue {
   courriel: string
   modeleCourriel: string
   modelesCourriel: ModeleCourrielEdition[]
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
 }
 
 // ---- La palette Ctrl K (Metier/RecherchePalette.cs, Pont/PlanTravailPalette.cs) ----
@@ -651,6 +653,8 @@ export interface LienDefautVue {
 }
 
 export interface TacheVue {
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
   code: string
   titre: string
   toutLeDossier: boolean
@@ -815,6 +819,8 @@ export interface EnvoiMailVue {
   corps: string
   destinataire: string
   peutEnvoyer: boolean
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
 }
 export interface NouveauVue { cible: string, natures: NatureVue[] }
 export interface NatureVue { code: string, titre: string, extension: string }

@@ -16,7 +16,8 @@ export interface LigneDock {
   cle: string
   nom: string
   detail: string
-  icone: { operation: string } | { ecran: string }
+  /** Absente d'un outil : la boite a outils montre ses objets (illustrationsDock.tsx, OBJETS_OUTILS). */
+  icone?: { operation: string } | { ecran: string }
   morceaux: Morceau[]
   /** Absent d'une operation : elle ne s'ouvre pas, elle montre ses ecrans. */
   ouvrir?: Action
@@ -24,8 +25,9 @@ export interface LigneDock {
   ecrans?: LigneDock[]
 }
 
-/** `morceaux` : tout ce qui attend dans ses ecrans, pour l'anneau et le compteur de sa pastille. */
-export interface BoutonDock { cle: string, nom: string, domaine: string, operation?: string, morceaux: Morceau[], lignes: LigneDock[] }
+/** `morceaux` : tout ce qui attend dans ses ecrans, pour l'anneau et le compteur de sa pastille. `outils` : pas une operation, un
+ *  seul volet de choix (boiteAOutils). */
+export interface BoutonDock { cle: string, nom: string, domaine: string, operation?: string, outils?: true, morceaux: Morceau[], lignes: LigneDock[] }
 
 /** Un domaine qui a plus d'operations que cela tient en UN bouton (la comptabilite en a quinze). */
 export const OPERATIONS_AU_PLUS = 7
@@ -57,6 +59,19 @@ const ligneEcran = (e: EcranAttendVue): LigneDock => ({
   cle: e.code, nom: e.nom, detail: majuscule(e.detail), icone: { ecran: e.code }, morceaux: morceaux(e.attentes),
   ouvrir: { geste: 'ouvrir', valeur: e.operation ? { code: e.code, operation: e.operation } : e.code }, favori: e.favori,
 })
+
+/** LA BOITE A OUTILS, au bout de la barre (demande du 22/12/2026, conv-3082) : une seule icone pour ce qui regle le poste de l'agent,
+ *  l'apparence de RIG et ses scanners. Le code de cet ecran vient du C# (VueApplication.EcranParametres), sinon il n'y est pas. */
+export function boiteAOutils(ecranScanners: string | undefined): BoutonDock {
+  const choix = (cle: string, nom: string, detail: string, ouvrir: Action): LigneDock => ({ cle, nom, detail, morceaux: [], ouvrir })
+  return {
+    cle: 'outils', nom: 'Boîte à outils', domaine: 'outils', outils: true, morceaux: [],
+    lignes: [
+      choix('apparence', 'Apparence', 'Thème, icônes, panneaux, taille des textes', { geste: 'panneauTuiles' }),
+      ...(ecranScanners ? [choix('scanners', 'Scanners et imprimantes', 'Choisir son scanner, chercher les appareils', { geste: 'ouvrir', valeur: ecranScanners })] : []),
+    ],
+  }
+}
 
 /** Une operation par bouton ; un domaine trop fourni en a un seul, dont les lignes sont ses operations. */
 export function boutonsDuDock(vue: NouvelAccueilVue): BoutonDock[] {

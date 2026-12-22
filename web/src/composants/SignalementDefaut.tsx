@@ -9,12 +9,16 @@
 // l'agent, la version, l'heure, la derniere erreur suivie (Pont/EcranSignalement.cs) -- et l'agent n'ecrit qu'une phrase.
 // Envoyee, elle montre l'identifiant de suivi donne par le serveur (le mecanisme des erreurs, X-Rig-Suivi) ; Amitel le
 // retrouve dans l'ecran Supervision. Sans serveur, rien ne part et la boite le dit : aucun identifiant invente.
+// LA PHRASE COMMENCEE ne se perd pas (22/12/2026, plan-faba250a) : la boite fermee, ou le programme, elle revient avec l'ecran d'ou elle
+// partait. Rien ne part sans « Envoyer à Amitel ».
 // Montee une fois par fenetre, par Application.tsx, qui lui donne l'ecran ouvert (onglet, page du dossier ou accueil).
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
+import { SaisieCourante, useBrouillon, useRepere } from '../brouillons'
 import { appeler } from '../pont'
 import { ecouterEchapDabord } from '../plan/clavier'
+import { RepriseDeLaSaisie } from '../plan/Reprise'
 import { FilJarvitel } from './FilJarvitel'
 
 export interface ContexteSignalement {
@@ -105,27 +109,34 @@ export function SignalementDefaut({ ecran }: { ecran: EcranOuvert }) {
   )
 }
 
-function BoiteSignalement({ ecran, fermer }: { ecran: EcranOuvert, fermer: () => void }) {
+function BoiteSignalement({ ecran: ouvert, fermer }: { ecran: EcranOuvert, fermer: () => void }) {
+  const saisie = useContext(SaisieCourante)
+  useState(() => { if (saisie?.enCours()) saisie.revenir() })   // une fois, avant le premier dessin du bandeau
+  const [phrase, setPhrase] = useBrouillon('phrase', '')
+  const [depuis, partirDe] = useRepere<EcranOuvert | null>('écran', null)
+  // La phrase commencee parle de l'ecran ou elle l'a ete, pas de celui d'ou la boite est rouverte.
+  const { nom, code } = phrase !== '' && depuis ? depuis : ouvert
   const [contexte, setContexte] = useState<ContexteSignalement | 'erreur' | null>(null)
   const [essai, setEssai] = useState(0)
   useEffect(() => {
     let active = true
-    void appeler<ContexteSignalement>('EcranSignalement.Preparer', ecran.nom, ecran.code).then(
+    void appeler<ContexteSignalement>('EcranSignalement.Preparer', nom, code).then(
       c => { if (active) setContexte(c) },
       () => { if (active) setContexte('erreur') },
     )
     return () => { active = false }
-  }, [ecran, essai])
+  }, [nom, code, essai])
 
-  // null à l'ouverture seulement. Un formulaire explicitement ouvert reste ouvert même vide.
-  const [brouillon, setPhrase] = useState<string | null>(null)
-  const phrase = brouillon ?? ''
+  // Un formulaire explicitement ouvert, ou une phrase commencée, reste ouvert même vidé.
+  const [formulaire, ouvrirFormulaire] = useState(phrase !== '')
   const [resultat, setResultat] = useState<ResultatSignalement | null>(null)
   const [occupe, setOccupe] = useState(false)
   const envoyerPhrase = async (texte: string, c: ContexteSignalement) => {
     setOccupe(true)
     try {
-      setResultat(await appeler<ResultatSignalement>('EcranSignalement.Envoyer', { phrase: texte, ecran: c.ecran, codeEcran: c.codeEcran }))
+      const r = await appeler<ResultatSignalement>('EcranSignalement.Envoyer', { phrase: texte, ecran: c.ecran, codeEcran: c.codeEcran })
+      setResultat(r)
+      if (r.envoye) setPhrase('')
     } finally { setOccupe(false) }
   }
   if (contexte === null || contexte === 'erreur') {
@@ -185,10 +196,15 @@ function BoiteSignalement({ ecran, fermer }: { ecran: EcranOuvert, fermer: () =>
           </>
         ) : (
           <>
+            <RepriseDeLaSaisie />
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Ce que vous avez constaté, en une phrase</span>
               <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={PHRASE_AU_PLUS} value={phrase} autoFocus
-                        onChange={(e) => setPhrase(e.target.value)} />
+                        onChange={(e) => {
+                          if (phrase === '') partirDe(ouvert)
+                          ouvrirFormulaire(true)
+                          setPhrase(e.target.value)
+                        }} />
             </label>
             {c.mode === 'demo' && (
               <p style={Aide}>
@@ -215,8 +231,8 @@ function BoiteSignalement({ ecran, fermer }: { ecran: EcranOuvert, fermer: () =>
     <>
       <div className="rig-kicker">Signaler un défaut à Amitel</div>
       {pilote
-        ? <FilJarvitel key={resultat?.suivi} recu={resultat?.suivi ?? null} fermer={fermer} saisie={brouillon !== null} occupe={occupe}
-                       nouveau={() => { setResultat(null); setPhrase('') }} limite={PHRASE_AU_PLUS}>
+        ? <FilJarvitel key={resultat?.suivi} recu={resultat?.suivi ?? null} fermer={fermer} saisie={formulaire} occupe={occupe}
+                       nouveau={() => { setResultat(null); setPhrase(''); ouvrirFormulaire(true) }} limite={PHRASE_AU_PLUS}>
             {signalement}
           </FilJarvitel>
         : signalement}

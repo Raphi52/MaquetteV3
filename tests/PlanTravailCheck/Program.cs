@@ -24,7 +24,7 @@ using RigV3Desktop.Pont;
 // Arracher un onglet ouvre une fenetre WPF : il est prouve sur le bureau cache
 // (parcours avant/apres du lot), pas ici.
 
-internal static class Programme
+internal static partial class Programme
 {
     private static readonly List<string> Echecs = new();
 
@@ -188,6 +188,7 @@ internal static class Programme
             redemarree.DisposeAsync().AsTask().GetAwaiter().GetResult();
             Environment.SetEnvironmentVariable("RIGV3_ETAT", etatBanc);
             Jouer();
+            JouerSaisiesGardees();
         }
         finally
         {
@@ -1218,8 +1219,8 @@ internal static class Programme
         Exiger(fermetures == 2, "la croix de l'affaire, dans la fenetre sortie, fait de meme");
 
         // --- 10 ter. UNE SAISIE COMMENCEE NE SE PERD PAS (22/12/2026, conv-3074, Pont/PlanTravailSaisies.cs) : une demande de
-        // modification commencee sur la fiche d'une affaire l'attend quand on la quitte, et ne passe pas dans une autre ; un onglet qui
-        // porte une saisie ne sort pas dans une fenetre, dont la page neuve ne l'aurait pas.
+        // modification commencee sur la fiche d'une affaire l'attend quand on la quitte, et ne passe pas dans une autre ; l'onglet d'un
+        // ecran dont la page ne sait pas garder la saisie ne sort pas dans une fenetre, dont la page neuve ne l'aurait pas. La suite : Saisies.cs.
         VueFiche Fiche() => FicheInformationsDossier.Vue(plan.Vue().Dossier!.Fiche!.Session);
         void Modifier(string valeur)
         {
@@ -1250,13 +1251,9 @@ internal static class Programme
         _ = plan.Vue();
         Agir("ouvrirNumero", "004176");
         Exiger(Fiche() is { Numero: "004176", Verrou: { EnEdition: true, Brouillon: 1 } }, "son onglet ferme, l'affaire rouverte retrouve sa modification");
-        Glisser("AFFAIRE:004176");
-        vue = plan.Vue();
-        Exiger(vue.Onglets!.Single(x => x.Code == "AFFAIRE:004176") is { Detache: false } && vue.AvisOnglets?.Contains("saisie en cours") == true,
-            "l'onglet d'une affaire en cours de modification ne sort pas dans une fenetre, et le dit");
-        FicheInformationsDossier.Agir(vue.Dossier!.Fiche!.Session, "annulerEdition", Valeur(null));
+        Exiger(!plan.PorteUneSaisie, "gardee par le C#, la modification d'une affaire suit son onglet dans une fenetre : elle ne l'y retient plus");
+        FicheInformationsDossier.Agir(plan.Vue().Dossier!.Fiche!.Session, "annulerEdition", Valeur(null));
         Agir("ongletActiver", "PROC_FACTURE");
-        Exiger(plan.Vue().AvisOnglets is null && !plan.PorteUneSaisie, "modification annulee : plus rien n'est en cours, l'avis s'en va au geste suivant");
         Agir("saisiesEnCours", new[] { "PROC_FACTURE" });
         Exiger(plan.PorteUneSaisie, "la page annonce les onglets dont la saisie n'est pas finie");
         Glisser("PROC_FACTURE");

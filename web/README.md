@@ -96,7 +96,11 @@ du programme (« Convertir un écran fait main »).
   Modèle : `formes/FormeFiche.tsx`.
 - **Les fenêtres** : un onglet sorti a sa propre page. La saisie d'un écran **converti** (ci-dessous) l'y suit. Celle d'un
   écran qui ne l'est pas n'y passerait pas : son onglet ne sort donc pas (la page dit pourquoi), et la fenêtre qui en porte
-  une se cache au lieu de se fermer ; son onglet la ramène.
+  une se cache au lieu de se fermer ; son onglet la ramène. Une affaire sort toujours : tout ce qu'on y commence est gardé.
+- **Une affaire et ce qui se pose dessus** : le Fil et la phrase de « Signaler un défaut » ont leur saisie, une par affaire, même
+  sans onglet (`src/plan/saisiesAnnexes.ts`). La fiche d'informations, « Écrire un courrier », « Envoyer par mail » et une tâche
+  vivent en C# : `Pont/SaisieTenue.cs` les range au même endroit (`Pont/PlanTravailSaisies.cs` dit lesquelles). Le bandeau et
+  « Repartir à vide » sont ceux de `src/plan/Reprise.tsx`. Fermer une de ces fenêtres garde sa saisie ; rien ne s'envoie seul.
 - **Le programme fermé, planté ou rouvert sur un autre serveur RDS** : la saisie d'un écran converti revient remplie, avec sa
   date et « Repartir à vide ». Rien n'est écrit sur le disque : elle vit dans la base du greffe (`soc.SaisieEnCours`), une
   ligne par agent, écran et contexte. La page la dépose à chaque changement (`src/saisies.ts`), `Pont/SaisiesServeur.cs` fait
@@ -626,11 +630,13 @@ une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`).
 ## Le nouvel accueil (conv-2630, 16/12/2026)
 
 - **Deux accueils.** `composants/Accueil.tsx` monte le nouveau (`accueil/nouveau/`) quand la vue porte `nouveau`, sinon
-  l'ancien (menu de gauche, tuiles), resté entier. L'agent choisit dans les réglages de l'accueil (« Ancien accueil »,
+  l'ancien (menu de gauche, tuiles), resté entier. L'agent choisit dans les réglages de l'accueil (bouton « Apparence », « Ancien accueil »,
   `AccueilEtat.AncienAccueil`, qui le suit d'un poste à l'autre).
 - **Qui fait quoi.** `Pont/NouvelAccueil.cs` range ce que `SessionAccueil` relève déjà ; `operations.ts` en fait les boutons du
   dock (fonctions pures) ; `NouvelAccueil.tsx` pose la page, `Dock.tsx` le dock et ses volets, `Widgets.tsx` le milieu ; la feuille est
   `wwwroot/rig-nouvel-accueil.css`, en unités `--na-u` : la page entière suit la taille de la fenêtre.
+- **La boîte à outils** (conv-3082), au bout du dock : Apparence, et l'écran des scanners et imprimantes, dans un seul volet (`boiteAOutils`,
+  `operations.ts`). Un outil de plus : sa ligne là, son objet dans `OBJETS_OUTILS`. Le bouton des scanners en haut à droite n'existe plus.
 - **Un thème = un fond et des couleurs.** Un thème ajouté à `ThemesRig` doit recevoir son fond (`fond/themes.ts`)
   et son habit (`nouveau/habits.ts`) : `themes.test.ts` et `habits.test.ts` sont rouges sinon, et mesurent les contrastes.
 - **Une alerte ajoutée au catalogue** a besoin d'un nom court (`NouvelAccueil.NomsCourts`) : `tests/NouvelAccueilCheck` le dit.
@@ -685,6 +691,32 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   `npm run fonds -- --themes sakura --gestes outils/gestes-grille.json` (une image par étape), et `--vue <json>` montre la vue qu'écrit
   `NouvelAccueilCheck.exe --vue <json>`. Le mouvement se mesure image par image avec `--gestes outils/gestes-ressort.json` :
   soulevé quand on le tient, dépassement puis arrêt pile pour le widget lâché et ses voisins, un objet sur chaque widget.
+
+## « Modèles de courriers » : le dock (conv-3082, 22/12/2026)
+
+L'accueil, appliqué à un écran de travail : la recherche en haut, la lettre au milieu entre des cartes à objet, dix familles dans la barre du bas.
+
+| Quoi | Où |
+|---|---|
+| la logique de l'écran et son dessin | `src/ecrans/EcranModelesCourriers.tsx` |
+| les cartes, les gestes (un objet et son nom), les lignes de modèles | `src/ecrans/modelesCourriers/Cartes.tsx` |
+| la barre des familles et son volet | `src/ecrans/modelesCourriers/BarreFamilles.tsx` |
+| la famille d'un modèle, déduite de son nom et de son code | `src/ecrans/modelesCourriers/familles.ts` |
+| les formes, en unités `--mc-u` | `src/ecrans/modelesCourriers/habit.ts` |
+
+- **Jamais de conteneur de taille autour de la lettre** (`container-type`, `cqw`, `cqh`) : `page.ts` mesure la feuille ligne à ligne, et chaque
+  mesure recalcule alors tous les styles. Ouvrir une lettre figeait la page de 6 à 20 s. L'unité vient donc de la fenêtre ; `habit.test.ts` le garde.
+- **Le fond** : `FondTheme` avec `fige`, une seule image, pour les thèmes sans tableau ; les autres ont déjà leur peinture. Il monte sous les onglets.
+- **Ses objets**, et ceux de la boîte à outils de l'accueil : seize dessins de plus dans CHAQUE jeu d'icônes, tous faits par
+  `node outils/icones-anciennes.mjs` (liste `COMMUNS`). Un jeu de ChatGPT garde ses images ; ceux-ci y sont dessinés dans ses matières
+  (`STYLES_COMMUNS`). Un objet de plus : son dessin dans `COMMUNS`, ses deux
+  tons dans `DUO` et `VIVES`, puis `node outils/icones-anciennes.mjs tous <nom>`. `dessins.test.tsx` refuse une image qui manque ou qui ne sert pas.
+- **Le voir sans compiler**, sur les vraies lettres du serveur de développement, dans autant de thèmes qu'on veut, gestes joués à la vraie souris (rien
+  ne s'enregistre) :
+
+      npm run fonds -- --page planche-courriers.html --themes orange,abysses --icones relief --taille 1500x900 --serveur http://127.0.0.1:5080 --compte ADMINISTRATEUR --gestes outils/gestes-courriers.json
+
+  Un autre écran se montre pareil : une page sur le modèle de `outils/planche-courriers.tsx`, qui dit `window.prete = true` quand elle est prête.
 
 ## Les vingt tableaux vivants de l'accueil (conv-2681, 17/12/2026)
 
