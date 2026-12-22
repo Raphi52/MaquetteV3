@@ -16,6 +16,8 @@ export interface VueApplication {
   theme: string
   /** La matiere des panneaux choisie a cote du theme (AccueilEtat.Panneaux) : posee sur <html> par ThemeRig. */
   panneaux: MatierePanneaux
+  /** Le jeu d'icones choisi (AccueilEtat.Icones) : pose sur <html> par ThemeRig, il habille les onglets et l'icone de chaque vue. */
+  icones: string
   /** Le numero du dernier geste du plan de travail joue par le C# (voir Application.tsx). */
   geste: number
   /** Faux dans la fenetre d'un onglet sorti : ni barre, ni accueil. */

@@ -264,15 +264,14 @@
 .rig-menu .rig-menu__ligne .rig-menu__lien:hover { background: var(--rig-fond-2); color: var(--rig-texte); }
 .rig-menu .rig-menu__ligne .rig-menu__lien--actif,
 .rig-menu .rig-menu__ligne .rig-menu__lien--actif:hover { background: var(--rig-menu-gris); color: var(--rig-texte); font-weight: 600; }
-/* LES ICONES (demande du 11/12/2026, conv-2475 ; dessins : web/src/accueil/IconeMenu.tsx). Un trait fin
-   devant chaque operation et chaque ecran, a la couleur de sa ligne. L'icone d'un ecran se cale sous
-   celle de son operation (6 px de bord + chevron 12 px + ecart 5 px = 23 px), son libelle sous le titre. */
-.rig-menu__icone { flex: none; width: 15px; height: 15px; }
+/* LES ICONES (demande du 11/12/2026, conv-2475 ; dessins : web/src/accueil/IconeMenu.tsx), devant chaque
+   operation et chaque ecran, dans le jeu d'icones choisi (conv-3066). L'icone d'un ecran se cale sous
+   celle de son operation (6 px de bord + chevron 12 px + ecart 5 px = 23 px), son libelle sous le titre.
+   Dessinees a 18 px, elles debordent de leur place de 14 : aucun libelle n'y perd de largeur. */
+.rig-menu__icone { flex: none; width: 18px; height: 18px; margin: -1.5px; }
 .rig-menu .rig-menu__ligne .rig-menu__lien { display: flex; align-items: center; gap: 6px; padding-right: 4px; }
 .rig-menu .rig-menu__ligne .rig-menu__quoi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rig-menu .rig-menu__ligne .rig-menu__icone { width: 14px; height: 14px; color: var(--rig-texte-3); transition: color .12s ease; }
-.rig-menu .rig-menu__ligne .rig-menu__lien:hover .rig-menu__icone,
-.rig-menu .rig-menu__ligne .rig-menu__lien--actif .rig-menu__icone { color: inherit; }
+.rig-menu .rig-menu__ligne .rig-menu__icone { margin: -2px; }
 /* L'icone prend 20 px au libelle : « Injonctions comptes annuels », « Correction du casier judiciaire »
    et une quinzaine d'autres finissaient en « ... » (captures avant/apres, conv-2475). L'etoile, invisible
    hors survol, ne reserve donc plus sa place : elle se pose SUR la fin de la ligne, et le libelle ne
@@ -3436,13 +3435,14 @@
 }
 .rig-vonglet__sorti { flex: none; font-size: 10px; color: var(--rig-texte-3); }
 /* Le dessin de l'operation : l'objet de son bouton de la barre du bas, en petit
-   (illustrationsBarre.tsx, conv-3057). Ses couleurs et ses matieres :
+   (illustrationsBarre.tsx, conv-3057). Ses couleurs, ses matieres et son ombre :
    StyleDessinsBarre (commandesWeb/Illustrations.tsx). */
 .rig-vonglet__verbe { flex: none; display: block; }
 .rig-dessin-barre { display: block; overflow: visible; }
-/* L'ombre d'un petit objet pose sur l'onglet, comme celle des grands de l'accueil. */
-.rig-dessin-haut { filter: drop-shadow(0 .6px .7px rgba(0, 0, 0, .3)); }
 .rig-vonglet__verbe .rig-dessin-barre { width: 20px; height: 20px; }
+/* Un jeu d'icones en images (conv-3066) : l'image est un cinquieme plus large que son objet, pour son ombre (decouper-objets.py).
+   L'objet fait 22 px, la place reste de 20. */
+.rig-vonglet__verbe img.rig-dessin-barre { width: 26.4px; height: 26.4px; margin: -3.2px; }
 /* La croix : toujours sur l'onglet actif, au survol sur les autres. Cachee,
    elle ne prend AUCUNE place (16/12/2026) : largeur nulle, et une marge qui
    annule l'ecart de 6 px de l'onglet. Elle gardait ses 26 px, et quatorze

@@ -21,6 +21,8 @@ namespace RigV3Desktop.Pont;
 /// <param name="Panneaux">La matiere des panneaux (AccueilEtat.Panneaux : « theme », « clair », « sombre », « verre »), choisie
 /// dans les reglages de l'accueil a cote du theme : la page la pose sur &lt;html&gt; (data-rig-panneaux, web/src/composants/ThemeRig.tsx)
 /// et chaque ecran qui pose la portee .rig-panneau (wwwroot/rig-panneaux.css) la suit (19/12/2026, plan-206476cf).</param>
+/// <param name="Icones">Le jeu d'icones choisi au meme endroit (AccueilEtat.Icones) : pose sur &lt;html&gt; lui aussi (data-rig-icones),
+/// il habille les onglets et l'icone de chaque vue, sur l'accueil comme ailleurs (22/12/2026, conv-3066).</param>
 /// <param name="Geste">Le numero du dernier geste du plan de travail joue (GestePlan.Numero) : la
 /// page n'affiche jamais une vue plus ancienne que son dernier geste.</param>
 /// <param name="Barre">Faux dans la fenetre d'un onglet sorti (ni barre, ni accueil). La barre
@@ -32,7 +34,7 @@ namespace RigV3Desktop.Pont;
 /// <param name="EcranParametres">Le code de l'ecran « Parametres » (scanners, imprimantes : Pont/EcranParametres.cs) que la roue
 /// dentee de la barre du haut ouvre depuis n'importe quel ecran (demande du 11/12/2026 : « mets y le bouton pour la vue scanners
 /// imprimantes ») ; il vient d'ici, seul l'aiguillage nomme les codes cote page (tests/NomMetierCheck).</param>
-public sealed record VueApplication(string Theme, string Panneaux, int Geste, bool Barre, VuePlanAccueil? Accueil,
+public sealed record VueApplication(string Theme, string Panneaux, string Icones, int Geste, bool Barre, VuePlanAccueil? Accueil,
                                     OngletBarreVue[]? Onglets, int FinsDeGlisse, ProcVue? Proc,
                                     DossierVue? Dossier, ImpressionVue? Impression, EnvoiMailVue? EnvoiMail,
                                     NouveauVue? Nouveau, MenuNoeudVue? MenuNoeud,
@@ -368,6 +370,7 @@ public sealed partial class SessionPlanTravail
         return new VueApplication(
             Theme,
             Etat.Panneaux,
+            Etat.Icones,
             DernierGeste,
             vueAccueil is not null,
             vueAccueil?.Accueil,

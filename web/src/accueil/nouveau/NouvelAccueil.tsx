@@ -5,7 +5,7 @@
 // Le contenu vient de Pont/NouvelAccueil.cs et Pont/WidgetsAccueil.cs ; chaque theme a ses couleurs (habits.ts) et son
 // fond (../fond/).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { GestePlan, PaletteVue } from '../../plan/types'
 import { AlertesAgent } from '../Chiffres'
 import { demanderSignalement } from '../../composants/SignalementDefaut'
@@ -18,7 +18,6 @@ import { arreter, type GesteAccueil, type NouvelAccueilVue, type VuePlanAccueil 
 import { Dock } from './Dock'
 import { EnAttente } from './EnAttente'
 import { habitDe } from './habits'
-import { IconesAccueil } from './jeux'
 import type { Action } from './operations'
 import { Reglages } from './Reglages'
 import { useTailleTextes } from './tailleTextes'
@@ -38,9 +37,16 @@ export interface ProprietesNouvelAccueil {
 export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouveau, theme, couvert, geste, palette, plan }: ProprietesNouvelAccueil) {
   const habit = habitDe(theme, nouveau.panneaux), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
   const [taille, changerTaille] = useTailleTextes(nouveau.tailleTextes, geste), lettre = taille / 100
-  // Le jeu d'icones que la souris essaie dans les reglages passe devant celui que l'agent a garde.
-  const [essai, essayer] = useState<string | null>(null), jeu = essai ?? nouveau.icones
-  const icones = useMemo(() => ({ jeu, nuit: habit.nuit }), [jeu, habit.nuit])
+  // Le jeu d'icones que la souris essaie dans les reglages passe devant celui que l'agent a garde, sur toute la page : les
+  // onglets et les vues le portent aussi. ThemeRig pose celui de l'agent, que l'essai rend en partant.
+  const [essai, essayer] = useState<string | null>(null), garde = useRef(nouveau.icones)
+  useLayoutEffect(() => { garde.current = nouveau.icones }, [nouveau.icones])
+  useLayoutEffect(() => {
+    if (essai === null) return
+    const { dataset } = document.documentElement
+    dataset.rigIcones = essai
+    return () => { dataset.rigIcones = garde.current }
+  }, [essai])
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
   const gesteCourant = useRef(geste)
@@ -53,7 +59,6 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
   if (!couvert && !dejaAffiche) marquerAffiche(true)
 
   return (
-    <IconesAccueil value={icones}>
     <div className={`rig-na${habit.nuit ? ' rig-na--nuit' : ''}${habit.verre ? ' rig-na--verre' : ''}${fondDe(theme).matiere === 'tableau' ? ' rig-na--tableau' : ''}${couvert ? ' rig-na--couvert' : ''}`} style={{ ...habit.style, '--na-lettre': lettre } as CSSProperties}>
       {/* Une toile neuve par theme : le dessin precedent part avec la sienne. */}
       {dejaAffiche && <FondTheme key={theme} theme={theme} visible={!couvert} />}
@@ -89,6 +94,5 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
       </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />
     </div>
-    </IconesAccueil>
   )
 }

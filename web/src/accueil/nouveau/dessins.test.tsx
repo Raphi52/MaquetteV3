@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIDGETS } from './contenus'
 import { DESSINS, Objet } from './dessins'
 import { OBJETS_DOCK } from './illustrationsDock'
-import { IconesAccueil, imageDe, JEUX } from './jeux'
+import { imageDe, JEUX } from './jeux'
 
 // jsdom ne peint pas : l'image peinte est ici le nom de l'objet, de son theme et de son jeu. teinte.test.ts mesure les couleurs.
 const peintes = vi.hoisted(() => new Map<string, string>())
@@ -21,7 +21,7 @@ vi.mock('./teinte', () => {
   }
 })
 
-afterEach(() => { cleanup(); peintes.clear(); delete document.documentElement.dataset.rigTheme })
+afterEach(() => { cleanup(); peintes.clear(); for (const nom of ['rigTheme', 'rigPanneaux', 'rigIcones']) delete document.documentElement.dataset[nom] })
 
 const dossier = join(import.meta.dirname, '../../../../wwwroot/objets')
 const image = (id: string) => render(DESSINS[id]!.dessin).container.querySelector('img')!
@@ -64,12 +64,13 @@ describe('les objets de l\'accueil', () => {
     expect([img.getAttribute('src'), img.style.visibility]).toEqual(['blob:delais-glacier-or-false', ''])
   })
 
-  it('un objet porte le jeu de l\'accueil et ses panneaux sombres ; la popup lui en impose un autre', async () => {
-    const vue = (jeu: string) => <IconesAccueil value={{ jeu, nuit: true }}><Objet nom="delais" classe="x" /><Objet nom="audiences" jeu="riso" classe="x" /></IconesAccueil>
-    const { container, rerender } = render(vue('laque')), sources = () => [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))
+  it('un objet porte le jeu de la page et ses panneaux sombres ; la popup lui en impose un autre', async () => {
+    const { dataset } = document.documentElement
+    Object.assign(dataset, { rigIcones: 'laque', rigPanneaux: 'sombre' })
+    const { container } = render(<><Objet nom="delais" classe="x" /><Objet nom="audiences" jeu="riso" classe="x" /></>), sources = () => [...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))
     await act(async () => {})
     expect(sources()).toEqual(['blob:delais-clair-laque-true', 'blob:audiences-clair-riso-true'])
-    await act(async () => rerender(vue('encre')))
+    await act(async () => { dataset.rigIcones = 'encre' })
     expect(sources()).toEqual(['blob:delais-clair-encre-true', 'blob:audiences-clair-riso-true'])
   })
 })

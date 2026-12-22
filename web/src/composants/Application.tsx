@@ -140,7 +140,7 @@ export function Application({ vue, geste, plan }: ProprietesApplication) {
     <div data-rig-theme={v.theme}
          style={{ background: 'var(--rig-fond)', color: 'var(--rig-texte)', height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <div className="rig-filet-marque"></div>
-      <ThemeRig theme={v.theme} panneaux={v.panneaux} />
+      <ThemeRig theme={v.theme} panneaux={v.panneaux} icones={v.icones} />
       {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
           l'echange se deplie dessous sans couvrir la fenetre d'un voile ; au bout
           de la ligne, la roue « Paramètres » et les boutons de la fenetre. */}

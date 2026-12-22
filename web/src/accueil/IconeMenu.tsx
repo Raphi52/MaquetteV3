@@ -1,16 +1,21 @@
 // LES ICONES DU MENU DE GAUCHE (demande du 11/12/2026, conv-2475) : une icone devant chaque
 // operation (« Formalités », « DCA »...) et devant chacun de ses ecrans.
 //
-// Meme parti que IconeGed et IconeNouveaute : un SVG INLINE trace en `currentColor`, donc
-// l'icone prend la couleur de sa ligne (gris au repos, texte plein au survol et sur l'ecran
-// montre) et suit chaque theme sans seconde image. Traits dans l'esprit de Lucide (24 x 24,
+// Meme parti que IconeGed et IconeNouveaute : un SVG INLINE. Traits dans l'esprit de Lucide (24 x 24,
 // bouts arrondis). Ce sont des constantes de ce fichier, jamais une donnee saisie.
+//
+// L'ICONE D'UNE VUE (operation ou ecran) SUIT LE JEU D'ICONES choisi dans les reglages de l'accueil
+// (conv-3066, 22/12/2026) : le meme trait, habille par vues.ts, partout ou la vue est nommee -- volets de
+// la barre du bas, favoris, menu de gauche, recherche. Un dessin nomme (`dessin` : la cloche, les reglages)
+// est un bouton, pas une vue : il reste trace en `currentColor`, a la couleur de sa ligne.
 //
 // Les operations sont reperees par leur TITRE (leur cle, Pont/MenuAccueil.cs), les ecrans par
 // leur CODE. Un meme dessin peut servir a deux ecrans de deux operations quand ils font le meme
 // geste (la cloche des relances, le triangle des injonctions, la feuille barree des rejets) ;
 // dans une meme operation, chaque ecran a le sien. IconeMenu.test.tsx relit MenuAccueil.cs :
 // une operation ou un ecran ajoute sans icone ici fait echouer les tests.
+
+import { couleurDe, habiller } from './vues'
 
 const FEUILLE = `<path d='M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z'/><path d='M14 2v4a2 2 0 0 0 2 2h4'/>`
 const CHEMISE = `<path d='M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z'/>`
@@ -379,12 +384,24 @@ export function dessinMenu(nom: string): string {
   return (DESSINS as Record<string, string>)[nom] ?? FEUILLE
 }
 
+/** Les vues habillees, une fois par dessin : un volet en montre seize. */
+const habilles = new Map<string, string>()
+export function dessinVue(nom: string): string {
+  const deja = habilles.get(nom) ?? habiller(nom, dessinMenu(nom))
+  habilles.set(nom, deja)
+  return deja
+}
+
 /** L'icone d'une operation (par son titre), d'un ecran (par son code) ou un dessin nomme ; sinon la feuille. */
 export function IconeMenu({ operation, ecran, dessin, classe = 'rig-menu__icone' }: {
   operation?: string, ecran?: string, dessin?: NomIcone, classe?: string
 }) {
   const nom = dessin ?? (operation !== undefined ? ICONE_OPERATION[operation]
     : ecran !== undefined ? ICONE_ECRAN[ecran] : undefined) ?? 'feuille'
+  if (dessin === undefined) return (
+    <svg className={`${classe} rig-vue rig-vue--${couleurDe(nom)}`} data-dessin={nom} viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+         dangerouslySetInnerHTML={{ __html: dessinVue(nom) }} />
+  )
   return (
     <svg className={classe} viewBox="0 0 24 24" fill="none" stroke="currentColor"
          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"

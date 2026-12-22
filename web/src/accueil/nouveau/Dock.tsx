@@ -54,7 +54,7 @@ function Detail({ ligne, interdites, faire, agir }: { ligne: LigneDock, interdit
   return (
     <div className="na-volet" aria-live="polite">
       <header>
-        <i><IconeMenu {...ligne.icone} classe="na-icone" /></i>
+        <i><IconeMenu {...ligne.icone} classe="na-volet__vue" /></i>
         <div><strong>{ligne.nom}</strong><small>{ligne.detail}</small></div>
         {ouvrir && <button type="button" className={'na-etoile' + (favori ? ' na-etoile--allumee' : '')} title={favori ? 'Retirer des favoris' : 'Mettre en favori'} aria-label={`${favori ? 'Retirer des favoris' : 'Mettre en favori'} : ${ligne.nom}`}
                            aria-pressed={favori} onClick={() => agir({ geste: 'favori', valeur: ligne.cle })}>{favori ? '★' : '☆'}</button>}

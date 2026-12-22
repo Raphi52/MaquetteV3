@@ -1,6 +1,6 @@
 // LES ICONES DE LA BARRE DU BAS : des objets du jeu choisi, comme ceux des cartes (conv-3057, 21/12/2026 ; dessins.tsx, jeux.ts).
 // Un objet par metier, ceux de la barre du haut (illustrationsBarre.tsx) : un onglet reste reconnaissable a son bouton. Le
-// menu de gauche et les volets gardent IconeMenu.
+// menu de gauche et les volets montrent les icones des vues (IconeMenu), dans la matiere du meme jeu.
 //
 // Les boutons sont reperes par leur cle dans le dock : le titre de l'operation, ou le domaine quand il tient en un seul
 // bouton (« compta »). illustrationsDock.test.tsx relit Pont/MenuAccueil.cs : un bouton sans objet le fait echouer.

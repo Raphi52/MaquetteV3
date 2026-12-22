@@ -112,6 +112,9 @@ describe('le nouvel accueil', () => {
       return v
     }
     vi.useFakeTimers()
+    // ThemeRig (Application.tsx) pose le jeu de l'agent sur la page ; l'accueil n'y pose que l'essai.
+    const { dataset } = document.documentElement
+    dataset.rigIcones = 'vives'
     try {
       // Des jeux qui gardent leurs couleurs : leur image se montre sans etre peinte (jsdom ne peint pas).
       const { un, gestes, redessiner } = rendre('clair', vue('vives'))
@@ -129,7 +132,8 @@ describe('le nouvel accueil', () => {
 
       fireEvent.pointerEnter(bouton('Vitrail'))
       await passer(200)
-      expect([carte(), un('.na-icones').className]).toEqual(['vitrail', 'na-icones na-icones--essai'])
+      // Toute la page l'essaie : les onglets et les icones des vues lisent le meme attribut.
+      expect([carte(), un('.na-icones').className, dataset.rigIcones]).toEqual(['vitrail', 'na-icones na-icones--essai', 'vitrail'])
       fireEvent.pointerEnter(bouton('Feutrine'))
       await passer(0)
       expect(carte()).toBe('feutrine')
@@ -139,6 +143,7 @@ describe('le nouvel accueil', () => {
       await passer(0)
       expect([carte(), un('.na-icones').className]).toEqual(['vives', 'na-icones'])
       redessiner(vue('feutrine'))
+      dataset.rigIcones = 'feutrine'
       await passer(0)
       expect([carte(), bouton('Feutrine').getAttribute('aria-pressed')]).toEqual(['feutrine', 'true'])
 
@@ -149,8 +154,8 @@ describe('le nouvel accueil', () => {
       ferme.entete.panneauOuvert = false
       redessiner(ferme)
       await passer(0)
-      expect(carte()).toBe('feutrine')
-    } finally { vi.useRealTimers() }
+      expect([carte(), dataset.rigIcones]).toEqual(['feutrine', 'feutrine'])
+    } finally { vi.useRealTimers(); delete dataset.rigIcones }
   })
 
   it('les panneaux se choisissent a cote du theme : le choix part, il est montre, et le verre habille l\'accueil', () => {

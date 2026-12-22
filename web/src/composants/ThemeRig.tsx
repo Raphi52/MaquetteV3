@@ -12,16 +12,20 @@
 // LES PANNEAUX (19/12/2026, plan-206476cf) : la matiere choisie a cote du theme dans les reglages de l'accueil
 // (AccueilEtat.Panneaux) va a cote, en data-rig-panneaux. wwwroot/rig-panneaux.css en tire les jetons de la portee
 // .rig-panneau. A chaque changement de racine, une preference absente revient au theme.
+//
+// LE JEU D'ICONES (conv-3066) va aussi a cote, en data-rig-icones : les onglets, l'accueil et l'icone de chaque vue le lisent
+// (accueil/nouveau/apparence.ts). Dans son propre effet : un autre theme n'interrompt pas un jeu essaye a la souris.
 
 import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
 
 export interface ApparenceRig { theme: string, panneaux?: MatierePanneaux | undefined }
 
-export function ThemeRig({ theme, panneaux = 'theme' }: ApparenceRig) {
+export function ThemeRig({ theme, panneaux = 'theme', icones = 'or' }: ApparenceRig & { icones?: string }) {
   useLayoutEffect(() => {
     document.documentElement.setAttribute('data-rig-theme', theme)
     document.documentElement.setAttribute('data-rig-panneaux', panneaux)
   }, [theme, panneaux])
+  useLayoutEffect(() => document.documentElement.setAttribute('data-rig-icones', icones), [icones])
   return null
 }

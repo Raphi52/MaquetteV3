@@ -521,16 +521,16 @@
 .na-ecrans__liste { display: flex; flex-direction: column-reverse; }
 .na-ecrans__liste--double { display: grid; grid-template-columns: auto auto; column-gap: calc(var(--na-u) * .3); }
 .na-page .na-ecrans__liste button { display: flex; align-items: center; gap: calc(var(--na-u) * .7); height: calc(var(--na-u) * 1.95); padding: 0 calc(var(--na-u) * .4) 0 calc(var(--na-u) * .6); border-radius: calc(var(--na-u) * .8); font-size: calc(var(--na-u) * 1.1); transition: background .1s; }
-.na-ecrans__liste .na-icone { width: calc(var(--na-u) * 1.35); height: calc(var(--na-u) * 1.35); color: var(--na-d); }
+/* L'icone de chaque ecran, dans le jeu choisi (accueil/vues.ts) : elle deborde un peu de sa ligne, sans l'ecarter. */
+.na-ecrans__liste .na-icone { width: calc(var(--na-u) * 1.7); height: calc(var(--na-u) * 1.7); margin: calc(var(--na-u) * -.12); }
 .na-ecrans__liste .na-ecran--montre { box-shadow: inset 0 0 0 calc(var(--na-u) * .12) var(--na-d); }
 .na-page .na-ecrans__liste .na-ecran--vise { color: var(--na-surface); background: var(--na-d); }
-.na-ecrans__liste .na-ecran--vise .na-icone { color: inherit; }
 
 /* Le second : ce qui attend dans l'ecran vise. */
 .na-volet { display: flex; flex-direction: column; gap: calc(var(--na-u) * .35); width: calc(var(--na-u) * 18.1); min-height: calc(var(--na-u) * 12.6); padding: calc(var(--na-u) * .7) calc(var(--na-u) * .75) calc(var(--na-u) * .6); border-radius: calc(var(--na-u) * 1); background: linear-gradient(165deg, color-mix(in srgb, var(--na-d) 9%, var(--na-surface)), color-mix(in srgb, var(--na-d) 20%, var(--na-surface))); }
 .na-volet header { display: flex; align-items: center; gap: calc(var(--na-u) * .7); }
-.na-volet header > i { flex: none; display: grid; place-items: center; width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); border-radius: calc(var(--na-u) * .7); color: var(--na-surface); background: var(--na-d); }
-.na-volet header .na-icone { width: calc(var(--na-u) * 1.4); height: calc(var(--na-u) * 1.4); }
+.na-volet header > i { flex: none; width: calc(var(--na-u) * 2.4); height: calc(var(--na-u) * 2.4); }
+.na-volet__vue { display: block; width: 100%; height: 100%; }
 /* L'etoile met l'ecran dans le widget « Mes favoris ». */
 .na-page .na-etoile { align-self: flex-start; margin-left: auto; padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * .5); font-size: calc(var(--na-u) * 1.5); line-height: 1.2; color: color-mix(in srgb, var(--na-second) 55%, var(--na-texte)); }
 .na-page .na-etoile:is(:hover, .na-etoile--allumee) { color: var(--na-d); }
@@ -759,6 +759,8 @@
 .na-w__ligne > em.na-w__calme { font-size: calc(var(--na-u) * 1.02); font-weight: 400; color: var(--na-second); }
 .na-w__ligne--passee { opacity: .6; }
 .na-w__avatar { flex: none; display: grid; place-items: center; width: calc(var(--na-u) * 1.9); height: calc(var(--na-u) * 1.9); border-radius: 50%; font-size: calc(var(--na-u) * 1); font-weight: 700; text-decoration: none; color: var(--na-accent-texte); background: color-mix(in srgb, var(--na-accent) 14%, var(--na-surface)); }
+/* L'icone d'un ecran favori, sans rond : celle de ses volets. */
+.na-w__vue { flex: none; width: calc(var(--na-u) * 1.9); height: calc(var(--na-u) * 1.9); }
 .na-page .na-w__case { flex: none; display: grid; place-items: center; width: calc(var(--na-u) * 1.6); height: calc(var(--na-u) * 1.6); padding: 0; border-radius: calc(var(--na-u) * .45); color: transparent; box-shadow: inset 0 0 0 calc(var(--na-u) * .16) var(--na-c, var(--na-second)); }
 .na-page .na-w__case:hover { background: color-mix(in srgb, var(--na-c, var(--na-second)) 18%, transparent); }
 .na-page .na-w__case[aria-checked="true"] { color: var(--na-surface); background: var(--na-traiter-texte); box-shadow: none; }

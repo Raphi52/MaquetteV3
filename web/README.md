@@ -631,8 +631,13 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   un clic le garde (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). La liste et leurs couleurs sont dans `jeux.ts` : un jeu
   prend l'or ou l'accent du thème (`teinte.ts`), ou garde les siennes. Six sont des dessins en traits, refaits par
   `node outils/icones-anciennes.mjs` ; les autres viennent de ChatGPT, leurs consignes sont dans `outils/planches-icones.md`.
-  Ajouter un jeu : son dossier, sa ligne dans `JEUX` et son code dans `AccueilEtat.JeuxIcones`. Les gestes se jouent avec
-  `npm run fonds -- --themes dunes --reglages --gestes outils/gestes-icones.json`.
+  Ajouter un jeu : son dossier, sa ligne dans `JEUX`, ses matières dans `MATIERES` et son code dans `AccueilEtat.JeuxIcones`. Les
+  gestes se jouent avec `npm run fonds -- --themes dunes --reglages --gestes outils/gestes-icones.json`.
+- **Le jeu habille toute l'application** : `ThemeRig` le pose sur `<html>` (`data-rig-icones`), `apparence.ts` le lit. Un onglet montre
+  l'image de son bouton (`illustrationsBarre.tsx` ; l'or a ses dessins à 20 px). L'icône d'une vue (`IconeMenu` avec `operation` ou
+  `ecran` : volets du dock, favoris, menu de gauche, recherche) garde son trait et prend la matière du jeu : sa recette est dans
+  `src/accueil/vues.ts`, les couleurs dans `nouveau/matieres.ts`. Une vue neuve : son icône dans `IconeMenu.tsx`, sa recette dans
+  `RECETTES` ; les tests réclament les deux. `npm run fonds -- --themes dunes --vue <json> --gestes outils/gestes-vues.json` les montre.
 - **Le ressort** (conv-2894) : le widget tenu se soulève et penche, les voisins et le widget lâché dépassent un peu leur place puis
   s'y posent. Quand un rangement change l'ordre de lecture, `Rangement` (Widgets.tsx) rejoue le mouvement du widget que React
   déplace dans la page : sans lui, il sautait à sa place et rejouait son arrivée.
