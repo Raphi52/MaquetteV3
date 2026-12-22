@@ -41,8 +41,9 @@ public static class AvisAdmissionCreance
     /// <summary>Les fonctions du « mandataire liquidateur » de l'avis (CreanceToEdit.cs:134-135).</summary>
     private static readonly string[] FonctionsMandataire = ["RDC", "LQJ", "LIQ", "MDJ", "MJ"];
 
-    /// <summary>La creance PC <paramref name="idCreance"/> telle que l'avis l'imprime ; null si elle n'existe pas.</summary>
-    public static async Task<Donnees?> LireAsync(SqlConnection cn, int idCreance, CancellationToken ct)
+    /// <summary>La creance PC <paramref name="idCreance"/> telle que l'avis l'imprime ; null si elle n'existe pas. <paramref name="maintenant"/> :
+    /// l'heure du greffe recue de la route (SED-015 CA05), la « date du jour » d'une creance jamais envoyee.</summary>
+    public static async Task<Donnees?> LireAsync(SqlConnection cn, int idCreance, DateTime maintenant, CancellationToken ct)
     {
         int idPc;
         Donnees d;
@@ -62,9 +63,9 @@ public static class AvisAdmissionCreance
             if (!await r.ReadAsync(ct)) return null;
             decimal? M(int i) => r.IsDBNull(i) ? null : Convert.ToDecimal(r.GetValue(i), CultureInfo.InvariantCulture);
             idPc = r.GetInt32(0);
-            // Une creance jamais envoyee prend la date du jour (« if (creance.CRNPC_DATE_ENVOI.isNull) … = DateTime.Now », :405-407).
+            // Une creance jamais envoyee prend la date du jour (« if (creance.CRNPC_DATE_ENVOI.isNull) … = DateTime.Now », :405-407) : celle du greffe.
             d = new Donnees(idCreance, r.GetString(1).Trim(), "", r.GetString(2).Trim(), r.GetString(3).Trim(), r.GetString(4).Trim(), "",
-                r.IsDBNull(5) ? DateTime.Now : r.GetDateTime(5), M(6), M(7), M(8), M(9), M(10), M(11), M(12), M(13), r.GetString(14).Trim());
+                r.IsDBNull(5) ? maintenant : r.GetDateTime(5), M(6), M(7), M(8), M(9), M(10), M(11), M(12), M(13), r.GetString(14).Trim());
         }
         return d with { Mandataire = await MandataireAsync(cn, idPc, ct) };
     }
@@ -93,8 +94,9 @@ public static class AvisAdmissionCreance
 
     /// <summary>L'avis de la creance <paramref name="idCreance"/> au destinataire <paramref name="destinataire"/>, en PDF ; null si la creance
     /// n'existe pas.</summary>
-    public static async Task<byte[]?> PdfAsync(SqlConnection cn, int idCreance, Destinataire destinataire, string titre, CancellationToken ct)
-        => await LireAsync(cn, idCreance, ct) is { } d ? Pdf(d, await GreffeEditions.ParametresAsync(cn, ct), destinataire, titre) : null;
+    public static async Task<byte[]?> PdfAsync(SqlConnection cn, int idCreance, Destinataire destinataire, string titre, DateTime maintenant,
+                                               CancellationToken ct)
+        => await LireAsync(cn, idCreance, maintenant, ct) is { } d ? Pdf(d, await GreffeEditions.ParametresAsync(cn, ct), destinataire, titre) : null;
 
     // Les textes fixes de la maquette ETCREA_Avis_3801, au mot pres (avis du 20/03/2026).
     private const string Article = "Art. R 624-3 du code de commerce";

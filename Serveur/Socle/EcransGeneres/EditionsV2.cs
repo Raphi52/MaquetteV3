@@ -415,8 +415,9 @@ internal static class EditionsV2
     /// RigTools\DOCUMENT\Document.cs:559-565) : son document de GED_RIG (DMNED_NUM_DOCUMENT_EDITION = GDRG_NUM_DOCUMENT), decompresse et choisi
     /// comme GedRig.GetFile (FichierGed.Extraire ; sans archive, sa version PDF). Type : celui que ses premiers octets disent (FichierGed.Type :
     /// un PDF, une image) ; null pour un autre format (un Word .doc, que RIG v2 ouvre avec Word). Null : aucune edition de cet identifiant.
+    /// Un document que la V3 fabrique a ce « Visualiser » est date de <paramref name="maintenant"/>, l'heure du greffe (SED-015 CA05).
     /// </summary>
-    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, int idEdition, CancellationToken ct)
+    internal static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, int idEdition, DateTime maintenant, CancellationToken ct)
     {
         string? numero = null, nom = "", extension = "";
         byte[]? archive = null, versionPdf = null;
@@ -452,8 +453,8 @@ internal static class EditionsV2
         // Un document que la V3 fabrique est RANGE dans la GED et lie a l'edition a ce premier « Visualiser », comme le service d'edition de RIG v2
         // a la generation : les suivants le relisent ci-dessous, sans le refaire (Editions.ProductionV3, lot 5 du plan-e7d4ca9f).
         if (numero is null)
-            return await ApercuEtatV2.DocumentAsync(baseGreffe, idEdition, ct)
-                   ?? await Editions.ProductionV3.ProduireAsync(baseGreffe, idEdition, ct)
+            return await ApercuEtatV2.DocumentAsync(baseGreffe, idEdition, maintenant, ct)
+                   ?? await Editions.ProductionV3.ProduireAsync(baseGreffe, idEdition, maintenant, ct)
                    ?? new DocumentEdition(nomFichier, null, null, "Le document n'est pas encore produit : le service d'édition de RIG v2 le produira (l'édition est « à générer »).");
         // Une ligne de GED qui ne fait que pointer une piece numerisee (GDRG_GUID_VIDIGED, sans fichier) : RIG v2 lit le fichier dans VidiGED
         // (ServiceFichiers\METIER\GedRig.cs:86-96) ; la V3 le lit dans sa GED, ou la reprise des pieces numerisees l'a copie (lot 1 du

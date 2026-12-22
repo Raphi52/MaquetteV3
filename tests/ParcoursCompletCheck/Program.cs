@@ -437,8 +437,12 @@ try
         // Les identifiants du geste portent les dates relatives au jour ({R+0:iso} des délibérés, Blocs.Dates) : le jeu est partagé avec
         // EcransGeneresBaseCheck, qui les lit de la même façon. Sans cela, le pont reçoit « {R+0:iso} » tel quel et refuse la ligne.
         var gesteJoue = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => Blocs.Dates(i, jour)).ToArray() };
+        erreursServeur.Derniere = null;
         var r = await EcranGenere.GesteAsync(ClientDe(bloc.Agent), greffe, ecran, d.Titre, gesteJoue);
-        if (!r.Fait) return (false, $"{quoi} joué par le pont : {(r.SansEcrivain ? "démonstration" : "refusé")} « {r.Message} »");
+        // Un 500 se rend avec l'exception du serveur, comme pour les écrans faits main (lot 26 du plan-78e3a1ea : sans elle, l'erreur
+        // de PROC_SURVIP restait « non localisée »).
+        if (!r.Fait) return (false, $"{quoi} joué par le pont : {(r.SansEcrivain ? "démonstration" : "refusé")} « {r.Message} »"
+                                    + (erreursServeur.Derniere is { } ex ? $" [serveur : {ex}]" : ""));
         var journalApres = await Journal();
         if (journalApres == journalAvant) return (false, $"{quoi} rendu « fait » sans trace au journal des gestes : rien d'écrit");
 

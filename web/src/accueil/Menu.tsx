@@ -28,17 +28,30 @@ function Chevron() {
   )
 }
 
+/** Le refus de RIG v2 pour un ecran interdit (FORM_ACCUEIL._ExecuteProcessusFromMenu) : le meme que DroitsDuMenu.Refus cote C#. */
+export const refus = (code: string) => `Vous n'êtes pas autorisé à exécuter le processus '${code}'.`
+
+/** Ce que le clic sur une entree envoie (geste « ouvrir », Pont/Accueil.cs) : son code ; une entree a groupe (« Ordonnances du
+ *  juge-commissaire », EntreeMenu.Groupe) envoie aussi son operation, et son ecran s'ouvre filtre sur ce groupe (plan-2e5c5f29, lot 1). */
+export const ouvrirEntree = (ecran: { code: string, groupe?: string | null }, operation?: string) =>
+  ecran.groupe && operation ? { code: ecran.code, operation } : ecran.code
+
 /** Un ecran : un clic l'ouvre dans SON onglet de la barre du haut. L'etoile est un bouton FRERE du
- *  lien, jamais imbrique : un bouton dans un bouton declencherait les deux gestes. */
-function Ligne({ ecran, favori, devant, geste }: {
-  ecran: Omit<EntreeVue, 'favori'>, favori: boolean, devant?: ReactNode, geste: GesteAccueil
+ *  lien, jamais imbrique : un bouton dans un bouton declencherait les deux gestes.
+ *  TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir reste au menu, grise, comme dans RIG v2 ; le clic remonte quand meme et le
+ *  pont le refuse avec le message de RIG v2 (Pont/ChiffresAccueil.cs, PeutOuvrir). */
+function Ligne({ ecran, favori, devant, interdite, geste, operation }: {
+  ecran: Omit<EntreeVue, 'favori'>, favori: boolean, devant?: ReactNode, interdite: boolean, geste: GesteAccueil
+  /** L'operation ou la ligne est montree : une entree a groupe la renvoie avec son code (ouvrirEntree). */
+  operation?: string
 }) {
   return (
     <li className="rig-menu__ligne">
       {/* Le code technique n'est JAMAIS affiche : il reste l'identifiant interne, l'agent lit le besoin. */}
-      <button className={'rig-menu__lien rig-menu__lien--metier ' + (ecran.actif ? 'rig-menu__lien--actif' : '')}
-              title={ecran.detail} aria-current={ecran.actif ? 'page' : undefined}
-              onClick={() => geste('ouvrir', ecran.code)}>
+      <button className={'rig-menu__lien rig-menu__lien--metier ' + (ecran.actif ? 'rig-menu__lien--actif' : '') + (interdite ? ' rig-menu__lien--interdit' : '')}
+              title={interdite ? refus(ecran.code) : ecran.detail} aria-current={ecran.actif ? 'page' : undefined}
+              aria-disabled={interdite ? 'true' : undefined} style={interdite ? { opacity: 0.5 } : undefined}
+              onClick={() => geste('ouvrir', ouvrirEntree(ecran, operation))}>
         {devant}
         <IconeMenu ecran={ecran.code} />
         <span className="rig-menu__quoi">{ecran.libelle}</span>
@@ -59,9 +72,9 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
   const surFavoris = menu.favorisOuverts
   const trouve = (e: { libelle: string, detail: string }, operation: string) =>
     q === '' || plat(`${e.libelle} ${e.detail} ${operation}`).includes(q)
-  /** L'operation d'un favori (sa lettre, sa teinte) : la premiere ou l'ecran se range. */
+  /** L'operation d'un favori (sa lettre, sa teinte) : celle de son entree sans groupe, sinon la premiere ou l'ecran se range. */
   const operationDe = (code: string) => {
-    const ecran = menu.ecrans.find((e) => e.code === code)
+    const ecran = menu.ecrans.find((e) => e.code === code && !e.groupe) ?? menu.ecrans.find((e) => e.code === code)
     return ecran && menu.moments.find((m) => m.titre === ecran.operation)
   }
 
@@ -71,7 +84,8 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
   const trouves = q === '' ? [] : menu.moments
     .map((m) => ({ m, ecrans: menu.ecrans.filter((e) => e.operation === m.titre && trouve(e, m.titre)) }))
     .filter((g) => g.ecrans.length > 0)
-  const premier = surFavoris ? favoris[0]?.code : trouves[0]?.ecrans[0]?.code
+  const premier = surFavoris ? favoris[0]?.code : trouves[0]?.ecrans[0] && ouvrirEntree(trouves[0].ecrans[0], trouves[0].m.titre)
+  const interdite = (code: string) => menu.interdites.includes(code)
 
   function touche(ev: KeyboardEvent<HTMLInputElement>) {
     if (ev.key === 'Escape') setCherche('')
@@ -143,6 +157,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
         <input type="text" value={cherche} placeholder="Rechercher un écran" aria-label="Rechercher un écran"
                onChange={(ev) => setCherche(ev.target.value)} onKeyDown={touche} />
       </label>
+      {menu.refus && <p className="rig-menu__vide" role="alert">{menu.refus}</p>}
 
       {surFavoris ? (
         favoris.length > 0 ? (
@@ -155,7 +170,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
                   {op?.signe}
                 </span>
               )
-              return <Ligne key={f.code} ecran={f} favori devant={lettre} geste={geste} />
+              return <Ligne key={f.code} ecran={f} favori devant={lettre} interdite={interdite(f.code)} geste={geste} />
             })}
           </ul>
         ) : (
@@ -173,7 +188,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
               <span className="rig-menu__compte">{ecrans.length}</span>
             </div>
             <ul className="rig-menu__liste">
-              {ecrans.map((e) => <Ligne key={e.code} ecran={e} favori={e.favori} geste={geste} />)}
+              {ecrans.map((e) => <Ligne key={e.code} ecran={e} favori={e.favori} interdite={interdite(e.code)} geste={geste} operation={m.titre} />)}
             </ul>
           </div>
         )) : <p className="rig-menu__vide">Aucun écran ne correspond.</p>
@@ -199,7 +214,8 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
             </button>
             {moment.ouvert && (
               <ul className="rig-menu__liste">
-                {moment.ecrans.map((e) => <Ligne key={e.code} ecran={e} favori={e.favori} geste={geste} />)}
+                {moment.ecrans.map((e) => <Ligne key={e.code} ecran={e} favori={e.favori} interdite={interdite(e.code)} geste={geste}
+                                                 operation={moment.titre} />)}
               </ul>
             )}
           </div>

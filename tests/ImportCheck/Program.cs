@@ -1,9 +1,11 @@
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Import;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
+using RigV3.Serveur.Recopie;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 
@@ -44,6 +46,9 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      de la V3. Le compteur d'une table deja importee, releve par le passage suivant.
 //   M. Une liste deja importee que vise une table nouvelle : le code qui lui manque y entre. Une conversion qui lit une autre table (Jointure).
 //      Contre-epreuve : la valeur de l'autre table perdue.
+//   N. Un import coupe en route (processus arrete) laisse son instantane sur le serveur de la V2 : le passage suivant le supprime, et lui seul.
+//   O. Les adresses (ReglesPersonnes) : seules celles qu'une fiche vise sont reprises, une fois chacune, quel que soit le nombre de fiches.
+//   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
 
@@ -72,6 +77,12 @@ Exiger(trouves.Count == 1 && trouves[0] is DomaineEssai { Domaine: "ess" },
 var duServeur = DomainesImport.Decouvrir();
 var (_, fautesServeur) = DomainesImport.Lire(duServeur);
 Console.WriteLine($"Domaines declares dans le serveur : {(duServeur.Count == 0 ? "aucun (ils arrivent avec les lots 4 a 9)" : string.Join(", ", duServeur.Select(d => d.Domaine).Distinct()))}");
+// Le filtre d'une carte est recopie dans chaque requete du controle, sous un CASE : SQL Server reserve de la memoire pour chaque table qu'il y lit. Mesure le
+// 22/12/2026 sur RIG_DEV (87 colonnes qui visent une adresse) : 551 Mo demandes pour 14 employes, 40 avec la jointure. Un serveur SQL charge n'a pas 551 Mo
+// a donner : donnees-dev.ps1 attendait sans fin.
+var filtresLents = duServeur.SelectMany(d => d.Tables).Where(t => t.Origine is { } o && o.Ecartees.Select(e => e.Filtre).Append(o.Filtre ?? "").Any(f => f.Contains("SELECT", StringComparison.OrdinalIgnoreCase)))
+                            .Select(t => t.Nom).ToList();
+Exiger(filtresLents.Count == 0, "le filtre d'une carte ne lit pas une autre table : cette table se joint (OrigineV2.Jointure)" + (filtresLents.Count == 0 ? "" : " : " + string.Join(", ", filtresLents)));
 Exiger(fautesServeur.Count == 0, "les regles d'import du serveur sont bien declarees" + (fautesServeur.Count == 0 ? "" : " : " + string.Join(" ; ", fautesServeur)));
 
 // --- Les deux bases jetables -----------------------------------------------------------------------------------------------------------
@@ -712,6 +723,55 @@ if (code != 0) Console.WriteLine(sortie);
 Exiger(code == 1 && sortie.Contains("cpl.Lieu — valeurs Suite") && await Lieu() == LieuxAttendus, $"M. contre-epreuve « suite a part perdue » : ROUGE (code {code}, attendu 1), rien n'est garde");
 if (code != 1) Console.WriteLine(sortie);
 rouges.Add($"suite a part perdue (code {code})");
+
+// --- N. Un import coupe en route ----------------------------------------------------------------------------------------------------------------
+// Ctrl+C pendant l'import : le journal reste « EnCours », l'instantane reste sur le serveur. Un instantane d'un autre usage (la comparaison de nuit)
+// n'est pas au journal : il n'est pas touche.
+var coupe = await Instantane.CreerAsync(v2.Connexion, default, "import");
+var autreUsage = await Instantane.CreerAsync(v2.Connexion, default, "autre");
+await Executer(v3.Connexion, $"INSERT INTO imp.Import (Mode, BaseV2, ServeurV2, Domaines, EstRefait, Lanceur, Etat, Instantane, InstantaneLe) VALUES (N'Import', N'{v2.Nom}', N'essai', N'ess', 0, N'essai', N'EnCours', N'{coupe.Nom}', SYSDATETIME());");
+var suivi = new List<string>();
+var apresCoupure = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new DomaineEssai()], Suivre = suivi.Add });
+async Task<bool> Reste(string nom) => await Valeur(v2.Connexion, $"SELECT COUNT(*) FROM sys.databases WHERE name = N'{nom}';") is 1;
+Exiger(apresCoupure.Etat == "Fini" && !await Reste(coupe.Nom) && await Reste(autreUsage.Nom)
+       && await Texte(v3.Connexion, $"SELECT Etat FROM imp.Import WHERE Instantane = N'{coupe.Nom}';") == "Interrompu",
+       $"N. l'instantane d'un import coupe est supprime par le passage suivant, celui d'un autre usage reste ({apresCoupure.Etat}, {apresCoupure.Motif} ; {string.Join(" ; ", suivi)})");
+await coupe.DisposeAsync();
+await autreUsage.DisposeAsync();
+
+// --- O. Les adresses qu'une fiche vise ------------------------------------------------------------------------------------------------------------
+// Le texte SQL est celui de la regle ; les tables qu'il lit sont creees d'apres lui. Chaque table vise les adresses 1 a 5 ; la premiere aussi la 7, deux
+// fois ; la 6 n'est visee par personne.
+var regleAdresses = new ReglesPersonnes().Tables.Single(t => t.Cible == "rcs.Adresse");
+var visent = Regex.Matches(regleAdresses.Source, @"FROM dbo\.(\w+) AS v WHERE v\.(\w+)").Select(m => (Table: m.Groups[1].Value, Colonnes: new[] { m.Groups[2].Value }))
+    .Concat(Regex.Matches(regleAdresses.Source, @"SELECT (\w+) AS Adr, (\w+) AS Ss FROM dbo\.(\w+) WHERE").Select(m => (Table: m.Groups[3].Value, Colonnes: new[] { m.Groups[1].Value, m.Groups[2].Value })))
+    .GroupBy(x => x.Table, StringComparer.OrdinalIgnoreCase).Select(g => (Table: g.Key, Colonnes: g.SelectMany(x => x.Colonnes).Distinct(StringComparer.OrdinalIgnoreCase).ToList())).ToList();
+await using var v2Adresses = await BaseJetable.CreerAsync("ImportCheckAdresses");
+await Executer(v2Adresses.Connexion, $"""
+    CREATE TABLE dbo.ADRESSE_BASE (ADRBS_ID_ADRBS int NOT NULL PRIMARY KEY, {string.Join(", ", regleAdresses.Origine!.Colonnes.Select(c => c.V2).Where(c => c.Length > 0 && c != "ADRBS_ID_ADRBS").Distinct().Select(c => $"{c} varchar(60) NULL"))});
+    INSERT INTO dbo.ADRESSE_BASE (ADRBS_ID_ADRBS, ADRBS_NOM_VOIE) SELECT value, CONCAT('voie ', value) FROM GENERATE_SERIES(1, 7);
+    CREATE TABLE dbo.SOUS_ADRESSE_X (SSADR_ID_SSADR int NOT NULL PRIMARY KEY, SSADR_SUITE_ADRESSE varchar(60) NULL, SSADR_BOITE_POSTALE varchar(60) NULL, SSADR_CEDEX varchar(60) NULL);
+    {string.Join("\n", visent.Select(t => $"CREATE TABLE dbo.{t.Table} ({string.Join(", ", t.Colonnes.Select(c => $"{c} int NULL"))}); INSERT INTO dbo.{t.Table} ({t.Colonnes[0]}) VALUES (1), (2), (3), (4), (5), (NULL);"))}
+    INSERT INTO dbo.{visent[0].Table} ({visent[0].Colonnes[0]}) VALUES (7), (7);
+    """);
+var reprises = await Texte(v2Adresses.Connexion, $"SELECT STRING_AGG(CAST(a.IdV2 AS varchar(9)), ',') WITHIN GROUP (ORDER BY a.IdV2) FROM ({regleAdresses.Source}) AS a;");
+var comptees = await Texte(v2Adresses.Connexion, regleAdresses.Lignes);
+Exiger(visent.Count > 60 && reprises == "1,2,3,4,5,7" && comptees == "6",
+       $"O. seules les adresses qu'une des {visent.Count} tables vise sont reprises, une fois chacune (IdV2 {reprises}, attendu 1,2,3,4,5,7 ; {comptees} comptees)");
+
+// --- P. Un texte plus long que la borne du controle ---------------------------------------------------------------------------------------------
+await Executer(v2.Connexion, "CREATE TABLE dbo.TEXTE_LONG (TXT_ID int NOT NULL PRIMARY KEY, TXT_CORPS varchar(max) NULL); INSERT INTO dbo.TEXTE_LONG VALUES (1, 'court'), (2, REPLICATE(CAST('a' AS varchar(max)), 5000));");
+await Executer(v3.Connexion, "CREATE SCHEMA txt;");
+await Executer(v3.Connexion, "CREATE TABLE txt.Limite (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Limite PRIMARY KEY, IdV2 int NULL, Corps nvarchar(4000) NULL); CREATE UNIQUE INDEX UX_Limite_IdV2 ON txt.Limite (IdV2) WHERE IdV2 IS NOT NULL;");
+await Executer(v3.Connexion, "CREATE TABLE txt.Courte (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Courte PRIMARY KEY, IdV2 int NULL, Corps nvarchar(3999) NULL); CREATE UNIQUE INDEX UX_Courte_IdV2 ON txt.Courte (IdV2) WHERE IdV2 IS NOT NULL;");
+foreach (var (table, largeur) in new[] { ("Limite", 4000), ("Courte", 3999) })
+{
+    (code, sortie) = await Essai([new Domaine("txt", new TableImport($"txt.{table}", $"SELECT TXT_ID AS IdV2, LEFT(TXT_CORPS, {largeur}) AS Corps FROM dbo.TEXTE_LONG", "SELECT COUNT(*) FROM dbo.TEXTE_LONG")
+        { Origine = new OrigineV2("TEXTE_LONG", "TXT_ID", [new("TXT_CORPS", "Corps")]) })]);
+    Exiger(code == 1 && sortie.Contains($"txt.{table} — valeurs Corps") && sortie.Contains("IdV2 2"), $"P. contre-epreuve « 5 000 caracteres coupes a {largeur} » : ROUGE (code {code}, attendu 1)");
+    if (code != 1) Console.WriteLine(sortie);
+    rouges.Add($"texte long coupe a {largeur} (code {code})");
+}
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

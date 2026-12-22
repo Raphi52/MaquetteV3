@@ -2,6 +2,9 @@
 bin/
 obj/
 
+# Python compile (web/outils/*.py)
+__pycache__/
+
 # Fichiers utilisateur Visual Studio / Rider
 .vs/
 .idea/

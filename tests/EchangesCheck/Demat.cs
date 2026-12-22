@@ -72,7 +72,9 @@ internal static partial class BancDemat
             """);
         exiger(dematsV2.Count == depots.Count,
             $"les {depots.Count} dépôts du jeu sont dans la copie de dev, avec leur demande et leur affaire (trouvés : {dematsV2.Count})");
-        if (dematsV2.Count == 0) return;
+        // Un dépôt absent de la copie de dev ne se compare pas : la section s'arrête sur l'échec ci-dessus. Avant (lot 26 du plan-78e3a1ea), seul
+        // « aucun dépôt » l'arrêtait ; à 12 sur 14, elle plantait plus bas (KeyNotFoundException) et cachait les sections LRAR, BODACC et INPI.
+        if (dematsV2.Count != depots.Count) return;
         var v2ParId = dematsV2.ToDictionary(d => (string)d["DMTDCA_IDREQUEST"]!);
         var sirens = dematsV2.Select(d => (string?)d["DMTDCA_CODE_IDENTIFIANT"]).Where(s => s is not null).Distinct().ToList();
 

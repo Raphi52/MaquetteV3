@@ -725,6 +725,11 @@ namespace RigPlieuse
         public DBString IENV_DATAMATRIX_TIMBRE { get; private set; }
         public DBString IENV_TYPE_TIMBRE { get; private set; }
         public DBString IENV_CIP_ID_PLI { get; private set; }
+        // Lues par le journal des retours (_GetInfosEnveloppe) depuis la V2 1e3f39e7c (07/10/2026, PR 1227) :
+        // CmdPlieuseRetourLaPosteEdiEntrant.cs:235-245 ; types de RigPlieuse\SQL\IMP_ENVELOPPE.cs (:113, :288, :463).
+        public DBString IENV_CIP_REF_CLIENT { get; private set; }
+        public DBDateTime IENV_DATE_AFFRANCHISSEMENT { get; private set; }
+        public DBString IENV_BLOC_ADRESSE_ENV { get; private set; }
         public DBBool IENV_DELETED { get; private set; }
         public DBDateTime IENV_DATE_DISTRIBUTION { get; private set; }
         public bool IsIgnorerDateDistribution { get; set; }
@@ -743,6 +748,9 @@ namespace RigPlieuse
             IENV_DATAMATRIX_TIMBRE = Champ("IENV_DATAMATRIX_TIMBRE", new DBString(80));
             IENV_TYPE_TIMBRE = Champ("IENV_TYPE_TIMBRE", new DBString(20));
             IENV_CIP_ID_PLI = Champ("IENV_CIP_ID_PLI", new DBString(14));
+            IENV_CIP_REF_CLIENT = Champ("IENV_CIP_REF_CLIENT", new DBString(35));   // IMP_ENVELOPPE.cs:463
+            IENV_DATE_AFFRANCHISSEMENT = Champ("IENV_DATE_AFFRANCHISSEMENT", new DBDateTime());
+            IENV_BLOC_ADRESSE_ENV = Champ("IENV_BLOC_ADRESSE_ENV", new DBString(880));
             IENV_DELETED = Champ("IENV_DELETED", new DBBool(false));
             IENV_DATE_DISTRIBUTION = Champ("IENV_DATE_DISTRIBUTION", new DBDateTime());
         }

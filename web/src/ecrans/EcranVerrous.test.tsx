@@ -6,6 +6,12 @@ import { contexteDossier } from '../test/dossier'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
+/** L'agent connecte, tel que le pont le donne (EcranVerrous.MonLogin, Pont/EcranVerrousBase.cs). */
+const Moi = 'A. MARTIN'
+/** Le faux pont de l'ecran : qui est connecte, et ses verrous (par defaut, ceux de `vue`). */
+const pontVerrous = (reponses: Parameters<typeof installerFauxPont>[0] = {}) =>
+  installerFauxPont({ 'EcranVerrous.MonLogin': () => Moi, 'EcranVerrous.Verrouilles': vue, ...reponses })
+
 /** La synthese de la tete de liste (« 2 dossier(s) · 2 detenteur(s) · plus ancien 11 j »). */
 const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')?.textContent ?? ''
 
@@ -15,7 +21,7 @@ const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')?.textCo
 const lignes: LigneVerrou[] = [
   { dossier: '004151', nom: 'Depot de bilan - TRANSNORD SA', statut: 'alerte', etat: 'En controle', utilisateur: 'C. BENIER', age: 11 },
   { dossier: '004176', nom: 'Modification - SCI DU PARC', statut: 'alerte', etat: 'En controle', utilisateur: 'M. DURAND', age: 9 },
-  { dossier: '004179', nom: 'Radiation - MARTIN EURL', statut: 'attente', etat: 'En controle', utilisateur: 'R. VILAIN', age: 4 },
+  { dossier: '004179', nom: 'Radiation - MARTIN EURL', statut: 'attente', etat: 'En controle', utilisateur: Moi, age: 4 },
 ]
 
 function vue(utilisateur: unknown, moiCompris: unknown): VueVerrous {
@@ -26,11 +32,11 @@ function vue(utilisateur: unknown, moiCompris: unknown): VueVerrous {
 
 describe('EcranVerrous', () => {
   it('affiche les dossiers retenus par un autre poste, avec leur compte et leurs detenteurs', async () => {
-    const pont = installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    const pont = pontVerrous()
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
 
     await waitFor(() => expect(synthese(container)).toBe('2 dossier(s) · 2 detenteur(s) · plus ancien 11 j'))
-    expect(pont.appels).toHaveBeenCalledWith('EcranVerrous.Verrouilles', 'R. VILAIN', false)
+    expect(pont.appels).toHaveBeenCalledWith('EcranVerrous.Verrouilles', Moi, false)
     const rangees = container.querySelectorAll('tbody tr')
     expect(rangees).toHaveLength(2)
     // Une ligne : la societe en gras, l'objet et le numero en gris ; l'etat en point colore.
@@ -45,7 +51,7 @@ describe('EcranVerrous', () => {
   })
 
   it('« Inclure mes propres dossiers » redemande au pont avec la bascule allumee', async () => {
-    const pont = installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    const pont = pontVerrous()
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(synthese(container)).toMatch(/^2 dossier\(s\)/))
 
@@ -55,13 +61,13 @@ describe('EcranVerrous', () => {
 
     await waitFor(() => expect(synthese(container)).toMatch(/^3 dossier\(s\)/))
     expect(bascule.className).toBe('rig-bascule rig-bascule--actif')
-    expect(pont.appels).toHaveBeenLastCalledWith('EcranVerrous.Verrouilles', 'R. VILAIN', true)
+    expect(pont.appels).toHaveBeenLastCalledWith('EcranVerrous.Verrouilles', Moi, true)
     // Le detenteur a l'etat d'attente prend le point orange.
     expect(container.querySelectorAll('tbody tr')[2]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
   })
 
   it('« Mon login » change le poste de reference', async () => {
-    const pont = installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    const pont = pontVerrous()
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(synthese(container)).toMatch(/^2 dossier\(s\)/))
 
@@ -73,7 +79,7 @@ describe('EcranVerrous', () => {
   })
 
   it('remonte le NUMERO clique a la coquille Blazor', async () => {
-    installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    pontVerrous()
     const ouvrirDossier = vi.fn()
     render(<EcranVerrous ouvrirDossier={ouvrirDossier} />)
 
@@ -83,9 +89,10 @@ describe('EcranVerrous', () => {
 
   it('dit qu\'aucun dossier n\'est retenu, mais seulement une fois la reponse arrivee', async () => {
     let repondre: (v: VueVerrous) => void = () => {}
-    installerFauxPont({ 'EcranVerrous.Verrouilles': () => new Promise<VueVerrous>((r) => { repondre = r }) })
+    const pont = pontVerrous({ 'EcranVerrous.Verrouilles': () => new Promise<VueVerrous>((r) => { repondre = r }) })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
 
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranVerrous.Verrouilles', Moi, false))
     expect(screen.queryByText('Aucun dossier n\'est retenu par un autre poste.')).toBeNull()
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('')
 
@@ -96,18 +103,69 @@ describe('EcranVerrous', () => {
 
   it('ignore une reponse perimee arrivee apres une plus recente', async () => {
     const enAttente: Array<{ args: unknown[]; repondre: (v: VueVerrous) => void }> = []
-    installerFauxPont({
+    pontVerrous({
       'EcranVerrous.Verrouilles': (...args) => new Promise<VueVerrous>((r) => { enAttente.push({ args, repondre: r }) }),
     })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
+    await waitFor(() => expect(enAttente).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'Inclure mes propres dossiers' }))
     await waitFor(() => expect(enAttente).toHaveLength(2))
 
-    enAttente[1]!.repondre(vue('R. VILAIN', true))
+    enAttente[1]!.repondre(vue(Moi, true))
     await waitFor(() => expect(synthese(container)).toMatch(/^3 dossier\(s\)/))
-    enAttente[0]!.repondre(vue('R. VILAIN', false))
+    enAttente[0]!.repondre(vue(Moi, false))
     await new Promise((r) => setTimeout(r, 0))
     expect(synthese(container)).toMatch(/^3 dossier\(s\)/)
+  })
+})
+
+// TRA-007 CA06 (lot 36 du plan « Reconstruction de RIG — phase 3 », 22/12/2026) : « Mon login » part de l'agent connecte, que le
+// pont donne (EcranVerrous.MonLogin) -- jamais d'un nom ecrit dans l'ecran ; ses verrous et ses affaires tenues sont ecartes tant que
+// « Inclure mes propres dossiers » est eteint ; il peut taper un autre nom. Le format et la comparaison : Pont/EcranVerrousBase.cs
+// (MonLoginDe, EstAMoi), executes par tests/EcransMainBaseCheck.
+describe('EcranVerrous : « Mon login » part de l\'agent connecte', () => {
+  const detenusPar = (c: HTMLElement) => [...c.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td')[3]?.textContent)
+
+  it('TRA-007 CA06 : l\'agent connecte « A. MARTIN » voit son nom dans « Mon login » et ses propres verrous ecartes', async () => {
+    const pont = pontVerrous({ 'EcranVerrous.Affaires': () => ({ affaires: [], mode: 'serveur', message: null }) })
+    const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
+
+    const champ = screen.getByLabelText('Mon login') as HTMLInputElement
+    await waitFor(() => expect(champ.value).toBe('A. MARTIN'))
+    await waitFor(() => expect(synthese(container)).toBe('2 dossier(s) · 2 detenteur(s) · plus ancien 11 j'))
+    // Aucune lecture avant de savoir qui est connecte : la premiere est deja la sienne.
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranVerrous.Verrouilles')).toEqual([['EcranVerrous.Verrouilles', 'A. MARTIN', false]])
+    expect(detenusPar(container)).toEqual(['C. BENIER', 'M. DURAND'])
+    expect(screen.queryByText('MARTIN EURL')).toBeNull()
+
+    // Ses verrous reviennent avec « Inclure mes propres dossiers ».
+    fireEvent.click(screen.getByRole('button', { name: 'Inclure mes propres dossiers' }))
+    await waitFor(() => expect(detenusPar(container)).toEqual(['C. BENIER', 'M. DURAND', 'A. MARTIN']))
+    fireEvent.click(screen.getByRole('button', { name: 'Inclure mes propres dossiers' }))
+    await waitFor(() => expect(detenusPar(container)).toEqual(['C. BENIER', 'M. DURAND']))
+
+    // Les affaires tenues se lisent au meme nom.
+    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillees' }))
+    await waitFor(() => expect(pont.appels).toHaveBeenLastCalledWith('EcranVerrous.Affaires', 'A. MARTIN', false))
+    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillees' }))
+
+    // Un autre nom tape : ce sont ses verrous a lui qui sont ecartes.
+    fireEvent.change(champ, { target: { value: 'C. BENIER' } })
+    await waitFor(() => expect(detenusPar(container)).toEqual(['M. DURAND', 'A. MARTIN']))
+    expect(pont.appels).toHaveBeenLastCalledWith('EcranVerrous.Verrouilles', 'C. BENIER', false)
+  })
+
+  it('une frappe arrivee avant la reponse du pont est gardee', async () => {
+    let annoncer: (moi: string) => void = () => {}
+    const pont = pontVerrous({ 'EcranVerrous.MonLogin': () => new Promise<string>((r) => { annoncer = r }) })
+    render(<EcranVerrous ouvrirDossier={vi.fn()} />)
+    const champ = screen.getByLabelText('Mon login') as HTMLInputElement
+    expect(champ.value).toBe('')
+    fireEvent.change(champ, { target: { value: 'M. DURAND' } })
+    annoncer('A. MARTIN')
+    await waitFor(() => expect(pont.appels).toHaveBeenLastCalledWith('EcranVerrous.Verrouilles', 'M. DURAND', false))
+    expect(champ.value).toBe('M. DURAND')
+    expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranVerrous.Verrouilles')).toHaveLength(1)
   })
 })
 
@@ -115,7 +173,7 @@ describe('EcranVerrous', () => {
 // limite a elle, une bascule rend la liste entiere (plan « Vue du dossier », lot 2).
 describe('EcranVerrous ouvert depuis une affaire', () => {
   it('ne montre que son verrou ; la bascule rend toute la liste', async () => {
-    installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    pontVerrous()
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} dossier={contexteDossier()} />)
     await waitFor(() => expect(synthese(container)).toMatch(/^1 dossier\(s\)/))
     expect([...container.querySelectorAll('tbody tr td:not(.rig-lm-cellule-case)')].map((td) => td.textContent).slice(0, 3))
@@ -129,7 +187,7 @@ describe('EcranVerrous ouvert depuis une affaire', () => {
   })
 
   it('une affaire que personne d\'autre ne tient le dit ; sans affaire, ni bascule ni filtre', async () => {
-    installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    pontVerrous()
     const avec = render(<EcranVerrous ouvrirDossier={vi.fn()} dossier={contexteDossier({ numero: '004179' })} />)
     expect(await screen.findByText('Le dossier 004179 n\'est retenu par aucun autre poste.')).toBeTruthy()
     avec.unmount()
@@ -143,7 +201,7 @@ describe('EcranVerrous ouvert depuis une affaire', () => {
 // « Aller a un dossier… » (Ctrl K) filtre la liste AFFICHEE, sans redemander au pont ; Entree ouvre le seul restant.
 describe('EcranVerrous, filtre rapide', () => {
   it('Ctrl K pose le curseur dans le champ ; la frappe filtre ; Entree ouvre le seul dossier restant', async () => {
-    const pont = installerFauxPont({ 'EcranVerrous.Verrouilles': vue })
+    const pont = pontVerrous()
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranVerrous ouvrirDossier={ouvrirDossier} />)
     await waitFor(() => expect(synthese(container)).toMatch(/^2 dossier\(s\)/))
@@ -174,21 +232,21 @@ describe('EcranVerrous, filtre rapide', () => {
 // l'est pas, une panne montre son motif et AUCUNE ligne (Pont/EcranVerrousBase.cs).
 describe('EcranVerrous : provenance des verrous', () => {
   it('sans serveur, les verrous de demonstration sont marques « exemple »', async () => {
-    installerFauxPont({ 'EcranVerrous.Verrouilles': (u: unknown, m: unknown) => ({ ...vue(u, m), mode: 'demo', message: null }) })
+    pontVerrous({ 'EcranVerrous.Verrouilles': (u: unknown, m: unknown) => ({ ...vue(u, m), mode: 'demo', message: null }) })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
     await screen.findByText('TRANSNORD SA')
     expect(container.querySelector('[role="note"]')!.textContent).toContain('Verrous de démonstration')
   })
 
   it('branche au serveur, les verrous de la base, sans mention', async () => {
-    installerFauxPont({ 'EcranVerrous.Verrouilles': (u: unknown, m: unknown) => ({ ...vue(u, m), mode: 'serveur', message: null }) })
+    pontVerrous({ 'EcranVerrous.Verrouilles': (u: unknown, m: unknown) => ({ ...vue(u, m), mode: 'serveur', message: null }) })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
     await screen.findByText('TRANSNORD SA')
     expect(container.querySelector('[role="note"]')).toBeNull()
   })
 
   it('en panne, le motif et aucun verrou (jamais la demonstration a la place)', async () => {
-    installerFauxPont({ 'EcranVerrous.Verrouilles': () => ({ lignes: [], detenteurs: [], mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.' }) })
+    pontVerrous({ 'EcranVerrous.Verrouilles': () => ({ lignes: [], detenteurs: [], mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.' }) })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(container.querySelectorAll('tbody tr.rig-lm-ligne')).toHaveLength(0)
@@ -215,7 +273,7 @@ async function copierLaSelection(): Promise<string> {
 describe('EcranVerrous — sélection multiple', () => {
   it('cle par rang : deux demandes d\'un meme dossier se cochent a part ; Copier ; le filtre resserre la selection', async () => {
     const doublees: LigneVerrou[] = [...lignes, { ...lignes[0]!, nom: 'Modification - TRANSNORD SA', utilisateur: 'M. DURAND', age: 2 }]
-    installerFauxPont({ 'EcranVerrous.Verrouilles': (): VueVerrous => ({ lignes: doublees, detenteurs: [] }) })
+    pontVerrous({ 'EcranVerrous.Verrouilles': (): VueVerrous => ({ lignes: doublees, detenteurs: [] }) })
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranVerrous ouvrirDossier={ouvrirDossier} />)
     await waitFor(() => expect(container.querySelectorAll('tbody tr')).toHaveLength(4))

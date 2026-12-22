@@ -437,6 +437,8 @@ static class Refonte
         ["edi.BodaccApplication.IdFichier"] = "le numéro du fichier BODACC, donné par la base commune (edi.BodaccTransmission) : cette table est dans la base du greffe, sans clé étrangère possible",
         ["soc.Certification.Id"] = "une seule ligne, toujours 1 (CK_Certification_Une)",
         ["soc.CodeEvenement.Code"] = "le code légal de l'événement technique (JET), fixé par la certification NF525",
+        ["sed.FormaliteRegistre.IdInscription"] = "le numéro de l'inscription RCS que le registre certifie (v2.INSCRIPTION_RCS.INSRC_ID_INSRC), donné par RIG v2 : un prolongement un-à-un dont le parent est encore en v2, sans clé étrangère possible (SED-018)",
+        ["tra.Interruption.IdDemande"] = "le numéro de la demande interrompue (v2.DEMANDE.DMND_ID_DMND), donné par RIG v2 : un prolongement un-à-un dont le parent est encore en v2, sans clé étrangère possible (TRA-021)",
     };
 
     /// <summary>R14 -- les colonnes qu'aucun code ne nomme avec leur table, gardées quand même, chacune avec sa raison.</summary>
@@ -457,6 +459,9 @@ static class Refonte
         ["rcs.Dossier.FinalGestion"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.Dossier.NumeroArchivage"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
         ["rcs.Dossier.DateCaducite"] = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)",
+        ["rcs.ActeDepose.TailleDocument"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
+        ["rcs.ActeDepose.EmpreinteMd5"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
+        ["rcs.ActeDepose.AvecPageGarde"] = "le PDF de l'acte transmis à l'INPI se contrôle avec elle, comme dans RIG v2 (Serveur/Recopie/ReprisePiecesDepot.cs, hors du relevé de ce banc)",
         ["rcs.ActeDepose.FormePiece"] = "la forme de la pièce déposée (original, copie), saisie par le greffe sur 596 651 actes de RIG_DEV ; aucun écran ne la montre encore",
         ["rcs.ActeDepose.NatureActe"] = "la nature de l'acte déposé, saisie par le greffe sur 37 182 actes de RIG_DEV ; aucun écran ne la montre encore",
         ["rcs.TypeEvenementRegistre.CodeInpi"] = "règle de l'événement que la recette de chaque tâche nomme (Metier/RecetteTache.cs) ; l'envoi au partenaire la lira (lot 24)",
@@ -467,6 +472,7 @@ static class Refonte
         ["soc.LigneSupprimee.IdLigne"] = "le numero qu'avait la ligne supprimee, sa cle metier (modele-cible.md § 4.18) : pour la retrouver depuis un journal ou un lien reste en texte",
         ["soc.FamilleJournal.Libelle"] = "le nom lisible de la famille, écrit par les migrations pour qui relit le journal en base",
         ["soc.FamilleJournal.Facturation"] = "lue par la contrainte CK_FamilleJournal_Facturation : une famille de facturation se garde six ans au moins",
+        ["sed.Purge.DebutUtc"] = "l'instant universel du début de la purge, posé par la base (DEFAULT SYSUTCDATETIME()) à côté de l'heure locale du greffe : trace qui ordonne les purges de greffes de fuseaux différents (SED-016)",
     };
 
     /// <summary>Les colonnes de la reprise : l'import les écrit pour toute table, sous un nom que son moteur compose (regles.md § 8).</summary>

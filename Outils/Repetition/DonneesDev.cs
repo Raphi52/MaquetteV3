@@ -275,7 +275,8 @@ public static class PreparationDonneesDev
         BaseJetable.ExigerServeurLocal(copie);
         BaseJetable.ExigerServeurLocal(baseV3);
         RapportImport r;
-        try { r = await MoteurImport.ImporterAsync(new OptionsImport(copie, baseV3) { SeulementNouveaux = true }, ct); }
+        // Chaque etape est dite : sans elles, l'import d'un domaine nouveau laissait la console muette plusieurs minutes, et passait pour un blocage.
+        try { r = await MoteurImport.ImporterAsync(new OptionsImport(copie, baseV3) { SeulementNouveaux = true, Suivre = m => noter("  import : " + m) }, ct); }
         catch (SqlException e)
         {
             noter($"ATTENTION : import a sens unique NON fait ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");
@@ -942,6 +943,62 @@ public static class PreparationDonneesDev
     }
 
     /// <summary>
+    /// ORDONNANCES PRESIDENTIELLES A FACTURER (lot 6 du plan-2e5c5f29, 22/12/2026) : la copie n'avait aucune ligne « Ordonnance à facturer »
+    /// (OrdonnancesPresidentV2.AFacturerSql : 0 sur 50 261 instances, 57 relances IDCA), les ecrans « Injonctions comptes annuels » et
+    /// « Injonctions bénéficiaires » montraient leurs exemples. Deux instances que cette regle trouve sur RIG_DEV (mesure du 22/12/2026, lecture
+    /// seule ; 604 SDCA, 7 SDBE) : 487764 (2025OP06268, SAS HALIO INVEST, dossier 149270, ordonnance OPDCAASTRE « astreinte liquidee »,
+    /// article 24-DCAINJF_ASTR) et 487548 (2025OP06209, SARL LA FERME DE THOUDIERE, dossier 41746, OPLIQDBE10, 24-DBEINJF_ASTR) -- leurs
+    /// decisions (la derniere dit l'ordonnance), leur relance d'injonction (diligence, action et dossier suivent par leurs cles) et leurs
+    /// appels ; parties et affaire suivent l'instance.
+    /// Lot 7 du meme plan (22/12/2026, RIG_DEV en lecture seule) : 487548 est DEJA facturee -- MJUD D2534501988 du 11/12/2025, facture
+    /// 25-087435 (24-DBEINJF_ASTR...), DMND_FACTURE reste a 0 comme pour 45 des 2 305 MJUD facturees depuis 2025 ; la regle, qui ne lisait que
+    /// DMND_FACTURE, la proposait encore, comme 46 des 604 lignes SDCA. Sa demande, ses liens (2J, 2W) et sa facture entrent donc dans la
+    /// copie : la regle corrigee ne la montre plus. La ligne DBE vraiment a facturer : 487557 (2025OP06218, GFA DU MAY, dossier 41087,
+    /// retrait du role OPRETDBE, article 24-DBEINJF_DEPO), sans MJUD.
+    /// </summary>
+    private static CasCopie[] OrdonnancesPresidentAFacturer()
+    {
+        const string instances = "487764, 487548, 487557";
+        const string factureeDe487548 = "D2534501988";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 3),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 15),
+            ("RELANCE_RCS", $"RLCRC_ID_INSTN IN ({instances})", 15),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 15),
+            ("DEMANDE", $"DMND_NUM_DEMANDE = '{factureeDe487548}'", 1),
+            ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN (SELECT d.DMND_ID_DMND FROM dbo.DEMANDE d WHERE d.DMND_NUM_DEMANDE = '{factureeDe487548}')", 5),
+            ("FACTURE", $"FACTU_NUM_DEMANDE = '{factureeDe487548}'", 1),
+        ];
+        return [.. tables.Select(t => new CasCopie($"ordonnances presidentielles a facturer : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
+    /// CONTESTATIONS DU JUGE-COMMISSAIRE A RENDRE, AVEC LEUR CABINET (lot 6 du plan-2e5c5f29, 22/12/2026) : les 15 contestations JRJC sans decision
+    /// de la copie n'avaient aucun appel (10 de 2005, appels absents de la copie ; 5 creees dans la V3) -- « Ordonnances du juge-commissaire »
+    /// les montrait toutes « sans cabinet », son filtre « Juge-commissaire du cabinet » vide. RIG_DEV (22/12/2026, lecture seule) : 495 des 538
+    /// contestations sans decision ont un appel au cabinet et son juge (LecteurOrdonnancesJugeCommissaire, la meme regle). Les 5 plus recentes de
+    /// chacun des 4 juges les plus charges (LECROQ 119, GONON 96, SIVERA 81, ROZAND 48 ; le juge de l'audience du dernier appel) : leurs appels
+    /// (audience et juge suivent par leurs cles, l'instance aussi) et leur creance transitoire (sans cle etrangere dans RIG_DEV).
+    /// </summary>
+    private static CasCopie[] ContestationsJugeCommissaireACabinet()
+    {
+        const string contestations =
+            "SELECT c.INSTN_ID_INSTN FROM (SELECT i.INSTN_ID_INSTN, ROW_NUMBER() OVER (PARTITION BY x.AUDNC_ID_JUG ORDER BY i.INSTN_ID_INSTN DESC) AS k " +
+            "FROM dbo.INSTANCE i JOIN dbo.CODE_AFFAIRE ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE " +
+            "CROSS APPLY (SELECT TOP (1) au.AUDNC_ID_JUG FROM dbo.APPEL_AFFAIRE ap JOIN dbo.AUDIENCE_CABINET au ON au.AUDNC_ID_ADNC = ap.APPAF_ID_ADNC " +
+            "WHERE ap.APPAF_ID_INSTN = i.INSTN_ID_INSTN ORDER BY au.AUDNC_DATE DESC, au.AUDNC_HEURE DESC, au.AUDNC_ID_ADNC DESC) x " +
+            "WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JRJC' AND i.INSTN_ID_CRTRA IS NOT NULL AND x.AUDNC_ID_JUG IN (3041, 3009, 2938, 3026) " +
+            "AND NOT EXISTS (SELECT 1 FROM dbo.DECISION_JUDICIAIRE d WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN)) c WHERE c.k <= 5";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({contestations})", 100),
+            ("CREANCE_TRANSITOIRE", $"CRTRA_ID_CRTRA IN (SELECT i.INSTN_ID_CRTRA FROM dbo.INSTANCE i WHERE i.INSTN_ID_INSTN IN ({contestations}))", 20),
+        ];
+        return [.. tables.Select(t => new CasCopie($"contestations du juge-commissaire a rendre : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
     /// L'ELARGISSEMENT DE LA COPIE (OptionsCopie.Elargir ; lot 2 du plan « copie de dev enrichie », 29/11/2026). La copie reduite ne
     /// garde que les 200 premieres lignes de chaque table et leurs parents ; une copie complete de RIG_DEV ne tient pas sur ce poste
     /// (mesure du 29/11/2026 : 860 tables, 129,7 millions de lignes, 63 Go ; la copie lit 26 000 lignes/s, soit 83 min pour
@@ -1085,6 +1142,8 @@ public static class PreparationDonneesDev
             .. PublicitesDeLAudienceDu24Mars(),
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
+            .. OrdonnancesPresidentAFacturer(),
+            .. ContestationsJugeCommissaireACabinet(),
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],
     };

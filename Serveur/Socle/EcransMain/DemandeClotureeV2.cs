@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -64,9 +65,12 @@ internal static class DemandeClotureeV2
     }
 
     /// <summary>Vrai si la base du greffe porte la table <paramref name="table"/>.</summary>
-    internal static async Task<bool> TableAsync(GesteEnCours geste, string table, CancellationToken ct)
+    internal static Task<bool> TableAsync(GesteEnCours geste, string table, CancellationToken ct) => TableAsync(geste.Base, geste.Transaction, table, ct);
+
+    /// <summary>Comme <see cref="TableAsync(GesteEnCours, string, CancellationToken)"/>, hors d'un geste (un extracteur du moteur commun).</summary>
+    internal static async Task<bool> TableAsync(SqlConnection cn, SqlTransaction? tx, string table, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT OBJECT_ID(@t)", ct, new SqlParameter("@t", table));
+        await using var r = await LectureV2.LireAsync(cn, tx, "SELECT OBJECT_ID(@t)", ct, new SqlParameter("@t", table));
         return await r.ReadAsync(ct) && !r.IsDBNull(0);
     }
 
@@ -85,9 +89,13 @@ internal static class DemandeClotureeV2
         => await ParametreGreffeAsync(geste, "GRPAR_COMPTA_TRESO_USED", ct) is not { } v || Convert.ToBoolean(v, CultureInfo.InvariantCulture);
 
     /// <summary>Vrai si la base du greffe porte la colonne <paramref name="colonne"/> de <paramref name="table"/> (une table absente : faux).</summary>
-    internal static async Task<bool> ColonneAsync(GesteEnCours geste, string table, string colonne, CancellationToken ct)
+    internal static Task<bool> ColonneAsync(GesteEnCours geste, string table, string colonne, CancellationToken ct)
+        => ColonneAsync(geste.Base, geste.Transaction, table, colonne, ct);
+
+    /// <summary>Comme <see cref="ColonneAsync(GesteEnCours, string, string, CancellationToken)"/>, hors d'un geste.</summary>
+    internal static async Task<bool> ColonneAsync(SqlConnection cn, SqlTransaction? tx, string table, string colonne, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COL_LENGTH(@t, @c)", ct, new SqlParameter("@t", table), new SqlParameter("@c", colonne));
+        await using var r = await LectureV2.LireAsync(cn, tx, "SELECT COL_LENGTH(@t, @c)", ct, new SqlParameter("@t", table), new SqlParameter("@c", colonne));
         return await r.ReadAsync(ct) && !r.IsDBNull(0);
     }
 

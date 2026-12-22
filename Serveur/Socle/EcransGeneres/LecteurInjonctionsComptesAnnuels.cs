@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// PROC_DCA_INJ\PROC_INJDCA.cs), herite de PROC_SURVEILLANCE_INJ, absente des sources, et son projet ne compile plus
 /// (Source\CompilationFull\PowerShell\buildErrors.txt:116) : elle ne sert ici qu'a nommer la relance « IDCA ». Enjoindre cree, par
 /// exercice, une instance et, sur la diligence SDCA de l'exercice, une relance « IDCA » qui porte cette instance
-/// (Exercice.CreerRelanceInjonctionDCA, Exercice.cs:350-369). Trois sortes de lignes :
+/// (Exercice.CreerRelanceInjonctionDCA, Exercice.cs:350-369). Quatre sortes de lignes :
 ///
 ///   « Relance restee sans effet » (AFaire « A traiter ») : un DOSSIER (Id « dossier:<id> ») dont des exercices sont dans la recherche
 ///       de l'injonction (ExerciceAEnjoindreSql) : la recherche ISURV de RIG v2 pour SDCA, qui n'a pas de requete a elle et prend celle
@@ -35,11 +35,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       injonction, creee le jour de l'injonction ou apres, et au plus tard a la regularisation de sa diligence
 ///       (DLGRC_DATE_REGULARISATION) : les depots des exercices suivants ne repondent plus a l'injonction (RIG_DEV, 25/11/2026 :
 ///       9 679 demandes avec cette borne, 29 496 sans). Une demande supprimee (X) n'est pas une ligne (comme PROC_DCA,
-///       LecteurComptesAnnuels.cs). Le depot se valide a l'ecran des comptes annuels (PROC_DCA) : ces lignes n'ont pas de geste ici.
+///       LecteurComptesAnnuels.cs). Le depot se valide a l'ecran des comptes annuels (PROC_DCA) : ces lignes n'ont pas de geste ici ;
+///   « Ordonnance a facturer » (AFaire « A traiter », Id « instance:<id> ») : une injonction dont le president a rendu l'ordonnance qui
+///       la clot -- retrait du role (depot, NPAI, divers) ou astreinte liquidee -- et que rien n'a encore facturee (la regle :
+///       OrdonnancesPresidentV2.AFacturerSql) ; RIG v2 la facture par une MJUD, une a une ; « Facturer les ordonnances » les facture
+///       en serie (lot 4 du plan-2e5c5f29, 21/12/2026). La ligne nomme l'ordonnance, dont le type dit l'article a saisir.
 /// Le dossier : relance -> diligence (RLCRC_ID_DLGRC) -> action (DLGRC_ID_ACTRC -> rcs.Action) -> rcs.Dossier.
 ///
-/// GROUPE : « Relance restee sans effet », « Injonction a suivre » ; pour un depot, reclamation (N) ou refus (O) -> « Reclamations
-/// et refus » ; sinon DCADEMAT -> « Depots dematerialises », DCA -> « Depots papier ».
+/// GROUPE : « Relance restee sans effet », « Injonction a suivre », « Ordonnance a facturer » ; pour un depot, reclamation (N) ou
+/// refus (O) -> « Reclamations et refus » ; sinon DCADEMAT -> « Depots dematerialises », DCA -> « Depots papier ».
 /// REGLE D'ETAT d'un depot (DMND_ETAT_DEMANDE, valeurs de v2.ETAT_DEMANDE, lues comme LecteurComptesAnnuels.cs) :
 ///   A Arrivee, Q Qualifiee, R Reservee -> AFaire  « A traiter » ;  N Reclamation -> EnCours « En cours » ;
 ///   V Validee, T Terminee              -> Validee « Deposee » ;    O Refus       -> Rejetee « Refusee » ;
@@ -75,20 +79,22 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                         AND rj.IdInstance IS NOT NULL)
         """;
 
-    private const string Requete = $"""
+    private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (
         SELECT 0 AS Rang, 'E' AS Sorte, s.Id AS IdDossier, CAST(NULL AS varchar(10)) AS DMND_CODE_PROSS, CAST(NULL AS varchar(1)) AS DMND_ETAT_DEMANDE,
                CAST(NULL AS datetime) AS DMND_DATE_CREATION, CAST(NULL AS datetime) AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, CAST(NULL AS datetime) AS DateInjonction, CAST(NULL AS varchar(20)) AS Role,
-               x.Exercices, x.Cloture, CAST(NULL AS int) AS IdDemande
+               x.Exercices, x.Cloture, CAST(NULL AS int) AS IdDemande, CAST(NULL AS varchar(20)) AS TypeOrdonnance,
+               CAST(NULL AS nvarchar(200)) AS LibelleOrdonnance
         FROM rcs.Dossier AS s
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.DateCloture) AS Cloture FROM rcs.Exercice AS xd WHERE {ExerciceAEnjoindreSql}) AS x
         WHERE x.Exercices > 0
         UNION ALL
         SELECT 2, 'I', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, r.DateRelance, i.INSTN_NUM_ROLE,
-               NULL, (SELECT MAX(ex.DateCloture) FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id), r.Id
+               NULL, (SELECT MAX(ex.DateCloture) FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id), r.Id,
+               NULL, NULL
         FROM rcs.Relance AS r
         JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = 'SDCA' AND g.EtatDiligence = '1'
         JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
@@ -102,7 +108,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                     WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T', 'O') THEN 5
                     ELSE 3 END,
                'D', s.Id, d.DMND_CODE_PROSS, d.DMND_ETAT_DEMANDE, d.DMND_DATE_CREATION, d.DMND_DATE_VALIDATION,
-               s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND
+               s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND, NULL, NULL
         FROM v2.DEMANDE AS d
         JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
@@ -114,6 +120,13 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                      WHERE a.IdDossier = s.Id AND r.DateRelance <= d.DMND_DATE_CREATION
                        AND (g.DateRegularisation IS NULL OR d.DMND_DATE_CREATION <= g.DateRegularisation)) AS inj
         WHERE d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE <> 'X' AND inj.DateInjonction IS NOT NULL
+        UNION ALL
+        SELECT 2, 'O', s.Id, NULL, NULL, NULL, NULL, s.NumeroGestion, s.Siren, e.Denomination, o.DatePrevue, o.Role, NULL, NULL, o.IdInstance,
+               o.TypeOrdonnance, td.R_TYPEDECISI_LIBELLE_ECRAN
+        FROM ({OrdonnancesPresidentV2.AFacturerSql("SDCA", "IDCA")}) AS o
+        JOIN rcs.Dossier AS s ON s.Id = o.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
         ) AS l
         ORDER BY l.Rang, CASE WHEN l.Rang = 0 THEN l.IdDossier END, COALESCE(l.DMND_DATE_CREATION, l.DateInjonction) DESC, l.IdDemande DESC
         """;
@@ -138,6 +151,8 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                                                             FormeLigne.Texte(r, "Role") is { Length: > 0 } role ? $"rôle {role}" : null,
                                                             cloture is null ? null : $"clôture du {FormeLigne.Date(cloture)}", "non régularisée"),
                                     ASuivre, "EnCours", [0, 1, 2]);
+            case "O":
+                return OrdonnancesPresidentV2.LigneAFacturer(r, nom, "DateInjonction", "IdDemande", "AFaire");
         }
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
         var (etat, faites) = Etat(etatV2);

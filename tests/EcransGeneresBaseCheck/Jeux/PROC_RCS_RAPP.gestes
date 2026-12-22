@@ -1,0 +1,142 @@
+# « Rapprocher des entreprises » (EcrivainRapprochementEntreprises) : les trois boutons de l'operation, chacun un processus de RIG v2 sur le
+# dossier coche, avec les regles de TRA-015 (Serveur/Socle/Entreprises/GestesEntreprises.cs). Lignes : PROC_RCS_RAPP.attendu.
+# Les blocs citent « TRA-015 CAxx » : criteres deduits des sources V2, a recaler sur le carnet (docs/reconstruction/transverse-entreprises-agents.md).
+
+# Bloc 1 -- TRA-015 CA02 : sans dossier de destination, « Une nouvelle entreprise doit être sélectionnée. » (ULT_RAPP_VERIF.cls), le champ en
+# rouge, rien d'ecrit. Jumeau accepte : bloc 7.
+geste: Confirmer Rapprocher
+ids: 3300101
+resultat: refuse
+message: Une nouvelle entreprise doit être sélectionnée.
+erreur: Rapprochement › Numéro de gestion de destination = Une nouvelle entreprise doit être sélectionnée.
+---
+# Bloc 2 -- TRA-015 CA02 : un numero de gestion qu'aucun dossier ne porte. Jumeau accepte : bloc 7 (2011 B 33002 existe).
+geste: Confirmer Rapprocher
+ids: 3300101
+valeur: Rapprochement › Numéro de gestion de destination = 2099B99999
+resultat: refuse
+message: Aucun dossier du registre ne porte le numéro de gestion « 2099B99999 ».
+erreur: Rapprochement › Numéro de gestion de destination = Aucun dossier du registre ne porte le numéro de gestion « 2099B99999 ».
+---
+# Bloc 3 -- TRA-015 CA02 : une personne physique (DELTA, A1, radiee) ne se rapproche pas d'une personne morale. Jumeau accepte : bloc 7
+# (personne morale vers personne morale).
+geste: Confirmer Rapprocher
+ids: 3300107
+valeur: Rapprochement › Numéro de gestion de destination = 2011B33002
+resultat: refuse
+message: RAPPROCHEMENT IMPOSSIBLE : une Personne Physique ne peut pas être rapprochée d'une Personne Morale. Veuillez sélectionner un autre dossier.
+---
+# Bloc 4 -- TRA-015 CA02 : le dossier rapproche doit etre radie (BETA NON RADIE, B1, etat A). Jumeau accepte : bloc 7 (ALPHA radie).
+geste: Confirmer Rapprocher
+ids: 3300103
+valeur: Rapprochement › Numéro de gestion de destination = 2012B33004
+resultat: refuse
+message: RAPPROCHEMENT IMPOSSIBLE : le dossier rapproché doit obligatoirement être radié (sauf agents commerciaux et Eirl).
+---
+# Bloc 5 -- un seul dossier a la fois, comme le processus de RIG v2. Jumeau accepte : bloc 7 (un dossier).
+geste: Confirmer Rapprocher
+ids: 3300101,3300102
+valeur: Rapprochement › Numéro de gestion de destination = 2011B33002
+resultat: refuse
+message: Cochez un seul dossier : le processus de RIG v2 se lance sur un dossier à la fois.
+---
+# Bloc 6 -- « Vérifier » le rapprochement d'ALPHA : les controles passent, rien n'est ecrit (lignes et journal inchanges).
+geste: Confirmer Rapprocher
+ids: 3300101
+valeur: Rapprochement › Numéro de gestion de destination = 2011B33002
+verifier: oui
+resultat: verifie
+---
+# Bloc 7 -- TRA-015 CA03 : ALPHA (2001 B 33001, radie) rapprochee d'ALPHA SAS par le numero de gestion saisi avec ses blancs. Le dossier passe
+# sur l'entreprise gardee, l'entreprise rapprochee est supprimee (ULT_1RAPPROCHE.cls) : son nom devient un ancien nom de la gardee ; le doublon de SIREN disparait de la liste, et ALPHA
+# SAS a deux dossiers (Plusieurs dossiers).
+geste: Confirmer Rapprocher
+ids: 3300101
+valeur: Rapprochement › Numéro de gestion de destination = 2011 B 33002
+resultat: fait
+message: Rapprochement fait : le dossier 2001 B 33001 et son entreprise sont rapprochés de ALPHA RAPP SERVICES SAS (2001 B 33001, 2011 B 33002) ; l'entreprise rapprochée est supprimée.
+lignes:
+BETA RAPP | Dossier 2012 B 33004 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+BETA RAPP NON RADIE | Dossier 2002 B 33003 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+GAMMA RAPP | Dossier 2003 B 33005 · radié · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+GAMMA RAPP | Dossier 2013 B 33006 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+X2 DU BANC | Dossier 2013 B 13303 · SIREN 513 133 080 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+X2 DU BANC | Dossier 2014 B 13304 · SIREN 513 133 080 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+MENTION DU BANC | Dossier 2010 B 13306 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+MENTION DU BANC | Dossier 2015 B 13305 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+ALPHA RAPP SERVICES SAS | Dossier 2001 B 33001 · radié · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+ALPHA RAPP SERVICES SAS | Dossier 2011 B 33002 · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+controle: SELECT COUNT(*) FROM rcs.Personne WHERE Id = 3300101 => 0
+controle: SELECT CONCAT(IdPersonne, '|', Denomination, '|', EstCourante) FROM rcs.Identite WHERE Id = 3300101 => 3300102|ALPHA RAPP SERVICES|0
+controle: SELECT Siren FROM rcs.Personne WHERE Id = 3300102 => 933000010
+controle: SELECT IdIdentite FROM rcs.Dossier WHERE Id = 3300101 => 3300102
+controle: SELECT TOP (1) CONCAT(Famille, '|', Verbe, '|', Ecran) FROM soc.Journal ORDER BY Id DESC => entreprise|a supprime|Rapprocher des entreprises
+---
+# Bloc 8 -- TRA-015 CA06 : un agent qui n'a QUE RCS_RAPP ouvre l'ecran mais ne dissocie pas (FormRigClientAccueil.cs:1947). Jumeau accepte :
+# bloc 10, l'agent du banc (RCS_DISS par son role).
+agent: banc.l10.rapp
+geste: Confirmer Dissocier
+ids: 3300106
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'RCS_DISS'.
+---
+# Bloc 9 -- TRA-015 CA04 : EPSILON n'a qu'un dossier, « DISSOCIATION IMPOSSIBLE » (ULT_DISS_VERIF.cls). Jumeau accepte : bloc 10 (GAMMA, deux).
+geste: Confirmer Dissocier
+ids: 3300108
+resultat: refuse
+message: DISSOCIATION IMPOSSIBLE : L'entreprise sélectionnée doit avoir au minimum deux dossiers, deux non inscrits ou un dossier et un non inscrit.
+---
+# Bloc 10 -- TRA-015 CA04 : le dossier 2013 B 33006 quitte GAMMA et recoit une NOUVELLE entreprise, a la denomination saisie et au reste de
+# l'identite de GAMMA (civilite PM). Chacune n'a plus qu'un dossier, sans doublon : elles sortent de la liste. Le numero de la nouvelle
+# entreprise (identite) n'est pas fige.
+geste: Confirmer Dissocier
+ids: 3300106
+valeur: Nouvelle identité › Dénomination = GAMMA RAPP NOUVELLE
+resultat: fait
+contient: Dossier 2013 B 33006 dissocié : il porte la nouvelle entreprise GAMMA RAPP NOUVELLE
+lignes:
+BETA RAPP | Dossier 2012 B 33004 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+BETA RAPP NON RADIE | Dossier 2002 B 33003 · SIREN 933 000 028 · 2 entreprises à ce SIREN | Personnes morales | AFaire | []
+X2 DU BANC | Dossier 2013 B 13303 · SIREN 513 133 080 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+X2 DU BANC | Dossier 2014 B 13304 · SIREN 513 133 080 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+MENTION DU BANC | Dossier 2010 B 13306 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+MENTION DU BANC | Dossier 2015 B 13305 · SIREN 513 133 090 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+ALPHA RAPP SERVICES SAS | Dossier 2001 B 33001 · radié · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+ALPHA RAPP SERVICES SAS | Dossier 2011 B 33002 · SIREN 933 000 010 · 2 dossiers dans l'entreprise | Personnes morales | EnCours | []
+controle: SELECT CONCAT(e.Civilite, '|', e.Denomination) FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id WHERE d.Id = 3300106 => PM|GAMMA RAPP NOUVELLE
+controle: SELECT IdIdentite FROM rcs.Dossier WHERE Id = 3300105 => 3300105
+controle: SELECT TOP (1) CONCAT(Famille, '|', Verbe) FROM soc.Journal ORDER BY Id DESC => entreprise|a cree
+---
+# Bloc 11 -- TRA-015 CA06 : sans XENTREP, pas de correction. Jumeau accepte : bloc 13.
+agent: banc.l10.rapp
+geste: Confirmer Corriger l'entreprise
+ids: 3300108
+valeur: Nouvelle identité › Dénomination = EPSILON RAPP CORRIGEE
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'XENTREP'.
+---
+# Bloc 12 -- TRA-015 CA05 : un SIREN saisi suit le controle de RIG v2 (ULT_G1SIR02.cls, EcrivainImmatriculation.ControleSiren). Jumeau
+# accepte : bloc 13, le SIREN garde (933000044, cle juste).
+geste: Confirmer Corriger l'entreprise
+ids: 3300108
+valeur: Nouvelle identité › SIREN = 123
+resultat: refuse
+message: N° de Siren incorrect : la longueur n'est pas égale à 9.
+---
+# Bloc 13 -- TRA-015 CA05 : la denomination et le sigle saisis remplacent les siens ; les champs laisses vides gardent leur valeur.
+geste: Confirmer Corriger l'entreprise
+ids: 3300108
+valeur: Nouvelle identité › Dénomination = EPSILON RAPP CORRIGEE
+valeur: Nouvelle identité › Sigle = EPS
+resultat: fait
+message: Entreprise corrigée : EPSILON RAPP CORRIGEE.
+controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', e.Sigle, '|', e.SirenDeclare) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = 3300108 => PM|EPSILON RAPP CORRIGEE|EPS|933000044
+controle: SELECT CONCAT(Denomination, '|', EstCourante) FROM rcs.Identite WHERE Id = 3300108 => EPSILON RAPP|0
+controle: SELECT TOP (1) CONCAT(Famille, '|', Verbe) FROM soc.Journal ORDER BY Id DESC => entreprise|a modifie
+---
+# Bloc 14 -- TRA-015 CA05 : la meme identite n'ecrit rien. Jumeau accepte : bloc 13.
+geste: Confirmer Corriger l'entreprise
+ids: 3300108
+valeur: Nouvelle identité › Dénomination = EPSILON RAPP CORRIGEE
+resultat: refuse
+message: L'identité saisie est déjà celle de l'entreprise : rien n'est modifié.

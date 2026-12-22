@@ -470,3 +470,44 @@ describe('Procedure : l\'ecran ouvert depuis une affaire porte la puce « ← Do
     expect(container.querySelector('.rig-proc__dossier')).toBeNull()
   })
 })
+
+// TRA-014 (plan-78e3a1ea, lot 37) : « Étiquettes des parties » d'une instance du greffe. La session la grise quand le serveur dit que l'agent n'a
+// pas la fonction JREG (Pont/PlanTravailActions.cs, prouve par tests/TransverseCourriersCheck, TRA-014 CA05 et CA06) ; ici, le rendu de ce refus.
+describe('ActionsDossier : une action refusee par le serveur (TRA-014)', () => {
+  const JREG = 'Vous n\'êtes pas autorisé à exécuter le processus \'JREG\'.'
+  const instance = (refus: string | null): VerbeActionsVue[] => [{
+    verbe: 'Écrire',
+    principale: 'courrier:FICHE_INST',
+    actions: [
+      { code: 'courrier:FICHE_INST', libelle: 'Fiche Instance', touche: 'C', detail: 'Écrit ce courrier pour l\'affaire', ecran: false, copie: null },
+      { code: 'etiquettesInstance', libelle: 'Étiquettes des parties', touche: 'E', ecran: false, copie: null, refus,
+        detail: 'Édite la planche d\'étiquettes des parties de l\'instance (une par partie) et l\'affiche dans la colonne du document' },
+    ],
+  }]
+
+  it('TRA-014 CA06 : sans JREG, « Étiquettes des parties » est grisée, le motif du serveur en infobulle ; le clic remonte au pont, qui dit le refus', () => {
+    const { container, gestes } = rendre(instance(JREG))
+    const ecrire = menu(container, 'Écrire')
+    ecrire.open = true
+    const etiquettes = screen.getByRole('menuitem', { name: 'Étiquettes des parties E', hidden: true })
+    expect(etiquettes.getAttribute('aria-disabled')).toBe('true')
+    expect(etiquettes.getAttribute('title')).toBe(JREG)
+    expect(etiquettes.style.opacity).toBe('0.5')
+    fireEvent.click(etiquettes)
+    expect(gestes()).toEqual([['actionDossier', 'etiquettesInstance']])
+    // Le courrier voisin, permis, n'est pas grise.
+    const fiche = screen.getByRole('menuitem', { name: 'Fiche Instance C', hidden: true })
+    expect(fiche.getAttribute('aria-disabled')).toBeNull()
+    expect(fiche.getAttribute('title')).toBe('Écrit ce courrier pour l\'affaire — touche C')
+  })
+
+  it('TRA-014 CA05 : avec JREG (jumeau), le bouton est actif, son infobulle dit ce qu\'il fait, le clic demande la planche', () => {
+    const { container, gestes } = rendre(instance(null))
+    menu(container, 'Écrire').open = true
+    const etiquettes = screen.getByRole('menuitem', { name: 'Étiquettes des parties E', hidden: true })
+    expect(etiquettes.getAttribute('aria-disabled')).toBeNull()
+    expect(etiquettes.getAttribute('title')).toContain('Édite la planche d\'étiquettes des parties')
+    fireEvent.click(etiquettes)
+    expect(gestes()).toEqual([['actionDossier', 'etiquettesInstance']])
+  })
+})

@@ -289,15 +289,14 @@ public static class Registre
         [
             ("INSRC_ID_INSRC", "Id"), ("INSRC_NUM_CHRONO", "NumeroChrono"), ("INSRC_TYPE_INS_RCS", "TypeInscription"),
             ("INSRC_DATE_FORMALITE", "DateFormalite"), ("INSRC_ENVOI_INPI", "EstEnvoyeeInpi"), ("INSRC_INPI_ETAT", "EtatInpi"),
-            ("INSRC_INPI_IO_ETAT", "EtatEnvoiInpi")
+            ("INSRC_INPI_IO_ETAT", "EtatEnvoiInpi"), ("INSRC_ID_RGAUT", "IdRegistreAuthentique")
         ])
         {
             Liens = ["TypeInscription"],
             Ecartees = EcartsDeListe.Ecarter("INSRC_",
                 ("date d'effet au principal : 2 inscriptions sur 571 520, aucun ecran ne la lit", "DATE_EFFET_PPAL"),
                 (Saisie, "ETAT_INFO"),
-                (Envoi, "ID_LTINPI INPI_IO_DATE_ENVOI"),
-                ("registre authentique scelle : rcs.RegistreAuthentique, sans lecteur dans la V3 (registre.md, ce qui reste)", "ID_RGAUT")),
+                (Envoi, "ID_LTINPI INPI_IO_DATE_ENVOI")),
             Numeros = ["NumeroChrono"],
         },
         new("ACTION_RCS", "Action", "ACTRC_ID_ACTRC",

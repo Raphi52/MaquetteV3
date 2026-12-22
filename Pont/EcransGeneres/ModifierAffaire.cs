@@ -28,7 +28,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
     [
         new DescripteurEcran
         {
-            Code = "PROC_MJUD", Titre = "Instance judiciaire", Sujet = "instances judiciaires",
+            // « Modifier une instance » (plan-2e5c5f29, lot 1, 21/12/2026) : le titre suit le libelle du menu (EcransGeneresCheck). Le journal des
+            // gestes garde l'ecran sous « Instance judiciaire » (EcrivainInstanceJudiciaire.NomEcran) : la regle « Modifiée » de la liste relit
+            // les gestes deja faits sous ce nom.
+            Code = "PROC_MJUD", Titre = "Modifier une instance", Sujet = "instances judiciaires",
             Forme = FormeEcran.Fiche,
             Recherche = "Rechercher une instance, un numéro de rôle, un nom…",
             Criteres = ["Numéro de rôle", "Nom courant"],
@@ -36,7 +39,10 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             Valider = "Valider",
             Rang = 2,
             Etats = [.. EtatsEcran.Trois("À modifier", "En cours", "Modifiée"), new EtatEcran("EnAttente", "Verrouillée", "en-attente")],
-            Groupes = ["Au fond", "En référé"],
+            // Un groupe par METIER, par le type du numero de role (Serveur/Socle/EcransGeneres/LecteurInstanceJudiciaire.cs, GroupeDuType) :
+            // JRJC, JROP, JRCT-JRORC-JRDD, JRREF, JRIP, JRPC. Ils remplacent « Au fond » / « En référé » (plan-2e5c5f29, lot 1) ; les entrees
+            // « Ordonnances... » du menu ouvrent l'ecran sur l'un d'eux (EntreeMenu.Groupe, Pont/MenuAccueil.cs).
+            Groupes = ["Juge-commissaire", "Ordonnances présidentielles", "Contentieux", "Référés", "Injonctions de payer", "Instances de PC"],
             Sections =
             [
                 // L'etape « Instance » de MJUD (OPE_INSTANCE, PROC_MJUD.Designer.cs:235-242), ses champs aux titres V2
@@ -118,14 +124,15 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
             ],
             Lignes =
             [
-                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026J00201 · modification de la partie", "Au fond", "AFaire"),
-                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026J00202 · appels à compléter", "Au fond", "EnCours", 0),
-                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026J00203 · référé en cours", "En référé", "EnCours"),
-                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Rôle 2026J00204 · référé enregistré", "En référé", "Validee", 1, 2),
-                Ligne("Iota Études SARL c/ Kappa Négoce SAS", "Rôle 2026J00205 · décision rendue", "Au fond", "Validee", 1, 3, 5),
-                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Rôle 2026J00206 · verrouillée par un autre utilisateur", "Au fond", "EnAttente"),
-                Ligne("Nu Paiement SAS c/ Xi Entrepôts SARL", "Rôle 2026J00207 · référé", "En référé", "AFaire"),
-                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Rôle 2026J00208 · événements futurs", "Au fond", "EnCours", 2),
+                Ligne("Alpha Services SARL c/ Bêta Industrie SAS", "Rôle 2026J00201 · modification de la partie", "Contentieux", "AFaire"),
+                Ligne("Gamma Conseil SARL c/ Delta Transports SAS", "Rôle 2026J00202 · appels à compléter", "Contentieux", "EnCours", 0),
+                Ligne("Epsilon Habitat SARL c/ Zêta Commerce SAS", "Rôle 2026R00203 · référé en cours", "Référés", "EnCours"),
+                Ligne("Êta Boulangerie SARL c/ Thêta Import SAS", "Rôle 2026R00204 · référé enregistré", "Référés", "Validee", 1, 2),
+                Ligne("Iota Études SARL", "Rôle 2026JC00205 · ordonnance du juge-commissaire rendue", "Juge-commissaire", "Validee", 1, 3, 5),
+                Ligne("Lambda Pêche SARL c/ Mu Logistique SAS", "Rôle 2026J00206 · verrouillée par un autre utilisateur", "Contentieux", "EnAttente"),
+                Ligne("Nu Paiement SAS", "Rôle 2026OP00207 · ordonnance présidentielle", "Ordonnances présidentielles", "AFaire"),
+                Ligne("Omicron Bâtiment SARL c/ Pi Services SAS", "Rôle 2026I00208 · événements futurs", "Injonctions de payer", "EnCours", 2),
+                Ligne("Rhô Transports SAS", "Rôle 2026PC00209 · instance de la procédure collective", "Instances de PC", "AFaire"),
             ],
         },
 

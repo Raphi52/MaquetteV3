@@ -5,7 +5,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { IconeMenu, type NomIcone } from '../IconeMenu'
 import type { LigneWidgetVue, ListeWidgetVue, NouvelAccueilVue, WidgetsVue } from '../types'
-import { BAS, ETROIT } from './bosse'
+import { BAS, ETROIT } from './carte'
 import { DESSINS } from './dessins'
 import { insecable, majuscule, somme, TEINTE_ETAT, type Action } from './operations'
 
@@ -19,14 +19,13 @@ export interface ProprietesContenu {
   agir: (a: Action) => void
 }
 
-/** Une couleur du cadran, et le nombre qu'elle compte. */
+/** Un état des dossiers d'une carte, et son nombre. */
 export interface Part {
   /** Ce que portent les lignes comptées (data-etat) : viser la part efface les autres. */
   cle: string
   nombre: number
   nom: string
-  /** La couleur de l'arc, et celle du nombre écrit. */
-  teinte: string
+  /** La couleur du nombre écrit. */
   texte: string
 }
 
@@ -39,9 +38,9 @@ export interface Widget {
   ouvrir?: (vue: NouvelAccueilVue) => Action
   /** Le compteur a cote du titre. */
   nombre?: (vue: NouvelAccueilVue) => number | null
-  /** Ce que compte le tour du rond, le plus pressant d'abord. Sans compte, le tour est un simple filet d'or. */
+  /** Ce que comptent ses dossiers, le plus pressant d'abord. */
   parts?: (vue: NouvelAccueilVue, heure: number) => Part[]
-  /** Faux : le contenu détaille déjà ces comptes, rien ne s'écrit sous le rond. */
+  /** Faux : le contenu détaille déjà ces comptes, rien ne s'écrit ni ne se trie sous le dessin. */
   comptes?: false
   /** Ces lignes sont des exemples, pas les donnees du greffe. */
   exemple?: (vue: NouvelAccueilVue) => boolean
@@ -56,11 +55,11 @@ const LIGNE = 2.5, LIGNE_HAUTE = 3.05
 const teinte = (gravite: number) => gravite > 0 ? ` na-${TEINTE_ETAT[gravite]}` : ''
 const pluriel = (n: number, un: string, plusieurs: string) => (n > 1 ? plusieurs : un)
 
-// ---------------- Le cadran ----------------
+// ---------------- Les comptes ----------------
 
-const part = (etat: number, nombre: number, nom: string): Part => ({ cle: String(etat), nombre, nom, teinte: `var(--na-${TEINTE_ETAT[etat]})`, texte: `var(--na-${TEINTE_ETAT[etat]}-texte)` })
+const part = (etat: number, nombre: number, nom: string): Part => ({ cle: String(etat), nombre, nom, texte: `var(--na-${TEINTE_ETAT[etat]}-texte)` })
 /** Ce qui compte sans presser : les audiences passees, les taches que la liste ne montre pas. */
-const neutre = (nombre: number, nom: string): Part => ({ cle: '0', nombre, nom, teinte: 'color-mix(in srgb, var(--na-second) 45%, transparent)', texte: 'var(--na-second)' })
+const neutre = (nombre: number, nom: string): Part => ({ cle: '0', nombre, nom, texte: 'var(--na-second)' })
 const compter = (l: readonly { gravite: number }[], gravite: number) => l.filter((x) => x.gravite === gravite).length
 /** Les trois etats d'une liste ; un etat sans dossier n'a pas de couleur. */
 const parEtat = (l: readonly { gravite: number }[], presse: (n: number) => string = () => 'bientôt', reste = 'à faire'): Part[] =>
@@ -257,7 +256,7 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
   arrivees: { nom: 'Arrivées du jour', court: 'Arrivées', icone: 'corbeille-arrivee', ...lu('arrivees', Arrivees), comptes: false,
     parts: ({ widgets }) => {
       const modes = connue(widgets.lectures.arrivees)?.lignes.filter((m) => m.nombre > 0) ?? [], autres = somme(modes.slice(3))
-      return [...modes.slice(0, 3), ...(autres ? [{ nom: 'Autres', nombre: autres }] : [])].map((m, i) => ({ cle: `mode-${i}`, nombre: m.nombre, nom: m.nom, teinte: teinteMode(i), texte: 'var(--na-accent-texte)' }))
+      return [...modes.slice(0, 3), ...(autres ? [{ nom: 'Autres', nombre: autres }] : [])].map((m, i) => ({ cle: `mode-${i}`, nombre: m.nombre, nom: m.nom, texte: 'var(--na-accent-texte)' }))
     },
   },
   actualites: {
@@ -277,7 +276,8 @@ export const WIDGETS: Readonly<Record<string, Widget>> = {
   // Son contenu se saisit : Widgets.tsx (PenseBete) le dessine, il tient le texte en cours de frappe.
   note: { nom: 'Pense-bête', court: 'Pense-bête', icone: 'plume', Corps: () => null },
   performance: {
-    nom: 'Performance', court: 'Performance', icone: 'jauge', exemple: () => true,
+    // TRA-003 : les mesures sont celles de la base du greffe ; sans serveur, des exemples (Pont/ChiffresAccueil.cs).
+    nom: 'Performance', court: 'Performance', icone: 'jauge', exemple: (vue) => vue.mesuresExemple,
     parts: ({ mesures }) => {
       const tenus = mesures.filter((m) => m.statut === 'ok').length, reste = mesures.length - tenus
       return [part(2, reste, 'en cours'), part(1, tenus, pluriel(tenus, 'tenu', 'tenus'))].filter((p) => p.nombre > 0)

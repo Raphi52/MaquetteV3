@@ -299,10 +299,12 @@ CREATE TABLE rcs.InscriptionRegistre (
     EstEnvoyeeInpi bit NOT NULL CONSTRAINT DF_InscriptionRegistre_EstEnvoyeeInpi DEFAULT 0,
     EtatInpi nvarchar(2) NULL,
     EtatEnvoiInpi nvarchar(30) NULL,
+    IdRegistreAuthentique int NULL,
     IdV2 int NULL
 );
 CREATE UNIQUE INDEX UX_InscriptionRegistre_IdV2 ON rcs.InscriptionRegistre (IdV2) WHERE IdV2 IS NOT NULL;
 CREATE INDEX IX_InscriptionRegistre_TypeInscription ON rcs.InscriptionRegistre (TypeInscription);
+CREATE INDEX IX_InscriptionRegistre_IdRegistreAuthentique ON rcs.InscriptionRegistre (IdRegistreAuthentique);
 CREATE INDEX IX_InscriptionRegistre_NumeroChrono ON rcs.InscriptionRegistre (NumeroChrono);
 
 -- ACTION_RCS

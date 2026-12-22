@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE BANC DU SUIVI DES DOCUMENTS PRODUITS (SED-003) ET DE LA VISIONNEUSE (SED-013), lot 12 du plan-78e3a1ea (20/12/2026). Sur des bases
+       JETABLES et le vrai serveur en memoire : les routes RoutesEditionsSuivi (liste, reediter, supprimer, restaurer, pivoter) et la route du
+       document produit ; les documents sont produits par le MOTEUR COMMUN du lot 1 (route RoutesEditions.Produire) depuis une maquette ecrite
+       par le banc (MaquetteBanc.cs du banc du lot 1, lie ici sans copie), et relus par PdfPig. Le pont de l'ecran (Pont/EcranDocumentsProduits.cs)
+       est joue contre le meme serveur : d'ou net10.0-windows et la reference au projet de l'application. Il faut le SQL Server de
+       developpement : docker compose up -d. Mode d'emploi : docs/reconstruction/editions-suivi.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>EditionsSuiviCheck</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../Communs/LiensDuJeu.cs" />
+    <Compile Include="../EditionsMoteurCheck/MaquetteBanc.cs" Link="MaquetteBanc.cs" />
+    <ProjectReference Include="../../RigV3Desktop.csproj" />
+    <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />
+    <ProjectReference Include="../../Base/RigV3.Migrations.csproj" />
+    <ProjectReference Include="../../Contrats/RigV3.Contrats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.13" />
+  </ItemGroup>
+
+</Project>

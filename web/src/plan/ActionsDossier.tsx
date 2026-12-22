@@ -79,10 +79,16 @@ export function jouerAction(a: { code: string, libelle: string, copie: string | 
   else plan('actionDossier', a.code)
 }
 
-/** L'infobulle d'une action : ce qu'elle fait, et la lettre qui la joue s'il y en a une. */
+/** L'infobulle d'une action : ce qu'elle fait, et la lettre qui la joue s'il y en a une ; une action refusee, le motif du serveur. */
 export function infobulle(a: ActionDossierVue): string {
+  if (a.refus) return a.refus
   return a.touche === null ? a.detail : `${a.detail} — touche ${a.touche}`
 }
+
+/** TRA-014 (lot 37) : une action dont l'agent n'a pas le droit de RIG v2 reste dans la barre, GRISEE comme un ecran interdit du dock
+ *  (accueil/nouveau/Dock.tsx, TRA-019), le motif du serveur en infobulle. Le clic remonte quand meme : la session ne la joue pas et dit
+ *  le refus dans la colonne du document. */
+const marqueRefus = (a: ActionDossierVue) => (a.refus ? { 'aria-disabled': 'true' as const, style: { opacity: 0.5 } } : {})
 
 /** Le plancher de largeur de l'identite de l'affaire (n°, objet, puces) quand la barre
  *  deplie ses verbes : le titre y tient. La reserve reelle se mesure sur les puces
@@ -302,7 +308,7 @@ export function ActionsDossier({ verbes, plan, copier }: ProprietesActionsDossie
   const nommer = (v: VerbeActionsVue, forme: FormeVerbe, mesure: boolean) =>
     mesure ? { 'data-verbe': v.verbe, 'data-forme': forme } : { role: 'group', 'aria-label': v.verbe }
   const bouton = (a: ActionDossierVue, mesure: boolean) => (
-    <button key={a.code} type="button" title={infobulle(a)} tabIndex={mesure ? -1 : undefined}
+    <button key={a.code} type="button" title={infobulle(a)} tabIndex={mesure ? -1 : undefined} {...marqueRefus(a)}
             className={'rig-vged__agir-bouton' + (a.ecran ? ' rig-vged__agir-bouton--ecran' : '')}
             onClick={mesure ? undefined : () => jouer(a, null)}>
       {a.libelle}
@@ -329,7 +335,7 @@ export function ActionsDossier({ verbes, plan, copier }: ProprietesActionsDossie
       <div className="rig-vged__agir-menu" role="menu" aria-label={v.verbe}>
         {titre === 'chevron' && <div className="rig-vged__agir-entete" aria-hidden="true">{v.verbe}</div>}
         {v.actions.map((a) => (
-          <button key={a.code} type="button" role="menuitem" title={infobulle(a)}
+          <button key={a.code} type="button" role="menuitem" title={infobulle(a)} {...marqueRefus(a)}
                   className={'rig-vged__agir-action' + (a.ecran ? ' rig-vged__agir-action--ecran' : '')}
                   onClick={(e) => jouer(a, e.currentTarget.closest('details'))}>
             <span className="rig-vged__agir-libelle">{a.libelle}</span>

@@ -3,10 +3,14 @@ using Microsoft.Data.SqlClient;
 namespace RigV3.Serveur.Socle.Editions;
 
 /// <summary>
-/// CE QU'UNE EDITION PORTE DU GREFFE, lu dans la base V3 du greffe (tables reprises de RIG v2 sous le schema v2) :
+/// CE QU'UNE EDITION PORTE DU GREFFE, lu dans la base V3 du greffe : PARAM_EDITIONS sous le schema v2 (reprise telle quelle), l'identite du greffe
+/// au modele cible REF-002 (ref.InformationGreffe, ref.Greffe, ref.TypeGreffe, ref.TypeVoie, que l'import a sens unique remplit depuis INFO_GREFFE,
+/// CODE_GREFFE, TYPE_GREFFE et TYPE_VOIE : Serveur/Import/ReglesReferentiels.cs). UNE SEULE SOURCE pour l'identite du greffe : le moteur des
+/// documents (DonneesEdition), les modeles HTML (MoteurModelesHtml) et la description du greffe (Reglages/DescriptionGreffe.cs) la lisent ICI.
 ///   - les parametres d'edition de RigGreffe.ParamEdition (Outils\DLL\RigTools\TOOLS\RigGreffe.cs:1515-1556 : la ligne de PARAM_EDITIONS ;
 ///     « | » y separe les lignes), que RIG v2 donne aux etats Crystal (EditionCreances.cs:942-946 : GreffeNom = PRMED_ADRESSE_ENTETE1,
 ///     GreffeAdresseComplete = PRMED_ADRESSE_MIN, GreffeVille = PRMED_VILLE_MIN, GreffeTelephone = PRMED_TELEPHONE) ;
+///   - le tribunal du greffe : sa ligne ref.Greffe et son ref.TypeGreffe (<see cref="TribunalAsync"/>) ;
 ///   - l'expediteur des recommandes (INFO_GREFFE.LRAR_* et l'adresse postale du greffe : CODE_GREFFE et TYPE_VOIE, comme les fonctions
 ///     dbo.GetAdresseLigneGreffe, GetCodePostalGreffe et GetLocalitePostaleGreffe de RIG_DEV que la requete du bordereau appelle).
 /// </summary>
@@ -39,6 +43,37 @@ public static class GreffeEditions
     {
         await using var cmd = new SqlCommand("SELECT TOP (1) CodeGreffe FROM ref.InformationGreffe", cn, transaction);
         return Convert.ToString(await cmd.ExecuteScalarAsync(ct))?.Trim() ?? "";
+    }
+
+    /// <summary>Le greffe <paramref name="Code"/> et le type de son tribunal (colonnes V2 entre parentheses, ReglesReferentiels.cs).</summary>
+    /// <param name="NomGreffe">ref.Greffe.NomGreffe (R_CODEGREFFE_NOM_GREFFE) : « GREFFE DU TRIBUNAL DE COMMERCE DE ... ».</param>
+    /// <param name="Developpe">ref.Greffe.LibelleDeveloppe (R_CODEGREFFE_DEVELOPPE_EDIT) : le TypeGTC des maquettes.</param>
+    /// <param name="Type">ref.TypeGreffe.Code (R_TYPEGREFFE_VALEUR) ; <paramref name="TypeLibelle"/> : son Libelle (R_TYPEGREFFE_LIBELLE_ECRAN).</param>
+    /// <param name="NomGreffeMin">ref.TypeGreffe.NomGreffeMinuscule (R_TYPEGREFFE_NOM_GREFFE_MIN) : « greffe du tribunal de commerce » ; de meme
+    /// NomGreffeMajuscule, NomTribunalMinuscule, NomTribunalMajuscule.</param>
+    public sealed record Tribunal(string Code, string NomGreffe, string NomTribunal, string Ville, string CodePostal, string LocalitePostale,
+        string Developpe, string Type, string TypeLibelle, string NomGreffeMin, string NomGreffeMaj, string NomTribunalMin, string NomTribunalMaj);
+
+    /// <summary>
+    /// LE TRIBUNAL DU GREFFE <paramref name="codeGreffe"/> : sa ligne ref.Greffe et son ref.TypeGreffe, comme RigGreffe.ParamEdition._ChargerTypeGreffe
+    /// (RigGreffe.cs:1685-1714, Release/2026.6.2 : « SELECT TYPE_GREFFE.*, R_CODEGREFFE_DEVELOPPE_EDIT FROM CODE_GREFFE INNER JOIN TYPE_GREFFE ... WHERE
+    /// R_CODEGREFFE_VALEUR = » le code du greffe) ; null sans code, sans ligne ou sans type (jointure interne, comme RIG v2). Une valeur vide rend « ».
+    /// </summary>
+    public static async Task<Tribunal?> TribunalAsync(SqlConnection cn, string? codeGreffe, CancellationToken ct, SqlTransaction? transaction = null)
+    {
+        if (string.IsNullOrWhiteSpace(codeGreffe)) return null;
+        await using var cmd = new SqlCommand("""
+            SELECT g.Code, ISNULL(g.NomGreffe, N''), ISNULL(g.NomTribunal, N''), ISNULL(g.Ville, N''), ISNULL(g.CodePostal, N''),
+                   ISNULL(g.LocalitePostale, N''), ISNULL(g.LibelleDeveloppe, N''), t.Code, ISNULL(t.Libelle, N''), ISNULL(t.NomGreffeMinuscule, N''),
+                   ISNULL(t.NomGreffeMajuscule, N''), ISNULL(t.NomTribunalMinuscule, N''), ISNULL(t.NomTribunalMajuscule, N'')
+            FROM ref.Greffe AS g JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe
+            WHERE g.Code = @code
+            """, cn, transaction);
+        cmd.Parameters.AddWithValue("@code", codeGreffe.Trim());
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        return new Tribunal(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetString(6),
+                            r.GetString(7), r.GetString(8), r.GetString(9), r.GetString(10), r.GetString(11), r.GetString(12));
     }
 
     /// <summary>

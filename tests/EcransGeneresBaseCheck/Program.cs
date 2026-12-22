@@ -510,8 +510,9 @@ foreach (var jeu in jeux)
 }
 // UN PLAFOND PAR GROUPE (LignesEcran.TotalParGroupe) : les lecteurs qui plafonnent chaque groupe a part (« Editions differees »,
 // « Suivi dematerialisation ») rendent, au plafond 1, la premiere ligne de chaque groupe et le total de chacun. (Les exemples
-// d'avant, « Registres judiciaires » et « Tables de reference », sont retires de la V3 le 03/12/2026.)
-foreach (var code in new[] { "PROC_EDT_DIFF", "PROC_SDEMATJUD" })
+// d'avant, « Registres judiciaires » et « Tables de reference », sont retires de la V3 le 03/12/2026.) « Modifier une instance » (PROC_MJUD)
+// aussi depuis ses groupes par metier (plan-2e5c5f29, lot 1) : dans l'ordre de RIG v2, les referes masquaient les roles JC.
+foreach (var code in new[] { "PROC_EDT_DIFF", "PROC_SDEMATJUD", "PROC_MJUD" })
 {
     var complets = await Lire(code);
     var plafond1 = await Lire(code, plafond: 1);
@@ -622,6 +623,15 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
         $"{code} : la route rend les criteres cherches du lecteur ({string.Join(", ", chercheur.Criteres)}), pas « {string.Join(", ", parRouteSans!.CriteresCherches)} »");
 }
 
+// Lot 20 du plan-78e3a1ea (20/12/2026) : la route exige en plus la fonction RIG v2 de l'ecran (DroitsDesGestes.cs). Le role BANC la recoit
+// ici, dans la base du banc, apres les jeux (un jeu .sql qui a deja pose une fonction garde la sienne) et avant la garde (ParcoursCompletCheck joue les gestes sur la base gardee) ; banc.l4.sansdroit reste sans fonction.
+await Sql(DroitsDesEcrans([.. DroitsDesGestes.ParProcedure.Keys]));
+// La premiere fonction de chaque ecran (celle que nomme le refus) au role BANC, au catalogue (soc.Fonction) si aucun jeu ne l'y a mise.
+static string DroitsDesEcrans(params string[] procedures) => string.Join("\n", procedures
+    .Where(DroitsDesGestes.ParProcedure.ContainsKey).Select(p => DroitsDesGestes.ParProcedure[p].Fonctions[0]).Distinct(StringComparer.Ordinal)
+    .Select(f => $"IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = '{f}') INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('{f}', '{f}', 'DLL');\n" +
+                 $"IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = '{f}') INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', '{f}');"));
+
 // PREUVE A L'ECRAN SUR LES JEUX (plan-676a4b19, lot 11, accord du chef du 27/11/2026 : « une copie jetable, servie par ton propre
 // serveur ») : RIGV3_BANC_GARDER = un chemin de fichier. Les jeux sont joues, leurs gestes PAS encore : le banc y ecrit sa base
 // commune, son greffe et son agent, puis attend que ce fichier disparaisse. Un serveur lance a part sur cette base commune
@@ -629,14 +639,11 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
 // le banc s'arrete (code 3, gestes et section 4 non joues) et SUPPRIME ses bases (await using). Sans la variable : rien ne change.
 // RIGV3_BANC_GARDER_AVANT=<PROCEDURE> (lot 29 du plan-0b5d53ce) : la garde se prend AVANT les gestes de ce jeu, dans la boucle des gestes
 // (plus bas), et non ici : les jeux et les gestes qui le precedent sont joues comme dans le banc complet.
+// La garde se prend JUSTE AVANT les gestes (plus bas, « GARDE »), apres les donnees que les gestes lisent : la GED VidiGED reprise dans
+// v2.GED_RIG avec sa colonne GDRG_DATE_FICHIER_PDF, et les pieces LRAR des plis. Prise ici (avant le 21/12/2026), elle laissait au parcours
+// une GED sans cette colonne : « Appliquer les traitements » de PROC_SURVIP y rendait 500 (SqlException « Invalid column name
+// 'GDRG_DATE_FICHIER_PDF' », PiecesNumerisees.cs:31, lue depuis d00eac77 ; lot 26 du plan-78e3a1ea).
 var gardeAvant = Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER_AVANT");
-if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
-{
-    await File.WriteAllTextAsync(garde, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\n");
-    Console.WriteLine($"Bases gardees pour une preuve a l'ecran (commune {commune.Nom}) : supprimer {garde} pour les rendre.");
-    while (File.Exists(garde)) await Task.Delay(1000);
-    return 3;
-}
 
 // LE TITRE EXECUTOIRE (lot 20 du plan-0b5d53ce, Serveur/Socle/EcransGeneres/TitreExecutoireV2.cs) : la base VidiGED JUDICIAIRE du greffe
 // et le fichier .bin de son support, tels que RIG v2 les lit (RigMetierService\Vidiged\VidiGedReadOnly.cs:57-111 : CD, FORMAT_DOCUMENT,
@@ -798,6 +805,14 @@ HttpClient ClientDe(string? agent)
     }
     return client;
 }
+// GARDE (RIGV3_BANC_GARDER sans RIGV3_BANC_GARDER_AVANT) : jeux et donnees des gestes poses, aucun geste joue.
+if (string.IsNullOrEmpty(gardeAvant) && Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
+{
+    await File.WriteAllTextAsync(garde, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\n");
+    Console.WriteLine($"Bases gardees pour une preuve a l'ecran (commune {commune.Nom}) : supprimer {garde} pour les rendre.");
+    while (File.Exists(garde)) await Task.Delay(1000);
+    return 3;
+}
 // Jeux/Apres/<PROCEDURE>.gestes (lot 16 du plan-0b5d53ce, 04/12/2026) : des blocs joues APRES tous les autres .gestes, pour un geste qui
 // ecrit une facture ou une demande de plus -- elles decaleraient les numeros que les jeux suivants attendent (la facture de la citation,
 // PROC_GCONV : mesure, V3-26-000040 pris a PROC_IMMAT et les demandes de PROC_INTEGCREANCE, PROC_IPE, PROC_MESIN decalees).
@@ -857,9 +872,14 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
             ? luesIds[n - 1].Id ?? id : id;
         var gesteEnvoye = bloc.Geste! with { Ids = bloc.Geste!.Ids.Select(i => IdLigne(Dates(i))).ToArray() };
         var reponse = await ClientDe(bloc.Agent).PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), gesteEnvoye, json);
-        var r = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
+        // Lot 20 du plan-78e3a1ea : l'agent sans la fonction de l'ecran est refuse PAR LA ROUTE, avant l'ecrivain (403, { motif }) ; le bloc
+        // qui attend ce refus (son message nomme la fonction de l'ecran, DroitsDesGestes.cs) l'attend en 403, tout autre refus en 422.
+        var r = reponse.StatusCode == HttpStatusCode.Forbidden
+            ? new ResultatGeste(false, (await reponse.Content.ReadFromJsonAsync<RefusGreffe>(json))?.Motif ?? "")
+            : await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
         var obtenu = r is null ? "illisible" : r.SansEcrivain ? "sans-ecrivain" : r.Fait ? "fait" : r.ControlesPasses ? "verifie" : "refuse";
-        var statut = obtenu == "refuse" ? HttpStatusCode.UnprocessableEntity : HttpStatusCode.OK;
+        var refusDuDroit = DroitsDesGestes.ParProcedure.TryGetValue(code, out var droitEcran) && bloc.Message == DroitsDesGestes.NonAutorise(droitEcran.Fonctions[0]);
+        var statut = obtenu == "refuse" ? (refusDuDroit ? HttpStatusCode.Forbidden : HttpStatusCode.UnprocessableEntity) : HttpStatusCode.OK;
         // Le message attendu porte, comme les lignes, les dates relatives au jour du banc ({J-20}) : le tableau recapitulatif du suivi des
         // IP (EcrivainSuiviIp) cite la date de l'IP, posee relativement au jour par son jeu (lot 9 du plan-0b5d53ce). Les morceaux
         // « contient: » aussi : « demande D{QUANTIEME} » d'un jeu de Jeux/Apres, dont le rang de la demande suit les jeux joues avant (lot 16).
@@ -1167,6 +1187,63 @@ Exiger(ficheParPont is { Mode: "base", Fiche: { LectureSeule: false } } && fiche
        && ficheExemple.Mode == "exemple",
     $"pont, fiches : une instance lue dans la base ({ficheParPont.Mode}), une verrouillee en lecture seule avec le message de RIG v2 " +
     $"({ficheVerrouParPont.Fiche?.Motif}), une procedure sans lecteur de fiche en exemple ({ficheExemple.Message})");
+// LES SECTIONS UTILES PAR METIER (plan-2e5c5f29, lot 2, 21/12/2026) : la fiche d'une instance dit les sections dont son metier se sert
+// (FicheEcran.SectionsUtiles), l'ecran replie les autres sous « Autres étapes » (FicheSommaire.tsx). Les listes ATTENDUES sont celles de la
+// mesure sur RIG_DEV (en tete de LecteurInstanceJudiciaire.cs, « LES SECTIONS UTILES PAR METIER » : 5 % des MJUD du type au moins) : une
+// section utile d'un type que le code replierait (seuil, part ou table changes) fait echouer ce controle ; une section sous le seuil montree
+// aussi (jumeau). Chaque groupe est lu par la route, sur une fiche reelle : la liste de son groupe, toutes ses sections lues (aucune retiree).
+var utilesAttendues = new Dictionary<string, string[]>
+{
+    ["Juge-commissaire"] = ["Instance", "Décision judiciaire", "Chef de demande", "Événements"],
+    ["Ordonnances présidentielles"] = ["Instance", "Décision judiciaire", "Événements", "Facturation", "Note sur l'instance"],
+    ["Contentieux"] = ["Instance", "Appels d'affaire", "Décision judiciaire", "Événements", "Facturation", "Courrier"],
+    ["Référés"] = ["Instance", "Appels d'affaire", "Décision judiciaire", "Chef de demande", "Événements"],
+    ["Injonctions de payer"] = ["Instance", "Décision judiciaire", "Événements"],
+    ["Instances de PC"] = ["Instance", "Appels d'affaire", "Décision judiciaire", "Chef de demande", "Événements", "Facturation", "Courrier"],
+};
+var titresMjud = corriger.Sections.Select(s => s.Titre).ToHashSet(StringComparer.Ordinal);
+const string EtapeReclamation = "Réclamation ou refus";
+Exiger(utilesAttendues.Keys.ToHashSet().SetEquals(corriger.Groupes) && utilesAttendues.Values.All(v => v.All(titresMjud.Contains)) && titresMjud.Contains(EtapeReclamation),
+    $"« {titreMjud} » : une liste attendue par groupe du descripteur ({string.Join(", ", corriger.Groupes)}), aux titres de ses sections");
+// Une instance par groupe : celles des jeux -- 1200001 contentieux, 1200007 injonction, 1200002 refere (verrouillee : la liste ne depend pas
+// du verrou), 1400301 PC et 1400306 OP (Jeux/Retires/PROC_JOIN.sql) -- et, aucun jeu n'ayant de role JC, 1200009, une copie de 1200001 sur un
+// code affaire JRJC, posee pour ce controle et retiree apres. 1200008 : une demande MJUD reclamee la tient, elle ne se reprend que dans
+// « Réclamation ou refus », qui reste montree (jumeau : 1200001, sans reclamation, la replie).
+await Sql("""
+    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE)
+    VALUES ('JC12', 'Juge-commissaire du banc', 'JRJC', 'JC');
+    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE,
+        INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_DATE_ENROLEMENT, INSTN_DELIVRANCE, INSTN_IP_EUROPEENNE, INSTN_NOTE_AUDIENCE,
+        INSTN_TYPE_INSTANCE, INSTN_TOP_EXPERIAN, INSTN_DATE_MAJ_INFOG, INSTN_NUMERO_SOURCE)
+    SELECT 1200009, '2026JC12009', 'OMEGA BANC (JC)', 'JC12', INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE,
+           INSTN_DATE_ENROLEMENT, INSTN_DELIVRANCE, INSTN_IP_EUROPEENNE, NULL, 'JC', INSTN_TOP_EXPERIAN, NULL, NULL
+    FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001;
+    """);
+var fichesDesGroupes = new List<(string Id, string Groupe, FicheEcran? Fiche)>();
+try
+{
+    foreach (var (id, groupe) in new[] { ("1200009", "Juge-commissaire"), ("1400306", "Ordonnances présidentielles"), ("1200001", "Contentieux"),
+                                         ("1200002", "Référés"), ("1200007", "Injonctions de payer"), ("1400301", "Instances de PC"), ("1200008", "Contentieux") })
+        fichesDesGroupes.Add((id, groupe, await http.GetFromJsonAsync<FicheEcran>(RoutesEcransGeneres.FichePour(Greffe, corriger.Code, id), json)));
+}
+finally
+{
+    await Sql("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200009; DELETE FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'JC12';");
+}
+foreach (var (id, groupe, lue) in fichesDesGroupes)
+{
+    var utiles = lue?.SectionsUtiles ?? [];
+    string[] attendues = id == "1200008" ? [.. utilesAttendues[groupe], EtapeReclamation] : utilesAttendues[groupe];
+    var replieesATort = attendues.Where(t => !utiles.Contains(t)).ToList();
+    var montreesATort = utiles.Where(t => !attendues.Contains(t)).ToList();
+    Exiger(lue?.SectionsUtiles is not null && replieesATort.Count == 0 && montreesATort.Count == 0 && utiles.Distinct().Count() == utiles.Length
+           && lue.Sections.Select(s => s.Titre).ToHashSet().SetEquals(titresMjud),
+        $"« {titreMjud} », fiche {id} ({groupe}) par la route : sections utiles {(lue?.SectionsUtiles is null ? "absentes" : string.Join(", ", utiles))} ; " +
+        $"repliees a tort : {(replieesATort.Count == 0 ? "aucune" : string.Join(", ", replieesATort))} ; montrees sous le seuil : " +
+        $"{(montreesATort.Count == 0 ? "aucune" : string.Join(", ", montreesATort))} ; les {lue?.Sections.Length} sections de la fiche lues, aucune retiree");
+}
+Exiger(ficheParPont.Fiche?.SectionsUtiles is { } utilesParPont && utilesParPont.ToHashSet().SetEquals(utilesAttendues["Contentieux"]),
+    $"pont, « {titreMjud} » : la fiche 1200001 garde ses sections utiles a travers le pont ({string.Join(", ", ficheParPont.Fiche?.SectionsUtiles ?? ["aucune"])})");
 var chercheeParPont = await EcranGenere.LignesAsync(client, Greffe, corriger.Code, new RechercheEcran("12003", new Dictionary<string, string>()));
 Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
        && chercheeParPont.Recherche && chercheeParPont.Cherchees.SequenceEqual(corriger.Groupes)
@@ -2019,6 +2096,7 @@ File.Delete(supportVidiged);
             SELECT 59099, @a, 'BANC', 'Ecrans', 'BANCECR', 'M.', @g, Id, 0 FROM soc.Service;
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
             """, ("@g", Greffe5902), ("@a", Agent));
+        await S(DroitsDesEcrans("PROC_FIGER_EXP"));   // la fonction de l'ecran (lot 20 du plan-78e3a1ea, DroitsDesGestes.cs)
         // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
         string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "DEMANDE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
                              "COMPTA_JOURNAL", "COMPTA_COMPTEUR", "COMPTA_LIGNE_ECRITURE", "FILE_TRAITEMENT"];
@@ -2129,6 +2207,52 @@ File.Delete(supportVidiged);
     }
 }
 
+// ============================================================ 3i. LES ORDONNANCES DU JUGE-COMMISSAIRE, LA LISTE APRES LA SERIE (lot 3 du plan-2e5c5f29, 21/12/2026)
+// La regle « a rendre » de LecteurOrdonnancesJugeCommissaire (constat (a)), relue apres Apres/PROC_ORDOJC.gestes : chaque refus a son jumeau.
+// Les contestations du jeu (Apres/PROC_ORDOJC.sql) : 41, 42, 43 rendues aujourd'hui (Rendue) ; 44 refusee (verrou), toujours a rendre ; 45 rendue ;
+// 46 sans creance transitoire et 47 deja decidee (avant aujourd'hui, sans MJUD) ABSENTES, jumeaux 41 ; 48 cabinet passe (À rendre), jumeau 49
+// cabinet a venir (Cabinet à venir) ; 43 a 5 000,00 EUR declares en dernier ressort, jumeau 45 a 5 000,01 EUR en premier ressort. L'ordre : l'etat
+// (a rendre, cabinet a venir, rendue), le juge du cabinet, le cabinet le plus recent (45 au cabinet a venir avant 41-43), la PC (L3PC0010 avant
+// L3PC0011), le role. Les contestations integrees par Apres/PROC_INTEGCREANCE.gestes y sont aussi : non comparees.
+{
+    var ordojc = (await Lire("PROC_ORDOJC")).Lignes.Where(l => l.Id?.StartsWith("12950", StringComparison.Ordinal) == true).ToList();
+    string Court(LigneLue l) => $"{l.Id}:{(l.Groupe == "Dernier ressort (5 000 € et moins)" ? "dernier" : l.Groupe == "Premier ressort (plus de 5 000 €)" ? "premier" : l.Groupe)}:{l.Etat}";
+    var lu = string.Join(" / ", ordojc.Select(Court));
+    const string Attendu = "1295044:dernier:AFaire / 1295048:dernier:AFaire / 1295049:dernier:EnCours / 1295045:premier:Validee / " +
+                           "1295041:dernier:Validee / 1295042:dernier:Validee / 1295043:dernier:Validee";
+    Exiger(lu == Attendu, $"PROC_ORDOJC, la liste apres la serie : {lu} (attendu {Attendu})");
+    var precision41 = ordojc.FirstOrDefault(l => l.Id == "1295041")?.Precisions ?? "";
+    var attendu41 = $"Rôle L3JC00041 · PC L3PC0010 · DEBITEUR LOT B3 · 1 200,00 € déclarés · cabinet du {D(jour.AddDays(-7))} · juge-commissaire JCB3 · " +
+                    "OJC.DR rendue aujourd'hui";
+    Exiger(precision41 == attendu41 && ordojc.FirstOrDefault(l => l.Id == "1295041")?.Nom == "CREANCIER UN B3",
+        $"PROC_ORDOJC, la ligne de 1295041 nomme son creancier, son role, sa PC, son debiteur, sa creance, son cabinet et son juge : « {precision41} »");
+    // Les filtres de la ligne (lot 5 du plan-2e5c5f29, LecteurOrdonnancesJugeCommissaire.FiltresDe) : sa PC (le debiteur) et son juge du cabinet
+    // dans les criteres qui les nomment, sa nature d'instance seule en « Nature » -- ni le montant ni le cabinet. Entree qui fait echouer ce
+    // controle si la correction est fausse : la ligne d'avant, sans filtres (l'ecran rangeait PC, juge et « sans cabinet » en « Nature »).
+    // Jumeau : 1295049, un defaut de reponse (JCCREANR), dont la nature differe.
+    string Filtres(string id) => string.Join(" ; ", (ordojc.FirstOrDefault(l => l.Id == id)?.Filtres ?? new Dictionary<string, string>())
+        .OrderBy(f => f.Key, StringComparer.Ordinal).Select(f => $"{f.Key} = {f.Value}"));
+    var filtresLus = $"{Filtres("1295041")} / {Filtres("1295049")}";
+    const string FiltresAttendus = "Juge-commissaire du cabinet = JCB3 ; Nature = JC : contestation sur état créances ; Procédure collective = DEBITEUR LOT B3 / " +
+                                   "Juge-commissaire du cabinet = JCB3 ; Nature = JC : Non réponse à contestation de créance ; Procédure collective = AUTRE DEBITEUR B3";
+    Exiger(filtresLus == FiltresAttendus, $"PROC_ORDOJC, les filtres des lignes 1295041 et 1295049 : « {filtresLus} » (attendu « {FiltresAttendus} »)");
+    // La recherche (« groupées par PC ou par juge-commissaire ») : une PC, un juge du cabinet, un texte -- chacun avec son jumeau.
+    async Task<string> ChercherOrdojc(string? texte, params (string Critere, string Valeur)[] criteres)
+    {
+        await using var cn = new SqlConnection(greffe.Connexion);
+        await cn.OpenAsync();
+        var lues = await ((IRechercheEcran)lecteurs.ParProcedure["PROC_ORDOJC"]).ChercherAsync(cn,
+            new RechercheEcran(texte, criteres.ToDictionary(c => c.Critere, c => c.Valeur)), jour, 200, CancellationToken.None);
+        return string.Join(",", lues.Lignes.Where(l => l.Id?.StartsWith("12950", StringComparison.Ordinal) == true).Select(l => l.Id)) + $" ({lues.Total})";
+    }
+    var (pc11, pc10, jcb3, autreJuge, huit) = (await ChercherOrdojc(null, ("Procédure collective", "L3PC0011")),
+        await ChercherOrdojc(null, ("Procédure collective", "DEBITEUR LOT")), await ChercherOrdojc(null, ("Juge-commissaire du cabinet", "JCB3")),
+        await ChercherOrdojc(null, ("Juge-commissaire du cabinet", "JUGEABSENT")), await ChercherOrdojc("CREANCIER HUIT"));
+    Exiger(pc11 == "1295048,1295049,1295045 (3)" && pc10 == "1295044,1295041,1295042,1295043 (4)" && jcb3.StartsWith("1295044,1295048,1295049,1295045,1295041,1295042,1295043 (", StringComparison.Ordinal)
+           && autreJuge == " (0)" && huit == "1295048 (1)",
+        $"PROC_ORDOJC, la recherche : PC L3PC0011 {pc11} ; debiteur « DEBITEUR LOT » {pc10} ; juge JCB3 {jcb3} ; jumeau juge inconnu {autreJuge} ; texte « CREANCIER HUIT » {huit}");
+}
+
 // ============================================================ 4. TOUT LECTEUR CONTRE LE DESCRIPTEUR DE SA PROCEDURE
 
 foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, StringComparer.Ordinal))
@@ -2231,8 +2355,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && ecrivain.Gestes.All(g => GestesDeLaForme[d.Forme].Contains(g) || (d.Forme == FormeEcran.File && d.GesteAjout is not null && g == TypeGeste.Ajouter)),
         $"{code} : son ecrivain ({ecrivain.GetType().Name}) ecrit une procedure qui a son descripteur, des gestes de sa forme " +
         $"{d?.Forme} ({string.Join(", ", ecrivain.Gestes)})");
-    Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")),
-        $"{code} : son ecrivain a son jeu tests/EcransGeneresBaseCheck/Jeux/{code}.gestes (en-tete, 6)");
+    // Un jeu de Jeux/Apres en est un : la boucle des gestes le joue (plus haut). fix-ok: cause mesuree au lot 3 du plan-2e5c5f29 (21/12/2026) --
+    // cette regle datait d'avant Jeux/Apres (lot 16 du plan-0b5d53ce) ; PROC_ORDOJC, qui ecrit des demandes MJUD et ne se joue donc qu'apres
+    // les autres jeux, y sortait rouge sans que rien ne manque.
+    Exiger(File.Exists(Path.Combine(dossierJeux, code + ".gestes")) || File.Exists(Path.Combine(dossierApres, code + ".gestes")),
+        $"{code} : son ecrivain a son jeu tests/EcransGeneresBaseCheck/Jeux/{code}.gestes ou Jeux/Apres/{code}.gestes (en-tete, 6)");
 }
 
 // ============================================================ 6. L'APERCU KBIS D'UN VRAI DOSSIER (PROC_XEX, lot 13)

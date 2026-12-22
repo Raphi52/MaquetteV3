@@ -21,3 +21,106 @@ contient: facture n°V3-26-
 contient: articles 26-2
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_CODE_PROSS = 'OPE' AND d.DMND_ID_DSRCS = 1800613 => 1
 controle: SELECT CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, ':', CASE WHEN f.FACTU_NUMERO_FACTURE IS NULL THEN 'sans facture' ELSE 'facture' END, ':', CASE WHEN f.FACTU_REFERENCES_CLIENT = i.INSTN_NUM_ROLE THEN 'references = role' ELSE ISNULL(f.FACTU_REFERENCES_CLIENT, '-') END, ':', CASE WHEN a.ARTUT_COMMENTAIRE LIKE i.INSTN_NUM_ROLE + '%' THEN 'commentaire = role + nom' ELSE ISNULL(a.ARTUT_COMMENTAIRE, '-') END) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rcs.Relance AS r ON r.IdDiligence = 1800713 AND r.TypeRelance = 'IDCA' JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE WHERE d.DMND_CODE_PROSS = 'OPE' AND d.DMND_ID_DSRCS = 1800613 => 26-2 x 1:facture:references = role:commentaire = role + nom
+---
+# « FACTURER LES ORDONNANCES » (lot 4 du plan-2e5c5f29, 21/12/2026) : les ordonnances du president qui closent une injonction, facturees EN SERIE
+# comme RIG v2 les facture une a une par une MJUD (Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs, constats et sources). Donnees :
+# Jeux/Apres/PROC_DCA_INJ.sql (instances 1296041 a 1296045). Joue ici, apres le bloc 1 : ses factures ne decalent pas la sienne.
+#
+# LA FORME RIG v2 COMPAREE (bloc 6) -- les 2 255 factures des MJUD JROP de RIG_DEV depuis 2025, et la MJUD D2606501428 (2025OP06916, astreinte
+# OPDCAASTRE rendue au retour de cabinet, facturee le 06/03/2026 dans une serie) lue ligne a ligne :
+#   DEMANDE : MJUD|V|<1er demandeur # 1er defendeur>|<role>|<role repertoire>|affaire de l'instance|facturee ;
+#   FACTURE : references = le role (2 255/2 255), sans commentaire ni « a l'attention de » (2 255/2 255), au client de la societe defenderesse ;
+#   ARTICLES : le titre saisi (24-DCAINJF_ASTR, 347 factures OPDCAASTRE), sa composition (24-12 x 2 depuis le 19/03/2026, 24-23, 24-35, 24-53,
+#     24-9 : Apres/PROC_DCA_INJ.sql), 801 ; le PREMIER
+#     porte « role nom courant » (2 260 articles commentes pour 2 255 factures), les autres rien ; tous dans l'affaire de l'instance ;
+#   EDITION : FACT_3_IMP|Facture|INSTANCE|<numero source de l'instance>|<nom de la demande>|ENTITE|-|<id du client facture>|<nom du client>|
+#     <adresse du client>|1|RIG_LOT_UN|1|FACT|<role repertoire> (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1577 ; 1 658 editions).
+
+# 2. Aucun article saisi : « Articles à facturer » est obligatoire (une MJUD facturee sans article ne se valide pas) ; le champ en rouge, rien
+#    n'est ecrit. Jumeau : bloc 6.
+geste: Agir Facturer les ordonnances
+ids: instance:1296041,instance:1296042
+resultat: refuse
+message: « Articles à facturer » est obligatoire.
+erreur: Articles à facturer = « Articles à facturer » est obligatoire.
+---
+# 3. Un article absent des tarifs, refuse pour TOUTES les instances cochees : c'est la saisie qui est fausse, son champ en rouge, rien n'est ecrit
+#    (Facture.ConvertArticleDataToArticleUtilise : article absent saute ; sans aucun article, pas de facture). Jumeau : bloc 6 (24-DCAINJF_ASTR).
+geste: Agir Facturer les ordonnances
+ids: instance:1296041,instance:1296042
+valeur: Articles à facturer = 99-INCONNU
+resultat: refuse
+message: aucun article à facturer, absents ou en sommeil dans les tarifs du greffe (99-INCONNU)
+erreur: Articles à facturer = aucun article à facturer, absents ou en sommeil dans les tarifs du greffe (99-INCONNU)
+---
+# 4. Une injonction qui n'a pas encore d'ordonnance de suite (1296044, sa seule decision est l'injonction OPDCA18) : rien a facturer -- en rouge,
+#    rien n'est ecrit. Jumeau : 1296041 (son astreinte OPDCAASTRE apres l'injonction), facturee au bloc 6.
+geste: Agir Facturer les ordonnances
+ids: instance:1296044
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: refuse
+message: Instance L4OP00044 : elle en est encore à l'injonction (ni retrait du rôle, ni astreinte rendus) : il n'y a pas d'ordonnance à facturer.
+erreur: ligne instance:1296044 = Instance L4OP00044 : elle en est encore à l'injonction (ni retrait du rôle, ni astreinte rendus) : il n'y a pas d'ordonnance à facturer.
+controle: SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = '1296044' => 0
+---
+# 5. Une astreinte DEJA facturee par une MJUD (1296045, D2696300095) : rien n'est facture deux fois -- en rouge, rien n'est ecrit. La demande
+#    OPE facturee de l'injonction elle-meme, elle, ne compte pas (1296041, D2696300096 : facturee au bloc 6). Jumeau : bloc 6.
+geste: Agir Facturer les ordonnances
+ids: instance:1296045
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: refuse
+message: Instance L4OP00045 : son ordonnance est déjà facturée (demande D2696300095) : rien n'est facturé deux fois.
+erreur: ligne instance:1296045 = Instance L4OP00045 : son ordonnance est déjà facturée (demande D2696300095) : rien n'est facturé deux fois.
+---
+# 5 bis. Un retrait du role rendu au DEPOT dont la surveillance a ete PAYEE AU DEPOT (1296046 : la demande DCA facturee D2696300099 est dans
+#    l'affaire de l'injonction, sans lien 2J -- FT 18040, RegularisationInjonctionV2) : deja facturee, en rouge, rien n'est ecrit. Par le seul lien
+#    2J, la V3 la refacturerait (102 cas sur RIG_DEV). Jumeau : bloc 6 (rien de facture dans l'affaire de 1296041 hors l'injonction OPE).
+geste: Agir Facturer les ordonnances
+ids: instance:1296046
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: refuse
+message: Instance L4OP00046 : son ordonnance est déjà facturée (demande D2696300099) : rien n'est facturé deux fois.
+erreur: ligne instance:1296046 = Instance L4OP00046 : son ordonnance est déjà facturée (demande D2696300099) : rien n'est facturé deux fois.
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 1296066 => 0
+---
+# 5 ter. Une astreinte FACTUREE par une MJUD dont DMND_FACTURE est reste a 0 (1296047 : la facture BANC-2696300093 de D2696300093 existe) : deja
+#    facturee, en rouge, rien n'est ecrit (OrdonnancesPresidentV2.Facturee, lot 7 du plan-2e5c5f29). RIG_DEV : 45 MJUD facturees ainsi depuis
+#    2025, dont D2534501988 de l'instance 487548 ; l'ancienne regle, par l'indicateur seul, la facturait une seconde fois. Jumeau : bloc 6.
+geste: Agir Facturer les ordonnances
+ids: instance:1296047
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: refuse
+message: Instance L4OP00047 : son ordonnance est déjà facturée (demande D2696300093) : rien n'est facturé deux fois.
+erreur: ligne instance:1296047 = Instance L4OP00047 : son ordonnance est déjà facturée (demande D2696300093) : rien n'est facturé deux fois.
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_REFERENCES_CLIENT = 'L4OP00047' OR FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_AFFRE = 1296067 AND DMND_NUM_DEMANDE <> 'D2696300093') => 0
+---
+# 6. LA SERIE : trois astreintes liquidees cochees, 24-DCAINJF_ASTR et 801 saisis une fois. 1296041 et 1296042 sont facturees EN UNE FOIS ;
+#    1296043, tenue par la MJUD en cours d'un collegue (1296090), passe SEULE en rouge au message de RIG v2 (VerrouDemandeV2, PROC_MJUD.cs:126-133)
+#    et rien n'est ecrit pour elle. Pour chacune des deux, les lignes ecrites ont la forme de RIG_DEV (en-tete de ce bloc).
+geste: Agir Facturer les ordonnances
+ids: instance:1296041,instance:1296042,instance:1296043
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: fait
+contient: 2 ordonnances facturées dans la base du greffe : L4OP00041, ordonnance OPDCAASTRE (demande D{QUANTIEME}
+contient: édition « Facture » de la facture n°
+contient: à ASTREINTE UN SAS dans la file des éditions) ; L4OP00042, ordonnance OPDCAASTRE (demande D{QUANTIEME}
+contient: 1 instance refusée en rouge : rien n'est écrit pour elle.
+erreur: ligne instance:1296043 = Instance bloquée (D2696300090), demande "En cours" : MJUD par COLLEGUE B4
+controle: SELECT STRING_AGG(CONCAT(i.INSTN_ID_INSTN, '=', dm.DMND_CODE_PROSS, '|', dm.DMND_ETAT_DEMANDE, '|', dm.DMND_NOM, '|', dm.DMND_NUM_INDICATIF, '|', dm.DMND_LES_NUMEROS, '|', CASE WHEN dm.DMND_ID_AFFRE = i.INSTN_ID_AFFRE THEN 'affaire de l''instance' ELSE '?' END, '|', CAST(dm.DMND_FACTURE AS int)), ' / ') WITHIN GROUP (ORDER BY i.INSTN_ID_INSTN) FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' WHERE i.INSTN_ID_INSTN IN (1296041, 1296042, 1296043) => 1296041=MJUD|V|Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # ASTREINTE UN SAS|L4OP00041|L4OP00041 2696300041|affaire de l'instance|1 / 1296042=MJUD|V|Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # ASTREINTE DEUX SAS|L4OP00042|L4OP00042 2696300042|affaire de l'instance|1
+controle: SELECT STRING_AGG(CONCAT(i.INSTN_ID_INSTN, '=', CASE WHEN f.FACTU_REFERENCES_CLIENT = i.INSTN_NUM_ROLE THEN 'references = role' ELSE ISNULL(f.FACTU_REFERENCES_CLIENT, '-') END, '|', ISNULL(CAST(f.FACTU_COMMENTAIRE AS nvarchar(300)), 'sans commentaire'), '|', ISNULL(f.FACTU_ALATTENTION, 'sans attention'), '|', CASE WHEN f.FACTU_ID_CLIEN = p.PRT_ID_CLIEN THEN 'client de la societe' ELSE '?' END), ' / ') WITHIN GROUP (ORDER BY i.INSTN_ID_INSTN) FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE = 'F' WHERE i.INSTN_ID_INSTN IN (1296041, 1296042, 1296043) => 1296041=references = role|sans commentaire|sans attention|client de la societe / 1296042=references = role|sans commentaire|sans attention|client de la societe
+controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN NULLIF(a.ARTUT_COMMENTAIRE, '') IS NULL THEN '' ELSE ' « ' + a.ARTUT_COMMENTAIRE + ' »' END, CASE WHEN a.ARTUT_ID_AFFRE = i.INSTN_ID_AFFRE THEN '' ELSE ' (autre affaire)' END), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE i.INSTN_ID_INSTN = 1296041 => 24-DCAINJF_ASTR x 1 « L4OP00041 Le PRESIDENT DU TRIBUNAL DE COMMERCE DU BANC # ASTREINTE UN SAS », 24-23 x 1, 24-53 x 1, 24-9 x 1, 24-35 x 1, 24-12 x 2, 801 x 1
+controle: SELECT STRING_AGG(CONCAT(i.INSTN_ID_INSTN, '=', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN e.DMNED_VALEUR_ID_SOURCE = i.INSTN_NUMERO_SOURCE THEN 'numero source de l''instance' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-') END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = dm.DMND_NOM THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, '-') END, '|', e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), f.FACTU_ID_CLIEN) THEN 'client facture' ELSE ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', e.DMNED_CODE_PROCESSUS, '|', CASE WHEN e.DMNED_LES_NUMEROS = dm.DMND_LES_NUMEROS THEN 'role repertoire' ELSE ISNULL(e.DMNED_LES_NUMEROS, '-') END), ' / ') WITHIN GROUP (ORDER BY i.INSTN_ID_INSTN) FROM v2.INSTANCE AS i JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = j.DSSDM_ID_DMND AND dm.DMND_CODE_PROSS = 'MJUD' AND dm.DMND_ETAT_DEMANDE = 'V' JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = dm.DMND_NUM_DEMANDE JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = dm.DMND_ID_DMND AND e.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' WHERE i.INSTN_ID_INSTN IN (1296041, 1296042, 1296043) => 1296041=FACT_3_IMP|Facture|INSTANCE|numero source de l'instance|nom de la demande|ENTITE|-|client facture|ASTREINTE UN SAS|1 RUE DE L'ASTREINTE|38000 GRENOBLE|1|RIG_LOT_UN|1|FACT|role repertoire / 1296042=FACT_3_IMP|Facture|INSTANCE|numero source de l'instance|nom de la demande|ENTITE|-|client facture|ASTREINTE DEUX SAS|2 RUE DE L'ASTREINTE|38000 GRENOBLE|1|RIG_LOT_UN|1|FACT|role repertoire
+controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE AS d JOIN v2.DOSSIER_DEMANDE AS j ON j.DSSDM_ID_DMND = d.DMND_ID_DMND AND j.DSSDM_CODE_SEQUENCEUR = '2J' AND j.DSSDM_VALEUR_SEQUENCEUR = '1296043' WHERE d.DMND_ETAT_DEMANDE = 'V'), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_ID_AFFRE = 1296063)) => 0|0
+---
+# 7. 1296041 recochee apres la serie : son astreinte est facturee (bloc 6) -- en rouge, rien n'est ecrit deux fois. Jumeau : bloc 6.
+geste: Agir Facturer les ordonnances
+ids: instance:1296041
+valeur: Articles à facturer = 24-DCAINJF_ASTR
+valeur: Articles à facturer = 801
+resultat: refuse
+contient: Instance L4OP00041 : son ordonnance est déjà facturée (demande D

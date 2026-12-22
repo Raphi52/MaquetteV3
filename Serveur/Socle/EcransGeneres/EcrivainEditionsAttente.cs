@@ -614,9 +614,9 @@ internal static class EcrivainEditionsAttente
     /// <summary>
     /// DemandeEdition.SupprimerEdition (DemandeEdition.cs:4501-4531), dans son ordre (en-tete, [RET]) : la copie dans
     /// v2.DEMANDE_EDITION_SUPPRIMEE, les reeditees detachees, l'historique, les impressions supplementaires, les evenements, puis
-    /// l'edition. Chaque table est cherchee avant d'y ecrire.
+    /// l'edition. Chaque table est cherchee avant d'y ecrire. Joue aussi par le suivi des documents produits (SED-003, Serveur/Socle/Editions/Suivi).
     /// </summary>
-    private static async Task SupprimerAsync(GesteEnCours geste, int id, HashSet<string> colonnesEdition, CancellationToken ct)
+    internal static async Task SupprimerAsync(GesteEnCours geste, int id, HashSet<string> colonnesEdition, CancellationToken ct)
     {
         var parametre = () => new SqlParameter("@id", id);
         var supprimee = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_SUPPRIMEE", ct);
@@ -668,7 +668,7 @@ internal static class EcrivainEditionsAttente
     }
 
     /// <summary>Toute la ligne v2.DEMANDE_EDITION <paramref name="id"/>, colonne par colonne (NULL : null) ; null si elle n'existe pas.</summary>
-    private static async Task<Dictionary<string, object?>?> LigneAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<Dictionary<string, object?>?> LigneAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -685,8 +685,8 @@ internal static class EcrivainEditionsAttente
 
     /// <summary>Le modele <paramref name="type"/> est un des modeles de courriel du greffe (v2.EMAIL_MODEL, la liste dont RIG v2 tire le
     /// modele choisi, TreeviewDestinataire.ModeleEmail) ; une base sans la table n'en a aucun (cherchee avant : un SELECT sur une table
-    /// absente echoue, et la lecture V2 n'admet qu'un SELECT seul).</summary>
-    private static async Task<bool> ModeleExisteAsync(GesteEnCours geste, string type, CancellationToken ct)
+    /// absente echoue, et la lecture V2 n'admet qu'un SELECT seul). Aussi le canal courriel de la barre « Écrire » (CourriersDuDossier, lot 24).</summary>
+    internal static async Task<bool> ModeleExisteAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
         if (!(await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)).Contains("EMAILMOD_TYPE")) return false;
         await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @type", ct, new SqlParameter("@type", type));

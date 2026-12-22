@@ -46,7 +46,7 @@ internal static partial class Programme
             var fluxV2 = await FluxV2Async(v2, id);
             var docV2 = e.NumeroDocument is null ? null : await DocumentV2Async(v2, e.NumeroDocument);
             if (fluxV2 is null || docV2 is null) { Exiger(false, $"{modele} : RIG_DEV porte le XML et le document de la demande {id}"); continue; }
-            var fluxV3 = await FluxModelesHtml.FluxAsync(v3, e, CancellationToken.None);
+            var fluxV3 = await FluxModelesHtml.FluxAsync(v3, e, CancellationToken.None, DateTime.Now);
             if (fluxV3 is null) { Exiger(false, $"{modele} : la V3 extrait les données de la demande {id} de SA base (compléter la copie de dev : .\\donnees-dev.ps1 -Completer)"); continue; }
             var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None);
             if (m is null) { Exiger(false, $"{modele} : la base V3 porte le modèle (v2.MAQUETTE et son archive .ht2)"); continue; }
@@ -93,7 +93,7 @@ internal static partial class Programme
             (int Id, string Demande) vue = default;
             RigV3.Contrats.EcransGeneres.DocumentEdition? docVue = null;
             foreach (var x in nonProduites.Where(x => fabricables.Contains(x.Id)))
-                if (await MaquettesV3.DocumentEditionAsync(v3, x.Id, CancellationToken.None) is { } d) { (vue, docVue) = (x, d); break; }
+                if (await MaquettesV3.DocumentEditionAsync(v3, x.Id, DateTime.Now, CancellationToken.None) is { } d) { (vue, docVue) = (x, d); break; }
             var imprimeDemande = MoteurModelesHtml.References(m).Any(rf => rf.Ult is "NumDemande" or "Numero Demande");
             var texteVue = docVue?.Contenu is { } octetsVue ? word.Lire(octetsVue, ".doc") : null;
             if (docVue?.Contenu is { } o) await File.WriteAllBytesAsync(Path.Combine(sortie, $"{modele}-{vue.Id}-visualiser-v3.doc"), o);

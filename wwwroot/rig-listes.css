@@ -352,6 +352,14 @@
   & [data-valeurs] > .rig-filtre-tout { grid-row: 1; grid-column: 1 / span var(--rig-filtres-cote, 1); justify-self: end; }
   & [data-valeurs] > .rig-filtre-colonne-cherche { grid-row: 2; grid-column: 1 / span var(--rig-filtres-cote, 1); }
   & [data-valeurs] > .rig-bascule[hidden] { display: none; }
+  /* Un champ sous lequel se rangent les valeurs que donnent les lignes (ColonnesFiltres.tsx, champDuTitre ; plan-2e5c5f29, lot 5) : son titre,
+     le champ qui cherche au-dela des lignes montrees, puis ses valeurs. */
+  & label[data-colonne] > input.rig-saisie-champ__saisie {
+    grid-column: 1 / span var(--rig-filtres-cote, 1); width: 100%; min-width: 120px; height: 22px; box-sizing: border-box;
+    padding: 0 6px; border: 0; border-bottom: 1px solid var(--rig-bord); border-radius: 0;
+    background: transparent; color: var(--rig-texte); font: 12px var(--rig-font); outline: 0;
+  }
+  & label[data-colonne] > input.rig-saisie-champ__saisie:focus { border-color: var(--rig-accent); box-shadow: inset 0 -1px 0 var(--rig-accent); }
   /* Une colonne que « Filtrer… » resserre garde la largeur mesuree avec tous ses choix (ColonnesFiltres.tsx, figerEcartes) : ceux qui
      restent se serrent a gauche, son titre, « Tout » et le champ gardent leur place, les colonnes de droite ne glissent plus (plan-d19f5870 :
      995 -> 757 px sur Demandes). */

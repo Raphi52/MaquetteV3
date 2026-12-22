@@ -265,6 +265,8 @@ internal static class Programme
                    && minute.AsSpan().StartsWith(DocOle.AsSpan(0, 8)) && ContientTexte(minute, MarqueJugement) && ContientTexte(minute, "DU 24 MARS 2026"),
                 $"« Visualiser » d'une minute non produite : le Word du poste l'assemble, un Word 97 .doc confié à Word ({vueMinute.Mode}, « {vueMinute.Message} », " +
                 $"{minute.Length} octets, {string.Join(", ", confies.Select(Path.GetFileName))})");
+            Exiger(serveur.Lectures.Count(l => l.StartsWith("POST ", StringComparison.Ordinal) && l.Contains("/23/", StringComparison.Ordinal)) == 1,
+                "la minute assemblée par Word est renvoyée au serveur, qui la range en GED (58059fb3) : un POST pour l'édition 23");
             var vueEncore = await Visualiser(23);
             var encore = confies.Count == 2 && File.Exists(confies[1]) ? File.ReadAllBytes(confies[1]) : [];
             Exiger(vueEncore.Mode == "word" && encore.Length > 0 && ContientTexte(encore, MarqueJugement),
@@ -334,12 +336,23 @@ internal static class Programme
         public byte[] Rtf { get; set; } = [];
         public byte[] Piece { get; set; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
         {
             if (Muet) throw new HttpRequestException("connexion refusee");
             var chemin = requete.RequestUri!.AbsolutePath;
             Lectures.Add($"{requete.Method} {chemin}");
             var id = chemin.Split('/')[^2];
+            // Depuis 58059fb3 (lot 5 du plan-e7d4ca9f, 21/12/2026), la minute que le Word du poste assemble est RENVOYEE au serveur, qui la range
+            // dans la GED et rend le document rangé (POST RoutesEcransGeneres.DocumentEdition, ModuleEcransGeneres.cs, ProductionV3.RangerMinuteAsync).
+            // Ce faux serveur répondait au POST par le paquet d'origine : le pont montrait un document vide (lot 26 du plan-78e3a1ea). Il rend
+            // maintenant la minute reçue, comme le serveur la relit après l'avoir rangée.
+            if (requete.Method == HttpMethod.Post)
+            {
+                var recue = await requete.Content!.ReadFromJsonAsync<DocumentEdition>(ct);
+                return recue is { Contenu.Length: > 0 }
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(recue) }
+                    : new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = JsonContent.Create(new { motif = "La minute assemblée est vide." }) };
+            }
             DocumentEdition? document = id switch
             {
                 "4435498" => new("4435498_FACT_3_IMP.pdf", "application/pdf", Pdf),
@@ -361,10 +374,10 @@ internal static class Programme
                 _ when PaquetsIncomplets.TryGetValue(id, out var incomplet) => new("minute.doc", PaquetMinuteReda.Type, incomplet),
                 _ => null,
             };
-            return Task.FromResult(document is null
+            return document is null
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                   { Content = JsonContent.Create(new { motif = $"Aucune édition ne porte l'identifiant {id} dans la base du greffe {Greffe}." }) }
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(document) });
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(document) };
         }
     }
 }

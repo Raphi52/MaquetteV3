@@ -6,7 +6,7 @@ namespace RigV3.Bancs;
 /// LES LIENS D'UN JEU D'ESSAI (lot 18 du plan-ed72ac5b, 22/12/2026). Les tables du registre (schema rcs) ont des cles etrangeres que les tables V2 n'avaient pas : un
 /// jeu pose ses lignes dans l'ordre qui l'arrange, puis la base verifie TOUT d'un coup, comme l'import le fait d'un greffe.
 ///   1. <see cref="PoserAsync"/> suspend les cles des tables rcs, joue le jeu, puis les retablit en relisant chaque ligne (WITH CHECK) ;
-///   2. un CODE que sa liste n'a pas y entre inactif, son code pour seul nom (la regle de l'import : regles.md § 5) ; un jeu qui veut son libelle l'ecrit ;
+///   2. un CODE que sa liste (rcs ou ref) n'a pas y entre inactif, son code pour seul nom (la regle de l'import : regles.md § 5) ; un jeu qui veut son libelle l'ecrit ;
 ///      Y entrent de meme les codes que les gestes de la V3 posent, tous lus dans les listes de RIG_DEV le 22/12/2026 : un greffe les a, un jeu les oubliait ;
 ///   3. toute autre ligne visee qui manque est une erreur du jeu : le banc s'arrete en nommant la cle.
 /// Les gestes joues ensuite trouvent donc les cles actives et fiables, comme en production.
@@ -28,7 +28,7 @@ internal static class LiensDuJeu
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
                      OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs' AND OBJECT_SCHEMA_NAME(k.referenced_object_id) = N'rcs' AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) = N'rcs' AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
         EXEC (@s);
         SET @s = N'';
         SELECT @s += N'INSERT INTO rcs.' + l.Liste + N' (Code' + CASE WHEN COL_LENGTH(N'rcs.' + l.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +

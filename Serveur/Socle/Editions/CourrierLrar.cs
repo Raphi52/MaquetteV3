@@ -72,8 +72,13 @@ internal static class CourrierLrar
         AND e.DMNED_NUM_LRAR IS NULL AND d.DMND_CODE_PROSS='ORDOSIGN' AND d.DMND_DATE_VALIDATION IS NOT NULL
         """;
 
+    /// <summary>Prepare les courriers LRAR en attente du greffe a l'instant <paramref name="date"/> recu de l'appelant (l'heure du greffe,
+    /// SED-015 CA05). Les dates d'archivage et de fin de fabrication en partent et avancent avec la preparation (chronometre) : l'horloge du
+    /// serveur n'est jamais relue, et la GED garde son ordre (archivage avant la version PDF).</summary>
     internal static async Task<List<string>> PreparerAsync(SqlConnection cn, string greffe, DateTime date, CancellationToken ct)
     {
+        var depart = Stopwatch.StartNew();
+        DateTime Maintenant() => date + depart.Elapsed;
         var attentes = new List<string>();
         var ids = new List<int>();
         await using var cmd = new SqlCommand($"""
@@ -91,7 +96,7 @@ internal static class CourrierLrar
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         foreach (var id in ids)
         {
-            try { await ProduireAsync(cn, id, date, ct); }
+            try { await ProduireAsync(cn, id, date, Maintenant, ct); }
             catch (InvalidDataException ex) { attentes.Add($"Édition {id} conservée en attente : {ex.Message}"); }
         }
         return attentes;
@@ -151,7 +156,7 @@ internal static class CourrierLrar
             numero = r.GetString(0);
             if (await r.ReadAsync(ct)) throw new InvalidDataException("Plusieurs factures pour la même demande.");
         }
-        var flux = await Facture.FluxAsync(cn, numero, date, ct);
+        var flux = await Facture.FluxAsync(cn, numero, date, date, ct);
         if (flux.Document == null) throw new InvalidDataException("Données de facturation incomplètes.");
         return Facture.Pdf(flux.Document, await Facture.NomGreffeAsync(cn, ct), a.Observation);
     }
@@ -177,7 +182,7 @@ internal static class CourrierLrar
         return fichier;
     }
 
-    private static async Task ProduireAsync(SqlConnection cn, int id, DateTime date, CancellationToken ct)
+    private static async Task ProduireAsync(SqlConnection cn, int id, DateTime date, Func<DateTime> maintenant, CancellationToken ct)
     {
         var e = await MoteurModelesHtml.EditionAsync(cn, id, ct)
             ?? throw new InvalidDataException("Demande de fusion indisponible.");
@@ -189,7 +194,7 @@ internal static class CourrierLrar
         var facturePdf = facture == null ? null : await FactureAsync(cn, id, facture, date, ct);
         var document = (await MoteurModelesHtml.DocumentAsync(cn, e, date, ct))?.Contenu
             ?? throw new InvalidDataException("Maquette ou données de l'édition incomplètes.");
-        var creation = DateTime.Now;
+        var creation = maintenant();
         var pdf = await PdfAsync(document, ct);
 
         // Pas de verrou pendant Word. Une relance concurrente ou une modification du destinataire
@@ -228,7 +233,7 @@ internal static class CourrierLrar
                 IF @@ROWCOUNT<>1 THROW 51002,'Annexe non archivée',1;
                 UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION=@num WHERE DMNED_ID_DMNED=@edition;
                 IF @@ROWCOUNT<>1 THROW 51003,'Annexe non liée',1;
-                """, ct, new("@pdf", contenu), new("@pages", pages), new("@fin", DateTime.Now), new("@num", lien), new("@edition", annexe.Id));
+                """, ct, new("@pdf", contenu), new("@pages", pages), new("@fin", maintenant()), new("@num", lien), new("@edition", annexe.Id));
         }
         var numero = await EcrivainListeDeliberes.RangerAsync(geste, document, "maquette.doc", ct);
         await geste.EcrireAsync("""
@@ -249,7 +254,7 @@ internal static class CourrierLrar
             WHERE DMNED_ID_DMNED IN (SELECT IdEdition FROM rec.AnnexeOrdonnance WHERE IdNotification=@id)
               AND DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL;
             IF @@ROWCOUNT<>@attendues THROW 51003,'Pli incomplet',1;
-            """, ct, new("@pdf", pdf), new("@fin", DateTime.Now), new("@num", numero), new("@date", date), new("@id", id),
+            """, ct, new("@pdf", pdf), new("@fin", maintenant()), new("@num", numero), new("@date", date), new("@id", id),
             new("@pages", Plieuse.VerifierPdf(pdf)), new("@attendues", annexes.Count));
         await tx.CommitAsync(ct);
     }

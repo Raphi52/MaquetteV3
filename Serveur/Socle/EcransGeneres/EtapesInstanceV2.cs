@@ -216,7 +216,11 @@ internal static class EtapesInstanceV2
         internal readonly List<string> Precisions = [];
         internal readonly List<TraceGeste> Traces = [];
         internal readonly List<int> EvenementsSurvenus = [];
-        internal readonly List<(string Type, string NumeroSource)> DecisionsNeuves = [];
+        /// <summary>Les decisions dont le geste pose l'edition (neuves, ou editions relancees) : leur juge et le type de l'instance decident de
+        /// son impression (<see cref="EditionsAsync"/>).</summary>
+        internal readonly List<(string Type, string NumeroSource, int? Juge, string TypeInstance)> DecisionsNeuves = [];
+        /// <summary>Les decisions CREEES par le geste : chacune met son dossier 2W sur la demande (<see cref="EditionsAsync"/>).</summary>
+        internal readonly List<int> DecisionsCreees = [];
         /// <summary>Les decisions neuves avec leur piece scannee (lot 60) : leur numero source et le document.</summary>
         internal readonly List<(string Role, string NumeroSource, EcrivainSuiviIp.DocumentScanne Document)> PiecesDecisions = [];
     }
@@ -255,15 +259,41 @@ internal static class EtapesInstanceV2
     }
 
     /// <summary>Les editions des decisions neuves puis des evenements survenus ecrits, rattachees a la demande du geste (la decision avant
-    /// les evenements, PROC_MJUDS.cs:1260-1281 ; DoGenererLesDemandesEditions des etapes). Rend leurs precisions.</summary>
+    /// les evenements, PROC_MJUDS.cs:1260-1281 ; DoGenererLesDemandesEditions des etapes). Rend leurs precisions.
+    /// L'edition d'une decision n'est pas imprimee quand son juge signe en dematerialise les instances de ce type (OPE_PREP_DECISION.cs:483-487 :
+    /// « JUG_SIGNATURE_DEMAT_TYPE_INSTANCES.Contains(INSTN_TYPE_INSTANCE) » -> DMNED_IMPRESSION = false) ; RIG_DEV, ordonnances KCC7 du juge-commissaire
+    /// depuis 2025 : 6 225 des 6 270 editions d'un juge qui signe « JC » en dematerialise sont a 0.
+    /// Chaque decision CREEE met sur la demande son dossier 2W = l'identifiant de la decision (le sequenceur de DECISION_JUDICIAIRE dans
+    /// DICO_CHEMIN de RIG_DEV) : RIG_DEV, demandes validees depuis 2025, MJUD 8 511 dossiers 2W sur 15 964 demandes, 8 373 avec l'edition de leur
+    /// decision ; XAFF 0 (aucune decision creee). Le code de RIG v2 qui l'ecrit n'est pas localise dans la source .NET (aucun litteral « 2W ») : la
+    /// V3 suit la base (constat (b) d'EcrivainOrdonnancesJugeCommissaire.cs).</summary>
+    // fix-ok: ajout mesure, pas un correctif a l'aveugle (lot 3 du plan-2e5c5f29, 21/12/2026) -- cause : RIG_DEV D2606900627 (MJUD JC) porte 2J, 2P et
+    // 2W, la V3 n'ecrivait que 2J et 2P ; son edition 3801_ORDO_JC1_DR est a DMNED_IMPRESSION 0, la V3 l'ecrivait a 1.
     internal static async Task<List<string>> EditionsAsync(GesteEnCours geste, Ecrits ecrits, int idDemande, string numeroDemande, CancellationToken ct)
     {
         var precisions = new List<string>();
+        foreach (var idDecision in ecrits.DecisionsCreees)
+            await geste.InsererAsync("v2.DOSSIER_DEMANDE", "DSSDM_ID_DSSDM", new Dictionary<string, object?>
+            {
+                ["DSSDM_ID_DMND"] = idDemande, ["DSSDM_CODE_SEQUENCEUR"] = SequenceurDecision,
+                ["DSSDM_VALEUR_SEQUENCEUR"] = idDecision.ToString(CultureInfo.InvariantCulture),
+            }, ct);
         var deposees = 0;
-        foreach (var (type, source) in ecrits.DecisionsNeuves)
+        foreach (var (type, source, juge, typeInstance) in ecrits.DecisionsNeuves)
             if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct) is { } edition)
             {
-                await EditionsEvenementV2.DeposerAsync(geste, idDemande, edition, ct);
+                // Apres le parametre d'edition, comme RIG v2 (CreateDemandeEdition l'applique, puis :485 pose DMNED_IMPRESSION) : le parametre
+                // IMPRESSION du reglage (« 1 » pour ORDO_JC1 et ORDO_JC1_DR de RIG_DEV) ne doit pas reprendre la main (DeposerAsync l'ecrit en dernier).
+                if (await SigneEnDematerialiseAsync(geste, juge, typeInstance, ct))
+                {
+                    edition.Impression = false;
+                    if (edition.Parametres.ContainsKey("IMPRESSION")) edition.Parametres["IMPRESSION"] = "0";
+                }
+                // Une edition par destinataire coche, comme celles des evenements de la meme demande (EditionsEvenement.CreerAsync ;
+                // DecouperDemandeEditionParDestinataire) : la decision n'en coche qu'un, le document interne -- RIG_DEV, D2606900627 : une edition,
+                // destinataire ENTITE « Document interne » (3 785 editions 3801_ORDO_JC1_DR pour 3 782 demandes MJUD).
+                foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
+                    await EditionsEvenementV2.DeposerAsync(geste, idDemande, parDestinataire, ct);
                 deposees++;
             }
         if (deposees > 0) precisions.Add($"{deposees} édition{(deposees > 1 ? "s" : "")} de décision");
@@ -273,6 +303,18 @@ internal static class EtapesInstanceV2
             bilans.Add(await EditionsEvenement.CreerAsync(geste, idDemande, numeroDemande, id, ct));
         if (bilans.Any(b => b.Editions.Count > 0 || b.NonRepris.Count > 0)) precisions.Add(EditionsEvenement.Message(bilans).TrimEnd('.'));
         return precisions;
+    }
+
+    /// <summary>Le sequenceur d'une decision judiciaire sur sa demande (DICO_CHEMIN de RIG_DEV : DECISION_JUDICIAIRE -> 2W).</summary>
+    internal const string SequenceurDecision = "2W";
+
+    /// <summary>Le juge signe-t-il en dematerialise les instances de ce type (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES, « RP;JC;08; »...) ? Le test
+    /// de RIG v2 tel quel, un Contains sur le texte (OPE_PREP_DECISION.cs:484). Faux sans juge, ou sur une base sans la colonne.</summary>
+    private static async Task<bool> SigneEnDematerialiseAsync(GesteEnCours geste, int? juge, string typeInstance, CancellationToken ct)
+    {
+        if (juge is not { } j || !(await RelancesRsurv.ColonnesAsync(geste, "v2.JUGE", ct)).Contains("JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")) return false;
+        return await RelancesRsurv.Scalaire(geste, "SELECT JUG_SIGNATURE_DEMAT_TYPE_INSTANCES FROM v2.JUGE WHERE JUG_ID_JUG = @j", ct,
+                   new SqlParameter("@j", j)) is string types && types.Contains(typeInstance, StringComparison.Ordinal);
     }
 
     // fix-ok: ajout, pas un correctif a l'aveugle (lot 60 du plan-0b5d53ce, 14/12/2026) -- cause : EcrivainInstanceJudiciaire.cs:75-76 nommait
@@ -1259,7 +1301,7 @@ internal static class EtapesInstanceV2
                 }
                 if (relancer)
                 {
-                    e.DecisionsNeuves.Add((type, cible.NumeroSource));
+                    e.DecisionsNeuves.Add((type, cible.NumeroSource, juge, i.TypeInstance));
                     e.Precisions.Add($"éditions de la décision n° {rang} relancées");
                 }
                 if (recours is not null) await recours(g, e, c);
@@ -1278,12 +1320,16 @@ internal static class EtapesInstanceV2
                 ["DCJDC_TYPE_DEPOSANT_GED"] = lu.Piece ? lu.Deposant : null, ["DCJDC_NOM_DEPOSANT_GED"] = lu.Piece ? lu.NomDeposant : null,
                 ["DCJDC_RESSORT"] = lu.Ressort ?? "0", ["DCJDC_AVANT_DIRE_DROIT"] = lu.AvantDireDroit ?? "0", ["DCJDC_CONTRADICTOIRE"] = lu.Contradictoire ?? "0",
                 ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_SENS_GENERAL"] = Nul(sens), ["DCJDC_ID_JUG"] = juge, ["DCJDC_ID_GRASS"] = greffier,
+                // Le compteur « copies facturées aux intervenants » lie a la decision (nbCopieFactInterv, OPE_PREP_DECISION.cs:301-302), 0 par
+                // defaut : RIG_DEV, 6 290 des 6 313 decisions des ordonnances KCC7 depuis 2025 a 0 (lot 3 du plan-2e5c5f29).
+                ["DCJDC_NB_COPIE_FACT_INTERV"] = 0,
             };
             await MettreAJourAsync(g, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", creee.Id, maj, c);
+            e.DecisionsCreees.Add(creee.Id);
             // Avec sa piece scannee, la decision n'a pas son edition calculee : la piece la remplace (DoGenererLesDemandesEditions,
             // OPE_PREP_DECISION.cs:475, :496-516), posee apres la demande (EditionsAsync).
             if (piece is not null) e.PiecesDecisions.Add((role, creee.NumeroSource, piece));
-            else e.DecisionsNeuves.Add((type, creee.NumeroSource));
+            else e.DecisionsNeuves.Add((type, creee.NumeroSource, juge, i.TypeInstance));
             e.Precisions.Add($"décision {type} ajoutée{(datePrevue is null ? "" : $", prévue le {FormeLigne.Date(datePrevue)}")}{(mesureLiee is null ? "" : $", mesure {mesureLiee} jointe")}");
             e.Traces.AddRange(creee.Traces);
         });

@@ -27,6 +27,11 @@ internal static class ControleValeurs
     /// <summary>Lignes citees par ecart ; lignes relues au plus pour le detail (une tranche au moins).</summary>
     private const int Citees = 10, LignesDetaillees = 20_000;
 
+    /// <summary>Un texte dont la colonne V3 est plus etroite que cela se compare en nvarchar borne : en nvarchar(max), SQL Server range chaque valeur de chaque
+    /// ligne a part (mesure le 22/12/2026, 61 636 adresses de 17 colonnes, serveur a court de memoire : plus de 170 s et 1 900 pages lues par ligne, 19 s borne). Aucun
+    /// ecart n'est cache : une valeur V2 plus longue, coupee ici, reste plus longue que tout ce que la colonne V3 peut porter.</summary>
+    private const int TexteBorne = 4000;
+
     private enum Famille { Texte, Nombre, Date, Heure, Binaire, Autre }
 
     /// <summary>Une colonne comparee : son expression V2 et V3, mises sous la meme forme.</summary>
@@ -205,7 +210,8 @@ internal static class ControleValeurs
         {
             case Famille.Texte:
                 // Un seul classement pour toutes les colonnes : une table V2 qui en melange deux ne se laisse pas mettre bout a bout.
-                return $"{(lien ? $"UPPER(RTRIM(CAST({valeur} AS nvarchar(max))))" : $"CAST({valeur} AS nvarchar(max))")} COLLATE Latin1_General_BIN2";
+                var texte = $"CAST({valeur} AS nvarchar({(typeV3.Largeur < TexteBorne ? $"{TexteBorne}" : "max")}))";
+                return $"{(lien ? $"UPPER(RTRIM({texte}))" : texte)} COLLATE Latin1_General_BIN2";
             case Famille.Nombre:
                 var echelle = typeV3.Type is "decimal" or "numeric" ? typeV3.Echelle
                     : typeV2 is null || EstEntier(typeV2.Type) || FamilleDe(typeV2.Type) != Famille.Nombre ? 0
@@ -214,7 +220,7 @@ internal static class ControleValeurs
             case Famille.Date:
                 // « 2026-01-08 10:00:00.003 » coupe a la precision V3. Une colonne V3 « date » garde l'heure V2 dans la comparaison : la perdre est un ecart.
                 var garde = typeV3.Type == "datetime2" && typeV3.Echelle < 3 ? typeV3.Echelle == 0 ? 19 : 20 + typeV3.Echelle : 23;
-                return $"CAST(LEFT(CONVERT(nvarchar(23), CAST({valeur} AS datetime2(3)), 121), {garde}) AS nvarchar(max))";
+                return $"LEFT(CONVERT(nvarchar(23), CAST({valeur} AS datetime2(3)), 121), {garde})";
             case Famille.Heure:
                 return $"CAST(CAST({valeur} AS time(3)) AS nvarchar(20))";
             case Famille.Binaire:

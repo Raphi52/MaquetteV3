@@ -49,11 +49,11 @@
 
 /* LA TAILLE DES TEXTES, a la jauge des reglages (--na-lettre, conv-3058). Ce qui se lit se mesure a une unite qui la suit :
    les lignes, leurs ecarts et leurs textes changent ensemble, et un widget en montre plus ou moins (Widgets.tsx). Les
-   cartes, les cadrans et le socle du dock gardent l'unite de la page. */
+   cartes, leurs dessins et le socle du dock gardent l'unite de la page. */
 .na-page { --na-page-u: var(--na-u); }
 :is(.na-w header, .na-w__corps, .na-volets) > *,
 .na-resume h1, .na-menus, .na-vide { --na-u: calc(var(--na-page-u) * var(--na-lettre)); }
-/* La colonne sous le cadran ne s'elargit pas : au-dela, « en retard » y serait coupe. */
+/* La colonne sous le dessin ne s'elargit pas : au-dela, « en retard » y serait coupe. */
 .na-w__comptes > * { --na-u: calc(var(--na-page-u) * min(1.1, var(--na-lettre))); }
 
 /* Continuite du fond vivant derriere Jarvitel et les galets d'onglets (conv-2724,
@@ -128,7 +128,7 @@
 /* En sombre, les widgets prennent ce verre du dock, prefere a leur propre fond (conv-3025). */
 .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before,
 .rig-na--tableau.rig-na--nuit .na-dock,
-.rig-na--tableau.rig-na--nuit .na-w__fond { background: color-mix(in srgb, var(--na-surface) 66%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.2) brightness(.62); }
+.rig-na--tableau.rig-na--nuit .na-w { background: color-mix(in srgb, var(--na-surface) 66%, transparent); backdrop-filter: blur(calc(var(--na-u) * 1.1)) saturate(1.2) brightness(.62); }
 
 /* ---------- La recherche : la barre de l'accueil, a la taille des widgets ---------- */
 .na-tete { position: relative; z-index: 8; flex: none; }
@@ -230,6 +230,27 @@
   box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet);
 }
 .na-page .na-outil:is(:hover, .na-outil--ouvert) { background: var(--na-accent); color: var(--na-sur-accent); }
+/* Les alertes adressees a l'agent (TRA-018, lot 3 du plan-78e3a1ea) : une cloche, le nombre de ses non lues dans la couleur de la plus
+   grave (erreur, avertissement, information : les teintes « relancer », « reprendre », « traiter »), sa liste en dessous. */
+.na-page .na-cloche { position: relative; }
+.na-cloche em { position: absolute; top: calc(var(--na-u) * -.35); right: calc(var(--na-u) * -.35); min-width: calc(var(--na-u) * 1.2); padding: 0 calc(var(--na-u) * .3); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * .78); font-style: normal; line-height: calc(var(--na-u) * 1.2); font-weight: 700; color: var(--na-surface); background: var(--na-c-texte, var(--na-accent)); }
+.na-cloche--erreur { --na-c-texte: var(--na-relancer-texte); }
+.na-cloche--avertissement { --na-c-texte: var(--na-reprendre-texte); }
+.na-cloche--information { --na-c-texte: var(--na-traiter-texte); }
+.na-cloche + .na-menu__liste { display: block; width: calc(var(--na-u) * 44); max-width: 84cqw; max-height: 66cqh; overflow: hidden auto; padding: calc(var(--na-u) * .9) calc(var(--na-u) * 1.1); font-size: calc(var(--na-u) * 1.02); }
+/* Une alerte : son filet sur deux lignes ; le libelle (et son texte deplie) puis l'heure ; dessous, les deux gestes de RIG v2. */
+.na-cloche + .na-menu__liste .rig-proue-liste__titre { font-size: calc(var(--na-u) * .86); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--na-second); }
+.na-cloche + .na-menu__liste .rig-alerte-agent { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: calc(var(--na-u) * .8); row-gap: calc(var(--na-u) * .15); align-items: start; padding: calc(var(--na-u) * .6) 0; border-top: calc(var(--na-u) * .06) solid var(--na-filet); }
+.na-cloche + .na-menu__liste .rig-alerte-agent .rig-filet-v { grid-row: span 2; align-self: stretch; }
+.na-page .na-cloche + .na-menu__liste .rig-alerte-agent__lire { display: block; height: auto; padding: 0; text-align: left; font-size: calc(var(--na-u) * 1.05); color: var(--na-texte); background: none; }
+.na-cloche + .na-menu__liste .rig-alerte__detail { display: block; margin-top: calc(var(--na-u) * .2); font-size: calc(var(--na-u) * .95); white-space: pre-line; color: var(--na-second); }
+.na-cloche + .na-menu__liste .rig-alerte__titre { font-size: inherit; }
+.na-cloche + .na-menu__liste .rig-alerte-agent__quand { font-size: calc(var(--na-u) * .9); white-space: nowrap; color: var(--na-second); }
+.na-page .na-cloche + .na-menu__liste .rig-proue-liste__lien { justify-self: start; height: auto; padding: calc(var(--na-u) * .1) 0; font-size: calc(var(--na-u) * .9); color: var(--na-accent-texte); background: none; }
+.na-page .na-cloche + .na-menu__liste .rig-proue-liste__lien:last-child { justify-self: end; }
+.na-cloche + .na-menu__liste .rig-vide { padding: calc(var(--na-u) * .6) 0; color: var(--na-second); }
+/* Le refus de RIG v2 quand l'ecran demande est interdit a l'agent (TRA-019). */
+.na-refus { margin-left: calc(var(--na-u) * 1); font-size: calc(var(--na-u) * 1.02); color: var(--na-relancer-texte); }
 .na-outils .rig-profil { width: calc(var(--na-u) * 2.2); height: calc(var(--na-u) * 2.2); font-size: calc(var(--na-u) * .85); }
 .na-outils .rig-tuiles-panneau {
   border-radius: 18px;
@@ -295,9 +316,8 @@
 @container (max-width: 540px) { .na-themes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---------- Le milieu : la grille de widgets ---------- */
-/* En haut, la place des bosses de la premiere rangee, qui depassent de .82 unite. */
-.na-milieu { position: relative; flex: 1 1 auto; display: flex; min-height: 0; margin: calc(var(--na-u) * 1.05) 0 calc(var(--na-u) * 1); }
-@keyframes na-monter { from { transform: translateY(calc(var(--na-u) * 1.1)) scale(.985); } }
+.na-milieu { position: relative; flex: 1 1 auto; display: flex; min-height: 0; margin: calc(var(--na-u) * .25) 0 calc(var(--na-u) * 1); }
+@keyframes na-arriver { from { opacity: 0; transform: translateY(calc(var(--na-u) * 1.1)) scale(.985); } }
 @keyframes na-paraitre { from { opacity: 0; } }
 
 /* Les trois etats : a relancer, a reprendre, a traiter. */
@@ -383,14 +403,15 @@
 }
 /* Sa couleur, que les widgets (conv-3025) et la recherche (conv-3043) prennent aussi en sombre. */
 .na-dock,
-.rig-na--nuit .na-w__fond,
+.rig-na--nuit .na-w,
 .rig-na--nuit .na-tete .rig-recherche--fixe { background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent)); }
-/* Son lisere d'or : un trait, pour que le socle puisse devenir du verre. Il entoure aussi la recherche et les
-   onglets du haut, et les widgets en suivant leur bosse (.na-w__trait) (conv-3025) ; les onglets recoivent les metaux du theme par StyleDessinsBarre
+/* Son lisere d'or : un trait, pour que le socle puisse devenir du verre. Il entoure aussi les widgets, la
+   recherche et les onglets du haut (conv-3025) ; les onglets recoivent les metaux du theme par StyleDessinsBarre
    (commandesWeb/Illustrations.tsx), hors de l'accueil. Un or uni trace en ombre interieure, celui du « + » choisi
    le 21/12/2026 (conv-3027) : le degrade de nacre decoupe par un masque laissait un bord trouble et grise sur le
    fond. Sur un calque a part, et non dans l'ombre de l'element, que les themes « verre » et « bouquet » remplacent. */
 .na-dock::before,
+.na-w::before,
 .na-tete .rig-recherche--fixe::after,
 .rig-vonglet::before {
   content: "";
@@ -400,6 +421,8 @@
   box-shadow: inset 0 0 0 var(--na-lisere, calc(var(--na-u) * .1)) var(--na-metal-3);
   pointer-events: none;
 }
+/* Sous le contenu du widget. */
+.na-w::before { z-index: -1; }
 /* Hors de l'accueil, pas d'unite --na-u : le trait des onglets (30 px de haut) se donne en pixels. */
 .rig-vonglet::before { --na-lisere: 1.5px; }
 .na-page .na-touche { position: relative; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; width: min-content; min-width: calc(var(--na-u) * 3.5); padding: calc(var(--na-u) * .2) 0 0; font-size: calc(var(--na-u) * .98); line-height: 1.02; text-align: center; white-space: nowrap; transition: transform .14s cubic-bezier(.2, .8, .3, 1); }
@@ -529,84 +552,37 @@
   --na-laque: color-mix(in srgb, var(--na-domaine-jud-texte) 16%, var(--na-encre));
   --na-papier: color-mix(in srgb, var(--na-metal-2) 38%, var(--na-surface));
   --na-tranche-papier: color-mix(in srgb, var(--na-metal-1) 43%, var(--na-metal-2));
-  /* L'ombre, la matière et le trait se glissent sous le contenu. */
   isolation: isolate;
+  border-radius: calc(var(--na-u) * 1.2);
+  box-shadow: 0 calc(var(--na-u) * .75) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .42);
   cursor: grab;
   touch-action: none;
-  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1);
-  animation: na-monter .4s cubic-bezier(.2, .8, .25, 1) backwards;
+  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1), transform .45s cubic-bezier(.3, 1.9, .5, 1), box-shadow .2s, opacity .2s;
+  animation: na-arriver .4s cubic-bezier(.2, .8, .25, 1) backwards;
 }
-/* La transparence se pose sur les calques, jamais sur la carte : elle priverait la matière de verre de ce qu'il y a dessous. */
-.na-w > * { animation: na-paraitre .4s cubic-bezier(.2, .8, .25, 1) backwards; }
 
-/* LA BOSSE (/draft conv-3056, « Cadran ») : le coin s'arrondit autour du dessin. L'ombre, la matière et le trait sont trois
-   calques au même tracé, que Widgets.tsx (useContour) refait à chaque taille. La matière se découpe par un masque : une
-   découpe (clip-path) laisse le flou du verre déborder en rectangle (mesuré le 21/12/2026). */
-.na-w__ombre, .na-w__fond, .na-w__trait {
-  position: absolute;
-  left: calc(var(--na-u) * -1.2);
-  top: calc(var(--na-u) * -1.2);
-  width: calc(100% + var(--na-u) * 2.4);
-  height: calc(100% + var(--na-u) * 2.4);
-  overflow: visible;
-  pointer-events: none;
-}
-/* Leur propre calque graphique, le temps d'un rangement : une carte qui glisse ne redessine ni son flou ni son masque (95 %
-   des images sous 20 ms au lieu de 35, mesuré le 21/12/2026). Pas au repos : le fond animé les recomposerait sans arrêt. */
-.na-grille--bouge :is(.na-w__ombre, .na-w__fond) { will-change: transform; }
-.na-w__ombre { z-index: -3; filter: blur(calc(var(--na-u) * .8)); }
-.na-w__ombre path { fill: rgba(var(--na-ombre), .42); transform: translateY(calc(var(--na-u) * .75)); transition: fill .2s, transform .2s; }
-.rig-na--nuit .na-w__ombre path { fill: rgba(0, 0, 0, .6); }
-.na-w__decoupe { position: absolute; }
-.na-w__decoupe mask { mask-type: alpha; }
-.na-w__fond { z-index: -2; transition: opacity .2s; }
-/* Le lisere du dock, a cheval sur le bord. */
-.na-w__trait { z-index: -1; }
-.na-w__trait path { fill: none; stroke: var(--na-metal-3); stroke-width: calc(var(--na-u) * .13); transition: stroke .2s, stroke-width .2s; }
-/* La lumière se pose dans la bosse ; sa taille est celle de la bosse, qui gonfle un peu quand on vise la carte. */
-.na-w__lueur {
-  position: absolute;
-  left: calc(var(--na-u) * (var(--na-rayon) + .38));
-  top: calc(var(--na-u) * (var(--na-rayon) + .38));
-  width: calc(var(--na-u) * var(--na-rayon) * 2);
-  height: calc(var(--na-u) * var(--na-rayon) * 2);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--na-metal-2) 85%, transparent), color-mix(in srgb, var(--na-metal-2) 45%, transparent) 55%, transparent);
-  transition: left .42s cubic-bezier(.34, 1.32, .64, 1), top .42s cubic-bezier(.34, 1.32, .64, 1), width .42s cubic-bezier(.3, 1.9, .5, 1), height .42s cubic-bezier(.3, 1.9, .5, 1);
-}
-.rig-na--nuit .na-w__lueur { background: radial-gradient(closest-side, color-mix(in srgb, var(--na-metal-3) 30%, transparent), color-mix(in srgb, var(--na-metal-3) 12%, transparent) 55%, transparent); }
-.na-w:has(> .na-w__rond:hover, > .na-w__rond:focus-visible, .na-w__titre:is(:hover, :focus-visible)) .na-w__lueur { width: calc(var(--na-u) * var(--na-rayon) * 2.1); height: calc(var(--na-u) * var(--na-rayon) * 2.1); }
-
-/* Le rond : son tour compte les dossiers. */
-.na-page .na-w__rond {
+/* Le dessin, dans le coin : ni rond, ni anneau, ni bord qui le contourne (demande du 22/12/2026, conv-3058), comme sur la
+   barre du bas. Quand la carte compte plusieurs etats, un clic dessus les trie (Widgets.tsx). */
+.na-page .na-w__objet {
   position: absolute;
   z-index: 3;
-  left: calc(var(--na-u) * -.7);
-  top: calc(var(--na-u) * -.7);
-  display: grid;
-  place-items: center;
-  width: calc(var(--na-u) * (var(--na-rayon) - .12) * 2);
-  height: calc(var(--na-u) * (var(--na-rayon) - .12) * 2);
+  left: calc(var(--na-u) * var(--na-coin));
+  top: calc(var(--na-u) * var(--na-coin));
+  width: calc(var(--na-u) * var(--na-dessin));
+  height: calc(var(--na-u) * var(--na-dessin));
   padding: 0;
-  border-radius: 50%;
+  border-radius: calc(var(--na-u) * .5);
   transition: width .42s cubic-bezier(.34, 1.32, .64, 1), height .42s cubic-bezier(.34, 1.32, .64, 1);
 }
-.na-w__cadran { position: absolute; inset: 0; width: 100%; height: 100%; }
-.na-w__cadran :is(circle, path) { fill: none; stroke-width: .5; stroke-linecap: round; }
-.na-w__cadran circle { stroke: var(--na-filet); }
-.na-w__cadran--vide circle { stroke: color-mix(in srgb, var(--na-metal-3) 62%, transparent); stroke-width: .16; }
-.na-w__cadran path { pointer-events: stroke; transition: opacity .25s, stroke-width .25s; }
-.na-w__cadran .na-w__visee { stroke-width: .78; }
 .na-w__pale { opacity: .28; }
 .na-w :is([data-etat], .na-w__comptes > *) { transition: opacity .25s; }
-/* Viser une couleur efface les autres lignes. */
+/* Viser un etat efface les autres lignes. */
 .na-w[data-vise="3"] [data-etat]:not([data-etat="3"]),
 .na-w[data-vise="2"] [data-etat]:not([data-etat="2"]),
 .na-w[data-vise="1"] [data-etat]:not([data-etat="1"]),
 .na-w[data-vise="0"] [data-etat]:not([data-etat="0"]) { opacity: .22; }
-/* Les comptes, sous le rond. */
-.na-w__comptes { position: absolute; left: 0; top: calc(var(--na-u) * var(--na-comptes)); width: calc(var(--na-u) * 4.9); display: flex; flex-direction: column; align-items: center; gap: calc(var(--na-u) * .5); }
+/* Les comptes, centres sous le dessin. */
+.na-w__comptes { position: absolute; left: calc(var(--na-u) * (var(--na-coin) + var(--na-dessin) / 2 - 2.45)); top: calc(var(--na-u) * var(--na-comptes)); width: calc(var(--na-u) * 4.9); display: flex; flex-direction: column; align-items: center; gap: calc(var(--na-u) * .5); }
 .na-page .na-w__comptes > * { display: block; max-width: 100%; padding: calc(var(--na-u) * .1) calc(var(--na-u) * .2); border-radius: calc(var(--na-u) * .5); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: calc(var(--na-u) * .98); line-height: 1.15; color: var(--na-second); }
 .na-w__comptes b { display: block; font: 680 calc(var(--na-u) * 1.9)/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .na-w__comptes--grands { gap: calc(var(--na-u) * 1.1); }
@@ -614,7 +590,7 @@
 /* Le fond des widgets, que la barre de recherche prend aussi (demande du 21/12/2026, conv-3043 : elle avait sa propre
    couleur). Sur un tableau, la barre ne se peint pas elle-meme : son calque ::before porte ce fond (plus bas). Les
    variantes de nuit, de tableau de nuit, de Nature morte et de verre servent elles aussi les deux a la fois. */
-.na-w__fond,
+.na-w,
 .na-tete .rig-recherche--fixe,
 .rig-na--tableau .na-tete .rig-recherche--fixe::before {
   background: radial-gradient(80% 90% at 22% 12%, color-mix(in srgb, #fff 88%, transparent), transparent 70%), color-mix(in srgb, var(--na-surface) 93%, var(--na-accent));
@@ -624,19 +600,18 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* L'objet d'or (/draft conv-3057) : il remplit son cadran, en deborde un peu, et se dresse vers nous quand on vise la carte.
-   Sa taille suit celle du rond : l'objet en prend 79,5 %, l'image un cinquieme de plus pour son ombre (decouper-objets.py) ;
-   un drop-shadow ici se recalculerait a chaque pas d'une carte qu'on deplace. */
+/* L'objet d'or (/draft conv-3057) : il se dresse vers nous quand on vise la carte. L'image est un cinquieme plus large que
+   lui, pour son ombre (decouper-objets.py) ; un drop-shadow ici se recalculerait a chaque pas d'une carte qu'on deplace. */
 .na-w__dessin {
   position: absolute;
-  left: 2.3%;
-  top: -1.7%;
-  width: 95.4%;
-  height: 95.4%;
+  left: -10%;
+  top: -10%;
+  width: 120%;
+  height: 120%;
   pointer-events: none;
   transition: transform .45s cubic-bezier(.3, 1.9, .5, 1);
 }
-.na-w:has(:is(.na-w__rond, .na-w__titre):is(:hover, :focus-visible)) .na-w__dessin { transform: perspective(calc(var(--na-u) * 12)) translateY(-3%) scale(1.14) rotateX(9deg) rotateY(-18deg); }
+.na-w:has(:is(.na-w__objet, .na-w__titre):is(:hover, :focus-visible)) .na-w__dessin { transform: perspective(calc(var(--na-u) * 12)) translateY(-3%) scale(1.14) rotateX(9deg) rotateY(-18deg); }
 
 /* La largeur suit la date, qui peut porter aussi l'année. La hauteur reste
    celle de la ligne calculée par la liste, même quand deux lignes tiennent juste. */
@@ -673,10 +648,11 @@
 .rig-na--nuit .na-w {
   --na-encre: color-mix(in srgb, rgb(var(--na-ombre)) 90%, var(--na-texte));
   --na-papier: color-mix(in srgb, var(--na-metal-2) 57%, var(--na-texte));
+  box-shadow: 0 calc(var(--na-u) * .75) calc(var(--na-u) * 1.6) rgba(0, 0, 0, .6);
 }
 /* Nature morte en sombre : des panneaux pleins, a la couleur du dock, sans verre (demande du 21/12/2026, conv-3025 :
    « ils doivent pas etre transparents »). Le verre ne vient plus que du choix « Verre » des panneaux. */
-[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w__fond, .na-dock),
+[data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit :is(.na-w, .na-dock),
 [data-rig-theme="bouquet"] .rig-na--tableau.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background: color-mix(in srgb, var(--na-surface) 95%, var(--na-accent));
   backdrop-filter: none;
@@ -701,14 +677,13 @@
     0 calc(var(--na-u) * .55) calc(var(--na-u) * 1.4) rgba(var(--na-ombre), .32);
 }
 /* Tenu, il se souleve (et penche s'il voyage) ; il suit la souris sans retard. */
-.na-w--deplace, .na-w--tire { z-index: 3; transition: transform .2s cubic-bezier(.3, 1.5, .5, 1); }
-:is(.na-w--deplace, .na-w--tire) .na-w__trait path { stroke: var(--na-accent); stroke-width: calc(var(--na-u) * .22); }
-:is(.na-w--deplace, .na-w--tire) .na-w__ombre path { transform: translateY(calc(var(--na-u) * 1.5)); }
-.na-w--deplace { cursor: grabbing; transform: scale(1.045) rotate(-1.6deg); }
-.na-w--deplace .na-w__fond { opacity: .94; }
+.na-w--deplace, .na-w--tire { z-index: 3; box-shadow: 0 calc(var(--na-u) * 1.5) calc(var(--na-u) * 1.6) rgba(var(--na-ombre), .42); transition: transform .2s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s, opacity .2s; }
+.rig-na--nuit :is(.na-w--deplace, .na-w--tire) { box-shadow: 0 calc(var(--na-u) * 1.5) calc(var(--na-u) * 1.6) rgba(0, 0, 0, .6); }
+:is(.na-w--deplace, .na-w--tire)::before { box-shadow: inset 0 0 0 calc(var(--na-u) * .18) var(--na-accent); }
+.na-w--deplace { cursor: grabbing; opacity: .94; transform: scale(1.045) rotate(-1.6deg); }
 .na-w--tire { transform: scale(1.015); }
 /* Lache, il reste devant le temps de rebondir sur sa case et de se reposer a plat. */
-.na-w--pose { z-index: 3; transition: left .46s cubic-bezier(.3, 1.9, .5, 1), top .46s cubic-bezier(.3, 1.9, .5, 1), width .46s cubic-bezier(.3, 1.9, .5, 1), height .46s cubic-bezier(.3, 1.9, .5, 1), transform .46s cubic-bezier(.3, 1.9, .5, 1); }
+.na-w--pose { z-index: 3; transition: left .46s cubic-bezier(.3, 1.9, .5, 1), top .46s cubic-bezier(.3, 1.9, .5, 1), width .46s cubic-bezier(.3, 1.9, .5, 1), height .46s cubic-bezier(.3, 1.9, .5, 1), transform .46s cubic-bezier(.3, 1.9, .5, 1), box-shadow .3s, opacity .2s; }
 .na-grille--prise .na-w__corps { pointer-events: none; }
 .na-vide { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: calc(var(--na-u) * 1) calc(var(--na-u) * 2); border-radius: calc(var(--na-u) * 1.2); font-size: calc(var(--na-u) * 1.4); background: color-mix(in srgb, var(--na-surface) 88%, transparent); }
 /* Ou le widget tenu se posera. */
@@ -730,21 +705,20 @@
 .na-page .na-w__oter:hover { color: var(--na-surface); background: var(--na-relancer-texte); }
 .na-page .na-grille--prise .na-w__oter { opacity: 0; }
 .na-w:hover header { padding-right: calc(var(--na-u) * 1.6); }
-/* Etroite, la carte garde son titre entier : la croix passe dessous, a droite du rond. */
+/* Etroite, la carte garde son titre entier : la croix passe dessous, a droite du dessin. */
 .na-w--empile:hover header { padding-right: 0; }
 .na-page .na-w--empile .na-w__oter { top: calc(var(--na-u) * 2.45); }
 .na-w__poignee { position: absolute; z-index: 4; }
-/* Celles du haut et de la gauche partent apres la bosse ; celle de son coin en suit le bord. */
 .na-w__poignee--n, .na-w__poignee--s { left: calc(var(--na-u) * 1.2); right: calc(var(--na-u) * 1.2); height: calc(var(--na-u) * .6); cursor: ns-resize; }
 .na-w__poignee--e, .na-w__poignee--o { top: calc(var(--na-u) * 1.2); bottom: calc(var(--na-u) * 1.2); width: calc(var(--na-u) * .6); cursor: ew-resize; }
-.na-w__poignee--n { top: 0; left: calc(var(--na-u) * (var(--na-rayon) * 2 - .42)); }
+.na-w__poignee--n { top: 0; }
 .na-w__poignee--s { bottom: 0; }
 .na-w__poignee--e { right: 0; }
-.na-w__poignee--o { left: 0; top: calc(var(--na-u) * (var(--na-rayon) * 2 - .42)); }
+.na-w__poignee--o { left: 0; }
 :is(.na-w__poignee--n, .na-w__poignee--s, .na-w__poignee--e, .na-w__poignee--o):hover { background: color-mix(in srgb, var(--na-accent) 34%, transparent); }
 :is(.na-w__poignee--ne, .na-w__poignee--no, .na-w__poignee--se, .na-w__poignee--so) { z-index: 5; width: calc(var(--na-u) * 1.5); height: calc(var(--na-u) * 1.5); }
 .na-w__poignee--ne { right: 0; top: 0; cursor: nesw-resize; }
-.na-w__poignee--no { left: calc(var(--na-u) * -.75); top: calc(var(--na-u) * -.75); width: calc(var(--na-u) * 1.1); height: calc(var(--na-u) * 1.1); cursor: nwse-resize; }
+.na-w__poignee--no { left: 0; top: 0; cursor: nwse-resize; }
 .na-w__poignee--so { left: 0; bottom: 0; cursor: nesw-resize; }
 .na-w__poignee--se { right: 0; bottom: 0; cursor: nwse-resize; }
 .na-w__poignee--se::after { content: ""; position: absolute; right: calc(var(--na-u) * .4); bottom: calc(var(--na-u) * .4); width: calc(var(--na-u) * .75); height: calc(var(--na-u) * .75); border: solid var(--na-accent-texte); border-width: 0 calc(var(--na-u) * .18) calc(var(--na-u) * .18) 0; border-radius: 0 0 calc(var(--na-u) * .55); opacity: .45; transition: all .14s; }
@@ -795,7 +769,7 @@
 .na-w__barres i { flex: 1; border-radius: calc(var(--na-u) * .3) calc(var(--na-u) * .3) calc(var(--na-u) * .1) calc(var(--na-u) * .1); background: linear-gradient(var(--na-accent), color-mix(in srgb, var(--na-accent) 62%, var(--na-surface))); }
 .na-w__barres .na-w__rien { height: calc(var(--na-u) * .25); background: var(--na-filet); }
 .na-page .na-w__mode { display: flex; align-items: center; gap: calc(var(--na-u) * .5); height: calc(var(--na-u) * 2); font-size: calc(var(--na-u) * 1.1); line-height: calc(var(--na-u) * 2); border-top: calc(var(--na-u) * .08) solid var(--na-filet); }
-/* Sa pastille est la couleur de son arc. */
+/* Sa pastille, plus pale a mesure que le mode est rare. */
 .na-w__mode i { flex: none; width: calc(var(--na-u) * .7); height: calc(var(--na-u) * .7); border-radius: 50%; }
 .na-w__mode span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .na-w__mode b { font-weight: 660; font-variant-numeric: tabular-nums; }
@@ -829,19 +803,19 @@
    La surface ne garde qu'un voile de sa couleur : le fond se devine dessous, floute. Les textes et les couleurs d'alerte
    restent ceux du theme. En fin de feuille, et `:root` en tete, pour passer devant les reglages propres a un theme
    (bouquet, tableaux). */
-:root .rig-na.rig-na--verre :is(.na-w__fond, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
 :root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 46%, rgba(255, 255, 255, .16)),
     color-mix(in srgb, var(--na-surface) 52%, transparent);
   backdrop-filter: blur(calc(var(--na-u) * 1.3)) saturate(1.45);
 }
-/* L'ombre des widgets suit leur bosse : elle a son calque (.na-w__ombre). */
+/* Les widgets gardent leur ombre et leur lisere d'or. */
 :root .rig-na.rig-na--verre :is(.na-dock, .na-vide, .na-menu__liste),
 :root .rig-na.rig-na--verre .na-tete .rig-recherche--fixe::before {
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .5), 0 calc(var(--na-u) * .8) calc(var(--na-u) * 2) rgba(var(--na-ombre), .18);
 }
-:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w__fond, .na-dock, .na-vide, .na-menu__liste),
+:root .rig-na.rig-na--verre.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
 :root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .02) 46%, rgba(255, 255, 255, .06)),
@@ -852,3 +826,6 @@
 :root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .4);
 }
+
+/* TRA-019 : un ecran interdit a l'agent reste visible, grise (l'opacite est posee par Dock.tsx) ; le clic remonte, le pont refuse. */
+.na-page .na-interdit { cursor: not-allowed; }

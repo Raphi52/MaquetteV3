@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (D:\RigApplication\Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SRBE\PROC_SRBE\PROC_DBE_INJ\PROC_IDBE.cs). Enjoindre y
 /// cree une instance et, sur la diligence SDBE du dossier, une relance de plus portant cette instance
 /// (PROC_IDBE.cs:71 -> Outils\DLL\RigMetier\_Dossier\DossierRCS.cs:1821 CreerRelanceInjonctionDBE : auteur « 4 » juge,
-/// RLCRC_ID_INSTN = l'instance ; le type est celui de la nature, « IDBE » sur RIG_DEV). Deux sortes de lignes :
+/// RLCRC_ID_INSTN = l'instance ; le type est celui de la nature, « IDBE » sur RIG_DEV). Trois sortes de lignes :
 ///   « Relance restee sans effet » : la diligence SDBE en cours (« 1 ») dont la 1re relance est faite (etat relance
 ///       « 2 ») et sa date limite passee, sans injonction : la jointure de la recherche « relance N » de la V2
 ///       (Outils\DLL\RigMetier\Surveillances\NatureDiligence.parametre.cs:784-797 : DLGRC_ETAT_DILIGENCE = 1,
@@ -23,7 +23,12 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       siege dans l'UE, depot ou formalite BEN, demandes DAS... en cours, injonction OPINJRBE) : ExclusionsIsurv (lot 8,
 ///       27/11/2026). Non reprise : l'enveloppe du moteur (criteres par defaut de la nature, NatureDiligence.parametre.cs:615-934),
 ///       que la relance 1 a deja passee pour creer la diligence ;
-///   « Injonction a suivre » : la diligence SDBE qui porte une injonction (relance IDBE avec instance), en cours ou close.
+///   « Injonction a suivre » : la diligence SDBE qui porte une injonction (relance IDBE avec instance), en cours ou close ;
+///   « Ordonnance a facturer » (EnCours « A facturer », Id « instance:<id> ») : une injonction dont le president a rendu l'ordonnance qui
+///       la clot -- retrait du role (depot, NPAI) ou astreinte liquidee -- et que rien n'a encore facturee (la regle :
+///       OrdonnancesPresidentV2.AFacturerSql) ; RIG v2 la facture par une MJUD, une a une ; « Facturer les ordonnances » les facture
+///       en serie (lot 4 du plan-2e5c5f29, 22/12/2026), comme a l'ecran des injonctions comptes annuels. Lues apres les diligences et
+///       avant les dossiers sans relance, que le plafond coupe d'abord.
 /// La condition « relance restee sans effet » est ecrite une fois (RelanceSansEffet) : LecteurRelancesBeneficiaires
 /// ecarte les memes diligences, une relance n'est qu'a un ecran.
 /// Le dossier : DLGRC_ID_ACTRC -> rcs.Action -> rcs.Dossier (Serveur/Recopie/FichesV3.cs).
@@ -31,9 +36,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// REGLE D'ETAT :
 ///   relance restee sans effet          -> AFaire  « A enjoindre » : aucune marche ;
 ///   injonction, diligence en cours (1) -> Validee « Injonction emise » : entreprise, relance, injonction (0, 1, 2) ;
-///   injonction, diligence close (8, 9) -> Validee « Injonction emise » : et le suivi (3), clos.
-/// L'etat « En cours » n'a pas de source : la V2 cree l'instance et la relance d'injonction d'un seul geste
-/// (EcrivainInjonctionsBeneficiaires.cs, moteur InjonctionsIsurv.cs).
+///   injonction, diligence close (8, 9) -> Validee « Injonction emise » : et le suivi (3), clos ;
+///   ordonnance a facturer              -> EnCours « A facturer » : entreprise, relance, cabinet et decision (0, 1, 2).
+/// Une injonction n'est jamais « en cours » : la V2 cree l'instance et la relance d'injonction d'un seul geste
+/// (EcrivainInjonctionsBeneficiaires.cs, moteur InjonctionsIsurv.cs) ; cet etat porte donc l'ordonnance a facturer.
 /// Ordre : a enjoindre, injonctions en cours, puis closes ; la plus recente en tete.
 /// </summary>
 internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
@@ -130,12 +136,28 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                  DateRelance DESC, g.Id DESC
         """;
 
+    // Lot 4 du plan-2e5c5f29 : les ordonnances SDBE a facturer (en tete du fichier), la plus recente en tete.
+    private static readonly string OrdonnancesAFacturer = $"""
+        SELECT TOP (@plafond) o.IdInstance, o.Role, o.TypeOrdonnance, o.DatePrevue, td.R_TYPEDECISI_LIBELLE_ECRAN AS LibelleOrdonnance,
+               s.NumeroGestion, s.Siren, e.Denomination, COUNT(*) OVER () AS Total
+        FROM ({OrdonnancesPresidentV2.AFacturerSql("SDBE", "IDBE")}) AS o
+        JOIN rcs.Dossier AS s ON s.Id = o.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = o.TypeOrdonnance
+        ORDER BY o.DatePrevue DESC, o.IdInstance DESC
+        """;
+
     public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var relances = await LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct,
             new SqlParameter("@plafond", plafond), new SqlParameter("@aujourdhui", System.Data.SqlDbType.DateTime) { Value = aujourdhui });
-        // Les dossiers sans relance (IgnorerExistenceRelance), apres les diligences, dans la place qui reste sous le plafond.
+        // Les ordonnances a facturer puis les dossiers sans relance (IgnorerExistenceRelance), apres les diligences, dans la place qui
+        // reste sous le plafond ; tous deux lisent les reglages de la nature (rcs.ParametreNatureDiligence).
         if (relances.Lignes.Count >= plafond || !await NatureParamAsync(baseGreffe, ct)) return relances;
+        var ordonnances = await LectureEcran.LireAsync(baseGreffe, OrdonnancesAFacturer, LigneAFacturer, ct,
+            new SqlParameter("@plafond", plafond - relances.Lignes.Count));
+        relances = relances with { Lignes = [.. relances.Lignes, .. ordonnances.Lignes], Total = relances.Total + ordonnances.Total };
+        if (relances.Lignes.Count >= plafond) return relances;
         var sans = await LectureEcran.LireAsync(baseGreffe, SansRelance, LigneSansRelance, ct, new SqlParameter("@plafond", plafond - relances.Lignes.Count));
         return relances with { Lignes = [.. relances.Lignes, .. sans.Lignes], Total = relances.Total + sans.Total };
     }
@@ -145,6 +167,10 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
         await using var cmd = new SqlCommand("SELECT CASE WHEN OBJECT_ID(N'rcs.ReglageDiligence') IS NULL THEN 0 ELSE 1 END", baseGreffe);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture) == 1;
     }
+
+    /// <summary>Une ordonnance a facturer (regle d'etat : EnCours « A facturer »).</summary>
+    private static LigneLue LigneAFacturer(SqlDataReader r)
+        => OrdonnancesPresidentV2.LigneAFacturer(r, FormeRelance.NomDossier(r), "DatePrevue", "IdInstance", "EnCours");
 
     private static LigneLue LigneSansRelance(SqlDataReader r)
     {

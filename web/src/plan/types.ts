@@ -33,6 +33,28 @@ export interface VueApplication {
   palette: PaletteVue | null
   /** Le code de l'ecran « Parametres » (scanners, imprimantes), que la roue de la barre ouvre : il vient du C#, seul l'aiguillage nomme les codes. */
   ecranParametres: string
+  /** La fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire (lot 24 : Pont/PlanTravailActions.cs) ; absente ou null fermee. */
+  ecritureCourrier?: EcritureCourrierVue | null
+}
+
+/** Un modele de courriel du greffe (v2.EMAIL_MODEL) : son type et son libelle d'ecran. */
+export interface ModeleCourrielEdition { type: string, libelle: string }
+
+/** La fenetre « Écrire » : le destinataire, le texte d'un courrier libre, le canal et, par courriel, l'adresse et le modele. */
+export interface EcritureCourrierVue {
+  /** Change a chaque nouvelle saisie : les champs s'y recalent. */
+  numero: number
+  libelle: string
+  dossier: string
+  libre: boolean
+  destinataire: string
+  adresse: string
+  texte: string
+  /** « courrier » ou « courriel » (RoutesCourriers.CanalCourrier, CanalCourriel). */
+  canal: string
+  courriel: string
+  modeleCourriel: string
+  modelesCourriel: ModeleCourrielEdition[]
 }
 
 // ---- La palette Ctrl K (Metier/RecherchePalette.cs, Pont/PlanTravailPalette.cs) ----
@@ -212,6 +234,9 @@ export interface EcranProcVue {
   /** La fiche sur laquelle un GESTE a ouvert cet ecran genere (Pont EcranProcVue.Ouverture, ResultatGeste.Ouvrir) ; numero : chaque
    *  ouverture remonte l'ecran a neuf. Absent ou null : un ecran ouvert d'ailleurs. */
   ouverture?: OuvertureEcranVue | null
+  /** Le groupe sur lequel une entree du menu a ouvert cet ecran genere (Pont EcranProcVue.Groupe, EntreeMenu.Groupe) ; numero : un autre
+   *  groupe remonte l'ecran a neuf. Absent ou null : ouvert par son entree sans groupe, ou d'ailleurs. */
+  groupe?: GroupeEcranVue | null
   /** La page « Hors du greffe » ; absente ou null pour les autres ecrans. */
   horsGreffe?: HorsGreffeVue | null
 }
@@ -219,6 +244,8 @@ export interface EcranProcVue {
 export interface FicheAOuvrirVue { groupe: string; id: string; nom: string }
 /** Une ouverture d'ecran par un geste (Pont OuvertureEcranVue) : la fiche a ouvrir, et son numero. */
 export interface OuvertureEcranVue extends FicheAOuvrirVue { numero: number }
+/** Le groupe sur lequel une entree du menu ouvre un ecran genere (Pont GroupeEcranVue, plan-2e5c5f29 lot 1), et son numero. */
+export interface GroupeEcranVue { groupe: string; numero: number }
 /** Le contexte d'une affaire transmis a l'ecran ouvert pour elle (Pont/PlanTravailActions.cs). */
 export interface ContexteDossierVue {
   numero: string
@@ -257,6 +284,10 @@ export interface DescripteurEcranVue {
   /** Une File : par geste, les etats des lignes qu'il vise quand RIG v2 l'offre hors « a faire » et « en cours » (« Désactiver »
    * une demande FNIG envoyee). Geste absent : les lignes a faire et en cours, les autres sont figees. */
   etatsGestes?: Record<string, string[]>
+  /** Une File dont chaque geste vise un seul genre de ligne : par geste, les groupes des lignes qu'il vise (« Facturer les ordonnances » :
+   * « Ordonnance à facturer ») ; une ligne d'un autre groupe le grise, la barre met en avant le premier geste qui vaut pour la selection.
+   * Vide ou absent : tout groupe, et la barre met en avant le premier geste (Pont/EcransGeneres/Descripteur.cs, GroupesGestes). */
+  groupesGestes?: Record<string, string[]>
   /** Une File : par geste, la question que RIG v2 pose avant de le jouer (« Etes-vous sûr de vouloir annuler les travaux sélectionnés ? ») ;
    * « {Libelle} » cite une saisie de l'action, « {lignes} » les lignes visees. Geste absent : il part sans question. */
   confirmations?: Record<string, string>
@@ -324,12 +355,14 @@ export interface EtatEcranVue { code: string; libelle: string; icone: string }
 export interface MarcheEcranVue { titre: string; consigne: string; obligatoire: boolean; champs: ChampEcranVue[] }
 /** Une ligne ; valeurs : ses cellules dans l'ordre des colonnes (Referentiel, Etat), vide si le descripteur n'en donne pas. */
 /** erreur : ce que l'agent doit corriger sur la ligne, lu dans la base (LigneLue.Erreur) -- la ligne est rouge et ne se coche pas. */
-/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies). */
+/** saisies : ce que la ligne apporte a une saisie quand l'agent la coche (« Par lot »), par cle « Etape › Libelle » (LigneLue.Saisies).
+ *  filtres : ce que la ligne donne aux filtres, par colonne -- un critere du descripteur ou « Nature » (LigneLue.Filtres, facettes.ts). */
 export interface LigneEcranVue {
   piecesLrar?: readonly ('PreuveDepot' | 'AvisReception')[] | null
   nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
   erreur?: string | null
   saisies?: Record<string, string>
+  filtres?: Record<string, string>
 }
 
 // ---- La visionneuse d'affaire ----
@@ -572,6 +605,9 @@ export interface ActionDossierVue {
   ecran: boolean
   /** Le texte qu'elle copie dans le presse-papiers, sans remonter au C# ; null sinon. */
   copie: string | null
+  /** L'agent n'a pas le droit de RIG v2 qu'elle demande : le motif du serveur (« Vous n'êtes pas autorisé à exécuter le processus 'JREG'. »).
+   *  La barre la montre grisee, ce motif en infobulle, et ne la joue pas (TRA-014, lot 37). Absent ou null : permise. */
+  refus?: string | null
 }
 export interface PieceHistoriqueVue {
   id: string

@@ -381,9 +381,9 @@ public static class Kbis
         return Pdf(enTete, FeuilleNationaleKbis.Rubriques(composition, instant.Date), instant, sceau);
     }
 
-    /// <summary>Le Kbis d'une edition KBISXML_1_PDF que RIG v2 n'a pas produite : celui de son dossier (DMNED_VALEUR_ID_SOURCE), a l'heure ; null si
-    /// l'edition n'en est pas une.</summary>
-    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, CancellationToken ct)
+    /// <summary>Le Kbis d'une edition KBISXML_1_PDF que RIG v2 n'a pas produite : celui de son dossier (DMNED_VALEUR_ID_SOURCE), a l'heure
+    /// <paramref name="maintenant"/> du greffe recue de la route (SED-015 CA05) ; null si l'edition n'en est pas une.</summary>
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, DateTime maintenant, CancellationToken ct)
     {
         string? numero;
         await using (var cmd = new SqlCommand("""
@@ -400,7 +400,7 @@ public static class Kbis
         }
         var nom = $"{idEdition.ToString(CultureInfo.InvariantCulture)}_{Maquette}.pdf";
         if (string.IsNullOrEmpty(numero)) return new DocumentEdition(nom, null, null, "Le dossier RCS de ce Kbis est introuvable dans la base du greffe.");
-        var pdf = await PdfAsync(cn, numero, DateTime.Now, ct);
+        var pdf = await PdfAsync(cn, numero, maintenant, ct);
         return pdf is null ? new DocumentEdition(nom, null, null, $"Le dossier {numero} est introuvable dans la base du greffe.")
             : new DocumentEdition(nom, "application/pdf", pdf);
     }

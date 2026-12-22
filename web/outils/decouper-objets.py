@@ -3,7 +3,7 @@
     python outils/decouper-objets.py <planche.png> <nom,nom,...> [--colonnes 3] [--sortie ../wwwroot/objets]
 
 Chaque objet de la planche (rangee par rangee, de gauche a droite) devient <sortie>/<nom>.webp : centre sur le plus petit
-cercle qui le contient, car il vit dans un rond, et au meme poids a l'oeil que les autres : un objet elance remplit son
+cercle qui le contient, et au meme poids a l'oeil que les autres : un objet elance remplit son
 cercle, un objet plein laisse de l'air. Son ombre est dans l'image : posee par la feuille (drop-shadow), elle se recalculait a
 chaque pas d'une carte qu'on deplace (mesure : 34 ms contre 25 sur les images les plus lentes). Code de sortie : 0 tout est ecrit, 1 un objet touche le bord de sa case ou manque,
 2 usage. Demande Pillow et numpy.

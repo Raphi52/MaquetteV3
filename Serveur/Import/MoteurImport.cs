@@ -32,7 +32,7 @@ public sealed record OptionsImport(string ConnexionV2, string ConnexionV3)
     /// <summary>Lignes par paquet ecrit (SqlBulkCopy).</summary>
     public int TailleLot { get; init; } = 10_000;
 
-    /// <summary>Le suivi, une ligne par etape (la console de l'outil).</summary>
+    /// <summary>Le suivi, une ligne par etape, sans l'heure (la console de l'outil, la sortie de donnees-dev).</summary>
     public Action<string>? Suivre { get; init; }
 }
 
@@ -92,7 +92,11 @@ public static class MoteurImport
 
         var demandes = (o.Domaines ?? declares).Select(d => d.Trim().ToLowerInvariant()).Where(d => d.Length > 0).Distinct().ToList();
         await using var verrou = await VerrouAsync(o.ConnexionV3, ct);
-        if (verrou is not null) await JournalImport.CloreLesPerdusAsync(o.ConnexionV3, ct);
+        if (verrou is not null)
+        {
+            await JournalImport.CloreLesPerdusAsync(o.ConnexionV3, ct);
+            await SupprimerInstantanesPerdusAsync(o, baseV2, ct);
+        }
         var importes = await JournalImport.ImportesAsync(o.ConnexionV3, ct);
         // Un domaine importe qui declare depuis des tables nouvelles (migre par sous-domaines, lot 5 du plan-ed72ac5b) n'est pas « deja
         // importe » : ses tables nouvelles seules sont importees, les autres restent telles quelles (sauf --refaire, qui les refait toutes).
@@ -227,6 +231,23 @@ public static class MoteurImport
         {
             if (instantane is not null) await instantane.DisposeAsync();
         }
+    }
+
+    /// <summary>L'instantane d'un import coupe (Ctrl+C, poste eteint) reste sur le serveur de la V2, qui y recopie chaque page que la V2 modifie : le journal
+    /// en garde le nom, le passage suivant le supprime, verrou tenu. Un instantane qui resiste est dit et n'empeche pas l'import : il est repris au passage d'apres.</summary>
+    private static async Task SupprimerInstantanesPerdusAsync(OptionsImport o, string baseV2, CancellationToken ct)
+    {
+        foreach (var nom in await JournalImport.InstantanesPerdusAsync(o.ConnexionV3, baseV2, ct))
+            try
+            {
+                if (await Instantane.RattacherAsync(o.ConnexionV2, nom, ct) is not { } reste) continue;
+                await reste.DisposeAsync();
+                o.Suivre?.Invoke($"{"instantane",-10} {nom} supprime : un import coupe l'avait laisse");
+            }
+            catch (SqlException e)
+            {
+                o.Suivre?.Invoke($"{"instantane",-10} {nom} NON supprime ({e.Message}) : repris au prochain passage");
+            }
     }
 
     private sealed record Contexte(OptionsImport Options, JournalImport Journal, SqlConnection Lecture, Dictionary<string, TableV3> Catalogue,
