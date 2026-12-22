@@ -158,3 +158,35 @@ Les autres règles du retour (futur lié d'une IP, AR d'opposition, surveillance
 
 - La mesure `avancement_carnet.py` (carnet absent).
 - L'impression réelle des imprimés et du bordereau, et la remise à La Poste.
+
+## Lot 30 (22/12/2026) : TRA-010 CA01 rouge depuis REF-001 — cause et correction
+
+- **Symptôme.** TRA-010 CA01 (« le PDF relu : l'en-tête de La Poste, l'expéditeur et le n° Coclico du greffe… ») est rouge sur main depuis la
+  fusion `3d530dcb` (lot 29 : REF-001, commit d'origin `114904f0`), vert sur `e67b938f`. Rejoué dans la copie du lot 30 : seul échec du banc.
+- **Cause** (diff `e67b938f..3d530dcb`, `Serveur\Socle\Editions\GreffeEditions.cs`) : `CodeGreffeAsync` et `ExpediteurAsync` lisent désormais
+  `ref.InformationGreffe` (raison sociale, site de dépôt, n° Coclico, compte de suivi), `ref.Greffe` et `ref.TypeVoie` (adresse), et plus
+  `v2.INFO_GREFFE`, `v2.CODE_GREFFE`, `v2.TYPE_VOIE`. Le code suit le changement voulu de REF-001 ; c'est le jeu du banc qui le précédait : il ne
+  remplissait que les tables `v2.*`, `ref.*` restait vide, l'expéditeur sortait vide sur le bordereau.
+- **Correction (banc seul, critère inchangé).** Le jeu garde ses lignes V2 et les fait passer par le **vrai import** :
+  `tests\Communs\ImportReferentiels.cs` (nouveau, partagé avec TransverseAccueilCheck) pose sous `dbo` de la base jetable, qui sert de base
+  RIG v2, les tables `TYPE_GREFFE`, `TYPE_VOIE`, `CODE_GREFFE`, `INFO_GREFFE` avec toutes les colonnes de leur règle, puis lance
+  `MoteurImport.ImporterAsync` avec les règles de `ReglesReferentiels.cs` limitées à ces quatre tables (contrôle des écarts compris). Le banc
+  prouve ainsi la chaîne v2 → import → `ref` → bordereau. Ensuite `v2.INFO_GREFFE` et `v2.TYPE_VOIE` sont retirées : la V3 ne les lit plus,
+  un code qui y reviendrait perdrait l'expéditeur. `v2.CODE_GREFFE` et `v2.TYPE_GREFFE` restent, car `DonneesEdition.cs:127` les lit encore.
+- **Preuves** (copie partie d'origin/main `e84b2072`, main `babaf401` fusionné) : `.\tests.ps1 TransverseRecommandesCheck` rouge avant (1 échec,
+  TRA-010 CA01), vert après (code 0). Contre-épreuves, défaut réinjecté puis retiré (fichier revenu sans différence) :
+  - n° Coclico lu vide dans `ExpediteurAsync` : **rouge** TRA-010 CA01 ;
+  - règle d'import qui verse `LRAR_NUM_COCLICO` dans `LrNumeroCompteSuivi` : **rouge** TRA-010 CA01 (la chaîne passe bien par l'import) ;
+  - `ExpediteurAsync` revenu à `v2.INFO_GREFFE` : **rouge** TRA-010 CA01 à CA05 et TRA-012 CA06.
+  `.\compiler.ps1` : 0 ; `.\tests.ps1 TransverseAccueilCheck` et `TransverseReglagesCheck` : 0.
+- **Limite mesurée du contrôle.** Échanger le n° Coclico et le n° de compte de suivi dans `ExpediteurAsync` ne le fait **pas** rougir : les deux
+  numéros sont imprimés sur le bordereau, et le contrôle cherche « 0000123456 » dans toute la page. Le resserrer demande de lire la case
+  « Coclico » par sa position (comme le nombre de lettres déclarées).
+- **À signaler, hors de ce lot.** `Serveur\Socle\Editions\DonneesEdition.cs:127-132` (les champs du greffe dans les documents) et
+  `Serveur\Socle\Reglages\DescriptionGreffe.cs:85-105` (TRA-025) lisent encore `v2.CODE_GREFFE`, `v2.TYPE_GREFFE`, `v2.INFO_GREFFE` : sans ces
+  copies, ils rendront vide sans erreur (garde `TableAsync`).
+- **Les 12 commits d'origin du 21-22/12** (modèle cible, `Outils\Reecriture`, procédures collectives, import durci), présents dans la copie : les
+  trois bancs ci-dessus sont verts avec eux. Rouge vu en route : `CouvertureV2Check` (3 échecs : `ecrans.md` 33 codes PROC_, `traitements.md`
+  EdiRsm et EdiSerpent, `editions.md` 77 maquettes absents de l'inventaire). Il ne vient pas d'eux : ils ne touchent que `dependances-v2.md`,
+  dont tous les contrôles sont verts ; les manques viennent des sources V2 (`D:\RigApplication` sur `Development` `4a5836d42`, et non sur
+  Release/2026.6.2). Le reste de la suite n'a pas été rejoué (plus de 2 h).

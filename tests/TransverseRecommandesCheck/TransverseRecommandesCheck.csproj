@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/ImportReferentiels.cs" />
     <None Include="Maquettes/*.docx" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

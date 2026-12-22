@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -198,6 +199,14 @@ await Sql("""
         ('LRARN', 2000, 0, N'Lettre recommandée nationale avec AR', 'LC', 4, '2C', 10, 347092931, 347399334, 1),
         ('LRN', 2000, 0, N'Lettre recommandée nationale sans AR', 'LC', 4, '2D', 10, 111014223, 111014305, 1);
     """);
+
+// Depuis REF-001 (origin 114904f0, dans main au lot 29), l'expediteur et le n° Coclico du bordereau, l'adresse du greffe et son type sont lus
+// dans ref.InformationGreffe, ref.Greffe, ref.TypeVoie (GreffeEditions.ExpediteurAsync), que l'import a sens unique remplit depuis la V2 : les
+// lignes V2 du jeu ci-dessus y passent par le vrai moteur et ses regles (lot 30 du plan-78e3a1ea, tests/Communs/ImportReferentiels.cs).
+await ImportReferentiels.ImporterAsync(b.Connexion, "TYPE_GREFFE", "TYPE_VOIE", "CODE_GREFFE", "INFO_GREFFE");
+// Les copies que la V3 ne lit plus sont retirees : un code revenu a v2.INFO_GREFFE perdrait l'expediteur. CODE_GREFFE et TYPE_GREFFE restent :
+// DonneesEdition.cs (les champs du greffe dans les documents) les lit encore dans v2.
+await Sql("DROP TABLE v2.INFO_GREFFE, v2.TYPE_VOIE;");
 
 // Les maquettes La Poste de RIG_DEV (MAQUETTE 3801_JLRAR et 3801_JLR, leur .docx de GED_RIG), dans la GED du banc.
 foreach (var code in new[] { "3801_JLRAR", "3801_JLR" })

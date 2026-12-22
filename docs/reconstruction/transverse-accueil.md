@@ -149,3 +149,25 @@ déposées pour `arthur.lepley` (IdV2 275), une erreur et un avertissement, comm
 - Lot 18 (bilan) : le test citait « TRA-019 CA03 » (le menu) pour ce que le tableau appelle CA04 ; la mesure lisait donc CA04 sans preuve. Il cite maintenant CA04, et un second test « TRA-019 CA04 » prouve la pastille grisée entière quand tous ses écrans sont interdits (jumeau : un écran permis la laisse ouvrable). Contre-épreuve : la classe `na-interdit` retirée de la pastille dans `Dock.tsx` → 1 échec sur 13, fichier restauré.
 - Captures (agent `grenoble_interim5`, bureau caché, `RIGV3_ETAT`) : `docs\reconstruction\captures\tra-019-dock-clair.png` et `tra-019-dock-sombre.png` : « Relances comptes annuels » grisé dans le volet DCA.
 - **Constat sur les données de dev** : `soc.Fonction` de RIG_DEV ne porte aucun code `PROC_…` (codes V2 sans préfixe : `DCA`, `A1_`…), alors que le menu de l'accueil envoie des codes `PROC_…`. Le serveur les dit « inconnus » et donc ouverts à tous : sur ces données, ni le menu ni le dock ne grisent personne. Pour la capture, la ligne `PROC_DCA_RELANCE` a été ajoutée à `soc.Fonction` de la base Docker de dev, puis supprimée. Correspondance codes du menu ↔ fonctions V2 : à valider avec le métier.
+
+## Lot 30 (22/12/2026) : EXP-013 CA04 rouge depuis REF-001 — cause et correction
+
+- **Symptôme.** EXP-013 CA04 (« une alerte dont la requête échoue est servie sans compte… ») est rouge sur main depuis la fusion `3d530dcb`
+  (lot 29 : REF-001, commit d'origin `114904f0`), vert sur `e67b938f`. Rejoué dans la copie du lot 30 : seul échec du banc.
+- **Cause** (diff `e67b938f..3d530dcb`, `Serveur\Socle\EcransMain\LectureAlertes.cs`, alerte 38 « demandes interrompues de l'onglet RCS ») :
+  la requête lisait le menu de RIG v2 dans `v2.MENU_SOUSMENU_PROCESSUS`, `v2.MENU_SOUSMENU`, `v2.MENU_ONGLET_SOUSMENU`, `v2.MENU_ONGLET`, absentes
+  de la base « autre » du banc : elle échouait, et le contrôle attendait toutes les alertes sauf la 36 sans compte. Elle lit maintenant
+  `ref.MenuSousMenuProcessus`, `ref.MenuSousMenu`, `ref.MenuOngletSousMenu`, `ref.MenuOnglet`, que la migration REF-001 crée dans **toute** base
+  V3 : la requête réussit et rend 0. Le code est juste (changement voulu de REF-001, règle d'échec intacte) ; le jeu le précédait.
+- **Correction (banc seul, critère resserré, pas desserré).** La base « autre » reçoit le menu de RIG v2 (deux onglets, RCS et JUDICIAIRE) et
+  trois demandes : interrompue d'un traitement de l'onglet RCS (comptée), interrompue d'un autre onglet, en attente d'un traitement RCS (non
+  comptées). Le menu passe par le **vrai import** (`tests\Communs\ImportReferentiels.cs`, règles de `ReglesReferentiels.cs` limitées aux quatre
+  tables du menu), puis les copies `v2.MENU_*` sont retirées : la V3 ne les lit plus. Le contrôle exige maintenant 36 = 2 **et** 38 = 1, et
+  toutes les autres sans compte ; son message liste les alertes comptées.
+- **Preuves** (copie partie d'origin/main `e84b2072`, main `babaf401` fusionné) : `.\tests.ps1 TransverseAccueilCheck` rouge avant (1 échec,
+  EXP-013 CA04), vert après (code 0, « comptées : 36 = 2, 38 = 1 »). Contre-épreuves, défaut réinjecté puis retiré (fichier revenu sans
+  différence) :
+  - une requête en échec servie avec un compte 0 (`nombre = 0` dans le `catch` de `LectureAlertes.LireAsync`) : **rouge** EXP-013 CA04 ;
+  - l'alerte 38 revenue à sa requête d'avant REF-001 (`v2.MENU_*`, texte de `e67b938f`) : **rouge** EXP-013 CA04 (« comptées : 36 = 2 »).
+  `.\compiler.ps1` : 0 ; `.\tests.ps1 TransverseRecommandesCheck` et `TransverseReglagesCheck` : 0. Les 12 commits d'origin du 21-22/12 :
+  voir `transverse-recommandes.md`, section « Lot 30 ».

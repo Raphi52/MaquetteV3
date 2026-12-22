@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
@@ -434,7 +435,11 @@ Exiger(Regex.IsMatch(File.ReadAllText(Path.Combine(racine, "web", "src", "accuei
 
 // ============================================================ 4. EXP-013 : LE CALCUL DE FOND DES ALERTES DE CHAQUE GREFFE
 
-// La base de l'autre greffe a de quoi compter l'alerte 36 (DCA demat en attente) ; les tables des autres alertes lui manquent : elles echouent.
+// La base de l'autre greffe a de quoi compter l'alerte 36 (DCA demat en attente) et l'alerte 38 (demandes interrompues d'un traitement de
+// l'onglet RCS du menu) ; les tables des autres alertes lui manquent : elles echouent. Depuis REF-001 (origin 114904f0, dans main au lot 29),
+// la 38 lit le menu de RIG v2 dans ref.Menu* (LectureAlertes.cs), que toute base V3 a par migration : le menu du jeu y passe par le vrai
+// import (lot 30 du plan-78e3a1ea, tests/Communs/ImportReferentiels.cs). Une seule demande compte : interrompue (I) d'un traitement de
+// l'onglet RCS ; ni celle d'un autre onglet, ni celle d'un traitement RCS en attente (Q).
 await Executer(autre.Connexion, """
     INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'RCS', N'Registre');
     INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive)
@@ -442,8 +447,21 @@ await Executer(autre.Connexion, """
     INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc de l''accueil');
     INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
     CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL);
-    INSERT INTO v2.DEMANDE VALUES (1, 'Q', 'DCADEMAT'), (2, 'Q', 'DCADEMAT'), (3, 'A', 'DCADEMAT');
+    INSERT INTO v2.DEMANDE VALUES (1, 'Q', 'DCADEMAT'), (2, 'Q', 'DCADEMAT'), (3, 'A', 'DCADEMAT'),
+        (5, 'I', 'BANC_RCS'), (6, 'I', 'BANC_JUD'), (7, 'Q', 'BANC_RCS');
+    INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('BANC_RCS', 'Traitement RCS du banc', 'DLL'), ('BANC_JUD', 'Traitement judiciaire du banc', 'DLL');
+    CREATE TABLE v2.MENU_ONGLET (MONGL_NOM varchar(40) NOT NULL PRIMARY KEY, MONGL_LIBELLE varchar(80) NULL);
+    INSERT INTO v2.MENU_ONGLET VALUES ('RCS', 'RCS'), ('JUDICIAIRE', 'Judiciaire');
+    CREATE TABLE v2.MENU_SOUSMENU (MSSMNU_NOM varchar(40) NOT NULL PRIMARY KEY, MSSMNU_LIBELLE varchar(80) NULL);
+    INSERT INTO v2.MENU_SOUSMENU VALUES ('BANC_SM_RCS', 'Traitements RCS'), ('BANC_SM_JUD', 'Traitements judiciaires');
+    CREATE TABLE v2.MENU_ONGLET_SOUSMENU (MOSM_ID_MOSM int NOT NULL PRIMARY KEY, MOSM_MONGL_NOM varchar(40) NULL, MOSM_MSSMNU_NOM varchar(40) NULL);
+    INSERT INTO v2.MENU_ONGLET_SOUSMENU VALUES (1, 'RCS', 'BANC_SM_RCS'), (2, 'JUDICIAIRE', 'BANC_SM_JUD');
+    CREATE TABLE v2.MENU_SOUSMENU_PROCESSUS (MSMP_ID_MSMP int NOT NULL PRIMARY KEY, MSMP_MSSMNU_NOM varchar(40) NULL, MSMP_PROCF_CODE_PROC varchar(40) NULL);
+    INSERT INTO v2.MENU_SOUSMENU_PROCESSUS VALUES (1, 'BANC_SM_RCS', 'BANC_RCS'), (2, 'BANC_SM_JUD', 'BANC_JUD');
     """, ("@g", GreffeAutre), ("@a", Agent), ("@av2", AgentV2));
+await ImportReferentiels.ImporterAsync(autre.Connexion, "MENU_ONGLET", "MENU_SOUSMENU", "MENU_ONGLET_SOUSMENU", "MENU_SOUSMENU_PROCESSUS");
+// La V3 ne lit plus ces copies : retirees, une 38 revenue a v2.MENU_* echouerait et perdrait son compte.
+await Executer(autre.Connexion, "DROP TABLE v2.MENU_SOUSMENU_PROCESSUS, v2.MENU_ONGLET_SOUSMENU, v2.MENU_SOUSMENU, v2.MENU_ONGLET;");
 var calcul = app.Services.GetRequiredService<CalculAlertesGreffes>();
 var partages = app.Services.GetRequiredService<ComptesPartages>();
 var passage = await calcul.PasserAsync();
@@ -454,8 +472,11 @@ Exiger(parGreffe.Keys.Order().SequenceEqual([Greffe, GreffeAutre, GreffeMuet]) &
     "EXP-013 CA01 : un passage du serveur compte les alertes de chaque greffe du catalogue dont la base V3 existe et les garde ; la base muette est notee et "
     + $"n'arrete pas les autres ; le greffe sans base V3 n'est pas compte ({string.Join(", ", passage.Select(p => $"{p.Greffe} {p.Comptees}/{p.SansCompte}{(p.Erreur is null ? "" : " panne")}"))})");
 var servis = (await http.GetFromJsonAsync<AlertesLues>(RoutesEcransMain.Pour(RoutesAlertes.Alertes, GreffeAutre), json))!;
-Exiger(servis.Comptes.Single(c => c.Code == 36).Nombre == 2 && servis.Comptes.Where(c => c.Code != 36).All(c => c.Nombre is null) && servis.CalculesLe is not null,
-    "EXP-013 CA04 : une alerte dont la requete echoue est servie sans compte ; celle qui peut compter garde le sien (36 : 2 DCA demat qualifiees) ; la date du calcul suit");
+Exiger(servis.Comptes.Single(c => c.Code == 36).Nombre == 2 && servis.Comptes.Single(c => c.Code == 38).Nombre == 1
+       && servis.Comptes.Where(c => c.Code is not (36 or 38)).All(c => c.Nombre is null) && servis.CalculesLe is not null,
+    "EXP-013 CA04 : une alerte dont la requete echoue est servie sans compte ; celles qui peuvent compter gardent le leur (36 : 2 DCA demat qualifiees ; "
+    + "38 : 1 demande interrompue d'un traitement de l'onglet RCS, menu lu dans ref apres import) ; la date du calcul suit (comptees : "
+    + string.Join(", ", servis.Comptes.Where(c => c.Nombre is not null).Select(c => $"{c.Code} = {c.Nombre}")) + ")");
 int[] reservees = [.. LectureAlertes.Requetes.Where(r => r.Greffes.Length > 0).Select(r => r.Code)];
 Exiger(reservees.Length > 0 && !servis.Comptes.Any(c => reservees.Contains(c.Code)) && servis.Comptes.Length == LectureAlertes.Requetes.Length - reservees.Length,
     $"EXP-013 CA03 : une alerte reservee a d'autres greffes (DESCALRT_GREFFE : {string.Join(", ", reservees)}) n'est ni calculee ni servie ici");
