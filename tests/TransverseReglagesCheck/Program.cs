@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
@@ -433,18 +434,39 @@ await Sql(b1.Connexion, """
     CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_NATUREAFFA_TYPE_WEB varchar(10) NULL);
     INSERT INTO v2.NATURE_AFFAIRE VALUES ('NA02', 'REQ'), ('NA01', 'REQ'), ('NA03', 'ASS'), ('NA04', NULL);
     """);
+// Le tribunal se lit au modele cible REF-002 (lot 34) : ref.InformationGreffe, ref.Greffe et ref.TypeGreffe, que l'import a sens unique remplit
+// depuis la V2 -- les lignes V2 ci-dessus y passent par le vrai moteur et ses regles (tests/Communs/ImportReferentiels.cs, decision du lot 30).
+// Puis la V2 dit AUTRE CHOSE : v2.INFO_GREFFE, v2.CODE_GREFFE et v2.TYPE_GREFFE restent dans la base, « perimes », en piege.
+await ImportReferentiels.ImporterAsync(b1.Connexion, "TYPE_GREFFE", "CODE_GREFFE", "INFO_GREFFE");
+await Sql(b1.Connexion, """
+    UPDATE v2.TYPE_GREFFE SET R_TYPEGREFFE_LIBELLE_ECRAN = 'Type perime de la V2', R_TYPEGREFFE_NOM_GREFFE_MIN = 'greffe perime de la v2',
+        R_TYPEGREFFE_NOM_GREFFE_MAJ = 'GREFFE PERIME DE LA V2', R_TYPEGREFFE_NOM_TRIBUNAL_MIN = 'tribunal perime de la v2',
+        R_TYPEGREFFE_NOM_TRIBUNAL_MAJ = 'TRIBUNAL PERIME DE LA V2';
+    UPDATE v2.CODE_GREFFE SET R_CODEGREFFE_NOM_GREFFE = 'GREFFE PERIME DE LA V2', R_CODEGREFFE_VILLE = 'PERIMEE', R_CODEGREFFE_DEVELOPPE_EDIT = 'GTC perime'
+    WHERE R_CODEGREFFE_VALEUR = 'T001';
+    UPDATE v2.INFO_GREFFE SET NOM_TGI = 'Tribunal judiciaire perime', LIGNE_ADRESSE = 'adresse perimee de la V2';
+    """);
 async Task<(HttpStatusCode Code, DescriptionGreffe? D, string Brut)> Decrire(string greffe, string compte = Agent)
     => await Appeler<DescriptionGreffe>(HttpMethod.Get, RoutesReglages.Pour(RoutesReglages.Description, greffe), null, compte);
 var (codeDesc, desc, brutDesc) = await Decrire("T001");
 string V(DescriptionGreffe d, string colonne) => d.Tribunal.Valeurs.Concat(d.Editions.Valeurs).FirstOrDefault(v => v.Colonne == colonne)?.Valeur ?? "#absente";
 Exiger(codeDesc == HttpStatusCode.OK && desc is { Tribunal: { Code: "T001", Nom: "GREFFE DU TRIBUNAL DE COMMERCE DE VILLEBANC", TypeGreffe: "Tribunal de commerce",
            NomGreffe: "greffe du tribunal de commerce", NomTribunal: "tribunal de commerce", Ville: "VILLEBANC" } }
-       && V(desc, "NOM_TGI") == "Tribunal judiciaire de Villebanc" && V(desc, "NOM_COUR_APPEL") == "Cour d'appel de Villebanc" && V(desc, "SIREN") == "123456789"
-       && V(desc, "GESTION_ARCHIVE") == "oui" && V(desc, "DEBUT_ANNEE_GREFFE") == "01/01/2026" && V(desc, "R_CODEGREFFE_SITE_INTERNET") == "https://banc.example",
-    "TRA-025 CA01 : le tribunal du greffe : sa ligne CODE_GREFFE et son TYPE_GREFFE (nom, type, « greffe du tribunal de commerce »), et INFO_GREFFE " +
-    "(tribunal judiciaire, cour d'appel, SIREN...), lus dans SA base");
+       && V(desc, "NomTgi") == "Tribunal judiciaire de Villebanc" && V(desc, "LigneAdresse") == "1 place du Palais" && V(desc, "CourrielRcs") == "rcs@banc.example"
+       && V(desc, "NomTribunal") == "TRIBUNAL DE COMMERCE DE VILLEBANC" && V(desc, "LibelleDeveloppe") == "GTC de Villebanc"
+       && V(desc, "NomTribunalMajuscule") == "TRIBUNAL DE COMMERCE",
+    "TRA-025 CA01 : le tribunal du greffe : sa ligne ref.Greffe et son ref.TypeGreffe (nom, type, « greffe du tribunal de commerce »), et " +
+    "ref.InformationGreffe (tribunal judiciaire, adresse, courriels...), lus dans SA base");
+// Lot 34 : une seule source pour l'identite du greffe. La V2 dit « perime » (X), ref le vrai (Y) : la description montre Y, sous les noms de ref.
+// Rebrancher la lecture sur v2 (GreffeEditions.TribunalAsync, ou SELECT * FROM v2.INFO_GREFFE) rend ce controle rouge.
+var tablesTribunal = desc!.Tribunal.Valeurs.Select(v => v.Table).Distinct().Order().ToArray();
+var tablesType = desc.Editions.Valeurs.Where(v => v.Colonne is "TypeGreffeMin" or "TypeTribunalMin" or "TypeGTC").Select(v => v.Table).Distinct().Order().ToArray();
+Exiger(!brutDesc.Contains("perime", StringComparison.OrdinalIgnoreCase)
+       && tablesTribunal.SequenceEqual(["ref.Greffe", "ref.InformationGreffe", "ref.TypeGreffe"]) && tablesType.SequenceEqual(["ref.Greffe", "ref.TypeGreffe"]),
+    $"TRA-025 CA01 : v2.TYPE_GREFFE, v2.CODE_GREFFE et v2.INFO_GREFFE disent « perime », ref.TypeGreffe, ref.Greffe et ref.InformationGreffe le vrai : la " +
+    $"description montre ref, et ses libelles le nomment (tables {string.Join(", ", tablesTribunal)} ; type du greffe : {string.Join(", ", tablesType)})");
 Exiger(!brutDesc.Contains("SecretSql42", StringComparison.Ordinal) && !brutDesc.Contains("Pwd9", StringComparison.Ordinal)
-       && !brutDesc.Contains("rig_banc", StringComparison.Ordinal) && !brutDesc.Contains("PWD_", StringComparison.Ordinal) && V(desc!, "BASE_GREFFE") == "RIG_BANC_T001",
+       && !brutDesc.Contains("rig_banc", StringComparison.Ordinal) && !brutDesc.Contains("PWD_", StringComparison.Ordinal) && V(desc, "CodePostal") == "69000",
     "TRA-025 CA01 : ni le compte SQL ni les mots de passe d'INFO_GREFFE (USER_SQL, PWD_SQL, PWD_GREFFE) ne sortent ; les autres colonnes, oui");
 Exiger(desc!.Editions is { Lignes: 1, Anomalie: null } e1
        && string.Join(",", e1.Valeurs.Take(17).Select(v => v.Colonne)) == string.Join(",", DescriptionDuGreffe.ColonnesEdition.Select(c => c.Colonne))
@@ -483,7 +505,8 @@ var (code2, desc2, _) = await Decrire("T002");
 var inconnuDesc = await Decrire("T999");
 var limiteDesc = await Decrire("T001", Limite);
 Exiger(code2 == HttpStatusCode.OK && desc2 is { Tribunal.Nom: "Second greffe du banc", DemandesEnLigne.Length: 0 }
-       && desc2.Manques.Count(m => m.Contains("n'est pas dans la base du greffe", StringComparison.Ordinal)) == 4
+       && desc2.Manques.Count(m => m.Contains("n'est pas dans la base du greffe", StringComparison.Ordinal)) == 2
+       && desc2.Manques.Count(m => m.Contains("ref.InformationGreffe", StringComparison.Ordinal) || m.Contains("ref.Greffe", StringComparison.Ordinal)) == 2
        && inconnuDesc.Code == HttpStatusCode.NotFound && limiteDesc.Code == HttpStatusCode.OK,
     $"TRA-025 CA05 : un greffe dont la base n'a pas ces tables (T002) : son nom du catalogue, et ce qui manque, nomme ({string.Join(" / ", desc2?.Manques ?? [])}) ; " +
     "greffe inconnu : 404 ; tout agent admis lit la description (RIG v2 n'a pas d'ecran qui l'ecrive)");

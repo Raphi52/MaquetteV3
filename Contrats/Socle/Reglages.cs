@@ -110,14 +110,15 @@ public sealed record SaisieReglageTraitement(string? Valeur, string? Ecran = nul
 
 // ============================================================ TRA-025 : decrire le greffe
 
-/// <summary>Une valeur decrivant le greffe : sa table et sa colonne dans RIG v2, son texte (« » si vide).</summary>
+/// <summary>Une valeur decrivant le greffe : sa table et sa colonne dans la base V3 du greffe (ref.* au modele cible REF-002, ou la copie v2.*
+/// d'une table restee en v2), son texte (« » si vide).</summary>
 public sealed record ValeurGreffe(string Table, string Colonne, string Libelle, string Valeur);
 
-/// <summary>Le tribunal du greffe et son identite : la ligne INFO_GREFFE (sans les comptes ni les mots de passe), la ligne du greffe
-/// dans CODE_GREFFE et son TYPE_GREFFE.</summary>
-/// <param name="Nom">R_CODEGREFFE_NOM_GREFFE ; sinon le nom du catalogue.</param>
-/// <param name="NomGreffe">« greffe du tribunal de commerce » (TYPE_GREFFE.R_TYPEGREFFE_NOM_GREFFE_MIN).</param>
-/// <param name="NomTribunal">« tribunal de commerce » (TYPE_GREFFE.R_TYPEGREFFE_NOM_TRIBUNAL_MIN).</param>
+/// <summary>Le tribunal du greffe et son identite : ref.InformationGreffe (INFO_GREFFE, sans les comptes ni les mots de passe), la ligne
+/// ref.Greffe du greffe (CODE_GREFFE) et son ref.TypeGreffe (TYPE_GREFFE), lues comme le moteur des documents les lit.</summary>
+/// <param name="Nom">ref.Greffe.NomGreffe (R_CODEGREFFE_NOM_GREFFE) ; sinon le nom du catalogue.</param>
+/// <param name="NomGreffe">« greffe du tribunal de commerce » (ref.TypeGreffe.NomGreffeMinuscule).</param>
+/// <param name="NomTribunal">« tribunal de commerce » (ref.TypeGreffe.NomTribunalMinuscule).</param>
 public sealed record TribunalGreffe(string Code, string Nom, string TypeGreffe, string NomGreffe, string NomTribunal, string Ville,
                                     ValeurGreffe[] Valeurs);
 

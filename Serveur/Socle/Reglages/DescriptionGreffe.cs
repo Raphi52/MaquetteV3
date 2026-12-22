@@ -7,15 +7,18 @@ namespace RigV3.Serveur.Socle.Reglages;
 
 /// <summary>
 /// DECRIRE LE GREFFE (TRA-025, lot 5 du plan-78e3a1ea) : son tribunal, ses reglages d'edition et ses demandes en ligne, lus dans la base
-/// V3 du greffe ou la recopie les a poses tels quels (v2.INFO_GREFFE, v2.CODE_GREFFE, v2.TYPE_GREFFE, v2.PARAM_EDITIONS, v2.WEB_PARAMETRAGE,
-/// v2.NATURE_AFFAIRE ; docs/reconstruction/recopie.md). Tout est une LECTURE : RIG v2 n'a aucun ecran qui ecrive PARAM_EDITIONS ni
-/// INFO_GREFFE (grep « UPDATE PARAM_EDITIONS » du depot V2 : rien) ; ces lignes se posent a l'installation du greffe.
+/// V3 du greffe. Le tribunal au modele cible REF-002 (ref.InformationGreffe, ref.Greffe, ref.TypeGreffe : l'import a sens unique les remplit
+/// depuis INFO_GREFFE, CODE_GREFFE et TYPE_GREFFE, Serveur/Import/ReglesReferentiels.cs ; lot 34) ; le reste la ou la recopie l'a pose tel quel
+/// (v2.PARAM_EDITIONS, v2.WEB_PARAMETRAGE, v2.NATURE_AFFAIRE ; docs/reconstruction/recopie.md). Tout est une LECTURE : RIG v2 n'a aucun ecran
+/// qui ecrive PARAM_EDITIONS ni INFO_GREFFE (grep « UPDATE PARAM_EDITIONS » du depot V2 : rien) ; ces lignes se posent a l'installation du greffe.
 ///
 /// SOURCE (ancien RIG) :
-///   - LE TRIBUNAL : la ligne INFO_GREFFE (RigGreffe.ParametresInfoGreffe, RigGreffe.cs:1733) et la ligne du greffe dans CODE_GREFFE avec
-///     son TYPE_GREFFE (RigGreffe.ParamEdition._ChargerTypeGreffe, :1690-1714 : « SELECT TYPE_GREFFE.*, R_CODEGREFFE_DEVELOPPE_EDIT FROM
-///     CODE_GREFFE INNER JOIN TYPE_GREFFE ... WHERE R_CODEGREFFE_VALEUR = <code du greffe> »). Les comptes et mots de passe d'INFO_GREFFE
-///     (USER_SQL, PWD_SQL, PWD_GREFFE) ne sortent jamais, comme dans un courriel (ValeursGreffe.cs, ColonneSecrete).
+///   - LE TRIBUNAL : la ligne INFO_GREFFE (RigGreffe.ParametresInfoGreffe, RigGreffe.cs:1733), ici ref.InformationGreffe, et la ligne du greffe
+///     dans CODE_GREFFE avec son TYPE_GREFFE (RigGreffe.ParamEdition._ChargerTypeGreffe, :1690-1714 : « SELECT TYPE_GREFFE.*,
+///     R_CODEGREFFE_DEVELOPPE_EDIT FROM CODE_GREFFE INNER JOIN TYPE_GREFFE ... WHERE R_CODEGREFFE_VALEUR = <code du greffe> »), ici ref.Greffe et
+///     ref.TypeGreffe lus par GreffeEditions.TribunalAsync : la MEME lecture que le moteur des documents, une seule source pour l'identite du
+///     greffe. Les comptes et mots de passe d'INFO_GREFFE (USER_SQL, PWD_SQL, PWD_GREFFE) ne sortent jamais : l'import ne les recopie pas, et
+///     <see cref="Secrete"/> les retire encore de toute lecture, comme dans un courriel (ValeursGreffe.cs, ColonneSecrete).
 ///   - LES REGLAGES D'EDITION : PARAM_EDITIONS, LA PREMIERE ligne (« SELECT * FROM PARAM_EDITIONS », if (rs.Read()), :1640-1642) -- celle
 ///     que lit le moteur des documents du lot 1, LUE PAR LUI (DonneesEdition.ParametresEditionAsync, TOP (1)), et ce que RIG v2 en compose pour
 ///     une maquette (:1702-1711) : type du greffe et du tribunal, « type + de nom » (TypeEtNomGreffeMin...), TypeGTC. Sans ligne, RIG v2 ne
@@ -80,44 +83,32 @@ public static class DescriptionDuGreffe
     {
         var manques = new List<string>();
 
-        // ---- Le tribunal : INFO_GREFFE, puis la ligne CODE_GREFFE du greffe et son TYPE_GREFFE.
+        // ---- Le tribunal : ref.InformationGreffe (INFO_GREFFE), puis la ligne ref.Greffe du greffe et son ref.TypeGreffe (CODE_GREFFE, TYPE_GREFFE).
         var valeurs = new List<ValeurGreffe>();
-        if (await TableAsync(cn, "v2.INFO_GREFFE", ct))
+        var info = await LignesAsync(cn, "SELECT * FROM ref.InformationGreffe ORDER BY Id", ct);
+        if (info.Count == 0) manques.Add("ref.InformationGreffe (INFO_GREFFE) est vide dans la base du greffe : l'import des référentiels ne l'a pas remplie.");
+        else
         {
-            var info = await LignesAsync(cn, "SELECT * FROM v2.INFO_GREFFE", ct);
-            if (info.Count == 0) manques.Add("INFO_GREFFE est vide dans la base du greffe.");
-            else
-            {
-                if (info.Count > 1) manques.Add($"INFO_GREFFE a {info.Count} lignes : la première est décrite.");
-                valeurs.AddRange(info[0].Select(kv => new ValeurGreffe("INFO_GREFFE", kv.Key, kv.Key, kv.Value)));
-            }
+            if (info.Count > 1) manques.Add($"ref.InformationGreffe (INFO_GREFFE) a {info.Count} lignes : la première est décrite.");
+            valeurs.AddRange(info[0].Where(kv => kv.Key is not ("Id" or "IdV2")).Select(kv => new ValeurGreffe("ref.InformationGreffe", kv.Key, kv.Key, kv.Value)));
         }
-        else manques.Add("INFO_GREFFE n'est pas dans la base du greffe.");
 
-        var codeGreffe = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (await TableAsync(cn, "v2.CODE_GREFFE", ct) && await TableAsync(cn, "v2.TYPE_GREFFE", ct))
-        {
-            var lignes = await LignesAsync(cn, """
-                SELECT c.R_CODEGREFFE_VALEUR, c.R_CODEGREFFE_NOM_GREFFE, c.R_CODEGREFFE_NOM_TRIBUNAL, c.R_CODEGREFFE_VILLE, c.R_CODEGREFFE_DEVELOPPE_EDIT,
-                       c.R_CODEGREFFE_PHONE_STANDARD, c.R_CODEGREFFE_EMAIL, c.R_CODEGREFFE_SITE_INTERNET, c.R_CODEGREFFE_CODE_POSTAL,
-                       c.R_CODEGREFFE_LOCALITE_POSTALE, t.R_TYPEGREFFE_VALEUR, t.R_TYPEGREFFE_LIBELLE_ECRAN, t.R_TYPEGREFFE_NOM_GREFFE_MIN,
-                       t.R_TYPEGREFFE_NOM_GREFFE_MAJ, t.R_TYPEGREFFE_NOM_TRIBUNAL_MIN, t.R_TYPEGREFFE_NOM_TRIBUNAL_MAJ
-                FROM v2.CODE_GREFFE AS c JOIN v2.TYPE_GREFFE AS t ON t.R_TYPEGREFFE_VALEUR = c.R_CODEGREFFE_TYPE_GREFFE
-                WHERE c.R_CODEGREFFE_VALEUR = @g
-                """, ct, new SqlParameter("@g", System.Data.SqlDbType.VarChar, 4) { Value = code.Length > 4 ? code[..4] : code });
-            if (lignes.Count == 0) manques.Add($"Le greffe {code} n'a pas de ligne dans CODE_GREFFE (ou pas de TYPE_GREFFE) : son tribunal n'a pas de type.");
-            else
-            {
-                codeGreffe = lignes[0];
-                valeurs.AddRange(codeGreffe.Select(kv => new ValeurGreffe(kv.Key.StartsWith("R_TYPEGREFFE", StringComparison.Ordinal) ? "TYPE_GREFFE" : "CODE_GREFFE",
-                                                                         kv.Key, kv.Key, kv.Value)));
-            }
-        }
-        else manques.Add("CODE_GREFFE ou TYPE_GREFFE n'est pas dans la base du greffe.");
-        string C(string colonne) => codeGreffe.TryGetValue(colonne, out var v) ? v : "";
-        var nom = C("R_CODEGREFFE_NOM_GREFFE") is { Length: > 0 } lu ? lu : nomCatalogue;
-        var tribunal = new TribunalGreffe(code, nom, C("R_TYPEGREFFE_LIBELLE_ECRAN"), C("R_TYPEGREFFE_NOM_GREFFE_MIN"), C("R_TYPEGREFFE_NOM_TRIBUNAL_MIN"),
-                                          C("R_CODEGREFFE_VILLE"), [.. valeurs]);
+        var t = await GreffeEditions.TribunalAsync(cn, code.Length > 4 ? code[..4] : code, ct);
+        if (t is null) manques.Add($"Le greffe {code} n'a pas de ligne dans ref.Greffe (CODE_GREFFE), ou pas de ref.TypeGreffe : son tribunal n'a pas de type.");
+        else
+            valeurs.AddRange(
+            [
+                new("ref.Greffe", "Code", "Code", t.Code), new("ref.Greffe", "NomGreffe", "NomGreffe", t.NomGreffe),
+                new("ref.Greffe", "NomTribunal", "NomTribunal", t.NomTribunal), new("ref.Greffe", "Ville", "Ville", t.Ville),
+                new("ref.Greffe", "LibelleDeveloppe", "LibelleDeveloppe", t.Developpe), new("ref.Greffe", "CodePostal", "CodePostal", t.CodePostal),
+                new("ref.Greffe", "LocalitePostale", "LocalitePostale", t.LocalitePostale), new("ref.TypeGreffe", "Code", "Code", t.Type),
+                new("ref.TypeGreffe", "Libelle", "Libelle", t.TypeLibelle), new("ref.TypeGreffe", "NomGreffeMinuscule", "NomGreffeMinuscule", t.NomGreffeMin),
+                new("ref.TypeGreffe", "NomGreffeMajuscule", "NomGreffeMajuscule", t.NomGreffeMaj),
+                new("ref.TypeGreffe", "NomTribunalMinuscule", "NomTribunalMinuscule", t.NomTribunalMin),
+                new("ref.TypeGreffe", "NomTribunalMajuscule", "NomTribunalMajuscule", t.NomTribunalMaj),
+            ]);
+        var nom = t is { NomGreffe.Length: > 0 } ? t.NomGreffe : nomCatalogue;
+        var tribunal = new TribunalGreffe(code, nom, t?.TypeLibelle ?? "", t?.NomGreffeMin ?? "", t?.NomTribunalMin ?? "", t?.Ville ?? "", [.. valeurs]);
 
         // ---- Les reglages d'edition : la premiere ligne de PARAM_EDITIONS, puis ce que RIG v2 en compose.
         ReglagesEdition editions;
@@ -134,16 +125,16 @@ public static class DescriptionDuGreffe
                 string P(string colonne) => l.TryGetValue(colonne, out var v) ? v ?? "" : "";
                 var liste = ColonnesEdition.Select(c => new ValeurGreffe("PARAM_EDITIONS", c.Colonne, c.Libelle, P(c.Colonne))).ToList();
                 // RigGreffe.ParamEdition._ChargerTypeGreffe (:1702-1711) : « type + " " + de nom », meme sans type (un espace devant).
-                string Joint(string type, string deNom) => codeGreffe.Count == 0 ? "" : type + " " + deNom;
+                string Joint(string type, string deNom) => t is null ? "" : type + " " + deNom;
                 liste.AddRange(
                 [
-                    new("TYPE_GREFFE", "TypeGreffeMin", "Type du greffe", C("R_TYPEGREFFE_NOM_GREFFE_MIN")),
-                    new("TYPE_GREFFE", "TypeTribunalMin", "Type du tribunal", C("R_TYPEGREFFE_NOM_TRIBUNAL_MIN")),
-                    new("PARAM_EDITIONS", "TypeEtNomGreffeMin", "Greffe, en toutes lettres", Joint(C("R_TYPEGREFFE_NOM_GREFFE_MIN"), P("PRMED_DE_NOM_MIN"))),
-                    new("PARAM_EDITIONS", "TypeEtNomGreffeMaj", "Greffe, en capitales", Joint(C("R_TYPEGREFFE_NOM_GREFFE_MAJ"), P("PRMED_DE_NOM_MAJ"))),
-                    new("PARAM_EDITIONS", "TypeEtNomTribunalMin", "Tribunal, en toutes lettres", Joint(C("R_TYPEGREFFE_NOM_TRIBUNAL_MIN"), P("PRMED_DE_NOM_MIN"))),
-                    new("PARAM_EDITIONS", "TypeEtNomTribunalMaj", "Tribunal, en capitales", Joint(C("R_TYPEGREFFE_NOM_TRIBUNAL_MAJ"), P("PRMED_DE_NOM_MAJ"))),
-                    new("CODE_GREFFE", "TypeGTC", "Développé des éditions", C("R_CODEGREFFE_DEVELOPPE_EDIT")),
+                    new("ref.TypeGreffe", "TypeGreffeMin", "Type du greffe", t?.NomGreffeMin ?? ""),
+                    new("ref.TypeGreffe", "TypeTribunalMin", "Type du tribunal", t?.NomTribunalMin ?? ""),
+                    new("PARAM_EDITIONS", "TypeEtNomGreffeMin", "Greffe, en toutes lettres", Joint(t?.NomGreffeMin ?? "", P("PRMED_DE_NOM_MIN"))),
+                    new("PARAM_EDITIONS", "TypeEtNomGreffeMaj", "Greffe, en capitales", Joint(t?.NomGreffeMaj ?? "", P("PRMED_DE_NOM_MAJ"))),
+                    new("PARAM_EDITIONS", "TypeEtNomTribunalMin", "Tribunal, en toutes lettres", Joint(t?.NomTribunalMin ?? "", P("PRMED_DE_NOM_MIN"))),
+                    new("PARAM_EDITIONS", "TypeEtNomTribunalMaj", "Tribunal, en capitales", Joint(t?.NomTribunalMaj ?? "", P("PRMED_DE_NOM_MAJ"))),
+                    new("ref.Greffe", "TypeGTC", "Développé des éditions", t?.Developpe ?? ""),
                 ]);
                 editions = new ReglagesEdition(nombre, [.. liste],
                     nombre > 1 ? $"PARAM_EDITIONS a {nombre} lignes : la première sert aux documents (RIG v2 de même), les autres ne servent à rien." : null);
