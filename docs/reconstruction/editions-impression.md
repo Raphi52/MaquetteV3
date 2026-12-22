@@ -129,9 +129,12 @@ le réglage PaperCut est celui du lot 5 (`ReglagesTraitement.PaperCut`) ; la pr�
   produit par le moteur commun ; puis, dans « Lots », le lot LR (Emis, 3/3) relancé par « Tout réimprimer » → « Lot LR relancé (tout
   réimprimer) : 3 documents, 4 pages… », un deuxième travail réussi avec son fichier. La partie « En attente » dit « Accès refusé : Vous n'êtes
   pas autorisé à exécuter le processus 'PROC_PAPERCUT'. » (l'agent n'a pas cette fonction) sans masquer les autres. Le même parcours en sombre
-  (thème Abysses) avec trois autres éditions (4454725, 4454727, 4454736). Captures : `C:\Users\arthur.lepley\AppData\Local\Temp\lot13\`
-  `file-ouverte.png`, `file-choisie.png`, `file-imprimee-clair.png`, `lots.png`, `lot-relance-clair.png`, `attente-refusee-clair.png`,
-  `file-sombre.png`, `file-imprimee-sombre.png`, `lot-relance-sombre.png`.
+  (thème Abysses) avec trois autres éditions (4454725, 4454727, 4454736). Captures (copiées de `%TEMP%\lot13\` au lot 27) :
+  [`lot13-file-ouverte.png`](captures/lot13-file-ouverte.png), [`lot13-file-choisie.png`](captures/lot13-file-choisie.png),
+  [`lot13-file-imprimee-clair.png`](captures/lot13-file-imprimee-clair.png), [`lot13-lots.png`](captures/lot13-lots.png),
+  [`lot13-lot-relance-clair.png`](captures/lot13-lot-relance-clair.png), [`lot13-attente-refusee-clair.png`](captures/lot13-attente-refusee-clair.png),
+  [`lot13-file-sombre.png`](captures/lot13-file-sombre.png), [`lot13-file-imprimee-sombre.png`](captures/lot13-file-imprimee-sombre.png),
+  [`lot13-lot-relance-sombre.png`](captures/lot13-lot-relance-sombre.png).
 - `.\tests.ps1` complet (106 bancs, 5 008 s, sur la copie du lot) : **15 rouges, aucun venu de ce lot**. `EditionsImpressionCheck` 26/26,
   `WebVitest`, `MenuGestesCheck`, `PlanTravailCheck`, `EcransGeneresBaseCheck`, `TransverseAccueilCheck` verts ; `ParcoursCompletCheck` 171/198
   (lot 12 : 169/197), ses lignes `PROC_IMPRESSIONS` et `PROC_EDT_DIFF` vertes, les 27 rouges hors du lot (écrans Expresso, commandes web,

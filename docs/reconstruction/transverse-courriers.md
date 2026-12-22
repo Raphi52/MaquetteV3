@@ -208,7 +208,9 @@ Le lot a d'abord été prouvé sur `main` 47a925ae, puis reporté tel quel sur `
 - **Captures sur bureau caché** (`verifier-copie.ps1 -Compte arthur.lepley -Theme clair|sombre`, `RIGV3_ETAT` copié, agent de test autre que
   celui de l'utilisateur), dossier 2022B00004 ZEIT de la copie de dev, lues : la barre « Écrire » ouverte (« Courrier Divers RCS », « Envoyer
   le dossier par mail »), puis l'aperçu du PDF produit (« TRIBUNAL DE COMMERCE DE GRENOBLE », ZEIT, 3 R Blanc Fontaine 38000 GRENOBLE,
-  « Grenoble, 20/12/2026 »), en clair et en sombre.
+  « Grenoble, 20/12/2026 »), en clair et en sombre : [`lot23-03-barre-ecrire-ouverte-clair.png`](captures/lot23-03-barre-ecrire-ouverte-clair.png),
+  [`lot23-04-apercu-pdf-clair.png`](captures/lot23-04-apercu-pdf-clair.png), [`lot23-06-barre-ecrire-ouverte-sombre.png`](captures/lot23-06-barre-ecrire-ouverte-sombre.png),
+  [`lot23-07-apercu-pdf-sombre.png`](captures/lot23-07-apercu-pdf-sombre.png) (copiées de `%TEMP%\lot23-captures\` au lot 27).
 - **Base de dev remise en état** : les deux éditions écrites par les captures (4454829, 4454830) et leurs quatre documents GED retirés ; les
   préférences de l'agent de test remises à l'identique (thème, onglets). Les quatre lignes du journal des gestes (31444 à 31447) restent : le
   journal ne s'efface pas, par conception (`Base\migrations\SOC-016_gestes.sql:73-80`, SOC-016 CA04).

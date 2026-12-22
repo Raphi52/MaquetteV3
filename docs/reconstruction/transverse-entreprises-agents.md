@@ -112,20 +112,23 @@ Le 19/12, la protection des fiches Amitel retirée des postes avait rendu le ban
 Script de travail `%TEMP%\lot10-run707\ecran.ps1` (hors dépôt). La copie de dev (`rigv3_rep_RIGDEV_v3_20261204_110028` et sa commune)
 **clonée** en bases jetables, la base V2 du catalogue du clone pointée sur une base absente (la copie V2 partagée ne peut pas être
 écrite) ; le serveur et l'application **de la copie de travail**, l'application sur le bureau caché, réglages copiés (`RIGV3_ETAT`),
-agent `arthur.lepley` à qui le clone donne les trois fonctions. Captures `%TEMP%\lot10-run707\e*.png`, relues :
+agent `arthur.lepley` à qui le clone donne les trois fonctions. Captures `docs\reconstruction\captures\lot10-e*.png` (les 13 `e*.png` de
+`%TEMP%\lot10-run707\`, copiées au lot 27 : [e1](captures/lot10-e1.png), [e2](captures/lot10-e2-menu.png), [e4](captures/lot10-e4-coche.png),
+[e5](captures/lot10-e5-consequences.png), [e6](captures/lot10-e6-confirmer.png), [e9](captures/lot10-e9-coche-dissocier.png),
+[e10](captures/lot10-e10-confirmer-dissocier.png) et celles citées ci-dessous), relues :
 
 1. Menu « Dossiers RCS » → « Rapprocher des entreprises » : 49 dossiers de la copie (21 « Un seul dossier », 28 « Plusieurs dossiers »),
-   dont le vrai doublon **ELIGE** (dossier 2001 B 01278, radié) / **VINCI IMMOBILIER PROMOTION** (2011 B 00932), SIREN 339 788 309 (`e3-ecran.png`).
+   dont le vrai doublon **ELIGE** (dossier 2001 B 01278, radié) / **VINCI IMMOBILIER PROMOTION** (2011 B 00932), SIREN 339 788 309 ([`lot10-e3-ecran.png`](captures/lot10-e3-ecran.png)).
 2. ELIGE coché, « Numéro de gestion de destination » = 2011B00932, Confirmer → « Rapprocher » : « Rapprochement fait : le dossier
    2001 B 01278 et son entreprise sont rapprochés de VINCI IMMOBILIER PROMOTION (2001 B 01278, 2011 B 00932) ; l'entreprise rapprochée est
-   supprimée. » ; compteurs 19 / 30 (`e7-rapproche.png`).
+   supprimée. » ; compteurs 19 / 30 ([`lot10-e7-rapproche.png`](captures/lot10-e7-rapproche.png)).
 3. **Application fermée et relancée** (nouveau processus), recherche 339788309 : les deux dossiers sous VINCI IMMOBILIER PROMOTION,
-   « Plusieurs dossiers » (`e8-relu-apres-rapprochement.png`).
+   « Plusieurs dossiers » ([`lot10-e8-relu-apres-rapprochement.png`](captures/lot10-e8-relu-apres-rapprochement.png)).
 4. 2001 B 01278 coché, « Nouvelle identité › Dénomination » = ELIGE, Confirmer → « Dissocier » : « Dossier 2001 B 01278 dissocié : il porte
-   la nouvelle entreprise ELIGE (n° 243242). » (`e11-dissocie.png`).
+   la nouvelle entreprise ELIGE (n° 243242). » ([`lot10-e11-dissocie.png`](captures/lot10-e11-dissocie.png)).
 5. **Relancée de nouveau**, recherche 339788309 : ELIGE (2001 B 01278) et VINCI IMMOBILIER PROMOTION (2011 B 00932), deux entreprises au
-   même SIREN (`e12-relu-apres-dissociation.png`). Thème clair (porcelaine), ligne dépliée : identité (243242, PM, ELIGE, SIREN, forme AS),
-   dossier, ce qui la cite (`e13-clair-fiche.png`) ; les autres captures sont en thème sombre.
+   même SIREN ([`lot10-e12-relu-apres-dissociation.png`](captures/lot10-e12-relu-apres-dissociation.png)). Thème clair (porcelaine), ligne dépliée : identité (243242, PM, ELIGE, SIREN, forme AS),
+   dossier, ce qui la cite ([`lot10-e13-clair-fiche.png`](captures/lot10-e13-clair-fiche.png)) ; les autres captures sont en thème sombre.
 6. Journal du clone : « a supprime » 80708 puis « a cree » 243242, agent Arthur LEPLEY, écran « Rapprocher des entreprises ». La copie
    partagée est intacte (ELIGE 80708 y existe, aucune ligne `entreprise` au journal). Clones supprimés, serveur arrêté par son pid.
 

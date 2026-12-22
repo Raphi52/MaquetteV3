@@ -71,7 +71,9 @@ pas celle déjà produite ni celle en cours ; contre-épreuve rouge en retirant 
   pour « Maître Jean MANDATAIRE », canal Impression (IMP_GREFFE) ; « Envoyer » → barre « Aucun changement à enregistrer. 1 document produit. »,
   édition en `P` avec son PDF d'une page dans `GED_RIG`, geste au journal (« FSI ADMINSINTES a modifié l'édition « Certificat de faillite »
   pour Maître Jean MANDATAIRE »). Captures en clair et en sombre (prises avant le dernier remaniement du pont, qui garde l'envoi au
-  serveur même sans retouche ; ce remaniement est prouvé par `PlanTravailCheck`).
+  serveur même sans retouche ; ce remaniement est prouvé par `PlanTravailCheck`) : [`lot01-choix-clair.png`](captures/lot01-choix-clair.png),
+  [`lot01-choix-sombre.png`](captures/lot01-choix-sombre.png) (copiées de `%TEMP%\lot1-sed\` au lot 27, qui les a relues : 2022B02133
+  Bellevision, « Certificat de faillite » pour Maître Jean MANDATAIRE, IMP_GREFFE, « Aucun changement à enregistrer. 1 document produit. »).
 - Deux défauts trouvés par ce parcours et corrigés : la route exigeait `TABEDIT3`, qu'aucun rôle de RIG_DEV ne porte (→ `POOL_EDIT`) ;
   « Envoyer » sans retouche ne produisait rien (refus « Aucun changement » avant la production).
 

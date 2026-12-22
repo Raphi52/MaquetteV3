@@ -115,8 +115,10 @@ Mail\EmailModel.cs` (la signature), `RIG\EXE\Accueil\PROC_PoolEdition\OPE_POOL.c
     « En erreur : Le fichier n'a pas été trouvé. Edition : 4454788 », le message de RIG v2 (`GetPieceJointe`) ; c'est la règle, pas un défaut.
   - Deux retouches faites après ce parcours : le double point final du message d'échec, l'ancien compte rendu qui restait sous un autre document
     choisi (prouvées par la capture en sombre et par vitest).
-  Captures : `C:\Users\arthur.lepley\AppData\Local\Temp\lot14\` `facture-envoyee-clair.png`, `echec-clair.png`, `relance-refusee.png`,
-  `relance-reussie-clair.png`, `echec-sombre.png`, `relance-reussie-sombre.png`, `envoye-clair.png` (le fichier absent).
+  Captures (copiées de `%TEMP%\lot14\` au lot 27) : [`lot14-facture-envoyee-clair.png`](captures/lot14-facture-envoyee-clair.png),
+  [`lot14-echec-clair.png`](captures/lot14-echec-clair.png), [`lot14-relance-refusee.png`](captures/lot14-relance-refusee.png),
+  [`lot14-relance-reussie-clair.png`](captures/lot14-relance-reussie-clair.png), [`lot14-echec-sombre.png`](captures/lot14-echec-sombre.png),
+  [`lot14-relance-reussie-sombre.png`](captures/lot14-relance-reussie-sombre.png), [`lot14-envoye-clair.png`](captures/lot14-envoye-clair.png) (le fichier absent).
 
 ## Écarts nommés (codé comme RIG v2, à valider)
 

@@ -90,9 +90,12 @@ V2 recopiées (`v2.DEMANDE_EDITION`, `v2.DEMANDE_EDITION_SUPPRIMEE`, `v2.GED_RIG
   la réédition supprimée après confirmation, retrouvée par « Inclure les supprimées » (« Supprimée le 20/12/2026 par adminjouguet »), puis
   restaurée (n° 4454832) ; en sombre, le même document rouvert toujours pivoté, redressé de -90°, une réédition supprimée puis restaurée
   (n° 4454833). Chaque geste est au journal des gestes de la copie (« philippe adminjouguet a modifié le document de l'édition … »,
-  « a créé », « a supprimé »). Captures (clair) : `C:\Users\arthur.lepley\AppData\Local\Temp\lot12\pivot-clair.png`, `reedite-clair.png`,
-  `supprime-clair.png`, `supprimees-clair.png`, `restaure-clair.png` ; (sombre) : `ecran-sombre-1.png`, `visionneuse-sombre-1.png`,
-  `pivot-sombre.png`, `supprimees-sombre.png`, `restaure-sombre.png`.
+  « a créé », « a supprimé »). Captures (copiées de `%TEMP%\lot12\` au lot 27) — clair : [`lot12-pivot-clair.png`](captures/lot12-pivot-clair.png),
+  [`lot12-reedite-clair.png`](captures/lot12-reedite-clair.png), [`lot12-supprime-clair.png`](captures/lot12-supprime-clair.png),
+  [`lot12-supprimees-clair.png`](captures/lot12-supprimees-clair.png), [`lot12-restaure-clair.png`](captures/lot12-restaure-clair.png) ;
+  sombre : [`lot12-ecran-sombre-1.png`](captures/lot12-ecran-sombre-1.png), [`lot12-visionneuse-sombre-1.png`](captures/lot12-visionneuse-sombre-1.png),
+  [`lot12-pivot-sombre.png`](captures/lot12-pivot-sombre.png), [`lot12-supprimees-sombre.png`](captures/lot12-supprimees-sombre.png),
+  [`lot12-restaure-sombre.png`](captures/lot12-restaure-sombre.png).
 
 - `.\compiler.ps1` → **code 0** (application, serveur, écrans React).
 - `.\tests.ps1` complet (105 bancs, 23 h 10 → 0 h 31) : 19 rouges. **Deux venaient de ce lot**, corrigés et rejoués verts :

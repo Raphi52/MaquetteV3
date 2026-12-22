@@ -90,8 +90,9 @@ travail sur `127.0.0.1:5091`, puis le ménage (serveur arrêté par son pid, clo
 Application construite depuis la copie de travail, réglages **copiés** (`RIGV3_ETAT`), sans serveur (démonstration),
 onglet « Taux de TVA » ouvert : le bouton « Exporter » est à droite de la barre, après « Un dossier | Par lot », en
 clair et en sombre. Un clic passe par le vrai pont et la barre affiche « RIG n'est pas branché sur le serveur d'un
-greffe : la liste ne s'exporte pas en classeur. » Captures : `%TEMP%\lot11-tra026\clair.png`, `clair-clic-barre.png`,
-`sombre-clic-liste.png`.
+greffe : la liste ne s'exporte pas en classeur. » Captures (copiées de `%TEMP%\lot11-tra026\` au lot 27) :
+[`lot11-clair.png`](captures/lot11-clair.png), [`lot11-clair-clic-barre.png`](captures/lot11-clair-clic-barre.png),
+[`lot11-sombre-clic-liste.png`](captures/lot11-sombre-clic-liste.png).
 
 ## La suite complète (18/12/2026)
 

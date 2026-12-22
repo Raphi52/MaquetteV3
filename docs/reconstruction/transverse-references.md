@@ -135,9 +135,9 @@ postal **38320** → la commune propose **BRESSON, BRIE-ET-ANGONNES, EYBENS, HER
 38320 : choisir… ») ; EYBENS prise au clavier (flèche bas × 3, Entrée), la liste se referme, le code postal reste 38320,
 « Champs requis » passe de 2 à 3 sur 4. Rien n'est enregistré (ni « Créer » ni « Valider »). La route répond de même :
 `POST /socle/greffes/3801/references/communes {"codePostal":"38320"}` → 200, ces cinq communes avec leur code INSEE.
-Captures sous `%TEMP%\lot4-r3\captures\` :
-- clair : `05-liste-postale-clair.png`, `06-commune-choisie-clair.png` ;
-- sombre : `13-liste-postale-sombre.png`, `14-commune-choisie-sombre.png`.
+Captures (copiées de `%TEMP%\lot4-r3\captures\` dans `docs\reconstruction\captures\` au lot 27) :
+- clair : [`lot04-05-liste-postale-clair.png`](captures/lot04-05-liste-postale-clair.png), [`lot04-06-commune-choisie-clair.png`](captures/lot04-06-commune-choisie-clair.png) ;
+- sombre : [`lot04-13-liste-postale-sombre.png`](captures/lot04-13-liste-postale-sombre.png), [`lot04-14-commune-choisie-sombre.png`](captures/lot04-14-commune-choisie-sombre.png).
 GERMAIN est remis comme avant (thème « clair », ses six onglets, « Journal des ventes » actif) : ses préférences relues sur un
 serveur relancé après la fermeture ne diffèrent d'avant sur aucune clé (`germain-avant.json` / `germain-apres.json`).
 

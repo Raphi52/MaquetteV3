@@ -119,7 +119,12 @@ Chaque fois, le code sain remis → VERT.
 ## Preuve sur la copie de dev (18/12/2026)
 
 `.\verifier-copie.ps1 -Compte arthur.lepley` (serveur de la copie de travail sur `127.0.0.1:5101`, migrations jouées sur
-les bases de dev, application sur le bureau caché, réglages copiés) ; captures sous `%TEMP%\lot3-accueil\captures\`.
+les bases de dev, application sur le bureau caché, réglages copiés) ; captures `docs\reconstruction\captures\lot03-*.png` (copiées de
+`%TEMP%\lot3-accueil\captures\` au lot 27) : [1](captures/lot03-1-accueil.png), [2](captures/lot03-2-accueil.png),
+[3](captures/lot03-3-cloche.png), [4](captures/lot03-4-cloche.png), [5](captures/lot03-5-ajouter.png), [6](captures/lot03-6-performance.png),
+[7](captures/lot03-7-cloche.png), [8](captures/lot03-8-lue.png), [9](captures/lot03-9-traitee.png), [10](captures/lot03-10-relue.png),
+[11](captures/lot03-11-reglages.png), [12](captures/lot03-12-ancien.png), [13](captures/lot03-13-ancien.png), [14](captures/lot03-14-menu.png),
+[15](captures/lot03-15-retour.png).
 La copie de RIG_DEV (`rigv3_rep_RIGDEV_v3_20261204_110028`) n'avait aucune alerte d'agent (RIG_DEV non plus) : deux ont été
 déposées pour `arthur.lepley` (IdV2 275), une erreur et un avertissement, comme le ferait une actualité de livraison.
 

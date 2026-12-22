@@ -124,8 +124,10 @@ document), `PROC_GED_LIER_DJ\PROC_GED_LIER_DJ.cs` et `ETP_DJ_LINK_DOC\OPE_DJ_LIN
     (« a créé le contrôle du stockage des documents », famille `document-ged`).
   - Un fait des données vu en chemin : dans la copie de RIG_DEV, 2 592 des 2 827 documents d'éditions de `GED_RIG` n'ont plus que leur GUID
     VidiGED, **sans nom de base** (`GDRG_BASE_VIDIGED` vide) : le contrôle les nomme « base inconnue ». C'est la donnée, pas un défaut.
-  Captures : `C:\Users\arthur.lepley\AppData\Local\Temp\lot15\captures\` `gedjud1.png` (la liste, le certificat en tête), `gedjud2.png`
-  (l'affaire 2025RJ0445), `gedjud3-ouvert.png` (le PDF ouvert), `controle1.png`, `controle2-reprise.png`, `controle3-anomalies.png`. Non fait : les
+  Captures (copiées de `%TEMP%\lot15\captures\` au lot 27) : [`lot15-gedjud1.png`](captures/lot15-gedjud1.png) (la liste, le certificat
+  en tête), [`lot15-gedjud2.png`](captures/lot15-gedjud2.png) (l'affaire 2025RJ0445), [`lot15-gedjud3-ouvert.png`](captures/lot15-gedjud3-ouvert.png)
+  (le PDF ouvert), [`lot15-controle1.png`](captures/lot15-controle1.png), [`lot15-controle2-reprise.png`](captures/lot15-controle2-reprise.png),
+  [`lot15-controle3-anomalies.png`](captures/lot15-controle3-anomalies.png). Non fait : les
   captures en sombre (les deux écrans existaient déjà ; le thème n'est pas touché).
 
 ## Écarts nommés (codé comme RIG v2, à valider)
