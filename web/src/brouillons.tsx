@@ -282,11 +282,6 @@ export class SaisieDeLEcran {
     this.prevenir()
   }
 
-  /** Les cles des brouillons a finir. */
-  cles(): string[] {
-    return [...this.brouillons].filter(([, b]) => !b.fini && b.commence(b.valeur as never)).map(([cle]) => cle)
-  }
-
   /** L'agent vient de toucher ce champ (Procedure.tsx, au passage de chaque frappe). */
   saisir(cible: Element): void {
     if (cible.closest(SAISIE_TENUE) || (cible.closest(HORS_SAISIE) && !cible.closest(ZONE_DE_SAISIE))) return

@@ -108,7 +108,7 @@ describe('useBrouillon', () => {
     rerender(monter(null))
     rerender(monter('A'))
     expect(champ().value).toBe('pour A')
-    expect(saisie.cles()).toEqual(['A'])
+    expect(saisie.enCours()).toBe(true)
     fireEvent.change(champ(), { target: { value: '' } })
     expect(saisie.enCours()).toBe(false)
   })

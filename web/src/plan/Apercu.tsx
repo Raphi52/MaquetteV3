@@ -5,7 +5,7 @@
 // liste les fenetres ouvertes.
 
 import { Fragment, useState } from 'react'
-import { useBrouillon } from '../brouillons'
+import { useBrouillon, useRepere } from '../brouillons'
 import { ApercuKbis } from '../composants/ApercuKbis'
 import { AvisGreffe } from '../composants/AvisGreffe'
 import { ExtraitNational } from '../composants/ExtraitNational'
@@ -22,29 +22,40 @@ export interface PieceApercue {
 /** Avant validation, seule la pièce de cette commande peut être corrigée. Aucun accès aux sorties du dossier. */
 export function ApercuCommande({ piece, plan }: { piece: PieceApercue; plan: GestePlan }) {
   const { commande, maquette, titre, vue, controle } = piece
-  const [brouillon, modifier] = useBrouillon<string[] | null>(`pièce ${commande} ${maquette}`, null)
+  // Les seuls textes changes, avec celui qu'ils remplacaient : ils se reposent sur la piece relue.
+  const [corrections, corriger] = useBrouillon<Record<string, { avant: string; apres: string }>>(`pièce ${commande} ${maquette}`, {})
+  const [ouverte, ouvrir] = useRepere(`pièce ${commande} ${maquette} ouverte`, false)
+  const lus = vue.textes
+  const brouillon = lus && (ouverte || Object.keys(corrections).length > 0) ? lus.map((t, i) => corrections[i]?.apres ?? t) : null
+  const changes = lus?.flatMap((t, i) => (corrections[i] && corrections[i].avant !== t ? [i + 1] : [])) ?? []
+  const finir = () => { corriger({}); ouvrir(false) }
+  const modifier = (i: number, apres: string) => corriger(({ [i]: ancienne, ...autres }) => {
+    const avant = ancienne?.avant ?? lus![i]!
+    return apres === lus![i] ? autres : { ...autres, [i]: { avant, apres } }
+  })
   const agir = (nom: string) => plan(nom, { commande, maquette })
   const securite = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">`
   return (
     <section className="rig-tcw__panneau rig-panneau" aria-label={titre}>
       <div className="rig-tcw__panneau-haut">
         <div className="rig-tcw__panneau-tete">
-          <button type="button" className="rig-tcw__doc" onClick={() => { modifier(null); agir('editionFermer') }}>{brouillon || controle ? 'Annuler' : 'Retour à la commande'}</button>
+          <button type="button" className="rig-tcw__doc" onClick={() => { finir(); agir('editionFermer') }}>{brouillon || controle ? 'Annuler' : 'Retour à la commande'}</button>
           <span className="rig-tcw__espace" />
           {brouillon ? <button className="rig-bouton rig-bouton--fort" disabled={brouillon.some(t => !t.trim())}
-            onClick={() => { modifier(null); plan('editionControler', { commande, maquette, version: vue.version, textes: brouillon }) }}>Contrôler le résultat</button>
-            : vue.textes && <button className="rig-bouton" onClick={() => modifier(vue.textes!)}>Éditer</button>}
+            onClick={() => { finir(); plan('editionControler', { commande, maquette, version: vue.version, textes: brouillon }) }}>Contrôler le résultat</button>
+            : lus && <button className="rig-bouton" onClick={() => ouvrir(true)}>Éditer</button>}
           {controle && !brouillon && <button className="rig-bouton rig-bouton--fort" onClick={() => agir('editionConserver')}>Conserver la correction</button>}
         </div>
         <div className="rig-tcw__titre">{titre}</div>
         <div className="rig-guide__source">{brouillon ? 'Correction de cette pièce uniquement' : controle ? 'Aperçu corrigé' : 'Aperçu avant validation'}</div>
       </div>
+      {changes.length > 0 && <div role="alert" className="rig-tcw__detail">La pièce a changé depuis votre saisie (texte {changes.join(', ')}) : relisez-la avant de la contrôler.</div>}
       {vue.refus && <div role="alert" className="rig-tcw__detail">{vue.refus}</div>}
       {vue.html && <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: 12 }}>
         {brouillon && <div style={{ width: '42%', overflow: 'auto', padding: 8 }}>
           {brouillon.map((t, i) => <label key={i} style={{ display: 'block', marginBottom: 8 }}>Texte {i + 1}
             <textarea className="rig-champ" style={{ width: '100%', minHeight: '6em', resize: 'vertical' }}
-              value={t} onChange={ev => modifier(brouillon.map((v, j) => i === j ? ev.target.value : v))} />
+              value={t} onChange={ev => modifier(i, ev.target.value)} />
           </label>)}
         </div>}
         <iframe title={titre} sandbox="" referrerPolicy="no-referrer" style={{ flex: 1, minWidth: 0, border: 0, background: 'Canvas', colorScheme: 'light' }}

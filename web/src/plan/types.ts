@@ -59,6 +59,8 @@ export interface EcritureCourrierVue {
   courriel: string
   modeleCourriel: string
   modelesCourriel: ModeleCourrielEdition[]
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
 }
 
 // ---- La palette Ctrl K (Metier/RecherchePalette.cs, Pont/PlanTravailPalette.cs) ----
@@ -651,6 +653,8 @@ export interface LienDefautVue {
 }
 
 export interface TacheVue {
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
   code: string
   titre: string
   toutLeDossier: boolean
@@ -815,6 +819,8 @@ export interface EnvoiMailVue {
   corps: string
   destinataire: string
   peutEnvoyer: boolean
+  /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
+  reprise?: string | null
 }
 export interface NouveauVue { cible: string, natures: NatureVue[] }
 export interface NatureVue { code: string, titre: string, extension: string }

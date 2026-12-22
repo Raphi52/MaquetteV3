@@ -9,7 +9,7 @@
 // Les ecrans de src/ecrans/ sont montes DIRECTEMENT par l'aiguillage
 // (src/plan/Aiguillage.tsx), sans plus repasser par leurs coquilles .razor.
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Accueil } from './Accueil'
 import { BarreJarvitel } from './BarreJarvitel'
 import { BarreRig } from './BarreRig'
@@ -23,6 +23,8 @@ import { appeler } from '../pont'
 import { Procedure } from '../plan/Procedure'
 import { SaisieCourante, SaisieDeLEcran } from '../brouillons'
 import { ecranNeuf, garderEcrans, type EcranGarde } from '../plan/ecransGardes'
+import { RepartirAVide } from '../plan/Reprise'
+import { AFFAIRE, SIGNALEMENT, SaisiesAnnexes } from '../plan/saisiesAnnexes'
 import { DepotSaisies } from '../saisies'
 import type { GestePlan, VueApplication } from '../plan/types'
 import { Visionneuse } from '../plan/Visionneuse'
@@ -133,17 +135,22 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
     }
     redessiner()
   }, [depot])
+  // Ce qui est commence dans une affaire (le Fil) revient avec elle ; la phrase de « Signaler un défaut », avec sa boite (saisiesAnnexes.ts).
+  const annexes = useMemo(() => new SaisiesAnnexes(depot), [depot])
+  const affaire = v.dossier?.numero ?? null
+  const affaireMontree = useRef(affaire)
+  affaireMontree.current = affaire
+  const repartirAnnexe = (ecran: string, contexte: string) => () => { annexes.oublier(ecran, contexte); redessiner() }
   // Une autre fenetre, ou le serveur revenu d'une panne : l'ecran d'ici qui n'a rien commence reprend ce qui est garde.
   useEffect(() => depot?.ecouter((c) => {
+    if (annexes.changee(c.ecran, c.contexte, c.quoi, c.refus, c.ecran === AFFAIRE && c.contexte === affaireMontree.current)) redessiner()
     const g = ecrans.current.find((x) => x.proc.code === c.ecran && x.contexte === c.contexte)
     if (!g) return
     if (c.quoi === 'jugee') { g.saisie.juger(c.refus); return }
     if (g.ouvert && (g.saisie.enCours() || c.quoi === 'effacee')) return
     ecrans.current = ecrans.current.filter((x) => x !== g)
     redessiner()
-  }), [depot])
-  // Ce qui est commence dans une affaire (le Fil), range par code d'onglet : il revient avec elle.
-  const [affaires] = useState(() => new SaisieDeLEcran())
+  }), [annexes, depot])
 
   // Le C# sait quels onglets portent une saisie en cours : il ne les sort pas dans une autre fenetre, dont la page neuve ne l'aurait pas
   // (Pont/PlanTravail.cs, DetacherOnglet), et garde la fenetre d'un onglet sorti qui en porte une (FenetreVue). Une saisie gardee en entier
@@ -153,12 +160,12 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
   const annoncer = useCallback(() => {
     const codes = [...new Set([
       ...ecrans.current.filter((g) => g.ouvert && g.saisie.enCours() && !(depot && g.saisie.entiere())).map((g) => g.proc.code),
-      ...affaires.cles().map((cle) => cle.split('\u0000')[0]!),
+      ...annexes.affairesRetenues().map((numero) => 'AFFAIRE:' + numero),
     ])].sort()
     if (codes.join() === annoncees.current) return
     annoncees.current = codes.join()
     gestePlan('saisiesEnCours', codes)
-  }, [affaires, depot, gestePlan])
+  }, [annexes, depot, gestePlan])
   // Chaque changement part au C#, qui le retient aussitot et le groupe (Pont/SaisiesServeur.cs). Une fois par tour de boucle : un geste qui
   // change plusieurs brouillons n'en depose que le resultat.
   const aDeposer = useRef(new Set<EcranGarde>())
@@ -173,13 +180,14 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
   }, [depot])
   const suivis = ouverts.map((g) => g.id).join()
   useEffect(() => {
+    annexes.surChangement = annoncer
     annoncer()
-    const fins = [affaires.abonner(annoncer), ...ecrans.current.map((g) => {
+    const fins = ecrans.current.map((g) => {
       deposer(g)   // un ecran a pu commencer sa saisie en se montant, avant cette ecoute
       return g.saisie.abonner(() => { deposer(g); annoncer() })
-    })]
+    })
     return () => { for (const fin of fins) fin() }
-  }, [annoncer, deposer, affaires, suivis])
+  }, [annoncer, deposer, annexes, suivis])
 
   return (
     <div data-rig-theme={v.theme}
@@ -208,12 +216,12 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
       ))}
       {/* VISIONNEUSE DOCUMENTAIRE (esprit VGED) */}
       {/* Les raccourcis d'une lettre de l'affaire ne jouent que si rien n'est ouvert par-dessus. */}
-      {v.dossier && (
-        <SaisieCourante.Provider value={affaires}>
+      {v.dossier && (!saisies || depot) && (
+        <SaisieCourante.Provider value={annexes.de(AFFAIRE, v.dossier.numero)}><RepartirAVide.Provider value={repartirAnnexe(AFFAIRE, v.dossier.numero)}>
           <Visionneuse dossier={v.dossier} pagination={v.pagination} defilement={v.defilement}
                        defilementJoue={defilementJoue} plan={gestePlan}
                        clavier={!(v.palette || v.impression || v.envoiMail || v.nouveau || v.menuNoeud || v.ecritureCourrier)} />
-        </SaisieCourante.Provider>
+        </RepartirAVide.Provider></SaisieCourante.Provider>
       )}
       {v.impression && <Impression vue={v.impression} plan={gestePlan} />}
       {v.envoiMail && <EnvoiMail vue={v.envoiMail} plan={gestePlan} />}
@@ -223,7 +231,9 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
       {/* LA PALETTE Ctrl K, par-dessus tout le reste (sauf accrochee a la barre de l'accueil). */}
       {v.palette && !(v.palette.ancree && v.accueil) && <Palette vue={v.palette} plan={gestePlan} />}
       {/* SIGNALER UN DEFAUT (SOC-022 CA06) : fermee tant que l'agent ne l'ouvre pas, dans chaque fenetre. */}
-      <SignalementDefaut ecran={ecranOuvert} />
+      <SaisieCourante.Provider value={annexes.de(SIGNALEMENT, '')}><RepartirAVide.Provider value={repartirAnnexe(SIGNALEMENT, '')}>
+        <SignalementDefaut ecran={ecranOuvert} />
+      </RepartirAVide.Provider></SaisieCourante.Provider>
     </div>
   )
 }
