@@ -347,8 +347,8 @@ describe('EcranCommandesWeb', () => {
       .toEqual(['rig-lm-tete rig-panneau', 'rig-tcw__bandeau rig-panneau', 'rig-tcw__scene', 'rig-tcw__etiquettes rig-panneau'])
     expect([...container.querySelector('.rig-tcw__bandeau')!.children].map((e) => e.className))
       .toEqual(['rig-tcw__tuiles', 'rig-tcw__espace', 'rig-tcw__automate'])
-    // « Ctrl K » au bout de la pilule, comme la maquette ; la barre pose deja le curseur a ce raccourci.
-    expect(container.querySelector('.rig-lm-tete .rig-tcw__touche')!.textContent).toBe('Ctrl K')
+    // Pas de badge « Ctrl K » dans la pilule (conv-3077) ; le raccourci, lui, y pose toujours le curseur (test plus bas).
+    expect(container.querySelector('.rig-lm-tete')!.textContent).not.toContain('Ctrl')
     expect(container.querySelector('.rig-proue')).toBeNull()
     expect(container.textContent).not.toContain('commandes à traiter')
   })

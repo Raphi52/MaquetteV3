@@ -1204,8 +1204,6 @@ export function EcranCommandesWeb({ dossier = null }: ProprietesEcranCommandesWe
                     infobulle: 'Tapez ce que vous avez : n° de commande ou de suivi, SIREN ou SIRET, dénomination ; un morceau suffit, en chiffres comme en lettres.\n'
                       + '"mots exacts" : ces mots entiers, dans cet ordre.\n' + "a + b : les deux exigés, dans n'importe quel ordre.",
                   }}>
-        {/* Le raccourci de la barre, dit comme sur la maquette 6 (BarreListe pose deja le curseur dans le champ a Ctrl K). */}
-        <kbd className="rig-lm-touche rig-tcw__touche" aria-hidden="true">Ctrl K</kbd>
         <button type="button" title={vue.resumeCriteres} aria-expanded={vue.rechercheOuverte} onClick={() => geste('Basculer', 'RechercheOuverte')}
                 className={`rig-lm-outil rig-lm-criteres${vue.rechercheOuverte || vue.rechercheAffinee ? ' rig-lm-criteres--ouvert' : ''}`}>
           {Filtrer}

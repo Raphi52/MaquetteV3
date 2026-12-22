@@ -51,7 +51,7 @@ public sealed record DemandeAccueil(string Quoi, string Valeur = "", AlerteGreff
     public const string OuvrirCode = "ouvrirCode";
     public const string OuvrirAlerte = "ouvrirAlerte";
     public const string OuvrirNumero = "ouvrirNumero";
-    /// <summary>La barre de recherche ou sa pastille « Ctrl K » : ouvrir la palette
+    /// <summary>La barre de recherche : ouvrir la palette
     /// (Pont/PlanTravailPalette.cs), avec ce qui y a deja ete tape.</summary>
     public const string OuvrirPalette = "ouvrirPalette";
     public const string LoginChange = "loginChange";

@@ -3838,11 +3838,8 @@
    ete retire le 19/11/2026 (conv-2010) : les tuiles donnent deja ces chiffres. --- */
 .rig-tcw > .rig-lm-tete { margin: 0; }
 
-/* La recherche, en pilule de verre (maquette 6), « Ctrl K » au bout. */
+/* La recherche, en pilule de verre (maquette 6). */
 .rig-tcw > .rig-lm-tete { border-radius: 999px; }
-/* Specificite : .rig-lm-tete en tete passe devant .rig-lm-touche (rig-listes.css, charge apres, en chasse fixe). */
-.rig-lm-tete .rig-tcw__touche { flex: none; margin: 0; padding: 4px 11px; border-radius: 999px; font: 12px var(--rig-font); color: var(--rig-texte-3);
-  background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
 /* La provenance (demonstration, panne de la base : provenance.tsx) est hors de la liste, sous la recherche : a nu, elle tombait sur
    la peinture et ne se lisait plus. Elle prend le verre du bandeau (EcranCommandesWeb.tsx la pose en panneau). La marge haute de
    rig-listes.css (charge apres) s'efface : l'ecart vient deja du gap de .rig-tcw. */
