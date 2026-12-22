@@ -154,7 +154,7 @@ contient: de VOYAGE Elsa
 contient: évènement ITRCA ;
 contient: notification au greffe d'origine
 controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation, '|', CONVERT(char(10), d.DatePremiereImmatriculation, 23), '|', CONVERT(int, d.EstAutoEntrepreneur), '|', (SELECT COUNT(*) FROM v2.ACTIVITE WHERE ACTVT_ID_DSRCS = d.Id), '|', (SELECT COUNT(*) FROM v2.CASIER_JUDICIAIRE WHERE CSRJD_ID_ACTRC = 9030003)) FROM v2.DEMANDE AS m JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS WHERE m.DMND_ID_DMND = 9030003 => A1|T|2020-09-05|1|0|0
-controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', a.Localite, ':', ISNULL(e.ETBLS_CODE_GREFFE, '-'), ':', ISNULL(e.ETBLS_NIC, '-'), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-')), '|') WITHIN GROUP (ORDER BY e.ETBLS_TYPE_ADRESSE) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_ID_DMND = 9030003 => AEPP:100001:LA ROCHELLE:1704:-:T|EPP:1:MONTAUD:9201:00027:-
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, ':', e.ETBLS_NUM_ORDRE, ':', a.Localite, ':', ISNULL(e.ETBLS_CODE_GREFFE, '-'), ':', ISNULL(e.ETBLS_NIC, '-'), ':', ISNULL(e.ETBLS_ETAT_ETBLS_CFE, '-')), '|') WITHIN GROUP (ORDER BY e.ETBLS_TYPE_ADRESSE) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS JOIN v2.DEMANDE AS m ON m.DMND_ID_DSRCS = e.ETBLS_ID_DSRCS WHERE m.DMND_ID_DMND = 9030003 => AEPP:100001:LA ROCHELLE:1704:00019:T|EPP:1:MONTAUD:9201:00027:-
 controle: SELECT CONCAT(e.TypeEvenement, '|', e.Texte, '|', o.TypeMention, '|', CONVERT(int, o.EstDiffusable)) FROM rcs.EvenementRegistre AS e JOIN rcs.Mention AS o ON o.IdAction = e.IdAction WHERE e.IdAction = 9030003 => ITRCA|Immatriculation principale d'une personne physique suite à transfert du 18/11/2026|ITRCA|1
 controle: SELECT (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-')), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = f.FACTU_NUM_DEMANDE) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = 'D2690300003' => 26-RCIPP:[PP VOYAGE-DEPART ],832:-
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE, ':', l.LGEDT_NOMBRE, ':', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030003 => EFORMA1_1_IMP:1:1:1,FACT_3_IMP:2:1:1,KBISXML_1_PDF:3:1:1,ANOTIF_1_IMP:6:1:0
@@ -207,6 +207,7 @@ controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN DateRadiation IS NULL THEN 
 #    RD2) de l'attestation ACONJ et son article 26-52, dus même par un micro-entrepreneur ; le certificat de dépôt ; l'évènement ACONJ au rang 2 ; le
 #    domiciliataire et son SIREN sur l'établissement ; le texte de la mention ICRE (CODE_MENTION, jetons remplacés) puis l'observation AIRM saisie.
 geste: Creer
+valeur: Demande reçue › Date d'arrivée = 2026-11-30
 valeur: Dossier RCS › SIREN = 903000065
 valeur: Dossier RCS › Micro-entrepreneur = true
 valeur: Commerçant › Civilité = MME
