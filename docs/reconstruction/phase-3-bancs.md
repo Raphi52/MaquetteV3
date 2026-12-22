@@ -450,3 +450,26 @@ diligences RCS, laissés tels quels. Réimport, captures et détail : `phase-3-b
 (rouge au lot 38), `LecturesV2Check`, `EcransGeneresBaseCheck` (rouge au lot 38) et les 10 `Transverse*`. **2 rouges**, pour des causes
 hors de ce plan : `ParcoursCompletCheck` (les 27 du lot 38) et `EditionsCheck` (353 : 275 copie partielle, 14 poste, 64 comparaisons ;
 bilan § 1.5). `SocleIdentiteCheck` n'a pas été rejoué ; il reste rouge jusqu'au choix A/B/C du compte VidiGED (plus haut).
+
+## Passe 5 — la suite complète sur l'état final de `main` (lot 45, 22/12/2026)
+
+`.\tests.ps1` complet rejoué sur `main` **6afe2d88** (lots 39 à 44 dedans), banc par banc avec les commandes de `tests.ps1`, seul sur le
+SQL de dev, 17:05-19:50 : **code 1, 12 bancs rouges sur 114** (102 verts), `WebVitest` 2 444 tests et `NodeOutils` 22 tests verts,
+`.\compiler.ps1` code 0. Le tableau des rouges, leur cause prouvée et qui peut la lever est dans `phase-3-bilan.md` § 1.3 ; il remplace
+celui de la passe 3 pour tout banc qu'il nomme. Ce qui change depuis la passe 3 (lot 38, 13 rouges) :
+
+- **Levés** : `AnalyseDcaJarvitelCheck` (copie de dev réimportée, passe 4), `EcransGeneresBaseCheck` (`PROC_RCS_RAPP`, lot 39) et
+  `LecturesV2Check` (lots 41 et 44).
+- **Nouveaux, hors de ce plan** :
+  - `FenetreVueCheck` (2 échecs). La session Windows du poste était déconnectée : un seul écran de remplacement, large de 540 px. La
+    fenêtre du banc, large de 820 px, y est retaillée (`Metier\PlacementDocument.cs:94`). Aucun fichier de ce chemin n'a changé depuis
+    9d292089, où le banc était vert. Qui : arthur.lepley, rejouer session ouverte.
+  - `ImportCheck` (1 échec). Le contrôle N, ajouté par 3c118957 (R. VILAIN), dépend de la seconde où il tombe. Deux instantanés pris
+    dans la même seconde portent le même nom (`Serveur\Recopie\Instantane.cs:45`), et le banc relit l'état par ce nom
+    (`tests\ImportCheck\Program.cs:737`). Rejoué seul deux fois : un vert, un rouge, avec les lignes du journal qui le prouvent.
+    **À l'attention de R. VILAIN** : relire l'état par l'`Id` de la ligne que le banc insère.
+- **Les 10 autres**, comparés ligne à ligne : mêmes lignes et même cause qu'aux lots 38 ou 42. `SocleSupervisionCheck` nomme
+  désormais `MoteurImport.cs:217` au lieu de `:213`, parce que 3c118957 a ajouté 4 lignes au-dessus du même `catch` (110c2d4a).
+- **Rien de ce plan à corriger** : aucun rouge n'est causé par le code des lots 1 à 44 ; aucune assertion ni aucun plafond touché.
+- **Effet sur la copie de dev partagée** : aucun. `AnalyseDcaStockageCheck` est vert (75 contrôles) et n'y a rien joué : aucune
+  migration n'attendait.

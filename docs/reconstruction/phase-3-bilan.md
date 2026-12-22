@@ -1,4 +1,4 @@
-# Phase 3 — bilan : verdict, suite complète, mesure, parcours (réécrit au lot 38, mis à jour au lot 42)
+# Phase 3 — bilan : verdict, suite complète, mesure, parcours (réécrit au lot 38, mis à jour aux lots 42 et 45)
 
 Plan « Reconstruction de RIG — phase 3 : socle commun des métiers et documents » (`plan-78e3a1ea`, fil chef `conv-892`), poste
 d'arthur.lepley. Écrit au lot 18 (21/12/2026), repris aux lots 27 et 31, **réécrit d'un seul tenant au lot 38** (fil `conv-958`,
@@ -14,40 +14,81 @@ la copie de dev partagée ne se migre plus à moitié, et elle est réimportée 
 (§ 1.5) ; TRA-015 est faite sur des bancs verts (§ 2) ; 10 captures (§ 5) ; le reste sous le but (§ 6). La suite complète n'a pas été
 rejouée au lot 42 : pour un banc qu'il ne rejoue pas, l'état est celui du lot 38 (§ 1.3).
 
+**Mis à jour au lot 45** (fil `conv-971`, 22/12/2026, 17:05-19:51) : **la suite complète est rejouée en entier sur `main` 6afe2d88**,
+l'état final du plan (lots 39 à 44 dedans ; `main` a 10 commits d'avance sur `origin/main` et 0 de retard), dans la copie
+`run-9c4b1ae08dfd-1`, partie de 6afe2d88 sans aucun changement de code. Le § 1 (comment elle a été jouée, totaux, tableau des rouges)
+et le verdict ci-dessous sont à cet état ; les § 1.2, 1.4 et 1.5 gardent l'historique des lots 38 et 42.
+
 ## Verdict : partiel
 
 **Tenu**
-- `.\compiler.ps1` : **code 0** (application, serveur, écrans React) sur 9d292089 (10:49), puis sur f709366d avec les corrections du § 1.4 (13:38).
-- `.\tests.ps1` complet **rejoué en entier** sur 9d292089 : 114 bancs .NET, `WebVitest`, `NodeOutils`, seul sur le SQL de dev (§ 1.1).
-  **Code 1 : 13 bancs rouges sur 114** (101 verts) ; `WebVitest` **2 320 tests, code 0** ; `NodeOutils` **22 tests, code 0**. Chaque rouge a sa
-  cause prouvée et le nom de qui peut la lever (§ 1.3).
+- `.\compiler.ps1` : **code 0** (application, serveur, écrans React) sur 6afe2d88 (lot 45, 19:51) ; avant : sur 9d292089 (lot 38, 10:49),
+  sur f709366d avec les corrections du § 1.4 (13:38), sur d5774f95 (lot 42, 16:44).
+- `.\tests.ps1` complet **rejoué en entier** sur **6afe2d88** (lot 45) : 114 bancs .NET, `WebVitest`, `NodeOutils`, seul sur le SQL de dev
+  (§ 1.1). **Code 1 : 12 bancs rouges sur 114** (102 verts) ; `WebVitest` **2 444 tests, code 0** ; `NodeOutils` **22 tests, code 0**. Chaque
+  rouge a sa cause prouvée et le nom de qui peut la lever (§ 1.3). **Aucun n'est causé par le code de ce plan** : rien n'était à corriger.
+- Depuis le lot 38 (13 rouges sur 9d292089) : **3 levés**, `AnalyseDcaJarvitelCheck`, `EcransGeneresBaseCheck` et `LecturesV2Check` ;
+  **2 nouveaux, hors de ce plan, causes prouvées** : `FenetreVueCheck` (la session Windows du poste est déconnectée, écran de 540 px de
+  large) et `ImportCheck` (contrôle de 3c118957, R. VILAIN, qui dépend de la seconde où il tombe : rouge dans la suite, puis un vert et un rouge rejoué seul) ;
+  les 10 autres sont ceux du lot 38, avec la même cause (§ 1.3).
 - **Deux rouges venaient d'une erreur de ce plan** — un jeu et une sonde de banc restés sur l'ancien modèle aux réunions d'origin des lots 32
-  et 37 : **corrigés ici**, bancs rejoués, lignes vertes (§ 1.4). **Les deux rouges qui touchaient encore du code de ce plan sont levés** :
+  et 37 : **corrigés au lot 38**, bancs rejoués, lignes vertes (§ 1.4). **Les deux rouges qui touchaient encore du code de ce plan sont levés** :
   `LecturesV2Check` (lectures inscrites avec leur commit, aucun plafond monté : lots 41 et 44) et la ligne PROC_RCS_RAPP
-  d'`EcransGeneresBaseCheck` (rapprochement porté sur `rcs.Personne` et `rcs.Identite` : lot 39) ; verts au rejeu du lot 42 (§ 1.5).
-- EditionsCheck et EchangesCheck rejoués seuls puis dans la suite, comptes avant/après et cause de chaque famille d'échecs (§ 1.2).
+  d'`EcransGeneresBaseCheck` (rapprochement porté sur `rcs.Personne` et `rcs.Identite` : lot 39) ; verts au rejeu du lot 42 et **dans la
+  suite du lot 45**.
+- EditionsCheck et EchangesCheck rejoués seuls puis dans la suite, comptes avant/après et cause de chaque famille d'échecs (§ 1.2) ;
+  au lot 45, les mêmes lignes qu'au lot 42 (EditionsCheck, 353) et qu'au lot 38 (EchangesCheck, 5).
 - Mesure : `python -I docs\reconstruction\phase-3-mesure.py` → **code 1** : 46 stories, **44 faites**, 2 restantes (SED-012, SED-014) ;
-  **256 critères déclarés, 256 cités** par un banc ; TRA-015 est faite sur des bancs verts depuis le lot 39 (§ 2) ; même résultat au lot 42. Le script
-  ne lit plus les binaires des bancs (`binverif`), même résultat (§ 2).
+  **256 critères déclarés, 256 cités** par un banc ; TRA-015 est faite sur des bancs verts depuis le lot 39 (§ 2) ; même résultat aux lots 42
+  et 45 (6afe2d88). Le script ne lit plus les binaires des bancs (`binverif`), même résultat (§ 2).
 - Lots 32 à 37 (réunion d'origin, modèle `sed`/`tra`, identité du greffe, heure du greffe, verrous, étiquettes) livrés avec leurs preuves
   (§ 3) ; parcours de bout en bout joué à l'écran (lots 18, 24, 31 ; § 4) ; 176 captures de ce plan au dépôt, toutes citées (§ 5).
 - **La copie de dev partagée est prête à l'emploi** (lot 42, § 1.5) : `rcs.Personne` 11 564, `rcs.Identite` 11 578, `rcs.Adresse`
   61 642, `rcs.ReglageDiligence` 228 ; `ref.DateTravail` 12 lignes, avec les 7 libellés que porte RIG_DEV ; l'outil d'import en contrôle
   seul : `ref` sans écart, entreprises, adresses et personnes sans écart. Le banc qui la défaisait (`AnalyseDcaStockageCheck`) ne joue
-  plus que sa migration : rouge prouvé avec l'ancien code, refus puis jumeau vert avec le nouveau.
+  plus que sa migration : rouge prouvé avec l'ancien code, refus puis jumeau vert avec le nouveau. Dans la suite du lot 45, il est vert
+  (75 contrôles) : aucune autre migration n'attendait sur la copie partagée, il n'y a rien joué.
 
 **Non tenu**
-- `.\tests.ps1` à 0. Les 13 rouges viennent de la copie de dev partagée, d'évolutions de RIG v2 non reprises, de commits et bancs d'origin
-  (R. VILAIN), du poste, ou d'une décision à prendre (§ 1.3). Au rejeu du lot 42 (16 bancs nommés par le chef, § 1.5), 3 de ces 13
-  sont verts (`AnalyseDcaJarvitelCheck`, `EcransGeneresBaseCheck`, `LecturesV2Check`) ; `EditionsCheck` et `ParcoursCompletCheck`
-  restent rouges, pour des causes hors de ce plan ; les 8 autres n'ont pas été rejoués.
+- `.\tests.ps1` à 0. Les 12 rouges du lot 45 viennent de la copie de dev partagée et du poste (arthur.lepley), d'évolutions de RIG v2 non
+  reprises et de commits et bancs d'origin (R. VILAIN), de la procédure `GENERER_NUMERO` de RIG_DEV (DBA d'Amitel), du choix du compte
+  VidiGED (R. VILAIN et arthur.lepley), d'écrans d'autres plans (lots Expresso, plan-2e5c5f29) et du carnet absent (§ 1.3).
 - L'import « seulement les nouveaux » de `donnees-dev.ps1` laisse des trous dans une copie déjà importée (une colonne remise, des
   lignes ajoutées) : réparé pour `ref.DateTravail` au lot 42, 21 écarts restent (§ 1.5, § 6).
 - SED-012 et SED-014 : aucun critère, aucun lot, aucun banc ; le carnet `R\carnet` est absent de ce poste (§ 2, § 6).
 
-## 1. La suite complète (lot 38)
+## 1. La suite complète (lot 45, sur 6afe2d88 ; historique des lots 38 et 42)
 
 ### 1.1 Comment elle a été jouée
+
+**Lot 45, sur `main` 6afe2d88** (22/12/2026, 17:05-19:50), comme au lot 38 :
+
+- Par `%TEMP%\lot45\partie.ps1`, le script du lot 38 (`%TEMP%\lot38\partie.ps1`) dont seule la racine change (diff : la ligne `$racine`
+  et le commentaire de tête) : pour chaque banc, dans l'ordre de `tests.ps1` (`Sort-Object Name`), **les mêmes commandes que
+  `tests.ps1`** (`dotnet build -p:OutputPath=tests\<banc>\binverif\…`, puis l'exe du banc ; code de sortie = verdict), un banc une fois et
+  une seule. **Partie 1**, bancs 0 à 94 (`ActiviteCheck` … `SocleLivraisonCheck`), en deux tâches de fond pour ne jamais couper un banc à la
+  limite de 2 h : bancs 0 à 63, 17:05-18:05 ; bancs 64 à 94, 18:11-19:15. **Partie 2**, bancs 95 à 113 (`SoclePassageCheck` …
+  `VisibiliteRechercheCheck`), 19:18-19:49. Puis `.\tests.ps1 Vitest` (19:49, code 0, 43 s) et `.\tests.ps1 Node` (19:50, code 0,
+  11 s). **114 bancs joués sur 114**, durée cumulée 9 248 s. Journal par banc : `%TEMP%\lot45\suite\<banc>.txt` et `<banc>.exit` (code,
+  durée, heure, nombre d'`ECHEC`, autres `*Check` présents) ; `%TEMP%\lot45\vitest.txt`, `node.txt` ; heures des parties :
+  `%TEMP%\lot45\parties.log`.
+- **Seul sur le SQL de dev** : `Get-Process *Check` vide avant chaque tâche (0 processus, écrit dans `parties.log`) ; le champ « autres
+  `*Check` » est vide dans les 114 `.exit`. Aucun serveur de copie démarré, et rien entre 02:00 et 06:00.
+- **Mémoire du SQL de dev**, lue en lecture seule (`sqlcmd -K ReadOnly`, même requête qu'au lot 38) avant les 8 bancs de copie et
+  `SoclePassageCheck` (`%TEMP%\lot45\suite\<banc>.memoire.txt`) : mémoire de travail maximale de **2 773 à 3 492 Mo**, **de 2 634 à
+  3 318 Mo disponibles**, **aucune demande en cours ni en attente** aux 9 mesures. Aucun banc n'a dépassé le délai à la création de sa base :
+  aucun n'a eu à être rejoué seul pour cela, et le SQL privé n'a pas servi. Bases `rigv3_banc_*` laissées par des bancs coupés : 74 jusqu'à
+  18:47, **59** à 19:18 (`BaseJetable` a retiré seule celles de plus de 24 h) ; ce lot n'en a supprimé aucune.
+- **Rejeu seul, hors suite** : `ImportCheck` deux fois (18:08-18:12, entre les deux tâches de la partie 1, aucun autre `*Check`), avec une sonde de diagnostic posée puis
+  retirée (§ 1.3) ; aucun autre banc n'a été rejoué. Aucun fichier du dépôt autre que ce bilan et `phase-3-bancs.md` n'a changé
+  (`git status` relu après la sonde).
+- **Rejoués au second run du lot 45** (copie `run-dd9b7ac5bf5e-1`, toujours sur 6afe2d88, 20:03-20:05), chacun seul dans sa commande
+  `powershell -NoProfile -File` : `tests.ps1 Vitest` **code 0, 2 444 tests** ; `tests.ps1 Node` **code 0, 22 tests** ; `compiler.ps1`
+  **code 0**, aucune `error CS` ni `error TS` (`%TEMP%\lot45\vitest-rejeu.txt`, `node-rejeu.txt`, `compiler-rejeu.txt`). Le premier run
+  avait les mêmes codes, mais le contrôle final d'Autowin ne lisait pas sa forme de commande (`-Command "& .\tests.ps1 …"`) comme un test.
+  Les 114 journaux de la suite y ont été recoupés : 114 `.exit`, un par `*.csproj` de `tests\`, 12 codes non nuls, les 12 du § 1.3.
+
+**Au lot 38, sur 9d292089** :
 
 - Une tâche de fond s'arrête à 2 h ici, et la suite les dépasse (décision du lot 26). Elle a été jouée par `%TEMP%\lot38\partie.ps1`, qui
   lance pour chaque banc, dans l'ordre de `tests.ps1` (`Sort-Object Name`), **les mêmes commandes que `tests.ps1`** (`dotnet build
@@ -77,10 +118,10 @@ rejouée au lot 42 : pour un banc qu'il ne rejoue pas, l'état est celui du lot 
 
 ### 1.2 EditionsCheck et EchangesCheck, avant et après
 
-| Banc | Lot 27 (21/12, 23:59) | Seul, lot 38 (10:50-10:54) | Dans la suite, lot 38 (après les 9 migrations) |
-| --- | --- | --- | --- |
-| `EditionsCheck` | code 1 : 383 échecs / 684 contrôles | code 1 : **269 / 292** | code 1 : **343 / 650** (11:35, 378 s) |
-| `EchangesCheck` | code 1 : 11 échecs | code 1 : **10** | code 1 : **5** (11:23, 184 s) |
+| Banc | Lot 27 (21/12, 23:59) | Seul, lot 38 (10:50-10:54) | Dans la suite, lot 38 (après les 9 migrations) | Dans la suite, lot 45 (6afe2d88) |
+| --- | --- | --- | --- | --- |
+| `EditionsCheck` | code 1 : 383 échecs / 684 contrôles | code 1 : **269 / 292** | code 1 : **343 / 650** (11:35, 378 s) | code 1 : **353 / 684** (17:36, 328 s), les lignes du lot 42 (§ 1.5) |
+| `EchangesCheck` | code 1 : 11 échecs | code 1 : **10** | code 1 : **5** (11:23, 184 s) | code 1 : **5** (17:26, 127 s), les mêmes |
 
 **EditionsCheck seul (269 / 292) n'était pas un progrès** : 7 sections s'arrêtaient sur la copie de dev sans les migrations d'origin —
 « Invalid column name 'Libelle' » (bordereau LRAR, factures, Kbis), « 'LibelleDeveloppe' » (modèles `.html`), « Invalid object name
@@ -111,30 +152,41 @@ V3 = V2 ×2 (écarts ligne 21 à 23, caractère 31 : évolution CBC `df33255ff`)
 
 ### 1.3 Les rouges de cette suite
 
-État du lot 38. La colonne « Échecs » dit aussi ce que le rejeu du lot 42 a changé (§ 1.5) ; un banc qu'elle ne date pas du lot 42
-n'a pas été rejoué.
+État du lot 45, sur 6afe2d88. Chaque banc rouge a été comparé ligne à ligne (lignes `ECHEC`, accents et chemin de la copie neutralisés)
+au journal de référence : celui du rejeu du lot 42 pour un banc qu'il a rejoué (`%TEMP%\l42\rejeu\`), sinon celui de la suite du lot 38
+(`%TEMP%\lot38\suite\`) ; script `%TEMP%\lot45\compare.sh`, écarts dans `%TEMP%\lot45\diff-<banc>.txt`. « Mêmes lignes » = aucun écart.
 
-| Banc | Échecs | Cause prouvée | Depuis | Qui peut la lever |
+| Banc | Échecs (lot 45 ; avant) | Cause prouvée | Depuis | Qui peut la lever |
 | --- | --- | --- | --- | --- |
-| `AnalyseDcaJarvitelCheck` | 10, puis arrêt (code -532462766) ; **vert au lot 42** (57 contrôles) | section C (10:57, avant les migrations) : la copie de dev n'avait pas `rcs.Identite` → `dca-a-traiter` en erreur 500 « Invalid object name 'rcs.Identite' » (`Serveur\Socle\Greffes\LectureV2.cs:42` via `ModuleEcransGeneres.cs:54`) ; section D (base jetable restaurée de la copie, RCS-003/004 jouées sur elle) : `rcs.Identite` à 0 ligne → « Aucun client n'est proposé » (`FacturationV2.cs:661` ; le siège se lit dans `rcs.Identite` depuis d3fe8fcf, `:919-923`), 9 contrôles en chaîne, puis l'exception non rattrapée du banc (`tests\AnalyseDcaJarvitelCheck\Program.cs:475`). Vert au lot 27 | d3fe8fcf (22/12 06:26) | arthur.lepley : import de la copie de dev ; R. VILAIN : RCS-004, et le banc qui s'arrête au lieu d'écrire un échec (plan-d1e0a60a) |
-| `CouvertureV2Check` | 3 | inventaires `ecrans.md` (33 codes `PROC_`), `traitements.md` (EdiRsm, EdiSerpent), `editions.md` (77 maquettes) relevés sur une V2 antérieure au 14/09 ; le 4e du lot 27 (`Serveur\Import` absent de `dependances-v2.md`) est levé (lot 32) | lot 26 | R. VILAIN |
-| `EchangesCheck` | 5 | § 1.2 : démat et INPI (copie de dev) ; témoin LRAR de RIG v2 (`1e3f39e7c`) ; BODACC CBC ×2 (`df33255ff`) | lot 26 | R. VILAIN (plan-e9308773) ; arthur.lepley (copie de dev) |
-| `EcransGeneresBaseCheck` | 11 ; **4** après le § 1.4 ; **vert** depuis le lot 39 (13 239 contrôles au lot 42) | PROC_GESTDATE (7) : **jeu de ce plan**, corrigé (§ 1.4). PROC_RCS_RAPP (4) : d3fe8fcf a passé les entreprises « X2 DU BANC » et « MENTION DU BANC » du jeu `PROC_CINS.sql` de `rec.Entreprise` à `rcs.Identite` ; le lecteur du rapprochement, **code de ce plan** (`Serveur\Socle\EcransGeneres\LecteurRapprochementEntreprises.cs:52-59`, lot 10, TRA-015), lit encore `rec.Entreprise` : 6 lignes au lieu de 10 ; ce jeu cite TRA-015 CA02 à CA06 | d3fe8fcf | R. VILAIN avec le chef du plan : porter le rapprochement sur RCS-004 (§ 6) |
-| `EditionsCheck` | 343 / 650 ; lot 42 : 353 / 684 (§ 1.5) | § 1.2 : 284 copie de dev, 14 poste, 45 comparaisons non tranchées | lot 26 | arthur.lepley ; R. VILAIN (plan-e7d4ca9f) |
-| `LecturesV2Check` | 7 ; **vert** depuis le lot 41 (rejoué au lot 42) | **code de ce plan, nommé comme tel** : le banc, né sur origin après les lots du plan (plan-ed72ac5b, 21/12), plafonne les lectures de l'ancien schéma `v2` par domaine ; les lectures au-dessus des plafonds sont surtout celles des routes de ce plan (`Serveur\Socle\Accueil`, `Affaires`, `Arrivees`, `Chronologique`, `Comptes`, `Courriers`, `Demandes`, `Editions`, `EnvoiDocuments`, `Entreprises`, `Exploitation`, `Ged`, `Impression`, `Recommandes`, `References`), construites quand la règle du plan était de lire les tables de RIG v2 | lot 26 | décision : inscrire ces lectures ou les porter vers `ref`/`rcs`/`pcol` — R. VILAIN et le chef du plan |
-| `NumerotationSeriesCheck` | 1 | `GENERER_NUMERO` de RIG_DEV sans le correctif V2 `e806f8fee` | avant le plan | DBA d'Amitel |
-| `ParcoursCompletCheck` | 29 (172/201) ; **27** après le § 1.4 (174/201) ; lot 42 : les mêmes 27 | 2 lignes Commandes web : **sonde de ce plan**, corrigée (§ 1.4). Les 27 du lot 29 : 22 écrans Expresso sans geste prouvé, `OUVERTURE_DOSSIER` (voulu : rien à reproduire), `PROC_PREMIERS_PAS`, `PROC_TOUCHES`, `PROC_MODELES_COURRIERS` (sans lecture du serveur), `PROC_ORDOJC` (jeu seulement dans `Jeux\Apres\`). `PROC_RETIQ1` (lot 37) et `PROC_GESTDATE` verts | lots 26, 29 | lots Expresso ; R. VILAIN et arthur.lepley (écrans d'aide) ; plan-2e5c5f29 (`PROC_ORDOJC`) |
-| `RecopieTransfertCheck` | 1 | `Serveur\Import\ReglesPersonnes.cs:41` (d3fe8fcf) nomme `situer_autre_x`, table déclarée « non reprise » (`ReglesNonReprises.cs`) : « aucune des 23 tables « non reprise » n'est nommée par le code de la V3 » | d3fe8fcf | R. VILAIN |
-| `SocleIdentiteCheck` | 2 | SOC-001 CA08 et son jumeau : `VIDB_PWD_BD`, `VIDB_PWD_DIRECT` (`Base\migrations\REC-013_vidiged-base.sql`) | avant le plan | R. VILAIN et arthur.lepley : choix A/B/C du compte VidiGED |
-| `SoclePassageCheck` | 2 (1 238 s) | SOC-022 CA01 : carnet absent ; SOC-026 T03 : `docs\formation\ecrans-par-metier.md:71` range « Ordonnances du juge-commissaire » sous `PROC_MJUD`, que e67b938f (plan-2e5c5f29, 21/12 22:07) a déplacé vers `PROC_ORDOJC` sans régénérer la fiche | carnet : avant le plan ; fiche : e67b938f | le poste du carnet ; plan-2e5c5f29 : `RIGV3_ECRIRE_FORMATION=1 .\tests.ps1 SoclePassage` |
-| `SocleSupervisionCheck` | 1 | SOC-017 CA03 : exception avalée dans `Serveur\Import\MoteurImport.cs:213` (`110c2d4a`) | lot 29 | R. VILAIN |
-| `TemoinsCheck` | 1 | banc ajouté le 22/12 à 01:05 (`c82c7d1e`, R. VILAIN) : il exige une base « figée » sur le poste (`%LOCALAPPDATA%\RigV3\temoins\jeu.json`, absent) ; la préparer : `dotnet run --project Outils\Temoins\RigV3.Temoins.csproj -- figer` (36 min, une fois) | c82c7d1e | arthur.lepley (poste) |
+| `CouvertureV2Check` | 3 ; lot 38 : 3, mêmes lignes | inventaires `ecrans.md` (33 codes `PROC_`), `traitements.md` (EdiRsm, EdiSerpent), `editions.md` (77 maquettes) relevés sur une V2 antérieure au 14/09 | lot 26 | R. VILAIN |
+| `EchangesCheck` | 5 ; lot 38 : 5, mêmes lignes | § 1.2 : démat (12 des 14 dépôts du jeu dans la copie de dev) et INPI (acte 1956558 absent de la copie) ; témoin LRAR de RIG v2 qui ne compile plus (`D:\RigApplication\Source\Outils\DLL\RigMetier\Edition\LrarInfo.cs(396,13)`, évolution `1e3f39e7c`) ; BODACC V3 = V2 ×2 (lignes 21 à 23, caractère 31 : évolution CBC `df33255ff`) | lot 26 | R. VILAIN (plan-e9308773) ; arthur.lepley (copie de dev) |
+| `EditionsCheck` | 353 / 684 ; lot 42 : 353, mêmes lignes (lot 38 : 343 / 650) | § 1.5 : 275 lignes que la copie partielle de RIG_DEV n'a pas, 14 du poste (gabarit REDA `C:\RIG\Reda\3801\Editions`, décision 449921, facture de D2630400685), 64 comparaisons V2/V3 non tranchées. Aucune ne met en cause le moteur du lot 1 : les 7 autres `Editions*` sont verts dans cette suite | lot 26 | arthur.lepley (`.\donnees-dev.ps1 -Completer`, poste) ; R. VILAIN (plan-e7d4ca9f) |
+| `FenetreVueCheck` | **2 ; lot 38 : 0 — nouveau** | « et garde sa taille normale, pour quand on la restaure » et « sa place normale est reposee avant l'agrandissement » (`tests\FenetreVueCheck\Program.cs:116-117` et `:125-126`). **Le poste** : la session Windows d'arthur.lepley était déconnectée pendant toute la suite (`query user` : « Déco ») ; son seul écran est alors l'écran de remplacement `WinDisc`, 540 × 1 158 px, zone de travail 540 × 1 110 (`SystemParameters.WorkArea` et `System.Windows.Forms.Screen`, relus pendant la suite). Le banc pose une fenêtre de 820 × 640 dans cette zone (`:72-73`) ; fermée agrandie, sa place normale est ramenée sur l'écran (`FenetreDocument.xaml.cs:131-132`) et retaillée à sa largeur (`Metier\PlacementDocument.cs:94`, `Math.Min(pose.Largeur, ecran.Largeur)`) : 540 au lieu de 820. Rien de ce chemin n'a changé depuis 9d292089, où le banc était vert : `git diff --stat 9d292089 6afe2d88 -- FenetreDocument.xaml.cs FenetreDocument.xaml Metier/PlacementDocument.cs tests/FenetreVueCheck` est vide ; `FenetresCheck`, qui prouve `RamenerSur` en fonction pure, est vert | 22/12, session déconnectée | arthur.lepley : rejouer `.\tests.ps1 FenetreVue` session ouverte, sur son écran |
+| `ImportCheck` | **1 / 104 ; lot 38 : 0 — nouveau** | « N. l'instantane d'un import coupe est supprime par le passage suivant, celui d'un autre usage reste » (`tests\ImportCheck\Program.cs:736-738`), contrôle ajouté par **3c118957** (R. VILAIN, 22/12 11:15 ; entré dans `main` après la suite du lot 38, et le lot 42 n'a pas rejoué ce banc). **Il dépend de la seconde où il tombe.** Le nom d'un instantané est `<base>_<usage>_<heure UTC à la seconde>` (`Serveur\Recopie\Instantane.cs:45`). Le banc crée l'instantané « coupé », d'usage `import`, juste après la contre-épreuve « suite à part perdue » de sa section M, dont l'import a pris un instantané du même usage ; dans la même seconde, les deux portent le même nom, et le contrôle relit l'état par ce nom (`SELECT Etat FROM imp.Import WHERE Instantane = …`, `:737`) : il lit d'abord la ligne de la section M. Rejoué seul deux fois avec une sonde qui écrit ces lignes (posée puis retirée, jamais commitée) : essai 1 **code 0**, instantanés à 17:10:06 et 17:10:07 UTC, une ligne « 69:Interrompu » ; essai 2 **code 1**, les deux à 17:11:26 UTC, « 68:Ecart:Import:1 \| 69:Interrompu:Import:0 ». Dans les deux, l'import finit (`Fini`), l'instantané coupé est supprimé et celui de l'autre usage reste : l'import fait ce qu'il doit, c'est le contrôle qui est aléatoire | 3c118957 | R. VILAIN : relire l'état par l'`Id` de la ligne insérée par le banc |
+| `NumerotationSeriesCheck` | 1 ; lot 38 : 1, mêmes lignes | `GENERER_NUMERO` de RIG_DEV sans le correctif V2 `e806f8fee` | avant le plan | DBA d'Amitel |
+| `ParcoursCompletCheck` | 27 (174/201) ; lot 42 : les mêmes 27 (lot 38 : 29, puis 27 après le § 1.4) | 22 écrans Expresso sans geste prouvé ; `OUVERTURE_DOSSIER` (voulu : rien à reproduire) ; `PROC_PREMIERS_PAS`, `PROC_TOUCHES`, `PROC_MODELES_COURRIERS` (sans lecture du serveur) ; `PROC_ORDOJC` (jeu seulement dans `Jeux\Apres\`). Aucune de ces lignes ne cite une story de ce plan (« TRA-0 », « SED-0 », « EXP-013 » : 0 dans le journal) ; `PROC_RETIQ1` (lot 37), `PROC_GESTDATE` et `PROC_COMMANDES_WEB` (§ 1.4) sont verts | lots 26, 29 | lots Expresso ; R. VILAIN et arthur.lepley (écrans d'aide) ; plan-2e5c5f29 (`PROC_ORDOJC`) |
+| `RecopieTransfertCheck` | 1 ; lot 38 : 1, même cause (seul le nombre de fichiers lus change : 1 461 → 1 469) | `Serveur\Import\ReglesPersonnes.cs:41` (d3fe8fcf) nomme `situer_autre_x`, table déclarée « non reprise » (`ReglesNonReprises.cs`) : « aucune des 23 tables « non reprise » n'est nommée par le code de la V3 » | d3fe8fcf | R. VILAIN |
+| `SocleIdentiteCheck` | 2 ; lot 38 : 2, mêmes lignes | SOC-001 CA08 et son jumeau : `VIDB_PWD_BD`, `VIDB_PWD_DIRECT` (`Base\migrations\REC-013_vidiged-base.sql`) | avant le plan | R. VILAIN et arthur.lepley : choix A/B/C du compte VidiGED (`phase-3-bancs.md`) |
+| `SoclePassageCheck` | 2 (1 260 s) ; lot 38 : 2, mêmes lignes | SOC-022 CA01 : carnet absent ; SOC-026 T03 : `docs\formation\ecrans-par-metier.md:71` range « Ordonnances du juge-commissaire » sous `PROC_MJUD`, que e67b938f (plan-2e5c5f29, 21/12 22:07) a déplacé vers `PROC_ORDOJC` sans régénérer la fiche | carnet : avant le plan ; fiche : e67b938f | le poste du carnet ; plan-2e5c5f29 : `RIGV3_ECRIRE_FORMATION=1 .\tests.ps1 SoclePassage` |
+| `SocleSupervisionCheck` | 1 ; lot 38 : 1, même cause (la ligne passe de 213 à 217 : 3c118957 a ajouté 4 lignes au-dessus) | SOC-017 CA03 : exception avalée dans `Serveur\Import\MoteurImport.cs:217` (`catch (Exception e) when (e is not OperationCanceledException)` ; `git blame` : `110c2d4a`, R. VILAIN, 21/12) | lot 29 | R. VILAIN |
+| `TemoinsCheck` | 1 ; lot 38 : 1, mêmes lignes | banc ajouté le 22/12 à 01:05 (`c82c7d1e`, R. VILAIN) : il exige une base « figée » sur le poste (`%LOCALAPPDATA%\RigV3\temoins\jeu.json`, absent) ; la préparer : `dotnet run --project Outils\Temoins\RigV3.Temoins.csproj -- figer` (36 min, une fois) | c82c7d1e | arthur.lepley (poste) |
 
-**Verts qu'il faut nommer**, rouges ou non joués au lot 27 : les 5 bancs de copie qui y plantaient sur la mémoire (`CompleterCopieCheck`
-559 s, `CopieCheck` 58 s, `RecopieFichesCheck` 462 s, `RecopieRepriseCheck` 1 012 s, `RecopieRetourCheck` 409 s ; le 6e,
-`RecopieTransfertCheck`, va au bout et reste rouge pour une autre cause) ; `SoclePassageCheck` joué jusqu'au bout ; `TransverseAccueilCheck` (EXP-013 CA04) et `TransverseRecommandesCheck` (TRA-010 CA01) ;
-`ModeleV3Check` (lot 33) ; `SansV2Check`. Verts aussi : `RecopieDeuxSensCheck`, `RecopieDroitsCheck`, les 10 `Transverse*`, les 7 `Editions*` autres qu'`EditionsCheck`,
-`ApercuEditionCheck` (63 s), `AnalyseDcaStockageCheck`, `EcransMainBaseCheck`, `SocleLivraisonCheck`, `VisibiliteRechercheCheck`.
+**Aucun de ces 12 rouges n'est causé par le code de ce plan** (lots 1 à 44) : 10 sont ceux du lot 38 avec la même cause, les 2 nouveaux
+viennent du poste et d'un contrôle d'origin. Rien n'a donc été corrigé au lot 45 ; aucune assertion ni aucun plafond n'a été touché.
+
+**Levés depuis le lot 38, verts dans cette suite** : `AnalyseDcaJarvitelCheck` (57 contrôles ; il tombait sur la copie de dev sans
+`rcs.Identite` remplie, réimportée depuis : § 1.5), `EcransGeneresBaseCheck` (13 239 contrôles, `PROC_GESTDATE` et `PROC_RCS_RAPP`
+compris : § 1.4, lot 39) et `LecturesV2Check` (« VERT : reste 367 fichiers qui lisent le schéma v2 » : lectures du plan inscrites avec
+leur commit aux lots 41 et 44, aucun plafond monté).
+
+**Verts qu'il faut nommer** : 7 des 8 bancs de copie (`CompleterCopieCheck` 539 s, `CopieCheck` 55 s, `RecopieDeuxSensCheck` 106 s,
+`RecopieDroitsCheck` 53 s, `RecopieFichesCheck` 467 s, `RecopieRepriseCheck` 989 s, `RecopieRetourCheck` 452 s ; le 8e,
+`RecopieTransfertCheck`, va au bout, rouge pour sa cause d'origin) ; les 10 `Transverse*` ; les 7 `Editions*` autres qu'`EditionsCheck`
+(`EditionsMoteurCheck` 37 contrôles) ; `AnalyseDcaStockageCheck` (75 contrôles, rien joué sur la copie partagée), `ModeleV3Check`,
+`SansV2Check`, `SocleDroitsGestesCheck` (lot 20), `ApercuEditionCheck` (61 s), `EcransMainBaseCheck`, `SocleLivraisonCheck`,
+`VisibiliteRechercheCheck` ; et les bancs que des commits arrivés depuis le lot 38 ont changés : `LanceursCheck`, `PlanTravailCheck`,
+`NouvelAccueilCheck`, `EtapesInfoCheck`, `TransverseAccueilCheck`, `TransverseArriveesCheck`, `TransverseReferencesCheck`,
+`TransverseEntreprisesAgentsCheck`.
 
 ### 1.4 Les deux rouges venus de ce plan, corrigés
 
@@ -430,7 +482,7 @@ images du poste de R. VILAIN, absent d'ici.
 | **Le carnet `R\carnet`** : SED-012 et SED-014, la vraie mesure `avancement_carnet.py`, le recalage des 256 critères numérotés par les lots (« à recaler sur le carnet » dans chaque notice) | carnet absent de ce poste (décision du chef : ne plus le chercher) | le poste qui a le carnet (R. VILAIN) |
 | **VidiGED** : `SocleIdentiteCheck`, SOC-001 CA08 (`VIDB_PWD_BD`, `VIDB_PWD_DIRECT` de `Base\migrations\REC-013_vidiged-base.sql`) | choix A/B/C du compte VidiGED du jour J (`phase-3-bancs.md`, décision du lot 25) | R. VILAIN et arthur.lepley |
 | **`GENERER_NUMERO`** de RIG_DEV (`NumerotationSeriesCheck`) | la procédure déployée n'a pas le correctif V2 `e806f8fee` ; ce poste n'écrit pas sur SQL-DEV | DBA d'Amitel |
-| **Bancs et chantiers de R. VILAIN** : `CouvertureV2Check` (inventaires) ; `EchangesCheck` (évolutions de RIG v2 CBC `df33255ff` et plis perdus `1e3f39e7c`, plus le découpage des demandes mères `4a5abbc7e`, non reproduites : plan-e9308773) ; les 45 comparaisons d'`EditionsCheck` (plan-e7d4ca9f) ; `RecopieTransfertCheck`, `SocleSupervisionCheck`, `TemoinsCheck` ; `AnalyseDcaJarvitelCheck`, qui s'arrête au lieu d'écrire un échec (plan-d1e0a60a) | code et bancs d'origin | R. VILAIN |
+| **Bancs et chantiers de R. VILAIN** : `CouvertureV2Check` (inventaires) ; `EchangesCheck` (évolutions de RIG v2 CBC `df33255ff` et plis perdus `1e3f39e7c`, plus le découpage des demandes mères `4a5abbc7e`, non reproduites : plan-e9308773) ; les 64 comparaisons d'`EditionsCheck` (plan-e7d4ca9f ; 45 au lot 38) ; `RecopieTransfertCheck`, `SocleSupervisionCheck`, `TemoinsCheck` ; `ImportCheck`, dont le contrôle N (3c118957) dépend de la seconde où il tombe (§ 1.3) ; `AnalyseDcaJarvitelCheck`, vert depuis le lot 42, qui s'arrête au lieu d'écrire un échec quand il tombe (plan-d1e0a60a) | code et bancs d'origin | R. VILAIN |
 | **RCS-004 remplace `rec.Entreprise` et `rec.Adresse`** (d3fe8fcf) : le rapprochement et les gestes des entreprises sont portés (lot 39) ; 11 fichiers du serveur lisent encore `rec.Entreprise` (relu au lot 42), dont 7 de ce plan (`Arrivees\PlisArrivee.cs`, `Chronologique\RegistreChronologique.cs`, `Courriers\CourriersDuDossier.cs`, `EtiquettesDuGreffe.cs`, `ExtracteursCourriers.cs`, `Editions\ExtracteursEdition.cs`, `Recommandes\CourriersRevenus.cs`) ; `rec.Entreprise` existe encore dans la copie de dev (11 477 lignes) : aucun banc ne rougit | portage en cours dans le chantier RCS-004 (plan-ed72ac5b, lot 17) ; le faire ici, c'était choisir à sa place comment lire `rcs.Personne` et `rcs.Identite` | R. VILAIN avec le chef du plan |
 | **Les lectures `v2` de ce plan** : inscrites avec leur commit dans `LecturesV2Check` (lots 41 et 44 ; banc vert au lot 42), à porter vers `ref`/`rcs`/`pcol` | aucune des 78 tables lues n'a encore sa table V3 remplie par l'import (`phase-3-bancs.md`, lot 41) | R. VILAIN et le chef du plan |
 | **La copie de dev partagée** : réimportée et `ref.DateTravail` réparée au lot 42, le banc qui la migrait à moitié corrigé (§ 1.5) ; restent les 275 lignes que la copie partielle de RIG_DEV n'a pas (`EditionsCheck`) et le gabarit REDA du poste | geste sur le poste | arthur.lepley : `.\donnees-dev.ps1 -Completer` |
@@ -466,6 +518,8 @@ Chaque notice a sa section « Écarts nommés (codé comme RIG v2, à valider) �
 - Un vrai courriel, une vraie impression : simulés hors production.
 - Un parcours sur des dossiers complets : la copie de dev est une copie partielle de RIG_DEV (§ 4.3).
 - Les captures des notices d'autres plans (§ 5).
+- `FenetreVueCheck` vert, tant que la session Windows du poste est déconnectée : son écran de remplacement n'a que 540 px de large
+  (§ 1.3). À rejouer session ouverte, sur l'écran d'arthur.lepley.
 
 ## Annexe — le script de la mesure
 
