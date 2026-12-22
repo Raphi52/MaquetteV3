@@ -20,6 +20,7 @@
 // INFORMATION_SCHEMA de RIG_DEV (LRAR_INFOS, LRAR_DEMAT, lu le 19/12/2026) ; tables de COMMUN_RIG : classes generees de la V2
 // (RigTools\SQL\COMMON\*.cs, RigPlieuse\SQL\IMP_ENVELOPPE.cs) ; tables des surveillances : les seules colonnes jointes.
 using System.Data;
+using RigV3.Bancs;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -284,14 +285,13 @@ internal static partial class BancLrar
             await Sql(m.BaseG1, m.EstV2
                 ? "INSERT INTO dbo.ACTION_RCS VALUES (300, 400); INSERT INTO dbo.DOSSIER_RCS VALUES (400);"
                 : """
-                  SET IDENTITY_INSERT rec.DossierRcs ON;
-                  INSERT INTO rec.DossierRcs (Id, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier,
-                      EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-                  VALUES (400, 'B', '2021B00400', '20210301', 'C', 0, 0, SYSDATETIME(), 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-                  SET IDENTITY_INSERT rec.DossierRcs OFF;
-                  SET IDENTITY_INSERT rec.ActionRegistre ON;
-                  INSERT INTO rec.ActionRegistre (Id, IdDossier, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (300, 400, 'MB1', 'C', 'A', 0);
-                  SET IDENTITY_INSERT rec.ActionRegistre OFF;
+                  SET IDENTITY_INSERT rcs.Dossier ON;
+                  INSERT INTO rcs.Dossier (Id, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+                  VALUES (400, 'B', '2021B00400', '20210301', 'C', 0, SYSDATETIME(), '1', 0, 0, 0, 0, 0);
+                  SET IDENTITY_INSERT rcs.Dossier OFF;
+                  SET IDENTITY_INSERT rcs.Action ON;
+                  INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, EtatAction) VALUES (300, 400, 'MB1', '1');
+                  SET IDENTITY_INSERT rcs.Action OFF;
                   """);
         }
         Parametre[] parametresNominaux = [new(Delai, null, 48, null, null), new(Delai, "9999", 0, null, null), new(Ignorer, G1, null, false, null), new(Ignorer, G2, null, true, null)];
@@ -763,7 +763,8 @@ internal static partial class BancLrar
         return l.Count == 0 ? "" : " -- " + string.Join(" || ", l.Take(5)) + (l.Count > 5 ? $" (+{l.Count - 5})" : "");
     }
 
-    private static async Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();

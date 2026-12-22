@@ -18,7 +18,7 @@ SELECT v.Id, 'P', v.Code, v.Libelle FROM (VALUES (200391, 'SDCA', N'Surveillance
                                                  (200392, 'SASSOSCI', N'Surveillance SCI sans Associés')) AS v (Id, Code, Libelle)
 WHERE NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = v.Code);
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant).
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant).
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (200301, 'Morale'), (200302, 'Morale'), (200303, 'Morale'), (200304, 'Morale'), (200305, 'Morale'), (200307, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;
@@ -31,17 +31,15 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (200305, 200305, '512000305', NULL, N'NPAI EPSILON SARL'),
     (200307, 200307, '512000307', NULL, N'NPAI ETA SARL');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (200301, 200301, 'B1', '2020B30301', '512000301', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (200302, 200302, 'B1', '2020B30302', '512000302', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (200303, 200303, 'B1', '2020B30303', '512000303', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (200304, 200304, 'B1', '2020B30304', '512000304', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (200305, 200305, 'B1', '2020B30305', '512000305', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (200307, 200307, 'B1', '2020B30307', '512000307', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (200301, 200301, 'B1', '2020B30301', '512000301', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (200302, 200302, 'B1', '2020B30302', '512000302', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (200303, 200303, 'B1', '2020B30303', '512000303', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (200304, 200304, 'B1', '2020B30304', '512000304', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (200305, 200305, 'B1', '2020B30305', '512000305', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (200307, 200307, 'B1', '2020B30307', '512000307', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les demandes : celles du processus NPAI (une par courrier revenu traite) et leurs jumelles ecartees.
 EXEC sp_executesql N'

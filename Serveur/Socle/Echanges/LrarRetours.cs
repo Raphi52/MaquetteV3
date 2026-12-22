@@ -359,8 +359,8 @@ public static partial class RetoursLrar
 
     /// <summary>
     /// LrarInfo.DiligenceRcsRattachee (LrarInfo.cs:202-255) : les trois requetes de la V2, mot pour mot, sur les tables de la base
-    /// V3 -- v2.* recopiees telles quelles, ACTION_RCS = rec.ActionRegistre (Id = ACTRC_ID_ACTRC, IdDossier = ACTRC_ID_DSRCS) et
-    /// DOSSIER_RCS = rec.DossierRcs (Id = DSSRC_ID_DSRCS), Serveur\Recopie\FichesV3.cs:110, :211. Dans RIG_DEV, 3 566 lettres LRAR
+    /// V3 -- v2.* recopiees telles quelles, ACTION_RCS = rcs.Action (Id = ACTRC_ID_ACTRC, IdDossier = ACTRC_ID_DSRCS) et
+    /// DOSSIER_RCS = rcs.Dossier (Id = DSSRC_ID_DSRCS), Serveur\Recopie\FichesV3.cs:110, :211. Dans RIG_DEV, 3 566 lettres LRAR
     /// Premium sont « SURV » par la premiere, 250 par la deuxieme, 96 par la troisieme (mesure du 19/12/2026).
     /// </summary>
     private const string RequeteSurveillance = """
@@ -378,17 +378,17 @@ public static partial class RetoursLrar
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE ON v2.DEMANDE_EDITION.DMNED_ID_DMND = v2.DEMANDE.DMND_ID_DMND
-            INNER JOIN rec.ActionRegistre AS ACTION_RCS ON v2.DEMANDE.DMND_ID_ACTRC = ACTION_RCS.Id
+            INNER JOIN rcs.Action AS ACTION_RCS ON v2.DEMANDE.DMND_ID_ACTRC = ACTION_RCS.Id
             INNER JOIN rcs.Diligence ON ACTION_RCS.Id = rcs.Diligence.IdActionRcs
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
-            INNER JOIN rec.DossierRcs AS DOSSIER_RCS ON ACTION_RCS.IdDossier = DOSSIER_RCS.Id
+            INNER JOIN rcs.Dossier AS DOSSIER_RCS ON ACTION_RCS.IdDossier = DOSSIER_RCS.Id
             WHERE LRARI_NUM_LRAR = @n
         UNION
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM v2.LRAR_INFOS
             INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN v2.DEMANDE ON v2.DEMANDE_EDITION.DMNED_ID_DMND = v2.DEMANDE.DMND_ID_DMND
-            INNER JOIN rec.DossierRcs AS DOSSIER_RCS ON v2.DEMANDE.DMND_ID_DSRCS = DOSSIER_RCS.Id
+            INNER JOIN rcs.Dossier AS DOSSIER_RCS ON v2.DEMANDE.DMND_ID_DSRCS = DOSSIER_RCS.Id
             INNER JOIN rcs.Diligence ON rcs.Diligence.Id =
                 (SELECT CASE WHEN ISNUMERIC(REPLACE(SUBSTRING(DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ), len(DMND_TEXTE_PARAMETRE) - len(CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ))), 'IdDiligenceRcs=', '')) = 1
                     THEN REPLACE(SUBSTRING(DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ), len(DMND_TEXTE_PARAMETRE) - len(CHARINDEX('IdDiligenceRcs=', DMND_TEXTE_PARAMETRE ))), 'IdDiligenceRcs=', '')

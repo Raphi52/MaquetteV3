@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// elle ne sert ici qu'a nommer les courriers. Relancer un dossier y cree UNE diligence de nature « SDCA » (etat diligence
 /// « 1 », etat relance « 2 »), rattachee a une action du dossier et aux exercices relances (EXERCICE.EXRCC_ID_DLGRC), puis
 /// une relance RELANCE_RCS par courrier. Une ligne de l'ecran = une diligence SDCA (le dossier relance), son dossier par
-/// l'action (DLGRC_ID_ACTRC -> rec.ActionRegistre -> rec.DossierRcs, Serveur/Recopie/FichesV3.cs) ; Id = DLGRC_ID_DLGRC.
+/// l'action (DLGRC_ID_ACTRC -> rcs.Action -> rcs.Dossier, Serveur/Recopie/FichesV3.cs) ; Id = DLGRC_ID_DLGRC.
 ///
 /// FILTRES. Nature SDCA. Une diligence passee a l'injonction (une relance « IDCA » portant une instance : le test de
 /// l'ancien RIG, PROC_DCA.cs:2092 HasOneInjonction) n'est plus une relance : elle est a l'ecran « Injonctions comptes
@@ -97,32 +97,32 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
     internal const string PrefixeDossier = "dossier:";
 
     /// <summary>
-    /// L'exercice xd du dossier s (rec.DossierRcs) est dans la recherche SDCA du moteur, HORS ce qui depend du numero de relance : la
+    /// L'exercice xd du dossier s (rcs.Dossier) est dans la recherche SDCA du moteur, HORS ce qui depend du numero de relance : la
     /// requete SDCA / RSURV / 1 de RIG_DEV et l'enveloppe du moteur, traduites (en tete du fichier). La relance 1 (ci-dessous) et
     /// l'injonction (LecteurInjonctionsComptesAnnuels.ExerciceAEnjoindreSql) la lisent toutes deux : l'injonction ISURV de SDCA n'a
     /// pas de requete a elle et prend celle de la relance 1 (NatureDiligence.parametre.cs:620-626). Parametre : @aujourdhui.
     /// </summary>
     internal const string ExerciceRechercheSql = """
-        xd.EXRCC_ID_DSRCS = s.Id AND xd.EXRCC_DEPOSE = 0 AND ISNULL(xd.EXRCC_NON_APPROBATION_COMPTES, 0) = 0
-        AND xd.EXRCC_ID_DMND_RECLA IS NULL AND xd.EXRCC_LIMITE_DEPOT < @aujourdhui
-        AND s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'D1') AND (s.Eirl = 0 OR @critEirl = 1)
+        xd.IdDossier = s.Id AND xd.EstDepose = 0 AND ISNULL(xd.EstNonApprouve, 0) = 0
+        AND xd.IdDemandeReclamation IS NULL AND xd.DateLimiteDepot < @aujourdhui
+        AND s.DateRadiation IS NULL AND s.TypeRcs IN ('B1', 'D1') AND (s.EstEirl = 0 OR @critEirl = 1)
         AND (s.DateCessation IS NULL OR @critCessation = 2
-             OR (@critCessation = 1 AND s.DateCessation > xd.EXRCC_DATE_CLOTURE
-                 AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS dc JOIN rec.ActionRegistre AS ac ON ac.Id = dc.IdActionRcs
+             OR (@critCessation = 1 AND s.DateCessation > xd.DateCloture
+                 AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS dc JOIN rcs.Action AS ac ON ac.Id = dc.IdActionRcs
                                  WHERE ac.IdDossier = s.Id AND dc.NatureDiligence = 'SCES421' AND dc.EtatDiligence = '1'
                                    AND TRY_CAST(dc.EtatRelance AS int) > 0)
-                 AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS mc WHERE mc.MNTOB_ID_DSRCS = s.Id AND mc.MNTOB_CODE_MENTION = 'CES40')))
-        AND (s.ProvisoirementSans = 0 OR @critProvisoirement = 1)
-        AND (@clotureDu IS NULL OR xd.EXRCC_DATE_CLOTURE >= @clotureDu) AND (@clotureAu IS NULL OR xd.EXRCC_DATE_CLOTURE <= @clotureAu)
-        AND (@annees IS NULL OR (xd.EXRCC_LIMITE_DEPOT > DATEADD(YEAR, -@annees, @aujourdhui)
-                                 AND (@avantDepose = 1 OR NOT EXISTS (SELECT 1 FROM v2.EXERCICE AS e2 WHERE e2.EXRCC_ID_DSRCS = xd.EXRCC_ID_DSRCS
-                                                                       AND e2.EXRCC_DATE_CLOTURE > xd.EXRCC_DATE_CLOTURE AND e2.EXRCC_DEPOSE = 1))))
+                 AND NOT EXISTS (SELECT 1 FROM rcs.Mention AS mc WHERE mc.IdDossier = s.Id AND mc.TypeMention = 'CES40')))
+        AND (s.EstSansActivite = 0 OR @critProvisoirement = 1)
+        AND (@clotureDu IS NULL OR xd.DateCloture >= @clotureDu) AND (@clotureAu IS NULL OR xd.DateCloture <= @clotureAu)
+        AND (@annees IS NULL OR (xd.DateLimiteDepot > DATEADD(YEAR, -@annees, @aujourdhui)
+                                 AND (@avantDepose = 1 OR NOT EXISTS (SELECT 1 FROM rcs.Exercice AS e2 WHERE e2.IdDossier = xd.IdDossier
+                                                                       AND e2.DateCloture > xd.DateCloture AND e2.EstDepose = 1))))
         AND (@immatDu IS NULL OR s.DateImmatriculation >= @immatDu) AND (@immatAu IS NULL OR s.DateImmatriculation <= @immatAu)
         AND EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm
                     JOIN ref.FormeJuridique AS f1 ON f1.Code = pm.INSPM_FORME_JURIDIQUE_UTI
                     WHERE pm.INSPM_ID_DSRCS = s.Id
                       AND (pm.INSPM_DATE_DISSOLUTION IS NULL OR @critDissolution = 2
-                           OR (@critDissolution = 1 AND pm.INSPM_DATE_DISSOLUTION > xd.EXRCC_DATE_CLOTURE))
+                           OR (@critDissolution = 1 AND pm.INSPM_DATE_DISSOLUTION > xd.DateCloture))
                       AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL OR @critExpirees = 1)
                       AND (f1.DcaObligatoire IN ('1', '2')
                            OR (f1.DcaObligatoire = '3'
@@ -138,9 +138,9 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                         AND dq.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND dq.DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N'))
         AND ((NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)
               AND ISNULL(LTRIM(RTRIM(s.ProcedureCollective)), '') = ''
-              AND NOT EXISTS (SELECT 1 FROM v2.MENTION_OBSERVATION AS mo
-                              JOIN v2.CODE_MENTION AS cm ON cm.R_CODEMENTIO_VALEUR = mo.MNTOB_CODE_MENTION
-                              WHERE mo.MNTOB_ID_DSRCS = s.Id AND cm.R_CODEMENTIO_TYPE_MENTION = 'P'))
+              AND NOT EXISTS (SELECT 1 FROM rcs.Mention AS mo
+                              JOIN rcs.TypeMention AS cm ON cm.Code = mo.TypeMention
+                              WHERE mo.IdDossier = s.Id AND cm.Nature = 'P'))
              OR (EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc WHERE pc.PRCLL_ID_DSRCS = s.Id)
                  AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS pc
                                  JOIN v2.CODE_SOLUTION AS cs ON cs.R_CODESOLUTI_VALEUR = pc.PRCLL_CODE_SOLUTION
@@ -151,7 +151,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                                       AND cc.R_CODECLOTUR_SURVEILLANCE_DCA = 0
                                  WHERE pc.PRCLL_ID_DSRCS = s.Id)))
         AND NOT EXISTS (SELECT 1 FROM rcs.DiligenceExclue AS dx WHERE dx.IdDossier = s.Id AND dx.NatureDiligence = 'SDCA'
-                        AND (dx.IdExercice IS NULL OR dx.IdExercice = xd.EXRCC_ID_EXRCC))
+                        AND (dx.IdExercice IS NULL OR dx.IdExercice = xd.Id))
         """;
 
     /// <summary>
@@ -161,8 +161,8 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
     /// </summary>
     internal const string ExerciceRelance1Sql = $"""
         {ExerciceRechercheSql}
-        AND xd.EXRCC_ETAT_DCA LIKE '0%'
-        AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS da WHERE da.Id = xd.EXRCC_ID_DLGRC
+        AND xd.EtatDca LIKE '0%'
+        AND NOT EXISTS (SELECT 1 FROM rcs.Diligence AS da WHERE da.Id = xd.IdDiligence
                         AND da.NatureDiligence = 'SDCA' AND da.EtatDiligence = '1' AND TRY_CAST(da.EtatRelance AS int) > 0)
         """;
 
@@ -173,7 +173,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
     /// <see cref="ExerciceRechercheSql"/> -- et l'etat DCA de la relance faite (parametre.cs:880-884). Parametre : @aujourdhui.</summary>
     internal const string ExerciceARelancerSql = $"""
         {ExerciceRechercheSql}
-        AND xd.EXRCC_ETAT_DCA LIKE g.EtatRelance + '%'
+        AND xd.EtatDca LIKE g.EtatRelance + '%'
         """;
 
     /// <summary>
@@ -184,7 +184,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         CASE WHEN g.EtatDiligence = '1' AND g.EtatRelance IN ('2', '4')
                   AND EXISTS (SELECT 1 FROM rcs.Relance AS p WHERE p.IdDiligence = g.Id
                               AND p.NumeroOrdre = CAST(g.EtatRelance AS int) / 2 AND p.DateLimite < @aujourdhui)
-                  AND EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE xd.EXRCC_ID_DLGRC = g.Id AND {ExerciceARelancerSql})
+                  AND EXISTS (SELECT 1 FROM rcs.Exercice AS xd WHERE xd.IdDiligence = g.Id AND {ExerciceARelancerSql})
              THEN CAST(g.EtatRelance AS int) / 2 + 1 END
         """;
 
@@ -199,10 +199,10 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                CAST(NULL AS datetime) AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
                r1.Exercices, r1.Cloture, CAST(NULL AS int) AS Reclamation, CAST(NULL AS int) AS Facturee,
                CAST(NULL AS datetime) AS DateRefus, CAST(NULL AS int) AS RelanceDue
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.EXRCC_DATE_CLOTURE) AS Cloture
-                     FROM v2.EXERCICE AS xd WHERE {ExerciceRelance1Sql}) AS r1
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.DateCloture) AS Cloture
+                     FROM rcs.Exercice AS xd WHERE {ExerciceRelance1Sql}) AS r1
         WHERE r1.Exercices > 0
         UNION ALL
         SELECT CASE WHEN du.RelanceDue IS NOT NULL THEN 0
@@ -214,12 +214,12 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                der.NumeroOrdre, der.TypeRelance, der.DateRelance, der.DateLimite,
                x.Exercices, x.Cloture, x.Reclamation, f.Facturee, o.DateRefus, du.RelanceDue
         FROM rcs.Diligence AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         {FormeRelance.DerniereRelance}
-        OUTER APPLY (SELECT COUNT(*) AS Exercices, MAX(ex.EXRCC_DATE_CLOTURE) AS Cloture, MAX(ex.EXRCC_ID_DMND_RECLA) AS Reclamation
-                     FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id) AS x
+        OUTER APPLY (SELECT COUNT(*) AS Exercices, MAX(ex.DateCloture) AS Cloture, MAX(ex.IdDemandeReclamation) AS Reclamation
+                     FROM rcs.Exercice AS ex WHERE ex.IdDiligence = g.Id) AS x
         {FormeRelance.Facturee}
         OUTER APPLY (SELECT MAX(d.DMND_DATE_CREATION) AS DateRefus FROM v2.DEMANDE AS d
                      WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS IN ('DCA', 'DCADEMAT') AND d.DMND_ETAT_DEMANDE = 'O'

@@ -150,7 +150,7 @@ internal static class LectureDocumentsProduits
         {
             var clause = f.Replace("{p}", p).Replace("{X}", x)
                           .Replace("{DOSSIER}", demande.Contains("DMND_ID_DSRCS")
-                              ? "OR d.DMND_ID_DSRCS IN (SELECT r.Id FROM rec.DossierRcs AS r WHERE r.NumeroGestion = @numero)" : "")
+                              ? "OR d.DMND_ID_DSRCS IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.NumeroGestion = @numero)" : "")
                           .Replace("{COURRIEL}", colonnes.Contains(x + "ADRESSE_MAIL_DESTINATAIRE") ? $"OR {p}.{x}ADRESSE_MAIL_DESTINATAIRE LIKE @destinataire" : "");
             // Une colonne qu'un critere lit et que la table n'a pas (une base reduite) : rien ne repond, plutot qu'une ligne a tort.
             return new[] { "DATE_CREATION", "UTILISATEUR", "LIBELLE_DOCUMENT", "DESIGNATION_DESTINATAIRE" }

@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// depuis 2024 portent chacune UNE ligne KBISXML_1_PDF (transmission PDF, etat I) -- l'ancienne note « aucune demande d'edition » ne
 /// regardait que DEMANDE_EDITION. Une base sans ce parametrage ne pose aucune ligne, et le message le dit. L'imprimante est celle du
 /// parametre (PLGEDT_IMPRIMANTE) : RIG v2 y met celle du poste de l'agent (« Brouillon » sur les lignes de RIG_DEV), que la V3 ne connait pas.
-/// NON REPRIS (nommes) : l'affaire de la demande (DMND_ID_AFFRE), que le moteur de RIG v2 pose et que la fiche rec.DossierRcs ne porte pas ;
+/// NON REPRIS (nommes) : l'affaire de la demande (DMND_ID_AFFRE), que le moteur de RIG v2 pose et que la fiche rcs.Dossier ne porte pas ;
 /// l'agent de la ligne d'edition (LGEDT_ID_UTLST : la V3 identifie l'agent par son compte, voir LignesEditionV2).
 /// TRACE : famille « dossier », « a cree », la demande et son numero.
 /// </summary>
@@ -41,8 +41,8 @@ internal sealed class EcrivainKbisInterne : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || CriteresConsultation.Entier(id) is not { } idDossier) return IssueGeste.Refuser(SansDossier);
         string numero, designation;
         await using (var r = await geste.LireAsync($"""
-            SELECT s.NumeroGestion, {Designation} AS Designation FROM rec.DossierRcs AS s
-            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
+            SELECT s.NumeroGestion, {Designation} AS Designation FROM rcs.Dossier AS s
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite WHERE s.Id = @id
             """, ct, new SqlParameter("@id", idDossier)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Dossier RCS introuvable dans la base du greffe ({id}).");

@@ -388,7 +388,7 @@ public static class Kbis
         string? numero;
         await using (var cmd = new SqlCommand("""
             SELECT s.NumeroGestion FROM v2.DEMANDE_EDITION AS de
-            LEFT JOIN rec.DossierRcs AS s ON de.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' AND s.Id = TRY_CONVERT(int, de.DMNED_VALEUR_ID_SOURCE)
+            LEFT JOIN rcs.Dossier AS s ON de.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' AND s.Id = TRY_CONVERT(int, de.DMNED_VALEUR_ID_SOURCE)
             WHERE de.DMNED_ID_DMNED = @e AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
             """, cn))
         {
@@ -413,7 +413,7 @@ public static class Kbis
         var marques = ids.Select((_, i) => $"@e{i.ToString(CultureInfo.InvariantCulture)}").ToArray();
         await using var cmd = new SqlCommand($"""
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
-            JOIN rec.DossierRcs AS s ON s.Id = TRY_CONVERT(int, de.DMNED_VALEUR_ID_SOURCE)
+            JOIN rcs.Dossier AS s ON s.Id = TRY_CONVERT(int, de.DMNED_VALEUR_ID_SOURCE)
             WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
               AND de.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS'
             """, cn);

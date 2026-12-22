@@ -41,7 +41,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   CE QUI S'ECRIT (Sauvegarder, branche des natures sans exercice ni divergence, :174-181 et :214-235 ; GenererLesEditionsRelance, :648-800) :
 ///   - UNE demande du lot par groupe de natures cochees, « Relances du groupe <libelle> - n occurence(s) » (:244-246), n = les couples
 ///     (dossier, nature) relances ; puis, par couple :
-///   - rec.ActionRegistre : l'action de la nature (trt.Dmnd.AddActionRcs(nature, aujourd'hui, processusRIG, ActionValidee, "RA1"), :177) ;
+///   - rcs.Action : l'action de la nature (trt.Dmnd.AddActionRcs(nature, aujourd'hui, processusRIG, ActionValidee, "RA1"), :177) ;
 ///   - v2.DILIGENCE_RCS : origine « G », motif « NP », en cours « 1 », etat relance « 2 » (:179) ; etat EDI « 1 » si le reglage EnvoiEdi de
 ///     la nature vaut « 1 » (:220-222) ; DLGRC_VALEUR_ATTENDUE = InfosCourrier (SPERT : capital et capitaux propres des deux derniers
 ///     exercices deposes, NatureDiligence.cs:358-370 ; :214-216) ;
@@ -153,13 +153,13 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     private const string RelancesSdca = $"""
         SELECT TOP (@nbMax) c.Id FROM (
             SELECT 0 AS Rang, s.Id AS Tri, '{LecteurRelancesComptesAnnuels.PrefixeDossier}' + CONVERT(varchar(12), s.Id) AS Id
-            FROM rec.DossierRcs AS s
-            WHERE EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE {LecteurRelancesComptesAnnuels.ExerciceRelance1Sql})
+            FROM rcs.Dossier AS s
+            WHERE EXISTS (SELECT 1 FROM rcs.Exercice AS xd WHERE {LecteurRelancesComptesAnnuels.ExerciceRelance1Sql})
             UNION ALL
             SELECT 1, g.Id, CONVERT(varchar(12), g.Id)
             FROM rcs.Diligence AS g
-            JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-            JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
+            JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+            JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
             WHERE g.NatureDiligence = 'SDCA'
               AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
                               AND i.TypeRelance = 'IDCA' AND i.IdInstance IS NOT NULL)
@@ -170,23 +170,23 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
 
     private const string RelancesSdbe = $"""
         SELECT TOP (@nbMax) '{LecteurRelancesBeneficiaires.PrefixeDossier}' + CONVERT(varchar(12), s.Id) AS Id
-        FROM rec.DossierRcs AS s
+        FROM rcs.Dossier AS s
         WHERE {LecteurRelancesBeneficiaires.DossierARelancerSql}
         ORDER BY s.Id
         """;
 
     private const string InjonctionsSdca = $"""
         SELECT TOP (@nbMax) '{LecteurInjonctionsComptesAnnuels.PrefixeDossier}' + CONVERT(varchar(12), s.Id) AS Id
-        FROM rec.DossierRcs AS s
-        WHERE EXISTS (SELECT 1 FROM v2.EXERCICE AS xd WHERE {LecteurInjonctionsComptesAnnuels.ExerciceAEnjoindreSql})
+        FROM rcs.Dossier AS s
+        WHERE EXISTS (SELECT 1 FROM rcs.Exercice AS xd WHERE {LecteurInjonctionsComptesAnnuels.ExerciceAEnjoindreSql})
         ORDER BY s.Id
         """;
 
     private const string InjonctionsSdbe = $"""
         SELECT TOP (@nbMax) CONVERT(varchar(12), g.Id) AS Id
         FROM rcs.Diligence AS g
-        JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
-        JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
+        JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
+        JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
         WHERE g.NatureDiligence = 'SDBE' AND ({LecteurInjonctionsBeneficiaires.RelanceSansEffet})
         ORDER BY g.Id DESC
         """;
@@ -372,10 +372,10 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                 // L'action, la diligence et la relance (Sauvegarder, PROC_RSURV.cs:176-181, 214-222).
                 var (arrivee, refusArrivee) = await CreationV2.NumeroAsync(geste, "RA1", jour.Year, ct);
                 if (arrivee is null) return IssueGeste.Refuser(refusArrivee!);
-                var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = d.IdDossier, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = jour, ["CodeProcessus"] = nature,
-                    ["EtatInfo"] = "1", ["EtatAction"] = "2", ["SurNotification"] = false,
+                    ["EtatAction"] = "2",
                 }, ct);
                 var diligence = new Dictionary<string, object?>
                 {
@@ -549,7 +549,7 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     }
 
     private static async Task<DateTime?> ImmatriculationAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT DateImmatriculation FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", idDossier)) as DateTime?;
+        => await RelancesRsurv.Scalaire(geste, "SELECT DateImmatriculation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", idDossier)) as DateTime?;
 
     /// <summary>
     /// La relance de radiation (DossierRCS.CreerRelanceRadiation, en tete) : la diligence de la nature -- SDIVBE47 / SDIVBE47-1, celle en cours
@@ -563,7 +563,7 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
         {
             var ids = new List<int>();
             await using var r = await geste.LireAsync($"""
-                SELECT g.Id FROM rcs.Diligence AS g JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
+                SELECT g.Id FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
                 WHERE a.IdDossier = @d AND g.NatureDiligence = @n AND g.EtatDiligence = '1'
                 {(recommandee ? "AND EXISTS (SELECT 1 FROM rcs.Relance AS x WHERE x.IdDiligence = g.Id AND x.TypeRelance = 'A')" : "")}
                 ORDER BY g.Id
@@ -585,10 +585,10 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
                 // _CreerDiligenceRadiation (:365-375) : l'action de la nature (non rattachee a la demande) et la diligence G / NP / 1 / 2.
                 var (arrivee, refus) = await CreationV2.NumeroAsync(geste, "RA1", geste.Maintenant.Year, ct);
                 if (arrivee is null) return (null, $"Le dossier {d.Numero} est radié mais sa relance de radiation n'a pas été créée ({refus}).");
-                var action = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                var action = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                 {
-                    ["IdDossier"] = d.Id, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = geste.Maintenant.Date, ["CodeProcessus"] = nature, ["EtatInfo"] = "1",
-                    ["EtatAction"] = "2", ["SurNotification"] = false,
+                    ["IdDossier"] = d.Id, ["NumeroArrivee"] = arrivee, ["DateArrivee"] = geste.Maintenant.Date, ["CodeProcessus"] = nature,
+                    ["EtatAction"] = "2",
                 }, ct);
                 idDiligence = await geste.InsererAsync("rcs.Diligence", "Id", new Dictionary<string, object?>
                 {

@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="../Communs/ImportReferentiels.cs" />
     <Compile Include="../Communs/HorlogeBanc.cs" />
     <None Include="Maquettes/*.docx" CopyToOutputDirectory="PreserveNewest" />

@@ -188,15 +188,15 @@ internal static class CasierEvenementPcV2
                               "CSRJD_DATE_NAISS_FORCEE", "CSRJD_DATE_NAISSANCE_NC", "CSRJD_LIEU_NAISSANCE", "CSRJD_DEPARTEMENT_NAISS", "CSRJD_ARROND_NAISSANCE",
                               "CSRJD_PAYS", "CSRJD_NOM_PERE", "CSRJD_PRENOMS_PERE", "CSRJD_NOM_MERE", "CSRJD_PRENOMS_MERE", "CSRJD_ETAT_INFO", "CSRJD_NATIONALITE"];
         var colCasier = await EditionsV2.ColonnesAsync(geste, "v2.CASIER_JUDICIAIRE", ct);
-        if (colCasier.Contains("CSRJD_ID_ACTRC") && (await EditionsV2.ColonnesAsync(geste, "v2.ACTION_RCS", ct)).Contains("ACTRC_ID_DSRCS")
-            && (await EditionsV2.ColonnesAsync(geste, "v2.DOSSIER_RCS", ct)).Contains("DSSRC_ID_RPRTR"))
+        if (colCasier.Contains("CSRJD_ID_ACTRC") && (await EditionsV2.ColonnesAsync(geste, "rcs.Action", ct)).Contains("IdDossier")
+            && (await EditionsV2.ColonnesAsync(geste, "rcs.Dossier", ct)).Contains("IdIdentite"))
         {
             var lues = recopiees.Where(colCasier.Contains).ToList();
             await using var r = await geste.LireAsync($"""
                 SELECT TOP (1) {string.Join(", ", lues.Select(c => "c." + c))}
-                FROM v2.DOSSIER_RCS AS d JOIN v2.ACTION_RCS AS a ON a.ACTRC_ID_DSRCS = d.DSSRC_ID_DSRCS
-                JOIN v2.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_ACTRC = a.ACTRC_ID_ACTRC
-                WHERE d.DSSRC_ID_RPRTR = @e ORDER BY c.CSRJD_ID_CSRJD
+                FROM rcs.Dossier AS d JOIN rcs.Action AS a ON a.IdDossier = d.Id
+                JOIN v2.CASIER_JUDICIAIRE AS c ON c.CSRJD_ID_ACTRC = a.Id
+                WHERE d.IdIdentite = @e ORDER BY c.CSRJD_ID_CSRJD
                 """, ct, new SqlParameter("@e", entreprise));
             if (await r.ReadAsync(ct))
             {

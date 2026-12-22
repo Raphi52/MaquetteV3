@@ -174,7 +174,7 @@ internal static partial class Programme
         var geste = new GesteEnCours(v3, tx, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()),
             new(1, "EditionsCheck", "EditionsCheck", false, false, false), DateTime.Now, new());
         string idDossier;
-        await using (var r = await geste.LireAsync("SELECT CONVERT(varchar(12), Id) FROM rec.DossierRcs WHERE NumeroGestion = @n", ct, new SqlParameter("@n", numero)))
+        await using (var r = await geste.LireAsync("SELECT CONVERT(varchar(12), Id) FROM rcs.Dossier WHERE NumeroGestion = @n", ct, new SqlParameter("@n", numero)))
             idDossier = await r.ReadAsync(ct) ? r.GetString(0) : throw new InvalidDataException($"le dossier {numero} n'est pas dans la base V3");
         var (libelle, valeurs) = await EditionsV2.RepriseParametreAsync(geste, "LOT1_KBISXML_1_PDF", ct)
             ?? throw new InvalidDataException("le reglage d'edition LOT1_KBISXML_1_PDF n'est pas dans la base V3");

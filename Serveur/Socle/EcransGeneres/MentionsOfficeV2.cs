@@ -236,7 +236,7 @@ internal static partial class MentionsOfficeV2
         {
             await using var r = await geste.LireAsync("""
                 SELECT ISNULL(RTRIM(d.Siren), '') AS Siren, ISNULL(RTRIM(e.SirenDeclare), '') AS SirenEntreprise
-                FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", d));
             if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren") is { Length: > 0 } s ? s : FormeLigne.Texte(r, "SirenEntreprise");
         }
@@ -355,11 +355,11 @@ internal static partial class MentionsOfficeV2
         return false;
     }
 
-    /// <summary>Le n° de gestion du dossier RCS <paramref name="dossier"/> (rec.DossierRcs) ; vide sans dossier.</summary>
+    /// <summary>Le n° de gestion du dossier RCS <paramref name="dossier"/> (rcs.Dossier) ; vide sans dossier.</summary>
     internal static async Task<string> NumeroGestionAsync(GesteEnCours geste, int? dossier, CancellationToken ct)
     {
         if (dossier is not { } d) return "";
-        await using var r = await geste.LireAsync("SELECT NumeroGestion FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", d));
+        await using var r = await geste.LireAsync("SELECT NumeroGestion FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d));
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroGestion").Trim() : "";
     }
 
@@ -787,7 +787,7 @@ internal static partial class MentionsOfficeV2
 
     private static async Task<bool> RadieAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT DateRadiation FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", dossier));
+        await using var r = await geste.LireAsync("SELECT DateRadiation FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", dossier));
         return await r.ReadAsync(ct) && FormeLigne.DateDe(r, "DateRadiation") is not null;
     }
 
@@ -878,7 +878,7 @@ internal static partial class MentionsOfficeV2
                 if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren").Trim();
         if (dossier is { } d)
         {
-            await using (var r = await geste.LireAsync("SELECT NumeroGestion, Siren FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", d)))
+            await using (var r = await geste.LireAsync("SELECT NumeroGestion, Siren FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d)))
                 if (await r.ReadAsync(ct))
                 {
                     gestion = FormeLigne.Texte(r, "NumeroGestion").Trim();

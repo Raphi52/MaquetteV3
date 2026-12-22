@@ -41,7 +41,7 @@ internal sealed partial class EcrivainImmatriculation
     ///     RC1 (F26/009935), du casier RCJN (2026CJ02699) ; pas de dépôt (76 des 914 A1_C de 2026 en ont un : non repris, voir plus bas) ;
     ///   - l'adresse du domicile et celle de l'établissement (le domicile s'il n'en a pas d'autre : 797 sur 914) ; l'ENTREPRISE (rcs.Identite :
     ///     SIREN, civilité, désignation « NOM Prénom » -- « ZEGHOUBI Lais », « DOS REIS Jordan » --, patronyme, prénom, naissance, forme PP, nom
-    ///     commercial en complément de désignation, NAF, état 3, à l'adresse de l'établissement) ; le DOSSIER (rec.DossierRcs : type A1, motif 1 ou
+    ///     commercial en complément de désignation, NAF, état 3, à l'adresse de l'établissement) ; le DOSSIER (rcs.Dossier : type A1, motif 1 ou
     ///     2, micro-entrepreneur, état 1, VAX 0101, première immatriculation) ;
     ///   - l'INSCRIT PP (v2.INSCRIT_PP : identité, nom d'usage -- le patronyme sans autre --, prénom d'usage -- le premier --, sans nom commercial,
     ///     naissance, pays et nationalité, au domicile ; ni conjoint collaborateur, ni tutelle, ni curatelle) ;
@@ -307,13 +307,13 @@ internal sealed partial class EcrivainImmatriculation
                 ["Prenom"] = premierPrenom, ["DateNaissance"] = naissance, ["FormeJuridique"] = "PP", ["ComplementDenomination"] = nomCommercial,
                 ["CodeNaf"] = naf,
             }, ct);
-            var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
+            var idDossier = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
             {
-                ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = FormaliteCommercant.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
-                ["MotifImmatriculation"] = motif == MotifReprise ? "2" : "1", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour,
-                ["EtatDossier"] = "1", ["EtatInfo"] = "1", ["EtatVax"] = "0101", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour,
-                ["InscritRegistreMetiers"] = false, ["EtatInfogreffeAnterieur"] = (byte)0, ["ModificationInterne"] = false, ["SirenProvisoire"] = false,
-                ["Accre"] = false, ["AutoEntrepreneur"] = micro, ["Eirl"] = false, ["DatePremiereImmatriculation"] = immat, ["AutoEntrepreneurRegularise"] = false,
+                ["IdIdentite"] = idEntreprise, ["TypeRcs"] = FormaliteCommercant.TypeRcs, ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
+                ["MotifImmatriculation"] = motif == MotifReprise ? "2" : "1", ["EstSansActivite"] = false, ["ModifieLe"] = jour,
+                ["EtatDossier"] = "1", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour,
+                ["EstSirenProvisoire"] = false,
+                ["EstAccre"] = false, ["EstAutoEntrepreneur"] = micro, ["EstEirl"] = false, ["DatePremiereImmatriculation"] = immat, ["EstAutoEntrepreneurRegularise"] = false,
             }, ct);
             // Le nom commercial n'est pas sur l'inscrit (INSPP_NOM_COMMERCIAL NULL pour 7035488 de RIG_DEV, « Livreur flash ») : il est en complément
             // de désignation, sur l'établissement et dans l'annonce.
@@ -339,40 +339,40 @@ internal sealed partial class EcrivainImmatriculation
             var idActiviteEtab = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(null)), ct);
 
             // L'action A1_C (sans dépôt), son inscription I, son évènement et sa mention.
-            var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+            var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
                 new Dictionary<string, object?>
                 {
-                    ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = "I", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                    ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                    ["NumeroChrono"] = chrono, ["TypeInscription"] = "I", ["DateFormalite"] = geste.Maintenant, ["EstEnvoyeeInpi"] = true,
+                    ["EtatInpi"] = "0",
                 }), ct);
             int idAction;
             if (demande.IdAction is { } actionExistante)
             {
                 idAction = actionExistante;
                 await geste.EcrireAsync("""
-                    UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1' WHERE Id = @id
+                    UPDATE rcs.Action SET IdDossier = @dossier, IdInscriptionRegistre = @inscription, EtatAction = '1' WHERE Id = @id
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@inscription", idInscription), new SqlParameter("@id", idAction));
             }
             else
-                idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+                idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
                 {
                     ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee, ["DateArrivee"] = arrivee!.Value,
-                    ["CodeProcessus"] = FormaliteCommercant.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                    ["CodeProcessus"] = FormaliteCommercant.Code, ["EtatAction"] = "1",
                 }, ct);
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = evenement, ["EVNRC_DATE_EFFET"] = debut,
-                ["EVNRC_OBJET_DEPOT"] = true,
-                ["EVNRC_TEXTE_EVENEMENT"] = evenement == EvenementReprisePp ? $"Reprise de l'activité non salariée du {debut:dd/MM/yyyy}"
+                ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = evenement, ["DateEffet"] = debut,
+                ["EstObjetDepot"] = true,
+                ["Texte"] = evenement == EvenementReprisePp ? $"Reprise de l'activité non salariée du {debut:dd/MM/yyyy}"
                                                                             : $"Immatriculation d'une personne physique (création) du {debut:dd/MM/yyyy}",
             }, ct);
-            if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
-                await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+            if (await DemandeClotureeV2.TableAsync(geste, "rcs.Mention", ct))
+                await geste.InsererAsync("rcs.Mention", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.Mention", ct),
                     new Dictionary<string, object?>
                     {
-                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)1,
-                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = evenement, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
-                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                        ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["EstDiffusable"] = false, ["Ordre"] = (short)1,
+                        ["DateMention"] = jour, ["TypeMention"] = evenement, ["NumeroMention"] = chrono,
+                        ["EstDiffusableHistorique"] = true, ["EstArticle60AEnvoyer"] = true,
                     }), ct);
 
             // L'établissement principal EPP (rang 1, création, exploitation directe, catégorie EP, état CFE O) ; le NIC saisi ou repris, sans valeur d'office.

@@ -250,12 +250,10 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES (1500941, 1500941, '515009001', NULL, N'IPE DOSSIER SA', 1500932);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (1500941, 1500941, 'B1', '2001B15941', '515009001', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (1500941, 1500941, 'B1', '2001B15941', '515009001', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- La requete du tribunal digital : la demande 1500104 (IPE_TRIDIG en attente, sans instance) et sa formalite 1500951 non traitee
 -- (etat de traitement NULL ; PROC_VTRID la liste dans ses « Demandes reçues », PROC_VTRID.attendu) ; 1500952 deja acceptee (A) :

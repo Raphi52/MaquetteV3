@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -30,17 +31,8 @@ internal static class BancPieces
 
     // Les tables de RIG v2 que la lecture touche, aux types de RIG_DEV, réduites à ses colonnes.
     private const string Tables = """
-        CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_DATE_CLOTURE datetime NOT NULL, EXRCC_DUREE_EXERCICE varchar(2) NULL, EXRCC_DATE_LIMITE_AGO datetime NULL);
-        CREATE TABLE v2.DEPOT_RCS (DPTRC_ID_DPTRC int NOT NULL PRIMARY KEY, DPTRC_NUM_DEPOT varchar(12) NOT NULL, DPTRC_DATE datetime NOT NULL, DPTRC_CATEGORIE_DEPOT varchar(1) NOT NULL,
-            DPTRC_ID_EXRCC int NULL, DPTRC_GUID_VIDIGED_BordereauMandataire uniqueidentifier NULL, DPTRC_VIDI_NB_PAGE int NULL, DPTRC_DIFFUSABILITE_CONFIDENTIELLE bit NOT NULL DEFAULT (0),
-            DPTRC_RESULTAT_CONFIDENTIEL bit NOT NULL DEFAULT (0), DPTRC_PRESENTATION_SIMPLIFIEE bit NULL, DPTRC_NUM_DEPOT_ANNULE varchar(12) NULL, DPTRC_NUM_DEPOT_REMPLACE varchar(12) NULL);
-        CREATE TABLE v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_ABREGEPIEC_LIBELLE_ECRAN varchar(35) NOT NULL, R_ABREGEPIEC_DEVELOPPE_EDIT varchar(256) NULL);
-        CREATE TABLE v2.ACTE_DEPOSE (ACTDP_ID_ACDPS int NOT NULL PRIMARY KEY, ACTDP_ID_DPTRC int NULL, ACTDP_NUM_ORDRE int NOT NULL, ACTDP_ABREGE_PIECE varchar(16) NOT NULL, ACTDP_DATE datetime NULL,
-            ACTDP_DESCRIPTION varchar(256) NULL, ACTDP_NBR_PAGES smallint NULL, ACTDP_COMMANDABLE bit NULL, ACTDP_GUID_VIDIGED uniqueidentifier NULL,
-            ACTDP_GUID_VIDIGED_BordereauMandataire uniqueidentifier NULL, ACTDP_SANS_DOCUMENT bit NOT NULL);
         CREATE TABLE v2.ACTION_RCS_GED_ANNEXES (ACRGA_ID_ACRGA int NOT NULL PRIMARY KEY, ACRGA_ID_ACTRC int NOT NULL, ACRGA_DATE_CREATION datetime NOT NULL, ACRGA_LIBELLE_PIECE varchar(256) NOT NULL,
             ACRGA_DATE_PIECE datetime NULL, ACRGA_VIDI_GUID uniqueidentifier NULL, ACRGA_VIDI_NB_PAGE int NULL, ACRGA_TYPE_PIECE nvarchar(100) NULL);
-        CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY, INSRC_NUM_CHRONO varchar(10) NOT NULL, INSRC_DATE_FORMALITE datetime NOT NULL);
         CREATE TABLE v2.TYPE_LIASSE_CFE (R_TYPELIASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPELIASSE_LIBELLE_ECRAN varchar(35) NOT NULL);
         CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_NUM_LIAISON varchar(14) NOT NULL, PSSGC_NUM_LIAISON_OLD varchar(14) NULL, PSSGC_DATE_CFE datetime NULL,
             PSSGC_TYPE_LIASSE_CFE varchar(5) NULL, PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL, PSSGC_VIDI_NB_PAGE_LIASSE int NULL, PSSGC_VIDI_GUID_LIASSE1 uniqueidentifier NULL,
@@ -80,35 +72,41 @@ internal static class BancPieces
         SET IDENTITY_INSERT rcs.Identite ON;
         INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1, 1, '908738420', 'PM', 'ZEIT'), (2, 2, '392000111', 'PM', 'AUTRE');
         SET IDENTITY_INSERT rcs.Identite OFF;
-        SET IDENTITY_INSERT rec.DossierRcs ON;
-        INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo,
-            InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-            SELECT n, e, 'B1', CONCAT('2022B0000', n), '', '20220103', 'C', 0, 0, '20260507', '1', 'C', 0, 0, 0, 0, 0, 0, 0 FROM (VALUES (1, 1), (2, 2), (3, NULL)) AS x (n, e);
-        SET IDENTITY_INSERT rec.DossierRcs OFF;
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+            SELECT n, e, 'B1', CONCAT('2022B0000', n), '', '20220103', 'C', 0, '20260507', '1', 0, 0, 0, 0, 0 FROM (VALUES (1, 1), (2, 2), (3, NULL)) AS x (n, e);
+        SET IDENTITY_INSERT rcs.Dossier OFF;
 
-        INSERT INTO v2.EXERCICE VALUES (100, '20251231', '12', NULL), (101, '20241231', '12', '20250630');
-        INSERT INTO v2.DEPOT_RCS (DPTRC_ID_DPTRC, DPTRC_NUM_DEPOT, DPTRC_DATE, DPTRC_CATEGORIE_DEPOT, DPTRC_ID_EXRCC, DPTRC_GUID_VIDIGED_BordereauMandataire, DPTRC_VIDI_NB_PAGE,
-            DPTRC_RESULTAT_CONFIDENTIEL, DPTRC_NUM_DEPOT_REMPLACE) VALUES
+        SET IDENTITY_INSERT rcs.Exercice ON;
+        INSERT INTO rcs.Exercice (Id, DateCloture, Duree, DateLimiteAssemblee, IdDossier, Ordre, TypeExercice, EtatDca) VALUES (100, '20251231', '12', NULL, 1, 1, '2', '00'), (101, '20241231', '12', '20250630', 1, 1, '2', '00');
+        SET IDENTITY_INSERT rcs.Exercice OFF;
+        SET IDENTITY_INSERT rcs.Depot ON;
+        INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot, IdExercice, GuidBordereauMandataire, NombrePages, EstResultatConfidentiel, NumeroDepotRemplace) VALUES
             (10, 'A2026/000001', '20260301', 'A', NULL, @g, 2, 0, NULL), (11, 'A2026/000002', '20260501', 'a', NULL, NULL, NULL, 0, 'A2026/000001'),
             (12, 'B2026/000003', '20260601', 'B', 100, NULL, NULL, 1, NULL), (13, 'O2025/000004', '20250201', 'P', 101, NULL, NULL, 0, NULL),
             (14, 'A2025/000005', '20250301', 'A', 101, NULL, NULL, 0, NULL),   -- rattaché à un exercice : il va aux comptes
             (15, 'A2026/000009', '20260901', 'A', NULL, @g, 1, 0, NULL);
-        INSERT INTO v2.ABREGE_PIECE VALUES ('STA', 'Statuts', 'Statuts mis à jour'), ('CPT', 'Comptes annuels', NULL);
-        INSERT INTO v2.ACTE_DEPOSE VALUES (20, 10, 2, 'PV', '20260215', 'Procès-verbal d''assemblée', 10, 1, @g, @g, 0), (21, 10, 1, 'STA', NULL, ' ', NULL, 1, NULL, NULL, 0),
+        SET IDENTITY_INSERT rcs.Depot OFF;
+        INSERT INTO rcs.TypeActe (Code, Libelle, LibelleDeveloppe) VALUES ('STA', 'Statuts', 'Statuts mis à jour'), ('CPT', 'Comptes annuels', NULL);
+        SET IDENTITY_INSERT rcs.ActeDepose ON;
+        INSERT INTO rcs.ActeDepose (Id, IdDepot, Ordre, TypeActe, DateActe, Description, NombrePages, EstCommandable, GuidDocument, GuidBordereauMandataire, EstSansDocument) VALUES (20, 10, 2, 'PV', '20260215', 'Procès-verbal d''assemblée', 10, 1, @g, @g, 0), (21, 10, 1, 'STA', NULL, ' ', NULL, 1, NULL, NULL, 0),
             (22, 10, 3, 'CPT', NULL, NULL, NULL, 0, NULL, NULL, 0), (23, 10, 4, 'XXX', NULL, NULL, NULL, 1, NULL, NULL, 1), (24, 15, 1, 'PV', NULL, 'AUTRE acte', 1, 1, @g, NULL, 0);
+        SET IDENTITY_INSERT rcs.ActeDepose OFF;
 
-        INSERT INTO v2.INSCRIPTION_RCS VALUES (30, 'F26/000001', '20260110'), (31, 'F26/000002', '20260210'), (32, 'F26/000003', '20260310'), (33, 'F26/000004', '20260310'), (34, 'F26/000009', '20260910');
+        SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+        INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, DateFormalite, TypeInscription) VALUES (30, 'F26/000001', '20260110', 'M'), (31, 'F26/000002', '20260210', 'M'), (32, 'F26/000003', '20260310', 'M'), (33, 'F26/000004', '20260310', 'M'), (34, 'F26/000009', '20260910', 'M');
+        SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
         INSERT INTO v2.TYPE_LIASSE_CFE VALUES ('M2', 'M2 - Modification');
         INSERT INTO v2.PASSAGE_CFE VALUES (40, 'G380001', 'OLD0001', '20260109', 'M2', @g, 6, @g, 1, @g, 3), (41, 'G380002', NULL, NULL, 'M2', @g, 6, NULL, NULL, NULL, NULL),
             (42, 'G380003', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL), (43, 'G380009', NULL, NULL, 'M2', @g, 1, NULL, NULL, NULL, NULL), (44, 'G380004', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL);
         INSERT INTO v2.PASSAGE_CFE_GED_ANNEXES VALUES (70, 40, 'Pouvoir', NULL, @g, 1), (71, 43, 'AUTRE annexe', NULL, @g, 1);
         INSERT INTO v2.BODACC VALUES (50, '20260118', 'https://www.bodacc.fr/annonce/1'), (51, '20260218', NULL);
-        SET IDENTITY_INSERT rec.ActionRegistre ON;
-        INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, IdInscriptionRegistre, IdPassageCfe, IdAnnonceBodacc, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-            (1, 1, 10, NULL, NULL, NULL, 'DEPOT', 'C', 'T', 0), (2, 1, 11, NULL, NULL, NULL, 'DEPOT', 'C', 'T', 0), (3, 1, 12, NULL, NULL, NULL, 'COMPTES', 'C', 'T', 0), (4, 1, 13, NULL, NULL, NULL, 'COMPTES', 'C', 'T', 0),
-            (5, 1, 14, NULL, NULL, NULL, 'DEPOT', 'C', 'T', 0), (6, 2, 15, NULL, NULL, NULL, 'DEPOT', 'C', 'T', 0), (7, 1, NULL, 30, 40, 50, 'FORM', 'C', 'T', 0), (8, 1, NULL, 31, 41, 51, 'EDI_MOF', 'C', 'T', 0),
-            (9, 1, NULL, 32, 42, NULL, 'FORM', 'C', 'T', 0), (10, 1, NULL, 33, 44, NULL, 'FORM', 'C', 'T', 0), (11, 2, NULL, 34, 43, NULL, 'FORM', 'C', 'T', 0);
-        SET IDENTITY_INSERT rec.ActionRegistre OFF;
+        SET IDENTITY_INSERT rcs.Action ON;
+        INSERT INTO rcs.Action (Id, IdDossier, IdDepot, IdInscriptionRegistre, IdPassageCfe, IdAnnonceBodacc, CodeProcessus, EtatAction) VALUES
+            (1, 1, 10, NULL, NULL, NULL, 'DEPOT', '2'), (2, 1, 11, NULL, NULL, NULL, 'DEPOT', '2'), (3, 1, 12, NULL, NULL, NULL, 'COMPTES', '2'), (4, 1, 13, NULL, NULL, NULL, 'COMPTES', '2'),
+            (5, 1, 14, NULL, NULL, NULL, 'DEPOT', '2'), (6, 2, 15, NULL, NULL, NULL, 'DEPOT', '2'), (7, 1, NULL, 30, 40, 50, 'FORM', '2'), (8, 1, NULL, 31, 41, 51, 'EDI_MOF', '2'),
+            (9, 1, NULL, 32, 42, NULL, 'FORM', '2'), (10, 1, NULL, 33, 44, NULL, 'FORM', '2'), (11, 2, NULL, 34, 43, NULL, 'FORM', '2');
+        SET IDENTITY_INSERT rcs.Action OFF;
         INSERT INTO v2.ACTION_RCS_GED_ANNEXES VALUES (60, 1, '20260302', 'Courrier du mandataire', '20260228', @g, 1, NULL), (61, 1, '20260302', 'Acte joint', NULL, @g, 4, 'acte'),
             (62, 3, '20260602', 'Bilan joint', NULL, @g, 5, 'BILAN'), (63, 7, '20260111', 'Acte sans dépôt', NULL, @g, 1, 'ACTE'), (64, 6, '20260902', 'AUTRE jointe', NULL, @g, 1, NULL),
             (65, 2, '20260502', 'Note pas numérisée', NULL, NULL, NULL, '');
@@ -246,7 +244,7 @@ internal static class BancPieces
         await using var b = await BaseJetable.CreerAsync("EcrMainPieces");
         await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Executer(b.Connexion, Tables);
-        await Executer(b.Connexion, Lignes, ("@p", pdf));
+        await LiensDuJeu.PoserAsync(b.Connexion, () => Executer(b.Connexion, Lignes, ("@p", pdf)));
         await using var cn = new SqlConnection(b.Connexion);
         await cn.OpenAsync();
 
@@ -425,7 +423,7 @@ internal static class BancPieces
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var d = JsonSerializer.Deserialize<DonneesDev>(
-            await File.ReadAllTextAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            await File.ReadAllTextAsync(JeuDeDev.Fichier), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         async Task<SqlConnection> Ouvrir(string nomBase)
         {
             var cn = new SqlConnection(new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { DataSource = d.Serveur, InitialCatalog = nomBase }.ConnectionString);
@@ -444,16 +442,16 @@ internal static class BancPieces
             return lus;
         }
         // Deux différences entre les deux bases, dites dans le tableau et jamais comptées comme des écarts : ce que l'application a créé depuis la
-        // recopie (sans correspondance), et ce que la recopie a refusé parce que l'application en avait déjà donné l'identifiant (rec.Rejet).
+        // recopie (sans correspondance ; au registre, sans numéro V2), et ce que la recopie a refusé parce que l'application en avait déjà donné
+        // l'identifiant (rec.Rejet). L'import du registre ne refuse plus rien : ses dépôts, ses actes et ses formalités y sont tous.
         var refuses = (await Lire(v3, """
-            SELECT CONCAT(CASE r.TableV2 WHEN 'DEMANDE_EDITION' THEN 'edition-' WHEN 'INSCRIPTION_RCS' THEN 'formalite-' WHEN 'DEPOT_RCS' THEN 'depot-' ELSE 'acte-' END, r.IdV2)
-            FROM rec.Rejet AS r WHERE r.TableV2 IN ('DEMANDE_EDITION', 'INSCRIPTION_RCS', 'DEPOT_RCS', 'ACTE_DEPOSE') AND r.Regle = 'complement : identifiant pris'
+            SELECT CONCAT('edition-', r.IdV2) FROM rec.Rejet AS r WHERE r.TableV2 = 'DEMANDE_EDITION' AND r.Regle = 'complement : identifiant pris'
             """, r => r.GetString(0))).ToHashSet();
         var nes = (await Lire(v3, """
-            SELECT CONCAT('acte-', x.ACTDP_ID_ACDPS) FROM v2.ACTE_DEPOSE AS x WHERE NOT EXISTS (SELECT 1 FROM rec.Correspondance AS c WHERE c.TableV2 = 'ACTE_DEPOSE' AND c.IdV3 = CONVERT(nvarchar(200), x.ACTDP_ID_ACDPS))
-            UNION ALL SELECT CONCAT('depot-', x.DPTRC_ID_DPTRC) FROM v2.DEPOT_RCS AS x WHERE NOT EXISTS (SELECT 1 FROM rec.Correspondance AS c WHERE c.TableV2 = 'DEPOT_RCS' AND c.IdV3 = CONVERT(nvarchar(200), x.DPTRC_ID_DPTRC))
+            SELECT CONCAT('acte-', x.Id) FROM rcs.ActeDepose AS x WHERE x.IdV2 IS NULL
+            UNION ALL SELECT CONCAT('depot-', x.Id) FROM rcs.Depot AS x WHERE x.IdV2 IS NULL
             UNION ALL SELECT CONCAT('edition-', x.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS x WHERE NOT EXISTS (SELECT 1 FROM rec.Correspondance AS c WHERE c.TableV2 = 'DEMANDE_EDITION' AND c.IdV3 = CONVERT(nvarchar(200), x.DMNED_ID_DMNED))
-            UNION ALL SELECT CONCAT('formalite-', x.INSRC_ID_INSRC) FROM v2.INSCRIPTION_RCS AS x WHERE NOT EXISTS (SELECT 1 FROM rec.Correspondance AS c WHERE c.TableV2 = 'INSCRIPTION_RCS' AND c.IdV3 = CONVERT(nvarchar(200), x.INSRC_ID_INSRC))
+            UNION ALL SELECT CONCAT('formalite-', x.Id) FROM rcs.InscriptionRegistre AS x WHERE x.IdV2 IS NULL
             """, r => r.GetString(0))).ToHashSet();
 
         var ecarts = new List<string>();

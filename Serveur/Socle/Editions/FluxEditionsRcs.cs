@@ -14,8 +14,8 @@ namespace RigV3.Serveur.Socle.Editions;
 /// 4450988 et 4450990, 02/12/2026). ECART DE SOURCE NOMME : le RIG v2 qui tourne sur RIG_DEV est plus ancien que D:\RigApplication\Source pour trois
 /// ULT -- il n'ecrit ni DSSRC_SIREN_PROVISOIRE (operation DSSRC_NI), ni simplifie, « Ce dépôt annule », « Texte diffusion confidentielle »
 /// (DEPOT_RCS), ni DCACO (références desti) : la V3 fait comme le RIG v2 qui a produit les documents, ces champs des modeles restent vides.
-/// Les entites dans la base V3 : la demande (v2.DEMANDE), son action RCS (rec.ActionRegistre, DMND_ID_ACTRC), le dossier (rec.DossierRcs), le
-/// depot et l'exercice (v2.DEPOT_RCS, v2.EXERCICE), l'inscrit (v2.INSCRIT_PM / INSCRIT_PP), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
+/// Les entites dans la base V3 : la demande (v2.DEMANDE), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
+/// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (v2.INSCRIT_PM / INSCRIT_PP), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
 /// la categorie (rec.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege
 /// qui n'est pas l'etablissement SPM/HRM d'un dossier de societe principal (dossier secondaire, personne physique, siege a l'etranger).
@@ -59,7 +59,7 @@ internal static class FluxEditionsRcs
         EtapeGreffe(flux, g);
         await EnteteAsync(flux, cn, e, d, dossier, g, ct);
         if (d.IdDepot is { } idDepot
-            && await FluxModelesHtml.LigneAsync(cn, "SELECT DPTRC_NUM_DEPOT, DPTRC_DATE, DPTRC_ID_DMTDCA, DPTRC_ID_EXRCC FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC = @id",
+            && await FluxModelesHtml.LigneAsync(cn, "SELECT NumeroDepot AS DPTRC_NUM_DEPOT, DateDepot AS DPTRC_DATE, IdDepotDemat AS DPTRC_ID_DMTDCA, IdExercice AS DPTRC_ID_EXRCC FROM rcs.Depot WHERE Id = @id",
                                                 ct, ("@id", idDepot)) is { } depot)
         {
             var etape = flux.Etape("caractéristiques depot rcs", false);
@@ -70,7 +70,7 @@ internal static class FluxEditionsRcs
                 .Ult("DATE_ARRIVEE", arrivee?.ToString("dd/MM/yyyy", FluxModelesHtml.Fr) ?? "")
                 .Ult("DATE_HEURE_ARRIVEE", arrivee is not { } a ? "" : a.ToString(a is { Hour: 0, Minute: 0 } ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm:ss", FluxModelesHtml.Fr));
             if (depot["DPTRC_ID_EXRCC"] is int idExercice
-                && await FluxModelesHtml.LigneAsync(cn, "SELECT EXRCC_DATE_CLOTURE FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = @id", ct, ("@id", idExercice)) is { } ex)
+                && await FluxModelesHtml.LigneAsync(cn, "SELECT DateCloture AS EXRCC_DATE_CLOTURE FROM rcs.Exercice WHERE Id = @id", ct, ("@id", idExercice)) is { } ex)
                 etape.Operation("EXERCICE").Ult("EXRCC_DATE_CLOTURE", FluxModelesHtml.Texte(ex["EXRCC_DATE_CLOTURE"]));
         }
         var registre = dossier.TypeRcs switch
@@ -96,7 +96,7 @@ internal static class FluxEditionsRcs
         var r = await FluxModelesHtml.LigneAsync(cn, """
             SELECT d.DMND_ID_DMND, d.DMND_NUM_DEMANDE, d.DMND_CODE_PROSS, d.DMND_ID_UTLST, d.DMND_ID_CTGR, d.DMND_ID_ACTRC, d.DMND_ID_DSRCS, d.DMND_ID_INSCR,
                    d.DMND_ID_CLIENT_EXPEDITION, d.DMND_ID_AFFRE, a.DateArrivee, a.IdDepot, a.IdInscriptionRegistre, a.IdPassageCfe, a.IdDossier
-            FROM v2.DEMANDE AS d LEFT JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
+            FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
             WHERE d.DMND_ID_DMND = @id
             """, ct, ("@id", id));
         if (r is null) return null;
@@ -114,7 +114,7 @@ internal static class FluxEditionsRcs
             SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_FORME_JURIDIQUE_UTI,
                    ISNULL(fj.LibelleDeveloppe, pm.INSPM_FORME_JURIDIQUE_UTI) AS FormeJuridique,
                    pp.INSPP_ID_INSPP, pp.INSPP_PATRONYME, pp.INSPP_PRENOMS_ETAT_CIVIL, cv.LibelleDeveloppe AS CivilitePp
-            FROM rec.DossierRcs AS ds
+            FROM rcs.Dossier AS ds
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
@@ -158,10 +158,10 @@ internal static class FluxEditionsRcs
         if (d.IdInscription is { } idIns)
             particulier = await ScalaireAsync(cn, "SELECT INEDT_NUM_INSCRIPTION FROM v2.INSCRIPTION WHERE INEDT_ID_INSCR = @p", idIns, ct);
         else if (d.IdDepot is { } idDepot)
-            particulier = await ScalaireAsync(cn, "SELECT DPTRC_NUM_DEPOT FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC = @p", idDepot, ct);
+            particulier = await ScalaireAsync(cn, "SELECT NumeroDepot AS DPTRC_NUM_DEPOT FROM rcs.Depot WHERE Id = @p", idDepot, ct);
         else if (d.IdInscriptionRcs is { } idInsRcs)
             particulier = (d.IdPassageCfe is { } idCfe ? await ScalaireAsync(cn, "SELECT PSSGC_NUM_LIAISON FROM v2.PASSAGE_CFE WHERE PSSGC_ID_PSSGC = @p", idCfe, ct) + " / " : "")
-                          + await ScalaireAsync(cn, "SELECT INSRC_NUM_CHRONO FROM v2.INSCRIPTION_RCS WHERE INSRC_ID_INSRC = @p", idInsRcs, ct);
+                          + await ScalaireAsync(cn, "SELECT NumeroChrono AS INSRC_NUM_CHRONO FROM rcs.InscriptionRegistre WHERE Id = @p", idInsRcs, ct);
         var facture = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ct, ("@n", d.Numero));
         etape.Operation("demande").Ult("NumDemande", d.Numero).Ult("NumParticulier", particulier)
             .Ult("NumFacture", FluxModelesHtml.Texte(facture?["FACTU_NUMERO_FACTURE"]));
@@ -231,8 +231,8 @@ internal static class FluxEditionsRcs
             SELECT de.DMNED_ID_DMNED, ISNULL(de.DMNED_CODE_MAQUETTE, ''), ISNULL(m.MQTT_LIBELLE, de.DMNED_LIBELLE_DOCUMENT), de.DMNED_NOMBRE_EXEMPLAIRE,
                    ISNULL(de.DMNED_IMPRESSION, 0), ISNULL(de.DMNED_ENVOI_PAR_MAIL, 0), ISNULL(de.DMNED_NATURE_EDITION, ''), ISNULL(dm.DMND_CODE_PROSS, ''),
                    ISNULL(de.DMNED_NUM_GROUPE, ''), ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   (SELECT x.EXRCC_DATE_CLOTURE FROM rec.ActionRegistre AS a JOIN v2.DEPOT_RCS AS r ON r.DPTRC_ID_DPTRC = a.IdDepot
-                    JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = r.DPTRC_ID_EXRCC WHERE a.Id = dm.DMND_ID_ACTRC) AS Cloture
+                   (SELECT x.DateCloture FROM rcs.Action AS a JOIN rcs.Depot AS r ON r.Id = a.IdDepot
+                    JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.DMND_ID_ACTRC) AS Cloture
             FROM v2.DEMANDE_EDITION AS de JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = de.DMNED_ID_DMND
             LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.DMNED_CODE_MAQUETTE
             WHERE de.DMNED_ID_DMND = @d OR dm.DMND_ID_DMND_MERE = @d

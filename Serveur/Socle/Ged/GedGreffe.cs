@@ -63,7 +63,7 @@ internal static class GedGreffe
         new(EntitesGed.ProcedureCollective, "v2.PROCEDURE_COLLECTIVE", "PRCLL_ID_PRCLL", "PRCLL_NUM_PC"),
         new(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV"),
         new(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE"),
-        new(EntitesGed.DossierRcs, "rec.DossierRcs", "Id", "NumeroGestion"),
+        new(EntitesGed.DossierRcs, "rcs.Dossier", "Id", "NumeroGestion"),
     ];
 
     /// <summary>Le type d'entite d'une edition (DMNED_CODE_ENTITE_SOURCE, ExtracteursEdition) dans la GED ; null : aucune affaire.</summary>

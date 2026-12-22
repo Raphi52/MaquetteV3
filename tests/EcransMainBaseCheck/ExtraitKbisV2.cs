@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransMain;
@@ -118,7 +119,7 @@ internal static partial class ComparaisonExtraitKbis
         foreach (var f in fautes.Take(25)) Console.WriteLine("   ÉCART " + f);
 
         // ---- 2. L'extrait de l'app.
-        var d = JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")),
+        var d = JsonSerializer.Deserialize<DonneesDev>(await File.ReadAllTextAsync(JeuDeDev.Fichier),
                                                        new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         await using var v3 = new SqlConnection(new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { DataSource = d.Serveur, InitialCatalog = d.BaseV3 }.ConnectionString);
         await v3.OpenAsync();
@@ -151,7 +152,7 @@ internal static partial class ComparaisonExtraitKbis
     private static async Task<bool> EntierAsync(SqlConnection v3, int id, string dossier, string numero)
     {
         await using var cmd = new SqlCommand("""
-            SELECT (SELECT COUNT(*) FROM v2.DIRIGEANT WHERE DRGNT_ID_DSRCS = @id), (SELECT COUNT(*) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @id), (SELECT COUNT(*) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @id)
+            SELECT (SELECT COUNT(*) FROM v2.DIRIGEANT WHERE DRGNT_ID_DSRCS = @id), (SELECT COUNT(*) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS = @id), (SELECT COUNT(*) FROM rcs.Mention WHERE IdDossier = @id)
             """, v3);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync();

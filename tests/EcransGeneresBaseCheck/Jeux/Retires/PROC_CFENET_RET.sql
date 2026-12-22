@@ -1,7 +1,7 @@
 -- Jeu de LecteurRetoursCfenet / EcrivainRetoursCfenet (« Retours CFE-NET », PROC_CFENET_RET), lot 15 du plan-676a4b19. Identifiants
 -- 25003xx (retours, fichiers, actions, passages), dossiers 2500391-2500392. Ce qui est retenu ou ecarte, et pourquoi : .attendu, .gestes.
 -- Types : ceux de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 27/11/2026), colonnes lues ; ACTION_RCS et DOSSIER_RCS sont
--- les fiches rec.ActionRegistre et rec.DossierRcs (REC-012). Aucun autre jeu ne cree ces tables v2.
+-- les fiches rcs.Action et rcs.Dossier (REC-012). Aucun autre jeu ne cree ces tables v2.
 IF OBJECT_ID(N'v2.CFE_LIASSE_XML') IS NULL
     CREATE TABLE v2.CFE_LIASSE_XML (LIAXML_ID_LIAXML int NOT NULL PRIMARY KEY, LIAXML_ID_LIAFILE int NULL, LIAXML_DATE_ENVOI datetime NULL,
         LIAXML_CFENETRET_DATE_RECEP_XML datetime NULL, LIAXML_CFENETRET_DATE_TRAITE datetime NULL, LIAXML_CFENETRET_ETAT varchar(20) NULL,
@@ -22,13 +22,11 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
     (2500391, 2500391, '525003910', NULL, N'CFE NET ALPHA SARL'), (2500392, 2500392, '525003920', NULL, N'CFE NET BETA SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (2500391, 2500391, 'B1', '2026B25391', '525003910', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (2500392, 2500392, 'B1', '2026B25392', '525003920', '20200101', 'C', 0, 0, '20200101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (2500391, 2500391, 'B1', '2026B25391', '525003910', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0),
+    (2500392, 2500392, 'B1', '2026B25392', '525003920', '20200101', 'C', 0, '20200101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Un passage CFE, une action, un fichier XML par retour (meme numero). Le passage porte les drapeaux CCI / direct / deja numerise.
 INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF, PSSGC_NUM_LIAISON, PSSGC_DIRECT, PSSGC_CCI, PSSGC_VIDI_GUID_LIASSE1) VALUES
@@ -38,11 +36,10 @@ INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF, PSSGC_NUM_LIAISON, PSSGC_DIRECT, PSS
     (2500309, 'C25030900001', 1, 1, NULL),
     -- passage NON direct : hors du domaine de la V2 (PSSGC_DIRECT = 1, PROC_CFENET_RET.cs:74) -- jumeau 2500301
     (2500310, 'C25031000001', 0, 1, NULL), (2500311, 'C25031100001', 1, 1, NULL);
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdPassageCfe, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-SELECT n, CASE WHEN n % 2 = 1 THEN 2500391 ELSE 2500392 END, n, 'CFENET', 'C', 'V', 0
-FROM (VALUES (2500301), (2500302), (2500303), (2500304), (2500305), (2500306), (2500307), (2500308), (2500309), (2500310), (2500311)) AS v (n);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdPassageCfe, CodeProcessus, EtatAction)
+SELECT n, CASE WHEN n % 2 = 1 THEN 2500391 ELSE 2500392 END, n, 'CFENET', '2' FROM (VALUES (2500301), (2500302), (2500303), (2500304), (2500305), (2500306), (2500307), (2500308), (2500309), (2500310), (2500311)) AS v (n);
+SET IDENTITY_INSERT rcs.Action OFF;
 INSERT INTO v2.CFE_LIASSE_XML_FILE (LIAFILE_ID_LIAFILE, LIAFILE_ID_ACTRC)
 SELECT n, n FROM (VALUES (2500301), (2500302), (2500303), (2500304), (2500305), (2500306), (2500307), (2500308), (2500309), (2500310), (2500311)) AS v (n);
 -- 2500302 a une correspondance de passage : son numero de liaison est celui de la grille (CASE PSFCO, PROC_CFENET_RET.cs:47-50)

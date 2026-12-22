@@ -17,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     leur instance, un evenement de procedure de l'instance et SA demande d'edition LRAR (la premiere dont la source est
 ///     l'evenement, DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'), la LRAR (LRAR_INFOS), la relance RCS de l'instance (RELANCE_RCS,
 ///     RLCRC_ID_INSTN) et sa diligence (DILIGENCE_RCS) ; l'exercice de la diligence et le dossier de son action en plus (LEFT JOIN).
-///     ACTION_RCS et DOSSIER_RCS sont repris en fiches (rec.ActionRegistre, rec.DossierRcs : Serveur/Recopie/FichesV3.cs) ;
+///     ACTION_RCS et DOSSIER_RCS sont repris en fiches (rcs.Action, rcs.Dossier : Serveur/Recopie/FichesV3.cs) ;
 ///   - LA CITATION (:83-89) : le premier evenement de l'instance au code SURV_CEP_CITATION_HUISS (« CITATION » par defaut,
 ///     Surveillances.cs:423-425), la signification au code SURV_CEP_SIGNIFICATION (« SSIGNI », :441-443), son texte ;
 ///   - REGLE D'ETAT (les noeuds de l'arbre, :91-95) : LRAR « RECEPTION » ou « NPAI » = grisee, non cochee -> « Reçue ou NPAI »
@@ -51,7 +51,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
                cit.EVNPR_DATE AS DateCitation, sig.EVNPR_TEXTE AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM (
             SELECT DISTINCT a.Id, i.INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
-                   g.Id AS IdDiligence, r.Id AS IdRelance, e.EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.EXRCC_ID_EXRCC, ex.EXRCC_DATE_CLOTURE,
+                   g.Id AS IdDiligence, r.Id AS IdRelance, e.EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.Id AS EXRCC_ID_EXRCC, ex.DateCloture AS EXRCC_DATE_CLOTURE,
                    g.NatureDiligence, i.INSTN_NUM_ROLE, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
                    l.LRARI_NUM_LRAR, de.DMNED_DATE_CREATION, i.INSTN_NOM_COURANT
             FROM pcol.Audience AS a
@@ -64,9 +64,9 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             JOIN rcs.Relance AS r ON r.IdInstance = i.INSTN_ID_INSTN
             JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence
-            LEFT JOIN v2.EXERCICE AS ex ON ex.EXRCC_ID_DLGRC = g.Id
-            LEFT JOIN rec.ActionRegistre AS ar ON ar.Id = g.IdActionRcs
-            LEFT JOIN rec.DossierRcs AS s ON s.Id = ar.IdDossier
+            LEFT JOIN rcs.Exercice AS ex ON ex.IdDiligence = g.Id
+            LEFT JOIN rcs.Action AS ar ON ar.Id = g.IdActionRcs
+            LEFT JOIN rcs.Dossier AS s ON s.Id = ar.IdDossier
             {{AudiencesV2.Jointures}}
             WHERE /*filtre*/) AS v
         JOIN pcol.Audience AS a ON a.Id = v.Id

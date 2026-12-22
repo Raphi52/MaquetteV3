@@ -41,27 +41,31 @@ SELECT 1297862, a.ARTCL_ID_ARTCL, c.q FROM (VALUES ('24-23', 1), ('24-9', 1), ('
 CROSS APPLY (SELECT TOP (1) ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = c.code ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL) AS a;
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
     (1297871, '21-DBEINJF_NPAI', '24-DBEINJF_NPAI', '20210101', 'R-21-DBEINJF_NPAI', 5), (1297872, '24-DBEINJF_NPAI', '26-DBEINJF_NPAI', '20260302', 'R-21-DBEINJF_NPAI', 6);
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1297001, '512970001', 'PM', N'NPAI UN SAS', 'C', 0), (1297002, '512970002', 'PM', N'NPAI DEUX SAS', 'C', 0), (1297003, '512970003', 'PM', N'NPAI TROIS SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1297001, 1297001, 'B1', '2026B97001', '512970001', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1297002, 1297002, 'B1', '2026B97002', '512970002', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1297003, 1297003, 'B1', '2026B97003', '512970003', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1297001, 1297001, NULL, 'RDBE', '1', '2', 0), (1297002, 1297002, NULL, 'RDBE', '1', '2', 0), (1297003, 1297003, NULL, 'RDBE', '1', '2', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1297031, '1', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'), (1297032, '2', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
-    (1297033, '3', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1297001, 'Morale'), (1297002, 'Morale'), (1297003, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1297001, 1297001, '512970001', 'PM', N'NPAI UN SAS'),
+    (1297002, 1297002, '512970002', 'PM', N'NPAI DEUX SAS'),
+    (1297003, 1297003, '512970003', 'PM', N'NPAI TROIS SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1297001, 1297001, 'B1', '2026B97001', '512970001', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (1297002, 1297002, 'B1', '2026B97002', '512970002', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0),
+    (1297003, 1297003, 'B1', '2026B97003', '512970003', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1297001, 1297001, NULL, 'RDBE', '2'), (1297002, 1297002, NULL, 'RDBE', '2'), (1297003, 1297003, NULL, 'RDBE', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1297031, '1', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL),
+    (1297032, '2', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL),
+    (1297033, '3', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1297051, 'NPA41', '1297051', N'NPAI UN SAS', 'D', 'A', 0, 0), (1297052, 'NPA42', '1297052', N'NPAI DEUX SAS', 'D', 'A', 0, 0),

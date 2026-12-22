@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
-using RigV3.Serveur.Recopie;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Informations du dossier » : TOUTES les lignes rattachées à un dossier RCS dans les 31 tables de la fiche (Metier/InformationsDossier.cs).
-/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, aux noms de Serveur/Recopie/FichesV3.cs ; les adresses,
+/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rcs.Dossier, sous ses noms de RIG v2 (ModeleNeuf) ; les adresses,
 /// rcs.Adresse (LectureDossier.AdressesAsync) ; les autres tables, v2.* telles quelles.
 ///
 /// CE QUI RATTACHE UNE TABLE AU DOSSIER (ancien RIG ; RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier). La liste entière est celle
@@ -80,13 +80,31 @@ public static partial class LectureInformationsDossier
         {
             var conditions = liens.Select(l => (l.Colonne, Cles: l.Cles.OfType<int>().Distinct().ToArray())).Where(l => l.Cles.Length > 0)
                                   .Select(l => $"x.{prefixe}_{l.Colonne} IN ({string.Join(", ", l.Cles)})").ToArray();
-            if (conditions.Length == 0 || !schema.Tables.Contains(table)) return [];
+            if (conditions.Length == 0 || !(ModeleNeuf.Porte(table) || schema.Tables.Contains(table))) return [];
+            // Une table passée au modèle neuf : sa table neuve, sous les noms de RIG v2 que la fiche emploie (sa carte : ModeleNeuf).
+            if (ModeleNeuf.DeV2(table) is { } neuve)
+                return await LireNeuveAsync(neuve, $"SELECT {neuve.ColonnesSousNomsV2("x")} FROM {neuve.Cible} AS x WHERE {string.Join(" OR ",
+                    liens.Select(l => (V3: neuve.ColonneV3($"{prefixe}_{l.Colonne}")!, Cles: l.Cles.OfType<int>().Distinct().ToArray())).Where(l => l.Cles.Length > 0)
+                         .Select(l => $"x.{l.V3} IN ({string.Join(", ", l.Cles)})"))}", table, prefixe + "_" + cle, neuve.NomsV3);
             await using var r = await LectureV2.LireAsync(baseGreffe, tx, $"SELECT x.* FROM v2.{table} AS x WHERE {string.Join(" OR ", conditions)}", ct);
             if (source is not null && r.HasRows) source.Decrire(table, prefixe + "_" + cle, r.GetColumnSchema());
             var lues = new List<Ligne>();
             while (await r.ReadAsync(ct)) lues.Add(LigneDe(r, prefixe + "_" + cle));
             return lues;
         }
+        async Task<List<Ligne>> LireNeuveAsync(CarteTable neuve, string sql, string table, string cle, Dictionary<string, string> noms)
+        {
+            await using var r = await LectureV2.LireAsync(baseGreffe, tx, sql, ct);
+            if (source is not null && r.HasRows) source.Decrire(table, "Id", r.GetColumnSchema(), neuve.Cible, noms);
+            var lues = new List<Ligne>();
+            while (await r.ReadAsync(ct)) lues.Add(LigneDe(r, cle));
+            return lues;
+        }
+        // Le texte d'une mention, et sa date de jugement : trois tables de RIG v2 (OBSERVATION_RCS, OFFICE_*, MENTION_SPECIAL), des colonnes de rcs.Mention.
+        Task<List<Ligne>> DeLaMention(string table, string prefixe, string cle, params (string V2, string V3)[] colonnes)
+            => LireNeuveAsync(ModeleNeuf.DeV2("MENTION_OBSERVATION")!, $"SELECT x.Id AS {prefixe}_{cle}, {string.Join(", ", colonnes.Select(c => $"x.{c.V3} AS {prefixe}_{c.V2}"))} FROM rcs.Mention AS x " +
+                $"WHERE x.IdDossier = {dossier.Id.ToString(CultureInfo.InvariantCulture)} AND ({string.Join(" OR ", colonnes.Select(c => $"x.{c.V3} IS NOT NULL"))})", table, $"{prefixe}_{cle}",
+                colonnes.ToDictionary(c => $"{prefixe}_{c.V2}", c => c.V3));
         int?[] duDossier = [dossier.Id];
         static IEnumerable<int?> Ids(IEnumerable<Ligne> lignes) => lignes.Select(l => (int?)l.Id);
         static IEnumerable<int?> Cles(IEnumerable<Ligne> lignes, string colonne) => lignes.Select(l => l.Cle(colonne));
@@ -124,15 +142,15 @@ public static partial class LectureInformationsDossier
         string DeLaBranche(int? id) => Etablissement(branches.FirstOrDefault(b => b.Id == id)?.Cle("ID_ETBLS"));
         string Mention(Ligne? m) => m is null ? "" : Joindre(("Mention " + m.Texte("NUM_MENTION")).TrimEnd(), DuJour(m.Date("DATE_MENTION")));
         string DuTns(Ligne? t) => t is null ? "" : t.Cle("ID_DRGPP") is { } pp ? Personne(dirigeantsPp.FirstOrDefault(p => p.Id == pp)) : Personne(physiques.FirstOrDefault(p => p.Id == t.Cle("ID_INSPP")));
-        string ParMention(Ligne l, string lien) => Mention(mentions.FirstOrDefault(m => m.Cle(lien) == l.Id));
+        string ParMention(Ligne l) => Mention(mentions.FirstOrDefault(m => m.Id == l.Id));
 
         Bloc[] blocs =
         [
             new("DOSSIER_RCS", [dossier], _ => ""),
             new("NOTE_DOSSIER_RCS", ParOrdre(await Lire("NOTE_DOSSIER_RCS", "NDSRC", "ID_NDSRC_", ("ID_DSRCS", duDossier))), _ => "Note"),
             new("MENTION_OBSERVATION", mentions, m => Joindre(Mention(m), textes.Lu(m, "CODE_MENTION"))),
-            new("OBSERVATION_RCS", Suivant(mentions, await Lire("OBSERVATION_RCS", "OBSRC", "ID_OBSRC", ("ID_OBSRC", Cles(mentions, "ID_OBSRC"))), parent: "ID_OBSRC"), o => ParMention(o, "ID_OBSRC")),
-            new("MENTION_SPECIAL", Suivant(mentions, await Lire("MENTION_SPECIAL", "MNTSP", "ID_MNTSP", ("ID_MNOBS", Ids(mentions))), "ID_MNOBS"), s => Mention(mentions.FirstOrDefault(m => m.Id == s.Cle("ID_MNOBS")))),
+            new("OBSERVATION_RCS", Suivant(mentions, await DeLaMention("OBSERVATION_RCS", "OBSRC", "ID_OBSRC", ("TEXTE_MENTION", "Texte")), parent: "ID_MNOBS"), ParMention),
+            new("MENTION_SPECIAL", Suivant(mentions, await DeLaMention("MENTION_SPECIAL", "MNTSP", "ID_MNTSP", ("JUGEMENT_EN_DATE_DU", "DateJugement"), ("DUREE_INTERDICTION", "DureeInterdiction")), parent: "ID_MNOBS"), ParMention),
             new("CONTRAT_APPUI", await Lire("CONTRAT_APPUI", "COAPP", "ID_COAPP", ("ID_DSRCS", duDossier)), c => c.Texte("DENOMINATION")),
             new("INSCRIT_PP", physiques, Personne),
             new("INSAISISSABILITE", await Lire("INSAISISSABILITE", "INSAI", "ID_INSAI", ("ID_INSPP", Ids(physiques))), _ => "Déclaration"),
@@ -165,8 +183,9 @@ public static partial class LectureInformationsDossier
             new("BENEFICIAIRE_EFFECTIF", beneficiaires, Personne),
             new("BEN_EFFEC_MODAL_CTRL", Suivant(beneficiaires, await Lire("BEN_EFFEC_MODAL_CTRL", "BENMC", "ID_BENMC", ("ID_BENEF", Ids(beneficiaires))), "ID_BENEF"),
                 c => Personne(beneficiaires.FirstOrDefault(b => b.Id == c.Cle("ID_BENEF")))),
-            new("OFFICE_PC", Suivant(mentions, await Lire("OFFICE_PC", "OFFPC", "ID_OFFPC", ("ID_OFFPC", Cles(mentions, "ID_OFFPC"))), parent: "ID_OFFPC"), o => ParMention(o, "ID_OFFPC")),
-            new("OFFICE_AUTRE", Suivant(mentions, await Lire("OFFICE_AUTRE", "OFFAU", "ID_OFFAU", ("ID_OFFAU", Cles(mentions, "ID_OFFAU"))), parent: "ID_OFFAU"), o => ParMention(o, "ID_OFFAU")),
+            // Le texte d'office d'une mention est avec les autres (OBSERVATION_RCS) : rcs.Mention.Texte n'en fait plus trois tables.
+            new("OFFICE_PC", [], _ => ""),
+            new("OFFICE_AUTRE", [], _ => ""),
         ];
 
         await textes.TraduireAsync(baseGreffe, blocs.SelectMany(b => b.Lignes), tx, ct);
@@ -175,7 +194,7 @@ public static partial class LectureInformationsDossier
         source?.Retenir(blocs, Fin);
         return new InformationsDossierLues(dossier.Id, dossier.Texte("NUM_GESTION"),
             [.. blocs.Select(b => new BlocInformationsLu(b.Table, [.. b.Lignes.Select(l => new LigneInformationsLue(l.Id, NomDe(b, l) + Fin(b, l), textes.Valeurs(l)))],
-                                                         Absente: b.Table != "DOSSIER_RCS" && !schema.Tables.Contains(b.Table)))]);
+                                                         Absente: !ModeleNeuf.Porte(b.Table) && !schema.Tables.Contains(b.Table)))]);
 
         // Le dossier et son inscrit decrivent la page elle-meme : seuls, ils n'ont pas besoin d'un nom.
         static string NomDe(Bloc b, Ligne l)
@@ -185,16 +204,15 @@ public static partial class LectureInformationsDossier
 
     // ================= Lire =================
 
-    /// <summary>Le dossier, aux noms de colonnes de RIG v2 (sa correspondance : FichesV3.cs) ; null si aucun ne porte ce numéro.</summary>
+    /// <summary>Le dossier, aux noms de colonnes de RIG v2 (sa carte : ReglesRegistre.cs) ; null si aucun ne porte ce numéro.</summary>
     private static async Task<Ligne?> DossierAsync(SqlConnection baseGreffe, string numero, SqlTransaction? tx, SourceCorrection? source, CancellationToken ct)
     {
-        var fiche = ReglesFichesV3.Fiches.Single(f => f.Recopie.TableV2 == "DOSSIER_RCS").Recopie;
-        var colonnes = string.Join(", ", fiche.Correspondance!.Select(c => $"s.{c.V3} AS {c.V2}"));
+        var neuve = ModeleNeuf.DeV2("DOSSIER_RCS")!;
         await using var r = await LectureV2.LireAsync(baseGreffe, tx,
-            $"SELECT TOP (1) s.Id AS DSSRC_ID_DSRCS, {colonnes} FROM {fiche.TableV3} AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC", ct,
+            $"SELECT TOP (1) {neuve.ColonnesSousNomsV2("s")} FROM {neuve.Cible} AS s WHERE s.NumeroGestion = @numero ORDER BY s.Id DESC", ct,
             new SqlParameter("@numero", SqlDbType.VarChar) { Value = CriteresConsultation.Numero(numero) });
         if (!await r.ReadAsync(ct)) return null;
-        source?.Decrire("DOSSIER_RCS", "Id", r.GetColumnSchema(), fiche.Correspondance!.ToDictionary(c => c.V2, c => c.V3));
+        source?.Decrire("DOSSIER_RCS", "Id", r.GetColumnSchema(), neuve.Cible, neuve.NomsV3);
         return LigneDe(r, "DSSRC_ID_DSRCS");
     }
 

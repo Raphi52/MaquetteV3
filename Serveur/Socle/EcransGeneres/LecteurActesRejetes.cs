@@ -14,8 +14,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// invariant de l'ecran) : ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '9' (eEtatDematGed.RejeteExtelia, ETAT_TRAITMENT.cs:82), les seuls
 /// actes rejetes. ORDER BY la date du compte rendu d'integration GEIDE, la plus recente en tete (l. 66). A l'ouverture, les
 /// criteres par defaut (dossier, depot et dates vides) ; la limite « 200 resultats » de la fiche n'est jamais un TOP dans la
-/// V2 (proc_actrej.md:603) : ici le plafond de l'ecran. Dans la base V3, ACTION_RCS est rec.ActionRegistre (IdDepot),
-/// DOSSIER_RCS rec.DossierRcs ; ACTE_DEPOSE, DEPOT_RCS et ABREGE_PIECE sont les tables V2. Ecart assume (celui de
+/// V2 (proc_actrej.md:603) : ici le plafond de l'ecran. Dans la base V3, ACTION_RCS est rcs.Action (IdDepot),
+/// DOSSIER_RCS rcs.Dossier ; ACTE_DEPOSE, DEPOT_RCS et ABREGE_PIECE sont les tables V2. Ecart assume (celui de
 /// LecteurActesWebNonTransmis) : une ligne par acte, avec la premiere action du depot qui a un dossier.
 ///
 /// GROUPE : « Rejets Infogreffe » (le seul de la fiche). REGLE D'ETAT : toute ligne est « Rejete » (AFaire) -- la liste ne
@@ -34,21 +34,21 @@ internal sealed class LecteurActesRejetes : ILecteurEcran
     internal const string EtatRejete = "9";
 
     private const string Requete = """
-        SELECT TOP (@plafond) ad.ACTDP_ID_ACDPS, ad.ACTDP_EDI_INFOGREFFE_Date_Compte_Rendu_Integration_GEIDE AS DateRejet,
-               ad.ACTDP_EDI_INFOGREFFE_Date_Envoi_GEIDE AS DateEnvoi, ad.ACTDP_EDI_INFOGREFFE_Motif_Rejet_GEIDE AS Motif,
-               p.DPTRC_NUM_DEPOT, s.NumeroGestion, e.Denomination,
-               CASE WHEN ad.ACTDP_DESCRIPTION <> '' THEN ad.ACTDP_DESCRIPTION
-                    ELSE (SELECT ap.R_ABREGEPIEC_DEVELOPPE_EDIT FROM v2.ABREGE_PIECE AS ap
-                          WHERE ap.R_ABREGEPIEC_VALEUR = ad.ACTDP_ABREGE_PIECE) END AS Description,
+        SELECT TOP (@plafond) ad.Id AS ACTDP_ID_ACDPS, ad.CompteRenduInfogreffeLe AS DateRejet,
+               ad.EnvoyeInfogreffeLe AS DateEnvoi, ad.MotifRejetInfogreffe AS Motif,
+               p.NumeroDepot AS DPTRC_NUM_DEPOT, s.NumeroGestion, e.Denomination,
+               CASE WHEN ad.Description <> '' THEN ad.Description
+                    ELSE (SELECT ap.LibelleDeveloppe FROM rcs.TypeActe AS ap
+                          WHERE ap.Code = ad.TypeActe) END AS Description,
                COUNT(*) OVER () AS Total
-        FROM v2.ACTE_DEPOSE AS ad
-        JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
-        CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.IdEntreprise FROM rec.ActionRegistre AS a
-                     JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-                     WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        WHERE ad.ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '9'
-        ORDER BY ad.ACTDP_EDI_INFOGREFFE_Date_Compte_Rendu_Integration_GEIDE DESC, ad.ACTDP_ID_ACDPS DESC
+        FROM rcs.ActeDepose AS ad
+        JOIN rcs.Depot AS p ON p.Id = ad.IdDepot
+        CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.IdIdentite FROM rcs.Action AS a
+                     JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+                     WHERE a.IdDepot = p.Id ORDER BY a.Id) AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        WHERE ad.EtatInfogreffe = '9'
+        ORDER BY ad.CompteRenduInfogreffeLe DESC, ad.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

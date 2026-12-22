@@ -251,14 +251,14 @@ public static partial class EcritureCommandesWeb
         int? entreprise;
         if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return (null, CibleDisparue);
         await using (var r = await geste.LireAsync($"""
-            SELECT d.NumeroGestion, d.IdEntreprise, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, '') AS Denomination,
+            SELECT d.NumeroGestion, d.IdIdentite, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, '') AS Denomination,
                    ISNULL(NULLIF(e.SirenDeclare, ''), ISNULL(d.Siren, '')) AS Siren
-            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rcs.Dossier")} AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idCible)))
         {
             if (!await r.ReadAsync(ct)) return (null, CibleDisparue);
             gestion = FormeLigne.Texte(r, "NumeroGestion").Trim();
-            entreprise = r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture);
+            entreprise = r["IdIdentite"] is DBNull ? null : Convert.ToInt32(r["IdIdentite"], CultureInfo.InvariantCulture);
             designation = FormeLigne.Texte(r, "Denomination").Trim();
             siren = FormeLigne.Texte(r, "Siren").Trim();
         }

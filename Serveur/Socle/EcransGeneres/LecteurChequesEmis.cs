@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// developpement n'a aucun remboursement du jour : la recherche par periode les retrouve.
 /// RECHERCHE (IRechercheEcran) : les Parametres du descripteur (« Période », « Trop-perçus », « Notifications »). Une case cochee
 /// (« oui ») restreint a son origine ; aucune case cochee = les deux (le defaut de la V2, qui interdit de tout decocher : 0 element).
-/// Dans la base V3, CLIENT est rec.Client, DOSSIER_RCS rec.DossierRcs. GROUPES : « Trop-perçus » (origine vide) / « Notifications »
+/// Dans la base V3, CLIENT est rec.Client, DOSSIER_RCS rcs.Dossier. GROUPES : « Trop-perçus » (origine vide) / « Notifications »
 /// (NTF). ETAT : AFaire « À contrôler ». CELLULES : remboursement, montant (decimal exact).
 /// </summary>
 internal sealed class LecteurChequesEmis : IRechercheEcran
@@ -39,7 +39,7 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
                      INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
                      INNER JOIN v2.AFFAIRE AS a ON a.AFFRE_ID_AFFRE = v.VENTI_ID_AFFRE
                      INNER JOIN v2.DEMANDE AS d ON d.DMND_ID_AFFRE = a.AFFRE_ID_AFFRE
-                     LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
+                     LEFT JOIN rcs.Dossier AS s ON s.Id = d.DMND_ID_DSRCS
                      WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                      ORDER BY s.NumeroGestion DESC, v.VENTI_ID_VENTI) AS x
         WHERE mp.R_MODEPAIEME_TYPE = 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue /*origine*/

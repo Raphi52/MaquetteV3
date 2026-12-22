@@ -623,15 +623,15 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// pas (une base sans le parametrage OP RCS : la chaine de RIG v2 s'arrete sur un objet nul).</summary>
     private static async Task<string?> ProagAsync(GesteEnCours geste, Ordonnance o, Contexte c, CancellationToken ct)
     {
-        if (c.CodeAffaire.Length == 0 || !await TableAsync(geste, "v2.PARAMETRAGE_OP_RCS", ct) || !await TableAsync(geste, "v2.CODE_EVENEMENT_RCS", ct)
+        if (c.CodeAffaire.Length == 0 || !await TableAsync(geste, "v2.PARAMETRAGE_OP_RCS", ct) || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct)
             || !await TableAsync(geste, "v2.CHEF_DEMANDE", ct))
             return null;
         bool depotDpr, accepte;
         await using (var r = await geste.LireAsync("""
             SELECT CONVERT(bit, CASE WHEN EXISTS (
                        SELECT 1 FROM v2.CODE_AFFAIRE AS ca
-                       JOIN v2.CODE_EVENEMENT_RCS AS ce ON ce.R_CODEEVENEM_VALEUR = ca.R_CODEAFFAIR_CODE_EVE_RCS
-                       JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = ce.R_CODEEVENEM_PARAMETRE_OP_RCS
+                       JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ca.R_CODEAFFAIR_CODE_EVE_RCS
+                       JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = ce.ParametreOperation
                        WHERE ca.R_CODEAFFAIR_VALEUR = @a AND p.R_PARAMOPRCS_CODE_PROC_DEPOT_RCS = 'DPR') THEN 1 ELSE 0 END) AS Dpr,
                    CONVERT(bit, ISNULL((SELECT TOP (1) CONVERT(int, ISNULL(td.R_TYPEDECISI_ACCEPTE, 0)) FROM v2.DECISION_JUDICIAIRE AS d
                                         JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
@@ -1494,20 +1494,20 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// RCS (:5032), instance qui a deja son action du registre (:5012-5026) ; le refus de ce que la V3 ne sait pas ecrire.</summary>
     private static async Task<(DepotInduit? Induit, string? Refus)> DepotInduitAsync(GesteEnCours geste, Ordonnance o, Contexte c, DateTime date, CancellationToken ct)
     {
-        if (c.SansType || c.CodeAffaire.Length == 0 || !await TableAsync(geste, "v2.PARAMETRAGE_OP_RCS", ct) || !await TableAsync(geste, "v2.CODE_EVENEMENT_RCS", ct))
+        if (c.SansType || c.CodeAffaire.Length == 0 || !await TableAsync(geste, "v2.PARAMETRAGE_OP_RCS", ct) || !await TableAsync(geste, "rcs.TypeEvenementRegistre", ct))
             return (null, null);
         var avecAccepte = (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_DECISION", ct)).Contains("R_TYPEDECISI_ACCEPTE");
-        var avecDeveloppe = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EVENEMENT_RCS", ct)).Contains("R_CODEEVENEM_DEVELOPPE_EDIT");
+        var avecDeveloppe = (await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct)).Contains("LibelleDeveloppe");
         string code, evenement, developpe;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(p.R_PARAMOPRCS_CODE_PROC_DEPOT_RCS, '') AS Processus, ce.R_CODEEVENEM_VALEUR AS Evenement,
+            SELECT ISNULL(p.R_PARAMOPRCS_CODE_PROC_DEPOT_RCS, '') AS Processus, ce.Code AS Evenement,
                    CONVERT(bit, {(avecAccepte ? "ISNULL(td.R_TYPEDECISI_ACCEPTE, 1)" : "1")}) AS Accepte,
-                   {(avecDeveloppe ? "ce.R_CODEEVENEM_DEVELOPPE_EDIT" : "CAST(NULL AS varchar(1))")} AS Developpe
+                   {(avecDeveloppe ? "ce.LibelleDeveloppe" : "CAST(NULL AS varchar(1))")} AS Developpe
             FROM v2.DECISION_JUDICIAIRE AS d
             JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
             JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = @a
-            JOIN v2.CODE_EVENEMENT_RCS AS ce ON ce.R_CODEEVENEM_VALEUR = ca.R_CODEAFFAIR_CODE_EVE_RCS
-            JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = ce.R_CODEEVENEM_PARAMETRE_OP_RCS
+            JOIN rcs.TypeEvenementRegistre AS ce ON ce.Code = ca.R_CODEAFFAIR_CODE_EVE_RCS
+            JOIN v2.PARAMETRAGE_OP_RCS AS p ON p.R_PARAMOPRCS_VALEUR = ce.ParametreOperation
             WHERE d.DCJDC_ID_DCJDC = @d
             """, ct, new SqlParameter("@a", c.CodeAffaire), new SqlParameter("@d", o.Id)))
         {
@@ -1516,10 +1516,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         }
         if (code.Length == 0) return (null, null);
         if (await DemandeurAsync(geste, o.IdInstance, ct) is not { IdDossier: { } idDossier } demandeur) return (null, null);
-        if (await CompteAsync(geste, "SELECT COUNT(*) FROM rec.ActionRegistre WHERE IdInstance = @a", o.IdInstance, ct) > 0) return (null, null);
+        if (await CompteAsync(geste, "SELECT COUNT(*) FROM rcs.Action WHERE IdInstance = @a", o.IdInstance, ct) > 0) return (null, null);
 
         string numero;
-        await using (var r = await geste.LireAsync("SELECT NumeroGestion FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", idDossier)))
+        await using (var r = await geste.LireAsync("SELECT NumeroGestion FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", idDossier)))
             numero = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroGestion") : "";
         if (numero.Length == 0 || await DepotsRcsV2.TrouverAsync(geste, numero, ct) is not { EstDossier: true } entite)
             return (null, $"Le dossier RCS du demandeur de l'ordonnance du rôle {o.Role} (identifiant {idDossier}) est introuvable : le dépôt {code} que sa signature induit ne peut pas être écrit.");
@@ -1542,8 +1542,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 SELECT a.R_ABREGEPIEC_CODE_ABREGE_PIECE FROM v2.ABREGE_PIECE_DEFAUT AS a
                 WHERE a.R_ABREGEPIEC_VALEUR = @e AND (ISNULL(a.R_ABREGEPIEC_FORME_JURIDIQUE, '') = ''
                       {(avecForme ? """
-                      OR a.R_ABREGEPIEC_FORME_JURIDIQUE = (SELECT TOP (1) f.CompatibilitePiece FROM rec.DossierRcs AS d
-                                                           JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+                      OR a.R_ABREGEPIEC_FORME_JURIDIQUE = (SELECT TOP (1) f.CompatibilitePiece FROM rcs.Dossier AS d
+                                                           JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
                                                            JOIN ref.FormeJuridique AS f ON f.Code = e.FormeJuridique WHERE d.Id = @d)
                       """ : "")})
                 ORDER BY a.R_ABREGEPIEC_NO_ORDRE, a.R_ABREGEPIEC_CODE_ABREGE_PIECE
@@ -1566,8 +1566,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         // Le texte de l'evenement et la description des pieces d'un depot qui n'est pas un DPR (:5058-5062, :5085) : le libelle developpe
         // du code evenement (EvenementRcs.GetTexteEvenement, EvenementRcs.cs:123-126) et de l'abrege de piece (ActeDepose.GetDescription,
         // ActeDepose.cs:169-172), lus dans les referentiels de RIG v2 ; s'ils manquent, la V3 refuse plutot que d'ecrire un depot a moitie.
-        if (code != "DPR" && (!avecDeveloppe || !await TableAsync(geste, "v2.ABREGE_PIECE", ct)))
-            return (null, $"Le libellé {(avecDeveloppe ? "des abrégés de pièce (ABREGE_PIECE)" : "des codes événement RCS (R_CODEEVENEM_DEVELOPPE_EDIT)")} manque à la base du greffe : le dépôt {code} que la signature de l'ordonnance du rôle {o.Role} induit ne peut pas être écrit avec son texte.");
+        if (code != "DPR" && (!avecDeveloppe || !await TableAsync(geste, "rcs.TypeActe", ct)))
+            return (null, $"Le libellé {(avecDeveloppe ? "des abrégés de pièce (ABREGE_PIECE)" : "des codes événement RCS (LibelleDeveloppe)")} manque à la base du greffe : le dépôt {code} que la signature de l'ordonnance du rôle {o.Role} induit ne peut pas être écrit avec son texte.");
         string Absent(string p) => $"Le paramètre d'édition « {p} » n'existe pas dans la base du greffe : le dépôt {code} que la signature de l'ordonnance du rôle {o.Role} induit ne peut pas être écrit.";
         if (await EditionsV2.ParametreAsync(geste, "LOT1_CDAS_1_IMP", ct) is not { } certificat) return (null, Absent("LOT1_CDAS_1_IMP"));
         EditionsV2.ParametreEdition? kbis = null;
@@ -1600,48 +1600,47 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         if (dpr && d.Cloture is { } cloture && d.LimiteAgo is { } ago)
         {
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) EXRCC_ID_EXRCC FROM v2.EXERCICE WHERE EXRCC_ID_DSRCS = @d AND EXRCC_DATE_CLOTURE = @c ORDER BY EXRCC_ID_EXRCC
+                SELECT TOP (1) Id AS EXRCC_ID_EXRCC FROM rcs.Exercice WHERE IdDossier = @d AND DateCloture = @c ORDER BY Id
                 """, ct, new SqlParameter("@d", d.Entite.Id), new SqlParameter("@c", cloture.Date)))
                 if (await r.ReadAsync(ct)) exercice = r.GetInt32(0);
-            exercice ??= await geste.InsererAsync("v2.EXERCICE", "EXRCC_ID_EXRCC", new Dictionary<string, object?>
+            exercice ??= await geste.InsererAsync("rcs.Exercice", "Id", new Dictionary<string, object?>
             {
-                ["EXRCC_ID_DSRCS"] = d.Entite.Id, ["EXRCC_DATE_CLOTURE"] = cloture.Date, ["EXRCC_ETAT_INFO"] = "1", ["EXRCC_NUM_ORDRE"] = (short)1,
-                ["EXRCC_TYPE_EXERCICE"] = "2", ["EXRCC_ETAT_DCA"] = "00",
+                ["IdDossier"] = d.Entite.Id, ["DateCloture"] = cloture.Date, ["Ordre"] = (short)1,
+                ["TypeExercice"] = "2", ["EtatDca"] = "00",
             }, ct);
             await geste.EcrireAsync("""
-                UPDATE v2.EXERCICE SET EXRCC_DATE_LIMITE_AGO = @ago, EXRCC_LIMITE_DEPOT = @limite, EXRCC_PROROGATION_AGO = 1 WHERE EXRCC_ID_EXRCC = @x
+                UPDATE rcs.Exercice SET DateLimiteAssemblee = @ago, DateLimiteDepot = @limite, EstAssembleeProrogee = 1 WHERE Id = @x
                 """, ct, new SqlParameter("@ago", ago.Date), new SqlParameter("@limite", ago.Date.AddMonths(2)), new SqlParameter("@x", exercice.Value));
         }
 
         var (depot, refus) = await DepotsRcsV2.EcrireAsync(geste, new DepotsRcsV2.DepotSaisi(d.CodeProcessus, d.Entite, arrivee, date, d.Categorie, d.Serie,
-            EnvoiInpi: false, Gratuit: false, SaisieSimplifiee: true, EtatVax: "0101", d.CodeEvenement, dpr ? null : arrivee,
+            EnvoiInpi: false, Gratuit: false, SaisieSimplifiee: true, d.CodeEvenement, dpr ? null : arrivee,
             dpr ? null : $"{d.DeveloppeEvenement} du {FormeLigne.Date(arrivee)}", "", null, null)
         {
             Pieces = [.. d.Pieces.Select((p, i) => new DepotsRcsV2.PieceDeposee(p, i + 1, true))],
-            DepotEnPlus = exercice is { } x ? new Dictionary<string, object?> { ["DPTRC_ID_EXRCC"] = x } : null,
+            DepotEnPlus = exercice is { } x ? new Dictionary<string, object?> { ["IdExercice"] = x } : null,
         }, ct);
         if (depot is null) return (null, refus);
 
-        // Ce que CreerDepotInduitOPE pose autrement qu'un depot d'actes saisi : l'action rattachee a l'instance (:5047), a l'etat info du
-        // processus RIG (RIG_DEV : ACTRC_ETAT_INFO 1) ; l'evenement d'un DPR sans date d'effet ni objet de depot ; les pieces datees du jour
+        // Ce que CreerDepotInduitOPE pose autrement qu'un depot d'actes saisi : l'action rattachee a l'instance (:5047),  l'evenement d'un DPR sans date d'effet ni objet de depot ; les pieces datees du jour
         // d'arrivee, etats INPI 1 (:5072-5079) ; le nom de la demande (:5036).
         var depotId = new SqlParameter("@dep", depot.IdDepot);
-        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdInstance = @i, EtatInfo = '1' WHERE IdDepot = @dep", ct,
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdInstance = @i WHERE IdDepot = @dep", ct,
             new SqlParameter("@i", o.IdInstance), depotId);
         if (dpr)
             await geste.EcrireAsync("""
-                UPDATE v2.EVENEMENT_RCS SET EVNRC_OBJET_DEPOT = 0, EVNRC_DATE_EFFET = NULL WHERE EVNRC_ID_ACTRC IN (SELECT Id FROM rec.ActionRegistre WHERE IdDepot = @dep)
+                UPDATE rcs.EvenementRegistre SET EstObjetDepot = 0, DateEffet = NULL WHERE IdAction IN (SELECT Id FROM rcs.Action WHERE IdDepot = @dep)
                 """, ct, new SqlParameter("@dep", depot.IdDepot));
-        var colActe = await EditionsV2.ColonnesAsync(geste, "v2.ACTE_DEPOSE", ct);
-        var poses = new List<string> { "ACTDP_DATE = @jour" };
+        var colActe = await EditionsV2.ColonnesAsync(geste, "rcs.ActeDepose", ct);
+        var poses = new List<string> { "DateActe = @jour" };
         // ActeDepose.GetDescription (ActeDepose.cs:169-172) : « <libelle developpe de l'abrege> du <date de la piece> », vide sans abrege connu.
         if (!dpr)
             poses.Add("""
-                ACTDP_DESCRIPTION = ISNULL((SELECT ISNULL(ap.R_ABREGEPIEC_DEVELOPPE_EDIT, '') + ' du ' + @jourTexte FROM v2.ABREGE_PIECE AS ap
-                                            WHERE ap.R_ABREGEPIEC_VALEUR = v2.ACTE_DEPOSE.ACTDP_ABREGE_PIECE), '')
+                Description = ISNULL((SELECT ISNULL(ap.LibelleDeveloppe, '') + ' du ' + @jourTexte FROM rcs.TypeActe AS ap
+                                            WHERE ap.Code = rcs.ActeDepose.TypeActe), '')
                 """);
-        poses.AddRange(new[] { "ACTDP_INPI_ETAT", "ACTDP_INPI_ETAT_DATA" }.Where(colActe.Contains).Select(col => $"{col} = '1'"));
-        await geste.EcrireAsync($"UPDATE v2.ACTE_DEPOSE SET {string.Join(", ", poses)} WHERE ACTDP_ID_DPTRC = @dep", ct,
+        poses.AddRange(new[] { "EtatInpi", "EtatInpiDonnees" }.Where(colActe.Contains).Select(col => $"{col} = '1'"));
+        await geste.EcrireAsync($"UPDATE rcs.ActeDepose SET {string.Join(", ", poses)} WHERE IdDepot = @dep", ct,
             new SqlParameter("@jour", arrivee), new SqlParameter("@jourTexte", FormeLigne.Date(arrivee)), new SqlParameter("@dep", depot.IdDepot));
         // Les numeros de la demande : « - » puis le numero du depot (_AttribuerNumDepotRcsEtSauver, OPE_LISTE_ORDONNANCES.cs:3741 ;
         // RIG_DEV : les 3 403 demandes DPR portent « -P2026/000012 »...), pas le seul numero du depot d'un depot d'actes saisi.
@@ -1675,8 +1674,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     {
         if (await DemandeurAsync(geste, o.IdInstance, ct) is not { IdDossier: { } idDossier }) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) (SELECT x.NumeroGestion FROM rec.DossierRcs AS x WHERE x.Id = a.IdDossier) AS Fait, (SELECT y.NumeroGestion FROM rec.DossierRcs AS y WHERE y.Id = @d) AS Attendu
-            FROM rec.ActionRegistre AS a WHERE a.IdInstance = @i AND ISNULL(a.IdDossier, 0) <> @d ORDER BY a.Id
+            SELECT TOP (1) (SELECT x.NumeroGestion FROM rcs.Dossier AS x WHERE x.Id = a.IdDossier) AS Fait, (SELECT y.NumeroGestion FROM rcs.Dossier AS y WHERE y.Id = @d) AS Attendu
+            FROM rcs.Action AS a WHERE a.IdInstance = @i AND ISNULL(a.IdDossier, 0) <> @d ORDER BY a.Id
             """, ct, new SqlParameter("@i", o.IdInstance), new SqlParameter("@d", idDossier));
         return await r.ReadAsync(ct)
             ? $"Attention, il devrait y avoir un dépôt sur le dossier {FormeLigne.Texte(r, "Attendu")} mais il a été fait sur le dossier {FormeLigne.Texte(r, "Fait")} (courriel à la hotline simulé)."

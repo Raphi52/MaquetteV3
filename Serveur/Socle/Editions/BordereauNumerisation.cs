@@ -18,8 +18,8 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     forme juridique, prenom et patronyme de l'entreprise, adresse complete de l'etablissement referent et son pays), exercice (cloture),
 ///     premier evenement RCS de l'action du depot, « Reçu par voie électronique » si un DEMAT_DCA porte la demande, image du sceau (reglage
 ///     KBIS_WEB_SIGNATURE : SCEAU, SCEAU_SEUL ou SIGNATURE de ELEMENT_FUSION).
-/// La V3 lit les memes entites dans sa base (v2.DEMANDE, rec.ActionRegistre, v2.DEPOT_RCS, v2.ACTE_DEPOSE, v2.ABREGE_PIECE, v2.EXERCICE,
-/// v2.EVENEMENT_RCS, rec.DossierRcs, v2.INSCRIT_PM / INSCRIT_PP, rcs.Identite, v2.ETABLISSEMENT, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
+/// La V3 lit les memes entites dans sa base (v2.DEMANDE, rcs.Action, rcs.Depot, rcs.ActeDepose, rcs.TypeActe, rcs.Exercice,
+/// rcs.EvenementRegistre, rcs.Dossier, v2.INSCRIT_PM / INSCRIT_PP, rcs.Identite, v2.ETABLISSEMENT, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
 /// maquette (<see cref="FusionDocx"/>, DataMatrix par <see cref="DataMatrix"/>). Banc : tests\EditionsCheck\DocumentsWord.cs.
 /// NON REPRIS (null, RIG v2 reste necessaire) : le bordereau « ARRIVEE » d'une demande dematerialisee (aucune demande depuis 2025 dans RIG_DEV).
 /// </summary>
@@ -46,7 +46,7 @@ public static class BordereauNumerisation
         if (type is not ("DEPOT-ACTE" or "DEPOT-MAND")) return null;
         var e = await FluxModelesHtml.LigneAsync(cn, """
             SELECT d.DMND_ID_DMND, d.DMND_ID_DSRCS, a.IdDepot, a.IdDossier
-            FROM v2.DEMANDE AS d LEFT JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
+            FROM v2.DEMANDE AS d LEFT JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
             WHERE d.DMND_ID_DMND = @id
             """, ct, ("@id", idDemande));
         if (e is null || e["IdDepot"] is not int idDepot) return null;
@@ -69,9 +69,9 @@ public static class BordereauNumerisation
             return bordereaux;
         }
         await using var cmd = new SqlCommand("""
-            SELECT a.ACTDP_ID_ACDPS, ISNULL(a.ACTDP_DESCRIPTION, ''), ISNULL(p.R_ABREGEPIEC_DEVELOPPE_EDIT, '')
-            FROM v2.ACTE_DEPOSE AS a LEFT JOIN v2.ABREGE_PIECE AS p ON p.R_ABREGEPIEC_VALEUR = a.ACTDP_ABREGE_PIECE
-            WHERE a.ACTDP_ID_DPTRC = @d ORDER BY a.ACTDP_NUM_ORDRE
+            SELECT a.Id AS ACTDP_ID_ACDPS, ISNULL(a.Description, ''), ISNULL(p.LibelleDeveloppe, '')
+            FROM rcs.ActeDepose AS a LEFT JOIN rcs.TypeActe AS p ON p.Code = a.TypeActe
+            WHERE a.IdDepot = @d ORDER BY a.Ordre
             """, cn);
         cmd.Parameters.AddWithValue("@d", idDepot);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -138,12 +138,12 @@ public static class BordereauNumerisation
         await using var cmd = new SqlCommand($"""
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
             JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = de.DMNED_ID_DMND
-            JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
-            JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
-            JOIN rec.DossierRcs AS ds ON ds.Id = ISNULL(d.DMND_ID_DSRCS, a.IdDossier)
+            JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC
+            JOIN rcs.Depot AS p ON p.Id = a.IdDepot
+            JOIN rcs.Dossier AS ds ON ds.Id = ISNULL(d.DMND_ID_DSRCS, a.IdDossier)
             WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND de.DMNED_CODE_MAQUETTE = @m
               AND (de.DMNED_TYPE_DOCUMENT = 'DEPOT-MAND'
-                   OR (de.DMNED_TYPE_DOCUMENT = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC)))
+                   OR (de.DMNED_TYPE_DOCUMENT = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id)))
               AND EXISTS (SELECT 1 FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
                           WHERE m.MQTT_CODE_MAQUETTE = @m AND g.GDRG_FICHIER IS NOT NULL)
             """, cn);
@@ -201,16 +201,16 @@ public static class BordereauNumerisation
                                                                                CancellationToken ct)
     {
         var depot = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT DPTRC_NUM_DEPOT, DPTRC_DATE, DPTRC_ID_EXRCC, DPTRC_NUM_DEPOT_ANNULE, ISNULL(DPTRC_DIFFUSABILITE_CONFIDENTIELLE, 0) AS Confidentielle,
-                   ISNULL(DPTRC_RESULTAT_CONFIDENTIEL, 0) AS ResultatConfidentiel, ISNULL(DPTRC_PRESENTATION_SIMPLIFIEE, 0) AS Simplifiee
-            FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC = @id
+            SELECT NumeroDepot AS DPTRC_NUM_DEPOT, DateDepot AS DPTRC_DATE, IdExercice AS DPTRC_ID_EXRCC, NumeroDepotAnnule AS DPTRC_NUM_DEPOT_ANNULE, ISNULL(EstConfidentiel, 0) AS Confidentielle,
+                   ISNULL(EstResultatConfidentiel, 0) AS ResultatConfidentiel, ISNULL(EstPresentationSimplifiee, 0) AS Simplifiee
+            FROM rcs.Depot WHERE Id = @id
             """, ct, ("@id", idDepot));
         var dossier = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ds.TypeRcs, ds.NumeroGestion, ds.Siren, en.Prenom, en.Patronyme, pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE,
                    fj.Libelle AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
                    pp.INSPP_ID_INSPP, pp.INSPP_NOM_USAGE, pp.INSPP_PATRONYME, pp.INSPP_PRENOM_USAGE, pp.INSPP_PRENOMS_ETAT_CIVIL,
                    cv.EstSexeMasculin AS Masculin, cv.EstSexeFeminin AS Feminin
-            FROM rec.DossierRcs AS ds LEFT JOIN rcs.Identite AS en ON en.Id = ds.IdEntreprise
+            FROM rcs.Dossier AS ds LEFT JOIN rcs.Identite AS en ON en.Id = ds.IdIdentite
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
@@ -271,18 +271,18 @@ public static class BordereauNumerisation
         var annule = T(depot, "DPTRC_NUM_DEPOT_ANNULE");
         if (annule.Length > 0)
         {
-            var dateAnnule = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) DPTRC_DATE FROM v2.DEPOT_RCS WHERE DPTRC_NUM_DEPOT = @n", ct, ("@n", annule));
+            var dateAnnule = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) DateDepot AS DPTRC_DATE FROM rcs.Depot WHERE NumeroDepot = @n", ct, ("@n", annule));
             champs["AnnuleRemplace"] = "{Ce dépôt annule et remplace le dépôt N° " + annule + " du " + Date(dateAnnule?["DPTRC_DATE"]) + " .}";
         }
         else champs["AnnuleRemplace"] = "";
         champs["DateCloture"] = depot["DPTRC_ID_EXRCC"] is int idExercice
-            ? Date((await FluxModelesHtml.LigneAsync(cn, "SELECT EXRCC_DATE_CLOTURE FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = @id", ct, ("@id", idExercice)))?["EXRCC_DATE_CLOTURE"])
+            ? Date((await FluxModelesHtml.LigneAsync(cn, "SELECT DateCloture AS EXRCC_DATE_CLOTURE FROM rcs.Exercice WHERE Id = @id", ct, ("@id", idExercice)))?["EXRCC_DATE_CLOTURE"])
             : "";
         // depot.ActionRCS.EvenementsRcs.First() : l'action RCS du depot (ACTRC_ID_DPTRC), son premier evenement (EVNRC_NUM_ORDRE).
         var evenement = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) e.EVNRC_CODE_EVENEMENT_RCS FROM v2.EVENEMENT_RCS AS e
-            WHERE e.EVNRC_ID_ACTRC = (SELECT TOP (1) a.Id FROM rec.ActionRegistre AS a WHERE a.IdDepot = @d)
-            ORDER BY e.EVNRC_NUM_ORDRE
+            SELECT TOP (1) e.TypeEvenement AS EVNRC_CODE_EVENEMENT_RCS FROM rcs.EvenementRegistre AS e
+            WHERE e.IdAction = (SELECT TOP (1) a.Id FROM rcs.Action AS a WHERE a.IdDepot = @d)
+            ORDER BY e.Ordre
             """, ct, ("@d", idDepot));
         champs["CodeEvenementRCS"] = FluxModelesHtml.Texte(evenement?["EVNRC_CODE_EVENEMENT_RCS"]);
         champs["TexteDiffusion"] = depot["Confidentielle"] is true || depot["ResultatConfidentiel"] is true

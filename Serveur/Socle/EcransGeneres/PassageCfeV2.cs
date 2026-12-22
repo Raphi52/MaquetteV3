@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     prenom et son adresse, :184-216 ; sans adresse, une simple alerte « L'adresse du client est mal renseignee », :218) ;
 ///   - Outils\DLL\RigMetier\ActionRcs\PassageCfe.cs:157-171 (CreatePassageCfe) : le centre, l'etat, le numero de liaison de la serie LIAI au
 ///     code EDI du greffe (NumerosSpeciaux.CodeLiaisonSql et FinirLiaison de la V3, comme FormaliteOfficeV2) ; le passage relie a l'action
-///     (ACTION_RCS.ACTRC_ID_PSSCF = rec.ActionRegistre.IdPassageCfe) ;
+///     (ACTION_RCS.ACTRC_ID_PSSCF = rcs.Action.IdPassageCfe) ;
 ///   - schemas : BaseDeDonnées\RigDatabase\dbo\Tables\PASSAGE_CFE.sql et INFO_CFE.sql -- NOT NULL : PSSGC_CFE, PSSGC_NUM_LIAISON, PSSGC_ETAT_CFE,
 ///     PSSGC_DIRECT et PSSGC_IS_DEMAT (defaut 0) ; INFCF_SIGNAL_INCOMPLET (defaut 1), INFCF_NON_DIFFUSION_PUBLIC (defaut 0) ; INFCF_QUALITE_SIGNATAIRE
 ///     varchar(20), INFCF_LIEU_SIGNATURE varchar(32), INFCF_SIGNATAIRE varchar(120), INFCF_DENOMINATION_CORRESPONDANCE varchar(100).
@@ -127,7 +127,7 @@ internal static class PassageCfeV2
                 return null;
             }
         if (idAction is { } action && await RelancesRsurv.Scalaire(geste, """
-                SELECT ISNULL(NULLIF(RTRIM(p.PSSGC_NUM_LIAISON), ''), p.PSSGC_CFE) FROM rec.ActionRegistre AS a JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
+                SELECT ISNULL(NULLIF(RTRIM(p.PSSGC_NUM_LIAISON), ''), p.PSSGC_CFE) FROM rcs.Action AS a JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
                 WHERE a.Id = @a
                 """, ct, new SqlParameter("@a", action)) is string existant)
         {
@@ -231,7 +231,7 @@ internal static class PassageCfeV2
             ["PSSGC_TYPE_LIASSE_CFE"] = p.Liasse, ["PSSGC_EMISSION_EDI"] = p.Edi, ["PSSGC_DIRECT"] = p.Direct, ["PSSGC_RM"] = false, ["PSSGC_CCI"] = false,
             ["PSSGC_CA"] = false, ["PSSGC_IS_DEMAT"] = false,
         }, ct), ct);
-        await geste.EcrireAsync("UPDATE rec.ActionRegistre SET IdPassageCfe = @p WHERE Id = @a", ct,
+        await geste.EcrireAsync("UPDATE rcs.Action SET IdPassageCfe = @p WHERE Id = @a", ct,
             new SqlParameter("@p", idPassage), new SqlParameter("@a", idAction));
         if (liaison.Length > 0 && await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMANDE", "DMND_NUM_LIAISON", ct))
             await geste.EcrireAsync("UPDATE v2.DEMANDE SET DMND_NUM_LIAISON = @l WHERE DMND_ID_DMND = @id", ct,

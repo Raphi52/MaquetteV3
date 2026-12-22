@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.Courriers;
 ///     d'etiquette ;
 ///   - LES DECLARATIONS (fonction RETIQ1, « Edition des étiquettes des inscriptions du RCS ») : le processus VB6 ETIQ1 (ULT_0CCETIQ.cls) prend la
 ///     date de travail (1DT06) et edite la maquette LETIQ1 (RCS\MaquettesLot1\Commun\LETIQ1_2_IMP.htm : chrono, date, titre, SIREN, gestion) :
-///     UNE ETIQUETTE PAR INSCRIPTION AU RCS du jour (v2.INSCRIPTION_RCS, son dossier par rec.ActionRegistre).
+///     UNE ETIQUETTE PAR INSCRIPTION AU RCS du jour (v2.INSCRIPTION_RCS, son dossier par rcs.Action).
 /// CE QUE FAIT LA V3 : la planche est une MAQUETTE WORD de la V3 (<see cref="Maquette"/> : deux etiquettes par ligne, une region « Planche »
 /// repetee par ligne) fusionnee et mise en page par le moteur commun des documents (MoteurEditions.Fabriquer, lot 1) ; la route rend le PDF,
 /// sans rien ecrire, comme RIG v2 montre l'etat Crystal a l'ecran (sans DEMANDE_EDITION, EditionsEtatsV2).
@@ -88,15 +88,15 @@ internal static class EtiquettesDuGreffe
     internal static async Task<List<Etiquette>> DeclarationsAsync(SqlConnection cn, DateTime jour, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(i.INSRC_NUM_CHRONO, ''), i.INSRC_DATE_FORMALITE, ISNULL(t.R_TYPEINSRCS_SIMPLIFIE_EDIT, ISNULL(i.INSRC_TYPE_INS_RCS, '')),
-                   ISNULL(d.NumeroGestion, ''), ISNULL(e.Denomination, ''), ISNULL(ISNULL(e.Siren, d.Siren), '')
-            FROM v2.INSCRIPTION_RCS AS i
-            OUTER APPLY (SELECT TOP (1) a.IdDossier FROM rec.ActionRegistre AS a WHERE a.IdInscriptionRegistre = i.INSRC_ID_INSRC ORDER BY a.Id) AS a
-            LEFT JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-            LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-            LEFT JOIN v2.TYPE_INS_RCS AS t ON t.R_TYPEINSRCS_VALEUR = i.INSRC_TYPE_INS_RCS
-            WHERE i.INSRC_DATE_FORMALITE >= @jour AND i.INSRC_DATE_FORMALITE < DATEADD(day, 1, @jour)
-            ORDER BY i.INSRC_NUM_CHRONO, i.INSRC_ID_INSRC
+            SELECT ISNULL(i.NumeroChrono, ''), i.DateFormalite AS INSRC_DATE_FORMALITE, ISNULL(t.LibelleEdition, ISNULL(i.TypeInscription, '')),
+                   ISNULL(d.NumeroGestion, ''), ISNULL(e.Denomination, ''), ISNULL(ISNULL(e.SirenDeclare, d.Siren), '')
+            FROM rcs.InscriptionRegistre AS i
+            OUTER APPLY (SELECT TOP (1) a.IdDossier FROM rcs.Action AS a WHERE a.IdInscriptionRegistre = i.Id ORDER BY a.Id) AS a
+            LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+            LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
+            LEFT JOIN rcs.TypeInscriptionRegistre AS t ON t.Code = i.TypeInscription
+            WHERE i.DateFormalite >= @jour AND i.DateFormalite < DATEADD(day, 1, @jour)
+            ORDER BY i.NumeroChrono, i.Id
             """, cn);
         cmd.Parameters.AddWithValue("@jour", jour.Date);
         var etiquettes = new List<Etiquette>();

@@ -45,17 +45,17 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     B1), chronologique RC1 (INSCRIPTION_RCS.NUM_CHRONO, RINS_1A 5NUM_RC1), de depot RD1 (DEPOT_RCS.NUM_DEPOT, RDEP 5NUM_RD1), du casier RCJN
 ///     (CASIER_JUDICIAIRE.NUM_CHRONO, RCJU_1C 5NUM_ALL « RCJN ») -- un numero refuse : rien n'est ecrit ;
 ///   - l'adresse du siege et le domicile de chaque dirigeant (rcs.Adresse = ADRESSE_BASE) ; l'entreprise (rcs.Identite = ENTREPRISE : SIREN,
-///     civilite « PM », designation, forme, NAF, etat 3, sans fiche sommaire) ; le DOSSIER (rec.DossierRcs = DOSSIER_RCS : type B1, numero de
+///     civilite « PM », designation, forme, NAF, etat 3, sans fiche sommaire) ; le DOSSIER (rcs.Dossier = DOSSIER_RCS : type B1, numero de
 ///     gestion, SIREN, immatriculation et premiere immatriculation, motif C, etat 1, etat info 1, etat VAX 0101, mises a jour du jour) ;
 ///   - l'inscrit PM (v2.INSCRIT_PM : denomination, sigle, nom commercial, forme, associe unique, duree, expiration, cloture statutaire jjmm,
 ///     BODACC a publier) et son capital (v2.CAPITAL) ; l'activite du dossier et celle de l'etablissement (v2.ACTIVITE) ;
 ///   - le siege SPM et l'etablissement principal EPM (v2.ETABLISSEMENT : NIC 00011, categorie SEP, etat CFE O, greffe, origine C, exploitation
 ///     D, debut, enseigne, permanent) ;
-///   - l'action du registre (rec.ActionRegistre = ACTION_RCS : arrivee, B1_C, etat 1, etat info 1), son inscription (v2.INSCRIPTION_RCS : type
-///     I, date de formalite, envoi INPI), son evenement CCREB (v2.EVENEMENT_RCS « Constitution d'une société commerciale par création du
-///     <debut> », objet du depot), son depot (v2.DEPOT_RCS categorie A, saisie simplifiee, etat VAX 0101) et ses actes (v2.ACTE_DEPOSE : STC,
-///     BANQ, LSOU « <piece> du <date> », commandables) ; la mention CCREB (v2.MENTION_OBSERVATION, numero = le chronologique) ;
-///   - le premier exercice (v2.EXERCICE : type 1, limite d'AGO cloture + 6 mois, limite de depot + 8 mois, au dernier jour du mois, non depose,
+///   - l'action du registre (rcs.Action = ACTION_RCS : arrivee, B1_C, etat 1), son inscription (rcs.InscriptionRegistre : type
+///     I, date de formalite, envoi INPI), son evenement CCREB (rcs.EvenementRegistre « Constitution d'une société commerciale par création du
+///     <debut> », objet du depot), son depot (rcs.Depot categorie A, saisie simplifiee) et ses actes (rcs.ActeDepose : STC,
+///     BANQ, LSOU « <piece> du <date> », commandables) ; la mention CCREB (rcs.Mention, numero = le chronologique) ;
+///   - le premier exercice (rcs.Exercice : type 1, limite d'AGO cloture + 6 mois, limite de depot + 8 mois, au dernier jour du mois, non depose,
 ///     precedent ressort, etat DCA 00) ;
 ///   - chaque dirigeant (v2.DIRIGEANT : fonction, personne physique, nouveau « N », ordre ; v2.DIRIGEANT_PP : identite) et sa demande au
 ///     casier judiciaire national (v2.CASIER_JUDICIAIRE : etat 1 « à envoyer », motif IRC, que le service CJN de RIG v2 reprend) ;
@@ -138,7 +138,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (« O » : MAJFO_ID_EVATDT) ; la réclamation (« N ») de même, par InpiFormaReclamEdiSortant.cs. La V3 pose exactement ces données (la demande
 /// V/O/N, son action reprise avec son code et son inscription, l'évènement attendu et son détail) : le service de RIG v2 envoie la réponse.
 /// LE PASSAGE CFE (lot 56, 12/12/2026) : une demande de l'INPI (3 577 des 3 582 B1_C recues depuis 2025) arrive avec son passage CFE, pose par le
-/// flux a l'arrivee (PASSAGE_CFE « J », liasse M0, numero de liaison J..., lie a l'action : ACTION_RCS.ACTRC_ID_PSSCF = rec.ActionRegistre.IdPassageCfe) ;
+/// flux a l'arrivee (PASSAGE_CFE « J », liasse M0, numero de liaison J..., lie a l'action : ACTION_RCS.ACTRC_ID_PSSCF = rcs.Action.IdPassageCfe) ;
 /// la validation reprend cette action sans toucher au lien. Mesure sur la copie de dev le 12/12/2026 : 2 327 des 5 739 actions en ont un.
 /// LE PASSAGE CFE D'UNE DEMANDE DU GUICHET (lot 56, 14/12/2026) : l'etape « Passage CFE » (RM0 de RIG v2) ecrit le PASSAGE_CFE « G » (liasse M0
 /// d'une creation, M2 d'un transfert), son numero de liaison et son INFO_CFE (signataire, qualite, lieu, correspondance), ou le passage par un
@@ -1024,7 +1024,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             if (naf is not null) changements["CodeNaf"] = naf;
             await PersonnesRcs.ChangerDossierAsync(geste, idDossier, changements, ct);
             await geste.EcrireAsync("""
-                UPDATE rec.DossierRcs SET TypeRcs = 'B1', DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier;
+                UPDATE rcs.Dossier SET TypeRcs = 'B1', ModifieLe = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier;
                 """, ct, new SqlParameter("@jour", jour), new SqlParameter("@dossier", idDossier));
         }
         else
@@ -1034,16 +1034,16 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             ["IdAdresse"] = siege, ["SirenDeclare"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
             ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)), ["CodeNaf"] = naf,
         }, ct);
-        idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
+        idDossier = await geste.InsererAsync("rcs.Dossier", "Id", new Dictionary<string, object?>
         {
-            ["IdEntreprise"] = idEntreprise, ["TypeRcs"] = "B1", ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
-            ["MotifImmatriculation"] = transfert ? "T" : "C", ["ProvisoirementSans"] = false, ["CompteurMaj"] = (short)0, ["DateMaj"] = jour, ["EtatDossier"] = "1",
-            ["EtatInfo"] = "1", ["EtatVax"] = "0101", ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour, ["InscritRegistreMetiers"] = false,
-            ["EtatInfogreffeAnterieur"] = (byte)0, ["ModificationInterne"] = false, ["SirenProvisoire"] = false, ["Accre"] = false,
+            ["IdIdentite"] = idEntreprise, ["TypeRcs"] = "B1", ["NumeroGestion"] = gestion, ["Siren"] = siren, ["DateImmatriculation"] = immat,
+            ["MotifImmatriculation"] = transfert ? "T" : "C", ["EstSansActivite"] = false, ["ModifieLe"] = jour, ["EtatDossier"] = "1",
+            ["DateMajInfogreffe"] = jour, ["DateMajIntergreffe"] = jour,
+            ["EstSirenProvisoire"] = false, ["EstAccre"] = false,
             // La première immatriculation : celle du greffe d'origine pour un transfert (DSSRC_DATE_PREMIERE_IMMATRICULATION antérieure à la date
             // d'immatriculation pour 237 des 263 B1_T de RIG_DEV depuis 2025 : 06/05/2025 pour 7028613, immatriculée ici le 28/04/2026).
-            ["AutoEntrepreneur"] = false, ["Eirl"] = false, ["DatePremiereImmatriculation"] = donneesTransfert?.ImmatOrigine ?? immat,
-            ["AutoEntrepreneurRegularise"] = false,
+            ["EstAutoEntrepreneur"] = false, ["EstEirl"] = false, ["DatePremiereImmatriculation"] = donneesTransfert?.ImmatOrigine ?? immat,
+            ["EstAutoEntrepreneurRegularise"] = false,
         }, ct);
         }
 
@@ -1088,60 +1088,60 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         var idActiviteEtab = await geste.InsererAsync("v2.ACTIVITE", "ACTVT_ID_ACTVT", Present(colActivite, Activite(null)), ct);
 
         // L'action du registre, son inscription, son evenement, son depot et ses actes.
-        var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+        var idInscription = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
             new Dictionary<string, object?>
             {
                 // Une transformation est une inscription modificative (M : F26/007996 de la MB2B1 D2604100459).
-                ["INSRC_NUM_CHRONO"] = chrono, ["INSRC_TYPE_INS_RCS"] = transformation ? "M" : "I", ["INSRC_DATE_FORMALITE"] = geste.Maintenant,
-                ["INSRC_ENVOI_INPI"] = true, ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                ["NumeroChrono"] = chrono, ["TypeInscription"] = transformation ? "M" : "I", ["DateFormalite"] = geste.Maintenant,
+                ["EstEnvoyeeInpi"] = true, ["EtatInpi"] = "0",
             }), ct);
-        var idDepot = await InsererAsync(geste, "v2.DEPOT_RCS", "DPTRC_ID_DPTRC", new Dictionary<string, object?>
+        var idDepot = await InsererAsync(geste, "rcs.Depot", "Id", new Dictionary<string, object?>
         {
-            ["DPTRC_NUM_DEPOT"] = numDepot, ["DPTRC_DATE"] = jour, ["DPTRC_CATEGORIE_DEPOT"] = "A", ["DPTRC_NUMERISE"] = false,
-            ["DPTRC_SAISIE_SIMPLIFIEE"] = true, ["DPTRC_ENVOI_INPI"] = demande.Inpi, ["DPTRC_GRATUIT"] = demande.Inpi, ["DPTRC_ETAT_INFO"] = "1",
-            ["DPTRC_ETAT_VAX"] = "0101", ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant,
+            ["NumeroDepot"] = numDepot, ["DateDepot"] = jour, ["CategorieDepot"] = "A",
+            ["EstSaisieSimplifiee"] = true, ["EstEnvoyeInpi"] = demande.Inpi, ["EstGratuit"] = demande.Inpi,
+
         }, ct);
         int idAction;
         if (demande.IdAction is { } actionExistante)
         {
             idAction = actionExistante;
             await geste.EcrireAsync("""
-                UPDATE rec.ActionRegistre SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatInfo = '1', EtatAction = '1'
+                UPDATE rcs.Action SET IdDossier = @dossier, IdDepot = @depot, IdInscriptionRegistre = @inscription, EtatAction = '1'
                 WHERE Id = @id
                 """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@depot", idDepot), new SqlParameter("@inscription", idInscription),
                 new SqlParameter("@id", idAction));
         }
         else
-            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdDepot"] = idDepot, ["IdInscriptionRegistre"] = idInscription, ["NumeroArrivee"] = numArrivee,
-                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = formalite.Code, ["EtatAction"] = "1",
             }, ct);
         if (donneesTransfert is { } transfertEcrit)
         {
             // Le transfert (ITRCB, objet du dépôt) et l'établissement principal hors ressort (TEPMH), à la date d'effet du transfert (RIG_DEV,
             // demande D2608300013 : texte de RIG v2 repris tel quel, espace double compris).
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
                 // Une transformation : SEPR « Immat secondaire devient ppale du <effet> » (texte de RIG v2, MB2B1 D2604100459), objet du dépôt.
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1,
-                ["EVNRC_CODE_EVENEMENT_RCS"] = transformation ? EvenementTransformation : EvenementTransfert,
-                ["EVNRC_DATE_EFFET"] = transfertEcrit.Effet, ["EVNRC_OBJET_DEPOT"] = true,
-                ["EVNRC_TEXTE_EVENEMENT"] = transformation ? $"Immat secondaire devient ppale du {transfertEcrit.Effet:dd/MM/yyyy}"
+                ["IdAction"] = idAction, ["Ordre"] = (short)1,
+                ["TypeEvenement"] = transformation ? EvenementTransformation : EvenementTransfert,
+                ["DateEffet"] = transfertEcrit.Effet, ["EstObjetDepot"] = true,
+                ["Texte"] = transformation ? $"Immat secondaire devient ppale du {transfertEcrit.Effet:dd/MM/yyyy}"
                                                            : $"Immatriculation principale d'une société commerciale suite à transfert du {transfertEcrit.Effet:dd/MM/yyyy}",
             }, ct);
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)2, ["EVNRC_CODE_EVENEMENT_RCS"] = EvenementTransfertPrincipal,
-                ["EVNRC_DATE_EFFET"] = transfertEcrit.Effet, ["EVNRC_OBJET_DEPOT"] = false,
-                ["EVNRC_TEXTE_EVENEMENT"] = $"Transfert de l'établissement  principal hors ressort d'une PM du {transfertEcrit.Effet:dd/MM/yyyy}",
+                ["IdAction"] = idAction, ["Ordre"] = (short)2, ["TypeEvenement"] = EvenementTransfertPrincipal,
+                ["DateEffet"] = transfertEcrit.Effet, ["EstObjetDepot"] = false,
+                ["Texte"] = $"Transfert de l'établissement  principal hors ressort d'une PM du {transfertEcrit.Effet:dd/MM/yyyy}",
             }, ct);
         }
         else
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idAction, ["EVNRC_NUM_ORDRE"] = (short)1, ["EVNRC_CODE_EVENEMENT_RCS"] = EvenementCreation, ["EVNRC_DATE_EFFET"] = debut,
-                ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
+                ["IdAction"] = idAction, ["Ordre"] = (short)1, ["TypeEvenement"] = EvenementCreation, ["DateEffet"] = debut,
+                ["EstObjetDepot"] = true, ["Texte"] = $"Constitution d'une société commerciale par création du {debut:dd/MM/yyyy}",
             }, ct);
         var ordre = 0;
         // Une transformation dépose les statuts mis à jour (STMJ « Statuts mis à jour du 22/12/2025 », acte 1 du dépôt A2026/003358 de la MB2B1
@@ -1150,10 +1150,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                                                      ("BANQ", "Attestation de dépôt des fonds", fonds),
                                                      ("LSOU", "Liste des souscripteurs", souscripteurs) })
             if (date is { } dt)
-                await InsererAsync(geste, "v2.ACTE_DEPOSE", "ACTDP_ID_ACDPS", new Dictionary<string, object?>
+                await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                 {
-                    ["ACTDP_ID_DPTRC"] = idDepot, ["ACTDP_NUM_ORDRE"] = ++ordre, ["ACTDP_ABREGE_PIECE"] = piece, ["ACTDP_NOMBRE"] = "1", ["ACTDP_DATE"] = dt,
-                    ["ACTDP_DESCRIPTION"] = $"{libelle} du {dt:dd/MM/yyyy}", ["ACTDP_COMMANDABLE"] = true,
+                    ["IdDepot"] = idDepot, ["Ordre"] = ++ordre, ["TypeActe"] = piece, ["Nombre"] = "1", ["DateActe"] = dt,
+                    ["Description"] = $"{libelle} du {dt:dd/MM/yyyy}", ["EstCommandable"] = true,
                 }, ct);
         // La mention de la création (CCREB) ; celles du transfert (ITRCB, puis TEPPM pour l'établissement principal hors ressort), diffusables (RIG_DEV).
         // Une transformation : SEPR non diffusable, puis TEPPM diffusable, numérotées à la suite des mentions du dossier (18 et 20 pour le dossier
@@ -1163,14 +1163,14 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             ? new[] { (EvenementCreation, (short)1, false) }
             : transformation ? new[] { (EvenementTransformation, (short)(ordreMentions + 1), false), (MentionTransfertPrincipal, (short)(ordreMentions + 2), true) }
             : new[] { (MentionTransfert, (short)1, true), (MentionTransfertPrincipal, (short)2, true) };
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
+        if (await DemandeClotureeV2.TableAsync(geste, "rcs.Mention", ct))
             foreach (var (codeMention, ordreMention, diffusable) in mentions)
-                await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+                await geste.InsererAsync("rcs.Mention", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.Mention", ct),
                     new Dictionary<string, object?>
                     {
-                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idAction, ["MNTOB_DIFFUSABLE"] = diffusable, ["MNTOB_NUM_ORDRE"] = ordreMention,
-                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = codeMention, ["MNTOB_NUM_MENTION"] = chrono, ["MNTOB_ETAT_INFO"] = "1",
-                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                        ["IdDossier"] = idDossier, ["IdAction"] = idAction, ["EstDiffusable"] = diffusable, ["Ordre"] = ordreMention,
+                        ["DateMention"] = jour, ["TypeMention"] = codeMention, ["NumeroMention"] = chrono,
+                        ["EstDiffusableHistorique"] = true, ["EstArticle60AEnvoyer"] = true,
                     }), ct);
 
         // Le siege et l'etablissement principal (ETB_SIEGE, ETB_PCPEC), a l'adresse du siege.
@@ -1235,12 +1235,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
         // Le premier exercice (REXE_PM) : limites d'AGO et de depot (cloture + 6 et + 8 mois, au dernier jour : 30/09/2027 -> 31/03/2028,
         // 31/05/2028 dans RIG_DEV).
-        await geste.InsererAsync("v2.EXERCICE", "EXRCC_ID_EXRCC", Present(await EditionsV2.ColonnesAsync(geste, "v2.EXERCICE", ct), new Dictionary<string, object?>
+        await geste.InsererAsync("rcs.Exercice", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.Exercice", ct), new Dictionary<string, object?>
         {
-            ["EXRCC_ID_DSRCS"] = idDossier, ["EXRCC_NUM_ORDRE"] = (short)1, ["EXRCC_TYPE_EXERCICE"] = "1", ["EXRCC_DEROGATION_CLOTURE"] = false,
-            ["EXRCC_DATE_CLOTURE"] = cloture.Value, ["EXRCC_PROROGATION_AGO"] = false, ["EXRCC_DATE_LIMITE_AGO"] = DernierJour(cloture.Value.AddMonths(6)),
-            ["EXRCC_LIMITE_DEPOT"] = DernierJour(cloture.Value.AddMonths(8)), ["EXRCC_DEPOSE"] = false, ["EXRCC_PRECEDENT_RESSORT"] = true,
-            ["EXRCC_ETAT_DCA"] = "00", ["EXRCC_ETAT_INFO"] = "1", ["EXRCC_NON_APPROBATION_COMPTES"] = false,
+            ["IdDossier"] = idDossier, ["Ordre"] = (short)1, ["TypeExercice"] = "1", ["EstClotureDerogatoire"] = false,
+            ["DateCloture"] = cloture.Value, ["EstAssembleeProrogee"] = false, ["DateLimiteAssemblee"] = DernierJour(cloture.Value.AddMonths(6)),
+            ["DateLimiteDepot"] = DernierJour(cloture.Value.AddMonths(8)), ["EstDepose"] = false, ["EstPrecedentRessort"] = true,
+            ["EtatDca"] = "00", ["EstNonApprouve"] = false,
         }), ct);
 
         // Les dirigeants, leur identite, leur casier judiciaire ; la phrase BODACC de chacun.
@@ -1313,32 +1313,32 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         int? idActionBe = null;
         if (declareBe)
         {
-            var idInscriptionBe = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", Present(await EditionsV2.ColonnesAsync(geste, "v2.INSCRIPTION_RCS", ct),
+            var idInscriptionBe = await geste.InsererAsync("rcs.InscriptionRegistre", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.InscriptionRegistre", ct),
                 new Dictionary<string, object?>
                 {
-                    ["INSRC_NUM_CHRONO"] = chronoBe, ["INSRC_TYPE_INS_RCS"] = "B", ["INSRC_DATE_FORMALITE"] = geste.Maintenant, ["INSRC_ENVOI_INPI"] = true,
-                    ["INSRC_ETAT_INFO"] = "1", ["INSRC_INPI_ETAT"] = "0",
+                    ["NumeroChrono"] = chronoBe, ["TypeInscription"] = "B", ["DateFormalite"] = geste.Maintenant, ["EstEnvoyeeInpi"] = true,
+                    ["EtatInpi"] = "0",
                 }), ct);
-            idActionBe = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            idActionBe = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
                 ["IdDossier"] = idDossier, ["IdInscriptionRegistre"] = idInscriptionBe, ["NumeroArrivee"] = arriveeBe, ["DateArrivee"] = arrivee.Value,
-                ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1", ["SurNotification"] = false,
+                ["CodeProcessus"] = formalite.Code, ["EtatAction"] = "1",
             }, ct);
             // Une création : BEF « Bénéficiaire effectif du <date> » au rang 2 (3 387 des 3 388 B1_C de RIG_DEV depuis 2025). Un transfert : MBE, sans
             // texte, au rang 3 après ITRCB et TEPMH, et sa mention MBE au même rang (ULT_7CODEBEF.cs:93-113 exclut BEF d'un B1_T ; 263 des 263 B1_T).
             var (codeBe, rangBe, texteBe) = transfert ? ("MBE", (short)3, (string?)null) : ("BEF", (short)2, $"Bénéficiaire effectif du {dateEffet:dd/MM/yyyy}");
-            await InsererAsync(geste, "v2.EVENEMENT_RCS", "EVNRC_ID_EVNRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "rcs.EvenementRegistre", "Id", new Dictionary<string, object?>
             {
-                ["EVNRC_ID_ACTRC"] = idActionBe, ["EVNRC_NUM_ORDRE"] = rangBe, ["EVNRC_CODE_EVENEMENT_RCS"] = codeBe, ["EVNRC_DATE_EFFET"] = dateEffet,
-                ["EVNRC_OBJET_DEPOT"] = true, ["EVNRC_TEXTE_EVENEMENT"] = texteBe,
+                ["IdAction"] = idActionBe, ["Ordre"] = rangBe, ["TypeEvenement"] = codeBe, ["DateEffet"] = dateEffet,
+                ["EstObjetDepot"] = true, ["Texte"] = texteBe,
             }, ct);
-            if (await DemandeClotureeV2.TableAsync(geste, "v2.MENTION_OBSERVATION", ct))
-                await geste.InsererAsync("v2.MENTION_OBSERVATION", "MNTOB_ID_MNOBS", Present(await EditionsV2.ColonnesAsync(geste, "v2.MENTION_OBSERVATION", ct),
+            if (await DemandeClotureeV2.TableAsync(geste, "rcs.Mention", ct))
+                await geste.InsererAsync("rcs.Mention", "Id", Present(await EditionsV2.ColonnesAsync(geste, "rcs.Mention", ct),
                     new Dictionary<string, object?>
                     {
-                        ["MNTOB_ID_DSRCS"] = idDossier, ["MNTOB_ID_ACTRC"] = idActionBe, ["MNTOB_DIFFUSABLE"] = false, ["MNTOB_NUM_ORDRE"] = (short)(ordreMentions + rangBe),
-                        ["MNTOB_DATE_MENTION"] = jour, ["MNTOB_CODE_MENTION"] = codeBe, ["MNTOB_NUM_MENTION"] = chronoBe, ["MNTOB_ETAT_INFO"] = "1",
-                        ["MNTOB_DIFFUSABLE_HISTO"] = true, ["MNTOB_ARTICLE60_A_ENVOYER"] = true,
+                        ["IdDossier"] = idDossier, ["IdAction"] = idActionBe, ["EstDiffusable"] = false, ["Ordre"] = (short)(ordreMentions + rangBe),
+                        ["DateMention"] = jour, ["TypeMention"] = codeBe, ["NumeroMention"] = chronoBe,
+                        ["EstDiffusableHistorique"] = true, ["EstArticle60AEnvoyer"] = true,
                     }), ct);
             var colBe = await EditionsV2.ColonnesAsync(geste, "v2.BENEFICIAIRE_EFFECTIF", ct);
             var modalites = await DemandeClotureeV2.TableAsync(geste, "v2.BEN_EFFEC_MODAL_CTRL", ct);
@@ -1631,10 +1631,9 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             var (numero, refusNumero) = await NumeroAsync(geste, "RA1", arrivee!.Value.Year, ct);
             if (numero is null) return IssueGeste.Refuser(refusNumero!);
             numArrivee = numero;
-            idAction = await geste.InsererAsync("rec.ActionRegistre", "Id", new Dictionary<string, object?>
+            idAction = await geste.InsererAsync("rcs.Action", "Id", new Dictionary<string, object?>
             {
-                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = formalite.Code, ["EtatInfo"] = "1", ["EtatAction"] = "1",
-                ["SurNotification"] = false,
+                ["NumeroArrivee"] = numero, ["DateArrivee"] = arrivee.Value, ["CodeProcessus"] = formalite.Code, ["EtatAction"] = "1",
             }, ct);
         }
         int? idExpedition = null;
@@ -1828,7 +1827,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// <summary>Le numero d'arrivee (RA1) de l'action du registre <paramref name="idAction"/> ; null si elle n'existe pas.</summary>
     private static async Task<string?> NumeroArriveeAsync(GesteEnCours geste, int idAction, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT NumeroArrivee FROM rec.ActionRegistre WHERE Id = @a", ct, new SqlParameter("@a", idAction));
+        await using var r = await geste.LireAsync("SELECT NumeroArrivee FROM rcs.Action WHERE Id = @a", ct, new SqlParameter("@a", idAction));
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroArrivee") : null;
     }
 
@@ -2190,7 +2189,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// <summary>Le dossier du greffe qui porte deja le SIREN <paramref name="siren"/> : son numero de gestion ; null sinon.</summary>
     private static async Task<string?> DossierDuSirenAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rec.DossierRcs WHERE Siren = @s ORDER BY Id", ct, new SqlParameter("@s", siren));
+        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroGestion FROM rcs.Dossier WHERE Siren = @s ORDER BY Id", ct, new SqlParameter("@s", siren));
         return await r.ReadAsync(ct) ? FormeLigne.Texte(r, "NumeroGestion") : null;
     }
 
@@ -2204,7 +2203,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) d.Id, d.NumeroGestion, d.DateImmatriculation,
                    (SELECT TOP (1) p.INSPM_ID_INSPM FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = d.Id ORDER BY p.INSPM_ID_INSPM) AS IdInscrit
-            FROM rec.DossierRcs AS d WITH (UPDLOCK)
+            FROM rcs.Dossier AS d WITH (UPDLOCK)
             WHERE d.Siren = @s AND d.TypeRcs = 'B2' AND d.EtatDossier = '1'
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@s", siren));
@@ -2216,8 +2215,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// <summary>Le dernier rang des mentions du dossier : celles d'une transformation suivent (MNTOB_NUM_ORDRE est un rang du dossier).</summary>
     private static async Task<short> DerniereMentionAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.MENTION_OBSERVATION", "MNTOB_NUM_ORDRE", ct)) return 0;
-        await using var r = await geste.LireAsync("SELECT ISNULL(MAX(MNTOB_NUM_ORDRE), 0) FROM v2.MENTION_OBSERVATION WHERE MNTOB_ID_DSRCS = @d", ct,
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.Mention", "Ordre", ct)) return 0;
+        await using var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) FROM rcs.Mention WHERE IdDossier = @d", ct,
             new SqlParameter("@d", idDossier));
         return await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)0;
     }
@@ -2233,8 +2232,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.ETBLS_CODE_GREFFE, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
             FROM v2.DEMANDE AS m
-            JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS
-            JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            JOIN rcs.Dossier AS d ON d.Id = m.DMND_ID_DSRCS
+            JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x
                          WHERE x.ETBLS_ID_DSRCS = d.Id AND x.ETBLS_TYPE_ADRESSE = 'HRM' AND x.ETBLS_SUPPRIME = 0 ORDER BY x.ETBLS_ID_ETBLS DESC) AS h
             LEFT JOIN rcs.Adresse AS a ON a.Id = h.ETBLS_ID_ADRBS
