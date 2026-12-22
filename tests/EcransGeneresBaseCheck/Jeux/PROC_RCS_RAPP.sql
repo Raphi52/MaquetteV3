@@ -1,5 +1,8 @@
 -- « Rapprocher des entreprises » (PROC_RCS_RAPP ; TRA-015, lot 10 du plan-78e3a1ea, 20/12/2026) : LecteurRapprochementEntreprises.cs et
--- EcrivainRapprochementEntreprises.cs. Identifiants 3300101 et suivants (entreprises et dossiers : meme numero).
+-- EcrivainRapprochementEntreprises.cs. Identifiants 3300101 et suivants (personnes, identites et dossiers : meme numero).
+-- Lot 39 : une entreprise est une PERSONNE (rcs.Personne) et ses noms dates (rcs.Identite) depuis RCS-004 (docs/reconstruction/modele-v3/personnes.md),
+-- comme l'import les pose : le SIREN valide va a une seule personne (Personne.Siren), l'autre fiche du meme SIREN sous un AUTRE nom garde le sien
+-- ecrit (Identite.SirenDeclare) -- l'import ne les reunit pas (personnes.md § 3, dossier 2011B00932) ; ce sont les doublons a rapprocher.
 --
 -- La liste d'ouverture : les dossiers d'une entreprise qui partage son SIREN (9 caracteres) avec une autre, ou qui a plusieurs dossiers.
 --   ALPHA (3300101, radie) et ALPHA SAS (3300102)      meme SIREN 933000010     -> listes (doublon) ; le bloc 4 les rapproche
@@ -10,16 +13,22 @@
 --   EPSILON (3300108)                                  SIREN 933000044, seul    -> NON listee (jumeau de DELTA pour la liste : meme forme,
 --                                                                                  sans doublon) ; corrigee aux blocs 10 et 11
 -- Civilites de RIG_DEV : « PM » pour une personne morale, « MR » pour une personne physique (rec.Entreprise de la copie, lu le 20/12/2026).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
-    (3300101, '933000010', 'PM', 'ALPHA RAPP SERVICES', NULL, NULL, 'C', 0),
-    (3300102, '933000010', 'PM', 'ALPHA RAPP SERVICES SAS', NULL, NULL, 'C', 0),
-    (3300103, '933000028', 'PM', 'BETA RAPP NON RADIE', NULL, NULL, 'C', 0),
-    (3300104, '933000028', 'PM', 'BETA RAPP', NULL, NULL, 'C', 0),
-    (3300105, NULL, 'PM', 'GAMMA RAPP', NULL, NULL, 'C', 0),
-    (3300107, '933000036', 'MR', 'DELTA RAPP JEAN', 'DELTA RAPP', 'JEAN', 'C', 0),
-    (3300108, '933000044', 'PM', 'EPSILON RAPP', NULL, NULL, 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM'), ('MR')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature, Siren) VALUES
+    (3300101, 'Morale', '933000010'), (3300102, 'Morale', NULL), (3300103, 'Morale', '933000028'), (3300104, 'Morale', NULL),
+    (3300105, 'Morale', NULL), (3300107, 'Physique', '933000036'), (3300108, 'Morale', '933000044');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
+    (3300101, 3300101, '933000010', 'PM', 'ALPHA RAPP SERVICES', NULL, NULL),
+    (3300102, 3300102, '933000010', 'PM', 'ALPHA RAPP SERVICES SAS', NULL, NULL),
+    (3300103, 3300103, '933000028', 'PM', 'BETA RAPP NON RADIE', NULL, NULL),
+    (3300104, 3300104, '933000028', 'PM', 'BETA RAPP', NULL, NULL),
+    (3300105, 3300105, NULL, 'PM', 'GAMMA RAPP', NULL, NULL),
+    (3300107, 3300107, '933000036', 'MR', 'DELTA RAPP JEAN', 'DELTA RAPP', 'JEAN'),
+    (3300108, 3300108, '933000044', 'PM', 'EPSILON RAPP', NULL, NULL);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
     CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,

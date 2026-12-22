@@ -12,25 +12,28 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : les processus VB6 RCS_RAPP, RCS_DISS et XENTREP se lancent sur un dossier choisi par la recherche de
 /// l'entreprise (ULT 1RC_ENDSNI « Recherche entreprise dossier et ni ») ; aucun écran de RIG v2 ne liste les doublons. La liste
-/// d'ouverture de la V3 montre donc ce que ces processus servent à traiter, lu dans la base V3 du greffe (rec.Entreprise, rec.DossierRcs) :
-///   - les dossiers d'une entreprise qui partage son SIREN (9 caractères) avec une autre entreprise : un DOUBLON, à rapprocher
-///     (le cas réel de la copie de RIG_DEV, SIREN 339788309 porté par deux entreprises, lu le 19/12/2026) ;
-///   - les dossiers d'une entreprise qui en a plusieurs : DISSOCIABLE (ULT_G0DISS.cls : au moins deux dossiers ; les non-inscrits, que
-///     l'écran ne liste pas, comptent aussi dans la règle du geste).
+/// d'ouverture de la V3 montre donc ce que ces processus servent à traiter, lu dans la base V3 du greffe. Depuis RCS-004 (lot 39), une
+/// entreprise est une PERSONNE (rcs.Personne) vue sous son identité courante (rcs.Identite, EstCourante = 1 ; LectureEntreprises.Courantes),
+/// et un dossier (rec.DossierRcs) vise l'une de ses identités :
+///   - les dossiers d'une entreprise qui partage son SIREN (9 caractères : celui de la personne, sinon celui qui est écrit) avec une autre
+///     PERSONNE : un DOUBLON, à rapprocher. L'import réunit déjà les fiches de même SIREN valide ET de même nom ou de même naissance
+///     (personnes.md § 3) ; restent les noms différents sous un même SIREN, et les SIREN faux -- les « SIREN à regarder » de l'import ;
+///   - les dossiers d'une entreprise qui en a plusieurs, toutes ses identités comprises : DISSOCIABLE (ULT_G0DISS.cls : au moins deux
+///     dossiers ; les non-inscrits, que l'écran ne liste pas, comptent aussi dans la règle du geste).
 /// LA RECHERCHE (IRechercheEcran) cherche dans TOUT le registre, comme la recherche de RIG v2 : chaque mot dans la dénomination, le nom,
 /// le prénom, le sigle, le SIREN ou le numéro de gestion d'un dossier de l'entreprise (LectureEntreprises.RechercherAsync, même règle) --
 /// pour corriger une entreprise qui n'a pas de doublon, ou trouver le dossier de destination. Les deux critères du descripteur cherchent
 /// à l'égalité, blancs retirés : le SIREN de l'entreprise, le numéro de gestion d'un de ses dossiers. Écart à la règle « la recherche
 /// s'ajoute aux filtres de la liste » (LecteurEcran.cs, point 7) : RIG v2 n'a pas de liste, seulement sa recherche.
 ///
-/// UNE LIGNE = un dossier (son Id : rec.DossierRcs.Id, que les gestes visent) ; nom = la dénomination de son entreprise ; précisions =
+/// UNE LIGNE = un dossier (son Id : rec.DossierRcs.Id, que les gestes visent) ; nom = la dénomination courante de son entreprise ; précisions =
 /// son numéro de gestion, radié ou non, le SIREN, le nombre d'entreprises à ce SIREN et de dossiers de l'entreprise.
 /// GROUPES : « Personnes physiques » pour un dossier A1 ou A2 (ULT_RAPP_VERIF.cls), « Personnes morales » sinon.
 /// REGLE D'ETAT (le nombre de dossiers de l'entreprise, ce que la dissociation exige) :
 ///   un seul dossier               -> AFaire « Un seul dossier » (à rapprocher d'un doublon, ou à corriger) ;
 ///   deux dossiers ou plus         -> EnCours « Plusieurs dossiers » (dissociable).
 /// « Rapprochée » (Validee) n'a pas de ligne : l'entreprise rapprochée est supprimée. Ordre : les doublons d'abord, par SIREN, puis la
-/// dénomination, l'entreprise et le numéro de gestion.
+/// dénomination, la personne et le numéro de gestion.
 /// LA FICHE (IFicheEcran) : l'entreprise du dossier (LectureEntreprises.FicheAsync) -- son identité, ses dossiers, ce qui la cite --,
 /// dans la section « Ce que porte l'entreprise » du descripteur, en sous-listes lues.
 /// </summary>
@@ -47,20 +50,21 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
     public IReadOnlyCollection<string> Criteres { get; } = [CritereSiren, CritereGestion];
 
     /// <summary>La requête ; « /*filtre*/ » reçoit la liste d'ouverture (doublons, plusieurs dossiers) ou la recherche.</summary>
-    private const string Requete = """
-        WITH doublons AS (
-            SELECT LTRIM(RTRIM(Siren)) AS Siren, COUNT(*) AS Entreprises FROM rec.Entreprise
-            WHERE LEN(LTRIM(RTRIM(Siren))) = 9 GROUP BY LTRIM(RTRIM(Siren)) HAVING COUNT(*) > 1),
+    private static readonly string Requete = $"""
+        WITH entreprises AS ({LectureEntreprises.Courantes}),
+        doublons AS (
+            SELECT Siren, COUNT(*) AS Entreprises FROM entreprises WHERE LEN(Siren) = 9 GROUP BY Siren HAVING COUNT(*) > 1),
         dossiers AS (
-            SELECT IdEntreprise, COUNT(*) AS Dossiers FROM rec.DossierRcs WHERE IdEntreprise IS NOT NULL GROUP BY IdEntreprise)
+            SELECT i.IdPersonne, COUNT(*) AS Dossiers FROM rec.DossierRcs AS g JOIN rcs.Identite AS i ON i.Id = g.IdEntreprise GROUP BY i.IdPersonne)
         SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.EtatDossier, e.Id AS IdEntreprise, e.Denomination, e.Siren,
                n.Dossiers, ISNULL(s.Entreprises, 1) AS Entreprises, COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS d
-        JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-        JOIN dossiers AS n ON n.IdEntreprise = e.Id
-        LEFT JOIN doublons AS s ON s.Siren = LTRIM(RTRIM(e.Siren))
+        JOIN rcs.Identite AS v ON v.Id = d.IdEntreprise
+        JOIN entreprises AS e ON e.IdPersonne = v.IdPersonne
+        JOIN dossiers AS n ON n.IdPersonne = e.IdPersonne
+        LEFT JOIN doublons AS s ON s.Siren = e.Siren
         WHERE /*filtre*/
-        ORDER BY CASE WHEN s.Entreprises IS NULL THEN 1 ELSE 0 END, LTRIM(RTRIM(ISNULL(e.Siren, ''))), e.Denomination, e.Id, d.NumeroGestion, d.Id
+        ORDER BY CASE WHEN s.Entreprises IS NULL THEN 1 ELSE 0 END, ISNULL(e.Siren, N''), e.Denomination, e.IdPersonne, d.NumeroGestion, d.Id
         """;
 
     private const string Ouverture = "(n.Dossiers > 1 OR s.Entreprises IS NOT NULL)";
@@ -79,25 +83,26 @@ internal sealed class LecteurRapprochementEntreprises : IRechercheEcran, IFicheE
         // LectureEntreprises.RechercherAsync : chaque mot dans la dénomination, le nom, le prénom, le sigle, le SIREN ou un numéro de gestion.
         var filtres = mots.Select((_, i) => $"""
             (e.Denomination LIKE @m{i} OR e.Patronyme LIKE @m{i} OR e.Prenom LIKE @m{i} OR e.Sigle LIKE @m{i} OR e.Siren LIKE @m{i}
-             OR EXISTS (SELECT 1 FROM rec.DossierRcs AS g WHERE g.IdEntreprise = e.Id AND g.NumeroGestion LIKE @m{i}))
+             OR EXISTS (SELECT 1 FROM rec.DossierRcs AS g WHERE {LectureEntreprises.DossierDe("e", "g")} AND g.NumeroGestion LIKE @m{i}))
             """).ToList();
         var parametres = new List<SqlParameter> { new("@plafond", plafond) };
         parametres.AddRange(mots.Select((m, i) => new SqlParameter($"@m{i}", FormeLigne.Contient(m))));
         if (siren is not null)
         {
-            filtres.Add("LTRIM(RTRIM(e.Siren)) = @siren");
+            filtres.Add("e.Siren = @siren");
             parametres.Add(new SqlParameter("@siren", siren));
         }
         if (gestion is not null)
         {
-            filtres.Add("EXISTS (SELECT 1 FROM rec.DossierRcs AS g WHERE g.IdEntreprise = e.Id AND REPLACE(g.NumeroGestion, ' ', '') = @gestion)");
+            filtres.Add($"EXISTS (SELECT 1 FROM rec.DossierRcs AS g WHERE {LectureEntreprises.DossierDe("e", "g")} AND REPLACE(g.NumeroGestion, ' ', '') = @gestion)");
             parametres.Add(new SqlParameter("@gestion", gestion));
         }
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", string.Join(" AND ", filtres), StringComparison.Ordinal), Ligne, ct,
                                       [.. parametres]);
     }
 
-    /// <summary>La fiche du dossier <paramref name="id"/> : l'entreprise qu'il porte (en tête du fichier) ; null sans dossier ou sans entreprise.</summary>
+    /// <summary>La fiche du dossier <paramref name="id"/> : l'entreprise qu'il porte, sous son identité courante (en tête du fichier) ; null sans
+    /// dossier ou sans entreprise.</summary>
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var dossier)) return null;
