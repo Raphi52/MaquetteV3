@@ -107,9 +107,6 @@ await Sql("""
     CREATE TABLE v2.LIGNE_RAPP_GENE (LRPGN_ID_DMND int NULL, LRPGN_ID_UTLST int NULL, LRPGN_ETAT_DEMANDE_SORTIE varchar(1) NULL, LRPGN_HEURE_FIN datetime NULL);
     CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY);
     CREATE TABLE v2.DEPOT_RCS (DPTRC_ID_DPTRC int NOT NULL PRIMARY KEY, DPTRC_CATEGORIE_DEPOT varchar(1) NOT NULL);
-    CREATE TABLE v2.ALERTE_UTILISATEUR (ALRTUTIL_ID_ALRTUTIL int IDENTITY NOT NULL PRIMARY KEY, ALRTUTIL_ID_UTLST int NOT NULL,
-        ALRTUTIL_NUMERO_ONGLET int NOT NULL, ALRTUTIL_LIBELLE varchar(1024) NULL, ALRTUTIL_CATEGORIE varchar(32) NOT NULL,
-        ALRTUTIL_DATE_CREATION datetime NOT NULL, ALRTUTIL_DATE_LECTURE datetime NULL, ALRTUTIL_DATE_ACQUITEMENT datetime NULL, ALRTUTIL_ID_NEWS int NULL);
     """);
 
 // ---- Le tableau de bord (TRA-003). « compte » : la ligne que la jauge compte ; un jumeau ne s'en ecarte que par ce que dit son commentaire.
@@ -171,7 +168,8 @@ await Sql("""
     """, ("@a", AgentV2), ("@c", CollegueV2), ("@h9", h9), ("@h10", jour.AddHours(10)), ("@hier", jour.AddDays(-1).AddHours(18)),
     ("@j8", jour.AddDays(-8).AddHours(11)), ("@j7", jour.AddDays(-7).AddHours(11)), ("@j30", jour.AddDays(-30)), ("@j91", jour.AddDays(-91)), ("@j2", jour.AddDays(-2)));
 
-// ---- Les alertes adressees aux agents (TRA-018), et deux actualites : une terminee hier, une qui finit aujourd'hui.
+// ---- Les alertes adressees aux agents (TRA-018), dans la table de la V3 (tra.AlerteAgent, TRA-018_alertes-agents.sql : lot 40) ; leurs
+// identifiants poses tels quels (le journal les nomme). Et deux actualites : une terminee hier, une qui finit aujourd'hui.
 await Sql("""
     SET IDENTITY_INSERT commun.NEWS_RIG ON;
     INSERT INTO commun.NEWS_RIG (NEWSR_ID_NEWS_RIG, NEWSR_ORIGINE_NEWS, NEWSR_DATE_CREATION, NEWSR_NOM_AUTEUR_CREATION, NEWSR_DATE_DEBUT, NEWSR_DATE_FIN,
@@ -179,17 +177,20 @@ await Sql("""
         (7830801, 'AMITEL', @j7, 'amitel', @j7, @hier, 1, 0, 'Terminee hier.'),
         (7830802, 'AMITEL', @j7, 'amitel', @j7, @jour, 1, 0, '{\rtf1\ansi{\fonttbl{\f0 Arial;}}\f0 Nouvelle version \''e9crite\par Red\''e9marrez RIG.}');
     SET IDENTITY_INSERT commun.NEWS_RIG OFF;
-    SET IDENTITY_INSERT v2.ALERTE_UTILISATEUR ON;
-    INSERT INTO v2.ALERTE_UTILISATEUR (ALRTUTIL_ID_ALRTUTIL, ALRTUTIL_ID_UTLST, ALRTUTIL_NUMERO_ONGLET, ALRTUTIL_LIBELLE, ALRTUTIL_CATEGORIE,
-        ALRTUTIL_DATE_CREATION, ALRTUTIL_DATE_LECTURE, ALRTUTIL_DATE_ACQUITEMENT, ALRTUTIL_ID_NEWS) VALUES
-        (7830701, @a, 4, 'Dossier 2026B07830 a verifier' + CHAR(13) + CHAR(10) + 'Le Kbis est reparti en erreur.', 'Erreur', @moins2h, NULL, NULL, NULL), -- recue
-        (7830702, @a, 4, 'Reunion de service', 'Warning', @hier, @hier, NULL, NULL),                     -- recue, deja lue
-        (7830703, @a, 4, 'Deja traitee', 'Information', @moins3h, NULL, @moins1h, NULL),                -- acquittee : ecartee
-        (7830704, @a, 4, 'Pour plus tard', 'Information', @plus1h, NULL, NULL, NULL),                    -- creee dans une heure : ecartee
-        (7830705, @a, 4, 'Livraison terminee', 'Information', @moins5h, NULL, NULL, 7830801),           -- son actualite est terminee : ecartee
-        (7830706, @a, 4, 'Livraison 2026.1', 'Information', @moins5h, NULL, NULL, 7830802),             -- son actualite finit aujourd'hui : recue
-        (7830707, @c, 4, 'Pour le collegue', 'Erreur', @moins2h, NULL, NULL, NULL);                     -- a un autre agent : ecartee
-    SET IDENTITY_INSERT v2.ALERTE_UTILISATEUR OFF;
+    SET IDENTITY_INSERT tra.AlerteAgent ON;
+    INSERT INTO tra.AlerteAgent (Id, IdCompte, Libelle, Categorie, CreeeLe, LueLe, AcquitteeLe, IdActualite)
+    SELECT v.Id, c.Id, v.Libelle, v.Categorie, v.CreeeLe, v.LueLe, v.AcquitteeLe, v.IdActualite
+    FROM (VALUES
+        (7830701, @a, N'Dossier 2026B07830 a verifier' + NCHAR(13) + NCHAR(10) + N'Le Kbis est reparti en erreur.', N'Erreur', @moins2h, NULL, NULL, NULL), -- recue
+        (7830702, @a, N'Reunion de service', N'Warning', @hier, @hier, NULL, NULL),                     -- recue, deja lue
+        (7830703, @a, N'Deja traitee', N'Information', @moins3h, NULL, @moins1h, NULL),                -- acquittee : ecartee
+        (7830704, @a, N'Pour plus tard', N'Information', @plus1h, NULL, NULL, NULL),                    -- creee dans une heure : ecartee
+        (7830705, @a, N'Livraison terminee', N'Information', @moins5h, NULL, NULL, 7830801),           -- son actualite est terminee : ecartee
+        (7830706, @a, N'Livraison 2026.1', N'Information', @moins5h, NULL, NULL, 7830802),             -- son actualite finit aujourd'hui : recue
+        (7830707, @c, N'Pour le collegue', N'Erreur', @moins2h, NULL, NULL, NULL))                     -- a un autre agent : ecartee
+        AS v (Id, IdV2, Libelle, Categorie, CreeeLe, LueLe, AcquitteeLe, IdActualite)
+    JOIN soc.Compte AS c ON c.IdV2 = v.IdV2;
+    SET IDENTITY_INSERT tra.AlerteAgent OFF;
     """, ("@a", AgentV2), ("@c", CollegueV2), ("@j7", jour.AddDays(-7)), ("@hier", jour.AddDays(-1)), ("@jour", jour),
     ("@moins1h", maintenant.AddHours(-1)), ("@moins2h", maintenant.AddHours(-2)), ("@moins3h", maintenant.AddHours(-3)),
     ("@moins5h", maintenant.AddHours(-5)), ("@plus1h", maintenant.AddHours(1)));
@@ -356,12 +357,12 @@ try
     Agir("alerteAgent", 7830706);
     await session.GesteAlertes;
     var ouverte = Vue().Chiffres.Alertes!.Lignes.Single(l => l.Id == 7830706);
-    Exiger(ouverte is { Ouverte: true, Lue: true } && await Valeur("SELECT ALRTUTIL_DATE_LECTURE FROM v2.ALERTE_UTILISATEUR WHERE ALRTUTIL_ID_ALRTUTIL = 7830706") is DateTime
+    Exiger(ouverte is { Ouverte: true, Lue: true } && await Valeur("SELECT LueLe FROM tra.AlerteAgent WHERE Id = 7830706") is DateTime
            && await Journal() == journalAvant + 1,
-        "TRA-018 CA02 : ouvrir une alerte la deplie et la marque lue dans la base (ALRTUTIL_DATE_LECTURE), au journal des gestes");
+        "TRA-018 CA02 : ouvrir une alerte la deplie et la marque lue dans la base (tra.AlerteAgent.LueLe), au journal des gestes");
     Agir("alerteAgentLue", 7830706);
     await session.GesteAlertes;
-    Exiger(Vue().Chiffres.Alertes!.Lignes.Single(l => l.Id == 7830706).Lue == false && await Valeur("SELECT ALRTUTIL_DATE_LECTURE FROM v2.ALERTE_UTILISATEUR WHERE ALRTUTIL_ID_ALRTUTIL = 7830706") is null
+    Exiger(Vue().Chiffres.Alertes!.Lignes.Single(l => l.Id == 7830706).Lue == false && await Valeur("SELECT LueLe FROM tra.AlerteAgent WHERE Id = 7830706") is null
            && await Journal() == journalAvant + 2,
         "TRA-018 CA02 : « Marquer comme non lue » vide sa date de lecture (jumeau : elle redevient non lue)");
     var deja = await http.PostAsJsonAsync(RoutesAccueil.Pour(RoutesAccueil.Lue, Greffe, 7830702), new MarqueAlerte(true), json);
@@ -369,20 +370,20 @@ try
 
     Agir("alerteAgentTraitee", 7830701);
     await session.GesteAlertes;
-    var acquitteeLe = await Valeur("SELECT ALRTUTIL_DATE_ACQUITEMENT FROM v2.ALERTE_UTILISATEUR WHERE ALRTUTIL_ID_ALRTUTIL = 7830701");
+    var acquitteeLe = await Valeur("SELECT AcquitteeLe FROM tra.AlerteAgent WHERE Id = 7830701");
     var relues = (await http.GetFromJsonAsync<AlertesAgent>(RoutesAccueil.Pour(RoutesAccueil.Alertes, Greffe), json))!;
     Exiger(acquitteeLe is DateTime && !Vue().Chiffres.Alertes!.Lignes.Any(l => l.Id == 7830701) && relues.Alertes.Select(a => a.Id).SequenceEqual([7830706, 7830702])
            && await Journal() == journalAvant + 3,
         "TRA-018 CA03 : « Marquer comme traitée » acquitte l'alerte dans la base : elle quitte la liste et n'y revient pas a la relecture ; au journal des gestes");
     var encore = await (await http.PostAsJsonAsync(RoutesAccueil.Pour(RoutesAccueil.Acquitter, Greffe, 7830701), new { }, json)).Content.ReadFromJsonAsync<AlerteAgent>(json);
-    Exiger(encore is { AcquitteeLe: not null } && Equals(await Valeur("SELECT ALRTUTIL_DATE_ACQUITEMENT FROM v2.ALERTE_UTILISATEUR WHERE ALRTUTIL_ID_ALRTUTIL = 7830701"), acquitteeLe)
+    Exiger(encore is { AcquitteeLe: not null } && Equals(await Valeur("SELECT AcquitteeLe FROM tra.AlerteAgent WHERE Id = 7830701"), acquitteeLe)
            && await Journal() == journalAvant + 3,
         "TRA-018 CA03 : l'acquitter une seconde fois ne reecrit rien : le premier acquittement garde sa date");
     var duCollegue = await http.PostAsJsonAsync(RoutesAccueil.Pour(RoutesAccueil.Acquitter, Greffe, 7830707), new { }, json);
     var inconnue = await http.PostAsJsonAsync(RoutesAccueil.Pour(RoutesAccueil.Lue, Greffe, 7839999), new MarqueAlerte(true), json);
     var parLeCollegue = await Client(Collegue).PostAsJsonAsync(RoutesAccueil.Pour(RoutesAccueil.Lue, Greffe, 7830707), new MarqueAlerte(true), json);
     Exiger(duCollegue.StatusCode == HttpStatusCode.NotFound && inconnue.StatusCode == HttpStatusCode.NotFound
-           && await Valeur("SELECT ALRTUTIL_DATE_ACQUITEMENT FROM v2.ALERTE_UTILISATEUR WHERE ALRTUTIL_ID_ALRTUTIL = 7830707") is null
+           && await Valeur("SELECT AcquitteeLe FROM tra.AlerteAgent WHERE Id = 7830707") is null
            && parLeCollegue.StatusCode == HttpStatusCode.OK && await Journal() == journalAvant + 4,
         "TRA-018 CA04 : l'alerte d'un autre agent n'est ni acquittee ni marquee (404, rien d'ecrit) ; son destinataire, lui, la marque (jumeau accepte)");
     var ligne = await Valeur("SELECT CONCAT(Ecran, '|', Verbe, '|', Objet, '|', IdObjet) FROM soc.Journal WHERE Famille = 'alerte-agent' AND Verbe = 'a valide'");
@@ -396,7 +397,8 @@ try
     {
         await cn.OpenAsync();
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync();
-        await AlertesDesAgents.DeposerAsync(cn, tx, AgentV2, "Votre export est pret", CategoriesAlerteAgent.Information, DateTime.Now.AddSeconds(-1), null, CancellationToken.None);
+        var idAgent = (int)(await Valeur("SELECT Id FROM soc.Compte WHERE IdV2 = @a", ("@a", AgentV2)))!;
+        await AlertesDesAgents.DeposerAsync(cn, tx, idAgent, "Votre export est pret", CategoriesAlerteAgent.Information, DateTime.Now.AddSeconds(-1), null, CancellationToken.None);
         await tx.CommitAsync();
     }
     await donnees.Relever(["PROC_DCA", "PROC_DCA_RELANCE", "OUVERTURE_DOSSIER"]);

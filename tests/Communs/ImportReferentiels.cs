@@ -44,9 +44,13 @@ internal static class ImportReferentiels
             // Les codes hors liste d'une liste (CodesHorsListe) se relèvent dans d'autres tables V2 (CodesAjoutesV2.cs), dont des tables d'autres
             // domaines depuis RCS-003 et RCS-004 (origin d3fe8fcf : ADRESSE_BASE pour TYPE_VOIE et PAYS, ENTREPRISE pour CIVILITE et
             // FORME_JURIDIQUE). Une source que le jeu ne nomme pas est posée VIDE sous dbo avec sa colonne : aucune ligne V2 n'y porte de code
-            // hors liste (lot 34 du plan-78e3a1ea). Une source nommée (CODE_GREFFE) garde ses lignes.
+            // hors liste (lot 34 du plan-78e3a1ea). Une source nommée (CODE_GREFFE) garde ses lignes. Deux listes peuvent relever la même
+            // source par deux colonnes (TYPE_VOIE et PAYS : R_CODEGREFFE_TYPE_VOIE, R_CODEGREFFE_PAYS) : la table posée vide reçoit chacune.
             foreach (var p in cartes.SelectMany(t => t.HorsListe?.Portes ?? []))
-                await ExecuterAsync(cn, $"IF OBJECT_ID(N'dbo.{p.Table}') IS NULL CREATE TABLE dbo.{p.Table} ([{p.Colonne}] nvarchar(100) NULL)");
+                await ExecuterAsync(cn, $"""
+                    IF OBJECT_ID(N'dbo.{p.Table}') IS NULL CREATE TABLE dbo.{p.Table} ([{p.Colonne}] nvarchar(100) NULL)
+                    IF COL_LENGTH(N'dbo.{p.Table}', N'{p.Colonne}') IS NULL ALTER TABLE dbo.{p.Table} ADD [{p.Colonne}] nvarchar(100) NULL
+                    """);
         }
         var cibles = cartes.Select(t => t.Cible).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rapport = await MoteurImport.ImporterAsync(new OptionsImport(connexion, connexion)

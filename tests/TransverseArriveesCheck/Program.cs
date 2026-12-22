@@ -127,8 +127,8 @@ await Sql("""
     INSERT INTO v2.PARAMETRE_EDITION VALUES
         ('LOT2_ATTES_PROV', N'Attestation provisoire de dépôt', N'Attestation provisoire de dépôt', 'FUSION_RIG', NULL, 'LOT2_ATTES_PROV', 1),
         ('LOT2_ARRIVEE_1_IMP', N'Bordereau de numérisation', N'Bordereau de numérisation', 'FUSION_CRYSTAL_NET', NULL, 'LOT2_ARRIVEE_1_IMP', 1);
-    CREATE TABLE v2.PARAMETRAGE (PARAM_CODE varchar(100) NOT NULL PRIMARY KEY, PARAM_LIBELLE varchar(1000) NOT NULL, PARAM_VALEUR varchar(1000) NULL);
-    INSERT INTO v2.PARAMETRAGE VALUES ('ARRIVEE_NB_EX_BDXNUM', N'Nombre de bordereaux de numérisation', '2');
+    -- Le nombre de bordereaux de numerisation : un reglage du greffe, dans soc.Reglage (SOC-003 ; PARAMETRAGE de RIG v2, plus lu dans v2 : lot 40).
+    INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'ARRIVEE_NB_EX_BDXNUM', N'Nombre de bordereaux de numérisation', N'2');
     CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3930001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
         GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
         GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_NB_PAGE int NULL);
