@@ -1,6 +1,5 @@
 import { ouvrirMesures } from '../test/panneaux'
 import { globSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
@@ -310,10 +309,6 @@ it.each(groupes.map(cas => ({ cas, debut: cas[0] })))('mesure surfaces et contrÃ
 }, 35000)
 
 afterAll(async () => {
-  try {
-    await chrome?.fermer()
-  } finally {
-    await rm(temporaire, { recursive: true, force: true, maxRetries: 3 })
-  }
+  await chrome?.fermer()
   if (process.env.RIGV3_RELEVE_PANNEAUX) writeFileSync(process.env.RIGV3_RELEVE_PANNEAUX, JSON.stringify({ bilan, erreurs, positions }))
 })

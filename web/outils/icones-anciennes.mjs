@@ -1,6 +1,6 @@
 // LES ICONES TIREES DES ANCIENNES (conv-3066, 22/12/2026) : les vingt-cinq objets de l'accueil, dessines ici en traits, et
-// declines en six jeux (src/accueil/nouveau/jeux.ts, la derniere ligne de la popup). Et les treize objets de « Modèles de
-// courriers » (conv-3082), dans les DIX-HUIT jeux.
+// declines en six jeux (src/accueil/nouveau/jeux.ts, la derniere ligne de la popup). Et, dans les DIX-HUIT jeux, ceux de
+// « Modèles de courriers » et de la boite a outils (conv-3082).
 //
 //   node outils/icones-anciennes.mjs [encre,aplat,...] [imprimante,pdf,...]     refait wwwroot/objets/<jeu>/ : tous les jeux, tous
 //                                                                               les objets par defaut ; « tous » vaut chaque jeu
@@ -58,9 +58,12 @@ const ICONES = {
   note: P('M20 16H80V88H20Z', 'tranche', E) + P('M14 10H74V68L60 82H14Z', 'papier', E) + P('M60 82V68H74Z', 'or', E) + P('M24 28H60M24 41H62M24 54H48', '', 'bronze', 4) + C(44, 11, 7.5, 'cire', E) + G('translate(55 66) rotate(38)', P('M-6-50H6V-12L0 1L-6-12Z', 'or', E), P('M-6-12H6L0 1Z', 'papier', E, 2.4), R(-6, -56, 12, 8, 2, 'laque', E, 2.6)),
   feuille: G('rotate(-4 50 46)', feuillet, P('M30 30H54M30 43H68M30 56H68M30 69H56', '', 'bronze', 4)),
 }
-// Les objets de l'écran « Modèles de courriers » (conv-3082) : ses familles et ses gestes. TOUS les jeux les prennent d'ici. Un jeu dessiné par
-// ChatGPT garde ses propres images pour le reste ; ceux-ci y prennent ses matières (STYLES_COURRIERS).
-const COURRIERS = {
+// Les objets que TOUS les jeux prennent d'ici (conv-3082) : les familles et les gestes de « Modèles de courriers », puis la boite a outils de
+// l'accueil. Un jeu dessiné par ChatGPT garde ses propres images pour le reste ; ceux-ci y prennent ses matières (STYLES_COMMUNS).
+const COMMUNS = {
+  outils: G('translate(25 42) rotate(-16)', R(-6, -37, 12, 22, 5, 'cire', E), R(-3, -16, 6, 18, 1.5, 'bronze', E, 2.4)) + G('translate(75 42) rotate(16)', P('M-4.500 4V-17Q-13-21-11-32L-4-26H4L11-32Q13-21 4.500-17V4Z', 'or', E)) + P('M36 42V31Q36 22 45 22H55Q64 22 64 31V42', '', E, 10.500) + P('M36 42V31Q36 22 45 22H55Q64 22 64 31V42', '', 'or', 5.500) + R(11, 52, 78, 38, 6, 'laque', E) + P('M20 80H48', '', 'reflet', 3.600) + R(7, 38, 86, 20, 6, 'or', E) + R(42, 48, 16, 20, 3.500, 'papier', E, 2.600) + C(50, 58, 3.200, 'encre'),
+  palette: P('M50 6C76 6 95 23 95 46C95 61 85 69 72 69H62C54 69 51 76 55 82C59 88 55 92 47 92C23 92 5 73 5 49C5 25 25 6 50 6Z', 'papier', E) + C(25, 53, 8.500, 'cire', E, 2.600) + C(33, 30, 8.500, 'or', E, 2.600) + C(56, 22, 8.500, 'laque', E, 2.600) + C(77, 38, 8.500, 'vert', E, 2.600) + G('translate(46 74) rotate(48)', R(-4.500, -62, 9, 34, 4, 'laque', E, 2.800), R(-5.500, -31, 11, 9, 2, 'or', E, 2.600), P('M-5.500-22H5.500Q8-10 0 1Q-8-10-5.500-22Z', 'cire', E, 2.800)),
+  scanner: R(25, 11, 50, 72, 5, 'papier', E) + P('M35 24H60M35 35H65M35 62H65M35 72H54', '', 'bronze', 4) + ['M7 27V15Q7 7 15 7H25', 'M75 7H85Q93 7 93 15V27', 'M93 67V79Q93 87 85 87H75', 'M25 87H15Q7 87 7 79V67'].map((d) => P(d, '', E, 11) + P(d, '', 'or', 6)).join('') + P('M9 48H91', '', E, 10) + P('M9 48H91', '', 'cire', 6),
   modele: G('rotate(-5 45 48) translate(-6 1)', feuillet, P('M29 31H56M29 43H67M29 55H60', '', 'bronze', 4)) + G('translate(47 84) rotate(38)', R(-7, -72, 14, 8, 3, 'or', E, 2.6), R(-9, -67, 18, 39, 5, 'laque', E), P('M-4.500-61V-36', '', 'reflet', 3), R(-10, -47, 20, 6, 2, 'or', E, 2.4), P('M-7-27H7L10-17L0 2L-10-17Z', 'or', E, 2.6), P('M0-15V-1', '', E, 2.4), C(0, -16, 2.8, 'encre')),
   imprimante: P('M26 38V6H74V38Z', 'papier', E) + P('M36 16H64M36 25H58', '', 'bronze', 3.6) + R(7, 32, 86, 40, 9, 'laque', E) + P('M18 41H60', '', 'reflet', 3.6) + C(80, 42, 4.6, 'cire', E, 2) + R(18, 52, 64, 9, 3, 'encre') + P('M24 57H76L81 88H19Z', 'papier', E) + P('M33 68H67M32 78H58', '', 'bronze', 3.8) + R(14, 49, 72, 6, 3, 'or', E, 2.2),
   essai: G('rotate(-5 45 48) translate(-9 0)', feuillet, P('M29 30H54M29 71H45', '', 'bronze', 4)) + G('translate(60 54)', P('M13 17L20 10L39 29Q42 34 38 37Q34 40 30 37Z', 'laque', E), C(0, 0, 24, 'or', E), C(0, 0, 17, 'papier', E, 2.2), P('M-8.500 0L-2 7L9.500-6.500', '', 'vert', 5)),
@@ -78,7 +81,7 @@ const COURRIERS = {
 // Le pastel : deux teintes par objet, à la place de l'or et de la laque.
 const T = { corail: ['#FF9E8F', '#F07A6B'], peche: ['#FFC799', '#F5A56B'], beurre: ['#FFE08A', '#F2C55C'], menthe: ['#A5E3C4', '#6CC79E'], ciel: ['#A5D5F7', '#6DB2E6'], lilas: ['#CDBBF7', '#A48BE6'], rose: ['#FBB9D3', '#EE8DB2'] }
 const DUO = { delais: ['beurre', 'lilas'], taches: ['peche', 'menthe'], ordonnances: ['beurre', 'ciel'], arrivees: ['ciel', 'corail'], actualites: ['peche', 'rose'], audiences: ['beurre', 'menthe'], formalites: ['peche', 'corail'], 'dossiers-rcs': ['ciel', 'lilas'], dca: ['beurre', 'menthe'], dbe: ['peche', 'ciel'], das: ['menthe', 'ciel'], surveillances: ['ciel', 'lilas'], affaires: ['beurre', 'lilas'], calendrier: ['beurre', 'corail'], decisions: ['peche', 'rose'], 'procedures-collectives': ['ciel', 'corail'], injonctions: ['beurre', 'menthe'], suivis: ['menthe', 'ciel'], comptabilite: ['menthe', 'rose'], feuille: ['ciel', 'lilas'], favoris: ['beurre', 'lilas'], performance: ['peche', 'ciel'], collegues: ['beurre', 'menthe'], equipe: ['peche', 'lilas'], note: ['beurre', 'ciel'],
-  modele: ['ciel', 'beurre'], imprimante: ['lilas', 'ciel'], essai: ['menthe', 'ciel'], versions: ['lilas', 'peche'], champ: ['beurre', 'corail'], pdf: ['peche', 'corail'], enregistrer: ['beurre', 'ciel'], reperes: ['menthe', 'lilas'], certificat: ['ciel', 'beurre'], convocation: ['beurre', 'peche'], fichier: ['menthe', 'lilas'], lettre: ['ciel', 'rose'], finale: ['beurre', 'menthe'] }
+  modele: ['ciel', 'beurre'], imprimante: ['lilas', 'ciel'], essai: ['menthe', 'ciel'], versions: ['lilas', 'peche'], champ: ['beurre', 'corail'], pdf: ['peche', 'corail'], enregistrer: ['beurre', 'ciel'], reperes: ['menthe', 'lilas'], certificat: ['ciel', 'beurre'], convocation: ['beurre', 'peche'], fichier: ['menthe', 'lilas'], lettre: ['ciel', 'rose'], finale: ['beurre', 'menthe'], outils: ['beurre', 'corail'], palette: ['beurre', 'ciel'], scanner: ['menthe', 'lilas'] }
 const tons = (o, enPlus = '') => Object.entries(o).map(([r, v]) => `.f-${r}{fill:${v}}.k-${r}{stroke:${v}}`).join('') + enPlus
 const COMMUN = '.rien{fill:none}svg *{stroke-width:calc(var(--w,0)*var(--gras,1));stroke-linecap:round;stroke-linejoin:round}.mot{font:800 17px Georgia,serif;text-anchor:middle;stroke:none}path[class*=" t"]:not([class*=k-]),.t:not([class*=k-]){stroke:none}'
 const voile = (n, d, style) => `<mask id="m-${n}" style="mask-type:alpha"><use href="#i-${n}"/></mask><g mask="url(#m-${n})"><path d="${d}" style="${style}"/></g>`
@@ -100,12 +103,12 @@ const STYLES = {
     defs: `<pattern id="pts" width="4.6" height="4.6" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><rect width="4.6" height="4.6" fill="#FFB3A2" style="fill:#FFB3A2"/><circle cx="2.300" cy="2.300" r="1.35" style="fill:#FF7A66"/></pattern>${[['grain', 7], ['grain2', 21]].map(([n, g]) => `<filter id="${n}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="1.15" numOctaves="2" seed="${g}"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -8 6.1"/><feComposite in="SourceGraphic" operator="in"/></filter>`).join('')}` },
 }
 
-// Les jeux de ChatGPT, pour les seuls objets des courriers : les couleurs et la facon de leurs images (src/accueil/nouveau/matieres.ts).
+// Les jeux de ChatGPT, pour les seuls objets communs : les couleurs et la facon de leurs images (src/accueil/nouveau/matieres.ts).
 const sansContour = '.c.k-encre,.c.k-bronze{stroke:none}', volume = '.c,.t[class*=f-]:not(.f-encre){filter:url(#vol)}.t.rien{filter:url(#fin)}'
 const { defs: lumiere } = STYLES.relief
-const VIVES = { modele: ['#F0483E', '#2F94E8'], imprimante: ['#F7B52C', '#8E5BD6'], essai: ['#2FB885', '#2F94E8'], versions: ['#F7B52C', '#2F94E8'], champ: ['#F2609E', '#8E5BD6'], pdf: ['#F7B52C', '#F0483E'], enregistrer: ['#F7B52C', '#2F94E8'], reperes: ['#2FB885', '#2F94E8'], certificat: ['#F7B52C', '#2F94E8'], convocation: ['#F7B52C', '#8A5A33'], fichier: ['#F7B52C', '#2FB885'], lettre: ['#F7B52C', '#C98A1B'], finale: ['#F7B52C', '#2FB885'] }
+const VIVES = { modele: ['#F0483E', '#2F94E8'], imprimante: ['#F7B52C', '#8E5BD6'], essai: ['#2FB885', '#2F94E8'], versions: ['#F7B52C', '#2F94E8'], champ: ['#F2609E', '#8E5BD6'], pdf: ['#F7B52C', '#F0483E'], enregistrer: ['#F7B52C', '#2F94E8'], reperes: ['#2FB885', '#2F94E8'], certificat: ['#F7B52C', '#2F94E8'], convocation: ['#F7B52C', '#8A5A33'], fichier: ['#F7B52C', '#2FB885'], lettre: ['#F7B52C', '#C98A1B'], finale: ['#F7B52C', '#2FB885'], outils: ['#F7B52C', '#F0483E'], palette: ['#F7B52C', '#2F94E8'], scanner: ['#2F94E8', '#8E5BD6'] }
 const degrade = (nom, ...tons) => `<linearGradient id="g-${nom}" x1=".1" y1="0" x2=".9" y2="1">${tons.map((c, i) => `<stop offset="${i / (tons.length - 1)}" stop-color="${c}"/>`).join('')}</linearGradient>`
-const STYLES_COURRIERS = {
+const STYLES_COMMUNS = {
   vives: { defs: lumiere, css: (n) => `${tons({ papier: '#FBEBCF', tranche: '#EBD0A0', or: VIVES[n][0], bronze: '#3B7FCB', laque: VIVES[n][1], reflet: '#FFF6E2', encre: '#4A3B33', cire: '#F0483E', eclat: '#FFF6E2', vert: '#2FB885' })}${sansContour}${volume}` },
   porcelaine: { defs: lumiere, css: `svg{--gras:1.05}${tons({ papier: '#FDFEFF', tranche: '#C9D8FF', or: '#DCE6FF', bronze: '#2C55CC', laque: '#2C55CC', reflet: '#DCE6FF', encre: '#1F3FB0', cire: '#2C55CC', eclat: '#FFFFFF', vert: '#1F3FB0' })}.c{filter:url(#vol)}` },
   origami: { css: `${tons({ papier: '#F7E8D0', tranche: '#E8CFAB', or: '#EE9A62', bronze: '#D7703A', laque: '#CB6833', reflet: '#F2B384', encre: '#A84E22', cire: '#D7703A', eclat: '#FFF3DF', vert: '#C75F2B' })}${sansContour}`, dessus: (n) => voile(n, 'M50-10H120V110H50Z', 'fill:#7A2E08;opacity:.13') },
@@ -124,19 +127,19 @@ const STYLES_COURRIERS = {
   or: { defs: lumiere, css: `${tons({ papier: '#F7E8C9', tranche: '#E6C98E', or: '#E4BD73', bronze: '#BE8F42', laque: '#CF9F4E', reflet: '#F6DFA8', encre: '#9C702D', cire: '#EE6552', eclat: '#FFF2CD', vert: '#BE8F42' })}${sansContour}${volume}` },
 }
 
-const COLONNES = 5, CASE = 300, TOUS = { ...ICONES, ...COURRIERS }
-const demandes = !process.argv[2] || process.argv[2] === 'tous' ? [...Object.keys(STYLES), ...Object.keys(STYLES_COURRIERS)] : process.argv[2].split(',')
+const COLONNES = 5, CASE = 300, TOUS = { ...ICONES, ...COMMUNS }
+const demandes = !process.argv[2] || process.argv[2] === 'tous' ? [...Object.keys(STYLES), ...Object.keys(STYLES_COMMUNS)] : process.argv[2].split(',')
 const choisis = process.argv[3]?.split(',')
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
-if (!chrome || demandes.some((nom) => !STYLES[nom] && !STYLES_COURRIERS[nom]) || choisis?.some((n) => !TOUS[n])) {
-  console.error(`Usage : node outils/icones-anciennes.mjs [tous|${[...Object.keys(STYLES), ...Object.keys(STYLES_COURRIERS)]}] [${Object.keys(TOUS)}] (Chrome est nécessaire)`)
+if (!chrome || demandes.some((nom) => !STYLES[nom] && !STYLES_COMMUNS[nom]) || choisis?.some((n) => !TOUS[n])) {
+  console.error(`Usage : node outils/icones-anciennes.mjs [tous|${[...Object.keys(STYLES), ...Object.keys(STYLES_COMMUNS)]}] [${Object.keys(TOUS)}] (Chrome est nécessaire)`)
   process.exit(2)
 }
 
 const ici = fileURLToPath(new URL('.', import.meta.url)), dossier = mkdtempSync(join(tmpdir(), 'icones-anciennes-'))
 let fautes = 0
 for (const nom of demandes) {
-  const style = STYLES[nom] ?? STYLES_COURRIERS[nom], NOMS = Object.keys(STYLES[nom] ? TOUS : COURRIERS).filter((n) => choisis?.includes(n) ?? true)
+  const style = STYLES[nom] ?? STYLES_COMMUNS[nom], NOMS = Object.keys(STYLES[nom] ? TOUS : COMMUNS).filter((n) => choisis?.includes(n) ?? true)
   if (!NOMS.length) { console.log(nom, 'rien a dessiner : ces objets y sont de ChatGPT'); continue }
   const cases = NOMS.map((n) => {
     const css = typeof style.css === 'function' ? style.css(n) : style.css, d = TOUS[n]

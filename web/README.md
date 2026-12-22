@@ -631,6 +631,8 @@ une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`).
 - **Qui fait quoi.** `Pont/NouvelAccueil.cs` range ce que `SessionAccueil` relève déjà ; `operations.ts` en fait les boutons du
   dock (fonctions pures) ; `NouvelAccueil.tsx` pose la page, `Dock.tsx` le dock et ses volets, `Widgets.tsx` le milieu ; la feuille est
   `wwwroot/rig-nouvel-accueil.css`, en unités `--na-u` : la page entière suit la taille de la fenêtre.
+- **La boîte à outils** (conv-3082), au bout du dock : Apparence, et l'écran des scanners et imprimantes, dans un seul volet (`boiteAOutils`,
+  `operations.ts`). Un outil de plus : sa ligne là, son objet dans `OBJETS_OUTILS`. Le bouton des scanners en haut à droite n'existe plus.
 - **Un thème = un fond et des couleurs.** Un thème ajouté à `ThemesRig` doit recevoir son fond (`fond/themes.ts`)
   et son habit (`nouveau/habits.ts`) : `themes.test.ts` et `habits.test.ts` sont rouges sinon, et mesurent les contrastes.
 - **Une alerte ajoutée au catalogue** a besoin d'un nom court (`NouvelAccueil.NomsCourts`) : `tests/NouvelAccueilCheck` le dit.
@@ -701,8 +703,9 @@ L'accueil, appliqué à un écran de travail : la recherche en haut, la lettre a
 - **Jamais de conteneur de taille autour de la lettre** (`container-type`, `cqw`, `cqh`) : `page.ts` mesure la feuille ligne à ligne, et chaque
   mesure recalcule alors tous les styles. Ouvrir une lettre figeait la page de 6 à 20 s. L'unité vient donc de la fenêtre ; `habit.test.ts` le garde.
 - **Le fond** : `FondTheme` avec `fige`, une seule image, pour les thèmes sans tableau ; les autres ont déjà leur peinture. Il monte sous les onglets.
-- **Ses objets** : treize dessins de plus dans CHAQUE jeu d'icônes, tous faits par `node outils/icones-anciennes.mjs` (liste `COURRIERS`). Un jeu de
-  ChatGPT garde ses images ; ceux-ci y sont dessinés dans ses matières (`STYLES_COURRIERS`). Un objet de plus : son dessin dans `COURRIERS`, ses deux
+- **Ses objets**, et ceux de la boîte à outils de l'accueil : seize dessins de plus dans CHAQUE jeu d'icônes, tous faits par
+  `node outils/icones-anciennes.mjs` (liste `COMMUNS`). Un jeu de ChatGPT garde ses images ; ceux-ci y sont dessinés dans ses matières
+  (`STYLES_COMMUNS`). Un objet de plus : son dessin dans `COMMUNS`, ses deux
   tons dans `DUO` et `VIVES`, puis `node outils/icones-anciennes.mjs tous <nom>`. `dessins.test.tsx` refuse une image qui manque ou qui ne sert pas.
 - **Le voir sans compiler**, sur les vraies lettres du serveur de développement, dans autant de thèmes qu'on veut, gestes joués à la vraie souris (rien
   ne s'enregistre) :

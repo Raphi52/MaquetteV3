@@ -49,7 +49,16 @@ const ATTENTE_ESSAI = 180
  *  (rig-nouvel-accueil.css), et l'accueil comme les onglets le portent ; un clic le garde. */
 function ChoixIcones({ icones, essai, essayer, geste }: { icones: string, essai: string | null, essayer: (jeu: string | null) => void, geste: GesteAccueil }) {
   const attente = useRef(0)
+  // La boite a outils ouvre ce panneau SOUS la souris : tant qu'elle n'a pas bouge, le jeu qui se trouve la n'est pas vise
+  // (l'essai cacherait les themes des l'ouverture). Le navigateur annonce une entree sans mouvement, jamais un pointermove.
+  const bouge = useRef(false)
+  useEffect(() => {
+    const noter = () => { bouge.current = true }
+    document.addEventListener('pointermove', noter, { once: true, capture: true })
+    return () => document.removeEventListener('pointermove', noter, true)
+  }, [])
   const viser = (jeu: string | null) => {
+    if (!bouge.current) return
     clearTimeout(attente.current)
     if (jeu === null || essai !== null) essayer(jeu)
     else attente.current = window.setTimeout(essayer, ATTENTE_ESSAI, jeu)

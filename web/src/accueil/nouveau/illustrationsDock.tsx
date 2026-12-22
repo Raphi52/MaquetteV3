@@ -28,7 +28,15 @@ export const OBJETS_DOCK: Readonly<Record<string, string>> = {
 /** Les ecrans neufs hors du menu qui ont leur propre objet : leur onglet le porte (plan/Onglets.tsx). */
 export const OBJETS_HORS_MENU: Readonly<Record<string, string>> = {
   PROC_MODELES_COURRIERS: 'modele',
+  PROC_PARAMETRES: 'scanner',
+}
+
+/** La boite a outils, au bout de la barre, et ce qu'elle ouvre (operations.ts, boiteAOutils). */
+export const OBJETS_OUTILS: Readonly<Record<string, string>> = {
+  outils: 'outils',
+  apparence: 'palette',
+  scanners: 'scanner',
 }
 
 /** L'icone d'un bouton du dock ; un bouton inconnu prend la feuille. */
-export const IconeDock = ({ cle }: { cle: string }) => <Objet nom={OBJETS_DOCK[cle] ?? 'feuille'} classe="na-dessin" />
+export const IconeDock = ({ cle, classe = 'na-dessin' }: { cle: string, classe?: string }) => <Objet nom={OBJETS_DOCK[cle] ?? OBJETS_OUTILS[cle] ?? 'feuille'} classe={classe} />

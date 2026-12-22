@@ -30,9 +30,11 @@ export interface ProprietesAccueil {
   /** La palette ouverte depuis la barre de recherche : elle pend sous la barre. */
   palette?: PaletteVue | null
   plan?: GestePlan
+  /** Le code de l'ecran des scanners et imprimantes : la boite a outils du nouvel accueil y mene. */
+  ecranScanners?: string
 }
 
-export function Accueil({ vue, geste, theme = 'clair', couvert = false, palette = null, plan }: ProprietesAccueil) {
+export function Accueil({ vue, geste, theme = 'clair', couvert = false, palette = null, plan, ecranScanners }: ProprietesAccueil) {
   const agir: GesteAccueil = (nom, valeur) => { geste({ nom, valeur: valeur ?? null }) }
   function revenirAccueil() {
     if (vue.chiffres.deplie !== null) agir('chiffre', vue.chiffres.deplie)
@@ -41,7 +43,7 @@ export function Accueil({ vue, geste, theme = 'clair', couvert = false, palette 
     plan?.('accueil')
   }
   if (vue.nouveau) {
-    return <NouvelAccueil vue={vue} nouveau={vue.nouveau} theme={theme} couvert={couvert} geste={agir} palette={palette} {...(plan ? { plan } : {})} />
+    return <NouvelAccueil vue={vue} nouveau={vue.nouveau} theme={theme} couvert={couvert} geste={agir} palette={palette} ecranScanners={ecranScanners} {...(plan ? { plan } : {})} />
   }
   return (
     <div className={'rig-accueil ' + (vue.menuReduit ? 'rig-accueil--menu-reduit' : '')}>

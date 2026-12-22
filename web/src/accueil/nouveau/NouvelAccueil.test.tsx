@@ -134,6 +134,12 @@ describe('le nouvel accueil', () => {
       await passer(0)
       expect([un('.na-icones').querySelectorAll('button').length, carte(), bouton('Couleurs vives').getAttribute('aria-pressed')]).toEqual([18, 'vives', 'true'])
 
+      // Le panneau s'ouvre sous une souris immobile (choix « Apparence » de la boite a outils) : rien ne s'essaie.
+      fireEvent.pointerEnter(bouton('Affiche'))
+      await passer(1000)
+      expect([carte(), un('.na-icones').className]).toEqual(['vives', 'na-icones'])
+      fireEvent.pointerMove(bouton('Affiche'))
+
       // La souris qui ne fait que passer n'essaie rien.
       fireEvent.pointerEnter(bouton('Vitrail'))
       fireEvent.pointerLeave(un('.na-icones > div'))

@@ -3,6 +3,7 @@
   {"exige": "(p => p.scrollHeight <= p.clientHeight + 1)(document.querySelector('.rig-tuiles-panneau'))", "quoi": "tout tient dans la popup, sans defiler"},
   {"exige": "[...document.querySelectorAll('.na-icones img, .na-w__dessin, .na-dessin')].every(i => i.complete && i.naturalWidth === 288 && getComputedStyle(i).visibility === 'visible')", "quoi": "chaque image est chargee, et peinte quand elle suit le theme"},
   {"image": "1-ouverte"},
+  {"survol": ".na-taille b"},
   {"survol": ".na-icones button:nth-child(4)", "pause": 900, "image": "2-essai"},
   {"exige": "document.querySelector('.na-w__dessin').src.includes('objets/vitrail/') && document.querySelector('.na-dessin').src.includes('objets/vitrail/') && getComputedStyle(document.querySelector('.na-themes')).opacity === '0' && gestes.length === 0", "quoi": "la souris sur Vitrail : les cartes et la barre du bas le portent, le reste du panneau s'efface, rien n'est retenu"},
   {"survol": ".na-taille b", "pause": 500},

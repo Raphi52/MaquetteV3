@@ -39,7 +39,7 @@ function Page() {
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles({ theme, themes: Object.keys(FONDS).map((code) => ({ code, libelle: code })) })
   }
-  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><StyleDessinsBarre /><Accueil vue={vue} geste={remonter} theme={theme} /></div>
+  return <div style={{ position: 'fixed', inset: 0, display: 'flex' }}><StyleDessinsBarre /><Accueil vue={vue} geste={remonter} theme={theme} ecranScanners="code-scanners" /></div>
 }
 
 createRoot(document.getElementById('app')!).render(<Page />)
