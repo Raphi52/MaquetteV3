@@ -4,8 +4,8 @@
 # autres (un numero de demande de plus decale les numeros que les jeux suivants attendent, cf. Program.cs, Jeux/Apres). Les refus restent dans
 # Jeux/PROC_CINS.gestes : ils n'ecrivent rien.
 
-# 17. Le meme debiteur HORS RCS, NOMME, sans numero de gestion : une entreprise nouvelle du repertoire (rec.Entreprise sans dossier RCS), son
-#     adresse (rec.Adresse), l'inscription de location au profit de PEAC (FRANCE) et sa demande CINS validee au client L3CPT. Jumeau : bloc 16.
+# 17. Le meme debiteur HORS RCS, NOMME, sans numero de gestion : une entreprise nouvelle du repertoire (rcs.Identite sans dossier RCS), son
+#     adresse (rcs.Adresse), l'inscription de location au profit de PEAC (FRANCE) et sa demande CINS validee au client L3CPT. Jumeau : bloc 16.
 geste: Creer
 valeur: Débiteur › Débiteur hors RCS = true
 valeur: Débiteur › Dénomination du débiteur = BÊTA FRIPERIE SARL HORS RCS
@@ -22,9 +22,9 @@ valeur: Créancier › Ville = Paris
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: BÊTA FRIPERIE SARL HORS RCS
-controle: SELECT COUNT(*) FROM rec.Entreprise AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS r WHERE r.IdEntreprise = e.Id) => 1
-controle: SELECT CONCAT(e.FormeJuridique, '|', a.CodePostal, '|', a.Localite) FROM rec.Entreprise AS e JOIN rec.Adresse AS a ON a.Id = e.IdAdresse WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => SARL|75011|PARIS
-controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rec.Entreprise AS e ON e.Id = d.DBEND_ID_RPRTR WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.DBEND_DENOMINATION = 'BÊTA FRIPERIE SARL HORS RCS' => 1
+controle: SELECT COUNT(*) FROM rcs.Identite AS e WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS r WHERE r.IdEntreprise = e.Id) => 1
+controle: SELECT CONCAT(e.FormeJuridique, '|', a.CodePostal, '|', a.Localite) FROM rcs.Identite AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' => SARL|75011|PARIS
+controle: SELECT COUNT(*) FROM v2.DEBITEUR_END AS d JOIN rcs.Identite AS e ON e.Id = d.DBEND_ID_RPRTR WHERE e.Denomination = 'BÊTA FRIPERIE SARL HORS RCS' AND d.DBEND_DENOMINATION = 'BÊTA FRIPERIE SARL HORS RCS' => 1
 ---
 # 2. La commande d'etat d'endettement (« Commander un certificat d'endettement ») sur le debiteur du banc, avec son Kbis et ses types L et T : une
 #    ligne COMMANDE_ETAT_ENDETTEMENT EN ATTENTE (1), origine ENTREPRISE, liee a son debiteur, son entreprise et sa facture ; la pseudo-variable
@@ -144,7 +144,7 @@ resultat: fait
 contient: (Warrant) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de PEAC (FRANCE)
 # Lot 52 : le PROPRIÉTAIRE AVISÉ du locataire avec avis (OPEGS_ACTEUR_INSCRIPTION, visible par EtatActIns du banc) -- une ligne ACTEUR_INSCRIPTION de
 #   l'inscription, personne morale (sa raison sociale en ACTINS_DENOMINATION, sans civilité, comme les acteurs PM de la copie de RIG_DEV), son adresse.
-controle: SELECT CONCAT(ISNULL(a.ACTINS_CIVILITE, '-'), '|', ISNULL(a.ACTINS_PATRONYME, '-'), '|', a.ACTINS_DENOMINATION, '|', a.ACTINS_FORME_JURIDIQUE_UTI, '|', a.ACTINS_NUM_SIREN, '|', a.ACTINS_RCS_VILLE, '|', a.ACTINS_NUM_DEPOT, '|', CONVERT(varchar(8), a.ACTINS_DATE_DEPOT, 112), '|', ad.NomVoie, '|', ad.Localite) FROM v2.ACTEUR_INSCRIPTION AS a JOIN rec.Adresse AS ad ON ad.Id = a.ACTINS_ID_ADRBS WHERE a.ACTINS_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => -|-|PROPRIETAIRE DU BANC|SCI|513133200|3801|2025-00042|20250611|5 rue du Propriétaire|GRENOBLE
+controle: SELECT CONCAT(ISNULL(a.ACTINS_CIVILITE, '-'), '|', ISNULL(a.ACTINS_PATRONYME, '-'), '|', a.ACTINS_DENOMINATION, '|', a.ACTINS_FORME_JURIDIQUE_UTI, '|', a.ACTINS_NUM_SIREN, '|', a.ACTINS_RCS_VILLE, '|', a.ACTINS_NUM_DEPOT, '|', CONVERT(varchar(8), a.ACTINS_DATE_DEPOT, 112), '|', ad.NomVoie, '|', ad.Localite) FROM v2.ACTEUR_INSCRIPTION AS a JOIN rcs.Adresse AS ad ON ad.Id = a.ACTINS_ID_ADRBS WHERE a.ACTINS_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => -|-|PROPRIETAIRE DU BANC|SCI|513133200|3801|2025-00042|20250611|5 rue du Propriétaire|GRENOBLE
 controle: SELECT CONCAT(w.WARRAN_QUALITE_DEBITEUR, '|', CONVERT(int, w.WARRAN_IS_AVIS), '|', CONVERT(int, w.WARRAN_DISPENSE_A_ESCOMPTE), '|', CONVERT(int, w.WARRAN_NUM_ORDRE_ATTRIB), '|', CONVERT(int, w.WARRAN_ACCEPTATION_GARDE), '|', CONVERT(int, w.WARRAN_INTERDICTION_ALIENER)) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => LOCAT_AVEC_AVIS|1|1|1|1|1
 controle: SELECT CONCAT(CONVERT(varchar(8), w.WARRAN_DATE_ENVOI_LRAR, 112), '|', CONVERT(varchar(8), w.WARRAN_DATE_OPPOSITION, 112), '|', CONVERT(int, w.WARRAN_IS_TRANSFERT), '|', w.WARRAN_NUM_INITIAL, '|', CONVERT(varchar(8), w.WARRAN_DATE_INITIAL, 112), '|', w.WARRAN_LIEU_INITIAL) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 20250610|20250612|1|2024W000123|20240305|Lyon
 controle: SELECT COUNT(*) FROM v2.WARRANT AS w WHERE w.WARRAN_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i) => 1
@@ -314,7 +314,7 @@ controle: SELECT CONCAT(d.DMCEL_TEXTE, '|', d.DMCEL_LIGNE_ADRESSE_1, '|', d.DMCE
 controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', d.DBEND_NUM_SIREN), ' / ') WITHIN GROUP (ORDER BY d.DBEND_NUM_ORDRE) FROM v2.DEBITEUR_END AS d WHERE d.DBEND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|513133010 / 2|523006010
 # Lot 52 : le 3e créancier à son adresse (ADRESSE_BASE) ; le nom de la demande porte LES DEUX débiteurs (Inscription.NomDemandeValidee, DesignationDebiteursSansCivilite,
 #   Inscription.cs:76-80, :585-591 : « / » entre eux).
-controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER AS c JOIN rec.Adresse AS a ON a.Id = c.CREND_ID_ADRBS WHERE c.CREND_NUM_ORDRE = 3 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 3 rue du Gage|38000|GRENOBLE
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite) FROM v2.CREANCIER AS c JOIN rcs.Adresse AS a ON a.Id = c.CREND_ID_ADRBS WHERE c.CREND_NUM_ORDRE = 3 AND c.CREND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 3 rue du Gage|38000|GRENOBLE
 controle: SELECT d.DMND_NOM FROM v2.DEMANDE AS d WHERE d.DMND_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => LOCATAIRE DU BANC (513133010) / KBIS INTERNE ALPHA SARL (523006010) (INS_GD)
 controle: SELECT STRING_AGG(CONCAT(d.DBEND_NUM_ORDRE, '|', CONVERT(int, c.CMDEND_KBIS), '|', c.CMDEND_TYPE_INS_CMND, '|', c.CMDEND_ETAT_TRAITEMENT), ' / ') FROM v2.COMMANDE_ETAT_ENDETTEMENT AS c JOIN v2.DEBITEUR_END AS d ON d.DBEND_ID_DBEND = c.CMDEND_ID_DBEND WHERE c.CMDEND_ID_INEDT = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 2|1|G|1
 controle: SELECT STRING_AGG(CONCAT(b.BNCNC_NUM_ORDRE, '|', b.BNCNC_TYPE_CATEGORIE_BIEN, '|', b.BNCNC_DESCRIPTION, '|', p.PRTNA_SIREN, '|', p.PRTNA_DENOMINATION, '|', p.PRTNA_FORME_JURIDIQUE_UTI, '|', p.PRTNA_CODE_GREFFE, '|', p.PRTNA_NOMBRE, '|', CONVERT(varchar(20), p.PRTNA_VALEUR_NOMINALE), '|', p.PRTNA_MONNAIE, '|', p.PRTNA_NUM_PARTS, '|', CONVERT(int, p.PRTNA_CREANCIER_AGREE), '|', p.PRTNA_ID_ADRBS), ' / ') FROM v2.BIEN_CONCERNE AS b JOIN v2.PARTS_NANTIES AS p ON p.PRTNA_ID_BNCNC = b.BNCNC_ID_BNCNC WHERE b.BNCNC_ID_INSCR = (SELECT MAX(i.Id) FROM rec.Inscription AS i WHERE i.TypeInscription = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
@@ -400,7 +400,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Pièce manquante
 resultat: fait
 contient: Réclamation de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée
-controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rec.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
+controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rcs.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
 ---
 # Lot 39 (E1). LES ÉDITIONS SUR DEMANDE d'une location validée (plan-0b5d53ce, 09/12/2026 ; OPEG_EDITIONS, PROC_INSCRIPTION_GENERIQUE.DoGenererEditions,
 #     :891-952) : le certificat INPI, le certificat de dépôt annexé au bordereau, la demande de provision et la réquisition de mention en marge, cochés --
@@ -508,4 +508,4 @@ valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de locatio
 resultat: fait
 contient: Réclamation de l'inscription de type L (Location) sur HORS RCS DU BANC LOT52 (513152001) enregistrée
 controle: SELECT CONCAT(d.DMND_ETAT_DEMANDE, '|', ISNULL(CONVERT(varchar(20), d.DMND_ID_INSCR), 'sans inscription'), '|', d.DMND_NOM) FROM v2.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'CINS' AND d.DMND_NUM_INDICATIF = '513152001' => N|sans inscription|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de HORS RCS DU BANC LOT52 513152001
-controle: SELECT COUNT(*) FROM rec.Entreprise WHERE Siren = '513152001' => 0
+controle: SELECT COUNT(*) FROM rcs.Identite WHERE SirenDeclare = '513152001' => 0

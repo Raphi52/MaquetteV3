@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// DMTNTF_DATE_CREATION pour les recues (type « RECEPTION », OPE_RECHERCHE_NOTIFS_RECUES.cs:46 et l. 356-364). Ordre de la
 /// V2 : la date de reception, croissante (l. 216 et l. 351) ; ici le numero departage.
 /// Dans la base V3, ACTION_RCS est rec.ActionRegistre, DOSSIER_RCS rec.DossierRcs ; la designation est celle de la fiche
-/// rec.Entreprise du dossier (la V2 la recompose depuis INSCRIT_PM et INSCRIT_PP, l. 72 et l. 185) ; les autres tables
+/// rcs.Identite du dossier (la V2 la recompose depuis INSCRIT_PM et INSCRIT_PP, l. 72 et l. 185) ; les autres tables
 /// sont les tables V2 telles quelles (v2.*).
 ///
 /// GROUPES : le bloc de la requete -- emises RCS « Émises (RCS) », emises judiciaires « Émises (judiciaire) », recues
@@ -67,7 +67,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
               JOIN rec.ActionRegistre AS a ON a.Id = n.NTFXML_ID_ACTRC
               JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
               JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = n.NTFXML_ETAT_TRAITMENT
-              LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
               WHERE /*etat-rcs*/
                 AND n.NTFXML_DATE_GENERATION >= @debut AND n.NTFXML_DATE_GENERATION < @finExclue /*rcs*/
               UNION ALL
@@ -79,7 +79,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                      LEFT(j.NTFJUDXML_ERREUR, 160)
               FROM v2.NOTIFICATION_JUD_XML AS j
               LEFT JOIN rec.DossierRcs AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
-              LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
               LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
               LEFT JOIN v2.PROCEDURE_COLLECTIVE AS pc ON pc.PRCLL_ID_PRCLL = j.NTFJUDXML_ID_PRCLL
               LEFT JOIN v2.NON_INSCRIT AS ni ON ni.NINSC_ID_NINSC = j.NTFJUDXML_ID_NINSC
@@ -92,7 +92,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
               FROM v2.DEMAT_NOTIF AS r
               LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = r.DMTNTF_ID_DMND
               LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-              LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
               LEFT JOIN v2.ETAT_DEMAT_NOTIF AS t ON t.R_ETATDEMATN_VALEUR = r.DMTNTF_ETAT_TRAITEMENT
               WHERE /*etat-recue*/
                 AND r.DMTNTF_DATE_CREATION >= @debut AND r.DMTNTF_DATE_CREATION < @finExclue /*recue*/) AS l
@@ -179,7 +179,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         FROM v2.NOTIFICATION_RCS_XML AS n
         LEFT JOIN rec.ActionRegistre AS a ON a.Id = n.NTFXML_ID_ACTRC
         LEFT JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = n.NTFXML_ETAT_TRAITMENT
         WHERE n.NTFXML_ID_NTFXML = @id
         """;
@@ -192,7 +192,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                COALESCE(t.R_ETATTRAITM_LIBELLE_ECRAN, j.NTFJUDXML_ETAT_TRAITMENT) AS Etat, j.NTFJUDXML_ERREUR AS Motif
         FROM v2.NOTIFICATION_JUD_XML AS j
         LEFT JOIN rec.DossierRcs AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN v2.NON_INSCRIT AS ni ON ni.NINSC_ID_NINSC = j.NTFJUDXML_ID_NINSC
         LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
         WHERE j.NTFJUDXML_ID_NTFJUDXML = @id
@@ -205,7 +205,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         FROM v2.DEMAT_NOTIF AS r
         LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = r.DMTNTF_ID_DMND
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN v2.ETAT_DEMAT_NOTIF AS t ON t.R_ETATDEMATN_VALEUR = r.DMTNTF_ETAT_TRAITEMENT
         WHERE r.DMTNTF_ID_DMTNTF = @id
         """;

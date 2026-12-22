@@ -24,10 +24,13 @@ INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DE
 -- La feuille RCS lit des fiches rec.* SOUS LEURS NOMS V2 (Serveur/Recopie/FichesV3.cs) : DOSSIER_RCS, ACTION_RCS, CLIENT. Deux
 -- dossiers, quatre actions « BANC9 » : A01 (le 10) et A02 (le dernier jour a 23 h) du dossier D01 dans le mois precedent ; A03 (le
 -- 1er du mois courant, hors periode) et A04 (un an plus tot) du dossier D02.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1900601, NULL, '', 'BANC9 PILOTAGE UN', 'C', 0), (1900602, NULL, '', 'BANC9 PILOTAGE DEUX', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1900601, 'Morale'), (1900602, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1900601, 1900601, NULL, NULL, 'BANC9 PILOTAGE UN'), (1900602, 1900602, NULL, NULL, 'BANC9 PILOTAGE DEUX');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

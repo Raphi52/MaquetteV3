@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
-/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rec.DossierRcs, rec.Entreprise, v2.INSCRIT_PM, v2.CAPITAL,
+/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rec.DossierRcs, rcs.Identite, v2.INSCRIT_PM, v2.CAPITAL,
 /// v2.ACTIVITE), ses dirigeants (v2.DIRIGEANT) et ses exercices (v2.EXERCICE et le dernier depot de chacun, v2.DEPOT_RCS).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
@@ -126,7 +126,7 @@ public sealed record DossierDca
                pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
@@ -182,7 +182,7 @@ public sealed record DossierDca
     [
         ("rec.DossierRcs AS s", "(SELECT DSSRC_ID_DSRCS AS Id, DSSRC_ID_RPRTR AS IdEntreprise, DSSRC_TYPE_RCS AS TypeRcs, DSSRC_NUM_GESTION AS NumeroGestion, " +
                                 "DSSRC_SIREN AS Siren, DSSRC_DATE_IMMAT AS DateImmatriculation, DSSRC_DATE_RADIATION AS DateRadiation FROM dbo.DOSSIER_RCS) AS s"),
-        ("rec.Entreprise AS e", "(SELECT ENTRP_ID_RPRTR AS Id, ENTRP_DESIGNATION AS Denomination, ENTRP_PATRONYME AS Patronyme, ENTRP_PRENOM AS Prenom, " +
+        ("rcs.Identite AS e", "(SELECT ENTRP_ID_RPRTR AS Id, ENTRP_DESIGNATION AS Denomination, ENTRP_PATRONYME AS Patronyme, ENTRP_PRENOM AS Prenom, " +
                                 "ENTRP_CODE_NAF AS CodeNaf, ENTRP_FORME_JURIDIQUE_UTI AS FormeJuridique FROM dbo.ENTREPRISE) AS e"),
         ("rec.ActionRegistre AS a", "(SELECT ACTRC_ID_ACTRC AS Id, ACTRC_ID_DPTRC AS IdDepot FROM dbo.ACTION_RCS) AS a"),
     ];
@@ -585,7 +585,7 @@ public sealed record DossierRcsDca
     public string Monnaie { get; init; } = "";
     /// <summary>ACTVT_ACTIVITE_DECLAREE (la premiere activite du dossier, comme LectureDossier.cs).</summary>
     public string Activite { get; init; } = "";
-    /// <summary>ACTVT_CODE_NAF, sinon rec.Entreprise.CodeNaf.</summary>
+    /// <summary>ACTVT_CODE_NAF, sinon rcs.Identite.CodeNaf.</summary>
     public string CodeNaf { get; init; } = "";
     /// <summary>Le siege inscrit : l'etablissement SPM (siege dans le ressort) ou HRM (siege hors ressort) vivant, comme TablesExtrait.Siege
     /// (DossierRCS.cs:909) : son type, le greffe de son ressort (ETBLS_CODE_GREFFE, « 9999 » = l'etranger) et la date de son inscription.

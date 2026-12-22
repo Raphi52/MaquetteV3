@@ -18,12 +18,15 @@ IF COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_EDI_INFOGREFFE_Image_ATransferer') IS NUL
 IF OBJECT_ID(N'v2.ABREGE_PIECE') IS NULL
     CREATE TABLE v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_ABREGEPIEC_DEVELOPPE_EDIT varchar(256) NULL);
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1801201, '518012010', '', N'ACTES REJETES ALPHA SARL', 'C', 0),
-    (1801202, '518012020', '', N'ACTES REJETES BETA SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant).
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1801201, 'Morale'), (1801202, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1801201, 1801201, '518012010', NULL, N'ACTES REJETES ALPHA SARL'),
+    (1801202, 1801202, '518012020', NULL, N'ACTES REJETES BETA SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

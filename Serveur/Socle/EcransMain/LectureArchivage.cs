@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Archivage / radiation » (PROC_ARCHIRAD, web/src/ecrans/EcranArchivage.tsx) : les dossiers RCS radiés dont le bordereau
-/// d'archivage n'est pas encore fait, lus dans la base V3 du greffe (rec.DossierRcs, rec.Entreprise, rec.ActionRegistre et
+/// d'archivage n'est pas encore fait, lus dans la base V3 du greffe (rec.DossierRcs, rcs.Identite, rec.ActionRegistre et
 /// v2.ACTION_RCS_GED_ANNEXES). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_ARCHIRAD.
@@ -47,7 +47,7 @@ public static class LectureArchivage
     private const string Debut = """
         SELECT TOP (@plafond) d.Id, d.NumeroGestion, d.TypeRcs, d.DateRadiation, e.Denomination, e.Prenom, COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS d
-        LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
         WHERE
         """;
 

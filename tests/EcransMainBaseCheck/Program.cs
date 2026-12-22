@@ -104,7 +104,7 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
 
 // Les tables V2 lues : les colonnes lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le
 // 26/11/2026). DOSSIER_RCS, ENTREPRISE, CLIENT, UTILISATEUR et PROCESSUS_ET_FONCTIONALITE sont les fiches des migrations
-// (rec.DossierRcs, rec.Entreprise, rec.Client, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
+// (rec.DossierRcs, rcs.Identite, rec.Client, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
 await Sql("""
     CREATE TABLE v2.ETAT_DEMANDE (R_ETATDEMAND_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ETATDEMAND_LIBELLE_ECRAN varchar(35) NOT NULL);
     CREATE TABLE v2.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_DSRCS int NULL, DMND_ID_UTLST int NULL, DMND_ID_ARRV int NULL,
@@ -137,9 +137,13 @@ await Sql("""
 // PROCVB6 est un traitement ; une fonction FONC / FONCVB6 non, OPE_SEARCH_BLOC_2.cs:47-55) ; les etats de RIG v2.
 async Task Dossier(int id, string nom, string siren, string gestion, DateTime immat, string forme)
     => await Sql("""
-        SET IDENTITY_INSERT rec.Entreprise ON;
-        INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES (@id, @siren, '', @nom, @forme, 'C', 0);
-        SET IDENTITY_INSERT rec.Entreprise OFF;
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO ref.FormeJuridique (Code) SELECT @forme WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = @forme);
+        INSERT INTO rcs.Personne (Id, Nature) VALUES (@id, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES (@id, @id, @siren, NULL, @nom, @forme);
+        SET IDENTITY_INSERT rcs.Identite OFF;
         SET IDENTITY_INSERT rec.DossierRcs ON;
         INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
             ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -158,7 +162,8 @@ await Sql("""
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('DCA', 'Depot des comptes annuels', 'DLL'), ('IMMAT', 'Immatriculation', 'EXE'),
         ('ANCIEN', 'Procedure VB6', 'PROCVB6'), ('XFONC', 'Une fonction', 'FONC'), ('VBFONC', 'Une fonction VB6', 'FONCVB6');
     INSERT INTO v2.ETAT_DEMANDE VALUES ('Q', 'Qualifiée'), ('A', 'Arrivée'), ('I', 'Interrompue'), ('V', 'Validée'), ('N', 'Réclamation');
-    INSERT INTO ref.FormeJuridique (Code, Libelle, AbregeFrancais) VALUES ('RL', 'Société à responsabilité limitée', 'SARL');
+    INSERT INTO ref.FormeJuridique (Code) SELECT 'RL' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'RL');
+    UPDATE ref.FormeJuridique SET Libelle = 'Société à responsabilité limitée', AbregeFrancais = 'SARL' WHERE Code = 'RL';
     """);
 
 // ============================================================ 1a. DEMANDES (LectureDemandes.cs)
@@ -509,10 +514,10 @@ var ouvBase = await EcranOuvertureDossier.VueAsync(client, Greffe);
 Exiger(ouvBase is { Mode: "serveur", Total: 2 } && ouvBase.Ouverts.Select(o => o.Numero).SequenceEqual(["2021B27002", "2019B27001"])
        && ouvBase.Ouverts.All(o => o is { Capital: "", Monnaie: "", Origine: "" }) && ouvBase.Ouverts[1].Immatriculation == "12/03/2019",
     "pont Ouvrir un dossier branche : les dossiers de la base, sans capital, monnaie ni origine inventes");
-var avant = await Compter("SELECT COUNT(*) FROM rec.DossierRcs") + await Compter("SELECT COUNT(*) FROM rec.Entreprise");
+var avant = await Compter("SELECT COUNT(*) FROM rec.DossierRcs") + await Compter("SELECT COUNT(*) FROM rcs.Identite");
 var refus = await EcranOuvertureDossier.OuvrirAsync(client, Greffe,
     new FicheOuverture("Guichet unique (INPI)", "512700099", new DateOnly(2026, 11, 26), "SOCIETE BANC", "SAS", 1000m, "EUR"));
-var apres = await Compter("SELECT COUNT(*) FROM rec.DossierRcs") + await Compter("SELECT COUNT(*) FROM rec.Entreprise");
+var apres = await Compter("SELECT COUNT(*) FROM rec.DossierRcs") + await Compter("SELECT COUNT(*) FROM rcs.Identite");
 Exiger(refus is { Bloquant: true, Message: EcranOuvertureDossier.SansEcritureV2 } && refus.Ouverts.Length == 2 && avant == apres,
     $"pont Ouvrir un dossier branche : « Ouvrir » refuse et le dit, RIEN n'est ecrit ({avant} -> {apres} fiches)");
 Exiger((await EcranOuvertureDossier.VueAsync(null, null)) is { Mode: "demo" }, "pont Ouvrir un dossier sans serveur : la demonstration, mode « demo »");
@@ -846,9 +851,12 @@ await Sql("""
         ACTDP_GUID_VIDIGED uniqueidentifier NULL);
     INSERT INTO v2.CATEGORIE_DEPOT VALUES ('A64', 'Depots actes banc', 0), ('B64', 'Comptes banc', 1), ('C64', 'Ordonnances banc', NULL);
     INSERT INTO v2.ABREGE_PIECE VALUES ('PV64', 'PVAG', 'Proces-verbal du banc'), ('ST64', 'STAT', 'Statuts du banc');
-    SET IDENTITY_INSERT rec.Entreprise ON;
-    INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1641001, '516410001', '', N'ACTES ALPHA SAS', 'C', 0);
-    SET IDENTITY_INSERT rec.Entreprise OFF;
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (1641001, 'Morale');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    SET IDENTITY_INSERT rcs.Identite ON;
+    INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1641001, 1641001, '516410001', NULL, N'ACTES ALPHA SAS');
+    SET IDENTITY_INSERT rcs.Identite OFF;
     SET IDENTITY_INSERT rec.DossierRcs ON;
     INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
         ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -983,16 +991,21 @@ await Sql("""
 // « Dossier RCS » : designation contient, SIREN egal, adresse du siege ; « Inclure les supprimes » ; limite 50..500. Identifiants
 // 1 643 0xx (et le dossier 1641001 de la section 7, sans adresse).
 await Sql("""
-    SET IDENTITY_INSERT rec.Adresse ON;
-    INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES
-        (1643001, '12', 'RUE', 'DES BANCS', '80000', 'AMIENS', 'C'), (1643002, '4', 'AV', 'DU PARC', '80480', 'DURY', 'C');
-    SET IDENTITY_INSERT rec.Adresse OFF;
-    SET IDENTITY_INSERT rec.Entreprise ON;
-    INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire) VALUES
-        (1643001, '516430001', '', N'REQUI ALPHA SARL', NULL, NULL, 'SARL', 1643001, 'C', 0),
-        (1643002, '516430002', '', N'', N'BANCPP', N'Paul', NULL, 1643002, 'C', 0),
-        (1643003, '516430003', '', N'REQUI RADIEE SA', NULL, NULL, 'SA', 1643001, 'C', 0);
-    SET IDENTITY_INSERT rec.Entreprise OFF;
+    INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('AV'), ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+    SET IDENTITY_INSERT rcs.Adresse ON;
+    INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES
+        (1643001, '12', 'RUE', 'DES BANCS', '80000', 'AMIENS'), (1643002, '4', 'AV', 'DU PARC', '80480', 'DURY');
+    SET IDENTITY_INSERT rcs.Adresse OFF;
+    INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('SA'), ('SARL')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (1643001, 'Morale'), (1643002, 'Physique'), (1643003, 'Morale');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    SET IDENTITY_INSERT rcs.Identite ON;
+    INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, IdAdresse) VALUES
+        (1643001, 1643001, '516430001', NULL, N'REQUI ALPHA SARL', NULL, NULL, 'SARL', 1643001),
+        (1643002, 1643002, '516430002', NULL, N'', N'BANCPP', N'Paul', NULL, 1643002),
+        (1643003, 1643003, '516430003', NULL, N'REQUI RADIEE SA', NULL, NULL, 'SA', 1643001);
+    SET IDENTITY_INSERT rcs.Identite OFF;
     SET IDENTITY_INSERT rec.DossierRcs ON;
     INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
         ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -1019,14 +1032,18 @@ await Sql("""
     INSERT INTO rec.TypeDemande (Id, Reference, Niveau, CodeDateTravail, LibelleEcran, CreationDossier, AffichageTous, DistributionAuto,
         AffichageDistribution, PrioriteGroupe, RegistreArrivee) VALUES (1643101, 'ENDETT', 1, 'WBANC', 'Endettement banc', 0, 0, 0, 0, 0, 0);
     SET IDENTITY_INSERT rec.TypeDemande OFF;
-    SET IDENTITY_INSERT rec.Entreprise ON;
-    INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire) VALUES
-        (1643104, '516430004', '', N'PCBANC DEUX PC', NULL, NULL, 'SA', NULL, 'C', 0),
-        (1643105, '516430005', '', N'PCBANC NON DIFFUSABLE', NULL, NULL, 'SA', NULL, 'C', 0),
-        (1643106, '516430006', '', N'PCBANC CLOTURE ARRET', NULL, NULL, 'SA', NULL, 'C', 0),
-        (1643107, '516430007', '', N'PCBANC ETAT N', NULL, NULL, 'SA', NULL, 'C', 0),
-        (1643108, '516430008', '', N'PCBANC NON DIFFUSABLE NI', NULL, NULL, 'SA', NULL, 'C', 0);
-    SET IDENTITY_INSERT rec.Entreprise OFF;
+    INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('SA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (1643104, 'Morale'), (1643105, 'Morale'), (1643106, 'Morale'), (1643107, 'Morale'), (1643108, 'Morale');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    SET IDENTITY_INSERT rcs.Identite ON;
+    INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, IdAdresse) VALUES
+        (1643104, 1643104, '516430004', NULL, N'PCBANC DEUX PC', NULL, NULL, 'SA', NULL),
+        (1643105, 1643105, '516430005', NULL, N'PCBANC NON DIFFUSABLE', NULL, NULL, 'SA', NULL),
+        (1643106, 1643106, '516430006', NULL, N'PCBANC CLOTURE ARRET', NULL, NULL, 'SA', NULL),
+        (1643107, 1643107, '516430007', NULL, N'PCBANC ETAT N', NULL, NULL, 'SA', NULL),
+        (1643108, 1643108, '516430008', NULL, N'PCBANC NON DIFFUSABLE NI', NULL, NULL, 'SA', NULL);
+    SET IDENTITY_INSERT rcs.Identite OFF;
     SET IDENTITY_INSERT rec.DossierRcs ON;
     INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
         ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -1675,9 +1692,12 @@ await Sql("""
             CLISO_ID_CLIEN int NOT NULL, CLISO_ID_UTLST int NOT NULL);
     """);
 await Sql("""
-    SET IDENTITY_INSERT rec.Entreprise ON;
-    INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (2201201, '522012001', '', N'ENCAISSEMENT ALPHA SAS', 'C', 0);
-    SET IDENTITY_INSERT rec.Entreprise OFF;
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (2201201, 'Morale');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    SET IDENTITY_INSERT rcs.Identite ON;
+    INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (2201201, 2201201, '522012001', NULL, N'ENCAISSEMENT ALPHA SAS');
+    SET IDENTITY_INSERT rcs.Identite OFF;
     SET IDENTITY_INSERT rec.DossierRcs ON;
     INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
         ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -1882,7 +1902,7 @@ await new BancAlertes(Exiger, racine, commune.Connexion, client, http, json, Age
 // fix-ok: pas un correctif a l'aveugle -- les retouches du lot 12 sur ce banc sont quatre AJOUTS (banques, encaissements et factures
 // d'un dossier, articles de la facture, ce mode), chacun vert ici et rouge sur son defaut reinjecte (modes non filtres : 2 echecs,
 // couple a solde nul garde : 1, client tarife non filtre : 1) ; seule correction : l'adresse d'un client est rec.ClientAdresse
-// (FichesV3.cs:158, CLIENT_ADRESSE), pas rec.Adresse.
+// (FichesV3.cs:158, CLIENT_ADRESSE), pas rcs.Adresse.
 if (Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
 {
     await File.WriteAllTextAsync(garde, $"commune={commune.Nom}\ngreffe={Greffe}\nbase={greffe.Nom}\nagent={Agent}\nechecs={echecs.Count}\n");

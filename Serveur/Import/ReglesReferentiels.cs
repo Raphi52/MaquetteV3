@@ -51,7 +51,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE")]),
+            HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE")]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS"),
@@ -81,7 +81,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE")]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_TYPE_VOIE"), new("ADRESSE_BASE", "ADRBS_TYPE_VOIE")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPEVOIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS INS_M_INS_S"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP"),
@@ -98,7 +98,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS")]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS"), new("ADRESSE_BASE", "ADRBS_PAYS")]),
             Ecartees = EcartsDeListe.Ecarter("R_PAYS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP CODE_NFEAI_EMIS"),
@@ -169,6 +169,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
+            HorsListe = new([new("ENTREPRISE", "ENTRP_FORME_JURIDIQUE_UTI")]),
             Ecartees = EcartsDeListe.Ecarter("R_FORMEJURID_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS DEDAL"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS EXPERIAN TOP_EXPERIAN TNS_OUI DATE_EXPERIAN EMISSION_EDI_URSSAF TRANS_RSI INFOGREFFE_RECEP"),

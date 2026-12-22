@@ -112,7 +112,7 @@ public static partial class EcritureRequisitions
             await using var r = await geste.LireAsync("""
                 SELECT s.IdEntreprise, s.NumeroGestion,
                        COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Nom
-                FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
+                FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
                 """, ct, new SqlParameter("@id", id));
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le dossier {id} n'est pas dans la base du greffe. Rien n'est enregistré.");
             dossiers[id] = (r["IdEntreprise"] is DBNull ? null : Convert.ToInt32(r["IdEntreprise"], CultureInfo.InvariantCulture),

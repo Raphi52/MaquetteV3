@@ -1,17 +1,20 @@
 -- Jeu de LecteurKbisInterne / EcrivainKbisInterne (« Édition interne d'un Kbis », PROC_XEX), lot 13 du plan-676a4b19. Identifiants
 -- 23006xx, numeros de gestion « 2013B6xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_XEX.attendu, .recherches et .gestes.
--- Les dossiers : rec.Entreprise et rec.DossierRcs (meme identifiant, la definition de PROC_ACTREJ.sql) ; la demande XEX : v2.DEMANDE du
+-- Les dossiers : rcs.Identite et rec.DossierRcs (meme identifiant, la definition de PROC_ACTREJ.sql) ; la demande XEX : v2.DEMANDE du
 -- banc, completee des colonnes que la V2 y ecrit (types de RIG_DEV, lus le 27/11/2026). Dates de mise a jour anciennes : aucun dossier
 -- n'entre dans la liste du jour de « Dossier RCS » (PROC_VDOSSIER).
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_EN_COURS') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_EN_COURS bit NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM_UTILISATEUR varchar(255) NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2300601, '523006010', '', N'KBIS INTERNE ALPHA SARL', 'C', 0), (2300602, '523006020', '', N'KBIS INTERNE BETA SAS', 'C', 0),
-    (2300603, '523006030', '', N'KBIS INTERNE Gamma', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2300601, 'Morale'), (2300602, 'Morale'), (2300603, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2300601, 2300601, '523006010', NULL, N'KBIS INTERNE ALPHA SARL'), (2300602, 2300602, '523006020', NULL, N'KBIS INTERNE BETA SAS'),
+    (2300603, 2300603, '523006030', NULL, N'KBIS INTERNE Gamma');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -68,11 +71,11 @@ IF OBJECT_ID(N'v2.FONCTION_DIRIGEANT') IS NULL
 IF OBJECT_ID(N'v2.ACTIVITE') IS NULL
     CREATE TABLE v2.ACTIVITE (ACTVT_ID_ACTVT int NULL, ACTVT_ID_DSRCS int NULL, ACTVT_ACTIVITE_DECLAREE varchar(max) NULL, ACTVT_CODE_NAF varchar(6) NULL,
         ACTVT_DATE_DEBUT datetime NULL, ACTVT_SUPPRIM_DATE_FIN datetime NULL);
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (2300641, '12', NULL, 'RUE', 'DU BANC KBIS', '38000', 'GRENOBLE', 'FRA', NULL, NULL, 'C'),
-    (2300642, '1', NULL, 'RUE', 'DE L''ETABLISSEMENT SECONDAIRE', '38100', 'GRENOBLE', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (2300641, '12', NULL, 'RUE', 'DU BANC KBIS', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2300642, '1', NULL, 'RUE', 'DE L''ETABLISSEMENT SECONDAIRE', '38100', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, Libelle) VALUES (''L13SARL'', N''Société à responsabilité limitée'');
 INSERT INTO v2.ORIGINE_FONDS (R_ORIGINEFON_VALEUR, R_ORIGINEFON_LIBELLE_ECRAN) VALUES (''L13C'', N''Création'');

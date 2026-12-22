@@ -38,10 +38,13 @@ public sealed class SondeArchivage : ISondeEcran
             CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL);
         IF COL_LENGTH('v2.PASSAGE_CFE', 'PSSGC_VIDI_GUID_LIASSE') IS NULL ALTER TABLE v2.PASSAGE_CFE ADD PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL;
         """, $"""
-        SET IDENTITY_INSERT rec.Entreprise ON;
-        INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-            ({AEditer}, NULL, '', N'SONDE ARCHIVAGE A NUMERISER', 'C', 0), ({Numerise}, NULL, '', N'SONDE ARCHIVAGE NUMERISE', 'C', 0);
-        SET IDENTITY_INSERT rec.Entreprise OFF;
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO rcs.Personne (Id, Nature) VALUES ({AEditer}, 'Morale'), ({Numerise}, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+            ({AEditer}, {AEditer}, NULL, NULL, N'SONDE ARCHIVAGE A NUMERISER'), ({Numerise}, {Numerise}, NULL, NULL, N'SONDE ARCHIVAGE NUMERISE');
+        SET IDENTITY_INSERT rcs.Identite OFF;
         SET IDENTITY_INSERT rec.DossierRcs ON;
         INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
             ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

@@ -136,7 +136,7 @@ valeur: Identité › Nationalité = ZZZ
 resultat: refuse
 message: « Nationalité » : « ZZZ » n'est pas dans la liste des nationalités utilisables du greffe.
 ---
-# 15. La nationalite de 1314101 (BENEF_NATIONALITE, OPE_IDENTITE.cs:59) ; la fiche relue porte aussi son adresse (rec.Adresse
+# 15. La nationalite de 1314101 (BENEF_NATIONALITE, OPE_IDENTITE.cs:59) ; la fiche relue porte aussi son adresse (rcs.Adresse
 #     1312501, BENEF_ID_ADRBS, :60).
 geste: Enregistrer
 ids: 1314101

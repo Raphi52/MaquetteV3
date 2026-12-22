@@ -44,7 +44,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - les numeros : d'arrivee RA1 (ACTION_RCS.NUM_ARRIVEE, RACR_1A 5NUM_RA1), de gestion RGB (DOSSIER_RCS.NUM_GESTION, RDOS_1C 5NUM_RGB : type
 ///     B1), chronologique RC1 (INSCRIPTION_RCS.NUM_CHRONO, RINS_1A 5NUM_RC1), de depot RD1 (DEPOT_RCS.NUM_DEPOT, RDEP 5NUM_RD1), du casier RCJN
 ///     (CASIER_JUDICIAIRE.NUM_CHRONO, RCJU_1C 5NUM_ALL « RCJN ») -- un numero refuse : rien n'est ecrit ;
-///   - l'adresse du siege et le domicile de chaque dirigeant (rec.Adresse = ADRESSE_BASE) ; l'entreprise (rec.Entreprise = ENTREPRISE : SIREN,
+///   - l'adresse du siege et le domicile de chaque dirigeant (rcs.Adresse = ADRESSE_BASE) ; l'entreprise (rcs.Identite = ENTREPRISE : SIREN,
 ///     civilite « PM », designation, forme, NAF, etat 3, sans fiche sommaire) ; le DOSSIER (rec.DossierRcs = DOSSIER_RCS : type B1, numero de
 ///     gestion, SIREN, immatriculation et premiere immatriculation, motif C, etat 1, etat info 1, etat VAX 0101, mises a jour du jour) ;
 ///   - l'inscrit PM (v2.INSCRIT_PM : denomination, sigle, nom commercial, forme, associe unique, duree, expiration, cloture statutaire jjmm,
@@ -915,6 +915,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
                 "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
         // Un refus rend aussi ce que la demande porte (les champs vides que l'ecran remplit en quittant la premiere etape).
+        foreach (var etapeVoie in new[] { EtapeSiege })
+            if (await PersonnesRcs.TypeVoieInconnuAsync(geste, S(etapeVoie, ChampTypeVoie), ct) is { } typeInconnu) Rouge(etapeVoie, ChampTypeVoie, typeInconnu);
         if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
         // 8. L'annonce BODACC de la formalité, avant toute écriture : CCREB pour une création, ITRCB pour un transfert. Son type et son tarif donnent
         // la taxe de la facture (ULT_ADD_BOD1, par CodeArticleBodacc).
@@ -1014,21 +1016,23 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         if (secondaire is not null)
         {
             idDossier = secondaire.Id;
+            // Le siège, le nom et la forme de la société changent : une identité de plus, que le dossier vise désormais (rcs.Identite ne se modifie pas).
+            var changements = new Dictionary<string, object?>
+            {
+                ["IdAdresse"] = siege, ["Denomination"] = denomination, ["FormeJuridique"] = forme, ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)),
+            };
+            if (naf is not null) changements["CodeNaf"] = naf;
+            await PersonnesRcs.ChangerDossierAsync(geste, idDossier, changements, ct);
             await geste.EcrireAsync("""
-                UPDATE rec.Entreprise SET IdAdresse = @siege, Denomination = @denomination, FormeJuridique = @forme, Sigle = @sigle,
-                       CodeNaf = COALESCE(@naf, CodeNaf)
-                WHERE Id = (SELECT IdEntreprise FROM rec.DossierRcs WHERE Id = @dossier);
                 UPDATE rec.DossierRcs SET TypeRcs = 'B1', DateMaj = @jour, DateMajInfogreffe = @jour, DateMajIntergreffe = @jour WHERE Id = @dossier;
-                """, ct, new SqlParameter("@siege", siege), new SqlParameter("@denomination", denomination), new SqlParameter("@forme", forme),
-                new SqlParameter("@sigle", (object?)NulSiVide(S(EtapeEntreprise, ChampSigle)) ?? DBNull.Value),
-                new SqlParameter("@naf", (object?)naf ?? DBNull.Value), new SqlParameter("@jour", jour), new SqlParameter("@dossier", idDossier));
+                """, ct, new SqlParameter("@jour", jour), new SqlParameter("@dossier", idDossier));
         }
         else
         {
-        var idEntreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
+        var idEntreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Morale, new Dictionary<string, object?>
         {
-            ["IdAdresse"] = siege, ["Siren"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
-            ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)), ["CodeNaf"] = naf, ["EtatInfo"] = "3", ["FicheSommaire"] = false,
+            ["IdAdresse"] = siege, ["SirenDeclare"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
+            ["Sigle"] = NulSiVide(S(EtapeEntreprise, ChampSigle)), ["CodeNaf"] = naf,
         }, ct);
         idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
         {
@@ -1214,7 +1218,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
                     UPDATE v2.ETABLISSEMENT SET ETBLS_TYPE_ADRESSE = 'AEC', ETBLS_SUPPRIME = 1, ETBLS_SUPPRIM_DATE_FIN = @maintenant, ETBLS_ID_ACTRC_FIN = @action,
                            ETBLS_ETAT_ETBLS_CFE = 'S', ETBLS_NUM_ORDRE = @suivant + 1
                     WHERE ETBLS_ID_DSRCS = @dossier AND ETBLS_TYPE_ADRESSE = 'EC' AND ETBLS_SUPPRIME = 0
-                          AND ETBLS_ID_ADRBS IN (SELECT a.Id FROM rec.Adresse AS a JOIN rec.Adresse AS n ON n.Id = @siege
+                          AND ETBLS_ID_ADRBS IN (SELECT a.Id FROM rcs.Adresse AS a JOIN rcs.Adresse AS n ON n.Id = @siege
                                                  WHERE RTRIM(a.CodePostal) = RTRIM(n.CodePostal) AND RTRIM(a.NomVoie) = RTRIM(n.NomVoie)
                                                        AND ISNULL(RTRIM(a.NumeroVoie), '') = ISNULL(RTRIM(n.NumeroVoie), ''));
                     """, ct, new SqlParameter("@dossier", idDossier), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@action", idAction),
@@ -1913,7 +1917,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// unique (INPI) a posees dans SA saisie du moteur VB6 -- v2.ETAPE (ETP_IDDMD), OPERATION, ULT : chaque ULT nomme sa table, sa colonne
     /// (ULT_TABLE, ULT_ATTRIBUT) et porte sa valeur (ULT_VALEUR), comme la demande 7035482 de RIG_DEV (ARCH MARKET : SIREN, forme, capital,
     /// siege, activite, dirigeant BRAUN, beneficiaires et leurs pourcentages). Une adresse y vaut « id@lignes » (S6EF01) : celle de
-    /// rec.Adresse (ADRESSE_BASE) si elle existe, sinon ses lignes (la derniere « code postal commune »). Une base sans ces tables, ou une
+    /// rcs.Adresse (ADRESSE_BASE) si elle existe, sinon ses lignes (la derniere « code postal commune »). Une base sans ces tables, ou une
     /// demande sans saisie (une arrivee au guichet), ne rend que la date d'arrivee.
     /// </summary>
     /// <summary>Une valeur de la saisie du moteur VB6 d'une demande : son étape et son occurrence, son opération, sa table, sa colonne.</summary>
@@ -2119,7 +2123,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         return reprises;
     }
 
-    /// <summary>Une adresse reprise d'une ULT S6EF01 (« id@lignes ») : celle de rec.Adresse d'identifiant id, sinon ses lignes.</summary>
+    /// <summary>Une adresse reprise d'une ULT S6EF01 (« id@lignes ») : celle de rcs.Adresse d'identifiant id, sinon ses lignes.</summary>
     private sealed record AdresseReprise(string? Numero, string? Type, string Voie, string? Complement, string CodePostal, string Commune);
 
     private static async Task<AdresseReprise?> AdresseRepriseAsync(GesteEnCours geste, string? valeur, CancellationToken ct)
@@ -2128,7 +2132,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         var arobase = valeur.IndexOf('@', StringComparison.Ordinal);
         if (arobase > 0 && int.TryParse(valeur[..arobase], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id))
         {
-            await using var r = await geste.LireAsync("SELECT NumeroVoie, TypeVoie, NomVoie, SuiteAdresse, CodePostal, Localite FROM rec.Adresse WHERE Id = @id", ct,
+            await using var r = await geste.LireAsync("SELECT NumeroVoie, TypeVoie, NomVoie, SuiteAdresse, CodePostal, Localite FROM rcs.Adresse WHERE Id = @id", ct,
                 new SqlParameter("@id", id));
             if (await r.ReadAsync(ct) && !r.IsDBNull(2) && !r.IsDBNull(4))
                 return new AdresseReprise(NulSiVide(FormeLigne.Texte(r, "NumeroVoie")), NulSiVide(FormeLigne.Texte(r, "TypeVoie")), FormeLigne.Texte(r, "NomVoie").Trim(),
@@ -2230,10 +2234,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.ETBLS_CODE_GREFFE, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
             FROM v2.DEMANDE AS m
             JOIN rec.DossierRcs AS d ON d.Id = m.DMND_ID_DSRCS
-            JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
             OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT AS x
                          WHERE x.ETBLS_ID_DSRCS = d.Id AND x.ETBLS_TYPE_ADRESSE = 'HRM' AND x.ETBLS_SUPPRIME = 0 ORDER BY x.ETBLS_ID_ETBLS DESC) AS h
-            LEFT JOIN rec.Adresse AS a ON a.Id = h.ETBLS_ID_ADRBS
+            LEFT JOIN rcs.Adresse AS a ON a.Id = h.ETBLS_ID_ADRBS
             WHERE m.DMND_ID_DMND = @id AND d.TypeRcs = 'B2'
             """, ct, new SqlParameter("@id", idDemande));
         if (!await r.ReadAsync(ct)) return;

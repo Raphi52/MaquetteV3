@@ -81,12 +81,16 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, E
 SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2476902, ''8 rue de l Est'', NULL, ''67000'', ''STRASBOURG'', 1);
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2476101, ''524761010'', ''PM'', N''ALPHA NOTIF SARL'', ''C'', 0),
-    (2476102, ''524761020'', ''PM'', N''BETA NOTIF SAS'', ''C'', 0),
-    (2476103, ''524761030'', ''M.'', N''GAMMA Paul'', ''C'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''M.''), (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2476101, ''Morale''), (2476102, ''Morale''), (2476103, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2476101, 2476101, ''524761010'', ''PM'', N''ALPHA NOTIF SARL''),
+    (2476102, 2476102, ''524761020'', ''PM'', N''BETA NOTIF SAS''),
+    (2476103, 2476103, ''524761030'', ''M.'', N''GAMMA Paul'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

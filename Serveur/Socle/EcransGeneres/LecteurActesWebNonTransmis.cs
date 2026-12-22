@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le web) AND ACTDP_GUID_VIDIGED IS NULL (il n'est pas encore range dans la GED). La description de l'acte :
 /// ACTDP_DESCRIPTION, sinon le libelle de son abrege de piece (ABREGE_PIECE.R_ABREGEPIEC_DEVELOPPE_EDIT), le meme CASE.
 /// A l'ouverture, aucun critere (RefreshRejets, l. 53-64 : numero de gestion et de depot vides). Dans la base V3,
-/// DOSSIER_RCS est rec.DossierRcs, ENTREPRISE rec.Entreprise, ACTION_RCS rec.ActionRegistre (IdDepot) ; DEPOT_RCS,
+/// DOSSIER_RCS est rec.DossierRcs, ENTREPRISE rcs.Identite, ACTION_RCS rec.ActionRegistre (IdDepot) ; DEPOT_RCS,
 /// ACTE_DEPOSE et ABREGE_PIECE sont les tables V2 telles quelles (v2.*).
 /// Ecart assume : la V2 joint ACTION_RCS ligne a ligne, un depot a deux actions y montrait deux fois l'acte ; ici une
 /// ligne par acte (la premiere action du depot qui a un dossier). Ordre : la V2 n'en impose aucun (pas d'ORDER BY) ;
@@ -47,7 +47,7 @@ internal sealed class LecteurActesWebNonTransmis : ILecteurEcran
         CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.Siren, d.IdEntreprise FROM rec.ActionRegistre AS a
                      JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
                      WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE ad.ACTDP_CMDWEB_FLUX_ID IS NOT NULL AND ad.ACTDP_GUID_VIDIGED IS NULL
         ORDER BY ad.ACTDP_CMDWEB_DATE DESC, ad.ACTDP_ID_ACDPS DESC
         """;

@@ -99,7 +99,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     DIRIGEANT_PM, REPRESENTANT_PM rang 1 ; sans casier ; phrase « <forme> <dénomination> devient <fonction> représenté(e) par … »,
 ///     ULT_GERBODIMR.cls:2559-2563) -- son écriture n'est pas encore comparée à une MB1 de RIG_DEV (SELECT envoyé au chef conv-687) ;
 ///   - TSSEP : l'ancien siège et l'ancien établissement principal passent ASM et AEPM, supprimés à l'instant du geste, rang + 100000 (516348,
-///     516349) ; le nouveau siège SPM et le nouvel établissement principal EPM, copies des anciens à la nouvelle adresse (rec.Adresse), avec
+///     516349) ; le nouveau siège SPM et le nouvel établissement principal EPM, copies des anciens à la nouvelle adresse (rcs.Adresse), avec
 ///     l'action, rang 1, le NIC saisi (00025), l'activité de l'établissement recopiée (452920 -> 459554) ;
 ///   - CAPI : le capital de l'inscrit PM modifié sur place (v2.CAPITAL 118075 : une ligne, 139 776 EUR) ;
 ///   - DENO : l'inscrit PM modifié sur place, la nouvelle dénomination dans INSPM_DENOMINATION_USAGE et l'ancienne dans
@@ -189,7 +189,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// l'acte, facultative comme dans RIG v2 (ACTE_DEPOSE de RIG_DEV : STMJ sans date, DASU « du 08/09/2025 »).</summary>
     internal const string EtapeActes = "Actes déposés", ChampActes = "Actes déposés", ColonnePiece = "Pièce", ColonneDateActe = "Date de l'acte";
 
-    /// <summary>La plus longue dénomination que la fiche entreprise garde (ENTREPRISE.ENTRP_DESIGNATION, varchar(512) ; rec.Entreprise.Denomination).</summary>
+    /// <summary>La plus longue dénomination que la fiche entreprise garde (ENTREPRISE.ENTRP_DESIGNATION, varchar(512) ; rcs.Identite.Denomination).</summary>
     private const int LongueurDenomination = 512;
 
     /// <summary>Le devenir de l'établissement principal qu'une cessation ferme (DESTINATION_ETBLS_CFE de RIG v2 ; vide : fermé, 852 sur 1 243).</summary>
@@ -291,7 +291,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Un dirigeant actif du dossier (DIRIGEANT, DIRIGEANT_PP) : son id, sa fonction, son identité, son domicile (DRGNT_ID_ADRBS).</summary>
     private sealed record DirigeantInscrit(int Id, string Fonction, string Patronyme, string Prenoms, string? NomUsage, int? IdAdresse);
 
-    /// <summary>Une adresse saisie (rec.Adresse) : numéro, type de voie, voie, complément, code postal, commune.</summary>
+    /// <summary>Une adresse saisie (rcs.Adresse) : numéro, type de voie, voie, complément, code postal, commune.</summary>
     private sealed record AdresseSaisie(string Numero, string TypeVoie, string Voie, string Complement, string CodePostal, string Commune);
 
     /// <summary>Le nouveau dirigeant personne physique saisi (RDIR_1S, RDPP_1C, RCJU_1C).</summary>
@@ -682,6 +682,8 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         if (S(FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
             Rouge(FacturationV2.Etape, FacturationV2.ChampClient,
                 "Le client à facturer est obligatoire : une modification se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé).");
+        foreach (var etapeVoie in new[] { EtapeSiege, EtapeDomicile, EtapeDissolution })
+            if (await PersonnesRcs.TypeVoieInconnuAsync(geste, S(etapeVoie, ChampTypeVoie), ct) is { } typeInconnu) Rouge(etapeVoie, ChampTypeVoie, typeInconnu);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
 
         // 8. L'annonce BODACC (4RBOD) et le texte de chaque évènement, avant toute écriture.
@@ -1023,10 +1025,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
                 WHERE INSPM_ID_INSPM = @id
                 """, ct, new SqlParameter("@nouvelle", nouvelleDenomination), new SqlParameter("@ancienne", inscritDeno.Denomination),
                 new SqlParameter("@id", idInscritRenomme));
-            // La table nommée en cible, sans alias : la garde d'écriture du socle ne lit que v2.*, rec.* et commun.* après UPDATE.
-            await geste.EcrireAsync("""
-                UPDATE rec.Entreprise SET Denomination = @nouvelle WHERE Id = (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @dossier)
-                """, ct, new SqlParameter("@nouvelle", nouvelleDenomination), new SqlParameter("@dossier", dossier.Id));
+            await PersonnesRcs.ChangerDossierAsync(geste, dossier.Id, new Dictionary<string, object?> { ["Denomination"] = nouvelleDenomination }, ct);
         }
 
         // Le dossier : sa date de mise à jour (le jour de la validation, DSSRC_DATE_MAJ de chaque MB1 relevée) ; « en sommeil » avec sa date de
@@ -1356,7 +1355,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         DossierModifie? dossier = null;
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id, d.NumeroGestion, ISNULL(d.TypeRcs, ''), ISNULL(e.Denomination, '')
-            FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
             WHERE {(gestion.Length > 0 ? "REPLACE(d.NumeroGestion, ' ', '') = @g" : "d.Id = @id")}
             ORDER BY d.Id
             """, ct, new SqlParameter("@g", gestion.Replace(" ", "", StringComparison.Ordinal)), new SqlParameter("@id", (object?)demande.IdDossier ?? DBNull.Value)))
@@ -1399,7 +1398,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT e.ETBLS_ID_ETBLS, RTRIM(e.ETBLS_TYPE_ADRESSE), e.ETBLS_ID_ADRBS, ISNULL(RTRIM(a.NomVoie), ''), ISNULL(RTRIM(a.CodePostal), ''),
                    ISNULL(RTRIM(a.Localite), ''), {(colonnes.Contains("ETBLS_ID_ACTVT") ? "e.ETBLS_ID_ACTVT" : "CAST(NULL AS int)")}
-            FROM v2.ETABLISSEMENT AS e LEFT JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
+            FROM v2.ETABLISSEMENT AS e LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS
             WHERE e.ETBLS_ID_DSRCS = @d AND e.ETBLS_TYPE_ADRESSE IN ('SPM', 'EPM'){(colonnes.Contains("ETBLS_SUPPRIME") ? " AND ISNULL(e.ETBLS_SUPPRIME, 0) = 0" : "")}
             ORDER BY e.ETBLS_ID_ETBLS
             """, ct, new SqlParameter("@d", dossier));
@@ -1409,11 +1408,11 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         return liste;
     }
 
-    /// <summary>Le numéro de voie de l'adresse <paramref name="id"/> (rec.Adresse).</summary>
+    /// <summary>Le numéro de voie de l'adresse <paramref name="id"/> (rcs.Adresse).</summary>
     private static async Task<(string Numero, bool Trouvee)> AdresseLueAsync(GesteEnCours geste, int? id, CancellationToken ct)
     {
         if (id is null) return ("", false);
-        await using var r = await geste.LireAsync("SELECT ISNULL(RTRIM(NumeroVoie), '') FROM rec.Adresse WHERE Id = @a", ct, new SqlParameter("@a", id));
+        await using var r = await geste.LireAsync("SELECT ISNULL(RTRIM(NumeroVoie), '') FROM rcs.Adresse WHERE Id = @a", ct, new SqlParameter("@a", id));
         return await r.ReadAsync(ct) ? (r.GetString(0), true) : ("", false);
     }
 
@@ -1460,7 +1459,7 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
     {
         if (idAdresse is null) return false;
         string pays;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Pays), '') FROM rec.Adresse WHERE Id = @a", ct, new SqlParameter("@a", idAdresse)))
+        await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Pays), '') FROM rcs.Adresse WHERE Id = @a", ct, new SqlParameter("@a", idAdresse)))
             pays = await r.ReadAsync(ct) ? r.GetString(0) : "";
         if (pays.Length == 0 || pays == "FRA" || !await DemandeClotureeV2.ColonneAsync(geste, "ref.Pays", "EstCee", ct)) return false;
         await using var p = await geste.LireAsync("SELECT CONVERT(bit, ISNULL(EstCee, 0)) FROM ref.Pays WHERE Code = @p", ct, new SqlParameter("@p", pays));
@@ -1566,12 +1565,12 @@ internal sealed class EcrivainModificationRcs : IEcrivainEcran
         return await r.ReadAsync(ct);
     }
 
-    /// <summary>Vrai si l'adresse <paramref name="idAdresse"/> (rec.Adresse) est déjà <paramref name="a"/> : numéro, voie, code postal, commune.</summary>
+    /// <summary>Vrai si l'adresse <paramref name="idAdresse"/> (rcs.Adresse) est déjà <paramref name="a"/> : numéro, voie, code postal, commune.</summary>
     private static async Task<bool> MemeAdresseAsync(GesteEnCours geste, int? idAdresse, AdresseSaisie a, CancellationToken ct)
     {
         if (idAdresse is null) return false;
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(RTRIM(NumeroVoie), ''), ISNULL(RTRIM(NomVoie), ''), ISNULL(RTRIM(CodePostal), ''), ISNULL(RTRIM(Localite), '') FROM rec.Adresse WHERE Id = @a
+            SELECT ISNULL(RTRIM(NumeroVoie), ''), ISNULL(RTRIM(NomVoie), ''), ISNULL(RTRIM(CodePostal), ''), ISNULL(RTRIM(Localite), '') FROM rcs.Adresse WHERE Id = @a
             """, ct, new SqlParameter("@a", idAdresse));
         if (!await r.ReadAsync(ct)) return false;
         static bool Egal(string x, string y) => string.Equals(x.Trim(), y.Trim(), StringComparison.OrdinalIgnoreCase);

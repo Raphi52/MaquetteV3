@@ -29,7 +29,7 @@ using RigV3.Serveur.Socle.EcransMain;
 ///   - les grandes valeurs (max, texte, image, xml) que les lectures ne citent pas restent vides dans les copies : leur taille ne change pas ce
 ///     que parcourt une lecture, et la base tient sur le poste ;
 ///   - les declencheurs et les cles etrangeres des tables copiees sont coupes, leurs index uniques autres que la cle retires (la seule adresse
-///     inconnue de rec.Adresse) : la base sert a lire.
+///     inconnue de rcs.Adresse) : la base sert a lire.
 /// Les etats, les codes, les dates et les agents des lignes sont ceux de la copie de dev : ses proportions, pas celles de RIG_DEV. Le banc
 /// imprime donc ce que compte chaque alerte, a comparer aux comptes de RIG_DEV.
 ///
@@ -54,18 +54,18 @@ internal static class BancVolume
             ["IdDossier"] = "DSRCS", ["IdDepot"] = "DPTRC", ["IdAnnonceBodacc"] = "BDCRC", ["IdInscriptionRegistre"] = "INSRC",
             ["IdPassageCfe"] = "PSSCF", ["IdInstance"] = "INSTN",
         }),
-        ["ENTREPRISE"] = ("rec.Entreprise", "RPRTR", new() { ["IdAdresse"] = "ADRBS" }),
+        ["ENTREPRISE"] = ("rcs.Identite", "RPRTR", new() { ["IdAdresse"] = "ADRBS" }),
         ["INSCRIPTION"] = ("rec.Inscription", "INSCR", new()
         {
             ["IdProcedureCollective"] = "PRCLL", ["IdInscriptionPrecedente"] = "INSCR", ["IdAdresse"] = "ADRBS", ["IdCreance"] = "CNEND",
         }),
-        ["ADRESSE_BASE"] = ("rec.Adresse", "ADRBS", new()),
+        ["ADRESSE_BASE"] = ("rcs.Adresse", "ADRBS", new()),
         ["CREANCE_END"] = ("rec.Creance", "CNEND", new()),
     };
 
     /// <summary>Les SIREN joints par valeur : la table, la colonne, et le code de la table dont la copie decide (null : la sienne).</summary>
     private static readonly (string Table, string Colonne, string? CopieDe)[] Sirens =
-        [("rec.DossierRcs", "Siren", null), ("rec.Entreprise", "Siren", null), ("v2.AVISIR", "AVSIR_SIREN", "DSRCS")];
+        [("rec.DossierRcs", "Siren", null), ("rcs.Identite", "SirenDeclare", null), ("v2.AVISIR", "AVSIR_SIREN", "DSRCS")];
 
     /// <summary>Les numéros par lesquels la page trouve un dossier ou une affaire. Une copie qui gardait le sien passait devant le témoin (« le
     /// plus récent, si deux portent le numéro ») : le 18/12/2026, 2014B01417 lisait « SCI SIMO » et ses 6 pièces, pas GRENOBLE FOOT 38 et ses 213

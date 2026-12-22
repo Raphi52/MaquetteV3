@@ -54,7 +54,7 @@ public static class LectureActes
         JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC
         JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
         LEFT JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         JOIN v2.ABREGE_PIECE AS ap ON ap.R_ABREGEPIEC_VALEUR = ad.ACTDP_ABREGE_PIECE
         WHERE p.DPTRC_DATE BETWEEN @plancher AND @borne AND ad.ACTDP_GUID_VIDIGED IS NULL
           AND (@du IS NULL OR CONVERT(date, p.DPTRC_DATE) >= @du) AND (@au IS NULL OR CONVERT(date, p.DPTRC_DATE) <= @au)

@@ -1,15 +1,15 @@
 -- Jeu de LecteurRepertoireCreanciers et EcrivainRepertoireCreanciers (« Representation », PROC_CREANREP : le repertoire des
--- creanciers), lot 12 du plan-676a4b19. Identifiants 22030xx (creanciers), 22031xx (adresses rec.Adresse). Types : RIG_DEV (SSDT
--- RigDatabase\dbo\Tables\CREANCIER_REPERTO.sql) ; l'adresse est la fiche reprise rec.Adresse (migration REC-012).
+-- creanciers), lot 12 du plan-676a4b19. Identifiants 22030xx (creanciers), 22031xx (adresses rcs.Adresse). Types : RIG_DEV (SSDT
+-- RigDatabase\dbo\Tables\CREANCIER_REPERTO.sql) ; l'adresse est la fiche reprise rcs.Adresse (migration REC-012).
 IF OBJECT_ID(N'v2.CREANCIER_REPERTO') IS NULL
     CREATE TABLE v2.CREANCIER_REPERTO (CRRPR_ID_CRRPR int NOT NULL PRIMARY KEY, CRRPR_ID_ADRBS int NULL, CRRPR_ABREGE varchar(16) NOT NULL,
         CRRPR_CIVILITE varchar(7) NOT NULL, CRRPR_NOM varchar(512) NULL, CRRPR_TEXTE_CREANCIER varchar(max) NULL, CRRPR_SUPPRIME bit NOT NULL,
         CRRPR_FORME_JURIDIQUE_UTI varchar(10) NULL, CRRPR_NUM_SIREN char(10) NULL, CRRPR_RCS_VILLE varchar(4) NULL, CRRPR_PRENOMS varchar(70) NULL,
         CRRPR_NOM_USAGE varchar(70) NULL);
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NomVoie, CodePostal, Localite, EtatInfo) VALUES
-    (2203101, '1 rue du Banc', '75001', 'PARIS', '1'), (2203102, '3 rue Haute', '21000', 'DIJON', '1');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite) VALUES
+    (2203101, '1 rue du Banc', '75001', 'PARIS'), (2203102, '3 rue Haute', '21000', 'DIJON');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO v2.CREANCIER_REPERTO (CRRPR_ID_CRRPR, CRRPR_ID_ADRBS, CRRPR_ABREGE, CRRPR_CIVILITE, CRRPR_NOM, CRRPR_SUPPRIME, CRRPR_NUM_SIREN, CRRPR_RCS_VILLE,
     CRRPR_PRENOMS) VALUES
     -- personne morale, active, avec son adresse

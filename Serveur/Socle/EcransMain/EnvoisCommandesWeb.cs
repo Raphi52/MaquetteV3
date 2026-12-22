@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     la CRÉATION du réglage quand le greffe ne l'a pas (DefinirValeurAsync de NéoRIG) -- RIG v3 ne crée pas de réglage, et le dit ;
 ///   - « AUTRES INSCRIPTIONS » (EditionEtatEndettementRequi.cs:93-119, :185-205) : les inscriptions en vigueur du débiteur, celles de
 ///     l'adresse retenue donnent le débiteur et l'adresse de la commande d'état et le nom de la source ; une inscription d'un type commandé
-///     à une AUTRE adresse pose la pseudo-variable. L'adresse retenue est celle du SIÈGE de l'entreprise (rec.Entreprise.IdAdresse), la
+///     à une AUTRE adresse pose la pseudo-variable. L'adresse retenue est celle du SIÈGE de l'entreprise (rcs.Identite.IdAdresse), la
 ///     seule que le rapprochement de la V3 montre (LectureEntreprisesRequi.cs:41-48, l'adresse du REQUI) ; les inscriptions sont celles
 ///     de la V3 (rec.Inscription), leurs débiteurs et radiations ceux de RIG v2 (v2.DEBITEUR_END, v2.RADIATION_TOTALE).
 /// </summary>
@@ -361,7 +361,7 @@ public static class EnvoisCommandesWeb
         Task<SqlDataReader> lire(string sql, params SqlParameter[] p) => geste.LireAsync(sql, ct, p);
         var tables = await TablesAsync(lire, ct);
         int? adresse;
-        await using (var r = await lire("SELECT IdAdresse FROM rec.Entreprise WHERE Id = @e", new SqlParameter("@e", entreprise)))
+        await using (var r = await lire("SELECT IdAdresse FROM rcs.Identite WHERE Id = @e", new SqlParameter("@e", entreprise)))
             adresse = await r.ReadAsync(ct) && r["IdAdresse"] is int a ? a : null;
         if (!tables.Contains("DEBITEUR_END")) return new(null, adresse, null, false);
         var radiation = tables.Contains("RADIATION_TOTALE")
@@ -370,7 +370,7 @@ public static class EnvoisCommandesWeb
         await using (var r = await lire($"""
             SELECT b.DBEND_ID_DBEND, b.DBEND_ID_ADRBS, b.DBEND_DENOMINATION, b.DBEND_DESIGNATION, i.NumeroInscription, i.TypeInscription
             FROM v2.DEBITEUR_END AS b JOIN rec.Inscription AS i ON i.Id = b.DBEND_ID_INSCR
-            WHERE b.DBEND_ID_RPRTR = @e AND i.DateDiffusion <= @maintenant AND (i.DatePeremption IS NULL OR i.DatePeremption >= @maintenant)
+            WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@e")} AND i.DateDiffusion <= @maintenant AND (i.DatePeremption IS NULL OR i.DatePeremption >= @maintenant)
               {radiation}
             ORDER BY i.NumeroInscription, b.DBEND_ID_DBEND
             """, new SqlParameter("@e", entreprise), new SqlParameter("@maintenant", geste.Maintenant)))

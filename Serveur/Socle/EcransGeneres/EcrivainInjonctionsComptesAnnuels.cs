@@ -79,7 +79,7 @@ internal sealed class EcrivainInjonctionsComptesAnnuels : IEcrivainEcran
             {
                 string? nom = null;
                 await using (var r = await geste.LireAsync("""
-                    SELECT s.NumeroGestion, s.Siren, e.Denomination FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+                    SELECT s.NumeroGestion, s.Siren, e.Denomination FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
                     WHERE s.Id = @id
                     """, ct, new SqlParameter("@id", idDossier)))
                     if (await r.ReadAsync(ct)) nom = FormeRelance.NomDossier(r);

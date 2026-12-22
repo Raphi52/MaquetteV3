@@ -187,10 +187,10 @@ BEGIN
         (990301, '27EX0301', '41100301', N'CLIENT PC LOT 27', 'C', 'A', 'PC', 1, 0, 0);
     SET IDENTITY_INSERT rec.Client OFF;
     -- L'adresse du client : sans elle, la creation du tiers payeur de la PC refuse la facture (EcritureFactures.TiersPayeurPcAsync).
-    SET IDENTITY_INSERT rec.Adresse ON;
-    INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-        (2700301, '2', NULL, NULL, 'rue du Facture', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-    SET IDENTITY_INSERT rec.Adresse OFF;
+    SET IDENTITY_INSERT rcs.Adresse ON;
+    INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+        (2700301, '2', NULL, NULL, 'rue du Facture', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+    SET IDENTITY_INSERT rcs.Adresse OFF;
     SET IDENTITY_INSERT rec.ClientAdresse ON;
     INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
         (2700302, 990301, '2 rue du Facture', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2700301);
@@ -232,12 +232,16 @@ IF NOT EXISTS (SELECT 1 FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 22021
 
 -- Le debiteur de la PC L12PC0001 (contestation et defaut) : une entreprise et son non-inscrit, comme PROC_NPC.sql:62-77. La PC le porte
 -- par PRCLL_ID_RPRTR (l'entreprise) et PRCLL_ID_NINSC (le non-inscrit) : CreationPcV2.DebiteurDePartieAsync le lit par ces liens.
-IF NOT EXISTS (SELECT 1 FROM rec.Entreprise WHERE Id = 990201)
+IF NOT EXISTS (SELECT 1 FROM rcs.Identite WHERE Id = 990201)
 BEGIN
-    SET IDENTITY_INSERT rec.Entreprise ON;
-    INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire)
-    VALUES (990201, NULL, NULL, 'PM', N'DEBITEUR DU BANC SAS', NULL, NULL, 'C', 0);
-    SET IDENTITY_INSERT rec.Entreprise OFF;
+    INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+    SET IDENTITY_INSERT rcs.Personne ON;
+    INSERT INTO rcs.Personne (Id, Nature) VALUES (990201, 'Morale');
+    SET IDENTITY_INSERT rcs.Personne OFF;
+    SET IDENTITY_INSERT rcs.Identite ON;
+    INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom)
+    VALUES (990201, 990201, NULL, NULL, 'PM', N'DEBITEUR DU BANC SAS', NULL, NULL);
+    SET IDENTITY_INSERT rcs.Identite OFF;
 END
 IF NOT EXISTS (SELECT 1 FROM v2.NON_INSCRIT WHERE NINSC_ID_NINSC = 990201)
     INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_NUM_NON_INSCRIT, NINSC_ID_RPRTR) VALUES (990201, 'NI990201', 990201);

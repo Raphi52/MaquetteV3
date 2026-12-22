@@ -170,6 +170,7 @@ internal static partial class Programme
         await Sql("CREATE SCHEMA v2");
         await Sql("CREATE SCHEMA soc");
         await Sql("CREATE SCHEMA rec");
+        await Sql("CREATE SCHEMA rcs");   // les adresses et les identites (RCS-003, RCS-004, lot 17 du plan-ed72ac5b)
         await Sql(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "../../../../../Base/migrations/REC-018_pli-ordonnance.sql")));
         await Sql("CREATE SCHEMA commun");
         await Sql("CREATE SCHEMA ref");
@@ -193,7 +194,7 @@ internal static partial class Programme
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
-               OR (s.name='rec' AND t.name IN ('Adresse','Client','DossierRcs','Entreprise'));
+               OR (s.name='rec' AND t.name IN ('Client','DossierRcs')) OR (s.name='rcs' AND t.name IN ('Adresse','Identite','Personne'));
             -- L'extraction résout aussi les références par nom de table. Une seule
             -- validation pour toutes ces relations, sans recopier les documents.
             SET XACT_ABORT ON;

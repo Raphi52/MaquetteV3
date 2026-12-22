@@ -72,7 +72,7 @@ internal sealed class LecteurEditionsDifferees : ILecteurEcran
     /// tous (/*document*/). Un groupe ouvert d'un lot visible a forcement ses documents : le HAVING des lots n'a pas a etre repete.</summary>
     internal const string RequeteDocuments = $"""
         SELECT TOP (@plafond) l.LOT_NOM, g.GPIMP_NUM_GROUPE, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT,
-               (SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM v2.INFO_DESTINATAIRE AS inf JOIN rec.Adresse AS a ON a.Id = inf.INFDS_ID_ADRBS
+               (SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM v2.INFO_DESTINATAIRE AS inf JOIN rcs.Adresse AS a ON a.Id = inf.INFDS_ID_ADRBS
                 WHERE inf.INFDS_ID_INFDS = e.DMNED_ID_INFDS) AS AdresseDestinataire,
                e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_DATE_CREATION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_CODE_MAQUETTE, e.DMNED_IMPRESSION,
                e.DMNED_PHASE_TRAITEMENT, d.DMND_NUM_INDICATIF, d.DMND_NOM_UTILISATEUR, COUNT(*) OVER () AS Total

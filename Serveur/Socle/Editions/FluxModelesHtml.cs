@@ -144,13 +144,13 @@ public static class FluxModelesHtml
     /// <summary>Une adresse sur une ligne, comme l'ULT « Adresse Ligne » du moteur C++ (type FORMATADR, gabarit « [PRE_ADRESSE] [NUM_VOIE]
     /// [COMPLEMENT_NO] [TYPE_VOIE] [NOM_VOIE] [SUITE_ADRESSE] [BOITE_POSTALE] [CODE_POSTAL] [LOCALITE_POSTALE] [CEDEX] [DIVISION_TERRIT] [PAYS] ») :
     /// le type de voie en clair (LibelleDeveloppe : « HAM » → « hameau »), le pays seulement hors France, les champs vides sautes.
-    /// L'adresse est celle de la base V3 (rec.Adresse, l'ADRESSE_BASE de RIG v2).</summary>
+    /// L'adresse est celle de la base V3 (rcs.Adresse, l'ADRESSE_BASE de RIG v2).</summary>
     internal static async Task<string> AdresseLigneAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         var a = await LigneAsync(cn, """
             SELECT PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, SuiteAdresse, BoitePostale, CodePostal, Localite, Cedex,
                    DivisionTerritoriale, Pays
-            FROM rec.Adresse WHERE Id = @id
+            FROM rcs.Adresse WHERE Id = @id
             """, ct, ("@id", id));
         if (a is null) return "";
         var pays = Texte(a["Pays"]).Trim();

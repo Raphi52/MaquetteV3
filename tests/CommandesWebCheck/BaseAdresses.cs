@@ -88,8 +88,10 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1), ('CHE','CH','Suisse',1,0), ('ZZZ','ZZ','Inactif',0,0);
             
             INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R','Rue');
-            INSERT rec.Adresse (NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo)
-                VALUES ('18','R','EDI','38000','GRENOBLE','38185','FRA','1');
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            INSERT rcs.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, CodeInsee, Pays)
+                VALUES ('18', 'R', 'EDI', '38000', 'GRENOBLE', '38185', 'FRA');
             INSERT v2.COMMANDE_WEB VALUES (1,101,'9321','IG','REF1','20261001',2,@flux,'NOM EDI',SCOPE_IDENTITY(),NULL,'A',NULL,GETDATE());
             SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.livraison';
             """, cn);
@@ -110,10 +112,12 @@ internal static class BancAdresses
             
             INSERT INTO ref.Commune (CodePostal, Nom, LocalitePostale, CodeInsee, EstPerime) VALUES ('38000','GRENOBLE',NULL,'38185',0),('38000','AUTRE',NULL,'38999',0),
                 ('38000','PERIMEE',NULL,'38180',1),('38100','GRENOBLE',NULL,'38185',0);
-            INSERT rec.Adresse (NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo) VALUES
-                ('3','R','DE LA LIBERTÉ','38000','GRENOBLE','38185','FRA','1'),
-                ('4','R','DE LA LIBERTÉ','38000','GRENOBLE','38185','FRA','1'),
-                ('8','R','LIBERTE AUTRE','38000','AUTRE','38999','FRA','1');
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            INSERT rcs.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, CodeInsee, Pays) VALUES
+                ('3', 'R', 'DE LA LIBERTÉ', '38000', 'GRENOBLE', '38185', 'FRA'),
+                ('4', 'R', 'DE LA LIBERTÉ', '38000', 'GRENOBLE', '38185', 'FRA'),
+                ('8', 'R', 'LIBERTE AUTRE', '38000', 'AUTRE', '38999', 'FRA');
             """);
         await using var cn = await db.OuvrirAsync();
         var original = (byte[])(await db.Sql("SELECT CMDWB_FLUX FROM v2.COMMANDE_WEB"))!;
@@ -145,7 +149,7 @@ internal static class BancAdresses
         Task<VoieCommande[]> Proposer(string code, string saisie) =>
             AdressesCommandesWeb.VoiesAsync(cn,db.Agent,g,new("38000",code,saisie),default);
         exiger(await Proposer("38186","7B etoile") is [{ Saisie:"7B RUE DE L ÉTOILE" }, { Saisie:"7B PLACE DES ÉTOILES" }]
-            && await db.Sql("SELECT COUNT(*) FROM rec.Adresse WHERE CodeInsee='38186'") is 0,
+            && await db.Sql("SELECT COUNT(*) FROM rcs.Adresse WHERE CodeInsee='38186'") is 0,
             "voie jamais saisie au greffe, mot directeur prioritaire et numéro conservé");
         exiger(await Proposer("38187","etoile") is [] && await Proposer("38186","7B rue de l etoile") is []
             && await AdressesCommandesWeb.LocalitesAsync(cn,db.Agent,g,new("38000","CHE"),default) is [],
@@ -170,10 +174,10 @@ internal static class BancAdresses
             CodePays:"FR", Email:"test@example.invalid" }, "correction relue, nom et mail reçus conservés");
         exiger(!(await Sauver(avant, adresse)).Fait, "correction périmée refusée");
         exiger((await Sauver(apres,null)).Fait && (await Lire())!.Destinataire.Lignes.SequenceEqual(avant.Destinataire.Lignes)
-            && await db.Sql("SELECT COUNT(*) FROM rec.Adresse") is 5, "retour au flux sans détruire la correction");
+            && await db.Sql("SELECT COUNT(*) FROM rcs.Adresse") is 5, "retour au flux sans détruire la correction");
         var relu = (byte[])(await db.Sql("SELECT CMDWB_FLUX FROM v2.COMMANDE_WEB"))!;
         exiger(original.SequenceEqual(relu) &&
-            await db.Sql("SELECT NomVoie FROM rec.Adresse JOIN v2.COMMANDE_WEB ON Id=CMDWB_ID_ADRBS WHERE CMDWB_NOM_REQUERANT='NOM EDI'") is "EDI",
+            await db.Sql("SELECT NomVoie FROM rcs.Adresse JOIN v2.COMMANDE_WEB ON Id=CMDWB_ID_ADRBS WHERE CMDWB_NOM_REQUERANT='NOM EDI'") is "EDI",
             "flux identique octet par octet et adresse EDI intacte");
         await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='T'");
         exiger((await Sauver(avant,adresse with { Voie=null, CodePostal=null, Pays="CHE" })).Fait &&

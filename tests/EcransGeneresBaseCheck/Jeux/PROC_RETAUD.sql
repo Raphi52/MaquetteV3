@@ -404,10 +404,10 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 -- l'adresse 1700871, sans client : le client divers est cree) et 1700035 (affaire 1700957) pour la facture et la tarification ;
 -- 1700036 SANS affaire (refus, jumeau de 1700034). Les clients L3CPT (en compte, avec adresse) et L3SANSADR (sans adresse) : PROC_DCA.sql.
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_SAISINE_GREFFE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (1700871, '17', NULL, NULL, 'rue du Renvoi', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (1700871, '17', NULL, NULL, 'rue du Renvoi', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION) VALUES (1700956, ''20260227''), (1700957, ''20260227'');
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_ID_AFFRE, INSTN_NUM_REP_GENERAL,

@@ -191,7 +191,7 @@ internal static class EditionsRcsV2
         var toque = false;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) a.Id, CONVERT(bit, CASE WHEN ISNULL(a.TypeSpecial, '') IN ('B', 'C', 'T', 'O') OR LEN(ISNULL(a.ValeurSpecial, '')) > 0 THEN 1 ELSE 0 END) AS Toque
-            FROM rec.ClientAdresse AS ca JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+            FROM rec.ClientAdresse AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE ca.IdClient = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
             """, ct, new SqlParameter("@c", idClient)))
             if (await r.ReadAsync(ct))

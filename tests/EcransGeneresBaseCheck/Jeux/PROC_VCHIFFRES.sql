@@ -15,10 +15,13 @@ IF COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_NUM_ORDRE') IS NULL ALTER TABLE v2.ACTE_D
 IF COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_SAISIE_BILAN_CodeRejet') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_SAISIE_BILAN_CodeRejet varchar(2) NULL;
 IF COL_LENGTH('v2.ACTE_DEPOSE', 'ACTDP_SAISIE_BILAN_MotifRejet') IS NULL ALTER TABLE v2.ACTE_DEPOSE ADD ACTDP_SAISIE_BILAN_MotifRejet varchar(255) NULL;
 
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1600901, '516009001', '', N'CHIFFRES ALPHA SARL', 'C', 0), (1600902, '516009002', '', N'CHIFFRES SANS SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1600901, 'Morale'), (1600902, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1600901, 1600901, '516009001', NULL, N'CHIFFRES ALPHA SARL'), (1600902, 1600902, '516009002', NULL, N'CHIFFRES SANS SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

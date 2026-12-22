@@ -6,7 +6,7 @@
 # Etat : la date de delivrance des grosses du document (celui de 2000601 la porte, celui de 2000602 non). Les cellules de la grille, dans
 # l'ordre des colonnes (destinataire, role, qualite, adresse, edition, date, supplements) : celles d'une partie et du destinataire divers.
 # Lot 10 du plan-0b5d53ce (03/12/2026) : la partie de l'instance FILLE 2026DR20604 (avec la decision de 2000601), l'adresse de la partie
-# 2000601 (rec.Adresse), l'edition par defaut calculee de 2000602 (mode R20 : copie), les references de l'instance que les
+# 2000601 (rcs.Adresse), l'edition par defaut calculee de 2000602 (mode R20 : copie), les references de l'instance que les
 # supplements du document de 2000602 nomment (6e passage : CTRL et EXPPC, intervenants de la PC liee ; ni JCT ni DDFP, que RIG v2 ne lit pas).
 PARTIE B SARL | Rôle 2026DR20602 · partie · aucune édition · date de délivrance à saisir | Parties | AFaire | [] | valeurs: PARTIE B SARL ; 2026DR20602 ; partie ;  ; X ;  ; DDFP;CTRL ; 1;CTRL;EXPPC;JCT ; 0
 CONTROLEUR Banc | Rôle 2026DR20602 · destinataire de l'instance (CTRL) · grosse + copie + lettre de notification · date de délivrance à saisir | Destinataires divers | AFaire | [] | valeurs: CONTROLEUR Banc ; 2026DR20602 ; destinataire de l'instance (CTRL) ;  ; GCL ;  ; DDFP;CTRL ; 1;CTRL;EXPPC;JCT ; 0

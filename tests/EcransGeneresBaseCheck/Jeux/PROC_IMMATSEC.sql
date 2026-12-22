@@ -57,18 +57,23 @@ UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_PM2 = CASE R_CODEEVENEM_VAL
 -- Les dossiers : 3401003, la B2 déjà validée (SIREN 340100015 déjà porté) ; 3401010, la B2 que la MB2B1 3401011 transforme -- son siège hors ressort
 -- HRM au greffe 7301 (Chambéry), son établissement secondaire EC à Grenoble (là où la société transfère son siège), son inscrit PM (la forme
 -- seule, comme l''INSCRIT_PM 136474 de la B2 D2608300552) et la mention de son immatriculation secondaire (rang 1).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (3403501, ''4'', ''R'', ''du Port'', ''13002'', ''MARSEILLE'', ''FRA'', ''C''),
-    (3403502, NULL, NULL, ''place de l''''Hôtel de Ville'', ''73000'', ''CHAMBERY'', ''FRA'', ''C''),
-    (3403503, ''15'', ''R'', ''Lesdiguières'', ''38000'', ''GRENOBLE'', ''FRA'', ''C''),
-    (3403504, ''3'', ''R'', ''des Martyrs'', ''38340'', ''VOREPPE'', ''FRA'', ''C'');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-    (3401003, 3403501, ''340100015'', ''PM'', N''TRANSPORTS ALPINS'', ''SAS'', ''3'', 0),
-    (3401010, 3403502, ''340100049'', ''PM'', N''BOIS ET SCIERIES'', ''SAS'', ''3'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (3403501, ''4'', ''R'', ''du Port'', ''13002'', ''MARSEILLE'', ''FRA''),
+    (3403502, NULL, NULL, ''place de l''''Hôtel de Ville'', ''73000'', ''CHAMBERY'', ''FRA''),
+    (3403503, ''15'', ''R'', ''Lesdiguières'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (3403504, ''3'', ''R'', ''des Martyrs'', ''38340'', ''VOREPPE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SAS'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3401003, ''Morale''), (3401010, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+    (3401003, 3401003, 3403501, ''340100015'', ''PM'', N''TRANSPORTS ALPINS'', ''SAS''),
+    (3401010, 3401010, 3403502, ''340100049'', ''PM'', N''BOIS ET SCIERIES'', ''SAS'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES

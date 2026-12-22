@@ -15,10 +15,13 @@ IF OBJECT_ID(N'v2.PASSAGE_CFE') IS NULL
 IF OBJECT_ID(N'v2.PASSAGE_CFE_COR') IS NULL
     CREATE TABLE v2.PASSAGE_CFE_COR (PSFCO_ID_PSFCO int NOT NULL PRIMARY KEY, PSFCO_ID_LIAFILE int NULL, PSFCO_NUM_LIAISON varchar(14) NULL);
 
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2500391, '525003910', '', N'CFE NET ALPHA SARL', 'C', 0), (2500392, '525003920', '', N'CFE NET BETA SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2500391, 'Morale'), (2500392, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2500391, 2500391, '525003910', NULL, N'CFE NET ALPHA SARL'), (2500392, 2500392, '525003920', NULL, N'CFE NET BETA SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

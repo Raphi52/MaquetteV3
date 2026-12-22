@@ -1253,11 +1253,11 @@ public static class EcritureCloture
                 if (designation.StartsWith(c, StringComparison.Ordinal)) return designation[c.Length..].Trim();
             return designation;
         }
-        // L'entreprise (procedureCollective.entreprise : sa civilité et son SIREN ; rec.Entreprise, la reprise d'ENTREPRISE).
+        // L'entreprise (procedureCollective.entreprise : sa civilité et son SIREN ; rcs.Identite, la reprise d'ENTREPRISE).
         async Task<(string Civilite, string? Siren)> EntrepriseAsync(int? id)
         {
             if (id is null) return ("PM", null);
-            await using var r = await geste.LireAsync("SELECT Civilite, Siren FROM rec.Entreprise WHERE Id = @id", ct, new SqlParameter("@id", id));
+            await using var r = await geste.LireAsync("SELECT Civilite, SirenDeclare AS Siren FROM rcs.Identite WHERE Id = @id", ct, new SqlParameter("@id", id));
             return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Civilite").Trim() is { Length: > 0 } c ? c : "PM", FormeLigne.Texte(r, "Siren").Trim() is { Length: > 0 } s ? s : null)
                                          : ("PM", null);
         }
@@ -1357,7 +1357,7 @@ public static class EcritureCloture
         int? entreprise = null;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) s.Id, s.Siren, s.IdEntreprise, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage, e.FormeJuridique
-            FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE s.NumeroGestion = @n ORDER BY s.Id DESC
             """, ct, new SqlParameter("@n", saisi)))
             if (await r.ReadAsync(ct))

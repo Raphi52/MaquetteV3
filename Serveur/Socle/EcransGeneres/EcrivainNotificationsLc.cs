@@ -41,7 +41,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //         (EXPRESSO_LC_ORDRE_NUM, C par défaut, :1309-1320).
 //         MODE NORMAL, une lettre-chèque PAR NOTIFICATION : le client divers du greffe destinataire, nommé du libellé du greffe et marqué
 //         « Client créé automatiquement par les LC des notifications », créé s'il manque (type D, compte 41100100, mode CH, assujetti, relevé
-//         de facture, abrégé « DI » + son id sur 8 chiffres) à l'adresse du greffe (CODE_GREFFE, rec.Adresse comme RigInsertAdresseBaseEx :
+//         de facture, abrégé « DI » + son id sur 8 chiffres) à l'adresse du greffe (CODE_GREFFE, rcs.Adresse comme RigInsertAdresseBaseEx :
 //         une adresse identique est reprise), sinon son adresse remise à celle du greffe (:1338-1508) ; puis UN ENCAISSEMENT (date du jour
 //         sans heure, banque = nom de la banque, payeur « GTC » + la ville du greffe, l'agent, origine NTF, l'arrivée d'une demande de
 //         l'affaire, MOINS le montant, numéro de titre = le numéro de la lettre-chèque, le mode de la banque, recup_mode_paiement :1974-1989)
@@ -112,7 +112,7 @@ internal static class NotificationsLcV2
     }
 
     // La requête de ChargementDonnees (:820-860) dans la base V3 : ACTION_RCS = rec.ActionRegistre, DOSSIER_RCS = rec.DossierRcs, ENTREPRISE =
-    // rec.Entreprise, CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2) ; les autres tables sont celles de RIG v2 (v2.*). Rang 1 : la ligne
+    // rcs.Identite, CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2) ; les autres tables sont celles de RIG v2 (v2.*). Rang 1 : la ligne
     // gardée d'une notification (strIDPrec, :872-875).
     private const string Requete = """
         SELECT l.* FROM (
@@ -135,7 +135,7 @@ internal static class NotificationsLcV2
             INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
             INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             LEFT JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe
             LEFT JOIN v2.AFFAIRE AS af ON af.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE
             LEFT JOIN soc.Compte AS u ON u.IdV2 = af.AFFRE_ID_UTLST_CREATION
@@ -612,7 +612,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         return (idClient.Value, adresse);
     }
 
-    /// <summary>RigInsertAdresseBaseEx (RigDatabase\dbo\Stored Procedures\RigInsertAdresseBaseEx.sql) dans rec.Adresse : null pour une adresse
+    /// <summary>RigInsertAdresseBaseEx (RigDatabase\dbo\Stored Procedures\RigInsertAdresseBaseEx.sql) dans rcs.Adresse : null pour une adresse
     /// incomplète (ni voie ni ville, sans code postal en France, sans ville, un numéro sans voie) ; une adresse identique est reprise.
     /// Aussi celle du non-inscrit créé depuis une commande web (CreationNonInscritCommandesWeb.cs, AdresseBaseProcedure de NéoRIG).</summary>
     internal static async Task<int?> AdresseBaseAsync(GesteEnCours geste, string? numVoie, string? complement, string? typeVoie, string? nomVoie, string? cp,
@@ -624,7 +624,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
             || ((numVoie is not null || complement is not null) && nomVoie is null))
             return null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id FROM rec.Adresse
+            SELECT TOP (1) Id FROM rcs.Adresse
             WHERE ISNULL(NumeroVoie, '') = ISNULL(@num, '') AND ISNULL(ComplementNumero, '') = ISNULL(@compl, '') AND ISNULL(TypeVoie, '') = ISNULL(@type, '')
               AND ISNULL(NomVoie, '') = ISNULL(@voie, '') AND ISNULL(CodePostal, '') = ISNULL(@cp, '') AND ISNULL(Localite, '') = ISNULL(@ville, '')
               AND ISNULL(Pays, '') = 'FRA' AND ISNULL(PreAdresse, '') = '' AND ISNULL(SuiteAdresse, '') = ISNULL(@suite, '') AND ISNULL(BoitePostale, '') = ISNULL(@bp, '')
@@ -632,10 +632,10 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
             ORDER BY Id
             """, ct, P("@num", numVoie), P("@compl", complement), P("@type", typeVoie), P("@voie", nomVoie), P("@cp", cp), P("@ville", ville), P("@suite", suite), P("@bp", bp)))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        return await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        return await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
             ["NumeroVoie"] = numVoie, ["ComplementNumero"] = complement, ["TypeVoie"] = typeVoie, ["NomVoie"] = nomVoie, ["CodePostal"] = cp, ["Localite"] = ville,
-            ["Pays"] = "FRA", ["EtatInfo"] = "1", ["SuiteAdresse"] = suite, ["BoitePostale"] = bp,
+            ["Pays"] = "FRA", ["SuiteAdresse"] = suite, ["BoitePostale"] = bp,
         }, ct);
     }
 

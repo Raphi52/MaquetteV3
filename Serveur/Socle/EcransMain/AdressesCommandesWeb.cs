@@ -128,7 +128,7 @@ public static partial class AdressesCommandesWeb
         {
             await using var r = await LectureV2.LireAsync(cn, """
                 SELECT DISTINCT a.NomVoie, COALESCE(t.Libelle,a.TypeVoie) AS Genre
-                FROM rec.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
+                FROM rcs.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
                 WHERE a.CodeInsee=@commune AND a.CodePostal=@cp AND (a.Pays IS NULL OR a.Pays='FRA')
                   AND a.NomVoie IS NOT NULL AND a.TypeVoie IS NOT NULL AND a.EstInconnue=0
                 ORDER BY a.NomVoie, Genre
@@ -157,7 +157,7 @@ public static partial class AdressesCommandesWeb
                    a.BoitePostale, a.CodePostal, a.Localite, a.Pays, t.Libelle AS Genre,
                    p.CodeDeuxLettres AS Iso2
             FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
-            LEFT JOIN rec.Adresse a ON a.Id=COALESCE(c.CMDWB_ID_ADRBS_CORRIGEE,c.CMDWB_ID_ADRBS)
+            LEFT JOIN rcs.Adresse a ON a.Id=COALESCE(c.CMDWB_ID_ADRBS_CORRIGEE,c.CMDWB_ID_ADRBS)
             LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
             LEFT JOIN ref.Pays p ON p.Code=a.Pays
             WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@greffe
@@ -339,12 +339,11 @@ public static partial class AdressesCommandesWeb
         };
         var memes = string.Join(" AND ",valeurs.Keys.Select(c => $"ISNULL({c},'') COLLATE Latin1_General_100_BIN2=ISNULL(@{c},'')"));
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) Id FROM rec.Adresse WHERE NumeroVoie IS NULL AND ComplementNumero IS NULL AND TypeVoie IS NULL
+            SELECT TOP (1) Id FROM rcs.Adresse WHERE NumeroVoie IS NULL AND ComplementNumero IS NULL AND TypeVoie IS NULL
                 AND EstInconnue=0 AND Cedex IS NULL AND TypeSpecial IS NULL AND ValeurSpecial IS NULL
-                AND CodeRoutage IS NULL AND DivisionTerritoriale IS NULL AND LieuRattache IS NULL AND {memes} ORDER BY Id
+                AND DivisionTerritoriale IS NULL AND {memes} ORDER BY Id
             """,ct,[.. valeurs.Select(x => new SqlParameter("@"+x.Key,x.Value ?? DBNull.Value))]))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        valeurs["EtatInfo"]="1";
-        return await geste.InsererAsync("rec.Adresse","Id",valeurs,ct);
+        return await geste.InsererAsync("rcs.Adresse","Id",valeurs,ct);
     }
 }

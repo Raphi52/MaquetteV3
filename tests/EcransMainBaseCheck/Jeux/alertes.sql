@@ -163,14 +163,17 @@ INSERT INTO ref.MenuOngletSousMenu (CodeOnglet, CodeSousMenu) VALUES ('RCS', 'FO
 INSERT INTO ref.MenuSousMenuProcessus (CodeSousMenu, CodeProcessus) VALUES ('FORMALITES', 'ALERTRCS'), ('SUIVI', 'ALERTRCS'), ('AUDIENCES', 'ALERTJUD');
 
 -- Les dossiers : 1 a deux inscrits (il compte deux fois), 2 radie, 3 sans activite, 4 immatricule en 2024.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1, '100000001', '', 'UN', 'C', 0), (2, '100000002', '', 'DEUX', 'C', 0), (3, '100000003', '', 'TROIS', 'C', 0), (4, '100000004', '', 'QUATRE', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1, 'Morale'), (2, 'Morale'), (3, 'Morale'), (4, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1, 1, '100000001', NULL, 'UN'), (2, 2, '100000002', NULL, 'DEUX'), (3, 3, '100000003', NULL, 'TROIS'), (4, 4, '100000004', NULL, 'QUATRE');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, DateRadiation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo,
     InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-    SELECT Id, Id, CASE Id WHEN 3 THEN 'AC' ELSE 'B1' END, '2015B0000' + CONVERT(varchar, Id), Siren, CASE Id WHEN 4 THEN '20240101' ELSE '20150101' END, CASE Id WHEN 2 THEN '20200101' END,
-           'C', 0, 0, '20150101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0 FROM rec.Entreprise;
+    SELECT Id, Id, CASE Id WHEN 3 THEN 'AC' ELSE 'B1' END, '2015B0000' + CONVERT(varchar, Id), SirenDeclare, CASE Id WHEN 4 THEN '20240101' ELSE '20150101' END, CASE Id WHEN 2 THEN '20200101' END,
+           'C', 0, 0, '20150101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0 FROM rcs.Identite;
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 INSERT INTO v2.INSCRIT_PP (INSPP_ID_DSRCS) VALUES (1), (1);
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS) VALUES (4);

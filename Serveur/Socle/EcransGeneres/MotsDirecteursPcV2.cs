@@ -129,7 +129,7 @@ internal static partial class MotsDirecteursV2
         {
             var lien = string.Join(" OR ", new[] { "DBTAT_ID_DSRCS", "DBTAT_ID_NINSC" }.Where(colAutres.Contains).Select(c => $"a.{c} IS NOT NULL"));
             await using var r = await geste.LireAsync($"""
-                SELECT e.Siren FROM v2.DEBITEUR_AUTRE AS a JOIN rec.Entreprise AS e ON e.Id = a.DBTAT_ID_RPRTR
+                SELECT e.SirenDeclare AS Siren FROM v2.DEBITEUR_AUTRE AS a JOIN rcs.Identite AS e ON e.Id = a.DBTAT_ID_RPRTR
                 WHERE a.DBTAT_ID_PRCLL = @id{(lien.Length > 0 ? $" AND ({lien})" : "")}
                 ORDER BY {string.Join(", ", new[] { "DBTAT_NUM_ORDRE", "DBTAT_ID_DBTAT" }.Where(colAutres.Contains).Select(c => "a." + c).DefaultIfEmpty("a.DBTAT_ID_RPRTR"))}
                 """, ct, new SqlParameter("@id", idPc));
@@ -185,7 +185,7 @@ internal static partial class MotsDirecteursV2
     private static async Task<(string? Siren, string? Designation)> EntrepriseAsync(GesteEnCours geste, int? entreprise, CancellationToken ct)
     {
         if (entreprise is not { } e) return (null, null);
-        await using var r = await geste.LireAsync("SELECT Siren, Denomination FROM rec.Entreprise WHERE Id = @e", ct, new SqlParameter("@e", e));
+        await using var r = await geste.LireAsync("SELECT SirenDeclare AS Siren, Denomination FROM rcs.Identite WHERE Id = @e", ct, new SqlParameter("@e", e));
         return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Siren"), FormeLigne.Texte(r, "Denomination")) : (null, null);
     }
 

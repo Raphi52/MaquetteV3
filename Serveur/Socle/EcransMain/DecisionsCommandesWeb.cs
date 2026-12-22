@@ -124,9 +124,9 @@ public static class DecisionsCommandesWeb
             dateCommande = c.Date;
             exemplaires = Math.Max(1, c.Nombre);
             var dossier = (await Lire($"""
-                SELECT e.Id,e.Siren,{(ni ? "d.NINSC_NUM_NON_INSCRIT" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.NINSC_DATE_RADIATION" : "d.TypeRcs,d.DateRadiation")}
+                SELECT e.Id,e.SirenDeclare,{(ni ? "d.NINSC_NUM_NON_INSCRIT" : "d.NumeroGestion")},e.Denomination,{(ni ? "NULL,d.NINSC_DATE_RADIATION" : "d.TypeRcs,d.DateRadiation")}
                 FROM {(ni ? "v2.NON_INSCRIT" : "rec.DossierRcs")} AS d WITH (HOLDLOCK)
-                JOIN rec.Entreprise AS e WITH (HOLDLOCK) ON e.Id={(ni ? "d.NINSC_ID_RPRTR" : "d.IdEntreprise")} WHERE {(ni ? "d.NINSC_ID_NINSC" : "d.Id")}=@id
+                JOIN rcs.Identite AS e WITH (HOLDLOCK) ON e.Id={(ni ? "d.NINSC_ID_RPRTR" : "d.IdEntreprise")} WHERE {(ni ? "d.NINSC_ID_NINSC" : "d.Id")}=@id
                 """, r => new { Entreprise = r.GetInt32(0), Siren = Texte(r,1), Gestion = Texte(r,2), Nom = Texte(r,3),
                     Type = Texte(r,4), Radiation = Date(r,5) }, ("@id",cible))).SingleOrDefault();
             if (dossier is null) return Refuser(EcritureCommandesWeb.CibleDisparue);
@@ -193,7 +193,7 @@ public static class DecisionsCommandesWeb
         {
             // Le blocage se cherche sur le répertoire, la procédure à éditer sur le dossier.
             // Ne pas éliminer une ligne incohérente avant le tri : elle pourrait masquer la dernière procédure.
-            var procedures = await Lire("""
+            var procedures = await Lire($"""
                 SELECT p.PRCLL_ID_PRCLL,p.PRCLL_ID_DSRCS,p.PRCLL_NUMERO_SOURCE,p.PRCLL_NUM_PC,
                     CASE WHEN (p.PRCLL_NON_DIFFUSABLE=1 AND p.PRCLL_ID_NINSC IS NULL)
                            OR cl.R_CODECLOTUR_ARRET_DIFF_INFO=1 OR p.PRCLL_ETAT_PC='N' THEN 0
@@ -201,7 +201,7 @@ public static class DecisionsCommandesWeb
                          ELSE 1 END, p.PRCLL_DATE_OUVERTURE,p.PRCLL_ID_RPRTR
                 FROM v2.PROCEDURE_COLLECTIVE AS p WITH (HOLDLOCK)
                 LEFT JOIN v2.CODE_CLOTURE AS cl WITH (HOLDLOCK) ON cl.R_CODECLOTUR_VALEUR=p.PRCLL_CODE_CLOTURE
-                WHERE p.PRCLL_ID_RPRTR=@e OR (@ni=0 AND p.PRCLL_ID_DSRCS=@id)
+                WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "@e")} OR (@ni=0 AND p.PRCLL_ID_DSRCS=@id)
                 ORDER BY p.PRCLL_DATE_OUVERTURE DESC,p.PRCLL_ID_PRCLL DESC
                 """, r => new Procedure(r.GetInt32(0), r[1] as int?, Texte(r,2), Texte(r,3),
                     r.IsDBNull(4) ? null : r.GetInt32(4)==1, r[5] as DateTime?, r[6] as int?),
@@ -222,9 +222,9 @@ public static class DecisionsCommandesWeb
             else
             {
                 // DossierX2PlusRecent.cs:56-75, CertificatsFailliteRepository.cs:259-305.
-                var secondaire = await Lire("""
+                var secondaire = await Lire($"""
                     SELECT TOP (1) d.TypeRcs FROM rec.DossierRcs AS d WITH (HOLDLOCK)
-                    WHERE d.IdEntreprise=@e AND d.DateRadiation IS NULL AND LEN(d.TypeRcs)=2
+                    WHERE {PersonnesRcs.MemePersonne("d.IdEntreprise", "@e")} AND d.DateRadiation IS NULL AND LEN(d.TypeRcs)=2
                       AND (RIGHT(d.TypeRcs,1)='1' OR (RIGHT(d.TypeRcs,1)='2' AND d.Id<>@id))
                     ORDER BY d.DateImmatriculation DESC,d.Id DESC
                     """, r => Texte(r,0), ("@e",entreprise), ("@id",ni ? -1 : cible));
@@ -317,7 +317,7 @@ public static class DecisionsCommandesWeb
 
         // NéoRIG 75b5223b3, CertificatsFailliteRepository.cs:121-183,314-379,
         // TypesAdresseReferentielRepository.cs:28-51. L'adresse est celle de la cible, jamais celle du flux.
-        // FichesV3.cs:89-99 : ADRESSE_BASE est reprise dans rec.Adresse. Inclure la voie dans la version
+        // FichesV3.cs:89-99 : ADRESSE_BASE est reprise dans rcs.Adresse. Inclure la voie dans la version
         // pour invalider aussi un accord quand le siège déménage dans la même commune.
         private async Task ControlerRessortAsync()
         {
@@ -325,9 +325,9 @@ public static class DecisionsCommandesWeb
                 SELECT TOP (1) e.ETBLS_ID_ETBLS,e.ETBLS_TYPE_ADRESSE,t.EstAncienEtablissement,
                        a.Id,a.CodePostal,a.Localite,a.Pays,a.EstInconnue,
                        a.NumeroVoie,a.ComplementNumero,a.TypeVoie,a.NomVoie,a.PreAdresse,a.SuiteAdresse,
-                       a.BoitePostale,a.Cedex,a.CodeInsee,a.LieuRattache,a.DivisionTerritoriale,a.TypeSpecial,a.ValeurSpecial
+                       a.BoitePostale,a.Cedex,a.CodeInsee,a.DivisionTerritoriale,a.TypeSpecial,a.ValeurSpecial
                 FROM v2.ETABLISSEMENT AS e WITH (HOLDLOCK)
-                JOIN rec.Adresse AS a WITH (HOLDLOCK) ON a.Id=e.ETBLS_ID_ADRBS
+                JOIN rcs.Adresse AS a WITH (HOLDLOCK) ON a.Id=e.ETBLS_ID_ADRBS
                 LEFT JOIN ref.TypeAdresse AS t WITH (HOLDLOCK) ON t.Code=e.ETBLS_TYPE_ADRESSE
                 WHERE e.{(ni ? "ETBLS_ID_NINSC" : "ETBLS_ID_DSRCS")}=@id AND e.ETBLS_SUPPRIME=0
                 ORDER BY CASE WHEN t.EstAncienEtablissement=1 THEN 2
@@ -393,11 +393,12 @@ public static class DecisionsCommandesWeb
             int seuil = int.TryParse(await Parametre("CERTIF_NON_OPPOSITION_DELAI_NB_JOURS"), NumberStyles.Integer,
                 CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : EscalierCommande.SeuilNonOppositionJours;
             var derniere = (await Lire("""
-                SELECT TOP (1) p.PSSGC_DATE_CFE,a.Id,a.IdPassageCfe FROM rec.Entreprise AS e WITH (HOLDLOCK)
-                JOIN rec.DossierRcs AS d WITH (HOLDLOCK) ON d.IdEntreprise=e.Id
+                SELECT TOP (1) p.PSSGC_DATE_CFE,a.Id,a.IdPassageCfe FROM rcs.Identite AS e WITH (HOLDLOCK)
+                JOIN rcs.Identite AS ie WITH (HOLDLOCK) ON ie.IdPersonne=e.IdPersonne
+                JOIN rec.DossierRcs AS d WITH (HOLDLOCK) ON d.IdEntreprise=ie.Id
                 JOIN rec.ActionRegistre AS a WITH (HOLDLOCK) ON a.IdDossier=d.Id
                 JOIN v2.PASSAGE_CFE AS p WITH (HOLDLOCK) ON p.PSSGC_ID_PSSCF=a.IdPassageCfe
-                WHERE p.PSSGC_DATE_CFE IS NOT NULL AND ((@s<>'' AND e.Siren=@s) OR (@s='' AND e.Id=@e))
+                WHERE p.PSSGC_DATE_CFE IS NOT NULL AND ((@s<>'' AND e.SirenDeclare=@s) OR (@s='' AND e.Id=@e))
                 ORDER BY p.PSSGC_DATE_CFE DESC,a.Id DESC
                 """, r => new { DateCfe = r.GetDateTime(0), Action = r.GetInt32(1), Passage = r.GetInt32(2) },
                 ("@s",siren), ("@e",entreprise))).SingleOrDefault();

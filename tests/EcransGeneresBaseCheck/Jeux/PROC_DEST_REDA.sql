@@ -54,7 +54,7 @@ INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR
 -- destinataires institutionnels (LecteurDestinatairesRedaction, NON REPRIS leve) et le choix d'un destinataire de l'instance a l'ajout.
 --   - 2000604 : instance FILLE de 2000601 (INSTN_ID_INSTN_INSTANCE_PRINCIPA), sans document REDA, sa partie 2000606 (defenderesse, un nom
 --     seul : hors de la liste des parties) -- listee avec la decision de 2000601 (ChargerDestinatairesParDefaut, :741-746) ;
---   - l'adresse de la partie 2000601 (rec.Adresse 2000601) ;
+--   - l'adresse de la partie 2000601 (rcs.Adresse 2000601) ;
 --   - 2000602 (« édition par défaut ») : mode de presentation R20, dont le document du defendeur est la copie (RefreshEditions, :411-426) ;
 --   - le document de 2000602 nomme le type DDFP dans ses grosses supplementaires (6e passage : DDFP n'est plus liste, voir la fin du jeu).
 --     Les tables, a leur definition de RIG_DEV ou du jeu qui les cree, si elles manquent.
@@ -77,9 +77,9 @@ IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
         DTINS_BLOC_ADRESSE varchar(150) NULL, DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL,
         DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL, DTINS_NOM_COFFRE varchar(100) NULL,
         DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES (2000601, '5', 'RUE', 'des Destinataires', '38000', 'GRENOBLE', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES (2000601, '5', 'RUE', 'des Destinataires', '38000', 'GRENOBLE');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR, R_MODEPRESEN_DOC_DEMANDEUR, R_MODEPRESEN_DOC_MAND_DEMANDEUR, R_MODEPRESEN_DOC_DEFENDEUR,
     R_MODEPRESEN_DOC_MAND_DEFENDEUR) VALUES (''R20'', ''G'', ''L'', ''C'', ''L'');

@@ -62,6 +62,7 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_PREAUD/lignes | * | `lignes[].nom` | 14 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
 | GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id} | * | `nom` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
 | GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id} | * | `sections[].champs[].valeur` | 11 | la section « audience i », portée par 47 audiences et absente de SECTION dans la base V2, est désormais dans sa liste (clé étrangère) : l'écran la montre au lieu d'un vide | lot 16 |
+| POST /ecrans-main/{greffe}/requisitions/entreprises | raison=MAR, sans les radiés | `(ordre) lignes[]` | 1 | le nom est passé de varchar à nvarchar (rcs.Identite) : SQL Server range autrement les noms à tiret, apostrophe ou point ; mêmes lignes, mêmes valeurs | lot 17 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

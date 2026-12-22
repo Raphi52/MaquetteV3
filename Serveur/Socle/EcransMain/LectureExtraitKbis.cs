@@ -356,7 +356,7 @@ internal static class LectureExtraitKbis
         SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, COALESCE(tv.Libelle, a.TypeVoie) AS Voie, a.NomVoie,
                a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.Libelle AS LibellePays,
                py.CodeInfogreffe AS CodePaysKbis, py.LibelleDeveloppe AS PaysKbis
-        FROM rec.Adresse AS a
+        FROM rcs.Adresse AS a
         LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
         LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
         WHERE a.Id IN {Dans("@ids")}

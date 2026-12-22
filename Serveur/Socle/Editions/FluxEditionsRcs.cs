@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// (DEPOT_RCS), ni DCACO (références desti) : la V3 fait comme le RIG v2 qui a produit les documents, ces champs des modeles restent vides.
 /// Les entites dans la base V3 : la demande (v2.DEMANDE), son action RCS (rec.ActionRegistre, DMND_ID_ACTRC), le dossier (rec.DossierRcs), le
 /// depot et l'exercice (v2.DEPOT_RCS, v2.EXERCICE), l'inscrit (v2.INSCRIT_PM / INSCRIT_PP), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
-/// la categorie (rec.TypeDemande), le client (rec.Client), l'adresse (rec.Adresse).
+/// la categorie (rec.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege
 /// qui n'est pas l'etablissement SPM/HRM d'un dossier de societe principal (dossier secondaire, personne physique, siege a l'etranger).
 /// </summary>
@@ -299,7 +299,7 @@ internal static class FluxEditionsRcs
     {
         var a = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ad.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
-            FROM rec.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
+            FROM rcs.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
             WHERE ad.Id = @id
             """, ct, ("@id", id));
         if (a is null) return "";

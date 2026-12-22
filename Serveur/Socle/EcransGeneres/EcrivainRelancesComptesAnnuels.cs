@@ -93,7 +93,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
         FROM rcs.Diligence AS g
         JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE g.Id = @id AND g.NatureDiligence = 'SDCA'
           AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id
                           AND i.TypeRelance = 'IDCA' AND i.IdInstance IS NOT NULL)
@@ -113,7 +113,7 @@ internal sealed class EcrivainRelancesComptesAnnuels : IEcrivainEcran
     // Le dossier coche pour la relance 1, et ses exercices dans la recherche de la relance 1 (la regle du lecteur).
     private const string DossierRelance1 = """
         SELECT s.Id, s.NumeroGestion, s.Siren, e.Civilite, e.Denomination
-        FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE s.Id = @id
         """;
 

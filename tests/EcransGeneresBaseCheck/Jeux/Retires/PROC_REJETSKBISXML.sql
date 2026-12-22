@@ -15,17 +15,20 @@ INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES
     ('KBISXML_ERR_NONBLOQ_DEFAULT', 'Banc EcransGeneresBase lot 2', '1'),
     ('KBISXML_RADIES_DEFAULT', 'Banc EcransGeneresBase lot 2', 'OUI');
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant) ; 200203 est radie.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (200201, '512000201', '', N'KBIS ALPHA SARL', 'C', 0),
-    (200202, '512000202', '', N'KBIS BETA SAS', 'C', 0),
-    (200203, '512000203', '', N'KBIS GAMMA SARL', 'C', 0),
-    (200204, '512000204', '', N'KBIS DELTA SAS', 'C', 0),
-    (200205, '512000205', '', N'KBIS EPSILON SARL', 'C', 0),
-    (200206, '512000206', '', N'KBIS ZETA SAS', 'C', 0),
-    (200207, '512000207', '', N'KBIS ETA SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) ; 200203 est radie.
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (200201, 'Morale'), (200202, 'Morale'), (200203, 'Morale'), (200204, 'Morale'), (200205, 'Morale'), (200206, 'Morale'), (200207, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (200201, 200201, '512000201', NULL, N'KBIS ALPHA SARL'),
+    (200202, 200202, '512000202', NULL, N'KBIS BETA SAS'),
+    (200203, 200203, '512000203', NULL, N'KBIS GAMMA SARL'),
+    (200204, 200204, '512000204', NULL, N'KBIS DELTA SAS'),
+    (200205, 200205, '512000205', NULL, N'KBIS EPSILON SARL'),
+    (200206, 200206, '512000206', NULL, N'KBIS ZETA SAS'),
+    (200207, 200207, '512000207', NULL, N'KBIS ETA SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

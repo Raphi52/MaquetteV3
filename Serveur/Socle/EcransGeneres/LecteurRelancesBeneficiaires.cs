@@ -92,7 +92,7 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                     WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.TypeBeneficiaire <> 0
                       AND pm.INSPM_DATE_DISSOLUTION IS NULL AND (pm.INSPM_EXPIRATION_PM > @aujourdhui OR pm.INSPM_EXPIRATION_PM IS NULL))
         AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
-                        JOIN rec.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
+                        JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
                         JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
                         WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
         AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE AS dr WHERE dr.DMND_ID_DSRCS = s.Id
@@ -141,7 +141,7 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
                    CAST(NULL AS smallint) AS NumeroOrdre, CAST(NULL AS varchar(16)) AS TypeRelance,
                    CAST(NULL AS datetime) AS DateRelance, CAST(NULL AS datetime) AS DateLimite
             FROM rec.DossierRcs AS s
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE {DossierARelancerSql} /*recherche*/
             UNION ALL
             SELECT CASE WHEN NOT {FormeRelance.EnvoyeeSql} THEN 1 WHEN g.EtatDiligence = '1' THEN 2 ELSE 3 END,
@@ -151,7 +151,7 @@ internal sealed class LecteurRelancesBeneficiaires : IRechercheEcran
             FROM rcs.Diligence AS g
             JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
             JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             {FormeRelance.DerniereRelance}
             WHERE g.NatureDiligence = 'SDBE'
               AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS i WHERE i.IdDiligence = g.Id

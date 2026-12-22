@@ -44,15 +44,16 @@ internal static class CodesAjoutesV2
         return ajoutes;
     }
 
+    /// <summary>Un code que la liste a deja n'est pas ecrit deux fois : une liste importee avant la table qui la vise se complete ainsi (lot 17).</summary>
     public static async Task EcrireAsync(SqlConnection cn, SqlTransaction tx, TableV3 t, JournalImport journal, CancellationToken ct)
     {
         foreach (var a in t.CodesAjoutes)
         {
-            await using var cmd = new SqlCommand($"INSERT INTO {t.NomSql} (Code, Libelle, EstActif) VALUES (@code, @libelle, @actif);", cn, tx);
+            await using var cmd = new SqlCommand($"INSERT INTO {t.NomSql} (Code, Libelle, EstActif) SELECT @code, @libelle, @actif WHERE NOT EXISTS (SELECT 1 FROM {t.NomSql} WHERE Code = @code);", cn, tx);
             cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 100) { Value = a.Code });
             cmd.Parameters.Add(new SqlParameter("@libelle", SqlDbType.NVarChar, 200) { Value = a.Libelle });
             cmd.Parameters.Add(new SqlParameter("@actif", SqlDbType.Bit) { Value = a.EstActif });
-            await cmd.ExecuteNonQueryAsync(ct);
+            if (await cmd.ExecuteNonQueryAsync(ct) == 0) continue;
             journal.Dire("hors liste", $"{t.Nom} : « {a.Code} » ajoute ({(a.EstActif ? "actif" : "inactif")}) : {a.Raison}");
         }
     }

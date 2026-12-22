@@ -1412,7 +1412,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
                    STRING_AGG(CONVERT(varchar(12), c.Id), '+') WITHIN GROUP (ORDER BY c.Id) AS Ids, MIN(c.Id) AS Premier, COUNT(*) OVER () AS Total
             FROM rec.Client AS c
             INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
-            LEFT JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+            LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             {jointureVoie}
             WHERE c.Nom <> ' ' AND c.Nom <> '' AND c.Type IN ('D', 'I') AND ca.IdAdresse IS NOT NULL {f.EnSuite}
             GROUP BY {N("c.Nom")}, {N("c.Prenom")}, {N("c.Civilite")}, a.NumeroVoie, a.ComplementNumero, a.TypeVoie, {N("a.NomVoie")}, a.CodePostal,

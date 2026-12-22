@@ -298,7 +298,7 @@ internal static class BodaccBordereau
                  WHERE CodePostal LIKE LEFT(a.CodePostal,2)+'%'
                    AND (Nom=a.Localite OR NomMajuscule=a.Localite)
                  ORDER BY CASE WHEN CodePostal=a.CodePostal THEN 0 ELSE 1 END,NomMinuscule) AS Commune
-            FROM rec.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
+            FROM rcs.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
             LEFT JOIN ref.Pays p ON p.Code=a.Pays WHERE a.Id=@id
             """, cle, "", ct);
         string T(string cle) => r[cle].ToString()!.Trim();

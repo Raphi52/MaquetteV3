@@ -50,19 +50,23 @@ INSERT INTO ref.TypeVoie (Code, Libelle) VALUES (''R15'', ''rue du banc'');';
 -- Les debiteurs : A, dossier RCS d'une personne morale (civilite PM) avec adresse (voie R15, BP, CEDEX) ; B, non-inscrit d'une
 -- personne physique avec adresse ; C, dossier RCS d'une personne physique avec adresse ; D, dossier RCS dont l'entreprise n'a
 -- pas d'adresse (refus de Client.cs:963).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1516111, '12', 'B', 'R15', 'des Essais', '75015', 'PARIS', 'FR', '15', '15', 'C'),
-    (1516112, '3', NULL, NULL, 'Grande Rue', '69001', 'LYON', NULL, NULL, NULL, 'C'),
-    (1516113, NULL, NULL, NULL, NULL, '13001', 'MARSEILLE', NULL, NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
-    (1516101, 1516111, NULL, 'PM', N'NPC ALPHA SAS', NULL, NULL, 'C', 0),
-    (1516102, 1516112, NULL, 'M.', N'NPC BETA Jean', N'NPC BETA', N'Jean', 'C', 0),
-    (1516103, 1516113, NULL, 'MME', N'NPC GAMMA Anne', N'NPC GAMMA', N'Anne', 'C', 0),
-    (1516104, NULL, NULL, 'PM', N'NPC DELTA SARL', NULL, NULL, 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1516111, '12', 'B', 'R15', 'des Essais', '75015', 'PARIS', 'FRA', '15', '15'),
+    (1516112, '3', NULL, NULL, 'Grande Rue', '69001', 'LYON', NULL, NULL, NULL),
+    (1516113, NULL, NULL, NULL, NULL, '13001', 'MARSEILLE', NULL, NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('M.'), ('MME'), ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1516101, 'Morale'), (1516102, 'Physique'), (1516103, 'Physique'), (1516104, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
+    (1516101, 1516101, 1516111, NULL, 'PM', N'NPC ALPHA SAS', NULL, NULL),
+    (1516102, 1516102, 1516112, NULL, 'M.', N'NPC BETA Jean', N'NPC BETA', N'Jean'),
+    (1516103, 1516103, 1516113, NULL, 'MME', N'NPC GAMMA Anne', N'NPC GAMMA', N'Anne'),
+    (1516104, 1516104, NULL, NULL, 'PM', N'NPC DELTA SARL', NULL, NULL);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -269,14 +273,18 @@ IF OBJECT_ID(N'v2.CHIFFRES_PC') IS NULL CREATE TABLE v2.CHIFFRES_PC (CHFPC_ID_CH
 -- vivant (HPC) et un supprime ; ses dirigeants : un president PM (copie au judiciaire), un directeur PP (copie), un commissaire aux comptes
 -- (fonction non copiee : ecarte), un supprime (ecarte). Les mandataires ABMDJ (MDJ) et ABADJ (ADJ) actifs, ABOFF inactif ; le juge-commissaire
 -- JUGNPC ; deux notifications CFEC en attente (etat 1), une deja traitee (etat 2).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (1516311, '1', 'rue Epsilon', '75001', 'PARIS', 'FR', 'C'), (1516312, '2', 'rue Secondaire', '69002', 'LYON', 'FR', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, Sigle, EtatInfo, FicheSommaire) VALUES
-    (1516301, 1516311, '516301000', 'PM', N'NPC EPSILON SA', 'EPS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (1516311, '1', 'rue Epsilon', '75001', 'PARIS', 'FRA'), (1516312, '2', 'rue Secondaire', '69002', 'LYON', 'FRA');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1516301, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Sigle) VALUES
+    (1516301, 1516301, 1516311, '516301000', 'PM', N'NPC EPSILON SA', 'EPS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -361,10 +369,10 @@ IF COL_LENGTH('v2.JURIDICTION_EXTERIEURE', 'R_JURIDICTIO_NOM_TRIBUNAL') IS NULL 
 IF COL_LENGTH('v2.MANDATAIRE_PC', 'MNDPC_ID_ADRBS') IS NULL ALTER TABLE v2.MANDATAIRE_PC ADD MNDPC_ID_ADRBS int NULL;
 IF OBJECT_ID(N'v2.CODE_MISSION') IS NULL
     CREATE TABLE v2.CODE_MISSION (R_CODEMISSIO_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CODEMISSIO_DEVELOPPE_EDIT varchar(1000) NOT NULL);
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (1516611, '3', 'RUE DES MANDATAIRES', '38000', 'GRENOBLE', 'FRA', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (1516611, '3', 'RUE DES MANDATAIRES', '38000', 'GRENOBLE', 'FRA');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 UPDATE v2.JURIDICTION_EXTERIEURE SET R_JURIDICTIO_NOM_TRIBUNAL = ''Tribunal de Commerce du Banc'' WHERE R_JURIDICTIO_VALEUR = ''J15EX'';
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''ME'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''ME'', ''Me'');

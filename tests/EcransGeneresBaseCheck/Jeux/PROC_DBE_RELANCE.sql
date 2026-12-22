@@ -9,15 +9,24 @@
 -- autre. Ici, leurs jumeaux qui restent des relances : 206 (delai qui expire aujourd'hui), 207 (dossier radie), 208
 -- (relance IDBE sans instance).
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant), 207 radie, et l'action de chaque diligence.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), '', v.Nom, 'C', 0
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant), 207 radie, et l'action de chaque diligence.
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale'
 FROM (VALUES (1100201, N'BENEF ALPHA SARL'), (1100202, N'BENEF BETA SAS'), (1100203, N'BENEF GAMMA SARL'),
              (1100204, N'BENEF DELTA SAS'), (1100205, N'BENEF EPSILON SARL'), (1100206, N'BENEF ZETA SAS'),
              (1100207, N'BENEF ETA SARL'), (1100208, N'BENEF THETA SAS'), (1100209, N'BENEF IOTA SARL'),
              (1100210, N'BENEF KAPPA SAS')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
+FROM (VALUES (1100201, N'BENEF ALPHA SARL'), (1100202, N'BENEF BETA SAS'), (1100203, N'BENEF GAMMA SARL'),
+             (1100204, N'BENEF DELTA SAS'), (1100205, N'BENEF EPSILON SARL'), (1100206, N'BENEF ZETA SAS'),
+             (1100207, N'BENEF ETA SARL'), (1100208, N'BENEF THETA SAS'), (1100209, N'BENEF IOTA SARL'),
+             (1100210, N'BENEF KAPPA SAS')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -107,15 +116,25 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'RA1')
 --   211 exclu de la nature SDBE (DILIGENCE_RCS_EXCLUE) -- jumeau 212, exclu de SDCA seulement, retenu ;
 --   213 a une diligence SDBE en cours d'etat relance 1 (> 0) -- jumeau 214, etat relance 0, retenu (et sa diligence est listee) ;
 --   215 radie, 216 EIRL, 217 en cessation -- jumeau 201.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '518002' + RIGHT(CAST(v.Id AS varchar(7)), 3), '', v.Nom, 'C', 0
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale'
 FROM (VALUES (1800201, N'RBE UN SAS'), (1800202, N'RBE DEUX SARL'), (1800203, N'RBE TROIS SAS'), (1800204, N'RBE QUATRE SCI'),
              (1800205, N'RBE CINQ SA'), (1800206, N'RBE SIX SAS'), (1800207, N'RBE SEPT SAS'), (1800208, N'RBE HUIT SAS'),
              (1800209, N'RBE NEUF SAS'), (1800210, N'RBE DIX SAS'), (1800211, N'RBE ONZE SAS'), (1800212, N'RBE DOUZE SAS'),
              (1800213, N'RBE TREIZE SAS'), (1800214, N'RBE QUATORZE SAS'), (1800215, N'RBE QUINZE SAS'), (1800216, N'RBE SEIZE SAS'),
              (1800217, N'RBE DIX-SEPT SAS')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '518002' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
+FROM (VALUES (1800201, N'RBE UN SAS'), (1800202, N'RBE DEUX SARL'), (1800203, N'RBE TROIS SAS'), (1800204, N'RBE QUATRE SCI'),
+             (1800205, N'RBE CINQ SA'), (1800206, N'RBE SIX SAS'), (1800207, N'RBE SEPT SAS'), (1800208, N'RBE HUIT SAS'),
+             (1800209, N'RBE NEUF SAS'), (1800210, N'RBE DIX SAS'), (1800211, N'RBE ONZE SAS'), (1800212, N'RBE DOUZE SAS'),
+             (1800213, N'RBE TREIZE SAS'), (1800214, N'RBE QUATORZE SAS'), (1800215, N'RBE QUINZE SAS'), (1800216, N'RBE SEIZE SAS'),
+             (1800217, N'RBE DIX-SEPT SAS')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -127,11 +146,11 @@ FROM (VALUES (1800201, 'B1', 0), (1800202, 'C1', 0), (1800203, 'A1', 0), (180020
              (1800207, 'B1', 0), (1800208, 'B1', 0), (1800209, 'B1', 0), (1800210, 'B1', 0), (1800211, 'B1', 0), (1800212, 'B1', 0),
              (1800213, 'B1', 0), (1800214, 'B1', 0), (1800215, 'B1', 0), (1800216, 'B1', 1), (1800217, 'B1', 0)) AS v (Id, TypeRcs, Eirl);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1800206, '1', NULL, NULL, 'Rue du Banc', '1000', 'BRUXELLES', 'BEL', NULL, NULL, 'C'),
-    (1800207, '2', NULL, NULL, 'Rue du Banc', '1200', 'GENEVE', 'CHE', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1800206, '1', NULL, NULL, 'Rue du Banc', '1000', 'BRUXELLES', 'BEL', NULL, NULL),
+    (1800207, '2', NULL, NULL, 'Rue du Banc', '1200', 'GENEVE', 'CHE', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 -- Les actions des deux diligences SDBE (213, 214).
 SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES

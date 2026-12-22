@@ -140,31 +140,38 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         INSERT INTO v2.MODE_EXPLOITATION VALUES ('D', 'EXPL_DIR', 'Exploitation directe'), ('L', 'LOC_GER', 'Location-gérance');
         INSERT INTO v2.FONCTION_DIRIGEANT VALUES ('PRPM', 'PREh', 'président'), ('ADM', 'ADMh', 'administrateur'), ('DG', 'DIRGENh', 'directeur général'), ('CCT', 'CACTITh', 'commissaire aux comptes titulaire');
         INSERT INTO v2.CODE_MENTION VALUES ('CAP', 'CAPITAL'), ('RJ', 'JUDICIAIRE'), ('DIV', NULL);
-        SET IDENTITY_INSERT rec.Adresse ON;
-        INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, BoitePostale, SuiteAdresse, Cedex, PreAdresse) VALUES
-            (1, '3', 'bis', 'R', 'Blanc Fontaine', '38000', 'GRENOBLE', 'FRA', '1', NULL, NULL, NULL, NULL),
-            (2, '9', NULL, 'R', 'Aimé Requet', '38000', 'GRENOBLE', 'FRA', '1', NULL, NULL, NULL, NULL),
-            (3, '1', NULL, 'PL', 'Bellecour', '69002', 'LYON', 'FRA', '1', '12', 'Bâtiment B', '.', 'Chez Durand'),
-            (4, '10', NULL, NULL, 'Downing Street', 'SW1A', 'LONDON', 'GBR', '1', NULL, NULL, NULL, NULL),
-            (5, '99', NULL, 'R', 'du mauvais choix', '38000', 'GRENOBLE', 'FRA', '1', NULL, NULL, NULL, NULL),
-            (6, '13', NULL, 'IMP', 'du Secret', '38000', 'GRENOBLE', 'FRA', '1', NULL, NULL, NULL, NULL),   -- occultée : jamais dans une réponse
-            (7, '55', NULL, 'R', 'de la Mogne', '38400', 'ST MARTIN D''HERES', 'FRA', '1', NULL, NULL, NULL, NULL);
-        SET IDENTITY_INSERT rec.Adresse OFF;
-        SET IDENTITY_INSERT rec.Entreprise ON;
-        INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-            (1, '908738420', 'PM', 'ANCIEN NOM', NULL, NULL, 'AS', 'C', 0), (2, '107492001', 'MME', 'HADDAD Lina', 'HADDAD', 'Lina', 'PP', 'C', 0),
-            (3, '392000111', 'PM', 'SECONDAIRE', NULL, NULL, 'AS', 'C', 0), (4, '439000222', 'PM', 'RADIEE', NULL, NULL, 'AS', 'C', 0),
-            (5, '500000005', 'MR', 'AGENT Paul', 'AGENT', 'Paul', 'PP', 'C', 0), (6, '600000006', 'PM', 'LIMITED', NULL, NULL, 'DE', 'C', 0),
-            (7, '', 'PM', 'SANS INSCRIT', NULL, NULL, NULL, 'C', 0);
-        SET IDENTITY_INSERT rec.Entreprise OFF;
+        INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('IMP'), ('PL'), ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+        INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA'), ('GBR')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+        SET IDENTITY_INSERT rcs.Adresse ON;
+        INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, SuiteAdresse, Cedex, PreAdresse) VALUES
+            (1, '3', 'bis', 'R', 'Blanc Fontaine', '38000', 'GRENOBLE', 'FRA', NULL, NULL, NULL, NULL),
+            (2, '9', NULL, 'R', 'Aimé Requet', '38000', 'GRENOBLE', 'FRA', NULL, NULL, NULL, NULL),
+            (3, '1', NULL, 'PL', 'Bellecour', '69002', 'LYON', 'FRA', '12', 'Bâtiment B', '.', 'Chez Durand'),
+            (4, '10', NULL, NULL, 'Downing Street', 'SW1A', 'LONDON', 'GBR', NULL, NULL, NULL, NULL),
+            (5, '99', NULL, 'R', 'du mauvais choix', '38000', 'GRENOBLE', 'FRA', NULL, NULL, NULL, NULL),
+            (6, '13', NULL, 'IMP', 'du Secret', '38000', 'GRENOBLE', 'FRA', NULL, NULL, NULL, NULL),   -- occultée : jamais dans une réponse
+            (7, '55', NULL, 'R', 'de la Mogne', '38400', 'ST MARTIN D''HERES', 'FRA', NULL, NULL, NULL, NULL);
+        SET IDENTITY_INSERT rcs.Adresse OFF;
+        INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('MME'), ('MR'), ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+        INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('AS'), ('DE'), ('PP')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO rcs.Personne (Id, Nature) VALUES (1, 'Morale'), (2, 'Physique'), (3, 'Morale'), (4, 'Morale'), (5, 'Physique'), (6, 'Morale'), (7, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique) VALUES
+            (1, 1, '908738420', 'PM', 'ANCIEN NOM', NULL, NULL, 'AS'), (2, 2, '107492001', 'MME', 'HADDAD Lina', 'HADDAD', 'Lina', 'PP'),
+            (3, 3, '392000111', 'PM', 'SECONDAIRE', NULL, NULL, 'AS'), (4, 4, '439000222', 'PM', 'RADIEE', NULL, NULL, 'AS'),
+            (5, 5, '500000005', 'MR', 'AGENT Paul', 'AGENT', 'Paul', 'PP'), (6, 6, '600000006', 'PM', 'LIMITED', NULL, NULL, 'DE'),
+            (7, 7, '', 'PM', 'SANS INSCRIT', NULL, NULL, NULL);
+        SET IDENTITY_INSERT rcs.Identite OFF;
         SET IDENTITY_INSERT rec.DossierRcs ON;
         INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, NumeroAnterieur, DateCessation, DateRadiation, MotifImmatriculation,
             ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
             AutoEntrepreneurRegularise)
             SELECT Id, Id, CASE Id WHEN 2 THEN 'A1' WHEN 3 THEN 'B2' WHEN 5 THEN 'AC' ELSE 'B1' END,
-                   CASE Id WHEN 2 THEN '2026A00002' WHEN 5 THEN '2015AC0005' ELSE '2022B0000' + CONVERT(varchar, Id) END, Siren, DATEADD(day, Id, '20220102'),
+                   CASE Id WHEN 2 THEN '2026A00002' WHEN 5 THEN '2015AC0005' ELSE '2022B0000' + CONVERT(varchar, Id) END, SirenDeclare, DATEADD(day, Id, '20220102'),
                    CASE Id WHEN 1 THEN '2019B00712' END, CASE Id WHEN 4 THEN '20240630' END, CASE Id WHEN 4 THEN '20250701' END, 'C', 0, 0, '20260507', '1', 'C', 0, 0, 0, 0, 0, 0, 0
-            FROM rec.Entreprise;
+            FROM rcs.Identite;
         SET IDENTITY_INSERT rec.DossierRcs OFF;
         UPDATE rec.DossierRcs SET Euid = 'FR9214.908738420', DatePremiereImmatriculation = '20150601' WHERE Id = 1;
         INSERT INTO v2.INSCRIT_PM (INSPM_ID_INSPM, INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_SIGLE, INSPM_FORME_JURIDIQUE_UTI) VALUES

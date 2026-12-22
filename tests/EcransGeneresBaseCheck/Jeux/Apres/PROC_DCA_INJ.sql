@@ -10,9 +10,12 @@
 --   - 1800613 « INJ NU SAS » a enjoindre, comme 1800605 (PROC_DCA_RELANCE.sql) : forme D18A, siege SPM (adresse 1800788), gerant GER18,
 --     relance 1 echue hier, exercice 2023 en retard.
 -- Le jumeau « Tarifer » (SDBE en T) : Jeux/Apres/PROC_DBE_INJ.sql et .gestes.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1800613, '518006613', '', N'INJ NU SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800613, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1800613, 1800613, '518006613', NULL, N'INJ NU SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -22,10 +25,10 @@ SET IDENTITY_INSERT rec.DossierRcs OFF;
 SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1800613, 1800613, NULL, 'SDCA', '1', '2', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1800788, '13', NULL, 'RUE', 'DU SIEGE NU', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1800788, '13', NULL, 'RUE', 'DU SIEGE NU', '80000', 'AMIENS', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_DATE_DISSOLUTION, INSPM_DENOMINATION_USAGE) VALUES (1800613, 'D18A', NULL, 'INJ NU');
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800788, 1800788, 1800613, 'SPM', 0);
 SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs, NatureDiligence, EtatDiligence, EtatRelance) VALUES (1800713, 1800613, 'SDCA', '1', '2'); SET IDENTITY_INSERT rcs.Diligence OFF;

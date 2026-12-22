@@ -8,8 +8,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// UN NUMÉRO QUI N'EST PAS CELUI D'UN DOSSIER RCS : la procédure collective, l'instance ou l'inscription qui le porte, et ce que sa page montre.
-/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rec.Entreprise, INSCRIPTION = rec.Inscription,
-/// CREANCE_END = rec.Creance, ADRESSE_BASE = rec.Adresse (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
+/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite, INSCRIPTION = rec.Inscription,
+/// CREANCE_END = rec.Creance, ADRESSE_BASE = rcs.Adresse (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
 /// Plan-000b8029, lot 6, 17/12/2026.
 ///
 /// SOURCE (ancien RIG ; RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier).
@@ -64,7 +64,7 @@ public static class LectureDossierJudiciaire
                p.PRCLL_DATE_ACTE, p.PRCLL_DATE_SOLUTION, p.PRCLL_DATE_CLOTURE, p.PRCLL_CODE_CLOTURE, p.PRCLL_ID_ADRBS,
                tp.R_TYPEPC_LIBELLE_ECRAN AS TypePc, so.R_CODESOLUTI_LIBELLE_ECRAN AS Solution, cl.R_CODECLOTUR_LIBELLE_ECRAN AS Cloture,
                ro.R_REGIMEPC_LIBELLE_ECRAN AS RegimeOuverture, rg.R_REGIMEPC_LIBELLE_ECRAN AS Regime, cj.Libelle AS Categorie,
-               ap.R_CODEACTEPR_LIBELLE_ECRAN AS ActeSaisine, s.NumeroGestion, COALESCE(s.Siren, e.Siren) AS Siren, {Designation} AS Designation
+               ap.R_CODEACTEPR_LIBELLE_ECRAN AS ActeSaisine, s.NumeroGestion, COALESCE(s.Siren, e.SirenDeclare) AS Siren, {Designation} AS Designation
         FROM v2.PROCEDURE_COLLECTIVE AS p
         LEFT JOIN v2.TYPE_PC AS tp ON tp.R_TYPEPC_VALEUR = p.PRCLL_TYPE_PC
         LEFT JOIN v2.CODE_SOLUTION AS so ON so.R_CODESOLUTI_VALEUR = p.PRCLL_CODE_SOLUTION
@@ -74,7 +74,7 @@ public static class LectureDossierJudiciaire
         LEFT JOIN ref.CategorieJuridique AS cj ON cj.Code = p.PRCLL_CATEGORIE_JURIDIQUE
         LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = p.PRCLL_CODE_ACTE_PROCE
         LEFT JOIN rec.DossierRcs AS s ON s.Id = p.PRCLL_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = COALESCE(s.IdEntreprise, p.PRCLL_ID_RPRTR)
+        LEFT JOIN rcs.Identite AS e ON e.Id = COALESCE(s.IdEntreprise, p.PRCLL_ID_RPRTR)
         WHERE p.PRCLL_ID_PRCLL = @id
         """;
 
@@ -116,7 +116,7 @@ public static class LectureDossierJudiciaire
         FROM v2.PARTIE AS pa
         LEFT JOIN v2.QUALIF_PARTIE AS qp ON qp.R_QUALIFPART_VALEUR = pa.PRT_QUALIF_PARTIE
         LEFT JOIN rec.DossierRcs AS s ON s.Id = pa.PRT_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE pa.PRT_ID_INSTN = @id
         ORDER BY pa.PRT_QUALIF_PARTIE, pa.PRT_NUM_ORDRE, pa.PRT_ID_PRT
         """;
@@ -166,14 +166,14 @@ public static class LectureDossierJudiciaire
         """;
 
     // Les débiteurs (DEBITEUR_END, Inscription.cs:521) et le dossier RCS de leur entreprise : le plus récent non radié, sinon le plus récent.
-    private const string RequeteDebiteurs = $"""
+    private static readonly string RequeteDebiteurs = $"""
         SELECT b.DBEND_ID_DBEND, COALESCE(NULLIF(LTRIM(RTRIM(b.DBEND_DENOMINATION)), ''), NULLIF(LTRIM(RTRIM(b.DBEND_DESIGNATION)), ''),
                                           LTRIM(RTRIM(CONCAT(b.DBEND_PATRONYME, ' ', b.DBEND_PRENOMS)))) AS Nom,
                b.DBEND_NUM_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
         FROM v2.DEBITEUR_END AS b
-        OUTER APPLY (SELECT TOP (1) d.* FROM rec.DossierRcs AS d WHERE d.IdEntreprise = b.DBEND_ID_RPRTR
+        OUTER APPLY (SELECT TOP (1) d.* FROM rec.DossierRcs AS d WHERE {PersonnesRcs.MemePersonne("d.IdEntreprise", "b.DBEND_ID_RPRTR")}
                      ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC) AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE b.DBEND_ID_INSCR = @id
         ORDER BY b.DBEND_NUM_ORDRE, b.DBEND_ID_DBEND
         """;

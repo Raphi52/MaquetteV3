@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Informations du dossier » : TOUTES les lignes rattachées à un dossier RCS dans les 31 tables de la fiche (Metier/InformationsDossier.cs).
 /// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, aux noms de Serveur/Recopie/FichesV3.cs ; les adresses,
-/// rec.Adresse (LectureDossier.AdressesAsync) ; les autres tables, v2.* telles quelles.
+/// rcs.Adresse (LectureDossier.AdressesAsync) ; les autres tables, v2.* telles quelles.
 ///
 /// CE QUI RATTACHE UNE TABLE AU DOSSIER (ancien RIG ; RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier). La liste entière est celle
 /// de la purge d'un dossier, une requête par table (D:\RigApplication\Source\Migration Infogreffe Informatique\DedalTools\DossierRCS.cs:70-166),

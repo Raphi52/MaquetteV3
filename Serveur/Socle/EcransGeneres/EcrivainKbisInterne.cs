@@ -42,7 +42,7 @@ internal sealed class EcrivainKbisInterne : IEcrivainEcran
         string numero, designation;
         await using (var r = await geste.LireAsync($"""
             SELECT s.NumeroGestion, {Designation} AS Designation FROM rec.DossierRcs AS s
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
             """, ct, new SqlParameter("@id", idDossier)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Dossier RCS introuvable dans la base du greffe ({id}).");

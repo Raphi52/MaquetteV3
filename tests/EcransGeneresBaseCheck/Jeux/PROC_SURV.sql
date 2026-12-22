@@ -94,14 +94,22 @@ IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SAS43')
     INSERT INTO ref.FormeJuridique (Code, DcaObligatoire) VALUES ('SAS43', '1');
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SCI43')
     INSERT INTO ref.FormeJuridique (Code, DcaObligatoire) VALUES ('SCI43', '0');
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant). Chaque dossier ecarte est le jumeau d'un dossier retenu sur UNE clause.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '5143' + RIGHT(CAST(v.Id AS varchar(7)), 5), '', v.Nom, 'C', 0 FROM (VALUES
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant). Chaque dossier ecarte est le jumeau d'un dossier retenu sur UNE clause.
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale' FROM (VALUES
     (1430401, N'AGREMENT UN SARL'), (1430402, N'AGREMENT DEUX SAS'), (1430403, N'AGREMENT TROIS SARL'), (1430404, N'AGREMENT QUATRE SAS'),
     (1430405, N'AGREMENT CINQ SARL'), (1430406, N'CAPITAUX UN SAS'), (1430407, N'CAPITAUX DEUX SAS'), (1430408, N'CAPITAUX TROIS SCI'),
     (1430409, N'CAPITAUX QUATRE SAS')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '5143' + RIGHT(CAST(v.Id AS varchar(7)), 5), v.Nom FROM (VALUES
+    (1430401, N'AGREMENT UN SARL'), (1430402, N'AGREMENT DEUX SAS'), (1430403, N'AGREMENT TROIS SARL'), (1430404, N'AGREMENT QUATRE SAS'),
+    (1430405, N'AGREMENT CINQ SARL'), (1430406, N'CAPITAUX UN SAS'), (1430407, N'CAPITAUX DEUX SAS'), (1430408, N'CAPITAUX TROIS SCI'),
+    (1430409, N'CAPITAUX QUATRE SAS')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

@@ -180,21 +180,26 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
     (3203403, ''21-44'', ''24-44'', ''20240501'', ''R-201'', 5), (3203404, ''24-44'', ''26-44'', ''20260302'', ''R-201'', 6);
 
 -- Les adresses : le siege actuel, le domicile des dirigeants.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (3201501, ''1'', ''R'', ''de l''''Ancien Siège'', ''38000'', ''GRENOBLE'', ''FRA'', ''1''),
-    (3201502, ''3'', NULL, ''place des Dirigeants'', ''38100'', ''GRENOBLE'', ''FRA'', ''1''),
-    (3201503, ''7'', ''AV'', ''des Liquidations'', ''38000'', ''GRENOBLE'', ''FRA'', ''1''),
-    (3201504, ''9'', ''R'', ''du Gérant'', ''38100'', ''GRENOBLE'', ''FRA'', ''1'');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (3201501, ''1'', ''R'', ''de l''''Ancien Siège'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (3201502, ''3'', NULL, ''place des Dirigeants'', ''38100'', ''GRENOBLE'', ''FRA''),
+    (3201503, ''7'', ''AV'', ''des Liquidations'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (3201504, ''9'', ''R'', ''du Gérant'', ''38100'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 
 -- Les dossiers : 3201001 (B1, modifie) et 3201002 (B2, refuse).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-    (3201001, 3201501, ''320100106'', ''PM'', N''MB1 ALPHA DISTRIBUTION'', ''SAS'', ''3'', 0),
-    (3201002, 3201501, ''320100205'', ''PM'', N''MB1 BETA SECONDAIRE'', ''SAS'', ''3'', 0),
-    (3200901, 3201503, ''320090108'', ''PM'', N''MB1 DELTA SERVICES'', ''SARL'', ''3'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SARL''), (''SAS'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3201001, ''Morale''), (3201002, ''Morale''), (3200901, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+    (3201001, 3201001, 3201501, ''320100106'', ''PM'', N''MB1 ALPHA DISTRIBUTION'', ''SAS''),
+    (3201002, 3201002, 3201501, ''320100205'', ''PM'', N''MB1 BETA SECONDAIRE'', ''SAS''),
+    (3200901, 3200901, 3201503, ''320090108'', ''PM'', N''MB1 DELTA SERVICES'', ''SARL'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
@@ -236,15 +241,20 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 UPDATE v2.CODE_EVENEMENT_RCS SET R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE = CASE R_CODEEVENEM_VALEUR WHEN ''CAPI'' THEN 1 ELSE 0 END
 WHERE R_CODEEVENEM_VALEUR IN (''DSTE'', ''TSSEP'', ''CAPI'', ''DOMID'', ''CESM'', ''DISS'', ''DENO'');
 -- Les dossiers 3200921 (BODACC_PUBLIER 6) et 3200931 (BODACC_PUBLIER 0) : siege et etablissement principal ouverts (une CESM en ferme un).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (3201505, ''15'', ''R'', ''des Associés'', ''38100'', ''GRENOBLE'', ''FRA'', ''1'');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-    (3200921, 3201505, ''320092109'', ''PM'', N''MB1 EPSILON UNIPERSONNELLE'', ''SARL'', ''3'', 0),
-    (3200931, 3201505, ''320093107'', ''PM'', N''MB1 ZETA NON PUBLIEE'', ''SAS'', ''3'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (3201505, ''15'', ''R'', ''des Associés'', ''38100'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SARL''), (''SAS'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3200921, ''Morale''), (3200931, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+    (3200921, 3200921, 3201505, ''320092109'', ''PM'', N''MB1 EPSILON UNIPERSONNELLE'', ''SARL''),
+    (3200931, 3200931, 3201505, ''320093107'', ''PM'', N''MB1 ZETA NON PUBLIEE'', ''SAS'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES

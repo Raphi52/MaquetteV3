@@ -252,8 +252,8 @@ public static partial class EcritureCommandesWeb
         if (nonInscrit && (await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct)).Count == 0) return (null, CibleDisparue);
         await using (var r = await geste.LireAsync($"""
             SELECT d.NumeroGestion, d.IdEntreprise, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, '') AS Denomination,
-                   ISNULL(NULLIF(e.Siren, ''), ISNULL(d.Siren, '')) AS Siren
-            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                   ISNULL(NULLIF(e.SirenDeclare, ''), ISNULL(d.Siren, '')) AS Siren
+            FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idCible)))
         {
             if (!await r.ReadAsync(ct)) return (null, CibleDisparue);

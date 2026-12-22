@@ -1,6 +1,6 @@
 -- Jeu de LecteurReprisePm / EcrivainReprisePm (« Reprise d'une personne morale », PROC_REPRIPM), lot 35 du plan-0b5d53ce. Identifiants
 -- 23007xx, numeros de gestion « 2018B7xxxx ». Ce qui est retenu ou ecarte, et pourquoi : PROC_REPRIPM.attendu, .recherches et .gestes.
--- Les dossiers : rec.Entreprise et rec.DossierRcs (meme identifiant), comme PROC_XEX.sql ; les demandes : v2.DEMANDE du banc, aux colonnes
+-- Les dossiers : rcs.Identite et rec.DossierRcs (meme identifiant), comme PROC_XEX.sql ; les demandes : v2.DEMANDE du banc, aux colonnes
 -- que la V2 y ecrit (RIG_DEV, lu le 07/12/2026 : DMND_CODE_PROSS 'REPRIPM', etats Q a valider, V validee).
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NOM') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NOM varchar(255) NULL;
 IF COL_LENGTH('v2.DEMANDE', 'DMND_NUM_INDICATIF') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_NUM_INDICATIF varchar(14) NULL;
@@ -13,14 +13,17 @@ IF COL_LENGTH('v2.DEMANDE', 'DMND_DATE_MODIFICATION') IS NULL ALTER TABLE v2.DEM
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_RECTO_VERSO') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_RECTO_VERSO bit NOT NULL DEFAULT 0;
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_DIFFERE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_DIFFERE bit NOT NULL DEFAULT 0;
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_IMP_BAC') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_IMP_BAC varchar(10) NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2300701, '523007010', '', N'REPRISE ALPHA SARL', 'C', 0), (2300702, '523007020', '', N'REPRISE BETA SAS', 'C', 0),
-    (2300703, '523007030', '', N'REPRISE GAMMA SARL', 'C', 0), (2300704, '523007040', '', N'REPRISE DELTA SCI', 'C', 0),
-    (2300705, '523007050', '', N'REPRISE EPSILON SAS', 'C', 0),
-    (2300706, '523007060', '', N'REPRISE ZETA SAS', 'C', 0),
-    (2300707, '523007070', '', N'REPRISE ETA SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2300701, 'Morale'), (2300702, 'Morale'), (2300703, 'Morale'), (2300704, 'Morale'), (2300705, 'Morale'), (2300706, 'Morale'), (2300707, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2300701, 2300701, '523007010', NULL, N'REPRISE ALPHA SARL'), (2300702, 2300702, '523007020', NULL, N'REPRISE BETA SAS'),
+    (2300703, 2300703, '523007030', NULL, N'REPRISE GAMMA SARL'), (2300704, 2300704, '523007040', NULL, N'REPRISE DELTA SCI'),
+    (2300705, 2300705, '523007050', NULL, N'REPRISE EPSILON SAS'),
+    (2300706, 2300706, '523007060', NULL, N'REPRISE ZETA SAS'),
+    (2300707, 2300707, '523007070', NULL, N'REPRISE ETA SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

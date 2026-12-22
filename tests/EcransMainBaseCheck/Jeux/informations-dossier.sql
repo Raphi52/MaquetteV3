@@ -191,19 +191,25 @@ INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'Rue');
 
 -- ============================================================ 3. LES LIGNES
 -- Dossier 1 : une societe. Dossier 2 : une personne physique. Dossier 3 : rien dans aucune table. Dossier 4 : l'autre societe, dont rien ne passe au 1.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, FormateePourMediapost) VALUES
-    (1, '3', 'R', 'Moyrand', '38100', 'GRENOBLE', 'FRA', 'C', 0), (2, '10', 'R', 'du Stade', '38000', 'GRENOBLE', 'FRA', 'C', 0);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1, '804054021', 'PM', 'BANC FOOT', 'C', 0), (2, '107492001', 'MME', 'BENALI Lina', 'C', 0), (3, '', 'PM', 'SANS RIEN', 'C', 0), (4, '392000111', 'PM', 'AUTRE SOCIETE', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (1, '3', 'R', 'Moyrand', '38100', 'GRENOBLE', 'FRA'), (2, '10', 'R', 'du Stade', '38000', 'GRENOBLE', 'FRA');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('MME'), ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1, 'Morale'), (2, 'Morale'), (3, 'Morale'), (4, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1, 1, '804054021', 'PM', 'BANC FOOT'), (2, 2, '107492001', 'MME', 'BENALI Lina'), (3, 3, '', 'PM', 'SANS RIEN'), (4, 4, '392000111', 'PM', 'AUTRE SOCIETE');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo,
     InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-    SELECT Id, Id, CASE Id WHEN 2 THEN 'A1' ELSE 'B1' END, CASE Id WHEN 2 THEN '2026A00002' ELSE '2014B0000' + CONVERT(varchar, Id) END, Siren, '20140812', 'Z', 0, 0, '20260507', '1', 'C',
-           0, 0, 0, 0, CASE Id WHEN 2 THEN 1 ELSE 0 END, 0, 0 FROM rec.Entreprise;
+    SELECT Id, Id, CASE Id WHEN 2 THEN 'A1' ELSE 'B1' END, CASE Id WHEN 2 THEN '2026A00002' ELSE '2014B0000' + CONVERT(varchar, Id) END, SirenDeclare, '20140812', 'Z', 0, 0, '20260507', '1', 'C',
+           0, 0, 0, 0, CASE Id WHEN 2 THEN 1 ELSE 0 END, 0, 0 FROM rcs.Identite;
 SET IDENTITY_INSERT rec.DossierRcs OFF;
 
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_INSPM, INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE, INSPM_SIGLE, INSPM_FORME_JURIDIQUE_UTI, INSPM_ASSOCIE_UNIQUE, INSPM_DUREE, INSPM_CLOTURE_STATUTAIRE) VALUES

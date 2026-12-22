@@ -259,7 +259,7 @@ internal sealed class LecteurOrdonnancesTresor : IRechercheEcran
             FROM v2.VENTILATION AS ve INNER JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = ve.VENTI_ID_PYEUR
             INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = ve.VENTI_ID_ENCMT
             WHERE py.PYEUR_ABREGE = 'TPG' {(globale ? "" : "AND ve.VENTI_DATE_DEMANDE_TPG IS NULL")} GROUP BY ve.VENTI_ID_CLIEN) AS v ON v.Client = c.Id
-        LEFT JOIN rec.Entreprise AS en ON en.Id = p.PRCLL_ID_RPRTR
+        LEFT JOIN rcs.Identite AS en ON en.Id = p.PRCLL_ID_RPRTR
         WHERE c.EstComptePc = 1 AND ((f.Client IS NOT NULL AND c.Statut = 'A') OR (v.Client IS NOT NULL AND c.Statut <> 'S')) {filtres}
         ORDER BY c.Abrege, p.PRCLL_ID_PRCLL
         """;

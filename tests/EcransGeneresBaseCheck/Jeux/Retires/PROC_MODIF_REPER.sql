@@ -56,7 +56,8 @@ INSERT INTO v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR, R_MODEPRESEN_SAISIE_REPRE
 -- utilisable), deja posees par PROC_BE.sql.
 EXEC sp_executesql N'
 INSERT INTO v2.EDITION_JUGEMENT (R_EDITIONJUG_VALEUR, R_EDITIONJUG_UTILISABLE_SAISIE) VALUES (''D'', 1), (''E'', 1);
-INSERT INTO ref.FormeJuridique (Code, EstActif) VALUES (''RL'', 1), (''SARL'', 0);
+UPDATE ref.FormeJuridique SET EstActif = CASE Code WHEN ''RL'' THEN 1 ELSE 0 END WHERE Code IN (''RL'', ''SARL'');
+INSERT INTO ref.FormeJuridique (Code, EstActif) SELECT v.c, v.a FROM (VALUES (''RL'', 1), (''SARL'', 0)) AS v (c, a) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
 INSERT INTO ref.Nationalite (Code, EstActif)
     SELECT v.Valeur, v.Saisie FROM (VALUES (''FRA'', 1), (''ZZZ'', 0)) AS v (Valeur, Saisie)
     WHERE NOT EXISTS (SELECT 1 FROM ref.Nationalite AS n WHERE n.Code = v.Valeur);';

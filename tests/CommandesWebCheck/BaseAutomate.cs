@@ -201,18 +201,23 @@ internal static partial class BancAutomate
 
         // Les dossiers : ALPHA seul a son SIREN (rapprochement direct) ; deux GAMMA a la meme raison sociale ; DELTA en procedure collective.
         await Sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES
-                (3190801, '1', 'RUE', 'DU SIEGE ALPHA', '13520', 'PARADOU', 'C'), (3190803, '3', 'RUE', 'DU SIEGE GAMMA', '13520', 'PARADOU', 'C'),
-                (3190804, '4', 'RUE', 'DU SIEGE GAMMA BIS', '13520', 'PARADOU', 'C'), (3190805, '5', 'RUE', 'DU SIEGE DELTA', '13520', 'PARADOU', 'C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire, IdAdresse) VALUES
-                (3190001, '419000001', '', 'ALPHA AUTOMATE SARL', 'RL', 'C', 0, 3190801),
-                (3190003, '419000003', '', 'GAMMA AUTOMATE SARL', 'RL', 'C', 0, 3190803),
-                (3190004, '419000004', '', 'GAMMA AUTOMATE SAS', 'ZZ', 'C', 0, 3190804),
-                (3190005, '419000005', '', 'DELTA AUTOMATE SA', 'SA', 'C', 0, 3190805);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES
+                (3190801, '1', 'RUE', 'DU SIEGE ALPHA', '13520', 'PARADOU'), (3190803, '3', 'RUE', 'DU SIEGE GAMMA', '13520', 'PARADOU'),
+                (3190804, '4', 'RUE', 'DU SIEGE GAMMA BIS', '13520', 'PARADOU'), (3190805, '5', 'RUE', 'DU SIEGE DELTA', '13520', 'PARADOU');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('RL'), ('SA'), ('ZZ')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3190001, 'Morale'), (3190003, 'Morale'), (3190004, 'Morale'), (3190005, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse) VALUES
+                (3190001, 3190001, '419000001', NULL, 'ALPHA AUTOMATE SARL', 'RL', 3190801),
+                (3190003, 3190003, '419000003', NULL, 'GAMMA AUTOMATE SARL', 'RL', 3190803),
+                (3190004, 3190004, '419000004', NULL, 'GAMMA AUTOMATE SAS', 'ZZ', 3190804),
+                (3190005, 3190005, '419000005', NULL, 'DELTA AUTOMATE SA', 'SA', 3190805);
+            SET IDENTITY_INSERT rcs.Identite OFF;
             SET IDENTITY_INSERT rec.DossierRcs ON;
             INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
                 ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -345,11 +350,13 @@ internal static partial class BancAutomate
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
         await Sql("""
             -- Le siège de BaseDecisions.cs:255-258 réserve 3190806.
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT rec.Adresse (Id,NumeroVoie,TypeVoie,NomVoie,CodePostal,Localite,CodeInsee,Pays,EtatInfo) VALUES
-                (3190901,'3','R','DE LA LIBERTÉ','38000','GRENOBLE','38185','FRA','1'),
-                (3190902,'4','R','DE LA LIBÉRATION','38000','GRENOBLE','38185','FRA','1');
-            SET IDENTITY_INSERT rec.Adresse OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, CodeInsee, Pays) VALUES
+                (3190901, '3', 'R', 'DE LA LIBERTÉ', '38000', 'GRENOBLE', '38185', 'FRA'),
+                (3190902, '4', 'R', 'DE LA LIBÉRATION', '38000', 'GRENOBLE', '38185', 'FRA');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
             """);
         var vueAgent = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
         try
@@ -609,9 +616,9 @@ internal static partial class BancAutomate
                    && parNumero?.Propositions is [{ Cle: "D3190005" }] && parVille?.Propositions.Length == 2,
                 $"propositions : l'agent tape un nom, un SIREN ou un nom et une ville, tout le greffe repond ({Dites(tapee)} / {Dites(parNumero)} / {Dites(parVille)})");
             // Une ville qui porte le mot tape ne passe pas devant un NOM qui le porte (« fontaine » : 279 dossiers a Fontaine sur la copie de dev).
-            await Sql("UPDATE rec.Adresse SET Localite = 'DELTAVILLE' WHERE Id = 3190801");
+            await Sql("UPDATE rcs.Adresse SET Localite = 'DELTAVILLE' WHERE Id = 3190801");
             var nomAvantVille = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Proposer", V("delta"))).Panneau?.Rapprochement;
-            await Sql("UPDATE rec.Adresse SET Localite = 'PARADOU' WHERE Id = 3190801");
+            await Sql("UPDATE rcs.Adresse SET Localite = 'PARADOU' WHERE Id = 3190801");
             Exiger(nomAvantVille?.Propositions is [{ Cle: "D3190005" }, { Cle: "D3190001" }], $"propositions : le nom passe avant la ville ({Dites(nomAvantVille)})");
             var comparee = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Comparer", V("D3190005"))).Panneau?.Rapprochement;
             Exiger(comparee is { ARetenue: false, TexteDossier: "", Face: { Dossier.Cle: "D3190005", LienSiren: "different", Conseil: "SIREN différent : sans doute une autre société." } },
@@ -725,7 +732,7 @@ internal static partial class BancAutomate
             IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9311') INSERT INTO ref.Greffe (Code) VALUES ('9311');
             INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('9311', '9311');
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13001','PARADOU','PARADOU','13520','9311',0);
-            UPDATE rec.Adresse SET Pays='FRA' WHERE Id=3190801;
+            UPDATE rcs.Adresse SET Pays='FRA' WHERE Id=3190801;
             INSERT INTO v2.ETABLISSEMENT VALUES (10,3190001,NULL,'SPM',0,3190801);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_1_IMP', 'Certificat de non faillite');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau et signature', 'SceauSignature');

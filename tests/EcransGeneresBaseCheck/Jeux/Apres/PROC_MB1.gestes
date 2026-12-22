@@ -71,10 +71,10 @@ contient: évènement TSSEP (nouveau siège 12 AV du Nouveau Siège, 38100 GRENO
 contient: annonce BODACC B0003 à envoyer.
 controle: SELECT CONCAT(EVNRC_CODE_EVENEMENT_RCS, '|', EVNRC_TEXTE_EVENEMENT) FROM v2.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC = 3201002 => TSSEP|Transfert siège social et établissement principal du 20/11/2026
 controle: SELECT STRING_AGG(CONCAT(ETBLS_TYPE_ADRESSE, '|', ETBLS_SUPPRIME, '|', ETBLS_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT WHERE ETBLS_ID_ETBLS IN (3201001, 3201002) => ASM|1|100001,AEPM|1|100001
-controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_NIC, '|', e.ETBLS_NUM_ORDRE, '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rec.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_ACTRC = 3201002 => SPM|00025|1|du Nouveau Siège,EPM|00025|1|du Nouveau Siège
+controle: SELECT STRING_AGG(CONCAT(e.ETBLS_TYPE_ADRESSE, '|', e.ETBLS_NIC, '|', e.ETBLS_NUM_ORDRE, '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.ETBLS_ID_ETBLS) FROM v2.ETABLISSEMENT AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBLS_ID_ADRBS WHERE e.ETBLS_ID_ACTRC = 3201002 => SPM|00025|1|du Nouveau Siège,EPM|00025|1|du Nouveau Siège
 controle: SELECT COUNT(*) FROM v2.ETABLISSEMENT AS e JOIN v2.ACTIVITE AS t ON t.ACTVT_ID_ACTVT = e.ETBLS_ID_ACTVT WHERE e.ETBLS_ID_ACTRC = 3201002 AND e.ETBLS_ID_ACTVT <> 3201001 AND t.ACTVT_ACTIVITE_DECLAREE = 'Commerce de gros de fournitures' => 1
 controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001002' => 26-RCMPM,26-44,833,26-52
-controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', d.NomVoie) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN rec.Adresse AS d ON d.Id = x.BDCRCX_ID_ADRBS_SP WHERE a.Id = 3201002 => Nouveau siège.|du Nouveau Siège
+controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', d.NomVoie) FROM rec.ActionRegistre AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN rcs.Adresse AS d ON d.Id = x.BDCRCX_ID_ADRBS_SP WHERE a.Id = 3201002 => Nouveau siège.|du Nouveau Siège
 ---
 # CAPI (D2632001003, guichet, sans action : un numéro d'arrivée RA1 est donné) : le capital passe de 10 000 à 25 000 EUR. Comme la CAPI
 # D2605101633 de RIG_DEV (action 1543005) : v2.CAPITAL modifié sur place, l'annonce « Modification du capital. » avec le nouveau capital.
@@ -153,6 +153,25 @@ controle: SELECT DMND_ETAT_DEMANDE FROM v2.DEMANDE WHERE DMND_ID_DMND = 3201010 
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,ARECLARET_33_IMP:2,FACT_3_IMP:8,ILRARRET_1_IMP:7
 controle: SELECT COUNT(*) FROM v2.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND = 3201010 AND EVNAT_TYPE_EVENEMENT = 'RETOURNER' => 1
 ---
+# Lot 17 du plan-ed72ac5b (22/12/2026) : un type de voie hors de sa liste. RIG v2 l'acceptait ; la base de la V3 l'interdit (FK_Adresse_TypeVoie), l'écran
+# le dit au lieu de tomber en erreur. Son jumeau accepté est le bloc suivant (« BD »), mêmes valeurs sinon.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632000911
+valeur: Adresse d'un dirigeant › Adresse d'un dirigeant (DOMID) = true
+valeur: Passage CFE › Centre de formalités = Chambre de commerce
+valeur: Passage CFE › Type de liasse = M3 — modification des dirigeants
+valeur: Évènements › Date d'effet = 2026-11-28
+valeur: Adresse d'un dirigeant › Dirigeant = PRPM ; Martin
+valeur: Adresse d'un dirigeant › N° de voie = 14
+valeur: Adresse d'un dirigeant › Type de voie = ZZZ
+valeur: Adresse d'un dirigeant › Voie = des Déménagés
+valeur: Adresse d'un dirigeant › Code postal = 38000
+valeur: Adresse d'un dirigeant › Commune = Grenoble
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: refuse
+message: « ZZZ » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard).
+erreur: Adresse d'un dirigeant › Type de voie = « ZZZ » n'est pas un type de voie de la liste (R pour rue, AV pour avenue, BD pour boulevard).
+---
 # LOT 44 -- DOMID (D2632000911, guichet, sans action) : MARTIN Paul André (PRPM) déménage au 14 boulevard des Déménagés 38000 GRENOBLE. Comme
 # la DOMID D2608201517 de RIG_DEV (action 1549633) : un évènement DOMID (pas objet du dépôt), sa mention (Kbis 0, historique 1), la ligne du
 # dirigeant modifiée sur place (« M », la nouvelle adresse, la date d'effet, l'action ; dirigeant 365654), pas de dépôt d'actes ni d'annonce
@@ -183,7 +202,7 @@ controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', RIGHT(DMND_LES_NUMEROS, 1)) FROM
 controle: SELECT CONCAT(p.PSSGC_CFE, '|', p.PSSGC_ETAT_CFE, '|', p.PSSGC_TYPE_LIASSE_CFE, '|', CAST(p.PSSGC_EMISSION_EDI AS int), '|', CAST(p.PSSGC_DIRECT AS int), '|[', p.PSSGC_NUM_LIAISON, ']|', COALESCE(CAST(p.PSSGC_ID_INFCF AS varchar(10)), 'sans info CFE'), '|[', ISNULL(d.DMND_NUM_LIAISON, ''), ']') FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.PASSAGE_CFE AS p ON p.PSSGC_ID_PSSCF = a.IdPassageCfe WHERE d.DMND_ID_DMND = 3200911 => C|0|M3|0|0|[]|sans info CFE|[]
 controle: SELECT CONCAT(e.EVNRC_CODE_EVENEMENT_RCS, '|', CAST(e.EVNRC_OBJET_DEPOT AS int), '|', e.EVNRC_TEXTE_EVENEMENT) FROM v2.DEMANDE AS d JOIN v2.EVENEMENT_RCS AS e ON e.EVNRC_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200911 => DOMID|0|Modification adresse personnelle dirigeant du 28/11/2026
 controle: SELECT CONCAT(m.MNTOB_CODE_MENTION, '|', CAST(m.MNTOB_DIFFUSABLE AS int), '|', CAST(m.MNTOB_DIFFUSABLE_HISTO AS int)) FROM v2.DEMANDE AS d JOIN v2.MENTION_OBSERVATION AS m ON m.MNTOB_ID_ACTRC = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200911 => DOMID|0|1
-controle: SELECT CONCAT(g.DRGNT_MODIF_DIRIGEANT_CFE, '|', CAST(g.DRGNT_SUPPRIME AS int), '|', g.DRGNT_NUM_ORDRE, '|', CONVERT(varchar(10), g.DRGNT_DATE_EFFET_MODIF, 103), '|', CONCAT_WS(' ', a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite), '|', CASE WHEN g.DRGNT_ID_ACTRC = d.DMND_ID_ACTRC THEN 'action de la demande' ELSE 'autre action' END) FROM v2.DIRIGEANT AS g JOIN rec.Adresse AS a ON a.Id = g.DRGNT_ID_ADRBS JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = 3200911 WHERE g.DRGNT_ID_DRGNT = 3201001 => M|0|1|28/11/2026|14 BD des Déménagés 38000 GRENOBLE|action de la demande
+controle: SELECT CONCAT(g.DRGNT_MODIF_DIRIGEANT_CFE, '|', CAST(g.DRGNT_SUPPRIME AS int), '|', g.DRGNT_NUM_ORDRE, '|', CONVERT(varchar(10), g.DRGNT_DATE_EFFET_MODIF, 103), '|', CONCAT_WS(' ', a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite), '|', CASE WHEN g.DRGNT_ID_ACTRC = d.DMND_ID_ACTRC THEN 'action de la demande' ELSE 'autre action' END) FROM v2.DIRIGEANT AS g JOIN rcs.Adresse AS a ON a.Id = g.DRGNT_ID_ADRBS JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = 3200911 WHERE g.DRGNT_ID_DRGNT = 3201001 => M|0|1|28/11/2026|14 BD des Déménagés 38000 GRENOBLE|action de la demande
 controle: SELECT CONCAT(COALESCE(CAST(a.IdDepot AS varchar(20)), 'sans dépôt'), '|', COALESCE(CAST(a.IdAnnonceBodacc AS varchar(20)), 'sans annonce')) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_ID_DMND = 3200911 => sans dépôt|sans annonce
 controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000911' => 26-RCMPM,26-44
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200911 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3
@@ -270,7 +289,8 @@ controle: SELECT CONCAT(i.INSRC_TYPE_INS_RCS, '|', p.DPTRC_CATEGORIE_DEPOT, '|',
 # description = le libellé développé de la pièce (DASU et ses deux blancs de fin), suivi de « du <date> » quand l'acte est daté.
 controle: SELECT STRING_AGG(CONCAT(ad.ACTDP_NUM_ORDRE, ':', ad.ACTDP_ABREGE_PIECE, ':', ad.ACTDP_NOMBRE, ':', ISNULL(CONVERT(varchar(10), ad.ACTDP_DATE, 23), 'sans date'), ':', CAST(ad.ACTDP_COMMANDABLE AS int), ':[', ad.ACTDP_DESCRIPTION, ']'), ',') WITHIN GROUP (ORDER BY ad.ACTDP_NUM_ORDRE) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = a.IdDepot WHERE d.DMND_ID_DMND = 3200913 => 1:STMJ:1:sans date:1:[Statuts mis à jour],2:DASU:1:2025-09-08:1:[Décision(s) de l'associé unique   du 08/09/2025]
 controle: SELECT CONCAT(INSPM_DENOMINATION_USAGE, '|', INSPM_DENOMINATION_USAGE_ANC, '|', INSPM_FORME_JURIDIQUE_UTI) FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 3201001 => ALPHA DISTRIBUTION GROUPE|MB1 ALPHA DISTRIBUTION|SAS
-controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique) FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = 3201001 => ALPHA DISTRIBUTION GROUPE|SAS
+controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique) FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = 3201001 => ALPHA DISTRIBUTION GROUPE|SAS
+controle: SELECT STRING_AGG(CONCAT(CONVERT(int, i.EstCourante), ':', CASE WHEN i.Denomination = 'ALPHA DISTRIBUTION GROUPE' THEN 'nouveau nom' ELSE 'ancien nom garde' END, ':', CASE WHEN i.Id = d.IdEntreprise THEN 'dossier' ELSE '-' END), ' | ') WITHIN GROUP (ORDER BY i.Id) FROM rec.DossierRcs AS d JOIN rcs.Identite AS c ON c.Id = d.IdEntreprise JOIN rcs.Identite AS i ON i.IdPersonne = c.IdPersonne WHERE d.Id = 3201001 => 0:ancien nom garde:- | 1:nouveau nom:dossier
 controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_COMMENTAIRE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000913' => 26-RCMPM:MB1 ALPHA DISTRIBUTION,26-44:,833:,26-52:
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200913 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', COALESCE(CAST(x.BDCRCX_MONTANT AS varchar(20)), 'sans capital'), '|', COALESCE(CAST(x.BDCRCX_ID_ADRBS_SP AS varchar(20)), 'sans siège'), '|', (SELECT COUNT(*) FROM v2.BODACC_RCS_XML_DET AS t WHERE t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX)) FROM v2.DEMANDE AS d JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.DMND_ID_DMND = 3200913 => B0003|Modification de la dénomination.|ALPHA DISTRIBUTION GROUPE|SAS|sans capital|sans siège|0

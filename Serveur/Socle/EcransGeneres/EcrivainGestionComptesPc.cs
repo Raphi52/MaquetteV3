@@ -183,7 +183,7 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
             else f.Ajouter("py.PYEUR_ABREGE = @tiers", ("@tiers", tiers.ToUpperInvariant()));
         }
         if (recherche.Critere(CritereSiren)?.Trim() is { Length: > 0 } siren)
-            f.Ajouter("p.PRCLL_ID_RPRTR IN (SELECT Id FROM rec.Entreprise WHERE Siren LIKE @siren)", ("@siren", FormeLigne.Contient(siren)));
+            f.Ajouter("p.PRCLL_ID_RPRTR IN (SELECT Id FROM rcs.Identite WHERE SirenDeclare LIKE @siren)", ("@siren", FormeLigne.Contient(siren)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
             f.Ajouter("(c.Abrege LIKE @texte OR c.Nom LIKE @texte OR p.PRCLL_NUM_PC LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
         var bornes = new List<string>();

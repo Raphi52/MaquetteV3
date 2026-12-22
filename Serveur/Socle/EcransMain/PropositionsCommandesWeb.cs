@@ -42,7 +42,7 @@ public static class PropositionsCommandesWeb
     private static string Lues(int nonInscrit, string fiches, string adresse) => $"""
         SELECT {nonInscrit} AS NonInscrit, s.Id, s.Siren, REPLACE(ISNULL(s.NumeroGestion, ''), ' ', '') AS Gestion, {LectureEntreprisesRequi.Nom} AS Designation,
                a.Localite, CASE WHEN s.DateRadiation IS NULL THEN 0 ELSE 1 END AS Radie
-        FROM {fiches} AS s JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise LEFT JOIN rec.Adresse AS a ON a.Id = {adresse}
+        FROM {fiches} AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise LEFT JOIN rcs.Adresse AS a ON a.Id = {adresse}
         """;
 
     /// <summary>Les dossiers RCS et, quand la base en porte, les non-inscrits.</summary>

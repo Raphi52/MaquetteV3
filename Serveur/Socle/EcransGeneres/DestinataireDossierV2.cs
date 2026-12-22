@@ -26,7 +26,7 @@ internal static class DestinataireDossierV2
     /// (« signalé à l'écran mais reste éditable », FT 15679, PROC_RSURV.cs:384-385).</summary>
     internal sealed record Destinataire(string Designation, string Bloc);
 
-    /// <summary>L'adresse (rec.Adresse) de l'etablissement referent du dossier <paramref name="idDossier"/> ; null sans etablissement adresse.</summary>
+    /// <summary>L'adresse (rcs.Adresse) de l'etablissement referent du dossier <paramref name="idDossier"/> ; null sans etablissement adresse.</summary>
     internal static async Task<int?> AdresseReferentAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
         => (await ReferentAsync(geste, idDossier, ct))?.IdAdresse;
 
@@ -44,7 +44,7 @@ internal static class DestinataireDossierV2
         bool pm;
         await using (var r = await geste.LireAsync("""
             SELECT s.TypeRcs, CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END AS Pm
-            FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -91,14 +91,14 @@ internal static class DestinataireDossierV2
                 WHERE pm.INSPM_ID_DSRCS = @d
                 """, ct, new SqlParameter("@d", idDossier)))
                 if (await f.ReadAsync(ct) && !f.IsDBNull(0)) formeEtrangere = f.GetValue(0).ToString();
-        var pays = await DemandeClotureeV2.ColonneAsync(geste, "rec.Adresse", "Pays", ct);
+        var pays = await DemandeClotureeV2.ColonneAsync(geste, "rcs.Adresse", "Pays", ct);
         var greffe = await DemandeClotureeV2.ColonneAsync(geste, "v2.ETABLISSEMENT", "ETBLS_CODE_GREFFE", ct);
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) et.ETBLS_ID_ADRBS, et.ETBLS_ID_ETBLS,
                    CASE WHEN {(pays ? "a.Id IS NOT NULL AND ISNULL(a.Pays, '') <> 'FRA'" : "1 = 0")} THEN 1
                         WHEN {(greffe ? "et.ETBLS_CODE_GREFFE = '9999'" : "1 = 0")} THEN 1 ELSE 0 END AS HorsFrance
             FROM v2.ETABLISSEMENT AS et
-            LEFT JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
+            LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
             WHERE et.ETBLS_ID_DSRCS = @d AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND et.ETBLS_SUPPRIME = 0 ORDER BY et.ETBLS_ID_ETBLS
             """, ct, new SqlParameter("@d", idDossier));
         int? idAdresse = null, idEtablissement = null;
@@ -124,7 +124,7 @@ internal static class DestinataireDossierV2
         var bloc = referent is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
         bool pm;
         await using (var r = await geste.LireAsync("""
-            SELECT CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            SELECT CASE WHEN ISNULL(e.Patronyme, '') = '' THEN 1 ELSE 0 END FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier)))
             pm = await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) == 1;
         var premier = await PremierDirigeantAsync(geste, idDossier, ct);

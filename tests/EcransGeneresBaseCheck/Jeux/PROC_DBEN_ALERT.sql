@@ -13,11 +13,14 @@ IF OBJECT_ID(N'v2.DIVERGENCE_DETAIL') IS NULL
     CREATE TABLE v2.DIVERGENCE_DETAIL (DIVDET_ID_DIVDET int NOT NULL PRIMARY KEY, DIVDET_ID_BENEF int NULL, DIVDET_ID_DIVER int NOT NULL,
         DIVDET_ID_DIVREF int NOT NULL);
 
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1801301, '518013010', '', N'DIVERGENCES ALPHA SARL', 'C', 0),
-    (1801302, '518013020', '', N'DIVERGENCES BETA SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1801301, 'Morale'), (1801302, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1801301, 1801301, '518013010', NULL, N'DIVERGENCES ALPHA SARL'),
+    (1801302, 1801302, '518013020', NULL, N'DIVERGENCES BETA SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 -- 1801302 est radie il y a 30 jours : « Dossiers radies » (le critere « Exclure les dossiers radies » de la V2).
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,

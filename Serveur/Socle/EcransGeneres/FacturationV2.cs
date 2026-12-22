@@ -161,8 +161,8 @@ internal static class FacturationV2
         public string? Origine { get; init; }
     }
 
-    /// <summary>Une adresse saisie, pas encore en base (rec.Adresse : sa voie, son code postal, sa localité en majuscules, son pays).</summary>
-    internal sealed record AdresseSaisie(string NomVoie, string CodePostal, string Localite, string Pays = "FRA");
+    /// <summary>Une adresse saisie, pas encore en base (rcs.Adresse : sa voie, son code postal, sa localité en majuscules, son pays).</summary>
+    internal sealed record AdresseSaisie(string NomVoie, string CodePostal, string Localite, string Pays = "FRA", string? Suite = null);
 
     /// <summary>L'encaissement saisi (OPE_FACTU_ENCAISS) ; montant null : le TTC de la facture.</summary>
     internal sealed record EncaissementSaisi(string Mode, decimal? Montant, string? Titre, string? Banque, string? Payeur);
@@ -686,12 +686,12 @@ internal static class FacturationV2
         return (idClient, cree);
     }
 
-    /// <summary>L'adresse saisie <paramref name="a"/> écrite dans rec.Adresse (ADRESSE_BASE de RIG v2) : sa voie, son code postal, sa localité en
-    /// majuscules, son pays, état info « 1 ». Rend son identifiant.</summary>
+    /// <summary>L'adresse saisie <paramref name="a"/> écrite dans rcs.Adresse (ADRESSE_BASE de RIG v2) : sa voie, son code postal, sa localité en
+    /// majuscules, son pays, son complément. Rend son identifiant.</summary>
     internal static Task<int> InsererAdresseAsync(GesteEnCours geste, AdresseSaisie a, CancellationToken ct)
-        => geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        => geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
-            ["NomVoie"] = a.NomVoie, ["CodePostal"] = a.CodePostal, ["Localite"] = a.Localite.ToUpperInvariant(), ["Pays"] = a.Pays, ["EtatInfo"] = "1",
+            ["NomVoie"] = a.NomVoie, ["CodePostal"] = a.CodePostal, ["Localite"] = a.Localite.ToUpperInvariant(), ["Pays"] = a.Pays, ["SuiteAdresse"] = a.Suite,
         }, ct);
 
     /// <summary>Article.LitComposition (Article.cs:136-149) : les articles qui composent le titre <paramref name="idTitre"/> (leur code) et
@@ -907,7 +907,7 @@ internal static class FacturationV2
 
     /// <summary>
     /// Le SIÈGE (AddClientSiegeEtPremierDirigeant, OPE_FACTU_RCS.cs:262-308) : l'entreprise du dossier avec l'adresse de son établissement
-    /// (rec.Entreprise.IdAdresse) -- civilité, nom (dénomination d'une personne morale, patronyme et prénom d'une personne physique). Sans
+    /// (rcs.Identite.IdAdresse) -- civilité, nom (dénomination d'une personne morale, patronyme et prénom d'une personne physique). Sans
     /// adresse, pas de siège. Un client divers de mêmes civilité, nom, prénom et adresse est repris (Client.Sauve, GetClientTypeClientAutreQueC,
     /// Client.cs:488-512 et :228-249 : ni client en compte, ni compte d'attente) ; à défaut, celui de mêmes nom et adresse NORMALISÉS
     /// (GetClientDiversNormalise, :252-298 et :494-502) ; repris en sommeil, il sera remis en activité ; sinon il sera créé à l'écriture.
@@ -919,7 +919,7 @@ internal static class FacturationV2
         int idAdresse;
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(RTRIM(e.Civilite), ''), RTRIM(e.Denomination), RTRIM(e.Patronyme), RTRIM(e.Prenom), e.IdAdresse
-            FROM rec.Entreprise AS e
+            FROM rcs.Identite AS e
             WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @e)" : "(SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @e)")}
             """, ct, new SqlParameter("@e", entite.Id)))
         {
@@ -1537,10 +1537,10 @@ internal static class FacturationV2
         const string boite = "CONVERT(bit, CASE WHEN ISNULL(a.TypeSpecial, '') IN ('B', 'C', 'T', 'O') OR LEN(ISNULL(a.ValeurSpecial, '')) > 0 THEN 1 ELSE 0 END)";
         await using var r = idClient is { } c
             ? await geste.LireAsync($"""
-                SELECT TOP (1) {boite} FROM rec.ClientAdresse AS ca JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+                SELECT TOP (1) {boite} FROM rec.ClientAdresse AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
                 WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
                 """, ct, new SqlParameter("@c", c))
-            : await geste.LireAsync($"SELECT {boite} FROM rec.Adresse AS a WHERE a.Id = @a", ct, new SqlParameter("@a", idAdresseSiege ?? 0));
+            : await geste.LireAsync($"SELECT {boite} FROM rcs.Adresse AS a WHERE a.Id = @a", ct, new SqlParameter("@a", idAdresseSiege ?? 0));
         return await r.ReadAsync(ct) && r.GetBoolean(0);
     }
 
@@ -1800,7 +1800,7 @@ internal static class FacturationV2
         await using var r = await geste.LireAsync($"""
             SELECT ISNULL(RTRIM(e.Civilite), '') AS Civ, RTRIM(e.Denomination) AS Denomination, RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage,
                    RTRIM(e.Prenom) AS Prenom
-            FROM rec.Entreprise AS e WHERE {condition}
+            FROM rcs.Identite AS e WHERE {condition}
             """, ct, new SqlParameter("@x", dossier ?? nonInscrit ?? entreprise));
         if (!await r.ReadAsync(ct)) return null;
         string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;

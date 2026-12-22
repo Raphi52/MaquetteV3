@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// demandes). Le depot dematerialise a sa ligne v2.DEMAT_DCA (DMTDCA_ID_DMND) : origine du flux (INPI_DCA,
 /// CREFO_DCA, CREFO...), millesime et cloture de l'exercice. Au guichet, l'exercice depose se lit par l'action de
 /// la demande (DMND_ID_ACTRC -> rec.ActionRegistre.IdDepot -> v2.DEPOT_RCS.DPTRC_ID_EXRCC -> v2.EXERCICE).
-/// Le dossier : DMND_ID_DSRCS -> rec.DossierRcs (fiche reprise de DOSSIER_RCS) -> rec.Entreprise (designation).
+/// Le dossier : DMND_ID_DSRCS -> rec.DossierRcs (fiche reprise de DOSSIER_RCS) -> rcs.Identite (designation).
 ///
 /// FILTRES : les deux codes ; une demande supprimee (etat X) n'est pas une ligne. Ordre : ce qui reste a faire
 /// d'abord (arrivee, qualifiee, reservee), puis ce qui est commence, les reclamations, enfin ce qui est clos
@@ -48,7 +48,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN rec.ActionRegistre AS a ON a.Id = d.DMND_ID_ACTRC
         LEFT JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
         LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = p.DPTRC_ID_EXRCC

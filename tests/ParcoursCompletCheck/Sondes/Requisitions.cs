@@ -96,7 +96,7 @@ public sealed class SondeRequisitions : ISondeEcran
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
         // Une denomination d'un dossier RCS de la base du banc (celle que la recherche lit : rec.DossierRcs et son entreprise).
         var nom = await c.Valeur("""
-            SELECT TOP (1) e.Denomination FROM rec.DossierRcs AS s JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            SELECT TOP (1) e.Denomination FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
             """);
         if (nom.Length == 0) return new(false, false, "aucun dossier RCS avec une dénomination dans la base du banc : rien à chercher");
@@ -111,9 +111,9 @@ public sealed class SondeRequisitions : ISondeEcran
                     + " DIAG manquants : " + await c.Valeur("""
                         SELECT STRING_AGG(x.t + '.' + x.c, ', ') FROM (VALUES
                           ('rec.Inscription','Id'),('rec.Inscription','DatePeremption'),('rec.Inscription','DateDiffusion'),
-                          ('rec.Adresse','Id'),('rec.Adresse','NumeroVoie'),('rec.Adresse','TypeVoie'),('rec.Adresse','NomVoie'),('rec.Adresse','CodePostal'),('rec.Adresse','Localite'),
+                          ('rcs.Adresse','Id'),('rcs.Adresse','NumeroVoie'),('rcs.Adresse','TypeVoie'),('rcs.Adresse','NomVoie'),('rcs.Adresse','CodePostal'),('rcs.Adresse','Localite'),
                           ('rec.TypeDemande','Id'),('rec.TypeDemande','IdDomaine'),('rec.TypeDemande','IdActivite'),('rec.TypeDemande','CodeDateTravail'),('rec.TypeDemande','Reference'),
-                          ('rec.DossierRcs','DateRadiation'),('rec.Entreprise','Patronyme'),('rec.Entreprise','Prenom'),('rec.Entreprise','IdAdresse'),('rec.Entreprise','FormeJuridique'),
+                          ('rec.DossierRcs','DateRadiation'),('rcs.Identite','Patronyme'),('rcs.Identite','Prenom'),('rcs.Identite','IdAdresse'),('rcs.Identite','FormeJuridique'),
                           ('v2.DEBITEUR_END','DBEND_ID_INSCR'),('v2.RADIATION_TOTALE','RDTTL_ID_RDTTL'),('v2.PROCEDURE_COLLECTIVE','PRCLL_ID_RPRTR'),
                           ('v2.CODE_CLOTURE','R_CODECLOTUR_ARRET_DIFF_INFO'),('ref.DateTravail','DateFraicheur')) AS x(t, c)
                         WHERE COL_LENGTH(x.t, x.c) IS NULL
@@ -132,7 +132,7 @@ public sealed class SondeRequisitions : ISondeEcran
     {
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
         var nom = await c.Valeur("""
-            SELECT TOP (1) e.Denomination FROM rec.DossierRcs AS s JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            SELECT TOP (1) e.Denomination FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE LEN(e.Denomination) >= 4 AND e.Denomination NOT LIKE '%[0-9]%' ORDER BY s.Id
             """);
         if (nom.Length == 0) return new(false, false, "aucun dossier RCS avec une dénomination dans la base du banc : rien à commander");

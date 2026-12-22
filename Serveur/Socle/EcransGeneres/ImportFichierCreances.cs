@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - les civilites par defaut du parametrage des creances (ETCREA_CR_CIVILITE_CREANCIER / _MANDATAIRE, ParametrageCreance.cs:366-370) ;
 ///   - les montants nuls laisses vides, sauf l'« ordonnance pour 0 » de Billioud (AllowZeroAmounts) ; une creance declaree sans admis
 ///     ni rejete IGNOREE (Refusee, CreanceTransitoire.cs:227-238) ;
-///   - l'adresse du creancier (code postal OU ville) et celle du mandataire (code postal ET ville) creees dans rec.Adresse (la fiche
+///   - l'adresse du creancier (code postal OU ville) et celle du mandataire (code postal ET ville) creees dans rcs.Adresse (la fiche
 ///     ADRESSE_BASE reprise ; AdresseBase.CreateAndInsertAdresseBase, Forcer : une adresse identique est reprise) ;
 ///   - le mandataire actif de meme nom (et de meme adresse) repris, sinon cree (Mandataire.CreateMandataire, Mandataire.cs:539-558) ;
 ///   - les erreurs d'integration (CRTRA_ERREUR_INTEGRATION) au mot pres, jointes par « | » ; le lieu de contestation par defaut
@@ -376,7 +376,7 @@ internal static class ImportFichierCreances
         var p = string.IsNullOrEmpty(pays) ? "FRA" : pays;
         if (p == "FRA" && cp.Length > 0) cp = new string([.. cp.TakeWhile(char.IsDigit)]);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id FROM rec.Adresse
+            SELECT TOP (1) Id FROM rcs.Adresse
             WHERE ISNULL(NomVoie, '') = @voie AND ISNULL(CodePostal, '') = @cp AND ISNULL(Localite, '') = @ville AND ISNULL(Pays, '') = @pays
               AND ISNULL(SuiteAdresse, '') = @suite AND NumeroVoie IS NULL AND ComplementNumero IS NULL AND TypeVoie IS NULL AND PreAdresse IS NULL
               AND BoitePostale IS NULL AND Cedex IS NULL AND TypeSpecial IS NULL AND ValeurSpecial IS NULL
@@ -384,9 +384,9 @@ internal static class ImportFichierCreances
             """, ct, new SqlParameter("@voie", voie), new SqlParameter("@cp", cp), new SqlParameter("@ville", ville), new SqlParameter("@pays", p),
                      new SqlParameter("@suite", suite)))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        return await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        return await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
-            ["NomVoie"] = Nul(voie), ["CodePostal"] = Nul(cp), ["Localite"] = Nul(ville), ["Pays"] = p, ["SuiteAdresse"] = Nul(suite), ["EtatInfo"] = "1",
+            ["NomVoie"] = Nul(voie), ["CodePostal"] = Nul(cp), ["Localite"] = Nul(ville), ["Pays"] = p, ["SuiteAdresse"] = Nul(suite),
         }, ct);
     }
 

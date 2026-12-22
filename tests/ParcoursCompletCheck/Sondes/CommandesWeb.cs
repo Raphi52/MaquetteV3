@@ -161,7 +161,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''<identifiantDocument><typeDeProduit>FA-CF</typeDeProduit><identifiantProduitSimple><numeroGestion>'' + s.NumeroGestion
                     + ''</numeroGestion><siren>'' + s.Siren + ''</siren></identifiantProduitSimple></identifiantDocument><nbExemplaires>1</nbExemplaires>''
                     + ''</document></documentParIdentifiantCommande>'' AS varbinary(max))
-        FROM rec.DossierRcs AS s JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
           AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdEntreprise)
           AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
@@ -179,7 +179,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                     + ''<typePrivilege>10</typePrivilege><typePrivilege>20</typePrivilege><typePrivilege>29</typePrivilege>''
                     + ''</identifiantPrivilegeNantissement></identifiantDocument><nbExemplaires>1</nbExemplaires></document></documentParIdentifiantCommande>''
                     AS varbinary(max))
-        FROM rec.DossierRcs AS s JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        FROM rec.DossierRcs AS s JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE s.DateRadiation IS NULL AND s.Siren LIKE ''[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'' AND LEN(e.Denomination) >= 4
           AND NOT EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdEntreprise)
           AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)

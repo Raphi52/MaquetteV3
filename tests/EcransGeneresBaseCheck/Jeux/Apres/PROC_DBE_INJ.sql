@@ -5,10 +5,10 @@
 -- 24-DBEINJF dans RIG_DEV) ; le dossier a enjoindre est 1100102, reste « à enjoindre » apres PROC_DBE_INJ.gestes (bloc 7). Il recoit ici
 -- son siege SPM (adresse 1800789) : sans adresse, aucune partie n'est facturable et RIG v2 ne tarife rien (« Pas de facture générée »,
 -- PROC_ISURV.cs:575 ; mesure au banc du 12/12/2026 : « pas de facture : aucune partie n'a d'adresse »).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1800789, '7', NULL, 'RUE', 'DU SIEGE BETA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1800789, '7', NULL, 'RUE', 'DU SIEGE BETA', '80000', 'AMIENS', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES (1800789, 1800789, 1100102, 'SPM', 0);
 INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
 VALUES (2601655, 'RBEI18', 'I', '26-2', '1', NULL, 1);

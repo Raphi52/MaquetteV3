@@ -86,7 +86,7 @@ internal static partial class BancDemat
             await CopierStructure(copieV3, greffe.Connexion, "v2." + t);
         var listeSirens = string.Join(",", sirens.Select(s => "'" + s + "'"));
         await CopierLignes(copieV3, greffe.Connexion, "rec.DossierRcs", $"Siren IN ({listeSirens})");
-        await CopierLignes(copieV3, greffe.Connexion, "rec.Entreprise", $"Id IN (SELECT IdEntreprise FROM rec.DossierRcs WHERE Siren IN ({listeSirens}))");
+        await CopierLignes(copieV3, greffe.Connexion, "rcs.Identite", $"Id IN (SELECT IdEntreprise FROM rec.DossierRcs WHERE Siren IN ({listeSirens}))");
         await CopierLignes(copieV3, greffe.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN (SELECT Id FROM rec.DossierRcs WHERE Siren IN ({listeSirens}))");
         await CopierLignes(copieV3, greffe.Connexion, "v2.TYPE_PJ_CREFO", "1 = 1");
         await CopierLignes(copieV3, greffe.Connexion, "soc.Compte", $"CompteWindows = '{DematComptesAnnuels.AgentEdi}'");

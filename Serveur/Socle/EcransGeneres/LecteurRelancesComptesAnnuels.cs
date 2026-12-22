@@ -200,7 +200,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
                r1.Exercices, r1.Cloture, CAST(NULL AS int) AS Reclamation, CAST(NULL AS int) AS Facturee,
                CAST(NULL AS datetime) AS DateRefus, CAST(NULL AS int) AS RelanceDue
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.EXRCC_DATE_CLOTURE) AS Cloture
                      FROM v2.EXERCICE AS xd WHERE {ExerciceRelance1Sql}) AS r1
         WHERE r1.Exercices > 0
@@ -216,7 +216,7 @@ internal sealed class LecteurRelancesComptesAnnuels : IRechercheEcran
         FROM rcs.Diligence AS g
         JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         {FormeRelance.DerniereRelance}
         OUTER APPLY (SELECT COUNT(*) AS Exercices, MAX(ex.EXRCC_DATE_CLOTURE) AS Cloture, MAX(ex.EXRCC_ID_DMND_RECLA) AS Reclamation
                      FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id) AS x

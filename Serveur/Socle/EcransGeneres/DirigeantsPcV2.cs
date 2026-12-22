@@ -54,7 +54,7 @@ internal static class DirigeantsPcV2
                    ISNULL(RTRIM(d.DRGPC_FONCTION_CLAIR), '') AS Precision, ISNULL(d.DRGPC_TEXTE_REPPM, '') AS Representant,
                    ISNULL({EtablissementsPcV2.AdresseLue}, '') AS Adresse, d.DRGPC_ID_ADRBS AS IdAdresse
             FROM v2.DIRIGEANT_PC AS d
-            LEFT JOIN rec.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS
+            LEFT JOIN rcs.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS
             WHERE d.DRGPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id AND ISNULL(d.DRGPC_CIVILITE, '') <> ''
             ORDER BY d.DRGPC_NUM_ORDRE, d.DRGPC_ID_DRGPC
             """;

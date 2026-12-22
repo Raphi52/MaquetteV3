@@ -48,9 +48,12 @@ WHERE NOT EXISTS (SELECT 1 FROM v2.PARAM_LRAR_INFOS AS p WHERE p.PRMLI_CODE = v.
 -- La diligence 1706701 (relance « RELANCE » a l'instance) porte les relances : sans exercice ni action, le dossier reste vide
 -- (LEFT JOIN, comme RIG v2). Seule la relance 1706614 (instance 1706014) est sur la diligence 1706702, dont l'action 1706721 a le
 -- dossier 1706731 : le KBIS de la citation (PROC_GCONV.gestes, bloc 8) en a besoin ; jumeau sans dossier : 1706011 (bloc 9).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1706731, '517067310', '', N'CONVOC SANS RETOUR SA', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1706731, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1706731, 1706731, '517067310', NULL, N'CONVOC SANS RETOUR SA');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -215,16 +218,19 @@ IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_AFFRE') IS NULL ALTER TABLE v2.INSTANCE A
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_SAISINE_GREFFE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL;
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUM_REP_GENERAL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUM_REP_GENERAL varchar(10) NULL;
 IF COL_LENGTH('v2.DIRIGEANT_PM', 'DRGPM_NOM_COMMERCIAL') IS NULL ALTER TABLE v2.DIRIGEANT_PM ADD DRGPM_NOM_COMMERCIAL varchar(255) NULL;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (1706501, '1', NULL, NULL, 'rue de la Citation', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (1706502, '6', NULL, NULL, 'Rue Martin Luther King', '38400', 'SAINT-MARTIN-D''HERES', 'FRA', 'C', NULL, NULL),
-    (1706503, '3', NULL, NULL, 'rue du Tarif', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1706732, '517067320', '', N'CITATION FACTUREE SAS', 'C', 0), (1706733, '517067330', '', N'CITATION SANS DIRIGEANT SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (1706501, '1', NULL, NULL, 'rue de la Citation', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1706502, '6', NULL, NULL, 'Rue Martin Luther King', '38400', 'SAINT-MARTIN-D''HERES', 'FRA', NULL, NULL),
+    (1706503, '3', NULL, NULL, 'rue du Tarif', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1706732, 'Morale'), (1706733, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1706732, 1706732, '517067320', NULL, N'CITATION FACTUREE SAS'), (1706733, 1706733, '517067330', NULL, N'CITATION SANS DIRIGEANT SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -299,10 +305,10 @@ WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_F
 -- mais SANS AFFAIRE : CreateFactureSimpleFactureOuTarife leve (affaire.Sauve sur une affaire nulle), RIG v2 cite quand meme et envoie
 -- « Erreur création facture GCONV » a la hotline (catch, :237-243). Un article ABSENT des tarifs, lui, est saute sans facture ni courriel
 -- (CreateArticles : Article.GetArticle) -- essaye au lot 55 ; une charge ni PR ni TI aurait change les listes de PROC_ARTGESTION2.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (1706504, '4', NULL, NULL, 'rue Sans Affaire', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (1706504, '4', NULL, NULL, 'rue Sans Affaire', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_AFFRE, INSTN_DATE_SAISINE_GREFFE, INSTN_NATURE_AFFAIRE,
     INSTN_NUMERO_SOURCE, INSTN_NUM_REP_GENERAL) VALUES

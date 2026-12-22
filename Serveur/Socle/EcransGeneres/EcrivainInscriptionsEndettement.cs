@@ -64,7 +64,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     2024T000016) : mêmes lignes et mêmes valeurs ; RIG v2 y saute un numéro EAR entre l'inscription et ses mentions (25e0000284, puis
 ///     286 et 287), comme pour toute inscription du Trésor (25e0000292, 294...) -- la V3 ne le saute pas ;
 ///   - le CRÉANCIER (CREANCIER, Inscription.cs:1740-1756) : ordre 1, non subrogé, sans résolution, civilité PM, nom, forme juridique, SIREN,
-///     ville du RCS, son adresse (ADRESSE_BASE, fiche rec.Adresse) et son DOMICILE ÉLU (DOMICILE_ELU : le texte saisi, l'adresse du créancier) ;
+///     ville du RCS, son adresse (ADRESSE_BASE, fiche rcs.Adresse) et son DOMICILE ÉLU (DOMICILE_ELU : le texte saisi, l'adresse du créancier) ;
 ///   - le BIEN CONCERNÉ (BIEN_CONCERNE, Inscription.cs:1759-1771) : ordre 1, sa désignation ;
 ///   - le DÉBITEUR (DEBITEUR_END, Inscription.cs:1792-1827) : le répertorié (l'entreprise du dossier), son adresse, ordre 1, civilité,
 ///     forme juridique, dénomination ou patronyme et prénoms, SIREN ;
@@ -117,7 +117,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// TRACE : famille « dossier », « a cree », l'inscription et sa demande (« a modifie » pour une demande reprise) ; une ligne par édition.
 ///
 /// LE DÉBITEUR HORS RCS, LA COMMANDE D'ÉTAT ET LE SECOND CRÉANCIER (lot 28, 05/12/2026) : un débiteur sans dossier est une entreprise du
-/// répertoire écrite avec l'inscription (rec.Entreprise sans DossierRcs, DebiteurEnd.cs:440-456) ; « Commander un certificat d'endettement »
+/// répertoire écrite avec l'inscription (rcs.Identite sans DossierRcs, DebiteurEnd.cs:440-456) ; « Commander un certificat d'endettement »
 /// écrit une COMMANDE_ETAT_ENDETTEMENT EN ATTENTE (état 1, origine ENTREPRISE, Kbis, non-faillite, types, facture, inscription) et la
 /// pseudo-variable DATE_CERTIFICAT (PROC_CINS.cs:288-326, OPEG_DEBITEUR.cs:672-680) ; un second créancier est une ligne CREANCIER d'ordre 2 (lot 38 : la
 /// liste des créanciers suivants, ci-dessous).
@@ -959,10 +959,10 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
                 idAdresseDebiteur = await FacturationV2.InsererAdresseAsync(geste, adresseDebiteur, ct);
                 adressesEcrites.TryAdd(adresseDebiteur, idAdresseDebiteur.Value);
             }
-            var idEntreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
+            var idEntreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Morale, new Dictionary<string, object?>
             {
-                ["IdAdresse"] = idAdresseDebiteur, ["Siren"] = Vide(deb.Siren), ["Civilite"] = "PM", ["Denomination"] = deb.Denomination,
-                ["FormeJuridique"] = Vide(deb.FormeJuridique), ["EtatInfo"] = "1", ["FicheSommaire"] = false,
+                ["IdAdresse"] = idAdresseDebiteur, ["SirenDeclare"] = Vide(deb.Siren), ["Civilite"] = "PM", ["Denomination"] = deb.Denomination,
+                ["FormeJuridique"] = Vide(deb.FormeJuridique),
             }, ct);
             idEntrepriseCreee = idEntreprise;
             deb = deb with { IdEntreprise = idEntreprise, IdAdresse = idAdresseDebiteur, Nouveau = false };
@@ -1579,7 +1579,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
             adresse.Length > 0 ? new FacturationV2.AdresseSaisie(adresse, codePostal, ville.ToUpperInvariant()) : null, Vide(Saisi(ChampNumeroDepot)), dateDepot);
     }
 
-    /// <summary>L'acteur écrit (ActeurInscription.Sauve dans Inscription.Sauve, Inscription.cs:1864-1873) : son adresse (rec.Adresse) et sa ligne ACTEUR_INSCRIPTION -- la
+    /// <summary>L'acteur écrit (ActeurInscription.Sauve dans Inscription.Sauve, Inscription.cs:1864-1873) : son adresse (rcs.Adresse) et sa ligne ACTEUR_INSCRIPTION -- la
     /// raison sociale (ACTINS_DENOMINATION) d'une personne morale, le patronyme, les prénoms, le nom d'usage et la civilité d'une personne physique (comme les
     /// trois acteurs de la copie de RIG_DEV : deux PM sans civilité, un PP « ME ») ; sans désignation ni type d'acteur, que RIG v2 ne pose pas.</summary>
     private static async Task EcrireActeurAsync(GesteEnCours geste, int idInscription, ActeurSaisi a, Dictionary<FacturationV2.AdresseSaisie, int> adressesEcrites,
@@ -1873,7 +1873,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         return creanciers;
     }
 
-    /// <summary>Un créancier écrit (Creancier.Sauve dans Inscription.Sauve, Inscription.cs:1754-1768) : son adresse (rec.Adresse, ADRESSE_BASE), son domicile élu
+    /// <summary>Un créancier écrit (Creancier.Sauve dans Inscription.Sauve, Inscription.cs:1754-1768) : son adresse (rcs.Adresse, ADRESSE_BASE), son domicile élu
     /// (DOMICILE_ELU : le texte saisi, la ligne, le code postal et la localité de son adresse) et sa ligne CREANCIER d'ordre <paramref name="ordre"/>, non
     /// subrogée, sans résolution, civilité PM. L'adresse écrite est notée dans <paramref name="adressesEcrites"/> : le client divers qui la reprend la partage.</summary>
     private static async Task EcrireCreancierAsync(GesteEnCours geste, int idInscription, short ordre, CreancierSaisi c,
@@ -2096,7 +2096,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
         foreach (var colonne in new[] { "CodeGreffe", "CodeInsee", "Nom", "EstPerime" })
             if (!await DemandeClotureeV2.ColonneAsync(geste, "ref.Commune", colonne, ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) c.CodeGreffe FROM rec.Adresse AS a
+            SELECT TOP (1) c.CodeGreffe FROM rcs.Adresse AS a
             JOIN ref.Commune AS c ON (a.CodeInsee IS NOT NULL AND c.CodeInsee = a.CodeInsee)
                                  OR (a.CodeInsee IS NULL AND c.Nom = a.Localite AND c.CodePostal = a.CodePostal)
             WHERE a.Id = @a
@@ -2583,9 +2583,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<DossierDebiteur?> EntrepriseSansDossierAsync(GesteEnCours geste, string siren, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) e.Id, e.Civilite, e.Denomination, e.FormeJuridique, e.Siren, e.IdAdresse
-            FROM rec.Entreprise AS e
-            WHERE e.Siren = @v AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d WHERE d.IdEntreprise = e.Id)
+            SELECT TOP (1) e.Id, e.Civilite, e.Denomination, e.FormeJuridique, e.SirenDeclare AS Siren, e.IdAdresse
+            FROM rcs.Identite AS e
+            WHERE e.SirenDeclare = @v AND NOT EXISTS (SELECT 1 FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise WHERE i.IdPersonne = e.IdPersonne)
             ORDER BY e.Id DESC
             """, ct, new SqlParameter("@v", siren));
         if (!await r.ReadAsync(ct)) return null;
@@ -2597,8 +2597,8 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<DossierDebiteur?> DossierAsync(GesteEnCours geste, string condition, string valeur, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.Siren, d.Siren) AS Siren, e.IdAdresse, d.Id AS IdDossier
-            FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            SELECT TOP (1) e.Id, d.NumeroGestion, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.FormeJuridique, ISNULL(e.SirenDeclare, d.Siren) AS Siren, e.IdAdresse, d.Id AS IdDossier
+            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
             WHERE {condition}
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@v", valeur));
@@ -2624,11 +2624,11 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<string?> CertificatBloqueAsync(GesteEnCours geste, DossierDebiteur deb, CancellationToken ct)
     {
         if (deb.NumeroGestion.Length == 0) return MotifCnfHorsRcs;
-        await using (var r = await geste.LireAsync("""
-            SELECT (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = @e) AS Nombre,
+        await using (var r = await geste.LireAsync($"""
+            SELECT (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "@e")}) AS Nombre,
                    CASE WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
                                      LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-                                     WHERE p.PRCLL_ID_RPRTR = @e
+                                     WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "@e")}
                                        AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
                                        AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N')
                         THEN 1 ELSE 0 END AS Diffusable
@@ -2639,9 +2639,9 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         // Les dossiers non radiés de l'entreprise, le plus récent d'abord : un X2 (secondaire) qui n'est pas celui-ci, avant tout X1, bloque.
         var dossiers = new List<(int Id, string Type)>();
-        await using (var r = await geste.LireAsync("""
+        await using (var r = await geste.LireAsync($"""
             SELECT d.Id, d.TypeRcs FROM rec.DossierRcs AS d
-            WHERE d.IdEntreprise = @e AND d.DateRadiation IS NULL
+            WHERE {PersonnesRcs.MemePersonne("d.IdEntreprise", "@e")} AND d.DateRadiation IS NULL
             ORDER BY d.DateImmatriculation DESC
             """, ct, new SqlParameter("@e", deb.IdEntreprise)))
         {
@@ -2718,7 +2718,7 @@ internal sealed class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         if (idAdresse is not { } id) return true;
         string pays, codePostal;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Pays), ''), ISNULL(RTRIM(CodePostal), '') FROM rec.Adresse WHERE Id = @a", ct, new SqlParameter("@a", id)))
+        await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Pays), ''), ISNULL(RTRIM(CodePostal), '') FROM rcs.Adresse WHERE Id = @a", ct, new SqlParameter("@a", id)))
         {
             if (!await r.ReadAsync(ct)) return true;
             (pays, codePostal) = (r.GetString(0), r.GetString(1));

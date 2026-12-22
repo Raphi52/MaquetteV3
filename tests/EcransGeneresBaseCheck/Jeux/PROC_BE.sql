@@ -14,10 +14,13 @@ IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE 
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire) VALUES ('SAS13', 1), ('SIC13', 3);
 
 -- Les dossiers : 1314001 une societe (« Déclaration standard »), 1314002 un placement collectif.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1314001, '513140001', '', N'BE ALPHA SAS', 'C', 0), (1314002, '513140002', '', N'BE PLACEMENT SICAV', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1314001, 'Morale'), (1314002, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1314001, 1314001, '513140001', NULL, N'BE ALPHA SAS'), (1314002, 1314002, '513140002', NULL, N'BE PLACEMENT SICAV');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -39,7 +42,7 @@ INSERT INTO ref.Commune (IdV2, Nom, CodePostal, Departement) VALUES
 INSERT INTO ref.Nationalite (Code, EstActif) VALUES ('FRA', 1), ('ITA', 1), ('ZZZ', 0);
 
 -- Les beneficiaires. 1314101 ne en France (75, a PARIS : absente de COMMUNE, aucun controle de compatibilite), francais, a
--- l'adresse rec.Adresse 1312501 (posee par PROC_PARTIES.sql, joue apres ce jeu, avant les gestes) ; 1314102 sans pays
+-- l'adresse rcs.Adresse 1312501 (posee par PROC_PARTIES.sql, joue apres ce jeu, avant les gestes) ; 1314102 sans pays
 -- (la V2 l'ouvre sur la France, OPE_IDENTITE.cs:62-64), sans departement ni lieu ; 1314103 ne en Italie, a Milan. 1314104 est
 -- partant (BENEF_SUPPRIME) : ecarte -- jumeau retenu : 1314101.
 EXEC sp_executesql N'

@@ -165,12 +165,12 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
     (1103407, ''21-40'', ''24-40'', ''20240501'', ''R-202'', 5), (1103408, ''24-40'', ''26-40'', ''20260302'', ''R-202'', 6);
 
 -- Les clients : L11DEPOT (client divers du deposant, adresse 1103501) et L11CPT (client en compte : refuse pour une demande INPI).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (1103501, ''7'', NULL, ''rue du Déposant'', ''38000'', ''GRENOBLE'', ''FRA'', ''C''),
-    (1103502, ''9'', NULL, ''place du Compte'', ''38000'', ''GRENOBLE'', ''FRA'', ''C''),
-    (1103503, ''5'', ''R'', ''de la Création'', ''38000'', ''GRENOBLE'', ''FRA'', ''C'');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (1103501, ''7'', NULL, ''rue du Déposant'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (1103502, ''9'', NULL, ''place du Compte'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (1103503, ''5'', ''R'', ''de la Création'', ''38000'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (1103601, ''L11DEPOT'', ''41100100'', ''FORMALITES DU BANC'', NULL, ''D'', ''PM'', ''A'', ''CH'', 1, 0, 0, 0),
@@ -183,10 +183,15 @@ INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePos
 SET IDENTITY_INSERT rec.ClientAdresse OFF;
 
 -- Le dossier deja immatricule (demande 1101003) : son SIREN 111001020 est deja porte (le refus « Siren disponible » de RIG v2).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire)
-VALUES (1101003, 1103503, ''111001020'', ''PM'', N''IMMAT11 GAMMA BATIMENT'', ''SAS'', ''3'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SAS'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1101003, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique)
+VALUES (1101003, 1101003, 1103503, ''111001020'', ''PM'', N''IMMAT11 GAMMA BATIMENT'', ''SAS'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
@@ -373,11 +378,11 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 -- Ce que le flux du guichet unique a pose dans la saisie de la demande D2611001002 (IMMAT11 DELTA VOYAGES), a la forme de la demande 7035482
 -- de RIG_DEV : etapes 1RBC (arrivee, SIREN), 2RIPM_1 (inscrit PM, capital), ETB_SIEGE et ETB_PCPEC (siege et etablissement), 2RPAC_2
 -- (activite), 2RDIR_S1 (dirigeant), 2RACT_S (actes), 1REXEPM (exercice), BEEFFECTIF (deux beneficiaires). Le siege « 1103504@... » est une
--- adresse de rec.Adresse (lue telle quelle) ; le domicile « 1103990@... » n''y est pas (lu dans ses lignes). L''adresse de la societe de
+-- adresse de rcs.Adresse (lue telle quelle) ; le domicile « 1103990@... » n''y est pas (lu dans ses lignes). L''adresse de la societe de
 -- gestion (operation MODCTRLBE) n''est pas celle du beneficiaire.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (1103504, ''12'', ''AV'', ''des Voyages'', ''38000'', ''GRENOBLE'', ''FRA'', ''C'');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (1103504, ''12'', ''AV'', ''des Voyages'', ''38000'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO v2.ETAPE (ETP_ID_ETP, ETP_CODE, ETP_NUM_ORDRE, ETP_NUM_OCCURENCE, ETP_IDDMD) VALUES
     (1105001, ''1RBC'', 2, 1, 1101002), (1105002, ''2RIPM_1'', 5, 1, 1101002), (1105003, ''2RPAC_2'', 6, 1, 1101002), (1105004, ''ETB_SIEGE'', 7, 1, 1101002),
     (1105005, ''ETB_PCPEC'', 8, 1, 1101002), (1105006, ''2RDIR_S1'', 11, 1, 1101002), (1105007, ''BEEFFECTIF'', 12, 1, 1101002),
@@ -451,7 +456,7 @@ INSERT INTO v2.ULT (ULT_ID_ULT, ULT_ID_OPRTN, ULT_CODE, ULT_NUM_ORDRE, ULT_TABLE
 IF COL_LENGTH('v2.DEMANDE', 'DMND_ID_ACTION_2') IS NULL ALTER TABLE v2.DEMANDE ADD DMND_ID_ACTION_2 int NULL;
 -- 1101013 D2611001013  Q  guichet unique J00261100013, action d'arrivee 1101013 (2026000913) -- validee sur son SEUL numero et le client,
 -- ce qu'une ligne du lot envoie (SaisieParLot.tsx, RepriseParLigne). Sa saisie est celle que le flux INPI a posee pour D2611001002, pour une
--- autre societe (IMMAT11 LAMBDA NAVIGATION, SIREN 111001061, presidee par M. LAMBDA Marc ; siege lu dans ses lignes, pas dans rec.Adresse).
+-- autre societe (IMMAT11 LAMBDA NAVIGATION, SIREN 111001061, presidee par M. LAMBDA Marc ; siege lu dans ses lignes, pas dans rcs.Adresse).
 -- La ligne 1 du rapport general est celle du flux EDI (« Q », RIGEDI/EDIService, comme 7029838 et 7021161 de RIG_DEV) ;
 -- la validation ajoute la sienne (ligne 2, « V »). Les tables du rapport sont celles de PROC_DCA_INJ.sql (joue avant).
 EXEC sp_executesql N'

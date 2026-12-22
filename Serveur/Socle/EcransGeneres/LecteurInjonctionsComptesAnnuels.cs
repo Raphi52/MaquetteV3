@@ -83,7 +83,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                s.NumeroGestion, s.Siren, e.Denomination, CAST(NULL AS datetime) AS DateInjonction, CAST(NULL AS varchar(20)) AS Role,
                x.Exercices, x.Cloture, CAST(NULL AS int) AS IdDemande
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         CROSS APPLY (SELECT COUNT(*) AS Exercices, MAX(xd.EXRCC_DATE_CLOTURE) AS Cloture FROM v2.EXERCICE AS xd WHERE {ExerciceAEnjoindreSql}) AS x
         WHERE x.Exercices > 0
         UNION ALL
@@ -93,7 +93,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
         JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = 'SDCA' AND g.EtatDiligence = '1'
         JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
         WHERE r.TypeRelance = 'IDCA' AND r.IdInstance IS NOT NULL
         UNION ALL
@@ -105,7 +105,7 @@ internal sealed class LecteurInjonctionsComptesAnnuels : ILecteurEcran
                s.NumeroGestion, s.Siren, e.Denomination, inj.DateInjonction, NULL, NULL, NULL, d.DMND_ID_DMND
         FROM v2.DEMANDE AS d
         JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         CROSS APPLY (SELECT MAX(r.DateRelance) AS DateInjonction
                      FROM rec.ActionRegistre AS a
                      JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id AND g.NatureDiligence = 'SDCA'

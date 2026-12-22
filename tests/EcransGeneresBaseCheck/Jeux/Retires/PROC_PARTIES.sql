@@ -23,12 +23,12 @@ IF COL_LENGTH('v2.PARTIE', 'PRT_AIDE_JURIDIC_TOTALE') IS NULL
 IF COL_LENGTH('v2.PARTIE', 'PRT_AIDE_JURIDIC_PARTIELLE') IS NULL
     ALTER TABLE v2.PARTIE ADD PRT_AIDE_JURIDIC_PARTIELLE bit NOT NULL CONSTRAINT DF_PARTIE_AJ_PARTIELLE DEFAULT 0;
 IF COL_LENGTH('v2.PARTIE', 'PRT_AIDE_JURIDIC_NUM') IS NULL ALTER TABLE v2.PARTIE ADD PRT_AIDE_JURIDIC_NUM varchar(30) NULL;
--- L'adresse est la fiche reprise rec.Adresse (l'ADRESSE_BASE de la V2, Serveur/Recopie/FichesV3.cs). fix-ok: mesure le
+-- L'adresse est la fiche reprise rcs.Adresse (l'ADRESSE_BASE de la V2, Serveur/Recopie/FichesV3.cs). fix-ok: mesure le
 -- 26/11/2026 -- la fiche d'une partie de la copie de dev tombait en erreur : la base V3 n'a pas de v2.ADRESSE_BASE.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo)
-    VALUES (1312501, '12', NULL, 'rue', 'du Banc', '75001', 'PARIS', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite)
+    VALUES (1312501, '12', NULL, 'rue', 'du Banc', '75001', 'PARIS');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 IF OBJECT_ID(N'v2.MANDATAIRE') IS NULL
     CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_NOM varchar(128) NOT NULL, MNDTR_ACTIF bit NOT NULL);
 IF COL_LENGTH('v2.MANDATAIRE', 'MNDTR_ABREGE') IS NULL ALTER TABLE v2.MANDATAIRE ADD MNDTR_ABREGE varchar(16) NULL;

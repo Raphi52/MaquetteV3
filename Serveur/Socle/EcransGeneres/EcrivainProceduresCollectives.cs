@@ -106,7 +106,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ProcedureCollective.cs:3038-3053, :4075-4530) ;
 ///   - LES ÉTABLISSEMENTS (lot 30, 08/12/2026 ; lot 48, 10/12/2026 : toute l'étape ETP_ETABLISSEMENT_PC, PC ou prévention) : les seules colonnes saisies de
 ///     ETABLISSEMENT_PC (UPDATE, comme EtablissementPC.Sauve, EtablissementPC.cs:248-257), l'AJOUT au rang suivant, l'effacement d'une valeur, les listes
-///     de référence, l'adresse prise dans l'annuaire (rec.Adresse) et recopiée à la PC ou à la prévention par l'établissement d'ordre 1 (UpdateAdressePC),
+///     de référence, l'adresse prise dans l'annuaire (rcs.Adresse) et recopiée à la PC ou à la prévention par l'établissement d'ordre 1 (UpdateAdressePC),
 ///     écrits AVANT la PC (son recomptage) ; les avertissements BODACC de l'activité au message (EtablissementsPcV2.cs) ;
 ///   - LA LISTE « AUTRE CHIFFRE » (lot 48, 10/12/2026 ; OPE_AUTRE_CHIFFRE, v2.AUTRE_CHIFFRE) : ajout, modification, suppression renumérotée (AutresChiffresPcV2.cs) ;
 ///   - LES SUITES EDI DE LA SUPPRESSION D'UN ÉVÈNEMENT (lot 48, 10/12/2026 ; SuitesSuppressionPcV2.cs) : EDI_MOF.EDIMOF_EP_SUPPRIME, l'édition PRCS_SUPM

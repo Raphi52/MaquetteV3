@@ -479,6 +479,11 @@ public static class MoteurImport
             if (o.Refaire) await RetirerAsync(c, g, cn, tx, ct);
             var liens = new CacheLiens(cn, tx);
             var enAttente = new List<LienDiffere>();
+            // Une liste deja importee, qu'une table nouvelle vise : les codes que cette table porte et que la liste n'a pas la completent d'abord.
+            var ecrites = g.Ordre.Select(r => r.Table.Cible).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var liste in g.Ordre.SelectMany(r => c.Catalogue[r.Table.Cible].Cles).Select(k => k.Visee).Distinct(StringComparer.OrdinalIgnoreCase)
+                                         .Where(v => !ecrites.Contains(v) && c.Catalogue[v].CodesAjoutes.Count > 0))
+                await CodesAjoutesV2.EcrireAsync(cn, tx, c.Catalogue[liste], c.Journal, ct);
             for (var i = 0; i < g.Ordre.Count; i++)
             {
                 var r = g.Ordre[i];

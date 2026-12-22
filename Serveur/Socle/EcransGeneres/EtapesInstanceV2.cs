@@ -33,7 +33,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      (un repertorie actif par son abrege : ses zones remplacent celles de la partie, RemplirEtapeParRepertorie :1784-1812, puis l'agent
 ///      corrige), « Répertorier sous l'abrégé » et « avec son avocat » (Repertorie.CreateRepertorie, Repertorie.cs:121-148 ; un abrege deja
 ///      pris est refuse, :2158-2163), « Délivrance acte de saisine » (DELIVRANCE), l'adresse (voie, code postal et ville ensemble ->
-///      rec.Adresse, PRT_ID_ADRBS), la naissance (_VerifierNaissance :2131-2156 : commune inconnue en France, arrondissement de Paris, Lyon et
+///      rcs.Adresse, PRT_ID_ADRBS), la naissance (_VerifierNaissance :2131-2156 : commune inconnue en France, arrondissement de Paris, Lyon et
 ///      Marseille ; DoSauve :2296-2309 : rien pour une personne morale, ni departement ni arrondissement ne a l'etranger), l'aide
 ///      juridictionnelle totale ou partielle et son numero (:1698-1730), les assistants (obligatoires quand le mode en prend, vides sinon :
 ///      Designer :401, :2271-2273), les avocats postulant et plaidant (« Mandataire répertorié » d'OPE_MANDATAIRE.designer.cs:211 ; le
@@ -582,7 +582,7 @@ internal static class EtapesInstanceV2
         if (!avecAssistants) assistance = "";
         else if (assistance.Length == 0) erreurs.Add(Erreur(S, ChampAssistants, CreationV2.Obligatoire(ChampAssistants)));
 
-        // L'adresse (Adresse, OPE_PARTIE.Designer.cs:205 ; PRT_ID_ADRBS -> ADRESSE_BASE, rec.Adresse de la V3) : la voie, le code postal et la
+        // L'adresse (Adresse, OPE_PARTIE.Designer.cs:205 ; PRT_ID_ADRBS -> ADRESSE_BASE, rcs.Adresse de la V3) : la voie, le code postal et la
         // ville ensemble ; une adresse saisie est ecrite (FacturationV2.InsererAdresseAsync) et rattachee a la partie.
         FacturationV2.AdresseSaisie? adresse = null;
         if (s.ContainsKey(ChampAdresse) || s.ContainsKey(ChampCodePostal) || s.ContainsKey(ChampVille))

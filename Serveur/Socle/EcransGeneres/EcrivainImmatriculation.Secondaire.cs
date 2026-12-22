@@ -253,6 +253,8 @@ internal sealed partial class EcrivainImmatriculation
             if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
                 erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
                     "Le client à facturer est obligatoire : une immatriculation se facture au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
+            foreach (var etapeVoie in new[] { EtapeEtablissement })
+                if (await PersonnesRcs.TypeVoieInconnuAsync(geste, S(etapeVoie, ChampTypeVoie), ct) is { } typeInconnu) Rouge(etapeVoie, ChampTypeVoie, typeInconnu);
             if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
             foreach (var (cle, valeur) in Propositions())
                 if (cle.Split(" › ", 2) is [var section, var libelle]) geste.Proposer(section, libelle, valeur);
@@ -290,10 +292,10 @@ internal sealed partial class EcrivainImmatriculation
             var siege = await AdresseAsync(geste, "", "", siegeVoie, "", siegeCp, siegeCommune, ct);
             var adresseEtablissement = await AdresseAsync(geste, S(EtapeEtablissement, ChampNumeroVoie), S(EtapeEtablissement, ChampTypeVoie), voie,
                                                           S(EtapeEtablissement, ChampComplement), codePostal, commune, ct);
-            var idEntreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
+            var idEntreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Morale, new Dictionary<string, object?>
             {
-                ["IdAdresse"] = siege, ["Siren"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
-                ["Sigle"] = sigle, ["CodeNaf"] = naf, ["EtatInfo"] = "3", ["FicheSommaire"] = false,
+                ["IdAdresse"] = siege, ["SirenDeclare"] = siren, ["Civilite"] = "PM", ["Denomination"] = denomination, ["FormeJuridique"] = forme,
+                ["Sigle"] = sigle, ["CodeNaf"] = naf,
             }, ct);
             var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
             {

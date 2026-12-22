@@ -398,14 +398,20 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // diffusion de la procédure collective à vérifier. », mesure le 21/12/2026). Son siege (SPM) est dans le ressort du greffe (COMMUNE) :
         // aucune reserve, donc aucune confirmation a demander a l'agent.
         await Sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo)
-            VALUES (3700501, '7', 'RUE', 'DU PARCOURS L7', '13520', 'PARADOU', 'FRA', 'C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire)
-            VALUES (3700501, '437000501', '', 'L7 OMEGA WEB SARL', 'RL', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays)
+            VALUES (3700501, '7', 'RUE', 'DU PARCOURS L7', '13520', 'PARADOU', 'FRA');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('RL')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3700501, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique)
+            VALUES (3700501, 3700501, '437000501', NULL, 'L7 OMEGA WEB SARL', 'RL');
+            SET IDENTITY_INSERT rcs.Identite OFF;
             SET IDENTITY_INSERT rec.DossierRcs ON;
             INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
                 ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

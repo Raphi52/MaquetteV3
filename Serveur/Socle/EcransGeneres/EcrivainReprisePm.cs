@@ -277,7 +277,7 @@ internal sealed class EcrivainReprisePm : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, s.TypeRcs, s.DateRadiation, e.Denomination
             FROM rec.DossierRcs AS s
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE s.NumeroGestion = @numero
             """, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;

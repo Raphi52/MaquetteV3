@@ -199,9 +199,9 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC) VALUES (2000320, 2
 -- 6e passage du lot 10 : l'adresse du destinataire du document 2000304 des editions differees (LecteurEditionsDifferees : l'info-bulle de
 -- RIG v2, DataGridViewListeLot.cs:122 -- INFO_DESTINATAIRE de la demande d'edition et son adresse de base). INFO_DESTINATAIRE et
 -- DMNED_ID_INFDS a la definition de PROC_DCA.sql (joue avant). Jumeau : « Courrier Amitel du banc 9 », sans info destinataire.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES (2000304, '12', 'RUE', 'du Lot', '38000', 'GRENOBLE', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES (2000304, '12', 'RUE', 'du Lot', '38000', 'GRENOBLE');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.INFO_DESTINATAIRE (INFDS_ID_INFDS, INFDS_ID_ADRBS) VALUES (2000304, 2000304);
 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_INFDS = 2000304 WHERE DMNED_ID_DMNED = 2000304;';

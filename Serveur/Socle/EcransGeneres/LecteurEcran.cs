@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // Un ecran genere (Pont/EcransGeneres/, un descripteur par procedure du menu) est mis en page par
 // web/src/ecrans/EcranGenere.tsx. Sans lecteur, il montre les lignes d'exemple de son descripteur, marquees
 // « exemple ». Avec un lecteur ici, il montre les lignes de la base V3 du greffe ouvert : les tables de
-// l'ancien RIG recopiees telles quelles (v2.*) et les fiches deja reprises (rec.DossierRcs, rec.Entreprise,
+// l'ancien RIG recopiees telles quelles (v2.*) et les fiches deja reprises (rec.DossierRcs, rcs.Identite,
 // rec.ActionRegistre : Serveur/Recopie/FichesV3.cs dit quelle table V2 est devenue quelle fiche).
 //
 // MODE D'EMPLOI -- BRANCHER UN ECRAN DE PLUS = AJOUTER UN FICHIER, ICI, ET RIEN D'AUTRE :

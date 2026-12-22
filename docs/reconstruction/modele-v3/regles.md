@@ -387,6 +387,9 @@ veut rien dire), `EnType("decimal(19,4)")`, ou la sienne : `new Conversion("moti
 valeur changée est un écart. Une valeur que la conversion ne sait pas lire (un oui/non écrit « ? ») est un écart aussi : elle
 deviendrait `NULL` sans bruit. `Vides` dit les valeurs qui deviennent `NULL` à dessein.
 
+Une conversion qui lit une **autre table** passe par `OrigineV2.Jointure`, jointe une seule fois ; en sous-requête, le contrôle la recopie à chaque
+emploi de la valeur (342 s mesurées au lot 17). La source se lit alors sur `origine.De`. Exemple : `ReglesPersonnes.cs`, `ImportCheck` section M.
+
 ### Plusieurs tables vers une, une table vers plusieurs (`ControleOrigines.cs`)
 
 | Cas | Déclaration | Contrôle |

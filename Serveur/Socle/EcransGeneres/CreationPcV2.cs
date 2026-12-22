@@ -68,7 +68,7 @@ internal static class CreationPcV2
     };
 
     /// <summary>Le debiteur : l'entreprise et le dossier RCS ou le non-inscrit qui la porte. FormeJuridique : ENTRP_FORME_JURIDIQUE_UTI
-    /// (rec.Entreprise.FormeJuridique), vide sans forme.</summary>
+    /// (rcs.Identite.FormeJuridique), vide sans forme.</summary>
     internal sealed record Debiteur(bool EstDossier, int Id, string Numero, int IdEntreprise, string Civilite, string Designation, int? IdAdresse,
                                     string FormeJuridique = "");
 
@@ -112,7 +112,7 @@ internal static class CreationPcV2
     {
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id, d.NumeroGestion, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
-            FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
             WHERE {filtre} ORDER BY d.Id
             """, ct, new SqlParameter("@n", valeur));
         return await r.ReadAsync(ct) ? Lire(r, true, "Id", "NumeroGestion") : null;
@@ -122,7 +122,7 @@ internal static class CreationPcV2
     {
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) n.NINSC_ID_NINSC, n.NINSC_NUM_NON_INSCRIT, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
-            FROM v2.NON_INSCRIT AS n JOIN rec.Entreprise AS e ON e.Id = n.NINSC_ID_RPRTR
+            FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS e ON e.Id = n.NINSC_ID_RPRTR
             WHERE {filtre} ORDER BY n.NINSC_ID_NINSC
             """, ct, new SqlParameter("@n", valeur));
         return await r.ReadAsync(ct) ? Lire(r, false, "NINSC_ID_NINSC", "NINSC_NUM_NON_INSCRIT") : null;
@@ -415,7 +415,7 @@ internal static class CreationPcV2
         if (colEtab.Count > 0 && colSource.Count > 0 && (await EditionsV2.ColonnesAsync(geste, "ref.TypeAdresse", ct)).Contains("EstAncienEtablissement"))
         {
             string? sigle = null;
-            await using (var r = await geste.LireAsync("SELECT Sigle FROM rec.Entreprise WHERE Id = @e", ct, new SqlParameter("@e", d.IdEntreprise)))
+            await using (var r = await geste.LireAsync("SELECT Sigle FROM rcs.Identite WHERE Id = @e", ct, new SqlParameter("@e", d.IdEntreprise)))
                 if (await r.ReadAsync(ct)) sigle = Val(r, "Sigle") as string;
             // L'activite du dossier (ou du non-inscrit) : celle d'un siege.
             (object? Activite, object? Naf) activiteDossier = (null, null);
@@ -535,7 +535,7 @@ internal static class CreationPcV2
     }
 
     /// <summary>
-    /// Client.AddClientAdresse : l'adresse <paramref name="idAdresse"/> (rec.Adresse) devient l'adresse par defaut du client
+    /// Client.AddClientAdresse : l'adresse <paramref name="idAdresse"/> (rcs.Adresse) devient l'adresse par defaut du client
     /// <paramref name="idClient"/>. CreateClientAdresse (ClientAdresse.cs:22-47) : ligne = numero, complement, type de voie, nom de voie
     /// (« . » si vide), puis « BP » ; localite suivie de « CEDEX » ; type P ; la premiere adresse d'un client est celle par defaut. Le
     /// libelle du type de voie vient de ref.TypeVoie (Libelle) quand la base la porte, sinon son code. Partage avec le
@@ -565,7 +565,7 @@ internal static class CreationPcV2
         await using (var r = await geste.LireAsync($"""
             SELECT a.NumeroVoie, a.ComplementNumero, {libelleVoie} AS LibelleVoie, a.NomVoie, a.CodePostal, a.Localite, a.Pays,
                    a.SuiteAdresse, a.BoitePostale, a.Cedex
-            FROM rec.Adresse AS a WHERE a.Id = @a
+            FROM rcs.Adresse AS a WHERE a.Id = @a
             """, ct, new SqlParameter("@a", idAdresse)))
         {
             await r.ReadAsync(ct);

@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// Un dossier RCS par son NUMÉRO DE GESTION : l'identité du bandeau de la page et les champs de son extrait Kbis. LECTURE SEULE
-/// (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rec.Entreprise, ADRESSE_BASE = rec.Adresse
+/// (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse
 /// (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
 ///
 /// SOURCE (ancien RIG ; RigMetier = D:\RigApplication\Source\Outils\DLL\RigMetier) : PROC_VDOSSIER, dont la grille des dossiers
@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     INSCRIT_PP. Plusieurs lignes : la plus récente, comme l'extrait (LecteurKbisInterne).
 ///   - LA DÉSIGNATION (DossierRCS.cs:619) : INSPM_DENOMINATION_USAGE (InscritPM.cs:143) ; d'une personne physique, le nom d'usage, sinon
 ///     le patronyme, puis le prénom d'usage, sinon les prénoms d'état civil (Divers\Metier.cs:329-355). Sans inscrit : la fiche
-///     rec.Entreprise (LecteurKbisInterne.Designation).
+///     rcs.Identite (LecteurKbisInterne.Designation).
 ///   - L'ADRESSE : celle de l'ÉTABLISSEMENT RÉFÉRENT (DossierRCS.cs:874-893, la même règle que DestinataireDossierV2, qui ne se lit que
 ///     dans un geste d'écriture) : personne morale de type 1 -> le siège (SPM ou HRM non supprimé), sauf siège étranger
 ///     (InscritPM.cs:124-137) ; type 2, agent commercial, personne physique ou siège étranger -> le premier établissement du ressort
@@ -47,7 +47,7 @@ public static class LectureDossier
                {LectureExtraitKbis.Personne("pp", "INSPP_PATRONYME", "INSPP_PRENOMS_ETAT_CIVIL", "INSPP_NOM_USAGE", LectureExtraitKbis.Pseudonyme("pp.INSPP_PSEUDONYME", "pp.INSPP_PRENOM_PSEUDO"),
                          "INSPP_DATE_NAISSANCE", "pp.INSPP_DATE_NAISSANCE_NC", "INSPP_LIEU_NAISSANCE", "INSPP_ARROND_NAISSANCE", "pp.INSPP_ID_ADRBS")}
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PP AS p WHERE p.INSPP_ID_DSRCS = s.Id AND pm.INSPM_ID_INSPM IS NULL ORDER BY p.INSPP_ID_INSPP DESC) AS pp
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
@@ -64,7 +64,7 @@ public static class LectureDossier
     private const string RequeteAdresses = """
         SELECT a.Id, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, tv.Libelle AS Voie, a.NomVoie,
                a.BoitePostale, a.SuiteAdresse, a.CodePostal, a.Localite, a.Cedex, a.Pays, py.Libelle AS LibellePays
-        FROM rec.Adresse AS a
+        FROM rcs.Adresse AS a
         LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
         LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
         WHERE a.Id IN (/*ids*/)
