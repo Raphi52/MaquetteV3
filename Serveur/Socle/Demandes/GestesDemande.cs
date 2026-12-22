@@ -203,10 +203,10 @@ internal static class GestesDemande
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@id", d.Id);
-            cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.VarChar, 11) { Value = d.Numero });
+            cmd.Parameters.Add(new SqlParameter("@numero", SqlDbType.NVarChar, 11) { Value = d.Numero });
             cmd.Parameters.AddWithValue("@etape", i.Etape);
             cmd.Parameters.Add(new SqlParameter("@saisie", SqlDbType.NVarChar, -1) { Value = saisie.Length == 0 ? "{}" : saisie });
-            cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.VarChar, 35) { Value = agent.CompteWindows });
+            cmd.Parameters.Add(new SqlParameter("@agent", SqlDbType.NVarChar, 35) { Value = agent.CompteWindows });
             cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = maintenant });
             await cmd.ExecuteNonQueryAsync(ct);
         }

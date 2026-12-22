@@ -32,8 +32,9 @@ et l'aperçu de la vue du dossier le relisent sans changement.
 
 1. **Les données** (`DonneesEdition.cs`, `ExtracteursEdition.cs`) : le flux de l'édition s'il est dans la GED ; sinon l'extracteur de son
    entité source compose le flux (la V3 n'a pas le moteur C++ de RIG v2, `MoteurCPP.GenererFichierDonneesLot2`) et le range dans la GED,
-   comme `PlugIn_E_FUSION_RIG.Extraire` ; plus les valeurs du greffe (`PARAM_EDITIONS`, `CODE_GREFFE`/`TYPE_GREFFE` : `NomMaj`, `VilleMin`,
-   `TypeEtNomGreffeMin`…), la date de génération et le destinataire (`DesignationDestinataire`, `AdresseDestinataire` ; « document interne » :
+   comme `PlugIn_E_FUSION_RIG.Extraire` ; plus les valeurs du greffe (`v2.PARAM_EDITIONS` : `NomMaj`, `VilleMin`… ; le type du greffe et
+   de son tribunal dans `ref.Greffe` et `ref.TypeGreffe`, importés de `CODE_GREFFE`/`TYPE_GREFFE`, par `GreffeEditions.TribunalAsync` depuis
+   le lot 34 : `TypeEtNomGreffeMin`, `TypeGTC`…), la date de génération et le destinataire (`DesignationDestinataire`, `AdresseDestinataire` ; « document interne » :
    ni l'un ni l'autre), comme `FusionDocx.PreparerDonneesGreffe`. Lot 1 : l'extracteur `PROC_COLL` (procédure collective : étape
    « Affichage PC », opérations « Infos PC », « Entreprise de la PC », « Infos Dossier RCS ») et l'étape commune « Info general sur la
    demande » (coordonnées du greffe des pieds de page).
@@ -77,6 +78,28 @@ pas celle déjà produite ni celle en cours ; contre-épreuve rouge en retirant 
 - Deux défauts trouvés par ce parcours et corrigés : la route exigeait `TABEDIT3`, qu'aucun rôle de RIG_DEV ne porte (→ `POOL_EDIT`) ;
   « Envoyer » sans retouche ne produisait rien (refus « Aucun changement » avant la production).
 
+## Lot 34 (22/12/2026) : le tribunal du greffe lu dans `ref`, une seule source
+
+Objection du juge final : `DonneesEdition` lisait le type du greffe dans `v2.CODE_GREFFE` et `v2.TYPE_GREFFE`, quand `GreffeEditions` lisait
+déjà `ref.Greffe` et `ref.InformationGreffe` (REF-001 puis REF-002) : un document pouvait mélanger les deux. La lecture est maintenant
+**une seule**, `GreffeEditions.TribunalAsync(cn, code, ct, tx)` (ligne `ref.Greffe` du greffe et son `ref.TypeGreffe`, jointure interne
+comme `RigGreffe.ParamEdition._ChargerTypeGreffe`, `RigGreffe.cs:1685-1714`, Release/2026.6.2) : le moteur des documents, les modèles HTML
+(`MoteurModelesHtml.GreffeAsync`, qui l'écrivait à part) et la description du greffe (TRA-025, `transverse-reglages.md`) la prennent. Code du
+greffe : celui de l'édition (`codeGreffe` de la route), comme RIG v2 (`greffe.CodeGreffe`, `:1643`).
+
+Le jeu du banc passe `TYPE_GREFFE` et `CODE_GREFFE` par le vrai import (`tests\Communs\ImportReferentiels.cs`, décision du lot 30), puis
+réécrit la V2 en « perime » ; la lettre du banc imprime `TypeEtNomTribunalMin`, `TypeTribunalMaj` et `TypeGTC`.
+
+- `.\tests.ps1 EditionsMoteur` sur le code d'avant, contrôle écrit d'abord : **code 1, 1 échec** (SED-001 CA02 : « TRIBUNAL Tribunal perime
+  de la V2 de Grenoble / TRIBUNAL PERIME DE LA V2 / GTC perime… »). Après : **37 contrôles, 0 échec, code 0** (« TRIBUNAL Tribunal de
+  Commerce de Grenoble / TRIBUNAL DE COMMERCE / GTC Banc »).
+- Contre-épreuve : `TribunalAsync` rebranchée sur `v2.CODE_GREFFE` / `v2.TYPE_GREFFE` → **code 1**, le même échec ; fichier remis.
+- `TransverseRecommandesCheck` (ses imprimés La Poste passent par ce moteur) : `v2.CODE_GREFFE` et `v2.TYPE_GREFFE` retirées de son jeu après
+  l'import, **code 0**. `--copie-dev` copie désormais `ref.TypeGreffe` et la ligne `ref.Greffe` du greffe de la copie.
+- `ImportReferentiels.cs` pose vide une table où une liste relève ses codes hors liste quand le jeu ne la nomme pas (`ADRESSE_BASE`,
+  `ENTREPRISE` : origin `d3fe8fcf`, RCS-003/004) ; sans cela, `TransverseRecommandesCheck` plantait (« Invalid object name
+  'dbo.ADRESSE_BASE' ») dès que `d3fe8fcf` est dans la copie.
+
 ## Écarts nommés (code comme RIG v2, à valider)
 
 | Écart | Pourquoi |
@@ -89,3 +112,5 @@ pas celle déjà produite ni celle en cours ; contre-épreuve rouge en retirant 
 | Extracteur `PROC_COLL` partiel | établissement, dirigeant, organes, instances, événements de procédure non composés ; une maquette qui les lit les a vides |
 | Mise en page | listes numérotées sans puce, ligne de tableau non coupée entre deux pages, pas d'habillage autour d'un objet flottant, police absente remplacée par Arial, pas de césure ; la coupure des lignes mesure avec PDFsharp |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) ; une comparaison au document `.doc` produit par RIG v2 (Word nécessaire pour le lire) |
+| Les modèles HTML (`MoteurModelesHtml`, moteur d'origin) cherchent le tribunal par `ref.InformationGreffe.CodeGreffe`, le moteur du lot 1 par le code du greffe | relevé au lot 34, non changé (décision du lot 22 : ne pas raccorder les moteurs ; lot 35 sur ce fichier). Sur la copie de dev, `ref.InformationGreffe` dit **9995** (type `TAE`) et le greffe est **3801** (type `C`) : un modèle HTML y sortirait le tribunal de 9995. RIG v2 prend le code du greffe (`RigGreffe.cs:1643`) |
+| Deux cas limites de `DonneesEdition.GreffeAsync` diffèrent de RIG v2 | relevés au lot 34, non changés (le lot change la source, pas la règle) : sans ligne `PARAM_EDITIONS`, RIG v2 ne charge pas le type (`_codeGreffe` vide, `RigGreffe.cs:1696`), la V3 si ; un type vide donne « » en V3, « de nom » précédé d'un blanc en RIG v2 (`:1706-1709`) |

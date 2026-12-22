@@ -93,7 +93,7 @@ s'ajoute à la fin ; une valeur nulle retire toutes ses occurrences ; un greffe 
 
 | Partie | Ce qui est lu |
 | --- | --- |
-| Tribunal | la ligne `INFO_GREFFE` (la première ; plusieurs : dit dans les manques), **sans** `USER_SQL`, `PWD_SQL`, `PWD_GREFFE` ; la ligne `CODE_GREFFE` du code du greffe et son `TYPE_GREFFE` (nom du greffe et du tribunal, en lettres et en capitales) |
+| Tribunal | au modèle cible REF-002 depuis le lot 34 : la ligne `ref.InformationGreffe` (`INFO_GREFFE` importé ; la première ; plusieurs : dit dans les manques), **sans** `USER_SQL`, `PWD_SQL`, `PWD_GREFFE` ; la ligne `ref.Greffe` du code du greffe et son `ref.TypeGreffe` (`CODE_GREFFE`, `TYPE_GREFFE` importés : nom du greffe et du tribunal, en lettres et en capitales), lues par `GreffeEditions.TribunalAsync`, **la même lecture que le moteur des documents** |
 | Réglages d'édition | la **première** ligne de `PARAM_EDITIONS`, ses 17 colonnes dans l'ordre de `RigGreffe.ParamEdition`, et ce qu'une maquette en lit : type du greffe et du tribunal, « type + de nom » (`TypeEtNomGreffeMin`…), `TypeGTC` (`RigGreffe.cs:1702-1711`) ; aucune ligne ou plusieurs : l'anomalie est dite |
 | Demandes en ligne | les rubriques `WEB_PARAMETRAGE` de type `TYPE_WEB`, par code, et les natures d'affaire qui s'y rangent (`NATURE_AFFAIRE.R_NATUREAFFA_TYPE_WEB`) |
 
@@ -118,7 +118,8 @@ compare la description à un `SELECT TOP (1)` indépendant, deux lignes posées 
 | `TRIBUNAL_DIGITAL` : seule la clé est lue | RIG v2 exige aussi `RIG_PARAMETRE.DESACTIVER_IDENUM` à faux (`RigGreffe.cs:543-548`) ; `commun.RIG_PARAMETRE` est repris (REC-016), le lot qui branche le tribunal digital combine les deux |
 | Une reprise du catalogue (`RepriseCatalogue`) réécrit la ligne `GRF_PARAM_TEST` depuis RIG v2 | c'est le sens de la reprise tant que la V2 fait foi ; après le passage, seule la route la modifie |
 | Description en lecture seule | RIG v2 n'a aucun écran qui écrive `PARAM_EDITIONS` ni `INFO_GREFFE` (grep du dépôt V2) |
-| Les courriels lisent encore `INFO_GREFFE` et `PARAM_EDITIONS` dans la base **V2** (`Serveur\Socle\Courriels\ValeursGreffe.cs`) | hors des fichiers de ce lot ; `v2.INFO_GREFFE` et `v2.PARAM_EDITIONS` sont dans la base V3 : la lecture peut changer de base (lot 14) |
+| La description ne montre plus le téléphone, le courriel ni le site du greffe (`CODE_GREFFE`), ni les colonnes d'`INFO_GREFFE` que l'import ne reprend pas (`BASE_GREFFE`, `SIREN`, `NOM_COUR_APPEL`, `GESTION_ARCHIVE`, `DEBUT_ANNEE_GREFFE`…) | lot 34 : elle lit `ref.*`, et le modèle cible les écarte avec leur raison (`Serveur\Import\ReglesReferentiels.cs` : « telephones, telecopie et courriel des autres greffes », « identite fiscale du greffe : soc.Greffe et soc.ParametreGreffe »…). RIG v2 n'a pas d'écran de description : c'est le lot 5 qui les montrait. À valider : s'il les faut, ils entrent d'abord au modèle cible (règles d'import) |
+| Les courriels lisent `ref.InformationGreffe` (étiquettes d'adresse) et `v2.PARAM_EDITIONS` dans la base V3 (`Serveur\Socle\Courriels\ValeursGreffe.cs`) | depuis REF-001 ; plus aucune base V2 ouverte |
 
 ## Ce qui ne se fait pas depuis ce poste
 
@@ -160,6 +161,30 @@ compare la description à un `SELECT TOP (1)` indépendant, deux lignes posées 
   vert sur la copie propre et vert rejoué dans la copie du lot.
 - Critères cités par un banc (la règle d'`avancement_carnet.py`) : `grep -rhoE "TRA-0(17|20|25) CA[0-9]+" tests web` → TRA-017 CA01 à
   CA10, TRA-020 CA01 à CA05, TRA-025 CA01 à CA05.
+
+## Une seule source pour l'identité du greffe (lot 34, 22/12/2026)
+
+Objection du juge final : la description lisait `v2.INFO_GREFFE`, `v2.CODE_GREFFE` et `v2.TYPE_GREFFE`, le moteur des documents
+`v2.CODE_GREFFE` et `v2.TYPE_GREFFE`, quand `GreffeEditions` lisait déjà `ref.Greffe` et `ref.InformationGreffe` : un même greffe pouvait
+sortir deux tribunaux. Depuis ce lot, le tribunal (ligne `ref.Greffe` du greffe et son `ref.TypeGreffe`) se lit **en un seul endroit**,
+`GreffeEditions.TribunalAsync` (`Serveur\Socle\Editions\GreffeEditions.cs`), par la description, le moteur des documents
+(`DonneesEdition.GreffeAsync`) et les modèles HTML (`MoteurModelesHtml.GreffeAsync`) ; `INFO_GREFFE` est `ref.InformationGreffe`. Les tables,
+colonnes et libellés de la description nomment `ref.*` (« ref.Greffe / NomGreffe », « ref.TypeGreffe / Type du greffe »…).
+`PARAM_EDITIONS`, `WEB_PARAMETRAGE` et `NATURE_AFFAIRE` restent lues dans `v2.*` (inchangé). La V2 lit le type du greffe par le code du
+greffe lui-même (`RigGreffe.ParamEdition._ChargerTypeGreffe`, `RigGreffe.cs:1685-1714`, Release/2026.6.2) : la V3 de même, aucun écart.
+
+Le critère est **TRA-025 CA01** : la description du greffe est TRA-025 dans ce lot (TRA-017 = les dates de travail ; la demande du lot 34
+disait « TRA-017 (description du greffe) »). Le jeu passe ses lignes V2 par le vrai import (`tests\Communs\ImportReferentiels.cs`, décision du
+lot 30), puis réécrit `v2.TYPE_GREFFE`, `v2.CODE_GREFFE` et `v2.INFO_GREFFE` en « perime » : la description doit montrer `ref`.
+
+- `.\tests.ps1 TransverseReglages` sur le code d'avant (lecture v2), contrôles écrits d'abord : **code 1, 5 échecs** (TRA-025 CA01 ×3,
+  CA02, CA05 ; tables lues « CODE_GREFFE, INFO_GREFFE, TYPE_GREFFE »). Après : **code 0, VERT** (« tables ref.Greffe, ref.InformationGreffe,
+  ref.TypeGreffe »).
+- Contre-épreuve : `GreffeEditions.TribunalAsync` rebranchée sur `v2.CODE_GREFFE` / `v2.TYPE_GREFFE` → **code 1, 4 échecs** (TRA-025 CA01 ×2,
+  CA02, CA05) ; fichier remis, empreinte identique (`daf43089`).
+- `grep -rnE "v2\.(CODE_GREFFE|TYPE_GREFFE|INFO_GREFFE)" Serveur` : **0 ligne** (commentaires compris).
+- Un greffe sans import (T002) : « ref.InformationGreffe (INFO_GREFFE) est vide… l'import des référentiels ne l'a pas remplie » et « pas de
+  ligne dans ref.Greffe » (TRA-025 CA05).
 
 ## Captures sur les données de dev au modèle neuf (lot 31, 22/12/2026)
 
