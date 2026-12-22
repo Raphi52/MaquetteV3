@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { EcranModelesCourriers } from './EcranModelesCourriers'
-import {
-  Corps, CourrierInitial, DossiersExemple, Fenetre, Page, essayer, joindre, lireJetons, passagesTouches, pixels,
-} from './modelesCourriers/courrier'
+import { ecrireModele, lireModele, lireValeurs, passageA, poserValeurs, reperesEntiers } from './modelesCourriers/modele'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 
 afterEach(() => {
@@ -13,266 +11,306 @@ afterEach(() => {
   document.body.classList.remove('rig-mc-imprime')
 })
 
-const lettre = () => screen.getByRole('region', { name: 'La lettre' })
-const zones = () => within(lettre()).getAllByRole('textbox')
-const zone = (n: number) => zones()[n - 1]!
-// Les zones dans l'ordre de la feuille : la fenetre d'adresse (1 a 4), puis le corps (5 « Grenoble, le », 7 « Madame, Monsieur, »,
-// 11 « Faute de régularisation », 13 la formule de fin, 14 la signature).
+// Un modele d'essai, bati comme ceux de RIG v2 (page web de Word), aux noms inventes.
+const Styles = `<!-- /* Page Definitions */ @page WordSection1 {size:595.3pt 841.9pt; margin:55.15pt 70.85pt 70.85pt 2.0cm; mso-header-margin:0cm; mso-title-page:yes;
+  mso-header:url("maquette_fichiers/header.html") h1; mso-first-header:url("maquette_fichiers/header.html") fh1;}
+  div.WordSection1 {page:WordSection1;} p.MsoNormal {margin:0cm; font-size:12.0pt;} p.MsoHeader {tab-stops:center 8.0cm right 16.0cm;} -->`
+const Corps = '<div class=WordSection1>'
+  + '<p class=MsoNormal>(VilleMin), le (Date)</p>'
+  + "<p class=MsoNormal style='mso-pagination:none'><b>Objet : {~ exercice ~{¤ OPE ¤['clos le'] [DATE_CLOTURE]¤} ~}</b></p>"
+  + '<p class=MsoNormal>Madame, Monsieur,</p>'
+  + '<p class=MsoNormal>Votre société n’a pas déposé ses comptes.</p>'
+  + '<p class=MsoNormal>{~ mandataire ~{¤ nom ¤Copie à [NOM_MANDATAIRE]¤}~}</p>'
+  + '<p class=MsoNormal>Veuillez agréer, Madame, Monsieur, nos salutations distinguées.</p>'
+  + '</div>'
 
-/** Pose le curseur dans une zone : apres <c>decalage</c> caracteres du noeud <c>enfant</c> (texte), ou a la fin. */
-function curseur(el: HTMLElement, enfant?: number, decalage?: number) {
+/** Le serveur, en petit : il remplit la lettre comme la fusion de RIG v2 (un dossier a deux exercices et sans mandataire). */
+function remplir(corps: string, edition: number) {
+  const champs: Record<string, string> = { "'clos le'": 'Exercice clos le', DATE_CLOTURE: edition === 11 ? '' : '31/12/2025' }
+  return corps
+    .replace(/\{~ (\w+) ~([\s\S]*?)~\}/g, (_, etape: string, contenu: string) => (etape === 'mandataire' ? ''
+      : contenu.replace(/\{¤ (\w+) ¤([\s\S]*?)¤\}/g, (__, _op: string, c: string) => c.replace(/\[([^\]<>]+)\]/g, (___, u: string) => champs[u] ?? ''))))
+    .replace(/\(VilleMin\)/g, 'Grenoble').replace(/\(Date\)/g, '22/12/2026')
+}
+
+const dossiers = [
+  { edition: 10, libelle: 'ATELIERS DUPONT', demande: 'D1', le: '2026-11-23T09:00:00' },
+  { edition: 11, libelle: 'BOULANGERIE MARTIN', demande: 'D2', le: '2026-11-20T09:00:00' },
+]
+const modele = (plus: object = {}) => ({
+  code: 'RELANCE', libelle: 'Relance des comptes', styles: Styles, corps: Corps, version: 1, derniere: 1,
+  versions: [{ numero: 1, auteur: 'RIG v2', le: null, resume: 'le modèle repris de RIG v2' }],
+  images: [], fusion: [{ nom: 'SCEAU', donnees: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }], dossiers, peutModifier: true, ...plus,
+})
+const liste = [
+  { code: 'RELANCE', libelle: 'Relance des comptes', editions: 22, version: 1, modifieLe: null },
+  { code: 'KBIS_ENVOI', libelle: 'Lettre d’envoi du Kbis', editions: 3, version: 2, modifieLe: '2026-12-01T10:00:00' },
+]
+
+function installer(plus: Record<string, (...a: never[]) => unknown> = {}, m = modele()) {
+  return installerFauxPont({
+    'EcranModelesCourriers.Ouvrir': () => ({ mode: 'serveur', message: null, modeles: liste }),
+    'EcranModelesCourriers.Modele': (code: string) => ({ message: null, modele: { ...m, code } }),
+    'EcranModelesCourriers.Passages': () => [{ paragraphe: 5, modeles: 179 }],
+    'EcranModelesCourriers.Remplir': (_code: string, corps: string | null, editions: number[]) => ({
+      message: null,
+      lettres: (editions.length > 0 ? editions : [0]).map((edition) => ({
+        edition, motif: null, corps: edition === 0 ? (corps ?? Corps).replace('(VilleMin)', 'Grenoble') : remplir(corps ?? Corps, edition), entete: null, images: [],
+        champs: [{ etape: 'exercice', operation: 'OPE', ult: 'DATE_CLOTURE', valeur: '31/12/2025' }, { etape: 'societe', operation: 'identite', ult: 'DENO', valeur: 'ATELIERS DUPONT' }],
+      })),
+    }),
+    ...plus,
+  } as never)
+}
+
+const lettre = () => screen.getByRole('textbox', { name: 'Texte de la lettre' })
+/** Le texte que la feuille montre : sans ce que le dossier ne remplit pas. */
+const visible = () => {
+  const c = lettre().cloneNode(true) as HTMLElement
+  c.querySelectorAll('[data-rv-absent]').forEach((e) => e.remove())
+  return [...c.querySelectorAll('p, li')].map((p) => (p.textContent ?? '').trim())
+}
+const monter = async (...a: Parameters<typeof installer>) => {
+  const pont = installer(...a)
+  render(<EcranModelesCourriers />)
+  await waitFor(() => expect(visible()[0]).toBe('Grenoble, le 22/12/2026'))
+  return pont
+}
+function curseur(noeud: Node, decalage: number, fin?: [Node, number]) {
   const r = document.createRange()
-  const n = enfant === undefined ? undefined : el.childNodes[enfant]
-  if (n && decalage !== undefined) r.setStart(n, decalage)
-  else r.setStart(el, el.childNodes.length)
-  r.collapse(true)
-  const s = window.getSelection()!
+  r.setStart(noeud, decalage)
+  if (fin) r.setEnd(fin[0], fin[1])
+  else r.collapse(true)
+  const s = document.getSelection()!
   s.removeAllRanges()
   s.addRange(r)
 }
-
-const taper = (el: HTMLElement, ...touches: string[]) => { for (const key of touches) fireEvent.keyDown(el, { key }) }
-
-/** Ecrit des caracteres comme l'application les recoit : un « beforeinput » par caractere, SANS appui de touche (AltGr, touche morte,
- *  methode de saisie, message WM_CHAR du bureau cache). Le caractere que l'ecran n'a pas retenu s'ajoute au texte, comme le ferait le
- *  navigateur. */
-function saisir(el: HTMLElement, texte: string) {
-  for (const data of texte) {
-    const insere = fireEvent(el, new InputEvent('beforeinput', { inputType: 'insertText', data, bubbles: true, cancelable: true }))
-    if (insere) {
-      el.append(data)
-      fireEvent.input(el)
-    }
-  }
+const paragraphe = (n: number) => lettre().querySelectorAll('p')[n]!
+/** Ecrit comme le navigateur : le document change, puis « input ». */
+const ecrire = (n: number, texte: string) => {
+  const p = paragraphe(n)
+  curseur(p.firstChild!, 0)
+  p.firstChild!.nodeValue = texte
+  fireEvent.input(lettre())
 }
+const taper = (data: string) => fireEvent(lettre(), new InputEvent('beforeinput', { inputType: 'insertText', data, bubbles: true, cancelable: true }))
+const enregistre = (pont: { appels: ReturnType<typeof vi.fn> }) => pont.appels.mock.calls.filter((c) => c[0] === 'EcranModelesCourriers.Enregistrer').map((c) => c[1] as {
+  code: string; base: number; corps: string; resume: string; communs: { paragraphe: number; html: string }[]
+})
 
-/** La feuille imprimee : le portail hors de l'application. */
-const feuilleImprimee = () => document.body.querySelector<HTMLElement>(':scope > .rig-mc-impression .rig-mc-feuille')!
-const textesParagraphes = (racine: ParentNode) => [...racine.querySelectorAll('.rig-mc-para')].map((p) => p.textContent)
-
-describe('modelesCourriers/courrier', () => {
-  it('la page est celle du modèle G38DCARELANCE1 : A4, marges, fenêtre d’adresse', () => {
-    expect(Page).toEqual({ largeur: 595.3, hauteur: 841.9, haut: 55.15, droite: 70.85, bas: 70.85, gauche: 56.7 })
-    expect(Fenetre).toEqual({ x: 322.85, y: 141.75, largeur: 257.4, hauteur: 113.1 })
-    expect(Corps.largeur).toBeCloseTo(467.75, 2)
-    expect(Corps.fin).toBeCloseTo(771.05, 2)
-    expect(pixels(Page.largeur)).toBeCloseTo(793.73, 1)
+describe('modelesCourriers/modele', () => {
+  it('les valeurs du dossier entrent dans les pastilles, et un passage sans données disparaît de la feuille', () => {
+    const { corps, jetons } = lireModele(Corps)
+    poserValeurs(corps, jetons, lireValeurs(remplir(ecrireModele(corps, jetons, 'remplir'), 10)))
+    const absents = [...corps.querySelectorAll('[data-rv-absent]')].map((e) => e.textContent).join('|')
+    expect(absents).toContain('Copie à')
+    expect(corps.querySelector('b')!.textContent).toBe('Objet : Exercice clos le 31/12/2025 ')
+    // Rien de tout cela ne s'ecrit : le modele ressort tel quel, ses champs compris.
+    expect(lireModele(ecrireModele(corps, jetons)).jetons.map((j) => j.brut)).toEqual(lireModele(Corps).jetons.map((j) => j.brut))
+    expect(ecrireModele(corps, jetons)).not.toMatch(/data-rv|rv-|contenteditable/)
   })
 
-  it('l’essai trouve les quatre dossiers à revoir, et oublie un champ que la lettre n’utilise plus', () => {
-    const r = essayer(CourrierInitial, DossiersExemple)
-    const parNumero = Object.fromEntries(r.map((x) => [x.dossier.numero, x.problemes]))
-    expect(r.filter((x) => x.problemes.length > 0).map((x) => x.dossier.numero)).toEqual(['2019B00412', '2011B02233', '2021B00877', '2009B00954'])
-    expect(parNumero['2019B00412']).toEqual(['Représentant légal vide dans ce dossier'])
-    expect(parNumero['2011B02233']).toEqual(['Date de clôture vide dans ce dossier'])
-    expect(parNumero['2021B00877']).toEqual(['Adresse du siège trop longue pour la fenêtre de l’enveloppe (43 caractères, 38 au plus)'])
-    expect(parNumero['2009B00954']![0]).toMatch(/^Raison sociale trop longue/)
-    const sansRepresentant = CourrierInitial.map((p) => (p.id === 'd2' ? { ...p, jetons: [{ texte: 'À l’attention du représentant légal' }] } : p))
-    expect(essayer(sansRepresentant, DossiersExemple).find((x) => x.dossier.numero === '2019B00412')!.problemes).toEqual([])
+  it('un signe de la fusion tapé dans le texte s’écrit sans casser la lettre', () => {
+    const { corps, jetons } = lireModele('<p>{~ e ~{¤ o ¤ici [X]¤}~}</p>')
+    corps.querySelector('p')!.insertBefore(document.createTextNode('~ µ [sic] '), corps.querySelectorAll('[data-rv-j]')[2]!)
+    const ecrit = ecrireModele(corps, jetons)
+    expect(ecrit).toContain('&#126; &#181; &#91;sic&#93; [X]')
+    expect(lireModele(ecrit).jetons.map((j) => j.nom)).toEqual(['e', 'o', 'X', 'o', 'e'])
+    expect(corps.textContent).toContain('~ µ [sic]')
   })
 
-  it('une lettre qui déborde de la page (mesuré) est à revoir', () => {
-    const r = essayer(CourrierInitial, DossiersExemple, new Map([['2018B00231', 20.4]]))
-    expect(r[0]!.problemes).toEqual(['La lettre dépasse la page de 21 pt : la fin partirait sur une page 2'])
-  })
-
-  it('lit la zone editable : texte et pastilles par leur champ, sans les balises ni le <br> du navigateur', () => {
-    const div = document.createElement('div')
-    div.innerHTML = 'Madame <span data-champ="DENOMINATION">ATELIERS DU GRÉSIVAUDAN</span><span>, bonjour</span>\u00A0!<br>'
-    expect(lireJetons(div)).toEqual([{ texte: 'Madame ' }, { champ: 'DENOMINATION' }, { texte: ', bonjour !' }])
-    expect(joindre([{ texte: 'a' }], [{ texte: 'b' }, { champ: 'SIREN' }])).toEqual([{ texte: 'ab' }, { champ: 'SIREN' }])
-  })
-
-  it('un passage commun change est repere', () => {
-    const avant = [...CourrierInitial]
-    const change = avant.map((p) => (p.id === 'p9' ? { ...p, jetons: [{ texte: 'Bien à vous.' }] } : p))
-    expect(passagesTouches(avant, change)).toEqual(['FORMULE_FIN'])
-    expect(passagesTouches(avant, avant)).toEqual([])
+  it('dit dans quel passage on se trouve, et si un passage est resté entier', () => {
+    const { corps, jetons } = lireModele(Corps)
+    const r = document.createRange()
+    r.setStartAfter(corps.querySelector('.rv-champ')!)
+    expect(passageA(corps, jetons, r)).toEqual({ etape: 'exercice', operation: 'OPE' })
+    r.selectNodeContents(corps.querySelectorAll('p')[2]!)
+    expect(passageA(corps, jetons, r)).toEqual({})
+    expect(reperesEntiers(corps, jetons)).toBe(true)
+    corps.querySelector('.rv-repere')!.remove()
+    expect(reperesEntiers(corps, jetons)).toBe(false)
   })
 })
 
 describe('EcranModelesCourriers', () => {
-  it('la lettre est la feuille du modele, remplie avec le dossier : les pastilles montrent les valeurs', () => {
-    render(<EcranModelesCourriers />)
-    expect(zones()).toHaveLength(14)
-    const representant = zone(2).querySelector('[data-champ="REPRESENTANT"]')!
-    expect(representant.textContent).toBe('Mme Claire Rolland, Présidente')
-    expect(representant.getAttribute('title')).toBe('Champ : Représentant légal')
-    expect(representant.getAttribute('contenteditable')).toBe('false')
-    expect(zone(5).textContent).toBe('Grenoble, le 21/12/2026')
-    const feuille = lettre().querySelector<HTMLElement>('.rig-mc-feuille')!
-    expect([feuille.style.width, feuille.style.height]).toEqual(['595.3pt', '841.9pt'])
-    expect(lettre().querySelector<HTMLElement>('.rig-mc-fenetre')!.style.left).toBe('322.85pt')
-    const commun = screen.getByRole('group', { name: 'Passage commun : Formule de fin et signature' })
-    expect(within(commun).getAllByRole('textbox')).toHaveLength(2)
-    expect(commun.textContent).toContain('179')
-    expect(screen.getByText('1 page A4')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'Enregistrer…' }) as HTMLButtonElement).disabled).toBe(true)
+  it('ouvre le modèle le plus utilisé, rempli avec le dernier vrai courrier', async () => {
+    await monter()
+    expect(visible()).toEqual(['Grenoble, le 22/12/2026', 'Objet : Exercice clos le 31/12/2025', 'Madame, Monsieur,', 'Votre société n’a pas déposé ses comptes.', '',
+      'Veuillez agréer, Madame, Monsieur, nos salutations distinguées.'])
+    expect(screen.getByRole('combobox', { name: 'Dossier de la lettre' })).toHaveProperty('value', '10')
+    expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', true)
   })
 
-  it('la feuille imprimee est la meme que la feuille de l’ecran, et suit chaque frappe', () => {
-    render(<EcranModelesCourriers />)
-    expect(textesParagraphes(feuilleImprimee())).toEqual(textesParagraphes(lettre().querySelector('.rig-mc-feuille')!))
-    // Les classes qui font la mise en page sont les memes, paragraphe par paragraphe (droite, gras, corps).
-    const classes = (racine: ParentNode) => [...racine.querySelectorAll('.rig-mc-para')].map((p) =>
-      [...p.classList].filter((c) => c !== 'rig-mc-para--modifie').join(' '))
-    expect(classes(feuilleImprimee())).toEqual(classes(lettre().querySelector('.rig-mc-feuille')!))
-    const z = zone(11)
-    z.append(' Merci.')
-    fireEvent.input(z)
-    expect(textesParagraphes(feuilleImprimee())[10]).toMatch(/vos comptes\. Merci\.$/)
-    // Rien de l'ecran dans la feuille imprimee : ni zone editable, ni aide.
-    expect(feuilleImprimee().querySelector('[contenteditable], .rig-mc-ecran-seul')).toBeNull()
+  it('la liste se filtre, et un autre modèle s’ouvre', async () => {
+    const pont = await monter()
+    const l = () => within(screen.getByRole('list', { name: 'Modèles de courriers du greffe' })).getAllByRole('button').map((b) => b.textContent)
+    expect(l()).toHaveLength(2)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Chercher un modèle' }), { target: { value: 'kbis' } })
+    expect(l()).toEqual(['Lettre d’envoi du Kbisv2KBIS_ENVOI · 3 courriers'])
+    fireEvent.click(screen.getByRole('button', { name: /Lettre d’envoi/ }))
+    await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Modele', 'KBIS_ENVOI', null))
   })
 
-  it('changer de dossier remplit la lettre avec ses valeurs ; un champ vide ne prend aucune place', () => {
-    render(<EcranModelesCourriers />)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dossier de la lettre' }), { target: { value: '2' } })
-    expect(zone(1).textContent).toBe('TRANSPORTS MOREL ET FILS')
-    const vide = zone(2).querySelector<HTMLElement>('[data-champ="REPRESENTANT"]')!
-    expect(vide.textContent).toBe('\u200B')
-    expect(vide.className).toContain('rig-mc-pastille--vide')
-    expect(vide.title).toBe('Champ : Représentant légal — vide dans ce dossier')
-    fireEvent.click(screen.getByRole('button', { name: 'Afficher les repères' }))
-    expect(lettre().closest('.rig-mc')!.className).toContain('rig-mc-repere')
-  })
-
-  it('« { » ouvre la liste des champs ; taper filtre, Entree insere la pastille (valeur du dossier) au curseur', () => {
-    render(<EcranModelesCourriers />)
-    const z = zone(7)   // « Madame, Monsieur, »
-    z.focus()
-    curseur(z)
-    // Defaut vu dans l'application le 21/12/2026 : « {repr » arrivait en texte, l'ecran ne guettait que l'appui de la touche « { ».
-    saisir(z, '{')
-    const liste = screen.getByRole('listbox', { name: 'Champs à insérer' })
-    expect(within(liste).getAllByRole('option').length).toBeGreaterThan(5)
-    saisir(z, 'repr')
-    expect(within(liste).getAllByRole('option').map((o) => o.querySelector('span')?.textContent)).toEqual(['Représentant légal'])
-    expect(z.textContent).toBe('Madame, Monsieur,')
-    taper(z, 'Enter')
-    expect(screen.queryByRole('listbox')).toBeNull()
-    expect(z.querySelector('[data-champ="REPRESENTANT"]')?.textContent).toBe('Mme Claire Rolland, Présidente')
-    expect(z.className).toContain('rig-mc-para--modifie')
-    expect(textesParagraphes(feuilleImprimee())[6]).toBe('Madame, Monsieur,Mme Claire Rolland, Présidente')
-    fireEvent.click(screen.getByRole('tab', { name: /À essayer/ }))
-    expect(within(screen.getByRole('list', { name: 'Gestes à essayer' })).getAllByText('Fait')).toHaveLength(1)
-  })
-
-  it('Echap referme la liste des champs sans rien inserer', () => {
-    render(<EcranModelesCourriers />)
-    const z = zone(7)
-    z.focus()
-    curseur(z)
-    saisir(z, '{')
-    taper(z, 'Escape')
-    expect(screen.queryByRole('listbox')).toBeNull()
-    expect(z.querySelector('[data-champ]')).toBeNull()
-    saisir(z, '!')
-    expect(z.textContent).toBe('Madame, Monsieur,!')
-  })
-
-  it('l’essai liste les dossiers à revoir et suit la lettre ; un dossier cliqué remplit la lettre', () => {
-    render(<EcranModelesCourriers />)
-    fireEvent.click(screen.getByRole('tab', { name: 'Essai sur dossiers' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Essayer sur les 8 dossiers' }))
-    const resultat = screen.getByRole('list', { name: 'Résultat de l’essai' })
-    expect(within(resultat).getAllByText('À revoir')).toHaveLength(4)
-    fireEvent.click(within(resultat).getByRole('button', { name: /TRANSPORTS MOREL/ }))
-    expect(zone(1).textContent).toBe('TRANSPORTS MOREL ET FILS')
-    // L'agent retire la pastille du representant : ce dossier passe.
-    const z = zone(2)
-    z.querySelector('[data-champ="REPRESENTANT"]')!.remove()
-    fireEvent.input(z)
-    expect(within(resultat).getAllByText('À revoir')).toHaveLength(3)
-  })
-
-  it('une lettre qui ne tient pas sur la page (hauteur mesuree) est signalee, et ne s’imprime pas', () => {
-    // jsdom ne met rien en page : la hauteur du corps est simulee d'apres la longueur de son texte (1 pt pour 4 caracteres : la lettre
-    // d'origine, environ 1 200 caracteres, tient dans les 504 pt du corps).
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.dataset.mesure ? pixels((this.textContent ?? '').length / 4) : 0
-    })
-    render(<EcranModelesCourriers />)
-    expect(screen.getByText('1 page A4')).toBeTruthy()
-    const z = zone(12)
-    z.append(' Texte ajouté.'.repeat(80))
-    fireEvent.input(z)
-    expect(screen.getByText('Ne tient pas sur la page')).toBeTruthy()
-    expect(within(lettre()).getByRole('note').textContent).toMatch(/^Fin de la page : \d+ pt de texte n’y tiennent pas$/)
-    expect((screen.getByRole('button', { name: 'Imprimer…' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('button', { name: 'Aperçu PDF' }) as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.click(screen.getByRole('tab', { name: 'Essai sur dossiers' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Essayer sur les 8 dossiers' }))
-    expect(screen.getAllByText(/^La lettre dépasse la page de \d+ pt/)).toHaveLength(8)
-  })
-
-  it('Imprimer… imprime la feuille seule, le temps de l’impression', () => {
-    render(<EcranModelesCourriers />)
-    let pendant = false
-    vi.spyOn(window, 'print').mockImplementation(() => { pendant = document.body.classList.contains('rig-mc-imprime') })
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimer…' }))
-    expect(pendant).toBe(true)
-    window.dispatchEvent(new Event('afterprint'))
-    expect(document.body.classList.contains('rig-mc-imprime')).toBe(false)
-  })
-
-  it('Aperçu PDF passe par le pont, feuille seule le temps de la fabrication', async () => {
-    let pendant = false
-    const pont = installerFauxPont({
-      'EcranModelesCourriers.Pdf': () => { pendant = document.body.classList.contains('rig-mc-imprime'); return 'C:\\Temp\\courrier-2018B00231.pdf' },
-    })
-    render(<EcranModelesCourriers />)
-    fireEvent.click(screen.getByRole('button', { name: 'Aperçu PDF' }))
-    expect((await screen.findByRole('status')).textContent).toContain('courrier-2018B00231.pdf')
-    expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Pdf', '2018B00231', true)
-    expect(pendant).toBe(true)
-    expect(document.body.classList.contains('rig-mc-imprime')).toBe(false)
-  })
-
-  it('un passage commun modifié : l’enregistrement demande « les 179 » ou « ce courrier seulement », puis une version se rétablit', () => {
-    render(<EcranModelesCourriers />)
-    const z = zone(13)
-    z.textContent = 'Recevez, Madame, Monsieur, nos salutations.'
-    fireEvent.input(z)
-    expect(screen.getByText('Passage commun modifié : touchera 179 modèles')).toBeTruthy()
+  it('enregistre le texte du modèle, champs compris, avec sa version de départ', async () => {
+    const pont = await monter({ 'EcranModelesCourriers.Enregistrer': () => ({ ok: true, message: 'Version 2 enregistrée.', version: { numero: 2, autresModeles: [] } }) })
+    ecrire(3, 'Vous n’avez pas déposé vos comptes.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer…' }))
-    const dialogue = screen.getByRole('dialog', { name: 'Enregistrer une version' })
-    expect(dialogue.textContent).toContain('179 modèles de la base de test')
-    expect(dialogue.textContent).toContain('4 dossiers à revoir')
-    fireEvent.click(within(dialogue).getByRole('radio', { name: /Ce courrier seulement/ }))
-    fireEvent.click(within(dialogue).getByRole('button', { name: 'Enregistrer la version 2' }))
-    expect(screen.queryByRole('group', { name: /Passage commun/ })).toBeNull()
-    expect(zone(13).textContent).toBe('Recevez, Madame, Monsieur, nos salutations.')
-    expect(screen.getByRole('status').textContent).toContain('Version 2 enregistrée')
+    expect(screen.getByRole('dialog', { name: 'Enregistrer une version' }).textContent).toContain('Version 2 : 1 paragraphe modifié.')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la version 2' }))
+    await screen.findByText('Version 2 enregistrée.')
+    const [s] = enregistre(pont)
+    expect(s).toMatchObject({ code: 'RELANCE', base: 1, resume: '1 paragraphe modifié', communs: [] })
+    expect(s!.corps).toBe(Corps.replace('Votre société n’a pas déposé ses comptes.', 'Vous n’avez pas déposé vos comptes.')
+      .replace(/class=(\w+)/g, 'class="$1"').replace("style='mso-pagination:none'", 'style="mso-pagination:none"'))
+  })
+
+  it('une version rétablie s’enregistre comme une version neuve, qui dit d’où elle vient', async () => {
+    const ancienne = Corps.replace('n’a pas déposé ses comptes', 'doit déposer ses comptes')
+    const versions = [{ numero: 1, auteur: 'RIG v2', le: null, resume: 'le modèle repris de RIG v2' }, { numero: 2, auteur: 'Agent TEST', le: '2026-12-20T10:00:00', resume: '1 paragraphe modifié' }]
+    const pont = await monter({
+      'EcranModelesCourriers.Modele': (_: string, v: number | null) => ({ message: null, modele: modele({ version: v ?? 2, derniere: 2, versions, corps: v === 1 ? ancienne : Corps }) }),
+      'EcranModelesCourriers.Enregistrer': () => ({ ok: true, message: 'Version 3 enregistrée.', version: { numero: 3, autresModeles: [] } }),
+    })
     fireEvent.click(screen.getByRole('tab', { name: 'Versions (2)' }))
-    expect(screen.getByText('1 paragraphe modifié ; formule propre à ce courrier')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Rétablir la version 1' }))
-    expect(zone(13).textContent).toBe('Veuillez agréer, Madame, Monsieur, nos salutations distinguées.')
-    expect(screen.getByRole('group', { name: 'Passage commun : Formule de fin et signature' })).toBeTruthy()
+    await waitFor(() => expect(visible().join('|')).toContain('doit déposer ses comptes'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer…' }))
+    expect(screen.getByRole('dialog').textContent).toContain('Version 3 : version 1 rétablie.')
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la version 3' }))
+    await screen.findByText('Version 3 enregistrée.')
+    expect(enregistre(pont)[0]).toMatchObject({ base: 2, resume: 'version 1 rétablie' })
   })
 
-  it('Entrée coupe le paragraphe au curseur ; Retour arrière en début le recolle', () => {
-    render(<EcranModelesCourriers />)
-    const z = zone(7)
-    z.focus()
-    curseur(z, 0, 7)   // apres « Madame, »
-    taper(z, 'Enter')
-    expect(zones()).toHaveLength(15)
-    expect(zone(7).textContent).toBe('Madame,')
-    expect(zone(8).textContent).toBe(' Monsieur,')
-    expect(document.activeElement).toBe(zone(8))
-    curseur(zone(8), 0, 0)
-    taper(zone(8), 'Backspace')
-    expect(zones()).toHaveLength(14)
-    expect(zone(7).textContent).toBe('Madame, Monsieur,')
+  it('un passage commun modifié : l’agent dit où le changer avant d’enregistrer', async () => {
+    const pont = await monter({ 'EcranModelesCourriers.Enregistrer': () => ({ ok: true, message: 'ok', version: { numero: 2, autresModeles: ['A'] } }) })
+    ecrire(5, 'Veuillez agréer nos salutations les meilleures.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer…' }))
+    const bouton = screen.getByRole('button', { name: 'Enregistrer la version 2' })
+    expect(screen.getByRole('dialog').textContent).toContain('179 modèles')
+    expect(bouton).toHaveProperty('disabled', true)
+    fireEvent.click(screen.getByRole('radio', { name: /tous les/ }))
+    fireEvent.click(bouton)
+    await waitFor(() => expect(enregistre(pont)).toHaveLength(1))
+    expect(enregistre(pont)[0]!.communs).toEqual([{ paragraphe: 5, html: 'Veuillez agréer nos salutations les meilleures.' }])
   })
 
-  it('Retour arrière en tête du corps ne recolle pas le corps à l’adresse', () => {
+  it('un refus du serveur garde la saisie', async () => {
+    await monter({ 'EcranModelesCourriers.Enregistrer': () => ({ ok: false, message: 'Rien n’est enregistré : refusé.', version: null }) })
+    ecrire(3, 'Texte neuf.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la version 2' }))
+    await screen.findByText('Rien n’est enregistré : refusé.')
+    expect(visible()[3]).toBe('Texte neuf.')
+  })
+
+  it('« { » ouvre la liste, qui se filtre par la valeur ; le champ posé porte le passage qui le remplit', async () => {
+    const pont = await monter({ 'EcranModelesCourriers.Enregistrer': () => ({ ok: true, message: 'ok', version: { numero: 2, autresModeles: [] } }) })
+    curseur(paragraphe(2).firstChild!, 0)
+    expect(taper('{')).toBe(false)
+    for (const c of 'dupont') expect(taper(c)).toBe(false)
+    // « Entrée » tout de suite, avant que la liste filtree ne soit dessinee : c'est bien le champ filtre qui se pose.
+    fireEvent.keyDown(lettre(), { key: 'Enter' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer la version 2' }))
+    await waitFor(() => expect(enregistre(pont)).toHaveLength(1))
+    expect(enregistre(pont)[0]!.corps).toContain('{~ societe ~{¤ identite ¤[DENO]¤}~}Madame, Monsieur,')
+  })
+
+  it('le sceau du greffe se pose comme un champ', async () => {
+    await monter()
+    curseur(paragraphe(5).firstChild!, 0)
+    taper('{')
+    for (const c of 'sceau') taper(c)
+    fireEvent.click(await screen.findByRole('option', { name: /SCEAU/ }))
+    await waitFor(() => expect(paragraphe(5).querySelector('.rv-image')).not.toBeNull())
+  })
+
+  it('dans un passage rempli par une autre donnée, le champ est refusé', async () => {
+    await monter()
+    const pastille = paragraphe(1).querySelector('.rv-champ')!
+    curseur(pastille.nextSibling!, 0)
+    taper('{')
+    for (const c of 'deno') taper(c)
+    fireEvent.click(await screen.findByRole('option', { name: /DENO/ }))
+    await screen.findByText(/dans un passage rempli par « OPE »/)
+    expect(visible()[1]).toBe('Objet : Exercice clos le 31/12/2025')
+  })
+
+  it('supprimer le début d’un passage sans sa fin est annulé', async () => {
+    await monter()
+    paragraphe(1).querySelector('.rv-repere')!.remove()
+    fireEvent.input(lettre())
+    await screen.findByText(/Ce geste aurait coupé en deux/)
+    expect(paragraphe(1).querySelectorAll('.rv-repere')).toHaveLength(4)
+  })
+
+  it('les listes : deux paragraphes en puces, puis de nouveau en paragraphes ; annuler et refaire', async () => {
+    await monter()
+    const choisir = () => { const b = [...lettre().querySelectorAll('p, li')]; curseur(b[2]!.firstChild!, 0, [b[3]!.firstChild!, 4]) }
+    choisir()
+    fireEvent.click(screen.getByRole('button', { name: 'Liste à puces' }))
+    expect([...lettre().querySelectorAll('ul > li')].map((l) => l.textContent)).toEqual(['Madame, Monsieur,', 'Votre société n’a pas déposé ses comptes.'])
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler (Ctrl+Z)' }))
+    expect(lettre().querySelector('ul')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Refaire (Ctrl+Y)' }))
+    expect(lettre().querySelectorAll('ul > li')).toHaveLength(2)
+    choisir()
+    fireEvent.click(screen.getByRole('button', { name: 'Liste à puces' }))
+    expect(lettre().querySelector('ul, li')).toBeNull()
+    expect(visible()).toHaveLength(6)
+  })
+
+  it('l’essai signale le champ vide d’un vrai dossier', async () => {
+    await monter()
+    fireEvent.click(screen.getByRole('tab', { name: 'Essai' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Essayer sur 2 vrais courriers' }))
+    const resultats = await screen.findByRole('list', { name: 'Résultat de l’essai' })
+    expect(within(resultats).getByRole('button', { name: /BOULANGERIE MARTIN/ }).textContent).toContain('« DATE_CLOTURE » est vide dans ce dossier')
+    expect(within(resultats).getByRole('button', { name: /ATELIERS DUPONT/ }).textContent).toContain('Correcte')
+  })
+
+  it('sans le droit MAQUETTE, la lettre se lit sans se modifier', async () => {
+    await monter({}, modele({ peutModifier: false }))
+    expect(screen.getByText('Lecture seule')).toBeTruthy()
+    expect(lettre().getAttribute('contenteditable')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Gras (Ctrl+B)' })).toHaveProperty('disabled', true)
+  })
+
+  it('changer de modèle avec des changements non enregistrés demande d’abord', async () => {
+    const pont = await monter()
+    ecrire(3, 'Texte neuf.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer…' })).toHaveProperty('disabled', false))
+    fireEvent.click(screen.getByRole('button', { name: /Lettre d’envoi/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Rester sur ce courrier' }))
+    expect(pont.appels).not.toHaveBeenCalledWith('EcranModelesCourriers.Modele', 'KBIS_ENVOI', null)
+    expect(visible()[3]).toBe('Texte neuf.')
+  })
+
+  it('l’aperçu PDF imprime la lettre remplie, seule, le temps de l’impression', async () => {
+    let pendant = ''
+    const pont = await monter({
+      'EcranModelesCourriers.Pdf': () => {
+        pendant = document.body.classList.contains('rig-mc-imprime') ? document.body.querySelector(':scope > .rig-mc-impression .rv-corps')!.textContent ?? '' : ''
+        return 'C:\\Temp\\courrier-RELANCE-10.pdf'
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu PDF' }))
+    await screen.findByText(/Aperçu PDF ouvert \(courrier-RELANCE-10\.pdf\)/)
+    expect(pendant).toContain('Exercice clos le 31/12/2025')
+    expect(pendant).not.toMatch(/\{~|¤|Copie à/)
+    expect(document.body.classList.contains('rig-mc-imprime')).toBe(false)
+    expect(pont.appels).toHaveBeenCalledWith('EcranModelesCourriers.Pdf', 'RELANCE-10', true)
+  })
+
+  it('sans serveur, l’écran le dit', async () => {
+    installerFauxPont({ 'EcranModelesCourriers.Ouvrir': () => ({ mode: 'demo', message: 'Démonstration : branchez RIG.', modeles: [] }) } as never)
     render(<EcranModelesCourriers />)
-    const z = zone(5)
-    z.focus()
-    curseur(z, 0, 0)
-    taper(z, 'Backspace')
-    expect(zones()).toHaveLength(14)
+    await screen.findByText('Démonstration : branchez RIG.')
   })
 })

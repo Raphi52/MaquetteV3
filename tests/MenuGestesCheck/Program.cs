@@ -247,7 +247,7 @@ foreach (var (libelle, code) in toutesProcedures)
 // PROC_IMP_WIN et PROC_PAPERCUT (ces trois retires le 03/12/2026), leurs regles au serveur (Pont/EcranImpressions.cs).
 // PROC_ORDOJC (« Ordonnances du juge-commissaire », plan-2e5c5f29 lot 3, 21/12/2026) est NEUVE : RIG v2 rend ces ordonnances une a une par PROC_MJUD
 // (43 % des MJUD depuis 2025) ; la V3 les rend en serie (Pont/EcransGeneres/OrdonnancesJugeCommissaire.cs).
-// PROC_MODELES_COURRIERS (« Modèles de courriers », 21/12/2026, conv-3050) est NEUVE, en essai : RIG v2 faisait modifier le texte des
+// PROC_MODELES_COURRIERS (« Modèles de courriers », 21/12/2026, conv-3050) est NEUVE : RIG v2 faisait modifier le texte des
 // maquettes dans Word (web/src/ecrans/EcranModelesCourriers.tsx).
 var sansFiche = new[] { "PROC_LISTE_DELIBERES", "PROC_REQUI", "PROC_ACTUALITES", "PROC_COMMANDES_WEB",
                         "PROC_TOUCHES", "PROC_FICHES_CONFLIT", "PROC_PREMIERS_PAS", "PROC_IMMAT", "PROC_CINS", "PROC_MB1", "PROC_IMMATPP", "PROC_PARAMETRES",

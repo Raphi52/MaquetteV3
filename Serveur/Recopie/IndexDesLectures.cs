@@ -108,6 +108,9 @@ public static class IndexDesLectures
         I("MENTION_MARGINALE", ["MNMRG_ID_INSCR"], "IDX_MNMRG_ID_INSCR", Pieces + ", " + Judiciaire),                 // 11 256
         I("RADIATION_TOTALE", ["RDTTL_ID_INSCR"], "IDX_RDTTL_ID_INSCR", Pieces + ", " + Judiciaire),                  // 25 655
 
+        // ---- Les modeles de courriers : le nombre de courriers et les dernieres editions de chacun (conv-3072).
+        I("DEMANDE_EDITION", ["DMNED_CODE_MAQUETTE"], "IDX_DMNED_CODE_MAQUETTE", "modeles de courriers (MoteurModelesHtml.ListerAsync, EditionsDuModeleAsync)"),
+
         // ---- Le dossier judiciaire : procedure collective, instance, inscription.
         I("PROCEDURE_COLLECTIVE", ["PRCLL_NUM_PC"], "IDX_PRCLL_NUM_PC", Judiciaire),                                  // 28 423
         I("INSTANCE", ["INSTN_NUM_ROLE"], "IDX_INSTN_NUM_ROLE", Judiciaire),                                          // 494 996

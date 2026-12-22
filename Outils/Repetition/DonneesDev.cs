@@ -679,6 +679,23 @@ public static class PreparationDonneesDev
     }
 
     /// <summary>
+    /// LES RELANCES DE L'ECRAN « Modèles de courriers » (conv-3072, 22/12/2026) : la relance pour non-depot des comptes (G38DCARELANCE1, 7 669 editions depuis
+    /// 2025) est le courrier que les greffes modifient le plus ; les 22 editions que la copie en avait sont trop anciennes, leurs donnees sont parties dans
+    /// VidiGED (GED_RIG.GDRG_FICHIER vide, mesure sur RIG_DEV le 22/12/2026). Les douze dernieres dont le XML est encore en GED, avec leur demande : l'ecran
+    /// remplit la lettre avec elles. Le XML et le document suivent par les cles de DEMANDE_EDITION.
+    /// </summary>
+    private static CasCopie[] RelancesDesComptes()
+    {
+        const string editions = "4448392, 4448391, 4448390, 4448389, 4431861, 4431860, 4431859, 4431858, 4431857, 4431856, 4426883, 4426882";
+        return
+        [
+            new CasCopie("modeles de courriers : demandes des relances", "DEMANDE",
+                $"DMND_ID_DMND IN (SELECT de.DMNED_ID_DMND FROM dbo.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED IN ({editions}))", 12),
+            new CasCopie("modeles de courriers : relances", "DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})", 12),
+        ];
+    }
+
+    /// <summary>
     /// LES AFFAIRES DES EDITIONS DES PROCESSUS EDIT_EPI, EDIT_INS, EDIT_EP, EDIT_EPRI, EDIT_PC ET ALL_INSCRIPTIONS_LOT2 du banc tests\EditionsCheck
     /// (ModelesHtmlProcessus.cs ; lot 10 du plan-e9308773, 19/12/2026) : la V3 y extrait le XML de donnees de chaque demande d'edition de la serie
     /// de editions.md (un modele RIG .html dont la fusion de la V3 sort identique a RIG v2), compare a celui que RIG v2 a pose en GED. Ces 188
@@ -1132,6 +1149,7 @@ public static class PreparationDonneesDev
             new("relances des diligences de ces recommandes", "RELANCE_RCS", $"RLCRC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             new("exercices des diligences de ces recommandes", "EXERCICE", $"EXRCC_ID_DLGRC IN ({DiligencesDesPlisDemat})", 200),
             .. EditionsDeReference(),
+            .. RelancesDesComptes(),
             .. ModelesHtmlDeReference(),
             .. ModelesHtmlProcessusDeReference(),
             .. FacturesDeReference(),

@@ -50,7 +50,7 @@ internal static partial class Programme
             var e = await MoteurModelesHtml.EditionAsync(v3, id, default)
                 ?? throw new InvalidDataException($"LRAR {id} : demande locale absente.");
             var modele = id == Imprime ? Formulaire : Notification;
-            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, default)
+            var m = await MoteurModelesHtml.ModeleAsync(v3, modele, default, MoteurModelesHtml.Origine)
                 ?? throw new InvalidDataException($"LRAR {id} : maquette absente.");
             var reference = await FluxV2Async(v2, id) ?? throw new InvalidDataException($"LRAR {id} : témoin XML absent.");
             async Task ComparerChamps(SqlConnection cn, MoteurModelesHtml.Edition demande)

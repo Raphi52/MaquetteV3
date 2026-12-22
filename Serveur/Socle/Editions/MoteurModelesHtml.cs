@@ -120,6 +120,14 @@ public static class MoteurModelesHtml
     /// <summary>Le modele <paramref name="m"/> fusionne avec le XML <paramref name="flux"/> : l'archive web du document.</summary>
     public static Document Fabriquer(Modele m, XmlDocument flux, Contexte c)
     {
+        var (corps, entete, fichiers) = Remplir(m, flux, c);
+        return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
+    }
+
+    /// <summary>Le corps et l'en-tete fusionnes, et les fichiers qui les accompagnent : ce que <see cref="Fabriquer"/> met en archive web, et que
+    /// l'ecran « Modèles de courriers » montre et imprime lui-meme (<see cref="ModelesCourriers"/>).</summary>
+    internal static (string Corps, string? Entete, List<Fichier> Fichiers) Remplir(Modele m, XmlDocument flux, Contexte c)
+    {
         var fichiers = new List<Fichier>();
         var corps = Generer(m.Corps, flux, c, false, fichiers, m.Dossier);
         string? entete = null;
@@ -132,7 +140,17 @@ public static class MoteurModelesHtml
                     fichiers.Add(f);
             entete = Generer(m.Entete, flux, c, true, fichiers, m.Dossier);
         }
-        return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
+        return (corps, entete, fichiers);
+    }
+
+    /// <summary>Le modele sans dossier : les balises du greffe et les images posees, les etapes, operations et « [ult] » laisses tels quels
+    /// (l'ecran « Modèles de courriers » y montre le nom de chaque champ).</summary>
+    internal static (string Corps, string? Entete, List<Fichier> Fichiers) SansDossier(Modele m, Contexte c)
+    {
+        var fichiers = new List<Fichier>();
+        string Poser(string texte, bool entete)
+            => Images(Balises(texte.Replace("(Sceau)", "%%Sceau%%", StringComparison.Ordinal), c), entete, c, fichiers, m.Dossier);
+        return (Poser(m.Corps, false), m.Entete is null ? null : Poser(m.Entete, true), fichiers);
     }
 
     /// <summary>FusionRig.Generer (FusionOld\FusionRig.cs:30-62) : fusion, balises, images, balises speciales, DataMatrix. Les images vont dans
@@ -524,7 +542,7 @@ public static class MoteurModelesHtml
         return Encoding.ASCII.GetBytes(sb.ToString());
     }
 
-    private static string TypeMime(string nom) => Path.GetExtension(nom).ToLowerInvariant() switch
+    internal static string TypeMime(string nom) => Path.GetExtension(nom).ToLowerInvariant() switch
     {
         ".gif" => "image/gif", ".png" => "image/png", ".jpg" or ".jpeg" => "image/jpeg", ".bmp" => "image/bmp", ".xml" => "text/xml",
         ".htm" or ".html" => "text/html; charset=\"windows-1252\"", ".thmx" => "application/vnd.ms-officetheme", ".emz" => "image/x-emz",
@@ -534,8 +552,10 @@ public static class MoteurModelesHtml
     // ------------------------------------------------------------------------------------------------------------- LA BASE V3
 
     /// <summary>Le modele <paramref name="code"/> lu dans la base V3 (v2.MAQUETTE, type RIG, et son archive de v2.GED_RIG) ; null s'il n'y est pas ou
-    /// si son archive n'a pas de .ht2.</summary>
-    public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct)
+    /// si son archive n'a pas de .ht2. Son corps est celui de sa derniere version ecrite dans la V3 (edi.VersionModele, ecran « Modèles de
+    /// courriers », <see cref="ModelesCourriers"/>) ; <paramref name="version"/> : 1, le modele repris de RIG v2 (les bancs qui comparent au document
+    /// de RIG v2) ; n, la version n ; null, la derniere. Une version demandee qui n'existe pas rend null.</summary>
+    public static async Task<Modele?> ModeleAsync(SqlConnection cn, string code, CancellationToken ct, int? version = null)
     {
         byte[]? archive = null;
         var nom = "";
@@ -549,7 +569,114 @@ public static class MoteurModelesHtml
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (archive, nom) = ((byte[])r[0], r.GetString(1).Trim());
         }
-        return archive is null ? null : Lire(code, nom, archive);
+        if (archive is null || Lire(code, nom, archive) is not { } origine) return null;
+        if (version == Origine) return origine;
+        await using var derniere = new SqlCommand("""
+            SELECT TOP (1) Corps FROM edi.VersionModele WHERE CodeMaquette = @c AND (@v IS NULL OR Numero = @v) ORDER BY Numero DESC
+            """, cn);
+        derniere.Parameters.Add("@c", System.Data.SqlDbType.NVarChar, 40).Value = code;
+        derniere.Parameters.Add("@v", System.Data.SqlDbType.Int).Value = (object?)version ?? DBNull.Value;
+        return await derniere.ExecuteScalarAsync(ct) is string corps ? origine with { Corps = corps } : version is null ? origine : null;
+    }
+
+    /// <summary>Le numero de la version reprise de RIG v2 ; celles de la V3 suivent.</summary>
+    public const int Origine = 1;
+
+    /// <summary>Tous les modeles du greffe a leur derniere version, un par un (les archives ne tiennent pas ensemble en memoire) : code et corps.</summary>
+    internal static async IAsyncEnumerable<(string Code, string Corps)> CorpsDesModelesAsync(SqlConnection cn,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT m.MQTT_CODE_MAQUETTE, ISNULL(g.GDRG_NOM_FICHIER, ''), CASE WHEN v.Corps IS NULL THEN g.GDRG_FICHIER END, v.Corps
+            FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
+            OUTER APPLY (SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = m.MQTT_CODE_MAQUETTE ORDER BY x.Numero DESC) AS v
+            WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND g.GDRG_FICHIER IS NOT NULL
+            """, cn) { CommandTimeout = 120 };
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+        {
+            var code = r.GetString(0).Trim();
+            if (!r.IsDBNull(3)) yield return (code, r.GetString(3));
+            else if (Lire(code, r.GetString(1).Trim(), (byte[])r[2]) is { } m) yield return (code, m.Corps);
+        }
+    }
+
+    /// <summary>Les modeles « RIG .html » du greffe, avec le nombre de courriers demandes avec chacun, les plus demandes d'abord.</summary>
+    internal static async Task<List<(string Code, string Libelle, int Editions)>> ListerAsync(SqlConnection cn, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            SELECT m.MQTT_CODE_MAQUETTE, ISNULL(m.MQTT_LIBELLE, ''), ISNULL(e.Nombre, 0)
+            FROM v2.MAQUETTE AS m
+            LEFT JOIN (SELECT DMNED_CODE_MAQUETTE AS Code, COUNT(*) AS Nombre FROM v2.DEMANDE_EDITION GROUP BY DMNED_CODE_MAQUETTE) AS e
+                   ON e.Code = m.MQTT_CODE_MAQUETTE
+            WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT AND g.GDRG_FICHIER IS NOT NULL)
+            ORDER BY ISNULL(e.Nombre, 0) DESC, m.MQTT_CODE_MAQUETTE
+            """, cn) { CommandTimeout = 120 };
+        var modeles = new List<(string, string, int)>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct)) modeles.Add((r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetInt32(2)));
+        return modeles;
+    }
+
+    /// <summary>Le libelle du modele <paramref name="code"/> ; null s'il n'y est pas.</summary>
+    internal static async Task<string?> LibelleAsync(SqlConnection cn, string code, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT MQTT_LIBELLE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c AND MQTT_TYPE_MAQUETTE = 'RIG'", cn);
+        cmd.Parameters.AddWithValue("@c", code);
+        return (await cmd.ExecuteScalarAsync(ct) as string)?.Trim() is { Length: > 0 } l ? l : null;
+    }
+
+    /// <summary>Le nombre de modeles « RIG .html » de la base.</summary>
+    internal static async Task<int> NombreAsync(SqlConnection cn, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_TYPE_MAQUETTE = 'RIG'", cn);
+        return (int)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Les dernieres editions du modele <paramref name="code"/> : celles dont RIG v2 a garde les donnees en GED d'abord, puis celles dont la V3
+    /// sait extraire les donnees (<see cref="FluxModelesHtml.SaitExtraire"/>). <c>Garde</c> : ses donnees sont en GED.</summary>
+    internal static async Task<List<(int Id, string Destinataire, string Demande, DateTime Le, bool Garde)>> EditionsDuModeleAsync(
+        SqlConnection cn, string code, int max, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            SELECT TOP (@max) d.DMNED_ID_DMNED, ISNULL(d.DMNED_DESIGNATION_DESTINATAIRE, ''), ISNULL(dm.DMND_NUM_DEMANDE, ''), d.DMNED_DATE_CREATION,
+                   CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END, ISNULL(d.DMNED_CODE_PROCESSUS, '')
+            FROM v2.DEMANDE_EDITION AS d
+            LEFT JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX
+            LEFT JOIN v2.DEMANDE AS dm ON dm.DMND_ID_DMND = d.DMNED_ID_DMND
+            WHERE d.DMNED_CODE_MAQUETTE = @c AND d.DMNED_TYPE_GENERATION IN ('{TypeGeneration}', 'INFOGREFFE')
+            ORDER BY CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END DESC, d.DMNED_ID_DMNED DESC
+            """, cn);
+        cmd.Parameters.AddWithValue("@c", code);
+        cmd.Parameters.AddWithValue("@max", max);
+        var editions = new List<(int, string, string, DateTime, bool)>();
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        while (await r.ReadAsync(ct))
+            if (r.GetInt32(4) == 1 || FluxModelesHtml.SaitExtraire(r.GetString(5), code))
+                editions.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetString(2).Trim(), r.GetDateTime(3), r.GetInt32(4) == 1));
+        return editions;
+    }
+
+    /// <summary>La date d'un vrai courrier : celle de sa fabrication, sinon de sa demande.</summary>
+    internal static DateTime DateDuCourrier(Edition e) => e.PreGeneration ?? e.Creation;
+
+    /// <summary>Les donnees de l'edition <paramref name="e"/> : le XML que RIG v2 a pose en GED pour elle (DMNED_NUM_DOCUMENT_FLUX), sinon celui que la V3
+    /// extrait de sa base ; null si aucun des deux n'est lisible.</summary>
+    internal static async Task<XmlDocument?> DonneesAsync(SqlConnection cn, Edition e, CancellationToken ct)
+    {
+        byte[]? octets;
+        await using (var cmd = new SqlCommand("""
+            SELECT f.GDRG_FICHIER FROM v2.DEMANDE_EDITION AS d JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX WHERE d.DMNED_ID_DMNED = @id
+            """, cn))
+        {
+            cmd.Parameters.AddWithValue("@id", e.Id);
+            octets = await cmd.ExecuteScalarAsync(ct) as byte[];
+        }
+        if (octets is null || Extraire(octets, "") is not { Octets: { } contenu }) return await FluxModelesHtml.FluxAsync(cn, e, ct, DateDuCourrier(e));
+        var doc = new XmlDocument { XmlResolver = null };
+        try { doc.Load(new MemoryStream(contenu)); }
+        catch (XmlException) { return await FluxModelesHtml.FluxAsync(cn, e, ct, DateDuCourrier(e)); }
+        return doc;
     }
 
     /// <summary>Le modele d'une archive de la GED (MaquetteRigNet : le .html, le .ht2 et le dossier « _fichiers »).</summary>
@@ -558,7 +685,9 @@ public static class MoteurModelesHtml
         if (archive is not [(byte)'P', (byte)'K', ..]) return null;
         using var zip = new ZipArchive(new MemoryStream(archive), ZipArchiveMode.Read);
         var entrees = zip.Entries.Where(e => e.Length > 0).ToDictionary(e => e.FullName.Replace('\\', '/'), Octets, StringComparer.OrdinalIgnoreCase);
-        var nomHtml = nom.Length > 0 ? Path.GetFileName(nom) : entrees.Keys.FirstOrDefault(k => !k.Contains('/') && k.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) ?? "maquette.html";
+        // Le nom de la GED est celui du modele, ou celui de l'archive (« B924CE92-….zip » : huit modeles de RIG_DEV, dont LOT2_ETAT_END_RSM, 22/12/2026).
+        var nomHtml = nom.Length > 0 && entrees.ContainsKey(Path.GetFileNameWithoutExtension(nom) + ".ht2") ? Path.GetFileName(nom)
+            : entrees.Keys.FirstOrDefault(k => !k.Contains('/') && k.EndsWith(".html", StringComparison.OrdinalIgnoreCase)) ?? "maquette.html";
         var radical = Path.GetFileNameWithoutExtension(nomHtml);
         if (!entrees.TryGetValue(radical + ".ht2", out var ht2)) return null;
         var dossier = radical + "_fichiers/";
@@ -750,7 +879,8 @@ public static class MoteurModelesHtml
     }
 
     /// <summary>Le contexte de fusion d'une edition : greffe, parametres, images, DMND_INTERROMPU de sa demande, maximum d'occurrences.</summary>
-    public static async Task<Contexte> ContexteAsync(SqlConnection cn, Edition e, DateTime maintenant, CancellationToken ct)
+    /// <param name="commun">Un contexte du meme greffe deja lu : ses parametres et ses images resservent (plusieurs editions a la suite).</param>
+    public static async Task<Contexte> ContexteAsync(SqlConnection cn, Edition e, DateTime maintenant, CancellationToken ct, Contexte? commun = null)
     {
         string? interrompu = null;
         var avecDemande = false;
@@ -774,7 +904,8 @@ public static class MoteurModelesHtml
             cmd.Parameters.AddWithValue("@n", "NB_MAX_OPE_ET_ETP_" + e.Processus);
             if (await cmd.ExecuteScalarAsync(ct) is int n) max = n;
         }
-        return new Contexte(await GreffeAsync(cn, ct), e.Parametres, await ElementsAsync(cn, ct), interrompu, avecDemande, maintenant, max);
+        return new Contexte(commun?.Greffe ?? await GreffeAsync(cn, ct), e.Parametres, commun?.Elements ?? await ElementsAsync(cn, ct), interrompu, avecDemande,
+                            maintenant, max);
     }
 
     /// <summary>Le nom du document : son libelle, en nom de fichier, « .doc » (une archive web que Word ouvre comme RIG v2 ouvrait son HTML).</summary>
