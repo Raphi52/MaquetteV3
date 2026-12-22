@@ -53,7 +53,7 @@ public static class LigneDeCommande
             Refaire = options.ContainsKey("refaire"),
             Regles = regles,
             TailleLot = lot,
-            Suivre = sortie.WriteLine,
+            Suivre = m => sortie.WriteLine($"{DateTime.Now:HH:mm:ss} {m}"),
         }, ct);
         sortie.WriteLine();
         sortie.WriteLine(rapport.Texte());

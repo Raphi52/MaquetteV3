@@ -38,6 +38,19 @@ internal sealed class JournalImport
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
     }
 
+    /// <summary>Les instantanes de cette base V2 que des imports interrompus ont pu laisser : un import qui finit ou echoue supprime le sien, un processus arrete non.</summary>
+    public static async Task<List<string>> InstantanesPerdusAsync(string connexionV3, string baseV2, CancellationToken ct)
+    {
+        var noms = new List<string>();
+        await using var cn = new SqlConnection(connexionV3);
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand("SELECT Instantane FROM imp.Import WHERE Etat = N'Interrompu' AND Instantane IS NOT NULL AND BaseV2 = @base ORDER BY Id;", cn);
+        cmd.Parameters.Add(new SqlParameter("@base", SqlDbType.NVarChar, 128) { Value = baseV2 });
+        await using var l = await cmd.ExecuteReaderAsync(ct);
+        while (await l.ReadAsync(ct)) noms.Add(l.GetString(0));
+        return noms;
+    }
+
     /// <summary>Les domaines deja importes dans cette base V3 (un import fini), et de quelle base V2.</summary>
     public static async Task<List<(string Domaine, string BaseV2, int IdImport, DateTime Fin)>> ImportesAsync(string connexionV3, CancellationToken ct)
     {
@@ -93,7 +106,7 @@ internal sealed class JournalImport
     }
 
     /// <summary>Une ligne de suivi (console de l'outil, sortie de donnees-dev) ; le journal en base garde les faits, pas ces phrases.</summary>
-    public void Dire(string genre, string message) => Suivre?.Invoke($"{DateTime.Now:HH:mm:ss} {genre,-10} {message}");
+    public void Dire(string genre, string message) => Suivre?.Invoke($"{genre,-10} {message}");
 
     public async Task InstantaneAsync(string nom, DateTime le, CancellationToken ct)
     {

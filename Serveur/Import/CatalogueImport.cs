@@ -11,6 +11,9 @@ public sealed record ColonneV3(string Nom, string Type, byte Precision, byte Ech
 {
     /// <summary>Un montant (regles.md § 1 : decimal(19,4)) : le controle exige sa somme.</summary>
     public bool EstMontant => Type == "decimal" && Precision == 19 && Echelle == 4 && !Calculee;
+
+    /// <summary>La largeur declaree d'un texte, en caracteres ; null : sans borne (max), ou pas un texte.</summary>
+    public int? Largeur { get; init; }
 }
 
 /// <summary>Une cle etrangere d'une seule colonne : <paramref name="Colonne"/> vise <paramref name="Visee"/>(<paramref name="ColonneVisee"/>).</summary>
@@ -72,7 +75,8 @@ public static class CatalogueImport
         await using (var cmd = new SqlCommand($"""
             SELECT s.name + N'.' + t.name, c.name, ty.name, c.precision, c.scale, c.is_nullable,
                    CAST(CASE WHEN c.is_identity = 1 OR c.is_computed = 1 OR c.default_object_id <> 0 THEN 1 ELSE 0 END AS bit),
-                   c.is_computed, c.is_identity
+                   c.is_computed, c.is_identity,
+                   CASE WHEN c.max_length = -1 THEN NULL WHEN ty.name IN (N'nvarchar', N'nchar') THEN c.max_length / 2 WHEN ty.name IN (N'varchar', N'char') THEN CAST(c.max_length AS int) END
             FROM sys.tables t
             JOIN sys.schemas s ON s.schema_id = t.schema_id
             JOIN sys.columns c ON c.object_id = t.object_id
@@ -86,7 +90,8 @@ public static class CatalogueImport
             while (await l.ReadAsync(ct))
             {
                 if (!colonnes.TryGetValue(l.GetString(0), out var cs)) colonnes[l.GetString(0)] = cs = [];
-                cs.Add(new ColonneV3(l.GetString(1), l.GetString(2), l.GetByte(3), l.GetByte(4), l.GetBoolean(5), l.GetBoolean(6), l.GetBoolean(7), l.GetBoolean(8)));
+                cs.Add(new ColonneV3(l.GetString(1), l.GetString(2), l.GetByte(3), l.GetByte(4), l.GetBoolean(5), l.GetBoolean(6), l.GetBoolean(7), l.GetBoolean(8))
+                    { Largeur = l.IsDBNull(9) ? null : l.GetInt32(9) });
             }
         }
 

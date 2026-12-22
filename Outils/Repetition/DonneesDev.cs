@@ -275,7 +275,8 @@ public static class PreparationDonneesDev
         BaseJetable.ExigerServeurLocal(copie);
         BaseJetable.ExigerServeurLocal(baseV3);
         RapportImport r;
-        try { r = await MoteurImport.ImporterAsync(new OptionsImport(copie, baseV3) { SeulementNouveaux = true }, ct); }
+        // Chaque etape est dite : sans elles, l'import d'un domaine nouveau laissait la console muette plusieurs minutes, et passait pour un blocage.
+        try { r = await MoteurImport.ImporterAsync(new OptionsImport(copie, baseV3) { SeulementNouveaux = true, Suivre = m => noter("  import : " + m) }, ct); }
         catch (SqlException e)
         {
             noter($"ATTENTION : import a sens unique NON fait ({e.Message}) ; le jeu en place sert tel quel, le prochain appel recommencera");

@@ -45,8 +45,11 @@ public sealed class ReglesPersonnes : IReglesImport
     /// <summary>L'adresse que les reprises de 2017 creaient a chaque client sans adresse (REC-016) : une seule suffit.</summary>
     private const string Inconnue = "ADRBS_NOM_VOIE = '* Adresse inconnu pour le client*'";
 
-    private static readonly string JamaisVisee = string.Join(" AND ", QuiViseUneAdresse.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-        .Select(t => t.Split(':')).SelectMany(t => t[1].Split(',').Select(c => $"NOT EXISTS (SELECT 1 FROM dbo.{t[0]} AS v WHERE v.{c} = ADRBS_ID_ADRBS)")));
+    /// <summary>(Id) : les adresses qu'une fiche vise, chacune une fois. Jointe, pas cherchee dans le filtre : avec un « NOT EXISTS » par colonne (87), SQL Server
+    /// reservait une table de travail par colonne. Mesure le 22/12/2026 sur RIG_DEV (61 636 adresses), meme resultat : 551 Mo demandes pour 14 employes, contre
+    /// 40. Un serveur SQL charge n'a pas 551 Mo a donner : la requete attendait sans fin, et donnees-dev.ps1 avec elle.</summary>
+    private static readonly string Visees = string.Join(" UNION ", QuiViseUneAdresse.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+        .Select(t => t.Split(':')).SelectMany(t => t[1].Split(',').Select(c => $"SELECT v.{c} AS Id FROM dbo.{t[0]} AS v WHERE v.{c} IS NOT NULL")));
 
     /// <summary>Chaque fiche V2 qui a une adresse ET son complement a part (TABLE:COLONNE_SOUS_ADRESSE:COLONNE_ADRESSE).</summary>
     private const string ComplementsAPart = """
@@ -163,8 +166,8 @@ public sealed class ReglesPersonnes : IReglesImport
             ];
             var origine = new OrigineV2("ADRESSE_BASE", "ADRBS_ID_ADRBS", colonnes)
             {
-                Jointure = $"LEFT JOIN ({UnComplement}) AS cpl ON cpl.Adr = ADRBS_ID_ADRBS",
-                Ecartees = [new(JamaisVisee, "aucune fiche de RIG v2 ne la vise")],
+                Jointure = $"LEFT JOIN ({UnComplement}) AS cpl ON cpl.Adr = ADRBS_ID_ADRBS LEFT JOIN ({Visees}) AS vise ON vise.Id = ADRBS_ID_ADRBS",
+                Ecartees = [new("vise.Id IS NULL", "aucune fiche de RIG v2 ne la vise")],
                 Reunions =
                 [
                     new($"SELECT a.ADRBS_ID_ADRBS, g.Gardee FROM dbo.ADRESSE_BASE AS a CROSS JOIN (SELECT MIN(ADRBS_ID_ADRBS) AS Gardee FROM dbo.ADRESSE_BASE WHERE {Inconnue}) AS g " +
@@ -178,11 +181,11 @@ public sealed class ReglesPersonnes : IReglesImport
             };
             return new TableImport("rcs.Adresse",
                 $"SELECT ADRBS_ID_ADRBS AS IdV2, {Colonnes(colonnes)} FROM {origine.De} WHERE {origine.Ecrites}",
-                $"SELECT COUNT(*) FROM dbo.ADRESSE_BASE WHERE {origine.Ecrites}")
+                $"SELECT COUNT(*) FROM {origine.De} WHERE {origine.Ecrites}")
             {
                 TableV2 = "ADRESSE_BASE",
                 Origine = origine,
-                Liens = [new("TypeVoie", $"SELECT ADRBS_ID_ADRBS, ADRBS_TYPE_VOIE FROM dbo.ADRESSE_BASE WHERE {origine.Ecrites}"), new("Pays", $"SELECT ADRBS_ID_ADRBS, ADRBS_PAYS FROM dbo.ADRESSE_BASE WHERE {origine.Ecrites}")],
+                Liens = [new("TypeVoie", $"SELECT ADRBS_ID_ADRBS, ADRBS_TYPE_VOIE FROM {origine.De} WHERE {origine.Ecrites}"), new("Pays", $"SELECT ADRBS_ID_ADRBS, ADRBS_PAYS FROM {origine.De} WHERE {origine.Ecrites}")],
             };
         }
     }
