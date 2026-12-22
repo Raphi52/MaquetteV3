@@ -507,6 +507,20 @@ internal static class Banc
             $"SED-018 CA06 : sans la fonction REGR de RIG v2, editer et controler le registre rendent 403 ; lire son etat reste ouvert a l'agent " +
             $"admis ({(int)sansDroit.Code}, {(int)controleSans.StatusCode}, {(int)etatLecteur.StatusCode})");
 
+        // ============================================== SED-015 CA05 : un greffe sans fuseau n'a pas d'heure, rien n'est certifie a celle du serveur
+        // La route lit l'heure du greffe par l'outil commun (HorlogeGreffe.MaintenantAsync / SansHeure, lot 35) : son refus garde le champ « motif ».
+        var avantSansFuseau = await Empreinte(b);
+        await Executer(b.Commune.Connexion, "UPDATE soc.Greffe SET Fuseau = NULL, ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = @c", ("@c", Greffe));
+        var sansFuseau = await Editer(agent, "2026-12-18");
+        await Executer(b.Commune.Connexion, "UPDATE soc.Greffe SET Fuseau = 'Romance Standard Time', ModifiePar = 'banc', ModifieLe = SYSDATETIME() WHERE CodeGreffe = @c",
+                       ("@c", Greffe));
+        Exiger(sansFuseau.Code == HttpStatusCode.Conflict
+               && sansFuseau.Corps.ValueKind == JsonValueKind.Object && sansFuseau.Corps.TryGetProperty("motif", out var motifSansFuseau)
+               && motifSansFuseau.GetString() == $"Le greffe {Greffe} n'a pas de fuseau au catalogue : son heure locale ne se lit pas (le saisir, SOC-007 T04)."
+               && await Empreinte(b) == avantSansFuseau,
+            $"SED-015 CA05 : le greffe sans fuseau au catalogue, l'edition du registre est refusee (409, champ « motif ») sans rien certifier a " +
+            $"l'heure du serveur ({(int)sansFuseau.Code} {sansFuseau.Brut})");
+
         // ============================================== SED-017 : les lettres a facturer, gardees jusqu'a leur facture
         await Executer(b.Greffe.Connexion, $"""
             INSERT INTO v2.DEMANDE (DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_CODE_PROSS) VALUES

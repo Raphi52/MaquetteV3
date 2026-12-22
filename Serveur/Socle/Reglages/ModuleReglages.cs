@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.Comptes;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -27,27 +28,30 @@ internal sealed class ModuleReglages : IModuleServeur
         var groupe = routes.MapGroup(string.Empty).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         // ------------------------------------------------------------ TRA-017
+        // Les dates de travail se lisent et se decident a l'heure du greffe (SED-015 CA05), pas a celle du serveur.
         groupe.MapGet(RoutesReglages.DatesTravail, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
-                                                    CancellationToken ct)
+                                                    TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 var peut = (await droits.VerifierAsync(http, commune, moi, RoutesReglages.FonctionDatesTravail, ct)).Autorise;
-                return Results.Ok(new DatesTravailGreffe(greffe, await DatesTravail.ListeAsync(cn, null, DateTime.Now, ct), peut));
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                return Results.Ok(new DatesTravailGreffe(greffe, await DatesTravail.ListeAsync(cn, null, maintenant, ct), peut));
             }));
 
         groupe.MapPut(RoutesReglages.DateTravail, (string greffe, string date, SaisieDateTravail saisie, HttpContext http, CatalogueGreffes c,
-                                                   ServiceDroits droits, BaseRig commune, CancellationToken ct)
+                                                   ServiceDroits droits, BaseRig commune, TimeProvider horloge, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (!(await droits.VerifierAsync(http, commune, moi, RoutesReglages.FonctionDatesTravail, ct)).Autorise)
                     return Results.Json(new { motif = $"Vous n'êtes pas autorisé à exécuter le processus '{RoutesReglages.FonctionDatesTravail}'." },
                                         statusCode: StatusCodes.Status403Forbidden);
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
                 try
                 {
-                    var issue = await DatesTravail.ModifierAsync(cn, tx, date, saisie, DateTime.Now, ct);
+                    var issue = await DatesTravail.ModifierAsync(cn, tx, date, saisie, maintenant, ct);
                     if (issue.Absente)
                     {
                         await tx.RollbackAsync(CancellationToken.None);

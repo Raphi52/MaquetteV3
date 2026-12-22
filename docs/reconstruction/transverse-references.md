@@ -159,8 +159,8 @@ serveur relancé après la fermeture ne diffèrent d'avant sur aucune clé (`ger
 - **RIG v2 d'un greffe en coexistence ne voit pas** une valeur tenue ou copiée en V3 : `TenueReferences` écrit les tables
   `v2.*` de la base V3 (`PC_ETAT`, `CIVILITE`, `TYPE_DEPOT_AJMJ`…), que la recopie V3→V2 ne porte pas (elle ne porte que les
   fiches `rec.*` et les tables de `Serveur\Recopie`, décision du lot 10).
-- **L'heure de modification** d'une valeur (date de l'historique, journal) est `DateTime.Now` du serveur, comme les modules
-  déjà dans main (Demandes, Arrivées) : `HorlogeGreffe` (lot 17, heure locale d'un greffe d'outre-mer) n'est pas encore dans
-  main ; à brancher quand il y sera (`ModuleReferences.JouerAsync`).
+- **L'heure de modification** d'une valeur (date de l'historique) est l'heure du greffe (`HorlogeGreffe.MaintenantAsync` dans
+  `ModuleReferences`, SED-015 CA05, lot 35), plus `DateTime.Now` du serveur ; un greffe sans fuseau au catalogue est refusé (409). Le
+  journal des gestes, lui, garde l'instant en UTC (`soc.Journal`, affiché à l'heure du poste).
 - **Depuis ce poste** : `python -I R\controles\avancement_carnet.py … --reste` ne se joue pas (carnet absent) ; la
   numérotation des CAxx est à recaler sur le carnet quand il sera là.

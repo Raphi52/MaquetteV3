@@ -6,6 +6,7 @@ using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -35,7 +36,7 @@ internal sealed class ModuleEditions : IModuleServeur
     public void Brancher(IEndpointRouteBuilder routes)
     {
         routes.MapPost(RoutesEditions.Produire, (string greffe, DemandeProduction demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                 BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                 BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
                => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
                {
                    if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi)
@@ -48,30 +49,41 @@ internal sealed class ModuleEditions : IModuleServeur
                        return Results.Json(new ResultatGeste(false, ids.Length == 0 ? "Aucune édition à produire."
                                                                                      : $"Au plus {RoutesEditions.MaxParAppel} éditions par envoi."),
                                            statusCode: StatusCodes.Status422UnprocessableEntity);
+                   // Les documents sont produits et ranges a l'heure du greffe (SED-015 CA05) : MoteurEditions la lit dans le geste.
+                   if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                    var geste = new GesteEcran(TypeGeste.Modifier, [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))],
                                               new Dictionary<string, string>()) { Nom = "Produire" };
                    var resultat = await EcrivainsEcrans.JouerAsync(Ecran, nameof(MoteurEditions),
-                       (g, jeton) => MoteurEditions.ProduireAsync(g, greffe, ids, jeton), cn, geste, moi, DateTime.Now, numeros, ct);
+                       (g, jeton) => MoteurEditions.ProduireAsync(g, greffe, ids, jeton), cn, geste, moi, maintenant, numeros, ct);
                    return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // Sans date, le jour du GREFFE (SED-015 CA05) : a Mayotte deja le lendemain (00:30) quand Paris est encore la veille (22:30).
         routes.MapGet("/editions/{greffe}/bordereau-lrar/{groupe}", async (string greffe, string groupe, DateTime? date, CatalogueGreffes c,
-                                                                          CancellationToken ct) =>
-            await SurLaBase(c, greffe, ct, async cn => await BordereauLrar.PdfAsync(cn, groupe, (date ?? DateTime.Today).Date, ct) is { } pdf
-                ? Results.File(pdf, "application/pdf", $"bordereau-lrar-{groupe}.pdf")
-                : Results.NotFound(new { motif = $"Le groupe d'impression {groupe} n'a aucune lettre recommandée dans la base du greffe {greffe}." })))
+                                                                          TimeProvider horloge, CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                if ((date ?? await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct)) is not { } jour) return HorlogeGreffe.SansHeure(greffe);
+                return await BordereauLrar.PdfAsync(cn, groupe, jour.Date, ct) is { } pdf
+                    ? Results.File(pdf, "application/pdf", $"bordereau-lrar-{groupe}.pdf")
+                    : Results.NotFound(new { motif = $"Le groupe d'impression {groupe} n'a aucune lettre recommandée dans la base du greffe {greffe}." });
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
+        // Sans date d'arret, le jour du greffe (SED-015 CA05).
         routes.MapGet("/editions/{greffe}/releve-compte-pc/{client:int}", async (string greffe, int client, int? payeur, bool? partiel, DateTime? au,
-                                                                                 string? lettre, string? titre, CatalogueGreffes c, CancellationToken ct) =>
-        {
-            var demande = new ReleveComptePc.Demande(client, payeur, partiel ?? false, (au ?? DateTime.Today).Date, lettre ?? "0",
-                titre is { Length: > 0 } ? titre : partiel == true ? "Relevé partiel" : "Relevé de compte PC");
-            return await SurLaBase(c, greffe, ct, async cn => await ReleveComptePc.PdfAsync(cn, demande, ct) is { } pdf
-                ? Results.File(pdf, "application/pdf", $"releve-compte-pc-{client.ToString(CultureInfo.InvariantCulture)}.pdf")
-                : Results.NotFound(new { motif = $"Aucun client ne porte l'identifiant {client} dans la base du greffe {greffe}." }));
-        }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
+                                                                                 string? lettre, string? titre, CatalogueGreffes c, TimeProvider horloge,
+                                                                                 CancellationToken ct) =>
+            await SurLaBase(c, greffe, ct, async cn =>
+            {
+                if ((au ?? await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct)) is not { } arrete) return HorlogeGreffe.SansHeure(greffe);
+                var demande = new ReleveComptePc.Demande(client, payeur, partiel ?? false, arrete.Date, lettre ?? "0",
+                    titre is { Length: > 0 } ? titre : partiel == true ? "Relevé partiel" : "Relevé de compte PC");
+                return await ReleveComptePc.PdfAsync(cn, demande, ct) is { } pdf
+                    ? Results.File(pdf, "application/pdf", $"releve-compte-pc-{client.ToString(CultureInfo.InvariantCulture)}.pdf")
+                    : Results.NotFound(new { motif = $"Aucun client ne porte l'identifiant {client} dans la base du greffe {greffe}." });
+            })).RequireAuthorization(PolitiquesSocle.AgentAdmis);
     }
 
     private static async Task<IResult> SurLaBase(CatalogueGreffes c, string greffe, CancellationToken ct, Func<SqlConnection, Task<IResult>> faire)

@@ -156,7 +156,7 @@ internal static class ImprimeurGroupes
         string? sortie = null;
         if (!retenue)
         {
-            try { sortie = await contexte.Imprimante.ImprimerAsync(physique, $"{titre} {numero}", assemble, ct); }
+            try { sortie = await contexte.Imprimante.ImprimerAsync(physique, $"{titre} {numero}", assemble, geste.Maintenant, ct); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return await EchecAsync($"L'imprimante « {physique} » n'a pas pris l'envoi : {ex.Message}");

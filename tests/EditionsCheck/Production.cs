@@ -78,16 +78,16 @@ internal static partial class Programme
         var gedAvant = await CompterGedAsync(cn);
 
         // 1. Produire : le « Visualiser » du serveur ; la minute, assemblee par le Word du poste puis renvoyee au serveur.
-        var vue = await EditionsV2.DocumentAsync(cn, edition, CancellationToken.None);
+        var vue = await EditionsV2.DocumentAsync(cn, edition, DateTime.Now, CancellationToken.None);
         if (vue?.Type == PaquetMinuteReda.Type)
         {
             Exiger(await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition) is { } p && p["DMNED_NUM_DOCUMENT_EDITION"] is null,
                 $"{prefixe} : le paquet envoyé au poste ne range rien tant que Word ne l'a pas assemblé");
             var assemblee = await AssemblageMinuteReda.DocumentAssembleAsync(vue);
             if (assemblee.Contenu is null) { Exiger(false, $"{prefixe} : le Word du poste l'assemble ({assemblee.Motif})"); return; }
-            var refusFaux = await ProductionV3.RangerMinuteAsync(cn, edition, assemblee with { Nom = "autre.doc" }, CancellationToken.None);
+            var refusFaux = await ProductionV3.RangerMinuteAsync(cn, edition, assemblee with { Nom = "autre.doc" }, DateTime.Now, CancellationToken.None);
             Exiger(refusFaux is not null, $"{prefixe} : une minute qui ne porte pas le nom donné par le serveur est refusée ({refusFaux})");
-            var refus = await ProductionV3.RangerMinuteAsync(cn, edition, assemblee, CancellationToken.None);
+            var refus = await ProductionV3.RangerMinuteAsync(cn, edition, assemblee, DateTime.Now, CancellationToken.None);
             Exiger(refus is null, $"{prefixe} : la minute assemblée est rangée ({refus ?? "rangée"})");
             vue = assemblee;
         }
@@ -135,7 +135,7 @@ internal static partial class Programme
                           + $"(RIG v2 : « {gedV2["GDRG_APPLICATION_ARCHIVAGE"]} » / « {gedV2["GDRG_LOGIN_NT_ARCHIVAGE"]} ») ; {produit.Length} octets");
 
         // 3. « Visualiser » de nouveau : relu dans la GED, sans refabrication.
-        var relu = await EditionsV2.DocumentAsync(cn, edition, CancellationToken.None);
+        var relu = await EditionsV2.DocumentAsync(cn, edition, DateTime.Now, CancellationToken.None);
         Exiger(relu?.Contenu is { } octets && octets.AsSpan().SequenceEqual(produit),
             $"{prefixe} : « Visualiser » relit le document rangé, octet pour octet ({relu?.Nom ?? relu?.Motif})");
         Exiger(relu?.Type != PaquetMinuteReda.Type, $"{prefixe} : « Visualiser » ne renvoie plus de paquet à assembler");

@@ -12,14 +12,15 @@ public interface IImprimantePhysique
     /// <summary>Ce que l'imprimante dit d'elle-meme dans un message (« imprimante simulée (fichier) »).</summary>
     string Nature { get; }
 
-    /// <summary>Envoie <paramref name="pdf"/> sur l'imprimante <paramref name="physique"/> sous le titre <paramref name="titre"/> ; rend la sortie.</summary>
-    Task<string> ImprimerAsync(string physique, string titre, byte[] pdf, CancellationToken ct);
+    /// <summary>Envoie <paramref name="pdf"/> sur l'imprimante <paramref name="physique"/> sous le titre <paramref name="titre"/>, a l'instant
+    /// <paramref name="maintenant"/> du geste (l'heure du greffe, SED-015 CA05) ; rend la sortie.</summary>
+    Task<string> ImprimerAsync(string physique, string titre, byte[] pdf, DateTime maintenant, CancellationToken ct);
 }
 
 /// <summary>
 /// L'IMPRESSION PHYSIQUE SIMULEE (developpement) : une « imprimante fichier ». Chaque envoi est ECRIT, tel qu'il partirait, dans le dossier de
 /// l'imprimante physique sous <see cref="Dossier"/> (un sous-dossier par imprimante : « &lt;dossier&gt;\&lt;imprimante&gt;\&lt;horodatage&gt;
-/// &lt;titre&gt;.pdf »). Le reglage <see cref="CleDossier"/> le choisit ; sans lui, %LOCALAPPDATA%\RigV3\Imprimantes.
+/// &lt;titre&gt;.pdf », horodate a l'heure du geste, donc du greffe). Le reglage <see cref="CleDossier"/> le choisit ; sans lui, %LOCALAPPDATA%\RigV3\Imprimantes.
 ///
 /// POURQUOI : RIG v2 envoie le PostScript ou le PDF au spouleur Windows de son serveur d'impression (ImpressionPdfTools, PrintVintasoft,
 /// GestionnaireImpressions) ou a PaperCut ; ni l'un ni l'autre n'est joignable depuis un poste de developpement, et la V3 n'a pas encore de
@@ -44,13 +45,13 @@ public sealed class ImprimanteFichier(string dossier) : IImprimantePhysique
     /// <summary>Le dossier de l'imprimante <paramref name="physique"/> (son nom, sans les caracteres qu'un nom de dossier refuse).</summary>
     public string DossierDe(string physique) => Path.Combine(Dossier, Nom(physique, 80));
 
-    public async Task<string> ImprimerAsync(string physique, string titre, byte[] pdf, CancellationToken ct)
+    public async Task<string> ImprimerAsync(string physique, string titre, byte[] pdf, DateTime maintenant, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(physique)) throw new IOException("Aucune imprimante physique : rien n'est envoyé.");
         if (pdf.Length == 0) throw new IOException("Rien à imprimer : le document assemblé est vide.");
         var dossierImprimante = DossierDe(physique);
         Directory.CreateDirectory(dossierImprimante);
-        var horodatage = DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var horodatage = maintenant.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
         var chemin = Path.Combine(dossierImprimante, $"{horodatage} {Nom(titre, 60)}.pdf");
         for (var n = 2; File.Exists(chemin); n++) chemin = Path.Combine(dossierImprimante, $"{horodatage} {Nom(titre, 60)} ({n}).pdf");
         await File.WriteAllBytesAsync(chemin, pdf, ct);

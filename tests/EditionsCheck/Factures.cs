@@ -63,7 +63,7 @@ internal static partial class Programme
             var prefixe = $"facture {numero} (edition {id} du {le:dd/MM/yyyy})";
 
             // 1. Le flux, champ par champ.
-            var flux = await Facture.FluxAsync(v3, numero, le, CancellationToken.None);
+            var flux = await Facture.FluxAsync(v3, numero, le, DateTime.Now, CancellationToken.None);
             if (flux.Document is not { } fluxV3)
             {
                 Exiger(false, $"{prefixe} : la V3 ne fait pas le flux ({flux.Manque} ; completer la copie de dev : .\\donnees-dev.ps1 -Completer)");
@@ -208,7 +208,7 @@ internal static partial class Programme
         string? ouverte = null, motif = null;
         foreach (var e in ids)
         {
-            var doc = await MaquettesV3.DocumentEditionAsync(v3, e, CancellationToken.None);
+            var doc = await MaquettesV3.DocumentEditionAsync(v3, e, DateTime.Now, CancellationToken.None);
             if (doc is { Type: "application/pdf", Contenu: { } octets })
             {
                 if (ouverte is not null) continue;

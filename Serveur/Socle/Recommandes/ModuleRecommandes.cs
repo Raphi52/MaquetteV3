@@ -7,6 +7,7 @@ using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Editions;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -24,31 +25,42 @@ internal sealed class ModuleRecommandes : IModuleServeur
     {
         var groupe = routes.MapGroup(string.Empty).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
-        groupe.MapGet(RoutesRecommandes.Liste, (string greffe, string? jour, CatalogueGreffes c, CancellationToken ct)
+        groupe.MapGet(RoutesRecommandes.Liste, (string greffe, string? jour, CatalogueGreffes c, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
-                if (Jour(jour) is not { } j) return Results.BadRequest(new RefusGreffe($"« {jour} » n'est pas un jour (aaaa-mm-jj)."));
+                DateTime j;
+                if (string.IsNullOrWhiteSpace(jour))
+                {
+                    // Sans jour, celui du greffe (SED-015 CA05), pas celui du serveur.
+                    if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                    j = maintenant.Date;
+                }
+                else if (Jour(jour) is { } lu) j = lu;
+                else return Results.BadRequest(new RefusGreffe($"« {jour} » n'est pas un jour (aaaa-mm-jj)."));
                 return Results.Ok(await LettresRecommandees.DuJourAsync(cn, j, RoutesEcransMain.Plafond, ct));
             }));
 
         groupe.MapPost(RoutesRecommandes.Saisir, (string greffe, SaisieRecommande saisie, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                  BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                  BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesRecommandes.FonctionSaisir, ct) is { } refus) return refus;
+                // La lettre est datee du jour du greffe (SED-015 CA05) : a Mayotte, 00:30 le lendemain quand le serveur de Paris est la veille.
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Éditer les lettres recommandées" };
                 return Rendre(await EcrivainsEcrans.JouerAsync(LettresRecommandees.Ecran, nameof(LettresRecommandees),
-                    (g, jeton) => LettresRecommandees.SaisirAsync(g, greffe, saisie, jeton), cn, geste, moi, DateTime.Now, numeros, ct));
+                    (g, jeton) => LettresRecommandees.SaisirAsync(g, greffe, saisie, jeton), cn, geste, moi, maintenant, numeros, ct));
             }));
 
         groupe.MapPost(RoutesRecommandes.Bordereau, (string greffe, DemandeBordereau demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                     BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                     BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesRecommandes.FonctionBordereau, ct) is { } refus) return refus;
-                var jour = demande.Jour?.ToDateTime(TimeOnly.MinValue) ?? DateTime.Today;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                var jour = demande.Jour?.ToDateTime(TimeOnly.MinValue) ?? maintenant.Date;
                 // Les plis et le document, lus et fabriques avant le geste (lecture seule : GreffeEditions lit hors transaction), comme le registre
                 // des arrivees ; le geste range le bordereau.
                 var plis = await BordereauxRecommandes.PlisAsync(cn, jour, demande.Plis, ct);
@@ -57,17 +69,18 @@ internal sealed class ModuleRecommandes : IModuleServeur
                 var pages = (plis.Count + BordereauLrar.PlisParPage - 1) / BordereauLrar.PlisParPage;
                 var geste = new GesteEcran(TypeGeste.Modifier, [], new Dictionary<string, string>()) { Nom = "Éditer le bordereau" };
                 return Rendre(await EcrivainsEcrans.JouerAsync(BordereauxRecommandes.Ecran, nameof(BordereauxRecommandes),
-                    (g, jeton) => BordereauxRecommandes.RangerAsync(g, jour, plis, pdf, pages, jeton), cn, geste, moi, DateTime.Now, numeros, ct));
+                    (g, jeton) => BordereauxRecommandes.RangerAsync(g, jour, plis, pdf, pages, jeton), cn, geste, moi, maintenant, numeros, ct));
             }));
 
         // TRA-011 : le retour s'ecrit par l'ecrivain de l'ecran « Retours LRAR » (EcrivainRetoursLrar), les memes regles et le meme courriel a
         // la hotline : la route le joue avec la saisie de sa section « Retour », sans en recopier une regle.
         groupe.MapPost(RoutesRecommandes.Retour, (string greffe, RetourRecommande retour, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                  BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                  BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesRecommandes.FonctionRetour, ct) is { } refus) return refus;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var valeurs = new Dictionary<string, string>
                 {
                     [GesteEcran.Cle(EcrivainRetoursLrar.Section, "Modalité de retour")] = retour.Modalite?.Trim() ?? "",
@@ -77,7 +90,7 @@ internal sealed class ModuleRecommandes : IModuleServeur
                 };
                 var ids = (retour.Numeros ?? []).Select(n => n.Replace(" ", "", StringComparison.Ordinal).Trim()).Where(n => n.Length > 0).ToArray();
                 var geste = new GesteEcran(TypeGeste.Confirmer, ids, valeurs) { Nom = EcrivainRetoursLrar.Enregistrer };
-                return Rendre(await EcrivainsEcrans.JouerAsync(new EcrivainRetoursLrar(), cn, geste, moi, DateTime.Now, numeros, ct,
+                return Rendre(await EcrivainsEcrans.JouerAsync(new EcrivainRetoursLrar(), cn, geste, moi, maintenant, numeros, ct,
                     ModuleEcransGeneres.Courriels(http, greffe)));
             }));
 
@@ -93,21 +106,21 @@ internal sealed class ModuleRecommandes : IModuleServeur
             }));
 
         groupe.MapPost(RoutesRecommandes.Npai, (string greffe, TraitementNpai traitement, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, RoutesRecommandes.FonctionNpai, ct) is { } refus) return refus;
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var geste = new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>()) { Nom = "Traiter le courrier revenu" };
                 return Rendre(await EcrivainsEcrans.JouerAsync(CourriersRevenus.Ecran, nameof(CourriersRevenus),
-                    (g, jeton) => CourriersRevenus.TraiterAsync(g, greffe, traitement, jeton), cn, geste, moi, DateTime.Now, numeros, ct));
+                    (g, jeton) => CourriersRevenus.TraiterAsync(g, greffe, traitement, jeton), cn, geste, moi, maintenant, numeros, ct));
             }));
     }
 
-    /// <summary>Le jour d'une adresse (aaaa-mm-jj) ; vide : aujourd'hui ; null s'il ne se lit pas.</summary>
-    private static DateTime? Jour(string? jour)
-        => string.IsNullOrWhiteSpace(jour) ? DateTime.Today
-         : DateTime.TryParseExact(jour.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var j) ? j : null;
+    /// <summary>Le jour d'une adresse (aaaa-mm-jj) ; null s'il ne se lit pas.</summary>
+    private static DateTime? Jour(string jour)
+        => DateTime.TryParseExact(jour.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var j) ? j : null;
 
     private static IResult Rendre(ResultatGeste resultat)
         => resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);

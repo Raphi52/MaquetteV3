@@ -1,10 +1,12 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Courriels;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -25,6 +27,8 @@ internal sealed class ModuleEnvoiDocuments : IModuleServeur
 {
     public void Inscrire(IServiceCollection services, IConfiguration configuration)
     {
+        // L'horloge du serveur, lue a l'heure de chaque greffe (SED-015) ; un banc pose la sienne avant les modules (TryAdd ne la remplace pas).
+        services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton(sp => OptionsEnvoiDocuments.Lire(configuration, sp.GetRequiredService<OptionsCourriels>()));
         services.AddSingleton<EnvoiDesDocuments>();
         services.AddSingleton<PassageEnvoiDocuments>();
@@ -36,35 +40,38 @@ internal sealed class ModuleEnvoiDocuments : IModuleServeur
         var groupe = routes.MapGroup(string.Empty).RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
         groupe.MapPost(RoutesEnvoiDocuments.Envoyer, (string greffe, EnvoiParCourriel demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                      BaseRig commune, EnvoiDesDocuments envoi, CancellationToken ct)
-            => Geste(http, c, droits, commune, greffe, (cn, moi) => envoi.EnvoyerAsync(cn, greffe, moi, demande, DateTime.Now, ct), ct));
+                                                      BaseRig commune, EnvoiDesDocuments envoi, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, horloge, greffe, (cn, moi, maintenant) => envoi.EnvoyerAsync(cn, greffe, moi, demande, maintenant, ct), ct));
 
         groupe.MapPost(RoutesEnvoiDocuments.Relancer, (string greffe, EnvoiParCourriel demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                       BaseRig commune, EnvoiDesDocuments envoi, CancellationToken ct)
-            => Geste(http, c, droits, commune, greffe, (cn, moi) => envoi.RelancerAsync(cn, greffe, moi, demande, DateTime.Now, ct), ct));
+                                                       BaseRig commune, EnvoiDesDocuments envoi, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, horloge, greffe, (cn, moi, maintenant) => envoi.RelancerAsync(cn, greffe, moi, demande, maintenant, ct), ct));
 
         groupe.MapPost(RoutesEnvoiDocuments.Annuler, (string greffe, EnvoiParCourriel demande, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                      BaseRig commune, EnvoiDesDocuments envoi, CancellationToken ct)
-            => Geste(http, c, droits, commune, greffe, (cn, moi) => envoi.AnnulerAsync(cn, moi, demande, DateTime.Now, ct), ct));
+                                                      BaseRig commune, EnvoiDesDocuments envoi, TimeProvider horloge, CancellationToken ct)
+            => Geste(http, c, droits, commune, horloge, greffe, (cn, moi, maintenant) => envoi.AnnulerAsync(cn, moi, demande, maintenant, ct), ct));
 
         groupe.MapPost(RoutesEnvoiDocuments.Passage, (string greffe, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
-                                                      EnvoiDesDocuments envoi, CancellationToken ct)
+                                                      EnvoiDesDocuments envoi, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, ct) is { } refus) return refus;
-                return Results.Ok(await envoi.PasserAsync(greffe, DateTime.Now, ct));
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+                return Results.Ok(await envoi.PasserAsync(greffe, maintenant, ct));
             }));
     }
 
-    /// <summary>Un geste : l'agent, son droit, puis le geste ; 200 fait, 422 refuse (rien d'ecrit ni d'envoye), 403 sans droit.</summary>
-    private static Task<IResult> Geste(HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, string greffe,
-                                       Func<SqlConnection, Appelant, Task<ResultatGeste>> jouer, CancellationToken ct)
+    /// <summary>Un geste : l'agent, son droit, puis le geste a l'heure du greffe (SED-015 CA05) ; 200 fait, 422 refuse (rien d'ecrit ni
+    /// d'envoye), 403 sans droit, 409 pour un greffe sans fuseau.</summary>
+    private static Task<IResult> Geste(HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, TimeProvider horloge, string greffe,
+                                       Func<SqlConnection, Appelant, DateTime, Task<ResultatGeste>> jouer, CancellationToken ct)
         => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
         {
             if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
             if (await NonAutorise(http, droits, commune, moi, ct) is { } refus) return refus;
-            var resultat = await jouer(cn, moi);
+            if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
+            var resultat = await jouer(cn, moi, maintenant);
             return resultat.Fait ? Results.Ok(resultat) : Results.Json(resultat, statusCode: StatusCodes.Status422UnprocessableEntity);
         });
 
@@ -80,9 +87,10 @@ internal sealed class ModuleEnvoiDocuments : IModuleServeur
 /// <summary>
 /// LE PASSAGE DE LA FILE A INTERVALLE, ce que la tache planifiee de RIG v2 fait avec EditionLot2EmettreMails : toutes les
 /// <see cref="OptionsEnvoiDocuments.IntervalleMinutes"/> minutes (eteint a 0, le defaut hors production), un passage par greffe du catalogue
-/// (<see cref="EnvoiDesDocuments.PasserAsync"/>). Un greffe dont la base ne repond pas est note au journal du serveur et n'arrete pas les autres.
+/// (<see cref="EnvoiDesDocuments.PasserAsync"/>), a l'heure de CE greffe (SED-015 CA05). Un greffe dont la base ne repond pas, ou sans fuseau
+/// au catalogue, est note au journal du serveur et n'arrete pas les autres.
 /// </summary>
-public sealed class PassageEnvoiDocuments(OptionsEnvoiDocuments options, EnvoiDesDocuments envoi, CatalogueGreffes catalogue,
+public sealed class PassageEnvoiDocuments(OptionsEnvoiDocuments options, EnvoiDesDocuments envoi, CatalogueGreffes catalogue, TimeProvider horloge,
                                           ILogger<PassageEnvoiDocuments> journal) : BackgroundService
 {
     /// <summary>L'evenement de journal d'un greffe dont la file n'a pas pu passer.</summary>
@@ -101,12 +109,12 @@ public sealed class PassageEnvoiDocuments(OptionsEnvoiDocuments options, EnvoiDe
                 {
                     try
                     {
-                        var bilan = await envoi.PasserAsync(fiche.Code, DateTime.Now, stoppingToken);
+                        var bilan = await envoi.PasserAsync(fiche.Code, HorlogeGreffe.Maintenant(fiche, horloge), stoppingToken);
                         if (bilan.Groupes > 0 || bilan.Relances > 0)
                             journal.LogInformation("Envoi des documents du greffe {Greffe} : {Envoyes} parti(s), {Erreurs} en echec, {Relances} relance(s).",
                                                    fiche.Code, bilan.Envoyes, bilan.Erreurs, bilan.Relances);
                     }
-                    catch (Exception e) when (e is BaseGreffeInjoignable or GreffeInconnu or SqlException)
+                    catch (Exception e) when (e is BaseGreffeInjoignable or GreffeInconnu or SansFuseau or SqlException)
                     {
                         journal.LogError(EvenementPassageImpossible, e, "Envoi des documents du greffe {Greffe} impossible : {Cause}", fiche.Code, e.Message);
                     }

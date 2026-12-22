@@ -5,6 +5,7 @@ using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Exploitation;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Identite;
 
@@ -32,19 +33,21 @@ internal sealed class ModuleArrivees : IModuleServeur
             }));
 
         groupe.MapPost(RoutesArrivees.Plis, (string greffe, PliArrivee pli, HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune,
-                                             DistributeurNumeros numeros, CancellationToken ct)
+                                             DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, ct) is { } refus) return refus;
+                // Le pli arrive a l'heure du greffe (SED-015 CA05), pas a celle du serveur qui peut servir un autre fuseau.
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Enregistrer un pli" };
                 var resultat = await EcrivainsEcrans.JouerAsync(PlisArrivee.Ecran, nameof(PlisArrivee),
-                    (g, jeton) => PlisArrivee.JouerAsync(g, pli, jeton), cn, geste, moi, DateTime.Now, numeros, ct);
+                    (g, jeton) => PlisArrivee.JouerAsync(g, pli, jeton), cn, geste, moi, maintenant, numeros, ct);
                 return Rendre(resultat);
             }));
 
         groupe.MapPost(RoutesArrivees.Registre, (string greffe, RechercheArrivees recherche, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                 BaseRig commune, DistributeurNumeros numeros, CancellationToken ct)
+                                                 BaseRig commune, DistributeurNumeros numeros, TimeProvider horloge, CancellationToken ct)
             => ModuleEcransMain.SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
@@ -53,9 +56,10 @@ internal sealed class ModuleArrivees : IModuleServeur
                 // La recherche de l'écran, lue avant le geste (lecture seule) : le registre montre ce que la liste montre.
                 var lues = await LectureArrivees.LireAsync(cn, r, ct);
                 if (lues.Lignes.Length == 0) return Rendre(new ResultatGeste(false, RegistreArrivees.AucuneArrivee));
+                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                 var geste = new GesteEcran(TypeGeste.Modifier, [], new Dictionary<string, string>()) { Nom = "Éditer le registre des arrivées" };
                 var resultat = await EcrivainsEcrans.JouerAsync(PlisArrivee.Ecran, nameof(RegistreArrivees),
-                    (g, jeton) => RegistreArrivees.JouerAsync(g, greffe, r, lues, jeton), cn, geste, moi, DateTime.Now, numeros, ct);
+                    (g, jeton) => RegistreArrivees.JouerAsync(g, greffe, r, lues, jeton), cn, geste, moi, maintenant, numeros, ct);
                 return Rendre(resultat);
             }));
     }

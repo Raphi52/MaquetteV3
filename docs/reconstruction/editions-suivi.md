@@ -125,5 +125,5 @@ V2 recopiées (`v2.DEMANDE_EDITION`, `v2.DEMANDE_EDITION_SUPPRIMEE`, `v2.GED_RIG
 | Restaurer crée une **nouvelle** édition (nouvel identifiant) | comme RIG v2 (`DemandeEditionSupprimee.CreateDemandeEdition`) ; RIG v2 le fait en deux ordres sans transaction, la V3 en une |
 | Une édition **non produite** ouverte par la route du document passe par l'autre moteur (`MaquettesV3`, « Visualiser » d'origin) | décision du lot 22 : les deux points d'entrée coexistent ; ce lot ne suit que les documents produits |
 | Coexistence | la recopie V3 → V2 ne porte pas `v2.DEMANDE_EDITION` ni `v2.GED_RIG` (décision du lot 10) : un geste fait ici n'atteint pas RIG v2 d'un greffe en coexistence |
-| Heure du geste : `DateTime.Now` du serveur | l'horloge du greffe (`HorlogeGreffe`, lot 17) n'est pas encore dans main |
+| Heure du geste (rééditer, supprimer, restaurer, pivoter) : l'heure du greffe (`HorlogeGreffe.MaintenantAsync` : `TimeProvider` du serveur lu au fuseau de sa fiche du catalogue ; SED-015 CA05, lot 35), plus `DateTime.Now` du serveur | un greffe sans fuseau au catalogue est refusé (409, `HorlogeGreffe.SansHeure`) |
 | Ce qui ne se fait pas depuis ce poste | la mesure `avancement_carnet.py` (carnet absent) |

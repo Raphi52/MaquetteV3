@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -19,6 +21,7 @@ using UglyToad.PdfPig;
 
 // Banc du LOT 6 du plan « Reconstruction de RIG — phase 3 : socle commun des metiers et documents » (plan-78e3a1ea, 20/12/2026) :
 // TRA-004 (enregistrer un pli a l'arrivee et creer ses demandes) et TRA-005 (rechercher une arrivee et editer le registre des arrivees).
+// Et SED-015 CA05 (lot 35) : un pli enregistre pour un greffe d'outre-mer est date a SON heure, jamais a celle du serveur.
 //
 // Les CAxx sont DEDUITS DES SOURCES V2 et numerotes par le lot (le carnet R\carnet\socle-transverse.json n'est pas sur ce poste, decision du
 // chef du plan) : « a recaler sur le carnet », liste dans docs/reconstruction/transverse-arrivees.md. Un controle par critere, qui cite son
@@ -152,6 +155,10 @@ await Sql("""
     INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
     VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), N'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
     """);
+// Le tribunal du greffe en tete du registre se lit dans ref.TypeGreffe et ref.Greffe depuis le lot 34 (GreffeEditions.TribunalAsync) : les
+// lignes V2 ci-dessus y passent par le vrai moteur d'import (tests/Communs/ImportReferentiels.cs, decision du lot 30). Sans elles, TRA-005 CA03
+// tombait sur main depuis 864a43bc (en-tete sans « Greffe du Tribunal de Commerce », rejoue sur e934967a par le lot 35).
+await ImportReferentiels.ImporterAsync(b.Connexion, "TYPE_GREFFE", "CODE_GREFFE");
 
 // Les types de demande (rec.TypeDemande, la CATEGORIE de RIG v2 ; RIG_DEV : IMMAT 736 niveau 2, A1_C 778 niveau 4 activite IMMAT, ARRIVEE 829,
 // DAS 889, DCA 892, CERTIREG « Acte authentique » ; SaisieArrivee et Abrege comme ULT_COMBO_CATEGORIE les filtre).
@@ -188,12 +195,15 @@ await Sql("INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, Est
 var authentification = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
 authentification.Remove("Data Source");
 
+// L'horloge du serveur : celle de la machine, sauf le temps du controle SED-015 CA05 (HorlogeBanc).
+var horloge = new HorlogeBanc();
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
 {
     s.WebHost.UseTestServer();
     s.Logging.SetMinimumLevel(LogLevel.Warning);
     s.Configuration[$"ConnectionStrings:{BaseRig.NomConnexion}"] = b.Connexion;
     s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
+    s.Services.AddSingleton<TimeProvider>(horloge);
 });
 await app.StartAsync();
 var http = app.GetTestClient();
@@ -476,6 +486,27 @@ Exiger(cAgent == HttpStatusCode.OK && rAgent is { Fait: true },
     "TRA-005 CA04 jumeau : la meme demande par un agent qui a la fonction produit le registre");
 Exiger(await EcranArrivee.RegistreAsync(null, null, crit) is { Fait: false, SansEcrivain: true },
     "TRA-005 CA04 jumeau : sans serveur, le pont ne produit rien et dit « Démonstration »");
+
+// ============================================================ 3. SED-015 CA05 — LE PLI ARRIVE A L'HEURE DU GREFFE, PAS A CELLE DU SERVEUR
+
+// Le greffe passe au fuseau de Mayotte (UTC+3) et l'horloge du serveur a 21:30 UTC (22:30 a Paris) : a Mayotte, il est deja 00:30 le
+// lendemain. La route lit l'heure du greffe (HorlogeGreffe.MaintenantAsync) ; une route qui relirait l'horloge du serveur (DateTime.Now)
+// ecrirait l'heure de la machine du banc, et ce controle tomberait.
+await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauMayotte), ("@c", Greffe));
+horloge.Fixe = HorlogeBanc.SoireeUtc;
+var (cMay, rMay, brutMay) = await Pli(new PliArrivee(null, null, [Demande("IMMAT", "SED-015 MAYOTTE")]));
+horloge.Fixe = null;
+var datesMayotte = await Val("""
+    SELECT CONCAT(CONVERT(varchar(16), a.ARRV_DATEHEURE, 120), '|', CONVERT(varchar(16), m.DMND_DATE_CREATION, 120), '|',
+                  CONVERT(varchar(16), f.DMND_DATE_CREATION, 120))
+    FROM v2.ARRIVEE AS a, v2.DEMANDE AS m, v2.DEMANDE AS f
+    WHERE a.ARRV_NUM_ARRIVEE = @a AND m.DMND_NUM_DEMANDE = @m AND f.DMND_NUM_DEMANDE = @f
+    """, ("@a", rMay?.Ids.ElementAtOrDefault(0) ?? ""), ("@m", rMay?.Ids.ElementAtOrDefault(1) ?? ""), ("@f", rMay?.Ids.ElementAtOrDefault(2) ?? ""));
+var lendemain = string.Join("|", Enumerable.Repeat(HorlogeBanc.LendemainMayotte, 3));
+Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
+    $"SED-015 CA05 : a 21:30 UTC, le pli enregistre pour un greffe de Mayotte (UTC+3), sa demande d'arrivee et sa demande sont dates du LENDEMAIN " +
+    $"00:30, l'heure du greffe -- ni celle du serveur, ni UTC (attendu {lendemain}, lu {datesMayotte} ; {cMay} « {rMay?.Message ?? brutMay} »)");
+await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greffe));
 
 await app.StopAsync();
 Console.WriteLine();

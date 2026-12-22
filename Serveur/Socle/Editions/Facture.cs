@@ -79,11 +79,12 @@ public static class Facture
     /// <summary>
     /// Le flux XML de la facture <paramref name="numero"/> lu dans la base V3, tel que RIG v2 le produit (Facture.GenererFluxXML) : « Duplicata »
     /// si la facture est comptabilisee (FusionFacture._fusionFacturePartage3), titre « Avoir » si son montant est negatif. Le total de l'affaire
-    /// est date du jour, comme RIG v2 (DateTime.Now).
+    /// est date du jour, comme RIG v2 (DateTime.Now) : <paramref name="maintenant"/>, l'heure du greffe recue de la route (SED-015 CA05), jamais
+    /// l'horloge du serveur relue ici.
     /// <paramref name="editeeLe"/> : la date de l'edition a refaire, quand ce n'est pas maintenant -- RIG v2 decide « Duplicata » au moment ou
     /// il fabrique (comptabilisee a cette date) ; null, maintenant (« Visualiser » d'une edition que RIG v2 n'a pas produite).
     /// </summary>
-    public static async Task<Flux> FluxAsync(SqlConnection cn, string numero, DateTime? editeeLe, CancellationToken ct)
+    public static async Task<Flux> FluxAsync(SqlConnection cn, string numero, DateTime? editeeLe, DateTime maintenant, CancellationToken ct)
     {
         if (await FactureAsync(cn, numero, ct) is not { } f) return new Flux(null, $"La facture {numero} n'est pas dans la base du greffe.");
         var duplicata = f.Comptabilisation is { } compta && (editeeLe is null || compta <= editeeLe);
@@ -249,7 +250,7 @@ public static class Facture
         Poser(racine, "TOTAL ARTICLE/TOTAL/TAUX_TVA", taux);
 
         // --- L'affaire (GenererFluxAffaire et GetSynthesisTab, Facture.cs:1091-1239 et 1310-1350).
-        var mouvements = await SyntheseAsync(cn, f, articles, idAffaire, symbole, franc, ct);
+        var mouvements = await SyntheseAsync(cn, f, articles, idAffaire, symbole, franc, maintenant, ct);
         var idx = 0;
         foreach (var m in mouvements.Where(m => !m.Total))
         {
@@ -268,7 +269,7 @@ public static class Facture
         // RIG v2 relit les totaux qu'il vient d'ecrire (« {0:N} », Convert.ToDouble) : la meme aller-retour en texte.
         var debit = double.Parse(resume.Debit, NumberStyles.Number, Fr);
         var credit = double.Parse(resume.Credit, NumberStyles.Number, Fr);
-        Poser(racine, "AFFAIRE/TOTAL/DATE", Date(DateTime.Now));
+        Poser(racine, "AFFAIRE/TOTAL/DATE", Date(maintenant));
         Poser(racine, "AFFAIRE/TOTAL/LIBELLE", resume.Libelle);
         Poser(racine, "AFFAIRE/TOTAL/DEBIT", debit - credit > 0 ? string.Format(Fr, formatMontant, debit - credit) : "");
         Poser(racine, "AFFAIRE/TOTAL/CREDIT", debit - credit < 0 ? string.Format(Fr, formatMontant, credit - debit) : "");
@@ -285,7 +286,7 @@ public static class Facture
     }
 
     private static async Task<List<Mouvement>> SyntheseAsync(SqlConnection cn, LigneFacture f, List<Article> articles, int idAffaire, string symbole, bool franc,
-                                                             CancellationToken ct)
+                                                             DateTime maintenant, CancellationToken ct)
     {
         var formatLigne = franc ? "{0:# ### ##0 " + symbole + "}" : "{0:# ### ##0.00 " + symbole + "}";
         var formatSimple = franc ? "{0:N0} " : "{0:N} ";
@@ -357,7 +358,6 @@ public static class Facture
         }
         // Les articles tarifes d'autres demandes de l'affaire : RIG v2 ne les ajoute jamais (Facture.cs:1196-1222 : ils sont pris dans
         // Affaire.ListeArticlesUtilises, que la condition exige vide pour leur demande).
-        var maintenant = DateTime.Now;
         lignes.Add(new Mouvement(maintenant, "Solde de l'affaire", string.Format(Fr, formatSimple, debit), string.Format(Fr, formatSimple, credit), true));
         return [.. lignes.OrderBy(l => l.Date)];
     }
@@ -1056,11 +1056,12 @@ public static class Facture
 
     /// <summary>
     /// Le PDF de la facture <paramref name="numero"/> fabrique depuis la base V3, ou ce qui manque pour le faire. Le nom du greffe du haut de page
-    /// est PARAM_EDITIONS.PRMED_NOM_MAJ (le champ NomMaj de la maquette).
+    /// est PARAM_EDITIONS.PRMED_NOM_MAJ (le champ NomMaj de la maquette). <paramref name="maintenant"/> : l'heure du greffe (SED-015 CA05).
     /// </summary>
-    public static async Task<(byte[]? Pdf, string? Manque)> PdfAsync(SqlConnection cn, string numero, string? personnalisation, CancellationToken ct)
+    public static async Task<(byte[]? Pdf, string? Manque)> PdfAsync(SqlConnection cn, string numero, string? personnalisation, DateTime maintenant,
+                                                                      CancellationToken ct)
     {
-        var flux = await FluxAsync(cn, numero, null, ct);
+        var flux = await FluxAsync(cn, numero, null, maintenant, ct);
         if (flux.Document is not { } document) return (null, flux.Manque);
         return (Pdf(document, await NomGreffeAsync(cn, ct), personnalisation), null);
     }
@@ -1074,9 +1075,9 @@ public static class Facture
     /// <summary>
     /// Le document d'une edition FACT_3_IMP que RIG v2 n'a pas produit (DMNED_NUM_DOCUMENT_EDITION vide) : la facture de sa demande, sinon celle de
     /// la demande de son parametre NUM_DEMANDE (PlugIn_G_RIG_LOT_UN.cs:40-48), fabriquee par la V3 ; null pour une autre edition. Un document sans
-    /// contenu porte le motif quand la facture manque ou est incomplete.
+    /// contenu porte le motif quand la facture manque ou est incomplete. <paramref name="maintenant"/> : l'heure du greffe (SED-015 CA05).
     /// </summary>
-    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, CancellationToken ct)
+    public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, DateTime maintenant, CancellationToken ct)
     {
         string? numeroDemande = null, parametres = null, observation = null;
         await using (var cmd = new SqlCommand("""
@@ -1096,7 +1097,7 @@ public static class Facture
         if (numero is null && parametres is { Length: > 0 } && MoteurModelesHtml.ListeParametres(parametres).TryGetValue("NUM_DEMANDE", out var ancienne))
             numero = await NumeroFactureAsync(cn, ancienne, ct);
         if (numero is null) return new DocumentEdition(nom, null, null, $"Aucune facture associée à la demande {numeroDemande}.");
-        var (pdf, manque) = await PdfAsync(cn, numero, observation, ct);
+        var (pdf, manque) = await PdfAsync(cn, numero, observation, maintenant, ct);
         return pdf is null ? new DocumentEdition(nom, null, null, manque) : new DocumentEdition(nom, "application/pdf", pdf);
     }
 
