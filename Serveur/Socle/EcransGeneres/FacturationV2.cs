@@ -1778,7 +1778,7 @@ internal static class FacturationV2
 
     /// <summary>Le mandataire <paramref name="id"/> s'il a une adresse : son client, sinon un client divers a ses civilite, nom et adresse
     /// (Client.cs:816-847) ; null sans adresse.</summary>
-    private static async Task<(ClientChoisi Client, bool Cree)?> MandataireAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<(ClientChoisi Client, bool Cree)?> MandataireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         int? adresse, client;
         string civilite, nom;
@@ -1800,7 +1800,7 @@ internal static class FacturationV2
     /// <summary>La civilite et la designation sans civilite du dossier, du non-inscrit ou de l'entreprise d'une partie (DossierRCS.
     /// DesignationSansCivilite, NonInscrit, Entreprise.NomEntreprise) : la denomination d'une personne morale, le nom d'usage (sinon le
     /// patronyme) et le prenom d'une personne physique ; null sans aucun des trois.</summary>
-    private static async Task<(string Civilite, string Nom)?> NomEntrepriseAsync(GesteEnCours geste, int? dossier, int? nonInscrit, int? entreprise,
+    internal static async Task<(string Civilite, string Nom)?> NomEntrepriseAsync(GesteEnCours geste, int? dossier, int? nonInscrit, int? entreprise,
         CancellationToken ct)
     {
         var condition = dossier is not null ? "e.Id = (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @x)"

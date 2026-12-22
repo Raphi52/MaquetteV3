@@ -92,7 +92,9 @@ public static class DroitsDesGestes
         ["PROC_EDNOTIF"] = new(["EDNOTIF"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:764"),
         ["PROC_EDT_DIFF"] = new(["EDT_DIFF"], @"RIG\DLL\Processus\PROC_EDT_DIFF\PROC_EDT_DIFF.Designer.cs:52"),
         ["PROC_ENCPERDUS"] = new(["ENCPERDUS"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:779"),
-        ["PROC_EPENATTENTE"] = new(["EPENATTENTE"], @"RIG\DLL\Processus\PROC_RETAUD\PROC_EPENATTENTE\PROC_EPENATTENTE.Designer.cs:42"),
+        // EPENATTENTE n'est accorde a aucun role et n'est pas executable du menu (PROCF_EXECUTABLE = 0, HABILIT_ROLE_USER_PROCESSUS, RIG_DEV lu le
+        // 22/12/2026) : exige seul, il refusait l'ecran a tous. RIG v2 l'ouvre depuis le retour d'audience (ETP_RETAUD.cs:40) : son droit suffit.
+        ["PROC_EPENATTENTE"] = new(["RETAUD", "EPENATTENTE"], @"RIG\DLL\Processus\PROC_RETAUD\Processus\PROC_RETAUD.Designer.cs:46"),
         ["PROC_ETATAFFAIRE"] = new(["GESTCOMM"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:548"),
         ["PROC_ETAT_RAPPROCHEMENT"] = new(["ETAT_RAPPROCHEMENT"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:1104"),
         ["PROC_EXPERTBALANCE"] = new(["EXPERTBALANCE"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:1049"),
@@ -139,6 +141,7 @@ public static class DroitsDesGestes
         ["PROC_NONUTIL"] = new(["NONUTIL"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:925"),
         ["PROC_NPC"] = new(["NPC", "NPR"], @"RIG\DLL\Processus\PROC_NPC\PROC_NPC.Designer.cs:221"),
         // Ecran neuf (lot 3 du plan-2e5c5f29) : les ordonnances du juge-commissaire que PROC_MJUD rend une a une -- sa fonction MJUD.
+        ["PROC_OPE"] = new(["OPE", "OPE_TRIDIG"], @"RIG\DLL\Processus\PROC_OPE\PROC_OPE.Designer.cs:211"),
         ["PROC_ORDOJC"] = new(["MJUD"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),
         ["PROC_ORDOSIGN"] = new(["ORDOSIGN", "ORDOSIGN_EXE"], @"RIG\DLL\Processus\PROC_ORDOSIGN\PROC_ORDOSIGN.Designer.cs:135"),
         ["PROC_PARAM"] = new(["PARAM"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:604"),

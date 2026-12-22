@@ -171,6 +171,9 @@ public static class MenuAccueil
                 new("Enrôlement judiciaire",  "mettre l'affaire au rôle",           "PROC_CJUD"),
                 new("Modifier une instance",  "parties, dates, événements, décision", "PROC_MJUD"),
                 new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
+                // Lot 2 du plan-9ec7f16d (22/12/2026) : PROC_OPE de RIG v2, la requête au président saisie une à une ou reçue du Tribunal
+                // digital (Pont/EcransGeneres/OrdonnancesPresident.cs).
+                new("Nouvelle ordonnance présidentielle", "une requête au président",   "PROC_OPE"),
                 new("Documents judiciaires",  "la GED du judiciaire",               "PROC_GEDJUD"),
                 new("Tribunal digital",       "ce qui vient du portail",            "PROC_VTRID")
             ])

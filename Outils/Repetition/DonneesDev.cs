@@ -991,6 +991,38 @@ public static class PreparationDonneesDev
     }
 
     /// <summary>
+    /// LES TEMOINS DE « NOUVELLE ORDONNANCE PRÉSIDENTIELLE » ET DE « SAISIR LE RÉSULTAT » (lot 2 du plan-9ec7f16d, 22/12/2026) : ce que RIG v2 a ecrit
+    /// pour le meme geste, a comparer a la V3 -- une OPE saisie (D2607700698, OPRAG 2026OP01093) et une OPE_TRIDIG acceptee (7028591) ; trois
+    /// MJUDS qui ne sont pas des renvois : un delibere D08 (D2608300602, 2026J00082), une astreinte rendue DCAASTREINTE (D2607801399) et une
+    /// decision seule RETROLNPAI (D2608301498). Parties, evenements, appels et decisions suivent l'instance. Et les tarifs OPREQ de la
+    /// facture d'une ordonnance (18-, 26-...), leur correspondance de periode et leurs composants, coupes a la copie du 01/12 ; ceux du changement de juge
+    /// (CHGTJC) et les articles des evenements, en entier (CEP_ARTICLE : 200 des 704 lignes dans la copie, NJCCHJC absent -- pas de facture).
+    /// </summary>
+    private static CasCopie[] OrdonnancesEtResultatsDeReference()
+    {
+        const string instances = "497575, 498019, 497353, 488962, 492523", demandes = "7021723, 7028591, 7029169, 7023741, 7030030";
+        const string tarifs = "SELECT a.ARTCL_ID_ARTCL FROM dbo.ARTICLE a WHERE a.ARTCL_CODE_ARTICLE_RIG LIKE '%OPREQ%' OR a.ARTCL_CODE_ARTICLE_RIG LIKE '%CHGTJC' OR a.ARTCL_CODE_ARTICLE_RIG IN ('822', '802')";
+        const string composants = $"SELECT c.X_ARTCP_ID_ARTCL_FILS FROM dbo.ARTICLE_COMPOSITION c WHERE c.X_ARTCP_ID_ARTCL_PERE IN ({tarifs})";
+        (string Table, string Filtre, int Lignes)[] tables =
+        [
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({instances})", 5),
+            ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({instances})", 15),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 15),
+            ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({instances})", 40),
+            ("COMPOSITION", "CMPST_ID_ADNC IN (28396, 28625)", 10),
+            ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 5),
+            ("DOSSIER_DEMANDE", $"DSSDM_ID_DMND IN ({demandes})", 20),
+            ("DEMANDE_EDITION", $"DMNED_ID_DMND IN ({demandes})", 30),
+            ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT d.DMND_NUM_DEMANDE FROM dbo.DEMANDE d WHERE d.DMND_ID_DMND IN ({demandes}))", 5),
+            ("ARTICLE", $"ARTCL_CODE_ARTICLE_RIG LIKE '%OPREQ%' OR ARTCL_CODE_ARTICLE_RIG LIKE '%CHGTJC' OR ARTCL_ID_ARTCL IN ({composants})", 200),
+            ("ARTICLE_COMPOSITION", $"X_ARTCP_ID_ARTCL_PERE IN ({tarifs})", 300),
+            ("ARTICLE_CORRESP", "ARTCO_REGROUPEMENT LIKE 'R-OPREQ%' OR ARTCO_REGROUPEMENT LIKE '%CHGTJC'", 60),
+            ("CEP_ARTICLE", "1 = 1", 1500),
+        ];
+        return [.. tables.Select(t => new CasCopie($"ordonnances et resultats d'audience de reference : {t.Table}", t.Table, t.Filtre, t.Lignes))];
+    }
+
+    /// <summary>
     /// CONTESTATIONS DU JUGE-COMMISSAIRE A RENDRE, AVEC LEUR CABINET (lot 6 du plan-2e5c5f29, 22/12/2026) : les 15 contestations JRJC sans decision
     /// de la copie n'avaient aucun appel (10 de 2005, appels absents de la copie ; 5 creees dans la V3) -- « Ordonnances du juge-commissaire »
     /// les montrait toutes « sans cabinet », son filtre « Juge-commissaire du cabinet » vide. RIG_DEV (22/12/2026, lecture seule) : 495 des 538
@@ -1161,6 +1193,7 @@ public static class PreparationDonneesDev
             .. ProcedureEtInscription(),
             .. DossierDuDebiteurEntier(),
             .. OrdonnancesPresidentAFacturer(),
+            .. OrdonnancesEtResultatsDeReference(),
             .. ContestationsJugeCommissaireACabinet(),
         ],
         Grappes = [new("dossiers des demandes qui attendent", "DOSSIER_RCS", DossiersQuiAttendent, DossierEntier())],

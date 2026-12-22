@@ -499,7 +499,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Nouveau juge-commissaire", Champ.Date("Date de l'acte")),
                 // OPE_DECISION_JUDICIAIRE.Designer.cs:80-153 : type, date prevue, nature et deposant GED obligatoires ; le juge de la decision.
                 Marche("Décision", "Un type avec son édition et la série de minutes JGOP. Date prévue jamais avant la date de l'acte.", true,
-                    "Type de décision", Champ.Date("Date prévue"), "Juge de la décision", "Nature doc GED", "Nom déposant GED"),
+                    "Type de décision", Champ.Date("Date prévue"), "Juge de la décision", "Greffier de la décision", "Nature doc GED", "Nom déposant GED"),
                 Marche("Ordonnances et résumé", "Une ordonnance du président par PC, puis un rapport de suivi. Une facture en échec n'arrête pas le traitement.", false,
                     Champ.Tableau("Ordonnances du président"), Champ.Tableau("Rapport de suivi")),
                 Marche("Juges et mandataires", "Les juges-commissaires et les mandataires en mission dans la PC.", false,

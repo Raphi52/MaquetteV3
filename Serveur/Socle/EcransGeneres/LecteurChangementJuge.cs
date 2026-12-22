@@ -221,13 +221,14 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
 
     // Le changement en attente le plus recent de la PC (sans ordonnance signee) : ce qu'il a saisi (en tete du fichier, FICHE).
     private const string EnAttente = """
-        SELECT TOP (1) n.JUG_ABREGE AS Nouveau, i.INSTN_DATE_ACTE, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, jd.JUG_ABREGE AS JugeDecision,
+        SELECT TOP (1) n.JUG_ABREGE AS Nouveau, i.INSTN_DATE_ACTE, d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE, jd.JUG_ABREGE AS JugeDecision, gd.Abrege AS GreffierDecision,
                d.DCJDC_NATURE_DOC_GED, d.DCJDC_NOM_DEPOSANT_GED
         FROM v2.ETRE_JUGE_COMM_EN_ATTENTE AS a
         JOIN v2.JUGE AS n ON n.JUG_ID_JUG = a.ETJCMA_ID_JUG_NOUVEAU
         LEFT JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
         LEFT JOIN v2.JUGE AS jd ON jd.JUG_ID_JUG = d.DCJDC_ID_JUG
+        LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
         WHERE a.ETJCMA_ID_PRCLL = @id AND a.ETJCMA_DATE_ORDOSIGN IS NULL
         ORDER BY a.ETJCMA_DATE_CREATION DESC, a.ETJCMA_ID_ETJCMA DESC
         """;
@@ -246,7 +247,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
             new(EcrivainChangementJuge.ChampCodeAffaire, code),
             new(EcrivainChangementJuge.ChampModeFacturation, mode switch { "F" => "Facturer", "T" => "Tarifer", _ => mode }),
         ]);
-        string nouveau = "", dateActe = FormeLigne.DateFiche(maintenant.Date), type = "", datePrevue = "", juge = "", nature = "", deposant = "";
+        string nouveau = "", dateActe = FormeLigne.DateFiche(maintenant.Date), type = "", datePrevue = "", juge = "", greffier = "", nature = "", deposant = "";
         var attente = false;
         await using (var r = await LectureV2.LireAsync(cn, EnAttente, ct, new SqlParameter("@id", pc)))
             if (await r.ReadAsync(ct))
@@ -257,6 +258,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
                 type = FormeLigne.Texte(r, "DCJDC_TYPE_DECISION");
                 datePrevue = FormeLigne.DateFiche(FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE"));
                 juge = FormeLigne.Texte(r, "JugeDecision");
+                greffier = FormeLigne.Texte(r, "GreffierDecision");
                 nature = FormeLigne.Texte(r, "DCJDC_NATURE_DOC_GED");
                 deposant = FormeLigne.Texte(r, "DCJDC_NOM_DEPOSANT_GED");
             }
@@ -269,7 +271,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
             new SectionFiche(EcrivainChangementJuge.SectionDecision,
             [
                 new(EcrivainChangementJuge.ChampTypeDecision, type), new(EcrivainChangementJuge.ChampDatePrevue, datePrevue),
-                new(EcrivainChangementJuge.ChampJugeDecision, juge), new(EcrivainChangementJuge.ChampNatureGed, nature),
+                new(EcrivainChangementJuge.ChampJugeDecision, juge), new(EcrivainChangementJuge.ChampGreffierDecision, greffier), new(EcrivainChangementJuge.ChampNatureGed, nature),
                 new(EcrivainChangementJuge.ChampDeposantGed, deposant),
             ]),
         ];

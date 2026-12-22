@@ -43,3 +43,80 @@ controle: SELECT CONCAT(d.DMND_CODE_PROSS, ':', d.DMND_ID_AFFRE, ':', f.FACTU_RE
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.DEMANDE AS d ON d.DMND_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN v2.DOSSIER_DEMANDE AS x ON x.DSSDM_ID_DMND = d.DMND_ID_DMND WHERE x.DSSDM_CODE_SEQUENCEUR = '2J' AND x.DSSDM_VALEUR_SEQUENCEUR IN ('1700040', '1700041') => 0
 controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_SOURCE, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700039') => Facture|INSTANCE|I1700039|RENVOI MASSE CLIENT AUD|1|RIG_LOT_UN
 controle: SELECT CONCAT(l.x.value('count(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"])', 'int'), '|', l.x.value('(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"]/@VALEUR)[1]', 'varchar(20)'), '|', l.x.value('(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"]/@LIBELLE)[1]', 'varchar(80)'), '|', l.x.value('(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"]/@CODE)[1]', 'varchar(20)')) FROM v2.DEMANDE_EDITION AS e CROSS APPLY (SELECT CONVERT(xml, CONVERT(xml, e.DMNED_PARAMETRE_GENERATION).value('(/PARAMETRES/@LISTE_ENTITE_DESTINATION)[1]', 'nvarchar(max)')) AS x) AS l WHERE e.DMNED_ID_DMND = (SELECT DSSDM_ID_DMND FROM v2.DOSSIER_DEMANDE WHERE DSSDM_CODE_SEQUENCEUR = '2J' AND DSSDM_VALEUR_SEQUENCEUR = '1700039') => 1|2603602|CABINET DU BANC LOT3|
+---
+# « SAISIR LE RÉSULTAT » (lot 2 du plan-9ec7f16d, 22/12/2026) : PROC_MJUDS pour tout autre résultat que le renvoi. Données : Apres/PROC_RETAUD.sql.
+# S1. Ni code ni type de décision : refusé. Jumeaux : S3 (un code), S6 (un type seul).
+geste: Decider Saisir le résultat
+ids: 1402531
+resultat: refuse
+erreur: Résultat = Saisissez « Résultat » (le code plumitif), ou un « Type de décision » pour une décision seule.
+---
+# S2. « Renvoyer » refuse toujours un délibéré (jumeau : S3, le même code par « Saisir le résultat »).
+geste: Decider Renvoyer
+ids: 1402531
+valeur: Résultat = DEL2
+resultat: refuse
+erreur: Résultat = Le code plumitif « DEL2 » n'est pas un renvoi.
+---
+# S3. LE DÉLIBÉRÉ, comme D2608300602 de RIG_DEV : appel DEL2 « M », événement de mise en délibéré à la date de l'audience, prochain appel au délai du
+#     code (3 semaines, classement du prononcé), décision du code PROJ2 prévue à ce délai, publique comme son type, reliée à l'appel du
+#     délibéré et à celui du prononcé ; demande MJUDS 2J sans 2W (type sans édition).
+geste: Decider Saisir le résultat
+ids: 1402531
+valeur: Résultat = DEL2
+resultat: fait
+contient: 1 affaire, résultat DEL2 à l'
+contient: 1 décision PROJ2 créée
+controle: SELECT CONCAT(CodePlumitif, '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1402531 => DEL2/M
+controle: SELECT CONCAT(NumeroOrdre, '|', IdAudience, '|', TypeClassement, '|', EtatRetour) FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND Id <> 1402531 => 2|1402511|TC17P|A
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CONVERT(varchar(8), EVNPR_DATE, 112), '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402521 => MDEL2|20010322|1
+controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', CONVERT(varchar(8), DCJDC_DATE_PREVUE, 112), '|', DCJDC_ID_APPAF_DELIBERER, '|', IIF(DCJDC_ID_APPAF_PRONONCER = (SELECT Id FROM pcol.AppelAffaire WHERE IdInstance = 1402521 AND IdAudience = 1402511), 1, 0), '|', CAST(DCJDC_DECISION_PUBLIQUE AS int)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402521 => PROJ2|20010412|1402531|1|1
+controle: SELECT CONCAT(DMND_ETAT_DEMANDE, '|', (SELECT STRING_AGG(DSSDM_CODE_SEQUENCEUR, ',') FROM v2.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = DMND_ID_DMND)) FROM v2.DEMANDE WHERE DMND_CODE_PROSS = 'MJUDS' AND DMND_NUM_INDICATIF = '2026J02521' => V|2J
+---
+# S3b. La case illisible. Jumeaux : S3 (vide : la pièce du code et son code-barre, une affaire seule), S5 (Non : sans pièce).
+geste: Decider Saisir le résultat
+ids: 1402532
+valeur: Résultat = DER2
+valeur: Prochaine audience = 2001-05-03
+valeur: Pièce numérisée = peut-être
+resultat: refuse
+erreur: Pièce numérisée = « Oui » ou « Non » attendu.
+---
+# S4. Un appel de prononcé n'accepte ni délibéré ni radiation (« PRONONCE », PROC_MJUDS.cs:602-606). Jumeau : S5.
+geste: Decider Saisir le résultat
+ids: 1402532
+valeur: Résultat = RAD2
+resultat: refuse
+erreur: ligne 1402532 = Le rôle 2026J02522 est un prononcé : « RAD2 » n'est ni un prononcé ni un délibéré repoussé.
+---
+# S5. LE DÉLIBÉRÉ REPOUSSÉ (demande 7020862 de RIG_DEV) : un nouvel appel, l'événement ; la décision existante ne change pas, son lien reste sur l'appel repoussé.
+geste: Decider Saisir le résultat
+ids: 1402532
+valeur: Résultat = DER2
+valeur: Prochaine audience = 2001-05-03
+valeur: Pièce numérisée = Non
+resultat: fait
+controle: SELECT CONCAT(COUNT(*), '|', MAX(DCJDC_ID_APPAF_PRONONCER), '|', MAX(DCJDC_TYPE_DECISION)) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402522 => 1|1402532|PROJ2
+controle: SELECT STRING_AGG(CONCAT(IdAudience, ':', EtatRetour), ',') WITHIN GROUP (ORDER BY NumeroOrdre) FROM pcol.AppelAffaire WHERE IdInstance = 1402522 => 1402510:M,1402512:A
+controle: SELECT CONCAT(EVNPR_CODE_EVE_PRO, '|', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)) FROM v2.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = 1402522 => MDEL2|0
+---
+# S6. UNE DÉCISION SEULE, sans code (D2608301498 de RIG_DEV, retrait du rôle) : l'appel ne change pas ; la décision, son juge ; son édition non imprimée
+#     (le juge signe en démat) ; demande 2J et 2W.
+geste: Decider Saisir le résultat
+ids: 1402534
+valeur: Type de décision = RET2
+valeur: Date prévue = 2001-03-30
+valeur: Juge = RESB2
+resultat: fait
+contient: 1 affaire, sans code de résultat ; 1 décision RET2 créée ; 1 édition placée dans la file des éditions
+controle: SELECT CONCAT(ISNULL(CodePlumitif, 'sans'), '/', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1402534 => sans/A
+controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', DCJDC_ID_JUG, '|', ISNULL(CAST(DCJDC_ID_APPAF_DELIBERER AS varchar(10)), 'sans')) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402524 => RET2|1402501|sans
+controle: SELECT CONCAT(STRING_AGG(DSSDM_CODE_SEQUENCEUR, ',') WITHIN GROUP (ORDER BY DSSDM_CODE_SEQUENCEUR), '|', (SELECT CONCAT(DMNED_CODE_ENTITE_SOURCE, ':', CAST(DMNED_IMPRESSION AS int)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = MAX(DSSDM_ID_DMND))) FROM v2.DOSSIER_DEMANDE JOIN v2.DEMANDE ON DMND_ID_DMND = DSSDM_ID_DMND WHERE DMND_NUM_INDICATIF = '2026O02524' => 2J,2W|DECI_JUDICIAIRE:0
+---
+# S7. Une radiation, sans prochain appel ni décision.
+geste: Decider Saisir le résultat
+ids: 1402533
+valeur: Résultat = RAD2
+resultat: fait
+message: 1 affaire, résultat RAD2.
+controle: SELECT CONCAT(MAX(CodePlumitif), '|', COUNT(*), '|', (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1402523)) FROM pcol.AppelAffaire WHERE IdInstance = 1402523 => RAD2|1|0
