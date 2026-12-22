@@ -196,8 +196,8 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
       <ThemeRig theme={v.theme} panneaux={v.panneaux} icones={v.icones} />
       {/* JARVITEL, AU-DESSUS DES ONGLETS (14/12/2026) : son champ toujours visible,
           l'echange se deplie dessous sans couvrir la fenetre d'un voile ; au bout
-          de la ligne, la roue « Paramètres » et les boutons de la fenetre. */}
-      {v.barre && <BarreJarvitel ecran={ecranOuvert} ecranParametres={v.ecranParametres} geste={geste} plan={gestePlan} depot={depot} />}
+          de la ligne, les boutons de la fenetre. */}
+      {v.barre && <BarreJarvitel ecran={ecranOuvert} geste={geste} depot={depot} />}
       {/* LA BARRE DES ONGLETS, « comme Brave » : les onglets (glisser pour
           reordonner, hors de la fenetre pour sortir l'onglet sur un autre
           ecran). */}
@@ -206,7 +206,7 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
       {v.avisOnglets && <p className="rig-avis-onglets" role="alert">{v.avisOnglets}</p>}
       {/* Ouverte depuis la barre de l'accueil, la palette est la liste deroulante
           de cette barre : c'est l'accueil qui la dessine. */}
-      {v.accueil && <Accueil vue={v.accueil} geste={geste} theme={v.theme} couvert={Boolean(v.proc || v.dossier)} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} />}
+      {v.accueil && <Accueil vue={v.accueil} geste={geste} theme={v.theme} couvert={Boolean(v.proc || v.dossier)} palette={v.palette?.ancree ? v.palette : null} plan={gestePlan} ecranScanners={v.ecranParametres} />}
       {/* ECRANS DE PROCEDURE : le cadre est commun, l'ecran vient de l'aiguillage.
           Ceux des onglets ouverts, et ceux dont la saisie n'est pas finie, restent
           montes, caches hors de leur onglet (ecransGardes.ts). */}

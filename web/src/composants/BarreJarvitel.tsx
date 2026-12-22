@@ -1,7 +1,7 @@
 // JARVITEL VIT DANS SA BARRE, AU-DESSUS DES ONGLETS (demande du 14/12/2026, conv-2487) : un champ toujours visible,
 // sur toute la largeur de la barre jusqu'aux boutons de la fenetre, d'ou l'agent ecrit a Jarvitel depuis n'importe quel
 // ecran. Pleine largeur parce qu'en bureau a distance plein ecran la barre de connexion RDP cache le haut-centre : le
-// texte reste a gauche. Cette ligne est la premiere de la fenetre : elle porte, a droite, « Carnet », la roue « Paramètres » et
+// texte reste a gauche. Cette ligne est la premiere de la fenetre : elle porte, a droite, « Carnet » et
 // Reduire, Agrandir, Fermer (BoutonsFenetre.tsx, remontes de la barre des onglets le 14/12/2026, conv-2544).
 // Jarvitel est un CHATBOT : Entree envoie la phrase a Autowin, qui repond (ChatJarvitel.tsx, Pont/ChatJarvitel.cs), par le
 // serveur RIG (plan-9741df71, lot 3, 19/12/2026) : chez un greffier comme chez Amitel. En demonstration (sans serveur), la
@@ -32,7 +32,6 @@ import { appeler, ecouter } from '../pont'
 import { useSaisieAPart } from '../saisieAPart'
 import type { DepotSaisies } from '../saisies'
 import { ecouterEchapDabord } from '../plan/clavier'
-import type { GestePlan } from '../plan/types'
 import { BoutonsFenetre } from './BoutonsFenetre'
 import { ChatJarvitel, type DemandeJarvitel, type RepriseJarvitel } from './ChatJarvitel'
 import type { ConfirmationJarvitel, DecisionJarvitel, DemandeEcriture } from './ConfirmationJarvitel'
@@ -42,10 +41,7 @@ import { PHRASE_AU_PLUS, type EcranOuvert } from './SignalementDefaut'
 export interface ProprietesBarreJarvitel {
   /** L'ecran ouvert sous la barre : l'echange part de lui. */
   ecran: EcranOuvert
-  /** Le code de l'ecran « Paramètres » (scanners, imprimantes) que la roue ouvre. */
-  ecranParametres: string
   geste: (g: GesteIle) => void
-  plan: GestePlan
   /** Les saisies gardees (Application.tsx) ; null : pas encore lues, ou rien ne les garde. */
   depot?: DepotSaisies | null
 }
@@ -87,7 +83,7 @@ export function BarreJarvitel({ depot = null, ...barre }: ProprietesBarreJarvite
   return <SaisieCourante.Provider value={useSaisieAPart(depot, 'BARRE_JARVITEL')}><Barre {...barre} /></SaisieCourante.Provider>
 }
 
-function Barre({ ecran, ecranParametres, geste, plan }: Omit<ProprietesBarreJarvitel, 'depot'>) {
+function Barre({ ecran, geste }: Omit<ProprietesBarreJarvitel, 'depot'>) {
   const [saisie, setSaisie] = useBrouillon('question', '')
   const [echange, setEchange] = useState<Echange | null>(null)
   const [demande, setDemande] = useState<DemandeJarvitel | null>(null)
@@ -232,7 +228,7 @@ function Barre({ ecran, ecranParametres, geste, plan }: Omit<ProprietesBarreJarv
           Carnet
         </button>
       )}
-      <BoutonsFenetre ecranParametres={ecranParametres} geste={geste} plan={plan} />
+      <BoutonsFenetre geste={geste} />
     </div>
   )
 }

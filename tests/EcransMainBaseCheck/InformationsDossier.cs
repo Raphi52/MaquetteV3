@@ -6,9 +6,11 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3Desktop;
 using RigV3Desktop.Pont;
@@ -70,7 +72,8 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         await using var b = await BaseJetable.CreerAsync("EcrMainInfos");
         await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         await using var cn = await OuvrirAsync(b.Connexion);
-        await ExecuterAsync(cn, await File.ReadAllTextAsync(Path.Combine(racine, "tests", "EcransMainBaseCheck", "Jeux", "informations-dossier.sql")));
+        var jeu = await File.ReadAllTextAsync(Path.Combine(racine, "tests", "EcransMainBaseCheck", "Jeux", "informations-dossier.sql"));
+        await LiensDuJeu.PoserAsync(b.Connexion, () => ExecuterAsync(cn, jeu));
         Task<InformationsDossierLues?> Lire(string numero) => LectureInformationsDossier.LireAsync(cn, numero, CancellationToken.None);
         static string Prix(decimal montant) => montant.ToString("N2", CultureInfo.GetCultureInfo("fr-FR"));
 
@@ -78,6 +81,8 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("SELECT TABLE_NAME + '.' + COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'v2'", cn))
         await using (var r = await cmd.ExecuteReaderAsync()) while (await r.ReadAsync()) colonnes.Add(r.GetString(0));
+        // Les tables passees au modele neuf : leur carte dit le nom V3 de chacune de leurs colonnes.
+        colonnes.UnionWith(ModeleNeuf.Tables.SelectMany(t => t.NomsV3.Keys.Select(c => $"{t.V2}.{c}")).Concat(ModeleNeuf.DansLaMention.Keys.Select(c => $"{c.Table}.{c.Colonne}")));
         var orphelins = InformationsDossier.Sections.Where(s => s.Table != "DOSSIER_RCS").SelectMany(s => s.Champs.Select(c => ColonnesRig.Resoudre(s.Table, c.Colonne)))
             .Where(c => !c.Resolue || !colonnes.Contains(c.ToString())).ToArray();
         exiger(orphelins.Length == 0 && InformationsDossier.NombreChamps == 523,
@@ -104,9 +109,10 @@ internal sealed partial class BancInformations(Action<bool, string> exiger, stri
         exiger(Noms("ETABLISSEMENT").SequenceEqual(["Siège de la PM — 10 Rue du Stade 38000 GRENOBLE", "Etbls principal de la PM — LE STADE", "Ancien siège de la PM — 3 Rue Moyrand 38100 GRENOBLE (jusqu'au 07/03/2016)",
                                                     "Etbls principal de la PM — 3 Rue Moyrand 38100 GRENOBLE (supprimé)"]),
             $"quatre établissements : le siège, le principal, puis les deux supprimés ({string.Join(" | ", Noms("ETABLISSEMENT"))})");
+        // Le texte d'office d'une mention est dans la mention, comme les autres (rcs.Mention.Texte) : la fiche le montre avec les observations.
         exiger(Noms("MENTION_OBSERVATION").SequenceEqual(["Mention F14/011542 du 12/08/2014 — ZZZ", "Mention F15/006134 du 31/03/2015 — Changement de dirigeant", "Mention J16/1 du 01/01/2016", "Mention"])
-               && Noms("OBSERVATION_RCS").SequenceEqual(["Mention F14/011542 du 12/08/2014", "Mention F15/006134 du 31/03/2015"]) && Noms("OFFICE_PC").SequenceEqual(["Mention J16/1 du 01/01/2016"])
-               && Bloc("OFFICE_AUTRE").Single().Valeurs["TEXTE_MENTION"] == "Autre mention d'office" && Bloc("MENTION_SPECIAL").Single() is { Nom: "Mention J16/1 du 01/01/2016" } ms && ms.Valeurs["DUREE_INTERDICTION"] == "18",
+               && Noms("OBSERVATION_RCS").SequenceEqual(["Mention F14/011542 du 12/08/2014", "Mention F15/006134 du 31/03/2015", "Mention J16/1 du 01/01/2016", "Mention"])
+               && Bloc("OBSERVATION_RCS")[3].Valeurs["TEXTE_MENTION"] == "Autre mention d'office" && Bloc("OFFICE_PC").Length + Bloc("OFFICE_AUTRE").Length == 0 && Bloc("MENTION_SPECIAL").Single() is { Nom: "Mention J16/1 du 01/01/2016" } ms && ms.Valeurs["DUREE_INTERDICTION"] == "18",
             $"mentions : dans leur ordre, un code sans libellé reste tel quel, chaque texte porte le nom de sa mention ({string.Join(" | ", Noms("MENTION_OBSERVATION"))})");
         exiger(Noms("EXERCICE").SequenceEqual(["Exercice clos le 30/06/2016", "Exercice clos le 30/06/2015"]), "exercices : le plus récent d'abord");
         exiger(Noms("ACTIVITE").SequenceEqual(["Activité de l'inscrit", "Etbls principal de la PM — LE STADE", "Etbls principal de la PM — LE STADE"])

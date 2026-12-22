@@ -438,7 +438,7 @@ internal sealed class EcrivainOrdonnancePresident : IEcrivainEcran
     }
 
     private static async Task<string?> FormeAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
-        => await RelancesRsurv.Scalaire(geste, "SELECT e.FormeJuridique FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d", ct,
+        => await RelancesRsurv.Scalaire(geste, "SELECT e.FormeJuridique FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d", ct,
                                         new SqlParameter("@d", idDossier)) as string;
 
     /// <summary>Une autre partie : « civilité ; désignation ; SIREN ; adresse ; code postal ; ville ; avocat ».</summary>

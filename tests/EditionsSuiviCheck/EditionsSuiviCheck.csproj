@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="../EditionsMoteurCheck/MaquetteBanc.cs" Link="MaquetteBanc.cs" />
     <ProjectReference Include="../../RigV3Desktop.csproj" />
     <ProjectReference Include="../../Serveur/RigV3.Serveur.csproj" />

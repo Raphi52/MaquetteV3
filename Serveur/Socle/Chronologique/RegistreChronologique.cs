@@ -215,20 +215,18 @@ internal static class RegistreChronologique
     /// <summary>Les formalites du registre que rien n'a certifiees, datees avant <paramref name="fin"/> (exclue), par numero.</summary>
     internal static async Task<List<Formalite>> NonCertifieesAsync(SqlConnection cn, SqlTransaction? tx, DateTime? fin, CancellationToken ct)
     {
-        var avecRgaut = await ColonneAsync(cn, tx, "v2.INSCRIPTION_RCS", "INSRC_ID_RGAUT", ct);
-        var avecTypes = await LecteurArticles.TableAsync(cn, tx, "v2.TYPE_INS_RCS", ct);
         await using var cmd = new SqlCommand($"""
-            SELECT i.INSRC_ID_INSRC, NULLIF(RTRIM(i.INSRC_NUM_CHRONO), ''), i.INSRC_DATE_FORMALITE,
-                   {(avecTypes ? "ISNULL(t.R_TYPEINSRCS_SIMPLIFIE_EDIT, ISNULL(i.INSRC_TYPE_INS_RCS, ''))" : "ISNULL(i.INSRC_TYPE_INS_RCS, '')")},
+            SELECT i.Id, NULLIF(RTRIM(i.NumeroChrono), ''), i.DateFormalite,
+                   ISNULL(t.LibelleEdition, ISNULL(i.TypeInscription, '')),
                    ISNULL(d.NumeroGestion, ''), ISNULL(e.Denomination, '')
-            FROM v2.INSCRIPTION_RCS AS i
+            FROM rcs.InscriptionRegistre AS i
             {Rattachement}
-            LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-            {(avecTypes ? "LEFT JOIN v2.TYPE_INS_RCS AS t ON t.R_TYPEINSRCS_VALEUR = i.INSRC_TYPE_INS_RCS" : "")}
-            WHERE i.INSRC_DATE_FORMALITE IS NOT NULL AND (@fin IS NULL OR i.INSRC_DATE_FORMALITE < @fin)
-              {(avecRgaut ? "AND i.INSRC_ID_RGAUT IS NULL" : "")}
-              AND NOT EXISTS (SELECT 1 FROM sed.FormaliteRegistre AS f WHERE f.IdInscription = i.INSRC_ID_INSRC)
-            ORDER BY i.INSRC_NUM_CHRONO, i.INSRC_ID_INSRC
+            LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
+            LEFT JOIN rcs.TypeInscriptionRegistre AS t ON t.Code = i.TypeInscription
+            WHERE i.DateFormalite IS NOT NULL AND (@fin IS NULL OR i.DateFormalite < @fin)
+              AND i.IdRegistreAuthentique IS NULL
+              AND NOT EXISTS (SELECT 1 FROM sed.FormaliteRegistre AS f WHERE f.IdInscription = i.Id)
+            ORDER BY i.NumeroChrono, i.Id
             """, cn, tx) { CommandTimeout = 120 };
         cmd.Parameters.AddWithValue("@fin", (object?)fin ?? DBNull.Value);
         var lues = new List<Formalite>();
@@ -240,17 +238,9 @@ internal static class RegistreChronologique
 
     /// <summary>Le dossier RCS d'une inscription (sa premiere action), hors des types que le registre ne prend pas.</summary>
     private const string Rattachement = $"""
-        CROSS APPLY (SELECT TOP (1) a.IdDossier FROM rec.ActionRegistre AS a WHERE a.IdInscriptionRegistre = i.INSRC_ID_INSRC ORDER BY a.Id) AS a
-        JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier AND ISNULL(d.TypeRcs, '') NOT IN {TypesHors}
+        CROSS APPLY (SELECT TOP (1) a.IdDossier FROM rcs.Action AS a WHERE a.IdInscriptionRegistre = i.Id ORDER BY a.Id) AS a
+        JOIN rcs.Dossier AS d ON d.Id = a.IdDossier AND ISNULL(d.TypeRcs, '') NOT IN {TypesHors}
         """;
-
-    private static async Task<bool> ColonneAsync(SqlConnection cn, SqlTransaction? tx, string table, string colonne, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("SELECT COL_LENGTH(@t, @c)", cn, tx);
-        cmd.Parameters.AddWithValue("@t", table);
-        cmd.Parameters.AddWithValue("@c", colonne);
-        return await cmd.ExecuteScalarAsync(ct) is not (null or DBNull);
-    }
 
     private static string S(SqlDataReader r, int k) => r.IsDBNull(k) ? "" : Convert.ToString(r.GetValue(k), Inv)!.Trim();
 
@@ -283,7 +273,7 @@ internal static class RegistreChronologique
                 FROM C AS c
                 LEFT JOIN num.NumeroManquant AS m ON m.Serie = @serie AND m.Annee = @annee AND m.Chrono = c.Chrono
                 LEFT JOIN num.NumeroRendu AS r ON r.Serie = @serie AND r.Annee = @annee AND r.Jour = 0 AND r.Chrono = c.Chrono
-                WHERE NOT EXISTS (SELECT 1 FROM v2.INSCRIPTION_RCS AS i {Rattachement} WHERE i.INSRC_NUM_CHRONO = c.Numero)
+                WHERE NOT EXISTS (SELECT 1 FROM rcs.InscriptionRegistre AS i {Rattachement} WHERE i.NumeroChrono = c.Numero)
                 ORDER BY c.Chrono
                 """, cn, tx) { CommandTimeout = 120 };
             cmd.Parameters.AddWithValue("@bas", bas);
@@ -530,8 +520,8 @@ internal static class RegistreChronologique
             // Les formalites : celles certifiees, et ce que la base en dit aujourd'hui.
             var certifiees = new List<Formalite>();
             await using (var cmd = new SqlCommand("""
-                SELECT f.IdInscription, f.Numero, f.DateFormalite, f.Rattrapee, i.INSRC_ID_INSRC, NULLIF(RTRIM(i.INSRC_NUM_CHRONO), ''), i.INSRC_DATE_FORMALITE
-                FROM sed.FormaliteRegistre AS f LEFT JOIN v2.INSCRIPTION_RCS AS i ON i.INSRC_ID_INSRC = f.IdInscription
+                SELECT f.IdInscription, f.Numero, f.DateFormalite, f.Rattrapee, i.Id AS INSRC_ID_INSRC, NULLIF(RTRIM(i.NumeroChrono), ''), i.DateFormalite AS INSRC_DATE_FORMALITE
+                FROM sed.FormaliteRegistre AS f LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = f.IdInscription
                 WHERE f.IdRegistre = @r ORDER BY f.IdInscription
                 """, cn))
             {

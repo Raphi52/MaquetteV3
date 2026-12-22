@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// UN NUMÉRO QUI N'EST PAS CELUI D'UN DOSSIER RCS : la procédure collective, l'instance ou l'inscription qui le porte, et ce que sa page montre.
-/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite, INSCRIPTION = rec.Inscription,
+/// LECTURE SEULE (LectureV2). Dans la base V3 : DOSSIER_RCS = rcs.Dossier, ENTREPRISE = rcs.Identite, INSCRIPTION = rec.Inscription,
 /// CREANCE_END = rec.Creance, ADRESSE_BASE = rcs.Adresse (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
 /// Plan-000b8029, lot 6, 17/12/2026.
 ///
@@ -40,7 +40,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (PROC_VGED.cs:220-223) ; ici, le plus récent non radié, sinon le plus récent.
 ///
 /// INDEX : les clés primaires exceptées, sont cherchées ou jointes v2.PROCEDURE_COLLECTIVE.PRCLL_NUM_PC, v2.INSTANCE.INSTN_NUM_ROLE et .INSTN_ID_PRCLL,
-/// rec.Inscription.NumeroInscription, rec.DossierRcs.IdEntreprise, v2.ETRE_JUGE_COMM.ETJCM_ID_PRCLL, v2.GERER_PC.GRRPC_ID_PRCLL,
+/// rec.Inscription.NumeroInscription, rcs.Dossier.IdEntreprise, v2.ETRE_JUGE_COMM.ETJCM_ID_PRCLL, v2.GERER_PC.GRRPC_ID_PRCLL,
 /// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, v2.EVENEMENT_PROCEDURE.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, v2.DEBITEUR_END.DBEND_ID_INSCR, v2.CREANCIER.CREND_ID_INSCR, v2.MENTION_MARGINALE.MNMRG_ID_INSCR,
 /// v2.RADIATION_TOTALE.RDTTL_ID_INSCR, v2.FORMALITE_ENDETTEMENT.FMEDT_ID_INSCR, .FMEDT_ID_MNMRG et .FMEDT_ID_RDTTL,
@@ -73,8 +73,8 @@ public static class LectureDossierJudiciaire
         LEFT JOIN v2.REGIME_PC AS rg ON rg.R_REGIMEPC_VALEUR = p.PRCLL_REGIME_PC
         LEFT JOIN ref.CategorieJuridique AS cj ON cj.Code = p.PRCLL_CATEGORIE_JURIDIQUE
         LEFT JOIN v2.CODE_ACTE_PROCE AS ap ON ap.R_CODEACTEPR_VALEUR = p.PRCLL_CODE_ACTE_PROCE
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = p.PRCLL_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = COALESCE(s.IdEntreprise, p.PRCLL_ID_RPRTR)
+        LEFT JOIN rcs.Dossier AS s ON s.Id = p.PRCLL_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = COALESCE(s.IdIdentite, p.PRCLL_ID_RPRTR)
         WHERE p.PRCLL_ID_PRCLL = @id
         """;
 
@@ -115,8 +115,8 @@ public static class LectureDossierJudiciaire
                pa.PRT_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
         FROM v2.PARTIE AS pa
         LEFT JOIN v2.QUALIF_PARTIE AS qp ON qp.R_QUALIFPART_VALEUR = pa.PRT_QUALIF_PARTIE
-        LEFT JOIN rec.DossierRcs AS s ON s.Id = pa.PRT_ID_DSRCS
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Dossier AS s ON s.Id = pa.PRT_ID_DSRCS
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE pa.PRT_ID_INSTN = @id
         ORDER BY pa.PRT_QUALIF_PARTIE, pa.PRT_NUM_ORDRE, pa.PRT_ID_PRT
         """;
@@ -171,9 +171,9 @@ public static class LectureDossierJudiciaire
                                           LTRIM(RTRIM(CONCAT(b.DBEND_PATRONYME, ' ', b.DBEND_PRENOMS)))) AS Nom,
                b.DBEND_NUM_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
         FROM v2.DEBITEUR_END AS b
-        OUTER APPLY (SELECT TOP (1) d.* FROM rec.DossierRcs AS d WHERE {PersonnesRcs.MemePersonne("d.IdEntreprise", "b.DBEND_ID_RPRTR")}
+        OUTER APPLY (SELECT TOP (1) d.* FROM rcs.Dossier AS d WHERE {PersonnesRcs.MemePersonne("d.IdIdentite", "b.DBEND_ID_RPRTR")}
                      ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC) AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE b.DBEND_ID_INSCR = @id
         ORDER BY b.DBEND_NUM_ORDRE, b.DBEND_ID_DBEND
         """;

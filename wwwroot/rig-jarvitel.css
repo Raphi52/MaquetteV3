@@ -7,10 +7,10 @@
    la seule saisie : ni bouton « Jarvitel », ni champ dans l'echange (conv-2544).
    Apres le champ, « Conversations » et « Carnet » (poste d'Amitel
    seulement ; « Conversations » : conv-2655), puis, au bout de
-   la ligne, la roue « Parametres » et les boutons de la fenetre
+   la ligne, les boutons de la fenetre
    (BoutonsFenetre.tsx, remontes de la barre des onglets le 14/12/2026) :
    Fermer touche le bord droit, comme sous Windows. Les 8 px du bord gauche
-   et l'ecart avant la roue deplacent la fenetre, comme la barre des onglets.
+   et l'ecart avant ces boutons deplacent la fenetre, comme la barre des onglets.
    L'echange se deplie au centre sous la ligne, sans voile.
    ============================================================ */
 
@@ -25,10 +25,10 @@
   --rig-verre-spec: color-mix(in srgb, var(--rig-or-clair) 26%, rgba(255, 255, 255, .28));
   --rig-verre-ombre: rgba(0, 0, 0, .38);
 }
-/* Le reflet et l'ombre suivent le panneau plein. En Verre ou Selon le thème,
-   ils suivent la peinture derrière les deux lignes. */
+/* Le reflet et l'ombre suivent le panneau plein. En Verre, ils suivent la
+   peinture derrière les deux lignes. */
 html[data-rig-panneaux="clair"]:has(.rig-jarvitel),
-html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
+html[data-rig-panneaux="verre"]:has(.rig-jarvitel):is(
   [data-rig-theme="clair"], [data-rig-theme="violet"], [data-rig-theme="argile"], [data-rig-theme="barbie"],
   [data-rig-theme="petale"], [data-rig-theme="rosenoir"], [data-rig-theme="sakura"], [data-rig-theme="glycine"],
   [data-rig-theme="nuages"], [data-rig-theme="dunes"], [data-rig-theme="glacier"], [data-rig-theme="nympheas"],
@@ -67,7 +67,7 @@ html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
 /* La zone n'est pas positionnee : l'echange se cale sur la ligne entiere
    (.rig-jarvitel, collante donc positionnee), boutons de la fenetre compris. */
 .rig-jarvitel__zone { flex: 1 1 auto; min-width: 0; }
-/* Orbe « Parametres » puis pilule fenetre unifiee a droite ; l'ecart devant
+/* La pilule de la fenetre a droite ; l'ecart devant
    reste une zone de deplacement. */
 .rig-jarvitel .rig-fenetre {
   flex: 0 0 auto;
@@ -75,21 +75,6 @@ html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
   padding-left: 4px;
   gap: 0;
   align-self: center;
-}
-.rig-jarvitel .rig-barre__parametres {
-  width: 34px; height: 34px;
-  margin-right: 6px;
-  border-radius: 50%;
-  color: var(--rig-accent);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 82%, transparent), color-mix(in srgb, var(--rig-verre-surf) 68%, transparent));
-  backdrop-filter: blur(16px) saturate(1.25);
-  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1px color-mix(in srgb, var(--rig-or) 40%, var(--rig-bord)), 0 5px 14px var(--rig-verre-ombre);
-  transition: box-shadow .14s ease, background .14s ease, color .14s ease;
-}
-.rig-jarvitel .rig-barre__parametres:hover {
-  color: var(--rig-texte);
-  background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 94%, transparent), color-mix(in srgb, var(--rig-or-clair) 16%, color-mix(in srgb, var(--rig-verre-surf) 88%, transparent)));
-  box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1.5px var(--rig-or), 0 5px 16px color-mix(in srgb, var(--rig-or) 28%, transparent);
 }
 .rig-jarvitel .rig-fenetre__bouton {
   width: 34px; height: 34px;
@@ -102,7 +87,7 @@ html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
   box-shadow: inset 0 1px 0 var(--rig-verre-spec), 0 5px 14px var(--rig-verre-ombre);
   transition: background .12s ease, color .12s ease, border-color .12s ease;
 }
-.rig-jarvitel .rig-barre__parametres + .rig-fenetre__bouton {
+.rig-jarvitel .rig-fenetre__bouton:first-child {
   border-left: 1px solid color-mix(in srgb, var(--rig-or) 26%, var(--rig-bord));
   border-radius: 17px 0 0 17px;
   padding-left: 2px;
@@ -216,7 +201,6 @@ html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
   .rig-jarvitel { padding-inline: 6px; gap: 4px; }
   .rig-jarvitel__carnet { padding-inline: 8px; }
   .rig-jarvitel .rig-fenetre { padding-left: 2px; }
-  .rig-jarvitel .rig-barre__parametres { width: 30px; height: 30px; margin-right: 4px; }
   .rig-jarvitel .rig-fenetre__bouton { width: 28px; height: 30px; }
 }
 
@@ -242,16 +226,15 @@ html:not([data-rig-panneaux="sombre"]):has(.rig-jarvitel):is(
   cursor: auto;
 }
 
-/* « Selon le thème » garde le verre dégradé d'origine. Pour les autres choix,
-   peindre chaque élément des deux lignes avec la matière des panneaux, même
+/* Peindre chaque élément des deux lignes avec la matière des panneaux, même
    pendant la saisie ou sur l'onglet actif. Leurs contours signalent l'état. */
-:is([data-rig-panneaux="clair"], [data-rig-panneaux="sombre"], [data-rig-panneaux="verre"]) :is(.rig-jarvitel, .rig-barre) {
+[data-rig-panneaux] :is(.rig-jarvitel, .rig-barre) {
   --rig-verre-surf: var(--rig-surface);
   --rig-or: var(--rig-accent);
   --rig-or-texte: var(--rig-accent);
 
   & :is(.rig-jarvitel__champ, .rig-jarvitel__conversations, .rig-jarvitel__carnet,
-        .rig-barre__parametres, .rig-fenetre__bouton:where(:not(:hover)), .rig-vonglet) {
+        .rig-fenetre__bouton:where(:not(:hover)), .rig-vonglet) {
     background: var(--rig-panneau-fond);
     backdrop-filter: var(--rig-panneau-flou);
   }

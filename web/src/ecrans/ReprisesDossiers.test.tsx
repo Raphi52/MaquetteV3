@@ -348,16 +348,15 @@ describe('Modèles de courriers', () => {
   const ouvrirRelance = async () => {
     await waitFor(() => expect(texte()).toEqual(Lu))
     cliquer(/Lettre RELANCE/)
-    await screen.findByText('RELANCE', { selector: '.rig-mc-tete *' })
+    await screen.findByText(/^RELANCE · /, { selector: '.rig-mc-ouverte *' })
     await repos()
   }
 
-  it('la lettre revient avec ses seuls paragraphes changés, son dossier et l’onglet ; enregistrée, elle n’est plus gardée', async () => {
+  it('la lettre revient avec ses seuls paragraphes changés, son dossier ; enregistrée, elle n’est plus gardée', async () => {
     const poste = programme(<EcranModelesCourriers />)
     poste.ouvrir(pont([corps(...Lu)]))
     await ouvrirRelance()
-    saisir('Dossier de la lettre', '11')
-    fireEvent.click(screen.getByRole('tab', { name: /^Versions/ }))
+    cliquer(/^B/)
     ecrire(1, 'Passage saisi.')
     await enregistrable()
     expect(poste.entiere()).toBe(true)
@@ -367,8 +366,7 @@ describe('Modèles de courriers', () => {
     const { pont: p } = poste.ouvrir(pont([corps(...Lu)], {
       'EcranModelesCourriers.Enregistrer': () => ({ ok: true, message: 'Version 2 enregistrée.', version: { numero: 2, autresModeles: [] } }) }))
     await waitFor(() => expect(texte()).toEqual([Debut, 'Passage saisi.', Deux, Fin]))
-    expect(champ('Dossier de la lettre').value).toBe('11')
-    expect(screen.getByRole('tab', { name: /^Versions/ }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('button', { name: /^B/ }).getAttribute('aria-current')).toBe('true')
     await enregistrable()
     cliquer('Enregistrer…')
     expect(screen.getByRole('dialog').textContent).toContain('1 paragraphe modifié')

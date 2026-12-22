@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur;
@@ -38,7 +39,7 @@ internal static class BancJudiciaire
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var d = JsonSerializer.Deserialize<DonneesDev>(
-            await File.ReadAllTextAsync(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json")), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            await File.ReadAllTextAsync(JeuDeDev.Fichier), new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         string Connexion(string nomBase) => new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { DataSource = d.Serveur, InitialCatalog = nomBase }.ConnectionString;
         var ecarts = new List<string>();
         void Exiger(bool ok, string quoi)

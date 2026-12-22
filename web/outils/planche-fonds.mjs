@@ -5,11 +5,19 @@
 //                                 [--sans-carte]   comme une session RDS : une image fixe, calculée par le processeur
 //                                 [--vue <json>]   la vue de l'application (tests/NouvelAccueilCheck --vue <json>)
 //                                 [--gestes <json>] joue des gestes à la vraie souris dans le vrai accueil, et les vérifie
+//                                 [--page planche-courriers.html] une autre page : ce VRAI écran, dans chaque thème
+//                                 [--icones relief] [--panneaux verre]   le jeu d'icônes et la matière des panneaux
+//                                 [--serveur http://127.0.0.1:5080 --compte <agent>] les vraies données : /socle y est relayé
+//
+// --page : la page dit elle-même quand elle est prête (window.prete = true). L'écran des courriers, sur les vraies lettres du greffe :
+//   npm run fonds -- --page planche-courriers.html --themes orange,abysses --icones relief --taille 1500x900
+//                    --serveur http://127.0.0.1:5080 --compte ADMINISTRATEUR --gestes outils/gestes-courriers.json
 //
 // --gestes : une liste d'étapes, jouées dans l'ordre sur chaque thème (--accueil est implicite).
 //   {"clic": "sélecteur"}  {"survol": "sélecteur"}  {"touche": "Escape", "avec": "Alt Shift"}  {"texte": "à taper"}  {"pause": 400}
 //   {"glisser": "sélecteur", "de": [.5, .1], "dans": "sélecteur", "x": .33, "y": -.2, "tenir": true}   de : où le prendre, en part
 //          de l'élément ; x, y : le trajet, en part de l'élément « dans » ; tenir : le bouton reste enfoncé (pour l'image)
+//   {"attendre": "expression JavaScript"}   jusqu'à ce qu'elle soit vraie, vingt secondes au plus (une réponse du serveur)
 //   {"lacher": true}   {"image": "nom"}   {"exige": "expression JavaScript vraie dans la page", "quoi": "ce qu'elle prouve"}
 //   node outils/planche-fonds.mjs --vignettes        refait wwwroot/rig-fonds-accueil.webp (panneau des réglages)
 //
@@ -30,7 +38,8 @@ const args = process.argv.slice(2), a = (nom) => args.includes(`--${nom}`)
 const opt = (nom, defaut) => { const i = args.indexOf(`--${nom}`); return i < 0 ? defaut : args[i + 1] }
 const couple = (nom) => opt(nom, '').split(',').map(Number)
 const [large, haut] = a('vignettes') ? [VIGNETTE.large * 2, VIGNETTE.haut * 2] : opt('taille', '1920x1080').split('x').map(Number)
-const gestes = a('gestes') ? JSON.parse(readFileSync(opt('gestes'), 'utf8')) : [], accueil = a('accueil') || a('vue') || gestes.length > 0
+const gestes = a('gestes') ? JSON.parse(readFileSync(opt('gestes'), 'utf8')) : [], page = opt('page', 'planche-fonds.html')
+const accueil = page === 'planche-fonds.html' && (a('accueil') || a('vue') || gestes.length > 0)
 const sortie = opt('sortie', join(tmpdir(), 'planche-fonds')), attente = Number(opt('attente', '900'))
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
 if (!chrome || !large || !haut || !attente) { console.error('Usage : voir l\'en-tête de outils/planche-fonds.mjs (Chrome est nécessaire)'); process.exit(2) }
@@ -38,7 +47,8 @@ if (!chrome || !large || !haut || !attente) { console.error('Usage : voir l\'en-
 const racine = fileURLToPath(new URL('..', import.meta.url)), pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const serveur = await createServer({
   // Son propre cache : celui du serveur de dev (dev.ps1) ne doit pas changer sous une fenêtre ouverte.
-  root: racine, configFile: join(racine, 'vite.config.ts'), cacheDir: join(racine, 'node_modules/.vite-planche'), logLevel: 'silent', server: { port: 0, strictPort: false, hmr: false },
+  root: racine, configFile: join(racine, 'vite.config.ts'), cacheDir: join(racine, 'node_modules/.vite-planche'), logLevel: 'silent',
+  server: { port: 0, strictPort: false, hmr: false, ...(a('serveur') ? { proxy: { '/socle': { target: opt('serveur'), headers: { 'X-RigV3-Compte': opt('compte', '') } } } } : {}) },
   plugins: a('vue') ? [{ name: 'vue-reelle', configureServer: (s) => { s.middlewares.use('/vue-reelle.json', (_, reponse) => { reponse.setHeader('Content-Type', 'application/json'); reponse.end(readFileSync(resolve(opt('vue')))) }) } }] : [],
   // Annoncés d'avance : découverts en route, ils feraient recharger une page que rien ne recharge ici.
   optimizeDeps: { include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'three'] },
@@ -46,7 +56,7 @@ const serveur = await createServer({
 await serveur.listen()
 const { FONDS } = await serveur.ssrLoadModule('/src/accueil/fond/themes.ts')
 const themes = opt('themes', '') ? opt('themes', '').split(',') : Object.keys(FONDS)
-const base = `http://127.0.0.1:${serveur.httpServer.address().port}/outils/planche-fonds.html`
+const base = `http://127.0.0.1:${serveur.httpServer.address().port}/outils/${page}`
 
 const profil = mkdtempSync(join(tmpdir(), 'planche-fonds-'))
 const navigateur = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profil}`, '--no-first-run', '--hide-scrollbars', ...(a('sans-carte') ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--use-angle=d3d11']), 'about:blank'], { stdio: 'ignore', windowsHide: true })
@@ -97,6 +107,7 @@ try {
     if (g.lacher || (g.glisser && !g.tenir)) await souris('mouseReleased', { button: 'left', clickCount: 1 })
     if (g.touche) for (const type of ['keyDown', 'keyUp']) await dire('Input.dispatchKeyEvent', { type, key: g.touche, code: g.touche, modifiers: (g.avec ?? '').split(' ').reduce((s, t) => s + (TOUCHES[t] ?? 0), 0) })
     if (g.texte) await dire('Input.insertText', { text: g.texte })
+    if (g.attendre) for (let i = 0; i < 200 && !await lire(`Boolean(${g.attendre})`); i++) await pause(100)
     await pause(g.pause ?? 120)
     if (g.image) await photographier(`${theme}-${g.image}`)
     if (g.exige) { const vrai = await lire(`Boolean(${g.exige})`); console.log(`${vrai ? 'ok   ' : 'ECHEC'}   ${theme} : ${g.quoi ?? g.exige}`); if (!vrai) plaintes.push(`geste refusé : ${g.quoi ?? g.exige} (vaut ${JSON.stringify(await lire(String(g.vaut ?? g.exige)))})`) }
@@ -105,9 +116,10 @@ try {
   const images = []
   for (const theme of themes) {
     plaintes = []
-    await dire('Page.navigate', { url: `${base}?theme=${theme}${accueil ? '&accueil' : ''}${a('reglages') ? '&accueil&reglages' : ''}${a('vue') ? '&vue=/vue-reelle.json' : ''}` })
+    await dire('Page.navigate', { url: `${base}?theme=${theme}${accueil ? '&accueil' : ''}${a('reglages') ? '&accueil&reglages' : ''}${a('vue') ? '&vue=/vue-reelle.json' : ''}${['icones', 'panneaux'].map((nom) => (a(nom) ? `&${nom}=${opt(nom)}` : '')).join('')}` })
     let pret = false
-    for (let i = 0; !pret && !plaintes.length && i < 300; i++) { await pause(100); pret = await lire(`!!document.querySelector('.rig-fond-theme--pret')`) }
+    // Une minute et demie : le premier theme attend aussi que Vite traduise tous les composants.
+    for (let i = 0; !pret && !plaintes.length && i < 900; i++) { await pause(100); pret = await lire(`!!(window.prete ?? document.querySelector('.rig-fond-theme--pret'))`) }
     if (!pret && !plaintes.length) plaintes.push(await lire(`location.href+' : '+document.readyState+' '+document.getElementById('app')?.innerHTML.slice(0,200)+' WebGL2 '+typeof WebGL2RenderingContext`))
     const [x, y] = couple('souris'), [cx, cy] = couple('clic')
     if (y !== undefined) await dire('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (x + 1) / 2 * large, y: (1 - y) / 2 * haut })

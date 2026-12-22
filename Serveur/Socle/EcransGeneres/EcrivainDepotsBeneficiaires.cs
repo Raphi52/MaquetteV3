@@ -31,7 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     3. le code evenement est un de ceux que la liste propose (OPE_ACTES.cs:33-55) : un BEN, BENH ou BENM deja depose -> BENM seul ;
 ///        sinon, pour un dossier immatricule avant le 01/08/2017 -> BENH ou BENM, apres -> BEN ou BENM (DossierRCS.GetCodeEvenementDASBEN,
 ///        RigMetier _Dossier\DossierRCS.cs:2500-2510) ; pour un non-inscrit, les codes « 1099 » (R_CODEEVENEM_AMITEL) ; l'acte est un abrege
-///        de piece (v2.ABREGE_PIECE) ;
+///        de piece (rcs.TypeActe) ;
 ///     4. la reprise dematerialisee : la demande nommee est une demande DASBEN qualifiee (Q) portant un DEMAT_DAS non traite (etat <> 10),
 ///        sur CETTE entreprise (« seuls les dossiers en DEMAT doivent être traités », PROC_DASBEN.cs:644-645) ;
 ///     5. la facturation (FacturationV2.PreparerAsync) : client, articles du code (PROC_DASBEN._GetArticlesDepotsEtRelances, :1263-1311 :
@@ -204,15 +204,15 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
         if (parametres is null) return refusEdition!;
 
         // Le depot (PROC_DASBEN._CreateDepot, :1057-1104 ; ETP_DEPOT.cs:74-121).
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEPOT_RCS", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "rcs.Depot", ct);
         var enPlus = new Dictionary<string, object?>
         {
-            ["DPTRC_DATE_MAJ_INTERG"] = jour, ["DPTRC_DATE_MAJ_INFOG"] = jour, ["DPTRC_ETAT_TRANSMISSION"] = "M",
-            ["DPTRC_DATE_MODIF_FLAG_TRANS"] = geste.Maintenant, ["DPTRC_SANS_BODACC"] = false, ["DPTRC_DIFFUSABILITE_CONFIDENTIELLE"] = true,
-            ["DPTRC_DISPENSE_ANNEXE"] = false, ["DPTRC_RESULTAT_CONFIDENTIEL"] = false,
+
+            ["EstSansBodacc"] = false, ["EstConfidentiel"] = true,
+            ["EstDispenseAnnexe"] = false, ["EstResultatConfidentiel"] = false,
         }.Where(c => colonnes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value);
         var (depot, refus) = await DepotsRcsV2.EcrireAsync(geste, new DepotsRcsV2.DepotSaisi(CodeProcessus, entite, arrivee, dateDepot, "N", "RDB",
-            EnvoiInpi: false, Gratuit: code == "BEN", SaisieSimplifiee: true, EtatVax: "0101", code, DateEffet: null, TexteEvenement, acte, dateActe,
+            EnvoiInpi: false, Gratuit: code == "BEN", SaisieSimplifiee: true, code, DateEffet: null, TexteEvenement, acte, dateActe,
             DescriptionActe: $"{nomPiece} du {dateActe:dd/MM/yyyy}")
         { DepotEnPlus = enPlus, IdDemandeExistante = demat?.Id, Focus = !entite.EstDossier }, ct);
         if (depot is null) return Rouge(EtapeActes, ChampDateDepot, refus!);
@@ -485,8 +485,8 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     private static async Task<string?> NomPieceAsync(GesteEnCours geste, string acte, CancellationToken ct)
     {
         if (!await DepotsRcsV2.PieceExisteAsync(geste, acte, ct)) return null;
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.ABREGE_PIECE", "R_ABREGEPIEC_NOM_PIECE", ct)) return acte;
-        await using var r = await geste.LireAsync("SELECT R_ABREGEPIEC_NOM_PIECE FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = @p", ct, new SqlParameter("@p", acte));
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeActe", "NomPiece", ct)) return acte;
+        await using var r = await geste.LireAsync("SELECT NomPiece AS R_ABREGEPIEC_NOM_PIECE FROM rcs.TypeActe WHERE Code = @p", ct, new SqlParameter("@p", acte));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() is { Length: > 0 } nom ? nom : acte;
     }
 
@@ -494,13 +494,13 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     private static async Task<IReadOnlyList<string>> CodesProposesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs e, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) 1 FROM rec.ActionRegistre AS a JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = a.IdDepot
-            WHERE a.{(e.EstDossier ? "IdDossier" : "IdNonInscrit")} = @id AND ad.ACTDP_ABREGE_PIECE IN ('BEN', 'BENH', 'BENM')
+            SELECT TOP (1) 1 FROM rcs.Action AS a JOIN rcs.ActeDepose AS ad ON ad.IdDepot = a.IdDepot
+            WHERE a.{(e.EstDossier ? "IdDossier" : "IdNonInscrit")} = @id AND ad.TypeActe IN ('BEN', 'BENH', 'BENM')
             """, ct, new SqlParameter("@id", e.Id)))
             if (await r.ReadAsync(ct)) return ["BENM"];
         if (e.EstDossier) return e.Immatriculation < new DateTime(2017, 8, 1) ? ["BENH", "BENM"] : ["BEN", "BENM"];
         var codes = new List<string>();
-        await using (var r = await geste.LireAsync("SELECT R_CODEEVENEM_VALEUR FROM v2.CODE_EVENEMENT_RCS WHERE R_CODEEVENEM_AMITEL = '1099' ORDER BY R_CODEEVENEM_VALEUR", ct))
+        await using (var r = await geste.LireAsync("SELECT Code AS R_CODEEVENEM_VALEUR FROM rcs.TypeEvenementRegistre WHERE SynonymesSaisie = '1099' ORDER BY Code", ct))
             while (await r.ReadAsync(ct)) codes.Add(r.GetString(0).Trim());
         return codes;
     }

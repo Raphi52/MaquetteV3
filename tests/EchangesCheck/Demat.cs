@@ -1,4 +1,5 @@
 using System.Globalization;
+using RigV3.Bancs;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -87,9 +88,9 @@ internal static partial class BancDemat
                                   "DEMAT_LIASSE_CFE", "DEMAT_CREFO_PJ" })
             await CopierStructure(copieV3, greffe.Connexion, "v2." + t);
         var listeSirens = string.Join(",", sirens.Select(s => "'" + s + "'"));
-        await CopierLignes(copieV3, greffe.Connexion, "rec.DossierRcs", $"Siren IN ({listeSirens})");
-        await CopierLignes(copieV3, greffe.Connexion, "rcs.Identite", $"Id IN (SELECT IdEntreprise FROM rec.DossierRcs WHERE Siren IN ({listeSirens}))");
-        await CopierLignes(copieV3, greffe.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN (SELECT Id FROM rec.DossierRcs WHERE Siren IN ({listeSirens}))");
+        await CopierLignes(copieV3, greffe.Connexion, "rcs.Dossier", $"Siren IN ({listeSirens})");
+        await CopierLignes(copieV3, greffe.Connexion, "rcs.Identite", $"Id IN (SELECT IdIdentite FROM rcs.Dossier WHERE Siren IN ({listeSirens}))");
+        await CopierLignes(copieV3, greffe.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN (SELECT Id FROM rcs.Dossier WHERE Siren IN ({listeSirens}))");
         await CopierLignes(copieV3, greffe.Connexion, "v2.TYPE_PJ_CREFO", "1 = 1");
         await CopierLignes(copieV3, greffe.Connexion, "soc.Compte", $"CompteWindows = '{DematComptesAnnuels.AgentEdi}'");
         await Sql(greffe.Connexion, """
@@ -206,7 +207,7 @@ internal static partial class BancDemat
             // La V2 d'avant la fiche 17488 (sept. 2025) ne mettait pas la cloture dans le nom ; la copie reduite peut manquer l'inscrit PM du
             // dossier : le nom de la demande n'est alors pas comparable, tout le reste l'est.
             var nomComparable = Regex.IsMatch(referenceV2.Lire("NomDemande") ?? "", @"\(\d{2}/\d{2}/\d{4}\)$")
-                                && (int)(await Scalaire(greffe.Connexion, $"SELECT COUNT(*) FROM v2.INSCRIT_PM AS p JOIN rec.DossierRcs AS s ON s.Id = p.INSPM_ID_DSRCS WHERE s.Siren = '{v2["DMTDCA_CODE_IDENTIFIANT"]}'"))! > 0;
+                                && (int)(await Scalaire(greffe.Connexion, $"SELECT COUNT(*) FROM v2.INSCRIT_PM AS p JOIN rcs.Dossier AS s ON s.Id = p.INSPM_ID_DSRCS WHERE s.Siren = '{v2["DMTDCA_CODE_IDENTIFIANT"]}'"))! > 0;
             if (!dematsV3.TryGetValue(id, out var v3) || !fluxV3.TryGetValue(id, out var flux))
             {
                 exiger(false, $"dépôt {id} : intégré par la V3 (flux : {(fluxV3.TryGetValue(id, out var fx) ? $"état {fx["Etat"]}, {fx["Erreur"]}" : "absent")})");
@@ -412,7 +413,8 @@ internal static partial class BancDemat
 
     // ------------------------------------------------------------------------------------------------ SQL
 
-    private static async Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();

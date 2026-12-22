@@ -207,20 +207,22 @@ foreach (var (nom, texte) in feuilles)
         "sur l'accueil, le rond de profil est a droite du titre");
     Exiger(!barreTsx.Contains("RondProfil") && !barreTsx.Contains("rig-barre__marque")
            && !barreTsx.Contains("<Liste") && !pont.Contains("PanneauBarre"),
-        "la barre du haut ne porte ni profil, ni marque, ni panneau de reglages : les onglets, la roue « Parametres » et la fenetre");
-    // La roue « Parametres » (demande du 11/12/2026 : « mets y le bouton pour la vue scanners imprimantes ») : premiere du bloc de
-    // la fenetre, elle ouvre l'ecran depuis n'importe quel ecran par le code que le C# donne.
-    Exiger(Regex.IsMatch(fenetreTsx, @"<div className=""rig-fenetre"">\s*<button className=""rig-barre__parametres""[^>]*\n[^>]*onClick=\{\(\) => plan\('ouvrirCode', ecranParametres\)\}")
+        "la barre du haut ne porte ni profil, ni marque, ni panneau de reglages : les onglets et la fenetre");
+    // Les scanners (demande du 22/12/2026, conv-3082 : « une seule icône boîte à outils qui mène à Apparence et à la vue scanner, et enlever
+    // le bouton scanner en haut à droite ») : plus de roue devant « Reduire » ; la boite a outils du dock ouvre l'ecran par le code du C#.
+    Exiger(Regex.IsMatch(fenetreTsx, @"<div className=""rig-fenetre"">\s*<button className=""rig-fenetre__bouton"" title=""Reduire""") && !fenetreTsx.Contains("ouvrirCode")
+           && File.ReadAllText(Path.Combine(racine, "web", "src", "composants", "Application.tsx")).Contains("ecranScanners={v.ecranParametres}")
+           && File.ReadAllText(Path.Combine(racine, "web", "src", "accueil", "nouveau", "Dock.tsx")).Contains("boiteAOutils(ecranScanners)")
            // Le code est le DERNIER argument de la vue du plan ; depuis f1da50b8 (lot 24 du plan-78e3a1ea, 21/12/2026) la vue a un
            // initialiseur (« EcranParametres.Code) { EcritureCourrier = ... } ») : même exigence, les deux formes (lot 26).
            && Regex.IsMatch(File.ReadAllText(Path.Combine(racine, "Pont", "PlanTravailVue.cs")), @"EcranParametres\.Code\)\s*(;|\{)"),
-        "le bloc de la fenetre porte la roue « Parametres », qui ouvre l'ecran par le code du C#");
+        "la boite a outils de la barre du bas ouvre l'ecran des scanners par le code du C#, et le bloc de la fenetre ne le fait plus");
     // Les boutons de la fenetre au bout de la ligne de Jarvitel, la premiere de la fenetre (demande du 14/12/2026, conv-2544),
     // dans cet ordre : champ, « Conversations » (conv-2674) des que Jarvitel peut repondre, greffier compris (plan-9741df71,
-    // docs/jarvitel-mains.md), « Carnet » (conv-2487) sur un poste d'Amitel seulement, roue, Reduire, Agrandir, Fermer.
-    Exiger(Regex.IsMatch(jarvitelTsx, @"</div>\s*\{disponible && \(\s*<button type=""button"" className=""rig-jarvitel__conversations""[\s\S]*?Conversations</span>\s*</button>\s*\)\}\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__carnet""[\s\S]*?Carnet\s*</button>\s*\)\}\s*<BoutonsFenetre ecranParametres=\{ecranParametres\} geste=\{geste\} plan=\{plan\} />\s*</div>\s*\)\s*\}\s*$")
+    // docs/jarvitel-mains.md), « Carnet » (conv-2487) sur un poste d'Amitel seulement, Reduire, Agrandir, Fermer.
+    Exiger(Regex.IsMatch(jarvitelTsx, @"</div>\s*\{disponible && \(\s*<button type=""button"" className=""rig-jarvitel__conversations""[\s\S]*?Conversations</span>\s*</button>\s*\)\}\s*\{carnet && \(\s*<button type=""button"" className=""rig-jarvitel__carnet""[\s\S]*?Carnet\s*</button>\s*\)\}\s*<BoutonsFenetre geste=\{geste\} />\s*</div>\s*\)\s*\}\s*$")
            && !barreTsx.Contains("className=\"rig-fenetre\"") && !barreTsx.Contains("<BoutonsFenetre"),
-        "la ligne de Jarvitel : champ, « Conversations », « Carnet », puis la roue et les boutons de la fenetre ; la barre des onglets ne les porte plus");
+        "la ligne de Jarvitel : champ, « Conversations », « Carnet », puis les boutons de la fenetre ; la barre des onglets ne les porte plus");
     // Depuis la maison (conv-2013, 19/11/2026) : elle ouvre la barre, avant les onglets.
     // Depuis le « + » (conv-2009, meme jour) : au bout des onglets, il ferme la barre.
     Exiger(Regex.IsMatch(barreTsx, @"<header className=""rig-barre rig-panneau rig-panneau--groupe""[^\n]*\n[\s\S]*?<button className=\{'rig-vonglet rig-vonglet--maison'[\s\S]*?</button>\s*\{onglets && <Onglets[^\n]*\n(\s*\{/\*[\s\S]*?\*/\})?\s*<button className=""rig-vonglet rig-vonglet--plus""[\s\S]*?</button>\s*</header>"),
@@ -477,17 +479,17 @@ foreach (var (nom, texte) in feuilles)
         // une teinte (jour de la liste, alerte, voyant de la marche faite) la melangent au texte du theme et tiennent 4,5:1 sur sa
         // surface et sa page, theme par theme.
         {
-            // Depuis le 19/12/2026 (plan-206476cf), les panneaux portent la portee .rig-panneau (rig-panneaux.css) : « Selon le theme », ce
-            // meme verre ; Verre, Clair ou Sombre selon les reglages de l'accueil. Les teintes de l'ecran sont recalculees dans chaque panneau.
+            // Depuis le 19/12/2026 (plan-206476cf), les panneaux portent la portee .rig-panneau (rig-panneaux.css) : pleins, ou
+            // translucides en Verre, selon les reglages de l'accueil. Les teintes de l'ecran sont recalculees dans chaque panneau.
             var ecran = Regex.Match(accueil, @"\n\.rig-tcw, \.rig-tcw \.rig-panneau\s*\{([^{}]*)\}").Groups[1].Value;
             var panneaux = feuilles["rig-panneaux.css"];
             var tsxCommandes = File.ReadAllText(Path.Combine(racine, "web", "src", "ecrans", "EcranCommandesWeb.tsx"));
             Exiger(ecran.Contains("--tcw-r: var(--rig-palier-haut);")
-                   && panneaux.Contains(":root { --rig-panneau-part: 70%; --rig-panneau-flou: blur(12px) saturate(1.35); }")
+                   && panneaux.Contains(":root { --rig-panneau-part: 100%; --rig-panneau-flou: none; }")
                    && panneaux.Contains("--rig-panneau-fond: color-mix(in srgb, var(--rig-surface) var(--rig-panneau-part), transparent);")
                    && tsxCommandes.Contains("<section className=\"rig-tcw__liste rig-panneau\"")
                    && !Regex.IsMatch(accueil, @"\n\.rig-tcw__scene--ouverte \.rig-tcw__liste\s*\{"),
-                "Commandes web : la liste est un panneau (portee .rig-panneau ; selon le theme, le verre de sa surface a 70 %), ouverte comme fermee");
+                "Commandes web : la liste est un panneau (portee .rig-panneau ; pleine, translucide en Verre), ouverte comme fermee");
             // --tcw-x vaut var(--rig-y) dans l'ecran ; --rig-y, la valeur du theme.
             string? Teinte(string code, string nom)
             {
@@ -532,12 +534,12 @@ foreach (var (nom, texte) in feuilles)
             string Hexa6(int[] c) => "#" + string.Concat(c.Select(v => v.ToString("X2")));
             int[] Meler(int[] a, int[] b, double part) => a.Select((v, i) => (int)Math.Round(v * part + b[i] * (1 - part))).ToArray();
             var teintes = Regex.Matches(feuilles["rig-panneaux.css"],
-                @"\[data-rig-panneaux=""(clair|sombre)""\]\[data-rig-theme=""([a-z-]+)""\] \.rig-panneau\s*\{([^{}]+)\}")
+                @"\[data-rig-panneaux=""(theme|clair|sombre)""\]\[data-rig-theme=""([a-z-]+)""\] \.rig-panneau\s*\{([^{}]+)\}")
                 .ToDictionary(m => (m.Groups[2].Value, m.Groups[1].Value), m => m.Groups[3].Value);
             // Un jeton du theme pose sur un fond : hexadecimal tel quel, rgba fondu dans ce fond.
             int[]? Couleur(string code, string matiere, string jeton, int[]? fond)
             {
-                var v = matiere == "theme" ? ValeurDuTheme(code, jeton)
+                var v = matiere == "verre" ? ValeurDuTheme(code, jeton)
                     : Regex.Match(teintes[(code, matiere)], Regex.Escape(jeton) + @":\s*([^;]+);").Groups[1].Value.Trim();
                 if (v is null) return null;
                 if (Regex.IsMatch(v, @"^#[0-9A-Fa-f]{6}$")) return Canaux(v);
@@ -558,11 +560,11 @@ foreach (var (nom, texte) in feuilles)
                 Exiger(simple.Success || melangeTexte.Success, $"« À saisir / À lire » : {selecteur} colore son texte par un jeton ou un melangeTexte de jetons ({expr})");
                 if (!simple.Success && !melangeTexte.Success) continue;
                 foreach (var code in themes.Keys)
-                foreach (var matiere in new[] { "theme", "clair", "sombre" })
+                foreach (var matiere in new[] { "theme", "clair", "sombre", "verre" })
                 {
                     if (selecteur.StartsWith(":where([data-rig-panneaux=", StringComparison.Ordinal)
                         && !selecteur.Contains($"[data-rig-panneaux=\"{matiere}\"]")) continue;
-                    // Verre et Selon le thème partagent les mêmes encres et la même surface de référence.
+                    // Verre garde les encres du thème et sa surface de référence.
                     int[] Lire(string nom, int[]? dessous = null) => Couleur(code, matiere, "--rig-" + nom, dessous)
                         ?? throw new InvalidOperationException($"{code}/{matiere} : couleur non résolue {nom}");
                     var fond = Lire("surface", Lire("fond"));
@@ -585,7 +587,7 @@ foreach (var (nom, texte) in feuilles)
                     mesures++;
                 }
             }
-            Exiger(mesures >= 9 * themes.Count * 3, $"« À saisir / À lire » : les couleurs de texte du bloc sont mesurees ({mesures} mesures)");
+            Exiger(mesures >= 9 * themes.Count * 4, $"« À saisir / À lire » : les couleurs de texte du bloc sont mesurees ({mesures} mesures)");
         }
     }
 

@@ -313,8 +313,8 @@ internal static partial class Programme
         carnet.SuivreApparenceDe(principale.Plan);
         carnet.Ouvrir();
         static object? Matiere(RacineWeb page) => page.Proprietes().GetValueOrDefault("panneaux");
-        Exiger(onglet.Plan.Vue().Panneaux == "theme" && Matiere(document) is "theme",
-            "fenetres : sans preference, l'onglet et le document suivent le theme");
+        Exiger(onglet.Plan.Vue().Panneaux == "clair" && Matiere(document) is "clair",
+            "fenetres : sans preference, l'onglet et le document sont clairs");
         var piece = JsonSerializer.Serialize(document.Proprietes()["piece"]);
         var partageAutre = new DocumentPartage();
         await using var seconde = new RacinePlanTravail(null, partageAutre);

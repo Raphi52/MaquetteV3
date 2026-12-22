@@ -286,7 +286,7 @@ function base() {
 
 describe('Barre Jarvitel', () => {
   const barre = (depot: DepotSaisies | null) =>
-    <BarreJarvitel ecran={{ nom: 'Accueil', code: null }} ecranParametres="P" geste={() => {}} plan={() => {}} depot={depot} />
+    <BarreJarvitel ecran={{ nom: 'Accueil', code: null }} geste={() => {}} depot={depot} />
   const ouverture = { 'ChatJarvitel.Disponible': () => true, 'CarnetJarvitel.Disponible': () => false, 'PorteJarvitel.EnAttente': () => [] }
 
   it('la question commencée revient dans le champ, sans partir ; envoyée, elle est effacée', async () => {

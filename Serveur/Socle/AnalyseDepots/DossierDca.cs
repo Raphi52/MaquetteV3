@@ -10,8 +10,8 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
 /// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
-/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rec.DossierRcs, rcs.Identite, v2.INSCRIT_PM, v2.CAPITAL,
-/// v2.ACTIVITE), ses dirigeants (v2.DIRIGEANT) et ses exercices (v2.EXERCICE et le dernier depot de chacun, v2.DEPOT_RCS).
+/// son JSON INPI DMTDCA_XMLT), sa demande (v2.DEMANDE), le dossier RCS (rcs.Dossier, rcs.Identite, v2.INSCRIT_PM, v2.CAPITAL,
+/// v2.ACTIVITE), ses dirigeants (v2.DIRIGEANT) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
 ///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : v2.DEMANDE JOIN
@@ -93,15 +93,15 @@ public sealed record DossierDca
     /// <summary>La diligence pour non-depot de chaque exercice du dossier (EXRCC_ID_DLGRC) et ses relances, dans leur ordre (RLCRC_NUM_ORDRE) ;
     /// l'injonction de deposer (IDCA) porte son instance et son numero de role.</summary>
     private const string RequeteRelances = """
-        SELECT x.EXRCC_ID_EXRCC, g.Id AS IdDiligence, g.NatureDiligence, g.EtatDiligence, g.EtatRelance, g.DateRegularisation,
+        SELECT x.Id AS EXRCC_ID_EXRCC, g.Id AS IdDiligence, g.NatureDiligence, g.EtatDiligence, g.EtatRelance, g.DateRegularisation,
                r.Id AS IdRelance, r.NumeroOrdre, r.DateRelance, r.TypeRelance, CONVERT(bit, ISNULL(r.EstFacturee, 0)) AS Facturee,
                r.IdInstance, i.INSTN_NUM_ROLE
-        FROM v2.EXERCICE AS x
-        JOIN rcs.Diligence AS g ON g.Id = x.EXRCC_ID_DLGRC
+        FROM rcs.Exercice AS x
+        JOIN rcs.Diligence AS g ON g.Id = x.IdDiligence
         LEFT JOIN rcs.Relance AS r ON r.IdDiligence = g.Id
         LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = r.IdInstance
-        WHERE x.EXRCC_ID_DSRCS = @dossier
-        ORDER BY x.EXRCC_ID_EXRCC, r.NumeroOrdre, r.Id
+        WHERE x.IdDossier = @dossier
+        ORDER BY x.Id, r.NumeroOrdre, r.Id
         """;
 
     /// <summary>Les articles de relance (RCSDCA1, 26-RCSDCA2...) factures par la demande du flux : facturees a sa validation, ces relances
@@ -125,8 +125,8 @@ public sealed record DossierDca
                pm.INSPM_ID_INSPM, pm.INSPM_DENOMINATION_USAGE, pm.INSPM_DENOMINATION_STATUT, pm.INSPM_EXPIRATION_PM, pm.INSPM_ABSENCE_DUREE,
                pm.INSPM_CLOTURE_STATUTAIRE, pm.INSPM_ASSOCIE_UNIQUE, pm.INSPM_DENOMINATION_USAGE_ANC, pm.INSPM_SIGLE, pm.INSPM_NOM_COMMERCIAL, cp.CPTL_MONTANT, cp.CPTL_VARIABLE, mo.LibelleMajuscule AS Monnaie,
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_CODE_NAF, sg.SiegeType, sg.SiegeGreffe, sg.SiegeVille, sg.SiegeDebut, pr.PrincipalType, pr.PrincipalGreffe
-        FROM rec.DossierRcs AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        FROM rcs.Dossier AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         OUTER APPLY (SELECT TOP (1) p.* FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         OUTER APPLY (SELECT TOP (1) c.* FROM v2.CAPITAL AS c WHERE c.CPTL_ID_INSPM = pm.INSPM_ID_INSPM ORDER BY c.CPTL_DATE_EFFET DESC, c.CPTL_ID_CPTL DESC) AS cp
         OUTER APPLY (SELECT TOP (1) t.* FROM v2.ACTIVITE AS t WHERE t.ACTVT_ID_DSRCS = s.Id ORDER BY t.ACTVT_ID_ACTVT) AS ac
@@ -159,32 +159,28 @@ public sealed record DossierDca
         """;
 
     private const string RequeteExercices = """
-        SELECT e.EXRCC_ID_EXRCC, e.EXRCC_DATE_CLOTURE, CONVERT(bit, ISNULL(e.EXRCC_DEPOSE, 0)) AS Depose, e.EXRCC_TYPE_EXERCICE,
-               e.EXRCC_DUREE_EXERCICE, dp.DPTRC_NUM_DEPOT, dp.DPTRC_DATE, dp.Confidentiel, dp.Resultat, dp.Evenement
-        FROM v2.EXERCICE AS e
-        OUTER APPLY (SELECT TOP (1) p.DPTRC_NUM_DEPOT, p.DPTRC_DATE,
-                            CONVERT(bit, ISNULL(p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE, 0)) AS Confidentiel,
-                            CONVERT(bit, ISNULL(p.DPTRC_RESULTAT_CONFIDENTIEL, 0)) AS Resultat, ev.EVNRC_CODE_EVENEMENT_RCS AS Evenement
-                     FROM v2.DEPOT_RCS AS p
-                     JOIN rec.ActionRegistre AS a ON a.IdDepot = p.DPTRC_ID_DPTRC
-                     JOIN v2.EVENEMENT_RCS AS ev ON ev.EVNRC_ID_ACTRC = a.Id AND ev.EVNRC_CODE_EVENEMENT_RCS IN ('DCA', 'DCACO')
-                     WHERE p.DPTRC_ID_EXRCC = e.EXRCC_ID_EXRCC AND ISNULL(p.DPTRC_ID_DMTDCA, 0) <> @flux
-                       AND (@arrivee IS NULL OR p.DPTRC_DATE <= @arrivee)
-                     ORDER BY p.DPTRC_DATE DESC, p.DPTRC_ID_DPTRC DESC) AS dp
-        WHERE e.EXRCC_ID_DSRCS = @dossier
-        ORDER BY e.EXRCC_DATE_CLOTURE, e.EXRCC_ID_EXRCC
+        SELECT e.Id AS EXRCC_ID_EXRCC, e.DateCloture AS EXRCC_DATE_CLOTURE, CONVERT(bit, ISNULL(e.EstDepose, 0)) AS Depose, e.TypeExercice AS EXRCC_TYPE_EXERCICE,
+               e.Duree AS EXRCC_DUREE_EXERCICE, dp.DPTRC_NUM_DEPOT, dp.DPTRC_DATE, dp.Confidentiel, dp.Resultat, dp.Evenement
+        FROM rcs.Exercice AS e
+        OUTER APPLY (SELECT TOP (1) p.NumeroDepot AS DPTRC_NUM_DEPOT, p.DateDepot AS DPTRC_DATE,
+                            CONVERT(bit, ISNULL(p.EstConfidentiel, 0)) AS Confidentiel,
+                            CONVERT(bit, ISNULL(p.EstResultatConfidentiel, 0)) AS Resultat, ev.TypeEvenement AS Evenement
+                     FROM rcs.Depot AS p
+                     JOIN rcs.Action AS a ON a.IdDepot = p.Id
+                     JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = a.Id AND ev.TypeEvenement IN ('DCA', 'DCACO')
+                     WHERE p.IdExercice = e.Id AND ISNULL(p.IdDepotDemat, 0) <> @flux
+                       AND (@arrivee IS NULL OR p.DateDepot <= @arrivee)
+                     ORDER BY p.DateDepot DESC, p.Id DESC) AS dp
+        WHERE e.IdDossier = @dossier
+        ORDER BY e.DateCloture, e.Id
         """;
 
-    /// <summary>Les trois tables V3 que lit la requete du dossier et des exercices, et ce qu'elles sont dans une base RIG v2 : leur table
-    /// d'origine sous les noms de colonnes que leur donne la recopie (Serveur/Recopie/FichesV3.cs : fiches DOSSIER_RCS et ENTREPRISE de
-    /// REC-012, ACTION_RCS de REC-015), seulement les colonnes lues ici.</summary>
+    /// <summary>La table V3 qui n'a pas de carte (rcs.Identite reunit plusieurs tables V2), et ce qu'elle est dans une base RIG v2 : sa table d'origine sous
+    /// ses noms de colonnes neufs, seulement celles lues ici.</summary>
     private static readonly (string V3, string RigV2)[] TablesV3 =
     [
-        ("rec.DossierRcs AS s", "(SELECT DSSRC_ID_DSRCS AS Id, DSSRC_ID_RPRTR AS IdEntreprise, DSSRC_TYPE_RCS AS TypeRcs, DSSRC_NUM_GESTION AS NumeroGestion, " +
-                                "DSSRC_SIREN AS Siren, DSSRC_DATE_IMMAT AS DateImmatriculation, DSSRC_DATE_RADIATION AS DateRadiation FROM dbo.DOSSIER_RCS) AS s"),
         ("rcs.Identite AS e", "(SELECT ENTRP_ID_RPRTR AS Id, ENTRP_DESIGNATION AS Denomination, ENTRP_PATRONYME AS Patronyme, ENTRP_PRENOM AS Prenom, " +
                                 "ENTRP_CODE_NAF AS CodeNaf, ENTRP_FORME_JURIDIQUE_UTI AS FormeJuridique FROM dbo.ENTREPRISE) AS e"),
-        ("rec.ActionRegistre AS a", "(SELECT ACTRC_ID_ACTRC AS Id, ACTRC_ID_DPTRC AS IdDepot FROM dbo.ACTION_RCS) AS a"),
     ];
 
     /// <summary>
@@ -630,7 +626,7 @@ public sealed record DirigeantDca
     public bool PersonneMorale { get; init; }
 }
 
-/// <summary>Un exercice du dossier (v2.EXERCICE) et le dernier depot DCA / DCACO fait par un AUTRE flux ou au guichet, au plus tard a
+/// <summary>Un exercice du dossier (rcs.Exercice) et le dernier depot DCA / DCACO fait par un AUTRE flux ou au guichet, au plus tard a
 /// l'arrivee du flux analyse.</summary>
 public sealed record ExerciceDca
 {
@@ -694,7 +690,7 @@ public sealed record RelanceDca
     public bool Injonction => IdInstance is not null;
 }
 
-/// <summary>Un depot des comptes d'un exercice (v2.DEPOT_RCS) : son numero, sa date, ses confidentialites, son evenement (DCA ou DCACO).</summary>
+/// <summary>Un depot des comptes d'un exercice (rcs.Depot) : son numero, sa date, ses confidentialites, son evenement (DCA ou DCACO).</summary>
 public sealed record DepotExercice
 {
     public string Numero { get; init; } = "";

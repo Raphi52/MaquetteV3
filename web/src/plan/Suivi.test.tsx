@@ -345,14 +345,14 @@ describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans
 })
 
 // Les textes poses SUR une couleur du panneau dans la colonne, les editions et la liste de l'entete : 4,5:1 dans chaque theme, en
-// panneaux selon le theme (les jetons du theme, rig-charte.css) et en Clair et Sombre (ceux que la portee re-declare).
+// Verre (les jetons du theme, rig-charte.css) et en panneaux pleins (ceux que la portee re-declare).
 describe('Suivi, editions, fenetres : les textes poses sur l\'accent et ses teintes se lisent (4,5:1)', () => {
   const charte = lireDepot('wwwroot/rig-charte.css')
   const jeton = (theme: string, nom: string) =>
     [...charte.matchAll(new RegExp(`\\[data-rig-theme="${theme}"\\] \\{([^}]*)\\}`, 'g'))]
       .map((m) => new RegExp(`--rig-${nom}:\\s*(#[0-9A-Fa-f]{6})\\s*;`).exec(m[1]!)?.[1]).find(Boolean)!
   const panneaux = Object.keys(PALETTES).flatMap((theme): [string, Record<string, string>][] => [
-    [`${theme} selon le theme`, Object.fromEntries(['surface', 'texte', 'accent'].map((n) => [n, jeton(theme, n)]))],
+    [`${theme} verre`, Object.fromEntries(['surface', 'texte', 'accent'].map((n) => [n, jeton(theme, n)]))],
     ...PLEINES.map((m): [string, Record<string, string>] => [`${theme} ${m}`, jetonsDuPanneau(PALETTES[theme]!, m)]),
   ])
   // Chaque texte et le fond sur lequel il est pose, tels que rig-accueil.css les melange (color-mix in srgb).
@@ -369,8 +369,8 @@ describe('Suivi, editions, fenetres : les textes poses sur l\'accent et ses tein
     ['texte sur un canal allume', j.texte!, meler(j.surface!, j.accent!, .14)],
   ]
 
-  it('29 themes x 3 matieres', () => {
-    expect(panneaux).toHaveLength(Object.keys(PALETTES).length * 3)
+  it('chaque theme x 4 matieres', () => {
+    expect(panneaux).toHaveLength(Object.keys(PALETTES).length * 4)
     const illisibles = panneaux.flatMap(([ou, j]) => paires(j)
       .map(([quoi, encre, fond]) => [ou, quoi, contraste(encre, fond)] as const)
       .filter(([, , rapport]) => rapport < 4.5).map(([o, quoi, rapport]) => `${o} : ${quoi} ${rapport.toFixed(2)}`))

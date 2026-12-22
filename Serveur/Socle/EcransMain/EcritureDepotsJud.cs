@@ -152,8 +152,8 @@ internal static class EcritureDepotsJud
         string categorie;
         string? serie;
         await using (var r = await Lire("""
-            SELECT c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS, cd.R_CATEGORIED_TYPE_NUM_DEPOT
-            FROM v2.CODE_EVE_PRO AS c LEFT JOIN v2.CATEGORIE_DEPOT AS cd ON cd.R_CATEGORIED_VALEUR = c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS
+            SELECT c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS, cd.TypeNumeroDepot AS R_CATEGORIED_TYPE_NUM_DEPOT
+            FROM v2.CODE_EVE_PRO AS c LEFT JOIN rcs.CategorieDepot AS cd ON cd.Code = c.R_CODEEVEPRO_CATEGORIE_DEPOT_INS
             WHERE c.R_CODEEVEPRO_VALEUR = @c
             """, [new SqlParameter("@c", code)]))
         {

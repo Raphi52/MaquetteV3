@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //      greffe « 05 » + code + « 04 » ... « 95 » + nombre d'avis, fin « 99 » + nombre de greffes + nombre d'avis, chaque ligne
 //      d'entete de 350 caracteres ; chaque avis recoit le numero et la date du fichier (DBDRC_ID_TRANSMISSION, DBDRC_DATE_ENVOI) ;
 //   3. ENVOIE le fichier par CFT au partenaire « FB29 » (EdiSortantEnvoyerFichier) : PAS refait ici, la V3 depose le fichier.
-// La V3 lit et ecrit la base V3 du greffe (v2.EDI_BDF_RCS, rec.DossierRcs) et la base commune (edi.*). Banc de preuve, qui
+// La V3 lit et ecrit la base V3 du greffe (v2.EDI_BDF_RCS, rcs.Dossier) et la base commune (edi.*). Banc de preuve, qui
 // compare au code V2 joue sur les memes donnees : tests\EchangesCheck. Planification : EnvoiAvisRcsBanqueDeFrance.cs.
 // ============================================================
 
@@ -53,8 +53,8 @@ public static class AvisRcsBanqueDeFrance
         SELECT e.DBDRC_ID_DBDRC
         FROM v2.EDI_BDF_RCS AS e
         WHERE e.DBDRC_ETAT = @aEnvoyer
-          AND EXISTS (SELECT 1 FROM rec.DossierRcs AS d
-                      WHERE d.NumeroGestion = e.DBDRC_NUM_GESTION AND d.Siren IS NOT NULL AND d.SirenProvisoire = 0)
+          AND EXISTS (SELECT 1 FROM rcs.Dossier AS d
+                      WHERE d.NumeroGestion = e.DBDRC_NUM_GESTION AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0)
         """;
 
     /// <summary>Y a-t-il des avis a extraire dans ce greffe ? (la tache de nuit ne depose rien sinon).</summary>
@@ -116,7 +116,7 @@ public static class AvisRcsBanqueDeFrance
         // DossierRCS.GetDossierRCSByNumGestion de la V2 (RigMetier\_Dossier\DossierRCS.cs:397) : le dossier de ce numero de gestion.
         string? siren = null;
         var dossierTrouve = false;
-        await using (var cmd = new SqlCommand("SELECT TOP (1) Siren FROM rec.DossierRcs WHERE NumeroGestion = @n ORDER BY Id;", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT TOP (1) Siren FROM rcs.Dossier WHERE NumeroGestion = @n ORDER BY Id;", baseGreffe))
         {
             cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 10) { Value = numGestion });
             await using var r = await cmd.ExecuteReaderAsync(ct);

@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Blocs.cs" />
     <Compile Include="ClasseurLu.cs" />

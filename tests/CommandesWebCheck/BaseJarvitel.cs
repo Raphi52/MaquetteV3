@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
@@ -87,7 +88,7 @@ internal static class BancJarvitel
             foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync();
         }
-        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => Executer(greffe.Connexion, sql, p);
+        Task Sql(string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(greffe.Connexion, sql, p));
         async Task<string> Valeur(string sql)
         {
             await using var cn = new SqlConnection(greffe.Connexion);
@@ -208,16 +209,14 @@ internal static class BancJarvitel
                 (3195004, 3195004, '419500004', NULL, 'GAMMA JARVITEL SAS', 'ZZ', 3195804),
                 (3195005, 3195005, '419500005', NULL, 'EPSILON JARVITEL SA', 'SA', 3195805);
             SET IDENTITY_INSERT rcs.Identite OFF;
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-                ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-                SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-                (3195001, 3195001, 'B1', '2019B19501', '419500001', '20190312', 'C', 0, 0, '20190312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3195002, 3195002, 'B1', '2020B19502', '419500002', '20200312', 'C', 0, 0, '20200312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3195003, 3195003, 'B1', '2021B19503', '419500003', '20210312', 'C', 0, 0, '20210312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3195004, 3195004, 'B1', '2022B19504', '419500004', '20220312', 'C', 0, 0, '20220312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3195005, 3195005, 'B1', '2023B19505', '419500005', '20230312', 'C', 0, 0, '20230312', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3195001, 3195001, 'B1', '2019B19501', '419500001', '20190312', 'C', 0, '20190312', '1', 0, 0, 0, 0, 0),
+                (3195002, 3195002, 'B1', '2020B19502', '419500002', '20200312', 'C', 0, '20200312', '1', 0, 0, 0, 0, 0),
+                (3195003, 3195003, 'B1', '2021B19503', '419500003', '20210312', 'C', 0, '20210312', '1', 0, 0, 0, 0, 0),
+                (3195004, 3195004, 'B1', '2022B19504', '419500004', '20220312', 'C', 0, '20220312', '1', 0, 0, 0, 0, 0),
+                (3195005, 3195005, 'B1', '2023B19505', '419500005', '20230312', 'C', 0, '20230312', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
             SET IDENTITY_INSERT rec.Inscription ON;
             INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, DatePeremption, Renouvelable, EtatInfo, DateDiffusion) VALUES
                 (3195901, '2020N19501', 'N', 0, '20200101', NULL, 0, 'C', '20200101'), (3195902, '2020N19502', 'N', 0, '20200101', NULL, 0, 'C', '20200101'),

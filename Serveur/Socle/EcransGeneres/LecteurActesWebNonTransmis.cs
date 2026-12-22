@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// le web) AND ACTDP_GUID_VIDIGED IS NULL (il n'est pas encore range dans la GED). La description de l'acte :
 /// ACTDP_DESCRIPTION, sinon le libelle de son abrege de piece (ABREGE_PIECE.R_ABREGEPIEC_DEVELOPPE_EDIT), le meme CASE.
 /// A l'ouverture, aucun critere (RefreshRejets, l. 53-64 : numero de gestion et de depot vides). Dans la base V3,
-/// DOSSIER_RCS est rec.DossierRcs, ENTREPRISE rcs.Identite, ACTION_RCS rec.ActionRegistre (IdDepot) ; DEPOT_RCS,
+/// DOSSIER_RCS est rcs.Dossier, ENTREPRISE rcs.Identite, ACTION_RCS rcs.Action (IdDepot) ; DEPOT_RCS,
 /// ACTE_DEPOSE et ABREGE_PIECE sont les tables V2 telles quelles (v2.*).
 /// Ecart assume : la V2 joint ACTION_RCS ligne a ligne, un depot a deux actions y montrait deux fois l'acte ; ici une
 /// ligne par acte (la premiere action du depot qui a un dossier). Ordre : la V2 n'en impose aucun (pas d'ORDER BY) ;
@@ -36,20 +36,20 @@ internal sealed class LecteurActesWebNonTransmis : ILecteurEcran
     internal const string DuJour = "Commandes du jour", PlusAnciennes = "Commandes plus anciennes";
 
     private const string Requete = """
-        SELECT TOP (@plafond) ad.ACTDP_ID_ACDPS, ad.ACTDP_CMDWEB_DATE, p.DPTRC_NUM_DEPOT, s.NumeroGestion, s.Siren, e.Denomination,
-               CASE WHEN ad.ACTDP_DESCRIPTION <> '' THEN ad.ACTDP_DESCRIPTION
-                    ELSE (SELECT ap.R_ABREGEPIEC_DEVELOPPE_EDIT FROM v2.ABREGE_PIECE AS ap
-                          WHERE ap.R_ABREGEPIEC_VALEUR = ad.ACTDP_ABREGE_PIECE) END AS Description,
-               CASE WHEN CAST(ad.ACTDP_CMDWEB_DATE AS date) = CAST(@aujourdhui AS date) THEN 1 ELSE 0 END AS DuJour,
+        SELECT TOP (@plafond) ad.Id AS ACTDP_ID_ACDPS, ad.CommandeWebLe AS ACTDP_CMDWEB_DATE, p.NumeroDepot AS DPTRC_NUM_DEPOT, s.NumeroGestion, s.Siren, e.Denomination,
+               CASE WHEN ad.Description <> '' THEN ad.Description
+                    ELSE (SELECT ap.LibelleDeveloppe FROM rcs.TypeActe AS ap
+                          WHERE ap.Code = ad.TypeActe) END AS Description,
+               CASE WHEN CAST(ad.CommandeWebLe AS date) = CAST(@aujourdhui AS date) THEN 1 ELSE 0 END AS DuJour,
                COUNT(*) OVER () AS Total
-        FROM v2.DEPOT_RCS AS p
-        JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC
-        CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.Siren, d.IdEntreprise FROM rec.ActionRegistre AS a
-                     JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-                     WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
-        WHERE ad.ACTDP_CMDWEB_FLUX_ID IS NOT NULL AND ad.ACTDP_GUID_VIDIGED IS NULL
-        ORDER BY ad.ACTDP_CMDWEB_DATE DESC, ad.ACTDP_ID_ACDPS DESC
+        FROM rcs.Depot AS p
+        JOIN rcs.ActeDepose AS ad ON ad.IdDepot = p.Id
+        CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.Siren, d.IdIdentite FROM rcs.Action AS a
+                     JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+                     WHERE a.IdDepot = p.Id ORDER BY a.Id) AS s
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
+        WHERE ad.IdFluxCommandeWeb IS NOT NULL AND ad.GuidDocument IS NULL
+        ORDER BY ad.CommandeWebLe DESC, ad.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

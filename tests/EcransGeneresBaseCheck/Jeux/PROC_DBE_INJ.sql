@@ -7,7 +7,7 @@
 -- Les jumeaux qui restent des RELANCES (delai expirant aujourd'hui, dossier radie, relance IDBE sans instance) sont
 -- dans PROC_DBE_RELANCE.sql (206, 207, 208) : un jeu ne pose pas de ligne dans l'ecran d'un autre.
 
--- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant), 106 radie, et l'action de chaque diligence.
+-- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant), 106 radie, et l'action de chaque diligence.
 SET IDENTITY_INSERT rcs.Identite ON;
 SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -23,19 +23,15 @@ FROM (VALUES (1100101, N'ENJOINDRE ALPHA SARL'), (1100102, N'ENJOINDRE BETA SAS'
              (1100104, N'ENJOINDRE DELTA SAS'), (1100105, N'ENJOINDRE EPSILON SARL'), (1100106, N'ENJOINDRE ZETA SAS'),
              (1100107, N'ENJOINDRE ETA SARL')) AS v (Id, Nom);
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation)
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation)
 SELECT v.Id, v.Id, 'B1', '2018B' + RIGHT(CAST(v.Id AS varchar(7)), 5), '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), '20180101',
-       'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0, CASE WHEN v.Id = 1100106 THEN DATEADD(MONTH, -1, @aujourdhui) END
-FROM (VALUES (1100101), (1100102), (1100103), (1100104), (1100105), (1100106), (1100107)) AS v (Id);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-SELECT v.Id, v.Id, NULL, 'RDBE', 'C', 'V', 0
-FROM (VALUES (1100101), (1100102), (1100103), (1100104), (1100105), (1100106), (1100107)) AS v (Id);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+       'C', 0, '20180101', '1', 0, 0, 0, 0, 0, CASE WHEN v.Id = 1100106 THEN DATEADD(MONTH, -1, @aujourdhui) END FROM (VALUES (1100101), (1100102), (1100103), (1100104), (1100105), (1100106), (1100107)) AS v (Id);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction)
+SELECT v.Id, v.Id, NULL, 'RDBE', '2' FROM (VALUES (1100101), (1100102), (1100103), (1100104), (1100105), (1100106), (1100107)) AS v (Id);
+SET IDENTITY_INSERT rcs.Action OFF;
 
 EXEC sp_executesql N'
 -- Les natures que les diligences et les reglages visent (cles etrangeres du modele cible : lot 16 du plan-ed72ac5b).
@@ -262,15 +258,13 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1800101, 1800101, '518000101', NULL, N'ENJOINDRE SANS GERANT SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (1800101, 1800101, 'B1', '2018B80101', '518000101', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES (1800101, 1800101, NULL, 'RDBE', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (1800101, 1800101, 'B1', '2018B80101', '518000101', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES (1800101, 1800101, NULL, 'RDBE', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 
 -- Les exclusions de la recherche ISURV SDBE (LecteurInjonctionsBeneficiaires.ExclusionsIsurv, SqlSelect de RIG_DEV relu le
 -- 27/11/2026) : l'inscription PM non cotee, de forme juridique a declaration de beneficiaires. 1100101, 1100102 et 1800101 la
@@ -288,18 +282,15 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
     (1800102, 1800102, '518000102', NULL, N'ENJOINDRE COTEE SA'), (1800103, 1800103, '518000103', NULL, N'ENJOINDRE SANS BEN');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2018B8' + RIGHT(CAST(v.Id AS varchar(7)), 4), '51800' + RIGHT(CAST(v.Id AS varchar(7)), 4), '20180101', 'C', 0, 0,
-       '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1800102), (1800103)) AS v (Id);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1800102, 1800102, NULL, 'RDBE', 'C', 'V', 0), (1800103, 1800103, NULL, 'RDBE', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2018B8' + RIGHT(CAST(v.Id AS varchar(7)), 4), '51800' + RIGHT(CAST(v.Id AS varchar(7)), 4), '20180101', 'C', 0,
+       '20180101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1800102), (1800103)) AS v (Id);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1800102, 1800102, NULL, 'RDBE', '2'), (1800103, 1800103, NULL, 'RDBE', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire) VALUES (''SAI18'', 1), (''SNB18'', 0);
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
@@ -323,9 +314,6 @@ SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, Nu
 --   1800108 : partie (PRT_ID_DSRCS) d'une instance OPINJRBE.
 -- Leurs tables sont creees ici a l'identique des jeux qui les creent plus loin (PAYS, INSCRIPTION_RCS : PROC_DBE_RELANCE.sql).
 -- Leur diligence reste a « Relances beneficiaires », « Relancee » (PROC_DBE_RELANCE.attendu) et a « Diligences » (PROC_MDIL).
-IF OBJECT_ID(N'v2.INSCRIPTION_RCS') IS NULL CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY);
-IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_ISBENEF') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_ISBENEF bit NULL;
-IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_CATEGORIE_DEPOT') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_CATEGORIE_DEPOT varchar(1) NULL;
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TYPE_INSTANCE varchar(2) NULL;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1800104, 'Morale'), (1800105, 'Morale'), (1800106, 'Morale'), (1800107, 'Morale'), (1800108, 'Morale');
@@ -336,28 +324,27 @@ INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) 
     (1800106, 1800106, '518000106', NULL, N'ENJOINDRE FORMALITE BEN'), (1800107, 1800107, '518000107', NULL, N'ENJOINDRE DEMANDE MB1'),
     (1800108, 1800108, '518000108', NULL, N'ENJOINDRE DEJA OPINJRBE');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-SELECT v.Id, v.Id, 'B1', '2018B8' + RIGHT(CAST(v.Id AS varchar(7)), 4), '51800' + RIGHT(CAST(v.Id AS varchar(7)), 4), '20180101', 'C', 0, 0,
-       '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
-FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2018B8' + RIGHT(CAST(v.Id AS varchar(7)), 4), '51800' + RIGHT(CAST(v.Id AS varchar(7)), 4), '20180101', 'C', 0,
+       '20180101', '1', 0, 0, 0, 0, 0 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
     (1800104, '3', NULL, NULL, 'Strasse des Banks', '10115', 'BERLIN', 'DEU', NULL, NULL);
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1800104, 1800104, NULL, 'RDBE', 'C', 'V', 0), (1800105, 1800105, NULL, 'RDBE', 'C', 'V', 0), (1800106, 1800106, NULL, 'RDBE', 'C', 'V', 0),
-    (1800107, 1800107, NULL, 'RDBE', 'C', 'V', 0), (1800108, 1800108, NULL, 'RDBE', 'C', 'V', 0),
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1800104, 1800104, NULL, 'RDBE', '2'), (1800105, 1800105, NULL, 'RDBE', '2'), (1800106, 1800106, NULL, 'RDBE', '2'),
+    (1800107, 1800107, NULL, 'RDBE', '2'), (1800108, 1800108, NULL, 'RDBE', '2'),
     -- le depot de 1800105
-    (1800115, 1800105, 1800105, 'DEP', 'C', 'V', 0);
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, IdInscriptionRegistre, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
+    (1800115, 1800105, 1800105, 'DEP', '2');
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, IdInscriptionRegistre, CodeProcessus, EtatAction) VALUES
     -- la formalite de 1800106
-    (1800116, 1800106, NULL, 1800106, 'MOD', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+    (1800116, 1800106, NULL, 1800106, 'MOD', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
+SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.Pays (Code, EstCee) SELECT ''DEU'', 1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''DEU'');
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_FORME_JURIDIQUE_UTI, INSPM_SOCI_COTEE)
@@ -370,12 +357,20 @@ SELECT v.Id + 20, v.Id, 1, DATEADD(DAY, -31, @aujourdhui), DATEADD(DAY, -1, @auj
 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id); SET IDENTITY_INSERT rcs.Relance OFF;
 INSERT INTO v2.ETABLISSEMENT (ETBLS_ID_ETBLS, ETBLS_ID_ADRBS, ETBLS_ID_DSRCS, ETBLS_TYPE_ADRESSE, ETBLS_SUPPRIME) VALUES
     (1800114, 1800104, 1800104, ''SPM'', 0);
-INSERT INTO v2.DEPOT_RCS (DPTRC_ID_DPTRC, DPTRC_NUM_DEPOT, DPTRC_CATEGORIE_DEPOT) VALUES (1800105, ''2026D18105'', ''N'');
-INSERT INTO v2.ACTE_DEPOSE (ACTDP_ID_ACDPS, ACTDP_ID_DPTRC, ACTDP_ABREGE_PIECE) VALUES (1800105, 1800105, ''BEN'');
-INSERT INTO v2.INSCRIPTION_RCS (INSRC_ID_INSRC) VALUES (1800106);
-INSERT INTO v2.CODE_EVENEMENT_RCS (R_CODEEVENEM_VALEUR, R_CODEEVENEM_ISBENEF) VALUES (''BEN18'', 1);
-INSERT INTO v2.EVENEMENT_RCS (EVNRC_ID_EVNRC, EVNRC_ID_ACTRC, EVNRC_NUM_ORDRE, EVNRC_CODE_EVENEMENT_RCS, EVNRC_OBJET_DEPOT)
+SET IDENTITY_INSERT rcs.Depot ON;
+INSERT INTO rcs.Depot (Id, NumeroDepot, CategorieDepot, DateDepot) VALUES (1800105, ''2026D18105'', ''N'', ''20260101'');
+SET IDENTITY_INSERT rcs.Depot OFF;
+SET IDENTITY_INSERT rcs.ActeDepose ON;
+INSERT INTO rcs.ActeDepose (Id, IdDepot, TypeActe, Ordre) VALUES (1800105, 1800105, ''BEN'', 1);
+SET IDENTITY_INSERT rcs.ActeDepose OFF;
+SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (1800106, ''0'', ''M'', ''20260101'');
+SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+INSERT INTO rcs.TypeEvenementRegistre (Code, EstBeneficiaire) VALUES (''BEN18'', 1);
+SET IDENTITY_INSERT rcs.EvenementRegistre ON;
+INSERT INTO rcs.EvenementRegistre (Id, IdAction, Ordre, TypeEvenement, EstObjetDepot)
     VALUES (1800106, 1800116, 1, ''BEN18'', 0);
+SET IDENTITY_INSERT rcs.EvenementRegistre OFF;
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS, DMND_DATE_CREATION)
     VALUES (1800107, 1800107, ''D1800107'', ''Q'', ''MB1'', DATEADD(DAY, -2, @aujourdhui));
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_NATURE_AFFAIRE)
@@ -399,12 +394,10 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1100109, 1100109, '511000109', NULL, N'ENJOINDRE SANS RELANCE SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (1100109, 1100109, 'B1', '2018B00109', '511000109', '20180101', 'C', 0, 0, '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (1100109, 1100109, 'B1', '2018B00109', '511000109', '20180101', 'C', 0, '20180101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
 EXEC sp_executesql N'
 SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur, Niveau)
 SELECT v.*, ''Nature'' FROM (VALUES (1100190, ''SDBE'', ''ISURV'', NULL, ''CritereMetier'', ''IgnorerExistenceRelance'', ''1'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;

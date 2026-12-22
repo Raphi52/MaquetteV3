@@ -785,7 +785,7 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
     expect(appliquees(entete.querySelector('.rig-vged__numero')!).map((r) => r.declarations).join(';')).toContain('color: var(--rig-accent)')
   })
 
-  it('la pastille laiton « N valides » de l\'entete se lit dans chaque theme, en panneaux selon le theme, clairs et sombres (4,5:1)', () => {
+  it('la pastille laiton « N valides » de l\'entete se lit dans chaque theme, dans les quatre matieres (4,5:1)', () => {
     const compteur = regles.find((r) => r.selecteur === '.rig-sceau-compteur')!.declarations
     expect(compteur).toContain('color: color-mix(in srgb, var(--rig-or) 45%, var(--rig-texte))')
     expect(compteur).toContain('color-mix(in srgb, var(--rig-or) 22%, transparent)')
@@ -796,7 +796,7 @@ describe('Visionneuse : la peinture du theme derriere, chaque zone en panneau', 
     const illisibles = Object.keys(PALETTES).flatMap((theme) => {
       const or = jeton(theme, 'or')
       const panneaux: [string, string, string][] = [
-        ['theme', jeton(theme, 'surface'), jeton(theme, 'texte')],
+        ['verre', jeton(theme, 'surface'), jeton(theme, 'texte')],
         ...PLEINES.map((m): [string, string, string] => { const j = jetonsDuPanneau(PALETTES[theme]!, m); return [m, j.surface!, j.texte!] }),
       ]
       return panneaux.flatMap(([matiere, surface, texte]) => {

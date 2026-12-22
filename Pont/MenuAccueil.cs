@@ -506,7 +506,7 @@ public static class MenuAccueil
         // Retire le 03/12/2026, REMIS au lot 5 du plan-78e3a1ea (TRA-017, 20/12/2026) : la date du greffe que prennent les traitements
         // (Pont/EcransGeneres/Configurer.cs ; regles : Serveur/Socle/Reglages/DatesTravail.cs).
         new("Dates de travail",                  "la date du greffe",                       "PROC_GESTDATE"),
-        // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la roue dentee de la barre des onglets.
+        // Ecran NEUF de la V3 (demande du 09/12/2026) : le scanner de l'agent ; ouvert aussi par la boite a outils de la barre du bas.
         new("Paramètres",                        "le scanner de l'agent",                   "PROC_PARAMETRES"),
         // Ecran NEUF de la V3 (lot 13 du plan-78e3a1ea, SED-004 a SED-007) : files, lots, imprimantes du greffe, impressions retenues
         // (Pont/EcranImpressions.cs). Hors des operations : « Formalités », « Décisions » et « Suivis » ont leurs 8 ecrans (MenuGestesCheck).

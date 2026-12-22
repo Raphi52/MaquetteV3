@@ -244,9 +244,6 @@ internal static class Banc
             CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE int NULL, PRT_CIVILITE varchar(100) NULL,
                 PRT_DESIGNATION varchar(512) NULL, PRT_QUALIF_PARTIE varchar(10) NULL, PRT_ID_MNDTR_POS int NULL, PRT_ID_MNDTR_PLAI int NULL,
                 PRT_MODE_PRESENTATION varchar(10) NULL);
-            CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY, INSRC_NUM_CHRONO varchar(30) NULL, INSRC_TYPE_INS_RCS varchar(10) NULL,
-                INSRC_DATE_FORMALITE datetime NULL);
-            CREATE TABLE v2.TYPE_INS_RCS (R_TYPEINSRCS_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEINSRCS_SIMPLIFIE_EDIT varchar(255) NULL);
             CREATE TABLE v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL int NOT NULL PRIMARY KEY, PRCLL_NUM_PC varchar(10) NULL, PRCLL_NOM_AFFAIRE varchar(255) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
@@ -339,7 +336,7 @@ internal static class Banc
         await MaquetteAsync(b.Greffe.Connexion, "LOT2_COURRIER_LIBRE", MaquetteReelle("LOT2_COURRIER_LIBRE"));
         await MaquetteAsync(b.Greffe.Connexion, "LOT1_CDIV", MaquetteReelle("LOT1_CDIV"));
         await MaquetteAsync(b.Greffe.Connexion, "BANC_COURRIER_LIBRE", MaquetteLibre());
-        await Executer(b.Greffe.Connexion, """
+        await LiensDuJeu.PoserAsync(b.Greffe.Connexion, () => Executer(b.Greffe.Connexion, """
             INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES ('BANC_SANS_DOCX', 'sans document', NULL),
                 ('3801_ETIQUETTES_INST', 'Crystal', NULL);
             INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE, PRMED_CODE_ENTITE_SOURCE,
@@ -369,36 +366,43 @@ internal static class Banc
                 (3950702, 3950101, 1, 'La SAS', 'BANC DEMANDE', 'D', 3950601, 3950602, 'R'),
                 (3950703, 3950101, 3, '', 'SANS MODE', 'I', NULL, NULL, NULL),
                 (3950704, 3950102, 1, 'Maître', 'PREV PARTIE', 'D', NULL, NULL, 'P');
-            INSERT INTO v2.TYPE_INS_RCS VALUES ('I', 'immatriculation'), ('M', 'modification');
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-                (3950401, '12', 'RUE', 'DU BANC', '38000', 'GRENOBLE', 'FRA', 'C'),
-                (3950402, '1', 'RUE', 'ANCIENNE', '38000', 'GRENOBLE', 'FRA', 'C'), (3950403, '5', 'AV', 'DU SIEGE', '38100', 'GRENOBLE', 'FRA', 'C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-                (3950301, 3950401, '418900002', '', 'BANC RCS', 'SAS', 'C', 0), (3950302, 3950402, '418900010', '', 'BANC SIEGE', 'SAS', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO rcs.TypeInscriptionRegistre (Code, LibelleEdition) VALUES ('I', 'immatriculation'), ('M', 'modification');
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+                (3950401, '12', 'RUE', 'DU BANC', '38000', 'GRENOBLE', 'FRA'),
+                (3950402, '1', 'RUE', 'ANCIENNE', '38000', 'GRENOBLE', 'FRA'),
+                (3950403, '5', 'AV', 'DU SIEGE', '38100', 'GRENOBLE', 'FRA');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3950301, 'Morale'), (3950302, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES
+                (3950301, 3950301, 3950401, '418900002', NULL, 'BANC RCS', 'SAS'),
+                (3950302, 3950302, 3950402, '418900010', NULL, 'BANC SIEGE', 'SAS');
+            SET IDENTITY_INSERT rcs.Identite OFF;
             -- Un siege transfere (lot 18) : la fiche entreprise garde l'ancienne adresse, l'etablissement siege (SPM) porte la nouvelle.
             CREATE TABLE v2.ETABLISSEMENT (ETBLS_ID_ETBLS int NOT NULL PRIMARY KEY, ETBLS_ID_DSRCS int NOT NULL, ETBLS_TYPE_ADRESSE varchar(10) NULL,
                 ETBLS_SUPPRIME bit NOT NULL, ETBLS_ID_ADRBS int NULL, ETBLS_NUM_ORDRE int NULL);
             INSERT INTO v2.ETABLISSEMENT VALUES (3951001, 3950202, 'SPM', 0, 3950403, 1), (3951002, 3950202, 'SPM', 1, 3950402, 0);
-            SET IDENTITY_INSERT rec.DossierRcs ON;
-            INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
-                CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl,
-                AutoEntrepreneurRegularise) VALUES
-                (3950201, 3950301, 'B1', '2020B09002', '418900002', '20200115', 'C', 0, 0, '20200115', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-                (3950202, 3950302, 'B1', '2020B09003', '418900010', '20200116', 'C', 0, 0, '20200116', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-            SET IDENTITY_INSERT rec.DossierRcs OFF;
-            INSERT INTO v2.INSCRIPTION_RCS VALUES (3950801, 'F26/000002', 'M', '20261214 15:10'), (3950802, 'F26/000001', 'I', '20261214 09:00'),
+            SET IDENTITY_INSERT rcs.Dossier ON;
+            INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+                (3950201, 3950301, 'B1', '2020B09002', '418900002', '20200115', 'C', 0, '20200115', '1', 0, 0, 0, 0, 0),
+                (3950202, 3950302, 'B1', '2020B09003', '418900010', '20200116', 'C', 0, '20200116', '1', 0, 0, 0, 0, 0);
+            SET IDENTITY_INSERT rcs.Dossier OFF;
+            SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+            INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (3950801, 'F26/000002', 'M', '20261214 15:10'), (3950802, 'F26/000001', 'I', '20261214 09:00'),
                 (3950803, 'F26/000099', 'M', '20261213 17:00');
-            INSERT INTO rec.ActionRegistre (IdDossier, IdInscriptionRegistre, CodeProcessus, EtatInfo, EtatAction, SurNotification)
-            SELECT 3950201, INSRC_ID_INSRC, 'M2', 'C', 'V', 0 FROM v2.INSCRIPTION_RCS;
+            SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+            INSERT INTO rcs.Action (IdDossier, IdInscriptionRegistre, CodeProcessus, EtatAction)
+            SELECT 3950201, Id, 'M2', '2' FROM rcs.InscriptionRegistre;
             -- 25 inscriptions du 15/12/2026 : une planche de plusieurs pages.
-            INSERT INTO v2.INSCRIPTION_RCS
+            SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+            INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite)
             SELECT 3950900 + n, 'F26/0010' + RIGHT('0' + CONVERT(varchar(2), n), 2), 'M', DATEADD(minute, n, CONVERT(datetime, '20261215 08:00'))
             FROM (SELECT TOP (25) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.objects) AS x;
-            """);
+            SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+            """));
         // L'affaire de l'instance (lot 24) : la demande COURRIER d'un courrier de l'instance y est rattachee, comme ses demandes judiciaires.
         await Executer(b.Greffe.Connexion, "ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL;");
         await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@i", Instance));
@@ -1142,16 +1146,18 @@ internal static class Banc
             WHERE MNDTR_ID_MNDTR IN (SELECT PRT_ID_MNDTR_POS FROM v2.PARTIE WHERE PRT_ID_INSTN = @i UNION SELECT PRT_ID_MNDTR_PLAI FROM v2.PARTIE WHERE PRT_ID_INSTN = @i)
             """, "v2.MANDATAIRE", ("@i", idInstance));
         await Copier("SELECT R_MODEPRESEN_VALEUR, R_MODEPRESEN_DEVELOPPE_EDIT FROM v2.MODE_PRESENTATION", "v2.MODE_PRESENTATION");
-        await Copier("SELECT R_TYPEINSRCS_VALEUR, R_TYPEINSRCS_SIMPLIFIE_EDIT FROM v2.TYPE_INS_RCS", "v2.TYPE_INS_RCS");
-        const string DuJour = "FROM v2.INSCRIPTION_RCS WHERE INSRC_DATE_FORMALITE >= @j AND INSRC_DATE_FORMALITE < DATEADD(day, 1, @j)";
+        await Copier("SELECT Code, LibelleEdition FROM rcs.TypeInscriptionRegistre", "rcs.TypeInscriptionRegistre");
+        const string DuJour = "FROM rcs.InscriptionRegistre WHERE DateFormalite >= @j AND DateFormalite < DATEADD(day, 1, @j)";
         var j = DateTime.ParseExact(jour, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-        await Copier($"SELECT INSRC_ID_INSRC, INSRC_NUM_CHRONO, INSRC_TYPE_INS_RCS, INSRC_DATE_FORMALITE {DuJour}", "v2.INSCRIPTION_RCS", ("@j", j));
-        const string Actions = $"SELECT IdDossier FROM rec.ActionRegistre WHERE IdInscriptionRegistre IN (SELECT INSRC_ID_INSRC {DuJour})";
-        await Copier($"SELECT a.* FROM rec.Adresse AS a WHERE a.Id IN (SELECT e.IdAdresse FROM rec.Entreprise AS e JOIN rec.DossierRcs AS d ON d.IdEntreprise = e.Id WHERE d.Id IN ({Actions}))",
-                     "rec.Adresse", ("@j", j));
-        await Copier($"SELECT e.* FROM rec.Entreprise AS e WHERE e.Id IN (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id IN ({Actions}))", "rec.Entreprise", ("@j", j));
-        await Copier($"SELECT d.* FROM rec.DossierRcs AS d WHERE d.Id IN ({Actions})", "rec.DossierRcs", ("@j", j));
-        await Copier($"SELECT a.* FROM rec.ActionRegistre AS a WHERE a.IdInscriptionRegistre IN (SELECT INSRC_ID_INSRC {DuJour})", "rec.ActionRegistre", ("@j", j));
+        await Copier($"SELECT Id, NumeroChrono, TypeInscription, DateFormalite {DuJour}", "rcs.InscriptionRegistre", ("@j", j));
+        const string Actions = $"SELECT IdDossier FROM rcs.Action WHERE IdInscriptionRegistre IN (SELECT Id {DuJour})";
+        await Copier($"SELECT a.* FROM rcs.Adresse AS a WHERE a.Id IN (SELECT e.IdAdresse FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id WHERE d.Id IN ({Actions}))",
+                     "rcs.Adresse", ("@j", j));
+        await Copier($"SELECT p.* FROM rcs.Personne AS p WHERE p.Id IN (SELECT e.IdPersonne FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id WHERE d.Id IN ({Actions}))",
+                     "rcs.Personne", ("@j", j));
+        await Copier($"SELECT e.* FROM rcs.Identite AS e WHERE e.Id IN (SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id IN ({Actions}))", "rcs.Identite", ("@j", j));
+        await Copier($"SELECT d.* FROM rcs.Dossier AS d WHERE d.Id IN ({Actions})", "rcs.Dossier", ("@j", j));
+        await Copier($"SELECT a.* FROM rcs.Action AS a WHERE a.IdInscriptionRegistre IN (SELECT Id {DuJour})", "rcs.Action", ("@j", j));
         var instance = await Valeur(b.Greffe.Connexion, "SELECT INSTN_NUM_ROLE + ' ' + INSTN_NOM_COURANT FROM v2.INSTANCE");
         exiger(instance.Length > 0, $"copie de dev : l'instance {idInstance} est lue ({instance})");
 

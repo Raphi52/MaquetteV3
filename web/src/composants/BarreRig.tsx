@@ -1,8 +1,8 @@
 // LA BARRE DES ONGLETS de la fenetre RIG, « comme Brave » (19/11/2026) : la
 // maison (retour a l'accueil), les onglets des vues ouvertes, le « + » qui
 // ouvre l'accueil. Jarvitel vit dans sa propre ligne, juste au-dessus
-// (BarreJarvitel.tsx, 14/12/2026), qui porte aussi, a droite, la roue
-// « Paramètres » et les trois boutons de la fenetre (BoutonsFenetre.tsx,
+// (BarreJarvitel.tsx, 14/12/2026), qui porte aussi, a droite, les trois
+// boutons de la fenetre (BoutonsFenetre.tsx,
 // remontes le 14/12/2026, conv-2544). Rien d'autre : la marque, la version, le
 // rond de profil et le panneau de reglages en sont partis -- le theme se choisit
 // dans les reglages de l'accueil (Entete.tsx), le profil reste a droite du titre

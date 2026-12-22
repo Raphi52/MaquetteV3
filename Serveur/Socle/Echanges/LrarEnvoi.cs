@@ -146,7 +146,7 @@ public sealed class EnvoiLrar(IConfiguration configuration, ILogger<EnvoiLrar> l
                e.DMNED_CODE_PROCESSUS
         FROM pretes e JOIN v2.DEMANDE d ON d.DMND_ID_DMND=e.DMNED_ID_DMND
         LEFT JOIN soc.Compte u ON u.IdV2=d.DMND_ID_UTLST
-        LEFT JOIN rec.DossierRcs s ON s.Id=d.DMND_ID_DSRCS
+        LEFT JOIN rcs.Dossier s ON s.Id=d.DMND_ID_DSRCS
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
         -- soc.Compte ne reprend pas UTLST_INITIALES. Même convention que les courriers V3.
         OUTER APPLY (

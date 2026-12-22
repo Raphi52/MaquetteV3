@@ -230,6 +230,15 @@
   box-shadow: inset 0 0 0 calc(var(--na-u) * .08) var(--na-filet);
 }
 .na-page .na-outil:is(:hover, .na-outil--ouvert) { background: var(--na-accent); color: var(--na-sur-accent); }
+/* « Apparence » : son nom a cote d'une palette dont les quatre taches portent les couleurs du theme. */
+.na-page .na-outil--apparence { display: flex; align-items: center; gap: calc(var(--na-u) * .45); width: auto; padding: 0 calc(var(--na-u) * .95) 0 calc(var(--na-u) * .7); border-radius: calc(var(--na-u) * 9); font-size: calc(var(--na-u) * 1.06 * var(--na-lettre)); color: var(--na-texte); }
+.na-outil--apparence .na-icone { width: calc(var(--na-u) * 1.5); height: calc(var(--na-u) * 1.5); color: var(--na-accent-texte); }
+.na-outil--apparence circle { fill: currentColor; stroke: none; }
+.na-outil--apparence circle:nth-of-type(1) { color: var(--na-relancer); }
+.na-outil--apparence circle:nth-of-type(2) { color: var(--na-reprendre); }
+.na-outil--apparence circle:nth-of-type(3) { color: var(--na-traiter); }
+.na-outil--apparence circle:nth-of-type(4) { color: var(--na-domaine-surv-texte); }
+.na-outil--apparence:is(:hover, .na-outil--ouvert) :is(.na-icone, circle) { color: inherit; }
 /* Les alertes adressees a l'agent (TRA-018, lot 3 du plan-78e3a1ea) : une cloche, le nombre de ses non lues dans la couleur de la plus
    grave (erreur, avertissement, information : les teintes « relancer », « reprendre », « traiter »), sa liste en dessous. */
 .na-page .na-cloche { position: relative; }
@@ -413,6 +422,9 @@
 .na-teinte--jud { --na-d: var(--na-domaine-jud-texte); }
 .na-teinte--surv { --na-d: var(--na-domaine-surv-texte); }
 .na-teinte--compta { --na-d: var(--na-domaine-compta-texte); }
+.na-teinte--outils { --na-d: var(--na-accent-texte); }
+/* La boite a outils n'est pas une operation : un filet l'en separe, au bout de la barre. */
+.na-touche.na-teinte--outils::before { content: ""; position: absolute; left: 0; top: calc(var(--na-u) * 1.1); width: calc(var(--na-u) * .08); height: calc(var(--na-u) * 3); background: var(--na-filet); }
 .na-dock {
   position: absolute;
   inset: auto 0 0;
@@ -525,6 +537,17 @@
 .na-ecrans__liste .na-icone { width: calc(var(--na-u) * 1.7); height: calc(var(--na-u) * 1.7); margin: calc(var(--na-u) * -.12); }
 .na-ecrans__liste .na-ecran--montre { box-shadow: inset 0 0 0 calc(var(--na-u) * .12) var(--na-d); }
 .na-page .na-ecrans__liste .na-ecran--vise { color: var(--na-surface); background: var(--na-d); }
+
+/* La boite a outils : un seul volet, un grand choix par ligne. */
+/* Il porte ses textes lui-meme, sans second volet plein dessous : presque opaque, les cartes ne transparaissent pas. */
+.na-volets--outils { background: color-mix(in srgb, var(--na-surface) 95%, transparent); }
+.na-outillage { display: grid; gap: calc(var(--na-u) * .2); padding-top: calc(var(--na-u) * .2); }
+.na-page .na-outillage button { display: flex; align-items: center; gap: calc(var(--na-u) * .8); padding: calc(var(--na-u) * .4) calc(var(--na-u) * 1.1) calc(var(--na-u) * .4) calc(var(--na-u) * .5); border-radius: calc(var(--na-u) * .9); transition: background .1s; }
+.na-page .na-outillage :is(button:hover, .na-ecran--vise) { background: color-mix(in srgb, var(--na-d) 13%, transparent); }
+.na-outillage__objet { flex: none; width: calc(var(--na-u) * 3.7); height: calc(var(--na-u) * 3.7); margin: calc(var(--na-u) * -.3); transition: transform .3s cubic-bezier(.3, 1.7, .5, 1); }
+.na-outillage :is(button:hover, .na-ecran--vise) .na-outillage__objet { transform: scale(1.12) rotate(-5deg); }
+.na-outillage strong { display: block; font-size: calc(var(--na-u) * 1.18); font-weight: 640; line-height: 1.2; }
+.na-outillage small { display: block; font-size: calc(var(--na-u) * 1.02); line-height: 1.25; color: color-mix(in srgb, var(--na-second) 55%, var(--na-texte)); }
 
 /* Le second : ce qui attend dans l'ecran vise. */
 .na-volet { display: flex; flex-direction: column; gap: calc(var(--na-u) * .35); width: calc(var(--na-u) * 18.1); min-height: calc(var(--na-u) * 12.6); padding: calc(var(--na-u) * .7) calc(var(--na-u) * .75) calc(var(--na-u) * .6); border-radius: calc(var(--na-u) * 1); background: linear-gradient(165deg, color-mix(in srgb, var(--na-d) 9%, var(--na-surface)), color-mix(in srgb, var(--na-d) 20%, var(--na-surface))); }
@@ -848,6 +871,15 @@
 :root .rig-na.rig-na--verre.rig-na--nuit :is(.na-dock, .na-vide, .na-menu__liste),
 :root .rig-na.rig-na--verre.rig-na--nuit .na-tete .rig-recherche--fixe::before {
   box-shadow: inset 0 0 0 calc(var(--na-u) * .09) rgba(255, 255, 255, .16), 0 calc(var(--na-u) * .9) calc(var(--na-u) * 2.1) rgba(0, 0, 0, .4);
+}
+
+/* ---------- Panneaux Sombre : du noir (22/12/2026, conv-3101), quel que soit le theme ----------
+   La surface seule : ni la pointe d'accent des widgets de nuit, ni le verre du dock des tableaux. */
+:root[data-rig-panneaux="sombre"] .rig-na.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste),
+:root[data-rig-panneaux="sombre"] .rig-na.rig-na--nuit .na-tete .rig-recherche--fixe,
+:root[data-rig-panneaux="sombre"] .rig-na.rig-na--nuit .na-tete .rig-recherche--fixe::before {
+  background: var(--na-surface);
+  backdrop-filter: none;
 }
 
 /* TRA-019 : un ecran interdit a l'agent reste visible, grise (l'opacite est posee par Dock.tsx) ; le clic remonte, le pont refuse. */

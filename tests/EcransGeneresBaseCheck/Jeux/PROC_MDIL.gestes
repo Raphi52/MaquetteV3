@@ -108,6 +108,13 @@ resultat: refuse
 erreur: Action RCS › Code processus = « Code processus » est obligatoire.
 erreur: Action RCS › État de l'action = « État de l'action » : 1 caractère au plus (2 saisis).
 ---
+# 9 bis. Un etat que RIG v2 n'a pas : refuse sur son champ (rcs.Action ne prend que 1, 2 et 3). Jumeau accepte : bloc 11.
+geste: Enregistrer
+ids: 1313101
+valeur: Action RCS › État de l'action = 7
+resultat: refuse
+erreur: Action RCS › État de l'action = « État de l'action » : « 7 » n'est pas un état connu (1 Action répertoriée, 2 Action validée, 3 Action clôturée).
+---
 # 10. Une diligence sans action RCS (1313102, rattachee par son exercice) : rien a modifier -- EN ROUGE. Jumeau accepte : bloc 11 (1313101 a son action).
 geste: Enregistrer
 ids: 1313102
@@ -125,7 +132,7 @@ message: Diligence RIMBS du dossier 2027 B 13001 enregistrée dans la base du gr
 fiche: 1313101
 Action RCS › Code processus = SDCA
 Action RCS › État de l'action = 2
-controle: SELECT CONCAT(CodeProcessus, '|', EtatAction) FROM rec.ActionRegistre WHERE Id = 1313001 => SDCA|2
+controle: SELECT CONCAT(CodeProcessus, '|', EtatAction) FROM rcs.Action WHERE Id = 1313001 => SDCA|2
 ---
 # 12. « Supprimer la diligence » avec une modification : la suppression ne s'accompagne de rien. Jumeau accepte : bloc 13.
 geste: Enregistrer Supprimer la diligence
@@ -141,7 +148,7 @@ ids: 1313102
 resultat: fait
 message: Diligence JMOAP du dossier 2027 B 13002 supprimée de la base du greffe, avec 0 relance ; ses exercices reviennent à la surveillance des dépôts.
 controle: SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313102 => 0
-controle: SELECT CONCAT(ISNULL(CONVERT(varchar(10), EXRCC_ID_DLGRC), 'sans'), '|', EXRCC_ETAT_DCA, '|', ISNULL(CONVERT(varchar(10), EXRCC_DATE_RELANCE, 23), 'sans')) FROM v2.EXERCICE WHERE EXRCC_ID_EXRCC = 1313401 => sans|00|sans
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(10), IdDiligence), 'sans'), '|', EtatDca, '|', ISNULL(CONVERT(varchar(10), DateRelance, 23), 'sans')) FROM rcs.Exercice WHERE Id = 1313401 => sans|00|sans
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Diligences RCS' AND IdObjet = '1313102' AND Famille = 'dossier' AND Verbe = 'a supprime' => 1
 ---
 # 13 bis (lot 56). SUPPRIMER une diligence dont l'action porte une AUTRE diligence (1313104 et 1313105, action 1313004 : une SDCA en porte
@@ -151,14 +158,14 @@ geste: Enregistrer Supprimer la diligence
 ids: 1313104
 resultat: fait
 message: Diligence JMOAP du dossier 2027 B 13005 supprimée de la base du greffe, avec 0 relance ; son action RCS, qui porte d'autres diligences, est gardée ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313104), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313004), '|', (SELECT IdActionRcs FROM rcs.Diligence WHERE Id = 1313105)) => 0|1|1313004
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313104), '|', (SELECT COUNT(*) FROM rcs.Action WHERE Id = 1313004), '|', (SELECT IdActionRcs FROM rcs.Diligence WHERE Id = 1313105)) => 0|1|1313004
 ---
 # 13 ter (lot 56). La DERNIERE diligence de l'action 1313004 : elle l'emporte (ActionRcs.Delete).
 geste: Enregistrer Supprimer la diligence
 ids: 1313105
 resultat: fait
 message: Diligence JMOAP du dossier 2027 B 13005 supprimée de la base du greffe, avec 0 relance et son action RCS ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313105), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313004)) => 0|0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313105), '|', (SELECT COUNT(*) FROM rcs.Action WHERE Id = 1313004)) => 0|0
 ---
 # 14. SUPPRIMER la diligence 1313101 et tout ce qui la suit : ses deux relances, ses parametres (apres elle : DLGRC_ID_DLGPA est sa cle
 #     etrangere dans RIG_DEV), puis son action RCS (ActionRcs.Delete, ActionRcs.cs:798-836).
@@ -166,4 +173,4 @@ geste: Enregistrer Supprimer la diligence
 ids: 1313101
 resultat: fait
 message: Diligence RIMBS du dossier 2027 B 13001 supprimée de la base du greffe, avec 2 relances, ses paramètres et son action RCS ; ses exercices reviennent à la surveillance des dépôts.
-controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313101), '|', (SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = 1313101), '|', (SELECT COUNT(*) FROM rcs.ParametreDiligence WHERE Id = 1313301), '|', (SELECT COUNT(*) FROM rec.ActionRegistre WHERE Id = 1313001)) => 0|0|0|0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Diligence WHERE Id = 1313101), '|', (SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = 1313101), '|', (SELECT COUNT(*) FROM rcs.ParametreDiligence WHERE Id = 1313301), '|', (SELECT COUNT(*) FROM rcs.Action WHERE Id = 1313001)) => 0|0|0|0

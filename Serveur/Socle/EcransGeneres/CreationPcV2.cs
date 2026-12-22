@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// exterieure) et EcrivainNouvellesFormalites.cs (PROC_NF, PC ouverte sur une instance : InstancePortee).
 ///
 /// SOURCE (ancien RIG) :
-///   - LE DEBITEUR : un dossier RCS (rec.DossierRcs, numero de gestion) ou, a defaut, un non-inscrit (v2.NON_INSCRIT) -- la
+///   - LE DEBITEUR : un dossier RCS (rcs.Dossier, numero de gestion) ou, a defaut, un non-inscrit (v2.NON_INSCRIT) -- la
 ///     PC en recoit l'entreprise (PRCLL_ID_RPRTR, NOT NULL sur RIG_DEV) et le lien (PRCLL_ID_DSRCS / PRCLL_ID_NINSC) :
 ///     CreateProcedureCollective(DossierRCS | NonInscrit), ProcedureCollective.cs:2870-2899, setters :1342 et :1538 ;
 ///   - LES DATES : une PC porte la date de son jugement dans UNE des quatre colonnes que l'etape saisit (ouverture,
@@ -100,7 +100,7 @@ internal static class CreationPcV2
 
     /// <summary>
     /// Le debiteur que porte une PARTIE d'instance (PROC_NF, PROC_NF.cs:74-75) : son dossier RCS (PRT_ID_DSRCS, l'identifiant V2
-    /// que rec.DossierRcs garde en Id) s'il en a un, sinon son non-inscrit (PRT_ID_NINSC) ; null si ni l'un ni l'autre, ou si
+    /// que rcs.Dossier garde en Id) s'il en a un, sinon son non-inscrit (PRT_ID_NINSC) ; null si ni l'un ni l'autre, ou si
     /// l'entreprise manque.
     /// </summary>
     internal static async Task<Debiteur?> DebiteurDePartieAsync(GesteEnCours geste, int? idDossier, int? idNonInscrit, CancellationToken ct)
@@ -112,7 +112,7 @@ internal static class CreationPcV2
     {
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) d.Id, d.NumeroGestion, e.Id AS IdEntreprise, e.Civilite, e.Denomination, e.IdAdresse, e.FormeJuridique
-            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite
             WHERE {filtre} ORDER BY d.Id
             """, ct, new SqlParameter("@n", valeur));
         return await r.ReadAsync(ct) ? Lire(r, true, "Id", "NumeroGestion") : null;
@@ -333,7 +333,7 @@ internal static class CreationPcV2
             if (d.EstDossier)
             {
                 var type = "";
-                await using (var r = await geste.LireAsync("SELECT TypeRcs FROM rec.DossierRcs WHERE Id = @d", ct, new SqlParameter("@d", d.Id)))
+                await using (var r = await geste.LireAsync("SELECT TypeRcs FROM rcs.Dossier WHERE Id = @d", ct, new SqlParameter("@d", d.Id)))
                     if (await r.ReadAsync(ct)) type = FormeLigne.Texte(r, "TypeRcs").Trim();
                 creerPP = type is "A1" or "A2" or "I1" && await ParametreAsync(geste, "CREATION_DIRIGEANT_PP", ct) == "1";
             }

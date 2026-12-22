@@ -489,7 +489,7 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
         "VidiGED (prealable) : la base de banc rend les trois PDF tels que RIG v2 les lit (OFFSET + 71, LONGUEUR - 1)");
 
     // La base V3 du greffe : le catalogue de la GED de RIG v2, sa GED, l'index des pieces judiciaires, l'edition qui pointe la requete,
-    // l'acte DEPOT a transmettre (aux types de RIG_DEV).
+    // l'acte DEPOT a transmettre (rcs.ActeDepose et son depot).
     var vcs = new SqlConnectionStringBuilder(vidiged.Connexion);
     static string Crypter(string s) => string.Concat(s.Select((c, i) => ((int)(c ^ "Az5y2b9u3j4q4z1d54f5"[i % 20])).ToString("X2")));
     await Executer(greffe.Connexion, """
@@ -501,13 +501,19 @@ await using (var vidiged = await BaseJetable.CreerAsync("Vg"))
             GDRG_LOGIN_NT_ARCHIVAGE varchar(35) NULL, GDRG_VIDIGED_X bit NULL, GDRG_REFERENCE varchar(200) NULL, GDRG_NB_PAGE int NULL);
         CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_GUID_DOCUMENT uniqueidentifier NULL);
         CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL);
-        CREATE TABLE v2.ACTE_DEPOSE (ACTDP_ID_ACDPS int NOT NULL PRIMARY KEY, ACTDP_GUID_VIDIGED uniqueidentifier NULL, ACTDP_INPI_ETAT char(1) NULL,
-            ACTDP_COMMANDABLE bit NULL, ACTDP_VIDI_TAILLE_DOC bigint NULL, ACTDP_EMPREINTE_MD5 varchar(32) NULL, ACTDP_PAGE_GARDE bit NULL);
         INSERT INTO v2.VIDIGED_INDEX VALUES (2800901, @ordonnance), (2800999, @nonRepris);
         INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_GUID_VIDIGED, GDRG_BASE_VIDIGED, GDRG_EXTENSION, GDRG_DATE_ARCHIVAGE, GDRG_VIDIGED_X, GDRG_REFERENCE)
             VALUES ('SANSV2-REQUETE-2800902', @requete, 'JUDICIAIRE', 'pdf', GETDATE(), 0, 'DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION');
         INSERT INTO v2.DEMANDE_EDITION VALUES (2800902, 'SANSV2-REQUETE-2800902');
-        INSERT INTO v2.ACTE_DEPOSE VALUES (2800903, @acte, '1', 1, @taille, NULL, 0);
+        INSERT INTO rcs.CategorieDepot (Code) VALUES ('A');
+        INSERT INTO rcs.TypeActe (Code) VALUES ('ACTE');
+        SET IDENTITY_INSERT rcs.Depot ON;
+        INSERT INTO rcs.Depot (Id, NumeroDepot, DateDepot, CategorieDepot) VALUES (2800904, '2026/000001', '20260115', 'A');
+        SET IDENTITY_INSERT rcs.Depot OFF;
+        SET IDENTITY_INSERT rcs.ActeDepose ON;
+        INSERT INTO rcs.ActeDepose (Id, IdDepot, Ordre, TypeActe, GuidDocument, EtatInpi, EstCommandable, TailleDocument, AvecPageGarde)
+            VALUES (2800903, 2800904, 1, 'ACTE', @acte, '1', 1, @taille, 0);
+        SET IDENTITY_INSERT rcs.ActeDepose OFF;
         """, ("@g", Greffe), ("@b", vcs.InitialCatalog), ("@s", vcs.DataSource), ("@u", vcs.UserID), ("@p", Crypter(vcs.Password)),
         ("@ordonnance", ordonnance), ("@nonRepris", nonRepris), ("@requete", requete), ("@acte", acteDepot), ("@taille", (long)documents[2].Octets.Length));
     var exportDepot = Path.Combine(Path.GetTempPath(), $"sansv2-depot-{Guid.NewGuid():N}");

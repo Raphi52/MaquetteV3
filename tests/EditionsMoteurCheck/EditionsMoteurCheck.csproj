@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="../Communs/LiensDuJeu.cs" />
     <Compile Include="MaquetteBanc.cs" />
     <Compile Include="../Communs/ImportReferentiels.cs" />
     <None Include="Maquettes/3801_CERT_FAILLITE.docx" CopyToOutputDirectory="PreserveNewest" />

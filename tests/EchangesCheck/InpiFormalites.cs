@@ -176,7 +176,7 @@ internal static partial class BancDemat
             var fichier = Directory.GetFiles(pieces, doc.Fichier, SearchOption.AllDirectories).Single();
             exiger((await File.ReadAllBytesAsync(fichier)).SequenceEqual(attendu.ToArray()), "PDF reçu et relu octet pour octet");
         }
-        exiger(await Nombre("v2.AVISIR") == 1 && await Nombre("rec.ActionRegistre") == 1 &&
+        exiger(await Nombre("v2.AVISIR") == 1 && await Nombre("rcs.Action") == 1 &&
             (decimal)(await Scalaire(cn, "SELECT AFFRE_INPI_MONTANT_TTC FROM v2.AFFAIRE"))! == 6.51m, "AVISIR, action RCS et panier TTC en euros");
         await Deposer(501, creation);
         exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 0, "Même ZIP sans création ni régularisation");
@@ -286,8 +286,7 @@ internal static partial class BancDemat
     }
 
     private static Task DossierAsync(string cn, string siren) => Sql(cn, """
-        INSERT INTO rec.DossierRcs(TypeRcs,NumeroGestion,Siren,DateImmatriculation,MotifImmatriculation,ProvisoirementSans,
-            CompteurMaj,DateMaj,EtatDossier,EtatInfo,InscritRegistreMetiers,ModificationInterne,SirenProvisoire,Accre,AutoEntrepreneur,Eirl,AutoEntrepreneurRegularise)
-        VALUES ('B1','2025B00001',@s,'20250101','1',0,0,'20250101','1','1',0,0,0,0,0,0,0)
+        INSERT INTO rcs.Dossier (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+        VALUES ('B1','2025B00001',@s,'20250101','1',0,'20250101','1',0,0,0,0,0)
         """, ("@s", siren));
 }

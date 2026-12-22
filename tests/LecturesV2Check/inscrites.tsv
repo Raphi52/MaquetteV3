@@ -1,0 +1,213 @@
+Fichier	Table	Nombre	Commit	Note
+Contrats/Socle/EnvoiDocuments.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
+Serveur/Socle/Accueil/AlertesDesAgents.cs	ALERTE_UTILISATEUR	1	95605c6b	À REPRENDRE : table non reprise au modèle cible (« archive »), et la V3 l'écrit : lui donner sa table neuve
+Serveur/Socle/Accueil/ChiffresDuGreffe.cs	DEMANDE	1	95605c6b	
+Serveur/Socle/Accueil/ChiffresDuGreffe.cs	LIGNE_RAPP_GENE	1	95605c6b	
+Serveur/Socle/Affaires/LectureAffaires.cs	AFFAIRE	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	ARTICLE_UTILISE	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	DEMANDE	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	ENCAISSEMENT	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	EXPRIMER	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	FACTURE	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	INSTANCE	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	PROCEDURE_COLLECTIVE	1	fe9825c5	
+Serveur/Socle/Affaires/LectureAffaires.cs	VENTILATION	1	fe9825c5	
+Serveur/Socle/Affaires/RattachementAffaire.cs	AFFAIRE	1	fe9825c5	
+Serveur/Socle/Affaires/RattachementAffaire.cs	ARTICLE_UTILISE	1	fe9825c5	
+Serveur/Socle/Affaires/RattachementAffaire.cs	DEMANDE	1	fe9825c5	
+Serveur/Socle/Affaires/RattachementAffaire.cs	VENTILATION	1	fe9825c5	
+Serveur/Socle/Arrivees/PlisArrivee.cs	AFFAIRE	1	2c9928e2	
+Serveur/Socle/Arrivees/PlisArrivee.cs	ARRIVEE	1	2c9928e2	
+Serveur/Socle/Arrivees/PlisArrivee.cs	DEMANDE	1	2c9928e2	
+Serveur/Socle/Arrivees/PlisArrivee.cs	DEMAT_DAS	1	2c9928e2	
+Serveur/Socle/Arrivees/PlisArrivee.cs	DEMAT_LIASSE_CFE	1	2c9928e2	
+Serveur/Socle/Arrivees/PlisArrivee.cs	MODE_ARRIVEE	1	2c9928e2	
+Serveur/Socle/Arrivees/PlisArrivee.cs	PARAMETRAGE	1	2c9928e2	À REPRENDRE : le domaine est au modèle cible, lire soc.Reglage
+Serveur/Socle/Arrivees/RegistreArrivees.cs	GED_RIG	1	2c9928e2	
+Serveur/Socle/Arrivees/RegistreArrivees.cs	MAQUETTE	1	2c9928e2	
+Serveur/Socle/Chronologique/LettresAFacturer.cs	DEMANDE	1	c6eb09d9	
+Serveur/Socle/Chronologique/LettresAFacturer.cs	RECLAMATION_REFUS_A_FACTURER	1	c6eb09d9	
+Serveur/Socle/Chronologique/RegistreChronologique.cs	GED_RIG	1	c6eb09d9	
+Serveur/Socle/Chronologique/RegistreChronologique.cs	MAQUETTE	1	c6eb09d9	
+Serveur/Socle/Chronologique/RegistreChronologique.cs	REGISTRE_AUTHENTIQUE	1	c6eb09d9	
+Serveur/Socle/Comptes/PostesAgents.cs	DEMANDE	1	0188c0fe	
+Serveur/Socle/Comptes/PostesAgents.cs	SCANNER	1	0188c0fe	
+Serveur/Socle/Comptes/ScannersGreffe.cs	SCANNER	1	0188c0fe	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	COURRIER_JUDICIAIRE	1	a89bb706	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	DEMANDE	1	f1da50b8	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	DEMANDE_EDITION	1	f1da50b8	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	GED_RIG	1	a89bb706	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	INSTANCE	1	a89bb706	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	MAQUETTE	1	a89bb706	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	PARAMETRE_EDITION	1	a89bb706	
+Serveur/Socle/Courriers/CourriersDuDossier.cs	PROCEDURE_COLLECTIVE	1	a89bb706	
+Serveur/Socle/Courriers/EtiquettesDuGreffe.cs	INSTANCE	1	a89bb706	
+Serveur/Socle/Courriers/EtiquettesDuGreffe.cs	MANDATAIRE	1	a89bb706	
+Serveur/Socle/Courriers/EtiquettesDuGreffe.cs	MODE_PRESENTATION	1	a89bb706	
+Serveur/Socle/Courriers/EtiquettesDuGreffe.cs	PARTIE	1	a89bb706	
+Serveur/Socle/Courriers/ExtracteursCourriers.cs	INSTANCE	1	a89bb706	
+Serveur/Socle/Demandes/DemandesDuGreffe.cs	AFFAIRE	1	fe9825c5	
+Serveur/Socle/Demandes/DemandesDuGreffe.cs	DEMANDE	1	fe9825c5	
+Serveur/Socle/Demandes/GestesDemande.cs	AFFAIRE	1	cfbaa5d3	
+Serveur/Socle/Demandes/GestesDemande.cs	DEMANDE	1	cfbaa5d3	
+Serveur/Socle/Demandes/GestesDemande.cs	LIGNE_RAPP_GENE	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	DEMANDE	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_CFEC_AJMJ	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_DAS	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_DCA	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_LIASSE_CFE	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	ENCAISSEMENT	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	ETAT_DEMANDE	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	LIGNE_RAPP_GENE	1	cfbaa5d3	
+Serveur/Socle/Demandes/LectureDemande.cs	VENTILATION	1	cfbaa5d3	
+Serveur/Socle/EcransGeneres/CreationV2.cs	CHEF_DEMANDE	1	e67b938f	
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	DECISION_JUDICIAIRE	1	e67b938f	
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	INSTANCE	1	e67b938f	
+Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs	DOSSIER_DEMANDE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurInjonctionsBeneficiaires.cs	TYPE_DECISION	1	95359899	
+Serveur/Socle/EcransGeneres/LecteurInjonctionsComptesAnnuels.cs	TYPE_DECISION	1	95359899	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	CODE_AFFAIRE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	CREANCE_TRANSITOIRE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	DECISION_JUDICIAIRE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	DEMANDE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	DOSSIER_DEMANDE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	INSTANCE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	JUGE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	NATURE_AFFAIRE	1	2762c94e	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	PARTIE	1	e67b938f	
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesJugeCommissaire.cs	PROCEDURE_COLLECTIVE	1	e67b938f	
+Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	DECISION_JUDICIAIRE	1	95359899	
+Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	DEMANDE	1	95359899	
+Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	DOSSIER_DEMANDE	1	95359899	
+Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	FACTURE	1	95359899	
+Serveur/Socle/EcransGeneres/OrdonnancesPresidentV2.cs	INSTANCE	1	95359899	
+Serveur/Socle/EcransGeneres/PiecesNumerisees.cs	GED_RIG	1	d00eac77	
+Serveur/Socle/Editions/DonneesEdition.cs	GED_RIG	1	5e62f6ae	
+Serveur/Socle/Editions/DonneesEdition.cs	MAQUETTE	1	5e62f6ae	
+Serveur/Socle/Editions/DonneesEdition.cs	PARAM_EDITIONS	1	5e62f6ae	
+Serveur/Socle/Editions/ExtracteursEdition.cs	CODE_CLOTURE	1	5e62f6ae	
+Serveur/Socle/Editions/ExtracteursEdition.cs	CODE_SOLUTION	1	5e62f6ae	
+Serveur/Socle/Editions/ExtracteursEdition.cs	PROCEDURE_COLLECTIVE	1	5e62f6ae	
+Serveur/Socle/Editions/ExtracteursEdition.cs	TYPE_PC	1	5e62f6ae	
+Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE	1	5e62f6ae	
+Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE_EDITION	1	5e62f6ae	
+Serveur/Socle/Editions/MoteurEditions.cs	GED_RIG	1	5e62f6ae	
+Serveur/Socle/Editions/ProductionV3.cs	DEMANDE_EDITION	1	58059fb3	
+Serveur/Socle/Editions/ProductionV3.cs	GED_RIG	1	58059fb3	
+Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs	DEMANDE_EDITION	1	d6989d61	
+Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs	DEMANDE_EDITION_EMAIL	1	d6989d61	
+Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs	DEMANDE_EDITION_SUPPRIMEE	1	d6989d61	
+Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs	GED_RIG	1	d6989d61	
+Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE	1	d6989d61	
+Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE_EDITION	1	d6989d61	
+Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE_EDITION_EMAIL	1	d6989d61	
+Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE_EDITION_SUPPRIMEE	1	d6989d61	
+Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	GED_RIG	1	d6989d61	
+Serveur/Socle/Entreprises/GestesEntreprises.cs	(dynamique)	1	0188c0fe	
+Serveur/Socle/Entreprises/GestesEntreprises.cs	AVOIR_INSCRIPTION	1	0188c0fe	
+Serveur/Socle/Entreprises/GestesEntreprises.cs	DEBITEUR_END	1	0188c0fe	
+Serveur/Socle/Entreprises/LectureEntreprises.cs	(dynamique)	2	0188c0fe	
+Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	DEMANDE_EDITION	1	97ef877f	
+Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	GED_RIG	1	97ef877f	
+Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION	1	97ef877f	
+Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	(dynamique)	3	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	ARTICLE_UTILISE	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	BORDEREAU	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EMAIL	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_AJMJ	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_DAS	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_DCA	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_LIASSE_CFE	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_NOTIF	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_RSM	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	EVENEMENT_ATTENDU	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	EVENEMENT_ATTENDU_DETAIL	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	FACTURE	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	GED_RIG	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	INFO_DESTINATAIRE	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	LIGNE_EDITION	1	e67579a7	
+Serveur/Socle/Exploitation/PurgeDemandes.cs	VENTILATION	1	e67579a7	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	DECISION_JUDICIAIRE	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	DEMANDE_EDITION_EMAIL	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	GED_RIG	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	INSTANCE	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	MESURE	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	PREVENTION	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	PROCEDURE_COLLECTIVE	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	TYPE_DECISION	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	VIDIGED_DJ	1	ec428ec6	
+Serveur/Socle/Ged/ClasseurJudiciaire.cs	VIDIGED_INDEX	1	ec428ec6	
+Serveur/Socle/Ged/ControleStockage.cs	GED_RIG	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	DEMANDE_EDITION	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	GED_RIG	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	INSTANCE	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	MESURE	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	PREVENTION	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	PROCEDURE_COLLECTIVE	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	VIDIGED_HISTO	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	VIDIGED_INDEX	1	ec428ec6	
+Serveur/Socle/Ged/GedGreffe.cs	VIDIGED_PARAMETRAGE	1	ec428ec6	
+Serveur/Socle/Impression/DeclarationsImprimantes.cs	DEMANDE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/DeclarationsImprimantes.cs	GROUPE_IMPRESSION	1	3fb8b385	
+Serveur/Socle/Impression/DeclarationsImprimantes.cs	IMPRIMANTE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/DeclarationsImprimantes.cs	IMPRIMANTE_PS	1	3fb8b385	
+Serveur/Socle/Impression/DeclarationsImprimantes.cs	LOT	1	3fb8b385	
+Serveur/Socle/Impression/DeclarationsImprimantes.cs	TAG_POSTSCRIPT	1	3fb8b385	
+Serveur/Socle/Impression/FilesDifferees.cs	DEMANDE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/FilesDifferees.cs	GROUPE_IMPRESSION	1	3fb8b385	
+Serveur/Socle/Impression/FilesDifferees.cs	IMPRIMANTE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/FilesDifferees.cs	LOT	1	3fb8b385	
+Serveur/Socle/Impression/ImprimeurGroupes.cs	DEMANDE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/ImprimeurGroupes.cs	GED_RIG	1	3fb8b385	
+Serveur/Socle/Impression/ImprimeurGroupes.cs	GROUPE_IMPRESSION	1	3fb8b385	
+Serveur/Socle/Impression/ImprimeurGroupes.cs	IMPRIMANTE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/LotsEtGroupes.cs	DEMANDE_EDITION	1	3fb8b385	
+Serveur/Socle/Impression/LotsEtGroupes.cs	GROUPE_IMPRESSION	1	3fb8b385	
+Serveur/Socle/Impression/LotsEtGroupes.cs	LOT	1	3fb8b385	
+Serveur/Socle/Impression/RetenuesPaperCut.cs	IMPRIMANTE_EDITION	1	3fb8b385	
+Serveur/Socle/Recommandes/BordereauxRecommandes.cs	DEMANDE_EDITION	1	f1f92e18	
+Serveur/Socle/Recommandes/BordereauxRecommandes.cs	LRAR_INFOS	1	f1f92e18	
+Serveur/Socle/Recommandes/CourriersRevenus.cs	DEMANDE	1	f1f92e18	
+Serveur/Socle/Recommandes/CourriersRevenus.cs	DEMANDE_EDITION	1	f1f92e18	
+Serveur/Socle/Recommandes/CourriersRevenus.cs	MODELE_PROCESSUS	1	f1f92e18	
+Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE	1	f1f92e18	
+Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE_EDITION	1	f1f92e18	
+Serveur/Socle/Recommandes/LettresRecommandees.cs	LRAR_INFOS	1	f1f92e18	
+Serveur/Socle/Recommandes/LettresRecommandees.cs	PARAM_LRAR_INFOS	1	f1f92e18	
+Serveur/Socle/References/ReferencesCommunes.cs	(dynamique)	3	ffdb7776	
+Serveur/Socle/References/ReferencesCommunes.cs	COMMUNE	1	ffdb7776	À REPRENDRE : le domaine est au modèle cible, lire ref.Commune (une base neuve n'a plus v2.COMMUNE)
+Serveur/Socle/References/TenueReferences.cs	(dynamique)	4	ffdb7776	
+Serveur/Socle/References/TenueReferences.cs	PC_ETAT	1	ffdb7776	
+Serveur/Socle/Reglages/DescriptionGreffe.cs	NATURE_AFFAIRE	1	24255910	
+Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910	
+Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	
+Serveur/Socle/EcransGeneres/EcrivainPublicitesEnAttente.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	EVENEMENT_PROCEDURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	TYPE_DECISION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	AFFAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	CODE_ACTE_PROCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	CODE_AFFAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	CODE_EVENEMENT_RCS	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DECISION_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMANDE_EDITION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMAT_ORIGINE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DOSSIER_DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DOSSIER_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	EVENEMENT_PROCEDURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	FACTURE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	INSTANCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	PARAMETRAGE_OP_RCS	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	TYPE_DECISION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	DECISION_JUDICIAIRE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	DEMANDE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	INSTANCE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
+Serveur/Socle/EcransGeneres/LecteurOrdonnancesPresident.cs	PARTIE	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience

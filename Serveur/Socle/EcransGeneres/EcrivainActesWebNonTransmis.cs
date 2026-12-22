@@ -104,7 +104,7 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
         if (nom == EnvoyerVged) return Vged(a);
 
         // _tsmiAnnuler_Click, l. 104-106.
-        await geste.EcrireAsync("UPDATE v2.ACTE_DEPOSE SET ACTDP_CMDWEB_FLUX_ID = NULL WHERE ACTDP_ID_ACDPS = @id", ct, new SqlParameter("@id", a.Id));
+        await geste.EcrireAsync("UPDATE rcs.ActeDepose SET IdFluxCommandeWeb = NULL WHERE Id = @id", ct, new SqlParameter("@id", a.Id));
         return IssueGeste.Ecrit(
             $"Commande web de l'acte du dépôt {a.Depot} annulée : l'acte quitte la liste. Le flux EDI n° {a.Flux.ToString(CultureInfo.InvariantCulture)} " +
             "(base EDI du greffe, hors de la V3) n'est pas annulé d'ici, ni le refus de la commande envoyé à Infogreffe.",
@@ -166,12 +166,12 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
     private static async Task<Acte?> LireAsync(GesteEnCours geste, int id, bool verrou, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT ad.ACTDP_ID_ACDPS, ad.ACTDP_CMDWEB_FLUX_ID, p.DPTRC_NUM_DEPOT, s.NumeroGestion, s.Id AS IdDossier
-            FROM v2.ACTE_DEPOSE AS ad{(verrou ? " WITH (UPDLOCK)" : "")}
-            JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = ad.ACTDP_ID_DPTRC
-            OUTER APPLY (SELECT TOP (1) d.Id, d.NumeroGestion FROM rec.ActionRegistre AS a JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
-                         WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-            WHERE ad.ACTDP_ID_ACDPS = @id AND ad.ACTDP_CMDWEB_FLUX_ID IS NOT NULL AND ad.ACTDP_GUID_VIDIGED IS NULL
+            SELECT ad.Id AS ACTDP_ID_ACDPS, ad.IdFluxCommandeWeb AS ACTDP_CMDWEB_FLUX_ID, p.NumeroDepot AS DPTRC_NUM_DEPOT, s.NumeroGestion, s.Id AS IdDossier
+            FROM rcs.ActeDepose AS ad{(verrou ? " WITH (UPDLOCK)" : "")}
+            JOIN rcs.Depot AS p ON p.Id = ad.IdDepot
+            OUTER APPLY (SELECT TOP (1) d.Id, d.NumeroGestion FROM rcs.Action AS a JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
+                         WHERE a.IdDepot = p.Id ORDER BY a.Id) AS s
+            WHERE ad.Id = @id AND ad.IdFluxCommandeWeb IS NOT NULL AND ad.GuidDocument IS NULL
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Acte(id, Convert.ToInt32(r["ACTDP_CMDWEB_FLUX_ID"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DPTRC_NUM_DEPOT"),

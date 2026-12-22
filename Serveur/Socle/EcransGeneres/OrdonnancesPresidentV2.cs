@@ -96,7 +96,7 @@ internal static class OrdonnancesPresidentV2
         FROM (SELECT r.IdInstance, a.IdDossier, ROW_NUMBER() OVER (PARTITION BY r.IdInstance ORDER BY r.Id DESC) AS Rang
               FROM rcs.Relance AS r
               JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence AND g.NatureDiligence = '{nature}'
-              JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
+              JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
               WHERE r.TypeRelance = '{relance}' AND r.IdInstance IS NOT NULL) AS inj
         JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = inj.IdInstance
         CROSS APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE AS d

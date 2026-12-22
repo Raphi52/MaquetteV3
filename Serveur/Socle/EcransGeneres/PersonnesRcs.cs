@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3Desktop;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -74,11 +75,11 @@ internal static class PersonnesRcs
     public static async Task ChangerDossierAsync(GesteEnCours geste, int idDossier, Dictionary<string, object?> changements, CancellationToken ct)
     {
         int? identite = null;
-        await using (var r = await geste.LireAsync("SELECT i.Id FROM rec.DossierRcs AS d JOIN rcs.Identite AS i ON i.Id = d.IdEntreprise WHERE d.Id = @d", ct, new SqlParameter("@d", idDossier)))
+        await using (var r = await geste.LireAsync("SELECT i.Id FROM rcs.Dossier AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Id = @d", ct, new SqlParameter("@d", idDossier)))
             if (await r.ReadAsync(ct)) identite = r.GetInt32(0);
         if (identite is not { } ancienne) return;
         var nouvelle = await ChangerAsync(geste, ancienne, changements, ct);
-        await geste.EcrireAsync("UPDATE rec.DossierRcs SET IdEntreprise = @i WHERE Id = @d", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@d", idDossier));
+        await geste.EcrireAsync("UPDATE rcs.Dossier SET IdIdentite = @i WHERE Id = @d", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@d", idDossier));
     }
 
     private static async Task<int> AjouterAsync(GesteEnCours geste, int personne, Dictionary<string, object?> valeurs, CancellationToken ct)
@@ -86,6 +87,76 @@ internal static class PersonnesRcs
         await geste.EcrireAsync("UPDATE rcs.Identite SET EstCourante = 0 WHERE IdPersonne = @p AND EstCourante = 1", ct, new SqlParameter("@p", personne));
         return await geste.InsererAsync("rcs.Identite", "Id",
             new Dictionary<string, object?>(valeurs) { ["IdPersonne"] = personne, ["DepuisLe"] = geste.Maintenant.Date, ["EstCourante"] = true }, ct);
+    }
+
+    // ---------------------------------------------------------------- rapprocher, dissocier, corriger (TRA-015 ; Entreprises/GestesEntreprises.cs)
+
+    /// <summary>
+    /// L'agent a RECONNU deux fois la meme personne : <paramref name="disparue"/> rejoint <paramref name="gardee"/> (deux identites, une de chaque). Les noms de la
+    /// disparue restent, plus aucun n'est courant : un acte passe se lit toujours sous le nom de sa date. Seule sa ligne de rcs.Personne s'efface.
+    /// </summary>
+    public static async Task ReunirAsync(SqlConnection cn, SqlTransaction tx, int disparue, int gardee, CancellationToken ct)
+        => await JouerAsync(cn, tx, $"""
+            DECLARE @p int = (SELECT IdPersonne FROM rcs.Identite WHERE Id = @disparue), @g int = (SELECT IdPersonne FROM rcs.Identite WHERE Id = @gardee);
+            UPDATE rcs.Identite SET IdPersonne = @g, EstCourante = 0 WHERE IdPersonne = @p;
+            DELETE FROM rcs.Personne WHERE Id = @p;
+            -- Deux fiches au meme SIREN : une seule le portait. S'il est parti avec la disparue, la gardee, qui le declare aussi, le prend.
+            {PrendreSonSiren}
+            SELECT @g;
+            """, ct, new SqlParameter("@disparue", disparue), new SqlParameter("@gardee", gardee));
+
+    /// <summary>L'agent a vu DEUX personnes dans une : une personne neuve, au nom et a l'adresse de <paramref name="idIdentite"/> avec
+    /// <paramref name="changements"/> ; <paramref name="nature"/> null : la meme. Elle prend le SIREN s'il est libre. Rend l'identifiant de son identite.</summary>
+    public static async Task<int> DetacherAsync(SqlConnection cn, SqlTransaction tx, int idIdentite, string? nature, Dictionary<string, object?> changements, DateTime jour,
+                                                CancellationToken ct)
+        => await JouerAsync(cn, tx, $"""
+            DECLARE @g int;
+            INSERT INTO rcs.Personne (Nature) SELECT ISNULL(@nature, p.Nature) FROM rcs.Identite AS i JOIN rcs.Personne AS p ON p.Id = i.IdPersonne WHERE i.Id = @id;
+            SET @g = CAST(SCOPE_IDENTITY() AS int);
+            {Copier(changements)}
+            {PrendreSonSiren}
+            SELECT @nouvelle;
+            """, ct, [new("@id", idIdentite), new("@nature", (object?)nature ?? DBNull.Value), new("@jour", jour.Date), .. Parametres(changements)]);
+
+    /// <summary>La personne de <paramref name="idIdentite"/> est CORRIGEE : une identite de plus, courante, avec <paramref name="changements"/> ; tous ses dossiers
+    /// la visent, les actes passes gardent celle de leur date. Son SIREN suit celui qu'elle declare. Rend l'identifiant de la nouvelle identite.</summary>
+    public static async Task<int> CorrigerAsync(SqlConnection cn, SqlTransaction tx, int idIdentite, string nature, Dictionary<string, object?> changements, DateTime jour,
+                                                CancellationToken ct)
+        => await JouerAsync(cn, tx, $"""
+            DECLARE @g int = (SELECT IdPersonne FROM rcs.Identite WHERE Id = @id);
+            UPDATE rcs.Personne SET Nature = @nature WHERE Id = @g AND Nature <> @nature;
+            UPDATE rcs.Identite SET EstCourante = 0 WHERE IdPersonne = @g AND EstCourante = 1;
+            {Copier(changements)}
+            UPDATE rcs.Dossier SET IdIdentite = @nouvelle WHERE IdIdentite IN (SELECT Id FROM rcs.Identite WHERE IdPersonne = @g AND Id <> @nouvelle);
+            -- Un SIREN corrige : l'ancien n'est plus le sien. Un SIREN que l'agent n'a pas touche ne change rien.
+            UPDATE p SET Siren = NULL FROM rcs.Personne AS p JOIN rcs.Identite AS a ON a.Id = @id JOIN rcs.Identite AS n ON n.Id = @nouvelle
+            WHERE p.Id = @g AND ISNULL(a.SirenDeclare, '') <> ISNULL(n.SirenDeclare, '');
+            {PrendreSonSiren}
+            SELECT @nouvelle;
+            """, ct, [new("@id", idIdentite), new("@nature", nature), new("@jour", jour.Date), .. Parametres(changements)]);
+
+    /// <summary>« @nouvelle » : une identite courante de la personne « @g », copie de « @id » ou les colonnes changees prennent leur parametre.</summary>
+    private static string Copier(Dictionary<string, object?> changements)
+        => $"""
+            INSERT INTO rcs.Identite (IdPersonne, DepuisLe, EstCourante, {string.Join(", ", Colonnes)})
+            SELECT @g, @jour, 1, {string.Join(", ", Colonnes.Select(c => changements.ContainsKey(c) ? "@" + c : c))} FROM rcs.Identite WHERE Id = @id;
+            DECLARE @nouvelle int = CAST(SCOPE_IDENTITY() AS int);
+            """;
+
+    private static IEnumerable<SqlParameter> Parametres(Dictionary<string, object?> changements)
+        => changements.Select(c => new SqlParameter("@" + c.Key, c.Value ?? DBNull.Value));
+
+    /// <summary>La personne « @g » prend le SIREN de son identite courante, s'il est juste et que nul autre ne le porte.</summary>
+    private static readonly string PrendreSonSiren = $"""
+            UPDATE p SET Siren = i.SirenDeclare FROM rcs.Personne AS p JOIN rcs.Identite AS i ON i.IdPersonne = p.Id AND i.EstCourante = 1
+            WHERE p.Id = @g AND p.Siren IS NULL AND {ReglesPersonnes.Valide("i.SirenDeclare")} AND NOT EXISTS (SELECT 1 FROM rcs.Personne AS q WHERE q.Siren = i.SirenDeclare);
+            """;
+
+    private static async Task<int> JouerAsync(SqlConnection cn, SqlTransaction tx, string sql, CancellationToken ct, params SqlParameter[] parametres)
+    {
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.AddRange(parametres);
+        return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
     /// <summary>Un type de voie tape hors de la liste : le refus a montrer, null s'il y est (ou s'il est vide). RIG v2 l'acceptait ; une adresse de la V3 ne peut

@@ -29,9 +29,6 @@ IF COL_LENGTH('v2.LRAR_INFOS', 'LRARI_SLN_CITATION') IS NULL ALTER TABLE v2.LRAR
 IF OBJECT_ID(N'v2.PARAM_LRAR_INFOS') IS NULL
     CREATE TABLE v2.PARAM_LRAR_INFOS (PRMLI_CODE varchar(20) NOT NULL PRIMARY KEY, PRMLI_LIBELLE varchar(50) NULL,
         PRMLI_A_GERER bit NOT NULL);
-IF OBJECT_ID(N'v2.EXERCICE') IS NULL
-    CREATE TABLE v2.EXERCICE (EXRCC_ID_EXRCC int NOT NULL PRIMARY KEY, EXRCC_DATE_CLOTURE datetime NOT NULL);
-IF COL_LENGTH('v2.EXERCICE', 'EXRCC_ID_DLGRC') IS NULL ALTER TABLE v2.EXERCICE ADD EXRCC_ID_DLGRC int NULL;
 
 -- Les modalites de retour lues (libelles de RIG_DEV, les memes que PROC_RETOURLRAR.sql, qui les insere aussi sous condition).
 INSERT INTO v2.PARAM_LRAR_INFOS (PRMLI_CODE, PRMLI_LIBELLE, PRMLI_A_GERER)
@@ -54,16 +51,14 @@ SET IDENTITY_INSERT rcs.Personne OFF;
 SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1706731, 1706731, '517067310', NULL, N'CONVOC SANS RETOUR SA');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
-VALUES (1706731, 1706731, 'B1', '2001B17631', '517067310', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1706721, 1706731, NULL, 'CONVOC', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+VALUES (1706731, 1706731, 'B1', '2001B17631', '517067310', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1706721, 1706731, NULL, 'CONVOC', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
     (1706011, ''2026J17601'', ''CONVOC A CITER SARL''), (1706012, ''2026J17602'', ''CONVOC CITEE SAS''),
@@ -231,17 +226,15 @@ SET IDENTITY_INSERT rcs.Identite ON;
 INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
     (1706732, 1706732, '517067320', NULL, N'CITATION FACTUREE SAS'), (1706733, 1706733, '517067330', NULL, N'CITATION SANS DIRIGEANT SAS');
 SET IDENTITY_INSERT rcs.Identite OFF;
-SET IDENTITY_INSERT rec.DossierRcs ON;
-INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-    ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-    SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
-    (1706732, 1706732, 'B1', '2001B17632', '517067320', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0),
-    (1706733, 1706733, 'B1', '2001B17633', '517067330', '20010101', 'C', 0, 0, '20010101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0);
-SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.ActionRegistre ON;
-INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-    (1706722, 1706732, NULL, 'CONVOC', 'C', 'V', 0), (1706723, 1706733, NULL, 'CONVOC', 'C', 'V', 0);
-SET IDENTITY_INSERT rec.ActionRegistre OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (1706732, 1706732, 'B1', '2001B17632', '517067320', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0),
+    (1706733, 1706733, 'B1', '2001B17633', '517067330', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+SET IDENTITY_INSERT rcs.Action ON;
+INSERT INTO rcs.Action (Id, IdDossier, IdDepot, CodeProcessus, EtatAction) VALUES
+    (1706722, 1706732, NULL, 'CONVOC', '2'), (1706723, 1706733, NULL, 'CONVOC', '2');
+SET IDENTITY_INSERT rcs.Action OFF;
 EXEC sp_executesql N'
 INSERT INTO v2.AFFAIRE (AFFRE_ID_AFFRE, AFFRE_DATE_CREATION) VALUES (1706951, ''20260227''), (1706952, ''20260227''), (1706953, ''20260227'');
 INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_ID_AFFRE, INSTN_DATE_SAISINE_GREFFE, INSTN_NATURE_AFFAIRE,

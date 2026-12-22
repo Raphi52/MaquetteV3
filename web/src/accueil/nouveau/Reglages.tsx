@@ -49,7 +49,16 @@ const ATTENTE_ESSAI = 180
  *  (rig-nouvel-accueil.css), et l'accueil comme les onglets le portent ; un clic le garde. */
 function ChoixIcones({ icones, essai, essayer, geste }: { icones: string, essai: string | null, essayer: (jeu: string | null) => void, geste: GesteAccueil }) {
   const attente = useRef(0)
+  // La boite a outils ouvre ce panneau SOUS la souris : tant qu'elle n'a pas bouge, le jeu qui se trouve la n'est pas vise
+  // (l'essai cacherait les themes des l'ouverture). Le navigateur annonce une entree sans mouvement, jamais un pointermove.
+  const bouge = useRef(false)
+  useEffect(() => {
+    const noter = () => { bouge.current = true }
+    document.addEventListener('pointermove', noter, { once: true, capture: true })
+    return () => document.removeEventListener('pointermove', noter, true)
+  }, [])
   const viser = (jeu: string | null) => {
+    if (!bouge.current) return
     clearTimeout(attente.current)
     if (jeu === null || essai !== null) essayer(jeu)
     else attente.current = window.setTimeout(essayer, ATTENTE_ESSAI, jeu)
@@ -106,9 +115,9 @@ function JaugeTextes({ taille, changer }: { taille: number, changer: (taille: nu
 }
 
 const MATIERES: [MatierePanneaux, string, string][] = [
-  ['theme', 'Selon le thème', 'Les panneaux du thème choisi'],
+  ['theme', 'Selon le thème', 'Panneaux foncés, à la teinte du thème choisi'],
   ['clair', 'Clair', 'Panneaux clairs, quel que soit le thème'],
-  ['sombre', 'Sombre', 'Panneaux sombres, quel que soit le thème'],
+  ['sombre', 'Sombre', 'Panneaux noirs, quel que soit le thème'],
   ['verre', 'Verre', 'Panneaux translucides : le fond se devine dessous'],
 ]
 
@@ -154,7 +163,7 @@ export function Reglages({ panneau, taille, changerTaille, icones, essai, essaye
     <>
       {/* Voile transparent plein ecran : un clic AILLEURS ferme le panneau. */}
       <div className="rig-voile-clic" onClick={() => geste('fermerPanneauTuiles')} onMouseDown={arreter}></div>
-      <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Réglages de l'accueil" onMouseDown={arreter}>
+      <div className="rig-tuiles-panneau rig-panneau" role="dialog" aria-label="Apparence" onMouseDown={arreter}>
         <ApercusThemes panneau={panneau} geste={geste} />
         <ChoixIcones icones={icones} essai={essai} essayer={essayer} geste={geste} />
         <div className="na-options">

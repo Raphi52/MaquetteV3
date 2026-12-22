@@ -930,7 +930,7 @@ internal static class FacturationV2
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(RTRIM(e.Civilite), ''), RTRIM(e.Denomination), RTRIM(e.Patronyme), RTRIM(e.Prenom), e.IdAdresse
             FROM rcs.Identite AS e
-            WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @e)" : "(SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @e)")}
+            WHERE e.Id = {(entite.EstDossier ? "(SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @e)" : "(SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @e)")}
             """, ct, new SqlParameter("@e", entite.Id)))
         {
             if (!await r.ReadAsync(ct) || r.IsDBNull(4)) return null;
@@ -1803,7 +1803,7 @@ internal static class FacturationV2
     internal static async Task<(string Civilite, string Nom)?> NomEntrepriseAsync(GesteEnCours geste, int? dossier, int? nonInscrit, int? entreprise,
         CancellationToken ct)
     {
-        var condition = dossier is not null ? "e.Id = (SELECT d.IdEntreprise FROM rec.DossierRcs AS d WHERE d.Id = @x)"
+        var condition = dossier is not null ? "e.Id = (SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id = @x)"
             : nonInscrit is not null ? "e.Id = (SELECT n.NINSC_ID_RPRTR FROM v2.NON_INSCRIT AS n WHERE n.NINSC_ID_NINSC = @x)"
             : entreprise is not null ? "e.Id = @x" : null;
         if (condition is null) return null;

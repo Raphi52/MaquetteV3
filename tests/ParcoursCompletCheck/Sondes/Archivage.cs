@@ -31,9 +31,6 @@ public sealed class SondeArchivage : ISondeEcran
         IF COL_LENGTH('v2.ACTION_RCS_GED_ANNEXES', 'ACRGA_DATE_CREATION') IS NULL ALTER TABLE v2.ACTION_RCS_GED_ANNEXES ADD ACRGA_DATE_CREATION datetime NULL;
         IF COL_LENGTH('v2.ACTION_RCS_GED_ANNEXES', 'ACRGA_NOM_UTILISATEUR_CREATION') IS NULL
             ALTER TABLE v2.ACTION_RCS_GED_ANNEXES ADD ACRGA_NOM_UTILISATEUR_CREATION varchar(50) NULL;
-        IF OBJECT_ID(N'v2.INSCRIPTION_RCS') IS NULL
-            CREATE TABLE v2.INSCRIPTION_RCS (INSRC_ID_INSRC int NOT NULL PRIMARY KEY, INSRC_DATE_FORMALITE datetime NOT NULL);
-        IF COL_LENGTH('v2.INSCRIPTION_RCS', 'INSRC_DATE_FORMALITE') IS NULL ALTER TABLE v2.INSCRIPTION_RCS ADD INSRC_DATE_FORMALITE datetime NULL;
         IF OBJECT_ID(N'v2.PASSAGE_CFE') IS NULL
             CREATE TABLE v2.PASSAGE_CFE (PSSGC_ID_PSSCF int NOT NULL PRIMARY KEY, PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL);
         IF COL_LENGTH('v2.PASSAGE_CFE', 'PSSGC_VIDI_GUID_LIASSE') IS NULL ALTER TABLE v2.PASSAGE_CFE ADD PSSGC_VIDI_GUID_LIASSE uniqueidentifier NULL;
@@ -45,19 +42,19 @@ public sealed class SondeArchivage : ISondeEcran
         INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
             ({AEditer}, {AEditer}, NULL, NULL, N'SONDE ARCHIVAGE A NUMERISER'), ({Numerise}, {Numerise}, NULL, NULL, N'SONDE ARCHIVAGE NUMERISE');
         SET IDENTITY_INSERT rcs.Identite OFF;
-        SET IDENTITY_INSERT rec.DossierRcs ON;
-        INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
-            ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
-            SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise, DateRadiation) VALUES
-            ({AEditer}, {AEditer}, 'B1', '1989B41201', NULL, '19800101', 'C', 0, 0, '19890101', 'R', 'C', 0, 0, 0, 0, 0, 0, 0, '19890615'),
-            ({Numerise}, {Numerise}, 'B1', '1989B41202', NULL, '19850101', 'C', 0, 0, '19890101', 'R', 'C', 0, 0, 0, 0, 0, 0, 0, '19890701');
-        SET IDENTITY_INSERT rec.DossierRcs OFF;
-        INSERT INTO v2.INSCRIPTION_RCS (INSRC_ID_INSRC, INSRC_DATE_FORMALITE) VALUES (4100221, '19850301'), (4100222, '19850301');
+        SET IDENTITY_INSERT rcs.Dossier ON;
+        INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise, DateRadiation) VALUES
+            ({AEditer}, {AEditer}, 'B1', '1989B41201', NULL, '19800101', 'C', 0, '19890101', '5', 0, 0, 0, 0, 0, '19890615'),
+            ({Numerise}, {Numerise}, 'B1', '1989B41202', NULL, '19850101', 'C', 0, '19890101', '5', 0, 0, 0, 0, 0, '19890701');
+        SET IDENTITY_INSERT rcs.Dossier OFF;
+        SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
+        INSERT INTO rcs.InscriptionRegistre (Id, DateFormalite, NumeroChrono, TypeInscription) VALUES (4100221, '19850301', '0', 'M'), (4100222, '19850301', '0', 'M');
+        SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
         INSERT INTO v2.PASSAGE_CFE (PSSGC_ID_PSSCF, PSSGC_VIDI_GUID_LIASSE) VALUES (4100231, NULL), (4100232, NEWID());
-        SET IDENTITY_INSERT rec.ActionRegistre ON;
-        INSERT INTO rec.ActionRegistre (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
-            (4100211, {AEditer}, 4100221, 4100231, 'MODIF', 'C', 'V', 0), (4100212, {Numerise}, 4100222, 4100232, 'MODIF', 'C', 'V', 0);
-        SET IDENTITY_INSERT rec.ActionRegistre OFF;
+        SET IDENTITY_INSERT rcs.Action ON;
+        INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES
+            (4100211, {AEditer}, 4100221, 4100231, 'MODIF', '2'), (4100212, {Numerise}, 4100222, 4100232, 'MODIF', '2');
+        SET IDENTITY_INSERT rcs.Action OFF;
         """);
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)

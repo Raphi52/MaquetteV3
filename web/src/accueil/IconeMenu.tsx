@@ -108,6 +108,7 @@ const DESSINS = {
   'carte-bancaire': `<rect x='2' y='5' width='20' height='14' rx='2'/><path d='M2 10h20'/>`,
   'palais': `<path d='M3 22h18'/><path d='M6 18v-7'/><path d='M10 18v-7'/><path d='M14 18v-7'/><path d='M18 18v-7'/><path d='M12 2 20 7H4z'/>`,
   'curseurs': `<path d='M4 21v-7'/><path d='M4 10V3'/><path d='M12 21v-9'/><path d='M12 8V3'/><path d='M20 21v-5'/><path d='M20 12V3'/><path d='M2 14h4'/><path d='M10 8h4'/><path d='M18 16h4'/>`,
+  'palette': `<path d='M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'/><circle cx='6.8' cy='12.8' r='1.5'/><circle cx='8.6' cy='7.9' r='1.5'/><circle cx='13.4' cy='6.4' r='1.5'/><circle cx='17.4' cy='10.2' r='1.5'/>`,
   'cle': `<path d='m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4'/><path d='m21 2-9.6 9.6'/><circle cx='7.5' cy='15.5' r='5.5'/>`,
   'personne': `<circle cx='12' cy='8' r='5'/><path d='M20 21a8 8 0 0 0-16 0'/>`,
   'portefeuille': `<path d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1'/><path d='M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/>`,

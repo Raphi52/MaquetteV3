@@ -67,6 +67,16 @@ describe('le lisere et la couleur du dock', () => {
   })
 })
 
+// Demande du 22/12/2026 (conv-3101) : « le sombre ca doit etre noir ». Ni la teinte d'accent des widgets de nuit, ni le verre du
+// dock des tableaux ne doivent passer devant.
+it('en panneaux Sombre, les widgets, le dock, les menus et la recherche sont pleins, a leur surface seule', () => {
+  const noir = regles.find((r) => r.selecteurs.includes(':root[data-rig-panneaux="sombre"] .rig-na.rig-na--nuit :is(.na-w, .na-dock, .na-vide, .na-menu__liste)'))
+  expect(noir?.selecteurs).toContain(':root[data-rig-panneaux="sombre"] .rig-na.rig-na--nuit .na-tete .rig-recherche--fixe')
+  expect(noir?.selecteurs).toContain(':root[data-rig-panneaux="sombre"] .rig-na.rig-na--nuit .na-tete .rig-recherche--fixe::before')
+  expect(noir?.corps).toContain('background: var(--na-surface);')
+  expect(noir?.corps).toContain('backdrop-filter: none;')
+})
+
 // Demandes du 20/12/2026 (la barre du bas) et du 22/12/2026 (les cartes, conv-3058) : « enleve les ronds autour des icones ».
 // L'icone se pose sur sa carte ou sur la barre ; rien ne se dessine autour d'elle.
 it('aucun rond ni halo autour des icones des cartes et de la barre du bas', () => {

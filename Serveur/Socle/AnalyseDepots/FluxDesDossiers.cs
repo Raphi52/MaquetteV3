@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// connait que ce que l'agent saisit -- « Dossier RCS › Numéro de gestion » ou « SIREN » -- et les routes de l'analyse prennent l'identifiant
 /// du flux (v2.DEMAT_DCA.DMTDCA_ID_DMTDCA) : cette lecture fait le lien, en lecture seule.
 ///
-/// Le dossier : celui du numero de gestion (rec.DossierRcs.NumeroGestion, comme DepotsRcsV2.TrouverAsync), sinon, pour neuf chiffres, le
+/// Le dossier : celui du numero de gestion (rcs.Dossier.NumeroGestion, comme DepotsRcsV2.TrouverAsync), sinon, pour neuf chiffres, le
 /// DERNIER dossier de ce SIREN (« Siren=LAST » de RIG v2, PROC_DCA.cs:601 ; EcrivainComptesAnnuels.ParSirenAsync). Ses flux : les demandes
 /// DCADEMAT du dossier (DMND_ID_DSRCS, comme LecteurComptesAnnuels), supprimees (etat X) exceptees, et leurs lignes v2.DEMAT_DCA, le plus
 /// recent en tete. La cloture : DMTDCA_DATE_CLOTURE, sinon celle du JSON INPI (DossierDca.Cloture() : RIG v2 ne remplit la colonne que pour un
@@ -24,8 +24,8 @@ internal static class FluxDesDossiers
     /// <summary>La longueur maximale de ce que l'ecran envoie (numero de gestion ou SIREN, blancs compris).</summary>
     internal const int LongueurMax = 30;
 
-    private const string ParNumero = "SELECT TOP (1) Id, NumeroGestion FROM rec.DossierRcs WHERE NumeroGestion = @cle ORDER BY Id";
-    private const string ParSiren = "SELECT TOP (1) Id, NumeroGestion FROM rec.DossierRcs WHERE REPLACE(Siren, ' ', '') = @cle ORDER BY Id DESC";
+    private const string ParNumero = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE NumeroGestion = @cle ORDER BY Id";
+    private const string ParSiren = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE REPLACE(Siren, ' ', '') = @cle ORDER BY Id DESC";
 
     private static readonly string RequeteFlux = $"""
         SELECT TOP ({Plafond}) m.DMTDCA_ID_DMTDCA, d.DMND_ID_DMND, d.DMND_ETAT_DEMANDE, m.DMTDCA_ORIGINE, m.DMTDCA_DATE_CLOTURE,

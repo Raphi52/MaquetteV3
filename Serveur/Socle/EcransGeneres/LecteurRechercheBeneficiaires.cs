@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// d'usage », « Nom patronymique », « Prénoms » en LIKE ; « Date de naissance » = ; « Dossiers radiés » decoche (le defaut) ->
 /// DSSRC_DATE_RADIATION IS NULL. La V2 lance la recherche sans critere : la liste a l'ouverture est la meme. Non repris :
 /// « Divergences seulement », une case que la V2 ne lit jamais (proc_ben.md:315-317, critere mort).
-/// Dans la base V3, DOSSIER_RCS est rec.DossierRcs et ACTION_RCS rec.ActionRegistre (Serveur/Recopie/FichesV3.cs).
+/// Dans la base V3, DOSSIER_RCS est rcs.Dossier et ACTION_RCS rcs.Action (Serveur/Recopie/FichesV3.cs).
 /// Ordre : le dossier (BENEF_ID_DSRCS), puis le beneficiaire, sa ligne avant celles de ses divergences.
 ///
 /// GROUPES : « Bénéficiaire en vigueur » (dossier non radie) / « Dossier radié » (la colonne « radié » de la V2, l. 133).
@@ -55,7 +55,7 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
                      b.BENEF_DATE_NAISSANCE, s.NumeroGestion, s.Siren, s.DateRadiation, CAST(NULL AS datetime) AS DateDivergence,
                      CAST(NULL AS int) AS IdDivergence, CAST(NULL AS varchar(max)) AS Demandeur
               FROM v2.BENEFICIAIRE_EFFECTIF AS b
-              JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS
+              JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
               WHERE b.BENEF_SUPPRIME = 0 /*filtres*/
               ORDER BY b.BENEF_ID_DSRCS, b.BENEF_ID_BENEF) AS b1
               UNION ALL
@@ -63,8 +63,8 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
                      b.BENEF_DATE_NAISSANCE, s.NumeroGestion, s.Siren, s.DateRadiation, d.DIVER_DATE_CREATION, d.DIVER_ID_DIVER,
                      d.DIVER_DEMANDEUR
               FROM v2.BENEFICIAIRE_EFFECTIF AS b
-              JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS
-              JOIN rec.ActionRegistre AS a ON a.IdDossier = s.Id
+              JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
+              JOIN rcs.Action AS a ON a.IdDossier = s.Id
               JOIN v2.DIVERGENCE AS d ON d.DIVER_ID_ACTRC = a.Id
               JOIN v2.DIVERGENCE_DETAIL AS dd ON dd.DIVDET_ID_DIVER = d.DIVER_ID_DIVER AND dd.DIVDET_ID_BENEF = b.BENEF_ID_BENEF
               WHERE b.BENEF_SUPPRIME = 0 AND d.DIVER_STATUS = 0 /*filtres*/
@@ -138,7 +138,7 @@ internal sealed class LecteurRechercheBeneficiaires : IRechercheEcran, IFicheEcr
         SELECT b.BENEF_ID_BENEF, b.BENEF_PATRONYME, b.BENEF_NOM_USAGE, b.BENEF_PRENOM_ETAT_CIVIL, b.BENEF_DATE_NAISSANCE, b.BENEF_DATE_EFFET,
                s.NumeroGestion, s.Siren
         FROM v2.BENEFICIAIRE_EFFECTIF AS b
-        JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS
+        JOIN rcs.Dossier AS s ON s.Id = b.BENEF_ID_DSRCS
         WHERE b.BENEF_ID_BENEF = @id
         """;
 
