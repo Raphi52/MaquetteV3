@@ -62,6 +62,7 @@ Serveur/Socle/Demandes/LectureDemande.cs	ETAT_DEMANDE	1	cfbaa5d3
 Serveur/Socle/Demandes/LectureDemande.cs	LIGNE_RAPP_GENE	1	cfbaa5d3	
 Serveur/Socle/Demandes/LectureDemande.cs	VENTILATION	1	cfbaa5d3	
 Serveur/Socle/EcransGeneres/CreationV2.cs	CHEF_DEMANDE	1	e67b938f	
+Serveur/Socle/EcransGeneres/EcrivainImmatriculation.cs	FONCTION_DIRIGEANT	1	f2fddf42	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	DECISION_JUDICIAIRE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs	INSTANCE	1	e67b938f	
 Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs	DOSSIER_DEMANDE	1	e67b938f	
