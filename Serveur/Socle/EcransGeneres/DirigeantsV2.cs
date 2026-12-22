@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LES DIRIGEANTS D'UNE FORMALITE RCS, communs a l'immatriculation (EcrivainImmatriculation.cs : B1_C, B1_T, MB2B1, A1_C, B2) et a la
 /// modification (EcrivainModificationRcs.cs : MB1). Lot 56 du plan-0b5d53ce (12/12/2026) : les deux ecrivains portaient chacun une copie, au
 /// caractere pres, de FonctionAsync et AdresseAsync ; elles sont ici, avec ce qui servait aux deux sans y etre encore :
-///   - le referentiel : la fonction (FONCTION_DIRIGEANT), la forme juridique (FORME_JURIDIQUE_UTI), l'adresse (rec.Adresse = ADRESSE_BASE) ;
+///   - le referentiel : la fonction (FONCTION_DIRIGEANT), la forme juridique (FORME_JURIDIQUE_UTI), l'adresse (rcs.Adresse = ADRESSE_BASE) ;
 ///   - LE DIRIGEANT PERSONNE MORALE (etape 2RDIR_S1, operation RDPM_1C de RIG v2) saisi en GRILLE (ListeSaisie.cs) : une ligne par personne morale
 ///     (fonction, denomination, forme, SIREN facultatif, siege) et, dans une seconde grille, son representant permanent au rang de sa ligne
 ///     (REPRESENTANT_PM rang 1 : 24 des 419 dirigeants personnes morales des B1_C validees de RIG_DEV depuis 2025 en ont un) ; son ecriture
@@ -224,23 +224,23 @@ internal static class DirigeantsV2
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
     }
 
-    /// <summary>Une adresse en France (rec.Adresse = ADRESSE_BASE) : une adresse identique est reprise, sinon creee (comme
+    /// <summary>Une adresse en France (rcs.Adresse = ADRESSE_BASE) : une adresse identique est reprise, sinon creee (comme
     /// GuichetCommandesWeb.AdresseAsync).</summary>
     internal static async Task<int> AdresseAsync(GesteEnCours geste, string numero, string typeVoie, string voie, string complement, string codePostal,
                                                  string commune, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id FROM rec.Adresse
+            SELECT TOP (1) Id FROM rcs.Adresse
             WHERE ISNULL(RTRIM(NumeroVoie), '') = @num AND ISNULL(RTRIM(TypeVoie), '') = @type AND RTRIM(NomVoie) = @voie
                   AND ISNULL(RTRIM(SuiteAdresse), '') = @suite AND RTRIM(CodePostal) = @cp AND RTRIM(Localite) = @ville
             ORDER BY Id DESC
             """, ct, new SqlParameter("@num", numero.Trim()), new SqlParameter("@type", typeVoie.Trim()), new SqlParameter("@voie", voie.Trim()),
             new SqlParameter("@suite", complement.Trim()), new SqlParameter("@cp", codePostal.Trim()), new SqlParameter("@ville", commune.Trim().ToUpperInvariant())))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        return await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        return await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
             ["NumeroVoie"] = NulSiVide(numero), ["TypeVoie"] = NulSiVide(typeVoie), ["NomVoie"] = voie.Trim(), ["SuiteAdresse"] = NulSiVide(complement),
-            ["CodePostal"] = codePostal.Trim(), ["Localite"] = commune.Trim().ToUpperInvariant(), ["Pays"] = "FRA", ["EtatInfo"] = "1",
+            ["CodePostal"] = codePostal.Trim(), ["Localite"] = commune.Trim().ToUpperInvariant(), ["Pays"] = "FRA",
         }, ct);
     }
 

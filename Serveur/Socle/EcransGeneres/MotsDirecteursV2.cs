@@ -276,7 +276,7 @@ internal static partial class MotsDirecteursV2
         await using (var r = await geste.LireAsync("""
             SELECT p.PRT_ID_PRT, ISNULL(p.PRT_QUALIF_PARTIE, '') AS Q, ISNULL(p.PRT_DESIGNATION, '') AS D, p.PRT_SIREN, m.MNDTR_NOM,
                    a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
-            FROM v2.PARTIE AS p LEFT JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS LEFT JOIN rec.Adresse AS a ON a.Id = p.PRT_ID_ADRBS
+            FROM v2.PARTIE AS p LEFT JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS LEFT JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS
             WHERE p.PRT_ID_INSTN = @i ORDER BY p.PRT_ID_PRT
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct))

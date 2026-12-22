@@ -56,14 +56,22 @@ IF NOT EXISTS (SELECT 1 FROM v2.CODE_EVE_PRO WHERE R_CODEEVEPRO_VALEUR = ''INJLI
 ',
     N'@aujourdhui datetime', @aujourdhui;
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant) et leurs actions.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, v.Siren, '', v.Nom, 'C', 0 FROM (VALUES
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) et leurs actions.
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale' FROM (VALUES
     (1400401, '514004001', N'SURV ALPHA SARL'), (1400402, '514004002', N'SURV BETA SAS'), (1400403, '514004003', N'SURV GAMMA SARL'),
     (1400404, '514004004', N'SURV DELTA SAS'), (1400405, '514004005', N'SURV EPSILON SARL'), (1400406, '514004006', N'SURV ZETA SAS'),
     (1400407, '514004007', N'SURV ETA SARL'), (1400408, '514004008', N'SURV THETA SARL')) AS v (Id, Siren, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, v.Siren, v.Nom FROM (VALUES
+    (1400401, '514004001', N'SURV ALPHA SARL'), (1400402, '514004002', N'SURV BETA SAS'), (1400403, '514004003', N'SURV GAMMA SARL'),
+    (1400404, '514004004', N'SURV DELTA SAS'), (1400405, '514004005', N'SURV EPSILON SARL'), (1400406, '514004006', N'SURV ZETA SAS'),
+    (1400407, '514004007', N'SURV ETA SARL'), (1400408, '514004008', N'SURV THETA SARL')) AS v (Id, Siren, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -237,10 +245,13 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'ROP43')
     INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_TYPE_GENERATION)
     VALUES ('ROP43', N'Ord. retrait du rôle NPAI', N'Ord. retrait du rôle NPAI', 0, 0, 'FUSION_RIG');
 -- Les dossiers.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1434001, '514004009', '', N'SURV IOTA SARL', 'C', 0), (1434002, '514004010', '', N'SURV KAPPA SAS', 'C', 0), (1434003, '514004011', '', N'SURV LAMBDA SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1434001, 'Morale'), (1434002, 'Morale'), (1434003, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1434001, 1434001, '514004009', NULL, N'SURV IOTA SARL'), (1434002, 1434002, '514004010', NULL, N'SURV KAPPA SAS'), (1434003, 1434003, '514004011', NULL, N'SURV LAMBDA SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

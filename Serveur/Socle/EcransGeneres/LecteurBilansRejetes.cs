@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     CONVERT(DATE, ACTDP_SAISIE_BILAN_DateSaisieTerminee) >= elle, si elle est posee (proc_rejets_bilans.md:421).
 ///     fix-ok: v2.PARAMETRAGE n'existe pas dans la base V3 (erreur « Invalid object name » mesuree sur la copie de dev le
 ///     26/11/2026, serveur 5096) : PARAMETRAGE est repris dans soc.Reglage (Serveur/Socle/Greffes/RepriseReglages.cs:57).
-///   La designation est celle de la fiche rec.Entreprise du dossier (la V2 la lit dans INSCRIT_PM / INSCRIT_PP) ; DOSSIER_RCS est
+///   La designation est celle de la fiche rcs.Identite du dossier (la V2 la lit dans INSCRIT_PM / INSCRIT_PP) ; DOSSIER_RCS est
 ///   rec.DossierRcs et ACTION_RCS rec.ActionRegistre (Serveur/Recopie/FichesV3.cs).
 /// LA LISTE A L'OUVERTURE : celle de la V2, qui charge la grille des que l'ecran s'ouvre (RigAutomate Operation.moteur.cs:74-75 :
 /// InitProcessus appelle DoChargerDonnees), aux codes par defaut et a la date de debut du greffe.
@@ -70,7 +70,7 @@ internal sealed class LecteurBilansRejetes : IRechercheEcran
                                  AND d.DMND_ETAT_DEMANDE <> 'V') THEN 1 ELSE 0 END AS EnCorrection,
                COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         JOIN rec.ActionRegistre AS a ON a.IdDossier = s.Id
         JOIN v2.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.IdDepot
         JOIN v2.ACTE_DEPOSE AS ad ON ad.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC

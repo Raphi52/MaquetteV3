@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// saisit (ULT_E_RCS_INIT.cls:76-213 : la demande est l'entree du processus). Lu dans RIG_DEV le 03/12/2026 : 50 440 demandes B1_C, etats
 /// V 47 964, O 1 797, T 616, Q 43, N 18, I et X 1 ; une demande du guichet unique porte son numero de liaison INPI (DMND_NUM_LIAISON
 /// « J0022… », repris dans son nom : « A PLUS DANS LE BUS J00228162442 »). Validee, elle porte son dossier (DMND_ID_DSRCS -> rec.DossierRcs ->
-/// rec.Entreprise) et son numero de gestion (DMND_NUM_INDICATIF).
+/// rcs.Identite) et son numero de gestion (DMND_NUM_INDICATIF).
 ///
 /// FILTRES : les codes B1_C et B1_T (une immatriculation par transfert, lot 29) ; une demande supprimee (X) n'est pas une ligne. Une
 /// demande A1_C (commerçant) n'est pas une ligne ici : elle est celle de l'écran « Immatriculation d'un commerçant » (LecteurImmatriculationCommercant,
@@ -63,7 +63,7 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE d.DMND_CODE_PROSS IN ('B1_C', 'B1_T', 'MB2B1') AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2
@@ -179,7 +179,7 @@ internal abstract class LecteurDemandesFormalite(string procedure, string code, 
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE d.DMND_CODE_PROSS = @code AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE IN ('N', 'W') THEN 2

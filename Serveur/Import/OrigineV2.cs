@@ -41,8 +41,13 @@ public sealed record OrigineV2(string Table, string Cle, IReadOnlyList<ColonneRe
     /// <summary>La cle V2 en SQL : la colonne, ou ses colonnes jointes par « | ». La source d'une table a cle composee l'emploie pour IdV2.</summary>
     public string ExpressionCle => Cles.Count == 1 ? SqlNom.Q(Cles[0]) : $"CONCAT({string.Join(", N'|', ", Cles.Select(SqlNom.Q))})";
 
-    /// <summary>« dbo.[CIVILITE] »</summary>
-    internal string De => $"dbo.{SqlNom.Q(Table)}";
+    /// <summary>Ce que les conversions lisent AILLEURS que sur leur ligne, joint une seule fois (« LEFT JOIN (SELECT ... GROUP BY ...) AS x ON x.Cle = AAA_ID ») :
+    /// au plus une ligne par ligne V2, des noms de colonne que la table n'a pas. Une sous-requete dans la conversion elle-meme est recopiee par le
+    /// controle a chaque emploi de la valeur : mesure au lot 17, 342 s la ou la jointure en met quelques-unes.</summary>
+    public string? Jointure { get; init; }
+
+    /// <summary>« dbo.[CIVILITE] », et la jointure des conversions.</summary>
+    public string De => $"dbo.{SqlNom.Q(Table)}{(Jointure is null ? "" : " " + Jointure)}";
 
     /// <summary>Les lignes dont cette regle repond : son filtre (une condition SQL inconnue = non). Chacune est prise, ou ecartee avec sa raison.</summary>
     internal string Visees => Filtre is null ? "1 = 1" : $"{Vraie(Filtre)} = 1";

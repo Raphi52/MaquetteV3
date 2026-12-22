@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// _RechercherJuge l. 462-490 et suivants), tries par abrege (l. 481). Les champs : les colonnes de chaque liste (_InitColumn*, l. 496-714)
 /// et de chaque fiche d'edition (Edition\OPE_EDITION_G*), tels que les tables RIG v2 les portent (RigBaseGreffe\GREFFE\JUGE.cs,
 /// MANDATAIRE_PC.cs, PARQUETIER.cs, GREFFIER_ASSERMENTE.cs, INTERVENANT_PC_REPER.cs, EXPERT.cs) ; l'adresse est l'ADRESSE_BASE recopiee
-/// (rec.Adresse). La V3 rend les six types d'un coup ; l'ecran les filtre comme la V2.
+/// (rcs.Adresse). La V3 rend les six types d'un coup ; l'ecran les filtre comme la V2.
 /// NON LU (nomme) : les roles cochables du juge et du mandataire PC (JUG_JUGE_*, MNDPC_MDJ_LIQ…) -- l'ecran V3 en montre la liste, pas
 /// les cases ; le compte utilisateur lie au greffier (GRASS_ID_UTLST) se montre par son numero V2 ; le statut et la chambre sont les codes
 /// de la table (les libelles StatutString / ChambreString de la V2 viennent de listes de reference non lues ici).
@@ -28,7 +28,7 @@ public static class LectureActeurs
 
     private static string Adresse(string colonne) => $"""
         (SELECT TOP (1) CONCAT_WS(' ', NULLIF(CONCAT_WS(' ', ad.NumeroVoie, ad.TypeVoie, ad.NomVoie), ''), NULLIF(CONCAT_WS(' ', ad.CodePostal, ad.Localite), ''))
-         FROM rec.Adresse AS ad WHERE ad.Id = {colonne})
+         FROM rcs.Adresse AS ad WHERE ad.Id = {colonne})
         """;
 
     /// <summary>Une requete par type : (libelle de l'ecran, table lue, requete) ; colonnes au meme nom pour tous. Le greffier assermente est

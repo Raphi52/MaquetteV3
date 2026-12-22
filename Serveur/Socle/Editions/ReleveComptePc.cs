@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// L, les lignes : les ventilations du client (bloc 2) et les articles de ses factures (bloc 3), arretees au jour du releve, du seul payeur
 /// pour un releve partiel ; T, « AUCUNE ECRITURE » sans ligne ; triees par date puis par bloc et ordre), et le haut et le pied de page des
 /// etats de l'Expresso (GreffeEditions.PiedExpressoAsync). La V3 lit les memes donnees dans sa base : le client et ses adresses dans leurs
-/// fiches (rec.Client, rec.ClientAdresse, rec.Adresse), le reste dans les tables reprises (v2.*), les reglages dans soc.Reglage.
+/// fiches (rec.Client, rec.ClientAdresse, rcs.Adresse), le reste dans les tables reprises (v2.*), les reglages dans soc.Reglage.
 /// CE QUE LE DOCUMENT IMPRIME (releve 4438116 du 16/10/2026, compte 23RJ0576 KERIA, releve partiel du payeur TPG, 7 encaissements) : avec
 /// la lettre d'envoi (1re page) -- le payeur destinataire, « ., le 16 octobre 2026 » (la ville du greffe), le compte, l'objet, le solde
 /// crediteur ou debiteur, le coupon « A payer » ; puis le releve -- client et payeur, les lignes (date, facture, libelle, affectation, HT,
@@ -107,7 +107,7 @@ public static class ReleveComptePc
                    LTRIM(RTRIM(LTRIM(RTRIM(LTRIM(RTRIM(ISNULL(a.NumeroVoie, '') + ' ' + ISNULL(a.ComplementNumero, ''))) + ' ' + ISNULL(tv.Libelle, ''))) + ' ' + ISNULL(a.NomVoie, ''))),
                    ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, ''), ISNULL(a.CodePostal, '')
             FROM rec.ClientAdresse AS ca
-            LEFT JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+            LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
             WHERE ca.IdClient = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
             """, cn);

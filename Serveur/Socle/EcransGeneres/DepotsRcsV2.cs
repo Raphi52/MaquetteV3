@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// et la demande. Lecteurs : LecteurDepotsActes.cs, LecteurDepotsBeneficiaires.cs ; ecrivains : EcrivainDepotsActes.cs,
 /// EcrivainDepotsBeneficiaires.cs.
 ///
-/// DANS LA BASE V3 : DOSSIER_RCS est rec.DossierRcs, ENTREPRISE rec.Entreprise, ACTION_RCS rec.ActionRegistre (fiches de
+/// DANS LA BASE V3 : DOSSIER_RCS est rec.DossierRcs, ENTREPRISE rcs.Identite, ACTION_RCS rec.ActionRegistre (fiches de
 /// Serveur/Recopie/FichesV3.cs) ; NON_INSCRIT, DEPOT_RCS, EVENEMENT_RCS, ACTE_DEPOSE, CODE_EVENEMENT_RCS et ABREGE_PIECE sont
 /// les tables V2 telles quelles (v2.*).
 ///
@@ -47,7 +47,7 @@ internal static class DepotsRcsV2
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) d.Id, d.NumeroGestion, d.TypeRcs, CONVERT(bit, ISNULL(d.Eirl, 0)) AS Eirl, d.DateImmatriculation,
                    d.DatePremiereImmatriculation, e.Civilite, e.Denomination, e.Patronyme, e.Prenom
-            FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
             WHERE d.NumeroGestion = @n ORDER BY d.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
@@ -76,7 +76,7 @@ internal static class DepotsRcsV2
         return null;
     }
 
-    // fix-ok: mesure le 26/11/2026 (lot 5) -- rec.Entreprise.Denomination est NOT NULL (REC-012_fiches-partagees.sql:66) : une
+    // fix-ok: mesure le 26/11/2026 (lot 5) -- rcs.Identite.Denomination est NOT NULL (REC-012_fiches-partagees.sql:66) : une
     // personne physique a donc toujours une denomination, et la V2 la designe par l'inscrit PP (« civilite patronyme prenom »),
     // pas par elle ; la famille de trace « registre » n'existe pas dans soc.FamilleJournal (migrations lues), « dossier » oui.
     private static string Designation(string denomination, string civilite, string patronyme, string prenom)

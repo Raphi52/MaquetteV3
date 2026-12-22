@@ -306,14 +306,14 @@ public static class DematComptesAnnuels
             SELECT TOP (1) s.Id, s.NumeroGestion, {(avecPm ? "(SELECT TOP (1) p.INSPM_DENOMINATION_USAGE FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM)" : "NULL")} AS Pm,
                    {(avecPm ? "CASE WHEN EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS p WHERE p.INSPM_ID_DSRCS = s.Id) THEN 1 ELSE 0 END" : "0")} AS EstPm,
                    RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage, RTRIM(e.Prenom) AS Prenom
-            FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE s.Siren = @siren AND s.TypeRcs <> 'AC'
             ORDER BY CASE WHEN s.DateRadiation IS NULL THEN 1 ELSE 2 END, s.DateImmatriculation DESC, s.Id DESC
             """, ct, new SqlParameter("@siren", siren));
         if (!await r.ReadAsync(ct)) return null;
         string T(string c) => r[c] is DBNull ? "" : Convert.ToString(r[c], CultureInfo.InvariantCulture) ?? "";
         // DesignationSansCivilite (:604) : la denomination d'usage de l'inscrit PM ; une personne physique : nom d'usage (sinon patronyme) et
-        // prenom -- la V2 ajoute « né(e) <patronyme> » quand il differe (Metier.DesignationSansCivilite), ce que rec.Entreprise ne dit pas.
+        // prenom -- la V2 ajoute « né(e) <patronyme> » quand il differe (Metier.DesignationSansCivilite), ce que rcs.Identite ne dit pas.
         var designation = Convert.ToInt32(r["EstPm"], CultureInfo.InvariantCulture) == 1 ? T("Pm")
             : T("Patronyme").Length > 0 ? string.Join(' ', new[] { T("NomUsage").Length > 0 ? T("NomUsage") : T("Patronyme"), T("Prenom") }.Where(x => x.Length > 0))
             : "";

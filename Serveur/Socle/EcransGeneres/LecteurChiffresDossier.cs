@@ -61,7 +61,7 @@ internal sealed class LecteurChiffresDossier : IRechercheEcran, IFicheEcran
                COUNT(*) OVER () AS Total
         FROM v2.EXERCICE AS x
         JOIN rec.DossierRcs AS s ON s.Id = x.EXRCC_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN v2.CHIFFRES_SEUILS AS c ON c.CHPSL_ID_CHPSL = x.EXRCC_ID_CHPSL
         WHERE 1 = 1 /*filtres*/
         ORDER BY s.NumeroGestion, x.EXRCC_DATE_CLOTURE DESC, x.EXRCC_ID_EXRCC DESC
@@ -114,7 +114,7 @@ internal sealed class LecteurChiffresDossier : IRechercheEcran, IFicheEcran
                c.CHPSL_CHIFFRE_AFFAIRE, c.CHPSL_RESULTAT, c.CHPSL_ACTIF, c.CHPSL_CAPITAL_SOCIAL, c.CHPSL_TOTAL_CAPITAUX_PROPRES, c.CHPSL_N_SALARIES
         FROM v2.EXERCICE AS x
         JOIN rec.DossierRcs AS s ON s.Id = x.EXRCC_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN v2.CHIFFRES_SEUILS AS c ON c.CHPSL_ID_CHPSL = x.EXRCC_ID_CHPSL
         WHERE x.EXRCC_ID_EXRCC = @id
         """;

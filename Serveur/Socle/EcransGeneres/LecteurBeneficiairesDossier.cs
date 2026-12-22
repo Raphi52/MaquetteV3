@@ -36,7 +36,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// descripteur porte, le pays de naissance (obligatoire, Designer :144, lu par les controles du departement) et le lieu de
 /// naissance (BENEF_LIEU_NAISSANCE : la commune si le pays est la France, le lieu etranger sinon, deux zones titrees « Lieu de
 /// naissance » qui ecrivent la meme colonne, Designer :135, :185 ; OPE_IDENTITE.cs:65-66, :118-128), la nationalite
-/// (BENEF_NATIONALITE, :59, Designer :155) et l'adresse (BENEF_ID_ADRBS, :60, Designer :176 : la fiche reprise rec.Adresse,
+/// (BENEF_NATIONALITE, :59, Designer :155) et l'adresse (BENEF_ID_ADRBS, :60, Designer :176 : la fiche reprise rcs.Adresse,
 /// l'ADRESSE_BASE de la V2, comme LecteurPartiesInstance et LecteurRepertoire). fix-ok: mesure le 26/11/2026 -- au commit
 /// b604f96 l'Identite n'avait ni la nationalite ni l'adresse que _DoChargerDonnees lie (:59-60). Non lus :
 /// les modalites de controle (masque genere par type de declaration, OPE_MC.cs:131-193), l'acte depose (GED VidiGED) et les
@@ -71,7 +71,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
     // Le dossier du beneficiaire et son type de declaration (TypeBeneficiaire = 3 : placement collectif).
     internal const string Dossier = """
         JOIN rec.DossierRcs AS s ON s.Id = b.BENEF_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) fj.TypeBeneficiaire FROM v2.INSCRIT_PM AS pm
                      JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
                      WHERE pm.INSPM_ID_DSRCS = s.Id ORDER BY pm.INSPM_ID_INSPM) AS t
@@ -176,7 +176,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
                    ad.NumeroVoie, ad.ComplementNumero, ad.TypeVoie, ad.NomVoie, ad.CodePostal, ad.Localite
             FROM v2.BENEFICIAIRE_EFFECTIF AS b {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             {Dossier}
-            LEFT JOIN rec.Adresse AS ad ON ad.Id = b.BENEF_ID_ADRBS
+            LEFT JOIN rcs.Adresse AS ad ON ad.Id = b.BENEF_ID_ADRBS
             WHERE b.BENEF_ID_BENEF = @id AND b.BENEF_SUPPRIME = 0
             """;
         LectureV2.ExigerLecture(sql);
@@ -207,7 +207,7 @@ internal sealed class LecteurBeneficiairesDossier : IRechercheEcran, IFicheEcran
         ]);
     }
 
-    /// <summary>L'adresse partagee (rec.Adresse, l'ADRESSE_BASE de la V2) d'une ligne lue avec les colonnes NumeroVoie,
+    /// <summary>L'adresse partagee (rcs.Adresse, l'ADRESSE_BASE de la V2) d'une ligne lue avec les colonnes NumeroVoie,
     /// ComplementNumero, TypeVoie, NomVoie, CodePostal et Localite : la voie puis la ville.</summary>
     internal static string AdresseLue(SqlDataReader r)
     {

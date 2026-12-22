@@ -525,10 +525,12 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R', 'RUE');
             IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'M.') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('M.', 'M');
             IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'MLLE') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES ('MLLE', 'Mlle');
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, EstInconnue)
-                VALUES (3500911, '12', 'R', 'DU BANC', '75001', 'PARIS', 'FRA', 'C', 0);
-            SET IDENTITY_INSERT rec.Adresse OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('R')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EstInconnue)
+                VALUES (3500911, '12', 'R', 'DU BANC', '75001', 'PARIS', 'FRA', 0);
+            SET IDENTITY_INSERT rcs.Adresse OFF;
             INSERT INTO v2.JUGE (JUG_ID_JUG, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (3500911, 'M.', 'MARTIN', 'Paul'), (3500912, 'MLLE', 'DURAND', 'Claire'),
                 (3500913, 'M.', 'ANCIEN', 'Juge');
             INSERT INTO v2.ETRE_JUGE_COMM (ETJCM_ID_ETJCM, ETJCM_ID_PRCLL, ETJCM_ID_JUG, ETJCM_FONCTION_PC, ETJCM_FIN_MISSION, ETJCM_NUM_ORDRE)

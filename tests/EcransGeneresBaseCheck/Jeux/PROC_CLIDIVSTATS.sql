@@ -14,18 +14,18 @@
 --   2545611 DI45S11  MME STATQCREB Eva, EN SOMMEIL, modifié le 11/03/2019 par l'agent du banc ;
 --   2545612 DI45S12  MME STATQCREC Ida, EN SOMMEIL, modifié le 12/03/2019 par l'agent du banc, SANS adresse de base (CmdCharger ne le compte pas).
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (2545601, ''12'', ''rue Stat 45'', ''38000'', ''GRENOBLE'', ''FRA'', ''1''),
-    (2545602, ''12'', ''rue Stat 45'', ''38000'', ''GRENOBLE'', ''FRA'', ''1''),
-    (2545603, ''12'', ''rue Stat 45'', ''38000'', ''GRENOBLE'', ''FRA'', ''1''),
-    (2545606, ''3'', ''rue Seule 45'', ''69001'', ''LYON'', ''FRA'', ''1''),
-    (2545607, ''4'', ''rue Seule 45'', ''69001'', ''LYON'', ''FRA'', ''1''),
-    (2545608, ''5'', ''rue Dort 45'', ''13001'', ''MARSEILLE'', ''FRA'', ''1''),
-    (2545609, ''6'', ''rue Dort 45'', ''13001'', ''MARSEILLE'', ''FRA'', ''1''),
-    (2545610, ''7'', ''rue Crea 45'', ''59000'', ''LILLE'', ''FRA'', ''1''),
-    (2545611, ''8'', ''rue Crea 45'', ''59000'', ''LILLE'', ''FRA'', ''1'');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (2545601, ''12'', ''rue Stat 45'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (2545602, ''12'', ''rue Stat 45'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (2545603, ''12'', ''rue Stat 45'', ''38000'', ''GRENOBLE'', ''FRA''),
+    (2545606, ''3'', ''rue Seule 45'', ''69001'', ''LYON'', ''FRA''),
+    (2545607, ''4'', ''rue Seule 45'', ''69001'', ''LYON'', ''FRA''),
+    (2545608, ''5'', ''rue Dort 45'', ''13001'', ''MARSEILLE'', ''FRA''),
+    (2545609, ''6'', ''rue Dort 45'', ''13001'', ''MARSEILLE'', ''FRA''),
+    (2545610, ''7'', ''rue Crea 45'', ''59000'', ''LILLE'', ''FRA''),
+    (2545611, ''8'', ''rue Crea 45'', ''59000'', ''LILLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 DECLARE @agent int = (SELECT Id FROM soc.Compte WHERE CompteWindows = ''banc.ecrans'');
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification, IdCompteRattachement, Email) VALUES

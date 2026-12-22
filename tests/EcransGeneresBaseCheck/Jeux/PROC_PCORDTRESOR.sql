@@ -73,11 +73,15 @@ INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal,
     (2470005, ''5 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1), (2470006, ''6 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2470007, ''7 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1), (2470008, ''8 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2470009, ''9 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1);
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2470204, NULL, ''PM'', ''DRISSE HABITAT SARL'', ''1'', 0), (2470205, NULL, ''PM'', ''ECOUTE CONSEIL SAS'', ''1'', 0),
-    (2470206, NULL, ''PM'', ''FOC COMMERCE SA'', ''1'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2470204, ''Morale''), (2470205, ''Morale''), (2470206, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2470204, 2470204, NULL, ''PM'', ''DRISSE HABITAT SARL''), (2470205, 2470205, NULL, ''PM'', ''ECOUTE CONSEIL SAS''),
+    (2470206, 2470206, NULL, ''PM'', ''FOC COMMERCE SA'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
 INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_CLIEN, PRCLL_ID_PYEUR, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE, PRCLL_ID_RPRTR) VALUES
     (2470101, ''2026RJ7401'', 2470001, 2400206, ''ANCRE BATIMENT'', DATEADD(DAY, -200, @aujourdhui), NULL),

@@ -49,12 +49,15 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''DMD'')
 --   2601004 DELTA   : exercice 2601131 clos le 31/12/2025 non depose, sous injonction (relance IDCA 2601251 de sa diligence 2601202) ;
 --   2601005 EPSILON : aucun exercice ; inscrit PM de forme juridique SAS26 a delai de tenue variable, delai 9 mois (type BE nul :
 --                     hors des ecrans des beneficiaires, qui lisent TypeBeneficiaire <> 0).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2601001, '526010001', '', N'DCA26 ALPHA SARL', 'C', 0), (2601002, '526010002', '', N'DCA26 BETA SAS', 'C', 0),
-    (2601003, '526010003', '', N'DCA26 GAMMA SAS', 'C', 0), (2601004, '526010004', '', N'DCA26 DELTA SARL', 'C', 0),
-    (2601005, '526010005', '', N'DCA26 EPSILON SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2601001, 'Morale'), (2601002, 'Morale'), (2601003, 'Morale'), (2601004, 'Morale'), (2601005, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2601001, 2601001, '526010001', NULL, N'DCA26 ALPHA SARL'), (2601002, 2601002, '526010002', NULL, N'DCA26 BETA SAS'),
+    (2601003, 2601003, '526010003', NULL, N'DCA26 GAMMA SAS'), (2601004, 2601004, '526010004', NULL, N'DCA26 DELTA SARL'),
+    (2601005, 2601005, '526010005', NULL, N'DCA26 EPSILON SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -156,18 +159,21 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'FACV3')
 --   GAMMA 2601003 : siege 2603503, aucun client -- le client divers est cree ;
 --   L3CPT 2603602 (client en compte, adresse 2603504), L3EXPE 2603604 (adresse 2603505, une toque : pas de frais postaux),
 --   L3SANSADR 2603603 (sans adresse).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (2603501, '1', NULL, NULL, 'rue Alpha', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2603503, '3', NULL, NULL, 'rue Gamma', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2603504, '4', NULL, NULL, 'place du Compte', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2603505, NULL, NULL, NULL, 'Palais de justice', '38000', 'GRENOBLE', 'FRA', 'C', 'T', '12');
-SET IDENTITY_INSERT rec.Adresse OFF;
-UPDATE rec.Entreprise SET IdAdresse = 2603501 WHERE Id = 2601001;
-UPDATE rec.Entreprise SET IdAdresse = 2603503 WHERE Id = 2601003;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (2601006, '526010006', '', N'DCA26 ZETA SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (2603501, '1', NULL, NULL, 'rue Alpha', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2603503, '3', NULL, NULL, 'rue Gamma', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2603504, '4', NULL, NULL, 'place du Compte', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2603505, NULL, NULL, NULL, 'Palais de justice', '38000', 'GRENOBLE', 'FRA', 'T', '12');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+UPDATE rcs.Identite SET IdAdresse = 2603501 WHERE Id = 2601001;
+UPDATE rcs.Identite SET IdAdresse = 2603503 WHERE Id = 2601003;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2601006, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (2601006, 2601006, '526010006', NULL, N'DCA26 ZETA SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -290,14 +296,17 @@ WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 -- de type 2 et sans derogation, est clos HORS de la date statutaire -- la lettre d'avertissement (Exercice.ErreurDateCloture, Exercice.cs:
 -- 481-509 ; ExerciceDca.LettreAvertissement, ExerciceDca.cs:56). Limite de depot nulle : hors des relances (LecteurRelancesComptesAnnuels).
 -- ALPHA (2601001) et ETA ont leur siege (etablissement SPM) : l'adresse du siege de l'annonce BODACC (BDCRCX_ID_ADRBS_SP, ActionRcs.cs:326).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial, SuiteAdresse) VALUES
-    (2603507, '7', NULL, NULL, 'rue Eta', '38100', 'GRENOBLE', 'FRA', 'C', NULL, NULL, 'Bâtiment B');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (2601007, '526010007', '', N'DCA26 ETA SARL', 'C', 0, 2603507);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial, SuiteAdresse) VALUES
+    (2603507, '7', NULL, NULL, 'rue Eta', '38100', 'GRENOBLE', 'FRA', NULL, NULL, 'Bâtiment B');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2601007, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2601007, 2601007, '526010007', NULL, N'DCA26 ETA SARL', 2603507);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -357,18 +366,21 @@ IF OBJECT_ID(N'v2.RECLAMATION_REFUS_A_FACTURER') IS NULL
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
 SELECT 'SDCA_FACTURER_RELANCE', 'Banc EcransGeneresBase lot 3 (plan-0b5d53ce)', '1'
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = 'SDCA_FACTURER_RELANCE');
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (2606501, '1', NULL, NULL, 'rue Theta', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2606502, '9', NULL, NULL, 'rue Iota', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2606503, '3', NULL, NULL, 'rue Kappa', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2606512, '9', NULL, NULL, 'RUE IOTA', '38000', 'Grenoble', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (2606001, '526066001', '', N'DCA26 THETA SARL', 'C', 0, 2606501), (2606002, '526066002', '', N'DCA26 IOTA SARL', 'C', 0, 2606502),
-    (2606003, '526066003', '', N'DCA26 KAPPA SARL', 'C', 0, 2606503);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (2606501, '1', NULL, NULL, 'rue Theta', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2606502, '9', NULL, NULL, 'rue Iota', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2606503, '3', NULL, NULL, 'rue Kappa', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2606512, '9', NULL, NULL, 'RUE IOTA', '38000', 'Grenoble', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2606001, 'Morale'), (2606002, 'Morale'), (2606003, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2606001, 2606001, '526066001', NULL, N'DCA26 THETA SARL', 2606501), (2606002, 2606002, '526066002', NULL, N'DCA26 IOTA SARL', 2606502),
+    (2606003, 2606003, '526066003', NULL, N'DCA26 KAPPA SARL', 2606503);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -420,15 +432,18 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 --   Tarifs de RIG_DEV (SQL-DEV\DEV, lus le 03/12/2026) : 26-RCDCAREC (ARTCL_ID 7675, titre a 0, regroupement R-RCDCAREC 21 -> 24 -> 26,
 --     periodes 5 et 6) ; 26-REFX (7700) et 26-REF4 (7699, « Prov; sur ordonnance de référé 4 parties ») -- un X dans le code, un « ; »
 --     dans le libelle (blocs 30 et 31).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (2606504, '4', NULL, NULL, 'rue Lambda', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2606505, '5', NULL, NULL, 'rue Mu', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (2606004, '526066004', '', N'DCA26 LAMBDA SARL', 'C', 0, 2606504), (2606005, '526066005', '', N'DCA26 MU SARL', 'C', 0, 2606505);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (2606504, '4', NULL, NULL, 'rue Lambda', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2606505, '5', NULL, NULL, 'rue Mu', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2606004, 'Morale'), (2606005, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2606004, 2606004, '526066004', NULL, N'DCA26 LAMBDA SARL', 2606504), (2606005, 2606005, '526066005', NULL, N'DCA26 MU SARL', 2606505);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -472,15 +487,18 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 --     facture au refus et a sa reclamation (ETP_EXERCICES.cs:684-697), sans facturer leurs frais (bloc 33).
 --   XI 2606007 : un refus de DCA non facture, dematerialise (2606340 : 26-RCDCARET seul) ; DCA a resultat confidentiel, case cochee :
 --     l'article de depot joint aux frais des refus est 26-51 (PROC_DCA.cs:1927-1936, bloc 34).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (2606506, '6', NULL, NULL, 'rue Nu', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (2606507, '7', NULL, NULL, 'rue Xi', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (2606006, '526066006', '', N'DCA26 NU SARL', 'C', 0, 2606506), (2606007, '526066007', '', N'DCA26 XI SARL', 'C', 0, 2606507);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (2606506, '6', NULL, NULL, 'rue Nu', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (2606507, '7', NULL, NULL, 'rue Xi', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2606006, 'Morale'), (2606007, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2606006, 2606006, '526066006', NULL, N'DCA26 NU SARL', 2606506), (2606007, 2606007, '526066007', NULL, N'DCA26 XI SARL', 2606507);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -556,12 +574,15 @@ SELECT c, 'Banc EcransGeneresBase lot 5 (plan-0b5d53ce)', v FROM (VALUES ('DCA_G
     ('DCA_COURRIER_REFUS_DIFFERE', '0'), ('DCADEMAT_PJ_MANQUANTE_BLOQUANT', '1'), ('MANQUE_PJ_DCA_INPI_BLOQUANTE', '0'),
     ('SURV_NO_FACT_BY_TYPE_DEC', '0')) AS r (c, v)
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (2601008, '526010008', '', N'DCA26 THETA SAS', 'C', 0, 2603501), (2601009, '526010009', '', N'DCA26 IOTA SAS', 'C', 0, 2603501),
-    (2601010, '526010010', '', N'DCA26 KAPPA SAS', 'C', 0, 2603501), (2601011, '526010011', '', N'DCA26 LAMBDA SAS', 'C', 0, 2603501),
-    (2601012, '526010012', '', N'DCA26 MU SAS', 'C', 0, 2603501), (2601013, '526010013', '', N'DCA26 NU SAS', 'C', 0, 2603501);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2601008, 'Morale'), (2601009, 'Morale'), (2601010, 'Morale'), (2601011, 'Morale'), (2601012, 'Morale'), (2601013, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2601008, 2601008, '526010008', NULL, N'DCA26 THETA SAS', 2603501), (2601009, 2601009, '526010009', NULL, N'DCA26 IOTA SAS', 2603501),
+    (2601010, 2601010, '526010010', NULL, N'DCA26 KAPPA SAS', 2603501), (2601011, 2601011, '526010011', NULL, N'DCA26 LAMBDA SAS', 2603501),
+    (2601012, 2601012, '526010012', NULL, N'DCA26 MU SAS', 2603501), (2601013, 2601013, '526010013', NULL, N'DCA26 NU SAS', 2603501);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -669,11 +690,14 @@ IF COL_LENGTH('v2.FACTURE', 'FACTU_REFERENCES_CLIENT') IS NULL ALTER TABLE v2.FA
 IF COL_LENGTH('v2.FACTURE', 'FACTU_COMMENTAIRE') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_COMMENTAIRE varchar(255) NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ALATTENTION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ALATTENTION varchar(100) NULL;
 IF COL_LENGTH('v2.TYPE_DECISION', 'R_TYPEDECISI_AVEC_PIECE_NUMERISE') IS NULL ALTER TABLE v2.TYPE_DECISION ADD R_TYPEDECISI_AVEC_PIECE_NUMERISE bit NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (2601014, '526010014', '', N'DCA26 OMICRON SAS', 'C', 0, 2603501), (2601015, '526010015', '', N'DCA26 PI SAS', 'C', 0, 2603501),
-    (2601016, '526010016', '', N'DCA26 RHO SAS', 'C', 0, 2603501);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2601014, 'Morale'), (2601015, 'Morale'), (2601016, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2601014, 2601014, '526010014', NULL, N'DCA26 OMICRON SAS', 2603501), (2601015, 2601015, '526010015', NULL, N'DCA26 PI SAS', 2603501),
+    (2601016, 2601016, '526010016', NULL, N'DCA26 RHO SAS', 2603501);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -755,14 +779,17 @@ INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TT
 --   Demande.cs:1894-1897) : L3EXPE (OPE_FACTU_RCS.cs:205-217). Une regle par seul identifiant prendrait la facture, au client facture :
 --   aucun client d'expedition. Le depot de TAU est date du 15/05/2001 et sa facture comptabilisee : il n'entre dans aucune liste des
 --   journees a comptabiliser (PROC_FIGER_EXP, lot 23) ni des periodes recentes.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (2603520, '20', NULL, NULL, 'rue Sigma', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (2601020, '526010020', '', N'DCA26 SIGMA SARL', 'C', 0), (2601021, '526010021', '', N'DCA26 TAU SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (2603520, '20', NULL, NULL, 'rue Sigma', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2601020, 'Morale'), (2601021, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (2601020, 2601020, '526010020', NULL, N'DCA26 SIGMA SARL'), (2601021, 2601021, '526010021', NULL, N'DCA26 TAU SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

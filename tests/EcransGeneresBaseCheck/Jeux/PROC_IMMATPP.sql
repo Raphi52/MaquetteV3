@@ -68,14 +68,19 @@ SELECT v.i, v.b, v.c, v.d, ''R-101'', v.p FROM (VALUES (2903405, ''21-1'', ''24-
 WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_BASE = v.b AND x.ARTCO_DATE_DEBUT = v.d);
 
 -- Le commercant deja immatricule (demande 2901003) : son SIREN 290100015 est deja porte.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (2903501, ''2'', ''R'', ''des Commerçants'', ''38000'', ''GRENOBLE'', ''FRA'', ''C'');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, EtatInfo, FicheSommaire)
-VALUES (2901003, 2903501, ''290100015'', ''MME'', N''BERNARD Anne'', N''BERNARD'', N''Anne'', ''PP'', ''3'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (2903501, ''2'', ''R'', ''des Commerçants'', ''38000'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''MME'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''PP'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2901003, ''Physique'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique)
+VALUES (2901003, 2901003, 2903501, ''290100015'', ''MME'', N''BERNARD Anne'', N''BERNARD'', N''Anne'', ''PP'');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)

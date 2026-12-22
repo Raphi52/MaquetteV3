@@ -278,7 +278,7 @@ erreur: Facturation › Articles = Aucun article à facturer : les articles de l
 # 17. FAIT : la provision de 1801702 au 25/01/2099, avant sa date prevue (04/02/2099, bloc 16) -- l'opposition est ENROLEE AU FOND
 #     (:2033-2052) : instance TIP1 (serie JRCT, repertoire JGAFF ; acte a la date d'opposition du bloc 15), jointe a l'IP ; son chef de
 #     demande et ses parties dupliques (DOIP, FOIP ; numeros source neufs, adresse du demandeur gardee) ; l'evenement de creation NOIP
-#     survient et sa convocation part au demandeur en LRAR, a son ADRESSE (rec.Adresse 1801991) ; la demande OIPE est validee ; puis la
+#     survient et sa convocation part au demandeur en LRAR, a son ADRESSE (rcs.Adresse 1801991) ; la demande OIPE est validee ; puis la
 #     provision IPCONSOPOS survient, sans suivant. L'instance au fond est APPELEE (appel n° 1) a l'audience 1802003 du 17/02/2099 a
 #     14:00, chambre CH18B (la chambre departage les deux audiences du jour, bloc 16c), heure d'appel 14:30, type de classement ANL
 #     de TIP1 (non saisi), etats « 0 » d'un appel neuf. Relue : la fiche porte la date ; bloc 17b, l'IP est desormais enrolee.

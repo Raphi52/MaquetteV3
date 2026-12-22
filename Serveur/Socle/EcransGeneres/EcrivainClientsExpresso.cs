@@ -464,7 +464,7 @@ internal sealed class EcrivainEvolutionCaClients : IEcrivainEcran
 // LecteurClientsExpresso.cs (fin du fichier) ; descripteurs : Pont/EcransGeneres/ExpressoClients.cs. Mode d'emploi : EcrivainEcran.cs (une
 // transaction par geste, tous les contrôles avant la première écriture, le journal des gestes). SOURCE FAISANT FOI : le programme VB6 Expresso,
 // D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso. Les tables écrites sont celles de RIG v2 (v2.*), et ses fiches reprises (rec.Client =
-// CLIENT, rec.ClientAdresse = CLIENT_ADRESSE, rec.Adresse = ADRESSE_BASE). PAR LOT : une Saisie et un Référentiel se jouent par lot sans rien
+// CLIENT, rec.ClientAdresse = CLIENT_ADRESSE, rcs.Adresse = ADRESSE_BASE). PAR LOT : une Saisie et un Référentiel se jouent par lot sans rien
 // ajouter (route /lots et ReferentielParLot.tsx : une transaction par ligne) ; une File écrit ses lignes bonnes et rend les autres en rouge
 // (IssueGeste.Fait.Erreurs), comme la décision du lot 2.
 // ============================================================
@@ -476,7 +476,7 @@ internal sealed class EcrivainEvolutionCaClients : IEcrivainEcran
 ///   - la civilité, une de la liste du greffe (cbocivilite : CIVILITE utilisable en saisie, Form_Load :2785-2791) ; le statut A ou S (chkCltActif) ;
 ///     la date de naissance lisible ; les longueurs de la base (nom 255, prénom 60, voie 70) ;
 ///   - rien de changé : la ligne en rouge (RIG v2 n'active « Mettre à jour » qu'après une modification, m_ModifDetectee :3597-3600).
-///   L'ÉCRITURE : l'adresse (une ADRESSE_BASE neuve, rec.Adresse, et le lien CLIENT_ADRESSE du client -- le premier, mis à jour, sinon créé par
+///   L'ÉCRITURE : l'adresse (une ADRESSE_BASE neuve, rcs.Adresse, et le lien CLIENT_ADRESSE du client -- le premier, mis à jour, sinon créé par
 ///   défaut, type P, :1944-1965), puis le client (CLIENT.MiseAJour, :1967-1993) : civilité, nom, prénom, courriel, SIREN, date de naissance,
 ///   statut, groupe DS et relevé de factures pour un client spécial (sinon groupe vide et relevé décoché), date de modification, utilisateur.
 /// FUSIONNER (« Client maître » rempli ; cmdFusionner_Click :1589-1682, FusionClientDivers :3794-3889) : le maître est un client divers d'un
@@ -618,10 +618,10 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     /// <summary>L'adresse (OpenAdresse :3238-3263 puis :1944-1965) : une ADRESSE_BASE neuve, et le lien du client (le premier, sinon un neuf).</summary>
     private static async Task EcrireAdresseAsync(GesteEnCours geste, int idClient, int? idAdresseClient, Fiche f, CancellationToken ct)
     {
-        var idAdresse = await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        var idAdresse = await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
             ["NomVoie"] = f.Ligne, ["SuiteAdresse"] = f.Suite.Length == 0 ? null : f.Suite, ["CodePostal"] = f.CodePostal.Length == 0 ? null : f.CodePostal,
-            ["Localite"] = f.Ville.Length == 0 ? null : f.Ville, ["Pays"] = "FRA", ["EtatInfo"] = "1",
+            ["Localite"] = f.Ville.Length == 0 ? null : f.Ville, ["Pays"] = "FRA",
         }, ct);
         if (idAdresseClient is { } lien)
             await geste.EcrireAsync("""
@@ -658,18 +658,14 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         // Client.cs:494-502 (GetClientDiversNormalise) : un client divers de mêmes civilité, nom, prénom et adresse existe -- RIG v2 le reprend.
         var choisi = await FacturationV2.ClientDiversAsync(geste, f.Civilite, f.Nom, f.Prenom.Length == 0 ? null : f.Prenom,
-            new FacturationV2.AdresseSaisie(f.Ligne, f.CodePostal, f.Ville), ct);
+            new FacturationV2.AdresseSaisie(f.Ligne, f.CodePostal, f.Ville, Suite: f.Suite.Length == 0 ? null : f.Suite), ct);
         if (choisi.Id is not null)
             return IssueGeste.Refuser(new ChampEnErreur(LecteurClientsDivers.ChampNom,
                 $"Ce client divers existe déjà à cette adresse (abrégé {choisi.Abrege}) : recherchez-le pour le mettre à jour."));
         var (id, cree) = await FacturationV2.ClientAsync(geste, choisi, ct);
-        // Le complément d'adresse (ADRBS_SUITE_ADRESSE, CLIAD_SUITE_ADRESSE), que l'adresse saisie du socle ne porte pas.
+        // Le complément du lien du client (CLIAD_SUITE_ADRESSE) ; celui de l'adresse est écrit avec elle (une adresse ne se modifie jamais : rcs.Adresse).
         if (f.Suite.Length > 0)
-        {
             await geste.EcrireAsync("UPDATE rec.ClientAdresse SET SuiteAdresse = @s WHERE IdClient = @c", ct, new SqlParameter("@s", f.Suite), new SqlParameter("@c", id));
-            await geste.EcrireAsync("UPDATE rec.Adresse SET SuiteAdresse = @s WHERE Id IN (SELECT IdAdresse FROM rec.ClientAdresse WHERE IdClient = @c)", ct,
-                new SqlParameter("@s", f.Suite), new SqlParameter("@c", id));
-        }
         await EcrireClientAsync(geste, id, f with { Civilite = choisi.Civilite }, ct);
         var cle = id.ToString(CultureInfo.InvariantCulture);
         var nom = LecteurClientsDivers.Designation(choisi.Civilite, f.Nom, f.Prenom);
@@ -1737,7 +1733,7 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
                 FROM rec.Client AS c
                 OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.IdAdresse FROM rec.ClientAdresse AS a
                              WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
-                LEFT JOIN rec.Adresse AS b ON b.Id = ad.IdAdresse
+                LEFT JOIN rcs.Adresse AS b ON b.Id = ad.IdAdresse
                 LEFT JOIN soc.Compte AS u ON u.Id = c.IdCompteRattachement
                 WHERE c.Id IN ({string.Join(", ", parId.Keys)}) AND c.Type IN ('D', 'I')
                 ORDER BY c.Nom, c.Abrege, c.Id

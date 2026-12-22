@@ -179,9 +179,12 @@ await Sql("""
 async Task Dossier(int id, string nom, string? siren = null, string typeRcs = "B1", bool provisoirementSans = false,
                    DateTime? radiation = null, string? pc = null, DateTime? cessation = null, DateTime? maj = null)
     => await Sql("""
-        SET IDENTITY_INSERT rec.Entreprise ON;
-        INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (@id, @siren, '', @nom, 'C', 0);
-        SET IDENTITY_INSERT rec.Entreprise OFF;
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO rcs.Personne (Id, Nature) VALUES (@id, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (@id, @id, @siren, NULL, @nom);
+        SET IDENTITY_INSERT rcs.Identite OFF;
         SET IDENTITY_INSERT rec.DossierRcs ON;
         INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
             ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -1750,7 +1753,7 @@ File.Delete(supportVidiged);
     await Sql("""
         IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(250) NULL;
         INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS, INSPM_DENOMINATION_USAGE) VALUES (1516101, 'NPC ALPHA SAS');
-        UPDATE rec.Entreprise SET Siren = '516101000' WHERE Id = 1516101;
+        UPDATE rcs.Identite SET SirenDeclare = '516101000' WHERE Id = 1516101;
         SET IDENTITY_INSERT v2.PROCEDURE_COLLECTIVE ON;
         INSERT INTO v2.PROCEDURE_COLLECTIVE (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN,
             PRCLL_ID_DSRCS, PRCLL_ID_RPRTR, PRCLL_DATE_OUVERTURE, PRCLL_DATE_CESS_PAIEMENT) VALUES
@@ -1799,7 +1802,7 @@ File.Delete(supportVidiged);
     const string TexteSaisi = "Jugement du Tribunal de Commerce du Banc en date du 12/11/2026 autorisant la poursuite d'activité jusqu'au 12/05/2027.";
     var saisi = await Deposer("1990P15196", "D15MOFPA", "2026-11-12", TexteSaisi);
     var ligneSaisie = await Valeur("SELECT MAX(EDIMOF_TEXTE_MOF) FROM v2.EDI_MOF WHERE EDIMOF_NUM_PC = '1990P15196' AND EDIMOF_CODE_EVE_PRO = 'D15MOFPA'");
-    await Sql("DELETE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 1516101 AND INSPM_DENOMINATION_USAGE = 'NPC ALPHA SAS'; UPDATE rec.Entreprise SET Siren = NULL WHERE Id = 1516101;");
+    await Sql("DELETE FROM v2.INSCRIT_PM WHERE INSPM_ID_DSRCS = 1516101 AND INSPM_DENOMINATION_USAGE = 'NPC ALPHA SAS'; UPDATE rcs.Identite SET SirenDeclare = NULL WHERE Id = 1516101;");
     Exiger(nonOuverte is { Fait: false } && nonOuverte.Message == Ouverte && nonOuverte.Erreurs is [{ Champ: ChampTexte, Message: Ouverte }]
            && aCompleter is { Fait: false } && aCompleter.Message.StartsWith("Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte " +
                                                                              "calculé : « VEUILLEZ COMPLETER LES INFORMATIONS SUIVANTES ET REVALORISER : Date de poursuite activité ¶ ", StringComparison.Ordinal)
@@ -3311,7 +3314,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         INSERT INTO ref.CategorieJuridique (Code, LibelleDeveloppe) VALUES ('C15TT', 'entrepreneur individuel du banc');
         INSERT INTO v2.TYPE_PATRIMOINE_EI (R_TYPEPATEI_VALEUR, R_TYPEPATEI_TEXTE_DE_LOI) VALUES ('P15', 'patrimoine professionnel du banc (article L. 526-22)');
         INSERT INTO v2.NON_INSCRIT (NINSC_ID_NINSC, NINSC_PM, NINSC_NUM_SIREN) VALUES (1515370, 0, '515370123');
-        INSERT INTO rec.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA', '1');
+        INSERT INTO rcs.Adresse (NumeroVoie, NomVoie, CodePostal, Localite, Pays) VALUES ('12', 'RUE DE LA PAIX', '38000', 'GRENOBLE', 'FRA');
         UPDATE v2.PROCEDURE_COLLECTIVE SET PRCLL_REGIME_PC = 'R15', PRCLL_ID_PRCLL_PC_JOINTE = 1400102, PRCLL_LIEN_PRINCIPALE = 'L15',
             PRCLL_INSCRIT_REGISTRE_METIER = 1, PRCLL_NUM_RM = NULL, PRCLL_CATEGORIE_JURIDIQUE = 'C15TT', PRCLL_ID_ADRBS = SCOPE_IDENTITY(),
             PRCLL_TYPE_PATRIMOINE_EI = 'P15', PRCLL_ID_NINSC = 1515370

@@ -1543,7 +1543,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 WHERE a.R_ABREGEPIEC_VALEUR = @e AND (ISNULL(a.R_ABREGEPIEC_FORME_JURIDIQUE, '') = ''
                       {(avecForme ? """
                       OR a.R_ABREGEPIEC_FORME_JURIDIQUE = (SELECT TOP (1) f.CompatibilitePiece FROM rec.DossierRcs AS d
-                                                           JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+                                                           JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
                                                            JOIN ref.FormeJuridique AS f ON f.Code = e.FormeJuridique WHERE d.Id = @d)
                       """ : "")})
                 ORDER BY a.R_ABREGEPIEC_NO_ORDRE, a.R_ABREGEPIEC_CODE_ABREGE_PIECE

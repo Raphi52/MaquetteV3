@@ -89,7 +89,7 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
         SELECT s.Id, s.NumeroGestion, s.Siren, s.DateImmatriculation, e.Civilite, e.Denomination,
                CASE WHEN {DossierARelancerSql} THEN 1 ELSE 0 END AS ARelancer
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE s.Id = @id
         """;
 
@@ -99,7 +99,7 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
         FROM rcs.Diligence AS g
         JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE g.Id = @id AND g.NatureDiligence = 'SDBE'
         """;
 

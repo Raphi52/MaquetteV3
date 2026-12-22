@@ -152,12 +152,12 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
             SELECT s.Id, s.NumeroGestion, s.DateImmatriculation, e.Civilite, e.Denomination
             FROM v2.DEMANDE AS d
             JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE d.DMND_ID_DMND = @id AND d.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.DMND_ETAT_DEMANDE <> 'X'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         // DesignationShortAvecCivilite (DossierRCS.cs:628) : la civilite devant le nom d'une personne physique ; une personne morale, sa
-        // designation seule (InscritPM.Designation) -- la marque « PM » de rec.Entreprise n'est pas une civilite (lot 49 du plan-0b5d53ce).
+        // designation seule (InscritPM.Designation) -- la marque « PM » de rcs.Identite n'est pas une civilite (lot 49 du plan-0b5d53ce).
         var civilite = FormeLigne.Texte(r, "Civilite") is var c && c != "PM" ? c : "";
         var designation = $"{civilite} {FormeLigne.Texte(r, "Denomination")}".Trim();
         return new Dossier(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroGestion"),

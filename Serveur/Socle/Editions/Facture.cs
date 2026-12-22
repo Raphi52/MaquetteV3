@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///      RigGreffe.GetMaquetteLot1) par ce flux (FusionDocx.FusionnerFactureXmlDocx : chaque ETAPE est une region, chaque OPERATION une
 ///      sous-region, chaque ULT un champ ; la valeur est decodee comme une URL, « | » y passe a la ligne, les blancs sont reduits) ;
 ///   4. le document Word passe en PDF (PlugIn_G_RIG_LOT_UN.cs:84-95), range en GED.
-/// La V3 refait 2 a l'identique depuis SA base (<see cref="FluxAsync"/> : tables reprises v2.*, le client rec.Client, l'adresse rec.Adresse,
+/// La V3 refait 2 a l'identique depuis SA base (<see cref="FluxAsync"/> : tables reprises v2.*, le client rec.Client, l'adresse rcs.Adresse,
 /// l'auteur soc.Compte, les reglages soc.Reglage et soc.ParametreGreffe), et 3-4 en dessinant en PDF la mise en page de la maquette Commun du
 /// 16/10/2026 (<see cref="Pdf"/> : la maquette n'est pas un modele « RIG .html », le moteur du lot 1 ne s'y applique pas).
 /// NON REPRIS, NOMMES : le logo ISO du pied (une image, aucun mot) ; l'espacement des lettres du titre du greffe ; les maquettes propres a un
@@ -552,7 +552,7 @@ public static class Facture
     private sealed record AdresseBase(string TypeSpecial, string ValeurSpecial, string PreAdresse, string NumeroVoie, string Complement, string TypeVoie,
         string NomVoie, string BoitePostale, string SuiteAdresse, string CodePostal, string Localite, string Cedex);
 
-    /// <summary>L'adresse de base de la facture (ADRESSE_BASE de RIG v2, reprise en rec.Adresse sous le meme identifiant) ; le type de voie en
+    /// <summary>L'adresse de base de la facture (ADRESSE_BASE de RIG v2, reprise en rcs.Adresse sous le meme identifiant) ; le type de voie en
     /// clair (TYPE_VOIE.Libelle, rogne ; vide s'il n'existe pas).</summary>
     private static async Task<AdresseBase?> AdresseAsync(SqlConnection cn, int id, CancellationToken ct)
     {
@@ -560,7 +560,7 @@ public static class Facture
             SELECT ISNULL(a.TypeSpecial, ''), ISNULL(a.ValeurSpecial, ''), ISNULL(a.PreAdresse, ''), ISNULL(a.NumeroVoie, ''), ISNULL(a.ComplementNumero, ''),
                    ISNULL(LTRIM(RTRIM(t.Libelle)), ''), ISNULL(a.NomVoie, ''), ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''),
                    ISNULL(a.CodePostal, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, '')
-            FROM rec.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie
+            FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie
             WHERE a.Id = @id
             """, cn);
         cmd.Parameters.AddWithValue("@id", id);

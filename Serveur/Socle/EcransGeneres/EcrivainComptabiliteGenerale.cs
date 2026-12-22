@@ -2517,7 +2517,7 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
             if (client is { } c0 && c0 != nonAffecte) { erreurs.Add(IssueGeste.Ligne(cle, $"La PC {numeroPc} a déjà un compte client.")); continue; }
             string? civilite = null, designation = null; int? adresse = null;
             if (entreprise is { } e)
-                await using (var r = await geste.LireAsync("SELECT Civilite, Denomination, IdAdresse FROM rec.Entreprise WHERE Id = @e", ct, new SqlParameter("@e", e)))
+                await using (var r = await geste.LireAsync("SELECT Civilite, Denomination, IdAdresse FROM rcs.Identite WHERE Id = @e", ct, new SqlParameter("@e", e)))
                     if (await r.ReadAsync(ct)) { civilite = FormeLigne.Texte(r, "Civilite").Trim(); designation = FormeLigne.Texte(r, "Denomination").Trim(); adresse = r.IsDBNull(2) ? null : r.GetInt32(2); }
             if (designation is null) { erreurs.Add(IssueGeste.Ligne(cle, $"Erreur grave : on ne trouve pas l'entreprise correspondant à l'id passé : {entreprise}")); continue; }
             if (adresse is null) { erreurs.Add(IssueGeste.Ligne(cle, $"Impossible de trouver l'adresse de la PC, pas d'adresse dans l'entreprise. NumPC : {numeroPc}")); continue; }

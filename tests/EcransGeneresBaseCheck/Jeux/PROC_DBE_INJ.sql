@@ -7,14 +7,22 @@
 -- Les jumeaux qui restent des RELANCES (delai expirant aujourd'hui, dossier radie, relance IDBE sans instance) sont
 -- dans PROC_DBE_RELANCE.sql (206, 207, 208) : un jeu ne pose pas de ligne dans l'ecran d'un autre.
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant), 106 radie, et l'action de chaque diligence.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), '', v.Nom, 'C', 0
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant), 106 radie, et l'action de chaque diligence.
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale'
 FROM (VALUES (1100101, N'ENJOINDRE ALPHA SARL'), (1100102, N'ENJOINDRE BETA SAS'), (1100103, N'ENJOINDRE GAMMA SARL'),
              (1100104, N'ENJOINDRE DELTA SAS'), (1100105, N'ENJOINDRE EPSILON SARL'), (1100106, N'ENJOINDRE ZETA SAS'),
              (1100107, N'ENJOINDRE ETA SARL')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
+FROM (VALUES (1100101, N'ENJOINDRE ALPHA SARL'), (1100102, N'ENJOINDRE BETA SAS'), (1100103, N'ENJOINDRE GAMMA SARL'),
+             (1100104, N'ENJOINDRE DELTA SAS'), (1100105, N'ENJOINDRE EPSILON SARL'), (1100106, N'ENJOINDRE ZETA SAS'),
+             (1100107, N'ENJOINDRE ETA SARL')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -248,9 +256,12 @@ SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, Nu
     IdInstance, EstFacturee) VALUES (1800121, 1800101, 1, DATEADD(DAY, -40, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), ''S'', NULL, 0); SET IDENTITY_INSERT rcs.Relance OFF;',
     N'@aujourdhui datetime', @aujourdhui;
 
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1800101, '518000101', '', N'ENJOINDRE SANS GERANT SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800101, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1800101, 1800101, '518000101', NULL, N'ENJOINDRE SANS GERANT SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -270,10 +281,13 @@ SET IDENTITY_INSERT rec.ActionRegistre OFF;
 -- que d'autres ecrans lisent sans filtre : la requete les porte, ce jeu ne les fait pas varier (meme regle que PROC_DBE_RELANCE.sql).
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_FORME_JURIDIQUE_UTI varchar(10) NULL;
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_SOCI_COTEE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_SOCI_COTEE bit NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1800102, '518000102', '', N'ENJOINDRE COTEE SA', 'C', 0), (1800103, '518000103', '', N'ENJOINDRE SANS BEN', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800102, 'Morale'), (1800103, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1800102, 1800102, '518000102', NULL, N'ENJOINDRE COTEE SA'), (1800103, 1800103, '518000103', NULL, N'ENJOINDRE SANS BEN');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -313,12 +327,15 @@ IF OBJECT_ID(N'v2.INSCRIPTION_RCS') IS NULL CREATE TABLE v2.INSCRIPTION_RCS (INS
 IF COL_LENGTH('v2.CODE_EVENEMENT_RCS', 'R_CODEEVENEM_ISBENEF') IS NULL ALTER TABLE v2.CODE_EVENEMENT_RCS ADD R_CODEEVENEM_ISBENEF bit NULL;
 IF COL_LENGTH('v2.DEPOT_RCS', 'DPTRC_CATEGORIE_DEPOT') IS NULL ALTER TABLE v2.DEPOT_RCS ADD DPTRC_CATEGORIE_DEPOT varchar(1) NULL;
 IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TYPE_INSTANCE varchar(2) NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1800104, '518000104', '', N'ENJOINDRE SIEGE UE', 'C', 0), (1800105, '518000105', '', N'ENJOINDRE DEPOT BEN', 'C', 0),
-    (1800106, '518000106', '', N'ENJOINDRE FORMALITE BEN', 'C', 0), (1800107, '518000107', '', N'ENJOINDRE DEMANDE MB1', 'C', 0),
-    (1800108, '518000108', '', N'ENJOINDRE DEJA OPINJRBE', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800104, 'Morale'), (1800105, 'Morale'), (1800106, 'Morale'), (1800107, 'Morale'), (1800108, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1800104, 1800104, '518000104', NULL, N'ENJOINDRE SIEGE UE'), (1800105, 1800105, '518000105', NULL, N'ENJOINDRE DEPOT BEN'),
+    (1800106, 1800106, '518000106', NULL, N'ENJOINDRE FORMALITE BEN'), (1800107, 1800107, '518000107', NULL, N'ENJOINDRE DEMANDE MB1'),
+    (1800108, 1800108, '518000108', NULL, N'ENJOINDRE DEJA OPINJRBE');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -327,10 +344,10 @@ SELECT v.Id, v.Id, 'B1', '2018B8' + RIGHT(CAST(v.Id AS varchar(7)), 4), '51800' 
        '20180101', 'A', 'C', 0, 0, 0, 0, 0, 0, 0
 FROM (VALUES (1800104), (1800105), (1800106), (1800107), (1800108)) AS v (Id);
 SET IDENTITY_INSERT rec.DossierRcs OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1800104, '3', NULL, NULL, 'Strasse des Banks', '10115', 'BERLIN', 'DEU', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1800104, '3', NULL, NULL, 'Strasse des Banks', '10115', 'BERLIN', 'DEU', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
     (1800104, 1800104, NULL, 'RDBE', 'C', 'V', 0), (1800105, 1800105, NULL, 'RDBE', 'C', 'V', 0), (1800106, 1800106, NULL, 'RDBE', 'C', 'V', 0),
@@ -376,9 +393,12 @@ INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PR
 -- RA1 de 2025, sans decaler les arrivees de 2026 des jeux suivants). Les autres dossiers BEN sans relance des jeux PROC_BE.sql et
 -- PROC_DBE_RELANCE.sql entrent aussi a cet ecran, comme dans RIG v2 (PROC_DBE_INJ.attendu). Le jumeau refuse (reglage absent) :
 -- DossierSansRelanceAsync, non joue ici -- le reglage est celui de RIG_DEV.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1100109, '511000109', '', N'ENJOINDRE SANS RELANCE SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1100109, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1100109, 1100109, '511000109', NULL, N'ENJOINDRE SANS RELANCE SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

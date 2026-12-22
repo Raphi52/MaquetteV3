@@ -162,10 +162,11 @@ IF COL_LENGTH('v2.PARTIE', 'PRT_ID_ADRBS') IS NULL ALTER TABLE v2.PARTIE ADD PRT
 -- ces colonnes, le jeu les pose a 1 comme le faisaient les colonnes ajoutees ici avec DEFAULT (1)).
 UPDATE pcol.TypeAudience SET EstAudience = 1, EstActif = 1 WHERE Code IN ('L14T1', 'L14T2');
 IF COL_LENGTH('v2.CHEF_DEMANDE', 'CHFDM_TEXTE_LIBRE') IS NULL ALTER TABLE v2.CHEF_DEMANDE ADD CHFDM_TEXTE_LIBRE varchar(1000) NULL;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, PreAdresse, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Cedex, EtatInfo) VALUES
-    (1801991, N'Bâtiment B', '7', 'BD18', N'des Essais', '38000', 'GRENOBLE', '5', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+INSERT INTO ref.TypeVoie (Code, Libelle) SELECT 'BD18', 'Boulevard' WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = 'BD18');
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, PreAdresse, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Cedex) VALUES
+    (1801991, N'Bâtiment B', '7', 'BD18', N'des Essais', '38000', 'GRENOBLE', '5');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 
 EXEC sp_executesql N'
 UPDATE v2.PARTIE SET PRT_ID_ADRBS = 1801991 WHERE PRT_ID_PRT = 1801763;

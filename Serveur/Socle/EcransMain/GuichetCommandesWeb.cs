@@ -588,7 +588,7 @@ public static class GuichetCommandesWeb
 
     /// <summary>
     /// DestinataireClient.LireAsync (DestinataireClient.cs:15-50) : l'INFO_DESTINATAIRE du client destinataire, tirée de son adresse par
-    /// défaut structurée (rec.ClientAdresse -> rec.Adresse) ; null sans adresse. Et la règle des frais postaux (EcrireClientsAsync :208-220) :
+    /// défaut structurée (rec.ClientAdresse -> rcs.Adresse) ; null sans adresse. Et la règle des frais postaux (EcrireClientsAsync :208-220) :
     /// le destinataire servi par toque ou boîte (adresse de type T ou B, ou adresse par défaut à type spécial).
     /// </summary>
     private static async Task<(int? Id, bool Toque)> DestinataireAsync(GesteEnCours geste, ClientChoisiGuichet client, CancellationToken ct)
@@ -599,7 +599,7 @@ public static class GuichetCommandesWeb
             SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, a.Id AS IdAdresse, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero,
                    {(typesVoie ? "(SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "a.TypeVoie")} AS LibelleVoie,
                    a.NomVoie, a.SuiteAdresse, a.BoitePostale, a.CodePostal, a.Localite, a.Cedex, a.Pays
-            FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+            FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.Id = @c ORDER BY ca.Id
             """, ct, new SqlParameter("@c", client.Id)))
             if (await r.ReadAsync(ct))
@@ -641,7 +641,7 @@ public static class GuichetCommandesWeb
         bool toque;
         await using (var r = await geste.LireAsync("""
             SELECT CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rec.ClientAdresse WHERE IdClient = @c AND TypeAdresse IN ('T', 'B'))
-                                       OR EXISTS (SELECT 1 FROM rec.ClientAdresse AS ca JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+                                       OR EXISTS (SELECT 1 FROM rec.ClientAdresse AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
                                                   WHERE ca.IdClient = @c AND ca.ParDefaut = 1 AND LTRIM(RTRIM(ISNULL(a.TypeSpecial, ''))) <> '')
                                      THEN 1 ELSE 0 END)
             """, ct, new SqlParameter("@c", client.Id)))
@@ -902,15 +902,15 @@ public static class GuichetCommandesWeb
     private static async Task<int> AdresseAsync(GesteEnCours geste, string voie, string? complement, string codePostal, string ville, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id FROM rec.Adresse
+            SELECT TOP (1) Id FROM rcs.Adresse
             WHERE NumeroVoie IS NULL AND RTRIM(NomVoie) = @voie AND ISNULL(RTRIM(SuiteAdresse), '') = @suite AND RTRIM(CodePostal) = @cp AND RTRIM(Localite) = @ville
             ORDER BY Id DESC
             """, ct, new SqlParameter("@voie", voie), new SqlParameter("@suite", complement ?? ""), new SqlParameter("@cp", codePostal), new SqlParameter("@ville", ville)))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        return await geste.InsererAsync("rec.Adresse", "Id", new Dictionary<string, object?>
+        return await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
         {
             ["NomVoie"] = voie, ["SuiteAdresse"] = complement is null ? null : Couper(complement, 255), ["CodePostal"] = codePostal, ["Localite"] = ville,
-            ["Pays"] = "FRA", ["EtatInfo"] = "1",
+            ["Pays"] = "FRA",
         }, ct);
     }
 
@@ -968,7 +968,7 @@ public static class GuichetCommandesWeb
         int? adresse;
         await using (var r = await Lire(cn, tx, """
             SELECT e.Civilite, COALESCE(NULLIF(LTRIM(RTRIM(e.Denomination)), ''), LTRIM(RTRIM(CONCAT(e.Patronyme, ' ', e.Prenom)))) AS Nom, e.IdAdresse
-            FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+            FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
             """, ct, new SqlParameter("@d", dossier)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -1019,7 +1019,7 @@ public static class GuichetCommandesWeb
         await using var r = await Lire(cn, tx, """
             SELECT LTRIM(RTRIM(CONCAT(a.PreAdresse, ' ', a.NumeroVoie, ' ', a.ComplementNumero, ' ', a.TypeVoie, ' ', a.NomVoie))) AS Ligne,
                    a.CodePostal, a.Localite, a.Cedex, a.Pays
-            FROM rec.Adresse AS a WHERE a.Id = @a
+            FROM rcs.Adresse AS a WHERE a.Id = @a
             """, ct, new SqlParameter("@a", id));
         if (!await r.ReadAsync(ct)) return (civilite, nom, null, null);
         string T(string c) => FormeLigne.Texte(r, c).Trim();

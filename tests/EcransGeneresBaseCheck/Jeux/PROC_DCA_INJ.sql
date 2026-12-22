@@ -24,14 +24,22 @@ IF OBJECT_ID(N'v2.DEMANDE') IS NULL
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant) et l'action de chaque diligence.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), '', v.Nom, 'C', 0
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) et l'action de chaque diligence.
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale'
 FROM (VALUES (1100301, N'INJONCTION ALPHA SARL'), (1100302, N'INJONCTION BETA SAS'), (1100303, N'INJONCTION GAMMA SARL'),
              (1100304, N'INJONCTION DELTA SAS'), (1100305, N'INJONCTION EPSILON SARL'), (1100306, N'INJONCTION ZETA SAS'),
              (1100307, N'INJONCTION ETA SARL'), (1100310, N'INJONCTION KAPPA SAS')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '511000' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
+FROM (VALUES (1100301, N'INJONCTION ALPHA SARL'), (1100302, N'INJONCTION BETA SAS'), (1100303, N'INJONCTION GAMMA SARL'),
+             (1100304, N'INJONCTION DELTA SAS'), (1100305, N'INJONCTION EPSILON SARL'), (1100306, N'INJONCTION ZETA SAS'),
+             (1100307, N'INJONCTION ETA SARL'), (1100310, N'INJONCTION KAPPA SAS')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

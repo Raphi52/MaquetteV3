@@ -49,8 +49,9 @@ internal static class BancEnveloppes
         INSERT num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD',YEAR(GETDATE()),'LAQC',2,'D',5,1);
         INSERT soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE','Signature','Signature'),
             ('REQUI_EDITION','Edition REQUI','1'),('REQUI_FILE_AMITEL','File Amitel','FILE_BANC');
-        INSERT rec.Entreprise (Siren,Civilite,Denomination,FormeJuridique,EtatInfo,FicheSommaire)
-            VALUES ('418000001','','ENTREPRISE TEST','RL','C',0);
+        INSERT INTO ref.FormeJuridique (Code) SELECT 'RL' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code='RL');
+        INSERT rcs.Personne (Nature) VALUES ('Morale');
+        INSERT rcs.Identite (IdPersonne,SirenDeclare,Denomination,FormeJuridique) VALUES (SCOPE_IDENTITY(),'418000001','ENTREPRISE TEST','RL');
         INSERT rec.DossierRcs (IdEntreprise,TypeRcs,NumeroGestion,Siren,DateImmatriculation,MotifImmatriculation,
             ProvisoirementSans,CompteurMaj,DateMaj,EtatDossier,EtatInfo,InscritRegistreMetiers,ModificationInterne,
             SirenProvisoire,Accre,AutoEntrepreneur,Eirl,AutoEntrepreneurRegularise)

@@ -12,13 +12,16 @@ IF OBJECT_ID(N'v2.ACTE_DEPOSE') IS NULL
 IF OBJECT_ID(N'v2.ABREGE_PIECE') IS NULL
     CREATE TABLE v2.ABREGE_PIECE (R_ABREGEPIEC_VALEUR varchar(16) NOT NULL PRIMARY KEY, R_ABREGEPIEC_DEVELOPPE_EDIT varchar(256) NULL);
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (200101, '512000101', '', N'ACTES WEB ALPHA SARL', 'C', 0),
-    (200102, '512000102', '', N'ACTES WEB BETA SAS', 'C', 0),
-    (200103, '512000103', '', N'ACTES WEB GAMMA SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant).
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (200101, 'Morale'), (200102, 'Morale'), (200103, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (200101, 200101, '512000101', NULL, N'ACTES WEB ALPHA SARL'),
+    (200102, 200102, '512000102', NULL, N'ACTES WEB BETA SAS'),
+    (200103, 200103, '512000103', NULL, N'ACTES WEB GAMMA SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

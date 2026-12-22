@@ -41,7 +41,7 @@ internal sealed class LecteurDivergencesBen : ILecteurEcran
                COUNT(*) OVER () AS Total
         FROM v2.DIVERGENCE AS dv
         JOIN rec.DossierRcs AS s ON s.Id = dv.DIVER_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE dv.DIVER_STATUS = 0
         ORDER BY dv.DIVER_DATE_CREATION, dv.DIVER_ID_DIVER
         """;

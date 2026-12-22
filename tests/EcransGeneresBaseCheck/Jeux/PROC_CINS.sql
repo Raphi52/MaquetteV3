@@ -171,13 +171,18 @@ INSERT INTO v2.INSCRIPTION_PARAMETRE (INEDTP_ID_INEDTP, INEDTP_TYPE_INSCRIPTION,
     (1314003, ''W'', ''TypeNumeroMetier'', ''EWA'', ''18000101'');
 
 -- Le debiteur : PEAC LOCATAIRE, dossier 2013B13301 ; son entreprise, son adresse.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (1313501, ''6 avenue du Banc'', ''38000'', ''GRENOBLE'', ''FRA'', ''1'');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire)
-    VALUES (1313301, ''513133010'', ''PM'', ''LOCATAIRE DU BANC'', ''SARL'', 1313501, ''C'', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (1313501, ''6 avenue du Banc'', ''38000'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES (''SARL'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1313301, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse)
+    VALUES (1313301, 1313301, ''513133010'', ''PM'', ''LOCATAIRE DU BANC'', ''SARL'', 1313501);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)
@@ -320,11 +325,16 @@ IF COL_LENGTH('v2.PROCEDURE_COLLECTIVE', 'PRCLL_NON_DIFFUSABLE') IS NULL ALTER T
 IF COL_LENGTH('v2.CODE_CLOTURE', 'R_CODECLOTUR_ARRET_DIFF_INFO') IS NULL ALTER TABLE v2.CODE_CLOTURE ADD R_CODECLOTUR_ARRET_DIFF_INFO bit NULL;
 -- X2 DU BANC (1 313 303) : un B1 (2013B13303) et un B2 PLUS RECENT (2014B13304) ; MENTION DU BANC (1 313 305) : un B1 (2015B13305, le plus recent)
 -- et un B2 plus ancien (2010B13306).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire) VALUES
-    (1313303, '513133080', 'PM', 'X2 DU BANC', 'SARL', NULL, 'C', 0),
-    (1313305, '513133090', 'PM', 'MENTION DU BANC', 'SARL', NULL, 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('SARL')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1313303, 'Morale'), (1313305, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse) VALUES
+    (1313303, 1313303, '513133080', 'PM', 'X2 DU BANC', 'SARL', NULL),
+    (1313305, 1313305, '513133090', 'PM', 'MENTION DU BANC', 'SARL', NULL);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise) VALUES
@@ -419,13 +429,18 @@ INSERT INTO v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR, R_TYPEPJCREF_LIBELLE_ECRAN, R
 -- La société dont les parts sont nanties : PARTS DU BANC, forme RL_EL (abrégé d''édition « SELARL », comme RIG_DEV ; RL et SARL sont semées sans garde par
 -- Retires/PROC_MODIF_REPER.sql, joué après), dossier 2016B13310, SIREN 513133100, son adresse
 -- à Grenoble (code INSEE 38185) dont la commune est du greffe 3801 (valeurs de banc).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NomVoie, CodePostal, Localite, Pays, EtatInfo, CodeInsee) VALUES (1313510, '10 place des Parts', '38000', 'GRENOBLE', 'FRA', '1', '38185');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, IdAdresse, EtatInfo, FicheSommaire)
-    VALUES (1313310, '513133100', 'PM', 'PARTS DU BANC', 'RL_EL', 1313510, 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays, CodeInsee) VALUES (1313510, '10 place des Parts', '38000', 'GRENOBLE', 'FRA', '38185');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('RL_EL')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1313310, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse)
+    VALUES (1313310, 1313310, '513133100', 'PM', 'PARTS DU BANC', 'RL_EL', 1313510);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj,
     DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)

@@ -88,7 +88,7 @@ internal sealed class LecteurRetentionActes : IRechercheEcran
         CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.IdEntreprise FROM rec.ActionRegistre AS a
                      JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
                      WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         JOIN v2.CATEGORIE_DEPOT AS c ON c.R_CATEGORIED_VALEUR = p.DPTRC_CATEGORIE_DEPOT AND c.R_CATEGORIED_COMPTES_ANNUEL = 1
         OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'BILA' ORDER BY x.ACTDP_ID_ACDPS) AS Bila
         OUTER APPLY (SELECT TOP (1) * FROM v2.ACTE_DEPOSE AS x WHERE x.ACTDP_ID_DPTRC = p.DPTRC_ID_DPTRC AND x.ACTDP_ABREGE_PIECE = 'CONFI' ORDER BY x.ACTDP_ID_ACDPS) AS Confi

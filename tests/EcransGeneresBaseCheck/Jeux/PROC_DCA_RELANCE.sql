@@ -19,17 +19,20 @@ IF OBJECT_ID(N'v2.DEMANDE') IS NULL
         DMND_NUM_DEMANDE varchar(11) NOT NULL, DMND_ETAT_DEMANDE varchar(1) NOT NULL, DMND_CODE_PROSS varchar(40) NULL,
         DMND_DATE_CREATION datetime NULL, DMND_DATE_VALIDATION datetime NULL);
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant) et l'action de chaque diligence.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1100401, '511000401', '', N'RELANCE ALPHA SARL', 'C', 0), (1100402, '511000402', '', N'RELANCE BETA SAS', 'C', 0),
-    (1100403, '511000403', '', N'RELANCE GAMMA SARL', 'C', 0), (1100404, '511000404', '', N'RELANCE DELTA SAS', 'C', 0),
-    (1100405, '511000405', '', N'RELANCE EPSILON SARL', 'C', 0), (1100406, '511000406', '', N'RELANCE ZETA SAS', 'C', 0),
-    (1100407, '511000407', '', N'RELANCE ETA SARL', 'C', 0), (1100408, '511000408', '', N'RELANCE THETA SAS', 'C', 0),
-    (1100409, '511000409', '', N'RELANCE IOTA SARL', 'C', 0), (1100410, NULL, '', N'RELANCE KAPPA SAS', 'C', 0),
-    (1100411, '511000411', '', N'RELANCE LAMBDA SARL', 'C', 0), (1100412, '511000412', '', N'RELANCE MU SAS', 'C', 0),
-    (1100413, '511000413', '', N'RELANCE NU SARL', 'C', 0), (1100414, '511000414', '', N'RELANCE XI SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) et l'action de chaque diligence.
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1100401, 'Morale'), (1100402, 'Morale'), (1100403, 'Morale'), (1100404, 'Morale'), (1100405, 'Morale'), (1100406, 'Morale'), (1100407, 'Morale'), (1100408, 'Morale'), (1100409, 'Morale'), (1100410, 'Morale'), (1100411, 'Morale'), (1100412, 'Morale'), (1100413, 'Morale'), (1100414, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1100401, 1100401, '511000401', NULL, N'RELANCE ALPHA SARL'), (1100402, 1100402, '511000402', NULL, N'RELANCE BETA SAS'),
+    (1100403, 1100403, '511000403', NULL, N'RELANCE GAMMA SARL'), (1100404, 1100404, '511000404', NULL, N'RELANCE DELTA SAS'),
+    (1100405, 1100405, '511000405', NULL, N'RELANCE EPSILON SARL'), (1100406, 1100406, '511000406', NULL, N'RELANCE ZETA SAS'),
+    (1100407, 1100407, '511000407', NULL, N'RELANCE ETA SARL'), (1100408, 1100408, '511000408', NULL, N'RELANCE THETA SAS'),
+    (1100409, 1100409, '511000409', NULL, N'RELANCE IOTA SARL'), (1100410, 1100410, NULL, NULL, N'RELANCE KAPPA SAS'),
+    (1100411, 1100411, '511000411', NULL, N'RELANCE LAMBDA SARL'), (1100412, 1100412, '511000412', NULL, N'RELANCE MU SAS'),
+    (1100413, 1100413, '511000413', NULL, N'RELANCE NU SARL'), (1100414, 1100414, '511000414', NULL, N'RELANCE XI SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -176,12 +179,15 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUM
 VALUES ('LRNDCA_1_LIST_IMP', N'Liste des dossiers pour relance pour non dépôt DCA', N'Liste dossiers 1ere relance DCA', 'LOT2_SDCA_1_LST_DOSS', 'FUSION_ASPOSE');
 
 -- Les dossiers des jumeaux de la regle « A relancer » (lot 8) : 1800402 est radie.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1800401, '518004401', '', N'RELANCE OMICRON SAS', 'C', 0), (1800402, '518004402', '', N'RELANCE PI SARL', 'C', 0),
-    (1800403, '518004403', '', N'RELANCE RHO SAS', 'C', 0), (1800404, '518004404', '', N'RELANCE SIGMA SARL', 'C', 0),
-    (1800405, '518004405', '', N'RELANCE TAU SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800401, 'Morale'), (1800402, 'Morale'), (1800403, 'Morale'), (1800404, 'Morale'), (1800405, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1800401, 1800401, '518004401', NULL, N'RELANCE OMICRON SAS'), (1800402, 1800402, '518004402', NULL, N'RELANCE PI SARL'),
+    (1800403, 1800403, '518004403', NULL, N'RELANCE RHO SAS'), (1800404, 1800404, '518004404', NULL, N'RELANCE SIGMA SARL'),
+    (1800405, 1800405, '518004405', NULL, N'RELANCE TAU SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -268,13 +274,21 @@ IF OBJECT_ID(N'v2.DIRIGEANT_PM') IS NULL
 --   507 limite de depot le jour meme (« < aujourd'hui ») -- jumeau 501 (limite passee) ; 508 etat DCA « 22 » (deja relance)
 --   -- jumeau 501 (« 00 ») ; 509 demande DCA en attente (W) -- jumeau 501 ; 510 exercice porte par une diligence SDCA en cours
 --   deja relancee (etat relance 2) -- jumeau 502 (diligence close) ; 512 societe dissoute -- jumeau 501.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '518005' + RIGHT(CAST(v.Id AS varchar(7)), 3), '', v.Nom, 'C', 0
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale'
 FROM (VALUES (1800501, N'R1 ALPHA SAS'), (1800502, N'R1 BETA SNC'), (1800503, N'R1 GAMMA SNC'), (1800504, N'R1 DELTA SCI'),
              (1800505, N'R1 EPSILON SAS'), (1800506, N'R1 ZETA SAS'), (1800507, N'R1 ETA SAS'), (1800508, N'R1 THETA SAS'),
              (1800509, N'R1 IOTA SAS'), (1800510, N'R1 KAPPA SAS'), (1800511, N'R1 LAMBDA SAS'), (1800512, N'R1 MU SAS')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '518005' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
+FROM (VALUES (1800501, N'R1 ALPHA SAS'), (1800502, N'R1 BETA SNC'), (1800503, N'R1 GAMMA SNC'), (1800504, N'R1 DELTA SCI'),
+             (1800505, N'R1 EPSILON SAS'), (1800506, N'R1 ZETA SAS'), (1800507, N'R1 ETA SAS'), (1800508, N'R1 THETA SAS'),
+             (1800509, N'R1 IOTA SAS'), (1800510, N'R1 KAPPA SAS'), (1800511, N'R1 LAMBDA SAS'), (1800512, N'R1 MU SAS')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -351,11 +365,17 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, 
 --   602 a enjoindre, DEUX exercices (2022 et 2023) sur la meme diligence : deux injonctions (une par exercice, PROC_ISURV.cs:224-233) ;
 --   603 relance 1 echeant AUJOURD'HUI (« < aujourd'hui ») -- ecarte, jumeau 601 ;
 --   604 a enjoindre, mais son seul dirigeant est commissaire aux comptes (pas representant legal) : le geste est refuse -- jumeau 601.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-SELECT v.Id, '518006' + RIGHT(CAST(v.Id AS varchar(7)), 3), '', v.Nom, 'C', 0
+SET IDENTITY_INSERT rcs.Identite ON;
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) SELECT v.Id, 'Morale'
 FROM (VALUES (1800601, N'INJ ALPHA SAS'), (1800602, N'INJ BETA SAS'), (1800603, N'INJ GAMMA SAS'), (1800604, N'INJ DELTA SAS')) AS v (Id, Nom);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination)
+SELECT v.Id, v.Id, '518006' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Nom
+FROM (VALUES (1800601, N'INJ ALPHA SAS'), (1800602, N'INJ BETA SAS'), (1800603, N'INJ GAMMA SAS'), (1800604, N'INJ DELTA SAS')) AS v (Id, Nom);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -401,9 +421,12 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 --     SAS ») ; son siege SPM 1800695 (adresse 1800696) est l'adresse du defendeur ; le cabinet de son injonction est CREE (aucun cabinet
 --     le 16/02/2099 : PROC_DCA_INJ.gestes, blocs 6, 7 et 8).
 IF COL_LENGTH('v2.INSCRIT_PM', 'INSPM_DENOMINATION_USAGE') IS NULL ALTER TABLE v2.INSCRIT_PM ADD INSPM_DENOMINATION_USAGE varchar(512) NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1800605, '518006605', '', N'INJ EPSILON SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800605, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1800605, 1800605, '518006605', NULL, N'INJ EPSILON SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -435,12 +458,16 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 --   - 607 (personne physique, A1) et 608 (personne morale de type 2, B2), relance 1 echue et exercice en retard chacun : la recherche
 --     SDCA de RIG_DEV les ecarte (TypeDossier « B,D » de type 1, inscrit PM : LecteurRelancesComptesAnnuels.ExerciceRechercheSql),
 --     ni relances ni enjoints (PROC_DCA_INJ.gestes, bloc 9).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
-    (1800606, '518006606', '', N'INJ ZETA SA', NULL, NULL, 'C', 0),
-    (1800607, '518006607', 'M.', N'INJETA Paul', N'INJETA', N'Paul', 'C', 0),
-    (1800608, '518006608', '', N'INJ THETA SAS', NULL, NULL, 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('M.')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800606, 'Morale'), (1800607, 'Physique'), (1800608, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
+    (1800606, 1800606, '518006606', NULL, N'INJ ZETA SA', NULL, NULL),
+    (1800607, 1800607, '518006607', 'M.', N'INJETA Paul', N'INJETA', N'Paul'),
+    (1800608, 1800608, '518006608', NULL, N'INJ THETA SAS', NULL, NULL);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -453,11 +480,11 @@ SET IDENTITY_INSERT rec.ActionRegistre ON;
 INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo, EtatAction, SurNotification) VALUES
     (1800606, 1800606, NULL, 'SDCA', '1', '2', 0), (1800607, 1800607, NULL, 'SDCA', '1', '2', 0), (1800608, 1800608, NULL, 'SDCA', '1', '2', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1800697, '1', NULL, 'RUE', 'DU SIEGE ZETA', '75001', 'PARIS', 'FRA', NULL, NULL, 'C'),
-    (1800698, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT ZETA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1800697, '1', NULL, 'RUE', 'DU SIEGE ZETA', '75001', 'PARIS', 'FRA', NULL, NULL),
+    (1800698, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT ZETA', '80000', 'AMIENS', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleAbrege, EstMasculin,
     AComptaC, SiegeEtranger) VALUES (''D18E'', NULL, ''1'', ''SA'', 0, 0, ''1'');
@@ -490,13 +517,16 @@ INSERT INTO v2.DIRIGEANT_PP (DRGPP_ID_DRGPP, DRGPP_ID_DRGNT, DRGPP_CIVILITE, DRG
 --     DossierRCS.cs:885) -> AUCUNE adresse ; jumeau : 605 (bloc 8, son siege 1800696) ;
 --   - 612, forme D18F, siege SPM a PARIS ('FRA') au greffe « 9999 » (ETBLS_CODE_GREFFE) : etranger -> l'EC 1800787.
 IF COL_LENGTH('v2.ETABLISSEMENT', 'ETBLS_CODE_GREFFE') IS NULL ALTER TABLE v2.ETABLISSEMENT ADD ETBLS_CODE_GREFFE varchar(4) NULL;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
-    (1800609, '518006609', '', N'INJ IOTA SA', NULL, NULL, 'C', 0),
-    (1800610, '518006610', '', N'INJ KAPPA SA', NULL, NULL, 'C', 0),
-    (1800611, '518006611', '', N'INJ LAMBDA SAS', NULL, NULL, 'C', 0),
-    (1800612, '518006612', '', N'INJ MU SA', NULL, NULL, 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1800609, 'Morale'), (1800610, 'Morale'), (1800611, 'Morale'), (1800612, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
+    (1800609, 1800609, '518006609', NULL, N'INJ IOTA SA', NULL, NULL),
+    (1800610, 1800610, '518006610', NULL, N'INJ KAPPA SA', NULL, NULL),
+    (1800611, 1800611, '518006611', NULL, N'INJ LAMBDA SAS', NULL, NULL),
+    (1800612, 1800612, '518006612', NULL, N'INJ MU SA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -511,16 +541,16 @@ INSERT INTO rec.ActionRegistre (Id, IdDossier, IdDepot, CodeProcessus, EtatInfo,
     (1800609, 1800609, NULL, 'SDCA', '1', '2', 0), (1800610, 1800610, NULL, 'SDCA', '1', '2', 0),
     (1800611, 1800611, NULL, 'SDCA', '1', '2', 0), (1800612, 1800612, NULL, 'SDCA', '1', '2', 0);
 SET IDENTITY_INSERT rec.ActionRegistre OFF;
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1800781, '9', NULL, 'RUE', 'DE LA LOI IOTA', '1000', 'BRUXELLES', 'BEL', NULL, NULL, 'C'),
-    (1800782, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT IOTA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
-    (1800783, '1', NULL, 'RUE', 'DU SIEGE KAPPA', '75001', 'PARIS', 'FRA', NULL, NULL, 'C'),
-    (1800784, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT KAPPA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
-    (1800785, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT LAMBDA', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C'),
-    (1800786, '1', NULL, 'RUE', 'DU SIEGE MU', '75001', 'PARIS', 'FRA', NULL, NULL, 'C'),
-    (1800787, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT MU', '80000', 'AMIENS', 'FRA', NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1800781, '9', NULL, 'RUE', 'DE LA LOI IOTA', '1000', 'BRUXELLES', 'BEL', NULL, NULL),
+    (1800782, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT IOTA', '80000', 'AMIENS', 'FRA', NULL, NULL),
+    (1800783, '1', NULL, 'RUE', 'DU SIEGE KAPPA', '75001', 'PARIS', 'FRA', NULL, NULL),
+    (1800784, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT KAPPA', '80000', 'AMIENS', 'FRA', NULL, NULL),
+    (1800785, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT LAMBDA', '80000', 'AMIENS', 'FRA', NULL, NULL),
+    (1800786, '1', NULL, 'RUE', 'DU SIEGE MU', '75001', 'PARIS', 'FRA', NULL, NULL),
+    (1800787, '2', NULL, 'RUE', 'DE L''ETABLISSEMENT MU', '80000', 'AMIENS', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 EXEC sp_executesql N'
 INSERT INTO ref.FormeJuridique (Code, TypeBeneficiaire, DcaObligatoire, LibelleAbrege, EstMasculin,
     AComptaC, SiegeEtranger) VALUES (''D18F'', NULL, ''1'', ''SA'', 0, 0, ''2'');

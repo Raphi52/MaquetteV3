@@ -26,17 +26,23 @@ IF OBJECT_ID(N'v2.BENEFICIAIRE_EFFECTIF') IS NULL
     CREATE TABLE v2.BENEFICIAIRE_EFFECTIF (BENEF_ID_BENEF int NOT NULL PRIMARY KEY, BENEF_ID_DSRCS int NOT NULL, BENEF_SUPPRIME bit NOT NULL);
 
 -- Les dossiers. 1601001-1601003 mis a jour le jour du banc, 1601004 la veille a 23 h, 1601005 le lendemain a 0 h : aucun a l'ouverture.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES (1601081, '12', 'RUE', 'DU BANC', '75001', 'PARIS', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, CodeNaf) VALUES
-    (1601001, 1601081, '516010001', '', N'VDOSSIER DU JOUR SARL', 'C', 0, '6201Z'),
-    (1601002, NULL, '516010002', '', N'VDOSSIER EN SOMMEIL SAS', 'C', 0, NULL),
-    (1601003, NULL, '516010003', '', N'VDOSSIER RADIE SARL', 'C', 0, NULL),
-    (1601004, NULL, '516010004', '', N'VDOSSIER VEILLE SARL', 'C', 0, NULL),
-    (1601005, NULL, '516010005', '', N'VDOSSIER DEMAIN SARL', 'C', 0, NULL);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES (1601081, '12', 'RUE', 'DU BANC', '75001', 'PARIS');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1601001, 'Morale'), (1601002, 'Morale'), (1601003, 'Morale'), (1601004, 'Morale'), (1601005, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, CodeNaf) VALUES
+    (1601001, 1601001, 1601081, '516010001', NULL, N'VDOSSIER DU JOUR SARL', '6201Z'),
+    (1601002, 1601002, NULL, '516010002', NULL, N'VDOSSIER EN SOMMEIL SAS', NULL),
+    (1601003, 1601003, NULL, '516010003', NULL, N'VDOSSIER RADIE SARL', NULL),
+    (1601004, 1601004, NULL, '516010004', NULL, N'VDOSSIER VEILLE SARL', NULL),
+    (1601005, 1601005, NULL, '516010005', NULL, N'VDOSSIER DEMAIN SARL', NULL);
+-- L'ancien nom de la premiere : la meme personne, plus courante. Sa dette (DEBITEUR_END, plus bas) est de cette epoque : le dossier la montre toujours
+-- (PersonnesRcs.MemePersonne ; comparer les numeros la perdait).
+INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, SirenDeclare, Denomination) VALUES (1601009, 1601001, 0, '516010001', N'VDOSSIER ANCIEN NOM SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -62,7 +68,7 @@ SET IDENTITY_INSERT rec.Inscription ON;
 INSERT INTO rec.Inscription (Id, NumeroInscription, TypeInscription, ParTransfert, DateInscription, Renouvelable, EtatInfo, DateDiffusion) VALUES
     (1601041, '2025N01041', 'NAN', 0, '20250501', 0, 'C', '20250501');
 SET IDENTITY_INSERT rec.Inscription OFF;
-INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR) VALUES (1601051, 1601001, 1601041);
+INSERT INTO v2.DEBITEUR_END (DBEND_ID_DBEND, DBEND_ID_RPRTR, DBEND_ID_INSCR) VALUES (1601051, 1601009, 1601041);
 INSERT INTO v2.INSCRIT_PM (INSPM_ID_DSRCS) VALUES (1601001);
 -- Une demande sur le dossier 1601001 (recherche par numero de demande : groupe « Demande »).
 INSERT INTO v2.DEMANDE (DMND_ID_DMND, DMND_ID_DSRCS, DMND_ID_ACTRC, DMND_NUM_DEMANDE, DMND_ETAT_DEMANDE, DMND_CODE_PROSS) VALUES

@@ -641,7 +641,8 @@ internal static class BancBodacc
         await Sql(baseNeuve, $"""
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('RBOE', {aujourdhui.Year}, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', {aujourdhui.Year}, 'LAQC', 2, 'D', '', 5, 1);
-            INSERT INTO rec.Adresse (CodePostal, Localite, Pays, EtatInfo, EstInconnue) VALUES ('38000', 'GRENOBLE', 'FRA', 'C', 0);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            INSERT INTO rcs.Adresse (CodePostal, Localite, Pays, EstInconnue) VALUES ('38000', 'GRENOBLE', 'FRA', 0);
             INSERT INTO rec.DossierRcs (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans,
                 CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur,
                 Eirl, AutoEntrepreneurRegularise)
@@ -654,7 +655,7 @@ internal static class BancBodacc
             VALUES (SCOPE_IDENTITY(), @dossier, 'DCA', 'C', 'V', 0);
             """);
         var action = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rec.ActionRegistre;"))!;
-        var adresse = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rec.Adresse;"))!;
+        var adresse = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rcs.Adresse;"))!;
         var fichiersConfirmes = fichiersV3.Count;
         if (Environment.GetEnvironmentVariable("RIGV3_BODACC_REFERENCE") == "RIG_DEV")
         {
@@ -1263,11 +1264,11 @@ internal static class BancBodacc
             await CopierLignes(dev, "dbo." + table, v3, "v2." + table, filtre);
             if (table == "INSCRIPTION_RCS") await CopierLignes(dev, "dbo." + table, v2, "dbo." + table, filtre);
         }
-        await CopierSelection(dev, v3, "rec.Adresse", $"""
+        await CopierSelection(dev, v3, "rcs.Adresse", $"""
             SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_COMPLEMENT_NO ComplementNumero, ADRBS_NOM_VOIE NomVoie,
                 ADRBS_TYPE_VOIE TypeVoie, ADRBS_LOCALITE_POSTALE Localite, ADRBS_CODE_POSTAL CodePostal, ADRBS_PAYS Pays,
                 ADRBS_PRE_ADRESSE PreAdresse, ADRBS_SUITE_ADRESSE SuiteAdresse, ADRBS_BOITE_POSTALE BoitePostale, ADRBS_CEDEX Cedex,
-                ADRBS_ETAT_INFO EtatInfo, CONVERT(bit,0) EstInconnue FROM ADRESSE_BASE
+                CONVERT(bit,0) EstInconnue FROM ADRESSE_BASE
             WHERE ADRBS_ID_ADRBS IN (SELECT BDCRCX_ID_ADRBS_SP FROM BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({rcs})
                 UNION SELECT ETBPC_ID_ADRBS FROM ETABLISSEMENT_PC WHERE ETBPC_ID_PRCLL IN ({pc}))
             """);

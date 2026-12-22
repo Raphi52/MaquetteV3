@@ -42,6 +42,8 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //   K. Une liste de codes (cle Code, sans Id ni IdV2), et les gardes de la carte (sans origine, colonne inconnue, source hors carte).
 //   L. Les codes hors liste (CodesHorsListe) : un code porte et absent de sa liste y entre avec sa raison ; contre-epreuves : non declare, puis retire
 //      de la V3. Le compteur d'une table deja importee, releve par le passage suivant.
+//   M. Une liste deja importee que vise une table nouvelle : le code qui lui manque y entre. Une conversion qui lit une autre table (Jointure).
+//      Contre-epreuve : la valeur de l'autre table perdue.
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
 
@@ -665,6 +667,51 @@ var suites = Tiree("lis.Suite", new OrigineV2("SUITE", "SUI_ID", [new("SUI_AFFAI
 var releve = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("lis", Natures(portees), affaires, suites)] });
 Exiger(releve.Etat == "Fini" && releve.Tables.Select(t => t.TableV3).SequenceEqual(["lis.Suite"]) && await Prochain() == 8 && await Listes() == listes,
        $"L. le compteur d'une table deja importee est releve apres le dernier numero de la V2, sa ligne supprimee comprise ({releve.Etat}, {releve.Motif} ; prochain numero {await Prochain()}, attendu 8)");
+
+// --- M. Une liste deja importee que vise une table nouvelle, et une conversion qui lit une autre table (lot 17) ------------------------------------
+// TEINTE est importee la premiere ; LIEU arrive un lot plus tard et porte « OCR », que la liste n'a pas. La suite d'un lieu est rangee a part (SUITE) :
+// remise dans le lieu quand il n'en a qu'une, laissee a l'ecart (et dite) quand il en a deux differentes.
+await Executer(v2.Connexion, """
+    CREATE TABLE dbo.TEINTE (TEI_VALEUR varchar(3) NOT NULL PRIMARY KEY, TEI_LIBELLE varchar(20) NOT NULL);
+    INSERT INTO dbo.TEINTE VALUES ('BLE', 'Bleu');
+    CREATE TABLE dbo.LIEU (LIE_ID int NOT NULL PRIMARY KEY, LIE_SUITE varchar(20) NULL, LIE_TEINTE varchar(3) NULL);
+    INSERT INTO dbo.LIEU VALUES (1, 'deja la', 'BLE'), (2, NULL, 'OCR'), (3, '', NULL), (4, NULL, NULL);
+    CREATE TABLE dbo.SUITE_A_PART (SUI_ID int NOT NULL PRIMARY KEY, SUI_LIEU int NOT NULL, SUI_TEXTE varchar(20) NOT NULL);
+    INSERT INTO dbo.SUITE_A_PART VALUES (1, 1, 'autre'), (2, 2, 'batiment B'), (3, 3, 'BP 12'), (4, 3, 'BP 12');
+    """);
+await Executer(v3.Connexion, "CREATE SCHEMA cpl;");
+await Executer(v3.Connexion, """
+    CREATE TABLE cpl.Teinte (Code nvarchar(3) NOT NULL CONSTRAINT PK_Teinte PRIMARY KEY, Libelle nvarchar(200) NULL, EstActif bit NOT NULL CONSTRAINT DF_Teinte_EstActif DEFAULT 1);
+    CREATE TABLE cpl.Lieu (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Lieu PRIMARY KEY, IdV2 int NULL, Suite nvarchar(20) NULL,
+        Teinte nvarchar(3) NULL CONSTRAINT FK_Lieu_Teinte REFERENCES cpl.Teinte (Code));
+    CREATE UNIQUE INDEX UX_Lieu_IdV2 ON cpl.Lieu (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+TableImport Teintes(CodesHorsListe? horsListe = null) => new("cpl.Teinte", "SELECT TEI_VALEUR AS Code, TEI_LIBELLE AS Libelle FROM dbo.TEINTE", "SELECT COUNT(*) FROM dbo.TEINTE")
+    { Origine = new OrigineV2("TEINTE", "TEI_VALEUR", [new("TEI_LIBELLE", "Libelle")]) { HorsListe = horsListe } };
+var origineLieu = new OrigineV2("LIEU", "LIE_ID",
+[
+    new("LIE_SUITE", "Suite", new Conversion("completee par la suite rangee a part", "COALESCE(NULLIF({0}, ''), s.Texte)") { Vides = "{0} = ''" }), new("LIE_TEINTE", "Teinte"),
+]) { Jointure = "LEFT JOIN (SELECT SUI_LIEU, CASE WHEN COUNT(DISTINCT SUI_TEXTE) = 1 THEN MIN(SUI_TEXTE) END AS Texte FROM dbo.SUITE_A_PART GROUP BY SUI_LIEU) AS s ON s.SUI_LIEU = LIE_ID" };
+TableImport Lieux(string suite = "COALESCE(NULLIF(LIE_SUITE, ''), s.Texte)") => new("cpl.Lieu", $"SELECT LIE_ID AS IdV2, {suite} AS Suite, LIE_TEINTE AS Teinte FROM {origineLieu.De}", "SELECT COUNT(*) FROM dbo.LIEU")
+    { Origine = origineLieu, Liens = [new LienImport("Teinte", "SELECT LIE_ID, LIE_TEINTE FROM dbo.LIEU")] };
+var teintesPortees = new CodesHorsListe([new CodePorte("LIEU", "LIE_TEINTE")]);
+(code, sortie) = await Essai([new Domaine("cpl", Teintes())]);
+Exiger(code == 0, $"M. la liste seule, importee la premiere : code {code}");
+async Task<string> Lieu() => await Texte(v3.Connexion, """
+    SELECT CONCAT((SELECT STRING_AGG(CONCAT(Code, ':', CONVERT(int, EstActif)), ',') WITHIN GROUP (ORDER BY Code) FROM cpl.Teinte), ' / ',
+                  (SELECT STRING_AGG(CONCAT(IdV2, ':', ISNULL(Suite, '-'), ':', ISNULL(Teinte, '-')), ',') WITHIN GROUP (ORDER BY IdV2) FROM cpl.Lieu));
+    """);
+var lieux = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("cpl", Teintes(teintesPortees), Lieux())] });
+const string LieuxAttendus = "BLE:1,OCR:0 / 1:deja la:BLE,2:batiment B:OCR,3:BP 12:-,4:-:-";
+Exiger(lieux.Etat == "Fini" && lieux.Tables.Select(t => t.TableV3).SequenceEqual(["cpl.Lieu"]) && await Lieu() == LieuxAttendus,
+       $"M. la table nouvelle seule est importee ; la liste deja la recoit « OCR », inactif ; la suite a part complete le lieu qui n'en a pas ({lieux.Etat}, {lieux.Motif} : {await Lieu()})");
+(code, sortie) = await Essai([new Domaine("cpl", Teintes(teintesPortees), Lieux())], "--controle-seul");
+Exiger(code == 0, $"M. controle seul : aucun ecart, le code ajoute apres coup et la jointure compris (code {code})");
+if (code != 0) Console.WriteLine(sortie);
+(code, sortie) = await Essai([new Domaine("cpl", Teintes(teintesPortees), Lieux("NULLIF(LIE_SUITE, '')"))], "--refaire");
+Exiger(code == 1 && sortie.Contains("cpl.Lieu — valeurs Suite") && await Lieu() == LieuxAttendus, $"M. contre-epreuve « suite a part perdue » : ROUGE (code {code}, attendu 1), rien n'est garde");
+if (code != 1) Console.WriteLine(sortie);
+rouges.Add($"suite a part perdue (code {code})");
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

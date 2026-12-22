@@ -893,7 +893,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// CreateAndInsertLettreRecommandee, RigMetier Edition\LettreRecommandee.cs:41-47) : lettre (LTREC_LETTRE), du jour, avec accuse de
     /// reception, taux R1 ; l'adresse de l'etablissement referent du dossier (RelancesRsurv.AdresseReferentAsync) ; le dossier ; une personne
     /// morale par sa denomination (70 caracteres), une personne physique par sa civilite, son prenom et son nom d'usage (InscritPP : la V3
-    /// lit l'entreprise du dossier, rec.Entreprise -- nom d'usage, sinon patronyme) ; references : le numero de gestion, l'agent (son nom,
+    /// lit l'entreprise du dossier, rcs.Identite -- nom d'usage, sinon patronyme) ; references : le numero de gestion, l'agent (son nom,
     /// ses initiales s'il depasse 15 caracteres -- UTLST_INITIALES n'est pas repris dans soc.Compte, la V3 prend la premiere lettre du prenom
     /// et du nom), le numero de la demande (pose par Prevues). Le numero de recommande reste vide : le service d'edition le donne
     /// (DMNED_NUM_LRAR, DemandeEdition.cs:1316-1321).
@@ -914,7 +914,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             string civilite = "", prenom = "", nom = "";
             await using (var r = await geste.LireAsync("""
                 SELECT ISNULL(e.Civilite, ''), ISNULL(e.Prenom, ''), ISNULL(NULLIF(LTRIM(RTRIM(e.NomUsage)), ''), ISNULL(e.Patronyme, ''))
-                FROM rec.DossierRcs AS d JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                FROM rec.DossierRcs AS d JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", dossier.Id)))
                 if (await r.ReadAsync(ct)) (civilite, prenom, nom) = (r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetString(2).Trim());
             colonnes["LTREC_CIVILITE"] = Gauche(civilite, 7);

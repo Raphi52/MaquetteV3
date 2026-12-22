@@ -368,7 +368,7 @@ internal static class InjonctionsIsurv
         await using (var r = await geste.LireAsync("""
             SELECT s.Id, s.NumeroGestion, s.Siren, s.TypeRcs, s.IdEntreprise, e.Civilite, e.Denomination, e.Patronyme, e.Prenom, e.NomUsage,
                    e.FormeJuridique, e.DateNaissance
-            FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
             WHERE s.Id = @id
             """, ct, new SqlParameter("@id", idDossier)))
             if (await r.ReadAsync(ct))

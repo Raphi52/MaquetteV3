@@ -608,8 +608,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         if (s.Length == 0) return new LienDefendeur(null, null, null, null);
         var dossiers = new List<(int Dossier, int? Entreprise, int? Adresse)>();
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (2) d.Id, e.Id AS IdEntreprise, e.IdAdresse FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
-            WHERE REPLACE(ISNULL(d.Siren, e.Siren), ' ', '') = @s ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC
+            SELECT TOP (2) d.Id, e.Id AS IdEntreprise, e.IdAdresse FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
+            WHERE REPLACE(ISNULL(d.Siren, e.SirenDeclare), ' ', '') = @s ORDER BY CASE WHEN d.DateRadiation IS NULL THEN 0 ELSE 1 END, d.Id DESC
             """, ct, new SqlParameter("@s", s)))
             while (await r.ReadAsync(ct))
                 dossiers.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : r.GetInt32(2)));

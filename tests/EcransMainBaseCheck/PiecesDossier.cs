@@ -73,9 +73,13 @@ internal static class BancPieces
     // une entreprise. @p est un PDF, @g un document de VidiGED.
     private const string Lignes = """
         DECLARE @g uniqueidentifier = NEWID();
-        SET IDENTITY_INSERT rec.Entreprise ON;
-        INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES (1, '908738420', 'PM', 'ZEIT', 'C', 0), (2, '392000111', 'PM', 'AUTRE', 'C', 0);
-        SET IDENTITY_INSERT rec.Entreprise OFF;
+        INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+        SET IDENTITY_INSERT rcs.Personne ON;
+        INSERT INTO rcs.Personne (Id, Nature) VALUES (1, 'Morale'), (2, 'Morale');
+        SET IDENTITY_INSERT rcs.Personne OFF;
+        SET IDENTITY_INSERT rcs.Identite ON;
+        INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES (1, 1, '908738420', 'PM', 'ZEIT'), (2, 2, '392000111', 'PM', 'AUTRE');
+        SET IDENTITY_INSERT rcs.Identite OFF;
         SET IDENTITY_INSERT rec.DossierRcs ON;
         INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo,
             InscritRegistreMetiers, ModificationInterne, SirenProvisoire, Accre, AutoEntrepreneur, Eirl, AutoEntrepreneurRegularise)

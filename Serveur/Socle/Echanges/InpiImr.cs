@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   - CONSTRUIRE (:296-442) : par paquets de 100 flux, un zip Extelia (le XML technique, puis par flux son bordereau et son PDF, page de
 //     garde otee) ; ENVOYER (:444-455) : CFT.
 // La V3 fait les deux premieres etapes depuis la base V3 du greffe (v2.ACTE_DEPOSE, v2.DEPOT_RCS, rec.ActionRegistre, rec.DossierRcs,
-// v2.INSCRIT_PM, v2.INSCRIT_PP, ref.Civilite, v2.ETABLISSEMENT, rec.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
+// v2.INSCRIT_PM, v2.INSCRIT_PP, ref.Civilite, v2.ETABLISSEMENT, rcs.Adresse...) et la base commune (edi.FluxSortant, edi.PieceJointeSortant, edi.FichierSortant,
 // edi.NumTransmission : Base\migrations\EDI-067_inpi-depots.sql). Elle n'ENVOIE rien : le zip est depose dans Echanges:DossierSortie.
 // La V3 conserve la référence DEPOT, mais attend la construction complète avant d'inscrire la transmission.
 // NON REPRIS : les inscriptions (INPI_SUPDOUBLE_IMR), l'historique (INPI_SUPDOUBLE_HISTO), le RCSI et les retours de
@@ -501,7 +501,7 @@ public static class DepotsInpi
     /// <summary>AdresseBase.isEtrangere (AdresseBase.cs:842-846) : un pays connu autre que la France (le pays vide est la France).</summary>
     private static async Task<bool> AdresseEtrangereAsync(SqlConnection baseGreffe, int idAdresse, CancellationToken ct)
         => !await ExisteAsync(baseGreffe, """
-            SELECT 1 FROM rec.Adresse AS a JOIN ref.Pays AS p ON p.Code = a.Pays WHERE a.Id = @d AND (p.Code = 'FRA' OR p.Code = '');
+            SELECT 1 FROM rcs.Adresse AS a JOIN ref.Pays AS p ON p.Code = a.Pays WHERE a.Id = @d AND (p.Code = 'FRA' OR p.Code = '');
             """, idAdresse, ct);
 
     private static async Task<AdresseV2?> AdresseAsync(SqlConnection baseGreffe, int idAdresse, CancellationToken ct)
@@ -509,7 +509,7 @@ public static class DepotsInpi
         await using var cmd = new SqlCommand("""
             SELECT a.NumeroVoie, a.ComplementNumero, a.TypeVoie, t.Libelle, CASE WHEN t.Code IS NULL THEN 0 ELSE 1 END,
                    a.NomVoie, a.BoitePostale, a.SuiteAdresse, a.Localite, a.Cedex, a.CodePostal, a.Pays
-            FROM rec.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie WHERE a.Id = @a;
+            FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie WHERE a.Id = @a;
             """, baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = idAdresse });
         await using var r = await cmd.ExecuteReaderAsync(ct);

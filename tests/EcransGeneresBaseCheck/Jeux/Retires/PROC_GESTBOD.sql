@@ -60,7 +60,7 @@ INSERT INTO v2.BODACC (BDCCR_ID_BDCCR, BDCCR_ID_BDCRC, BDCCR_TYPE_BODACC, BDCCR_
 -- Pour « Éditer » (EcrivainPublicationsBodacc, lot 11, reprise 6 : PROC_GESTBOD.gestes). Deux certificats de parution a verifier (5),
 -- de mai 2001 (aucune recherche de ce jeu ne vise mai) : 2110210 sur l'evenement 2110261 de la PC 1400101 (PROC_CHM.sql, son mandataire
 -- MDJ 1400551 en mission), 2110211 sur l'evenement 2110262 de la prevention 1400201 (PROC_CHM.sql, sans mandataire). Le mandataire
--- recoit une adresse (rec.Adresse 2110281 : toque, pre-adresse, voie, BP, cedex -- EditionsEvenement.BlocAdresseAsync), un courriel et un coffre-fort
+-- recoit une adresse (rcs.Adresse 2110281 : toque, pre-adresse, voie, BP, cedex -- EditionsEvenement.BlocAdresseAsync), un courriel et un coffre-fort
 -- demarre. Colonnes et tables ajoutees si un jeu precedent ne les a pas posees, aux types de RIG_DEV (SQL-DEV\DEV, lu le 27/11/2026).
 IF COL_LENGTH('v2.BODACC', 'BDCCR_NUMERO_SOURCE') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_NUMERO_SOURCE varchar(36) NULL;
 IF COL_LENGTH('v2.BODACC', 'BDCCR_CODE_EP_SUPPR') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_CODE_EP_SUPPR varchar(10) NULL;
@@ -116,11 +116,10 @@ SELECT v.Code, v.Libelle, v.Liste, v.Maquette, v.TypeGen, 1, v.Doc FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
 -- Le pays BEL (ADRBS_PAYS, :1643) distingue le PAYS du certificat du defaut FRA d''ENTITE ; la base du banc n''a pas de libelle de
 -- pays (ref.Pays des jeux PROC_DBE_*, sans Libelle) : le bloc adresse n''a pas de ligne de pays (BlocAdresseAsync).
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, TypeSpecial, ValeurSpecial, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, CodePostal,
-                         Localite, Cedex, Pays, EtatInfo) VALUES
-    (2110281, ''T'', ''42'', N''Résidence du Banc'', ''12'', ''bis'', ''AV11'', N''des Essais & Mesures'', ''7'', ''38000'', ''GRENOBLE'', ''1'', ''BEL'', ''C'');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, TypeSpecial, ValeurSpecial, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, BoitePostale, CodePostal, Localite, Cedex, Pays) VALUES
+    (2110281, ''T'', ''42'', N''Résidence du Banc'', ''12'', ''bis'', ''AV11'', N''des Essais & Mesures'', ''7'', ''38000'', ''GRENOBLE'', ''1'', ''BEL'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 UPDATE v2.MANDATAIRE_PC SET MNDPC_ID_ADRBS = 2110281, MNDPC_ADRESSE_MAIL = ''mandaun@banc.test'', MNDPC_NOM_COFFRE = ''COFFRE-MANDAUN'',
     MNDPC_DATE_DEMARRAGE_COFFRE = ''20000101'' WHERE MNDPC_ID_MNDPC = 1400551;
 UPDATE v2.GERER_PC SET GRRPC_NUMERO_INTERNE = ''MDJ-2110-11'' WHERE GRRPC_ID_GRRPC = 1400761;

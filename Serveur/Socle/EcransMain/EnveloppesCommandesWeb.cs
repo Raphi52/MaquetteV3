@@ -224,9 +224,9 @@ public static partial class EcritureCommandesWeb
         bool nonInscrit = choix.NonInscrit.HasValue;
         await using var r = await geste.LireAsync($"""
             SELECT d.NumeroGestion, d.IdEntreprise, ISNULL({(nonInscrit ? LectureEntreprisesRequi.Nom : "e.Denomination")}, ''),
-                   ISNULL(NULLIF(e.Siren,''), ISNULL(d.Siren,''))
+                   ISNULL(NULLIF(e.SirenDeclare,''), ISNULL(d.Siren,''))
             FROM {(nonInscrit ? LectureEntreprisesRequi.FicheNonInscrit : "rec.DossierRcs")} AS d
-            JOIN rec.Entreprise e ON e.Id=d.IdEntreprise WHERE d.Id=@d
+            JOIN rcs.Identite e ON e.Id=d.IdEntreprise WHERE d.Id=@d
             """, ct, new SqlParameter("@d", choix.NonInscrit ?? choix.Dossier));
         if (!await r.ReadAsync(ct) || r.GetString(0).Trim() != membre.Gestion) return (null, CibleDisparue);
         return (new Validee(demande, membre.Numero, membre.Dossier, membre.Gestion, r.GetInt32(1),

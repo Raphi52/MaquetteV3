@@ -796,7 +796,7 @@ internal static class DepotsPcV2
             rcs = true;
             await using var d = await geste.LireAsync("""
                 SELECT d.DateRadiation, ISNULL(RTRIM(e.Patronyme), '') AS Patronyme
-                FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", dossier));
             if (await d.ReadAsync(ct)) { radie = FormeLigne.DateDe(d, "DateRadiation") is not null; pm = FormeLigne.Texte(d, "Patronyme").Length == 0; }
         }
@@ -1780,7 +1780,7 @@ internal static class DepotsPcV2
     /// <summary>
     /// ECRIT les dirigeants du depot comme ProcedureCollective.Sauve (:3077-3086) et DirigeantPC.Sauve (:372-389) : les dirigeants retires sont
     /// supprimes (DoDelete) ; les autres, puis les ajoutes, renumerotes de 1 a n dans leur ordre ; chaque ajoute : sa fonction, sa civilite, son
-    /// nom (ou sa denomination et son sigle), sa naissance, son adresse (rec.Adresse = ADRESSE_BASE, reprise si elle existe :
+    /// nom (ou sa denomination et son sigle), sa naissance, son adresse (rcs.Adresse = ADRESSE_BASE, reprise si elle existe :
     /// ImportFichierCreances.AdresseAsync), son telephone et son courriel, etat info « 1 » (:228), numero source neuf, consentement a la
     /// transmission electronique decoche. Rend les traces.
     /// </summary>

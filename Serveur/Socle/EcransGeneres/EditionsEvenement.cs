@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// et NUM_DEMANDE, comme les lignes de RIG_DEV (DEMANDE_EDITION 2869398 : « HAS_OBSERVATION="0" MODE_ENVOI="LS" NUM_DEMANDE="D2223701138" »).
 /// Sans maquette pour le code, aucune edition (RIG v2 rend une liste vide).
 ///
-/// L'ADRESSE d'un destinataire (DMNED_BLOC_ADRESSE_DESTINATAIRE) : <see cref="BlocAdresseAsync"/>, la fiche rec.Adresse de la partie
+/// L'ADRESSE d'un destinataire (DMNED_BLOC_ADRESSE_DESTINATAIRE) : <see cref="BlocAdresseAsync"/>, la fiche rcs.Adresse de la partie
 /// (PRT_ID_ADRBS) ou de son mandataire (MNDTR_ID_ADRBS), comme RecupDestEditLot2FROMInstance (DestinatairesEditionsLot2.cs:1281-1398)
 /// puis EntiteXML.cs:580-581.
 ///
@@ -49,7 +49,7 @@ internal static class EditionsEvenement
         internal EditionsEvenementV2.Destinataire? Notification { get; init; }
     }
 
-    /// <summary>Un destinataire remplacant (DicoEntitesRemplaçantes) : son code, sa valeur, sa designation et l'adresse (rec.Adresse) de son
+    /// <summary>Un destinataire remplacant (DicoEntitesRemplaçantes) : son code, sa valeur, sa designation et l'adresse (rcs.Adresse) de son
     /// bloc adresse.</summary>
     internal sealed record Remplacant(string Code, string Valeur, string Designation, int? IdAdresse);
 
@@ -238,7 +238,7 @@ internal static class EditionsEvenement
 
     /// <summary>
     /// Le bloc adresse d'une edition : AdresseBase.ReturnAdresseCompleteMinouMaj(0, false) (ADRESSE\AdresseBase.cs:928-986), lignes
-    /// separees par « | » (AdresseMultiLignesPourEdition, :1087-1092 ; la forme des lignes de RIG_DEV, en tete). Lue dans rec.Adresse ;
+    /// separees par « | » (AdresseMultiLignesPourEdition, :1087-1092 ; la forme des lignes de RIG_DEV, en tete). Lue dans rcs.Adresse ;
     /// le type de voie par son libelle ecran (ref.TypeVoie, _loadTypeVoie), le pays par le sien (ref.Pays, _loadPays) s'il n'est pas
     /// FRA. Vide si la base n'a pas la fiche, ou si l'adresse est introuvable.
     /// </summary>
@@ -258,7 +258,7 @@ internal static class EditionsEvenement
     /// <summary>Les lignes d'une adresse (voie, BP, code postal et localité, pays s'il n'est pas FRA), ou null si la base n'a pas la fiche.</summary>
     private static async Task<List<string>?> LignesAdresseAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "rec.Adresse", ct);
+        var col = await RelancesRsurv.ColonnesAsync(geste, "rcs.Adresse", ct);
         if (!col.Contains("Id") || !col.Contains("NomVoie")) return null;
         var colVoie = await RelancesRsurv.ColonnesAsync(geste, "ref.TypeVoie", ct);
         var colPays = await RelancesRsurv.ColonnesAsync(geste, "ref.Pays", ct);
@@ -272,7 +272,7 @@ internal static class EditionsEvenement
                    {A("NumeroVoie")} AS NumeroVoie, {A("ComplementNumero")} AS ComplementNumero, {typeVoie} AS TypeVoie, a.NomVoie,
                    {A("BoitePostale")} AS BoitePostale, {A("SuiteAdresse")} AS SuiteAdresse, {A("CodePostal")} AS CodePostal,
                    {A("Localite")} AS Localite, {A("Cedex")} AS Cedex, {A("Pays")} AS Pays, {pays} AS LibellePays
-            FROM rec.Adresse AS a WHERE a.Id = @id
+            FROM rcs.Adresse AS a WHERE a.Id = @id
             """, ct, new SqlParameter("@id", idAdresse));
         if (!await r.ReadAsync(ct)) return null;
         string T(string c) => FormeLigne.Texte(r, c);

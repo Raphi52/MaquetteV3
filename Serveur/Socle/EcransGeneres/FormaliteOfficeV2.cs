@@ -88,7 +88,7 @@ internal static class FormaliteOfficeV2
         await using var r = await geste.LireAsync("""
             SELECT s.NumeroGestion, s.TypeRcs, s.DateCessation, ISNULL(RTRIM(e.Civilite), '') AS Civilite, RTRIM(e.Denomination) AS Denomination,
                    RTRIM(e.Patronyme) AS Patronyme, RTRIM(e.NomUsage) AS NomUsage, RTRIM(e.Prenom) AS Prenom
-            FROM rec.DossierRcs AS s LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
+            FROM rec.DossierRcs AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @d
             """, ct, new SqlParameter("@d", idDossier));
         if (!await r.ReadAsync(ct)) return null;
         string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
@@ -146,7 +146,7 @@ internal static class FormaliteOfficeV2
             ["NumeroVoie"] = V("NumeroVoie"), ["ComplementNumero"] = V("ComplementNumero"), ["TypeVoie"] = V("TypeVoie"),
             ["NomVoie"] = V("NomVoie"), ["CodePostal"] = V("CodePostal"), ["Localite"] = V("LocalitePostale"),
             ["Pays"] = V("Pays"), ["SuiteAdresse"] = V("SuiteAdresse"), ["BoitePostale"] = V("BoitePostale"),
-            ["Cedex"] = V("Cedex"), ["EtatInfo"] = "1",
+            ["Cedex"] = V("Cedex"),
         });
     }
 
@@ -185,7 +185,7 @@ internal static class FormaliteOfficeV2
         var idInscription = await geste.InsererAsync("v2.INSCRIPTION_RCS", "INSRC_ID_INSRC", await PresentesAsync(geste, "v2.INSCRIPTION_RCS", inscription, ct), ct);
 
         // L'info CFE : le greffe signataire et son adresse ; la correspondance.
-        var adresseGreffe = await geste.InsererAsync("rec.Adresse", "Id", greffe.Adresse, ct);
+        var adresseGreffe = await geste.InsererAsync("rcs.Adresse", "Id", greffe.Adresse, ct);
         string correspondance;
         int? adresseCorrespondance;
         if (p.Correspondance == Correspondance.Greffe) (correspondance, adresseCorrespondance) = (greffe.Libelle, adresseGreffe);

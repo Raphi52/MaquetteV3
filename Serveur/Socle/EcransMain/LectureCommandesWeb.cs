@@ -84,7 +84,7 @@ public static class LectureCommandesWeb
                COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_ADRBS_CORRIGEE') AS Correction,
                COL_LENGTH('v2.DEMANDE', 'DMND_NOM_UTILISATEUR') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
                CASE WHEN COL_LENGTH('v2.DEMANDE', 'DMND_ID_DSRCS') IS NOT NULL AND OBJECT_ID('rec.DossierRcs') IS NOT NULL
-                         AND OBJECT_ID('rec.Entreprise') IS NOT NULL THEN 1 END AS Dossier,
+                         AND OBJECT_ID('rcs.Identite') IS NOT NULL THEN 1 END AS Dossier,
                OBJECT_ID('v2.NON_INSCRIT') AS NonInscrits
         """;
 
@@ -92,12 +92,12 @@ public static class LectureCommandesWeb
     /// (LectureEntreprisesRequi.Nom, la dénomination ou le patronyme et le prénom).</summary>
     private const string JointureDossier = """
         LEFT JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         """;
 
     /// <summary>Le non-inscrit retenu par une demande sans dossier RCS : celui dont elle porte le numéro (EcritureCommandesWeb.ValiderAsync).</summary>
     private const string JointureNonInscrit = $"""
-        OUTER APPLY (SELECT TOP (1) {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS i JOIN rec.Entreprise AS e ON e.Id = i.IdEntreprise
+        OUTER APPLY (SELECT TOP (1) {LectureEntreprisesRequi.Nom} AS Nom FROM {LectureEntreprisesRequi.FicheNonInscrit} AS i JOIN rcs.Identite AS e ON e.Id = i.IdEntreprise
                      WHERE d.DMND_ID_DSRCS IS NULL AND i.NumeroGestion = d.DMND_NUM_INDICATIF ORDER BY i.Id DESC) AS ni
         """;
 
@@ -120,7 +120,7 @@ public static class LectureCommandesWeb
                {(b.Dossier && b.NonInscrits ? "ni.Nom" : "CAST(NULL AS varchar(255))")} AS NomNonInscrit, COUNT(*) OVER () AS Total
         FROM v2.COMMANDE_WEB AS c
         LEFT JOIN v2.DEMANDE AS d ON d.DMND_ID_DMND = c.CMDWB_ID_DMND
-        {(b.Correction ? "LEFT JOIN rec.Adresse adr ON adr.Id=c.CMDWB_ID_ADRBS_CORRIGEE AND c.CMDWB_CODE_GREFFE=@greffe" : "")}
+        {(b.Correction ? "LEFT JOIN rcs.Adresse adr ON adr.Id=c.CMDWB_ID_ADRBS_CORRIGEE AND c.CMDWB_CODE_GREFFE=@greffe" : "")}
         {(b.Dossier ? JointureDossier : "")}
         {(b.Dossier && b.NonInscrits ? JointureNonInscrit : "")}
         WHERE c.CMDWB_FAMILLE IN {Familles} AND ({filtre})

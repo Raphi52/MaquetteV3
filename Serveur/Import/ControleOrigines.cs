@@ -95,9 +95,11 @@ internal static class ControleOrigines
             var porte = c.Type is "varchar" or "char" or "nvarchar" or "nchar" ? $"LTRIM(RTRIM({q})) <> ''"
                 : c.Type is "text" or "ntext" or "image" or "varbinary" or "binary" ? $"DATALENGTH({q}) > 0" : $"{q} IS NOT NULL";
             var prevues = ecartees.GetValueOrDefault(c.Nom)?.Prevues?.Replace("{0}", q, StringComparison.Ordinal);
-            return $"ISNULL(SUM(CAST(CASE WHEN {porte}{(prevues is null ? "" : $" AND NOT ({prevues})")} THEN 1 ELSE 0 END AS bigint)), 0)";
+            return $"CASE WHEN {porte}{(prevues is null ? "" : $" AND NOT ({prevues})")} THEN 1 ELSE 0 END";
         }
-        var sql = $"SELECT {string.Join(", ", aCompter.Select(Compte))} FROM dbo.{SqlNom.Q(table)}";
+        // Compte dans une table derivee : SQL Server refuse une sous-requete (la condition d'une colonne ecartee peut en avoir une) dans SUM.
+        var sql = $"SELECT {string.Join(", ", aCompter.Select((_, i) => $"ISNULL(SUM(CAST(s.n{i} AS bigint)), 0)"))} " +
+                  $"FROM (SELECT {string.Join(", ", aCompter.Select((c, i) => $"{Compte(c)} AS n{i}"))} FROM dbo.{SqlNom.Q(table)}) AS s";
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, v2) { CommandTimeout = 0 };
         await using var l = await cmd.ExecuteReaderAsync(ct);

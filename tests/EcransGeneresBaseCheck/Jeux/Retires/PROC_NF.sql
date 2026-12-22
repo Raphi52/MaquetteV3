@@ -59,16 +59,20 @@ INSERT INTO v2.CODE_ACTE_PROCE (R_CODEACTEPR_VALEUR, R_CODEACTEPR_LIBELLE_ECRAN,
     (''15C'', ''Assignation du banc'', ''ASS'', ''2''), (''15D'', ''Déclaration du banc'', ''DEC'', ''1'');';
 
 -- Les debiteurs : A, dossier RCS d'une personne morale avec adresse ; B, non-inscrit d'une personne physique avec adresse.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex, EtatInfo) VALUES
-    (1520111, '5', NULL, NULL, 'Place du Banc', '38000', 'GRENOBLE', 'FR', NULL, NULL, 'C'),
-    (1520112, '8', NULL, NULL, 'Allée des Essais', '73000', 'CHAMBERY', NULL, NULL, NULL, 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, IdAdresse, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
-    (1520101, 1520111, NULL, 'PM', N'NF ALPHA SA', NULL, NULL, 'C', 0),
-    (1520102, 1520112, NULL, 'M.', N'NF BETA Paul', N'NF BETA', N'Paul', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, BoitePostale, Cedex) VALUES
+    (1520111, '5', NULL, NULL, 'Place du Banc', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1520112, '8', NULL, NULL, 'Allée des Essais', '73000', 'CHAMBERY', NULL, NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('M.'), ('PM')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1520101, 'Morale'), (1520102, 'Physique');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
+    (1520101, 1520101, 1520111, NULL, 'PM', N'NF ALPHA SA', NULL, NULL),
+    (1520102, 1520102, 1520112, NULL, 'M.', N'NF BETA Paul', N'NF BETA', N'Paul');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

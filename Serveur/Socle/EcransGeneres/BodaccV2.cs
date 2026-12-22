@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   Lu dans RIG_DEV le 03/12/2026 (action 1550632, DCA D2632700087 de NVO RH) : C0331, 25, EUR, tarif 6, etat 1, annonce C ; B, « NVO RH »,
 ///   AS, siege 864223, « . », DCA, 31/12/2025, code greffe 9995.
 /// LECTURE V3 : l'inscrit PM est v2.INSCRIT_PM ; un dossier qui n'en a pas (RIG v2 s'arreterait sur InscritPM nul) prend la denomination, la
-/// forme et le sigle de son entreprise (rec.Entreprise, la fiche ENTREPRISE de RIG v2). L'etablissement referent d'une personne morale :
+/// forme et le sigle de son entreprise (rcs.Identite, la fiche ENTREPRISE de RIG v2). L'etablissement referent d'une personne morale :
 /// le premier siege (type SPM ou HRM) non supprime de v2.ETABLISSEMENT, comme InjonctionsIsurv.DossierAsync ; le code du greffe : celui de
 /// la base, INFO_GREFFE.CODE_GREFFE (le _codeGreffe de RIG v2, InfoGreffe), a defaut celui de sa reprise V3 (commun.Reprise) -- CodeGreffeAsync,
 /// seule lecture du code greffe des ecrans (decision du lot 47 du plan-0b5d53ce). Le descriptif d'un DCA : DescriptifDca.
@@ -99,11 +99,11 @@ internal static class BodaccV2
         string ville = "", siren = "", villeGreffe = "";
         if (entite.EstDossier)
         {
-            // L'ADRESSE_BASE de RIG v2 est rec.Adresse dans la base V3 (ADRBS_LOCALITE_POSTALE : Localite ; DestinataireDossierV2.cs).
+            // L'ADRESSE_BASE de RIG v2 est rcs.Adresse dans la base V3 (ADRBS_LOCALITE_POSTALE : Localite ; DestinataireDossierV2.cs).
             var etab = await EditionsV2.ColonnesAsync(geste, "v2.ETABLISSEMENT", ct);
-            var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE") && await DemandeClotureeV2.ColonneAsync(geste, "rec.Adresse", "Localite", ct)
+            var siege = etab.Contains("ETBLS_ID_DSRCS") && etab.Contains("ETBLS_TYPE_ADRESSE") && await DemandeClotureeV2.ColonneAsync(geste, "rcs.Adresse", "Localite", ct)
                 ? $"""
-                  (SELECT TOP (1) a.Localite FROM v2.ETABLISSEMENT AS et JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
+                  (SELECT TOP (1) a.Localite FROM v2.ETABLISSEMENT AS et JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
                    WHERE et.ETBLS_ID_DSRCS = d.Id AND et.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM'){(etab.Contains("ETBLS_SUPPRIME") ? " AND et.ETBLS_SUPPRIME = 0" : "")} ORDER BY et.ETBLS_ID_ETBLS)
                   """
                 : "NULL";
@@ -304,7 +304,7 @@ internal static class BodaccV2
                    CONVERT(bit, {(aPm ? "CASE WHEN pm.INSPM_ID_DSRCS IS NULL THEN 0 ELSE 1 END" : "0")}) AS AvecPm,
                    {P("INSPM_DENOMINATION_USAGE")} AS DenominationPm, {P("INSPM_FORME_JURIDIQUE_UTI")} AS FormePm, {P("INSPM_SIGLE")} AS SiglePm,
                    e.Denomination, e.FormeJuridique, e.Sigle, {siege} AS Siege
-            FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise
+            FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise
             {(aPm ? "OUTER APPLY (SELECT TOP (1) x.* FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = d.Id ORDER BY x.INSPM_ID_INSPM) AS pm" : "")}
             WHERE d.Id = @d
             """, ct, new SqlParameter("@d", dossier.Id)))

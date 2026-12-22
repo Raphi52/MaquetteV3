@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// SOURCE : cet ecran n'a PAS d'origine RIG v2 (Pont/EcranOuvertureDossier.cs) ; dans RIG v2 un dossier RCS nait d'une
 /// formalite d'immatriculation. Le tableau montre donc les dossiers RCS du greffe tels que RIG v2 les a enregistres, les
 /// derniers immatricules en tete : la fiche rec.DossierRcs, reprise de DOSSIER_RCS (numero de gestion DSSRC_NUM_GESTION,
-/// SIREN DSSRC_SIREN, date d'immatriculation DSSRC_DATE_IMMAT ; Serveur/Recopie/FichesV3.cs), son entreprise rec.Entreprise
+/// SIREN DSSRC_SIREN, date d'immatriculation DSSRC_DATE_IMMAT ; Serveur/Recopie/FichesV3.cs), son entreprise rcs.Identite
 /// (denomination ENTRP_DESIGNATION, forme ENTRP_FORME_JURIDIQUE_UTI), la forme lue par son abrege dans FORME_JURIDIQUE_UTI
 /// (AbregeFrancais, a defaut son libelle).
 /// NON REPRIS : le capital, la monnaie et la « porte d'entree » de l'ecran, qui ne sont pas des colonnes de ces fiches.
@@ -29,7 +29,7 @@ public static class LectureDossiersOuverts
                COALESCE(fj.AbregeFrancais, fj.Libelle, e.FormeJuridique) AS Forme,
                COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = e.FormeJuridique
         ORDER BY s.DateImmatriculation DESC, s.Id DESC
         """;

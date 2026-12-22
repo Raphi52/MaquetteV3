@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SOURCE (ancien RIG) : ETP_ETABLISSEMENT_PC / OPE_ETABLISSEMENT_PC.cs (Rig_Etape_Instance\PROCEDURE_COLLECTIVE\Saisie\ETP_ETABLISSEMENT_PC) :
 ///   - les champs (LinkDonneesAndMajTitre, :77-94 ; OPE_ETABLISSEMENT_PC.Designer.cs) : type d'adresse (ComboTypeAdresse, OBLIGATOIRE, Designer:211),
 ///     commercial, dates de début et de fin, nombre de salariés (chiffres seulement, Designer:125), NIC, ADRESSE (Ult_Adresse : une adresse de l'annuaire
-///     des adresses, ADRESSE_BASE = rec.Adresse de la V3), code greffe HR, n° de gestion HR, activité, enseigne, sigle, nom commercial, code NAF,
+///     des adresses, ADRESSE_BASE = rcs.Adresse de la V3), code greffe HR, n° de gestion HR, activité, enseigne, sigle, nom commercial, code NAF,
 ///     origine des fonds et son texte, mode d'exploitation et son texte ; une liste de référence par combo (TYPE_ADRESSE, CODE_GREFFE, CODE_NAF,
 ///     ORIGINE_FONDS, MODE_EXPLOITATION) ;
 ///   - la date de fin ne précède pas la date de début (Dates_VerifierSaisie, :66-72) ;
@@ -79,7 +79,7 @@ internal static class EtablissementsPcV2
     {
         public bool? Commercial { get; init; }
         public int? IdAdresse { get; init; }
-        /// <summary>L'adresse lue dans l'annuaire (rec.Adresse), « voie, code postal commune » ; vide sans adresse.</summary>
+        /// <summary>L'adresse lue dans l'annuaire (rcs.Adresse), « voie, code postal commune » ; vide sans adresse.</summary>
         public string Adresse { get; init; } = "";
         public string CodeNaf { get; init; } = "";
         public string OrigineFonds { get; init; } = "";
@@ -99,7 +99,7 @@ internal static class EtablissementsPcV2
     internal sealed record Modification(Etablissement? Cible, int Rang, IReadOnlyList<(string Colonne, string Libelle, object? Valeur)> Colonnes,
                                         IReadOnlyDictionary<string, string> Avant, IReadOnlyDictionary<string, string> Apres)
     {
-        /// <summary>L'adresse saisie qui n'est pas dans l'annuaire : créée à l'écriture (rec.Adresse).</summary>
+        /// <summary>L'adresse saisie qui n'est pas dans l'annuaire : créée à l'écriture (rcs.Adresse).</summary>
         public FacturationV2.AdresseSaisie? AdresseACreer { get; init; }
         /// <summary>L'adresse de l'annuaire reprise telle quelle.</summary>
         public int? IdAdresse { get; init; }
@@ -115,8 +115,8 @@ internal static class EtablissementsPcV2
         public IReadOnlyList<string> Avertissements { get; init; } = [];
     }
 
-    /// <summary>« voie, code postal commune » d'une ligne de rec.Adresse (numéro, type et nom de voie, son complément, puis code postal et localité) ;
-    /// une partie vide n'a pas sa virgule. fix-ok: cause lue sur la copie de dev le 10/12/2026 (rec.Adresse 141054, sans voie) -- « , 38160 SAINT-VERAND ».</summary>
+    /// <summary>« voie, code postal commune » d'une ligne de rcs.Adresse (numéro, type et nom de voie, son complément, puis code postal et localité) ;
+    /// une partie vide n'a pas sa virgule. fix-ok: cause lue sur la copie de dev le 10/12/2026 (rcs.Adresse 141054, sans voie) -- « , 38160 SAINT-VERAND ».</summary>
     internal const string AdresseLue = """
         CASE WHEN a.Id IS NULL THEN NULL ELSE
             ISNULL(NULLIF(LTRIM(RTRIM(CONCAT(NULLIF(RTRIM(a.NumeroVoie), '') + ' ', NULLIF(RTRIM(a.TypeVoie), '') + ' ', RTRIM(a.NomVoie)))), '') + ', ', '')
@@ -138,7 +138,7 @@ internal static class EtablissementsPcV2
                    ISNULL(e.ETBPC_TEXTE_EXPLOITATION, '') AS TexteExploitation, ISNULL(RTRIM(e.ETBPC_CODE_GREFFE), '') AS CodeGreffe,
                    ISNULL(RTRIM(e.ETBPC_NUM_GESTION_HORS_RESSORT), '') AS GestionHr, CASE WHEN e.ETBPC_ID_DBTAT IS NULL THEN 0 ELSE 1 END AS Extension
             FROM v2.ETABLISSEMENT_PC AS e
-            LEFT JOIN rec.Adresse AS a ON a.Id = e.ETBPC_ID_ADRBS
+            LEFT JOIN rcs.Adresse AS a ON a.Id = e.ETBPC_ID_ADRBS
             WHERE e.ETBPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id ORDER BY e.ETBPC_NUM_ORDRE, e.ETBPC_ID_ETBPC
             """;
         LectureV2.ExigerLecture(sql);
@@ -315,7 +315,7 @@ internal static class EtablissementsPcV2
             Ajouter(colonne, libelle, texte, actuel ?? "", texte);
         }
 
-        // L'adresse (Ult_Adresse) : « voie, code postal commune ». Une adresse identique de l'annuaire (rec.Adresse = ADRESSE_BASE) est reprise ; sinon
+        // L'adresse (Ult_Adresse) : « voie, code postal commune ». Une adresse identique de l'annuaire (rcs.Adresse = ADRESSE_BASE) est reprise ; sinon
         // elle y est créée à l'écriture.
         FacturationV2.AdresseSaisie? adresseACreer = null;
         int? idAdresse = cible?.IdAdresse;
@@ -439,11 +439,11 @@ internal static class EtablissementsPcV2
         return r.GetBoolean(0) ? null : Rouge(libelle, $"« {valeur} » n'est plus utilisable en saisie ({liste.Nom}) : choisissez une autre valeur de la liste.");
     }
 
-    /// <summary>L'adresse de l'annuaire (rec.Adresse) identique à la saisie : sa voie composée (numéro, type, nom), son code postal et sa commune.</summary>
+    /// <summary>L'adresse de l'annuaire (rcs.Adresse) identique à la saisie : sa voie composée (numéro, type, nom), son code postal et sa commune.</summary>
     private static async Task<int?> AdresseAnnuaireAsync(GesteEnCours geste, string voie, string cp, string commune, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) a.Id FROM rec.Adresse AS a
+            SELECT TOP (1) a.Id FROM rcs.Adresse AS a
             WHERE LTRIM(RTRIM(CONCAT(NULLIF(RTRIM(a.NumeroVoie), '') + ' ', NULLIF(RTRIM(a.TypeVoie), '') + ' ', RTRIM(a.NomVoie)))) = @voie
                   AND NULLIF(RTRIM(a.SuiteAdresse), '') IS NULL AND RTRIM(a.CodePostal) = @cp AND RTRIM(a.Localite) = @ville
             ORDER BY a.Id DESC
@@ -463,7 +463,7 @@ internal static class EtablissementsPcV2
         {
             idAdresse = await FacturationV2.InsererAdresseAsync(geste, nouvelle, ct);
             traces.Add(new TraceGeste("affaire", $"l'adresse « {nouvelle.NomVoie}, {nouvelle.CodePostal} {nouvelle.Localite} »", idAdresse.Value.ToString(CultureInfo.InvariantCulture),
-                "a cree", null, new { Table = "rec.Adresse" }));
+                "a cree", null, new { Table = "rcs.Adresse" }));
         }
         var colonnes = m.Colonnes.ToList();
         if (m.AdresseChange) colonnes.Add(("ETBPC_ID_ADRBS", ChampAdresse, idAdresse));

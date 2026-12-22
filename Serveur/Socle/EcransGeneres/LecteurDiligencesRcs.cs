@@ -66,7 +66,7 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
         OUTER APPLY (SELECT TOP (1) ex.EXRCC_ID_DSRCS FROM v2.EXERCICE AS ex WHERE ex.EXRCC_ID_DLGRC = g.Id
                      ORDER BY ex.EXRCC_ID_EXRCC) AS x
         JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         """;
 
     // fix-ok: lot 56 (plan-0b5d53ce, 14/12/2026) -- cause mesuree de la liste lente (57 s a la reception du lot 12) : pour CHAQUE diligence, la
@@ -85,7 +85,7 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
                    WHERE ex.EXRCC_ID_DLGRC IS NOT NULL GROUP BY ex.EXRCC_ID_DLGRC) AS px ON px.EXRCC_ID_DLGRC = g.Id
         LEFT JOIN v2.EXERCICE AS x ON x.EXRCC_ID_EXRCC = px.Premier
         JOIN rec.DossierRcs AS s ON s.Id = COALESCE(a.IdDossier, x.EXRCC_ID_DSRCS)
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         """;
 
     /// <summary>Les deux listes fermees de RIG v2 (ETAT_DILIGENCE, ETAT_RELANCE), bornees par un CHECK de rcs.Diligence (RCS-002) : leurs libelles, au mot

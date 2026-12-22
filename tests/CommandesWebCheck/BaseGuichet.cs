@@ -171,20 +171,26 @@ internal static class BancGuichet
 
         // Les dossiers, leurs adresses et dirigeants, les clients existants, les tarifs (taux 20 %).
         await Sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-                (3190801, '1', 'RUE', 'DES GUICHETS', '13520', 'PARADOU', 'FRA', 'C', NULL, NULL),
-                (3190802, '8', 'PL', 'DES DIRIGEANTS', '13990', 'FONTVIEILLE', 'FRA', 'C', NULL, NULL),
-                (3190803, '3', 'RUE', 'DU SUPPRIME', '13520', 'PARADOU', 'FRA', 'C', NULL, NULL),
-                (3190804, '4', 'RUE', 'DU CABINET', '13200', 'ARLES', 'FRA', 'C', NULL, NULL),
-                (3190805, NULL, NULL, 'PALAIS DE JUSTICE', '13200', 'ARLES', 'FRA', 'C', 'T', '12');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire, IdAdresse) VALUES
-                (3190001, '419000001', '', 'ALPHA GUICHET SARL', NULL, NULL, 'C', 0, 3190801),
-                (3190002, '419000002', '', 'BETA GUICHET SAS', NULL, NULL, 'C', 0, 3190801),
-                (3190003, '419000003', 'M', '', 'DURAND', 'Paul', 'C', 0, 3190801);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('PL'), ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+                (3190801, '1', 'RUE', 'DES GUICHETS', '13520', 'PARADOU', 'FRA', NULL, NULL),
+                (3190802, '8', 'PL', 'DES DIRIGEANTS', '13990', 'FONTVIEILLE', 'FRA', NULL, NULL),
+                (3190803, '3', 'RUE', 'DU SUPPRIME', '13520', 'PARADOU', 'FRA', NULL, NULL),
+                (3190804, '4', 'RUE', 'DU CABINET', '13200', 'ARLES', 'FRA', NULL, NULL),
+                (3190805, NULL, NULL, 'PALAIS DE JUSTICE', '13200', 'ARLES', 'FRA', 'T', '12');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('M')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3190001, 'Morale'), (3190002, 'Morale'), (3190003, 'Physique');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, IdAdresse) VALUES
+                (3190001, 3190001, '419000001', NULL, 'ALPHA GUICHET SARL', NULL, NULL, 3190801),
+                (3190002, 3190002, '419000002', NULL, 'BETA GUICHET SAS', NULL, NULL, 3190801),
+                (3190003, 3190003, '419000003', 'M', '', 'DURAND', 'Paul', 3190801);
+            SET IDENTITY_INSERT rcs.Identite OFF;
             SET IDENTITY_INSERT rec.DossierRcs ON;
             INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
                 ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -232,10 +238,13 @@ internal static class BancGuichet
             DECLARE @n int = 1;
             WHILE @n <= 55
             BEGIN
-                SET IDENTITY_INSERT rec.Entreprise ON;
-                INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-                    (3193000 + @n, NULL, '', CONCAT('AAA ', RIGHT(CONCAT('0', @n), 2), ' SARL'), 'C', 0);
-                SET IDENTITY_INSERT rec.Entreprise OFF;
+                SET IDENTITY_INSERT rcs.Personne ON;
+                INSERT INTO rcs.Personne (Id, Nature) VALUES (3193000 + @n, 'Morale');
+                SET IDENTITY_INSERT rcs.Personne OFF;
+                SET IDENTITY_INSERT rcs.Identite ON;
+                INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+                    (3193000 + @n, 3193000 + @n, NULL, NULL, CONCAT('AAA ', RIGHT(CONCAT('0', @n), 2), ' SARL'));
+                SET IDENTITY_INSERT rcs.Identite OFF;
                 SET IDENTITY_INSERT rec.DossierRcs ON;
                 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation,
                     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -379,13 +388,13 @@ internal static class BancGuichet
         };
         await RefusClient("nouveau sans nom", new(nouveau) { [RoutesGuichetCommandesWeb.ChampNom] = "  " }, GuichetCommandesWeb.NomManquant);
         await RefusClient("nouveau sans ville", new(nouveau) { [RoutesGuichetCommandesWeb.ChampVille] = "" }, GuichetCommandesWeb.AdresseIncomplete);
-        var adresses0 = await Compter("rec.Adresse");
+        var adresses0 = await Compter("rcs.Adresse");
         var (sN, rN) = await Client(nouveau);
         var dupont = Id(rN);
         var (_, rN2) = await Client(nouveau);
         Exiger(sN == HttpStatusCode.OK && Id(rN2) == dupont
                && await Valeur($"SELECT CONCAT(Type, '|', Nom, '|', Prenom, '|', Civilite) FROM rec.Client WHERE Id = {dupont}") == "D|DUPONT|Pierre|M"
-               && await Compter("rec.Adresse") == (int.Parse(adresses0, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
+               && await Compter("rcs.Adresse") == (int.Parse(adresses0, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
             "nouveau client divers : créé avec son adresse (une seule), puis REPRIS à l'identique (même civilité, nom, prénom, adresse)");
         Exiger(GuichetCommandesWeb.AucunDirigeant == "Ce dossier n'a pas de dirigeant à retenir comme client."
                && GuichetCommandesWeb.NomManquant == "Saisissez le nom du client.", "messages du client : ClientDiversErrors de NéoRIG");

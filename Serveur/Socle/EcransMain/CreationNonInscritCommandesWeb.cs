@@ -39,7 +39,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     seconde (« « Sélectionner le NI » le retient… ») nomme un bouton que la V3 n'a pas : son écran retient seul le non-inscrit, et dit
 ///     après une création la phrase de NéoRIG qui suit ce bouton (Rapprochement_NonInscritSelectionne, Libelles.resx:590-592).
 /// OÙ LA V3 ÉCRIT : la demande, le non-inscrit et l'établissement dans v2.DEMANDE, v2.NON_INSCRIT, v2.ETABLISSEMENT ; ADRESSE_BASE et
-/// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rec.Adresse et rec.Entreprise (Base\migrations\REC-012_fiches-partagees.sql :
+/// ENTREPRISE sont, dans la base V3 du greffe, les fiches partagées rcs.Adresse et rcs.Identite (Base\migrations\REC-012_fiches-partagees.sql :
 /// pas d'autre table pour elles), que la garde d'écriture du socle admet (EcrivainEcran.cs, ExigerEcritureV2).
 /// ÉCARTS ASSUMÉS (nommés) : le numéro RGNI est donné DANS la transaction du geste (DistributeurNumeros, NUM-001) -- un refus ne le consomme
 /// pas, là où NéoRIG le consomme (:20-22) ; l'adresse incomplète se refuse AVANT toute écriture (la règle de RigInsertAdresseBaseEx : sans ville,
@@ -168,7 +168,7 @@ public static class CreationNonInscritCommandesWeb
 
             // 2. Un dossier RCS ou une entreprise le porte, sans non-inscrit : refusé (SirenDejaConnuAsync, :64-71).
             await using (var r = await geste.LireAsync("""
-                SELECT CASE WHEN EXISTS (SELECT 1 FROM rec.DossierRcs WHERE Siren = @siren) OR EXISTS (SELECT 1 FROM rec.Entreprise WHERE Siren = @siren)
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM rec.DossierRcs WHERE Siren = @siren) OR EXISTS (SELECT 1 FROM rcs.Identite WHERE SirenDeclare = @siren)
                             THEN 1 ELSE 0 END
                 """, ct, new SqlParameter("@siren", siren)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) == 1) return IssueGeste.Refuser(SirenDejaConnu);
@@ -195,10 +195,9 @@ public static class CreationNonInscritCommandesWeb
         // établissement (:96-111, :126-168).
         if (await EcrivainNotificationsLc.AdresseBaseAsync(geste, null, null, null, voie, codePostal, ville, null, null, ct) is not { } idAdresse)
             return IssueGeste.Refuser(AdresseRefusee);
-        var entreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
+        var entreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Morale, new Dictionary<string, object?>
         {
-            ["IdAdresse"] = idAdresse, ["Siren"] = nouveau.Siren, ["Civilite"] = "PM", ["Denomination"] = nouveau.Denomination, ["EtatInfo"] = "1",
-            ["FicheSommaire"] = false,
+            ["IdAdresse"] = idAdresse, ["SirenDeclare"] = nouveau.Siren, ["Civilite"] = "PM", ["Denomination"] = nouveau.Denomination,
         }, ct);
         var nonInscrit = await CreationV2.InsererAsync(geste, "v2.NON_INSCRIT", "NINSC_ID_NINSC", new Dictionary<string, object?>
         {

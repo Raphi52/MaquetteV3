@@ -150,7 +150,7 @@ controle: SELECT COUNT(*) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 =>
 ---
 # 37. Lot 37 : DEUX dirigeants ajoutés à CHM DELTA, comme ProcedureCollective.Sauve et DirigeantPC.Sauve : une personne physique (fonction, civilité,
 #     patronyme, prénoms, naissance, lieu GRENOBLE dont le département 38 et le pays FRA sont pris d'office -- TextLieuNaissance_ChangementValeur --,
-#     nationalité, adresse créée dans rec.Adresse) et une personne morale (dénomination, sigle, sans naissance ni pays), numérotés 1 et 2, numéro source
+#     nationalité, adresse créée dans rcs.Adresse) et une personne morale (dénomination, sigle, sans naissance ni pays), numérotés 1 et 2, numéro source
 #     neuf. Le code D15BAL (masque sans mention) : son texte narratif lit les BALISES DE LA PC -- <DIRIGEANTPC> le premier dirigeant que ce dépôt vient
 #     de saisir (civilité développée, patronyme, prénoms), <RCS> « non inscrit au RCS » et la ville du greffe, <NOMGREFFE> TypeEtNomGreffeMin --, et
 #     celles que CHM DELTA laisse vides (régime, catégorie, activité, adresse, RM, patrimoine EI : sans valeur, rien n'est à compléter). La fonction en
@@ -165,7 +165,7 @@ resultat: fait
 contient: dirigeants ajoutés : GER18 DURAND Marie, GER18 HOLDING DURAND
 controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', DRGPC_FONCTION_DIRIGEANT, ':', DRGPC_CIVILITE, ':', ISNULL(DRGPC_PATRONYME, DRGPC_DENOMINATION), ':', DRGPC_PRENOMS, ':', DRGPC_SIGLE, ':', CONVERT(varchar(8), DRGPC_DATE_NAISSANCE, 112), ':', DRGPC_LIEU_NAISSANCE, ':', DRGPC_DEPARTEMENT_NAISS, ':', DRGPC_PAYS, ':', DRGPC_NATIONALITE, ':', CASE WHEN LEN(DRGPC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:GER18:MME:DURAND:Marie::19700312:GRENOBLE:38:FRA:FRA:guid,2:GER18:PM:HOLDING DURAND::HD::::::guid
 controle: SELECT STRING_AGG(CONCAT(DRGPC_NUM_ORDRE, ':', ISNULL(DRGPC_FONCTION_CLAIR, '-'), ':', ISNULL(DRGPC_TEXTE_REPPM, '-')), ',') WITHIN GROUP (ORDER BY DRGPC_NUM_ORDRE) FROM v2.DIRIGEANT_PC WHERE DRGPC_ID_PRCLL = 1400104 => 1:Gérante associée unique:-,2:-:représentée par Paul DURAND
-controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.EtatInfo) FROM v2.DIRIGEANT_PC AS d JOIN rec.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS WHERE d.DRGPC_ID_PRCLL = 1400104 AND d.DRGPC_NUM_ORDRE = 1 => 12 rue de la Paix|38000|GRENOBLE|FRA|1
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', a.Pays) FROM v2.DIRIGEANT_PC AS d JOIN rcs.Adresse AS a ON a.Id = d.DRGPC_ID_ADRBS WHERE d.DRGPC_ID_PRCLL = 1400104 AND d.DRGPC_NUM_ORDRE = 1 => 12 rue de la Paix|38000|GRENOBLE|FRA
 controle: SELECT e.EVNPR_TEXTE_NARRATIF FROM v2.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_PRCLL = 1400104 AND e.EVNPR_CODE_EVE_PRO = 'D15BAL' => Madame DURAND Marie, dirigeant de CHM DELTA, non inscrit au RCS BANC ; Greffe du Tribunal de Commerce du Banc.
 ---
 # 38. Lot 37 : un dirigeant retiré que la procédure n'a pas (DIR9 ; ses dirigeants PDIR et DIR2 : DirigeantPC.CboSynonyme) : le champ « Dirigeants

@@ -17,7 +17,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     ligne (ses requetes SQL reprises telles quelles sur le schema v2 de la base V3) ; FORMATADR = l'adresse au gabarit de l'ULT, une ligne ou
 ///     plusieurs separees par « ;cr;;lf; » ; une ULT que sa macro rend conditionnelle (« Gestion Affichage PP-PM ») n'est pas ecrite ;
 ///   - les ULT ecrites : celles que les modeles repris lisent (FluxModelesHtml.Repris), plus l'identifiant de chaque operation.
-/// Une adresse est celle de la base V3 (rec.Adresse, memes identifiants que l'ADRESSE_BASE de RIG v2), une entreprise rec.Entreprise.
+/// Une adresse est celle de la base V3 (rcs.Adresse, memes identifiants que l'ADRESSE_BASE de RIG v2), une entreprise rcs.Identite.
 /// </summary>
 internal sealed class ExtractionJudiciaire
 {
@@ -148,7 +148,7 @@ internal sealed class ExtractionJudiciaire
         var a = await Ligne("""
             SELECT PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, SuiteAdresse, BoitePostale, CodePostal, Localite, Cedex,
                    DivisionTerritoriale, Pays
-            FROM rec.Adresse WHERE Id = @id
+            FROM rcs.Adresse WHERE Id = @id
             """, ("@id", id));
         if (a is null) return "";
         static string Joindre(params string[] p) => string.Join(" ", p.Select(x => x.Trim()).Where(x => x.Length > 0));
@@ -427,9 +427,9 @@ internal sealed class ExtractionJudiciaire
         if (Est(";DIR;PDIR;")) return (await Lire("SELECT DRGPC_CIVILITE FROM v2.DIRIGEANT_PC WHERE DRGPC_NUMERO_SOURCE = @v"), "", "");
         if (Est(";CREAN;")) return (await Lire("SELECT CREPC_CIVILITE FROM v2.CREANCIER_PC WHERE CONVERT(varchar(20), CREPC_ID_CREPC) = @v"), "", "");
         if (Est(";PC;"))
-            return (await Lire("SELECT e.Civilite FROM v2.PROCEDURE_COLLECTIVE AS p INNER JOIN rec.Entreprise AS e ON e.Id = p.PRCLL_ID_RPRTR WHERE p.PRCLL_NUMERO_SOURCE = @v"), "", "");
+            return (await Lire("SELECT e.Civilite FROM v2.PROCEDURE_COLLECTIVE AS p INNER JOIN rcs.Identite AS e ON e.Id = p.PRCLL_ID_RPRTR WHERE p.PRCLL_NUMERO_SOURCE = @v"), "", "");
         if (Est(";PRV;"))
-            return (await Lire("SELECT e.Civilite FROM v2.PREVENTION AS p INNER JOIN rec.Entreprise AS e ON e.Id = p.PREVE_ID_RPRTR WHERE p.PREVE_NUMERO_SOURCE = @v"), "", "");
+            return (await Lire("SELECT e.Civilite FROM v2.PREVENTION AS p INNER JOIN rcs.Identite AS e ON e.Id = p.PREVE_ID_RPRTR WHERE p.PREVE_NUMERO_SOURCE = @v"), "", "");
         if (CodeDestination.StartsWith("INST_", StringComparison.Ordinal) || CodeDestination == "RMPC")
         {
             var d = await Ligne("SELECT DTINS_CIVILITE_DEVELOPPEE, DTINS_FORMULE_POLITESSE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @v", ("@v", v));
@@ -716,7 +716,7 @@ internal sealed class ExtractionJudiciaire
     /// civilite PM ou ND, sinon la civilite, le nom et le prenom ; « Siren » mis en forme « 421 654 377 » (deux espaces sans SIREN).</summary>
     private async Task<string> EntrepriseAsync(FluxXml.Noeud op, object? idEntreprise)
     {
-        var e = idEntreprise is int id ? await Ligne("SELECT Id, Civilite, Denomination, Patronyme, Prenom, Siren, FormeJuridique FROM rec.Entreprise WHERE Id = @id", ("@id", id)) : null;
+        var e = idEntreprise is int id ? await Ligne("SELECT Id, Civilite, Denomination, Patronyme, Prenom, SirenDeclare AS Siren, FormeJuridique FROM rcs.Identite WHERE Id = @id", ("@id", id)) : null;
         var civilite = T(e, "Civilite");
         op.Ult("Id entreprise", T(e, "Id"));
         if (civilite is "PM" or "ND") op.Ult("Designation Entreprise", T(e, "Denomination"));

@@ -50,7 +50,7 @@ internal sealed class EcrivainInjonctionsBeneficiaires : IEcrivainEcran
         FROM rcs.Diligence AS g
         JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE g.Id = @id AND g.NatureDiligence = 'SDBE'
         """;
 

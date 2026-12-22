@@ -540,7 +540,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         async Task<(string Civilite, string Siren)> EntrepriseAsync(int? id)
         {
             if (id is not { } n) return ("PM", "");
-            await using var r = await geste.LireAsync("SELECT Civilite, Siren FROM rec.Entreprise WHERE Id = @id", ct, new SqlParameter("@id", n));
+            await using var r = await geste.LireAsync("SELECT Civilite, SirenDeclare AS Siren FROM rcs.Identite WHERE Id = @id", ct, new SqlParameter("@id", n));
             return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Siren")) : ("PM", "");
         }
         var extensions = new List<(int? Rprtr, string Nom, int? Adresse, int? Dossier, int? NonInscrit)>();

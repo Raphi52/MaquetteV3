@@ -15,13 +15,16 @@ INSERT INTO rcs.NatureDiligence (Code, Libelle) VALUES
 SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligence (Id, AEditionsDifferees, NonDistribue, AAstreinte, TauxAstreinte, Npai)
     VALUES (1313301, 0, 1, 1, 12.50, 0); SET IDENTITY_INSERT rcs.ParametreDiligence OFF;
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant) et l'action de la diligence 1313101 ; l'action 1313003
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant) et l'action de la diligence 1313101 ; l'action 1313003
 -- n'a pas de dossier.
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (1313001, '513130001', '', N'MDIL ALPHA SARL', 'C', 0), (1313002, '513130002', '', N'MDIL BETA SAS', 'C', 0),
-    (1313005, '513130005', '', N'PARTAGE GAMMA SAS', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1313001, 'Morale'), (1313002, 'Morale'), (1313005, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (1313001, 1313001, '513130001', NULL, N'MDIL ALPHA SARL'), (1313002, 1313002, '513130002', NULL, N'MDIL BETA SAS'),
+    (1313005, 1313005, '513130005', NULL, N'PARTAGE GAMMA SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

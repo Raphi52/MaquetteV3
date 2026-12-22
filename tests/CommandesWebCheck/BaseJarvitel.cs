@@ -189,20 +189,25 @@ internal static class BancJarvitel
 
         // Les dossiers : ALPHA, BETA et EPSILON seuls a leur SIREN ; deux GAMMA a la meme raison sociale.
         await Sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES
-                (3195801, '1', 'RUE', 'DU SIEGE ALPHA', '13520', 'PARADOU', 'C'), (3195802, '2', 'RUE', 'DU SIEGE BETA', '13520', 'PARADOU', 'C'),
-                (3195803, '3', 'RUE', 'DU SIEGE GAMMA', '13520', 'PARADOU', 'C'), (3195804, '4', 'RUE', 'DU SIEGE GAMMA BIS', '13520', 'PARADOU', 'C'),
-                (3195805, '5', 'RUE', 'DU SIEGE EPSILON', '13520', 'PARADOU', 'C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire, IdAdresse) VALUES
-                (3195001, '419500001', '', 'ALPHA JARVITEL SARL', 'RL', 'C', 0, 3195801),
-                (3195002, '419500002', '', 'BETA JARVITEL SARL', 'RL', 'C', 0, 3195802),
-                (3195003, '419500003', '', 'GAMMA JARVITEL SARL', 'RL', 'C', 0, 3195803),
-                (3195004, '419500004', '', 'GAMMA JARVITEL SAS', 'ZZ', 'C', 0, 3195804),
-                (3195005, '419500005', '', 'EPSILON JARVITEL SA', 'SA', 'C', 0, 3195805);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES
+                (3195801, '1', 'RUE', 'DU SIEGE ALPHA', '13520', 'PARADOU'), (3195802, '2', 'RUE', 'DU SIEGE BETA', '13520', 'PARADOU'),
+                (3195803, '3', 'RUE', 'DU SIEGE GAMMA', '13520', 'PARADOU'), (3195804, '4', 'RUE', 'DU SIEGE GAMMA BIS', '13520', 'PARADOU'),
+                (3195805, '5', 'RUE', 'DU SIEGE EPSILON', '13520', 'PARADOU');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('RL'), ('SA'), ('ZZ')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3195001, 'Morale'), (3195002, 'Morale'), (3195003, 'Morale'), (3195004, 'Morale'), (3195005, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse) VALUES
+                (3195001, 3195001, '419500001', NULL, 'ALPHA JARVITEL SARL', 'RL', 3195801),
+                (3195002, 3195002, '419500002', NULL, 'BETA JARVITEL SARL', 'RL', 3195802),
+                (3195003, 3195003, '419500003', NULL, 'GAMMA JARVITEL SARL', 'RL', 3195803),
+                (3195004, 3195004, '419500004', NULL, 'GAMMA JARVITEL SAS', 'ZZ', 3195804),
+                (3195005, 3195005, '419500005', NULL, 'EPSILON JARVITEL SA', 'SA', 3195805);
+            SET IDENTITY_INSERT rcs.Identite OFF;
             SET IDENTITY_INSERT rec.DossierRcs ON;
             INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
                 ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

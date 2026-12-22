@@ -56,10 +56,13 @@ IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'LOT2_SURVB
         PRMED_RECTO_VERSO, PRMED_NOMBRE_EXEMPLAIRES)
     VALUES (''LOT2_SURVBOD_LST_CQ'', N''Liste des contrôles qualité'', ''LOT2_SURVBOD_LST_CQ'', ''FUSION_RIG'', 1, 0, 1);';
 
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire)
-VALUES (3100801, '531008011', '', N'SURVBOD ALPHA SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3100801, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination)
+VALUES (3100801, 3100801, '531008011', NULL, N'SURVBOD ALPHA SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, DateRadiation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

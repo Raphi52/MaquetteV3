@@ -1256,7 +1256,7 @@ internal sealed class LecteurCorrectionErreur : IRechercheEcran
         // cmdEtat_Click (:364-375) : PRCLL_ID_CLIEN NULL ou le client N_AFFECT.
         var pc = await LectureEcran.LireAsync(baseGreffe, """
             SELECT TOP (@plafond) p.PRCLL_ID_PRCLL, p.PRCLL_NUM_PC, e.Denomination, COUNT(*) OVER () AS Total
-            FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rec.Entreprise AS e ON e.Id = p.PRCLL_ID_RPRTR
+            FROM v2.PROCEDURE_COLLECTIVE AS p LEFT JOIN rcs.Identite AS e ON e.Id = p.PRCLL_ID_RPRTR
             WHERE (p.PRCLL_ID_CLIEN IS NULL OR p.PRCLL_ID_CLIEN = (SELECT TOP (1) c.Id FROM rec.Client AS c WHERE c.Abrege = 'N_AFFECT'))
               AND (@texte IS NULL OR p.PRCLL_NUM_PC LIKE @texte OR e.Denomination LIKE @texte)
             ORDER BY p.PRCLL_NUM_PC

@@ -990,7 +990,7 @@ internal static class EditionsEvenementV2
     private enum Nom { Texte, Complet, Entourage, Dirigeant }
 
     /// <summary>Les colonnes qu'une source de destinataires rend (<see cref="SourceAsync"/>) : Code, Code2 (le meme sous un 2e code :
-    /// « PDIR » avant, « &lt;fonction&gt;SC » apres), Valeur, Civ, Abr, P1-P3, IdAdr (rec.Adresse) ou Adresse (un texte compose), Email,
+    /// « PDIR » avant, « &lt;fonction&gt;SC » apres), Valeur, Civ, Abr, P1-P3, IdAdr (rcs.Adresse) ou Adresse (un texte compose), Email,
     /// Coffre, Reference, Libentite, Pays, Cle.</summary>
     private static readonly string[] ChampsSource =
         ["Code", "Code2", "Valeur", "Civ", "Abr", "P1", "P2", "P3", "IdAdr", "Adresse", "Email", "Coffre", "Reference", "Libentite", "Pays", "Cle"];
@@ -1398,7 +1398,7 @@ internal static class EditionsEvenementV2
 
     /// <summary>Les acteurs de l'instance (RecupDestEditLot2FROMInstance, DestinatairesEditionsLot2.cs:1268-1400) : la partie (PART_q,
     /// si elle a un numero source), son postulant (PART_POq), son plaidant (PART_PLq), le postulant sinon la partie (PART_AVq) ;
-    /// q = la 1re lettre de sa qualite. Leur adresse : le bloc de rec.Adresse (EditionsEvenement.BlocAdresseAsync), boite interne si
+    /// q = la 1re lettre de sa qualite. Leur adresse : le bloc de rcs.Adresse (EditionsEvenement.BlocAdresseAsync), boite interne si
     /// elle a un type special (:1286) ; le courriel de la partie (PRT_ADRESSE_MAIL, :1288) ou du mandataire (MNDTR_ADRESSE_MAIL).</summary>
     private static async Task<List<Destinataire>> PartiesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
@@ -1460,10 +1460,10 @@ internal static class EditionsEvenementV2
         return resultat;
     }
 
-    /// <summary>IS_BOITE_INTERNE_GREFFE (:1286) : l'adresse a un type special (rec.Adresse.TypeSpecial). Faux sans la colonne.</summary>
+    /// <summary>IS_BOITE_INTERNE_GREFFE (:1286) : l'adresse a un type special (rcs.Adresse.TypeSpecial). Faux sans la colonne.</summary>
     private static async Task<bool> BoiteInterneAsync(GesteEnCours geste, int idAdresse, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "rec.Adresse", ct)).Contains("TypeSpecial")
-           && await RelancesRsurv.Scalaire(geste, "SELECT TypeSpecial FROM rec.Adresse WHERE Id = @a", ct, new SqlParameter("@a", idAdresse))
+        => (await RelancesRsurv.ColonnesAsync(geste, "rcs.Adresse", ct)).Contains("TypeSpecial")
+           && await RelancesRsurv.Scalaire(geste, "SELECT TypeSpecial FROM rcs.Adresse WHERE Id = @a", ct, new SqlParameter("@a", idAdresse))
                   is string s && s.Trim().Length > 0;
 
     // ------------------------------------------------------------------------------------------------ L'ECRITURE

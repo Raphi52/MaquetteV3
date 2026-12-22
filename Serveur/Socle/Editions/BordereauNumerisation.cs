@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///     premier evenement RCS de l'action du depot, « Reçu par voie électronique » si un DEMAT_DCA porte la demande, image du sceau (reglage
 ///     KBIS_WEB_SIGNATURE : SCEAU, SCEAU_SEUL ou SIGNATURE de ELEMENT_FUSION).
 /// La V3 lit les memes entites dans sa base (v2.DEMANDE, rec.ActionRegistre, v2.DEPOT_RCS, v2.ACTE_DEPOSE, v2.ABREGE_PIECE, v2.EXERCICE,
-/// v2.EVENEMENT_RCS, rec.DossierRcs, v2.INSCRIT_PM / INSCRIT_PP, rec.Entreprise, v2.ETABLISSEMENT, rec.Adresse, v2.DEMAT_DCA) et fusionne la meme
+/// v2.EVENEMENT_RCS, rec.DossierRcs, v2.INSCRIT_PM / INSCRIT_PP, rcs.Identite, v2.ETABLISSEMENT, rcs.Adresse, v2.DEMAT_DCA) et fusionne la meme
 /// maquette (<see cref="FusionDocx"/>, DataMatrix par <see cref="DataMatrix"/>). Banc : tests\EditionsCheck\DocumentsWord.cs.
 /// NON REPRIS (null, RIG v2 reste necessaire) : le bordereau « ARRIVEE » d'une demande dematerialisee (aucune demande depuis 2025 dans RIG_DEV).
 /// </summary>
@@ -210,7 +210,7 @@ public static class BordereauNumerisation
                    fj.Libelle AS FormeJuridique, ISNULL(fj.SiegeEtranger, 0) AS SiegeEtranger,
                    pp.INSPP_ID_INSPP, pp.INSPP_NOM_USAGE, pp.INSPP_PATRONYME, pp.INSPP_PRENOM_USAGE, pp.INSPP_PRENOMS_ETAT_CIVIL,
                    cv.EstSexeMasculin AS Masculin, cv.EstSexeFeminin AS Feminin
-            FROM rec.DossierRcs AS ds LEFT JOIN rec.Entreprise AS en ON en.Id = ds.IdEntreprise
+            FROM rec.DossierRcs AS ds LEFT JOIN rcs.Identite AS en ON en.Id = ds.IdEntreprise
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PM AS x WHERE x.INSPM_ID_DSRCS = ds.Id) AS pm
             LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
             OUTER APPLY (SELECT TOP (1) * FROM v2.INSCRIT_PP AS y WHERE y.INSPP_ID_DSRCS = ds.Id) AS pp
@@ -335,7 +335,7 @@ public static class BordereauNumerisation
     {
         var a = await FluxModelesHtml.LigneAsync(cn, """
             SELECT ad.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
-            FROM rec.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
+            FROM rcs.Adresse AS ad LEFT JOIN ref.TypeVoie AS tv ON tv.Code = ad.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = ad.Pays
             WHERE ad.Id = @id
             """, ct, ("@id", id));
         if (a is null) return null;

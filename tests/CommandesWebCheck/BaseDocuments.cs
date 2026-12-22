@@ -202,15 +202,20 @@ internal static class BancDocuments
         // Deux debiteurs : ALPHA (siege 3180801) a une inscription N au siege, une N (en vigueur) a une AUTRE adresse -> « AUTRES
         // INSCRIPTIONS » ; BETA (siege 3180802) une N au siege, une D (non commandee) et une N RADIEE a une autre adresse -> rien.
         await Sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, EtatInfo) VALUES
-                (3180801, '1', 'RUE', 'DU SIEGE ALPHA', '13520', 'PARADOU', 'C'), (3180802, '2', 'RUE', 'DU SIEGE BETA', '13520', 'PARADOU', 'C'),
-                (3180803, '3', 'RUE', 'AILLEURS', '13520', 'PARADOU', 'C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, FormeJuridique, EtatInfo, FicheSommaire, IdAdresse) VALUES
-                (3180001, '418000001', '', 'ALPHA DOCUMENTS SARL', 'RL', 'C', 0, 3180801), (3180002, '418000002', '', 'BETA DOCUMENTS SAS', 'ZZ', 'C', 0, 3180802);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES
+                (3180801, '1', 'RUE', 'DU SIEGE ALPHA', '13520', 'PARADOU'), (3180802, '2', 'RUE', 'DU SIEGE BETA', '13520', 'PARADOU'),
+                (3180803, '3', 'RUE', 'AILLEURS', '13520', 'PARADOU');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO ref.FormeJuridique (Code) SELECT v.c FROM (VALUES ('RL'), ('ZZ')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3180001, 'Morale'), (3180002, 'Morale');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, FormeJuridique, IdAdresse) VALUES
+                (3180001, 3180001, '418000001', NULL, 'ALPHA DOCUMENTS SARL', 'RL', 3180801), (3180002, 3180002, '418000002', NULL, 'BETA DOCUMENTS SAS', 'ZZ', 3180802);
+            SET IDENTITY_INSERT rcs.Identite OFF;
             SET IDENTITY_INSERT rec.DossierRcs ON;
             INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
                 ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -547,7 +552,7 @@ internal static class BancDocuments
             ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int;
             
             
-            INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1);
+            INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) SELECT 'FRA','FR','France',1,1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code='FRA');
             """);
         await Sql(SchemaPiece, ("@html",Encoding.UTF8.GetBytes(ModeleBanc)));
         await Sql("IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code=@g) INSERT INTO ref.Greffe (Code) VALUES (@g); UPDATE ref.InformationGreffe SET CodeGreffe=@g", ("@g", Greffe));

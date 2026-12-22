@@ -231,11 +231,11 @@ INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_C
 
 -- Le client avocat en compte IPEAVOCAT (adresse 1500931) ; le defendeur IPE DOSSIER SA, SIREN 515009001 : son dossier RCS 1500941
 -- (entreprise 1500941, adresse 1500932) -- le KBis ; un SIREN sans dossier ni non-inscrit (515009999) : aucun lien, jumeau.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (1500931, '9', NULL, NULL, 'rue du Palais', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (1500932, '12', NULL, NULL, 'avenue du Dossier', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (1500931, '9', NULL, NULL, 'rue du Palais', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1500932, '12', NULL, NULL, 'avenue du Dossier', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (1500933, 'IPEAVOCAT', '411IPEAV', 'CABINET DU BANC IPE', NULL, 'C', 'ME', 'A', 'CH', 1, 1, 0, 0);
@@ -244,9 +244,12 @@ SET IDENTITY_INSERT rec.ClientAdresse ON;
 INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1500934, 1500933, '9 rue du Palais', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1500931);
 SET IDENTITY_INSERT rec.ClientAdresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES (1500941, '515009001', '', N'IPE DOSSIER SA', 'C', 0, 1500932);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1500941, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES (1500941, 1500941, '515009001', NULL, N'IPE DOSSIER SA', 1500932);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

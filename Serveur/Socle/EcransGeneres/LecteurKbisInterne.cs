@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// = false, ETP_RCS.cs:21, proc_xex.md:134), radie admis (MetierTestEntiteRadiee = false). La demande XEX que la V2 valide porte le
 /// dossier (DMND_ID_DSRCS), son numero de gestion (DMND_NUM_INDICATIF) et sa designation (DMND_NOM) (PROC_XEX.cs:21-30) : c'est la
 /// trace de chaque Kbis interne edite.
-/// Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rec.Entreprise (Serveur/Recopie/FichesV3.cs).
+/// Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite (Serveur/Recopie/FichesV3.cs).
 ///
 /// LA LISTE A L'OUVERTURE : RIG v2 n'a pas de liste (son numero se saisit). La V3 rend les dossiers qui ont deja un Kbis interne
 /// (une demande XEX), le plus recent d'abord : c'est l'historique de l'ecran ; le numero saisi cherche, lui, tout dossier.
@@ -29,9 +29,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// designation, numero de gestion, identifiant interne, PROC_XEX.cs:24-27), et « Extrait Kbis » : ce que l'apercu Kbis de la V3
 /// imprime (Pont/ApercuKbis.cs, web/src/composants/ApercuKbis.tsx ; l'ecran la dessine en extrait, Pont/ApercuKbisDossier.cs), lu
 /// dans les tables de RIG v2 dont l'apercu nomme les colonnes : DOSSIER_RCS (SIREN, immatriculation), INSCRIT_PM (denomination
-/// statutaire, forme juridique UTI, la plus recente ; la designation et la forme de la fiche rec.Entreprise a defaut), CAPITAL de cette inscription (le
+/// statutaire, forme juridique UTI, la plus recente ; la designation et la forme de la fiche rcs.Identite a defaut), CAPITAL de cette inscription (le
 /// plus recent par date d'effet), l'ETABLISSEMENT siege (SPM ou HRM, non supprime, le premier : DossierRCS.cs:874-892, comme
-/// InjonctionsIsurv.cs:253) et son adresse (rec.Adresse), le premier DIRIGEANT non supprime (DRGNT_NUM_ORDRE), la premiere ACTIVITE
+/// InjonctionsIsurv.cs:253) et son adresse (rcs.Adresse), le premier DIRIGEANT non supprime (DRGNT_NUM_ORDRE), la premiere ACTIVITE
 /// non supprimee (ACTVT_SUPPRIM_DATE_FIN vide) ; codes par le libelle de leur table (FORME_JURIDIQUE_UTI, FONCTION_DIRIGEANT,
 /// ORIGINE_FONDS, MODE_EXPLOITATION), le code s'il n'en a pas. L'apercu V3 n'a qu'UNE ligne de dirigeant et d'activite : le premier,
 /// a defaut des autres. La page d'un dossier, elle, montre l'extrait entier de RIG v2 (EcransMain/LectureExtraitKbis.cs).
@@ -69,7 +69,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
                ac.ACTVT_ACTIVITE_DECLAREE, ac.ACTVT_DATE_DEBUT, ac.ACTVT_CODE_NAF,
                CASE WHEN pm.INSPM_ID_INSPM IS NULL AND EXISTS (SELECT 1 FROM v2.INSCRIT_PP AS ip WHERE ip.INSPP_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Physique
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) p.INSPM_ID_INSPM, p.INSPM_DENOMINATION_STATUT, p.INSPM_FORME_JURIDIQUE_UTI FROM v2.INSCRIT_PM AS p
                      WHERE p.INSPM_ID_DSRCS = s.Id ORDER BY p.INSPM_ID_INSPM DESC) AS pm
         LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = COALESCE(NULLIF(pm.INSPM_FORME_JURIDIQUE_UTI, ''), e.FormeJuridique)
@@ -78,7 +78,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         OUTER APPLY (SELECT TOP (1) x.ETBLS_CODE_GREFFE, x.ETBLS_DATE_DEBUT, x.ETBLS_ID_ADRBS, x.ETBLS_ORIGINE_FONDS, x.ETBLS_MODE_EXPLOITATION
                      FROM v2.ETABLISSEMENT AS x WHERE x.ETBLS_ID_DSRCS = s.Id AND x.ETBLS_TYPE_ADRESSE IN ('SPM', 'HRM') AND x.ETBLS_SUPPRIME = 0
                      ORDER BY x.ETBLS_ID_ETBLS) AS et
-        LEFT JOIN rec.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
+        LEFT JOIN rcs.Adresse AS a ON a.Id = et.ETBLS_ID_ADRBS
         LEFT JOIN v2.ORIGINE_FONDS AS ofd ON ofd.R_ORIGINEFON_VALEUR = et.ETBLS_ORIGINE_FONDS
         LEFT JOIN v2.MODE_EXPLOITATION AS me ON me.R_MODEEXPLOI_VALEUR = et.ETBLS_MODE_EXPLOITATION
         OUTER APPLY (SELECT TOP (1) d.DRGNT_FONCTION_DIRIGEANT, d.DRGNT_DATE_ENTREE, d.DRGNT_NUM_SIREN FROM v2.DIRIGEANT AS d
@@ -98,7 +98,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         SELECT TOP (@plafond) s.Id, s.NumeroGestion, s.Siren, s.DateRadiation, {Designation} AS Designation,
                x.NbKbis, x.Dernier, COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT COUNT(*) AS NbKbis, MAX(COALESCE(d.DMND_DATE_VALIDATION, d.DMND_DATE_CREATION)) AS Dernier
                      FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = s.Id AND d.DMND_CODE_PROSS = 'XEX') AS x
         WHERE /*filtres*/
@@ -134,7 +134,7 @@ internal sealed class LecteurKbisInterne : IRechercheEcran, IFicheEcran
         if (CriteresConsultation.Entier(id) is not { } n) return null;
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
             SELECT s.Id, s.NumeroGestion, {Designation} AS Designation FROM rec.DossierRcs AS s
-            LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
+            LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise WHERE s.Id = @id
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         var numero = FormeLigne.Texte(r, "NumeroGestion");

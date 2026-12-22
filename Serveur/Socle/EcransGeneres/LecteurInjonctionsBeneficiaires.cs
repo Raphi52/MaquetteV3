@@ -59,7 +59,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                 JOIN ref.FormeJuridique AS fj ON fj.Code = pm.INSPM_FORME_JURIDIQUE_UTI
                 WHERE pm.INSPM_ID_DSRCS = s.Id AND pm.INSPM_SOCI_COTEE = 0 AND fj.TypeBeneficiaire <> 0)
                 AND NOT EXISTS (SELECT 1 FROM v2.ETABLISSEMENT AS et
-                                JOIN rec.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
+                                JOIN rcs.Adresse AS ad ON ad.Id = et.ETBLS_ID_ADRBS AND ad.Pays <> 'FRA'
                                 JOIN ref.Pays AS py ON py.Code = ad.Pays AND py.EstCee = 1
                                 WHERE et.ETBLS_ID_DSRCS = s.Id AND et.ETBLS_TYPE_ADRESSE = 'SPM')
                 AND NOT EXISTS (SELECT 1 FROM rec.ActionRegistre AS ab
@@ -103,7 +103,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                CAST(NULL AS datetime) AS DateRegularisation, rb.Rappel AS DateRelance, CAST(NULL AS datetime) AS DateLimite,
                s.NumeroGestion, s.Siren, e.Denomination, s.Id AS IdDossier, COUNT(*) OVER () AS Total
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT MAX(dr.DMND_DATE_VALIDATION) AS Rappel FROM v2.DEMANDE AS dr
                      WHERE dr.DMND_ID_DSRCS = s.Id AND dr.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD')) AS rb
         WHERE EXISTS (SELECT 1 FROM rcs.ReglageDiligence AS np WHERE np.Niveau = 'Nature' AND np.NatureDiligence = 'SDBE' AND np.CodeProcessus = 'ISURV'
@@ -120,7 +120,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
         FROM rcs.Diligence AS g
         JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
         JOIN rec.DossierRcs AS s ON s.Id = a.IdDossier
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         OUTER APPLY (SELECT TOP (1) i.DateRelance FROM rcs.Relance AS i WHERE {Injonction}
                      ORDER BY i.NumeroOrdre DESC, i.Id DESC) AS j
         OUTER APPLY (SELECT TOP (1) rn.DateRelance, rn.DateLimite FROM rcs.Relance AS rn

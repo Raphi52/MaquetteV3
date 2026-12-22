@@ -70,10 +70,14 @@ IF NOT EXISTS (SELECT 1 FROM v2.ABREGE_PIECE WHERE R_ABREGEPIEC_VALEUR = ''PV15'
 
 -- Le dossier RCS d'une personne physique (A1 : depot D / RD2, ETP_DEPOT.cs:541-545), son entreprise (meme identifiant) ; le
 -- non-inscrit d'une personne morale (B1 : depot A / RD1, :531-540).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, EtatInfo, FicheSommaire) VALUES
-    (1510101, NULL, 'M.', N'DAS ALPHA Jean', N'DAS ALPHA', N'Jean', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('M.')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1510101, 'Physique');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom) VALUES
+    (1510101, 1510101, NULL, 'M.', N'DAS ALPHA Jean', N'DAS ALPHA', N'Jean');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,
@@ -233,15 +237,18 @@ WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 
 -- GAMMA (1510102) : une SAS B1 avec SIREN et adresse, son exercice NON depose clos le 31/12/2025 (1516201) ; le client en compte DAS6CLI
 -- (1516601), son adresse (1516502), a qui facturer et expedier ; le client divers DAS6DIV (1516602), pour une demande de l'INPI.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo, TypeSpecial, ValeurSpecial) VALUES
-    (1516501, '15', NULL, NULL, 'rue Gamma', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL),
-    (1516502, '16', NULL, NULL, 'avenue du Banc', '38000', 'GRENOBLE', 'FRA', 'C', NULL, NULL);
-SET IDENTITY_INSERT rec.Adresse OFF;
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire, IdAdresse) VALUES
-    (1510102, '515102000', '', N'DAS GAMMA SAS', 'C', 0, 1516501);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
+    (1516501, '15', NULL, NULL, 'rue Gamma', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
+    (1516502, '16', NULL, NULL, 'avenue du Banc', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1510102, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (1510102, 1510102, '515102000', NULL, N'DAS GAMMA SAS', 1516501);
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

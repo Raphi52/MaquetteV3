@@ -14,13 +14,13 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     proc_vdossier.md:57-127) resout : la demande -> son dossier (DMND_ID_DSRCS, ou le dossier de son action RCS) ; le SIREN
 ///     -> le dossier ; le depot -> le dossier de son action (ACTION_RCS.ACTRC_ID_DPTRC) ; le non-inscrit -> lui-meme. Le
 ///     bouton « Rechercher » ouvre la recherche d'entreprise par nom (OPE_ENTREE_VGED_NUMERO.cs:76-107) : le critere
-///     « Dénomination » la reprend (LIKE sur la denomination de la fiche rec.Entreprise, ou du non-inscrit).
+///     « Dénomination » la reprend (LIKE sur la denomination de la fiche rcs.Identite, ou du non-inscrit).
 ///   - L'entree par inscription de privilege (OPE_ENTREE_VGED_INSCRIPTION, proc_vdossier.md:349-369) : l'inscription -> les
 ///     dossiers des entreprises de ses debiteurs (Inscription.DossiersRCS, RigMetier\Inscription\Inscription.cs:1172-1184 :
 ///     DEBITEUR_END.DBEND_ID_INSCR, DBEND_ID_RPRTR -> DOSSIER_RCS), plusieurs dossiers se choisissant dans une liste
 ///     (OPE_SELECT_DOSSIERRCS) -- ici, la liste des resultats.
 ///   Non repris (nommes) : le numero de liaison, le chrono de formalite, le bordereau de requisition et le numero d'instance.
-///   Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rec.Entreprise, ADRESSE_BASE = rec.Adresse, ACTION_RCS =
+///   Dans la base V3 : DOSSIER_RCS = rec.DossierRcs, ENTREPRISE = rcs.Identite, ADRESSE_BASE = rcs.Adresse, ACTION_RCS =
 ///   rec.ActionRegistre, INSCRIPTION = rec.Inscription (Serveur/Recopie/FichesV3.cs) ; les autres tables, v2.* telles quelles.
 ///
 /// LA LISTE A L'OUVERTURE : AUCUNE, comme RIG v2, qui ouvre sur la saisie du numero (OPE_ENTREE_VGED_NUMERO, proc_vdossier.md:314).
@@ -72,7 +72,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         FROM (SELECT 0 AS Bloc, s.Id, CAST(NULL AS varchar(11)) AS Demande, s.NumeroGestion AS Numero, s.Siren,
                      {NomEntreprise} AS Nom, s.DateImmatriculation, s.DateRadiation, s.ProvisoirementSans, s.DateCessation
               FROM rec.DossierRcs AS s
-              LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
               WHERE 1 = 1 /*dossier*/
               UNION ALL
               SELECT 1, n.NINSC_ID_NINSC, NULL, n.NINSC_NUM_NON_INSCRIT, n.NINSC_NUM_SIREN, {NomNonInscrit}, NULL, n.NINSC_DATE_RADIATION,
@@ -84,7 +84,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                      s.ProvisoirementSans, s.DateCessation
               FROM v2.DEMANDE AS d
               JOIN rec.DossierRcs AS s ON s.Id = COALESCE(d.DMND_ID_DSRCS, (SELECT a.IdDossier FROM rec.ActionRegistre AS a WHERE a.Id = d.DMND_ID_ACTRC))
-              LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+              LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
               WHERE 1 = 1 /*demande*/) AS l
         ORDER BY l.Bloc, l.Numero, l.Id, l.Demande
         """;
@@ -143,7 +143,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         {
             // Les dossiers des entreprises des debiteurs de l'inscription (Inscription.DossiersRCS) ; ni non-inscrit ni demande.
             dossier.Add("EXISTS (SELECT 1 FROM rec.Inscription AS i JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id " +
-                        "WHERE REPLACE(i.NumeroInscription, ' ', '') = @inscription AND b.DBEND_ID_RPRTR = s.IdEntreprise)");
+                        $"WHERE REPLACE(i.NumeroInscription, ' ', '') = @inscription AND {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdEntreprise")})");
             nonInscrit.Add("1 = 0");
             demande.Add("1 = 0");
             parametres.Add(new SqlParameter("@inscription", CriteresConsultation.Numero(inscription)));
@@ -179,7 +179,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
 
     // ------------------------------------------------------------------ LA FICHE
 
-    // Partagee avec l'extrait Kbis de PROC_XEX (LecteurKbisInterne) : une adresse de rec.Adresse « a » sur une ligne.
+    // Partagee avec l'extrait Kbis de PROC_XEX (LecteurKbisInterne) : une adresse de rcs.Adresse « a » sur une ligne.
     internal const string Adresse = "LTRIM(RTRIM(CONCAT(a.NumeroVoie, ' ', a.TypeVoie, ' ', a.NomVoie, ' ', a.CodePostal, ' ', a.Localite)))";
 
     private const string FicheDossier = $"""
@@ -187,8 +187,8 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                {Adresse} AS Adresse, e.CodeNaf, e.Id AS IdEntreprise,
                CASE WHEN EXISTS (SELECT 1 FROM v2.INSCRIT_PM AS pm WHERE pm.INSPM_ID_DSRCS = s.Id) THEN 1 ELSE 0 END AS Pm
         FROM rec.DossierRcs AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN rec.Adresse AS a ON a.Id = e.IdAdresse
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
         WHERE s.Id = @id
         """;
 
@@ -197,7 +197,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                CAST(NULL AS datetime) AS DateImmatriculation, n.NINSC_DATE_RADIATION AS DateRadiation, {Adresse} AS Adresse,
                CAST(NULL AS varchar(6)) AS CodeNaf, n.NINSC_ID_RPRTR AS IdEntreprise, CONVERT(int, n.NINSC_PM) AS Pm
         FROM v2.NON_INSCRIT AS n
-        LEFT JOIN rec.Adresse AS a ON a.Id = n.NINSC_ID_ADRBS
+        LEFT JOIN rcs.Adresse AS a ON a.Id = n.NINSC_ID_ADRBS
         WHERE n.NINSC_ID_NINSC = @id
         """;
 
@@ -219,11 +219,11 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
         ORDER BY a.DateArrivee DESC, a.Id DESC
         """;
 
-    private const string Inscriptions = """
+    private static readonly string Inscriptions = $"""
         SELECT DISTINCT i.NumeroInscription, i.TypeInscription, i.DateInscription, i.DatePeremption
         FROM rec.Inscription AS i
         JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id
-        WHERE b.DBEND_ID_RPRTR = @entreprise
+        WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@entreprise")}
         ORDER BY i.DateInscription DESC, i.NumeroInscription DESC
         """;
 

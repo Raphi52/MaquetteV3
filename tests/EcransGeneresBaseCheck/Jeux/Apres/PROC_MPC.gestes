@@ -1587,7 +1587,7 @@ resultat: refuse
 erreur: Établissements de la PC › Nouveau type d'adresse = « MPCOLD » n'est plus utilisable en saisie (TYPE_ADRESSE) : choisissez une autre valeur de la liste.
 ---
 # 150. Jumeau accepte des blocs 148 et 149 : l'etablissement ajoute, au rang suivant ceux qui ont un type d'adresse (SPM, SEC : rang 3 ; ProcedureCollective.Sauve
-#      :3087-3096), etat info « 1 », avec son adresse PRISE DANS L'ANNUAIRE (rec.Adresse 1313501, « 6 avenue du Banc, 38000 GRENOBLE », identique : reprise),
+#      :3087-3096), etat info « 1 », avec son adresse PRISE DANS L'ANNUAIRE (rcs.Adresse 1313501, « 6 avenue du Banc, 38000 GRENOBLE », identique : reprise),
 #      ses listes (NAF, origine des fonds, mode d'exploitation, code greffe HR) et ses textes. Le nombre d'etablissements de la PC est recompte (3). Rang 3 :
 #      l'adresse de la PC ne change pas (UpdateAdressePC ne joue que pour l'ordre 1).
 geste: Enregistrer
@@ -1619,7 +1619,7 @@ valeur: Établissements de la PC › Nouvelle adresse = 12 rue du Lot 48 Grenobl
 resultat: refuse
 erreur: Établissements de la PC › Nouvelle adresse = « Nouvelle adresse » : « 12 rue du Lot 48 Grenoble » est illisible ; écrivez « voie, code postal commune » (« 12 rue de la Paix, 38000 GRENOBLE »).
 ---
-# 152. Jumeau accepte : l'adresse de l'etablissement n° 1 (1316601, ordre 1), absente de l'annuaire, y est creee (rec.Adresse), et devient l'adresse de la PC
+# 152. Jumeau accepte : l'adresse de l'etablissement n° 1 (1316601, ordre 1), absente de l'annuaire, y est creee (rcs.Adresse), et devient l'adresse de la PC
 #      (UpdateAdressePC, OPE_ETABLISSEMENT_PC.cs:105-114 : PRCLL_ID_ADRBS = ETBPC_ID_ADRBS de l'ordre 1).
 geste: Enregistrer
 ids: P-1316106
@@ -1627,7 +1627,7 @@ valeur: Établissements de la PC › N° de l'établissement à modifier = 1
 valeur: Établissements de la PC › Nouvelle adresse = 12 rue du Lot 48, 38000 Grenoble
 resultat: fait
 contient: établissement n° 1 modifié (son adresse devient celle de la PC)
-controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', CASE WHEN p.PRCLL_ID_ADRBS = e.ETBPC_ID_ADRBS THEN 'adresse de la PC' ELSE 'PC divergente' END) FROM v2.ETABLISSEMENT_PC AS e JOIN rec.Adresse AS a ON a.Id = e.ETBPC_ID_ADRBS JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.ETBPC_ID_PRCLL WHERE e.ETBPC_ID_ETBPC = 1316601 => 12 rue du Lot 48|38000|GRENOBLE|adresse de la PC
+controle: SELECT CONCAT(a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', CASE WHEN p.PRCLL_ID_ADRBS = e.ETBPC_ID_ADRBS THEN 'adresse de la PC' ELSE 'PC divergente' END) FROM v2.ETABLISSEMENT_PC AS e JOIN rcs.Adresse AS a ON a.Id = e.ETBPC_ID_ADRBS JOIN v2.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_ID_PRCLL = e.ETBPC_ID_PRCLL WHERE e.ETBPC_ID_ETBPC = 1316601 => 12 rue du Lot 48|38000|GRENOBLE|adresse de la PC
 ---
 # 153. L'EFFACEMENT D'UNE VALEUR (RIG v2 : le champ vide s'ecrit NULL). Refus : « Valeur a effacer » = « Date de fin » ET une nouvelle date de fin. Jumeau : bloc 154.
 geste: Enregistrer

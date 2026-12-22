@@ -235,8 +235,8 @@ internal static partial class MentionsOfficeV2
         if (dossier is { } d)
         {
             await using var r = await geste.LireAsync("""
-                SELECT ISNULL(RTRIM(d.Siren), '') AS Siren, ISNULL(RTRIM(e.Siren), '') AS SirenEntreprise
-                FROM rec.DossierRcs AS d LEFT JOIN rec.Entreprise AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
+                SELECT ISNULL(RTRIM(d.Siren), '') AS Siren, ISNULL(RTRIM(e.SirenDeclare), '') AS SirenEntreprise
+                FROM rec.DossierRcs AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdEntreprise WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", d));
             if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren") is { Length: > 0 } s ? s : FormeLigne.Texte(r, "SirenEntreprise");
         }
@@ -244,7 +244,7 @@ internal static partial class MentionsOfficeV2
         {
             var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.NON_INSCRIT", ct);
             var entreprise = colonnes.Contains("NINSC_ID_RPRTR")
-                ? "(SELECT TOP (1) RTRIM(e.Siren) FROM rec.Entreprise AS e WHERE e.Id = ni.NINSC_ID_RPRTR)" : "''";
+                ? "(SELECT TOP (1) RTRIM(e.SirenDeclare) FROM rcs.Identite AS e WHERE e.Id = ni.NINSC_ID_RPRTR)" : "''";
             if (colonnes.Contains("NINSC_NUM_SIREN"))
             {
                 await using var r = await geste.LireAsync($"""
@@ -454,7 +454,7 @@ internal static partial class MentionsOfficeV2
         return await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_CODEMISSIO_DEVELOPPE_EDIT").Trim() is { Length: > 0 } d ? d : null;
     }
 
-    /// <summary>AdresseBase.AdresseCompleteForBodacc (RigMetier\ADRESSE\AdresseBase.cs) sur rec.Adresse : type special (Toque, Case, Boîte
+    /// <summary>AdresseBase.AdresseCompleteForBodacc (RigMetier\ADRESSE\AdresseBase.cs) sur rcs.Adresse : type special (Toque, Case, Boîte
     /// Greffe, Boîte Ordre) et sa valeur, pre-adresse, voie (numero, complement, type de voie developpe en minuscules, nom de voie a
     /// majuscules), suite et boite postale, code postal, commune (COMMUNE du code INSEE, sinon la localite), CEDEX, pays hors France.</summary>
     internal static async Task<string> AdresseAsync(GesteEnCours geste, int id, CancellationToken ct)
@@ -463,7 +463,7 @@ internal static partial class MentionsOfficeV2
         string special, valeurSpecial, pre, numero, complement, typeVoie, nomVoie, suite, bp, cp, localite, cedex, pays, insee;
         await using (var r = await geste.LireAsync("""
             SELECT TypeSpecial, ValeurSpecial, PreAdresse, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, SuiteAdresse, BoitePostale, CodePostal,
-                   Localite, Cedex, Pays, CodeInsee FROM rec.Adresse WHERE Id = @a
+                   Localite, Cedex, Pays, CodeInsee FROM rcs.Adresse WHERE Id = @a
             """, ct, new SqlParameter("@a", id)))
         {
             if (!await r.ReadAsync(ct)) return "";
@@ -874,7 +874,7 @@ internal static partial class MentionsOfficeV2
     {
         string denomination = "", gestion = "", type = "", siren = "";
         if (entreprise is { } e)
-            await using (var r = await geste.LireAsync("SELECT Siren FROM rec.Entreprise WHERE Id = @e", ct, new SqlParameter("@e", e)))
+            await using (var r = await geste.LireAsync("SELECT SirenDeclare AS Siren FROM rcs.Identite WHERE Id = @e", ct, new SqlParameter("@e", e)))
                 if (await r.ReadAsync(ct)) siren = FormeLigne.Texte(r, "Siren").Trim();
         if (dossier is { } d)
         {

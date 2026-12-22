@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// teste partout.
 /// ADRESSE PAR DÉFAUT (lot 21, 07/12/2026) : la ligne, le complément, le code postal et la ville de rec.ClientAdresse ParDefaut = 1, celle que la
 /// facture prend (EcritureFactures.cs:141). Contrôlée en rouge AVANT toute écriture, écrite dans la transaction du client (type P, comme la
-/// principale de frmClient.frm). Pays : non saisi par cette fiche. Lien à rec.Adresse (IdAdresse, le dialogue oAdresse) : non fait, écart nommé.
+/// principale de frmClient.frm). Pays : non saisi par cette fiche. Lien à rcs.Adresse (IdAdresse, le dialogue oAdresse) : non fait, écart nommé.
 /// ADRESSES SECONDAIRES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de rec.ClientAdresse, ParDefaut = 0, une par type
 /// (lvwAdresse, frmClient.frm:1463 « Toq », :1525 « Bg ») : mêmes contrôles en rouge que l'adresse par défaut, écrites dans la transaction du client ;
 /// « Supprimer » retire l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.

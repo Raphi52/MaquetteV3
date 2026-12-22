@@ -18,8 +18,8 @@ namespace RigV3.Serveur.Socle.Editions;
 ///   - « Affichage établissement » / « Premier établissement » (le premier ETABLISSEMENT_PC de la PC, sequenceur 2P5) : « Nom commercial » et
 ///     « Adresse Ligne » (format FORMATADR : pre-adresse, numero, complement, type de voie en clair, voie, suite, boite postale, code postal,
 ///     localite, cedex, division territoriale, pays hors France, separes d'un espace).
-/// Le depot : la source de l'edition (DEPOT_PC, DPTPC_NUMERO_SOURCE), sinon DOSSIER_DEMANDE 2D. Dans la base V3, l'entreprise est rec.Entreprise et
-/// l'adresse rec.Adresse (memes identifiants que RIG v2 : rec.Correspondance).
+/// Le depot : la source de l'edition (DEPOT_PC, DPTPC_NUMERO_SOURCE), sinon DOSSIER_DEMANDE 2D. Dans la base V3, l'entreprise est rcs.Identite et
+/// l'adresse rcs.Adresse (memes identifiants que RIG v2 : rec.Correspondance).
 /// </summary>
 internal static class FluxDepotPc
 {
@@ -60,7 +60,7 @@ internal static class FluxDepotPc
                 .Ult("Num PC", FluxModelesHtml.Texte(pc["PRCLL_NUM_PC"])).Ult("Nom Affaire", FluxModelesHtml.Texte(pc["PRCLL_NOM_AFFAIRE"]))
                 .Ult("Lib Type PC", await FluxModelesHtml.DeveloppeAsync(cn, "TYPE_PC", "TYPEPC", FluxModelesHtml.Texte(pc["PRCLL_TYPE_PC"]), ct));
             if (pc["PRCLL_ID_RPRTR"] is int idEntreprise
-                && await FluxModelesHtml.LigneAsync(cn, "SELECT Civilite, Denomination, Patronyme, Prenom FROM rec.Entreprise WHERE Id = @id", ct, ("@id", idEntreprise)) is { } ent)
+                && await FluxModelesHtml.LigneAsync(cn, "SELECT Civilite, Denomination, Patronyme, Prenom FROM rcs.Identite WHERE Id = @id", ct, ("@id", idEntreprise)) is { } ent)
             {
                 var op = etape.Operation("Entreprise de la PC");
                 var civilite = FluxModelesHtml.Texte(ent["Civilite"]);

@@ -46,7 +46,7 @@ internal sealed class LecteurActesRejetes : ILecteurEcran
         CROSS APPLY (SELECT TOP (1) d.NumeroGestion, d.IdEntreprise FROM rec.ActionRegistre AS a
                      JOIN rec.DossierRcs AS d ON d.Id = a.IdDossier
                      WHERE a.IdDepot = p.DPTRC_ID_DPTRC ORDER BY a.Id) AS s
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE ad.ACTDP_EDI_INFOGREFFE_Etat_GEIDE = '9'
         ORDER BY ad.ACTDP_EDI_INFOGREFFE_Date_Compte_Rendu_Integration_GEIDE DESC, ad.ACTDP_ID_ACDPS DESC
         """;

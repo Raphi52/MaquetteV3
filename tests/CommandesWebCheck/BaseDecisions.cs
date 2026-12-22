@@ -251,10 +251,11 @@ internal static partial class BancAutomate
             """);
         await VerifierReserveAdresse(3190516, "introuvable");
         await Sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id,NomVoie,CodePostal,Localite,Pays,EtatInfo)
-            VALUES (3190806,'DU SIEGE','13520','AILLEURS','FRA','C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays)
+            VALUES (3190806, 'DU SIEGE', '13520', 'AILLEURS', 'FRA');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13002','AILLEURS','AILLEURS','13520','9312',0);
             INSERT INTO v2.ETABLISSEMENT VALUES (3,3190001,NULL,'EPM',0,3190801),(12,3190001,NULL,'SPM',0,3190806);
             """);
@@ -317,7 +318,7 @@ internal static partial class BancAutomate
                 && await Comptes()==avantAccord, $"adresse {motif} : ni choix implicite ni faillite forcée");
             if (demenagement)
             {
-                await Sql("UPDATE rec.Adresse SET NomVoie='DU NOUVEAU SIEGE' WHERE Id=3190806");
+                await Sql("UPDATE rcs.Adresse SET NomVoie='DU NOUVEAU SIEGE' WHERE Id=3190806");
                 var relue = await Lire(id, negatif);
                 exiger(relue.Reserve==lecture.Reserve && relue.Version!=lecture.Version && !await Valider(id, accord)
                     && await Comptes()==avantAccord && await Pieces(id)=="A|:",
@@ -337,14 +338,14 @@ internal static partial class BancAutomate
             "même sans réserve, la non-faillite exige la version affichée");
         exiger(local is { ConfirmationRequise:false, Reserve:null, Refus:null } && await Valider(3190518,temoin,verifier:true)
             && await Pieces(3190518)=="A|:" && await Comptes()==compte, "adresse du siège dans le ressort : Vérifier passe sans écriture");
-        await Sql("UPDATE rec.Adresse SET Localite='LIEU DIT' WHERE Id=3190801");
+        await Sql("UPDATE rcs.Adresse SET Localite='LIEU DIT' WHERE Id=3190801");
         var incertain = await Lire(3190518,negatif);
         exiger(incertain is { ConfirmationRequise:true, FaillitePossible:false, Refus:null }
             && !await Valider(3190518,temoin,verifier:true), "deux greffes pour le code postal sans commune reconnue : aucun choix imposé");
         await Sql("UPDATE ref.Commune SET EstPerime=1 WHERE CodeGreffe='9312'");
         exiger((await Lire(3190518,negatif)) is { ConfirmationRequise:false, Refus:null },
             "code postal de la cible : repli sur le seul ressort actuel");
-        await Sql("UPDATE rec.Adresse SET Localite='PARADOU' WHERE Id=3190801");
+        await Sql("UPDATE rcs.Adresse SET Localite='PARADOU' WHERE Id=3190801");
         await Sql("DELETE FROM soc.RoleFonction WHERE Role='BANC_AUTOMATE' AND Fonction='PROC_COMMANDES_WEB'");
         using (var lectureInterdite = await http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesTraitementCommandesWeb.Preparer,Greffe),
                    new PreparationCommandesWeb([3190518])))

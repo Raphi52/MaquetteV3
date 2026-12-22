@@ -45,7 +45,7 @@ internal sealed class LecteurRappelsRbe : ILecteurEcran
                COUNT(*) OVER () AS Total
         FROM v2.DEMANDE AS d
         JOIN rec.DossierRcs AS s ON s.Id = d.DMND_ID_DSRCS
-        LEFT JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
         WHERE d.DMND_CODE_PROSS IN ('SRBE', 'SRBE_RAPPEL', 'SRBE_OLD') AND d.DMND_ETAT_DEMANDE <> 'X'
         ORDER BY CASE WHEN d.DMND_ETAT_DEMANDE IN ('A', 'Q', 'R') THEN 0
                       WHEN d.DMND_ETAT_DEMANDE IN ('V', 'T') THEN 2

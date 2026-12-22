@@ -183,7 +183,7 @@ internal static class BancInpi
         await CopierLignes(copieV3, "rec.DossierRcs", v3.Connexion, "rec.DossierRcs", $"Id IN ({dossiers})");
         await CopierLignes(copieV3, "v2.INSCRIT_PM", v3.Connexion, "v2.INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers}) AND INSPM_ID_DSRCS NOT IN ({dossiersPp})");
         await CopierLignes(copieV3, "v2.ETABLISSEMENT", v3.Connexion, "v2.ETABLISSEMENT", $"ETBLS_ID_DSRCS IN ({dossiers})");
-        await CopierLignes(copieV3, "rec.Adresse", v3.Connexion, "rec.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
+        await CopierLignes(copieV3, "rcs.Adresse", v3.Connexion, "rcs.Adresse", $"Id IN (SELECT ETBLS_ID_ADRBS FROM v2.ETABLISSEMENT WHERE ETBLS_ID_DSRCS IN ({dossiers}))");
         await CopierLignes(copieV3, "v2.EXERCICE", v3.Connexion, "v2.EXERCICE", $"EXRCC_ID_EXRCC IN (SELECT DPTRC_ID_EXRCC FROM v2.DEPOT_RCS WHERE DPTRC_ID_DPTRC IN ({depots}))");
         await CopierLignes(copieV3, "v2.EVENEMENT_RCS", v3.Connexion, "v2.EVENEMENT_RCS", $"EVNRC_ID_ACTRC IN (SELECT Id FROM rec.ActionRegistre WHERE IdDepot IN ({depots}))");
         await CopierLignes(copieV3, "v2.ABREGE_PIECE", v3.Connexion, "v2.ABREGE_PIECE", "1 = 1");

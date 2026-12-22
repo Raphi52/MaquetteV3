@@ -105,7 +105,7 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             WHERE {Communs}
         ) AS p
         JOIN v2.LRAR_INFOS AS li2 ON li2.LRARI_NUM_LRAR = p.Numero
-        LEFT JOIN rec.Entreprise AS e ON e.Id = p.IdEntreprise
+        LEFT JOIN rcs.Identite AS e ON e.Id = p.IdEntreprise
         LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.Nature
         LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = p.TypeDate
         """;

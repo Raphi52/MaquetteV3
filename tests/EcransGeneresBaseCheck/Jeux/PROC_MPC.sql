@@ -170,10 +170,10 @@ INSERT INTO v2.RIG_MOTS_DIRECTEUR_DATE_AUDIENCE (MDAUD_ID_MDAUD, MDAUD_ID_MDPCI)
 -- fix-ok: cause mesuree au banc du 05/12/2026 -- PROC_ARTICLE.attendu et PROC_ARTGROUPE.attendu comptent chaque ligne ARTICLE du greffe : 78 attendues,
 -- 80 lues (ECHEC de la sortie du banc) avec les deux articles qu'ajoutait ce jeu. Le compte de la PC (1316601, EstComptePc = 1) porte la facture :
 -- EcritureFactures.TiersPayeurPcAsync ne pose le payeur d'une PC que pour un compte PC (EcritureFactures.cs:124-135), et sa facture refuse sans adresse.
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (1316611, '3', NULL, 'rue de la Procédure', '38000', 'GRENOBLE', 'FRA', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (1316611, '3', NULL, 'rue de la Procédure', '38000', 'GRENOBLE', 'FRA');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.ClientAdresse ON;
 INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1316621, 1316601, '3 rue de la Procédure', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316611);
@@ -181,10 +181,10 @@ SET IDENTITY_INSERT rec.ClientAdresse OFF;
 -- Le client EN COMPTE MPCCPT (1316602) peut etre choisi comme client facture d'une modification (Apres/PROC_MPC.gestes, bloc 30) : son
 -- adresse, sans laquelle sa facture refuse. GRPAR_EDIT_FACT_COMPTE_PC n'est PAS pose ici : absent, il vaut faux (OPE_FACTU_GESTCOM.cs:1537-1546),
 -- et PROC_PARAMEXPRESSO.attendu attend « non renseigne ».
-SET IDENTITY_INSERT rec.Adresse ON;
-INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES
-    (1316612, '5', NULL, 'rue du Compte en compte', '38000', 'GRENOBLE', 'FRA', 'C');
-SET IDENTITY_INSERT rec.Adresse OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
+    (1316612, '5', NULL, 'rue du Compte en compte', '38000', 'GRENOBLE', 'FRA');
+SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rec.ClientAdresse ON;
 INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1316622, 1316602, '5 rue du Compte en compte', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316612);
@@ -656,7 +656,7 @@ EXEC (N'INSERT INTO v2.NOTIFICATION_JUD_XML (NTFJUDXML_ID_NTFJUDXML, NTFJUDXML_I
     NTFJUDXML_TYPE_NOTIFICATION, NTFJUDXML_TYPE_DESTINATAIRE, NTFJUDXML_CODE_EVE_PRO, NTFJUDXML_TEXTE_NARRATIF, NTFJUDXML_ETAT_TRAITMENT, NTFJUDXML_DATE_GENERATION)
     VALUES (1316898, 1316108, 1316881, 1316108, ''7501'', ''PC'', ''ETB'', ''MPCSV'', ''Survenu de banc'', ''6'', ''20260310'');');
 -- 2. LES ETABLISSEMENTS (EtablissementsPcV2.cs ; OPE_ETABLISSEMENT_PC.cs) : les autres colonnes de l'etape, aux types de la copie de dev, et une valeur
---    utilisable (et une qui ne l'est plus) de chaque liste de reference. L'adresse de l'annuaire reprise par l'ajout : rec.Adresse 1313501 de PROC_CINS.sql
+--    utilisable (et une qui ne l'est plus) de chaque liste de reference. L'adresse de l'annuaire reprise par l'ajout : rcs.Adresse 1313501 de PROC_CINS.sql
 --    (« 6 avenue du Banc, 38000 GRENOBLE »), posee avant les gestes.
 IF COL_LENGTH('v2.ETABLISSEMENT_PC', 'ETBPC_ID_ADRBS') IS NULL ALTER TABLE v2.ETABLISSEMENT_PC ADD ETBPC_ID_ADRBS int NULL;
 IF COL_LENGTH('v2.ETABLISSEMENT_PC', 'ETBPC_COMMERCIAL') IS NULL ALTER TABLE v2.ETABLISSEMENT_PC ADD ETBPC_COMMERCIAL bit NULL;

@@ -39,7 +39,7 @@ internal sealed partial class EcrivainImmatriculation
     /// CE QUE LA VALIDATION ECRIT (9RMJ01), au mot près de RIG_DEV :
     ///   - les numéros : d'arrivée RA1 (celui de l'action de la demande reçue, sinon nouveau), de gestion RGA (type A1 : 2026A00932), chronologique
     ///     RC1 (F26/009935), du casier RCJN (2026CJ02699) ; pas de dépôt (76 des 914 A1_C de 2026 en ont un : non repris, voir plus bas) ;
-    ///   - l'adresse du domicile et celle de l'établissement (le domicile s'il n'en a pas d'autre : 797 sur 914) ; l'ENTREPRISE (rec.Entreprise :
+    ///   - l'adresse du domicile et celle de l'établissement (le domicile s'il n'en a pas d'autre : 797 sur 914) ; l'ENTREPRISE (rcs.Identite :
     ///     SIREN, civilité, désignation « NOM Prénom » -- « ZEGHOUBI Lais », « DOS REIS Jordan » --, patronyme, prénom, naissance, forme PP, nom
     ///     commercial en complément de désignation, NAF, état 3, à l'adresse de l'établissement) ; le DOSSIER (rec.DossierRcs : type A1, motif 1 ou
     ///     2, micro-entrepreneur, état 1, VAX 0101, première immatriculation) ;
@@ -243,6 +243,8 @@ internal sealed partial class EcrivainImmatriculation
             if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient).Length == 0)
                 erreurs.Add(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
                     "Le client à facturer est obligatoire : une immatriculation se rattache au client choisi à l'étape « Sélection du client » de RIG v2 (son abrégé)."));
+            foreach (var etapeVoie in new[] { EtapeEtablissement })
+                if (await PersonnesRcs.TypeVoieInconnuAsync(geste, S(etapeVoie, ChampTypeVoie), ct) is { } typeInconnu) Rouge(etapeVoie, ChampTypeVoie, typeInconnu);
             if (erreurs.Count > 0) return (IssueGeste.Refus)IssueGeste.Refuser([.. erreurs]) with { Propositions = Propositions() };
 
             // 6. L'annonce BODACC de l'évènement, en personne physique (A0010, catégorie CPP), avant toute écriture.
@@ -299,11 +301,11 @@ internal sealed partial class EcrivainImmatriculation
                 : await AdresseAsync(geste, S(EtapeEtablissement, ChampNumeroVoie), S(EtapeEtablissement, ChampTypeVoie), adresseEtab[0],
                                      S(EtapeEtablissement, ChampComplement), adresseEtab[1], adresseEtab[2], ct);
             var premierPrenom = prenoms.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
-            var idEntreprise = await geste.InsererAsync("rec.Entreprise", "Id", new Dictionary<string, object?>
+            var idEntreprise = await PersonnesRcs.CreerAsync(geste, PersonnesRcs.Physique, new Dictionary<string, object?>
             {
-                ["IdAdresse"] = adresseEtablissement, ["Siren"] = siren, ["Civilite"] = civilite, ["Denomination"] = designation, ["Patronyme"] = nom,
+                ["IdAdresse"] = adresseEtablissement, ["SirenDeclare"] = siren, ["Civilite"] = civilite, ["Denomination"] = designation, ["Patronyme"] = nom,
                 ["Prenom"] = premierPrenom, ["DateNaissance"] = naissance, ["FormeJuridique"] = "PP", ["ComplementDenomination"] = nomCommercial,
-                ["CodeNaf"] = naf, ["EtatInfo"] = "3", ["FicheSommaire"] = false,
+                ["CodeNaf"] = naf,
             }, ct);
             var idDossier = await geste.InsererAsync("rec.DossierRcs", "Id", new Dictionary<string, object?>
             {

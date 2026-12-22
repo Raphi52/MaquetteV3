@@ -18,16 +18,19 @@ SELECT v.Id, 'P', v.Code, v.Libelle FROM (VALUES (200391, 'SDCA', N'Surveillance
                                                  (200392, 'SASSOSCI', N'Surveillance SCI sans Associés')) AS v (Id, Code, Libelle)
 WHERE NOT EXISTS (SELECT 1 FROM v2.MODELE_PROCESSUS AS m WHERE m.MDPRC_CODE_PROSS = v.Code);
 
--- Les dossiers (rec.Entreprise et rec.DossierRcs : meme identifiant).
-SET IDENTITY_INSERT rec.Entreprise ON;
-INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, EtatInfo, FicheSommaire) VALUES
-    (200301, '512000301', '', N'NPAI ALPHA SARL', 'C', 0),
-    (200302, '512000302', '', N'NPAI BETA SAS', 'C', 0),
-    (200303, '512000303', '', N'NPAI GAMMA SARL', 'C', 0),
-    (200304, '512000304', '', N'NPAI DELTA SAS', 'C', 0),
-    (200305, '512000305', '', N'NPAI EPSILON SARL', 'C', 0),
-    (200307, '512000307', '', N'NPAI ETA SARL', 'C', 0);
-SET IDENTITY_INSERT rec.Entreprise OFF;
+-- Les dossiers (rcs.Identite et rec.DossierRcs : meme identifiant).
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (200301, 'Morale'), (200302, 'Morale'), (200303, 'Morale'), (200304, 'Morale'), (200305, 'Morale'), (200307, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination) VALUES
+    (200301, 200301, '512000301', NULL, N'NPAI ALPHA SARL'),
+    (200302, 200302, '512000302', NULL, N'NPAI BETA SAS'),
+    (200303, 200303, '512000303', NULL, N'NPAI GAMMA SARL'),
+    (200304, 200304, '512000304', NULL, N'NPAI DELTA SAS'),
+    (200305, 200305, '512000305', NULL, N'NPAI EPSILON SARL'),
+    (200307, 200307, '512000307', NULL, N'NPAI ETA SARL');
+SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rec.DossierRcs ON;
 INSERT INTO rec.DossierRcs (Id, IdEntreprise, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation,
     ProvisoirementSans, CompteurMaj, DateMaj, EtatDossier, EtatInfo, InscritRegistreMetiers, ModificationInterne,

@@ -45,7 +45,7 @@ valeur: Paramétrage › Client spécial = oui
 resultat: fait
 message: Le client divers DI45A (M. BANCQCINQ Jean-Paul) est mis à jour.
 controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545201 AND Prenom = 'Jean-Paul' AND Groupe = 'DS' AND ReleveFacture = 1 AND Email = 'jp@banc45.example' AND DateNaissance = '1970-03-12' AND Statut = 'A' AND Civilite = 'M.' AND DateDerniereModification > '2026-01-01' => 1
-controle: SELECT COUNT(*) FROM rec.ClientAdresse AS a INNER JOIN rec.Adresse AS b ON b.Id = a.IdAdresse WHERE a.IdClient = 2545201 AND a.LigneAdresse = '10 rue Neuve 45' AND a.CodePostal = '38100' AND a.Localite = 'GRENOBLE' AND b.NomVoie = '10 rue Neuve 45' AND b.CodePostal = '38100' AND b.Localite = 'GRENOBLE' AND b.Pays = 'FRA' => 1
+controle: SELECT COUNT(*) FROM rec.ClientAdresse AS a INNER JOIN rcs.Adresse AS b ON b.Id = a.IdAdresse WHERE a.IdClient = 2545201 AND a.LigneAdresse = '10 rue Neuve 45' AND a.CodePostal = '38100' AND a.Localite = 'GRENOBLE' AND b.NomVoie = '10 rue Neuve 45' AND b.CodePostal = '38100' AND b.Localite = 'GRENOBLE' AND b.Pays = 'FRA' => 1
 controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545201 => 1
 ---
 # 5. Rien de changé (RIG v2 n'active « Mettre à jour » qu'après une modification, m_ModifDetectee :3597-3600) : la ligne en rouge. Jumeau : bloc 4.

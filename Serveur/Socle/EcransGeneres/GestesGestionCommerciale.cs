@@ -1668,7 +1668,7 @@ internal static class GestesGestionCommerciale
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, ca.IdAdresse, a.TypeSpecial, a.ValeurSpecial, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal,
                    ca.Localite, ca.Pays
-            FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id LEFT JOIN rec.Adresse AS a ON a.Id = ca.IdAdresse
+            FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.Id = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
             """, ct, new SqlParameter("@c", client)))
         {

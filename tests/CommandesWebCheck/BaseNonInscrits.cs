@@ -41,13 +41,19 @@ internal static class BancNonInscrits
         static JsonElement V(object? v) => JsonSerializer.SerializeToElement(v);
 
         await sql("""
-            SET IDENTITY_INSERT rec.Adresse ON;
-            INSERT INTO rec.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays, EtatInfo) VALUES (3186001, '7', 'RUE', 'DU MARCHE', '38000', 'GRENOBLE', 'FRA', 'C');
-            SET IDENTITY_INSERT rec.Adresse OFF;
-            SET IDENTITY_INSERT rec.Entreprise ON;
-            INSERT INTO rec.Entreprise (Id, Siren, Civilite, Denomination, Patronyme, Prenom, FormeJuridique, EtatInfo, FicheSommaire) VALUES
-                (3186001, '527600017', 'M', '', 'GAMBIER', 'Clément', '', 'C', 0), (3186002, '', 'M', '', 'GAMBIER', 'Zoé', '', 'C', 0);
-            SET IDENTITY_INSERT rec.Entreprise OFF;
+            INSERT INTO ref.TypeVoie (Code) SELECT v.c FROM (VALUES ('RUE')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.TypeVoie WHERE Code = v.c);
+            INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Adresse ON;
+            INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (3186001, '7', 'RUE', 'DU MARCHE', '38000', 'GRENOBLE', 'FRA');
+            SET IDENTITY_INSERT rcs.Adresse OFF;
+            INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES ('M')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
+            SET IDENTITY_INSERT rcs.Personne ON;
+            INSERT INTO rcs.Personne (Id, Nature) VALUES (3186001, 'Physique'), (3186002, 'Physique');
+            SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON;
+            INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, Patronyme, Prenom, FormeJuridique) VALUES
+                (3186001, 3186001, '527600017', 'M', '', 'GAMBIER', 'Clément', NULL), (3186002, 3186002, '', 'M', '', 'GAMBIER', 'Zoé', NULL);
+            SET IDENTITY_INSERT rcs.Identite OFF;
             CREATE TABLE v2.NON_INSCRIT (NINSC_ID_NINSC int NOT NULL PRIMARY KEY, NINSC_ID_RPRTR int NULL, NINSC_NUM_SIREN varchar(9) NULL,
                 NINSC_NUM_NON_INSCRIT varchar(11) NULL, NINSC_DATE_RADIATION datetime NULL, NINSC_ID_ADRBS int NULL);
             INSERT INTO v2.NON_INSCRIT VALUES (3180001, 3186001, NULL, '2026NI00186', NULL, 3186001), (3186002, 3186002, NULL, '2026NI00187', NULL, NULL);

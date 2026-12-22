@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// LOT 10 DU PLAN-0b5d53ce (03/12/2026) : l'edition « par defaut » est CALCULEE comme RIG v2 (EditionParDefaut) et dite dans les
 /// precisions (« édition par défaut (copie) ») ; les parties des instances FILLES (ChargerDestinatairesParDefaut, :741-746) sont listees
-/// avec la decision de l'instance principale (« partie de l'instance jointe <role> ») ; l'adresse des parties et des mandataires (rec.Adresse
+/// avec la decision de l'instance principale (« partie de l'instance jointe <role> ») ; l'adresse des parties et des mandataires (rcs.Adresse
 /// de PRT_ID_ADRBS / MNDTR_ID_ADRBS) remplit la colonne « Adresse ».
 /// 6E PASSAGE (03/12/2026) : les destinataires « references » de l'instance que les supplements du document nomment (:786-814) sont listes
 /// (Id « I-<decision>-<rang> », groupe des destinataires divers, qualite « destinataire de l'instance (<code>) ») jusqu'a leur
@@ -93,8 +93,8 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                      FROM v2.INSTANCE AS x WHERE x.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN OR x.INSTN_ID_INSTN_INSTANCE_PRINCIPA = dj.DCJDC_ID_INSTN) AS ins
         """;
 
-    // L'adresse d'une fiche d'adresse (rec.Adresse, l'identifiant V2 ADRBS) : la ligne de LecteurDossierRcs.Adresse.
-    private static string AdresseDe(string colonne) => $"(SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM rec.Adresse AS a WHERE a.Id = {colonne})";
+    // L'adresse d'une fiche d'adresse (rcs.Adresse, l'identifiant V2 ADRBS) : la ligne de LecteurDossierRcs.Adresse.
+    private static string AdresseDe(string colonne) => $"(SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM rcs.Adresse AS a WHERE a.Id = {colonne})";
 
     // Ce que l'edition « par defaut » lit (RefreshEditions, DestinataireREDA.cs:403-517) : la qualite de la partie, si elle a un postulant,
     // les documents de son mode de presentation et les supplements du type de la decision liee.
@@ -164,7 +164,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     /// Et les destinataires institutionnels n'y entrent pas : DestinatairePlusList.ChargerDestiInstitutionnels (:55-73) n'a aucun appel dans
     /// RIG v2 .NET (seul le client VB6 l'appelait, clsImpressionREDA.cls:244).
     /// Libelle : dbo.UniqueSpace(dbo.FirstUpper(civilite developpee) + nom + complement) (la civilite par jointure INTERNE, comme RIG v2 :
-    /// sans civilite connue, pas de ligne) ; adresse : rec.Adresse (dbo.ReturnAdresseCompleteMinOuMaj).
+    /// sans civilite connue, pas de ligne) ; adresse : rcs.Adresse (dbo.ReturnAdresseCompleteMinOuMaj).
     /// </summary>
     internal static string References(HashSet<string> c)
     {

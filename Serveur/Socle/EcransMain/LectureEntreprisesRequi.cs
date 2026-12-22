@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransMain;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransMain.LectureDemandes;
 
@@ -17,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// l'adresse, le numero de voie, le code postal et la ville, « Inclure les supprimes », la limite de dossiers. La V2 les passe a
 /// son moteur RechercheDossier (mots, phonetique, niveaux de fidelite) : RIG v3 reprend la requete de « Dossier RCS »
 /// (LecteurDossierRcs.cs, PROC_VDOSSIER) -- designation qui CONTIENT la raison sociale, SIREN egal --, et l'adresse du siege
-/// (rec.Adresse de l'entreprise : voie et ville contiennent, code postal commence par, numero de voie egal).
+/// (rcs.Adresse de l'entreprise : voie et ville contiennent, code postal commence par, numero de voie egal).
 /// NOMBRE D'INSCRIPTIONS (colonne « Nb Inscriptions », OPE_REQUI_RESULTATS.cs:363-366 de la branche 275 ; frmREQUI.cs:513-517) :
 /// RechercheDossier.NombreInscription (Source\Outils\DLL\RigRecherche\Recherche\RechercheDossier.cs:127-165) -- les inscriptions
 /// dont un debiteur (DEBITEUR_END) est l'entreprise, a l'adresse du siege s'il en a une, ni perimees ni radiees (RADIATION_TOTALE)
@@ -43,9 +44,9 @@ public static class LectureEntreprisesRequi
     /// <summary>Un NON-INSCRIT sous les noms de colonnes d'un dossier RCS : son numero, l'entreprise de son repertoire (NINSC_ID_RPRTR), son
     /// SIREN celui de l'entreprise, sinon le sien (CibleRattachementRepository.cs:329-332 de NéoRIG lit celui de l'entreprise).</summary>
     internal const string FicheNonInscrit = """
-        (SELECT n.NINSC_ID_NINSC AS Id, COALESCE(NULLIF(LTRIM(RTRIM(r.Siren)), ''), n.NINSC_NUM_SIREN) AS Siren, n.NINSC_NUM_NON_INSCRIT AS NumeroGestion,
+        (SELECT n.NINSC_ID_NINSC AS Id, COALESCE(NULLIF(LTRIM(RTRIM(r.SirenDeclare)), ''), n.NINSC_NUM_SIREN) AS Siren, n.NINSC_NUM_NON_INSCRIT AS NumeroGestion,
                 n.NINSC_DATE_RADIATION AS DateRadiation, n.NINSC_ID_RPRTR AS IdEntreprise, COALESCE(n.NINSC_ID_ADRBS, r.IdAdresse) AS IdAdresse
-         FROM v2.NON_INSCRIT AS n JOIN rec.Entreprise AS r ON r.Id = n.NINSC_ID_RPRTR)
+         FROM v2.NON_INSCRIT AS n JOIN rcs.Identite AS r ON r.Id = n.NINSC_ID_RPRTR)
         """;
 
     private static readonly string Requete = Lire("rec.DossierRcs", "e.IdAdresse"), RequeteNonInscrits = Lire(FicheNonInscrit, "s.IdAdresse");
@@ -63,19 +64,19 @@ public static class LectureEntreprisesRequi
                (SELECT COUNT(*) FROM rec.Inscription AS i
                 JOIN v2.DEBITEUR_END AS b ON b.DBEND_ID_INSCR = i.Id
                 LEFT JOIN v2.RADIATION_TOTALE AS r ON r.RDTTL_ID_INSCR = i.Id
-                WHERE b.DBEND_ID_RPRTR = s.IdEntreprise AND (a.Id IS NULL OR b.DBEND_ID_ADRBS = a.Id)
+                WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "s.IdEntreprise")} AND (a.Id IS NULL OR b.DBEND_ID_ADRBS = a.Id)
                   AND (i.DatePeremption >= f.Jour OR i.DatePeremption IS NULL) AND i.DateDiffusion <= f.Jour
                   AND (r.RDTTL_ID_RDTTL IS NULL OR r.RDTTL_DATE_RADIATION > f.Jour)) AS NbInscriptions,
-               CASE WHEN (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE p.PRCLL_ID_RPRTR = s.IdEntreprise) >= 2 THEN 1
+               CASE WHEN (SELECT COUNT(*) FROM v2.PROCEDURE_COLLECTIVE AS p WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdEntreprise")}) >= 2 THEN 1
                     WHEN EXISTS (SELECT 1 FROM v2.PROCEDURE_COLLECTIVE AS p
                                  LEFT JOIN v2.CODE_CLOTURE AS cl ON cl.R_CODECLOTUR_VALEUR = p.PRCLL_CODE_CLOTURE
-                                 WHERE p.PRCLL_ID_RPRTR = s.IdEntreprise
+                                 WHERE {PersonnesRcs.MemePersonne("p.PRCLL_ID_RPRTR", "s.IdEntreprise")}
                                    AND NOT (ISNULL(p.PRCLL_NON_DIFFUSABLE, 0) = 1 AND p.PRCLL_ID_NINSC IS NULL)
                                    AND ISNULL(cl.R_CODECLOTUR_ARRET_DIFF_INFO, 0) = 0 AND ISNULL(p.PRCLL_ETAT_PC, '') <> 'N') THEN 1
                     ELSE 0 END AS ProcedureCollective
         FROM {fiches} AS s
-        JOIN rec.Entreprise AS e ON e.Id = s.IdEntreprise
-        LEFT JOIN rec.Adresse AS a ON a.Id = {adresse}
+        JOIN rcs.Identite AS e ON e.Id = s.IdEntreprise
+        LEFT JOIN rcs.Adresse AS a ON a.Id = {adresse}
         CROSS JOIN (SELECT COALESCE((SELECT TOP (1) COALESCE(db.DateFraicheur, da.DateFraicheur, dd.DateFraicheur)
                                      FROM rec.TypeDemande AS t
                                      LEFT JOIN rec.TypeDemande AS td ON td.Id = t.IdDomaine

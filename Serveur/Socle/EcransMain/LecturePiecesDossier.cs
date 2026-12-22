@@ -100,16 +100,16 @@ public static class LecturePiecesDossier
         ORDER BY x.PSSDT_ID_PSSDT
         """;
 
-    private const string DebiteurDe = "(SELECT b.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS b WHERE b.DBEND_ID_RPRTR = @entreprise)";
+    private static readonly string DebiteurDe = $"(SELECT b.DBEND_ID_INSCR FROM v2.DEBITEUR_END AS b WHERE {PersonnesRcs.MemePersonne("b.DBEND_ID_RPRTR", "@entreprise")})";
 
-    private const string RequeteInscriptions = $"""
+    private static readonly string RequeteInscriptions = $"""
         SELECT i.Id, i.NumeroInscription, i.DateInscription FROM rec.Inscription AS i
         WHERE i.Id IN {DebiteurDe}
         ORDER BY i.DateInscription DESC, i.Id DESC
         """;
 
     // Les formalites d'endettement : celle de l'inscription (Rang 0), de ses mentions en marge (1), de sa radiation (2). Objet : ce qu'elle vise.
-    private const string FormalitesEndettement = $"""
+    private static readonly string FormalitesEndettement = $"""
         SELECT f.FMEDT_ID_FMEDT, 0 AS Rang, i.Id AS IdInscription, i.Id AS Objet, i.DateInscription AS DateObjet, f.FMEDT_VIDI_GUID, f.FMEDT_VIDI_NB_PAGE, f.FMEDT_VIDI_GUID_PJ, f.FMEDT_VIDI_NB_PAGE_PJ
         FROM rec.Inscription AS i JOIN v2.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_INSCR = i.Id AND f.FMEDT_ID_MNMRG IS NULL AND f.FMEDT_ID_RDTTL IS NULL
         WHERE i.Id IN {DebiteurDe}
@@ -123,7 +123,7 @@ public static class LecturePiecesDossier
         WHERE r.RDTTL_ID_INSCR IN {DebiteurDe}
         """;
 
-    private const string RequeteAnnexesInscriptions = $"""
+    private static readonly string RequeteAnnexesInscriptions = $"""
         SELECT x.INSGA_ID_INSGA AS Id, x.INSGA_ID_INSCR AS Objet, 0 AS DeFormalite, x.INSGA_DATE_PIECE AS DatePiece, x.INSGA_VIDI_GUID AS Guid, x.INSGA_VIDI_NB_PAGE AS Pages
         FROM v2.INSCRIPTION_GED_ANNEXES AS x
         WHERE x.INSGA_ID_INSCR IN {DebiteurDe}
@@ -136,7 +136,7 @@ public static class LecturePiecesDossier
 
     // Les demandes du dossier hors inscriptions, celles de ses formalites, celles de ses inscriptions. EnBase : le fichier est la, sans le lire
     // (une edition sans numero de document n'est pas encore produite, ou s'affiche par ApercuEtatV2 : le serveur le dit a l'ouverture).
-    private const string RequeteEditions = $"""
+    private static readonly string RequeteEditions = $"""
         WITH demandes AS (
             SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_DSRCS = @id AND d.DMND_ID_INSCR IS NULL
             UNION SELECT d.DMND_ID_DMND FROM v2.DEMANDE AS d WHERE d.DMND_ID_ACTRC IN (SELECT a.Id FROM rec.ActionRegistre AS a WHERE a.IdDossier = @id AND a.IdInscriptionRegistre IS NOT NULL)
